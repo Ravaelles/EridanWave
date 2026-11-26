@@ -133,11 +133,17 @@ object ApproachEnemyFormation {
     if ( ! eligible(unit, combat)) return false
 
     unit.agent.act("Dress")
+    // Dragoon screen (owner order, mirror of the Zealot leash): guns
+    // never enter contact before the blades - the metronome below steps
+    // everyone equally, so without this the dragoons out-march their
+    // zealots and meet the enemy alone. Holds only the approach; own
+    // contact and a joined pack stay free and keep their steps.
+    val screened = Tactic.Squads.MarchOrders.dragoonScreenHolds(unit)
     // Metronome window (owner order): frames 0-8 of every 20-frame
     // cycle each warrior steps 0.85 tiles at the nearest seen enemy,
     // staggered by id so the line walks without reissuing every order
     // on the same frame. Blind hulls hold (no seen foe, no step).
-    if ((With.frame + unit.id) % advanceEveryFrames <= advanceWindowFrames) {
+    if ( ! screened && (With.frame + unit.id) % advanceEveryFrames <= advanceWindowFrames) {
       nearestKnownFoe(unit).foreach { foe =>
         val stride =
           if (unit.pixelDistanceEdge(foe) * Maff.inv32 - unit.pixelRangeAgainst(foe) * Maff.inv32 > farStrideExcessTiles)
@@ -170,8 +176,9 @@ object ApproachEnemyFormation {
         // line's window steps die in the order-change skip, so without
         // the nudge the far hulls pose while the near ones walk. Reads
         // the per-frame position memory (a moved-and-returned hull counts
-        // as moved); self-limiting, no latch.
-        if (unit.lastChangedPosition >= stallFrames) {
+        // as moved); self-limiting, no latch. Screened guns skip it too:
+        // a nudge past the blades is still past the blades.
+        if ( ! screened && unit.lastChangedPosition >= stallFrames) {
           nearestKnownFoe(unit).foreach { foe =>
             val stepped = unit.pixel.project(foe.pixel, stallStepTiles * 32.0).walkablePixel
             unit.agent.decision.set(stepped)
