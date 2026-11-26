@@ -66,9 +66,9 @@ object SquadState extends PerGame {
   val FormationPack: Set[String] = Set(
     "Formation")
   val MarchPack: Set[String] = Set(
-    "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk")
+    "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "Reposition")
   val HuntPack: Set[String] = Set(
-    "Hunt")
+    "Hunt", "Scavenge")
   val ArcFirePack: Set[String] = Set(
     "ContainFire", "AlwaysAttack")
   val DuelPack: Set[String] = Set(
