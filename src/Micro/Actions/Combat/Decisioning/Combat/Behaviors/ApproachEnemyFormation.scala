@@ -56,6 +56,19 @@ object ApproachEnemyFormation {
   val advanceStepTiles: Double = 0.85
 
   /**
+   * Far stride, in tiles: while the nearest seen enemy stands more than
+   * this past our reach the dressed line closes at farStrideTiles per
+   * metronome window instead of the dress step - a twelve-tile dress
+   * range with a sub-tile step parks the line out of range for hundreds
+   * of frames while both mirrors wait. Still one synchronized step per
+   * window, never a sprint, so the line advances together and the
+   * trickle stays buried. Inside the band the dress step resumes and
+   * the edge belongs to the duel.
+   */
+  val farStrideExcessTiles: Double = 2.0
+  val farStrideTiles: Double = 2.0
+
+  /**
    * Stall nudge, in tiles: a dressed hull that has not changed position
    * in this many frames steps forward instead of holding forever. The
    * back line's window steps die in the order-change skip, so without
@@ -126,7 +139,12 @@ object ApproachEnemyFormation {
     // on the same frame. Blind hulls hold (no seen foe, no step).
     if ((With.frame + unit.id) % advanceEveryFrames <= advanceWindowFrames) {
       nearestKnownFoe(unit).foreach { foe =>
-        val stepped = unit.pixel.project(foe.pixel, advanceStepTiles * 32.0).walkablePixel
+        val stride =
+          if (unit.pixelDistanceEdge(foe) * Maff.inv32 - unit.pixelRangeAgainst(foe) * Maff.inv32 > farStrideExcessTiles)
+            farStrideTiles
+          else
+            advanceStepTiles
+        val stepped = unit.pixel.project(foe.pixel, stride * 32.0).walkablePixel
         unit.agent.decision.set(stepped)
         combat.maneuvers.move()
         unit.agent.act("DressAdvance")
