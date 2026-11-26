@@ -80,6 +80,14 @@ object CoolingSlideBehavior {
     combat.maneuvers.applyForce(Forces.target,   Potential.towardsTarget(unit) * urgency)
     combat.maneuvers.applyForce(Forces.threat,   Potential.softAvoidThreatRange(unit))
     combat.maneuvers.applyForce(Forces.leaving,  Potential.towards(unit, unit.agent.safety) * combat.ground10 * (1 - urgency))
+    // Pack cohesion (owner order): the slide pulls toward the pack
+    // centroid with the same urgency as toward the target - a hull
+    // ahead of its pack meets the enemy alone while laggards mill
+    // behind, so the leader's pull cancels out and the line arrives
+    // together instead of trickling in. Blind-safe: the centroid needs
+    // no vision, so dark approaches stay dressed the same.
+    val pack = unit.squad.map(s => if (unit.flying) s.centroidAir else s.centroidGround).getOrElse(unit.pixel)
+    combat.maneuvers.applyForce(Forces.regrouping, Potential.towards(unit, pack) * urgency)
     combat.maneuvers.moveForcefully()
     true
   }
