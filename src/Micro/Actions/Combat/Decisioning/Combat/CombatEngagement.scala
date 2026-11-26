@@ -229,7 +229,7 @@ private[Decisioning] object EngagePipeline {
       val packMates = unit.squad.map(_.units.count(o => o.alive && o.unitClass.isWarrior)).getOrElse(0)
       val localFoes = unit.matchups.threats.count(t => t.alive && t.unitClass.isWarrior && t.canAttack(unit))
       val localOurs = unit.matchups.allies.count(a => a.alive && a.unitClass.isWarrior) + 1
-      val outlier = packMates >= 2 && unit.squad.exists(squad =>
+      val outlier = ! unit.flying && ! Protoss.DarkTemplar(unit) && packMates >= 2 && unit.squad.exists(squad =>
         MarchDress.outlierYields(
           MarchDress.holdDress(unit.id, meanDistToGoal - unit.tileDistanceCenter(squad.vicinity)),
           localFoes > localOurs))
