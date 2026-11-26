@@ -131,7 +131,7 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) {
         unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
       val atEdge = combat.target.exists(t => KiteAway.holdsTheEdge(unit.pixelDistanceEdge(t) * Maff.inv32, unit.pixelRangeAgainst(t) * Maff.inv32))
       if (VolleyDiscipline.shouldVolley(retreating = false, unit.cooldownLeft, unit.matchups.targetsInRange.nonEmpty) && KiteHold.holdsShot(unit.totalHealth, nearestMeleeTiles) && KiteHold.plantsFromEdge(unit.totalHealth, nearestMeleeTiles, atEdge) && ! dogfightingAir) {
-        unit.agent.act("VolleyHold")
+        unit.agent.act("StandAndFire")
         Commander.hold(unit)
       }
       // A blade with masonry hittable swings instead of repositioning:

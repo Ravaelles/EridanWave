@@ -10,7 +10,7 @@ import scala.collection.mutable
  * station (Hold/Attack) orders per unit. One integer per issuance, not
  * per frame - steady orders never count, no matter how long they run.
  * A legitimate cycle (kite yield vs volley, potshot cadence) alternates
- * tens of frames apart; a flap alternates every 1-3 (VolleyHold/March
+ * tens of frames apart; a flap alternates every 1-3 (StandAndFire/March
  * till death). Only the stand-vs-go pairs count: Move<->AttackMove is
  * locomotion either way, and plant volleys fire without orders at all.
  * Per-game state (reset with the rest); read the summary, not the frames.
