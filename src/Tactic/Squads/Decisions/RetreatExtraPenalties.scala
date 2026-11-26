@@ -54,7 +54,7 @@ object RetreatExtraPenalties {
   /**
    * Expedition score share: a weak force this far out counts only this
    * fraction of its skim (owner order, BetaStar grind: a thin line
-   * that stands (Reposition) instead of walking home donates itself).
+   * that stands (cooling slide) instead of walking home donates itself).
    * Retreats sooner, fights less - never the reverse.
    */
   val expeditionScoreShare: Double = 0.75

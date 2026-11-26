@@ -118,7 +118,7 @@ object HuntBehavior {
    * march gait for the frame - but only while it is fresh. A stale
    * latch releases inside latchedTarget, so the gate must not hold
    * the march for a ghost the hunt itself already dropped, or Walk
-   * stands down for nothing while Reposition owns every frame.
+   * stands down for nothing while the cooling slide owns every frame.
    * No side effects: WalkStage calls this before deciding, the write
    * happens in latchedTarget beside the pick, never in a gate.
    */

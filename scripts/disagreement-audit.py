@@ -21,7 +21,7 @@ from collections import defaultdict
 FIGHT = {
     "Engage", "Approach", "Chase", "Abuse", "Brawl", "Attack", "Fight",
     "Charge", "ContainFire", "KiteAway", "Push", "StaticDefenseRepel",
-    "Reposition", "CrucialAirSnipe", "TankHug", "Scavenge", "SuicideEngage",
+    "CoolingSlide", "CrucialAirSnipe", "TankHug", "Scavenge", "SuicideEngage",
     "IdleEngage", "Hunt", "Snipe", "StandShoot", "HoldToShoot", "Lurk",
     "Potshot",
 }

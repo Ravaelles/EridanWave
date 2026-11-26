@@ -100,29 +100,29 @@ class SquadStateSuite extends AnyFunSuite {
 
   test("each state owns its behavior list, nothing more") {
     assert(Chaotic.allowed == Set(
-      "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "Reposition",
+      "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide",
       "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim",
       "Hunt", "Scavenge"))
     assert(FormationPending.allowed == Set(
       "Formation",
-      "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "Reposition",
+      "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide",
       "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim"))
     assert(FormationReady.allowed == Set(
       "Formation",
-      "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "Reposition",
+      "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide",
       "ContainFire", "AlwaysAttack",
       "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim"))
     assert(Fighting.allowed == Set(
       "Charge", "ContainFire", "AlwaysAttack", "Brawl", "Abuse", "SuperKite",
-      "Scavenge", "Push", "Reposition", "Potshot",
+      "Scavenge", "Push", "CoolingSlide", "Potshot",
       "DragoonStand", "DragoonCarrier", "DragoonMineDefuse",
-      "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "Reposition",
+      "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide",
       "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim",
       "Hunt", "Scavenge",
       "Retreat", "Rearguard"))
     assert(Withdrawing.allowed == Set(
       "Retreat", "Potshot", "Rearguard",
       "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim",
-      "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "Reposition"))
+      "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide"))
   }
 }

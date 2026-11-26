@@ -106,8 +106,8 @@ class FormationAuditStatsSuite extends AnyFunSuite {
     FormationAudit.reset()
     FormationAudit.tally("Engage/Approach")
     FormationAudit.tally("Engage/Approach")
-    FormationAudit.tally("Reposition")
-    assert(FormationAudit.tallySnapshot == Map("Engage/Approach" -> 2, "Reposition" -> 1))
+    FormationAudit.tally("CoolingSlide")
+    assert(FormationAudit.tallySnapshot == Map("Engage/Approach" -> 2, "CoolingSlide" -> 1))
     FormationAudit.reset()
   }
 }

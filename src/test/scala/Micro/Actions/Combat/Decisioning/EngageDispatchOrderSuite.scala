@@ -34,7 +34,7 @@ class EngageDispatchOrderSuite extends AnyFunSuite {
       "Scavenge",
       "Formation",
       "Charge",
-      "Reposition"))
+      "CoolingSlide"))
     assert(EngagePipeline.duelOrder.map(_._2) == Vector(
       Medium,
       Medium,

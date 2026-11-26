@@ -46,9 +46,9 @@ class BehaviorCoverageSuite extends AnyFunSuite {
     "Scavenge" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
     "Formation" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
     "Charge" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
-    "Reposition" -> Seq(
+    "CoolingSlide" -> Seq(
       "Micro.Actions.Combat.Decisioning.DuelStageGatesSuite",
-      "Micro.Actions.Combat.Decisioning.RepositionBehaviorSuite"))
+      "Micro.Actions.Combat.Decisioning.CoolingSlideBehaviorSuite"))
 
   private val static: Map[String, Seq[String]] = Map(
     "shells" -> Seq(

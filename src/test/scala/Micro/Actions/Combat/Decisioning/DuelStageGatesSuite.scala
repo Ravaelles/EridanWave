@@ -32,7 +32,7 @@ class DuelStageGatesSuite extends AnyFunSuite {
 
   test("the terminal repositions whoever the duel leaves behind") {
     TestKit.seedWorld()
-    assert(EngagePipeline.RepositionDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
-    assert(EngagePipeline.RepositionDuelStage.appliesToUnit(TestKit.friendly(UnitType.Zerg_Overlord, 2)))
+    assert(EngagePipeline.CoolingSlideDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
+    assert(EngagePipeline.CoolingSlideDuelStage.appliesToUnit(TestKit.friendly(UnitType.Zerg_Overlord, 2)))
   }
 }

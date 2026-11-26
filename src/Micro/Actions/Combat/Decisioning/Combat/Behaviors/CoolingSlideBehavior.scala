@@ -8,13 +8,13 @@ import Micro.Heuristics.Potential
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 /**
- * Reposition behavior (was the fallback branch of CombatEngagement.engage):
+ * Cooling slide (was the fallback branch of CombatEngagement.engage):
  * cooling units slide toward the target with urgency while soft-avoiding
- * threat range; loaded hulls with something hittable shoot instead of
- * shuffling. Fires when the weapon is not ready to approach with, or
- * loaded with a hittable target and no retreat to run.
+ * threat range; loaded hulls with something hittable stand and fire
+ * instead of shuffling. Fires when the weapon is not ready to approach
+ * with, or loaded with a hittable target and no retreat to run.
  */
-object RepositionBehavior {
+object CoolingSlideBehavior {
 
   /**
    * Slide urgency (pure frames): elapsed share of the target domain's
@@ -41,7 +41,7 @@ object RepositionBehavior {
     VolleyDiscipline.shouldVolley(retreating, cooldownLeft, hasHittable)
 
   def run(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
-    unit.agent.act("Reposition")
+    unit.agent.act("CoolingSlide")
     // Bleeding hulls never start that volley with blades on top (owner
     // order, 1DragWounded): the fallback potshot below still spends
     // aimed shots, but the standing hold yields to footwork instead -
@@ -53,6 +53,20 @@ object RepositionBehavior {
       if (AttackIfReadyBehavior.run(unit, combat)) return true
       // Loaded and hittable but not yet aimed: hold the volley instead
       // of footworking past it - same rule as the dance and the charge.
+      Commander.hold(unit)
+
+      return true
+    }
+    // Ghost hold: never walk a gun at a memory - a remembered mobile
+    // target is not a direction, and the slide strands the hull out of
+    // range in silence while the gun stays loaded. Blind hulls hold
+    // instead. Buildings keep sliding: their remembered pixels do not
+    // move, so the walk still arrives.
+    val ghostTarget = combat.target.exists(t =>
+      ! t.unitClass.isBuilding &&
+        ! unit.matchups.targetsInRange.exists(_.id == t.id) &&
+        (! t.likelyStillThere || ! t.visible))
+    if (ghostTarget) {
       Commander.hold(unit)
 
       return true

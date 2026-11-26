@@ -89,12 +89,12 @@ private[Decisioning] object EngagePipeline {
       // attack-move alive.
       // A loaded gun with something hittable never march-moves: the move
       // resets the firing solution on every consensus-off frame and the
-      // volley never lands (BetaStar: VolleyHold/March flap till death).
+      // volley never lands (BetaStar: StandAndFire/March flap till death).
       // The duel owns the frame instead - it holds or fires, never walks.
       // A blade with masonry hittable never march-moves either: its only
       // play against buildings is contact, so marching to a slot donates
       // while the hold below waits for a cooldown that never comes (PvZ:
-      // VolleyHold/March flap at zero tiles). Retreating hulls keep the
+      // StandAndFire/March flap at zero tiles). Retreating hulls keep the
       // march home; non-warriors keep walking.
       val aimingVolley = unit.unitClass.isWarrior && ! combat.shouldRetreat &&
         VolleyDiscipline.shouldVolley(retreating = false, unit.cooldownLeft, unit.matchups.targetsInRange.nonEmpty)
@@ -213,14 +213,14 @@ private[Decisioning] object EngagePipeline {
   }
 
   /**
-   * Closing beats repositioning: the hold/kite duo runs before
+   * Closing beats the cooling slide: the hold/kite duo runs before
    * the raw charge. No closing or charging while retreating: the march
    * goes home and the technique walks away, so approaching the guns (or
    * charging them outright) is exactly the flap. KiteAway keeps its
    * fighting withdrawal and TankHug keeps its own tank logic - only the
    * raw charge yields. A taken branch still claims
-   * the frame when its inner legs decline, so Reposition never runs
-   * behind it. Any hull may close: the duo gates the how below.
+   * the frame when its inner legs decline, so the cooling slide never
+   * runs behind it. Any hull may close: the duo gates the how below.
    */
   object ChargeDuelStage extends BehaviorStage("Charge", DispatchBand.Medium, UnitIntentionReason.Duel) {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
@@ -232,8 +232,8 @@ private[Decisioning] object EngagePipeline {
       // Lone blade chase (owner order, 1Drag_v_1Zeal): with no guns nearby
       // the duel is free, so a chased hull always enters Charge -
       // otherwise the volley branch above declines healthy hulls while the
-      // dance stands down for a kite that never comes, and Reposition
-      // slides into contact instead.
+      // dance stands down for a kite that never comes, and the cooling
+      // slide reaches contact instead.
       val gunsNear = unit.matchups.threats.exists(t =>
         t.likelyStillThere && t.canAttack(unit) && ! t.unitClass.melee &&
         unit.pixelDistanceEdge(t) * Maff.inv32 <= KiteAway.chaseTiles)
@@ -284,8 +284,9 @@ private[Decisioning] object EngagePipeline {
         // the Formation governor: one line, one advancer.
         if ( ! TankHugBehavior.run(unit, combat) && ! KiteAwayBehavior.run(unit, combat) && ! TankHoldBehavior.run(unit, combat)) {
           // Retreat veto never silent-claims: a retreating hull with no
-          // leg acting hands the frame to Reposition (which always signs)
-          // instead of standing idle under a stale stage label.
+          // leg acting hands the frame to the cooling slide (which
+          // always signs) instead of standing idle under a stale stage
+          // label.
           if (combat.shouldRetreat) UnitControl.Declined
           else {
             unit.agent.act("Engage")
@@ -300,12 +301,12 @@ private[Decisioning] object EngagePipeline {
 
   /**
    * Terminal: claim value moot, nothing follows. Any hull the duel
-   * leaves behind repositions through it. The old HoldLine advancer is
+   * leaves behind cools down through it. The old HoldLine advancer is
    * gone, merged into the Formation governor: one line, one stepper.
    */
-  object RepositionDuelStage extends BehaviorStage("Reposition", DispatchBand.Low, UnitIntentionReason.Duel) {
+  object CoolingSlideDuelStage extends BehaviorStage("CoolingSlide", DispatchBand.Low, UnitIntentionReason.Duel) {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
-    // Any hull the duel leaves behind repositions through here: the
+    // Any hull the duel leaves behind cools down through here: the
     // terminal claims for everyone, the maneuver handles the rest.
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
 
@@ -332,7 +333,7 @@ private[Decisioning] object EngagePipeline {
         return UnitControl.Claimed
       }
 
-      if ( ! SuicideEngageBehavior.run(unit) && ! IdleEngageBehavior.run(unit)) RepositionBehavior.run(unit, combat)
+      if ( ! SuicideEngageBehavior.run(unit) && ! IdleEngageBehavior.run(unit)) CoolingSlideBehavior.run(unit, combat)
       UnitControl.Claimed
     }
   }
@@ -342,7 +343,7 @@ private[Decisioning] object EngagePipeline {
     ScavengeDuelStage,
     FormationDuelStage,
     ChargeDuelStage,
-    RepositionDuelStage)
+    CoolingSlideDuelStage)
 
   def order: Seq[(String, DispatchBand)] =
     stages.map(s => (s.name, s.band))
