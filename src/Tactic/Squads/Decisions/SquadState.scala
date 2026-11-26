@@ -236,6 +236,21 @@ object SquadState extends PerGame {
   }
 
   /**
+   * Forced drill (owner order): the window below binds the handover -
+   * while it runs nobody charges, no matter what. Contact does not
+   * release it early: the bitten vanguard rallies home through the
+   * outlier leg while the pack keeps drilling, and the whole line joins
+   * only once the drill proves itself. Retreat still dissolves everything.
+   */
+  def formForced(squad: Squad, frame: Int): Boolean = {
+    update(squad, frame)
+
+    memory.get(squad).exists { case (f, st, start, _, minGap, _) =>
+      f == frame && st == FormationPending && (frame - start) < requiredFormFrames(minGap)
+    }
+  }
+
+  /**
    * Per-squad tick (thin game seam over the pure table): one scan per
    * squad per frame no matter how many hulls ask - front-back depth on
    * the goal axis (cheap tile distances, never per-foe scans), contact
@@ -279,7 +294,13 @@ object SquadState extends PerGame {
     val drillGap = if (With.umsMode && minGap < Double.PositiveInfinity) math.min(medianGap, foeNearTiles) else medianGap
     val grown = next(state(squad), drillGap, spread, contactMedian, retreating)
     val (_, prev, formStart, _, _, _) = memory.getOrElse(squad, (frame, Chaotic, frame, false, Double.PositiveInfinity, false))
-    val started = if (prev != FormationPending && grown == FormationPending) frame else formStart
+    // Fresh drills start the clock; re-drills after a lull or a break
+    // continue the old session instead of forcing a new window mid-brawl
+    // - otherwise a one-frame contact flicker would re-arm the 60-frame
+    // charge ban in the middle of a fight and the pack would pose
+    // instead of finishing.
+    val fresh = prev == Chaotic || prev == Withdrawing
+    val started = if (fresh && grown == FormationPending) frame else formStart
     val forced = enforceMinForm(prev, grown, frame - started, requiredFormFrames(minGap))
     memory(squad) = (frame, forced, started, contactAny, minGap, contactMedian)
 
