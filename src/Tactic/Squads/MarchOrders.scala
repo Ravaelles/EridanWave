@@ -249,7 +249,11 @@ object MarchOrders {
    * behind. Explicit orders keep theirs, flankers keep theirs.
    */
   def dragoonScreenHolds(unit: FriendlyUnitInfo): Boolean =
-    Protoss.Dragoon(unit) && ! unit.agent.isScout && ! unit.agent.commit && ! With.yolo.active &&
+    // Committed duelists stay screened: on UMS every duelist commits,
+    // so excluding commit would void the leash exactly where the line
+    // forms. Explicit all-ins keep their orders through suicide and
+    // yolo instead.
+    Protoss.Dragoon(unit) && ! unit.agent.isScout && ! With.yolo.active &&
       ! SuicideMission.held(unit) && ! unit.formationEngage.exists(_.flanking) &&
       unit.squad.exists(squad => {
         val blades = squad.units.view.filter(o =>
