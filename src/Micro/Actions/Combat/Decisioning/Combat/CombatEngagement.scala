@@ -20,6 +20,7 @@ import Tactic.Squads.Decisions.ClusterPosture
 import Tactic.Squads.Decisions.MarchDress
 import Tactic.Squads.Decisions.MotionVerdict
 import Tactic.Squads.Decisions.RetreatVerdict
+import Tactic.Squads.Decisions.SquadState
 import Tactic.Squads.Decisions.SuicideMission
 import Utilities.DispatchBand
 import Utilities.Latch
@@ -227,12 +228,11 @@ private[Decisioning] object EngagePipeline {
       val meanDistToGoal = unit.squad.map(squad =>
         Maff.mean(squad.units.view.map(_.pixelDistanceCenter(squad.vicinity))) / 32.0).getOrElse(Double.PositiveInfinity)
       val packMates = unit.squad.map(_.units.count(o => o.alive && o.unitClass.isWarrior)).getOrElse(0)
-      val localFoes = unit.matchups.threats.count(t => t.alive && t.unitClass.isWarrior && t.canAttack(unit))
-      val localOurs = unit.matchups.allies.count(a => a.alive && a.unitClass.isWarrior) + 1
       val outlier = ! unit.flying && ! Protoss.DarkTemplar(unit) && packMates >= 2 && unit.squad.exists(squad =>
-        MarchDress.outlierYields(
+        SquadState.outlierYields(
           MarchDress.holdDress(unit.id, meanDistToGoal - unit.tileDistanceCenter(squad.vicinity)),
-          localFoes > localOurs))
+          unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty,
+          SquadState.medianContact(squad, With.frame)))
       val outer = (combat.distances.readyToApproachTarget || noVolley || KiteAway.exemptFromVolley(unit.totalHealth) || combat.shouldChase || KiteAway.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)) && bladeArrival && ! outlier
       if ( ! outer) UnitControl.Declined
       else {

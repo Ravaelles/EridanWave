@@ -482,12 +482,12 @@ object MarchOrders {
     if (unit.flying || Protoss.DarkTemplar(unit)) return (false, unit.pixel)
 
     val pack = squad.centroidGround
-    val foes = unit.matchups.threats.count(t => t.alive && t.unitClass.isWarrior && t.canAttack(unit))
-    val ours = unit.matchups.allies.count(a => a.alive && a.unitClass.isWarrior) + 1
+    val ownContact = unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty
     val outlier = ! suicide && slotOpen && squad.fightConsensus && SquadRally.mayRally(unit.unitClass.isWarrior, unit.agent.shouldFight) &&
-      MarchDress.outlierYields(
+      SquadState.outlierYields(
         MarchDress.holdDress(unit.id, meanDistToGoalTiles - unit.tileDistanceCenter(squad.vicinity)),
-        foes > ours)
+        ownContact,
+        SquadState.medianContact(squad, With.frame))
     (outlier, ?(outlier, pack, unit.pixel))
   }
 

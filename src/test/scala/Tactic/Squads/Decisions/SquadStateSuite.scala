@@ -89,6 +89,13 @@ class SquadStateSuite extends AnyFunSuite {
     assert( ! mayFightState(Withdrawing, contactAny = true, minGapTiles = 8.0))
   }
 
+  test("an outlier rejoins instead of dueling alone: ahead, bitten, heart clean") {
+    assert( ! SquadState.outlierYields(holdDress = false, ownContact = true, medianContact = false))
+    assert( ! SquadState.outlierYields(holdDress = true, ownContact = false, medianContact = false))
+    assert( ! SquadState.outlierYields(holdDress = true, ownContact = true, medianContact = true))
+    assert(SquadState.outlierYields(holdDress = true, ownContact = true, medianContact = false))
+  }
+
   test("each state owns its behavior list, nothing more") {
     assert(Chaotic.allowed == Set(
       "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "Reposition",

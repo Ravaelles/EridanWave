@@ -148,6 +148,18 @@ object SquadState extends PerGame {
   val chaseTiles: Double = 6.0
 
   /**
+   * Outlier rally (owner order): a hull far ahead of the pack that is
+   * already fighting while the pack's heart is still clean rejoins the
+   * centroid instead of dueling alone - a lone blade trading into five
+   * guns donates the ball no matter what the global score says. Rally,
+   * never retreat: the line may be strong while the hull stands wrong.
+   * Pure flags for the suite; callers feed the shared holdDress latch
+   * and the two contact reads, so the march leg and the duel gate agree.
+   */
+  def outlierYields(holdDress: Boolean, ownContact: Boolean, medianContact: Boolean): Boolean =
+    holdDress && ownContact && ! medianContact
+
+  /**
    * Pack handover table (pure flags for the suite): the gap and the
    * contact below are the MEDIAN hull's - the warrior nearest the pack
    * centroid. A vanguard brushing the enemy never flips the squad: the
@@ -197,10 +209,18 @@ object SquadState extends PerGame {
     ahead - rearBandTiles
   }
 
-  private val memory = new mutable.HashMap[Squad, (Int, FormState, Int, Boolean, Double)]()
+  private val memory = new mutable.HashMap[Squad, (Int, FormState, Int, Boolean, Double, Boolean)]()
 
   def state(squad: Squad): FormState =
     memory.get(squad).map(_._2).getOrElse(Chaotic)
+
+  /** Median contact (thin read over the tick above): whether the pack's
+    * heart is fighting. Frame-cached with the state itself. */
+  def medianContact(squad: Squad, frame: Int): Boolean = {
+    update(squad, frame)
+
+    memory(squad)._6
+  }
 
   /**
    * Commander's permission (thin game seam over the pure flag): while
@@ -210,7 +230,7 @@ object SquadState extends PerGame {
    */
   def mayFight(squad: Squad, frame: Int): Boolean = {
     val grown = update(squad, frame)
-    val (_, _, _, contactAny, minGap) = memory(squad)
+    val (_, _, _, contactAny, minGap, _) = memory(squad)
 
     mayFightState(grown, contactAny, minGap)
   }
@@ -232,7 +252,7 @@ object SquadState extends PerGame {
 
     val warriors = squad.units.filter(o => o.alive && o.unitClass.isWarrior)
     if (warriors.isEmpty) {
-      memory(squad) = (frame, Chaotic, frame, false, Double.PositiveInfinity)
+      memory(squad) = (frame, Chaotic, frame, false, Double.PositiveInfinity, false)
 
       return Chaotic
     }
@@ -251,10 +271,10 @@ object SquadState extends PerGame {
     val contactAny = warriors.exists(o => o.matchups.targetsInRange.nonEmpty || o.matchups.threatsInRange.nonEmpty)
     val retreating = RetreatVerdict.heldArmy(frame)
     val grown = next(state(squad), medianGap, spread, contactMedian, retreating)
-    val (_, prev, formStart, _, _) = memory.getOrElse(squad, (frame, Chaotic, frame, false, Double.PositiveInfinity))
+    val (_, prev, formStart, _, _, _) = memory.getOrElse(squad, (frame, Chaotic, frame, false, Double.PositiveInfinity, false))
     val started = if (prev != FormationPending && grown == FormationPending) frame else formStart
     val forced = enforceMinForm(prev, grown, frame - started, requiredFormFrames(minGap))
-    memory(squad) = (frame, forced, started, contactAny, minGap)
+    memory(squad) = (frame, forced, started, contactAny, minGap, contactMedian)
 
     forced
   }

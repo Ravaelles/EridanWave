@@ -41,18 +41,6 @@ object MarchDress {
       releases = aheadTiles < dressExitTiles,
       initial  = aheadTiles > waitAheadTiles)
 
-  /**
-   * Outlier rally (owner order): a hull far ahead of the pack and
-   * locally outnumbered rejoins the centroid instead of dueling alone -
-   * a lone dragoon trading into five guns donates the ball no matter
-   * what the global score says. Rally, never retreat: the line may be
-   * strong while the hull stands wrong. Pure flags for the suite;
-   * callers feed the shared holdDress latch above and the local odds,
-   * so the march leg and the duel gate agree by construction.
-   */
-  def outlierYields(holdDress: Boolean, foesOutnumberUs: Boolean): Boolean =
-    holdDress && foesOutnumberUs
-
   /** No dressing without contact: enemies this close, in tiles, justify it. */
   val dressEnemyRadiusTiles: Double = 20.0
 
