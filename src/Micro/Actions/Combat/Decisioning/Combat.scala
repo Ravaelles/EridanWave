@@ -243,7 +243,10 @@ private[Decisioning] object TechniquePipeline {
       unit.canMove && (unit.is(Zerg.Zergling) || unit.unitClass.melee)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
-      UnitControl.claimedIf(combat.shouldEngage && advance && Brawl.allowed(unit) && Brawl(unit))
+      // An outlier never brawls alone (owner order): far ahead fighting
+      // while the pack's heart is clean it rejoins the centroid through
+      // the terminal below - trading solo donates the hull either way.
+      UnitControl.claimedIf(combat.shouldEngage && advance && ! Tactic.Squads.MarchOrders.outlierStandsDown(unit) && Brawl.allowed(unit) && Brawl(unit))
   }
 
   /**

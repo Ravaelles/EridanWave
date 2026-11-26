@@ -246,16 +246,9 @@ private[Decisioning] object EngagePipeline {
       // is already fighting while the pack's heart is still clean
       // rejoins the centroid instead of charging alone - the march leg
       // walks it home, the duel stands down here. Lone wolves duel as
-      // before. Foe-axis like the drill itself: ground pixels to a
-      // guessed goal explode on baseless maps.
-      val packMates = unit.squad.map(_.units.count(o => o.alive && o.unitClass.isWarrior)).getOrElse(0)
-      val outlier = ! unit.flying && ! Protoss.DarkTemplar(unit) && packMates >= 2 && unit.squad.exists(squad => {
-        val (ahead, _, _) = SquadState.foeGeometry(squad, With.frame, unit)
-        SquadState.outlierYields(
-          MarchDress.outlierHold(unit.id, ahead),
-          unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty,
-          SquadState.medianContact(squad, With.frame))
-      })
+      // before. One shared predicate (the march leg, the brawl and the
+      // terminal read the same), so nobody disagrees about who rallies.
+      val outlier = Tactic.Squads.MarchOrders.outlierStandsDown(unit)
       // Forced drill (owner order): while the window runs nobody charges,
       // no matter what - not on sight, not on contact, not for the pack.
       // The bitten vanguard rallies home through the outlier leg above
@@ -300,6 +293,26 @@ private[Decisioning] object EngagePipeline {
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
+      // Outlier rally (owner order): the march sent this hull home to
+      // the pack - far ahead fighting alone while the pack's heart is
+      // still clean. Brawl and Charge stood down above, so the terminal
+      // walks the march's own terminus instead of sliding at the target:
+      // sliding fights alone and splits the army in half, rallying
+      // reforms the line. Standing fire stays untouched - only feet
+      // obey here.
+      if (Tactic.Squads.MarchOrders.outlierStandsDown(unit)) {
+        unit.agent.act("RallyingToPack")
+        unit.squadIntent.terminus match {
+          case Some(goal) if unit.pixelDistanceCenter(goal) > 3 * 32 =>
+            unit.agent.forceTo(goal)
+            combat.maneuvers.move()
+          case _ =>
+            Commander.hold(unit)
+        }
+
+        return UnitControl.Claimed
+      }
+
       if ( ! SuicideEngageBehavior.run(unit) && ! IdleEngageBehavior.run(unit)) RepositionBehavior.run(unit, combat)
       UnitControl.Claimed
     }

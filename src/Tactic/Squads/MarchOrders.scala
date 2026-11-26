@@ -201,6 +201,25 @@ object MarchOrders {
     unit.unitClass.isWarrior && ! unit.flying && ! Protoss.DarkTemplar(unit) &&
       unit.squad.exists(squad => SquadState.update(squad, With.frame) == SquadState.FormationPending)
 
+  /**
+   * Outlier stand-down (thin game seam shared by the march, the motion
+   * verdict and the technique): a hull far ahead of its pack that is
+   * already fighting while the pack's heart is still clean rejoins the
+   * centroid instead of dueling alone - the march leg walks it home,
+   * the duel stands down. Lone wolves duel as before. Same predicate
+   * everywhere, so the march, the charge gate, the brawl and the
+   * terminal never disagree about who rallies.
+   */
+  def outlierStandsDown(unit: FriendlyUnitInfo): Boolean =
+    ! unit.flying && ! Protoss.DarkTemplar(unit) && unit.squad.exists(squad =>
+      squad.units.count(o => o.alive && o.unitClass.isWarrior) >= 2 && {
+        val (ahead, _, _) = SquadState.foeGeometry(squad, With.frame, unit)
+        SquadState.outlierYields(
+          MarchDress.outlierHold(unit.id, ahead),
+          unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty,
+          SquadState.medianContact(squad, With.frame))
+      })
+
   private def assembleFor(squad: Squad, unit: FriendlyUnitInfo): (Boolean, Pixel, Boolean) = {
     if ( ! unit.unitClass.isWarrior || ! unit.canMove || unit.agent.isScout || unit.flying) return (false, unit.pixel, false)
 
