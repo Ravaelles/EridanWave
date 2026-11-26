@@ -89,13 +89,14 @@ object CommanderCore {
    */
   /**
    * Drill guard (owner order, extraordinary formation): while this hull
-   * drills pre-contact it holds a formation order - attack issuances
-   * never leave this door. Blocked attempts land in the ledger (Low:
-   * the drill working as designed, not an error), so every override
-   * stays countable instead of silent.
+   * drills, attack-MOVES never leave this door - charging breaks the
+   * line, so the pack finishes first. Standing volleys and swing trades
+   * keep flowing: only movement breaks formation, never fire. Blocked
+   * attempts land in the ledger (Low: the drill working as designed,
+   * not an error), so every override stays countable instead of silent.
    */
   private def drillBlocks(unit: FriendlyUnitInfo, issuer: OrderIssuer.Issuer): Boolean = {
-    if (issuer != OrderIssuer.MoveAttackMove && issuer != OrderIssuer.EngageAttack) return false
+    if (issuer != OrderIssuer.MoveAttackMove) return false
 
     if ( ! Tactic.Squads.MarchOrders.assemblyHolding(unit)) return false
 
@@ -146,10 +147,11 @@ object CommanderCore {
     unit.agent.bidReason = None
     if (bids.isEmpty) return
 
-    // The drill guard binds the capture window too: attack bids posted
+    // The drill guard binds the capture window too: attack-move bids posted
     // while this hull drills never run - the line finishes first.
+    // Standing volleys pass through untouched.
     val live = bids.filterNot(b =>
-      (b.issuer == OrderIssuer.MoveAttackMove || b.issuer == OrderIssuer.EngageAttack) &&
+      b.issuer == OrderIssuer.MoveAttackMove &&
       Tactic.Squads.MarchOrders.assemblyHolding(unit))
     if (live.isEmpty) {
       ErrorLedger.note(

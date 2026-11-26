@@ -198,7 +198,8 @@ object MarchOrders {
     * gait asks this instead of marching at a stale goal - the march owns
     * drill feet outright while the line forms. */
   def isDrilling(unit: FriendlyUnitInfo): Boolean =
-    unit.unitClass.isWarrior && unit.squad.exists(squad => SquadState.update(squad, With.frame) == SquadState.FormationPending)
+    unit.unitClass.isWarrior && ! unit.flying && ! Protoss.DarkTemplar(unit) &&
+      unit.squad.exists(squad => SquadState.update(squad, With.frame) == SquadState.FormationPending)
 
   private def assembleFor(squad: Squad, unit: FriendlyUnitInfo): (Boolean, Pixel, Boolean) = {
     if ( ! unit.unitClass.isWarrior || ! unit.canMove || unit.agent.isScout || unit.flying) return (false, unit.pixel, false)
