@@ -2,9 +2,9 @@ package Tactic.Squads.Decisions
 
 import org.scalatest.funsuite.AnyFunSuite
 
-class FormationReadinessSuite extends AnyFunSuite {
+class SquadStateSuite extends AnyFunSuite {
 
-  import FormationReadiness._
+  import SquadState._
 
   test("no enemy near means no line to form") {
     assert(next(Chaotic, minGapTiles = 30.0, spreadTiles = 9.0, contactAny = false, retreating = false) == Chaotic)
@@ -42,12 +42,15 @@ class FormationReadinessSuite extends AnyFunSuite {
   test("the lull re-forms: Fighting without contact reads the line again") {
     assert(next(Fighting, minGapTiles = 8.0, spreadTiles = 9.0, contactAny = false, retreating = false) == FormationPending)
     assert(next(Fighting, minGapTiles = 8.0, spreadTiles = 1.0, contactAny = false, retreating = false) == FormationReady)
-    assert(next(Fighting, minGapTiles = 8.0, spreadTiles = 9.0, contactAny = false, retreating = true) == Chaotic)
+    assert(next(Fighting, minGapTiles = 8.0, spreadTiles = 9.0, contactAny = false, retreating = true) == Withdrawing)
   }
 
-  test("retreat dissolves the line back to chaos") {
-    assert(next(FormationPending, minGapTiles = 8.0, spreadTiles = 9.0, contactAny = false, retreating = true) == Chaotic)
-    assert(next(FormationReady, minGapTiles = 8.0, spreadTiles = 1.0, contactAny = false, retreating = true) == Chaotic)
+  test("retreat moves to Withdrawing, whose end dissolves to chaos") {
+    assert(next(FormationPending, minGapTiles = 8.0, spreadTiles = 9.0, contactAny = false, retreating = true) == Withdrawing)
+    assert(next(FormationReady, minGapTiles = 8.0, spreadTiles = 1.0, contactAny = false, retreating = true) == Withdrawing)
+    assert(next(Fighting, minGapTiles = 8.0, spreadTiles = 1.0, contactAny = false, retreating = true) == Withdrawing)
+    assert(next(Withdrawing, minGapTiles = 8.0, spreadTiles = 9.0, contactAny = false, retreating = false) == Chaotic)
+    assert(next(Withdrawing, minGapTiles = 8.0, spreadTiles = 9.0, contactAny = true, retreating = false) == Fighting)
   }
 
   test("the rear holds, the middle falls back to it, the lost wait") {
@@ -82,5 +85,35 @@ class FormationReadinessSuite extends AnyFunSuite {
     assert(mayFightState(Fighting, contactAny = false, minGapTiles = 8.0))
     assert(mayFightState(FormationReady, contactAny = false, minGapTiles = 8.0))
     assert(mayFightState(Chaotic, contactAny = false, minGapTiles = 8.0))
+    assert( ! mayFightState(Withdrawing, contactAny = false, minGapTiles = 8.0))
+    assert( ! mayFightState(Withdrawing, contactAny = true, minGapTiles = 8.0))
+  }
+
+  test("each state owns its behavior list, nothing more") {
+    assert(Chaotic.allowed == Set(
+      "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk",
+      "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim",
+      "Hunt"))
+    assert(FormationPending.allowed == Set(
+      "Formation",
+      "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk",
+      "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim"))
+    assert(FormationReady.allowed == Set(
+      "Formation",
+      "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk",
+      "ContainFire", "AlwaysAttack",
+      "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim"))
+    assert(Fighting.allowed == Set(
+      "Charge", "ContainFire", "AlwaysAttack", "Brawl", "Abuse", "SuperKite",
+      "Scavenge", "Push", "Reposition", "Potshot",
+      "DragoonStand", "DragoonCarrier", "DragoonMineDefuse",
+      "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk",
+      "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim",
+      "Hunt",
+      "Retreat", "Rearguard"))
+    assert(Withdrawing.allowed == Set(
+      "Retreat", "Potshot", "Rearguard",
+      "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim",
+      "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk"))
   }
 }

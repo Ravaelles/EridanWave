@@ -493,7 +493,8 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
     unit.agent.capturingBids = true
     unit.agent.bidReason = None
     while (i < TechniquePipeline.stages.length && ! claimed) {
-      claimed = TechniquePipeline.stages(i).shouldRun(unit, this, advance).claimed
+      val stage = TechniquePipeline.stages(i)
+      claimed = Tactic.Squads.Decisions.SquadState.allows(unit, stage.name) && stage.shouldRun(unit, this, advance).claimed
       i += 1
     }
     // The engage never claims: it runs for side effects when nothing

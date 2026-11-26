@@ -3,35 +3,87 @@ package Tactic.Squads.Decisions
 import Lifecycle.PerGame
 import Lifecycle.With
 import Mathematics.Maff
+import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Squad
 import Utilities.?
 
 import scala.collection.mutable
 
 /**
- * Squad formation state (one source of truth for the line drill):
- * Chaotic (no line - stragglers, post-retreat) becomes FormationPending once a
- * seen enemy stands inside formation reach, FormationPending becomes FormationReady once
- * the front-back depth closes to shoulder-to-shoulder, and any contact
- * (or its imminence) hands the squad to Fighting - the pack joins the
- * bite instead of posing through the grind. A lull re-reads the line
- * (back to FormationPending or FormationReady); retreat dissolves everything to Chaotic.
- * Pure transition table below, pinned in FormationReadinessSuite; the
- * thin per-squad memory beside it ticks once per frame. March and
- * technique read the state instead of re-deriving forming from their
- * own gates, so the line drills as one.
+ * Squad state (one source of truth for the pack): Chaotic (no line -
+ * stragglers, post-retreat) becomes FormationPending once a seen enemy
+ * stands inside formation reach, FormationPending becomes FormationReady
+ * once the front-back depth closes to shoulder-to-shoulder, and any
+ * contact (or its imminence) hands the squad to Fighting - the pack
+ * joins the bite instead of posing through the grind. A lull re-reads
+ * the line (back to FormationPending or FormationReady); retreat moves
+ * to Withdrawing, whose end dissolves back to Chaotic. Pure transition
+ * table below, pinned in SquadStateSuite; the thin per-squad memory
+ * beside it ticks once per frame. March and technique read the state
+ * instead of re-deriving forming from their own gates, and the dispatch
+ * runs only the behaviors each state allows - so the line drills as
+ * one and never fights before contact.
  */
-object FormationReadiness extends PerGame {
+object SquadState extends PerGame {
 
-  sealed trait FormState
+  sealed trait FormState {
 
-  case object Chaotic extends FormState
+    /** Behaviors this state may run, by group name: the squad owns the
+      * list, children never override it. Adding a state without a list
+      * does not compile. */
+    def allowed: Set[String]
+  }
 
-  case object FormationPending extends FormState
+  case object Chaotic extends FormState {
+    def allowed: Set[String] = MarchPack ++ SurvivalPack ++ HuntPack
+  }
 
-  case object FormationReady extends FormState
+  case object FormationPending extends FormState {
+    def allowed: Set[String] = FormationPack ++ MarchPack ++ SurvivalPack
+  }
 
-  case object Fighting extends FormState
+  case object FormationReady extends FormState {
+    def allowed: Set[String] = FormationPack ++ MarchPack ++ ArcFirePack ++ SurvivalPack
+  }
+
+  case object Fighting extends FormState {
+    def allowed: Set[String] = DuelPack ++ MarchPack ++ SurvivalPack ++ HuntPack ++ RetreatPack
+  }
+
+  case object Withdrawing extends FormState {
+    def allowed: Set[String] = RetreatPack ++ SurvivalPack ++ MarchPack
+  }
+
+  /**
+   * Behavior groups (one line per state above): shared wrappers so the
+   * per-state lists never repeat themselves. A stage belongs to as many
+   * groups as its doctrine needs; the cross-check suite pins every
+   * pipeline stage to at least one state and every listed name to a
+   * real stage, so neither side drifts silently.
+   */
+  val SurvivalPack: Set[String] = Set(
+    "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim")
+  val FormationPack: Set[String] = Set(
+    "Formation")
+  val MarchPack: Set[String] = Set(
+    "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk")
+  val HuntPack: Set[String] = Set(
+    "Hunt")
+  val ArcFirePack: Set[String] = Set(
+    "ContainFire", "AlwaysAttack")
+  val DuelPack: Set[String] = Set(
+    "Charge", "ContainFire", "AlwaysAttack", "Brawl", "Abuse", "SuperKite",
+    "Scavenge", "Push", "Reposition", "Potshot",
+    "DragoonStand", "DragoonCarrier", "DragoonMineDefuse")
+  val RetreatPack: Set[String] = Set(
+    "Retreat", "Potshot", "Rearguard")
+
+  /** All states, for suites that pin the whole mapping at once. */
+  val allStates: Seq[FormState] = Seq(Chaotic, FormationPending, FormationReady, Fighting, Withdrawing)
+
+  /** Squadless hulls decide for themselves, like today. */
+  def allows(unit: FriendlyUnitInfo, stageName: String): Boolean =
+    unit.squad.forall(squad => update(squad, With.frame).allowed.contains(stageName))
 
   /** Front-back depth that (re)opens the drill, in tiles: past three the line walks in detail. */
   val spreadEnterTiles: Double = 3.0
@@ -45,7 +97,7 @@ object FormationReadiness extends PerGame {
   /** Sight flicker past the edge never flaps the line: release a tile and a half out. */
   val foeFarTiles: Double = 13.5
 
-  /** Gap at or inside this, in tiles, belongs to the duel: the drill freezes, never re-votes. */
+  /** Gap at or inside this, in tiles, belongs to the duel: contact hands the squad to Fighting. */
   val contactGapTiles: Double = 2.0
 
   /** Rear rank band, in tiles: hulls this close to the rearmost hold the anchor. */
@@ -82,12 +134,14 @@ object FormationReadiness extends PerGame {
 
   /**
    * Commander's permission (pure flags for the suite): while the squad
-   * drills pre-contact nobody votes to fight - the squad says when the
-   * duel may start, never the soldier. Contact (or its imminence) hands
-   * the frame back: a bitten hull fights, drill or not.
+   * drills pre-contact nobody votes to fight, and nobody votes while
+   * withdrawing either - the squad says when the duel may start, never
+   * the soldier. Contact (or its imminence) hands the frame back: a
+   * bitten hull fights, drill or not. Covering fire needs no votes, so
+   * the rearguard keeps working through the withdrawal.
    */
   def mayFightState(current: FormState, contactAny: Boolean, minGapTiles: Double): Boolean =
-    current != FormationPending || contactAny || minGapTiles <= contactGapTiles
+    current != Withdrawing && (current != FormationPending || contactAny || minGapTiles <= contactGapTiles)
 
   /** Fallback chase cap, in tiles: farther ahead than this the hull holds
     * and waits instead of moonwalking across the map to a lost rear. */
@@ -99,16 +153,17 @@ object FormationReadiness extends PerGame {
     spreadTiles: Double,
     contactAny: Boolean,
     retreating: Boolean): FormState = {
-    if (retreating) return Chaotic
+    if (retreating) return Withdrawing
 
-    // Contact is the handover, not a freeze: anyone bitten fights, and
-    // the pack joins instead of posing through the grind. Imminence
-    // counts the same - at two tiles the duel owns the next frames.
+    // Contact is the handover: anyone bitten fights, and the pack joins
+    // instead of posing through the grind. Imminence counts the same -
+    // at two tiles the duel owns the next frames.
     if (contactAny || minGapTiles <= contactGapTiles) return Fighting
 
     if (minGapTiles > foeFarTiles) return Chaotic
 
     current match {
+      case Withdrawing => Chaotic
       case Fighting => ?(spreadTiles > spreadEnterTiles, FormationPending, FormationReady)
       case FormationReady  => ?(spreadTiles > spreadEnterTiles, FormationPending, FormationReady)
       case FormationPending => ?(spreadTiles <= spreadExitTiles, FormationReady, FormationPending)

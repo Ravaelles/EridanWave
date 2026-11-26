@@ -392,7 +392,8 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
     var i = 0
     var claimed = false
     while (i < EngagePipeline.stages.length && ! claimed) {
-      claimed = EngagePipeline.stages(i).shouldRun(unit, combat, advance).claimed
+      val stage = EngagePipeline.stages(i)
+      claimed = Tactic.Squads.Decisions.SquadState.allows(unit, stage.name) && stage.shouldRun(unit, combat, advance).claimed
       i += 1
     }
     if (claimed) {
@@ -465,7 +466,8 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
     var i = 0
     var claimed = false
     while (i < EngagePipeline.duelStages.length && ! claimed) {
-      claimed = EngagePipeline.duelStages(i).shouldRun(unit, combat, advance).claimed
+      val stage = EngagePipeline.duelStages(i)
+      claimed = Tactic.Squads.Decisions.SquadState.allows(unit, stage.name) && stage.shouldRun(unit, combat, advance).claimed
       i += 1
     }
   }
