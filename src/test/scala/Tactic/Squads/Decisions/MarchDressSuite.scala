@@ -57,6 +57,15 @@ class MarchDressSuite extends AnyFunSuite {
     assert( ! MarchDress.holdDress(424244, 1.8))
   }
 
+  test("outlier wait latches the same band on its own home") {
+    val id = 515151
+    assert( ! MarchDress.outlierHold(id, 0.0))
+    assert(MarchDress.outlierHold(id, 3.0))
+    assert(MarchDress.outlierHold(id, 2.0))
+    assert( ! MarchDress.outlierHold(id, 1.0))
+    assert( ! MarchDress.outlierHold(id, 2.0))
+  }
+
   test("a hull with a shot holds nothing") {
     assert(MarchDress.shouldHoldForPack(true, true, false, false, false, holdDress = true, targetsInRange = false))
     assert( ! MarchDress.shouldHoldForPack(true, true, false, false, false, holdDress = true, targetsInRange = true))

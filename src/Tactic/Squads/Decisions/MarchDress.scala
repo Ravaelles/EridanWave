@@ -32,10 +32,27 @@ object MarchDress {
 
   private val dressing = new Latch
 
-  def reset(): Unit = { dressing.reset(); openingHolding.reset() }
+  def reset(): Unit = { dressing.reset(); openingHolding.reset(); outlier.reset() }
 
   def holdDress(unitId: Int, aheadTiles: Double): Boolean =
     dressing(
+      unitId,
+      fires    = aheadTiles > dressEnterTiles,
+      releases = aheadTiles < dressExitTiles,
+      initial  = aheadTiles > waitAheadTiles)
+
+  /**
+   * Outlier latch (same band shape as the dress wait, separate home):
+   * a hull far ahead of the pack holds its side instead of flip-flopping
+   * between rejoining and dueling as the pack breathes. Per-unit state,
+   * reset per game like the other march watches. Reads foe-axis
+   * distances exclusively - ground pixels to a guessed map goal
+   * explode on baseless maps, while tiles to a seen enemy never lie.
+   */
+  private val outlier = new Latch
+
+  def outlierHold(unitId: Int, aheadTiles: Double): Boolean =
+    outlier(
       unitId,
       fires    = aheadTiles > dressEnterTiles,
       releases = aheadTiles < dressExitTiles,

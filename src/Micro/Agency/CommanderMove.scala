@@ -128,6 +128,26 @@ object CommanderMove {
       return
     }
 
+    // Drill freeze (owner order, extraordinary formation): while our
+    // squad drills, no march order may take a hull nearer to any visible
+    // enemy - fallbacks and rejoiners walk away or laterally by
+    // construction, so a destination closing on the foe is always a
+    // stale march goal, never the drill. It becomes a hold instead.
+    // Retreats keep their own way out: the verdict owns those frames.
+    if (Tactic.Squads.MarchOrders.isDrilling(unit) &&
+      ! Tactic.Squads.Decisions.RetreatVerdict.held(unit.id, With.frame)) {
+      val foeNear = Maff.minBy(With.units.enemy.view.filter(e =>
+        e.alive && e.likelyStillThere && e.visible && e.unitClass.isWarrior))(
+        unit.pixelDistanceEdge(_))
+      foeNear.foreach(foe => {
+        if (unit.pixelDistanceEdge(foe) - to.pixelDistance(foe.pixel) > 32.0) {
+          Commander.hold(unit)
+
+          return
+        }
+      })
+    }
+
     // Never cancel an imminent volley: an attack order on a live target
     // in range owns the frame while the shot is about to leave -
     // re-issuing a move over it trades the volley for a step. A cooling

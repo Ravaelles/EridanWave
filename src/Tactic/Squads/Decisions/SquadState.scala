@@ -209,18 +209,57 @@ object SquadState extends PerGame {
     ahead - rearBandTiles
   }
 
-  private val memory = new mutable.HashMap[Squad, (Int, FormState, Int, Boolean, Double, Boolean)]()
+  private final case class PackRead(
+    frame: Int,
+    state: FormState,
+    formStart: Int,
+    contactAny: Boolean,
+    minGap: Double,
+    medianContact: Boolean,
+    rearGap: Double)
+
+  private val memory = new mutable.HashMap[Squad, PackRead]()
 
   def state(squad: Squad): FormState =
-    memory.get(squad).map(_._2).getOrElse(Chaotic)
+    memory.get(squad).map(_.state).getOrElse(Chaotic)
 
   /** Median contact (thin read over the tick above): whether the pack's
     * heart is fighting. Frame-cached with the state itself. */
   def medianContact(squad: Squad, frame: Int): Boolean = {
     update(squad, frame)
 
-    memory(squad)._6
+    memory(squad).medianContact
   }
+
+  /** Rear gap (thin read over the tick above): how far the rearmost
+    * hull stands from the nearest seen enemy. Frame-cached. */
+  def rearGap(squad: Squad, frame: Int): Double = {
+    update(squad, frame)
+
+    memory(squad).rearGap
+  }
+
+  /**
+   * Foe-axis pack geometry (owner order): how far this hull stands
+   * ahead of the rearmost pack mate, in tiles to the nearest seen
+   * enemy - never in ground pixels to a guessed map goal, which
+   * explodes on baseless maps while the pack still dresses. Returns
+   * (ahead, own gap, rear gap); non-finite while blind, and blind
+   * hulls hold instead of marching at ghosts.
+   */
+  def foeGeometry(squad: Squad, frame: Int, unit: FriendlyUnitInfo): (Double, Double, Double) = {
+    update(squad, frame)
+
+    val my = gapOf(unit)
+    val rear = memory(squad).rearGap
+    (rear - my, my, rear)
+  }
+
+  private def gapOf(unit: FriendlyUnitInfo): Double =
+    Maff.minBy(unit.matchups.threats.view.filter(t =>
+      t.likelyStillThere && t.visible && t.unitClass.isWarrior))(
+      unit.pixelDistanceEdge(_))
+      .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
 
   /**
    * Commander's permission (thin game seam over the pure flag): while
@@ -230,9 +269,9 @@ object SquadState extends PerGame {
    */
   def mayFight(squad: Squad, frame: Int): Boolean = {
     val grown = update(squad, frame)
-    val (_, _, _, contactAny, minGap, _) = memory(squad)
+    val read = memory(squad)
 
-    mayFightState(grown, contactAny, minGap)
+    mayFightState(grown, read.contactAny, read.minGap)
   }
 
   /**
@@ -245,9 +284,8 @@ object SquadState extends PerGame {
   def formForced(squad: Squad, frame: Int): Boolean = {
     update(squad, frame)
 
-    memory.get(squad).exists { case (f, st, start, _, minGap, _) =>
-      f == frame && st == FormationPending && (frame - start) < requiredFormFrames(minGap)
-    }
+    memory.get(squad).exists(read =>
+      read.frame == frame && read.state == FormationPending && (frame - read.formStart) < requiredFormFrames(read.minGap))
   }
 
   /**
@@ -263,25 +301,23 @@ object SquadState extends PerGame {
    * commits everyone. Imminence and vote freshness keep the nearest foe.
    */
   def update(squad: Squad, frame: Int): FormState = {
-    memory.get(squad).filter(_._1 == frame).map(_._2).foreach(found => return found)
+    memory.get(squad).filter(_.frame == frame).map(_.state).foreach(found => return found)
 
     val warriors = squad.units.filter(o => o.alive && o.unitClass.isWarrior)
     if (warriors.isEmpty) {
-      memory(squad) = (frame, Chaotic, frame, false, Double.PositiveInfinity, false)
+      memory(squad) = PackRead(frame, Chaotic, frame, contactAny = false, Double.PositiveInfinity, medianContact = false, Double.PositiveInfinity)
 
       return Chaotic
     }
 
     val coords = warriors.map(_.tileDistanceCenter(squad.vicinity))
     val spread = if (coords.size < 2) 0.0 else coords.max - coords.min
-    def gapOf(o: FriendlyUnitInfo): Double =
-      Maff.minBy(o.matchups.threats.view.filter(t =>
-        t.likelyStillThere && t.visible && t.unitClass.isWarrior))(
-        o.pixelDistanceEdge(_))
-        .map(o.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
-    val minGap = warriors.map(gapOf).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+    val gaps = warriors.map(o => (o, gapOf(o))).toMap
+    val minGap = gaps.values.reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+    val finiteGaps = gaps.values.filter(_ < Double.PositiveInfinity)
+    val rearGap = finiteGaps.reduceOption(_ max _).getOrElse(Double.PositiveInfinity)
     val median = Maff.minBy(warriors)(o => o.pixelDistanceSquared(Maff.centroid(warriors.view.map(_.pixel)))).get
-    val medianGap = gapOf(median)
+    val medianGap = gaps.getOrElse(median, Double.PositiveInfinity)
     val contactMedian = median.matchups.targetsInRange.nonEmpty || median.matchups.threatsInRange.nonEmpty
     val contactAny = warriors.exists(o => o.matchups.targetsInRange.nonEmpty || o.matchups.threatsInRange.nonEmpty)
     val retreating = RetreatVerdict.heldArmy(frame)
@@ -293,7 +329,8 @@ object SquadState extends PerGame {
     // than sight range); ladder keeps the twelve-tile dress edge.
     val drillGap = if (With.umsMode && minGap < Double.PositiveInfinity) math.min(medianGap, foeNearTiles) else medianGap
     val grown = next(state(squad), drillGap, spread, contactMedian, retreating)
-    val (_, prev, formStart, _, _, _) = memory.getOrElse(squad, (frame, Chaotic, frame, false, Double.PositiveInfinity, false))
+    val prev = memory.get(squad).map(_.state).getOrElse(Chaotic)
+    val formStart = memory.get(squad).map(_.formStart).getOrElse(frame)
     // Fresh drills start the clock; re-drills after a lull or a break
     // continue the old session instead of forcing a new window mid-brawl
     // - otherwise a one-frame contact flicker would re-arm the 60-frame
@@ -302,7 +339,7 @@ object SquadState extends PerGame {
     val fresh = prev == Chaotic || prev == Withdrawing
     val started = if (fresh && grown == FormationPending) frame else formStart
     val forced = enforceMinForm(prev, grown, frame - started, requiredFormFrames(minGap))
-    memory(squad) = (frame, forced, started, contactAny, minGap, contactMedian)
+    memory(squad) = PackRead(frame, forced, started, contactAny, minGap, contactMedian, rearGap)
 
     forced
   }

@@ -194,6 +194,12 @@ object MarchOrders {
   def assemblyHolding(unit: FriendlyUnitInfo): Boolean =
     unit.squad.exists(squad => assembleFor(squad, unit)._1)
 
+  /** Drilling right now (thin read over the tick above): the unit-phase
+    * gait asks this instead of marching at a stale goal - the march owns
+    * drill feet outright while the line forms. */
+  def isDrilling(unit: FriendlyUnitInfo): Boolean =
+    unit.unitClass.isWarrior && unit.squad.exists(squad => SquadState.update(squad, With.frame) == SquadState.FormationPending)
+
   private def assembleFor(squad: Squad, unit: FriendlyUnitInfo): (Boolean, Pixel, Boolean) = {
     if ( ! unit.unitClass.isWarrior || ! unit.canMove || unit.agent.isScout || unit.flying) return (false, unit.pixel, false)
 
@@ -212,11 +218,14 @@ object MarchOrders {
     val mates = squad.units.filter(o => o.alive && o.unitClass.isWarrior && ! o.flying)
     if (mates.size < 2) return (false, unit.pixel, false)
 
-    val rearCoord = mates.map(_.tileDistanceCenter(squad.vicinity)).max
-    val myCoord = unit.tileDistanceCenter(squad.vicinity)
-    if (myCoord > rearCoord + SquadState.rearBandTiles) return (false, unit.pixel, false)
+    // Foe-axis anchor (owner order): form at the rearmost hull measured
+    // in tiles to the seen enemy, never in ground pixels to a guessed
+    // map goal - the goal estimate explodes on baseless maps while the
+    // pack still dresses.
+    val (ahead, myGap, rearGap) = SquadState.foeGeometry(squad, With.frame, unit)
+    if (ahead < -SquadState.rearBandTiles) return (false, unit.pixel, false)
 
-    val step = SquadState.backStepTiles(myCoord, rearCoord)
+    val step = SquadState.backStepTiles(myGap, rearGap)
     if (step <= 0) {
       unit.agent.act("FormationPending")
 
@@ -393,27 +402,18 @@ object MarchOrders {
       isMelee           = unit.unitClass.melee,
       nearEnemyTiles    = nearEnemyTiles)
     val (finalMarch, rallying) = rallyLeg(squad, unit, finalTravel, suicide, slotOpen)
-    val (outliering, outlierPixel) = outlierLeg(squad, unit, suicide, slotOpen, meanDistToGoalTiles)
+    val (outliering, outlierPixel) = outlierLeg(squad, unit, suicide, slotOpen)
     val joinPixel              = joinLeg(squad, unit, suicide, slotOpen)
     val (holding, homing)      = dressLeg(squad, unit, meanDistToGoalTiles, suicide, dressOpen)
     val (umsHolding, umsPixel) = umsHoldLeg(squad, unit, facts)
     val (assembling, assemblePixel, assembleStepped) = assembleFor(squad, unit)
     val drilling = unit.unitClass.isWarrior && SquadState.update(squad, With.frame) == SquadState.FormationPending
     val drillHold = drilling && ! assembling && ! outliering && ! rallying && ! homing
-    // Extraordinary enforcement (owner order): a drilling hull holds a
-    // formation order every frame - the anchor plants HoldPosition
-    // outright (no arrived-sleep keeps a stale spawn attack-move alive),
-    // the fallback owns an explicit back-step the march below executes.
-    // Every drilling hull pins its decision, so the march gait below
-    // never walks a stale goal instead of the drill.
-    if (assembling) {
-      unit.agent.decision.set(assemblePixel)
-      if ( ! assembleStepped) Commander.hold(unit)
-    }
-    if (drillHold) {
-      unit.agent.decision.set(unit.pixel)
-      Commander.hold(unit)
-    }
+    // Drill intent (owner order): while the squad drills, the march votes
+    // formation positions (fallback, rally home, in-place hold) and the
+    // unit-phase gait below executes them - march-set pixels die in the
+    // per-frame destination reset, so only the gait's own forceTo moves
+    // a drilling hull. Nothing walks at the enemy.
     // Far dress-and-wait (UMS mirrors, no reavers): arriving at five
     // tiles outside gun reach the line dresses and waits for the enemy
     // ball instead of trickling into it, creeping a step every couple
@@ -483,14 +483,15 @@ object MarchOrders {
    * Ground blades and guns only: fliers dance their own dance, Dark
    * Templar duel alone by doctrine. Rally, never retreat.
    */
-  private def outlierLeg(squad: Squad, unit: FriendlyUnitInfo, suicide: Boolean, slotOpen: Boolean, meanDistToGoalTiles: Double): (Boolean, Pixel) = {
+  private def outlierLeg(squad: Squad, unit: FriendlyUnitInfo, suicide: Boolean, slotOpen: Boolean): (Boolean, Pixel) = {
     if (unit.flying || Protoss.DarkTemplar(unit)) return (false, unit.pixel)
 
     val pack = squad.centroidGround
     val ownContact = unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty
+    val (ahead, _, _) = SquadState.foeGeometry(squad, With.frame, unit)
     val outlier = ! suicide && slotOpen && squad.fightConsensus && SquadRally.mayRally(unit.unitClass.isWarrior, unit.agent.shouldFight) &&
       SquadState.outlierYields(
-        MarchDress.holdDress(unit.id, meanDistToGoalTiles - unit.tileDistanceCenter(squad.vicinity)),
+        MarchDress.outlierHold(unit.id, ahead),
         ownContact,
         SquadState.medianContact(squad, With.frame))
     (outlier, ?(outlier, pack, unit.pixel))

@@ -12,6 +12,7 @@ import Micro.Actions.Combat.Decisioning.Formation.{FormationHold, Overwhelmingly
 import Micro.Actions.Combat.Decisioning.Techniques._
 import Micro.Actions.UnitControl
 import Micro.Actions.Combat.Decisioning.Kiting.{FacingAway, KiteAway}
+import Micro.Agency.Commander
 import Micro.Agency.CommanderCore
 import Micro.Agency.UnitIntentionReason
 import ProxyBwapi.Races.Protoss
@@ -81,6 +82,11 @@ private[Decisioning] object EngagePipeline {
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
       Debugging.Probe.note("Gate", unit.id, s"advance=$advance prey=${preyDrive(unit)} consensus=${combat.fightConsensus} home=${unit.squadIntent.marchHome} commit=${unit.agent.commit}")
+      // Drill owns the march gait (owner order): while the squad forms,
+      // walk the march's own terminus through a fresh force - it beats
+      // formation slots that would otherwise drag the line at the enemy.
+      // Hold in place on arrival, so no arrived-sleep keeps a stale spawn
+      // attack-move alive.
       // A loaded gun with something hittable never march-moves: the move
       // resets the firing solution on every consensus-off frame and the
       // volley never lands (BetaStar: VolleyHold/March flap till death).
@@ -94,7 +100,22 @@ private[Decisioning] object EngagePipeline {
         VolleyDiscipline.shouldVolley(retreating = false, unit.cooldownLeft, unit.matchups.targetsInRange.nonEmpty)
       val meleeStatic = unit.unitClass.melee && ! combat.shouldRetreat && Maff.minBy(unit.matchups.targetsInRange)(
         _.pixelDistanceEdge(unit)).exists(_.unitClass.isBuilding)
-      if ( ! advance && ! preyDrive(unit) && ! aimingVolley && ! meleeStatic) { combat.maneuvers.move(); UnitControl.Claimed } else UnitControl.Declined
+      if ( ! advance && ! preyDrive(unit) && ! aimingVolley && ! meleeStatic) {
+        if (Tactic.Squads.MarchOrders.isDrilling(unit)) {
+          unit.squadIntent.terminus match {
+            case Some(goal) if unit.pixelDistanceCenter(goal) > 3 * 32 =>
+              unit.agent.forceTo(goal)
+              combat.maneuvers.move()
+              UnitControl.Claimed
+            case _ =>
+              Commander.hold(unit)
+              UnitControl.Claimed
+          }
+        } else {
+          combat.maneuvers.move()
+          UnitControl.Claimed
+        }
+      } else UnitControl.Declined
     }
   }
 
@@ -221,19 +242,27 @@ private[Decisioning] object EngagePipeline {
         hasContact       = unit.matchups.threatsInRange.nonEmpty,
         squadEngagedUpon = combat.squadEngagedUpon,
         squadEngagingOn  = combat.squadEngagingOn) || combat.shouldChase
-      // Outlier rally (owner order): a hull far ahead of its pack and
-      // locally outnumbered rejoins the centroid instead of charging
-      // alone - the march leg walks it home, the duel stands down
-      // here. Lone wolves duel as before.
-      val meanDistToGoal = unit.squad.map(squad =>
-        Maff.mean(squad.units.view.map(_.pixelDistanceCenter(squad.vicinity))) / 32.0).getOrElse(Double.PositiveInfinity)
+      // Outlier rally (owner order): a hull far ahead of its pack that
+      // is already fighting while the pack's heart is still clean
+      // rejoins the centroid instead of charging alone - the march leg
+      // walks it home, the duel stands down here. Lone wolves duel as
+      // before. Foe-axis like the drill itself: ground pixels to a
+      // guessed goal explode on baseless maps.
       val packMates = unit.squad.map(_.units.count(o => o.alive && o.unitClass.isWarrior)).getOrElse(0)
-      val outlier = ! unit.flying && ! Protoss.DarkTemplar(unit) && packMates >= 2 && unit.squad.exists(squad =>
+      val outlier = ! unit.flying && ! Protoss.DarkTemplar(unit) && packMates >= 2 && unit.squad.exists(squad => {
+        val (ahead, _, _) = SquadState.foeGeometry(squad, With.frame, unit)
         SquadState.outlierYields(
-          MarchDress.holdDress(unit.id, meanDistToGoal - unit.tileDistanceCenter(squad.vicinity)),
+          MarchDress.outlierHold(unit.id, ahead),
           unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty,
-          SquadState.medianContact(squad, With.frame)))
-      val outer = (combat.distances.readyToApproachTarget || noVolley || KiteAway.exemptFromVolley(unit.totalHealth) || combat.shouldChase || KiteAway.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)) && bladeArrival && ! outlier
+          SquadState.medianContact(squad, With.frame))
+      })
+      // Forced drill (owner order): while the window runs nobody charges,
+      // no matter what - not on sight, not on contact, not for the pack.
+      // The bitten vanguard rallies home through the outlier leg above
+      // while the line proves itself; the whole pack joins once the drill
+      // stands. Retreat still dissolves everything through its own verdict.
+      val forced = unit.squad.exists(squad => SquadState.formForced(squad, With.frame))
+      val outer = (combat.distances.readyToApproachTarget || noVolley || KiteAway.exemptFromVolley(unit.totalHealth) || combat.shouldChase || KiteAway.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)) && bladeArrival && ! outlier && ! forced
       if ( ! outer) UnitControl.Declined
       else {
         // Tanks are never closed: the hold stands off siege and unsieged
