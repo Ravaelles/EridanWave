@@ -323,7 +323,16 @@ object MarchOrders {
     val catchUpFullSpeed = marchUnit.shouldFight && ! verdictRetreat && ! marchUnit.hasContact &&
       marchUnit.nearestStaticTiles.forall(_ > MarchDress.staticDressTiles) &&
       CatchUpMarch.catchUp(marchUnit.unitId, marchUnit.behindAlphaTiles)
-    val wanted = MotionVerdict.desired(verdictRetreat, marchUnit.hasDuel && ! catchUpFullSpeed, farWaitHolding(unit) || assemblyHolding(unit))
+    // Drill pins the verdict (owner order, extraordinary formation):
+    // while the squad drills every warrior dresses - even sight-only or
+    // momentarily blind. Per-unit visibility flickers at sight range and
+    // would otherwise flap Dress/Duel every few frames, wedging the
+    // latch on Duel and marching the duel out of the map. Contact hulls
+    // rally home through the outlier leg below; the verdict still holds
+    // the line. Eyes keep their jobs.
+    val drilling = unit.unitClass.isWarrior && ! unit.flying && ! Protoss.DarkTemplar(unit) &&
+      unit.squad.exists(s => SquadState.update(s, With.frame) == SquadState.FormationPending)
+    val wanted = MotionVerdict.desired(verdictRetreat, marchUnit.hasDuel && ! catchUpFullSpeed, farWaitHolding(unit) || assemblyHolding(unit) || drilling)
     MotionVerdict.update(unit.id, wanted, With.frame)
     val verdictDuel = MotionVerdict.held(unit.id, With.frame) == MotionVerdict.Duel
     val latched = marchUnit.copy(verdictRetreat = verdictRetreat, verdictDuel = verdictDuel)
