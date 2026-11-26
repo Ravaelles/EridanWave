@@ -398,13 +398,21 @@ object MarchOrders {
     val (holding, homing)      = dressLeg(squad, unit, meanDistToGoalTiles, suicide, dressOpen)
     val (umsHolding, umsPixel) = umsHoldLeg(squad, unit, facts)
     val (assembling, assemblePixel, assembleStepped) = assembleFor(squad, unit)
+    val drilling = unit.unitClass.isWarrior && SquadState.update(squad, With.frame) == SquadState.FormationPending
+    val drillHold = drilling && ! assembling && ! outliering && ! rallying && ! homing
     // Extraordinary enforcement (owner order): a drilling hull holds a
     // formation order every frame - the anchor plants HoldPosition
     // outright (no arrived-sleep keeps a stale spawn attack-move alive),
     // the fallback owns an explicit back-step the march below executes.
+    // Every drilling hull pins its decision, so the march gait below
+    // never walks a stale goal instead of the drill.
     if (assembling) {
-      if (assembleStepped) unit.agent.decision.set(assemblePixel)
-      else Commander.hold(unit)
+      unit.agent.decision.set(assemblePixel)
+      if ( ! assembleStepped) Commander.hold(unit)
+    }
+    if (drillHold) {
+      unit.agent.decision.set(unit.pixel)
+      Commander.hold(unit)
     }
     // Far dress-and-wait (UMS mirrors, no reavers): arriving at five
     // tiles outside gun reach the line dresses and waits for the enemy
@@ -420,9 +428,6 @@ object MarchOrders {
     // and the enemy closes the distance. Fallbacks step back, stragglers
     // rally home, everyone else holds. Strides, creeps and marches wait
     // for a formed line. Warriors only: eyes keep their jobs.
-    val drilling = unit.unitClass.isWarrior && SquadState.update(squad, With.frame) == SquadState.FormationPending
-    val drillHold = drilling && ! assembling && ! outliering && ! rallying && ! homing
-    if (drillHold) Commander.hold(unit)
     val terminus = ?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(umsHolding, umsPixel, ?(farWait, farCreep, ?(holding, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch))))))))
     val label    = ?(assembling || drillHold, MarchLabel.WaitingForPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(rallying || homing, MarchLabel.RallyingToPack, MarchLabel.MarchingToSlot)))))
     (terminus, label)

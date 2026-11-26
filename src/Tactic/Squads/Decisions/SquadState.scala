@@ -270,7 +270,14 @@ object SquadState extends PerGame {
     val contactMedian = median.matchups.targetsInRange.nonEmpty || median.matchups.threatsInRange.nonEmpty
     val contactAny = warriors.exists(o => o.matchups.targetsInRange.nonEmpty || o.matchups.threatsInRange.nonEmpty)
     val retreating = RetreatVerdict.heldArmy(frame)
-    val grown = next(state(squad), medianGap, spread, contactMedian, retreating)
+    // UMS forming ground (owner order): micro maps have no march to run,
+    // so the pack drills from the first sighting instead of walking at
+    // the enemy to the dress range - the drill freeze below replaces the
+    // march, and the line forms where it stands instead of trickling in.
+    // Sight caps the effect by construction (a seen foe is never farther
+    // than sight range); ladder keeps the twelve-tile dress edge.
+    val drillGap = if (With.umsMode && minGap < Double.PositiveInfinity) math.min(medianGap, foeNearTiles) else medianGap
+    val grown = next(state(squad), drillGap, spread, contactMedian, retreating)
     val (_, prev, formStart, _, _, _) = memory.getOrElse(squad, (frame, Chaotic, frame, false, Double.PositiveInfinity, false))
     val started = if (prev != FormationPending && grown == FormationPending) frame else formStart
     val forced = enforceMinForm(prev, grown, frame - started, requiredFormFrames(minGap))
