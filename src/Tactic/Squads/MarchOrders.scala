@@ -202,6 +202,28 @@ object MarchOrders {
       unit.squad.exists(squad => SquadState.update(squad, With.frame) == SquadState.FormationPending)
 
   /**
+   * Outlier ahead (one shared signal for the march leg and the duel):
+   * how far this hull stands ahead of its pack. Foe-axis while the pack
+   * shares vision - tiles to the seen enemy never lie. March-axis while
+   * it does not: a vanguard whose pack is blind has no foe-axis ahead
+   * (the rearmost seeing hull is itself), yet by definition it stands
+   * alone - the column marches on the goal, so the goal axis says who
+   * leads. Blind hulls are never ahead: they hold, never rally at
+   * ghosts. Both readers feed this one value into the one latch, so the
+   * march and the duel never disagree about who rallies.
+   */
+  def outlierAhead(squad: Squad, unit: FriendlyUnitInfo): Double = {
+    val (foeAhead, myGap, rearGap) = SquadState.foeGeometry(squad, With.frame, unit)
+    val shared = myGap < Double.PositiveInfinity && rearGap < Double.PositiveInfinity && rearGap != myGap
+    if (shared) foeAhead
+    else if (myGap < Double.PositiveInfinity) {
+      val mean = Maff.mean(squad.units.view.map(_.pixelDistanceCenter(squad.vicinity))) / 32.0
+      mean - unit.tileDistanceCenter(squad.vicinity)
+    }
+    else Double.NegativeInfinity
+  }
+
+  /**
    * Outlier stand-down (thin game seam shared by the march, the motion
    * verdict and the technique): a hull far ahead of its pack that is
    * already fighting while the pack's heart is still clean rejoins the
@@ -212,13 +234,11 @@ object MarchOrders {
    */
   def outlierStandsDown(unit: FriendlyUnitInfo): Boolean =
     ! unit.flying && ! Protoss.DarkTemplar(unit) && unit.squad.exists(squad =>
-      squad.units.count(o => o.alive && o.unitClass.isWarrior) >= 2 && {
-        val (ahead, _, _) = SquadState.foeGeometry(squad, With.frame, unit)
+      squad.units.count(o => o.alive && o.unitClass.isWarrior) >= 2 &&
         SquadState.outlierYields(
-          MarchDress.outlierHold(unit.id, ahead),
+          MarchDress.outlierHold(unit.id, outlierAhead(squad, unit)),
           unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty,
-          SquadState.medianContact(squad, With.frame))
-      })
+          SquadState.medianContact(squad, With.frame)))
 
   private def assembleFor(squad: Squad, unit: FriendlyUnitInfo): (Boolean, Pixel, Boolean) = {
     if ( ! unit.unitClass.isWarrior || ! unit.canMove || unit.agent.isScout || unit.flying) return (false, unit.pixel, false)
@@ -517,10 +537,9 @@ object MarchOrders {
 
     val pack = squad.centroidGround
     val ownContact = unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty
-    val (ahead, _, _) = SquadState.foeGeometry(squad, With.frame, unit)
     val outlier = ! suicide && slotOpen && squad.fightConsensus && SquadRally.mayRally(unit.unitClass.isWarrior, unit.agent.shouldFight) &&
       SquadState.outlierYields(
-        MarchDress.outlierHold(unit.id, ahead),
+        MarchDress.outlierHold(unit.id, outlierAhead(squad, unit)),
         ownContact,
         SquadState.medianContact(squad, With.frame))
     (outlier, ?(outlier, pack, unit.pixel))

@@ -101,6 +101,23 @@ private[Decisioning] object EngagePipeline {
       val meleeStatic = unit.unitClass.melee && ! combat.shouldRetreat && Maff.minBy(unit.matchups.targetsInRange)(
         _.pixelDistanceEdge(unit)).exists(_.unitClass.isBuilding)
       if ( ! advance && ! preyDrive(unit) && ! aimingVolley && ! meleeStatic) {
+        // Outlier rally first: a hull fighting alone ahead of a clean
+        // pack walks home to the live centroid whatever the march voted
+        // - same feet as the terminal below, so the gait never splits
+        // the frame against it.
+        if (Tactic.Squads.MarchOrders.outlierStandsDown(unit)) {
+          unit.agent.act("RallyingToPack")
+          val home = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
+          if (unit.pixelDistanceCenter(home) > 3 * 32) {
+            unit.agent.forceTo(home)
+            combat.maneuvers.move()
+          } else {
+            Commander.hold(unit)
+          }
+
+          return UnitControl.Claimed
+        }
+
         if (Tactic.Squads.MarchOrders.isDrilling(unit)) {
           unit.squadIntent.terminus match {
             case Some(goal) if unit.pixelDistanceCenter(goal) > 3 * 32 =>
@@ -296,18 +313,20 @@ private[Decisioning] object EngagePipeline {
       // Outlier rally (owner order): the march sent this hull home to
       // the pack - far ahead fighting alone while the pack's heart is
       // still clean. Brawl and Charge stood down above, so the terminal
-      // walks the march's own terminus instead of sliding at the target:
-      // sliding fights alone and splits the army in half, rallying
-      // reforms the line. Standing fire stays untouched - only feet
-      // obey here.
+      // walks home to the pack centroid instead of sliding at the
+      // target: sliding fights alone and splits the army in half,
+      // rallying reforms the line. The centroid is read live, never
+      // from the march intent - the march leg gates on consensus the
+      // duel does not share, but home is home either way. Standing fire
+      // stays untouched - only feet obey here.
       if (Tactic.Squads.MarchOrders.outlierStandsDown(unit)) {
         unit.agent.act("RallyingToPack")
-        unit.squadIntent.terminus match {
-          case Some(goal) if unit.pixelDistanceCenter(goal) > 3 * 32 =>
-            unit.agent.forceTo(goal)
-            combat.maneuvers.move()
-          case _ =>
-            Commander.hold(unit)
+        val home = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
+        if (unit.pixelDistanceCenter(home) > 3 * 32) {
+          unit.agent.forceTo(home)
+          combat.maneuvers.move()
+        } else {
+          Commander.hold(unit)
         }
 
         return UnitControl.Claimed
