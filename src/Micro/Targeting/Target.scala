@@ -172,6 +172,22 @@ object Target {
       if (output.isDefined) return output
     }
 
+    // Incumbent stickiness across strata (owner order: finish what you
+    // started): the ladder below re-picks every frame for order-less
+    // fighters, so two near-equal targets trade the pick on movement
+    // noise - every re-pick redirects the feet and the line splits its
+    // damage instead of finishing one enemy. A live VISIBLE incumbent
+    // the hull can still hit keeps the frame; a live visible incumbent
+    // it cannot hit keeps it too while nothing hittable exists. Only a
+    // hittable challenger over an unhittable incumbent re-picks, and
+    // fogged memories never stick: sticking to a ghost the hull cannot
+    // see parks it forever through the ghost hold below. Doctrine picks
+    // above already spoke, so this never overrules them.
+    val incumbent = attacker.agent.toAttack.filter(t =>
+      t.alive && t.visible && attacker.canAttack(t) && t.likelyStillThere && legalByFilters(attacker, t, allFilters) &&
+        (attacker.inRangeToAttack(t) || ! attacker.matchups.targetsInRange.exists(o => o.id != t.id && attacker.canAttack(o))))
+    if (incumbent.isDefined) return incumbent
+
     output = bestInStratum(attacker, assigned, allFilters, rankByScore = false, requireCombatPriority = false, requireInRange = false, requireAcceleratesDemise = false)
     if (output.isDefined) return output
 
