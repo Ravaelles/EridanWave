@@ -63,10 +63,15 @@ object ApproachEnemyFormation {
    * of frames while both mirrors wait. Still one synchronized step per
    * window, never a sprint, so the line advances together and the
    * trickle stays buried. Inside the band the dress step resumes and
-   * the edge belongs to the duel.
+   * the edge belongs to the duel. The stride additionally needs a
+   * formed pack (see tightPackTiles): rushing an unformed line into
+   * contact donates stragglers one by one, so a scattered pack keeps
+   * the dress pace until it closes ranks.
    */
   val farStrideExcessTiles: Double = 2.0
   val farStrideTiles: Double = 2.0
+  /** Pack spread, in tiles, below which the line counts as formed. */
+  val tightPackTiles: Double = 4.5
 
   /**
    * Stall nudge, in tiles: a dressed hull that has not changed position
@@ -145,11 +150,12 @@ object ApproachEnemyFormation {
     // on the same frame. Blind hulls hold (no seen foe, no step).
     if ( ! screened && (With.frame + unit.id) % advanceEveryFrames <= advanceWindowFrames) {
       nearestKnownFoe(unit).foreach { foe =>
-        val stride =
-          if (unit.pixelDistanceEdge(foe) * Maff.inv32 - unit.pixelRangeAgainst(foe) * Maff.inv32 > farStrideExcessTiles)
-            farStrideTiles
-          else
-            advanceStepTiles
+        val mates = unit.squad.map(_.units.view.filter(o => o.alive && o.unitClass.isWarrior)).getOrElse(Seq.empty)
+        val spread =
+          if (mates.size < 2) 0.0
+          else Maff.mean(mates.map(o => o.pixelDistanceCenter(Maff.centroid(mates.map(_.pixel))) * Maff.inv32))
+        val far = unit.pixelDistanceEdge(foe) * Maff.inv32 - unit.pixelRangeAgainst(foe) * Maff.inv32 > farStrideExcessTiles
+        val stride = if (far && spread <= tightPackTiles) farStrideTiles else advanceStepTiles
         val stepped = unit.pixel.project(foe.pixel, stride * 32.0).walkablePixel
         unit.agent.decision.set(stepped)
         combat.maneuvers.move()
