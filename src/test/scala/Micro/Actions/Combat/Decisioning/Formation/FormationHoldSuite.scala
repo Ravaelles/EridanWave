@@ -84,6 +84,28 @@ class FormationHoldSuite extends AnyFunSuite {
       enemyFired        = false))
   }
 
+  test("equal reach walks into the first volley instead of holding") {
+    assert( ! FormationHold.shouldHoldLine(
+      tilesBeyondRange  = 3.0,
+      melee             = false,
+      hasFormation      = true,
+      flanking          = false,
+      unitEngaged       = false,
+      enemyFired        = false,
+      enemyOutranges    = false))
+  }
+
+  test("longer enemy reach still holds the line") {
+    assert(FormationHold.shouldHoldLine(
+      tilesBeyondRange  = 3.0,
+      melee             = false,
+      hasFormation      = true,
+      flanking          = false,
+      unitEngaged       = false,
+      enemyFired        = false,
+      enemyOutranges    = true))
+  }
+
   test("nothing to hold without a formation") {
     assert( ! FormationHold.shouldHoldLine(
       tilesBeyondRange  = 3.0,

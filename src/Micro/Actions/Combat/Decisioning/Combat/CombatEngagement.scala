@@ -608,9 +608,11 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
       unit.matchups.threatsInRange.isEmpty &&
       ! combat.squadEngagedUpon
 
-  // Hold the line while a ranged armed combat target is well beyond our
-  // firing range (tiles = pixels / 32, as in Atlantis): keep formation
-  // slots and let the enemy come to us instead of chasing piecemeal.
+  // Hold the line while a LONGER-RANGED combat target sits well beyond
+  // our firing range: keep formation slots and let the enemy come to us
+  // instead of chasing piecemeal into answered fire. Against equal or
+  // shorter reach the line never holds - walking into the first volley
+  // wins it, so the duel closes instead of posing.
   // Only what can shoot back on the ground holds the line (isHoldableTarget):
   // air-only statics like Turrets never pin a formation - they cannot
   // answer a Dragoon, so the line marches them down instead of posing.
@@ -634,7 +636,8 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
           t.unitClass.isWarrior,
           t.unitClass.attacksGround,
           t.unitClass.isBuilding,
-          t.unitClass.isCombatBuilding)))
+          t.unitClass.isCombatBuilding),
+        enemyOutranges    = t.pixelRangeAgainst(unit) > unit.pixelRangeAgainst(t) + 16.0))
     combat.target.foreach(t => Probe.note("Hold", unit.id, f"form=${unit.formationEngage.isDefined} flank=${unit.formationEngage.exists(_.flanking)} me=${unit.matchups.engagedUpon} fired=${unit.matchups.threatsInRange.exists(_.cooldownLeft > 0)} beyond=${unit.pixelsToGetInRange(t) / 32.0}%.1f hold=$hold target=${t.id}"))
     if ( ! OverwhelminglyStronger.skipFormation(unit) && ! With.yolo.active && hold) {
       combat.breakFormationToAttack = false

@@ -68,8 +68,9 @@ object FormationHold {
     flanking          : Boolean,
     unitEngaged       : Boolean,
     enemyFired        : Boolean,
-    targetHoldable    : Boolean = true): Boolean = {
-    hasFormation && ! melee && ! flanking && ! unitEngaged && ! enemyFired && targetHoldable && tilesBeyondRange > holdReleaseTiles && tilesBeyondRange <= holdPursuitTiles
+    targetHoldable    : Boolean = true,
+    enemyOutranges    : Boolean = true): Boolean = {
+    hasFormation && ! melee && ! flanking && ! unitEngaged && ! enemyFired && targetHoldable && enemyOutranges && tilesBeyondRange > holdReleaseTiles && tilesBeyondRange <= holdPursuitTiles
   }
 
   /** Step the line forward only once every unit sits in its slot. */
