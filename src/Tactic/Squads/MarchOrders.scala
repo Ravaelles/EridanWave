@@ -240,6 +240,27 @@ object MarchOrders {
           unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty,
           SquadState.medianContact(squad, With.frame)))
 
+  /**
+   * Dragoon screen (thin game seam, mirror of the Zealot leash): guns
+   * never enter contact before the blades - a dragoon line arriving
+   * ahead of its zealots meets the enemy alone, convex instead of
+   * concave. Holds only the approach: own contact and a joined pack
+   * stay free, and with no blades mustered there is nothing to screen
+   * behind. Explicit orders keep theirs, flankers keep theirs.
+   */
+  def dragoonScreenHolds(unit: FriendlyUnitInfo): Boolean =
+    Protoss.Dragoon(unit) && ! unit.agent.isScout && ! unit.agent.commit && ! With.yolo.active &&
+      ! SuicideMission.held(unit) && ! unit.formationEngage.exists(_.flanking) &&
+      unit.squad.exists(squad => {
+        val blades = squad.units.view.filter(o =>
+          o.alive && o.unitClass.isWarrior && o.unitClass.melee && ! o.flying)
+        SquadState.screenHolds(
+          blades.nonEmpty,
+          unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty,
+          blades.exists(o =>
+            o.matchups.targetsInRange.nonEmpty || o.matchups.threatsInRange.nonEmpty))
+      })
+
   private def assembleFor(squad: Squad, unit: FriendlyUnitInfo): (Boolean, Pixel, Boolean) = {
     if ( ! unit.unitClass.isWarrior || ! unit.canMove || unit.agent.isScout || unit.flying) return (false, unit.pixel, false)
 

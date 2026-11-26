@@ -272,7 +272,14 @@ private[Decisioning] object EngagePipeline {
       // while the line proves itself; the whole pack joins once the drill
       // stands. Retreat still dissolves everything through its own verdict.
       val forced = unit.squad.exists(squad => SquadState.formForced(squad, With.frame))
-      val outer = (combat.distances.readyToApproachTarget || noVolley || KiteAway.exemptFromVolley(unit.totalHealth) || combat.shouldChase || KiteAway.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)) && bladeArrival && ! outlier && ! forced
+      // Dragoon screen (owner order, mirror of the Zealot leash): guns
+      // never enter contact before the blades - bladeArrival is
+      // vacuously true for ranged hulls, so without this the dragoons
+      // out-march their zealots and meet the enemy alone, convex
+      // instead of concave. Holds only the approach: contact, hittable
+      // guns and a joined pack stay free.
+      val screened = Tactic.Squads.MarchOrders.dragoonScreenHolds(unit)
+      val outer = (combat.distances.readyToApproachTarget || noVolley || KiteAway.exemptFromVolley(unit.totalHealth) || combat.shouldChase || KiteAway.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)) && bladeArrival && ! outlier && ! forced && ! screened
       if ( ! outer) UnitControl.Declined
       else {
         // Tanks are never closed: the hold stands off siege and unsieged

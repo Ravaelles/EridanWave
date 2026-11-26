@@ -98,6 +98,13 @@ class SquadStateSuite extends AnyFunSuite {
     assert(SquadState.outlierYields(holdDress = true, ownContact = true, medianContact = false))
   }
 
+  test("guns never enter contact before blades: screen holds the approach") {
+    assert( ! SquadState.screenHolds(bladesExist = false, ownContact = false, bladeContact = false))
+    assert( ! SquadState.screenHolds(bladesExist = true, ownContact = true, bladeContact = false))
+    assert( ! SquadState.screenHolds(bladesExist = true, ownContact = false, bladeContact = true))
+    assert(SquadState.screenHolds(bladesExist = true, ownContact = false, bladeContact = false))
+  }
+
   test("each state owns its behavior list, nothing more") {
     assert(Chaotic.allowed == Set(
       "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide",

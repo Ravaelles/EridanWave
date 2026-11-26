@@ -167,6 +167,18 @@ object SquadState extends PerGame {
     holdDress && ownContact && ! medianContact
 
   /**
+   * Dragoon screen (pure flags for the suite, mirror of the Zealot
+   * leash): guns never enter contact before the blades - a dragoon
+   * line arriving ahead of its zealots meets the enemy alone, convex
+   * instead of concave. Holds only the approach: own contact and a
+   * joined pack stay free, and with no blades mustered there is nothing
+   * to screen behind. Blind-safe by construction: the callers feed
+   * contact, never positions, so dark approaches obey it the same.
+   */
+  def screenHolds(bladesExist: Boolean, ownContact: Boolean, bladeContact: Boolean): Boolean =
+    bladesExist && ! ownContact && ! bladeContact
+
+  /**
    * Pack handover table (pure flags for the suite): the gap and the
    * contact below are the MEDIAN hull's - the warrior nearest the pack
    * centroid. A vanguard brushing the enemy never flips the squad: the
