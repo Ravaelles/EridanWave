@@ -73,6 +73,8 @@ class SquadStateSuite extends AnyFunSuite {
     assert(enforceMinForm(FormationPending, FormationReady, framesInForming = 100, requiredFrames = 100) == FormationReady)
     assert(enforceMinForm(FormationPending, FormationPending, framesInForming = 0, requiredFrames = 60) == FormationPending)
     assert(enforceMinForm(Chaotic, FormationReady, framesInForming = 0, requiredFrames = 60) == FormationReady)
+    assert(enforceMinForm(FormationPending, FormationPending, framesInForming = 60, requiredFrames = 60) == FormationReady)
+    assert(enforceMinForm(FormationPending, FormationPending, framesInForming = 200, requiredFrames = 100) == FormationReady)
   }
 
   test("the commander owns the fight vote: no fighting while drilling pre-contact") {

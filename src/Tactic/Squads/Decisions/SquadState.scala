@@ -128,9 +128,16 @@ object SquadState extends PerGame {
    * Forced handover (pure numbers for the suite): a drill younger than
    * the required window stays FormationPending even when the depth already reads
    * formed - the line proves itself over frames, not on one step.
+   * Past the window the drill expires and the pack advances as it
+   * stands: holding forever for a perfect line means posing until the
+   * sim routes the army home, so an imperfect line that marches beats
+   * a perfect one that never moves. Contact still hands over
+   * immediately through next().
    */
   def enforceMinForm(current: FormState, grown: FormState, framesInForming: Int, requiredFrames: Int): FormState =
-    if (current == FormationPending && grown == FormationReady && framesInForming < requiredFrames) FormationPending else grown
+    if (current != FormationPending) grown
+    else if (framesInForming < requiredFrames) FormationPending
+    else FormationReady
 
   /**
    * Commander's permission (pure flags for the suite): while the squad
