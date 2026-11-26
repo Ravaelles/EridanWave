@@ -77,7 +77,20 @@ object CoolingSlideBehavior {
       unit.cooldownLeft)
     // Haven't tried this out; might help with sliding into formation
     // engageFormation.flatMap(_(unit)).foreach(f => applyForce(Forces.travel, Potential.towards(unit, f)))
-    combat.maneuvers.applyForce(Forces.target,   Potential.towardsTarget(unit) * urgency)
+    // Loaded guns close at full pull: the shared towardsTarget attenuates
+    // with distance, so a loaded hull balances threat-avoidance outside
+    // its own reach and hovers there forever - loaded, silent, never
+    // firing. A healthy loaded hull with a live visible target in chase
+    // reach and nothing hittable closes at full pull instead; cooling
+    // hulls keep the attenuated slide, and retreats, dogfights and
+    // bleeding hulls keep their own legs.
+    val closing = ! combat.shouldRetreat && unit.cooldownLeft <= 0 &&
+      unit.matchups.targetsInRange.isEmpty &&
+      KiteHold.holdsShot(unit.totalHealth, nearestMeleeTiles) &&
+      combat.target.exists(t => t.likelyStillThere && t.visible &&
+        unit.pixelDistanceCenter(t.pixel) <= KiteAway.chaseTiles * 32.0)
+    val pull = if (closing) Potential.towards(unit, combat.target.get.pixel) else Potential.towardsTarget(unit)
+    combat.maneuvers.applyForce(Forces.target,   pull * urgency)
     combat.maneuvers.applyForce(Forces.threat,   Potential.softAvoidThreatRange(unit))
     combat.maneuvers.applyForce(Forces.leaving,  Potential.towards(unit, unit.agent.safety) * combat.ground10 * (1 - urgency))
     // Pack cohesion (owner order): the slide pulls toward the pack
