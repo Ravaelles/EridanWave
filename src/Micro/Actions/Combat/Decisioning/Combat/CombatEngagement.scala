@@ -280,6 +280,13 @@ private[Decisioning] object EngagePipeline {
       // guns and a joined pack stay free.
       val screened = Tactic.Squads.MarchOrders.dragoonScreenHolds(unit)
       val outer = (combat.distances.readyToApproachTarget || noVolley || KiteAway.exemptFromVolley(unit.totalHealth) || combat.shouldChase || KiteAway.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)) && bladeArrival && ! outlier && ! forced && ! screened
+      // TEMPORARY diagnostic (one game): charge-gate inputs. Revert after read.
+      if (unit.unitClass.isWarrior && With.frame <= 600) {
+        try {
+          Debugging.Probe.note("Gate2", unit.id,
+            f"adv=$advance out=$outer unr=${unit.unready} tgt=${combat.target.map(_.id).getOrElse(-1)} hit=${unit.matchups.targetsInRange.nonEmpty}")
+        } catch { case _: Throwable => () }
+      }
       if ( ! outer) UnitControl.Declined
       else {
         // Tanks are never closed: the hold stands off siege and unsieged

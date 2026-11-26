@@ -48,4 +48,12 @@ class FocusFireSuite extends AnyFunSuite {
     assert(FocusFire.enoughTargets(2))
     assert(FocusFire.enoughTargets(4))
   }
+
+  test("the pack fight latches on contact and releases past the band") {
+    assert(FocusFire.packFights(holding = false, engaged = true, nearestFoeTiles = 3.0))
+    assert(FocusFire.packFights(holding = true, engaged = false, nearestFoeTiles = 4.0))
+    assert(FocusFire.packFights(holding = true, engaged = false, nearestFoeTiles = FocusFire.releaseTiles))
+    assert( ! FocusFire.packFights(holding = true, engaged = false, nearestFoeTiles = FocusFire.releaseTiles + 0.1))
+    assert( ! FocusFire.packFights(holding = false, engaged = false, nearestFoeTiles = 3.0))
+  }
 }

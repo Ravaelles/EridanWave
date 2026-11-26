@@ -45,6 +45,23 @@ object FocusFire {
   /** One candidate target, reduced to the numbers the choice reads. */
   final case class Candidate(shotsToKill: Int, reach: Int, packDistanceTiles: Double, id: Int)
 
+  /**
+   * Release band, in tiles: the pack fight latches on contact and lets
+   * go only once every foe stands past this - contact flicker at the
+   * edge used to flap the whole pack between the shared pick and solo
+   * duels every few frames, and every re-pick redirected the feet.
+   */
+  val releaseTiles: Double = 6.0
+
+  /**
+   * Pack-fight latch (pure booleans for the suite): engage on any
+   * contact, hold while anyone stands inside the release band, let go
+   * past it. The state lives beside the committed queue in FocusMemory;
+   * this only draws the line.
+   */
+  def packFights(holding: Boolean, engaged: Boolean, nearestFoeTiles: Double): Boolean =
+    engaged || (holding && nearestFoeTiles <= releaseTiles)
+
   /** Damage the whole firing line puts into one target per volley. */
   def volleyDamage(damages: Seq[Int]): Int = damages.sum
 
@@ -83,7 +100,12 @@ object FocusFire {
     if ( ! attacker.unitClass.canAttack) return None
     if (attacker.unitClass.melee) return None
     if (attacker.pixelRangeMax < minRangePixels) return None
-    if ( ! squad.engagedUpon && ! squad.engagingOn) return None
+
+    val engaged = squad.engagedUpon || squad.engagingOn
+    val nearest = Maff.minBy(squad.battleEnemies.view.filter(t => t.alive && ! t.unitClass.isBuilding))(
+      _.pixelDistanceEdge(squad.centroidKey)).map(t => t.pixelDistanceEdge(squad.centroidKey) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    FocusMemory.notePackFighting(squad, engaged, nearest)
+    if ( ! FocusMemory.packFighting(squad)) return None
 
     val shooters = squad.attackers.filter(s => s.unitClass.canAttack && ! s.unitClass.melee)
     if ( ! enoughShooters(shooters.size)) return None

@@ -19,8 +19,16 @@ object FocusMemory extends PerGame {
 
   private val held = new mutable.HashMap[Squad, Vector[Int]]()
   private val countedAt = new mutable.HashMap[Squad, Int]()
+  private val fights = new mutable.HashMap[Squad, Boolean]()
 
   def read(squad: Squad): Vector[Int] = held.getOrElse(squad, Vector.empty)
+
+  /** Latched pack fight (the FocusFire hold lives here, beside the queue). */
+  def packFighting(squad: Squad): Boolean = fights.getOrElse(squad, false)
+
+  def notePackFighting(squad: Squad, engaged: Boolean, nearestFoeTiles: Double): Unit = {
+    fights(squad) = FocusFire.packFights(fights.getOrElse(squad, false), engaged, nearestFoeTiles)
+  }
 
   private def write(squad: Squad, targetIds: Vector[Int]): Unit = held(squad) = targetIds
 
@@ -73,5 +81,6 @@ object FocusMemory extends PerGame {
   override def reset(): Unit = {
     held.clear()
     countedAt.clear()
+    fights.clear()
   }
 }
