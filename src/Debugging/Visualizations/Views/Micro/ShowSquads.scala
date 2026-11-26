@@ -6,6 +6,7 @@ import Debugging.Visualizations.Views.DebugView
 import Debugging.Visualizations.{Colors, Hues}
 import Lifecycle.With
 import Mathematics.Maff
+import Tactic.Squads.Decisions.SquadState
 import Tactic.Squads.Squad
 
 object ShowSquads extends DebugView {
@@ -18,7 +19,7 @@ object ShowSquads extends DebugView {
     val color = squadColors(squad.hashCode % squadColors.length)
     squad.units.foreach(unit =>
       DrawMap.label(
-        squad.toString,
+        squad.toString + " [" + SquadState.state(squad) + "]",
         unit.pixel.add(0, unit.unitClass.height),
         drawBackground = true,
         backgroundColor = color,
@@ -47,7 +48,7 @@ object ShowSquads extends DebugView {
       Vector(Vector("Goal", "", "Vicinity", "", "", "Recruits", "",  "Targets", "", "Enemies")) ++
       With.squads.all.map(squad =>
         Vector(
-          squad.toString,
+          squad.toString + " [" + SquadState.state(squad) + "]",
           squad.vicinity.base.map(_.toString).getOrElse(squad.vicinity.tile.toString),
           "",
           "",

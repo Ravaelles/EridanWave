@@ -10,7 +10,7 @@ import Micro.Agency.Commander
 import Micro.Formation.{FormationStyleDisengage, FormationStyleGuard}
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{AttackModes, CatchUpMarch, ClusterPosture, FormationReadiness, MarchDress, MarchFacts, MarchGates, MarchLabel, MarchUnit, MotionVerdict, RetreatExtraPenalties, RetreatVerdict, SlotDiscipline, SquadRally, SuicideMission, ToothlessMarch, UmsHold, WithdrawAnchor}
+import Tactic.Squads.Decisions.{AttackModes, CatchUpMarch, ClusterPosture, SquadState, MarchDress, MarchFacts, MarchGates, MarchLabel, MarchUnit, MotionVerdict, RetreatExtraPenalties, RetreatVerdict, SlotDiscipline, SquadRally, SuicideMission, ToothlessMarch, UmsHold, WithdrawAnchor}
 import Utilities.?
 
 /**
@@ -205,7 +205,7 @@ object MarchOrders {
 
     if (unit.formationEngage.exists(_.flanking)) return (false, unit.pixel, false)
 
-    if (FormationReadiness.update(squad, With.frame) != FormationReadiness.FormationPending) return (false, unit.pixel, false)
+    if (SquadState.update(squad, With.frame) != SquadState.FormationPending) return (false, unit.pixel, false)
 
     if (unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty) return (false, unit.pixel, false)
 
@@ -214,9 +214,9 @@ object MarchOrders {
 
     val rearCoord = mates.map(_.tileDistanceCenter(squad.vicinity)).max
     val myCoord = unit.tileDistanceCenter(squad.vicinity)
-    if (myCoord > rearCoord + FormationReadiness.rearBandTiles) return (false, unit.pixel, false)
+    if (myCoord > rearCoord + SquadState.rearBandTiles) return (false, unit.pixel, false)
 
-    val step = FormationReadiness.backStepTiles(myCoord, rearCoord)
+    val step = SquadState.backStepTiles(myCoord, rearCoord)
     if (step <= 0) {
       unit.agent.act("FormationPending")
 
@@ -415,8 +415,16 @@ object MarchOrders {
     val farWait = ! verdictRetreat && farWaitHolding(unit)
     val farCreep = farCreepPixel(unit)
     val pack                   = ?(unit.flying, squad.centroidAir, squad.centroidGround)
-    val terminus = ?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(umsHolding, umsPixel, ?(farWait, farCreep, ?(holding, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch)))))))
-    val label    = ?(assembling, MarchLabel.WaitingForPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(rallying || homing, MarchLabel.RallyingToPack, MarchLabel.MarchingToSlot)))))
+    // Drill freeze (owner order, extraordinary formation): while the
+    // squad drills, nobody walks at the enemy - the line forms in place
+    // and the enemy closes the distance. Fallbacks step back, stragglers
+    // rally home, everyone else holds. Strides, creeps and marches wait
+    // for a formed line. Warriors only: eyes keep their jobs.
+    val drilling = unit.unitClass.isWarrior && SquadState.update(squad, With.frame) == SquadState.FormationPending
+    val drillHold = drilling && ! assembling && ! outliering && ! rallying && ! homing
+    if (drillHold) Commander.hold(unit)
+    val terminus = ?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(umsHolding, umsPixel, ?(farWait, farCreep, ?(holding, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch))))))))
+    val label    = ?(assembling || drillHold, MarchLabel.WaitingForPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(rallying || homing, MarchLabel.RallyingToPack, MarchLabel.MarchingToSlot)))))
     (terminus, label)
   }
 

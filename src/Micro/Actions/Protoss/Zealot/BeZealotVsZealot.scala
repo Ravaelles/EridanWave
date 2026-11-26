@@ -6,7 +6,7 @@ import Mathematics.Maff
 import Micro.Actions.Action
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.FormationReadiness
+import Tactic.Squads.Decisions.SquadState
 import Utilities.Time.Minutes
 
 import scala.language.postfixOps
@@ -27,7 +27,7 @@ object BeZealotVsZealot extends Action {
     // Commander's permission (owner order): while the squad drills
     // pre-contact its soldiers cast no fight votes - no EngageAsNumerous
     // charge overrides the forming line. Squadless hulls decide alone.
-    if ( ! unit.squad.map(s => FormationReadiness.mayFight(s, With.frame)).getOrElse(true)) return UnitControl.Declined
+    if ( ! unit.squad.map(s => SquadState.mayFight(s, With.frame)).getOrElse(true)) return UnitControl.Declined
 
     val obviousTarget = Maff.minBy(unit.matchups.targetsInPixels(16))(t => t.totalHealth / (1.0 + t.matchups.threatsInRange.count(unit!=)))
     unit.agent.toAttack = obviousTarget
