@@ -147,20 +147,28 @@ object SquadState extends PerGame {
     * and waits instead of moonwalking across the map to a lost rear. */
   val chaseTiles: Double = 6.0
 
+  /**
+   * Pack handover table (pure flags for the suite): the gap and the
+   * contact below are the MEDIAN hull's - the warrior nearest the pack
+   * centroid. A vanguard brushing the enemy never flips the squad: the
+   * outlier rallies home while the line keeps drilling, and only the
+   * pack's heart meeting the enemy commits everyone. Lone hulls read
+   * their own gap, having no pack to anchor to.
+   */
   def next(
     current: FormState,
-    minGapTiles: Double,
+    medianGapTiles: Double,
     spreadTiles: Double,
-    contactAny: Boolean,
+    medianContact: Boolean,
     retreating: Boolean): FormState = {
     if (retreating) return Withdrawing
 
-    // Contact is the handover: anyone bitten fights, and the pack joins
+    // The heart's contact is the handover: the pack joins the bite
     // instead of posing through the grind. Imminence counts the same -
     // at two tiles the duel owns the next frames.
-    if (contactAny || minGapTiles <= contactGapTiles) return Fighting
+    if (medianContact || medianGapTiles <= contactGapTiles) return Fighting
 
-    if (minGapTiles > foeFarTiles) return Chaotic
+    if (medianGapTiles > foeFarTiles) return Chaotic
 
     current match {
       case Withdrawing => Chaotic
@@ -168,7 +176,7 @@ object SquadState extends PerGame {
       case FormationReady  => ?(spreadTiles > spreadEnterTiles, FormationPending, FormationReady)
       case FormationPending => ?(spreadTiles <= spreadExitTiles, FormationReady, FormationPending)
       case Chaotic =>
-        if (minGapTiles > foeNearTiles) Chaotic
+        if (medianGapTiles > foeNearTiles) Chaotic
         else if (spreadTiles > spreadExitTiles) FormationPending
         else FormationReady
     }
@@ -213,21 +221,36 @@ object SquadState extends PerGame {
    * the goal axis (cheap tile distances, never per-foe scans), contact
    * off the precomputed matchups, nearest seen foe off the precomputed
    * threats. Warriors only: eyes and casters never own the line.
+   * The Fighting handover reads the MEDIAN hull (owner order) - the
+   * warrior nearest the pack centroid in X/Y. A vanguard brushing the
+   * enemy never dissolves the drill; the pack keeps forming while the
+   * outlier rallies home, and only the pack's heart meeting the enemy
+   * commits everyone. Imminence and vote freshness keep the nearest foe.
    */
   def update(squad: Squad, frame: Int): FormState = {
     memory.get(squad).filter(_._1 == frame).map(_._2).foreach(found => return found)
 
     val warriors = squad.units.filter(o => o.alive && o.unitClass.isWarrior)
+    if (warriors.isEmpty) {
+      memory(squad) = (frame, Chaotic, frame, false, Double.PositiveInfinity)
+
+      return Chaotic
+    }
+
     val coords = warriors.map(_.tileDistanceCenter(squad.vicinity))
     val spread = if (coords.size < 2) 0.0 else coords.max - coords.min
-    val contactAny = warriors.exists(o => o.matchups.targetsInRange.nonEmpty || o.matchups.threatsInRange.nonEmpty)
-    val minGap = warriors.flatMap(o =>
+    def gapOf(o: FriendlyUnitInfo): Double =
       Maff.minBy(o.matchups.threats.view.filter(t =>
         t.likelyStillThere && t.visible && t.unitClass.isWarrior))(
         o.pixelDistanceEdge(_))
-        .map(o.pixelDistanceEdge(_) * Maff.inv32)).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+        .map(o.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    val minGap = warriors.map(gapOf).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+    val median = Maff.minBy(warriors)(o => o.pixelDistanceSquared(Maff.centroid(warriors.view.map(_.pixel)))).get
+    val medianGap = gapOf(median)
+    val contactMedian = median.matchups.targetsInRange.nonEmpty || median.matchups.threatsInRange.nonEmpty
+    val contactAny = warriors.exists(o => o.matchups.targetsInRange.nonEmpty || o.matchups.threatsInRange.nonEmpty)
     val retreating = RetreatVerdict.heldArmy(frame)
-    val grown = next(state(squad), minGap, spread, contactAny, retreating)
+    val grown = next(state(squad), medianGap, spread, contactMedian, retreating)
     val (_, prev, formStart, _, _) = memory.getOrElse(squad, (frame, Chaotic, frame, false, Double.PositiveInfinity))
     val started = if (prev != FormationPending && grown == FormationPending) frame else formStart
     val forced = enforceMinForm(prev, grown, frame - started, requiredFormFrames(minGap))

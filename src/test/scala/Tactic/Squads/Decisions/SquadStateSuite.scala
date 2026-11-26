@@ -7,50 +7,50 @@ class SquadStateSuite extends AnyFunSuite {
   import SquadState._
 
   test("no enemy near means no line to form") {
-    assert(next(Chaotic, minGapTiles = 30.0, spreadTiles = 9.0, contactAny = false, retreating = false) == Chaotic)
-    assert(next(FormationPending, minGapTiles = 30.0, spreadTiles = 9.0, contactAny = false, retreating = false) == Chaotic)
-    assert(next(FormationReady, minGapTiles = 30.0, spreadTiles = 1.0, contactAny = false, retreating = false) == Chaotic)
+    assert(next(Chaotic, medianGapTiles = 30.0, spreadTiles = 9.0, medianContact = false, retreating = false) == Chaotic)
+    assert(next(FormationPending, medianGapTiles = 30.0, spreadTiles = 9.0, medianContact = false, retreating = false) == Chaotic)
+    assert(next(FormationReady, medianGapTiles = 30.0, spreadTiles = 1.0, medianContact = false, retreating = false) == Chaotic)
   }
 
   test("a scattered pack facing the enemy forms") {
-    assert(next(Chaotic, minGapTiles = 8.0, spreadTiles = 9.0, contactAny = false, retreating = false) == FormationPending)
-    assert(next(Chaotic, minGapTiles = 12.0, spreadTiles = 9.0, contactAny = false, retreating = false) == FormationPending)
+    assert(next(Chaotic, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = false) == FormationPending)
+    assert(next(Chaotic, medianGapTiles = 12.0, spreadTiles = 9.0, medianContact = false, retreating = false) == FormationPending)
   }
 
   test("an already tight pack facing the enemy stands formed") {
-    assert(next(Chaotic, minGapTiles = 8.0, spreadTiles = 1.0, contactAny = false, retreating = false) == FormationReady)
-    assert(next(FormationPending, minGapTiles = 8.0, spreadTiles = 1.5, contactAny = false, retreating = false) == FormationReady)
+    assert(next(Chaotic, medianGapTiles = 8.0, spreadTiles = 1.0, medianContact = false, retreating = false) == FormationReady)
+    assert(next(FormationPending, medianGapTiles = 8.0, spreadTiles = 1.5, medianContact = false, retreating = false) == FormationReady)
   }
 
   test("the line holds formed through small breathing, reforms past three") {
-    assert(next(FormationReady, minGapTiles = 8.0, spreadTiles = 2.5, contactAny = false, retreating = false) == FormationReady)
-    assert(next(FormationReady, minGapTiles = 8.0, spreadTiles = 3.01, contactAny = false, retreating = false) == FormationPending)
+    assert(next(FormationReady, medianGapTiles = 8.0, spreadTiles = 2.5, medianContact = false, retreating = false) == FormationReady)
+    assert(next(FormationReady, medianGapTiles = 8.0, spreadTiles = 3.01, medianContact = false, retreating = false) == FormationPending)
   }
 
   test("sight flicker at the edge never flaps the line") {
-    assert(next(FormationPending, minGapTiles = 13.4, spreadTiles = 9.0, contactAny = false, retreating = false) == FormationPending)
-    assert(next(FormationPending, minGapTiles = 13.51, spreadTiles = 9.0, contactAny = false, retreating = false) == Chaotic)
+    assert(next(FormationPending, medianGapTiles = 13.4, spreadTiles = 9.0, medianContact = false, retreating = false) == FormationPending)
+    assert(next(FormationPending, medianGapTiles = 13.51, spreadTiles = 9.0, medianContact = false, retreating = false) == Chaotic)
   }
 
   test("contact is the handover: anyone bitten fights, the pack joins") {
-    assert(next(FormationPending, minGapTiles = 1.0, spreadTiles = 9.0, contactAny = true, retreating = false) == Fighting)
-    assert(next(Chaotic, minGapTiles = 1.0, spreadTiles = 9.0, contactAny = true, retreating = false) == Fighting)
-    assert(next(FormationPending, minGapTiles = 8.0, spreadTiles = 9.0, contactAny = true, retreating = false) == Fighting)
-    assert(next(FormationReady, minGapTiles = 2.0, spreadTiles = 1.0, contactAny = false, retreating = false) == Fighting)
+    assert(next(FormationPending, medianGapTiles = 1.0, spreadTiles = 9.0, medianContact = true, retreating = false) == Fighting)
+    assert(next(Chaotic, medianGapTiles = 1.0, spreadTiles = 9.0, medianContact = true, retreating = false) == Fighting)
+    assert(next(FormationPending, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = true, retreating = false) == Fighting)
+    assert(next(FormationReady, medianGapTiles = 2.0, spreadTiles = 1.0, medianContact = false, retreating = false) == Fighting)
   }
 
   test("the lull re-forms: Fighting without contact reads the line again") {
-    assert(next(Fighting, minGapTiles = 8.0, spreadTiles = 9.0, contactAny = false, retreating = false) == FormationPending)
-    assert(next(Fighting, minGapTiles = 8.0, spreadTiles = 1.0, contactAny = false, retreating = false) == FormationReady)
-    assert(next(Fighting, minGapTiles = 8.0, spreadTiles = 9.0, contactAny = false, retreating = true) == Withdrawing)
+    assert(next(Fighting, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = false) == FormationPending)
+    assert(next(Fighting, medianGapTiles = 8.0, spreadTiles = 1.0, medianContact = false, retreating = false) == FormationReady)
+    assert(next(Fighting, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = true) == Withdrawing)
   }
 
   test("retreat moves to Withdrawing, whose end dissolves to chaos") {
-    assert(next(FormationPending, minGapTiles = 8.0, spreadTiles = 9.0, contactAny = false, retreating = true) == Withdrawing)
-    assert(next(FormationReady, minGapTiles = 8.0, spreadTiles = 1.0, contactAny = false, retreating = true) == Withdrawing)
-    assert(next(Fighting, minGapTiles = 8.0, spreadTiles = 1.0, contactAny = false, retreating = true) == Withdrawing)
-    assert(next(Withdrawing, minGapTiles = 8.0, spreadTiles = 9.0, contactAny = false, retreating = false) == Chaotic)
-    assert(next(Withdrawing, minGapTiles = 8.0, spreadTiles = 9.0, contactAny = true, retreating = false) == Fighting)
+    assert(next(FormationPending, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = true) == Withdrawing)
+    assert(next(FormationReady, medianGapTiles = 8.0, spreadTiles = 1.0, medianContact = false, retreating = true) == Withdrawing)
+    assert(next(Fighting, medianGapTiles = 8.0, spreadTiles = 1.0, medianContact = false, retreating = true) == Withdrawing)
+    assert(next(Withdrawing, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = false) == Chaotic)
+    assert(next(Withdrawing, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = true, retreating = false) == Fighting)
   }
 
   test("the rear holds, the middle falls back to it, the lost wait") {
