@@ -45,7 +45,7 @@ class BehaviorCoverageSuite extends AnyFunSuite {
     "Push" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
     "Scavenge" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
     "Formation" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
-    "Close" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
+    "Charge" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
     "Reposition" -> Seq(
       "Micro.Actions.Combat.Decisioning.DuelStageGatesSuite",
       "Micro.Actions.Combat.Decisioning.RepositionBehaviorSuite"))

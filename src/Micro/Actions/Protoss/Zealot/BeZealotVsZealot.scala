@@ -25,7 +25,7 @@ object BeZealotVsZealot extends Action {
 
   override def perform(unit: FriendlyUnitInfo): UnitControl = {
     // Commander's permission (owner order): while the squad drills
-    // pre-contact its soldiers cast no fight votes - no Outnumbering
+    // pre-contact its soldiers cast no fight votes - no EngageAsNumerous
     // charge overrides the forming line. Squadless hulls decide alone.
     if ( ! unit.squad.map(s => FormationReadiness.mayFight(s, With.frame)).getOrElse(true)) return UnitControl.Declined
 
@@ -44,30 +44,30 @@ object BeZealotVsZealot extends Action {
         enemy.presumptiveTarget.exists(ally =>
           ally.friendly.exists(_.agent.shouldFight)
           || unit.totalHealth * (1 + unit.confidence11) > enemy.totalHealth)))) match {
-      case DuelDecision.Outnumbered =>
+      case DuelDecision.FallbackOutnumbered =>
         // Pure decider: sets the fight vote, issues no orders itself -
         // the march and the technique act on it, so the claim stays
         // with whoever moves.
-        unit.agent.fightReason = "Outnumbered"
+        unit.agent.fightReason = "FallbackOutnumbered"
         unit.agent.decideFight(false)
 
         return UnitControl.Declined
 
-      case DuelDecision.Dying =>
-        unit.agent.fightReason = "Dying"
+      case DuelDecision.FallbackDying =>
+        unit.agent.fightReason = "FallbackDying"
         unit.agent.decideFight(false)
 
         return UnitControl.Declined
 
-      case DuelDecision.Duelling =>
-        unit.agent.fightReason = "Duelling"
+      case DuelDecision.EngageEven =>
+        unit.agent.fightReason = "EngageEven"
         unit.agent.decideFight(true)
         unit.agent.toAttack    = target
 
         return UnitControl.Declined
 
-      case DuelDecision.Outnumbering =>
-        unit.agent.fightReason = "Outnumbering"
+      case DuelDecision.EngageAsNumerous =>
+        unit.agent.fightReason = "EngageAsNumerous"
         unit.agent.decideFight(true)
         unit.agent.toAttack    = target
       case DuelDecision.Undecided =>

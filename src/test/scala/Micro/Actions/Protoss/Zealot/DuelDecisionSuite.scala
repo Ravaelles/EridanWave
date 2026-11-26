@@ -18,16 +18,16 @@ class DuelDecisionSuite extends AnyFunSuite {
   }
 
   test("each rule fires alone") {
-    assert(decide(facts(outnumbered = true)) == Outnumbered)
-    assert(decide(facts(dying = true)) == Dying)
-    assert(decide(facts(duelling = true)) == Duelling)
-    assert(decide(facts(outnumbering = true)) == Outnumbering)
+    assert(decide(facts(outnumbered = true)) == FallbackOutnumbered)
+    assert(decide(facts(dying = true)) == FallbackDying)
+    assert(decide(facts(duelling = true)) == EngageEven)
+    assert(decide(facts(outnumbering = true)) == EngageAsNumerous)
   }
 
   test("priority follows the historical order") {
-    assert(decide(facts(outnumbered = true, dying = true, duelling = true, outnumbering = true)) == Outnumbered)
-    assert(decide(facts(dying = true, duelling = true, outnumbering = true)) == Dying)
-    assert(decide(facts(duelling = true, outnumbering = true)) == Duelling)
+    assert(decide(facts(outnumbered = true, dying = true, duelling = true, outnumbering = true)) == FallbackOutnumbered)
+    assert(decide(facts(dying = true, duelling = true, outnumbering = true)) == FallbackDying)
+    assert(decide(facts(duelling = true, outnumbering = true)) == EngageEven)
   }
 
   test("UMS doubles the fight margin: four blades to rout, half the hp to die") {

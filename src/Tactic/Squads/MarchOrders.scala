@@ -184,7 +184,7 @@ object MarchOrders {
 
   /**
    * Assembly read, shared by the march, the motion verdict and the
-   * technique: while the squad drills (Forming) every hull ahead of the
+   * technique: while the squad drills (FormationPending) every hull ahead of the
    * rear rank falls back to it and the rear holds the anchor, so the
    * line meets the enemy shoulder-to-shoulder instead of trickling in.
    * Stragglers behind the rear keep their rally, contact hulls keep
@@ -205,7 +205,7 @@ object MarchOrders {
 
     if (unit.formationEngage.exists(_.flanking)) return (false, unit.pixel, false)
 
-    if (FormationReadiness.update(squad, With.frame) != FormationReadiness.Forming) return (false, unit.pixel, false)
+    if (FormationReadiness.update(squad, With.frame) != FormationReadiness.FormationPending) return (false, unit.pixel, false)
 
     if (unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty) return (false, unit.pixel, false)
 
@@ -218,7 +218,7 @@ object MarchOrders {
 
     val step = FormationReadiness.backStepTiles(myCoord, rearCoord)
     if (step <= 0) {
-      unit.agent.act("Forming")
+      unit.agent.act("FormationPending")
 
       return (true, unit.pixel, false)
     }
@@ -228,7 +228,7 @@ object MarchOrders {
       unit.pixelDistanceEdge(_)) match {
       case None      => (true, unit.pixel, false)
       case Some(foe) =>
-        unit.agent.act("Forming")
+        unit.agent.act("FormationPending")
         val away = foe.pixel.radiansTo(unit.pixel)
         (true, unit.pixel.radiateRadians(away, step * 32.0).walkablePixel, true)
     }

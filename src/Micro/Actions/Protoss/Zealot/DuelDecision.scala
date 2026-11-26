@@ -35,13 +35,13 @@ object DuelDecision {
 
   sealed trait DuelVerdict
 
-  case object Outnumbered extends DuelVerdict
+  case object FallbackOutnumbered extends DuelVerdict
 
-  case object Dying extends DuelVerdict
+  case object FallbackDying extends DuelVerdict
 
-  case object Duelling extends DuelVerdict
+  case object EngageEven extends DuelVerdict
 
-  case object Outnumbering extends DuelVerdict
+  case object EngageAsNumerous extends DuelVerdict
 
   case object Undecided extends DuelVerdict
 
@@ -53,10 +53,10 @@ object DuelDecision {
 
   /** First matching rule wins, in the historical priority order. */
   def decide(f: DuelFacts): DuelVerdict = {
-    if (f.outnumbered)        Outnumbered
-    else if (f.dying)         Dying
-    else if (f.duelling)      Duelling
-    else if (f.outnumbering)  Outnumbering
+    if (f.outnumbered)        FallbackOutnumbered
+    else if (f.dying)         FallbackDying
+    else if (f.duelling)      EngageEven
+    else if (f.outnumbering)  EngageAsNumerous
     else                      Undecided
   }
 }

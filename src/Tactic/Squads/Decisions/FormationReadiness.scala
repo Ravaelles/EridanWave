@@ -10,12 +10,12 @@ import scala.collection.mutable
 
 /**
  * Squad formation state (one source of truth for the line drill):
- * Chaotic (no line - stragglers, post-retreat) becomes Forming once a
- * seen enemy stands inside formation reach, Forming becomes Formed once
+ * Chaotic (no line - stragglers, post-retreat) becomes FormationPending once a
+ * seen enemy stands inside formation reach, FormationPending becomes FormationReady once
  * the front-back depth closes to shoulder-to-shoulder, and any contact
- * (or its imminence) hands the squad to Engaged - the pack joins the
+ * (or its imminence) hands the squad to Fighting - the pack joins the
  * bite instead of posing through the grind. A lull re-reads the line
- * (back to Forming or Formed); retreat dissolves everything to Chaotic.
+ * (back to FormationPending or FormationReady); retreat dissolves everything to Chaotic.
  * Pure transition table below, pinned in FormationReadinessSuite; the
  * thin per-squad memory beside it ticks once per frame. March and
  * technique read the state instead of re-deriving forming from their
@@ -27,11 +27,11 @@ object FormationReadiness extends PerGame {
 
   case object Chaotic extends FormState
 
-  case object Forming extends FormState
+  case object FormationPending extends FormState
 
-  case object Formed extends FormState
+  case object FormationReady extends FormState
 
-  case object Engaged extends FormState
+  case object Fighting extends FormState
 
   /** Front-back depth that (re)opens the drill, in tiles: past three the line walks in detail. */
   val spreadEnterTiles: Double = 3.0
@@ -55,7 +55,7 @@ object FormationReadiness extends PerGame {
     * it drills at least this long before it may stand formed - the pack
     * meets the enemy shoulder-to-shoulder, never on the first stepped
     * frame. Contact freezes, retreat dissolves; the force binds the
-    * Forming-to-Formed handover only. */
+    * FormationPending-to-FormationReady handover only. */
   val formForceFrames: Int = 60
 
   /** Safe drill, in frames (owner order): while no enemy can attack us
@@ -74,11 +74,11 @@ object FormationReadiness extends PerGame {
 
   /**
    * Forced handover (pure numbers for the suite): a drill younger than
-   * the required window stays Forming even when the depth already reads
+   * the required window stays FormationPending even when the depth already reads
    * formed - the line proves itself over frames, not on one step.
    */
   def enforceMinForm(current: FormState, grown: FormState, framesInForming: Int, requiredFrames: Int): FormState =
-    if (current == Forming && grown == Formed && framesInForming < requiredFrames) Forming else grown
+    if (current == FormationPending && grown == FormationReady && framesInForming < requiredFrames) FormationPending else grown
 
   /**
    * Commander's permission (pure flags for the suite): while the squad
@@ -87,7 +87,7 @@ object FormationReadiness extends PerGame {
    * the frame back: a bitten hull fights, drill or not.
    */
   def mayFightState(current: FormState, contactAny: Boolean, minGapTiles: Double): Boolean =
-    current != Forming || contactAny || minGapTiles <= contactGapTiles
+    current != FormationPending || contactAny || minGapTiles <= contactGapTiles
 
   /** Fallback chase cap, in tiles: farther ahead than this the hull holds
     * and waits instead of moonwalking across the map to a lost rear. */
@@ -104,18 +104,18 @@ object FormationReadiness extends PerGame {
     // Contact is the handover, not a freeze: anyone bitten fights, and
     // the pack joins instead of posing through the grind. Imminence
     // counts the same - at two tiles the duel owns the next frames.
-    if (contactAny || minGapTiles <= contactGapTiles) return Engaged
+    if (contactAny || minGapTiles <= contactGapTiles) return Fighting
 
     if (minGapTiles > foeFarTiles) return Chaotic
 
     current match {
-      case Engaged => ?(spreadTiles > spreadEnterTiles, Forming, Formed)
-      case Formed  => ?(spreadTiles > spreadEnterTiles, Forming, Formed)
-      case Forming => ?(spreadTiles <= spreadExitTiles, Formed, Forming)
+      case Fighting => ?(spreadTiles > spreadEnterTiles, FormationPending, FormationReady)
+      case FormationReady  => ?(spreadTiles > spreadEnterTiles, FormationPending, FormationReady)
+      case FormationPending => ?(spreadTiles <= spreadExitTiles, FormationReady, FormationPending)
       case Chaotic =>
         if (minGapTiles > foeNearTiles) Chaotic
-        else if (spreadTiles > spreadExitTiles) Forming
-        else Formed
+        else if (spreadTiles > spreadExitTiles) FormationPending
+        else FormationReady
     }
   }
 
@@ -174,7 +174,7 @@ object FormationReadiness extends PerGame {
     val retreating = RetreatVerdict.heldArmy(frame)
     val grown = next(state(squad), minGap, spread, contactAny, retreating)
     val (_, prev, formStart, _, _) = memory.getOrElse(squad, (frame, Chaotic, frame, false, Double.PositiveInfinity))
-    val started = if (prev != Forming && grown == Forming) frame else formStart
+    val started = if (prev != FormationPending && grown == FormationPending) frame else formStart
     val forced = enforceMinForm(prev, grown, frame - started, requiredFormFrames(minGap))
     memory(squad) = (frame, forced, started, contactAny, minGap)
 

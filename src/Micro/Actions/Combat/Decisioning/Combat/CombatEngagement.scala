@@ -160,7 +160,7 @@ private[Decisioning] object EngagePipeline {
    * Formation (second claim): a warrior the duel sends to fight with
    * nothing hittable and no contact dresses the line instead of
    * attack-moving - slots when scattered, hold when slotted, creep
-   * when dressed with a target past the gun. Fires before Close so the
+   * when dressed with a target past the gun. Fires before Charge so the
    * hold owns outranged frames and the charge only sees duels.
    */
   object FormationDuelStage extends BehaviorStage("Formation", DispatchBand.Medium, UnitIntentionReason.Formation) {
@@ -182,7 +182,7 @@ private[Decisioning] object EngagePipeline {
    * the frame when its inner legs decline, so Reposition never runs
    * behind it. Any hull may close: the duo gates the how below.
    */
-  object CloseDuelStage extends BehaviorStage("Close", DispatchBand.Medium, UnitIntentionReason.Duel) {
+  object ChargeDuelStage extends BehaviorStage("Charge", DispatchBand.Medium, UnitIntentionReason.Duel) {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     // Any hull may close: the hold/kite duo gates the how
     // below, including the immobile hold it never walks into.
@@ -190,7 +190,7 @@ private[Decisioning] object EngagePipeline {
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
       // Lone blade chase (owner order, 1Drag_v_1Zeal): with no guns nearby
-      // the duel is free, so a chased hull always enters Close -
+      // the duel is free, so a chased hull always enters Charge -
       // otherwise the volley branch above declines healthy hulls while the
       // dance stands down for a kite that never comes, and Reposition
       // slides into contact instead.
@@ -266,7 +266,7 @@ private[Decisioning] object EngagePipeline {
     PushDuelStage,
     ScavengeDuelStage,
     FormationDuelStage,
-    CloseDuelStage,
+    ChargeDuelStage,
     RepositionDuelStage)
 
   def order: Seq[(String, DispatchBand)] =

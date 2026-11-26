@@ -26,8 +26,8 @@ class DuelStageGatesSuite extends AnyFunSuite {
 
   test("closing is owned by the trio below, not by unit kind") {
     TestKit.seedWorld()
-    assert(EngagePipeline.CloseDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
-    assert(EngagePipeline.CloseDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
+    assert(EngagePipeline.ChargeDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
+    assert(EngagePipeline.ChargeDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
   }
 
   test("the terminal repositions whoever the duel leaves behind") {
