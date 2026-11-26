@@ -105,4 +105,10 @@ class MarchDressSuite extends AnyFunSuite {
     assert( ! hold(802, frame = 0, warrior = false))
     assert( ! hold(803, frame = 0, ums = false))
   }
+
+  test("an outlier rallies instead of dueling alone: ahead and outnumbered") {
+    assert( ! MarchDress.outlierYields(holdDress = false, foesOutnumberUs = true))
+    assert( ! MarchDress.outlierYields(holdDress = true, foesOutnumberUs = false))
+    assert(MarchDress.outlierYields(holdDress = true, foesOutnumberUs = true))
+  }
 }

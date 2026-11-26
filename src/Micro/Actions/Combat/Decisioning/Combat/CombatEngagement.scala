@@ -17,6 +17,7 @@ import Micro.Agency.UnitIntentionReason
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.ClusterPosture
+import Tactic.Squads.Decisions.MarchDress
 import Tactic.Squads.Decisions.MotionVerdict
 import Tactic.Squads.Decisions.RetreatVerdict
 import Tactic.Squads.Decisions.SuicideMission
@@ -219,7 +220,20 @@ private[Decisioning] object EngagePipeline {
         hasContact       = unit.matchups.threatsInRange.nonEmpty,
         squadEngagedUpon = combat.squadEngagedUpon,
         squadEngagingOn  = combat.squadEngagingOn) || combat.shouldChase
-      val outer = (combat.distances.readyToApproachTarget || noVolley || KiteAway.exemptFromVolley(unit.totalHealth) || combat.shouldChase || KiteAway.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)) && bladeArrival
+      // Outlier rally (owner order): a hull far ahead of its pack and
+      // locally outnumbered rejoins the centroid instead of charging
+      // alone - the march leg walks it home, the duel stands down
+      // here. Lone wolves duel as before.
+      val meanDistToGoal = unit.squad.map(squad =>
+        Maff.mean(squad.units.view.map(_.pixelDistanceCenter(squad.vicinity))) / 32.0).getOrElse(Double.PositiveInfinity)
+      val packMates = unit.squad.map(_.units.count(o => o.alive && o.unitClass.isWarrior)).getOrElse(0)
+      val localFoes = unit.matchups.threats.count(t => t.alive && t.unitClass.isWarrior && t.canAttack(unit))
+      val localOurs = unit.matchups.allies.count(a => a.alive && a.unitClass.isWarrior) + 1
+      val outlier = packMates >= 2 && unit.squad.exists(squad =>
+        MarchDress.outlierYields(
+          MarchDress.holdDress(unit.id, meanDistToGoal - unit.tileDistanceCenter(squad.vicinity)),
+          localFoes > localOurs))
+      val outer = (combat.distances.readyToApproachTarget || noVolley || KiteAway.exemptFromVolley(unit.totalHealth) || combat.shouldChase || KiteAway.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)) && bladeArrival && ! outlier
       if ( ! outer) UnitControl.Declined
       else {
         // Tanks are never closed: the hold stands off siege and unsieged

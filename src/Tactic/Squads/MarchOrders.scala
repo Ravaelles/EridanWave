@@ -392,7 +392,7 @@ object MarchOrders {
       nearEnemyBuildingTiles = nearEnemyBuildingTiles,
       isMelee           = unit.unitClass.melee,
       nearEnemyTiles    = nearEnemyTiles)
-    val (finalMarch, rallying) = rallyLeg(squad, unit, finalTravel, suicide, slotOpen)
+    val (finalMarch, rallying) = rallyLeg(squad, unit, finalTravel, suicide, slotOpen, meanDistToGoalTiles)
     val joinPixel              = joinLeg(squad, unit, suicide, slotOpen)
     val (holding, homing)      = dressLeg(squad, unit, meanDistToGoalTiles, suicide, dressOpen)
     val (umsHolding, umsPixel) = umsHoldLeg(squad, unit, facts)
@@ -453,14 +453,24 @@ object MarchOrders {
   // of rejoining the pack centroid it just fled - the line it left is
   // where the guns are. Non-warriors keep their legs (no verdict gates
   // what never fights).
-  private def rallyLeg(squad: Squad, unit: FriendlyUnitInfo, finalTravel: Pixel, suicide: Boolean, slotOpen: Boolean): (Pixel, Boolean) = {
+  private def rallyLeg(squad: Squad, unit: FriendlyUnitInfo, finalTravel: Pixel, suicide: Boolean, slotOpen: Boolean, meanDistToGoalTiles: Double): (Pixel, Boolean) = {
     val pack     = ?(unit.flying, squad.centroidAir, squad.centroidGround)
     val leash    = SquadRally.rallyRadiusFor(Protoss.Reaver(unit))
     val rallying = ! suicide && slotOpen && squad.fightConsensus && SquadRally.mayRally(unit.unitClass.isWarrior, unit.agent.shouldFight) && SquadRally.isRallyingLatched(
       unit.id,
       unit.pixelDistanceCenter(pack) * Maff.inv32,
       leash * Maff.inv32)
-    (?(rallying, pack, finalTravel), rallying)
+    // Outlier rally (owner order): a hull far ahead of the pack and
+    // locally outnumbered rejoins the centroid instead of dueling
+    // alone - a lone dragoon trading into five guns donates the ball
+    // no matter what the global score says. Rally, never retreat.
+    val foes = unit.matchups.threats.count(t => t.alive && t.unitClass.isWarrior && t.canAttack(unit))
+    val ours = unit.matchups.allies.count(a => a.alive && a.unitClass.isWarrior) + 1
+    val outlier = ! suicide && slotOpen && squad.fightConsensus && SquadRally.mayRally(unit.unitClass.isWarrior, unit.agent.shouldFight) &&
+      MarchDress.outlierYields(
+        MarchDress.holdDress(unit.id, meanDistToGoalTiles - unit.tileDistanceCenter(squad.vicinity)),
+        foes > ours)
+    (?(rallying || outlier, pack, finalTravel), rallying || outlier)
   }
 
   // Close ranks on the march: a unit adrift from its nearest ally
