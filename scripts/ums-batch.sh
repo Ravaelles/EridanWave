@@ -8,6 +8,22 @@
 #   all maps. --only runs the subset whose path contains SUB.
 #   Results append to out/ums-batch-results.tsv (map, result, frames, errors).
 #
+# Duel mode (head-to-head before/after comparisons): pick maps and reps
+# explicitly and keep every game log for later reading:
+#   bash scripts/ums-batch.sh --maps=3Drag_v_3Drag,4Drag_v_4Drag,8Drag_v_8Drag --times=5 [--timeout SECS] [--log-dir DIR]
+#   --maps: comma-separated map names; each is a unique substring match
+#     against maps/ (or a path), so "3Drag_v_3Drag" finds
+#     maps/ums/rav/protoss/3Drag_v_3Drag.scm. Ambiguous names abort
+#     with the candidate list instead of playing the wrong map.
+#   --times: how many games per map (default 1).
+#   --log-dir: where per-game logs land (default out/ums-vs-<timestamp>):
+#     <slug>--<i>.run.log (run.sh stdout: result, kills/lost, flap, waste),
+#     <slug>--<i>.game.log (the debug trace), <slug>--<i>.errors.json.
+#   Duel mode defaults to 600 s per game (full games, not samples);
+#   survey mode keeps 100 s unless --timeout says otherwise.
+#   Prints a per-map rollup (W-L-T, kills, lost, hits) and writes it to
+#   <log-dir>/summary.tsv (one row per game).
+#
 # Map notes live in MAPS below: one line per map. Mark dead ones BROKEN with
 # the reason instead of deleting them, so reruns stay reproducible. New UMS
 # maps (carriers welcome) get a line here when they arrive.
@@ -16,17 +32,30 @@ set -u
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 
-TIMEOUT=100
+TIMEOUT=""
+TIMEOUT_GIVEN=0
 SPEED=0
 ONLY=""
+MAPS_ARG=""
+TIMES=1
+LOGDIR=""
 for arg in "$@"; do
   case "$arg" in
-    --timeout=*) TIMEOUT="${arg#--timeout=}" ;;
+    --timeout=*) TIMEOUT="${arg#--timeout=}"; TIMEOUT_GIVEN=1 ;;
     --speed=*) SPEED="${arg#--speed=}" ;;
     --only=*) ONLY="${arg#--only=}" ;;
+    --maps=*) MAPS_ARG="${arg#--maps=}" ;;
+    --times=*) TIMES="${arg#--times=}" ;;
+    --log-dir=*) LOGDIR="${arg#--log-dir=}" ;;
     *) echo "unknown arg: $arg" >&2; exit 2 ;;
   esac
 done
+if [ -z "$TIMEOUT" ]; then
+  if [ -n "$MAPS_ARG" ]; then TIMEOUT=600; else TIMEOUT=100; fi
+fi
+if [ -z "$LOGDIR" ]; then
+  LOGDIR="out/ums-vs-$(date +%Y%m%d-%H%M%S)"
+fi
 
 # path | note (BROKEN = skip with reason; empty = untested, will be graded)
 MAPS=(
@@ -37,6 +66,8 @@ MAPS=(
 #  "ums/rav/protoss/1Drag_v_2Ling.scm|"
 #  "ums/rav/protoss/2Drag_v_2Drag.scm|"
   "ums/rav/protoss/3Drag_v_3Drag.scm|"
+  "ums/rav/protoss/4Drag_v_4Drag.scm|even mirror, double the guns"
+  "ums/rav/protoss/8Drag_v_8Drag.scm|even mirror at scale"
   "ums/rav/protoss/3Zeal_v_3Zeal.scm|"
   "ums/rav/protoss/1Drag_v_2Hydra.scm|"
 #  "ums/rav/protoss/1Drag_v_1Hydra.scm|"
@@ -68,7 +99,76 @@ MAPS=(
 
 RESULTS="$REPO/out/ums-batch-results.tsv"
 HISTORY="$REPO/dashboard/data/history.jsonl"
-mkdir -p "$(dirname "$RESULTS")" "$(dirname "$HISTORY")"
+SUMMARY="$LOGDIR/summary.tsv"
+mkdir -p "$(dirname "$RESULTS")" "$(dirname "$HISTORY")" "$LOGDIR"
+printf 'map\tgame\tresult\tkilled\tlost\thits\tflap\twaste\tframes\tseconds\n' > "$SUMMARY"
+
+# Resolve one --maps item to a single map file: an explicit path wins,
+# otherwise it must uniquely substring-match one file under the game
+# root's maps/ (same pool scripts/list-maps.sh searches).
+# Ambiguity aborts with candidates instead of playing the wrong map.
+resolve_map() {
+  local q="$1" hits n gamedir result
+  gamedir="${GAME_ROOT:-$HOME/.wine/drive_c/sc}/maps"
+  result=""
+  if [[ "$q" == *"/"* ]]; then
+    if [ -f "$q" ]; then
+      result="$q"
+    elif [ -f "$gamedir/${q#maps/}" ]; then
+      result="maps/${q#maps/}"
+    else
+      echo "ums-batch: unknown map path '$q'" >&2
+    fi
+  else
+    hits="$(find -L "$gamedir" -type f \( -iname "*.scx" -o -iname "*.scm" \) -iname "*${q}*" 2>/dev/null | sed "s|^$gamedir/||" | sort)"
+    if [ -z "$hits" ]; then
+      echo "ums-batch: no map matches '$q'" >&2
+    else
+      n="$(printf '%s\n' "$hits" | grep -c .)"
+      if [ "$n" -ne 1 ]; then
+        echo "ums-batch: '$q' matches $n maps, be more specific:" >&2
+        printf '%s\n' "$hits" | sed 's|^|maps/|' >&2
+      else
+        result="$(printf '%s\n' "$hits" | sed 's|^|maps/|' | head -n 1)"
+      fi
+    fi
+  fi
+  [ -n "$result" ] || return 1
+  printf '%s\n' "$result"
+}
+
+# Filesystem-safe stem: maps/ums/rav/protoss/4Drag_v_4Drag.scm -> 4Drag_v_4Drag.
+map_slug() {
+  local base
+  base="$(basename "$1")"
+  base="${base%.*}"
+  printf '%s' "$base" | tr -c 'A-Za-z0-9_.-' '_'
+}
+
+# Parse one finished game's run log into a summary row (TSV fields).
+# Prints: result killed lost hits flap waste (raw flap/waste lines kept).
+parse_game() {
+  python3 - "$1" <<'PYEOF'
+import re, sys
+txt = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+if re.search(r"VICTORY!", txt): result = "VICTORY"
+elif re.search(r"Match over:\s*DEFEAT", txt): result = "DEFEAT"
+else: result = "UNKNOWN"
+m = re.search(r"killed/lost:\s*(\d+)/(\d+)", txt)
+killed, lost = (m.group(1), m.group(2)) if m else ("?", "?")
+m = re.search(r"### Hits taken:\s*(.*)", txt)
+if m:
+    hits = sum(int(x.group(3)) for x in re.finditer(r"(\S+) #(\d+) (\d+)", m.group(1)))
+    hits = str(hits) if hits or re.search(r"\d", m.group(1)) else "-"
+else:
+    hits = "-"
+m = re.search(r"### Order flap:[^\n]*", txt)
+flap = m.group(0).split(":", 1)[1].strip() if m else "-"
+m = re.search(r"### Volley waste:[^\n]*", txt)
+waste = m.group(0).split(":", 1)[1].strip() if m else "-"
+print("\t".join([result, killed, lost, hits, flap, waste]))
+PYEOF
+}
 
 # One JSON row per finished map, appended for the dashboard. Killed/lost/
 # times-hit come from the game summary box (UMS prints it too); melee rows
@@ -109,13 +209,22 @@ PYEOF
 WINS=0; LOSSES=0; SKIPPED=0; INCONCLUSIVE=0; NOATTACH=0
 run_one() {
   local map="$1"
-  echo "=== ums-batch: $map ==="
+  local iter="${2:-1}"
+  local slug runlog
+  slug="$(map_slug "$map")"
+  runlog="$LOGDIR/${slug}--${iter}.run.log"
+  echo "=== ums-batch: $map (game $iter) ==="
   START=$(date +%s)
   rm -f bwapi-data/write/errors.json
+  # Snapshot the newest game trace so a transient run (no new game) never
+  # gets credited with the previous game's log.
+  local before_trace before_mtime
+  before_trace="$(ls -t bwapi-data/write/*.normal.log.txt 2>/dev/null | head -n 1)"
+  before_mtime="$(stat -c %Y "$before_trace" 2>/dev/null || echo none)"
   # This script records its own richer dashboard rows below; keep wine-run
   # from adding a second row for the same game.
   ERIDAN_SKIP_DASHBOARD_RECORD=1 \
-    bash scripts/run.sh --map="$map" --race=Protoss --headless --speed="$SPEED" --cherryvis &
+    bash scripts/run.sh --map="$map" --race=Protoss --headless --speed="$SPEED" --cherryvis >"$runlog" 2>&1 &
   RUN_PID=$!
   END=$(( START + TIMEOUT ))
   while kill -0 "$RUN_PID" 2>/dev/null; do
@@ -132,6 +241,7 @@ run_one() {
     wait "$RUN_PID" 2>/dev/null
     echo -e "$map\tTIMEOUT\t?\t?" >> "$RESULTS"
     record_history "$map" "TIMEOUT" "" "?" "$(( $(date +%s) - START ))"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$map" "$iter" "TIMEOUT" "?" "?" "-" "-" "-" "?" "$(( $(date +%s) - START ))" >> "$SUMMARY"
     INCONCLUSIVE=$((INCONCLUSIVE + 1))
     return 0
   fi
@@ -140,32 +250,102 @@ run_one() {
   grep -aq "HELLO_ERIDANWAVE" out/wine/WINE_LOG 2>/dev/null || {
     echo "FAIL attach (no game)"; echo -e "$map\tNOATTACH\t?\t?" >> "$RESULTS"
     record_history "$map" "NOATTACH" "" "?" "$(( $(date +%s) - START ))"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$map" "$iter" "NOATTACH" "?" "?" "-" "-" "-" "?" "$(( $(date +%s) - START ))" >> "$SUMMARY"
     NOATTACH=$((NOATTACH + 1)); return 0
   }
-  if grep -aq "VICTORY!" out/wine/WINE_LOG 2>/dev/null; then result="VICTORY"; WINS=$((WINS + 1));
-  elif grep -aq "Defeat" out/wine/WINE_LOG 2>/dev/null; then result="DEFEAT"; LOSSES=$((LOSSES + 1));
-  else result="UNKNOWN"; LOSSES=$((LOSSES + 1)); fi
+  if grep -aq "VICTORY!" "$runlog" 2>/dev/null; then result="VICTORY"
+  elif grep -aq "Match over: DEFEAT" "$runlog" 2>/dev/null; then result="DEFEAT"
+  elif grep -aq "VICTORY!" out/wine/WINE_LOG 2>/dev/null; then result="VICTORY"
+  elif grep -aq "Defeat" out/wine/WINE_LOG 2>/dev/null; then result="DEFEAT"
+  else result="UNKNOWN"; fi
+  case "$result" in
+    VICTORY) WINS=$((WINS + 1)) ;;
+    *) LOSSES=$((LOSSES + 1)) ;;
+  esac
   local frame
   frame="$(grep -ao "Exiting after game end at frame [0-9]*" out/wine/WINE_DEBUG 2>/dev/null | grep -ao "[0-9]*$" | tail -1)"
   local high="?"
   if [ -f bwapi-data/write/errors.json ]; then
     high="$(python3 -c "import json;print(sum(1 for k in json.load(open('bwapi-data/write/errors.json')) if k.get('priority')=='high'))")"
   fi
+  # Per-game artefacts for later reading: the run transcript always,
+  # the debug trace and the error ledger only when this game wrote them.
+  local after_trace after_mtime
+  after_trace="$(ls -t bwapi-data/write/*.normal.log.txt 2>/dev/null | head -n 1)"
+  after_mtime="$(stat -c %Y "$after_trace" 2>/dev/null || echo none)"
+  if [ -n "$after_trace" ] && { [ "$after_trace" != "$before_trace" ] || [ "$after_mtime" != "$before_mtime" ]; }; then
+    cp "$after_trace" "$LOGDIR/${slug}--${iter}.game.log"
+  else
+    echo "[ums-batch] no fresh game trace (transient run?)"
+  fi
+  if [ -f bwapi-data/write/errors.json ]; then
+    cp bwapi-data/write/errors.json "$LOGDIR/${slug}--${iter}.errors.json"
+  fi
+  local parsed killed lost hits flap waste
+  parsed="$(parse_game "$runlog")"
+  killed="$(printf '%s' "$parsed" | cut -f2)"
+  lost="$(printf '%s' "$parsed" | cut -f3)"
+  hits="$(printf '%s' "$parsed" | cut -f4)"
+  flap="$(printf '%s' "$parsed" | cut -f5)"
+  waste="$(printf '%s' "$parsed" | cut -f6)"
   echo "fought to $result (frame ${frame:-?}, high-priority errors $high)"
   echo -e "$map\t$result\t${frame:-?}\t$high" >> "$RESULTS"
   record_history "$map" "$result" "${frame:-}" "$high" "$(( $(date +%s) - START ))"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$map" "$iter" "$result" "$killed" "$lost" "$hits" "$flap" "$waste" "${frame:-?}" "$(( $(date +%s) - START ))" >> "$SUMMARY"
 }
 
-for entry in "${MAPS[@]}"; do
-  map="${entry%%|*}"
-  note="${entry#*|}"
-  [ -n "$ONLY" ] && [[ "$map" != *"$ONLY"* ]] && continue
-  case "$note" in BROKEN*) echo "=== ums-batch: $map (SKIP: $note) ==="; SKIPPED=$((SKIPPED + 1)); continue ;; esac
-  run_one "$map"
+if [ -n "$MAPS_ARG" ]; then
+  RUNLIST=()
+  OLDIFS="$IFS"; IFS=','
+  # shellcheck disable=SC2206
+  WANT=($MAPS_ARG)
+  IFS="$OLDIFS"
+  for q in "${WANT[@]}"; do
+    # Trim whitespace around the comma-separated item.
+    q="$(printf '%s' "$q" | sed 's/^ *//;s/ *$//')"
+    [ -z "$q" ] && continue
+    RUNLIST+=("$(resolve_map "$q")") || exit 1
+  done
+  if [ "${#RUNLIST[@]}" -eq 0 ]; then echo "ums-batch: --maps is empty" >&2; exit 2; fi
+else
+  RUNLIST=()
+  for entry in "${MAPS[@]}"; do
+    map="${entry%%|*}"
+    note="${entry#*|}"
+    [ -n "$ONLY" ] && [[ "$map" != *"$ONLY"* ]] && continue
+    case "$note" in BROKEN*) echo "=== ums-batch: $map (SKIP: $note) ==="; SKIPPED=$((SKIPPED + 1)); continue ;; esac
+    RUNLIST+=("$map")
+  done
+fi
+
+i=1
+while [ "$i" -le "$TIMES" ]; do
+  for map in "${RUNLIST[@]}"; do
+    run_one "$map" "$i"
+  done
+  i=$((i + 1))
 done
 
 echo "=== ums-batch RESULT: $WINS W / $LOSSES L, $SKIPPED skipped, $INCONCLUSIVE inconclusive, $NOATTACH no-attach ==="
 echo "(appended to out/ums-batch-results.tsv)"
+echo "--- per-map rollup (from $SUMMARY):"
+awk -F'\t' '
+  NR > 1 {
+    m=$1; r=$3; k=$4; l=$5; h=$6;
+    games[m]++;
+    if (r=="VICTORY") w[m]++;
+    else if (r=="DEFEAT") t[m]++;
+    else u[m]++;
+    if (k ~ /^[0-9]+$/) kills[m]+=k;
+    if (l ~ /^[0-9]+$/) lost[m]+=l;
+    if (h ~ /^[0-9]+$/) hits[m]+=h;
+  }
+  END {
+    printf "%-40s %3s %3s %3s %6s %6s %6s\n", "map", "W", "L", "T", "kills", "lost", "hits";
+    for (m in games)
+      printf "%-40s %3d %3d %3d %6d %6d %6d\n", m, w[m]+0, t[m]+0, u[m]+0, kills[m]+0, lost[m]+0, hits[m]+0;
+  }' "$SUMMARY"
+echo "(per-game rows in $SUMMARY; game logs next to it)"
 python3 - "$REPO" <<'PYEOF'
 import json, sys
 repo = sys.argv[1]

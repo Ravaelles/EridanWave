@@ -14,6 +14,16 @@
   through `__GENERIC-RUN-ERIDAN.sh`). No seeds on the Wine path.
 - UMS micro maps self-start headless; UMS writes no CherryVis trace
   (`!umsMode`) - use `probe.py`, never traces.
+- `bash scripts/ums-batch.sh --maps=3Drag_v_3Drag,4Drag_v_4Drag,8Drag_v_8Drag --times=3 [--timeout SECS] [--log-dir DIR]`:
+  duel batches with verdicts. Each item is a unique-substring map match
+  (ambiguity aborts with candidates); `--times` repeats every map.
+  Every game lands in one folder (`out/ums-vs-<timestamp>/` by default):
+  `<slug>--<i>.run.log` (transcript: result, kills/lost, flap, waste),
+  `<slug>--<i>.game.log` (the debug trace), `<slug>--<i>.errors.json`.
+  Prints a per-map rollup (W-L-T, kills, lost, hits) and writes
+  `summary.tsv` (one row per game). Duel mode defaults to 600 s per
+  game (full games); survey mode (`--only SUB`, no `--maps`) keeps
+  100 s. Conclusions only from batches, never single games.
 - `bash scripts/starengine.sh --watch [Suite...]` / `[--filter tag]`: StarEngine
   scenarios with the live Swing viewer (building sprites centered on
   their buildings, order arrows, labels, frame counter). No suites plus
