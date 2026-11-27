@@ -172,7 +172,7 @@ trait CombatUnit {
    * outside the range still counts instead of being watched leave.
    * Pixels convert once at the seam (rule 12).
    */
-  @inline final def canAttackWithMargin         (bonusTiles: Double, target: CombatUnit)            : Boolean = canAttack(target) && pixelsToGetInRange(target) <= bonusTiles * 32.0
+  @inline final def canAttackWithBonus         (bonusTiles: Double, target: CombatUnit)            : Boolean = canAttack(target) && pixelsToGetInRange(target) <= bonusTiles * 32.0
   @inline final def pixelsToGetInRange            (target: CombatUnit,              targetAt: Pixel)  : Double  = ?(canAttack(target), pixelDistanceEdge(target, targetAt)   - pixelRangeAgainst(target), LightYear())
   @inline final def pixelsToGetInRangeFrom        (target: CombatUnit, from: Pixel)                   : Double  = ?(canAttack(target), pixelDistanceEdgeFrom(target, from)   - pixelRangeAgainst(target), LightYear())
   @inline final def pixelsToGetInRangeTraveling   (target: CombatUnit)                                : Double  = Math.max(pixelsToGetInRange(target), ?( ! canAttack(target) || flying || inRangeToAttack(target), 0, pixelDistanceTravelling(target.pixel) - pixelRangeAgainst(target) - unitClass.dimensionMin - target.unitClass.dimensionMin))

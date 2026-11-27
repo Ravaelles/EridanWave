@@ -98,9 +98,9 @@ class CombatUnitSuite extends AnyFunSuite {
     val wraith = TestKit.friendly(UnitType.Terran_Wraith, id = 43, x = 32, y = 0)
     val zealot = TestKit.friendly(UnitType.Protoss_Zealot, id = 44, x = 0, y = 0)
     // Same verdict through both seams: walkable, too far, wrong gun.
-    assert(ours.canAttackWithMargin(1.9, near) == ours.canAttack(near, 1.9))
-    assert(ours.canAttackWithMargin(1.9, far) == ours.canAttack(far, 1.9))
-    assert( ! zealot.canAttackWithMargin(9.0, wraith))
+    assert(ours.canAttackWithBonus(1.9, near) == ours.canAttack(near, 1.9))
+    assert(ours.canAttackWithBonus(1.9, far) == ours.canAttack(far, 1.9))
+    assert( ! zealot.canAttackWithBonus(9.0, wraith))
     assert( ! zealot.canAttack(wraith, 9.0))
   }
 

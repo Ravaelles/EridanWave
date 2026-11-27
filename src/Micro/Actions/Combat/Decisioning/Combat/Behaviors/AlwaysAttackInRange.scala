@@ -111,6 +111,6 @@ object AlwaysAttackInRange {
       hits.view.filter(t => t.flying == flying && row.matches(t) && CrucialAirSnipe.inSnipeReach(
         row.kind,
         unit.inRangeToAttack(t),
-        unit.canAttackWithMargin(CrucialAirSnipe.chaseMarginTiles, t),
+        unit.canAttackWithBonus(CrucialAirSnipe.chaseMarginTiles, t),
         unit.isOtherUnitFacingUs(t))).map(t => (t, row.kind))).toSeq
 }
