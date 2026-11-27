@@ -336,6 +336,15 @@ abstract class UnitInfo(val bwapiUnit: bwapi.Unit, val id: Int) extends UnitProx
 
   @inline final def canAttack(enemy: CombatUnit): Boolean = canAttack(enemy, assumeDetection = false)
 
+  /**
+   * Reach with a bonus, in tiles: hittable now, or a short walk away.
+   * The target must be a real hull (hp left to lose), the gun must fit
+   * the target, and it must be detected - fogged memories never qualify,
+   * no matter how close the recollection stands.
+   */
+  @inline final def canAttack(enemy: CombatUnit, bonusTiles: Double): Boolean =
+    enemy.hitPoints >= 1 && canAttack(enemy) && pixelsToGetInRange(enemy) <= bonusTiles * 32.0
+
   @inline final def canAttack(enemy: CombatUnit, assumeDetection: Boolean): Boolean = (
     canAttack
     && ! enemy.unitClass.isSpell

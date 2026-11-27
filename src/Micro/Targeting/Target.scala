@@ -1,5 +1,6 @@
 package Micro.Targeting
 
+import Lifecycle.Enemy
 import Lifecycle.With
 import Mathematics.Maff
 import Micro.Targeting.FiltersRequired.{TargetFilterAntiAir, TargetFilterCanAttack, TargetFilterEnemy, TargetFilterFocus, TargetFilterForceStatic, TargetFilterHallCleanup, TargetFilterMissing, TargetFilterOverlord, TargetFilterPointBlank, TargetFilterReaver, TargetFilterRush, TargetFilterScout, TargetFilterScourge, TargetFilterStayCloaked, TargetFilterType, TargetFilterVsTank, TargetFilterVulture, TargetFilterWallBust}
@@ -171,6 +172,21 @@ object Target {
       output = bestInStratum(attacker, assigned, allFilters, rankByScore = true,  requireCombatPriority = true,  requireInRange = false, requireAcceleratesDemise = false)
       if (output.isDefined) return output
     }
+
+    // Forced pack sync (owner order: concentrate on the designated
+    // victim): a PvP dragoon healthy enough to trade walks its pack's
+    // dragoon pick down instead of dueling whatever stands nearest -
+    // scattered volleys donate the mirror. Only when the pick is
+    // hittable or a short walk away, so the line converges instead of
+    // chasing ghosts across the map. Doctrine picks above already spoke,
+    // so this never overrules them.
+    val forced = attacker.squad.flatMap(squad =>
+      FocusMemory.read(squad).headOption.flatMap(id =>
+        With.units.getId(id).filter(t =>
+          Protoss.Dragoon(attacker) && attacker.totalHealth >= 45 &&
+            t.isEnemy && Protoss.Dragoon(t) && attacker.canAttack(t, 1.9) &&
+            Enemy.protoss() && ! Enemy.terran() && ! Enemy.zerg)))
+    if (forced.isDefined) return forced
 
     // Incumbent stickiness across strata (owner order: finish what you
     // started): the ladder below re-picks every frame for order-less

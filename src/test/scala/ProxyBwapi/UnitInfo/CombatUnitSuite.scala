@@ -45,4 +45,32 @@ class CombatUnitSuite extends AnyFunSuite {
     // Fresh hull, full wound: the bonus band collapses onto the wound.
     assert(dragoon.woundBonus(0.0, 1.0) == dragoon.woundPercent())
   }
+
+  test("reach with a bonus still needs the right gun") {
+    TestKit.seedWorld()
+    // Zealots never hit air, bonus or not.
+    val zealot = TestKit.friendly(UnitType.Protoss_Zealot, id = 20, x = 0, y = 0)
+    val wraith = TestKit.friendly(UnitType.Terran_Wraith, id = 21, x = 32, y = 0)
+    assert( ! zealot.canAttack(wraith, bonusTiles = 1.9))
+  }
+
+  test("reach with a bonus counts a short walk as hittable") {
+    TestKit.seedWorld()
+    // Dragoon range is 4 tiles: a foe at 5 edge tiles out is inside the
+    // 1.9 bonus, one at 7 is not.
+    val ours = TestKit.friendly(UnitType.Protoss_Dragoon, id = 22, x = 0, y = 0)
+    val near = TestKit.friendly(UnitType.Protoss_Dragoon, id = 23, x = 5 * 32, y = 0)
+    val far = TestKit.friendly(UnitType.Protoss_Dragoon, id = 24, x = 7 * 32, y = 0)
+    assert(ours.canAttack(near, bonusTiles = 1.9))
+    assert( ! ours.canAttack(far, bonusTiles = 1.9))
+    assert( ! ours.canAttack(far, bonusTiles = 0.0))
+  }
+
+  test("corpses are never hittable, bonus or not") {
+    TestKit.seedWorld()
+    val ours = TestKit.friendly(UnitType.Protoss_Dragoon, id = 25, x = 0, y = 0)
+    val corpse = new FriendlyUnitInfo(TestKit.mockUnit(UnitType.Protoss_Dragoon, 32, 0, hitPoints = 0, shields = 0), 26)
+    assert(corpse.hitPoints == 0)
+    assert( ! ours.canAttack(corpse, bonusTiles = 1.9))
+  }
 }
