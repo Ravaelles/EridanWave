@@ -608,8 +608,7 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
   private def matePressed(): Boolean =
     unit.squad.exists(squad => squad.units.exists(o =>
       o.id != unit.id && o.alive &&
-        (o.matchups.engagedUpon || o.matchups.threatsInRange.nonEmpty || o.matchups.targetsInRange.nonEmpty ||
-          Tactic.Squads.MarchOrders.chaseContact(o, KiteAway.chaseTiles))))
+        (o.matchups.engagedUpon || o.matchups.threatsInRange.nonEmpty || o.matchups.targetsInRange.nonEmpty)))
 
   /**
    * Helpless-prey break (owner order, 8Zeal_v_LingUp): workers-only
