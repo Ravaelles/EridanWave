@@ -11,11 +11,12 @@ import Utilities.Latch
 
 /**
  * Zealot leash (one question: is this blade past its dragoons?): a Zealot
- * never operates past 5.5 tiles from our Dragoons - a lone charge into
- * their guns while ours fall back is a donation, not pressure. Only
- * blades; scouts, committed rushers, suicides and yolo pushes keep
- * their explicit orders, and with no Dragoons mustered there is nothing
- * to leash to.
+ * never operates past its leash from our Dragoons - a lone charge into
+ * their guns while ours fall back is a donation, not pressure. Minority
+ * blades screen their guns on a tight leash (3.8 tiles); otherwise the
+ * open leash (5.5) holds. Attacking blades keep their duel; scouts keep
+ * scouting, suicides and yolo pushes keep their explicit orders, and
+ * with no Dragoons mustered there is nothing to leash to.
  */
 object ZealotLeashBehavior {
 
