@@ -373,7 +373,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
       case Some(t) =>
         val side = if (t.isEnemy) "Enemy" else if (t.isFriendly) "Our" else "Neutral"
         Probe.note("Target", unit.id,
-          s"-> ${t.unitClass}#${t.id} ($side, ${t.hitPoints}hp ${t.shieldPoints}sh) src=${unit.agent.toAttackSource}")
+          s"-> ${t.unitClass}#${t.id} ($side, ${t.hitPoints}hp ${t.shieldPoints}sh) src=${unit.agent.toAttackSource} sq=${unit.squad.map(_.hashCode).getOrElse(0)}")
       case None =>
         Probe.note("Target", unit.id, "-")
     }

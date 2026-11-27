@@ -1,5 +1,6 @@
 package Micro.Targeting
 
+import Debugging.Probe
 import Lifecycle.Enemy
 import Lifecycle.With
 import Mathematics.Maff
@@ -309,10 +310,22 @@ object Target {
   // (owner order: reach is per-hull and never unanimous, so gating on
   // it dissolves every pack into solo duels). Outside a mass fight
   // this is None and the ladder decides.
-  private def focusedTarget(attacker: FriendlyUnitInfo, allFilters: IndexedSeq[TargetFilter]): Option[UnitInfo] =
-    FocusFire
-      .sharedTarget(attacker)
-      .filter(target => attacker.canAttack(target) && legalByFilters(attacker, target, allFilters))
+  private def focusedTarget(attacker: FriendlyUnitInfo, allFilters: IndexedSeq[TargetFilter]): Option[UnitInfo] = {
+    val shared = FocusFire.sharedTarget(attacker)
+    // Veto log (owner order): when the seam names a victim the ladder
+    // refuses, the reason lands in the log - a filtered-out squad
+    // victim is invisible fire-splitting, so the veto must justify
+    // itself every time it fires.
+    shared.foreach(t => {
+      if ( ! attacker.canAttack(t)) Probe.note("TargetVeto", attacker.id, s"vetoed #${t.id} canAttack=false")
+      else if ( ! legalByFilters(attacker, t, allFilters)) {
+        val failed = filtersRequired(attacker).filter(_.appliesTo(attacker)).filterNot(_.legal(attacker, t))
+        Probe.note("TargetVeto", attacker.id, s"vetoed #${t.id} filters=${failed.mkString(",")}")
+      }
+    })
+
+    shared.filter(target => attacker.canAttack(target) && legalByFilters(attacker, target, allFilters))
+  }
 
   // Melee shared chew: the pack's weakest reachable target outranks each
   // blade's own pick, so damage concentrates instead of spreading over

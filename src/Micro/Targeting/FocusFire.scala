@@ -1,5 +1,6 @@
 package Micro.Targeting
 
+import Debugging.Probe
 import Mathematics.Maff
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
@@ -147,19 +148,24 @@ object FocusFire {
    * quorum gates untouched; only the hold is latched.
    */
   def sharedTarget(attacker: FriendlyUnitInfo): Option[UnitInfo] = {
-    val squad = attacker.squad.getOrElse(return None)
-    if ( ! attacker.unitClass.canAttack) return None
-    if (attacker.unitClass.melee) return None
-    if (attacker.pixelRangeMax < minRangePixels) return None
+    // Gate log (owner order): every early exit names itself - a silent
+    // None hands the frame to the per-hull ladder, so the seam must
+    // say why it declined. Change-only by Probe construction.
+    val squad = attacker.squad.getOrElse({ Probe.note("FocusGate", attacker.id, "no-squad"); return None })
+    if ( ! attacker.unitClass.canAttack) { Probe.note("FocusGate", attacker.id, "class-cant-attack"); return None }
+
+    if (attacker.unitClass.melee) { Probe.note("FocusGate", attacker.id, "melee"); return None }
+
+    if (attacker.pixelRangeMax < minRangePixels) { Probe.note("FocusGate", attacker.id, "short-range"); return None }
 
     val engaged = squad.engagedUpon || squad.engagingOn
     val nearest = Maff.minBy(squad.battleEnemies.view.filter(t => t.alive && ! t.unitClass.isBuilding))(
       _.pixelDistanceEdge(squad.centroidKey)).map(t => t.pixelDistanceEdge(squad.centroidKey) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     FocusMemory.notePackFighting(squad, engaged, nearest)
-    if ( ! FocusMemory.packFighting(squad)) return None
+    if ( ! FocusMemory.packFighting(squad)) { Probe.note("FocusGate", attacker.id, "no-pack-fight"); return None }
 
     val shooters = squad.attackers.filter(s => s.unitClass.canAttack && ! s.unitClass.melee)
-    if ( ! enoughShooters(shooters.size)) return None
+    if ( ! enoughShooters(shooters.size)) { Probe.note("FocusGate", attacker.id, "few-shooters"); return None }
 
     // Scope gate (owner order): the squad designates inside 15 tiles
     // of its centroid, never by any single hull's reach - a victim out
@@ -169,7 +175,7 @@ object FocusFire {
     val inScope = squad.battleEnemies
       .filter(t => t.alive && ! t.unitClass.isBuilding)
       .filter(t => t.pixelDistanceCenter(squad.centroidKey) <= FocusFire.designationTiles * 32.0)
-    if ( ! enoughTargets(inScope.size)) return None
+    if ( ! enoughTargets(inScope.size)) { Probe.note("FocusGate", attacker.id, "few-targets"); return None }
 
     val candidates = inScope.map(t => (t, candidate(squad.centroidKey, t, shooters))).toSeq
     val wounds = candidates.map { case (t, c) => (c.id,
