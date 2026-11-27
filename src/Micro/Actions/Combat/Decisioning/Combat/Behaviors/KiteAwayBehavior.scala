@@ -45,12 +45,19 @@ object KiteAwayBehavior extends PerGame {
     // nothing to kite from: concentrating volleys on one shared target
     // outweighs any ground the yield would buy, cooling or not - the
     // gun keeps firing through the stand instead of donating the duel
-    // to footwork.
+    // to footwork. A hull with 20+ shields holds even tighter: blades
+    // inside the outer band but past 2.5 tiles are still too far to
+    // carve, so the stand survives contact that never arrives.
+    val meleeClose = unit.matchups.threats.exists(t =>
+      t.likelyStillThere && t.unitClass.melee &&
+        unit.pixelDistanceEdge(t) <= 2.7 * 32.0)
+    val meleeVeryClose = unit.matchups.threats.exists(t =>
+      t.likelyStillThere && t.unitClass.melee &&
+        unit.pixelDistanceEdge(t) <= 2.5 * 32.0)
     if (Enemy.protoss() && ! Enemy.terran() && ! Enemy.zerg() &&
-      Protoss.Dragoon(unit) && unit.shieldPoints >= 5 &&
-      ! unit.matchups.threats.exists(t =>
-        t.likelyStillThere && t.unitClass.melee &&
-          unit.pixelDistanceEdge(t) <= 2.7 * 32.0)) return false
+      Protoss.Dragoon(unit) &&
+      ((unit.shieldPoints >= 5 && ! meleeClose) ||
+        (unit.shieldPoints >= 20 && ! meleeVeryClose))) return false
 
     // Steady ground (owner order): fresh shields or a dragoon above its
     // pack's dragoon average never move backward - hide-away, contact
