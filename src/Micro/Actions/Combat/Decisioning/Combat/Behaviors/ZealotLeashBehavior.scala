@@ -30,12 +30,11 @@ object ZealotLeashBehavior {
     if ( ! Protoss.Zealot(unit)) return false
     if (unit.agent.isScout || unit.agent.commit || With.yolo.active || SuicideMission.held(unit)) return false
     // Attacking blades keep their duel: the leash binds the approach,
-    // never the fight in progress. Shooting counts as attacking; merely
-    // being shot at does not - a hull that cannot answer rejoins instead
-    // of standing alone under fire. A joined pack releases the leash:
-    // once the heart fights, everyone closes instead of posing leashed.
+    // never the fight in progress. Only a hittable target releases -
+    // being shot at is not attacking, and neither is somebody else's
+    // fight: a hull that cannot answer rejoins instead of standing
+    // alone, wherever the pack brawls.
     if (unit.matchups.targetsInRange.nonEmpty) return false
-    if (unit.squad.exists(s => Tactic.Squads.Decisions.SquadState.medianContact(s, With.frame))) return false
 
     val anchor = Maff.minBy(With.units.ours.view.filter(u => u != unit && u.alive && Protoss.Dragoon(u)))(
       _.pixelDistanceCenter(unit.pixel))
