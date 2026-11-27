@@ -16,4 +16,17 @@ class ZealotLeashSuite extends AnyFunSuite {
     assert(ZealotLeash.leashReleaseTiles == 4.5)
     assert(ZealotLeash.leashReleaseTiles < ZealotLeash.leashTiles)
   }
+
+  test("minority blades hold a tight leash to their dragoon") {
+    assert(ZealotLeash.tightShareMax == 0.75)
+    assert(ZealotLeash.leashFor(0.0) == 3.8)
+    assert(ZealotLeash.leashFor(0.5) == 3.8)
+    assert(ZealotLeash.leashFor(0.74) == 3.8)
+    assert(ZealotLeash.leashFor(0.75) == 5.5)
+    assert(ZealotLeash.leashFor(1.0) == 5.5)
+    assert(ZealotLeash.releaseFor(3.8) == 2.8)
+    assert(ZealotLeash.releaseFor(5.5) == 4.5)
+    assert( ! ZealotLeash.shouldRejoin(3.8, 3.8))
+    assert(ZealotLeash.shouldRejoin(3.9, 3.8))
+  }
 }

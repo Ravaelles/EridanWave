@@ -29,6 +29,9 @@ object ZealotLeashBehavior {
   def run(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Zealot(unit)) return false
     if (unit.agent.isScout || unit.agent.commit || With.yolo.active || SuicideMission.held(unit)) return false
+    // Attacking blades keep their duel: the leash binds the approach,
+    // never the fight in progress.
+    if (unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty) return false
 
     val anchor = Maff.minBy(With.units.ours.view.filter(u => u != unit && u.alive && Protoss.Dragoon(u)))(
       _.pixelDistanceCenter(unit.pixel))
@@ -41,10 +44,16 @@ object ZealotLeashBehavior {
     if (Maff.minBy(unit.matchups.enemies.view.filter(e =>
       e.alive && Terran.SiegeTankSieged(e)))(
       _.pixelDistanceEdge(unit)).exists(t => TankHug.holdsTank(unit.pixelDistanceEdge(t) * Maff.inv32, isMelee = true))) return false
+    // Minority blades screen their guns: below three quarters of the
+    // pack the leash pulls them back to their Dragoon instead of
+    // roaming, and holds them there.
+    val warriors = unit.squad.map(_.units.count(o => o.alive && o.unitClass.isWarrior)).getOrElse(1)
+    val blades = unit.squad.map(_.units.count(o => o.alive && Protoss.Zealot(o))).getOrElse(1)
+    val leash = ZealotLeash.leashFor(blades.toDouble / math.max(1, warriors))
     if ( ! zealotLeash(
       unit.id,
-      fires = ZealotLeash.shouldRejoin(distTiles),
-      releases = distTiles < ZealotLeash.leashReleaseTiles)) return false
+      fires = ZealotLeash.shouldRejoin(distTiles, leash),
+      releases = distTiles < ZealotLeash.releaseFor(leash))) return false
 
     unit.agent.act("ZealotLeash")
     unit.agent.forceTo(anchor.get.pixel)

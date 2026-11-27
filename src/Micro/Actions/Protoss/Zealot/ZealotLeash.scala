@@ -1,5 +1,7 @@
 package Micro.Actions.Protoss.Zealot
 
+import Utilities.?
+
 /**
  * Zealot leash (no game access): a Zealot never operates further than
  * this from our Dragoons. A lone Zealot charging three Dragoons while
@@ -20,10 +22,34 @@ object ZealotLeash {
   val leashReleaseTiles: Double = 4.5
 
   /**
-   * Rejoin when the nearest Dragoon is past the leash. Pure numbers for
-   * the suite; the caller measures, exempts scouts/commits/suicides, and
-   * walks the leg.
+   * Blade share below which the tight leash binds: when Zealots are a
+   * minority of the pack they screen the guns instead of roaming, so
+   * the leash pulls them back to the Dragoons.
    */
-  def shouldRejoin(nearestDragoonTiles: Double): Boolean =
-    nearestDragoonTiles > leashTiles
+  val tightShareMax: Double = 0.75
+
+  /** Tight leash: minority blades hold this close to their Dragoon. */
+  val tightLeashTiles: Double = 3.8
+
+  /** Tight release: one tile inside the tight leash, same band shape. */
+  val tightReleaseTiles: Double = 2.8
+
+  /**
+   * Leash for this pack shape: the tight one while blades are a
+   * minority, the open one otherwise. Pure numbers for the suite.
+   */
+  def leashFor(bladeShare: Double): Double =
+    ?(bladeShare < tightShareMax, tightLeashTiles, leashTiles)
+
+  /** Release for this leash: one tile inside, whichever leash binds. */
+  def releaseFor(leashTilesBound: Double): Double =
+    leashTilesBound - 1.0
+
+  /**
+   * Rejoin when the nearest Dragoon is past the leash. Pure numbers for
+   * the suite; the caller measures, exempts scouts/commits/suicides and
+   * attackers, and walks the leg.
+   */
+  def shouldRejoin(nearestDragoonTiles: Double, leash: Double = leashTiles): Boolean =
+    nearestDragoonTiles > leash
 }
