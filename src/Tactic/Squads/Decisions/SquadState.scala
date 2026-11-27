@@ -283,7 +283,7 @@ object SquadState extends PerGame {
   /**
    * Commander's permission (thin game seam over the pure flag): while
    * this squad drills pre-contact its soldiers cast no fight votes -
-   * duel brains stand down, so no Outnumbering charge overrides the
+   * duel brains stand down, so no EngageAsNumerous charge overrides the
    * forming line. Squadless hulls decide for themselves, like today.
    */
   def mayFight(squad: Squad, frame: Int): Boolean = {

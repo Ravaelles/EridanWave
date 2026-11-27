@@ -257,7 +257,7 @@ object MarchOrders {
       ! SuicideMission.held(unit) && ! unit.formationEngage.exists(_.flanking) &&
       unit.squad.exists(squad => {
         val blades = squad.units.view.filter(o =>
-          o.alive && o.unitClass.isWarrior && o.unitClass.melee && ! o.flying)
+          o.alive && o.unitClass.isWarrior && o.unitClass.melee && ! o.flying && ! Protoss.DarkTemplar(o))
         SquadState.screenHolds(
           blades.nonEmpty,
           unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty,
@@ -481,7 +481,9 @@ object MarchOrders {
     val (holding, homing)      = dressLeg(squad, unit, meanDistToGoalTiles, suicide, dressOpen)
     val (umsHolding, umsPixel) = umsHoldLeg(squad, unit, facts)
     val (assembling, assemblePixel, assembleStepped) = assembleFor(squad, unit)
-    val drilling = unit.unitClass.isWarrior && SquadState.update(squad, With.frame) == SquadState.FormationPending
+    // One definition of drilling for march and technique alike (see
+    // isDrilling): eyes and lone templars never drill.
+    val drilling = isDrilling(unit)
     val drillHold = drilling && ! assembling && ! outliering && ! rallying && ! homing
     // Drill intent (owner order): while the squad drills, the march votes
     // formation positions (fallback, rally home, in-place hold) and the

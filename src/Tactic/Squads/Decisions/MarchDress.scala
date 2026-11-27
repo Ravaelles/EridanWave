@@ -19,6 +19,7 @@ object MarchDress {
 
   /** Leaders this far ahead of the pack mean (tiles) wait instead of running on. */
   val waitAheadTiles: Double = 2.0
+
   /**
    * Latched dress wait (LoneMarch shape): the pack mean breathes a tile
    * or two every frame, so a sharp two-tile gate holds and releases the
