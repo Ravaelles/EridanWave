@@ -95,23 +95,6 @@ object CoolingSlideBehavior {
     combat.maneuvers.applyForce(Forces.target,   pull * urgency)
     combat.maneuvers.applyForce(Forces.threat,   Potential.softAvoidThreatRange(unit))
     combat.maneuvers.applyForce(Forces.leaving,  Potential.towards(unit, unit.agent.safety) * combat.ground10 * (1 - urgency))
-    // Pack cohesion (owner order): the slide pulls toward the pack
-    // centroid with the same urgency as toward the target - a hull
-    // ahead of its pack meets the enemy alone while laggards mill
-    // behind, so the leader's pull cancels out and the line arrives
-    // together instead of trickling in. Approach-only: once anyone is
-    // in range the duel owns every foot, and a centroid pull would
-    // brake the fight itself. Blind-safe: the centroid needs no vision,
-    // so dark approaches stay dressed the same.
-    val nearFoe = Maff.minBy(unit.matchups.threats.view.filter(t =>
-      t.likelyStillThere && t.visible))(
-      unit.pixelDistanceEdge(_))
-    val closingIn = nearFoe.exists(foe =>
-      unit.pixelDistanceEdge(foe) * Maff.inv32 <= unit.pixelRangeMax * Maff.inv32 + 2.0)
-    if ( ! closingIn) {
-      val pack = unit.squad.map(s => if (unit.flying) s.centroidAir else s.centroidGround).getOrElse(unit.pixel)
-      combat.maneuvers.applyForce(Forces.regrouping, Potential.towards(unit, pack) * urgency)
-    }
     combat.maneuvers.moveForcefully()
     true
   }
