@@ -171,11 +171,13 @@ object FocusFire {
     // of its centroid, never by any single hull's reach - a victim out
     // of every gun still gets designated and walked down, so range
     // flicker can never dissolve the designation to the per-hull
-    // ladder. The feet close through closeIn instead.
+    // ladder. The feet close through closeIn instead. One victim in
+    // scope still designates: a lone survivor is the purest focus
+    // case, not a reason to hand the frame to the ladder.
     val inScope = squad.battleEnemies
       .filter(t => t.alive && ! t.unitClass.isBuilding)
       .filter(t => t.pixelDistanceCenter(squad.centroidKey) <= FocusFire.designationTiles * 32.0)
-    if ( ! enoughTargets(inScope.size)) { Probe.note("FocusGate", attacker.id, "few-targets"); return None }
+    if (inScope.isEmpty) { Probe.note("FocusGate", attacker.id, "no-targets"); return None }
 
     val candidates = inScope.map(t => (t, candidate(squad.centroidKey, t, shooters))).toSeq
     val wounds = candidates.map { case (t, c) => (c.id,
