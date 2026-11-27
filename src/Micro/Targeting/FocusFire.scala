@@ -30,6 +30,16 @@ object FocusFire {
    */
   var strategy: TargetingStrategy = MostWoundedBonusEight
 
+  /**
+   * Overkill cut (pure numbers for the suite): damage already committed
+   * to the victim covers its remaining health, so it dies without us -
+   * piling on wastes the volley. The exclusion is live every frame, so
+   * a victim nobody finishes stops qualifying as doomed and gets
+   * finished one frame later instead of surviving forever.
+   */
+  def isDoomed(committedDamage: Int, totalHealth: Int): Boolean =
+    committedDamage >= totalHealth
+
   /** Fewer shooters than this can't delete a unit in one volley. */
   val minShooters: Int = 2
 
@@ -133,19 +143,25 @@ object FocusFire {
     // alone - a hull that can hit nothing holds no pick at all).
     val ordered = FocusMemory.packOrder(squad, attacker.id, attacker.unitClass.toString, bids)
     val byId = candidates.map { case (t, c) => (c.id, t) }.toMap
-    val costs = candidates.map { case (t, c) => (c.id, c.shotsToKill) }.toMap
-    // Own pick from the shared queue, read off the active strategy: the
-    // reach set is squad-shared (gun range plus the strategy bonus off
-    // ANY shooter), so every hull hunts the same victim instead of each
-    // dueling whatever stands nearest to it. The pick is the strategy's
-    // answer inside that set; a hull too far to walk it down holds no
-    // pick at all and strives at the head instead of dueling alone.
+    // Own pick from the shared queue, read off the active strategy: raw
+    // missing HP ranks the victims, the overkill cut drops whatever dies
+    // without us, and the reach set is squad-shared (gun range plus the
+    // strategy bonus off ANY shooter) - so every hull hunts the same
+    // most-wounded victim instead of each dueling whatever stands
+    // nearest to it. The pick needs no per-hull range: a hull the
+    // victim outranges walks it down, one whose gun never fits holds no
+    // pick at all and the ladder moves on.
     val strategy = FocusFire.strategy
+    val wounds = candidates.map { case (t, c) => (c.id,
+      t.unitClass.maxHitPoints + t.unitClass.maxShields - t.totalHealth) }.toMap
+    val committed = candidates.map { case (t, _) => (t.id, shooters
+      .filter(s => s.friendly.exists(_.agent.toAttack.exists(_.id == t.id)))
+      .map(_.damageOnNextHitAgainst(t)).sum) }.toMap
     val packHittable = ordered.filter(id => byId.get(id).exists(t =>
-      shooters.exists(_.canAttack(t, strategy.bonusTiles)))).toSet
-    strategy.pick(ordered, packHittable, id => costs.getOrElse(id, Int.MaxValue)).flatMap(byId.get)
-      .filter(t => attacker.canAttack(t, strategy.bonusTiles))
-      .orElse(ordered.headOption.flatMap(byId.get).filter(t => attacker.canAttack(t)))
+      ! FocusFire.isDoomed(committed.getOrElse(id, 0), t.totalHealth) &&
+        shooters.exists(_.canAttack(t, strategy.bonusTiles)))).toSet
+    strategy.pick(ordered, packHittable, id => wounds.getOrElse(id, 0)).flatMap(byId.get)
+      .filter(t => attacker.canAttack(t))
   }
 
   private def candidate(
