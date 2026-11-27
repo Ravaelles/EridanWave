@@ -17,6 +17,13 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 object CoolingSlideBehavior {
 
   /**
+   * Kill-switch (owner order, temporarily off): the slide runs every
+   * frame and donates the duel, so it stands down until diagnosed.
+   * Flip back on to restore the terminal slide.
+   */
+  var slideEnabled: Boolean = false
+
+  /**
    * Slide urgency (pure frames): elapsed share of the target domain's
    * cooldown - fresh shots push in, cooling guns hang back. The domain
    * matters, not the max of both: a split-cooldown hull must weight the
@@ -41,6 +48,8 @@ object CoolingSlideBehavior {
     VolleyDiscipline.shouldVolley(retreating, cooldownLeft, hasHittable)
 
   def run(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
+    if ( ! slideEnabled) return false
+
     unit.agent.act("CoolingSlide")
     // Bleeding hulls never start that volley with blades on top (owner
     // order, 1DragWounded): the fallback potshot below still spends
