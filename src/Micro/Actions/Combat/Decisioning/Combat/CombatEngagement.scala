@@ -15,6 +15,7 @@ import Micro.Actions.Combat.Decisioning.Kiting.{FacingAway, KiteAway}
 import Micro.Agency.Commander
 import Micro.Agency.CommanderCore
 import Micro.Agency.UnitIntentionReason
+import Micro.Targeting.TradeSense
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.ClusterPosture
@@ -279,7 +280,25 @@ private[Decisioning] object EngagePipeline {
       // instead of concave. Holds only the approach: contact, hittable
       // guns and a joined pack stay free.
       val screened = Tactic.Squads.MarchOrders.dragoonScreenHolds(unit)
-      val outer = (combat.distances.readyToApproachTarget || noVolley || KiteAway.exemptFromVolley(unit.totalHealth) || combat.shouldChase || KiteAway.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)) && bladeArrival && ! outlier && ! forced && ! screened
+      // Trade sense (owner order): a duel that bills more than the hull
+      // is a donation, not pressure - three guns focus one hull down
+      // while eight split over eight trade evenly. Joined packmates draw
+      // fire, so the verdict reads the pack, never the lone hull.
+      // Buildings keep their own doctrines (static pushes, sieges).
+      val tradeWorth = combat.target.forall(t =>
+        t.unitClass.isBuilding || TradeSense.worthDuel(
+          myHp = unit.totalHealth.toDouble,
+          targetHp = t.totalHealth.toDouble,
+          myDps = unit.dpfOnNextHitAgainst(t),
+          enemyDpsOnMe = unit.matchups.threats.view.filter(g =>
+            g.likelyStillThere && g.visible && g.canAttack(unit) &&
+              unit.pixelDistanceEdge(g) <= g.pixelRangeAgainst(unit) + KiteAway.chaseTiles * 32.0)
+            .map(_.dpfOnNextHitAgainst(unit)).sum,
+          ourEngaged = 1 + unit.squad.map(_.units.count(o =>
+            o.id != unit.id && o.alive && o.unitClass.isWarrior &&
+              (o.matchups.engagedUpon ||
+                o.pixelDistanceCenter(t.pixel) <= KiteAway.chaseTiles * 32.0))).getOrElse(0)))
+      val outer = (combat.distances.readyToApproachTarget || noVolley || KiteAway.exemptFromVolley(unit.totalHealth) || combat.shouldChase || KiteAway.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)) && bladeArrival && ! outlier && ! forced && ! screened && tradeWorth
       if ( ! outer) UnitControl.Declined
       else {
         // Tanks are never closed: the hold stands off siege and unsieged
