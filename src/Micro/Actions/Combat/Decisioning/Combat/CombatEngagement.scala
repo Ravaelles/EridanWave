@@ -230,6 +230,19 @@ private[Decisioning] object EngagePipeline {
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
+      // Stand and shoot (owner order): a loaded gun with the designated
+      // victim truly in range holds instead of charging or pushing -
+      // volleys fire from the line, feet stay out of it. Cooling guns,
+      // retreating hulls and victimless frames keep the old legs below.
+      val designatedInRange = combat.target.exists(t =>
+        unit.inRangeToAttack(t) && VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))
+      if (VolleyDiscipline.shouldVolley(retreating = combat.shouldRetreat, unit.cooldownLeft, designatedInRange)) {
+        if (AttackIfReadyBehavior.run(unit, combat)) return UnitControl.Claimed
+        Commander.hold(unit)
+
+        return UnitControl.Claimed
+      }
+
       // Lone blade chase (owner order, 1Drag_v_1Zeal): with no guns nearby
       // the duel is free, so a chased hull always enters Charge -
       // otherwise the volley branch above declines healthy hulls while the
