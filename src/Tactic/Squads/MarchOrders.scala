@@ -5,6 +5,7 @@ import Lifecycle.With
 import Macro.Facts.MacroFacts
 import Mathematics.Maff
 import Mathematics.Points.Pixel
+import Micro.Actions.Combat.Decisioning.Kiting.KiteAway
 import Micro.Actions.Combat.Spells.Protoss.PsionicStorm
 import Micro.Agency.Commander
 import Micro.Formation.{FormationStyleDisengage, FormationStyleGuard}
@@ -237,8 +238,21 @@ object MarchOrders {
       squad.units.count(o => o.alive && o.unitClass.isWarrior) >= 2 &&
         SquadState.outlierYields(
           MarchDress.outlierHold(unit.id, outlierAhead(squad, unit)),
-          unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty,
+          unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty ||
+            chaseContact(unit, KiteAway.chaseTiles),
           SquadState.medianContact(squad, With.frame)))
+
+  /**
+   * Chase contact (owner order, 8Drag mirror): an enemy inside the kite
+   * chase band the hull already walks at counts as pressed for the
+   * vanguard fallback - kiting standoffs never touch the in-range
+   * predicates, so without this the vanguard duels alone 5 tiles out
+   * while the dress hold waits for a contact that never comes. The
+   * walk proves the duel; a victimless hull never chases. Rear dress
+   * keeps the old in-range rule: only real contact releases the line.
+   */
+  def chaseContact(unit: FriendlyUnitInfo, chaseTiles: Double): Boolean =
+    unit.agent.toAttack.exists(t => t.alive && unit.pixelsToGetInRange(t) <= chaseTiles * 32.0)
 
   /**
    * Dragoon screen (thin game seam, mirror of the Zealot leash): guns

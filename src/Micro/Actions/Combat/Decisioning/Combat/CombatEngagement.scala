@@ -237,7 +237,10 @@ private[Decisioning] object EngagePipeline {
       val designatedInRange = combat.target.exists(t =>
         unit.inRangeToAttack(t) && VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))
       if (VolleyDiscipline.shouldVolley(retreating = combat.shouldRetreat, unit.cooldownLeft, designatedInRange)) {
-        if (AttackIfReadyBehavior.run(unit, combat)) return UnitControl.Claimed
+        if (AttackIfReadyBehavior.run(unit, combat)) {
+          return UnitControl.Claimed
+        }
+
         Commander.hold(unit)
 
         return UnitControl.Claimed
