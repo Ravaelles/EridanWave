@@ -43,13 +43,11 @@ object FocusMemory extends PerGame {
   }
 
   /**
-   * The pack's kill queue, end to end: hold the committed order while
-   * its members stay huntable, drop the dead, jump free kills to the
-   * front, append newcomers behind. One home for the whole decision -
-   * both focus seams call it with their bids, so order, note and
-   * memory cannot drift apart between callers. Returns the queue.
-   * Holding past a strictly cheaper grind counts once (Low): a rising
-   * count means the hold band wants review, not that the hold misfired.
+   * The pack's kill queue, end to end: hold the committed head while
+   * it stays huntable, drop the dead, seed fresh queues rawest-first.
+   * One home for the whole decision - both focus seams call it with
+   * their bids, so order, note and memory cannot drift apart between
+   * callers. Returns the queue.
    */
   def packOrder(squad: Squad, attackerId: Int, className: String, bids: Seq[SharedFocus.Bid]): Vector[Int] = {
     val ordered = SharedFocus.orderPack(read(squad), bids, SharedFocus.packTargets)
@@ -59,19 +57,9 @@ object FocusMemory extends PerGame {
       val mem = read(squad)
       val why = if (ordered.isEmpty) "none"
         else if (mem.isEmpty) "fresh"
-        else if (ordered.head != mem.head) {
-          if (mem.forall(m => ! ordered.contains(m))) "dead" else "freekill"
-        }
+        else if (ordered.head != mem.head) "dead"
         else "kept"
       Debugging.Probe.note("FocusPack", attackerId, f"pack ${mem.headOption.getOrElse(-1)} chose ${ordered.headOption.getOrElse(-1)} why $why")
-      ordered.headOption.foreach(h => {
-        if (bids.exists(b => b.id != h && b.costToKill < bids.find(_.id == h).map(_.costToKill).getOrElse(Int.MaxValue))) {
-          Debugging.ErrorLedger.note(
-            "focusHeldPastBetter.at." + className,
-            Debugging.ErrorLedger.Priority.Low,
-            f"pack holds $h over a cheaper grind, frame ${Lifecycle.With.frame}")
-        }
-      })
     }
     if (ordered.isEmpty) clear(squad) else write(squad, ordered)
 

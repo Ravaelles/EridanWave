@@ -133,14 +133,13 @@ object FocusFire {
     if ( ! enoughTargets(targets.size)) return None
 
     val candidates = targets.map(t => (t, candidate(squad.centroidKey, t, shooters))).toSeq
-    val bids = candidates.map { case (t, c) => SharedFocus.Bid(c.id, c.reach, c.shotsToKill) }
-    // Own pick from the shared queue: the committed head while hittable,
-    // the head walked down while healthy and in chase reach, the weakest
-    // hittable victim for healthy guns otherwise, the queue's first
-    // hittable for bleeding ones instead of chasing. Nothing hittable
-    // and nothing to walk down holds no pick at all; the head even when
-    // out of reach (strive toward it through closeIn instead of dueling
-    // alone - a hull that can hit nothing holds no pick at all).
+    val wounds = candidates.map { case (t, c) => (c.id,
+      t.unitClass.maxHitPoints + t.unitClass.maxShields - t.totalHealth) }.toMap
+    val bids = candidates.map { case (t, c) => SharedFocus.Bid(c.id, c.reach, c.shotsToKill, wounds.getOrElse(c.id, 0)) }
+    // Own pick from the shared queue: the designated head while anyone
+    // can walk it down, a fresh wound-ranked designation only with no
+    // head in reach. Nothing designated and nothing to walk down holds
+    // no pick at all; the ladder moves on.
     val ordered = FocusMemory.packOrder(squad, attacker.id, attacker.unitClass.toString, bids)
     val byId = candidates.map { case (t, c) => (c.id, t) }.toMap
     // Squad consensus first (owner order): a ranged hull fires at
@@ -152,29 +151,23 @@ object FocusFire {
     val consensus = SquadConsensus.follow(votes).flatMap(byId.get)
       .filter(t => t.alive && attacker.canAttack(t))
     if (consensus.isDefined) return consensus
-    // Own pick from the shared queue, read off the active strategy: raw
-    // missing HP ranks the victims, the overkill cut drops whatever dies
-    // without us, and the reach set is squad-shared (gun range plus the
-    // strategy bonus off ANY shooter) - so every hull hunts the same
-    // most-wounded victim instead of each dueling whatever stands
-    // nearest to it. An all-doomed reach still names its rawest corpse:
-    // finishing beats re-voting, and an empty pick would hand the frame
-    // to the per-hull ladder and split the line across every victim at
-    // once. A hull the victim outranges walks it down, one whose gun
-    // never fits holds no pick at all and the ladder moves on.
+
     val strategy = FocusFire.strategy
-    val wounds = candidates.map { case (t, c) => (c.id,
-      t.unitClass.maxHitPoints + t.unitClass.maxShields - t.totalHealth) }.toMap
     val committed = candidates.map { case (t, _) => (t.id, shooters
       .filter(s => s.friendly.exists(_.agent.toAttack.exists(_.id == t.id)))
       .map(_.damageOnNextHitAgainst(t)).sum) }.toMap
     val packReach = ordered.filter(id => byId.get(id).exists(t =>
       shooters.exists(_.canAttack(t, strategy.bonusTiles)))).toSet
+    // The designated head holds while anyone can walk it down, doomed
+    // or not - finishing owns the frame. Only with no head in reach
+    // does the wound rank designate fresh, skipping whatever dies
+    // without us unless everything does.
+    val designated = ordered.headOption.filter(packReach.contains)
     val fresh = packReach.filter(id => byId.get(id).exists(t =>
       ! FocusFire.isDoomed(committed.getOrElse(id, 0), t.totalHealth)))
     val pool = if (fresh.nonEmpty) fresh else packReach
-    strategy.pick(ordered, pool, id => wounds.getOrElse(id, 0)).flatMap(byId.get)
-      .filter(t => attacker.canAttack(t))
+    val pick = designated.orElse(strategy.pick(ordered, pool, id => wounds.getOrElse(id, 0)))
+    pick.flatMap(byId.get).filter(t => attacker.canAttack(t))
   }
 
   private def candidate(

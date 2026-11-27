@@ -12,34 +12,34 @@ package Micro.Targeting
  * Order rules, pinned beside the seams that read them: committed
  * picks keep their order no matter how reach churns (no re-sort, no
  * re-vote - the flip source on live mirrors); dead picks drop out;
- * a one-volley free kill jumps the queue (take it, never grind past
- * it); newcomers append behind in choose order (widest reach, then
+ * the designated head holds until it dies or leaves, doomed or not -
+ * finishing owns the frame, jumping mid-chew never does; newcomers
+ * append behind in wound order (rawest first, then widest reach, then
  * fewest volleys, then id); the list caps at packTargets, worst first
- * out. A merely cheaper grind does NOT jump the queue - finishing
- * owns the frame.
+ * out. A cheaper grind does NOT jump the queue - finishing owns it.
  */
 object SharedFocus {
 
   /** Pack shortlist length: how many pack-designated targets a hull scans, first to last. */
   val packTargets: Int = 3
 
-  /** One pack-level bid: target id, shooters in reach, volleys to finish. */
-  final case class Bid(id: Int, reach: Int, costToKill: Int)
+  /** One pack-level bid: target id, shooters in reach, volleys to finish, raw missing HP. */
+  final case class Bid(id: Int, reach: Int, costToKill: Int, wound: Int = 0)
 
   private def newcomersFirst(bids: Seq[Bid]): Seq[Bid] =
-    bids.sortBy(b => (-b.reach, b.costToKill, b.id))
+    bids.sortBy(b => (-b.wound, -b.reach, b.costToKill, b.id))
 
   /**
    * Pack kill queue (pure numbers for the suite): stable committed
-   * order, dead picks dropped, free kills jumped to the front,
-   * newcomers appended in choose order, capped at max (worst first
-   * out). No incumbent means a fresh queue in choose order.
+   * order, dead picks dropped, newcomers appended in wound order,
+   * capped at max (worst first out). The head never jumps mid-chew:
+   * it holds until it dies or leaves, and only an empty queue seeds
+   * fresh. No incumbent means a fresh queue in wound order.
    */
   def orderPack(current: Vector[Int], bids: Seq[Bid], max: Int): Vector[Int] = {
     val alive = bids.map(_.id).toSet
     val survivors = current.filter(alive.contains)
-    val free = newcomersFirst(bids.filter(b => b.costToKill == 1 && ! survivors.contains(b.id))).map(_.id)
-    val fresh = newcomersFirst(bids.filter(b => ! survivors.contains(b.id) && b.costToKill > 1)).map(_.id)
-    (free ++ survivors ++ fresh).distinct.take(math.max(1, max)).toVector
+    val fresh = newcomersFirst(bids.filter(b => ! survivors.contains(b.id))).map(_.id)
+    (survivors ++ fresh).distinct.take(math.max(1, max)).toVector
   }
 }
