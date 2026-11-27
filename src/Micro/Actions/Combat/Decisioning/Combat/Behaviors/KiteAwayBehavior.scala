@@ -1,6 +1,6 @@
 package Micro.Actions.Combat.Decisioning
 
-import Lifecycle.{PerGame, With}
+import Lifecycle.{Enemy, PerGame, With}
 import Mathematics.Points.Pixel
 import Mathematics.{Maff, WoundMargin}
 import Micro.Actions.Combat.Decisioning.Kiting.{ClusterSafety, FacingAway, HoldToShoot, KiteAway, KiteHold, KiteYield, MeleeKiteAway}
@@ -40,6 +40,15 @@ object KiteAwayBehavior extends PerGame {
     if ( ! unit.canMove) return false
     if (staticStandoff(unit, combat)) return true
     if ( ! kitable(unit)) return false
+    // Fresh shields hold their ground in PvP (owner order): a hull that
+    // lost at most 20 shields with no melee inside 3 tiles has nothing
+    // to kite from - kiting here only donates positioning and the volley
+    // that goes with it, so the duel keeps the frame instead.
+    if (Enemy.protoss() && ! Enemy.terran() && ! Enemy.zerg() &&
+      unit.shieldWound <= 20 &&
+      ! unit.matchups.threats.exists(t =>
+        t.likelyStillThere && t.unitClass.melee &&
+          unit.pixelDistanceEdge(t) <= 3.0 * 32.0)) return false
 
     val nearest = unit.matchups.targetNearest
     if (nearest.isEmpty) return false
