@@ -28,7 +28,11 @@ object ZealotLeashBehavior {
 
   def run(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Zealot(unit)) return false
-    if (unit.agent.isScout || unit.agent.commit || With.yolo.active || SuicideMission.held(unit)) return false
+    // Committed duelists stay leashed: on UMS everyone commits, so
+    // excluding commit would void the leash exactly where the line
+    // forms. Explicit all-ins keep their orders through suicide and
+    // yolo instead; scouts keep scouting.
+    if (unit.agent.isScout || With.yolo.active || SuicideMission.held(unit)) return false
     // Attacking blades keep their duel: the leash binds the approach,
     // never the fight in progress. Only a hittable target releases -
     // being shot at is not attacking, and neither is somebody else's
