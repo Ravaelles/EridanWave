@@ -63,6 +63,7 @@ object ClusterRejoinBehavior {
       releases = distTiles < ClusterCohesion.operateReleaseTiles)) {
       unit.agent.act("ForceRejoin")
       unit.agent.toAttack = None
+      unit.agent.toAttackSource = ""
       unit.agent.forceTo(centroid)
       Commander.move(unit)
 

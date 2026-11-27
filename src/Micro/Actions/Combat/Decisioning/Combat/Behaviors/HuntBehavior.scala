@@ -60,6 +60,7 @@ object HuntBehavior {
 
     unit.agent.act("Hunt")
     unit.agent.toAttack = Some(foe.get)
+    unit.agent.toAttackSource = "hunt"
     // Visible prey belongs to the duel: it advances through the break
     // conditions, slot-bound and confidence-gated. An invisible memory
     // gets no such owner - the line would dress against the ghost

@@ -74,6 +74,7 @@ object BreakTerranWallIn {
       if (near.nonEmpty && TerranWallIn.isSealedBreach(unit.tile)) {
         Maff.minBy(near)(_.pixelDistanceEdge(unit)).foreach(wall => {
           unit.agent.toAttack = Some(wall)
+        unit.agent.toAttackSource = "wall"
         })
 
         return
@@ -110,6 +111,7 @@ object BreakTerranWallIn {
     if (breaching5.nonEmpty) {
       Maff.minBy(breaching5)(_._1.pixelDistanceEdge(unit)).foreach(breach => {
         unit.agent.toAttack = Some(breach._1)
+        unit.agent.toAttackSource = "wall"
       })
 
       return
@@ -119,6 +121,7 @@ object BreakTerranWallIn {
       Maff.minBy(TerranWallIn.wallPieces.filter(wall =>
         wallPieceLegal(Terran.Barracks(wall), TerranWallIn.blocked)))(_.pixelDistanceEdge(unit)).foreach(wall => {
         unit.agent.toAttack = Some(wall)
+        unit.agent.toAttackSource = "wall"
       })
     }
   }

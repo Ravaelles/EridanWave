@@ -58,6 +58,7 @@ object ReaverTargets {
     if (pick.isEmpty) return false
 
     unit.agent.toAttack = pick
+    unit.agent.toAttackSource = "reaver"
     unit.agent.act("ReaverTargets")
     true
   }

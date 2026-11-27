@@ -35,6 +35,7 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
   var spellIntent   : Option[(Tech, Pixel, Int)]  = None // (Spell, committed pixel, frame): approach it, reconfirm in range, then cast
   var toAttack      : Option[UnitInfo]          = None
   var toAttackLast  : Option[UnitInfo]          = None
+  var toAttackSource: String                    = ""
   var toGather      : Option[UnitInfo]          = None
   var toBoard       : Option[FriendlyUnitInfo]  = None
   var shouldFight   : Boolean                   = false

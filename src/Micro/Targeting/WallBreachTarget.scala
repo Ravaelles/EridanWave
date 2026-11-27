@@ -30,7 +30,7 @@ object WallBreachTarget {
           && e.likelyStillThere
           && BreakTerranWallIn.wallPieceLegal(Terran.Barracks(e), TerranWallIn.blocked)
           && WallBreach.breaches(noGroundPath = true, unit.pixelDistanceEdge(e) * Maff.inv32)))(
-          unit.pixelDistanceEdge(_)).foreach(b => unit.agent.toAttack = Some(b))
+          unit.pixelDistanceEdge(_)).foreach(b => { unit.agent.toAttack = Some(b); unit.agent.toAttackSource = "wall-breach" })
       }
     }
   }

@@ -140,6 +140,7 @@ object ProtossWallIn {
 
     Maff.minBy(pieces)(_.pixelDistanceCenter(centroid)).foreach(piece => {
       unit.agent.toAttack = Some(piece)
+        unit.agent.toAttackSource = "wall-in"
       unit.agent.act("ProtossWallIn")
       Commander.attack(unit, piece)
     })

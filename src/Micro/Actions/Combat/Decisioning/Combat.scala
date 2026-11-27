@@ -365,6 +365,18 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
     updateVerdicts()
     selectTechnique()
     dispatchByTechnique()
+    // Final target log (owner order): whoever named the victim signed it,
+    // so the line shows frame, hull, victim with hp/shields and the
+    // choosing class - the split has nowhere to hide. Change-only by
+    // Probe construction: a repeated pick stays silent.
+    unit.agent.toAttack match {
+      case Some(t) =>
+        val side = if (t.isEnemy) "Enemy" else if (t.isFriendly) "Our" else "Neutral"
+        Probe.note("Target", unit.id,
+          s"-> ${t.unitClass}#${t.id} ($side, ${t.hitPoints}hp ${t.shieldPoints}sh) src=${unit.agent.toAttackSource}")
+      case None =>
+        Probe.note("Target", unit.id, "-")
+    }
   }
 
   // A corpse is not a target: the ladder only fills an empty slot, so a
@@ -407,6 +419,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
     if ( ! unit.agent.toAttack.contains(pick)) {
       unit.agent.act("SpreadWorkers")
       unit.agent.toAttack = Some(pick)
+      unit.agent.toAttackSource = "spread-workers"
     }
   }
 
@@ -420,6 +433,17 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
     if (unit.agent.toAttack.isEmpty) {
       Target.choose(unit)
     }
+    // Single ownership (owner order): in a pack fight the squad victim
+    // is authoritative every frame - a slot pinned on an approach-time
+    // ladder pick splits fire for the whole duel, because the ladder
+    // only runs on an empty slot. Outside pack fights the slot keeps
+    // its pick: no flap, finish what you started. Ranged hulls only;
+    // the brawl owns the blades.
+    if (unit.agent.toAttack.nonEmpty &&
+      unit.unitClass.canAttack && ! unit.unitClass.melee &&
+      unit.squad.exists(FocusMemory.packFighting)) {
+      Target.choose(unit)
+    }
 
     WallBreachTarget.run(unit)
     // Detected wall-in fight first: blades and fresh guns chew the depot
@@ -431,7 +455,6 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
     // neither doctrine claims.
     if ( ! EnemyWallInDetected.check(unit) && ! ProtossWallIn.check(unit)) BreakTerranWallIn.run(unit)
     spreadWorkers()
-    Probe.note("Target", unit.id, unit.agent.toAttack.map(_.id.toString).getOrElse("-"))
     unit.agent.choosePerch()
     Commander.defaultEscalation(unit)
   }

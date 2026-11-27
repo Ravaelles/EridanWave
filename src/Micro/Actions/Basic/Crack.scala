@@ -31,6 +31,7 @@ object Crack extends Action {
 
   override protected def perform(unit: FriendlyUnitInfo): UnitControl = {
     unit.agent.toAttack = egg(unit)
+    unit.agent.toAttackSource = "crack"
     Commander.attack(unit)
     UnitControl.Claimed
   }

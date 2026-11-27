@@ -22,10 +22,12 @@ if not files:
 for path in files:
     txt = open(path, encoding="utf-8", errors="replace").read()
     per_frame = {}
-    for m in re.finditer(r"PROBE Target (\d+) (\d+) (\S+)", txt):
-        frame, unit, target = int(m.group(1)), m.group(2), m.group(3)
-        if target == "-":
+    for m in re.finditer(r"PROBE Target (\d+) (\d+) ([^\r\n]*)", txt):
+        frame, unit, text = int(m.group(1)), m.group(2), m.group(3).strip()
+        if text == "-" or text == "":
             continue
+        h = re.search(r"#(\d+)", text)
+        target = h.group(1) if h else text.split()[0]
         per_frame.setdefault(frame, {})[unit] = target
     frames = [fr for fr in per_frame if len(per_frame[fr]) >= 2]
     split = [fr for fr in frames if len(set(per_frame[fr].values())) > 1]

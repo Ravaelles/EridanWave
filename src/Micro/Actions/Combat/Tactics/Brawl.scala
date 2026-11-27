@@ -39,6 +39,7 @@ object Brawl extends Action {
     unit.agent.toAttack =
       Target.best(unit, unit.matchups.targetsInRange.filter(_.unitClass.attacksOrCastsOrDetectsOrTransports))
         .orElse(Target.best(unit, targetsNear.filter(_.unitClass.attacksOrCastsOrDetectsOrTransports)))
+    unit.agent.toAttackSource = "brawl"
     Commander.attack(unit)
     UnitControl.claimedIf(! unit.ready)
   }

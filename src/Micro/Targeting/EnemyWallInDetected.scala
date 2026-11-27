@@ -93,12 +93,14 @@ object EnemyWallInDetected {
           e.alive && e.order == Orders.Repair && e.orderTarget.contains(depot.get)))
       scv.foreach(victim => {
         unit.agent.toAttack = Some(victim)
+        unit.agent.toAttackSource = "wall-in"
         unit.agent.act("EnemyWallInRepair")
         Commander.attack(unit, victim)
       })
       if (scv.isDefined) return true
 
       unit.agent.toAttack = depot
+      unit.agent.toAttackSource = "wall-in"
       unit.agent.act("EnemyWallIn")
       Commander.attack(unit, depot.get)
 
@@ -112,6 +114,7 @@ object EnemyWallInDetected {
       if (unit.matchups.targetsInRange.nonEmpty) return false
 
       unit.agent.toAttack = depot
+      unit.agent.toAttackSource = "wall-in"
       unit.agent.act("EnemyWallIn")
       Commander.attack(unit, depot.get)
 

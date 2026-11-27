@@ -76,6 +76,10 @@ object Target {
   }
 
   def best(attacker: FriendlyUnitInfo, filters: TargetFilter*): Option[UnitInfo] = {
+    // Target source (owner order): whoever names the victim signs it,
+    // so the log shows exactly which class chose this target and the
+    // split has nowhere to hide.
+    def mark(source: String): Unit = attacker.agent.toAttackSource = source
     val assigned      = attacker.targetsAssigned.getOrElse(Seq.empty)
     val matchups      = attacker.matchups.targets
     val engaged       = attacker.team.exists(_.engagedUpon)
@@ -88,14 +92,14 @@ object Target {
       // tiers below.
       if (attacker.isSuicideMission) {
         val suicidePick = firstInSources(attacker, assigned, matchups, allFilters, IsWorker, rankByScore = true, requireCombatPriority = false, requireInRange = true, requireAcceleratesDemise = false)
-        if (suicidePick.isDefined) return suicidePick
+        if (suicidePick.isDefined) { mark("suicide"); return suicidePick }
       }
 
       output = focusedTarget(attacker, allFilters)
-      if (output.isDefined) return output
+      if (output.isDefined) { mark("focused"); return output }
 
       output = meleeSharedTarget(attacker, allFilters)
-      if (output.isDefined) return output
+      if (output.isDefined) { mark("melee"); return output }
 
       // Repairer snipe: a healthy unit tasked against a Terran building
       // kills the SCV currently repairing it first (unless the building
@@ -104,7 +108,7 @@ object Target {
       // pick on purpose; everything else still applies (no dueling
       // inside tank range).
       output = repairerSnipe(attacker, allFilters)
-      if (output.isDefined) return output
+      if (output.isDefined) { mark("repairer"); return output }
 
       // Snipe priority: a visible Defiler, then Lurker, then Mutalisk in our
       // range outranks the generic duel pick, most wounded first inside each
@@ -117,20 +121,20 @@ object Target {
       val snipeTiers = Seq(ThreatPriority.defilerTier, ThreatPriority.lurkerTier, ThreatPriority.mutaliskTier)
       for (demise <- Seq(true, false); tier <- snipeTiers) {
         val sniped = firstInSources(attacker, assigned, matchups, allFilters, snipable(tier), rankByScore = true, requireCombatPriority = false, requireInRange = true, requireAcceleratesDemise = demise)
-        if (sniped.isDefined) return sniped
+        if (sniped.isDefined) { mark("snipe"); return sniped }
       }
 
       output = bestInStratum(attacker, assigned, allFilters, rankByScore = true,  requireCombatPriority = true,  requireInRange = true,  requireAcceleratesDemise = true)
-      if (output.isDefined) return output
+      if (output.isDefined) { mark("ladder-assigned-demise"); return output }
 
       output = bestInStratum(attacker, matchups, allFilters, rankByScore = true,  requireCombatPriority = true,  requireInRange = true,  requireAcceleratesDemise = true)
-      if (output.isDefined) return output
+      if (output.isDefined) { mark("ladder-matchups-demise"); return output }
 
       output = bestInStratum(attacker, assigned, allFilters, rankByScore = true,  requireCombatPriority = true,  requireInRange = true,  requireAcceleratesDemise = false)
-      if (output.isDefined) return output
+      if (output.isDefined) { mark("ladder-assigned"); return output }
 
       output = bestInStratum(attacker, matchups, allFilters, rankByScore = true,  requireCombatPriority = true,  requireInRange = true,  requireAcceleratesDemise = false)
-      if (output.isDefined) return output
+      if (output.isDefined) { mark("ladder-matchups"); return output }
     }
 
     if (Protoss.DarkTemplar(attacker)) {
@@ -146,7 +150,7 @@ object Target {
 
       for (doctrine <- Seq[UnitInfo => Boolean](hittable, siegedNear, unsiegedNear)) {
         val darkPick = firstInSources(attacker, assigned, matchups, allFilters, doctrine, rankByScore = true, requireCombatPriority = false, requireInRange = false, requireAcceleratesDemise = false)
-        if (darkPick.isDefined) return darkPick
+        if (darkPick.isDefined) { mark("dark"); return darkPick }
       }
     }
 
@@ -161,16 +165,16 @@ object Target {
 
       for (doctrine <- Seq[UnitInfo => Boolean](siegedNear, unsiegedNear)) {
         val carrierPick = firstInSources(attacker, assigned, matchups, allFilters, doctrine, rankByScore = true, requireCombatPriority = false, requireInRange = false, requireAcceleratesDemise = false)
-        if (carrierPick.isDefined) return carrierPick
+        if (carrierPick.isDefined) { mark("carrier"); return carrierPick }
       }
     }
 
     if (engaged) {
       output = bestInStratum(attacker, assigned, allFilters, rankByScore = true,  requireCombatPriority = true,  requireInRange = false, requireAcceleratesDemise = true)
-      if (output.isDefined) return output
+      if (output.isDefined) { mark("ladder-engaged-assigned-demise"); return output }
 
       output = bestInStratum(attacker, assigned, allFilters, rankByScore = true,  requireCombatPriority = true,  requireInRange = false, requireAcceleratesDemise = false)
-      if (output.isDefined) return output
+      if (output.isDefined) { mark("ladder-engaged-assigned"); return output }
     }
 
     // Forced pack sync (owner order: concentrate on the designated
@@ -186,7 +190,7 @@ object Target {
           Protoss.Dragoon(attacker) && attacker.totalHealth >= 45 &&
             t.isEnemy && Protoss.Dragoon(t) && attacker.canAttack(t, 1.9) &&
             Enemy.protoss() && ! Enemy.terran() && ! Enemy.zerg)))
-    if (forced.isDefined) return forced
+    if (forced.isDefined) { mark("forced"); return forced }
 
     // Incumbent stickiness across strata (owner order: finish what you
     // started): the ladder below re-picks every frame for order-less
@@ -202,17 +206,17 @@ object Target {
     val incumbent = attacker.agent.toAttack.filter(t =>
       t.alive && t.visible && attacker.canAttack(t) && t.likelyStillThere && legalByFilters(attacker, t, allFilters) &&
         (attacker.inRangeToAttack(t) || ! attacker.matchups.targetsInRange.exists(o => o.id != t.id && attacker.canAttack(o))))
-    if (incumbent.isDefined) return incumbent
+    if (incumbent.isDefined) { mark("incumbent"); return incumbent }
 
     output = bestInStratum(attacker, assigned, allFilters, rankByScore = false, requireCombatPriority = false, requireInRange = false, requireAcceleratesDemise = false)
-    if (output.isDefined) return output
+    if (output.isDefined) { mark("ladder-open"); return output }
 
     if (engaged) {
       output = bestInStratum(attacker, matchups, allFilters, rankByScore = true, requireCombatPriority = true, requireInRange = false, requireAcceleratesDemise = true)
-      if (output.isDefined) return output
+      if (output.isDefined) { mark("ladder-engaged-matchups-demise"); return output }
 
       output = bestInStratum(attacker, matchups, allFilters, rankByScore = true, requireCombatPriority = true, requireInRange = false, requireAcceleratesDemise = false)
-      if (output.isDefined) return output
+      if (output.isDefined) { mark("ladder-engaged-matchups"); return output }
     }
 
     // Remembered-base fallback: the live sources above are assigned
@@ -225,9 +229,12 @@ object Target {
     // above already spoke), and past the horizon the march owns movement,
     // never the duel.
     output = bestInStratum(attacker, matchups, allFilters, rankByScore = true, requireCombatPriority = false, requireInRange = false, requireAcceleratesDemise = false)
-    if (output.isDefined) return output
+    if (output.isDefined) { mark("ladder-remembered"); return output }
 
-    bestInStratum(attacker, rememberedNear(attacker), allFilters, rankByScore = true, requireCombatPriority = false, requireInRange = false, requireAcceleratesDemise = false)
+    val tail = bestInStratum(attacker, rememberedNear(attacker), allFilters, rankByScore = true, requireCombatPriority = false, requireInRange = false, requireAcceleratesDemise = false)
+    if (tail.isDefined) mark("ladder-recall")
+
+    tail
   }
 
   /**

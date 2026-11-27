@@ -37,6 +37,7 @@ object Retreat extends Action {
     def apply(unit: FriendlyUnitInfo): Boolean = {
       if (unit.ready) {
         unit.agent.toAttack = None // Affects traffic prioritization
+        unit.agent.toAttackSource = ""
         // Never brake into arrival while fleeing: a destination inside
         // two tiles gets pushed past itself, so the unit keeps running
         // instead of stopping under fire to re-decide. Precision maneuvers

@@ -92,6 +92,7 @@ object AlwaysAttackInRange {
       totalHealth = t.totalHealth) }
     val pick = CrucialAirSnipe.pick(marks.toSeq)
     pick.foreach(i => unit.agent.toAttack = Some(victims(i)))
+    if (pick.isDefined) unit.agent.toAttackSource = "always-attack"
     if (willRetreat || ! advance) {
       pick.foreach(i => NearestShot.take(unit, "AlwaysAttack", Seq(victims(i))))
 

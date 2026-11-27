@@ -126,6 +126,7 @@ object Build extends Action {
       if (noThreats || (allWorkers && healthy) && unit.cooldownLeft < With.reaction.agencyMax) {
         Target.choose(unit)
         unit.agent.toAttack = unit.agent.toAttack.orElse(Some(blockersToKill.minBy(_.pixelDistanceEdge(unit))))
+        if (unit.agent.toAttack.isDefined) unit.agent.toAttackSource = "build-blocker"
         Commander.attack(unit)
       } else if (unit.matchups.threats.exists( ! _.is(IsWorker))) {
         FightOrFlee(unit)

@@ -31,6 +31,7 @@ object PotshotBehavior {
           .flatMap(id => With.units.getId(id)))
       if (consensus.exists(t => unit.readyForAttackOrder(t) && TargetFilterPotshot.legal(unit, t))) {
         unit.agent.toAttack = consensus
+        unit.agent.toAttackSource = "potshot-squad"
         unit.agent.act("PotshotSquad")
         Commander.attack(unit)
 
@@ -43,6 +44,7 @@ object PotshotBehavior {
           Target.best(unit, TargetFilterPotshot))(unit.canAttack).headOption
       if (potshotTarget.exists(t => unit.readyForAttackOrder(t) && TargetFilterPotshot.legal(unit, t))) {
         unit.agent.toAttack = potshotTarget
+        unit.agent.toAttackSource = "potshot"
         unit.agent.act("Potshot")
         Commander.attack(unit)
       }
@@ -69,6 +71,7 @@ object PotshotBehavior {
         foeFacingUs  = FacingAway.facingUs(t.angleRadians, t.pixel.radiansTo(unit.pixel)))))(
       unit.pixelDistanceEdge(_)).exists(vulture => {
       unit.agent.toAttack = Some(vulture)
+      unit.agent.toAttackSource = "potshot-vulture"
       unit.agent.act("PotshotVulture")
       Commander.attack(unit)
       true
