@@ -1,4 +1,5 @@
 package Micro.Agency
+import Debugging.Probe
 import Lifecycle.With
 import Mathematics.Points.{Pixel, Points, Tile}
 import Micro.Coordination.Pushing._
@@ -95,12 +96,16 @@ object CommanderEngage {
     true
   }
 
-  // Closing in: attack-move at a firing position by the target instead
-  // of issuing a raw attack order. A raw order re-issued while walking
+  // Closing in: walk to a firing position by the target instead of
+  // issuing a raw attack order. A raw order re-issued while walking
   // resets acceleration to a crawl (the sticking the safe-arrival math
-  // guards against), so a shooter closing twenty tiles never arrives;
-  // attack-move keeps walking and opens fire on arrival. Kiting (in
-  // range but cooling) keeps the move path below untouched.
+  // guards against), so a shooter closing twenty tiles never arrives.
+  // A designated victim is walked deliberately with a plain move:
+  // attack-move would hand fire control to the engine's nearest
+  // auto-acquire and split the line across whatever stands closest
+  // (owner order: one victim, no opportunistic splits). Victimless
+  // walking keeps attack-move. Kiting (in range but cooling) keeps the
+  // move path below untouched.
   private def closeIn(unit: FriendlyUnitInfo, target: UnitInfo): Boolean = {
     if ( ! (unit.canMove && ! unit.inRangeToAttack(target))) return false
 
@@ -117,7 +122,15 @@ object CommanderEngage {
       return false
     }
 
+    if (unit.agent.toAttack.exists(_.alive)) {
+      CommanderMove.move(unit, unit.pixelToFireAtExhaustive(target))
+      Probe.note("Order", unit.id, s"closein act=${unit.agent.lastAction.getOrElse("-")}")
+
+      return true
+    }
+
     CommanderMove.attackMove(unit, unit.pixelToFireAtExhaustive(target))
+    Probe.note("Order", unit.id, s"attackmove act=${unit.agent.lastAction.getOrElse("-")}")
 
     true
   }
@@ -147,6 +160,7 @@ object CommanderEngage {
       CommanderCore.issueOrder(unit, OrderIssuer.EngageAttack) {
         unit.bwapiUnit.attack(target.bwapiUnit)
         Debugging.FlapLedger.note(unit.id, unit.unitClass.toString, Debugging.FlapLedger.AttackKind, With.frame)
+        Probe.note("Order", unit.id, s"attack #${target.id} act=${unit.agent.lastAction.getOrElse("-")}")
         target.addFutureAttack(unit)
         CommanderCore.sleepAttack(unit)
       }
