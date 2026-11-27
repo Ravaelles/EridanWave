@@ -157,19 +157,23 @@ object FocusFire {
     // without us, and the reach set is squad-shared (gun range plus the
     // strategy bonus off ANY shooter) - so every hull hunts the same
     // most-wounded victim instead of each dueling whatever stands
-    // nearest to it. The pick needs no per-hull range: a hull the
-    // victim outranges walks it down, one whose gun never fits holds no
-    // pick at all and the ladder moves on.
+    // nearest to it. An all-doomed reach still names its rawest corpse:
+    // finishing beats re-voting, and an empty pick would hand the frame
+    // to the per-hull ladder and split the line across every victim at
+    // once. A hull the victim outranges walks it down, one whose gun
+    // never fits holds no pick at all and the ladder moves on.
     val strategy = FocusFire.strategy
     val wounds = candidates.map { case (t, c) => (c.id,
       t.unitClass.maxHitPoints + t.unitClass.maxShields - t.totalHealth) }.toMap
     val committed = candidates.map { case (t, _) => (t.id, shooters
       .filter(s => s.friendly.exists(_.agent.toAttack.exists(_.id == t.id)))
       .map(_.damageOnNextHitAgainst(t)).sum) }.toMap
-    val packHittable = ordered.filter(id => byId.get(id).exists(t =>
-      ! FocusFire.isDoomed(committed.getOrElse(id, 0), t.totalHealth) &&
-        shooters.exists(_.canAttack(t, strategy.bonusTiles)))).toSet
-    strategy.pick(ordered, packHittable, id => wounds.getOrElse(id, 0)).flatMap(byId.get)
+    val packReach = ordered.filter(id => byId.get(id).exists(t =>
+      shooters.exists(_.canAttack(t, strategy.bonusTiles)))).toSet
+    val fresh = packReach.filter(id => byId.get(id).exists(t =>
+      ! FocusFire.isDoomed(committed.getOrElse(id, 0), t.totalHealth)))
+    val pool = if (fresh.nonEmpty) fresh else packReach
+    strategy.pick(ordered, pool, id => wounds.getOrElse(id, 0)).flatMap(byId.get)
       .filter(t => attacker.canAttack(t))
   }
 

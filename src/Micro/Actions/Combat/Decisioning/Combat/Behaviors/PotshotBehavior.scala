@@ -1,10 +1,11 @@
 package Micro.Actions.Combat.Decisioning
 
+import Lifecycle.With
 import Mathematics.Maff
 import Micro.Agency.Commander
 import Micro.Actions.Combat.Decisioning.Kiting.{FacingAway, HoldToShoot}
 import Micro.Targeting.FiltersSituational.TargetFilterPotshot
-import Micro.Targeting.Target
+import Micro.Targeting.{SquadConsensus, Target}
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
@@ -19,6 +20,22 @@ object PotshotBehavior {
   def run(unit: FriendlyUnitInfo, situation: CombatSituation): Boolean = {
     if (unit.ready) {
       if (Protoss.Dragoon(unit) && vulturePotshot(unit)) return unit.unready
+
+      // Squad victim first (owner order): a ready gun spends its shot on
+      // whoever the squad already shoots, not on whatever stands nearest
+      // to this hull. The generic nearest-threat pick below stays as the
+      // opener while no consensus exists yet.
+      val consensus = unit.squad.flatMap(squad =>
+        SquadConsensus.follow(squad.attackers.flatMap(a =>
+          a.friendly.flatMap(_.agent.toAttack.map(_.id))))
+          .flatMap(id => With.units.getId(id)))
+      if (consensus.exists(t => unit.readyForAttackOrder(t) && TargetFilterPotshot.legal(unit, t))) {
+        unit.agent.toAttack = consensus
+        unit.agent.act("PotshotSquad")
+        Commander.attack(unit)
+
+        return unit.unready
+      }
 
       val potshotTarget = Maff.orElseFiltered(
           Maff.minBy(unit.matchups.threats)(_.pixelDistanceEdge(unit)).filter(TargetFilterPotshot.legal(unit, _)),
