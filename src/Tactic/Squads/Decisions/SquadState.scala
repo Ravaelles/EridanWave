@@ -181,18 +181,28 @@ object SquadState extends PerGame {
   /**
    * Pack handover table (pure flags for the suite): the gap and the
    * contact below are the MEDIAN hull's - the warrior nearest the pack
-   * centroid. A vanguard brushing the enemy never flips the squad: the
-   * outlier rallies home while the line keeps drilling, and only the
-   * pack's heart meeting the enemy commits everyone. Lone hulls read
-   * their own gap, having no pack to anchor to.
+   * centroid. A vanguard brushing the enemy never flips the squad on
+   * contact alone: the outlier rallies home while the line keeps
+   * drilling, and only the pack's heart meeting the enemy commits
+   * everyone. But a member that actually fights (attacking or
+   * attacked) ends a Pending drill outright - the squad joins the
+   * bite instead of posing through it. Lone hulls read their own gap,
+   * having no pack to anchor to.
    */
   def next(
     current: FormState,
     medianGapTiles: Double,
     spreadTiles: Double,
     medianContact: Boolean,
-    retreating: Boolean): FormState = {
+    retreating: Boolean,
+    anyFighting: Boolean = false): FormState = {
     if (retreating) return Withdrawing
+
+    // Any-fight handover (owner order): a member that attacks or is
+    // attacked ends the drill for the whole pack - the squad joins the
+    // bite instead of posing FormationPending while one hull trades
+    // alone. The median handover below stays for the heart's own call.
+    if (current == FormationPending && anyFighting) return Fighting
 
     // The heart's contact is the handover: the pack joins the bite
     // instead of posing through the grind. Imminence counts the same -
@@ -347,7 +357,8 @@ object SquadState extends PerGame {
     // Sight caps the effect by construction (a seen foe is never farther
     // than sight range); ladder keeps the twelve-tile dress edge.
     val drillGap = if (With.umsMode && minGap < Double.PositiveInfinity) math.min(medianGap, foeNearTiles) else medianGap
-    val grown = next(state(squad), drillGap, spread, contactMedian, retreating)
+    val anyFighting = warriors.exists(o => o.matchups.engagedUpon || o.matchups.engagingOn)
+    val grown = next(state(squad), drillGap, spread, contactMedian, retreating, anyFighting)
     val prev = memory.get(squad).map(_.state).getOrElse(Chaotic)
     val formStart = memory.get(squad).map(_.formStart).getOrElse(frame)
     // Fresh drills start the clock; re-drills after a lull or a break

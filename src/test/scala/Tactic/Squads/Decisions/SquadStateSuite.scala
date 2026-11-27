@@ -39,6 +39,12 @@ class SquadStateSuite extends AnyFunSuite {
     assert(next(FormationReady, medianGapTiles = 2.0, spreadTiles = 1.0, medianContact = false, retreating = false) == Fighting)
   }
 
+  test("any fighting member ends the drill: Pending yields to Fighting") {
+    assert(next(FormationPending, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = false, anyFighting = true) == Fighting)
+    assert(next(FormationPending, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = false, anyFighting = false) == FormationPending)
+    assert(next(FormationReady, medianGapTiles = 8.0, spreadTiles = 1.0, medianContact = false, retreating = false, anyFighting = true) == FormationReady)
+  }
+
   test("the lull re-forms: Fighting without contact reads the line again") {
     assert(next(Fighting, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = false) == FormationPending)
     assert(next(Fighting, medianGapTiles = 8.0, spreadTiles = 1.0, medianContact = false, retreating = false) == FormationReady)
