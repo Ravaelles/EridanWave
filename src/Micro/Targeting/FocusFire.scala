@@ -31,6 +31,40 @@ object FocusFire {
   var strategy: TargetingStrategy = MostWoundedBonusEight
 
   /**
+   * Designation scope (owner order): the squad always attacks the most
+   * wounded victim inside this radius of its centroid - distance from
+   * any single hull never matters, hulls walk 20 tiles or 200 to get
+   * there. Only wounded units contend first; the unwounded wait for
+   * the second phase.
+   */
+  val designationTiles: Double = 15.0
+
+  /**
+   * One designator (pure ids for the suite): the queue head holds while
+   * it stands inside scope, doomed or not - finishing owns the frame.
+   * Only with no head in scope does the wound rank designate fresh:
+   * wounded units contend first, unwounded ones wait for the second
+   * phase, and whatever dies without us is skipped unless everything
+   * does. Same inputs, same victim for every hull - the split has
+   * nowhere to hide.
+   */
+  def designate(
+    ordered: Vector[Int],
+    inScope: Set[Int],
+    woundOf: Int => Int,
+    doomed: Int => Boolean): Option[Int] = {
+    val head = ordered.headOption.filter(inScope.contains)
+    if (head.isDefined) head
+    else {
+      val fresh = inScope.filterNot(doomed)
+      val pool = if (fresh.nonEmpty) fresh else inScope
+      val wounded = pool.filter(id => woundOf(id) > 0)
+      val ranked = if (wounded.nonEmpty) wounded else pool
+      MostWoundedBonusEight.pick(pool.toVector.sorted, ranked, woundOf)
+    }
+  }
+
+  /**
    * Overkill cut (pure numbers for the suite): damage already committed
    * to the victim covers its remaining health, so it dies without us -
    * piling on wastes the volley. The exclusion is live every frame, so
@@ -127,22 +161,17 @@ object FocusFire {
     val shooters = squad.attackers.filter(s => s.unitClass.canAttack && ! s.unitClass.melee)
     if ( ! enoughShooters(shooters.size)) return None
 
-    val targets = squad.battleEnemies
+    // Scope gate (owner order): the squad designates inside 15 tiles
+    // of its centroid, never by any single hull's reach - a victim out
+    // of every gun still gets designated and walked down, so range
+    // flicker can never dissolve the designation to the per-hull
+    // ladder. The feet close through closeIn instead.
+    val inScope = squad.battleEnemies
       .filter(t => t.alive && ! t.unitClass.isBuilding)
-      .filter(t => shooters.exists(s => s.canAttack(t) && s.inRangeToAttack(t)))
-    // Reach gate (owner order: finish what you started): the seam must
-    // survive range flicker - a kiting dance moves victims in and out
-    // of gun range every few frames, and gating on in-range-only
-    // dissolves the squad victim to the per-hull ladder exactly when
-    // focus matters most. Bonus reach (a short walk) keeps the
-    // designation alive; the feet close through closeIn instead.
-    val strategy = FocusFire.strategy
-    val reachTargets = squad.battleEnemies
-      .filter(t => t.alive && ! t.unitClass.isBuilding)
-      .filter(t => shooters.exists(_.canAttack(t, strategy.bonusTiles)))
-    if ( ! enoughTargets(reachTargets.size)) return None
+      .filter(t => t.pixelDistanceCenter(squad.centroidKey) <= FocusFire.designationTiles * 32.0)
+    if ( ! enoughTargets(inScope.size)) return None
 
-    val candidates = reachTargets.map(t => (t, candidate(squad.centroidKey, t, shooters))).toSeq
+    val candidates = inScope.map(t => (t, candidate(squad.centroidKey, t, shooters))).toSeq
     val wounds = candidates.map { case (t, c) => (c.id,
       t.unitClass.maxHitPoints + t.unitClass.maxShields - t.totalHealth) }.toMap
     val bids = candidates.map { case (t, c) => SharedFocus.Bid(c.id, c.reach, c.shotsToKill, wounds.getOrElse(c.id, 0)) }
@@ -161,11 +190,12 @@ object FocusFire {
     // or not - finishing owns the frame. Only with no head in reach
     // does the wound rank designate fresh, skipping whatever dies
     // without us unless everything does.
-    val designated = ordered.headOption.filter(packReach.contains)
-    val fresh = packReach.filter(id => byId.get(id).exists(t =>
-      ! FocusFire.isDoomed(committed.getOrElse(id, 0), t.totalHealth)))
-    val pool = if (fresh.nonEmpty) fresh else packReach
-    val pick = designated.orElse(strategy.pick(ordered, pool, id => wounds.getOrElse(id, 0)))
+    val inQueue = ordered.filter(byId.contains)
+    val pick = FocusFire.designate(
+      ordered,
+      inQueue.toSet,
+      id => wounds.getOrElse(id, 0),
+      id => byId.get(id).exists(t => FocusFire.isDoomed(committed.getOrElse(id, 0), t.totalHealth)))
     pick.flatMap(byId.get).filter(t => attacker.canAttack(t))
   }
 
