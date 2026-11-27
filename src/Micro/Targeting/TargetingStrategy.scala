@@ -40,9 +40,10 @@ object MostWounded extends TargetingStrategy {
 /**
  * Most wounded in range or a short walk: the weakest victim inside
  * gun reach plus the bonus, no matter how wounded the shooter is.
+ * Eight is the total reach in tiles: weapon range 4 plus bonus 4.
  * The walk-down replaces the old head chase and the health gate.
  */
-object MostWoundedBonusFour extends TargetingStrategy {
+object MostWoundedBonusEight extends TargetingStrategy {
   val bonusTiles: Double = 4.0
   def pick(queue: Vector[Int], hittable: Set[Int], costToKill: Int => Int): Option[Int] =
     cheapest(queue.filter(hittable.contains), costToKill)

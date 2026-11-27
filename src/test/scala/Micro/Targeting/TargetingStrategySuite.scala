@@ -15,11 +15,20 @@ class TargetingStrategySuite extends AnyFunSuite {
     assert(MostWounded.pick(Vector(98, 7), Set(98, 7), Map(7 -> 2, 98 -> 2)) == Some(7))
   }
 
-  test("bonus four hunts the same way, only farther out") {
-    assert(MostWoundedBonusFour.bonusTiles == 4.0)
-    assert(MostWoundedBonusFour.pick(queue, Set(7, 98, 111), costs) == Some(98))
-    assert(MostWoundedBonusFour.pick(queue, Set(98), costs) == Some(98))
-    assert(MostWoundedBonusFour.pick(queue, Set.empty, costs) == None)
+  test("bonus eight hunts the same way, only farther out") {
+    assert(MostWoundedBonusEight.bonusTiles == 4.0)
+    // Eight is the total reach: weapon range 4 plus bonus 4.
+    assert(MostWoundedBonusEight.pick(queue, Set(7, 98, 111), costs) == Some(98))
+    assert(MostWoundedBonusEight.pick(queue, Set(98), costs) == Some(98))
+    assert(MostWoundedBonusEight.pick(queue, Set.empty, costs) == None)
+  }
+
+  test("a shared reach set aims every hull at the same victim") {
+    // Cheapest over the pack-wide set does not depend on hull order:
+    // same queue, same set, same costs - one answer for all.
+    val shared = Set(7, 98, 111)
+    assert(MostWoundedBonusEight.pick(queue, shared, costs) == Some(98))
+    assert(MostWoundedBonusEight.pick(queue.reverse, shared, costs) == Some(98))
   }
 
   test("nearest holds the queue order, never the cheaper kill behind") {

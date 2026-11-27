@@ -28,7 +28,7 @@ object FocusFire {
    * shared queue. Swap to experiment - the seam, the tests and the
    * batches stay the same, only the pick changes.
    */
-  var strategy: TargetingStrategy = MostWoundedBonusFour
+  var strategy: TargetingStrategy = MostWoundedBonusEight
 
   /** Fewer shooters than this can't delete a unit in one volley. */
   val minShooters: Int = 2
@@ -135,12 +135,16 @@ object FocusFire {
     val byId = candidates.map { case (t, c) => (c.id, t) }.toMap
     val costs = candidates.map { case (t, c) => (c.id, c.shotsToKill) }.toMap
     // Own pick from the shared queue, read off the active strategy: the
-    // reach set is gun range plus the strategy's bonus, the pick is the
-    // strategy's answer inside it. Nothing in reach holds no pick at
-    // all; the caller strives at the head instead of dueling alone.
+    // reach set is squad-shared (gun range plus the strategy bonus off
+    // ANY shooter), so every hull hunts the same victim instead of each
+    // dueling whatever stands nearest to it. The pick is the strategy's
+    // answer inside that set; a hull too far to walk it down holds no
+    // pick at all and strives at the head instead of dueling alone.
     val strategy = FocusFire.strategy
-    val hittable = ordered.filter(id => byId.get(id).exists(t => attacker.canAttack(t, strategy.bonusTiles))).toSet
-    strategy.pick(ordered, hittable, id => costs.getOrElse(id, Int.MaxValue)).flatMap(byId.get)
+    val packHittable = ordered.filter(id => byId.get(id).exists(t =>
+      shooters.exists(_.canAttack(t, strategy.bonusTiles)))).toSet
+    strategy.pick(ordered, packHittable, id => costs.getOrElse(id, Int.MaxValue)).flatMap(byId.get)
+      .filter(t => attacker.canAttack(t, strategy.bonusTiles))
       .orElse(ordered.headOption.flatMap(byId.get).filter(t => attacker.canAttack(t)))
   }
 

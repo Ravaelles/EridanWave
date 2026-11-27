@@ -58,7 +58,7 @@ class FocusFireSuite extends AnyFunSuite {
   }
 
   test("the active strategy answers the own pick") {
-    assert(FocusFire.strategy == MostWoundedBonusFour)
-    assert(MostWoundedBonusFour.bonusTiles == 4.0)
+    assert(FocusFire.strategy == MostWoundedBonusEight)
+    assert(MostWoundedBonusEight.bonusTiles == 4.0)
   }
 }
