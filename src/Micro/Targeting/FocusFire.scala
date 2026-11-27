@@ -41,13 +41,13 @@ object FocusFire {
   val designationTiles: Double = 15.0
 
   /**
-   * One designator (pure ids for the suite): the queue head holds while
-   * it stands inside scope, doomed or not - finishing owns the frame.
-   * Only with no head in scope does the wound rank designate fresh:
-   * wounded units contend first, unwounded ones wait for the second
-   * phase, and whatever dies without us is skipped unless everything
-   * does. Same inputs, same victim for every hull - the split has
-   * nowhere to hide.
+   * One designator (pure ids for the suite): wounded victims contend
+   * first, the unwounded wait for the second phase - a fully healthy
+   * head yields the moment anything bleeds. A wounded head holds while
+   * it stands inside scope, doomed or not: finishing owns the frame,
+   * and re-voting between two bleeding victims is how the line splits.
+   * Same inputs, same victim for every hull - the split has nowhere
+   * to hide.
    */
   def designate(
     ordered: Vector[Int],
@@ -55,13 +55,13 @@ object FocusFire {
     woundOf: Int => Int,
     doomed: Int => Boolean): Option[Int] = {
     val head = ordered.headOption.filter(inScope.contains)
-    if (head.isDefined) head
+    val wounded = inScope.filter(id => woundOf(id) > 0)
+    if (head.exists(h => woundOf(h) > 0 || wounded.isEmpty)) head
     else {
       val fresh = inScope.filterNot(doomed)
       val pool = if (fresh.nonEmpty) fresh else inScope
-      val wounded = pool.filter(id => woundOf(id) > 0)
-      val ranked = if (wounded.nonEmpty) wounded else pool
-      MostWoundedBonusEight.pick(pool.toVector.sorted, ranked, woundOf)
+      val ranked = pool.filter(id => woundOf(id) > 0)
+      MostWoundedBonusEight.pick(pool.toVector.sorted, if (ranked.nonEmpty) ranked else pool, woundOf)
     }
   }
 

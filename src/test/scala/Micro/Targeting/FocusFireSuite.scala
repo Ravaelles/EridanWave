@@ -62,12 +62,17 @@ class FocusFireSuite extends AnyFunSuite {
     assert(MostWoundedBonusEight.bonusTiles == 4.0)
   }
 
-  test("the designated head holds while it stands in scope, doomed or not") {
+  test("a wounded head holds while it stands in scope, doomed or not") {
     val queue = Vector(7, 98, 111)
-    val wounds = Map(7 -> 0, 98 -> 120, 111 -> 60)
+    val wounds = Map(7 -> 40, 98 -> 120, 111 -> 60)
     assert(FocusFire.designate(queue, Set(7, 98, 111), wounds, _ => false) == Some(7))
     assert(FocusFire.designate(queue, Set(7, 98, 111), wounds, _ == 7) == Some(7))
     assert(FocusFire.designate(queue, Set(98, 111), wounds, _ => false) == Some(98))
+  }
+
+  test("a healthy head yields the moment anything bleeds") {
+    assert(FocusFire.designate(Vector(7), Set(7, 98), Map(7 -> 0, 98 -> 50), _ => false) == Some(98))
+    assert(FocusFire.designate(Vector(7), Set(7, 98), Map(7 -> 0, 98 -> 0), _ => false) == Some(7))
   }
 
   test("fresh designation hunts wounded first, unwounded second") {
