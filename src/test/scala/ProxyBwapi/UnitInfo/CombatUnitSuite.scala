@@ -73,4 +73,20 @@ class CombatUnitSuite extends AnyFunSuite {
     assert(corpse.hitPoints == 0)
     assert( ! ours.canAttack(corpse, bonusTiles = 1.9))
   }
+
+  test("zero bonus is exactly inRangeToAttack when the gun fits") {
+    TestKit.seedWorld()
+    val ours = TestKit.friendly(UnitType.Protoss_Dragoon, id = 27, x = 0, y = 0)
+    val inPix = (ours.pixelRangeAgainst(TestKit.friendly(UnitType.Protoss_Dragoon, id = 90, x = 0, y = 0)) - 8).toInt
+    val in = TestKit.friendly(UnitType.Protoss_Dragoon, id = 28, x = inPix, y = 0)
+    val out = TestKit.friendly(UnitType.Protoss_Dragoon, id = 29, x = inPix + 64, y = 0)
+    assert(ours.inRangeToAttack(in))
+    assert(ours.canAttack(in, bonusTiles = 0.0))
+    assert( ! ours.inRangeToAttack(out))
+    assert( ! ours.canAttack(out, bonusTiles = 0.0))
+    // Same out-of-range foe turns hittable once the bonus covers the walk.
+    val need = ours.pixelsToGetInRange(out) / 32.0
+    assert(ours.canAttack(out, bonusTiles = need))
+    assert( ! ours.canAttack(out, bonusTiles = need - 0.1))
+  }
 }

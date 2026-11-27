@@ -338,12 +338,14 @@ abstract class UnitInfo(val bwapiUnit: bwapi.Unit, val id: Int) extends UnitProx
 
   /**
    * Reach with a bonus, in tiles: hittable now, or a short walk away.
-   * The target must be a real hull (hp left to lose), the gun must fit
-   * the target, and it must be detected - fogged memories never qualify,
-   * no matter how close the recollection stands.
+   * The gun must fit the target and it must be detected - cloaked
+   * memories never qualify, no matter how close the recollection
+   * stands. Life is covered inside canAttack via canBeAttacked, so
+   * only detection needs stating twice: once here explicitly, once
+   * inside canAttack for the shared path.
    */
   @inline final def canAttack(enemy: CombatUnit, bonusTiles: Double): Boolean =
-    enemy.hitPoints >= 1 && canAttack(enemy) && pixelsToGetInRange(enemy) <= bonusTiles * 32.0
+    ! enemy.asInstanceOf[UnitInfo].effectivelyCloaked && canAttack(enemy) && pixelsToGetInRange(enemy) <= bonusTiles * 32.0
 
   @inline final def canAttack(enemy: CombatUnit, assumeDetection: Boolean): Boolean = (
     canAttack
