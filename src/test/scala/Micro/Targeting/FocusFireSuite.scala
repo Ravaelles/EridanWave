@@ -57,38 +57,8 @@ class FocusFireSuite extends AnyFunSuite {
     assert( ! FocusFire.packFights(holding = false, engaged = false, nearestFoeTiles = 3.0))
   }
 
-  test("weakest hunt is matchup-gated on health") {
-    assert(FocusFire.huntsWeakest(totalHp = 65, shields = 0, vsProtossOnly = true, vsZergOnly = false))
-    assert( ! FocusFire.huntsWeakest(totalHp = 64, shields = 80, vsProtossOnly = true, vsZergOnly = false))
-    assert(FocusFire.huntsWeakest(totalHp = 20, shields = 10, vsProtossOnly = false, vsZergOnly = true))
-    assert( ! FocusFire.huntsWeakest(totalHp = 20, shields = 9, vsProtossOnly = false, vsZergOnly = true))
-    assert(FocusFire.huntsWeakest(totalHp = 100, shields = 11, vsProtossOnly = false, vsZergOnly = false))
-    assert( ! FocusFire.huntsWeakest(totalHp = 100, shields = 10, vsProtossOnly = false, vsZergOnly = false))
-  }
-
-  test("healthy hulls hunt the weakest hittable, bleeding hulls hold the queue head") {
-    val costs = Map(7 -> 4, 98 -> 2, 111 -> 3)
-    val queue = Vector(7, 98, 111)
-    // Head hittable: everyone converges on it.
-    assert(FocusFire.pickFor(healthy = true, queue, Set(7, 98, 111), Set(7, 98, 111), costs) == Some(7))
-    assert(FocusFire.pickFor(healthy = false, queue, Set(7, 98, 111), Set(7, 98, 111), costs) == Some(7))
-    // Head out of reach: healthy walks it down, bleeding holds a hittable.
-    assert(FocusFire.pickFor(healthy = true, queue, Set(98, 111), Set(7, 98, 111), costs) == Some(7))
-    assert(FocusFire.pickFor(healthy = false, queue, Set(98, 111), Set(7, 98, 111), costs) == Some(98))
-    // Weakest hunt among the hittable when the head is past the chase.
-    assert(FocusFire.pickFor(healthy = true, queue, Set(98, 111), Set(98, 111), costs) == Some(98))
-    assert(FocusFire.pickFor(healthy = false, queue, Set.empty, Set.empty, costs) == None)
-    assert(FocusFire.pickFor(healthy = true, queue, Set.empty, Set.empty, costs) == None)
-  }
-
-  test("committed head beats a tied weakest pick so the line agrees") {
-    val costs = Map(7 -> 2, 98 -> 2)
-    assert(FocusFire.pickFor(healthy = true, Vector(98, 7), Set(98, 7), Set(98, 7), costs) == Some(98))
-  }
-
-  test("weakest hittable still wins when the head is past the chase") {
-    val costs = Map(7 -> 4, 98 -> 2, 111 -> 3)
-    assert(FocusFire.pickFor(healthy = true, Vector(7, 98, 111), Set(98, 111), Set(98, 111), costs) == Some(98))
-    assert(FocusFire.pickFor(healthy = true, Vector(7, 98, 111), Set(111), Set(111), costs) == Some(111))
+  test("the active strategy answers the own pick") {
+    assert(FocusFire.strategy == MostWoundedBonusFour)
+    assert(MostWoundedBonusFour.bonusTiles == 4.0)
   }
 }

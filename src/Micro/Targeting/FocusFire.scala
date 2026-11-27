@@ -1,6 +1,5 @@
 package Micro.Targeting
 
-import Lifecycle.Enemy
 import Mathematics.Maff
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
@@ -23,6 +22,13 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
  * Pure decisions on numbers, game-aware seam at the bottom.
  */
 object FocusFire {
+
+  /**
+   * Active targeting strategy (owner order): how hulls aim from the
+   * shared queue. Swap to experiment - the seam, the tests and the
+   * batches stay the same, only the pick changes.
+   */
+  var strategy: TargetingStrategy = MostWoundedBonusFour
 
   /** Fewer shooters than this can't delete a unit in one volley. */
   val minShooters: Int = 2
@@ -62,58 +68,6 @@ object FocusFire {
    */
   def packFights(holding: Boolean, engaged: Boolean, nearestFoeTiles: Double): Boolean =
     engaged || (holding && nearestFoeTiles <= releaseTiles)
-
-  /**
-   * Health above which a hull hunts the weakest instead of holding the
-   * pack pick: healthy guns can afford to walk a wounded victim down
-   * and risk the incoming fire, bleeding ones cannot. PvP reads the
-   * whole hull, PvZ the shields alone, everything else falls back to
-   * shields.
-   */
-  val focusWeakestTotalHpPvp: Int = 65
-  val focusWeakestShieldsPvZ: Int = 10
-  val focusWeakestShields: Int = 10
-
-  /**
-   * Weakest-hunt gate (pure numbers for the suite): dragoons on full
-   * enough hulls chase the weakest hittable victim instead of holding
-   * the pack's order; bleeding ones hold the line instead of donating
-   * the chase.
-   */
-  def huntsWeakest(totalHp: Int, shields: Int, vsProtossOnly: Boolean, vsZergOnly: Boolean): Boolean =
-    (vsProtossOnly && totalHp >= focusWeakestTotalHpPvp) ||
-      (vsZergOnly && shields >= focusWeakestShieldsPvZ) ||
-      (! vsProtossOnly && ! vsZergOnly && shields > focusWeakestShields)
-
-  /**
-   * Chase band, in tiles: a committed head this far past our reach is
-   * still walked down instead of dueling whatever is nearest - walking
-   * at the pack victim converges the line, dueling alone splits it.
-   */
-  val headChaseTiles: Double = 7.0
-
-  /**
-   * Pack pick for one hull (pure ids for the suite): the committed head
-   * while hittable, the head walked down while healthy and in chase
-   * reach, the weakest hittable victim for healthy guns otherwise, the
-   * queue's first hittable for bleeding ones instead of chasing.
-   * Unanimous where it matters: costs and ids read the same for every
-   * hull, so the line converges instead of splitting. Nothing hittable
-   * and nothing to walk down means no pick here; the caller strives
-   * at the queue head instead.
-   */
-  def pickFor(healthy: Boolean, ordered: Vector[Int], hittable: Set[Int], chasable: Set[Int], costToKill: Int => Int): Option[Int] =
-    ordered.headOption.flatMap { head =>
-      if (hittable.contains(head)) Some(head)
-      else if (healthy && chasable.contains(head)) Some(head)
-      else {
-        val hs = ordered.filter(hittable.contains)
-        if (hs.isEmpty) None
-        else if (healthy) Some(hs.reduceLeft((a, b) =>
-          if (costToKill(a) < costToKill(b) || (costToKill(a) == costToKill(b) && a < b)) a else b))
-        else Some(hs.head)
-      }
-    }
 
   /** Damage the whole firing line puts into one target per volley. */
   def volleyDamage(damages: Seq[Int]): Int = damages.sum
@@ -180,14 +134,13 @@ object FocusFire {
     val ordered = FocusMemory.packOrder(squad, attacker.id, attacker.unitClass.toString, bids)
     val byId = candidates.map { case (t, c) => (c.id, t) }.toMap
     val costs = candidates.map { case (t, c) => (c.id, c.shotsToKill) }.toMap
-    val hittable = ordered.filter(id => byId.get(id).exists(attacker.inRangeToAttack)).toSet
-    val chasable = ordered.filter(id => byId.get(id).exists(t =>
-      attacker.canAttack(t) &&
-        attacker.pixelDistanceCenter(t.pixel) <= attacker.pixelRangeMax + headChaseTiles * Maff.inv32)).toSet
-    val vsProtossOnly = Enemy.protoss() && ! Enemy.terran() && ! Enemy.zerg()
-    val vsZergOnly = Enemy.zerg() && ! Enemy.protoss() && ! Enemy.terran()
-    val healthy = huntsWeakest(attacker.totalHealth, attacker.shieldPoints, vsProtossOnly, vsZergOnly)
-    pickFor(healthy, ordered, hittable, chasable, id => costs.getOrElse(id, Int.MaxValue)).flatMap(byId.get)
+    // Own pick from the shared queue, read off the active strategy: the
+    // reach set is gun range plus the strategy's bonus, the pick is the
+    // strategy's answer inside it. Nothing in reach holds no pick at
+    // all; the caller strives at the head instead of dueling alone.
+    val strategy = FocusFire.strategy
+    val hittable = ordered.filter(id => byId.get(id).exists(t => attacker.canAttack(t, strategy.bonusTiles))).toSet
+    strategy.pick(ordered, hittable, id => costs.getOrElse(id, Int.MaxValue)).flatMap(byId.get)
       .orElse(ordered.headOption.flatMap(byId.get).filter(t => attacker.canAttack(t)))
   }
 
