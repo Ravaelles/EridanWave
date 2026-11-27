@@ -58,18 +58,20 @@ object ApproachEnemyFormation {
 
   /**
    * Far stride, in tiles: while the nearest seen enemy stands more than
-   * this past our reach the dressed line closes at farStrideTiles per
-   * metronome window instead of the dress step - a twelve-tile dress
-   * range with a sub-tile step parks the line out of range for hundreds
-   * of frames while both mirrors wait. Still one synchronized step per
-   * window, never a sprint, so the line advances together and the
-   * trickle stays buried. Inside the band the dress step resumes and
-   * the edge belongs to the duel. The stride runs only while nobody
-   * fights: once anyone is in contact the dress pace resumes, so late
-   * hulls never walk into a started fight one by one.
+   * this past our reach the dressed line closes toward the edge instead
+   * of dressing in place - a twelve-tile dress range with a sub-tile
+   * step parks the line out of range for hundreds of frames while both
+   * mirrors wait. The stride covers the excess past a one-tile edge
+   * margin in a single synchronized step (capped), so the line arrives
+   * instead of creeping: still one step per window, never a sprint, so
+   * the line advances together and the trickle stays buried. Inside
+   * the band the dress step resumes and the edge belongs to the duel.
+   * The stride runs only while nobody fights: once anyone is in contact
+   * the dress pace resumes, so late hulls never walk into a started
+   * fight one by one.
    */
   val farStrideExcessTiles: Double = 2.0
-  val farStrideTiles: Double = 2.0
+  val farStrideTiles: Double = 3.0
 
   /**
    * Stall nudge, in tiles: a dressed hull that has not changed position
@@ -150,8 +152,9 @@ object ApproachEnemyFormation {
       nearestKnownFoe(unit).foreach { foe =>
         val hot = unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty ||
           unit.squad.exists(s => SquadState.medianContact(s, With.frame))
-        val far = unit.pixelDistanceEdge(foe) * Maff.inv32 - unit.pixelRangeAgainst(foe) * Maff.inv32 > farStrideExcessTiles
-        val stride = if (far && ! hot) farStrideTiles else advanceStepTiles
+        val gap = unit.pixelDistanceEdge(foe) * Maff.inv32
+        val excess = gap - unit.pixelRangeAgainst(foe) * Maff.inv32
+        val stride = if (! hot && excess > farStrideExcessTiles) math.min(excess - 1.0, farStrideTiles) else advanceStepTiles
         val stepped = unit.pixel.project(foe.pixel, stride * 32.0).walkablePixel
         unit.agent.decision.set(stepped)
         combat.maneuvers.move()
