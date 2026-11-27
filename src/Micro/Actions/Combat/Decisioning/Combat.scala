@@ -22,6 +22,7 @@ import Tactic.Squads.Decisions.RetreatVerdict
 import Tactic.Squads.MarchOrders
 import Micro.Targeting.BreakTerranWallIn
 import Micro.Targeting.EnemyWallInDetected
+import Micro.Targeting.FocusMemory
 import Micro.Targeting.ProtossWallIn
 import Micro.Targeting.ReaverTargets
 import Micro.Targeting.Target
@@ -375,15 +376,20 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
   // memory is not a contact either: with another hittable target in
   // range the fogged recollection drops and the ladder re-picks, so a
   // zealot posed at a far memory shoots the base a tile away instead.
+  // The pack's committed head is exempt: the pack chose that victim
+  // deliberately through the shared queue, so dropping it here just
+  // re-picks the same head next frame - or worse, flaps to a solo duel
+  // while the pack keeps chewing.
   private def releaseStaleTarget(): Unit =
     if (unit.agent.toAttack.exists(t =>
       ! t.alive
       || TargetChaff.isChaff(t.unitClass)
       || Target.shouldDropLifted(t.unitClass.isFlyingBuilding, unit.canAttackAir)
-      || Target.shouldDropMemory(
+      || (Target.shouldDropMemory(
         targetVisible = t.visible,
         otherHittableInRange = unit.matchups.targetsInRange.exists(o =>
-          o.visible && o.id != t.id && unit.canAttack(o))))) unit.agent.toAttack = None
+          o.visible && o.id != t.id && unit.canAttack(o))) &&
+        ! unit.squad.exists(s => FocusMemory.read(s).headOption.contains(t.id))))) unit.agent.toAttack = None
 
   /**
    * Worker spread (unit-owned claim): when the ladder picked a worker and
