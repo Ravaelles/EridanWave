@@ -86,21 +86,34 @@ object FocusFire {
       (! vsProtossOnly && ! vsZergOnly && shields > focusWeakestShields)
 
   /**
-   * Pack pick for one hull (pure ids for the suite): healthy hulls take
-   * the cheapest hittable victim in queue order (unanimous: costs and
-   * ids read the same for everyone, so the whole line converges);
-   * bleeding hulls take the queue's first hittable instead and never
-   * chase - they finish with the pack instead of dueling alone past
-   * its edge. Nothing hittable means no pick here; the caller strives
+   * Chase band, in tiles: a committed head this far past our reach is
+   * still walked down instead of dueling whatever is nearest - walking
+   * at the pack victim converges the line, dueling alone splits it.
+   */
+  val headChaseTiles: Double = 7.0
+
+  /**
+   * Pack pick for one hull (pure ids for the suite): the committed head
+   * while hittable, the head walked down while healthy and in chase
+   * reach, the weakest hittable victim for healthy guns otherwise, the
+   * queue's first hittable for bleeding ones instead of chasing.
+   * Unanimous where it matters: costs and ids read the same for every
+   * hull, so the line converges instead of splitting. Nothing hittable
+   * and nothing to walk down means no pick here; the caller strives
    * at the queue head instead.
    */
-  def pickFor(healthy: Boolean, ordered: Vector[Int], hittable: Set[Int], costToKill: Int => Int): Option[Int] = {
-    val in = ordered.filter(hittable.contains)
-    if (in.isEmpty) None
-    else if ( ! healthy) Some(in.head)
-    else Some(in.reduceLeft((a, b) =>
-      if (costToKill(a) < costToKill(b) || (costToKill(a) == costToKill(b) && a < b)) a else b))
-  }
+  def pickFor(healthy: Boolean, ordered: Vector[Int], hittable: Set[Int], chasable: Set[Int], costToKill: Int => Int): Option[Int] =
+    ordered.headOption.flatMap { head =>
+      if (hittable.contains(head)) Some(head)
+      else if (healthy && chasable.contains(head)) Some(head)
+      else {
+        val hs = ordered.filter(hittable.contains)
+        if (hs.isEmpty) None
+        else if (healthy) Some(hs.reduceLeft((a, b) =>
+          if (costToKill(a) < costToKill(b) || (costToKill(a) == costToKill(b) && a < b)) a else b))
+        else Some(hs.head)
+      }
+    }
 
   /** Damage the whole firing line puts into one target per volley. */
   def volleyDamage(damages: Seq[Int]): Int = damages.sum
@@ -157,20 +170,24 @@ object FocusFire {
 
     val candidates = targets.map(t => (t, candidate(squad.centroidKey, t, shooters))).toSeq
     val bids = candidates.map { case (t, c) => SharedFocus.Bid(c.id, c.reach, c.shotsToKill) }
-    // Own pick from the shared queue: a healthy hull takes the cheapest
-    // hittable victim and walks it down through fire if it must, a
-    // bleeding one takes the queue's first hittable instead and never
-    // chases. The head even when out of reach (strive toward it through
-    // closeIn instead of dueling alone - a hull that can hit nothing
-    // holds no pick at all).
+    // Own pick from the shared queue: the committed head while hittable,
+    // the head walked down while healthy and in chase reach, the weakest
+    // hittable victim for healthy guns otherwise, the queue's first
+    // hittable for bleeding ones instead of chasing. Nothing hittable
+    // and nothing to walk down holds no pick at all; the head even when
+    // out of reach (strive toward it through closeIn instead of dueling
+    // alone - a hull that can hit nothing holds no pick at all).
     val ordered = FocusMemory.packOrder(squad, attacker.id, attacker.unitClass.toString, bids)
     val byId = candidates.map { case (t, c) => (c.id, t) }.toMap
     val costs = candidates.map { case (t, c) => (c.id, c.shotsToKill) }.toMap
     val hittable = ordered.filter(id => byId.get(id).exists(attacker.inRangeToAttack)).toSet
+    val chasable = ordered.filter(id => byId.get(id).exists(t =>
+      attacker.canAttack(t) &&
+        attacker.pixelDistanceCenter(t.pixel) <= attacker.pixelRangeMax + headChaseTiles * Maff.inv32)).toSet
     val vsProtossOnly = Enemy.protoss() && ! Enemy.terran() && ! Enemy.zerg()
     val vsZergOnly = Enemy.zerg() && ! Enemy.protoss() && ! Enemy.terran()
     val healthy = huntsWeakest(attacker.totalHealth, attacker.shieldPoints, vsProtossOnly, vsZergOnly)
-    pickFor(healthy, ordered, hittable, id => costs.getOrElse(id, Int.MaxValue)).flatMap(byId.get)
+    pickFor(healthy, ordered, hittable, chasable, id => costs.getOrElse(id, Int.MaxValue)).flatMap(byId.get)
       .orElse(ordered.headOption.flatMap(byId.get).filter(t => attacker.canAttack(t)))
   }
 

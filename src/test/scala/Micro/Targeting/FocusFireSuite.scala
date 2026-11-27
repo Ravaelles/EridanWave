@@ -69,16 +69,26 @@ class FocusFireSuite extends AnyFunSuite {
   test("healthy hulls hunt the weakest hittable, bleeding hulls hold the queue head") {
     val costs = Map(7 -> 4, 98 -> 2, 111 -> 3)
     val queue = Vector(7, 98, 111)
-    assert(FocusFire.pickFor(healthy = true, queue, Set(7, 98, 111), costs) == Some(98))
-    assert(FocusFire.pickFor(healthy = true, queue, Set(7, 111), costs) == Some(111))
-    assert(FocusFire.pickFor(healthy = false, queue, Set(7, 98, 111), costs) == Some(7))
-    assert(FocusFire.pickFor(healthy = false, queue, Set(98, 111), costs) == Some(98))
-    assert(FocusFire.pickFor(healthy = true, queue, Set.empty, costs) == None)
-    assert(FocusFire.pickFor(healthy = false, queue, Set.empty, costs) == None)
+    // Head hittable: everyone converges on it.
+    assert(FocusFire.pickFor(healthy = true, queue, Set(7, 98, 111), Set(7, 98, 111), costs) == Some(7))
+    assert(FocusFire.pickFor(healthy = false, queue, Set(7, 98, 111), Set(7, 98, 111), costs) == Some(7))
+    // Head out of reach: healthy walks it down, bleeding holds a hittable.
+    assert(FocusFire.pickFor(healthy = true, queue, Set(98, 111), Set(7, 98, 111), costs) == Some(7))
+    assert(FocusFire.pickFor(healthy = false, queue, Set(98, 111), Set(7, 98, 111), costs) == Some(98))
+    // Weakest hunt among the hittable when the head is past the chase.
+    assert(FocusFire.pickFor(healthy = true, queue, Set(98, 111), Set(98, 111), costs) == Some(98))
+    assert(FocusFire.pickFor(healthy = false, queue, Set.empty, Set.empty, costs) == None)
+    assert(FocusFire.pickFor(healthy = true, queue, Set.empty, Set.empty, costs) == None)
   }
 
-  test("weakest pick breaks cost ties by id so the line agrees") {
+  test("committed head beats a tied weakest pick so the line agrees") {
     val costs = Map(7 -> 2, 98 -> 2)
-    assert(FocusFire.pickFor(healthy = true, Vector(98, 7), Set(98, 7), costs) == Some(7))
+    assert(FocusFire.pickFor(healthy = true, Vector(98, 7), Set(98, 7), Set(98, 7), costs) == Some(98))
+  }
+
+  test("weakest hittable still wins when the head is past the chase") {
+    val costs = Map(7 -> 4, 98 -> 2, 111 -> 3)
+    assert(FocusFire.pickFor(healthy = true, Vector(7, 98, 111), Set(98, 111), Set(98, 111), costs) == Some(98))
+    assert(FocusFire.pickFor(healthy = true, Vector(7, 98, 111), Set(111), Set(111), costs) == Some(111))
   }
 }
