@@ -152,16 +152,6 @@ object FocusFire {
     // no pick at all; the ladder moves on.
     val ordered = FocusMemory.packOrder(squad, attacker.id, attacker.unitClass.toString, bids)
     val byId = candidates.map { case (t, c) => (c.id, t) }.toMap
-    // Squad consensus first (owner order): a ranged hull fires at
-    // whoever its squad already shoots - last frame's votes outrank any
-    // fresh ranking, so the line piles onto one victim instead of
-    // re-voting every volley. Melee never reaches this seam; the gun
-    // check keeps victims the hull could never hit out of the force.
-    val votes = shooters.flatMap(s => s.friendly.flatMap(_.agent.toAttack.map(_.id)))
-    val consensus = SquadConsensus.follow(votes).flatMap(byId.get)
-      .filter(t => t.alive && attacker.canAttack(t))
-    if (consensus.isDefined) return consensus
-
     val committed = candidates.map { case (t, _) => (t.id, shooters
       .filter(s => s.friendly.exists(_.agent.toAttack.exists(_.id == t.id)))
       .map(_.damageOnNextHitAgainst(t)).sum) }.toMap
