@@ -1,5 +1,6 @@
 package Micro.Targeting
 
+import Lifecycle.Enemy
 import Mathematics.Maff
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
@@ -63,11 +64,26 @@ object FocusFire {
     engaged || (holding && nearestFoeTiles <= releaseTiles)
 
   /**
-   * Shields above which a hull hunts the weakest instead of holding
-   * the pack pick: healthy guns can afford to walk a wounded victim
-   * down and risk the incoming fire, bleeding ones cannot.
+   * Health above which a hull hunts the weakest instead of holding the
+   * pack pick: healthy guns can afford to walk a wounded victim down
+   * and risk the incoming fire, bleeding ones cannot. PvP reads the
+   * whole hull, PvZ the shields alone, everything else falls back to
+   * shields.
    */
+  val focusWeakestTotalHpPvp: Int = 65
+  val focusWeakestShieldsPvZ: Int = 10
   val focusWeakestShields: Int = 10
+
+  /**
+   * Weakest-hunt gate (pure numbers for the suite): dragoons on full
+   * enough hulls chase the weakest hittable victim instead of holding
+   * the pack's order; bleeding ones hold the line instead of donating
+   * the chase.
+   */
+  def huntsWeakest(totalHp: Int, shields: Int, vsProtossOnly: Boolean, vsZergOnly: Boolean): Boolean =
+    (vsProtossOnly && totalHp >= focusWeakestTotalHpPvp) ||
+      (vsZergOnly && shields >= focusWeakestShieldsPvZ) ||
+      (! vsProtossOnly && ! vsZergOnly && shields > focusWeakestShields)
 
   /**
    * Pack pick for one hull (pure ids for the suite): healthy hulls take
@@ -151,7 +167,9 @@ object FocusFire {
     val byId = candidates.map { case (t, c) => (c.id, t) }.toMap
     val costs = candidates.map { case (t, c) => (c.id, c.shotsToKill) }.toMap
     val hittable = ordered.filter(id => byId.get(id).exists(attacker.inRangeToAttack)).toSet
-    val healthy = attacker.shieldPoints > focusWeakestShields
+    val vsProtossOnly = Enemy.protoss() && ! Enemy.terran() && ! Enemy.zerg()
+    val vsZergOnly = Enemy.zerg() && ! Enemy.protoss() && ! Enemy.terran()
+    val healthy = huntsWeakest(attacker.totalHealth, attacker.shieldPoints, vsProtossOnly, vsZergOnly)
     pickFor(healthy, ordered, hittable, id => costs.getOrElse(id, Int.MaxValue)).flatMap(byId.get)
       .orElse(ordered.headOption.flatMap(byId.get).filter(t => attacker.canAttack(t)))
   }

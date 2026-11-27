@@ -10,12 +10,12 @@
 #
 # Duel mode (head-to-head before/after comparisons): pick maps and reps
 # explicitly and keep every game log for later reading:
-#   bash scripts/ums-batch.sh --maps=3Drag_v_3Drag,4Drag_v_4Drag,8Drag_v_8Drag --times=5 [--timeout SECS] [--log-dir DIR]
+#   bash scripts/ums-batch.sh --maps=3Drag_v_3Drag,4Drag_v_4Drag,8Drag_v_8Drag --times=4 [--timeout SECS] [--log-dir DIR]
 #   --maps: comma-separated map names; each is a unique substring match
 #     against maps/ (or a path), so "3Drag_v_3Drag" finds
 #     maps/ums/rav/protoss/3Drag_v_3Drag.scm. Ambiguous names abort
 #     with the candidate list instead of playing the wrong map.
-#   --times: how many games per map (default 1).
+#   --times: how many games per map (default 4).
 #   --log-dir: where per-game logs land (default out/ums-vs-<timestamp>):
 #     <slug>--<i>.run.log (run.sh stdout: result, kills/lost, flap, waste),
 #     <slug>--<i>.game.log (the debug trace), <slug>--<i>.errors.json.
@@ -37,7 +37,7 @@ TIMEOUT_GIVEN=0
 SPEED=0
 ONLY=""
 MAPS_ARG=""
-TIMES=1
+TIMES=4
 LOGDIR=""
 for arg in "$@"; do
   case "$arg" in

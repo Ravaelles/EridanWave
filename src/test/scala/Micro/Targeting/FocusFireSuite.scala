@@ -57,6 +57,15 @@ class FocusFireSuite extends AnyFunSuite {
     assert( ! FocusFire.packFights(holding = false, engaged = false, nearestFoeTiles = 3.0))
   }
 
+  test("weakest hunt is matchup-gated on health") {
+    assert(FocusFire.huntsWeakest(totalHp = 65, shields = 0, vsProtossOnly = true, vsZergOnly = false))
+    assert( ! FocusFire.huntsWeakest(totalHp = 64, shields = 80, vsProtossOnly = true, vsZergOnly = false))
+    assert(FocusFire.huntsWeakest(totalHp = 20, shields = 10, vsProtossOnly = false, vsZergOnly = true))
+    assert( ! FocusFire.huntsWeakest(totalHp = 20, shields = 9, vsProtossOnly = false, vsZergOnly = true))
+    assert(FocusFire.huntsWeakest(totalHp = 100, shields = 11, vsProtossOnly = false, vsZergOnly = false))
+    assert( ! FocusFire.huntsWeakest(totalHp = 100, shields = 10, vsProtossOnly = false, vsZergOnly = false))
+  }
+
   test("healthy hulls hunt the weakest hittable, bleeding hulls hold the queue head") {
     val costs = Map(7 -> 4, 98 -> 2, 111 -> 3)
     val queue = Vector(7, 98, 111)
