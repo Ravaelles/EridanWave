@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning
 import Lifecycle.{Enemy, PerGame, With}
 import Mathematics.Points.Pixel
 import Mathematics.{Maff, WoundMargin}
-import Micro.Actions.Combat.Decisioning.Kiting.{ClusterSafety, FacingAway, HoldToShoot, KiteAway, KiteHold, KiteYield, MeleeKiteAway}
+import Micro.Actions.Combat.Decisioning.Kiting.{ClusterSafety, FacingAway, HoldToShoot, KiteAway, KiteHold, KiteYield, MaintainRangeFromYourTarget, MeleeKiteAway, SteadyGround}
 import Micro.Actions.Combat.Maneuvering.FleeMineralClearance
 import Micro.Agency.{Commander, OrderContinue}
 import ProxyBwapi.Races.{Protoss, Terran}
@@ -51,6 +51,18 @@ object KiteAwayBehavior extends PerGame {
       ! unit.matchups.threats.exists(t =>
         t.likelyStillThere && t.unitClass.melee &&
           unit.pixelDistanceEdge(t) <= 2.7 * 32.0)) return false
+
+    // Steady ground (owner order): fresh shields or a dragoon above its
+    // pack's dragoon average never move backward - hide-away, contact
+    // flight and the kite leg all stand down together.
+    val dragoonMates = unit.squad.map(_.units).getOrElse(Seq(unit)).view.filter(m =>
+      m.id != unit.id && m.alive && Protoss.Dragoon(m))
+    if (SteadyGround.standsFirm(
+      Protoss.Dragoon(unit),
+      unit.shieldWound,
+      unit.totalHealth,
+      dragoonMates.map(_.totalHealth).sum,
+      dragoonMates.size)) return false
 
     val nearest = unit.matchups.targetNearest
     if (nearest.isEmpty) return false
@@ -301,14 +313,24 @@ object KiteAwayBehavior extends PerGame {
   }
 
   /**
-   * Melee kite gate (thin seam over the pure kernel): blades yield
-   * only on the kernel's terms - nearby lings, a superior zealot pack,
-   * or a dying hull still swinging at melee. Anything else stands.
+   * Melee kite gate (thin seam over the pure kernel): maintain-range
+   * first (blades stick close to everything but lings), the kernel's
+   * terms second - nearby lings, a superior zealot pack, or a dying
+   * hull still swinging at melee. Anything else stands.
    */
   private def shouldKiteMelee(unit: FriendlyUnitInfo, pvpRules: Boolean, zergRules: Boolean, shielded: Boolean): Boolean = {
     // Zerg fresh hulls hold: the classic ladder below owns the rest.
     if (zergRules && shielded && unit.shieldWound <= KiteAway.zergShieldWound) return false
 
+    val marginPixels = KiteAway.enemyMarginTiles * 32
+    // Live blades only: ghost zealots must not inflate the pack count.
+    val liveMargin = unit.matchups.threatsInPixels(marginPixels).filter(_.likelyStillThere)
+    // Maintain range (owner order): blades stick close to everything but
+    // lings - ranged pressers are chased down, never yielded to. The
+    // only yield a zealot ever makes is the ling surround.
+    val foeIsLing = liveMargin.exists(t => IsSlowling(t) || IsSpeedling(t))
+    if ( ! MaintainRangeFromYourTarget.mayYield(
+      MaintainRangeFromYourTarget.stance(isDragoon = false, foeIsLing))) return false
     if (pvpRules) {
       // Do NOT gate melee kiting on nearby guns (measured 2026-11-24):
       // the kernel below only yields cooling blades, so a guns-nearby
@@ -329,9 +351,6 @@ object KiteAwayBehavior extends PerGame {
       if (MeleeKiteAway.standsWithWeakerPack(packMates.map(_.totalHealth).sum, packMates.size, unit.totalHealth)) return false
     }
 
-    val marginPixels = KiteAway.enemyMarginTiles * 32
-    // Live blades only: ghost zealots must not inflate the pack count.
-    val liveMargin = unit.matchups.threatsInPixels(marginPixels).filter(_.likelyStillThere)
     val foeZealots = liveMargin.count(Protoss.Zealot)
     val mates = unit.matchups.allies.count(a =>
       a.alive && a.unitClass.isWarrior && a.pixelDistanceEdge(unit) <= marginPixels)
