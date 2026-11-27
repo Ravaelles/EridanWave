@@ -40,15 +40,17 @@ object KiteAwayBehavior extends PerGame {
     if ( ! unit.canMove) return false
     if (staticStandoff(unit, combat)) return true
     if ( ! kitable(unit)) return false
-    // Fresh shields hold their ground in PvP (owner order): a hull that
-    // lost at most 20 shields with no melee inside 3 tiles has nothing
-    // to kite from - kiting here only donates positioning and the volley
-    // that goes with it, so the duel keeps the frame instead.
+    // Fresh shields hold their ground in PvP (owner order): a dragoon
+    // with at least 5 shields and no enemy melee inside 2.7 tiles has
+    // nothing to kite from: concentrating volleys on one shared target
+    // outweighs any ground the yield would buy, cooling or not - the
+    // gun keeps firing through the stand instead of donating the duel
+    // to footwork.
     if (Enemy.protoss() && ! Enemy.terran() && ! Enemy.zerg() &&
-      unit.shieldWound <= 20 &&
+      Protoss.Dragoon(unit) && unit.shieldPoints >= 5 &&
       ! unit.matchups.threats.exists(t =>
         t.likelyStillThere && t.unitClass.melee &&
-          unit.pixelDistanceEdge(t) <= 3.0 * 32.0)) return false
+          unit.pixelDistanceEdge(t) <= 2.7 * 32.0)) return false
 
     val nearest = unit.matchups.targetNearest
     if (nearest.isEmpty) return false
