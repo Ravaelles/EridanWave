@@ -130,9 +130,19 @@ object FocusFire {
     val targets = squad.battleEnemies
       .filter(t => t.alive && ! t.unitClass.isBuilding)
       .filter(t => shooters.exists(s => s.canAttack(t) && s.inRangeToAttack(t)))
-    if ( ! enoughTargets(targets.size)) return None
+    // Reach gate (owner order: finish what you started): the seam must
+    // survive range flicker - a kiting dance moves victims in and out
+    // of gun range every few frames, and gating on in-range-only
+    // dissolves the squad victim to the per-hull ladder exactly when
+    // focus matters most. Bonus reach (a short walk) keeps the
+    // designation alive; the feet close through closeIn instead.
+    val strategy = FocusFire.strategy
+    val reachTargets = squad.battleEnemies
+      .filter(t => t.alive && ! t.unitClass.isBuilding)
+      .filter(t => shooters.exists(_.canAttack(t, strategy.bonusTiles)))
+    if ( ! enoughTargets(reachTargets.size)) return None
 
-    val candidates = targets.map(t => (t, candidate(squad.centroidKey, t, shooters))).toSeq
+    val candidates = reachTargets.map(t => (t, candidate(squad.centroidKey, t, shooters))).toSeq
     val wounds = candidates.map { case (t, c) => (c.id,
       t.unitClass.maxHitPoints + t.unitClass.maxShields - t.totalHealth) }.toMap
     val bids = candidates.map { case (t, c) => SharedFocus.Bid(c.id, c.reach, c.shotsToKill, wounds.getOrElse(c.id, 0)) }
@@ -152,7 +162,6 @@ object FocusFire {
       .filter(t => t.alive && attacker.canAttack(t))
     if (consensus.isDefined) return consensus
 
-    val strategy = FocusFire.strategy
     val committed = candidates.map { case (t, _) => (t.id, shooters
       .filter(s => s.friendly.exists(_.agent.toAttack.exists(_.id == t.id)))
       .map(_.damageOnNextHitAgainst(t)).sum) }.toMap
