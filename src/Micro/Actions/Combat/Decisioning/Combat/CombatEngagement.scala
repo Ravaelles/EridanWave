@@ -593,7 +593,22 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
     combat.breakFormationToAttack ||= ! unit.formationEngage.exists(_.flanking) && combat.target.exists(unit.pixelsToGetInRange(_) < Math.max(0, 128 * unit.confidence11))
     combat.breakFormationToAttack ||= With.yolo.active
     combat.breakFormationToAttack ||= breakForPrey()
+    combat.breakFormationToAttack ||= matePressed()
   }
+
+  /**
+   * Contact-any release (owner order, 8Drag mirror): a pressed mate
+   * breaks this hull's dress - the pack joins the bite instead of
+   * posing in slots while the vanguard duels alone. Drill keeps its
+   * window (no contact anywhere means no release), and sight-only
+   * approaches keep dressing: only real contact (bitten, threatened
+   * or shooting) releases. Pure flags for the suite; the seam reads
+   * the mates.
+   */
+  private def matePressed(): Boolean =
+    unit.squad.exists(squad => squad.units.exists(o =>
+      o.id != unit.id && o.alive &&
+        (o.matchups.engagedUpon || o.matchups.threatsInRange.nonEmpty || o.matchups.targetsInRange.nonEmpty)))
 
   /**
    * Helpless-prey break (owner order, 8Zeal_v_LingUp): workers-only
