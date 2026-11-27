@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning
 import Lifecycle.{Enemy, PerGame, With}
 import Mathematics.Points.Pixel
 import Mathematics.{Maff, WoundMargin}
-import Micro.Actions.Combat.Decisioning.Kiting.{ClusterSafety, FacingAway, HealthyReposition, HoldToShoot, KiteAway, KiteHold, KiteYield, MaintainRangeFromYourTarget, MeleeKiteAway, SteadyGround}
+import Micro.Actions.Combat.Decisioning.Kiting.{ClusterSafety, FacingAway, HoldToShoot, KiteAway, KiteHold, KiteYield, MaintainRangeFromYourTarget, MeleeKiteAway, SteadyGround}
 import Micro.Actions.Combat.Maneuvering.FleeMineralClearance
 import Micro.Agency.{Commander, OrderContinue}
 import ProxyBwapi.Races.{Protoss, Terran}
@@ -239,7 +239,7 @@ object KiteAwayBehavior extends PerGame {
         return true
       }
 
-      kiteOrReposition(unit, combat, hasMeleeNearby = true)
+      kiteAway(unit, combat, hasMeleeNearby = true)
 
       return true
     }
@@ -255,26 +255,9 @@ object KiteAwayBehavior extends PerGame {
     // pressing chaser is still taken.
     if (KiteAway.holdAgainstBuildings(nearest.exists(_.unitClass.isBuilding))) return false
 
-    kiteOrReposition(unit, combat, hasMeleeNearby)
+    kiteAway(unit, combat, hasMeleeNearby)
 
     true
-  }
-
-  /**
-   * Healthy reposition (owner order): a relatively healthy dragoon the
-   * kite verdict catches slides at the edge instead of yielding ground -
-   * the gun cools either way, but the line keeps its range. The first
-   * claim wins downstream, so delegating to the cooling slide here never
-   * double-moves: the terminal stage only runs for hulls this leg
-   * declines. Absolute survival legs (templar, contact) keep their own
-   * flight; this owns only the two yielding legs above.
-   */
-  private def kiteOrReposition(unit: FriendlyUnitInfo, combat: Combat, hasMeleeNearby: Boolean): Unit = {
-    if (HealthyReposition.slidesInsteadOfKiting(
-      Protoss.Dragoon(unit), unit.shieldWound, unit.totalHealth, unit.cooldownLeft)) {
-      unit.agent.act("HealthyReposition")
-      CoolingSlideBehavior.run(unit, combat)
-    } else kiteAway(unit, combat, hasMeleeNearby)
   }
 
   private def kitable(unit: FriendlyUnitInfo): Boolean = {
