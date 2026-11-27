@@ -14,4 +14,11 @@ class VolleyDisciplineSuite extends AnyFunSuite {
     assert( ! VolleyDiscipline.shouldVolley(retreating = false, cooldownLeft = 0, hasHittable = false))
     assert( ! VolleyDiscipline.shouldVolley(retreating = true, cooldownLeft = 0, hasHittable = true))
   }
+
+  test("volleys plant only truly in range, past the epsilon") {
+    assert(VolleyDiscipline.geometricallyInRange(distPixels = 100.0, rangePixels = 128.0))
+    assert( ! VolleyDiscipline.geometricallyInRange(distPixels = 127.0, rangePixels = 128.0))
+    assert( ! VolleyDiscipline.geometricallyInRange(distPixels = 128.0, rangePixels = 128.0))
+    assert( ! VolleyDiscipline.geometricallyInRange(distPixels = 200.0, rangePixels = 128.0))
+  }
 }

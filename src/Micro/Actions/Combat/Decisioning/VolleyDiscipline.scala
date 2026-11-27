@@ -22,4 +22,20 @@ object VolleyDiscipline {
    */
   def shouldVolley(retreating: Boolean, cooldownLeft: Int, hasHittable: Boolean): Boolean =
     ! retreating && cooldownLeft <= 0 && hasHittable
+
+  /**
+   * Geometric epsilon, in tiles: a target exactly at max range reads
+   * hittable to the matchup grids while the gun cannot truly speak -
+   * holding that volley parks the hull in silence. Inside the epsilon
+   * the shot is real; on the line the hull closes instead of holding.
+   */
+  var rangeEpsilonTiles: Double = 0.05
+
+  /**
+   * Truly in range (pure pixels for the suite): edge distance inside
+   * the gun minus the epsilon. Callers plant volleys only past this -
+   * anything farther out is closed, never held.
+   */
+  def geometricallyInRange(distPixels: Double, rangePixels: Double): Boolean =
+    distPixels <= rangePixels - rangeEpsilonTiles * 32.0
 }
