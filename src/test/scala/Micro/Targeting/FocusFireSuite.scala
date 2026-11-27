@@ -56,4 +56,20 @@ class FocusFireSuite extends AnyFunSuite {
     assert( ! FocusFire.packFights(holding = true, engaged = false, nearestFoeTiles = FocusFire.releaseTiles + 0.1))
     assert( ! FocusFire.packFights(holding = false, engaged = false, nearestFoeTiles = 3.0))
   }
+
+  test("healthy hulls hunt the weakest hittable, bleeding hulls hold the queue head") {
+    val costs = Map(7 -> 4, 98 -> 2, 111 -> 3)
+    val queue = Vector(7, 98, 111)
+    assert(FocusFire.pickFor(healthy = true, queue, Set(7, 98, 111), costs) == Some(98))
+    assert(FocusFire.pickFor(healthy = true, queue, Set(7, 111), costs) == Some(111))
+    assert(FocusFire.pickFor(healthy = false, queue, Set(7, 98, 111), costs) == Some(7))
+    assert(FocusFire.pickFor(healthy = false, queue, Set(98, 111), costs) == Some(98))
+    assert(FocusFire.pickFor(healthy = true, queue, Set.empty, costs) == None)
+    assert(FocusFire.pickFor(healthy = false, queue, Set.empty, costs) == None)
+  }
+
+  test("weakest pick breaks cost ties by id so the line agrees") {
+    val costs = Map(7 -> 2, 98 -> 2)
+    assert(FocusFire.pickFor(healthy = true, Vector(98, 7), Set(98, 7), costs) == Some(7))
+  }
 }
