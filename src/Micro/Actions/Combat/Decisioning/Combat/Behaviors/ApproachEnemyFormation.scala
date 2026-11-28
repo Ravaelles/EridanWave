@@ -2,6 +2,7 @@ package Micro.Actions.Combat.Decisioning
 
 import Lifecycle.With
 import Mathematics.Maff
+import Micro.Actions.Combat.Decisioning.Formation.AdjustLine
 import Micro.Actions.Combat.Decisioning.Formation.OverwhelminglyStronger
 import Micro.Actions.Combat.Decisioning.Kiting.KiteProfiles
 import Micro.Agency.Commander
@@ -96,6 +97,33 @@ object ApproachEnemyFormation {
       unit.pixelDistanceEdge(_))
   }
 
+  /**
+   * AdjustLine seam (owner order: never pose ahead of the pack): average
+   * the squad warriors' gaps to their nearest seen foes; a hull ahead
+   * of the average walks straight back to average-minus-tolerance
+   * instead of dueling alone. Needs the pack (lone hulls march) and a
+   * seen foe to measure against; blind hulls keep the dress below.
+   */
+  private def adjustLine(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
+    val mates = unit.squad.map(_.units.filter(u => u.alive && u.unitClass.isWarrior)).getOrElse(Seq.empty)
+    if (mates.size < 2) return false
+    nearestKnownFoe(unit) match {
+      case None => false
+      case Some(foe) =>
+        val gaps = mates.flatMap(m => nearestKnownFoe(m).map(f => m.pixelDistanceEdge(f) * Maff.inv32))
+        if (gaps.size < 2) return false
+        val own = unit.pixelDistanceEdge(foe) * Maff.inv32
+        val avg = gaps.sum / gaps.size
+        if ( ! AdjustLine.shouldYield(own, avg)) return false
+        val stepped = unit.pixel.project(foe.pixel, -AdjustLine.fallbackTiles(own, avg) * 32.0).walkablePixel
+        unit.agent.decision.set(stepped)
+        combat.maneuvers.move()
+        unit.agent.act("AdjustLine")
+
+        true
+    }
+  }
+
   /** Dress release margin, in tiles: the line holds formation past the
    * edge it formed at, instead of flapping on sight flicker. */
   val releaseMarginTiles: Double = 1.5
@@ -136,6 +164,12 @@ object ApproachEnemyFormation {
 
   def run(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     if ( ! eligible(unit, combat)) return false
+
+    // AdjustLine (owner order: never pose ahead of the pack): while the
+    // line is still forming, a hull standing ahead of its squad average
+    // walks back to average-minus-tolerance instead of dueling alone -
+    // the alternative is exactly the donated vanguard we keep burying.
+    if (adjustLine(unit, combat)) return true
 
     unit.agent.act("Dress")
     // Dragoon screen (owner order, mirror of the Zealot leash): guns
