@@ -449,6 +449,14 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
   }
 
   private[Decisioning] def engage(): Boolean = {
+    // AdjustLine first claim (owner order): while the squad is still
+    // forming, an ahead hull falls straight back to the line instead of
+    // posing, dueling, charging or marching alone - the dress, the march
+    // and every duel leg assume a formed line, so nothing outranks the
+    // fallback. Gated strictly on FormationPending: once the squad
+    // fights, the duel owns every frame.
+    if (unit.squad.exists(squad => SquadState.update(squad, With.frame) == SquadState.FormationPending) &&
+      ApproachEnemyFormation.adjustLine(unit, combat)) return true
     // Cluster posture owns the duel (phase 4 of _COMBAT-REFACTOR.md):
     // Withdraw/Regroup walk the march, Fight/HoldLine duel. Explicit
     // all-ins bypass the cluster vote the way prey does: a suicide

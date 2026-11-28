@@ -14,6 +14,11 @@ class AdjustLineSuite extends AnyFunSuite {
     assert( ! AdjustLine.shouldYield(ownTiles = 9.0, avgTiles = 7.0))
   }
 
+  test("exactly at tolerance holds the line, no flap") {
+    assert( ! AdjustLine.shouldYield(ownTiles = 6.75, avgTiles = 7.0, toleranceTiles = 0.25))
+    assert(AdjustLine.fallbackTiles(ownTiles = 6.75, avgTiles = 7.0, toleranceTiles = 0.25) == 0.0)
+  }
+
   test("the step lands exactly on average-minus-tolerance") {
     assert(math.abs(AdjustLine.fallbackTiles(ownTiles = 4.5, avgTiles = 7.0) - 2.3) < 1e-9)
     assert(AdjustLine.fallbackTiles(ownTiles = 7.0, avgTiles = 7.0) == 0.0)

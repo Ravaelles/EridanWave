@@ -102,9 +102,12 @@ object ApproachEnemyFormation {
    * the squad warriors' gaps to their nearest seen foes; a hull ahead
    * of the average walks straight back to average-minus-tolerance
    * instead of dueling alone. Needs the pack (lone hulls march) and a
-   * seen foe to measure against; blind hulls keep the dress below.
+   * seen foe to measure against; blind, grounded and non-warrior hulls
+   * keep the dress below. Shared by engage()'s first claim and the
+   * Formation behavior so both draw the same line.
    */
-  private def adjustLine(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
+  def adjustLine(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
+    if ( ! unit.unitClass.isWarrior || ! unit.canMove) return false
     val mates = unit.squad.map(_.units.filter(u => u.alive && u.unitClass.isWarrior)).getOrElse(Seq.empty)
     if (mates.size < 2) return false
     nearestKnownFoe(unit) match {
