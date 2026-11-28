@@ -11,7 +11,7 @@ import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Formation.{FormationHold, OverwhelminglyStronger}
 import Micro.Actions.Combat.Decisioning.Techniques._
 import Micro.Actions.UnitControl
-import Micro.Actions.Combat.Decisioning.Kiting.{FacingAway, KiteAway}
+import Micro.Actions.Combat.Decisioning.Kiting.{FacingAway, KiteEngine, KiteProfiles}
 import Micro.Agency.Commander
 import Micro.Agency.CommanderCore
 import Micro.Agency.UnitIntentionReason
@@ -251,17 +251,18 @@ private[Decisioning] object EngagePipeline {
       // otherwise the volley branch above declines healthy hulls while the
       // dance stands down for a kite that never comes, and the cooling
       // slide reaches contact instead.
+      val profile = KiteProfiles.forUnit(unit)
       val gunsNear = unit.matchups.threats.exists(t =>
         t.likelyStillThere && t.canAttack(unit) && ! t.unitClass.melee &&
-        unit.pixelDistanceEdge(t) * Maff.inv32 <= KiteAway.chaseTiles)
-      val meleeChase = unit.matchups.threatsInPixels(KiteAway.chaseTiles * 32.0).exists(t =>
+        unit.pixelDistanceEdge(t) * Maff.inv32 <= profile.chaseTiles)
+      val meleeChase = unit.matchups.threatsInPixels(profile.chaseTiles * 32.0).exists(t =>
         t.likelyStillThere && t.unitClass.melee &&
         ! FacingAway.dismissMelee(isMelee = true, FacingAway.showingBack(t.angleRadians, t.pixel.radiansTo(unit.pixel))))
       // A volley nobody wants still needs reach: without contact, a
       // hittable gun or a seen enemy inside formation range the duel
       // would charge across the map under auto-acquire - the march and
       // the formation own those frames instead.
-      val noVolley = ! unit.matchups.wantsToVolley.contains(true) && KiteAway.duelInReach(
+      val noVolley = ! unit.matchups.wantsToVolley.contains(true) && KiteEngine.duelInReach(
         hasContact = unit.matchups.threatsInRange.nonEmpty,
         hasHittable = unit.matchups.targetsInRange.nonEmpty,
         seenNear = ApproachEnemyFormation.seenNearFoe(unit))
@@ -308,13 +309,13 @@ private[Decisioning] object EngagePipeline {
           myDps = unit.dpfOnNextHitAgainst(t),
           enemyDpsOnMe = unit.matchups.threats.view.filter(g =>
             g.likelyStillThere && g.visible && g.canAttack(unit) &&
-              unit.pixelDistanceEdge(g) <= g.pixelRangeAgainst(unit) + KiteAway.chaseTiles * 32.0)
+              unit.pixelDistanceEdge(g) <= g.pixelRangeAgainst(unit) + profile.chaseTiles * 32.0)
             .map(_.dpfOnNextHitAgainst(unit)).sum,
           ourEngaged = 1 + unit.squad.map(_.units.count(o =>
             o.id != unit.id && o.alive && o.unitClass.isWarrior &&
               (o.matchups.engagedUpon ||
-                o.pixelDistanceCenter(t.pixel) <= KiteAway.chaseTiles * 32.0))).getOrElse(0)))
-      val outer = (combat.distances.readyToApproachTarget || noVolley || KiteAway.exemptFromVolley(unit.totalHealth) || combat.shouldChase || KiteAway.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)) && bladeArrival && ! outlier && ! forced && ! screened && tradeWorth
+                o.pixelDistanceCenter(t.pixel) <= profile.chaseTiles * 32.0))).getOrElse(0)))
+      val outer = (combat.distances.readyToApproachTarget || noVolley || KiteEngine.exemptFromVolley(profile, unit.totalHealth) || combat.shouldChase || KiteEngine.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)) && bladeArrival && ! outlier && ! forced && ! screened && tradeWorth
       if ( ! outer) UnitControl.Declined
       else {
         // Tanks are never closed: the hold stands off siege and unsieged
@@ -627,7 +628,8 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
   private def matePressed(): Boolean =
     unit.squad.exists(squad => squad.units.exists(o =>
       o.id != unit.id && o.alive &&
-        (o.matchups.engagedUpon || o.matchups.threatsInRange.nonEmpty || o.matchups.targetsInRange.nonEmpty)))
+        (o.matchups.engagedUpon || o.matchups.threatsInRange.nonEmpty || o.matchups.targetsInRange.nonEmpty ||
+          Tactic.Squads.MarchOrders.chaseContact(o, KiteProfiles.forUnit(o)))))
 
   /**
    * Helpless-prey break (owner order, 8Zeal_v_LingUp): workers-only

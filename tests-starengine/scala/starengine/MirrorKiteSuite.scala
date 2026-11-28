@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.Kiting.{KiteAway, MeleeKiteAway}
+import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
 import ProxyBwapi.Races.Protoss
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -20,9 +20,9 @@ class MirrorKiteSuite extends AnyFunSuite with StarEngineSuite {
   private class KitePilot extends Pilot {
     override def direct(me: Body, world: World): Directive = {
       val foe = world.nearestFoeOf(me, world.foes, (_, _) => true)
-      val inMargin = foe.exists(f => me.dist(f) <= me.rangeAgainst(f) + KiteAway.enemyMarginTiles * 32.0)
-      val meleeNear = foe.exists(f => f.kind == Protoss.Zealot && me.dist(f) <= me.rangeAgainst(f) + KiteAway.enemyMarginTiles * 32.0)
-      if (foe.isDefined && KiteAway.shouldRetreat(me.hp.toInt, me.cooldownLeft, inMargin, meleeNear)) {
+      val inMargin = foe.exists(f => me.dist(f) <= me.rangeAgainst(f) + KiteProfiles.ZealotVsProtoss.enemyMarginTiles * 32.0)
+      val meleeNear = foe.exists(f => f.kind == Protoss.Zealot && me.dist(f) <= me.rangeAgainst(f) + KiteProfiles.ZealotVsProtoss.enemyMarginTiles * 32.0)
+      if (foe.isDefined && KiteEngine.shouldRetreatRanged(KiteProfiles.ZealotVsProtoss, me.hp.toInt, me.cooldownLeft, inMargin, meleeNear)) {
         val f = foe.get
         val dx = me.x - f.x
         val dy = me.y - f.y
@@ -65,21 +65,21 @@ class MirrorKiteSuite extends AnyFunSuite with StarEngineSuite {
     override def direct(me: Body, world: World): Directive = {
       val framesSinceDamage =
         if (me.lastDamageFrame < 0) Int.MaxValue else world.frame - me.lastDamageFrame
-      if (MeleeKiteAway.holdsWhenCalm(framesSinceDamage, me.hp.toInt)) return Hold
+      if (KiteEngine.holdsWhenCalm(KiteProfiles.ZealotVsProtoss, framesSinceDamage, me.hp.toInt)) return Hold
 
       val mates = world.ours.view.filter(o =>
-        o.alive && o.kind == Protoss.Zealot && o != me && me.dist(o) <= MeleeKiteAway.packMateTiles * 32.0)
-      if (MeleeKiteAway.standsWithWeakerPack(mates.map(_.hp.toInt).sum, mates.size, me.hp.toInt)) return Hold
+        o.alive && o.kind == Protoss.Zealot && o != me && me.dist(o) <= KiteProfiles.ZealotVsProtoss.packMateTiles * 32.0)
+      if (KiteEngine.standsWithWeakerPack(mates.map(_.hp.toInt).sum, mates.size, me.hp.toInt)) return Hold
 
       val foe = world.nearestFoeOf(me, world.foes, (_, _) => true)
-      val liveMargin = KiteAway.enemyMarginTiles * 32.0
+      val liveMargin = KiteProfiles.ZealotVsProtoss.enemyMarginTiles * 32.0
       val foeZealots = world.foes.count(f =>
         f.alive && f.kind == Protoss.Zealot && me.dist(f) <= liveMargin)
       val matesNear = world.ours.count(o =>
         o.alive && o != me && me.dist(o) <= liveMargin)
-      val packIntact = mates.exists(m => me.dist(m) <= MeleeKiteAway.packKiteTiles * 32.0)
+      val packIntact = mates.exists(m => me.dist(m) <= KiteProfiles.ZealotVsProtoss.packKiteTiles * 32.0)
       val attackingMelee = foe.exists(f => f.kind == Protoss.Zealot && me.dist(f) <= liveMargin)
-      if (foe.isDefined && MeleeKiteAway.shouldRetreat(
+      if (foe.isDefined && KiteEngine.shouldRetreatMelee(KiteProfiles.ZealotVsProtoss, 
         totalHp = me.hp.toInt,
         coolingDown = me.cooldownLeft > 0,
         hasSlowLingNearby = false,

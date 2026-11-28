@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning
 import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Formation.OverwhelminglyStronger
-import Micro.Actions.Combat.Decisioning.Kiting.KiteAway
+import Micro.Actions.Combat.Decisioning.Kiting.KiteProfiles
 import Micro.Agency.Commander
 import Micro.Agency.OrderIssuer
 import ProxyBwapi.Races.Terran
@@ -293,7 +293,7 @@ object ApproachEnemyFormation {
   private def farFromPack(unit: FriendlyUnitInfo): Boolean =
     unit.squad.exists(squad => {
       val pack = if (unit.flying) squad.centroidAir else squad.centroidGround
-      unit.pixelDistanceCenter(pack) * Maff.inv32 > KiteAway.leashTiles
+      unit.pixelDistanceCenter(pack) * Maff.inv32 > KiteProfiles.forUnit(unit).packBandTiles
     })
 
   /**

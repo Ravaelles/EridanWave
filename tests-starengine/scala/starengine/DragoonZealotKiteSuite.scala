@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.Kiting.{DragoonKiteAway, KiteAway}
+import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
 import ProxyBwapi.Races.Protoss
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -28,13 +28,13 @@ class DragoonZealotKiteSuite extends AnyFunSuite with StarEngineSuite {
       val foe = world.foes.filter(_.alive).sortBy(me.dist).headOption.getOrElse(return Hold)
       val distTiles = me.dist(foe) / 32.0
       val rangeTiles = me.rangeAgainst(foe) / 32.0
-      val gunsNear = world.foes.exists(f => f.alive && me.canHit(f) && ! f.kind.melee && me.dist(f) <= KiteAway.chaseTiles * 32.0)
-      val contact = me.dist(foe) <= DragoonKiteAway.steadyContactTiles * 32.0
+      val gunsNear = world.foes.exists(f => f.alive && me.canHit(f) && ! f.kind.melee && me.dist(f) <= KiteProfiles.DragoonVsZealots.chaseTiles * 32.0)
+      val contact = me.dist(foe) <= KiteProfiles.DragoonVsZealots.holdContactTiles * 32.0
       // Plant rules (production order): the edge plants a loaded volley,
       // anywhere else a loaded gun with no guns around kites first and
       // shoots from the edge instead of trading contact.
-      val edge = KiteAway.holdsTheEdge(distTiles, rangeTiles)
-      val loaded = KiteAway.holdsForVolley(me.cooldownLeft)
+      val edge = KiteEngine.holdsTheEdge(KiteProfiles.DragoonVsZealots, distTiles, rangeTiles)
+      val loaded = KiteEngine.holdsForVolley(KiteProfiles.DragoonVsZealots, me.cooldownLeft)
       if ((edge && (gunsNear || loaded)) || (gunsNear && loaded)) {
         plants += 1
 
@@ -45,11 +45,11 @@ class DragoonZealotKiteSuite extends AnyFunSuite with StarEngineSuite {
       // Kite (production order): the walk-back inside the cooldown,
       // floored at the escape step with blades on top, capped at the edge.
       yields += 1
-      val woundWant = (1.0 - me.hp / me.maxHp) * KiteAway.maxOffsetTiles * 32.0
+      val woundWant = (1.0 - me.hp / me.maxHp) * KiteProfiles.DragoonVsZealots.maxOffsetTiles * 32.0
       val walkback = math.max(0, me.cooldownLeft - 2) * me.speed
-      var step = KiteAway.edgeCappedYield(
-        KiteAway.contactYield(woundWant, walkback), distTiles, rangeTiles, KiteAway.kiteEdgeTiles)
-      if ( ! gunsNear && contact) step = KiteAway.escapeYield(step, KiteAway.meleeEscapeTiles)
+      var step = KiteEngine.edgeCappedYield(
+        KiteEngine.contactYield(woundWant, walkback), distTiles, rangeTiles, KiteProfiles.DragoonVsZealots.kiteEdgeTiles)
+      if ( ! gunsNear && contact) step = KiteEngine.escapeYield(step, KiteProfiles.DragoonVsZealots.meleeEscapeTiles)
       val dx = me.x - foe.x
       val dy = me.y - foe.y
       val d = Math.sqrt(dx * dx + dy * dy)
@@ -59,9 +59,9 @@ class DragoonZealotKiteSuite extends AnyFunSuite with StarEngineSuite {
         val sep = me.dist(m) / 32.0
         maxSepTiles = math.max(maxSepTiles, sep)
         val aligned = (m.x - me.x) * (me.x - foe.x) + (m.y - me.y) * (me.y - foe.y) > 0
-        if (useLeash && ! gunsNear && KiteAway.shouldLeash(sep, KiteAway.leashTiles, m.dist(foe), me.dist(foe), aligned)) {
+        if (useLeash && ! gunsNear && KiteEngine.shouldLeash(sep, KiteProfiles.DragoonVsZealots.packBandTiles, m.dist(foe), me.dist(foe), aligned)) {
           leashes += 1
-          val over = math.hypot(tx - m.x, ty - m.y) - KiteAway.leashTiles * 32.0
+          val over = math.hypot(tx - m.x, ty - m.y) - KiteProfiles.DragoonVsZealots.packBandTiles * 32.0
           if (over > 0) {
             val d = math.hypot(m.x - tx, m.y - ty)
             tx = tx + (m.x - tx) / d * over
@@ -71,7 +71,7 @@ class DragoonZealotKiteSuite extends AnyFunSuite with StarEngineSuite {
       }
       // Committed strides mirror production: short hops brake into
       // arrival every few frames, so the yield strides past its point.
-      val commitPx = KiteAway.kiteCommitTiles * 32.0
+      val commitPx = KiteProfiles.DragoonVsZealots.packBandTiles * 32.0
       val runLen = math.hypot(tx - me.x, ty - me.y)
       if (runLen < commitPx && runLen > 0) {
         tx = me.x + (tx - me.x) / runLen * commitPx
@@ -87,7 +87,7 @@ class DragoonZealotKiteSuite extends AnyFunSuite with StarEngineSuite {
 
       val fresh = me.hp >= me.maxHp
       val loaded = me.cooldownLeft <= 10
-      val contact = me.dist(foe) <= DragoonKiteAway.steadyContactTiles * 32.0
+      val contact = me.dist(foe) <= KiteProfiles.DragoonVsZealots.holdContactTiles * 32.0
       // The old brain: a fresh hull stands while the blade closes, loaded
       // volleys plant even point blank, and only wounded hulls yield - and
       // then without an escape floor or a leash.
@@ -99,7 +99,7 @@ class DragoonZealotKiteSuite extends AnyFunSuite with StarEngineSuite {
       val dy = me.y - foe.y
       val d = Math.sqrt(dx * dx + dy * dy)
       if (d > 0) {
-        val edge = me.rangeAgainst(foe) - KiteAway.kiteEdgeTiles * 32.0
+        val edge = me.rangeAgainst(foe) - KiteProfiles.DragoonVsZealots.kiteEdgeTiles * 32.0
         val step = math.min(math.max(0, me.cooldownLeft - 2) * me.speed, math.max(0.0, edge - me.dist(foe)))
         MoveTo(me.x + dx / d * step, me.y + dy / d * step)
       } else Hold

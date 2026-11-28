@@ -18,11 +18,12 @@ object SteadyGround {
    * qualify on the average, only on fresh shields.
    */
   def standsFirm(
+    profile: KiteProfile,
     isDragoon: Boolean,
     shieldWound: Int,
     myHp: Int,
     mateHpTotal: Int,
     mateCount: Int): Boolean =
-    shieldWound <= KiteAway.freshShieldWound ||
-      (isDragoon && MeleeKiteAway.standsWithWeakerPack(mateHpTotal, mateCount, myHp))
+    shieldWound <= profile.freshShieldWound ||
+      (isDragoon && KiteEngine.standsWithWeakerPack(mateHpTotal, mateCount, myHp))
 }

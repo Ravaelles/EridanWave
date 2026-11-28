@@ -6,7 +6,7 @@ import Lifecycle.With
 import Mathematics.Points.Pixel
 import Mathematics.{Maff, Shapes}
 import Micro.Actions.Action
-import Micro.Actions.Combat.Decisioning.Kiting.KiteAway
+import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
 import Micro.Agency.Commander
 import Micro.Coordination.Pathing.MicroPathing
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
@@ -129,7 +129,7 @@ object Retreat extends Action {
     // and so does any retreat with air threats: Mutalisks and Scourge run
     // a scattering Corsair down anywhere, so those always run for base.
     if (Protoss.Corsair(unit)
-      && ! KiteAway.isCriticallyWounded(unit.totalHealth)
+      && ! KiteEngine.isCriticallyWounded(KiteProfiles.forUnit(unit), unit.totalHealth)
       && unit.matchups.threats.nonEmpty
       && unit.matchups.threats.forall(! _.flying)) {
       val distancePixels = (10.0 + 8.0 * scala.util.Random.nextDouble() - 4.0) * 32.0

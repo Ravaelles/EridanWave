@@ -66,20 +66,20 @@ class ReaverSunkensScaleSuite extends AnyFunSuite with StarEngineSuite {
   /**
    * Kite pilot behind the shipped kernel: the movement half of kiting
    * (the engine fires on its own). Retreat vectors come from
-   * KiteAway.shouldRetreat on live facts; everything else delegates to
+   * KiteEngine.shouldRetreatRanged on live facts; everything else delegates to
    * plain attack-move, so any survival gap against AttackMove is the
    * kernel's, not the harness's.
    */
   private class KitePilot(fallback: (Double, Double)) extends Pilot {
-    import Micro.Actions.Combat.Decisioning.Kiting.KiteAway
+    import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
 
     private val attack = new Pilots.AttackMove(_.foes, (_, _) => true, fallback)
 
     override def direct(me: Body, world: World): Directive = {
       val foe = world.nearestFoeOf(me, world.foes, (_, _) => true)
-      val enemyInMargin = foe.exists(f => me.dist(f) <= me.rangeAgainst(f) + KiteAway.enemyMarginTiles * 32.0)
+      val enemyInMargin = foe.exists(f => me.dist(f) <= me.rangeAgainst(f) + KiteProfiles.DragoonVsZerg.enemyMarginTiles * 32.0)
       val hasMeleeNearby = foe.exists(f => ! f.kind.isBuilding && me.dist(f) <= 96.0)
-      if (foe.isDefined && KiteAway.shouldRetreat(me.hp.toInt, me.cooldownLeft, enemyInMargin, hasMeleeNearby)) {
+      if (foe.isDefined && KiteEngine.shouldRetreatRanged(KiteProfiles.DragoonVsZerg, me.hp.toInt, me.cooldownLeft, enemyInMargin, hasMeleeNearby)) {
         val f = foe.get
         val dx = me.x - f.x
         val dy = me.y - f.y

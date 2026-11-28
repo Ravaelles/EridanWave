@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.Kiting.KiteAway
+import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
 import ProxyBwapi.Races.Protoss
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -26,7 +26,7 @@ class OutnumberedKiteSuite extends AnyFunSuite with StarEngineSuite {
   private class KitePilot(cooldownGate: Int) extends Pilot {
     override def direct(me: Body, world: World): Directive = {
       val foe = world.nearestFoeOf(me, foesOf(me, world), (_, _) => true)
-      val inMargin = foe.exists(f => me.dist(f) <= me.rangeAgainst(f) + KiteAway.enemyMarginTiles * 32.0)
+      val inMargin = foe.exists(f => me.dist(f) <= me.rangeAgainst(f) + KiteProfiles.DragoonVsDragoons.enemyMarginTiles * 32.0)
       if (foe.isDefined && me.cooldownLeft > cooldownGate && inMargin) {
         val f = foe.get
         val dx = me.x - f.x
@@ -56,7 +56,7 @@ class OutnumberedKiteSuite extends AnyFunSuite with StarEngineSuite {
     override def direct(me: Body, world: World): Directive = {
       val live = foesOf(me, world).filter(_.alive)
       val pick = live.sortBy(_.hp).headOption
-      val inMargin = pick.exists(f => me.dist(f) <= me.rangeAgainst(f) + KiteAway.enemyMarginTiles * 32.0)
+      val inMargin = pick.exists(f => me.dist(f) <= me.rangeAgainst(f) + KiteProfiles.DragoonVsDragoons.enemyMarginTiles * 32.0)
       if (pick.isDefined && me.cooldownLeft > cooldownGate && inMargin) {
         val f = pick.get
         val dx = me.x - f.x
@@ -87,7 +87,7 @@ class OutnumberedKiteSuite extends AnyFunSuite with StarEngineSuite {
     val (sqA, sqB) = grind(14, 16, _ => new PlantPilot, _ => new PlantPilot)
     // Focus-plant and focus-kite as the 14-line, spread plant as the 16.
     val (fpKills, fpTaken) = grind(14, 16, _ => new FocusPilot, _ => new PlantPilot)
-    val (fkKills, fkTaken) = grind(14, 16, _ => new FocusKitePilot(KiteAway.mildCooldown), _ => new PlantPilot)
+    val (fkKills, fkTaken) = grind(14, 16, _ => new FocusKitePilot(KiteProfiles.DragoonVsDragoons.mildCooldown), _ => new PlantPilot)
     println(s"DIAG statusquo dealt=$sqA taken=$sqB; focus-plant dealt=$fpKills taken=$fpTaken; focus-kite dealt=$fkKills taken=$fkTaken")
     assert(fpKills + fkKills >= 2 * sqA, "focus must deal more than spread down two guns")
   }
@@ -97,8 +97,8 @@ class OutnumberedKiteSuite extends AnyFunSuite with StarEngineSuite {
     // either way (numbers plus first shot decide). Kite concedes nothing
     // on deaths here, but it concedes volleys: the delete-race below is
     // where the outnumbered line actually gains.
-    val (kiteKills, plantKillsA) = grind(14, 16, _ => new KitePilot(KiteAway.mildCooldown), _ => new PlantPilot)
-    val (plantKillsB, kiteKillsB) = grind(14, 16, _ => new PlantPilot, _ => new KitePilot(KiteAway.mildCooldown))
+    val (kiteKills, plantKillsA) = grind(14, 16, _ => new KitePilot(KiteProfiles.DragoonVsDragoons.mildCooldown), _ => new PlantPilot)
+    val (plantKillsB, kiteKillsB) = grind(14, 16, _ => new PlantPilot, _ => new KitePilot(KiteProfiles.DragoonVsDragoons.mildCooldown))
     println(s"DIAG kite-seat dealt=$kiteKills taken=$plantKillsA; plant-seat dealt=$plantKillsB taken=$kiteKillsB")
     assert(kiteKills + kiteKillsB == plantKillsA + plantKillsB, "symmetric movement trades symmetric kills")
   }

@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.Kiting.KiteAway
+import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
 import ProxyBwapi.Races.{Protoss, Zerg}
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -49,9 +49,9 @@ class MopupChaseSuite extends AnyFunSuite with StarEngineSuite {
   private class KiteCloserPilot extends Pilot {
     override def direct(me: Body, world: World): Directive = {
       val foe = world.nearestFoeOf(me, foesOf(me, world), (_, _) => true)
-      val inMargin = foe.exists(f => me.dist(f) <= me.rangeAgainst(f) + KiteAway.enemyMarginTiles * 32.0)
+      val inMargin = foe.exists(f => me.dist(f) <= me.rangeAgainst(f) + KiteProfiles.DragoonVsZerg.enemyMarginTiles * 32.0)
       val meleeNear = false
-      if (foe.isDefined && KiteAway.shouldRetreat(me.hp.toInt, me.cooldownLeft, inMargin, meleeNear)) {
+      if (foe.isDefined && KiteEngine.shouldRetreatRanged(KiteProfiles.DragoonVsZerg, me.hp.toInt, me.cooldownLeft, inMargin, meleeNear)) {
         val f = foe.get
         val dx = me.x - f.x
         val dy = me.y - f.y

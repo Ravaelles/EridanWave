@@ -5,7 +5,7 @@ import Lifecycle.With
 import Macro.Facts.MacroFacts
 import Mathematics.Maff
 import Mathematics.Points.Pixel
-import Micro.Actions.Combat.Decisioning.Kiting.KiteAway
+import Micro.Actions.Combat.Decisioning.Kiting.{KiteProfile, KiteProfiles}
 import Micro.Actions.Combat.Spells.Protoss.PsionicStorm
 import Micro.Agency.Commander
 import Micro.Formation.{FormationStyleDisengage, FormationStyleGuard}
@@ -239,7 +239,7 @@ object MarchOrders {
         SquadState.outlierYields(
           MarchDress.outlierHold(unit.id, outlierAhead(squad, unit)),
           unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty ||
-            chaseContact(unit, KiteAway.chaseTiles),
+            chaseContact(unit, KiteProfiles.forUnit(unit)),
           SquadState.medianContact(squad, With.frame)))
 
   /**
@@ -251,8 +251,8 @@ object MarchOrders {
    * walk proves the duel; a victimless hull never chases. Rear dress
    * keeps the old in-range rule: only real contact releases the line.
    */
-  def chaseContact(unit: FriendlyUnitInfo, chaseTiles: Double): Boolean =
-    unit.agent.toAttack.exists(t => t.alive && unit.pixelsToGetInRange(t) <= chaseTiles * 32.0)
+  def chaseContact(unit: FriendlyUnitInfo, profile: KiteProfile): Boolean =
+    unit.agent.toAttack.exists(t => t.alive && unit.pixelsToGetInRange(t) <= profile.chaseTiles * 32.0)
 
   /**
    * Dragoon screen (thin game seam, mirror of the Zealot leash): guns

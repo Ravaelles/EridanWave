@@ -1,6 +1,6 @@
 package Tactic.Squads.Decisions
 
-import Micro.Actions.Combat.Decisioning.Kiting.KiteAway
+import Micro.Actions.Combat.Decisioning.Kiting.KiteProfiles
 
 /**
  * Pure strong-attack vote (no game access): an overwhelming force attacks
@@ -20,6 +20,6 @@ object StrongMarch {
   val strongArmy: Double = 200.0
 
   def shouldForceAttack(minerals: Int, armyStrength: Double, supplyUsed: Int): Boolean =
-    minerals >= KiteAway.richBankMinerals ||
+    minerals >= KiteProfiles.Default.richBankMinerals ||
       (armyStrength >= strongArmy && supplyUsed >= maxedSupply)
 }

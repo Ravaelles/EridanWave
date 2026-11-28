@@ -9,14 +9,14 @@ class TuningLoopSuite extends AnyFunSuite {
     "map=maps/ums/rav/dragoons_v_map.scx\n" +
     "jar=abc123\n" +
     "games=2\n" +
-    "game-1|WIN|8|1|2400|digest1|KiteAway.seriousCooldown=8,KiteAway.maxOffsetTiles=1.2\n" +
-    "game-2|LOSS|3|7|3100|digest2|KiteAway.seriousCooldown=12,KiteAway.maxOffsetTiles=2.0\n"
+    "game-1|WIN|8|1|2400|digest1|KiteProfile.loadedCooldownFrames=8,KiteProfile.maxOffsetTiles=1.2\n" +
+    "game-2|LOSS|3|7|3100|digest2|KiteProfile.loadedCooldownFrames=12,KiteProfile.maxOffsetTiles=2.0\n"
 
   test("manifest parses game rows with vectors") {
     val games = TuningManifest.parseGames(manifestText)
     assert(games.size == 2)
     assert(games.head.id == "game-1" && games.head.win && games.head.killed == 8 && games.head.lost == 1)
-    assert(games.head.vector("KiteAway.seriousCooldown") == 8.0)
+    assert(games.head.vector("KiteProfile.loadedCooldownFrames") == 8.0)
     assert( ! games(1).win)
   }
 
@@ -45,17 +45,17 @@ class TuningLoopSuite extends AnyFunSuite {
 
   test("proposal perturbs the champion inside bounds") {
     val strategy = Tuning.resolve("KiteAwayDuel")
-    val hof = Seq(Entry(2.0, Map("KiteAway.seriousCooldown" -> 8.0)), Entry(0.5, Map("KiteAway.seriousCooldown" -> 12.0)))
+    val hof = Seq(Entry(2.0, Map("KiteProfile.loadedCooldownFrames" -> 8.0)), Entry(0.5, Map("KiteProfile.loadedCooldownFrames" -> 12.0)))
     val proposal = TuningProposer.propose(strategy, hof, 0.1, new java.util.Random(7))
     assert(proposal.size == strategy.params.size)
-    val cooldown = proposal("KiteAway.seriousCooldown")
+    val cooldown = proposal("KiteProfile.loadedCooldownFrames")
     assert(cooldown >= 6.0 && cooldown <= 14.0)
   }
 
   test("fragment formats ints without decimals") {
     val strategy = Tuning.resolve("KiteAwayDuel")
-    val text = TuningProposer.formatFragment(Map("KiteAway.seriousCooldown" -> 8.6, "KiteAway.maxOffsetTiles" -> 1.25), strategy)
-    assert(text.contains("KiteAway.seriousCooldown=9\n"))
-    assert(text.contains("KiteAway.maxOffsetTiles=1.25\n"))
+    val text = TuningProposer.formatFragment(Map("KiteProfile.loadedCooldownFrames" -> 8.6, "KiteProfile.maxOffsetTiles" -> 1.25), strategy)
+    assert(text.contains("KiteProfile.loadedCooldownFrames=9\n"))
+    assert(text.contains("KiteProfile.maxOffsetTiles=1.25\n"))
   }
 }

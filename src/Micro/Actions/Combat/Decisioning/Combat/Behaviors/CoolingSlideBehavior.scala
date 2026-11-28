@@ -2,7 +2,7 @@ package Micro.Actions.Combat.Decisioning
 
 import Debugging.Visualizations.Forces
 import Mathematics.Maff
-import Micro.Actions.Combat.Decisioning.Kiting.{KiteAway, KiteHold}
+import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
 import Micro.Agency.Commander
 import Micro.Heuristics.Potential
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -57,8 +57,9 @@ object CoolingSlideBehavior {
     // and only at the edge, never into contact.
     val nearestMeleeTiles = Maff.minBy(unit.matchups.threats.view.filter(t => t.likelyStillThere && t.unitClass.melee))(
       unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
-    val atEdge = combat.target.exists(t => KiteAway.holdsTheEdge(unit.pixelDistanceEdge(t) * Maff.inv32, unit.pixelRangeAgainst(t) * Maff.inv32))
-    if (shouldVolley(retreating = combat.shouldRetreat, cooldownLeft = unit.cooldownLeft, hasHittable = unit.matchups.targetsInRange.nonEmpty) && KiteHold.holdsShot(unit.totalHealth, nearestMeleeTiles) && KiteHold.plantsFromEdge(unit.totalHealth, nearestMeleeTiles, atEdge) &&
+    val profile = KiteProfiles.forUnit(unit)
+    val atEdge = combat.target.exists(t => KiteEngine.holdsTheEdge(profile, unit.pixelDistanceEdge(t) * Maff.inv32, unit.pixelRangeAgainst(t) * Maff.inv32))
+    if (shouldVolley(retreating = combat.shouldRetreat, cooldownLeft = unit.cooldownLeft, hasHittable = unit.matchups.targetsInRange.nonEmpty) && KiteEngine.holdsShot(profile, unit.totalHealth, nearestMeleeTiles) && KiteEngine.plantsFromEdge(profile, unit.totalHealth, nearestMeleeTiles, atEdge) &&
       combat.target.exists(t => VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))) {
       if (AttackIfReadyBehavior.run(unit, combat)) return true
       // Loaded and hittable but not yet aimed: hold the volley instead
@@ -98,9 +99,9 @@ object CoolingSlideBehavior {
     // legs.
     val closing = ! combat.shouldRetreat && unit.cooldownLeft <= 0 &&
       unit.matchups.targetsInRange.isEmpty &&
-      KiteHold.holdsShot(unit.totalHealth, nearestMeleeTiles) &&
+      KiteEngine.holdsShot(profile, unit.totalHealth, nearestMeleeTiles) &&
       combat.target.exists(t => t.likelyStillThere && t.visible &&
-        unit.pixelDistanceCenter(t.pixel) <= KiteAway.chaseTiles * 32.0)
+        unit.pixelDistanceCenter(t.pixel) <= profile.chaseTiles * 32.0)
     val pull = if (closing) Potential.towards(unit, combat.target.get.pixel) * 1.5 else Potential.towardsTarget(unit)
     combat.maneuvers.applyForce(Forces.target,   pull * urgency)
     combat.maneuvers.applyForce(Forces.threat,   Potential.softAvoidThreatRange(unit))
