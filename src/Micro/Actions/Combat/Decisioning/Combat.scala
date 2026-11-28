@@ -109,7 +109,13 @@ private[Decisioning] object TechniquePipeline {
       // stays huntable the line walks it down instead of marching home
       // and back every few frames (endgame Walk<->Hunt timeouts). Checked
       // before walk() runs - it issues, so the gate must stand ahead of it.
-      UnitControl.claimedIf(combat.technique == Walk && ! HuntBehavior.huntLatched(unit) && combat.maneuvers.walk())
+      // With nothing fresh tracked anywhere, the search owns the gait
+      // instead of standing through the clock: two last-known spots,
+      // halves of the pack, roam when the spots run out.
+      UnitControl.claimedIf(combat.technique == Walk && ! HuntBehavior.huntLatched(unit) && {
+        if (SearchBehavior.run(unit)) true
+        else combat.maneuvers.walk()
+      })
   }
 
   object AimStage extends BehaviorStage("Aim", DispatchBand.Medium, UnitIntentionReason.Duel) {

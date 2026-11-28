@@ -1,0 +1,53 @@
+package Micro.Targeting
+
+import org.scalatest.funsuite.AnyFunSuite
+
+class SearchSpotsSuite extends AnyFunSuite {
+
+  test("most recent enemy sighting leads, nearby sightings collapse") {
+    val spots = SearchSpots.rank(
+      Seq((10, 10, 100), (11, 11, 200), (60, 60, 150)),
+      Map.empty,
+      nowFrame = 1000)
+    assert(spots == Seq((11, 11), (60, 60)))
+  }
+
+  test("a spot we looked at after the enemy sighting counts as checked") {
+    val spots = SearchSpots.rank(
+      Seq((10, 10, 100), (60, 60, 150)),
+      Map((10, 10) -> 500),
+      nowFrame = 1000)
+    assert(spots == Seq((60, 60)))
+  }
+
+  test("a spot whose enemy sighting postdates our look re-arms itself") {
+    val spots = SearchSpots.rank(
+      Seq((10, 10, 900)),
+      Map((10, 10) -> 500),
+      nowFrame = 1000)
+    assert(spots == Seq((10, 10)))
+  }
+
+  test("the rank caps at two spots for the halves") {
+    val spots = SearchSpots.rank(
+      Seq((10, 10, 100), (40, 40, 200), (70, 70, 300)),
+      Map.empty,
+      nowFrame = 1000)
+    assert(spots == Seq((70, 70), (40, 40)))
+  }
+
+  test("halves split by sorted id, first half to the first spot") {
+    val assigned = SearchSpots.assign(Seq(30, 10, 40, 20), Seq((1, 1), (2, 2)))
+    assert(assigned == Map(10 -> (1, 1), 20 -> (1, 1), 30 -> (2, 2), 40 -> (2, 2)))
+  }
+
+  test("one spot takes the whole pack, no spots assign nothing") {
+    assert(SearchSpots.assign(Seq(1, 2), Seq((9, 9))) == Map(1 -> (9, 9), 2 -> (9, 9)))
+    assert(SearchSpots.assign(Seq(1, 2), Seq.empty).isEmpty)
+  }
+
+  test("roam sweeps stalest ground first, clustered") {
+    val roam = SearchSpots.roam(Seq((5, 5, 9000), (6, 6, 8000), (90, 90, 7000)))
+    assert(roam == Seq((5, 5), (90, 90)))
+  }
+}

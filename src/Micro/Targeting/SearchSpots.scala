@@ -1,0 +1,79 @@
+package Micro.Targeting
+
+/**
+ * Mop-up search (pure tiles for the suite): when no fresh enemy is
+ * tracked anywhere, the line stops standing and goes looking - two
+ * last-known spots, halves of the pack each. Spots come from ever-seen
+ * enemies (alive or dead - a death site may still harbor the pack);
+ * a spot counts as checked once our own vision covered it after the
+ * enemy was last seen there, so checked ghosts are never re-walked
+ * while fresh trails re-arm themselves. Roam samples use the same
+ * pick over grid staleness when no enemy spot is left.
+ */
+object SearchSpots {
+
+  /** Cluster radius, in tiles: last-seen spots inside this merge - one screen is one check. */
+  val clusterTiles: Double = 12.0
+
+  /** Recheck horizon, in frames: our vision here this recent means
+    * checked. Matches the three-minute memory horizon, so checks and
+    * memories expire together and the patrol never stands still. */
+  val recheckFrames: Int = 4320
+
+  /**
+   * Ranked distinct spots (pure tiles for the suite): most recent
+   * enemy sighting first, clustered so nearby sightings collapse to
+   * one check, unchecked only (our look predates the enemy sighting -
+   * a fresh look means verified empty). Limit two: halves of the pack.
+   */
+  def rank(
+    spots: Seq[(Int, Int, Int)],
+    seenByUs: Map[(Int, Int), Int],
+    nowFrame: Int,
+    limit: Int = 2): Seq[(Int, Int)] = {
+    val ordered = spots.sortBy(-_._3)
+    val accepted = new scala.collection.mutable.ArrayBuffer[(Int, Int, Int)]()
+    for (s <- ordered if accepted.size < limit) {
+      val dominated = accepted.exists(a =>
+        math.hypot(a._1 - s._1, a._2 - s._2) <= clusterTiles)
+      val checked = seenByUs.get((s._1, s._2)).exists(ourFrame => ourFrame >= s._3)
+      if ( ! dominated && ! checked) accepted += s
+    }
+
+    accepted.map(s => (s._1, s._2)).toSeq
+  }
+
+  /**
+   * Halves by id (pure ints for the suite): sorted unit ids split at
+   * the middle, first half to the first spot. One spot takes the whole
+   * pack; no spots leaves every hull unassigned (roam below decides).
+   */
+  def assign(unitIds: Seq[Int], spots: Seq[(Int, Int)]): Map[Int, (Int, Int)] = {
+    if (spots.isEmpty || unitIds.isEmpty) return Map.empty
+    if (spots.size == 1) return unitIds.map(_ -> spots.head).toMap
+
+    val sorted = unitIds.sorted
+    val half = sorted.size / 2
+    sorted.zipWithIndex.map { case (id, i) => id -> spots(if (i < half) 0 else 1) }.toMap
+  }
+
+  /**
+   * Stalest tiles first (pure tiles for the suite): the roam fallback
+   * when no enemy spot is left - least-recently-seen walkable ground,
+   * clustered so the halves sweep different corners instead of the
+   * same one. Same pick shape as rank, over grid staleness.
+   */
+  def roam(
+    staleTiles: Seq[(Int, Int, Int)],
+    limit: Int = 2): Seq[(Int, Int)] = {
+    val ordered = staleTiles.sortBy(-_._3)
+    val accepted = new scala.collection.mutable.ArrayBuffer[(Int, Int, Int)]()
+    for (s <- ordered if accepted.size < limit) {
+      val dominated = accepted.exists(a =>
+        math.hypot(a._1 - s._1, a._2 - s._2) <= clusterTiles)
+      if ( ! dominated) accepted += s
+    }
+
+    accepted.map(s => (s._1, s._2)).toSeq
+  }
+}
