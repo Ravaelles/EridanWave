@@ -122,17 +122,6 @@ object KiteEngine {
   def shouldChase(distTiles: Double, chaseTiles: Double): Boolean =
     distTiles <= chaseTiles
 
-  /** Chase band, in pixels: start chasing past two tiles out, stop at
-    * one - inside the band the hull holds its side instead of
-    * flip-flopping between chase-steps and attack orders every time
-    * the gap breathes. Entry is today's line doubled; release is
-    * today's line, so outside the band nothing changes. */
-  val chaseEnterPx: Double = 64.0
-  val chaseReleasePx: Double = 32.0
-
-  def holdsChase(chasing: Boolean, shouldChase: Boolean, idealPx: Double): Boolean =
-    shouldChase && (idealPx >= chaseEnterPx || (chasing && idealPx >= chaseReleasePx))
-
   def shouldLeash(distFriendTiles: Double, leashTiles: Double, distFriendFoePx: Double, distUnitFoePx: Double, alignedAway: Boolean): Boolean =
     distFriendTiles > leashTiles && distFriendFoePx > distUnitFoePx && alignedAway
 

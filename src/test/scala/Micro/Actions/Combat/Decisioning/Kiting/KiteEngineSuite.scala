@@ -363,17 +363,4 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! KiteProfiles.DragoonVsDragoons.plantsFromEdge( totalHealth = 65, nearestMeleeTiles = 5.0, atEdge = false))
     assert( ! KiteProfiles.DragoonVsDragoons.plantsFromEdge( totalHealth = 40, nearestMeleeTiles = 2.0, atEdge = false))
   }
-
-  test("the chase holds its side inside the band instead of flapping") {
-    assert(KiteEngine.chaseEnterPx == 64.0)
-    assert(KiteEngine.chaseReleasePx == 32.0)
-    assert( ! KiteEngine.holdsChase(chasing = false, shouldChase = false, idealPx = 100.0))
-    assert(KiteEngine.holdsChase(chasing = false, shouldChase = true, idealPx = 100.0))
-    assert(KiteEngine.holdsChase(chasing = false, shouldChase = true, idealPx = 64.0))
-    assert( ! KiteEngine.holdsChase(chasing = false, shouldChase = true, idealPx = 40.0))
-    assert(KiteEngine.holdsChase(chasing = true, shouldChase = true, idealPx = 40.0))
-    assert(KiteEngine.holdsChase(chasing = true, shouldChase = true, idealPx = 32.0))
-    assert( ! KiteEngine.holdsChase(chasing = true, shouldChase = true, idealPx = 31.9))
-    assert( ! KiteEngine.holdsChase(chasing = true, shouldChase = false, idealPx = 100.0))
-  }
 }
