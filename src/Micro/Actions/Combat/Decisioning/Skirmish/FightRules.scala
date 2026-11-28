@@ -50,13 +50,36 @@ final case class FightFacts(
   homeStand   : Boolean = false,
   tanksAtNatural : Boolean = false,
   reaverBrave : Boolean = false,
-  sunkenTrap  : Boolean = false)
+  sunkenTrap  : Boolean = false,
+  staticRetreat : Boolean = false)
 
 object FightRules {
 
   /** No enemy within this many tiles beyond its firing range of any squad
     * unit means contact is lost: disengage unconditionally and reform. */
   val contactMarginTiles: Double = 1.5
+
+  /** Static-gun retreat, in tiles (owner order): inside the gun's own
+    * reach plus a step the line walks home to the main base instead of
+    * posing in range - the nudge-and-hold dance donated hulls while the
+    * rally kept pulling them back in. */
+  val staticRetreatTiles: Double = 7.15
+
+  /** Home hold, in tiles: this close to one of our bases the line stands
+    * its ground instead - home defense owns the fight, and walking home
+    * from home mills the defense. */
+  val homeHoldTiles: Double = 10.0
+
+  /**
+   * Too close to static guns (pure tiles for the suite): inside the
+   * guns' reach without a base at our back - unless ordered onto the
+   * hall (razing the hall wins the game; walking past its cover to get
+   * there is the mission, not a donation). Ranged ground hulls only
+   * (the caller gates the doctrine); melee chew and reaver pairs keep
+   * their own rules.
+   */
+  def staticRetreat(nearestStaticTiles: Double, homeTiles: Double, hallTargeted: Boolean): Boolean =
+    nearestStaticTiles < staticRetreatTiles && homeTiles >= homeHoldTiles && ! hallTargeted
 
   /** Static cover counts this far past its own reach, in tiles: a duel
     * about to step under the guns reads as covered before it bleeds. */
@@ -79,12 +102,25 @@ object FightRules {
    */
   def decide(f: FightFacts): Option[(Boolean, String)] =
     cannotFight(f)
+      .orElse(staticRetreats(f))
       .orElse(willToFight(f))
       .orElse(outmatched(f))
       .orElse(contactState(f))
       .orElse(cloakAndTricks(f))
       .orElse(noAmmunition(f))
       .orElse(objectives(f))
+
+  /**
+   * Static guns first (owner order, absolute): a hull inside the guns'
+   * reach walks home instead of posing - no commitment, pack rule or
+   * contact state outranks leaving fire. Physics still does (the group
+   * above owns what cannot fight or flee), and the hall run keeps its
+   * mission (the kernel answers that). One verdict for both phases, so
+   * the march and the technique never flap the edge between holding
+   * and rallying home.
+   */
+  private def staticRetreats(f: FightFacts): Option[(Boolean, String)] =
+    if (f.staticRetreat) Some((false, "StaticTooClose")) else None
 
   private def cannotFight(f: FightFacts): Option[(Boolean, String)] = {
     if (f.pacifist)         Some((false, "Pacifist"))

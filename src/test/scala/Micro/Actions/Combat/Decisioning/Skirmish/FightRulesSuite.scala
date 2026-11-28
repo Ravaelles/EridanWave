@@ -32,6 +32,7 @@ class FightRulesSuite extends AnyFunSuite {
       (off.copy(staticOutgunned = true), (false, "StaticOutgunned")),
       (off.copy(sunkenTrap = true), (false, "SunkenTrap")),
       (off.copy(outOfContact = true), (false, "OutOfContact")),
+      (off.copy(staticRetreat = true), (false, "StaticTooClose")),
       (off.copy(detonated = true),   (true,  "Detonated")),
       (off.copy(hugTank = true),     (true,  "HugTank")),
       (off.copy(archon = true),      (true,  "Archon")),
@@ -52,10 +53,26 @@ class FightRulesSuite extends AnyFunSuite {
       (off.copy(miners = true),      (true,  "Miners")),
       (off.copy(reave = true),       (true,  "Reave")),
       (off.copy(energized = true),   (true,  "Energized")))
-    assert(cases.size == 36)
+    assert(cases.size == 37)
     cases.foreach { case (facts, expected) =>
       assert(FightRules.decide(facts).contains(expected), expected)
     }
+  }
+
+  test("static guns outrank commitment but not physics, and never the hall run") {
+    assert(FightRules.decide(off.copy(staticRetreat = true, committed = true, yolo = true)).contains((false, "StaticTooClose")))
+    assert(FightRules.decide(off.copy(pacifist = true, staticRetreat = true)).contains((false, "Pacifist")))
+    assert(FightRules.decide(off.copy(cantFlee = true, static = true, staticRetreat = true)).contains((true, "CantFlee")))
+  }
+
+  test("static retreat binds inside gun reach past a step, releases at home") {
+    assert(FightRules.staticRetreatTiles == 7.15)
+    assert(FightRules.homeHoldTiles == 10.0)
+    assert(FightRules.staticRetreat(7.14, 50.0, hallTargeted = false))
+    assert(FightRules.staticRetreat(0.0, 10.0, hallTargeted = false))
+    assert( ! FightRules.staticRetreat(7.15, 50.0, hallTargeted = false))
+    assert( ! FightRules.staticRetreat(5.0, 9.9, hallTargeted = false))
+    assert( ! FightRules.staticRetreat(5.0, 50.0, hallTargeted = true))
   }
 
   test("pacifist outranks everything, including other refuse-to-fight rules") {
