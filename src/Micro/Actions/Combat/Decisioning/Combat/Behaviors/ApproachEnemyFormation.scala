@@ -156,6 +156,22 @@ object ApproachEnemyFormation {
     * leash asks this instead of re-deriving the vanguard. */
   def aheadOfPack(unit: FriendlyUnitInfo): Boolean = vanguardVerdict(unit).isDefined
 
+  /** Wins standing (shared read for the plant legs): longer gun billing
+    * this foe at three-to-two with no blades on top - a won trade plants
+    * and shoots instead of poking; the poke's in-out cadence dithers
+    * against fast closers and donates the won trade loading it. Blades
+    * on top veto the stand (contact band): a planted hull under blades
+    * is carved, so the poke keeps the feet. */
+  def winsStanding(unit: FriendlyUnitInfo, foe: UnitInfo): Boolean = {
+    if ( ! AdjustLine.outranges(unit.pixelRangeAgainst(foe), foe.pixelRangeAgainst(unit))) return false
+
+    if ( ! AdjustLine.standsWinning(unit.totalHealth, foe.totalHealth, unit.dpfOnNextHitAgainst(foe), foe.dpfOnNextHitAgainst(unit))) return false
+
+    val nearestMeleeTiles = Maff.minBy(unit.matchups.threats.view.filter(t => t.likelyStillThere && t.unitClass.melee))(
+      unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    nearestMeleeTiles > packContactTiles
+  }
+
   /**
    * AdjustLine seam (owner order: never pose ahead of the pack): a hull
    * ahead of the average walks straight back to average-minus-tolerance

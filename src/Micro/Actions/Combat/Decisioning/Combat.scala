@@ -270,7 +270,23 @@ private[Decisioning] object TechniquePipeline {
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.unitClass.abuseAllowed
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
-      UnitControl.claimedIf(combat.technique == Abuse && advance && AbuseBehavior.run(unit, combat))
+      UnitControl.claimedIf(combat.technique == Abuse && advance && {
+        // Winners plant (owner order): a duel billed three-to-two with
+        // the longer gun and no blades on top shoots from the line
+        // instead of poking - the poke's in-out cadence dithers against
+        // fast closers and the won trade dies loading. Cooling hulls
+        // keep the poke (the kite owns cooling feet); loaded hittable
+        // guns plant through the shared volley verdict below.
+        val plants = combat.target.exists(t => ApproachEnemyFormation.winsStanding(unit, t)) &&
+          VolleyDiscipline.shouldVolley(
+            retreating = combat.shouldRetreat,
+            cooldownLeft = unit.cooldownLeft,
+            hasHittable = unit.matchups.targetsInRange.nonEmpty)
+        if (plants) {
+          if (AttackIfReadyBehavior.run(unit, combat)) true
+          else { Commander.hold(unit); true }
+        } else AbuseBehavior.run(unit, combat)
+      })
   }
 
   /**
