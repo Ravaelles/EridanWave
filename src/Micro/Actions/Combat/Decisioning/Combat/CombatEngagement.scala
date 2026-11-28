@@ -362,6 +362,11 @@ private[Decisioning] object EngagePipeline {
       // real Abuse-Retreat dither for hundreds of frames. Decline
       // outright so the chain shows who owns the frame instead.
       if (With.enemies.exists(_.isZerg)) return UnitControl.Declined
+      // ... and vs Terran (owner order): same empty claim, same story -
+      // the forward/back march of dragoons under shells belongs to the
+      // advance-vs-rally flap and the abstaining duel, never to a slide
+      // that issues nothing. The chain names the owners instead.
+      if (With.enemies.exists(_.isTerran)) return UnitControl.Declined
       // Outlier rally (owner order): the march sent this hull home to
       // the pack - far ahead fighting alone while the pack's heart is
       // still clean. Brawl and Charge stood down above, so the terminal
