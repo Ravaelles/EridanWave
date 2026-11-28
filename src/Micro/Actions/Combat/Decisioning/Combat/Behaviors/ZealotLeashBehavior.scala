@@ -54,10 +54,14 @@ object ZealotLeashBehavior {
       _.pixelDistanceEdge(unit)).exists(t => TankHug.holdsTank(unit.pixelDistanceEdge(t) * Maff.inv32, isMelee = true))) return false
     // Minority blades screen their guns: below three quarters of the
     // pack the leash pulls them back to their Dragoon instead of
-    // roaming, and holds them there.
+    // roaming, and holds them there. Mustered Terran guns glue them
+    // outright: a blade that leaves its Dragoons against Terran guns
+    // donates itself alone.
     val warriors = unit.squad.map(_.units.count(o => o.alive && o.unitClass.isWarrior)).getOrElse(1)
     val blades = unit.squad.map(_.units.count(o => o.alive && Protoss.Zealot(o))).getOrElse(1)
-    val leash = ZealotLeash.leashFor(blades.toDouble / math.max(1, warriors))
+    val dragoons = With.units.ours.count(u => u.alive && Protoss.Dragoon(u))
+    val vsTerran = Lifecycle.Enemy.terran() && ! Lifecycle.Enemy.protoss() && ! Lifecycle.Enemy.zerg()
+    val leash = ZealotLeash.leashFor(blades.toDouble / math.max(1, warriors), dragoons, vsTerran)
     if ( ! zealotLeash(
       unit.id,
       fires = ZealotLeash.shouldRejoin(distTiles, leash),

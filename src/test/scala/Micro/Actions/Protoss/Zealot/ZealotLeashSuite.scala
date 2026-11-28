@@ -29,4 +29,17 @@ class ZealotLeashSuite extends AnyFunSuite {
     assert( ! ZealotLeash.shouldRejoin(3.8, 3.8))
     assert(ZealotLeash.shouldRejoin(3.9, 3.8))
   }
+
+  test("mustered terran guns glue the blades to them") {
+    assert(ZealotLeash.escortLeashTiles == 0.5)
+    assert(ZealotLeash.escortDragoons == 2)
+    assert(ZealotLeash.leashFor(1.0, dragoons = 2, vsTerran = true) == 0.5)
+    assert(ZealotLeash.leashFor(0.0, dragoons = 9, vsTerran = true) == 0.5)
+    assert(ZealotLeash.leashFor(1.0, dragoons = 1, vsTerran = true) == 5.5)
+    assert(ZealotLeash.leashFor(0.0, dragoons = 1, vsTerran = true) == 3.8)
+    assert(ZealotLeash.leashFor(1.0, dragoons = 9, vsTerran = false) == 5.5)
+    assert(ZealotLeash.leashFor(0.0, dragoons = 0, vsTerran = false) == 3.8)
+    assert(ZealotLeash.releaseFor(ZealotLeash.escortLeashTiles) < 0.0)
+    assert(ZealotLeash.shouldRejoin(0.6, ZealotLeash.escortLeashTiles))
+  }
 }

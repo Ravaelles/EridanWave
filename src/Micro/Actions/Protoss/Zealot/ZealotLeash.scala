@@ -1,7 +1,5 @@
 package Micro.Actions.Protoss.Zealot
 
-import Utilities.?
-
 /**
  * Zealot leash (no game access): a Zealot never operates further than
  * this from our Dragoons. A lone Zealot charging three Dragoons while
@@ -34,12 +32,24 @@ object ZealotLeash {
   /** Tight release: one tile inside the tight leash, same band shape. */
   val tightReleaseTiles: Double = 2.8
 
+  /** Close escort, in tiles: with guns mustered the blades glue to them
+    * instead of roaming - a Zealot that leaves its Dragoons against
+    * Terran guns donates itself alone. */
+  val escortLeashTiles: Double = 0.5
+
+  /** Guns that anchor an escort: this many Dragoons mustered and the
+    * blades never leave them. */
+  val escortDragoons: Int = 2
+
   /**
-   * Leash for this pack shape: the tight one while blades are a
-   * minority, the open one otherwise. Pure numbers for the suite.
+   * Leash for this pack shape: the escort leash while Terran guns are
+   * mustered, the tight one while blades are a minority, the open one
+   * otherwise. Pure numbers for the suite.
    */
-  def leashFor(bladeShare: Double): Double =
-    ?(bladeShare < tightShareMax, tightLeashTiles, leashTiles)
+  def leashFor(bladeShare: Double, dragoons: Int = 0, vsTerran: Boolean = false): Double =
+    if (vsTerran && dragoons >= escortDragoons) escortLeashTiles
+    else if (bladeShare < tightShareMax) tightLeashTiles
+    else leashTiles
 
   /** Release for this leash: one tile inside, whichever leash binds. */
   def releaseFor(leashTilesBound: Double): Double =
