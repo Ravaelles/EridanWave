@@ -1,5 +1,6 @@
 package Micro.Agency
 import Debugging.Probe
+import Debugging.ErrorLedger
 import Lifecycle.With
 import Mathematics.Points.{Pixel, Points, Tile}
 import Micro.Coordination.Pushing._
@@ -27,6 +28,23 @@ object CommanderEngage {
   }
   private[Micro] def attack(unit: FriendlyUnitInfo): Unit = unit.agent.toAttack.foreach(attack(unit, _))
   private[Micro] def attack(unit: FriendlyUnitInfo, target: UnitInfo): Unit = {
+    // Vanguard leash (owner order): a drill-bound hull ahead of its pack
+    // never walks a duel out - neither by attack nor by the arrival move
+    // behind it. The drill owns the frame: hold the line while the pack
+    // catches up, the fallback leg below owns the feet. In-range volleys
+    // keep flowing; hulls outside the drill (retreats, duels, lone
+    // wolves, far anchors) never drill.
+    if ( ! unit.inRangeToAttack(target) &&
+      Tactic.Squads.MarchOrders.assemblyHolding(unit) &&
+      Micro.Actions.Combat.Decisioning.ApproachEnemyFormation.aheadOfPack(unit)) {
+      ErrorLedger.note(
+        "drillLeashAttack.at." + unit.unitClass.toString,
+        ErrorLedger.Priority.Low,
+        f"unit ${unit.id} frame ${With.frame} stood down ahead of the pack")
+
+      return
+    }
+
     unit.agent.toAttack = Some(target)
     lazy val attackFrom = unit.agent.perch.pixel.filter(acceptableAttackFrom(unit, target, _)).getOrElse(unit.agent.choosePerch()())
     if (Protoss.Reaver(unit)) {

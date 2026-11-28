@@ -114,30 +114,49 @@ object ApproachEnemyFormation {
   }
 
   /**
-   * AdjustLine seam (owner order: never pose ahead of the pack): average
-   * the squad warriors' tracked gaps to their nearest detected foes; a
-   * hull ahead of the average walks straight back to
-   * average-minus-tolerance instead of dueling alone. Binds inside the
-   * twenty-tile anchor only - past it the march owns the walk. Needs
-   * the pack (lone hulls march) and a tracked foe to measure against;
-   * blind, grounded and non-warrior hulls keep the dress below. Shared
-   * by engage()'s first claim and the Formation behavior so both draw
-   * the same line.
+   * Vanguard verdict (one shared read for the fallback leg and the
+   * attack leash): Pending drill, a tracked foe inside the twenty-tile
+   * anchor, and this hull ahead of its squad average past tolerance.
+   * Returns the detected foe plus the own gap and the pack average the
+   * step below walks to - one predicate so the fallback, the leash and
+   * the ledger never disagree about who the vanguard is.
    */
-  def adjustLine(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
-    if ( ! unit.unitClass.isWarrior || ! unit.canMove) return false
+  private def vanguardVerdict(unit: FriendlyUnitInfo): Option[(UnitInfo, Double, Double)] = {
+    if ( ! unit.unitClass.isWarrior || ! unit.canMove) return None
+
+    if (unit.squad.forall(squad => SquadState.update(squad, With.frame) != SquadState.FormationPending)) return None
+
     val mates = unit.squad.map(_.units.filter(u => u.alive && u.unitClass.isWarrior)).getOrElse(Seq.empty)
-    if (mates.size < 2) return false
+    if (mates.size < 2) return None
+
     nearestDetectedFoe(unit) match {
-      case None => false
+      case None => None
       case Some(foe) =>
         val own = unit.pixelDistanceEdge(foe) * Maff.inv32
-        if ( ! AdjustLine.inAnchorReach(own)) return false
+        if ( ! AdjustLine.inAnchorReach(own)) return None
 
         val gaps = mates.flatMap(m => nearestDetectedFoe(m).map(f => m.pixelDistanceEdge(f) * Maff.inv32))
-        if (gaps.size < 2) return false
+        if (gaps.size < 2) return None
+
         val avg = gaps.sum / gaps.size
-        if ( ! AdjustLine.shouldYield(own, avg)) return false
+        if ( ! AdjustLine.shouldYield(own, avg)) None else Some((foe, own, avg))
+    }
+  }
+
+  /** Ahead of the pack (thin read over the verdict above): the attack
+    * leash asks this instead of re-deriving the vanguard. */
+  def aheadOfPack(unit: FriendlyUnitInfo): Boolean = vanguardVerdict(unit).isDefined
+
+  /**
+   * AdjustLine seam (owner order: never pose ahead of the pack): a hull
+   * ahead of the average walks straight back to average-minus-tolerance
+   * instead of dueling alone. Shared by engage()'s first claim and the
+   * Formation behavior so both draw the same line.
+   */
+  def adjustLine(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
+    vanguardVerdict(unit) match {
+      case None => false
+      case Some((foe, own, avg)) =>
         val stepped = unit.pixel.project(foe.pixel, -AdjustLine.fallbackTiles(own, avg) * 32.0).walkablePixel
         unit.agent.decision.set(stepped)
         combat.maneuvers.move()
