@@ -77,6 +77,12 @@ class MarchDressSuite extends AnyFunSuite {
     assert( ! MarchDress.shouldHoldForPack(true, true, false, false, false, holdDress = false, targetsInRange = false))
   }
 
+  test("no dress wait under guns that can already walk us down") {
+    assert(MarchDress.shouldHoldForPack(true, true, false, false, false, holdDress = true, targetsInRange = false, threatInReach = false))
+    assert( ! MarchDress.shouldHoldForPack(true, true, false, false, false, holdDress = true, targetsInRange = false, threatInReach = true))
+    assert( ! MarchDress.shouldHoldForPack(true, true, false, true, false, holdDress = true, targetsInRange = false, threatInReach = true))
+  }
+
   test("far dress-and-wait holds five out on UMS mirrors, never elsewhere") {
     def hold(id: Int, gap: Double, range: Double = 4.0, warrior: Boolean = true, ums: Boolean = true, protoss: Boolean = true, reaver: Boolean = false): Boolean =
       MarchDress.holdFarWait(id, warrior, ums, protoss, reaver, gap, range)

@@ -65,12 +65,14 @@ object FightRules {
   /**
    * Sunken trap, in tiles: a blade this close to a live Sunken is dead -
    * the colony outranges the swing, so standing trades the hull for
-   * nothing and the line walks home instead.
+   * nothing and the line walks home instead. Only under mobile cover:
+   * a lone colony with the pack chewed away is masonry to dismantle,
+   * not a trap - the blades stay and swing.
    */
   val sunkenTrapTiles: Double = 7.1
 
-  def sunkenTrap(melee: Boolean, sunkenTiles: Double): Boolean =
-    melee && sunkenTiles < sunkenTrapTiles
+  def sunkenTrap(melee: Boolean, sunkenTiles: Double, mobileCover: Boolean): Boolean =
+    melee && sunkenTiles < sunkenTrapTiles && mobileCover
 
   /**
    * First matching rule wins, in the historical priority order.

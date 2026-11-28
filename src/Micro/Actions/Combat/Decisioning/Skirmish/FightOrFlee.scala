@@ -99,8 +99,12 @@ object FightOrFlee extends Action {
     // Sunken trap: a blade inside the colony's reach cannot trade with
     // it at all - the pack math above needs outnumbering, but a solo
     // hull dies the same, so it walks home instead of planting volleys
-    // against masonry (PvZ KiteHold/March flap till death).
-    sunkenTrap = FightRules.sunkenTrap(u.unitClass.melee, sunkenNear(u)))
+    // against masonry (PvZ KiteHold/March flap till death). Only under
+    // mobile cover: a lone colony stands to be chewed, not fled.
+    sunkenTrap = FightRules.sunkenTrap(
+      u.unitClass.melee,
+      sunkenNear(u),
+      u.matchups.threatsInRange.exists(t => ! t.unitClass.isStaticDefense)))
 
   private def staticCovered(u: FriendlyUnitInfo): Boolean =
     u.unitClass.isWarrior && ! u.flying && u.matchups.enemies.exists(e =>

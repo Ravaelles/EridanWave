@@ -116,10 +116,11 @@ class FightRulesSuite extends AnyFunSuite {
 
   test("a blade inside 7.1 tiles of a Sunken walks home, whatever the pack math") {
     assert(FightRules.sunkenTrapTiles == 7.1)
-    assert(FightRules.sunkenTrap(melee = true, sunkenTiles = 7.09))
-    assert(FightRules.sunkenTrap(melee = true, sunkenTiles = 0.0))
-    assert( ! FightRules.sunkenTrap(melee = true, sunkenTiles = 7.1))
-    assert( ! FightRules.sunkenTrap(melee = true, sunkenTiles = 9.0))
-    assert( ! FightRules.sunkenTrap(melee = false, sunkenTiles = 0.0))
+    assert(FightRules.sunkenTrap(melee = true, sunkenTiles = 7.09, mobileCover = true))
+    assert(FightRules.sunkenTrap(melee = true, sunkenTiles = 0.0, mobileCover = true))
+    assert( ! FightRules.sunkenTrap(melee = true, sunkenTiles = 7.1, mobileCover = true))
+    assert( ! FightRules.sunkenTrap(melee = true, sunkenTiles = 9.0, mobileCover = true))
+    assert( ! FightRules.sunkenTrap(melee = false, sunkenTiles = 0.0, mobileCover = true))
+    assert( ! FightRules.sunkenTrap(melee = true, sunkenTiles = 0.0, mobileCover = false))
   }
 }

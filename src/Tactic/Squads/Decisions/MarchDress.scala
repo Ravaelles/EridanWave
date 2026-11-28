@@ -65,12 +65,20 @@ object MarchDress {
   def enemyNear(distTiles: Double): Boolean =
     distTiles <= dressEnemyRadiusTiles
 
+  /** Guns that can walk us down, in tiles past their reach: a leader a
+    * threat can hit after two tiles never poses for the pack - holding
+    * still under incoming fire donates the hull. */
+  val threatReachTiles: Double = 2.0
+
   /**
    * The dress wait itself (pure flags for the suite): leaders hold for
    * the pack only while the squad fights, contact is near, nothing
-   * skips the wait, and - never while the hull has a shot right now.
-   * A Dragoon holding its slot instead of firing the Vulture in reach
-   * mills the whole column: the shot outranks the line, always.
+   * skips the wait, no gun can touch them yet - and never while the
+   * hull has a shot right now. A Dragoon holding its slot instead of
+   * firing the Vulture in reach mills the whole column: the shot
+   * outranks the line, always. A hull an enemy can already walk down
+   * (+2 tiles past its reach) never poses either: holding still under
+   * incoming fire donates the hull, so the line walks instead.
    */
   def shouldHoldForPack(
     fightConsensus: Boolean,
@@ -79,14 +87,16 @@ object MarchDress {
     staticNear: Boolean,
     massed: Boolean,
     holdDress: Boolean,
-    targetsInRange: Boolean): Boolean =
+    targetsInRange: Boolean,
+    threatInReach: Boolean = false): Boolean =
     fightConsensus &&
       enemyNear &&
       ! skipCompactStrong &&
       ! staticNear &&
       ! massed &&
       holdDress &&
-      ! targetsInRange
+      ! targetsInRange &&
+      ! threatInReach
 
   /** A pack this strong marches through instead of dressing, in value. */
   val strongArmyStrength: Double = 150.0

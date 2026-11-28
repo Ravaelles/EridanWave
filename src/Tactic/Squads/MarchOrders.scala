@@ -238,8 +238,10 @@ object MarchOrders {
       squad.units.count(o => o.alive && o.unitClass.isWarrior) >= 2 &&
         SquadState.outlierYields(
           MarchDress.outlierHold(unit.id, outlierAhead(squad, unit)),
-          unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty ||
-            chaseContact(unit, KiteProfiles.forUnit(unit)),
+          unit.matchups.targetsInRange.exists(t => ! t.unitClass.isStaticDefense) ||
+            unit.matchups.threatsInRange.exists(t => ! t.unitClass.isStaticDefense) ||
+            (chaseContact(unit, KiteProfiles.forUnit(unit)) &&
+              ! unit.agent.toAttack.exists(_.unitClass.isStaticDefense)),
           SquadState.medianContact(squad, With.frame)))
 
   /**
@@ -577,7 +579,12 @@ object MarchOrders {
     if (unit.flying || Protoss.DarkTemplar(unit)) return (false, unit.pixel)
 
     val pack = squad.centroidGround
-    val ownContact = unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty
+    // Mobile contact only: a hull dueling a lone static rejoins nothing -
+    // the verdict owns lone masonry (walk home under cover, chew it when
+    // abandoned), so the outlier leg stands down instead of rallying the
+    // chew home every other frame against the brain that owns it.
+    val ownContact = unit.matchups.targetsInRange.exists(t => ! t.unitClass.isStaticDefense) ||
+      unit.matchups.threatsInRange.exists(t => ! t.unitClass.isStaticDefense)
     val outlier = ! suicide && slotOpen && squad.fightConsensus && SquadRally.mayRally(unit.unitClass.isWarrior, unit.agent.shouldFight) &&
       SquadState.outlierYields(
         MarchDress.outlierHold(unit.id, outlierAhead(squad, unit)),
@@ -618,6 +625,10 @@ object MarchOrders {
     // for stragglers that are not straggling.
     val massed = MarchDress.isMassed(squad.units.count(u =>
       u != unit && unit.pixelDistanceCenter(u.pixel) <= MarchDress.massedTiles * 32.0))
+    // No posing under guns: a threat that can walk the leader down
+    // within two tiles past its reach owns the frame - the line walks
+    // instead of donating a standing hull.
+    val threatInReach = unit.matchups.threatsInPixels(MarchDress.threatReachTiles * 32.0).nonEmpty
     val waiting      = ! suicide && slotOpen && MarchDress.shouldHoldForPack(
       squad.fightConsensus,
       enemyNear,
@@ -625,7 +636,8 @@ object MarchOrders {
       staticNear,
       massed,
       MarchDress.holdDress(unit.id, meanDistToGoalTiles - unit.tileDistanceCenter(squad.vicinity)),
-      unit.matchups.targetsInRange.nonEmpty)
+      unit.matchups.targetsInRange.nonEmpty,
+      threatInReach)
     val reaverToArmy = Protoss.Reaver(unit) && MarchDress.holdDress(unit.id, meanDistToGoalTiles - unit.tileDistanceCenter(squad.vicinity))
     (waiting && ! reaverToArmy, reaverToArmy)
   }
