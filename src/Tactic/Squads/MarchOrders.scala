@@ -492,14 +492,13 @@ object MarchOrders {
     val (finalMarch, rallying) = rallyLeg(squad, unit, finalTravel, suicide, slotOpen)
     val (outliering, outlierPixel) = outlierLeg(squad, unit, suicide, slotOpen)
     val joinPixel              = joinLeg(squad, unit, suicide, slotOpen)
-    val drillJoinPixel         = drillJoinLeg(squad, unit, suicide, slotOpen)
     val (holding, homing)      = dressLeg(squad, unit, meanDistToGoalTiles, suicide, dressOpen)
     val (umsHolding, umsPixel) = umsHoldLeg(squad, unit, facts)
     val (assembling, assemblePixel, assembleStepped) = assembleFor(squad, unit)
     // One definition of drilling for march and technique alike (see
     // isDrilling): eyes and lone templars never drill.
     val drilling = isDrilling(unit)
-    val drillHold = drilling && ! assembling && ! outliering && ! rallying && ! homing && drillJoinPixel.isEmpty
+    val drillHold = drilling && ! assembling && ! outliering && ! rallying && ! homing
     // Drill intent (owner order): while the squad drills, the march votes
     // formation positions (fallback, rally home, in-place hold) and the
     // unit-phase gait below executes them - march-set pixels die in the
@@ -519,8 +518,8 @@ object MarchOrders {
     // and the enemy closes the distance. Fallbacks step back, stragglers
     // rally home, everyone else holds. Strides, creeps and marches wait
     // for a formed line. Warriors only: eyes keep their jobs.
-    val terminus = drillJoinPixel.getOrElse(?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(umsHolding, umsPixel, ?(farWait, farCreep, ?(holding, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch)))))))))
-    val label    = ?(drillJoinPixel.isDefined, MarchLabel.RallyingToPack, ?(assembling || drillHold, MarchLabel.WaitingForPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(rallying || homing, MarchLabel.RallyingToPack, MarchLabel.MarchingToSlot))))))
+    val terminus = ?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(umsHolding, umsPixel, ?(farWait, farCreep, ?(holding, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch))))))))
+    val label    = ?(assembling || drillHold, MarchLabel.WaitingForPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(rallying || homing, MarchLabel.RallyingToPack, MarchLabel.MarchingToSlot)))))
     (terminus, label)
   }
 
@@ -594,28 +593,6 @@ object MarchOrders {
     val nearestAlly  = Maff.minBy(squad.units.view.filter(_ != unit))(_.pixelDistanceCenter(unit.pixel))
     val joiningAlly  = ! suicide && slotOpen && squad.fightConsensus && SquadRally.mayRally(unit.unitClass.isWarrior, unit.agent.shouldFight) && nearestAlly.exists(a => SquadRally.shouldJoinAlly(unit.tileDistanceCenter(a.pixel)))
     if (joiningAlly) nearestAlly.map(_.pixel) else None
-  }
-
-  // Drill close-ranks (owner order): a hull adrift from its pack rejoins
-  // instead of milling alone - the superior problem is distance from
-  // allies, not the dress slot. joinLeg sleeps through the drill by
-  // design (consensus-only, fighters-out); this is its drill twin:
-  // Pending drill, a grounded warrior with no packmate in joining
-  // reach who also stands ahead of the squad average walks at its
-  // nearest ally. The conjunction keeps dressed spacing (mates a tile
-  // or two out but nobody ahead) untouched - only a true stray
-  // rallies, and only until the average catches up, so the walk ends
-  // at the line instead of oscillating on the radius. Destination is
-  // the nearest ally behind; the release is the average arriving.
-  private def drillJoinLeg(squad: Squad, unit: FriendlyUnitInfo, suicide: Boolean, slotOpen: Boolean): Option[Pixel] = {
-    if (suicide || ! slotOpen) return None
-    if (unit.flying || Protoss.DarkTemplar(unit)) return None
-    if ( ! unit.unitClass.isWarrior) return None
-    if (SquadState.update(squad, With.frame) != SquadState.FormationPending) return None
-    if ( ! Micro.Actions.Combat.Decisioning.ApproachEnemyFormation.aheadOfPack(unit)) return None
-
-    val nearestAlly = Maff.minBy(squad.units.view.filter(o => o.alive && o.unitClass.isWarrior && o.id != unit.id))(_.pixelDistanceCenter(unit.pixel))
-    if (nearestAlly.exists(a => SquadRally.shouldJoinAlly(unit.tileDistanceCenter(a.pixel)))) nearestAlly.map(_.pixel) else None
   }
 
   // March dressing: a leader running ahead of the pack holds position so
