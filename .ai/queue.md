@@ -25,7 +25,7 @@ Details live in `details/` - the queue keeps one line per item.
 - TargetPick kernel (ladder atom as scored rows + stickiness, bestInStratum delegates): next on demand - port ladder-shape tests onto rows.
 - 4Drag_v_Zeal endgame: hunt latch SHIPPED (HuntBehavior.latchedTarget, StickyAnchor kernel; Walk declines while latched) - Walk<->Hunt flips gone live (6/2, rest is coverage); needs ladder validation per rule 21.
 - Kite profiles (DragoonDuel/ZealotDuel split, engine implements): suite + UMS mirror green per commit - watch ZealDrag variance on the next batch.
-- AdjustLine (owner order: never pose ahead of the pack, 2026-11-28): ahead hulls fall back to squad-average-minus-0.2, engage() first-claim while FormationPending; unit + StarEngine suites green (incl. 4.5 vs 7.0 -> 2.3). UMS 8v8: 1W-2L, acts fire (23/31/139), losses are the DPS race at a formed line - next: first-volley timing, not formation.
+- AdjustLine (owner order: never pose ahead of the pack, 2026-11-28): ahead hulls fall back to squad-average-minus-0.2, engage() first-claim while FormationPending; unit + StarEngine suites green (incl. 4.5 vs 7.0 -> 2.3). UMS 8v8: 1W-2L, acts fire (23/31/139), losses are the DPS race at a formed line - next: first-volley timing, not formation. Detected-foe anchor 2026-11-28 (owner: align to the main army the moment the foe is tracked, inside 20 tiles obligatorily): seam reads likelyStillThere warriors (same positions the FormState geometry already draws), visible-only kept for dress-forward steps; StarEngine far-foe control pins the anchor.
 
 ## Needs a live game (code green, jar includes it)
 

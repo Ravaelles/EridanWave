@@ -20,7 +20,7 @@ class AdjustLineSuite extends AnyFunSuite with StarEngineSuite {
 
   private val tiles = 32.0
 
-  /** Shipped rule: fall back to average-minus-tolerance, else hold the dress. */
+  /** Shipped rule: fall back to average-minus-tolerance inside the anchor, else hold. */
   private class AdjustPilot extends Pilot {
     override def direct(me: Body, world: World): Directive = {
       val foes = world.foes.filter(_.alive)
@@ -29,6 +29,7 @@ class AdjustLineSuite extends AnyFunSuite with StarEngineSuite {
       val gaps = ours.map(o => (o, foes.map(o.dist).min / tiles)).toMap
       val avg = gaps.values.sum / gaps.size
       val own = gaps.getOrElse(me, avg)
+      if ( ! AdjustLine.inAnchorReach(own)) return Hold
       if ( ! AdjustLine.shouldYield(own, avg)) return Hold
       val foe = foes.minBy(me.dist)
       val step = AdjustLine.fallbackTiles(own, avg) * tiles
@@ -39,10 +40,10 @@ class AdjustLineSuite extends AnyFunSuite with StarEngineSuite {
     }
   }
 
-  private def runLine(pilot: Pilot, frames: Int = 400): (Seq[Body], Body) = {
+  private def runLine(pilot: Pilot, oursGaps: Seq[Double] = Seq(4.5, 6.5, 7.0, 7.5), frames: Int = 400): (Seq[Body], Body) = {
     val foe = new Body(Protoss.Dragoon, 0.0, 0.0, Protoss.Dragoon.maxTotalHealth)
     foe.passive = true
-    val ours = Seq(4.5, 6.5, 7.0, 7.5).map(gapTiles =>
+    val ours = oursGaps.map(gapTiles =>
       new Body(Protoss.Dragoon, gapTiles * tiles, 0.0, Protoss.Dragoon.maxTotalHealth))
     val world = new World(ours, Seq(foe), (ours.map(_ -> pilot) ++ Map(foe -> new Pilots.Hold)).toMap, Seq.empty)
     var f = 0
@@ -74,5 +75,15 @@ class AdjustLineSuite extends AnyFunSuite with StarEngineSuite {
     val deviation = gaps.map(g => math.abs(g - avg)).max
     println(f"DIAG control gaps=${gaps.map(g => f"$g%.2f").mkString(",")} maxDev=$deviation%.2f")
     assert(deviation > AdjustLine.toleranceTiles, "control should keep the outlier ahead")
+  }
+
+  test("past the anchor the outlier holds its ground, never dresses to a far ghost") {
+    val (ours, foe) = runLine(new AdjustPilot, oursGaps = Seq(21.0, 24.5, 25.0, 25.5))
+    val gaps = gapsOf(ours, foe)
+    val avg = gaps.sum / gaps.size
+    val deviation = gaps.map(g => math.abs(g - avg)).max
+    println(f"DIAG far gaps=${gaps.map(g => f"$g%.2f").mkString(",")} maxDev=$deviation%.2f")
+    assert(deviation > AdjustLine.toleranceTiles, "the anchor must stand the leg down past twenty tiles")
+    assert(gaps.min >= 21.0 - 0.01, "a hull walked at a foe past the anchor")
   }
 }

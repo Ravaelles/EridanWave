@@ -98,24 +98,44 @@ object ApproachEnemyFormation {
   }
 
   /**
+   * Nearest tracked enemy warrior (game seam for the steps below):
+   * seen or remembered - the line aligns the moment the enemy is
+   * tracked, never only once it walks into sight. The squad's own
+   * geometry (median/min/rear gaps) already draws on the same tracked
+   * positions; the fallback leg finally reads them too. Sight-gated
+   * readers (the dress metronome, the dress latch) keep their own
+   * visible-only seam below - dressing forward stays a sighted act,
+   * falling back to the pack never was one.
+   */
+  private def nearestDetectedFoe(unit: FriendlyUnitInfo): Option[UnitInfo] = {
+    Maff.minBy(unit.matchups.threats.view.filter(t =>
+      t.likelyStillThere && t.unitClass.isWarrior))(
+      unit.pixelDistanceEdge(_))
+  }
+
+  /**
    * AdjustLine seam (owner order: never pose ahead of the pack): average
-   * the squad warriors' gaps to their nearest seen foes; a hull ahead
-   * of the average walks straight back to average-minus-tolerance
-   * instead of dueling alone. Needs the pack (lone hulls march) and a
-   * seen foe to measure against; blind, grounded and non-warrior hulls
-   * keep the dress below. Shared by engage()'s first claim and the
-   * Formation behavior so both draw the same line.
+   * the squad warriors' tracked gaps to their nearest detected foes; a
+   * hull ahead of the average walks straight back to
+   * average-minus-tolerance instead of dueling alone. Binds inside the
+   * twenty-tile anchor only - past it the march owns the walk. Needs
+   * the pack (lone hulls march) and a tracked foe to measure against;
+   * blind, grounded and non-warrior hulls keep the dress below. Shared
+   * by engage()'s first claim and the Formation behavior so both draw
+   * the same line.
    */
   def adjustLine(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     if ( ! unit.unitClass.isWarrior || ! unit.canMove) return false
     val mates = unit.squad.map(_.units.filter(u => u.alive && u.unitClass.isWarrior)).getOrElse(Seq.empty)
     if (mates.size < 2) return false
-    nearestKnownFoe(unit) match {
+    nearestDetectedFoe(unit) match {
       case None => false
       case Some(foe) =>
-        val gaps = mates.flatMap(m => nearestKnownFoe(m).map(f => m.pixelDistanceEdge(f) * Maff.inv32))
-        if (gaps.size < 2) return false
         val own = unit.pixelDistanceEdge(foe) * Maff.inv32
+        if ( ! AdjustLine.inAnchorReach(own)) return false
+
+        val gaps = mates.flatMap(m => nearestDetectedFoe(m).map(f => m.pixelDistanceEdge(f) * Maff.inv32))
+        if (gaps.size < 2) return false
         val avg = gaps.sum / gaps.size
         if ( ! AdjustLine.shouldYield(own, avg)) return false
         val stepped = unit.pixel.project(foe.pixel, -AdjustLine.fallbackTiles(own, avg) * 32.0).walkablePixel

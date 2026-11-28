@@ -16,6 +16,21 @@ object AdjustLine {
   val toleranceTiles: Double = 0.2
 
   /**
+   * Anchor reach, in tiles (owner order): a tracked foe inside this
+   * still binds the line - the vanguard aligns to the pack the moment
+   * the enemy is tracked, never only once it walks into sight. Past it
+   * the march owns the walk; hulls at map distance never dress to
+   * ghosts.
+   */
+  val anchorTiles: Double = 20.0
+
+  /**
+   * In anchor reach (pure tiles for the suite): the tracked gap that
+   * still binds the hull. Past twenty tiles the leg stands down.
+   */
+  def inAnchorReach(ownTiles: Double): Boolean = ownTiles <= anchorTiles
+
+  /**
    * Ahead of the line past tolerance (pure tiles for the suite): the
    * hull must yield. Exactly at tolerance (or behind) it holds - no
    * flap on the boundary.

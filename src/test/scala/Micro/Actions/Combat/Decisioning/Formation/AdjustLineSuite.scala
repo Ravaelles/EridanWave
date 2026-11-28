@@ -19,6 +19,13 @@ class AdjustLineSuite extends AnyFunSuite {
     assert(AdjustLine.fallbackTiles(ownTiles = 6.75, avgTiles = 7.0, toleranceTiles = 0.25) == 0.0)
   }
 
+  test("the anchor binds the line to twenty tiles, past it the march owns the walk") {
+    assert(AdjustLine.anchorTiles == 20.0)
+    assert(AdjustLine.inAnchorReach(16.3))
+    assert(AdjustLine.inAnchorReach(20.0))
+    assert( ! AdjustLine.inAnchorReach(20.1))
+  }
+
   test("the step lands exactly on average-minus-tolerance") {
     assert(math.abs(AdjustLine.fallbackTiles(ownTiles = 4.5, avgTiles = 7.0) - 2.3) < 1e-9)
     assert(AdjustLine.fallbackTiles(ownTiles = 7.0, avgTiles = 7.0) == 0.0)
