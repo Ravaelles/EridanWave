@@ -65,73 +65,6 @@ object KiteAway {
    */
   var meleeCloseTiles: Double = 2.6
 
-  /**
-   * Absolute contact radius, in tiles (owner order): blades this close
-   * always outrun a cooling gun - no volley to hold, no trade to take.
-   */
-  var contactKiteTiles: Double = 2.0
-
-  /**
-   * Absolute contact cooldown, in frames (owner order): at this much
-   * cooldown left the gun holds no volley worth standing for.
-   */
-  var contactKiteCooldown: Int = 15
-
-  /**
-   * Melee hold bars (owner order, 4+3 grind): zealots never kite like
-   * ranged - at or above this many hit points a blade stands and
-   * brawls, and a swing this close to ready is held, not yielded.
-   * Only bleeding blades with a cold gun yield (hp<=60, cd>14).
-   */
-  var meleeHoldHp: Int = 60
-
-  var meleeHoldCooldown: Int = 14
-
-  /**
-   * Melee hold (pure flags for the suite): a blade above the hold bar
-   * stands and brawls instead of kiting like ranged, and a swing
-   * nearly over is held, not yielded. Only bleeding blades with a
-   * cold gun yield. Tried at 40/12 on 4+3 (owner hypothesis: standing
-   * kills more) - no kill gain over three reps, reverted to 60/14.
-   */
-  def holdsMeleeGround(totalHealth: Int, cooldownLeft: Int): Boolean =
-    totalHealth > meleeHoldHp || cooldownLeft <= meleeHoldCooldown
-
-  /**
-   * Absolute contact hull cap, in HP (owner order): healthy hulls stand
-   * and trade blades in contact instead of kiting like melee - at or
-   * above this many hit points the trade beats the yield, so only
-   * bleeding hulls flee contact.
-   */
-  var contactKiteHp: Int = 55
-
-  /**
-   * Absolute contact rule (pure flags for the suite): a cooling,
-   * bleeding dragoon with blades on top always yields - no volley to
-   * hold, no trade a hurt hull can take, no gate to consult. Loaded
-   * guns never reach it (their cooldown sits below the bar by
-   * construction); healthy hulls never reach it either (they stand
-   * and trade - see contactKiteHp).
-   */
-  def mustFleeContact(isDragoon: Boolean, cooldownLeft: Int, meleeContact: Boolean, totalHealth: Int): Boolean =
-    isDragoon && meleeContact && cooldownLeft >= contactKiteCooldown && totalHealth < contactKiteHp
-
-  /**
-   * Hide-away cooldown, frames (owner order): an unseen swing never
-   * lands, so any real cooldown runs instead of standing for a volley
-   * the hull cannot fire - six, not the contact fifteen, because a
-   * blade already on top needs no windup to carve.
-   */
-  val hideAwayCooldown: Int = 6
-
-  /**
-   * Absolute hide-away (pure flags for the suite): a cooling dragoon
-   * with templars pressing always yields - no edge to hold, no volley
-   * to wait for, no facing to consult. Zealots keep their own duel.
-   */
-  def mustHideFromTemplar(isDragoon: Boolean, cooldownLeft: Int, templarNear: Boolean): Boolean =
-    isDragoon && templarNear && cooldownLeft >= hideAwayCooldown
-
   /** Zerg fresh hulls hold: the classic ladder decides the rest. */
   val zergShieldWound: Int = 8
 
@@ -154,36 +87,6 @@ object KiteAway {
 
   def holdsTheEdge(distTiles: Double, rangeTiles: Double): Boolean =
     distTiles >= rangeTiles - kiteEdgeTiles
-
-  /**
-   * Fresh, loaded and clear hulls hold their fire instead of kiting:
-   * with the gun inside its window, enough hull to trade, and nothing
-   * inside contact range, the volley outweighs any ground the yield
-   * would buy. Owner order from the ZealDrag mirror (the kite donated
-   * the shooting).
-   */
-  var steadyCooldownFrames: Int = 15
-
-  var steadyHullHp: Int = 80
-
-  var steadyContactTiles: Double = 2.7
-
-  def holdsFire(cooldownLeft: Int, hitPoints: Int, enemyClose: Boolean): Boolean =
-    cooldownLeft <= steadyCooldownFrames && hitPoints >= steadyHullHp && ! enemyClose
-
-  /**
-   * Cooling-but-healthy hulls hold their volleys in range instead of
-   * kiting: with a long cooldown still to wait and enough hull to tank
-   * it, yielding ground buys nothing - the hull plants and the next
-   * volley fires from the same ground. Owner order (4+3 grind): hold
-   * iff cooldown>=20 and totalHp>80, never if less.
-   */
-  var volleyHoldCooldownFrames: Int = 20
-
-  var volleyHoldHp: Int = 80
-
-  def holdsVolley(cooldownLeft: Int, totalHealth: Int): Boolean =
-    cooldownLeft >= volleyHoldCooldownFrames && totalHealth > volleyHoldHp
 
   /**
    * Kite gate (pure numbers for the suite): wounded past fresh AND

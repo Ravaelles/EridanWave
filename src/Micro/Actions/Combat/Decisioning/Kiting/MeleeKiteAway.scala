@@ -70,6 +70,26 @@ object MeleeKiteAway {
    * compare against.
    */
   /**
+   * Melee hold bars (owner order, 4+3 grind): zealots never kite like
+   * ranged - at or above this many hit points a blade stands and
+   * brawls, and a swing this close to ready is held, not yielded.
+   * Only bleeding blades with a cold gun yield (hp<=60, cd>14).
+   */
+  var meleeHoldHp: Int = 60
+
+  var meleeHoldCooldown: Int = 14
+
+  /**
+   * Melee hold (pure flags for the suite): a blade above the hold bar
+   * stands and brawls instead of kiting like ranged, and a swing
+   * nearly over is held, not yielded. Only bleeding blades with a
+   * cold gun yield. Tried at 40/12 on 4+3 (owner hypothesis: standing
+   * kills more) - no kill gain over three reps, reverted to 60/14.
+   */
+  def holdsMeleeGround(totalHealth: Int, cooldownLeft: Int): Boolean =
+    totalHealth > meleeHoldHp || cooldownLeft <= meleeHoldCooldown
+
+  /**
    * Pack-mate radius, in tiles: only shoulder-to-shoulder blades count
    * for the average - the pack that kites together must stand together.
    */

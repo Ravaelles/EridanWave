@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.Kiting.KiteAway
+import Micro.Actions.Combat.Decisioning.Kiting.{DragoonKiteAway, KiteAway}
 import ProxyBwapi.Races.Protoss
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -29,7 +29,7 @@ class DragoonZealotKiteSuite extends AnyFunSuite with StarEngineSuite {
       val distTiles = me.dist(foe) / 32.0
       val rangeTiles = me.rangeAgainst(foe) / 32.0
       val gunsNear = world.foes.exists(f => f.alive && me.canHit(f) && ! f.kind.melee && me.dist(f) <= KiteAway.chaseTiles * 32.0)
-      val contact = me.dist(foe) <= KiteAway.steadyContactTiles * 32.0
+      val contact = me.dist(foe) <= DragoonKiteAway.steadyContactTiles * 32.0
       // Plant rules (production order): the edge plants a loaded volley,
       // anywhere else a loaded gun with no guns around kites first and
       // shoots from the edge instead of trading contact.
@@ -87,7 +87,7 @@ class DragoonZealotKiteSuite extends AnyFunSuite with StarEngineSuite {
 
       val fresh = me.hp >= me.maxHp
       val loaded = me.cooldownLeft <= 10
-      val contact = me.dist(foe) <= KiteAway.steadyContactTiles * 32.0
+      val contact = me.dist(foe) <= DragoonKiteAway.steadyContactTiles * 32.0
       // The old brain: a fresh hull stands while the blade closes, loaded
       // volleys plant even point blank, and only wounded hulls yield - and
       // then without an escape floor or a leash.

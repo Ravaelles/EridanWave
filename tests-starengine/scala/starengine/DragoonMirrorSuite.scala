@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.Kiting.{KiteAway, KiteHold}
+import Micro.Actions.Combat.Decisioning.Kiting.{DragoonKiteAway, KiteAway, KiteHold}
 import Micro.Actions.Protoss.Dragoon.DragoonPvpRetreat
 import ProxyBwapi.Races.Protoss
 import org.scalatest.funsuite.AnyFunSuite
@@ -93,8 +93,8 @@ class DragoonMirrorSuite extends AnyFunSuite with StarEngineSuite {
   private class HoldVolleysPilot extends Pilot {
     override def direct(me: Body, world: World): Directive = {
       val foe = world.nearestFoeOf(me, world.foes, (_, _) => true)
-      val contactClose = foe.exists(f => me.dist(f) <= KiteAway.steadyContactTiles * 32.0)
-      if (KiteAway.holdsFire(me.cooldownLeft, me.hp.toInt, contactClose)) return Hold
+      val contactClose = foe.exists(f => me.dist(f) <= DragoonKiteAway.steadyContactTiles * 32.0)
+      if (DragoonKiteAway.holdsFire(me.cooldownLeft, me.hp.toInt, contactClose)) return Hold
 
       val hittableNow = foe.exists(f => me.dist(f) <= me.rangeAgainst(f))
       val meleeNear = foe.exists(f => f.kind.melee && me.dist(f) <= KiteAway.enemyMarginTiles * 32.0)

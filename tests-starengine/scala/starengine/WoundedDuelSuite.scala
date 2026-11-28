@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.Kiting.{KiteAway, KiteHold}
+import Micro.Actions.Combat.Decisioning.Kiting.{DragoonKiteAway, KiteAway, KiteHold}
 import ProxyBwapi.Races.Protoss
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -119,8 +119,8 @@ class WoundedDuelSuite extends AnyFunSuite with StarEngineSuite {
     override def direct(me: Body, world: World): Directive = {
       val foe = world.nearestFoeOf(me, foesOf(me, world), (_, _) => true)
       val f = foe.getOrElse(return Hold)
-      val contactClose = me.dist(f) <= KiteAway.steadyContactTiles * 32.0
-      if (KiteAway.holdsFire(me.cooldownLeft, me.hp.toInt, contactClose)) return Hold
+      val contactClose = me.dist(f) <= DragoonKiteAway.steadyContactTiles * 32.0
+      if (DragoonKiteAway.holdsFire(me.cooldownLeft, me.hp.toInt, contactClose)) return Hold
 
       val hittableNow = me.dist(f) <= me.rangeAgainst(f)
       val meleeNear = f.kind == Protoss.Zealot && me.dist(f) <= me.rangeAgainst(f) + KiteAway.enemyMarginTiles * 32.0

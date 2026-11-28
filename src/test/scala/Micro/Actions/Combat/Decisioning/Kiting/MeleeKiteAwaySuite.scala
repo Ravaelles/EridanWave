@@ -74,4 +74,15 @@ class MeleeKiteAwaySuite extends AnyFunSuite {
     assert( ! MeleeKiteAway.holdsForPack(isMelee = true, hasPack = true, nearestMateTiles = 6.0, nearestFoeTiles = 7.0))
     assert( ! MeleeKiteAway.holdsForPack(isMelee = true, hasPack = true, nearestMateTiles = 60.0, nearestFoeTiles = 7.1))
   }
+
+  test("healthy blades and loaded swings hold instead of kiting") {
+    assert(MeleeKiteAway.holdsMeleeGround(totalHealth = 61, cooldownLeft = 30))
+    assert(MeleeKiteAway.holdsMeleeGround(totalHealth = 100, cooldownLeft = 30))
+    assert(MeleeKiteAway.holdsMeleeGround(totalHealth = 40, cooldownLeft = 14))
+    assert(MeleeKiteAway.holdsMeleeGround(totalHealth = 40, cooldownLeft = 0))
+    assert(MeleeKiteAway.holdsMeleeGround(totalHealth = 20, cooldownLeft = 13))
+    assert( ! MeleeKiteAway.holdsMeleeGround(totalHealth = 60, cooldownLeft = 15))
+    assert( ! MeleeKiteAway.holdsMeleeGround(totalHealth = 60, cooldownLeft = 30))
+    assert( ! MeleeKiteAway.holdsMeleeGround(totalHealth = 40, cooldownLeft = 30))
+  }
 }

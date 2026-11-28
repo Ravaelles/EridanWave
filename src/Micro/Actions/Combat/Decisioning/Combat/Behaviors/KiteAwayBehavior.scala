@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning
 import Lifecycle.{Enemy, PerGame, With}
 import Mathematics.Points.Pixel
 import Mathematics.{Maff, WoundMargin}
-import Micro.Actions.Combat.Decisioning.Kiting.{ClusterSafety, FacingAway, HoldToShoot, KiteAway, KiteHold, KiteYield, MaintainRangeFromYourTarget, MeleeKiteAway, SteadyGround}
+import Micro.Actions.Combat.Decisioning.Kiting.{ClusterSafety, DragoonKiteAway, FacingAway, HoldToShoot, KiteAway, KiteHold, KiteYield, MaintainRangeFromYourTarget, MeleeKiteAway, SteadyGround}
 import Micro.Actions.Combat.Maneuvering.FleeMineralClearance
 import Micro.Agency.{Commander, OrderContinue}
 import ProxyBwapi.Races.{Protoss, Terran}
@@ -77,8 +77,7 @@ object KiteAwayBehavior extends PerGame {
     // templars pressing always yields - standing holds no volley an
     // unseen swing could land, and the chase prods below never outrun
     // blades they cannot see. Bypasses every gate below by construction.
-    if (KiteAway.mustHideFromTemplar(
-      Protoss.Dragoon(unit),
+    if (Protoss.Dragoon(unit) && DragoonKiteAway.mustHideFromTemplar(
       unit.cooldownLeft,
       unit.matchups.threatsInPixels(KiteAway.chaseTiles * 32.0).exists(t =>
         t.likelyStillThere && Protoss.DarkTemplar(t)))) {
@@ -89,10 +88,9 @@ object KiteAwayBehavior extends PerGame {
     // Absolute contact rule (owner order): a cooling dragoon with blades
     // on top always yields - bypasses every gate below by construction.
     // Loaded guns never reach it (their cooldown sits below the bar).
-    if (KiteAway.mustFleeContact(
-      Protoss.Dragoon(unit),
+    if (Protoss.Dragoon(unit) && DragoonKiteAway.mustFleeContact(
       unit.cooldownLeft,
-      unit.matchups.threatsInPixels(KiteAway.contactKiteTiles * 32.0).exists(t =>
+      unit.matchups.threatsInPixels(DragoonKiteAway.contactKiteTiles * 32.0).exists(t =>
         t.likelyStillThere && t.unitClass.melee),
       unit.totalHealth)) {
       kiteAway(unit, combat, hasMeleeNearby = true)
@@ -133,7 +131,7 @@ object KiteAwayBehavior extends PerGame {
     val meleeChase = unit.matchups.threatsInPixels(KiteAway.chaseTiles * 32.0).exists(t =>
       t.likelyStillThere && t.unitClass.melee &&
       ! FacingAway.dismissMelee(isMelee = true, FacingAway.showingBack(t.angleRadians, t.pixel.radiansTo(unit.pixel))))
-    val contactClose = unit.matchups.threatsInPixels(KiteAway.steadyContactTiles * 32.0).exists(_.likelyStillThere)
+    val contactClose = unit.matchups.threatsInPixels(DragoonKiteAway.steadyContactTiles * 32.0).exists(_.likelyStillThere)
     // Reach reads, measured once so every leg below agrees: the nearest
     // blade in tiles, and the gun's edge inside its own reach.
     val edgeTiles = unit.pixelRangeMax * Maff.inv32 - KiteAway.kiteEdgeTiles
@@ -141,13 +139,13 @@ object KiteAwayBehavior extends PerGame {
       unit.matchups.threats.view.filter(t => t.likelyStillThere && t.unitClass.melee))(
       t => unit.pixelDistanceEdge(t))
       .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
-    if (pvpRules && shielded && KiteAway.holdsFire(unit.cooldownLeft, unit.hitPoints, contactClose) && (gunsNear || ! meleeChase)) return false
+    if (pvpRules && shielded && DragoonKiteAway.holdsFire(unit.cooldownLeft, unit.hitPoints, contactClose) && (gunsNear || ! meleeChase)) return false
     // Cooling-but-healthy hulls hold their volleys in range (owner
     // order): a long cooldown still to wait with enough hull to tank
     // it plants instead of yielding - the wait buys no ground worth
     // the walk-back. PvP-scoped like its fresh-loaded sibling; Zerg
     // keeps the classic ladder.
-    if (pvpRules && KiteAway.holdsVolley(unit.cooldownLeft, unit.totalHealth) && unit.matchups.targetsInRange.nonEmpty) return false
+    if (pvpRules && DragoonKiteAway.holdsVolley(unit.cooldownLeft, unit.totalHealth) && unit.matchups.targetsInRange.nonEmpty) return false
     // Shared margin read (plant and gate agree by construction): live
     // threats only, turned-away melee dismissed. A blade pressing any
     // mate carves a planted hull, so the plant holds volleys against
@@ -273,7 +271,7 @@ object KiteAwayBehavior extends PerGame {
     // a blade with hit points to trade stands and brawls; only
     // bleeding blades yield. A swing nearly over also holds - kiting
     // away from a loaded swing donates it for nothing.
-    if (unit.unitClass.melee && KiteAway.holdsMeleeGround(unit.totalHealth, unit.cooldownLeft)) return false
+    if (unit.unitClass.melee && MeleeKiteAway.holdsMeleeGround(unit.totalHealth, unit.cooldownLeft)) return false
     // Blades need no formation to yield (MeleeKiteAway.requiresFormation):
     // melee never holds dress slots, so the gate would only strand blades
     // on formation-less maps. Ranged hulls keep it - their kite is a
@@ -440,7 +438,7 @@ object KiteAwayBehavior extends PerGame {
    * ahead of the chase while still landing every cooldown cycle.
    */
   private def contactYield(unit: FriendlyUnitInfo, woundWant: Double): Double = {
-    val meleeContact = unit.matchups.threatsInPixels(KiteAway.steadyContactTiles * 32.0).exists(t =>
+    val meleeContact = unit.matchups.threatsInPixels(DragoonKiteAway.steadyContactTiles * 32.0).exists(t =>
       t.likelyStillThere && t.unitClass.melee)
     // Walk-back inside the cooldown, wound-independent: the paced cap
     // takes min() with the wound want, so a fresh hull paces zero and
@@ -511,7 +509,7 @@ object KiteAwayBehavior extends PerGame {
     val gunsNear = unit.matchups.threats.exists(t =>
       t.likelyStillThere && t.canAttack(unit) && ! t.unitClass.melee &&
       unit.pixelDistanceEdge(t) * Maff.inv32 <= KiteAway.chaseTiles)
-    val meleeContact = unit.matchups.threatsInPixels(KiteAway.steadyContactTiles * 32.0).exists(t => t.likelyStillThere && t.unitClass.melee)
+    val meleeContact = unit.matchups.threatsInPixels(DragoonKiteAway.steadyContactTiles * 32.0).exists(t => t.likelyStillThere && t.unitClass.melee)
     val offsetPixels = if (runFar) KiteHold.nearDeadOffsetTiles * 32.0
       else if (hasMeleeNearby) {
         val edged = edgedYield(unit, woundWant)

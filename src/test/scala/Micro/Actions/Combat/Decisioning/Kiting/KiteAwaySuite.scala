@@ -18,10 +18,6 @@ class KiteAwaySuite extends AnyFunSuite {
     assert(KiteAway.meleeCloseTiles == 2.6)
     assert(KiteAway.kiteCooldownFrames == 10)
     assert(KiteAway.kiteEdgeTiles == 0.7)
-    assert(KiteAway.steadyCooldownFrames == 15)
-    assert(KiteAway.steadyContactTiles == 2.7)
-    assert(KiteAway.zergShieldWound == 8)
-    assert(KiteAway.hideAwayCooldown == 6)
   }
 
   test("wound levels follow total HP boundaries") {    assert(KiteAway.isCriticallyWounded(25))
@@ -102,21 +98,7 @@ class KiteAwaySuite extends AnyFunSuite {
     assert( ! KiteAway.shouldKite(shieldWound = 80, meleeNearby = false))
   }
 
-  test("fresh, loaded and clear hulls hold their fire instead of kiting") {
-    assert(KiteAway.holdsFire(cooldownLeft = 0, hitPoints = 100, enemyClose = false))
-    assert(KiteAway.holdsFire(cooldownLeft = 15, hitPoints = 80, enemyClose = false))
-    assert( ! KiteAway.holdsFire(cooldownLeft = 16, hitPoints = 80, enemyClose = false))
-    assert( ! KiteAway.holdsFire(cooldownLeft = 0, hitPoints = 79, enemyClose = false))
-    assert( ! KiteAway.holdsFire(cooldownLeft = 0, hitPoints = 80, enemyClose = true))
-  }
 
-  test("cooling-but-healthy hulls hold their volleys in range") {
-    assert(KiteAway.holdsVolley(cooldownLeft = 20, totalHealth = 81))
-    assert(KiteAway.holdsVolley(cooldownLeft = 30, totalHealth = 100))
-    assert( ! KiteAway.holdsVolley(cooldownLeft = 19, totalHealth = 100))
-    assert( ! KiteAway.holdsVolley(cooldownLeft = 20, totalHealth = 80))
-    assert( ! KiteAway.holdsVolley(cooldownLeft = 0, totalHealth = 100))
-  }
 
   test("contact floor never drops below the paced step") {
     assert(KiteAway.contactYield(woundWantPixels = 0.0, pacedPixels = 96.0) == 96.0)
@@ -174,26 +156,7 @@ class KiteAwaySuite extends AnyFunSuite {
     assert( ! KiteAway.duelInReach(hasContact = false, hasHittable = false, seenNear = false))
   }
 
-  test("a cooling dragoon with blades on top always yields, loaded or fresh") {
-    assert(KiteAway.mustFleeContact(isDragoon = true, cooldownLeft = 15, meleeContact = true, totalHealth = 54))
-    assert(KiteAway.mustFleeContact(isDragoon = true, cooldownLeft = 30, meleeContact = true, totalHealth = 40))
-    assert( ! KiteAway.mustFleeContact(isDragoon = true, cooldownLeft = 15, meleeContact = true, totalHealth = 55))
-    assert( ! KiteAway.mustFleeContact(isDragoon = true, cooldownLeft = 15, meleeContact = true, totalHealth = 100))
-    assert( ! KiteAway.mustFleeContact(isDragoon = true, cooldownLeft = 14, meleeContact = true, totalHealth = 40))
-    assert( ! KiteAway.mustFleeContact(isDragoon = true, cooldownLeft = 15, meleeContact = false, totalHealth = 40))
-    assert( ! KiteAway.mustFleeContact(isDragoon = false, cooldownLeft = 15, meleeContact = true, totalHealth = 40))
-  }
 
-  test("healthy blades and loaded swings hold instead of kiting") {
-    assert(KiteAway.holdsMeleeGround(totalHealth = 61, cooldownLeft = 30))
-    assert(KiteAway.holdsMeleeGround(totalHealth = 100, cooldownLeft = 30))
-    assert(KiteAway.holdsMeleeGround(totalHealth = 40, cooldownLeft = 14))
-    assert(KiteAway.holdsMeleeGround(totalHealth = 40, cooldownLeft = 0))
-    assert(KiteAway.holdsMeleeGround(totalHealth = 20, cooldownLeft = 13))
-    assert( ! KiteAway.holdsMeleeGround(totalHealth = 60, cooldownLeft = 15))
-    assert( ! KiteAway.holdsMeleeGround(totalHealth = 60, cooldownLeft = 30))
-    assert( ! KiteAway.holdsMeleeGround(totalHealth = 40, cooldownLeft = 30))
-  }
 
   test("a held heading survives jitter but releases on turns and lapses") {
     assert( ! KiteAway.shouldRefreshHeading(lastFrame = 10, frame = 12))
@@ -225,13 +188,6 @@ class KiteAwaySuite extends AnyFunSuite {
     assert(KiteAway.escapeYield(stepPixels = 64.0, escapeTiles = 1.0) == 64.0)
   }
 
-  test("a cooling dragoon always hides from templars, cooldown six and up") {
-    assert(KiteAway.mustHideFromTemplar(isDragoon = true, cooldownLeft = 6, templarNear = true))
-    assert(KiteAway.mustHideFromTemplar(isDragoon = true, cooldownLeft = 30, templarNear = true))
-    assert( ! KiteAway.mustHideFromTemplar(isDragoon = true, cooldownLeft = 5, templarNear = true))
-    assert( ! KiteAway.mustHideFromTemplar(isDragoon = true, cooldownLeft = 30, templarNear = false))
-    assert( ! KiteAway.mustHideFromTemplar(isDragoon = false, cooldownLeft = 30, templarNear = true))
-  }
 
   test("pvp cooling allowance: 18+ frames of wait with pressure means kite") {
     assert(KiteAway.kitesWhileCooling(pvp = true, cooldownLeft = 18, enemyPressing = true))
