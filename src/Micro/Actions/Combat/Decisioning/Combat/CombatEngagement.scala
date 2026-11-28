@@ -354,6 +354,12 @@ private[Decisioning] object EngagePipeline {
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
+      // CoolingSlide stands down vs Zerg (owner order): the slide is
+      // kill-switched anyway, and the empty terminal claim only signs
+      // the name over an abstaining duel - in PvZ that label hid the
+      // real Abuse-Retreat dither for hundreds of frames. Decline
+      // outright so the chain shows who owns the frame instead.
+      if (With.enemies.exists(_.isZerg)) return UnitControl.Declined
       // Outlier rally (owner order): the march sent this hull home to
       // the pack - far ahead fighting alone while the pack's heart is
       // still clean. Brawl and Charge stood down above, so the terminal
