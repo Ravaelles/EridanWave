@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Decisioning
 
 import Lifecycle.With
+import Debugging.Probe
 import Mathematics.Points.{Pixel, Tile}
 import Micro.Agency.Commander
 import Micro.Targeting.SearchSpots
@@ -50,7 +51,9 @@ object SearchBehavior {
 
     pickSpot(unit) match {
       case None => false
-      case Some(pixel) =>
+      case Some((pixel, where)) =>
+        if ((With.frame + unit.id) % 96 == 0)
+          Debugging.Probe.note("Search", unit.id, s"$where at=${pixel.x},${pixel.y}")
         unit.agent.act("Search")
         unit.agent.toAttack = None
         unit.agent.toAttackSource = "search"
@@ -60,7 +63,7 @@ object SearchBehavior {
     }
   }
 
-  private def pickSpot(unit: FriendlyUnitInfo): Option[Pixel] = {
+  private def pickSpot(unit: FriendlyUnitInfo): Option[(Pixel, String)] = {
     val mates = unit.squad.map(_.units.filter(u => u.alive && u.unitClass.isWarrior)).getOrElse(Seq(unit))
     val ids = mates.map(_.id).toSeq
     if (ids.isEmpty) return None
@@ -68,7 +71,7 @@ object SearchBehavior {
     val spots = enemySpots()
     val ranked = SearchSpots.rank(spots, seenByUs(spots), With.frame)
     val assigned = SearchSpots.assign(ids, reachable(unit, ranked))
-    assigned.get(unit.id).map { case (tx, ty) => Tile(tx, ty).center }
+    assigned.get(unit.id).map { case (tx, ty) => (Tile(tx, ty).center, "foe") }
       .orElse(roamSpot(unit, ids))
   }
 
@@ -91,7 +94,7 @@ object SearchBehavior {
     else ranked.filter { case (tx, ty) => With.paths.groundPathExists(unit.tile, Tile(tx, ty)) }
 
   /** Roam fallback: stalest walkable ground, halves sweep different corners. */
-  private def roamSpot(unit: FriendlyUnitInfo, ids: Seq[Int]): Option[Pixel] = {
+  private def roamSpot(unit: FriendlyUnitInfo, ids: Seq[Int]): Option[(Pixel, String)] = {
     var samples = Vector.newBuilder[(Int, Int, Int)]
     var tx = 0
     while (tx < With.mapTileWidth) {
@@ -105,6 +108,6 @@ object SearchBehavior {
       tx += roamStrideTiles
     }
     val ranked = SearchSpots.roam(samples.result())
-    SearchSpots.assign(ids, ranked).get(unit.id).map { case (x, y) => Tile(x, y).center }
+    SearchSpots.assign(ids, ranked).get(unit.id).map { case (x, y) => (Tile(x, y).center, "roam") }
   }
 }
