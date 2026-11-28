@@ -23,4 +23,19 @@ class WorkerCombatSupportSuite extends AnyFunSuite {
     assert(WorkerCombatSupport.supportTiles == 10)
     assert(WorkerCombatSupport.supportPixels == 320.0)
   }
+
+  test("miners join a fight already at the blades, never a duel of their own") {
+    assert(WorkerCombatSupport.zealotAnchorTiles == 3.0)
+    assert(WorkerCombatSupport.anchoredFight(3.0))
+    assert(WorkerCombatSupport.anchoredFight(0.0))
+    assert( ! WorkerCombatSupport.anchoredFight(3.1))
+    assert( ! WorkerCombatSupport.anchoredFight(Double.PositiveInfinity))
+  }
+
+  test("miners never walk past the pack") {
+    assert(WorkerCombatSupport.holdsLine(30.0, 30.0))
+    assert(WorkerCombatSupport.holdsLine(5.0, 50.0))
+    assert( ! WorkerCombatSupport.holdsLine(50.1, 50.0))
+    assert( ! WorkerCombatSupport.holdsLine(Double.PositiveInfinity, 50.0))
+  }
 }
