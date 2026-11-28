@@ -601,6 +601,13 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
       claimed = Tactic.Squads.Decisions.SquadState.allows(unit, stage.name) && stage.shouldRun(unit, combat, advance).claimed
       i += 1
     }
+    // Terminal decline is a different verdict than a stage decline (owner
+    // order, code review): a stage decline passes to the next stage, a
+    // terminal decline passes the whole Combat action to whoever runs
+    // after it. Name it so the trace tells abstention apart from theft.
+    if ( ! claimed) {
+      Debugging.Probe.note("Duel", unit.id, s"terminal-declined advance=$advance tech=${combat.technique}")
+    }
   }
 
   // Formation resolution: break for the attack once no formation exists,
