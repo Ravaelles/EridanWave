@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Decisioning
 
 import Micro.Actions.Combat.Maneuvering.Retreat
+import Micro.Agency.Commander
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import ProxyBwapi.UnitInfo.UnitInfo
 import Utilities.UnitFilters.IsWarrior
@@ -14,6 +15,23 @@ import Utilities.UnitFilters.IsWarrior
 object AbuseBehavior {
 
   def run(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
+    // Loaded guns shoot first (owner order): a loaded hittable gun never
+    // walks - the poke below owns cooling feet, the volley owns loaded
+    // ones. Retreating hulls keep the fallback potshot. Without this the
+    // spacing retreat below fires never, and the won trade dies loading -
+    // the same volley-first the dead slide terminal used to own.
+    if (VolleyDiscipline.shouldVolley(
+      retreating = combat.shouldRetreat,
+      cooldownLeft = unit.cooldownLeft,
+      hasHittable = unit.matchups.targetsInRange.nonEmpty) &&
+      combat.target.exists(t => VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))) {
+      if (AttackIfReadyBehavior.run(unit, combat)) return true
+
+      Commander.hold(unit)
+
+      return true
+    }
+
     val minimumSpace = minimumSpaceFor(unit, combat)
     // Live threats only: a remembered ghost at a stale pixel must not
     // back an outranged hull off ground it owns.
