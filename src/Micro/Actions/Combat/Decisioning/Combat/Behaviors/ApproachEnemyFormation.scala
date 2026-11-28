@@ -6,7 +6,6 @@ import Micro.Actions.Combat.Decisioning.Formation.AdjustLine
 import Micro.Actions.Combat.Decisioning.Formation.OverwhelminglyStronger
 import Micro.Actions.Combat.Decisioning.Kiting.KiteProfiles
 import Micro.Agency.Commander
-import Micro.Agency.OrderIssuer
 import ProxyBwapi.Races.Terran
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Tactic.Squads.Decisions.SquadState
@@ -286,10 +285,9 @@ object ApproachEnemyFormation {
         }
         // Explicit hold, not the stationary skip: a standing hull keeps
         // whatever order it already holds (map attack-moves, stale
-        // marches), so the freeze must own the order outright.
-        Micro.Agency.CommanderCore.issueOrder(unit, OrderIssuer.FormationHold) {
-          if (unit.order != ProxyBwapi.Orders.HoldPosition) unit.bwapiUnit.holdPosition()
-        }
+        // marches), so the freeze must own the order outright - one
+        // hold through the door (MoveHold), never a bypass-then-hold
+        // double.
         Commander.hold(unit)
 
         true
