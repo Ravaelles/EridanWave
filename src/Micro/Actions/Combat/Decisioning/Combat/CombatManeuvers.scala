@@ -130,8 +130,9 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) {
       val nearestMeleeTiles = Maff.minBy(unit.matchups.threats.view.filter(t => t.likelyStillThere && t.unitClass.melee))(
         unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
       val profile = KiteProfiles.forUnit(unit)
+      val dragoon = KiteProfiles.asDragoon(profile)
       val atEdge = combat.target.exists(t => profile.holdsTheEdge( unit.pixelDistanceEdge(t) * Maff.inv32, unit.pixelRangeAgainst(t) * Maff.inv32))
-      if (VolleyDiscipline.shouldVolley(retreating = false, unit.cooldownLeft, unit.matchups.targetsInRange.nonEmpty) && profile.holdsShot( unit.totalHealth, nearestMeleeTiles) && profile.plantsFromEdge( unit.totalHealth, nearestMeleeTiles, atEdge) && ! dogfightingAir) {
+      if (VolleyDiscipline.shouldVolley(retreating = false, unit.cooldownLeft, unit.matchups.targetsInRange.nonEmpty) && dragoon.holdsShot( unit.totalHealth, nearestMeleeTiles) && dragoon.plantsFromEdge( unit.totalHealth, nearestMeleeTiles, atEdge) && ! dogfightingAir) {
         unit.agent.act("StandAndFire")
         Commander.hold(unit)
       }

@@ -28,31 +28,31 @@ object KiteEngine {
 
   // Loaded volleys.
 
-  def holdsForVolley(profile: KiteProfile, cooldownLeft: Int): Boolean =
+  def holdsForVolley(profile: DragoonDuel, cooldownLeft: Int): Boolean =
     cooldownLeft <= profile.loadedCooldownFrames
 
   def holdsTheEdge(profile: KiteProfile, distTiles: Double, rangeTiles: Double): Boolean =
     distTiles >= rangeTiles - profile.kiteEdgeTiles
 
-  def holdsFire(profile: KiteProfile, cooldownLeft: Int, hitPoints: Int, enemyClose: Boolean): Boolean =
+  def holdsFire(profile: DragoonDuel, cooldownLeft: Int, hitPoints: Int, enemyClose: Boolean): Boolean =
     cooldownLeft <= profile.contactCooldownFrames && hitPoints >= profile.sturdyHullHp && ! enemyClose
 
-  def holdsVolley(profile: KiteProfile, cooldownLeft: Int, totalHealth: Int): Boolean =
+  def holdsVolley(profile: DragoonDuel, cooldownLeft: Int, totalHealth: Int): Boolean =
     cooldownLeft >= profile.volleyHoldCooldown && totalHealth > profile.sturdyHullHp
 
   // Kite gates.
 
-  def shouldKite(profile: KiteProfile, shieldWound: Int, meleeNearby: Boolean): Boolean =
+  def shouldKite(profile: DragoonDuel, shieldWound: Int, meleeNearby: Boolean): Boolean =
     shieldWound > profile.freshShieldWound && meleeNearby
 
-  def kitesWhileCooling(profile: KiteProfile, pvp: Boolean, cooldownLeft: Int, enemyPressing: Boolean): Boolean =
+  def kitesWhileCooling(profile: DragoonDuel, pvp: Boolean, cooldownLeft: Int, enemyPressing: Boolean): Boolean =
     pvp && cooldownLeft >= profile.mildCooldown && enemyPressing
 
   def skipKiting(profile: KiteProfile, minerals: Int): Boolean =
     minerals >= profile.richBankMinerals
 
   def shouldRetreatRanged(
-    profile: KiteProfile,
+    profile: DragoonDuel,
     totalHealth: Int,
     cooldownLeft: Int,
     enemyInMargin: Boolean,
@@ -78,35 +78,35 @@ object KiteEngine {
   // Contact rules.
 
   /** Absolute contact rule: a cooling, bleeding dragoon with blades on top always yields. */
-  def mustFleeContact(profile: KiteProfile, cooldownLeft: Int, meleeContact: Boolean, totalHealth: Int): Boolean =
+  def mustFleeContact(profile: DragoonDuel, cooldownLeft: Int, meleeContact: Boolean, totalHealth: Int): Boolean =
     meleeContact && cooldownLeft >= profile.contactCooldownFrames && totalHealth < profile.contactHp
 
-  def mustHideFromTemplar(profile: KiteProfile, cooldownLeft: Int, templarNear: Boolean): Boolean =
+  def mustHideFromTemplar(profile: DragoonDuel, cooldownLeft: Int, templarNear: Boolean): Boolean =
     templarNear && cooldownLeft >= profile.imminentVolleyFrames
 
   // Near-dead and plant discipline.
 
-  def isNearDead(profile: KiteProfile, shieldPoints: Int, maxShields: Int): Boolean =
+  def isNearDead(profile: DragoonDuel, shieldPoints: Int, maxShields: Int): Boolean =
     maxShields > 0 && shieldPoints <= profile.nearDeadShields
 
   /** Any shield scratch: the line owns whole hulls, the duel owns marked ones. */
   def isWounded(shieldPoints: Int, maxShields: Int): Boolean =
     maxShields > 0 && shieldPoints < maxShields
 
-  def shouldPlant(profile: KiteProfile, cooldownLeft: Int, hasHittable: Boolean, shieldPoints: Int, maxShields: Int, hasMeleeNearby: Boolean): Boolean =
+  def shouldPlant(profile: DragoonDuel, cooldownLeft: Int, hasHittable: Boolean, shieldPoints: Int, maxShields: Int, hasMeleeNearby: Boolean): Boolean =
     hasHittable && ! hasMeleeNearby && ! isNearDead(profile, shieldPoints, maxShields) && isWounded(shieldPoints, maxShields) && cooldownLeft <= profile.imminentVolleyFrames
 
-  def shouldFleeNearDead(profile: KiteProfile, shieldPoints: Int, maxShields: Int, enemyInMargin: Boolean, hasMeleeNearby: Boolean): Boolean =
+  def shouldFleeNearDead(profile: DragoonDuel, shieldPoints: Int, maxShields: Int, enemyInMargin: Boolean, hasMeleeNearby: Boolean): Boolean =
     enemyInMargin && hasMeleeNearby && isNearDead(profile, shieldPoints, maxShields)
 
   /** Bleeding hulls hold their loaded volleys outside the floor. */
-  def holdsShot(profile: KiteProfile, totalHealth: Int, nearestMeleeTiles: Double): Boolean =
+  def holdsShot(profile: DragoonDuel, totalHealth: Int, nearestMeleeTiles: Double): Boolean =
     ! isSeriouslyWounded(profile, totalHealth) || nearestMeleeTiles >= profile.nearDeadTiles
 
-  def fleesFirst(profile: KiteProfile, totalHealth: Int, nearestMeleeTiles: Double): Boolean =
+  def fleesFirst(profile: DragoonDuel, totalHealth: Int, nearestMeleeTiles: Double): Boolean =
     isSeriouslyWounded(profile, totalHealth) && nearestMeleeTiles <= profile.chaseTiles
 
-  def plantsFromEdge(profile: KiteProfile, totalHealth: Int, nearestMeleeTiles: Double, atEdge: Boolean): Boolean =
+  def plantsFromEdge(profile: DragoonDuel, totalHealth: Int, nearestMeleeTiles: Double, atEdge: Boolean): Boolean =
     ! fleesFirst(profile, totalHealth, nearestMeleeTiles) || atEdge
 
   // Yield steps.
@@ -150,11 +150,11 @@ object KiteEngine {
 
   // Blade duel (melee specialists read the same engine).
 
-  def holdsMeleeGround(profile: KiteProfile, totalHealth: Int, cooldownLeft: Int): Boolean =
+  def holdsMeleeGround(profile: ZealotDuel, totalHealth: Int, cooldownLeft: Int): Boolean =
     totalHealth > profile.bladeHoldHp || cooldownLeft <= profile.bladeHoldCooldown
 
   def shouldRetreatMelee(
-    profile: KiteProfile,
+    profile: ZealotDuel,
     totalHp: Int,
     coolingDown: Boolean,
     hasSlowLingNearby: Boolean,
@@ -168,7 +168,7 @@ object KiteEngine {
         outnumberedByZealots ||
         (totalHp <= profile.woundHp && attackingMelee))
 
-  def holdsWhenCalm(profile: KiteProfile, framesSinceDamage: Int, totalHp: Int): Boolean =
+  def holdsWhenCalm(profile: ZealotDuel, framesSinceDamage: Int, totalHp: Int): Boolean =
     framesSinceDamage > profile.calmFrames && totalHp > profile.calmHp
 
   def standsWithWeakerPack(mateHpTotal: Int, mateCount: Int, myHp: Int): Boolean =

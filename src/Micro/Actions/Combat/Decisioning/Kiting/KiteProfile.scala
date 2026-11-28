@@ -6,11 +6,13 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 /**
  * Kite profile (owner order: one duel, one tuning surface): every number
- * the kite verdicts read, in one place. Base trait holds duel-neutral
- * defaults; specialist singletons override only what their duel changes,
- * so a new matchup is data, never a new branch. Shared verdicts live in
- * KiteEngine and take the profile as their first argument - the same
- * question never gets reimplemented per duel.
+ * the kite verdicts read, in one place. The base trait holds only what
+ * crosses duels - wound reading, shields, economy and shared geometry.
+ * Dragoon-only knobs live in DragoonDuel, blade-only knobs in
+ * ZealotDuel; specialists override per-duel values, never shared ones.
+ * Shared verdicts live in KiteEngine and take the narrowest profile
+ * that owns their knobs - the same question never gets reimplemented
+ * per duel.
  *
  * Duplicates the audit merged (same value, one knob now): the loaded
  * window (was kiteCooldownFrames + seriousCooldown), the contact hold
@@ -28,70 +30,73 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  */
 trait KiteProfile {
 
-  // Wound bars, in total HP (shields + hull).
+  // Wound reading, in total HP (shields + hull): how hurt the hull is,
+  // whatever duel it fights. Duel ladders keep their own bars below.
   var seriousWoundHp: Int = 65
   var criticalWoundHp: Int = 25
+
+  // Shield reading, in shield points: cross-unit, read by dragoons and
+  // by the steady-ground hold alike.
+  var freshShieldWound: Int = 14
+  var zergShieldWound: Int = 8
+
+  // Economy bar, in minerals.
+  var richBankMinerals: Int = 1000
+
+  // Shared geometry, in tiles: contact bands, chase and pack shape.
+  var enemyMarginTiles: Double = 1.8
+  var chaseTiles: Double = 7.0
+  var packBandTiles: Double = 6.0
+  var maxOffsetTiles: Double = 1.4
+  var kiteEdgeTiles: Double = 0.7
+  var steadyHoldFrames: Int = 8
+
+  def isSeriouslyWounded(totalHealth: Int): Boolean = KiteEngine.isSeriouslyWounded(this, totalHealth)
+  def isCriticallyWounded(totalHealth: Int): Boolean = KiteEngine.isCriticallyWounded(this, totalHealth)
+  def woundOffsetTiles(injury01: Double): Double = KiteEngine.woundOffsetTiles(this, injury01)
+  def skipKiting(minerals: Int): Boolean = KiteEngine.skipKiting(this, minerals)
+  def holdsTheEdge(distTiles: Double, rangeTiles: Double): Boolean = KiteEngine.holdsTheEdge(this, distTiles, rangeTiles)
+  def holdsForPack(isMelee: Boolean, hasPack: Boolean, nearestMateTiles: Double, nearestFoeTiles: Double): Boolean =
+    KiteEngine.holdsForPack(this, isMelee, hasPack, nearestMateTiles, nearestFoeTiles)
+  def shouldRefreshHeading(lastFrame: Int, frame: Int): Boolean = KiteEngine.shouldRefreshHeading(this, lastFrame, frame)
+  def exemptFromVolley(totalHealth: Int): Boolean = KiteEngine.exemptFromVolley(this, totalHealth)
+}
+
+/**
+ * Dragoon duel (owner order): every knob only dragoons read lives here -
+ * wound ladders, volley holds, contact flight, plant discipline and the
+ * near-dead step. Blades never consult this trait.
+ */
+trait DragoonDuel extends KiteProfile {
+
+  // Dragoon wound bars, in total HP.
   var kiteVsRangedHp: Int = 61
   var sturdyHullHp: Int = 80
   var contactHp: Int = 55
-  var bladeHoldHp: Int = 60
 
-  // Wound bars, in shield points.
-  var freshShieldWound: Int = 14
-  var zergShieldWound: Int = 8
-  var nearDeadShields: Int = 5
-
-  // Cooldown bars, in frames.
+  // Dragoon cooldown bars, in frames.
   var loadedCooldownFrames: Int = 10
   var criticalCooldown: Int = 4
   var mildCooldown: Int = 18
   var contactCooldownFrames: Int = 15
   var imminentVolleyFrames: Int = 6
   var volleyHoldCooldown: Int = 20
-  var bladeHoldCooldown: Int = 14
-  var calmFrames: Int = 40
-  var steadyHoldFrames: Int = 8
 
-  // Economy bar, in minerals.
-  var richBankMinerals: Int = 1000
-
-  // Radii, in tiles.
-  var enemyMarginTiles: Double = 1.8
+  // Dragoon radii, in tiles.
   var kiteContactTiles: Double = 2.6
   var holdContactTiles: Double = 2.7
   var contactRadiusTiles: Double = 2.0
-  var chaseTiles: Double = 7.0
-  var packBandTiles: Double = 6.0
   var nearDeadTiles: Double = 2.8
   var meleeEscapeTiles: Double = 1.0
-  var maxOffsetTiles: Double = 1.4
-  var kiteEdgeTiles: Double = 0.7
-  var packMateTiles: Double = 2.0
-  var packKiteTiles: Double = 1.0
 
-  // Blades only, in HP.
-  var woundHp: Int = 60
-  var calmHp: Int = 41
+  // Dragoon near-dead bar, in shield points.
+  var nearDeadShields: Int = 5
 
-  /**
-   * Kite verdicts, one duel at a time: the strategy interface every
-   * specialist shares. Defaults delegate to the shared KiteEngine
-   * kernels - a duel overrides only what it fights differently, never
-   * the whole ladder. Callers ask the profile, never the engine, for
-   * anything that reads a knob; knobless math stays KiteEngine-direct.
-   * Note: knobs stay plain vars on purpose (the tuner assigns them by
-   * name) - per-duel VALUE divergence happens by tuning the
-   * singleton, per-duel LOGIC divergence by overriding a verdict
-   * method below, never by overriding a var (Scala forbids it).
-   */
-  def isSeriouslyWounded(totalHealth: Int): Boolean = KiteEngine.isSeriouslyWounded(this, totalHealth)
-  def isCriticallyWounded(totalHealth: Int): Boolean = KiteEngine.isCriticallyWounded(this, totalHealth)
-  def woundOffsetTiles(injury01: Double): Double = KiteEngine.woundOffsetTiles(this, injury01)
   def holdsForVolley(cooldownLeft: Int): Boolean = KiteEngine.holdsForVolley(this, cooldownLeft)
-  def holdsTheEdge(distTiles: Double, rangeTiles: Double): Boolean = KiteEngine.holdsTheEdge(this, distTiles, rangeTiles)
   def shouldKite(shieldWound: Int, meleeNearby: Boolean): Boolean = KiteEngine.shouldKite(this, shieldWound, meleeNearby)
   def kitesWhileCooling(pvp: Boolean, cooldownLeft: Int, enemyPressing: Boolean): Boolean = KiteEngine.kitesWhileCooling(this, pvp, cooldownLeft, enemyPressing)
-  def skipKiting(minerals: Int): Boolean = KiteEngine.skipKiting(this, minerals)
+  def shouldRetreatRanged(totalHealth: Int, cooldownLeft: Int, enemyInMargin: Boolean, hasMeleeNearby: Boolean): Boolean =
+    KiteEngine.shouldRetreatRanged(this, totalHealth, cooldownLeft, enemyInMargin, hasMeleeNearby)
   def mustFleeContact(cooldownLeft: Int, meleeContact: Boolean, totalHealth: Int): Boolean = KiteEngine.mustFleeContact(this, cooldownLeft, meleeContact, totalHealth)
   def mustHideFromTemplar(cooldownLeft: Int, templarNear: Boolean): Boolean = KiteEngine.mustHideFromTemplar(this, cooldownLeft, templarNear)
   def holdsFire(cooldownLeft: Int, hitPoints: Int, enemyClose: Boolean): Boolean = KiteEngine.holdsFire(this, cooldownLeft, hitPoints, enemyClose)
@@ -104,16 +109,31 @@ trait KiteProfile {
   def holdsShot(totalHealth: Int, nearestMeleeTiles: Double): Boolean = KiteEngine.holdsShot(this, totalHealth, nearestMeleeTiles)
   def fleesFirst(totalHealth: Int, nearestMeleeTiles: Double): Boolean = KiteEngine.fleesFirst(this, totalHealth, nearestMeleeTiles)
   def plantsFromEdge(totalHealth: Int, nearestMeleeTiles: Double, atEdge: Boolean): Boolean = KiteEngine.plantsFromEdge(this, totalHealth, nearestMeleeTiles, atEdge)
-  def shouldRetreatRanged(totalHealth: Int, cooldownLeft: Int, enemyInMargin: Boolean, hasMeleeNearby: Boolean): Boolean =
-    KiteEngine.shouldRetreatRanged(this, totalHealth, cooldownLeft, enemyInMargin, hasMeleeNearby)
-  def exemptFromVolley(totalHealth: Int): Boolean = KiteEngine.exemptFromVolley(this, totalHealth)
+}
+
+/**
+ * Zealot duel (owner order): every knob only blades read lives here.
+ * Guns never consult this trait.
+ */
+trait ZealotDuel extends KiteProfile {
+
+  // Blade bars, in HP.
+  var bladeHoldHp: Int = 60
+  var woundHp: Int = 60
+
+  // Blade bars, in frames.
+  var bladeHoldCooldown: Int = 14
+  var calmFrames: Int = 40
+  var calmHp: Int = 41
+
+  // Blade radii, in tiles.
+  var packMateTiles: Double = 2.0
+  var packKiteTiles: Double = 1.0
+
+  def holdsMeleeGround(totalHealth: Int, cooldownLeft: Int): Boolean = KiteEngine.holdsMeleeGround(this, totalHealth, cooldownLeft)
   def shouldRetreatMelee(totalHp: Int, coolingDown: Boolean, hasSlowLingNearby: Boolean, hasSpeedlingNearby: Boolean, packIntact: Boolean, outnumberedByZealots: Boolean, attackingMelee: Boolean): Boolean =
     KiteEngine.shouldRetreatMelee(this, totalHp, coolingDown, hasSlowLingNearby, hasSpeedlingNearby, packIntact, outnumberedByZealots, attackingMelee)
-  def holdsMeleeGround(totalHealth: Int, cooldownLeft: Int): Boolean = KiteEngine.holdsMeleeGround(this, totalHealth, cooldownLeft)
   def holdsWhenCalm(framesSinceDamage: Int, totalHp: Int): Boolean = KiteEngine.holdsWhenCalm(this, framesSinceDamage, totalHp)
-  def holdsForPack(isMelee: Boolean, hasPack: Boolean, nearestMateTiles: Double, nearestFoeTiles: Double): Boolean =
-    KiteEngine.holdsForPack(this, isMelee, hasPack, nearestMateTiles, nearestFoeTiles)
-  def shouldRefreshHeading(lastFrame: Int, frame: Int): Boolean = KiteEngine.shouldRefreshHeading(this, lastFrame, frame)
 }
 
 /**
@@ -129,22 +149,22 @@ object KiteProfiles {
   case object Default extends KiteProfile
 
   /** Dragoon mirror: volley holds win even duels. */
-  case object DragoonVsDragoons extends KiteProfile
+  case object DragoonVsDragoons extends DragoonDuel
 
   /** Dragoon vs blades: contact rules dominate. */
-  case object DragoonVsZealots extends KiteProfile
+  case object DragoonVsZealots extends DragoonDuel
 
   /** Dragoon vs mixed packs: the middle ground. */
-  case object DragoonVsMixed extends KiteProfile
+  case object DragoonVsMixed extends DragoonDuel
 
   /** Dragoon vs the swarm: the classic ladder owns it. */
-  case object DragoonVsZerg extends KiteProfile
+  case object DragoonVsZerg extends DragoonDuel
 
   /** Blades vs Protoss: brawl, never kite like ranged. */
-  case object ZealotVsProtoss extends KiteProfile
+  case object ZealotVsProtoss extends ZealotDuel
 
   /** Blades vs the swarm: yield only to surrounding lings. */
-  case object ZealotVsZerg extends KiteProfile
+  case object ZealotVsZerg extends ZealotDuel
 
   /**
    * Duel picker (thin game seam): dragoons read their matchup, blades
@@ -168,5 +188,22 @@ object KiteProfiles {
       foes.exists(Protoss.Zealot),
       foes.exists(Protoss.Dragoon),
       foes.exists(_.unitClass.isZerg))
+  }
+
+  /**
+   * Typed downcasts (total functions): dragoon verdicts need a
+   * DragoonDuel, blade verdicts a ZealotDuel. Kinds agree by
+   * construction - the behavior only asks for its own kind - and the
+   * fallback carries identical values today, so it can never change
+   * behavior, only keep the types honest.
+   */
+  def asDragoon(profile: KiteProfile): DragoonDuel = profile match {
+    case d: DragoonDuel => d
+    case _              => DragoonVsMixed
+  }
+
+  def asZealot(profile: KiteProfile): ZealotDuel = profile match {
+    case z: ZealotDuel => z
+    case _             => ZealotVsProtoss
   }
 }

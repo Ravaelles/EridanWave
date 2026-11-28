@@ -5,40 +5,42 @@ import org.scalatest.funsuite.AnyFunSuite
 class KiteProfilesSuite extends AnyFunSuite {
 
   test("unified knobs read the same numbers the old objects pinned") {
-    val p = KiteProfiles.Default
-    assert(p.seriousWoundHp == 65)
-    assert(p.criticalWoundHp == 25)
-    assert(p.kiteVsRangedHp == 61)
-    assert(p.sturdyHullHp == 80)
-    assert(p.contactHp == 55)
-    assert(p.bladeHoldHp == 60)
-    assert(p.freshShieldWound == 14)
-    assert(p.zergShieldWound == 8)
-    assert(p.nearDeadShields == 5)
-    assert(p.loadedCooldownFrames == 10)
-    assert(p.criticalCooldown == 4)
-    assert(p.mildCooldown == 18)
-    assert(p.contactCooldownFrames == 15)
-    assert(p.imminentVolleyFrames == 6)
-    assert(p.volleyHoldCooldown == 20)
-    assert(p.bladeHoldCooldown == 14)
-    assert(p.calmFrames == 40)
-    assert(p.calmHp == 41)
-    assert(p.steadyHoldFrames == 8)
-    assert(p.richBankMinerals == 1000)
-    assert(p.enemyMarginTiles == 1.8)
-    assert(p.kiteContactTiles == 2.6)
-    assert(p.holdContactTiles == 2.7)
-    assert(p.contactRadiusTiles == 2.0)
-    assert(p.chaseTiles == 7.0)
-    assert(p.packBandTiles == 6.0)
-    assert(p.nearDeadTiles == 2.8)
-    assert(p.meleeEscapeTiles == 1.0)
-    assert(p.maxOffsetTiles == 1.4)
-    assert(p.kiteEdgeTiles == 0.7)
-    assert(p.packMateTiles == 2.0)
-    assert(p.packKiteTiles == 1.0)
-    assert(p.woundHp == 60)
+    val b = KiteProfiles.Default
+    assert(b.seriousWoundHp == 65)
+    assert(b.criticalWoundHp == 25)
+    assert(b.freshShieldWound == 14)
+    assert(b.zergShieldWound == 8)
+    assert(b.richBankMinerals == 1000)
+    assert(b.enemyMarginTiles == 1.8)
+    assert(b.chaseTiles == 7.0)
+    assert(b.packBandTiles == 6.0)
+    assert(b.maxOffsetTiles == 1.4)
+    assert(b.kiteEdgeTiles == 0.7)
+    assert(b.steadyHoldFrames == 8)
+    val d = KiteProfiles.DragoonVsDragoons
+    assert(d.kiteVsRangedHp == 61)
+    assert(d.sturdyHullHp == 80)
+    assert(d.contactHp == 55)
+    assert(d.loadedCooldownFrames == 10)
+    assert(d.criticalCooldown == 4)
+    assert(d.mildCooldown == 18)
+    assert(d.contactCooldownFrames == 15)
+    assert(d.imminentVolleyFrames == 6)
+    assert(d.volleyHoldCooldown == 20)
+    assert(d.holdContactTiles == 2.7)
+    assert(d.kiteContactTiles == 2.6)
+    assert(d.contactRadiusTiles == 2.0)
+    assert(d.nearDeadShields == 5)
+    assert(d.nearDeadTiles == 2.8)
+    assert(d.meleeEscapeTiles == 1.0)
+    val z = KiteProfiles.ZealotVsProtoss
+    assert(z.bladeHoldHp == 60)
+    assert(z.bladeHoldCooldown == 14)
+    assert(z.woundHp == 60)
+    assert(z.calmFrames == 40)
+    assert(z.calmHp == 41)
+    assert(z.packMateTiles == 2.0)
+    assert(z.packKiteTiles == 1.0)
   }
 
   test("specialists start identical, ready to diverge per matchup") {
@@ -64,12 +66,12 @@ class KiteProfilesSuite extends AnyFunSuite {
   }
 
   test("a specialist overrides one verdict without touching the ladder") {
-    val aggressive = new KiteProfile {
+    val aggressive = new DragoonDuel {
       override def holdsVolley(cooldownLeft: Int, totalHealth: Int): Boolean = cooldownLeft >= 10
     }
     assert(aggressive.holdsVolley(cooldownLeft = 15, totalHealth = 100))
-    assert( ! KiteProfiles.Default.holdsVolley(cooldownLeft = 15, totalHealth = 100))
+    assert( ! KiteProfiles.DragoonVsDragoons.holdsVolley(cooldownLeft = 15, totalHealth = 100))
     assert(aggressive.shouldRetreatRanged(totalHealth = 60, cooldownLeft = 11, enemyInMargin = true, hasMeleeNearby = false) ==
-      KiteProfiles.Default.shouldRetreatRanged(totalHealth = 60, cooldownLeft = 11, enemyInMargin = true, hasMeleeNearby = false))
+      KiteProfiles.DragoonVsDragoons.shouldRetreatRanged(totalHealth = 60, cooldownLeft = 11, enemyInMargin = true, hasMeleeNearby = false))
   }
 }

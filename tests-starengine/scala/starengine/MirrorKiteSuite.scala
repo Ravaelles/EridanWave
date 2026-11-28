@@ -18,11 +18,15 @@ class MirrorKiteSuite extends AnyFunSuite with StarEngineSuite {
 
   /** Shipped rule: kite while cooling with melee nearby, else chase. */
   private class KitePilot extends Pilot {
+    // Note: the zealot pilot kites off the ranged ladder here on purpose -
+    // the scenario pins kite geometry, not duel identity, and the numbers
+    // are identical across profiles until a matchup retunes one.
+    private val ladder = KiteProfiles.DragoonVsMixed
     override def direct(me: Body, world: World): Directive = {
       val foe = world.nearestFoeOf(me, world.foes, (_, _) => true)
-      val inMargin = foe.exists(f => me.dist(f) <= me.rangeAgainst(f) + KiteProfiles.ZealotVsProtoss.enemyMarginTiles * 32.0)
-      val meleeNear = foe.exists(f => f.kind == Protoss.Zealot && me.dist(f) <= me.rangeAgainst(f) + KiteProfiles.ZealotVsProtoss.enemyMarginTiles * 32.0)
-      if (foe.isDefined && KiteProfiles.ZealotVsProtoss.shouldRetreatRanged( me.hp.toInt, me.cooldownLeft, inMargin, meleeNear)) {
+      val inMargin = foe.exists(f => me.dist(f) <= me.rangeAgainst(f) + ladder.enemyMarginTiles * 32.0)
+      val meleeNear = foe.exists(f => f.kind == Protoss.Zealot && me.dist(f) <= me.rangeAgainst(f) + ladder.enemyMarginTiles * 32.0)
+      if (foe.isDefined && ladder.shouldRetreatRanged( me.hp.toInt, me.cooldownLeft, inMargin, meleeNear)) {
         val f = foe.get
         val dx = me.x - f.x
         val dy = me.y - f.y
