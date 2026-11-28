@@ -15,7 +15,6 @@ import Utilities.Time.Minutes
 
 object Bust extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
-  override def isContainer: Boolean = true
   
   // TODO:
   // jaj22: quick bunker test, range goon has at least a 33 pixel variation for where it stops on a straight line attack command.
