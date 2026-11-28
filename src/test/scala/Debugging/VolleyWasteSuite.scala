@@ -6,7 +6,7 @@ import org.scalatest.funsuite.AnyFunSuite
 /**
  * Wasted-volley ledger (kite discipline, owner direction: never yield
  * ground for free): frames where a warrior's gun is loaded and an enemy
- * stands inside gun range plus the two-tile band, yet the frame ends
+ * stands inside gun range plus the four-tile band, yet the frame ends
  * moving. The plant holds the last cooldown frames for the volley
  * instead of donating them; the ledger must fall while kills do not.
  * Counted per unit, reported once - the Motion audit and the Act chain
@@ -14,12 +14,12 @@ import org.scalatest.funsuite.AnyFunSuite
  */
 class VolleyWasteSuite extends AnyFunSuite {
 
-  test("bonus reach spans exactly two tiles past the gun") {
-    assert(VolleyWaste.bonusReachTiles == 2.0)
+  test("bonus reach spans exactly four tiles past the gun") {
+    assert(VolleyWaste.bonusReachTiles == 4.0)
     assert(VolleyWaste.inBonusReach(-10.0))
     assert(VolleyWaste.inBonusReach(0.0))
-    assert(VolleyWaste.inBonusReach(2.0 * 32.0))
-    assert( ! VolleyWaste.inBonusReach(2.0 * 32.0 + 1.0))
+    assert(VolleyWaste.inBonusReach(4.0 * 32.0))
+    assert( ! VolleyWaste.inBonusReach(4.0 * 32.0 + 1.0))
   }
 
   test("clean ledger reports the all-clear") {
@@ -80,6 +80,18 @@ class VolleyWasteSuite extends AnyFunSuite {
 
   test("unwarmed hulls never count") {
     assert( ! VolleyWaste.isForgone(cooldownLeft = 0, hasHittable = true, order = Orders.Move, isWarrior = false))
+  }
+
+  test("the summary names the totals beside the top offenders") {
+    VolleyWaste.reset()
+    VolleyWaste.bump(7, "Dragoon", cooldownLeft = 0, hasHittable = true, order = Orders.Move, isWarrior = true, frame = 100)
+    VolleyWaste.bump(7, "Dragoon", cooldownLeft = 0, hasHittable = true, order = Orders.Move, isWarrior = true, frame = 104)
+    VolleyWaste.bump(7, "Dragoon", cooldownLeft = 0, hasHittable = true, order = Orders.Move, isWarrior = true, frame = 105)
+    VolleyWaste.bump(9, "Zealot", cooldownLeft = 0, hasHittable = true, order = Orders.Move, isWarrior = true, frame = 104)
+    VolleyWaste.bump(9, "Zealot", cooldownLeft = 0, hasHittable = true, order = Orders.Move, isWarrior = true, frame = 107)
+    VolleyWaste.bump(9, "Zealot", cooldownLeft = 0, hasHittable = true, order = Orders.Move, isWarrior = true, frame = 108)
+    val report = VolleyWaste.summary()
+    assert(report.contains("2 hulls") && report.contains("2f total"), report)
   }
 
   test("bumps accumulate per unit and name the worst") {

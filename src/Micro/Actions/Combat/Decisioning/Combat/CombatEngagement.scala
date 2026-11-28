@@ -543,7 +543,7 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
         MotionMismatch.bumpDuel(unit.id, unit.unitClass.toString, With.frame)
       }
       // Wasted-volley ledger, end of frame: a loaded gun with an enemy
-      // inside gun range plus the two-tile band that ends the frame
+      // inside gun range plus the four-tile band that ends the frame
       // moving judges the kite - it must fall, kills must not. A loaded
       // gun standing still and silent past a full period with an enemy
       // in the same band judges the plant the same way. Read after the

@@ -35,7 +35,7 @@ object VolleyWaste extends PerGame {
 
   /**
    * Forgone-volley predicate (pure numbers and strings for the suite):
-   * a loaded gun with an enemy inside gun range plus the two-tile band
+   * a loaded gun with an enemy inside gun range plus the four-tile band
    * that ends the frame on a movement order. Attack orders shoot, holds
    * and stops auto-fire - only walking past the volley counts.
    */
@@ -46,7 +46,7 @@ object VolleyWaste extends PerGame {
   /**
    * Stuck-gun predicate (owner order: a ready gun with an enemy in the
    * bonus band that stands silent is a forgone volley too): loaded,
-   * enemy inside gun range plus two tiles, standing still, and silent
+   * enemy inside gun range plus four tiles, standing still, and silent
    * past a full period plus latency. Judged by gun events, never by
    * orders - a hold that auto-fires never counts, whatever it is
    * called.
@@ -54,15 +54,15 @@ object VolleyWaste extends PerGame {
   /**
    * Bonus reach, in tiles (owner order): an enemy this far past our gun
    * still counts for waste - a loaded gun walking or standing silent
-   * with a victim two steps out is a forgone volley, not maneuver.
+   * with a victim four steps out is a forgone volley, not maneuver.
    * Charge kept hulls moving just outside true range forever without
    * firing, and the ledger never saw them.
    */
-  val bonusReachTiles: Double = 2.0
+  val bonusReachTiles: Double = 4.0
 
   /**
    * In bonus reach (pure pixels for the suite): inside gun range plus
-   * the two-tile band. Negative means already hittable; past the band
+   * the four-tile band. Negative means already hittable; past the band
    * means a real walk, not a forgone volley.
    */
   def inBonusReach(pixelsToGetInRange: Double): Boolean =
@@ -119,14 +119,17 @@ object VolleyWaste extends PerGame {
     classById(unitId) = unitClass
   }
 
-  /** Top offenders for the end-of-game box, or the all-clear. */
+  /** Top offenders for the end-of-game box, plus the army totals behind
+    * them - three names never show a silent majority. Raw text: the
+    * batch rollup keeps the whole line. */
   def summary(maxRows: Int = 3): String = {
     if (wastedFrames.isEmpty) return "### Volley waste: none"
 
+    val total = wastedFrames.values.sum
     val top = wastedFrames.toSeq.sortBy(-_._2).take(maxRows)
       .map { case (id, frames) => s"${classById.getOrElse(id, "?")} #$id ${frames}f (move ${wastedMoveFrames.getOrElse(id, 0)}f, stuck ${wastedStuckFrames.getOrElse(id, 0)}f)" }
       .mkString(", ")
-    f"### Volley waste: $top"
+    f"### Volley waste: $top | ${wastedFrames.size} hulls, ${total}f total"
   }
 
   /** Worst single-unit total, for suites. */
