@@ -30,7 +30,7 @@ object DarkTemplarHuntBehavior {
     // Cooling guns walk, never chew (owner order): a dragoon that cannot
     // answer this cycle yields instead of standing into the blades - the
     // kite leg below owns the escape, the hunt resumes off cooldown.
-    if (Protoss.Dragoon(unit) && KiteEngine.mustHideFromTemplar(KiteProfiles.forUnit(unit), unit.cooldownLeft, templarNear = true)) return false
+    if (Protoss.Dragoon(unit) && KiteProfiles.forUnit(unit).mustHideFromTemplar(unit.cooldownLeft, templarNear = true)) return false
     if (unit.agent.toAttack.exists(t => Protoss.DarkTemplar(t) && unit.inRangeToAttack(t))) return false
 
     val main =

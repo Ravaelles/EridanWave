@@ -38,7 +38,7 @@ object KiteAwayBehavior extends PerGame {
     if (With.yolo.active) return false
     // A banked stock buys the trade: expendable units hold their DPS
     // instead of yielding ground while cooling down.
-    if (KiteEngine.skipKiting(profile, With.self.minerals)) return false
+    if (profile.skipKiting( With.self.minerals)) return false
     if ( ! unit.canMove) return false
     if (staticStandoff(unit, combat, profile)) return true
     if ( ! kitable(unit, profile)) return false
@@ -80,7 +80,7 @@ object KiteAwayBehavior extends PerGame {
     // templars pressing always yields - standing holds no volley an
     // unseen swing could land, and the chase prods below never outrun
     // blades they cannot see. Bypasses every gate below by construction.
-    if (Protoss.Dragoon(unit) && KiteEngine.mustHideFromTemplar(profile, 
+    if (Protoss.Dragoon(unit) && profile.mustHideFromTemplar( 
       unit.cooldownLeft,
       unit.matchups.threatsInPixels(profile.chaseTiles * 32.0).exists(t =>
         t.likelyStillThere && Protoss.DarkTemplar(t)))) {
@@ -91,7 +91,7 @@ object KiteAwayBehavior extends PerGame {
     // Absolute contact rule (owner order): a cooling dragoon with blades
     // on top always yields - bypasses every gate below by construction.
     // Loaded guns never reach it (their cooldown sits below the bar).
-    if (Protoss.Dragoon(unit) && KiteEngine.mustFleeContact(profile, 
+    if (Protoss.Dragoon(unit) && profile.mustFleeContact( 
       unit.cooldownLeft,
       unit.matchups.threatsInPixels(profile.contactRadiusTiles * 32.0).exists(t =>
         t.likelyStillThere && t.unitClass.melee),
@@ -142,13 +142,13 @@ object KiteAwayBehavior extends PerGame {
       unit.matchups.threats.view.filter(t => t.likelyStillThere && t.unitClass.melee))(
       t => unit.pixelDistanceEdge(t))
       .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
-    if (pvpRules && shielded && KiteEngine.holdsFire(profile, unit.cooldownLeft, unit.hitPoints, contactClose) && (gunsNear || ! meleeChase)) return false
+    if (pvpRules && shielded && profile.holdsFire( unit.cooldownLeft, unit.hitPoints, contactClose) && (gunsNear || ! meleeChase)) return false
     // Cooling-but-healthy hulls hold their volleys in range (owner
     // order): a long cooldown still to wait with enough hull to tank
     // it plants instead of yielding - the wait buys no ground worth
     // the walk-back. PvP-scoped like its fresh-loaded sibling; Zerg
     // keeps the classic ladder.
-    if (pvpRules && KiteEngine.holdsVolley(profile, unit.cooldownLeft, unit.totalHealth) && unit.matchups.targetsInRange.nonEmpty) return false
+    if (pvpRules && profile.holdsVolley( unit.cooldownLeft, unit.totalHealth) && unit.matchups.targetsInRange.nonEmpty) return false
     // Shared margin read (plant and gate agree by construction): live
     // threats only, turned-away melee dismissed. A blade pressing any
     // mate carves a planted hull, so the plant holds volleys against
@@ -168,10 +168,10 @@ object KiteAwayBehavior extends PerGame {
     // would buy. Near-dead hulls never plant - only yield. Without guns
     // nearby the plant needs the edge: standing in contact donates the
     // swing for a volley the next cycle fires from range for free.
-    val atEdge = KiteEngine.holdsTheEdge(profile, nearTiles, edgeTiles)
-    if (KiteEngine.shouldPlant(profile, unit.cooldownLeft, unit.matchups.targetsInRange.nonEmpty, unit.shieldPoints, unit.unitClass.maxShields, hasMeleeNearby) &&
-      KiteEngine.holdsShot(profile, unit.totalHealth, nearTiles) &&
-      KiteEngine.plantsFromEdge(profile, unit.totalHealth, nearTiles, atEdge) &&
+    val atEdge = profile.holdsTheEdge( nearTiles, edgeTiles)
+    if (profile.shouldPlant( unit.cooldownLeft, unit.matchups.targetsInRange.nonEmpty, unit.shieldPoints, unit.unitClass.maxShields, hasMeleeNearby) &&
+      profile.holdsShot( unit.totalHealth, nearTiles) &&
+      profile.plantsFromEdge( unit.totalHealth, nearTiles, atEdge) &&
       (gunsNear || atEdge)) {
       plantVolley(unit)
 
@@ -185,9 +185,9 @@ object KiteAwayBehavior extends PerGame {
     // Never into contact (owner order, 1DragWounded): a blade already
     // inside the floor carves the hull mid-volley. Answers through the
     // shared volley verdict, like every other leg.
-    if (KiteEngine.isNearDead(profile, unit.shieldPoints, unit.unitClass.maxShields) &&
-      KiteEngine.holdsShot(profile, unit.totalHealth, nearTiles) &&
-      KiteEngine.plantsFromEdge(profile, unit.totalHealth, nearTiles, KiteEngine.holdsTheEdge(profile, nearTiles, edgeTiles)) &&
+    if (profile.isNearDead( unit.shieldPoints, unit.unitClass.maxShields) &&
+      profile.holdsShot( unit.totalHealth, nearTiles) &&
+      profile.plantsFromEdge( unit.totalHealth, nearTiles, profile.holdsTheEdge( nearTiles, edgeTiles)) &&
       VolleyDiscipline.shouldVolley(retreating = false, unit.cooldownLeft, unit.matchups.targetsInRange.nonEmpty)) {
       plantVolley(unit)
 
@@ -213,7 +213,7 @@ object KiteAwayBehavior extends PerGame {
     val meleePressing = ! unit.unitClass.melee && (meleeNear || (! gunsNear && meleeChase))
     val zergFresh = zergRules && shielded && unit.shieldWound <= profile.zergShieldWound
     if ((pvpRules || zergRules) && ! zergFresh && meleePressing &&
-      ! KiteEngine.isNearDead(profile, unit.shieldPoints, unit.unitClass.maxShields)) {
+      ! profile.isNearDead( unit.shieldPoints, unit.unitClass.maxShields)) {
       // Loaded volleys plant - without guns nearby only at the edge: a
       // marginal plant donates the swing for a shot the next cycle fires
       // from range for free. The edge plant stands regardless: past the
@@ -223,8 +223,8 @@ object KiteAwayBehavior extends PerGame {
       // Holding through the cooldown lets the chaser walk into contact
       // for free, so the walk-back owns cooling frames and the edge owns
       // only the shot itself.
-      val edge = KiteEngine.holdsTheEdge(profile, nearTiles, edgeTiles)
-      val loadedVolley = KiteEngine.holdsForVolley(profile, unit.cooldownLeft)
+      val edge = profile.holdsTheEdge( nearTiles, edgeTiles)
+      val loadedVolley = profile.holdsForVolley( unit.cooldownLeft)
       // No outrunning the presser: a blade as fast or faster catches
       // every yield, so the walk donates the ground for nothing - plant
       // the loaded volley and trade instead. Slower blades are kited
@@ -240,7 +240,7 @@ object KiteAwayBehavior extends PerGame {
       val hasHittable = unit.matchups.targetsInRange.nonEmpty
       // Bleeding hulls hold their loaded volleys for the edge: without it
       // the volley costs contact, and contact kills a hull this hurt.
-      if (hasHittable && KiteEngine.holdsShot(profile, unit.totalHealth, nearTiles) && KiteEngine.plantsFromEdge(profile, unit.totalHealth, nearTiles, edge) && ((edge && (gunsNear || loadedVolley)) || (gunsNear && loadedVolley) ||
+      if (hasHittable && profile.holdsShot( unit.totalHealth, nearTiles) && profile.plantsFromEdge( unit.totalHealth, nearTiles, edge) && ((edge && (gunsNear || loadedVolley)) || (gunsNear && loadedVolley) ||
         (loadedVolley && KiteEngine.shouldTradeContact(unit.topSpeed, fastestBlade)))) {
         plantVolley(unit)
 
@@ -256,7 +256,7 @@ object KiteAwayBehavior extends PerGame {
     // Bleeding hulls never hold-to-shoot into blades (owner order,
     // 1DragWounded): the free shot is not free when the swing lands
     // first - they kite and let the edge plants take safe shots.
-    if (KiteEngine.holdsShot(profile, unit.totalHealth, nearTiles) && KiteEngine.plantsFromEdge(profile, unit.totalHealth, nearTiles, KiteEngine.holdsTheEdge(profile, nearTiles, edgeTiles)) && holdToShoot(unit, combat)) return true
+    if (profile.holdsShot( unit.totalHealth, nearTiles) && profile.plantsFromEdge( unit.totalHealth, nearTiles, profile.holdsTheEdge( nearTiles, edgeTiles)) && holdToShoot(unit, combat)) return true
     // Masonry never chases: kiting away from a building anchor donates
     // DPS and time for nothing, so a building anchor holds instead of
     // yielding. Hold-to-shoot above is untouched: a free shot at a
@@ -274,7 +274,7 @@ object KiteAwayBehavior extends PerGame {
     // a blade with hit points to trade stands and brawls; only
     // bleeding blades yield. A swing nearly over also holds - kiting
     // away from a loaded swing donates it for nothing.
-    if (unit.unitClass.melee && KiteEngine.holdsMeleeGround(profile, unit.totalHealth, unit.cooldownLeft)) return false
+    if (unit.unitClass.melee && profile.holdsMeleeGround( unit.totalHealth, unit.cooldownLeft)) return false
     // Blades need no formation to yield (KiteEngine.requiresFormation):
     // melee never holds dress slots, so the gate would only strand blades
     // on formation-less maps. Ranged hulls keep it - their kite is a
@@ -307,20 +307,20 @@ object KiteAwayBehavior extends PerGame {
     if (pvpRules && shielded) {
       val meleeClose = unit.matchups.threatsInPixels(profile.kiteContactTiles * 32.0).exists(t =>
         t.likelyStillThere && t.unitClass.melee)
-      if ( ! KiteEngine.shouldKite(profile, unit.shieldWound, meleeClose) && KiteEngine.holdsForVolley(profile, unit.cooldownLeft)) return false
+      if ( ! profile.shouldKite( unit.shieldWound, meleeClose) && profile.holdsForVolley( unit.cooldownLeft)) return false
     }
 
     // Near-dead hulls kite on melee contact alone: collapsed shields with
     // blades on top mean the next volley kills, so the wound ladder below
     // never gets to hold them for shots they never live to fire. Guns
     // alone cannot be outrun, so the hull holds its last volleys instead.
-    if (KiteEngine.shouldFleeNearDead(profile, unit.shieldPoints, unit.unitClass.maxShields, enemyInMargin, hasMeleeNearby)) return true
+    if (profile.shouldFleeNearDead( unit.shieldPoints, unit.unitClass.maxShields, enemyInMargin, hasMeleeNearby)) return true
     // PvP cooling allowance (owner order): 18+ frames of wait with the
     // enemy pressing means kite, wound or not. Loaded volleys, plants
     // and fresh shields decided above; this owns only cooling hulls
     // past them, never a loaded gun and never a fresh one.
-    if (KiteEngine.kitesWhileCooling(profile, pvpRules, unit.cooldownLeft, enemyInMargin)) return true
-    if ( ! KiteEngine.shouldRetreatRanged(profile, unit.totalHealth, unit.cooldownLeft, enemyInMargin, hasMeleeNearby)) return false
+    if (profile.kitesWhileCooling( pvpRules, unit.cooldownLeft, enemyInMargin)) return true
+    if ( ! profile.shouldRetreatRanged( unit.totalHealth, unit.cooldownLeft, enemyInMargin, hasMeleeNearby)) return false
 
     true
   }
@@ -354,7 +354,7 @@ object KiteAwayBehavior extends PerGame {
 
       // Calm healthy-enough blades hold: not hit in forty frames with
       // 41+ HP means no pressure worth yielding to - stand and swing.
-      if (KiteEngine.holdsWhenCalm(profile, With.framesSince(unit.lastFrameTakingDamage), unit.totalHealth)) return false
+      if (profile.holdsWhenCalm( With.framesSince(unit.lastFrameTakingDamage), unit.totalHealth)) return false
 
       // Pack-average hold: blades whose mates average less HP hold the
       // frame instead of kiting - the healthier hull stands while the
@@ -368,7 +368,7 @@ object KiteAwayBehavior extends PerGame {
     val mates = unit.matchups.allies.count(a =>
       a.alive && a.unitClass.isWarrior && a.pixelDistanceEdge(unit) <= marginPixels)
 
-    KiteEngine.shouldRetreatMelee(profile, 
+    profile.shouldRetreatMelee( 
       totalHp = unit.totalHealth,
       coolingDown = unit.cooldownLeft > 0,
       hasSlowLingNearby = liveMargin.exists(IsSlowling),
@@ -491,7 +491,7 @@ object KiteAwayBehavior extends PerGame {
     // the wound want understates the exit a dying hull needs.
     val woundWant = WoundMargin(0.0, profile.maxOffsetTiles).pixels(unit.woundPercent())
     val meleeNear = unit.matchups.threatsInPixels(profile.enemyMarginTiles * 32.0).exists(t => t.likelyStillThere && t.unitClass.melee)
-    val nearDeadFar = KiteEngine.isNearDead(profile, unit.shieldPoints, unit.unitClass.maxShields) && meleeNear
+    val nearDeadFar = profile.isNearDead( unit.shieldPoints, unit.unitClass.maxShields) && meleeNear
     // Flee-first (owner order, 1DragWounded): a bleeding hull with melee
     // inside the chase runs far instead of edging to zero - the edge cap
     // assumes a hull that can afford the trade, and a dying hull cannot.
@@ -503,7 +503,7 @@ object KiteAwayBehavior extends PerGame {
     // top speed - exactly where a dying hull needs it most. Same
     // exclusion as the mirror: guns keep their twitch, near-dead keeps
     // its far flight.
-    val fleeFirst = KiteEngine.fleesFirst(profile, unit.totalHealth, nearestMeleeTiles)
+    val fleeFirst = profile.fleesFirst( unit.totalHealth, nearestMeleeTiles)
     val runFar = nearDeadFar || fleeFirst
     // No guns nearby, blades on top: a loaded hull still steps out
     // instead of planting into the swing - the gap reopens and the next
@@ -543,7 +543,7 @@ object KiteAwayBehavior extends PerGame {
     val freshHeading = unit.pixel.radiansTo(committed)
     val steadied = steadyHeadings.get(unit.id) match {
       case Some((held, heldFrame)) if ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar &&
-        ! KiteEngine.shouldRefreshHeading(profile, heldFrame, With.frame) &&
+        ! profile.shouldRefreshHeading( heldFrame, With.frame) &&
         KiteEngine.holdsHeading(freshHeading, held, OrderContinue.headingConeRadians) =>
         unit.pixel.radiateRadians(held, profile.packBandTiles * 32.0).walkablePixel
       case _ =>
@@ -595,7 +595,7 @@ object KiteAwayBehavior extends PerGame {
    * distance while the pack stays in sharing range.
    */
   private def leashed(unit: FriendlyUnitInfo, foe: UnitInfo, away: Mathematics.Points.Pixel, profile: KiteProfile): Mathematics.Points.Pixel = {
-    if (KiteEngine.isNearDead(profile, unit.shieldPoints, unit.unitClass.maxShields)) return away
+    if (profile.isNearDead( unit.shieldPoints, unit.unitClass.maxShields)) return away
 
     Maff.minBy(unit.matchups.allies.view.filter(a =>
       a.alive && a.id != unit.id && a.unitClass.isWarrior))(unit.pixelDistanceEdge(_))

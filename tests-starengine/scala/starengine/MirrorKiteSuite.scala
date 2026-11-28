@@ -22,7 +22,7 @@ class MirrorKiteSuite extends AnyFunSuite with StarEngineSuite {
       val foe = world.nearestFoeOf(me, world.foes, (_, _) => true)
       val inMargin = foe.exists(f => me.dist(f) <= me.rangeAgainst(f) + KiteProfiles.ZealotVsProtoss.enemyMarginTiles * 32.0)
       val meleeNear = foe.exists(f => f.kind == Protoss.Zealot && me.dist(f) <= me.rangeAgainst(f) + KiteProfiles.ZealotVsProtoss.enemyMarginTiles * 32.0)
-      if (foe.isDefined && KiteEngine.shouldRetreatRanged(KiteProfiles.ZealotVsProtoss, me.hp.toInt, me.cooldownLeft, inMargin, meleeNear)) {
+      if (foe.isDefined && KiteProfiles.ZealotVsProtoss.shouldRetreatRanged( me.hp.toInt, me.cooldownLeft, inMargin, meleeNear)) {
         val f = foe.get
         val dx = me.x - f.x
         val dy = me.y - f.y
@@ -65,7 +65,7 @@ class MirrorKiteSuite extends AnyFunSuite with StarEngineSuite {
     override def direct(me: Body, world: World): Directive = {
       val framesSinceDamage =
         if (me.lastDamageFrame < 0) Int.MaxValue else world.frame - me.lastDamageFrame
-      if (KiteEngine.holdsWhenCalm(KiteProfiles.ZealotVsProtoss, framesSinceDamage, me.hp.toInt)) return Hold
+      if (KiteProfiles.ZealotVsProtoss.holdsWhenCalm( framesSinceDamage, me.hp.toInt)) return Hold
 
       val mates = world.ours.view.filter(o =>
         o.alive && o.kind == Protoss.Zealot && o != me && me.dist(o) <= KiteProfiles.ZealotVsProtoss.packMateTiles * 32.0)
@@ -79,7 +79,7 @@ class MirrorKiteSuite extends AnyFunSuite with StarEngineSuite {
         o.alive && o != me && me.dist(o) <= liveMargin)
       val packIntact = mates.exists(m => me.dist(m) <= KiteProfiles.ZealotVsProtoss.packKiteTiles * 32.0)
       val attackingMelee = foe.exists(f => f.kind == Protoss.Zealot && me.dist(f) <= liveMargin)
-      if (foe.isDefined && KiteEngine.shouldRetreatMelee(KiteProfiles.ZealotVsProtoss, 
+      if (foe.isDefined && KiteProfiles.ZealotVsProtoss.shouldRetreatMelee( 
         totalHp = me.hp.toInt,
         coolingDown = me.cooldownLeft > 0,
         hasSlowLingNearby = false,

@@ -33,8 +33,8 @@ class DragoonZealotKiteSuite extends AnyFunSuite with StarEngineSuite {
       // Plant rules (production order): the edge plants a loaded volley,
       // anywhere else a loaded gun with no guns around kites first and
       // shoots from the edge instead of trading contact.
-      val edge = KiteEngine.holdsTheEdge(KiteProfiles.DragoonVsZealots, distTiles, rangeTiles)
-      val loaded = KiteEngine.holdsForVolley(KiteProfiles.DragoonVsZealots, me.cooldownLeft)
+      val edge = KiteProfiles.DragoonVsZealots.holdsTheEdge( distTiles, rangeTiles)
+      val loaded = KiteProfiles.DragoonVsZealots.holdsForVolley( me.cooldownLeft)
       if ((edge && (gunsNear || loaded)) || (gunsNear && loaded)) {
         plants += 1
 

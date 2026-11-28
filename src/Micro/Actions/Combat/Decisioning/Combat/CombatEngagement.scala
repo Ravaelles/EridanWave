@@ -315,7 +315,7 @@ private[Decisioning] object EngagePipeline {
             o.id != unit.id && o.alive && o.unitClass.isWarrior &&
               (o.matchups.engagedUpon ||
                 o.pixelDistanceCenter(t.pixel) <= profile.chaseTiles * 32.0))).getOrElse(0)))
-      val outer = (combat.distances.readyToApproachTarget || noVolley || KiteEngine.exemptFromVolley(profile, unit.totalHealth) || combat.shouldChase || KiteEngine.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)) && bladeArrival && ! outlier && ! forced && ! screened && tradeWorth
+      val outer = (combat.distances.readyToApproachTarget || noVolley || profile.exemptFromVolley( unit.totalHealth) || combat.shouldChase || KiteEngine.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)) && bladeArrival && ! outlier && ! forced && ! screened && tradeWorth
       if ( ! outer) UnitControl.Declined
       else {
         // Tanks are never closed: the hold stands off siege and unsieged

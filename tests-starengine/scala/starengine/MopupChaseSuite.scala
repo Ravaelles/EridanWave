@@ -51,7 +51,7 @@ class MopupChaseSuite extends AnyFunSuite with StarEngineSuite {
       val foe = world.nearestFoeOf(me, foesOf(me, world), (_, _) => true)
       val inMargin = foe.exists(f => me.dist(f) <= me.rangeAgainst(f) + KiteProfiles.DragoonVsZerg.enemyMarginTiles * 32.0)
       val meleeNear = false
-      if (foe.isDefined && KiteEngine.shouldRetreatRanged(KiteProfiles.DragoonVsZerg, me.hp.toInt, me.cooldownLeft, inMargin, meleeNear)) {
+      if (foe.isDefined && KiteProfiles.DragoonVsZerg.shouldRetreatRanged( me.hp.toInt, me.cooldownLeft, inMargin, meleeNear)) {
         val f = foe.get
         val dx = me.x - f.x
         val dy = me.y - f.y

@@ -72,6 +72,48 @@ trait KiteProfile {
   // Blades only, in HP.
   var woundHp: Int = 60
   var calmHp: Int = 41
+
+  /**
+   * Kite verdicts, one duel at a time: the strategy interface every
+   * specialist shares. Defaults delegate to the shared KiteEngine
+   * kernels - a duel overrides only what it fights differently, never
+   * the whole ladder. Callers ask the profile, never the engine, for
+   * anything that reads a knob; knobless math stays KiteEngine-direct.
+   * Note: knobs stay plain vars on purpose (the tuner assigns them by
+   * name) - per-duel VALUE divergence happens by tuning the
+   * singleton, per-duel LOGIC divergence by overriding a verdict
+   * method below, never by overriding a var (Scala forbids it).
+   */
+  def isSeriouslyWounded(totalHealth: Int): Boolean = KiteEngine.isSeriouslyWounded(this, totalHealth)
+  def isCriticallyWounded(totalHealth: Int): Boolean = KiteEngine.isCriticallyWounded(this, totalHealth)
+  def woundOffsetTiles(injury01: Double): Double = KiteEngine.woundOffsetTiles(this, injury01)
+  def holdsForVolley(cooldownLeft: Int): Boolean = KiteEngine.holdsForVolley(this, cooldownLeft)
+  def holdsTheEdge(distTiles: Double, rangeTiles: Double): Boolean = KiteEngine.holdsTheEdge(this, distTiles, rangeTiles)
+  def shouldKite(shieldWound: Int, meleeNearby: Boolean): Boolean = KiteEngine.shouldKite(this, shieldWound, meleeNearby)
+  def kitesWhileCooling(pvp: Boolean, cooldownLeft: Int, enemyPressing: Boolean): Boolean = KiteEngine.kitesWhileCooling(this, pvp, cooldownLeft, enemyPressing)
+  def skipKiting(minerals: Int): Boolean = KiteEngine.skipKiting(this, minerals)
+  def mustFleeContact(cooldownLeft: Int, meleeContact: Boolean, totalHealth: Int): Boolean = KiteEngine.mustFleeContact(this, cooldownLeft, meleeContact, totalHealth)
+  def mustHideFromTemplar(cooldownLeft: Int, templarNear: Boolean): Boolean = KiteEngine.mustHideFromTemplar(this, cooldownLeft, templarNear)
+  def holdsFire(cooldownLeft: Int, hitPoints: Int, enemyClose: Boolean): Boolean = KiteEngine.holdsFire(this, cooldownLeft, hitPoints, enemyClose)
+  def holdsVolley(cooldownLeft: Int, totalHealth: Int): Boolean = KiteEngine.holdsVolley(this, cooldownLeft, totalHealth)
+  def isNearDead(shieldPoints: Int, maxShields: Int): Boolean = KiteEngine.isNearDead(this, shieldPoints, maxShields)
+  def shouldPlant(cooldownLeft: Int, hasHittable: Boolean, shieldPoints: Int, maxShields: Int, hasMeleeNearby: Boolean): Boolean =
+    KiteEngine.shouldPlant(this, cooldownLeft, hasHittable, shieldPoints, maxShields, hasMeleeNearby)
+  def shouldFleeNearDead(shieldPoints: Int, maxShields: Int, enemyInMargin: Boolean, hasMeleeNearby: Boolean): Boolean =
+    KiteEngine.shouldFleeNearDead(this, shieldPoints, maxShields, enemyInMargin, hasMeleeNearby)
+  def holdsShot(totalHealth: Int, nearestMeleeTiles: Double): Boolean = KiteEngine.holdsShot(this, totalHealth, nearestMeleeTiles)
+  def fleesFirst(totalHealth: Int, nearestMeleeTiles: Double): Boolean = KiteEngine.fleesFirst(this, totalHealth, nearestMeleeTiles)
+  def plantsFromEdge(totalHealth: Int, nearestMeleeTiles: Double, atEdge: Boolean): Boolean = KiteEngine.plantsFromEdge(this, totalHealth, nearestMeleeTiles, atEdge)
+  def shouldRetreatRanged(totalHealth: Int, cooldownLeft: Int, enemyInMargin: Boolean, hasMeleeNearby: Boolean): Boolean =
+    KiteEngine.shouldRetreatRanged(this, totalHealth, cooldownLeft, enemyInMargin, hasMeleeNearby)
+  def exemptFromVolley(totalHealth: Int): Boolean = KiteEngine.exemptFromVolley(this, totalHealth)
+  def shouldRetreatMelee(totalHp: Int, coolingDown: Boolean, hasSlowLingNearby: Boolean, hasSpeedlingNearby: Boolean, packIntact: Boolean, outnumberedByZealots: Boolean, attackingMelee: Boolean): Boolean =
+    KiteEngine.shouldRetreatMelee(this, totalHp, coolingDown, hasSlowLingNearby, hasSpeedlingNearby, packIntact, outnumberedByZealots, attackingMelee)
+  def holdsMeleeGround(totalHealth: Int, cooldownLeft: Int): Boolean = KiteEngine.holdsMeleeGround(this, totalHealth, cooldownLeft)
+  def holdsWhenCalm(framesSinceDamage: Int, totalHp: Int): Boolean = KiteEngine.holdsWhenCalm(this, framesSinceDamage, totalHp)
+  def holdsForPack(isMelee: Boolean, hasPack: Boolean, nearestMateTiles: Double, nearestFoeTiles: Double): Boolean =
+    KiteEngine.holdsForPack(this, isMelee, hasPack, nearestMateTiles, nearestFoeTiles)
+  def shouldRefreshHeading(lastFrame: Int, frame: Int): Boolean = KiteEngine.shouldRefreshHeading(this, lastFrame, frame)
 }
 
 /**

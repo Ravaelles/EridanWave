@@ -27,7 +27,7 @@ class WoundedDuelSuite extends AnyFunSuite with StarEngineSuite {
       val foe = world.nearestFoeOf(me, foesOf(me, world), (_, _) => true)
       val inMargin = foe.exists(f => me.dist(f) <= me.rangeAgainst(f) + KiteProfiles.DragoonVsDragoons.enemyMarginTiles * 32.0)
       val meleeNear = foe.exists(f => f.kind == Protoss.Zealot && me.dist(f) <= me.rangeAgainst(f) + KiteProfiles.DragoonVsDragoons.enemyMarginTiles * 32.0)
-      if (foe.isDefined && KiteEngine.shouldRetreatRanged(KiteProfiles.DragoonVsDragoons, me.hp.toInt, me.cooldownLeft, inMargin, meleeNear)) {
+      if (foe.isDefined && KiteProfiles.DragoonVsDragoons.shouldRetreatRanged( me.hp.toInt, me.cooldownLeft, inMargin, meleeNear)) {
         val f = foe.get
         val dx = me.x - f.x
         val dy = me.y - f.y
@@ -56,8 +56,8 @@ class WoundedDuelSuite extends AnyFunSuite with StarEngineSuite {
       val foe = world.nearestFoeOf(me, foesOf(me, world), (_, _) => true)
       val f = foe.getOrElse(return Hold)
       val distTiles = me.dist(f) / 32.0
-      if (KiteEngine.fleesFirst(KiteProfiles.DragoonVsDragoons, me.hp.toInt, distTiles)) {
-        if (me.cooldownLeft <= 0 && me.dist(f) <= me.rangeAgainst(f) && KiteEngine.holdsShot(KiteProfiles.DragoonVsDragoons, me.hp.toInt, distTiles)) Chase(f)
+      if (KiteProfiles.DragoonVsDragoons.fleesFirst( me.hp.toInt, distTiles)) {
+        if (me.cooldownLeft <= 0 && me.dist(f) <= me.rangeAgainst(f) && KiteProfiles.DragoonVsDragoons.holdsShot( me.hp.toInt, distTiles)) Chase(f)
         else {
           val dx = me.x - f.x
           val dy = me.y - f.y
@@ -85,10 +85,10 @@ class WoundedDuelSuite extends AnyFunSuite with StarEngineSuite {
       val meleeNear = f.kind == Protoss.Zealot && me.dist(f) <= me.rangeAgainst(f) + KiteProfiles.DragoonVsDragoons.enemyMarginTiles * 32.0
       // Wounded 40/80: the plant exercises (whole hulls belong to the
       // line, the engine has no shields to scratch).
-      if (KiteEngine.shouldPlant(KiteProfiles.DragoonVsDragoons, me.cooldownLeft, hittableNow, shieldPoints = 40, maxShields = 80, hasMeleeNearby = meleeNear)) return Hold
+      if (KiteProfiles.DragoonVsDragoons.shouldPlant( me.cooldownLeft, hittableNow, shieldPoints = 40, maxShields = 80, hasMeleeNearby = meleeNear)) return Hold
 
       val inMargin = me.dist(f) <= me.rangeAgainst(f) + KiteProfiles.DragoonVsDragoons.enemyMarginTiles * 32.0
-      if (KiteEngine.shouldRetreatRanged(KiteProfiles.DragoonVsDragoons, me.hp.toInt, me.cooldownLeft, inMargin, meleeNear)) {
+      if (KiteProfiles.DragoonVsDragoons.shouldRetreatRanged( me.hp.toInt, me.cooldownLeft, inMargin, meleeNear)) {
         val dx = me.x - f.x
         val dy = me.y - f.y
         val d = Math.sqrt(dx * dx + dy * dy)
@@ -120,11 +120,11 @@ class WoundedDuelSuite extends AnyFunSuite with StarEngineSuite {
       val foe = world.nearestFoeOf(me, foesOf(me, world), (_, _) => true)
       val f = foe.getOrElse(return Hold)
       val contactClose = me.dist(f) <= KiteProfiles.DragoonVsDragoons.holdContactTiles * 32.0
-      if (KiteEngine.holdsFire(KiteProfiles.DragoonVsDragoons, me.cooldownLeft, me.hp.toInt, contactClose)) return Hold
+      if (KiteProfiles.DragoonVsDragoons.holdsFire( me.cooldownLeft, me.hp.toInt, contactClose)) return Hold
 
       val hittableNow = me.dist(f) <= me.rangeAgainst(f)
       val meleeNear = f.kind == Protoss.Zealot && me.dist(f) <= me.rangeAgainst(f) + KiteProfiles.DragoonVsDragoons.enemyMarginTiles * 32.0
-      if (KiteEngine.shouldPlant(KiteProfiles.DragoonVsDragoons, me.cooldownLeft, hittableNow, shieldPoints = 80, maxShields = 80, hasMeleeNearby = meleeNear)) return Hold
+      if (KiteProfiles.DragoonVsDragoons.shouldPlant( me.cooldownLeft, hittableNow, shieldPoints = 80, maxShields = 80, hasMeleeNearby = meleeNear)) return Hold
 
       val meleeContact = f.kind == Protoss.Zealot && contactClose
       if (me.cooldownLeft > 2 && meleeContact) return kiteFrom(me, f)
@@ -132,7 +132,7 @@ class WoundedDuelSuite extends AnyFunSuite with StarEngineSuite {
       if (hittableNow) return Chase(f)
 
       val meleeClose = f.kind == Protoss.Zealot && me.dist(f) <= KiteProfiles.DragoonVsDragoons.kiteContactTiles * 32.0
-      if ( ! KiteEngine.shouldKite(KiteProfiles.DragoonVsDragoons, 0, meleeClose)) return Chase(f)
+      if ( ! KiteProfiles.DragoonVsDragoons.shouldKite( 0, meleeClose)) return Chase(f)
 
       Chase(f)
     }

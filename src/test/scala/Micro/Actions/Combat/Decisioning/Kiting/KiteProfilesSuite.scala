@@ -62,4 +62,14 @@ class KiteProfilesSuite extends AnyFunSuite {
     assert(KiteProfiles.forDuel(isDragoon = false, foeZealots = true, foeDragoons = false, foeZerg = false) == KiteProfiles.ZealotVsProtoss)
     assert(KiteProfiles.forDuel(isDragoon = false, foeZealots = false, foeDragoons = false, foeZerg = false) == KiteProfiles.ZealotVsProtoss)
   }
+
+  test("a specialist overrides one verdict without touching the ladder") {
+    val aggressive = new KiteProfile {
+      override def holdsVolley(cooldownLeft: Int, totalHealth: Int): Boolean = cooldownLeft >= 10
+    }
+    assert(aggressive.holdsVolley(cooldownLeft = 15, totalHealth = 100))
+    assert( ! KiteProfiles.Default.holdsVolley(cooldownLeft = 15, totalHealth = 100))
+    assert(aggressive.shouldRetreatRanged(totalHealth = 60, cooldownLeft = 11, enemyInMargin = true, hasMeleeNearby = false) ==
+      KiteProfiles.Default.shouldRetreatRanged(totalHealth = 60, cooldownLeft = 11, enemyInMargin = true, hasMeleeNearby = false))
+  }
 }

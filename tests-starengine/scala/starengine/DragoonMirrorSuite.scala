@@ -94,15 +94,15 @@ class DragoonMirrorSuite extends AnyFunSuite with StarEngineSuite {
     override def direct(me: Body, world: World): Directive = {
       val foe = world.nearestFoeOf(me, world.foes, (_, _) => true)
       val contactClose = foe.exists(f => me.dist(f) <= KiteProfiles.DragoonVsDragoons.holdContactTiles * 32.0)
-      if (KiteEngine.holdsFire(KiteProfiles.DragoonVsDragoons, me.cooldownLeft, me.hp.toInt, contactClose)) return Hold
+      if (KiteProfiles.DragoonVsDragoons.holdsFire( me.cooldownLeft, me.hp.toInt, contactClose)) return Hold
 
       val hittableNow = foe.exists(f => me.dist(f) <= me.rangeAgainst(f))
       val meleeNear = foe.exists(f => f.kind.melee && me.dist(f) <= KiteProfiles.DragoonVsDragoons.enemyMarginTiles * 32.0)
       val shieldPoints = if (me.hp >= me.maxHp) 80 else 60
-      if (KiteEngine.shouldPlant(KiteProfiles.DragoonVsDragoons, me.cooldownLeft, hittableNow, shieldPoints, maxShields = 80, meleeNear)) return Hold
+      if (KiteProfiles.DragoonVsDragoons.shouldPlant( me.cooldownLeft, hittableNow, shieldPoints, maxShields = 80, meleeNear)) return Hold
 
       val inMargin = foe.exists(f => me.dist(f) <= me.rangeAgainst(f) + KiteProfiles.DragoonVsDragoons.enemyMarginTiles * 32.0)
-      if (KiteEngine.shouldRetreatRanged(KiteProfiles.DragoonVsDragoons, me.hp.toInt, me.cooldownLeft, inMargin, meleeNear)) {
+      if (KiteProfiles.DragoonVsDragoons.shouldRetreatRanged( me.hp.toInt, me.cooldownLeft, inMargin, meleeNear)) {
         val f = foe.get
         val dx = me.x - f.x
         val dy = me.y - f.y

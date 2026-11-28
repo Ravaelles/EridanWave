@@ -58,8 +58,8 @@ object CoolingSlideBehavior {
     val nearestMeleeTiles = Maff.minBy(unit.matchups.threats.view.filter(t => t.likelyStillThere && t.unitClass.melee))(
       unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     val profile = KiteProfiles.forUnit(unit)
-    val atEdge = combat.target.exists(t => KiteEngine.holdsTheEdge(profile, unit.pixelDistanceEdge(t) * Maff.inv32, unit.pixelRangeAgainst(t) * Maff.inv32))
-    if (shouldVolley(retreating = combat.shouldRetreat, cooldownLeft = unit.cooldownLeft, hasHittable = unit.matchups.targetsInRange.nonEmpty) && KiteEngine.holdsShot(profile, unit.totalHealth, nearestMeleeTiles) && KiteEngine.plantsFromEdge(profile, unit.totalHealth, nearestMeleeTiles, atEdge) &&
+    val atEdge = combat.target.exists(t => profile.holdsTheEdge( unit.pixelDistanceEdge(t) * Maff.inv32, unit.pixelRangeAgainst(t) * Maff.inv32))
+    if (shouldVolley(retreating = combat.shouldRetreat, cooldownLeft = unit.cooldownLeft, hasHittable = unit.matchups.targetsInRange.nonEmpty) && profile.holdsShot( unit.totalHealth, nearestMeleeTiles) && profile.plantsFromEdge( unit.totalHealth, nearestMeleeTiles, atEdge) &&
       combat.target.exists(t => VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))) {
       if (AttackIfReadyBehavior.run(unit, combat)) return true
       // Loaded and hittable but not yet aimed: hold the volley instead
@@ -99,7 +99,7 @@ object CoolingSlideBehavior {
     // legs.
     val closing = ! combat.shouldRetreat && unit.cooldownLeft <= 0 &&
       unit.matchups.targetsInRange.isEmpty &&
-      KiteEngine.holdsShot(profile, unit.totalHealth, nearestMeleeTiles) &&
+      profile.holdsShot( unit.totalHealth, nearestMeleeTiles) &&
       combat.target.exists(t => t.likelyStillThere && t.visible &&
         unit.pixelDistanceCenter(t.pixel) <= profile.chaseTiles * 32.0)
     val pull = if (closing) Potential.towards(unit, combat.target.get.pixel) * 1.5 else Potential.towardsTarget(unit)

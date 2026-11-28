@@ -9,17 +9,17 @@ import org.scalatest.funsuite.AnyFunSuite
  */
 class KiteEngineSuite extends AnyFunSuite {
 
-  test("wound levels follow total HP boundaries") {    assert(KiteEngine.isCriticallyWounded(KiteProfiles.Default, 25))
-    assert( ! KiteEngine.isCriticallyWounded(KiteProfiles.Default, 26))
-    assert(KiteEngine.isSeriouslyWounded(KiteProfiles.Default, 65))
-    assert(KiteEngine.isSeriouslyWounded(KiteProfiles.Default, 25))
-    assert( ! KiteEngine.isSeriouslyWounded(KiteProfiles.Default, 66))
+  test("wound levels follow total HP boundaries") {    assert(KiteProfiles.Default.isCriticallyWounded( 25))
+    assert( ! KiteProfiles.Default.isCriticallyWounded( 26))
+    assert(KiteProfiles.Default.isSeriouslyWounded( 65))
+    assert(KiteProfiles.Default.isSeriouslyWounded( 25))
+    assert( ! KiteProfiles.Default.isSeriouslyWounded( 66))
   }
 
   test("offset grows linearly with injury up to the maximum") {
-    assert(KiteEngine.woundOffsetTiles(KiteProfiles.Default, 0.0) == 0.0)
-    assert(KiteEngine.woundOffsetTiles(KiteProfiles.Default, 0.5) == KiteProfiles.Default.maxOffsetTiles / 2)
-    assert(KiteEngine.woundOffsetTiles(KiteProfiles.Default, 1.0) == KiteProfiles.Default.maxOffsetTiles)
+    assert(KiteProfiles.Default.woundOffsetTiles( 0.0) == 0.0)
+    assert(KiteProfiles.Default.woundOffsetTiles( 0.5) == KiteProfiles.Default.maxOffsetTiles / 2)
+    assert(KiteProfiles.Default.woundOffsetTiles( 1.0) == KiteProfiles.Default.maxOffsetTiles)
   }
 
   private def retreat(
@@ -27,7 +27,7 @@ class KiteEngineSuite extends AnyFunSuite {
     cooldownLeft: Int,
     enemyInMargin: Boolean = true,
     hasMeleeNearby: Boolean = false): Boolean =
-    KiteEngine.shouldRetreatRanged(KiteProfiles.Default, totalHealth, cooldownLeft, enemyInMargin, hasMeleeNearby)
+    KiteProfiles.Default.shouldRetreatRanged( totalHealth, cooldownLeft, enemyInMargin, hasMeleeNearby)
 
   test("critical retreats until nearly ready, serious until almost ready") {
     assert(retreat(totalHealth = 20, cooldownLeft = 5))
@@ -66,25 +66,25 @@ class KiteEngineSuite extends AnyFunSuite {
   }
 
   test("seriously wounded skip volley discipline") {
-    assert(KiteEngine.exemptFromVolley(KiteProfiles.Default, 60))
-    assert(KiteEngine.exemptFromVolley(KiteProfiles.Default, 20))
-    assert( ! KiteEngine.exemptFromVolley(KiteProfiles.Default, 66))
+    assert(KiteProfiles.Default.exemptFromVolley( 60))
+    assert(KiteProfiles.Default.exemptFromVolley( 20))
+    assert( ! KiteProfiles.Default.exemptFromVolley( 66))
   }
 
   test("a banked stock skips kiting, poverty kites") {
-    assert( ! KiteEngine.skipKiting(KiteProfiles.Default, 0))
-    assert( ! KiteEngine.skipKiting(KiteProfiles.Default, 999))
-    assert(KiteEngine.skipKiting(KiteProfiles.Default, 1000))
-    assert(KiteEngine.skipKiting(KiteProfiles.Default, 4000))
+    assert( ! KiteProfiles.Default.skipKiting( 0))
+    assert( ! KiteProfiles.Default.skipKiting( 999))
+    assert(KiteProfiles.Default.skipKiting( 1000))
+    assert(KiteProfiles.Default.skipKiting( 4000))
   }
 
   test("fresh hulls and ranged-only pressure never kite") {
-    assert(KiteEngine.shouldKite(KiteProfiles.Default, shieldWound = 15, meleeNearby = true))
-    assert(KiteEngine.shouldKite(KiteProfiles.Default, shieldWound = 80, meleeNearby = true))
-    assert( ! KiteEngine.shouldKite(KiteProfiles.Default, shieldWound = 14, meleeNearby = true))
-    assert( ! KiteEngine.shouldKite(KiteProfiles.Default, shieldWound = 0, meleeNearby = true))
-    assert( ! KiteEngine.shouldKite(KiteProfiles.Default, shieldWound = 15, meleeNearby = false))
-    assert( ! KiteEngine.shouldKite(KiteProfiles.Default, shieldWound = 80, meleeNearby = false))
+    assert(KiteProfiles.Default.shouldKite( shieldWound = 15, meleeNearby = true))
+    assert(KiteProfiles.Default.shouldKite( shieldWound = 80, meleeNearby = true))
+    assert( ! KiteProfiles.Default.shouldKite( shieldWound = 14, meleeNearby = true))
+    assert( ! KiteProfiles.Default.shouldKite( shieldWound = 0, meleeNearby = true))
+    assert( ! KiteProfiles.Default.shouldKite( shieldWound = 15, meleeNearby = false))
+    assert( ! KiteProfiles.Default.shouldKite( shieldWound = 80, meleeNearby = false))
   }
 
 
@@ -96,12 +96,12 @@ class KiteEngineSuite extends AnyFunSuite {
   }
 
   test("cooling guns hold their volleys, loaded guns hold the edge") {
-    assert(KiteEngine.holdsForVolley(KiteProfiles.Default, cooldownLeft = 0))
-    assert(KiteEngine.holdsForVolley(KiteProfiles.Default, cooldownLeft = 10))
-    assert( ! KiteEngine.holdsForVolley(KiteProfiles.Default, cooldownLeft = 11))
-    assert(KiteEngine.holdsTheEdge(KiteProfiles.Default, distTiles = 3.3, rangeTiles = 4.0))
-    assert(KiteEngine.holdsTheEdge(KiteProfiles.Default, distTiles = 4.0, rangeTiles = 4.0))
-    assert( ! KiteEngine.holdsTheEdge(KiteProfiles.Default, distTiles = 3.2, rangeTiles = 4.0))
+    assert(KiteProfiles.Default.holdsForVolley( cooldownLeft = 0))
+    assert(KiteProfiles.Default.holdsForVolley( cooldownLeft = 10))
+    assert( ! KiteProfiles.Default.holdsForVolley( cooldownLeft = 11))
+    assert(KiteProfiles.Default.holdsTheEdge( distTiles = 3.3, rangeTiles = 4.0))
+    assert(KiteProfiles.Default.holdsTheEdge( distTiles = 4.0, rangeTiles = 4.0))
+    assert( ! KiteProfiles.Default.holdsTheEdge( distTiles = 3.2, rangeTiles = 4.0))
   }
 
   test("edge-capped steps never walk out of range") {
@@ -147,9 +147,9 @@ class KiteEngineSuite extends AnyFunSuite {
 
 
   test("a held heading survives jitter but releases on turns and lapses") {
-    assert( ! KiteEngine.shouldRefreshHeading(KiteProfiles.Default, lastFrame = 10, frame = 12))
-    assert(KiteEngine.shouldRefreshHeading(KiteProfiles.Default, lastFrame = 10, frame = 18))
-    assert(KiteEngine.shouldRefreshHeading(KiteProfiles.Default, lastFrame = 100, frame = 5))
+    assert( ! KiteProfiles.Default.shouldRefreshHeading( lastFrame = 10, frame = 12))
+    assert(KiteProfiles.Default.shouldRefreshHeading( lastFrame = 10, frame = 18))
+    assert(KiteProfiles.Default.shouldRefreshHeading( lastFrame = 100, frame = 5))
     assert(KiteEngine.holdsHeading(freshRadians = 0.1, heldRadians = 0.0, coneRadians = math.Pi / 4))
     assert( ! KiteEngine.holdsHeading(freshRadians = 1.0, heldRadians = 0.0, coneRadians = math.Pi / 4))
   }
@@ -178,43 +178,43 @@ class KiteEngineSuite extends AnyFunSuite {
 
 
   test("pvp cooling allowance: 18+ frames of wait with pressure means kite") {
-    assert(KiteEngine.kitesWhileCooling(KiteProfiles.Default, pvp = true, cooldownLeft = 18, enemyPressing = true))
-    assert(KiteEngine.kitesWhileCooling(KiteProfiles.Default, pvp = true, cooldownLeft = 30, enemyPressing = true))
-    assert( ! KiteEngine.kitesWhileCooling(KiteProfiles.Default, pvp = true, cooldownLeft = 17, enemyPressing = true))
-    assert( ! KiteEngine.kitesWhileCooling(KiteProfiles.Default, pvp = true, cooldownLeft = 30, enemyPressing = false))
-    assert( ! KiteEngine.kitesWhileCooling(KiteProfiles.Default, pvp = false, cooldownLeft = 30, enemyPressing = true))
+    assert(KiteProfiles.Default.kitesWhileCooling( pvp = true, cooldownLeft = 18, enemyPressing = true))
+    assert(KiteProfiles.Default.kitesWhileCooling( pvp = true, cooldownLeft = 30, enemyPressing = true))
+    assert( ! KiteProfiles.Default.kitesWhileCooling( pvp = true, cooldownLeft = 17, enemyPressing = true))
+    assert( ! KiteProfiles.Default.kitesWhileCooling( pvp = true, cooldownLeft = 30, enemyPressing = false))
+    assert( ! KiteProfiles.Default.kitesWhileCooling( pvp = false, cooldownLeft = 30, enemyPressing = true))
   }
 
   test("fresh, loaded and clear hulls hold their fire instead of kiting") {
-    assert(KiteEngine.holdsFire(KiteProfiles.Default, cooldownLeft = 0, hitPoints = 100, enemyClose = false))
-    assert(KiteEngine.holdsFire(KiteProfiles.Default, cooldownLeft = 15, hitPoints = 80, enemyClose = false))
-    assert( ! KiteEngine.holdsFire(KiteProfiles.Default, cooldownLeft = 16, hitPoints = 80, enemyClose = false))
-    assert( ! KiteEngine.holdsFire(KiteProfiles.Default, cooldownLeft = 0, hitPoints = 79, enemyClose = false))
-    assert( ! KiteEngine.holdsFire(KiteProfiles.Default, cooldownLeft = 0, hitPoints = 80, enemyClose = true))
+    assert(KiteProfiles.Default.holdsFire( cooldownLeft = 0, hitPoints = 100, enemyClose = false))
+    assert(KiteProfiles.Default.holdsFire( cooldownLeft = 15, hitPoints = 80, enemyClose = false))
+    assert( ! KiteProfiles.Default.holdsFire( cooldownLeft = 16, hitPoints = 80, enemyClose = false))
+    assert( ! KiteProfiles.Default.holdsFire( cooldownLeft = 0, hitPoints = 79, enemyClose = false))
+    assert( ! KiteProfiles.Default.holdsFire( cooldownLeft = 0, hitPoints = 80, enemyClose = true))
   }
 
   test("cooling-but-healthy hulls hold their volleys in range") {
-    assert(KiteEngine.holdsVolley(KiteProfiles.Default, cooldownLeft = 20, totalHealth = 81))
-    assert(KiteEngine.holdsVolley(KiteProfiles.Default, cooldownLeft = 30, totalHealth = 100))
-    assert( ! KiteEngine.holdsVolley(KiteProfiles.Default, cooldownLeft = 19, totalHealth = 100))
-    assert( ! KiteEngine.holdsVolley(KiteProfiles.Default, cooldownLeft = 20, totalHealth = 80))
-    assert( ! KiteEngine.holdsVolley(KiteProfiles.Default, cooldownLeft = 0, totalHealth = 100))
+    assert(KiteProfiles.Default.holdsVolley( cooldownLeft = 20, totalHealth = 81))
+    assert(KiteProfiles.Default.holdsVolley( cooldownLeft = 30, totalHealth = 100))
+    assert( ! KiteProfiles.Default.holdsVolley( cooldownLeft = 19, totalHealth = 100))
+    assert( ! KiteProfiles.Default.holdsVolley( cooldownLeft = 20, totalHealth = 80))
+    assert( ! KiteProfiles.Default.holdsVolley( cooldownLeft = 0, totalHealth = 100))
   }
 
   test("a cooling dragoon with blades on top always yields, loaded or fresh") {
-    assert(KiteEngine.mustFleeContact(KiteProfiles.Default, cooldownLeft = 15, meleeContact = true, totalHealth = 54))
-    assert(KiteEngine.mustFleeContact(KiteProfiles.Default, cooldownLeft = 30, meleeContact = true, totalHealth = 40))
-    assert( ! KiteEngine.mustFleeContact(KiteProfiles.Default, cooldownLeft = 15, meleeContact = true, totalHealth = 55))
-    assert( ! KiteEngine.mustFleeContact(KiteProfiles.Default, cooldownLeft = 15, meleeContact = true, totalHealth = 100))
-    assert( ! KiteEngine.mustFleeContact(KiteProfiles.Default, cooldownLeft = 14, meleeContact = true, totalHealth = 40))
-    assert( ! KiteEngine.mustFleeContact(KiteProfiles.Default, cooldownLeft = 15, meleeContact = false, totalHealth = 40))
+    assert(KiteProfiles.Default.mustFleeContact( cooldownLeft = 15, meleeContact = true, totalHealth = 54))
+    assert(KiteProfiles.Default.mustFleeContact( cooldownLeft = 30, meleeContact = true, totalHealth = 40))
+    assert( ! KiteProfiles.Default.mustFleeContact( cooldownLeft = 15, meleeContact = true, totalHealth = 55))
+    assert( ! KiteProfiles.Default.mustFleeContact( cooldownLeft = 15, meleeContact = true, totalHealth = 100))
+    assert( ! KiteProfiles.Default.mustFleeContact( cooldownLeft = 14, meleeContact = true, totalHealth = 40))
+    assert( ! KiteProfiles.Default.mustFleeContact( cooldownLeft = 15, meleeContact = false, totalHealth = 40))
   }
 
   test("a cooling dragoon always hides from templars, cooldown six and up") {
-    assert(KiteEngine.mustHideFromTemplar(KiteProfiles.Default, cooldownLeft = 6, templarNear = true))
-    assert(KiteEngine.mustHideFromTemplar(KiteProfiles.Default, cooldownLeft = 30, templarNear = true))
-    assert( ! KiteEngine.mustHideFromTemplar(KiteProfiles.Default, cooldownLeft = 5, templarNear = true))
-    assert( ! KiteEngine.mustHideFromTemplar(KiteProfiles.Default, cooldownLeft = 30, templarNear = false))
+    assert(KiteProfiles.Default.mustHideFromTemplar( cooldownLeft = 6, templarNear = true))
+    assert(KiteProfiles.Default.mustHideFromTemplar( cooldownLeft = 30, templarNear = true))
+    assert( ! KiteProfiles.Default.mustHideFromTemplar( cooldownLeft = 5, templarNear = true))
+    assert( ! KiteProfiles.Default.mustHideFromTemplar( cooldownLeft = 30, templarNear = false))
   }
 
   private def retreatMelee(
@@ -225,7 +225,7 @@ class KiteEngineSuite extends AnyFunSuite {
     packIntact: Boolean = false,
     outnumberedByZealots: Boolean = false,
     attackingMelee: Boolean = false): Boolean =
-    KiteEngine.shouldRetreatMelee(KiteProfiles.Default, totalHp, coolingDown, hasSlowLingNearby, hasSpeedlingNearby, packIntact, outnumberedByZealots, attackingMelee)
+    KiteProfiles.Default.shouldRetreatMelee( totalHp, coolingDown, hasSlowLingNearby, hasSpeedlingNearby, packIntact, outnumberedByZealots, attackingMelee)
 
   test("a ready gun never yields ground") {    assert( ! retreatMelee(coolingDown = false, hasSlowLingNearby = true))
     assert( ! retreatMelee(coolingDown = false, outnumberedByZealots = true))
@@ -264,11 +264,11 @@ class KiteEngineSuite extends AnyFunSuite {
   }
 
   test("calm healthy-enough blades hold instead of kiting") {
-    assert(KiteEngine.holdsWhenCalm(KiteProfiles.Default, framesSinceDamage = 41, totalHp = 42))
-    assert(KiteEngine.holdsWhenCalm(KiteProfiles.Default, framesSinceDamage = 400, totalHp = 160))
-    assert( ! KiteEngine.holdsWhenCalm(KiteProfiles.Default, framesSinceDamage = 40, totalHp = 160))
-    assert( ! KiteEngine.holdsWhenCalm(KiteProfiles.Default, framesSinceDamage = 41, totalHp = 41))
-    assert( ! KiteEngine.holdsWhenCalm(KiteProfiles.Default, framesSinceDamage = 0, totalHp = 160))
+    assert(KiteProfiles.Default.holdsWhenCalm( framesSinceDamage = 41, totalHp = 42))
+    assert(KiteProfiles.Default.holdsWhenCalm( framesSinceDamage = 400, totalHp = 160))
+    assert( ! KiteProfiles.Default.holdsWhenCalm( framesSinceDamage = 40, totalHp = 160))
+    assert( ! KiteProfiles.Default.holdsWhenCalm( framesSinceDamage = 41, totalHp = 41))
+    assert( ! KiteProfiles.Default.holdsWhenCalm( framesSinceDamage = 0, totalHp = 160))
   }
 
   test("blades whose mates average less hold instead of kiting") {
@@ -280,87 +280,87 @@ class KiteEngineSuite extends AnyFunSuite {
   }
 
   test("a detached blade holds formation instead of dueling alone") {
-    assert(KiteEngine.holdsForPack(KiteProfiles.Default, isMelee = true, hasPack = true, nearestMateTiles = 6.1, nearestFoeTiles = 7.0))
-    assert(KiteEngine.holdsForPack(KiteProfiles.Default, isMelee = true, hasPack = true, nearestMateTiles = 60.0, nearestFoeTiles = 0.0))
-    assert( ! KiteEngine.holdsForPack(KiteProfiles.Default, isMelee = false, hasPack = true, nearestMateTiles = 6.1, nearestFoeTiles = 7.0))
-    assert( ! KiteEngine.holdsForPack(KiteProfiles.Default, isMelee = true, hasPack = false, nearestMateTiles = 99.0, nearestFoeTiles = 7.0))
-    assert( ! KiteEngine.holdsForPack(KiteProfiles.Default, isMelee = true, hasPack = true, nearestMateTiles = 6.0, nearestFoeTiles = 7.0))
-    assert( ! KiteEngine.holdsForPack(KiteProfiles.Default, isMelee = true, hasPack = true, nearestMateTiles = 60.0, nearestFoeTiles = 7.1))
+    assert(KiteProfiles.Default.holdsForPack( isMelee = true, hasPack = true, nearestMateTiles = 6.1, nearestFoeTiles = 7.0))
+    assert(KiteProfiles.Default.holdsForPack( isMelee = true, hasPack = true, nearestMateTiles = 60.0, nearestFoeTiles = 0.0))
+    assert( ! KiteProfiles.Default.holdsForPack( isMelee = false, hasPack = true, nearestMateTiles = 6.1, nearestFoeTiles = 7.0))
+    assert( ! KiteProfiles.Default.holdsForPack( isMelee = true, hasPack = false, nearestMateTiles = 99.0, nearestFoeTiles = 7.0))
+    assert( ! KiteProfiles.Default.holdsForPack( isMelee = true, hasPack = true, nearestMateTiles = 6.0, nearestFoeTiles = 7.0))
+    assert( ! KiteProfiles.Default.holdsForPack( isMelee = true, hasPack = true, nearestMateTiles = 60.0, nearestFoeTiles = 7.1))
   }
 
   test("healthy blades and loaded swings hold instead of kiting") {
-    assert(KiteEngine.holdsMeleeGround(KiteProfiles.Default, totalHealth = 61, cooldownLeft = 30))
-    assert(KiteEngine.holdsMeleeGround(KiteProfiles.Default, totalHealth = 100, cooldownLeft = 30))
-    assert(KiteEngine.holdsMeleeGround(KiteProfiles.Default, totalHealth = 40, cooldownLeft = 14))
-    assert(KiteEngine.holdsMeleeGround(KiteProfiles.Default, totalHealth = 40, cooldownLeft = 0))
-    assert(KiteEngine.holdsMeleeGround(KiteProfiles.Default, totalHealth = 20, cooldownLeft = 13))
-    assert( ! KiteEngine.holdsMeleeGround(KiteProfiles.Default, totalHealth = 60, cooldownLeft = 15))
-    assert( ! KiteEngine.holdsMeleeGround(KiteProfiles.Default, totalHealth = 60, cooldownLeft = 30))
-    assert( ! KiteEngine.holdsMeleeGround(KiteProfiles.Default, totalHealth = 40, cooldownLeft = 30))
+    assert(KiteProfiles.Default.holdsMeleeGround( totalHealth = 61, cooldownLeft = 30))
+    assert(KiteProfiles.Default.holdsMeleeGround( totalHealth = 100, cooldownLeft = 30))
+    assert(KiteProfiles.Default.holdsMeleeGround( totalHealth = 40, cooldownLeft = 14))
+    assert(KiteProfiles.Default.holdsMeleeGround( totalHealth = 40, cooldownLeft = 0))
+    assert(KiteProfiles.Default.holdsMeleeGround( totalHealth = 20, cooldownLeft = 13))
+    assert( ! KiteProfiles.Default.holdsMeleeGround( totalHealth = 60, cooldownLeft = 15))
+    assert( ! KiteProfiles.Default.holdsMeleeGround( totalHealth = 60, cooldownLeft = 30))
+    assert( ! KiteProfiles.Default.holdsMeleeGround( totalHealth = 40, cooldownLeft = 30))
   }
 
   test("a nearly loaded gun plants for the volley") {
-    assert(KiteEngine.shouldPlant(KiteProfiles.Default, cooldownLeft = 0, hasHittable = true, shieldPoints = 79, maxShields = 80, hasMeleeNearby = false))
-    assert(KiteEngine.shouldPlant(KiteProfiles.Default, cooldownLeft = 6, hasHittable = true, shieldPoints = 40, maxShields = 80, hasMeleeNearby = false))
+    assert(KiteProfiles.Default.shouldPlant( cooldownLeft = 0, hasHittable = true, shieldPoints = 79, maxShields = 80, hasMeleeNearby = false))
+    assert(KiteProfiles.Default.shouldPlant( cooldownLeft = 6, hasHittable = true, shieldPoints = 40, maxShields = 80, hasMeleeNearby = false))
   }
 
   test("whole hulls belong to the line, never to the duel") {
-    assert( ! KiteEngine.shouldPlant(KiteProfiles.Default, cooldownLeft = 0, hasHittable = true, shieldPoints = 80, maxShields = 80, hasMeleeNearby = false))
+    assert( ! KiteProfiles.Default.shouldPlant( cooldownLeft = 0, hasHittable = true, shieldPoints = 80, maxShields = 80, hasMeleeNearby = false))
     assert(KiteEngine.isWounded(shieldPoints = 79, maxShields = 80))
     assert( ! KiteEngine.isWounded(shieldPoints = 80, maxShields = 80))
     assert( ! KiteEngine.isWounded(shieldPoints = 0, maxShields = 0))
   }
 
   test("long cooldowns keep yielding, empty reach keeps moving") {
-    assert( ! KiteEngine.shouldPlant(KiteProfiles.Default, cooldownLeft = 7, hasHittable = true, shieldPoints = 80, maxShields = 80, hasMeleeNearby = false))
-    assert( ! KiteEngine.shouldPlant(KiteProfiles.Default, cooldownLeft = 0, hasHittable = false, shieldPoints = 80, maxShields = 80, hasMeleeNearby = false))
+    assert( ! KiteProfiles.Default.shouldPlant( cooldownLeft = 7, hasHittable = true, shieldPoints = 80, maxShields = 80, hasMeleeNearby = false))
+    assert( ! KiteProfiles.Default.shouldPlant( cooldownLeft = 0, hasHittable = false, shieldPoints = 80, maxShields = 80, hasMeleeNearby = false))
   }
 
   test("blades on top never plant") {
-    assert( ! KiteEngine.shouldPlant(KiteProfiles.Default, cooldownLeft = 0, hasHittable = true, shieldPoints = 80, maxShields = 80, hasMeleeNearby = true))
+    assert( ! KiteProfiles.Default.shouldPlant( cooldownLeft = 0, hasHittable = true, shieldPoints = 80, maxShields = 80, hasMeleeNearby = true))
   }
 
   test("near-dead hulls never plant") {
-    assert( ! KiteEngine.shouldPlant(KiteProfiles.Default, cooldownLeft = 0, hasHittable = true, shieldPoints = 5, maxShields = 80, hasMeleeNearby = false))
-    assert( ! KiteEngine.shouldPlant(KiteProfiles.Default, cooldownLeft = 0, hasHittable = true, shieldPoints = 0, maxShields = 80, hasMeleeNearby = false))
+    assert( ! KiteProfiles.Default.shouldPlant( cooldownLeft = 0, hasHittable = true, shieldPoints = 5, maxShields = 80, hasMeleeNearby = false))
+    assert( ! KiteProfiles.Default.shouldPlant( cooldownLeft = 0, hasHittable = true, shieldPoints = 0, maxShields = 80, hasMeleeNearby = false))
   }
 
   test("shieldless hulls are never near-dead") {
-    assert( ! KiteEngine.isNearDead(KiteProfiles.Default, shieldPoints = 0, maxShields = 0))
-    assert( ! KiteEngine.shouldPlant(KiteProfiles.Default, cooldownLeft = 0, hasHittable = true, shieldPoints = 0, maxShields = 0, hasMeleeNearby = false))
+    assert( ! KiteProfiles.Default.isNearDead( shieldPoints = 0, maxShields = 0))
+    assert( ! KiteProfiles.Default.shouldPlant( cooldownLeft = 0, hasHittable = true, shieldPoints = 0, maxShields = 0, hasMeleeNearby = false))
   }
 
   test("near-dead hulls kite on melee contact alone, past the wound ladder") {
-    assert(KiteEngine.shouldFleeNearDead(KiteProfiles.Default, shieldPoints = 5, maxShields = 80, enemyInMargin = true, hasMeleeNearby = true))
-    assert( ! KiteEngine.shouldFleeNearDead(KiteProfiles.Default, shieldPoints = 6, maxShields = 80, enemyInMargin = true, hasMeleeNearby = true))
-    assert( ! KiteEngine.shouldFleeNearDead(KiteProfiles.Default, shieldPoints = 5, maxShields = 80, enemyInMargin = false, hasMeleeNearby = true))
-    assert( ! KiteEngine.shouldFleeNearDead(KiteProfiles.Default, shieldPoints = 0, maxShields = 0, enemyInMargin = true, hasMeleeNearby = true))
+    assert(KiteProfiles.Default.shouldFleeNearDead( shieldPoints = 5, maxShields = 80, enemyInMargin = true, hasMeleeNearby = true))
+    assert( ! KiteProfiles.Default.shouldFleeNearDead( shieldPoints = 6, maxShields = 80, enemyInMargin = true, hasMeleeNearby = true))
+    assert( ! KiteProfiles.Default.shouldFleeNearDead( shieldPoints = 5, maxShields = 80, enemyInMargin = false, hasMeleeNearby = true))
+    assert( ! KiteProfiles.Default.shouldFleeNearDead( shieldPoints = 0, maxShields = 0, enemyInMargin = true, hasMeleeNearby = true))
   }
 
   test("near-dead hulls hold their last volleys against guns alone") {
-    assert( ! KiteEngine.shouldFleeNearDead(KiteProfiles.Default, shieldPoints = 5, maxShields = 80, enemyInMargin = true, hasMeleeNearby = false))
+    assert( ! KiteProfiles.Default.shouldFleeNearDead( shieldPoints = 5, maxShields = 80, enemyInMargin = true, hasMeleeNearby = false))
   }
 
   test("bleeding hulls never start a volley with blades inside 2.8 tiles") {
-    assert(KiteEngine.holdsShot(KiteProfiles.Default, totalHealth = 200, nearestMeleeTiles = 0.0))
-    assert(KiteEngine.holdsShot(KiteProfiles.Default, totalHealth = 66, nearestMeleeTiles = 0.0))
-    assert(KiteEngine.holdsShot(KiteProfiles.Default, totalHealth = 65, nearestMeleeTiles = 2.8))
-    assert( ! KiteEngine.holdsShot(KiteProfiles.Default, totalHealth = 65, nearestMeleeTiles = 2.79))
-    assert( ! KiteEngine.holdsShot(KiteProfiles.Default, totalHealth = 40, nearestMeleeTiles = 0.0))
+    assert(KiteProfiles.Default.holdsShot( totalHealth = 200, nearestMeleeTiles = 0.0))
+    assert(KiteProfiles.Default.holdsShot( totalHealth = 66, nearestMeleeTiles = 0.0))
+    assert(KiteProfiles.Default.holdsShot( totalHealth = 65, nearestMeleeTiles = 2.8))
+    assert( ! KiteProfiles.Default.holdsShot( totalHealth = 65, nearestMeleeTiles = 2.79))
+    assert( ! KiteProfiles.Default.holdsShot( totalHealth = 40, nearestMeleeTiles = 0.0))
   }
 
   test("bleeding hulls flee first from melee inside the chase") {
-    assert(KiteEngine.fleesFirst(KiteProfiles.Default, totalHealth = 65, nearestMeleeTiles = 7.0))
-    assert(KiteEngine.fleesFirst(KiteProfiles.Default, totalHealth = 65, nearestMeleeTiles = 2.8))
-    assert( ! KiteEngine.fleesFirst(KiteProfiles.Default, totalHealth = 65, nearestMeleeTiles = 7.01))
-    assert( ! KiteEngine.fleesFirst(KiteProfiles.Default, totalHealth = 66, nearestMeleeTiles = 2.0))
-    assert( ! KiteEngine.fleesFirst(KiteProfiles.Default, totalHealth = 65, nearestMeleeTiles = Double.PositiveInfinity))
+    assert(KiteProfiles.Default.fleesFirst( totalHealth = 65, nearestMeleeTiles = 7.0))
+    assert(KiteProfiles.Default.fleesFirst( totalHealth = 65, nearestMeleeTiles = 2.8))
+    assert( ! KiteProfiles.Default.fleesFirst( totalHealth = 65, nearestMeleeTiles = 7.01))
+    assert( ! KiteProfiles.Default.fleesFirst( totalHealth = 66, nearestMeleeTiles = 2.0))
+    assert( ! KiteProfiles.Default.fleesFirst( totalHealth = 65, nearestMeleeTiles = Double.PositiveInfinity))
   }
 
   test("fleeing hulls hold volleys for the edge, healthy hulls keep every leg") {
-    assert(KiteEngine.plantsFromEdge(KiteProfiles.Default, totalHealth = 200, nearestMeleeTiles = 0.0, atEdge = false))
-    assert(KiteEngine.plantsFromEdge(KiteProfiles.Default, totalHealth = 65, nearestMeleeTiles = 5.0, atEdge = true))
-    assert( ! KiteEngine.plantsFromEdge(KiteProfiles.Default, totalHealth = 65, nearestMeleeTiles = 5.0, atEdge = false))
-    assert( ! KiteEngine.plantsFromEdge(KiteProfiles.Default, totalHealth = 40, nearestMeleeTiles = 2.0, atEdge = false))
+    assert(KiteProfiles.Default.plantsFromEdge( totalHealth = 200, nearestMeleeTiles = 0.0, atEdge = false))
+    assert(KiteProfiles.Default.plantsFromEdge( totalHealth = 65, nearestMeleeTiles = 5.0, atEdge = true))
+    assert( ! KiteProfiles.Default.plantsFromEdge( totalHealth = 65, nearestMeleeTiles = 5.0, atEdge = false))
+    assert( ! KiteProfiles.Default.plantsFromEdge( totalHealth = 40, nearestMeleeTiles = 2.0, atEdge = false))
   }
 }

@@ -79,7 +79,7 @@ class ReaverSunkensScaleSuite extends AnyFunSuite with StarEngineSuite {
       val foe = world.nearestFoeOf(me, world.foes, (_, _) => true)
       val enemyInMargin = foe.exists(f => me.dist(f) <= me.rangeAgainst(f) + KiteProfiles.DragoonVsZerg.enemyMarginTiles * 32.0)
       val hasMeleeNearby = foe.exists(f => ! f.kind.isBuilding && me.dist(f) <= 96.0)
-      if (foe.isDefined && KiteEngine.shouldRetreatRanged(KiteProfiles.DragoonVsZerg, me.hp.toInt, me.cooldownLeft, enemyInMargin, hasMeleeNearby)) {
+      if (foe.isDefined && KiteProfiles.DragoonVsZerg.shouldRetreatRanged( me.hp.toInt, me.cooldownLeft, enemyInMargin, hasMeleeNearby)) {
         val f = foe.get
         val dx = me.x - f.x
         val dy = me.y - f.y

@@ -130,8 +130,8 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) {
       val nearestMeleeTiles = Maff.minBy(unit.matchups.threats.view.filter(t => t.likelyStillThere && t.unitClass.melee))(
         unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
       val profile = KiteProfiles.forUnit(unit)
-      val atEdge = combat.target.exists(t => KiteEngine.holdsTheEdge(profile, unit.pixelDistanceEdge(t) * Maff.inv32, unit.pixelRangeAgainst(t) * Maff.inv32))
-      if (VolleyDiscipline.shouldVolley(retreating = false, unit.cooldownLeft, unit.matchups.targetsInRange.nonEmpty) && KiteEngine.holdsShot(profile, unit.totalHealth, nearestMeleeTiles) && KiteEngine.plantsFromEdge(profile, unit.totalHealth, nearestMeleeTiles, atEdge) && ! dogfightingAir) {
+      val atEdge = combat.target.exists(t => profile.holdsTheEdge( unit.pixelDistanceEdge(t) * Maff.inv32, unit.pixelRangeAgainst(t) * Maff.inv32))
+      if (VolleyDiscipline.shouldVolley(retreating = false, unit.cooldownLeft, unit.matchups.targetsInRange.nonEmpty) && profile.holdsShot( unit.totalHealth, nearestMeleeTiles) && profile.plantsFromEdge( unit.totalHealth, nearestMeleeTiles, atEdge) && ! dogfightingAir) {
         unit.agent.act("StandAndFire")
         Commander.hold(unit)
       }
@@ -241,7 +241,8 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) {
     // above is lifted here. Contact still owns the frame (checked
     // above), and a two-to-one skim still walks through.
     val overwhelm = foeSkim > 0 && usSkim / foeSkim >= ZealotPack.overwhelmRatio
-    val vanguardHold = ! overwhelm && KiteEngine.holdsForPack(KiteProfiles.forUnit(unit),
+    val vanguardProfile = KiteProfiles.forUnit(unit)
+    val vanguardHold = ! overwhelm && vanguardProfile.holdsForPack(
       isMelee = true,
       hasPack = mates.nonEmpty,
       nearestMateTiles = mateTiles,
