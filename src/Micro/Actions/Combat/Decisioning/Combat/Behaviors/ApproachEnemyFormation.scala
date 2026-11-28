@@ -116,10 +116,12 @@ object ApproachEnemyFormation {
   /**
    * Vanguard verdict (one shared read for the fallback leg and the
    * attack leash): Pending drill, a tracked foe inside the twenty-tile
-   * anchor, and this hull ahead of its squad average past tolerance.
-   * Returns the detected foe plus the own gap and the pack average the
-   * step below walks to - one predicate so the fallback, the leash and
-   * the ledger never disagree about who the vanguard is.
+   * anchor, and this hull ahead of its squad average past tolerance -
+   * unless the hull outranges its foe and outguns the duel half again
+   * (owner order): a won trade plants and shoots, only open duels
+   * dress. Returns the detected foe plus the own gap and the pack
+   * average the step below walks to - one predicate so the fallback,
+   * the leash and the ledger never disagree about who the vanguard is.
    */
   private def vanguardVerdict(unit: FriendlyUnitInfo): Option[(UnitInfo, Double, Double)] = {
     if ( ! unit.unitClass.isWarrior || ! unit.canMove) return None
@@ -132,6 +134,13 @@ object ApproachEnemyFormation {
     nearestDetectedFoe(unit) match {
       case None => None
       case Some(foe) =>
+        // Winning duels plant (owner order): a longer gun billing this
+        // foe at three-to-two never yields the line - the fallback would
+        // donate a won trade one step at a time. The leash reads the same
+        // verdict, so the volley flows instead of standing down.
+        if (AdjustLine.outranges(unit.pixelRangeAgainst(foe), foe.pixelRangeAgainst(unit)) &&
+          AdjustLine.standsWinning(unit.totalHealth, foe.totalHealth, unit.dpfOnNextHitAgainst(foe), foe.dpfOnNextHitAgainst(unit))) return None
+
         val own = unit.pixelDistanceEdge(foe) * Maff.inv32
         if ( ! AdjustLine.inAnchorReach(own)) return None
 

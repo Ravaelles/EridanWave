@@ -26,6 +26,24 @@ class AdjustLineSuite extends AnyFunSuite {
     assert( ! AdjustLine.inAnchorReach(20.1))
   }
 
+  test("outranging is strictly greater - equal guns still dress") {
+    assert(AdjustLine.outranges(ownRangePx = 129.0, foeRangePx = 128.0))
+    assert( ! AdjustLine.outranges(ownRangePx = 128.0, foeRangePx = 128.0))
+    assert( ! AdjustLine.outranges(ownRangePx = 96.0, foeRangePx = 128.0))
+  }
+
+  test("a hull that outguns its duel by half plants instead of yielding") {
+    assert(AdjustLine.winMargin == 1.5)
+    // Dragoon-ish: 180hp at 20dmg/30f vs 80hp at 10dmg/30f bills 40 for 180 - plants.
+    assert(AdjustLine.standsWinning(myHp = 180.0, foeHp = 80.0, myDps = 20.0 / 30, foeDps = 10.0 / 30))
+    // An even duel bills exactly the hull - yields.
+    assert( ! AdjustLine.standsWinning(myHp = 80.0, foeHp = 80.0, myDps = 10.0 / 30, foeDps = 10.0 / 30))
+    // A losing hull never plants.
+    assert( ! AdjustLine.standsWinning(myHp = 40.0, foeHp = 80.0, myDps = 10.0 / 30, foeDps = 10.0 / 30))
+    // A gun that cannot hurt the foe never plants, whatever the margin.
+    assert( ! AdjustLine.standsWinning(myHp = 180.0, foeHp = 80.0, myDps = 0.0, foeDps = 10.0 / 30))
+  }
+
   test("the step lands exactly on average-minus-tolerance") {
     assert(math.abs(AdjustLine.fallbackTiles(ownTiles = 4.5, avgTiles = 7.0) - 2.3) < 1e-9)
     assert(AdjustLine.fallbackTiles(ownTiles = 7.0, avgTiles = 7.0) == 0.0)

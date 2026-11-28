@@ -30,6 +30,26 @@ object AdjustLine {
    */
   def inAnchorReach(ownTiles: Double): Boolean = ownTiles <= anchorTiles
 
+  /** Outranges (pure pixels for the suite): strictly greater - equal
+    * guns still dress, only a longer gun plants. */
+  def outranges(ownRangePx: Double, foeRangePx: Double): Boolean =
+    ownRangePx > foeRangePx
+
+  /** Winning margin (owner order): plant only duels we bill at
+    * three-to-two or better - a won trade stood still, a coin flip
+    * still dresses. */
+  val winMargin: Double = 1.5
+
+  /**
+   * Plants its duel (pure numbers for the suite): the bill for deleting
+   * this foe, split nobody's way (an ahead hull duels alone - no pack
+   * splits its fire yet), covered half again by our hull. Delegates the
+   * arithmetic to the shared trade sense; the suite pins the margin and
+   * the lone-hull pessimism here.
+   */
+  def standsWinning(myHp: Double, foeHp: Double, myDps: Double, foeDps: Double): Boolean =
+    Micro.Targeting.TradeSense.worthDuel(myHp, foeHp, myDps, foeDps, ourEngaged = 1, margin = winMargin)
+
   /**
    * Ahead of the line past tolerance (pure tiles for the suite): the
    * hull must yield. Exactly at tolerance (or behind) it holds - no
