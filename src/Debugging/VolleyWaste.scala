@@ -35,22 +35,38 @@ object VolleyWaste extends PerGame {
 
   /**
    * Forgone-volley predicate (pure numbers and strings for the suite):
-   * a loaded gun with a hittable target that ends the frame on a
-   * movement order. Attack orders shoot, holds and stops auto-fire -
-   * only walking past the volley counts.
+   * a loaded gun with an enemy inside gun range plus the two-tile band
+   * that ends the frame on a movement order. Attack orders shoot, holds
+   * and stops auto-fire - only walking past the volley counts.
    */
   def isForgone(cooldownLeft: Int, hasHittable: Boolean, order: String, isWarrior: Boolean): Boolean =
     isWarrior && hasHittable && cooldownLeft <= 0 &&
       (order == Orders.Move || order.startsWith("MoveTo"))
 
   /**
-   * Stuck-gun predicate (owner order: a ready gun with an enemy at the
-   * edge that stands silent is a forgone volley too): loaded, enemy at
-   * most half a tile past max range, standing still, and silent past a
-   * full period plus latency. Judged by gun events, never by orders -
-   * a hold that auto-fires never counts, whatever it is called.
+   * Stuck-gun predicate (owner order: a ready gun with an enemy in the
+   * bonus band that stands silent is a forgone volley too): loaded,
+   * enemy inside gun range plus two tiles, standing still, and silent
+   * past a full period plus latency. Judged by gun events, never by
+   * orders - a hold that auto-fires never counts, whatever it is
+   * called.
    */
-  val stuckMarginPixels: Double = 16.0
+  /**
+   * Bonus reach, in tiles (owner order): an enemy this far past our gun
+   * still counts for waste - a loaded gun walking or standing silent
+   * with a victim two steps out is a forgone volley, not maneuver.
+   * Charge kept hulls moving just outside true range forever without
+   * firing, and the ledger never saw them.
+   */
+  val bonusReachTiles: Double = 2.0
+
+  /**
+   * In bonus reach (pure pixels for the suite): inside gun range plus
+   * the two-tile band. Negative means already hittable; past the band
+   * means a real walk, not a forgone volley.
+   */
+  def inBonusReach(pixelsToGetInRange: Double): Boolean =
+    pixelsToGetInRange <= bonusReachTiles * 32.0
 
   def isStuckGun(
     cooldownLeft: Int,

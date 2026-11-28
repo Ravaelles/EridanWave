@@ -533,19 +533,22 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
       if (unit.unready && MotionVerdict.held(unit.id, With.frame) == MotionVerdict.Withdraw) {
         MotionMismatch.bumpDuel(unit.id, unit.unitClass.toString, With.frame)
       }
-      // Wasted-volley ledger, end of frame: a loaded gun with a hittable
-      // target that ends the frame moving judges the kite - it must fall,
-      // kills must not. A loaded gun standing still and silent past a
-      // full period with an enemy at the edge judges the plant the same
-      // way. Read after the dispatch, never before it: the
-      // pre-dispatch order belongs to last frame, so every volley fired
-      // after a step counted as waste even though the shot landed. Only
-      // ready frames are judged - a slept frame owns no orders, and its
-      // starvation is counted beside it instead. Near means seen: fogged
-      // ghosts cannot be shot, so holding at them counts nothing.
-      VolleyWaste.bump(unit.id, unit.unitClass.toString, unit.cooldownLeft, unit.matchups.targetsInRange.nonEmpty, unit.order, unit.unitClass.isWarrior,
+      // Wasted-volley ledger, end of frame: a loaded gun with an enemy
+      // inside gun range plus the two-tile band that ends the frame
+      // moving judges the kite - it must fall, kills must not. A loaded
+      // gun standing still and silent past a full period with an enemy
+      // in the same band judges the plant the same way. Read after the
+      // dispatch, never before it: the pre-dispatch order belongs to
+      // last frame, so every volley fired after a step counted as waste
+      // even though the shot landed. Only ready frames are judged - a
+      // slept frame owns no orders, and its starvation is counted
+      // beside it instead. Near means seen: fogged ghosts cannot be
+      // shot, so holding at them counts nothing.
+      val enemyInBonusReach = unit.matchups.targets.exists(t =>
+        t.visible && VolleyWaste.inBonusReach(unit.pixelsToGetInRange(t)))
+      VolleyWaste.bump(unit.id, unit.unitClass.toString, unit.cooldownLeft, enemyInBonusReach, unit.order, unit.unitClass.isWarrior,
         frame = With.frame, staleFrames = With.latency.latencyFrames + 1,
-        hasHittableNear = unit.matchups.targets.exists(t => t.visible && unit.pixelsToGetInRange(t) <= VolleyWaste.stuckMarginPixels),
+        hasHittableNear = enemyInBonusReach,
         standingStill = unit.speed < 1.0,
         framesSinceAttack = With.framesSince(unit.lastFrameStartingAttack),
         periodFrames = unit.cooldownMaxAirGround,

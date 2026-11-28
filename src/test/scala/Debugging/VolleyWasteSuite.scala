@@ -5,14 +5,22 @@ import org.scalatest.funsuite.AnyFunSuite
 
 /**
  * Wasted-volley ledger (kite discipline, owner direction: never yield
- * ground for free): frames where a warrior's gun is loaded and a
- * hittable enemy stands inside its reach, yet the frame ends moving.
- * The plant holds the last cooldown frames for the volley instead of
- * donating them; the ledger must fall while kills do not. Counted per
- * unit, reported once - the Motion audit and the Act chain bracket
- * the frames, the summary names the units.
+ * ground for free): frames where a warrior's gun is loaded and an enemy
+ * stands inside gun range plus the two-tile band, yet the frame ends
+ * moving. The plant holds the last cooldown frames for the volley
+ * instead of donating them; the ledger must fall while kills do not.
+ * Counted per unit, reported once - the Motion audit and the Act chain
+ * bracket the frames, the summary names the units.
  */
 class VolleyWasteSuite extends AnyFunSuite {
+
+  test("bonus reach spans exactly two tiles past the gun") {
+    assert(VolleyWaste.bonusReachTiles == 2.0)
+    assert(VolleyWaste.inBonusReach(-10.0))
+    assert(VolleyWaste.inBonusReach(0.0))
+    assert(VolleyWaste.inBonusReach(2.0 * 32.0))
+    assert( ! VolleyWaste.inBonusReach(2.0 * 32.0 + 1.0))
+  }
 
   test("clean ledger reports the all-clear") {
     VolleyWaste.reset()
