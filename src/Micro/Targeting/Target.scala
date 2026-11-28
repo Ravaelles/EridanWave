@@ -189,7 +189,7 @@ object Target {
       FocusMemory.read(squad).headOption.flatMap(id =>
         With.units.getId(id).filter(t =>
           Protoss.Dragoon(attacker) && attacker.totalHealth >= 45 &&
-            t.isEnemy && Protoss.Dragoon(t) && attacker.canAttack(t, 1.9) &&
+            t.isEnemy && Protoss.Dragoon(t) && attacker.canAttack(t, FocusFire.pvpBonusTiles) &&
             Enemy.protoss() && ! Enemy.terran() && ! Enemy.zerg)))
     if (forced.isDefined) { mark("forced"); return forced }
 
@@ -324,7 +324,11 @@ object Target {
       }
     })
 
-    shared.filter(target => attacker.canAttack(target) && legalByFilters(attacker, target, allFilters))
+    shared.filter(target => attacker.canAttack(target) && FocusFire.takesShared(
+      Enemy.zerg(),
+      Enemy.protoss() && ! Enemy.terran() && ! Enemy.zerg(),
+      attacker.inRangeToAttack(target),
+      attacker.pixelsToGetInRange(target)) && legalByFilters(attacker, target, allFilters))
   }
 
   // Melee shared chew: the pack's weakest reachable target outranks each

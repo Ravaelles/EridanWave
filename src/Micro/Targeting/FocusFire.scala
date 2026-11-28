@@ -25,13 +25,6 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 object FocusFire {
 
   /**
-   * Active targeting strategy (owner order): how hulls aim from the
-   * shared queue. Swap to experiment - the seam, the tests and the
-   * batches stay the same, only the pick changes.
-   */
-  var strategy: TargetingStrategy = MostWoundedBonusEight
-
-  /**
    * Designation scope (owner order): the squad always attacks the most
    * wounded victim inside this radius of its centroid - distance from
    * any single hull never matters, hulls walk 20 tiles or 200 to get
@@ -39,6 +32,48 @@ object FocusFire {
    * the second phase.
    */
   val designationTiles: Double = 15.0
+
+  /** Reach past the gun for the PvP mirror, in tiles (owner order):
+    * converge on the wounded inside +3 instead of dueling alone. */
+  val pvpBonusTiles: Double = 3.0
+
+  /** Matchup of the game (thin game read over the enemy roster). */
+  private def vsZerg: Boolean = Lifecycle.Enemy.zerg()
+
+  private def vsProtossMirror: Boolean =
+    Lifecycle.Enemy.protoss() && ! Lifecycle.Enemy.terran() && ! Lifecycle.Enemy.zerg()
+
+  /**
+   * Reach past the gun, in tiles (pure matchup flags for the suite):
+   * PvP converges on the wounded inside +3, PvZ plants on the hittable
+   * with zero walk-out, everything else keeps the eight-tile walk-down.
+   */
+  def reachBonusTiles(vsZerg: Boolean, vsProtossMirror: Boolean): Double =
+    if (vsZerg) 0.0
+    else if (vsProtossMirror) pvpBonusTiles
+    else MostWoundedBonusEight.bonusTiles
+
+  /**
+   * Shared-pick take, per hull (pure flags for the suite): PvP walks
+   * the pick down inside +3, PvZ plants on the hittable, everything
+   * else takes whatever the gun covers. Range-gated, never absolute:
+   * an out-of-band head belongs to the ladder below, not to a march
+   * across the map.
+   */
+  def takesShared(vsZerg: Boolean, vsProtossMirror: Boolean, inRange: Boolean, gapPx: Double): Boolean =
+    if (vsZerg) inRange
+    else if (vsProtossMirror) gapPx <= pvpBonusTiles * 32.0
+    else true
+
+  /**
+   * PvZ grind order (pure ids for the suite): with nothing wounded the
+   * pack walks the nearest down instead of holding an old head - no
+   * wound means no focus, so the nearest duels instead of the pack
+   * posing around a stale pick.
+   */
+  def orderForPick(ordered: Vector[Int], nearestId: Option[Int], anyWounded: Boolean): Vector[Int] =
+    if ( ! anyWounded) nearestId.toVector ++ ordered.filterNot(nearestId.contains)
+    else ordered
 
   /**
    * One designator (pure ids for the suite): wounded victims contend
@@ -193,14 +228,19 @@ object FocusFire {
       .filter(s => s.friendly.exists(_.agent.toAttack.exists(_.id == t.id)))
       .map(_.damageOnNextHitAgainst(t)).sum) }.toMap
     val packReach = ordered.filter(id => byId.get(id).exists(t =>
-      shooters.exists(_.canAttack(t, strategy.bonusTiles)))).toSet
-    // The designated head holds while anyone can walk it down, doomed
-    // or not - finishing owns the frame. Only with no head in reach
-    // does the wound rank designate fresh, skipping whatever dies
-    // without us unless everything does.
-    val inQueue = ordered.filter(byId.contains)
+      shooters.exists(_.canAttack(t, reachBonusTiles(vsZerg, vsProtossMirror))))).toSet
+    // The designated head holds while anyone can walk it down inside
+    // the matchup band, doomed or not - finishing owns the frame. Only
+    // with no head in reach does the wound rank designate fresh,
+    // skipping whatever dies without us unless everything does.
+    // PvZ grind: with nothing wounded the pack walks the nearest down
+    // instead of holding an old head.
+    val anyWounded = wounds.values.exists(_ > 0)
+    val nearestId = Maff.minBy(inScope)(t => t.pixelDistanceCenter(squad.centroidKey)).map(_.id)
+    val inQueue = (if (vsZerg && ! anyWounded) orderForPick(ordered, nearestId, anyWounded) else ordered)
+      .filter(byId.contains)
     val pick = FocusFire.designate(
-      ordered,
+      if (vsZerg && ! anyWounded) orderForPick(ordered, nearestId, anyWounded) else ordered,
       inQueue.toSet,
       id => wounds.getOrElse(id, 0),
       id => byId.get(id).exists(t => FocusFire.isDoomed(committed.getOrElse(id, 0), t.totalHealth)))

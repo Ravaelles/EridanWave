@@ -57,9 +57,9 @@ class FocusFireSuite extends AnyFunSuite {
     assert( ! FocusFire.packFights(holding = false, engaged = false, nearestFoeTiles = 3.0))
   }
 
-  test("the active strategy answers the own pick") {
-    assert(FocusFire.strategy == MostWoundedBonusEight)
+  test("the reach band is the matchup, not the experiment switch") {
     assert(MostWoundedBonusEight.bonusTiles == 4.0)
+    assert(FocusFire.reachBonusTiles(vsZerg = false, vsProtossMirror = false) == 4.0)
   }
 
   test("a wounded head holds while it stands in scope, doomed or not") {
@@ -73,6 +73,27 @@ class FocusFireSuite extends AnyFunSuite {
   test("a healthy head yields the moment anything bleeds") {
     assert(FocusFire.designate(Vector(7), Set(7, 98), Map(7 -> 0, 98 -> 50), _ => false) == Some(98))
     assert(FocusFire.designate(Vector(7), Set(7, 98), Map(7 -> 0, 98 -> 0), _ => false) == Some(7))
+  }
+
+  test("reach past the gun is matchup-gated, not unanimous") {
+    assert(FocusFire.pvpBonusTiles == 3.0)
+    assert(FocusFire.reachBonusTiles(vsZerg = true, vsProtossMirror = false) == 0.0)
+    assert(FocusFire.reachBonusTiles(vsZerg = false, vsProtossMirror = true) == 3.0)
+    assert(FocusFire.reachBonusTiles(vsZerg = false, vsProtossMirror = false) == MostWoundedBonusEight.bonusTiles)
+  }
+
+  test("the shared take needs the band, the plant needs the gun") {
+    assert(FocusFire.takesShared(vsZerg = true, vsProtossMirror = false, inRange = true, gapPx = 0.0))
+    assert( ! FocusFire.takesShared(vsZerg = true, vsProtossMirror = false, inRange = false, gapPx = 32.0))
+    assert(FocusFire.takesShared(vsZerg = false, vsProtossMirror = true, inRange = false, gapPx = 3.0 * 32.0))
+    assert( ! FocusFire.takesShared(vsZerg = false, vsProtossMirror = true, inRange = false, gapPx = 3.0 * 32.0 + 1.0))
+    assert(FocusFire.takesShared(vsZerg = false, vsProtossMirror = false, inRange = false, gapPx = 99999.0))
+  }
+
+  test("with nothing wounded the pack walks the nearest down") {
+    assert(FocusFire.orderForPick(Vector(7, 98), Some(98), anyWounded = true) == Vector(7, 98))
+    assert(FocusFire.orderForPick(Vector(7, 98), Some(98), anyWounded = false) == Vector(98, 7))
+    assert(FocusFire.orderForPick(Vector(7, 98), None, anyWounded = false) == Vector(7, 98))
   }
 
   test("fresh designation hunts wounded first, unwounded second") {
