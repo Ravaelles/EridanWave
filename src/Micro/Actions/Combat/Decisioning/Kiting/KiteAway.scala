@@ -193,6 +193,24 @@ object KiteAway {
   def shouldKite(shieldWound: Int, meleeNearby: Boolean): Boolean =
     shieldWound > freshShieldWound && meleeNearby
 
+  /**
+   * PvP cooling allowance, in frames (owner order): a cooling gun with
+   * this much wait left kites while the enemy presses, wound or not -
+   * the wait is paid anyway, so the line spends it on distance instead
+   * of standing in range posing. Loaded volleys, plants and fresh
+   * shields keep their holds above; this owns only cooling hulls past
+   * them, never a loaded gun and never a fresh one.
+   */
+  var pvpCoolingKiteCooldown: Int = 18
+
+  /**
+   * Cooling kite (pure numbers for the suite): in PvP with a long
+   * cooldown still to wait and an enemy pressing, the hull yields
+   * ground instead of posing through the wait.
+   */
+  def kitesWhileCooling(pvp: Boolean, cooldownLeft: Int, enemyPressing: Boolean): Boolean =
+    pvp && cooldownLeft >= pvpCoolingKiteCooldown && enemyPressing
+
   /** A banked mineral stock this big buys the trade: skip kiting, keep DPS up. */
   var richBankMinerals: Int = 1000
 

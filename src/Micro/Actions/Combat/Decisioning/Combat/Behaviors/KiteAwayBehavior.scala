@@ -314,6 +314,11 @@ object KiteAwayBehavior extends PerGame {
     // never gets to hold them for shots they never live to fire. Guns
     // alone cannot be outrun, so the hull holds its last volleys instead.
     if (KiteHold.shouldFleeNearDead(unit.shieldPoints, unit.unitClass.maxShields, enemyInMargin, hasMeleeNearby)) return true
+    // PvP cooling allowance (owner order): 18+ frames of wait with the
+    // enemy pressing means kite, wound or not. Loaded volleys, plants
+    // and fresh shields decided above; this owns only cooling hulls
+    // past them, never a loaded gun and never a fresh one.
+    if (KiteAway.kitesWhileCooling(pvpRules, unit.cooldownLeft, enemyInMargin)) return true
     if ( ! KiteAway.shouldRetreat(unit.totalHealth, unit.cooldownLeft, enemyInMargin, hasMeleeNearby)) return false
 
     true

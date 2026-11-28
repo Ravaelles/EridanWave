@@ -155,12 +155,7 @@ object ApproachEnemyFormation {
         val gap = unit.pixelDistanceEdge(foe) * Maff.inv32
         val excess = gap - unit.pixelRangeAgainst(foe) * Maff.inv32
         val stride = if (! hot && excess > farStrideExcessTiles) math.min(excess - 1.0, farStrideTiles) else advanceStepTiles
-        val stepped = unit.pixel.project(foe.pixel, stride * 32.0).walkablePixel
-        unit.agent.decision.set(stepped)
-        combat.maneuvers.move()
-        unit.agent.act("DressAdvance")
-
-        return true
+        if (stepAt(unit, combat, foe, stride, "DressAdvance")) return true
       }
     }
     // Nearby slots are walked to, never the far goal: chasing a
@@ -185,12 +180,7 @@ object ApproachEnemyFormation {
         // a nudge past the blades is still past the blades.
         if ( ! screened && unit.lastChangedPosition >= stallFrames) {
           nearestKnownFoe(unit).foreach { foe =>
-            val stepped = unit.pixel.project(foe.pixel, stallStepTiles * 32.0).walkablePixel
-            unit.agent.decision.set(stepped)
-            combat.maneuvers.move()
-            unit.agent.act("DressAdvance")
-
-            return true
+            if (stepAt(unit, combat, foe, stallStepTiles, "DressAdvance")) return true
           }
         }
         // Explicit hold, not the stationary skip: a standing hull keeps
@@ -203,6 +193,22 @@ object ApproachEnemyFormation {
 
         true
     }
+  }
+
+  /**
+   * One dress step (shared by the metronome and the stall nudge): walk
+   * the given tiles at the foe, sign the act, claim the frame. The
+   * two callers used to inline the same five lines with different
+   * strides - one helper now, so the step can never disagree with
+   * itself about direction, walkability or the claim.
+   */
+  private def stepAt(unit: FriendlyUnitInfo, combat: Combat, foe: UnitInfo, strideTiles: Double, act: String): Boolean = {
+    val stepped = unit.pixel.project(foe.pixel, strideTiles * 32.0).walkablePixel
+    unit.agent.decision.set(stepped)
+    combat.maneuvers.move()
+    unit.agent.act(act)
+
+    true
   }
 
   /**
@@ -245,12 +251,13 @@ object ApproachEnemyFormation {
     // Squadless hulls march: without a pack there is nothing to dress.
     if (unit.squad.isEmpty) return false
     if (farFromPack(unit)) return false
-    // The pack brawls together (owner order): a blade whose mate already
-    // fights never dresses - one hull brawling while the rest pose is a
-    // donation in detail. Blades only: ranged lines hold their arc while
-    // individuals kite. Entry on any fight sign, release only once every
-    // blade stands clear (2.0/3.5 band, no boundary flap).
-    if (unit.unitClass.melee && packFighting(unit)) return false
+    // The pack fights together (owner order): NObody dresses while a
+    // mate fights - one hull dueling while the rest pose is a donation
+    // in detail, ranged arc or not. Entry on any fight sign, release
+    // only once every mate stands clear (2.0/3.5 band, no boundary
+    // flap). Pre-contact approach keeps its dress: no fight sign, no
+    // release.
+    if (packFighting(unit)) return false
     // Dress on a seen enemy inside formation range, and hold the dress
     // past its edge: sight flicker at the boundary must not flap the
     // line between dressing and charging every other frame. Farther

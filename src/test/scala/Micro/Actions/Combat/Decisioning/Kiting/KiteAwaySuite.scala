@@ -232,4 +232,12 @@ class KiteAwaySuite extends AnyFunSuite {
     assert( ! KiteAway.mustHideFromTemplar(isDragoon = true, cooldownLeft = 30, templarNear = false))
     assert( ! KiteAway.mustHideFromTemplar(isDragoon = false, cooldownLeft = 30, templarNear = true))
   }
+
+  test("pvp cooling allowance: 18+ frames of wait with pressure means kite") {
+    assert(KiteAway.kitesWhileCooling(pvp = true, cooldownLeft = 18, enemyPressing = true))
+    assert(KiteAway.kitesWhileCooling(pvp = true, cooldownLeft = 30, enemyPressing = true))
+    assert( ! KiteAway.kitesWhileCooling(pvp = true, cooldownLeft = 17, enemyPressing = true))
+    assert( ! KiteAway.kitesWhileCooling(pvp = true, cooldownLeft = 30, enemyPressing = false))
+    assert( ! KiteAway.kitesWhileCooling(pvp = false, cooldownLeft = 30, enemyPressing = true))
+  }
 }
