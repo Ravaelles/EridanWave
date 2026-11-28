@@ -96,17 +96,6 @@ object FightOrFlee extends Action {
     // standing in trades the hull for the cover's DPS (BetaStar: 1 goon
     // into 2 goons under cannons). Range advantage still fights.
     staticOutgunned = staticCovered(u) && locallyOutnumbered(u) && ! outrangesNearest(u),
-    // Too close to static guns: a ranged hull inside their reach walks
-    // home instead of posing - the stand-and-nudge dance donated hulls
-    // while the rally kept pulling them back in. Ranged ground hulls
-    // only (the stand legs' own family); melee chew, scouts and reaver
-    // pairs keep their doctrines. Absolute over commitments, never over
-    // physics (cannotFight decides first) or the hall run (the kernel
-    // answers that).
-    staticRetreat = {
-      val rangedGround = u.unitClass.isWarrior && ! u.unitClass.melee && ! u.flying && ! Protoss.Reaver(u)
-      rangedGround && FightRules.staticRetreat(staticNearTiles(u), homeTiles(u), base.hallTargeted)
-    },
     // Sunken trap: a blade inside the colony's reach cannot trade with
     // it at all - the pack math above needs outnumbering, but a solo
     // hull dies the same, so it walks home instead of planting volleys
@@ -117,19 +106,6 @@ object FightOrFlee extends Action {
     u.unitClass.isWarrior && ! u.flying && u.matchups.enemies.exists(e =>
       e.alive && e.likelyStillThere && e.unitClass.isStaticDefense && e.canAttack(u) &&
       u.pixelDistanceEdge(e) <= e.pixelRangeAgainst(u) + FightRules.staticCoverMarginTiles * 32.0)
-
-  /** Nearest static defense that can hit us, in tiles - the guns we never pose under. */
-  private def staticNearTiles(u: FriendlyUnitInfo): Double =
-    Maff.minBy(u.matchups.enemies.view.filter(e =>
-      e.alive && e.likelyStillThere && e.unitClass.isStaticDefense && e.canAttack(u)))(
-      u.pixelDistanceEdge(_)).map(u.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
-
-  /** Nearest our hall, in tiles - inside it we stand our ground instead
-    * of walking home from home. No bases (baseless UMS) reads infinite,
-    * so the rule always binds there. */
-  private def homeTiles(u: FriendlyUnitInfo): Double =
-    Maff.minBy(With.geography.ourBases)(b => u.pixelDistanceCenter(b.heart.center))
-      .map(b => u.pixelDistanceCenter(b.heart.center) * Maff.inv32).getOrElse(Double.PositiveInfinity)
 
   /** Nearest live Sunken that can hit us, in tiles - the trap the blade walks home from. */
   private def sunkenNear(u: FriendlyUnitInfo): Double =
