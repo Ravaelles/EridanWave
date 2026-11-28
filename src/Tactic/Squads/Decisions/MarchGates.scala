@@ -33,6 +33,7 @@ object MarchGates {
     // predicate, so gate and verdict agree by construction.
     MarchGate(MarchLabel.CatchUp, (_, unit) =>
       unit.shouldFight &&
+      ! unit.isHighTemplar &&
       ! unit.verdictRetreat &&
       ! unit.hasContact &&
       unit.nearestStaticTiles.forall(_ > MarchDress.staticDressTiles) &&

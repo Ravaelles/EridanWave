@@ -37,6 +37,7 @@ class MarchGateOrderSuite extends AnyFunSuite {
     isDarkTemplar       : Boolean = false,
     isCorsair           : Boolean = false,
     isDragoon           : Boolean = false,
+    isHighTemplar       : Boolean = false,
     isWarrior           : Boolean = false,
     isLoadedShuttle     : Boolean = false,
     isSuicide           : Boolean = false,
@@ -53,7 +54,7 @@ class MarchGateOrderSuite extends AnyFunSuite {
     hasContact          : Boolean = false): MarchUnit = {
     nextId += 1
     MarchUnit(
-      nextId, isDarkTemplar, isCorsair, isDragoon, isWarrior, isLoadedShuttle,
+      nextId, isDarkTemplar, isCorsair, isDragoon, isHighTemplar, isWarrior, isLoadedShuttle,
       isSuicide, shouldFight, verdictRetreat, verdictDuel, hasDuel, nearestWarriorTiles, distHomeTiles, nearestArmedTiles, nearestStaticTiles, nearestVisibleArmedTiles, behindAlphaTiles, hasContact)
   }
 
@@ -140,6 +141,12 @@ class MarchGateOrderSuite extends AnyFunSuite {
     unit(isWarrior = true, shouldFight = true,
       nearestWarriorTiles = Some(3.0), nearestVisibleArmedTiles = 30.0, behindAlphaTiles = 10.0),
     Some(MarchLabel.CatchUp))
+
+  check("a trailing templar never sprints - the escort owns its feet",
+    facts(enemyIsProtoss = true, enemyDragoonSeen = true),
+    unit(isWarrior = true, isHighTemplar = true, shouldFight = true,
+      nearestWarriorTiles = Some(3.0), nearestVisibleArmedTiles = 30.0, behindAlphaTiles = 10.0),
+    None)
 
   check("a packed hunter with no fight consensus marches the legs",
     facts(enemyIsProtoss = true, enemyDragoonSeen = true),

@@ -39,6 +39,8 @@ object MarchLabel {
 
   case object RallyingToPack extends MarchLabel("Rallying to pack centroid")
 
+  case object TemplarEscort extends MarchLabel("Templar escort")
+
   case object MarchingToSlot extends MarchLabel("Marching to formation slot")
 
   case object UmsHold extends MarchLabel("UmsHold")

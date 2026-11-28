@@ -69,6 +69,22 @@ object SquadRally {
   def shouldJoinAlly(distTiles: Double): Boolean =
     distTiles >= allyJoinTiles
 
+  /** Templar escort standoff, in tiles: the anchor sits this far behind
+    * the pack centroid away from the nearest threat - close enough to
+    * cast over the pack and be covered by it, far enough that a storm
+    * box on the pack's edge never catches the caster (the friendly-fire
+    * veto would mute every cast from inside the ball). */
+  val templarBehindTiles: Double = 3.0
+
+  /**
+   * Escort anchor (pure pixels for the suite): the centroid pushed away
+   * from the nearest threat by the standoff. No threat, no foe-axis -
+   * the escort holds the centroid itself. A threat standing on the
+   * centroid has no away to push to, so the anchor stays put.
+   */
+  def templarAnchor(centroid: Pixel, foe: Option[Pixel], behindTiles: Double = templarBehindTiles): Pixel =
+    foe.filter(f => f != centroid).map(f => centroid.project(f, -behindTiles * 32.0)).getOrElse(centroid)
+
   /**
    * Retreat never rallies (pure flags for the suite): a warrior falling
    * back walks its own way out instead of rejoining the pack centroid -

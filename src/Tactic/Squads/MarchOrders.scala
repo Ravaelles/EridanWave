@@ -400,7 +400,7 @@ object MarchOrders {
     // statics owning their reach); retreat outranks everything. Same
     // predicate the gate reads, ticked once here: the latches are
     // idempotent within the frame, so gate and verdict agree.
-    val catchUpFullSpeed = marchUnit.shouldFight && ! verdictRetreat && ! marchUnit.hasContact &&
+    val catchUpFullSpeed = marchUnit.shouldFight && ! marchUnit.isHighTemplar && ! verdictRetreat && ! marchUnit.hasContact &&
       marchUnit.nearestStaticTiles.forall(_ > MarchDress.staticDressTiles) &&
       CatchUpMarch.catchUp(marchUnit.unitId, marchUnit.behindAlphaTiles)
     // Drill pins the verdict (owner order, extraordinary formation):
@@ -492,6 +492,7 @@ object MarchOrders {
       isMelee           = unit.unitClass.melee,
       nearEnemyTiles    = nearEnemyTiles)
     val (finalMarch, rallying) = rallyLeg(squad, unit, finalTravel, suicide, slotOpen)
+    val templarPixel           = templarLeg(squad, unit, suicide)
     val (outliering, outlierPixel) = outlierLeg(squad, unit, suicide, slotOpen)
     val joinPixel              = joinLeg(squad, unit, suicide, slotOpen)
     val (holding, homing)      = dressLeg(squad, unit, meanDistToGoalTiles, suicide, dressOpen)
@@ -520,8 +521,8 @@ object MarchOrders {
     // and the enemy closes the distance. Fallbacks step back, stragglers
     // rally home, everyone else holds. Strides, creeps and marches wait
     // for a formed line. Warriors only: eyes keep their jobs.
-    val terminus = ?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(umsHolding, umsPixel, ?(farWait, farCreep, ?(holding, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch))))))))
-    val label    = ?(assembling || drillHold, MarchLabel.WaitingForPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(rallying || homing, MarchLabel.RallyingToPack, MarchLabel.MarchingToSlot)))))
+    val terminus = templarPixel.getOrElse(?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(umsHolding, umsPixel, ?(farWait, farCreep, ?(holding, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch)))))))))
+    val label    = if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(assembling || drillHold, MarchLabel.WaitingForPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(rallying || homing, MarchLabel.RallyingToPack, MarchLabel.MarchingToSlot)))))
     (terminus, label)
   }
 
@@ -553,7 +554,7 @@ object MarchOrders {
   // Straggler rally (Stardust): a unit lagging behind the marching pack
   // rejoins the pack centroid first instead of walking alone to its slot.
   // Returning units keep their own slots - they are meant to disperse.
-  // Slow hulls (Reavers) rally on a longer leash so they keep their slot
+    // Slow hulls (Reavers) rally on a longer leash so they keep their slot
   // and their shot instead of chasing the pack all march.
   // A retreating warrior never rallies: it walks its own way out instead
   // of rejoining the pack centroid it just fled - the line it left is
@@ -570,12 +571,40 @@ object MarchOrders {
   }
 
   /**
+   * Templar escort (owner order): a High Templar walks with the pack
+   * instead of milling through the march legs - catch-up sprints, dress
+   * slots, far waits and outlier rallies all assume guns the caster does
+   * not have, so they strand it alone ahead or park it under fire. The
+   * escort owns every non-retreating ladder frame: hold the standoff
+   * behind the centroid away from the nearest threat (a spot the
+   * friendly-fire veto never mutes), walk there otherwise - and a
+   * committed cast keeps its own pixel, so the escort marches the
+   * walk instead of dragging the hull home mid-cast. Casters never
+   * drill, never dress, never rally home.
+   */
+  private def templarLeg(squad: Squad, unit: FriendlyUnitInfo, suicide: Boolean): Option[Pixel] = {
+    // Ladder only: UMS Templar play keeps today's legs.
+    if (With.umsMode || ! Protoss.HighTemplar(unit)) return None
+
+    if (suicide || ! unit.canMove) return None
+
+    val centroid = squad.centroidGround
+    // A committed cast walks its own pixel: the escort holds the frame
+    // around it instead of dragging the hull home mid-cast.
+    unit.agent.spellIntent match {
+      case Some((_, spot, _)) => Some(spot.walkablePixel)
+      case None =>
+        val foe = Maff.minBy(unit.matchups.threats.view.filter(_.likelyStillThere))(_.pixelDistanceEdge(unit))
+        Some(SquadRally.templarAnchor(centroid, foe.map(_.pixel)).walkablePixel)
+    }
+  }
+
+  /**
    * Outlier rally (owner order): a hull far ahead of the pack and
    * locally outnumbered rejoins the centroid instead of dueling alone.
    * Ground blades and guns only: fliers dance their own dance, Dark
    * Templar duel alone by doctrine. Rally, never retreat.
-   */
-  private def outlierLeg(squad: Squad, unit: FriendlyUnitInfo, suicide: Boolean, slotOpen: Boolean): (Boolean, Pixel) = {
+   */  private def outlierLeg(squad: Squad, unit: FriendlyUnitInfo, suicide: Boolean, slotOpen: Boolean): (Boolean, Pixel) = {
     if (unit.flying || Protoss.DarkTemplar(unit)) return (false, unit.pixel)
 
     val pack = squad.centroidGround

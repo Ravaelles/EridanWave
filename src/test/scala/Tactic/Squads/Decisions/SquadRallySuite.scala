@@ -63,4 +63,12 @@ class SquadRallySuite extends AnyFunSuite {
     assert( ! SquadRally.isRallyingLatched(id, 4.2, 4.0))
     assert(SquadRally.isRallyingLatched(id, 4.6, 4.0))
   }
+
+  test("the escort anchor sits behind the pack away from the threat") {
+    assert(SquadRally.templarBehindTiles == 3.0)
+    assert(SquadRally.templarAnchor(Pixel(0, 0), Some(Pixel(320, 0))) == Pixel(-96, 0))
+    assert(SquadRally.templarAnchor(Pixel(100, 100), Some(Pixel(100, 100))) == Pixel(100, 100))
+    assert(SquadRally.templarAnchor(Pixel(100, 100), None) == Pixel(100, 100))
+    assert(SquadRally.templarAnchor(Pixel(0, 0), Some(Pixel(0, 320)), 2.0) == Pixel(0, -64))
+  }
 }

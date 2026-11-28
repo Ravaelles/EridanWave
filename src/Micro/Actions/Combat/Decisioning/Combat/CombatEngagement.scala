@@ -105,8 +105,10 @@ private[Decisioning] object EngagePipeline {
         // Outlier rally first: a hull fighting alone ahead of a clean
         // pack walks home to the live centroid whatever the march voted
         // - same feet as the terminal below, so the gait never splits
-        // the frame against it.
-        if (Tactic.Squads.MarchOrders.outlierStandsDown(unit)) {
+        // the frame against it. Templars never rally: the escort owns
+        // their feet outright (march side), so the duel stands down
+        // instead of yo-yoing home against it.
+        if ( ! Protoss.HighTemplar(unit) && Tactic.Squads.MarchOrders.outlierStandsDown(unit)) {
           unit.agent.act("RallyingToPack")
           val home = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
           if (unit.pixelDistanceCenter(home) > 3 * 32) {
@@ -368,8 +370,10 @@ private[Decisioning] object EngagePipeline {
       // rallying reforms the line. The centroid is read live, never
       // from the march intent - the march leg gates on consensus the
       // duel does not share, but home is home either way. Standing fire
-      // stays untouched - only feet obey here.
-      if (Tactic.Squads.MarchOrders.outlierStandsDown(unit)) {
+      // stays untouched - only feet obey here. Templars never rally:
+      // the escort owns their feet (march side), so the duel stands
+      // down instead of yo-yoing home against it.
+      if ( ! Protoss.HighTemplar(unit) && Tactic.Squads.MarchOrders.outlierStandsDown(unit)) {
         unit.agent.act("RallyingToPack")
         val home = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
         if (unit.pixelDistanceCenter(home) > 3 * 32) {
