@@ -14,8 +14,13 @@ import Micro.Heuristics.Potential
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.?
+import Utilities.Latch
 
 class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) {
+
+  /** Chase side memory (rule 10): the latch holds the in-band side,
+    * unit-keyed, cleared with every other latch once per game. */
+  private val chaseLatch = new Latch
 
   private[Decisioning] def applyForce(label: ForceLabel, force: Force): Unit = {
     if (force.lengthFast > 0) {
@@ -182,7 +187,17 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) {
   }
 
   private def breakToAttack(): Unit = {
-    if (combat.shouldChase && combat.idealDistanceForward >= 32) {
+    // Chase latch (owner order, rule 10): the gap breathes across the
+    // chase line every time both balls step, so a sharp gate flips the
+    // feet between chase-steps and attack orders every other frame and
+    // neither volley lands. Enter the chase past two tiles out, leave
+    // it at one - inside the band the hull holds its side. Outside the
+    // band nothing changes.
+    val chasing = chaseLatch(unit.id,
+      fires    = combat.shouldChase && combat.idealDistanceForward >= KiteEngine.chaseEnterPx,
+      releases = ! combat.shouldChase || combat.idealDistanceForward < KiteEngine.chaseReleasePx,
+      initial  = combat.shouldChase && combat.idealDistanceForward >= KiteEngine.chaseEnterPx)
+    if (chasing) {
       chase()
     } else if (regroupWithPack()) {
       // Acted and moved inside: the pack recenters instead of charging.
