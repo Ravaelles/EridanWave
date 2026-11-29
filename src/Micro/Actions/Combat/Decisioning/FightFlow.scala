@@ -1,6 +1,9 @@
 package Micro.Actions.Combat.Decisioning
 
 import Micro.Agency.CommanderCore
+import Lifecycle.With
+import Mathematics.Maff
+import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.SquadState
 import Utilities.?
@@ -147,6 +150,79 @@ object FightFlow {
     else if (s.dressHolds) FightPhase.Dress
     else if (s.closeCalled) FightPhase.Close
     else FightPhase.March
+
+  /**
+   * Production seam (thin game reads, decides nothing): builds the
+   * snapshot the phase kernel ranks, field for field from today's
+   * gates. Retreat reads the held verdict like the suite pins;
+   * loadedShot repeats the Volley gate verbatim; kiteWanted repeats
+   * the engine doctrine formula on live reads (real shields, edge
+   * distances - the engine pools HP and centers); dress reads the
+   * latched feet-owner; the hunt reuses its read-only latch; dodge
+   * and march-feet read the technique itself, decided just before.
+   * Crucial victims stay false: their pick executes shots, so the
+   * seam cannot read it without splitting the kernel - the shadow
+   * measures that gap, the split is queued.
+   */
+  def read(unit: FriendlyUnitInfo, combat: Combat): FightSnapshot = {
+    val profile = Kiting.KiteProfiles.forUnit(unit)
+    val dragoon = Kiting.KiteProfiles.asDragoon(profile)
+    val dragoonHull = Protoss.Dragoon(unit)
+    val threats = unit.matchups.threats.view.filter(_.likelyStillThere)
+    val chasePx = profile.chaseTiles * 32.0
+    val foeWarriors = With.units.enemy.view.filter(u => u.alive && u.unitClass.isWarrior)
+    val scope = Kiting.DuelScope.read(
+      With.enemies.exists(_.isZerg),
+      With.enemies.exists(_.isTerran),
+      foeWarriors.exists(_.unitClass.isZerg),
+      foeWarriors.exists(u => Protoss.Dragoon(u) || Protoss.Zealot(u)))
+    val cooling = ! dragoon.holdsForVolley(unit.cooldownLeft)
+    val pressed = threats.exists(f => unit.pixelDistanceEdge(f) <= unit.pixelRangeAgainst(f) + profile.enemyMarginTiles * 32.0)
+    val meleeNear = threats.exists(f => f.unitClass.melee && unit.pixelDistanceEdge(f) <= 2.0 * 32.0)
+    val meleeChase = threats.exists(f => f.unitClass.melee && unit.pixelDistanceEdge(f) <= chasePx)
+    val hydraChase = unit.matchups.threatsInPixels(chasePx).exists(t => t.likelyStillThere && Zerg.Hydralisk(t))
+    val gunsNear = threats.exists(t => t.canAttack(unit) && ! t.unitClass.melee && unit.pixelDistanceEdge(t) * Maff.inv32 <= profile.chaseTiles)
+    val designatedInRange = combat.target.exists(t =>
+      unit.inRangeToAttack(t) && VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))
+    val motionHeld = Tactic.Squads.Decisions.MotionVerdict.held(unit.id, With.frame)
+    val target = unit.agent.toAttack
+    FightSnapshot(
+      canAct = unit.alive,
+      dodgeNeeded = combat.techniqueIs(Techniques.Dodge),
+      marchOwnsFeet = combat.techniqueIs(Techniques.Walk),
+      crucialVictimArmed = false,
+      retreatOrdered = Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame) &&
+        ! Tactic.Squads.Decisions.ClusterPosture.overrulesRetreat(
+          unit.squad.flatMap(_.battlePosture),
+          Information.Battles.ArmyStrength.score(
+            With.battles.globalAttack.us.skimStrengthUnits,
+            With.battles.globalAttack.enemy.skimStrengthUnits)),
+      loadedShot = VolleyDiscipline.shouldVolley(
+        retreating = combat.shouldRetreat,
+        unit.cooldownLeft,
+        designatedInRange),
+      kiteWanted = threats.nonEmpty && ((cooling && pressed) ||
+        (dragoonHull && scope.zergRules && Kiting.KiteEngine.kitesZergDuel(unit.shieldWound, meleeNear) && (pressed || meleeNear)) ||
+        Kiting.KiteEngine.pressesEarly(dragoonHull && scope.zergRules, cooling, meleeChase) ||
+        Kiting.KiteEngine.fleesHydras(dragoonHull && scope.zergRules, unit.shieldPoints, unit.cooldownLeft, hydraChase) ||
+        Kiting.KiteEngine.pressesTerran(dragoonHull && scope.terranPure, cooling, gunsNear)),
+      dressHolds = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Dress,
+      closeCalled = Maff.minBy(threats)(unit.pixelDistanceEdge)
+        .exists(f => unit.pixelDistanceEdge(f) > unit.pixelRangeAgainst(f)),
+      searchWanted = HuntBehavior.shouldHunt(
+        umsMode = With.umsMode,
+        hasVisibleEnemies = With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior),
+        isWarrior = unit.unitClass.isWarrior,
+        isReaver = Protoss.Reaver(unit),
+        canMove = unit.canMove && ! unit.loaded,
+        hasTarget = target.isDefined,
+        targetVisible = target.forall(_.visible),
+        targetBeyondPursuit = target.exists(t => unit.pixelsToGetInRange(t) > Formation.FormationHold.holdPursuitTiles * 32.0),
+        targetBeyondSight = target.exists(t => ! t.visible && unit.pixelsToGetInRange(t) > unit.sightPixels + HuntBehavior.sightMarginPixels),
+        verdictDuel = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Duel,
+        dressHeld = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Dress) &&
+        HuntBehavior.huntLatched(unit))
+  }
 
   /**
    * Grouped first-claims dispatch: walks phases in table order, stages

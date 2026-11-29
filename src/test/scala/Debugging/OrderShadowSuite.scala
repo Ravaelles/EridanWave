@@ -1,0 +1,49 @@
+package Debugging
+
+import org.scalatest.funsuite.AnyFunSuite
+
+/**
+ * Order shadow: every duel frame tallies the kernel-predicted order
+ * against the dispatch-claimed one ("-" for survival and unclaimed).
+ * Agreement is the healthy state - the kernel specifies, the table
+ * executes. A sustained mismatch pair names the phase the kernel
+ * misreads, per order, so the per-order migrations below know which
+ * decider to subsume first. Counted, not probed - the Duel rows carry
+ * both orders, the summary carries the rate and the worst pairs.
+ */
+class OrderShadowSuite extends AnyFunSuite {
+
+  test("full agreement reports the rate, not pairs") {
+    OrderShadow.reset()
+    OrderShadow.tally("Kite", "Kite")
+    OrderShadow.tally("Fight", "Fight")
+    val report = OrderShadow.summary()
+    assert(report.contains("100%"))
+    assert( ! report.contains(">"))
+  }
+
+  test("mismatch pairs report with counts, agreement first") {
+    OrderShadow.reset()
+    OrderShadow.tally("Kite", "Kite")
+    OrderShadow.tally("Kite", "Close")
+    OrderShadow.tally("Kite", "Close")
+    OrderShadow.tally("Fight", "Fight")
+    val report = OrderShadow.summary()
+    assert(report.contains("50%"))
+    assert(report.contains("Kite>Close 2"))
+  }
+
+  test("survival and unclaimed read as gaps, never as orders") {
+    OrderShadow.reset()
+    OrderShadow.tally("-", "Fight")
+    OrderShadow.tally("Kite", "-")
+    val report = OrderShadow.summary()
+    assert(report.contains("->Fight 1"))
+    assert(report.contains("Kite>- 1"))
+  }
+
+  test("empty ledger reports no duels") {
+    OrderShadow.reset()
+    assert(OrderShadow.summary().contains("no duels"))
+  }
+}

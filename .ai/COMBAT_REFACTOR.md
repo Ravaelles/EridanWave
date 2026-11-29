@@ -44,6 +44,11 @@ Status words: `TODO` (untouched), `ACTIVE` (current focus), `DONE`
 - AdvanceSplit tripwire: DONE (ledger + phase kernel, 6-test suite
   green; 5 UMS games read none sustained - 55 scattered duel-without-tech
   frames, all short of the 12f streak, Dress-held release texture).
+- Order shadow (kernel-vs-dispatch agreement meter): DONE (FightFlow.read
+  production seam + OrderShadow ledger, 4-test suite green; 4 UMS games
+  read 18-41% agree - Move>Engage is dressed-feet/dueling-guns by design,
+  Kite>- is kernel-wants/gate-denies and Move>- is next; each pair drives
+  one order migration).
 - Everything else: TODO (inventory below is the map, not the verdict).
 
 ## A. Duel dispatch - one table, but the kernel is advisory, not executed
