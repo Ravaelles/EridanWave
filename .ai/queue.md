@@ -6,6 +6,7 @@ Details live in `details/` - the queue keeps one line per item.
 
 ## Now
 
+- REFACTOR LEFTOVERS (owner order: highest priority - the phase part is done, these three are not): (1) retreat vote merge waits for a LADDER game showing a sustained non-verdict split (RetreatSplit ledger armed, UMS reads none sustained); (2) maneuver charge split (charge holds/approaches decide mid-move) needs a game showing the mis-fire, UMS or ladder; (3) per-order form kernels only if an OrderShadow pair sustains one (none has - do not build ceremony).
 - 1DragWounded flee-first (owner order: survive first, shoot from the edge): bar is winning volley cadence or corner awareness; 2026-11-25 reps (VICTORY 895f + DEFEAT 676f) predate the wounded/dress rework - needs a fresh map re-run before any new code.
 - Large-fleer clearance (owner order 2026-11-25: 1.2 mineral / 3.1 geyser rings, shared kernel + Retreat veto): shipped, volley cadence kept; deaths still land in the (12,4x) pocket - corner awareness open, no code until the owner scopes it.
 - PvP anti-DT cannon placement (owner: choke pylon, then choke cannon by 5-tile anchor, then hall cannon): needs a ladder PvP with DTs (tile distance to choke + no ChokeCannonNoSlot).
