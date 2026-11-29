@@ -52,6 +52,21 @@ object KiteEngine {
   def kitesZergDuel(shieldWound: Int, meleeWithin2Tiles: Boolean): Boolean =
     shieldWound > 0 || meleeWithin2Tiles
 
+  /** Escape clearance (owner order): a dying hull wedged in its own pack
+   * cannot slip out - mates stacked inside half a tile make room through
+   * the traffic system instead of standing on the escape. Ten shields
+   * or less with three friendly warriors on top. */
+  def clearsEscape(shieldPoints: Int, mateCount: Int): Boolean =
+    shieldPoints <= 10 && mateCount >= 3
+
+  /** Early press (owner order, ZealDrag_v_LingsHydra): fast blades closing
+   * through the chase band press a cooling PvZ gun even under guns -
+   * waiting for contact donates the surround. Loaded guns keep the plant
+   * below; only cooling hulls yield early. PvP keeps the contact rule
+   * untouched. */
+  def pressesEarly(pvzDuel: Boolean, cooling: Boolean, meleeChase: Boolean): Boolean =
+    pvzDuel && cooling && meleeChase
+
   def kitesWhileCooling(profile: DragoonDuel, pvp: Boolean, cooldownLeft: Int, enemyPressing: Boolean): Boolean =
     pvp && cooldownLeft >= profile.mildCooldown && enemyPressing
 

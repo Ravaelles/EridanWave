@@ -370,4 +370,19 @@ class KiteEngineSuite extends AnyFunSuite {
     assert(KiteEngine.kitesZergDuel(shieldWound = 1, meleeWithin2Tiles = false))
     assert(KiteEngine.kitesZergDuel(shieldWound = 14, meleeWithin2Tiles = false))
   }
+
+  test("a dying hull boxed by its pack clears the escape, whole or spaced hulls never") {
+    assert(KiteEngine.clearsEscape(shieldPoints = 10, mateCount = 3))
+    assert(KiteEngine.clearsEscape(shieldPoints = 0, mateCount = 5))
+    assert( ! KiteEngine.clearsEscape(shieldPoints = 11, mateCount = 3))
+    assert( ! KiteEngine.clearsEscape(shieldPoints = 10, mateCount = 2))
+    assert( ! KiteEngine.clearsEscape(shieldPoints = 80, mateCount = 9))
+  }
+
+  test("fast blades closing through the chase press a cooling PvZ gun early") {
+    assert(KiteEngine.pressesEarly(pvzDuel = true, cooling = true, meleeChase = true))
+    assert( ! KiteEngine.pressesEarly(pvzDuel = true, cooling = false, meleeChase = true))
+    assert( ! KiteEngine.pressesEarly(pvzDuel = true, cooling = true, meleeChase = false))
+    assert( ! KiteEngine.pressesEarly(pvzDuel = false, cooling = true, meleeChase = true))
+  }
 }

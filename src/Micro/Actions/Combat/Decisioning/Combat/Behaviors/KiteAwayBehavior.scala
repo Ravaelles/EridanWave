@@ -6,6 +6,7 @@ import Mathematics.{Maff, WoundMargin}
 import Micro.Actions.Combat.Decisioning.Kiting.{ClusterSafety, DragoonDuel, FacingAway, HoldToShoot, KiteEngine, KiteProfile, KiteProfiles, KiteYield, MaintainRangeFromYourTarget, SteadyGround, ZealotDuel}
 import Micro.Actions.Combat.Maneuvering.FleeMineralClearance
 import Micro.Agency.{Commander, OrderContinue}
+import Micro.Coordination.Pushing.TrafficPriorities
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.UnitFilters.{IsSlowling, IsSpeedling}
@@ -33,7 +34,9 @@ object KiteAwayBehavior extends PerGame {
    * contact, healthy-and-nothing-close, hold-to-shoot, masonry).
    * The PvZ dragoon rule bypasses the mirror holds, never the shared
    * ones: a wounded or melee-pressed dragoon still spends its loaded
-   * volley first and still yields contact while near-dead.
+   * volley first and still yields contact while near-dead. The early
+   * press (chase-band melee on a cooling gun, pressesEarly) is PvZ-only
+   * as well - mirrors keep the contact rule.
    */
   var kiteEnabled: Boolean = true
 
@@ -238,7 +241,13 @@ object KiteAwayBehavior extends PerGame {
     // this hull enters the kite decision; far hulls decline and walk to
     // the fight through Close instead.
     val meleeNear = inMargin(unit).exists(_.unitClass.melee)
-    val meleePressing = ! unit.unitClass.melee && (meleeNear || (! gunsNear && meleeChase))
+    // Early press (owner order, ZealDrag_v_LingsHydra): fast blades closing
+    // through the chase band press a cooling hull even under guns - waiting
+    // for contact donates the surround while the gun cools for nothing.
+    // Loaded guns keep the plant below; PvP keeps the contact rule
+    // untouched (kernel pins the matchup split).
+    val coolingEarly = KiteEngine.pressesEarly(zergRules, ! dragoon.holdsForVolley(unit.cooldownLeft), meleeChase)
+    val meleePressing = ! unit.unitClass.melee && (meleeNear || (! gunsNear && meleeChase) || coolingEarly)
     val zergFresh = zergRules && shielded && unit.shieldWound <= profile.zergShieldWound && ! pvzKite
     if ((pvpRules || zergRules) && ! zergFresh && meleePressing &&
       ! dragoon.isNearDead( unit.shieldPoints, unit.unitClass.maxShields)) {
@@ -540,6 +549,19 @@ object KiteAwayBehavior extends PerGame {
     // its far flight.
     val fleeFirst = dragoon.fleesFirst( unit.totalHealth, nearestMeleeTiles)
     val runFar = nearDeadFar || fleeFirst
+    // Escape clearance (owner order): a dying dragoon wedged in its own
+    // pack cannot slip out - mates stacked inside half a tile make room
+    // through the traffic system instead of standing on the escape.
+    // Bump priority: the hull is already leaving, so the pack yields the
+    // corridor (boarding preempts the same way). Dragoons only for now;
+    // blades want the ball, not the gap.
+    if (Protoss.Dragoon(unit) && runFar) {
+      val boxedMates = unit.matchups.allies.count(a => a.friendly.exists(f =>
+        f.alive && f.id != unit.id && ! f.flying && f.unitClass.isWarrior && f.pixelDistanceEdge(unit) <= 0.5 * 32.0))
+      if (KiteEngine.clearsEscape(unit.shieldPoints, boxedMates)) {
+        Commander.pushAway(unit, unit.pixel, TrafficPriorities.Bump)
+      }
+    }
     // No guns nearby, blades on top: a loaded hull still steps out
     // instead of planting into the swing - the gap reopens and the next
     // volley fires from range for free. Guns nearby keep the mirror
