@@ -42,4 +42,15 @@ class ZealotLeashSuite extends AnyFunSuite {
     assert(ZealotLeash.releaseFor(ZealotLeash.escortLeashTiles) < 0.0)
     assert(ZealotLeash.shouldRejoin(0.6, ZealotLeash.escortLeashTiles))
   }
+
+  test("combat buildings inside eight tiles veto the leash") {
+    // Walking zealots back to their dragoons through static guns
+    // donates them - a Sunken or Cannon inside this band owns the
+    // leash's frame, so the duel (or the hold) keeps it instead.
+    assert(ZealotLeash.staticVetoTiles == 8.0)
+    assert(ZealotLeash.staticVetoed(0.0))
+    assert(ZealotLeash.staticVetoed(8.0))
+    assert( ! ZealotLeash.staticVetoed(8.01))
+    assert( ! ZealotLeash.staticVetoed(Double.PositiveInfinity))
+  }
 }

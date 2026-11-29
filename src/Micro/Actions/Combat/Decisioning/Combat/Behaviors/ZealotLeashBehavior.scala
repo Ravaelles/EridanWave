@@ -52,6 +52,13 @@ object ZealotLeashBehavior {
     if (Maff.minBy(unit.matchups.enemies.view.filter(e =>
       e.alive && Terran.SiegeTankSieged(e)))(
       _.pixelDistanceEdge(unit)).exists(t => TankHug.holdsTank(unit.pixelDistanceEdge(t) * Maff.inv32, isMelee = true))) return false
+    // Static guns veto the leash outright (owner order): rejoining
+    // across a Sunken or a Cannon walks the blade into guns that never
+    // miss, so the duel (or the behind-goons hold) owns the frame.
+    val nearCombatBuildingTiles = Maff.minBy(unit.matchups.enemies.view.filter(e =>
+      e.alive && e.likelyStillThere && e.unitClass.isCombatBuilding && e.unitClass.attacksGround))(
+      _.pixelDistanceEdge(unit)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    if (ZealotLeash.staticVetoed(nearCombatBuildingTiles)) return false
     // Minority blades screen their guns: below three quarters of the
     // pack the leash pulls them back to their Dragoon instead of
     // roaming, and holds them there. Mustered Terran guns glue them
