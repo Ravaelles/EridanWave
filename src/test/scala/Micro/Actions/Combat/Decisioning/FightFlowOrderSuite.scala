@@ -12,16 +12,16 @@ import org.scalatest.funsuite.AnyFunSuite
  */
 class FightFlowOrderSuite extends AnyFunSuite {
 
-  test("the flow dodges, shoots the crucial, retreats, then duels") {
+  test("the flow dodges, shoots the crucial, retreats, shoots, then searches") {
     assert(FightFlow.order.map(_._1) == Vector(
       FightPhase.Dodge,
       FightPhase.CrucialShoot,
       FightPhase.Retreat,
       FightPhase.Shoot,
+      FightPhase.Search,
       FightPhase.Kite,
       FightPhase.Dress,
       FightPhase.Close,
-      FightPhase.Search,
       FightPhase.March))
   }
 
@@ -41,9 +41,9 @@ class FightFlowOrderSuite extends AnyFunSuite {
     assert(stages.map(_._1.name) == Vector("Potshot", "Rearguard", "Retreat"))
   }
 
-  test("shoot volleys, aims, stands and plants before any footwork") {
+  test("shoot aims, stands, volleys, then kites") {
     val stages = FightFlow.order.toMap.apply(FightPhase.Shoot)
-    assert(stages.map(_._1.name) == Vector("Aim", "ContainFire", "DragoonStand", "Volley"))
+    assert(stages.map(_._1.name) == Vector("Aim", "DragoonStand", "ContainFire", "Volley"))
   }
 
   test("kite yields, then dances") {

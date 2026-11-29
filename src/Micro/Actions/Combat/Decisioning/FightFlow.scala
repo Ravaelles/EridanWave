@@ -18,8 +18,10 @@ import Utilities.?
  * leaving); Retreat outranks Shoot (a leaving hull walks - the dying
  * volley lives inside Retreat as a one-frame spend, never as a plant);
  * Shoot outranks Kite (a loaded gun never yields ground - the cooldown
- * bands are disjoint by construction); Kite outranks Dress (a cooling
- * pressed hull yields instead of posing the line open); Dress outranks
+ * bands are disjoint by construction); blind Search outranks Kite and
+ * Dress (a ghost the line does not hold against belongs to the mop-up -
+ * the Hunt gate keeps the dress veto inside); Kite outranks Dress (a
+ * cooling pressed hull yields instead of posing the line open); Dress outranks
  * Close (hold the line unless its release fires); Close outranks Search
  * and March (fight before travel). March-owned feet (Walk technique)
  * skip everything but Dodge - the old Walk-first order, stated plainly.
@@ -94,9 +96,12 @@ object FightFlow {
       (TechniquePipeline.RetreatStage, false)),
     FightPhase.Shoot -> Vector(
       (TechniquePipeline.AimStage, false),
-      (EngagePipeline.ContainFireStage, true),
       (TechniquePipeline.DragoonStandStage, false),
+      (EngagePipeline.ContainFireStage, true),
       (EngagePipeline.VolleyDuelStage, true)),
+    FightPhase.Search -> Vector(
+      (TechniquePipeline.DarkTemplarHuntStage, false),
+      (EngagePipeline.HuntStage, true)),
     FightPhase.Kite -> Vector(
       (EngagePipeline.KiteDuelStage, true),
       (TechniquePipeline.SuperKiteStage, false)),
@@ -112,9 +117,6 @@ object FightFlow {
       (EngagePipeline.PushDuelStage, true),
       (EngagePipeline.ScavengeDuelStage, true),
       (EngagePipeline.CloseDuelStage, true)),
-    FightPhase.Search -> Vector(
-      (TechniquePipeline.DarkTemplarHuntStage, false),
-      (EngagePipeline.HuntStage, true)),
     FightPhase.March -> Vector(
       (TechniquePipeline.WalkStage, false),
       (EngagePipeline.AdvanceGateStage, true)))
@@ -126,9 +128,9 @@ object FightFlow {
   /**
    * Phase kernel: pure priority over the snapshot. Field order is the
    * contract - Dodge beats march-owned feet, feet beat CrucialShoot,
-   * CrucialShoot beats Retreat, Retreat beats Shoot, Shoot beats Kite,
-   * Kite beats Dress, Dress beats Close, Close beats Search, Search
-   * beats March. Retreat reads the squad verdict (held bus, overrules,
+   * CrucialShoot beats Retreat, Retreat beats Shoot, Shoot beats Search,
+   * Search beats Kite, Kite beats Dress, Dress beats Close, Close beats
+   * March. Retreat reads the squad verdict (held bus, overrules,
    * latches) - a wounded hull without squad orders never retreats
    * here. The PvZ dragoon rule arrives inside kiteWanted (wounded or
    * melee inside two tiles); the kernel only ranks it.
@@ -140,10 +142,10 @@ object FightFlow {
     else if (s.crucialVictimArmed) FightPhase.CrucialShoot
     else if (s.retreatOrdered) FightPhase.Retreat
     else if (s.loadedShot) FightPhase.Shoot
+    else if (s.searchWanted) FightPhase.Search
     else if (s.kiteWanted) FightPhase.Kite
     else if (s.dressHolds) FightPhase.Dress
     else if (s.closeCalled) FightPhase.Close
-    else if (s.searchWanted) FightPhase.Search
     else FightPhase.March
 
   /**

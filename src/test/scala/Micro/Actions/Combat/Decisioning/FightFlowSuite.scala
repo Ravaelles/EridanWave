@@ -61,9 +61,10 @@ class FightFlowSuite extends AnyFunSuite {
     assert(FightFlow.phaseFor(base.copy(loadedShot = true, kiteWanted = true, dressHolds = true)) == FightPhase.Shoot)
   }
 
-  test("a cooling pressed hull yields instead of posing the line") {
+  test("a cooling pressed hull yields instead of closing, but hunts ghosts first") {
     assert(FightFlow.phaseFor(base.copy(kiteWanted = true, dressHolds = true)) == FightPhase.Kite)
     assert(FightFlow.phaseFor(base.copy(kiteWanted = true, dressHolds = true, closeCalled = true)) == FightPhase.Kite)
+    assert(FightFlow.phaseFor(base.copy(searchWanted = true, kiteWanted = true, dressHolds = true, closeCalled = true)) == FightPhase.Search)
   }
 
   test("an unpressed line holds before it closes") {
@@ -71,9 +72,9 @@ class FightFlowSuite extends AnyFunSuite {
     assert(FightFlow.phaseFor(base.copy(dressHolds = true, closeCalled = true)) == FightPhase.Dress)
   }
 
-  test("a broken line closes, then searches, then marches") {
+  test("a broken line closes, ghosts divert to the hunt, then marches") {
     assert(FightFlow.phaseFor(base.copy(closeCalled = true)) == FightPhase.Close)
-    assert(FightFlow.phaseFor(base.copy(closeCalled = true, searchWanted = true)) == FightPhase.Close)
+    assert(FightFlow.phaseFor(base.copy(closeCalled = true, searchWanted = true)) == FightPhase.Search)
     assert(FightFlow.phaseFor(base.copy(searchWanted = true)) == FightPhase.Search)
     assert(FightFlow.phaseFor(base) == FightPhase.March)
   }
