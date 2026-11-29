@@ -53,6 +53,20 @@ Status words: `TODO` (untouched), `ACTIVE` (current focus), `DONE`
   lings at 58:26 and 62:20, 2-1 mirror - no regression, mechanism
   intact; the walk starts at the predicted order and falls back
   downward, Walk-technique untouched).
+- PvZ kite doctrine hardening (owner-ordered, after the dispatch):
+  DONE (cooldown bar 18 -> 10, wounded 7 + hp<=80; healthy-hold
+  exception with isFullyHealthy pinning fresh-but-not-pristine hulls;
+  kiteGate beside outerGate so the gate never vetoes the verdict;
+  walk-back floor with no edge cap on PvZ lone kites + firing-solution
+  override, so a Kite verdict always moves. Base 1608 green,
+  StarEngine 5/5 incl. the hydra-only and healthy-hold pins;
+  2DragUpg 3-0 with zero losses, ZealDrag 3-0 twice - no regression).
+- Zealots behind goons (owner-ordered): DONE (Formation kernel:
+  press-free check, 70% blade share, 2x local skim, 2.5/2.0-tile
+  bands; leg hooked after the leash holding two tiles behind the
+  foremost Dragoon; kernel 3/3, StarEngine hold/majority/overmatch
+  3/3; ZealDrag 2-1 at 92:27 with 74-85 holds/game, mirror untouched
+  by construction - gate reads hydras: 0 acts).
 - Everything else: TODO (inventory below is the map, not the verdict).
 
 ## A. Duel dispatch - one table, but the kernel is advisory, not executed
@@ -79,7 +93,10 @@ Status words: `TODO` (untouched), `ACTIVE` (current focus), `DONE`
   resolution, pursuit latch, formation hold. Thin orchestration, no duels.
 - `Combat.dispatchByTechnique` (`Decisioning/Combat.scala:511`): technique
   select/transition/consensus, advance computation, then engage. Two
-  advances still disagree (technique vs duel origin) - queued, needs a game.
+  advances measured benign by AdvanceSplit (scattered
+  duel-without-tech only, never sustained) - kept as stage inputs,
+  the order hint selects the walk start instead of merging blind
+  (see order list item 3).
 - `CombatTechniques` / `CombatDistances` / `CombatManeuvers`
   (`Decisioning/Combat/`): technique votes, gap math, feet movers.
   Maneuvers still decide mid-move (charge holds/approaches) - legwork
@@ -256,7 +273,7 @@ through the FightFlow table above:
   `MotionMismatch`, `FormationAudit`, `FlapLedger`, `DeathWatch`,
   `ErrorLedger` (greppable area.Cause.at:line).
 
-## Current focus: KITEAWAY (ACTIVE)
+## Current focus: order list below (KITEAWAY DONE - design reference kept)
 
 One question: does THIS dragoon yield THIS frame, and as what?
 Intuitive verdict names (owner order, no jargon):
