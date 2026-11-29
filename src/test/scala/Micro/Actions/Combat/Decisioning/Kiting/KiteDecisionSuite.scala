@@ -105,15 +105,15 @@ class KiteDecisionSuite extends AnyFunSuite {
 
   test("healthy hulls with nothing close hold instead of kiting") {
     // Same bar, same health, but the duel is out of contact reach and
-    // the victim is out of range too: a fresh hull keeps its volleys
-    // and its ground instead of kiting, and the old ladder is gated
-    // the same way - no Kite from any branch.
+    // the wound is a scratch: a fresh hull keeps its volleys and its
+    // ground instead of kiting, and the old ladder is gated the same
+    // way - no Kite from any branch.
     val f = base.copy(
       cooldownLeft = 20,
-      totalHealth = 180,
+      totalHealth = 175,
       hitPoints = 100,
-      shieldWound = 0,
-      shieldPoints = 80,
+      shieldWound = 5,
+      shieldPoints = 75,
       hasVictim = true,
       victimInRange = false,
       nothingReachesWithBonus = true,
@@ -196,15 +196,16 @@ class KiteDecisionSuite extends AnyFunSuite {
 
   test("the PvP lobby hold never stands down a PvZ duel over the bar") {
     // The mirror fresh-hold reads the lobby; on UMS the lobby lies
-    // (Protoss slot, Zerg warriors), so a healthy PvZ hull would
-    // stand on shields alone. The bar overrules it.
+    // (Protoss slot, Zerg warriors), so a marked PvZ hull would stand
+    // on shields alone. The bar overrules it (healthy hulls hold
+    // instead - pinned beside this one).
     val f = base.copy(
       pureProtossLobby = true,
       cooldownLeft = 20,
-      totalHealth = 180,
+      totalHealth = 160,
       hitPoints = 100,
-      shieldWound = 0,
-      shieldPoints = 80,
+      shieldWound = 20,
+      shieldPoints = 60,
       hasVictim = true,
       victimInRange = true,
       nothingReachesWithBonus = true,

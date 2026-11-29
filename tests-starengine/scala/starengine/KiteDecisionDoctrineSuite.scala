@@ -95,7 +95,14 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
         latencyFrames = FixedLatency,
         templarNear = false,
         anchorIsBuilding = nearest.exists(_.kind.isBuilding),
-        fullyHealthy = damageTaken == 0 && me.hp >= me.maxHp,
+        // Pooled-bar split: shields absorb first, so hull HP is what
+        // remains past the remaining shields - mirrors the production
+        // fullyHealthy read (fresh bar, whole hull).
+        fullyHealthy = KiteEngine.isFullyHealthy(
+          shieldWound,
+          (me.hp - shieldPoints).toInt,
+          (me.maxHp - ShieldBar).toInt,
+          profile.zergShieldWound),
         // No Scourge on this scenario, so the prey exception never fires.
         preyVictim = false,
         outrangedVictim = nearest.exists(f => me.rangeAgainst(f) < f.rangeAgainst(me)),

@@ -86,6 +86,15 @@ object KiteEngine {
     pvtDuel && cooling && gunsClosing
 
   /**
+   * Fully healthy (pure numbers for the suite): shields within the
+   * fresh bar and a whole hull - scratched paint still holds the line,
+   * but a marked hull or a dented hull kites. One definition for the
+   * seam and the gate, so both read the same verdict.
+   */
+  def isFullyHealthy(shieldWound: Int, hitPoints: Int, maxHitPoints: Int, woundBar: Int): Boolean =
+    shieldWound <= woundBar && hitPoints >= maxHitPoints
+
+  /**
    * Healthy hold (owner order): a fully healthy hull with nothing
    * inside the contact band holds instead of kiting - a fresh dragoon
    * trades free hits while the duel is still out of contact reach.

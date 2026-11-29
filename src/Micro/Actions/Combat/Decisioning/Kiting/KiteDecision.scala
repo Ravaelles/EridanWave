@@ -197,7 +197,7 @@ object KiteSituation {
       preyVictim = target.exists(Zerg.Scourge),
       outrangedVictim = target.exists(t =>
         ! t.unitClass.isBuilding && unit.pixelRangeAgainst(t) < t.pixelRangeAgainst(unit)),
-      fullyHealthy = unit.shieldWound == 0 && unit.hitPoints == unit.unitClass.maxHitPoints,
+      fullyHealthy = KiteEngine.isFullyHealthy(unit.shieldWound, unit.hitPoints, unit.unitClass.maxHitPoints, dragoon.zergShieldWound),
       cooldownLeft = unit.cooldownLeft,
       shieldWound = unit.shieldWound,
       shieldPoints = unit.shieldPoints,

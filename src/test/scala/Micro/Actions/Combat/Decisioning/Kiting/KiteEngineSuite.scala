@@ -472,6 +472,13 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! cooldownYield(cooldownLeft = 25, meleeChase = false))
   }
 
+  test("fully healthy means scratched paint on a whole hull") {
+    assert(KiteEngine.isFullyHealthy(shieldWound = 0, hitPoints = 100, maxHitPoints = 100, woundBar = 8))
+    assert(KiteEngine.isFullyHealthy(shieldWound = 8, hitPoints = 100, maxHitPoints = 100, woundBar = 8))
+    assert( ! KiteEngine.isFullyHealthy(shieldWound = 9, hitPoints = 100, maxHitPoints = 100, woundBar = 8))
+    assert( ! KiteEngine.isFullyHealthy(shieldWound = 0, hitPoints = 99, maxHitPoints = 100, woundBar = 8))
+  }
+
   test("walk-back paces the cooling hull home by the next volley") {
     // Pixels a hull covers backing off while cooling: full cooldown
     // minus reaction, floored at zero - never negative, never a guess.

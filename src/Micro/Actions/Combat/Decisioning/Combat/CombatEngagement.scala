@@ -384,7 +384,7 @@ private[Decisioning] object EngagePipeline {
         unit.cooldownLeft,
         target.exists(Zerg.Scourge),
         target.exists(t => ! t.unitClass.isBuilding && unit.pixelRangeAgainst(t) < t.pixelRangeAgainst(unit)),
-        fullyHealthy = unit.shieldWound == 0 && unit.hitPoints == unit.unitClass.maxHitPoints,
+        fullyHealthy = KiteEngine.isFullyHealthy(unit.shieldWound, unit.hitPoints, unit.unitClass.maxHitPoints, dragoon.zergShieldWound),
         foeClose = unit.matchups.threatsInPixels(dragoon.holdContactTiles * 32.0).exists(_.likelyStillThere),
         unit.matchups.targetNearest.exists(_.unitClass.isBuilding),
         unit.matchups.threatsInPixels(chasePx).exists(t =>
