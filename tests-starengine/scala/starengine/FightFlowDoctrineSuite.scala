@@ -150,8 +150,45 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
     assert( ! pilot.phases.take(60).contains(FightPhase.Kite), "healthy hulls with distant lings close instead of kiting")
   }
 
-  test("early press kites closing blades under guns instead of waiting for contact") {
-    val early = new FlowPilot((700.0, 1400.0), () => false, earlyPress = true, hydraPress = true, terranPress = true)
+  /**
+   * Fully healthy opening (ZealDrag_v_LingsHydra): a full-HP dragoon
+   * whose gun is still cooling must yield to lings already inside the
+   * 7-tile chase band - waiting for the 2-tile contact donates the
+   * surround, and the wound ladder never opens for a scratchless hull.
+   * A loaded gun with something hittable still holds its volley: the
+   * kite owns cooling frames only, never a spent shot.
+   */
+  test("fully healthy cooling dragoon kites closing lings, loaded hulls hold the volley") {
+    def coolingDuel(press: Boolean): (FlowPilot, World) = {
+      val dragoon = new Body(Protoss.Dragoon, 600.0, 900.0, Protoss.Dragoon.maxTotalHealth)
+      dragoon.cooldownLeft = 20
+      val foes = (0 until 4).map(i => new Body(Zerg.Zergling, 600.0 + i * 30.0, 900.0 - 6.5 * 32.0, Zerg.Zergling.maxTotalHealth))
+      val pilot = new FlowPilot((600.0, 1400.0), () => false, earlyPress = press, hydraPress = true, terranPress = true)
+      val world = new World(Seq(dragoon), foes, (Seq(dragoon).map(o => o -> pilot) ++ foes.map(f => f -> new Pilots.ZombieAttack(w => w.ours, (600.0, 1400.0)))).toMap, Seq.empty)
+      (pilot, world)
+    }
+    val (early, earlyWorld) = coolingDuel(press = true)
+    earlyWorld.run(30)
+    println(s"DIAG healthy-cooling early phases=${early.phases.take(30).mkString(",")}")
+    assert(early.phases.nonEmpty, "the duel must run")
+    assert(early.phases.head == FightPhase.Kite, "a fully healthy cooling dragoon yields to closing lings from frame zero")
+    val (late, lateWorld) = coolingDuel(press = false)
+    lateWorld.run(30)
+    println(s"DIAG healthy-cooling legacy phases=${late.phases.take(30).mkString(",")}")
+    assert(late.phases.nonEmpty, "the legacy duel must run")
+    assert(late.phases.head == FightPhase.Close, "without the early press the hull walks at the surround instead of kiting")
+    assert(late.phases.take(3).forall(_ != FightPhase.Kite), "without the early press the opening frames stand the chase-band press down")
+    // Loaded boundary: full HP, gun ready, ling hittable - the volley stands.
+    val dragoon = new Body(Protoss.Dragoon, 600.0, 900.0, Protoss.Dragoon.maxTotalHealth)
+    val closeFoes = (0 until 2).map(i => new Body(Zerg.Zergling, 600.0 + i * 30.0, 900.0 - 3.0 * 32.0, Zerg.Zergling.maxTotalHealth))
+    val holdPilot = new FlowPilot((600.0, 1400.0), () => false)
+    val holdWorld = new World(Seq(dragoon), closeFoes, (Seq(dragoon).map(o => o -> holdPilot) ++ closeFoes.map(f => f -> new Pilots.ZombieAttack(w => w.ours, (600.0, 1400.0)))).toMap, Seq.empty)
+    holdWorld.run(1)
+    println(s"DIAG healthy-loaded phases=${holdPilot.phases.mkString(",")}")
+    assert(holdPilot.phases.head == FightPhase.Shoot, "a loaded hull with something hittable spends the volley instead of kiting")
+  }
+
+  test("early press kites closing blades under guns instead of waiting for contact") {    val early = new FlowPilot((700.0, 1400.0), () => false, earlyPress = true, hydraPress = true, terranPress = true)
     val late = new FlowPilot((700.0, 1400.0), () => false, earlyPress = false, hydraPress = false, terranPress = false)
     val (flowKills, flowLost) = grindMixed(_ => early, f => new Pilots.ZombieAttack(w => w.ours, (700.0, 1400.0)))
     val (lateKills, lateLost) = grindMixed(_ => late, f => new Pilots.ZombieAttack(w => w.ours, (700.0, 1400.0)))
