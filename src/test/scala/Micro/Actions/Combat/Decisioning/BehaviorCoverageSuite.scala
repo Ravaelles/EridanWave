@@ -3,15 +3,16 @@ package Micro.Actions.Combat.Decisioning
 import org.scalatest.funsuite.AnyFunSuite
 
 /**
- * Behavior contract registry: every dispatch stage in every pipeline
- * names the gate suite that pins its unit contract. Add a stage,
- * add a row - the set-equality below fails on either side until both
- * match. Suicide suites assert the behavior; gate suites assert WHO
- * the behavior may ever apply to.
+ * Behavior contract registry: every dispatched FightFlow stage names
+ * the gate suite that pins its unit contract. Add a stage, add a row -
+ * the set-equality below fails on either side until both match. Suicide
+ * suites assert the behavior; gate suites assert WHO the behavior may
+ * ever apply to. The phase table in FightFlow owns the dispatch order;
+ * this suite owns the registry.
  */
 class BehaviorCoverageSuite extends AnyFunSuite {
 
-  private val technique: Map[String, Seq[String]] = Map(
+  private val fight: Map[String, Seq[String]] = Map(
     "AvoidEffects" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
     "Avoid" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
     "StaticKeepOff" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
@@ -28,9 +29,7 @@ class BehaviorCoverageSuite extends AnyFunSuite {
     "Retreat" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
     "Brawl" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
     "Abuse" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
-    "SuperKite" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"))
-
-  private val engage: Map[String, Seq[String]] = Map(
+    "SuperKite" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
     "ContainFire" -> Seq("Micro.Actions.Combat.Decisioning.EngageStageGatesSuite"),
     "Hunt" -> Seq(
       "Micro.Actions.Combat.Decisioning.EngageStageGatesSuite",
@@ -39,13 +38,13 @@ class BehaviorCoverageSuite extends AnyFunSuite {
     "ZealotLeash" -> Seq("Micro.Actions.Combat.Decisioning.EngageStageGatesSuite"),
     "ClusterRejoin" -> Seq(
       "Micro.Actions.Combat.Decisioning.EngageStageGatesSuite",
-      "Tactic.Squads.Decisions.ClusterCohesionSuite"))
-
-  private val duel: Map[String, Seq[String]] = Map(
+      "Tactic.Squads.Decisions.ClusterCohesionSuite"),
     "Push" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
     "Scavenge" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
     "Formation" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
-    "Charge" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
+    "Volley" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
+    "Kite" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
+    "Close" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
     "CoolingSlide" -> Seq(
       "Micro.Actions.Combat.Decisioning.DuelStageGatesSuite",
       "Micro.Actions.Combat.Decisioning.CoolingSlideBehaviorSuite"))
@@ -69,16 +68,8 @@ class BehaviorCoverageSuite extends AnyFunSuite {
     table.values.flatten.toSeq.distinct.foreach(Class.forName)
   }
 
-  test("every technique stage states its unit contract") {
-    checkRegistry(TechniquePipeline.stages.map(_.name).toSet, technique, "technique")
-  }
-
-  test("every engage stage states its unit contract") {
-    checkRegistry(EngagePipeline.stages.map(_.name).toSet, engage, "engage")
-  }
-
-  test("every duel stage states its unit contract") {
-    checkRegistry(EngagePipeline.duelStages.map(_.name).toSet, duel, "duel")
+  test("every FightFlow stage states its unit contract") {
+    checkRegistry(FightFlow.allStages.map(_.name).toSet, fight, "fight")
   }
 
   test("every static claim states its unit contract") {

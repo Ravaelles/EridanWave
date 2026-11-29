@@ -12,8 +12,7 @@ import org.scalatest.funsuite.AnyFunSuite
 class StatePermissionsSuite extends AnyFunSuite {
 
   private def pipelineNames: Set[String] =
-    (EngagePipeline.stages ++ EngagePipeline.duelStages ++ TechniquePipeline.stages)
-      .map(_.name).toSet
+    FightFlow.allStages.map(_.name).toSet
 
   private def listedNames: Set[String] =
     Tactic.Squads.Decisions.SquadState.allStates.flatMap(_.allowed).toSet

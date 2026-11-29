@@ -126,7 +126,7 @@ class SquadStateSuite extends AnyFunSuite {
       "ContainFire", "AlwaysAttack",
       "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim"))
     assert(Fighting.allowed == Set(
-      "Charge", "ContainFire", "AlwaysAttack", "Brawl", "Abuse", "SuperKite",
+      "Volley", "Kite", "Close", "ContainFire", "AlwaysAttack", "Brawl", "Abuse", "SuperKite",
       "Scavenge", "Push", "CoolingSlide", "Potshot",
       "DragoonStand", "DragoonCarrier", "DragoonMineDefuse",
       "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide",

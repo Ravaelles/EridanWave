@@ -13,7 +13,6 @@ import Micro.Actions.Combat.Maneuvering.Retreat
 import Micro.Actions.Combat.Maneuvering.ArtilleryKeepOff
 import Micro.Actions.Combat.Tactics.Brawl
 import Micro.Agency.Commander
-import Micro.Agency.CommanderCore
 import Micro.Agency.UnitIntentionReason
 import Micro.Coordination.Pushing.TrafficPriorities
 import Tactic.Squads.Decisions.ClusterPosture
@@ -546,27 +545,14 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
       ! MarchOrders.assemblyHolding(unit) &&
       MotionVerdict.held(unit.id, With.frame) != MotionVerdict.Dress
 
-    var i = 0
-    var claimed = false
-    // Arbitration window (live since Step 3): technique bids and
-    // duel bids resolve together, once, by reason rank - first posted
-    // wins ties. Loop control stays first-claims: later bodies carry
-    // load-bearing side effects, so the rank only arbitrates posted
-    // bids, never runs new stages.
-    // engage() re-opens idempotently and resolves on every path.
-    unit.agent.capturingBids = true
-    unit.agent.bidReason = None
-    while (i < TechniquePipeline.stages.length && ! claimed) {
-      val stage = TechniquePipeline.stages(i)
-      claimed = Tactic.Squads.Decisions.SquadState.allows(unit, stage.name) && stage.shouldRun(unit, this, advance).claimed
-      i += 1
-    }
-    // The engage never claims: it runs for side effects when nothing
-    // above owned the frame. Probe the gate (change-only): which of the
-    // three legs holds the duel out.
-    Debugging.Probe.note("Duel", unit.id, s"claimed=$claimed engage=${shouldEngage && advance} ready=${unit.ready} tech=$technique")
-    if ( ! claimed && shouldEngage && advance) engagement.engage()
-    else CommanderCore.resolveBids(unit)
+    // FightFlow owns the whole duel dispatch (owner order): one ordered
+    // table of phases instead of the technique-plus-engage loops - the
+    // stages keep their exact gates, only the global order is new.
+    // engage() runs unconditionally here (it used to need an unclaimed
+    // technique plus fight-and-advance); retreat, walk and dodge frames
+    // claim through their own phases now instead of skipping the duel.
+    // The bid window opens and resolves once inside the dispatch.
+    engagement.engage(advance)
   }
 
   private[Decisioning] def techniqueIs(candidates: Technique*): Boolean = candidates.contains(technique)

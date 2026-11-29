@@ -16,7 +16,7 @@ import Micro.Agency.Commander
 import Micro.Agency.CommanderCore
 import Micro.Agency.UnitIntentionReason
 import Micro.Targeting.TradeSense
-import ProxyBwapi.Races.Protoss
+import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.ClusterPosture
 import Tactic.Squads.Decisions.MarchDress
@@ -170,13 +170,6 @@ private[Decisioning] object EngagePipeline {
       UnitControl.claimedIf(ClusterRejoinBehavior.run(unit, combat))
   }
 
-  val stages: Vector[BehaviorStage] = Vector(
-    ContainFireStage,
-    HuntStage,
-    AdvanceGateStage,
-    ZealotLeashStage,
-    ClusterRejoinStage)
-
   object PushDuelStage extends BehaviorStage("Push", DispatchBand.Medium, UnitIntentionReason.Duel) {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     // Grounded hulls only: fliers dance instead of pushing, and the push
@@ -216,20 +209,18 @@ private[Decisioning] object EngagePipeline {
   }
 
   /**
-   * Closing beats the cooling slide: the hold/kite duo runs before
-   * the raw charge. No closing or charging while retreating: the march
-   * goes home and the technique walks away, so approaching the guns (or
-   * charging them outright) is exactly the flap. KiteAway keeps its
-   * fighting withdrawal and TankHug keeps its own tank logic - only the
-   * raw charge yields. A taken branch still claims
-   * the frame when its inner legs decline, so the cooling slide never
-   * runs behind it. Any hull may close: the duo gates the how below.
+   * Loaded volley first (owner order, FightFlow SHOOT): a loaded gun
+   * with the designated victim truly in range holds instead of
+   * charging, kiting or pushing - volleys fire from the line, feet
+   * stay out of it. Cooling guns, retreating hulls and victimless
+   * frames keep the legs below. Non-dancers only: Wraiths and Mutalisks
+   * dance through SuperKite instead of planting.
    */
-  object ChargeDuelStage extends BehaviorStage("Charge", DispatchBand.Medium, UnitIntentionReason.Duel) {
+  object VolleyDuelStage extends BehaviorStage("Volley", DispatchBand.Medium, UnitIntentionReason.Duel) {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
-    // Any hull may close: the hold/kite duo gates the how
-    // below, including the immobile hold it never walks into.
-    def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+    // Any hull may plant except the dancers: their air dance owns the
+    // frame through SuperKite instead.
+    def appliesToUnit(unit: FriendlyUnitInfo): Boolean = ! unit.isAny(Terran.Wraith, Zerg.Mutalisk)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
       // Stand and shoot (owner order): a loaded gun with the designated
@@ -248,8 +239,38 @@ private[Decisioning] object EngagePipeline {
         return UnitControl.Claimed
       }
 
+      UnitControl.Declined
+    }
+  }
+
+  /**
+   * Kite while cooling (owner order, FightFlow KITE): pressed hulls
+   * yield ground instead of dying in place or donating the line.
+   * Shares the Charge gate below minus the worth veto - the veto
+   * assumes retreat answers, but the fight vote stands, so abstaining
+   * donates the hull on a stale attack order (5Drag_v_Lings). The
+   * worth veto keeps guarding the close below; the kite legs own the
+   * frame here (loaded volleys plant, cooling hulls yield).
+   */
+  object KiteDuelStage extends BehaviorStage("Kite", DispatchBand.Medium, UnitIntentionReason.Duel) {
+    override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+    // Any hull may yield: the legs gate the how below.
+    def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  /**
+   * Shared close/kite gate (one predicate for both halves of the old
+   * Charge, shared through the Kite stage): reach or a real chase plus pack
+   * arrival, no outlier or drill stand-down, no screen to hold - and a
+   * duel worth billing. The kite half may bypass the worth veto for
+   * pressed PvZ dragoons (the veto assumes retreat answers, but the
+   * fight vote stands, so abstaining donates the hull on a stale attack
+   * order); the close half never does. Returns the verdict plus the
+   * one-line breakdown the Close note signs when the duel stands the
+   * frame down.
+   */
+  def outerGate(unit: FriendlyUnitInfo, combat: Combat, bypassWorth: Boolean): (Boolean, String) = {
       // Lone blade chase (owner order, 1Drag_v_1Zeal): with no guns nearby
-      // the duel is free, so a chased hull always enters Charge -
+      // the duel is free, so a chased hull always enters -
       // otherwise the volley branch above declines healthy hulls while the
       // dance stands down for a kite that never comes, and the cooling
       // slide reaches contact instead.
@@ -268,6 +289,7 @@ private[Decisioning] object EngagePipeline {
         hasContact = unit.matchups.threatsInRange.nonEmpty,
         hasHittable = unit.matchups.targetsInRange.nonEmpty,
         seenNear = ApproachEnemyFormation.seenNearFoe(unit))
+      val loneBlade = KiteEngine.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)
       // Blades never charge on sight alone (owner order, 4+3Zeal): the
       // whole outer gate bows to the pack arrival - own duel, pack
       // fight or a real chase. Sight-only approaches march through the
@@ -321,7 +343,7 @@ private[Decisioning] object EngagePipeline {
       // swarm presses never stands the worth veto down - the veto
       // assumes retreat answers, but the fight vote stands, so
       // abstaining donates the hull on a stale attack order. The kite
-      // legs below own the frame instead (loaded volleys plant,
+      // legs own the frame instead (loaded volleys plant,
       // cooling hulls yield). Mirror duels keep the veto untouched, and
       // whole hulls without melee keep it too - same verdict as the
       // kite rule, same kernel.
@@ -330,29 +352,58 @@ private[Decisioning] object EngagePipeline {
         KiteEngine.kitesZergDuel(unit.shieldWound, unit.matchups.threats.exists(t =>
           t.likelyStillThere && t.unitClass.melee &&
             unit.pixelDistanceEdge(t) * Maff.inv32 <= 2.0))
-      val outer = (combat.distances.readyToApproachTarget || noVolley || profile.exemptFromVolley( unit.totalHealth) || combat.shouldChase || KiteEngine.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)) && bladeArrival && ! outlier && ! forced && ! screened && (tradeWorth || pvzSwarm)
-      if ( ! outer) UnitControl.Declined
-      else {
-        // Tanks are never closed: the hold stands off siege and unsieged
-        // guns alike instead of walking into unanswered fire. TankHug
-        // keeps its point-blank exception above, the kite keeps its
-        // fighting withdrawal - only the raw charge yields to the hold.
-        // The act logs the veto, so the trace shows the hold instead of
-        // a silent march-in. The old Approach leg is gone, merged into
-        // the Formation governor: one line, one advancer.
-        if ( ! TankHugBehavior.run(unit, combat) && ! KiteAwayBehavior.run(unit, combat) && ! TankHoldBehavior.run(unit, combat)) {
-          // Retreat veto never silent-claims: a retreating hull with no
-          // leg acting hands the frame to the cooling slide (which
-          // always signs) instead of standing idle under a stale stage
-          // label.
-          if (combat.shouldRetreat) UnitControl.Declined
-          else {
-            unit.agent.act("Engage")
-            combat.maneuvers.charge()
-            UnitControl.Claimed
-          }
-        }
-        else UnitControl.Claimed
+      val verdict = (combat.distances.readyToApproachTarget || noVolley || profile.exemptFromVolley( unit.totalHealth) || combat.shouldChase || loneBlade) && bladeArrival && ! outlier && ! forced && ! screened && (tradeWorth || (bypassWorth && pvzSwarm))
+
+      (verdict, s"ready=${combat.distances.readyToApproachTarget} noVolley=$noVolley loneBlade=$loneBlade arrival=$bladeArrival outlier=$outlier forced=$forced screened=$screened worth=$tradeWorth pvz=$pvzSwarm")
+    }
+
+    protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
+      val (open, _) = outerGate(unit, combat, bypassWorth = true)
+      if ( ! open) UnitControl.Declined
+      // Tanks are never closed: the hold stands off siege and unsieged
+      // guns alike instead of walking into unanswered fire. TankHug
+      // keeps its point-blank exception above, the kite keeps its
+      // fighting withdrawal - only the raw charge yields to the hold.
+      // The act logs the veto, so the trace shows the hold instead of
+      // a silent march-in. The old Approach leg is gone, merged into
+      // the Formation governor: one line, one advancer.
+      else if (TankHugBehavior.run(unit, combat) || KiteAwayBehavior.run(unit, combat) || TankHoldBehavior.run(unit, combat)) UnitControl.Claimed
+      else UnitControl.Declined
+    }
+  }
+
+  /**
+   * Close (owner order, FightFlow CLOSE): with the line dressed and no
+   * kite owned, a duel worth billing closes - chase, break or charge
+   * through the shared maneuvers. The worth veto binds here absolutely:
+   * charging outnumbered donates the hull, and the kite above already
+   * owns every withdrawal. A retreating hull never closes; its frame
+   * belongs to the march home through the retreat verdict below.
+   */
+  object CloseDuelStage extends BehaviorStage("Close", DispatchBand.Medium, UnitIntentionReason.Duel) {
+    override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+    // Any hull may close: the gate below decides, never the kind.
+    def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+    protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
+      val (open, why) = KiteDuelStage.outerGate(unit, combat, bypassWorth = false)
+      if ( ! open) {
+        // Decline ledger (owner order, 5Drag_v_Lings): an abstaining duel
+        // stands the hull down on a stale attack order while melee chews
+        // it - name the veto so the trace shows who stood the frame down.
+        // Change-only, like every other probe.
+        Debugging.Probe.note("CloseGate", unit.id, why)
+        UnitControl.Declined
+      } else if (combat.shouldRetreat) {
+        // Retreat veto never silent-claims: a retreating hull with no
+        // leg acting hands the frame to the cooling slide (which
+        // always signs) instead of standing idle under a stale stage
+        // label.
+        UnitControl.Declined
+      } else {
+        unit.agent.act("Engage")
+        combat.maneuvers.charge()
+        UnitControl.Claimed
       }
     }
   }
@@ -413,14 +464,10 @@ private[Decisioning] object EngagePipeline {
     PushDuelStage,
     ScavengeDuelStage,
     FormationDuelStage,
-    ChargeDuelStage,
+    VolleyDuelStage,
+    KiteDuelStage,
+    CloseDuelStage,
     CoolingSlideDuelStage)
-
-  def order: Seq[(String, DispatchBand)] =
-    stages.map(s => (s.name, s.band))
-
-  def duelOrder: Seq[(String, DispatchBand)] =
-    duelStages.map(s => (s.name, s.band))
 
   /**
    * Helpless prey, unit-level read for the engage gate and the formation
@@ -476,7 +523,7 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
         || unit.matchups.engagedUpon)
   }
 
-  private[Decisioning] def engage(): Boolean = {
+  private[Decisioning] def engage(techAdvance: Boolean): Boolean = {
     // AdjustLine first claim (owner order): while the squad is still
     // forming, an ahead hull falls straight back to the line instead of
     // posing, dueling, charging or marching alone - the dress, the march
@@ -530,17 +577,21 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
     // load-bearing side effects).
     unit.agent.capturingBids = true
     unit.agent.bidReason = None
-    var i = 0
-    var claimed = false
-    while (i < EngagePipeline.stages.length && ! claimed) {
-      val stage = EngagePipeline.stages(i)
-      claimed = Tactic.Squads.Decisions.SquadState.allows(unit, stage.name) && stage.shouldRun(unit, combat, advance).claimed
-      i += 1
-    }
-    if (claimed) {
-      CommanderCore.resolveBids(unit)
-
-      return true
+    // FightFlow dispatch (owner order): one ordered table of phases
+    // instead of the engage-plus-duel loops - the stages keep their
+    // exact gates, only the global order is new. Opens and resolves
+    // the bid window once.
+    val (claimed, phase) = FightFlow.dispatch(unit, combat, techAdvance, advance)
+    Debugging.Probe.note("Duel", unit.id, s"claimed=$claimed phase=${phase.map(_.key).getOrElse("-")} ready=${unit.ready} tech=${combat.technique}")
+    // Tail net (verbatim terminal): whoever the phases leave behind
+    // cools down through it; vs Zerg and Terran it stands down and the
+    // frame falls through to whoever runs after Combat, exactly like
+    // the old dispatch tail did.
+    if ( ! claimed) {
+      val tailClaimed = Tactic.Squads.Decisions.SquadState.allows(unit, EngagePipeline.CoolingSlideDuelStage.name) && EngagePipeline.CoolingSlideDuelStage.shouldRun(unit, combat, advance).claimed
+      if ( ! tailClaimed) {
+        Debugging.Probe.note("Duel", unit.id, s"terminal-declined advance=$advance tech=${combat.technique}")
+      }
     }
 
     if (unit.ready) {
@@ -562,8 +613,6 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
       if ( ! combat.breakFormationToAttack) {
         unit.agent.perch.clear()
       }
-      dispatchEngage(advance)
-      CommanderCore.resolveBids(unit)
       // L1 rivalry tripwire: the duel legs issued while the march holds
       // Withdraw - the technique fights a walk-home. Release noise never
       // reaches the ledger threshold; sustained streaks report at game end.
@@ -604,23 +653,6 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
       DuelStarvation.bump(unit.id, unit.unitClass.toString)
     }
     unit.unready
-  }
-
-  private def dispatchEngage(advance: Boolean): Unit = {
-    var i = 0
-    var claimed = false
-    while (i < EngagePipeline.duelStages.length && ! claimed) {
-      val stage = EngagePipeline.duelStages(i)
-      claimed = Tactic.Squads.Decisions.SquadState.allows(unit, stage.name) && stage.shouldRun(unit, combat, advance).claimed
-      i += 1
-    }
-    // Terminal decline is a different verdict than a stage decline (owner
-    // order, code review): a stage decline passes to the next stage, a
-    // terminal decline passes the whole Combat action to whoever runs
-    // after it. Name it so the trace tells abstention apart from theft.
-    if ( ! claimed) {
-      Debugging.Probe.note("Duel", unit.id, s"terminal-declined advance=$advance tech=${combat.technique}")
-    }
   }
 
   // Formation resolution: break for the attack once no formation exists,

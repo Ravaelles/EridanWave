@@ -72,7 +72,7 @@ object SquadState extends PerGame {
   val ArcFirePack: Set[String] = Set(
     "ContainFire", "AlwaysAttack")
   val DuelPack: Set[String] = Set(
-    "Charge", "ContainFire", "AlwaysAttack", "Brawl", "Abuse", "SuperKite",
+    "Volley", "Kite", "Close", "ContainFire", "AlwaysAttack", "Brawl", "Abuse", "SuperKite",
     "Scavenge", "Push", "CoolingSlide", "Potshot",
     "DragoonStand", "DragoonCarrier", "DragoonMineDefuse")
   val RetreatPack: Set[String] = Set(

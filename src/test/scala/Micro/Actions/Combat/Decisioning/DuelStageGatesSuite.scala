@@ -24,10 +24,19 @@ class DuelStageGatesSuite extends AnyFunSuite {
     assert(EngagePipeline.FormationDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Zealot, 2)))
   }
 
-  test("closing is owned by the trio below, not by unit kind") {
+  test("volleys plant for non-dancers: Wraiths and Mutalisks dance instead") {
     TestKit.seedWorld()
-    assert(EngagePipeline.ChargeDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
-    assert(EngagePipeline.ChargeDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
+    assert(EngagePipeline.VolleyDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
+    assert(EngagePipeline.VolleyDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
+    assert( ! EngagePipeline.VolleyDuelStage.appliesToUnit(TestKit.friendly(UnitType.Zerg_Mutalisk, 3)))
+  }
+
+  test("kites and closes are owned by the duel, never by unit kind") {
+    TestKit.seedWorld()
+    assert(EngagePipeline.KiteDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
+    assert(EngagePipeline.KiteDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
+    assert(EngagePipeline.CloseDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 3)))
+    assert(EngagePipeline.CloseDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 4)))
   }
 
   test("the terminal repositions whoever the duel leaves behind") {
