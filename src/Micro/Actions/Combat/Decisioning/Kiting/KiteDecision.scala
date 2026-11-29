@@ -60,6 +60,18 @@ final case class KiteSituation(
   clearWithin2Tiles: Boolean,
   nothingReachesWithBonus: Boolean,
   victimInRange: Boolean,
+  /**
+   * AlwaysAttack prey on the pick (PvZ row: Scourge): the crucial
+   * victim dies first, never kited away from. Read off the designated
+   * target, not the lobby - mixed maps field several races.
+   */
+  preyVictim: Boolean,
+  /**
+   * Designated victim outranges us (but is no building): closing
+   * donates worse than standing, so the duel stands. Masonry reads
+   * its own bar below instead - even buildings release dying hulls.
+   */
+  outrangedVictim: Boolean,
   cooldownLeft: Int,
   shieldWound: Int,
   shieldPoints: Int,
@@ -175,6 +187,9 @@ object KiteSituation {
         t.likelyStillThere && t.canAttackWithBonus(dragoon.rimBonusTiles, unit)),
       victimInRange = target.exists(t =>
         unit.inRangeToAttack(t) && VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t))),
+      preyVictim = target.exists(Zerg.Scourge),
+      outrangedVictim = target.exists(t =>
+        ! t.unitClass.isBuilding && unit.pixelRangeAgainst(t) < t.pixelRangeAgainst(unit)),
       cooldownLeft = unit.cooldownLeft,
       shieldWound = unit.shieldWound,
       shieldPoints = unit.shieldPoints,
@@ -265,6 +280,16 @@ object KiteDecision {
       f.cooldownLeft,
       f.meleeInContactRadius,
       f.totalHealth)) return Kite(packMeleeNearby = true)
+    // PvZ long-empty gun (owner order, 2DragUpg_v_3HydraUpg): a PvZ
+    // dragoon with a long-empty gun always yields while cooling -
+    // standing the trade against closing hydras donates the hull.
+    // Exceptions only: an AlwaysAttack prey on the pick, a victim
+    // that outranges us, and masonry (unless dying).
+    if (KiteEngine.yieldsCooldownGun(
+      dragoon, f.isDragoon, zergRules, f.hasVictim, f.cooldownLeft,
+      f.preyVictim, f.outrangedVictim, f.anchorIsBuilding,
+      f.meleeChase, f.hydraClosing, f.gunsNear, f.totalHealth))
+      return Kite(packMeleeNearby = f.hasMeleeNearby)
     // Pure-Terran non-dragoons keep the old stand-down.
     if (terranPure && ! f.isDragoon) return StandDown
     // Fresh, loaded and clear PvP hulls hold their fire.

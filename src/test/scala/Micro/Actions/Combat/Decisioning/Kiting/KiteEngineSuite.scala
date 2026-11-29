@@ -413,4 +413,49 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! KiteEngine.holdsRim(p, pvzDuel = true, meleeWithinRim = false, totalHealth = 180, nothingReachesWithBonus = true, victimInRange = false))
     assert( ! KiteEngine.holdsRim(p, pvzDuel = false, meleeWithinRim = false, totalHealth = 180, nothingReachesWithBonus = true, victimInRange = true))
   }
+
+  private def cooldownYield(
+    cooldownLeft: Int,
+    hasVictim: Boolean = true,
+    preyVictim: Boolean = false,
+    outrangedVictim: Boolean = false,
+    anchorIsBuilding: Boolean = false,
+    meleeChase: Boolean = true,
+    hydraClosing: Boolean = false,
+    gunsNear: Boolean = false,
+    totalHealth: Int = 150,
+    isDragoon: Boolean = true,
+    zergRules: Boolean = true): Boolean =
+    KiteEngine.yieldsCooldownGun(
+      KiteProfiles.DragoonVsZerg, isDragoon, zergRules,
+      hasVictim, cooldownLeft, preyVictim, outrangedVictim, anchorIsBuilding,
+      meleeChase, hydraClosing, gunsNear, totalHealth)
+
+  test("a long-empty PvZ gun yields under press, whatever the wound") {
+    assert(cooldownYield(cooldownLeft = 20, meleeChase = true))
+    assert(cooldownYield(cooldownLeft = 18, hydraClosing = true, meleeChase = false))
+    assert(cooldownYield(cooldownLeft = 30, gunsNear = true, meleeChase = false))
+  }
+
+  test("the bar releases below eighteen") {
+    assert( ! cooldownYield(cooldownLeft = 17, meleeChase = true))
+  }
+
+  test("no victim, prey, outrange or masonry hold the bar") {
+    assert( ! cooldownYield(cooldownLeft = 20, hasVictim = false, meleeChase = true))
+    assert( ! cooldownYield(cooldownLeft = 20, preyVictim = true, meleeChase = true))
+    assert( ! cooldownYield(cooldownLeft = 20, outrangedVictim = true, meleeChase = true))
+    assert( ! cooldownYield(cooldownLeft = 20, anchorIsBuilding = true, meleeChase = false))
+    assert( ! cooldownYield(cooldownLeft = 20, isDragoon = false, meleeChase = true))
+    assert( ! cooldownYield(cooldownLeft = 20, zergRules = false, meleeChase = true))
+  }
+
+  test("masonry releases dying hulls without press") {
+    assert(cooldownYield(cooldownLeft = 20, anchorIsBuilding = true, meleeChase = false, totalHealth = 60))
+    assert( ! cooldownYield(cooldownLeft = 20, anchorIsBuilding = true, meleeChase = false, totalHealth = 100))
+  }
+
+  test("unpressed hulls hold even with an empty gun") {
+    assert( ! cooldownYield(cooldownLeft = 25, meleeChase = false))
+  }
 }

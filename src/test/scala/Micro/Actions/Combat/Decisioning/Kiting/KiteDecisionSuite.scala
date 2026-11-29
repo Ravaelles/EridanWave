@@ -39,6 +39,8 @@ class KiteDecisionSuite extends AnyFunSuite {
     clearWithin2Tiles = true,
     nothingReachesWithBonus = true,
     victimInRange = false,
+    preyVictim = false,
+    outrangedVictim = false,
     cooldownLeft = 20,
     shieldWound = 30,
     shieldPoints = 50,
@@ -74,6 +76,134 @@ class KiteDecisionSuite extends AnyFunSuite {
     framesSinceDamage = 0,
     zealotPackHpTotal = 0,
     zealotPackCount = 0)
+
+  test("PvZ dragoons yield on a long-empty gun even while sturdy and outranging") {
+    // 2DragUpg_v_3HydraUpg: range 6 walking into range 5 while the gun
+    // sleeps donates the hull - the wound ladder and the rim bow to
+    // the cooldown bar here.
+    val f = base.copy(
+      cooldownLeft = 20,
+      totalHealth = 180,
+      hitPoints = 100,
+      shieldWound = 0,
+      shieldPoints = 80,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = true,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = true,
+      hasHittable = false,
+      hasMeleeNearby = false,
+      enemyInMargin = false,
+      nearestMeleeTiles = 5.0)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = false))
+  }
+
+  test("below the bar the rim still owns the firing position") {
+    val f = base.copy(
+      cooldownLeft = 12,
+      totalHealth = 180,
+      hitPoints = 100,
+      shieldWound = 0,
+      shieldPoints = 80,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = true,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = false,
+      hasMeleeNearby = false,
+      enemyInMargin = false,
+      nearestMeleeTiles = 5.0)
+    assert(KiteDecision.decide(dragoon, zealot, f) == HoldGround)
+  }
+
+  test("a gun at seventeen keeps the old verdict at the boundary") {
+    val f = base.copy(
+      cooldownLeft = 17,
+      totalHealth = 180,
+      hitPoints = 100,
+      shieldWound = 0,
+      shieldPoints = 80,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = true,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = false,
+      hasMeleeNearby = false,
+      enemyInMargin = false,
+      nearestMeleeTiles = 5.0)
+    assert(KiteDecision.decide(dragoon, zealot, f) == HoldGround)
+  }
+
+  test("an AlwaysAttack prey on the pick stands the duel down from the bar") {
+    val f = base.copy(
+      cooldownLeft = 20,
+      totalHealth = 180,
+      hitPoints = 100,
+      shieldWound = 0,
+      shieldPoints = 80,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = true,
+      preyVictim = true,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = false,
+      hasMeleeNearby = false,
+      enemyInMargin = false,
+      nearestMeleeTiles = 5.0)
+    assert(KiteDecision.decide(dragoon, zealot, f) == HoldGround)
+  }
+
+  test("a victim that outranges us stands the duel down from the bar") {
+    val f = base.copy(
+      cooldownLeft = 20,
+      totalHealth = 180,
+      hitPoints = 100,
+      shieldWound = 0,
+      shieldPoints = 80,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = true,
+      outrangedVictim = true,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = false,
+      hasMeleeNearby = false,
+      enemyInMargin = false,
+      nearestMeleeTiles = 5.0)
+    assert(KiteDecision.decide(dragoon, zealot, f) == HoldGround)
+  }
+
+  test("masonry holds healthy hulls but releases the dying") {
+    val standing = base.copy(
+      cooldownLeft = 20,
+      totalHealth = 100,
+      hitPoints = 20,
+      shieldWound = 0,
+      shieldPoints = 80,
+      hasVictim = true,
+      victimInRange = true,
+      anchorIsBuilding = true,
+      meleeChase = false,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = false,
+      hasMeleeNearby = false,
+      enemyInMargin = false,
+      nearestMeleeTiles = Double.PositiveInfinity,
+      atEdge = false)
+    assert(KiteDecision.decide(dragoon, zealot, standing) == StandDown)
+    val fleeing = standing.copy(totalHealth = 60, hitPoints = 0, shieldWound = 20, shieldPoints = 60)
+    assert(KiteDecision.decide(dragoon, zealot, fleeing) == Kite(packMeleeNearby = false))
+  }
 
   test("pressed PvZ dragoons kite instead of standing the surround down") {
     assert(KiteDecision.decide(dragoon, zealot, base) == Kite(packMeleeNearby = true))
@@ -185,8 +315,10 @@ class KiteDecisionSuite extends AnyFunSuite {
   }
 
   test("sturdy hulls hold the rim when the victim stays in range") {
+    // Below the PvZ bar only: at eighteen plus the cooldown bar owns
+    // the frame instead (pinned above).
     val f = base.copy(
-      cooldownLeft = 20,
+      cooldownLeft = 12,
       totalHealth = 180,
       hitPoints = 100,
       shieldWound = 0,
@@ -203,8 +335,9 @@ class KiteDecisionSuite extends AnyFunSuite {
   }
 
   test("hurt hulls hold the rim only when nothing reaches them") {
+    // Below the PvZ bar only, like the sturdy hold above.
     val held = base.copy(
-      cooldownLeft = 20,
+      cooldownLeft = 12,
       totalHealth = 70,
       hitPoints = 0,
       shieldWound = 10,

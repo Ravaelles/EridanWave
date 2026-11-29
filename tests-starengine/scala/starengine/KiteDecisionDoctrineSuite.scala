@@ -92,6 +92,9 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
         latencyFrames = FixedLatency,
         templarNear = false,
         anchorIsBuilding = nearest.exists(_.kind.isBuilding),
+        // No Scourge on this scenario, so the prey exception never fires.
+        preyVictim = false,
+        outrangedVictim = nearest.exists(f => me.rangeAgainst(f) < f.rangeAgainst(me)),
         foeSlowLingInMargin = live.exists(f => f.kind == Zerg.Zergling && me.dist(f) <= marginPx),
         foeSpeedLingInMargin = false,
         foeZealotsInMargin = 0,
@@ -160,9 +163,9 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
 
   private case class Outcome(dealt: Double, maxDriftPx: Double, holds: Int, yields: Int, frames: Int, alive: Boolean, first: Option[String])
 
-  private def grind(oursP: Body => Pilot): Outcome = {
+  private def grind(oursP: Body => Pilot, cooldown: Int): Outcome = {
     val dragoon = new Body(Protoss.Dragoon, 600.0, 900.0, Protoss.Dragoon.maxTotalHealth)
-    dragoon.cooldownLeft = 20
+    dragoon.cooldownLeft = cooldown
     val hydra = new Body(Zerg.Hydralisk, 600.0, 900.0 - 3.5 * 32.0, Zerg.Hydralisk.maxTotalHealth)
     val lings = Seq(
       new Body(Zerg.Zergling, 600.0 - 20.0, 900.0 - 3.0 * 32.0, Zerg.Zergling.maxTotalHealth),
@@ -189,18 +192,27 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
   }
 
   test("the verdict holds the rim instead of yielding it from frame zero") {
-    val rim = grind(_ => new VerdictPilot)
+    val rim = grind(_ => new VerdictPilot, 12)
     println(s"DIAG verdict dealt=${rim.dealt.toInt} drift=${rim.maxDriftPx.toInt}px holds=${rim.holds} yields=${rim.yields} frames=${rim.frames} alive=${rim.alive} first=${rim.first}")
     assert(rim.holds > 0, "the verdict never owned a frame - the press walked the hull out of its own reach")
     assert(rim.first.contains("HoldGround"), "the opening frame must hold the firing position, not yield it")
   }
 
   test("the verdict out-damages always-kite on the same press") {
-    val rim = grind(_ => new VerdictPilot)
-    val kite = grind(_ => new AlwaysKitePilot)
+    val rim = grind(_ => new VerdictPilot, 12)
+    val kite = grind(_ => new AlwaysKitePilot, 12)
     println(s"DIAG verdict dealt=${rim.dealt.toInt} drift=${rim.maxDriftPx.toInt}px; always-kite dealt=${kite.dealt.toInt} drift=${kite.maxDriftPx.toInt}px")
     assert(kite.yields > 0, "the control never yielded - the scenario presses nothing")
     assert(rim.dealt >= kite.dealt, "holding the rim keeps the gun in range instead of donating volleys")
     assert(rim.maxDriftPx <= kite.maxDriftPx, "the verdict must not yield more ground than the legacy kite")
+  }
+
+  test("a long-empty gun yields even while sturdy and in range") {
+    // 2DragUpg_v_3HydraUpg: past the cooldown bar the verdict kites
+    // instead of holding the rim - the gun, not the wound, decides.
+    val bar = grind(_ => new VerdictPilot, 20)
+    println(s"DIAG bar dealt=${bar.dealt.toInt} drift=${bar.maxDriftPx.toInt}px holds=${bar.holds} yields=${bar.yields} frames=${bar.frames} alive=${bar.alive} first=${bar.first}")
+    assert(bar.first.contains("Kite"), "a cooling gun past the bar must yield from frame zero, not hold the rim")
+    assert(bar.yields > 0, "the bar must own frames, not just the opening one")
   }
 }

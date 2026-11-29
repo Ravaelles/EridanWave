@@ -85,6 +85,36 @@ object KiteEngine {
   def pressesTerran(pvtDuel: Boolean, cooling: Boolean, gunsClosing: Boolean): Boolean =
     pvtDuel && cooling && gunsClosing
 
+  /**
+   * PvZ long-empty gun (owner order, 2DragUpg_v_3HydraUpg): a PvZ
+   * dragoon with a long-empty gun always yields while cooling -
+   * standing the trade against closing hydras donates the hull.
+   * Exceptions only: an AlwaysAttack prey on the pick, a victim that
+   * outranges us, and masonry (unless dying, which needs no press -
+   * buildings never chase). One implementation for the verdict and
+   * the kite gate, so the gate never vetoes what the verdict orders.
+   */
+  def yieldsCooldownGun(
+    profile: DragoonDuel,
+    isDragoon: Boolean,
+    zergRules: Boolean,
+    hasVictim: Boolean,
+    cooldownLeft: Int,
+    preyVictim: Boolean,
+    outrangedVictim: Boolean,
+    anchorIsBuilding: Boolean,
+    meleeChase: Boolean,
+    hydraClosing: Boolean,
+    gunsNear: Boolean,
+    totalHealth: Int): Boolean = {
+    if ( ! isDragoon || ! zergRules || ! hasVictim) return false
+    if (cooldownLeft < profile.pvzKiteCooldownFrames) return false
+    if (preyVictim || outrangedVictim) return false
+    if (anchorIsBuilding) return profile.isSeriouslyWounded(totalHealth)
+
+    meleeChase || hydraClosing || gunsNear
+  }
+
   /** Rim hold (owner order, ZealDrag_v_LingsHydra): a PvZ dragoon whose
    * designated victim sits inside its own reach holds the firing
    * position instead of yielding it - past the rim the yielded ground

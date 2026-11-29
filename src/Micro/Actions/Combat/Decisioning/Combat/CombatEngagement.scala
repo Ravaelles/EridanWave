@@ -12,7 +12,7 @@ import Micro.Actions.Combat.Decisioning.Formation.{FormationHold, Overwhelmingly
 import Micro.Actions.Combat.Decisioning.DuelOrder
 import Micro.Actions.Combat.Decisioning.Techniques._
 import Micro.Actions.UnitControl
-import Micro.Actions.Combat.Decisioning.Kiting.{FacingAway, KiteEngine, KiteProfiles}
+import Micro.Actions.Combat.Decisioning.Kiting.{DuelScope, FacingAway, KiteEngine, KiteProfiles}
 import Micro.Agency.Commander
 import Micro.Agency.CommanderCore
 import Micro.Agency.UnitIntentionReason
@@ -352,8 +352,57 @@ private[Decisioning] object EngagePipeline {
                 o.pixelDistanceCenter(t.pixel) <= profile.chaseTiles * 32.0))).getOrElse(0)))
     }
 
-    protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
+    /**
+     * Kite permission (owner order, 2DragUpg_v_3HydraUpg): the duel gate
+     * plus the cooldown kite - a PvZ dragoon with a long-empty gun under
+     * chase-band press may always yield, even out of reach with a
+     * sleeping gun (the approach owns those frames, never the duel).
+     * Same kernel the verdict reads, so the gate never vetoes what the
+     * verdict orders. Close keeps the unextended gate below.
+     */
+    def kiteGate(unit: FriendlyUnitInfo, combat: Combat): (Boolean, String) = {
       val (open, why) = outerGate(unit, combat)
+      if (open) return (true, why)
+
+      val profile = KiteProfiles.forUnit(unit)
+      val dragoon = KiteProfiles.asDragoon(profile)
+      if ( ! Protoss.Dragoon(unit) || unit.cooldownLeft < dragoon.pvzKiteCooldownFrames) return (false, why)
+
+      val foeWarriors = With.units.enemy.view.filter(u => u.alive && u.unitClass.isWarrior)
+      val scope = DuelScope.read(
+        With.enemies.exists(_.isZerg),
+        With.enemies.exists(_.isTerran),
+        foeWarriors.exists(_.unitClass.isZerg),
+        foeWarriors.exists(u => Protoss.Dragoon(u) || Protoss.Zealot(u)))
+      val chasePx = profile.chaseTiles * 32.0
+      val target = combat.target
+      val yields = KiteEngine.yieldsCooldownGun(
+        dragoon,
+        isDragoon = true,
+        scope.zergRules,
+        unit.matchups.targetNearest.nonEmpty,
+        unit.cooldownLeft,
+        target.exists(Zerg.Scourge),
+        target.exists(t => ! t.unitClass.isBuilding && unit.pixelRangeAgainst(t) < t.pixelRangeAgainst(unit)),
+        unit.matchups.targetNearest.exists(_.unitClass.isBuilding),
+        unit.matchups.threatsInPixels(chasePx).exists(t =>
+          t.likelyStillThere && t.unitClass.melee &&
+            ! FacingAway.dismissMelee(isMelee = true, FacingAway.showingBack(t.angleRadians, t.pixel.radiansTo(unit.pixel)))),
+        unit.matchups.threatsInPixels(chasePx).exists(t =>
+          t.likelyStillThere && Zerg.Hydralisk(t)),
+        unit.matchups.threats.exists(t =>
+          t.likelyStillThere && t.canAttack(unit) && ! t.unitClass.melee &&
+            unit.pixelDistanceEdge(t) * Maff.inv32 <= profile.chaseTiles),
+        unit.totalHealth)
+      (yields, if (yields) why + " cooldownKite" else why)
+    }
+
+    protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
+      val (open, why) = kiteGate(unit, combat)
+      // Cooldown-kite allow (change-only): the duel gate would have
+      // stood the frame down, the PvZ bar opens it instead - visible
+      // so batches can count how often the bar owns the entry.
+      if (open && why.contains("cooldownKite")) Debugging.Probe.note("KiteGate", unit.id, "open " + why)
       if ( ! open) {
         Debugging.Probe.note("KiteGate", unit.id, why)
         UnitControl.Declined
