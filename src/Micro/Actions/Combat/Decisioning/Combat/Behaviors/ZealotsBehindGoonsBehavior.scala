@@ -1,0 +1,89 @@
+package Micro.Actions.Combat.Decisioning
+
+import Lifecycle.With
+import Mathematics.Maff
+import Micro.Actions.Combat.Decisioning.Formation.{AdjustLine, ZealotsBehindGoons}
+import Micro.Agency.Commander
+import ProxyBwapi.Races.{Protoss, Zerg}
+import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+
+/**
+ * Zealots behind goons (owner order: blades never trade into hydra
+ * range alone): while no enemy melee presses any squad Dragoon, blades
+ * hold two tiles behind the foremost Dragoon instead of dueling
+ * hydras they cannot touch - unupgraded legs donate themselves to a
+ * kiting gunline, and the line needs its flank, not a solo duel.
+ * Same approach as AdjustLine (one verdict reads the gaps, one leg
+ * walks back to anchor-minus-tolerance), only the anchor differs:
+ * the foremost Dragoon, not the pack average. Exceptions (own gate
+ * below, same order): blades that ARE the army and local overmatch
+ * fight; attacking blades keep their duel like on the leash.
+ */
+object ZealotsBehindGoonsBehavior {
+
+  /** Hydra armies only: the doctrine answers hydras, everywhere else
+    * the old legs own the blades. */
+  private def hydrasOut(foes: Seq[UnitInfo]): Boolean =
+    foes.exists(Zerg.Hydralisk)
+
+  /** Foremost Dragoon by gap to its own nearest detected foe, with
+    * the gap - the anchor the line dresses two tiles behind. */
+  private def anchorDragoon(dragoons: Seq[FriendlyUnitInfo]): Option[(FriendlyUnitInfo, Double)] = {
+    val gaps = dragoons.flatMap(d =>
+      Maff.minBy(d.matchups.threats.view.filter(t =>
+        t.likelyStillThere && t.unitClass.isWarrior))(d.pixelDistanceEdge(_))
+        .map(foe => (d, d.pixelDistanceEdge(foe) * Maff.inv32)))
+    gaps.sortBy(_._2).headOption
+  }
+
+  def run(unit: FriendlyUnitInfo): Boolean = {
+    if ( ! Protoss.Zealot(unit)) return false
+
+    val squad = unit.squad.getOrElse(return false)
+    val dragoons = squad.units.view.filter(u => u.alive && Protoss.Dragoon(u)).toSeq
+    if (dragoons.isEmpty) return false
+
+    if ( ! hydrasOut(With.units.enemy.view.filter(u => u.alive && u.unitClass.isWarrior).toSeq)) return false
+
+    // Pressed Dragoons brawl with the pack: melee on any gun is the
+    // pack fight, never a hold-back - the blades answer with everyone.
+    val dragoonPressed = dragoons.map(d =>
+      d.matchups.threatsInPixels(ZealotsBehindGoons.meleePressTiles * 32.0).exists(t =>
+        t.likelyStillThere && t.unitClass.melee))
+    if ( ! ZealotsBehindGoons.pressFree(dragoonPressed)) return false
+
+    // Exceptions, cheapest first: blades that are the army, then the
+    // local odds. Both fight; everything else holds behind the guns.
+    val warriors = squad.units.count(u => u.alive && u.unitClass.isWarrior)
+    val blades = squad.units.count(u => u.alive && Protoss.Zealot(u))
+    if (ZealotsBehindGoons.bladeMajority(blades, warriors)) return false
+
+    val usSkim = squad.units.view.filter(u =>
+      u.alive && u.unitClass.isWarrior &&
+        unit.pixelDistanceEdge(u) <= ZealotsBehindGoons.packRadiusTiles * 32.0).map(_.subjectiveValue).sum
+    val foeSkim = With.units.enemy.view.filter(e =>
+      e.alive && e.unitClass.isWarrior &&
+        unit.pixelDistanceEdge(e) <= ZealotsBehindGoons.packRadiusTiles * 32.0).map(_.subjectiveValue).sum
+    if (ZealotsBehindGoons.outmatches(usSkim, foeSkim)) return false
+
+    // Anchor on the foremost Dragoon; without a detected foe there is
+    // no line to hold - fall through instead of posing at ghosts.
+    val foe = Maff.minBy(unit.matchups.threats.view.filter(t =>
+      t.likelyStillThere && t.unitClass.isWarrior))(unit.pixelDistanceEdge(_)).getOrElse(return false)
+    val anchor = anchorDragoon(dragoons).getOrElse(return false)
+    val ownTiles = unit.pixelDistanceEdge(foe) * Maff.inv32
+    if ( ! AdjustLine.shouldYield(ownTiles, anchor._2, ZealotsBehindGoons.behindTiles)) {
+      unit.agent.act("ZealotsBehindGoons")
+      Commander.hold(unit)
+
+      return true
+    }
+
+    val stepped = unit.pixel.project(foe.pixel, -AdjustLine.fallbackTiles(ownTiles, anchor._2, ZealotsBehindGoons.behindTiles) * 32.0).walkablePixel
+    unit.agent.act("ZealotsBehindGoons")
+    unit.agent.forceTo(stepped)
+    Commander.move(unit)
+
+    true
+  }
+}

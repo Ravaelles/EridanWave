@@ -62,15 +62,21 @@ object ZealotLeashBehavior {
     val dragoons = With.units.ours.count(u => u.alive && Protoss.Dragoon(u))
     val vsTerran = Lifecycle.Enemy.terran() && ! Lifecycle.Enemy.protoss() && ! Lifecycle.Enemy.zerg()
     val leash = ZealotLeash.leashFor(blades.toDouble / math.max(1, warriors), dragoons, vsTerran)
-    if ( ! zealotLeash(
+    if (zealotLeash(
       unit.id,
       fires = ZealotLeash.shouldRejoin(distTiles, leash),
-      releases = distTiles < ZealotLeash.releaseFor(leash))) return false
+      releases = distTiles < ZealotLeash.releaseFor(leash))) {
+      unit.agent.act("ZealotLeash")
+      unit.agent.forceTo(anchor.get.pixel)
+      Commander.move(unit)
 
-    unit.agent.act("ZealotLeash")
-    unit.agent.forceTo(anchor.get.pixel)
-    Commander.move(unit)
+      return true
+    }
 
-    true
+    // Behind the guns when the leash stands down: same zealot, same
+    // dragoons, different question - not how far, but whether to duel
+    // hydras at all. Owns the frame when it fires (hold or walk back
+    // to the line); falls through to the duel otherwise.
+    ZealotsBehindGoonsBehavior.run(unit)
   }
 }

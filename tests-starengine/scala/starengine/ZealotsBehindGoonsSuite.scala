@@ -1,0 +1,122 @@
+package starengine
+
+import Micro.Actions.Combat.Decisioning.Formation.{AdjustLine, ZealotsBehindGoons}
+import ProxyBwapi.Races.{Protoss, Zerg}
+import org.scalatest.funsuite.AnyFunSuite
+
+/**
+ * Zealots behind goons, in the engine: blades hold two tiles behind
+ * the foremost Dragoon while hydras press and no melee touches the
+ * guns - unless the blades ARE the army or the pack overmatches
+ * locally, in which case they duel. The pilot calls the shipped
+ * kernels on the same facts production reads (press band, shares,
+ * local skim, gaps); legs hold or walk back along the away ray, never
+ * chase. Skim reads pooled HP - the suite keeps both sides inside the
+ * pack radius, so totals decide, not geometry. Counters name the
+ * decision branch taken (duel vs hold vs walk-back), not the directive
+ * issued: an out-of-range duel still reads as a duel. Scouts,
+ * commits and suicides keep their explicit orders and are not
+ * piloted here.
+ */
+class ZealotsBehindGoonsSuite extends AnyFunSuite with StarEngineSuite {
+
+  override def tags: Map[String, Set[String]] =
+    super.tags.map { case (n, s) => n -> (s + StarEngineTags.Zealot.name + StarEngineTags.Dragoon.name + StarEngineTags.Hydra.name + StarEngineTags.PvZ.name) }
+
+  /** Pilot, production order: trigger, exceptions, anchor, step. */
+  private class HoldPilot(dragoons: Seq[Body]) extends Pilot {
+    var duels = 0
+    var holds = 0
+    var backs = 0
+
+    private def duelFor(me: Body, live: Seq[Body]): Directive = {
+      duels += 1
+      live.filter(f => me.canHit(f) && me.dist(f) <= me.rangeAgainst(f)).sortBy(me.dist).headOption.map(Chase).getOrElse(Hold)
+    }
+
+    override def direct(me: Body, world: World): Directive = {
+      val live = world.foes.filter(_.alive)
+      val ours = world.ours.filter(_.alive)
+      if (live.exists(f => me.canHit(f) && me.dist(f) <= me.rangeAgainst(f))) return duelFor(me, live)
+
+      val press = dragoons.filter(_.alive).map(d =>
+        live.exists(f => f.kind.melee && d.dist(f) <= ZealotsBehindGoons.meleePressTiles * 32.0))
+      if ( ! ZealotsBehindGoons.pressFree(press)) return duelFor(me, live)
+
+      val warriors = ours.count(_.kind.isWarrior)
+      val blades = ours.count(_.kind == Protoss.Zealot)
+      if (ZealotsBehindGoons.bladeMajority(blades, warriors)) return duelFor(me, live)
+
+      val usSkim = ours.filter(o => o.dist(me) <= ZealotsBehindGoons.packRadiusTiles * 32.0).map(_.hp).sum
+      val foeSkim = live.filter(f => f.dist(me) <= ZealotsBehindGoons.packRadiusTiles * 32.0).map(_.hp).sum
+      if (ZealotsBehindGoons.outmatches(usSkim, foeSkim)) return duelFor(me, live)
+
+      val foe = live.sortBy(me.dist).headOption.getOrElse(return Hold)
+      val anchor = dragoons.filter(_.alive)
+        .flatMap(d => live.sortBy(d.dist).headOption.map(f => d.dist(f) / 32.0))
+        .reduceOption(_ min _).getOrElse(return Hold)
+      val own = me.dist(foe) / 32.0
+      if ( ! AdjustLine.shouldYield(own, anchor, ZealotsBehindGoons.behindTiles)) {
+        holds += 1
+
+        Hold
+      } else {
+        backs += 1
+        val step = AdjustLine.fallbackTiles(own, anchor, ZealotsBehindGoons.behindTiles) * 32.0
+        val dx = me.x - foe.x
+        val dy = me.y - foe.y
+        val d = math.sqrt(dx * dx + dy * dy)
+        if (d > 0) MoveTo(me.x + dx / d * step, me.y + dy / d * step) else Hold
+      }
+    }
+  }
+
+  private def grind(zealots: Seq[Body], dragoons: Seq[Body], foes: Seq[Body], frames: Int): HoldPilot = {
+    val pilot = new HoldPilot(dragoons)
+    val pilots: Map[Body, Pilot] =
+      (zealots.map(z => z -> (pilot: Pilot)) ++ dragoons.map(d => d -> (new Pilots.Hold: Pilot)) ++ foes.map(f => f -> (new Pilots.ZombieAttack(w => w.ours, (600.0, 1400.0)): Pilot))).toMap
+    val world = new World(zealots ++ dragoons, foes, pilots, Seq.empty)
+    var f = 0
+    while (f < frames) {
+      world.step()
+      f += 1
+    }
+    pilot
+  }
+
+  private def dragoons(n: Int, y: Double): Seq[Body] =
+    (0 until n).map(i => new Body(Protoss.Dragoon, 560.0 + i * 40.0, y, Protoss.Dragoon.maxTotalHealth))
+
+  private def zealotsAt(ys: Double*): Seq[Body] =
+    ys.zipWithIndex.map { case (y, i) => new Body(Protoss.Zealot, 580.0 + i * 30.0, y, Protoss.Zealot.maxTotalHealth) }
+
+  private def hydras(n: Int, y: Double): Seq[Body] =
+    (0 until n).map(i => new Body(Zerg.Hydralisk, 560.0 + i * 30.0, y, Zerg.Hydralisk.maxTotalHealth))
+
+  test("blades hold behind the guns instead of dueling hydras") {
+    // Two blades, three guns, six hydras pressing: minority blades
+    // with even odds hold the line - one ahead, one behind. A chase
+    // that catches up still trades (leash parity): the doctrine owns
+    // the duel, so holding must dominate dueling, not forbid it.
+    val pilot = grind(zealotsAt(820.0, 920.0), dragoons(3, 900.0), hydras(6, 100.0), 100)
+    println(s"DIAG hold duels=${pilot.duels} holds=${pilot.holds} backs=${pilot.backs}")
+    assert(pilot.backs > 0, "the ahead blade never walked back to the line")
+    assert(pilot.holds > 0, "the behind blade never held its ground")
+    assert(pilot.duels < pilot.backs, "dueling outpaced holding - the line does not own the frame")
+  }
+
+  test("blades that are the army fight instead of holding") {
+    // Four blades, one gun: nothing to hide behind, so they duel.
+    val pilot = grind(zealotsAt(880.0, 890.0, 900.0, 910.0), dragoons(1, 900.0), hydras(6, 100.0), 100)
+    println(s"DIAG majority duels=${pilot.duels} holds=${pilot.holds} backs=${pilot.backs}")
+    assert(pilot.duels > 0, "a blade majority held instead of fighting")
+  }
+
+  test("local overmatch fights instead of holding") {
+    // Two blades, three guns, one hydra already inside the pack
+    // radius: overwhelming local odds duel instead of holding.
+    val pilot = grind(zealotsAt(820.0, 920.0), dragoons(3, 900.0), hydras(1, 600.0), 100)
+    println(s"DIAG overmatch duels=${pilot.duels} holds=${pilot.holds} backs=${pilot.backs}")
+    assert(pilot.duels > 0, "an overmatching pack held instead of trading")
+  }
+}
