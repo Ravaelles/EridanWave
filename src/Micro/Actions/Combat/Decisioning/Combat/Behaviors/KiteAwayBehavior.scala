@@ -23,6 +23,17 @@ object KiteAwayBehavior extends PerGame {
   /**
    * Kill-switch for the whole kite behavior (kept for experiments;
    * normal play leaves it on).
+   *
+   * Matchup scope table (owner order: group by race, never leak): every
+   * hold below names which duel it answers for. PvP-only holds never
+   * see a Zerg press (fresh shields, holdsFire, holdsVolley, fresh
+   * loaded hulls, cooling allowance); PvZ-only holds never see a
+   * mirror (zergFresh, gated by the PvZ rule below); shared holds read
+   * no matchup at all (plant the loaded volley, dying volley, absolute
+   * contact, healthy-and-nothing-close, hold-to-shoot, masonry).
+   * The PvZ dragoon rule bypasses the mirror holds, never the shared
+   * ones: a wounded or melee-pressed dragoon still spends its loaded
+   * volley first and still yields contact while near-dead.
    */
   var kiteEnabled: Boolean = true
 

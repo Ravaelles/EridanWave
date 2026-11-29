@@ -119,4 +119,11 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
     assert(pilot.phases.nonEmpty, "the duel must run")
     assert(pilot.phases.forall(_ == FightPhase.Retreat), "every hull reads Retreat while the squad retreats")
   }
+
+  test("healthy hulls hold the approach: no kite before contact") {
+    val pilot = new FlowPilot((700.0, 1400.0), () => false)
+    grind(5, 12, _ => pilot, f => new Pilots.ZombieAttack(w => w.ours, (700.0, 1400.0)))
+    assert(pilot.phases.take(60).nonEmpty, "the duel must run")
+    assert( ! pilot.phases.take(60).contains(FightPhase.Kite), "healthy hulls with distant lings close instead of kiting")
+  }
 }
