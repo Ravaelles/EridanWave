@@ -36,11 +36,14 @@ object VolleyWaste extends PerGame {
   /**
    * Forgone-volley predicate (pure numbers and strings for the suite):
    * a loaded gun with an enemy inside gun range plus the four-tile band
-   * that ends the frame on a movement order. Attack orders shoot, holds
-   * and stops auto-fire - only walking past the volley counts.
+   * that ends the frame on a movement order - unless the hull is
+   * leaving (owner order, FightFlow Retreat): a withdrawing gun walks
+   * home instead of standing to shoot, so the walk is the verdict,
+   * never waste. Attack orders shoot, holds and stops auto-fire - only
+   * walking past the volley counts.
    */
-  def isForgone(cooldownLeft: Int, hasHittable: Boolean, order: String, isWarrior: Boolean): Boolean =
-    isWarrior && hasHittable && cooldownLeft <= 0 &&
+  def isForgone(cooldownLeft: Int, hasHittable: Boolean, order: String, isWarrior: Boolean, retreating: Boolean = false): Boolean =
+    isWarrior && hasHittable && cooldownLeft <= 0 && ! retreating &&
       (order == Orders.Move || order.startsWith("MoveTo"))
 
   /**
@@ -90,7 +93,7 @@ object VolleyWaste extends PerGame {
     nowFrame - sinceFrame >= staleFrames
 
   def bump(unitId: Int, unitClass: String, cooldownLeft: Int, hasHittable: Boolean, order: String, isWarrior: Boolean,
-    frame: Int = Lifecycle.With.frame, staleFrames: Int = 3,
+    frame: Int = Lifecycle.With.frame, staleFrames: Int = 3, retreating: Boolean = false,
     hasHittableNear: Boolean = false, standingStill: Boolean = false,
     framesSinceAttack: Int = 0, periodFrames: Int = Int.MaxValue, latencyFrames: Int = 0): Unit = {
     orderSince.get(unitId) match {
@@ -99,7 +102,7 @@ object VolleyWaste extends PerGame {
     }
     val sinceFrame = orderSince(unitId)._2
     val stale = isStaleOrder(sinceFrame, frame, staleFrames)
-    val forgone = isForgone(cooldownLeft, hasHittable, order, isWarrior) && stale
+    val forgone = isForgone(cooldownLeft, hasHittable, order, isWarrior, retreating) && stale
     val stuck = isStuckGun(cooldownLeft, hasHittableNear, standingStill, framesSinceAttack, periodFrames, latencyFrames, isWarrior) && stale
     if ( ! forgone && ! stuck) {
       wasteStreak.remove(unitId)

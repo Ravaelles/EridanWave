@@ -65,8 +65,19 @@ class VolleyWasteSuite extends AnyFunSuite {
   }
 
   test("a loaded gun walking past a hittable enemy is a forgone volley") {
-    assert(VolleyWaste.isForgone(cooldownLeft = 0, hasHittable = true, order = Orders.Move, isWarrior = true))
-    assert(VolleyWaste.isForgone(cooldownLeft = 0, hasHittable = true, order = Orders.MoveToGas, isWarrior = true))
+    assert(VolleyWaste.isForgone(cooldownLeft = 0, hasHittable = true, order = Orders.Move, isWarrior = true, retreating = false))
+    assert(VolleyWaste.isForgone(cooldownLeft = 0, hasHittable = true, order = Orders.MoveToGas, isWarrior = true, retreating = false))
+  }
+
+  test("a leaving hull never wastes the volley it walks past") {
+    assert( ! VolleyWaste.isForgone(cooldownLeft = 0, hasHittable = true, order = Orders.Move, isWarrior = true, retreating = true))
+    assert( ! VolleyWaste.isForgone(cooldownLeft = 0, hasHittable = true, order = Orders.MoveToGas, isWarrior = true, retreating = true))
+    VolleyWaste.reset()
+    VolleyWaste.bump(7, "Dragoon", cooldownLeft = 0, hasHittable = true, order = Orders.Move, isWarrior = true, frame = 100, retreating = true)
+    VolleyWaste.bump(7, "Dragoon", cooldownLeft = 0, hasHittable = true, order = Orders.Move, isWarrior = true, frame = 104, retreating = true)
+    VolleyWaste.bump(7, "Dragoon", cooldownLeft = 0, hasHittable = true, order = Orders.Move, isWarrior = true, frame = 105, retreating = true)
+    assert(VolleyWaste.worstTotal == 0)
+    assert(VolleyWaste.summary().contains("none"))
   }
 
   test("cooling guns, empty reach, shooting and holding hulls are never waste") {
