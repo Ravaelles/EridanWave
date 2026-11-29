@@ -100,13 +100,13 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = false))
   }
 
-  test("below the bar the rim still owns the firing position") {
-    val f = base.copy(
-      cooldownLeft = 12,
+  test("a gun at nine keeps the old verdict at the boundary") {
+    val rim = base.copy(
+      cooldownLeft = 9,
       totalHealth = 180,
       hitPoints = 100,
-      shieldWound = 0,
-      shieldPoints = 80,
+      shieldWound = 20,
+      shieldPoints = 60,
       hasVictim = true,
       victimInRange = true,
       nothingReachesWithBonus = true,
@@ -117,16 +117,14 @@ class KiteDecisionSuite extends AnyFunSuite {
       hasMeleeNearby = false,
       enemyInMargin = false,
       nearestMeleeTiles = 5.0)
-    assert(KiteDecision.decide(dragoon, zealot, f) == HoldGround)
+    assert(KiteDecision.decide(dragoon, zealot, rim) == HoldGround)
+    // One frame later the bar owns it, sturdy or not.
+    assert(KiteDecision.decide(dragoon, zealot, rim.copy(cooldownLeft = 10)) == Kite(packMeleeNearby = false))
   }
 
-  test("a gun at seventeen keeps the old verdict at the boundary") {
-    val f = base.copy(
-      cooldownLeft = 17,
-      totalHealth = 180,
-      hitPoints = 100,
-      shieldWound = 0,
-      shieldPoints = 80,
+  test("wounded hulls kite from seven up") {
+    val base7 = base.copy(
+      cooldownLeft = 8,
       hasVictim = true,
       victimInRange = true,
       nothingReachesWithBonus = true,
@@ -137,7 +135,11 @@ class KiteDecisionSuite extends AnyFunSuite {
       hasMeleeNearby = false,
       enemyInMargin = false,
       nearestMeleeTiles = 5.0)
-    assert(KiteDecision.decide(dragoon, zealot, f) == HoldGround)
+    // Seventy health yields, a hundred holds the rim, sixty at six
+    // still holds it (the wounded bar starts at seven).
+    assert(KiteDecision.decide(dragoon, zealot, base7.copy(totalHealth = 70, hitPoints = 0, shieldWound = 10, shieldPoints = 70)) == Kite(packMeleeNearby = false))
+    assert(KiteDecision.decide(dragoon, zealot, base7.copy(totalHealth = 100, hitPoints = 40, shieldWound = 10, shieldPoints = 70)) == HoldGround)
+    assert(KiteDecision.decide(dragoon, zealot, base7.copy(cooldownLeft = 6, totalHealth = 60, hitPoints = 0, shieldWound = 20, shieldPoints = 60)) == HoldGround)
   }
 
   test("hydra-only press kites a fresh hull with no melee around") {
@@ -364,14 +366,15 @@ class KiteDecisionSuite extends AnyFunSuite {
   }
 
   test("sturdy hulls hold the rim when the victim stays in range") {
-    // Below the PvZ bar only: at eighteen plus the cooldown bar owns
-    // the frame instead (pinned above).
+    // Below both bars only (cooldown 9, marked hull): at ten plus the
+    // bar owns the frame, at seven plus only wounds below eighty do.
+    // The wound also lifts SteadyGround, which pins fresh shields.
     val f = base.copy(
-      cooldownLeft = 12,
+      cooldownLeft = 9,
       totalHealth = 180,
       hitPoints = 100,
-      shieldWound = 0,
-      shieldPoints = 80,
+      shieldWound = 20,
+      shieldPoints = 60,
       hasVictim = true,
       victimInRange = true,
       nothingReachesWithBonus = true,
@@ -384,9 +387,11 @@ class KiteDecisionSuite extends AnyFunSuite {
   }
 
   test("hurt hulls hold the rim only when nothing reaches them") {
-    // Below the PvZ bar only, like the sturdy hold above.
+    // Below both bars only, like the sturdy hold above (cooldown 6:
+    // the wounded bar starts at seven, and seventy health would trip
+    // it there).
     val held = base.copy(
-      cooldownLeft = 12,
+      cooldownLeft = 6,
       totalHealth = 70,
       hitPoints = 0,
       shieldWound = 10,

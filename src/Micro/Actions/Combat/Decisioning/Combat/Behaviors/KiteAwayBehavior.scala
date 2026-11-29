@@ -169,6 +169,10 @@ object KiteAwayBehavior extends PerGame {
     // contact, and distance is life against contact. Melee on top of a
     // near-dead hull goes far instead - blades carve what stands, and
     // the wound want understates the exit a dying hull needs.
+    // PvZ long kites (owner order, 2DragUpg_v_3HydraUpg): a cooling
+    // PvZ dragoon yields the full walk-back, edge-capped to its reach -
+    // the wound-capped shuffle donates the trade for nothing, and the
+    // edge cap keeps the volley (never walk out of range).
     val woundWant = WoundMargin(0.0, dragoon.maxOffsetTiles).pixels(unit.woundPercent())
     val meleeNear = unit.matchups.threatsInPixels(dragoon.enemyMarginTiles * 32.0).exists(t => t.likelyStillThere && t.unitClass.melee)
     val nearDeadFar = dragoon.isNearDead( unit.shieldPoints, unit.unitClass.maxShields) && meleeNear
@@ -211,6 +215,7 @@ object KiteAwayBehavior extends PerGame {
         val edged = edgedYield(unit, woundWant, profile)
         if (! gunsNear && meleeContact) KiteEngine.escapeYield(edged, dragoon.meleeEscapeTiles) else edged
       }
+      else if (profile == KiteProfiles.DragoonVsZerg) edgedYield(unit, woundWant, profile)
       else KiteYield.offsetPixels(woundWant, unit.cooldownLeft, unit.topSpeed, With.latency.latencyFrames + 2)
     val away = anchor.project(unit.matchups.targetNearest.get.pixel, -offsetPixels).walkablePixel
     // The leash stays in the gun-free duel too: dragging the pack into a

@@ -435,10 +435,21 @@ class KiteEngineSuite extends AnyFunSuite {
     assert(cooldownYield(cooldownLeft = 20, meleeChase = true))
     assert(cooldownYield(cooldownLeft = 18, hydraClosing = true, meleeChase = false))
     assert(cooldownYield(cooldownLeft = 30, gunsNear = true, meleeChase = false))
+    assert( ! cooldownYield(cooldownLeft = 9, meleeChase = true))
   }
 
-  test("the bar releases below eighteen") {
-    assert( ! cooldownYield(cooldownLeft = 17, meleeChase = true))
+  test("the bar releases below ten") {
+    assert( ! cooldownYield(cooldownLeft = 9, meleeChase = true))
+    assert( ! cooldownYield(cooldownLeft = 9, meleeChase = true, totalHealth = 100))
+    assert(cooldownYield(cooldownLeft = 10, meleeChase = true))
+    assert(cooldownYield(cooldownLeft = 10, meleeChase = true, totalHealth = 180))
+  }
+
+  test("wounded hulls kite from seven up") {
+    assert(cooldownYield(cooldownLeft = 7, meleeChase = true, totalHealth = 80))
+    assert(cooldownYield(cooldownLeft = 9, meleeChase = true, totalHealth = 60))
+    assert( ! cooldownYield(cooldownLeft = 7, meleeChase = true, totalHealth = 81))
+    assert( ! cooldownYield(cooldownLeft = 6, meleeChase = true, totalHealth = 60))
   }
 
   test("no victim, prey, outrange or masonry hold the bar") {

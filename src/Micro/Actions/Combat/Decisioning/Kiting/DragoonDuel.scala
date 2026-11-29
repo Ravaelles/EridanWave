@@ -18,13 +18,15 @@ trait DragoonDuel extends KiteProfile {
   var imminentVolleyFrames: Int = 6
   var volleyHoldCooldown: Int = 20
 
-  // PvZ absolute kite bar, in frames (owner order, 2DragUpg_v_3HydraUpg):
+  // PvZ long-empty gun, in frames (owner order, 2DragUpg_v_3HydraUpg):
   // a PvZ dragoon with a long-empty gun always yields while cooling,
   // whatever the wound ladder or the rim say - standing the trade
-  // against closing hydras donates the hull. Exceptions only: an
-  // AlwaysAttack prey on the pick, a victim that outranges us, and
-  // masonry (unless dying).
-  var pvzKiteCooldownFrames: Int = 18
+  // against closing hydras donates the hull. A wounded hull yields
+  // even earlier, from the wounded bar with the sturdy line as its
+  // wound bar. Exceptions only: an AlwaysAttack prey on the pick, a
+  // victim that outranges us, and masonry (unless dying).
+  var pvzKiteCooldownFrames: Int = 10
+  var pvzWoundedKiteCooldownFrames: Int = 7
 
   // Dragoon radii, in tiles.
   var kiteContactTiles: Double = 2.6

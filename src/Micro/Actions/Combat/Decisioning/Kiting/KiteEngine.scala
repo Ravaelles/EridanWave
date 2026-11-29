@@ -108,8 +108,11 @@ object KiteEngine {
     gunsNear: Boolean,
     totalHealth: Int): Boolean = {
     if ( ! isDragoon || ! zergRules || ! hasVictim) return false
-    if (cooldownLeft < profile.pvzKiteCooldownFrames) return false
     if (preyVictim || outrangedVictim) return false
+
+    val longEmpty = cooldownLeft >= profile.pvzKiteCooldownFrames
+    val woundedEmpty = cooldownLeft >= profile.pvzWoundedKiteCooldownFrames && totalHealth <= profile.sturdyHullHp
+    if ( ! longEmpty && ! woundedEmpty) return false
     if (anchorIsBuilding) return profile.isSeriouslyWounded(totalHealth)
 
     meleeChase || hydraClosing || gunsNear
