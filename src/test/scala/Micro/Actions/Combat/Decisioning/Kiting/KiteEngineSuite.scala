@@ -469,4 +469,13 @@ class KiteEngineSuite extends AnyFunSuite {
   test("unpressed hulls hold even with an empty gun") {
     assert( ! cooldownYield(cooldownLeft = 25, meleeChase = false))
   }
+
+  test("walk-back paces the cooling hull home by the next volley") {
+    // Pixels a hull covers backing off while cooling: full cooldown
+    // minus reaction, floored at zero - never negative, never a guess.
+    assert(KiteEngine.walkbackPixels(cooldownLeft = 20, topSpeedPixels = 4.0, latencyFrames = 2) == 64.0)
+    assert(KiteEngine.walkbackPixels(cooldownLeft = 10, topSpeedPixels = 4.0, latencyFrames = 2) == 24.0)
+    assert(KiteEngine.walkbackPixels(cooldownLeft = 4, topSpeedPixels = 4.0, latencyFrames = 2) == 0.0)
+    assert(KiteEngine.walkbackPixels(cooldownLeft = 0, topSpeedPixels = 4.0, latencyFrames = 2) == 0.0)
+  }
 }

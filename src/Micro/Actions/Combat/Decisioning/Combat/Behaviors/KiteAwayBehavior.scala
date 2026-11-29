@@ -127,7 +127,7 @@ object KiteAwayBehavior extends PerGame {
     // the floor below it lifts nothing. Contact needs the raw walk-back
     // (shoot every cycle, spend cooling frames on distance), floored by
     // the wound want above it, never capped by it.
-    val walkback = Math.max(0, unit.cooldownLeft - (With.latency.latencyFrames + 2)) * unit.topSpeed
+    val walkback = KiteEngine.walkbackPixels(unit.cooldownLeft, unit.topSpeed, With.latency.latencyFrames)
     if (meleeContact) KiteEngine.contactYield(woundWant, walkback) else woundWant
   }
 
@@ -215,7 +215,15 @@ object KiteAwayBehavior extends PerGame {
         val edged = edgedYield(unit, woundWant, profile)
         if (! gunsNear && meleeContact) KiteEngine.escapeYield(edged, dragoon.meleeEscapeTiles) else edged
       }
-      else if (profile == KiteProfiles.DragoonVsZerg) edgedYield(unit, woundWant, profile)
+      // PvZ long kite (owner order): run the full walk-back in a straight
+      // line, no edge cap - the capped shuffle stood the hull in place
+      // while hydras closed for free, and going out of range does not
+      // matter (the walk-back returns the hull on time for the volley).
+      // Every other duel keeps the edge-capped min: the mirror paces its
+      // volleys inside its own reach, never out of it.
+      else if (profile == KiteProfiles.DragoonVsZerg) KiteEngine.contactYield(
+        woundWant,
+        KiteEngine.walkbackPixels(unit.cooldownLeft, unit.topSpeed, With.latency.latencyFrames))
       else KiteYield.offsetPixels(woundWant, unit.cooldownLeft, unit.topSpeed, With.latency.latencyFrames + 2)
     val away = anchor.project(unit.matchups.targetNearest.get.pixel, -offsetPixels).walkablePixel
     // The leash stays in the gun-free duel too: dragging the pack into a
@@ -249,15 +257,16 @@ object KiteAwayBehavior extends PerGame {
         committed
     }
     unit.agent.decision.set(clearFleeSpot(unit, steadied))
-    // Contact kites interrupt the firing solution explicitly: a standing
-    // attack order on a live in-range target vetoes every move, so the
-    // gate-proven yield (cooling hull, blades on top) would pose forever
-    // behind its own volley. Loaded guns never reach this leg, so the
-    // interrupt spends no volleys - it only spends cooling frames.
-    // Tight deadband (owner order, 1DragWounded): the continuing-order
-    // dedup would otherwise cruise on a stale point while the presser
-    // closes the gap for free - kiting re-aims every step.
-    if (meleeContact) Commander.moveOverriding(unit)
+    // Kite moves interrupt the firing solution (owner order: always run
+    // on kite): the verdict already weighed spend-vs-flee, and the veto
+    // stands the hull it just ordered out - a standing attack order on a
+    // live in-range target vetoes every move. Contact kites always did;
+    // the PvZ long kite joins them (the mirror keeps its twitchy volley
+    // pacing). Tight deadband (owner order, 1DragWounded): the
+    // continuing-order dedup would otherwise cruise on a stale point
+    // while the presser closes the gap for free - kiting re-aims every
+    // step.
+    if (meleeContact || profile == KiteProfiles.DragoonVsZerg) Commander.moveOverriding(unit)
     else combat.maneuvers.move(32.0)
   }
 

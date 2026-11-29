@@ -203,6 +203,14 @@ object KiteEngine {
 
   // Yield steps.
 
+  /** Walk-back inside the cooldown (pure frames for the suite): full
+    * cooldown minus reaction, times top speed, floored at zero. What a
+    * hull covers backing off while cooling - the paced floor below
+    * never drops under it, so a fresh hull still paces instead of
+    * standing. */
+  def walkbackPixels(cooldownLeft: Int, topSpeedPixels: Double, latencyFrames: Int): Double =
+    Math.max(0, cooldownLeft - (latencyFrames + 2)) * topSpeedPixels
+
   /** Contact floor: under blades the yield takes the paced step over the wound want, never below it. */
   def contactYield(woundWantPixels: Double, pacedPixels: Double): Double =
     Math.max(woundWantPixels, pacedPixels)
