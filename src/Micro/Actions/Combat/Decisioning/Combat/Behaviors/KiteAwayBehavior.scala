@@ -83,14 +83,28 @@ object KiteAwayBehavior extends PerGame {
     val enemyIsProtoss = With.enemies.exists(_.isProtoss)
     val enemyIsZerg = With.enemies.exists(_.isZerg)
     val enemyIsTerran = With.enemies.exists(_.isTerran)
+    // Matchup reads the field, never the lobby alone (owner order,
+    // ZealDrag_v_LingsHydra): UMS preplaces Zerg warriors under Terran
+    // players and lists a Protoss race with no Protoss warriors - a
+    // race-only read sees PvP while the duel is PvZ, so mirror holds
+    // stand dragoons down while lings chew. The profile picker already
+    // reads units; the gate agrees with it: Zerg if the lobby or the
+    // field says Zerg, Protoss only if Protoss dragoons or blades stand
+    // on it. Terran keeps the lobby read (no Terran warriors on this
+    // map to confuse it).
+    val foeWarriors = With.units.enemy.view.filter(u => u.alive && u.unitClass.isWarrior)
+    val fieldZerg = foeWarriors.exists(_.unitClass.isZerg)
+    val fieldProtoss = foeWarriors.exists(u => Protoss.Dragoon(u) || Protoss.Zealot(u))
+    val matchupZerg = (enemyIsZerg || fieldZerg) && ! fieldProtoss
+    val matchupProtoss = fieldProtoss
     // ShieldWound gates need shields to read: shieldless hulls (a
     // drafted Vulture, mind-controlled steel) always read zero, so the
     // refinements below would pin them standing forever. They keep the
     // classic ladder instead.
     val shielded = unit.unitClass.maxShields > 0
-    val zergRules = enemyIsZerg && ! enemyIsProtoss
-    val pvpRules = enemyIsProtoss
-    val terranPure = enemyIsTerran && ! enemyIsProtoss && ! enemyIsZerg
+    val zergRules = matchupZerg
+    val pvpRules = matchupProtoss
+    val terranPure = enemyIsTerran && ! matchupProtoss && ! matchupZerg
     // PvZ dragoon rule (owner order): the swarm always draws the kite -
     // only a fully healthy hull with no melee inside two tiles holds the
     // line. The mirror holds below (SteadyGround, fresh shields) were
