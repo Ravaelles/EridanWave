@@ -36,6 +36,19 @@ class FightFlowOrderSuite extends AnyFunSuite {
     assert(stages.map(_._1.name) == Vector("AlwaysAttack"))
   }
 
+  test("the order hint starts the walk at its first phase, pre-gates always first") {
+    // Survival, crucial and retreat never skip: they are today's top
+    // three either way. Below them the walk starts where the kernel
+    // points - Fight loses nothing (Shoot is fourth), Engage skips
+    // Shoot, Kite skips Shoot and Search, Move skips down to Dress.
+    assert(FightFlow.hintStart(Some(DuelOrder.Fight)) == FightPhase.Shoot)
+    assert(FightFlow.hintStart(Some(DuelOrder.Engage)) == FightPhase.Search)
+    assert(FightFlow.hintStart(Some(DuelOrder.Kite)) == FightPhase.Kite)
+    assert(FightFlow.hintStart(Some(DuelOrder.Move)) == FightPhase.Dress)
+    assert(FightFlow.hintStart(Some(DuelOrder.Retreat)) == FightPhase.Shoot)
+    assert(FightFlow.hintStart(None) == FightPhase.Shoot)
+  }
+
   test("retreat potshots, covers, then walks") {
     val stages = FightFlow.order.toMap.apply(FightPhase.Retreat)
     assert(stages.map(_._1.name) == Vector("Potshot", "Rearguard", "Retreat"))

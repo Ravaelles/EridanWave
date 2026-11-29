@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning
 import Micro.Agency.CommanderCore
 import Lifecycle.With
 import Mathematics.Maff
-import ProxyBwapi.Races.{Protoss, Zerg}
+import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.SquadState
 import Utilities.?
@@ -155,10 +155,9 @@ object FightFlow {
    * Production seam (thin game reads, decides nothing): builds the
    * snapshot the phase kernel ranks, field for field from today's
    * gates. Retreat reads the held verdict like the suite pins;
-   * loadedShot repeats the Volley gate verbatim; kiteWanted repeats
-   * the engine doctrine formula on live reads (real shields, edge
-   * distances - the engine pools HP and centers); dress reads the
-   * latched feet-owner; the hunt reuses its read-only latch; dodge
+   * loadedShot repeats the Volley gate verbatim; kiteWanted reads the
+   * shipped kite verdict (single holder - the engine formula stays the
+   * StarEngine/spec approximation); dress reads the latched feet-owner; the hunt reuses its read-only latch; dodge
    * and march-feet read the technique itself, decided just before.
    * Crucial victims stay false: their pick executes shots, so the
    * seam cannot read it without splitting the kernel - the shadow
@@ -167,21 +166,7 @@ object FightFlow {
   def read(unit: FriendlyUnitInfo, combat: Combat): FightSnapshot = {
     val profile = Kiting.KiteProfiles.forUnit(unit)
     val dragoon = Kiting.KiteProfiles.asDragoon(profile)
-    val dragoonHull = Protoss.Dragoon(unit)
     val threats = unit.matchups.threats.view.filter(_.likelyStillThere)
-    val chasePx = profile.chaseTiles * 32.0
-    val foeWarriors = With.units.enemy.view.filter(u => u.alive && u.unitClass.isWarrior)
-    val scope = Kiting.DuelScope.read(
-      With.enemies.exists(_.isZerg),
-      With.enemies.exists(_.isTerran),
-      foeWarriors.exists(_.unitClass.isZerg),
-      foeWarriors.exists(u => Protoss.Dragoon(u) || Protoss.Zealot(u)))
-    val cooling = ! dragoon.holdsForVolley(unit.cooldownLeft)
-    val pressed = threats.exists(f => unit.pixelDistanceEdge(f) <= unit.pixelRangeAgainst(f) + profile.enemyMarginTiles * 32.0)
-    val meleeNear = threats.exists(f => f.unitClass.melee && unit.pixelDistanceEdge(f) <= 2.0 * 32.0)
-    val meleeChase = threats.exists(f => f.unitClass.melee && unit.pixelDistanceEdge(f) <= chasePx)
-    val hydraChase = unit.matchups.threatsInPixels(chasePx).exists(t => t.likelyStillThere && Zerg.Hydralisk(t))
-    val gunsNear = threats.exists(t => t.canAttack(unit) && ! t.unitClass.melee && unit.pixelDistanceEdge(t) * Maff.inv32 <= profile.chaseTiles)
     val designatedInRange = combat.target.exists(t =>
       unit.inRangeToAttack(t) && VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))
     val motionHeld = Tactic.Squads.Decisions.MotionVerdict.held(unit.id, With.frame)
@@ -201,11 +186,10 @@ object FightFlow {
         retreating = combat.shouldRetreat,
         unit.cooldownLeft,
         designatedInRange),
-      kiteWanted = threats.nonEmpty && ((cooling && pressed) ||
-        (dragoonHull && scope.zergRules && Kiting.KiteEngine.kitesZergDuel(unit.shieldWound, meleeNear) && (pressed || meleeNear)) ||
-        Kiting.KiteEngine.pressesEarly(dragoonHull && scope.zergRules, cooling, meleeChase) ||
-        Kiting.KiteEngine.fleesHydras(dragoonHull && scope.zergRules, unit.shieldPoints, unit.cooldownLeft, hydraChase) ||
-        Kiting.KiteEngine.pressesTerran(dragoonHull && scope.terranPure, cooling, gunsNear)),
+      kiteWanted = Kiting.KiteDecision.decide(
+        dragoon,
+        Kiting.KiteProfiles.asZealot(profile),
+        Kiting.KiteSituation.read(unit, combat, dragoon)) != Kiting.StandDown,
       dressHolds = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Dress,
       closeCalled = Maff.minBy(threats)(unit.pixelDistanceEdge)
         .exists(f => unit.pixelDistanceEdge(f) > unit.pixelRangeAgainst(f)),
@@ -225,6 +209,27 @@ object FightFlow {
   }
 
   /**
+   * Pre-gates run before any hint: survival, crucial victims and
+   * retreat own the top of the table whatever the kernel predicts.
+   */
+  private val preGatePhases: Set[FightPhase] =
+    Set(FightPhase.Dodge, FightPhase.CrucialShoot, FightPhase.Retreat)
+
+  /**
+   * First table phase for an order hint (suite-pinned): below the
+   * pre-gates the walk starts where the kernel points - Fight loses
+   * nothing (Shoot is fourth), Engage skips Shoot, Kite skips Shoot
+   * and Search, Move skips down to Dress. Retreat and the gap hint
+   * start right below the pre-gates.
+   */
+  private[Decisioning] def hintStart(hint: Option[DuelOrder]): FightPhase = hint match {
+    case Some(DuelOrder.Engage) => FightPhase.Search
+    case Some(DuelOrder.Kite)   => FightPhase.Kite
+    case Some(DuelOrder.Move)   => FightPhase.Dress
+    case _                      => FightPhase.Shoot
+  }
+
+  /**
    * Grouped first-claims dispatch: walks phases in table order, stages
    * inside each phase, first claim wins the frame. Replaces the four
    * pipeline vectors plus the nested Charge order with one loop - the
@@ -232,10 +237,16 @@ object FightFlow {
    * only the global order is new. Opens and resolves the bid window
    * once, like each loop did before.
    */
-  def dispatch(unit: FriendlyUnitInfo, combat: Combat, techAdvance: Boolean, duelAdvance: Boolean): (Boolean, Option[FightPhase]) = {
+  def dispatch(unit: FriendlyUnitInfo, combat: Combat, techAdvance: Boolean, duelAdvance: Boolean, orderHint: Option[DuelOrder]): (Boolean, Option[FightPhase]) = {
+    // Order-hinted walk (owner order): pre-gates first whatever the
+    // kernel predicts, then the walk starts where the order points
+    // and falls back downward on decline - the skipped prefix is the
+    // measured blast radius (OrderShadow), today zero claimed frames.
+    // March-owned feet keep the old Dodge-plus-March walk untouched.
+    val start = hintStart(orderHint)
     val groups =
       if (combat.techniqueIs(Techniques.Walk)) order.filter(g => g._1 == FightPhase.Dodge || g._1 == FightPhase.March)
-      else order
+      else order.takeWhile(g => preGatePhases(g._1)) ++ order.dropWhile(g => g._1 != start)
     unit.agent.capturingBids = true
     unit.agent.bidReason = None
     var claimed = false

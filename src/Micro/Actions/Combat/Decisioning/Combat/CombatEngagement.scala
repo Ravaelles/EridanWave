@@ -585,15 +585,20 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
     // instead of the engage-plus-duel loops - the stages keep their
     // exact gates, only the global order is new. Opens and resolves
     // the bid window once.
-    val (claimed, phase) = FightFlow.dispatch(unit, combat, techAdvance, advance)
+    // Order-hinted dispatch (owner order): the kernel predicts, the
+    // table walks from the hint with pre-gates first. The snapshot
+    // doubles as the shadow input below, so prediction and tally read
+    // one vintage.
+    val snapshot = FightFlow.read(unit, combat)
+    val predictedOrder = if (snapshot.dodgeNeeded) None else Some(DuelOrder.fromPhase(FightFlow.phaseFor(snapshot)))
+    val (claimed, phase) = FightFlow.dispatch(unit, combat, techAdvance, advance, predictedOrder)
     val claimedOrder = phase.filter(_ != FightPhase.Dodge).map(DuelOrder.fromPhase)
     // Order shadow (observability only): the kernel's order against the
     // dispatch's - agreement is the healthy state, a mismatch pair names
     // the phase the kernel misreads. Survival reads as a gap on both
     // sides, never as an order.
-    val snapshot = FightFlow.read(unit, combat)
     Debugging.OrderShadow.tally(
-      if (snapshot.dodgeNeeded) "-" else DuelOrder.fromPhase(FightFlow.phaseFor(snapshot)).key,
+      predictedOrder.map(_.key).getOrElse("-"),
       claimedOrder.map(_.key).getOrElse("-"))
     // Advance-split tripwire (observability only): a claimed fighting
     // frame riding exactly one advance - the technique and duel
@@ -605,7 +610,7 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
         if (techAdvance) Debugging.AdvanceSplit.bumpTechOnly(unit.id, unit.unitClass.toString, With.frame)
         else Debugging.AdvanceSplit.bumpDuelOnly(unit.id, unit.unitClass.toString, With.frame)
       })
-    Debugging.Probe.note("Duel", unit.id, s"claimed=$claimed phase=${phase.map(_.key).getOrElse("-")} order=${claimedOrder.map(_.key).getOrElse("-")} ready=${unit.ready} tech=${combat.technique} techAdv=$techAdvance duelAdv=$advance")
+    Debugging.Probe.note("Duel", unit.id, s"claimed=$claimed phase=${phase.map(_.key).getOrElse("-")} order=${claimedOrder.map(_.key).getOrElse("-")} pred=${predictedOrder.map(_.key).getOrElse("-")} ready=${unit.ready} tech=${combat.technique} techAdv=$techAdvance duelAdv=$advance")
     // Tail net (verbatim terminal): whoever the phases leave behind
     // cools down through it; vs Zerg and Terran it stands down and the
     // frame falls through to whoever runs after Combat, exactly like

@@ -45,10 +45,14 @@ Status words: `TODO` (untouched), `ACTIVE` (current focus), `DONE`
   green; 5 UMS games read none sustained - 55 scattered duel-without-tech
   frames, all short of the 12f streak, Dress-held release texture).
 - Order shadow (kernel-vs-dispatch agreement meter): DONE (FightFlow.read
-  production seam + OrderShadow ledger, 4-test suite green; 4 UMS games
-  read 18-41% agree - Move>Engage is dressed-feet/dueling-guns by design,
-  Kite>- is kernel-wants/gate-denies and Move>- is next; each pair drives
-  one order migration).
+  production seam + OrderShadow ledger, 4-test suite green; seam
+  kiteWanted now reads the shipped verdict (single holder), which
+  collapsed Kite>Engage; remaining pairs drive migrations).
+- Order-driven dispatch (Section A closed): DONE (hintStart kernel +
+  pre-gates, suite-pinned; 8 UMS games post-switch read 2-1/2-0 on
+  lings at 58:26 and 62:20, 2-1 mirror - no regression, mechanism
+  intact; the walk starts at the predicted order and falls back
+  downward, Walk-technique untouched).
 - Everything else: TODO (inventory below is the map, not the verdict).
 
 ## A. Duel dispatch - one table, but the kernel is advisory, not executed
