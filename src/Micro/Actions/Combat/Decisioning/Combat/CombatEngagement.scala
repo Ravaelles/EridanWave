@@ -358,8 +358,11 @@ private[Decisioning] object EngagePipeline {
     }
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
-      val (open, _) = outerGate(unit, combat, bypassWorth = true)
-      if ( ! open) UnitControl.Declined
+      val (open, why) = outerGate(unit, combat, bypassWorth = true)
+      if ( ! open) {
+        Debugging.Probe.note("KiteGate", unit.id, why)
+        UnitControl.Declined
+      }
       // Tanks are never closed: the hold stands off siege and unsieged
       // guns alike instead of walking into unanswered fire. TankHug
       // keeps its point-blank exception above, the kite keeps its
