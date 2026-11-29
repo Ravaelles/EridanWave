@@ -634,6 +634,10 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
         t.visible && VolleyWaste.inBonusReach(unit.pixelsToGetInRange(t)))
       VolleyWaste.bump(unit.id, unit.unitClass.toString, unit.cooldownLeft, enemyInBonusReach, unit.order, unit.unitClass.isWarrior,
         frame = With.frame, staleFrames = With.latency.latencyFrames + 1,
+        // Leaving hulls walk (owner order, FightFlow Retreat): a loaded
+        // gun moving home is the verdict, never waste. Standing silent
+        // still counts below - a failed potshot donates the volley.
+        retreating = combat.shouldRetreat,
         hasHittableNear = enemyInBonusReach,
         standingStill = unit.speed < 1.0,
         framesSinceAttack = With.framesSince(unit.lastFrameStartingAttack),

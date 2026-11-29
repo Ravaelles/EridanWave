@@ -164,19 +164,36 @@ object FightFlow {
     unit.agent.bidReason = None
     var claimed = false
     var phase: Option[FightPhase] = None
+    val ran = new scala.collection.mutable.ArrayBuffer[FightPhase]()
+    val vetoed = new scala.collection.mutable.ArrayBuffer[FightPhase]()
     var i = 0
     while (i < groups.length && ! claimed) {
       val (p, stages) = groups(i)
       var j = 0
+      var phaseRan = false
+      var phaseVetoed = false
       while (j < stages.length && ! claimed) {
         val (stage, duel) = stages(j)
-        claimed = SquadState.allows(unit, stage.name) && stage.shouldRun(unit, combat, ?(duel, duelAdvance, techAdvance)).claimed
-        if (claimed) phase = Some(p)
+        if (SquadState.allows(unit, stage.name)) {
+          phaseRan = true
+          claimed = stage.shouldRun(unit, combat, ?(duel, duelAdvance, techAdvance)).claimed
+          if (claimed) phase = Some(p)
+        } else phaseVetoed = true
         j += 1
       }
+      if (phaseRan) ran += p else if (phaseVetoed) vetoed += p
       i += 1
     }
     CommanderCore.resolveBids(unit)
+    // Blank-duel tripwire (owner order, 5Drag_v_Lings): an unclaimed frame
+    // names who owned it - phases the squad state vetoed outright versus
+    // phases whose gates declined. State vetoes (scattered drill, chaos)
+    // and doctrine declines (worth, outlier, holds) read identically in
+    // the act chain; here they never do. Change-only.
+    if ( ! claimed) {
+      val state = unit.squad.map(s => Tactic.Squads.Decisions.SquadState.update(s, Lifecycle.With.frame).toString).getOrElse("Squadless")
+      Debugging.Probe.note("DuelBlank", unit.id, s"state=$state ran=[${ran.map(_.key).mkString(",")}] vetoed=[${vetoed.map(_.key).mkString(",")}] tech=${combat.technique}")
+    }
 
     (claimed, phase)
   }
