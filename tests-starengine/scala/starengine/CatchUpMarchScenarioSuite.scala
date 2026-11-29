@@ -96,6 +96,7 @@ class CatchUpMarchScenarioSuite extends AnyFunSuite with StarEngineSuite {
         isDarkTemplar = false,
         isCorsair = false,
         isDragoon = true,
+        isHighTemplar = false,
         isWarrior = true,
         isLoadedShuttle = false,
         isSuicide = false,
