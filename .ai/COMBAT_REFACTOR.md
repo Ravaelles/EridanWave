@@ -1,18 +1,27 @@
 # COMBAT REFACTOR - one decision point per unit, one functionality at a time
 
-Long-term plan, owned by Eridan. Rule of the game, enforced, no exceptions:
+Long-term plan, owned by Eridan. The standing problem it answers:
+behaviors are fine, but they get overridden - kite loses to attack,
+attack loses to formation - and no test can pin which behavior owns
+a frame, because no single place decides it.
+
+Working agreement - enforced, no exceptions:
 
 - Every combat decision for a unit is made in exactly ONE place.
 - That place answers WHAT - never HOW. Legs execute, never decide.
-- If a decision is complex, delegate it to a mission-like object
+- If a decision is complex, delegate the HOW to a mission-like object
   (missions own multi-unit jobs with locks; traffic owns pushes;
-  pathing owns routes) - never to a second decider for the same question.
+  pathing owns routes; focus memory owns shared picks) - never to a
+  second decider for the same question.
 - One shared verdict per question (rule 11): a second implementation
   of an answered question merges into the existing holder, never beside it.
-- Work proceeds one functionality at a time (list below, in order).
+- New behavior arrives as a new leg plus one dispatch line (rule 8);
+  the decider grows by data (table row / verdict case), never by
+  editing a god method (OCP: open for legs, closed for surgery).
+- Work proceeds one functionality at a time (order list at the bottom).
 - A functionality is DONE only with: green suites (unit + StarEngine),
-  live proof on UMS (acts in trace, kills/waste judged, no W-L claims
-  beyond numbers), clean style gate, synced jar, English commit.
+  live proof on UMS (acts in trace, kills/waste judged, W-L flat is
+  not a win), clean style gate, synced jar, English commit.
 - Mark DONE below, move to the next. Never two in flight.
 
 Status words: `TODO` (untouched), `ACTIVE` (current focus), `DONE`
@@ -20,10 +29,13 @@ Status words: `TODO` (untouched), `ACTIVE` (current focus), `DONE`
 
 ## Status log
 
-- KiteAway decision split: ACTIVE (diagnosis complete, fix proposed, awaiting go).
+- KiteAway decision split: ACTIVE (diagnosis complete, fix proposed with
+  intuitive verdict names, awaiting implementation go).
+- DuelScope matchup verdict: DONE (one holder, suite + live proven).
+- Rim hold entry gate: DONE (kernel + StarEngine + live acts).
 - Everything else: TODO (inventory below is the map, not the verdict).
 
-## A. Duel dispatch - the closest thing to one place (mostly DONE)
+## A. Duel dispatch - one table, but the kernel is advisory, not executed
 
 - `FightFlow.order` (`Decisioning/FightFlow.scala:85`): THE phase table.
   First claim wins across phases and inside them. Reorder by moving a line.
@@ -31,10 +43,12 @@ Status words: `TODO` (untouched), `ACTIVE` (current focus), `DONE`
   once. March-owned feet run Dodge+March only.
 - `FightFlow.phaseFor` (`:138`): pure phase kernel, suite-pinned
   (`FightFlowSuite`), StarEngine brain, trace vocabulary.
-- GAP (known, accepted): production never builds a `FightSnapshot and
-  never calls `phaseFor` - dispatch walks the table and asks each stage
-  gate instead. Kernel and dispatch agree by construction, not by force.
-  Closing this gap is the KiteAway job below; the pattern repeats.
+- GAP (verified by grep, not opinion): production never builds a
+  `FightSnapshot` and never calls `phaseFor` - dispatch walks the table
+  and asks each stage gate instead. Kernel and dispatch agree by
+  construction, never by force. Any stage gate can silently outvote
+  the kernel and no suite turns red. Closing this gap is the job:
+  production must build the snapshot and drive off the kernel.
 - `BehaviorStage.shouldRun` (`Decisioning/BehaviorStage.scala:49`):
   template gate (unit context + subset), then execute, then act credit.
   New behaviors without the gate do not compile.
@@ -46,6 +60,10 @@ Status words: `TODO` (untouched), `ACTIVE` (current focus), `DONE`
 - `Combat.dispatchByTechnique` (`Decisioning/Combat.scala:511`): technique
   select/transition/consensus, advance computation, then engage. Two
   advances still disagree (technique vs duel origin) - queued, needs a game.
+- `CombatTechniques` / `CombatDistances` / `CombatManeuvers`
+  (`Decisioning/Combat/`): technique votes, gap math, feet movers.
+  Maneuvers still decide mid-move (charge holds/approaches) - legwork
+  leaking into verdicts, listed, not yet split.
 - Tripwires naming owners, not behavior: `DuelBlank`, `KiteGate`,
   `CloseGate`, `DuelStarvation`, `MotionMismatch`, `VolleyWaste`,
   `HitsTaken`, `FlapLedger`, `ErrorLedger`, `Probe`.
@@ -88,7 +106,7 @@ through the FightFlow table above:
   KiteEngine, KiteProfiles (+DragoonDuel/ZealotDuel), DuelScope,
   VolleyDiscipline, HoldToShoot, SteadyGround, FacingAway, KiteTo,
   KiteYield, MaintainRangeFromYourTarget, CorsairSafety, ClusterSafety,
-  KiteTo, DragoonVsSlowlot.
+  DragoonVsSlowlot.
 - Formation kernels in `Decisioning/Formation/`: FormationHold,
   AdjustLine, OverwhelminglyStronger.
 
@@ -103,6 +121,13 @@ through the FightFlow table above:
   the fuse counts double-orders instead of preventing them.
 - `AttackDelay`, `ArrivalFlow`, `DestinationStack`, traffic/pushing
   (`TrafficPriorities`, `Potential`, `MicroPathing`): execution only.
+- `Maneuvering/` movers (execution only): Retreat, Withdraw,
+  RangedReach, DownhillPathfinder, FleeMineralClearance (+MineralClearance
+  rings), CornerAntiStuckGuard, DOdge, AirFlee, FleeRelocation,
+  StaticDefenseRepel, ArtilleryKeepOff, ReaverTankKeepOff,
+  AirStaticStandoff, WorkerThreatFlee, WorkerDarkTemplarFlee,
+  MineralLineHeat, AvoidDarkTemplar, AvoidStorm, AvoidLurkers,
+  AvoidUnseenKillers, AvoidDangerousUnits, Stealth.
 
 ## E. Fight vote (should the squad fight)
 
@@ -114,10 +139,9 @@ through the FightFlow table above:
   DragoonPackStand, DragoonFallback, DragoonPvpRetreat,
   DragoonCarrierHunt, ZealotFallback, ReaverBrave, HomeStand,
   ProxyDefense): explicit commitments bypassing the sim.
-- Verdict: NO single owner yet (rule 11 open item - see
-  `architectural-challenges.md`: single RetreatVote). Candidates to
-  merge: RetreatVerdict (held bus), ClusterPosture, ReengageLatch,
-  NoRetreat, technique ladder, march legs voting by hand.
+- Verdict: NO single owner yet (rule 11 open item - single RetreatVote
+  merges RetreatVerdict bus, ClusterPosture, ReengageLatch, NoRetreat,
+  technique ladder, march legs). Blocked on ladder games; do not touch.
 
 ## F. Retreat and march (feet owners - one verdict per question)
 
@@ -192,7 +216,7 @@ through the FightFlow table above:
 - `BeShuttle` + ferry missions; `BeDetector` + spread/templar-follow;
   `BeFlier`; `BeMutalisk`; `BeVulture`; `BeCombatSCV`; `BeArbiter`;
   carrier/reaver/detector support (reload scarabs/interceptors, meld).
-- Scout/observer/corair/HT/caster brains live beside their doctrines.
+- Scout/observer/corsair/HT/caster brains live beside their doctrines.
 
 ## K. Missions (delegated complexity - the sanctioned exception)
 
@@ -214,32 +238,45 @@ through the FightFlow table above:
 
 ## Current focus: KITEAWAY (ACTIVE)
 
-One question: does THIS dragoon yield THIS frame, and as what
-(Yield / Plant / HoldShot / HoldRim / StandDown)?
+One question: does THIS dragoon yield THIS frame, and as what?
+Intuitive verdict names (owner order, no jargon):
+
+- Kite (was Yield): fighting withdrawal while cooling.
+- HoldVolley (was Plant): plant the loaded volley first.
+- HoldGround (was HoldRim): hold the firing position at the rim.
+- HoldShot: hold to shoot the committed chaser (unchanged).
+- StandDown: decline, next owner takes the frame (unchanged).
+
+Act strings in traces stay as they are (`KiteAway`, `KiteHold`,
+`HoldToShoot`, `RimHold`): history must keep comparing.
 
 Where the answer lives today (this is the bug, not the design):
 
-- Phase kernel `FightFlow.phaseFor` ranks Kite - but production never
-  calls it (only suites + StarEngine). Dispatch walks the table and
-  asks each stage gate instead.
-- `KiteDuelStage.outerGate` re-checks reach/chase + arrival + outlier/
-  forced/screen + worth-bypass (pressed PvZ dragoons only).
-- `KiteAwayBehavior.run` ladders ~15 private gates, THEN moves the
-  hull itself (`hold`/`move`/`moveOverriding`/`pushAway` inside).
-- Verdict and execution share one object - no test can pin the
+- Production never builds a `FightSnapshot`, never calls `phaseFor`.
+  Only suites + StarEngine do. Dispatch walks the table instead.
+- `KiteDuelStage.outerGate` (`CombatEngagement.scala:271`): worth +
+  arrival + outlier/forced/screened + pressed-bypass gates the duel.
+- `KiteAwayBehavior.run` (`Behaviors/KiteAwayBehavior.scala:50`):
+  ~15 private gates, then orders the hull itself (`hold` :525,
+  `move` :669, `moveOverriding` :668, `pushAway` :611).
+- Decider and implementer share one object - no test pins the
   arbitration outcome without a live game.
-- Same matchup read existed 3x per frame (behavior + gate + tripwire);
-  merged into `DuelScope` (DONE, live-verified, mirror untouched).
-- Worth veto bypass, lobby-vs-field reads, rim hold: fixed live
-  (acts in trace, UMS batches judged).
+- `KiteGate`/`CloseGate`/`DuelBlank` name the decline, never prevent it.
+- Fixed already (live-verified, mirror untouched by construction):
+  worth bypass for pressed hulls, lobby-vs-field reads (`DuelScope`),
+  rim entry gate, edge-capped yields, contact floor.
+- Leftovers, same bug class, queued for a game: PvP fresh-hold line
+  (`KiteAwayBehavior.scala:138`, lobby-only read), CoolingSlide
+  race gates (`CombatEngagement.scala:480/485`, lobby-only reads).
 
 Proposed end-state (agreed direction, awaiting implementation go):
 
 - `KiteDecision`: pure verdict from an explicit situation snapshot -
-  `Yield | Plant | HoldShot | HoldRim | StandDown`. Kernel + suite.
-  Thin game seam feeds it; NOTHING else answers whether-to-kite.
-- Legs stay exactly as they are (KiteAwayBehavior movement math,
-  plant/hold/escape clearance, leash, headings): HOW only, behind one
+  `Kite | HoldVolley | HoldGround | HoldShot | StandDown`.
+  Kernel + suite. Thin game seam feeds it; nothing else answers
+  whether-to-kite.
+- Legs stay exactly as they are (movement math, leash, headings,
+  escape clearance, traffic pushes): HOW only, behind one
   dispatcher in the Kite stage. No leg decides.
 - `outerGate` keeps duel permission only (arrival/outlier/forced/
   screened/noVolley/ready); worth stays Close-only; pvzSwarm dies,
