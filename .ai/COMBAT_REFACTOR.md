@@ -312,5 +312,17 @@ What the old shape was (why the split, for the record):
 ## Order of attack (one at a time, mark DONE, next)
 
 1. KiteAway decision split: DONE (above).
-2. Next: owner picks from the inventory (retreat vote and
-   Technique-vs-duel advance are the known split decisions).
+2. Retreat vote: PROBED (RetreatSplit ledger armed, 7-test suite green;
+   the merge waits for a ladder game showing a sustained non-verdict
+   split - 15 UMS games read none, Flee is verdict-owned or scattered).
+3. Technique-vs-duel advance: FOLDED (AdvanceSplit measured it benign -
+   scattered duel-without-tech only, never 12 consecutive; both advances
+   stay as stage inputs, the order hint selects the walk start instead
+   of merging the computations blind).
+4. Order vocabulary + order-driven dispatch (Section A closed): DONE
+   (DuelOrder 6/6, OrderShadow meter 4/4, FightFlow.read seam with kite
+   verdict as single holder, hintStart + pre-gates 10/10; 8 UMS games
+   post-switch flat-or-better with quiet ledgers).
+5. Next: per-order form kernels only where a shadow pair sustains one
+   (Fight forms, Engage permission stays outerGate, Move stays
+   feet-owned) - no kernel without a pair.
