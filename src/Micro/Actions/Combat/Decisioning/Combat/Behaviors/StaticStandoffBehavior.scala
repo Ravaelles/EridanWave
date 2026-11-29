@@ -76,6 +76,19 @@ object StaticStandoffBehavior {
 
     val gun = static.get
     val distTiles = unit.pixelDistanceEdge(gun) * Maff.inv32
+    // Static push (owner order): inside ten tiles with local advantage the
+    // pack closes instead of holding the standoff line - holding at nine
+    // while the guns reach seven parks dragoons out of their own range
+    // forever (Drag&Zeal_v_Sunkens timeout). Same decider as the fallback
+    // legs, so the hold and the fallback never disagree at the wall.
+    // Targets in range still shoot - only the empty hold stands down.
+    if (unit.matchups.targetsInRange.isEmpty) {
+      val usSkim = With.units.ours.view.filter(o => o.alive && o.unitClass.isWarrior &&
+        unit.pixelDistanceEdge(o) <= Tactic.Squads.Decisions.MarchDress.pushLocalTiles * 32.0).map(_.subjectiveValue).sum
+      val foeSkim = With.units.enemy.view.filter(e => e.alive && e.unitClass.isWarrior &&
+        unit.pixelDistanceEdge(e) <= Tactic.Squads.Decisions.MarchDress.pushLocalTiles * 32.0).map(_.subjectiveValue).sum
+      if (Tactic.Squads.Decisions.MarchDress.shouldPushThrough(distTiles, usSkim, foeSkim)) return false
+    }
     // Wounded hulls stand further out: the backoff rides both the nudge
     // and the hold, like the artillery keep-off (same wound math).
     val backoffTiles = unit.woundBonus(0.0, StaticStandoff.woundBonusTiles)

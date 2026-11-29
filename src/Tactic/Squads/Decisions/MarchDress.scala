@@ -209,6 +209,27 @@ object MarchDress {
   def shouldPushPastStatics(distTiles: Double): Boolean =
     distTiles <= staticPushTiles
 
+  /** Push bar, in score: even odds push through statics instead of
+    * dressing for them - a stronger pack fights, a weaker one still
+    * dresses. No foe in the window reads as even, never as won. */
+  val pushAdvantageScore: Double = 100.0
+
+  /** Local window for the push odds, in tiles: the pack that would
+    * answer at the wall. Twelve like the behind-goons hold - one
+    * window for every local-odds read at the wall. */
+  val pushLocalTiles: Double = 12.0
+
+  /**
+   * Static push (pure numbers for the suite): inside ten tiles of guns
+   * the pack pushes with local advantage instead of falling back,
+   * holding or dressing. One decider for every fallback leg, so the
+   * duel, the formation and the march never disagree about who owns
+   * the frame at the wall.
+   */
+  def shouldPushThrough(distTiles: Double, usSkim: Double, foeSkim: Double): Boolean =
+    shouldPushPastStatics(distTiles) &&
+      Information.Battles.ArmyStrength.score(usSkim, foeSkim) >= pushAdvantageScore
+
   /**
    * Static-push band (pure predicate for the posture vote): a pack inside
    * ten tiles of guns it can be hit by pushes through instead of milling

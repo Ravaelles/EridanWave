@@ -44,6 +44,17 @@ class MarchDressSuite extends AnyFunSuite {
     assert( ! MarchDress.shouldPushPastStatics(10.01))
   }
 
+  test("the push through statics needs local advantage, not just proximity") {
+    assert(MarchDress.pushAdvantageScore == 100.0)
+    assert(MarchDress.pushLocalTiles == 12.0)
+    assert(MarchDress.shouldPushThrough(10.0, 100.0, 100.0))
+    assert(MarchDress.shouldPushThrough(0.0, 200.0, 100.0))
+    assert( ! MarchDress.shouldPushThrough(10.01, 200.0, 100.0))
+    assert( ! MarchDress.shouldPushThrough(10.0, 99.0, 100.0))
+    assert( ! MarchDress.shouldPushThrough(10.0, 50.0, 100.0))
+    assert(MarchDress.shouldPushThrough(10.0, 0.0, 0.0))
+  }
+
 
   test("dress wait latches: enter past two and a half, march below one and a half") {
     val id = 424242

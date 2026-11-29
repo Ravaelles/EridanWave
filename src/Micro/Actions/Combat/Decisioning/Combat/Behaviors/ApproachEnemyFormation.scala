@@ -140,6 +140,20 @@ object ApproachEnemyFormation {
         if (AdjustLine.outranges(unit.pixelRangeAgainst(foe), foe.pixelRangeAgainst(unit)) &&
           AdjustLine.standsWinning(unit.totalHealth, foe.totalHealth, unit.dpfOnNextHitAgainst(foe), foe.dpfOnNextHitAgainst(unit))) return None
 
+        // Static push (owner order): inside ten tiles of enemy buildings
+        // with local advantage the pack pushes instead of falling back -
+        // the fallback would walk the fight away from the wall it came to
+        // breach. One decider for every fallback leg (MarchDress), read
+        // here so the duel and the march never disagree at the wall.
+        // Local window is the push window, never a second vintage.
+        if (Tactic.Squads.Decisions.MarchDress.shouldPushThrough(
+          Maff.minBy(With.units.enemy.view.filter(e => e.alive && e.likelyStillThere && e.unitClass.isBuilding))(
+            unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity),
+          With.units.ours.view.filter(o => o.alive && o.unitClass.isWarrior &&
+            unit.pixelDistanceEdge(o) <= Tactic.Squads.Decisions.MarchDress.pushLocalTiles * 32.0).map(_.subjectiveValue).sum,
+          With.units.enemy.view.filter(e => e.alive && e.unitClass.isWarrior &&
+            unit.pixelDistanceEdge(e) <= Tactic.Squads.Decisions.MarchDress.pushLocalTiles * 32.0).map(_.subjectiveValue).sum)) return None
+
         val own = unit.pixelDistanceEdge(foe) * Maff.inv32
         if ( ! AdjustLine.inAnchorReach(own)) return None
 

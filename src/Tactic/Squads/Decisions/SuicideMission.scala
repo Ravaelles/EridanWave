@@ -14,7 +14,9 @@ import Utilities.Latch
  * isActive reads live with no stored state to go stale - and held latches
  * the verdict for every gate, so a hull jittering on the 15-tile line stays
  * committed instead of flapping the march and the duel every other frame
- * (and splitting the army in half).
+ * (and splitting the army in half). A locally outmatched pack (seven-tenths
+ * weaker in the twelve-tile window) abandons the mission outright: the
+ * commit would donate the hull, so the retreat owns the frame instead.
  */
 object SuicideMission {
 
@@ -36,7 +38,41 @@ object SuicideMission {
 
   /** Live read, no stored state: true while the unit sits in the enemy base. */
   def isActive(unit: FriendlyUnitInfo): Boolean =
-    inZone(unit) || inMainAssault(unit)
+    (inZone(unit) || inMainAssault(unit)) && strongEnough(unit)
+
+  /**
+   * Local odds in the push window (the pack that would answer):
+   * warriors only, subjective value like the behind-goons hold. No foe
+   * reads as even - ghosts never rout a committed pack. Frame-memoized:
+   * every gate reads the same vintage instead of re-scanning per call.
+   */
+  private var skimFrame: Int = Int.MinValue
+  private val skimCache = new scala.collection.mutable.HashMap[Int, (Double, Double)]()
+
+  private def localSkims(unit: FriendlyUnitInfo): (Double, Double) = {
+    if (With.frame != skimFrame) { skimFrame = With.frame; skimCache.clear() }
+    skimCache.getOrElseUpdate(unit.id, {
+      val us = With.units.ours.view.filter(o =>
+        o.alive && o.unitClass.isWarrior &&
+          unit.pixelDistanceEdge(o) <= SuicideAssault.localRadiusTiles * 32.0).map(_.subjectiveValue).sum
+      val foe = With.units.enemy.view.filter(e =>
+        e.alive && e.unitClass.isWarrior &&
+          unit.pixelDistanceEdge(e) <= SuicideAssault.localRadiusTiles * 32.0).map(_.subjectiveValue).sum
+      (us, foe)
+    })
+  }
+
+  /** Strong enough to commit (entry bar): the mission owns the frame. */
+  private def strongEnough(unit: FriendlyUnitInfo): Boolean = {
+    val (us, foe) = localSkims(unit)
+    SuicideAssault.strongEnough(us, foe)
+  }
+
+  /** Outmatched past the abandon bar (release bar): the retreat owns it. */
+  private def overmatched(unit: FriendlyUnitInfo): Boolean = {
+    val (us, foe) = localSkims(unit)
+    SuicideAssault.overmatched(us, foe)
+  }
 
   /**
    * Latched mission (one verdict for every gate): entry is the sharp
@@ -47,7 +83,7 @@ object SuicideMission {
   private val mission = new Latch
 
   def held(unit: FriendlyUnitInfo): Boolean =
-    mission(unit.id, fires = isActive(unit), releases = released(unit))
+    mission(unit.id, fires = isActive(unit), releases = released(unit) || overmatched(unit))
 
   private def released(unit: FriendlyUnitInfo): Boolean =
     unit.flying || ! unit.unitClass.isWarrior || mainHeart.forall(heart =>

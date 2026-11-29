@@ -26,4 +26,22 @@ class SuicideAssaultSuite extends AnyFunSuite {
     assert( ! SuicideAssault.released(assaultTiles = 17.01, chargeTiles = 32.0))
     assert( ! SuicideAssault.released(assaultTiles = 0.0, chargeTiles = 0.0))
   }
+
+  test("a locally outmatched pack abandons the mission instead of donating") {
+    assert(SuicideAssault.abandonScore == 30.0)
+    assert( ! SuicideAssault.overmatched(100.0, 100.0))
+    assert( ! SuicideAssault.overmatched(30.0, 100.0))
+    assert(SuicideAssault.overmatched(29.9, 100.0))
+    assert(SuicideAssault.overmatched(0.0, 100.0))
+    assert( ! SuicideAssault.overmatched(0.0, 0.0))
+  }
+
+  test("the mission re-arms past forty, never on the abandon edge") {
+    assert(SuicideAssault.rearmScore == 40.0)
+    assert(SuicideAssault.strongEnough(100.0, 100.0))
+    assert(SuicideAssault.strongEnough(40.0, 100.0))
+    assert( ! SuicideAssault.strongEnough(39.9, 100.0))
+    assert( ! SuicideAssault.strongEnough(30.0, 100.0))
+    assert(SuicideAssault.strongEnough(0.0, 0.0))
+  }
 }
