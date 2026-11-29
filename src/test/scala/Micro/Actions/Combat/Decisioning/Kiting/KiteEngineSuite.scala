@@ -394,4 +394,11 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! KiteEngine.fleesHydras(pvzDuel = true, shieldPoints = 40, cooldownLeft = 9, hydraClosing = false))
     assert( ! KiteEngine.fleesHydras(pvzDuel = false, shieldPoints = 40, cooldownLeft = 9, hydraClosing = true))
   }
+
+  test("cooling PvT dragoons yield to closing guns, whole or loaded hulls hold") {
+    assert(KiteEngine.pressesTerran(pvtDuel = true, cooling = true, gunsClosing = true))
+    assert( ! KiteEngine.pressesTerran(pvtDuel = true, cooling = false, gunsClosing = true))
+    assert( ! KiteEngine.pressesTerran(pvtDuel = true, cooling = true, gunsClosing = false))
+    assert( ! KiteEngine.pressesTerran(pvtDuel = false, cooling = true, gunsClosing = true))
+  }
 }

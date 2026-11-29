@@ -77,6 +77,14 @@ object KiteEngine {
   def fleesHydras(pvzDuel: Boolean, shieldPoints: Int, cooldownLeft: Int, hydraClosing: Boolean): Boolean =
     pvzDuel && shieldPoints <= hydraFleeShields && cooldownLeft >= hydraFleeCooldown && hydraClosing
 
+  /** Terran press (owner order): a cooling PvT dragoon yields to guns
+   * closing inside the chase band instead of trading the whole cooldown
+   * standing - same shape as the early melee press, only the chaser is
+   * a gun. Loaded guns spend their volleys first; mirrors keep the
+   * contact rule. */
+  def pressesTerran(pvtDuel: Boolean, cooling: Boolean, gunsClosing: Boolean): Boolean =
+    pvtDuel && cooling && gunsClosing
+
   def kitesWhileCooling(profile: DragoonDuel, pvp: Boolean, cooldownLeft: Int, enemyPressing: Boolean): Boolean =
     pvp && cooldownLeft >= profile.mildCooldown && enemyPressing
 

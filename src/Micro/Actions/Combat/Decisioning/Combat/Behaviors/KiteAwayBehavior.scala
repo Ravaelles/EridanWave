@@ -27,17 +27,18 @@ object KiteAwayBehavior extends PerGame {
    *
    * Matchup scope table (owner order: group by race, never leak): every
    * hold below names which duel it answers for. PvP-only holds never
-   * see a Zerg press (fresh shields, holdsFire, holdsVolley, fresh
-   * loaded hulls, cooling allowance); PvZ-only holds never see a
-   * mirror (zergFresh, gated by the PvZ rule below); shared holds read
-   * no matchup at all (plant the loaded volley, dying volley, absolute
-   * contact, healthy-and-nothing-close, hold-to-shoot, masonry).
-   * The PvZ dragoon rule bypasses the mirror holds, never the shared
-   * ones: a wounded or melee-pressed dragoon still spends its loaded
-   * volley first and still yields contact while near-dead. The early
-   * press (chase-band melee on a cooling gun, pressesEarly) and the
-   * hydra press (closing hydras on a wounded cooling gun, fleesHydras)
-   * are PvZ-only as well - mirrors keep the contact rule.
+   * see a Zerg or Terran press (fresh shields, holdsFire, holdsVolley,
+   * fresh loaded hulls, cooling allowance); PvZ-only holds never see a
+   * mirror (zergFresh, gated by the non-mirror press below); shared
+   * holds read no matchup at all (plant the loaded volley, dying volley,
+   * absolute contact, healthy-and-nothing-close, hold-to-shoot, masonry).
+   * The non-mirror press bypasses the mirror holds, never the shared
+   * ones: a wounded or pressed dragoon still spends its loaded volley
+   * first and still yields contact while near-dead. The early press
+   * (chase-band melee on a cooling gun), the hydra press (closing
+   * hydras on a wounded cooling gun) and the Terran press (closing guns
+   * on a cooling gun) are PvZ/PvT-only - mirrors keep the contact rule.
+   * Non-dragoons keep the old Terran stand-down outright.
    */
   var kiteEnabled: Boolean = true
 
@@ -89,6 +90,7 @@ object KiteAwayBehavior extends PerGame {
     val shielded = unit.unitClass.maxShields > 0
     val zergRules = enemyIsZerg && ! enemyIsProtoss
     val pvpRules = enemyIsProtoss
+    val terranPure = enemyIsTerran && ! enemyIsProtoss && ! enemyIsZerg
     // PvZ dragoon rule (owner order): the swarm always draws the kite -
     // only a fully healthy hull with no melee inside two tiles holds the
     // line. The mirror holds below (SteadyGround, fresh shields) were
@@ -98,6 +100,27 @@ object KiteAwayBehavior extends PerGame {
         unit.pixelDistanceEdge(t) * Maff.inv32 <= 2.0)
     val pvzKite = zergRules && Protoss.Dragoon(unit) &&
       KiteEngine.kitesZergDuel(unit.shieldWound, meleeWithin2Tiles)
+    // Non-mirror press (owner order): PvZ and PvT dragoons kite on pressure
+    // alone, never on wounds - the mirror fresh-holds below (SteadyGround,
+    // zergFresh, fresh shields) are PvP-only. Wounded or melee-contacted
+    // hulls always count; cooling hulls count closing blades (chase band),
+    // closing hydras (PvZ), or closing guns (PvT). Loaded guns still belong
+    // to the volley above; this only opens the door for cooling hulls.
+    val cooling = ! dragoon.holdsForVolley(unit.cooldownLeft)
+    val meleeChase = unit.matchups.threatsInPixels(profile.chaseTiles * 32.0).exists(t =>
+      t.likelyStillThere && t.unitClass.melee &&
+      ! FacingAway.dismissMelee(isMelee = true, FacingAway.showingBack(t.angleRadians, t.pixel.radiansTo(unit.pixel))))
+    val gunsNear = unit.matchups.threats.exists(t =>
+      t.likelyStillThere && t.canAttack(unit) && ! t.unitClass.melee &&
+      unit.pixelDistanceEdge(t) * Maff.inv32 <= profile.chaseTiles)
+    val hydraClosing = unit.matchups.threatsInPixels(profile.chaseTiles * 32.0).exists(t =>
+      t.likelyStillThere && Zerg.Hydralisk(t))
+    val coolingEarly = KiteEngine.pressesEarly(zergRules, cooling, meleeChase)
+    val hydraPress = Protoss.Dragoon(unit) &&
+      KiteEngine.fleesHydras(zergRules, unit.shieldPoints, unit.cooldownLeft, hydraClosing)
+    val terranPress = Protoss.Dragoon(unit) &&
+      KiteEngine.pressesTerran(terranPure, cooling, gunsNear)
+    val pressExempt = pvzKite || (Protoss.Dragoon(unit) && (coolingEarly || terranPress)) || hydraPress
     if (Enemy.protoss() && ! Enemy.terran() && ! Enemy.zerg() &&
       Protoss.Dragoon(unit) &&
       ((unit.shieldPoints >= 5 && ! meleeClose) ||
@@ -109,7 +132,7 @@ object KiteAwayBehavior extends PerGame {
     // skip it: the swarm always draws the kite (rule above).
     val dragoonMates = unit.squad.map(_.units).getOrElse(Seq(unit)).view.filter(m =>
       m.id != unit.id && m.alive && Protoss.Dragoon(m))
-    if ( ! pvzKite && SteadyGround.standsFirm(
+    if ( ! pressExempt && SteadyGround.standsFirm(
       profile,
       Protoss.Dragoon(unit),
       unit.shieldWound,
@@ -143,11 +166,10 @@ object KiteAwayBehavior extends PerGame {
 
       return true
     }
-    // Matchup scoping, continued: Terran never kites, period - the whole
-    // leg stands down and the duel owns those frames instead
-    // (unvalidated so far; ladder judges). Other matchups run the
-    // ladder untouched.
-    if (enemyIsTerran && ! enemyIsProtoss && ! enemyIsZerg) return false
+    // Matchup scoping, continued: pure-Terran non-dragoons keep the old
+    // stand-down - only dragoons kite Terran (owner order), everything
+    // else runs the ladder untouched below.
+    if (terranPure && ! Protoss.Dragoon(unit)) return false
     // Fresh, loaded and clear hulls hold their fire instead of kiting:
     // the kite donated the shooting on the ZealDrag mirror, so a hull
     // with the gun inside its window, enough hull to trade, and nothing
@@ -160,12 +182,6 @@ object KiteAwayBehavior extends PerGame {
     // yields before contact instead of after the first hit - the contact
     // kite below owns those frames instead. Guns nearby keep the mirror
     // discipline: every tile yielded is paid for in volleys.
-    val gunsNear = unit.matchups.threats.exists(t =>
-      t.likelyStillThere && t.canAttack(unit) && ! t.unitClass.melee &&
-      unit.pixelDistanceEdge(t) * Maff.inv32 <= profile.chaseTiles)
-    val meleeChase = unit.matchups.threatsInPixels(profile.chaseTiles * 32.0).exists(t =>
-      t.likelyStillThere && t.unitClass.melee &&
-      ! FacingAway.dismissMelee(isMelee = true, FacingAway.showingBack(t.angleRadians, t.pixel.radiansTo(unit.pixel))))
     val contactClose = unit.matchups.threatsInPixels(dragoon.holdContactTiles * 32.0).exists(_.likelyStillThere)
     // Reach reads, measured once so every leg below agrees: the nearest
     // blade in tiles, and the gun's edge inside its own reach.
@@ -242,24 +258,13 @@ object KiteAwayBehavior extends PerGame {
     // this hull enters the kite decision; far hulls decline and walk to
     // the fight through Close instead.
     val meleeNear = inMargin(unit).exists(_.unitClass.melee)
-    // Early press (owner order, ZealDrag_v_LingsHydra): fast blades closing
-    // through the chase band press a cooling hull even under guns - waiting
-    // for contact donates the surround while the gun cools for nothing.
-    // Loaded guns keep the plant below; PvP keeps the contact rule
-    // untouched (kernel pins the matchup split).
-    val coolingEarly = KiteEngine.pressesEarly(zergRules, ! dragoon.holdsForVolley(unit.cooldownLeft), meleeChase)
-    // Hydra press (owner order, ZealDrag_v_LingsHydra): a wounded PvZ
-    // dragoon yields to hydras closing inside the chase band instead of
-    // trading the whole cooldown standing - shields at forty or less
-    // with the gun still nine-plus frames from firing. Whole hulls hold
-    // their volleys, loaded guns spend them first. Dragoons only.
-    val hydraClosing = unit.matchups.threatsInPixels(profile.chaseTiles * 32.0).exists(t =>
-      t.likelyStillThere && Zerg.Hydralisk(t))
-    val hydraPress = Protoss.Dragoon(unit) &&
-      KiteEngine.fleesHydras(zergRules, unit.shieldPoints, unit.cooldownLeft, hydraClosing)
-    val meleePressing = ! unit.unitClass.melee && (meleeNear || (! gunsNear && meleeChase) || coolingEarly || hydraPress)
-    val zergFresh = zergRules && shielded && unit.shieldWound <= profile.zergShieldWound && ! pvzKite
-    if ((pvpRules || zergRules) && ! zergFresh && meleePressing &&
+    // meleePressing reads the press computed above (chase-band melee,
+    // closing hydras, closing Terran guns): the same verdict gates the
+    // block below and the fresh-hold bypasses above, so the ladder and
+    // the block never disagree about who presses.
+    val meleePressing = ! unit.unitClass.melee && (meleeNear || (! gunsNear && meleeChase) || coolingEarly || hydraPress || terranPress)
+    val zergFresh = zergRules && shielded && unit.shieldWound <= profile.zergShieldWound && ! pressExempt
+    if ((pvpRules || zergRules || terranPure) && ! zergFresh && meleePressing &&
       ! dragoon.isNearDead( unit.shieldPoints, unit.unitClass.maxShields)) {
       // Loaded volleys plant - without guns nearby only at the edge: a
       // marginal plant donates the swing for a shot the next cycle fires

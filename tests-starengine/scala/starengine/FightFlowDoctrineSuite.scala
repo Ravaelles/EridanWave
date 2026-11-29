@@ -2,7 +2,7 @@ package starengine
 
 import Micro.Actions.Combat.Decisioning.{FightFlow, FightPhase, FightSnapshot}
 import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
-import ProxyBwapi.Races.{Protoss, Zerg}
+import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import org.scalatest.funsuite.AnyFunSuite
 
 /**
@@ -28,7 +28,7 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
     if (world.ours.contains(me)) world.foes else world.ours
 
   /** Engine snapshot for the shipped kernel: same fields, same priority. */
-  private def snapshot(me: Body, foes: Seq[Body], retreatOrdered: Boolean, earlyPress: Boolean = true, hydraPress: Boolean = true): FightSnapshot = {
+  private def snapshot(me: Body, foes: Seq[Body], retreatOrdered: Boolean, earlyPress: Boolean = true, hydraPress: Boolean = true, terranPress: Boolean = true): FightSnapshot = {
     val live = foes.filter(_.alive)
     val nearest = live.sortBy(me.dist).headOption
     val hittableInRange = live.filter(f => me.canHit(f) && me.dist(f) <= me.rangeAgainst(f))
@@ -43,6 +43,8 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
     val shieldWound = math.min(math.max(0, (me.maxHp - me.hp).toInt), ShieldBar)
     val shieldPoints = math.min(ShieldBar, math.max(0, ShieldBar - math.max(0, (me.maxHp - me.hp).toInt)))
     val pvz = me.kind == Protoss.Dragoon && live.exists(_.kind.isZerg) && ! live.exists(_.kind.isProtoss)
+    val pvt = me.kind == Protoss.Dragoon && live.exists(_.kind.isTerran) && ! live.exists(_.kind.isProtoss) && ! live.exists(_.kind.isZerg)
+    val gunsNear = live.exists(f => f.canHit(me) && ! f.kind.melee && me.dist(f) <= chase)
     FightSnapshot(
       canAct = me.alive,
       dodgeNeeded = false,
@@ -53,7 +55,8 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
       kiteWanted = nearest.isDefined && ((cooling && pressed) ||
         (pvz && KiteEngine.kitesZergDuel(shieldWound, meleeNear) && (pressed || meleeNear)) ||
         (earlyPress && KiteEngine.pressesEarly(pvz, cooling, meleeChase)) ||
-        (hydraPress && KiteEngine.fleesHydras(pvz, shieldPoints, me.cooldownLeft, hydraChase))),
+        (hydraPress && KiteEngine.fleesHydras(pvz, shieldPoints, me.cooldownLeft, hydraChase)) ||
+        (terranPress && KiteEngine.pressesTerran(pvt, cooling, gunsNear))),
       dressHolds = false,
       closeCalled = nearest.exists(f => me.dist(f) > me.rangeAgainst(f)),
       searchWanted = false)
@@ -80,11 +83,11 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
   }
 
   /** Flow pilot: the shipped kernel decides, the mapping above moves. */
-  private class FlowPilot(home: (Double, Double), retreat: () => Boolean, earlyPress: Boolean = true, hydraPress: Boolean = true) extends Pilot {
+  private class FlowPilot(home: (Double, Double), retreat: () => Boolean, earlyPress: Boolean = true, hydraPress: Boolean = true, terranPress: Boolean = true) extends Pilot {
     val phases = new scala.collection.mutable.ArrayBuffer[FightPhase]()
 
     override def direct(me: Body, world: World): Directive = {
-      val phase = FightFlow.phaseFor(snapshot(me, foesOf(me, world), retreat(), earlyPress, hydraPress))
+      val phase = FightFlow.phaseFor(snapshot(me, foesOf(me, world), retreat(), earlyPress, hydraPress, terranPress))
       phases += phase
       act(me, world, foesOf(me, world), phase, home)
     }
@@ -101,6 +104,9 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
 
   private def lings(n: Int, y: Double): Seq[Body] =
     (0 until n).map(i => new Body(Zerg.Zergling, 600.0 + i * 30.0, y, Zerg.Zergling.maxTotalHealth))
+
+  private def marines(n: Int, y: Double): Seq[Body] =
+    (0 until n).map(i => new Body(Terran.Marine, 600.0 + i * 32.0, y, Terran.Marine.maxTotalHealth))
 
   private def hydras(n: Int, y: Double): Seq[Body] =
     (0 until n).map(i => new Body(Zerg.Hydralisk, 620.0 + i * 45.0, y, Zerg.Hydralisk.maxTotalHealth))
@@ -145,12 +151,30 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
   }
 
   test("early press kites closing blades under guns instead of waiting for contact") {
-    val early = new FlowPilot((700.0, 1400.0), () => false, earlyPress = true, hydraPress = true)
-    val late = new FlowPilot((700.0, 1400.0), () => false, earlyPress = false, hydraPress = false)
+    val early = new FlowPilot((700.0, 1400.0), () => false, earlyPress = true, hydraPress = true, terranPress = true)
+    val late = new FlowPilot((700.0, 1400.0), () => false, earlyPress = false, hydraPress = false, terranPress = false)
     val (flowKills, flowLost) = grindMixed(_ => early, f => new Pilots.ZombieAttack(w => w.ours, (700.0, 1400.0)))
     val (lateKills, lateLost) = grindMixed(_ => late, f => new Pilots.ZombieAttack(w => w.ours, (700.0, 1400.0)))
     println(s"DIAG early-press dealt=$flowKills taken=$flowLost; margin-only dealt=$lateKills taken=$lateLost")
     assert(early.phases.contains(FightPhase.Kite), "the early press must fire in the mixed grind")
     assert(flowKills + lateLost >= lateKills + flowLost, "kiting closing blades early must not lose the mixed grind")
+  }
+
+  private def grindPvt(oursP: Body => Pilot, foeP: Body => Pilot): (Int, Int, World) = {
+    val ours = dragoons(5, 900.0)
+    val foes = marines(6, 100.0)
+    val world = new World(ours, foes, (ours.map(o => o -> oursP(o)) ++ foes.map(f => f -> foeP(f))).toMap, Seq.empty)
+    world.run(9000)
+    (6 - foes.count(_.alive), 5 - ours.count(_.alive), world)
+  }
+
+  test("PvT dragoons kite closing guns instead of trading the cooldown standing") {
+    val flow = new FlowPilot((700.0, 1400.0), () => false)
+    val (flowKills, flowLost, _) = grindPvt(_ => flow, f => new Pilots.ZombieAttack(w => w.ours, (700.0, 100.0)))
+    val legacy = new FlowPilot((700.0, 1400.0), () => false, earlyPress = false, hydraPress = false, terranPress = false)
+    val (lateKills, lateLost, _) = grindPvt(_ => legacy, f => new Pilots.ZombieAttack(w => w.ours, (700.0, 100.0)))
+    println(s"DIAG pvt flow dealt=$flowKills taken=$flowLost; stand dealt=$lateKills taken=$lateLost")
+    assert(flow.phases.contains(FightPhase.Kite), "cooling pressed dragoons kite marines instead of standing")
+    assert(flowKills + lateLost >= lateKills + flowLost, "kiting closing guns must not lose the PvT grind")
   }
 }
