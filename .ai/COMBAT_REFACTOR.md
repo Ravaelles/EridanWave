@@ -40,6 +40,9 @@ Status words: `TODO` (untouched), `ACTIVE` (current focus), `DONE`
 - RetreatSplit tripwire: DONE (ledger + pure attribution kernel, 7-test
   suite green; 10 UMS games read none - UMS never retreats by design,
   so the split evidence must come from ladder before the merge).
+- AdvanceSplit tripwire: DONE (ledger + phase kernel, 6-test suite
+  green; 5 UMS games read none sustained - 55 scattered duel-without-tech
+  frames, all short of the 12f streak, Dress-held release texture).
 - Everything else: TODO (inventory below is the map, not the verdict).
 
 ## A. Duel dispatch - one table, but the kernel is advisory, not executed

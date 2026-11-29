@@ -585,7 +585,17 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
     // exact gates, only the global order is new. Opens and resolves
     // the bid window once.
     val (claimed, phase) = FightFlow.dispatch(unit, combat, techAdvance, advance)
-    Debugging.Probe.note("Duel", unit.id, s"claimed=$claimed phase=${phase.map(_.key).getOrElse("-")} ready=${unit.ready} tech=${combat.technique}")
+    // Advance-split tripwire (observability only): a claimed fighting
+    // frame riding exactly one advance - the technique and duel
+    // computations disagree where it matters. Survival, verdict, feet
+    // and prey run on their own authority, so only the duel-ownership
+    // phases count (the kernel names them, the summary names the rest).
+    if (claimed) phase.foreach(p =>
+      if (Debugging.AdvanceSplit.counts(p.key) && techAdvance != advance) {
+        if (techAdvance) Debugging.AdvanceSplit.bumpTechOnly(unit.id, unit.unitClass.toString, With.frame)
+        else Debugging.AdvanceSplit.bumpDuelOnly(unit.id, unit.unitClass.toString, With.frame)
+      })
+    Debugging.Probe.note("Duel", unit.id, s"claimed=$claimed phase=${phase.map(_.key).getOrElse("-")} ready=${unit.ready} tech=${combat.technique} techAdv=$techAdvance duelAdv=$advance")
     // Tail net (verbatim terminal): whoever the phases leave behind
     // cools down through it; vs Zerg and Terran it stands down and the
     // frame falls through to whoever runs after Combat, exactly like

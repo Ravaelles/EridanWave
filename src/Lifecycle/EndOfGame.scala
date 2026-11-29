@@ -40,6 +40,7 @@ object EndOfGame {
     System.out.println(DuelStarvation.summary())
     System.out.println(MotionMismatch.summary())
     System.out.println(RetreatSplit.summary())
+    System.out.println(AdvanceSplit.summary())
     System.out.println(VolleyWaste.summary())
     System.out.println(HitsTaken.summary())
     System.out.println(FlapLedger.summary())
