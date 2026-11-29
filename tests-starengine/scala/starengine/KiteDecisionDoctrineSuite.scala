@@ -1,0 +1,206 @@
+package starengine
+
+import Micro.Actions.Combat.Decisioning.Kiting.{Kite, KiteDecision, KiteEngine, KiteProfiles, KiteSituation}
+import ProxyBwapi.Races.{Protoss, Terran, Zerg}
+import org.scalatest.funsuite.AnyFunSuite
+
+/**
+ * Kite verdict doctrine, in the engine: the shipped KiteDecision answers
+ * whether THIS hull kites THIS frame, and a thin pilot executes the
+ * verdict - HoldVolley/HoldGround/HoldShot hold the firing position,
+ * Kite yields away, StandDown chases the duel like the old
+ * first-claims chain would. The control always yields while cooling and
+ * plants nothing, so the verdict pilot must out-damage it while holding
+ * its ground. Engine approximations, all documented: pooled HP reads
+ * shields as the first 80 damage, engine lings count as closing melee,
+ * cargo/boarded states do not exist, latency is a fixed 2 frames,
+ * braking glide is zero (instant stops), per-body ids do not exist so
+ * the chaser closing trend reads zero and facing reads false.
+ */
+class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
+
+  override def tags: Map[String, Set[String]] =
+    super.tags.map { case (n, s) => n -> (s + StarEngineTags.Dragoon.name + StarEngineTags.Ling.name + StarEngineTags.Hydra.name + StarEngineTags.PvZ.name) }
+
+  private val profile = KiteProfiles.DragoonVsZerg
+  private val ShieldBar = 80
+  private val FixedLatency = 2
+
+  private def foesOf(me: Body, world: World): Seq[Body] =
+    if (world.ours.contains(me)) world.foes else world.ours
+
+  /** Shipped verdict, thin engine seam: live bodies in, plain snapshot out. */
+  private class VerdictPilot extends Pilot {
+    val verdicts = new scala.collection.mutable.ArrayBuffer[String]()
+
+    private def snapshot(me: Body, foes: Seq[Body]): KiteSituation = {
+      val live = foes.filter(_.alive)
+      val nearest = live.sortBy(me.dist).headOption
+      val victim = live.filter(f => me.canHit(f) && me.dist(f) <= me.rangeAgainst(f)).sortBy(me.dist).headOption.orElse(nearest)
+      val damageTaken = math.max(0, (me.maxHp - me.hp).toInt)
+      val shieldPoints = math.min(ShieldBar, math.max(0, ShieldBar - damageTaken))
+      val shieldWound = ShieldBar - shieldPoints
+      val chasePx = profile.chaseTiles * 32.0
+      val marginPx = profile.enemyMarginTiles * 32.0
+      KiteSituation(
+        isDragoon = me.kind == Protoss.Dragoon,
+        isMelee = me.kind.melee,
+        raceZerg = true,
+        raceTerran = false,
+        foeZergUnits = live.exists(_.kind.isZerg),
+        foeProtossDuelists = live.exists(f => f.kind == Protoss.Dragoon || f.kind == Protoss.Zealot),
+        pureProtossLobby = false,
+        meleeChase = live.exists(f => f.kind.melee && me.dist(f) <= chasePx),
+        gunsNear = live.exists(f => ! f.kind.melee && me.damageAgainst(f) > 0 && me.rangeAgainst(f) > 0 && me.dist(f) <= chasePx),
+        hydraClosing = live.exists(f => f.kind == Zerg.Hydralisk && me.dist(f) <= chasePx),
+        meleeNearMargin = live.exists(f => f.kind.melee && me.dist(f) <= marginPx),
+        hasMeleeNearby = live.exists(f => f.kind.melee && me.dist(f) <= marginPx),
+        enemyInMargin = live.exists(f => me.dist(f) <= marginPx),
+        meleeContactHold = live.exists(f => f.kind.melee && me.dist(f) <= profile.holdContactTiles * 32.0),
+        meleeWithinRim = live.exists(f => f.kind.melee && me.dist(f) <= profile.rimMeleeTiles * 32.0),
+        meleeWithin2Tiles = live.exists(f => f.kind.melee && me.dist(f) <= 2.0 * 32.0),
+        contactCloseKite = live.exists(f => f.kind.melee && me.dist(f) <= profile.kiteContactTiles * 32.0),
+        meleeClose27 = live.exists(f => f.kind.melee && me.dist(f) <= 2.7 * 32.0),
+        meleeVeryClose25 = live.exists(f => f.kind.melee && me.dist(f) <= 2.5 * 32.0),
+        meleeInContactRadius = live.exists(f => f.kind.melee && me.dist(f) <= profile.contactRadiusTiles * 32.0),
+        clearWithin2Tiles = ! live.exists(f => me.dist(f) <= 64.0),
+        nothingReachesWithBonus = ! live.exists(f => f.damageAgainst(me) > 0 && f.rangeAgainst(me) > 0 && me.dist(f) <= f.rangeAgainst(me) + profile.rimBonusTiles * 32.0),
+        victimInRange = victim.exists(v => me.dist(v) <= me.rangeAgainst(v)),
+        cooldownLeft = me.cooldownLeft,
+        shieldWound = shieldWound,
+        shieldPoints = shieldPoints,
+        maxShields = ShieldBar,
+        totalHealth = me.hp.toInt,
+        hitPoints = me.hp.toInt,
+        hasHittable = live.exists(f => me.canHit(f) && me.dist(f) <= me.rangeAgainst(f)),
+        hasVictim = nearest.nonEmpty,
+        nearestMeleeTiles = live.filter(_.kind.melee).map(f => me.dist(f) / 32.0).reduceOption(_ min _).getOrElse(Double.PositiveInfinity),
+        edgeTiles = nearest.map(f => me.rangeAgainst(f) / 32.0).getOrElse(0.0) - profile.kiteEdgeTiles,
+        atEdge = nearest.exists(f => profile.holdsTheEdge(me.dist(f) / 32.0, me.rangeAgainst(f) / 32.0 - profile.kiteEdgeTiles)),
+        fastestBladeSpeed = live.filter(_.kind.melee).map(_.speed).reduceOption(_ max _).getOrElse(0.0),
+        unitTopSpeed = me.speed,
+        dragoonMatesHpTotal = 0,
+        dragoonMatesCount = 0,
+        hasDesignatedChaser = victim.isDefined,
+        chaserGapPx = nearest.map(f => me.dist(f)).getOrElse(Double.PositiveInfinity),
+        chaserRangePx = nearest.map(f => f.rangeAgainst(me)).getOrElse(0.0),
+        chaserClosingPxPerFrame = 0.0,
+        chaserFacingUs = false,
+        isVultureChaser = nearest.exists(_.kind == Terran.Vulture),
+        ownRangeVsChaserPx = nearest.map(f => me.rangeAgainst(f)).getOrElse(0.0),
+        brakingGlidePx = 0.0,
+        latencyFrames = FixedLatency,
+        templarNear = false,
+        anchorIsBuilding = nearest.exists(_.kind.isBuilding),
+        foeSlowLingInMargin = live.exists(f => f.kind == Zerg.Zergling && me.dist(f) <= marginPx),
+        foeSpeedLingInMargin = false,
+        foeZealotsInMargin = 0,
+        matesInMargin = 0,
+        packIntact = false,
+        attackingMelee = nearest.exists(_.kind.melee),
+        framesSinceDamage = if (me.lastDamageFrame < 0) 1000 else 0,
+        zealotPackHpTotal = 0,
+        zealotPackCount = 0)
+    }
+
+    override def direct(me: Body, world: World): Directive = {
+      val live = foesOf(me, world).filter(_.alive)
+      val verdict = KiteDecision.decide(profile, KiteProfiles.ZealotVsZerg, snapshot(me, live))
+      verdicts += verdict.getClass.getSimpleName.stripSuffix("$")
+      verdict match {
+        case Kite(_) =>
+          live.sortBy(me.dist).headOption match {
+            case Some(f) =>
+              val woundWant = (1.0 - me.hp / me.maxHp) * profile.maxOffsetTiles * 32.0
+              val walkback = math.max(0, me.cooldownLeft - FixedLatency) * me.speed
+              val contact = me.dist(f) <= profile.holdContactTiles * 32.0
+              val step = if (contact) KiteEngine.contactYield(woundWant, walkback)
+              else KiteEngine.edgeCappedYield(math.min(woundWant, walkback), me.dist(f) / 32.0, me.rangeAgainst(f) / 32.0, profile.kiteEdgeTiles)
+              if (step <= 0) Hold
+              else {
+                val dx = me.x - f.x
+                val dy = me.y - f.y
+                val d = math.sqrt(dx * dx + dy * dy)
+                if (d > 0) MoveTo(me.x + dx / d * step, me.y + dy / d * step) else Hold
+              }
+            case None => Hold
+          }
+        case _ =>
+          verdict.getClass.getSimpleName.stripSuffix("$") match {
+            case "StandDown" => live.filter(f => me.canHit(f) && me.dist(f) <= me.rangeAgainst(f)).sortBy(me.dist).headOption.map(Chase).getOrElse(Hold)
+            case _ => Hold
+          }
+      }
+    }
+  }
+
+  /** Legacy shape: cooling guns always yield, loaded guns always hold. */
+  private class AlwaysKitePilot extends Pilot {
+    var yields = 0
+
+    override def direct(me: Body, world: World): Directive = {
+      val live = foesOf(me, world).filter(_.alive)
+      val foe = live.sortBy(me.dist).headOption.getOrElse(return Hold)
+      val hittable = me.dist(foe) <= me.rangeAgainst(foe)
+      if (me.cooldownLeft <= profile.loadedCooldownFrames && hittable) return Hold
+
+      val woundWant = (1.0 - me.hp / me.maxHp) * profile.maxOffsetTiles * 32.0
+      val walkback = math.max(0, me.cooldownLeft - FixedLatency) * me.speed
+      val contact = me.dist(foe) <= profile.holdContactTiles * 32.0
+      val step = if (contact) KiteEngine.contactYield(woundWant, walkback) else math.min(woundWant, walkback)
+      if (step <= 0) return Hold
+
+      yields += 1
+      val dx = me.x - foe.x
+      val dy = me.y - foe.y
+      val d = math.sqrt(dx * dx + dy * dy)
+      if (d > 0) MoveTo(me.x + dx / d * step, me.y + dy / d * step) else Hold
+    }
+  }
+
+  private case class Outcome(dealt: Double, maxDriftPx: Double, holds: Int, yields: Int, frames: Int, alive: Boolean, first: Option[String])
+
+  private def grind(oursP: Body => Pilot): Outcome = {
+    val dragoon = new Body(Protoss.Dragoon, 600.0, 900.0, Protoss.Dragoon.maxTotalHealth)
+    dragoon.cooldownLeft = 20
+    val hydra = new Body(Zerg.Hydralisk, 600.0, 900.0 - 3.5 * 32.0, Zerg.Hydralisk.maxTotalHealth)
+    val lings = Seq(
+      new Body(Zerg.Zergling, 600.0 - 20.0, 900.0 - 3.0 * 32.0, Zerg.Zergling.maxTotalHealth),
+      new Body(Zerg.Zergling, 600.0 + 20.0, 900.0 - 3.0 * 32.0, Zerg.Zergling.maxTotalHealth))
+    val foes = Seq(hydra) ++ lings
+    val pilot = oursP(dragoon)
+    val world = new World(Seq(dragoon), foes, (Seq(dragoon).map(o => o -> pilot) ++ foes.map(f => f -> new Pilots.ZombieAttack(w => w.ours, (600.0, 1400.0)))).toMap, Seq.empty)
+    val total = foes.map(_.hp).sum
+    var drift = 0.0
+    var f = 0
+    while (f < 100 && dragoon.alive) {
+      world.step()
+      f += 1
+      drift = math.max(drift, math.hypot(dragoon.x - 600.0, dragoon.y - 900.0))
+    }
+    val (holds, yields, first) = pilot match {
+      case v: VerdictPilot =>
+        val vs = v.verdicts.toVector
+        (vs.count(_ != "Kite"), vs.count(_ == "Kite"), vs.headOption)
+      case a: AlwaysKitePilot => (0, a.yields, None)
+      case _ => (0, 0, None)
+    }
+    Outcome(total - foes.map(_.hp).sum, drift, holds, yields, f, dragoon.alive, first)
+  }
+
+  test("the verdict holds the rim instead of yielding it from frame zero") {
+    val rim = grind(_ => new VerdictPilot)
+    println(s"DIAG verdict dealt=${rim.dealt.toInt} drift=${rim.maxDriftPx.toInt}px holds=${rim.holds} yields=${rim.yields} frames=${rim.frames} alive=${rim.alive} first=${rim.first}")
+    assert(rim.holds > 0, "the verdict never owned a frame - the press walked the hull out of its own reach")
+    assert(rim.first.contains("HoldGround"), "the opening frame must hold the firing position, not yield it")
+  }
+
+  test("the verdict out-damages always-kite on the same press") {
+    val rim = grind(_ => new VerdictPilot)
+    val kite = grind(_ => new AlwaysKitePilot)
+    println(s"DIAG verdict dealt=${rim.dealt.toInt} drift=${rim.maxDriftPx.toInt}px; always-kite dealt=${kite.dealt.toInt} drift=${kite.maxDriftPx.toInt}px")
+    assert(kite.yields > 0, "the control never yielded - the scenario presses nothing")
+    assert(rim.dealt >= kite.dealt, "holding the rim keeps the gun in range instead of donating volleys")
+    assert(rim.maxDriftPx <= kite.maxDriftPx, "the verdict must not yield more ground than the legacy kite")
+  }
+}

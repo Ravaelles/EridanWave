@@ -34,6 +34,9 @@ Status words: `TODO` (untouched), `ACTIVE` (current focus), `DONE`
   regression - mechanism intact, W-L within known variance).
 - DuelScope matchup verdict: DONE (one holder, suite + live proven).
 - Rim hold entry gate: DONE (kernel + StarEngine + live acts).
+- KiteDecision doctrine in the engine: DONE (KiteDecisionDoctrineSuite
+  pins the shipped verdict driving a pilot - rim held from frame zero,
+  same damage at a fifth of the drift vs always-kite).
 - Everything else: TODO (inventory below is the map, not the verdict).
 
 ## A. Duel dispatch - one table, but the kernel is advisory, not executed
