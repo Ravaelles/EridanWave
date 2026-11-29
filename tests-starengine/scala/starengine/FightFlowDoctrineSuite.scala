@@ -28,7 +28,7 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
     if (world.ours.contains(me)) world.foes else world.ours
 
   /** Engine snapshot for the shipped kernel: same fields, same priority. */
-  private def snapshot(me: Body, foes: Seq[Body], retreatOrdered: Boolean, earlyPress: Boolean = true): FightSnapshot = {
+  private def snapshot(me: Body, foes: Seq[Body], retreatOrdered: Boolean, earlyPress: Boolean = true, hydraPress: Boolean = true): FightSnapshot = {
     val live = foes.filter(_.alive)
     val nearest = live.sortBy(me.dist).headOption
     val hittableInRange = live.filter(f => me.canHit(f) && me.dist(f) <= me.rangeAgainst(f))
@@ -39,7 +39,9 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
     val pressed = live.exists(f => me.dist(f) <= me.rangeAgainst(f) + margin)
     val meleeNear = live.exists(f => f.kind.melee && me.dist(f) <= 2.0 * 32.0)
     val meleeChase = live.exists(f => f.kind.melee && me.dist(f) <= chase)
+    val hydraChase = live.exists(f => f.kind == Zerg.Hydralisk && me.dist(f) <= chase)
     val shieldWound = math.min(math.max(0, (me.maxHp - me.hp).toInt), ShieldBar)
+    val shieldPoints = math.min(ShieldBar, math.max(0, ShieldBar - math.max(0, (me.maxHp - me.hp).toInt)))
     val pvz = me.kind == Protoss.Dragoon && live.exists(_.kind.isZerg) && ! live.exists(_.kind.isProtoss)
     FightSnapshot(
       canAct = me.alive,
@@ -50,7 +52,8 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
       loadedShot = loaded,
       kiteWanted = nearest.isDefined && ((cooling && pressed) ||
         (pvz && KiteEngine.kitesZergDuel(shieldWound, meleeNear) && (pressed || meleeNear)) ||
-        (earlyPress && KiteEngine.pressesEarly(pvz, cooling, meleeChase))),
+        (earlyPress && KiteEngine.pressesEarly(pvz, cooling, meleeChase)) ||
+        (hydraPress && KiteEngine.fleesHydras(pvz, shieldPoints, me.cooldownLeft, hydraChase))),
       dressHolds = false,
       closeCalled = nearest.exists(f => me.dist(f) > me.rangeAgainst(f)),
       searchWanted = false)
@@ -77,11 +80,11 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
   }
 
   /** Flow pilot: the shipped kernel decides, the mapping above moves. */
-  private class FlowPilot(home: (Double, Double), retreat: () => Boolean, earlyPress: Boolean = true) extends Pilot {
+  private class FlowPilot(home: (Double, Double), retreat: () => Boolean, earlyPress: Boolean = true, hydraPress: Boolean = true) extends Pilot {
     val phases = new scala.collection.mutable.ArrayBuffer[FightPhase]()
 
     override def direct(me: Body, world: World): Directive = {
-      val phase = FightFlow.phaseFor(snapshot(me, foesOf(me, world), retreat(), earlyPress))
+      val phase = FightFlow.phaseFor(snapshot(me, foesOf(me, world), retreat(), earlyPress, hydraPress))
       phases += phase
       act(me, world, foesOf(me, world), phase, home)
     }
@@ -142,8 +145,8 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
   }
 
   test("early press kites closing blades under guns instead of waiting for contact") {
-    val early = new FlowPilot((700.0, 1400.0), () => false, earlyPress = true)
-    val late = new FlowPilot((700.0, 1400.0), () => false, earlyPress = false)
+    val early = new FlowPilot((700.0, 1400.0), () => false, earlyPress = true, hydraPress = true)
+    val late = new FlowPilot((700.0, 1400.0), () => false, earlyPress = false, hydraPress = false)
     val (flowKills, flowLost) = grindMixed(_ => early, f => new Pilots.ZombieAttack(w => w.ours, (700.0, 1400.0)))
     val (lateKills, lateLost) = grindMixed(_ => late, f => new Pilots.ZombieAttack(w => w.ours, (700.0, 1400.0)))
     println(s"DIAG early-press dealt=$flowKills taken=$flowLost; margin-only dealt=$lateKills taken=$lateLost")

@@ -67,6 +67,16 @@ object KiteEngine {
   def pressesEarly(pvzDuel: Boolean, cooling: Boolean, meleeChase: Boolean): Boolean =
     pvzDuel && cooling && meleeChase
 
+  /** Hydra press (owner order, ZealDrag_v_LingsHydra): a wounded PvZ
+   * dragoon yields to hydras closing inside the chase band instead of
+   * trading the whole cooldown standing - shields at forty or less with
+   * the gun still nine-plus frames from firing. Whole hulls hold their
+   * volleys, loaded guns spend them first, mirrors never see this. */
+  val hydraFleeShields: Int = 40
+  val hydraFleeCooldown: Int = 9
+  def fleesHydras(pvzDuel: Boolean, shieldPoints: Int, cooldownLeft: Int, hydraClosing: Boolean): Boolean =
+    pvzDuel && shieldPoints <= hydraFleeShields && cooldownLeft >= hydraFleeCooldown && hydraClosing
+
   def kitesWhileCooling(profile: DragoonDuel, pvp: Boolean, cooldownLeft: Int, enemyPressing: Boolean): Boolean =
     pvp && cooldownLeft >= profile.mildCooldown && enemyPressing
 

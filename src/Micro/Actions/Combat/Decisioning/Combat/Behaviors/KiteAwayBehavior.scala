@@ -7,7 +7,7 @@ import Micro.Actions.Combat.Decisioning.Kiting.{ClusterSafety, DragoonDuel, Faci
 import Micro.Actions.Combat.Maneuvering.FleeMineralClearance
 import Micro.Agency.{Commander, OrderContinue}
 import Micro.Coordination.Pushing.TrafficPriorities
-import ProxyBwapi.Races.{Protoss, Terran}
+import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.UnitFilters.{IsSlowling, IsSpeedling}
 
@@ -35,8 +35,9 @@ object KiteAwayBehavior extends PerGame {
    * The PvZ dragoon rule bypasses the mirror holds, never the shared
    * ones: a wounded or melee-pressed dragoon still spends its loaded
    * volley first and still yields contact while near-dead. The early
-   * press (chase-band melee on a cooling gun, pressesEarly) is PvZ-only
-   * as well - mirrors keep the contact rule.
+   * press (chase-band melee on a cooling gun, pressesEarly) and the
+   * hydra press (closing hydras on a wounded cooling gun, fleesHydras)
+   * are PvZ-only as well - mirrors keep the contact rule.
    */
   var kiteEnabled: Boolean = true
 
@@ -247,7 +248,16 @@ object KiteAwayBehavior extends PerGame {
     // Loaded guns keep the plant below; PvP keeps the contact rule
     // untouched (kernel pins the matchup split).
     val coolingEarly = KiteEngine.pressesEarly(zergRules, ! dragoon.holdsForVolley(unit.cooldownLeft), meleeChase)
-    val meleePressing = ! unit.unitClass.melee && (meleeNear || (! gunsNear && meleeChase) || coolingEarly)
+    // Hydra press (owner order, ZealDrag_v_LingsHydra): a wounded PvZ
+    // dragoon yields to hydras closing inside the chase band instead of
+    // trading the whole cooldown standing - shields at forty or less
+    // with the gun still nine-plus frames from firing. Whole hulls hold
+    // their volleys, loaded guns spend them first. Dragoons only.
+    val hydraClosing = unit.matchups.threatsInPixels(profile.chaseTiles * 32.0).exists(t =>
+      t.likelyStillThere && Zerg.Hydralisk(t))
+    val hydraPress = Protoss.Dragoon(unit) &&
+      KiteEngine.fleesHydras(zergRules, unit.shieldPoints, unit.cooldownLeft, hydraClosing)
+    val meleePressing = ! unit.unitClass.melee && (meleeNear || (! gunsNear && meleeChase) || coolingEarly || hydraPress)
     val zergFresh = zergRules && shielded && unit.shieldWound <= profile.zergShieldWound && ! pvzKite
     if ((pvpRules || zergRules) && ! zergFresh && meleePressing &&
       ! dragoon.isNearDead( unit.shieldPoints, unit.unitClass.maxShields)) {
