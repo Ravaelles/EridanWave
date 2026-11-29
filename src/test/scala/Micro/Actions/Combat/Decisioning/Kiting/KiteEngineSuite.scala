@@ -419,6 +419,8 @@ class KiteEngineSuite extends AnyFunSuite {
     hasVictim: Boolean = true,
     preyVictim: Boolean = false,
     outrangedVictim: Boolean = false,
+    fullyHealthy: Boolean = false,
+    foeClose: Boolean = true,
     anchorIsBuilding: Boolean = false,
     meleeChase: Boolean = true,
     hydraClosing: Boolean = false,
@@ -428,7 +430,7 @@ class KiteEngineSuite extends AnyFunSuite {
     zergRules: Boolean = true): Boolean =
     KiteEngine.yieldsCooldownGun(
       KiteProfiles.DragoonVsZerg, isDragoon, zergRules,
-      hasVictim, cooldownLeft, preyVictim, outrangedVictim, anchorIsBuilding,
+      hasVictim, cooldownLeft, preyVictim, outrangedVictim, fullyHealthy, foeClose, anchorIsBuilding,
       meleeChase, hydraClosing, gunsNear, totalHealth)
 
   test("a long-empty PvZ gun yields under press, whatever the wound") {
@@ -477,5 +479,12 @@ class KiteEngineSuite extends AnyFunSuite {
     assert(KiteEngine.walkbackPixels(cooldownLeft = 10, topSpeedPixels = 4.0, latencyFrames = 2) == 24.0)
     assert(KiteEngine.walkbackPixels(cooldownLeft = 4, topSpeedPixels = 4.0, latencyFrames = 2) == 0.0)
     assert(KiteEngine.walkbackPixels(cooldownLeft = 0, topSpeedPixels = 4.0, latencyFrames = 2) == 0.0)
+  }
+
+  test("healthy hulls with nothing close hold instead of kiting") {
+    assert( ! cooldownYield(cooldownLeft = 20, fullyHealthy = true, foeClose = false, meleeChase = true))
+    assert( ! cooldownYield(cooldownLeft = 20, fullyHealthy = true, foeClose = false, hydraClosing = true))
+    assert(cooldownYield(cooldownLeft = 20, fullyHealthy = true, foeClose = true, meleeChase = true))
+    assert(cooldownYield(cooldownLeft = 20, fullyHealthy = false, foeClose = false, meleeChase = true))
   }
 }

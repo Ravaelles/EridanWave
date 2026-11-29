@@ -86,6 +86,14 @@ object KiteEngine {
     pvtDuel && cooling && gunsClosing
 
   /**
+   * Healthy hold (owner order): a fully healthy hull with nothing
+   * inside the contact band holds instead of kiting - a fresh dragoon
+   * trades free hits while the duel is still out of contact reach.
+   */
+  def holdsHealthyGround(fullyHealthy: Boolean, foeClose: Boolean): Boolean =
+    fullyHealthy && ! foeClose
+
+  /**
    * PvZ long-empty gun (owner order, 2DragUpg_v_3HydraUpg): a PvZ
    * dragoon with a long-empty gun always yields while cooling -
    * standing the trade against closing hydras donates the hull.
@@ -102,6 +110,8 @@ object KiteEngine {
     cooldownLeft: Int,
     preyVictim: Boolean,
     outrangedVictim: Boolean,
+    fullyHealthy: Boolean,
+    foeClose: Boolean,
     anchorIsBuilding: Boolean,
     meleeChase: Boolean,
     hydraClosing: Boolean,
@@ -109,6 +119,7 @@ object KiteEngine {
     totalHealth: Int): Boolean = {
     if ( ! isDragoon || ! zergRules || ! hasVictim) return false
     if (preyVictim || outrangedVictim) return false
+    if (holdsHealthyGround(fullyHealthy, foeClose)) return false
 
     val longEmpty = cooldownLeft >= profile.pvzKiteCooldownFrames
     val woundedEmpty = cooldownLeft >= profile.pvzWoundedKiteCooldownFrames && totalHealth <= profile.sturdyHullHp

@@ -56,7 +56,10 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
         meleeNearMargin = live.exists(f => f.kind.melee && me.dist(f) <= marginPx),
         hasMeleeNearby = live.exists(f => f.kind.melee && me.dist(f) <= marginPx),
         enemyInMargin = live.exists(f => me.dist(f) <= marginPx),
-        meleeContactHold = live.exists(f => f.kind.melee && me.dist(f) <= profile.holdContactTiles * 32.0),
+        // Any live threat inside 2.7 tiles, melee or not - mirrors the
+        // production seam (whose name lies the same way): the hold
+        // cares about contact, never about blades.
+        meleeContactHold = live.exists(f => me.dist(f) <= profile.holdContactTiles * 32.0),
         meleeWithinRim = live.exists(f => f.kind.melee && me.dist(f) <= profile.rimMeleeTiles * 32.0),
         meleeWithin2Tiles = live.exists(f => f.kind.melee && me.dist(f) <= 2.0 * 32.0),
         contactCloseKite = live.exists(f => f.kind.melee && me.dist(f) <= profile.kiteContactTiles * 32.0),
@@ -92,6 +95,7 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
         latencyFrames = FixedLatency,
         templarNear = false,
         anchorIsBuilding = nearest.exists(_.kind.isBuilding),
+        fullyHealthy = damageTaken == 0 && me.hp >= me.maxHp,
         // No Scourge on this scenario, so the prey exception never fires.
         preyVictim = false,
         outrangedVictim = nearest.exists(f => me.rangeAgainst(f) < f.rangeAgainst(me)),
@@ -214,7 +218,7 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
   test("a long-empty gun yields even while sturdy and in range") {
     // 2DragUpg_v_3HydraUpg: past the cooldown bar the verdict kites
     // instead of holding the rim - the gun, not the wound, decides.
-    val bar = grind(_ => new VerdictPilot, 20)
+    val bar = grind(_ => new VerdictPilot, 20, wound = 10)
     println(s"DIAG bar dealt=${bar.dealt.toInt} drift=${bar.maxDriftPx.toInt}px holds=${bar.holds} yields=${bar.yields} frames=${bar.frames} alive=${bar.alive} first=${bar.first}")
     assert(bar.first.contains("Kite"), "a cooling gun past the bar must yield from frame zero, not hold the rim")
     assert(bar.yields > 0, "the bar must own frames, not just the opening one")
@@ -223,9 +227,18 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
   test("hydra-only press kites a fresh hull with no blades around") {
     // The missed condition: melee exemptions never fire without
     // blades, so only the bar moves a fresh hull against guns.
-    val bar = grind(_ => new VerdictPilot, 20, lings = 0)
+    val bar = grind(_ => new VerdictPilot, 20, lings = 0, wound = 10)
     println(s"DIAG hydra-only dealt=${bar.dealt.toInt} drift=${bar.maxDriftPx.toInt}px holds=${bar.holds} yields=${bar.yields} frames=${bar.frames} alive=${bar.alive} first=${bar.first}")
     assert(bar.first.contains("Kite"), "a fresh cooling hull pressed by hydras alone must yield from frame zero")
     assert(bar.yields > 0, "the bar must own frames against guns alone, not just the opening one")
+  }
+
+  test("a fully healthy hull with nothing close holds instead of kiting") {
+    // Owner order: full health plus no foe inside 2.7 tiles means hold,
+    // even with a long-empty gun and press in the chase band.
+    val hold = grind(_ => new VerdictPilot, 20, lings = 0)
+    println(s"DIAG healthy-hold dealt=${hold.dealt.toInt} drift=${hold.maxDriftPx.toInt}px holds=${hold.holds} yields=${hold.yields} frames=${hold.frames} alive=${hold.alive} first=${hold.first}")
+    assert(hold.first.contains("StandDown"), "a fully healthy hull with the duel out of contact holds its ground")
+    assert(hold.holds > 0, "the hold owns frames - standing is a verdict, not an abstain")
   }
 }

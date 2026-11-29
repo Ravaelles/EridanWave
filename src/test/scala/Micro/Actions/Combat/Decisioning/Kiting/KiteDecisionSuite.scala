@@ -41,6 +41,7 @@ class KiteDecisionSuite extends AnyFunSuite {
     victimInRange = false,
     preyVictim = false,
     outrangedVictim = false,
+    fullyHealthy = false,
     cooldownLeft = 20,
     shieldWound = 30,
     shieldPoints = 50,
@@ -80,7 +81,8 @@ class KiteDecisionSuite extends AnyFunSuite {
   test("PvZ dragoons yield on a long-empty gun even while sturdy and outranging") {
     // 2DragUpg_v_3HydraUpg: range 6 walking into range 5 while the gun
     // sleeps donates the hull - the wound ladder and the rim bow to
-    // the cooldown bar here.
+    // the cooldown bar here. A foe inside the contact band keeps the
+    // bar honest: healthy hulls with nothing close hold instead.
     val f = base.copy(
       cooldownLeft = 20,
       totalHealth = 180,
@@ -91,13 +93,40 @@ class KiteDecisionSuite extends AnyFunSuite {
       victimInRange = true,
       nothingReachesWithBonus = true,
       meleeChase = true,
+      meleeContactHold = true,
       gunsNear = false,
       hydraClosing = true,
       hasHittable = false,
       hasMeleeNearby = false,
-      enemyInMargin = false,
+      enemyInMargin = true,
       nearestMeleeTiles = 5.0)
     assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = false))
+  }
+
+  test("healthy hulls with nothing close hold instead of kiting") {
+    // Same bar, same health, but the duel is out of contact reach and
+    // the victim is out of range too: a fresh hull keeps its volleys
+    // and its ground instead of kiting, and the old ladder is gated
+    // the same way - no Kite from any branch.
+    val f = base.copy(
+      cooldownLeft = 20,
+      totalHealth = 180,
+      hitPoints = 100,
+      shieldWound = 0,
+      shieldPoints = 80,
+      hasVictim = true,
+      victimInRange = false,
+      nothingReachesWithBonus = true,
+      fullyHealthy = true,
+      meleeChase = true,
+      meleeContactHold = false,
+      gunsNear = false,
+      hydraClosing = true,
+      hasHittable = false,
+      hasMeleeNearby = false,
+      enemyInMargin = true,
+      nearestMeleeTiles = 5.0)
+    assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
   }
 
   test("a gun at nine keeps the old verdict at the boundary") {

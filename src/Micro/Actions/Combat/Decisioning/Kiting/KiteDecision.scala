@@ -72,6 +72,13 @@ final case class KiteSituation(
    * its own bar below instead - even buildings release dying hulls.
    */
   outrangedVictim: Boolean,
+  /**
+   * Fully healthy hull (shields untouched, hull whole): with nothing
+   * inside the contact band it holds instead of kiting - a fresh hull
+   * keeps its volleys and its ground. Computed in the seam; the bar
+   * below reads it, never recomputes it.
+   */
+  fullyHealthy: Boolean,
   cooldownLeft: Int,
   shieldWound: Int,
   shieldPoints: Int,
@@ -190,6 +197,7 @@ object KiteSituation {
       preyVictim = target.exists(Zerg.Scourge),
       outrangedVictim = target.exists(t =>
         ! t.unitClass.isBuilding && unit.pixelRangeAgainst(t) < t.pixelRangeAgainst(unit)),
+      fullyHealthy = unit.shieldWound == 0 && unit.hitPoints == unit.unitClass.maxHitPoints,
       cooldownLeft = unit.cooldownLeft,
       shieldWound = unit.shieldWound,
       shieldPoints = unit.shieldPoints,
@@ -268,7 +276,7 @@ object KiteDecision {
     // that outranges us, and masonry (unless dying).
     if (KiteEngine.yieldsCooldownGun(
       dragoon, f.isDragoon, zergRules, f.hasVictim, f.cooldownLeft,
-      f.preyVictim, f.outrangedVictim, f.anchorIsBuilding,
+      f.preyVictim, f.outrangedVictim, f.fullyHealthy, f.meleeContactHold, f.anchorIsBuilding,
       f.meleeChase, f.hydraClosing, f.gunsNear, f.totalHealth))
       return Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear)
     // Fresh shields hold their ground in PvP (lobby read, verbatim).
@@ -318,7 +326,8 @@ object KiteDecision {
     val meleePressing = ! f.isMelee && (meleeNear || (! f.gunsNear && f.meleeChase) || coolingEarly || hydraPress || terranPress)
     val zergFresh = zergRules && shielded && f.shieldWound <= dragoon.zergShieldWound && ! pressExempt
     if ((pvpRules || zergRules || terranPure) && ! zergFresh && meleePressing &&
-      ! dragoon.isNearDead(f.shieldPoints, f.maxShields)) {
+      ! dragoon.isNearDead(f.shieldPoints, f.maxShields) &&
+      ! (zergRules && KiteEngine.holdsHealthyGround(f.fullyHealthy, f.meleeContactHold))) {
       val edge = dragoon.holdsTheEdge(f.nearestMeleeTiles, f.edgeTiles)
       val loadedVolley = dragoon.holdsForVolley(f.cooldownLeft)
       val fastestBlade = f.fastestBladeSpeed
