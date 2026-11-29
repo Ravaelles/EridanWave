@@ -9,6 +9,7 @@ import Information.Battles.ArmyStrength
 import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Formation.{FormationHold, OverwhelminglyStronger}
+import Micro.Actions.Combat.Decisioning.DuelOrder
 import Micro.Actions.Combat.Decisioning.Techniques._
 import Micro.Actions.UnitControl
 import Micro.Actions.Combat.Decisioning.Kiting.{FacingAway, KiteEngine, KiteProfiles}
@@ -595,7 +596,7 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
         if (techAdvance) Debugging.AdvanceSplit.bumpTechOnly(unit.id, unit.unitClass.toString, With.frame)
         else Debugging.AdvanceSplit.bumpDuelOnly(unit.id, unit.unitClass.toString, With.frame)
       })
-    Debugging.Probe.note("Duel", unit.id, s"claimed=$claimed phase=${phase.map(_.key).getOrElse("-")} ready=${unit.ready} tech=${combat.technique} techAdv=$techAdvance duelAdv=$advance")
+    Debugging.Probe.note("Duel", unit.id, s"claimed=$claimed phase=${phase.map(_.key).getOrElse("-")} order=${phase.filter(_ != FightPhase.Dodge).map(DuelOrder.fromPhase).map(_.key).getOrElse("-")} ready=${unit.ready} tech=${combat.technique} techAdv=$techAdvance duelAdv=$advance")
     // Tail net (verbatim terminal): whoever the phases leave behind
     // cools down through it; vs Zerg and Terran it stands down and the
     // frame falls through to whoever runs after Combat, exactly like

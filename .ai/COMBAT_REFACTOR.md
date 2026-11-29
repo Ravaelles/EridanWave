@@ -38,8 +38,9 @@ Status words: `TODO` (untouched), `ACTIVE` (current focus), `DONE`
   pins the shipped verdict driving a pilot - rim held from frame zero,
   same damage at a fifth of the drift vs always-kite).
 - RetreatSplit tripwire: DONE (ledger + pure attribution kernel, 7-test
-  suite green; 10 UMS games read none - UMS never retreats by design,
-  so the split evidence must come from ladder before the merge).
+  suite green; 15 UMS games read none sustained - Flee occurs but
+  scattered and verdict-owned, so the merge waits for a ladder game
+  showing a sustained split).
 - AdvanceSplit tripwire: DONE (ledger + phase kernel, 6-test suite
   green; 5 UMS games read none sustained - 55 scattered duel-without-tech
   frames, all short of the 12f streak, Dress-held release texture).
