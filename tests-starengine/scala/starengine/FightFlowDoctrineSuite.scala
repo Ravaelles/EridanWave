@@ -72,10 +72,22 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
       case FightPhase.Kite =>
         live.sortBy(me.dist).headOption match {
           case Some(f) =>
-            val dx = me.x - f.x
-            val dy = me.y - f.y
-            val d = math.sqrt(dx * dx + dy * dy)
-            if (d > 0) MoveTo(me.x + dx / d * 128.0, me.y + dy / d * 128.0) else Hold
+            // Rim hold, mirroring the live leg: a sturdy PvZ hull whose
+            // victim sits inside its own reach holds instead of yielding.
+            // Without it the engine kites frames production stands, and
+            // the grind stops measuring the shipped doctrine.
+            val pvz = me.kind == Protoss.Dragoon && live.exists(_.kind.isZerg) && ! live.exists(_.kind.isProtoss)
+            val meleeWithinRim = live.exists(g => g.kind.melee && me.dist(g) <= KiteProfiles.DragoonVsZerg.rimMeleeTiles * 32.0)
+            val nothingReaches = ! live.exists(g => g.damageAgainst(me) > 0 && g.rangeAgainst(me) > 0 &&
+              me.dist(g) <= g.rangeAgainst(me) + KiteProfiles.DragoonVsZerg.rimBonusTiles * 32.0)
+            val victimInRange = me.damageAgainst(f) > 0 && me.rangeAgainst(f) > 0 && me.dist(f) <= me.rangeAgainst(f)
+            if (KiteEngine.holdsRim(KiteProfiles.DragoonVsZerg, pvz, meleeWithinRim, me.hp.toInt, nothingReaches, victimInRange)) Hold
+            else {
+              val dx = me.x - f.x
+              val dy = me.y - f.y
+              val d = math.sqrt(dx * dx + dy * dy)
+              if (d > 0) MoveTo(me.x + dx / d * 128.0, me.y + dy / d * 128.0) else Hold
+            }
           case None => Hold
         }
       case _ => Hold

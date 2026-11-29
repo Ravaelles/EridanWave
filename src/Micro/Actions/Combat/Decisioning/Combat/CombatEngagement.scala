@@ -11,7 +11,7 @@ import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Formation.{FormationHold, OverwhelminglyStronger}
 import Micro.Actions.Combat.Decisioning.Techniques._
 import Micro.Actions.UnitControl
-import Micro.Actions.Combat.Decisioning.Kiting.{FacingAway, KiteEngine, KiteProfiles}
+import Micro.Actions.Combat.Decisioning.Kiting.{DuelScope, FacingAway, KiteEngine, KiteProfiles}
 import Micro.Agency.Commander
 import Micro.Agency.CommanderCore
 import Micro.Agency.UnitIntentionReason
@@ -281,6 +281,30 @@ private[Decisioning] object EngagePipeline {
       val meleeChase = unit.matchups.threatsInPixels(profile.chaseTiles * 32.0).exists(t =>
         t.likelyStillThere && t.unitClass.melee &&
         ! FacingAway.dismissMelee(isMelee = true, FacingAway.showingBack(t.angleRadians, t.pixel.radiansTo(unit.pixel))))
+      // Matchup scope (owner order, rule 11): one verdict per matchup
+      // question - the behavior, this gate and the tripwire below read
+      // one DuelScope instead of recomputing the same race-plus-field
+      // verdict three times per frame. Shared press reads ride beside
+      // it, so the bypass and its breakdown can never disagree.
+      val foeWarriors = With.units.enemy.view.filter(u => u.alive && u.unitClass.isWarrior)
+      val foeZergUnits = foeWarriors.exists(_.unitClass.isZerg)
+      val foeProtossDuelists = foeWarriors.exists(u => Protoss.Dragoon(u) || Protoss.Zealot(u))
+      val scope = DuelScope.read(
+        raceZerg = With.enemies.exists(_.isZerg),
+        raceTerran = With.enemies.exists(_.isTerran),
+        foeZergUnits = foeZergUnits,
+        foeProtossDuelists = foeProtossDuelists)
+      val zergRules = scope.zergRules
+      val dragoon = KiteProfiles.asDragoon(profile)
+      val cooling = ! dragoon.holdsForVolley(unit.cooldownLeft)
+      val coolingEarly = KiteEngine.pressesEarly(zergRules, cooling, meleeChase)
+      val hydraClosing = unit.matchups.threatsInPixels(profile.chaseTiles * 32.0).exists(t =>
+        t.likelyStillThere && Zerg.Hydralisk(t))
+      val hydraPress = Protoss.Dragoon(unit) &&
+        KiteEngine.fleesHydras(zergRules, unit.shieldPoints, unit.cooldownLeft, hydraClosing)
+      val melee2 = unit.matchups.threats.exists(t =>
+        t.likelyStillThere && t.unitClass.melee &&
+          unit.pixelDistanceEdge(t) * Maff.inv32 <= 2.0)
       // A volley nobody wants still needs reach: without contact, a
       // hittable gun or a seen enemy inside formation range the duel
       // would charge across the map under auto-acquire - the march and
@@ -351,55 +375,16 @@ private[Decisioning] object EngagePipeline {
       // wounded guns yield to closing hydras): a healthy cooling hull
       // with lings at five tiles is pressed even though no melee sits
       // inside two tiles yet - waiting for contact donates the surround.
-      lazy val pvzSwarm = {
-        val dragoon = KiteProfiles.asDragoon(profile)
-        // Matchup reads units, never the lobby race alone (owner order,
-        // ZealDrag_v_LingsHydra): UMS preplaces Zerg warriors under
-        // Terran players and lists a Protoss race with no Protoss
-        // warriors - a race-only read sees PvP while the duel is PvZ,
-        // so the swarm press never fires and the worth veto stands
-        // healthy cooling hulls down on a stale attack order. The profile
-        // picker already reads units; the gate agrees with it: Zerg if
-        // the lobby or the field says Zerg, Protoss only if Protoss
-        // dragoons or blades stand on it.
-        val foeWarriors = With.units.enemy.view.filter(u => u.alive && u.unitClass.isWarrior)
-        val enemyZerg = With.enemies.exists(_.isZerg) || foeWarriors.exists(_.unitClass.isZerg)
-        val enemyProtoss =
-          foeWarriors.exists(u => Protoss.Dragoon(u) || Protoss.Zealot(u))
-        val zergRules = enemyZerg && ! enemyProtoss
-        val cooling = ! dragoon.holdsForVolley(unit.cooldownLeft)
-        val coolingEarly = KiteEngine.pressesEarly(zergRules, cooling, meleeChase)
-        val hydraClosing = unit.matchups.threatsInPixels(profile.chaseTiles * 32.0).exists(t =>
-          t.likelyStillThere && Zerg.Hydralisk(t))
-        val hydraPress = Protoss.Dragoon(unit) &&
-          KiteEngine.fleesHydras(zergRules, unit.shieldPoints, unit.cooldownLeft, hydraClosing)
-        Protoss.Dragoon(unit) && zergRules &&
-          (KiteEngine.kitesZergDuel(unit.shieldWound, unit.matchups.threats.exists(t =>
-            t.likelyStillThere && t.unitClass.melee &&
-              unit.pixelDistanceEdge(t) * Maff.inv32 <= 2.0)) || coolingEarly || hydraPress)
-      }
+      lazy val pvzSwarm = Protoss.Dragoon(unit) && zergRules &&
+        (KiteEngine.kitesZergDuel(unit.shieldWound, melee2) || coolingEarly || hydraPress)
       // Press breakdown for the KiteGate tripwire (owner order,
       // ZealDrag_v_LingsHydra): when the gate stands a pressed hull
       // down, the trace must show which leg failed - race, cooling,
       // chase, wound or contact - instead of a bare pvz=false.
-      // By-name, so an unarmed KiteGate never pays for it.
+      // By-name, so an unarmed KiteGate never pays for it. Reads the
+      // shared scope and press verdicts above, never a second copy.
       def pressWhy: String = {
-        val dragoon = KiteProfiles.asDragoon(profile)
-        val foeWarriors = With.units.enemy.view.filter(u => u.alive && u.unitClass.isWarrior).toVector
-        val raceZerg = With.enemies.exists(_.isZerg)
-        val unitZerg = foeWarriors.exists(_.unitClass.isZerg)
-        val raceProtoss = With.enemies.exists(_.isProtoss)
-        val unitProtoss = foeWarriors.exists(u => Protoss.Dragoon(u) || Protoss.Zealot(u))
-        val enemyZerg = raceZerg || unitZerg
-        val enemyProtoss = unitProtoss
-        val zergRules = enemyZerg && ! enemyProtoss
-        val cooling = ! dragoon.holdsForVolley(unit.cooldownLeft)
-        val melee2 = unit.matchups.threats.exists(t =>
-          t.likelyStillThere && t.unitClass.melee &&
-            unit.pixelDistanceEdge(t) * Maff.inv32 <= 2.0)
-        val hydraClosing = unit.matchups.threatsInPixels(profile.chaseTiles * 32.0).exists(t =>
-          t.likelyStillThere && Zerg.Hydralisk(t))
-        s"zerg=$zergRules cool=$cooling chase=$meleeChase wound=${unit.shieldWound} melee2=$melee2 hydra=$hydraClosing hp=${unit.shieldPoints} cd=${unit.cooldownLeft} raceZ=$raceZerg unitZ=$unitZerg nFoe=${foeWarriors.size} raceP=$raceProtoss unitP=$unitProtoss"
+        s"zerg=$zergRules cool=$cooling chase=$meleeChase wound=${unit.shieldWound} melee2=$melee2 hydra=$hydraClosing hp=${unit.shieldPoints} cd=${unit.cooldownLeft} raceZ=${With.enemies.exists(_.isZerg)} unitZ=$foeZergUnits nFoe=${foeWarriors.size} raceP=${With.enemies.exists(_.isProtoss)} unitP=$foeProtossDuelists"
       }
       val verdict = (combat.distances.readyToApproachTarget || noVolley || profile.exemptFromVolley( unit.totalHealth) || combat.shouldChase || loneBlade) && bladeArrival && ! outlier && ! forced && ! screened && (tradeWorth || (bypassWorth && pvzSwarm))
 
