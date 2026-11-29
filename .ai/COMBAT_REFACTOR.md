@@ -29,8 +29,9 @@ Status words: `TODO` (untouched), `ACTIVE` (current focus), `DONE`
 
 ## Status log
 
-- KiteAway decision split: ACTIVE (diagnosis complete, fix proposed with
-  intuitive verdict names, awaiting implementation go).
+- KiteAway decision split: DONE (verdict + seam + 21-test suite green,
+  live A/B on ZealDrag_v_LingsHydra + ZealDrag_v_ZealDrag shows no
+  regression - mechanism intact, W-L within known variance).
 - DuelScope matchup verdict: DONE (one holder, suite + live proven).
 - Rim hold entry gate: DONE (kernel + StarEngine + live acts).
 - Everything else: TODO (inventory below is the map, not the verdict).
@@ -250,42 +251,47 @@ Intuitive verdict names (owner order, no jargon):
 Act strings in traces stay as they are (`KiteAway`, `KiteHold`,
 `HoldToShoot`, `RimHold`): history must keep comparing.
 
-Where the answer lives today (this is the bug, not the design):
+Where the answer lives NOW (shipped this session):
 
-- Production never builds a `FightSnapshot`, never calls `phaseFor`.
+- `KiteSituation.read` (thin seam, `Kiting/KiteDecision.scala`): reads
+  live game objects into one plain snapshot. Decides nothing.
+- `KiteDecision.decide` (pure kernel, `KiteDecisionSuite` green):
+  the whole old run() ladder moved verbatim, in order. The ONLY
+  place that answers whether THIS hull kites THIS frame, and as
+  what. Duel permission and the worth veto live in the stage gate,
+  never here.
+- `KiteAwayBehavior.run`: pre-gates only (kill switch, yolo, banked
+  stock, can-move, static standoff, kitable) + one match that
+  executes exactly one leg (kiteAway / plantVolley / holdGround /
+  holdShot). No gates live here anymore.
+- `outerGate` is duel permission only (reach/chase/arrival, no outlier/
+  drill/screen); the worth veto moved verbatim into Close, which owns
+  billing absolutely. pvzSwarm is gone, subsumed by the verdict.
+- `KiteGate` tripwire kept its name and breakdown, now fed by the
+  verdict path; `CloseGate` keeps the worth veto in its new home.
+- Trace vocabulary unchanged (`KiteAway`, `KiteHold`, `RimHold`,
+  `HoldToShoot` acts; `DuelBlank` still names unclaimed frames).
+
+What the old shape was (why the split, for the record):
+
+- Production never built a `FightSnapshot`, never called `phaseFor`.
   Only suites + StarEngine do. Dispatch walks the table instead.
-- `KiteDuelStage.outerGate` (`CombatEngagement.scala:271`): worth +
-  arrival + outlier/forced/screened + pressed-bypass gates the duel.
-- `KiteAwayBehavior.run` (`Behaviors/KiteAwayBehavior.scala:50`):
-  ~15 private gates, then orders the hull itself (`hold` :525,
-  `move` :669, `moveOverriding` :668, `pushAway` :611).
-- Decider and implementer share one object - no test pins the
-  arbitration outcome without a live game.
-- `KiteGate`/`CloseGate`/`DuelBlank` name the decline, never prevent it.
-- Fixed already (live-verified, mirror untouched by construction):
-  worth bypass for pressed hulls, lobby-vs-field reads (`DuelScope`),
-  rim entry gate, edge-capped yields, contact floor.
-- Leftovers, same bug class, queued for a game: PvP fresh-hold line
-  (`KiteAwayBehavior.scala:138`, lobby-only read), CoolingSlide
-  race gates (`CombatEngagement.scala:480/485`, lobby-only reads).
-
-Proposed end-state (agreed direction, awaiting implementation go):
-
-- `KiteDecision`: pure verdict from an explicit situation snapshot -
-  `Kite | HoldVolley | HoldGround | HoldShot | StandDown`.
-  Kernel + suite. Thin game seam feeds it; nothing else answers
-  whether-to-kite.
-- Legs stay exactly as they are (movement math, leash, headings,
-  escape clearance, traffic pushes): HOW only, behind one
-  dispatcher in the Kite stage. No leg decides.
-- `outerGate` keeps duel permission only (arrival/outlier/forced/
-  screened/noVolley/ready); worth stays Close-only; pvzSwarm dies,
-  subsumed by the verdict.
-- StarEngine pins the mechanism; UMS A/B proves no regression
-  (kills/waste judged, mirror + PvT controls green).
+- `KiteDuelStage.outerGate` gated Kite on reach/chase/arrival, no
+  outlier/drill/screen, PLUS trade-worth with a pressed-PvZ bypass.
+- `KiteAwayBehavior.run` laddered ~15 gates, then moved the hull
+  itself (`hold`, `move`, `moveOverriding`, `pushAway`) - decider and
+  implementer in one object, so no test pinned the arbitration
+  outcome without a live game.
+- The matchup scope read existed three times per frame (behavior,
+  gate, tripwire note); merged into `DuelScope` first (commit
+  before this one), the verdict reuses it.
+- Leftovers of the same bug class, untouched on purpose (need a game
+  showing the mis-fire, rule 4): line 138 PvP fresh-hold reads the
+  lobby (`Enemy.protoss/terran/zerg`), CoolingSlide race gates read
+  the lobby too.
 
 ## Order of attack (one at a time, mark DONE, next)
 
-1. KiteAway decision split (ACTIVE) - above.
+1. KiteAway decision split: DONE (above).
 2. Next: owner picks from the inventory (retreat vote and
    Technique-vs-duel advance are the known split decisions).

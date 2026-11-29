@@ -1,0 +1,572 @@
+package Micro.Actions.Combat.Decisioning.Kiting
+
+import org.scalatest.funsuite.AnyFunSuite
+
+/**
+ * Kite verdict, one decision per question (rule 11): the whole old
+ * run() ladder, moved verbatim into a pure kernel over an explicit
+ * snapshot. Duel permission (reach/arrival/outlier/drill/screen) and
+ * the worth veto stay in the stage gate; this answers only whether
+ * THIS hull yields THIS frame, and as what. Every row pins one old
+ * branch, in the old order.
+ */
+class KiteDecisionSuite extends AnyFunSuite {
+
+  private val dragoon = KiteProfiles.DragoonVsZerg
+  private val zealot = KiteProfiles.ZealotVsZerg
+
+  private def base: KiteSituation = KiteSituation(
+    isDragoon = true,
+    isMelee = false,
+    raceZerg = true,
+    raceTerran = false,
+    foeZergUnits = true,
+    foeProtossDuelists = false,
+    pureProtossLobby = false,
+    meleeChase = true,
+    gunsNear = true,
+    hydraClosing = true,
+    meleeNearMargin = false,
+    hasMeleeNearby = true,
+    enemyInMargin = true,
+    meleeContactHold = false,
+    meleeWithinRim = false,
+    meleeWithin2Tiles = false,
+    contactCloseKite = false,
+    meleeClose27 = false,
+    meleeVeryClose25 = false,
+    meleeInContactRadius = false,
+    clearWithin2Tiles = true,
+    nothingReachesWithBonus = true,
+    victimInRange = false,
+    cooldownLeft = 20,
+    shieldWound = 30,
+    shieldPoints = 50,
+    maxShields = 80,
+    totalHealth = 150,
+    hitPoints = 100,
+    hasHittable = false,
+    hasVictim = true,
+    nearestMeleeTiles = 3.0,
+    edgeTiles = 3.3,
+    atEdge = false,
+    fastestBladeSpeed = 2.0,
+    unitTopSpeed = 2.0,
+    dragoonMatesHpTotal = 0,
+    dragoonMatesCount = 0,
+    hasDesignatedChaser = false,
+    chaserGapPx = 0.0,
+    chaserRangePx = 0.0,
+    chaserClosingPxPerFrame = 0.0,
+    chaserFacingUs = false,
+    isVultureChaser = false,
+    ownRangeVsChaserPx = 0.0,
+    brakingGlidePx = 16.0,
+    latencyFrames = 2,
+    templarNear = false,
+    anchorIsBuilding = false,
+    foeSlowLingInMargin = false,
+    foeSpeedLingInMargin = false,
+    foeZealotsInMargin = 0,
+    matesInMargin = 0,
+    packIntact = false,
+    attackingMelee = false,
+    framesSinceDamage = 0,
+    zealotPackHpTotal = 0,
+    zealotPackCount = 0)
+
+  test("pressed PvZ dragoons kite instead of standing the surround down") {
+    assert(KiteDecision.decide(dragoon, zealot, base) == Kite(packMeleeNearby = true))
+  }
+
+  test("cooling Templar press always yields, loaded guns never reach it") {
+    assert(KiteDecision.decide(dragoon, zealot, base.copy(templarNear = true)) == Kite(packMeleeNearby = true))
+  }
+
+  test("cooling bleeding contact always yields") {
+    val f = base.copy(
+      meleeInContactRadius = true,
+      meleeWithinRim = true,
+      meleeWithin2Tiles = true,
+      totalHealth = 40,
+      hitPoints = 10,
+      shieldWound = 50,
+      shieldPoints = 30)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = true))
+  }
+
+  test("pure-Terran non-dragoons keep the old stand-down") {
+    val f = base.copy(
+      isDragoon = false,
+      raceZerg = false,
+      raceTerran = true,
+      foeZergUnits = false,
+      meleeChase = false,
+      gunsNear = false,
+      hydraClosing = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
+  }
+
+  test("fresh PvP hulls hold their loaded volleys, contact or not") {
+    val f = base.copy(
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      cooldownLeft = 5,
+      shieldWound = 20,
+      shieldPoints = 60,
+      totalHealth = 160,
+      hitPoints = 100,
+      meleeChase = false,
+      gunsNear = false,
+      hydraClosing = false,
+      meleeNearMargin = false,
+      hasMeleeNearby = false,
+      enemyInMargin = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
+  }
+
+  test("cooling-but-healthy PvP hulls hold their volleys in range") {
+    val f = base.copy(
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      cooldownLeft = 25,
+      totalHealth = 100,
+      hitPoints = 100,
+      shieldWound = 20,
+      shieldPoints = 60,
+      hasHittable = true,
+      meleeChase = false,
+      gunsNear = false,
+      hydraClosing = false,
+      meleeNearMargin = false,
+      hasMeleeNearby = false,
+      enemyInMargin = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
+  }
+
+  test("loaded hittable volleys plant instead of entering the kite") {
+    val f = base.copy(
+      cooldownLeft = 5,
+      shieldWound = 10,
+      shieldPoints = 70,
+      totalHealth = 180,
+      hitPoints = 100,
+      hasHittable = true,
+      victimInRange = true,
+      nearestMeleeTiles = 5.0,
+      atEdge = true,
+      gunsNear = true,
+      hydraClosing = false,
+      meleeChase = false,
+      meleeNearMargin = false,
+      hasMeleeNearby = false,
+      enemyInMargin = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == HoldVolley)
+  }
+
+  test("dying volleys spend the last shot before running") {
+    val f = base.copy(
+      cooldownLeft = 0,
+      shieldPoints = 3,
+      shieldWound = 77,
+      totalHealth = 103,
+      hitPoints = 23,
+      hasHittable = true,
+      victimInRange = true,
+      meleeNearMargin = false,
+      hasMeleeNearby = false,
+      enemyInMargin = false,
+      nearestMeleeTiles = 5.0,
+      atEdge = true,
+      meleeChase = false,
+      gunsNear = false,
+      hydraClosing = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == HoldVolley)
+  }
+
+  test("sturdy hulls hold the rim when the victim stays in range") {
+    val f = base.copy(
+      cooldownLeft = 20,
+      totalHealth = 180,
+      hitPoints = 100,
+      shieldWound = 0,
+      shieldPoints = 80,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = true,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = false,
+      nearestMeleeTiles = 5.0)
+    assert(KiteDecision.decide(dragoon, zealot, f) == HoldGround)
+  }
+
+  test("hurt hulls hold the rim only when nothing reaches them") {
+    val held = base.copy(
+      cooldownLeft = 20,
+      totalHealth = 70,
+      hitPoints = 0,
+      shieldWound = 10,
+      shieldPoints = 70,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = true,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = false,
+      nearestMeleeTiles = 5.0)
+    assert(KiteDecision.decide(dragoon, zealot, held) == HoldGround)
+    val fled = held.copy(nothingReachesWithBonus = false)
+    assert(KiteDecision.decide(dragoon, zealot, fled) == Kite(packMeleeNearby = true))
+  }
+
+  test("no victim in range means no rim hold") {
+    val f = base.copy(
+      cooldownLeft = 20,
+      totalHealth = 180,
+      hitPoints = 100,
+      shieldWound = 0,
+      shieldPoints = 80,
+      hasVictim = true,
+      victimInRange = false,
+      nothingReachesWithBonus = true,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = false,
+      hasMeleeNearby = false,
+      enemyInMargin = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = false))
+  }
+
+  test("far press without pack contact kites without the pack flag") {
+    // Same as base (press at three tiles, pack clean): the yield owns no pack carriage.
+    assert(KiteDecision.decide(dragoon, zealot, base.copy(hasMeleeNearby = false, enemyInMargin = false)) == Kite(packMeleeNearby = false))
+  }
+
+  test("near-dead hulls kite on melee contact alone") {
+    val f = base.copy(
+      cooldownLeft = 10,
+      shieldPoints = 3,
+      shieldWound = 77,
+      totalHealth = 53,
+      hitPoints = 3,
+      meleeNearMargin = true,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeContactHold = true,
+      meleeWithinRim = true,
+      meleeWithin2Tiles = true,
+      contactCloseKite = true,
+      meleeClose27 = true,
+      meleeVeryClose25 = true,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = false,
+      hasHittable = false,
+      victimInRange = false,
+      hasDesignatedChaser = false,
+      nearestMeleeTiles = 1.5)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = true))
+  }
+
+  test("cooling PvT dragoons yield to closing guns even while healthy") {
+    val f = base.copy(
+      raceZerg = false,
+      raceTerran = true,
+      foeZergUnits = false,
+      cooldownLeft = 20,
+      shieldWound = 30,
+      shieldPoints = 50,
+      totalHealth = 170,
+      hitPoints = 100,
+      hasHittable = false,
+      victimInRange = false,
+      meleeNearMargin = false,
+      hasMeleeNearby = false,
+      enemyInMargin = false,
+      meleeContactHold = false,
+      contactCloseKite = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = true,
+      nothingReachesWithBonus = true,
+      hasDesignatedChaser = false,
+      nearestMeleeTiles = Double.PositiveInfinity,
+      fastestBladeSpeed = 0.0)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = false))
+  }
+
+  test("healthy pack pressure without contact kites while cooling") {
+    val f = base.copy(
+      totalHealth = 200,
+      shieldWound = 30,
+      shieldPoints = 50,
+      cooldownLeft = 20,
+      hasHittable = false,
+      victimInRange = false,
+      meleeNearMargin = false,
+      meleeChase = false,
+      gunsNear = false,
+      hydraClosing = false,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeContactHold = false,
+      contactCloseKite = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = true,
+      nothingReachesWithBonus = true,
+      hasDesignatedChaser = false,
+      nearestMeleeTiles = Double.PositiveInfinity,
+      fastestBladeSpeed = 0.0,
+      hasVictim = true)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = true))
+  }
+
+  test("a committed chaser met with a nearly-ready gun holds to shoot") {
+    val f = base.copy(
+      raceZerg = false,
+      raceTerran = true,
+      foeZergUnits = false,
+      totalHealth = 20,
+      hitPoints = 20,
+      shieldWound = 70,
+      shieldPoints = 10,
+      cooldownLeft = 5,
+      hasHittable = false,
+      victimInRange = false,
+      meleeNearMargin = false,
+      hasMeleeNearby = false,
+      enemyInMargin = true,
+      meleeContactHold = false,
+      contactCloseKite = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      meleeChase = false,
+      gunsNear = true,
+      hydraClosing = false,
+      hasDesignatedChaser = true,
+      chaserGapPx = 50.0,
+      chaserRangePx = 128.0,
+      chaserClosingPxPerFrame = 3.0,
+      chaserFacingUs = true,
+      isVultureChaser = true,
+      ownRangeVsChaserPx = 128.0,
+      nearestMeleeTiles = Double.PositiveInfinity,
+      atEdge = true,
+      clearWithin2Tiles = false,
+      hasVictim = true,
+      fastestBladeSpeed = 0.0,
+      nothingReachesWithBonus = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == HoldShot)
+  }
+
+  test("masonry anchors never draw a kite") {
+    val f = base.copy(
+      raceZerg = false,
+      raceTerran = false,
+      foeZergUnits = false,
+      foeProtossDuelists = false,
+      pureProtossLobby = true,
+      cooldownLeft = 15,
+      shieldWound = 77,
+      shieldPoints = 3,
+      maxShields = 80,
+      totalHealth = 20,
+      hitPoints = 17,
+      hasHittable = true,
+      victimInRange = true,
+      anchorIsBuilding = true,
+      meleeNearMargin = false,
+      hasMeleeNearby = false,
+      enemyInMargin = true,
+      meleeContactHold = false,
+      contactCloseKite = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      meleeChase = false,
+      gunsNear = true,
+      hydraClosing = false,
+      hasDesignatedChaser = false,
+      nearestMeleeTiles = Double.PositiveInfinity,
+      atEdge = true,
+      clearWithin2Tiles = false,
+      nothingReachesWithBonus = true,
+      hasVictim = true,
+      fastestBladeSpeed = 0.0)
+    assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
+  }
+
+  test("unpressed dragoons stand their ground") {
+    val f = base.copy(
+      shieldWound = 10,
+      shieldPoints = 70,
+      totalHealth = 170,
+      hitPoints = 100,
+      cooldownLeft = 20,
+      meleeChase = false,
+      gunsNear = false,
+      hydraClosing = false,
+      meleeNearMargin = false,
+      hasMeleeNearby = false,
+      enemyInMargin = false,
+      meleeContactHold = false,
+      contactCloseKite = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = true,
+      nothingReachesWithBonus = true,
+      victimInRange = false,
+      hasHittable = false,
+      hasDesignatedChaser = false,
+      nearestMeleeTiles = Double.PositiveInfinity,
+      atEdge = false,
+      fastestBladeSpeed = 0.0)
+    assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
+  }
+
+  test("mirror dragoons above their pack average hold the line") {
+    val f = base.copy(
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      raceZerg = false,
+      cooldownLeft = 20,
+      shieldWound = 30,
+      shieldPoints = 50,
+      totalHealth = 150,
+      hitPoints = 100,
+      dragoonMatesHpTotal = 200,
+      dragoonMatesCount = 1,
+      meleeChase = true,
+      gunsNear = true,
+      meleeNearMargin = false,
+      hasMeleeNearby = false,
+      enemyInMargin = false,
+      meleeContactHold = false,
+      contactCloseKite = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = true,
+      hasHittable = false,
+      victimInRange = false,
+      hasDesignatedChaser = false,
+      nearestMeleeTiles = 5.0,
+      atEdge = false,
+      nothingReachesWithBonus = true)
+    assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
+  }
+
+  test("slow lings press a fresh-enough zealot into kiting") {
+    val f = base.copy(
+      isDragoon = false,
+      isMelee = true,
+      raceZerg = true,
+      raceTerran = false,
+      foeZergUnits = true,
+      foeProtossDuelists = false,
+      pureProtossLobby = false,
+      cooldownLeft = 10,
+      shieldWound = 20,
+      shieldPoints = 40,
+      maxShields = 60,
+      totalHealth = 100,
+      hitPoints = 60,
+      meleeNearMargin = true,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeContactHold = true,
+      meleeWithinRim = true,
+      meleeWithin2Tiles = true,
+      contactCloseKite = true,
+      meleeClose27 = true,
+      meleeVeryClose25 = true,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = false,
+      nothingReachesWithBonus = false,
+      victimInRange = false,
+      hasHittable = false,
+      hasVictim = true,
+      nearestMeleeTiles = 1.5,
+      edgeTiles = 3.3,
+      atEdge = false,
+      fastestBladeSpeed = 2.0,
+      foeSlowLingInMargin = true,
+      foeSpeedLingInMargin = false,
+      foeZealotsInMargin = 0,
+      matesInMargin = 0,
+      packIntact = false,
+      attackingMelee = true,
+      framesSinceDamage = 0,
+      zealotPackHpTotal = 0,
+      zealotPackCount = 0,
+      hasDesignatedChaser = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = true))
+  }
+
+  test("fresh zealots hold their ground against lings") {
+    val f = base.copy(
+      isDragoon = false,
+      isMelee = true,
+      raceZerg = true,
+      raceTerran = false,
+      foeZergUnits = true,
+      foeProtossDuelists = false,
+      pureProtossLobby = false,
+      cooldownLeft = 5,
+      shieldWound = 5,
+      shieldPoints = 55,
+      maxShields = 60,
+      totalHealth = 115,
+      hitPoints = 60,
+      meleeNearMargin = true,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeContactHold = true,
+      meleeWithinRim = true,
+      meleeWithin2Tiles = true,
+      contactCloseKite = true,
+      meleeClose27 = true,
+      meleeVeryClose25 = true,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = false,
+      nothingReachesWithBonus = false,
+      victimInRange = false,
+      hasHittable = false,
+      hasVictim = true,
+      nearestMeleeTiles = 1.5,
+      edgeTiles = 3.3,
+      atEdge = false,
+      fastestBladeSpeed = 2.0,
+      foeSlowLingInMargin = true,
+      foeSpeedLingInMargin = false,
+      foeZealotsInMargin = 0,
+      matesInMargin = 0,
+      packIntact = false,
+      attackingMelee = true,
+      framesSinceDamage = 0,
+      zealotPackHpTotal = 0,
+      zealotPackCount = 0,
+      hasDesignatedChaser = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
+  }
+}

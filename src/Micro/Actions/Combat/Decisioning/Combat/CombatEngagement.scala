@@ -11,7 +11,7 @@ import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Formation.{FormationHold, OverwhelminglyStronger}
 import Micro.Actions.Combat.Decisioning.Techniques._
 import Micro.Actions.UnitControl
-import Micro.Actions.Combat.Decisioning.Kiting.{DuelScope, FacingAway, KiteEngine, KiteProfiles}
+import Micro.Actions.Combat.Decisioning.Kiting.{FacingAway, KiteEngine, KiteProfiles}
 import Micro.Agency.Commander
 import Micro.Agency.CommanderCore
 import Micro.Agency.UnitIntentionReason
@@ -258,17 +258,16 @@ private[Decisioning] object EngagePipeline {
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
 
   /**
-   * Shared close/kite gate (one predicate for both halves of the old
-   * Charge, shared through the Kite stage): reach or a real chase plus pack
-   * arrival, no outlier or drill stand-down, no screen to hold - and a
-   * duel worth billing. The kite half may bypass the worth veto for
-   * pressed PvZ dragoons (the veto assumes retreat answers, but the
-   * fight vote stands, so abstaining donates the hull on a stale attack
-   * order); the close half never does. Returns the verdict plus the
-   * one-line breakdown the Close note signs when the duel stands the
-   * frame down.
+   * Duel permission (owner order, one predicate for both halves of the old
+   * Charge, shared through the Kite and Close stages): reach or a real
+   * chase plus pack arrival, no outlier or drill stand-down, no screen
+   * to hold - and nothing else. Answers only whether the duel may own
+   * the frame, never whether it is worth billing: the worth verdict
+   * lives in Close alone, while Kite answers it per hull through the
+   * kite verdict. Returns the verdict plus the one-line breakdown the
+   * gate notes sign when the duel stands the frame down.
    */
-  def outerGate(unit: FriendlyUnitInfo, combat: Combat, bypassWorth: Boolean): (Boolean, String) = {
+  def outerGate(unit: FriendlyUnitInfo, combat: Combat): (Boolean, String) = {
       // Lone blade chase (owner order, 1Drag_v_1Zeal): with no guns nearby
       // the duel is free, so a chased hull always enters -
       // otherwise the volley branch above declines healthy hulls while the
@@ -281,30 +280,6 @@ private[Decisioning] object EngagePipeline {
       val meleeChase = unit.matchups.threatsInPixels(profile.chaseTiles * 32.0).exists(t =>
         t.likelyStillThere && t.unitClass.melee &&
         ! FacingAway.dismissMelee(isMelee = true, FacingAway.showingBack(t.angleRadians, t.pixel.radiansTo(unit.pixel))))
-      // Matchup scope (owner order, rule 11): one verdict per matchup
-      // question - the behavior, this gate and the tripwire below read
-      // one DuelScope instead of recomputing the same race-plus-field
-      // verdict three times per frame. Shared press reads ride beside
-      // it, so the bypass and its breakdown can never disagree.
-      val foeWarriors = With.units.enemy.view.filter(u => u.alive && u.unitClass.isWarrior)
-      val foeZergUnits = foeWarriors.exists(_.unitClass.isZerg)
-      val foeProtossDuelists = foeWarriors.exists(u => Protoss.Dragoon(u) || Protoss.Zealot(u))
-      val scope = DuelScope.read(
-        raceZerg = With.enemies.exists(_.isZerg),
-        raceTerran = With.enemies.exists(_.isTerran),
-        foeZergUnits = foeZergUnits,
-        foeProtossDuelists = foeProtossDuelists)
-      val zergRules = scope.zergRules
-      val dragoon = KiteProfiles.asDragoon(profile)
-      val cooling = ! dragoon.holdsForVolley(unit.cooldownLeft)
-      val coolingEarly = KiteEngine.pressesEarly(zergRules, cooling, meleeChase)
-      val hydraClosing = unit.matchups.threatsInPixels(profile.chaseTiles * 32.0).exists(t =>
-        t.likelyStillThere && Zerg.Hydralisk(t))
-      val hydraPress = Protoss.Dragoon(unit) &&
-        KiteEngine.fleesHydras(zergRules, unit.shieldPoints, unit.cooldownLeft, hydraClosing)
-      val melee2 = unit.matchups.threats.exists(t =>
-        t.likelyStillThere && t.unitClass.melee &&
-          unit.pixelDistanceEdge(t) * Maff.inv32 <= 2.0)
       // A volley nobody wants still needs reach: without contact, a
       // hittable gun or a seen enemy inside formation range the duel
       // would charge across the map under auto-acquire - the march and
@@ -345,12 +320,23 @@ private[Decisioning] object EngagePipeline {
       // instead of concave. Holds only the approach: contact, hittable
       // guns and a joined pack stay free.
       val screened = Tactic.Squads.MarchOrders.dragoonScreenHolds(unit)
-      // Trade sense (owner order): a duel that bills more than the hull
-      // is a donation, not pressure - three guns focus one hull down
-      // while eight split over eight trade evenly. Joined packmates draw
-      // fire, so the verdict reads the pack, never the lone hull.
-      // Buildings keep their own doctrines (static pushes, sieges).
-      val tradeWorth = combat.target.forall(t =>
+      val verdict = (combat.distances.readyToApproachTarget || noVolley || profile.exemptFromVolley( unit.totalHealth) || combat.shouldChase || loneBlade) && bladeArrival && ! outlier && ! forced && ! screened
+
+      (verdict, s"ready=${combat.distances.readyToApproachTarget} noVolley=$noVolley loneBlade=$loneBlade arrival=$bladeArrival outlier=$outlier forced=$forced screened=$screened")
+    }
+
+    /**
+     * Duel worth (owner order, moved verbatim from the old shared gate):
+     * a duel that bills more than the hull is a donation, never
+     * pressure - three guns focus one hull down while eight split over
+     * eight trade evenly. Joined packmates draw fire, so the verdict
+     * reads the pack, never the lone hull. Buildings keep their own
+     * doctrines (static pushes, sieges). Binds Close absolutely; Kite
+     * answers it per hull through the kite verdict instead.
+     */
+    def tradeWorth(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
+      val profile = KiteProfiles.forUnit(unit)
+      combat.target.forall(t =>
         t.unitClass.isBuilding || TradeSense.worthDuel(
           myHp = unit.totalHealth.toDouble,
           targetHp = t.totalHealth.toDouble,
@@ -363,36 +349,10 @@ private[Decisioning] object EngagePipeline {
             o.id != unit.id && o.alive && o.unitClass.isWarrior &&
               (o.matchups.engagedUpon ||
                 o.pixelDistanceCenter(t.pixel) <= profile.chaseTiles * 32.0))).getOrElse(0)))
-      // PvZ swarm bypass (owner order, 5Drag_v_Lings): a dragoon the
-      // swarm presses never stands the worth veto down - the veto
-      // assumes retreat answers, but the fight vote stands, so
-      // abstaining donates the hull on a stale attack order. The kite
-      // legs own the frame instead (loaded volleys plant,
-      // cooling hulls yield). Mirror duels keep the veto untouched, and
-      // whole hulls without melee keep it too - same verdict as the
-      // kite rule, same kernel. The press reads the same chase band
-      // the kite legs read (cooling guns yield to closing blades,
-      // wounded guns yield to closing hydras): a healthy cooling hull
-      // with lings at five tiles is pressed even though no melee sits
-      // inside two tiles yet - waiting for contact donates the surround.
-      lazy val pvzSwarm = Protoss.Dragoon(unit) && zergRules &&
-        (KiteEngine.kitesZergDuel(unit.shieldWound, melee2) || coolingEarly || hydraPress)
-      // Press breakdown for the KiteGate tripwire (owner order,
-      // ZealDrag_v_LingsHydra): when the gate stands a pressed hull
-      // down, the trace must show which leg failed - race, cooling,
-      // chase, wound or contact - instead of a bare pvz=false.
-      // By-name, so an unarmed KiteGate never pays for it. Reads the
-      // shared scope and press verdicts above, never a second copy.
-      def pressWhy: String = {
-        s"zerg=$zergRules cool=$cooling chase=$meleeChase wound=${unit.shieldWound} melee2=$melee2 hydra=$hydraClosing hp=${unit.shieldPoints} cd=${unit.cooldownLeft} raceZ=${With.enemies.exists(_.isZerg)} unitZ=$foeZergUnits nFoe=${foeWarriors.size} raceP=${With.enemies.exists(_.isProtoss)} unitP=$foeProtossDuelists"
-      }
-      val verdict = (combat.distances.readyToApproachTarget || noVolley || profile.exemptFromVolley( unit.totalHealth) || combat.shouldChase || loneBlade) && bladeArrival && ! outlier && ! forced && ! screened && (tradeWorth || (bypassWorth && pvzSwarm))
-
-      (verdict, s"ready=${combat.distances.readyToApproachTarget} noVolley=$noVolley loneBlade=$loneBlade arrival=$bladeArrival outlier=$outlier forced=$forced screened=$screened worth=$tradeWorth pvz=$pvzSwarm ${pressWhy}")
     }
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
-      val (open, why) = outerGate(unit, combat, bypassWorth = true)
+      val (open, why) = outerGate(unit, combat)
       if ( ! open) {
         Debugging.Probe.note("KiteGate", unit.id, why)
         UnitControl.Declined
@@ -423,13 +383,19 @@ private[Decisioning] object EngagePipeline {
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
-      val (open, why) = KiteDuelStage.outerGate(unit, combat, bypassWorth = false)
+      val (open, why) = KiteDuelStage.outerGate(unit, combat)
       if ( ! open) {
         // Decline ledger (owner order, 5Drag_v_Lings): an abstaining duel
         // stands the hull down on a stale attack order while melee chews
         // it - name the veto so the trace shows who stood the frame down.
         // Change-only, like every other probe.
         Debugging.Probe.note("CloseGate", unit.id, why)
+        UnitControl.Declined
+      } else if ( ! KiteDuelStage.tradeWorth(unit, combat)) {
+        // Worth veto binds Close absolutely: charging outnumbered
+        // donates the hull. Kite answers the same question per hull
+        // through its own verdict instead of this gate.
+        Debugging.Probe.note("CloseGate", unit.id, s"$why worth=false")
         UnitControl.Declined
       } else if (combat.shouldRetreat) {
         // Retreat veto never silent-claims: a retreating hull with no
