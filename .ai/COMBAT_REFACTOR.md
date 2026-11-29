@@ -37,6 +37,9 @@ Status words: `TODO` (untouched), `ACTIVE` (current focus), `DONE`
 - KiteDecision doctrine in the engine: DONE (KiteDecisionDoctrineSuite
   pins the shipped verdict driving a pilot - rim held from frame zero,
   same damage at a fifth of the drift vs always-kite).
+- RetreatSplit tripwire: DONE (ledger + pure attribution kernel, 7-test
+  suite green; 10 UMS games read none - UMS never retreats by design,
+  so the split evidence must come from ladder before the merge).
 - Everything else: TODO (inventory below is the map, not the verdict).
 
 ## A. Duel dispatch - one table, but the kernel is advisory, not executed

@@ -171,6 +171,14 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) {
       Information.Battles.ArmyStrength.score(
         With.battles.globalAttack.us.skimStrengthUnits,
         With.battles.globalAttack.enemy.skimStrengthUnits))
+    // Latched-retreat leg, named once for the ladder and the split
+    // tripwire below: the predicate the chain always read, only the
+    // address changed - the frames stay bit-identical.
+    lazy val latchRetreat: Boolean = unit.squadIntent.canFlee && ! unit.agent.commit && ! standGroundNow && ! overwhelmingLine && ! Tactic.Squads.Decisions.RetreatVerdict.suppressUmsOpening(With.umsMode, With.frame) && ReengageLatch.shouldHoldRetreat(
+      combat.techniqueIs(Fallback, Flee, Excuse),
+      unit.matchups.pixelsEntangled * Maff.inv32,
+      ! Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame),
+      unit.confidence11)
     val verdictRetreat = Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame) && ! overwhelmingLine
     combat.technique =
             if ( ! unit.canMove)                                    Fight
@@ -182,11 +190,7 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) {
       // not flee keep the old ladder untouched below. Committed hunts
       // never latch: the order already bypassed the vote, so holding
       // the retreat would walk a duel it was sent to fight.
-      else  if (unit.squadIntent.canFlee && ! unit.agent.commit && ! standGroundNow && ! overwhelmingLine && ! Tactic.Squads.Decisions.RetreatVerdict.suppressUmsOpening(With.umsMode, With.frame) && ReengageLatch.shouldHoldRetreat(
-        combat.techniqueIs(Fallback, Flee, Excuse),
-        unit.matchups.pixelsEntangled * Maff.inv32,
-        ! Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame),
-        unit.confidence11))                                         Flee
+      else  if (latchRetreat)                                          Flee
       // Held verdict owns the duel above the fresh skirmish vote: the bus
       // carries the last 24 frames both phases already agreed on, so a
       // verdict that just flipped fight under a march still walking home
@@ -233,6 +237,19 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) {
       // Dying hulls and known hard counters keep the old Flee.
       else  if (retreatPermitted)                                     Flee
       else                                                            Walk
+    // Split tripwire (observability only, never doctrine): a Flee the
+    // held verdict would not order belongs to the latch or to the bare
+    // permission - the kernel names exactly that leg, or nothing, so the
+    // numbers never lie about the merge. The verdict leg reads heldArmy
+    // itself, so it never splits.
+    Debugging.RetreatSplit.attribute(
+      combat.techniqueIs(Flee),
+      Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame),
+      latchRetreat,
+      retreatPermitted).foreach {
+      case Debugging.RetreatSplit.LatchLeg      => Debugging.RetreatSplit.bumpLatch(unit.id, unit.unitClass.toString, With.frame)
+      case Debugging.RetreatSplit.PermissionLeg => Debugging.RetreatSplit.bumpPermission(unit.id, unit.unitClass.toString, With.frame)
+    }
   }
 
   /**
