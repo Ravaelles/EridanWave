@@ -58,6 +58,31 @@ object KiteAwayBehavior extends PerGame {
     val meleeVeryClose = unit.matchups.threats.exists(t =>
       t.likelyStillThere && t.unitClass.melee &&
         unit.pixelDistanceEdge(t) <= 2.5 * 32.0)
+    // Matchup scoping (owner order): the no-kite refinements below are
+    // PvP-only. Against Zerg the classic ladder decides, held only by
+    // fresh shields. Terran never kites, period - the whole leg stands
+    // down and the duel owns those frames instead (unvalidated so far;
+    // ladder judges). Read up here: SteadyGround and the PvZ rule below
+    // need it before the ladder.
+    val enemyIsProtoss = With.enemies.exists(_.isProtoss)
+    val enemyIsZerg = With.enemies.exists(_.isZerg)
+    val enemyIsTerran = With.enemies.exists(_.isTerran)
+    // ShieldWound gates need shields to read: shieldless hulls (a
+    // drafted Vulture, mind-controlled steel) always read zero, so the
+    // refinements below would pin them standing forever. They keep the
+    // classic ladder instead.
+    val shielded = unit.unitClass.maxShields > 0
+    val zergRules = enemyIsZerg && ! enemyIsProtoss
+    val pvpRules = enemyIsProtoss
+    // PvZ dragoon rule (owner order): the swarm always draws the kite -
+    // only a fully healthy hull with no melee inside two tiles holds the
+    // line. The mirror holds below (SteadyGround, fresh shields) were
+    // tuned for dragoon mirrors, never for lings on top.
+    val meleeWithin2Tiles = unit.matchups.threats.exists(t =>
+      t.likelyStillThere && t.unitClass.melee &&
+        unit.pixelDistanceEdge(t) * Maff.inv32 <= 2.0)
+    val pvzKite = zergRules && Protoss.Dragoon(unit) &&
+      KiteEngine.kitesZergDuel(unit.shieldWound, meleeWithin2Tiles)
     if (Enemy.protoss() && ! Enemy.terran() && ! Enemy.zerg() &&
       Protoss.Dragoon(unit) &&
       ((unit.shieldPoints >= 5 && ! meleeClose) ||
@@ -65,10 +90,11 @@ object KiteAwayBehavior extends PerGame {
 
     // Steady ground (owner order): fresh shields or a dragoon above its
     // pack's dragoon average never move backward - hide-away, contact
-    // flight and the kite leg all stand down together.
+    // flight and the kite leg all stand down together. PvZ dragoons
+    // skip it: the swarm always draws the kite (rule above).
     val dragoonMates = unit.squad.map(_.units).getOrElse(Seq(unit)).view.filter(m =>
       m.id != unit.id && m.alive && Protoss.Dragoon(m))
-    if (SteadyGround.standsFirm(
+    if ( ! pvzKite && SteadyGround.standsFirm(
       profile,
       Protoss.Dragoon(unit),
       unit.shieldWound,
@@ -102,21 +128,10 @@ object KiteAwayBehavior extends PerGame {
 
       return true
     }
-    // Matchup scoping (owner order): the no-kite refinements below are
-    // PvP-only. Against Zerg the classic ladder decides, held only by
-    // fresh shields. Terran never kites, period - the whole leg stands
-    // down and the duel owns those frames instead (unvalidated so far;
-    // ladder judges). Other matchups run the ladder untouched.
-    val enemyIsProtoss = With.enemies.exists(_.isProtoss)
-    val enemyIsZerg = With.enemies.exists(_.isZerg)
-    val enemyIsTerran = With.enemies.exists(_.isTerran)
-    // ShieldWound gates need shields to read: shieldless hulls (a
-    // drafted Vulture, mind-controlled steel) always read zero, so the
-    // refinements below would pin them standing forever. They keep the
-    // classic ladder instead.
-    val shielded = unit.unitClass.maxShields > 0
-    val zergRules = enemyIsZerg && ! enemyIsProtoss
-    val pvpRules = enemyIsProtoss
+    // Matchup scoping, continued: Terran never kites, period - the whole
+    // leg stands down and the duel owns those frames instead
+    // (unvalidated so far; ladder judges). Other matchups run the
+    // ladder untouched.
     if (enemyIsTerran && ! enemyIsProtoss && ! enemyIsZerg) return false
     // Fresh, loaded and clear hulls hold their fire instead of kiting:
     // the kite donated the shooting on the ZealDrag mirror, so a hull
@@ -213,7 +228,7 @@ object KiteAwayBehavior extends PerGame {
     // the fight through Close instead.
     val meleeNear = inMargin(unit).exists(_.unitClass.melee)
     val meleePressing = ! unit.unitClass.melee && (meleeNear || (! gunsNear && meleeChase))
-    val zergFresh = zergRules && shielded && unit.shieldWound <= profile.zergShieldWound
+    val zergFresh = zergRules && shielded && unit.shieldWound <= profile.zergShieldWound && ! pvzKite
     if ((pvpRules || zergRules) && ! zergFresh && meleePressing &&
       ! dragoon.isNearDead( unit.shieldPoints, unit.unitClass.maxShields)) {
       // Loaded volleys plant - without guns nearby only at the edge: a
@@ -254,7 +269,7 @@ object KiteAwayBehavior extends PerGame {
       return true
     }
 
-    if ( ! shouldKite(unit, enemyInMargin, hasMeleeNearby, pvpRules, zergRules, shielded, profile)) return false
+    if ( ! shouldKite(unit, enemyInMargin, hasMeleeNearby, pvpRules, zergRules, shielded, profile, pvzKite)) return false
     // Bleeding hulls never hold-to-shoot into blades (owner order,
     // 1DragWounded): the free shot is not free when the swing lands
     // first - they kite and let the edge plants take safe shots.
@@ -287,7 +302,7 @@ object KiteAwayBehavior extends PerGame {
     true
   }
 
-  private def shouldKite(unit: FriendlyUnitInfo, enemyInMargin: Boolean, hasMeleeNearby: Boolean, pvpRules: Boolean, zergRules: Boolean, shielded: Boolean, profile: KiteProfile): Boolean = {
+  private def shouldKite(unit: FriendlyUnitInfo, enemyInMargin: Boolean, hasMeleeNearby: Boolean, pvpRules: Boolean, zergRules: Boolean, shielded: Boolean, profile: KiteProfile, pvzKite: Boolean): Boolean = {
     val dragoon = KiteProfiles.asDragoon(profile)
     if (unit.unitClass.melee) return shouldKiteMelee(unit, pvpRules, zergRules, shielded, KiteProfiles.asZealot(profile))
 
@@ -299,7 +314,9 @@ object KiteAwayBehavior extends PerGame {
       ! unit.matchups.threatsInPixels(64.0).exists(_.likelyStillThere)) return false
 
     // Zerg fresh hulls hold: the classic ladder below owns the rest.
-    if (zergRules && shielded && unit.shieldWound <= dragoon.zergShieldWound) return false
+    // PvZ dragoons skip it: the swarm always draws the kite (rule in
+    // run), only whole hulls without melee hold - decided above.
+    if (zergRules && shielded && unit.shieldWound <= dragoon.zergShieldWound && ! pvzKite) return false
 
     // Fresh hulls hold their loaded volleys, contact or not: at or below
     // the fresh wound the gun outweighs the yield, so a loaded gun never

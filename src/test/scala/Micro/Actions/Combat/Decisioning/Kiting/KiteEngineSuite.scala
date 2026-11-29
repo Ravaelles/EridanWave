@@ -363,4 +363,11 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! KiteProfiles.DragoonVsDragoons.plantsFromEdge( totalHealth = 65, nearestMeleeTiles = 5.0, atEdge = false))
     assert( ! KiteProfiles.DragoonVsDragoons.plantsFromEdge( totalHealth = 40, nearestMeleeTiles = 2.0, atEdge = false))
   }
+
+  test("pvz dragoons kite the swarm, only whole hulls without melee hold") {
+    assert( ! KiteEngine.kitesZergDuel(shieldWound = 0, meleeWithin2Tiles = false))
+    assert(KiteEngine.kitesZergDuel(shieldWound = 0, meleeWithin2Tiles = true))
+    assert(KiteEngine.kitesZergDuel(shieldWound = 1, meleeWithin2Tiles = false))
+    assert(KiteEngine.kitesZergDuel(shieldWound = 14, meleeWithin2Tiles = false))
+  }
 }

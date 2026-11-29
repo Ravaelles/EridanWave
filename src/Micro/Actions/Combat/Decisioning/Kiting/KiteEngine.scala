@@ -45,6 +45,13 @@ object KiteEngine {
   def shouldKite(profile: DragoonDuel, shieldWound: Int, meleeNearby: Boolean): Boolean =
     shieldWound > profile.freshShieldWound && meleeNearby
 
+  /** PvZ dragoon rule (owner order): the swarm always draws the kite -
+   * only a fully healthy hull with no melee inside two tiles holds the
+   * line. The mirror holds were tuned for dragoon mirrors, never for
+   * lings on top. */
+  def kitesZergDuel(shieldWound: Int, meleeWithin2Tiles: Boolean): Boolean =
+    shieldWound > 0 || meleeWithin2Tiles
+
   def kitesWhileCooling(profile: DragoonDuel, pvp: Boolean, cooldownLeft: Int, enemyPressing: Boolean): Boolean =
     pvp && cooldownLeft >= profile.mildCooldown && enemyPressing
 
