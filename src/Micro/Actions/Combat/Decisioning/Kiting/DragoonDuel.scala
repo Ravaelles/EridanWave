@@ -25,6 +25,11 @@ trait DragoonDuel extends KiteProfile {
   var nearDeadTiles: Double = 2.8
   var meleeEscapeTiles: Double = 1.0
 
+  // Dragoon rim hold, in tiles: no melee inside this band, nothing
+  // reaching the hull inside this bonus, victim truly in range.
+  var rimMeleeTiles: Double = 2.5
+  var rimBonusTiles: Double = 0.5
+
   // Dragoon near-dead bar, in shield points.
   var nearDeadShields: Int = 5
 

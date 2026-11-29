@@ -401,4 +401,16 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! KiteEngine.pressesTerran(pvtDuel = true, cooling = true, gunsClosing = false))
     assert( ! KiteEngine.pressesTerran(pvtDuel = false, cooling = true, gunsClosing = true))
   }
+
+  test("sturdy PvZ hulls hold the rim when the victim stays in range, nothing else does") {
+    val p = KiteProfiles.DragoonVsZerg
+    assert(KiteEngine.holdsRim(p, pvzDuel = true, meleeWithinRim = false, totalHealth = 180, nothingReachesWithBonus = false, victimInRange = true))
+    assert(KiteEngine.holdsRim(p, pvzDuel = true, meleeWithinRim = false, totalHealth = 81, nothingReachesWithBonus = false, victimInRange = true))
+    assert(KiteEngine.holdsRim(p, pvzDuel = true, meleeWithinRim = false, totalHealth = 80, nothingReachesWithBonus = true, victimInRange = true))
+    assert( ! KiteEngine.holdsRim(p, pvzDuel = true, meleeWithinRim = true, totalHealth = 180, nothingReachesWithBonus = true, victimInRange = true))
+    assert( ! KiteEngine.holdsRim(p, pvzDuel = true, meleeWithinRim = false, totalHealth = 80, nothingReachesWithBonus = false, victimInRange = true))
+    assert( ! KiteEngine.holdsRim(p, pvzDuel = true, meleeWithinRim = false, totalHealth = 40, nothingReachesWithBonus = false, victimInRange = true))
+    assert( ! KiteEngine.holdsRim(p, pvzDuel = true, meleeWithinRim = false, totalHealth = 180, nothingReachesWithBonus = true, victimInRange = false))
+    assert( ! KiteEngine.holdsRim(p, pvzDuel = false, meleeWithinRim = false, totalHealth = 180, nothingReachesWithBonus = true, victimInRange = true))
+  }
 }

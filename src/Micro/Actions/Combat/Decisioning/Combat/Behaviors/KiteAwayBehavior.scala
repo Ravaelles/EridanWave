@@ -256,6 +256,30 @@ object KiteAwayBehavior extends PerGame {
       return true
     }
 
+    // Rim hold (owner order, ZealDrag_v_LingsHydra): a cooling PvZ
+    // dragoon whose designated victim sits inside its own reach holds
+    // the firing position instead of yielding it - past the rim the
+    // yielded ground buys no safety, only a walk back into the same
+    // shot. Holds only with no melee inside the rim band, a hull sturdy
+    // enough to tank or nothing reaching it even with the bonus, and
+    // the victim truly in range. Near-dead flight, contact legs and
+    // loaded volleys own their frames untouched above and below.
+    val meleeWithinRim = unit.matchups.threats.exists(t =>
+      t.likelyStillThere && t.unitClass.melee &&
+        unit.pixelDistanceEdge(t) * Maff.inv32 <= dragoon.rimMeleeTiles)
+    val nothingReachesWithBonus = ! unit.matchups.threats.exists(t =>
+      t.likelyStillThere && t.canAttackWithBonus(dragoon.rimBonusTiles, unit))
+    val victimInRange = combat.target.exists(t =>
+      unit.inRangeToAttack(t) && VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))
+    if (Protoss.Dragoon(unit) && KiteEngine.holdsRim(
+      dragoon, zergRules, meleeWithinRim, unit.totalHealth, nothingReachesWithBonus, victimInRange)) {
+      unit.agent.act("RimHold")
+      unit.agent.decision.set(unit.pixel)
+      Commander.hold(unit)
+
+      return true
+    }
+
     // Owner order (kite while cooling, hold the volley and the edge):
     // melee pressing a ranged hull inside our reach means distance is
     // life - but a gun about to speak holds its volley, and a hull
