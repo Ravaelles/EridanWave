@@ -140,6 +140,55 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(dragoon, zealot, f) == HoldGround)
   }
 
+  test("hydra-only press kites a fresh hull with no melee around") {
+    // 2DragUpg_v_3HydraUpg: three hydras, zero blades - the melee-only
+    // exemptions never fire, so only the bar moves the hull.
+    val f = base.copy(
+      cooldownLeft = 20,
+      totalHealth = 180,
+      hitPoints = 100,
+      shieldWound = 0,
+      shieldPoints = 80,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = false,
+      meleeChase = false,
+      gunsNear = true,
+      hydraClosing = true,
+      hasHittable = true,
+      hasMeleeNearby = false,
+      enemyInMargin = false,
+      nearestMeleeTiles = Double.PositiveInfinity,
+      atEdge = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = false))
+  }
+
+  test("the PvP lobby hold never stands down a PvZ duel over the bar") {
+    // The mirror fresh-hold reads the lobby; on UMS the lobby lies
+    // (Protoss slot, Zerg warriors), so a healthy PvZ hull would
+    // stand on shields alone. The bar overrules it.
+    val f = base.copy(
+      pureProtossLobby = true,
+      cooldownLeft = 20,
+      totalHealth = 180,
+      hitPoints = 100,
+      shieldWound = 0,
+      shieldPoints = 80,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = true,
+      meleeChase = true,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = false,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      nearestMeleeTiles = 5.0)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = true))
+  }
+
   test("an AlwaysAttack prey on the pick stands the duel down from the bar") {
     val f = base.copy(
       cooldownLeft = 20,

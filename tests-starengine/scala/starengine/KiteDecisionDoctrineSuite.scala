@@ -163,14 +163,13 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
 
   private case class Outcome(dealt: Double, maxDriftPx: Double, holds: Int, yields: Int, frames: Int, alive: Boolean, first: Option[String])
 
-  private def grind(oursP: Body => Pilot, cooldown: Int): Outcome = {
+  private def grind(oursP: Body => Pilot, cooldown: Int, lings: Int = 2): Outcome = {
     val dragoon = new Body(Protoss.Dragoon, 600.0, 900.0, Protoss.Dragoon.maxTotalHealth)
     dragoon.cooldownLeft = cooldown
     val hydra = new Body(Zerg.Hydralisk, 600.0, 900.0 - 3.5 * 32.0, Zerg.Hydralisk.maxTotalHealth)
-    val lings = Seq(
-      new Body(Zerg.Zergling, 600.0 - 20.0, 900.0 - 3.0 * 32.0, Zerg.Zergling.maxTotalHealth),
-      new Body(Zerg.Zergling, 600.0 + 20.0, 900.0 - 3.0 * 32.0, Zerg.Zergling.maxTotalHealth))
-    val foes = Seq(hydra) ++ lings
+    val pack = (0 until lings).map(i =>
+      new Body(Zerg.Zergling, 600.0 + (i - (lings - 1) / 2.0) * 40.0, 900.0 - 3.0 * 32.0, Zerg.Zergling.maxTotalHealth))
+    val foes = Seq(hydra) ++ pack
     val pilot = oursP(dragoon)
     val world = new World(Seq(dragoon), foes, (Seq(dragoon).map(o => o -> pilot) ++ foes.map(f => f -> new Pilots.ZombieAttack(w => w.ours, (600.0, 1400.0)))).toMap, Seq.empty)
     val total = foes.map(_.hp).sum
@@ -214,5 +213,14 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
     println(s"DIAG bar dealt=${bar.dealt.toInt} drift=${bar.maxDriftPx.toInt}px holds=${bar.holds} yields=${bar.yields} frames=${bar.frames} alive=${bar.alive} first=${bar.first}")
     assert(bar.first.contains("Kite"), "a cooling gun past the bar must yield from frame zero, not hold the rim")
     assert(bar.yields > 0, "the bar must own frames, not just the opening one")
+  }
+
+  test("hydra-only press kites a fresh hull with no blades around") {
+    // The missed condition: melee exemptions never fire without
+    // blades, so only the bar moves a fresh hull against guns.
+    val bar = grind(_ => new VerdictPilot, 20, lings = 0)
+    println(s"DIAG hydra-only dealt=${bar.dealt.toInt} drift=${bar.maxDriftPx.toInt}px holds=${bar.holds} yields=${bar.yields} frames=${bar.frames} alive=${bar.alive} first=${bar.first}")
+    assert(bar.first.contains("Kite"), "a fresh cooling hull pressed by hydras alone must yield from frame zero")
+    assert(bar.yields > 0, "the bar must own frames against guns alone, not just the opening one")
   }
 }

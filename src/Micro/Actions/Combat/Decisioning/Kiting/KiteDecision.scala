@@ -258,6 +258,19 @@ object KiteDecision {
     val terranPress = f.isDragoon &&
       KiteEngine.pressesTerran(terranPure, cooling, f.gunsNear)
     val pressExempt = pvzKite || (f.isDragoon && (coolingEarly || terranPress)) || hydraPress
+    // PvZ long-empty gun (owner order, 2DragUpg_v_3HydraUpg): a PvZ
+    // dragoon with a long-empty gun always yields while cooling -
+    // standing the trade against closing hydras donates the hull.
+    // Sits above the lobby and steady holds on purpose: those pin
+    // fresh shields for the mirror, and the bar overrules them in PvZ.
+    // Templar proximity keeps the pack shape, like the absolute below.
+    // Exceptions only: an AlwaysAttack prey on the pick, a victim
+    // that outranges us, and masonry (unless dying).
+    if (KiteEngine.yieldsCooldownGun(
+      dragoon, f.isDragoon, zergRules, f.hasVictim, f.cooldownLeft,
+      f.preyVictim, f.outrangedVictim, f.anchorIsBuilding,
+      f.meleeChase, f.hydraClosing, f.gunsNear, f.totalHealth))
+      return Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear)
     // Fresh shields hold their ground in PvP (lobby read, verbatim).
     if (f.pureProtossLobby && f.isDragoon &&
       ((f.shieldPoints >= 5 && ! f.meleeClose27) ||
@@ -280,16 +293,6 @@ object KiteDecision {
       f.cooldownLeft,
       f.meleeInContactRadius,
       f.totalHealth)) return Kite(packMeleeNearby = true)
-    // PvZ long-empty gun (owner order, 2DragUpg_v_3HydraUpg): a PvZ
-    // dragoon with a long-empty gun always yields while cooling -
-    // standing the trade against closing hydras donates the hull.
-    // Exceptions only: an AlwaysAttack prey on the pick, a victim
-    // that outranges us, and masonry (unless dying).
-    if (KiteEngine.yieldsCooldownGun(
-      dragoon, f.isDragoon, zergRules, f.hasVictim, f.cooldownLeft,
-      f.preyVictim, f.outrangedVictim, f.anchorIsBuilding,
-      f.meleeChase, f.hydraClosing, f.gunsNear, f.totalHealth))
-      return Kite(packMeleeNearby = f.hasMeleeNearby)
     // Pure-Terran non-dragoons keep the old stand-down.
     if (terranPure && ! f.isDragoon) return StandDown
     // Fresh, loaded and clear PvP hulls hold their fire.
