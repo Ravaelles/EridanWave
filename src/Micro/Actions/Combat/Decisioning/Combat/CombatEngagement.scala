@@ -317,7 +317,20 @@ private[Decisioning] object EngagePipeline {
             o.id != unit.id && o.alive && o.unitClass.isWarrior &&
               (o.matchups.engagedUpon ||
                 o.pixelDistanceCenter(t.pixel) <= profile.chaseTiles * 32.0))).getOrElse(0)))
-      val outer = (combat.distances.readyToApproachTarget || noVolley || profile.exemptFromVolley( unit.totalHealth) || combat.shouldChase || KiteEngine.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)) && bladeArrival && ! outlier && ! forced && ! screened && tradeWorth
+      // PvZ swarm bypass (owner order, 5Drag_v_Lings): a dragoon the
+      // swarm presses never stands the worth veto down - the veto
+      // assumes retreat answers, but the fight vote stands, so
+      // abstaining donates the hull on a stale attack order. The kite
+      // legs below own the frame instead (loaded volleys plant,
+      // cooling hulls yield). Mirror duels keep the veto untouched, and
+      // whole hulls without melee keep it too - same verdict as the
+      // kite rule, same kernel.
+      lazy val pvzSwarm = Protoss.Dragoon(unit) &&
+        With.enemies.exists(_.isZerg) && ! With.enemies.exists(_.isProtoss) &&
+        KiteEngine.kitesZergDuel(unit.shieldWound, unit.matchups.threats.exists(t =>
+          t.likelyStillThere && t.unitClass.melee &&
+            unit.pixelDistanceEdge(t) * Maff.inv32 <= 2.0))
+      val outer = (combat.distances.readyToApproachTarget || noVolley || profile.exemptFromVolley( unit.totalHealth) || combat.shouldChase || KiteEngine.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)) && bladeArrival && ! outlier && ! forced && ! screened && (tradeWorth || pvzSwarm)
       if ( ! outer) UnitControl.Declined
       else {
         // Tanks are never closed: the hold stands off siege and unsieged
