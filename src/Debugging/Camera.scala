@@ -60,16 +60,31 @@ class Camera extends TimedTask {
     val eligibleUnits       = With.units.ours.filter(_.isNone(Protoss.Interceptor, Protoss.Scarab, Terran.SpiderMine))
     val unitInterests       = eligibleUnits.map(unit => (unit, totalInterest(unit)))
     val mostInterestingUnit = Maff.maxBy(unitInterests)(_._2)
-    
-    if (mostInterestingUnit.isDefined) {
+
+    // Alpha centroid (owner order): with follow-cam on, watch the main
+    // army's centroid instead of chasing the most novel unit - wandering
+    // observers steal the frame while the ball fights elsewhere. Falls
+    // back to the novelty pick while the alpha is empty or gone.
+    val alpha = With.tactics.attackSquad
+    val followingAlpha = alpha.units.nonEmpty
+    if (followingAlpha) {
+      focusUnit = null
+      focus = alpha.centroidGround
+      tweenFrom = focus
+      if (alpha.fightConsensus) setCameraSpeed(With.configuration.cameraDynamicSpeedSlowest)
+      else setCameraSpeed(With.configuration.cameraDynamicSpeedFastest)
+      With.viewport.centerOn(focus)
+    } else if (mostInterestingUnit.isDefined) {
       focusOn(mostInterestingUnit.get._1)
     }
-  
-    if (focusUnit != null && focusUnit.battle.isDefined) {
-      setCameraSpeed(With.configuration.cameraDynamicSpeedSlowest)
-    }
-    else {
-      setCameraSpeed(With.configuration.cameraDynamicSpeedFastest)
+
+    if ( ! followingAlpha) {
+      if (focusUnit != null && focusUnit.battle.isDefined) {
+        setCameraSpeed(With.configuration.cameraDynamicSpeedSlowest)
+      }
+      else {
+        setCameraSpeed(With.configuration.cameraDynamicSpeedFastest)
+      }
     }
     
     tween()
