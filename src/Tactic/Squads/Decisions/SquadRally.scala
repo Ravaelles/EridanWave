@@ -76,6 +76,15 @@ object SquadRally {
     * veto would mute every cast from inside the ball). */
   val templarBehindTiles: Double = 3.0
 
+  /** Loaded push bar, in energy: a caster that can nearly double-cast
+    * walks with the spearhead instead of dressing behind it. */
+  val templarPushEnergy: Int = 120
+
+  /** Push with the spearhead (pure energy for the suite): loaded
+    * casters hold the front line, never the escort standoff or the
+    * rejoin - an unspent battery belongs forward, hunting casts. */
+  def shouldPush(energy: Int): Boolean = energy >= templarPushEnergy
+
   /**
    * Escort anchor (pure pixels for the suite): the centroid pushed away
    * from the nearest threat by the standoff. No threat, no foe-axis -

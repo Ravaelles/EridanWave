@@ -594,8 +594,22 @@ object MarchOrders {
     unit.agent.spellIntent match {
       case Some((_, spot, _)) => Some(spot.walkablePixel)
       case None =>
-        val foe = Maff.minBy(unit.matchups.threats.view.filter(_.likelyStillThere))(_.pixelDistanceEdge(unit))
-        Some(SquadRally.templarAnchor(centroid, foe.map(_.pixel)).walkablePixel)
+        if (SquadRally.shouldPush(unit.energy)) {
+          // Loaded casters walk with the spearhead (owner order): a
+          // Templar that can nearly double-cast glues to the foremost
+          // fighter instead of dressing three tiles behind the pack -
+          // the escort owns empty batteries; loaded ones hunt storms at
+          // the front. Ladder only, like the escort itself. Nobody to
+          // follow reads as nobody to dress away from: keep the old anchor.
+          val fighters = squad.units.view.filter(u => u.alive && u.unitClass.isWarrior && u != unit)
+          val front = Maff.minBy(fighters)(u =>
+            Maff.minBy(u.matchups.threats.view.filter(t => t.likelyStillThere && t.unitClass.isWarrior))(
+              _.pixelDistanceEdge(u)).map(u.pixelDistanceEdge(_)).getOrElse(Double.PositiveInfinity))
+          Some(front.map(_.pixel).getOrElse(SquadRally.templarAnchor(centroid, None)).walkablePixel)
+        } else {
+          val foe = Maff.minBy(unit.matchups.threats.view.filter(_.likelyStillThere))(_.pixelDistanceEdge(unit))
+          Some(SquadRally.templarAnchor(centroid, foe.map(_.pixel)).walkablePixel)
+        }
     }
   }
 

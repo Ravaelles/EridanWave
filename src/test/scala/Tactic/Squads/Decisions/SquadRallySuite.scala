@@ -71,4 +71,12 @@ class SquadRallySuite extends AnyFunSuite {
     assert(SquadRally.templarAnchor(Pixel(100, 100), None) == Pixel(100, 100))
     assert(SquadRally.templarAnchor(Pixel(0, 0), Some(Pixel(0, 320)), 2.0) == Pixel(0, -64))
   }
+
+  test("loaded casters push with the spearhead instead of dressing behind it") {
+    assert(SquadRally.templarPushEnergy == 120)
+    assert( ! SquadRally.shouldPush(0))
+    assert( ! SquadRally.shouldPush(119))
+    assert(SquadRally.shouldPush(120))
+    assert(SquadRally.shouldPush(200))
+  }
 }

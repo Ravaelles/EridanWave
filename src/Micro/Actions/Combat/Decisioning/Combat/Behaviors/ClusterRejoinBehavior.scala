@@ -3,8 +3,9 @@ package Micro.Actions.Combat.Decisioning
 import Lifecycle.With
 import Mathematics.Maff
 import Micro.Agency.Commander
+import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{ClusterCohesion, MotionVerdict, SuicideMission}
+import Tactic.Squads.Decisions.{ClusterCohesion, MotionVerdict, SquadRally, SuicideMission}
 import Utilities.Latch
 import Utilities.?
 
@@ -33,6 +34,12 @@ object ClusterRejoinBehavior {
     // against its own hunt before this gate existed.
     if ( ! Micro.Actions.UnitSubsets.LineArmy.contains(unit.unitClass)) return false
     if (unit.loaded) return false
+    // Loaded casters hold the front, never rejoin it: yanking a
+    // near-double-cast Templar back to the centroid every other frame
+    // means it never reaches storm range in the first place (owner
+    // order: always close to the most forward units on 120+ energy).
+    // Ladder only, like the push itself - UMS keeps today's legs.
+    if ( ! With.umsMode && Protoss.HighTemplar(unit) && SquadRally.shouldPush(unit.energy)) return false
     // A committed cast walk owns the frame: yanking a Templar with a
     // picked victim back to the centroid every other frame means the
     // four-frame stand never happens and a full battery circles forever.
