@@ -45,7 +45,7 @@ class RetreatVerdictHoldSuite extends AnyFunSuite with StarEngineSuite {
         shouldFight(frame),
         totalHp = 160,
         unitsScore = 100.0,
-        nearestArmedTiles = 40.0,
+        nearestArmedTiles = 10.0,
         proxyRush = false,
         hardCounterKnown = false)
 

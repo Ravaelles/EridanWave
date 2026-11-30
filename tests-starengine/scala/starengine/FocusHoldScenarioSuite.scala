@@ -14,8 +14,8 @@ import scala.collection.mutable
  * head otherwise) and every hull chases through the same queue instead
  * of dueling alone. The tests pin the temporal guarantees no
  * single-frame row can: a committed queue survives max-reach churn,
- * dead picks drop together, and a one-volley straggler preempts the
- * front and hands back.
+ * dead picks drop together, and a walk-in free kill waits its turn
+ * instead of jumping the grind.
  */
 class FocusHoldScenarioSuite extends AnyFunSuite with StarEngineSuite {
 
@@ -106,12 +106,15 @@ class FocusHoldScenarioSuite extends AnyFunSuite with StarEngineSuite {
       world.ours.filter(_.alive).sortBy(me.dist).headOption.map(Chase).getOrElse(Hold)
   }
 
-  test("a one-volley straggler preempts the grind") {
+  test("the grind never yields its head to a walk-in free kill") {
     // Already in contact: the grind commits on frame zero, so the only
-    // storyline is the preempt, the free kill, and the return.
+    // storyline is the hold - the straggler walks into the ball mid-chew
+    // and the queue must not jump (owner order, no mid-chew jumps: the
+    // pack rotated targets and finished nothing). The free kill waits
+    // its turn; finishing owns the frame.
     val ours = (0 until 3).map(i => new Body(Protoss.Dragoon, i * 40.0, 200.0, Protoss.Dragoon.maxTotalHealth))
-    // Bullet sponges: the grind never ends inside the test window, so
-    // the only storyline is the preempt, the free kill, and the return.
+    // Bullet sponges: the grind never ends inside the test window, so the
+    // only storyline is the hold while the straggler walks in.
     val grindA = new Body(Protoss.Dragoon, 0.0, 100.0, 3.0 * Protoss.Dragoon.maxTotalHealth)
     val grindB = new Body(Protoss.Dragoon, 80.0, 100.0, 3.0 * Protoss.Dragoon.maxTotalHealth)
     // Five hit points far off to the side: out of reach at first
@@ -122,19 +125,22 @@ class FocusHoldScenarioSuite extends AnyFunSuite with StarEngineSuite {
     val world = new World(ours, foes,
       (ours.map(_ -> new FocusPilot(brain, foes)) ++
         Seq(grindA -> new Pilots.Hold, grindB -> new Pilots.Hold, straggler -> new LateStragglerPilot)).toMap, Seq.empty)
-    while (world.frame < 6000 && straggler.alive && ours.exists(_.alive)) world.step()
-    val stragglerDeath = if (straggler.alive) -1 else world.frame
-    // Let the release settle: the assignment must return to the grind.
-    var f = 0
-    while (f < 100 && ours.exists(_.alive)) { world.step(); f += 1 }
-    val frames = brain.assignedByFrame.keys.toSeq.sorted
-    val firstGrindAssigned = frames.find(fr => brain.assignedByFrame(fr).exists(id => id == 0 || id == 1))
-    val firstStragglerAssigned = frames.find(fr => brain.assignedByFrame(fr).contains(2))
-    val postKill = if (stragglerDeath < 0) Seq.empty else frames.dropWhile(_ <= stragglerDeath).flatMap(fr => brain.assignedByFrame.getOrElse(fr, Set.empty[Int]).toSeq)
-    println(s"DIAG preempt stragglerDeath=$stragglerDeath grindFirst=$firstGrindAssigned stragglerFirst=$firstStragglerAssigned postKill=${postKill.distinct}")
-    assert(! straggler.alive, "the free kill must die")
-    assert(firstGrindAssigned.isDefined, "the grind must be assigned before any preempt")
-    assert(firstStragglerAssigned.exists(s => firstGrindAssigned.exists(g => s > g)), "the preempt must follow the grind, not lead it")
-    assert(postKill.exists(id => id == 0 || id == 1), "after the free kill the pack returns to the grind")
+    // Per-frame record: queue head plus the quorum that owns it, so the
+    // hold is judged only while the queue is live - below quorum the
+    // pack has no pack, and the test pins the queue, not the wipe.
+    val records = new mutable.ArrayBuffer[(Int, Int)]()
+    while (world.frame < 6000 && ours.exists(_.alive) && (grindA.alive || grindB.alive)) {
+      world.step()
+      records += ((brain.history.lastOption.getOrElse(-2), ours.count(_.alive)))
+    }
+    val live = records.filter { case (_, shooters) => shooters >= FocusFire.minShooters }.map(_._1)
+    println(s"DIAG hold heads=${live.distinct} segments=${segments(live)} stragglerAlive=${straggler.alive} liveFrames=${live.size}")
+    assert(live.nonEmpty, "the grind never formed a live queue")
+    // The head is the grind in every live frame: the walk-in never
+    // reaches the front while the grind lives and the pack holds quorum.
+    assert(live.forall(_ == 0), "the queue jumped mid-chew")
+    // No churn beyond the transitions: survivors hold order, the
+    // newcomer appends behind instead of re-voting the line.
+    assert(segments(live) <= 1, "the pack re-voted past its kills")
   }
 }
