@@ -78,6 +78,11 @@ FINAL MATRIX 2026-12-01 (wszystkie err 0; W-L po 2 repach; fix rally w jarze od 
 
 - Mapy UMS posprzataane 2026-12-01 (rozklad w gamedir, nie w gicie - ten wpis to jedyny slad): rav/protoss 111 (+Dragoons_v_Zealots, trainzvreaver, Lings_v_Zealots), rav/terran 63 (+TvZ MnM, gol_v_zeals, mar_v_zea, Jim_v_Lurker, tank-dropship, scvs, m(5), m(8), InfantryControl, marines_v_zerglings, vulture_v_zerglings, wraiths_v_carriers_obs, vulture_control + warianty _ums scvs/tank/TvZ), rav/human NOWY 36 (dragoons_v_map, Control x5, treningi, generyki micro, aaa 1-6, a, (4)Lost Temple, LostTemple, lt-terran1j, 7th_ums, PvZ_micro_ums...), rav/zerg NOWY 1 (trainzvreaver_ums - mapa dla Zerga). Usunieto identyczne duplikaty ums/ (md5). Luzem zostaja swiadomie: Generic x5, vsGosu x2, exp_skilltest x2, ums/vsGosuRav. Skrypty nic nie wskazuja na luzne sciezki (zweryfikowane grepem) - przenosiny bezpieczne. --filter szuka tylko w protoss/.
 
+- --filter=goon sweep 2026-12-01 (out/ums-vs-20261130-173242, 5 map protoss x2, attach czysty po wineserver -k): 2W/10L. Goon_v_DT 1-1 (V4 / D0-5 f629): AvoidDarkTemplar 0 aktow w OBU grach - DT sa widzialne od f60 (hp/sh w Target rows, always-attack), wiec berth slusznie idle (widzialne walczone). Regula uzbrojona, nie odpalona - mapa nie testuje okna bez detekcji tak jak opisana. PYTANIE DO WLASCICIELA: czy to wlasciwa wersja mapy (observer mial dolatywac pozno, w logach go nie ma)? G2 wipe 0/5 to czysta walka widzialna, nie detekcja.
+- Dragoons_v_Zealots 1-1 (V5 / D4-0 f3203): porazka to timeout z ZERO strat - nie mozemy dokonczyc (nowa mapa, pierwszy kontakt). Podejrzenie: mop-up/closure jak w stalled-duel (ostatni zealot nie do domkniecia). Diagnoza z ogona gry, bez kodu.
+- Dragoons_v_Tanks 0-2 (1-2/10), TanksB 0-2, 6Tanks 0-2, TanksVult 0-2 (5-6/32): PvT pod lufami, znany otwarty temat (CoolingSlide/TanksVult w kolejce). Nie ruszane.
+- INFRA: seria 10x NOATTACH to byl moj bug (zly prefix maps/ w --filter) + zdechly wineserver (16:48). Fix: prefix + wineserver -k przed sweepem. Rytual dopisac: NOATTACH z rzedu = najpierw wineserver -k.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
