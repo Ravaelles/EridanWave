@@ -73,6 +73,9 @@ FINAL MATRIX 2026-12-01 (wszystkie err 0; W-L po 2 repach; fix rally w jarze od 
 
 - PvZ dragoon-vs-ling KiteAway (owner order cd>=7 + ling w 2.7): ZAPINOWANE jako kernel + suite (KiteAway -> KiteAwayAsDragoon -> PvZ -> asDragoon -> dragoonVsZergling, KiteAwayAsDragoonSuite 2/2, base 1628 green), ale WPIECIE WYCOFANE po A/B: Drag_v_Lings 2-0 -> 0-2 timeouty (21 i 31 killi, statuy 1700f, flap 200x/hull). Mechanizm: regula obejmuje ~77% cyklu volley (cd>=7 z 30), linia kiteuje zamiast strzelac, a zaladowane dzialo wyprzedza ofiare poza zasieg (plant wymaga hasHittable). held=Withdraw 0 w obu grach - fix rally uniewinniony, winny tylko wpiecie. Revert potwierdzony: V1256 + V2048/32 kills. Propozycja do decyzji: wariant z plant-preserving (np. wymagaj hasHittable + edge, lub bar blizej pelnego cooldownu, lub ponizej plant) + A/B. Bez Twojego OK nie wpinam.
 
+- Dragoon DT berth (owner order 2026-12-01, Goon_v_DT: observer dolatuje pozno, draguny uciekaja zawsze): AvoidDarkTemplar.act rozgalezia draguny (actDragoon) - radius 2.0 dla DT pokazujacego plecy (killer.showingBackTo), 3.2 + woundPercentBonus(0,1.5) dla rannych (cale 3.2, pelna krew 4.7). Nowy CombatUnit.woundPercentBonus (alias na Maff.woundBonus, jak woundBonus). Suite: CombatUnitSuite +1 wiersz, AvoidUnseenKillersSuite +5 wierszy. Base 1629 green, jar synced. Widzialne DT bez zmian (walczone, nie uciekane). Non-dragoon warriors 4.0 / workers 5.5 bez zmian.
+- ums-batch --filter=SUB (2026-12-01): duel-sweep po maps/ums/rav/protoss (case-insensitive), $TIMES gier na mape, pelne logi + rollup W-L. Luzne ums/ i terran/ wykluczone na Twoje polecenie (minimaps/Dragoons_v_Zealots tez - do dogrania przez --maps jesli chcesz). W tle: --filter=goon x2 (5 map protoss: 4xTanks + Goon_v_DT). Poprzedni pelny sweep ubity (zly zakres + seria NOATTACH).
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
