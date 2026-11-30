@@ -468,6 +468,32 @@ object MarchOrders {
     (terminus, marchLabel)
   }
 
+  // Wave 4 — march legs (no parent; table only, per .ai/BEHAVIOR_CONTRACT.md):
+  // entry = gate that claims the frame, exit = release band (all exits
+  // start as !entry; widen per leg only with a game showing the flap).
+  // | leg          | entry (claims)                                              | exit (releases)                        |
+  // |--------------|-------------------------------------------------------------|----------------------------------------|
+  // | rallyLeg     | !suicide && slotOpen && fightConsensus && mayRally &&      | !entry (rally latch releases inside    |
+  // |              | isRallyingLatched(dist > rallyRadius, Reaver-long leash) | the leash)                             |
+  // | templarLeg   | ladder only && HighTemplar && canMove && !suicide &&      | !entry (UMS / non-templar / suicide /  |
+  // |              | (spellIntent spot || shouldPush spearhead || centroid    | immobile; cast keeps its pixel)        |
+  // |              | standoff anchor)                                          |                                        |
+  // | outlierLeg   | !flying && !DarkTemplar && !suicide && slotOpen &&        | !entry (pack rejoined / mobile        |
+  // |              | fightConsensus && mayRally && outlierYields(outlierHold  | contact cleared / median contact)     |
+  // |              | (outlierAhead), mobile ownContact, medianContact)        |                                        |
+  // | joinLeg      | !suicide && slotOpen && fightConsensus && mayRally &&   | !entry (nearest ally inside the join  |
+  // |              | shouldJoinAlly(nearest ally past the join band)          | band)                                  |
+  // | dressLeg     | !suicide && slotOpen && shouldHoldForPack(consensus,    | !entry (pack formed / enemy in reach /|
+  // |              | enemyNear, !skipCompactStrong, staticNear/massed,       | firing; Reaver branch walks home)      |
+  // |              | holdDress leash, !targetsInRange, !threatInReach);       |                                        |
+  // |              | Reaver branch: Reaver && holdDress leash walks home      |                                        |
+  // | umsHoldLeg   | umsMode && warrior && (no known warriors -> hold; else  | !entry (non-UMS / non-warrior)         |
+  // |              | settled 4/5 still && strideNow throttles the stride)    |                                        |
+  // | assembleFor  | warrior && canMove && !scout && !flying && !DT &&        | !entry (drill stood / contact arrived /|
+  // |              | !holdsAny-retreat && !suicide && !flanking &&            | foe axis inside the rear band)         |
+  // |              | FormationPending && !targetsInRange && !threatsInRange  |                                        |
+  // |              | && mates >= 2 && ahead >= -rearBand; step>0 strides      |                                        |
+  // |              | away, step<=0 holds                                      |                                        |
   // The march legs: rallying stragglers beat slots, closing ranks beats
   // marching alone, dressing beats everything but a gated march above.
   // Every leg answers to the slot discipline: a firing gun, fresh wounds
