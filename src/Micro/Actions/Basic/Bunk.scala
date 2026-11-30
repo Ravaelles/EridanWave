@@ -8,6 +8,11 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 object Bunk extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.isAny(Terran.Marine, Terran.Ghost)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Terran)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    unit.agent.toBoard.exists(Terran.Bunker)
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def isContainer: Boolean = true
   
   override def allowed(unit: FriendlyUnitInfo): Boolean = {

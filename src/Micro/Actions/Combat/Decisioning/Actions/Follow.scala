@@ -9,6 +9,16 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 object Follow extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.unitClass.followingAllowed && unit.canMove && ! Zerg.Mutalisk(unit)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = (
+    unit.unitClass.followingAllowed
+    && unit.canMove
+    && ! Zerg.Mutalisk(unit)
+    && ! unit.matchups.groupVs.splashesAir
+    && unit.agent.leader().exists(unit !=)
+    && unit.matchups.threatsInRange.forall(_.inRangeToAttack(unit.agent.leader().get)))
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def isContainer: Boolean = true
   override def allowed(unit: FriendlyUnitInfo): Boolean = (
     unit.unitClass.followingAllowed

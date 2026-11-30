@@ -11,6 +11,12 @@ import Utilities.UnitFilters.{IsWarrior, IsWorker}
 
 object FightWithZealot extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Probe(unit)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    Protoss.Probe(unit) &&
+      unit.matchups.threats.exists(_.isAny(Zerg.Zergling, Terran.Marine))
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def isContainer: Boolean = true
 
   override def allowed(unit: FriendlyUnitInfo): Boolean = (

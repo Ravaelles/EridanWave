@@ -13,10 +13,25 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
 object Root extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.isAny(IsTank, Zerg.Lurker)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Terran, bwapi.Race.Zerg)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    unit.isAny(IsTank,  Zerg.Lurker)
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def isContainer: Boolean = true
   
   private class RootAction(unit: FriendlyUnitInfo) extends Action {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+    override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.isAny(IsTank, Zerg.Lurker)
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Terran, bwapi.Race.Zerg)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = (
+      (weAreALurker || (weAreATank && With.self.hasTech(Terran.SiegeMode)))
+      && unit.order != Orders.Sieging
+      && unit.order != Orders.Unsieging
+      && unit.order != Orders.Burrowing
+      && ! unit.morphing
+    )
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
     // Be unrooted if there are threats but no targets
     // Be unrooted if we are a tank inside a narrow choke
     // Be unrooted if being picked up

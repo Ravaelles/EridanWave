@@ -21,7 +21,14 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
  * so a standing shot here would pin it in place and starve the kite.
  * Returns true when it shot or is already on the victim.
  */
-object AlwaysAttackInRange {
+object AlwaysAttackInRange extends Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
+    ! unit.flying && unit.unitClass.isWarrior
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    ! unit.flying && unit.unitClass.isWarrior
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /** One hunt row: which victims, of what kind. UnitClasses double as the matcher. */
   private final case class Prey(matches: UnitInfo => Boolean, kind: VictimKind)

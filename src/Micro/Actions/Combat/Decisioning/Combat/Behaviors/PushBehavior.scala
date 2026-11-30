@@ -9,7 +9,12 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * shoved units drive through the line toward station or perch while
  * soft-avoiding threat range. Fires only on an explicit traffic push.
  */
-object PushBehavior {
+object PushBehavior extends Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   def run(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     unit.agent.act("Push")

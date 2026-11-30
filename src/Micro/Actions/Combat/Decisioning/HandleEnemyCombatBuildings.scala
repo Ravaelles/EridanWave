@@ -33,6 +33,10 @@ object HandleEnemyCombatBuildings {
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
       ! unit.flying && unit.canMove && ! Protoss.Reaver(unit)
 
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(ArtilleryKeepOff.act(unit))
   }
@@ -44,6 +48,10 @@ object HandleEnemyCombatBuildings {
   object KeepOffClaim extends BehaviorStage("keep-off", DispatchBand.High, UnitIntentionReason.Dodge) {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Scout(unit)
+
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(advance && ScoutStaticKeepOff.run(unit, combat))
@@ -59,6 +67,10 @@ object HandleEnemyCombatBuildings {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
       unit.canMove && ! unit.flying && ! unit.unitClass.melee && unit.unitClass.isWarrior && ! Protoss.Reaver(unit)
+
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(StaticStandoffBehavior.run(unit, combat))

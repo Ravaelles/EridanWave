@@ -16,6 +16,14 @@ import Utilities.?
 
 object PylonTrap extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Probe(unit)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    Protoss.Probe(unit) &&
+      PvEProxy2Gate() &&
+      With.microSlush.available > 0 &&
+      unit.base.exists(m => m.owner.isEnemy && (m.owner.isTerran || m.owner.isProtoss))
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def isContainer: Boolean = true
 
   private case class TrapPlan(target: UnitInfo, locations: Vector[PylonTrapSearch.Placement])

@@ -20,7 +20,14 @@ import Utilities.Latch
  * stay with the duel, overwhelming lines charge as today. Returns true
  * when it moved or held the unit.
  */
-object ApproachEnemyFormation {
+object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
+    unit.unitClass.isWarrior && unit.canMove
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    unit.unitClass.isWarrior && unit.canMove
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /**
    * Dress step, in tiles: walk to a slot only this near - anything

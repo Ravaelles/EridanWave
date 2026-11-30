@@ -12,6 +12,25 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 object GetRepairedMobile extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.unitClass.isMechanical && ! unit.unitClass.isBuilding && ! unit.loaded && unit.loadedUnits.isEmpty
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Terran)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = (
+    With.self.isTerran
+    && unit.unitClass.isMechanical
+    && ! unit.unitClass.isBuilding
+    && ! unit.sieged
+    && ! unit.agent.commit
+    && ! unit.loaded
+    && ! With.yolo.active
+    && unit.loadedUnits.isEmpty
+    && {
+      var interested = unit.hitPoints < unit.unitClass.maxHitPoints
+      interested &&= unit.healers.nonEmpty || (unit.base.exists(_.isOurs) && unit.matchups.pixelsToThreatRange.exists(_ < 256))
+      interested ||= unit.hitPoints <= unit.unitClass.repairThreshold
+      interested
+    }
+    && (unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.isEmpty))
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def isContainer: Boolean = true
 
   override def allowed(unit: FriendlyUnitInfo): Boolean = (

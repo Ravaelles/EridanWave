@@ -11,7 +11,13 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * attacked (or already is), so the dispatch never falls through to a
  * reposition that would restart the idle wait.
  */
-object IdleEngageBehavior {
+object IdleEngageBehavior extends Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.unitClass.isWarrior
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    unit.agent.shouldFight && unit.unitClass.isWarrior
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   def run(unit: FriendlyUnitInfo): Boolean = {
     if ( ! unit.agent.shouldFight) return false

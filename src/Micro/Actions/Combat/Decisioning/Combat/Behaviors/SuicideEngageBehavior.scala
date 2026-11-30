@@ -12,7 +12,14 @@ import Tactic.Squads.Decisions.SuicideMission
  * to act); together they escalate from safe to forced. Returns true when
  * it attacked or already chases the pick.
  */
-object SuicideEngageBehavior {
+object SuicideEngageBehavior extends Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
+    ! unit.flying && unit.unitClass.isWarrior
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    unit.agent.shouldFight && ! unit.flying && unit.unitClass.isWarrior
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   def run(unit: FriendlyUnitInfo): Boolean = {
     if ( ! SuicideMission.held(unit)) return false

@@ -20,6 +20,11 @@ import Utilities.Time.{Minutes, Seconds}
 
 object Gather extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.unitClass.isWorker
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    unit.agent.toGather.isDefined
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def isContainer: Boolean = true
   
   override def allowed(unit: FriendlyUnitInfo): Boolean = unit.agent.toGather.isDefined

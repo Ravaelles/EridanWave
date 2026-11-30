@@ -15,6 +15,25 @@ import Utilities.Time.Minutes
 
 object Bust extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Dragoon(unit)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = (
+    With.frame < Minutes(8)() // Performance short-circuit
+    && Protoss.Dragoon(unit)
+    && Protoss.DragoonRange()
+    && unit.shieldPoints > 12 // Don't take hull damage
+    && unit.totalHealth > 24
+    && unit.squadIntent.canFight
+    && With.enemies.exists(e => e.isTerran && ! Terran.MarineRange(e))
+    && unit.matchups.threatDeepest.exists(Terran.Bunker)
+    && unit.matchups.threats.forall(safeFromThreat(unit, _, unit.pixel))
+    && unit.matchups.targets.exists(bunker =>
+      Terran.Bunker(bunker)
+      && (bunker.visible || bunker.altitude <= unit.altitude)
+      && unit.matchups.threats.filterNot(bunker==).forall(threat =>
+        threat.pixelsToGetInRange(unit)
+        > Math.max(bunker.pixelsToGetInRange(unit), unit.pixelsToGetInRange(bunker)))))
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   
   // TODO:
   // jaj22: quick bunker test, range goon has at least a 33 pixel variation for where it stops on a straight line attack command.

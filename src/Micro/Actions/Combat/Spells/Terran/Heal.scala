@@ -12,6 +12,11 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
 object Heal extends Action with Spell {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Terran.Medic(unit)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Terran)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    Terran.Medic(unit) && unit.battle.isDefined
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   def isCaster(unit: UnitInfo): Boolean = Terran.Medic(unit)
 

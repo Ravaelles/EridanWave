@@ -3,6 +3,7 @@ package Micro.Actions.Combat.Maneuvering
 import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Points.Pixel
+import Micro.Actions.BehaviorContract
 import Micro.Agency.Commander
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -18,7 +19,22 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * in game points; numbers pure for the suite, the Ghost scan is the
  * seam.
  */
-object AvoidDangerousUnits {
+object AvoidDangerousUnits extends BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
+    isLockdownPrey(unit) && unit.canMove
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    isLockdownPrey(unit) && unit.canMove && Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && Terran.Ghost(e) && (
+        e.energy >= lockdownReadyEnergy || isTargetedBy(e.orderTarget.map(_.id), unit.id))))(
+      unit.pixelDistanceEdge(_)).exists(ghost =>
+        isTargetedBy(ghost.orderTarget.map(_.id), unit.id) ||
+          isLockdownThreat(ghost.energy, unit.pixelDistanceEdge(ghost) * Maff.inv32))
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /** Lockdown reach of a Ghost, in tiles: never stand inside it. */
   val lockdownRadiusTiles: Double = 11.1

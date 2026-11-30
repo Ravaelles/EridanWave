@@ -8,6 +8,7 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
 object DisruptionWeb extends TargetedSpell {
   
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Corsair(unit)
   override protected def casterClass    : UnitClass = Protoss.Corsair
   override protected def tech           : Tech      = Protoss.DisruptionWeb
   override protected def aoe            : Boolean   = true

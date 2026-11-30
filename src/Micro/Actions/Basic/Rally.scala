@@ -11,6 +11,14 @@ import Utilities.?
 
 object Rally extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.unitClass.isBuilding && unit.unitClass.trainsGroundUnits
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    With.framesSince(unit.lastSetRally) > 24 * ?(unit.unitClass.producesLarva, 15, 1) &&
+      unit.unitClass.isBuilding &&
+      unit.unitClass.trainsGroundUnits &&
+      unit.canDoAnything
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def isContainer: Boolean = true
   
   override def allowed(unit: FriendlyUnitInfo): Boolean = (

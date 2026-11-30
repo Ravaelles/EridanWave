@@ -1,5 +1,6 @@
 package Micro.Actions.Combat.Maneuvering
 
+import Micro.Actions.BehaviorContract
 import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
@@ -9,7 +10,19 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * every ground duel - so the line steps around the memory instead of
  * rallying or engaging through it. Visible Lurkers are fought, not fled.
  */
-object AvoidLurkers {
+object AvoidLurkers extends BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
+    ! unit.flying && unit.unitClass.isWarrior
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    ! unit.flying && unit.unitClass.isWarrior &&
+      AvoidUnseenKillers.nearestKiller(unit, Zerg.Lurker(_)).exists(killer =>
+        unit.tileDistanceEdge(killer) < avoidTilesFor(Protoss.Reaver(unit), unit.scarabs))
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /** Lurker spines reach six tiles; the dodge starts two outside that. */
   val avoidTiles: Double = 8.0

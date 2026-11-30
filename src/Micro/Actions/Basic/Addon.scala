@@ -7,6 +7,11 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 object Addon extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.unitClass.isBuilding
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Terran)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    addonIntent(unit).isDefined
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def isContainer: Boolean = true
 
   def addonIntent(unit: FriendlyUnitInfo): Option[BuildIntent] = unit.squadIntent.toBuild.find(b => b.unitClass.isAddon && b.startNow)

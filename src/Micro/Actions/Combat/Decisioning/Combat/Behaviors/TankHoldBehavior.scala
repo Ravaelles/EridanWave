@@ -14,7 +14,14 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * the only way onto a tank is TankHug's point-blank exception. Retreating
  * hulls keep the retreat; Reavers keep their pair doctrine.
  */
-object TankHoldBehavior {
+object TankHoldBehavior extends Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
+    ! unit.flying && ! unit.unitClass.melee && unit.unitClass.isWarrior && ! Protoss.Reaver(unit)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    ! unit.flying && ! unit.unitClass.melee && unit.unitClass.isWarrior && ! Protoss.Reaver(unit)
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   def run(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     if (unit.flying || unit.unitClass.melee || ! unit.unitClass.isWarrior || Protoss.Reaver(unit)) return false

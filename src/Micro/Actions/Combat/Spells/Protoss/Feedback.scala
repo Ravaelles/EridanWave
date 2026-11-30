@@ -8,6 +8,7 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
 object Feedback extends TargetedSpell {
   
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.DarkArchon(unit)
   override protected def casterClass    : UnitClass = Protoss.DarkArchon
   override protected def tech           : Tech      = Protoss.Feedback
   override protected def aoe            : Boolean   = false

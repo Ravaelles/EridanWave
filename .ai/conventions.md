@@ -16,14 +16,7 @@ Ordered most to least important. Each is one rule; keep them short.
    Temporary repro suites are cheap; keepers live in
    `tests-starengine/` (tagged slow, never in the default suite).
    The legacy `tests/` folder is grandfathered - leave it alone.
-3. **Every behavior states its unit context first.** A behavior
-   that can fire says which units it ever applies to - race and class,
-   ground or air, worker or warrior, mobile or held, loaded or free -
-   in one `appliesToUnit` gate beside its `execute`, behind a single
-   final `shouldRun` the pipeline calls instead of `run`. New behaviors
-   without the gate do not compile. Every unit-controlling dispatch
-   answers in `UnitControl`, never a bare boolean - a dispatch that
-   forgets its verdict does not compile either.
+3. **Every unit behavior inherits its contract.** Every stage, action and behavior states, on the shared parent, which units it ever touches (`appliesToUnit`), which races (`appliesToRaces`), when it starts (`enterCondition`) and when it releases (`exitCondition`) - all four abstract, no defaults, so a behavior that forgets one does not compile and the template consults all four before `execute`/`perform` runs. Every unit-controlling dispatch still answers in `UnitControl`, never a bare boolean. Pure movers (feet only) and pure kernels (suite-pinned deciders) are exempt by design - legs execute, kernels decide.
 4. **Reproduce before fixing.** Every behavior change starts from a
    live game or a StarEngine repro - StarEngine first, add the missing
    mechanic if it lacks one. Never fix blind.

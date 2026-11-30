@@ -9,7 +9,12 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * the engage orchestration, abuse positioning and maneuver guards; returns
  * the unit's readiness either way so callers keep their cadence.
  */
-object AttackIfReadyBehavior {
+object AttackIfReadyBehavior extends Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = unit.ready
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   def run(unit: FriendlyUnitInfo, situation: CombatSituation): Boolean = {
     if (unit.ready && situation.target.exists(unit.readyForAttackOrder) && situation.distances.readyToApproachTarget) {

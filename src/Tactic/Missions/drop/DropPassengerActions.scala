@@ -15,6 +15,10 @@ trait DropPassengerActions { self: MissionDrop =>
 
   object ActionAssemblePassenger extends Action {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+    override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = ! unit.isTransport
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
     override protected def perform(passenger: FriendlyUnitInfo): UnitControl = {
       if (passenger.loaded) return UnitControl.Declined
 
@@ -30,6 +34,10 @@ trait DropPassengerActions { self: MissionDrop =>
 
   object ActionLandPassenger extends Action {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+    override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = ! unit.isTransport
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
     override protected def perform(unit: FriendlyUnitInfo): UnitControl = {
       if (!unit.loaded || initiallyLanded(unit)) Idle.delegate(unit)
       UnitControl.claimedIf(! unit.ready)
@@ -38,6 +46,10 @@ trait DropPassengerActions { self: MissionDrop =>
 
   object ActionEvacuatePassenger extends Action {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+    override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = ! unit.isTransport
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
     override protected def perform(passenger: FriendlyUnitInfo): UnitControl = {
       if (passenger.loaded) return UnitControl.Declined
 

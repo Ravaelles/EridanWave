@@ -24,6 +24,17 @@ import Utilities.?
  */
 object StaticDefenseRepel extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.canMove && ! unit.flying && ! unit.loaded
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = (
+    unit.canMove
+    && ! unit.flying
+    && ! unit.loaded
+    && ! unit.agent.commit
+    && unit.squad.exists(! _.fightConsensus)
+    && repeller(unit).isDefined
+    && ! locallyAhead(unit))
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /** Inside this edge distance, in tiles, the static owns the ground. */
   val repelRadiusTiles: Double = 9.0

@@ -50,6 +50,10 @@ private[Decisioning] object EngagePipeline {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
 
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(ContainFireBehavior.run(unit))
   }
@@ -66,6 +70,9 @@ private[Decisioning] object EngagePipeline {
   object HuntStage extends BehaviorStage("Hunt", DispatchBand.Medium, UnitIntentionReason.Duel) {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = HuntBehavior.appliesToUnit(unit)
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = HuntBehavior.appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       // The dressed line owns outranged frames: hunting a ghost the line
@@ -82,6 +89,10 @@ private[Decisioning] object EngagePipeline {
   object AdvanceGateStage extends BehaviorStage("AdvanceGate", DispatchBand.Low, UnitIntentionReason.March) {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
       Debugging.Probe.note("Gate", unit.id, s"advance=$advance prey=${preyDrive(unit)} consensus=${combat.fightConsensus} home=${unit.squadIntent.marchHome} commit=${unit.agent.commit}")
@@ -157,6 +168,10 @@ private[Decisioning] object EngagePipeline {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Zealot(unit)
 
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(ZealotLeashBehavior.run(unit, combat))
   }
@@ -173,6 +188,10 @@ private[Decisioning] object EngagePipeline {
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
       unit.unitClass.isWarrior && ! unit.loaded
 
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(ClusterRejoinBehavior.run(unit, combat))
   }
@@ -182,6 +201,10 @@ private[Decisioning] object EngagePipeline {
     // Grounded hulls only: fliers dance instead of pushing, and the push
     // itself owns mobility - the gate never decides movement.
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = ! unit.flying
+
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
       if ( ! combat.pushThrough) UnitControl.Declined else { PushBehavior.run(unit, combat); UnitControl.Claimed }
@@ -193,6 +216,10 @@ private[Decisioning] object EngagePipeline {
     // Any hull the technique assigns: the scavenger check lives in the
     // technique vote, the gate only runs what it is given.
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
       if ( ! combat.techniqueIs(Scavenge)) UnitControl.Declined else { ScavengeBehavior.run(unit, combat); UnitControl.Claimed }
@@ -211,6 +238,10 @@ private[Decisioning] object EngagePipeline {
     // Any hull may form: the behavior gates the how below.
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
 
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(ApproachEnemyFormation.run(unit, combat))
   }
@@ -228,6 +259,10 @@ private[Decisioning] object EngagePipeline {
     // Any hull may plant except the dancers: their air dance owns the
     // frame through SuperKite instead.
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = ! unit.isAny(Terran.Wraith, Zerg.Mutalisk)
+
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
       // Stand and shoot (owner order): a loaded gun with the designated
@@ -405,6 +440,10 @@ private[Decisioning] object EngagePipeline {
       (yields, if (yields) why + " cooldownKite" else why)
     }
 
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
       val (open, why) = kiteGate(unit, combat)
       // Cooldown-kite allow (change-only): the duel gate would have
@@ -439,6 +478,10 @@ private[Decisioning] object EngagePipeline {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     // Any hull may close: the gate below decides, never the kind.
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
       val (open, why) = KiteDuelStage.outerGate(unit, combat)
@@ -485,6 +528,10 @@ private[Decisioning] object EngagePipeline {
     // Any hull the duel leaves behind cools down through here: the
     // terminal claims for everyone, the maneuver handles the rest.
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
       // CoolingSlide stands down vs Zerg (owner order): the slide is

@@ -2,6 +2,7 @@ package Micro.Actions.Combat.Maneuvering
 
 import Lifecycle.With
 import Mathematics.Maff
+import Micro.Actions.BehaviorContract
 import Micro.Agency.Commander
 import Micro.Coordination.Pushing.TrafficPriorities
 import ProxyBwapi.Races.Protoss
@@ -22,7 +23,41 @@ import Utilities.Latch
  * no visible enemy means a killer the gates cannot see, so the hall
  * latches hot and nobody returns until a full quiet window passes.
  */
-object WorkerDarkTemplarFlee {
+object WorkerDarkTemplarFlee extends BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
+    unit.unitClass.isWorker
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    unit.unitClass.isWorker && (templarInRange(unit) || hotLineHeating(unit))
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
+  private def templarInRange(unit: FriendlyUnitInfo): Boolean = {
+    val templar = Maff.minBy(unit.matchups.enemies.filter(e =>
+      e.alive && Protoss.DarkTemplar(e) && (e.visible ||
+        WorkerThreatFlee.freshTemplarMemory(With.framesSince(e.lastSeen)))))(
+      _.pixelDistanceEdge(unit))
+
+    WorkerThreatFlee.fleeDarkTemplarStraight(templar
+      .map(unit.pixelDistanceEdge(_) * Maff.inv32)
+      .getOrElse(Double.PositiveInfinity))
+  }
+
+  private def hotLineHeating(unit: FriendlyUnitInfo): Boolean = {
+    if (unit.base.flatMap(_.townHall).filter(_.isOurs).isEmpty) return false
+
+    val miners = unit.base.map(_.ourUnits.view.filter(_.unitClass.isWorker).toSeq).getOrElse(Seq.empty)
+    if (miners.isEmpty) return false
+
+    val framesSinceDamage = miners.view.map(m => With.framesSince(m.lastFrameTakingDamage)).foldLeft(Int.MaxValue)(_ min _)
+    MineralLineHeat.heating(
+      minerDamagedRecently = framesSinceDamage <= MineralLineHeat.damageWindowFrames,
+      visibleEnemyNear     = unit.matchups.threats.exists(t =>
+        t.visible && t.pixelDistanceEdge(unit) < WorkerThreatFlee.visibleEnemyTiles * 32.0))
+  }
 
   /** Escape stride straight away from the blade, in tiles: a stride,
    * never a path. */
@@ -84,6 +119,7 @@ object WorkerDarkTemplarFlee {
   private def evacuateHotLine(unit: FriendlyUnitInfo): Boolean = {
     val hallId = unit.base.flatMap(_.townHall).filter(_.isOurs).map(_.id)
     if (hallId.isEmpty) return false
+
     val miners = unit.base.map(_.ourUnits.view.filter(_.unitClass.isWorker).toSeq).getOrElse(Seq.empty)
     if (miners.isEmpty) return false
 

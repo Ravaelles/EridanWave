@@ -1,5 +1,6 @@
 package Micro.Actions.Combat.Maneuvering
 
+import Micro.Actions.BehaviorContract
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
@@ -9,7 +10,25 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
  * steps around the memory instead of rallying or engaging through it.
  * Visible Templar are fought, not fled.
  */
-object AvoidDarkTemplar {
+object AvoidDarkTemplar extends BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
+    ! unit.flying && unit.unitClass.isWarrior
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    ! unit.flying && unit.unitClass.isWarrior &&
+      AvoidUnseenKillers.nearestKillerSeen(unit, Protoss.DarkTemplar(_)).exists(killer =>
+        if (killer.visible)
+          answersDetected(unit.unitClass.isWorker, Protoss.Zealot(unit), unit.totalHealth, unit.cooldownLeft) &&
+            unit.tileDistanceEdge(killer) < (if (Protoss.Dragoon(unit)) avoidTilesDragoon(killer.showingBackTo(unit), unit.woundPercentBonus(0.0, 1.5)) else avoidTiles)
+        else if (Protoss.Dragoon(unit))
+          unit.tileDistanceEdge(killer) < avoidTilesDragoon(killer.showingBackTo(unit), unit.woundPercentBonus(0.0, 1.5))
+        else
+          unit.tileDistanceEdge(killer) < avoidTilesFor(unit.unitClass.isWorker))
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /** The blade kills at melee; the dodge starts one step outside that. */
   val avoidTiles: Double = 4.0

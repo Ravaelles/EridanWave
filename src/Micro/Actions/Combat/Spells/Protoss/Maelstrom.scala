@@ -9,6 +9,7 @@ import Utilities.?
 
 object Maelstrom extends TargetedSpell {
   
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.DarkArchon(unit)
   override protected def casterClass      : UnitClass = Protoss.DarkArchon
   override protected def tech             : Tech      = Protoss.Maelstrom
   override protected def aoe              : Boolean   = true

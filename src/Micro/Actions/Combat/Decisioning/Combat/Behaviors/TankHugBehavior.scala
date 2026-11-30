@@ -12,7 +12,14 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * chain (hugging replaces yielding), after the push/assemble/scavenge
  * owners. Returns true when it moved or shot the tank.
  */
-object TankHugBehavior {
+object TankHugBehavior extends Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
+    ! unit.flying && unit.unitClass.isWarrior && unit.canMove
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    unit.agent.shouldFight && ! unit.flying && unit.unitClass.isWarrior && unit.canMove
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   def run(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     if ( ! unit.agent.shouldFight) return false

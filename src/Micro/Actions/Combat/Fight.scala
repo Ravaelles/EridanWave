@@ -27,6 +27,11 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 object Fight extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = (unit.canAttack || unit.canMove) && ! unit.unitClass.isDetector
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    (unit.canAttack || unit.canMove) && ! unit.agent.isScout && ! unit.unitClass.isDetector
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def isContainer: Boolean = true
 
   // Detectors cannot shoot: BeDetector drives them instead of a combat chain.

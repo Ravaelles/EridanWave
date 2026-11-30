@@ -19,7 +19,14 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
  * verdict beside the kernels that define it; this object only moves.
  * Returns true when it moved or held the unit.
  */
-object KiteAwayBehavior extends PerGame {
+object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
+    unit.canMove && (! unit.unitClass.melee || unit.isAny(Protoss.Zealot, Protoss.Archon))
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    unit.canMove && (! unit.unitClass.melee || unit.isAny(Protoss.Zealot, Protoss.Archon))
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /** Kill-switch for the whole kite behavior (kept for experiments;
     * normal play leaves it on). Pre-gates below (banked stock, yolo,

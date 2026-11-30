@@ -15,7 +15,12 @@ import ProxyBwapi.UnitInfo.UnitInfo
  * runs short; chases while closing; attacks the moment the order lands.
  * Returns true always; it positions rather than decides.
  */
-object SuperkiteBehavior {
+object SuperkiteBehavior extends Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   def run(unit: FriendlyUnitInfo, situation: CombatSituation): Boolean = {
     situation.target.foreach(t => cycle(unit, t))

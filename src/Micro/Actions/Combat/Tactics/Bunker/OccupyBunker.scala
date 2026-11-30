@@ -10,6 +10,14 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 object OccupyBunker extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = EmergencyBunk.classAllowedToBunk(unit) && unit.transport.isEmpty
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Terran)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = (
+    With.self.isTerran
+    && EmergencyBunk.classAllowedToBunk(unit)
+    && unit.transport.isEmpty
+    && unit.matchups.threatsInRange.isEmpty)
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def isContainer: Boolean = true
   
   override def allowed(unit: FriendlyUnitInfo): Boolean = (

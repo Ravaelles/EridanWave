@@ -3,6 +3,7 @@ package Micro.Actions.Combat.Maneuvering
 import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Points.Pixel
+import Micro.Actions.BehaviorContract
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -17,7 +18,20 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * Boarding claims run first in BeReaver: an escaping hull boards the
  * ride instead of walking, loaded hulls are safe by construction.
  */
-object ReaverTankKeepOff {
+object ReaverTankKeepOff extends BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
+    Protoss.Reaver(unit) && unit.canMove
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    Protoss.Reaver(unit) && unit.canMove && Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && ArtilleryKeepOff.isArtillery(e)))(
+      _.pixelDistanceEdge(unit)).exists(tank =>
+        shouldYield(unit.pixelDistanceEdge(tank) * Maff.inv32))
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /**
    * Never closer than this to a sieged tank, in tiles: range plus margin.

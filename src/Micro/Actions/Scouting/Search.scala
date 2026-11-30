@@ -25,6 +25,11 @@ object SearchWhenBored extends AbstractSearch {
 
 abstract class AbstractSearch extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.canMove
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    With.geography.enemyBases.nonEmpty || unit.squadIntent.toScoutTiles.nonEmpty
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   override def isContainer: Boolean = true
 

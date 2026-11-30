@@ -9,6 +9,11 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
 object Cloak extends Action with Spell {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = CloakPolicy.hullFor(unit).isDefined
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Terran)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    CloakPolicy.hullFor(unit).exists(h => h.cloak(unit) || h.uncloak(unit))
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   // Cloak orders never report under their own name (like the four actions
   // they replace): the cast itself is the leaf, Cast is the container.

@@ -13,7 +13,12 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * Runs below the siege keep-off (shells still outrank a hot gun) and
  * above the retreat plans.
  */
-object DragoonStandBehavior {
+object DragoonStandBehavior extends Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Dragoon(unit)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = Protoss.Dragoon(unit)
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   def run(unit: FriendlyUnitInfo, situation: CombatSituation): Boolean = {
     if ( ! Protoss.Dragoon(unit)) return false

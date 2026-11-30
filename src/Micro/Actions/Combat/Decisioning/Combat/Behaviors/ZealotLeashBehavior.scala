@@ -18,7 +18,12 @@ import Utilities.Latch
  * scouting, suicides and yolo pushes keep their explicit orders, and
  * with no Dragoons mustered there is nothing to leash to.
  */
-object ZealotLeashBehavior {
+object ZealotLeashBehavior extends Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Zealot(unit)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = Protoss.Zealot(unit)
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /**
    * Leash latch (auto-registered, reset per game): the slot leg and the

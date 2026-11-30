@@ -3,6 +3,7 @@ package Micro.Actions.Combat.Maneuvering
 import Lifecycle.With
 import Mathematics.{Maff, WoundMargin}
 import Mathematics.Points.Pixel
+import Micro.Actions.BehaviorContract
 import Micro.Agency.Commander
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
@@ -16,7 +17,17 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * thirteen off a Turret could never answer it); transports keep the
  * Shuttle discipline (a second movement owner flaps the ride).
  */
-object AirStaticStandoff {
+object AirStaticStandoff extends BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
+    unit.flying && ! unit.unitClass.isBuilding && ! unit.canAttackGround
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    unit.flying && ! unit.unitClass.isBuilding && ! unit.canAttackGround
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /** Keep-off of a fresh hull, in tiles: outside every static gun's reach. */
   val baseKeepOffTiles: Double = 8.0

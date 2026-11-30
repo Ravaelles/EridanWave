@@ -3,8 +3,11 @@ package Micro.Actions
 import Debugging.ToString
 import Lifecycle.With
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Utilities.Latch
 
-abstract class Action {
+import scala.collection.mutable
+
+abstract class Action extends BehaviorContract {
 
   val name: String = ToString(this)
 
@@ -29,7 +32,7 @@ abstract class Action {
    * a gate does not belong in the chain. Game and map reads stay in
    * allowed and perform.
    */
-  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean
 
   /**
    * Verdict contract (owner order): every unit-controlling action states
@@ -48,6 +51,9 @@ abstract class Action {
    */
   def isContainer: Boolean = false
 
+  /** Per-action contract latch: enter to start, exit to release. */
+  private val contractLatches = mutable.HashMap[String, Latch]()
+
   final def apply(unit: FriendlyUnitInfo): Boolean = {
     act(unit, giveCredit = ! isContainer)
   }
@@ -58,15 +64,18 @@ abstract class Action {
 
   final def act(unit: FriendlyUnitInfo, giveCredit: Boolean): Boolean = {
     With.agents.timeAction(name) {
-      if (( ! requiresReadiness || unit.ready) && appliesToUnit(unit) && unitSubset.contains(unit.unitClass) && allowed(unit)) {
-        val previousCredit = unit.agent.lastAction
-        val verdict = perform(unit)
-        if (giveCredit && verdict.claimed) unit.agent.act(name)
-        if (With.configuration.debugging && ! isContainer && verdict.claimed) {
-          unit.agent.actions += name
-        }
-        if (unit.ready) {
-          previousCredit.foreach(unit.agent.act)
+      if (( ! requiresReadiness || unit.ready) && appliesToUnit(unit) && appliesToRaces.contains(unit.unitClass.race) && unitSubset.contains(unit.unitClass) && allowed(unit)) {
+        val latch = contractLatches.getOrElseUpdate(name, new Latch)
+        if (latch(unit.id, enterCondition(unit), exitCondition(unit))) {
+          val previousCredit = unit.agent.lastAction
+          val verdict = perform(unit)
+          if (giveCredit && verdict.claimed) unit.agent.act(name)
+          if (With.configuration.debugging && ! isContainer && verdict.claimed) {
+            unit.agent.actions += name
+          }
+          if (unit.ready) {
+            previousCredit.foreach(unit.agent.act)
+          }
         }
       }
     }

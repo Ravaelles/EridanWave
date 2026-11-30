@@ -3,6 +3,7 @@ package Micro.Actions.Combat.Spells.Protoss
 import Lifecycle.With
 import Mathematics.Points.Pixel
 import Micro.Agency.Commander
+import Micro.Actions.BehaviorContract
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
@@ -15,7 +16,12 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * before the valued storm path, which would hold a dying caster's fire
  * for a pack that never comes.
  */
-object SuicidePsionic {
+object SuicidePsionic extends BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.HighTemplar(unit)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = Protoss.HighTemplar(unit)
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /** Suicide needs a full storm: the same floor that holds all fire. */
   val suicideEnergy: Int = PsionicStorm.packFloorEnergy

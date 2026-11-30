@@ -59,6 +59,10 @@ private[Decisioning] object TechniquePipeline {
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
       unit.canMove
 
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(AvoidStorm.act(unit))
   }
@@ -73,6 +77,10 @@ private[Decisioning] object TechniquePipeline {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
       ! unit.flying && unit.unitClass.isWarrior
+
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(AvoidDarkTemplar.act(unit) || AvoidLurkers.act(unit))
@@ -94,6 +102,10 @@ private[Decisioning] object TechniquePipeline {
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
       ! unit.flying && unit.canMove && ! Protoss.Reaver(unit)
 
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(HandleEnemyCombatBuildings.run(unit, combat, advance))
   }
@@ -102,6 +114,10 @@ private[Decisioning] object TechniquePipeline {
   object WalkStage extends BehaviorStage("Walk", DispatchBand.Medium, UnitIntentionReason.March) {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.canMove
+
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
       // A latched mop-up owns the march gait: while the committed memory
@@ -139,6 +155,10 @@ private[Decisioning] object TechniquePipeline {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = ! unit.canMove
 
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(combat.technique == Aim && AimBehavior.run(unit, combat))
   }
@@ -146,6 +166,10 @@ private[Decisioning] object TechniquePipeline {
   object DodgeStage extends BehaviorStage("Dodge", DispatchBand.Medium, UnitIntentionReason.Dodge) {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.canMove && ! unit.loaded
+
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(combat.technique == Dodge && combat.maneuvers.dodge())
@@ -162,6 +186,10 @@ private[Decisioning] object TechniquePipeline {
     // The verdict owns the retreat, never the technique - a unit that
     // is not leaving keeps its duel below.
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(leavesWithGun(combat) && PotshotBehavior.run(unit, combat))
@@ -184,6 +212,10 @@ private[Decisioning] object TechniquePipeline {
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
       ! unit.flying && unit.unitClass.isWarrior
 
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(AlwaysAttackInRange.run(unit, combat.shouldRetreat, advance))
   }
@@ -201,6 +233,10 @@ private[Decisioning] object TechniquePipeline {
       ! unit.flying && unit.unitClass.isWarrior && unit.unitClass.attacksGround &&
         ! Protoss.Reaver(unit) && ! Protoss.DarkTemplar(unit)
 
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(DarkTemplarHuntBehavior.run(unit))
   }
@@ -213,6 +249,10 @@ private[Decisioning] object TechniquePipeline {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Dragoon(unit)
 
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(advance && DragoonStandBehavior.run(unit, combat))
   }
@@ -224,6 +264,10 @@ private[Decisioning] object TechniquePipeline {
   object DragoonCarrierStage extends BehaviorStage("DragoonCarrier", DispatchBand.Medium, UnitIntentionReason.Duel) {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Dragoon(unit)
+
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(advance && DragoonCarrierBehavior.run(unit, combat))
@@ -239,6 +283,10 @@ private[Decisioning] object TechniquePipeline {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Dragoon(unit)
 
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(advance && DragoonMineDefuseBehavior.run(unit))
   }
@@ -253,6 +301,10 @@ private[Decisioning] object TechniquePipeline {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
 
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(unit.squad.exists(_.coversRetreat(unit.id)) && (AlwaysAttackInRange.run(unit, willRetreat = true, advance = false) || ContainFireBehavior.run(unit)))
   }
@@ -261,6 +313,10 @@ private[Decisioning] object TechniquePipeline {
   object RetreatStage extends BehaviorStage("Retreat", DispatchBand.High, UnitIntentionReason.Survival) {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.canMove
+
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(combat.shouldRetreat && Retreat(unit))
@@ -275,6 +331,10 @@ private[Decisioning] object TechniquePipeline {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
       unit.canMove && (unit.is(Zerg.Zergling) || unit.unitClass.melee)
+
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       // An outlier never brawls alone (owner order): far ahead fighting
@@ -291,6 +351,10 @@ private[Decisioning] object TechniquePipeline {
   object AbuseStage extends BehaviorStage("Abuse", DispatchBand.Medium, UnitIntentionReason.Duel) {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.unitClass.abuseAllowed
+
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(combat.technique == Abuse && advance && {
@@ -321,6 +385,10 @@ private[Decisioning] object TechniquePipeline {
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
       unit.isAny(Terran.Wraith, Zerg.Mutalisk)
 
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
       UnitControl.claimedIf(combat.technique == SuperKite && advance && SuperkiteBehavior.run(unit, combat))
   }
@@ -347,6 +415,13 @@ private[Decisioning] object TechniquePipeline {
 
 final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  // Context holder, not a behavior: every agent owns one, the combat
+  // pipeline reads through it. The contract still applies (no skips),
+  // so kinds/races/entry read universally true.
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   var restrained            : Boolean = false
   var restrainedFrames      : Double  = 0.0

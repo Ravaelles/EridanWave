@@ -10,6 +10,12 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 object ReloadScarabs extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.is(Protoss.Reaver)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    unit.is(Protoss.Reaver) &&
+      With.self.minerals >= Protoss.Scarab.mineralPrice
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def isContainer: Boolean = true
   
   val maxScarabCount = 5

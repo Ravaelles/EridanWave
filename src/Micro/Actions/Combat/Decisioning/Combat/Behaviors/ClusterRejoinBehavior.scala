@@ -16,7 +16,14 @@ import Utilities.?
  * from its cluster's centroid. Warriors only; the explicit orders, the
  * battle state and the contact exemptions gate below.
  */
-object ClusterRejoinBehavior {
+object ClusterRejoinBehavior extends Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
+    Micro.Actions.UnitSubsets.LineArmy.contains(unit.unitClass) && ! unit.loaded
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    Micro.Actions.UnitSubsets.LineArmy.contains(unit.unitClass) && ! unit.loaded
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /**
    * Operate latch (auto-registered, reset per game): the chase and the

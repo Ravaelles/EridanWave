@@ -20,7 +20,16 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * start tile instead of a main that does not exist; the anchor never
  * moves either way. Returns true when it hunts.
  */
-object DarkTemplarHuntBehavior extends PerGame {
+object DarkTemplarHuntBehavior extends PerGame with Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
+    ! unit.flying && unit.unitClass.isWarrior && unit.unitClass.attacksGround &&
+      ! Protoss.Reaver(unit) && ! Protoss.DarkTemplar(unit)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    ! unit.flying && unit.unitClass.isWarrior && unit.unitClass.attacksGround &&
+      ! Protoss.Reaver(unit) && ! Protoss.DarkTemplar(unit)
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /** Latched mark by hunter: the hunted blade's id. Survives sighting
     * flicker so the pick never flaps between the hunt and an empty

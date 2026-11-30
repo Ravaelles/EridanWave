@@ -26,7 +26,14 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
  * this owns only the nothing-known case the Walk gait used to stand
  * through until the clock ran out.
  */
-object SearchBehavior {
+object SearchBehavior extends Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
+    unit.unitClass.isWarrior && ! Protoss.Reaver(unit) && unit.canMove && ! unit.loaded
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    unit.unitClass.isWarrior && ! Protoss.Reaver(unit) && unit.canMove && ! unit.loaded
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /** Roam sampling stride, in tiles: fixed coarse grid, deterministic.
     * Sight diameter covers the gaps, so the sweep cannot miss a hull

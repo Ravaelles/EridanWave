@@ -12,6 +12,20 @@ import bwapi.Race
 
 object AttackBuilder extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.canAttack
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = {
+    lazy val scaries = scaryThreats(unit)
+    lazy val targets = disruptableBuilders(unit)
+    (unit.canAttack
+      && unit.squadIntent.canFight
+      && With.scouting.enemyMainFullyScouted
+      && With.enemies.exists(_.raceCurrent == Race.Terran)
+      && targets.nonEmpty
+      && scaries.size < 2
+      && (scaries.isEmpty || (unit.totalHealth > 5 && targets.exists(_.totalHealth < unit.totalHealth))))
+  }
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def isContainer: Boolean = true
 
   override def allowed(unit: FriendlyUnitInfo): Boolean = {

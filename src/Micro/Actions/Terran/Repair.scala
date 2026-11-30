@@ -8,6 +8,11 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 object Repair extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Terran.SCV(unit)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Terran)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    Terran.SCV(unit) && unit.squadIntent.toHeal.exists(t => t.hitPoints < t.unitClass.maxTotalHealth)
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def isContainer: Boolean = true
   
   override def allowed(unit: FriendlyUnitInfo): Boolean = Terran.SCV(unit) && unit.squadIntent.toHeal.exists(t => t.hitPoints < t.unitClass.maxTotalHealth)

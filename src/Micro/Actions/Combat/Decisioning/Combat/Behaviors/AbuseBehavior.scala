@@ -12,7 +12,14 @@ import Utilities.UnitFilters.IsWarrior
  * on them, then chase at the ideal forward distance. Returns true always;
  * it positions rather than decides.
  */
-object AbuseBehavior {
+object AbuseBehavior extends Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
+    unit.unitClass.isWarrior && unit.canMove
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    unit.unitClass.isWarrior && unit.canMove
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   def run(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     // Loaded guns shoot first (owner order): a loaded hittable gun never

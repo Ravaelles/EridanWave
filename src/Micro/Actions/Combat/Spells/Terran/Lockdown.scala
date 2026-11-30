@@ -9,6 +9,7 @@ import ProxyBwapi.UnitInfo._
 object Lockdown extends TargetedSpell {
 
   /** Lockdown: freeze the most valuable mechanical threat at Ghost range; same reach pricing as Yamato, only the target filter differs. */
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Terran.Ghost(unit)
   override protected def casterClass    : UnitClass = Terran.Ghost
   override protected def tech           : Tech      = Terran.Lockdown
   override protected def aoe            : Boolean   = false

@@ -19,7 +19,12 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
  * below, same order): blades that ARE the army and local overmatch
  * fight; attacking blades keep their duel like on the leash.
  */
-object ZealotsBehindGoonsBehavior {
+object ZealotsBehindGoonsBehavior extends Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Zealot(unit)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = Protoss.Zealot(unit)
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /** Hydra armies only: the doctrine answers hydras, everywhere else
     * the old legs own the blades. */

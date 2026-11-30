@@ -20,6 +20,11 @@ import Utilities.UnitFilters.{IsBuilding, IsWarrior, IsWorker}
 
 object Tickle extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = IsWorker(unit)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    IsWorker(unit)
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   override def allowed(tickler: FriendlyUnitInfo): Boolean = IsWorker(tickler)
 

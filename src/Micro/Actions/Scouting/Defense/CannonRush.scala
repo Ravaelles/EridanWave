@@ -15,6 +15,11 @@ import Utilities.Time.Seconds
 
 object CannonRush extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    With.blackboard.cannonRushBase().nonEmpty
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def isContainer: Boolean = true
 
   override def allowed(unit: FriendlyUnitInfo): Boolean = With.blackboard.cannonRushBase().nonEmpty

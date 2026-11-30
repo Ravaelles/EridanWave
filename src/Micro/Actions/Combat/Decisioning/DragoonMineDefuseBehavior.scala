@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Decisioning
 
 import Mathematics.Maff
+import Micro.Actions.BehaviorContract
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
@@ -10,7 +11,12 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * no enemy warrior can answer inside twelve tiles. Under guns the duel
  * owns the frame; defusing there trades the hull for the mine.
  */
-object DragoonMineDefuseBehavior {
+object DragoonMineDefuseBehavior extends BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Dragoon(unit)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = Protoss.Dragoon(unit)
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   def run(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Dragoon(unit)) return false

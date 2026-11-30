@@ -20,6 +20,10 @@ object BeFlier extends Action {
     * them here too would give a Shuttle two movement owners in one frame. */
   override def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
     unit.airborne && unit.canMove && ! unit.unitClass.isBuilding && ! unit.isTransport
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    unit.airborne && unit.canMove && ! unit.unitClass.isBuilding && ! unit.isTransport
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   override def allowed(unit: FriendlyUnitInfo): Boolean = unit.airborne && unit.canMove && ! unit.unitClass.isBuilding && ! unit.isTransport
 

@@ -10,6 +10,16 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 object Harass4PoolWorkers extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    unit.agent.isScout &&
+      unit.totalHealth > 5 &&
+      With.enemies.exists(_.isZerg) &&
+      With.fingerprints.fourPool() &&
+      ! unit.matchups.threats.exists(t => Zerg.Zergling(t) && t.pixelsToGetInRange(unit) < 320) &&
+      unit.matchups.threats.count(t => Zerg.Drone(t) && t.pixelDistanceEdge(unit) < 48 && t.totalHealth >= unit.totalHealth) < 2
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def isContainer: Boolean = true
 
   override def allowed(unit: FriendlyUnitInfo): Boolean = (

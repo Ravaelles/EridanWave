@@ -10,6 +10,13 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
 object WarmUpInterceptors extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Carrier(unit)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = (
+    unit.interceptors.exists(i => i.complete && i.order == Orders.Nothing)
+    && unit.matchups.targets.isEmpty
+    && unit.pixelDistanceCenter(unit.agent.destinationFinal()) < 32.0 * 5.0)
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def allowed(unit: FriendlyUnitInfo): Boolean = (
     unit.interceptors.exists(i => i.complete && i.order == Orders.Nothing)
     && unit.matchups.targets.isEmpty

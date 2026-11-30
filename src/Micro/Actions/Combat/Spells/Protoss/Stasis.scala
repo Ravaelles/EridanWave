@@ -9,6 +9,7 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
 object Stasis extends TargetedSpell {
   
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Arbiter(unit)
   override protected def casterClass    : UnitClass = Protoss.Arbiter
   override protected def tech           : Tech      = Protoss.Stasis
   override protected def aoe            : Boolean   = true

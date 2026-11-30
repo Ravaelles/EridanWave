@@ -12,6 +12,15 @@ import Utilities.UnitFilters.{IsWarrior, IsWorker}
 
 object BlockConstruction extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = ! unit.flying
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    blockableBuilders(unit).nonEmpty &&
+      unit.squadIntent.canFight &&
+      ! unit.flying &&
+      ! unit.matchups.threats.exists(IsWarrior) &&
+      With.geography.enemyBases.nonEmpty
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def isContainer: Boolean = true
   
   override def allowed(unit: FriendlyUnitInfo): Boolean = (

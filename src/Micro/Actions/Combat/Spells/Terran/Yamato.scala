@@ -9,6 +9,7 @@ import ProxyBwapi.UnitInfo._
 object Yamato extends TargetedSpell {
 
   /** Yamato gun: one high-value victim at Battlecruiser range, priced by reach and entanglement. */
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Terran.Battlecruiser(unit)
   override protected def casterClass    : UnitClass = Terran.Battlecruiser
   override protected def tech           : Tech      = Terran.Yamato
   override protected def aoe            : Boolean   = false

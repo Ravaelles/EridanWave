@@ -11,7 +11,12 @@ import Utilities.Time.Forever
  * opportunistic sniping from safety. Potshots when the order lands, else
  * lurks toward the target while hard-avoiding threat range by attack time.
  */
-object ScavengeBehavior {
+object ScavengeBehavior extends Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   def run(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     if ( ! PotshotBehavior.run(unit, combat)) {

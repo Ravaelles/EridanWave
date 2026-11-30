@@ -14,7 +14,12 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * instead of shuffling. Fires when the weapon is not ready to approach
  * with, or loaded with a hittable target and no retreat to run.
  */
-object CoolingSlideBehavior {
+object CoolingSlideBehavior extends Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = slideEnabled
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /**
    * Kill-switch (owner order, temporarily off): the slide runs every

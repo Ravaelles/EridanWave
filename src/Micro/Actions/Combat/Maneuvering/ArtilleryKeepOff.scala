@@ -3,6 +3,7 @@ package Micro.Actions.Combat.Maneuvering
 import Lifecycle.With
 import Mathematics.{Maff, WoundMargin}
 import Mathematics.Points.Pixel
+import Micro.Actions.BehaviorContract
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Terran
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
@@ -25,7 +26,18 @@ import Utilities.Latch
  * The gun set is one predicate: sieged tanks today, the next long gun
  * tomorrow.
  */
-object ArtilleryKeepOff {
+object ArtilleryKeepOff extends BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
+    ! unit.flying && unit.canMove
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    ! unit.flying && unit.canMove && nearestShell(unit).exists(gun =>
+      shouldYield(unit.pixelDistanceEdge(gun) * Maff.inv32, unit.woundPercent()))
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /** The long guns this rule answers to, one place to grow. */
   def isArtillery(enemy: UnitInfo): Boolean = Terran.SiegeTankSieged(enemy)

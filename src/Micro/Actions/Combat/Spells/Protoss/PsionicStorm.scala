@@ -12,6 +12,7 @@ import Utilities.?
 
 object PsionicStorm extends TargetedSpell {
   
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.HighTemplar(unit)
   override protected def casterClass      : UnitClass = Protoss.HighTemplar
   override protected def tech             : Tech      = Protoss.PsionicStorm
   override protected def aoe              : Boolean   = true

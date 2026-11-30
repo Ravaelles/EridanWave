@@ -10,6 +10,7 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
 object TacticalNuke extends TargetedSpell {
   
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Terran.Ghost(unit)
   override protected def casterClass    : UnitClass = Terran.Ghost
   override protected def tech           : Tech      = Terran.NuclearStrike
   override protected def aoe            : Boolean   = true

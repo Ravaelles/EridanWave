@@ -15,7 +15,12 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * fight - engaging guns keep their picks. Runs below the siege keep-off
  * and beside the Terran stand.
  */
-object DragoonCarrierBehavior {
+object DragoonCarrierBehavior extends Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Dragoon(unit)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = Protoss.Dragoon(unit)
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   def run(unit: FriendlyUnitInfo, situation: CombatSituation): Boolean = {
     if ( ! Protoss.Dragoon(unit)) return false

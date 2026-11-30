@@ -14,7 +14,12 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
  * holds the edge instead of closing under the guns. Steals only the
  * approach, never the retreat - a fleeing Scout still runs for safety.
  */
-object ScoutStaticKeepOff {
+object ScoutStaticKeepOff extends Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Scout(unit)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = Protoss.Scout(unit)
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /** Standoff margin past the static's reach, in tiles. */
   val marginTiles: Double = 1.0

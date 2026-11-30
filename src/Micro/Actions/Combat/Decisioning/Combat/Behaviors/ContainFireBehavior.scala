@@ -9,7 +9,12 @@ import Tactic.Squads.ContainStatus
  * kiting or repositioning past it. Outranks everything below the
  * crucial-air snipe. Returns true when it shot or already holds a shot.
  */
-object ContainFireBehavior {
+object ContainFireBehavior extends Micro.Actions.BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = unit.agent.shouldFight
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   def run(unit: FriendlyUnitInfo): Boolean = {
     if ( ! unit.agent.shouldFight) return false

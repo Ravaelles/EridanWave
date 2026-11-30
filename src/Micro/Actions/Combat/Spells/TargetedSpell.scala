@@ -14,6 +14,11 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
 abstract class TargetedSpell extends Action with Spell {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = casterClass(unit)
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    canCast(unit) && unit.matchups.enemies.nonEmpty && additionalConditions(unit)
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /** Base for single-target and AoE spell casts: walk into range, commit the squadIntent, fire when the spot reconfirms. Subclasses supply only value and thresholds. */
   protected def casterClass       : UnitClass

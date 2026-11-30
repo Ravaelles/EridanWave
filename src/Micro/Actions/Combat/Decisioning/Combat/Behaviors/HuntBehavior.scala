@@ -24,7 +24,7 @@ import Utilities.Time.Minutes
  * conditions, so the advance stays slot-bound and confidence-gated.
  * Reavers keep their pair doctrine (BeReaver owns their movement).
  */
-object HuntBehavior {
+object HuntBehavior extends Micro.Actions.BehaviorContract {
 
   /** Sight margin past which an invisible target is a ghost, not a contact. */
   val sightMarginPixels: Double = 32.0
@@ -39,6 +39,9 @@ object HuntBehavior {
    */
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
     unit.unitClass.isWarrior && ! Protoss.Reaver(unit) && unit.canMove && ! unit.loaded
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   def run(unit: FriendlyUnitInfo): Boolean = {
     val target = unit.agent.toAttack

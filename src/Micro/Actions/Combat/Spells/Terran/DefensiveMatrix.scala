@@ -9,6 +9,7 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
 object DefensiveMatrix extends TargetedSpell {
   
+  override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Terran.ScienceVessel(unit)
   override protected def casterClass    : UnitClass = Terran.ScienceVessel
   override protected def tech           : Tech      = Terran.DefensiveMatrix
   override protected def aoe            : Boolean   = false
