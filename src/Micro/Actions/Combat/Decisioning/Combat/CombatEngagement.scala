@@ -10,6 +10,7 @@ import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Formation.{FormationHold, OverwhelminglyStronger}
 import Micro.Actions.Combat.Decisioning.DuelOrder
+import Micro.Actions.Combat.Decisioning.EngageAdvance
 import Micro.Actions.Combat.Decisioning.Techniques._
 import Micro.Actions.UnitControl
 import Micro.Actions.Combat.Decisioning.Kiting.{DuelScope, FacingAway, KiteEngine, KiteProfiles}
@@ -108,8 +109,11 @@ private[Decisioning] object EngagePipeline {
         // - same feet as the terminal below, so the gait never splits
         // the frame against it. Templars never rally: the escort owns
         // their feet outright (march side), so the duel stands down
-        // instead of yo-yoing home against it.
-        if ( ! Protoss.HighTemplar(unit) && Tactic.Squads.MarchOrders.outlierStandsDown(unit)) {
+        // instead of yo-yoing home against it. A held withdraw never
+        // rallies either: the bus latched the feet to the retreat, so
+        // the march home owns the frame (Zeal_v_Zeal--2 f249-275 flap).
+        if ( ! Protoss.HighTemplar(unit) && Tactic.Squads.MarchOrders.outlierStandsDown(unit) &&
+          ! EngageAdvance.outlierRallyStandsDown(MotionVerdict.held(unit.id, With.frame))) {
           unit.agent.act("RallyingToPack")
           val home = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
           if (unit.pixelDistanceCenter(home) > 3 * 32) {

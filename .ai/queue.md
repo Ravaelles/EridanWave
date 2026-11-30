@@ -66,6 +66,8 @@ Details live in `details/` - the queue keeps one line per item.
 - DIAGNOZA Drag_v_Hydra 0-2 (D4820 13/2, D4820 14/1): timeout przy przewadze killowej, flap 170-210x/hull, waste niski (59f/303f). Podejrzenie: duel atakuje ghosta / hydry kite'uja w nieskonczonosc poza zasiegiem, brak domkniecia (mop-up pack-hole wariant ranged?). Sprawdzic: ogon gry (ostatnie 500 klatek, dystans do najblizszego wroga) + czy Search/Close przejmuje po wyczerpaniu celow. Bez repro nie ruszac.
 - DIAGNOZA ZealDrag_v_Zeal 0-2 (D4820 11/8, 11/1, Drag97 stuck 332f/365f): jeden dragoon zakleszczony 332f przy niskim flap (42x). Podejrzenie: klin terenowy / dress-slot, nie flap. Sprawdzic: pozycje Drag97 (PROBE Move) + czy to ten sam pocket co Large-fleer (12,4x). Bez pozycji nie ruszac.
 
+- FIX Zeal_v_Zeal wipe (Retreat/AdvanceGate flap) 2026-12-01: g2 (2/16) vs g1 (10/16) roznia sie TYLKO momentem armijnego odwrotu - g2 held=Withdraw na calej armii od f250 (przy ~50/50), g1 dopiero od f500. W oknie f249-275 kadluby z werdyktem Committed-fight flapuja Retreat/RetreatSimple(Committed)/AdvanceGate/RallyingToPack (DEATHWATCH f249-f271, f337-347). Kernel EngageAdvance.outlierRallyStandsDown(held): rally staje na held=Withdraw (march home wladnie ramka), drill/duel/march bez zmian + suite (4/4). Wpiete w AdvanceGateStage.execute (CombatEngagement). Base 1626 green. StarEngine nie ruszone (harness nie czyta CombatEngagement - brak importow). DO ZROBIENIA: jar + UMS A/B Zeal_v_Zeal x2 (baseline 0-2: D10/16 + D2/16) - oczekiwane: flap zniknal, odwrot decyzyjny; W-L moze zostac (doktryna).
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).

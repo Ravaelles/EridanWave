@@ -23,4 +23,11 @@ class EngageAdvanceSuite extends AnyFunSuite {
     assert( ! EngageAdvance.posturelessAdvance(MotionVerdict.Advance, fightConsensus = false, marchHome = false))
     assert( ! EngageAdvance.posturelessAdvance(MotionVerdict.Advance, fightConsensus = true, marchHome = true))
   }
+
+  test("the outlier rally stands down on a held withdraw, never on drill or duel holds") {
+    assert(EngageAdvance.outlierRallyStandsDown(MotionVerdict.Withdraw))
+    assert( ! EngageAdvance.outlierRallyStandsDown(MotionVerdict.Duel))
+    assert( ! EngageAdvance.outlierRallyStandsDown(MotionVerdict.Dress))
+    assert( ! EngageAdvance.outlierRallyStandsDown(MotionVerdict.Advance))
+  }
 }
