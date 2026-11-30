@@ -50,7 +50,7 @@ Details live in `details/` - the queue keeps one line per item.
 - DuelStarvation tripwire 2026-12-01 (3 ladder games: 2000-4000f per hull, Crona dragoons, HaoPan zealots+dragoon): symptom of the flaps above (unready from constant re-orders), not its own bug. Re-run the tripwire after the flap fixes land; if it persists with no flap, dig at the sleeper.
 - Ladder loss shapes 2026-12-01: BetaStar 16/101, Crona 76/197, HaoPan 71/327 - mechanisms fire (ledgers quiet, low-only errors), strategy gap, not refactor. Owner scope.
 
-- Etap 3 wall-e ranking (COMBAT_REFACTOR_2 sekcja 7): wall-e nadpisuja ladder zamiast kandydowac. Potrzebna gra ze sciana (ladder PvT depot lub PvP wall-in) + UMS Sunkens A/B. Bez gry nie ruszac.
+- Etap 3 wall-e ranking (spec byl w skasowanym COMBAT_REFACTOR_2.md sekcja 7, git history): wall-e nadpisuja ladder zamiast kandydowac. Potrzebna gra ze sciana (ladder PvT depot lub PvP wall-in) + UMS Sunkens A/B. Bez gry nie ruszac.
 - Ladder: BeRushing vote merge + Cast + SuicideMission + templar push (walidacja): kod gotowy, potrzebne ksztalty (opening rush PvP, caster z/bez energii, kula we wrogim mainie, HT 120+ z przodu). Tylko walidacja, bez zmian kodu bez gry.
 
 - UMS basic-matrix 2026-12-01 (owner: wygrywamy kazda kombinacje Zealot/Dragoon vs Ling/Hydra/Zealot/Dragoon): matryca map (Zeal: 5Zeal_v_Lings, 3Zeal_v_3Zeal, +vsDrag +vsHydra do znalezienia; Drag: Drag_v_Lings, Drag_v_Hydra, 3Drag_v_3Drag, 1Drag_v_1Zeal; ZealDrag: vs_Lings, vs_LingsHydra, vs_ZealDrag; special: 1DragWounded_v_1Zeal, Drag&Zeal_v_Sunkens). Status ponizej, aktualizowac po batchach. Wygrana = W; porazka z mechanizmem = diagnozowac; porazka na HP = wariancja/doctrine (nie ruszać).
@@ -91,6 +91,8 @@ A/B Goon_v_DT (jar synced): 1-1 (D2 f1223 + V4 f1553) vs baseline 1-1 (V4 + D0-5
   (B) CLOSURE-MISS (probe game, D3/1): wszystkie 3 mobile martwe ~f623, Nexus#1 NIGDY nie widziany (0 sightings - jedyny 'Nexus' w logu to profiler), 2600f Search/Walk, DEFEAT f3203. Zwycistwo WYMAGA Nexusa (pattern 5 gier: 4 kille z Nexusem = WIN, <=3 bez = LOSS; g1 bral Nexusa od f425 incumbent). Observer babysituje (626+2247 aktow, 18x8f BeDetector<->AdvanceGate dither - kosmetyka, detekcja trzymana, DT widzialne cala gre) zamiast scoutowac.
   NASTEPNY KROK (A): rozstrzygnac przyczyne flapu - (i) mustHideFromTemplar cooldown-gate, (ii) detection-flicker na granicy zasiegu obs, (iii) Target.choose nadpisuje hunt-pick (docstring DarkTemplarHunt mowi 'before Target.choose' - sprawdzic kolejnosc!). Kandydat-fix zalezny od wyniku: latch marki 48f (jak freshTemplarMemory) albo hunt nie rusza engaged-pick. BEZ KODU dopoki test nie rozstrzygnie - reg 4.
   NASTEPNY KROK (B): decyzja wlasciciela - to kuzyn PARKED stalled-duel fetch + mop-up watch. Opcje: unpark fetch, scout obs w UMS-endgame, Search-to-buildings. Bez gry probe z behavior.txt nie ruszac.
+
+- Sunkens wipe tripwire 2026-12-01 (Drag&Zeal_v_Sunkens 0-kill wipe f~600 w 3/4 gier na nowym kodzie vs 0/6 przed): kod wallScan diff-verified filter-identyczny + grind 12-kill f4820 na TYM SAMYM jarze, wiec traktowane jako wariancja mapy, NIE revert. Ogladac przy kazdym batchu Sunkens: jesli wipe-rate utrzyma sie >50% przez kolejne 6 gier, bisekcja przez stash (2 gry). Ksztalt wipe: flap FormationPending/Attack od f57, smierci ~f250-380.
 
 ## Needs a live game (code green, jar includes it)
 

@@ -1,6 +1,8 @@
 package Tactic.Squads.Decisions
 
 import Lifecycle.With
+import Mathematics.Maff
+import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.Latch
 
 /**
@@ -188,6 +190,31 @@ object MarchDress {
 
   def shouldPushPastStatics(distTiles: Double): Boolean =
     distTiles <= staticPushTiles
+
+  /**
+   * Wall scan (thin game read, no suite - like KiteSituation.read): the
+   * nearest live enemy building plus the local warrior skim in the push
+   * window, one implementation for every wall leg (AdjustLine fallback,
+   * behind-goons hold, standoff hold, dress veto). Same filters the legs
+   * already ran separately, so behavior is identical by construction -
+   * the UMS wall batch (not a suite) proves the texture holds. Legs keep
+   * their question (push, hold, veto, dress); this only draws the shared
+   * numbers, so the duel, the formation and the march never disagree
+   * about who stands where at the wall. The skim universe stays per-leg
+   * (pack-local odds stay pack-local); the building scan is global.
+   */
+  def nearestEnemyBuildingTiles(unit: FriendlyUnitInfo): Double =
+    Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && e.unitClass.isBuilding))(
+      unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+
+  def localSkim(unit: FriendlyUnitInfo, allies: Iterable[UnitInfo]): (Double, Double) = {
+    val us = allies.view.filter(o => o.alive && o.unitClass.isWarrior &&
+      unit.pixelDistanceEdge(o) <= pushLocalTiles * 32.0).map(_.subjectiveValue).sum
+    val foe = With.units.enemy.view.filter(e => e.alive && e.unitClass.isWarrior &&
+      unit.pixelDistanceEdge(e) <= pushLocalTiles * 32.0).map(_.subjectiveValue).sum
+    (us, foe)
+  }
 
   /** Push bar, in score: even odds push through statics instead of
     * dressing for them - a stronger pack fights, a weaker one still

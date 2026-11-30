@@ -176,9 +176,10 @@ through the FightFlow table above:
   DragoonPackStand, DragoonFallback, DragoonPvpRetreat,
   DragoonCarrierHunt, ZealotFallback, ReaverBrave, HomeStand,
   ProxyDefense): explicit commitments bypassing the sim.
-- Verdict: NO single owner yet (rule 11 open item - single RetreatVote
-  merges RetreatVerdict bus, ClusterPosture, ReengageLatch, NoRetreat,
-  technique ladder, march legs). Blocked on ladder games; do not touch.
+- Verdict: single owner per question (rule 11) - RetreatVote merges to a
+  single bus: FOLDED 2026-12-01 (BetaStar PvP ladder evidence: no
+  sustained split; the bus owns the vote, legs/latches stay, ledgers
+  stay as tripwires). No merge without a game showing the split.
 
 ## F. Retreat and march (feet owners - one verdict per question)
 
@@ -329,9 +330,7 @@ What the old shape was (why the split, for the record):
 ## Order of attack (one at a time, mark DONE, next)
 
 1. KiteAway decision split: DONE (above).
-2. Retreat vote: PROBED (RetreatSplit ledger armed, 7-test suite green;
-   the merge waits for a ladder game showing a sustained non-verdict
-   split - 15 UMS games read none, Flee is verdict-owned or scattered).
+2. Retreat vote: FOLDED 2026-12-01, ladder-proven (BetaStar PvP full game: RetreatSplit none sustained, same as 15 UMS - Flee is verdict-owned or scattered; latch/permission legs stay, the bus owns the vote, ledgers stay as tripwires; no merge without a game showing a sustained non-verdict split - same disposition as the advance split below).
 3. Technique-vs-duel advance: FOLDED (AdvanceSplit measured it benign -
    scattered duel-without-tech only, never 12 consecutive; both advances
    stay as stage inputs, the order hint selects the walk start instead
@@ -342,4 +341,5 @@ What the old shape was (why the split, for the record):
    post-switch flat-or-better with quiet ledgers).
 5. Next: per-order form kernels only where a shadow pair sustains one
    (Fight forms, Engage permission stays outerGate, Move stays
-   feet-owned) - no kernel without a pair.
+   feet-owned) - no kernel without a pair. CLOSED 2026-12-01: no pair
+   has sustained one (UMS + ladder ledgers quiet) - do not build ceremony.

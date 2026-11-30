@@ -54,17 +54,14 @@ object ZealotsBehindGoonsBehavior {
 
     // Exceptions, cheapest first: blades that are the army, then the
     // local odds. Both fight; everything else holds behind the guns.
+    // Pack-local skim in the shared window (packRadiusTiles == pushLocalTiles,
+    // pinned equal): the pack's own odds, not the map's.
     val warriors = squad.units.count(u => u.alive && u.unitClass.isWarrior)
     val blades = squad.units.count(u => u.alive && Protoss.Zealot(u))
     if (ZealotsBehindGoons.bladeMajority(blades, warriors)) return false
 
-    val usSkim = squad.units.view.filter(u =>
-      u.alive && u.unitClass.isWarrior &&
-        unit.pixelDistanceEdge(u) <= ZealotsBehindGoons.packRadiusTiles * 32.0).map(_.subjectiveValue).sum
-    val foeSkim = With.units.enemy.view.filter(e =>
-      e.alive && e.unitClass.isWarrior &&
-        unit.pixelDistanceEdge(e) <= ZealotsBehindGoons.packRadiusTiles * 32.0).map(_.subjectiveValue).sum
-    if (ZealotsBehindGoons.outmatches(usSkim, foeSkim)) return false
+    val (wallUs, wallFoe) = Tactic.Squads.Decisions.MarchDress.localSkim(unit, squad.units)
+    if (ZealotsBehindGoons.outmatches(wallUs, wallFoe)) return false
 
     // Static push (owner order): inside ten tiles of enemy buildings with
     // local advantage the blades fight instead of holding behind the guns
@@ -72,10 +69,10 @@ object ZealotsBehindGoonsBehavior {
     // Same decider as the AdjustLine fallback above, so the two legs never
     // disagree at the wall. Weaker bar than the open-field overmatch: even
     // odds push at the wall, the double needs open ground.
+    // Scan is the shared wallScan: same filters the leg ran inline.
     if (Tactic.Squads.Decisions.MarchDress.shouldPushThrough(
-      Maff.minBy(With.units.enemy.view.filter(e => e.alive && e.likelyStillThere && e.unitClass.isBuilding))(
-        unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity),
-      usSkim, foeSkim)) return false
+      Tactic.Squads.Decisions.MarchDress.nearestEnemyBuildingTiles(unit),
+      wallUs, wallFoe)) return false
 
     // Anchor on the foremost Dragoon; without a detected foe there is
     // no line to hold - fall through instead of posing at ghosts.

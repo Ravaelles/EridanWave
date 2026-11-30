@@ -146,13 +146,12 @@ object ApproachEnemyFormation {
         // breach. One decider for every fallback leg (MarchDress), read
         // here so the duel and the march never disagree at the wall.
         // Local window is the push window, never a second vintage.
+        // Scan is the shared wallScan: same filters the leg ran inline.
+        val (wallUs, wallFoe) =
+          Tactic.Squads.Decisions.MarchDress.localSkim(unit, With.units.ours.view)
         if (Tactic.Squads.Decisions.MarchDress.shouldPushThrough(
-          Maff.minBy(With.units.enemy.view.filter(e => e.alive && e.likelyStillThere && e.unitClass.isBuilding))(
-            unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity),
-          With.units.ours.view.filter(o => o.alive && o.unitClass.isWarrior &&
-            unit.pixelDistanceEdge(o) <= Tactic.Squads.Decisions.MarchDress.pushLocalTiles * 32.0).map(_.subjectiveValue).sum,
-          With.units.enemy.view.filter(e => e.alive && e.unitClass.isWarrior &&
-            unit.pixelDistanceEdge(e) <= Tactic.Squads.Decisions.MarchDress.pushLocalTiles * 32.0).map(_.subjectiveValue).sum)) return None
+          Tactic.Squads.Decisions.MarchDress.nearestEnemyBuildingTiles(unit),
+          wallUs, wallFoe)) return None
 
         val own = unit.pixelDistanceEdge(foe) * Maff.inv32
         if ( ! AdjustLine.inAnchorReach(own)) return None

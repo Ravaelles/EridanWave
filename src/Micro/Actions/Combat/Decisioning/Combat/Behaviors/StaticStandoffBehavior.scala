@@ -83,11 +83,10 @@ object StaticStandoffBehavior {
     // legs, so the hold and the fallback never disagree at the wall.
     // Targets in range still shoot - only the empty hold stands down.
     if (unit.matchups.targetsInRange.isEmpty) {
-      val usSkim = With.units.ours.view.filter(o => o.alive && o.unitClass.isWarrior &&
-        unit.pixelDistanceEdge(o) <= Tactic.Squads.Decisions.MarchDress.pushLocalTiles * 32.0).map(_.subjectiveValue).sum
-      val foeSkim = With.units.enemy.view.filter(e => e.alive && e.unitClass.isWarrior &&
-        unit.pixelDistanceEdge(e) <= Tactic.Squads.Decisions.MarchDress.pushLocalTiles * 32.0).map(_.subjectiveValue).sum
-      if (Tactic.Squads.Decisions.MarchDress.shouldPushThrough(distTiles, usSkim, foeSkim)) return false
+      // Skim is the shared wallScan (same filters the hold ran inline);
+      // the distance stays the gun's own (reach, not masonry).
+      val (wallUs, wallFoe) = Tactic.Squads.Decisions.MarchDress.localSkim(unit, With.units.ours.view)
+      if (Tactic.Squads.Decisions.MarchDress.shouldPushThrough(distTiles, wallUs, wallFoe)) return false
     }
     // Wounded hulls stand further out: the backoff rides both the nudge
     // and the hold, like the artillery keep-off (same wound math).

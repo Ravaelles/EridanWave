@@ -39,8 +39,10 @@ object ZealotLeash {
 
   /** Combat-building veto, in tiles: rejoining across static guns
     * donates the blade - a Sunken or Cannon inside this band owns the
-    * leash's frame, so the duel (or the hold) keeps it instead. */
-  val staticVetoTiles: Double = 8.0
+    * leash's frame, so the duel (or the hold) keeps it instead.
+    * One band with the dress veto (same wall, same number): the leash
+    * reads the march's home so the two never drift apart. */
+  val staticVetoTiles: Double = Tactic.Squads.Decisions.MarchDress.staticDressTiles
 
   /** Static veto (pure tiles for the suite): a combat building this
     * close means walking home walks through its guns. */
