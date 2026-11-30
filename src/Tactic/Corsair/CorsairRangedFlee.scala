@@ -28,6 +28,15 @@ object CorsairRangedFlee {
   def act(squad: SquadAcePilots, unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Corsair(unit)) return false
 
+    // Never abandon an uncovered Overlord (owner order): the hunt chain
+    // owns kills inside eighteen tiles, so a flee that fires on every
+    // firing position strands the kill while the guns watch - the wider
+    // fourteen-tile trigger would otherwise veto every volley against a
+    // covered-by-nothing Overlord. Covered Overlords keep the old flee:
+    // visiting means dying.
+    if (CorsairHuntKnownOverlords.overlord(unit).exists(o =>
+      CorsairRelocateWhenIdle.keepOverlord(o.pixelDistanceCenter(unit.pixel) * Maff.inv32))) return false
+
     val threats = With.units.enemy.view.filter(e =>
       e.alive && e.likelyStillThere && e.unitClass.canAttack(unit)).map(_.pixel).toSeq
     val marginPixels = AirFlee.marginTiles(unit.woundPercent(), AirFlee.marginLowTiles, AirFlee.marginHighTiles) * 32.0

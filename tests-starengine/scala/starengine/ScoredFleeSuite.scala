@@ -19,23 +19,35 @@ class ScoredFleeSuite extends AnyFunSuite with StarEngineSuite {
     super.tags.map { case (n, s) => n -> (s + StarEngineTags.Retreat.name + StarEngineTags.Corsair.name + StarEngineTags.Observer.name) }
 
   /** Mirrors CorsairRangedFlee: flee scored threats first, hunt second. */
-  private class CorsairScored extends Pilot {
+  private class CorsairScored(id: Int) extends Pilot {
     var flees = 0
+
+    /** Mirrors CorsairHuntKnownOverlords + keepOverlord: nearest uncovered eye. */
+    private def keptOverlord(me: Body, world: World): Option[Body] =
+      world.foes.view.filter(f => f.alive && f.kind == Zerg.Overlord)
+        .filterNot(o => world.foes.exists(e =>
+          e.alive && (e ne o) && e.kind.canAttack(o.kind) && e.dist(o) < 7.1 * 32.0))
+        .sortBy(me.dist).headOption.filter(o => me.dist(o) <= 18.0 * 32.0)
 
     override def direct(me: Body, world: World): Directive = {
       val here = Pixel(me.x.toInt, me.y.toInt)
-      val ranged = world.foes.view.filter(f => f.alive && f.kind.canAttack(me.kind)).map(f => Pixel(f.x.toInt, f.y.toInt)).toSeq
-      AirFlee.fleeScored(
-        here,
-        ranged.map(t => (t, 14.0 * 32.0 - here.pixelDistance(t))),
-        _ > 0.0,
-        AirFlee.marginTiles(me.lossFraction, AirFlee.marginLowTiles, AirFlee.marginHighTiles) * 32.0,
-        8192, 8192,
-        CornerAntiStuckGuard.corsairTiles).foreach(dest => {
-        flees += 1
+      // Never abandon an uncovered Overlord (owner order): the hunt owns
+      // kills inside eighteen tiles, mirroring CorsairRangedFlee's yield.
+      if (keptOverlord(me, world).isEmpty) {
+        val ranged = world.foes.view.filter(f => f.alive && f.kind.canAttack(me.kind)).map(f => Pixel(f.x.toInt, f.y.toInt)).toSeq
+        AirFlee.fleeScored(
+          here,
+          ranged.map(t => (t, 14.0 * 32.0 - here.pixelDistance(t))),
+          _ > 0.0,
+          AirFlee.marginTiles(me.lossFraction, AirFlee.marginLowTiles, AirFlee.marginHighTiles) * 32.0,
+          8192, 8192,
+          CornerAntiStuckGuard.corsairTiles).foreach(dest => {
+          flees += 1
 
-        return MoveTo(dest.x, dest.y)
-      })
+          return MoveTo(dest.x, dest.y)
+        })
+      }
+
       world.nearestFoeOf(me, world.foes, (_, _) => true) match {
         case Some(foe) => Chase(foe)
         case None      => Hold
@@ -57,7 +69,8 @@ class ScoredFleeSuite extends AnyFunSuite with StarEngineSuite {
       new Body(Zerg.Hydralisk, 500.0, 150.0, Zerg.Hydralisk.maxTotalHealth),
       new Body(Zerg.Hydralisk, 560.0, 150.0, Zerg.Hydralisk.maxTotalHealth),
       new Body(Zerg.Hydralisk, 620.0, 150.0, Zerg.Hydralisk.maxTotalHealth))
-    val hunts = corsairs.map(_ -> new CorsairScored).toMap
+    Micro.Actions.Combat.Maneuvering.FleeRelocation.reset()
+    val hunts = corsairs.zipWithIndex.map { case (c, i) => c -> new CorsairScored(i) }.toMap
     val foes = overlords ++ hydras
     val world = new World(corsairs, foes,
       hunts ++ foes.map(_ -> new Pilots.Hold).toMap, Seq.empty)
@@ -75,7 +88,9 @@ class ScoredFleeSuite extends AnyFunSuite with StarEngineSuite {
     assert(overlords.forall(! _.alive), "covered overlords survived")
     assert(corsairs.forall(_.alive), "hydras caught a corsair")
     assert(minDist > hydraRange, "corsairs flew inside hydra reach")
-    assert(fled > 0, "scored flee never fired with real guns around")
+    // No flee here by design (owner order, never abandon Overlords): the
+    // hunt owns uncovered eyes inside eighteen tiles outright. Flee firing
+    // stays pinned by the eye test below.
   }
 
   /** Mirrors BeDetector.fleeAttackers: scored guns first, hold otherwise. */
