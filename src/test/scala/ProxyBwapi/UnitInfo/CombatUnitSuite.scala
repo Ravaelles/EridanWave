@@ -44,6 +44,7 @@ class CombatUnitSuite extends AnyFunSuite {
     assert(dragoon.shieldWoundBonus(7.05, 7.85) == 7.85)
     // Fresh hull, full wound: the bonus band collapses onto the wound.
     assert(dragoon.woundBonus(0.0, 1.0) == dragoon.woundPercent())
+    assert(dragoon.woundPercentBonus(0.0, 1.5) == dragoon.woundBonus(0.0, 1.5))
   }
 
   test("reach with a bonus still needs the right gun") {

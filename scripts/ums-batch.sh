@@ -15,9 +15,9 @@
 #     against maps/ (or a path), so "3Drag_v_3Drag" finds
 #     maps/ums/rav/protoss/3Drag_v_3Drag.scm. Ambiguous names abort
 #     with the candidate list instead of playing the wrong map.
-#   --filter=SUB: duel mode over every map whose path contains SUB
-#     (case-insensitive filesystem search, e.g. --filter=goon plays all
-#     *Drag*/*Goon* maps, --times each). The curated MAPS list is
+#   --filter=SUB: duel mode over every protoss micro map whose path
+#     contains SUB (case-insensitive search under maps/ums/rav/protoss,
+#     e.g. --filter=goon plays all *Drag*/*Goon* maps, --times each). The curated MAPS list is
 #     ignored; BROKEN marks do not apply to unlisted maps. Use it for
 #     family sweeps ("do all dragoon maps pass?"), --maps for A/B duels.
 #   --times: how many games per map (default 4).
@@ -318,7 +318,10 @@ if [ -n "$MAPS_ARG" ]; then
   if [ "${#RUNLIST[@]}" -eq 0 ]; then echo "ums-batch: --maps is empty" >&2; exit 2; fi
 elif [ -n "$FILTER" ]; then
   RUNLIST=()
-  gamedir="${GAME_ROOT:-$HOME/.wine/drive_c/sc}/maps"
+  # Family sweeps stay on protoss micro maps (owner order): loose ums/
+  # maps and other races' missions are not ours to win - --maps plays
+  # those one by one when a game needs them.
+  gamedir="${GAME_ROOT:-$HOME/.wine/drive_c/sc}/maps/ums/rav/protoss"
   while IFS= read -r hit; do
     [ -n "$hit" ] && RUNLIST+=("maps/$hit")
   done < <(find -L "$gamedir" -type f \( -iname "*.scx" -o -iname "*.scm" \) 2>/dev/null | sed "s|^$gamedir/||" | grep -i "$FILTER" | sort)

@@ -74,6 +74,12 @@ trait CombatUnit {
   def woundBonus(low: Double, high: Double): Double =
     Maff.woundBonus(woundPercent(), low, high)
 
+  /** Wound-scaled bonus in tiles (owner order, Goon_v_DT): a whole
+   * hull adds lo, a fully wounded hull adds hi - the berth readers
+   * (dragoons vs unseen blades) name the band, never recompute it. */
+  def woundPercentBonus(low: Double, high: Double): Double =
+    Maff.woundBonus(woundPercent(), low, high)
+
   def canMove: Boolean
   def canAttack(other: CombatUnit): Boolean
 
