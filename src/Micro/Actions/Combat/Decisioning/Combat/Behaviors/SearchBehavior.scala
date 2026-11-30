@@ -2,6 +2,7 @@ package Micro.Actions.Combat.Decisioning
 
 import Lifecycle.With
 import Debugging.Probe
+import Mathematics.Maff
 import Mathematics.Points.{Pixel, Tile}
 import Micro.Agency.Commander
 import Micro.Targeting.SearchSpots
@@ -36,18 +37,61 @@ object SearchBehavior {
     * pack checks the hottest trails, not the archive. */
   val spotPoolLimit: Int = 6
 
+  /**
+   * Mop-up ownership (pure flags for the suite, mirrors HuntBehavior):
+   * endgame search owns the frame only with contact history (a forming
+   * pack with nothing ever seen dresses out instead of roaming blind),
+   * and a lone hull may walk a visible foe down (no line to protect -
+   * the vanguard veto below exists so a pack never trickles out; a
+   * hull with no pack has no vanguard). Visible statics still pin a
+   * lone hull: guns own their reach, the search walks mobile hiders.
+   * Fresh memories belong to the hunt - which only runs blind, so a
+   * fresh memory next to a visible foe does not pin the search while
+   * the hunt stands the frame down.
+   */
+  def shouldSearch(
+    umsMode: Boolean,
+    isWarrior: Boolean,
+    isReaver: Boolean,
+    canMove: Boolean,
+    hasVisibleEnemies: Boolean,
+    loneVsVisible: Boolean,
+    visibleStaticCovers: Boolean,
+    freshExists: Boolean,
+    hasHistory: Boolean): Boolean =
+    umsMode && isWarrior && ! isReaver && canMove && hasHistory &&
+      (! freshExists || hasVisibleEnemies) &&
+      (! hasVisibleEnemies || (loneVsVisible && ! visibleStaticCovers))
+
+  /**
+   * Lone hull (thin game read over the squad): no other living warrior
+   * beside it - squadless counts as lone. One predicate for the visible
+   * rule below and the unclaimed-frame mop-up in WalkStage, so the gate
+   * and the legs never disagree about who has no pack.
+   */
+  def isLone(unit: FriendlyUnitInfo): Boolean =
+    ! unit.squad.exists(squad => squad.units.exists(o => o.id != unit.id && o.alive && o.unitClass.isWarrior))
+
   def run(unit: FriendlyUnitInfo): Boolean = {
-    if ( ! With.umsMode) return false
-
-    if ( ! unit.unitClass.isWarrior || Protoss.Reaver(unit)) return false
-
-    if ( ! unit.canMove || unit.loaded) return false
-
-    // Visible contact belongs to the duel, fresh memories to the hunt.
-    if (With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior)) return false
-
-    if (HuntBehavior.huntables(unit).exists(t =>
-      HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding))) return false
+    // Lone hulls read the pack rules for no one: the visible-far veto
+    // below protects a forming line's vanguard, but a hull with no
+    // line has no vanguard to walk out - it walks its foe down.
+    // Visible statics still pin it: guns own their reach.
+    // All gates live in shouldSearch beside the suite - run only feeds it.
+    val lone = SearchBehavior.isLone(unit)
+    val visibleStatic = With.units.enemy.exists(e =>
+      e.alive && e.visible && e.unitClass.isStaticDefense && e.canAttack(unit))
+    if ( ! shouldSearch(
+      With.umsMode,
+      unit.unitClass.isWarrior,
+      Protoss.Reaver(unit),
+      unit.canMove && ! unit.loaded,
+      With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior),
+      lone,
+      visibleStatic,
+      HuntBehavior.huntables(unit).exists(t =>
+        HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding)),
+      With.units.everEnemy.nonEmpty)) return false
 
     pickSpot(unit) match {
       case None => false
@@ -67,6 +111,19 @@ object SearchBehavior {
     val mates = unit.squad.map(_.units.filter(u => u.alive && u.unitClass.isWarrior)).getOrElse(Seq(unit))
     val ids = mates.map(_.id).toSeq
     if (ids.isEmpty) return None
+
+    // Lone walk-down (owner order, Drag_v_LingsUpg): a hull with no pack
+    // walks a visible mobile foe it cannot yet hit straight down - the
+    // ranked memories drop currently-visible foes as checked, so the
+    // memory trail alone would walk past the live kill. Duel range owns
+    // the shot once in reach; statics stay with the static doctrine.
+    if (isLone(unit)) {
+      Maff.minBy(With.units.enemy.view.filter(e =>
+        e.alive && e.visible && e.unitClass.isWarrior && ! e.unitClass.isStaticDefense &&
+          unit.canAttack(e) && unit.pixelsToGetInRange(e) > 0))(
+        unit.pixelDistanceEdge(_)).foreach(foe =>
+        return Some((foe.pixel, "foe")))
+    }
 
     val spots = enemySpots()
     val ranked = SearchSpots.rank(spots, seenByUs(spots), With.frame)

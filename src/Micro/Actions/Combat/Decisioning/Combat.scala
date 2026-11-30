@@ -103,7 +103,7 @@ private[Decisioning] object TechniquePipeline {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.canMove
 
-    protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
+    protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
       // A latched mop-up owns the march gait: while the committed memory
       // stays huntable the line walks it down instead of marching home
       // and back every few frames (endgame Walk<->Hunt timeouts). Checked
@@ -111,10 +111,28 @@ private[Decisioning] object TechniquePipeline {
       // With nothing fresh tracked anywhere, the search owns the gait
       // instead of standing through the clock: two last-known spots,
       // halves of the pack, roam when the spots run out.
-      UnitControl.claimedIf(combat.technique == Walk && ! HuntBehavior.huntLatched(unit) && {
-        if (SearchBehavior.run(unit)) true
-        else combat.maneuvers.walk()
-      })
+      if (HuntBehavior.huntLatched(unit)) return UnitControl.Declined
+
+      if (combat.technique == Walk) {
+        return UnitControl.claimedIf(if (SearchBehavior.run(unit)) true else combat.maneuvers.walk())
+      }
+
+      // Mop-up owns unclaimed frames (owner order, Drag_v_LingsUpg): reaching
+      // this stage means the duel declined, whatever the technique - a lone
+      // survivor holding a stale ghost stood 2700 frames to a timeout while
+      // the Walk gait waited for a technique that never comes. The hunt keeps
+      // fresh memories (latched above); the dress and the retreat keep theirs
+      // through the shared verdicts below, so the march never steals a forming
+      // line or a withdrawal. Packs keep today's behavior bit-for-bit: only a
+      // hull with no pack roams on an unclaimed frame.
+      if (Tactic.Squads.Decisions.MotionVerdict.held(unit.id, With.frame) == Tactic.Squads.Decisions.MotionVerdict.Dress) return UnitControl.Declined
+
+      if (Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame)) return UnitControl.Declined
+
+      if ( ! SearchBehavior.isLone(unit)) return UnitControl.Declined
+
+      UnitControl.claimedIf(SearchBehavior.run(unit))
+    }
   }
 
   object AimStage extends BehaviorStage("Aim", DispatchBand.Medium, UnitIntentionReason.Duel) {
