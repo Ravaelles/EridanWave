@@ -118,3 +118,4 @@ przy każdym rozstrzygnięciu.
 - 2026-11-30: SlotDiscipline 8T → delegacja do MarchDress (jedna implementacja) + test własności 8T/12T (SlotDisciplineSuite). Base 1616.
 - 2026-11-30: martwy `holdOpening` + latch + `openingHoldFrames` usunięte (zero callerów produkcyjnych). Base 1616.
 - 2026-11-30: `dressLeg` staticNear `isStaticDefense` → `isBuilding` (depot wall już nie pozuje). Base 1616; UMS ZealDrag 1-1, Sunkens 0-1, zero high-priority errors.
+- 2026-12-01 (Etap 1, Q1): głos mirror-zealotów scalony do FightRules.zealotDuel (nowa grupa po cannotFight, stringi mózgu verbatim) przez FightOrFlee.zealotDuelFacts; BeZealotVsZealot nie pisze już decideFight (0 writerów poza vote), trzyma tylko pick do Etapu 3. Base 1617 (FightRulesSuite +1 test). UMS 3Zeal_v_3Zeal A/B: baseline 1-1 (FallbackDying x4) vs merge 2-0 (FallbackDying x3+3), low-only errors - te same powody, jeden writer.
