@@ -17,9 +17,11 @@ object SlotDiscipline {
   /**
    * Dressing stops inside this distance to an enemy building, in tiles:
    * at the wall the breach outvalues the line - every step to a slot
-   * is a shot the depot never takes.
+   * is a shot the depot never takes. Single home is MarchDress
+   * (staticDressTiles/staticNear) - this alias stays for the suite and
+   * the readers, the computation lives in one place.
    */
-  val buildingVetoTiles: Double = 8.0
+  val buildingVetoTiles: Double = MarchDress.staticDressTiles
 
   /**
    * Melee never dresses inside this distance to an enemy, in tiles:
@@ -28,7 +30,7 @@ object SlotDiscipline {
   val meleeEnemyVetoTiles: Double = 4.0
 
   def nearBuilding(distTiles: Double): Boolean =
-    distTiles <= buildingVetoTiles
+    MarchDress.staticNear(distTiles)
 
   def meleeEngaged(isMelee: Boolean, distTiles: Double): Boolean =
     isMelee && distTiles <= meleeEnemyVetoTiles

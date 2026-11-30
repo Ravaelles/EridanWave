@@ -1,0 +1,96 @@
+# COMBAT_REFACTOR_2 — jeden rozkaz, jeden decider, zero zbędnych wykonań
+
+Kontynuacja `COMBAT_REFACTOR.md` (tamten plik NIE jest w całości DONE — zostaje).
+Powód nowego pliku: stara mapa opisuje fazy i nogi; ten plik opisuje chorobę
+poprzeczną: **N deciderów na 1 pytanie + duplikację rozkazów** (te same
+`Commander.move/attack/hold`, te same `toAttack`, te same skany co ramkę).
+
+Zasady (ostrzejsze niż w części 1 — najważniejszy system, bez pośpiechu):
+
+- 1 pytanie = 1 kernel (czyste liczby, suite) + 1 bus (pamięć, per frame) + nogi read-only.
+- Nogi wykonują, nigdy nie decydują. Drugi decider merguje się DO holdera, nigdy obok.
+- Każdy IF w kodzie produkcyjnym ma odpowiednik w teście; nie milion testów —
+  wiele asercji w jednym teście, wiersz na wiersz tabeli.
+- Zmiana zachowania tylko: czerwony test → kod → zielony base + StarEngine →
+  `./build-jar.sh` → `ums-batch.sh` z mechanizmem w logach (akty, nie W-L).
+- Trace strings (`act`, `probe`) bez zmian bez rozkazu właściciela.
+- Najpierw pomiar (ledger), potem kasowanie. Najpierw duplikat rozkazu, potem logika.
+
+## 1. Inwentaryzacja: N deciderów na 1 pytanie bojowe
+
+### Q1. Walczyć czy uciekać (vote)
+- `Skirmish/FightOrFlee.scala:29,38,50,53,159` — jedyny writer `decideFight`, ale wejścia z `FightFacts` + posture + sim.
+- `Skirmish/FightRules.scala:82,91,99,127,137,148,157,167` — kernel first-match-wins (cannotFight → willToFight → outmatched → contactState → cloak → noAmmo → objectives).
+- `Skirmish/NoRetreat.scala:27,31,46,59,69,84,100,110,132,173` — rejestr nigdy-nie-uciekaj (suicide, dragoonBrave/Pack, reaverBrave, homeStand, tanksAtNatural, retreatForbidden latch, proxyDefense memo, umsEndgame).
+- Nadpisywacze `shouldFight` spoza vote: `BeZealotVsZealot`, `BeRushingZealot (ZealotRushAssessment)`, `BeMutalisk`, `GetRepairedMobile`, `Actions/Cast`, `CombatManeuvers.dodge → decideFight(false)`, `walk → fightReason=Walking`.
+- `Decisions/RetreatVerdict.scala:57,118,151,165` — `shouldHold` + `update` (2 writerów: `MarchOrders:342` + `CombatTechniques:127`) + `held/heldArmy` (24f) + `suppressUmsOpening` (<240f) + `lonely` (12T).
+- `Decisions/RetreatAllowed.scala:38,49` — `forCluster (score<180 || hardCounter, armed≤12T, !proxy)` / `forUnit (hp≤35 || cluster)`.
+- `Decisions/RetreatExtraPenalties.scala:29,68,95` — `penalizedScore (<12 wojów i ≥45T od mainu → ×0.75)`, floor 48f, mnożnik 0.6–1.0.
+- `Decisions/ClusterPosture.scala:31,46,76` — `advances = Fight||HoldLine`, `overrulesRetreat (skim≥150)`, `next` (startWithdraw<0.35/stop>0.65, coverage≥0.5, fight≥1.5 z histerezą 0.2, minWithdraw 48f). Writer: `SquadAttack.updatePosture:348`.
+- `Decisions/NaturalChokeRetreat.scala:21,32`, `Decisions/RetreatForbidden.scala:28,53`, `Battles/ArmyStrength.scala:24` (global <130 routuje, <140 na jednostkach, UMS 70).
+- Czytelnicy: `MotionVerdict.desired`, oba `verdictRetreat`, `FightFlow.read.retreatOrdered`, `umsDuelist`, `SquadState.allows`.
+
+### Q2. Czy duel może iść (advance) — 3 wyliczenia
+- `Combat/CombatTechniques.scala:183-239` → `technique` (Flee/Fallback/Fight/Walk + `TankVerdict.Leave → Fallback`).
+- `Combat/Combat.scala:543` (`dispatchByTechnique`) — posture + heldArmy + overruled + umsDuelist + `!farWait && !assembly && MotionVerdict != Dress`.
+- `Combat/CombatEngagement.scala:616` (`engage`) — posture/suicide/yolo + `!marchHome` lub `EngageAdvance.posturelessAdvance` + umsDuelist; potem `outerGate` (`:271`: reach/noVolley/exempt/chase/loneBlade + arrival/outlier/forced/screened) i `kiteGate/tradeWorth/Close` (`:338,363,437`).
+- `Decisioning/FightFlow.scala:141,166,240` — `phaseFor` (March→Dodge→March(feet)→CrucialShoot→Retreat→Shoot→Search→Kite→Dress→Close→March), `read` (buduje snapshot), `dispatch` (tabela `order`). `hintStart` (`:225`) tnie tabelę od hinta.
+
+### Q3. Kto rusza nogami
+- `Decisions/MotionVerdict.scala:79,92,108,127` — `desired (Withdraw>Duel>Dress>Advance)`, upgrade ostro / downgrade po 3f, tick tylko `MarchOrders:416`, czytają: engage, dispatchByTechnique, `FightFlow.read`, Hunt, EngageAdvance.
+- `combat.shouldRetreat = techniqueIs(Fallback,Flee,Excuse)` (`Combat.scala:372`).
+- `squadIntent.marchHome/safety`, `Commander.move/hold/forceTo`, `CombatManeuvers.*`.
+
+### Q4. Fallback / dress / hold linii — 10+ nóg na 1 pytanie
+- `Behaviors/ApproachEnemyFormation.scala:125 vanguardVerdict / 180 adjustLine` — Pending + mate≥2 + tracked foe w 20T + `!outranges+standsWinning(1.5x)` + `!shouldPushThrough(10T,12T)` + `shouldYield(own,avg,0.2T)` → krok do `avg-tol`.
+- `Behaviors/ApproachEnemyFormation.scala:265 metronom/farStride, 280 slot-walk (2.0T), 295 stallNudge (4f), 300 explicitHold`, `390 dressLatch (12/15T + 1.5T), 418 packFightLatch (2.0/3.5T), 392 farFromPack (6T packBand)`.
+- `Behaviors/ZealotLeashBehavior.scala:30` — 5.5/3.8/0.5 + veto działa 8T + TankHug; konflikt: `ZealotsBehindGoonsBehavior:39` (ten sam zealot, inne pytanie: dystans vs hydry).
+- `Behaviors/ZealotsBehindGoonsBehavior.scala:39` — dragoony>0 + hydry + pressFree (2.5T) + `!bladeMajority(0.7)` + `!outmatches(2x,12T)` + `!shouldPushThrough(10T)` → hold 2.0T za foremost goonem.
+- `Behaviors/ClusterRejoinBehavior.scala:28` — 14T / 8T z ofiarą; konflikt: `MarchOrders:563 rally (4T+0.5) / 621 outlier / 643 join (0.6T) / Gates:34 CatchUp (6/4T)`.
+- `MarchOrders:653 dressLeg` (`shouldHoldForPack`: consensus, enemy≤20T, `!static≤8T`, `!massed(6 w 4T)`, holdDress 2.5/1.5T, `!targetsInRange`, `!threatInReach≤2T`), `:155 farWaitHolding / :179 farCreep (0.2T/24f) / :516 farWait`, `:538 umsHoldLeg`, `:284 assembleFor / :195 assemblyHolding / :202 isDrilling`, `:267 dragoonScreenHolds`, `:236 outlierStandsDown`, `:739 getTravel`.
+- Pure: `MarchDress (holdDress 2.5/1.5, outlier, holdForPack, farWait 5/6T, shouldPushThrough 10T + odds≥100 + okno 12T)`, `SlotDiscipline (maySlot: !fire + damage≥60f + !verdict; mayDress + budynek≤8T + melee≤4T)`, `SquadRally (rally 4T+0.5, join 0.6T)`, `CatchUpMarch (6/4T)`, `MotionVerdict`, `ClusterCohesion (8/14T)`.
+- Czołgi/statyki/linia: `TankVerdict.desire (dead-zone, hug, 2.0/1.5, pack 12T, escort 14T)`, `TankHold`, `TankHug (sieged≤7T, cd≥5f)`, `StaticStandoff (7.8/9.1/6.6/15.2 + wound 2.7T + nudge 0.05T)`, `ArtilleryKeepOff (13.1+2.0T, release 1T)`, `FormationHold.shouldHoldLine (1.1–12T)` via `applyFormationHold:839`, `pursuit latch (:558)`, `slotlessHolds/breakForPrey/matePressed`.
+
+### Q5. Bliskość statyków — 5 linijek na to samo
+`buildingVetoTiles 8.0` / `staticDressTiles 8.0` / `staticPushTiles 10.0` / `leash.staticVetoTiles 8.0` / `standTiles 7.8/9.1/6.6/15.2` / `keepOff 13.1+2.0` / `sunkenTrap 7.1` / `staticOutgunned` / `nearestHittableStaticTiles` (tylko `isStaticDefense && canAttack`) vs marszowe `isBuilding`. Raz `isBuilding`, raz `isStaticDefense`, raz `isCombatBuilding + attacksGround`.
+
+### Q6. Suicide
+`SuicideMission.assign/isActive/held/squadInZone` (`:31,40,85,87`) — po fixie oddsy 30/40, memo per frame; ale czytelnicy biorą różne funkcje: `MarchGates` ← `unit.isSuicide` (commit), `MarchOrders.templarLeg/outlier/join` ← `suicide: Boolean` z `assign`, `NoRetreat`/`engage`/`dragoonScreen` ← `held`. `agent.commit` raz ustawiony zostaje.
+
+### Q7. Kite vs volley vs close
+`KiteDecision.decide` — jedyny werdykt (po refaktorze). Bramki wejścia dalej głosują osobno: `VolleyDuelStage (shouldVolley)`, `Abuse (canAbuse + spacetime)`, `SuperKite (Wraith/Muta)`, `TankHug/Hold`, `KiteAway always-move`. `FightFlow.read.kiteWanted` czyta ten sam werdykt, ale `closeCalled` liczy z `threats` niezależnie.
+
+### Q8. Kto jest ofiarą (jeden slot, ~19 pisarzy w ramce)
+Kolejność w `Combat.acquireTarget (:416-481)`: `releaseStale → ReaverTargets → choose (ladder, tylko gdy pusto) → re-choose przy packFighting (:463) → WallBreach → EnemyWallIn (True blokuje Protoss/Break) → ProtossWallIn → BreakTerranWallIn → spreadWorkers → choosePerch`. Potem w dispatchu: `AlwaysAttack → DTHunt → Brawl → Hunt/Search/Clear`, a na wydaniu `CommanderEngage.closeIn:136` robi re-pick przy `≤0.15 range`. `BeDarkTemplar`/`BeReaver` piszą poza `acquireTarget`. Ostatni writer wygrywa.
+
+### Q9. Templar
+`templarLeg` (escort 3.0 vs push do spearheada 120+; ladder-only) vs `ClusterRejoin` standoff dla loaded vs `spellIntent` vs `StormStand` vs `PsionicStorm.canCast` w `shouldHold`. Trzy miejsca decydują, gdzie stoi ten sam hull.
+
+### Q10. Archipelag latchy
+`MarchDress.dressing/outlier/farWaiting`, `CatchUpMarch`, `LoneMarch`, `SuicideMission.mission`, `dressLatch/packFightLatch`, `zealotLeash`, `operateLatch`, `pursuit`, `forbiddenLatch`, `yielding (artillery)`, `TankVerdict`, DT/wall/hunt latche, `ReengageLatch`, `RetreatHold`. Osobne okna (3f/8f/24f/48f, 1–2T) bez wspólnego zegara.
+
+## 2. Duplikacja rozkazów i zbędne wykonania (co mierzymy przed kasowaniem)
+
+1. Podwójne drzwi: `Commander.move/attack/hold/forceTo` wołane z nogi i z `CommanderEngage.closeIn` / `CombatManeuvers` w tej samej ramce — liczy `IssuedOrderFuse`, nazywa `DuelBlank/MotionMismatch`.
+2. Podwójny pick: `Target.choose` wywoływany przy pustym slocie, przy pack-fight co ramkę i przy wydaniu — ten sam hunter liczony 3×.
+3. Podwójne skany: `With.units.enemy/ours` filtrowane per jednostka per noga (budynki + skim 12T w pushu liczony w 3 nogach + suicide). Memo tylko w `SuicideMission`.
+4. Podwójne ticki busa: `RetreatVerdict.update` z marszu i z techniki (last-writer-wins + hold maskuje).
+5. Martwe nogi: `CoolingSlide` (vs Zerg/Terran stoi, tylko `Declined`), `openingHolding` (retired), `LoneMarch` (disabled), `CrucialShoot` (seam zawsze false — shadow mierzy lukę).
+6. Rozjazdy vintage: `shouldFight` z poprzedniej ramki w marszu vs świeży w technice; `marchHome` czytany w duelu z wczorajszym terminusem.
+
+## 3. Plan (etapy, każdy: pomiar → kernel/ bus → kasowanie nóg → testy → UMS)
+
+- Etap 0 — słownik i bramy: zamrozić `act/probe`; bramki DONE: zero `DuelBlank` z winy stanu, zero `RetreatSplit` sustained, zero `OrderShadow` sustained, base + StarEngine zielone.
+- Etap 1 — retreat/motion: jeden `advance` liczony w `FightFlow.read`, czytany przez technikę + engage + marsz. `selectBaseTechnique` i `marchTerminus` przestają liczyć `retreatPermitted/verdictRetreat` — biorą `heldArmy`. Pisacze `shouldFight` spoza vote (lista Q1) → czytelnicy. Miara: `RetreatSplit` zero.
+- Etap 2 — ściana: `shouldPushThrough` jedynym deciderem; `buildingVeto/staticDress/standTiles/sunkenTrap/staticOutgunned` delegują (nie obok). Jeden predykat budynku + jedno okno 12T. Nogi AdjustLine/behind-goons/Standoff-hold/dress-wait tylko czytają.
+- Etap 3 — target: `acquireTarget` = jeden `pick` (ranking: ladder/focus/wall/reaver) + `hold` (reszta ramek). Wall-e i spread jako kandydaci, nie nadpisania. `toAttackSource` jedynym śladem. Miara: brak zmian picku bez kill/visible w logach.
+- Etap 4 — kite/close/volley: `KiteDecision` właścicielem „czy kite”; gate'y bramkami odczytu. Pasy cooldown rozłączne w suite.
+- Etap 5 — misja/templar: wszyscy czytają `SuicideMission.held`; commit czyszczony przy release/overmatched. Templar: `SquadRally.shouldPush` jedynym wyborem pozycji.
+- Etap 6 — latche: tabela okien do `COMBAT_REFACTOR.md`, scalanie parami z UMS A/B na każdym scaleniu.
+
+Weryfikacja każdego etapu: kernel czerwony→zielony (wiele asercji na test) → base → StarEngine → jar → `ums-batch.sh` (Sunkens + ZealDrag + mirror): zero high-priority errors, zero splitów w ledgerach, mechanizm w logach.
+
+## 4. Pytania do właściciela (tylko istotne, reszta pracą własną)
+1. `isBuilding` vs `isStaticDefense` vs `hittable static` przy ścianie — jeden predykat dla wszystkich nóg? (Propozycja: hittable-static dla holdów, każdy budynek dla pusha.)
+2. Wybór ofiary przy ścianie: masonry czy lingi najpierw dla zealotów na Sunkens? (Dziś wszyscy biorą sunkena, lingi za darmo.)
+3. `CrucialShoot` — implementujemy czy kasujemy fazę? (Seam zawsze false.)

@@ -46,6 +46,23 @@ class SlotDisciplineSuite extends AnyFunSuite {
     assert(dress(nearBuilding = 8.01))
   }
 
+  test("the eight-tile wall veto lives in one place, not two") {
+    // MarchDress owns the wall distances; SlotDiscipline reads them.
+    // One test, many asserts: value, predicate and the local-odds window.
+    assert(SlotDiscipline.buildingVetoTiles == MarchDress.staticDressTiles)
+    assert(SlotDiscipline.buildingVetoTiles == 8.0)
+    assert(SlotDiscipline.nearBuilding(0.0))
+    assert(SlotDiscipline.nearBuilding(8.0))
+    assert( ! SlotDiscipline.nearBuilding(8.01))
+    assert(SlotDiscipline.nearBuilding(0.0) == MarchDress.staticNear(0.0))
+    assert(SlotDiscipline.nearBuilding(8.0) == MarchDress.staticNear(8.0))
+    assert(SlotDiscipline.nearBuilding(8.01) == MarchDress.staticNear(8.01))
+    assert(SlotDiscipline.nearBuilding(Double.PositiveInfinity) == MarchDress.staticNear(Double.PositiveInfinity))
+    assert(MarchDress.pushLocalTiles == 12.0)
+    assert(SuicideAssault.localRadiusTiles == MarchDress.pushLocalTiles)
+    assert(Micro.Actions.Combat.Decisioning.Formation.ZealotsBehindGoons.packRadiusTiles == MarchDress.pushLocalTiles)
+  }
+
   test("rallying and joining ignore the dress veto") {
     assert(slot())
     assert(slot(sinceDamage = 0) == false)

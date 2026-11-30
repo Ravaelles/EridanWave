@@ -33,7 +33,7 @@ object MarchDress {
 
   private val dressing = new Latch
 
-  def reset(): Unit = { dressing.reset(); openingHolding.reset(); outlier.reset() }
+  def reset(): Unit = { dressing.reset(); outlier.reset(); farWaiting.reset() }
 
   def holdDress(unitId: Int, aheadTiles: Double): Boolean =
     dressing(
@@ -159,26 +159,6 @@ object MarchDress {
     frame % creepEveryFrames < creepFrames
 
   private val farWaiting = new Latch
-
-  /**
-   * Opening stand, in frames: form up and hold the line from the first
-   * frame instead of trickling at an unseen enemy. Owner order from the
-   * ZealDrag mirror (the line never formed, it attacked from the march).
-   * Fires at frame zero on UMS and holds until contact (the duel takes
-   * over) or the window lapses. Warriors only: workers and scouts keep
-   * their jobs. No gap condition: this is the stand before any far-wait
-   * can fire.
-   */
-  val openingHoldFrames: Int = 48
-
-  private val openingHolding = new Latch
-
-  @deprecated("Opening stand retired: it masked the missing situational formation. Pending full removal.", "")
-  def holdOpening(unitId: Int, frame: Int, isWarrior: Boolean, umsMode: Boolean, enemyInRange: Boolean): Boolean =
-    // Retired outright: the freeze masked the line never forming. Every
-    // caller was unhooked; the latch below ticks no more. One solution
-    // for UMS and ladder alike - no map-gated stands.
-    false
 
   /**
    * Far wait latch (holdDress shape): on UMS mirrors with no reavers the
