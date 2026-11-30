@@ -71,6 +71,8 @@ FINAL MATRIX 2026-12-01 (wszystkie err 0; W-L po 2 repach; fix rally w jarze od 
 : drugie repy batch-A (6 map x g2) + re-run ZealDrag_v_LingsHydra g2 (NOATTACH) + diagnoza 1DragWounded 0-2/0-killi (owner-bar mapa, D f299 k0/l1 - umiera bez oddania strzalu?).
  x2 (baseline 0-2: D10/16 + D2/16) - oczekiwane: flap zniknal, odwrot decyzyjny; W-L moze zostac (doktryna).
 
+- PvZ dragoon-vs-ling KiteAway (owner order cd>=7 + ling w 2.7): ZAPINOWANE jako kernel + suite (KiteAway -> KiteAwayAsDragoon -> PvZ -> asDragoon -> dragoonVsZergling, KiteAwayAsDragoonSuite 2/2, base 1628 green), ale WPIECIE WYCOFANE po A/B: Drag_v_Lings 2-0 -> 0-2 timeouty (21 i 31 killi, statuy 1700f, flap 200x/hull). Mechanizm: regula obejmuje ~77% cyklu volley (cd>=7 z 30), linia kiteuje zamiast strzelac, a zaladowane dzialo wyprzedza ofiare poza zasieg (plant wymaga hasHittable). held=Withdraw 0 w obu grach - fix rally uniewinniony, winny tylko wpiecie. Revert potwierdzony: V1256 + V2048/32 kills. Propozycja do decyzji: wariant z plant-preserving (np. wymagaj hasHittable + edge, lub bar blizej pelnego cooldownu, lub ponizej plant) + A/B. Bez Twojego OK nie wpinam.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
