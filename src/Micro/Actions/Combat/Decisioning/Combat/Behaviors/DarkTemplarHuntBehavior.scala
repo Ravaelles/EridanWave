@@ -1,6 +1,6 @@
 package Micro.Actions.Combat.Decisioning
 
-import Lifecycle.With
+import Lifecycle.{PerGame, With}
 import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
 import Micro.Targeting.DarkTemplarHunt
@@ -20,7 +20,14 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * start tile instead of a main that does not exist; the anchor never
  * moves either way. Returns true when it hunts.
  */
-object DarkTemplarHuntBehavior {
+object DarkTemplarHuntBehavior extends PerGame {
+
+  /** Latched mark by hunter: the hunted blade's id. Survives sighting
+    * flicker so the pick never flaps between the hunt and an empty
+    * slot; cleared on release and every game. */
+  private val latched = new scala.collection.mutable.HashMap[Int, Int]()
+
+  override def reset(): Unit = latched.clear()
 
   def run(unit: FriendlyUnitInfo): Boolean = {
     if (unit.flying) return false
@@ -43,13 +50,30 @@ object DarkTemplarHuntBehavior {
     val candidates = unit.matchups.targets.view.filter(t =>
       t.alive && t.visible && t.detected && Protoss.DarkTemplar(t) &&
         DarkTemplarHunt.inHuntRange(t.tile.groundPixels(main) * Maff.inv32, warriors)).toVector
-    if (candidates.isEmpty) return false
+    if (candidates.nonEmpty) {
+      val marks = candidates.map(t =>
+        DarkTemplarHunt.Mark(t.tile.groundPixels(main) * Maff.inv32))
+      DarkTemplarHunt.pick(marks).foreach(i => {
+        latched(unit.id) = candidates(i).id
+        NearestShot.take(unit, "HuntEnemyTemplar", Seq(candidates(i)))
+      })
 
-    val marks = candidates.map(t =>
-      DarkTemplarHunt.Mark(t.tile.groundPixels(main) * Maff.inv32))
-    DarkTemplarHunt.pick(marks).foreach(i =>
-      NearestShot.take(unit, "HuntEnemyTemplar", Seq(candidates(i))))
+      return true
+    }
 
-    true
+    // Flicker bridge (owner order, Goon_v_DT): the pick flapped between
+    // the hunt and an empty slot every few frames while a blade sat on a
+    // flickering edge, so the hull re-aimed instead of fighting. A live
+    // blade seen within the mark memory stays the victim; the dead and
+    // the long-gone release to the duel. Same 48-frame vintage as the
+    // worker templar memory.
+    val kept = latched.get(unit.id).exists(dtId =>
+      With.units.getId(dtId).filter(dt =>
+        DarkTemplarHunt.keepMark(dt.alive, With.framesSince(dt.lastSeen)) &&
+          DarkTemplarHunt.inHuntRange(dt.tile.groundPixels(main) * Maff.inv32, warriors)
+      ).exists(dt => NearestShot.take(unit, "HuntEnemyTemplar", Seq(dt))))
+    if ( ! kept) latched.remove(unit.id)
+
+    kept
   }
 }

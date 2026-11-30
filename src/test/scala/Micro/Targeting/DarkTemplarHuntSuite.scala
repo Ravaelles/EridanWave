@@ -26,4 +26,11 @@ class DarkTemplarHuntSuite extends AnyFunSuite {
       DarkTemplarHunt.Mark(10.0),
       DarkTemplarHunt.Mark(20.0))).contains(1))
   }
+
+  test("a live blade seen within the mark memory stays hunted") {
+    assert(DarkTemplarHunt.keepMark(alive = true, framesSinceSeen = 0))
+    assert(DarkTemplarHunt.keepMark(alive = true, framesSinceSeen = 48))
+    assert( ! DarkTemplarHunt.keepMark(alive = true, framesSinceSeen = 49))
+    assert( ! DarkTemplarHunt.keepMark(alive = false, framesSinceSeen = 0))
+  }
 }

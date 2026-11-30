@@ -37,4 +37,14 @@ object DarkTemplarHunt {
   def pick(marks: Seq[Mark]): Option[Int] =
     if (marks.isEmpty) None
     else Some(marks.indices.minBy(i => marks(i).distToMainTiles))
+
+  /** Mark memory, in frames: a hunted blade stays the victim through
+    * sighting flicker this long - same vintage as the worker templar
+    * memory, so the pick never flaps between the hunt and an empty slot. */
+  val staleMarkFrames: Int = 48
+
+  /** Kept mark (pure numbers for the suite): a live blade seen this
+    * recently stays hunted; the dead or long-gone release to the duel. */
+  def keepMark(alive: Boolean, framesSinceSeen: Int): Boolean =
+    alive && framesSinceSeen <= staleMarkFrames
 }
