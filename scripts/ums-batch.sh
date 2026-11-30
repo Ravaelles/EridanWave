@@ -323,7 +323,7 @@ elif [ -n "$FILTER" ]; then
   # those one by one when a game needs them.
   gamedir="${GAME_ROOT:-$HOME/.wine/drive_c/sc}/maps/ums/rav/protoss"
   while IFS= read -r hit; do
-    [ -n "$hit" ] && RUNLIST+=("maps/$hit")
+    [ -n "$hit" ] && RUNLIST+=("maps/ums/rav/protoss/$hit")
   done < <(find -L "$gamedir" -type f \( -iname "*.scx" -o -iname "*.scm" \) 2>/dev/null | sed "s|^$gamedir/||" | grep -i "$FILTER" | sort)
   if [ "${#RUNLIST[@]}" -eq 0 ]; then echo "ums-batch: --filter '$FILTER' matches no maps" >&2; exit 2; fi
   echo "ums-batch: --filter '$FILTER' matches ${#RUNLIST[@]} maps, $TIMES game(s) each"
