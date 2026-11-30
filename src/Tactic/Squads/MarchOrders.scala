@@ -22,15 +22,24 @@ import Utilities.?
  */
 object MarchOrders {
 
+  /**
+   * Catch-up anchor (thin game seam, one home): the nearest ground enemy
+   * to the alpha centroid, measured once - every reinforcement compares
+   * against this one pixel, in the march gate and in the duel rejoin
+   * gate alike, so the two legs never disagree about who is catching up.
+   * No ground enemies, no anchor, no catch-up: the legs already march
+   * when there is nothing to dress for.
+   */
+  def catchUpAnchors(): (Option[Pixel], Double) = {
+    val alphaCentroid = With.tactics.attackSquad.centroidGround
+    val anchor = Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && ! e.flying))(_.pixelDistanceCenter(alphaCentroid)).map(_.pixel)
+    (anchor, anchor.map(a => alphaCentroid.pixelDistance(a) * Maff.inv32).getOrElse(Double.PositiveInfinity))
+  }
+
   private def readFacts(): MarchFacts = {
     val home = if (With.geography.ourBases.isEmpty) None else Some(With.geography.ourMain.heart.center)
-    // Catch-up anchor: the nearest ground enemy to the alpha centroid,
-    // measured once - every reinforcement compares against this one pixel.
-    // No ground enemies, no anchor, no catch-up: the legs already march
-    // when there is nothing to dress for.
-    val alphaCentroid = With.tactics.attackSquad.centroidGround
-    val catchUpAnchor = Maff.minBy(With.units.enemy.view.filter(e =>
-      e.alive && e.likelyStillThere && ! e.flying))(_.pixelDistanceCenter(alphaCentroid)).map(_.pixel)
+    val (catchUpAnchor, alphaAnchorTiles) = catchUpAnchors()
     MarchFacts(
       // Races from units on the board, not lobby slots: UMS maps field
       // several enemy races at once while only one ever shows up, and a
@@ -51,7 +60,7 @@ object MarchOrders {
       proxyRush        = With.enemies.exists(_.isTerran) && With.fingerprints.proxyRax(),
       home             = home,
       catchUpAnchor    = catchUpAnchor,
-      alphaAnchorTiles = catchUpAnchor.map(a => alphaCentroid.pixelDistance(a) * Maff.inv32).getOrElse(Double.PositiveInfinity))
+      alphaAnchorTiles = alphaAnchorTiles)
   }
 
   def sendUnits(squad: Squad, units: Iterable[FriendlyUnitInfo], defaultReturn: Option[Pixel] = None): Unit = {

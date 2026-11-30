@@ -78,9 +78,7 @@ object MarchUnit {
       // Trail behind the alpha, in tiles, to the shared anchor: positive
       // means joining from behind. No anchor, no trail - negative
       // infinity never clears the margin.
-      behindAlphaTiles = facts.catchUpAnchor
-        .map(a => unit.pixelDistanceCenter(a) * Maff.inv32 - facts.alphaAnchorTiles)
-        .getOrElse(Double.NegativeInfinity),
+      behindAlphaTiles = CatchUpMarch.behindAlphaTiles(unit, facts.catchUpAnchor, facts.alphaAnchorTiles),
       // Teeth, not paperwork: a hittable target in reach or incoming fire
       // owns the frame even behind the alpha - a far assigned target with
       // clear skies is a march, never a duel.

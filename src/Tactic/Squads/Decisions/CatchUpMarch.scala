@@ -17,6 +17,19 @@ import Utilities.Latch
  */
 object CatchUpMarch {
 
+  /** Trail behind the alpha, in tiles, to the shared anchor: positive
+    * means joining from behind. No anchor, no trail - negative
+    * infinity never clears the margin. One home for the march gate and
+    * the duel rejoin gate, so the two legs never disagree about who is
+    * catching up: the latch below absorbs the vintage, the number stays
+    * in one place. Types only, never game reads - the callers feed it.
+    */
+  def behindAlphaTiles(
+    unit: ProxyBwapi.UnitInfo.FriendlyUnitInfo,
+    anchor: Option[Mathematics.Points.Pixel],
+    alphaTiles: Double): Double =
+    anchor.map(a => unit.pixelDistanceCenter(a) * Mathematics.Maff.inv32 - alphaTiles).getOrElse(Double.NegativeInfinity)
+
   /** Trailing the alpha by this much (tiles), the unit is joining, not leading. */
   val behindMarginTiles: Double = 5.0
 

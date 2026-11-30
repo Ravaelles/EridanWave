@@ -1,6 +1,8 @@
 package Tactic.Squads.Decisions
 
 import org.scalatest.funsuite.AnyFunSuite
+import testkit.TestKit
+import bwapi.UnitType
 
 class CatchUpMarchSuite extends AnyFunSuite {
 
@@ -30,5 +32,17 @@ class CatchUpMarchSuite extends AnyFunSuite {
     CatchUpMarch.reset()
     assert(CatchUpMarch.catchUp(7, behindTiles = 6.1))
     assert( ! CatchUpMarch.catchUp(8, behindTiles = 5.0))
+  }
+
+  test("the trail reads one anchor for march and duel alike") {
+    TestKit.seedWorld()
+    // MarchUnits and the rejoin leg feed the same pixel: unit gap minus
+    // the alpha gap. No anchor, no trail - negative infinity never
+    // clears the margin, exactly like the old inline math.
+    val anchor = Some(Mathematics.Points.Pixel(320, 320))
+    val me = TestKit.friendly(UnitType.Protoss_Zealot, 4242, 320, 320 + 8 * 32)
+    assert(CatchUpMarch.behindAlphaTiles(me, anchor, alphaTiles = 3.0) == 5.0)
+    assert(CatchUpMarch.behindAlphaTiles(me, anchor, alphaTiles = 8.0) == 0.0)
+    assert(CatchUpMarch.behindAlphaTiles(me, None, alphaTiles = 3.0) == Double.NegativeInfinity)
   }
 }
