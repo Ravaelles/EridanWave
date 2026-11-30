@@ -28,6 +28,10 @@ class FightRulesSuite extends AnyFunSuite {
       (off.copy(carrierBrawl = true), (true,  "CarrierBrawl")),
       (off.copy(dragoonPack = true), (true,  "DragoonPack")),
       (off.copy(outmatchedGoon = true), (false, "OutmatchedGoon")),
+      (off.copy(zealotOutnumbered = true), (false, "FallbackOutnumbered")),
+      (off.copy(zealotDying = true), (false, "FallbackDying")),
+      (off.copy(zealotEven = true), (true, "EngageEven")),
+      (off.copy(zealotNumerous = true), (true, "EngageAsNumerous")),
       (off.copy(loneScout = true), (false, "LoneScout")),
       (off.copy(staticOutgunned = true), (false, "StaticOutgunned")),
       (off.copy(sunkenTrap = true), (false, "SunkenTrap")),
@@ -52,10 +56,25 @@ class FightRulesSuite extends AnyFunSuite {
       (off.copy(miners = true),      (true,  "Miners")),
       (off.copy(reave = true),       (true,  "Reave")),
       (off.copy(energized = true),   (true,  "Energized")))
-    assert(cases.size == 36)
+    assert(cases.size == 40)
     cases.foreach { case (facts, expected) =>
       assert(FightRules.decide(facts).contains(expected), expected)
     }
+  }
+
+  test("zealot mirror verdict keeps the brain's overwrite semantics") {
+    // The brain used to run after the vote and outrank everything except
+    // physics - the merged facts keep that order: mirror verdict beats
+    // commitment and enthusiasm, physics still beats the mirror.
+    assert(FightRules.decide(off.copy(committed = true, zealotOutnumbered = true)).contains((false, "FallbackOutnumbered")))
+    assert(FightRules.decide(off.copy(yolo = true, zealotDying = true)).contains((false, "FallbackDying")))
+    assert(FightRules.decide(off.copy(safe = true, zealotEven = true)).contains((true, "EngageEven")))
+    assert(FightRules.decide(off.copy(dragoonBrave = true, zealotNumerous = true)).contains((true, "EngageAsNumerous")))
+    assert(FightRules.decide(off.copy(zealotOutnumbered = true, zealotDying = true, zealotEven = true, zealotNumerous = true)).contains((false, "FallbackOutnumbered")))
+    assert(FightRules.decide(off.copy(zealotDying = true, zealotEven = true, zealotNumerous = true)).contains((false, "FallbackDying")))
+    assert(FightRules.decide(off.copy(zealotEven = true, zealotNumerous = true)).contains((true, "EngageEven")))
+    assert(FightRules.decide(off.copy(cantFight = true, zealotEven = true)).contains((false, "CantFight")))
+    assert(FightRules.decide(off.copy(static = true, zealotNumerous = true)).contains((true, "Static")))
   }
 
   test("pacifist outranks everything, including other refuse-to-fight rules") {

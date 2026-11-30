@@ -7,9 +7,11 @@ import Lifecycle.{Enemy, With}
 import Mathematics.Maff
 import Micro.Actions.Action
 import Micro.Actions.Protoss.Dragoon.DragoonPvpRetreat
+import Micro.Actions.Protoss.Zealot.DuelDecision
 import Micro.Targeting.CarrierTankHuntSeam
 import Micro.Targeting.FiltersRequired.TargetFilterScout
 import Tactic.Squads.Decisions.ClusterPosture
+import Tactic.Squads.Decisions.SquadState
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.?
@@ -48,7 +50,45 @@ object FightOrFlee extends Action {
   }
 
   private def gatherFacts(u: FriendlyUnitInfo): FightFacts =
-    errandsFacts(u, ordnanceFacts(u, cloakFacts(u, contactFacts(u, personalFacts(u)))))
+    zealotDuelFacts(u, errandsFacts(u, ordnanceFacts(u, cloakFacts(u, contactFacts(u, personalFacts(u))))))
+
+  /**
+   * Zealot mirror duel facts (verbatim port of BeZealotVsZealot's reads):
+   * the early-mirror duel table moves into the vote instead of
+   * overwriting it from a later brain. Gate (frame, zealot, Protoss
+   * foe, zealot/probe contact, drill mayFight) and the four DuelFacts
+   * read the brain's formulas exactly, so the merged verdict fires on
+   * the same frames the overwrite used to. The pick stays in the brain
+   * until the target stage owns picks (Etap 3).
+   */
+  private def zealotDuelFacts(u: FriendlyUnitInfo, base: FightFacts): FightFacts = {
+    val inMirror = Protoss.Zealot(u) &&
+      With.frame < Minutes(5)() &&
+      With.enemies.exists(_.isProtoss) &&
+      u.matchups.threatsInPixels(128).forall(_.isAny(Protoss.Zealot, Protoss.Probe)) &&
+      u.squad.map(s => SquadState.mayFight(s, With.frame)).getOrElse(true)
+    if ( ! inMirror) return base
+
+    val obviousTarget = Maff.minBy(u.matchups.targetsInPixels(16))(t => t.totalHealth / (1.0 + t.matchups.threatsInRange.count(u !=)))
+    val target = obviousTarget.orElse(u.matchups.targetNearest)
+    DuelDecision.decide(DuelDecision.DuelFacts(
+      outnumbered = DuelDecision.outnumberedBy(
+        u.matchups.threatsInPixels(24).filter(Protoss.Zealot).count(_.presumptiveTarget.contains(u)),
+        With.umsMode),
+      dying       = u.totalHealth < DuelDecision.dyingBelowHp(With.umsMode) && u.matchups.threatsInPixels(64).exists(t => t.totalHealth > 14 || t.cooldownLeft < u.cooldownLeft),
+      duelling    = target.exists(t => u.matchups.threatsInPixels(u.pixelsToGetInRange(t) + 32).forall(t ==) && u.totalHealth * (1 + u.confidence11) > t.totalHealth),
+      outnumbering = ! u.matchups.threatsInPixels(64).exists(_.presumptiveTarget.contains(u))
+        && target.exists(enemy =>
+        enemy.presumptiveTarget.exists(ally =>
+          ally.friendly.exists(_.agent.shouldFight)
+            || u.totalHealth * (1 + u.confidence11) > enemy.totalHealth)))) match {
+      case DuelDecision.FallbackOutnumbered => base.copy(zealotOutnumbered = true)
+      case DuelDecision.FallbackDying      => base.copy(zealotDying = true)
+      case DuelDecision.EngageEven         => base.copy(zealotEven = true)
+      case DuelDecision.EngageAsNumerous   => base.copy(zealotNumerous = true)
+      case DuelDecision.Undecided          => base
+    }
+  }
 
   private def personalFacts(u: FriendlyUnitInfo): FightFacts = FightFacts(
     pacifist    = ! u.canAttack && ! u.unitClass.castsSpells,

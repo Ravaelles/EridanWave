@@ -13,8 +13,10 @@ import scala.language.postfixOps
 
 object BeZealotVsZealot extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
-  // Pure decider: sets the fight vote, issues no orders itself - the march
-  // and the technique act on it, so the frame stays with whoever moves.
+  // Pick only: the mirror duel vote moved to FightRules.zealotDuel (same
+  // strings) - this brain keeps the obvious-target pick until the target
+  // stage owns picks (Etap 3, Q8). Issues no orders itself, so the claim
+  // stays with whoever moves.
   override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Zealot(unit)
 
   override def allowed(unit: FriendlyUnitInfo): Boolean = (
@@ -45,30 +47,17 @@ object BeZealotVsZealot extends Action {
           ally.friendly.exists(_.agent.shouldFight)
           || unit.totalHealth * (1 + unit.confidence11) > enemy.totalHealth)))) match {
       case DuelDecision.FallbackOutnumbered =>
-        // Pure decider: sets the fight vote, issues no orders itself -
-        // the march and the technique act on it, so the claim stays
-        // with whoever moves.
-        unit.agent.fightReason = "FallbackOutnumbered"
-        unit.agent.decideFight(false)
-
         return UnitControl.Declined
 
       case DuelDecision.FallbackDying =>
-        unit.agent.fightReason = "FallbackDying"
-        unit.agent.decideFight(false)
-
         return UnitControl.Declined
 
       case DuelDecision.EngageEven =>
-        unit.agent.fightReason = "EngageEven"
-        unit.agent.decideFight(true)
         unit.agent.toAttack    = target
 
         return UnitControl.Declined
 
       case DuelDecision.EngageAsNumerous =>
-        unit.agent.fightReason = "EngageAsNumerous"
-        unit.agent.decideFight(true)
         unit.agent.toAttack    = target
       case DuelDecision.Undecided =>
     }

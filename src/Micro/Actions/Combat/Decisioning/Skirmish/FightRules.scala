@@ -44,6 +44,10 @@ final case class FightFacts(
   energized   : Boolean = false,
   dragoonBrave: Boolean = false,
   dragoonPack: Boolean = false,
+  zealotOutnumbered: Boolean = false,
+  zealotDying   : Boolean = false,
+  zealotEven    : Boolean = false,
+  zealotNumerous: Boolean = false,
   outmatchedGoon: Boolean = false,
   loneScout     : Boolean = false,
   staticOutgunned: Boolean = false,
@@ -81,12 +85,28 @@ object FightRules {
    */
   def decide(f: FightFacts): Option[(Boolean, String)] =
     cannotFight(f)
+      .orElse(zealotDuel(f))
       .orElse(willToFight(f))
       .orElse(outmatched(f))
       .orElse(contactState(f))
       .orElse(cloakAndTricks(f))
       .orElse(noAmmunition(f))
       .orElse(objectives(f))
+
+  /**
+   * Zealot mirror verdict (owner order, merged from BeZealotVsZealot):
+   * the early-mirror duel table outranks every generic reason the way
+   * the brain's position used to - a mobbed blade flees even when brave,
+   * an even blade engages even when the sim blinks. cannotFight still
+   * wins above it (a hull that may not fight never duels). Reasons ride
+   * the brain's strings verbatim, so the trace cannot tell the move.
+   */
+  private def zealotDuel(f: FightFacts): Option[(Boolean, String)] =
+    if (f.zealotOutnumbered)      Some((false, "FallbackOutnumbered"))
+    else if (f.zealotDying)       Some((false, "FallbackDying"))
+    else if (f.zealotEven)         Some((true,  "EngageEven"))
+    else if (f.zealotNumerous)     Some((true,  "EngageAsNumerous"))
+    else None
 
   private def cannotFight(f: FightFacts): Option[(Boolean, String)] = {
     if (f.pacifist)         Some((false, "Pacifist"))
