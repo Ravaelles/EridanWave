@@ -81,12 +81,12 @@ Kolejność w `Combat.acquireTarget (:416-481)`: `releaseStale → ReaverTargets
 ## 3. Plan (etapy, każdy: pomiar → kernel/ bus → kasowanie nóg → testy → UMS)
 
 - Etap 0 — słownik i bramy: zamrozić `act/probe`; bramki DONE: zero `DuelBlank` z winy stanu, zero `RetreatSplit` sustained, zero `OrderShadow` sustained, base + StarEngine zielone.
-- Etap 1 — retreat/motion: jeden `advance` liczony w `FightFlow.read`, czytany przez technikę + engage + marsz. `selectBaseTechnique` i `marchTerminus` przestają liczyć `retreatPermitted/verdictRetreat` — biorą `heldArmy`. Pisacze `shouldFight` spoza vote (lista Q1) → czytelnicy. Miara: `RetreatSplit` zero.
+- Etap 1 — retreat/motion: głos mirror-zealotów scalony (FightRules.zealotDuel); pisarze spoza vote przeanalizowani: BeRushingZealot (tylko ladder - kolejka), Cast (NIE duplikat noEnergy: obejmuje uzbrojonych casterów - kolejka na grę ladderową), dodge (wyjątek survival, usankcjonowany jak boarding), BeMutalisk/GetRepaired (inne rasy, poza zakresem). Single advance: fold utrzymany (AdvanceSplit benign, suite pinują).
 - Etap 2 — ściana: `shouldPushThrough` jedynym deciderem; `buildingVeto/staticDress/standTiles/sunkenTrap/staticOutgunned` delegują (nie obok). Jeden predykat budynku + jedno okno 12T. Nogi AdjustLine/behind-goons/Standoff-hold/dress-wait tylko czytają.
 - Etap 3 — target: `acquireTarget` = jeden `pick` (ranking: ladder/focus/wall/reaver) + `hold` (reszta ramek). Wall-e i spread jako kandydaci, nie nadpisania. `toAttackSource` jedynym śladem. Miara: brak zmian picku bez kill/visible w logach.
 - Etap 4 — kite/close/volley: `KiteDecision` właścicielem „czy kite”; gate'y bramkami odczytu. Pasy cooldown rozłączne w suite.
 - Etap 5 — misja/templar: wszyscy czytają `SuicideMission.held`; commit czyszczony przy release/overmatched. Templar: `SquadRally.shouldPush` jedynym wyborem pozycji.
-- Etap 6 — latche: tabela okien do `COMBAT_REFACTOR.md`, scalanie parami z UMS A/B na każdym scaleniu.
+- Etap 6 — latche: tabela okien w sekcji 6 poniżej (jeden dom na pytanie); scalanie tylko parami z udowodnionym flapem na grze (reg. 4 - puste scalanie to ceremonia). Scalone: RetreatVerdict bus, MotionVerdict bus, SuicideMission latch+odds+commit, openingHolding usunięty, hunt latch, StickyAnchor. Reszta czyta współdzielone werdykty.
 
 Weryfikacja każdego etapu: kernel czerwony→zielony (wiele asercji na test) → base → StarEngine → jar → `ums-batch.sh` (Sunkens + ZealDrag + mirror): zero high-priority errors, zero splitów w ledgerach, mechanizm w logach.
 
@@ -125,3 +125,64 @@ przy każdym rozstrzygnięciu.
 - 2026-12-01 (1DragWounded, przyczyna ściany): steady heading trzymał prostą w ścianę (odświeżenie co 8f tylko re-synchronizuje; pogoń z tyłu = świeży ≈ trzymany), fallback clampował do ściany, dedup rozkazów dawał 1 Move na ~34f. Fix: `KiteEngine.pickWallSlide` (czysty kernel: strona wolna + dalsza od wroga, obie zablokowane = docisk) + seam `wallSlide` w gałęzi cruise. Base 1616 + KiteEngineSuite (macierz 6 asercji) + StarEngine KiteDecision 5/5. UMS: ściana zniknęła (śmierci w centrum 43,46/44,44 zamiast rogu 26,61); reszta to wyścig DPS 1-2 volley (doktryna, nie bug - wpis w kolejce).
 - 2026-12-01 (Drag_v_LingsUpg, unieruchomienie): samotny ocalały ze zwietrzałym ghostem stał ~2700 klatek (hunt odmawia ghostów w paśmie, Walk wymagał techniki Walk, veto stanu, brak squada). Fix: backstop mop-up w WalkStage tylko na nieodebranych klatkach, tylko dla samotnych (paki bit-identyczne) + `SearchBehavior.shouldSearch` (czysty kernel) + lone walk-down widocznych mobilnych (świeży ghost przy widocznym wrogu nie pinuje, bo hunt stoi). Base 1624 (SearchBehaviorSuite 8 asercji). A/B: bez searcha 0-2 timeouty ze stuck 1043/950/944f przy 38-39 killach; z searchem VICTORY 40/3 + timeouty aktywnego grindu (max stuck 142f, zero statues).
 - 2026-12-01 (smoke pełny na drzewie z oboma fixami, 6/6 map): 15Drag 1-1 + 1-1 + 0-1 (10/15; wariancja w paśmie 5-10 vs historyczne 6-14), 1DragWounded 0-2 + 0-2 + 1-1 (PIERWSZY WIN f530), LingsUpg 0-2 + 1-1 + 0-2 (WIN 40/3 + timeouty grindu), 1Drag 1-1 + 1-0, ZealDrag mirror 2-0 + 1-1 + 1-0, LingsHydra 2-0 + 1-1. Zero high-priority errors wszędzie, zero NOATTACH w finale. Wniosek: bugi kształtu (ściana, statua) naprawione i zwalidowane; reszta to wariancja duel-map + otwarta doktryna (flee-first bar, mop-up coverage) z kolejki.
+
+## 6. Tabela latchy (Etap 6, stan na 2026-12-01)
+
+Jeden dom na pytanie. Kolumny: holder | wejście / wyjście | kto czyta.
+Legenda: f = klatki, T = tile. Busy (RetreatVerdict 24f, MotionVerdict 3f downgrade,
+ClusterPosture minWithdraw 48f, TankVerdict 2.0/1.5, Hunt 72f stale) pinują
+kontrakty w suite'ach; nogi czytają, nigdy nie wyliczają obok.
+
+| Pytanie | Holder | Wejście / wyjście | Czytelnicy |
+|---|---|---|---|
+| Odwrót armii | RetreatVerdict bus | ostro wchodzi, 24f po ostatnim fighcie puszcza; UMS <240f nigdy | technika, marsz, FightFlow.read, CombatEngagement |
+| Pozwolenie na odwrót | RetreatAllowed | score<180 lub hard-counter + armed ≤12T (jednostka: hp≤35 zawsze) | oba ticki busa |
+| Ekspedycja | RetreatExtraPenalties | <12 wojów i ≥45T od mainu → ×0.75; mnożnik 0.6-1.0, floor 48f | technika, marsz, posture (ten sam vintage) |
+| Właściciel nóg | MotionVerdict bus | Withdraw>Duel>Dress>Advance; w górę ostro, w dół po 3f | marsz (tick), technika, duel, FightFlow.read, Hunt |
+| Postawa klastra | ClusterPosture latch | startWithdraw<0.35 / stop>0.65, coverage≥0.5, fight≥1.5 (histereza 0.2), minWithdraw 48f | FightOrFlee fallback, technika, marsz, duel advance |
+| Misja suicide | SuicideMission latch + odds | wchodzi w bazie (15T/30T), puszcza 2T dalej lub przy oddsach <30 (wejście ≥40); commit trackowany, PerGame reset | NoRetreat, advance, ekrany, marsz (wszyscy czytają held) |
+| Dress-wait lidera | MarchDress.dressing | wchodzi >2.5T przed mean, puszcza <1.5T | dressLeg (marsz) |
+| Outlier | MarchDress.outlier | wchodzi >2.5T, puszcza <1.5T (osobny dom, ten sam kształt) | outlierLeg, outlierStandsDown (duel+terminal czytają to samo) |
+| Far-wait (UMS PvP) | MarchDress.farWaiting | luka w (range, range+5T], puszcza ≤range lub >range+6T | farWaitHolding, MotionVerdict |
+| Dołączenie | CatchUpMarch | wchodzi 6T za alphą, puszcza w 4T | marsz (gate i werdykt - ten sam predykat) |
+| Samotny marsz | LoneMarch | wchodzi >17T, puszcza <13T (15T do decyzji) | roam gate (DISABLED w MarchGates - czeka na rozkaz) |
+| Dress (duel) | ApproachEnemyFormation.dressLatch | wróg w 12T (15T vs siege), puszcza +1.5T | Formation gate, Close outerGate (współdzielone) |
+| Pack-fight | ApproachEnemyFormation.packFightLatch | dowolny znak walki, puszcza gdy WSZYSCY czysto (2.0/3.5T) | Formation eligible |
+| Leash zealota | ZealotLeash latch | past leash (5.5/3.8/0.5), puszcza w releaseFor | leash leg |
+| Rejoin klastra | ClusterRejoin operateLatch | 8T z ofiarą / 14T bez ofiary | rejoin leg |
+| Pościg | CombatEngagement.pursuit | cel za 12T, puszcza w zasięgu/płodze/kontakcie | breakFormation |
+| Zakazany odwrót | NoRetreat.forbiddenLatch | wróg na/past natural choke, puszcza z marginesem | oba ticki busa, standGroundNow |
+| Artyleria keep-off | ArtilleryKeepOff.yielding | wchodzi w keepOff (13.1+2.0 wound), puszcza +1.0T | keep-off noga |
+| Werdykt czołgowy | TankVerdict | walcz ≥2.0 / 1.5, wracaj poniżej; dead-zone zawsze walczy | technika (Leave→Fallback), keep-off veto |
+| Hunt mop-up | HuntBehavior latchedTarget/StickyAnchor | trzyma świeże (≤72f), puszcza martwe/stare/kontakt | WalkStage gate (huntLatched), search defer |
+| Re-engage | ReengageLatch | trzyma Flee do clear+5T i werdyktu fight (lub confidence>0.5) | drabina techniki (latch leg, mierzony przez RetreatSplit) |
+| Rally radialne | SquadRally.isRallyingLatched | wchodzi radius+0.5T, puszcza radius-0.5T (Reaver +5T) | rallyLeg |
+| Cohesion | ClusterCohesion | mustRejoin 8T z ofiarą / shouldRejoin 14T bez | rejoin-legowisko (obok operateLatch - kandydat do scalenia, czeka na flap) |
+| Screen dragoonów | SquadState.screenHolds | blades istnieją + our spokój + blades w kontakcie | march + outerGate + formation (współdzielone) |
+| Wyczekiwanie ściany | MarchDress.shouldPushThrough | statyk ≤10T + even odds (brak latcha - budynki nie oddychają) | AdjustLine, behind-goons, Standoff-hold, dress-wait |
+| Flee powietrza | FleeRelocation | brak postępu 0.5T przez 72f → skręt 90° | corsair/shuttle flee (współdzielone) |
+| Corner guard | CornerAntiStuckGuard | strefa 10/15/20T (default/shuttle/corsair), blend 2:1 | AirFlee fleePixel/fleeScored (współdzielone) |
+
+## 7. Etap 3 RESZTA (do fazy mapowej; nie ruszać bez gry ze ścianą)
+
+Stan: designate usunięty, re-pick pack-fight + spreadWorkers + brain-picki działają,
+każdy pinowany osobno (FocusMemory/TargetPick/WorkerSpread suite'y).
+Zostało: wall-e jako kandydaci rankingu zamiast nadpisań.
+
+Kolejność dziś (`Combat.acquireTarget`): release → Reaver → choose (tylko pusty slot)
+→ re-choose (pack-fight) → WallBreach → EnemyWallIn (True blokuje Protoss/Break)
+→ ProtossWallIn → BreakTerranWallIn → spreadWorkers → choosePerch. Potem w dispatchu:
+AlwaysAttack → DTHunt → Brawl → Hunt/Search/Clear. Ostatni writer wygrywa.
+
+Docelowo: jeden ranking (`Target.choose` + strata jako filtry, reg. 19), jeden pick,
+hold do zwietrzenia. Kroki, każdy z suite + grą:
+1. Wall-e jako filtry-strata w ladderze (zachować priorytet: breach > wall-in > break),
+   BEZ natychmiastowych `Commander.attack` w nogach - nogi stawiają kandydata,
+   duel wydaje rozkaz. Wymaga: ladder PvT (depot chew) + PvP (wall-in) + UMS Sunkens.
+2. BeDarkTemplar/BeReaver picki → strata ladderu (masonry vs guns tradeoff).
+   Wymaga: ladder PvP (DT) + gry z Reaverem.
+3. Re-pick przy pack-fight zostaje (to synchronizacja slotu z FocusMemory, nie
+   drugi picker) - pin w FocusMemorySuite już jest; nie ruszać.
+
+NIE robić teraz: zmiana kolejności wydań bez gry ze ścianą donates depot/chew
+albo staje przed murem (dowód: WallStand/Rallying flap z kolejki).
