@@ -15,6 +15,11 @@
 #     against maps/ (or a path), so "3Drag_v_3Drag" finds
 #     maps/ums/rav/protoss/3Drag_v_3Drag.scm. Ambiguous names abort
 #     with the candidate list instead of playing the wrong map.
+#   --filter=SUB: duel mode over every map whose path contains SUB
+#     (case-insensitive filesystem search, e.g. --filter=goon plays all
+#     *Drag*/*Goon* maps, --times each). The curated MAPS list is
+#     ignored; BROKEN marks do not apply to unlisted maps. Use it for
+#     family sweeps ("do all dragoon maps pass?"), --maps for A/B duels.
 #   --times: how many games per map (default 4).
 #   --log-dir: where per-game logs land (default out/ums-vs-<timestamp>):
 #     <slug>--<i>.run.log (run.sh stdout: result, kills/lost, flap, waste),
@@ -36,6 +41,7 @@ TIMEOUT=""
 TIMEOUT_GIVEN=0
 SPEED=0
 ONLY=""
+FILTER=""
 MAPS_ARG=""
 TIMES=4
 LOGDIR=""
@@ -44,14 +50,17 @@ for arg in "$@"; do
     --timeout=*) TIMEOUT="${arg#--timeout=}"; TIMEOUT_GIVEN=1 ;;
     --speed=*) SPEED="${arg#--speed=}" ;;
     --only=*) ONLY="${arg#--only=}" ;;
+    --filter=*) FILTER="${arg#--filter=}" ;;
     --maps=*) MAPS_ARG="${arg#--maps=}" ;;
     --times=*) TIMES="${arg#--times=}" ;;
     --log-dir=*) LOGDIR="${arg#--log-dir=}" ;;
     *) echo "unknown arg: $arg" >&2; exit 2 ;;
   esac
 done
+if [ -n "$FILTER" ] && [ -n "$MAPS_ARG" ]; then echo "ums-batch: pick one of --filter or --maps" >&2; exit 2; fi
+if [ -n "$FILTER" ] && [ -n "$ONLY" ]; then echo "ums-batch: pick one of --filter or --only" >&2; exit 2; fi
 if [ -z "$TIMEOUT" ]; then
-  if [ -n "$MAPS_ARG" ]; then TIMEOUT=600; else TIMEOUT=100; fi
+  if [ -n "$MAPS_ARG" ] || [ -n "$FILTER" ]; then TIMEOUT=600; else TIMEOUT=100; fi
 fi
 if [ -z "$LOGDIR" ]; then
   LOGDIR="out/ums-vs-$(date +%Y%m%d-%H%M%S)"
@@ -307,6 +316,14 @@ if [ -n "$MAPS_ARG" ]; then
     RUNLIST+=("$(resolve_map "$q")") || exit 1
   done
   if [ "${#RUNLIST[@]}" -eq 0 ]; then echo "ums-batch: --maps is empty" >&2; exit 2; fi
+elif [ -n "$FILTER" ]; then
+  RUNLIST=()
+  gamedir="${GAME_ROOT:-$HOME/.wine/drive_c/sc}/maps"
+  while IFS= read -r hit; do
+    [ -n "$hit" ] && RUNLIST+=("maps/$hit")
+  done < <(find -L "$gamedir" -type f \( -iname "*.scx" -o -iname "*.scm" \) 2>/dev/null | sed "s|^$gamedir/||" | grep -i "$FILTER" | sort)
+  if [ "${#RUNLIST[@]}" -eq 0 ]; then echo "ums-batch: --filter '$FILTER' matches no maps" >&2; exit 2; fi
+  echo "ums-batch: --filter '$FILTER' matches ${#RUNLIST[@]} maps, $TIMES game(s) each"
 else
   RUNLIST=()
   for entry in "${MAPS[@]}"; do
