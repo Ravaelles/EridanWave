@@ -86,6 +86,12 @@ FINAL MATRIX 2026-12-01 (wszystkie err 0; W-L po 2 repach; fix rally w jarze od 
 - AvoidDarkTemplar vs WYKRYTE DT (owner order 2026-12-01, Goon_v_DT): dodge odpowiada tez na widzialne ostrza - workers zawsze (juz bylo: WorkerDarkTemplarFlee 3.0 latch + pamieci 48f, bez zmian), zealot nigdy gdy wykryty (bije sie), inne tylko gdy totalHp<=100 LUB cooldown>=7 (answersDetected kernel +9 wierszy suite). nearestKillerSeen w AvoidUnseenKillers (lurkerzy bez zmian - tylko unseen). Base 1630 green.
 A/B Goon_v_DT (jar synced): 1-1 (D2 f1223 + V4 f1553) vs baseline 1-1 (V4 + D0-5 f629). Regul odpalila: AvoidDarkTemplar 0 -> 100/123 aktow. Podloga podniesiona (wipe 0/5 w 629f -> 2 kille w 1223f), sufit ten sam. Flap zdrowy (12-20x/1200-1500f). W-L flat = variance mapy; doktryna WHEN (stac vs uciekac z wykrytym DT) na razie Twoja: nie ruszam.
 
+- Goon_v_DT DIAGNOZA 2026-12-01 (naprawde dwie osobne sprawy, obie udowodnione logami):
+  (A) STATUA hunt-vs-retreat (sweep g2, unit 0, stuck 1154f/1162f): pick flapuje DarkTemplar#5(src=, hunt) <-> NIC co 6-16f od f269, nogi RetreatSimple(Committed 80vs20)/Walk, held NIGDY Withdraw (czysty duel-side split). 26 flipow Hunt<->Retreat w DEATHWATCH.
+  (B) CLOSURE-MISS (probe game, D3/1): wszystkie 3 mobile martwe ~f623, Nexus#1 NIGDY nie widziany (0 sightings - jedyny 'Nexus' w logu to profiler), 2600f Search/Walk, DEFEAT f3203. Zwycistwo WYMAGA Nexusa (pattern 5 gier: 4 kille z Nexusem = WIN, <=3 bez = LOSS; g1 bral Nexusa od f425 incumbent). Observer babysituje (626+2247 aktow, 18x8f BeDetector<->AdvanceGate dither - kosmetyka, detekcja trzymana, DT widzialne cala gre) zamiast scoutowac.
+  NASTEPNY KROK (A): rozstrzygnac przyczyne flapu - (i) mustHideFromTemplar cooldown-gate, (ii) detection-flicker na granicy zasiegu obs, (iii) Target.choose nadpisuje hunt-pick (docstring DarkTemplarHunt mowi 'before Target.choose' - sprawdzic kolejnosc!). Kandydat-fix zalezny od wyniku: latch marki 48f (jak freshTemplarMemory) albo hunt nie rusza engaged-pick. BEZ KODU dopoki test nie rozstrzygnie - reg 4.
+  NASTEPNY KROK (B): decyzja wlasciciela - to kuzyn PARKED stalled-duel fetch + mop-up watch. Opcje: unpark fetch, scout obs w UMS-endgame, Search-to-buildings. Bez gry probe z behavior.txt nie ruszac.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
