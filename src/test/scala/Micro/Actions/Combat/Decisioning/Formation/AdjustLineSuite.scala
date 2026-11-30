@@ -14,6 +14,15 @@ class AdjustLineSuite extends AnyFunSuite {
     assert( ! AdjustLine.shouldYield(ownTiles = 9.0, avgTiles = 7.0))
   }
 
+  test("an outnumbering pack holds its line: +40% with 80hp never yields") {
+    assert(AdjustLine.holdsOutnumbered(usSkim = 140.0, foeSkim = 100.0, totalHp = 80))
+    assert(AdjustLine.holdsOutnumbered(usSkim = 200.0, foeSkim = 100.0, totalHp = 180))
+    assert(AdjustLine.holdsOutnumbered(usSkim = 0.0, foeSkim = 0.0, totalHp = 80))
+    assert( ! AdjustLine.holdsOutnumbered(usSkim = 139.9, foeSkim = 100.0, totalHp = 180))
+    assert( ! AdjustLine.holdsOutnumbered(usSkim = 140.0, foeSkim = 100.0, totalHp = 79))
+    assert( ! AdjustLine.holdsOutnumbered(usSkim = 100.0, foeSkim = 100.0, totalHp = 180))
+  }
+
   test("exactly at tolerance holds the line, no flap") {
     assert( ! AdjustLine.shouldYield(ownTiles = 6.75, avgTiles = 7.0, toleranceTiles = 0.25))
     assert(AdjustLine.fallbackTiles(ownTiles = 6.75, avgTiles = 7.0, toleranceTiles = 0.25) == 0.0)

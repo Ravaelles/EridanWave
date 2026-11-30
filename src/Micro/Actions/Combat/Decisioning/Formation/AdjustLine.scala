@@ -58,6 +58,16 @@ object AdjustLine {
   def shouldYield(ownTiles: Double, avgTiles: Double, toleranceTiles: Double = AdjustLine.toleranceTiles): Boolean =
     avgTiles - ownTiles > toleranceTiles
 
+  /** Outnumbered-line hold (owner order): a pack forty percent stronger
+    * holds instead of dressing the vanguard back - an Attack/AdjustLine
+    * flap every other frame trades a won line for footwork. Only sturdy
+    * hulls (80hp or more): a marked blade still falls back. */
+  val outmatchAdvantage: Double = 1.4
+  val sturdyHullHp: Int = 80
+
+  def holdsOutnumbered(usSkim: Double, foeSkim: Double, totalHp: Int): Boolean =
+    totalHp >= sturdyHullHp && usSkim >= outmatchAdvantage * foeSkim
+
   /**
    * Backward step, in tiles (pure tiles for the suite): land exactly on
    * average-minus-tolerance, never forward. A hull exactly at tolerance

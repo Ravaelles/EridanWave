@@ -133,6 +133,14 @@ object ApproachEnemyFormation {
     nearestDetectedFoe(unit) match {
       case None => None
       case Some(foe) =>
+        // Outnumbered line holds (owner order): a pack forty percent
+        // stronger with a sturdy hull never dresses its vanguard back -
+        // the Attack/AdjustLine flap every other frame trades a won line
+        // for footwork. Same skim the push below reads, computed once.
+        val (wallUs, wallFoe) =
+          Tactic.Squads.Decisions.MarchDress.localSkim(unit, With.units.ours.view)
+        if (AdjustLine.holdsOutnumbered(wallUs, wallFoe, unit.totalHealth)) return None
+
         // Winning duels plant (owner order): a longer gun billing this
         // foe at three-to-two never yields the line - the fallback would
         // donate a won trade one step at a time. The leash reads the same
@@ -147,8 +155,6 @@ object ApproachEnemyFormation {
         // here so the duel and the march never disagree at the wall.
         // Local window is the push window, never a second vintage.
         // Scan is the shared wallScan: same filters the leg ran inline.
-        val (wallUs, wallFoe) =
-          Tactic.Squads.Decisions.MarchDress.localSkim(unit, With.units.ours.view)
         // Tanks gate the push (owner order): a covered wall waits for the
         // maxed army or an explicit forced fight, never pushes on odds.
         val shellTiles =
