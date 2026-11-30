@@ -1,6 +1,6 @@
 package Tactic.Squads.Decisions
 
-import Lifecycle.With
+import Lifecycle.{PerGame, With}
 import Mathematics.Maff
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Group.FriendlyUnitGroup
@@ -17,8 +17,14 @@ import Utilities.Latch
  * (and splitting the army in half). A locally outmatched pack (seven-tenths
  * weaker in the twelve-tile window) abandons the mission outright: the
  * commit would donate the hull, so the retreat owns the frame instead.
+ * Commits are mission-owned and released with the mission: a hull that
+ * leaves (or outlives) the mission stops voting Committed, otherwise the
+ * stale flag would bypass the abandon odds forever. Other owners assert
+ * their own commits every frame they care (rush re-sets, UMS blankets,
+ * drops ride), so releasing only mission-owned commits never steals
+ * theirs.
  */
-object SuicideMission {
+object SuicideMission extends PerGame {
 
   private def mainHeart = With.scouting.enemyMain.map(_.heart.center)
 
@@ -27,13 +33,34 @@ object SuicideMission {
 
   /**
    * Commit the unit to the mission while it holds; true while it holds.
+   * Releases the commit when the mission abandons an outmatched hull:
+   * a stale flag would keep voting Committed past the abandon odds and
+   * donate the retreat the verdict just ordered. Only mission-owned
+   * commits release here, and only on the abandon the owner ordered -
+   * a strong hull walking home keeps its flag (status quo ante), and
+   * every other owner re-asserts its own commits every frame it cares
+   * (rush re-sets, UMS blankets, drops ride), so the release never
+   * steals theirs. Loaded and immobile hulls keep theirs regardless:
+   * they cannot retreat on their own, so the vote is moot for them.
    */
   def assign(unit: FriendlyUnitInfo): Boolean = {
     val active = isActive(unit)
 
-    if (active) unit.agent.commit = true
+    if (active) {
+      committed += unit.id
+      unit.agent.commit = true
+    } else if (unit.canMove && ! unit.loaded && overmatched(unit) && committed.remove(unit.id)) {
+      unit.agent.commit = false
+    }
 
     active
+  }
+
+  /** Mission-owned commits: ids this mission committed and must release. */
+  private val committed = new scala.collection.mutable.HashSet[Int]()
+
+  override def reset(): Unit = {
+    committed.clear()
   }
 
   /** Live read, no stored state: true while the unit sits in the enemy base. */
