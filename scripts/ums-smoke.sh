@@ -24,10 +24,12 @@ for arg in "$@"; do
 done
 
 MAPS=(
-  "ums/rav/protoss/15Drag_v_16Drag.scm"
-  "ums/rav/protoss/1DragWounded_v_1Zeal.scm"
-  "ums/rav/protoss/Drag_v_LingsUpg.scm"
-  "ums/rav/protoss/1Drag_v_1Drag.scm"
+  "15Drag_v_16Drag.scm"
+  "1DragWounded_v_1Zeal.scm"
+  "Drag_v_LingsUpg.scm"
+  "1Drag_v_1Drag.scm"
+  "ZealDrag_v_ZealDrag"
+  "ZealDrag_v_LingsHydra.scm"
 )
 
 FAIL=0
