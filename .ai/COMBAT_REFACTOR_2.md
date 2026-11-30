@@ -61,7 +61,7 @@ Zasady (ostrzejsze niż w części 1 — najważniejszy system, bez pośpiechu):
 `KiteDecision.decide` — jedyny werdykt (po refaktorze). Bramki wejścia dalej głosują osobno: `VolleyDuelStage (shouldVolley)`, `Abuse (canAbuse + spacetime)`, `SuperKite (Wraith/Muta)`, `TankHug/Hold`, `KiteAway always-move`. `FightFlow.read.kiteWanted` czyta ten sam werdykt, ale `closeCalled` liczy z `threats` niezależnie.
 
 ### Q8. Kto jest ofiarą (jeden slot, ~19 pisarzy w ramce)
-Kolejność w `Combat.acquireTarget (:416-481)`: `releaseStale → ReaverTargets → choose (ladder, tylko gdy pusto) → re-choose przy packFighting (:463) → WallBreach → EnemyWallIn (True blokuje Protoss/Break) → ProtossWallIn → BreakTerranWallIn → spreadWorkers → choosePerch`. Potem w dispatchu: `AlwaysAttack → DTHunt → Brawl → Hunt/Search/Clear`, a na wydaniu `CommanderEngage.closeIn:136` robi re-pick przy `≤0.15 range`. `BeDarkTemplar`/`BeReaver` piszą poza `acquireTarget`. Ostatni writer wygrywa.
+Kolejność w `Combat.acquireTarget (:416-481)`: `releaseStale → ReaverTargets → choose (ladder, tylko gdy pusto) → re-choose przy packFighting (:463) → WallBreach → EnemyWallIn (True blokuje Protoss/Break) → ProtossWallIn → BreakTerranWallIn → spreadWorkers → choosePerch`. Potem w dispatchu: `AlwaysAttack → DTHunt → Brawl → Hunt/Search/Clear`. Re-pick przy wydaniu (`closeIn` designate `≤0.15 range`) USUNIĘTY 2026-12-01 (12 gier smoke: zero designacji). `BeDarkTemplar`/`BeReaver` piszą poza `acquireTarget`. Ostatni writer wygrywa.
 
 ### Q9. Templar
 `templarLeg` (escort 3.0 vs push do spearheada 120+; ladder-only) vs `ClusterRejoin` standoff dla loaded vs `spellIntent` vs `StormStand` vs `PsionicStorm.canCast` w `shouldHold`. Trzy miejsca decydują, gdzie stoi ten sam hull.
@@ -72,7 +72,7 @@ Kolejność w `Combat.acquireTarget (:416-481)`: `releaseStale → ReaverTargets
 ## 2. Duplikacja rozkazów i zbędne wykonania (co mierzymy przed kasowaniem)
 
 1. Podwójne drzwi: `Commander.move/attack/hold/forceTo` wołane z nogi i z `CommanderEngage.closeIn` / `CombatManeuvers` w tej samej ramce — liczy `IssuedOrderFuse`, nazywa `DuelBlank/MotionMismatch`.
-2. Podwójny pick: `Target.choose` wywoływany przy pustym slocie, przy pack-fight co ramkę i przy wydaniu — ten sam hunter liczony 3×.
+2. Podwójny pick: `Target.choose` wywoływany przy pustym slocie i przy pack-fight co ramkę (re-pick przy wydaniu usunięty 2026-12-01) — do scalenia w Etapie 3.
 3. Podwójne skany: `With.units.enemy/ours` filtrowane per jednostka per noga (budynki + skim 12T w pushu liczony w 3 nogach + suicide). Memo tylko w `SuicideMission`.
 4. Podwójne ticki busa: `RetreatVerdict.update` z marszu i z techniki (last-writer-wins + hold maskuje).
 5. Martwe nogi: `CoolingSlide` (vs Zerg/Terran stoi, tylko `Declined`), `openingHolding` (retired), `LoneMarch` (disabled), `CrucialShoot` (seam zawsze false — shadow mierzy lukę).
@@ -108,14 +108,17 @@ przy każdym rozstrzygnięciu.
    `AlwaysAttackStage`; reg. 8: nie przepisywać działającego). Seam zostaje
    `false`, lukę mierzy `OrderShadow` (reg. 15: diagnostyka przez ledger).
    Zero zmian w kodzie.
-4. ~~`closeIn` designate re-pick~~ — ROZSTRZYGNIĘTE kierunkowo: `toAttack` z duelu
-   wygrywa, ladder re-pick schodzi do safety-netu na `targetsInRange` tylko gdy
-   slot pusty/zwietrzały. Implementacja w Etapie 3 z A/B (Sunkens + mapa ze ścianą),
-   nie osobnym commitem — to detal w ramach już zaplanowanej architektury
-   (jeden pick + hold), nie nowa decyzja (reg. 23: rosnąć istniejącą logikę).
+4. ~~`closeIn` designate re-pick~~ — ROZSTRZYGNIĘTE usunięciem (Etap 3, Q8):
+   TargetDesignate ledger przez 12 gier smoke (6 map) czytał zero designacji —
+   duel podchodzi manewrami i Volley, nigdy oknem 15% range. Gałąź + margines
+   + suite usunięte (ledger, który to udowodnił, też — scaffolding, który
+   udowodnił tezę, odchodzi). Fallback (plain move / attackMove) robił 100%
+   pracy już wcześniej. Base 1615; A/B: mirror VICTORY, 3Zeal 2-0 z FallbackDying,
+   Sunkens bez zmian tekstury, zero high-priority errors.
 
 ## 5. Wykonane (log pracy, najnowsze na dole)
 - 2026-11-30: SlotDiscipline 8T → delegacja do MarchDress (jedna implementacja) + test własności 8T/12T (SlotDisciplineSuite). Base 1616.
 - 2026-11-30: martwy `holdOpening` + latch + `openingHoldFrames` usunięte (zero callerów produkcyjnych). Base 1616.
 - 2026-11-30: `dressLeg` staticNear `isStaticDefense` → `isBuilding` (depot wall już nie pozuje). Base 1616; UMS ZealDrag 1-1, Sunkens 0-1, zero high-priority errors.
 - 2026-12-01 (Etap 1, Q1): głos mirror-zealotów scalony do FightRules.zealotDuel (nowa grupa po cannotFight, stringi mózgu verbatim) przez FightOrFlee.zealotDuelFacts; BeZealotVsZealot nie pisze już decideFight (0 writerów poza vote), trzyma tylko pick do Etapu 3. Base 1617 (FightRulesSuite +1 test). UMS 3Zeal_v_3Zeal A/B: baseline 1-1 (FallbackDying x4) vs merge 2-0 (FallbackDying x3+3), low-only errors - te same powody, jeden writer.
+- 2026-12-01 (Etap 3, Q8): martwy re-pick w `closeIn` usunięty (gałąź + `designateMarginShare/shouldDesignate` + suite + ledger): 12 gier smoke, zero designacji. Base 1615; smoke 6/6 map fought (2-0, 2-0, 1-1, 1-1, 0-2 known-open, 0-2 mop-up-stall), zero high-priority errors.
