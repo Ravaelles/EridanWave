@@ -50,6 +50,9 @@ Details live in `details/` - the queue keeps one line per item.
 - DuelStarvation tripwire 2026-12-01 (3 ladder games: 2000-4000f per hull, Crona dragoons, HaoPan zealots+dragoon): symptom of the flaps above (unready from constant re-orders), not its own bug. Re-run the tripwire after the flap fixes land; if it persists with no flap, dig at the sleeper.
 - Ladder loss shapes 2026-12-01: BetaStar 16/101, Crona 76/197, HaoPan 71/327 - mechanisms fire (ledgers quiet, low-only errors), strategy gap, not refactor. Owner scope.
 
+- Etap 3 wall-e ranking (COMBAT_REFACTOR_2 sekcja 7): wall-e nadpisuja ladder zamiast kandydowac. Potrzebna gra ze sciana (ladder PvT depot lub PvP wall-in) + UMS Sunkens A/B. Bez gry nie ruszac.
+- Ladder: BeRushing vote merge + Cast + SuicideMission + templar push (walidacja): kod gotowy, potrzebne ksztalty (opening rush PvP, caster z/bez energii, kula we wrogim mainie, HT 120+ z przodu). Tylko walidacja, bez zmian kodu bez gry.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
