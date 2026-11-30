@@ -62,6 +62,10 @@ Details live in `details/` - the queue keeps one line per item.
 - UMS matrix wyniki 2026-12-01: Zeal_v_Lings 1-1 (V1190/D860, err 0); 5Zeal_v_Lings 1-1 (V1025/D1124, err 0); Zeal_v_Zeal 0-2 (D2774 10/16, D1157 2/16, RetreatSimple FallbackOutnumbered 50vs50 x446); Drag_v_Lings 2-0 (V1190/V1322); Drag_v_Hydra 0-2 (D4820 13/2, D4820 14/1, timeout-przy-przewadze); 3Drag_v_3Drag 0-2 (D497 1/3, D563 2/3, parked-kandydat); 1Drag_v_1Zeal 2-0 (V596/V530); ZealDrag_v_Zeal 0-2 (D4820 11/8 stuck332f, D4820 11/1). Reszta matrycy w batchu ponizej.
 - UMS matrix wyniki 2026-12-01: do wpisania po batchach (kills/lost + high errors + mechanizm).
 
+- DIAGNOZA Zeal_v_Zeal 0-2 (D2774 10/16, D1157 2/16): gra 2 to wipe przy FallbackOutnumbered 50vs50 (446x Retreat/RetreatSimple, 415x AdvanceGate/RetreatSimple) - cala armia wycofuje przy remisie liczebnym. Podejrzenie: lokalne outnumbered (>3 atakujacych w UMS) odpala sie w scisku 16v16 na kazdym kadlubie naraz, armia sklada sie do rogu. Sprawdzic: rozklad attackers-per-hull w logu gry 2 + czy DuelDecision.outnumberedUms=3 nie za czuly w zwarciu mirror. Bez testu nie ruszac (reg 4).
+- DIAGNOZA Drag_v_Hydra 0-2 (D4820 13/2, D4820 14/1): timeout przy przewadze killowej, flap 170-210x/hull, waste niski (59f/303f). Podejrzenie: duel atakuje ghosta / hydry kite'uja w nieskonczonosc poza zasiegiem, brak domkniecia (mop-up pack-hole wariant ranged?). Sprawdzic: ogon gry (ostatnie 500 klatek, dystans do najblizszego wroga) + czy Search/Close przejmuje po wyczerpaniu celow. Bez repro nie ruszac.
+- DIAGNOZA ZealDrag_v_Zeal 0-2 (D4820 11/8, 11/1, Drag97 stuck 332f/365f): jeden dragoon zakleszczony 332f przy niskim flap (42x). Podejrzenie: klin terenowy / dress-slot, nie flap. Sprawdzic: pozycje Drag97 (PROBE Move) + czy to ten sam pocket co Large-fleer (12,4x). Bez pozycji nie ruszac.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
