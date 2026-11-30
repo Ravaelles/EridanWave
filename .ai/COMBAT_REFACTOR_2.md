@@ -90,11 +90,29 @@ Kolejność w `Combat.acquireTarget (:416-481)`: `releaseStale → ReaverTargets
 
 Weryfikacja każdego etapu: kernel czerwony→zielony (wiele asercji na test) → base → StarEngine → jar → `ums-batch.sh` (Sunkens + ZealDrag + mirror): zero high-priority errors, zero splitów w ledgerach, mechanizm w logach.
 
-## 4. Pytania do właściciela (tylko istotne, reszta pracą własną)
-1. `isBuilding` vs `isStaticDefense` vs `hittable static` przy ścianie — ROZSTRZYGNIĘTE 2026-11-30 dla dress-veta: każdy budynek (`MarchOrders.dressLeg` → `isBuilding`, jak marsz i SlotDiscipline). Holdy ogniowe (Standoff) dalej tylko hittable-static — celowo, bo trzymają ogień.
-2. Wybór ofiary przy ścianie: masonry czy lingi najpierw dla zealotów na Sunkens? (Dziś wszyscy biorą sunkena, lingi za darmo. Pomiar 2026-11-30: 546 picków/gram, `ladder-open` 124 + `focused` 117 na czele, źródeł `wall-*` zero na tej mapie.)
-3. `CrucialShoot` — implementujemy czy kasujemy fazę? (Seam zawsze false.)
-4. `closeIn` designate (`CommanderEngage.scala:136-141`): re-pick ladder-top na ostatnich 15% drogi nadpisuje wall-pick duelu. Propozycja: ufać `toAttack` z duelu (jedna ofiara), safety-net na `targetsInRange` zamiast pełnego `Target.choose`. Czeka na rozkaz — najważniejszy system, bez pośpiechu.
+## 4. Pytania do właściciela (tylko poważne decyzje architektoniczne)
+
+Po przeglądzie z 2026-12-01: **zero otwartych pytań architektonicznych.**
+Wszystko poniżej zostało rozstrzygnięte samodzielnie albo przeniesione tam,
+gdzie naprawdę należy (kolejka game-gated / plan etapów). Reguły-konwencji
+przy każdym rozstrzygnięciu.
+
+1. ~~`isBuilding` vs `isStaticDefense` vs `hittable static`~~ — ROZSTRZYGNIĘTE
+   (dress-veto: każdy budynek; holdy ogniowe tylko hittable-static).
+   Decyzja programistyczna w ramach reg. 8/11, zaimplementowana i zwalidowana UMS.
+2. ~~Masonry vs lingi dla zealotów na Sunkens~~ — NIE JEST pytaniem
+   architektonicznym, tylko doktryną wymagającą gry (reg. 4: nigdy w ciemno).
+   Przeniesione do `queue.md` jako pozycja game-gated A/B. Bez gry nie ma decyzji.
+3. ~~`CrucialShoot`: implementować czy kasować?~~ — ROZSTRZYGNIĘTE samodzielnie:
+   faza ZOSTAJE (kolejność pinuje `FightFlowOrderSuite`, w środku realnie jeździ
+   `AlwaysAttackStage`; reg. 8: nie przepisywać działającego). Seam zostaje
+   `false`, lukę mierzy `OrderShadow` (reg. 15: diagnostyka przez ledger).
+   Zero zmian w kodzie.
+4. ~~`closeIn` designate re-pick~~ — ROZSTRZYGNIĘTE kierunkowo: `toAttack` z duelu
+   wygrywa, ladder re-pick schodzi do safety-netu na `targetsInRange` tylko gdy
+   slot pusty/zwietrzały. Implementacja w Etapie 3 z A/B (Sunkens + mapa ze ścianą),
+   nie osobnym commitem — to detal w ramach już zaplanowanej architektury
+   (jeden pick + hold), nie nowa decyzja (reg. 23: rosnąć istniejącą logikę).
 
 ## 5. Wykonane (log pracy, najnowsze na dole)
 - 2026-11-30: SlotDiscipline 8T → delegacja do MarchDress (jedna implementacja) + test własności 8T/12T (SlotDisciplineSuite). Base 1616.

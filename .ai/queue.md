@@ -43,6 +43,8 @@ Details live in `details/` - the queue keeps one line per item.
 - Early-press PvZ kite 2026-11-29 (owner: kite closing blades, don't wait for contact; fleeing boxed dragoons make room): KiteEngine.pressesEarly kernel + suite wired into meleePressing; clearsEscape kernel + suite (shields<=10, 3+ mates in 0.5 tiles) pushes mates via the traffic system on the fleeing hull's far flight. UMS ZealDrag_v_LingsHydra FIRST WINS 2-0 (62:19, plants doubled, kite 63-68 acts) - was 0-3/1-2.
 - PvT kite + follow-cam 2026-11-29 (owner: mirror holds are PvP-only, dragoons kite healthy in PvZ AND PvT; camera follows Alpha centroid): SteadyGround/zergFresh bypass on press (not wounds), Terran stand-down scoped to non-dragoons, meleePressing admits closing guns, pressesTerran kernel + suite. UMS ZealDrag 1-1 (31-14 win), 5Drag 1-1 (18-1 win). Kite acts 54-87/game when pressed; DuelBlank/KiteGate tripwires prove declines are no-contact only. Open: pack trickle-feed on scattered starts (owner doctrine call).
 
+- Sunkens victim order 2026-12-01 (zealots pick masonry over lings): all blades target the Sunken while lings chew free (546 picks/game: ladder-open 124 + focused 117, zero wall-*). Needs an A/B game (lings-first vs masonry-first) before any doctrine call - rule 4, never fix blind.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
