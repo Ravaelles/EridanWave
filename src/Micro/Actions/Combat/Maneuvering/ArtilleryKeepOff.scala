@@ -4,28 +4,24 @@ import Lifecycle.With
 import Mathematics.{Maff, WoundMargin}
 import Mathematics.Points.Pixel
 import Micro.Agency.Commander
-import Micro.Actions.Combat.Decisioning.TankHug
-import Micro.Actions.Protoss.DarkTemplar.DarkTemplarEvade
-import ProxyBwapi.Races.{Protoss, Terran}
+import ProxyBwapi.Races.Terran
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
-import Tactic.Squads.Decisions.TankVerdict
+import Tactic.Squads.Decisions.{CanBeatTanksDefence, TankVerdict}
 import Utilities.Latch
 
 /**
  * Artillery keep-off, one rule near the top of every retreat plan (no
- * game in the kernel): a detected ground unit of any class that does
- * not want battle with the guns never closes inside 13.1 tiles of one,
+ * game in the kernel): a detected ground unit of any class that is not
+ * under a forced battle order never closes inside 13.2 tiles of one,
  * plus up to 2 wound tiles - a dying hull turns at fifteen, a fresh one
  * at thirteen. Siege range is twelve, so the band always clears the
- * shells with 1.1 to spare for the frame the spotter blinks. The fallback
+ * shells with 1.2 to spare for the frame the spotter blinks. The fallback
  * steps one tile past the line along the ray, recomputed every frame, so
- * the line holds instead of milling. The duel never overrules it: a
- * verdict that says fight walks the hull into the shells it was already
- * dodging, so the keep-off fires regardless and the duel resumes past
- * the line. The deliberate point-blank close keeps its own discipline
- * (TankHug): a cooling gun walking the tank down holds its line instead
- * of bouncing at the band. Reavers keep theirs too and never enter here.
- * Cloaked or burrowed hulls the guns cannot see keep their own plans.
+ * the line holds instead of milling. Only an explicit forced fight
+ * overrules it: a committed attack verdict, a mission commit, or yolo -
+ * everything else yields. The duel never overrules it either: Close
+ * stands down inside an unbeaten band through the same check, so the
+ * charge never walks into what the keep-off just left.
  * The gun set is one predicate: sieged tanks today, the next long gun
  * tomorrow.
  */
@@ -35,7 +31,7 @@ object ArtilleryKeepOff {
   def isArtillery(enemy: UnitInfo): Boolean = Terran.SiegeTankSieged(enemy)
 
   /** Keep-off of a fresh hull, in tiles: gun range plus a blink margin. */
-  val baseKeepOffTiles: Double = 13.1
+  val baseKeepOffTiles: Double = 13.2
 
   /** Extra keep-off of a fully wounded hull, in tiles. */
   val woundBonusTiles: Double = 2.0
@@ -72,93 +68,43 @@ object ArtilleryKeepOff {
     own.project(threat, -(keepOffTiles + pastLineTiles) * 32.0)
 
   /**
-   * Natural-defense radius, in tiles: shells landing this close to home
-   * are answered, never yielded - cowering while tanks shell the
-   * natural donates the base for nothing.
+   * Nearest live sieged gun, in tiles: one scan for the keep-off, the
+   * duel gate and the push legs. Same filters the keep-off always ran,
+   * so behavior is identical by construction.
    */
-  val naturalRadiusTiles: Double = 20.0
+  def nearestShell(unit: FriendlyUnitInfo): Option[UnitInfo] =
+    Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && isArtillery(e)))(
+      unit.pixelDistanceEdge(_))
 
-  /** Answer radius around the gun, in tiles: only counted hulls fight. */
-  val answerRadiusTiles: Double = 10.0
-
-  /** Fight when we hold this fraction of the enemy's strength at the gun. */
-  val answerStrengthFraction: Double = 0.4
-
-  /** ...or this many combat hulls answer regardless of the odds. */
-  val answerCombatUnits: Int = 5
-
-  def shellsAtHome(distTankToNaturalTiles: Double): Boolean =
-    distTankToNaturalTiles <= naturalRadiusTiles
-
-  /** Fight the guns instead of yielding: shells at home answered with
-    * local odds (forty percent of the enemy strength at the gun) or
-    * five combat hulls answering regardless. Weaker answers keep the
-    * old yield; the retreat verdict owns the rest. */
-  def shouldAnswer(tankAtHome: Boolean, oursValue: Double, theirsValue: Double, combatUnitsNear: Int): Boolean =
-    tankAtHome && (combatUnitsNear >= answerCombatUnits || oursValue >= answerStrengthFraction * theirsValue)
+  def nearestShellTiles(unit: FriendlyUnitInfo): Double =
+    nearestShell(unit).map(gun => unit.pixelDistanceEdge(gun) * Maff.inv32).getOrElse(Double.PositiveInfinity)
 
   /**
-   * Natural defense, game-coupled seam over the pure kernels above:
-   * any sieged tank shelling our natural answered with local odds or
-   * five combat hulls. The duel owns those frames, never the yield.
+   * Duel veto (seam over the shared check): inside an unbeaten shell
+   * band the duel does not charge - the keep-off owns those feet, so
+   * Close stands down instead of walking in and bouncing every other
+   * frame. Beaten guns (forced fight or a maxed army) duel as before.
    */
-  private def answersAtHome(shells: Iterable[UnitInfo]): Boolean = {
-    if (With.geography.ourBases.size <= 1) return false
-
-    val home = With.geography.ourNatural.heart.center
-    shells.exists(gun =>
-      shellsAtHome(gun.pixelDistanceCenter(home) * Maff.inv32) && {
-        def strength(u: UnitInfo): Double =
-          u.subjectiveValue * Math.min(1.0, u.totalHealth.toDouble / u.unitClass.maxTotalHealth)
-        val ours = With.units.ours.view.filter(u =>
-          u.alive && u.unitClass.isWarrior && u.pixelDistanceCenter(gun.pixel) <= answerRadiusTiles * 32.0)
-        val theirs = With.units.enemy.view.filter(e =>
-          e.alive && e.likelyStillThere && e.unitClass.isWarrior && ! e.unitClass.isWorker &&
-            e.pixelDistanceCenter(gun.pixel) <= answerRadiusTiles * 32.0)
-        shouldAnswer(
-          tankAtHome      = true,
-          oursValue       = ours.map(strength).sum,
-          theirsValue     = theirs.map(strength).sum,
-          combatUnitsNear = ours.size)
-      })
+  def unbeatenShells(unit: FriendlyUnitInfo): Boolean = {
+    val distTiles = nearestShellTiles(unit)
+    distTiles <= keepOffTiles(unit.woundPercent()) &&
+      ! CanBeatTanksDefence.check(
+        With.self.supplyUsed200,
+        CanBeatTanksDefence.forcedToFightUnit(unit),
+        distTiles)
   }
 
   def act(unit: FriendlyUnitInfo): Boolean = {
     if (unit.flying) return false
     if ( ! unit.canMove) return false
-    if (Protoss.Reaver(unit)) return false
-    if ( ! unit.visibleToOpponents) return false
-    // Dark Templar never yield unseen guns: cloak is the armor, and
-    // leaving free kills to dodge shells that cannot see them donates
-    // the hunt for nothing. Only a hurt hull under live detection with
-    // a vessel answer or fresh shots incoming walks out.
-    if (Protoss.DarkTemplar(unit) && ! DarkTemplarEvade.shouldYieldGuns(
-      unit.totalHealth,
-      unit.tile.enemyDetected,
-      With.units.enemy.exists(e => e.alive && Terran.ScienceVessel(e)),
-      With.framesSince(unit.lastFrameTakingDamage) < DarkTemplarEvade.yieldAttackedFrames)) return false
-    // Single decider: a committed attack (verdict FIGHT) holds its line
-    // instead of bouncing at the keep-off band - yielding there is what
-    // the in-out dither is made of. Everyone else keeps the old yield.
-    if (TankVerdict.held(unit.id).contains(TankVerdict.Fight)) return false
+    // Only an explicit battle order overrules the shells: a committed
+    // attack verdict, a mission commit, or yolo. Everything else yields.
+    if (CanBeatTanksDefence.forcedToFightUnit(unit)) return false
 
-    val shells = With.units.enemy.view.filter(e =>
-      e.alive && e.likelyStillThere && isArtillery(e))
-    // Natural defense outranks the yield: shells landing on our natural
-    // with the dragoons to answer them are fought, never yielded - the
-    // duel owns those frames. Fewer hulls keep the old yield.
-    if (answersAtHome(shells)) return false
-
-    Maff.minBy(shells)(_.pixelDistanceEdge(unit)).exists(gun => {
+    nearestShell(unit).exists(gun => {
       val distTiles = unit.pixelDistanceEdge(gun) * Maff.inv32
       if ( ! yieldLatched(unit.id, distTiles, unit.woundPercent())) false
-      // TankHug owns the deliberate close: a cooling gun walking the
-      // tank down keeps its discipline instead of bouncing at the band.
-      else if (TankHug.shouldHug(
-        siegedTankTiles = distTiles,
-        cooldownLeft = unit.cooldownLeft,
-        shouldFight = unit.agent.shouldFight,
-        canMove = unit.canMove)) false
       else {
         val keepOff = keepOffTiles(unit.woundPercent())
         unit.cherryVisUnitLog("ArtilleryKeepOff")

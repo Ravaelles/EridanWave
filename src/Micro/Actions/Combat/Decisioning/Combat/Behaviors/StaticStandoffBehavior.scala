@@ -84,9 +84,15 @@ object StaticStandoffBehavior {
     // Targets in range still shoot - only the empty hold stands down.
     if (unit.matchups.targetsInRange.isEmpty) {
       // Skim is the shared wallScan (same filters the hold ran inline);
-      // the distance stays the gun's own (reach, not masonry).
+      // the distance stays the gun's own (reach, not masonry). Tanks gate
+      // the push (owner order): a covered line waits for the maxed army
+      // or an explicit forced fight, never pushes on odds.
       val (wallUs, wallFoe) = Tactic.Squads.Decisions.MarchDress.localSkim(unit, With.units.ours.view)
-      if (Tactic.Squads.Decisions.MarchDress.shouldPushThrough(distTiles, wallUs, wallFoe)) return false
+      if (Tactic.Squads.Decisions.MarchDress.shouldPushThrough(distTiles, wallUs, wallFoe) &&
+        Tactic.Squads.Decisions.CanBeatTanksDefence.check(
+          With.self.supplyUsed200,
+          Tactic.Squads.Decisions.CanBeatTanksDefence.forcedToFightUnit(unit),
+          distTiles)) return false
     }
     // Wounded hulls stand further out: the backoff rides both the nudge
     // and the hold, like the artillery keep-off (same wound math).

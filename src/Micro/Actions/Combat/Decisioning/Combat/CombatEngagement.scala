@@ -453,6 +453,12 @@ private[Decisioning] object EngagePipeline {
         // through its own verdict instead of this gate.
         Debugging.Probe.note("CloseGate", unit.id, s"$why worth=false")
         UnitControl.Declined
+      } else if (Micro.Actions.Combat.Maneuvering.ArtilleryKeepOff.unbeatenShells(unit)) {
+        // Shell band veto (owner order): the keep-off owns feet inside
+        // an unbeaten band, so the charge stands down instead of walking
+        // in and bouncing every other frame.
+        Debugging.Probe.note("CloseGate", unit.id, "shells")
+        UnitControl.Declined
       } else if (combat.shouldRetreat) {
         // Retreat veto never silent-claims: a retreating hull with no
         // leg acting hands the frame to the cooling slide (which

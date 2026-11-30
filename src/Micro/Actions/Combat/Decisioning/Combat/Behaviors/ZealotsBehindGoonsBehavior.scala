@@ -70,9 +70,17 @@ object ZealotsBehindGoonsBehavior {
     // disagree at the wall. Weaker bar than the open-field overmatch: even
     // odds push at the wall, the double needs open ground.
     // Scan is the shared wallScan: same filters the leg ran inline.
+    // Tanks gate the push (owner order): a covered wall waits for the
+    // maxed army or an explicit forced fight, never pushes on odds.
+    val shellTiles =
+      Micro.Actions.Combat.Maneuvering.ArtilleryKeepOff.nearestShellTiles(unit)
     if (Tactic.Squads.Decisions.MarchDress.shouldPushThrough(
       Tactic.Squads.Decisions.MarchDress.nearestEnemyBuildingTiles(unit),
-      wallUs, wallFoe)) return false
+      wallUs, wallFoe) &&
+      Tactic.Squads.Decisions.CanBeatTanksDefence.check(
+        With.self.supplyUsed200,
+        Tactic.Squads.Decisions.CanBeatTanksDefence.forcedToFightUnit(unit),
+        shellTiles)) return false
 
     // Anchor on the foremost Dragoon; without a detected foe there is
     // no line to hold - fall through instead of posing at ghosts.

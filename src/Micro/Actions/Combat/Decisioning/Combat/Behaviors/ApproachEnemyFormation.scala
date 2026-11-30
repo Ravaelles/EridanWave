@@ -149,9 +149,17 @@ object ApproachEnemyFormation {
         // Scan is the shared wallScan: same filters the leg ran inline.
         val (wallUs, wallFoe) =
           Tactic.Squads.Decisions.MarchDress.localSkim(unit, With.units.ours.view)
+        // Tanks gate the push (owner order): a covered wall waits for the
+        // maxed army or an explicit forced fight, never pushes on odds.
+        val shellTiles =
+          Micro.Actions.Combat.Maneuvering.ArtilleryKeepOff.nearestShellTiles(unit)
         if (Tactic.Squads.Decisions.MarchDress.shouldPushThrough(
           Tactic.Squads.Decisions.MarchDress.nearestEnemyBuildingTiles(unit),
-          wallUs, wallFoe)) return None
+          wallUs, wallFoe) &&
+          Tactic.Squads.Decisions.CanBeatTanksDefence.check(
+            With.self.supplyUsed200,
+            Tactic.Squads.Decisions.CanBeatTanksDefence.forcedToFightUnit(unit),
+            shellTiles)) return None
 
         val own = unit.pixelDistanceEdge(foe) * Maff.inv32
         if ( ! AdjustLine.inAnchorReach(own)) return None
