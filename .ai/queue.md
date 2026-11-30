@@ -53,6 +53,15 @@ Details live in `details/` - the queue keeps one line per item.
 - Etap 3 wall-e ranking (COMBAT_REFACTOR_2 sekcja 7): wall-e nadpisuja ladder zamiast kandydowac. Potrzebna gra ze sciana (ladder PvT depot lub PvP wall-in) + UMS Sunkens A/B. Bez gry nie ruszac.
 - Ladder: BeRushing vote merge + Cast + SuicideMission + templar push (walidacja): kod gotowy, potrzebne ksztalty (opening rush PvP, caster z/bez energii, kula we wrogim mainie, HT 120+ z przodu). Tylko walidacja, bez zmian kodu bez gry.
 
+- UMS basic-matrix 2026-12-01 (owner: wygrywamy kazda kombinacje Zealot/Dragoon vs Ling/Hydra/Zealot/Dragoon): matryca map (Zeal: 5Zeal_v_Lings, 3Zeal_v_3Zeal, +vsDrag +vsHydra do znalezienia; Drag: Drag_v_Lings, Drag_v_Hydra, 3Drag_v_3Drag, 1Drag_v_1Zeal; ZealDrag: vs_Lings, vs_LingsHydra, vs_ZealDrag; special: 1DragWounded_v_1Zeal, Drag&Zeal_v_Sunkens). Status ponizej, aktualizowac po batchach. Wygrana = W; porazka z mechanizmem = diagnozowac; porazka na HP = wariancja/doctrine (nie ruszać).
+- UMS basic-matrix NEXT (owner order 2026-12-01, blisko konca kontekstu):
+  [ ] Zealot-linia: Zeal_v_Lings 1-1, 5Zeal_v_Lings 1-1, 10Zeal_v_Lings ?, 3Zeal_v_3Zeal ?, Zeal_v_Zeal 0-2 DIAGNOZOWAC (FallbackOutnumbered 50vs50 + 50vs50 wipe f1157), 1Zeal_v_2Ling ?, 2Zeal_v_LingUp ?
+  [ ] Dragoon-linia: Drag_v_Lings 2-0 OK, Drag_v_Hydra 0-2 TIMEOUT 13/2 14/1 DIAGNOZOWAC, 1Drag_v_1Hydra ?, 1Drag_v_2Hydra ?, 2DragUpg_v_3HydraUpg ?, 3Drag_v_HydraUpg ?, 1Drag_v_1Drag ?, 3Drag_v_3Drag 0-2 PARKED?, 4Drag_v_4Drag ?, 8Drag_v_8Drag ?, 1Drag_v_1Zeal 2-0 OK, 1DragWounded_v_1Zeal ?
+  [ ] Mix-linia: ZealDrag_v_Lings ?, ZealDrag_v_LingsHydra ?, ZealDrag_v_ZealDrag ?, ZealDrag_v_Zeal 0-2 TIMEOUT DIAGNOZOWAC (Drag97 stuck 332f), Drag&Zeal_v_Sunkens 0-2 (13/7 15/7, wall-deaths gone, DPS race)
+  [ ] Regula: W = ok; L na HP/wariancji = odnotowac bez kodu; L z mechanizmem (stuck/flap/timeout-przy-przewadze) = diagnoza + failing test first (reg 4).
+- UMS matrix wyniki 2026-12-01: Zeal_v_Lings 1-1 (V1190/D860, err 0); 5Zeal_v_Lings 1-1 (V1025/D1124, err 0); Zeal_v_Zeal 0-2 (D2774 10/16, D1157 2/16, RetreatSimple FallbackOutnumbered 50vs50 x446); Drag_v_Lings 2-0 (V1190/V1322); Drag_v_Hydra 0-2 (D4820 13/2, D4820 14/1, timeout-przy-przewadze); 3Drag_v_3Drag 0-2 (D497 1/3, D563 2/3, parked-kandydat); 1Drag_v_1Zeal 2-0 (V596/V530); ZealDrag_v_Zeal 0-2 (D4820 11/8 stuck332f, D4820 11/1). Reszta matrycy w batchu ponizej.
+- UMS matrix wyniki 2026-12-01: do wpisania po batchach (kills/lost + high errors + mechanizm).
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
