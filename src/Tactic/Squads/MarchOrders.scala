@@ -662,7 +662,7 @@ object MarchOrders {
       Maff.minBy(squad.units.view.filter(_ != unit))(_.pixelDistanceCenter(unit.pixel)).map(_.pixelDistanceCenter(unit.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity),
       With.units.enemy.exists(e => e.visible && e.unitClass.canAttack))
     val staticNear = unit.matchups.enemies.exists(e =>
-      e.likelyStillThere && e.unitClass.isStaticDefense && MarchDress.staticNear(unit.tileDistanceEdge(e)))
+      e.likelyStillThere && e.unitClass.isBuilding && MarchDress.staticNear(unit.tileDistanceEdge(e)))
     // A crowd needs no line: with six friendlies inside four tiles the
     // formation already stands, so the leader marches instead of posing
     // for stragglers that are not straggling.
