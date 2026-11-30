@@ -7,7 +7,7 @@ Details live in `details/` - the queue keeps one line per item.
 ## Now
 
 - REFACTOR LEFTOVERS (owner order: highest priority - the phase part is done, these three are not): (1) retreat vote merge: FOLDED 2026-12-01, ladder-proven (BetaStar PvP: RetreatSplit none sustained over a full game, same as 15 UMS - the latch/permission legs stay, the bus owns the vote, ledgers stay as tripwires; same disposition as the advance split below, no merge without a game showing the split); (2) maneuver charge split: FOLDED 2026-12-01, ladder-proven (AdvanceSplit none on BetaStar PvP, same as UMS scattered-only); (3) per-order form kernels only if an OrderShadow pair sustains one (none has - do not build ceremony).
-- 1DragWounded flee-first (owner order: survive first, shoot from the edge): bar is winning volley cadence or corner awareness; 2026-11-25 reps (VICTORY 895f + DEFEAT 676f) predate the wounded/dress rework - needs a fresh map re-run before any new code.
+- 1DragWounded flee-first (owner order: survive first, shoot from the edge): bar is winning volley cadence or corner awareness; 2026-11-25 reps (VICTORY 895f + DEFEAT 676f) predate the wounded/dress rework - FRESH 2026-12-01 reps post wall-slide (pickWallSlide): 0-2, 0-2, 1-1 with first WIN f530; wall-press deaths gone (center deaths instead), residual is a 1-2 volley DPS race. Bar call still yours.
 - Large-fleer clearance (owner order 2026-11-25: 1.2 mineral / 3.1 geyser rings, shared kernel + Retreat veto): shipped, volley cadence kept; deaths still land in the (12,4x) pocket - corner awareness open, no code until the owner scopes it.
 - PvP anti-DT cannon placement (owner: choke pylon, then choke cannon by 5-tile anchor, then hall cannon): needs a ladder PvP with DTs (tile distance to choke + no ChokeCannonNoSlot).
 - PvT wall chew (owner: always attack the depot, never WallStand; <= 13 wound chews, spent hulls yield): needs a ladder PvT (depot chewed, no WallStand/Rallying flap, no spent-hull donations).
@@ -44,6 +44,11 @@ Details live in `details/` - the queue keeps one line per item.
 - PvT kite + follow-cam 2026-11-29 (owner: mirror holds are PvP-only, dragoons kite healthy in PvZ AND PvT; camera follows Alpha centroid): SteadyGround/zergFresh bypass on press (not wounds), Terran stand-down scoped to non-dragoons, meleePressing admits closing guns, pressesTerran kernel + suite. UMS ZealDrag 1-1 (31-14 win), 5Drag 1-1 (18-1 win). Kite acts 54-87/game when pressed; DuelBlank/KiteGate tripwires prove declines are no-contact only. Open: pack trickle-feed on scattered starts (owner doctrine call).
 
 - Sunkens victim order 2026-12-01 (zealots pick masonry over lings): all blades target the Sunken while lings chew free (546 picks/game: ladder-open 124 + focused 117, zero wall-*). Needs an A/B game (lings-first vs masonry-first) before any doctrine call - rule 4, never fix blind.
+
+- Ladder flap pair Attack/CatchUp 2026-12-01 (Crona PvZ, HaoPan PvT, ~400 trades each): duel attacks a ghost while march says catch-up (no contact both sides). Hypothesis: contact flicker at max range (hasContact edge has no band) vs ghost-chase pack variant of the mop-up hole. Needs per-frame Motion/Tech probes (ladder probe game with behavior.txt arming) or a UMS pack-ghost repro. Do NOT touch the march or the duel blind.
+- Ladder flap pair Retreat/AdvanceGate-outlier 2026-12-01 (Crona/HaoPan ~100 trades): outlier rally (home to pack) vs march home (Guard slot) on withdrawing armies. Needs the same probes as above; the outlier leg should probably stand down on heldArmy (march home owns those frames per the line-427 comment), but confirm the vintage first.
+- DuelStarvation tripwire 2026-12-01 (3 ladder games: 2000-4000f per hull, Crona dragoons, HaoPan zealots+dragoon): symptom of the flaps above (unready from constant re-orders), not its own bug. Re-run the tripwire after the flap fixes land; if it persists with no flap, dig at the sleeper.
+- Ladder loss shapes 2026-12-01: BetaStar 16/101, Crona 76/197, HaoPan 71/327 - mechanisms fire (ledgers quiet, low-only errors), strategy gap, not refactor. Owner scope.
 
 ## Needs a live game (code green, jar includes it)
 
