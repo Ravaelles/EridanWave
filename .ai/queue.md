@@ -99,6 +99,10 @@ A/B Goon_v_DT (jar synced): 1-1 (D2 f1223 + V4 f1553) vs baseline 1-1 (V4 + D0-5
 
 - DarkTemplarHunt mark latch 2026-12-01 (Goon_v_DT statue): hunt trzyma marke 48f (keepMark kernel + suite; latched per hunter, reset per game) przez sighting-flicker. Base 1634 green. A/B Goon_v_DT: 1-1 (V4 f1025 + D3 f3203) - pick-flap MARTWY (empty-pick flips: dziesiatki -> 0 w obu grach), statua MARTWA (stuck 1154f -> waste 1f/133f), hunt bierze (7/34 aktow). Reszta porazki to CLOSURE-MISS (Nexus nigdy nie widziany, 0 sightings, ostatni wrog f1156, 2000f roamingu) - NIE ruszane: wymaga doktryny scoutingu (observer scoutuje? Search-to-buildings? unpark fetch?), wariancja mapy + decyzja wlasciciela. Bez latcha wracal flap; z latchem gra albo wygrywa szybko (V1025) albo chodzi do timeoutu bez stania.
 
+- Observer forward scout 2026-12-01 (owner: oko 10T przed foremost packa w strone wroga, wycofanie tylko przed realnym zagrozeniem): ObserverScout kernel (post + hold 2T, suite 4/4) + noga scoutForward w BeDetector (za flee/follow/vessel/spread/keepOff, przed Spot) + followTemplar tylko z bazami (UMS bez baz = scout, ladder bez zmian) + AdvanceGate outlier rally nie dotyczy observerow. Base 1638 green, jar synced.
+A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 sightings (wizja jest), min gap 7px (dochodzi do posta). ALE: oko nie siada na poscie - luka 1583->949 (Goon) / 285~289 (Tanks) zamiast ~0; pelzanie ~0.5px/f. Podejrzenie: kotwica skacze (minBy flips) + re-issue resetuje akceleracje (regula one-order). Nastepny krok: latch kotwicy / leg-level order latch + FlapLedger MoveKind rate dla oka. Nie ruszane w tej turze (Commander tolerances to high-blast).
+- TanksVult passivity note 2026-12-01: z check() UMS (supply ~30 < 160) nie atakuje w ogole (1/0 timeout) - literalne wykonanie rozkazu; ladder zwaliduje bramke 160. CloseGate-shells 0 (brak wejsc do sprawdzenia).
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).

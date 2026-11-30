@@ -109,10 +109,12 @@ private[Decisioning] object EngagePipeline {
         // - same feet as the terminal below, so the gait never splits
         // the frame against it. Templars never rally: the escort owns
         // their feet outright (march side), so the duel stands down
-        // instead of yo-yoing home against it. A held withdraw never
-        // rallies either: the bus latched the feet to the retreat, so
+        // instead of yo-yoing home against it. Observers never rally:
+        // the eye belongs ten tiles past the foremost hull (BeDetector
+        // scout), and rallying it home blinds the pack. A held withdraw
+        // never rallies either: the bus latched the feet to the retreat, so
         // the march home owns the frame (Zeal_v_Zeal--2 f249-275 flap).
-        if ( ! Protoss.HighTemplar(unit) && Tactic.Squads.MarchOrders.outlierStandsDown(unit) &&
+        if ( ! Protoss.HighTemplar(unit) && ! Protoss.Observer(unit) && Tactic.Squads.MarchOrders.outlierStandsDown(unit) &&
           ! EngageAdvance.outlierRallyStandsDown(MotionVerdict.held(unit.id, With.frame))) {
           unit.agent.act("RallyingToPack")
           val home = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)

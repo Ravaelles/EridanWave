@@ -62,9 +62,53 @@ object BeDetector extends Action {
 
     if (keepOffDetectors(unit)) return UnitControl.claimedIf(! unit.ready)
 
+    if (scoutForward(unit)) return UnitControl.claimedIf(! unit.ready)
+
     Spot(unit)
     Recharge(unit)
     unit.agent.combat.perform(unit)
+  }
+
+  /**
+   * Forward scout (owner order): with no threat able to hit it, the eye
+   * holds ten tiles past the foremost cluster hull toward the enemy
+   * instead of parking on the pack - vision wins games the babysit
+   * cannot see (Goon_v_DT closure, mop-up endgames). Flee legs own
+   * threatened frames (they ran above); this owns the calm ones, so a
+   * threatened eye never scouts and a safe one never sits. Holds inside
+   * two tiles of the post instead of re-issuing every frame.
+   */
+  private def scoutForward(unit: FriendlyUnitInfo): Boolean = {
+    if ( ! Protoss.Observer(unit)) return false
+    // Pack-first, army-wide fallback: UMS eyes fly squadless, so the
+    // cluster is the squad when there is one, every mustered warrior
+    // otherwise. Foremost means nearest the foe, never the rearguard.
+    val pack = unit.squad
+      .map(_.units.view.filter(u => u.alive && u.unitClass.isWarrior).toSeq)
+      .getOrElse(With.units.ours.view.filter(u => u.alive && u.unitClass.isWarrior).toSeq)
+    if (pack.isEmpty) return false
+
+    // Enemy centroid, never the nearest singleton: fast skirmishers
+    // (vultures) flip a nearest pick every few frames and the post
+    // ping-pongs instead of settling - the centroid barely moves.
+    val foes = With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere).map(_.pixel).toSeq
+    if (foes.isEmpty) return false
+
+    val foePixel = Maff.centroid(foes)
+    val foremost = Maff.minBy(pack)(_.pixelDistanceEdge(foePixel))
+      .getOrElse(return false)
+    val anchor = ObserverScout.scoutAnchor(foremost.pixel, foePixel)
+    if (ObserverScout.holdsPost(unit.tileDistanceEdge(anchor))) {
+      unit.agent.act("ObserverScout")
+      Commander.hold(unit)
+    } else {
+      unit.agent.act("ObserverScout")
+      unit.agent.forceTo(anchor.walkablePixel)
+      Commander.move(unit)
+    }
+
+    true
   }
 
   private def spread(unit: FriendlyUnitInfo): Boolean = {
@@ -192,6 +236,10 @@ object BeDetector extends Action {
    */
   private def followTemplar(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Observer(unit)) return false
+    // Base defense only: without bases there is no mineral line to
+    // cover, so baseless (UMS) eyes scout forward instead of gluing to
+    // a blade that happens to wander past home.
+    if (With.geography.ourBases.isEmpty) return false
 
     val senior = Maff.minBy(With.units.ours.view.filter(u =>
       u.alive && Protoss.Observer(u) && u.canMove))(_.id)
