@@ -91,6 +91,12 @@ Kolejność w `Combat.acquireTarget (:416-481)`: `releaseStale → ReaverTargets
 Weryfikacja każdego etapu: kernel czerwony→zielony (wiele asercji na test) → base → StarEngine → jar → `ums-batch.sh` (Sunkens + ZealDrag + mirror): zero high-priority errors, zero splitów w ledgerach, mechanizm w logach.
 
 ## 4. Pytania do właściciela (tylko istotne, reszta pracą własną)
-1. `isBuilding` vs `isStaticDefense` vs `hittable static` przy ścianie — jeden predykat dla wszystkich nóg? (Propozycja: hittable-static dla holdów, każdy budynek dla pusha.)
-2. Wybór ofiary przy ścianie: masonry czy lingi najpierw dla zealotów na Sunkens? (Dziś wszyscy biorą sunkena, lingi za darmo.)
+1. `isBuilding` vs `isStaticDefense` vs `hittable static` przy ścianie — ROZSTRZYGNIĘTE 2026-11-30 dla dress-veta: każdy budynek (`MarchOrders.dressLeg` → `isBuilding`, jak marsz i SlotDiscipline). Holdy ogniowe (Standoff) dalej tylko hittable-static — celowo, bo trzymają ogień.
+2. Wybór ofiary przy ścianie: masonry czy lingi najpierw dla zealotów na Sunkens? (Dziś wszyscy biorą sunkena, lingi za darmo. Pomiar 2026-11-30: 546 picków/gram, `ladder-open` 124 + `focused` 117 na czele, źródeł `wall-*` zero na tej mapie.)
 3. `CrucialShoot` — implementujemy czy kasujemy fazę? (Seam zawsze false.)
+4. `closeIn` designate (`CommanderEngage.scala:136-141`): re-pick ladder-top na ostatnich 15% drogi nadpisuje wall-pick duelu. Propozycja: ufać `toAttack` z duelu (jedna ofiara), safety-net na `targetsInRange` zamiast pełnego `Target.choose`. Czeka na rozkaz — najważniejszy system, bez pośpiechu.
+
+## 5. Wykonane (log pracy, najnowsze na dole)
+- 2026-11-30: SlotDiscipline 8T → delegacja do MarchDress (jedna implementacja) + test własności 8T/12T (SlotDisciplineSuite). Base 1616.
+- 2026-11-30: martwy `holdOpening` + latch + `openingHoldFrames` usunięte (zero callerów produkcyjnych). Base 1616.
+- 2026-11-30: `dressLeg` staticNear `isStaticDefense` → `isBuilding` (depot wall już nie pozuje). Base 1616; UMS ZealDrag 1-1, Sunkens 0-1, zero high-priority errors.
