@@ -494,4 +494,17 @@ class KiteEngineSuite extends AnyFunSuite {
     assert(cooldownYield(cooldownLeft = 20, fullyHealthy = true, foeClose = true, meleeChase = true))
     assert(cooldownYield(cooldownLeft = 20, fullyHealthy = false, foeClose = false, meleeChase = true))
   }
+
+  test("a walled cruise slides square along the wall, never into it") {
+    assert(KiteEngine.wallSlideRadians == math.Pi / 2)
+    // Free side farther from the foe wins; ties go left.
+    assert(KiteEngine.pickWallSlide(leftBlocked = false, rightBlocked = false, leftFarther = true).contains(math.Pi / 2))
+    assert(KiteEngine.pickWallSlide(leftBlocked = false, rightBlocked = false, leftFarther = false).contains(-math.Pi / 2))
+    // One side blocked: the free side wins whatever the distance says.
+    assert(KiteEngine.pickWallSlide(leftBlocked = false, rightBlocked = true, leftFarther = false).contains(math.Pi / 2))
+    assert(KiteEngine.pickWallSlide(leftBlocked = true, rightBlocked = false, leftFarther = true).contains(-math.Pi / 2))
+    // Boxed: press and volley, there is nowhere to slide to.
+    assert(KiteEngine.pickWallSlide(leftBlocked = true, rightBlocked = true, leftFarther = true).isEmpty)
+    assert(KiteEngine.pickWallSlide(leftBlocked = true, rightBlocked = true, leftFarther = false).isEmpty)
+  }
 }

@@ -257,6 +257,20 @@ object KiteEngine {
   def holdsHeading(freshRadians: Double, heldRadians: Double, coneRadians: Double): Boolean =
     Math.abs(Maff.normalizePiToPi(freshRadians - heldRadians)) <= coneRadians
 
+  /** Wall slide, in radians: a cruise ending in a wall turns square along
+    * it instead of pressing it - speed is useless into a dead end. */
+  val wallSlideRadians: Double = Math.PI / 2
+
+  /**
+   * Pick the wall-slide side (pure flags for the suite): the free side
+   * farther from the foe; ties go left. None when both slide rays are
+   * blocked - press and volley, there is nowhere to slide to.
+   */
+  def pickWallSlide(leftBlocked: Boolean, rightBlocked: Boolean, leftFarther: Boolean): Option[Double] =
+    if ( ! leftBlocked && (rightBlocked || leftFarther)) Some(wallSlideRadians)
+    else if ( ! rightBlocked) Some(-wallSlideRadians)
+    else None
+
   // Duel ownership.
 
   def duelInReach(hasContact: Boolean, hasHittable: Boolean, seenNear: Boolean): Boolean =

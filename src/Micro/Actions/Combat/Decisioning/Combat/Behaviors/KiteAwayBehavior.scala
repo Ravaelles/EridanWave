@@ -239,7 +239,12 @@ object KiteAwayBehavior extends PerGame {
     val committed =
       if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) {
         val far = unit.pixel.project(leashedAway, dragoon.packBandTiles * 32.0)
-        if (far.walkable) far else leashedAway.walkablePixel
+        if (far.walkable) far
+        // Walled cruise (owner order, 1DragWounded): a held heading ending
+        // in a wall turns square along it instead of pressing it - speed
+        // into a dead end is death, and the clamp below would pose the
+        // hull for free swings. Same stride, turned ray, foe-far side.
+        else wallSlide(unit, unit.matchups.targetNearest.get, leashedAway, dragoon.packBandTiles * 32.0)
       } else leashedAway
     // Steady the course: re-deriving the heading every frame from a
     // jittering chaser turns forever instead of cruising, so a held
@@ -318,6 +323,25 @@ object KiteAwayBehavior extends PerGame {
         if (over <= 0) away else away.project(f.pixel, over).walkablePixel
       })
       .getOrElse(away)
+  }
+
+  /**
+   * Wall slide seam (thin game reads over the pure pick kernel): the
+   * cruise ray hit something unwalkable inside the stride, so slide
+   * square along it instead. Both slide rays are probed walkable and
+   * the foe-far side wins; boxed-in falls back to the clamped point -
+   * pressing a wall we cannot leave still beats standing in the open.
+   */
+  private def wallSlide(unit: FriendlyUnitInfo, foe: UnitInfo, away: Mathematics.Points.Pixel, stridePx: Double): Mathematics.Points.Pixel = {
+    val base = unit.pixel.radiansTo(away)
+    val leftPt = unit.pixel.radiateRadians(base + KiteEngine.wallSlideRadians, stridePx)
+    val rightPt = unit.pixel.radiateRadians(base - KiteEngine.wallSlideRadians, stridePx)
+    KiteEngine.pickWallSlide(
+      leftBlocked = ! leftPt.walkable,
+      rightBlocked = ! rightPt.walkable,
+      leftFarther = leftPt.pixelDistance(foe.pixel) >= rightPt.pixelDistance(foe.pixel))
+      .map(turn => unit.pixel.radiateRadians(base + turn, stridePx).walkablePixel)
+      .getOrElse(away.walkablePixel)
   }
 
   // Static standoff: an idle unit standing inside a defensive building's
