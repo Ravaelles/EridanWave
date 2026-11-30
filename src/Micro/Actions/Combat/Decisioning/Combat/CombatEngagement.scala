@@ -152,7 +152,7 @@ private[Decisioning] object EngagePipeline {
     def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Zealot(unit)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
-      UnitControl.claimedIf(ZealotLeashBehavior.run(unit))
+      UnitControl.claimedIf(ZealotLeashBehavior.run(unit, combat))
   }
 
   /**

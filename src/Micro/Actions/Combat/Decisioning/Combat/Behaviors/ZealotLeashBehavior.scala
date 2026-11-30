@@ -27,13 +27,19 @@ object ZealotLeashBehavior {
    */
   private val zealotLeash = new Latch
 
-  def run(unit: FriendlyUnitInfo): Boolean = {
+  def run(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     if ( ! Protoss.Zealot(unit)) return false
     // Committed duelists stay leashed: on UMS everyone commits, so
     // excluding commit would void the leash exactly where the line
     // forms. Explicit all-ins keep their orders through suicide and
     // yolo instead; scouts keep scouting.
     if (unit.agent.isScout || With.yolo.active || SuicideMission.held(unit)) return false
+    // A retreating blade walks home with the pack, never back to its
+    // dragoons against the retreat - the leash would trade the march
+    // home for a walk across it every other frame while the technique
+    // already owns the feet (ladder Crona: ZealotLeash/Retreat
+    // alternating 126 times). Same gate as the rejoin below.
+    if (combat.shouldRetreat) return false
     // Attacking blades keep their duel: the leash binds the approach,
     // never the fight in progress. Only a hittable target releases -
     // being shot at is not attacking, and neither is somebody else's
