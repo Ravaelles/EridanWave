@@ -83,6 +83,9 @@ FINAL MATRIX 2026-12-01 (wszystkie err 0; W-L po 2 repach; fix rally w jarze od 
 - Dragoons_v_Tanks 0-2 (1-2/10), TanksB 0-2, 6Tanks 0-2, TanksVult 0-2 (5-6/32): PvT pod lufami, znany otwarty temat (CoolingSlide/TanksVult w kolejce). Nie ruszane.
 - INFRA: seria 10x NOATTACH to byl moj bug (zly prefix maps/ w --filter) + zdechly wineserver (16:48). Fix: prefix + wineserver -k przed sweepem. Rytual dopisac: NOATTACH z rzedu = najpierw wineserver -k.
 
+- AvoidDarkTemplar vs WYKRYTE DT (owner order 2026-12-01, Goon_v_DT): dodge odpowiada tez na widzialne ostrza - workers zawsze (juz bylo: WorkerDarkTemplarFlee 3.0 latch + pamieci 48f, bez zmian), zealot nigdy gdy wykryty (bije sie), inne tylko gdy totalHp<=100 LUB cooldown>=7 (answersDetected kernel +9 wierszy suite). nearestKillerSeen w AvoidUnseenKillers (lurkerzy bez zmian - tylko unseen). Base 1630 green.
+A/B Goon_v_DT (jar synced): 1-1 (D2 f1223 + V4 f1553) vs baseline 1-1 (V4 + D0-5 f629). Regul odpalila: AvoidDarkTemplar 0 -> 100/123 aktow. Podloga podniesiona (wipe 0/5 w 629f -> 2 kille w 1223f), sufit ten sam. Flap zdrowy (12-20x/1200-1500f). W-L flat = variance mapy; doktryna WHEN (stac vs uciekac z wykrytym DT) na razie Twoja: nie ruszam.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).

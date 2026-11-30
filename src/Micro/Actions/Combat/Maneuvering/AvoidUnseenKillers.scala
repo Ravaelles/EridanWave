@@ -30,6 +30,12 @@ object AvoidUnseenKillers {
       t.likelyStillThere && ! t.visible && isKiller(t)))(
       unit.pixelDistanceEdge(_))
 
+  /** Nearest killer seen or not (memories and contacts both kill); the caller gates the answer on visibility. */
+  def nearestKillerSeen(unit: FriendlyUnitInfo, isKiller: UnitInfo => Boolean): Option[UnitInfo] =
+    Maff.minBy(unit.matchups.threats.filter(t =>
+      t.likelyStillThere && isKiller(t)))(
+      unit.pixelDistanceEdge(_))
+
   /**
    * Shared dodge: warriors that cannot fly outrun the memory instead of
    * standing in it. Flyers pass over both killers untouched, and workers

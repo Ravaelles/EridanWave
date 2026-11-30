@@ -32,4 +32,16 @@ class AvoidUnseenKillersSuite extends AnyFunSuite {
     assert(AvoidDarkTemplar.avoidTilesDragoon(showingBack = false, woundBonusTiles = 0.75) == 3.95)
     assert(AvoidDarkTemplar.avoidTilesDragoon(showingBack = false, woundBonusTiles = 1.5) == 4.7)
   }
+
+  test("detected blades move everyone but zealots: workers always, others when marked or cooling") {
+    assert(AvoidDarkTemplar.answersDetected(isWorker = true, isZealot = false, totalHp = 180, cooldownLeft = 0))
+    assert(AvoidDarkTemplar.answersDetected(isWorker = true, isZealot = false, totalHp = 20, cooldownLeft = 0))
+    assert( ! AvoidDarkTemplar.answersDetected(isWorker = false, isZealot = true, totalHp = 180, cooldownLeft = 0))
+    assert( ! AvoidDarkTemplar.answersDetected(isWorker = false, isZealot = true, totalHp = 20, cooldownLeft = 30))
+    assert(AvoidDarkTemplar.answersDetected(isWorker = false, isZealot = false, totalHp = 100, cooldownLeft = 0))
+    assert(AvoidDarkTemplar.answersDetected(isWorker = false, isZealot = false, totalHp = 50, cooldownLeft = 0))
+    assert(AvoidDarkTemplar.answersDetected(isWorker = false, isZealot = false, totalHp = 180, cooldownLeft = 7))
+    assert( ! AvoidDarkTemplar.answersDetected(isWorker = false, isZealot = false, totalHp = 101, cooldownLeft = 0))
+    assert( ! AvoidDarkTemplar.answersDetected(isWorker = false, isZealot = false, totalHp = 180, cooldownLeft = 6))
+  }
 }

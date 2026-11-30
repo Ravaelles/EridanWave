@@ -1,7 +1,7 @@
 package Micro.Actions.Combat.Maneuvering
 
 import ProxyBwapi.Races.Protoss
-import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
 /**
  * Cloaked-Templar dodge (thin child of the shared back): a remembered
@@ -36,19 +36,42 @@ object AvoidDarkTemplar {
   def avoidTilesDragoon(showingBack: Boolean, woundBonusTiles: Double): Double =
     if (showingBack) backShownTiles else dragoonBaseTiles + woundBonusTiles
 
+  /**
+   * Detected-blade answer (owner order, Goon_v_DT): the dodge answers a
+   * VISIBLE blade too - workers always run, zealots never do (blades
+   * trade blades), other hulls run when already marked (100 hp or less)
+   * or when the gun is 7+ frames from firing.
+   */
+  val detectedHp: Int = 100
+  val detectedCooldownFrames: Int = 7
+
+  def answersDetected(isWorker: Boolean, isZealot: Boolean, totalHp: Int, cooldownLeft: Int): Boolean =
+    if (isWorker) true
+    else if (isZealot) false
+    else totalHp <= detectedHp || cooldownLeft >= detectedCooldownFrames
+
   /** Escape stride, in tiles: straight out, no pathing detours. */
   val fleeTiles: Double = 10.0
 
   def act(unit: FriendlyUnitInfo): Boolean =
-    if (Protoss.Dragoon(unit)) actDragoon(unit)
+    AvoidUnseenKillers.nearestKillerSeen(unit, Protoss.DarkTemplar(_)).exists(killer =>
+      if (killer.visible) fleeSeen(unit, killer)
+      else fleeUnseen(unit, killer))
+
+  private def fleeUnseen(unit: FriendlyUnitInfo, killer: UnitInfo): Boolean =
+    if (Protoss.Dragoon(unit)) fleeDragoon(unit, killer)
     else AvoidUnseenKillers.avoid(unit, Protoss.DarkTemplar(_), avoidTilesFor(unit.unitClass.isWorker), fleeTiles, "AvoidDarkTemplar")
 
-  private def actDragoon(unit: FriendlyUnitInfo): Boolean =
-    AvoidUnseenKillers.nearestKiller(unit, Protoss.DarkTemplar(_)).exists(killer =>
-      AvoidUnseenKillers.fleeFrom(
-        unit,
-        killer,
-        avoidTilesDragoon(killer.showingBackTo(unit), unit.woundPercentBonus(0.0, 1.5)),
-        fleeTiles,
-        "AvoidDarkTemplar"))
+  private def fleeSeen(unit: FriendlyUnitInfo, killer: UnitInfo): Boolean =
+    if ( ! answersDetected(unit.unitClass.isWorker, Protoss.Zealot(unit), unit.totalHealth, unit.cooldownLeft)) false
+    else if (Protoss.Dragoon(unit)) fleeDragoon(unit, killer)
+    else AvoidUnseenKillers.fleeFrom(unit, killer, avoidTiles, fleeTiles, "AvoidDarkTemplar")
+
+  private def fleeDragoon(unit: FriendlyUnitInfo, killer: UnitInfo): Boolean =
+    AvoidUnseenKillers.fleeFrom(
+      unit,
+      killer,
+      avoidTilesDragoon(killer.showingBackTo(unit), unit.woundPercentBonus(0.0, 1.5)),
+      fleeTiles,
+      "AvoidDarkTemplar")
 }
