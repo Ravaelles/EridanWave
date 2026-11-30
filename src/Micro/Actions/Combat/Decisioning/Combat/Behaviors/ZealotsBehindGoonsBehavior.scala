@@ -74,13 +74,14 @@ object ZealotsBehindGoonsBehavior {
     // maxed army or an explicit forced fight, never pushes on odds.
     val shellTiles =
       Micro.Actions.Combat.Maneuvering.ArtilleryKeepOff.nearestShellTiles(unit)
+    val (breakDragoons, breakTanks) = Tactic.Squads.Decisions.CanBreakThroughTanks.counts()
     if (Tactic.Squads.Decisions.MarchDress.shouldPushThrough(
       Tactic.Squads.Decisions.MarchDress.nearestEnemyBuildingTiles(unit),
       wallUs, wallFoe) &&
       Tactic.Squads.Decisions.CanBeatTanksDefence.check(
         With.self.supplyUsed200,
         Tactic.Squads.Decisions.CanBeatTanksDefence.forcedToFightUnit(unit),
-        shellTiles)) return false
+        shellTiles, breakDragoons, breakTanks)) return false
 
     // Anchor on the foremost Dragoon; without a detected foe there is
     // no line to hold - fall through instead of posing at ghosts.

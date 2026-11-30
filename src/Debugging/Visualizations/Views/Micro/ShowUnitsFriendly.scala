@@ -2,7 +2,7 @@ package Debugging.Visualizations.Views.Micro
 
 import Debugging.Visualizations.Rendering.DrawMap
 import Debugging.Visualizations.Views.DebugView
-import Debugging.Visualizations.{Colors, Forces}
+import Debugging.Visualizations.{Colors, CombatEvalLabel, Forces}
 import Lifecycle.With
 import Mathematics.Maff
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -17,7 +17,7 @@ object ShowUnitsFriendly extends DebugView {
   def showPaths       : Boolean = ShowUnitPaths.inUse
   var showDesire      : Boolean = true
   var showDistance    : Boolean = false
-  var showFightReason : Boolean = true
+  var showCombatEval  : Boolean = true
   var showForces      : Boolean = true
   var showLeaders     : Boolean = true
   var showCharge      : Boolean = true
@@ -100,7 +100,15 @@ object ShowUnitsFriendly extends DebugView {
         }
     }
 
-    if (showFightReason)  drawNextLabel(if (unit.battle.isDefined) unit.agent.fightReason else "")
+    if (showCombatEval) {
+      val hasFoe = unit.matchups.threats.nonEmpty
+      DrawMap.label(
+        CombatEvalLabel.text(unit.confidence11, hasFoe),
+        origin.add(0, labelY),
+        drawBackground = true,
+        backgroundColor = CombatEvalLabel.color(unit.confidence11, hasFoe))
+      labelY += 7
+    }
     if (showClient)       drawNextLabel(unit.friendly.map(_.client.toString).getOrElse(""))
     if (showAction)       drawNextLabel(agent.lastAction.getOrElse(""))
     if (showOrder)        drawNextLabel(unit.order.toString)

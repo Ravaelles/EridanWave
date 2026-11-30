@@ -47,7 +47,9 @@ object CanBeatTanksDefence {
 
   /** The one decider (pure numbers for the suite): forced fights go,
     * gunless ground proceeds as before, a tank-covered push waits for
-    * the maxed army. */
-  def check(supplyUsed200: Int, forcedFight: Boolean, artilleryTiles: Double): Boolean =
-    forcedFight || ! tanksNear(artilleryTiles) || supplyReady(supplyUsed200)
+    * the maxed army - unless a dragoon ball survives the approach with
+    * 1.25-to-1 still standing (CanBreakThroughTanks). */
+  def check(supplyUsed200: Int, forcedFight: Boolean, artilleryTiles: Double, dragoons: Int, tanks: Int): Boolean =
+    forcedFight || ! tanksNear(artilleryTiles) || supplyReady(supplyUsed200) ||
+      CanBreakThroughTanks.canBreakThrough(dragoons, tanks)
 }

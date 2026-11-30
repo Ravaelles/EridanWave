@@ -88,11 +88,12 @@ object StaticStandoffBehavior {
       // the push (owner order): a covered line waits for the maxed army
       // or an explicit forced fight, never pushes on odds.
       val (wallUs, wallFoe) = Tactic.Squads.Decisions.MarchDress.localSkim(unit, With.units.ours.view)
+      val (breakDragoons, breakTanks) = Tactic.Squads.Decisions.CanBreakThroughTanks.counts()
       if (Tactic.Squads.Decisions.MarchDress.shouldPushThrough(distTiles, wallUs, wallFoe) &&
         Tactic.Squads.Decisions.CanBeatTanksDefence.check(
           With.self.supplyUsed200,
           Tactic.Squads.Decisions.CanBeatTanksDefence.forcedToFightUnit(unit),
-          distTiles)) return false
+          distTiles, breakDragoons, breakTanks)) return false
     }
     // Wounded hulls stand further out: the backoff rides both the nudge
     // and the hold, like the artillery keep-off (same wound math).

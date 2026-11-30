@@ -6,7 +6,7 @@ import Mathematics.Points.Pixel
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Terran
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
-import Tactic.Squads.Decisions.{CanBeatTanksDefence, TankVerdict}
+import Tactic.Squads.Decisions.{CanBeatTanksDefence, CanBreakThroughTanks, TankVerdict}
 import Utilities.Latch
 
 /**
@@ -88,11 +88,14 @@ object ArtilleryKeepOff {
    */
   def unbeatenShells(unit: FriendlyUnitInfo): Boolean = {
     val distTiles = nearestShellTiles(unit)
+    val (breakDragoons, breakTanks) = CanBreakThroughTanks.counts()
     distTiles <= keepOffTiles(unit.woundPercent()) &&
       ! CanBeatTanksDefence.check(
         With.self.supplyUsed200,
         CanBeatTanksDefence.forcedToFightUnit(unit),
-        distTiles)
+        distTiles,
+        breakDragoons,
+        breakTanks)
   }
 
   def act(unit: FriendlyUnitInfo): Boolean = {
@@ -104,7 +107,9 @@ object ArtilleryKeepOff {
 
     nearestShell(unit).exists(gun => {
       val distTiles = unit.pixelDistanceEdge(gun) * Maff.inv32
-      if ( ! yieldLatched(unit.id, distTiles, unit.woundPercent())) false
+      val (breakDragoons, breakTanks) = CanBreakThroughTanks.counts()
+      if (CanBeatTanksDefence.check(With.self.supplyUsed200, forcedFight = false, distTiles, breakDragoons, breakTanks)) false
+      else if ( ! yieldLatched(unit.id, distTiles, unit.woundPercent())) false
       else {
         val keepOff = keepOffTiles(unit.woundPercent())
         unit.cherryVisUnitLog("ArtilleryKeepOff")
