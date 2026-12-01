@@ -108,7 +108,14 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
     "Tactic.Squads.Decisions.MarchLabel",
     "Tactic.Squads.Decisions.SquadMarch",
     "Tactic.Squads.Decisions.StrongMarch",
-    "Tactic.Squads.Decisions.ToothlessMarch")
+    "Tactic.Squads.Decisions.ToothlessMarch",
+    "Micro.Actions.Combat.Decisioning.Combat.ContainFire",
+    "Micro.Actions.Combat.Decisioning.Combat.CrucialAirSnipe",
+    "Micro.Actions.Combat.Decisioning.Combat.IdleAttack",
+    "Micro.Actions.Combat.Decisioning.Combat.SuicideEngage",
+    "Micro.Actions.Combat.Decisioning.Combat.TankHug",
+    "Micro.Actions.Combat.Decisioning.Combat.Techniques",
+    "Micro.Actions.Combat.Decisioning.Combat.Behaviors.StaticStandoff")
 
   /** Readers: take units, return data, write nothing (audit-verified). */
   private val exemptRead: Map[String, String] = Map(
