@@ -630,4 +630,21 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! KiteEngine.hasRunway(from, to, wallAt2, KiteEngine.runwayCruiseTiles))
     assert( ! KiteEngine.hasRunway(from, to, wallAt2))
   }
+
+  test("a one-touch hull kites through its loaded gun inside the swing band") {
+    // 1DragWounded probe: Shoot@0.53 planted a volley into contact and
+    // 18hp became 4hp - spending first loses the duel survival wins. A
+    // hull one swing from death kites loaded until blades leave 2 tiles.
+    assert(KiteEngine.oneTouchHp == 20)
+    assert(KiteEngine.kitesLoadedOneTouch(true, 18, 0, meleeClose2 = true))
+    assert(KiteEngine.kitesLoadedOneTouch(true, 20, 0, meleeClose2 = true))
+    // Above one-touch the spend-first doctrine stands: the hull eats a
+    // swing and still deals its volley.
+    assert( ! KiteEngine.kitesLoadedOneTouch(true, 21, 0, meleeClose2 = true))
+    // Cooling hulls belong to the wounded bar, open blades to the plant.
+    assert( ! KiteEngine.kitesLoadedOneTouch(true, 18, 5, meleeClose2 = true))
+    assert( ! KiteEngine.kitesLoadedOneTouch(true, 18, 0, meleeClose2 = false))
+    // No duel, no bar.
+    assert( ! KiteEngine.kitesLoadedOneTouch(false, 18, 0, meleeClose2 = true))
+  }
 }

@@ -86,6 +86,17 @@ object KiteEngine {
   def kitesWounded(pvzDuel: Boolean, pvpRules: Boolean, totalHp: Int, cooldownLeft: Int, meleeClose37: Boolean): Boolean =
     (pvzDuel || pvpRules) && totalHp <= woundedFleeHp && cooldownLeft > 0 && meleeClose37
 
+  /** One-touch load (1DragWounded probe): a hull one swing from death
+   * never plants into contact - Shoot@0.53 spent a volley into swing
+   * range and 18hp became 4hp, losing the duel survival would win. It
+   * kites through the loaded gun until blades leave the 2-tile band;
+   * above one-touch the spend-first doctrine stands (the hull eats a
+   * swing and still deals its volley). Cooling hulls belong to the
+   * wounded bar, open blades to the plant. */
+  val oneTouchHp: Int = 20
+  def kitesLoadedOneTouch(duel: Boolean, totalHp: Int, cooldownLeft: Int, meleeClose2: Boolean): Boolean =
+    duel && totalHp <= oneTouchHp && cooldownLeft <= 0 && meleeClose2
+
   /** Mirror press (owner order, Dragoons_v_Zealots): a PvP dragoon with
    * seven-plus frames on the gun and enemy melee inside 3.4 tiles
    * always yields - standing lets blades close for free. No health,
