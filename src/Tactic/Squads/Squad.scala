@@ -2,6 +2,7 @@ package Tactic.Squads
 
 import Debugging.ToString
 import Lifecycle.With
+import Micro.Actions.BehaviorContract
 import Micro.Formation.Formation
 import Performance.Cache
 import Planning.ResourceLocks.LockUnits
@@ -18,7 +19,18 @@ import Tactic.Squads.Decisions.ClusterPosture
 import Tactic.Squads.Decisions.VoteConfirmation
 import Tactic.Squads.Group.FriendlyUnitGroup
 
-abstract class Squad extends Tactic with FriendlyUnitGroup {
+abstract class Squad extends Tactic with FriendlyUnitGroup with BehaviorContract {
+  /** Squad owns its members: any friendly hull may join any squad. */
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  /** Squads hold our own hulls; keep the generic set until a game narrows it. */
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  /** Squads tick every frame once commissioned; no per-unit entry gate. */
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
   def fightsIndependently: Boolean = false
   /**
    * Rearguard cover (phase 4 of _COMBAT-REFACTOR.md): while the cluster
