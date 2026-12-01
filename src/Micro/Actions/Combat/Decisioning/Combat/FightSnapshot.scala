@@ -1,5 +1,10 @@
 package Micro.Actions.Combat.Decisioning
 
+import Lifecycle.With
+import Mathematics.Maff
+import ProxyBwapi.Races.Protoss
+import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+
 /**
  * Fight snapshot: flat per-frame reads the phase kernel decides off.
  * Every field is a plain boolean so the kernel stays pure and the
@@ -20,3 +25,76 @@ final case class FightSnapshot(
   dressHolds: Boolean,
   closeCalled: Boolean,
   searchWanted: Boolean)
+
+object FightSnapshot {
+
+  /**
+   * Production seam: builds the snapshot field by field from today's
+   * gates. Retreat reads the held verdict like the suite pins;
+   * loadedShot repeats the Volley gate verbatim; kiteWanted reads the
+   * shipped kite verdict (single holder - the engine formula stays the
+   * StarEngine/spec approximation); dress reads the latched feet-owner;
+   * the hunt reuses its read-only latch; dodge and march-feet read the
+   * technique itself, decided just before. Crucial victims stay false:
+   * their pick executes shots, so the seam cannot read it without
+   * splitting the kernel - the shadow measures that gap, the split is
+   * queued.
+   */
+  def read(unit: FriendlyUnitInfo, combat: Combat): FightSnapshot = {
+    val profile = Kiting.KiteProfiles.forUnit(unit)
+    val dragoon = Kiting.KiteProfiles.asDragoon(profile)
+    val designatedInRange = combat.target.exists(t =>
+      unit.inRangeToAttack(t) && VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))
+    val motionHeld = Tactic.Squads.Decisions.MotionVerdict.held(unit.id, With.frame)
+    val target = unit.agent.toAttack
+    FightSnapshot(
+      canAct = unit.alive,
+      dodgeNeeded = combat.techniqueIs(Techniques.Dodge),
+      marchOwnsFeet = combat.techniqueIs(Techniques.Walk),
+      crucialVictimArmed = false,
+      retreatOrdered = readRetreat(unit),
+      loadedShot = VolleyDiscipline.shouldVolley(
+        retreating = combat.shouldRetreat,
+        unit.cooldownLeft,
+        designatedInRange),
+      kiteWanted = Kiting.KiteDecision.decide(
+        dragoon,
+        Kiting.KiteProfiles.asZealot(profile),
+        Kiting.KiteSituation.read(unit, combat, dragoon)) != Kiting.StandDown,
+      dressHolds = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Dress,
+      closeCalled = readClose(unit),
+      searchWanted = readSearch(unit, target, motionHeld))
+  }
+
+  /** Retreat read: the held squad verdict, overruled by the cluster posture. */
+  private def readRetreat(unit: FriendlyUnitInfo): Boolean =
+    Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame) &&
+      ! Tactic.Squads.Decisions.ClusterPosture.overrulesRetreat(
+        unit.squad.flatMap(_.battlePosture),
+        Information.Battles.ArmyStrength.score(
+          With.battles.globalAttack.us.skimStrengthUnits,
+          With.battles.globalAttack.enemy.skimStrengthUnits))
+
+  /** Close read: anything hittable past our own reach calls the duel in. */
+  private def readClose(unit: FriendlyUnitInfo): Boolean = {
+    val threats = unit.matchups.threats.view.filter(_.likelyStillThere)
+    Maff.minBy(threats)(unit.pixelDistanceEdge)
+      .exists(f => unit.pixelDistanceEdge(f) > unit.pixelRangeAgainst(f))
+  }
+
+  /** Search read: the blind mop-up gate plus its latch, read-only. */
+  private def readSearch(unit: FriendlyUnitInfo, target: Option[UnitInfo], motionHeld: Tactic.Squads.Decisions.MotionVerdict.Mode): Boolean =
+    HuntBehavior.shouldHunt(
+      umsMode = With.umsMode,
+      hasVisibleEnemies = With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior),
+      isWarrior = unit.unitClass.isWarrior,
+      isReaver = Protoss.Reaver(unit),
+      canMove = unit.canMove && ! unit.loaded,
+      hasTarget = target.isDefined,
+      targetVisible = target.forall(_.visible),
+      targetBeyondPursuit = target.exists(t => unit.pixelsToGetInRange(t) > Formation.FormationHold.holdPursuitTiles * 32.0),
+      targetBeyondSight = target.exists(t => ! t.visible && unit.pixelsToGetInRange(t) > unit.sightPixels + HuntBehavior.sightMarginPixels),
+      verdictDuel = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Duel,
+      dressHeld = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Dress) &&
+      HuntBehavior.huntLatched(unit)
+}

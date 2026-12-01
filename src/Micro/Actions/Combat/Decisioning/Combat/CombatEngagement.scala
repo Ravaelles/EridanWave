@@ -30,7 +30,6 @@ import Tactic.Squads.Decisions.SuicideMission
 import Utilities.DispatchBand
 import Utilities.Latch
 import Utilities.?
-import Micro.Actions.Combat.Decisioning.Formation.ApproachEnemyFormation
 
 
 /**
@@ -709,9 +708,9 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
     // table walks from the hint with pre-gates first. The snapshot
     // doubles as the shadow input below, so prediction and tally read
     // one vintage.
-    val snapshot = FightFlow.read(unit, combat)
+    val snapshot = FightSnapshot.read(unit, combat)
     val predictedOrder = if (snapshot.dodgeNeeded) None else Some(DuelOrder.fromPhase(FightPhaseKernel.phaseFor(snapshot)))
-    val (claimed, phase) = FightFlow.dispatch(unit, combat, techAdvance, advance, predictedOrder)
+    val (claimed, phase) = FightDispatcher.dispatch(unit, combat, techAdvance, advance, predictedOrder)
     val claimedOrder = phase.filter(_ != FightPhase.Dodge).map(DuelOrder.fromPhase)
     // Order shadow (observability only): the kernel's order against the
     // dispatch's - agreement is the healthy state, a mismatch pair names
