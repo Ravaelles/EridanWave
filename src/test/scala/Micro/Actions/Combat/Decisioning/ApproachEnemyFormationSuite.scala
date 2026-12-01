@@ -1,7 +1,6 @@
 package Micro.Actions.Combat.Decisioning
 
 import org.scalatest.funsuite.AnyFunSuite
-import Micro.Actions.Combat.Decisioning.Formation.ApproachEnemyFormation
 
 class ApproachEnemyFormationSuite extends AnyFunSuite {
 

@@ -1,5 +1,5 @@
 package Micro.Agency
-import Micro.Actions.Combat.Decisioning.Formation.ApproachEnemyFormation
+import Micro.Actions.Combat.Decisioning.ApproachEnemyFormation
 
 /**
  * Every BWAPI door (owner order, phase 1): the compile-checked identity

@@ -38,7 +38,6 @@ import Tactic.Squads.Group.UnitGroup
 import Utilities.DispatchBand
 import Utilities.Time.Forever
 import Utilities.?
-import Micro.Actions.Combat.Decisioning.Formation.ApproachEnemyFormation
 
 /**
  * Technique dispatch pipeline (one explicit list, first claim wins):
