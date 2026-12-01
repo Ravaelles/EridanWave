@@ -102,9 +102,14 @@ private[Decisioning] object EngagePipeline {
       // formation slots that would otherwise drag the line at the enemy.
       // Hold in place on arrival, so no arrived-sleep keeps a stale spawn
       // attack-move alive.
-      // A loaded gun with something hittable never march-moves: the move
-      // resets the firing solution on every consensus-off frame and the
-      // volley never lands (BetaStar: StandAndFire/March flap till death).
+      // A loaded gun with a truly hittable designated victim never
+      // march-moves: the move resets the firing solution on every
+      // consensus-off frame and the volley never lands (BetaStar:
+      // StandAndFire/March flap till death). Truly means geometrically
+      // designated (shared vintage with the volley gate below): a grid
+      // blip past the epsilon parked hulls in silence, holding a march
+      // for a volley the gun could not speak (Dragoons_v_Zealots
+      // stuck-211f). On the line the hull closes instead.
       // The duel owns the frame instead - it holds or fires, never walks.
       // A blade with masonry hittable never march-moves either: its only
       // play against buildings is contact, so marching to a slot donates
@@ -112,7 +117,7 @@ private[Decisioning] object EngagePipeline {
       // StandAndFire/March flap at zero tiles). Retreating hulls keep the
       // march home; non-warriors keep walking.
       val aimingVolley = unit.unitClass.isWarrior && ! combat.shouldRetreat &&
-        VolleyDiscipline.shouldVolley(retreating = false, unit.cooldownLeft, unit.matchups.targetsInRange.nonEmpty)
+        VolleyDiscipline.shouldVolley(retreating = false, unit.cooldownLeft, combat.designatedInRange)
       val meleeStatic = unit.unitClass.melee && ! combat.shouldRetreat && Maff.minBy(unit.matchups.targetsInRange)(
         _.pixelDistanceEdge(unit)).exists(_.unitClass.isBuilding)
       if ( ! advance && ! preyDrive(unit) && ! aimingVolley && ! meleeStatic) {
@@ -270,9 +275,9 @@ private[Decisioning] object EngagePipeline {
       // victim truly in range holds instead of charging or pushing -
       // volleys fire from the line, feet stay out of it. Cooling guns,
       // retreating hulls and victimless frames keep the old legs below.
-      val designatedInRange = combat.target.exists(t =>
-        unit.inRangeToAttack(t) && VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))
-      if (VolleyDiscipline.shouldVolley(retreating = combat.shouldRetreat, unit.cooldownLeft, designatedInRange)) {
+      // Reads the shared vintage on Combat: the march gate above holds
+      // for exactly the volleys this gate spends, never for grid blips.
+      if (VolleyDiscipline.shouldVolley(retreating = combat.shouldRetreat, unit.cooldownLeft, combat.designatedInRange)) {
         if (AttackIfReadyBehavior.run(unit, combat)) {
           return UnitControl.Claimed
         }

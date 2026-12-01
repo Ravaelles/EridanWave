@@ -444,6 +444,16 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
   private[Decisioning] def squadEngagingOn       : Boolean = unit.squad.map(_.engagingOn).getOrElse(unit.matchups.engagingOn)
   private[Decisioning] def fightConsensus        : Boolean = unit.squad.map(_.fightConsensus).getOrElse(unit.agent.shouldFight)
   private[Decisioning] def targetFleeing         : Boolean = target.exists(t => t.canMove && Maff.isTowards(unit.pixel, t.pixel, t.angleRadians))
+
+  /**
+   * Designated victim truly in range (owner order, Dragoons_v_Zealots
+   * stuck-211f): the volley gate and the march gate read one vintage -
+   * a grid-hittable blip past the geometric epsilon must never hold
+   * the march while the volley it protects cannot fire. Inside the
+   * epsilon the shot is real; on the line the hull closes instead.
+   */
+  private[Decisioning] def designatedInRange: Boolean = target.exists(t =>
+    unit.inRangeToAttack(t) && VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))
   private[Decisioning] def targetDistanceHere    : Double  = target.map(unit.pixelDistanceEdge).getOrElse(0d)
   private[Decisioning] def targetDistanceThere   : Double  = target.map(unit.pixelDistanceEdgeFrom(_, unit.agent.destinationNext())).getOrElse(0d)
   private[Decisioning] def formationHelpsEngage  : Boolean = targetDistanceThere <= Math.min(targetDistanceHere, target.map(unit.pixelRangeAgainst).getOrElse(0d))
