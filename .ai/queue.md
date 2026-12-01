@@ -137,6 +137,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Flee full-escape 2026-12-01 (owner: horyzont 6+10, punkt blizej wroga to nie ucieczka, skan zamiast skakania w miejscu): runway 4->10 (kernel sprawdza kazdy tile 1..10, suita pinuje sciane na 6 i 10), kernel fleesAway (prosty lot musi oddalac, lateral trzyma, tylko scisle blizej odpada) + kernel scanEscape (8 promieni, walkable+runway, najdalszy od goniacego, deterministyczny, pudlo = stan). Wpiate w KiteAwayBehavior.committed (prosto -> slide -> skan -> slide) + pilot-mirror w KiteWallSlideSuite (runway 10, fleesAway, scanRing; 4/4 green). Baza 1686 + StarEngine 1935 green, jar w slocie. A/B Wounded x3 w tle (kryterium: przezycie kaleki, brak skakania w miejscu, kill w koncu wpada).
 
+- Cruise-net split 2026-12-01 (sonda FleeDbg na zywym kodzie: prosto/slide 7 zmian/gre, scan i mouth=0 odpalen; fail=8/2/1 - prosta padala na horyzoncie, nie w siatce): bramka prostej wrocila na 1..4 (runwayCruiseTiles, suita pinuje sciane na 8: prosta trzyma, scan pada), wybor (slide/scan) dalej na 10; mouth+scan zostaja jako bezplatna siatka (ladder). Sonda TEMP w pelni wycofana (kod + probe.txt). Baza 1687 + StarEngine 1936 green, jar w slocie. A/B Wounded x3 w tle (kryterium: wiecej prostych, przezycie >400f, zealot <20hp). Po 5/5 smoke wszystkich map.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
