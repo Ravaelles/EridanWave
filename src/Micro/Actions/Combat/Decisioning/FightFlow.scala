@@ -1,5 +1,6 @@
 package Micro.Actions.Combat.Decisioning
 
+import Micro.Actions.BehaviorContract
 import Micro.Agency.CommanderCore
 import Lifecycle.With
 import Mathematics.Maff
@@ -73,7 +74,15 @@ final case class FightSnapshot(
   closeCalled: Boolean,
   searchWanted: Boolean)
 
-object FightFlow {
+object FightFlow extends BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /**
    * Phase table: the whole duel dispatch on one screen. Each entry

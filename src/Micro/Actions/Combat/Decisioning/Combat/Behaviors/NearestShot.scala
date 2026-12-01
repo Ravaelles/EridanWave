@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Decisioning
 
 import Mathematics.Maff
+import Micro.Actions.BehaviorContract
 import Micro.Agency.Commander
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
@@ -12,7 +13,15 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
  * non-empty list (their gates already checked); an empty list shoots
  * nothing and reports false instead of crashing on the pick.
  */
-object NearestShot {
+object NearestShot extends BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   def take(unit: FriendlyUnitInfo, label: String, candidates: Iterable[UnitInfo]): Boolean =
     take(unit, label, candidates, unit.pixelDistanceEdge(_))

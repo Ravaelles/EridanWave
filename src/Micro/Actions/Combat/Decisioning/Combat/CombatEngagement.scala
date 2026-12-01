@@ -13,6 +13,7 @@ import Micro.Actions.Combat.Decisioning.DuelOrder
 import Micro.Actions.Combat.Decisioning.EngageAdvance
 import Micro.Actions.Combat.Decisioning.Techniques._
 import Micro.Actions.UnitControl
+import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Kiting.{DuelScope, FacingAway, KiteEngine, KiteProfiles}
 import Micro.Agency.Commander
 import Micro.Agency.CommanderCore
@@ -599,7 +600,15 @@ private[Decisioning] object EngagePipeline {
   }
 }
 
-class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) {
+class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /**
    * Pursuit latch (auto-registered, reset per game with the rest): once the

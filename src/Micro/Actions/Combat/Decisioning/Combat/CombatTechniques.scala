@@ -3,6 +3,7 @@ package Micro.Actions.Combat.Decisioning
 import Lifecycle.With
 import Macro.Facts.MacroFacts
 import Mathematics.Maff
+import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Techniques._
 import Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat
 import Tactic.Squads.Decisions.ClusterPosture
@@ -13,7 +14,15 @@ import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.UnitFilters.{IsSpeedling, IsSpeedlot}
 
-class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) {
+class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /**
    * Roaming Dragoons belong to the march: the roam gate already walks

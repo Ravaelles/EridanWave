@@ -4,6 +4,7 @@ import Debugging.Visualizations.{ForceLabel, Forces}
 import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Physics.Force
+import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Techniques._
 import Micro.Actions.Combat.Decisioning.Formation.{FormationHold, OverwhelminglyStronger}
 import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
@@ -15,7 +16,15 @@ import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.?
 
-class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) {
+class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   private[Decisioning] def applyForce(label: ForceLabel, force: Force): Unit = {
     if (force.lengthFast > 0) {
