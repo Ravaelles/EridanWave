@@ -36,6 +36,14 @@ trait DragoonDuel extends KiteProfile {
   var lingPressCooldownFrames: Int = 7
   var lingPressTiles: Double = 3.3
 
+  // Mirror press, in frames and tiles (owner order, Dragoons_v_Zealots):
+  // a PvP dragoon with seven-plus frames on the gun and enemy melee
+  // inside 3.4 tiles always yields - standing the trade lets blades
+  // close for free. No health, facing or chase gates, mirroring the
+  // ling press beside it with the mirror's own band.
+  var pvpPressCooldownFrames: Int = 7
+  var pvpPressTiles: Double = 3.4
+
   // Dragoon radii, in tiles.
   var kiteContactTiles: Double = 2.6
   var holdContactTiles: Double = 2.7

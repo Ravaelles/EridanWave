@@ -58,6 +58,7 @@ final case class KiteSituation(
   meleeVeryClose25: Boolean,
   meleeInContactRadius: Boolean,
   lingClose33: Boolean = false,
+  meleeClose34: Boolean = false,
   clearWithin2Tiles: Boolean,
   nothingReachesWithBonus: Boolean,
   victimInRange: Boolean,
@@ -193,6 +194,9 @@ object KiteSituation {
       lingClose33 = matchupThreats.exists(t =>
         t.likelyStillThere && Zerg.Zergling(t) &&
           unit.pixelDistanceEdge(t) * Maff.inv32 <= dragoon.lingPressTiles),
+      meleeClose34 = matchupThreats.exists(t =>
+        t.likelyStillThere && t.unitClass.melee &&
+          unit.pixelDistanceEdge(t) * Maff.inv32 <= dragoon.pvpPressTiles),
       clearWithin2Tiles = ! unit.matchups.threatsInPixels(64.0).exists(_.likelyStillThere),
       nothingReachesWithBonus = ! matchupThreats.exists(t =>
         t.likelyStillThere && t.canAttackWithBonus(dragoon.rimBonusTiles, unit)),
@@ -290,6 +294,13 @@ object KiteDecision {
     // bar above: lobby, steady ground, plants and the rim never stand
     // a pressed hull down. No health, facing or chase gates.
     if (f.isDragoon && KiteEngine.pressesLings(dragoon, zergRules, f.cooldownLeft, f.lingClose33))
+      return Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear)
+    // Mirror press (owner order, Dragoons_v_Zealots): a PvP dragoon
+    // with seven-plus frames on the gun and enemy melee inside 3.4
+    // tiles always yields - standing lets blades close for free.
+    // Same seat as the ling press above: above lobby, steady holds,
+    // plants and the rim, no gates.
+    if (f.isDragoon && KiteEngine.pressesPvp(dragoon, pvpRules, f.cooldownLeft, f.meleeClose34))
       return Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear)
     // Fresh shields hold their ground in PvP (lobby read, verbatim).
     if (f.pureProtossLobby && f.isDragoon &&

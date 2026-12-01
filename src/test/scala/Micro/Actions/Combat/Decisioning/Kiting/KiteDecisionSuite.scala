@@ -821,4 +821,743 @@ class KiteDecisionSuite extends AnyFunSuite {
       lingClose33 = true)
     assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = true))
   }
+
+  test("cooling PvP dragoons yield to melee inside 3.4 tiles, fresh and loaded or not") {
+    // Dragoons_v_Zealots: a fresh mirror hull with a mid-cooldown gun
+    // and blades closing inside the press radius always yields -
+    // standing lets blades close for free. Same seat as the ling
+    // press: above the lobby hold, steady ground, plants and the rim.
+    val f = base.copy(
+      raceZerg = false,
+      raceTerran = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = false,
+      cooldownLeft = 7,
+      shieldWound = 0,
+      shieldPoints = 80,
+      maxShields = 80,
+      totalHealth = 180,
+      hitPoints = 100,
+      fullyHealthy = true,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = true,
+      meleeChase = false,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = false,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      nearestMeleeTiles = 3.0,
+      lingClose33 = false,
+      meleeClose34 = true)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = true))
+  }
+  test("a fresh dragoon holds its ground against a ling at 4.5 instead of yielding") {
+    // Boundary pin for the 3.3 press: outside the radius a fresh hull
+    // keeps its volleys and its ground - Steady owns the frame before
+    // the rim is ever asked. Contrast with the 3.3 Kite above.
+    val f = base.copy(
+      cooldownLeft = 7,
+      shieldWound = 0,
+      shieldPoints = 80,
+      maxShields = 80,
+      totalHealth = 180,
+      hitPoints = 100,
+      fullyHealthy = true,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = true,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = true,
+      hasMeleeNearby = false,
+      enemyInMargin = false,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = true,
+      nearestMeleeTiles = 4.5,
+      lingClose33 = false,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      attackingMelee = true)
+    assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
+  }
+
+  test("a closing ling at 4.5 presses a cooling wounded dragoon through the chase") {
+    // Same band, gun empty and hull marked: the chase press owns the
+    // frame even outside the 3.3 radius - the press reads closing
+    // blades at seven tiles, not contact.
+    val f = base.copy(
+      cooldownLeft = 20,
+      shieldWound = 30,
+      shieldPoints = 50,
+      maxShields = 80,
+      totalHealth = 150,
+      hitPoints = 100,
+      fullyHealthy = false,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = false,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = true,
+      hasMeleeNearby = false,
+      enemyInMargin = true,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = true,
+      nearestMeleeTiles = 4.5,
+      lingClose33 = false,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = true,
+      attackingMelee = true)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = false))
+  }
+
+  test("a ling at 3.0 that looks away still presses a cooling dragoon") {
+    // "Whatever the chase says": the radius is the gate, not the
+    // facing read - a blade showing its back at 3.0 still kills.
+    val f = base.copy(
+      cooldownLeft = 7,
+      shieldWound = 0,
+      shieldPoints = 80,
+      maxShields = 80,
+      totalHealth = 180,
+      hitPoints = 100,
+      fullyHealthy = true,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = false,
+      meleeChase = false,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = true,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = false,
+      nearestMeleeTiles = 3.0,
+      lingClose33 = true,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      attackingMelee = true)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = true))
+  }
+
+  test("a closing hydra at 3.8 presses a cooling dragoon with Singularity") {
+    // Range 6 answers range 5: the victim does not outrange us, so the
+    // cooldown bar owns the frame - the wound ladder never gets a vote
+    // against closing guns, sturdy or not.
+    val f = base.copy(
+      cooldownLeft = 12,
+      shieldWound = 50,
+      shieldPoints = 30,
+      maxShields = 80,
+      totalHealth = 130,
+      hitPoints = 100,
+      fullyHealthy = false,
+      hasVictim = true,
+      victimInRange = true,
+      outrangedVictim = false,
+      nothingReachesWithBonus = false,
+      meleeChase = false,
+      gunsNear = true,
+      hydraClosing = true,
+      hasHittable = true,
+      hasMeleeNearby = false,
+      enemyInMargin = true,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = false,
+      nearestMeleeTiles = Double.PositiveInfinity,
+      edgeTiles = 5.3,
+      atEdge = false,
+      lingClose33 = false,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      attackingMelee = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = false))
+  }
+
+  test("without Singularity an outranging hydra holds the plant instead") {
+    // Range 4 answers range 5: the victim outranges us, so the bar
+    // stands down and the edge plant spends the volley - kiting a
+    // longer gun donates the trade, standing trades it. Frail hull
+    // so the rim never claims it first.
+    val f = base.copy(
+      cooldownLeft = 12,
+      shieldWound = 70,
+      shieldPoints = 10,
+      maxShields = 80,
+      totalHealth = 80,
+      hitPoints = 70,
+      fullyHealthy = false,
+      hasVictim = true,
+      victimInRange = true,
+      outrangedVictim = true,
+      nothingReachesWithBonus = false,
+      meleeChase = false,
+      gunsNear = true,
+      hydraClosing = true,
+      hasHittable = true,
+      hasMeleeNearby = false,
+      enemyInMargin = true,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = false,
+      nearestMeleeTiles = Double.PositiveInfinity,
+      edgeTiles = 3.3,
+      atEdge = false,
+      lingClose33 = false,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      attackingMelee = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == HoldVolley)
+  }
+
+  test("a loaded dragoon plants its volley at a hydra in range first") {
+    // Cooldown discipline: a gun five frames from firing spends the
+    // volley before any press walks it out - the press owns cooling
+    // frames, never a loaded one.
+    val f = base.copy(
+      cooldownLeft = 5,
+      shieldWound = 20,
+      shieldPoints = 60,
+      maxShields = 80,
+      totalHealth = 150,
+      hitPoints = 100,
+      fullyHealthy = false,
+      hasVictim = true,
+      victimInRange = true,
+      outrangedVictim = false,
+      nothingReachesWithBonus = false,
+      meleeChase = false,
+      gunsNear = true,
+      hydraClosing = true,
+      hasHittable = true,
+      hasMeleeNearby = false,
+      enemyInMargin = true,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = false,
+      nearestMeleeTiles = Double.PositiveInfinity,
+      edgeTiles = 3.3,
+      atEdge = true,
+      lingClose33 = false,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      attackingMelee = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == HoldVolley)
+  }
+
+  test("lings at 4.5 never veto a hydra press at 3.8") {
+    // The asked combo: far lings plus a closing hydra - the press
+    // comes from the hydra alone, the pack out of reach changes
+    // nothing about this hull's frame. With Singularity the bar
+    // owns it outright.
+    val f = base.copy(
+      cooldownLeft = 12,
+      shieldWound = 70,
+      shieldPoints = 10,
+      maxShields = 80,
+      totalHealth = 80,
+      hitPoints = 70,
+      fullyHealthy = false,
+      hasVictim = true,
+      victimInRange = true,
+      outrangedVictim = false,
+      nothingReachesWithBonus = false,
+      meleeChase = false,
+      gunsNear = true,
+      hydraClosing = true,
+      hasHittable = true,
+      hasMeleeNearby = false,
+      enemyInMargin = true,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = false,
+      nearestMeleeTiles = 4.5,
+      edgeTiles = 5.3,
+      atEdge = false,
+      lingClose33 = false,
+      foeSlowLingInMargin = true,
+      foeSpeedLingInMargin = false,
+      attackingMelee = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = false))
+  }
+
+  test("a fresh mirror hull holds against a zealot at 4.5 outside the press") {
+    // Boundary pin for the 3.4 press: outside the radius the lobby
+    // hold stands a fresh hull - the press band ends where the
+    // mirror's own patience begins.
+    val f = base.copy(
+      raceZerg = false,
+      raceTerran = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = true,
+      cooldownLeft = 7,
+      shieldWound = 0,
+      shieldPoints = 80,
+      maxShields = 80,
+      totalHealth = 180,
+      hitPoints = 100,
+      fullyHealthy = true,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = false,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = false,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = false,
+      nearestMeleeTiles = 4.5,
+      lingClose33 = false,
+      meleeClose34 = false,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      foeZealotsInMargin = 1,
+      attackingMelee = true)
+    assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
+  }
+
+  test("a closing zealot at 4.5 presses a cooling mirror hull past the lobby") {
+    // Same band, gun empty: the chase press overrules the lobby's
+    // patience - a closing blade at seven tiles against a twenty-frame
+    // gun is distance lost for free.
+    val f = base.copy(
+      raceZerg = false,
+      raceTerran = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = false,
+      cooldownLeft = 20,
+      shieldWound = 20,
+      shieldPoints = 60,
+      maxShields = 80,
+      totalHealth = 160,
+      hitPoints = 100,
+      fullyHealthy = false,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = false,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = false,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeNearMargin = false,
+      meleeContactHold = true,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = false,
+      nearestMeleeTiles = 4.5,
+      lingClose33 = false,
+      meleeClose34 = false,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      foeZealotsInMargin = 1,
+      attackingMelee = true)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = true))
+  }
+
+  test("a fresh lobby still stands a cooling hull against a closing zealot at 4.5") {
+    // Lobby precedence outside the press band: the same press shape
+    // with the lobby on stands the fresh hull down - the 3.4 radius
+    // is where the press starts, not the chase band.
+    val f = base.copy(
+      raceZerg = false,
+      raceTerran = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = true,
+      cooldownLeft = 20,
+      shieldWound = 0,
+      shieldPoints = 80,
+      maxShields = 80,
+      totalHealth = 180,
+      hitPoints = 100,
+      fullyHealthy = true,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = false,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = false,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeNearMargin = false,
+      meleeContactHold = true,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = false,
+      nearestMeleeTiles = 4.5,
+      lingClose33 = false,
+      meleeClose34 = false,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      foeZealotsInMargin = 1,
+      attackingMelee = true)
+    assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
+  }
+
+  test("a healthy mirror hull holds its volleys against a dragoon at 5.0 with charge") {
+    // Singularity on (range 6): the victim sits inside our reach, the
+    // gun cools, nobody presses - a mirror hull waits for its volley
+    // instead of donating ground. No melee, no chase, no press.
+    val f = base.copy(
+      raceZerg = false,
+      raceTerran = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = false,
+      cooldownLeft = 19,
+      shieldWound = 20,
+      shieldPoints = 60,
+      maxShields = 80,
+      totalHealth = 160,
+      hitPoints = 100,
+      fullyHealthy = false,
+      hasVictim = true,
+      victimInRange = true,
+      outrangedVictim = false,
+      nothingReachesWithBonus = false,
+      meleeChase = false,
+      gunsNear = true,
+      hydraClosing = false,
+      hasHittable = true,
+      hasMeleeNearby = false,
+      enemyInMargin = false,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = true,
+      nearestMeleeTiles = Double.PositiveInfinity,
+      edgeTiles = 5.3,
+      atEdge = false,
+      fastestBladeSpeed = 0.0,
+      lingClose33 = false,
+      meleeClose34 = false,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      foeZealotsInMargin = 0,
+      attackingMelee = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
+  }
+
+  test("a healthy mirror hull holds against an outranging dragoon at 5.0 without charge") {
+    // Singularity off (range 4): the foe outranges us, so there is no
+    // volley to wait for and no duel to kite - the hull holds instead
+    // of walking into a longer gun.
+    val f = base.copy(
+      raceZerg = false,
+      raceTerran = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = false,
+      cooldownLeft = 19,
+      shieldWound = 20,
+      shieldPoints = 60,
+      maxShields = 80,
+      totalHealth = 160,
+      hitPoints = 100,
+      fullyHealthy = false,
+      hasVictim = true,
+      victimInRange = false,
+      outrangedVictim = true,
+      nothingReachesWithBonus = true,
+      meleeChase = false,
+      gunsNear = true,
+      hydraClosing = false,
+      hasHittable = false,
+      hasMeleeNearby = false,
+      enemyInMargin = false,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = true,
+      nearestMeleeTiles = Double.PositiveInfinity,
+      edgeTiles = 3.3,
+      atEdge = false,
+      fastestBladeSpeed = 0.0,
+      lingClose33 = false,
+      meleeClose34 = false,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      foeZealotsInMargin = 0,
+      attackingMelee = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
+  }
+
+  test("a cooling dragoon yields to a closing marine at 4.0") {
+    // Terran bio: guns closing through the chase press a cooling gun
+    // exactly like hydras do - the matchup gate differs, the shape
+    // does not.
+    val f = base.copy(
+      raceZerg = false,
+      raceTerran = true,
+      foeZergUnits = false,
+      foeProtossDuelists = false,
+      pureProtossLobby = false,
+      cooldownLeft = 15,
+      shieldWound = 20,
+      shieldPoints = 60,
+      maxShields = 80,
+      totalHealth = 160,
+      hitPoints = 100,
+      fullyHealthy = false,
+      hasVictim = true,
+      victimInRange = true,
+      outrangedVictim = false,
+      nothingReachesWithBonus = false,
+      meleeChase = false,
+      gunsNear = true,
+      hydraClosing = false,
+      hasHittable = false,
+      hasMeleeNearby = false,
+      enemyInMargin = true,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = false,
+      nearestMeleeTiles = Double.PositiveInfinity,
+      edgeTiles = 3.3,
+      atEdge = false,
+      lingClose33 = false,
+      meleeClose34 = false,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      attackingMelee = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = false))
+  }
+
+  test("a loaded dragoon plants its volley at a marine in reach first") {
+    // Same bio duel, gun loaded: the volley spends before any press
+    // walks it out - presses own cooling frames, never loaded ones.
+    val f = base.copy(
+      raceZerg = false,
+      raceTerran = true,
+      foeZergUnits = false,
+      foeProtossDuelists = false,
+      pureProtossLobby = false,
+      cooldownLeft = 5,
+      shieldWound = 20,
+      shieldPoints = 60,
+      maxShields = 80,
+      totalHealth = 150,
+      hitPoints = 100,
+      fullyHealthy = false,
+      hasVictim = true,
+      victimInRange = true,
+      outrangedVictim = false,
+      nothingReachesWithBonus = false,
+      meleeChase = false,
+      gunsNear = true,
+      hydraClosing = false,
+      hasHittable = true,
+      hasMeleeNearby = false,
+      enemyInMargin = true,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = false,
+      nearestMeleeTiles = Double.PositiveInfinity,
+      edgeTiles = 3.3,
+      atEdge = true,
+      lingClose33 = false,
+      meleeClose34 = false,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      attackingMelee = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == HoldVolley)
+  }
+
+  test("a closing firebat at 3.0 presses a cooling dragoon") {
+    // Short-range bio closing in: a firebat cannot be outranged, only
+    // outrun - while it closes, the dragoon yields like against any
+    // melee press.
+    val f = base.copy(
+      raceZerg = false,
+      raceTerran = true,
+      foeZergUnits = false,
+      foeProtossDuelists = false,
+      pureProtossLobby = false,
+      cooldownLeft = 15,
+      shieldWound = 20,
+      shieldPoints = 60,
+      maxShields = 80,
+      totalHealth = 160,
+      hitPoints = 100,
+      fullyHealthy = false,
+      hasVictim = true,
+      victimInRange = true,
+      outrangedVictim = false,
+      nothingReachesWithBonus = false,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = true,
+      hasMeleeNearby = false,
+      enemyInMargin = true,
+      meleeNearMargin = false,
+      meleeContactHold = true,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = false,
+      nearestMeleeTiles = 3.0,
+      edgeTiles = 3.3,
+      atEdge = false,
+      lingClose33 = false,
+      meleeClose34 = false,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      attackingMelee = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = false))
+  }
+
+  test("a holding firebat at 3.0 never moves a cooling dragoon") {
+    // The same firebat standing its ground: it cannot reach us, so
+    // there are free volleys to spend - no press, no chase, no kite.
+    val f = base.copy(
+      raceZerg = false,
+      raceTerran = true,
+      foeZergUnits = false,
+      foeProtossDuelists = false,
+      pureProtossLobby = false,
+      cooldownLeft = 15,
+      shieldWound = 20,
+      shieldPoints = 60,
+      maxShields = 80,
+      totalHealth = 160,
+      hitPoints = 100,
+      fullyHealthy = false,
+      hasVictim = true,
+      victimInRange = true,
+      outrangedVictim = false,
+      nothingReachesWithBonus = true,
+      meleeChase = false,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = true,
+      hasMeleeNearby = false,
+      enemyInMargin = false,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = false,
+      nearestMeleeTiles = 3.0,
+      edgeTiles = 3.3,
+      atEdge = true,
+      fastestBladeSpeed = 0.0,
+      lingClose33 = false,
+      meleeClose34 = false,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      attackingMelee = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
+  }
 }

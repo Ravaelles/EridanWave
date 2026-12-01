@@ -397,6 +397,17 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! KiteEngine.pressesLings(dragoon, pvzDuel = false, cooldownLeft = 7, lingClose33 = true))
   }
 
+  test("cooling dragoons yield to melee inside 3.4 tiles in the mirror, unconditionally") {
+    val dragoon = KiteProfiles.DragoonVsDragoons
+    assert(dragoon.pvpPressCooldownFrames == 7)
+    assert(dragoon.pvpPressTiles == 3.4)
+    assert(KiteEngine.pressesPvp(dragoon, pvpRules = true, cooldownLeft = 7, meleeClose34 = true))
+    assert(KiteEngine.pressesPvp(dragoon, pvpRules = true, cooldownLeft = 30, meleeClose34 = true))
+    assert( ! KiteEngine.pressesPvp(dragoon, pvpRules = true, cooldownLeft = 6, meleeClose34 = true))
+    assert( ! KiteEngine.pressesPvp(dragoon, pvpRules = true, cooldownLeft = 7, meleeClose34 = false))
+    assert( ! KiteEngine.pressesPvp(dragoon, pvpRules = false, cooldownLeft = 7, meleeClose34 = true))
+  }
+
   test("wounded dragoons yield to pressing hydras, whole or cooling-fresh hulls hold") {
     assert(KiteEngine.fleesHydras(pvzDuel = true, shieldPoints = 40, cooldownLeft = 9, hydraClosing = true))
     assert(KiteEngine.fleesHydras(pvzDuel = true, shieldPoints = 0, cooldownLeft = 30, hydraClosing = true))

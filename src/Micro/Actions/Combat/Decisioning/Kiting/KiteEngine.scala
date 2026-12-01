@@ -76,6 +76,13 @@ object KiteEngine {
   def pressesLings(profile: DragoonDuel, pvzDuel: Boolean, cooldownLeft: Int, lingClose33: Boolean): Boolean =
     pvzDuel && cooldownLeft >= profile.lingPressCooldownFrames && lingClose33
 
+  /** Mirror press (owner order, Dragoons_v_Zealots): a PvP dragoon with
+   * seven-plus frames on the gun and enemy melee inside 3.4 tiles
+   * always yields - standing lets blades close for free. No health,
+   * facing or chase gates: the radius is the gate. */
+  def pressesPvp(profile: DragoonDuel, pvpRules: Boolean, cooldownLeft: Int, meleeClose34: Boolean): Boolean =
+    pvpRules && cooldownLeft >= profile.pvpPressCooldownFrames && meleeClose34
+
   /** Hydra press (owner order, ZealDrag_v_LingsHydra): a wounded PvZ
    * dragoon yields to hydras closing inside the chase band instead of
    * trading the whole cooldown standing - shields at forty or less with
