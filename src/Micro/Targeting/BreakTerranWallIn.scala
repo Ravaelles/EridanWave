@@ -5,6 +5,7 @@ import Mathematics.Maff
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.Time.Seconds
+import Micro.Actions.BehaviorContract
 
 /**
  * Terran wall-in breach (pure gate plus game-aware pick): a fresh column
@@ -17,7 +18,15 @@ import Utilities.Time.Seconds
  * Runs after WallBreachTarget in Combat.acquireTarget: the reachability
  * breach answers unwalkable goals, this one answers the quiet column.
  */
-object BreakTerranWallIn {
+object BreakTerranWallIn extends BehaviorContract {
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
 
   /** Fresh shields only, in hit points: a chewed column retreats instead. */
   val maxShieldWound: Int = 8

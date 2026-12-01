@@ -4,6 +4,7 @@ import Lifecycle.With
 import Mathematics.Maff
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Micro.Actions.BehaviorContract
 
 /**
  * Wall-breach targeting (was Combat.acquireTarget's inline block): no nav
@@ -12,7 +13,15 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * warriors at a live goal, and yields to a visible reachable duel - a
  * flanker behind us still outranks masonry.
  */
-object WallBreachTarget {
+object WallBreachTarget extends BehaviorContract {
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
 
   def run(unit: FriendlyUnitInfo): Unit = {
     // Dark Templars own their targets: the breach never claims the blade.

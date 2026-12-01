@@ -4,6 +4,7 @@ import Lifecycle.With
 import Mathematics.Maff
 import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+import Micro.Actions.BehaviorContract
 
 /**
  * Reaver special picks (thin seam over a pure pick): a pre-`Target`
@@ -15,7 +16,15 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
  * spend and a hull on its own feet - an empty or embarked hull keeps
  * the old targeting untouched.
  */
-object ReaverTargets {
+object ReaverTargets extends BehaviorContract {
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
 
   /** One candidate: how far, and whether the guns can see it. */
   final case class Mark(distTiles: Double, detected: Boolean)

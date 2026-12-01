@@ -11,8 +11,17 @@ import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.UnitFilters.IsWorker
 import Utilities.?
+import Micro.Actions.BehaviorContract
 
-object Target {
+object Target extends BehaviorContract {
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
 
   val defaultFilters: Vector[TargetFilter] = Vector(
     TargetFilterEnemy,
@@ -470,5 +479,4 @@ object Target {
           s._4.toInt.toString))
   }
 }
-
 

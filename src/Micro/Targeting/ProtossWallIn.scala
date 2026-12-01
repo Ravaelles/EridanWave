@@ -9,6 +9,7 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Tactic.Squads.Decisions.RetreatVerdict
 import Utilities.Latch
 import Utilities.Time.Minutes
+import Micro.Actions.BehaviorContract
 
 /**
  * Protoss wall-in fight (thin seam over pure predicates): when three or
@@ -21,7 +22,15 @@ import Utilities.Time.Minutes
  * a time. Zealots are never claimed: blades have no business chewing
  * into cannons. Dark Templars keep their own brain.
  */
-object ProtossWallIn {
+object ProtossWallIn extends BehaviorContract {
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
 
   /** Wall pieces sit this close to the choke, in tiles. */
   val wallRadiusTiles: Double = 4.0

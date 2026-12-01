@@ -7,6 +7,7 @@ import ProxyBwapi.Orders
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import ProxyBwapi.UnitInfo.UnitInfo
+import Micro.Actions.BehaviorContract
 
 /**
  * Detected Terran wall-in fight (thin seam over pure predicates): when a
@@ -20,7 +21,15 @@ import ProxyBwapi.UnitInfo.UnitInfo
  * to thirteen or less attack - a spent hull under guns yields the frame
  * to the retreat instead of donating the line.
  */
-object EnemyWallInDetected {
+object EnemyWallInDetected extends BehaviorContract {
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
 
   /** Fight the wall down to this many red hit points, no lower. */
   val fightHp: Int = 31
