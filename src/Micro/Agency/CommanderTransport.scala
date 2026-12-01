@@ -5,8 +5,17 @@ import Micro.Actions.Transportation.DropSafety
 import ProxyBwapi.Orders
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+import Micro.Actions.BehaviorContract
 /** See Commander: role-grouped delegates behind the facade. */
-object CommanderTransport {
+object CommanderTransport extends BehaviorContract {
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
   private[Micro] def rightClick(unit: FriendlyUnitInfo, target: UnitInfo): Unit = {
     // Boarding from either side can pull the Shuttle into range between mission updates.
     val pickup = target.friendly.flatMap(other =>
@@ -60,4 +69,3 @@ object CommanderTransport {
     }
   }
 }
-

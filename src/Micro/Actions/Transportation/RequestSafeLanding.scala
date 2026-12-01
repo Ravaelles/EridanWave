@@ -3,11 +3,20 @@ package Micro.Actions.Transportation
 import Lifecycle.With
 import Mathematics.Points.Pixel
 import Mathematics.Shapes.Spiral
+import Micro.Actions.BehaviorContract
 import Micro.Agency.Commander
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.?
 
-object RequestSafeLanding {
+object RequestSafeLanding extends BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   def apply(unit: FriendlyUnitInfo, to: Option[Pixel] = None): Unit = {
     if (unit.airlifted) {

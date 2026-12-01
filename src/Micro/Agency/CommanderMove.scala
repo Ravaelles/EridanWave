@@ -6,8 +6,17 @@ import Micro.Coordination.Pushing._
 import ProxyBwapi.Orders
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+import Micro.Actions.BehaviorContract
 /** See Commander: role-grouped delegates behind the facade. */
-object CommanderMove {
+object CommanderMove extends BehaviorContract {
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
   private[Micro] def doNothing(unit: FriendlyUnitInfo): Unit = {
     if (unit.unready) return
 
@@ -218,4 +227,3 @@ object CommanderMove {
     } else CommanderCore.sleep(unit)
   }
 }
-

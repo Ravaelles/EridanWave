@@ -4,8 +4,17 @@ import Mathematics.Points.{Pixel, Points, Tile}
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.Techs.Tech
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+import Micro.Actions.BehaviorContract
 /** See Commander: role-grouped delegates behind the facade. */
-object CommanderAbilities {
+object CommanderAbilities extends BehaviorContract {
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
   private[Micro] def buildScarab(unit: FriendlyUnitInfo, count: Int = 1): Unit = {
     if (unit.unready) return
 
@@ -86,4 +95,3 @@ object CommanderAbilities {
     }
   }
 }
-

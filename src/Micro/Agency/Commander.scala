@@ -1,6 +1,7 @@
 package Micro.Agency
 
 import Mathematics.Points.{Pixel, Tile}
+import Micro.Actions.BehaviorContract
 import Micro.Coordination.Pushing.TrafficPriority
 import ProxyBwapi.Techs.Tech
 import ProxyBwapi.UnitClasses.UnitClass
@@ -19,7 +20,15 @@ import ProxyBwapi.Upgrades.Upgrade
 // Work gathers and builds, Transport ferries, Abilities toggle state,
 // Core owns the shared order lifecycle.
 //
-object Commander {
+object Commander extends BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   def doNothing(unit: FriendlyUnitInfo): Unit = CommanderMove.doNothing(unit)
   def stop(unit: FriendlyUnitInfo): Unit = CommanderMove.stop(unit)

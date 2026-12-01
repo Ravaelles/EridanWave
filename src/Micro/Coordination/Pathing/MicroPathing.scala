@@ -16,8 +16,17 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.{?, SomeIf}
 
 import scala.collection.SeqView
+import Micro.Actions.BehaviorContract
 
-object MicroPathing {
+object MicroPathing extends BehaviorContract {
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
 
   /** Which leg of the waypoint triple won: the callers label it (Retreat
     * reports Simple/Path/Force), so the leg rides along, not just the pixel. */
@@ -247,5 +256,4 @@ object MicroPathing {
     output
   }
 }
-
 

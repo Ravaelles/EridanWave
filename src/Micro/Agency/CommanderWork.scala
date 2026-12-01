@@ -8,8 +8,17 @@ import ProxyBwapi.UnitClasses.UnitClass
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import ProxyBwapi.Upgrades.Upgrade
 import Utilities.UnitFilters.IsLairlike
+import Micro.Actions.BehaviorContract
 /** See Commander: role-grouped delegates behind the facade. */
-object CommanderWork {
+object CommanderWork extends BehaviorContract {
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
   private[Micro] def repair(unit: FriendlyUnitInfo, target: UnitInfo): Unit = {
     target.friendly.foreach(With.coordinator.healing.heal(unit, _))
     unit.agent.setRideGoal(target.pixel)
@@ -174,4 +183,3 @@ object CommanderWork {
     }
   }
 }
-
