@@ -661,6 +661,20 @@ class KiteEngineSuite extends AnyFunSuite {
     assert(KiteEngine.pickEscapeTurn(me, 0.0, stride, preferLeft = true, shut).isEmpty)
   }
 
+  test("a dragoon with six or fewer frames plants instead of kiting the remainder") {
+    // Owner order, A/B (watched game): from cooldown<=6 the hull may
+    // stop and start shooting - braking, facing and order latency
+    // overlap the last cooldown frames instead of serializing after
+    // zero. No chase: out of range keeps kiting.
+    assert(KiteEngine.earlyPlantCooldown == 6)
+    assert(KiteEngine.plantsEarly(6, victimInRange = true, nothingReaches = true))
+    assert(KiteEngine.plantsEarly(0, victimInRange = true, nothingReaches = true))
+    assert( ! KiteEngine.plantsEarly(7, victimInRange = true, nothingReaches = true))
+    assert( ! KiteEngine.plantsEarly(6, victimInRange = false, nothingReaches = true))
+    // Reached hulls keep the duel's kite instead of donating a plant.
+    assert( ! KiteEngine.plantsEarly(6, victimInRange = true, nothingReaches = false))
+  }
+
   test("a one-touch hull never plants into blades inside 2.6 tiles") {
     // Owner order (watched game): below 18 total HP a zealot volley
     // (2x8) kills - kite through the loaded gun on the 12-tile stride

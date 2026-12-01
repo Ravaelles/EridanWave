@@ -902,6 +902,50 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(mirror, zealot, f) == Kite(packMeleeNearby = true))
   }
 
+  test("a dragoon with six or fewer frames plants the remainder instead of kiting it") {
+    // Owner order, A/B (watched game): from cooldown<=6 with the victim
+    // truly in range the hull plants - braking, facing and order latency
+    // overlap the last cooldown frames instead of serializing after zero.
+    // Pin: pre-arm this falls through past the cooling bars (disjoint
+    // bands), so red means the arm is missing, not the ladder.
+    val mirror = KiteProfiles.DragoonVsDragoons
+    val f = base.copy(
+      raceZerg = false,
+      raceTerran = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = false,
+      cooldownLeft = 5,
+      shieldWound = 70,
+      shieldPoints = 10,
+      maxShields = 80,
+      totalHealth = 100,
+      hitPoints = 20,
+      fullyHealthy = false,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = true,
+      meleeChase = false,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = true,
+      hasMeleeNearby = false,
+      enemyInMargin = false,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      nearestMeleeTiles = 5.0,
+      lingClose33 = false,
+      meleeClose34 = false,
+      meleeClose37 = false)
+    assert(KiteDecision.decide(mirror, zealot, f) == HoldVolley)
+  }
+
   test("cooling PvP dragoons yield to melee inside 3.4 tiles, fresh and loaded or not") {
     // Dragoons_v_Zealots: a fresh mirror hull with a mid-cooldown gun
     // and blades closing inside the press radius always yields -

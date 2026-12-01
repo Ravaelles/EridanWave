@@ -96,6 +96,18 @@ object KiteEngine {
   def kitesOneTouch(duel: Boolean, totalHp: Int, cooldownLeft: Int, nearestMeleeTiles: Double): Boolean =
     duel && totalHp < oneTouchHp && cooldownLeft <= 0 && nearestMeleeTiles <= oneTouchTiles
 
+  /** Early-plant bar, in frames (owner order, A/B): from cooldown<=6 a
+   * dragoon with the victim truly in range and nothing reaching it
+   * plants instead of kiting the remainder - braking, facing and order
+   * latency overlap the last cooldown frames instead of serializing
+   * after zero. No chase by construction: out of range keeps kiting,
+   * and reached hulls keep the duel's kite instead of donating a plant.
+   * Sits after the posture holds (rim first) and before the duel close.
+   */
+  val earlyPlantCooldown: Int = 6
+  def plantsEarly(cooldownLeft: Int, victimInRange: Boolean, nothingReaches: Boolean): Boolean =
+    victimInRange && nothingReaches && cooldownLeft <= earlyPlantCooldown
+
   /** Mirror press (owner order, Dragoons_v_Zealots): a PvP dragoon with
    * seven-plus frames on the gun and enemy melee inside 3.4 tiles
    * always yields - standing lets blades close for free. No health,
