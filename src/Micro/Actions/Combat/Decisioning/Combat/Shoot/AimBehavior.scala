@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat.Shoot
 
 import Micro.Agency.Commander
 import Micro.Targeting.FiltersSituational.TargetFilterVisibleInRange

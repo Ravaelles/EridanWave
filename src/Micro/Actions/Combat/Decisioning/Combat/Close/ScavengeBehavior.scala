@@ -1,4 +1,6 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat.Close
+
+import Micro.Actions.Combat.Decisioning.Combat.Retreat.PotshotBehavior
 
 import Debugging.Visualizations.Forces
 import Micro.Coordination.Pushing.TrafficPriorities

@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat.Search
 
 import Lifecycle.{PerGame, With}
 import Mathematics.Maff

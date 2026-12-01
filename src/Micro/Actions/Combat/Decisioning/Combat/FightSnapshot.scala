@@ -5,7 +5,7 @@ import Mathematics.Maff
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline}
-import Micro.Actions.Combat.Decisioning.HuntBehavior
+import Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior
 import Micro.Actions.Combat.Decisioning.Formation.FormationHold
 import Micro.Actions.Combat.Decisioning.Kiting.{KiteDecision, KiteProfiles, KiteSituation, StandDown}
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques

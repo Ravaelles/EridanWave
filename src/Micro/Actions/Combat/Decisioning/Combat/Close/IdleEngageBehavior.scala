@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat.Close
 
 import Lifecycle.With
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo

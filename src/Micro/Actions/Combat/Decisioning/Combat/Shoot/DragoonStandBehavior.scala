@@ -1,10 +1,11 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat.Shoot
 
 import Mathematics.Maff
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{CombatSituation}
+import Micro.Actions.Combat.Decisioning.DragoonTerranStand
 
 /**
  * Dragoon stand behavior: a Dragoon that would otherwise retreat shoots

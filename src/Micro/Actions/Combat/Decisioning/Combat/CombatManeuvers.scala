@@ -6,7 +6,8 @@ import Mathematics.Maff
 import Mathematics.Physics.Force
 import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
-import Micro.Actions.Combat.Decisioning.{HuntBehavior, ZealotPack}
+import Micro.Actions.Combat.Decisioning.ZealotPack
+import Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior
 import Micro.Actions.Combat.Decisioning.Formation.{FormationHold, OverwhelminglyStronger}
 import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
 import Micro.Agency.Commander

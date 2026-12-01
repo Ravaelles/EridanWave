@@ -6,11 +6,14 @@ import Mathematics.Maff
 import Micro.Actions.Action
 import Micro.Actions.UnitControl
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
-import Micro.Actions.Combat.Decisioning.{AbuseBehavior, AimBehavior, ApproachEnemyFormation, BehaviorStage, DarkTemplarHuntBehavior, DragoonCarrierBehavior, DragoonMineDefuseBehavior, DragoonStandBehavior, HandleEnemyCombatBuildings, HuntBehavior, PotshotBehavior, SearchBehavior, SuperkiteBehavior}
+import Micro.Actions.Combat.Decisioning.{AbuseBehavior, ApproachEnemyFormation, BehaviorStage, DragoonMineDefuseBehavior, HandleEnemyCombatBuildings, SuperkiteBehavior}
+import Micro.Actions.Combat.Decisioning.Combat.Close.DragoonCarrierBehavior
+import Micro.Actions.Combat.Decisioning.Combat.Retreat.PotshotBehavior
+import Micro.Actions.Combat.Decisioning.Combat.Search.{DarkTemplarHuntBehavior, HuntBehavior, SearchBehavior}
+import Micro.Actions.Combat.Decisioning.Combat.Shoot.{AimBehavior, DragoonStandBehavior}
 import Micro.Actions.Combat.Maneuvering.AvoidDarkTemplar
 import Micro.Actions.Combat.Maneuvering.AvoidLurkers
 import Micro.Actions.Combat.Maneuvering.AvoidStorm
-import Micro.Actions.Combat.Maneuvering.Retreat
 import Micro.Actions.Combat.Maneuvering.ArtilleryKeepOff
 import Micro.Actions.Combat.Tactics.Brawl
 import Micro.Agency.Commander
@@ -321,7 +324,7 @@ private[Decisioning] object TechniquePipeline {
     def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
-      UnitControl.claimedIf(combat.shouldRetreat && Retreat(unit))
+      UnitControl.claimedIf(combat.shouldRetreat && Micro.Actions.Combat.Maneuvering.Retreat(unit))
   }
 
   /**

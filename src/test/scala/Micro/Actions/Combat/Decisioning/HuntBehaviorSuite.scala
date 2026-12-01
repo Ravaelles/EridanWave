@@ -4,6 +4,7 @@ import Utilities.Time.Minutes
 import bwapi.UnitType
 import org.scalatest.funsuite.AnyFunSuite
 import testkit.TestKit
+import Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior
 
 class HuntBehaviorSuite extends AnyFunSuite {
 

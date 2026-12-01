@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.{HuntBehavior, SearchBehavior}
+import Micro.Actions.Combat.Decisioning.Combat.Search.{HuntBehavior, SearchBehavior}
 import Micro.Targeting.SearchSpots
 import ProxyBwapi.Races.{Protoss, Zerg}
 import org.scalatest.funsuite.AnyFunSuite
