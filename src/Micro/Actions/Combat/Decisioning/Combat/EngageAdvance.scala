@@ -1,6 +1,5 @@
 package Micro.Actions.Combat.Decisioning.Combat
 
-import Micro.Actions.Combat.Decisioning.Kiting.KiteEngine
 import Tactic.Squads.Decisions.MotionVerdict
 
 /**
@@ -72,27 +71,4 @@ object EngageAdvance {
     dressEligible: Boolean,
     retreating: Boolean): Boolean =
     umsMode && isWarrior && ! hasTarget && hasVisibleEnemy && ! dressEligible && ! retreating
-
-  /**
-   * Local chase (owner order, ZDZD grind): a dragoon whose designated
-   * victim sits out of range walks the nearest visible foe down
-   * instead of standing its volley down or marching home to mill -
-   * focus is already broken for a hull that cannot reach it (measured
-   * 16/17 loaded frames withheld). UMS-only like the targetless chase;
-   * one-touch hulls keep the kite (no suicide chases into contact);
-   * the chase band keeps it local, never a march across the map.
-   */
-  def shouldChaseLocal(
-    umsMode: Boolean,
-    isDragoon: Boolean,
-    designatedInRange: Boolean,
-    nearestFoeTiles: Double,
-    chaseTiles: Double,
-    totalHp: Int,
-    nearestMeleeTiles: Double,
-    dressEligible: Boolean,
-    retreating: Boolean): Boolean =
-    umsMode && isDragoon && ! designatedInRange && nearestFoeTiles <= chaseTiles &&
-      ! dressEligible && ! retreating &&
-      ! (totalHp < KiteEngine.oneTouchHp && nearestMeleeTiles <= KiteEngine.oneTouchTiles)
 }

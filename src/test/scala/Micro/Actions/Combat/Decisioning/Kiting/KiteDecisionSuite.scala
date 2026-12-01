@@ -902,44 +902,6 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(mirror, zealot, f) == Kite(packMeleeNearby = true))
   }
 
-  test("a loaded dragoon with a hittable foe but an out-of-range pick plants locally") {
-    // ZDZD grind (measured 16/17 loaded frames withheld): the designated
-    // victim sits out of range while a hittable foe stands nearby - the
-    // duel spends the volley locally instead of kiting it away. Focus is
-    // already broken for a hull that cannot reach it. Pin: pre-arm this
-    // stands down (no plant without the gate), so red means the arm is
-    // missing, not the ladder.
-    val mirror = KiteProfiles.DragoonVsDragoons
-    val f = base.copy(
-      raceZerg = false,
-      raceTerran = false,
-      foeZergUnits = false,
-      foeProtossDuelists = true,
-      pureProtossLobby = false,
-      cooldownLeft = 0,
-      shieldWound = 70,
-      shieldPoints = 10,
-      maxShields = 80,
-      totalHealth = 70,
-      hitPoints = 10,
-      fullyHealthy = false,
-      hasVictim = true,
-      victimInRange = false,
-      meleeChase = false,
-      gunsNear = false,
-      hydraClosing = false,
-      hasHittable = true,
-      hasMeleeNearby = false,
-      enemyInMargin = false,
-      meleeNearMargin = false,
-      meleeContactHold = false,
-      nearestMeleeTiles = 5.0,
-      lingClose33 = false,
-      meleeClose34 = false,
-      meleeClose37 = false)
-    assert(KiteDecision.decide(mirror, zealot, f) == HoldVolley)
-  }
-
   test("cooling PvP dragoons yield to melee inside 3.4 tiles, fresh and loaded or not") {
     // Dragoons_v_Zealots: a fresh mirror hull with a mid-cooldown gun
     // and blades closing inside the press radius always yields -

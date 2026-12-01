@@ -11,15 +11,6 @@ package Micro.Actions.Combat.Decisioning.Kiting
 object KiteDuelClose {
 
   def duel(dragoon: DragoonDuel, zealot: ZealotDuel, zergRules: Boolean, pvpRules: Boolean, terranPure: Boolean, f: KiteSituation): Option[KiteVerdict] = {
-    // Local volley fallback (owner order, ZDZD grind): a loaded gun with
-    // a hittable foe but an out-of-range designated victim spends
-    // locally instead of kiting the volley away - focus is already
-    // broken for a hull that cannot reach it (measured 16/17 loaded
-    // frames withheld). One-touch hulls keep the veto below.
-    if (f.isDragoon && f.cooldownLeft <= 0 && f.hasHittable && ! f.victimInRange &&
-      ! KiteEngine.kitesOneTouch(zergRules || pvpRules, f.totalHealth, f.cooldownLeft, f.nearestMeleeTiles))
-      return Some(HoldVolley)
-
     val cooling = ! dragoon.holdsForVolley(f.cooldownLeft)
     val coolingEarly = KiteEngine.pressesEarly(zergRules, cooling, f.meleeChase)
     val hydraPress = f.isDragoon &&
