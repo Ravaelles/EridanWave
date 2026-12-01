@@ -159,6 +159,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Early-plant 6f 2026-12-01 (wlasciciel: od cd<=6 stac i strzelac; A/B ma rozstrzygnac): kernel plantsEarly (cd<=6 + ofiara w zasiegu + nic nie dosiega) + gate na GORZE DuelClose (ZA posture: rim HoldGround i fled-Kite nietkniete - weryfikacja dwoma pre-existing testami, ktore bar-arm lamal). Kernel red-first, lancuch red-first (StandDown pre-arm), relokacja po kolizji z pinami. Baza 1691 + StarEngine 1940 green, jar w slocie. A/B Wounded x3 w tle (kryterium: kadencja ~30f/salwe zamiast ~40f, zadnych nowych donacji kontaktowych, W-L). Decyzja keep/revert po batchu.
 
+- Early-plant A/B 2-1 2026-12-02 (winy 629f/596f, zgon f636 z zealotem 13hp): KADENCJA DZIALA - otwarte pole 34-36f/salwe (g3, 16 strzalow) vs ~40f baseline; weto nietkniete (susza f325-401/f401-507 przy hp<18 w kleju = 76f+106f bez strzalu, ale planty tam to pewne samobojstwa - weto slusznie wstrzymalo). KEEP: early-plant doklada wolleje tam gdzie weto spi, niczego nie psuje mierzalnie (ten sam ksztalt przegranych: okno reloadu). Decyzja keep/revert: KEEP na liczbach. Potwierdzajacy x5 w tle (bar 5/5 wymaga 5 z rzedu - przy p~0.6 to ~8% na batch, wiec bardziej pomiar niz polowanie).
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
