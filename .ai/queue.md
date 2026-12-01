@@ -165,6 +165,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Reachability gate 2026-12-02 (zgon g3 f195: ZERO rozkazow f159-195, starvation 86f - walkablePixel clampuje punkty przez rogi murow, rozkaz wisi, hull nigdy ready): pick/slide/scan/steady/fallback wymagaja With.paths.groundPathExists od hulla (sciany kla, kernele nietkniete - pilot StarEngine i tak path-based, wiec bez zmian w mirrorze). Baza 1689 + StarEngine 1938 green, jar w slocie. A/B x3 w tle (kryterium: zadnych cichych zgonow bez rozkazow; W-L). Potem decyzja: smoke vs dalej mielic (bar 5/5 przy p~0.5 nierealny, do rozmowy z wlascicielem).
 
+- Reachability A/B 1-2 2026-12-02 (win f565 + zgony f477/21hp? nie - f477/40hp i f338/47hp, 9-11 salw): KRYTERIUM SPELNIONE - zero cichych zgonow (obie porazki walczyly, rozkazy plynely; wisielce zniknely). Ale W-L bez zmian: zwykle grind-przegrane (okno reloadu), bez sygnatury buga. Bilans wszystkich buildow ~50% (4 naprawione ksztalty, kazdy zweryfikowany jako znikniety: wall-press, contact-plant, krecenie, hangi). Pozostalosci to rzut moneta DPS. REKOMENDACJA: parkowanie bara 5/5 jako variance-dominated + smoke wszystkich map wg planu (slabe ogniwo nastepne). Alternatywa: dalej mielic ksztalty (kazdy = sonda + batch, malejace zwroty). Decyzja wlasciciela.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
