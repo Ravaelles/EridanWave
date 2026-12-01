@@ -18,6 +18,7 @@ import Micro.Actions.Combat.Decisioning.Kiting.{DuelScope, FacingAway, KiteEngin
 import Micro.Agency.Commander
 import Micro.Agency.CommanderCore
 import Micro.Agency.UnitIntentionReason
+import ProxyBwapi.Orders
 import Micro.Targeting.TradeSense
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -740,7 +741,28 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
     // frame falls through to whoever runs after Combat, exactly like
     // the old dispatch tail did.
     if ( ! claimed) {
-      val tailClaimed = Tactic.Squads.Decisions.SquadState.allows(unit, EngagePipeline.CoolingSlideDuelStage.name) && EngagePipeline.CoolingSlideDuelStage.shouldRun(unit, combat, advance).claimed
+      // Stale-guard cover (owner order, Dragoons_v_Zealots): an unclaimed
+      // warrior still holding its spawn PlayerGuard order with something
+      // hittable attacks the nearest hittable foe instead of standing
+      // through the frame. Cover, never doctrine - the dispatch owns
+      // every claimed frame, so this only fires where nothing claimed.
+      // The act credits GuardBreak and the probe names the last owner,
+      // so the stall stays counted while the deeper unclaimed-frame hole
+      // is diagnosed. Never retreats, never boards, never touches workers.
+      val guardVictim = Maff.minBy(unit.matchups.targetsInRange)(unit.pixelDistanceEdge)
+      val guardBroken = guardVictim.exists(victim =>
+        GuardBreak.shouldBreak(
+          isWarrior = unit.unitClass.isWarrior,
+          loaded = unit.loaded,
+          hasGuardOrder = unit.order == Orders.PlayerGuard,
+          retreating = combat.shouldRetreat,
+          hasHittable = true) && {
+          Debugging.Probe.note("GuardBreak", unit.id, s"last=${unit.agent.lastAction.getOrElse("none")} order=${unit.order} target=$victim")
+          unit.agent.act("GuardBreak")
+          Commander.attack(unit, victim)
+          true
+        })
+      val tailClaimed = guardBroken || Tactic.Squads.Decisions.SquadState.allows(unit, EngagePipeline.CoolingSlideDuelStage.name) && EngagePipeline.CoolingSlideDuelStage.shouldRun(unit, combat, advance).claimed
       if ( ! tailClaimed) {
         Debugging.Probe.note("Duel", unit.id, s"terminal-declined advance=$advance tech=${combat.technique}")
       }
