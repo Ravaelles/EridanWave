@@ -92,10 +92,14 @@ object KiteEngine {
    * kites through the loaded gun until blades leave the 2-tile band;
    * above one-touch the spend-first doctrine stands (the hull eats a
    * swing and still deals its volley). Cooling hulls belong to the
-   * wounded bar, open blades to the plant. */
+   * wounded bar, open blades to the plant. A foe one shot from death
+   * is the exception: the finisher spends, even one-touch - the race
+   * the veto would forfeit is the kill the volley wins. */
   val oneTouchHp: Int = 20
-  def kitesLoadedOneTouch(duel: Boolean, totalHp: Int, cooldownLeft: Int, meleeClose2: Boolean): Boolean =
-    duel && totalHp <= oneTouchHp && cooldownLeft <= 0 && meleeClose2
+  /** A foe this frail dies to a single shot, let alone a volley. */
+  val finisherHp: Int = 12
+  def kitesLoadedOneTouch(duel: Boolean, totalHp: Int, cooldownLeft: Int, meleeClose2: Boolean, foeHp: Int): Boolean =
+    duel && totalHp <= oneTouchHp && cooldownLeft <= 0 && meleeClose2 && foeHp > finisherHp
 
   /** Mirror press (owner order, Dragoons_v_Zealots): a PvP dragoon with
    * seven-plus frames on the gun and enemy melee inside 3.4 tiles

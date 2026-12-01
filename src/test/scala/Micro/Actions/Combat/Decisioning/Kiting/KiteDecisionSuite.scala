@@ -907,7 +907,8 @@ class KiteDecisionSuite extends AnyFunSuite {
     // 18hp became 4hp. Loaded with blades inside 2 tiles the hull kites
     // through the gun - the one-touch bar overrules the plant. Pin: the
     // duel close would kite here anyway (flee-first), so this locks the
-    // verdict, not the arm; the kernel suite owns the red.
+    // verdict, not the arm; the kernel suite owns the red. A foe one
+    // shot from death releases the bar instead (snapshot takes Shoot).
     val mirror = KiteProfiles.DragoonVsDragoons
     val f = base.copy(
       raceZerg = false,
@@ -924,6 +925,7 @@ class KiteDecisionSuite extends AnyFunSuite {
       fullyHealthy = false,
       hasVictim = true,
       victimInRange = true,
+      victimHp = 100,
       nothingReachesWithBonus = true,
       meleeChase = false,
       gunsNear = false,

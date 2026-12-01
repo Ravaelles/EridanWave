@@ -72,7 +72,7 @@ object FightSnapshot {
         // death never takes the Shoot phase into contact - the Kite
         // phase below (one-touch bar) owns the frame instead.
         ! KiteEngine.kitesLoadedOneTouch(
-          scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, sight.meleeWithin2Tiles),
+          scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, sight.meleeWithin2Tiles, sight.victimHp),
       kiteWanted = KiteDecision.decide(
         dragoon,
         KiteProfiles.asZealot(profile),
