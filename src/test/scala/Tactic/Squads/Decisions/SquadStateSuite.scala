@@ -138,4 +138,17 @@ class SquadStateSuite extends AnyFunSuite {
       "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim",
       "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide"))
   }
+
+  test("the drill reads the heart, never a latched outlier") {
+    val heart = Seq(9.5, 9.75, 10.0, 10.25, 10.5, 10.5).map(_ -> false)
+    assert(heartSpread(heart) == 1.0)
+    val chase = heart :+ (4.2 -> true)
+    assert(heartSpread(chase) == 1.0)
+    val noOutlier = heart :+ (4.2 -> false)
+    assert(noOutlier.map(_._1).max - noOutlier.map(_._1).min == heartSpread(noOutlier))
+    assert(heartSpread(Seq((9.5 -> false), (4.2 -> true))) == 5.3)
+    assert(heartSpread(Seq((9.5 -> true), (4.2 -> true))) == 5.3)
+    assert(heartSpread(Seq.empty[(Double, Boolean)]) == 0.0)
+    assert(heartSpread(Seq(9.5 -> false)) == 0.0)
+  }
 }

@@ -91,6 +91,22 @@ object SquadState extends PerGame {
   /** Front-back depth that closes the drill, in tiles: shoulder-to-shoulder. */
   val spreadExitTiles: Double = 1.5
 
+  /**
+   * Drill spread (pure tiles for the suite): the line dresses on its
+   * heart, never on a latched outlier - a lone chase sprinting ahead
+   * fans max-min past the enter edge and re-arms everyone's drill
+   * (Zeal_v_Lings: 63 AdjustLine fallbacks, engagement f527 vs f396
+   * without the trip). Outliers are the existing outlierHold latch's
+   * verdict (rule 11: one verdict, every reader obeys); the outlier
+   * leg already rallies these hulls home. Needs two heart hulls for a
+   * line; fewer keeps the old all-warrior read bit-for-bit.
+   */
+  def heartSpread(gaps: Seq[(Double, Boolean)]): Double = {
+    val heart = gaps.filterNot(_._2).map(_._1)
+    val use = if (heart.size >= 2) heart else gaps.map(_._1)
+    if (use.size < 2) 0.0 else use.max - use.min
+  }
+
   /** Seen enemy inside this, in tiles, means time to form (twelve, like the dress range). */
   val foeNearTiles: Double = 12.0
 
@@ -339,12 +355,25 @@ object SquadState extends PerGame {
       return Chaotic
     }
 
-    val coords = warriors.map(_.tileDistanceCenter(squad.vicinity))
-    val spread = if (coords.size < 2) 0.0 else coords.max - coords.min
     val gaps = warriors.map(o => (o, gapOf(o))).toMap
     val minGap = gaps.values.reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
     val finiteGaps = gaps.values.filter(_ < Double.PositiveInfinity)
     val rearGap = finiteGaps.reduceOption(_ max _).getOrElse(Double.PositiveInfinity)
+    // Drill spread reads the heart, never a latched outlier: a lone
+    // chase sprinting ahead fans max-min past the enter edge and re-arms
+    // everyone's drill (Zeal_v_Lings: 63 AdjustLine fallbacks, engagement
+    // f527 vs f396 without the trip). Ahead is foe-axis off the rearmost,
+    // mirroring foeGeometry without re-entering update (foeGeometry ticks
+    // update itself); the latch is the shared outlierHold verdict
+    // (rule 11), the outlier leg rallies these hulls home. Blind packs
+    // keep the old all-warrior read.
+    val spread = heartSpread(warriors.map(o => {
+      val own = gaps.getOrElse(o, Double.PositiveInfinity)
+      val outlier =
+        own < Double.PositiveInfinity && rearGap < Double.PositiveInfinity && rearGap != own &&
+          MarchDress.outlierHold(o.id, rearGap - own)
+      (o.tileDistanceCenter(squad.vicinity), outlier)
+    }))
     val median = Maff.minBy(warriors)(o => o.pixelDistanceSquared(Maff.centroid(warriors.view.map(_.pixel)))).get
     val medianGap = gaps.getOrElse(median, Double.PositiveInfinity)
     val contactMedian = median.matchups.targetsInRange.nonEmpty || median.matchups.threatsInRange.nonEmpty
