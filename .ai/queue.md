@@ -179,6 +179,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Local-volley A/B 2026-12-03 (ZDZD 1-2 k22/l24 vs 0-3 k17/l27: pierwszy WIN, salw przybywa; regresja DvZ 3-0 czysta): werdykt DuelClose-top (HoldVolley) + plantVolley strzela najblizszego hittable gdy designated OOR (hold jak dzis gdy designated w zasiegu). Pilot-mirror pominiyny swiadomie (piloci nie modeluja kolejnosci faz). Baza 1690 + StarEngine 1939 green, jar w slocie. Potwierdzajacy A/B ZDZD x3 + DvZ x3 w tle (kryterium: salwy dragoonow w gore, W-L w gore, zero nowych donacji kontaktowych).
 
+- Local chase 2026-12-03 (ZDZD 0-4 k17/l27:_designated OOR + hittable = Kite werdykt nigdy nie widzi ladowanej salwy; march (Move-hint) omija faze Kite, stad fallback werdyktu martwy): kernel shouldChaseLocal (UMS + dragoon + designated OOR + wrog w chaseTiles + !one-touch + !dress + !retreat) + galezi march-chase (attackMove na najblizszego) po istniejacym ChaseVisible. Kernel red-first. Baza 1691 + StarEngine 1940 green, jar w slocie. A/B ZDZD x3 + DvZ x3 w tle (kryterium: koniec milczenia przy wyznaczonym OOR - ChaseVisible w aktach; W-L w gore; zero marszow w kontakt na 1hp).
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
