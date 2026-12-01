@@ -468,7 +468,7 @@ object MarchOrders {
     (terminus, marchLabel)
   }
 
-  // Wave 4 — march legs (no parent; table only, per .ai/BEHAVIOR_CONTRACT.md):
+  // Wave 4 — march legs (no parent; table only, per .ai/behavior-contract.md):
   // entry = gate that claims the frame, exit = release band (all exits
   // start as !entry; widen per leg only with a game showing the flap).
   // | leg          | entry (claims)                                              | exit (releases)                        |
