@@ -169,6 +169,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Standoff 3.6 2026-12-03 (wlasciciel: salwa przy hp<18 tylko z dystansu >=3.6 (zasieg 4.0) - wrog musi dojsc, my strzelamy; stosowac tylko przy krytycznym HP bo obcina wolleje w kleju): oneTouchTiles 2.6->3.6 (kernel + bar + snapshot weto bez zmian ksztaltu). Red-check granicy uczciwie. Baza 1689 + StarEngine 1938 green, jar w slocie. A/B Wounded x3 w tle (kryterium: planty przy hp<18 tylko z gap>=3.6; W-L; liczba salw). Cel: 4/5.
 
+- Standoff-3.6 A/B 2-1 2026-12-03 (winy f596 + f596-bez-logu; zgon f216 z zealotem 100hp: 4 salwy w tarcze 60->4, potem klej od f150 i smierc f216 - weto slusznie wstrzymalo (plant przy hp<18 w kontakt = samobojstwo), alternatywa spend-first to szybsza smierc z +9 obrazen. Faza Kite aktywna, ruch pelzal f144-192 (40px/48f) - drzewa vs flip-flop, nierozstrzygniete bez sondy galezi. Bar x5 na tym buildzie w tle (cel 4/5).
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
