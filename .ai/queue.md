@@ -131,6 +131,7 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 - DT leash, vulture cannons, bank gates, weak PvP hold, HT-vs-rejoin, artillery-vs-duels, carrier-vs-siege, natural crescent hold: specs in `details/pending-specs.md`, each needs its triggering game.
 - 2Zeal hunt-side coordination (separate unit from the shared pick).
 - 2v3 contact-kite scope: analysis delivered, awaiting owner call - plant-and-focus when surrounded/outnumbered, kite only separable duels.
+- Ling press 2026-12-01 (owner: dragoon cd>=7 + ling w 3.3 => KiteAway): kernel `pressesLings` + bary (7/3.3) + seam `lingClose33` + wczesny Kite w `KiteDecision` nad lobby/steady/plantami/rimem; suity zielone (Engine+Decision 98/99, StarEngine 5/5 z naprawionym rim-scenariuszem na 4.0). A/B Drag_v_LingsUpg: baseline 0-3 (wipe k21/l9 w f641) -> fix 1-2, kille 92:16, pierwszy WIN 40/7; wipe'y martwe, zostały timeout-grindy (kadencja kite/plant co ~30f, kill-rate). ZealDrag_v_LingsUpg: k0/l0 z fix-batcha to wariant spawnu (same zealoty, dress-dither bez kontaktu), nie regresja - kontrolny singiel z fixem: V32/4 w f794; pre-fix baseline 1-1 k60/l7.ly separable duels.
 - Progressing-duel ferry question (`details/sunkens.md`).
 
 ## Parked (do not touch)
