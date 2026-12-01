@@ -181,6 +181,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Local chase 2026-12-03 (ZDZD 0-4 k17/l27:_designated OOR + hittable = Kite werdykt nigdy nie widzi ladowanej salwy; march (Move-hint) omija faze Kite, stad fallback werdyktu martwy): kernel shouldChaseLocal (UMS + dragoon + designated OOR + wrog w chaseTiles + !one-touch + !dress + !retreat) + galezi march-chase (attackMove na najblizszego) po istniejacym ChaseVisible. Kernel red-first. Baza 1691 + StarEngine 1940 green, jar w slocie. A/B ZDZD x3 + DvZ x3 w tle (kryterium: koniec milczenia przy wyznaczonym OOR - ChaseVisible w aktach; W-L w gore; zero marszow w kontakt na 1hp).
 
+- ZDZD REVERT 2026-12-03 (A/B 1-2 + 0-3: chase odpala 10-45x ale W-L plaski, donate-korelacja; arm martwy - faza Kite nie dociera na naladowane+OOR (March-hint omija Kite)): wycofano caly unit (arm + plantVolley-branch + chase + kernel + 2 testy). Drzewo czyste, baza 1689 + StarEngine 1938 green. Diagnoza zostaje: wyznaczony OOR + zaciagany kit (March) = brak salw; prawdziwy fix wymaga warstwy dispatch/hint albo Target-ladder - BEZ wlasciciela nie ruszac (ladder + hinty to load-bearing). ZDZD parked jako 2-11 z pelna diagnoza. LingsUpg 5-1 na biezacym drzewie (mill ustapil - reachability gate pomogl i tam). Smoke finalny w tle.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
