@@ -2,7 +2,7 @@ package Micro.Actions.Combat.Decisioning.Kiting
 
 import Micro.Actions.Combat.Decisioning.VolleyDiscipline
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
-import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Lifecycle.{Enemy, With}
 import Mathematics.Maff
 
@@ -120,61 +120,162 @@ final case class KiteSituation(
 object KiteSituation {
 
   /** Thin game seam: reads live objects into plain values, decides nothing. */
-  def read(unit: FriendlyUnitInfo, combat: Micro.Actions.Combat.Decisioning.Combat, dragoon: DragoonDuel): KiteSituation = {
-    val profile = KiteProfiles.forUnit(unit)
-    val matchupThreats = unit.matchups.threats
+  private final case class LobbyRead(
+    raceZerg: Boolean,
+    raceTerran: Boolean,
+    foeZergUnits: Boolean,
+    foeProtossDuelists: Boolean,
+    pureProtossLobby: Boolean)
+
+  /** Lobby read (owner order): whose duel this is, read off the field -
+    * lobby races plus the live foe mix, never one without the other. */
+  private def readLobby(): LobbyRead = {
     val foeWarriors = With.units.enemy.view.filter(u => u.alive && u.unitClass.isWarrior)
-    val foeZergUnits = foeWarriors.exists(_.unitClass.isZerg)
-    val foeProtossDuelists = foeWarriors.exists(u => Protoss.Dragoon(u) || Protoss.Zealot(u))
-    val meleeChase = unit.matchups.threatsInPixels(profile.chaseTiles * 32.0).exists(t =>
-      t.likelyStillThere && t.unitClass.melee &&
-        ! FacingAway.dismissMelee(isMelee = true, FacingAway.showingBack(t.angleRadians, t.pixel.radiansTo(unit.pixel))))
-    val gunsNear = matchupThreats.exists(t =>
-      t.likelyStillThere && t.canAttack(unit) && ! t.unitClass.melee &&
-        unit.pixelDistanceEdge(t) * Maff.inv32 <= profile.chaseTiles)
-    val hydraClosing = unit.matchups.threatsInPixels(profile.chaseTiles * 32.0).exists(t =>
-      t.likelyStillThere && Zerg.Hydralisk(t))
+    LobbyRead(
+      raceZerg = With.enemies.exists(_.isZerg),
+      raceTerran = With.enemies.exists(_.isTerran),
+      foeZergUnits = foeWarriors.exists(_.unitClass.isZerg),
+      foeProtossDuelists = foeWarriors.exists(u => Protoss.Dragoon(u) || Protoss.Zealot(u)),
+      pureProtossLobby = Enemy.protoss() && ! Enemy.terran() && ! Enemy.zerg())
+  }
+
+  private final case class ChaseRead(
+    meleeChase: Boolean,
+    gunsNear: Boolean,
+    hydraClosing: Boolean,
+    fastestBladeSpeed: Double,
+    templarNear: Boolean)
+
+  /** Chase read (owner order): what is closing on this hull through the
+    * chase band - melee dismissal, gun reach and hydra pressure share
+    * one pass so three readers never recompute the band. */
+  private def readChase(unit: FriendlyUnitInfo, matchupThreats: Seq[UnitInfo], profile: KiteProfile): ChaseRead = {
+    val inChase = unit.matchups.threatsInPixels(profile.chaseTiles * 32.0)
+    ChaseRead(
+      meleeChase = inChase.exists(t =>
+        t.likelyStillThere && t.unitClass.melee &&
+          ! FacingAway.dismissMelee(isMelee = true, FacingAway.showingBack(t.angleRadians, t.pixel.radiansTo(unit.pixel)))),
+      gunsNear = matchupThreats.exists(t =>
+        t.likelyStillThere && t.canAttack(unit) && ! t.unitClass.melee &&
+          unit.pixelDistanceEdge(t) * Maff.inv32 <= profile.chaseTiles),
+      hydraClosing = inChase.exists(t =>
+        t.likelyStillThere && Zerg.Hydralisk(t)),
+      fastestBladeSpeed = inChase.view
+        .filter(t => t.likelyStillThere && t.unitClass.melee)
+        .map(_.topSpeed).foldLeft(0.0)(_ max _),
+      templarNear = inChase.exists(t =>
+        t.likelyStillThere && Protoss.DarkTemplar(t)))
+  }
+
+  private final case class ChaserRead(
+    hasDesignatedChaser: Boolean,
+    chaserGapPx: Double,
+    chaserRangePx: Double,
+    chaserClosingPxPerFrame: Double,
+    chaserFacingUs: Boolean,
+    isVultureChaser: Boolean,
+    ownRangeVsChaserPx: Double,
+    brakingGlidePx: Double,
+    latencyFrames: Int)
+
+  /** Chaser read (owner order): the designated pursuer, if the duel
+    * named one - gap, reach, closure and facing travel together so the
+    * hold-to-shoot gate reads one vintage, never three framings. */
+  private def readChaser(unit: FriendlyUnitInfo, matchupThreats: Seq[UnitInfo], target: Option[UnitInfo]): ChaserRead = {
+    val chaser = Maff.minBy(matchupThreats.view.filter(_.likelyStillThere))(_.pixelDistanceEdge(unit))
+    ChaserRead(
+      hasDesignatedChaser = chaser.exists(c => target.forall(_.id == c.id)),
+      chaserGapPx = chaser.map(unit.pixelDistanceEdge).getOrElse(Double.PositiveInfinity),
+      chaserRangePx = chaser.map(_.pixelRangeAgainst(unit)).getOrElse(0.0),
+      chaserClosingPxPerFrame = chaser.map(_.speedApproaching(unit.pixel)).getOrElse(0.0),
+      chaserFacingUs = chaser.exists(c => FacingAway.facingUs(c.angleRadians, c.pixel.radiansTo(unit.pixel))),
+      isVultureChaser = chaser.exists(Terran.Vulture),
+      ownRangeVsChaserPx = chaser.map(unit.pixelRangeAgainst).getOrElse(0.0),
+      brakingGlidePx = unit.topSpeed * unit.unitClass.accelerationFrames / 2.0,
+      latencyFrames = With.latency.latencyFrames)
+  }
+
+  /** Margin read (owner order): the pack's shared dismissal band - one
+    * filtered read per hull, existence and melee answered together. */
+  private def inMargin(u: FriendlyUnitInfo, marginPixels: Double) =
+    u.matchups.threatsInPixels(marginPixels).filter(t =>
+      t.likelyStillThere &&
+        ! FacingAway.dismissMelee(t.unitClass.melee,
+          FacingAway.showingBack(t.angleRadians, t.pixel.radiansTo(u.pixel))))
+
+  private final case class MarginRead(
+    enemyInMargin: Boolean,
+    hasMeleeNearby: Boolean,
+    meleeNearMargin: Boolean)
+
+  private def readMargin(unit: FriendlyUnitInfo, squadUnits: Seq[FriendlyUnitInfo], marginPixels: Double): MarginRead = {
+    MarginRead(
+      enemyInMargin = squadUnits.exists(u => inMargin(u, marginPixels).nonEmpty),
+      hasMeleeNearby = squadUnits.exists(u => inMargin(u, marginPixels).exists(_.unitClass.melee)),
+      meleeNearMargin = inMargin(unit, marginPixels).exists(_.unitClass.melee))
+  }
+
+  private final case class PackRead(
+    dragoonMatesHpTotal: Int,
+    dragoonMatesCount: Int,
+    matesInMargin: Int,
+    foeZealotsInMargin: Int,
+    foeSlowLingInMargin: Boolean,
+    foeSpeedLingInMargin: Boolean,
+    packIntact: Boolean,
+    zealotPackHpTotal: Int,
+    zealotPackCount: Int)
+
+  /** Pack read (owner order): mates and the foe mix around them - dragoon
+    * mates for the steady ground, the live margin for zealot pack rules,
+    * the blade ball for the intact-pack gate. One pass per question. */
+  private def readPack(unit: FriendlyUnitInfo, profile: KiteProfile, zealot: ZealotDuel): PackRead = {
     val dragoonMates = unit.squad.map(_.units).getOrElse(Seq(unit)).view.filter(m =>
       m.id != unit.id && m.alive && Protoss.Dragoon(m))
-    val squadUnits = unit.squad.map(_.units).getOrElse(Seq(unit))
-    val marginPixels = profile.enemyMarginTiles * 32.0
-    def inMargin(u: FriendlyUnitInfo) =
-      u.matchups.threatsInPixels(marginPixels).filter(t =>
-        t.likelyStillThere &&
-          ! FacingAway.dismissMelee(t.unitClass.melee,
-            FacingAway.showingBack(t.angleRadians, t.pixel.radiansTo(u.pixel))))
-    val enemyInMargin = squadUnits.exists(u => inMargin(u).nonEmpty)
-    val hasMeleeNearby = squadUnits.exists(u => inMargin(u).exists(_.unitClass.melee))
-    val meleeNearMargin = inMargin(unit).exists(_.unitClass.melee)
-    val target = combat.target
+    val liveMargin = unit.matchups.threatsInPixels(zealot.enemyMarginTiles * 32).filter(_.likelyStillThere)
+    val packMates = unit.matchups.allies.view.filter(a =>
+      a.alive && Protoss.Zealot(a) && a.id != unit.id && unit.pixelDistanceEdge(a) <= zealot.packMateTiles * 32.0)
+    PackRead(
+      dragoonMatesHpTotal = dragoonMates.map(_.totalHealth).sum,
+      dragoonMatesCount = dragoonMates.size,
+      matesInMargin = unit.matchups.allies.count(a =>
+        a.alive && a.unitClass.isWarrior && a.pixelDistanceEdge(unit) <= zealot.enemyMarginTiles * 32),
+      foeZealotsInMargin = liveMargin.count(Protoss.Zealot),
+      foeSlowLingInMargin = liveMargin.exists(Utilities.UnitFilters.IsSlowling),
+      foeSpeedLingInMargin = liveMargin.exists(Utilities.UnitFilters.IsSpeedling),
+      packIntact = Maff.minBy(unit.matchups.allies.view.filter(a =>
+        a.alive && Protoss.Zealot(a) && a.id != unit.id))(_.pixelDistanceCenter(unit.pixel))
+        .exists(mate => unit.pixelDistanceCenter(mate.pixel) * Maff.inv32 <= zealot.packKiteTiles),
+      zealotPackHpTotal = packMates.map(_.totalHealth).sum,
+      zealotPackCount = packMates.size)
+  }
+
+  private final case class ContactRead(
+    meleeContactHold: Boolean,
+    meleeWithinRim: Boolean,
+    meleeWithin2Tiles: Boolean,
+    contactCloseKite: Boolean,
+    meleeClose27: Boolean,
+    meleeVeryClose25: Boolean,
+    meleeInContactRadius: Boolean,
+    lingClose33: Boolean,
+    meleeClose34: Boolean,
+    clearWithin2Tiles: Boolean,
+    nothingReachesWithBonus: Boolean,
+    nearestMeleeTiles: Double,
+    edgeTiles: Double,
+    atEdge: Boolean)
+
+  /** Contact read (owner order): every distance band the ladder gates
+    * on - contact, rim, two tiles, chase margins and both press radii -
+    * measured once off one min-search, never re-walked per branch. */
+  private def readContact(unit: FriendlyUnitInfo, matchupThreats: Seq[UnitInfo], dragoon: DragoonDuel, profile: KiteProfile): ContactRead = {
     val nearestMeleeTiles = Maff.minBy(
       matchupThreats.view.filter(t => t.likelyStillThere && t.unitClass.melee))(
       t => unit.pixelDistanceEdge(t))
       .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     val edgeTiles = unit.pixelRangeMax * Maff.inv32 - profile.kiteEdgeTiles
-    val fastestBlade = unit.matchups.threatsInPixels(profile.chaseTiles * 32.0).view
-      .filter(t => t.likelyStillThere && t.unitClass.melee)
-      .map(_.topSpeed).foldLeft(0.0)(_ max _)
-    val chaser = Maff.minBy(matchupThreats.view.filter(_.likelyStillThere))(_.pixelDistanceEdge(unit))
-    val zealot = KiteProfiles.asZealot(profile)
-    val liveMargin = unit.matchups.threatsInPixels(zealot.enemyMarginTiles * 32).filter(_.likelyStillThere)
-    val packMates = unit.matchups.allies.view.filter(a =>
-      a.alive && Protoss.Zealot(a) && a.id != unit.id && unit.pixelDistanceEdge(a) <= zealot.packMateTiles * 32.0)
-
-    KiteSituation(
-      isDragoon = Protoss.Dragoon(unit),
-      isMelee = unit.unitClass.melee,
-      raceZerg = With.enemies.exists(_.isZerg),
-      raceTerran = With.enemies.exists(_.isTerran),
-      foeZergUnits = foeZergUnits,
-      foeProtossDuelists = foeProtossDuelists,
-      pureProtossLobby = Enemy.protoss() && ! Enemy.terran() && ! Enemy.zerg(),
-      meleeChase = meleeChase,
-      gunsNear = gunsNear,
-      hydraClosing = hydraClosing,
-      meleeNearMargin = meleeNearMargin,
-      hasMeleeNearby = hasMeleeNearby,
-      enemyInMargin = enemyInMargin,
+    ContactRead(
       meleeContactHold = unit.matchups.threatsInPixels(dragoon.holdContactTiles * 32.0).exists(_.likelyStillThere),
       meleeWithinRim = matchupThreats.exists(t =>
         t.likelyStillThere && t.unitClass.melee &&
@@ -200,51 +301,142 @@ object KiteSituation {
       clearWithin2Tiles = ! unit.matchups.threatsInPixels(64.0).exists(_.likelyStillThere),
       nothingReachesWithBonus = ! matchupThreats.exists(t =>
         t.likelyStillThere && t.canAttackWithBonus(dragoon.rimBonusTiles, unit)),
+      nearestMeleeTiles = nearestMeleeTiles,
+      edgeTiles = edgeTiles,
+      atEdge = profile.holdsTheEdge(nearestMeleeTiles, edgeTiles))
+  }
+
+  private final case class VictimRead(
+    hasHittable: Boolean,
+    hasVictim: Boolean,
+    victimInRange: Boolean,
+    preyVictim: Boolean,
+    outrangedVictim: Boolean,
+    anchorIsBuilding: Boolean,
+    attackingMelee: Boolean)
+
+  /** Victim read (owner order): what the duel picked and whether the
+    * gun answers it - hittable, designated, in range, prey, outranged
+    * and masonry travel together so plant and hold-shot never split
+    * the pick from the reach. */
+  private def readVictim(unit: FriendlyUnitInfo, target: Option[UnitInfo]): VictimRead = {
+    VictimRead(
+      hasHittable = unit.matchups.targetsInRange.nonEmpty,
+      hasVictim = unit.matchups.targetNearest.nonEmpty,
       victimInRange = target.exists(t =>
         unit.inRangeToAttack(t) && VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t))),
       preyVictim = target.exists(Zerg.Scourge),
       outrangedVictim = target.exists(t =>
         ! t.unitClass.isBuilding && unit.pixelRangeAgainst(t) < t.pixelRangeAgainst(unit)),
+      anchorIsBuilding = unit.matchups.targetNearest.exists(_.unitClass.isBuilding),
+      attackingMelee = unit.matchups.targetNearest.exists(_.unitClass.melee))
+  }
+
+  private final case class HealthRead(
+    fullyHealthy: Boolean,
+    shieldWound: Int,
+    shieldPoints: Int,
+    maxShields: Int,
+    totalHealth: Int,
+    hitPoints: Int,
+    cooldownLeft: Int,
+    framesSinceDamage: Int)
+
+  /** Health read (owner order): the hull's own numbers - wounds, shields
+    * and the gun clock the wound ladder and the volley gates bill. */
+  private def readHealth(unit: FriendlyUnitInfo, dragoon: DragoonDuel): HealthRead = {
+    HealthRead(
       fullyHealthy = KiteEngine.isFullyHealthy(unit.shieldWound, unit.hitPoints, unit.unitClass.maxHitPoints, dragoon.zergShieldWound),
-      cooldownLeft = unit.cooldownLeft,
       shieldWound = unit.shieldWound,
       shieldPoints = unit.shieldPoints,
       maxShields = unit.unitClass.maxShields,
       totalHealth = unit.totalHealth,
       hitPoints = unit.hitPoints,
-      hasHittable = unit.matchups.targetsInRange.nonEmpty,
-      hasVictim = unit.matchups.targetNearest.nonEmpty,
-      nearestMeleeTiles = nearestMeleeTiles,
-      edgeTiles = edgeTiles,
-      atEdge = profile.holdsTheEdge(nearestMeleeTiles, edgeTiles),
-      fastestBladeSpeed = fastestBlade,
+      cooldownLeft = unit.cooldownLeft,
+      framesSinceDamage = With.framesSince(unit.lastFrameTakingDamage))
+  }
+
+  /** Thin game seam: reads live objects into plain values, decides nothing. */
+  def read(unit: FriendlyUnitInfo, combat: Micro.Actions.Combat.Decisioning.Combat, dragoon: DragoonDuel): KiteSituation = {
+    val profile = KiteProfiles.forUnit(unit)
+    val matchupThreats = unit.matchups.threats
+    val zealot = KiteProfiles.asZealot(profile)
+    val target = combat.target
+    val squadUnits = unit.squad.map(_.units).getOrElse(Seq(unit))
+    val marginPixels = profile.enemyMarginTiles * 32.0
+    val lobby = readLobby()
+    val chase = readChase(unit, matchupThreats, profile)
+    val chaser = readChaser(unit, matchupThreats, target)
+    val margin = readMargin(unit, squadUnits, marginPixels)
+    val pack = readPack(unit, profile, zealot)
+    val contact = readContact(unit, matchupThreats, dragoon, profile)
+    val victim = readVictim(unit, target)
+    val health = readHealth(unit, dragoon)
+
+    KiteSituation(
+      isDragoon = Protoss.Dragoon(unit),
+      isMelee = unit.unitClass.melee,
+      raceZerg = lobby.raceZerg,
+      raceTerran = lobby.raceTerran,
+      foeZergUnits = lobby.foeZergUnits,
+      foeProtossDuelists = lobby.foeProtossDuelists,
+      pureProtossLobby = lobby.pureProtossLobby,
+      meleeChase = chase.meleeChase,
+      gunsNear = chase.gunsNear,
+      hydraClosing = chase.hydraClosing,
+      meleeNearMargin = margin.meleeNearMargin,
+      hasMeleeNearby = margin.hasMeleeNearby,
+      enemyInMargin = margin.enemyInMargin,
+      meleeContactHold = contact.meleeContactHold,
+      meleeWithinRim = contact.meleeWithinRim,
+      meleeWithin2Tiles = contact.meleeWithin2Tiles,
+      contactCloseKite = contact.contactCloseKite,
+      meleeClose27 = contact.meleeClose27,
+      meleeVeryClose25 = contact.meleeVeryClose25,
+      meleeInContactRadius = contact.meleeInContactRadius,
+      lingClose33 = contact.lingClose33,
+      meleeClose34 = contact.meleeClose34,
+      clearWithin2Tiles = contact.clearWithin2Tiles,
+      nothingReachesWithBonus = contact.nothingReachesWithBonus,
+      victimInRange = victim.victimInRange,
+      preyVictim = victim.preyVictim,
+      outrangedVictim = victim.outrangedVictim,
+      fullyHealthy = health.fullyHealthy,
+      cooldownLeft = health.cooldownLeft,
+      shieldWound = health.shieldWound,
+      shieldPoints = health.shieldPoints,
+      maxShields = health.maxShields,
+      totalHealth = health.totalHealth,
+      hitPoints = health.hitPoints,
+      hasHittable = victim.hasHittable,
+      hasVictim = victim.hasVictim,
+      nearestMeleeTiles = contact.nearestMeleeTiles,
+      edgeTiles = contact.edgeTiles,
+      atEdge = contact.atEdge,
+      fastestBladeSpeed = chase.fastestBladeSpeed,
       unitTopSpeed = unit.topSpeed,
-      dragoonMatesHpTotal = dragoonMates.map(_.totalHealth).sum,
-      dragoonMatesCount = dragoonMates.size,
-      hasDesignatedChaser = chaser.exists(c => target.forall(_.id == c.id)),
-      chaserGapPx = chaser.map(unit.pixelDistanceEdge).getOrElse(Double.PositiveInfinity),
-      chaserRangePx = chaser.map(_.pixelRangeAgainst(unit)).getOrElse(0.0),
-      chaserClosingPxPerFrame = chaser.map(_.speedApproaching(unit.pixel)).getOrElse(0.0),
-      chaserFacingUs = chaser.exists(c => FacingAway.facingUs(c.angleRadians, c.pixel.radiansTo(unit.pixel))),
-      isVultureChaser = chaser.exists(Terran.Vulture),
-      ownRangeVsChaserPx = chaser.map(unit.pixelRangeAgainst).getOrElse(0.0),
-      brakingGlidePx = unit.topSpeed * unit.unitClass.accelerationFrames / 2.0,
-      latencyFrames = With.latency.latencyFrames,
-      templarNear = unit.matchups.threatsInPixels(profile.chaseTiles * 32.0).exists(t =>
-        t.likelyStillThere && Protoss.DarkTemplar(t)),
-      anchorIsBuilding = unit.matchups.targetNearest.exists(_.unitClass.isBuilding),
-      foeSlowLingInMargin = liveMargin.exists(Utilities.UnitFilters.IsSlowling),
-      foeSpeedLingInMargin = liveMargin.exists(Utilities.UnitFilters.IsSpeedling),
-      foeZealotsInMargin = liveMargin.count(Protoss.Zealot),
-      matesInMargin = unit.matchups.allies.count(a =>
-        a.alive && a.unitClass.isWarrior && a.pixelDistanceEdge(unit) <= zealot.enemyMarginTiles * 32),
-      packIntact = Maff.minBy(unit.matchups.allies.view.filter(a =>
-        a.alive && Protoss.Zealot(a) && a.id != unit.id))(_.pixelDistanceCenter(unit.pixel))
-        .exists(mate => unit.pixelDistanceCenter(mate.pixel) * Maff.inv32 <= zealot.packKiteTiles),
-      attackingMelee = unit.matchups.targetNearest.exists(_.unitClass.melee),
-      framesSinceDamage = With.framesSince(unit.lastFrameTakingDamage),
-      zealotPackHpTotal = packMates.map(_.totalHealth).sum,
-      zealotPackCount = packMates.size)
+      dragoonMatesHpTotal = pack.dragoonMatesHpTotal,
+      dragoonMatesCount = pack.dragoonMatesCount,
+      hasDesignatedChaser = chaser.hasDesignatedChaser,
+      chaserGapPx = chaser.chaserGapPx,
+      chaserRangePx = chaser.chaserRangePx,
+      chaserClosingPxPerFrame = chaser.chaserClosingPxPerFrame,
+      chaserFacingUs = chaser.chaserFacingUs,
+      isVultureChaser = chaser.isVultureChaser,
+      ownRangeVsChaserPx = chaser.ownRangeVsChaserPx,
+      brakingGlidePx = chaser.brakingGlidePx,
+      latencyFrames = chaser.latencyFrames,
+      templarNear = chase.templarNear,
+      anchorIsBuilding = victim.anchorIsBuilding,
+      foeSlowLingInMargin = pack.foeSlowLingInMargin,
+      foeSpeedLingInMargin = pack.foeSpeedLingInMargin,
+      foeZealotsInMargin = pack.foeZealotsInMargin,
+      matesInMargin = pack.matesInMargin,
+      packIntact = pack.packIntact,
+      attackingMelee = victim.attackingMelee,
+      framesSinceDamage = health.framesSinceDamage,
+      zealotPackHpTotal = pack.zealotPackHpTotal,
+      zealotPackCount = pack.zealotPackCount)
   }
 }
 
