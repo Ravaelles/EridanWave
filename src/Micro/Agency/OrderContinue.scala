@@ -19,4 +19,24 @@ object OrderContinue {
 
   def holdsCourse(distTiles: Double, headingAligned: Boolean): Boolean =
     distTiles > arrivalTiles && headingAligned
+
+  /**
+   * Stale-order guard (owner order, 1DragWounded): a hull that has not
+   * moved for two frames is not continuing anywhere - keeping the old
+   * order sleeps through volley windows while the chaser closes in.
+   * Re-issue instead of coasting on a stale point. Immobile hulls keep
+   * today's coast (callers fold canMove into movedRecently).
+   */
+  def continuesMove(orderIsMove: Boolean, movedRecently: Boolean, orderNearGoal: => Boolean, holdsCourse: => Boolean): Boolean =
+    orderIsMove && movedRecently && (orderNearGoal || holdsCourse)
+
+  /**
+   * Stale-order guard (owner order, 1DragWounded): a hull that has not
+   * moved for two frames is not continuing anywhere - keeping the old
+   * order sleeps through volley windows while the chaser closes in.
+   * Re-issue instead of coasting on a stale point. Immobile hulls keep
+   * today's coast (callers fold canMove into movedRecently).
+   */
+  def continuesMove(orderIsMove: Boolean, movedRecently: Boolean, orderNearGoal: Boolean, holdsCourse: Boolean): Boolean =
+    orderIsMove && movedRecently && (orderNearGoal || holdsCourse)
 }

@@ -203,9 +203,15 @@ object CommanderMove extends BehaviorContract {
       val orderTarget = unit.orderTargetPixel
       lazy val distTiles = unit.pixelDistanceCenter(goal) * Maff.inv32
       lazy val onCourse = Math.abs(Maff.normalizePiToPi(unit.angleRadians - unit.pixel.radiansTo(goal))) <= OrderContinue.headingConeRadians
-      val continuing = unit.order == Orders.Move && (
-        orderTarget.exists(_.pixelDistance(goal) < tolerancePixels) ||
-          OrderContinue.holdsCourse(distTiles, onCourse))
+      // Stale-order guard (owner order, 1DragWounded): coasting on a stale
+      // point while frozen sleeps through volley windows - re-issue when
+      // the hull has not moved for two frames instead.
+      val movedRecently = ! unit.canMove || unit.pixel != unit.previousPixel(2)
+      val continuing = OrderContinue.continuesMove(
+        orderIsMove = unit.order == Orders.Move,
+        movedRecently = movedRecently,
+        orderNearGoal = orderTarget.exists(_.pixelDistance(goal) < tolerancePixels),
+        holdsCourse = OrderContinue.holdsCourse(distTiles, onCourse))
       if ( ! continuing || unit.seeminglyStuck) {
         CommanderCore.issueOrder(unit, OrderIssuer.MoveStep) {
           unit.bwapiUnit.move(goal.bwapi)
