@@ -7,13 +7,21 @@ and release (`exitCondition`). No defaults; a behavior that forgets one
 does not compile. The dispatch template consults all four before
 `execute`/`perform` runs, latching enter/exit per unit.
 
-Migration rule: exit starts as `! enterCondition` (identical frames by
-construction - the latch fires and releases on the same predicate, so
-nothing flaps that did not flap before). Bands widen only per-leg with
-a game showing the flap. Enter mirrors the behavior's PRIMARY head
-gate with pure unit reads (matchups OK); dispatch context (advance,
-consensus, combat verdicts) stays in execute/allowed/perform. No Probe
-notes inside enter/exit - notes stay where the decision lands.
+Migration rule (owner order): enter mirrors the behavior's PRIMARY
+head gate with pure unit reads (matchups OK) and NOTHING stronger -
+the template consults it in addition to the old gates, so an enter
+that is weaker-or-equal changes zero frames (the old gate still
+decides inside; the latch only adds the release hook).
+Verbatim-enter wins over unit-pure reconstruction (zero-change beats
+elegance; double evaluation is free reads). Exit starts as
+`! enterCondition` (identical frames by construction - the latch fires
+and releases on the same predicate, so nothing flaps that did not
+flap before); bands widen into hysteresis per leg only with a game
+showing the flap. Dispatch context (advance, consensus, combat
+verdicts) stays in execute/allowed/perform. No Probe notes inside
+enter/exit - notes stay where the decision lands. New behaviors write
+all four from day one; old ones port the gate verbatim, never
+reinterpreted.
 
 Out of scope by design (no contract, documented once here):
 - Pure movers (feet only): Retreat, Withdraw, RangedReach, DownhillPathfinder,
@@ -27,51 +35,42 @@ Out of scope by design (no contract, documented once here):
 - Target ladder + FocusMemory (pick ownership lives in Etap 3 spec, deleted
   with COMBAT_REFACTOR_2.md - game-gated in queue.md).
 
-Migration rule (owner order): enter mirrors the behavior's PRIMARY head
-gate and NOTHING stronger - the template consults it in addition to the
-old gates, so an enter that is weaker-or-equal changes zero frames
-(the old gate still decides inside; the latch only adds the release
-hook). exit is exactly `! enterCondition` until a game proves a wider
-release band per leg. New behaviors write all four from day one; old
-ones port the gate verbatim, never reinterpreted. No Probe notes inside
-enter/exit - notes stay where the decision lands.
-
 ## Wave 1 — stages (template consults enter/exit; owner: Eridan)
 
 | Stage | Kinds | Races | Enter | Exit | Status |
 |---|---|---|---|---|---|
-| ContainFire | | | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
+| ContainFire | any hull | Protoss | appliesToUnit | !enter | DONE |
 | Hunt | warriors, mobile, non-Reaver, unloaded | Protoss | HuntBehavior.appliesToUnit | !enter | DONE |
-| AdvanceGate | all hulls | Protoss | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| ZealotLeash | blades | Protoss | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| ClusterRejoin | warriors | Protoss | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| Push | | | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| Scavenge | | | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| Formation | | | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| Volley | | | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| Kite | any hull | Protoss | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| Close | any hull | Protoss | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| CoolingSlide | | | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| AvoidEffects | | | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| Avoid (Combat) | grounded mobile non-Reaver | Protoss | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| StaticKeepOff | grounded mobile non-Reaver | Protoss | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| Walk | mobile | Protoss | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| Aim | immobile | Protoss | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| Dodge | mobile, unloaded | Protoss | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| Potshot | | | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| AlwaysAttack | grounded warriors | Protoss | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| DarkTemplarHunt | grounded warriors, attacksGround, non-Reaver/DT | Protoss | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| DragoonStand | dragoons | Protoss | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| DragoonCarrier | dragoons | Protoss | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| DragoonMineDefuse | dragoons | Protoss | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| Rearguard | any hull (covered retreat) | Protoss | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| Retreat | | | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| Brawl | | | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| Abuse | | | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| SuperKite | | | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| shells (HandleEnemyCombatBuildings) | grounded mobile non-Reaver | Protoss | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| keep-off (HandleEnemyCombatBuildings) | scouts | Protoss | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
-| stand (HandleEnemyCombatBuildings) | ranged ground warriors non-Reaver | Protoss | | | DONE (enter=appliesToUnit, exit=!enter; races=Protoss) |
+| AdvanceGate | all hulls | Protoss | appliesToUnit | !enter | DONE |
+| ZealotLeash | blades | Protoss | appliesToUnit | !enter | DONE |
+| ClusterRejoin | warriors | Protoss | appliesToUnit | !enter | DONE |
+| Push | grounded hulls (non-fliers) | Protoss | appliesToUnit | !enter | DONE |
+| Scavenge | any hull | Protoss | appliesToUnit | !enter | DONE |
+| Formation | any hull | Protoss | appliesToUnit | !enter | DONE |
+| Volley | any hull except dancers | Protoss | appliesToUnit | !enter | DONE |
+| Kite | any hull | Protoss | appliesToUnit | !enter | DONE |
+| Close | any hull | Protoss | appliesToUnit | !enter | DONE |
+| CoolingSlide | any hull | Protoss | appliesToUnit | !enter | DONE |
+| AvoidEffects | mobile | Protoss | appliesToUnit | !enter | DONE |
+| Avoid (Combat) | grounded mobile non-Reaver | Protoss | appliesToUnit | !enter | DONE |
+| StaticKeepOff | grounded mobile non-Reaver | Protoss | appliesToUnit | !enter | DONE |
+| Walk | mobile | Protoss | appliesToUnit | !enter | DONE |
+| Aim | immobile | Protoss | appliesToUnit | !enter | DONE |
+| Dodge | mobile, unloaded | Protoss | appliesToUnit | !enter | DONE |
+| Potshot | any hull | Protoss | appliesToUnit | !enter | DONE |
+| AlwaysAttack | grounded warriors | Protoss | appliesToUnit | !enter | DONE |
+| DarkTemplarHunt | grounded warriors, attacksGround, non-Reaver/DT | Protoss | appliesToUnit | !enter | DONE |
+| DragoonStand | dragoons | Protoss | appliesToUnit | !enter | DONE |
+| DragoonCarrier | dragoons | Protoss | appliesToUnit | !enter | DONE |
+| DragoonMineDefuse | dragoons | Protoss | appliesToUnit | !enter | DONE |
+| Rearguard | any hull (covered retreat) | Protoss | appliesToUnit | !enter | DONE |
+| Retreat | mobile | Protoss | appliesToUnit | !enter | DONE |
+| Brawl | melee or lings, mobile | Protoss | appliesToUnit | !enter | DONE |
+| Abuse | abuseAllowed hulls | Protoss | appliesToUnit | !enter | DONE |
+| SuperKite | Wraith/Mutalisk dancers | Protoss | appliesToUnit | !enter | DONE |
+| shells (HandleEnemyCombatBuildings) | grounded mobile non-Reaver | Protoss | appliesToUnit | !enter | DONE |
+| keep-off (HandleEnemyCombatBuildings) | scouts | Protoss | appliesToUnit | !enter | DONE |
+| stand (HandleEnemyCombatBuildings) | ranged ground warriors non-Reaver | Protoss | appliesToUnit | !enter | DONE |
 
 ## Wave 2 — actions (template consults enter/exit)
 
@@ -94,6 +93,12 @@ See team reports in git log. Every `extends Action` class gets all four members.
 Behaviors/ + Maneuvering gated runners extend BehaviorContract (declaration
 enforced by the compiler); their stage callers keep today's gating until
 phase 2 wires consultation per leg with a game proving each handover.
+Phase-2 status 2026-12-01: the template consults each stage's OWN four
+members; cross-object reads already live where shared (huntLatched read
+by Walk, outlierHold read by drill spread + march legs + duel gate,
+MotionVerdict/RetreatVerdict buses read by both phases). Full per-leg
+wiring (a stage consulting its behavior's own latch before run())
+lands leg by leg, each with the game that proves its handover (rule 4).
 Migrated 2026-12-01 (exit = !enter everywhere; enter mirrors the primary
 head gate, no Probe notes inside):
 
