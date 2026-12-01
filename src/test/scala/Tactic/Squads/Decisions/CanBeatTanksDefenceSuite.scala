@@ -26,21 +26,16 @@ class CanBeatTanksDefenceSuite extends AnyFunSuite {
   }
 
   test("forced fights go, gunless ground proceeds, small armies hold") {
-    assert(CanBeatTanksDefence.check(supplyUsed200 = 0, forcedFight = true, artilleryTiles = 0.0, dragoons = 0, tanks = 0, localAssault = false))
-    assert(CanBeatTanksDefence.check(supplyUsed200 = 0, forcedFight = false, artilleryTiles = Double.PositiveInfinity, dragoons = 0, tanks = 0, localAssault = false))
-    assert(CanBeatTanksDefence.check(supplyUsed200 = 0, forcedFight = false, artilleryTiles = 24.01, dragoons = 0, tanks = 0, localAssault = false))
-    assert(CanBeatTanksDefence.check(supplyUsed200 = 160, forcedFight = false, artilleryTiles = 0.0, dragoons = 0, tanks = 0, localAssault = false))
-    assert( ! CanBeatTanksDefence.check(supplyUsed200 = 159, forcedFight = false, artilleryTiles = 0.0, dragoons = 0, tanks = 0, localAssault = false))
-    assert( ! CanBeatTanksDefence.check(supplyUsed200 = 159, forcedFight = false, artilleryTiles = 24.0, dragoons = 0, tanks = 0, localAssault = false))
+    assert(CanBeatTanksDefence.check(supplyUsed200 = 0, forcedFight = true, artilleryTiles = 0.0, dragoons = 0, tanks = 0))
+    assert(CanBeatTanksDefence.check(supplyUsed200 = 0, forcedFight = false, artilleryTiles = Double.PositiveInfinity, dragoons = 0, tanks = 0))
+    assert(CanBeatTanksDefence.check(supplyUsed200 = 0, forcedFight = false, artilleryTiles = 24.01, dragoons = 0, tanks = 0))
+    assert(CanBeatTanksDefence.check(supplyUsed200 = 160, forcedFight = false, artilleryTiles = 0.0, dragoons = 0, tanks = 0))
+    assert( ! CanBeatTanksDefence.check(supplyUsed200 = 159, forcedFight = false, artilleryTiles = 0.0, dragoons = 0, tanks = 0))
+    assert( ! CanBeatTanksDefence.check(supplyUsed200 = 159, forcedFight = false, artilleryTiles = 24.0, dragoons = 0, tanks = 0))
   }
 
   test("a dragoon ball that survives the approach breaks the line even small") {
-    assert(CanBeatTanksDefence.check(supplyUsed200 = 0, forcedFight = false, artilleryTiles = 10.0, dragoons = 16, tanks = 6, localAssault = false))
-    assert( ! CanBeatTanksDefence.check(supplyUsed200 = 0, forcedFight = false, artilleryTiles = 10.0, dragoons = 8, tanks = 6, localAssault = false))
-  }
-
-  test("a local 1.5-to-1 assault goes through even small") {
-    assert(CanBeatTanksDefence.check(supplyUsed200 = 0, forcedFight = false, artilleryTiles = 6.0, dragoons = 0, tanks = 2, localAssault = true))
-    assert( ! CanBeatTanksDefence.check(supplyUsed200 = 0, forcedFight = false, artilleryTiles = 6.0, dragoons = 0, tanks = 2, localAssault = false))
+    assert(CanBeatTanksDefence.check(supplyUsed200 = 0, forcedFight = false, artilleryTiles = 10.0, dragoons = 16, tanks = 6))
+    assert( ! CanBeatTanksDefence.check(supplyUsed200 = 0, forcedFight = false, artilleryTiles = 10.0, dragoons = 8, tanks = 6))
   }
 }

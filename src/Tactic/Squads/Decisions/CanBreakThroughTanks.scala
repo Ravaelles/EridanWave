@@ -16,7 +16,10 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * legs and the Close gate read one verdict. v1 counts dragoons only -
  * zealots chew out the bill unpaid - and counts globally; v2
  * (assaultsLocally) reads a local seven-tile window counting blades
- * and guns, with a 90% sim read overriding the heads.
+ * and guns, with a 90% sim read overriding the heads. v2 wiring
+ * WITHDRAWN after the TanksVult A/B donated (0-3, the released charge
+ * never reaches firing position) - kernel and seam stay pinned for the
+ * next variant, owner OK required.
  */
 object CanBreakThroughTanks {
 
@@ -43,7 +46,11 @@ object CanBreakThroughTanks {
 
   /** Local assault (pure numbers for the suite): inside seven tiles the
     * pack assaults on 1.5-to-1 heads or a 90% sim read. An empty ball or
-    * a gunless field assaults nothing - the window needs both sides. */
+    * a gunless field assaults nothing - the window needs both sides.
+    * Wiring WITHDRAWN after the TanksVult A/B (0-3 donating: the
+    * released charge never reaches firing position - Volley 73 in
+    * 4820f): do not re-wire without an owner OK and a new batch. The
+    * kernel stays pinned so the next variant starts from the spec. */
   def canAssaultLocal(dragoons: Int, zealots: Int, tanks: Int, confidence01: Double): Boolean =
     tanks > 0 && (dragoons + zealots > 0) &&
       (dragoons + zealots >= assaultAdvantage * tanks || confidence01 >= assaultEval01)

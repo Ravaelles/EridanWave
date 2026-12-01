@@ -86,8 +86,7 @@ object ZealotsBehindGoonsBehavior extends Micro.Actions.BehaviorContract {
       Tactic.Squads.Decisions.CanBeatTanksDefence.check(
         With.self.supplyUsed200,
         Tactic.Squads.Decisions.CanBeatTanksDefence.forcedToFightUnit(unit),
-        shellTiles, breakDragoons, breakTanks,
-        Tactic.Squads.Decisions.CanBreakThroughTanks.assaultsLocally(unit))) return false
+        shellTiles, breakDragoons, breakTanks)) return false
 
     // Anchor on the foremost Dragoon; without a detected foe there is
     // no line to hold - fall through instead of posing at ghosts.
