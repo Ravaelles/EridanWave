@@ -153,6 +153,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Spend-first+subtel-12 A/B 2-1 2026-12-01 (winy 530f/530f po 15-16 strzalow, zealot 2hp; zgon f441 z zealotem 11hp - ostatni strzal f423 (20->11), zgon w cooldown 18f pozniej: luka przy plancie < travel zealota na reload; steering (west lateral) czysty, zadnego krecia. Werdykt: przy spend-first (rozkaz wlasciciela) kontaktowy plant w oknie reloadu jest nieunikniony gdy luka < travel - jedyna obrona to steering trzymajacy luke (subtel-12 to robi). Parked: hipoteza drugich strzalow (~9/salwe vs ~18; anulowanie animacji rozkazem ruchu - wymaga hold-through-plant = zmiana strzelania, BEZ zgody wlasciciela nie ruszac). Bar x5 na tym buildzie w tle (jezeli 4-1/5-0 - smoke; jezeli oscylacja - nastepny mechanizm za zgoda). Po 5/5 smoke wszystkich map.
 
+- One-touch 18/2.6 2026-12-01 (wlasciciel: ponizej 18 totalHp salwa zealota 2x8 zabija + test na mapie OK; regua: hp<18 + loaded + wrog<=2.6 => kituj na 12-kroku, nie plantuj; krok 12 zostaje wiec przewaga predkosci bankuje zasieg; SRODOWISKO: volley=salwa (dragoon 1 pocisk, zealot 2x8) - hipoteza drugich strzalow MARTWA (9/salwe to poprawne halving explosive-vs-small, nie bug). Kernel red-check uczciwie, bar + snapshot weto (jedno vintage). Baza 1689 + StarEngine 1938 green, jar w slocie. A/B Wounded x3 w tle (kryterium: zero plantow przy hp<18 i wrogu<=2.6, wolleje jak wczesniej stad). Po 5/5 smoke wszystkich map.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
