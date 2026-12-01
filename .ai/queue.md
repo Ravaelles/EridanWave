@@ -145,6 +145,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - One-touch band 3.7 2026-12-01 (A/B finisher 0-3: f504 plant przy gap ~2.5 i zgon f525 z zealotem 12hp - weto 2.0 przepuscilo plant, goniec doszedl w trakcie; wczesniej Shoot@0.53 przy gap 0.53): weto one-touch czyta gap liczbowo (nearestMeleeTiles <= woundedMeleeTiles 3.7, granica 3.7/3.8 pinowana red-checkiem), nie waski seam 2.0. Kernel + bar + snapshot czytaja to samo. Powyzej 20hp i finisher bez zmian. Baza 1689 + StarEngine 1938 green, jar w slocie. A/B Wounded x3 w tle (kryterium: zero plantow przy gap<=3.7 i hp<=20, wolleje tylko z >3.7 lub finisher). Po 5/5 smoke wszystkich map.
 
+- Corner guard 2026-12-01 (A/B band 2-1: winy 794f/926f (17 strzalow, zealot 6-7hp) vs zgon f598 z zealotem 60hp i TYLKO 10 strzalami + susza ogniowa f527-596: slady pokazuja winy lateralami (zachod, 800f+), zgon prosto na poludnie w kat (46,94) - weto slusznie wstrzymalo wolleje w worku bez wyjscia, ale gra byla przegrana wczesniej w rogu): kernel roomAhead (cale tile 1..20) + corneredEscape (prosta <12 przy lateralu >=12; otwarte pola remisuja na capie = prosta jak dzis, kieszenie zostaja proste do skanu) + wpiate w committed. Kernel red-first (compile-fail), pilot-mirror pominioty swiadomie (piloci nie licza pokoju, tylko nogi - kernel + UMS). Baza 1690 + StarEngine 1939 green (dryf +1 bez nowych testow, 0 faili), jar w slocie. A/B Wounded x3 w tle (kryterium: zadnych 200f prostych na poludnie, laterale jak w winach). Po 5/5 smoke wszystkich map.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
