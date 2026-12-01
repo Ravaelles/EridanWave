@@ -11,14 +11,6 @@ package Micro.Actions.Combat.Decisioning.Kiting
 object KiteDuelClose {
 
   def duel(dragoon: DragoonDuel, zealot: ZealotDuel, zergRules: Boolean, pvpRules: Boolean, terranPure: Boolean, f: KiteSituation): Option[KiteVerdict] = {
-    // Early plant (owner order, A/B): from cooldown<=6 with the victim
-    // truly in range and nothing reaching the hull, plant instead of
-    // kiting the remainder - braking, facing and order latency overlap
-    // the last cooldown frames instead of serializing after zero. Sits
-    // after the posture holds (rim first): reached hulls keep the kite.
-    if (f.isDragoon && KiteEngine.plantsEarly(f.cooldownLeft, f.victimInRange, f.nothingReachesWithBonus))
-      return Some(HoldVolley)
-
     val cooling = ! dragoon.holdsForVolley(f.cooldownLeft)
     val coolingEarly = KiteEngine.pressesEarly(zergRules, cooling, f.meleeChase)
     val hydraPress = f.isDragoon &&
