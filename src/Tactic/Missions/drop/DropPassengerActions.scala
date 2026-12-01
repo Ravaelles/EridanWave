@@ -6,12 +6,15 @@ import Micro.Actions.{Action, Idle}
 import Micro.Actions.Basic.DoNothing
 import Micro.Actions.Protoss.Support.ReloadScarabs
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Micro.Actions.BehaviorContract
 
 /**
  * Passenger micro actions: board during assembly, ride out the landing,
  * board again on evacuation.
  */
-trait DropPassengerActions { self: MissionDrop =>
+trait DropPassengerActions extends BehaviorContract {
+ self: MissionDrop =>
+
 
   object ActionAssemblePassenger extends Action {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits

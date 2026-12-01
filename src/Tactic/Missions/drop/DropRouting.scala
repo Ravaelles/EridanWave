@@ -4,12 +4,15 @@ import Tactic.Missions.core.MissionDrop
 import Tactic.Missions.routing.DropRoute
 import Mathematics.Points.{Pixel, Tile}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Micro.Actions.BehaviorContract
 
 /**
  * Drop routing: per-transport flyby routes, arrival ranges and the next
  * waypoint toward a destination tile.
  */
-trait DropRouting { self: MissionDrop =>
+trait DropRouting extends BehaviorContract {
+ self: MissionDrop =>
+
 
   private[Missions] final def approachStalled: Boolean =
     transports.nonEmpty && transports.forall(t => routes.get(t).exists(_.stalled))

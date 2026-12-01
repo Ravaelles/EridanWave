@@ -12,13 +12,16 @@ import Micro.Coordination.Pathing.MicroPathing
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.Time.Seconds
+import Micro.Actions.BehaviorContract
 
 /**
  * Transport micro actions: assemble, travel, land, raid and evacuate.
  * Each reads live state (routes, raid decisions) before issuing orders
  * because squad updates run slower than micro frames.
  */
-trait DropTransportActions { self: MissionDrop =>
+trait DropTransportActions extends BehaviorContract {
+ self: MissionDrop =>
+
 
   object ActionAssembleTransport extends Action {
     override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits

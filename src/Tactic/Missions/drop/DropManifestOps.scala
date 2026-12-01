@@ -13,12 +13,15 @@ import ProxyBwapi.Orders
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.UnitCounters.CountOne
+import Micro.Actions.BehaviorContract
 
 /**
  * Drop manifest bookkeeping: who rides which transport, boarding the
  * selected passenger and unloading stray cargo.
  */
-trait DropManifestOps { self: MissionDrop =>
+trait DropManifestOps extends BehaviorContract {
+ self: MissionDrop =>
+
 
   private[Missions] def unassignedCargo(transport: FriendlyUnitInfo): Seq[FriendlyUnitInfo] = transport.loadedUnits.filter(p => p.alive && !passengers.contains(p))
   private[Missions] def allAboard: Boolean = passengers.forall(_.transport.exists(transports.contains)) && transports.forall(unassignedCargo(_).isEmpty)
