@@ -314,35 +314,27 @@ object KiteEngine {
     else None
 
   /** Runway depth past a flee point, in tiles (owner order, 1DragWounded):
-   * the ring scan reads ten - a perpendicular wall or a tree line
+   * slide and scan rays read ten - a perpendicular wall or a tree line
    * anywhere on a candidate ray turns the flight into a pocket and the
-   * volley after never comes. The straight cruise reads the short net
-   * below: it re-aims every frame, so a far wall gets more votes before
-   * arrival and turning square for it donates radial distance. */
+   * volley after never comes. The straight cruise reads its own
+   * twelve-tile ray instead (rayClear below). */
   val runwayNearTiles: Double = 2.0
   val runwayFarTiles: Double = 10.0
 
-  /** Straight-cruise net, in tiles: the proven pocket depth. The probe
-   * showed the straight failing only on far walls (fail=8) and inside
-   * the net (fail=1,2) - the net stays, the horizon moves to choice. */
-  val runwayCruiseTiles: Double = 4.0
-
   /**
    * Runway check (pure geometry over a walkability read): every whole
-   * tile from the flee point out to the depth must stay walkable, or
-   * running on parks the next flight in a pocket and the volley after
-   * it never comes. The seam feeds live tile reads; suites pin a wall
-   * with a lambda. A zero-length ray checks the spot itself. Depth
-   * defaults to the far horizon (slide and scan rays); the straight
-   * cruise passes the short net explicitly.
+   * tile from the flee point out to the far depth must stay walkable,
+   * or running on parks the next flight in a pocket and the volley
+   * after it never comes. The seam feeds live tile reads; suites pin a
+   * wall with a lambda. A zero-length ray checks the spot itself.
    */
-  def hasRunway(from: Pixel, to: Pixel, walkable: Tile => Boolean, depthTiles: Double = runwayFarTiles): Boolean = {
+  def hasRunway(from: Pixel, to: Pixel, walkable: Tile => Boolean): Boolean = {
     val dx = to.x - from.x
     val dy = to.y - from.y
     val dist = math.hypot(dx, dy)
     val ux = if (dist <= 0) 0.0 else dx / dist
     val uy = if (dist <= 0) 0.0 else dy / dist
-    val steps = math.max(1, math.round(depthTiles).toInt)
+    val steps = math.max(1, math.round(runwayFarTiles).toInt)
     (1 to steps).forall(i => {
       val along = i * 32.0
       walkable(Pixel((to.x + ux * along).toInt, (to.y + uy * along).toInt).tile)
@@ -377,59 +369,57 @@ object KiteEngine {
     cands.reduceOption((a, b) => if (a.pixelDistance(foe) >= b.pixelDistance(foe)) a else b)
   }
 
-  /** Escape room cap, in tiles: open fields tie at the cap so the foe
-   * distance decides exactly like today - the cap only orders rays
-   * that actually run out. */
-  val roomCapTiles: Int = 20
+  /** Escape stride, in tiles (owner order, watched game): run 12 tiles
+   * straight or subtly near it - the horizon that steadies the heading
+   * instead of spinning it. Longer strides commit through the
+   * order-continuation dedup (no re-issue inside the cone), so
+   * direction changes stay subtle while the chaser still gets
+   * re-aimed every stride. */
+  val escapeStrideTiles: Double = 12.0
 
   /**
-   * Escape room (pure geometry over a walkability read): whole tiles
-   * past the flee point that stay walkable along the ray, up to the
-   * cap. Zero when the point itself sits against the wall.
+   * Straight ray check (pure geometry over a walkability read): every
+   * whole tile 1..tiles from the hull along the ray stays walkable.
+   * The horizon IS the check - a wall anywhere on it turns the cruise
+   * subtly instead of pressing in. A zero-length ray checks the spot
+   * itself.
    */
-  def roomAhead(from: Pixel, to: Pixel, walkable: Tile => Boolean, maxTiles: Int = roomCapTiles): Int = {
+  def rayClear(from: Pixel, to: Pixel, walkable: Tile => Boolean, tiles: Double = escapeStrideTiles): Boolean = {
     val dx = to.x - from.x
     val dy = to.y - from.y
     val dist = math.hypot(dx, dy)
-    if (dist <= 0) return 0
+    if (dist <= 0) return walkable(from.tile)
 
     val ux = dx / dist
     val uy = dy / dist
-    (1 to math.max(1, maxTiles)).takeWhile(i => {
+    val steps = math.max(1, math.round(tiles).toInt)
+    (1 to steps).forall(i => {
       val along = i * 32.0
-      walkable(Pixel((to.x + ux * along).toInt, (to.y + uy * along).toInt).tile)
-    }).size
+      walkable(Pixel((from.x + ux * along).toInt, (from.y + uy * along).toInt).tile)
+    })
   }
 
-  /** Straight room that still counts as an escape, in tiles: below it
-   * a square lateral with a full escape takes the frame instead. */
-  val cornerTiles: Double = 12.0
+  /** Shallow escape step, in radians: 15 degrees. Square spins lose the
+   * loop (watched game) - adjust subtly first, square only when every
+   * subtle ray is gone. */
+  val shallowRadians: Double = math.Pi / 12
+  val shallowSteps: Int = 2
 
   /**
-   * Corner guard (pure geometry over walkability reads): the straight
-   * cruise trades the grind for a dead end when its room runs out
-   * below the corner band while a square lateral still has a full
-   * escape (1DragWounded g3 died south at (46,94); the wins ran
-   * laterals for 800f+). The slide below takes the roomy ray; open
-   * fields tie at the cap and keep the straight exactly like today,
-   * and full pockets stay straight for the scan to decide.
+   * Escape turn pick (pure geometry over a clearance read): the
+   * straight cruise first, then subtle turns alternating to the
+   * foe-far side, out to two shallow steps - square is NOT here, it
+   * stays the proven last resort below. Deterministic (fixed order,
+   * first clear wins), so the pick holds instead of jittering while
+   * the chaser moves. Nothing clear returns None and the slide below
+   * owns the frame.
    */
-  def corneredEscape(from: Pixel, foe: Pixel, stridePx: Double, walkable: Tile => Boolean): Boolean = {
-    val dx = from.x - foe.x
-    val dy = from.y - foe.y
-    val dist = math.hypot(dx, dy)
-    if (dist <= 0) return false
-
-    val ax = dx / dist
-    val ay = dy / dist
-    val straight = Pixel((from.x + ax * stridePx).toInt, (from.y + ay * stridePx).toInt)
-    val left = Pixel((from.x - ay * stridePx).toInt, (from.y + ax * stridePx).toInt)
-    val right = Pixel((from.x + ay * stridePx).toInt, (from.y - ax * stridePx).toInt)
-    val straightRoom = roomAhead(from, straight, walkable)
-    if (straightRoom >= cornerTiles) return false
-
-    val lateralRoom = math.max(roomAhead(from, left, walkable), roomAhead(from, right, walkable))
-    lateralRoom >= cornerTiles
+  def pickEscapeTurn(from: Pixel, baseRadians: Double, stridePx: Double, preferLeft: Boolean, clear: Pixel => Boolean): Option[Double] = {
+    val lefts = (1 to shallowSteps).map(i => i * shallowRadians)
+    val rights = (1 to shallowSteps).map(i => -i * shallowRadians)
+    val ordered: Seq[Double] = 0.0 +: (if (preferLeft) lefts.zip(rights).flatMap(p => Seq(p._1, p._2))
+    else rights.zip(lefts).flatMap(p => Seq(p._1, p._2)))
+    ordered.collectFirst { case t if clear(from.radiateRadians(baseRadians + t, stridePx)) => t }
   }
 
   // Duel ownership.

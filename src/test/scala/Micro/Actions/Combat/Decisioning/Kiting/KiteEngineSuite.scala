@@ -611,26 +611,6 @@ class KiteEngineSuite extends AnyFunSuite {
     assert(KiteEngine.scanEscape(me, foe, 6 * 32.0, shut).isEmpty)
   }
 
-  test("the straight cruise keeps the four-tile net while the ring scans to ten") {
-    import Mathematics.Points.{Pixel, Tile}
-    // 1DragWounded probe: the straight stride re-aims every frame, so a
-    // wall eight out gets eight more votes before arrival - turning
-    // square for it donates radial distance. The cruise gate reads the
-    // proven short net; the far depth stays where it chooses (slide and
-    // scan rays), never where it vetoes the straight.
-    assert(KiteEngine.runwayCruiseTiles == 4.0)
-    assert(KiteEngine.runwayFarTiles == 10.0)
-    val from = Pixel(0, 0)
-    val to = Pixel(10 * 32, 0)
-    val wallAt8: Tile => Boolean = t => t.x != 18
-    assert(KiteEngine.hasRunway(from, to, wallAt8, KiteEngine.runwayCruiseTiles))
-    assert( ! KiteEngine.hasRunway(from, to, wallAt8))
-    // The proven pocket net stays on both depths: a wall two out fails.
-    val wallAt2: Tile => Boolean = t => t.x != 12
-    assert( ! KiteEngine.hasRunway(from, to, wallAt2, KiteEngine.runwayCruiseTiles))
-    assert( ! KiteEngine.hasRunway(from, to, wallAt2))
-  }
-
   test("a one-touch hull kites through its loaded gun inside the wounded band") {
     // 1DragWounded probe: Shoot@0.53 planted a volley into contact and
     // 18hp became 4hp, and the f504 plant at gap 2-3 still died a cycle
@@ -658,25 +638,53 @@ class KiteEngineSuite extends AnyFunSuite {
     assert(KiteEngine.kitesLoadedOneTouch(true, 18, 0, nearestMeleeTiles = 2.5, foeHp = 13))
   }
 
-  test("a straight cruise into a dead end yields to the roomy lateral") {
+  test("the escape cruise reads twelve tiles straight ahead") {
     import Mathematics.Points.{Pixel, Tile}
-    // 1DragWounded g3: the wins ran laterals for 800f+ (west edge, mid
-    // map) while g3 died south at (46,94) after 200f straight down a
-    // dead end. Veto the straight when its room runs out below the
-    // corner band while a square lateral still has a full escape; the
-    // slide below takes the roomy ray. Open fields tie and keep the
-    // straight exactly like today.
-    assert(KiteEngine.cornerTiles == 12.0)
+    // Owner order (watched game): run 12 tiles straight - the horizon
+    // IS the check. A wall anywhere on the ray turns the cruise subtly
+    // instead of pressing in.
+    assert(KiteEngine.escapeStrideTiles == 12.0)
+    val from = Pixel(0, 0)
+    val to = Pixel(12 * 32, 0)
+    val clear: Tile => Boolean = _ => true
+    assert(KiteEngine.rayClear(from, to, clear))
+    // A wall mid-ray fails the cruise even with open ground behind it.
+    val wallAt6: Tile => Boolean = t => t.x != 6
+    assert( ! KiteEngine.rayClear(from, to, wallAt6))
+    // A wall past the horizon does not: the next stride re-votes.
+    val wallAt13: Tile => Boolean = t => t.x != 13
+    assert(KiteEngine.rayClear(from, to, wallAt13))
+    // Zero-length ray checks the spot itself.
+    assert(KiteEngine.rayClear(from, from, clear))
+    assert( ! KiteEngine.rayClear(from, from, _ => false))
+  }
+
+  test("a blocked cruise turns subtly before it turns square") {
+    import Mathematics.Points.Pixel
+    // Owner order (watched game): square spins lose the loop - adjust
+    // subtly (+-15, +-30, foe-far side first) before squaring. Square is
+    // NOT here; the slide below owns it. Deterministic, first clear
+    // wins.
+    assert(KiteEngine.shallowRadians == math.Pi / 12)
+    assert(KiteEngine.shallowSteps == 2)
     val me = Pixel(0, 0)
-    val foe = Pixel(0, 20 * 32)
-    // South wall five past the stride point, east/west open: cornered.
-    val southWall: Tile => Boolean = t => t.y > -11
-    assert(KiteEngine.corneredEscape(me, foe, 6 * 32.0, southWall))
-    // Open field: no veto, straight like today.
-    val open: Tile => Boolean = _ => true
-    assert( ! KiteEngine.corneredEscape(me, foe, 6 * 32.0, open))
-    // Pocket everywhere: no veto (both cornered - the scan decides).
-    val box: Tile => Boolean = t => math.abs(t.x) <= 1 && math.abs(t.y) <= 1
-    assert( ! KiteEngine.corneredEscape(me, foe, 6 * 32.0, box))
+    val stride = KiteEngine.escapeStrideTiles * 32.0
+    val open: Pixel => Boolean = _ => true
+    assert(KiteEngine.pickEscapeTurn(me, 0.0, stride, preferLeft = true, open).contains(0.0))
+    // Straight blocked, foe-far side (+15) open: takes it, not -15.
+    val straightBlocked: Pixel => Boolean = p => p != me.radiateRadians(0.0, stride)
+    assert(KiteEngine.pickEscapeTurn(me, 0.0, stride, preferLeft = true, straightBlocked).exists(
+      a => math.abs(a - KiteEngine.shallowRadians) < 1e-9))
+    // Straight and +15 blocked: -15 (foe-near side still beats +30).
+    val plusBlocked: Pixel => Boolean = p =>
+      p != me.radiateRadians(0.0, stride) && p != me.radiateRadians(KiteEngine.shallowRadians, stride)
+    assert(KiteEngine.pickEscapeTurn(me, 0.0, stride, preferLeft = true, plusBlocked).exists(
+      a => math.abs(a + KiteEngine.shallowRadians) < 1e-9))
+    // Foe-far side is the right on this seat: straight blocked takes -15 first.
+    assert(KiteEngine.pickEscapeTurn(me, 0.0, stride, preferLeft = false, straightBlocked).exists(
+      a => math.abs(a + KiteEngine.shallowRadians) < 1e-9))
+    // Full fan blocked: None, the square slide owns the frame.
+    val shut: Pixel => Boolean = _ => false
+    assert(KiteEngine.pickEscapeTurn(me, 0.0, stride, preferLeft = true, shut).isEmpty)
   }
 }

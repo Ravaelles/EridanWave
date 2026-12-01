@@ -18,12 +18,12 @@ class KiteWallSlideSuite extends AnyFunSuite with StarEngineSuite {
   override def tags: Map[String, Set[String]] =
     super.tags.map { case (n, s) => n -> (s + StarEngineTags.Dragoon.name + StarEngineTags.Hunt.name + StarEngineTags.PvP.name) }
 
-  private val stridePx = 6.0 * 32.0
+  private val stridePx = 12.0 * 32.0
 
   /** Pocket open to the north: west, east and south walls, room to slide. */
   private val rects = Seq(
-    (-1400.0, -1400.0, -300.0, 1400.0),
-    (300.0, -1400.0, 1400.0, 1400.0),
+    (-1400.0, -1400.0, -500.0, 1400.0),
+    (500.0, -1400.0, 1400.0, 1400.0),
     (-1400.0, 800.0, 1400.0, 1400.0))
 
   /** Thin perpendicular wall: the straight stride stays walkable, but
@@ -103,6 +103,27 @@ class KiteWallSlideSuite extends AnyFunSuite with StarEngineSuite {
       else Some(cands.maxBy(p => Math.hypot(p._1 - foe.x, p._2 - foe.y)))
     }
 
+    /** Shallow escape (mirrors production pickEscapeTurn): straight
+     * already failed, so try +-15 and +-30 to the foe-far side before
+     * the square slide below - subtle turns keep the cruise instead of
+     * spinning it. */
+    private def shallowTurn(world: World, me: Body, foe: Body, ax: Double, ay: Double): Option[(Double, Double)] = {
+      val lx = me.x - ay * stridePx
+      val ly = me.y + ax * stridePx
+      val rx = me.x + ay * stridePx
+      val ry = me.y - ax * stridePx
+      val leftFarther = Math.hypot(lx - foe.x, ly - foe.y) >= Math.hypot(rx - foe.x, ry - foe.y)
+      val s = KiteEngine.shallowRadians
+      val ordered = if (leftFarther) Seq(s, -s, 2 * s, -2 * s) else Seq(-s, s, -2 * s, 2 * s)
+      ordered.view.map(t => {
+        val ca = Math.cos(t)
+        val sa = Math.sin(t)
+        (me.x + (ax * ca - ay * sa) * stridePx, me.y + (ax * sa + ay * ca) * stridePx)
+      }).find { case (tx, ty) =>
+        world.groundPathExists(me.x, me.y, tx, ty) && fleesAway(me.x, me.y, tx, ty, foe.x, foe.y)
+      }
+    }
+
     override def direct(me: Body, world: World): Directive = {
       val foe = world.nearestFoeOf(me, world.foes, (_, _) => true).getOrElse(return Hold)
       val dx = me.x - foe.x
@@ -114,12 +135,21 @@ class KiteWallSlideSuite extends AnyFunSuite with StarEngineSuite {
       val ay = dy / n
       val sx = me.x + ax * stridePx
       val sy = me.y + ay * stridePx
-      val straightOk = world.groundPathExists(me.x, me.y, sx, sy) && runwayClear(world, sx, sy, ax, ay, 4.0) &&
+      // Owner order (watched game): 12 tiles straight or subtly near
+      // it - the horizon IS the check, no beyond-ray demand on the
+      // straight. A wall anywhere on it turns the cruise subtly
+      // instead of pressing in.
+      val straightOk = world.groundPathExists(me.x, me.y, sx, sy) &&
         fleesAway(me.x, me.y, sx, sy, foe.x, foe.y)
       if (straightOk) {
         heldTurn = None
         MoveTo(sx, sy)
-      } else heldTurn match {
+      } else shallowTurn(world, me, foe, ax, ay) match {
+        case Some((tx, ty)) =>
+          turns += 1
+          heldTurn = None
+          MoveTo(tx, ty)
+        case None => heldTurn match {
         // Steady the course (mirrors production headings): re-deriving
         // the turn every frame off a jittering chase turns forever
         // instead of cruising - hold the slide while the straight ray
@@ -167,6 +197,7 @@ class KiteWallSlideSuite extends AnyFunSuite with StarEngineSuite {
                   MoveTo(sx, sy)
               }
           }
+      }
       }
     }
   }

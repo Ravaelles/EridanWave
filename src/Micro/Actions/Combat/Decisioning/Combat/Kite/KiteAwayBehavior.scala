@@ -245,28 +245,30 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
     // Committed strides cruise instead of braking into every hop, but
     // only where no guns watch: the mirror paces its volleys inside its
     // own reach, and dying hulls keep their far flight.
+    val escapeStridePx = KiteEngine.escapeStrideTiles * 32.0
     val committed =
       if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) {
         val foePx = unit.matchups.targetNearest.get.pixel
-        val far = unit.pixel.project(leashedAway, dragoon.packBandTiles * 32.0)
-        // Runway (owner order, 1DragWounded): the straight cruise counts
-        // with the short proven net - two and four tiles on stay walkable,
-        // or the flight ends in a pocket and the next volley never comes.
-        // It re-aims every frame, so far walls get more votes before
-        // arrival and turning square for them donates radial distance. A
-        // stride into the mouth is no escape either - a point nearer the
-        // chaser than we stand walks in, so the search looks elsewhere
-        // instead. A straight into a dead end trades the grind for the
-        // corner (g3 died south at (46,94); the wins ran laterals) - the
-        // roomy lateral takes the frame instead. Same stride, turned ray,
-        // then the ring scan, all on the far horizon.
-        if (far.walkable && hasRunwayCruise(unit.pixel, far) && KiteEngine.fleesAway(unit.pixel, far, foePx) &&
-          ! corneredEscape(unit, foePx, dragoon.packBandTiles * 32.0)) far
-        else {
-          val slide = wallSlide(unit, unit.matchups.targetNearest.get, leashedAway, dragoon.packBandTiles * 32.0)
-          if (KiteEngine.fleesAway(unit.pixel, slide, foePx)) slide
-          else scanEscape(unit, foePx, dragoon.packBandTiles * 32.0).getOrElse(slide)
-        }
+        val base = unit.pixel.radiansTo(leashedAway)
+        // Escape cruise (owner order, watched game): run 12 tiles
+        // straight or subtly near it - square spins lose the loop. The
+        // straight cruise first, then subtle turns alternating to the
+        // foe-far side; only a fully blocked fan falls through to the
+        // square slide and the ring scan below. Subtle turns stay inside
+        // the continuation cone, so the old order keeps cruising instead
+        // of resetting acceleration every frame.
+        val square = unit.pixel.radiateRadians(base + KiteEngine.wallSlideRadians, dragoon.packBandTiles * 32.0)
+        val squareOther = unit.pixel.radiateRadians(base - KiteEngine.wallSlideRadians, dragoon.packBandTiles * 32.0)
+        val preferLeft = square.pixelDistance(foePx) >= squareOther.pixelDistance(foePx)
+        KiteEngine.pickEscapeTurn(unit.pixel, base, escapeStridePx, preferLeft, p =>
+          p.walkable && KiteEngine.rayClear(unit.pixel, p, _.walkable))
+          .map(t => unit.pixel.radiateRadians(base + t, escapeStridePx).walkablePixel)
+          .filter(p => KiteEngine.fleesAway(unit.pixel, p, foePx))
+          .getOrElse({
+            val slide = wallSlide(unit, unit.matchups.targetNearest.get, leashedAway, escapeStridePx)
+            if (KiteEngine.fleesAway(unit.pixel, slide, foePx)) slide
+            else scanEscape(unit, foePx, escapeStridePx).getOrElse(slide)
+          })
       } else leashedAway
     // Steady the course: re-deriving the heading every frame from a
     // jittering chaser turns forever instead of cruising, so a held
@@ -278,7 +280,7 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
       case Some((held, heldFrame)) if ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar &&
         ! dragoon.shouldRefreshHeading( heldFrame, With.frame) &&
         KiteEngine.holdsHeading(freshHeading, held, OrderContinue.headingConeRadians) =>
-        unit.pixel.radiateRadians(held, dragoon.packBandTiles * 32.0).walkablePixel
+        unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel
       case _ =>
         if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) steadyHeadings(unit.id) = (freshHeading, With.frame)
         committed
@@ -376,24 +378,6 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
    */
   private def hasRunway(from: Mathematics.Points.Pixel, to: Mathematics.Points.Pixel): Boolean =
     KiteEngine.hasRunway(from, to, _.walkable)
-
-  /**
-   * Cruise seam (thin game read over the same kernel): the straight
-   * stride counts with the short proven net - it re-aims every frame,
-   * so far walls get more votes before arrival and the square turn they
-   * would force donates the radial distance the volleys need.
-   */
-  private def hasRunwayCruise(from: Mathematics.Points.Pixel, to: Mathematics.Points.Pixel): Boolean =
-    KiteEngine.hasRunway(from, to, _.walkable, KiteEngine.runwayCruiseTiles)
-
-  /**
-   * Corner seam (thin game read over the pure guard): the straight
-   * cruise trades the grind for a dead end when its room runs out
-   * while a square lateral still has a full escape - the slide below
-   * takes the roomy ray instead of the corner.
-   */
-  private def corneredEscape(unit: FriendlyUnitInfo, foePx: Mathematics.Points.Pixel, stridePx: Double): Boolean =
-    KiteEngine.corneredEscape(unit.pixel, foePx, stridePx, _.walkable)
 
   /**
    * Escape scan seam (thin game reads over the pure kernel): the
