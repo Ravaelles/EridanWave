@@ -5,6 +5,7 @@ import Mathematics.Maff
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Group.FriendlyUnitGroup
 import Utilities.Latch
+import Micro.Actions.BehaviorContract
 
 /**
  * Single suicide-mission detector (renamed from SuicideChargeSeam): a ground
@@ -24,7 +25,15 @@ import Utilities.Latch
  * drops ride), so releasing only mission-owned commits never steals
  * theirs.
  */
-object SuicideMission extends PerGame {
+object SuicideMission extends PerGame with BehaviorContract {
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
 
   private def mainHeart = With.scouting.enemyMain.map(_.heart.center)
 

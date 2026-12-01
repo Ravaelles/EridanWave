@@ -3,6 +3,8 @@ package Tactic.Squads.Decisions
 import Lifecycle.PerGame
 
 import scala.collection.mutable
+import Micro.Actions.BehaviorContract
+import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 /**
  * Tank verdict (pure numbers, no game access): one object owning the
@@ -19,7 +21,15 @@ import scala.collection.mutable
  * closes to point-blank and duels; LEAVE walks out through Fallback.
  * Keyed by unit id and swept per game like the retreat verdict.
  */
-object TankVerdict extends PerGame {
+object TankVerdict extends PerGame with BehaviorContract {
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
 
   /** What the verdict orders about the guns this frame. */
   sealed trait Call

@@ -13,6 +13,7 @@ import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.{AttackModes, CatchUpMarch, ClusterPosture, SquadState, MarchDress, MarchFacts, MarchGates, MarchLabel, MarchUnit, MotionVerdict, RetreatExtraPenalties, RetreatVerdict, SlotDiscipline, SquadRally, SuicideMission, ToothlessMarch, UmsHold, WithdrawAnchor}
 import Utilities.?
+import Micro.Actions.BehaviorContract
 
 /**
  * March orders: where each squad unit walks. One reason to change: the
@@ -20,7 +21,15 @@ import Utilities.?
  * home, never hold a suicide charge). For target strata see
  * SquadTargeting, for arcs Micro.Formation.
  */
-object MarchOrders {
+object MarchOrders extends BehaviorContract {
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
 
   /**
    * Catch-up anchor (thin game seam, one home): the nearest ground enemy

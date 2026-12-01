@@ -3,6 +3,8 @@ package Tactic.Squads.Decisions
 import Lifecycle.PerGame
 
 import scala.collection.mutable
+import Micro.Actions.BehaviorContract
+import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 /**
  * Motion verdict (pure mode order, no game access): one contact readout
@@ -25,7 +27,15 @@ import scala.collection.mutable
  * genuinely finished duel hands the march back a release later. Keyed
  * by unit id like the RetreatVerdict bus and swept per game the same way.
  */
-object MotionVerdict extends PerGame {
+object MotionVerdict extends PerGame with BehaviorContract {
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
 
   /** Who owns this unit's movement this frame. */
   sealed trait Mode {

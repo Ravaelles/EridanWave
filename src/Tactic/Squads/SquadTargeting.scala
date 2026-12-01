@@ -7,13 +7,22 @@ import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Tactic.Squads.Group.FriendlyUnitGroup
 import Utilities.?
+import Micro.Actions.BehaviorContract
 
 /**
  * Squad targeting: which enemies the squad shoots. One reason to change:
  * the target strata (raid fallback to halls, en-route roadblocks, army
  * ranking).
  */
-object SquadTargeting {
+object SquadTargeting extends BehaviorContract {
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
 
   def target(squad: Squad): Unit = target(squad, ?(squad.fightConsensus, squad.vicinity, squad.homeConsensus))
   def target(squad: Squad, to: Pixel): Unit = squad.setTargets(rankedEnRoute(squad, to))

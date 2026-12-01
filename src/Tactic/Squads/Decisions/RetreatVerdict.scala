@@ -3,6 +3,8 @@ package Tactic.Squads.Decisions
 import Lifecycle.PerGame
 
 import scala.collection.mutable
+import Micro.Actions.BehaviorContract
+import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 /**
  * Unified retreat verdict (no game access): one object owning the question
@@ -19,7 +21,15 @@ import scala.collection.mutable
  * late under a Planning skip - cannot drag the march home and back.
  * Keyed by unit id like the Latch family and swept per game the same way.
  */
-object RetreatVerdict extends PerGame {
+object RetreatVerdict extends PerGame with BehaviorContract {
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
 
   /** Release lag past the last fight edge, in frames (StarEngine answer). */
   val holdFrames: Int = 24
