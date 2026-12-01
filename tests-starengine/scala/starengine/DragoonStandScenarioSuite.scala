@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.DragoonTerranStand
+import Micro.Actions.Combat.Decisioning.Skirmish.DragoonTerranStand
 import ProxyBwapi.Races.{Protoss, Terran}
 import org.scalatest.funsuite.AnyFunSuite
 

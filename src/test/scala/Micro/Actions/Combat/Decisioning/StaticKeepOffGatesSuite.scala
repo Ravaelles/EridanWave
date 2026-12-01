@@ -3,6 +3,7 @@ package Micro.Actions.Combat.Decisioning
 import bwapi.UnitType
 import org.scalatest.funsuite.AnyFunSuite
 import testkit.TestKit
+import Micro.Actions.Combat.Decisioning.Skirmish.HandleEnemyCombatBuildings
 
 class StaticKeepOffGatesSuite extends AnyFunSuite {
 

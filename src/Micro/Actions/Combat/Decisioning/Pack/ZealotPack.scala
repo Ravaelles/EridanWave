@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Pack
 
 /**
  * Zealot pack rule (pure numbers, no game access): a small zealots-only

@@ -5,7 +5,7 @@ import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Micro.Actions.Combat.Decisioning.Combat.Combat
-import Micro.Actions.Combat.Decisioning.TankHold
+import Micro.Actions.Combat.Decisioning.Skirmish.TankHold
 
 /**
  * Tank hold (thin seam over its kernel): a ranged ground warrior whose

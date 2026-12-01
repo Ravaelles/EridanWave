@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Skirmish
 
 /**
  * Re-engage latch (pure numbers, no game access): technique selection

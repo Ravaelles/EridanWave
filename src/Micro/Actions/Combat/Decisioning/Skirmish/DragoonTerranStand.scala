@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Skirmish
 
 /**
  * Pure dragoon-vs-Terran stand decision (no game access): a Dragoon with

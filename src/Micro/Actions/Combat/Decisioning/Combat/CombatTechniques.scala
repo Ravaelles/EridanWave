@@ -7,7 +7,7 @@ import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
 import Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.TankHug
-import Micro.Actions.Combat.Decisioning.{ReengageLatch, StormStand}
+import Micro.Actions.Combat.Decisioning.Skirmish.{ReengageLatch, StormStand}
 import Tactic.Squads.Decisions.ClusterPosture
 import Micro.Actions.Combat.Maneuvering.DOdge
 import Micro.Actions.Combat.Spells.Protoss.PsionicStorm

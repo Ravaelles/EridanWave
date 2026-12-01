@@ -1,7 +1,7 @@
 package starengine
 
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.TankHug
-import Micro.Actions.Combat.Decisioning.ReengageLatch
+import Micro.Actions.Combat.Decisioning.Skirmish.ReengageLatch
 import ProxyBwapi.Races.{Protoss, Terran}
 import org.scalatest.funsuite.AnyFunSuite
 

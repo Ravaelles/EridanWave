@@ -1,5 +1,6 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Skirmish
 
+import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Actions.Combat.Decisioning.Formation.StaticStandoffBehavior
 import Micro.Actions.Combat.Maneuvering.ArtilleryKeepOff
 import Micro.Actions.UnitControl

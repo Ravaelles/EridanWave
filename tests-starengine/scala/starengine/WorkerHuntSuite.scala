@@ -39,7 +39,7 @@ class WorkerHuntSuite extends AnyFunSuite with StarEngineSuite {
     override def direct(me: Body, world: World): Directive = {
       val foes = world.foes.filter(_.alive)
       val workersOnly = foes.nonEmpty && foes.forall(_.kind.isWorker)
-      val hunt = Micro.Actions.Combat.Decisioning.PreyDrive.shouldHunt(workersOnly, 0.0, 0.0)
+      val hunt = Micro.Actions.Combat.Decisioning.Pack.PreyDrive.shouldHunt(workersOnly, 0.0, 0.0)
       if ( ! hunt) {
         retreats += 1
 

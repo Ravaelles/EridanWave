@@ -6,7 +6,8 @@ import Mathematics.Maff
 import Micro.Actions.Action
 import Micro.Actions.UnitControl
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
-import Micro.Actions.Combat.Decisioning.{BehaviorStage, DragoonMineDefuseBehavior, HandleEnemyCombatBuildings}
+import Micro.Actions.Combat.Decisioning.BehaviorStage
+import Micro.Actions.Combat.Decisioning.Skirmish.{DragoonMineDefuseBehavior, HandleEnemyCombatBuildings}
 import Micro.Actions.Combat.Decisioning.Combat.Dress.{AbuseBehavior, ApproachEnemyFormation}
 import Micro.Actions.Combat.Decisioning.Combat.Kite.SuperkiteBehavior
 import Micro.Actions.Combat.Decisioning.Combat.Close.DragoonCarrierBehavior

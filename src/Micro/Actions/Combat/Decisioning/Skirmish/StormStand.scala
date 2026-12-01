@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Skirmish
 
 /**
  * Storm stand (pure numbers, no game access): a Templar holding a live

@@ -5,6 +5,7 @@ import ProxyBwapi.UnitInfo.{ForeignUnitInfo, UnitInfo}
 import bwapi.UnitType
 import org.scalatest.funsuite.AnyFunSuite
 import testkit.TestKit
+import Micro.Actions.Combat.Decisioning.Skirmish.TankHold
 
 class TankHoldSuite extends AnyFunSuite {
 

@@ -5,7 +5,7 @@ import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{CombatSituation}
-import Micro.Actions.Combat.Decisioning.DragoonTerranStand
+import Micro.Actions.Combat.Decisioning.Skirmish.DragoonTerranStand
 
 /**
  * Dragoon stand behavior: a Dragoon that would otherwise retreat shoots

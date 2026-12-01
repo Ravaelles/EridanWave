@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.StormStand
+import Micro.Actions.Combat.Decisioning.Skirmish.StormStand
 import Micro.Actions.Combat.Spells.Protoss.PsionicStorm
 import ProxyBwapi.Races.{Protoss, Zerg}
 import org.scalatest.funsuite.AnyFunSuite

@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Pack
 
 /**
  * Prey drive (pure numbers, no game access): no formation-holding

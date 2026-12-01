@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Skirmish
 
 /**
  * Mine defuse (no game access): a Dragoon that spots a detected Spider
