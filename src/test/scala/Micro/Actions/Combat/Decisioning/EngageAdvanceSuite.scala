@@ -36,7 +36,17 @@ class EngageAdvanceSuite extends AnyFunSuite {
     // A hull that reached its drill terminus or its rally home holds
     // only pre-contact - standing on HoldPosition while lings chew it
     // donates the hull. Under live fire the feet keep moving instead.
-    assert(EngageAdvance.shouldHoldOnArrival(hasLiveContact = false))
-    assert( ! EngageAdvance.shouldHoldOnArrival(hasLiveContact = true))
+    assert(EngageAdvance.shouldHoldOnArrival(hasLiveContact = false, movedRecently = true))
+    assert( ! EngageAdvance.shouldHoldOnArrival(hasLiveContact = true, movedRecently = true))
+  }
+
+  test("arrived holds break when the hull sat still (owner order: no Hold parking)") {
+    // Even pre-contact, a hull that has not moved for two frames must
+    // not be parked on HoldPosition - the march owns the feet instead,
+    // or a stale terminus (or a pocket) freezes the army into a timeout.
+    // Immobile hulls keep today's hold: the gate is about feet that
+    // could walk (callers fold canMove into movedRecently).
+    assert( ! EngageAdvance.shouldHoldOnArrival(hasLiveContact = false, movedRecently = false))
+    assert( ! EngageAdvance.shouldHoldOnArrival(hasLiveContact = true, movedRecently = false))
   }
 }

@@ -139,6 +139,11 @@ private[Decisioning] object EngagePipeline {
       // ghosts keep today's holds; the duel takes over on release.
       val liveContact = unit.matchups.targetsInRange.exists(t => t.visible && ! t.unitClass.isStaticDefense) ||
         unit.matchups.threatsInRange.exists(t => t.visible && ! t.unitClass.isStaticDefense)
+      // Recent motion (owner order): a hull that has not moved for two
+      // frames is never parked on Hold - the march owns the feet instead.
+      // Immobile hulls keep today's hold: the gate is about feet that
+      // could walk.
+      val movedRecently = ! unit.canMove || unit.pixel != unit.previousPixel(2)
       if ((! advance || duelCannotClose) && ! preyDrive(unit) && ! aimingVolley && ! meleeStatic) {
         // Outlier rally first: a hull fighting alone ahead of a clean
         // pack walks home to the live centroid whatever the march voted
@@ -156,7 +161,7 @@ private[Decisioning] object EngagePipeline {
           val home = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
           // Arrived holds break on live contact (owner order): walk
           // through home instead of stopping three tiles out under fire.
-          if (unit.pixelDistanceCenter(home) > 3 * 32 || ! EngageAdvance.shouldHoldOnArrival(liveContact)) {
+          if (unit.pixelDistanceCenter(home) > 3 * 32 || ! EngageAdvance.shouldHoldOnArrival(liveContact, movedRecently)) {
             unit.agent.forceTo(home)
             combat.maneuvers.move()
           } else {
@@ -175,7 +180,7 @@ private[Decisioning] object EngagePipeline {
             // Arrived holds break on live contact (owner order): a hull
             // that reached its drill slot keeps marching at the terminus
             // instead of standing on HoldPosition while lings chew it.
-            case _ if EngageAdvance.shouldHoldOnArrival(liveContact) =>
+            case _ if EngageAdvance.shouldHoldOnArrival(liveContact, movedRecently) =>
               Commander.hold(unit)
               UnitControl.Claimed
             case _ =>

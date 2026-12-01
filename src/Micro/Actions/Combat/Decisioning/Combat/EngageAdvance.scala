@@ -38,8 +38,11 @@ object EngageAdvance {
    * donates the hull (Drag_v_LingsUpg DEATHWATCH: holds at f12/f29 with
    * AttackUnit orders from f15). Under live fire the feet keep moving
    * (march at the terminus, walk through home); the duel takes over
-   * once the squad releases the drill.
+   * once the squad releases the drill. A hull that has not moved for
+   * two frames never holds either (owner order): parking it on Hold
+   * freezes stale termini and pockets into timeouts instead.
+   * Immobile hulls keep today's hold (callers fold canMove in).
    */
-  def shouldHoldOnArrival(hasLiveContact: Boolean): Boolean =
-    ! hasLiveContact
+  def shouldHoldOnArrival(hasLiveContact: Boolean, movedRecently: Boolean): Boolean =
+    ! hasLiveContact && movedRecently
 }
