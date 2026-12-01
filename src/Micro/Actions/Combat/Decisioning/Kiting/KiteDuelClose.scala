@@ -1,0 +1,112 @@
+package Micro.Actions.Combat.Decisioning.Kiting
+
+/**
+ * Duel close (owner order): melee pressing a ranged hull inside our
+ * reach means distance is life - unless the hull is dying (it spends
+ * first), fresh (the wound ladder owns it), or healthy against nothing
+ * that reaches (it holds). Total function: a declined press falls
+ * through to the wound ladder, a declined ladder to the hold shot,
+ * masonry, and finally the shared yield.
+ */
+object KiteDuelClose {
+
+  def duel(dragoon: DragoonDuel, zealot: ZealotDuel, zergRules: Boolean, pvpRules: Boolean, terranPure: Boolean, f: KiteSituation): Option[KiteVerdict] = {
+    val cooling = ! dragoon.holdsForVolley(f.cooldownLeft)
+    val coolingEarly = KiteEngine.pressesEarly(zergRules, cooling, f.meleeChase)
+    val hydraPress = f.isDragoon &&
+      KiteEngine.fleesHydras(zergRules, f.shieldPoints, f.cooldownLeft, f.hydraClosing)
+    val terranPress = f.isDragoon &&
+      KiteEngine.pressesTerran(terranPure, cooling, f.gunsNear)
+    val pvzKite = f.isDragoon && zergRules &&
+      KiteEngine.kitesZergDuel(f.shieldWound, f.meleeWithin2Tiles)
+    val pressExempt = pvzKite || (f.isDragoon && (coolingEarly || terranPress)) || hydraPress
+    val shielded = f.maxShields > 0
+    // Kite while cooling: melee pressing a ranged hull inside our reach means distance is life.
+    val meleeNear = f.meleeNearMargin
+    val meleePressing = ! f.isMelee && (meleeNear || (! f.gunsNear && f.meleeChase) || coolingEarly || hydraPress || terranPress)
+    val zergFresh = zergRules && shielded && f.shieldWound <= dragoon.zergShieldWound && ! pressExempt
+    if ((pvpRules || zergRules || terranPure) && ! zergFresh && meleePressing &&
+      ! dragoon.isNearDead(f.shieldPoints, f.maxShields) &&
+      ! (zergRules && KiteEngine.holdsHealthyGround(f.fullyHealthy, f.meleeContactHold))) {
+      val edge = dragoon.holdsTheEdge(f.nearestMeleeTiles, f.edgeTiles)
+      val loadedVolley = dragoon.holdsForVolley(f.cooldownLeft)
+      val fastestBlade = f.fastestBladeSpeed
+      val hasHittable = f.hasHittable
+      if (hasHittable && dragoon.holdsShot(f.totalHealth, f.nearestMeleeTiles) && dragoon.plantsFromEdge(f.totalHealth, f.nearestMeleeTiles, edge) && ((edge && (f.gunsNear || loadedVolley)) || (f.gunsNear && loadedVolley) ||
+        (loadedVolley && KiteEngine.shouldTradeContact(f.unitTopSpeed, fastestBlade)))) return Some(HoldVolley)
+
+      return Some(Kite(packMeleeNearby = f.hasMeleeNearby))
+    }
+
+    if ( ! shouldKite(f, dragoon, zealot, pressExempt, zergRules, pvpRules)) return Some(StandDown)
+    // Bleeding hulls never hold-to-shoot into blades.
+    if (dragoon.holdsShot(f.totalHealth, f.nearestMeleeTiles) && dragoon.plantsFromEdge(f.totalHealth, f.nearestMeleeTiles, dragoon.holdsTheEdge(f.nearestMeleeTiles, f.edgeTiles)) && holdingShot(f, dragoon)) return Some(HoldShot)
+    // Masonry never chases: a building anchor holds instead of yielding.
+    if (KiteEngine.holdAgainstBuildings(f.anchorIsBuilding)) return Some(StandDown)
+
+    Some(Kite(packMeleeNearby = f.hasMeleeNearby))
+  }
+
+  private def shouldKite(f: KiteSituation, dragoon: DragoonDuel, zealot: ZealotDuel, pressExempt: Boolean, zergRules: Boolean, pvpRules: Boolean): Boolean = {
+    if (f.isMelee) return shouldKiteMelee(f, zealot, zergRules, pvpRules)
+    // Healthy hulls with nothing close hold the line.
+    if (f.maxShields > 0 && f.shieldWound == 0 && f.clearWithin2Tiles) return false
+    // Zerg fresh hulls hold: the classic ladder owns the rest.
+    if (zergRules && f.maxShields > 0 && f.shieldWound <= dragoon.zergShieldWound && ! KiteEngine.kitesZergDuel(f.shieldWound, f.meleeWithin2Tiles)) return false
+    // Fresh PvP hulls hold their loaded volleys, contact or not.
+    if (pvpRules && f.maxShields > 0) {
+      if ( ! dragoon.shouldKite(f.shieldWound, f.contactCloseKite) && dragoon.holdsForVolley(f.cooldownLeft)) return false
+    }
+    // Near-dead hulls kite on melee contact alone.
+    if (dragoon.shouldFleeNearDead(f.shieldPoints, f.maxShields, f.enemyInMargin, f.hasMeleeNearby)) return true
+    // PvP cooling allowance: 18+ frames of wait with the enemy pressing.
+    if (dragoon.kitesWhileCooling(pvpRules, f.cooldownLeft, f.enemyInMargin)) return true
+    if ( ! dragoon.shouldRetreatRanged(f.totalHealth, f.cooldownLeft, f.enemyInMargin, f.hasMeleeNearby)) return false
+
+    true
+  }
+
+  private def shouldKiteMelee(f: KiteSituation, zealot: ZealotDuel, zergRules: Boolean, pvpRules: Boolean): Boolean = {
+    if (zergRules && f.maxShields > 0 && f.shieldWound <= zealot.zergShieldWound) return false
+
+    val foeIsLing = f.foeSlowLingInMargin || f.foeSpeedLingInMargin
+    if ( ! MaintainRangeFromYourTarget.mayYield(
+      MaintainRangeFromYourTarget.stance(isDragoon = false, foeIsLing))) return false
+    if (pvpRules) {
+      if (zealot.holdsWhenCalm(f.framesSinceDamage, f.totalHealth)) return false
+
+      if (KiteEngine.standsWithWeakerPack(f.zealotPackHpTotal, f.zealotPackCount, f.totalHealth)) return false
+    }
+
+    zealot.shouldRetreatMelee(
+      totalHp = f.totalHealth,
+      coolingDown = f.cooldownLeft > 0,
+      hasSlowLingNearby = f.foeSlowLingInMargin,
+      hasSpeedlingNearby = f.foeSpeedLingInMargin,
+      packIntact = f.packIntact,
+      outnumberedByZealots = f.foeZealotsInMargin > f.matesInMargin + 1,
+      attackingMelee = f.attackingMelee)
+  }
+
+  private def holdingShot(f: KiteSituation, dragoon: DragoonDuel): Boolean = {
+    if ( ! f.hasDesignatedChaser) return false
+
+    if (f.isVultureChaser) {
+      HoldToShoot.shouldStandVsVulture(
+        f.chaserGapPx,
+        f.ownRangeVsChaserPx,
+        f.cooldownLeft,
+        f.latencyFrames,
+        f.chaserClosingPxPerFrame,
+        f.chaserFacingUs)
+    } else {
+      HoldToShoot.shouldStand(
+        f.chaserGapPx,
+        HoldToShoot.effectiveRange(f.chaserRangePx, f.chaserClosingPxPerFrame, windupFrames = 0, f.brakingGlidePx),
+        f.cooldownLeft,
+        f.latencyFrames,
+        f.chaserClosingPxPerFrame,
+        HoldToShoot.holdMarginFrames)
+    }
+  }
+}
