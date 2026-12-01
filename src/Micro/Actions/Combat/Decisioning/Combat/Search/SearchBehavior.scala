@@ -71,41 +71,6 @@ object SearchBehavior extends Micro.Actions.BehaviorContract {
       (! hasVisibleEnemies || (loneVsVisible && ! visibleStaticCovers))
 
   /**
-   * Unclaimed-frame mop-up ownership (pure flags for the suite): reaching
-   * WalkStage means the duel declined, whatever the technique - a blind
-   * pack with only stale history roams instead of milling at the march
-   * terminus until the clock runs out (Drag_v_LingsUpg: k19/l1 timeout,
-   * 4300 blind frames milling while AdvanceGate flip-flopped rally/march
-   * and held hulls at the centroid). The dress keeps forming lines and
-   * the retreat keeps withdrawals; the hunt keeps fresh trails (latched
-   * above). Lone behavior is bit-identical: run() gates on the same
-   * inputs, so only packs change hands - from the march mill to the
-   * search.
-   */
-  def shouldSearchOnUnclaimed(
-    dressHeld: Boolean,
-    retreatHeld: Boolean,
-    umsMode: Boolean,
-    isWarrior: Boolean,
-    isReaver: Boolean,
-    canMove: Boolean,
-    hasVisibleEnemies: Boolean,
-    lone: Boolean,
-    visibleStaticCovers: Boolean,
-    freshExists: Boolean,
-    hasHistory: Boolean): Boolean =
-    ! dressHeld && ! retreatHeld && shouldSearch(
-      umsMode,
-      isWarrior,
-      isReaver,
-      canMove,
-      hasVisibleEnemies,
-      lone,
-      visibleStaticCovers,
-      freshExists,
-      hasHistory)
-
-  /**
    * Lone hull (thin game read over the squad): no other living warrior
    * beside it - squadless counts as lone. One predicate for the visible
    * rule below and the unclaimed-frame mop-up in WalkStage, so the gate

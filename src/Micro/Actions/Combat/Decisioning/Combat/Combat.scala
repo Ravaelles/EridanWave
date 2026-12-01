@@ -150,34 +150,18 @@ private[Decisioning] object TechniquePipeline {
       }
 
       // Mop-up owns unclaimed frames (owner order, Drag_v_LingsUpg): reaching
-      // this stage means the duel declined, whatever the technique - a blind
-      // pack with only stale history roams instead of milling at the march
-      // terminus until the clock runs out (k19/l1 timeout: 4300 blind
-      // frames milling while AdvanceGate flip-flopped rally/march and held
-      // hulls at the centroid). Fresh trails hunt first (same 1DragWounded
-      // shape as above); the dress and the retreat keep theirs through the
-      // shared verdicts below, so the march never steals a forming line or
-      // a withdrawal. run() gates on the same inputs, so lone hulls keep
-      // today's behavior bit-for-bit and only packs change hands.
-      if (SearchBehavior.shouldSearchOnUnclaimed(
-        dressHeld = Tactic.Squads.Decisions.MotionVerdict.held(unit.id, With.frame) == Tactic.Squads.Decisions.MotionVerdict.Dress,
-        retreatHeld = Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame),
-        umsMode = With.umsMode,
-        isWarrior = unit.unitClass.isWarrior,
-        isReaver = Protoss.Reaver(unit),
-        canMove = unit.canMove && ! unit.loaded,
-        hasVisibleEnemies = With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior),
-        lone = SearchBehavior.isLone(unit),
-        visibleStaticCovers = With.units.enemy.exists(e =>
-          e.alive && e.visible && e.unitClass.isStaticDefense && e.canAttack(unit)),
-        freshExists = HuntBehavior.huntables(unit).exists(t =>
-          HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding)),
-        hasHistory = With.units.everEnemy.nonEmpty)) {
-        val hunted = HuntBehavior.run(unit)
-        val searched = ! hunted && SearchBehavior.run(unit)
+      // this stage means the duel declined, whatever the technique. Fresh
+      // trails hunt first - blind with a fresh memory the hull walks the
+      // trail down instead of roaming ghosts; stale trails roam through
+      // the search below. The dress and the retreat keep theirs, so the
+      // march never steals a forming line or a withdrawal.
+      val dressHeld =
+        Tactic.Squads.Decisions.MotionVerdict.held(unit.id, With.frame) == Tactic.Squads.Decisions.MotionVerdict.Dress
+      val retreatHeld = Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame)
+      if (dressHeld || retreatHeld) return UnitControl.Declined
+      if (HuntBehavior.run(unit)) return UnitControl.Claimed
 
-        return UnitControl.claimedIf(hunted || searched)
-      }
+      return UnitControl.claimedIf(SearchBehavior.run(unit))
 
       UnitControl.Declined
     }
