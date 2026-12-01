@@ -72,4 +72,50 @@ class SearchBehaviorSuite extends AnyFunSuite {
     assert( ! search(hasVisibleEnemies = true, loneVsVisible = true, visibleStaticCovers = true))
     assert(search(hasVisibleEnemies = true, loneVsVisible = true, visibleStaticCovers = false))
   }
+
+  private def searchUnclaimed(
+    dressHeld: Boolean = false,
+    retreatHeld: Boolean = false,
+    umsMode: Boolean = true,
+    isWarrior: Boolean = true,
+    isReaver: Boolean = false,
+    canMove: Boolean = true,
+    hasVisibleEnemies: Boolean = false,
+    lone: Boolean = false,
+    visibleStaticCovers: Boolean = false,
+    freshExists: Boolean = false,
+    hasHistory: Boolean = true): Boolean =
+    SearchBehavior.shouldSearchOnUnclaimed(
+      dressHeld,
+      retreatHeld,
+      umsMode,
+      isWarrior,
+      isReaver,
+      canMove,
+      hasVisibleEnemies,
+      lone,
+      visibleStaticCovers,
+      freshExists,
+      hasHistory)
+
+  test("a blind pack with only stale history roams on an unclaimed frame (Drag_v_LingsUpg k19/l1 timeout)") {
+    // The stall: 4300 blind frames milling at the march terminus while
+    // AdvanceGate flip-flopped rally/march and held hulls at the centroid
+    // (HoldPosition). Hunt owns fresh trails (<=72f); past that the pack
+    // must walk the last-known spots instead of standing the clock out.
+    assert(searchUnclaimed())
+    assert(searchUnclaimed(lone = true))
+  }
+
+  test("unclaimed-frame search keeps dress, retreat, duel and ladder hands off") {
+    assert( ! searchUnclaimed(dressHeld = true))
+    assert( ! searchUnclaimed(retreatHeld = true))
+    assert( ! searchUnclaimed(hasVisibleEnemies = true))
+    assert( ! searchUnclaimed(freshExists = true))
+    assert( ! searchUnclaimed(hasHistory = false))
+    assert( ! searchUnclaimed(umsMode = false))
+    assert( ! searchUnclaimed(isReaver = true))
+    assert( ! searchUnclaimed(canMove = false))
+    assert( ! searchUnclaimed(isWarrior = false))
+  }
 }
