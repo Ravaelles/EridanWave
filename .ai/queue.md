@@ -177,6 +177,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Local-volley fallback 2026-12-03 (ZDZD 0-4, k17/l27: sonda ZDzdDbg - 16/17 loaded frames z designated OOR + hittable w zasiegu, brak strzalu; zadnych cichych hangow, focus dziala): werdykt DuelClose-top (loaded + hittable + !victimInRange + !oneTouch-veto) => HoldVolley + plantVolley strzela najblizszego hittable gdy designated poza geometria (w zasiegu - hold jak dzis). Kernelu brak (kompozycja), lancuch red-first (StandDown). A/B ZDZD x3 + regresja Dragoons_v_Zealots w tle (kryterium: salwy dragoonow w gore, W-L w gore, zero nowych donacji kontaktowych). Baza 1690 + StarEngine 1939 green, jar w slocie.
 
+- Local-volley A/B 2026-12-03 (ZDZD 1-2 k22/l24 vs 0-3 k17/l27: pierwszy WIN, salw przybywa; regresja DvZ 3-0 czysta): werdykt DuelClose-top (HoldVolley) + plantVolley strzela najblizszego hittable gdy designated OOR (hold jak dzis gdy designated w zasiegu). Pilot-mirror pominiyny swiadomie (piloci nie modeluja kolejnosci faz). Baza 1690 + StarEngine 1939 green, jar w slocie. Potwierdzajacy A/B ZDZD x3 + DvZ x3 w tle (kryterium: salwy dragoonow w gore, W-L w gore, zero nowych donacji kontaktowych).
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
