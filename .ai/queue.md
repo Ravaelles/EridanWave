@@ -175,6 +175,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - SMOKE 2026-12-03 (wyniki z history.jsonl - output uciety tail, blad operatora, nastepnym razem pelny log): 15Drag D6/15 f860, 1v1Drag D0/1 f332, ZDZD D3/9 f794, ZDLH V31/11 f2510, Wounded 1-1 (D662+V629), LingsUpg BRAK DANYCH (nie polecial?). Skryptowy PASS (poprzeczka: attach + walka + klatki + brak high-error). Najslabsi kandydaci: 1v1Drag k0/l1 (n=1), ZDZD k3/l9, LingsUpg (brak danych + historia grind-freeze). DECYZJA: LingsUpg x3 w tle (uzupelnia luke + to byla mapa nr 2 z listy wlasciciela). Potem potwierdzenie najslabszej i praca.
 
+- Local-volley fallback 2026-12-03 (ZDZD 0-4, k17/l27: sonda ZDzdDbg - 16/17 loaded frames z designated OOR + hittable w zasiegu, brak strzalu; zadnych cichych hangow, focus dziala): werdykt DuelClose-top (loaded + hittable + !victimInRange + !oneTouch-veto) => HoldVolley + plantVolley strzela najblizszego hittable gdy designated poza geometria (w zasiegu - hold jak dzis). Kernelu brak (kompozycja), lancuch red-first (StandDown). A/B ZDZD x3 + regresja Dragoons_v_Zealots w tle (kryterium: salwy dragoonow w gore, W-L w gore, zero nowych donacji kontaktowych). Baza 1690 + StarEngine 1939 green, jar w slocie.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
