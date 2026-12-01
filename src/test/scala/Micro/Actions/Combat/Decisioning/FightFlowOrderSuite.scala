@@ -41,12 +41,12 @@ class FightFlowOrderSuite extends AnyFunSuite {
     // three either way. Below them the walk starts where the kernel
     // points - Fight loses nothing (Shoot is fourth), Engage skips
     // Shoot, Kite skips Shoot and Search, Move skips down to Dress.
-    assert(FightFlow.hintStart(Some(DuelOrder.Fight)) == FightPhase.Shoot)
-    assert(FightFlow.hintStart(Some(DuelOrder.Engage)) == FightPhase.Search)
-    assert(FightFlow.hintStart(Some(DuelOrder.Kite)) == FightPhase.Kite)
-    assert(FightFlow.hintStart(Some(DuelOrder.Move)) == FightPhase.Dress)
-    assert(FightFlow.hintStart(Some(DuelOrder.Retreat)) == FightPhase.Shoot)
-    assert(FightFlow.hintStart(None) == FightPhase.Shoot)
+    assert(FightPhaseKernel.hintStart(Some(DuelOrder.Fight)) == FightPhase.Shoot)
+    assert(FightPhaseKernel.hintStart(Some(DuelOrder.Engage)) == FightPhase.Search)
+    assert(FightPhaseKernel.hintStart(Some(DuelOrder.Kite)) == FightPhase.Kite)
+    assert(FightPhaseKernel.hintStart(Some(DuelOrder.Move)) == FightPhase.Dress)
+    assert(FightPhaseKernel.hintStart(Some(DuelOrder.Retreat)) == FightPhase.Shoot)
+    assert(FightPhaseKernel.hintStart(None) == FightPhase.Shoot)
   }
 
   test("retreat potshots, covers, then walks") {

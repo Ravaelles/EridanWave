@@ -710,7 +710,7 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
     // doubles as the shadow input below, so prediction and tally read
     // one vintage.
     val snapshot = FightFlow.read(unit, combat)
-    val predictedOrder = if (snapshot.dodgeNeeded) None else Some(DuelOrder.fromPhase(FightFlow.phaseFor(snapshot)))
+    val predictedOrder = if (snapshot.dodgeNeeded) None else Some(DuelOrder.fromPhase(FightPhaseKernel.phaseFor(snapshot)))
     val (claimed, phase) = FightFlow.dispatch(unit, combat, techAdvance, advance, predictedOrder)
     val claimedOrder = phase.filter(_ != FightPhase.Dodge).map(DuelOrder.fromPhase)
     // Order shadow (observability only): the kernel's order against the

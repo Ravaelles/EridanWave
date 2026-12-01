@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.{FightFlow, FightPhase, FightSnapshot}
+import Micro.Actions.Combat.Decisioning.{FightFlow, FightPhase, FightPhaseKernel, FightSnapshot}
 import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import org.scalatest.funsuite.AnyFunSuite
@@ -43,6 +43,7 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
     val shieldWound = math.min(math.max(0, (me.maxHp - me.hp).toInt), ShieldBar)
     val shieldPoints = math.min(ShieldBar, math.max(0, ShieldBar - math.max(0, (me.maxHp - me.hp).toInt)))
     val pvz = me.kind == Protoss.Dragoon && live.exists(_.kind.isZerg) && ! live.exists(_.kind.isProtoss)
+    val pvp = me.kind == Protoss.Dragoon && live.exists(f => f.kind == Protoss.Dragoon || f.kind == Protoss.Zealot)
     val pvt = me.kind == Protoss.Dragoon && live.exists(_.kind.isTerran) && ! live.exists(_.kind.isProtoss) && ! live.exists(_.kind.isZerg)
     val gunsNear = live.exists(f => f.canHit(me) && ! f.kind.melee && me.dist(f) <= chase)
     FightSnapshot(
@@ -99,7 +100,7 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
     val phases = new scala.collection.mutable.ArrayBuffer[FightPhase]()
 
     override def direct(me: Body, world: World): Directive = {
-      val phase = FightFlow.phaseFor(snapshot(me, foesOf(me, world), retreat(), earlyPress, hydraPress, terranPress))
+      val phase = FightPhaseKernel.phaseFor(snapshot(me, foesOf(me, world), retreat(), earlyPress, hydraPress, terranPress))
       phases += phase
       act(me, world, foesOf(me, world), phase, home)
     }

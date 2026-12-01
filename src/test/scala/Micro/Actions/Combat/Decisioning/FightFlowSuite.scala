@@ -25,57 +25,57 @@ class FightFlowSuite extends AnyFunSuite {
     searchWanted = false)
 
   test("no orders, no duel: the feet belong to no fight") {
-    assert(FightFlow.phaseFor(base.copy(canAct = false)) == FightPhase.March)
-    assert(FightFlow.phaseFor(base.copy(canAct = false, dodgeNeeded = true)) == FightPhase.March)
+    assert(FightPhaseKernel.phaseFor(base.copy(canAct = false)) == FightPhase.March)
+    assert(FightPhaseKernel.phaseFor(base.copy(canAct = false, dodgeNeeded = true)) == FightPhase.March)
   }
 
   test("dodge outranks everything, even a loaded gun") {
-    assert(FightFlow.phaseFor(base.copy(dodgeNeeded = true)) == FightPhase.Dodge)
-    assert(FightFlow.phaseFor(base.copy(dodgeNeeded = true, loadedShot = true, retreatOrdered = true)) == FightPhase.Dodge)
+    assert(FightPhaseKernel.phaseFor(base.copy(dodgeNeeded = true)) == FightPhase.Dodge)
+    assert(FightPhaseKernel.phaseFor(base.copy(dodgeNeeded = true, loadedShot = true, retreatOrdered = true)) == FightPhase.Dodge)
   }
 
   test("march-owned feet skip the duel, but never the dodge") {
-    assert(FightFlow.phaseFor(base.copy(marchOwnsFeet = true)) == FightPhase.March)
-    assert(FightFlow.phaseFor(base.copy(marchOwnsFeet = true, crucialVictimArmed = true, loadedShot = true, closeCalled = true)) == FightPhase.March)
-    assert(FightFlow.phaseFor(base.copy(marchOwnsFeet = true, dodgeNeeded = true)) == FightPhase.Dodge)
+    assert(FightPhaseKernel.phaseFor(base.copy(marchOwnsFeet = true)) == FightPhase.March)
+    assert(FightPhaseKernel.phaseFor(base.copy(marchOwnsFeet = true, crucialVictimArmed = true, loadedShot = true, closeCalled = true)) == FightPhase.March)
+    assert(FightPhaseKernel.phaseFor(base.copy(marchOwnsFeet = true, dodgeNeeded = true)) == FightPhase.Dodge)
   }
 
   test("crucial victims die even while leaving") {
-    assert(FightFlow.phaseFor(base.copy(crucialVictimArmed = true)) == FightPhase.CrucialShoot)
-    assert(FightFlow.phaseFor(base.copy(crucialVictimArmed = true, retreatOrdered = true, loadedShot = true)) == FightPhase.CrucialShoot)
+    assert(FightPhaseKernel.phaseFor(base.copy(crucialVictimArmed = true)) == FightPhase.CrucialShoot)
+    assert(FightPhaseKernel.phaseFor(base.copy(crucialVictimArmed = true, retreatOrdered = true, loadedShot = true)) == FightPhase.CrucialShoot)
   }
 
   test("retreat outranks the volley: a leaving hull walks") {
-    assert(FightFlow.phaseFor(base.copy(retreatOrdered = true)) == FightPhase.Retreat)
-    assert(FightFlow.phaseFor(base.copy(retreatOrdered = true, loadedShot = true)) == FightPhase.Retreat)
-    assert(FightFlow.phaseFor(base.copy(retreatOrdered = true, kiteWanted = true, dressHolds = true)) == FightPhase.Retreat)
+    assert(FightPhaseKernel.phaseFor(base.copy(retreatOrdered = true)) == FightPhase.Retreat)
+    assert(FightPhaseKernel.phaseFor(base.copy(retreatOrdered = true, loadedShot = true)) == FightPhase.Retreat)
+    assert(FightPhaseKernel.phaseFor(base.copy(retreatOrdered = true, kiteWanted = true, dressHolds = true)) == FightPhase.Retreat)
   }
 
   test("a wound without squad orders never retreats here") {
-    assert(FightFlow.phaseFor(base.copy(kiteWanted = true)) == FightPhase.Kite)
-    assert(FightFlow.phaseFor(base.copy(loadedShot = true)) == FightPhase.Shoot)
+    assert(FightPhaseKernel.phaseFor(base.copy(kiteWanted = true)) == FightPhase.Kite)
+    assert(FightPhaseKernel.phaseFor(base.copy(loadedShot = true)) == FightPhase.Shoot)
   }
 
   test("a loaded gun never yields ground") {
-    assert(FightFlow.phaseFor(base.copy(loadedShot = true, kiteWanted = true)) == FightPhase.Shoot)
-    assert(FightFlow.phaseFor(base.copy(loadedShot = true, kiteWanted = true, dressHolds = true)) == FightPhase.Shoot)
+    assert(FightPhaseKernel.phaseFor(base.copy(loadedShot = true, kiteWanted = true)) == FightPhase.Shoot)
+    assert(FightPhaseKernel.phaseFor(base.copy(loadedShot = true, kiteWanted = true, dressHolds = true)) == FightPhase.Shoot)
   }
 
   test("a cooling pressed hull yields instead of closing, but hunts ghosts first") {
-    assert(FightFlow.phaseFor(base.copy(kiteWanted = true, dressHolds = true)) == FightPhase.Kite)
-    assert(FightFlow.phaseFor(base.copy(kiteWanted = true, dressHolds = true, closeCalled = true)) == FightPhase.Kite)
-    assert(FightFlow.phaseFor(base.copy(searchWanted = true, kiteWanted = true, dressHolds = true, closeCalled = true)) == FightPhase.Search)
+    assert(FightPhaseKernel.phaseFor(base.copy(kiteWanted = true, dressHolds = true)) == FightPhase.Kite)
+    assert(FightPhaseKernel.phaseFor(base.copy(kiteWanted = true, dressHolds = true, closeCalled = true)) == FightPhase.Kite)
+    assert(FightPhaseKernel.phaseFor(base.copy(searchWanted = true, kiteWanted = true, dressHolds = true, closeCalled = true)) == FightPhase.Search)
   }
 
   test("an unpressed line holds before it closes") {
-    assert(FightFlow.phaseFor(base.copy(dressHolds = true)) == FightPhase.Dress)
-    assert(FightFlow.phaseFor(base.copy(dressHolds = true, closeCalled = true)) == FightPhase.Dress)
+    assert(FightPhaseKernel.phaseFor(base.copy(dressHolds = true)) == FightPhase.Dress)
+    assert(FightPhaseKernel.phaseFor(base.copy(dressHolds = true, closeCalled = true)) == FightPhase.Dress)
   }
 
   test("a broken line closes, ghosts divert to the hunt, then marches") {
-    assert(FightFlow.phaseFor(base.copy(closeCalled = true)) == FightPhase.Close)
-    assert(FightFlow.phaseFor(base.copy(closeCalled = true, searchWanted = true)) == FightPhase.Search)
-    assert(FightFlow.phaseFor(base.copy(searchWanted = true)) == FightPhase.Search)
-    assert(FightFlow.phaseFor(base) == FightPhase.March)
+    assert(FightPhaseKernel.phaseFor(base.copy(closeCalled = true)) == FightPhase.Close)
+    assert(FightPhaseKernel.phaseFor(base.copy(closeCalled = true, searchWanted = true)) == FightPhase.Search)
+    assert(FightPhaseKernel.phaseFor(base.copy(searchWanted = true)) == FightPhase.Search)
+    assert(FightPhaseKernel.phaseFor(base) == FightPhase.March)
   }
 }

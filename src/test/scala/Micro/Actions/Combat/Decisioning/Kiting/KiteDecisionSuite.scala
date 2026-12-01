@@ -1,5 +1,6 @@
 package Micro.Actions.Combat.Decisioning.Kiting
 
+import Micro.Actions.Combat.Decisioning.{FightPhase, FightPhaseKernel, FightSnapshot}
 import org.scalatest.funsuite.AnyFunSuite
 
 /**
@@ -1559,5 +1560,126 @@ class KiteDecisionSuite extends AnyFunSuite {
       foeSpeedLingInMargin = false,
       attackingMelee = false)
     assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
+  }
+
+  test("a pressed dragoon flows from verdict to Kite phase") {
+    // Acceptance over the whole kite-detection chain: the mirror
+    // press situation must come out of the verdict as Kite AND rank
+    // as the Kite phase - the unit gets the order, not just a kernel
+    // row. Pre-fix the verdict stood down here, so the chain never
+    // reached the phase.
+    val f = base.copy(
+      raceZerg = false,
+      raceTerran = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = false,
+      cooldownLeft = 7,
+      shieldWound = 0,
+      shieldPoints = 80,
+      maxShields = 80,
+      totalHealth = 180,
+      hitPoints = 100,
+      fullyHealthy = true,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = false,
+      meleeChase = false,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = false,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = false,
+      nearestMeleeTiles = 3.0,
+      lingClose33 = false,
+      meleeClose34 = true,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      foeZealotsInMargin = 1,
+      attackingMelee = true)
+    val verdict = KiteDecision.decide(dragoon, zealot, f)
+    assert(verdict == Kite(packMeleeNearby = true))
+    val snapshot = FightSnapshot(
+      canAct = true,
+      dodgeNeeded = false,
+      marchOwnsFeet = false,
+      crucialVictimArmed = false,
+      retreatOrdered = false,
+      loadedShot = false,
+      kiteWanted = verdict != StandDown,
+      dressHolds = false,
+      closeCalled = true,
+      searchWanted = false)
+    assert(FightPhaseKernel.phaseFor(snapshot) == FightPhase.Kite)
+  }
+
+  test("a calm dragoon flows from verdict to March phase") {
+    // The other side of the chain: no press, no victim in reach -
+    // the verdict stands down and the phase kernel falls through to
+    // March. Pins the wiring both ways, not just the kite direction.
+    val f = base.copy(
+      raceZerg = false,
+      raceTerran = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = true,
+      cooldownLeft = 0,
+      shieldWound = 0,
+      shieldPoints = 80,
+      maxShields = 80,
+      totalHealth = 180,
+      hitPoints = 100,
+      fullyHealthy = true,
+      hasVictim = false,
+      victimInRange = false,
+      nothingReachesWithBonus = true,
+      meleeChase = false,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = false,
+      hasMeleeNearby = false,
+      enemyInMargin = false,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = true,
+      nearestMeleeTiles = Double.PositiveInfinity,
+      edgeTiles = 5.3,
+      atEdge = false,
+      fastestBladeSpeed = 0.0,
+      lingClose33 = false,
+      meleeClose34 = false,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      foeZealotsInMargin = 0,
+      attackingMelee = false)
+    val verdict = KiteDecision.decide(dragoon, zealot, f)
+    assert(verdict == StandDown)
+    val snapshot = FightSnapshot(
+      canAct = true,
+      dodgeNeeded = false,
+      marchOwnsFeet = false,
+      crucialVictimArmed = false,
+      retreatOrdered = false,
+      loadedShot = false,
+      kiteWanted = verdict != StandDown,
+      dressHolds = false,
+      closeCalled = false,
+      searchWanted = false)
+    assert(FightPhaseKernel.phaseFor(snapshot) == FightPhase.March)
   }
 }

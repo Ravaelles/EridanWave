@@ -30,50 +30,6 @@ import Utilities.?
  * and March (fight before travel). March-owned feet (Walk technique)
  * skip everything but Dodge - the old Walk-first order, stated plainly.
  */
-sealed trait FightPhase { def key: String }
-
-object FightPhase {
-
-  case object Dodge extends FightPhase { val key: String = "Dodge" }
-
-  case object CrucialShoot extends FightPhase { val key: String = "CrucialShoot" }
-
-  case object Retreat extends FightPhase { val key: String = "Retreat" }
-
-  case object Shoot extends FightPhase { val key: String = "Shoot" }
-
-  case object Kite extends FightPhase { val key: String = "Kite" }
-
-  case object Dress extends FightPhase { val key: String = "Dress" }
-
-  case object Close extends FightPhase { val key: String = "Close" }
-
-  case object Search extends FightPhase { val key: String = "Search" }
-
-  case object March extends FightPhase { val key: String = "March" }
-}
-
-/**
- * Fight snapshot: flat per-frame reads the phase kernel decides off.
- * Every field is a plain boolean so the kernel stays pure and the
- * priority table below pins field by field - a reorder fails in the
- * suite, never in a game. Live dispatch walks the phase table with
- * the same order while stages keep their exact gates; this kernel is
- * its specification (unit suite), the StarEngine pilot's brain, and
- * the vocabulary of the trace - never a second implementation.
- */
-final case class FightSnapshot(
-  canAct: Boolean,
-  dodgeNeeded: Boolean,
-  marchOwnsFeet: Boolean,
-  crucialVictimArmed: Boolean,
-  retreatOrdered: Boolean,
-  loadedShot: Boolean,
-  kiteWanted: Boolean,
-  dressHolds: Boolean,
-  closeCalled: Boolean,
-  searchWanted: Boolean)
-
 object FightFlow extends BehaviorContract {
 
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
@@ -136,29 +92,6 @@ object FightFlow extends BehaviorContract {
   /** Every dispatched stage, for the registry and permission suites. */
   val allStages: Vector[BehaviorStage] =
     order.flatMap(_._2.map(_._1)) :+ EngagePipeline.CoolingSlideDuelStage
-
-  /**
-   * Phase kernel: pure priority over the snapshot. Field order is the
-   * contract - Dodge beats march-owned feet, feet beat CrucialShoot,
-   * CrucialShoot beats Retreat, Retreat beats Shoot, Shoot beats Search,
-   * Search beats Kite, Kite beats Dress, Dress beats Close, Close beats
-   * March. Retreat reads the squad verdict (held bus, overrules,
-   * latches) - a wounded hull without squad orders never retreats
-   * here. The PvZ dragoon rule arrives inside kiteWanted (wounded or
-   * melee inside two tiles); the kernel only ranks it.
-   */
-  def phaseFor(s: FightSnapshot): FightPhase =
-    if ( ! s.canAct) FightPhase.March // No orders, no duel: the feet belong to no fight.
-    else if (s.dodgeNeeded) FightPhase.Dodge
-    else if (s.marchOwnsFeet) FightPhase.March
-    else if (s.crucialVictimArmed) FightPhase.CrucialShoot
-    else if (s.retreatOrdered) FightPhase.Retreat
-    else if (s.loadedShot) FightPhase.Shoot
-    else if (s.searchWanted) FightPhase.Search
-    else if (s.kiteWanted) FightPhase.Kite
-    else if (s.dressHolds) FightPhase.Dress
-    else if (s.closeCalled) FightPhase.Close
-    else FightPhase.March
 
   /**
    * Production seam (thin game reads, decides nothing): builds the
@@ -225,20 +158,6 @@ object FightFlow extends BehaviorContract {
     Set(FightPhase.Dodge, FightPhase.CrucialShoot, FightPhase.Retreat)
 
   /**
-   * First table phase for an order hint (suite-pinned): below the
-   * pre-gates the walk starts where the kernel points - Fight loses
-   * nothing (Shoot is fourth), Engage skips Shoot, Kite skips Shoot
-   * and Search, Move skips down to Dress. Retreat and the gap hint
-   * start right below the pre-gates.
-   */
-  private[Decisioning] def hintStart(hint: Option[DuelOrder]): FightPhase = hint match {
-    case Some(DuelOrder.Engage) => FightPhase.Search
-    case Some(DuelOrder.Kite)   => FightPhase.Kite
-    case Some(DuelOrder.Move)   => FightPhase.Dress
-    case _                      => FightPhase.Shoot
-  }
-
-  /**
    * Grouped first-claims dispatch: walks phases in table order, stages
    * inside each phase, first claim wins the frame. Replaces the four
    * pipeline vectors plus the nested Charge order with one loop - the
@@ -252,7 +171,7 @@ object FightFlow extends BehaviorContract {
     // and falls back downward on decline - the skipped prefix is the
     // measured blast radius (OrderShadow), today zero claimed frames.
     // March-owned feet keep the old Dodge-plus-March walk untouched.
-    val start = hintStart(orderHint)
+    val start = FightPhaseKernel.hintStart(orderHint)
     val groups =
       if (combat.techniqueIs(Techniques.Walk)) order.filter(g => g._1 == FightPhase.Dodge || g._1 == FightPhase.March)
       else order.takeWhile(g => preGatePhases(g._1)) ++ order.dropWhile(g => g._1 != start)
