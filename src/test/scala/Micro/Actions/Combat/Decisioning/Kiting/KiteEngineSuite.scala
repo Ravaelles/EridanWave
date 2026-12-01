@@ -610,4 +610,24 @@ class KiteEngineSuite extends AnyFunSuite {
     val shut: Tile => Boolean = t => t.x == me.x / 32 && t.y == me.y / 32
     assert(KiteEngine.scanEscape(me, foe, 6 * 32.0, shut).isEmpty)
   }
+
+  test("the straight cruise keeps the four-tile net while the ring scans to ten") {
+    import Mathematics.Points.{Pixel, Tile}
+    // 1DragWounded probe: the straight stride re-aims every frame, so a
+    // wall eight out gets eight more votes before arrival - turning
+    // square for it donates radial distance. The cruise gate reads the
+    // proven short net; the far depth stays where it chooses (slide and
+    // scan rays), never where it vetoes the straight.
+    assert(KiteEngine.runwayCruiseTiles == 4.0)
+    assert(KiteEngine.runwayFarTiles == 10.0)
+    val from = Pixel(0, 0)
+    val to = Pixel(10 * 32, 0)
+    val wallAt8: Tile => Boolean = t => t.x != 18
+    assert(KiteEngine.hasRunway(from, to, wallAt8, KiteEngine.runwayCruiseTiles))
+    assert( ! KiteEngine.hasRunway(from, to, wallAt8))
+    // The proven pocket net stays on both depths: a wall two out fails.
+    val wallAt2: Tile => Boolean = t => t.x != 12
+    assert( ! KiteEngine.hasRunway(from, to, wallAt2, KiteEngine.runwayCruiseTiles))
+    assert( ! KiteEngine.hasRunway(from, to, wallAt2))
+  }
 }

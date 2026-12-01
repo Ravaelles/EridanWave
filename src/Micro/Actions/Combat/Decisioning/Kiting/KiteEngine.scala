@@ -298,26 +298,35 @@ object KiteEngine {
     else None
 
   /** Runway depth past a flee point, in tiles (owner order, 1DragWounded):
-   * two tiles past the spot must stay walkable, and so must four, six
-   * and ten - a perpendicular wall or a tree line anywhere on the ray
-   * turns the flight into a pocket and the volley after never comes. */
+   * the ring scan reads ten - a perpendicular wall or a tree line
+   * anywhere on a candidate ray turns the flight into a pocket and the
+   * volley after never comes. The straight cruise reads the short net
+   * below: it re-aims every frame, so a far wall gets more votes before
+   * arrival and turning square for it donates radial distance. */
   val runwayNearTiles: Double = 2.0
   val runwayFarTiles: Double = 10.0
 
+  /** Straight-cruise net, in tiles: the proven pocket depth. The probe
+   * showed the straight failing only on far walls (fail=8) and inside
+   * the net (fail=1,2) - the net stays, the horizon moves to choice. */
+  val runwayCruiseTiles: Double = 4.0
+
   /**
    * Runway check (pure geometry over a walkability read): every whole
-   * tile from the flee point out to the far depth must stay walkable,
-   * or running on parks the next flight in a pocket and the volley
-   * after it never comes. The seam feeds live tile reads; suites pin a
-   * wall with a lambda. A zero-length ray checks the spot itself.
+   * tile from the flee point out to the depth must stay walkable, or
+   * running on parks the next flight in a pocket and the volley after
+   * it never comes. The seam feeds live tile reads; suites pin a wall
+   * with a lambda. A zero-length ray checks the spot itself. Depth
+   * defaults to the far horizon (slide and scan rays); the straight
+   * cruise passes the short net explicitly.
    */
-  def hasRunway(from: Pixel, to: Pixel, walkable: Tile => Boolean): Boolean = {
+  def hasRunway(from: Pixel, to: Pixel, walkable: Tile => Boolean, depthTiles: Double = runwayFarTiles): Boolean = {
     val dx = to.x - from.x
     val dy = to.y - from.y
     val dist = math.hypot(dx, dy)
     val ux = if (dist <= 0) 0.0 else dx / dist
     val uy = if (dist <= 0) 0.0 else dy / dist
-    val steps = math.max(1, math.round(runwayFarTiles).toInt)
+    val steps = math.max(1, math.round(depthTiles).toInt)
     (1 to steps).forall(i => {
       val along = i * 32.0
       walkable(Pixel((to.x + ux * along).toInt, (to.y + uy * along).toInt).tile)

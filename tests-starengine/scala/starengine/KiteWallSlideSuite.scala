@@ -72,8 +72,8 @@ class KiteWallSlideSuite extends AnyFunSuite with StarEngineSuite {
     private def pointBlocked(world: World, fx: Double, fy: Double, tx: Double, ty: Double): Boolean =
       ! world.groundPathExists(fx, fy, tx, ty)
 
-    private def runwayClear(world: World, sx: Double, sy: Double, ax: Double, ay: Double): Boolean = {
-      val beyond = 10.0 * 32.0
+    private def runwayClear(world: World, sx: Double, sy: Double, ax: Double, ay: Double, tiles: Double = 10.0): Boolean = {
+      val beyond = tiles * 32.0
       world.groundPathExists(sx, sy, sx + ax * beyond, sy + ay * beyond)
     }
 
@@ -114,7 +114,7 @@ class KiteWallSlideSuite extends AnyFunSuite with StarEngineSuite {
       val ay = dy / n
       val sx = me.x + ax * stridePx
       val sy = me.y + ay * stridePx
-      val straightOk = world.groundPathExists(me.x, me.y, sx, sy) && runwayClear(world, sx, sy, ax, ay) &&
+      val straightOk = world.groundPathExists(me.x, me.y, sx, sy) && runwayClear(world, sx, sy, ax, ay, 4.0) &&
         fleesAway(me.x, me.y, sx, sy, foe.x, foe.y)
       if (straightOk) {
         heldTurn = None

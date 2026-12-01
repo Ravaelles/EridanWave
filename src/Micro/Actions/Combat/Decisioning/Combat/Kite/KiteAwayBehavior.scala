@@ -249,14 +249,16 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
       if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) {
         val foePx = unit.matchups.targetNearest.get.pixel
         val far = unit.pixel.project(leashedAway, dragoon.packBandTiles * 32.0)
-        // Runway (owner order, 1DragWounded): a stride counts only with
-        // room past it - two, four, six and ten tiles on must stay
-        // walkable, or the flight ends against a perpendicular wall or a
-        // tree line and the next volley never comes. A stride into the
-        // mouth is no escape either - a point nearer the chaser than we
-        // stand walks in, so the search looks elsewhere instead. Same
-        // stride, turned ray, then the ring scan.
-        if (far.walkable && hasRunway(unit.pixel, far) && KiteEngine.fleesAway(unit.pixel, far, foePx)) far
+        // Runway (owner order, 1DragWounded): the straight cruise counts
+        // with the short proven net - two and four tiles on stay walkable,
+        // or the flight ends in a pocket and the next volley never comes.
+        // It re-aims every frame, so far walls get more votes before
+        // arrival and turning square for them donates radial distance. A
+        // stride into the mouth is no escape either - a point nearer the
+        // chaser than we stand walks in, so the search looks elsewhere
+        // instead. Same stride, turned ray, then the ring scan, all on
+        // the far horizon.
+        if (far.walkable && hasRunwayCruise(unit.pixel, far) && KiteEngine.fleesAway(unit.pixel, far, foePx)) far
         else {
           val slide = wallSlide(unit, unit.matchups.targetNearest.get, leashedAway, dragoon.packBandTiles * 32.0)
           if (KiteEngine.fleesAway(unit.pixel, slide, foePx)) slide
@@ -364,13 +366,22 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
   }
 
   /**
-   * Runway seam (thin game read over the pure kernel): a flee point
-   * counts only if the ray keeps going - the kernel checks two, four,
-   * six and ten tiles past the point, so a perpendicular wall or a tree
-   * line anywhere on the ray fails the stride instead of pocketing it.
+   * Runway seam (thin game read over the pure kernel): slide and scan
+   * rays count only with the far horizon clear - the kernel checks ten
+   * tiles past the point, so a perpendicular wall or a tree line
+   * anywhere on a candidate ray fails it instead of pocketing it.
    */
   private def hasRunway(from: Mathematics.Points.Pixel, to: Mathematics.Points.Pixel): Boolean =
     KiteEngine.hasRunway(from, to, _.walkable)
+
+  /**
+   * Cruise seam (thin game read over the same kernel): the straight
+   * stride counts with the short proven net - it re-aims every frame,
+   * so far walls get more votes before arrival and the square turn they
+   * would force donates the radial distance the volleys need.
+   */
+  private def hasRunwayCruise(from: Mathematics.Points.Pixel, to: Mathematics.Points.Pixel): Boolean =
+    KiteEngine.hasRunway(from, to, _.walkable, KiteEngine.runwayCruiseTiles)
 
   /**
    * Escape scan seam (thin game reads over the pure kernel): the
