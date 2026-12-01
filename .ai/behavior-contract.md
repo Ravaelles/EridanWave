@@ -6,11 +6,12 @@ Migration: enter mirrors the PRIMARY head gate with pure unit reads (weaker-or-e
 
 Exempt by design: pure movers (feet only) and pure kernels (suite-pinned deciders) — legs execute, kernels decide.
 
-## Status (migrated 2026-12-01)
+## Status (migrated 2026-12-01, registry green 2026-12-01)
 
 - Stages (32): all Protoss; enter = appliesToUnit (Hunt delegates to HuntBehavior), exit = !enter.
 - Actions (76): all four members; Terran/Zerg keep theirs, Protoss narrows, generic stays {P,T,Z}. TargetedSpell carries for its 11 heirs.
 - Run-objects (Behaviors/ + Maneuvering): declared; the template reads each stage's own four. Shared cross-reads: huntLatched (Walk), outlierHold (drill spread, march legs, duel gate), Motion/RetreatVerdict buses. Per-leg latch wiring lands with the game that proves it (rule 4).
+- Registry gate (`BehaviorContractRegistrySuite`): no raw controller in unit-control packages. Contracted: BehaviorContract/Action/Stage/Spell/Squad/Mission bases (Squad base carries 4 universal members for all squads and missions; Drop mixins extend without new members). Writers (26 + 3 buses) carry universal true/true/!enter. Readers (112) exempt with reason; pure kernels and verdict DTOs (65) exempt as pure. Stale entries fail.
 - March legs (7 functions, no parent): entry/exit tabled inline above marchLegs; copied here.
 
 | leg | entry (claims) | exit (releases) |
