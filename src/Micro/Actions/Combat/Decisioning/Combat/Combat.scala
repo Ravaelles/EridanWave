@@ -130,15 +130,23 @@ private[Decisioning] object TechniquePipeline {
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
       // A latched mop-up owns the march gait: while the committed memory
       // stays huntable the line walks it down instead of marching home
-      // and back every few frames (endgame Walk<->Hunt timeouts). Checked
-      // before walk() runs - it issues, so the gate must stand ahead of it.
-      // With nothing fresh tracked anywhere, the search owns the gait
-      // instead of standing through the clock: two last-known spots,
-      // halves of the pack, roam when the spots run out.
-      if (HuntBehavior.huntLatched(unit)) return UnitControl.Declined
+      // and back every few frames (endgame Walk<->Hunt timeouts). The
+      // Search phase can be skipped by the order hint on targetless
+      // frames, so the stage claims the latch itself instead of standing
+      // down for a Hunt that never runs (1DragWounded f176-189: 13 blind
+      // frames milling while the volley window rotted).
+      if (HuntBehavior.huntLatched(unit)) return UnitControl.claimedIf(HuntBehavior.run(unit))
 
       if (combat.technique == Walk) {
-        return UnitControl.claimedIf(if (SearchBehavior.run(unit)) true else combat.maneuvers.walk())
+        // Fresh trails hunt first (owner order, 1DragWounded): blind with
+        // a fresh memory the hull walks the trail down instead of roaming
+        // ghosts - the duel declined and the hint skipped the Search
+        // phase, so WalkStage owns the first latch. Stale trails and roam
+        // fall through to the search below.
+        val hunted = HuntBehavior.run(unit)
+        val searched = ! hunted && SearchBehavior.run(unit)
+
+        return UnitControl.claimedIf(if (hunted || searched) true else combat.maneuvers.walk())
       }
 
       // Mop-up owns unclaimed frames (owner order, Drag_v_LingsUpg): reaching
@@ -146,10 +154,10 @@ private[Decisioning] object TechniquePipeline {
       // pack with only stale history roams instead of milling at the march
       // terminus until the clock runs out (k19/l1 timeout: 4300 blind
       // frames milling while AdvanceGate flip-flopped rally/march and held
-      // hulls at the centroid). The hunt keeps fresh memories (latched
-      // above); the dress and the retreat keep theirs through the shared
-      // verdicts below, so the march never steals a forming line or a
-      // withdrawal. run() gates on the same inputs, so lone hulls keep
+      // hulls at the centroid). Fresh trails hunt first (same 1DragWounded
+      // shape as above); the dress and the retreat keep theirs through the
+      // shared verdicts below, so the march never steals a forming line or
+      // a withdrawal. run() gates on the same inputs, so lone hulls keep
       // today's behavior bit-for-bit and only packs change hands.
       if (SearchBehavior.shouldSearchOnUnclaimed(
         dressHeld = Tactic.Squads.Decisions.MotionVerdict.held(unit.id, With.frame) == Tactic.Squads.Decisions.MotionVerdict.Dress,
@@ -164,7 +172,12 @@ private[Decisioning] object TechniquePipeline {
           e.alive && e.visible && e.unitClass.isStaticDefense && e.canAttack(unit)),
         freshExists = HuntBehavior.huntables(unit).exists(t =>
           HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding)),
-        hasHistory = With.units.everEnemy.nonEmpty)) return UnitControl.claimedIf(SearchBehavior.run(unit))
+        hasHistory = With.units.everEnemy.nonEmpty)) {
+        val hunted = HuntBehavior.run(unit)
+        val searched = ! hunted && SearchBehavior.run(unit)
+
+        return UnitControl.claimedIf(hunted || searched)
+      }
 
       UnitControl.Declined
     }

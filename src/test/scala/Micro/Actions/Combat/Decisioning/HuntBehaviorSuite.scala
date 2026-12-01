@@ -82,9 +82,14 @@ class HuntBehaviorSuite extends AnyFunSuite {
     assert( ! hunt(hasTarget = true, targetVisible = false, targetBeyondSight = false))
   }
 
-  test("a latched duel pins the hull: no memory hunt beside a live duel") {
-    assert( ! hunt(verdictDuel = true))
+  test("a latched duel pins the hull beside a live duel, never a stale one") {
+    // The pin protects a live duel from memory-chasing beside it - with
+    // no target there is no live duel, only a stale latch, so the fresh
+    // trail owns the frame instead of the march mill (1DragWounded
+    // f176-189: 13 blind frames milling while the volley window rotted).
+    assert( ! hunt(hasTarget = true, verdictDuel = true))
     assert( ! hunt(hasTarget = true, targetBeyondPursuit = true, verdictDuel = true))
+    assert(hunt(verdictDuel = true))
   }
 
   test("a dressed line holds instead of hunting through the wait") {

@@ -184,6 +184,11 @@ object HuntBehavior extends Micro.Actions.BehaviorContract {
     targetBeyondSight   : Boolean,
     verdictDuel         : Boolean,
     dressHeld           : Boolean): Boolean =
-    umsMode && ! hasVisibleEnemies && isWarrior && ! isReaver && canMove && ! verdictDuel && ! dressHeld && (
+    // A latched duel pins the hull only beside a live duel: with no
+    // target there is no live duel to protect, only a stale latch, so
+    // the fresh trail owns the frame instead of the march mill
+    // (1DragWounded f176-189: 13 blind frames milling while the volley
+    // window rotted).
+    umsMode && ! hasVisibleEnemies && isWarrior && ! isReaver && canMove && ! (verdictDuel && hasTarget) && ! dressHeld && (
       ! hasTarget || targetBeyondPursuit || ( ! targetVisible && targetBeyondSight))
 }
