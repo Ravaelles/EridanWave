@@ -8,6 +8,7 @@ import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.SuicideMission
 import Utilities.Latch
+import Micro.Actions.Combat.Decisioning.Formation.ZealotsBehindGoonsBehavior
 
 /**
  * Zealot leash (one question: is this blade past its dragoons?): a Zealot

@@ -1,4 +1,5 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Formation
+import Micro.Actions.Combat.Decisioning.Combat
 
 import Micro.Actions.UnitControl
 import Lifecycle.With

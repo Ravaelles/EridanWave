@@ -1,6 +1,6 @@
 package Micro.Actions.Combat.Decisioning
 
-import Micro.Actions.Combat.Decisioning.StaticStandoffBehavior
+import Micro.Actions.Combat.Decisioning.Formation.StaticStandoffBehavior
 import Micro.Actions.Combat.Maneuvering.ArtilleryKeepOff
 import Micro.Actions.UnitControl
 import Micro.Agency.UnitIntentionReason

@@ -2,6 +2,7 @@ package Micro.Actions.Combat.Decisioning
 
 import Mathematics.Points.Pixel
 import org.scalatest.funsuite.AnyFunSuite
+import Micro.Actions.Combat.Decisioning.Formation.StaticStandoff
 
 class StaticStandoffSuite extends AnyFunSuite {
 

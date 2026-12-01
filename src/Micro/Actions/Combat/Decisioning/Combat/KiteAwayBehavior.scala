@@ -10,6 +10,7 @@ import Micro.Agency.{Commander, OrderContinue}
 import Micro.Coordination.Pushing.TrafficPriorities
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+import Micro.Actions.Combat.Decisioning.Formation.StaticStandoff
 
 /**
  * Kite behavior (was CombatEngagement.kiteAway): legs only, no verdicts.

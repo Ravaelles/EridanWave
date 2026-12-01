@@ -9,6 +9,7 @@ import ProxyBwapi.Techs.Tech
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.?
 import Micro.Actions.BehaviorContract
+import Micro.Actions.Combat.Decisioning.Formation.ApproachEnemyFormation
 /** See Commander: role-grouped delegates behind the facade. */
 object CommanderEngage extends BehaviorContract {
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
@@ -35,7 +36,7 @@ object CommanderEngage extends BehaviorContract {
     // wolves, far anchors) never drill.
     if ( ! unit.inRangeToAttack(target) &&
       Tactic.Squads.MarchOrders.assemblyHolding(unit) &&
-      Micro.Actions.Combat.Decisioning.ApproachEnemyFormation.aheadOfPack(unit)) {
+      Micro.Actions.Combat.Decisioning.Formation.ApproachEnemyFormation.aheadOfPack(unit)) {
       ErrorLedger.note(
         "drillLeashAttack.at." + unit.unitClass.toString,
         ErrorLedger.Priority.Low,
