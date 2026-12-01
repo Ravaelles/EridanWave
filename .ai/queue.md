@@ -143,6 +143,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Finisher 2026-12-01 (A/B one-touch 1-2: WIN 596f + zgony f544/f618 przy zealocie 3hp; atak rowny 14-16 strzalow we wszystkich - brakowalo ostatniego strzalu, nie kadencji): weto one-touch zwalnialo faze Shoot w kontakcie nawet gdy strzal konczyl gre. Kernel kitesLoadedOneTouch dostaje foeHp (foeHp<=12 finisherHp = jeden strzal konczy, nie weta), siatka KiteSituation.victimHp z designated target (default MaxValue = bezpieczne weto), bar + snapshot czytaja to samo. Kernel red-check uczciwie (wyciecie klauzuli = fail, przywrocenie = pass), lancuch pin bez zmian werdyktu. Baza 1689 + StarEngine 1938 green, jar w slocie. A/B Wounded x3 w tle (kryterium: 3hp zamienione w kille). Po 5/5 smoke wszystkich map.
 
+- One-touch band 3.7 2026-12-01 (A/B finisher 0-3: f504 plant przy gap ~2.5 i zgon f525 z zealotem 12hp - weto 2.0 przepuscilo plant, goniec doszedl w trakcie; wczesniej Shoot@0.53 przy gap 0.53): weto one-touch czyta gap liczbowo (nearestMeleeTiles <= woundedMeleeTiles 3.7, granica 3.7/3.8 pinowana red-checkiem), nie waski seam 2.0. Kernel + bar + snapshot czytaja to samo. Powyzej 20hp i finisher bez zmian. Baza 1689 + StarEngine 1938 green, jar w slocie. A/B Wounded x3 w tle (kryterium: zero plantow przy gap<=3.7 i hp<=20, wolleje tylko z >3.7 lub finisher). Po 5/5 smoke wszystkich map.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
