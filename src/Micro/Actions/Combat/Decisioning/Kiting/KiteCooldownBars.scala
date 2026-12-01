@@ -31,6 +31,13 @@ object KiteCooldownBars {
     if (f.isDragoon && KiteEngine.pressesLings(dragoon, zergRules, f.cooldownLeft, f.lingClose33))
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
 
+    // Wounded duel (owner order, Drag_v_LingsUpg): a PvZ dragoon down to
+    // sixty hit points kites a melee press inside 3.7 tiles until the gun
+    // is loaded - standing nearly dead donates the hull, and a loaded gun
+    // spends its volley instead of yielding. Sits with the presses above.
+    if (f.isDragoon && KiteEngine.kitesWounded(zergRules, f.totalHealth, f.cooldownLeft, f.meleeClose37))
+      return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
+
     // Mirror press (owner order, Dragoons_v_Zealots): a PvP dragoon
     // with seven-plus frames on the gun and enemy melee inside 3.4
     // tiles always yields - standing lets blades close for free.

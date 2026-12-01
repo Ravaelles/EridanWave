@@ -35,6 +35,7 @@ final case class KiteSituation(
   meleeInContactRadius: Boolean,
   lingClose33: Boolean = false,
   meleeClose34: Boolean = false,
+  meleeClose37: Boolean = false,
   clearWithin2Tiles: Boolean,
   nothingReachesWithBonus: Boolean,
   victimInRange: Boolean,
@@ -236,6 +237,7 @@ object KiteSituation {
     meleeInContactRadius: Boolean,
     lingClose33: Boolean,
     meleeClose34: Boolean,
+    meleeClose37: Boolean,
     clearWithin2Tiles: Boolean,
     nothingReachesWithBonus: Boolean,
     nearestMeleeTiles: Double,
@@ -274,6 +276,9 @@ object KiteSituation {
       meleeClose34 = matchupThreats.exists(t =>
         t.likelyStillThere && t.unitClass.melee &&
           unit.pixelDistanceEdge(t) * Maff.inv32 <= dragoon.pvpPressTiles),
+      meleeClose37 = matchupThreats.exists(t =>
+        t.likelyStillThere && t.unitClass.melee &&
+          unit.pixelDistanceEdge(t) * Maff.inv32 <= KiteEngine.woundedMeleeTiles),
       clearWithin2Tiles = ! unit.matchups.threatsInPixels(64.0).exists(_.likelyStillThere),
       nothingReachesWithBonus = ! matchupThreats.exists(t =>
         t.likelyStillThere && t.canAttackWithBonus(dragoon.rimBonusTiles, unit)),
@@ -372,6 +377,7 @@ object KiteSituation {
       meleeInContactRadius = contact.meleeInContactRadius,
       lingClose33 = contact.lingClose33,
       meleeClose34 = contact.meleeClose34,
+      meleeClose37 = contact.meleeClose37,
       clearWithin2Tiles = contact.clearWithin2Tiles,
       nothingReachesWithBonus = contact.nothingReachesWithBonus,
       victimInRange = victim.victimInRange,

@@ -45,4 +45,20 @@ object EngageAdvance {
    */
   def shouldHoldOnArrival(hasLiveContact: Boolean, movedRecently: Boolean): Boolean =
     ! hasLiveContact && movedRecently
+
+  /**
+   * Visible chase (pure modes for the suite): on UMS a targetless
+   * warrior with a visible enemy walks the nearest one down instead of
+   * marching at the squad goal or roaming ghosts - the duel declined,
+   * the dress does not own the frame. Ladder columns ride the march;
+   * retreating hulls keep theirs.
+   */
+  def shouldChaseVisible(
+    umsMode: Boolean,
+    isWarrior: Boolean,
+    hasTarget: Boolean,
+    hasVisibleEnemy: Boolean,
+    dressEligible: Boolean,
+    retreating: Boolean): Boolean =
+    umsMode && isWarrior && ! hasTarget && hasVisibleEnemy && ! dressEligible && ! retreating
 }

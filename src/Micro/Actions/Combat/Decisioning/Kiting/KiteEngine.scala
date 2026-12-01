@@ -76,6 +76,15 @@ object KiteEngine {
   def pressesLings(profile: DragoonDuel, pvzDuel: Boolean, cooldownLeft: Int, lingClose33: Boolean): Boolean =
     pvzDuel && cooldownLeft >= profile.lingPressCooldownFrames && lingClose33
 
+  /** Wounded duel (owner order, Drag_v_LingsUpg): a PvZ dragoon down to
+   * sixty hit points kites a melee press inside 3.7 tiles until the gun
+   * is loaded - standing nearly dead donates the hull, and a loaded gun
+   * spends its volley instead of yielding ground for free. */
+  val woundedFleeHp: Int = 60
+  val woundedMeleeTiles: Double = 3.7
+  def kitesWounded(pvzDuel: Boolean, totalHp: Int, cooldownLeft: Int, meleeClose37: Boolean): Boolean =
+    pvzDuel && totalHp <= woundedFleeHp && cooldownLeft > 0 && meleeClose37
+
   /** Mirror press (owner order, Dragoons_v_Zealots): a PvP dragoon with
    * seven-plus frames on the gun and enemy melee inside 3.4 tiles
    * always yields - standing lets blades close for free. No health,

@@ -49,4 +49,32 @@ class EngageAdvanceSuite extends AnyFunSuite {
     assert( ! EngageAdvance.shouldHoldOnArrival(hasLiveContact = false, movedRecently = false))
     assert( ! EngageAdvance.shouldHoldOnArrival(hasLiveContact = true, movedRecently = false))
   }
+
+  test("targetless UMS hulls walk the nearest visible enemy down (Drag_v_LingsUpg mill)") {
+    // No pick while a ling stands visible means the march owns feet
+    // that belong to the fight - the pack milled at the terminus and
+    // roamed ghosts instead of engaging. Ladder columns ride the
+    // march; the dress, the duel and retreats keep theirs.
+    assert(EngageAdvance.shouldChaseVisible(
+      umsMode = true, isWarrior = true, hasTarget = false,
+      hasVisibleEnemy = true, dressEligible = false, retreating = false))
+    assert( ! EngageAdvance.shouldChaseVisible(
+      umsMode = true, isWarrior = true, hasTarget = true,
+      hasVisibleEnemy = true, dressEligible = false, retreating = false))
+    assert( ! EngageAdvance.shouldChaseVisible(
+      umsMode = false, isWarrior = true, hasTarget = false,
+      hasVisibleEnemy = true, dressEligible = false, retreating = false))
+    assert( ! EngageAdvance.shouldChaseVisible(
+      umsMode = true, isWarrior = false, hasTarget = false,
+      hasVisibleEnemy = true, dressEligible = false, retreating = false))
+    assert( ! EngageAdvance.shouldChaseVisible(
+      umsMode = true, isWarrior = true, hasTarget = false,
+      hasVisibleEnemy = false, dressEligible = false, retreating = false))
+    assert( ! EngageAdvance.shouldChaseVisible(
+      umsMode = true, isWarrior = true, hasTarget = false,
+      hasVisibleEnemy = true, dressEligible = true, retreating = false))
+    assert( ! EngageAdvance.shouldChaseVisible(
+      umsMode = true, isWarrior = true, hasTarget = false,
+      hasVisibleEnemy = true, dressEligible = false, retreating = true))
+  }
 }

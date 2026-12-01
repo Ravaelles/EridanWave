@@ -188,8 +188,26 @@ private[Decisioning] object EngagePipeline {
               UnitControl.Claimed
           }
         } else {
-          combat.maneuvers.move()
-          UnitControl.Claimed
+          // Visible chase (owner order, UMS maps): targetless with a
+          // visible enemy, walk the nearest one down instead of marching
+          // at the squad goal - the duel declined, the dress does not
+          // own the frame.
+          Maff.minBy(unit.matchups.enemies.view.filter(e =>
+            e.alive && e.visible && e.unitClass.isWarrior))(_.pixelDistanceEdge(unit)) match {
+            case Some(victim) if EngageAdvance.shouldChaseVisible(
+              umsMode = With.umsMode,
+              isWarrior = unit.unitClass.isWarrior,
+              hasTarget = unit.agent.toAttack.isDefined,
+              hasVisibleEnemy = true,
+              dressEligible = ApproachEnemyFormation.eligible(unit, combat),
+              retreating = combat.shouldRetreat) =>
+              unit.agent.act("ChaseVisible")
+              Commander.attackMove(unit, victim.pixel)
+              UnitControl.Claimed
+            case _ =>
+              combat.maneuvers.move()
+              UnitControl.Claimed
+          }
         }
       } else UnitControl.Declined
     }
