@@ -121,7 +121,13 @@ private[Decisioning] object EngagePipeline {
         VolleyDiscipline.shouldVolley(retreating = false, unit.cooldownLeft, combat.designatedInRange)
       val meleeStatic = unit.unitClass.melee && ! combat.shouldRetreat && Maff.minBy(unit.matchups.targetsInRange)(
         _.pixelDistanceEdge(unit)).exists(_.unitClass.isBuilding)
-      if ( ! advance && ! preyDrive(unit) && ! aimingVolley && ! meleeStatic) {
+      // Close-vetoed advance (owner order, Dragoons_v_Zealots): the duel
+      // wants to close but the squad state vetoes Close (still forming) -
+      // the march owns the approach instead of standing the duel down,
+      // or nobody ever closes and the frame rots on a stale order
+      // (pred=Move with an unclaimed dispatch, Move>- in the shadow).
+      val duelCannotClose = advance && ! Tactic.Squads.Decisions.SquadState.allows(unit, EngagePipeline.CloseDuelStage.name)
+      if ((! advance || duelCannotClose) && ! preyDrive(unit) && ! aimingVolley && ! meleeStatic) {
         // Outlier rally first: a hull fighting alone ahead of a clean
         // pack walks home to the live centroid whatever the march voted
         // - same feet as the terminal below, so the gait never splits
