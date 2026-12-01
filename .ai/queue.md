@@ -139,6 +139,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Cruise-net split 2026-12-01 (sonda FleeDbg na zywym kodzie: prosto/slide 7 zmian/gre, scan i mouth=0 odpalen; fail=8/2/1 - prosta padala na horyzoncie, nie w siatce): bramka prostej wrocila na 1..4 (runwayCruiseTiles, suita pinuje sciane na 8: prosta trzyma, scan pada), wybor (slide/scan) dalej na 10; mouth+scan zostaja jako bezplatna siatka (ladder). Sonda TEMP w pelni wycofana (kod + probe.txt). Baza 1687 + StarEngine 1936 green, jar w slocie. A/B Wounded x3 w tle (kryterium: wiecej prostych, przezycie >400f, zealot <20hp). Po 5/5 smoke wszystkich map.
 
+- One-touch load 2026-12-01 (sonda gapowa FleeDbg na zywym kodzie: Shoot@0.53 planted przy gap 0.53 i 18hp->4hp w jednym swingu; falszywy trop wczesnych plantow obalony - planty padaja przy cd 0-3): hull jedna rane od smierci (<=20hp) nie bierze fazy Shoot w kontakcie (weto one-touch w FightSnapshot.loadedShot: jedno vintage ze sight, ten sam kernel co bar) - faza Kite (bar one-touch w KiteCooldownBars) przejmuje ramke. Powyzej one-touch spend-first stoi. Kernel red-first (EngineSuite), lancuch pin (DecisionSuite; duel-close i tak dawal Kite - czerwony byl kernel), pilot-mirror pominioty swiadomie (piloci nie modeluja kolejnosci faz, tylko nogi - UMS sedzia). Sonda TEMP w pelni wycofana. Baza 1689 + StarEngine 1938 green (licznik silnika dryfuje +1/+2 miedzy runami bez nowych testow - quirk harnessu, 0 faili), jar w slocie. A/B Wounded x3 w tle (kryterium: zero plantow w kontakcie przy <=20hp, przezycie, kill). Po 5/5 smoke wszystkich map.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
