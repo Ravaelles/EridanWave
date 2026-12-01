@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat.Kernels
 
 /**
  * Pure idle-attack decision (no game access): a combat unit that has not

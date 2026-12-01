@@ -5,6 +5,7 @@ import Micro.Agency.Commander
 import ProxyBwapi.Races.Terran
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Micro.Actions.Combat.Decisioning.Combat.Combat
+import Micro.Actions.Combat.Decisioning.Combat.Kernels.TankHug
 
 /**
  * Siege-hug behavior: a cooling ground warrior walks onto the nearest

@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat.Kernels
 
 /**
  * Always-attack victims in range (no game access) - a pre-`Target` doctrine pick

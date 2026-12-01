@@ -5,6 +5,7 @@ import Mathematics.Maff
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.SuicideMission
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{NearestShot}
+import Micro.Actions.Combat.Decisioning.Combat.Kernels.SuicideEngage
 
 /**
  * Suicide-attack behavior: a suicide unit idle past ten seconds without

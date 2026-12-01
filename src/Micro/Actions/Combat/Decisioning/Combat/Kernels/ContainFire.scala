@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat.Kernels
 
 /**
  * Pure contain-fire decision (no game access): while containing, a ready

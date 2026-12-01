@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Decisioning
 
-import Micro.Actions.Combat.Decisioning.CrucialAirSnipe._
+import Micro.Actions.Combat.Decisioning.Combat.Kernels.CrucialAirSnipe
+import Micro.Actions.Combat.Decisioning.Combat.Kernels.CrucialAirSnipe._
 import org.scalatest.funsuite.AnyFunSuite
 
 class CrucialAirSnipeSuite extends AnyFunSuite {

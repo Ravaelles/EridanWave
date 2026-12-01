@@ -1,8 +1,8 @@
 package Micro.Actions.Combat.Decisioning.Combat.Shared
 
 import Mathematics.Maff
-import Micro.Actions.Combat.Decisioning.CrucialAirSnipe
-import Micro.Actions.Combat.Decisioning.CrucialAirSnipe._
+import Micro.Actions.Combat.Decisioning.Combat.Kernels.CrucialAirSnipe
+import Micro.Actions.Combat.Decisioning.Combat.Kernels.CrucialAirSnipe._
 import Micro.Agency.Commander
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}

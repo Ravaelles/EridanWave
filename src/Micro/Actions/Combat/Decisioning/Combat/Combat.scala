@@ -5,7 +5,7 @@ import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.Action
 import Micro.Actions.UnitControl
-import Micro.Actions.Combat.Decisioning.Techniques._
+import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
 import Micro.Actions.Combat.Decisioning.{AbuseBehavior, AimBehavior, ApproachEnemyFormation, BehaviorStage, DarkTemplarHuntBehavior, DragoonCarrierBehavior, DragoonMineDefuseBehavior, DragoonStandBehavior, HandleEnemyCombatBuildings, HuntBehavior, PotshotBehavior, SearchBehavior, SuperkiteBehavior}
 import Micro.Actions.Combat.Maneuvering.AvoidDarkTemplar
 import Micro.Actions.Combat.Maneuvering.AvoidLurkers

@@ -9,7 +9,7 @@ import Information.Battles.ArmyStrength
 import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Formation.{FormationHold, OverwhelminglyStronger}
-import Micro.Actions.Combat.Decisioning.Techniques._
+import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
 import Micro.Actions.Combat.Decisioning.{ApproachEnemyFormation, ClusterRejoinBehavior, CoolingSlideBehavior, HuntBehavior, IdleEngageBehavior, KiteAwayBehavior, PreyDrive, PushBehavior, ScavengeBehavior, SuicideEngageBehavior, TankHoldBehavior, TankHugBehavior, ZealotLeashBehavior}
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Actions.UnitControl

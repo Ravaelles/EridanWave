@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat.Kernels
 
 /**
  * Pure suicide-attack decision (no game access): a suicide unit that has

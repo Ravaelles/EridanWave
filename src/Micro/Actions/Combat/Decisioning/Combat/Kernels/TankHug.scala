@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat.Kernels
 
 /**
  * Pure siege-hug decision (no game access): a ground warrior with a hot

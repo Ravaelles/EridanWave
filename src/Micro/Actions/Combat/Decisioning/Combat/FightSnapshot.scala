@@ -8,8 +8,8 @@ import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline}
 import Micro.Actions.Combat.Decisioning.HuntBehavior
 import Micro.Actions.Combat.Decisioning.Formation.FormationHold
 import Micro.Actions.Combat.Decisioning.Kiting.{KiteDecision, KiteProfiles, KiteSituation, StandDown}
-import Micro.Actions.Combat.Decisioning.Techniques
-import Micro.Actions.Combat.Decisioning.Techniques._
+import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques
+import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
 
 /**
  * Fight snapshot: flat per-frame reads the phase kernel decides off.

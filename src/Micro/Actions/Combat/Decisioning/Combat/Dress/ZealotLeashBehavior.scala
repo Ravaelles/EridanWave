@@ -10,6 +10,7 @@ import Tactic.Squads.Decisions.SuicideMission
 import Utilities.Latch
 import Micro.Actions.Combat.Decisioning.Formation.ZealotsBehindGoonsBehavior
 import Micro.Actions.Combat.Decisioning.Combat.Combat
+import Micro.Actions.Combat.Decisioning.Combat.Kernels.TankHug
 
 /**
  * Zealot leash (one question: is this blade past its dragoons?): a Zealot
