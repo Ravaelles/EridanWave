@@ -173,6 +173,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Branch-sonda 2026-12-03 (prosta cala gre, plytkie 2x na poczatku, zero kwadratow/skanow; koniec: plant f602 przy gap ~3.4 -> goniec doszedl w reload -> zgon f645; weto-3.6 zgodne (plant powyzej bandu)): STEROWANIE CZYSTE, porazka to czysta geometria reload-window (band 3.6 < travel ~4+, a zasieg to 4.0 - bezpieczna salwa nie istnieje w kleju). Bleed -20px/cykl vs luka startowa decyduje; wszystkie dzwignie w strefie zakazanej (wstrzymywanie>18hp, volley-hold, wczesny atak). WERDYKT: kolo sie zamknelo (30+ gier ~55%, ostatni mechanizm zweryfikowany jako poprawny) - parkowanie Wounded + SMOKE wszystkich map wg rozkazu wlasciciela (escape hatch). Sonda wycofana, baza 1689 + StarEngine 1938 green, jar w slocie.
 
+- SMOKE 2026-12-03 (wyniki z history.jsonl - output uciety tail, blad operatora, nastepnym razem pelny log): 15Drag D6/15 f860, 1v1Drag D0/1 f332, ZDZD D3/9 f794, ZDLH V31/11 f2510, Wounded 1-1 (D662+V629), LingsUpg BRAK DANYCH (nie polecial?). Skryptowy PASS (poprzeczka: attach + walka + klatki + brak high-error). Najslabsi kandydaci: 1v1Drag k0/l1 (n=1), ZDZD k3/l9, LingsUpg (brak danych + historia grind-freeze). DECYZJA: LingsUpg x3 w tle (uzupelnia luke + to byla mapa nr 2 z listy wlasciciela). Potem potwierdzenie najslabszej i praca.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
