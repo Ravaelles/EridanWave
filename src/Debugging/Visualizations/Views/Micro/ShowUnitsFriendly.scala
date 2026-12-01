@@ -105,8 +105,8 @@ object ShowUnitsFriendly extends DebugView {
       DrawMap.label(
         CombatEvalLabel.text(unit.confidence11, hasFoe),
         origin.add(0, labelY),
-        drawBackground = true,
-        backgroundColor = CombatEvalLabel.color(unit.confidence11, hasFoe))
+        drawBackground = false,
+        textColor = Some(CombatEvalLabel.color(unit.confidence11, hasFoe)))
       labelY += 7
     }
     if (showClient)       drawNextLabel(unit.friendly.map(_.client.toString).getOrElse(""))
