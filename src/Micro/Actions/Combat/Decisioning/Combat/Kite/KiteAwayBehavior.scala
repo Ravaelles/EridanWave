@@ -12,6 +12,7 @@ import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Micro.Actions.Combat.Decisioning.Formation.StaticStandoff
 import Micro.Actions.Combat.Decisioning.Combat.Combat
+import Micro.Actions.Combat.Decisioning.Combat.Shared.VolleyDiscipline
 
 /**
  * Kite behavior (was CombatEngagement.kiteAway): legs only, no verdicts.
@@ -116,9 +117,24 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
   }
 
   private def plantVolley(unit: FriendlyUnitInfo): Unit = {
-    unit.agent.act("KiteHold")
-    unit.agent.decision.set(unit.pixel)
-    Commander.hold(unit)
+    // Local fallback: the designated victim sits out of geometric range,
+    // so the Shoot phase never comes for it - fire the nearest hittable
+    // foe instead of holding a volley the duel already spent (ZDZD
+    // grind). Designated in range holds exactly like before; Shoot owns
+    // that volley.
+    val designated = unit.agent.toAttack.filter(t =>
+      VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))
+    Maff.minBy(unit.matchups.targetsInRange.view.filter(t =>
+      t.likelyStillThere && unit.canAttack(t)))(unit.pixelDistanceEdge(_)) match {
+      case Some(foe) if designated.isEmpty =>
+        unit.agent.act("KiteHold")
+        unit.agent.decision.set(unit.pixel)
+        Commander.attack(unit, foe)
+      case _ =>
+        unit.agent.act("KiteHold")
+        unit.agent.decision.set(unit.pixel)
+        Commander.hold(unit)
+    }
   }
 
   /**
