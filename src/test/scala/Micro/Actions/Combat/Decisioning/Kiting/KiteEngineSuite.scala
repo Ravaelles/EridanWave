@@ -657,4 +657,26 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! KiteEngine.kitesLoadedOneTouch(true, 18, 0, nearestMeleeTiles = 2.5, foeHp = 12))
     assert(KiteEngine.kitesLoadedOneTouch(true, 18, 0, nearestMeleeTiles = 2.5, foeHp = 13))
   }
+
+  test("a straight cruise into a dead end yields to the roomy lateral") {
+    import Mathematics.Points.{Pixel, Tile}
+    // 1DragWounded g3: the wins ran laterals for 800f+ (west edge, mid
+    // map) while g3 died south at (46,94) after 200f straight down a
+    // dead end. Veto the straight when its room runs out below the
+    // corner band while a square lateral still has a full escape; the
+    // slide below takes the roomy ray. Open fields tie and keep the
+    // straight exactly like today.
+    assert(KiteEngine.cornerTiles == 12.0)
+    val me = Pixel(0, 0)
+    val foe = Pixel(0, 20 * 32)
+    // South wall five past the stride point, east/west open: cornered.
+    val southWall: Tile => Boolean = t => t.y > -11
+    assert(KiteEngine.corneredEscape(me, foe, 6 * 32.0, southWall))
+    // Open field: no veto, straight like today.
+    val open: Tile => Boolean = _ => true
+    assert( ! KiteEngine.corneredEscape(me, foe, 6 * 32.0, open))
+    // Pocket everywhere: no veto (both cornered - the scan decides).
+    val box: Tile => Boolean = t => math.abs(t.x) <= 1 && math.abs(t.y) <= 1
+    assert( ! KiteEngine.corneredEscape(me, foe, 6 * 32.0, box))
+  }
 }

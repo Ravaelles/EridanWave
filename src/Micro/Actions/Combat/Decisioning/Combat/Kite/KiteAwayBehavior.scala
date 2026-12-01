@@ -256,9 +256,12 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
         // arrival and turning square for them donates radial distance. A
         // stride into the mouth is no escape either - a point nearer the
         // chaser than we stand walks in, so the search looks elsewhere
-        // instead. Same stride, turned ray, then the ring scan, all on
-        // the far horizon.
-        if (far.walkable && hasRunwayCruise(unit.pixel, far) && KiteEngine.fleesAway(unit.pixel, far, foePx)) far
+        // instead. A straight into a dead end trades the grind for the
+        // corner (g3 died south at (46,94); the wins ran laterals) - the
+        // roomy lateral takes the frame instead. Same stride, turned ray,
+        // then the ring scan, all on the far horizon.
+        if (far.walkable && hasRunwayCruise(unit.pixel, far) && KiteEngine.fleesAway(unit.pixel, far, foePx) &&
+          ! corneredEscape(unit, foePx, dragoon.packBandTiles * 32.0)) far
         else {
           val slide = wallSlide(unit, unit.matchups.targetNearest.get, leashedAway, dragoon.packBandTiles * 32.0)
           if (KiteEngine.fleesAway(unit.pixel, slide, foePx)) slide
@@ -382,6 +385,15 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
    */
   private def hasRunwayCruise(from: Mathematics.Points.Pixel, to: Mathematics.Points.Pixel): Boolean =
     KiteEngine.hasRunway(from, to, _.walkable, KiteEngine.runwayCruiseTiles)
+
+  /**
+   * Corner seam (thin game read over the pure guard): the straight
+   * cruise trades the grind for a dead end when its room runs out
+   * while a square lateral still has a full escape - the slide below
+   * takes the roomy ray instead of the corner.
+   */
+  private def corneredEscape(unit: FriendlyUnitInfo, foePx: Mathematics.Points.Pixel, stridePx: Double): Boolean =
+    KiteEngine.corneredEscape(unit.pixel, foePx, stridePx, _.walkable)
 
   /**
    * Escape scan seam (thin game reads over the pure kernel): the

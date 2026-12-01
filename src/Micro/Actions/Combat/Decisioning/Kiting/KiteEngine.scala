@@ -377,6 +377,61 @@ object KiteEngine {
     cands.reduceOption((a, b) => if (a.pixelDistance(foe) >= b.pixelDistance(foe)) a else b)
   }
 
+  /** Escape room cap, in tiles: open fields tie at the cap so the foe
+   * distance decides exactly like today - the cap only orders rays
+   * that actually run out. */
+  val roomCapTiles: Int = 20
+
+  /**
+   * Escape room (pure geometry over a walkability read): whole tiles
+   * past the flee point that stay walkable along the ray, up to the
+   * cap. Zero when the point itself sits against the wall.
+   */
+  def roomAhead(from: Pixel, to: Pixel, walkable: Tile => Boolean, maxTiles: Int = roomCapTiles): Int = {
+    val dx = to.x - from.x
+    val dy = to.y - from.y
+    val dist = math.hypot(dx, dy)
+    if (dist <= 0) return 0
+
+    val ux = dx / dist
+    val uy = dy / dist
+    (1 to math.max(1, maxTiles)).takeWhile(i => {
+      val along = i * 32.0
+      walkable(Pixel((to.x + ux * along).toInt, (to.y + uy * along).toInt).tile)
+    }).size
+  }
+
+  /** Straight room that still counts as an escape, in tiles: below it
+   * a square lateral with a full escape takes the frame instead. */
+  val cornerTiles: Double = 12.0
+
+  /**
+   * Corner guard (pure geometry over walkability reads): the straight
+   * cruise trades the grind for a dead end when its room runs out
+   * below the corner band while a square lateral still has a full
+   * escape (1DragWounded g3 died south at (46,94); the wins ran
+   * laterals for 800f+). The slide below takes the roomy ray; open
+   * fields tie at the cap and keep the straight exactly like today,
+   * and full pockets stay straight for the scan to decide.
+   */
+  def corneredEscape(from: Pixel, foe: Pixel, stridePx: Double, walkable: Tile => Boolean): Boolean = {
+    val dx = from.x - foe.x
+    val dy = from.y - foe.y
+    val dist = math.hypot(dx, dy)
+    if (dist <= 0) return false
+
+    val ax = dx / dist
+    val ay = dy / dist
+    val straight = Pixel((from.x + ax * stridePx).toInt, (from.y + ay * stridePx).toInt)
+    val left = Pixel((from.x - ay * stridePx).toInt, (from.y + ax * stridePx).toInt)
+    val right = Pixel((from.x + ay * stridePx).toInt, (from.y - ax * stridePx).toInt)
+    val straightRoom = roomAhead(from, straight, walkable)
+    if (straightRoom >= cornerTiles) return false
+
+    val lateralRoom = math.max(roomAhead(from, left, walkable), roomAhead(from, right, walkable))
+    lateralRoom >= cornerTiles
+  }
+
   // Duel ownership.
 
   def duelInReach(hasContact: Boolean, hasHittable: Boolean, seenNear: Boolean): Boolean =
