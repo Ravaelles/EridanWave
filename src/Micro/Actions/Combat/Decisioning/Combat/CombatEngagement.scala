@@ -144,6 +144,14 @@ private[Decisioning] object EngagePipeline {
       // Immobile hulls keep today's hold: the gate is about feet that
       // could walk.
       val movedRecently = ! unit.canMove || unit.pixel != unit.previousPixel(2)
+      // Outgun release (owner order): at +150% local skim the line walks
+      // instead of posing, and with no armed enemy inside fifteen tiles
+      // there is nothing to brace for - the march owns the feet.
+      val (usSkim, foeSkim) = unit.combatForecast
+        .map(battle => (battle.us.skimStrengthTotal, battle.enemy.skimStrengthTotal))
+        .getOrElse((0.0, 0.0))
+      val outgunsBadly = EngageAdvance.outgunsBadly(usSkim, foeSkim)
+      val armedNear = unit.matchups.enemiesCanAttackUs(15.0).nonEmpty
       if ((! advance || duelCannotClose) && ! preyDrive(unit) && ! aimingVolley && ! meleeStatic) {
         // Outlier rally first: a hull fighting alone ahead of a clean
         // pack walks home to the live centroid whatever the march voted
@@ -161,7 +169,7 @@ private[Decisioning] object EngagePipeline {
           val home = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
           // Arrived holds break on live contact (owner order): walk
           // through home instead of stopping three tiles out under fire.
-          if (unit.pixelDistanceCenter(home) > 3 * 32 || ! EngageAdvance.shouldHoldOnArrival(liveContact, movedRecently)) {
+          if (unit.pixelDistanceCenter(home) > 3 * 32 || ! EngageAdvance.shouldHoldOnArrival(liveContact, movedRecently, outgunsBadly, armedNear)) {
             unit.agent.forceTo(home)
             combat.maneuvers.move()
           } else {
@@ -180,7 +188,7 @@ private[Decisioning] object EngagePipeline {
             // Arrived holds break on live contact (owner order): a hull
             // that reached its drill slot keeps marching at the terminus
             // instead of standing on HoldPosition while lings chew it.
-            case _ if EngageAdvance.shouldHoldOnArrival(liveContact, movedRecently) =>
+            case _ if EngageAdvance.shouldHoldOnArrival(liveContact, movedRecently, outgunsBadly, armedNear) =>
               Commander.hold(unit)
               UnitControl.Claimed
             case _ =>

@@ -43,8 +43,18 @@ object EngageAdvance {
    * freezes stale termini and pockets into timeouts instead.
    * Immobile hulls keep today's hold (callers fold canMove in).
    */
-  def shouldHoldOnArrival(hasLiveContact: Boolean, movedRecently: Boolean): Boolean =
-    ! hasLiveContact && movedRecently
+  def shouldHoldOnArrival(hasLiveContact: Boolean, movedRecently: Boolean, outgunsBadly: Boolean, armedNear: Boolean): Boolean =
+    ! hasLiveContact && movedRecently && ! outgunsBadly && armedNear
+
+  /**
+   * Outgun release (pure numbers for the suite): at half as much again
+   * our skim the line walks instead of posing - holding a won fight
+   * donates nothing, and an empty belt needs no brace. No battle read
+   * counts as no odds either way.
+   */
+  val outgunRatio: Double = 1.5
+  def outgunsBadly(usSkim: Double, foeSkim: Double): Boolean =
+    usSkim > 0 && (foeSkim <= 0 || usSkim / foeSkim >= outgunRatio)
 
   /**
    * Visible chase (pure modes for the suite): on UMS a targetless
