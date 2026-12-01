@@ -83,8 +83,8 @@ object KiteEngine {
    * spends its volley instead of yielding ground for free. */
   val woundedFleeHp: Int = 60
   val woundedMeleeTiles: Double = 3.7
-  def kitesWounded(pvzDuel: Boolean, totalHp: Int, cooldownLeft: Int, meleeClose37: Boolean): Boolean =
-    pvzDuel && totalHp <= woundedFleeHp && cooldownLeft > 0 && meleeClose37
+  def kitesWounded(pvzDuel: Boolean, pvpRules: Boolean, totalHp: Int, cooldownLeft: Int, meleeClose37: Boolean): Boolean =
+    (pvzDuel || pvpRules) && totalHp <= woundedFleeHp && cooldownLeft > 0 && meleeClose37
 
   /** Mirror press (owner order, Dragoons_v_Zealots): a PvP dragoon with
    * seven-plus frames on the gun and enemy melee inside 3.4 tiles

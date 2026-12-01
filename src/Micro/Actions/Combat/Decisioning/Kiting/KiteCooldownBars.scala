@@ -35,7 +35,7 @@ object KiteCooldownBars {
     // sixty hit points kites a melee press inside 3.7 tiles until the gun
     // is loaded - standing nearly dead donates the hull, and a loaded gun
     // spends its volley instead of yielding. Sits with the presses above.
-    if (f.isDragoon && KiteEngine.kitesWounded(zergRules, f.totalHealth, f.cooldownLeft, f.meleeClose37))
+    if (f.isDragoon && KiteEngine.kitesWounded(zergRules, pvpRules, f.totalHealth, f.cooldownLeft, f.meleeClose37))
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
 
     // Mirror press (owner order, Dragoons_v_Zealots): a PvP dragoon

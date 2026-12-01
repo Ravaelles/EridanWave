@@ -411,12 +411,21 @@ class KiteEngineSuite extends AnyFunSuite {
   test("wounded dragoons kite melee inside 3.7 tiles until the gun loads") {
     assert(KiteEngine.woundedFleeHp == 60)
     assert(KiteEngine.woundedMeleeTiles == 3.7)
-    assert(KiteEngine.kitesWounded(pvzDuel = true, totalHp = 60, cooldownLeft = 15, meleeClose37 = true))
-    assert(KiteEngine.kitesWounded(pvzDuel = true, totalHp = 20, cooldownLeft = 1, meleeClose37 = true))
-    assert( ! KiteEngine.kitesWounded(pvzDuel = true, totalHp = 60, cooldownLeft = 0, meleeClose37 = true))
-    assert( ! KiteEngine.kitesWounded(pvzDuel = true, totalHp = 61, cooldownLeft = 15, meleeClose37 = true))
-    assert( ! KiteEngine.kitesWounded(pvzDuel = true, totalHp = 60, cooldownLeft = 15, meleeClose37 = false))
-    assert( ! KiteEngine.kitesWounded(pvzDuel = false, totalHp = 60, cooldownLeft = 15, meleeClose37 = true))
+    assert(KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = 60, cooldownLeft = 15, meleeClose37 = true))
+    assert(KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = 20, cooldownLeft = 1, meleeClose37 = true))
+    assert( ! KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = 60, cooldownLeft = 0, meleeClose37 = true))
+    assert( ! KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = 61, cooldownLeft = 15, meleeClose37 = true))
+    assert( ! KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = 60, cooldownLeft = 15, meleeClose37 = false))
+    assert( ! KiteEngine.kitesWounded(pvzDuel = false, pvpRules = false, totalHp = 60, cooldownLeft = 15, meleeClose37 = true))
+  }
+
+  test("wounded mirror duels kite the same way (1DragWounded_v_1Zeal)") {
+    // Same shape as the PvZ wounded duel, mirror seat: a dying dragoon
+    // yields closing blades until loaded instead of trading standing.
+    assert(KiteEngine.kitesWounded(pvzDuel = false, pvpRules = true, totalHp = 60, cooldownLeft = 15, meleeClose37 = true))
+    assert( ! KiteEngine.kitesWounded(pvzDuel = false, pvpRules = true, totalHp = 60, cooldownLeft = 0, meleeClose37 = true))
+    assert( ! KiteEngine.kitesWounded(pvzDuel = false, pvpRules = true, totalHp = 61, cooldownLeft = 15, meleeClose37 = true))
+    assert( ! KiteEngine.kitesWounded(pvzDuel = false, pvpRules = false, totalHp = 60, cooldownLeft = 15, meleeClose37 = true))
   }
 
   test("wounded dragoons yield to pressing hydras, whole or cooling-fresh hulls hold") {

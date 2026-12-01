@@ -859,6 +859,49 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = true))
   }
 
+  test("wounded mirror dragoons kite melee inside 3.7 tiles until the gun loads") {
+    // 1DragWounded_v_1Zeal: same shape as the PvZ wounded duel, mirror
+    // seat - a dying hull yields closing blades until loaded instead of
+    // trading standing. Below the mirror press (cd 5 < 7), so only the
+    // wounded bar can fire here.
+    val mirror = KiteProfiles.DragoonVsDragoons
+    val f = base.copy(
+      raceZerg = false,
+      raceTerran = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = false,
+      cooldownLeft = 5,
+      shieldWound = 70,
+      shieldPoints = 10,
+      maxShields = 80,
+      totalHealth = 60,
+      hitPoints = 50,
+      fullyHealthy = false,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = true,
+      meleeChase = false,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = false,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      nearestMeleeTiles = 3.0,
+      lingClose33 = false,
+      meleeClose34 = false,
+      meleeClose37 = true)
+    assert(KiteDecision.decide(mirror, zealot, f) == Kite(packMeleeNearby = true))
+  }
+
   test("cooling PvP dragoons yield to melee inside 3.4 tiles, fresh and loaded or not") {
     // Dragoons_v_Zealots: a fresh mirror hull with a mid-cooldown gun
     // and blades closing inside the press radius always yields -
