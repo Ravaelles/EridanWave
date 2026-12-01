@@ -80,7 +80,10 @@ object BeDetector extends Action {
    * cannot see (Goon_v_DT closure, mop-up endgames). Flee legs own
    * threatened frames (they ran above); this owns the calm ones, so a
    * threatened eye never scouts and a safe one never sits. Holds inside
-   * two tiles of the post instead of re-issuing every frame.
+   * two tiles of the post instead of re-issuing every frame. Slotless
+   * scout exception (rule 9): no formation slots exist for eyes, so the
+   * post is pack-relative (never a free map point); hysteresis is the
+   * 2-tile hold/step edge, sharp until a game shows post ping-pong.
    */
   private def scoutForward(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Observer(unit)) return false

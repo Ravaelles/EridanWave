@@ -18,6 +18,11 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
  * the foremost Dragoon, not the pack average. Exceptions (own gate
  * below, same order): blades that ARE the army and local overmatch
  * fight; attacking blades keep their duel like on the leash.
+ * Slotless dress exception (rule 9): the hold point is pack-relative
+ * (anchor-minus-tolerance off the foremost Dragoon), never a free map
+ * point; formation slots stay untouched. Hold inside the 2.0 edge,
+ * step back outside it - the edge is sharp until a game shows a
+ * hold/step flap.
  */
 object ZealotsBehindGoonsBehavior extends Micro.Actions.BehaviorContract {
 

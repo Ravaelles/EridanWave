@@ -18,7 +18,11 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * a shared victim between them. Reavers and our own Templars keep
  * their own disciplines and never enter. Baseless maps anchor on our
  * start tile instead of a main that does not exist; the anchor never
- * moves either way. Returns true when it hunts.
+ * moves either way. Returns true when it hunts. Pre-Target override
+ * (rule 19): one fixed-priority victim (the latched blade nearest the
+ * main, via NearestShot.take), assigned in the High-band hunt stage
+ * over Target.choose's pick for the frame; a victim already dueled in
+ * range keeps its duel, Target owns everything else.
  */
 object DarkTemplarHuntBehavior extends PerGame with Micro.Actions.BehaviorContract {
 
