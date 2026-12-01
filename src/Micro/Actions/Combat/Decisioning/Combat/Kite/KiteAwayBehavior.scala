@@ -250,18 +250,20 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
       if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) {
         val foePx = unit.matchups.targetNearest.get.pixel
         val base = unit.pixel.radiansTo(leashedAway)
-        // Escape cruise (owner order, watched game): run 12 tiles
-        // straight or subtly near it - square spins lose the loop. The
-        // straight cruise first, then subtle turns alternating to the
-        // foe-far side; only a fully blocked fan falls through to the
-        // square slide and the ring scan below. Subtle turns stay inside
-        // the continuation cone, so the old order keeps cruising instead
+        // Escape cruise (owner order): run 12 tiles straight or subtly
+        // near it - square spins lose the loop. The straight cruise
+        // first, then subtle turns alternating to the foe-far side;
+        // only a fully blocked fan falls through to the square slide
+        // and the ring scan below. Blocked means no road for 4 tiles
+        // fleeing exactly away (owner rule) - the stride stays 12, the
+        // clearance bar stays 4. Subtle turns stay inside the
+        // continuation cone, so the old order keeps cruising instead
         // of resetting acceleration every frame.
         val square = unit.pixel.radiateRadians(base + KiteEngine.wallSlideRadians, dragoon.packBandTiles * 32.0)
         val squareOther = unit.pixel.radiateRadians(base - KiteEngine.wallSlideRadians, dragoon.packBandTiles * 32.0)
         val preferLeft = square.pixelDistance(foePx) >= squareOther.pixelDistance(foePx)
         KiteEngine.pickEscapeTurn(unit.pixel, base, escapeStridePx, preferLeft, p =>
-          p.walkable && KiteEngine.rayClear(unit.pixel, p, _.walkable))
+          p.walkable && KiteEngine.rayClear(unit.pixel, p, _.walkable, 4.0))
           .map(t => unit.pixel.radiateRadians(base + t, escapeStridePx).walkablePixel)
           .filter(p => KiteEngine.fleesAway(unit.pixel, p, foePx))
           .getOrElse({

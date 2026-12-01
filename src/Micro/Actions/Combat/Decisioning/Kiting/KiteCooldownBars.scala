@@ -38,17 +38,6 @@ object KiteCooldownBars {
     if (f.isDragoon && KiteEngine.kitesWounded(zergRules, pvpRules, f.totalHealth, f.cooldownLeft, f.meleeClose37))
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
 
-    // One-touch load (1DragWounded probe): Shoot@0.53 planted a volley
-    // into swing range and 18hp became 4hp - spending first loses the
-    // duel survival wins. A hull one swing from death kites through the
-    // loaded gun until blades leave the 2-tile band; above one-touch the
-    // spend-first doctrine stands. The finisher spends anyway: a foe one
-    // shot from death dies to the volley it would otherwise veto.
-    // Sits with the wounded bar above.
-    if (f.isDragoon && KiteEngine.kitesLoadedOneTouch(
-      zergRules || pvpRules, f.totalHealth, f.cooldownLeft, f.nearestMeleeTiles, f.victimHp))
-      return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
-
     // Mirror press (owner order, Dragoons_v_Zealots): a PvP dragoon
     // with seven-plus frames on the gun and enemy melee inside 3.4
     // tiles always yields - standing lets blades close for free.

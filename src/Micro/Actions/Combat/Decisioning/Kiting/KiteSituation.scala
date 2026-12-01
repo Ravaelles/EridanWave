@@ -40,13 +40,6 @@ final case class KiteSituation(
   nothingReachesWithBonus: Boolean,
   victimInRange: Boolean,
   /**
-   * Designated victim's remaining health (Int.MaxValue when no victim
-   * is picked): the finisher spends a loaded volley into contact when
-   * one shot ends the duel, even one-touch. Read off the designated
-   * target like preyVictim, never the lobby.
-   */
-  victimHp: Int = Int.MaxValue,
-  /**
    * AlwaysAttack prey on the pick (PvZ row: Scourge): the crucial
    * victim dies first, never kited away from. Read off the designated
    * target, not the lobby - mixed maps field several races.
@@ -298,7 +291,6 @@ object KiteSituation {
     hasHittable: Boolean,
     hasVictim: Boolean,
     victimInRange: Boolean,
-    victimHp: Int,
     preyVictim: Boolean,
     outrangedVictim: Boolean,
     anchorIsBuilding: Boolean,
@@ -314,7 +306,6 @@ object KiteSituation {
       hasVictim = unit.matchups.targetNearest.nonEmpty,
       victimInRange = target.exists(t =>
         unit.inRangeToAttack(t) && VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t))),
-      victimHp = target.map(_.totalHealth).getOrElse(Int.MaxValue),
       preyVictim = target.exists(Zerg.Scourge),
       outrangedVictim = target.exists(t =>
         ! t.unitClass.isBuilding && unit.pixelRangeAgainst(t) < t.pixelRangeAgainst(unit)),
@@ -390,7 +381,6 @@ object KiteSituation {
       clearWithin2Tiles = contact.clearWithin2Tiles,
       nothingReachesWithBonus = contact.nothingReachesWithBonus,
       victimInRange = victim.victimInRange,
-      victimHp = victim.victimHp,
       preyVictim = victim.preyVictim,
       outrangedVictim = victim.outrangedVictim,
       fullyHealthy = health.fullyHealthy,

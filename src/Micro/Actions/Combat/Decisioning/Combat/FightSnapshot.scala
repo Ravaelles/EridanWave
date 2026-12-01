@@ -7,7 +7,7 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline}
 import Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior
 import Micro.Actions.Combat.Decisioning.Formation.FormationHold
-import Micro.Actions.Combat.Decisioning.Kiting.{DuelScope, KiteDecision, KiteEngine, KiteProfiles, KiteSituation, StandDown}
+import Micro.Actions.Combat.Decisioning.Kiting.{KiteDecision, KiteProfiles, KiteSituation, StandDown}
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
 
@@ -53,10 +53,6 @@ object FightSnapshot {
       unit.inRangeToAttack(t) && VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))
     val motionHeld = Tactic.Squads.Decisions.MotionVerdict.held(unit.id, With.frame)
     val target = unit.agent.toAttack
-    // One vintage for the shot and the kite below: the one-touch veto
-    // and the kite verdict read the same sight, never two.
-    val sight = KiteSituation.read(unit, combat, dragoon)
-    val scope = DuelScope.read(sight.raceZerg, sight.raceTerran, sight.foeZergUnits, sight.foeProtossDuelists)
     FightSnapshot(
       canAct = unit.alive,
       dodgeNeeded = combat.techniqueIs(Techniques.Dodge),
@@ -66,17 +62,11 @@ object FightSnapshot {
       loadedShot = VolleyDiscipline.shouldVolley(
         retreating = combat.shouldRetreat,
         unit.cooldownLeft,
-        designatedInRange) &&
-        // One-touch load (1DragWounded probe): Shoot@0.53 spent a volley
-        // into swing range and 18hp became 4hp. A hull one swing from
-        // death never takes the Shoot phase into contact - the Kite
-        // phase below (one-touch bar) owns the frame instead.
-        ! KiteEngine.kitesLoadedOneTouch(
-          scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, sight.nearestMeleeTiles, sight.victimHp),
+        designatedInRange),
       kiteWanted = KiteDecision.decide(
         dragoon,
         KiteProfiles.asZealot(profile),
-        sight) != StandDown,
+        KiteSituation.read(unit, combat, dragoon)) != StandDown,
       dressHolds = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Dress,
       closeCalled = readClose(unit),
       searchWanted = readSearch(unit, target, motionHeld))

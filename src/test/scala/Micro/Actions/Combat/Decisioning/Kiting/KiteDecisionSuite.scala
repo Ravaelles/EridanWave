@@ -902,53 +902,6 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(mirror, zealot, f) == Kite(packMeleeNearby = true))
   }
 
-  test("a one-touch mirror hull kites loaded instead of planting inside the band") {
-    // 1DragWounded probe: Shoot@0.53 spent a volley into swing range and
-    // 18hp became 4hp, and the f504 plant at gap 2-3 still died a cycle
-    // later. Loaded with blades inside 3.7 the hull kites through the
-    // gun - the one-touch bar overrules the plant. Pin: the duel close
-    // would kite here anyway (flee-first), so this locks the verdict,
-    // not the arm; the kernel suite owns the red. A foe one shot from
-    // death releases the bar instead (snapshot takes Shoot).
-    val mirror = KiteProfiles.DragoonVsDragoons
-    val f = base.copy(
-      raceZerg = false,
-      raceTerran = false,
-      foeZergUnits = false,
-      foeProtossDuelists = true,
-      pureProtossLobby = false,
-      cooldownLeft = 0,
-      shieldWound = 70,
-      shieldPoints = 10,
-      maxShields = 80,
-      totalHealth = 15,
-      hitPoints = 5,
-      fullyHealthy = false,
-      hasVictim = true,
-      victimInRange = true,
-      victimHp = 100,
-      nothingReachesWithBonus = true,
-      meleeChase = false,
-      gunsNear = false,
-      hydraClosing = false,
-      hasHittable = true,
-      hasMeleeNearby = true,
-      enemyInMargin = true,
-      meleeNearMargin = true,
-      meleeContactHold = false,
-      meleeWithinRim = true,
-      meleeWithin2Tiles = true,
-      contactCloseKite = true,
-      meleeClose27 = true,
-      meleeVeryClose25 = true,
-      meleeInContactRadius = false,
-      nearestMeleeTiles = 2.5,
-      lingClose33 = false,
-      meleeClose34 = true,
-      meleeClose37 = true)
-    assert(KiteDecision.decide(mirror, zealot, f) == Kite(packMeleeNearby = true))
-  }
-
   test("cooling PvP dragoons yield to melee inside 3.4 tiles, fresh and loaded or not") {
     // Dragoons_v_Zealots: a fresh mirror hull with a mid-cooldown gun
     // and blades closing inside the press radius always yields -
