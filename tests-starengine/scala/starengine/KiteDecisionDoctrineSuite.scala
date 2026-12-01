@@ -176,13 +176,15 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
 
   private case class Outcome(dealt: Double, maxDriftPx: Double, holds: Int, yields: Int, frames: Int, alive: Boolean, first: Option[String])
 
-  private def grind(oursP: Body => Pilot, cooldown: Int, lings: Int = 2, wound: Int = 0, lingDistTiles: Double = 3.0): Outcome = {
+  private def grind(oursP: Body => Pilot, cooldown: Int, lings: Int = 2, wound: Int = 0, lingDistTiles: Double = 3.0, hydra: Boolean = true, packZealots: Int = 0, packDistTiles: Double = 3.0): Outcome = {
     val dragoon = new Body(Protoss.Dragoon, 600.0, 900.0, Protoss.Dragoon.maxTotalHealth - wound)
     dragoon.cooldownLeft = cooldown
-    val hydra = new Body(Zerg.Hydralisk, 600.0, 900.0 - 3.5 * 32.0, Zerg.Hydralisk.maxTotalHealth)
+    val heavies = if (hydra) Seq(new Body(Zerg.Hydralisk, 600.0, 900.0 - 3.5 * 32.0, Zerg.Hydralisk.maxTotalHealth)) else Seq.empty
     val pack = (0 until lings).map(i =>
       new Body(Zerg.Zergling, 600.0 + (i - (lings - 1) / 2.0) * 40.0, 900.0 - lingDistTiles * 32.0, Zerg.Zergling.maxTotalHealth))
-    val foes = Seq(hydra) ++ pack
+    val blades = (0 until packZealots).map(i =>
+      new Body(Protoss.Zealot, 600.0 + (i - (packZealots - 1) / 2.0) * 40.0, 900.0 - packDistTiles * 32.0, Protoss.Zealot.maxTotalHealth))
+    val foes = heavies ++ pack ++ blades
     val pilot = oursP(dragoon)
     val world = new World(Seq(dragoon), foes, (Seq(dragoon).map(o => o -> pilot) ++ foes.map(f => f -> new Pilots.ZombieAttack(w => w.ours, (600.0, 1400.0)))).toMap, Seq.empty)
     val total = foes.map(_.hp).sum
@@ -213,6 +215,18 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
     println(s"DIAG verdict dealt=${rim.dealt.toInt} drift=${rim.maxDriftPx.toInt}px holds=${rim.holds} yields=${rim.yields} frames=${rim.frames} alive=${rim.alive} first=${rim.first}")
     assert(rim.holds > 0, "the verdict never owned a frame - the press walked the hull out of its own reach")
     assert(rim.first.contains("HoldGround"), "the opening frame must hold the firing position, not yield it")
+  }
+
+  test("a mirror press kites a cooling dragoon from frame zero") {
+    // Dragoons_v_Zealots: blades at 3.0 with a mid-cooldown gun press
+    // the verdict open - standing lets blades close for free. Pre-fix
+    // this stood down on fresh shields; the 3.4 press owns it now.
+    // Profile stays the shared duel (identical values by construction);
+    // the duel flags make it a mirror.
+    val press = grind(_ => new VerdictPilot, cooldown = 7, lings = 0, wound = 0, hydra = false, packZealots = 2, packDistTiles = 3.0)
+    println(s"DIAG mirror dealt=${press.dealt.toInt} drift=${press.maxDriftPx.toInt}px holds=${press.holds} yields=${press.yields} frames=${press.frames} alive=${press.alive} first=${press.first}")
+    assert(press.first.contains("Kite"), "a cooling dragoon pressed by blades at 3.0 must yield from frame zero")
+    assert(press.yields > 0, "the press must own frames, not just the opening one")
   }
 
   test("the verdict out-damages always-kite on the same press") {
