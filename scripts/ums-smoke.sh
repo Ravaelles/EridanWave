@@ -28,7 +28,7 @@ MAPS=(
   "1DragWounded_v_1Zeal.scm"
   "Drag_v_LingsUpg.scm"
   "1Drag_v_1Drag.scm"
-  "ZealDrag_v_ZealDrag"
+  "ZealDrag_v_ZealDrag.scm"
   "ZealDrag_v_LingsHydra.scm"
 )
 
