@@ -149,6 +149,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Corner-guard A/B 2-1 2026-12-01 (winy 1223f/1025f po 15 strzalow, zealot 2hp/8hp - finisher domyka; zgon g2 f563 BEZ smierci 0/0: match-over DEFEAT przy obu zywych + starvation 260f (winy maja 444-544f - nie wyroznik), bledy tylko low-outrankedBid jak w winach: werdykt anomalia triggera misji, nie mechanizm (slad zachodni jak w winie, zadnych zgonow). Bilans 6 ostatnich: 4-2. Bar wlasciciela 5/5: batch x5 w tle; po 5/5 smoke wszystkich map, potem najslabsza.
 
+- Revert wstrzymywania 2026-12-01 (wlasciciel: nie-strzelanie nie do obrony, wrocic spend-first; steering zostaje na regule 4 kafelkow): usuniete weto one-touch + band 3.7 + finisher + weto snapshot + victimHp (caly stos strzelania, kernel + bary + siatka + 2 testy), steering nietkniete (prosta 12, subtelne +-15/30, slide, skan; prosta wazna gdy 4-ray clear, nie 12). Baza 1688 + StarEngine 1937 green (silnik wlasciwy 249; wczesniejsze 193x to byly sumy baza+silnik - sprostowane), jar w slocie. A/B Wounded x3 w tle (kryterium: wolleje jak w oryginale + gladkie proste bez krecenia). Po 5/5 smoke wszystkich map.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
