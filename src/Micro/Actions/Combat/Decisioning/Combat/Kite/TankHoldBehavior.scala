@@ -1,10 +1,11 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat.Kite
 
 import Mathematics.Maff
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Micro.Actions.Combat.Decisioning.Combat.Combat
+import Micro.Actions.Combat.Decisioning.TankHold
 
 /**
  * Tank hold (thin seam over its kernel): a ranged ground warrior whose

@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat.Dress
 
 import Micro.Actions.Combat.Maneuvering.Retreat
 import Micro.Agency.Commander

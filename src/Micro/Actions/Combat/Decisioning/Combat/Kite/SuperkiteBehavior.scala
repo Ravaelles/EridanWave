@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat.Kite
 
 import Debugging.Visualizations.Forces
 import Lifecycle.With

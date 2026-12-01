@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat.Kite
 
 import Debugging.Probe
 import Lifecycle.{PerGame, With}

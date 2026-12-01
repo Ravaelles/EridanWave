@@ -1,7 +1,7 @@
 package Micro.Agency
 
 import org.scalatest.funsuite.AnyFunSuite
-import Micro.Actions.Combat.Decisioning.ApproachEnemyFormation
+import Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation
 
 class OrderIssuerSuite extends AnyFunSuite {
 
