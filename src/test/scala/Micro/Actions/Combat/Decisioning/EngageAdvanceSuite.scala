@@ -31,4 +31,12 @@ class EngageAdvanceSuite extends AnyFunSuite {
     assert( ! EngageAdvance.outlierRallyStandsDown(MotionVerdict.Dress))
     assert( ! EngageAdvance.outlierRallyStandsDown(MotionVerdict.Advance))
   }
+
+  test("arrived holds break on live contact (Drag_v_LingsUpg f12/f29 HoldPosition with AttackUnit f15+)") {
+    // A hull that reached its drill terminus or its rally home holds
+    // only pre-contact - standing on HoldPosition while lings chew it
+    // donates the hull. Under live fire the feet keep moving instead.
+    assert(EngageAdvance.shouldHoldOnArrival(hasLiveContact = false))
+    assert( ! EngageAdvance.shouldHoldOnArrival(hasLiveContact = true))
+  }
 }

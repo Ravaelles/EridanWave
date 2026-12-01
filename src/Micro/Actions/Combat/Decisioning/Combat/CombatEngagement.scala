@@ -133,6 +133,12 @@ private[Decisioning] object EngagePipeline {
       // or nobody ever closes and the frame rots on a stale order
       // (pred=Move with an unclaimed dispatch, Move>- in the shadow).
       val duelCannotClose = advance && ! Tactic.Squads.Decisions.SquadState.allows(unit, EngagePipeline.CloseDuelStage.name)
+      // Live contact (visible mobile warriors): arrived holds break on
+      // it - standing on HoldPosition while lings chew the hull donates
+      // it (DEATHWATCH f12/f29 holds with AttackUnit f15+). Statics and
+      // ghosts keep today's holds; the duel takes over on release.
+      val liveContact = unit.matchups.targetsInRange.exists(t => t.visible && ! t.unitClass.isStaticDefense) ||
+        unit.matchups.threatsInRange.exists(t => t.visible && ! t.unitClass.isStaticDefense)
       if ((! advance || duelCannotClose) && ! preyDrive(unit) && ! aimingVolley && ! meleeStatic) {
         // Outlier rally first: a hull fighting alone ahead of a clean
         // pack walks home to the live centroid whatever the march voted
@@ -148,7 +154,9 @@ private[Decisioning] object EngagePipeline {
           ! EngageAdvance.outlierRallyStandsDown(MotionVerdict.held(unit.id, With.frame))) {
           unit.agent.act("RallyingToPack")
           val home = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
-          if (unit.pixelDistanceCenter(home) > 3 * 32) {
+          // Arrived holds break on live contact (owner order): walk
+          // through home instead of stopping three tiles out under fire.
+          if (unit.pixelDistanceCenter(home) > 3 * 32 || ! EngageAdvance.shouldHoldOnArrival(liveContact)) {
             unit.agent.forceTo(home)
             combat.maneuvers.move()
           } else {
@@ -164,8 +172,14 @@ private[Decisioning] object EngagePipeline {
               unit.agent.forceTo(goal)
               combat.maneuvers.move()
               UnitControl.Claimed
-            case _ =>
+            // Arrived holds break on live contact (owner order): a hull
+            // that reached its drill slot keeps marching at the terminus
+            // instead of standing on HoldPosition while lings chew it.
+            case _ if EngageAdvance.shouldHoldOnArrival(liveContact) =>
               Commander.hold(unit)
+              UnitControl.Claimed
+            case _ =>
+              combat.maneuvers.move()
               UnitControl.Claimed
           }
         } else {

@@ -30,4 +30,16 @@ object EngageAdvance {
    */
   def outlierRallyStandsDown(held: MotionVerdict.Mode): Boolean =
     held == MotionVerdict.Withdraw
+
+  /**
+   * Arrived holds break on live contact (pure mode, no game access):
+   * a hull that reached its drill terminus or its rally home holds
+   * only pre-contact - standing on HoldPosition while lings chew it
+   * donates the hull (Drag_v_LingsUpg DEATHWATCH: holds at f12/f29 with
+   * AttackUnit orders from f15). Under live fire the feet keep moving
+   * (march at the terminus, walk through home); the duel takes over
+   * once the squad releases the drill.
+   */
+  def shouldHoldOnArrival(hasLiveContact: Boolean): Boolean =
+    ! hasLiveContact
 }
