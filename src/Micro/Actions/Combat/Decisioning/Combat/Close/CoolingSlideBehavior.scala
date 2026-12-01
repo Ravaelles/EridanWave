@@ -6,6 +6,8 @@ import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
 import Micro.Agency.Commander
 import Micro.Heuristics.Potential
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline, AttackIfReadyBehavior}
+import Micro.Actions.Combat.Decisioning.Combat.Combat
 
 /**
  * Cooling slide (was the fallback branch of CombatEngagement.engage):

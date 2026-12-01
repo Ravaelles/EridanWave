@@ -2,6 +2,7 @@ package Micro.Actions.Combat.Decisioning
 
 import Lifecycle.With
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{NearestShot}
 
 /**
  * Idle-attack behavior: a combat unit sitting on a hittable enemy with

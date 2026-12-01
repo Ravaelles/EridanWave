@@ -4,6 +4,7 @@ import Mathematics.Maff
 import Micro.Actions.BehaviorContract
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{NearestShot}
 
 /**
  * Dragoon mine-defuse behavior: a detected Spider Mine inside ten tiles

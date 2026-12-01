@@ -1,4 +1,6 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat.Shared
+
+import Micro.Actions.Combat.Decisioning.Combat.Combat
 
 import Lifecycle.With
 import Mathematics.Maff

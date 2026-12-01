@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat
 
 /**
  * One order per duel frame (owner order: Kite / Fight / Engage / Move /

@@ -7,6 +7,8 @@ import Micro.Agency.UnitIntentionReason
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.DispatchBand
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{ScoutStaticKeepOff}
+import Micro.Actions.Combat.Decisioning.Combat.Combat
 
 /**
  * Enemy combat buildings, one home: everything a unit does about a

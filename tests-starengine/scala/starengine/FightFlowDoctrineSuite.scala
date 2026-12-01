@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.{FightFlow, FightPhase, FightPhaseKernel, FightSnapshot}
+import Micro.Actions.Combat.Decisioning.Combat.{FightFlow, FightPhase, FightPhaseKernel, FightSnapshot}
 import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import org.scalatest.funsuite.AnyFunSuite

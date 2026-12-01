@@ -1,10 +1,10 @@
 package Micro.Actions.Combat.Decisioning.Kiting
 
-import Micro.Actions.Combat.Decisioning.VolleyDiscipline
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Lifecycle.{Enemy, With}
 import Mathematics.Maff
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline}
 
 /**
  * Kite verdict (owner order, rule 11): one place that answers whether

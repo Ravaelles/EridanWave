@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.CombatSituation
+import Micro.Actions.Combat.Decisioning.Combat.Shared.CombatSituation
 import Micro.Targeting.WorkerSpread
 import ProxyBwapi.Races.{Protoss, Terran}
 import org.scalatest.funsuite.AnyFunSuite

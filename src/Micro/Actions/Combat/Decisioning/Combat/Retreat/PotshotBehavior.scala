@@ -8,6 +8,7 @@ import Micro.Targeting.FiltersSituational.TargetFilterPotshot
 import Micro.Targeting.{SquadConsensus, Target}
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{CombatSituation}
 
 /**
  * Potshot behavior (was CombatEngagement.potshot): opportunistic fire at

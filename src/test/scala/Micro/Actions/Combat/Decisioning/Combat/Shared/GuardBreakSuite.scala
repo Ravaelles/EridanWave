@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Decisioning
 
 import org.scalatest.funsuite.AnyFunSuite
+import Micro.Actions.Combat.Decisioning.Combat.Shared.GuardBreak
 
 /**
  * Stale-guard break (owner order, Dragoons_v_Zealots): an unclaimed

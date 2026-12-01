@@ -6,6 +6,7 @@ import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
 import Micro.Targeting.DarkTemplarHunt
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{NearestShot}
 
 /**
  * Main-base Templar hunt: the army walks down a detected enemy Dark

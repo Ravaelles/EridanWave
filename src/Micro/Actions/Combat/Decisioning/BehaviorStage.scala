@@ -6,6 +6,7 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.{DispatchBand, Latch}
 
 import scala.collection.mutable
+import Micro.Actions.Combat.Decisioning.Combat.Combat
 
 /**
  * Dispatched behavior contract (no game beyond the unit): one abstract

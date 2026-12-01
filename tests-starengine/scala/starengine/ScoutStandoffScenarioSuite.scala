@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.ScoutStaticKeepOff
+import Micro.Actions.Combat.Decisioning.Combat.Shared.ScoutStaticKeepOff
 import ProxyBwapi.Races.{Protoss, Terran}
 import org.scalatest.funsuite.AnyFunSuite
 

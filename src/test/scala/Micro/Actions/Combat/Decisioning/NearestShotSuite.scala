@@ -5,6 +5,7 @@ import ProxyBwapi.UnitInfo.UnitInfo
 import bwapi.UnitType
 import org.scalatest.funsuite.AnyFunSuite
 import testkit.TestKit
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{NearestShot}
 
 class NearestShotSuite extends AnyFunSuite {
 

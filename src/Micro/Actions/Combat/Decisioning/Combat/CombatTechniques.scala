@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat
 
 import Lifecycle.With
 import Macro.Facts.MacroFacts
@@ -6,6 +6,7 @@ import Mathematics.Maff
 import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Techniques._
 import Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat
+import Micro.Actions.Combat.Decisioning.{ReengageLatch, StormStand, TankHug}
 import Tactic.Squads.Decisions.ClusterPosture
 import Micro.Actions.Combat.Maneuvering.DOdge
 import Micro.Actions.Combat.Spells.Protoss.PsionicStorm

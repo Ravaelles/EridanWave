@@ -2,6 +2,7 @@ package Micro.Actions.Combat.Decisioning
 
 import Tactic.Squads.Decisions.MotionVerdict
 import org.scalatest.funsuite.AnyFunSuite
+import Micro.Actions.Combat.Decisioning.Combat.EngageAdvance
 
 class EngageAdvanceSuite extends AnyFunSuite {
 

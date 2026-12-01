@@ -3,13 +3,13 @@ package Micro.Actions.Protoss.DarkTemplar
 import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Points.Pixel
-import Micro.Actions.Combat.Decisioning.NearestShot
 import Micro.Actions.{Action, UnitControl}
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.Latch
 import Utilities.?
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{NearestShot}
 
 /**
  * Dark Templar raid (surrounding preemptor, BeDarkTemplar untouched):

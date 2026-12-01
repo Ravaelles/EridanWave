@@ -1,6 +1,6 @@
 package Micro.Actions.Combat.Decisioning.Kiting
 
-import Micro.Actions.Combat.Decisioning.VolleyDiscipline
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline}
 
 /**
  * Posture holds (owner order): what a hull that stays put does instead

@@ -1,10 +1,10 @@
 package Micro.Actions.Combat.Decisioning.Kiting
 
-import Micro.Actions.Combat.Decisioning.VolleyDiscipline
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Lifecycle.{Enemy, With}
 import Mathematics.Maff
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline}
 
 /**
  * Kite situation: everything the verdict reads, as plain values. The
@@ -333,7 +333,7 @@ object KiteSituation {
   }
 
   /** Thin game seam: reads live objects into plain values, decides nothing. */
-  def read(unit: FriendlyUnitInfo, combat: Micro.Actions.Combat.Decisioning.Combat, dragoon: DragoonDuel): KiteSituation = {
+  def read(unit: FriendlyUnitInfo, combat: Micro.Actions.Combat.Decisioning.Combat.Combat, dragoon: DragoonDuel): KiteSituation = {
     val profile = KiteProfiles.forUnit(unit)
     val matchupThreats = unit.matchups.threats
     val zealot = KiteProfiles.asZealot(profile)

@@ -1,9 +1,15 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat
 
 import Lifecycle.With
 import Mathematics.Maff
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline}
+import Micro.Actions.Combat.Decisioning.HuntBehavior
+import Micro.Actions.Combat.Decisioning.Formation.FormationHold
+import Micro.Actions.Combat.Decisioning.Kiting.{KiteDecision, KiteProfiles, KiteSituation, StandDown}
+import Micro.Actions.Combat.Decisioning.Techniques
+import Micro.Actions.Combat.Decisioning.Techniques._
 
 /**
  * Fight snapshot: flat per-frame reads the phase kernel decides off.
@@ -41,8 +47,8 @@ object FightSnapshot {
    * queued.
    */
   def read(unit: FriendlyUnitInfo, combat: Combat): FightSnapshot = {
-    val profile = Kiting.KiteProfiles.forUnit(unit)
-    val dragoon = Kiting.KiteProfiles.asDragoon(profile)
+    val profile = KiteProfiles.forUnit(unit)
+    val dragoon = KiteProfiles.asDragoon(profile)
     val designatedInRange = combat.target.exists(t =>
       unit.inRangeToAttack(t) && VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))
     val motionHeld = Tactic.Squads.Decisions.MotionVerdict.held(unit.id, With.frame)
@@ -57,10 +63,10 @@ object FightSnapshot {
         retreating = combat.shouldRetreat,
         unit.cooldownLeft,
         designatedInRange),
-      kiteWanted = Kiting.KiteDecision.decide(
+      kiteWanted = KiteDecision.decide(
         dragoon,
-        Kiting.KiteProfiles.asZealot(profile),
-        Kiting.KiteSituation.read(unit, combat, dragoon)) != Kiting.StandDown,
+        KiteProfiles.asZealot(profile),
+        KiteSituation.read(unit, combat, dragoon)) != StandDown,
       dressHolds = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Dress,
       closeCalled = readClose(unit),
       searchWanted = readSearch(unit, target, motionHeld))
@@ -92,7 +98,7 @@ object FightSnapshot {
       canMove = unit.canMove && ! unit.loaded,
       hasTarget = target.isDefined,
       targetVisible = target.forall(_.visible),
-      targetBeyondPursuit = target.exists(t => unit.pixelsToGetInRange(t) > Formation.FormationHold.holdPursuitTiles * 32.0),
+      targetBeyondPursuit = target.exists(t => unit.pixelsToGetInRange(t) > FormationHold.holdPursuitTiles * 32.0),
       targetBeyondSight = target.exists(t => ! t.visible && unit.pixelsToGetInRange(t) > unit.sightPixels + HuntBehavior.sightMarginPixels),
       verdictDuel = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Duel,
       dressHeld = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Dress) &&

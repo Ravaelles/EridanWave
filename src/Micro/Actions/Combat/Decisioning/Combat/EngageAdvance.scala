@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat
 
 import Tactic.Squads.Decisions.MotionVerdict
 

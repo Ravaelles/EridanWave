@@ -1,4 +1,6 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat
+
+import Micro.Actions.Combat.Decisioning.BehaviorStage
 
 import Micro.Actions.BehaviorContract
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo

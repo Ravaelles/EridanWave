@@ -1,5 +1,5 @@
 package Micro.Actions.Combat.Decisioning
-import Micro.Actions.Combat.Decisioning.Combat
+import Micro.Actions.Combat.Decisioning.Combat.Combat
 
 import Lifecycle.With
 import Mathematics.Maff

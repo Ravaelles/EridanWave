@@ -1,6 +1,6 @@
 package Micro.Actions.Combat.Decisioning.Kiting
 
-import Micro.Actions.Combat.Decisioning.{FightPhase, FightPhaseKernel, FightSnapshot}
+import Micro.Actions.Combat.Decisioning.Combat.{FightPhase, FightPhaseKernel, FightSnapshot}
 import org.scalatest.funsuite.AnyFunSuite
 
 /**

@@ -8,6 +8,7 @@ import Micro.Coordination.Pathing.MicroPathing
 import Micro.Heuristics.Potential
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import ProxyBwapi.UnitInfo.UnitInfo
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{CombatSituation}
 
 /**
  * Superkite behavior (was CombatEngagement.superkite): attack-flee cycling

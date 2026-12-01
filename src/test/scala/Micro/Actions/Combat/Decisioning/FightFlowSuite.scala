@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Decisioning
 
 import org.scalatest.funsuite.AnyFunSuite
+import Micro.Actions.Combat.Decisioning.Combat.{FightPhase, FightPhaseKernel, FightSnapshot}
 
 /**
  * FightFlow kernel: the phase priority, pinned field by field. Each

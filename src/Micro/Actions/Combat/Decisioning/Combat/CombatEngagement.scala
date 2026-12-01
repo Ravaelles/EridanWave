@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat
 
 import Debugging.DuelStarvation
 import Debugging.HitsTaken
@@ -9,9 +9,9 @@ import Information.Battles.ArmyStrength
 import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Formation.{FormationHold, OverwhelminglyStronger}
-import Micro.Actions.Combat.Decisioning.DuelOrder
-import Micro.Actions.Combat.Decisioning.EngageAdvance
 import Micro.Actions.Combat.Decisioning.Techniques._
+import Micro.Actions.Combat.Decisioning.{ApproachEnemyFormation, ClusterRejoinBehavior, CoolingSlideBehavior, HuntBehavior, IdleEngageBehavior, KiteAwayBehavior, PreyDrive, PushBehavior, ScavengeBehavior, SuicideEngageBehavior, TankHoldBehavior, TankHugBehavior, ZealotLeashBehavior}
+import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Actions.UnitControl
 import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Kiting.{DuelScope, FacingAway, KiteEngine, KiteProfiles}
@@ -31,6 +31,7 @@ import Tactic.Squads.Decisions.SuicideMission
 import Utilities.DispatchBand
 import Utilities.Latch
 import Utilities.?
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline, CombatDistances, AttackIfReadyBehavior, ContainFireBehavior, GuardBreak}
 
 
 /**

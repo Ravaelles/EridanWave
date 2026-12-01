@@ -6,6 +6,7 @@ import Micro.Actions.Protoss.Dragoon.DragoonCarrierHunt
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{CombatSituation}
 
 /**
  * Dragoon carrier behavior: a Dragoon that would otherwise retreat shoots

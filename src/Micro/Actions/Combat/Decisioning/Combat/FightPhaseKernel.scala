@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat
 
 /**
  * Fight-phase kernel (owner order, FightFlow): pure priority over the

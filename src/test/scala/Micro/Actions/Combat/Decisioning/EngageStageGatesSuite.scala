@@ -3,6 +3,7 @@ package Micro.Actions.Combat.Decisioning
 import bwapi.UnitType
 import org.scalatest.funsuite.AnyFunSuite
 import testkit.TestKit
+import Micro.Actions.Combat.Decisioning.Combat.EngagePipeline
 
 /**
  * Engage-pipeline gate tests: every stage states up front which units

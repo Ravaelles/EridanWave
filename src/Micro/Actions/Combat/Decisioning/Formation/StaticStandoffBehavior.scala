@@ -1,13 +1,13 @@
 package Micro.Actions.Combat.Decisioning.Formation
-import Micro.Actions.Combat.Decisioning.Combat
+import Micro.Actions.Combat.Decisioning.Combat.Combat
 
 import Micro.Actions.UnitControl
 import Lifecycle.With
 import Mathematics.Maff
 import Micro.Agency.Commander
-import Micro.Actions.Combat.Decisioning.NearestShot
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{NearestShot}
 
 /**
  * Static standoff (pure geometry plus a thin seam): a ranged ground

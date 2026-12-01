@@ -1,6 +1,7 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat.Shared
 
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Micro.Actions.Combat.Decisioning.ContainFire
 import Tactic.Squads.ContainStatus
 
 /**

@@ -8,6 +8,7 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.{ClusterCohesion, MotionVerdict, SquadRally, SuicideMission}
 import Utilities.Latch
 import Utilities.?
+import Micro.Actions.Combat.Decisioning.Combat.Combat
 
 /**
  * Cluster rejoin (one question: has this warrior drifted past fourteen

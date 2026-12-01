@@ -1,4 +1,7 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat
+
+import Micro.Actions.Combat.Decisioning.Techniques
+import Micro.Actions.Combat.Decisioning.Techniques._
 
 import Lifecycle.With
 import Micro.Actions.BehaviorContract

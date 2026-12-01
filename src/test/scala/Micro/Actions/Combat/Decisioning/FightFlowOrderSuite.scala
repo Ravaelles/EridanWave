@@ -2,6 +2,7 @@ package Micro.Actions.Combat.Decisioning
 
 import Utilities.DispatchBand.{High, Low, Medium}
 import org.scalatest.funsuite.AnyFunSuite
+import Micro.Actions.Combat.Decisioning.Combat.{DuelOrder, FightFlow, FightPhase, FightPhaseKernel}
 
 /**
  * FightFlow order: one ordered table of phases instead of the four

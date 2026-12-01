@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Decisioning
 
 import org.scalatest.funsuite.AnyFunSuite
+import Micro.Actions.Combat.Decisioning.Combat.FightFlow
 
 /**
  * Behavior contract registry: every dispatched FightFlow stage names

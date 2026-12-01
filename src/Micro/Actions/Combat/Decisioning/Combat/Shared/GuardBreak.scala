@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat.Shared
 
 /**
  * Stale-guard break (owner order, Dragoons_v_Zealots): an unclaimed

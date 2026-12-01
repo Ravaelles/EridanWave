@@ -4,7 +4,7 @@ package Micro.Agency
 import Lifecycle.With
 import Mathematics.Physics.ForceMap
 import Mathematics.Points.Pixel
-import Micro.Actions.Combat.Decisioning.Combat
+import Micro.Actions.Combat.Decisioning.Combat.Combat
 import Micro.Coordination.Pushing.{TrafficPriorities, TrafficPriority}
 import Performance.Cache
 import ProxyBwapi.Techs.Tech

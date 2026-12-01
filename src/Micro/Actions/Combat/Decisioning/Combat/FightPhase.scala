@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat
 
 /**
  * Fight phase (owner order, rule 11): one vocabulary for what the

@@ -1,4 +1,4 @@
-package Micro.Actions.Combat.Decisioning
+package Micro.Actions.Combat.Decisioning.Combat.Shared
 
 /**
  * Volley discipline (owner order: never yield ground for free): one
