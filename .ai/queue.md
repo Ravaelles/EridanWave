@@ -151,6 +151,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Revert wstrzymywania 2026-12-01 (wlasciciel: nie-strzelanie nie do obrony, wrocic spend-first; steering zostaje na regule 4 kafelkow): usuniete weto one-touch + band 3.7 + finisher + weto snapshot + victimHp (caly stos strzelania, kernel + bary + siatka + 2 testy), steering nietkniete (prosta 12, subtelne +-15/30, slide, skan; prosta wazna gdy 4-ray clear, nie 12). Baza 1688 + StarEngine 1937 green (silnik wlasciwy 249; wczesniejsze 193x to byly sumy baza+silnik - sprostowane), jar w slocie. A/B Wounded x3 w tle (kryterium: wolleje jak w oryginale + gladkie proste bez krecenia). Po 5/5 smoke wszystkich map.
 
+- Spend-first+subtel-12 A/B 2-1 2026-12-01 (winy 530f/530f po 15-16 strzalow, zealot 2hp; zgon f441 z zealotem 11hp - ostatni strzal f423 (20->11), zgon w cooldown 18f pozniej: luka przy plancie < travel zealota na reload; steering (west lateral) czysty, zadnego krecia. Werdykt: przy spend-first (rozkaz wlasciciela) kontaktowy plant w oknie reloadu jest nieunikniony gdy luka < travel - jedyna obrona to steering trzymajacy luke (subtel-12 to robi). Parked: hipoteza drugich strzalow (~9/salwe vs ~18; anulowanie animacji rozkazem ruchu - wymaga hold-through-plant = zmiana strzelania, BEZ zgody wlasciciela nie ruszac). Bar x5 na tym buildzie w tle (jezeli 4-1/5-0 - smoke; jezeli oscylacja - nastepny mechanizm za zgoda). Po 5/5 smoke wszystkich map.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
