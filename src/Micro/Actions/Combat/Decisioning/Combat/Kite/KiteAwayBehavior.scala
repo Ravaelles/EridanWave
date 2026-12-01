@@ -246,6 +246,13 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
     // only where no guns watch: the mirror paces its volleys inside its
     // own reach, and dying hulls keep their far flight.
     val escapeStridePx = KiteEngine.escapeStrideTiles * 32.0
+    // Reachability read (g3 silent death f159-195: no orders for 36f on a
+    // walkable-but-unreachable point - walkablePixel clamps across wall
+    // corners, the order hangs and the hull never goes ready again).
+    // Ground path from the hull, not just the tile flag; the scan and
+    // slide below ride the same read through their walkable closures.
+    def reachable(p: Mathematics.Points.Pixel): Boolean =
+      p.walkable && With.paths.groundPathExists(unit.tile, p.tile)
     val committed =
       if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) {
         val foePx = unit.matchups.targetNearest.get.pixel
@@ -263,13 +270,13 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
         val squareOther = unit.pixel.radiateRadians(base - KiteEngine.wallSlideRadians, dragoon.packBandTiles * 32.0)
         val preferLeft = square.pixelDistance(foePx) >= squareOther.pixelDistance(foePx)
         KiteEngine.pickEscapeTurn(unit.pixel, base, escapeStridePx, preferLeft, p =>
-          p.walkable && KiteEngine.rayClear(unit.pixel, p, _.walkable, 4.0))
+          reachable(p) && KiteEngine.rayClear(unit.pixel, p, _.walkable, 4.0))
           .map(t => unit.pixel.radiateRadians(base + t, escapeStridePx).walkablePixel)
-          .filter(p => KiteEngine.fleesAway(unit.pixel, p, foePx))
+          .filter(p => reachable(p) && KiteEngine.fleesAway(unit.pixel, p, foePx))
           .getOrElse({
             val slide = wallSlide(unit, unit.matchups.targetNearest.get, leashedAway, escapeStridePx)
-            if (KiteEngine.fleesAway(unit.pixel, slide, foePx)) slide
-            else scanEscape(unit, foePx, escapeStridePx).getOrElse(slide)
+            if (reachable(slide) && KiteEngine.fleesAway(unit.pixel, slide, foePx)) slide
+            else scanEscape(unit, foePx, escapeStridePx).filter(reachable).getOrElse(fallbackSpot(unit, slide))
           })
       } else leashedAway
     // Steady the course: re-deriving the heading every frame from a
@@ -281,7 +288,8 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
     val steadied = steadyHeadings.get(unit.id) match {
       case Some((held, heldFrame)) if ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar &&
         ! dragoon.shouldRefreshHeading( heldFrame, With.frame) &&
-        KiteEngine.holdsHeading(freshHeading, held, OrderContinue.headingConeRadians) =>
+        KiteEngine.holdsHeading(freshHeading, held, OrderContinue.headingConeRadians) &&
+        reachable(unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel) =>
         unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel
       case _ =>
         if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) steadyHeadings(unit.id) = (freshHeading, With.frame)
@@ -354,22 +362,37 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
   /**
    * Wall slide seam (thin game reads over the pure pick kernel): the
    * cruise ray hit something unwalkable inside the stride, so slide
-   * square along it instead. Both slide rays are probed walkable and
-   * the foe-far side wins; boxed-in falls back to the clamped point -
-   * pressing a wall we cannot leave still beats standing in the open.
-   * Slide rays need runway too: turning along a wall that pockets two
-   * tiles on just trades one trap for another.
+   * square along it instead. Both slide rays are probed walkable,
+   * runway-clear and reachable, and the foe-far side wins; boxed-in
+   * falls back to the clamped point - pressing a wall we cannot leave
+   * still beats standing in the open. Slide rays need runway too:
+   * turning along a wall that pockets two tiles on just trades one
+   * trap for another. Reachability matters: walkablePixel clamps
+   * across wall corners, and an unreachable goal hangs the order.
    */
   private def wallSlide(unit: FriendlyUnitInfo, foe: UnitInfo, away: Mathematics.Points.Pixel, stridePx: Double): Mathematics.Points.Pixel = {
     val base = unit.pixel.radiansTo(away)
     val leftPt = unit.pixel.radiateRadians(base + KiteEngine.wallSlideRadians, stridePx)
     val rightPt = unit.pixel.radiateRadians(base - KiteEngine.wallSlideRadians, stridePx)
+    def rayOk(pt: Mathematics.Points.Pixel): Boolean =
+      pt.walkable && hasRunway(unit.pixel, pt) && With.paths.groundPathExists(unit.tile, pt.tile)
     KiteEngine.pickWallSlide(
-      leftBlocked = ! leftPt.walkable || ! hasRunway(unit.pixel, leftPt),
-      rightBlocked = ! rightPt.walkable || ! hasRunway(unit.pixel, rightPt),
+      leftBlocked = ! rayOk(leftPt),
+      rightBlocked = ! rayOk(rightPt),
       leftFarther = leftPt.pixelDistance(foe.pixel) >= rightPt.pixelDistance(foe.pixel))
       .map(turn => unit.pixel.radiateRadians(base + turn, stridePx).walkablePixel)
-      .getOrElse(away.walkablePixel)
+      .getOrElse(fallbackSpot(unit, away))
+  }
+
+  /**
+   * Fallback spot (thin game reads): the clamped point when every ray
+   * fails - but never an unreachable one. A walkable-but-unreachable
+   * goal hangs the order (g3 silence f159-195); standing beats a hung
+   * order, the next frame re-votes anyway.
+   */
+  private def fallbackSpot(unit: FriendlyUnitInfo, spot: Mathematics.Points.Pixel): Mathematics.Points.Pixel = {
+    val w = spot.walkablePixel
+    if (w.walkable && With.paths.groundPathExists(unit.tile, w.tile)) w else unit.pixel
   }
 
   /**
@@ -386,10 +409,13 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
    * straight cruise walks into the mouth and both square turns fail it
    * too, so sample the ring and take the walkable, runway-clear pixel
    * farthest from the chaser. Deterministic, so no in-place hopping.
-   * Boxed-in finds nothing and the press holds the slide point.
+   * Candidates need a ground path from the hull - walkable is not
+   * reachable across wall corners. Boxed-in finds nothing and the press
+   * holds the slide point.
    */
   private def scanEscape(unit: FriendlyUnitInfo, foePx: Mathematics.Points.Pixel, stridePx: Double): Option[Mathematics.Points.Pixel] =
-    KiteEngine.scanEscape(unit.pixel, foePx, stridePx, _.walkable)
+    KiteEngine.scanEscape(unit.pixel, foePx, stridePx,
+      t => t.walkable && With.paths.groundPathExists(unit.tile, t))
 
   // Static standoff: an idle unit standing inside a defensive building's
   // reach while the cluster takes fire steps out to range + margin + bonus
