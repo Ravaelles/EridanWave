@@ -161,6 +161,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Early-plant A/B 2-1 2026-12-02 (winy 629f/596f, zgon f636 z zealotem 13hp): KADENCJA DZIALA - otwarte pole 34-36f/salwe (g3, 16 strzalow) vs ~40f baseline; weto nietkniete (susza f325-401/f401-507 przy hp<18 w kleju = 76f+106f bez strzalu, ale planty tam to pewne samobojstwa - weto slusznie wstrzymalo). KEEP: early-plant doklada wolleje tam gdzie weto spi, niczego nie psuje mierzalnie (ten sam ksztalt przegranych: okno reloadu). Decyzja keep/revert: KEEP na liczbach. Potwierdzajacy x5 w tle (bar 5/5 wymaga 5 z rzedu - przy p~0.6 to ~8% na batch, wiec bardziej pomiar niz polowanie).
 
+- REVERT early-plant 2026-12-02 (wlasciciel mial racje: wiecej psuje niz naprawia): analiza po A/B 2-3 pokazuje INWERSJE mechanizmu - strzal i tak czeka na cd=0, wiec wczesniejszy plant tylko WYDLUZA stanie (6f mniej kitingu = -24px gapu na cykl, kadencja bez zmian); f205/216 wipe'y pasuja (dlugie planty w domykajacego zealota). Wlasciciel: 'prawdopodobnie wiecej zepsujemy niz naprawimy' - potwierdzone. Revert czysty (kernel+gate+2 testy; one-touch 18/2.6 i steering-12 nietkniete). Baza 1689 + StarEngine 1938 green, jar w slocie. A/B x3 w tle (kryterium: powrot kadencji ~40f, zero wipe'ow f200).
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
