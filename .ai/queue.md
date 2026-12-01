@@ -167,6 +167,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Reachability A/B 1-2 2026-12-02 (win f565 + zgony f477/21hp? nie - f477/40hp i f338/47hp, 9-11 salw): KRYTERIUM SPELNIONE - zero cichych zgonow (obie porazki walczyly, rozkazy plynely; wisielce zniknely). Ale W-L bez zmian: zwykle grind-przegrane (okno reloadu), bez sygnatury buga. Bilans wszystkich buildow ~50% (4 naprawione ksztalty, kazdy zweryfikowany jako znikniety: wall-press, contact-plant, krecenie, hangi). Pozostalosci to rzut moneta DPS. REKOMENDACJA: parkowanie bara 5/5 jako variance-dominated + smoke wszystkich map wg planu (slabe ogniwo nastepne). Alternatywa: dalej mielic ksztalty (kazdy = sonda + batch, malejace zwroty). Decyzja wlasciciela.
 
+- Standoff 3.6 2026-12-03 (wlasciciel: salwa przy hp<18 tylko z dystansu >=3.6 (zasieg 4.0) - wrog musi dojsc, my strzelamy; stosowac tylko przy krytycznym HP bo obcina wolleje w kleju): oneTouchTiles 2.6->3.6 (kernel + bar + snapshot weto bez zmian ksztaltu). Red-check granicy uczciwie. Baza 1689 + StarEngine 1938 green, jar w slocie. A/B Wounded x3 w tle (kryterium: planty przy hp<18 tylko z gap>=3.6; W-L; liczba salw). Cel: 4/5.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
