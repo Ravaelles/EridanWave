@@ -46,7 +46,7 @@ object KiteCooldownBars {
     // shot from death dies to the volley it would otherwise veto.
     // Sits with the wounded bar above.
     if (f.isDragoon && KiteEngine.kitesLoadedOneTouch(
-      zergRules || pvpRules, f.totalHealth, f.cooldownLeft, f.meleeWithin2Tiles, f.victimHp))
+      zergRules || pvpRules, f.totalHealth, f.cooldownLeft, f.nearestMeleeTiles, f.victimHp))
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
 
     // Mirror press (owner order, Dragoons_v_Zealots): a PvP dragoon

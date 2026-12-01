@@ -87,19 +87,20 @@ object KiteEngine {
     (pvzDuel || pvpRules) && totalHp <= woundedFleeHp && cooldownLeft > 0 && meleeClose37
 
   /** One-touch load (1DragWounded probe): a hull one swing from death
-   * never plants into contact - Shoot@0.53 spent a volley into swing
-   * range and 18hp became 4hp, losing the duel survival would win. It
-   * kites through the loaded gun until blades leave the 2-tile band;
-   * above one-touch the spend-first doctrine stands (the hull eats a
-   * swing and still deals its volley). Cooling hulls belong to the
-   * wounded bar, open blades to the plant. A foe one shot from death
-   * is the exception: the finisher spends, even one-touch - the race
-   * the veto would forfeit is the kill the volley wins. */
+   * never sits in the wounded band - Shoot@0.53 spent a volley into
+   * contact and 18hp became 4hp, and the f504 plant at gap 2-3 still
+   * died a cycle later (the chaser covers the band mid-plant). It kites
+   * through the loaded gun until blades leave 3.7 tiles; above
+   * one-touch the spend-first doctrine stands (the hull eats a swing
+   * and still deals its volley). Cooling hulls belong to the wounded
+   * bar, open blades to the plant. A foe one shot from death is the
+   * exception: the finisher spends, even one-touch - the race the veto
+   * would forfeit is the kill the volley wins. */
   val oneTouchHp: Int = 20
   /** A foe this frail dies to a single shot, let alone a volley. */
   val finisherHp: Int = 12
-  def kitesLoadedOneTouch(duel: Boolean, totalHp: Int, cooldownLeft: Int, meleeClose2: Boolean, foeHp: Int): Boolean =
-    duel && totalHp <= oneTouchHp && cooldownLeft <= 0 && meleeClose2 && foeHp > finisherHp
+  def kitesLoadedOneTouch(duel: Boolean, totalHp: Int, cooldownLeft: Int, nearestMeleeTiles: Double, foeHp: Int): Boolean =
+    duel && totalHp <= oneTouchHp && cooldownLeft <= 0 && nearestMeleeTiles <= woundedMeleeTiles && foeHp > finisherHp
 
   /** Mirror press (owner order, Dragoons_v_Zealots): a PvP dragoon with
    * seven-plus frames on the gun and enemy melee inside 3.4 tiles

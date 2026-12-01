@@ -902,13 +902,14 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(mirror, zealot, f) == Kite(packMeleeNearby = true))
   }
 
-  test("a one-touch mirror hull kites loaded instead of planting into contact") {
+  test("a one-touch mirror hull kites loaded instead of planting inside the band") {
     // 1DragWounded probe: Shoot@0.53 spent a volley into swing range and
-    // 18hp became 4hp. Loaded with blades inside 2 tiles the hull kites
-    // through the gun - the one-touch bar overrules the plant. Pin: the
-    // duel close would kite here anyway (flee-first), so this locks the
-    // verdict, not the arm; the kernel suite owns the red. A foe one
-    // shot from death releases the bar instead (snapshot takes Shoot).
+    // 18hp became 4hp, and the f504 plant at gap 2-3 still died a cycle
+    // later. Loaded with blades inside 3.7 the hull kites through the
+    // gun - the one-touch bar overrules the plant. Pin: the duel close
+    // would kite here anyway (flee-first), so this locks the verdict,
+    // not the arm; the kernel suite owns the red. A foe one shot from
+    // death releases the bar instead (snapshot takes Shoot).
     val mirror = KiteProfiles.DragoonVsDragoons
     val f = base.copy(
       raceZerg = false,
@@ -941,7 +942,7 @@ class KiteDecisionSuite extends AnyFunSuite {
       meleeClose27 = true,
       meleeVeryClose25 = true,
       meleeInContactRadius = false,
-      nearestMeleeTiles = 0.5,
+      nearestMeleeTiles = 2.5,
       lingClose33 = false,
       meleeClose34 = true,
       meleeClose37 = true)

@@ -631,27 +631,30 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! KiteEngine.hasRunway(from, to, wallAt2))
   }
 
-  test("a one-touch hull kites through its loaded gun inside the swing band") {
+  test("a one-touch hull kites through its loaded gun inside the wounded band") {
     // 1DragWounded probe: Shoot@0.53 planted a volley into contact and
-    // 18hp became 4hp - spending first loses the duel survival wins. A
-    // hull one swing from death kites loaded until blades leave 2 tiles.
+    // 18hp became 4hp, and the f504 plant at gap 2-3 still died a cycle
+    // later - the chaser covers the band mid-plant. A hull one swing
+    // from death kites loaded until blades leave 3.7 tiles.
     assert(KiteEngine.oneTouchHp == 20)
     assert(KiteEngine.finisherHp == 12)
-    assert(KiteEngine.kitesLoadedOneTouch(true, 18, 0, meleeClose2 = true, foeHp = 100))
-    assert(KiteEngine.kitesLoadedOneTouch(true, 20, 0, meleeClose2 = true, foeHp = 100))
+    assert(KiteEngine.kitesLoadedOneTouch(true, 18, 0, nearestMeleeTiles = 2.5, foeHp = 100))
+    assert(KiteEngine.kitesLoadedOneTouch(true, 20, 0, nearestMeleeTiles = 0.5, foeHp = 100))
+    assert(KiteEngine.kitesLoadedOneTouch(true, 18, 0, nearestMeleeTiles = 3.7, foeHp = 100))
+    assert( ! KiteEngine.kitesLoadedOneTouch(true, 18, 0, nearestMeleeTiles = 3.8, foeHp = 100))
     // Above one-touch the spend-first doctrine stands: the hull eats a
     // swing and still deals its volley.
-    assert( ! KiteEngine.kitesLoadedOneTouch(true, 21, 0, meleeClose2 = true, foeHp = 100))
+    assert( ! KiteEngine.kitesLoadedOneTouch(true, 21, 0, nearestMeleeTiles = 2.5, foeHp = 100))
     // Cooling hulls belong to the wounded bar, open blades to the plant.
-    assert( ! KiteEngine.kitesLoadedOneTouch(true, 18, 5, meleeClose2 = true, foeHp = 100))
-    assert( ! KiteEngine.kitesLoadedOneTouch(true, 18, 0, meleeClose2 = false, foeHp = 100))
+    assert( ! KiteEngine.kitesLoadedOneTouch(true, 18, 5, nearestMeleeTiles = 2.5, foeHp = 100))
+    assert( ! KiteEngine.kitesLoadedOneTouch(true, 18, 0, nearestMeleeTiles = 5.0, foeHp = 100))
     // No duel, no bar.
-    assert( ! KiteEngine.kitesLoadedOneTouch(false, 18, 0, meleeClose2 = true, foeHp = 100))
+    assert( ! KiteEngine.kitesLoadedOneTouch(false, 18, 0, nearestMeleeTiles = 2.5, foeHp = 100))
     // The finisher spends anyway: a foe one shot from death dies to the
     // volley the veto would forfeit - the g2/g3 losses died with the
     // zealot at 3hp.
-    assert( ! KiteEngine.kitesLoadedOneTouch(true, 18, 0, meleeClose2 = true, foeHp = 3))
-    assert( ! KiteEngine.kitesLoadedOneTouch(true, 18, 0, meleeClose2 = true, foeHp = 12))
-    assert(KiteEngine.kitesLoadedOneTouch(true, 18, 0, meleeClose2 = true, foeHp = 13))
+    assert( ! KiteEngine.kitesLoadedOneTouch(true, 18, 0, nearestMeleeTiles = 2.5, foeHp = 3))
+    assert( ! KiteEngine.kitesLoadedOneTouch(true, 18, 0, nearestMeleeTiles = 2.5, foeHp = 12))
+    assert(KiteEngine.kitesLoadedOneTouch(true, 18, 0, nearestMeleeTiles = 2.5, foeHp = 13))
   }
 }
