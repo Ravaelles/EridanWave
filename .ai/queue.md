@@ -163,6 +163,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - REVERT early-plant 2026-12-02 (wlasciciel mial racje: wiecej psuje niz naprawia): analiza po A/B 2-3 pokazuje INWERSJE mechanizmu - strzal i tak czeka na cd=0, wiec wczesniejszy plant tylko WYDLUZA stanie (6f mniej kitingu = -24px gapu na cykl, kadencja bez zmian); f205/216 wipe'y pasuja (dlugie planty w domykajacego zealota). Wlasciciel: 'prawdopodobnie wiecej zepsujemy niz naprawimy' - potwierdzone. Revert czysty (kernel+gate+2 testy; one-touch 18/2.6 i steering-12 nietkniete). Baza 1689 + StarEngine 1938 green, jar w slocie. A/B x3 w tle (kryterium: powrot kadencji ~40f, zero wipe'ow f200).
 
+- Reachability gate 2026-12-02 (zgon g3 f195: ZERO rozkazow f159-195, starvation 86f - walkablePixel clampuje punkty przez rogi murow, rozkaz wisi, hull nigdy ready): pick/slide/scan/steady/fallback wymagaja With.paths.groundPathExists od hulla (sciany kla, kernele nietkniete - pilot StarEngine i tak path-based, wiec bez zmian w mirrorze). Baza 1689 + StarEngine 1938 green, jar w slocie. A/B x3 w tle (kryterium: zadnych cichych zgonow bez rozkazow; W-L). Potem decyzja: smoke vs dalej mielic (bar 5/5 przy p~0.5 nierealny, do rozmowy z wlascicielem).
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
