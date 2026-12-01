@@ -147,6 +147,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Corner guard 2026-12-01 (A/B band 2-1: winy 794f/926f (17 strzalow, zealot 6-7hp) vs zgon f598 z zealotem 60hp i TYLKO 10 strzalami + susza ogniowa f527-596: slady pokazuja winy lateralami (zachod, 800f+), zgon prosto na poludnie w kat (46,94) - weto slusznie wstrzymalo wolleje w worku bez wyjscia, ale gra byla przegrana wczesniej w rogu): kernel roomAhead (cale tile 1..20) + corneredEscape (prosta <12 przy lateralu >=12; otwarte pola remisuja na capie = prosta jak dzis, kieszenie zostaja proste do skanu) + wpiate w committed. Kernel red-first (compile-fail), pilot-mirror pominioty swiadomie (piloci nie licza pokoju, tylko nogi - kernel + UMS). Baza 1690 + StarEngine 1939 green (dryf +1 bez nowych testow, 0 faili), jar w slocie. A/B Wounded x3 w tle (kryterium: zadnych 200f prostych na poludnie, laterale jak w winach). Po 5/5 smoke wszystkich map.
 
+- Corner-guard A/B 2-1 2026-12-01 (winy 1223f/1025f po 15 strzalow, zealot 2hp/8hp - finisher domyka; zgon g2 f563 BEZ smierci 0/0: match-over DEFEAT przy obu zywych + starvation 260f (winy maja 444-544f - nie wyroznik), bledy tylko low-outrankedBid jak w winach: werdykt anomalia triggera misji, nie mechanizm (slad zachodni jak w winie, zadnych zgonow). Bilans 6 ostatnich: 4-2. Bar wlasciciela 5/5: batch x5 w tle; po 5/5 smoke wszystkich map, potem najslabsza.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
