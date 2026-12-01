@@ -171,7 +171,14 @@ object DrawMap {
     With.game.drawTextMap(
       textX,
       textY,
-      textLines.map(Asciify.apply).mkString("\n"),
+      textColor match {
+        // jbwapi colors fonts through embedded %c markers (the color arg
+        // fills the marker, it does not paint the label): prefix one and
+        // escape literal percents, or String.format dies on the first %.
+        // Uncolored labels keep the raw string bit-for-bit.
+        case Some(_) => "%c" + textLines.map(Asciify.apply).mkString("\n").replace("%", "%%")
+        case None    => textLines.map(Asciify.apply).mkString("\n")
+      },
       textColor.toSeq: _*)
   }
   
