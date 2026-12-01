@@ -173,7 +173,8 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
           Tactic.Squads.Decisions.CanBeatTanksDefence.check(
             With.self.supplyUsed200,
             Tactic.Squads.Decisions.CanBeatTanksDefence.forcedToFightUnit(unit),
-            shellTiles, breakDragoons, breakTanks)) return None
+            shellTiles, breakDragoons, breakTanks,
+            Tactic.Squads.Decisions.CanBreakThroughTanks.assaultsLocally(unit))) return None
 
         val own = unit.pixelDistanceEdge(foe) * Maff.inv32
         if ( ! AdjustLine.inAnchorReach(own)) return None

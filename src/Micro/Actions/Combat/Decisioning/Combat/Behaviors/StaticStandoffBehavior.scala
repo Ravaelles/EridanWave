@@ -100,7 +100,8 @@ object StaticStandoffBehavior extends Micro.Actions.BehaviorContract {
         Tactic.Squads.Decisions.CanBeatTanksDefence.check(
           With.self.supplyUsed200,
           Tactic.Squads.Decisions.CanBeatTanksDefence.forcedToFightUnit(unit),
-          distTiles, breakDragoons, breakTanks)) return false
+          distTiles, breakDragoons, breakTanks,
+          Tactic.Squads.Decisions.CanBreakThroughTanks.assaultsLocally(unit))) return false
     }
     // Wounded hulls stand further out: the backoff rides both the nudge
     // and the hold, like the artillery keep-off (same wound math).

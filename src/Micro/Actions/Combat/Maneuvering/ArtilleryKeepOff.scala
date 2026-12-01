@@ -107,7 +107,8 @@ object ArtilleryKeepOff extends BehaviorContract {
         CanBeatTanksDefence.forcedToFightUnit(unit),
         distTiles,
         breakDragoons,
-        breakTanks)
+        breakTanks,
+        CanBreakThroughTanks.assaultsLocally(unit))
   }
 
   def act(unit: FriendlyUnitInfo): Boolean = {
@@ -120,7 +121,7 @@ object ArtilleryKeepOff extends BehaviorContract {
     nearestShell(unit).exists(gun => {
       val distTiles = unit.pixelDistanceEdge(gun) * Maff.inv32
       val (breakDragoons, breakTanks) = CanBreakThroughTanks.counts()
-      if (CanBeatTanksDefence.check(With.self.supplyUsed200, forcedFight = false, distTiles, breakDragoons, breakTanks)) false
+      if (CanBeatTanksDefence.check(With.self.supplyUsed200, forcedFight = false, distTiles, breakDragoons, breakTanks, CanBreakThroughTanks.assaultsLocally(unit))) false
       else if ( ! yieldLatched(unit.id, distTiles, unit.woundPercent())) false
       else {
         val keepOff = keepOffTiles(unit.woundPercent())

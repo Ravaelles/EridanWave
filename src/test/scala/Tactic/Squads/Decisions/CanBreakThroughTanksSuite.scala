@@ -18,4 +18,14 @@ class CanBreakThroughTanksSuite extends AnyFunSuite {
     assert( ! CanBreakThroughTanks.canBreakThrough(dragoons = 0, tanks = 6))
     assert( ! CanBreakThroughTanks.canBreakThrough(dragoons = 0, tanks = 0))
   }
+
+  test("inside seven tiles the pack assaults on 1.5-to-1 heads or 90% eval") {
+    assert(CanBreakThroughTanks.canAssaultLocal(dragoons = 2, zealots = 1, tanks = 2, confidence01 = 0.5))
+    assert(CanBreakThroughTanks.canAssaultLocal(dragoons = 3, zealots = 0, tanks = 2, confidence01 = 0.5))
+    assert( ! CanBreakThroughTanks.canAssaultLocal(dragoons = 2, zealots = 0, tanks = 2, confidence01 = 0.5))
+    assert(CanBreakThroughTanks.canAssaultLocal(dragoons = 1, zealots = 0, tanks = 2, confidence01 = 0.9))
+    assert( ! CanBreakThroughTanks.canAssaultLocal(dragoons = 1, zealots = 0, tanks = 2, confidence01 = 0.89))
+    assert( ! CanBreakThroughTanks.canAssaultLocal(dragoons = 0, zealots = 0, tanks = 2, confidence01 = 1.0))
+    assert( ! CanBreakThroughTanks.canAssaultLocal(dragoons = 3, zealots = 3, tanks = 0, confidence01 = 0.5))
+  }
 }
