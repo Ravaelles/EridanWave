@@ -3,6 +3,7 @@ package Micro.Actions.Combat.Maneuvering
 import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Points.Pixel
+import Micro.Actions.BehaviorContract
 import Micro.Agency.Commander
 import Micro.Coordination.Pushing.TrafficPriorities
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
@@ -15,7 +16,17 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
  * apart on where safety starts: the nearest remembered killer inside
  * its radius turns the unit around, anything else keeps its orders.
  */
-object AvoidUnseenKillers {
+object AvoidUnseenKillers extends BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
+    ! unit.flying && unit.unitClass.isWarrior
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    appliesToUnit(unit)
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   def shouldAvoid(distTiles: Double, radiusTiles: Double): Boolean =
     distTiles < radiusTiles
