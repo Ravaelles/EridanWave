@@ -86,6 +86,16 @@ object KiteEngine {
   def kitesWounded(pvzDuel: Boolean, pvpRules: Boolean, totalHp: Int, cooldownLeft: Int, meleeClose37: Boolean): Boolean =
     (pvzDuel || pvpRules) && totalHp <= woundedFleeHp && cooldownLeft > 0 && meleeClose37
 
+  /** One-touch no-attack (owner order, watched game): below 18 total
+   * HP a zealot volley (2x8) kills - never plant the loaded gun with
+   * blades inside 2.6 tiles, kite through it on the 12-tile stride
+   * instead so the speed edge still banks range. Cooling hulls belong
+   * to the wounded bar, open blades to the plant. */
+  val oneTouchHp: Int = 18
+  val oneTouchTiles: Double = 2.6
+  def kitesOneTouch(duel: Boolean, totalHp: Int, cooldownLeft: Int, nearestMeleeTiles: Double): Boolean =
+    duel && totalHp < oneTouchHp && cooldownLeft <= 0 && nearestMeleeTiles <= oneTouchTiles
+
   /** Mirror press (owner order, Dragoons_v_Zealots): a PvP dragoon with
    * seven-plus frames on the gun and enemy melee inside 3.4 tiles
    * always yields - standing lets blades close for free. No health,

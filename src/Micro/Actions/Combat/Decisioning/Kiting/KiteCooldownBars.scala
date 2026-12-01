@@ -38,6 +38,14 @@ object KiteCooldownBars {
     if (f.isDragoon && KiteEngine.kitesWounded(zergRules, pvpRules, f.totalHealth, f.cooldownLeft, f.meleeClose37))
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
 
+    // One-touch no-attack (owner order, watched game): below 18 total
+    // HP a zealot volley kills - never plant the loaded gun with blades
+    // inside 2.6 tiles, kite through it on the 12-tile stride instead.
+    // Sits with the wounded bar above.
+    if (f.isDragoon && KiteEngine.kitesOneTouch(
+      zergRules || pvpRules, f.totalHealth, f.cooldownLeft, f.nearestMeleeTiles))
+      return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
+
     // Mirror press (owner order, Dragoons_v_Zealots): a PvP dragoon
     // with seven-plus frames on the gun and enemy melee inside 3.4
     // tiles always yields - standing lets blades close for free.

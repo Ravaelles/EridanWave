@@ -660,4 +660,21 @@ class KiteEngineSuite extends AnyFunSuite {
     val shut: Pixel => Boolean = _ => false
     assert(KiteEngine.pickEscapeTurn(me, 0.0, stride, preferLeft = true, shut).isEmpty)
   }
+
+  test("a one-touch hull never plants into blades inside 2.6 tiles") {
+    // Owner order (watched game): below 18 total HP a zealot volley
+    // (2x8) kills - kite through the loaded gun on the 12-tile stride
+    // instead of planting it.
+    assert(KiteEngine.oneTouchHp == 18)
+    assert(KiteEngine.oneTouchTiles == 2.6)
+    assert(KiteEngine.kitesOneTouch(true, 17, 0, 2.5))
+    assert(KiteEngine.kitesOneTouch(true, 17, 0, 2.6))
+    assert( ! KiteEngine.kitesOneTouch(true, 17, 0, 2.7))
+    assert( ! KiteEngine.kitesOneTouch(true, 18, 0, 2.5))
+    // Cooling hulls belong to the wounded bar, open blades to the plant.
+    assert( ! KiteEngine.kitesOneTouch(true, 17, 5, 2.5))
+    assert( ! KiteEngine.kitesOneTouch(true, 17, 0, 5.0))
+    // No duel, no bar.
+    assert( ! KiteEngine.kitesOneTouch(false, 17, 0, 2.5))
+  }
 }
