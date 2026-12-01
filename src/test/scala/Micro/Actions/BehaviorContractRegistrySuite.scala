@@ -117,7 +117,7 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
     "Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques",
     "Micro.Actions.Combat.Decisioning.Formation.StaticStandoff",
     "Micro.Actions.Combat.Decisioning.Combat.EngageAdvance",
-    "Micro.Actions.Combat.Decisioning.Combat.VolleyDiscipline")
+    "Micro.Actions.Combat.Decisioning.Combat.Shared.VolleyDiscipline")
 
   /** Readers: take units, return data, write nothing (audit-verified). */
   private val exemptRead: Map[String, String] = Map(
@@ -142,8 +142,8 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
     "Micro.Formation.FormationStandard" -> "standard placements",
     "Micro.Formation.FormationSimple" -> "simple placements",
     "Micro.Actions.Basic.WorkerCombatSupport" -> "worker fight anchor check; caller moves",
-    "Micro.Actions.Combat.Decisioning.Combat.Kernels.CombatDistances" -> "approach/hold/chase spacing numbers",
-    "Micro.Actions.Combat.Decisioning.Combat.CombatSituation" -> "read-only combat facts; decides nothing",
+    "Micro.Actions.Combat.Decisioning.Combat.Shared.CombatDistances" -> "approach/hold/chase spacing numbers",
+    "Micro.Actions.Combat.Decisioning.Combat.Shared.CombatSituation" -> "read-only combat facts; decides nothing",
     "Micro.Actions.Combat.Decisioning.Formation.OverwhelminglyStronger" -> "strength gate; caller skips dressing",
     "Micro.Actions.Combat.Decisioning.Skirmish.HandleEnemyCombatBuildings" -> "ordered static-defense gate; narrows behavior",
     "Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat" -> "never-retreat registry; caller holds",
