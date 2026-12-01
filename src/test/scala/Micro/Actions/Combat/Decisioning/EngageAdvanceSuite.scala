@@ -96,4 +96,44 @@ class EngageAdvanceSuite extends AnyFunSuite {
       umsMode = true, isWarrior = true, hasTarget = false,
       hasVisibleEnemy = true, dressEligible = false, retreating = true))
   }
+
+  test("an out-of-range dragoon walks the nearest visible foe down instead of milling") {
+    // ZDZD grind: loaded + designated out of reach + hittable nearby
+    // withholds every volley (16/17 loaded frames). Focus is already
+    // broken for a hull that cannot reach it, so the march walks the
+    // near foe down instead of rallying home to mill. One-touch hulls
+    // keep the kite (no suicide chases); the band keeps it local.
+    assert(EngageAdvance.shouldChaseLocal(
+      umsMode = true, isDragoon = true, designatedInRange = false,
+      nearestFoeTiles = 3.0, chaseTiles = 7.0, totalHp = 100,
+      nearestMeleeTiles = 5.0, dressEligible = false, retreating = false))
+    assert( ! EngageAdvance.shouldChaseLocal(
+      umsMode = false, isDragoon = true, designatedInRange = false,
+      nearestFoeTiles = 3.0, chaseTiles = 7.0, totalHp = 100,
+      nearestMeleeTiles = 5.0, dressEligible = false, retreating = false))
+    assert( ! EngageAdvance.shouldChaseLocal(
+      umsMode = true, isDragoon = false, designatedInRange = false,
+      nearestFoeTiles = 3.0, chaseTiles = 7.0, totalHp = 100,
+      nearestMeleeTiles = 5.0, dressEligible = false, retreating = false))
+    assert( ! EngageAdvance.shouldChaseLocal(
+      umsMode = true, isDragoon = true, designatedInRange = true,
+      nearestFoeTiles = 3.0, chaseTiles = 7.0, totalHp = 100,
+      nearestMeleeTiles = 5.0, dressEligible = false, retreating = false))
+    assert( ! EngageAdvance.shouldChaseLocal(
+      umsMode = true, isDragoon = true, designatedInRange = false,
+      nearestFoeTiles = 9.0, chaseTiles = 7.0, totalHp = 100,
+      nearestMeleeTiles = 5.0, dressEligible = false, retreating = false))
+    assert( ! EngageAdvance.shouldChaseLocal(
+      umsMode = true, isDragoon = true, designatedInRange = false,
+      nearestFoeTiles = 3.0, chaseTiles = 7.0, totalHp = 15,
+      nearestMeleeTiles = 2.0, dressEligible = false, retreating = false))
+    assert( ! EngageAdvance.shouldChaseLocal(
+      umsMode = true, isDragoon = true, designatedInRange = false,
+      nearestFoeTiles = 3.0, chaseTiles = 7.0, totalHp = 100,
+      nearestMeleeTiles = 5.0, dressEligible = true, retreating = false))
+    assert( ! EngageAdvance.shouldChaseLocal(
+      umsMode = true, isDragoon = true, designatedInRange = false,
+      nearestFoeTiles = 3.0, chaseTiles = 7.0, totalHp = 100,
+      nearestMeleeTiles = 5.0, dressEligible = false, retreating = true))
+  }
 }

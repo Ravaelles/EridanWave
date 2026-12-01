@@ -212,6 +212,24 @@ private[Decisioning] object EngagePipeline {
               unit.agent.act("ChaseVisible")
               Commander.attackMove(unit, victim.pixel)
               UnitControl.Claimed
+            // Local chase (owner order, ZDZD grind): designated out of
+            // reach but a hittable foe in sight - walk it down instead
+            // of marching home to mill. One-touch hulls keep the kite.
+            case Some(victim) if EngageAdvance.shouldChaseLocal(
+              umsMode = With.umsMode,
+              isDragoon = Protoss.Dragoon(unit),
+              designatedInRange = combat.designatedInRange,
+              nearestFoeTiles = unit.pixelDistanceEdge(victim) * Maff.inv32,
+              chaseTiles = KiteProfiles.asDragoon(KiteProfiles.forUnit(unit)).chaseTiles,
+              totalHp = unit.totalHealth,
+              nearestMeleeTiles = Maff.minBy(unit.matchups.threats.view.filter(t =>
+                t.likelyStillThere && t.unitClass.melee))(unit.pixelDistanceEdge(_)).map(
+                unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity),
+              dressEligible = ApproachEnemyFormation.eligible(unit, combat),
+              retreating = combat.shouldRetreat) =>
+              unit.agent.act("ChaseVisible")
+              Commander.attackMove(unit, victim.pixel)
+              UnitControl.Claimed
             case _ =>
               combat.maneuvers.move()
               UnitControl.Claimed
