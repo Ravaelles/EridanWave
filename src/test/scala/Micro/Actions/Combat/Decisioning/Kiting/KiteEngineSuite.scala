@@ -661,20 +661,21 @@ class KiteEngineSuite extends AnyFunSuite {
     assert(KiteEngine.pickEscapeTurn(me, 0.0, stride, preferLeft = true, shut).isEmpty)
   }
 
-  test("a one-touch hull never plants into blades inside 2.6 tiles") {
+  test("a one-touch hull never plants into blades inside 3.6 tiles") {
     // Owner order (watched game): below 18 total HP a zealot volley
     // (2x8) kills - kite through the loaded gun on the 12-tile stride
-    // instead of planting it.
+    // instead of planting it. Dragoon range is 4.0: the 3.6 gate keeps
+    // the volley while the blades still have to walk.
     assert(KiteEngine.oneTouchHp == 18)
-    assert(KiteEngine.oneTouchTiles == 2.6)
-    assert(KiteEngine.kitesOneTouch(true, 17, 0, 2.5))
-    assert(KiteEngine.kitesOneTouch(true, 17, 0, 2.6))
-    assert( ! KiteEngine.kitesOneTouch(true, 17, 0, 2.7))
-    assert( ! KiteEngine.kitesOneTouch(true, 18, 0, 2.5))
+    assert(KiteEngine.oneTouchTiles == 3.6)
+    assert(KiteEngine.kitesOneTouch(true, 17, 0, 3.5))
+    assert(KiteEngine.kitesOneTouch(true, 17, 0, 3.6))
+    assert( ! KiteEngine.kitesOneTouch(true, 17, 0, 3.7))
+    assert( ! KiteEngine.kitesOneTouch(true, 18, 0, 3.5))
     // Cooling hulls belong to the wounded bar, open blades to the plant.
-    assert( ! KiteEngine.kitesOneTouch(true, 17, 5, 2.5))
+    assert( ! KiteEngine.kitesOneTouch(true, 17, 5, 3.5))
     assert( ! KiteEngine.kitesOneTouch(true, 17, 0, 5.0))
     // No duel, no bar.
-    assert( ! KiteEngine.kitesOneTouch(false, 17, 0, 2.5))
+    assert( ! KiteEngine.kitesOneTouch(false, 17, 0, 3.5))
   }
 }

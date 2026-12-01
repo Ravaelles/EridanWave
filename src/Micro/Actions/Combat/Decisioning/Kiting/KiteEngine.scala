@@ -88,11 +88,14 @@ object KiteEngine {
 
   /** One-touch no-attack (owner order, watched game): below 18 total
    * HP a zealot volley (2x8) kills - never plant the loaded gun with
-   * blades inside 2.6 tiles, kite through it on the 12-tile stride
-   * instead so the speed edge still banks range. Cooling hulls belong
-   * to the wounded bar, open blades to the plant. */
+   * blades inside 3.6 tiles, kite through it on the 12-tile stride
+   * instead. Dragoon range is 4.0: a volley from 3.6+ lands while the
+   * blades still have to walk, instead of trading the hull for the
+   * shot. Cooling hulls belong to the wounded bar, open blades to the
+   * plant. Shooting from safety only - applied at critical HP alone,
+   * since it costs volleys whenever the gap stays shut. */
   val oneTouchHp: Int = 18
-  val oneTouchTiles: Double = 2.6
+  val oneTouchTiles: Double = 3.6
   def kitesOneTouch(duel: Boolean, totalHp: Int, cooldownLeft: Int, nearestMeleeTiles: Double): Boolean =
     duel && totalHp < oneTouchHp && cooldownLeft <= 0 && nearestMeleeTiles <= oneTouchTiles
 
