@@ -49,7 +49,7 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
     "Micro.Actions.Combat.Decisioning.Kiting.DuelScope",
     "Micro.Actions.Combat.Decisioning.Kiting.KiteDecision",
     "Micro.Actions.Combat.Decisioning.Skirmish.FightRules",
-    "Micro.Actions.Combat.Decisioning.DuelOrder",
+    "Micro.Actions.Combat.Decisioning.Combat.DuelOrder",
     "Micro.Actions.Combat.Decisioning.Kiting.FacingAway",
     "Micro.Actions.Combat.Decisioning.Kiting.HoldToShoot",
     "Micro.Actions.Combat.Decisioning.Kiting.KiteYield",
@@ -115,7 +115,9 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
     "Micro.Actions.Combat.Decisioning.Combat.SuicideEngage",
     "Micro.Actions.Combat.Decisioning.Combat.TankHug",
     "Micro.Actions.Combat.Decisioning.Combat.Techniques",
-    "Micro.Actions.Combat.Decisioning.Formation.StaticStandoff")
+    "Micro.Actions.Combat.Decisioning.Formation.StaticStandoff",
+    "Micro.Actions.Combat.Decisioning.Combat.EngageAdvance",
+    "Micro.Actions.Combat.Decisioning.Combat.VolleyDiscipline")
 
   /** Readers: take units, return data, write nothing (audit-verified). */
   private val exemptRead: Map[String, String] = Map(
@@ -140,7 +142,7 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
     "Micro.Formation.FormationSimple" -> "simple placements",
     "Micro.Actions.Basic.WorkerCombatSupport" -> "worker fight anchor check; caller moves",
     "Micro.Actions.Combat.Decisioning.Combat.CombatDistances" -> "approach/hold/chase spacing numbers",
-    "Micro.Actions.Combat.Decisioning.CombatSituation" -> "read-only combat facts; decides nothing",
+    "Micro.Actions.Combat.Decisioning.Combat.CombatSituation" -> "read-only combat facts; decides nothing",
     "Micro.Actions.Combat.Decisioning.Formation.OverwhelminglyStronger" -> "strength gate; caller skips dressing",
     "Micro.Actions.Combat.Decisioning.HandleEnemyCombatBuildings" -> "ordered static-defense gate; narrows behavior",
     "Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat" -> "never-retreat registry; caller holds",
