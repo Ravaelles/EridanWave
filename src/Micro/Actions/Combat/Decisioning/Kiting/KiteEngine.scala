@@ -298,11 +298,11 @@ object KiteEngine {
     else None
 
   /** Runway depth past a flee point, in tiles (owner order, 1DragWounded):
-   * two tiles past the spot must stay walkable, and so must four - a
-   * perpendicular wall or a tree line right behind the point turns the
-   * flight into a pocket. */
+   * two tiles past the spot must stay walkable, and so must four, six
+   * and ten - a perpendicular wall or a tree line anywhere on the ray
+   * turns the flight into a pocket and the volley after never comes. */
   val runwayNearTiles: Double = 2.0
-  val runwayFarTiles: Double = 4.0
+  val runwayFarTiles: Double = 10.0
 
   /**
    * Runway check (pure geometry over a walkability read): every whole
@@ -322,6 +322,34 @@ object KiteEngine {
       val along = i * 32.0
       walkable(Pixel((to.x + ux * along).toInt, (to.y + uy * along).toInt).tile)
     })
+  }
+
+  /**
+   * Flee direction check (owner order, 1DragWounded): a flee point
+   * closer to the chaser than we stand is not an escape - it walks
+   * into the mouth. Lateral holds keep the range; only strictly
+   * closer fails the spot so the search looks elsewhere instead.
+   */
+  def fleesAway(from: Pixel, to: Pixel, foe: Pixel): Boolean =
+    to.pixelDistance(foe) >= from.pixelDistance(foe)
+
+  /** Roam-scan fan, in rays: when the straight cruise and both square
+   * turns are gone, sample the ring and take the farthest safe ray. */
+  val scanDirs: Int = 8
+
+  /**
+   * Escape scan (pure geometry over walkability reads): sample a ring
+   * of rays around the hull and take the walkable, runway-clear pixel
+   * farthest from the chaser. Deterministic (fixed ring, first max
+   * wins), so the pick holds instead of jittering while the chaser
+   * moves. Boxed-in finds nothing and the press stands its ground.
+   */
+  def scanEscape(from: Pixel, foe: Pixel, stridePx: Double, walkable: Tile => Boolean): Option[Pixel] = {
+    val cands = (0 until scanDirs).map(i => {
+      val a = i * 2 * math.Pi / scanDirs
+      from.radiateRadians(a, stridePx)
+    }).filter(p => walkable(p.tile) && hasRunway(from, p, walkable))
+    cands.reduceOption((a, b) => if (a.pixelDistance(foe) >= b.pixelDistance(foe)) a else b)
   }
 
   // Duel ownership.

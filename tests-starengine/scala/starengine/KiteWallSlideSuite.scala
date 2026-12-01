@@ -73,8 +73,34 @@ class KiteWallSlideSuite extends AnyFunSuite with StarEngineSuite {
       ! world.groundPathExists(fx, fy, tx, ty)
 
     private def runwayClear(world: World, sx: Double, sy: Double, ax: Double, ay: Double): Boolean = {
-      val beyond = 4.0 * 32.0
+      val beyond = 10.0 * 32.0
       world.groundPathExists(sx, sy, sx + ax * beyond, sy + ay * beyond)
+    }
+
+    private def fleesAway(mx: Double, my: Double, tx: Double, ty: Double, fx: Double, fy: Double): Boolean = {
+      val from = Math.hypot(mx - fx, my - fy)
+      val to = Math.hypot(tx - fx, ty - fy)
+
+      to >= from
+    }
+
+    private def scanRing(world: World, me: Body, foe: Body): Option[(Double, Double)] = {
+      val cands = (0 until 8).map(i => {
+        val a = i * 2 * Math.PI / 8
+        (me.x + Math.cos(a) * stridePx, me.y + Math.sin(a) * stridePx)
+      }).filter(p => {
+        val cx = p._1
+        val cy = p._2
+        val n = Math.hypot(cx - me.x, cy - me.y)
+        if (n <= 0) false
+        else {
+          val ax = (cx - me.x) / n
+          val ay = (cy - me.y) / n
+          world.groundPathExists(me.x, me.y, cx, cy) && runwayClear(world, cx, cy, ax, ay)
+        }
+      })
+      if (cands.isEmpty) None
+      else Some(cands.maxBy(p => Math.hypot(p._1 - foe.x, p._2 - foe.y)))
     }
 
     override def direct(me: Body, world: World): Directive = {
@@ -88,7 +114,8 @@ class KiteWallSlideSuite extends AnyFunSuite with StarEngineSuite {
       val ay = dy / n
       val sx = me.x + ax * stridePx
       val sy = me.y + ay * stridePx
-      val straightOk = world.groundPathExists(me.x, me.y, sx, sy) && runwayClear(world, sx, sy, ax, ay)
+      val straightOk = world.groundPathExists(me.x, me.y, sx, sy) && runwayClear(world, sx, sy, ax, ay) &&
+        fleesAway(me.x, me.y, sx, sy, foe.x, foe.y)
       if (straightOk) {
         heldTurn = None
         MoveTo(sx, sy)
@@ -112,14 +139,33 @@ class KiteWallSlideSuite extends AnyFunSuite with StarEngineSuite {
           val leftFarther = Math.hypot(lx - foe.x, ly - foe.y) >= Math.hypot(rx - foe.x, ry - foe.y)
           KiteEngine.pickWallSlide(leftBlocked, rightBlocked, leftFarther) match {
             case Some(turn) =>
-              turns += 1
-              heldTurn = Some(turn)
               val ca = Math.cos(turn)
               val sa = Math.sin(turn)
-              MoveTo(me.x + (ax * ca - ay * sa) * stridePx, me.y + (ax * sa + ay * ca) * stridePx)
+              val tx = me.x + (ax * ca - ay * sa) * stridePx
+              val ty = me.y + (ax * sa + ay * ca) * stridePx
+              if (fleesAway(me.x, me.y, tx, ty, foe.x, foe.y)) {
+                turns += 1
+                heldTurn = Some(turn)
+                MoveTo(tx, ty)
+              } else scanRing(world, me, foe) match {
+                case Some((cx, cy)) =>
+                  turns += 1
+                  heldTurn = None
+                  MoveTo(cx, cy)
+                case None =>
+                  pressedDests += 1
+                  MoveTo(sx, sy)
+              }
             case None =>
-              pressedDests += 1
-              MoveTo(sx, sy)
+              scanRing(world, me, foe) match {
+                case Some((cx, cy)) =>
+                  turns += 1
+                  heldTurn = None
+                  MoveTo(cx, cy)
+                case None =>
+                  pressedDests += 1
+                  MoveTo(sx, sy)
+              }
           }
       }
     }

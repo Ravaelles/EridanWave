@@ -247,18 +247,21 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
     // own reach, and dying hulls keep their far flight.
     val committed =
       if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) {
+        val foePx = unit.matchups.targetNearest.get.pixel
         val far = unit.pixel.project(leashedAway, dragoon.packBandTiles * 32.0)
         // Runway (owner order, 1DragWounded): a stride counts only with
-        // room past it - two and four tiles on must stay walkable, or
-        // the flight ends against a perpendicular wall or a tree line
-        // and the next volley never comes. Same stride, turned ray.
-        if (far.walkable && hasRunway(unit.pixel, far)) far
-        // Walled cruise (owner order, 1DragWounded): a held heading ending
-        // Walled cruise (owner order, 1DragWounded): a held heading ending
-        // in a wall turns square along it instead of pressing it - speed
-        // into a dead end is death, and the clamp below would pose the
-        // hull for free swings. Same stride, turned ray, foe-far side.
-        else wallSlide(unit, unit.matchups.targetNearest.get, leashedAway, dragoon.packBandTiles * 32.0)
+        // room past it - two, four, six and ten tiles on must stay
+        // walkable, or the flight ends against a perpendicular wall or a
+        // tree line and the next volley never comes. A stride into the
+        // mouth is no escape either - a point nearer the chaser than we
+        // stand walks in, so the search looks elsewhere instead. Same
+        // stride, turned ray, then the ring scan.
+        if (far.walkable && hasRunway(unit.pixel, far) && KiteEngine.fleesAway(unit.pixel, far, foePx)) far
+        else {
+          val slide = wallSlide(unit, unit.matchups.targetNearest.get, leashedAway, dragoon.packBandTiles * 32.0)
+          if (KiteEngine.fleesAway(unit.pixel, slide, foePx)) slide
+          else scanEscape(unit, foePx, dragoon.packBandTiles * 32.0).getOrElse(slide)
+        }
       } else leashedAway
     // Steady the course: re-deriving the heading every frame from a
     // jittering chaser turns forever instead of cruising, so a held
@@ -362,12 +365,22 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
 
   /**
    * Runway seam (thin game read over the pure kernel): a flee point
-   * counts only if the ray keeps going - the kernel checks two and
-   * four tiles past the point, so a perpendicular wall or a tree line
-   * right behind it fails the stride instead of pocketing the flight.
+   * counts only if the ray keeps going - the kernel checks two, four,
+   * six and ten tiles past the point, so a perpendicular wall or a tree
+   * line anywhere on the ray fails the stride instead of pocketing it.
    */
   private def hasRunway(from: Mathematics.Points.Pixel, to: Mathematics.Points.Pixel): Boolean =
     KiteEngine.hasRunway(from, to, _.walkable)
+
+  /**
+   * Escape scan seam (thin game reads over the pure kernel): the
+   * straight cruise walks into the mouth and both square turns fail it
+   * too, so sample the ring and take the walkable, runway-clear pixel
+   * farthest from the chaser. Deterministic, so no in-place hopping.
+   * Boxed-in finds nothing and the press holds the slide point.
+   */
+  private def scanEscape(unit: FriendlyUnitInfo, foePx: Mathematics.Points.Pixel, stridePx: Double): Option[Mathematics.Points.Pixel] =
+    KiteEngine.scanEscape(unit.pixel, foePx, stridePx, _.walkable)
 
   // Static standoff: an idle unit standing inside a defensive building's
   // reach while the cluster takes fire steps out to range + margin + bonus

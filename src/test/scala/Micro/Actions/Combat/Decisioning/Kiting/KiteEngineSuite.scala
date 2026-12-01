@@ -553,7 +553,7 @@ class KiteEngineSuite extends AnyFunSuite {
   test("a flee spot counts only with runway past it (1DragWounded walls and trees)") {
     import Mathematics.Points.{Pixel, Tile}
     assert(KiteEngine.runwayNearTiles == 2.0)
-    assert(KiteEngine.runwayFarTiles == 4.0)
+    assert(KiteEngine.runwayFarTiles == 10.0)
     val from = Pixel(0, 0)
     val to = Pixel(10 * 32, 0)
     val clear: Tile => Boolean = _ => true
@@ -567,5 +567,47 @@ class KiteEngineSuite extends AnyFunSuite {
     // A wall right behind the spot kills it as well (no room to run on).
     val wallAt1: Tile => Boolean = t => t.x != 11
     assert( ! KiteEngine.hasRunway(from, to, wallAt1))
+    // Six and ten tiles out count the same: the horizon covers the
+    // whole escape, not just the wall behind the spot.
+    val wallAt6: Tile => Boolean = t => t.x != 16
+    assert( ! KiteEngine.hasRunway(from, to, wallAt6))
+    val wallAt10: Tile => Boolean = t => t.x != 20
+    assert( ! KiteEngine.hasRunway(from, to, wallAt10))
+    val wallAt3: Tile => Boolean = t => t.x != 13
+    assert( ! KiteEngine.hasRunway(from, to, wallAt3))
+  }
+
+  test("a flee spot closer to the chaser than we stand is no escape") {
+    import Mathematics.Points.Pixel
+    // Fleeing into the mouth is not fleeing: the straight stride must
+    // not shorten the gap, or the search looks elsewhere instead.
+    // Lateral holds keep the range; only strictly closer fails.
+    val me = Pixel(0, 0)
+    val away = Pixel(-6 * 32, 0)
+    val foe = Pixel(10 * 32, 0)
+    assert(KiteEngine.fleesAway(me, away, foe))
+    assert(KiteEngine.fleesAway(me, me, foe))
+    assert(KiteEngine.fleesAway(me, Pixel(0, 6 * 32), foe))
+    assert( ! KiteEngine.fleesAway(me, Pixel(6 * 32, 0), foe))
+  }
+
+  test("a boxed hull scans the ring and takes the farthest safe ray") {
+    import Mathematics.Points.{Pixel, Tile}
+    // No straight cruise, no square turn: sample the ring and walk the
+    // ray farthest from the chaser - deterministic, so no flap. A full
+    // box finds nothing and the press stands its ground.
+    assert(KiteEngine.scanDirs == 8)
+    val me = Pixel(0, 0)
+    val foe = Pixel(20 * 32, 0)
+    val open: Tile => Boolean = _ => true
+    assert(KiteEngine.scanEscape(me, foe, 6 * 32.0, open).contains(Pixel(-6 * 32, 0)))
+    // A wall on the west arm sends the flight north instead (unique max).
+    val eastHalf: Tile => Boolean = t => t.x >= 0 && t.y >= 0
+    assert(KiteEngine.scanEscape(me, foe, 6 * 32.0, eastHalf).contains(Pixel(0, 6 * 32)))
+    // Nothing walkable past the hull: boxed, hold the press.
+    // (Coordinate compare, not Tile == : tile hashing folds on the
+    // seeded map width, so suites never rely on it.)
+    val shut: Tile => Boolean = t => t.x == me.x / 32 && t.y == me.y / 32
+    assert(KiteEngine.scanEscape(me, foe, 6 * 32.0, shut).isEmpty)
   }
 }
