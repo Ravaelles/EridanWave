@@ -28,6 +28,14 @@ trait DragoonDuel extends KiteProfile {
   var pvzKiteCooldownFrames: Int = 10
   var pvzWoundedKiteCooldownFrames: Int = 7
 
+  // Ling press, in frames and tiles (owner order, Drag_v_LingsUpg):
+  // a PvZ dragoon with seven-plus frames on the gun and a Zergling
+  // inside 3.3 tiles always yields - standing the trade against
+  // closing speedlings donates the hull one volley at a time. No
+  // health, facing or chase gates: the radius is the gate.
+  var lingPressCooldownFrames: Int = 7
+  var lingPressTiles: Double = 3.3
+
   // Dragoon radii, in tiles.
   var kiteContactTiles: Double = 2.6
   var holdContactTiles: Double = 2.7

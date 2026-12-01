@@ -67,6 +67,15 @@ object KiteEngine {
   def pressesEarly(pvzDuel: Boolean, cooling: Boolean, meleeChase: Boolean): Boolean =
     pvzDuel && cooling && meleeChase
 
+  /** Ling press (owner order, Drag_v_LingsUpg): a PvZ dragoon with
+   * seven-plus frames on the gun and a Zergling inside 3.3 tiles
+   * always yields - standing the trade against closing speedlings
+   * donates the hull one volley at a time. No health, facing or chase
+   * gates: the radius is the gate. Mirrors the early press beside it,
+   * with its own bar instead of the chase band. */
+  def pressesLings(profile: DragoonDuel, pvzDuel: Boolean, cooldownLeft: Int, lingClose33: Boolean): Boolean =
+    pvzDuel && cooldownLeft >= profile.lingPressCooldownFrames && lingClose33
+
   /** Hydra press (owner order, ZealDrag_v_LingsHydra): a wounded PvZ
    * dragoon yields to hydras closing inside the chase band instead of
    * trading the whole cooldown standing - shields at forty or less with

@@ -786,4 +786,39 @@ class KiteDecisionSuite extends AnyFunSuite {
       hasDesignatedChaser = false)
     assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
   }
+
+  test("cooling dragoons yield to a ling inside 3.3 tiles, healthy and outranging or not") {
+    // Drag_v_LingsUpg: a fresh hull with a mid-cooldown gun and a
+    // ling closing inside the press radius never stands the trade -
+    // no health gate, no facing dismissal, no chase band. The radius
+    // is the gate.
+    val f = base.copy(
+      cooldownLeft = 7,
+      shieldWound = 0,
+      shieldPoints = 80,
+      maxShields = 80,
+      totalHealth = 180,
+      hitPoints = 100,
+      fullyHealthy = true,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = true,
+      meleeChase = false,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = false,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      nearestMeleeTiles = 3.0,
+      lingClose33 = true)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = true))
+  }
 }

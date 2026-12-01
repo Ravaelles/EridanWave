@@ -66,6 +66,7 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
         meleeClose27 = live.exists(f => f.kind.melee && me.dist(f) <= 2.7 * 32.0),
         meleeVeryClose25 = live.exists(f => f.kind.melee && me.dist(f) <= 2.5 * 32.0),
         meleeInContactRadius = live.exists(f => f.kind.melee && me.dist(f) <= profile.contactRadiusTiles * 32.0),
+        lingClose33 = live.exists(f => f.kind == Zerg.Zergling && me.dist(f) <= profile.lingPressTiles * 32.0),
         clearWithin2Tiles = ! live.exists(f => me.dist(f) <= 64.0),
         nothingReachesWithBonus = ! live.exists(f => f.damageAgainst(me) > 0 && f.rangeAgainst(me) > 0 && me.dist(f) <= f.rangeAgainst(me) + profile.rimBonusTiles * 32.0),
         victimInRange = victim.exists(v => me.dist(v) <= me.rangeAgainst(v)),
@@ -174,12 +175,12 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
 
   private case class Outcome(dealt: Double, maxDriftPx: Double, holds: Int, yields: Int, frames: Int, alive: Boolean, first: Option[String])
 
-  private def grind(oursP: Body => Pilot, cooldown: Int, lings: Int = 2, wound: Int = 0): Outcome = {
+  private def grind(oursP: Body => Pilot, cooldown: Int, lings: Int = 2, wound: Int = 0, lingDistTiles: Double = 3.0): Outcome = {
     val dragoon = new Body(Protoss.Dragoon, 600.0, 900.0, Protoss.Dragoon.maxTotalHealth - wound)
     dragoon.cooldownLeft = cooldown
     val hydra = new Body(Zerg.Hydralisk, 600.0, 900.0 - 3.5 * 32.0, Zerg.Hydralisk.maxTotalHealth)
     val pack = (0 until lings).map(i =>
-      new Body(Zerg.Zergling, 600.0 + (i - (lings - 1) / 2.0) * 40.0, 900.0 - 3.0 * 32.0, Zerg.Zergling.maxTotalHealth))
+      new Body(Zerg.Zergling, 600.0 + (i - (lings - 1) / 2.0) * 40.0, 900.0 - lingDistTiles * 32.0, Zerg.Zergling.maxTotalHealth))
     val foes = Seq(hydra) ++ pack
     val pilot = oursP(dragoon)
     val world = new World(Seq(dragoon), foes, (Seq(dragoon).map(o => o -> pilot) ++ foes.map(f => f -> new Pilots.ZombieAttack(w => w.ours, (600.0, 1400.0)))).toMap, Seq.empty)
@@ -203,8 +204,11 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
 
   test("the verdict holds the rim instead of yielding it from frame zero") {
     // Marked just enough to lift the fresh-hold below the bar: the
-    // rim owns the firing position, never the wound ladder.
-    val rim = grind(_ => new VerdictPilot, cooldown = 9, wound = 10)
+    // rim owns the firing position, never the wound ladder. Lings
+    // wait outside the 3.3 press radius on purpose: inside it the
+    // ling press owns the frame by owner order, and this scenario
+    // pins the rim, not the press.
+    val rim = grind(_ => new VerdictPilot, cooldown = 9, wound = 10, lingDistTiles = 4.0)
     println(s"DIAG verdict dealt=${rim.dealt.toInt} drift=${rim.maxDriftPx.toInt}px holds=${rim.holds} yields=${rim.yields} frames=${rim.frames} alive=${rim.alive} first=${rim.first}")
     assert(rim.holds > 0, "the verdict never owned a frame - the press walked the hull out of its own reach")
     assert(rim.first.contains("HoldGround"), "the opening frame must hold the firing position, not yield it")
