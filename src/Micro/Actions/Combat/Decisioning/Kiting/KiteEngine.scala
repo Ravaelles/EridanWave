@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Kiting
 
 import Mathematics.Maff
+import Mathematics.Points.{Pixel, Tile}
 
 /**
  * Kite engine (owner order: compose, never reimplement): every pure
@@ -295,6 +296,33 @@ object KiteEngine {
     if ( ! leftBlocked && (rightBlocked || leftFarther)) Some(wallSlideRadians)
     else if ( ! rightBlocked) Some(-wallSlideRadians)
     else None
+
+  /** Runway depth past a flee point, in tiles (owner order, 1DragWounded):
+   * two tiles past the spot must stay walkable, and so must four - a
+   * perpendicular wall or a tree line right behind the point turns the
+   * flight into a pocket. */
+  val runwayNearTiles: Double = 2.0
+  val runwayFarTiles: Double = 4.0
+
+  /**
+   * Runway check (pure geometry over a walkability read): every whole
+   * tile from the flee point out to the far depth must stay walkable,
+   * or running on parks the next flight in a pocket and the volley
+   * after it never comes. The seam feeds live tile reads; suites pin a
+   * wall with a lambda. A zero-length ray checks the spot itself.
+   */
+  def hasRunway(from: Pixel, to: Pixel, walkable: Tile => Boolean): Boolean = {
+    val dx = to.x - from.x
+    val dy = to.y - from.y
+    val dist = math.hypot(dx, dy)
+    val ux = if (dist <= 0) 0.0 else dx / dist
+    val uy = if (dist <= 0) 0.0 else dy / dist
+    val steps = math.max(1, math.round(runwayFarTiles).toInt)
+    (1 to steps).forall(i => {
+      val along = i * 32.0
+      walkable(Pixel((to.x + ux * along).toInt, (to.y + uy * along).toInt).tile)
+    })
+  }
 
   // Duel ownership.
 

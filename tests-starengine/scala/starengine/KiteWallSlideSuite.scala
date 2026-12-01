@@ -26,6 +26,12 @@ class KiteWallSlideSuite extends AnyFunSuite with StarEngineSuite {
     (300.0, -1400.0, 1400.0, 1400.0),
     (-1400.0, 800.0, 1400.0, 1400.0))
 
+  /** Thin perpendicular wall: the straight stride stays walkable, but
+   * two and four tiles past it the wall stands - open ground on both
+   * sides, so the flight has somewhere to turn to. */
+  private val rectsRunway = Seq(
+    (-400.0, 700.0, 400.0, 740.0))
+
   /** Wall-block physics (mirrors the walkable clamp): bodies never rest inside blocked ground. */
   private class WallBlock extends Constraint {
     private def containing(b: Body): Option[(Double, Double, Double, Double)] =
@@ -53,13 +59,23 @@ class KiteWallSlideSuite extends AnyFunSuite with StarEngineSuite {
     }
   }
 
-  /** Shipped seam, mirrored: hold course on a walkable ray, slide square on a walled one. */
+  /** Shipped seam, mirrored: hold course on a walkable ray with runway,
+   * slide square on a walled one - and on a walkable ray with none.
+   * A stride point can be walkable with a perpendicular wall right
+   * behind it (1DragWounded trees); holding that course presses into
+   * the pocket and mills there while the chaser closes in. */
   private class SlidePilot extends Pilot {
     var turns = 0
     var pressedDests = 0
+    var heldTurn: Option[Double] = None
 
     private def pointBlocked(world: World, fx: Double, fy: Double, tx: Double, ty: Double): Boolean =
       ! world.groundPathExists(fx, fy, tx, ty)
+
+    private def runwayClear(world: World, sx: Double, sy: Double, ax: Double, ay: Double): Boolean = {
+      val beyond = 4.0 * 32.0
+      world.groundPathExists(sx, sy, sx + ax * beyond, sy + ay * beyond)
+    }
 
     override def direct(me: Body, world: World): Directive = {
       val foe = world.nearestFoeOf(me, world.foes, (_, _) => true).getOrElse(return Hold)
@@ -72,26 +88,39 @@ class KiteWallSlideSuite extends AnyFunSuite with StarEngineSuite {
       val ay = dy / n
       val sx = me.x + ax * stridePx
       val sy = me.y + ay * stridePx
-      if (world.groundPathExists(me.x, me.y, sx, sy)) {
+      val straightOk = world.groundPathExists(me.x, me.y, sx, sy) && runwayClear(world, sx, sy, ax, ay)
+      if (straightOk) {
+        heldTurn = None
         MoveTo(sx, sy)
-      } else {
-        val lx = me.x - ay * stridePx
-        val ly = me.y + ax * stridePx
-        val rx = me.x + ay * stridePx
-        val ry = me.y - ax * stridePx
-        val leftBlocked = pointBlocked(world, me.x, me.y, lx, ly)
-        val rightBlocked = pointBlocked(world, me.x, me.y, rx, ry)
-        val leftFarther = Math.hypot(lx - foe.x, ly - foe.y) >= Math.hypot(rx - foe.x, ry - foe.y)
-        KiteEngine.pickWallSlide(leftBlocked, rightBlocked, leftFarther) match {
-          case Some(turn) =>
-            turns += 1
-            val ca = Math.cos(turn)
-            val sa = Math.sin(turn)
-            MoveTo(me.x + (ax * ca - ay * sa) * stridePx, me.y + (ax * sa + ay * ca) * stridePx)
-          case None =>
-            pressedDests += 1
-            MoveTo(sx, sy)
-        }
+      } else heldTurn match {
+        // Steady the course (mirrors production headings): re-deriving
+        // the turn every frame off a jittering chase turns forever
+        // instead of cruising - hold the slide while the straight ray
+        // stays blocked.
+        case Some(t) =>
+          turns += 1
+          val ca = Math.cos(t)
+          val sa = Math.sin(t)
+          MoveTo(me.x + (ax * ca - ay * sa) * stridePx, me.y + (ax * sa + ay * ca) * stridePx)
+        case None =>
+          val lx = me.x - ay * stridePx
+          val ly = me.y + ax * stridePx
+          val rx = me.x + ay * stridePx
+          val ry = me.y - ax * stridePx
+          val leftBlocked = pointBlocked(world, me.x, me.y, lx, ly)
+          val rightBlocked = pointBlocked(world, me.x, me.y, rx, ry)
+          val leftFarther = Math.hypot(lx - foe.x, ly - foe.y) >= Math.hypot(rx - foe.x, ry - foe.y)
+          KiteEngine.pickWallSlide(leftBlocked, rightBlocked, leftFarther) match {
+            case Some(turn) =>
+              turns += 1
+              heldTurn = Some(turn)
+              val ca = Math.cos(turn)
+              val sa = Math.sin(turn)
+              MoveTo(me.x + (ax * ca - ay * sa) * stridePx, me.y + (ax * sa + ay * ca) * stridePx)
+            case None =>
+              pressedDests += 1
+              MoveTo(sx, sy)
+          }
       }
     }
   }
@@ -144,6 +173,39 @@ class KiteWallSlideSuite extends AnyFunSuite with StarEngineSuite {
     val (_, _, pressed, x, y) = duel(slide = false)
     assert(pressed > 0, "the control never pressed - geometry wrong, not the seam")
     assert(math.abs(y - 800.0) <= 64.0, f"the presser left the wall it should hug: ends at y=$y%.0f")
+  }
+
+  private def duelRunway(slide: Boolean): (Boolean, Int, Int, Double, Double) = {
+    val dragoon = new Body(Protoss.Dragoon, 0.0, 500.0, Protoss.Dragoon.maxTotalHealth)
+    val zealot = new Body(Protoss.Zealot, 0.0, 100.0, Protoss.Zealot.maxTotalHealth)
+    val pilot = if (slide) new SlidePilot else new PressPilot
+    val world = new World(Seq(dragoon), Seq(zealot),
+      Map(dragoon -> pilot, zealot -> new Pilots.ZombieAttack(_.ours, (0.0, 500.0))), Seq(new WallBlock))
+    world.blockedRects = rectsRunway
+    while (world.frame < 1500 && dragoon.alive) world.step()
+    val turns = pilot match { case s: SlidePilot => s.turns; case _ => 0 }
+    val pressed = pilot match {
+      case s: SlidePilot => s.pressedDests
+      case p: PressPilot  => p.pressedDests
+    }
+    println(s"DIAG runway slide=$slide alive=${dragoon.alive} frame=${world.frame} turns=$turns pressed=$pressed end=(${dragoon.x.toInt},${dragoon.y.toInt}) foe=(${zealot.x.toInt},${zealot.y.toInt})")
+    (dragoon.alive, turns, pressed, dragoon.x, dragoon.y)
+  }
+
+  test("a walkable stride without runway slides instead of pressing the pocket") {
+    // 1DragWounded trees: the straight stride stays walkable with a
+    // perpendicular wall two tiles behind it - only the runway check
+    // turns the cruise, the walkability check alone holds the course.
+    val (alive, turns, pressed, x, y) = duelRunway(slide = true)
+    assert(turns > 0, "the cruise never met the wall - geometry wrong, not the seam")
+    assert(pressed == 0, "the slide pressed a runway-less ray it should have turned on")
+    assert(alive, "the slider died - the turn aims wrong")
+  }
+
+  test("the old course presses a runway-less stride and mills in the pocket") {
+    val (_, _, pressed, x, y) = duelRunway(slide = false)
+    assert(pressed > 0, "the control never pressed - geometry wrong, not the seam")
+    assert(y >= 690.0, f"the presser left the wall it mills at: ends at y=$y%.0f")
   }
 }
 

@@ -248,7 +248,12 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
     val committed =
       if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) {
         val far = unit.pixel.project(leashedAway, dragoon.packBandTiles * 32.0)
-        if (far.walkable) far
+        // Runway (owner order, 1DragWounded): a stride counts only with
+        // room past it - two and four tiles on must stay walkable, or
+        // the flight ends against a perpendicular wall or a tree line
+        // and the next volley never comes. Same stride, turned ray.
+        if (far.walkable && hasRunway(unit.pixel, far)) far
+        // Walled cruise (owner order, 1DragWounded): a held heading ending
         // Walled cruise (owner order, 1DragWounded): a held heading ending
         // in a wall turns square along it instead of pressing it - speed
         // into a dead end is death, and the clamp below would pose the
@@ -340,18 +345,29 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
    * square along it instead. Both slide rays are probed walkable and
    * the foe-far side wins; boxed-in falls back to the clamped point -
    * pressing a wall we cannot leave still beats standing in the open.
+   * Slide rays need runway too: turning along a wall that pockets two
+   * tiles on just trades one trap for another.
    */
   private def wallSlide(unit: FriendlyUnitInfo, foe: UnitInfo, away: Mathematics.Points.Pixel, stridePx: Double): Mathematics.Points.Pixel = {
     val base = unit.pixel.radiansTo(away)
     val leftPt = unit.pixel.radiateRadians(base + KiteEngine.wallSlideRadians, stridePx)
     val rightPt = unit.pixel.radiateRadians(base - KiteEngine.wallSlideRadians, stridePx)
     KiteEngine.pickWallSlide(
-      leftBlocked = ! leftPt.walkable,
-      rightBlocked = ! rightPt.walkable,
+      leftBlocked = ! leftPt.walkable || ! hasRunway(unit.pixel, leftPt),
+      rightBlocked = ! rightPt.walkable || ! hasRunway(unit.pixel, rightPt),
       leftFarther = leftPt.pixelDistance(foe.pixel) >= rightPt.pixelDistance(foe.pixel))
       .map(turn => unit.pixel.radiateRadians(base + turn, stridePx).walkablePixel)
       .getOrElse(away.walkablePixel)
   }
+
+  /**
+   * Runway seam (thin game read over the pure kernel): a flee point
+   * counts only if the ray keeps going - the kernel checks two and
+   * four tiles past the point, so a perpendicular wall or a tree line
+   * right behind it fails the stride instead of pocketing the flight.
+   */
+  private def hasRunway(from: Mathematics.Points.Pixel, to: Mathematics.Points.Pixel): Boolean =
+    KiteEngine.hasRunway(from, to, _.walkable)
 
   // Static standoff: an idle unit standing inside a defensive building's
   // reach while the cluster takes fire steps out to range + margin + bonus

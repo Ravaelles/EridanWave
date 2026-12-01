@@ -540,4 +540,23 @@ class KiteEngineSuite extends AnyFunSuite {
     assert(KiteEngine.pickWallSlide(leftBlocked = true, rightBlocked = true, leftFarther = true).isEmpty)
     assert(KiteEngine.pickWallSlide(leftBlocked = true, rightBlocked = true, leftFarther = false).isEmpty)
   }
+
+  test("a flee spot counts only with runway past it (1DragWounded walls and trees)") {
+    import Mathematics.Points.{Pixel, Tile}
+    assert(KiteEngine.runwayNearTiles == 2.0)
+    assert(KiteEngine.runwayFarTiles == 4.0)
+    val from = Pixel(0, 0)
+    val to = Pixel(10 * 32, 0)
+    val clear: Tile => Boolean = _ => true
+    assert(KiteEngine.hasRunway(from, to, clear))
+    // A wall two tiles past the spot kills the runway (perpendicular wall).
+    val wallAt2: Tile => Boolean = t => t.x != 12
+    assert( ! KiteEngine.hasRunway(from, to, wallAt2))
+    // A tree line four tiles past the spot kills it too.
+    val wallAt4: Tile => Boolean = t => t.x != 14
+    assert( ! KiteEngine.hasRunway(from, to, wallAt4))
+    // A wall right behind the spot kills it as well (no room to run on).
+    val wallAt1: Tile => Boolean = t => t.x != 11
+    assert( ! KiteEngine.hasRunway(from, to, wallAt1))
+  }
 }
