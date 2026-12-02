@@ -228,6 +228,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Wounded smoke-D0/1 2026-12-02 (smoke: D0/1 w 15s, 0 killi, zgon f356 mimo Kite+Volley; dobitka x3: 2-0 (V794 + V1025, k2/l0) + 1 no-attach - smoke to wariancja monety, nie regresja. Bez kodu.)
 
+- Closing rank 2026-12-02 (sonda Drill: handover po f17 OK, wrog widoczny 7 tiles, linia siadala - winny pozujacy promien 12.5 (sloty byly celem, nie kierunkiem). Domykajacy promien: min(12.5, gap-1, floor 2); kernel + suita + StarEngine 21->2 z trzymanym szeregiem. A/B Zeal_v_Lings x3: 3-0 (V21/4 + V21/2 + V21/3, k63/l9) z k0/l0. KEEP.
+
 ## Parked (do not touch)
 
 - 3Drag, 1v4, 2Zeal lings, LingsHydra, P_v_Lurkers maps (unwinnable setups or separate units).
