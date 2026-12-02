@@ -49,4 +49,13 @@ class FlapLedgerSuite extends AnyFunSuite {
     assert(pairs.head._1 == "Move>Hold" || pairs.head._1 == "Hold>Move")
     assert(FlapLedger.summary().contains(pairs.head._1))
   }
+
+  test("the door can read the last issuance") {
+    FlapLedger.reset()
+    assert(FlapLedger.lastOrder(7).isEmpty)
+    FlapLedger.note(7, "Dragoon", FlapLedger.MoveKind, 100)
+    assert(FlapLedger.lastOrder(7).contains((FlapLedger.MoveKind, 100)))
+    FlapLedger.note(7, "Dragoon", FlapLedger.HoldKind, 102)
+    assert(FlapLedger.lastOrder(7).contains((FlapLedger.HoldKind, 102)))
+  }
 }

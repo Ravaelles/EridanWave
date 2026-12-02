@@ -68,6 +68,10 @@ object FlapLedger extends PerGame {
   def topPairs(maxRows: Int = 3): Seq[(String, Int)] =
     pairs.toSeq.sortBy(-_._2).take(maxRows)
 
+  /** Last issuance per unit, for the continuity door - one memory. */
+  def lastOrder(unitId: Int): Option[(OrderKind, Int)] =
+    lastKind.get(unitId)
+
   private def offenders(maxRows: Int): String =
     flaps.toSeq.filter(_._2 >= thresholdFlaps).sortBy(-_._2).take(maxRows)
       .map { case (id, count) => s"${classById.getOrElse(id, "?")} #$id ${count}x" }

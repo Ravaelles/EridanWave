@@ -50,4 +50,20 @@ object OrderLatch {
    */
   def allowsAttack(geometricallyInRange: Boolean, gunReady: Boolean): Boolean =
     geometricallyInRange && gunReady
+
+  /**
+   * Door mapping (pure issuer for the suite): every duel door reads as
+   * exactly one order kind, everything else bypasses the latch -
+   * workers, transports and abilities never stand down here.
+   */
+  def kindOf(issuer: OrderIssuer.Issuer): Option[Debugging.FlapLedger.OrderKind] =
+    issuer match {
+      case OrderIssuer.MoveStep       => Some(Debugging.FlapLedger.MoveKind)
+      case OrderIssuer.MoveAttackMove => Some(Debugging.FlapLedger.AttackMoveKind)
+      case OrderIssuer.MovePatrol     => Some(Debugging.FlapLedger.MoveKind)
+      case OrderIssuer.MoveStop       => Some(Debugging.FlapLedger.HoldKind)
+      case OrderIssuer.MoveHold       => Some(Debugging.FlapLedger.HoldKind)
+      case OrderIssuer.EngageAttack   => Some(Debugging.FlapLedger.AttackKind)
+      case _                          => None
+    }
 }

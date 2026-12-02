@@ -36,4 +36,19 @@ class OrderLatchSuite extends AnyFunSuite {
     assert( ! OrderLatch.allowsAttack(geometricallyInRange = true, gunReady = false))
     assert( ! OrderLatch.allowsAttack(geometricallyInRange = false, gunReady = false))
   }
+
+  test("every duel door maps to exactly one order kind") {
+    assert(OrderLatch.kindOf(OrderIssuer.MoveStep) == Some(Debugging.FlapLedger.MoveKind))
+    assert(OrderLatch.kindOf(OrderIssuer.MoveAttackMove) == Some(Debugging.FlapLedger.AttackMoveKind))
+    assert(OrderLatch.kindOf(OrderIssuer.MovePatrol) == Some(Debugging.FlapLedger.MoveKind))
+    assert(OrderLatch.kindOf(OrderIssuer.MoveStop) == Some(Debugging.FlapLedger.HoldKind))
+    assert(OrderLatch.kindOf(OrderIssuer.MoveHold) == Some(Debugging.FlapLedger.HoldKind))
+    assert(OrderLatch.kindOf(OrderIssuer.EngageAttack) == Some(Debugging.FlapLedger.AttackKind))
+  }
+
+  test("non-duel doors bypass the latch") {
+    assert(OrderLatch.kindOf(OrderIssuer.WorkGather).isEmpty)
+    assert(OrderLatch.kindOf(OrderIssuer.EngageTech).isEmpty)
+    assert(OrderLatch.kindOf(OrderIssuer.TransportUnload).isEmpty)
+  }
 }
