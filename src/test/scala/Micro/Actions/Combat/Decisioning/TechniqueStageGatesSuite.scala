@@ -105,4 +105,17 @@ class TechniqueStageGatesSuite extends AnyFunSuite {
     assert( ! TechniquePipeline.SuperKiteStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 3)))
     assert( ! TechniquePipeline.SuperKiteStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Corsair, 4)))
   }
+
+  test("mop-up owns dressed frames with nothing left to dress for") {
+    // Owner order (3Drag_v_Zealots closure): a dressed pack with no
+    // visible enemy and no fresh trail roams instead of milling at
+    // the terminus until the clock runs out - the dress keeps every
+    // frame where contact or a fresh trail exists to form against.
+    assert(TechniquePipeline.WalkStage.mopUpOwnsUnclaimed(dressHeld = false, retreatHeld = false, hasVisibleEnemies = false, freshExists = false))
+    assert(TechniquePipeline.WalkStage.mopUpOwnsUnclaimed(dressHeld = true, retreatHeld = false, hasVisibleEnemies = false, freshExists = false))
+    assert( ! TechniquePipeline.WalkStage.mopUpOwnsUnclaimed(dressHeld = true, retreatHeld = false, hasVisibleEnemies = true, freshExists = false))
+    assert( ! TechniquePipeline.WalkStage.mopUpOwnsUnclaimed(dressHeld = true, retreatHeld = false, hasVisibleEnemies = false, freshExists = true))
+    assert( ! TechniquePipeline.WalkStage.mopUpOwnsUnclaimed(dressHeld = true, retreatHeld = true, hasVisibleEnemies = false, freshExists = false))
+    assert( ! TechniquePipeline.WalkStage.mopUpOwnsUnclaimed(dressHeld = false, retreatHeld = true, hasVisibleEnemies = false, freshExists = false))
+  }
 }

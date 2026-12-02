@@ -127,6 +127,21 @@ private[Decisioning] object TechniquePipeline {
     def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
     def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
+    /**
+     * Mop-up ownership of unclaimed frames (pure flags for the suite):
+     * the dress and the retreat keep frames where contact or a fresh
+     * trail exists to form against, so the march never steals a
+     * forming line or a withdrawal - with nothing left to dress for
+     * the mop-up roams instead of milling at the terminus until the
+     * clock runs out (3Drag_v_Zealots closure).
+     */
+    def mopUpOwnsUnclaimed(
+      dressHeld: Boolean,
+      retreatHeld: Boolean,
+      hasVisibleEnemies: Boolean,
+      freshExists: Boolean): Boolean =
+      ! retreatHeld && (! dressHeld || (! hasVisibleEnemies && ! freshExists))
+
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
       // A latched mop-up owns the march gait: while the committed memory
       // stays huntable the line walks it down instead of marching home
@@ -153,12 +168,16 @@ private[Decisioning] object TechniquePipeline {
       // this stage means the duel declined, whatever the technique. Fresh
       // trails hunt first - blind with a fresh memory the hull walks the
       // trail down instead of roaming ghosts; stale trails roam through
-      // the search below. The dress and the retreat keep theirs, so the
-      // march never steals a forming line or a withdrawal.
+      // the search below. The dress and the retreat keep frames where
+      // contact or a fresh trail exists to form against - with nothing
+      // left to dress for the mop-up roams instead of milling.
       val dressHeld =
         Tactic.Squads.Decisions.MotionVerdict.held(unit.id, With.frame) == Tactic.Squads.Decisions.MotionVerdict.Dress
       val retreatHeld = Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame)
-      if (dressHeld || retreatHeld) return UnitControl.Declined
+      val hasVisibleEnemies = With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior)
+      val freshExists = HuntBehavior.huntables(unit).exists(t =>
+        HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding))
+      if ( ! mopUpOwnsUnclaimed(dressHeld, retreatHeld, hasVisibleEnemies, freshExists)) return UnitControl.Declined
       if (HuntBehavior.run(unit)) return UnitControl.Claimed
 
       return UnitControl.claimedIf(SearchBehavior.run(unit))
