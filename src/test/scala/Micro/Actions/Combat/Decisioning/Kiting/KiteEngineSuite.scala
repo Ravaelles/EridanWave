@@ -682,16 +682,20 @@ class KiteEngineSuite extends AnyFunSuite {
   test("kiting needs a confirmed press inside three and a half tiles") {
     // Owner order: no kite without an enemy this close that can attack
     // us with the bonus - yielding ground to unthreatening proximity
-    // donates it for free. Closing hydras press by nature: a healthy
-    // hull yields them at any distance instead of standing the trade.
+    // donates it for free. Closing hydras press by nature, but a fresh
+    // gun with whole shields holds its volley instead of yielding it.
     assert(KiteEngine.confirmedPressTiles == 3.5)
-    assert(KiteEngine.confirmsPress(nearestEnemyTiles = 3.5, enemyCanAttackWithBonus = true, hydraClosing = false))
-    assert(KiteEngine.confirmsPress(nearestEnemyTiles = 0.0, enemyCanAttackWithBonus = true, hydraClosing = false))
-    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = 3.6, enemyCanAttackWithBonus = true, hydraClosing = false))
-    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = 2.0, enemyCanAttackWithBonus = false, hydraClosing = false))
-    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = Double.PositiveInfinity, enemyCanAttackWithBonus = true, hydraClosing = false))
-    assert(KiteEngine.confirmsPress(nearestEnemyTiles = 5.0, enemyCanAttackWithBonus = true, hydraClosing = true))
-    assert(KiteEngine.confirmsPress(nearestEnemyTiles = Double.PositiveInfinity, enemyCanAttackWithBonus = true, hydraClosing = true))
-    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = 5.0, enemyCanAttackWithBonus = false, hydraClosing = true))
+    assert(KiteEngine.hydraKiteCooldownFrames == 20)
+    assert(KiteEngine.hydraKiteShieldWound == 8)
+    assert(KiteEngine.confirmsPress(nearestEnemyTiles = 3.5, enemyCanAttackWithBonus = true, hydraClosing = false, cooldownLeft = 30, shieldWound = 80))
+    assert(KiteEngine.confirmsPress(nearestEnemyTiles = 0.0, enemyCanAttackWithBonus = true, hydraClosing = false, cooldownLeft = 30, shieldWound = 80))
+    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = 3.6, enemyCanAttackWithBonus = true, hydraClosing = false, cooldownLeft = 30, shieldWound = 80))
+    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = 2.0, enemyCanAttackWithBonus = false, hydraClosing = false, cooldownLeft = 30, shieldWound = 80))
+    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = Double.PositiveInfinity, enemyCanAttackWithBonus = true, hydraClosing = false, cooldownLeft = 30, shieldWound = 80))
+    assert(KiteEngine.confirmsPress(nearestEnemyTiles = 5.0, enemyCanAttackWithBonus = true, hydraClosing = true, cooldownLeft = 30, shieldWound = 0))
+    assert(KiteEngine.confirmsPress(nearestEnemyTiles = 5.0, enemyCanAttackWithBonus = true, hydraClosing = true, cooldownLeft = 20, shieldWound = 9))
+    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = 5.0, enemyCanAttackWithBonus = true, hydraClosing = true, cooldownLeft = 20, shieldWound = 8))
+    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = 5.0, enemyCanAttackWithBonus = true, hydraClosing = true, cooldownLeft = 0, shieldWound = 0))
+    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = 5.0, enemyCanAttackWithBonus = false, hydraClosing = true, cooldownLeft = 30, shieldWound = 80))
   }
 }

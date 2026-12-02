@@ -80,15 +80,23 @@ object KiteEngine {
   /** Confirmed press, in tiles: no kite without an enemy this close. */
   val confirmedPressTiles: Double = 3.5
 
+  /** Hydra kite floor, in frames: a gun this fresh holds its volley instead of yielding. */
+  val hydraKiteCooldownFrames: Int = 20
+
+  /** Hydra kite floor, in shield points: scratched shields yield, whole ones hold. */
+  val hydraKiteShieldWound: Int = 8
+
   /**
    * Confirmed press (pure flags for the suite, owner order): kiting
    * needs an enemy inside three and a half tiles that can attack us
    * with the bonus - yielding ground to unthreatening proximity
-   * donates it for free. Closing hydras press by nature: a healthy
-   * hull yields them at any distance instead of standing the trade.
+   * donates it for free. Closing hydras press by nature, but a fresh
+   * gun with whole shields holds its volley instead of yielding it.
    */
-  def confirmsPress(nearestEnemyTiles: Double, enemyCanAttackWithBonus: Boolean, hydraClosing: Boolean): Boolean =
-    enemyCanAttackWithBonus && (nearestEnemyTiles <= confirmedPressTiles || hydraClosing)
+  def confirmsPress(nearestEnemyTiles: Double, enemyCanAttackWithBonus: Boolean, hydraClosing: Boolean, cooldownLeft: Int, shieldWound: Int): Boolean =
+    enemyCanAttackWithBonus && (
+      nearestEnemyTiles <= confirmedPressTiles ||
+      (hydraClosing && (cooldownLeft > hydraKiteCooldownFrames || shieldWound > hydraKiteShieldWound)))
 
   /** Wounded duel (owner order, Drag_v_LingsUpg): a PvZ dragoon down to
    * sixty hit points kites a melee press inside 3.7 tiles until the gun

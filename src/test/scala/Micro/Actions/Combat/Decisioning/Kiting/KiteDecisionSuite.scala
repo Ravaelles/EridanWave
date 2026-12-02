@@ -81,11 +81,11 @@ class KiteDecisionSuite extends AnyFunSuite {
     zealotPackHpTotal = 0,
     zealotPackCount = 0)
 
-  test("a long-empty gun yields closing hydras past three and a half") {
-    // 2DragUpg_v_3HydraUpg: range 6 walking into range 5 while the gun
-    // sleeps donates the hull - the wound ladder and the rim bow to
-    // the cooldown bar here. A foe inside the contact band keeps the
-    // bar honest: healthy hulls with nothing close hold instead.
+  test("a fresh gun with whole shields holds against closing hydras") {
+    // Owner order composes: a closing hydra presses by nature, but a
+    // gun twenty frames from firing with unscratched shields holds its
+    // volley instead of yielding it - the cooldown and shield floors
+    // own the exception, not the press alone.
     val f = base.copy(
       cooldownLeft = 20,
       totalHealth = 180,
@@ -104,7 +104,12 @@ class KiteDecisionSuite extends AnyFunSuite {
       hasMeleeNearby = false,
       enemyInMargin = true,
       nearestMeleeTiles = 5.0)
-    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = false))
+    assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
+
+    // Either floor alone re-arms the press: a cooling gun yields,
+    // and so does a scratched one on a fresh gun.
+    assert(KiteDecision.decide(dragoon, zealot, f.copy(cooldownLeft = 21)) == Kite(packMeleeNearby = false))
+    assert(KiteDecision.decide(dragoon, zealot, f.copy(shieldWound = 9, shieldPoints = 71)) == Kite(packMeleeNearby = false))
   }
 
   test("healthy hulls with nothing close hold instead of kiting") {
@@ -177,9 +182,11 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(dragoon, zealot, base7.copy(cooldownLeft = 6, totalHealth = 60, hitPoints = 0, shieldWound = 20, shieldPoints = 60)) == HoldGround)
   }
 
-  test("closing hydras press at any distance, healthy or not") {
+  test("closing hydras do not press a fresh healthy hull") {
     // 2DragUpg_v_3HydraUpg: three hydras, zero blades - the melee-only
-    // exemptions never fire, so only the bar moves the hull.
+    // exemptions never fire, so only the bar moves the hull. The bar
+    // fires, but the exception needs a cooling gun or a scratch: a
+    // fresh healthy hull holds instead of yielding the opening.
     val f = base.copy(
       cooldownLeft = 20,
       totalHealth = 180,
@@ -198,7 +205,9 @@ class KiteDecisionSuite extends AnyFunSuite {
       enemyInMargin = false,
       nearestMeleeTiles = Double.PositiveInfinity,
       atEdge = false)
-    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = false))
+    assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
+    assert(KiteDecision.decide(dragoon, zealot, f.copy(cooldownLeft = 21)) == Kite(packMeleeNearby = false))
+    assert(KiteDecision.decide(dragoon, zealot, f.copy(shieldWound = 9, shieldPoints = 71)) == Kite(packMeleeNearby = false))
   }
 
   test("a duel without a confirmed press stands down whatever the lobby says") {

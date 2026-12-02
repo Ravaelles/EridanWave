@@ -44,12 +44,12 @@ class LeashDecisionSuite extends AnyFunSuite {
     assert(LeashDecision.decide(f, latched = true) == LeashWalkdown(Pixel(60, 0)))
   }
 
-  test("no melee on the guns holds the line behind them") {
+  test("no melee on the guns holds the line a tile ahead of them") {
     // The screen owns the frame: hold at the dragoons' average gap
-    // plus the offset, on our own ray - ahead hulls fall back through
-    // it instead of posing, trailing hulls keep it.
+    // minus one tile, on our own ray - ahead hulls fall back through
+    // it instead of posing, trailing hulls advance to it.
     val f = base.copy(screenFoe = Some(Pixel(0, 200)))
-    assert(LeashDecision.decide(f, latched = false) == LeashScreen(Pixel(0, 24)))
+    assert(LeashDecision.decide(f, latched = false) == LeashScreen(Pixel(0, 104)))
   }
 
   test("a latched hull walks home only with nothing to fight or screen") {

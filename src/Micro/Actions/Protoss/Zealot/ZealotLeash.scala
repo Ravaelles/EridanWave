@@ -65,17 +65,17 @@ object ZealotLeash {
   def chasesStructure(nearestStructureTiles: Double): Boolean =
     nearestStructureTiles <= structureChaseTiles
 
-  /** Screen offset, in tiles: behind-line hulls hold this farther from
-    * the enemy than the dragoons' average gap, so the duel starts
-    * together instead of donating the vanguard. */
-  val screenBehindTiles: Double = 1.5
+  /** Screen offset, in tiles: leashed blades hold this closer to the
+    * enemy than the dragoons' average gap, so the line starts the duel
+    * together instead of parking behind it. */
+  val screenAheadTiles: Double = 1.0
 
   /**
    * Screen spot (pure geometry for the suite): the point past the foe
-   * on our own ray at the dragoons' average gap plus the offset - a
-   * hull ahead of the line falls back through it, a hull behind holds
-   * it. Same Int truncation as radiateRadians, so the leg lands where
-   * the kernel points.
+   * on our own ray at the dragoons' average gap minus the offset - a
+   * hull ahead of the line falls back through it, a hull behind
+   * advances to it. Same Int truncation as radiateRadians, so the leg
+   * lands where the kernel points.
    */
   def screenSpot(foe: Pixel, own: Pixel, gapTiles: Double): Pixel = {
     val dx = own.x - foe.x

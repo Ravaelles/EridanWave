@@ -92,6 +92,23 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
   val stallFrames: Int = 4
   val stallStepTiles: Double = 1.5
 
+  /** Stale-hold break (owner order): shields this fresh never park. */
+  val staleHoldShieldWound: Int = 4
+
+  /** Stale-hold break (owner order): combat eval at least this far ahead never parks. */
+  val staleHoldConfidence11: Double = 0.3
+
+  /** Stale-hold break, in frames: only a hold this still gets broken, never every frame. */
+  val staleHoldFrames: Int = 2
+
+  /**
+   * Stale-hold break (pure flags for the suite): a hull with barely
+   * scratched shields or a winning eval breaks a stale formation
+   * hold and keeps marching - a fresh/winning line never poses.
+   */
+  def breaksStaleHold(shieldWound: Int, confidence11: Double, stillFrames: Int): Boolean =
+    (shieldWound <= staleHoldShieldWound || confidence11 >= staleHoldConfidence11) && stillFrames >= staleHoldFrames
+
   /**
    * Nearest seen enemy warrior (game seam for the steps below): visible
    * foes only - blind hulls hold, never walk at ghosts. The eligible gate
@@ -332,8 +349,12 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
         // as moved); self-limiting, no latch. Screened guns clamp the
         // nudge past gun range instead of skipping it: a step past the
         // blades is still past the blades, but the walk to the screen
-        // line is free.
-        if (unit.lastChangedPosition >= stallFrames) {
+        // line is free. Fresh or winning hulls break the stall early
+        // instead of posing through it.
+        val stallThreshold =
+          if (breaksStaleHold(unit.shieldWound, unit.confidence11, unit.lastChangedPosition)) staleHoldFrames
+          else stallFrames
+        if (unit.lastChangedPosition >= stallThreshold) {
           nearestKnownFoe(unit).foreach { foe =>
             val gap = unit.pixelDistanceEdge(foe) * Maff.inv32
             val clamped = screenedStride(screened, stallStepTiles, gap, unit.pixelRangeAgainst(foe) * Maff.inv32)

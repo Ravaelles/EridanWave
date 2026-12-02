@@ -38,6 +38,20 @@ class ApproachEnemyFormationSuite extends AnyFunSuite {
     assert(ApproachEnemyFormation.stallStepTiles == 1.5)
   }
 
+  test("a fresh or winning hull never parks on hold") {
+    // Owner order: shields barely scratched or combat eval at least
+    // +3% breaks a stale formation hold - but only once the hull
+    // actually stood still, never every frame.
+    assert(ApproachEnemyFormation.staleHoldShieldWound == 4)
+    assert(ApproachEnemyFormation.staleHoldConfidence11 == 0.3)
+    assert(ApproachEnemyFormation.staleHoldFrames == 2)
+    assert(ApproachEnemyFormation.breaksStaleHold(shieldWound = 4, confidence11 = -1.0, stillFrames = 2))
+    assert(ApproachEnemyFormation.breaksStaleHold(shieldWound = 99, confidence11 = 0.3, stillFrames = 2))
+    assert(ApproachEnemyFormation.breaksStaleHold(shieldWound = 0, confidence11 = 1.0, stillFrames = 99))
+    assert( ! ApproachEnemyFormation.breaksStaleHold(shieldWound = 5, confidence11 = 0.29, stillFrames = 99))
+    assert( ! ApproachEnemyFormation.breaksStaleHold(shieldWound = 4, confidence11 = 1.0, stillFrames = 1))
+  }
+
   test("screened guns walk with the line but never enter contact first") {
     // Owner order (ZealDrag_v_Lings opener): dragoons hold their
     // HoldPosition while zealots walk at a seen foe - the screen froze

@@ -73,7 +73,7 @@ class ZealotLeashSuite extends AnyFunSuite {
     assert(ZealotLeash.structureChaseTiles == 7.0)
     assert(ZealotLeash.chasesStructure(7.0))
     assert( ! ZealotLeash.chasesStructure(7.1))
-    assert(ZealotLeash.screenBehindTiles == 1.5)
+    assert(ZealotLeash.screenAheadTiles == 1.0)
     assert(ZealotLeash.screenSpot(Pixel(0, 0), Pixel(90, 0), 5.0) == Pixel(160, 0))
     assert(ZealotLeash.screenSpot(Pixel(0, 0), Pixel(0, 0), 5.0) == Pixel(0, 0))
     assert(ZealotLeash.screenSpot(Pixel(0, 0), Pixel(30, 40), 2.0) == Pixel(38, 51))
