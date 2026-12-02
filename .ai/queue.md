@@ -230,6 +230,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Closing rank 2026-12-02 (sonda Drill: handover po f17 OK, wrog widoczny 7 tiles, linia siadala - winny pozujacy promien 12.5 (sloty byly celem, nie kierunkiem). Domykajacy promien: min(12.5, gap-1, floor 2); kernel + suita + StarEngine 21->2 z trzymanym szeregiem. A/B Zeal_v_Lings x3: 3-0 (V21/4 + V21/2 + V21/3, k63/l9) z k0/l0. KEEP.
 
+- Matchup-scope matrix 2026-12-02 (zasada 25: split promienia ranka vs siege + macierz regresji ZDZD/15Drag/DragLings x2): 4-2 (ZDZD 2-0 V9/7+V9/5; 15Drag 1-1 D8/15+V16/7 moneta; DragLings 1-1 V32/0+D17/0 timeout). Split tankowy dormant na UMS (suita pinuje, ladder zwaliduje). KEEP - brak regresji.
+
 ## Parked (do not touch)
 
 - 3Drag, 1v4, 2Zeal lings, LingsHydra, P_v_Lurkers maps (unwinnable setups or separate units).
