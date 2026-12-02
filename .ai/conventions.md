@@ -1,5 +1,9 @@
 # Working conventions
 
+Overriding principle (owner order): one question, one decider. New
+doctrine ships as a pure decider beside its kernels with a red-first
+suite; legs only execute the verdict and never branch on game reads.
+
 Ordered most to least important. Each is one rule; keep them short.
 
 1. **Skepticism first, context always.** Question every proposal - the owner's

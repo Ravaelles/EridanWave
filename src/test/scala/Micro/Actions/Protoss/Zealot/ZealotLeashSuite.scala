@@ -1,5 +1,6 @@
 package Micro.Actions.Protoss.Zealot
 
+import Mathematics.Points.Pixel
 import org.scalatest.funsuite.AnyFunSuite
 
 class ZealotLeashSuite extends AnyFunSuite {
@@ -57,6 +58,25 @@ class ZealotLeashSuite extends AnyFunSuite {
     assert(ZealotLeash.releaseFor(ZealotLeash.pvpLeashTiles) == 0.0)
     assert(ZealotLeash.shouldRejoin(1.1, ZealotLeash.pvpLeashTiles))
     assert( ! ZealotLeash.shouldRejoin(1.0, ZealotLeash.pvpLeashTiles))
+  }
+
+  test("mirrors break the screen for melee closing on the guns") {
+    // Owner order (ZDZD grind, watched game): enemy melee inside 3 tiles
+    // of any dragoon breaks the screen - blades attack instead of
+    // holding behind the line while the pack's guns are already in
+    // range. Buildings inside 7 tiles of a dragoon get chewed the same
+    // way (static guns excepted - the veto owns those frames).
+    assert(ZealotLeash.meleeTriggerTiles == 3.0)
+    assert(ZealotLeash.breaksScreen(2.9))
+    assert(ZealotLeash.breaksScreen(3.0))
+    assert( ! ZealotLeash.breaksScreen(3.1))
+    assert(ZealotLeash.structureChaseTiles == 7.0)
+    assert(ZealotLeash.chasesStructure(7.0))
+    assert( ! ZealotLeash.chasesStructure(7.1))
+    assert(ZealotLeash.screenBehindTiles == 1.5)
+    assert(ZealotLeash.screenSpot(Pixel(0, 0), Pixel(90, 0), 5.0) == Pixel(160, 0))
+    assert(ZealotLeash.screenSpot(Pixel(0, 0), Pixel(0, 0), 5.0) == Pixel(0, 0))
+    assert(ZealotLeash.screenSpot(Pixel(0, 0), Pixel(30, 40), 2.0) == Pixel(38, 51))
   }
 
   test("combat buildings inside eight tiles veto the leash") {

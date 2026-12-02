@@ -1,5 +1,7 @@
 package Micro.Actions.Protoss.Zealot
 
+import Mathematics.Points.Pixel
+
 /**
  * Zealot leash (no game access): a Zealot never operates further than
  * this from our Dragoons. A lone Zealot charging three Dragoons while
@@ -39,9 +41,49 @@ object ZealotLeash {
 
   /** Mirror glue, in tiles: Protoss blades never operate past this
     * from their Dragoon - the pack fights and retreats as one, and a
-    * blade standing in Close while the pack's guns chew its target
+    * blade standing in Close while the pack's guns chew without it
     * donates the volley window (ZDZD grind, watched game). */
   val pvpLeashTiles: Double = 1.0
+
+  /** Screen break, in tiles: enemy melee this close to any dragoon
+    * breaks the screen - blades attack instead of holding behind the
+    * line while the pack's guns are already in range. */
+  val meleeTriggerTiles: Double = 3.0
+
+  /** Screen break (pure tiles for the suite): the closest blade to the
+    * guns decides, not the closest blade to us. */
+  def breaksScreen(nearestMeleeTiles: Double): Boolean =
+    nearestMeleeTiles <= meleeTriggerTiles
+
+  /** Structure chase, in tiles: walk down buildings this close to a
+    * dragoon instead of screening past them - but never into static
+    * guns (the veto above owns those frames). */
+  val structureChaseTiles: Double = 7.0
+
+  /** Structure chase (pure tiles for the suite): same shape as the
+    * screen break, own band. */
+  def chasesStructure(nearestStructureTiles: Double): Boolean =
+    nearestStructureTiles <= structureChaseTiles
+
+  /** Screen offset, in tiles: behind-line hulls hold this farther from
+    * the enemy than the dragoons' average gap, so the duel starts
+    * together instead of donating the vanguard. */
+  val screenBehindTiles: Double = 1.5
+
+  /**
+   * Screen spot (pure geometry for the suite): the point past the foe
+   * on our own ray at the dragoons' average gap plus the offset - a
+   * hull ahead of the line falls back through it, a hull behind holds
+   * it. Same Int truncation as radiateRadians, so the leg lands where
+   * the kernel points.
+   */
+  def screenSpot(foe: Pixel, own: Pixel, gapTiles: Double): Pixel = {
+    val dx = own.x - foe.x
+    val dy = own.y - foe.y
+    val dist = math.hypot(dx, dy)
+    if (dist <= 0) own
+    else foe.add((dx / dist * gapTiles * 32).toInt, (dy / dist * gapTiles * 32).toInt)
+  }
 
   /** Combat-building veto, in tiles: rejoining across static guns
     * donates the blade - a Sunken or Cannon inside this band owns the

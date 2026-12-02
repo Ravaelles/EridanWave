@@ -114,6 +114,8 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
     "Micro.Actions.Combat.Decisioning.Combat.Kernels.IdleAttack",
     "Micro.Actions.Combat.Decisioning.Combat.Kernels.SuicideEngage",
     "Micro.Actions.Combat.Decisioning.Combat.Kernels.TankHug",
+    "Micro.Actions.Protoss.Zealot.Leash.LeashDecision",
+    "Micro.Actions.Protoss.Zealot.Leash.LeashVerdict",
     "Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques",
     "Micro.Actions.Combat.Decisioning.Formation.StaticStandoff",
     "Micro.Actions.Combat.Decisioning.Combat.EngageAdvance",
@@ -122,6 +124,7 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
   /** Readers: take units, return data, write nothing (audit-verified). */
   private val exemptRead: Map[String, String] = Map(
     "Micro.Actions.Combat.Decisioning.Kiting.KiteSituation" -> "fact snapshot for KiteDecision; decides nothing",
+    "Micro.Actions.Protoss.Zealot.Leash.LeashSituation" -> "fact snapshot for LeashDecision; decides nothing",
     "Micro.Actions.Combat.Decisioning.Combat.FightSnapshot" -> "snapshot builder; decides nothing",
     "Micro.Actions.Combat.Decisioning.Kiting.KiteProfiles" -> "forUnit routes to a profile; kernels stay pure",
     "Micro.Actions.Combat.Decisioning.Kiting.CorsairSafety" -> "returns a margin in pixels",
