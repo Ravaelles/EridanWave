@@ -232,6 +232,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Matchup-scope matrix 2026-12-02 (zasada 25: split promienia ranka vs siege + macierz regresji ZDZD/15Drag/DragLings x2): 4-2 (ZDZD 2-0 V9/7+V9/5; 15Drag 1-1 D8/15+V16/7 moneta; DragLings 1-1 V32/0+D17/0 timeout). Split tankowy dormant na UMS (suita pinuje, ladder zwaliduje). KEEP - brak regresji.
 
+- LingsUpg smoke-D22/3 2026-12-02 (timeout, flap 167/149; dobitka x2: 2-0 V40/5+V40/3 k80/l8, flap dalej wysoki 146/170 - flap to kadencja, nie mechanizm porazki. Smoke'owa byla wariancja grindu. Bez kodu.)
+
 ## Parked (do not touch)
 
 - 3Drag, 1v4, 2Zeal lings, LingsHydra, P_v_Lurkers maps (unwinnable setups or separate units).
