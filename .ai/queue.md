@@ -220,6 +220,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Ledger forensics 2026-12-02 (wlasciciel: ksiegi liczyly sen): shadow tylko acting-frames (tally ready-gate + suita), starvation tylko voted-sleep (bump claimed + nowa suita), hits-taken na wszystkich klatkach (placement). Dowod z game.log: 93-97% splitu Engage>Move na unready (130/140, 162/166, 197/210). A/B 15Drag x3 na zerowym zachowaniu: 1-2 (V16/5 + D6/15 + D6/15, k26/l35) - wariancja mirrora, nie regresja. Bar ksiag: sleep-splity martwe (Engage>Move 513->0-5), residual to jurysdykcja (Move>- 575: kernel chce nogi, duel decline'uje, marsz marszuje - 574/580 ready pred=Move claimed=false), starvation-residual to claimed-sleep-rhythm (March claimowany na spiacych ~40% klatek), hits-top3 1-3->4-10 w strone Times hit. KEEP wszystkie trzy (suity zielone, zero zachowania). Nastepne: vintage nog (jeden foe-set), nie drzwi.
 
+- Vanguard gate 0.5 + step 0.6 2026-12-02 (wlasciciel z meczu: 6 kadlubow moonwalkowalo przed 1 wrogiem - prog +0.2 szerszy niz krok 0.5, wiec kadlub po kroku wciaz w pasmie; bramka tylko gdy >0.5 przed srednia, krok 0.6 samogasnie; kernel + suita + StarEngine mirror). A/B 15Drag x3: 3-0 (V16/9 + V16/11 + V16/9, k48/l29). Mechanizm: first blood f428/692/864 (bylo f273), DEATHWATCH bez Hold/Move co 2f (odstepy 7-30f, kadencja salw), AdjustLine strzela na prawdziwej awangardzie. KEEP.
+
 ## Parked (do not touch)
 
 - 3Drag, 1v4, 2Zeal lings, LingsHydra, P_v_Lurkers maps (unwinnable setups or separate units).
