@@ -339,6 +339,11 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
     val anchor = Maff.minBy(unit.matchups.threats.view.filter(t =>
       t.likelyStillThere && t.unitClass.isWarrior))(
       t => t.pixelDistanceCenter(centroid)).getOrElse(return false)
+    // TEMP anchor-flip forensics (one batch, then out): which foe the
+    // arc dresses around, per frame - if the id flips while the line
+    // converges, the slots swing and the line never settles. Rides the
+    // armed Formation channel (grep anchor=), out with the batch.
+    Debugging.Probe.note("Formation", unit.id, s"anchor=${anchor.id} mates=${mates.size}")
     val anchorPx = (anchor.pixel.x.toDouble, anchor.pixel.y.toDouble)
     val facingPx = (centroid.x.toDouble, centroid.y.toDouble)
     val slots = CrescentLine.slots(
