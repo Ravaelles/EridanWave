@@ -11,9 +11,25 @@ import Strategery.Strategies.Protoss.PvZ1GateCoreExpand
 import Utilities.?
 import Utilities.UnitFilters.IsWarrior
 
+/**
+ * PvZ dragoon-first composition (owner order, Steamhammer grind):
+ * Templars wait for a standing Dragoon line, and the surprise pair
+ * of Blades is produced-total, never have-count - dead surprise
+ * Blades are never rebuilt. One home for both numbers, so the gate
+ * and the floor agree by construction.
+ */
+object PvZ1GateCoreExpand {
+
+  /** No High Templars before the Dragoon line stands. */
+  val minDragoonsBeforeTemplar: Int = 12
+
+  /** Surprise Blades, produced-total: the first two, never rebuilt. */
+  val darkTemplarSurpriseTotal: Int = 2
+}
+
 class PvZ1GateCoreExpand extends GameplanImperative {
 
-  override def activated: Boolean = PvZ1GateCoreExpand()
+  override def activated: Boolean = Strategery.Strategies.Protoss.PvZ1GateCoreExpand()
 
   override def executeBuild(): Unit = {
     Pv4Pool()
@@ -97,12 +113,12 @@ class PvZ1GateCoreExpand extends GameplanImperative {
       upgradeContinuously(Protoss.GroundArmor)
       upgradeContinuously(Protoss.GroundDamage) && upgradeContinuously(Protoss.Shields)
     }
-    pump(Protoss.Dragoon, 2 * units(Protoss.Archon) + units(Protoss.Zealot) / 2 - 6)
+    pump(Protoss.Dragoon, Math.max(PvZ1GateCoreExpand.minDragoonsBeforeTemplar, 2 * units(Protoss.Archon) + units(Protoss.Zealot) / 2 - 6))
     if (have(Protoss.Corsair) && upgradeStarted(Protoss.DragoonRange)) {
       get(Protoss.AirArmor)
       get(Protoss.AirDamage)
     }
-    pump(Protoss.DarkTemplar, 1)
+    if (unitsEver(Protoss.DarkTemplar) < PvZ1GateCoreExpand.darkTemplarSurpriseTotal) pump(Protoss.DarkTemplar, PvZ1GateCoreExpand.darkTemplarSurpriseTotal)
     val capArchons = units(Protoss.Archon) >= 3
     makeArchons(?(capArchons, 49, 300))
     if (capArchons) {
@@ -110,7 +126,7 @@ class PvZ1GateCoreExpand extends GameplanImperative {
       get(Protoss.HighTemplarEnergy)
       pump(Protoss.Shuttle, 1)
     }
-    pump(Protoss.HighTemplar)
+    if (units(Protoss.Dragoon) >= PvZ1GateCoreExpand.minDragoonsBeforeTemplar) pump(Protoss.HighTemplar)
     if (enemyMutalisksLikely) {
       With.geography.ourMiningBases.foreach(base =>
         BuildDefense(
