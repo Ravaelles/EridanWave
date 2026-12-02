@@ -21,6 +21,20 @@ object OverwhelminglyStronger {
   /** ...and this global skim ratio or better. Both must hold. */
   val overwhelmGlobalRatio: Double = 4.0
 
+  /** Charge at this local skim ratio or better (owner order, UMS
+    * timeouts): four-to-one local combat eval runs the nearest enemy
+    * down at full speed instead of dancing - unwon kills, not lost
+    * fights. */
+  val chargeLocalRatio: Double = 4.0
+
+  /**
+   * Charging locally (pure numbers for the suite): measured four-to-one
+   * or better. Ghosts never trigger a charge - like the formation
+   * skip, only a measured enemy outweighs the cadence.
+   */
+  def chargesLocally(usSkim: Double, foeSkim: Double): Boolean =
+    foeSkim > 0 && usSkim / foeSkim >= chargeLocalRatio
+
   def locally(usSkim: Double, foeSkim: Double): Boolean =
     foeSkim <= 0 || usSkim / foeSkim >= overwhelmLocalRatio
 

@@ -5,6 +5,8 @@ import Debugging.Probe
 import Mathematics.Maff
 import Mathematics.Points.{Pixel, Tile}
 import Micro.Agency.Commander
+import Micro.Actions.Combat.Decisioning.Formation.OverwhelminglyStronger
+import Tactic.Squads.Decisions.RetreatVerdict
 import Micro.Targeting.SearchSpots
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
@@ -108,6 +110,31 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     ! unit.squad.exists(squad => squad.units.exists(o => o.id != unit.id && o.alive && o.unitClass.isWarrior))
 
   def run(unit: FriendlyUnitInfo): Boolean = {
+    // Overwhelming charge (owner order, UMS timeouts): at local combat
+    // eval +400% the pack stops dancing and runs the nearest known
+    // enemy down at full speed - timeouts are unwon kills, not lost
+    // fights. Measured enemies only (ghosts never trigger a charge),
+    // never into contact the duel owns, never out of a retreat.
+    // UMS only: ladder columns ride the march.
+    if (With.umsMode &&
+      unit.matchups.targetsInRange.isEmpty &&
+      unit.matchups.threatsInRange.isEmpty &&
+      ! Tactic.Squads.Decisions.RetreatVerdict.held(unit.id, With.frame) &&
+      unit.combatForecast.exists(battle =>
+        OverwhelminglyStronger.chargesLocally(
+          battle.us.skimStrengthTotal, battle.enemy.skimStrengthTotal))) {
+      Maff.minBy(With.units.enemy.view.filter(e =>
+        e.alive && e.likelyStillThere && unit.canAttack(e) && ! e.unitClass.isWorker &&
+          ! (e.unitClass.isCombatBuilding && e.unitClass.attacksGround)))(
+        unit.pixelDistanceEdge(_)).foreach { foe =>
+        unit.agent.act("Search")
+        unit.agent.toAttack = None
+        unit.agent.toAttackSource = "search-charge"
+        Commander.move(unit, foe.pixel)
+
+        return true
+      }
+    }
     // Lone hulls read the pack rules for no one: the visible-far veto
     // below protects a forming line's vanguard, but a hull with no
     // line has no vanguard to walk out - it walks its foe down.
