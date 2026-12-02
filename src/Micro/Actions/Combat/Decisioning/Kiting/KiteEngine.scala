@@ -405,6 +405,27 @@ object KiteEngine {
     tileX >= marginTiles && tileY >= marginTiles && tileX < mapTilesW - marginTiles && tileY < mapTilesH - marginTiles
 
   /**
+   * Corridor check (pure geometry over the resource seam): every tile
+   * of the ray must clear every mineral and geyser ring - a clear
+   * destination past a mineral line still walks the hull through the
+   * field. Used by the scan and the cruise alike, so the flight never
+   * enters what the endpoint ban alone cannot see.
+   */
+  def corridorClear(from: Pixel, to: Pixel, minerals: Seq[Pixel], geysers: Seq[Pixel]): Boolean = {
+    val dist = from.pixelDistance(to)
+    val steps = math.max(1, math.round(dist / 32.0).toInt)
+    val dx = if (dist <= 0) 0.0 else (to.x - from.x) / dist
+    val dy = if (dist <= 0) 0.0 else (to.y - from.y) / dist
+    (0 to steps).forall(i => {
+      val along = i * 32.0
+      FleeMineralClearance.clearOfResources(
+        Pixel((from.x + dx * along).toInt, (from.y + dy * along).toInt),
+        minerals,
+        geysers)
+    })
+  }
+
+  /**
    * Escape scan (pure geometry over walkability reads): sample a ring
    * of rays around the hull and take the walkable, runway-clear pixel
    * farthest from the chaser. Resource-adjacent candidates never win
@@ -426,7 +447,8 @@ object KiteEngine {
       from.radiateRadians(a, stridePx)
     }).filter(p =>
       walkable(p.tile) && hasRunway(from, p, walkable) &&
-        FleeMineralClearance.clearOfResources(p, minerals, geysers))
+        FleeMineralClearance.clearOfResources(p, minerals, geysers) &&
+        corridorClear(from, p, minerals, geysers))
     cands.reduceOption((a, b) => if (a.pixelDistance(foe) >= b.pixelDistance(foe)) a else b)
   }
 

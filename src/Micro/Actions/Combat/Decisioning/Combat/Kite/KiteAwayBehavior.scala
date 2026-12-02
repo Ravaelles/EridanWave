@@ -253,6 +253,14 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
     // slide below ride the same read through their walkable closures.
     def reachable(p: Mathematics.Points.Pixel): Boolean =
       p.walkable && With.paths.groundPathExists(unit.tile, p.tile)
+    // Resource corridor (owner order, 1Drag_v_4Zeal): a clear spot past
+    // a mineral line still walks the hull through the field - the ban
+    // covers the whole ray, not just the endpoint, on the cruise, the
+    // slide and the held course alike. One net per frame (stride plus
+    // the widest ring), shared by every candidate below.
+    val (mineralsNear, geysersNear) = resourceNet(unit, tiles = 17)
+    def corridorClear(to: Mathematics.Points.Pixel): Boolean =
+      KiteEngine.corridorClear(unit.pixel, to, mineralsNear, geysersNear)
     val committed =
       if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) {
         val foePx = unit.matchups.targetNearest.get.pixel
@@ -270,13 +278,13 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
         val squareOther = unit.pixel.radiateRadians(base - KiteEngine.wallSlideRadians, dragoon.packBandTiles * 32.0)
         val preferLeft = square.pixelDistance(foePx) >= squareOther.pixelDistance(foePx)
         KiteEngine.pickEscapeTurn(unit.pixel, base, escapeStridePx, preferLeft, p =>
-          reachable(p) && clearOfMinerals(p) && KiteEngine.rayClear(unit.pixel, p, _.walkable, 4.0))
+          reachable(p) && clearOfMinerals(p) && corridorClear(p) && KiteEngine.rayClear(unit.pixel, p, _.walkable, 4.0))
           .map(t => unit.pixel.radiateRadians(base + t, escapeStridePx).walkablePixel)
-          .filter(p => reachable(p) && clearOfMinerals(p) && KiteEngine.fleesAway(unit.pixel, p, foePx))
+          .filter(p => reachable(p) && clearOfMinerals(p) && corridorClear(p) && KiteEngine.fleesAway(unit.pixel, p, foePx))
           .getOrElse({
             val slide = wallSlide(unit, unit.matchups.targetNearest.get, leashedAway, escapeStridePx)
-            if (reachable(slide) && KiteEngine.fleesAway(unit.pixel, slide, foePx)) slide
-            else scanEscape(unit, foePx, escapeStridePx).filter(reachable).getOrElse(fallbackSpot(unit, slide))
+            if (reachable(slide) && clearOfMinerals(slide) && corridorClear(slide) && KiteEngine.fleesAway(unit.pixel, slide, foePx)) slide
+            else scanEscape(unit, foePx, escapeStridePx).filter(p => reachable(p) && corridorClear(p)).getOrElse(fallbackSpot(unit, slide))
           })
       } else leashedAway
     // Steady the course: re-deriving the heading every frame from a
@@ -320,6 +328,17 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
    * Deterministic per frame (a settled spot projects onto itself), so
    * the dedup holds the order instead of flapping.
    */
+  /**
+   * Resource net (thin game read): minerals and geysers inside radius
+   * tiles of the hull - one shared lookup for the corridor and the
+   * backstop instead of a net per candidate.
+   */
+  private def resourceNet(unit: FriendlyUnitInfo, tiles: Int): (Seq[Pixel], Seq[Pixel]) = {
+    val nearby = unit.tile.tilesInRadius(tiles).view.flatMap(_.units).toSeq
+    (nearby.filter(_.unitClass.isMinerals).map(_.pixel),
+      nearby.filter(_.unitClass.isGas).map(_.pixel))
+  }
+
   /**
    * Mineral ban (thin game reads over the pure rings, owner order,
    * 1Drag_v_4Zeal): escape candidates keep off minerals and geysers -
@@ -391,8 +410,10 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
     val base = unit.pixel.radiansTo(away)
     val leftPt = unit.pixel.radiateRadians(base + KiteEngine.wallSlideRadians, stridePx)
     val rightPt = unit.pixel.radiateRadians(base - KiteEngine.wallSlideRadians, stridePx)
+    val (minerals, geysers) = resourceNet(unit, tiles = 17)
     def rayOk(pt: Mathematics.Points.Pixel): Boolean =
-      pt.walkable && hasRunway(unit.pixel, pt) && With.paths.groundPathExists(unit.tile, pt.tile) && clearOfMinerals(pt)
+      pt.walkable && hasRunway(unit.pixel, pt) && With.paths.groundPathExists(unit.tile, pt.tile) && clearOfMinerals(pt) &&
+        KiteEngine.corridorClear(unit.pixel, pt, minerals, geysers)
     KiteEngine.pickWallSlide(
       leftBlocked = ! rayOk(leftPt),
       rightBlocked = ! rayOk(rightPt),

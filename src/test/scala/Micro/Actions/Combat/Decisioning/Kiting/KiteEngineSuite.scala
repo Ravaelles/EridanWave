@@ -603,6 +603,23 @@ class KiteEngineSuite extends AnyFunSuite {
     assert(KiteEngine.clearOfEdge(tileX = 0, tileY = 0, mapTilesW = 128, mapTilesH = 128) == false)
   }
 
+  test("a corridor through a mineral line reads as blocked, around it reads clear") {
+    import Mathematics.Points.{Pixel, Tile}
+    // Owner order (1Drag_v_4Zeal): the destination ban is not enough -
+    // a clear spot past a mineral line still walks the hull through the
+    // field. Every tile of the ray must clear every ring.
+    val me = Pixel(0, 0)
+    val through = Pixel(10 * 32, 0)
+    val minerals = Seq(Pixel(5 * 32, 0))
+    assert( ! KiteEngine.corridorClear(me, through, minerals, Seq.empty))
+    assert(KiteEngine.corridorClear(me, Pixel(0, 10 * 32), minerals, Seq.empty))
+    assert(KiteEngine.corridorClear(me, through, Seq.empty, Seq.empty))
+    // The scan rejects rays crossing the field even at a clear endpoint.
+    val open: Tile => Boolean = _ => true
+    val clump = Seq(Pixel(3 * 32, 0))
+    assert(KiteEngine.scanEscape(me, Pixel(-20 * 32, 0), 6 * 32.0, open, clump, Seq.empty).forall(p => p.x <= 0))
+  }
+
   test("a boxed hull scans the ring and takes the farthest safe ray") {
     import Mathematics.Points.{Pixel, Tile}
     // No straight cruise, no square turn: sample the ring and walk the
