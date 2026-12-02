@@ -327,6 +327,9 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
     val geysers = nearby.filter(_.unitClass.isGas).map(_.pixel)
     if (FleeMineralClearance.clearOfResources(spot, minerals, geysers)) return spot
 
+    // TEMP mineral-push forensics (one batch, then out): does the veto
+    // ever fire, and does the pushed spot hold.
+    Debugging.Probe.note("FleePush", unit.id, s"minerals=${minerals.size} geysers=${geysers.size}")
     FleeMineralClearance.pushClear(spot, minerals, geysers).walkablePixel
   }
 
