@@ -32,11 +32,20 @@ object FlapLedger extends PerGame {
   private val lastKind = new mutable.HashMap[Int, (OrderKind, Int)]()
   private val flaps = new mutable.HashMap[Int, Int]()
   private val classById = new mutable.HashMap[Int, String]()
+  private val pairs = new mutable.HashMap[String, Int]().withDefaultValue(0)
 
   override def reset(): Unit = {
     lastKind.clear()
     flaps.clear()
     classById.clear()
+    pairs.clear()
+  }
+
+  private def kindKey(kind: OrderKind): String = kind match {
+    case MoveKind       => "Move"
+    case AttackMoveKind => "AttackMove"
+    case AttackKind     => "Attack"
+    case HoldKind       => "Hold"
   }
 
   private def standGoPair(a: OrderKind, b: OrderKind): Boolean =
@@ -47,11 +56,17 @@ object FlapLedger extends PerGame {
     lastKind.get(unitId) match {
       case Some((last, lastFrame)) if kind != last && frame - lastFrame <= gapFrames && standGoPair(last, kind) =>
         flaps(unitId) = flaps.getOrElse(unitId, 0) + 1
+        val key = kindKey(last) + ">" + kindKey(kind)
+        pairs(key) = pairs(key) + 1
       case _ =>
     }
     lastKind(unitId) = (kind, frame)
     classById(unitId) = className
   }
+
+  /** Worst stand-vs-go pairs first, agreement excluded - names the split. */
+  def topPairs(maxRows: Int = 3): Seq[(String, Int)] =
+    pairs.toSeq.sortBy(-_._2).take(maxRows)
 
   private def offenders(maxRows: Int): String =
     flaps.toSeq.filter(_._2 >= thresholdFlaps).sortBy(-_._2).take(maxRows)
@@ -62,6 +77,10 @@ object FlapLedger extends PerGame {
   def summary(maxRows: Int = 5): String = {
     val rows = offenders(maxRows)
     if (rows.isEmpty) "### Order flap: none"
-    else "### Order flap: " + rows
+    else {
+      val splits = topPairs().map { case (pair, count) => s"$pair $count" }.mkString(", ")
+      if (splits.isEmpty) "### Order flap: " + rows
+      else "### Order flap: " + rows + "; splits: " + splits
+    }
   }
 }

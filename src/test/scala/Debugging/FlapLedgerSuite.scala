@@ -40,4 +40,13 @@ class FlapLedgerSuite extends AnyFunSuite {
     FlapLedger.reset()
     assert(FlapLedger.summary() == "### Order flap: none")
   }
+
+  test("flap pairs name the dominant stand-vs-go split") {
+    FlapLedger.reset()
+    feed(7, Seq.fill(7)(Seq(FlapLedger.MoveKind, FlapLedger.HoldKind)).flatten)
+    val pairs = FlapLedger.topPairs()
+    assert(pairs.nonEmpty)
+    assert(pairs.head._1 == "Move>Hold" || pairs.head._1 == "Hold>Move")
+    assert(FlapLedger.summary().contains(pairs.head._1))
+  }
 }
