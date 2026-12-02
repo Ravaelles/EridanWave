@@ -18,6 +18,19 @@ object CrescentLine {
   /** Rank radius, in tiles: the middle of the ordered band. */
   val radiusTiles: Double = 12.5
 
+  /** Siege standoff radius, in tiles: a rank at twelve and a half sits
+    * inside siege shells, so against sieged tanks the arc moves out
+    * past their range instead of dressing under fire. */
+  val siegeRadiusTiles: Double = 15.5
+
+  /**
+   * Rank radius per enemy (pure flags for the suite, owner order):
+   * same crescent, different radius - sieged tanks outrange the
+   * default rank, so the arc dresses outside their shells.
+   */
+  def rankRadius(enemySiegedTanks: Boolean): Double =
+    if (enemySiegedTanks) siegeRadiusTiles else radiusTiles
+
   /** Outer edge of the ordered band, in tiles. */
   val outerTiles: Double = 15.0
 

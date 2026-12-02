@@ -22,6 +22,14 @@ class CrescentLineSuite extends AnyFunSuite {
     assert(CrescentLine.closingRadius(avgGapTiles = 1.0) == 2.0)
   }
 
+  test("the rank stands off siege range, twelve and a half elsewhere") {
+    // Owner order (race split): a rank at twelve and a half sits
+    // inside siege shells, so against sieged tanks the arc moves out
+    // past them - same crescent, different radius per enemy.
+    assert(CrescentLine.rankRadius(enemySiegedTanks = false) == 12.5)
+    assert(CrescentLine.rankRadius(enemySiegedTanks = true) == 15.5)
+  }
+
   test("five slots share one circle around the anchor") {
     val slots = CrescentLine.slots(anchor = (0.0, 0.0), facing = (320.0, 0.0), count = 5)
     assert(slots.size == 5)

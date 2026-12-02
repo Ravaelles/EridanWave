@@ -345,7 +345,11 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
     // a half - slots are a direction, never a destination.
     val gaps = mates.map(m => m.pixelDistanceCenter(centroid) * Maff.inv32)
     val avg = gaps.sum / gaps.size
-    val radius = CrescentLine.closingRadius(avg)
+    // Race split (owner order): the same crescent dresses outside
+    // siege shells against sieged tanks, twelve and a half elsewhere.
+    val sieged = unit.matchups.threats.exists(t =>
+      t.likelyStillThere && Terran.SiegeTankSieged(t))
+    val radius = CrescentLine.closingRadius(avg, CrescentLine.rankRadius(sieged))
     val slots = CrescentLine.slots(
       anchor = anchorPx,
       facing = facingPx,

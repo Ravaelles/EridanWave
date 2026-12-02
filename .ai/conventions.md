@@ -99,3 +99,10 @@ Ordered most to least important. Each is one rule; keep them short.
     every background game finished and the verdict is written; the
     resume after the batch result is the next message, never the
     launch.
+25. **Scope behavior by matchup, prove it on a matrix.** Every behavior
+    change ships split by race and enemy (PvP vsDragoons/vsZealots,
+    PvZ vsZerglings/vsHydralisks, PvT, UMS-only) wherever the logic
+    genuinely differs - independent methods, never one forced shape;
+    suite pins every split. Keep needs a regression matrix first: one
+    map per matchup family (PvP mass, PvP duel, PvZ) green before the
+    verdict counts.
