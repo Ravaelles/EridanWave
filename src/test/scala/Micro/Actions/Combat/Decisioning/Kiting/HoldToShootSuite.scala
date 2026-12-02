@@ -9,6 +9,25 @@ class HoldToShootSuite extends AnyFunSuite {
     assert( ! HoldToShoot.shouldStand(gapPx = 100, effectiveRangePx = 128, cooldownLeft = 0, latencyFrames = 3, closingPxPerFrame = -2, holdMarginFrames = 5))
   }
 
+  test("an early hold fires on a head-on chase, never on a runner") {
+    // Owner order (1Drag_v_1Zeal): walking out to meet a closing
+    // chaser donates the duel - a committed run straight at us earns
+    // the hold before it arrives. A runner that looks away never holds.
+    assert(HoldToShoot.entersEarly(closing = true, facingUs = true))
+    assert( ! HoldToShoot.entersEarly(closing = true, facingUs = false))
+    assert( ! HoldToShoot.entersEarly(closing = false, facingUs = true))
+    assert( ! HoldToShoot.entersEarly(closing = false, facingUs = false))
+  }
+
+  test("an early hold releases stopped or turned-away chasers without range") {
+    // Small by design: over-waiting parks the hull forever doing
+    // nothing. In range the shot still owns the frame.
+    assert(HoldToShoot.releasesEarly(inRange = true, closing = false, facingUs = true) == false)
+    assert(HoldToShoot.releasesEarly(inRange = true, closing = true, facingUs = true) == false)
+    assert(HoldToShoot.releasesEarly(inRange = false, closing = false, facingUs = true))
+    assert(HoldToShoot.releasesEarly(inRange = false, closing = true, facingUs = false))
+  }
+
   test("a ready gun waits for a later arrival") {
     assert(HoldToShoot.shouldStand(gapPx = 300, effectiveRangePx = 128, cooldownLeft = 0, latencyFrames = 3, closingPxPerFrame = 4, holdMarginFrames = 5))
   }

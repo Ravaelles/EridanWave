@@ -106,4 +106,24 @@ object HoldToShoot {
 
     reachIn >= readyIn + holdMarginFrames
   }
+
+  /**
+   * Early-hold entry (pure flags for the suite, owner order,
+   * 1Drag_v_1Zeal): walking out to meet a closing chaser donates the
+   * duel - a committed run straight at us earns the hold before it
+   * arrives. Facing is the gate: a runner that looks away never holds.
+   * Small by design, like the race it answers.
+   */
+  def entersEarly(closing: Boolean, facingUs: Boolean): Boolean =
+    closing && facingUs
+
+  /**
+   * Early-hold release (pure flags for the suite): the hold stands
+   * only while the chase is on or the shot is in reach - stopped or
+   * turned away with no range releases back to the kite, so a held
+   * hull never parks on a ghost. In range the shot still owns the
+   * frame, whatever the chaser does.
+   */
+  def releasesEarly(inRange: Boolean, closing: Boolean, facingUs: Boolean): Boolean =
+    ! inRange && ( ! closing || ! facingUs)
 }
