@@ -620,6 +620,28 @@ class KiteEngineSuite extends AnyFunSuite {
     assert(KiteEngine.scanEscape(me, Pixel(-20 * 32, 0), 6 * 32.0, open, clump, Seq.empty).forall(p => p.x <= 0))
   }
 
+  test("a pocket mouth reads as a dead end, open ground does not") {
+    import Mathematics.Points.{Pixel, Tile}
+    // Owner order (1Drag_v_4Zeal): maps hide blind alleys where entering
+    // means dying - the backtrack toward the chaser is no escape, so
+    // the ring counts onward rays instead of files: one way in is one
+    // way out once the chaser covers the mouth. Corridors keep both
+    // directions and stay open.
+    val open: Tile => Boolean = _ => true
+    val westFoe = Pixel(-20 * 32, 0)
+    assert(KiteEngine.escapesFrom(Pixel(0, 0), open) == KiteEngine.scanDirs)
+    assert(KiteEngine.onwardEscape(Pixel(0, 0), westFoe, open))
+    // U-pocket open only south: the single way out points back at the
+    // chaser, so nothing leads onward.
+    val pocket: Tile => Boolean = t => t.x == 0 && t.y <= 0
+    assert(KiteEngine.escapesFrom(Pixel(0, 0), pocket) == 1)
+    assert( ! KiteEngine.onwardEscape(Pixel(0, 0), westFoe, pocket))
+    // North-south corridor stays open: two ways through, one onward.
+    val corridor: Tile => Boolean = t => t.x == 0
+    assert(KiteEngine.escapesFrom(Pixel(0, 0), corridor) == 2)
+    assert(KiteEngine.onwardEscape(Pixel(0, 0), westFoe, corridor))
+  }
+
   test("a boxed hull scans the ring and takes the farthest safe ray") {
     import Mathematics.Points.{Pixel, Tile}
     // No straight cruise, no square turn: sample the ring and walk the

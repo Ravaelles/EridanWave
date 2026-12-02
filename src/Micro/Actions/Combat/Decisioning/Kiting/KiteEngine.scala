@@ -405,6 +405,52 @@ object KiteEngine {
     tileX >= marginTiles && tileY >= marginTiles && tileX < mapTilesW - marginTiles && tileY < mapTilesH - marginTiles
 
   /**
+   * Open directions (pure count for the suite): how many ring rays run
+   * clear past the horizon. Geometry never changes mid-game, so the
+   * count reads the map once per spot instead of hiding in files. An
+   * away vector narrows the count to onward rays (never back toward
+   * the chaser): lateral orbits still count, retreats do not.
+   */
+  def escapesFrom(
+    from: Pixel,
+    walkable: Tile => Boolean,
+    rays: Int = scanDirs,
+    horizonTiles: Double = escapeStrideTiles,
+    away: Option[(Double, Double)] = None): Int = {
+    val cone = away.map { case (ax, ay) =>
+      val ad = math.hypot(ax, ay)
+      (ax / ad, ay / ad)
+    }
+    (0 until rays).count(i => {
+      val a = i * 2 * math.Pi / rays
+      val ux = math.cos(a)
+      val uy = math.sin(a)
+      val onward = cone.forall { case (cx, cy) => ux * cx + uy * cy >= 0.0 }
+      val steps = math.max(1, math.round(horizonTiles).toInt)
+      onward && (1 to steps).forall(s => {
+        val along = s * 32.0
+        walkable(Pixel((from.x + ux * along).toInt, (from.y + uy * along).toInt).tile)
+      })
+    })
+  }
+
+  /**
+   * Onward escape (pure flags for the suite, owner order, 1Drag_v_4Zeal):
+   * the backtrack toward the chaser is no escape - a pocket mouth
+   * reads open because the way back is clear, but fleeing is about
+   * the way forward. At least one clear ray with a component away
+   * from the foe, or the candidate herds the hull into the trap one
+   * stride at a time.
+   */
+  def onwardEscape(from: Pixel, foe: Pixel, walkable: Tile => Boolean, rays: Int = scanDirs, horizonTiles: Double = escapeStrideTiles): Boolean = {
+    val ax = from.x - foe.x
+    val ay = from.y - foe.y
+    if (ax == 0 && ay == 0) return true
+
+    escapesFrom(from, walkable, rays, horizonTiles, away = Some((ax.toDouble, ay.toDouble))) >= 1
+  }
+
+  /**
    * Corridor check (pure geometry over the resource seam): every tile
    * of the ray must clear every mineral and geyser ring - a clear
    * destination past a mineral line still walks the hull through the
@@ -448,7 +494,8 @@ object KiteEngine {
     }).filter(p =>
       walkable(p.tile) && hasRunway(from, p, walkable) &&
         FleeMineralClearance.clearOfResources(p, minerals, geysers) &&
-        corridorClear(from, p, minerals, geysers))
+        corridorClear(from, p, minerals, geysers) &&
+        onwardEscape(p, foe, walkable))
     cands.reduceOption((a, b) => if (a.pixelDistance(foe) >= b.pixelDistance(foe)) a else b)
   }
 

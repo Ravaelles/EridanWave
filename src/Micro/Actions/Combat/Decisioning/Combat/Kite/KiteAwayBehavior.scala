@@ -459,7 +459,10 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
    * press holds the slide point.
    */
   private def scanEscape(unit: FriendlyUnitInfo, foePx: Mathematics.Points.Pixel, stridePx: Double): Option[Mathematics.Points.Pixel] = {
-    val nearby = unit.tile.tilesInRadius(Micro.Actions.Combat.Maneuvering.FleeMineralClearance.lookupRadiusTiles).view.flatMap(_.units).toSeq
+    // The net covers the stride plus the widest ring: corridor samples
+    // and dead-end rays read past the candidate, so a 5-tile net
+    // around the hull would blind them to the far half of the ray.
+    val nearby = unit.tile.tilesInRadius(Micro.Actions.Combat.Maneuvering.FleeMineralClearance.lookupRadiusTiles + (stridePx / 32).toInt).view.flatMap(_.units).toSeq
     KiteEngine.scanEscape(unit.pixel, foePx, stridePx,
       t => t.walkable &&
         KiteEngine.clearOfEdge(t.x, t.y, With.mapTileWidth, With.mapTileHeight) &&

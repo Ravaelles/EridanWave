@@ -26,7 +26,7 @@ class FleeMineralsSuite extends AnyFunSuite with StarEngineSuite {
 
   private val mineralKind = UnitClasses.get(UnitType.Resource_Mineral_Field)
 
-  private class FleePilot(withResources: Boolean) extends Pilot {
+  private class FleePilot(withResources: Boolean, walkable: Mathematics.Points.Tile => Boolean = _ => true) extends Pilot {
     var goes = 0
     var plants = 0
     val spots = scala.collection.mutable.ListBuffer[(Double, Double)]()
@@ -48,7 +48,7 @@ class FleeMineralsSuite extends AnyFunSuite with StarEngineSuite {
         Pixel(me.x.toInt, me.y.toInt),
         Pixel(foe.x.toInt, foe.y.toInt),
         6 * 32.0,
-        _ => true,
+        walkable,
         minerals,
         gases)
       spot match {
@@ -65,13 +65,13 @@ class FleeMineralsSuite extends AnyFunSuite with StarEngineSuite {
     }
   }
 
-  private def duel(withResources: Boolean, frames: Int): FleePilot = {
-    val foes = Seq(new Body(Protoss.DarkTemplar, 200.0, 400.0, Protoss.DarkTemplar.maxTotalHealth))
+  private def duel(withResources: Boolean, frames: Int, walkable: Mathematics.Points.Tile => Boolean = _ => true): FleePilot = {
+    val foes = Seq(new Body(Protoss.DarkTemplar, 200.0, 400.0, Protoss.Dragoon.maxTotalHealth))
     foes.foreach(_.passive = true)
     val minerals = mineralField.map { case (x, y) => new Body(mineralKind, x, y, 100000.0) }
     val gases = geysers.map { case (x, y) => new Body(Neutral.Geyser, x, y, 100000.0) }
     val ours = Seq(new Body(Protoss.Dragoon, 500.0, 400.0, Protoss.Dragoon.maxTotalHealth))
-    val pilot = new FleePilot(withResources)
+    val pilot = new FleePilot(withResources, walkable)
     val pilots: Map[Body, Pilot] =
       ours.map(_ -> (pilot: Pilot)).toMap ++
         foes.map(_ -> (new Pilots.Hold: Pilot)).toMap ++
@@ -94,5 +94,29 @@ class FleeMineralsSuite extends AnyFunSuite with StarEngineSuite {
     println(s"DIAG latched goes=${pilot.goes} plants=${pilot.plants} violations=${pilot.violations.size}")
     assert(pilot.goes > 0, "latched never fled, nothing to judge")
     assert(pilot.violations.isEmpty, s"fled into resources: ${pilot.violations.take(3).mkString("; ")}")
+  }
+
+  test("the flight routes around a walled pocket instead of into it") {
+    // U-pocket opening west, deeper than the runway horizon: the
+    // runway reads ten tiles past the stride, so a deep trap looks
+    // open to it - the dead-end count sees the enclosure the runway
+    // cannot. Spots are verdicts - movement ignores walls, choices must
+    // not.
+    def walled(t: Mathematics.Points.Tile): Boolean = {
+      val side = (t.y >= 2 || t.y <= -2) && t.x >= 6 && t.x <= 18
+      val back = t.x >= 18 && t.x <= 19
+      ! (side || back)
+    }
+    val foes = Seq(new Body(Protoss.DarkTemplar, -640.0, 0.0, Protoss.DarkTemplar.maxTotalHealth))
+    foes.foreach(_.passive = true)
+    val ours = Seq(new Body(Protoss.Dragoon, 0.0, 0.0, Protoss.Dragoon.maxTotalHealth))
+    val pilot = new FleePilot(withResources = false, walled)
+    val pilots: Map[Body, Pilot] = ours.map(_ -> (pilot: Pilot)).toMap ++ foes.map(_ -> (new Pilots.Hold: Pilot)).toMap
+    val world = new World(ours, foes, pilots, Seq.empty)
+    world.run(120)
+    println(s"DIAG pocket goes=${pilot.goes} plants=${pilot.plants}")
+    assert(pilot.goes > 0, "never fled, nothing to judge")
+    val inside = pilot.spots.filter { case (x, y) => x > 6 * 32.0 && x < 18 * 32.0 && math.abs(y) < 2 * 32.0 }
+    assert(inside.isEmpty, s"walked into the pocket: ${inside.take(3).mkString("; ")}")
   }
 }
