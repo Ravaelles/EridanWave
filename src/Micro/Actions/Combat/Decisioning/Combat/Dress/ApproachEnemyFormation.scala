@@ -143,14 +143,27 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
    * anchor, and this hull ahead of its squad average past tolerance -
    * unless the hull outranges its foe and outguns the duel half again
    * (owner order): a won trade plants and shoots, only open duels
-   * dress. Returns the detected foe plus the own gap and the pack
-   * average the step below walks to - one predicate so the fallback,
-   * the leash and the ledger never disagree about who the vanguard is.
+   * dress. An advancing pack keeps the same verdict for a hull already
+   * fighting ahead of it - the rear marches while the vanguard would
+   * otherwise duel alone. Returns the detected foe plus the own gap
+   * and the pack average the step below walks to - one predicate so
+   * the fallback, the leash and the ledger never disagree about who
+   * the vanguard is.
    */
   private def vanguardVerdict(unit: FriendlyUnitInfo): Option[(UnitInfo, Double, Double)] = {
     if ( ! unit.unitClass.isWarrior || ! unit.canMove) return None
 
-    if (unit.squad.forall(squad => SquadState.update(squad, With.frame) != SquadState.FormationPending)) return None
+    // Vanguard fallback owns the duel's approach: while the line forms
+    // the dress owns every frame, and once it marches a hull already
+    // fighting ahead of it still falls back instead of dueling alone
+    // (owner order, 15Drag_v_16Drag: the rear marches on AdvanceGate
+    // while the vanguard would otherwise attack first and die in
+    // detail). The exemptions below keep won and pushed frames, so
+    // only open duels yield - same predicate the fallback, the leash
+    // and the ledger read, never three versions of it.
+    val advancing = unit.squad.forall(squad => SquadState.update(squad, With.frame) != SquadState.FormationPending)
+    val fightingAhead = unit.matchups.targetsInRange.nonEmpty || unit.matchups.engagedUpon
+    if (advancing && ! fightingAhead) return None
 
     val mates = unit.squad.map(_.units.filter(u => u.alive && u.unitClass.isWarrior)).getOrElse(Seq.empty)
     if (mates.size < 2) return None
