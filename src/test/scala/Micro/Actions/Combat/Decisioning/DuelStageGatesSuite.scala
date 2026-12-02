@@ -40,6 +40,20 @@ class DuelStageGatesSuite extends AnyFunSuite {
     assert(EngagePipeline.CloseDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 4)))
   }
 
+  test("the kite stage owns the frame the verdict orders, permission or not") {
+    // Owner order (ZDZD): the duel permission reads a different reach
+    // picture than the shipped kite verdict - when the verdict says
+    // yield and no safety veto stands, the gate never vetoes what the
+    // verdict orders. Safety stays absolute: a vetoed hull never
+    // claims, verdict or not.
+    assert(EngagePipeline.KiteDuelStage.claimsOnVerdict(permissionOpen = true, verdictWantsKite = false, safetyClear = true))
+    assert(EngagePipeline.KiteDuelStage.claimsOnVerdict(permissionOpen = true, verdictWantsKite = false, safetyClear = false))
+    assert(EngagePipeline.KiteDuelStage.claimsOnVerdict(permissionOpen = false, verdictWantsKite = true, safetyClear = true))
+    assert( ! EngagePipeline.KiteDuelStage.claimsOnVerdict(permissionOpen = false, verdictWantsKite = true, safetyClear = false))
+    assert( ! EngagePipeline.KiteDuelStage.claimsOnVerdict(permissionOpen = false, verdictWantsKite = false, safetyClear = true))
+    assert( ! EngagePipeline.KiteDuelStage.claimsOnVerdict(permissionOpen = false, verdictWantsKite = false, safetyClear = false))
+  }
+
   test("the terminal repositions whoever the duel leaves behind") {
     TestKit.seedWorld()
     assert(EngagePipeline.CoolingSlideDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))

@@ -19,7 +19,7 @@ import Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Actions.UnitControl
 import Micro.Actions.BehaviorContract
-import Micro.Actions.Combat.Decisioning.Kiting.{DuelScope, FacingAway, KiteEngine, KiteProfiles}
+import Micro.Actions.Combat.Decisioning.Kiting.{DuelScope, FacingAway, KiteDecision, KiteEngine, KiteProfiles, KiteSituation, StandDown}
 import Micro.Agency.Commander
 import Micro.Agency.CommanderCore
 import Micro.Agency.UnitIntentionReason
@@ -426,10 +426,51 @@ private[Decisioning] object EngagePipeline {
       // instead of concave. Holds only the approach: contact, hittable
       // guns and a joined pack stay free.
       val screened = Tactic.Squads.MarchOrders.dragoonScreenHolds(unit)
-      val verdict = (combat.distances.readyToApproachTarget || noVolley || profile.exemptFromVolley( unit.totalHealth) || combat.shouldChase || loneBlade) && bladeArrival && ! outlier && ! forced && ! screened
+      val (safe, safetyWhy) = safetyClear(bladeArrival, outlier, forced, screened)
+      val verdict = (combat.distances.readyToApproachTarget || noVolley || profile.exemptFromVolley( unit.totalHealth) || combat.shouldChase || loneBlade) && safe
 
-      (verdict, s"ready=${combat.distances.readyToApproachTarget} noVolley=$noVolley loneBlade=$loneBlade arrival=$bladeArrival outlier=$outlier forced=$forced screened=$screened")
+      (verdict, s"ready=${combat.distances.readyToApproachTarget} noVolley=$noVolley loneBlade=$loneBlade " + safetyWhy)
     }
+
+    /**
+     * Safety vetoes (one predicate, owner order): pack arrival, outlier
+     * rally, forced drill and the dragoon screen - the formation-safety
+     * half of the duel permission. Shared by the permission and the
+     * verdict fallback below, so both read one vintage of who stands
+     * down instead of disagreeing about it.
+     */
+    def safetyClear(bladeArrival: Boolean, outlier: Boolean, forced: Boolean, screened: Boolean): (Boolean, String) =
+      (bladeArrival && ! outlier && ! forced && ! screened,
+        s"arrival=$bladeArrival outlier=$outlier forced=$forced screened=$screened")
+
+    /**
+     * Safety read (one vintage for the fallback below): the same four
+     * vetoes the permission reads, recomputed for a hull the
+     * permission already stood down - blades still need the pack, the
+     * rally, the drill and the screen still stand.
+     */
+    def safetyOf(unit: FriendlyUnitInfo, combat: Combat): (Boolean, String) = {
+      val bladeArrival = ! unit.unitClass.melee || CombatDistances.meleeArrivesWithPack(
+        hasHittable      = unit.matchups.targetsInRange.nonEmpty,
+        hasContact       = unit.matchups.threatsInRange.nonEmpty,
+        squadEngagedUpon = combat.squadEngagedUpon,
+        squadEngagingOn  = combat.squadEngagingOn) || combat.shouldChase
+      safetyClear(
+        bladeArrival,
+        Tactic.Squads.MarchOrders.outlierStandsDown(unit),
+        unit.squad.exists(squad => SquadState.formForced(squad, With.frame)),
+        Tactic.Squads.MarchOrders.dragoonScreenHolds(unit))
+    }
+
+    /**
+     * Verdict claim (pure flags for the suite, owner order, ZDZD): an
+     * open permission always claims; a closed one still claims when
+     * the shipped kite verdict says yield and no safety veto stands -
+     * the gate never vetoes what the verdict orders. Safety stays
+     * absolute: a vetoed hull never claims, verdict or not.
+     */
+    def claimsOnVerdict(permissionOpen: Boolean, verdictWantsKite: Boolean, safetyClear: Boolean): Boolean =
+      permissionOpen || (verdictWantsKite && safetyClear)
 
     /**
      * Duel worth (owner order, moved verbatim from the old shared gate):
@@ -514,10 +555,29 @@ private[Decisioning] object EngagePipeline {
       // stood the frame down, the PvZ bar opens it instead - visible
       // so batches can count how often the bar owns the entry.
       if (open && why.contains("cooldownKite")) Debugging.Probe.note("KiteGate", unit.id, "open " + why)
-      if ( ! open) {
-        Debugging.Probe.note("KiteGate", unit.id, why)
-        UnitControl.Declined
+      val allowed = if (open) true else {
+        // Verdict fallback (owner order, ZDZD): the duel permission
+        // reads a different reach picture than the shipped kite verdict,
+        // and the Kite>- frames prove it - the kernel orders a yield the
+        // gate never lets through. When the verdict holder says kite
+        // and no safety veto stands, the frame belongs to the kite legs
+        // below instead of the blank. Same verdict the kernel, the legs
+        // and the suite read; safety vetoes stay absolute.
+        val profile = KiteProfiles.forUnit(unit)
+        val dragoon = KiteProfiles.asDragoon(profile)
+        val sight = KiteSituation.read(unit, combat, dragoon)
+        val verdict = KiteDecision.decide(dragoon, KiteProfiles.asZealot(profile), sight)
+        val (safe, safetyWhy) = safetyOf(unit, combat)
+        val verdictClaim = claimsOnVerdict(
+          permissionOpen = false,
+          verdictWantsKite = verdict != StandDown,
+          safetyClear = safe)
+        if (verdictClaim) Debugging.Probe.note("KiteGate", unit.id, "verdict " + safetyWhy)
+        else Debugging.Probe.note("KiteGate", unit.id, why)
+
+        verdictClaim
       }
+      if ( ! allowed) UnitControl.Declined
       // Tanks are never closed: the hold stands off siege and unsieged
       // guns alike instead of walking into unanswered fire. TankHug
       // keeps its point-blank exception above, the kite keeps its
