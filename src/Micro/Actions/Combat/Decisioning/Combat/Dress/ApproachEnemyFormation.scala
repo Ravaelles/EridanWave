@@ -7,6 +7,7 @@ import Mathematics.Points.Pixel
 import Micro.Actions.Combat.Decisioning.Combat.Combat
 import Micro.Actions.Combat.Decisioning.Combat.Shared.VolleyDiscipline
 import Micro.Actions.Combat.Decisioning.Formation.AdjustLine
+import Micro.Actions.Combat.Decisioning.Formation.CrescentLine
 import Micro.Actions.Combat.Decisioning.Formation.OverwhelminglyStronger
 import Micro.Actions.Combat.Decisioning.Kiting.KiteProfiles
 import Micro.Agency.Commander
@@ -32,14 +33,6 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
   def enterCondition(unit: FriendlyUnitInfo): Boolean =
     unit.unitClass.isWarrior && unit.canMove
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
-
-  /**
-   * Dress step, in tiles: walk to a slot only this near - anything
-   * farther means the formation moved on without this hull, and
-   * chasing it strings the line out instead of dressing it. The rally
-   * owns stragglers past the leash; inside it the hull holds.
-   */
-  val dressStepTiles: Double = 2.0
 
   /**
    * Formation distance, in tiles (owner order): dress the line once a
@@ -68,23 +61,6 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
   val advanceStepTiles: Double = 0.85
 
   /**
-   * Far stride, in tiles: while the nearest seen enemy stands more than
-   * this past our reach the dressed line closes toward the edge instead
-   * of dressing in place - a twelve-tile dress range with a sub-tile
-   * step parks the line out of range for hundreds of frames while both
-   * mirrors wait. The stride covers the excess past a one-tile edge
-   * margin in a single synchronized step (capped), so the line arrives
-   * instead of creeping: still one step per window, never a sprint, so
-   * the line advances together and the trickle stays buried. Inside
-   * the band the dress step resumes and the edge belongs to the duel.
-   * The stride runs only while nobody fights: once anyone is in contact
-   * the dress pace resumes, so late hulls never walk into a started
-   * fight one by one.
-   */
-  val farStrideExcessTiles: Double = 2.0
-  val farStrideTiles: Double = 3.0
-
-  /**
    * Stall nudge, in tiles: a dressed hull that has not changed position
    * in this many frames steps forward instead of holding forever. The
    * back line's window steps die in the order-change skip, so without
@@ -111,18 +87,6 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
    */
   def breaksStaleHold(shieldWound: Int, confidence11: Double, stillFrames: Int): Boolean =
     (shieldWound <= staleHoldShieldWound || confidence11 >= staleHoldConfidence11) && stillFrames >= staleHoldFrames
-
-  /**
-   * Nearest seen enemy warrior (game seam for the steps below): visible
-   * foes only - blind hulls hold, never walk at ghosts. The eligible gate
-   * already requires a seen foe inside the dress range, so this always
-   * finds one on the reachable path; None means hold.
-   */
-  private def nearestKnownFoe(unit: FriendlyUnitInfo): Option[UnitInfo] = {
-    Maff.minBy(unit.matchups.threats.view.filter(t =>
-      t.likelyStillThere && t.visible && t.unitClass.isWarrior))(
-      unit.pixelDistanceEdge(_))
-  }
 
   /**
    * Nearest tracked enemy warrior (game seam for the steps below):
@@ -341,86 +305,66 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
     if (adjustLine(unit, combat)) return true
 
     unit.agent.act("Dress")
-    // Dragoon screen (owner order, mirror of the Zealot leash): guns
-    // never enter contact before the blades - the metronome below steps
-    // everyone equally, so without this the dragoons out-march their
-    // zealots and meet the enemy alone. Holds only the approach; own
-    // contact and a joined pack stay free and keep their steps.
-    val screened = Tactic.Squads.MarchOrders.dragoonScreenHolds(unit)
-    // Metronome window (owner order): frames 0-8 of every 20-frame
-    // cycle each warrior steps 0.85 tiles at the nearest seen enemy,
-    // staggered by id so the line walks without reissuing every order
-    // on the same frame. Blind hulls hold (no seen foe, no step).
-    if ((With.frame + unit.id) % advanceEveryFrames <= advanceWindowFrames) {
-      nearestKnownFoe(unit).foreach { foe =>
-        val hot = unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty ||
-          unit.squad.exists(s => SquadState.medianContact(s, With.frame))
-        val gap = unit.pixelDistanceEdge(foe) * Maff.inv32
-        val excess = gap - unit.pixelRangeAgainst(foe) * Maff.inv32
-        val stride = if (! hot && excess > farStrideExcessTiles) math.min(excess - 1.0, farStrideTiles) else advanceStepTiles
-        // Screened guns walk with the line: the clamp stops the stride
-        // a tile past gun range instead of freezing the hull, so the
-        // screen still owns the contact entry and nothing else.
-        val clamped = screenedStride(screened, stride, gap, unit.pixelRangeAgainst(foe) * Maff.inv32)
-        if (clamped > 0 && stepAt(unit, combat, foe, clamped, "DressAdvance")) return true
-      }
-    }
-    // Nearby slots are walked to, never the far goal: chasing a
-    // formation across the map strings the line out instead of
-    // dressing it. A slot past the leash means the pack moved on
-    // without this hull: hold, the rally owns stragglers. Slotless
-    // hulls hold where they stand.
-    unit.formationEngage.flatMap(_(unit)) match {
-      case Some(slot) if unit.pixelDistanceCenter(slot) * Maff.inv32 <= dressStepTiles =>
-        unit.agent.decision.set(slot)
-        combat.maneuvers.move()
 
-        true
-      case _ =>
-        // Stall nudge (owner order): a dressed hull with a Formation
-        // order that stood still for four frames steps 1.5 tiles at
-        // the nearest seen enemy instead of holding forever - the back
-        // line's window steps die in the order-change skip, so without
-        // the nudge the far hulls pose while the near ones walk. Reads
-        // the per-frame position memory (a moved-and-returned hull counts
-        // as moved); self-limiting, no latch. Screened guns clamp the
-        // nudge past gun range instead of skipping it: a step past the
-        // blades is still past the blades, but the walk to the screen
-        // line is free. Fresh or winning hulls break the stall early
-        // instead of posing through it.
-        val stallThreshold =
-          if (breaksStaleHold(unit.shieldWound, unit.confidence11, unit.lastChangedPosition)) staleHoldFrames
-          else stallFrames
-        if (unit.lastChangedPosition >= stallThreshold) {
-          nearestKnownFoe(unit).foreach { foe =>
-            val gap = unit.pixelDistanceEdge(foe) * Maff.inv32
-            val clamped = screenedStride(screened, stallStepTiles, gap, unit.pixelRangeAgainst(foe) * Maff.inv32)
-            if (clamped > 0 && stepAt(unit, combat, foe, clamped, "DressAdvance")) return true
-          }
-        }
-        // Explicit hold, not the stationary skip: a standing hull keeps
-        // whatever order it already holds (map attack-moves, stale
-        // marches), so the freeze must own the order outright - one
-        // hold through the door (MoveHold), never a bypass-then-hold
-        // double.
-        Commander.hold(unit)
+    // Single-rank crescent (owner order, 15Drag_v_16Drag): one shared
+    // anchor - the nearest tracked enemy to the pack centroid - and one
+    // arc at twelve and a half tiles. Hulls take slots in tangent
+    // order and never cross; arrived hulls hold the rank instead of
+    // milling. The metronome, the march slots and the stall nudge each
+    // read a different picture of the enemy - the arc replaces all
+    // three with one vintage.
+    if (crescentStep(unit, combat)) return true
 
-        true
-    }
+    // Explicit hold, not the stationary skip: a standing hull keeps
+    // whatever order it already holds (map attack-moves, stale
+    // marches), so the freeze must own the order outright - one
+    // hold through the door (MoveHold), never a bypass-then-hold
+    // double.
+    Commander.hold(unit)
+
+    true
   }
 
   /**
-   * One dress step (shared by the metronome and the stall nudge): walk
-   * the given tiles at the foe, sign the act, claim the frame. The
-   * two callers used to inline the same five lines with different
-   * strides - one helper now, so the step can never disagree with
-   * itself about direction, walkability or the claim.
+   * Crescent step (one shared arc for the pack): the slot of this hull
+   * on the twelve-and-a-half arc around the nearest tracked enemy to
+   * the pack centroid, walked in tangent order. Arrived hulls hold the
+   * rank; blind packs hold the line. None means hold above.
    */
-  private def stepAt(unit: FriendlyUnitInfo, combat: Combat, foe: UnitInfo, strideTiles: Double, act: String): Boolean = {
-    val stepped = unit.pixel.project(foe.pixel, strideTiles * 32.0).walkablePixel
-    unit.agent.decision.set(stepped)
+  private def crescentStep(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
+    val mates = unit.squad.map(_.units.filter(u => u.alive && u.unitClass.isWarrior)).getOrElse(Seq.empty)
+    if (mates.size < 2) return false
+
+    val centroid = Maff.centroid(mates.map(_.pixel))
+    val anchor = Maff.minBy(unit.matchups.threats.view.filter(t =>
+      t.likelyStillThere && t.unitClass.isWarrior))(
+      t => t.pixelDistanceCenter(centroid)).getOrElse(return false)
+    val anchorPx = (anchor.pixel.x.toDouble, anchor.pixel.y.toDouble)
+    val facingPx = (centroid.x.toDouble, centroid.y.toDouble)
+    val slots = CrescentLine.slots(
+      anchor = anchorPx,
+      facing = facingPx,
+      count = mates.size,
+      radiusTiles = CrescentLine.radiusTiles,
+      spacingTiles = CrescentLine.spacingTiles)
+    // Tangent order (no crossing): hulls and slots pair along the arc
+    // tangent in the same order.
+    val tx = -(facingPx._2 - anchorPx._2)
+    val ty = facingPx._1 - anchorPx._1
+    val order = mates.sortBy(m => m.pixel.x * tx + m.pixel.y * ty)
+    val idx = order.indexWhere(_.id == unit.id)
+    if (idx < 0) return false
+
+    val slot = slots(idx)
+    val slotPx = Pixel(slot._1.toInt, slot._2.toInt).walkablePixel
+    if (unit.pixelDistanceCenter(slotPx) <= 16.0) {
+      Commander.hold(unit)
+
+      return true
+    }
+
+    unit.agent.decision.set(slotPx)
     combat.maneuvers.move()
-    unit.agent.act(act)
 
     true
   }
