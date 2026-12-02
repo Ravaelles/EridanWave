@@ -113,12 +113,15 @@ class PvZ1GateCoreExpand extends GameplanImperative {
       upgradeContinuously(Protoss.GroundArmor)
       upgradeContinuously(Protoss.GroundDamage) && upgradeContinuously(Protoss.Shields)
     }
+    // Surprise pair first (owner order): two Blades produced-total,
+    // ahead of the line - the first gateways that free up take them,
+    // the line rebuilds behind the surprise instead of ahead of it.
+    if (unitsEver(Protoss.DarkTemplar) < PvZ1GateCoreExpand.darkTemplarSurpriseTotal) pump(Protoss.DarkTemplar, PvZ1GateCoreExpand.darkTemplarSurpriseTotal)
     pump(Protoss.Dragoon, Math.max(PvZ1GateCoreExpand.minDragoonsBeforeTemplar, 2 * units(Protoss.Archon) + units(Protoss.Zealot) / 2 - 6))
     if (have(Protoss.Corsair) && upgradeStarted(Protoss.DragoonRange)) {
       get(Protoss.AirArmor)
       get(Protoss.AirDamage)
     }
-    if (unitsEver(Protoss.DarkTemplar) < PvZ1GateCoreExpand.darkTemplarSurpriseTotal) pump(Protoss.DarkTemplar, PvZ1GateCoreExpand.darkTemplarSurpriseTotal)
     val capArchons = units(Protoss.Archon) >= 3
     makeArchons(?(capArchons, 49, 300))
     if (capArchons) {
