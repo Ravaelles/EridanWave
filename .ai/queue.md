@@ -236,6 +236,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - AttackMove cruise 2026-12-02 (5Drag_v_Lings timeouty k14/l1, #6 Hold<>AttackMove 112x w pogoni - re-issue resetowal akceleracje; attackMove dostaje ciaglosc move() (cel+kurs+ruch+nie-stuck), kernel + suita + wpiate. A/B x3: 3-0 V18/0+V18/0+V18/1 k54/l1, flap max 29x (bylo 155x), splity 35-53/13-20. KEEP.
 
+- Geyser pocket 1Drag_v_3Zeal 2026-12-02 (wlasciciel: umieramy wchodzac w gejzer; dziury: held-heading i fallback bez korytarza/mineralow + walkable clamp po walidacji. Fix: korytarz i mineraly na kazdej sciezce + clearOfMinerals w fallbacku. A/B x3: 2-1 (V3/0 + V3/0 + D0/1 f821 na NE, poza 4-tile'owym marginesem). KEEP - pierwsze winy na 1v3/1v4.
+
 ## Parked (do not touch)
 
 - 3Drag, 1v4, 2Zeal lings, LingsHydra, P_v_Lurkers maps (unwinnable setups or separate units).
