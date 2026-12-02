@@ -57,6 +57,19 @@ class JudgmentModifiersSuite extends AnyFunSuite {
     assert(JudgmentModifiers.zealotsVsLings(Seq(oursZealot(1)), Seq.empty).isEmpty)
   }
 
+  test("UMS duels fight at minus five percent") {
+    assert(JudgmentModifiers.umsDuel(true).exists(_.targetDelta == -0.05))
+    assert(JudgmentModifiers.umsDuel(false).isEmpty)
+  }
+
+  test("ladder cautions stand down on UMS maps") {
+    TestKit.seedWorld()
+    assert(JudgmentModifiers.zealotsVsLings(
+      Seq(oursZealot(1), oursZealot(2), oursZealot(3)),
+      Seq(foeLing(11), foeLing(12)),
+      umsMode = true).isEmpty)
+  }
+
   test("a lone static counts its bare value") {
     assert(JudgmentModifiers.guardedValue(100.0, 0.0) == 100.0)
   }

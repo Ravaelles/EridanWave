@@ -41,6 +41,7 @@ object JudgmentModifiers {
     add("StaticDefense", Colors.DeepOrange,   staticDefense(battle))
     add("FewZealots",    Colors.MediumTeal,    fewZealotsVsLings(battle))
     add("ZealotSwarm",   Colors.BrightYellow,  zealotsVsLings(battle))
+    add("UmsDuel",       Colors.BrightRed,     umsDuel())
     output
   }
 
@@ -226,12 +227,24 @@ object JudgmentModifiers {
       && e.unitClass.isWarrior
       && e.canAttack
       && e.tileDistanceEdge(building) < guardRadiusTiles)
+  /** UMS duel bar (owner order, UMS timeouts): fight unless five
+    * percent down. Micro maps are joined duels, never judged before
+    * contact - ladder cautions stand down below, this bar replaces
+    * them. Non-UMS games never see it. */
+  val umsDuelMargin: Double = 0.05
+
+  def umsDuel(umsMode: Boolean = With.umsMode): Option[JudgmentModifier] =
+    if ( ! umsMode) None else modifyTarget(-umsDuelMargin)
+
   // A handful of Zealots must not brawl Zerglings: few melee bodies get
   // surrounded and trade horribly, so count our strength a quarter lower
   // until the sixth Zealot stands. Skipped once ranged warriors carry it.
+  // Ladder wisdom only: UMS duels fight at the UMS bar instead.
   val fewZealotsCount: Int = 6
   val fewZealotsPenalty: Double = 0.25
-  def fewZealotsVsLings(battle: Battle): Option[JudgmentModifier] = {
+  def fewZealotsVsLings(battle: Battle, umsMode: Boolean = With.umsMode): Option[JudgmentModifier] = {
+    if (umsMode) return None
+
     if ( ! battle.enemy.units.exists(Zerg.Zergling)) return None
     if (battle.us.units.count(Protoss.Zealot) >= fewZealotsCount) return None
     if (battle.us.units.count(_.unitClass.isWarrior) > fewZealotsCount) return None
@@ -248,7 +261,9 @@ object JudgmentModifiers {
   def zealotsVsLings(battle: Battle): Option[JudgmentModifier] =
     zealotsVsLings(battle.us.units, battle.enemy.units)
 
-  def zealotsVsLings(oursAll: Seq[UnitInfo], foesAll: Seq[UnitInfo]): Option[JudgmentModifier] = {
+  def zealotsVsLings(oursAll: Seq[UnitInfo], foesAll: Seq[UnitInfo], umsMode: Boolean = With.umsMode): Option[JudgmentModifier] = {
+    if (umsMode) return None
+
     val ours = oursAll.view.filter(_.unitClass.isWarrior)
     val foes = foesAll.view.filter(_.unitClass.isWarrior)
     if (ours.isEmpty || foes.isEmpty) return None
