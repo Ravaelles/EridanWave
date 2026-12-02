@@ -782,7 +782,8 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
     // sides, never as an order.
     Debugging.OrderShadow.tally(
       predictedOrder.map(_.key).getOrElse("-"),
-      claimedOrder.map(_.key).getOrElse("-"))
+      claimedOrder.map(_.key).getOrElse("-"),
+      ready = unit.ready)
     // Advance-split tripwire (observability only): a claimed fighting
     // frame riding exactly one advance - the technique and duel
     // computations disagree where it matters. Survival, verdict, feet

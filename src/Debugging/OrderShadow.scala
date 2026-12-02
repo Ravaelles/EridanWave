@@ -23,8 +23,14 @@ object OrderShadow extends PerGame {
     frames = 0
   }
 
-  /** One duel frame: the kernel's order and the dispatch's order. */
-  def tally(predictedKey: String, claimedKey: String): Unit = {
+  /** One duel frame: the kernel's order and the dispatch's order.
+    * Slept frames never tally (owner order): the legs never ran, so a
+    * kernel-vs-dispatch split on them names the sleep rhythm, never a
+    * disagreement - 15Drag proved it with 93% of Engage>Move unready.
+    * Acting frames only; the rate reads what the game executed. */
+  def tally(predictedKey: String, claimedKey: String, ready: Boolean = true): Unit = {
+    if ( ! ready) return
+
     frames += 1
     pairs(predictedKey + ">" + claimedKey) += 1
   }

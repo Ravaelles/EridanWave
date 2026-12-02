@@ -42,6 +42,16 @@ class OrderShadowSuite extends AnyFunSuite {
     assert(report.contains("Kite>- 1"))
   }
 
+  test("slept frames never tally - nobody acted on them") {
+    OrderShadow.reset()
+    OrderShadow.tally("Engage", "Move", ready = false)
+    OrderShadow.tally("Engage", "Move", ready = false)
+    OrderShadow.tally("Kite", "Kite", ready = true)
+    val report = OrderShadow.summary()
+    assert(report.contains("100%"))
+    assert( ! report.contains("Engage>Move"))
+  }
+
   test("empty ledger reports no duels") {
     OrderShadow.reset()
     assert(OrderShadow.summary().contains("no duels"))
