@@ -32,9 +32,14 @@ object AdjustLine {
     * instead of moonwalking the chase. */
   val vanguardGateTiles: Double = 0.5
 
-  /** Vanguard back step, in tiles: one small move back, six tenths -
-    * never a march, never an endless retreat. */
-  val vanguardBackTiles: Double = 0.6
+  /** Vanguard fallback ratio (owner order, 15Drag_v_16Drag): an ahead
+    * hull yields this share of its lead, never more - the line keeps
+    * marching at fifteen percent while the vanguard rejoins it, so
+    * falling back never grows the average gap to the enemy. Small
+    * leads clear in one step, huge ones decay geometrically instead
+    * of moonwalking the chase.
+    */
+  val vanguardFallbackRatio: Double = 0.85
 
   /** Vanguard forward nudge, in tiles: a hull walking up to the line
     * overshoots its excess by this, so the line breathes instead of
@@ -45,11 +50,11 @@ object AdjustLine {
    * Vanguard step (pure tiles for the suite, owner order,
    * 15Drag_v_16Drag): the line forms a crescent around the enemy
    * centroid, never a blob around the nearest foe - hulls over half
-   * a tile ahead fall back six tenths, the rest walk forward their
-   * excess plus a tenth.
+   * a tile ahead yield eighty-five percent of their lead, the rest
+   * walk forward their excess plus a tenth.
    */
   def vanguardStep(ownTiles: Double, avgTiles: Double): Double =
-    if (ownTiles < avgTiles - vanguardGateTiles) -vanguardBackTiles
+    if (ownTiles < avgTiles - vanguardGateTiles) -vanguardFallbackRatio * (avgTiles - ownTiles)
     else (ownTiles - avgTiles) + vanguardForwardTiles
 
   /**
