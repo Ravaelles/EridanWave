@@ -13,6 +13,7 @@ import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline}
  * ladder field for field, so the move is reviewable line by line.
  */
 final case class KiteSituation(
+  unitId: Int,
   isDragoon: Boolean,
   isMelee: Boolean,
   raceZerg: Boolean,
@@ -370,6 +371,7 @@ object KiteSituation {
       unit.pixelDistanceEdge(o) <= KiteEngine.loneGunZealotTiles * 32.0)
 
     KiteSituation(
+      unitId = unit.id,
       isDragoon = Protoss.Dragoon(unit),
       isMelee = unit.unitClass.melee,
       raceZerg = lobby.raceZerg,
