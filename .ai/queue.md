@@ -226,6 +226,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Vanguard 0.85 lead-share 2026-12-02 (wlasciciel z meczu: 6 kadlubow moonwalkowalo przed 1 wrogiem; fix: fallback oddaje 85% prowadzenia, zostawia 15% - linia idzie do przodu cofajac awangarde; male gasna w 1 kroku, duze geometrycznie). A/B 15Drag x3: 3-0 (V16/8 + V16/7 + V16/8, k48/l23). Mechanizm: first blood f320/370/394 (wczesniejszy kontakt, pelne wipe'y mimo to), AdjustLine 350/511/486 na prawdziwej awangardzie, zero moonwalka. KEEP.
 
+- Wounded smoke-D0/1 2026-12-02 (smoke: D0/1 w 15s, 0 killi, zgon f356 mimo Kite+Volley; dobitka x3: 2-0 (V794 + V1025, k2/l0) + 1 no-attach - smoke to wariancja monety, nie regresja. Bez kodu.)
+
 ## Parked (do not touch)
 
 - 3Drag, 1v4, 2Zeal lings, LingsHydra, P_v_Lurkers maps (unwinnable setups or separate units).
