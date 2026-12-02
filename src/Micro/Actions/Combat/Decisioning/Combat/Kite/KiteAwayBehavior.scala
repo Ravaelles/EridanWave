@@ -419,7 +419,9 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
   private def scanEscape(unit: FriendlyUnitInfo, foePx: Mathematics.Points.Pixel, stridePx: Double): Option[Mathematics.Points.Pixel] = {
     val nearby = unit.tile.tilesInRadius(Micro.Actions.Combat.Maneuvering.FleeMineralClearance.lookupRadiusTiles).view.flatMap(_.units).toSeq
     KiteEngine.scanEscape(unit.pixel, foePx, stridePx,
-      t => t.walkable && With.paths.groundPathExists(unit.tile, t),
+      t => t.walkable &&
+        KiteEngine.clearOfEdge(t.x, t.y, With.mapTileWidth, With.mapTileHeight) &&
+        With.paths.groundPathExists(unit.tile, t),
       nearby.filter(_.unitClass.isMinerals).map(_.pixel),
       nearby.filter(_.unitClass.isGas).map(_.pixel))
   }

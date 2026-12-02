@@ -591,6 +591,18 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! KiteEngine.fleesAway(me, Pixel(6 * 32, 0), foe))
   }
 
+  test("escape rays ending at the map edge lose to inland rays") {
+    // Owner order (1Drag_v_4Zeal): every fast death parked on the east
+    // edge (x 116-127) - the farthest ray herded the hull into the wall
+    // instead of away from the chase. Edge-adjacent endpoints read as
+    // blocked, so the ring picks inland.
+    assert(KiteEngine.edgeMarginTiles == 4)
+    assert(KiteEngine.clearOfEdge(tileX = 10, tileY = 10, mapTilesW = 128, mapTilesH = 128))
+    assert(KiteEngine.clearOfEdge(tileX = 124, tileY = 60, mapTilesW = 128, mapTilesH = 128) == false)
+    assert(KiteEngine.clearOfEdge(tileX = 2, tileY = 120, mapTilesW = 128, mapTilesH = 128) == false)
+    assert(KiteEngine.clearOfEdge(tileX = 0, tileY = 0, mapTilesW = 128, mapTilesH = 128) == false)
+  }
+
   test("a boxed hull scans the ring and takes the farthest safe ray") {
     import Mathematics.Points.{Pixel, Tile}
     // No straight cruise, no square turn: sample the ring and walk the

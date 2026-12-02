@@ -392,6 +392,18 @@ object KiteEngine {
    * turns are gone, sample the ring and take the farthest safe ray. */
   val scanDirs: Int = 8
 
+  /** Map-edge margin, in tiles: escape rays ending inside this of the
+   * border herd the hull into the edge instead of away from the
+   * chase - 1Drag_v_4Zeal died on the east edge running from four
+   * zealots. Inside the margin reads as blocked, so the ring picks
+   * an inland ray instead. */
+  val edgeMarginTiles: Int = 4
+
+  /** Edge-clear (pure tiles for the suite): endpoints outside the
+   * margin on all four sides count, border-hugging ones do not. */
+  def clearOfEdge(tileX: Int, tileY: Int, mapTilesW: Int, mapTilesH: Int, marginTiles: Int = edgeMarginTiles): Boolean =
+    tileX >= marginTiles && tileY >= marginTiles && tileX < mapTilesW - marginTiles && tileY < mapTilesH - marginTiles
+
   /**
    * Escape scan (pure geometry over walkability reads): sample a ring
    * of rays around the hull and take the walkable, runway-clear pixel
