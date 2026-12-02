@@ -16,6 +16,7 @@ class LeashDecisionSuite extends AnyFunSuite {
     tankHugHold = false,
     staticVetoed = false,
     anchor = Some(Pixel(100, 0)),
+    anchorTiles = 3.0,
     vsProtoss = true,
     meleeToGunsTiles = Double.PositiveInfinity,
     walkdownFoe = None,
@@ -63,5 +64,20 @@ class LeashDecisionSuite extends AnyFunSuite {
     assert(LeashDecision.decide(base.copy(retreatHeld = true), latched = false) == LeashStandDown)
     assert(LeashDecision.decide(base.copy(staticVetoed = true), latched = false) == LeashStandDown)
     assert(LeashDecision.decide(base.copy(vsProtoss = false), latched = false) == LeashStandDown)
+  }
+
+  test("no dragoon inside ten tiles means no leash at all") {
+    // Owner order: the leash guards the zealot's own guns, never a
+    // march across the map - past ten tiles every verdict stands down
+    // and the hull rejoins through the pack instead.
+    val far = base.copy(anchorTiles = 10.1)
+    assert(LeashDecision.decide(far.copy(
+      meleeToGunsTiles = 2.0,
+      walkdownFoe = Some(Pixel(50, 0)),
+      screenFoe = Some(Pixel(0, 200))), latched = true) == LeashStandDown)
+    assert(LeashDecision.decide(far.copy(screenFoe = Some(Pixel(0, 200))), latched = false) == LeashStandDown)
+    assert(LeashDecision.decide(far, latched = true) == LeashStandDown)
+    val edge = base.copy(anchorTiles = 10.0, screenFoe = Some(Pixel(0, 200)))
+    assert(LeashDecision.decide(edge, latched = false) == LeashScreen(Pixel(0, 104)))
   }
 }

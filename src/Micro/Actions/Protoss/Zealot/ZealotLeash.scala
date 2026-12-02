@@ -65,6 +65,16 @@ object ZealotLeash {
   def chasesStructure(nearestStructureTiles: Double): Boolean =
     nearestStructureTiles <= structureChaseTiles
 
+  /** Leash radius, in tiles: the leash guards the zealot's own guns,
+    * never a march across the map - past ten tiles no dragoon owns
+    * this hull and every verdict stands down instead. */
+  val leashDragoonTiles: Double = 10.0
+
+  /** Leash scope (pure tiles for the suite): a dragoon this close or
+    * closer owns the hull; farther out the leash never applies. */
+  def holdsLeash(anchorTiles: Double): Boolean =
+    anchorTiles <= leashDragoonTiles
+
   /** Screen offset, in tiles: leashed blades hold this closer to the
     * enemy than the dragoons' average gap, so the line starts the duel
     * together instead of parking behind it. */

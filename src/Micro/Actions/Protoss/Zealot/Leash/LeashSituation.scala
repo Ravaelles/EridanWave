@@ -26,6 +26,7 @@ final case class LeashSituation(
   tankHugHold: Boolean,
   staticVetoed: Boolean,
   anchor: Option[Pixel],
+  anchorTiles: Double,
   vsProtoss: Boolean,
   meleeToGunsTiles: Double,
   walkdownFoe: Option[Pixel],
@@ -49,6 +50,7 @@ object LeashSituation {
     val anchor = Maff.minBy(With.units.ours.view.filter(o => o != unit && o.alive && Protoss.Dragoon(o)))(
       _.pixelDistanceCenter(unit.pixel))
     val anchorPx = anchor.map(_.pixel)
+    val anchorTiles = anchor.map(a => a.pixelDistanceCenter(unit.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     val meleeFoes = unit.matchups.enemies.view.filter(e =>
       e.alive && e.visible && e.unitClass.melee && unit.canAttack(e)).toSeq
     val meleeToGuns = anchor.map(a =>
@@ -91,6 +93,7 @@ object LeashSituation {
         ZealotLeash.staticVetoed(nearCombatBuildingTiles)
       },
       anchor = anchorPx,
+      anchorTiles = anchorTiles,
       vsProtoss = Lifecycle.Enemy.protoss() && ! Lifecycle.Enemy.terran() && ! Lifecycle.Enemy.zerg(),
       meleeToGunsTiles = meleeToGuns,
       walkdownFoe = walkdownFoe,

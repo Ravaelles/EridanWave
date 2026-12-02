@@ -41,6 +41,11 @@ object LeashDecision {
     // never the fight in progress.
     if (s.hasOwnHittable) return LeashStandDown
 
+    // No dragoon inside ten tiles: the leash guards the zealot's own
+    // guns, never a march across the map - every verdict below stands
+    // down and the hull rejoins through the pack instead.
+    if ( ! ZealotLeash.holdsLeash(s.anchorTiles)) return LeashStandDown
+
     // A blade on a sieged tank stays on it, and static guns veto the
     // walk home outright - both predate the screen.
     if (s.tankHugHold) return LeashStandDown
