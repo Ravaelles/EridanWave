@@ -16,7 +16,12 @@ class KiteDecisionSuite extends AnyFunSuite {
   private val dragoon = KiteProfiles.DragoonVsZerg
   private val zealot = KiteProfiles.ZealotVsZerg
 
-  private def base: KiteSituation = KiteSituation(
+  private var nextUnitId = 10000
+
+  private def base: KiteSituation = {
+    nextUnitId += 1
+    KiteSituation(
+      unitId = nextUnitId,
     isDragoon = true,
     isMelee = false,
     raceZerg = true,
@@ -81,6 +86,7 @@ class KiteDecisionSuite extends AnyFunSuite {
     framesSinceDamage = 0,
     zealotPackHpTotal = 0,
     zealotPackCount = 0)
+  }
 
   test("a fresh gun with whole shields holds against closing hydras") {
     // Owner order composes: a closing hydra presses by nature, but a
@@ -1846,5 +1852,83 @@ class KiteDecisionSuite extends AnyFunSuite {
       closeCalled = false,
       searchWanted = false)
     assert(FightPhaseKernel.phaseFor(snapshot) == FightPhase.March)
+  }
+
+  test("an early hold latches through the chase and releases on a turned back") {
+    // Owner order (1Drag_v_1Zeal): walking out to meet a closing
+    // chaser donates the duel - the hold plants before arrival and
+    // stands through the chase, then releases when the chaser stops
+    // or turns away out of range instead of parking on the frame.
+    // A beaten hull: no fresh-ground StandDown, the latch owns it.
+    val approach = base.copy(
+      raceZerg = false,
+      raceTerran = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      totalHealth = 90,
+      hitPoints = 40,
+      shieldWound = 50,
+      shieldPoints = 30,
+      cooldownLeft = 10,
+      hasHittable = false,
+      hasVictim = true,
+      victimInRange = false,
+      meleeNearMargin = false,
+      hasMeleeNearby = false,
+      enemyInMargin = true,
+      meleeContactHold = false,
+      meleeChase = false,
+      gunsNear = false,
+      hydraClosing = false,
+      hasDesignatedChaser = true,
+      chaserGapPx = 300.0,
+      chaserRangePx = 0.0,
+      chaserClosingPxPerFrame = 4.0,
+      chaserFacingUs = true,
+      isVultureChaser = false,
+      ownRangeVsChaserPx = 128.0,
+      nearestMeleeTiles = Double.PositiveInfinity,
+      brakingGlidePx = 16.0,
+      latencyFrames = 2)
+    assert(KiteDecision.decide(dragoon, zealot, approach) == HoldShot)
+    // Same hull, gun now cold: the latch holds, no re-vote needed.
+    assert(KiteDecision.decide(dragoon, zealot, approach.copy(cooldownLeft = 60)) == HoldShot)
+    // Turned away and stopped out of range: releases back to the kite.
+    val turned = approach.copy(chaserClosingPxPerFrame = 0.0, chaserFacingUs = false)
+    assert(KiteDecision.decide(dragoon, zealot, turned) != HoldShot)
+  }
+
+  test("vultures keep their own doctrine, never the early hold") {
+    // Owner order: the vulture branch answers every vulture chase
+    // verbatim - a cold gun against a closing head-on vulture kites
+    // instead of holding, exactly like yesterday, even though the
+    // early-hold race would plant it.
+    val chase = base.copy(
+      raceZerg = false,
+      raceTerran = true,
+      foeZergUnits = false,
+      totalHealth = 90,
+      hitPoints = 40,
+      shieldWound = 50,
+      shieldPoints = 30,
+      hasHittable = false,
+      hasVictim = true,
+      victimInRange = false,
+      meleeNearMargin = false,
+      hasMeleeNearby = false,
+      enemyInMargin = true,
+      meleeChase = false,
+      gunsNear = false,
+      hydraClosing = false,
+      hasDesignatedChaser = true,
+      chaserGapPx = 300.0,
+      chaserRangePx = 160.0,
+      chaserClosingPxPerFrame = 4.0,
+      chaserFacingUs = true,
+      isVultureChaser = true,
+      ownRangeVsChaserPx = 128.0,
+      cooldownLeft = 60,
+      nearestMeleeTiles = Double.PositiveInfinity)
+    assert(KiteDecision.decide(dragoon, zealot, chase) != HoldShot)
   }
 }

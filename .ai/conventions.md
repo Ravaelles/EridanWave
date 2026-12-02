@@ -106,3 +106,10 @@ Ordered most to least important. Each is one rule; keep them short.
     suite pins every split. Keep needs a regression matrix first: one
     map per matchup family (PvP mass, PvP duel, PvZ) green before the
     verdict counts.
+26. **Organize duels by enemy race, then by enemy.** Duel concepts live
+    one level per enemy: PvP(), PvZ(), PvT() dispatch to per-enemy
+    methods and classes (vsDragoon(), vsZealot(), vsZergling(),
+    vsHydralisk(), vsVulture()...) - never one branchy body switching
+    on race inline. A fix for one enemy never touches another's path:
+    shared kernels stay shared, enemy logic stays separate, and the
+    ladders route instead of branching.

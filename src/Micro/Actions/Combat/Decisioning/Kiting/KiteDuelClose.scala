@@ -10,7 +10,34 @@ package Micro.Actions.Combat.Decisioning.Kiting
  */
 object KiteDuelClose {
 
+  /**
+   * Early-hold latch (owner order, 1Drag_v_1Zeal): a committed chaser
+   * closing head-on meets a planted gun instead of a walk-in - the
+   * duel holds before the chaser arrives instead of marching out to
+   * meet it. Latched so small waits never flap the frame: the hold
+   * stands through the chase and releases only when the chaser stops
+   * or turns away out of range. Keyed by unit, swept per game.
+   */
+  private val earlyHoldLatch = new Utilities.Latch
+
   def duel(dragoon: DragoonDuel, zealot: ZealotDuel, zergRules: Boolean, pvpRules: Boolean, terranPure: Boolean, f: KiteSituation): Option[KiteVerdict] = {
+    // Vultures keep their own doctrine verbatim (owner order): the
+    // vulture branch below answers every vulture chase, so the early
+    // hold never claims one - same verdicts as yesterday, no
+    // behavioral drift on the fastest chaser in the game.
+    val closing = f.chaserClosingPxPerFrame > 0
+    if ( ! f.isVultureChaser && f.hasDesignatedChaser && earlyHoldLatch(
+      f.unitId,
+      fires = HoldToShoot.entersEarly(closing, f.chaserFacingUs) &&
+        HoldToShoot.shouldStand(
+          f.chaserGapPx,
+          HoldToShoot.effectiveRange(f.chaserRangePx, f.chaserClosingPxPerFrame, windupFrames = 0, f.brakingGlidePx),
+          f.cooldownLeft,
+          f.latencyFrames,
+          f.chaserClosingPxPerFrame,
+          HoldToShoot.holdMarginFrames),
+      releases = HoldToShoot.releasesEarly(f.hasHittable, closing, f.chaserFacingUs))) return Some(HoldShot)
+
     val cooling = ! dragoon.holdsForVolley(f.cooldownLeft)
     val coolingEarly = KiteEngine.pressesEarly(zergRules, cooling, f.meleeChase)
     val hydraPress = f.isDragoon &&
