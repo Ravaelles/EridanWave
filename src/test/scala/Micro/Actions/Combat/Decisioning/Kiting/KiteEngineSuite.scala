@@ -611,6 +611,20 @@ class KiteEngineSuite extends AnyFunSuite {
     assert(KiteEngine.scanEscape(me, foe, 6 * 32.0, shut).isEmpty)
   }
 
+  test("the ring scan walks around resources, never into them") {
+    import Mathematics.Points.{Pixel, Tile}
+    // Owner order (1Drag_v_4Zeal): a mineral clump on the best ray must
+    // not win the scan - the ring picks the farthest CLEAR ray instead,
+    // forcing the flight elsewhere instead of wedging between fields.
+    val me = Pixel(0, 0)
+    val foe = Pixel(20 * 32, 0)
+    val open: Tile => Boolean = _ => true
+    val westMinerals = Seq(Pixel(-6 * 32, 0))
+    assert(KiteEngine.scanEscape(me, foe, 6 * 32.0, open, westMinerals, Seq.empty).exists(p => p.x < 0 && p.y != 0))
+    // A clear best ray still wins (no phantom veto).
+    assert(KiteEngine.scanEscape(me, foe, 6 * 32.0, open).contains(Pixel(-6 * 32, 0)))
+  }
+
   test("the escape cruise reads twelve tiles straight ahead") {
     import Mathematics.Points.{Pixel, Tile}
     // Owner order (watched game): run 12 tiles straight - the horizon

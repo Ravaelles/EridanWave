@@ -327,9 +327,6 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
     val geysers = nearby.filter(_.unitClass.isGas).map(_.pixel)
     if (FleeMineralClearance.clearOfResources(spot, minerals, geysers)) return spot
 
-    // TEMP mineral-push forensics (one batch, then out): does the veto
-    // ever fire, and does the pushed spot hold.
-    Debugging.Probe.note("FleePush", unit.id, s"minerals=${minerals.size} geysers=${geysers.size}")
     FleeMineralClearance.pushClear(spot, minerals, geysers).walkablePixel
   }
 
@@ -411,14 +408,21 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
    * Escape scan seam (thin game reads over the pure kernel): the
    * straight cruise walks into the mouth and both square turns fail it
    * too, so sample the ring and take the walkable, runway-clear pixel
-   * farthest from the chaser. Deterministic, so no in-place hopping.
-   * Candidates need a ground path from the hull - walkable is not
-   * reachable across wall corners. Boxed-in finds nothing and the press
-   * holds the slide point.
+   * farthest from the chaser. Resource-adjacent rays never win (owner
+   * order, 1Drag_v_4Zeal): the same tilesInRadius net the final
+   * clearance reads, so the ring chooses around the fields instead of
+   * relying on the post-fix alone. Deterministic, so no in-place
+   * hopping. Candidates need a ground path from the hull - walkable is
+   * not reachable across wall corners. Boxed-in finds nothing and the
+   * press holds the slide point.
    */
-  private def scanEscape(unit: FriendlyUnitInfo, foePx: Mathematics.Points.Pixel, stridePx: Double): Option[Mathematics.Points.Pixel] =
+  private def scanEscape(unit: FriendlyUnitInfo, foePx: Mathematics.Points.Pixel, stridePx: Double): Option[Mathematics.Points.Pixel] = {
+    val nearby = unit.tile.tilesInRadius(Micro.Actions.Combat.Maneuvering.FleeMineralClearance.lookupRadiusTiles).view.flatMap(_.units).toSeq
     KiteEngine.scanEscape(unit.pixel, foePx, stridePx,
-      t => t.walkable && With.paths.groundPathExists(unit.tile, t))
+      t => t.walkable && With.paths.groundPathExists(unit.tile, t),
+      nearby.filter(_.unitClass.isMinerals).map(_.pixel),
+      nearby.filter(_.unitClass.isGas).map(_.pixel))
+  }
 
   // Static standoff: an idle unit standing inside a defensive building's
   // reach while the cluster takes fire steps out to range + margin + bonus

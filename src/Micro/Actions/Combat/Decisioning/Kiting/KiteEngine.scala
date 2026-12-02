@@ -2,6 +2,7 @@ package Micro.Actions.Combat.Decisioning.Kiting
 
 import Mathematics.Maff
 import Mathematics.Points.{Pixel, Tile}
+import Micro.Actions.Combat.Maneuvering.FleeMineralClearance
 
 /**
  * Kite engine (owner order: compose, never reimplement): every pure
@@ -394,15 +395,26 @@ object KiteEngine {
   /**
    * Escape scan (pure geometry over walkability reads): sample a ring
    * of rays around the hull and take the walkable, runway-clear pixel
-   * farthest from the chaser. Deterministic (fixed ring, first max
-   * wins), so the pick holds instead of jittering while the chaser
-   * moves. Boxed-in finds nothing and the press stands its ground.
+   * farthest from the chaser. Resource-adjacent candidates never win
+   * (owner order, 1Drag_v_4Zeal): a mineral clump on the best ray sends
+   * the flight around the fields instead of wedging between them.
+   * Deterministic (fixed ring, first max wins), so the pick holds
+   * instead of jittering while the chaser moves. Boxed-in finds nothing
+   * and the press stands its ground.
    */
-  def scanEscape(from: Pixel, foe: Pixel, stridePx: Double, walkable: Tile => Boolean): Option[Pixel] = {
+  def scanEscape(
+    from: Pixel,
+    foe: Pixel,
+    stridePx: Double,
+    walkable: Tile => Boolean,
+    minerals: Seq[Pixel] = Seq.empty,
+    geysers: Seq[Pixel] = Seq.empty): Option[Pixel] = {
     val cands = (0 until scanDirs).map(i => {
       val a = i * 2 * math.Pi / scanDirs
       from.radiateRadians(a, stridePx)
-    }).filter(p => walkable(p.tile) && hasRunway(from, p, walkable))
+    }).filter(p =>
+      walkable(p.tile) && hasRunway(from, p, walkable) &&
+        FleeMineralClearance.clearOfResources(p, minerals, geysers))
     cands.reduceOption((a, b) => if (a.pixelDistance(foe) >= b.pixelDistance(foe)) a else b)
   }
 
