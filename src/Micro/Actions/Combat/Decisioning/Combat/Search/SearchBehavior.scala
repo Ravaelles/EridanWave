@@ -1,6 +1,6 @@
 package Micro.Actions.Combat.Decisioning.Combat.Search
 
-import Lifecycle.With
+import Lifecycle.{PerGame, With}
 import Debugging.Probe
 import Mathematics.Maff
 import Mathematics.Points.{Pixel, Tile}
@@ -8,6 +8,8 @@ import Micro.Agency.Commander
 import Micro.Targeting.SearchSpots
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+
+import scala.collection.mutable
 
 /**
  * Endgame search (owner order: when no enemy is known anywhere, go
@@ -26,7 +28,7 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
  * this owns only the nothing-known case the Walk gait used to stand
  * through until the clock ran out.
  */
-object SearchBehavior extends Micro.Actions.BehaviorContract {
+object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
 
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
     unit.unitClass.isWarrior && ! Protoss.Reaver(unit) && unit.canMove && ! unit.loaded
@@ -34,6 +36,13 @@ object SearchBehavior extends Micro.Actions.BehaviorContract {
   def enterCondition(unit: FriendlyUnitInfo): Boolean =
     unit.unitClass.isWarrior && ! Protoss.Reaver(unit) && unit.canMove && ! unit.loaded
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
+  /** Latched spots by unit (reset per game): the search holds its
+    * committed spot through sight and freshness flicker instead of
+    * re-picking every frame. */
+  private val searchSpots = mutable.HashMap[Int, (Pixel, Int)]()
+
+  override def reset(): Unit = searchSpots.clear()
 
   /** Roam sampling stride, in tiles: fixed coarse grid, deterministic.
     * Sight diameter covers the gaps, so the sweep cannot miss a hull
@@ -43,6 +52,25 @@ object SearchBehavior extends Micro.Actions.BehaviorContract {
   /** Candidate pool cap: ranked spots past this never assign - the
     * pack checks the hottest trails, not the archive. */
   val spotPoolLimit: Int = 6
+
+  /** Latched search hold, in frames: a committed spot is walked down
+    * this long before the line re-picks - long enough to arrive
+    * anywhere on a UMS map, short enough to never roam a ghost
+    * until the clock runs out. */
+  val searchHoldFrames: Int = 480
+
+  /** Latched search arrival, in tiles: this close to the spot counts
+    * as checked - the next frame picks a fresh trail instead. */
+  val searchArriveTiles: Double = 2.0
+
+  /**
+   * Search release (pure flags for the suite): a latched spot releases
+   * to live contact (the duel owns it outright), on arrival, or when
+   * the hold outlives its window - then the line re-picks instead of
+   * marching at a ghost until the clock runs out.
+   */
+  def releaseSearch(hasContact: Boolean, arrived: Boolean, heldFrames: Int): Boolean =
+    hasContact || arrived || heldFrames > searchHoldFrames
 
   /**
    * Mop-up ownership (pure flags for the suite, mirrors HuntBehavior):
@@ -88,7 +116,7 @@ object SearchBehavior extends Micro.Actions.BehaviorContract {
     val lone = SearchBehavior.isLone(unit)
     val visibleStatic = With.units.enemy.exists(e =>
       e.alive && e.visible && e.unitClass.isStaticDefense && e.canAttack(unit))
-    if ( ! shouldSearch(
+    val gate = shouldSearch(
       With.umsMode,
       unit.unitClass.isWarrior,
       Protoss.Reaver(unit),
@@ -98,11 +126,31 @@ object SearchBehavior extends Micro.Actions.BehaviorContract {
       visibleStatic,
       HuntBehavior.huntables(unit).exists(t =>
         HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding)),
-      With.units.everEnemy.nonEmpty)) return false
+      With.units.everEnemy.nonEmpty)
+    // Latched search (owner order, ZDLings Walk/Search flap): once the
+    // search owns a frame it holds its spot through sight and freshness
+    // flicker - re-picking every frame trades the march between the
+    // vicinity and a fresh spot and neither arrives. Releases to live
+    // contact (the duel owns it), on arrival, and when the hold
+    // outlives its window. State rides the object, reset per game.
+    searchSpots.get(unit.id).foreach { case (pixel, frame) =>
+      if (releaseSearch(
+        hasContact = unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty,
+        arrived = unit.pixelDistanceCenter(pixel) <= searchArriveTiles * 32.0,
+        heldFrames = With.frame - frame)) searchSpots.remove(unit.id)
+    }
+    val held = searchSpots.contains(unit.id)
+    if ( ! gate && ! held) return false
 
-    pickSpot(unit) match {
-      case None => false
+    val spot = if (held) searchSpots.get(unit.id).map { case (pixel, _) => (pixel, "held") }
+      else pickSpot(unit)
+    spot match {
+      case None =>
+        searchSpots.remove(unit.id)
+
+        false
       case Some((pixel, where)) =>
+        if ( ! held) searchSpots(unit.id) = (pixel, With.frame)
         if ((With.frame + unit.id) % 96 == 0)
           Debugging.Probe.note("Search", unit.id, s"$where at=${pixel.x},${pixel.y}")
         unit.agent.act("Search")

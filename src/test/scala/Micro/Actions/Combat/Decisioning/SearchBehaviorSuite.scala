@@ -73,4 +73,17 @@ class SearchBehaviorSuite extends AnyFunSuite {
     assert(search(hasVisibleEnemies = true, loneVsVisible = true, visibleStaticCovers = false))
   }
 
+  test("a latched spot holds through flicker, then releases") {
+    // Owner order (ZDLings Walk/Search flap): once the search owns a
+    // frame it holds its spot - contact, arrival and the window own
+    // the release, never the sight edge.
+    assert(SearchBehavior.searchHoldFrames == 480)
+    assert(SearchBehavior.searchArriveTiles == 2.0)
+    assert(SearchBehavior.releaseSearch(hasContact = true, arrived = false, heldFrames = 0))
+    assert(SearchBehavior.releaseSearch(hasContact = false, arrived = true, heldFrames = 0))
+    assert(SearchBehavior.releaseSearch(hasContact = false, arrived = false, heldFrames = 481))
+    assert( ! SearchBehavior.releaseSearch(hasContact = false, arrived = false, heldFrames = 480))
+    assert( ! SearchBehavior.releaseSearch(hasContact = false, arrived = false, heldFrames = 0))
+  }
+
 }
