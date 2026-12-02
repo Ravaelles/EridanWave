@@ -340,11 +340,17 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
       t => t.pixelDistanceCenter(centroid)).getOrElse(return false)
     val anchorPx = (anchor.pixel.x.toDouble, anchor.pixel.y.toDouble)
     val facingPx = (centroid.x.toDouble, centroid.y.toDouble)
+    // Closing rank (owner order, Zeal_v_Lings): the arc walks down at
+    // the enemy while out of contact instead of posing at twelve and
+    // a half - slots are a direction, never a destination.
+    val gaps = mates.map(m => m.pixelDistanceCenter(centroid) * Maff.inv32)
+    val avg = gaps.sum / gaps.size
+    val radius = CrescentLine.closingRadius(avg)
     val slots = CrescentLine.slots(
       anchor = anchorPx,
       facing = facingPx,
       count = mates.size,
-      radiusTiles = CrescentLine.radiusTiles,
+      radiusTiles = radius,
       spacingTiles = CrescentLine.spacingTiles)
     // Tangent order (no crossing): hulls and slots pair along the arc
     // tangent in the same order.
