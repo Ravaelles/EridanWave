@@ -59,9 +59,11 @@ class ZealotsBehindGoonsSuite extends AnyFunSuite with StarEngineSuite {
       val own = me.dist(foe) / 32.0
       // Pulsing line (owner order): ahead of the dragoon average the
       // blade falls back, the rest advance on the foe instead of
-      // parking - mirrors production one for one.
-      val avgGap = dragoons.filter(_.alive).map(d => live.sortBy(d.dist).headOption.map(f => d.dist(f) / 32.0).getOrElse(Double.PositiveInfinity))
-      if (avgGap.nonEmpty && own < avgGap.sum / avgGap.size) {
+      // parking - one shared kernel with production, never a copy.
+      val avgAll = dragoons.filter(_.alive)
+        .flatMap(d => live.sortBy(d.dist).headOption.map(f => d.dist(f) / 32.0))
+      val avgGap = if (avgAll.isEmpty) Double.PositiveInfinity else avgAll.sum / avgAll.size
+      if ( ! ZealotsBehindGoons.advancePast(own, avgGap)) {
         backs += 1
         val step = AdjustLine.fallbackTiles(own, anchor, ZealotsBehindGoons.behindTiles) * 32.0
         val dx = me.x - foe.x

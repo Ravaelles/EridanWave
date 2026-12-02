@@ -111,7 +111,7 @@ object ZealotsBehindGoonsBehavior extends Micro.Actions.BehaviorContract {
     // the pack has nobody to hide from: go forward and fall back,
     // never pose.
     val avgGap = dragoons.map(_.pixelDistanceEdge(foe) * Maff.inv32).sum / dragoons.size
-    if (ownTiles < avgGap) {
+    if ( ! ZealotsBehindGoons.advancePast(ownTiles, avgGap)) {
       val stepped = unit.pixel.project(foe.pixel, -AdjustLine.fallbackTiles(ownTiles, anchor._2, ZealotsBehindGoons.behindTiles) * 32.0).walkablePixel
       unit.agent.act("ZealotsBehindGoons")
       unit.agent.forceTo(stepped)

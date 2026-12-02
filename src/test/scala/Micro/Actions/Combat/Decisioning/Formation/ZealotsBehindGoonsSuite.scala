@@ -4,13 +4,15 @@ import org.scalatest.funsuite.AnyFunSuite
 
 /**
  * Zealots behind goons: while no melee presses any squad Dragoon,
- * blades hold two tiles behind the foremost one instead of dueling
- * hydras - unless the blades ARE the army (seventy percent or more)
- * or the pack overmatches locally (twice as strong in twelve tiles).
+ * blades pulse with the line instead of parking - ahead of the
+ * dragoon average they fall back, the rest advance. Exceptions:
+ * blades ARE the army (seventy percent or more) or the pack
+ * overmatches locally (twice as strong in twelve tiles).
  */
 class ZealotsBehindGoonsSuite extends AnyFunSuite {
 
-  test("press on any dragoon releases the pack to brawl") {
+  test("melee inside 2.8 of any dragoon releases the pack to brawl") {
+    assert(ZealotsBehindGoons.meleePressTiles == 2.8)
     assert(ZealotsBehindGoons.pressFree(Seq(false, false)))
     assert( ! ZealotsBehindGoons.pressFree(Seq(false, true)))
     assert( ! ZealotsBehindGoons.pressFree(Seq(true)))
@@ -30,5 +32,11 @@ class ZealotsBehindGoonsSuite extends AnyFunSuite {
     assert( ! ZealotsBehindGoons.outmatches(usSkim = 199.0, foeSkim = 100.0))
     assert( ! ZealotsBehindGoons.outmatches(usSkim = 100.0, foeSkim = 100.0))
     assert( ! ZealotsBehindGoons.outmatches(usSkim = 100.0, foeSkim = 0.0))
+  }
+
+  test("ahead of the dragoon average falls back, the rest advance") {
+    assert( ! ZealotsBehindGoons.advancePast(ownTiles = 3.9, avgDragoonGapTiles = 4.0))
+    assert(ZealotsBehindGoons.advancePast(ownTiles = 4.0, avgDragoonGapTiles = 4.0))
+    assert(ZealotsBehindGoons.advancePast(ownTiles = 4.1, avgDragoonGapTiles = 4.0))
   }
 }

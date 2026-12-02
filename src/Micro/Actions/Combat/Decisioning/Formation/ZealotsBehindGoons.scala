@@ -5,9 +5,10 @@ import Information.Battles.ArmyStrength
 /**
  * Zealots behind goons (owner order: blades never trade into hydra
  * range alone): while no enemy melee presses any squad Dragoon, blades
- * hold two tiles behind the foremost Dragoon instead of dueling
- * hydras they cannot touch - unupgraded legs donate themselves to a
- * kiting gunline, and the line needs its flank, not a solo duel.
+ * pulse with the line instead of parking behind it - ahead of the
+ * dragoon average they fall back to it, the rest advance on the foe.
+ * Unupgraded legs still never duel hydras they cannot touch alone:
+ * the duel owns engaged hulls, the press owns the brawl.
  * Exceptions only: blades that ARE the army (seventy percent or more
  * of the pack) and local overmatch (twice as strong in the pack
  * radius) - both fight, everything else dresses behind the guns.
@@ -32,6 +33,14 @@ object ZealotsBehindGoons {
 
   /** Pack radius, in tiles: the local window, like the tank pack verdict. */
   val packRadiusTiles: Double = 12.0
+
+  /**
+   * Pulsing line (pure flags for the suite, owner order): a blade
+   * ahead of the dragoon average falls back to it, the rest advance
+   * instead of parking - go forward and fall back, never pose.
+   */
+  def advancePast(ownTiles: Double, avgDragoonGapTiles: Double): Boolean =
+    ownTiles >= avgDragoonGapTiles
 
   /**
    * Press-free pack (pure flags for the suite): at least one Dragoon
