@@ -24,12 +24,17 @@ object AdjustLine {
    */
   val anchorTiles: Double = 20.0
 
-  /** Vanguard band (owner order, 15Drag_v_16Drag): hulls inside
-    * average-plus-this fall back instead of posing ahead of it. */
-  val vanguardBandTiles: Double = 0.2
+  /** Vanguard gate (owner order, 15Drag_v_16Drag): a hull must stand
+    * over half a tile ahead of its average to yield - posing inside
+    * half a tile is the line breathing, not a donation. Six guns never
+    * back from one blade again. Narrower than the step below, so one
+    * step always clears the gate and the fallback self-terminates
+    * instead of moonwalking the chase. */
+  val vanguardGateTiles: Double = 0.5
 
-  /** Vanguard back step, in tiles: a fixed fall back to the line. */
-  val vanguardBackTiles: Double = 0.5
+  /** Vanguard back step, in tiles: one small move back, six tenths -
+    * never a march, never an endless retreat. */
+  val vanguardBackTiles: Double = 0.6
 
   /** Vanguard forward nudge, in tiles: a hull walking up to the line
     * overshoots its excess by this, so the line breathes instead of
@@ -39,12 +44,12 @@ object AdjustLine {
   /**
    * Vanguard step (pure tiles for the suite, owner order,
    * 15Drag_v_16Drag): the line forms a crescent around the enemy
-   * centroid, never a blob around the nearest foe - hulls closer than
-   * average-plus-band fall back half a tile, the rest walk forward
-   * their excess plus a tenth.
+   * centroid, never a blob around the nearest foe - hulls over half
+   * a tile ahead fall back six tenths, the rest walk forward their
+   * excess plus a tenth.
    */
   def vanguardStep(ownTiles: Double, avgTiles: Double): Double =
-    if (ownTiles < avgTiles + vanguardBandTiles) -vanguardBackTiles
+    if (ownTiles < avgTiles - vanguardGateTiles) -vanguardBackTiles
     else (ownTiles - avgTiles) + vanguardForwardTiles
 
   /**

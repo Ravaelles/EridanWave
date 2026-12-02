@@ -65,15 +65,17 @@ class AdjustLineSuite extends AnyFunSuite {
   }
 
   test("the vanguard step forms a crescent, never a blob") {
-    // Owner order (15Drag_v_16Drag): hulls closer than
-    // average-plus-two-tenths fall back half a tile, the rest walk
-    // forward their excess plus a tenth - the line averages out
-    // instead of posing ahead or milling behind.
-    assert(AdjustLine.vanguardBandTiles == 0.2)
-    assert(AdjustLine.vanguardBackTiles == 0.5)
+    // Owner order (15Drag_v_16Drag): only a hull over half a tile
+    // ahead of the average yields - posing inside half a tile is the
+    // line breathing, not a donation. The gate sits narrower than the
+    // six-tenth step, so one step always clears it and the fallback
+    // self-terminates instead of moonwalking the chase.
+    assert(AdjustLine.vanguardGateTiles == 0.5)
+    assert(AdjustLine.vanguardBackTiles == 0.6)
     assert(AdjustLine.vanguardForwardTiles == 0.1)
-    assert(AdjustLine.vanguardStep(ownTiles = 4.9, avgTiles = 5.0) == -0.5)
-    assert(AdjustLine.vanguardStep(ownTiles = 5.0, avgTiles = 5.0) == -0.5)
+    assert(math.abs(AdjustLine.vanguardStep(ownTiles = 4.9, avgTiles = 5.0) - 0.0) < 1e-9)
+    assert(AdjustLine.vanguardStep(ownTiles = 5.0, avgTiles = 5.0) == 0.1)
+    assert(AdjustLine.vanguardStep(ownTiles = 4.4, avgTiles = 5.0) == -0.6)
     assert(AdjustLine.vanguardStep(ownTiles = 5.5, avgTiles = 5.0) == 0.6)
     assert(AdjustLine.vanguardStep(ownTiles = 6.0, avgTiles = 5.0) == 1.1)
   }
