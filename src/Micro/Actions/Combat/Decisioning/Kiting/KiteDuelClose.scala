@@ -28,7 +28,7 @@ object KiteDuelClose {
     val closing = f.chaserClosingPxPerFrame > 0
     if ( ! f.isVultureChaser && f.hasDesignatedChaser && earlyHoldLatch(
       f.unitId,
-      fires = HoldToShoot.entersEarly(closing, f.chaserFacingUs) &&
+      fires = HoldToShoot.entersEarly(closing, f.chaserFacingUs, f.hasHittable) &&
         HoldToShoot.shouldStand(
           f.chaserGapPx,
           HoldToShoot.effectiveRange(f.chaserRangePx, f.chaserClosingPxPerFrame, windupFrames = 0, f.brakingGlidePx),

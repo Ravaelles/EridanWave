@@ -1891,8 +1891,10 @@ class KiteDecisionSuite extends AnyFunSuite {
       brakingGlidePx = 16.0,
       latencyFrames = 2)
     assert(KiteDecision.decide(dragoon, zealot, approach) == HoldShot)
-    // Same hull, gun now cold: the latch holds, no re-vote needed.
-    assert(KiteDecision.decide(dragoon, zealot, approach.copy(cooldownLeft = 60)) == HoldShot)
+    // Same hull, cold gun halfway in: the old race declines the shot,
+    // the latch holds - a spent volley mid-chase must not turn the
+    // hold into a walk-out. No re-vote needed.
+    assert(KiteDecision.decide(dragoon, zealot, approach.copy(chaserGapPx = 200.0, cooldownLeft = 60)) == HoldShot)
     // Turned away and stopped out of range: releases back to the kite.
     val turned = approach.copy(chaserClosingPxPerFrame = 0.0, chaserFacingUs = false)
     assert(KiteDecision.decide(dragoon, zealot, turned) != HoldShot)

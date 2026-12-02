@@ -26,6 +26,12 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
   private val ShieldBar = 80
   private val FixedLatency = 2
 
+  /** Stable per-hull ids for the verdict latch (mirrors unit ids). */
+  private val unitIds = new scala.collection.mutable.HashMap[Body, Int]()
+  private var nextUnitId = 0
+
+  private def uid(me: Body): Int = unitIds.getOrElseUpdate(me, { nextUnitId += 1; nextUnitId })
+
   private def foesOf(me: Body, world: World): Seq[Body] =
     if (world.ours.contains(me)) world.foes else world.ours
 
@@ -43,6 +49,7 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
       val chasePx = profile.chaseTiles * 32.0
       val marginPx = profile.enemyMarginTiles * 32.0
       KiteSituation(
+        unitId = uid(me),
         isDragoon = me.kind == Protoss.Dragoon,
         isMelee = me.kind.melee,
         raceZerg = true,

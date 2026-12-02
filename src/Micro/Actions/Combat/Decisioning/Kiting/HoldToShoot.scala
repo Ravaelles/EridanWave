@@ -111,11 +111,13 @@ object HoldToShoot {
    * Early-hold entry (pure flags for the suite, owner order,
    * 1Drag_v_1Zeal): walking out to meet a closing chaser donates the
    * duel - a committed run straight at us earns the hold before it
-   * arrives. Facing is the gate: a runner that looks away never holds.
-   * Small by design, like the race it answers.
+   * arrives, but only out of range (in range the duel owns the frame
+   * and hands back on arrival). Facing is the gate: a runner that
+   * looks away never holds. Small by design, like the race it
+   * answers.
    */
-  def entersEarly(closing: Boolean, facingUs: Boolean): Boolean =
-    closing && facingUs
+  def entersEarly(closing: Boolean, facingUs: Boolean, inRange: Boolean): Boolean =
+    closing && facingUs && ! inRange
 
   /**
    * Early-hold release (pure flags for the suite): the hold stands

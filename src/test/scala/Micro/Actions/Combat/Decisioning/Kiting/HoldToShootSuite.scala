@@ -13,10 +13,10 @@ class HoldToShootSuite extends AnyFunSuite {
     // Owner order (1Drag_v_1Zeal): walking out to meet a closing
     // chaser donates the duel - a committed run straight at us earns
     // the hold before it arrives. A runner that looks away never holds.
-    assert(HoldToShoot.entersEarly(closing = true, facingUs = true))
-    assert( ! HoldToShoot.entersEarly(closing = true, facingUs = false))
-    assert( ! HoldToShoot.entersEarly(closing = false, facingUs = true))
-    assert( ! HoldToShoot.entersEarly(closing = false, facingUs = false))
+    assert(HoldToShoot.entersEarly(closing = true, facingUs = true, inRange = false))
+    assert( ! HoldToShoot.entersEarly(closing = true, facingUs = false, inRange = false))
+    assert( ! HoldToShoot.entersEarly(closing = false, facingUs = true, inRange = false))
+    assert( ! HoldToShoot.entersEarly(closing = true, facingUs = true, inRange = true))
   }
 
   test("an early hold releases stopped or turned-away chasers without range") {
