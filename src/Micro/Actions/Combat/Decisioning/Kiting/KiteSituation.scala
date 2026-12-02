@@ -38,6 +38,7 @@ final case class KiteSituation(
   meleeClose37: Boolean = false,
   nearestEnemyTiles: Double,
   enemyCanAttackWithBonus: Boolean,
+  noFriendlyZealots: Boolean,
   clearWithin2Tiles: Boolean,
   nothingReachesWithBonus: Boolean,
   victimInRange: Boolean,
@@ -362,6 +363,11 @@ object KiteSituation {
     val nearestEnemyTiles = Maff.minBy(liveEnemies)(unit.pixelDistanceEdge(_))
       .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     val enemyCanAttackWithBonus = liveEnemies.exists(_.canAttackWithBonus(KiteEngine.confirmedPressTiles, unit))
+    // Lone-gun support (owner order): no friendly blade this close
+    // means the guns fight alone.
+    val noFriendlyZealots = ! With.units.ours.view.exists(o =>
+      o.alive && o != unit && Protoss.Zealot(o) &&
+      unit.pixelDistanceEdge(o) <= KiteEngine.loneGunZealotTiles * 32.0)
 
     KiteSituation(
       isDragoon = Protoss.Dragoon(unit),
@@ -389,6 +395,7 @@ object KiteSituation {
       meleeClose37 = contact.meleeClose37,
       nearestEnemyTiles = nearestEnemyTiles,
       enemyCanAttackWithBonus = enemyCanAttackWithBonus,
+      noFriendlyZealots = noFriendlyZealots,
       clearWithin2Tiles = contact.clearWithin2Tiles,
       nothingReachesWithBonus = contact.nothingReachesWithBonus,
       victimInRange = victim.victimInRange,

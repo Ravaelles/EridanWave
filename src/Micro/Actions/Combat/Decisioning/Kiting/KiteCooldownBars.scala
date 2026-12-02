@@ -54,6 +54,13 @@ object KiteCooldownBars {
     if (f.isDragoon && KiteEngine.pressesPvp(dragoon, pvpRules, f.cooldownLeft, f.meleeClose34))
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
 
+    // Lone-gun caution (owner order, 15Drag_v_16Drag): a PvP dragoon
+    // with no friendly blades around kites a cooling gun with scratched
+    // shields - without the melee line the duel is donated. Zealot-framed
+    // hulls keep the mirror hold instead. Same seat as the presses above.
+    if (f.isDragoon && KiteEngine.kitesLoneGun(pvpRules, f.cooldownLeft, f.shieldWound, f.noFriendlyZealots))
+      return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
+
     None
   }
 }

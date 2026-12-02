@@ -77,6 +77,25 @@ object KiteEngine {
   def pressesLings(profile: DragoonDuel, pvzDuel: Boolean, cooldownLeft: Int, lingClose33: Boolean): Boolean =
     pvzDuel && cooldownLeft >= profile.lingPressCooldownFrames && lingClose33
 
+  /** Lone-gun caution (owner order, 15Drag_v_16Drag): a PvP dragoon
+    * with no friendly blades around kites a cooling gun with scratched
+    * shields - without the melee line the duel is donated. Zealot-framed
+    * hulls keep the mirror hold instead. */
+  val loneGunCooldownFrames: Int = 12
+  val loneGunShieldWound: Int = 28
+
+  /** Lone-gun radius, in tiles: no friendly blade this close means the
+    * guns fight alone. */
+  val loneGunZealotTiles: Double = 5.0
+
+  /**
+   * Lone-gun kite (pure flags for the suite): a PvP dragoon past its
+   * cooldown with scratched shields and no friendly zealots around
+   * always yields - the pack cannot afford the even trade alone.
+   */
+  def kitesLoneGun(pvpDuel: Boolean, cooldownLeft: Int, shieldWound: Int, noFriendlyZealots: Boolean): Boolean =
+    pvpDuel && cooldownLeft >= loneGunCooldownFrames && shieldWound >= loneGunShieldWound && noFriendlyZealots
+
   /** Confirmed press, in tiles: no kite without an enemy this close. */
   val confirmedPressTiles: Double = 3.5
 

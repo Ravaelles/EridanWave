@@ -39,6 +39,7 @@ class KiteDecisionSuite extends AnyFunSuite {
     meleeInContactRadius = false,
     nearestEnemyTiles = 3.0,
     enemyCanAttackWithBonus = true,
+    noFriendlyZealots = false,
     clearWithin2Tiles = true,
     nothingReachesWithBonus = true,
     victimInRange = false,
@@ -972,6 +973,49 @@ class KiteDecisionSuite extends AnyFunSuite {
       lingClose33 = false,
       meleeClose34 = true)
     assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = true))
+  }
+
+  test("lone PvP guns kite on a cooling scratched duel, framed hulls hold") {
+    // Owner order (15Drag_v_16Drag): a PvP dragoon past twelve frames
+    // with scratched shields and no friendly blades within five tiles
+    // always yields - the pack cannot afford the even trade alone.
+    // Zealot-framed hulls keep the mirror hold instead.
+    val f = base.copy(
+      raceZerg = false,
+      raceTerran = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = false,
+      cooldownLeft = 15,
+      shieldWound = 30,
+      shieldPoints = 50,
+      maxShields = 80,
+      totalHealth = 150,
+      hitPoints = 100,
+      fullyHealthy = false,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = true,
+      meleeChase = false,
+      gunsNear = true,
+      hydraClosing = false,
+      hasHittable = true,
+      hasMeleeNearby = false,
+      enemyInMargin = true,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      nearestMeleeTiles = Double.PositiveInfinity,
+      noFriendlyZealots = true)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = false))
+    assert(KiteDecision.decide(dragoon, zealot, f.copy(noFriendlyZealots = false)) == StandDown)
+    assert(KiteDecision.decide(dragoon, zealot, f.copy(cooldownLeft = 11)) == StandDown)
+    assert(KiteDecision.decide(dragoon, zealot, f.copy(shieldWound = 27, shieldPoints = 53)) == StandDown)
   }
   test("a fresh dragoon holds its ground against a ling at 4.5 instead of yielding") {
     // Boundary pin for the 3.3 press: outside the radius a fresh hull

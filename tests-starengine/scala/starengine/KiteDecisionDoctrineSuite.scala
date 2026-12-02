@@ -33,7 +33,7 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
   private class VerdictPilot extends Pilot {
     val verdicts = new scala.collection.mutable.ArrayBuffer[String]()
 
-    private def snapshot(me: Body, foes: Seq[Body]): KiteSituation = {
+    private def snapshot(me: Body, foes: Seq[Body], world: World): KiteSituation = {
       val live = foes.filter(_.alive)
       val nearest = live.sortBy(me.dist).headOption
       val victim = live.filter(f => me.canHit(f) && me.dist(f) <= me.rangeAgainst(f)).sortBy(me.dist).headOption.orElse(nearest)
@@ -118,12 +118,15 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
         attackingMelee = nearest.exists(_.kind.melee),
         framesSinceDamage = if (me.lastDamageFrame < 0) 1000 else 0,
         zealotPackHpTotal = 0,
-        zealotPackCount = 0)
+        zealotPackCount = 0,
+        noFriendlyZealots = ! world.ours.exists(o =>
+          o.alive && o != me && o.kind == Protoss.Zealot &&
+          me.dist(o) <= KiteEngine.loneGunZealotTiles * 32.0))
     }
 
     override def direct(me: Body, world: World): Directive = {
       val live = foesOf(me, world).filter(_.alive)
-      val verdict = KiteDecision.decide(profile, KiteProfiles.ZealotVsZerg, snapshot(me, live))
+      val verdict = KiteDecision.decide(profile, KiteProfiles.ZealotVsZerg, snapshot(me, live, world))
       verdicts += verdict.getClass.getSimpleName.stripSuffix("$")
       verdict match {
         case Kite(_) =>
