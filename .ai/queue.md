@@ -222,6 +222,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Vanguard gate 0.5 + step 0.6 2026-12-02 (wlasciciel z meczu: 6 kadlubow moonwalkowalo przed 1 wrogiem - prog +0.2 szerszy niz krok 0.5, wiec kadlub po kroku wciaz w pasmie; bramka tylko gdy >0.5 przed srednia, krok 0.6 samogasnie; kernel + suita + StarEngine mirror). A/B 15Drag x3: 3-0 (V16/9 + V16/11 + V16/9, k48/l29). Mechanizm: first blood f428/692/864 (bylo f273), DEATHWATCH bez Hold/Move co 2f (odstepy 7-30f, kadencja salw), AdjustLine strzela na prawdziwej awangardzie. KEEP.
 
+- Kite verdict fallback 2026-12-02 (wlasciciel odparkowal ZDZD: Kite>- na gotowych = kernel zamawia yield, ktorego gate nigdy nie przepuszcza (SuperKite tylko dla flierow); stage liczyl 3x osobny obraz zasiegu): claimsOnVerdict + suita prawdy + wspolne safety (arrival/outlier/drill/screen) + execute czyta holdera werdyktu przy declinie bramki; Close/worth nietkniete. A/B ZDZD x3: 1-2 (V9/5 + D8/1 + D3/0 f4820, k20/l6). Mechanizm: Kite>- 30->0 (residual Engage>Move 6-13), waste 23f->0-11f, zero donacji solo (timeout 0 strat w 4820f), first blood pozno w grindzie (f1374) oprocz znanego brusha zealotow f246/295 ktory juz nie decyduje (win). KEEP. Reszta: closure (parked fetch/scout/search-to-buildings) + wczesny grind zealotow.
+
 ## Parked (do not touch)
 
 - 3Drag, 1v4, 2Zeal lings, LingsHydra, P_v_Lurkers maps (unwinnable setups or separate units).
