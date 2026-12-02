@@ -93,3 +93,9 @@ Ordered most to least important. Each is one rule; keep them short.
     picker - is rejected in review; extend the first one instead.
     `TankHug`/`KiteTo` and the half-dozen `HoldPosition` gates are the
     cautionary tale.
+24. **No status pings while games run in the background.** Launching a
+    batch (or any background game) is not a message - the owner gets a
+    notification per message and reads it as done. Stay silent until
+    every background game finished and the verdict is written; the
+    resume after the batch result is the next message, never the
+    launch.
