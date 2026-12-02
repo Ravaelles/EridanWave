@@ -388,9 +388,6 @@ object SquadState extends PerGame {
     val drillGap = if (With.umsMode && minGap < Double.PositiveInfinity) math.min(medianGap, foeNearTiles) else medianGap
     val anyFighting = warriors.exists(o => o.matchups.engagedUpon || o.matchups.engagingOn)
     val grown = next(state(squad), drillGap, spread, contactMedian, retreating, anyFighting)
-    // TEMP drill-stall forensics (one batch, then out): why the drill
-    // never hands over on no-contact UMS maps. Change-only via Probe.
-    Debugging.Probe.note("Drill", warriors.headOption.map(_.id).getOrElse(-1), f"grown=$grown minGap=$minGap%.1f medianGap=$medianGap%.1f spread=$spread%.1f contact=$contactMedian fight=$anyFighting")
     val prev = memory.get(squad).map(_.state).getOrElse(Chaotic)
     val formStart = memory.get(squad).map(_.formStart).getOrElse(frame)
     // Fresh drills start the clock; re-drills after a lull or a break
