@@ -216,6 +216,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - 15Drag vanguard revert 2026-12-03 (wlasciciel kazal cofac walczacy wanguard AdjustLine): A/B 0-3 (k6-9/l15) vs baseline 0-2 (k6-11/l15) - W-L i kille bez zmian, ale AdjustLine 106->273 aktow, NOWE stucki 21f/47f (wczesniej max 4f), volley'e bez zmian (136-198 vs 113-161). Fallback kazal przedniej randze chodzic w kolko zamiast plantowac. REVERT calosci (drill-gate mial racje); lone-gun kite zostaje (neutralny, ledwo strzela, suite chroni). Wniosek: w 15v15 to nie formacja jest waskim gardlem tylko parytet Lanchestera - parkowac jak reszte mirrorow albo szukac first-blood (decyzja wlasciciela).
 
+- 15Drag crescent + lone-gun 6/18 2026-12-03 (wlasciciel: polksiezyc zamiast bloba (kotwica = centroid wrogow w 20) + krok +0.2/-0.5 vs delta+0.1; absolutny kite przy cd>=6 i wound>=18): vanguardVerdict na centroidzie, vanguardStep kernel + suita, volley-guard (ladowany plantuje), StarEngine VanguardCrescentSuite co 5 klatek (przod cofa, reszta idzie, spread 10->0, zero parkow). A/B x3: 2-1 (V16/9 + V16/12 + D7/15; oba winy to pelne wipe). Mechanizm: AdjustLine strzela regularnie, Kite prawie nie strzela (lone-gun to tripwire, nie silnik), first blood pozno w winach (f396) vs wczesnie w porazce (f257). Ksztalt jak moneta z przewaga: wczesniejszy A/B 0-2/0-3 przy killach 6-11, teraz 2-1 z dwoma wipeami 16. Bez stuckow, bledy tylko low.
+
 ## Parked (do not touch)
 
 - 3Drag, 1v4, 2Zeal lings, LingsHydra, P_v_Lurkers maps (unwinnable setups or separate units).
