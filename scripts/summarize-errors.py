@@ -15,12 +15,24 @@ RANK = {"high": 3, "medium": 2, "low": 1}
 
 
 def main(argv):
-    args = [a for a in argv[1:] if not a.startswith("--")]
+    # Flags accept both --opt=value and --opt value: a bare flag takes
+    # the next non-flag token, so space-separated callers (smoke scripts)
+    # do not end up with empty values that crash int().
+    args = []
     opts = {}
-    for a in argv[1:]:
+    rest = argv[1:]
+    i = 0
+    while i < len(rest):
+        a = rest[i]
         if a.startswith("--"):
             k, _, v = a[2:].partition("=")
+            if v == "" and i + 1 < len(rest) and not rest[i + 1].startswith("--"):
+                v = rest[i + 1]
+                i += 1
             opts[k] = v
+        else:
+            args.append(a)
+        i += 1
     if not args:
         print(__doc__.strip().splitlines()[-4])
         return 2
