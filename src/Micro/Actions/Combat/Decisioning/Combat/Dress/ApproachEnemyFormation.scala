@@ -230,6 +230,19 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
    * edge it formed at, instead of flapping on sight flicker. */
   val releaseMarginTiles: Double = 1.5
 
+  /** Screen hold, in tiles: a screened stride stops this past gun range,
+   * so guns walk with the line but never enter contact before the blades. */
+  val screenHoldTiles: Double = 1.0
+
+  /**
+   * Screened stride (pure tiles for the suite): an unscreened stride
+   * walks whole; a screened one clamps so the gap stays past gun range
+   * plus the hold instead of freezing the hull ten tiles out.
+   */
+  def screenedStride(screened: Boolean, strideTiles: Double, gapTiles: Double, rangeTiles: Double): Double =
+    if ( ! screened) strideTiles
+    else math.max(0.0, math.min(strideTiles, gapTiles - rangeTiles - screenHoldTiles))
+
   /** Pack contact, in tiles: an enemy this close to any blade means the pack brawls. */
   val packContactTiles: Double = 2.0
 
@@ -284,14 +297,18 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
     // cycle each warrior steps 0.85 tiles at the nearest seen enemy,
     // staggered by id so the line walks without reissuing every order
     // on the same frame. Blind hulls hold (no seen foe, no step).
-    if ( ! screened && (With.frame + unit.id) % advanceEveryFrames <= advanceWindowFrames) {
+    if ((With.frame + unit.id) % advanceEveryFrames <= advanceWindowFrames) {
       nearestKnownFoe(unit).foreach { foe =>
         val hot = unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty ||
           unit.squad.exists(s => SquadState.medianContact(s, With.frame))
         val gap = unit.pixelDistanceEdge(foe) * Maff.inv32
         val excess = gap - unit.pixelRangeAgainst(foe) * Maff.inv32
         val stride = if (! hot && excess > farStrideExcessTiles) math.min(excess - 1.0, farStrideTiles) else advanceStepTiles
-        if (stepAt(unit, combat, foe, stride, "DressAdvance")) return true
+        // Screened guns walk with the line: the clamp stops the stride
+        // a tile past gun range instead of freezing the hull, so the
+        // screen still owns the contact entry and nothing else.
+        val clamped = screenedStride(screened, stride, gap, unit.pixelRangeAgainst(foe) * Maff.inv32)
+        if (clamped > 0 && stepAt(unit, combat, foe, clamped, "DressAdvance")) return true
       }
     }
     // Nearby slots are walked to, never the far goal: chasing a
@@ -312,11 +329,15 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
         // line's window steps die in the order-change skip, so without
         // the nudge the far hulls pose while the near ones walk. Reads
         // the per-frame position memory (a moved-and-returned hull counts
-        // as moved); self-limiting, no latch. Screened guns skip it too:
-        // a nudge past the blades is still past the blades.
-        if ( ! screened && unit.lastChangedPosition >= stallFrames) {
+        // as moved); self-limiting, no latch. Screened guns clamp the
+        // nudge past gun range instead of skipping it: a step past the
+        // blades is still past the blades, but the walk to the screen
+        // line is free.
+        if (unit.lastChangedPosition >= stallFrames) {
           nearestKnownFoe(unit).foreach { foe =>
-            if (stepAt(unit, combat, foe, stallStepTiles, "DressAdvance")) return true
+            val gap = unit.pixelDistanceEdge(foe) * Maff.inv32
+            val clamped = screenedStride(screened, stallStepTiles, gap, unit.pixelRangeAgainst(foe) * Maff.inv32)
+            if (clamped > 0 && stepAt(unit, combat, foe, clamped, "DressAdvance")) return true
           }
         }
         // Explicit hold, not the stationary skip: a standing hull keeps

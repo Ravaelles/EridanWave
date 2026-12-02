@@ -37,4 +37,17 @@ class ApproachEnemyFormationSuite extends AnyFunSuite {
     assert(ApproachEnemyFormation.stallFrames == 4)
     assert(ApproachEnemyFormation.stallStepTiles == 1.5)
   }
+
+  test("screened guns walk with the line but never enter contact first") {
+    // Owner order (ZealDrag_v_Lings opener): dragoons hold their
+    // HoldPosition while zealots walk at a seen foe - the screen froze
+    // the whole approach instead of only the contact entry. A screened
+    // stride stops a tile past gun range; anything shorter walks whole.
+    assert(ApproachEnemyFormation.screenHoldTiles == 1.0)
+    assert(ApproachEnemyFormation.screenedStride(screened = false, strideTiles = 0.85, gapTiles = 3.0, rangeTiles = 4.0) == 0.85)
+    assert(ApproachEnemyFormation.screenedStride(screened = true, strideTiles = 0.85, gapTiles = 10.0, rangeTiles = 4.0) == 0.85)
+    assert(ApproachEnemyFormation.screenedStride(screened = true, strideTiles = 1.5, gapTiles = 5.5, rangeTiles = 4.0) == 0.5)
+    assert(ApproachEnemyFormation.screenedStride(screened = true, strideTiles = 1.5, gapTiles = 5.0, rangeTiles = 4.0) == 0.0)
+    assert(ApproachEnemyFormation.screenedStride(screened = true, strideTiles = 1.5, gapTiles = 3.0, rangeTiles = 4.0) == 0.0)
+  }
 }

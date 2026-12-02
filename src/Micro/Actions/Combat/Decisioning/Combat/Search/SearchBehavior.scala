@@ -119,18 +119,23 @@ object SearchBehavior extends Micro.Actions.BehaviorContract {
     val ids = mates.map(_.id).toSeq
     if (ids.isEmpty) return None
 
-    // Lone walk-down (owner order, Drag_v_LingsUpg): a hull with no pack
-    // walks a visible mobile foe it cannot yet hit straight down - the
-    // ranked memories drop currently-visible foes as checked, so the
-    // memory trail alone would walk past the live kill. Duel range owns
-    // the shot once in reach; statics stay with the static doctrine.
-    if (isLone(unit)) {
-      Maff.minBy(With.units.enemy.view.filter(e =>
-        e.alive && e.visible && e.unitClass.isWarrior && ! e.unitClass.isStaticDefense &&
-          unit.canAttack(e) && unit.pixelsToGetInRange(e) > 0))(
-        unit.pixelDistanceEdge(_)).foreach(foe =>
-        return Some((foe.pixel, "foe")))
-    }
+    // Nearest-enemy walk-down (owner order, UMS endgame): with any
+    // live enemy known anywhere, walk the nearest one down instead of
+    // splitting the pack across memory halves or roaming stale ground -
+    // the duel owns the shot once in reach. Visible foes first (a stale
+    // memory never outranks a live sighting); statics stay with the
+    // static doctrine, workers never seed a search.
+    // Lone hulls read the same rule for no one: a hull with no pack has
+    // no vanguard to walk out, so the far veto below does not apply.
+    val visibleFoes = With.units.enemy.view.filter(e =>
+      e.alive && e.visible && unit.canAttack(e) && ! e.unitClass.isWorker &&
+        ! (e.unitClass.isCombatBuilding && e.unitClass.attacksGround))
+    Maff.minBy(visibleFoes)(unit.pixelDistanceEdge(_))
+      .orElse(Maff.minBy(With.units.enemy.view.filter(e =>
+        e.alive && unit.canAttack(e) && ! e.unitClass.isWorker &&
+          ! (e.unitClass.isCombatBuilding && e.unitClass.attacksGround)))(
+        unit.pixelDistanceEdge(_)))
+      .foreach(foe => return Some((foe.pixel, "foe")))
 
     val spots = enemySpots()
     val ranked = SearchSpots.rank(spots, seenByUs(spots), With.frame)
