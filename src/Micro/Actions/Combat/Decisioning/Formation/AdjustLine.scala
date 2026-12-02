@@ -32,6 +32,17 @@ object AdjustLine {
     * instead of moonwalking the chase. */
   val vanguardGateTiles: Double = 0.5
 
+  /**
+   * Frame ownership (pure flags for the suite, owner order,
+   * architectural ban): the fallback dresses a forming line, never a
+   * fighting one. Drilling with a quiet pack owns the frame; the
+   * moment any mate fights, the duel owns every frame and no
+   * positioning leg may step, whatever the lead. No per-hull
+   * exception - a fighting vanguard duels instead of dressing.
+   */
+  def ownsFormingFrame(drilling: Boolean, packFighting: Boolean): Boolean =
+    drilling && ! packFighting
+
   /** Vanguard fallback ratio (owner order, 15Drag_v_16Drag): an ahead
     * hull yields this share of its lead, never more - the line keeps
     * marching at fifteen percent while the vanguard rejoins it, so

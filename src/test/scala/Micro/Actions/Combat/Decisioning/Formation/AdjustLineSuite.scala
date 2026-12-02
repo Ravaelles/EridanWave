@@ -81,4 +81,14 @@ class AdjustLineSuite extends AnyFunSuite {
     assert(AdjustLine.vanguardStep(ownTiles = 5.5, avgTiles = 5.0) == 0.6)
     assert(AdjustLine.vanguardStep(ownTiles = 6.0, avgTiles = 5.0) == 1.1)
   }
+
+  test("positioning never owns a fighting frame, no exceptions") {
+    // Owner order (architectural ban): the fallback dresses a forming
+    // line, never a fighting one - while any mate fights, the duel
+    // owns every frame and the feet never step, whatever the lead.
+    assert(AdjustLine.ownsFormingFrame(drilling = true, packFighting = false))
+    assert( ! AdjustLine.ownsFormingFrame(drilling = true, packFighting = true))
+    assert( ! AdjustLine.ownsFormingFrame(drilling = false, packFighting = false))
+    assert( ! AdjustLine.ownsFormingFrame(drilling = false, packFighting = true))
+  }
 }
