@@ -195,6 +195,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - ZealDrag screen+search 2026-12-03 (wlasciciel ogladal mape: dragoony staly na Holdzie z napisem formation mimo znanego wroga; koncowka ping-pong zamiast isc po ostatniego linga): screen clamp (screenedStride: postoj tile za zasiegiem, reszta kroku idzie z linia) + Search najpierw po najblizszego zywego (widoczni pierwsi, statyki/workery poza). Baza 1697 green, jar w slocie. A/B te same mapy x2: 4-0 (Lings 32/3 + 32/4, Hydra 31/11 + 31/7; bledy tylko low, stuck 0f, flap kadencji). Baseline byl 2-2 (mill 0/0 + timeout 26/2). Mechanizm: pierwszy kontakt f80-87 (bylo f140-147), koncowki domkniete f1489-1652 (89-93 aktow Search, zero timeoutow 4820), akty smyczy strzelaja. Oba zgloszone ksztalty martwe na tych mapach.
 
+- 1Drag_v_1Drag variance verdict 2026-12-03 (wlasciciel kazal odpalic smoke i brac najslabszego): smoke D k0/l1 + batch 1-1 + batch x4 3-1 = LACZNIE 4-3 w 7 grach, wszystkie f332, wszystkie ~9-10 hits, ledgery czyste (flap/waste 0, bledy tylko low). Hipoteza podejscia (plant f25 vs szarza f27) martwa: w batchu x4 WSZYSTKIE plantuja najpierw (AdvanceGate/Volley f19-29), a i tak 3-1. Plant-first nie koreluje z wynikiem - czysty coin-flip symetrycznego trejda. PARKING jako variance (matryca juz tak miala: "1v1Drag 1-1 variance"). Infra watch: smoke nie odpalil 15Drag ani LingsUpg (ten drugi znany quirk), a summarize-errors wywalil sie na pustym limicie dajac RESULT: FAIL przy samych PASSach.
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
