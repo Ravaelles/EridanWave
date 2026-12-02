@@ -197,6 +197,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - 1Drag_v_1Drag variance verdict 2026-12-03 (wlasciciel kazal odpalic smoke i brac najslabszego): smoke D k0/l1 + batch 1-1 + batch x4 3-1 = LACZNIE 4-3 w 7 grach, wszystkie f332, wszystkie ~9-10 hits, ledgery czyste (flap/waste 0, bledy tylko low). Hipoteza podejscia (plant f25 vs szarza f27) martwa: w batchu x4 WSZYSTKIE plantuja najpierw (AdvanceGate/Volley f19-29), a i tak 3-1. Plant-first nie koreluje z wynikiem - czysty coin-flip symetrycznego trejda. PARKING jako variance (matryca juz tak miala: "1v1Drag 1-1 variance"). Infra watch: smoke nie odpalil 15Drag ani LingsUpg (ten drugi znany quirk), a summarize-errors wywalil sie na pustym limicie dajac RESULT: FAIL przy samych PASSach.
 
+- Kite confirmed-press 2026-12-03 (wlasciciel: kite tylko gdy wrog w 3.5 i canAttack(us, 3.5)): kernel confirmsPress + pola nearestEnemyTiles/enemyCanAttackWithBonus w KiteSituation.read + filtr tylko werdyktow Kite w decide (HOLDy plantuja bez zmian). Triada KiteDecisionSuite (14 flipow far-press na StandDown, reszta beatyfikowana honest nearestEnemy) + DoctrineSuite live-read. Baza + StarEngine doctrine green. A/B mapy kiteowe x2: 4-0 (LingsUpg 40/2 + 40/3, ZDLH 31/9 + 31/6; Kite/KiteAway 501 + KiteHold 196 aktow, bledy tylko low, stuck ~0). Baseline LingsUpg 5-1 trzyma, ZDLH 4-0 trzyma - bramka nie zabila pressu 3.3. Watch: Dragoon #264 19f stuck w ZDLH g1 (pojedynczy, ponizej progu).
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
