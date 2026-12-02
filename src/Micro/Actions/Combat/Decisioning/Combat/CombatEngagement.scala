@@ -771,13 +771,13 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
 
   private[Decisioning] def engage(techAdvance: Boolean): Boolean = {
     // AdjustLine first claim (owner order): while the squad is still
-    // forming, an ahead hull falls straight back to the line instead of
-    // posing, dueling, charging or marching alone - the dress, the march
-    // and every duel leg assume a formed line, so nothing outranks the
-    // fallback. Once the squad advances, a hull already fighting ahead
-    // of it keeps the claim instead of dueling alone while the rear
-    // marches. The verdict owns the drill-vs-fighting distinction, so
-    // no gate here can disagree with it.
+    // forming with a quiet pack, an ahead hull falls straight back to
+    // the line instead of posing, dueling, charging or marching alone -
+    // the dress, the march and every duel leg assume a formed line, so
+    // nothing outranks the fallback. Positioning never owns a fighting
+    // frame (architectural ban): the moment any mate fights, the duel
+    // owns every frame and the verdict stands down. The verdict owns
+    // the distinction, so no gate here can disagree with it.
     if (ApproachEnemyFormation.adjustLine(unit, combat)) return true
     // Cluster posture owns the duel (phase 4 of _COMBAT-REFACTOR.md):
     // Withdraw/Regroup walk the march, Fight/HoldLine duel. Explicit

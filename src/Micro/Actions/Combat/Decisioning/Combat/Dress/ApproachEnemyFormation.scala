@@ -120,27 +120,26 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
 
   /**
    * Vanguard verdict (one shared read for the fallback leg and the
-   * attack leash): Pending drill, a tracked foe inside the twenty-tile
-   * anchor, and this hull ahead of its squad average past tolerance -
-   * unless the hull outranges its foe and outguns the duel half again
-   * (owner order): a won trade plants and shoots, only open duels
-   * dress. Advancing packs keep the verdict for fighting hulls.
-   * Returns the foe centroid plus the own gap and the pack average
-   * the step below walks to - one predicate so the fallback, the
-   * leash and the ledger never disagree about who the vanguard is.
+   * attack leash): Pending drill with a quiet pack, a tracked foe
+   * inside the twenty-tile anchor, and this hull ahead of its squad
+   * average past the gate - unless the hull outranges its foe and
+   * outguns the duel half again (owner order): a won trade plants
+   * and shoots, only open duels dress. Positioning never owns a
+   * fighting frame (architectural ban): the moment any mate fights,
+   * the duel owns every frame and the verdict stands down, no
+   * per-hull exception. Returns the foe centroid plus the own gap
+   * and the pack average the step below walks to - one predicate so
+   * the fallback, the leash and the ledger never disagree about who
+   * the vanguard is.
    */
   private def vanguardVerdict(unit: FriendlyUnitInfo): Option[(Pixel, Double, Double)] = {
     if ( ! unit.unitClass.isWarrior || ! unit.canMove) return None
 
-    // Vanguard fallback owns the duel's approach (owner order): while
-    // the line forms, the drill owns every frame; once it marches, a
-    // hull already fighting ahead of it still falls back instead of
-    // dueling alone while the rear advances. A packed line fights as
-    // one - the leash reads the same verdict, so nobody disagrees
-    // about who the vanguard is.
+    // Frame ownership (owner order, architectural ban): the fallback
+    // dresses a forming line, never a fighting one - drill with a
+    // quiet pack owns the frame; a fighting pack duels instead.
     val drilling = unit.squad.exists(squad => SquadState.update(squad, With.frame) == SquadState.FormationPending)
-    val fightingAhead = unit.matchups.targetsInRange.nonEmpty || unit.matchups.engagedUpon
-    if ( ! drilling && ! fightingAhead) return None
+    if ( ! AdjustLine.ownsFormingFrame(drilling, packFighting(unit))) return None
 
     val mates = unit.squad.map(_.units.filter(u => u.alive && u.unitClass.isWarrior)).getOrElse(Seq.empty)
     if (mates.size < 2) return None
