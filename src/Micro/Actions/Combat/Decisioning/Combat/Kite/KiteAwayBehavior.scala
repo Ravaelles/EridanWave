@@ -261,6 +261,8 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
     val (mineralsNear, geysersNear) = resourceNet(unit, tiles = 17)
     def corridorClear(to: Mathematics.Points.Pixel): Boolean =
       KiteEngine.corridorClear(unit.pixel, to, mineralsNear, geysersNear)
+    def edgeClear(p: Mathematics.Points.Pixel): Boolean =
+      KiteEngine.clearOfEdge(p.tile.x, p.tile.y, With.mapTileWidth, With.mapTileHeight)
     val committed =
       if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) {
         val foePx = unit.matchups.targetNearest.get.pixel
@@ -278,12 +280,12 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
         val squareOther = unit.pixel.radiateRadians(base - KiteEngine.wallSlideRadians, dragoon.packBandTiles * 32.0)
         val preferLeft = square.pixelDistance(foePx) >= squareOther.pixelDistance(foePx)
         KiteEngine.pickEscapeTurn(unit.pixel, base, escapeStridePx, preferLeft, p =>
-          reachable(p) && clearOfMinerals(p) && corridorClear(p) && KiteEngine.rayClear(unit.pixel, p, _.walkable, 4.0))
+          reachable(p) && clearOfMinerals(p) && corridorClear(p) && edgeClear(p) && KiteEngine.rayClear(unit.pixel, p, _.walkable, 4.0))
           .map(t => unit.pixel.radiateRadians(base + t, escapeStridePx).walkablePixel)
-          .filter(p => reachable(p) && clearOfMinerals(p) && corridorClear(p) && KiteEngine.fleesAway(unit.pixel, p, foePx))
+          .filter(p => reachable(p) && clearOfMinerals(p) && corridorClear(p) && edgeClear(p) && KiteEngine.fleesAway(unit.pixel, p, foePx))
           .getOrElse({
             val slide = wallSlide(unit, unit.matchups.targetNearest.get, leashedAway, escapeStridePx)
-            if (reachable(slide) && clearOfMinerals(slide) && corridorClear(slide) && KiteEngine.fleesAway(unit.pixel, slide, foePx)) slide
+            if (reachable(slide) && clearOfMinerals(slide) && corridorClear(slide) && edgeClear(slide) && KiteEngine.fleesAway(unit.pixel, slide, foePx)) slide
             else scanEscape(unit, foePx, escapeStridePx).filter(p => reachable(p) && corridorClear(p)).getOrElse(fallbackSpot(unit, slide))
           })
       } else leashedAway
@@ -298,7 +300,8 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
         ! dragoon.shouldRefreshHeading( heldFrame, With.frame) &&
         KiteEngine.holdsHeading(freshHeading, held, OrderContinue.headingConeRadians) &&
         reachable(unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel) &&
-        clearOfMinerals(unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel) =>
+        clearOfMinerals(unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel) &&
+        edgeClear(unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel) =>
         unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel
       case _ =>
         if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) steadyHeadings(unit.id) = (freshHeading, With.frame)
@@ -413,7 +416,8 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
     val (minerals, geysers) = resourceNet(unit, tiles = 17)
     def rayOk(pt: Mathematics.Points.Pixel): Boolean =
       pt.walkable && hasRunway(unit.pixel, pt) && With.paths.groundPathExists(unit.tile, pt.tile) && clearOfMinerals(pt) &&
-        KiteEngine.corridorClear(unit.pixel, pt, minerals, geysers)
+        KiteEngine.corridorClear(unit.pixel, pt, minerals, geysers) &&
+        KiteEngine.clearOfEdge(pt.tile.x, pt.tile.y, With.mapTileWidth, With.mapTileHeight)
     KiteEngine.pickWallSlide(
       leftBlocked = ! rayOk(leftPt),
       rightBlocked = ! rayOk(rightPt),
