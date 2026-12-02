@@ -10,8 +10,7 @@ import org.scalatest.funsuite.AnyFunSuite
 /**
  * Flee around resources, never into them (owner order, 1Drag_v_4Zeal):
  * a 10x10 mineral square plus a geyser sits on the escape lane while
- * a Dark Templar presses - every chosen flee spot must stay a tile
- * and a half off every mineral and geyser pixel. The pilot mirrors
+ * a Dark Templar presses - every chosen flee spot must stay 1.8 tiles off every mineral and geyser pixel. The pilot mirrors
  * the shipped scan kernel (same stride, same ring, same ban); the
  * naive pilot drops the resource lists and must trip the ledger every
  * run, or this suite proves nothing.
@@ -34,7 +33,7 @@ class FleeMineralsSuite extends AnyFunSuite with StarEngineSuite {
     val violations = scala.collection.mutable.ListBuffer[String]()
 
     private def clearOf(px: Double, py: Double): Boolean = {
-      val farEnough = (r: (Double, Double)) => math.hypot(px - r._1, py - r._2) > 1.5 * 32.0
+      val farEnough = (r: (Double, Double)) => math.hypot(px - r._1, py - r._2) >= 1.8 * 32.0
       mineralField.forall(farEnough) && geysers.forall(farEnough)
     }
 
@@ -58,7 +57,7 @@ class FleeMineralsSuite extends AnyFunSuite with StarEngineSuite {
           Hold
         case Some(p) =>
           if ( ! clearOf(p.x.toDouble, p.y.toDouble))
-            violations += s"spot ${p.x},${p.y} inside 1.5 tiles of a resource"
+            violations += s"spot ${p.x},${p.y} inside 1.8 tiles of a resource"
           spots += ((p.x.toDouble, p.y.toDouble))
           goes += 1
           MoveTo(p.x.toDouble, p.y.toDouble)
@@ -90,7 +89,7 @@ class FleeMineralsSuite extends AnyFunSuite with StarEngineSuite {
     assert(pilot.violations.nonEmpty, "naive never tripped the ban - the suite proves nothing")
   }
 
-  test("the latched flight never picks a spot inside a tile and a half of resources") {
+  test("the latched flight never picks a spot inside 1.8 tiles of resources") {
     val pilot = duel(withResources = true, frames = 120)
     println(s"DIAG latched goes=${pilot.goes} plants=${pilot.plants} violations=${pilot.violations.size}")
     assert(pilot.goes > 0, "latched never fled, nothing to judge")
