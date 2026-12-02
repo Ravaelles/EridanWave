@@ -325,11 +325,6 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
     val nearby = spot.tile.tilesInRadius(FleeMineralClearance.lookupRadiusTiles).view.flatMap(_.units).toSeq
     val minerals = nearby.filter(_.unitClass.isMinerals).map(_.pixel)
     val geysers = nearby.filter(_.unitClass.isGas).map(_.pixel)
-    // TEMP escape-trajectory forensics (one batch, then out): every
-    // pushed spot with its position and mineral context - change-only
-    // dedups repeats, so the log holds the trajectory, not spam.
-    if ( ! FleeMineralClearance.clearOfResources(spot, minerals, geysers))
-      Debugging.Probe.note("Pocket", unit.id, s"at=${spot.x},${spot.y} minerals=${minerals.size} geysers=${geysers.size}")
     if (FleeMineralClearance.clearOfResources(spot, minerals, geysers)) return spot
 
     FleeMineralClearance.pushClear(spot, minerals, geysers).walkablePixel
