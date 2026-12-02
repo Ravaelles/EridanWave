@@ -1,0 +1,53 @@
+package Micro.Agency
+
+/**
+ * Order continuity (owner order: the door owns the frame, the legs
+ * never re-vote it): once a go order issues, stand orders stand down
+ * through the flap window unless a release fires - arrival, contact,
+ * stuck or retreat. Holds issue only while the hull moves and spaced
+ * past five frames (a standing hull never re-holds itself into a
+ * stall); attacks re-issue only at a true geometric firing solution
+ * with the gun ready, never at grid ghosts on the edge. Pure numbers
+ * for the suite; CommanderCore reads it at the single door, so no two
+ * legs can ever flap the frame again whatever their gates say.
+ */
+object OrderLatch {
+
+  /** Latch window, in frames: the flap window, one number. */
+  val flapWindowFrames: Int = Debugging.FlapLedger.gapFrames
+
+  /** Hold spacing, in frames (owner order): no Hold inside this of the
+    * previous stand - a Hold every wake is a stall, not station. */
+  val holdSpacingFrames: Int = 5
+
+  /**
+   * Go keeps the door (pure frames for the suite): a go issued inside
+   * the window still owns the frame - stand orders wait their turn.
+   */
+  def holdsGo(framesSinceGo: Int): Boolean =
+    framesSinceGo <= flapWindowFrames
+
+  /**
+   * Go releases (pure flags for the suite): arrival hands the frame
+   * back, contact hands it to the duel, stuck hands it to recovery,
+   * retreats walk out - everything else keeps walking.
+   */
+  def releasesGo(arrived: Boolean, enemyInRange: Boolean, stuck: Boolean, retreating: Boolean): Boolean =
+    arrived || enemyInRange || stuck || retreating
+
+  /**
+   * Hold issues (pure flags for the suite, owner order): only while
+   * the hull moves and spaced past five of the previous stand - never
+   * a standing hull, never a Hold every wake.
+   */
+  def allowsHold(wasMoving: Boolean, framesSinceStand: Int): Boolean =
+    wasMoving && framesSinceStand > holdSpacingFrames
+
+  /**
+   * Attack re-issues (pure flags for the suite): only at a true
+   * geometric firing solution with the gun ready - grid ghosts and
+   * cooling guns keep walking instead of re-attacking the edge.
+   */
+  def allowsAttack(geometricallyInRange: Boolean, gunReady: Boolean): Boolean =
+    geometricallyInRange && gunReady
+}
