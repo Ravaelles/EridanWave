@@ -301,6 +301,7 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
         KiteEngine.holdsHeading(freshHeading, held, OrderContinue.headingConeRadians) &&
         reachable(unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel) &&
         clearOfMinerals(unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel) &&
+        corridorClear(unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel) &&
         edgeClear(unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel) =>
         unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel
       case _ =>
@@ -434,7 +435,7 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
    */
   private def fallbackSpot(unit: FriendlyUnitInfo, spot: Mathematics.Points.Pixel): Mathematics.Points.Pixel = {
     val w = spot.walkablePixel
-    if (w.walkable && With.paths.groundPathExists(unit.tile, w.tile)) w else unit.pixel
+    if (w.walkable && With.paths.groundPathExists(unit.tile, w.tile) && clearOfMinerals(w)) w else unit.pixel
   }
 
   /**
