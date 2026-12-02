@@ -153,29 +153,6 @@ object CommanderEngage extends BehaviorContract {
     useAttackCommand      &&= target.visible
     if ( ! useAttackCommand) return false
 
-    // Order-continuity latch (owner order): no re-attack on the step's
-    // heels - a go issued inside the window keeps the frame unless the
-    // gun truly speaks here (geometric range, ready gun). Grid ghosts
-    // and cooling guns keep walking instead of resetting acceleration
-    // on the edge; the step below owns those frames instead.
-    Debugging.FlapLedger.lastOrder(unit.id) match {
-      case Some((last, lastFrame))
-        if (last == Debugging.FlapLedger.MoveKind || last == Debugging.FlapLedger.AttackMoveKind) &&
-          With.frame - lastFrame <= OrderLatch.flapWindowFrames &&
-          ! OrderLatch.allowsAttack(
-            Micro.Actions.Combat.Decisioning.Combat.Shared.VolleyDiscipline.geometricallyInRange(
-              unit.pixelsToGetInRange(target), 0.0),
-            unit.readyForAttackOrder(target)) =>
-        ErrorLedger.note(
-          "latchHoldsAttack.at." + unit.unitClass.toString,
-          ErrorLedger.Priority.Low,
-          f"unit ${unit.id} frame ${With.frame} target ${target.id}")
-
-        return false
-
-      case _ =>
-    }
-
     lazy val moving           = unit.moving
     lazy val alreadyInRange   = unit.inRangeToAttack(target)
     lazy val overdueToAttack  = unit.cooldownLeft == 0 && With.framesSince(unit.lastFrameStartingAttack) > 2.0 * unit.cooldownMaxAirGround

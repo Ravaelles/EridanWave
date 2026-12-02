@@ -108,56 +108,6 @@ object CommanderCore {
     true
   }
 
-  /**
-   * Order-continuity latch (owner order: the door owns the frame, the
-   * legs never re-vote it): a stand order on a fresh go's heels stands
-   * down unless a release fires - arrival, contact, stuck or retreat.
-   * Holds issue only while moving and spaced past five (a standing
-   * hull never re-holds itself into a stall). One vintage, read here,
-   * so no two legs can disagree about the frame whatever their gates
-   * say. Workers, transports and abilities bypass - duel doors only.
-   */
-  private def latchStandsDown(unit: FriendlyUnitInfo, issuer: OrderIssuer.Issuer): Boolean = {
-    val kind = OrderLatch.kindOf(issuer).getOrElse(return false)
-    val (last, lastFrame) = Debugging.FlapLedger.lastOrder(unit.id).getOrElse(return false)
-    val since = With.frame - lastFrame
-    import Debugging.FlapLedger.{AttackKind, AttackMoveKind, HoldKind, MoveKind}
-    val lastGo = last == MoveKind || last == AttackMoveKind
-    val newStand = kind == HoldKind || kind == AttackKind
-    if (newStand && lastGo && since <= OrderLatch.flapWindowFrames) {
-      val arrived = unit.pixelDistanceCenter(unit.agent.destinationFinal()) <= 3 * 32
-      val enemyInRange = unit.matchups.targetsInRange.nonEmpty
-      val stuck = unit.seeminglyStuck
-      val retreating = Tactic.Squads.Decisions.RetreatVerdict.held(unit.id, With.frame)
-      if ( ! OrderLatch.releasesGo(arrived, enemyInRange, stuck, retreating)) {
-        ErrorLedger.note(
-          "latchHoldsGo.at." + unit.unitClass.toString,
-          ErrorLedger.Priority.Low,
-          f"unit ${unit.id} frame ${With.frame} door ${issuer.key} last $last ${since}f")
-
-        return true
-      }
-    }
-
-    if (issuer == OrderIssuer.MoveHold || issuer == OrderIssuer.MoveStop) {
-      val wasMoving = unit.velocity.lengthSquared > 0
-      val sinceStand = last match {
-        case HoldKind => since
-        case _        => Int.MaxValue
-      }
-      if ( ! OrderLatch.allowsHold(wasMoving, sinceStand)) {
-        ErrorLedger.note(
-          "latchSpacesHold.at." + unit.unitClass.toString,
-          ErrorLedger.Priority.Low,
-          f"unit ${unit.id} frame ${With.frame} door ${issuer.key} moving $wasMoving last $last ${since}f")
-
-        return true
-      }
-    }
-
-    false
-  }
-
   private[Micro] def issueOrder(unit: FriendlyUnitInfo, issuer: OrderIssuer.Issuer)(order: => Unit): Unit = {
     // No readiness gate here on purpose: direct mode keeps Step-0
     // semantics exactly (the formation bypass issues while unready, and
@@ -176,8 +126,6 @@ object CommanderCore {
       })
       unit.agent.bids += UnitIntention(reason, issuer, () => order)
     } else {
-      if (latchStandsDown(unit, issuer)) return
-
       claimOrder(unit, issuer)
       order
     }
@@ -213,12 +161,6 @@ object CommanderCore {
 
       return
     }
-    // The continuity latch binds the capture window too: bids against a
-    // fresh go stand down unless a release fires - the door owns the
-    // frame, the table only proposes. Stood-down bids count Low, like
-    // every other arbitration working as designed.
-    val open = live.filterNot(b => latchStandsDown(unit, b.issuer))
-    if (open.isEmpty) return
 
     unit.orderClaim.filter(_.frame == With.frame) match {
       case Some(claim) =>
@@ -227,14 +169,14 @@ object CommanderCore {
           ErrorLedger.Priority.Low,
           f"unit ${unit.id} ${unit.unitClass} frame ${With.frame} direct ${claim.issuer} stood down ${bids.size}")
       case None =>
-        val winner = UnitIntentionRank.winnerIndex(open)
-        open.zipWithIndex.foreach { case (bid, i) =>
+        val winner = UnitIntentionRank.winnerIndex(live)
+        live.zipWithIndex.foreach { case (bid, i) =>
           if (i == winner) bid.order()
           else {
             ErrorLedger.note(
-              UnitIntentionRank.outrankedKey(bid.reason, open(winner).reason, unit.unitClass.toString),
+              UnitIntentionRank.outrankedKey(bid.reason, live(winner).reason, unit.unitClass.toString),
               ErrorLedger.Priority.Low,
-              f"unit ${unit.id} ${unit.unitClass} frame ${With.frame} loser ${bid.issuer} winner ${open(winner).issuer}")
+              f"unit ${unit.id} ${unit.unitClass} frame ${With.frame} loser ${bid.issuer} winner ${live(winner).issuer}")
           }
         }
     }
