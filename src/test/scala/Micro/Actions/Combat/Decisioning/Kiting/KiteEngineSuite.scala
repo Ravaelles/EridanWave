@@ -682,12 +682,16 @@ class KiteEngineSuite extends AnyFunSuite {
   test("kiting needs a confirmed press inside three and a half tiles") {
     // Owner order: no kite without an enemy this close that can attack
     // us with the bonus - yielding ground to unthreatening proximity
-    // donates it for free.
+    // donates it for free. Closing hydras press by nature: a healthy
+    // hull yields them at any distance instead of standing the trade.
     assert(KiteEngine.confirmedPressTiles == 3.5)
-    assert(KiteEngine.confirmsPress(nearestEnemyTiles = 3.5, enemyCanAttackWithBonus = true))
-    assert(KiteEngine.confirmsPress(nearestEnemyTiles = 0.0, enemyCanAttackWithBonus = true))
-    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = 3.6, enemyCanAttackWithBonus = true))
-    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = 2.0, enemyCanAttackWithBonus = false))
-    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = Double.PositiveInfinity, enemyCanAttackWithBonus = true))
+    assert(KiteEngine.confirmsPress(nearestEnemyTiles = 3.5, enemyCanAttackWithBonus = true, hydraClosing = false))
+    assert(KiteEngine.confirmsPress(nearestEnemyTiles = 0.0, enemyCanAttackWithBonus = true, hydraClosing = false))
+    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = 3.6, enemyCanAttackWithBonus = true, hydraClosing = false))
+    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = 2.0, enemyCanAttackWithBonus = false, hydraClosing = false))
+    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = Double.PositiveInfinity, enemyCanAttackWithBonus = true, hydraClosing = false))
+    assert(KiteEngine.confirmsPress(nearestEnemyTiles = 5.0, enemyCanAttackWithBonus = true, hydraClosing = true))
+    assert(KiteEngine.confirmsPress(nearestEnemyTiles = Double.PositiveInfinity, enemyCanAttackWithBonus = true, hydraClosing = true))
+    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = 5.0, enemyCanAttackWithBonus = false, hydraClosing = true))
   }
 }

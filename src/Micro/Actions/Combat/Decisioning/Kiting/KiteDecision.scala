@@ -51,7 +51,7 @@ object KiteDecision {
       .orElse(KitePosture.hold(dragoon, scope.zergRules, scope.pvpRules, scope.terranPure, f))
       .orElse(KiteDuelClose.duel(dragoon, zealot, scope.zergRules, scope.pvpRules, scope.terranPure, f))
       .map {
-        case k @ Kite(_) if ! KiteEngine.confirmsPress(f.nearestEnemyTiles, f.enemyCanAttackWithBonus) => StandDown
+        case k @ Kite(_) if ! KiteEngine.confirmsPress(f.nearestEnemyTiles, f.enemyCanAttackWithBonus, f.hydraClosing) => StandDown
         case other => other
       }
       .getOrElse(StandDown)

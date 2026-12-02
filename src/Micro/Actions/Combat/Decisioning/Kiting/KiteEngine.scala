@@ -84,11 +84,11 @@ object KiteEngine {
    * Confirmed press (pure flags for the suite, owner order): kiting
    * needs an enemy inside three and a half tiles that can attack us
    * with the bonus - yielding ground to unthreatening proximity
-   * donates it for free. Gates every kite verdict below, absolutes
-   * included.
+   * donates it for free. Closing hydras press by nature: a healthy
+   * hull yields them at any distance instead of standing the trade.
    */
-  def confirmsPress(nearestEnemyTiles: Double, enemyCanAttackWithBonus: Boolean): Boolean =
-    nearestEnemyTiles <= confirmedPressTiles && enemyCanAttackWithBonus
+  def confirmsPress(nearestEnemyTiles: Double, enemyCanAttackWithBonus: Boolean, hydraClosing: Boolean): Boolean =
+    enemyCanAttackWithBonus && (nearestEnemyTiles <= confirmedPressTiles || hydraClosing)
 
   /** Wounded duel (owner order, Drag_v_LingsUpg): a PvZ dragoon down to
    * sixty hit points kites a melee press inside 3.7 tiles until the gun

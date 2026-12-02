@@ -17,8 +17,9 @@ import Information.Battles.ArmyStrength
 object ZealotsBehindGoons {
 
   /** Melee press band, in tiles: blades this close to any Dragoon
-    * mean the pack brawls - the hold only owns the gun duel. */
-  val meleePressTiles: Double = 2.5
+    * mean the pack brawls - the hold only owns the gun duel. Owner
+    * order: the band is 2.8, the ling's own reach past the guns. */
+  val meleePressTiles: Double = 2.8
 
   /** Hold line, in tiles behind the foremost Dragoon. */
   val behindTiles: Double = 2.0

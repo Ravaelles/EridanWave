@@ -119,4 +119,34 @@ class ZealotsBehindGoonsSuite extends AnyFunSuite with StarEngineSuite {
     println(s"DIAG overmatch duels=${pilot.duels} holds=${pilot.holds} backs=${pilot.backs}")
     assert(pilot.duels > 0, "an overmatching pack held instead of trading")
   }
+
+  test("melee inside 2.8 of any dragoon releases the blades") {
+    // Owner order: lings at 2.7 press the guns (the pack brawls),
+    // at 2.9 the hold owns the frame. Eight static lings keep the local
+    // skim below overmatch all run (a Hold dragoon still shoots), so
+    // only the press band decides - live ones close through it either way.
+    def runWithLingsAt(distPx: Double): HoldPilot = {
+      val dragoon = new Body(Protoss.Dragoon, 560.0, 900.0, Protoss.Dragoon.maxTotalHealth)
+      val zealot = new Body(Protoss.Zealot, 580.0, 880.0, Protoss.Zealot.maxTotalHealth)
+      val hydra = new Body(Zerg.Hydralisk, 560.0, 100.0, Zerg.Hydralisk.maxTotalHealth)
+      val lings = (0 until 8).map(i =>
+        new Body(Zerg.Zergling, 500.0 + i * 15.0, 900.0 - distPx, Zerg.Zergling.maxTotalHealth))
+      val pilot = new HoldPilot(Seq(dragoon))
+      val pilots: Map[Body, Pilot] = Map(
+        zealot -> (pilot: Pilot),
+        dragoon -> (new Pilots.Hold: Pilot),
+        hydra -> (new Pilots.Hold: Pilot)) ++ lings.map(_ -> (new Pilots.Hold: Pilot)).toMap
+      val world = new World(Seq(zealot, dragoon), Seq(hydra) ++ lings, pilots, Seq.empty)
+      var f = 0
+      while (f < 20) { world.step(); f += 1 }
+      pilot
+    }
+    val close = runWithLingsAt(2.7 * 32.0)
+    println(s"DIAG press duels=${close.duels} holds=${close.holds} backs=${close.backs}")
+    assert(close.duels > 0, "lings at 2.7 held instead of brawling with the pack")
+    val far = runWithLingsAt(2.9 * 32.0)
+    println(s"DIAG calm duels=${far.duels} holds=${far.holds} backs=${far.backs}")
+    assert(far.duels == 0, "lings at 2.9 released the blades past the press band")
+    assert(far.holds + far.backs > 0, "a calm line neither held nor walked back")
+  }
 }
