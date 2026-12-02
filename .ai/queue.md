@@ -212,6 +212,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 - Ling press 2026-12-01 (owner: dragoon cd>=7 + ling w 3.3 => KiteAway): kernel `pressesLings` + bary (7/3.3) + seam `lingClose33` + wczesny Kite w `KiteDecision` nad lobby/steady/plantami/rimem; suity zielone (Engine+Decision 98/99, StarEngine 5/5 z naprawionym rim-scenariuszem na 4.0). A/B Drag_v_LingsUpg: baseline 0-3 (wipe k21/l9 w f641) -> fix 1-2, kille 92:16, pierwszy WIN 40/7; wipe'y martwe, zostały timeout-grindy (kadencja kite/plant co ~30f, kill-rate). ZealDrag_v_LingsUpg: k0/l0 z fix-batcha to wariant spawnu (same zealoty, dress-dither bez kontaktu), nie regresja - kontrolny singiel z fixem: V32/4 w f794; pre-fix baseline 1-1 k60/l7.ly separable duels.
 - Progressing-duel ferry question (`details/sunkens.md`).
 
+- Search latch 2026-12-03 (wlasciciel: wszystkie mapy UMS + smoke, brac najslabszego): sweep 25 map x1 = 12W/10L + 3 no-attach + 3 transients (5Zeal/3Zeal/ZDLH k0/l0 bez game.logow - NIE-gry); najslabszy z mechanizmem to ZDLings k27/l3 timeout z flapem Walk/Search 134x. Fix: latched search spot (jak Hunt latchedTarget) - gate moze mrugac, noga trzyma spot do kontaktu/dojscia/480f; stan na obiekcie z resetem co gre. Baza 1701 + suite green, jar w slocie. A/B ZDLings x2: 2-0 (32/3 + 32/4, flap na poziomie kadencji, ZERO par Walk/Search, waste move-only). 5Zeal 0-2 (scattered grind k7-14/l5, doktryna) i 3Zeal 0-2 (mirror Retreat-flap 50/50, doktryna WHEN) to znane zaparkowane ksztalty - bez kodu. Smoke po fixie parsera leci w tle.
+
 ## Parked (do not touch)
 
 - 3Drag, 1v4, 2Zeal lings, LingsHydra, P_v_Lurkers maps (unwinnable setups or separate units).
