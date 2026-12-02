@@ -36,12 +36,16 @@ object OrderLatch {
     arrived || enemyInRange || stuck || retreating
 
   /**
-   * Hold issues (pure flags for the suite, owner order): only while
-   * the hull moves and spaced past five of the previous stand - never
-   * a standing hull, never a Hold every wake.
+   * Hold issues (pure flags for the suite, owner order): a moving hull
+   * may hold spaced past five - never a standing hull, never a Hold
+   * every wake. Arrival carve-out (owner order): a hull sitting at its
+   * firing position with a hittable foe plants instead of starving -
+   * the strict rule contradicted VolleyDiscipline at the standoff
+   * (StarEngine 0 plants after arrival, UMS 0-3 with doubled losses),
+   * so the rim plants while ghosts never do.
    */
-  def allowsHold(wasMoving: Boolean, framesSinceStand: Int): Boolean =
-    wasMoving && framesSinceStand > holdSpacingFrames
+  def allowsHold(wasMoving: Boolean, arrived: Boolean, enemyInRange: Boolean, framesSinceStand: Int): Boolean =
+    (wasMoving || (arrived && enemyInRange)) && framesSinceStand > holdSpacingFrames
 
   /**
    * Attack re-issues (pure flags for the suite): only at a true

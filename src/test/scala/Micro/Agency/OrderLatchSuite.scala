@@ -22,12 +22,15 @@ class OrderLatchSuite extends AnyFunSuite {
     assert( ! OrderLatch.releasesGo(arrived = false, enemyInRange = false, stuck = false, retreating = false))
   }
 
-  test("holds issue only while moving and spaced past five") {
+  test("holds issue while moving, or arrived with a hittable foe, spaced past five") {
     assert(OrderLatch.holdSpacingFrames == 5)
-    assert(OrderLatch.allowsHold(wasMoving = true, framesSinceStand = 6))
-    assert( ! OrderLatch.allowsHold(wasMoving = false, framesSinceStand = 100))
-    assert( ! OrderLatch.allowsHold(wasMoving = true, framesSinceStand = 5))
-    assert( ! OrderLatch.allowsHold(wasMoving = true, framesSinceStand = 0))
+    assert(OrderLatch.allowsHold(wasMoving = true, arrived = false, enemyInRange = false, framesSinceStand = 6))
+    assert(OrderLatch.allowsHold(wasMoving = false, arrived = true, enemyInRange = true, framesSinceStand = 6))
+    assert( ! OrderLatch.allowsHold(wasMoving = false, arrived = false, enemyInRange = false, framesSinceStand = 100))
+    assert( ! OrderLatch.allowsHold(wasMoving = false, arrived = true, enemyInRange = false, framesSinceStand = 100))
+    assert( ! OrderLatch.allowsHold(wasMoving = false, arrived = false, enemyInRange = true, framesSinceStand = 100))
+    assert( ! OrderLatch.allowsHold(wasMoving = true, arrived = false, enemyInRange = false, framesSinceStand = 5))
+    assert( ! OrderLatch.allowsHold(wasMoving = false, arrived = true, enemyInRange = true, framesSinceStand = 0))
   }
 
   test("attacks re-issue only at a true firing solution") {
