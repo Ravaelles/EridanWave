@@ -234,6 +234,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - LingsUpg smoke-D22/3 2026-12-02 (timeout, flap 167/149; dobitka x2: 2-0 V40/5+V40/3 k80/l8, flap dalej wysoki 146/170 - flap to kadencja, nie mechanizm porazki. Smoke'owa byla wariancja grindu. Bez kodu.)
 
+- AttackMove cruise 2026-12-02 (5Drag_v_Lings timeouty k14/l1, #6 Hold<>AttackMove 112x w pogoni - re-issue resetowal akceleracje; attackMove dostaje ciaglosc move() (cel+kurs+ruch+nie-stuck), kernel + suita + wpiate. A/B x3: 3-0 V18/0+V18/0+V18/1 k54/l1, flap max 29x (bylo 155x), splity 35-53/13-20. KEEP.
+
 ## Parked (do not touch)
 
 - 3Drag, 1v4, 2Zeal lings, LingsHydra, P_v_Lurkers maps (unwinnable setups or separate units).
