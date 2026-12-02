@@ -31,6 +31,11 @@ class TargetScoringSuite extends AnyFunSuite {
     assert(freshNear > dyingFar)
   }
 
+  test("UMS duels finish at eight, ladder holds at four") {
+    assert(TargetScoring.ladderInjuryWeightTiles == 4.0)
+    assert(TargetScoring.umsInjuryWeightTiles == 8.0)
+  }
+
   test("at weight 8 a dying target in reach outranks a fresh adjacent one") {
     // The experiment direction: a full wound buys eight tiles, so the
     // line finishes instead of spreading. Tune against UMS flips.
