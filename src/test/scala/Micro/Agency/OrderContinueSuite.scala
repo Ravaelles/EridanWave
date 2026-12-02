@@ -26,4 +26,16 @@ class OrderContinueSuite extends AnyFunSuite {
     assert( ! OrderContinue.continuesMove(orderIsMove = true, movedRecently = false, orderNearGoal = true, holdsCourse = true))
     assert( ! OrderContinue.continuesMove(orderIsMove = true, movedRecently = true, orderNearGoal = false, holdsCourse = false))
   }
+
+  test("a cruising attack-move keeps cruising instead of resetting acceleration") {
+    // Owner order (5Drag_v_Lings): a cruising attack-move keeps
+    // cruising - re-issuing on a drifting goal resets acceleration
+    // every wake and the chase never closes. Same rule as the move
+    // door; auto-acquire keeps the shot either way.
+    assert(OrderContinue.attackMoveContinues(onGoal = true, movedRecently = true, holdsCourse = true, stuck = false))
+    assert( ! OrderContinue.attackMoveContinues(onGoal = true, movedRecently = true, holdsCourse = false, stuck = false))
+    assert( ! OrderContinue.attackMoveContinues(onGoal = false, movedRecently = true, holdsCourse = true, stuck = false))
+    assert( ! OrderContinue.attackMoveContinues(onGoal = true, movedRecently = false, holdsCourse = true, stuck = false))
+    assert( ! OrderContinue.attackMoveContinues(onGoal = true, movedRecently = true, holdsCourse = true, stuck = true))
+  }
 }

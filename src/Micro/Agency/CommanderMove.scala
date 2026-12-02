@@ -89,7 +89,20 @@ object CommanderMove extends BehaviorContract {
     val alreadyAttackMovingThere = (unit.order == Orders.AttackMove && unit.orderTargetPixel.exists(_.pixelDistance(to) < 128)) || (
       unit.order == Orders.AttackUnit && Option(unit.bwapiUnit.getLastCommand).exists(command =>
         command.getType == bwapi.UnitCommandType.Attack_Move && ! command.isQueued && new Pixel(command.getTargetPosition).pixelDistance(to) < 128))
-    if ( ! alreadyAttackMovingThere || unit.seeminglyStuck) {
+    // Cruise control (owner order, 5Drag_v_Lings): a cruising
+    // attack-move keeps cruising - re-issuing on a drifting goal
+    // resets acceleration every wake and the chase never closes.
+    // Same rule as the move door; auto-acquire keeps the shot either
+    // way. Stuck and standing hulls re-issue instead of coasting.
+    val movedRecently = ! unit.canMove || unit.pixel != unit.previousPixel(2)
+    lazy val distTiles = unit.pixelDistanceCenter(to) * Maff.inv32
+    lazy val onCourse = Math.abs(Maff.normalizePiToPi(unit.angleRadians - unit.pixel.radiansTo(to))) <= OrderContinue.headingConeRadians
+    val continuing = OrderContinue.attackMoveContinues(
+      alreadyAttackMovingThere,
+      movedRecently,
+      OrderContinue.holdsCourse(distTiles, onCourse),
+      unit.seeminglyStuck)
+    if ( ! continuing) {
       CommanderCore.issueOrder(unit, OrderIssuer.MoveAttackMove) {
         unit.bwapiUnit.attack(to.bwapi)
         Debugging.FlapLedger.note(unit.id, unit.unitClass.toString, Debugging.FlapLedger.AttackMoveKind, With.frame)

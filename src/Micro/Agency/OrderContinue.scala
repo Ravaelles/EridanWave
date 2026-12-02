@@ -39,4 +39,15 @@ object OrderContinue {
    */
   def continuesMove(orderIsMove: Boolean, movedRecently: Boolean, orderNearGoal: Boolean, holdsCourse: Boolean): Boolean =
     orderIsMove && movedRecently && (orderNearGoal || holdsCourse)
+
+  /**
+   * Attack-move continuity (pure flags for the suite, owner order,
+   * 5Drag_v_Lings): a cruising attack-move keeps cruising - same goal
+   * on the same heading while moving and unstuck never re-issues, or
+   * every re-issue resets acceleration and the chase never closes.
+   * Same rule as the move door; auto-acquire keeps the shot either
+   * way. Stuck and standing hulls re-issue like the move door does.
+   */
+  def attackMoveContinues(onGoal: Boolean, movedRecently: Boolean, holdsCourse: Boolean, stuck: Boolean): Boolean =
+    onGoal && movedRecently && holdsCourse && ! stuck
 }
