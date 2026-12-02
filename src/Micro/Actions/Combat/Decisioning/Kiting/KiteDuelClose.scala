@@ -21,22 +21,9 @@ object KiteDuelClose {
   private val earlyHoldLatch = new Utilities.Latch
 
   def duel(dragoon: DragoonDuel, zealot: ZealotDuel, zergRules: Boolean, pvpRules: Boolean, terranPure: Boolean, f: KiteSituation): Option[KiteVerdict] = {
-    // Vultures keep their own doctrine verbatim (owner order): the
-    // vulture branch below answers every vulture chase, so the early
-    // hold never claims one - same verdicts as yesterday, no
-    // behavioral drift on the fastest chaser in the game.
-    val closing = f.chaserClosingPxPerFrame > 0
-    if ( ! f.isVultureChaser && f.hasDesignatedChaser && earlyHoldLatch(
-      f.unitId,
-      fires = HoldToShoot.entersEarly(closing, f.chaserFacingUs, f.hasHittable) &&
-        HoldToShoot.shouldStand(
-          f.chaserGapPx,
-          HoldToShoot.effectiveRange(f.chaserRangePx, f.chaserClosingPxPerFrame, windupFrames = 0, f.brakingGlidePx),
-          f.cooldownLeft,
-          f.latencyFrames,
-          f.chaserClosingPxPerFrame,
-          HoldToShoot.holdMarginFrames),
-      releases = HoldToShoot.releasesEarly(f.hasHittable, closing, f.chaserFacingUs))) return Some(HoldShot)
+    if (earlyHoldVsVulture(f)) return Some(HoldShot)
+
+    if (earlyHoldVsChaser(f)) return Some(HoldShot)
 
     val cooling = ! dragoon.holdsForVolley(f.cooldownLeft)
     val coolingEarly = KiteEngine.pressesEarly(zergRules, cooling, f.meleeChase)
@@ -115,25 +102,73 @@ object KiteDuelClose {
       attackingMelee = f.attackingMelee)
   }
 
+  /**
+   * Early hold vs vultures (owner order): vultures keep their own
+   * doctrine verbatim - the early hold never claims one, and a vulture
+   * interlude clears the latched hold instead of bridging it into the
+   * next duel. Same verdicts as yesterday, no drift on the fastest
+   * chaser in the game.
+   */
+  private def earlyHoldVsVulture(f: KiteSituation): Boolean = {
+    if ( ! f.isVultureChaser) return false
+
+    earlyHoldLatch(f.unitId, fires = false, releases = true)
+
+    false
+  }
+
+  /**
+   * Early hold vs designated chaser (owner order, 1Drag_v_1Zeal): a
+   * committed chaser closing head-on meets a planted gun instead of a
+   * walk-in. Losing the chaser clears the hold outright - the next
+   * duel re-earns it instead of inheriting a stale plant.
+   */
+  private def earlyHoldVsChaser(f: KiteSituation): Boolean = {
+    if ( ! f.hasDesignatedChaser) {
+      earlyHoldLatch(f.unitId, fires = false, releases = true)
+
+      return false
+    }
+
+    if (f.isVultureChaser) return false
+
+    val closing = f.chaserClosingPxPerFrame > 0
+    earlyHoldLatch(
+      f.unitId,
+      fires = HoldToShoot.entersEarly(closing, f.chaserFacingUs, f.hasHittable) &&
+        HoldToShoot.shouldStand(
+          f.chaserGapPx,
+          HoldToShoot.effectiveRange(f.chaserRangePx, f.chaserClosingPxPerFrame, windupFrames = 0, f.brakingGlidePx),
+          f.cooldownLeft,
+          f.latencyFrames,
+          f.chaserClosingPxPerFrame,
+          HoldToShoot.holdMarginFrames),
+      releases = HoldToShoot.releasesEarly(f.hasHittable, closing, f.chaserFacingUs))
+  }
+
   private def holdingShot(f: KiteSituation, dragoon: DragoonDuel): Boolean = {
     if ( ! f.hasDesignatedChaser) return false
 
-    if (f.isVultureChaser) {
-      HoldToShoot.shouldStandVsVulture(
-        f.chaserGapPx,
-        f.ownRangeVsChaserPx,
-        f.cooldownLeft,
-        f.latencyFrames,
-        f.chaserClosingPxPerFrame,
-        f.chaserFacingUs)
-    } else {
-      HoldToShoot.shouldStand(
-        f.chaserGapPx,
-        HoldToShoot.effectiveRange(f.chaserRangePx, f.chaserClosingPxPerFrame, windupFrames = 0, f.brakingGlidePx),
-        f.cooldownLeft,
-        f.latencyFrames,
-        f.chaserClosingPxPerFrame,
-        HoldToShoot.holdMarginFrames)
-    }
+    if (f.isVultureChaser) vsVultureHold(f) else vsChaserHold(f, dragoon)
+  }
+
+  private def vsVultureHold(f: KiteSituation): Boolean = {
+    HoldToShoot.shouldStandVsVulture(
+      f.chaserGapPx,
+      f.ownRangeVsChaserPx,
+      f.cooldownLeft,
+      f.latencyFrames,
+      f.chaserClosingPxPerFrame,
+      f.chaserFacingUs)
+  }
+
+  private def vsChaserHold(f: KiteSituation, dragoon: DragoonDuel): Boolean = {
+    HoldToShoot.shouldStand(
+      f.chaserGapPx,
+      HoldToShoot.effectiveRange(f.chaserRangePx, f.chaserClosingPxPerFrame, windupFrames = 0, f.brakingGlidePx),
+      f.cooldownLeft,
+      f.latencyFrames,
+      f.chaserClosingPxPerFrame,
+      HoldToShoot.holdMarginFrames)
   }
 }

@@ -1933,4 +1933,85 @@ class KiteDecisionSuite extends AnyFunSuite {
       nearestMeleeTiles = Double.PositiveInfinity)
     assert(KiteDecision.decide(dragoon, zealot, chase) != HoldShot)
   }
+
+  test("a vulture interlude clears the early hold, never bridges it") {
+    // Owner order (stale-latch bug): the latch is evaluated every frame
+    // - a vulture interlude clears it instead of bridging the old hold
+    // into the next duel. Same hull throughout, no re-fire on return.
+    val latched = base.copy(
+      raceZerg = false,
+      raceTerran = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      totalHealth = 90,
+      hitPoints = 40,
+      shieldWound = 50,
+      shieldPoints = 30,
+      cooldownLeft = 10,
+      hasHittable = false,
+      hasVictim = true,
+      victimInRange = false,
+      meleeNearMargin = false,
+      hasMeleeNearby = false,
+      enemyInMargin = true,
+      meleeContactHold = false,
+      meleeChase = false,
+      gunsNear = false,
+      hydraClosing = false,
+      hasDesignatedChaser = true,
+      chaserGapPx = 300.0,
+      chaserRangePx = 0.0,
+      chaserClosingPxPerFrame = 4.0,
+      chaserFacingUs = true,
+      isVultureChaser = false,
+      ownRangeVsChaserPx = 128.0,
+      nearestMeleeTiles = Double.PositiveInfinity,
+      brakingGlidePx = 16.0,
+      latencyFrames = 2)
+    assert(KiteDecision.decide(dragoon, zealot, latched) == HoldShot)
+    val vulture = latched.copy(isVultureChaser = true, raceTerran = true)
+    assert(KiteDecision.decide(dragoon, zealot, vulture) != HoldShot)
+    val returned = latched.copy(chaserGapPx = 200.0, cooldownLeft = 60)
+    assert(KiteDecision.decide(dragoon, zealot, returned) != HoldShot)
+  }
+
+  test("losing the chaser clears the early hold") {
+    // Owner order: a dead or lost chaser releases the hold outright -
+    // the next duel re-earns it instead of inheriting a stale plant.
+    val latched = base.copy(
+      raceZerg = false,
+      raceTerran = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      totalHealth = 90,
+      hitPoints = 40,
+      shieldWound = 50,
+      shieldPoints = 30,
+      cooldownLeft = 10,
+      hasHittable = false,
+      hasVictim = true,
+      victimInRange = false,
+      meleeNearMargin = false,
+      hasMeleeNearby = false,
+      enemyInMargin = true,
+      meleeContactHold = false,
+      meleeChase = false,
+      gunsNear = false,
+      hydraClosing = false,
+      hasDesignatedChaser = true,
+      chaserGapPx = 300.0,
+      chaserRangePx = 0.0,
+      chaserClosingPxPerFrame = 4.0,
+      chaserFacingUs = true,
+      isVultureChaser = false,
+      ownRangeVsChaserPx = 128.0,
+      nearestMeleeTiles = Double.PositiveInfinity,
+      brakingGlidePx = 16.0,
+      latencyFrames = 2)
+    assert(KiteDecision.decide(dragoon, zealot, latched) == HoldShot)
+    val lost = latched.copy(hasDesignatedChaser = false, chaserClosingPxPerFrame = 0.0, chaserFacingUs = false)
+    assert(KiteDecision.decide(dragoon, zealot, lost) != HoldShot)
+    val returned = latched.copy(chaserGapPx = 200.0, cooldownLeft = 60)
+    assert(KiteDecision.decide(dragoon, zealot, returned) != HoldShot)
+  }
 }
