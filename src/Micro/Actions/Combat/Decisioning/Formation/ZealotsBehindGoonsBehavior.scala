@@ -10,19 +10,21 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 /**
  * Zealots behind goons (owner order: blades never trade into hydra
  * range alone): while no enemy melee presses any squad Dragoon, blades
- * hold two tiles behind the foremost Dragoon instead of dueling
- * hydras they cannot touch - unupgraded legs donate themselves to a
- * kiting gunline, and the line needs its flank, not a solo duel.
- * Same approach as AdjustLine (one verdict reads the gaps, one leg
- * walks back to anchor-minus-tolerance), only the anchor differs:
- * the foremost Dragoon, not the pack average. Exceptions (own gate
- * below, same order): blades that ARE the army and local overmatch
- * fight; attacking blades keep their duel like on the leash.
- * Slotless dress exception (rule 9): the hold point is pack-relative
- * (anchor-minus-tolerance off the foremost Dragoon), never a free map
- * point; formation slots stay untouched. Hold inside the 2.0 edge,
- * step back outside it - the edge is sharp until a game shows a
- * hold/step flap.
+ * pulse with the line instead of parking behind it - ahead of the
+ * dragoon average they fall back to it, the rest advance on the foe.
+ * Unupgraded legs still never duel hydras they cannot touch alone:
+ * the duel owns engaged hulls, the press owns the brawl, and the
+ * exceptions below own the rest. Same approach as AdjustLine (one
+ * verdict reads the gaps, one leg walks back to
+ * anchor-minus-tolerance), only the anchor differs: the foremost
+ * Dragoon, not the pack average. Exceptions (own gate below, same
+ * order): blades that ARE the army and local overmatch fight;
+ * attacking blades keep their duel like on the leash.
+ * Slotless dress exception (rule 9): the fall-back point is
+ * pack-relative (anchor-minus-tolerance off the foremost Dragoon),
+ * never a free map point; formation slots stay untouched. The advance
+ * owns the fall-through like the hold did: an attackMove at the foe,
+ * never a parked Hold behind the line.
  */
 object ZealotsBehindGoonsBehavior extends Micro.Actions.BehaviorContract {
 
@@ -99,17 +101,27 @@ object ZealotsBehindGoonsBehavior extends Micro.Actions.BehaviorContract {
       t.likelyStillThere && t.unitClass.isWarrior))(unit.pixelDistanceEdge(_)).getOrElse(return false)
     val anchor = anchorDragoon(dragoons).getOrElse(return false)
     val ownTiles = unit.pixelDistanceEdge(foe) * Maff.inv32
-    if ( ! AdjustLine.shouldYield(ownTiles, anchor._2, ZealotsBehindGoons.behindTiles)) {
+    // Engaged blades keep their duel: the hold binds the approach,
+    // never the fight in progress (mirrors the leash gate).
+    if (unit.matchups.targetsInRange.nonEmpty) return false
+    // Pulsing line (owner order, ZDLH stand-back): with no ling press
+    // on the guns the line divides by position - a blade ahead of the
+    // dragoon average falls back to it, the rest advance on the foe
+    // instead of parking on Hold behind it. No standing behind while
+    // the pack has nobody to hide from: go forward and fall back,
+    // never pose.
+    val avgGap = dragoons.map(_.pixelDistanceEdge(foe) * Maff.inv32).sum / dragoons.size
+    if (ownTiles < avgGap) {
+      val stepped = unit.pixel.project(foe.pixel, -AdjustLine.fallbackTiles(ownTiles, anchor._2, ZealotsBehindGoons.behindTiles) * 32.0).walkablePixel
       unit.agent.act("ZealotsBehindGoons")
-      Commander.hold(unit)
+      unit.agent.forceTo(stepped)
+      Commander.move(unit)
 
       return true
     }
 
-    val stepped = unit.pixel.project(foe.pixel, -AdjustLine.fallbackTiles(ownTiles, anchor._2, ZealotsBehindGoons.behindTiles) * 32.0).walkablePixel
-    unit.agent.act("ZealotsBehindGoons")
-    unit.agent.forceTo(stepped)
-    Commander.move(unit)
+    unit.agent.act("ZealotsAdvance")
+    Commander.attackMove(unit, foe.pixel)
 
     true
   }

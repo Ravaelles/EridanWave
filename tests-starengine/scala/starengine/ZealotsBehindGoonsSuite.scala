@@ -28,6 +28,7 @@ class ZealotsBehindGoonsSuite extends AnyFunSuite with StarEngineSuite {
     var duels = 0
     var holds = 0
     var backs = 0
+    var advances = 0
 
     private def duelFor(me: Body, live: Seq[Body]): Directive = {
       duels += 1
@@ -56,17 +57,20 @@ class ZealotsBehindGoonsSuite extends AnyFunSuite with StarEngineSuite {
         .flatMap(d => live.sortBy(d.dist).headOption.map(f => d.dist(f) / 32.0))
         .reduceOption(_ min _).getOrElse(return Hold)
       val own = me.dist(foe) / 32.0
-      if ( ! AdjustLine.shouldYield(own, anchor, ZealotsBehindGoons.behindTiles)) {
-        holds += 1
-
-        Hold
-      } else {
+      // Pulsing line (owner order): ahead of the dragoon average the
+      // blade falls back, the rest advance on the foe instead of
+      // parking - mirrors production one for one.
+      val avgGap = dragoons.filter(_.alive).map(d => live.sortBy(d.dist).headOption.map(f => d.dist(f) / 32.0).getOrElse(Double.PositiveInfinity))
+      if (avgGap.nonEmpty && own < avgGap.sum / avgGap.size) {
         backs += 1
         val step = AdjustLine.fallbackTiles(own, anchor, ZealotsBehindGoons.behindTiles) * 32.0
         val dx = me.x - foe.x
         val dy = me.y - foe.y
         val d = math.sqrt(dx * dx + dy * dy)
         if (d > 0) MoveTo(me.x + dx / d * step, me.y + dy / d * step) else Hold
+      } else {
+        advances += 1
+        MoveTo(foe.x, foe.y)
       }
     }
   }
@@ -93,16 +97,17 @@ class ZealotsBehindGoonsSuite extends AnyFunSuite with StarEngineSuite {
   private def hydras(n: Int, y: Double): Seq[Body] =
     (0 until n).map(i => new Body(Zerg.Hydralisk, 560.0 + i * 30.0, y, Zerg.Hydralisk.maxTotalHealth))
 
-  test("blades hold behind the guns instead of dueling hydras") {
+  test("blades pulse with the guns instead of parking behind them") {
     // Two blades, three guns, six hydras pressing: minority blades
-    // with even odds hold the line - one ahead, one behind. A chase
-    // that catches up still trades (leash parity): the doctrine owns
-    // the duel, so holding must dominate dueling, not forbid it.
+    // with even odds pulse with the line - one ahead falls back, one
+    // behind advances. A chase that catches up still trades (leash
+    // parity): the doctrine owns the duel, so pulsing must dominate
+    // dueling, not forbid it.
     val pilot = grind(zealotsAt(820.0, 920.0), dragoons(3, 900.0), hydras(6, 100.0), 100)
-    println(s"DIAG hold duels=${pilot.duels} holds=${pilot.holds} backs=${pilot.backs}")
+    println(s"DIAG pulse duels=${pilot.duels} backs=${pilot.backs} advances=${pilot.advances}")
     assert(pilot.backs > 0, "the ahead blade never walked back to the line")
-    assert(pilot.holds > 0, "the behind blade never held its ground")
-    assert(pilot.duels < pilot.backs, "dueling outpaced holding - the line does not own the frame")
+    assert(pilot.advances > 0, "the behind blade never advanced instead of parking")
+    assert(pilot.duels < pilot.backs + pilot.advances, "dueling outpaced pulsing - the line does not own the frame")
   }
 
   test("blades that are the army fight instead of holding") {

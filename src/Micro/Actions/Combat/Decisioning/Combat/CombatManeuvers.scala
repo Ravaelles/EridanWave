@@ -200,7 +200,15 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
       // Acted and moved inside: the pack recenters instead of charging.
     } else {
       unit.agent.act("Approach")
-      Commander.attack(unit)
+      // Close never ends orderless (owner order, ZDLH stand-off):
+      // attacking with no designated victim issues nothing, so the
+      // hull would stand on a stale order out of range instead of
+      // fighting - walk the nearest threat down instead, or march
+      // when nothing threatens.
+      val victim = unit.agent.toAttack.orElse(Maff.minBy(unit.matchups.threats.view.filter(_.likelyStillThere))(
+        unit.pixelDistanceEdge(_)))
+      victim.foreach(t => Commander.attack(unit, t))
+      if (victim.isEmpty) moveToSlot()
     }
   }
 
