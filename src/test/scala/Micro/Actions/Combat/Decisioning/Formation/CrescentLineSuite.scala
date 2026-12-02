@@ -38,6 +38,14 @@ class CrescentLineSuite extends AnyFunSuite {
     }
   }
 
+  test("the gap reads to the anchor, never the pack spread") {
+    // Owner order (closing-rank bug): mates two tiles apart twenty
+    // tiles from the anchor read a twenty gap, not a one - the arc
+    // walks down at the enemy instead of pinning to the floor.
+    val mates = Seq((0.0, 0.0), (64.0, 0.0))
+    assert(CrescentLine.packGapToAnchor(mates, anchor = (640.0, 0.0)) == 19.0)
+  }
+
   test("neighbors step one spacing of arc, symmetric around the bearing") {
     val slots = CrescentLine.slots(anchor = (0.0, 0.0), facing = (320.0, 0.0), count = 5)
     val gaps = slots.sliding(2).map { case Seq(a, b) => math.hypot(a._1 - b._1, a._2 - b._2) / 32.0 }.toSeq

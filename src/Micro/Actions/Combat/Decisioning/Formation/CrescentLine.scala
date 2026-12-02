@@ -46,6 +46,17 @@ object CrescentLine {
   val rankFloorTiles: Double = 2.0
 
   /**
+   * Pack gap to the anchor (pure pixels for the suite): the average
+   * mate distance to the enemy anchor, never the pack spread - the
+   * arc walks down at the enemy instead of pinning to the floor.
+   */
+  def packGapToAnchor(mates: Seq[(Double, Double)], anchor: (Double, Double)): Double = {
+    if (mates.isEmpty) return 0.0
+
+    mates.map { case (x, y) => math.hypot(x - anchor._1, y - anchor._2) / 32.0 }.sum / mates.size
+  }
+
+  /**
    * Closing rank radius (pure tiles for the suite): the arc radius for
    * this frame - the ordered twelve and a half while far, then a tile
    * inside the pack gap, floored at the duel ring. A dressed line with

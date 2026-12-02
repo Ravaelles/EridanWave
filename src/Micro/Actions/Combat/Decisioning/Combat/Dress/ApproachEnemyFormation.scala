@@ -343,8 +343,8 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
     // Closing rank (owner order, Zeal_v_Lings): the arc walks down at
     // the enemy while out of contact instead of posing at twelve and
     // a half - slots are a direction, never a destination.
-    val gaps = mates.map(m => m.pixelDistanceCenter(centroid) * Maff.inv32)
-    val avg = gaps.sum / gaps.size
+    val gaps = mates.map(m => (m.pixel.x.toDouble, m.pixel.y.toDouble))
+    val avg = CrescentLine.packGapToAnchor(gaps, anchorPx)
     // Race split (owner order): the same crescent dresses outside
     // siege shells against sieged tanks, twelve and a half elsewhere.
     val sieged = unit.matchups.threats.exists(t =>
