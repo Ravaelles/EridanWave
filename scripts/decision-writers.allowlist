@@ -24,6 +24,7 @@ src/Micro/Actions/Combat/Decisioning/Combat/Behaviors/ZealotLeashBehavior.scala 
 src/Micro/Actions/Combat/Decisioning/Combat/CombatEngagement.scala :: .forceTo(goal)
 src/Micro/Actions/Combat/Decisioning/Combat/CombatEngagement.scala :: .forceTo(home)
 src/Micro/Actions/Combat/Decisioning/Combat/CombatEngagement.scala :: .forceTo(home)
+src/Micro/Actions/Combat/Decisioning/Combat/CombatManeuvers.scala :: .attack(unit, t)
 src/Micro/Actions/Combat/Decisioning/Combat/CombatManeuvers.scala :: .decision.set(unit.pixel.project(chaseGoal, combat.idealDistanceForward + extraChaseDistance))
 src/Micro/Actions/Combat/Decisioning/Combat/CombatManeuvers.scala :: .forceTo(centroid)
 src/Micro/Actions/Combat/Decisioning/Combat/CombatManeuvers.scala :: .forceTo(forceGoal)
