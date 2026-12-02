@@ -77,6 +77,19 @@ object KiteEngine {
   def pressesLings(profile: DragoonDuel, pvzDuel: Boolean, cooldownLeft: Int, lingClose33: Boolean): Boolean =
     pvzDuel && cooldownLeft >= profile.lingPressCooldownFrames && lingClose33
 
+  /** Confirmed press, in tiles: no kite without an enemy this close. */
+  val confirmedPressTiles: Double = 3.5
+
+  /**
+   * Confirmed press (pure flags for the suite, owner order): kiting
+   * needs an enemy inside three and a half tiles that can attack us
+   * with the bonus - yielding ground to unthreatening proximity
+   * donates it for free. Gates every kite verdict below, absolutes
+   * included.
+   */
+  def confirmsPress(nearestEnemyTiles: Double, enemyCanAttackWithBonus: Boolean): Boolean =
+    nearestEnemyTiles <= confirmedPressTiles && enemyCanAttackWithBonus
+
   /** Wounded duel (owner order, Drag_v_LingsUpg): a PvZ dragoon down to
    * sixty hit points kites a melee press inside 3.7 tiles until the gun
    * is loaded - standing nearly dead donates the hull, and a loaded gun

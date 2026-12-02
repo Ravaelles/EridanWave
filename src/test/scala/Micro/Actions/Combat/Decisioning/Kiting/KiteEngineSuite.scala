@@ -678,4 +678,16 @@ class KiteEngineSuite extends AnyFunSuite {
     // No duel, no bar.
     assert( ! KiteEngine.kitesOneTouch(false, 17, 0, 3.5))
   }
+
+  test("kiting needs a confirmed press inside three and a half tiles") {
+    // Owner order: no kite without an enemy this close that can attack
+    // us with the bonus - yielding ground to unthreatening proximity
+    // donates it for free.
+    assert(KiteEngine.confirmedPressTiles == 3.5)
+    assert(KiteEngine.confirmsPress(nearestEnemyTiles = 3.5, enemyCanAttackWithBonus = true))
+    assert(KiteEngine.confirmsPress(nearestEnemyTiles = 0.0, enemyCanAttackWithBonus = true))
+    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = 3.6, enemyCanAttackWithBonus = true))
+    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = 2.0, enemyCanAttackWithBonus = false))
+    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = Double.PositiveInfinity, enemyCanAttackWithBonus = true))
+  }
 }

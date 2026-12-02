@@ -36,6 +36,8 @@ final case class KiteSituation(
   lingClose33: Boolean = false,
   meleeClose34: Boolean = false,
   meleeClose37: Boolean = false,
+  nearestEnemyTiles: Double,
+  enemyCanAttackWithBonus: Boolean,
   clearWithin2Tiles: Boolean,
   nothingReachesWithBonus: Boolean,
   victimInRange: Boolean,
@@ -353,6 +355,13 @@ object KiteSituation {
     val contact = readContact(unit, matchupThreats, dragoon, profile)
     val victim = readVictim(unit, target)
     val health = readHealth(unit, dragoon)
+    // Confirmed press (owner order): the nearest live enemy by edge,
+    // and whether any of them answers us with the bonus - unthreatening
+    // proximity never owns a kite frame.
+    val liveEnemies = unit.matchups.enemies.view.filter(e => e.alive && e.likelyStillThere)
+    val nearestEnemyTiles = Maff.minBy(liveEnemies)(unit.pixelDistanceEdge(_))
+      .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    val enemyCanAttackWithBonus = liveEnemies.exists(_.canAttackWithBonus(KiteEngine.confirmedPressTiles, unit))
 
     KiteSituation(
       isDragoon = Protoss.Dragoon(unit),
@@ -378,6 +387,8 @@ object KiteSituation {
       lingClose33 = contact.lingClose33,
       meleeClose34 = contact.meleeClose34,
       meleeClose37 = contact.meleeClose37,
+      nearestEnemyTiles = nearestEnemyTiles,
+      enemyCanAttackWithBonus = enemyCanAttackWithBonus,
       clearWithin2Tiles = contact.clearWithin2Tiles,
       nothingReachesWithBonus = contact.nothingReachesWithBonus,
       victimInRange = victim.victimInRange,

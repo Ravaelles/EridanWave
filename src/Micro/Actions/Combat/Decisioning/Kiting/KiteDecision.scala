@@ -41,11 +41,19 @@ object KiteDecision {
    */
   def decide(dragoon: DragoonDuel, zealot: ZealotDuel, f: KiteSituation): KiteVerdict = {
     val scope = DuelScope.read(f.raceZerg, f.raceTerran, f.foeZergUnits, f.foeProtossDuelists)
+    // Confirmed press (owner order): yielding ground needs an enemy
+    // inside three and a half tiles that can attack us with the bonus -
+    // yielding to unthreatening proximity donates it for free. Holds
+    // plant their volleys regardless; only the yield is gated.
     KiteCooldownBars.bar(dragoon, scope.zergRules, scope.pvpRules, f)
       .orElse(KiteEntryGates.gate(dragoon, scope.zergRules, scope.pvpRules, scope.terranPure, f))
       .orElse(KiteAbsolutes.flee(dragoon, f))
       .orElse(KitePosture.hold(dragoon, scope.zergRules, scope.pvpRules, scope.terranPure, f))
       .orElse(KiteDuelClose.duel(dragoon, zealot, scope.zergRules, scope.pvpRules, scope.terranPure, f))
+      .map {
+        case k @ Kite(_) if ! KiteEngine.confirmsPress(f.nearestEnemyTiles, f.enemyCanAttackWithBonus) => StandDown
+        case other => other
+      }
       .getOrElse(StandDown)
   }
 }
