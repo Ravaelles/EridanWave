@@ -73,6 +73,21 @@ object ZealotLeashBehavior extends Micro.Actions.BehaviorContract {
       e.alive && e.likelyStillThere && e.unitClass.isCombatBuilding && e.unitClass.attacksGround))(
       _.pixelDistanceEdge(unit)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     if (ZealotLeash.staticVetoed(nearCombatBuildingTiles)) return false
+    // Walk-down (owner order, ZDZD grind): a blade with nothing hittable
+    // itself but a foe inside some dragoon's range walks that foe down
+    // instead of leashing home or holding the slot - the pack's guns
+    // already reach it, so standing donates the volley window while the
+    // leash below would march it away from the fight.
+    val walkdown = Maff.minBy(unit.matchups.enemies.view.filter(e =>
+      e.alive && e.visible && unit.canAttack(e) && With.units.ours.exists(o =>
+        o.alive && Protoss.Dragoon(o) && e.pixelDistanceEdge(o) <= o.pixelRangeAgainst(e))))(
+      unit.pixelDistanceCenter)
+    if (walkdown.nonEmpty) {
+      unit.agent.act("ZealotWalkdown")
+      Commander.attackMove(unit, walkdown.get.pixel)
+
+      return true
+    }
     // Minority blades screen their guns: below three quarters of the
     // pack the leash pulls them back to their Dragoon instead of
     // roaming, and holds them there. Mustered Terran guns glue them
@@ -82,7 +97,8 @@ object ZealotLeashBehavior extends Micro.Actions.BehaviorContract {
     val blades = unit.squad.map(_.units.count(o => o.alive && Protoss.Zealot(o))).getOrElse(1)
     val dragoons = With.units.ours.count(u => u.alive && Protoss.Dragoon(u))
     val vsTerran = Lifecycle.Enemy.terran() && ! Lifecycle.Enemy.protoss() && ! Lifecycle.Enemy.zerg()
-    val leash = ZealotLeash.leashFor(blades.toDouble / math.max(1, warriors), dragoons, vsTerran)
+    val vsProtoss = Lifecycle.Enemy.protoss() && ! Lifecycle.Enemy.terran() && ! Lifecycle.Enemy.zerg()
+    val leash = ZealotLeash.leashFor(blades.toDouble / math.max(1, warriors), dragoons, vsTerran, vsProtoss)
     if (zealotLeash(
       unit.id,
       fires = ZealotLeash.shouldRejoin(distTiles, leash),

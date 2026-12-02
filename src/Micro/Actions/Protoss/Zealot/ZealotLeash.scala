@@ -37,6 +37,12 @@ object ZealotLeash {
     * Terran guns donates itself alone. */
   val escortLeashTiles: Double = 0.5
 
+  /** Mirror glue, in tiles: Protoss blades never operate past this
+    * from their Dragoon - the pack fights and retreats as one, and a
+    * blade standing in Close while the pack's guns chew its target
+    * donates the volley window (ZDZD grind, watched game). */
+  val pvpLeashTiles: Double = 1.0
+
   /** Combat-building veto, in tiles: rejoining across static guns
     * donates the blade - a Sunken or Cannon inside this band owns the
     * leash's frame, so the duel (or the hold) keeps it instead.
@@ -55,11 +61,13 @@ object ZealotLeash {
 
   /**
    * Leash for this pack shape: the escort leash while Terran guns are
-   * mustered, the tight one while blades are a minority, the open one
-   * otherwise. Pure numbers for the suite.
+   * mustered, the mirror glue in Protoss mirrors, the tight one while
+   * blades are a minority, the open one otherwise. Pure numbers for
+   * the suite.
    */
-  def leashFor(bladeShare: Double, dragoons: Int = 0, vsTerran: Boolean = false): Double =
+  def leashFor(bladeShare: Double, dragoons: Int = 0, vsTerran: Boolean = false, vsProtoss: Boolean = false): Double =
     if (vsTerran && dragoons >= escortDragoons) escortLeashTiles
+    else if (vsProtoss) pvpLeashTiles
     else if (bladeShare < tightShareMax) tightLeashTiles
     else leashTiles
 

@@ -43,6 +43,22 @@ class ZealotLeashSuite extends AnyFunSuite {
     assert(ZealotLeash.shouldRejoin(0.6, ZealotLeash.escortLeashTiles))
   }
 
+  test("mirrors glue the blades to their dragoon inside a tile") {
+    // Owner order (ZDZD grind, watched game): zealots stand in Close
+    // while blades chew them because the leash only owns the walk home -
+    // in PvP they glue to the nearest dragoon inside 1.0 tiles and walk
+    // down whatever the pack's guns already reach instead. Same band
+    // shape as the escort: fired past the line, the release sits where
+    // only touching hulls stand down.
+    assert(ZealotLeash.pvpLeashTiles == 1.0)
+    assert(ZealotLeash.leashFor(1.0, dragoons = 2, vsProtoss = true) == 1.0)
+    assert(ZealotLeash.leashFor(0.0, dragoons = 9, vsProtoss = true) == 1.0)
+    assert(ZealotLeash.leashFor(1.0, dragoons = 1, vsProtoss = true) == 1.0)
+    assert(ZealotLeash.releaseFor(ZealotLeash.pvpLeashTiles) == 0.0)
+    assert(ZealotLeash.shouldRejoin(1.1, ZealotLeash.pvpLeashTiles))
+    assert( ! ZealotLeash.shouldRejoin(1.0, ZealotLeash.pvpLeashTiles))
+  }
+
   test("combat buildings inside eight tiles veto the leash") {
     // Walking zealots back to their dragoons through static guns
     // donates them - a Sunken or Cannon inside this band owns the
