@@ -117,6 +117,15 @@ object FocusFire {
   def enoughShooters(shooterCount: Int): Boolean =
     shooterCount >= minShooters
 
+  /** Lone-survivor focus (pure flags for the suite, owner order,
+    * 1Drag_v_4Zeal): a lone shooter designates on UMS - the doctrine
+    * calls the lone survivor the purest focus case, but the pair
+    * quorum gates it out and the duel ladder flip-flops instead of
+    * finishing. Ladder keeps the pair.
+    */
+  def loneSurvivorDesignates(shooterCount: Int, umsMode: Boolean): Boolean =
+    shooterCount == 1 && umsMode
+
   /** Fewer reachable targets than this and the line spreads: two enemies
     * left still share one pick (weakest first), a single enemy is every
     * hull's pick by construction. */
@@ -200,7 +209,7 @@ object FocusFire {
     if ( ! FocusMemory.packFighting(squad)) { Probe.note("FocusGate", attacker.id, "no-pack-fight"); return None }
 
     val shooters = squad.attackers.filter(s => s.unitClass.canAttack && ! s.unitClass.melee)
-    if ( ! enoughShooters(shooters.size)) { Probe.note("FocusGate", attacker.id, "few-shooters"); return None }
+    if ( ! enoughShooters(shooters.size) && ! loneSurvivorDesignates(shooters.size, Lifecycle.With.umsMode)) { Probe.note("FocusGate", attacker.id, "few-shooters"); return None }
 
     // Scope gate (owner order): the squad designates inside 15 tiles
     // of its centroid, never by any single hull's reach - a victim out

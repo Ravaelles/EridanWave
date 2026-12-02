@@ -43,6 +43,17 @@ class FocusFireSuite extends AnyFunSuite {
     assert(FocusFire.enoughShooters(14))
   }
 
+  test("a lone survivor designates on UMS, mills on ladder") {
+    // Owner order (1Drag_v_4Zeal): the file's own doctrine calls the
+    // lone survivor the purest focus case, but the pair quorum gates
+    // it out - the duel ladder flip-flops instead of finishing.
+    // Ladder keeps the pair: unwatched singletons there mill.
+    assert(FocusFire.loneSurvivorDesignates(shooterCount = 1, umsMode = true))
+    assert( ! FocusFire.loneSurvivorDesignates(shooterCount = 1, umsMode = false))
+    assert( ! FocusFire.loneSurvivorDesignates(shooterCount = 0, umsMode = true))
+    assert( ! FocusFire.loneSurvivorDesignates(shooterCount = 2, umsMode = true))
+  }
+
   test("two targets left still share one pick, one is trivially shared") {
     assert( ! FocusFire.enoughTargets(1))
     assert(FocusFire.enoughTargets(2))
