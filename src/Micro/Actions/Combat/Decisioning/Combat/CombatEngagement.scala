@@ -876,8 +876,10 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
         framesSinceAttack = With.framesSince(unit.lastFrameStartingAttack),
         periodFrames = unit.cooldownMaxAirGround,
         latencyFrames = With.latency.latencyFrames)
-      // Hits-taken ledger, same frame: every hp drop counts as a landed
-      // hit, no matter the guns. The kite answers for it at game end.
+      // Hits-taken ledger, every frame (owner order): every hp drop
+      // counts as a landed hit, no matter the guns - slept frames take
+      // hits too, and the old ready-gate read 3 against Times hit 141.
+      // The kite answers for it at game end.
       if (unit.unitClass.isWarrior) HitsTaken.bump(unit.id, unit.unitClass.toString, unit.totalHealth)
     } else {
       // Unready on entry: no bids were posted (the seam drops slept
@@ -889,6 +891,9 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
       // probed: one integer per frame, read once at game end. Unclaimed
       // sleep is rhythm, never starvation.
       DuelStarvation.bump(unit.id, unit.unitClass.toString, claimed)
+      // Hits land on slept frames too - the ready-gate above never sees
+      // them, so the ledger starves while Times hit climbs.
+      if (unit.unitClass.isWarrior) HitsTaken.bump(unit.id, unit.unitClass.toString, unit.totalHealth)
     }
     unit.unready
   }
