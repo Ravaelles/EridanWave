@@ -24,6 +24,27 @@ object CrescentLine {
   /** Neighbor step, in tiles: a dragoon footprint plus a lane. */
   val spacingTiles: Double = 1.5
 
+  /** Closing margin, in tiles: the rank walks this inside the pack gap,
+    * so slots are always a direction, never a destination. */
+  val closeMarginTiles: Double = 1.0
+
+  /** Duel ring floor, in tiles: the rank never enters the duel's
+    * contact ring - inside two tiles the duel owns every frame. */
+  val rankFloorTiles: Double = 2.0
+
+  /**
+   * Closing rank radius (pure tiles for the suite): the arc radius for
+   * this frame - the ordered twelve and a half while far, then a tile
+   * inside the pack gap, floored at the duel ring. A dressed line with
+   * no contact walks down at the enemy instead of posing.
+   */
+  def closingRadius(
+    avgGapTiles: Double,
+    radiusTiles: Double = radiusTiles,
+    closeMarginTiles: Double = closeMarginTiles,
+    floorTiles: Double = rankFloorTiles): Double =
+    math.min(radiusTiles, math.max(avgGapTiles - closeMarginTiles, floorTiles))
+
   /**
    * Crescent slots (pure pixels for the suite): count points on the
    * circle of radiusTiles around the anchor, centered on the

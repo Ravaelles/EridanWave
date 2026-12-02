@@ -10,6 +10,18 @@ class CrescentLineSuite extends AnyFunSuite {
     assert(CrescentLine.outerTiles == 15.0)
   }
 
+  test("the rank closes while out of contact, never parks at twelve") {
+    // Owner order (Zeal_v_Lings): a dressed line with no contact walks
+    // its arc down at the enemy instead of posing at twelve and a half
+    // - slots are a direction, never a destination. A tile inside the
+    // pack gap, floored at the duel's two-tile ring.
+    assert(CrescentLine.closingRadius(avgGapTiles = 20.0) == 12.5)
+    assert(CrescentLine.closingRadius(avgGapTiles = 12.5) == 11.5)
+    assert(CrescentLine.closingRadius(avgGapTiles = 7.0) == 6.0)
+    assert(CrescentLine.closingRadius(avgGapTiles = 2.5) == 2.0)
+    assert(CrescentLine.closingRadius(avgGapTiles = 1.0) == 2.0)
+  }
+
   test("five slots share one circle around the anchor") {
     val slots = CrescentLine.slots(anchor = (0.0, 0.0), facing = (320.0, 0.0), count = 5)
     assert(slots.size == 5)
