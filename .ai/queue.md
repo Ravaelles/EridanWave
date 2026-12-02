@@ -185,6 +185,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - NOC 2026-12-02/03 (wlasciciel spi, tryb autonomiczny): Wounded 3.6+reachability+subtel-12 FINAL (sondy: weto dziala, sterowanie czyste, coin-flip ~55% - parkowane); LingsUpg 5-1 na biezacym drzewie (mill ustapil); ZDZD 2-11 ZDIAGNOZOWANE (wyznaczony OOR + kitowanie = brak salw; 2 fixy wycofane jako niekonwertujace; prawdziwy fix wymaga dispatch/hint albo Target-ladder - czeka na wlasciciela); 1v1 2-1 variance; ZDLH win; DvZ 5-0-1. Smoke finalny: 15Drag L, Wounded W, 1v1 L, ZDZD L, ZDLH W (LingsUpg pomijane przez skrypt 2x z rzedu - quirk infra do sprawdzenia). Najslabsza: ZDZD. Drzewo czyste, zero sond TEMP, baza 1689 + StarEngine 1938 green, jar w slocie.
 
+- Zealot walk-down + PvP glue 1.0 2026-12-03 (wlasciciel: zealoty stoja w Close; leash nie puszcza): walk-down (wrog w zasiegu KTÓREGOKOLWIEK draguna => attackMove, przed smycza, za vetami) + pvpLeashTiles=1.0/release 0.0 (ksztalt escortu). Kernel red-first (compile-fail). Baza 1690 + StarEngine 1939 green, jar w slocie. A/B ZDZD x3 + DvZ x3 w tle (kryterium: ZealotWalkdown w aktach, zgony zealotow w dol, W-L w gore, zero donacji solo).
+
 ## Needs a live game (code green, jar includes it)
 
 - Wall-in doctrine (`details/wall-in.md`).
