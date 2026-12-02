@@ -24,7 +24,16 @@ object DuelStarvation extends PerGame {
     classById.clear()
   }
 
-  def bump(unitId: Int, unitClass: String): Unit = {
+  /**
+   * One voted-but-slept frame (owner order): the dispatch claimed the
+   * duel and the legs never ran - a sleeping march or a legacy brain
+   * issuing ahead of the technique. Unclaimed sleep is rhythm, never
+   * starvation - the old unconditional bump measured the sleep cadence
+   * (15Drag: 200f+ per hull) instead of the voted hole.
+   */
+  def bump(unitId: Int, unitClass: String, claimed: Boolean = true): Unit = {
+    if ( ! claimed) return
+
     starvedFrames(unitId) = starvedFrames.getOrElse(unitId, 0) + 1
     classById(unitId) = unitClass
   }
