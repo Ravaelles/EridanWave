@@ -24,6 +24,29 @@ object AdjustLine {
    */
   val anchorTiles: Double = 20.0
 
+  /** Vanguard band (owner order, 15Drag_v_16Drag): hulls inside
+    * average-plus-this fall back instead of posing ahead of it. */
+  val vanguardBandTiles: Double = 0.2
+
+  /** Vanguard back step, in tiles: a fixed fall back to the line. */
+  val vanguardBackTiles: Double = 0.5
+
+  /** Vanguard forward nudge, in tiles: a hull walking up to the line
+    * overshoots its excess by this, so the line breathes instead of
+    * sticking a tile out. */
+  val vanguardForwardTiles: Double = 0.1
+
+  /**
+   * Vanguard step (pure tiles for the suite, owner order,
+   * 15Drag_v_16Drag): the line forms a crescent around the enemy
+   * centroid, never a blob around the nearest foe - hulls closer than
+   * average-plus-band fall back half a tile, the rest walk forward
+   * their excess plus a tenth.
+   */
+  def vanguardStep(ownTiles: Double, avgTiles: Double): Double =
+    if (ownTiles < avgTiles + vanguardBandTiles) -vanguardBackTiles
+    else (ownTiles - avgTiles) + vanguardForwardTiles
+
   /**
    * In anchor reach (pure tiles for the suite): the tracked gap that
    * still binds the hull. Past twenty tiles the leg stands down.

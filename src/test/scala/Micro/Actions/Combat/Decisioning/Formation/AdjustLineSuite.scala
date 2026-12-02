@@ -63,4 +63,18 @@ class AdjustLineSuite extends AnyFunSuite {
     assert(AdjustLine.shouldYield(ownTiles = 4.5, avgTiles = 7.0, toleranceTiles = 3.0) == false)
     assert(AdjustLine.fallbackTiles(ownTiles = 4.0, avgTiles = 7.0, toleranceTiles = 1.0) == 2.0)
   }
+
+  test("the vanguard step forms a crescent, never a blob") {
+    // Owner order (15Drag_v_16Drag): hulls closer than
+    // average-plus-two-tenths fall back half a tile, the rest walk
+    // forward their excess plus a tenth - the line averages out
+    // instead of posing ahead or milling behind.
+    assert(AdjustLine.vanguardBandTiles == 0.2)
+    assert(AdjustLine.vanguardBackTiles == 0.5)
+    assert(AdjustLine.vanguardForwardTiles == 0.1)
+    assert(AdjustLine.vanguardStep(ownTiles = 4.9, avgTiles = 5.0) == -0.5)
+    assert(AdjustLine.vanguardStep(ownTiles = 5.0, avgTiles = 5.0) == -0.5)
+    assert(AdjustLine.vanguardStep(ownTiles = 5.5, avgTiles = 5.0) == 0.6)
+    assert(AdjustLine.vanguardStep(ownTiles = 6.0, avgTiles = 5.0) == 1.1)
+  }
 }

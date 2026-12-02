@@ -3,6 +3,9 @@ import Micro.Actions.Combat.Decisioning.Combat.Combat
 
 import Lifecycle.With
 import Mathematics.Maff
+import Mathematics.Points.Pixel
+import Micro.Actions.Combat.Decisioning.Combat.Combat
+import Micro.Actions.Combat.Decisioning.Combat.Shared.VolleyDiscipline
 import Micro.Actions.Combat.Decisioning.Formation.AdjustLine
 import Micro.Actions.Combat.Decisioning.Formation.OverwhelminglyStronger
 import Micro.Actions.Combat.Decisioning.Kiting.KiteProfiles
@@ -138,19 +141,42 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
   }
 
   /**
+   * Foe centroid (thin game seam over one unit): the middle of every
+   * tracked enemy warrior inside the anchor band - the line dresses a
+   * crescent around the pack, never a blob around the nearest foe.
+   * Empty past the anchor: the march owns those frames, never a walk
+   * at ghosts.
+   */
+  private def foeCentroid(unit: FriendlyUnitInfo): Option[Pixel] = {
+    val foes = unit.matchups.threats.view.filter(t =>
+      t.likelyStillThere && t.unitClass.isWarrior &&
+      unit.pixelDistanceEdge(t) <= AdjustLine.anchorTiles * 32.0).map(_.pixel).toSeq
+    if (foes.isEmpty) None else Some(Maff.centroid(foes))
+  }
+
+  /**
    * Vanguard verdict (one shared read for the fallback leg and the
    * attack leash): Pending drill, a tracked foe inside the twenty-tile
    * anchor, and this hull ahead of its squad average past tolerance -
    * unless the hull outranges its foe and outguns the duel half again
    * (owner order): a won trade plants and shoots, only open duels
-   * dress. Returns the detected foe plus the own gap and the pack
-   * average the step below walks to - one predicate so the fallback,
-   * the leash and the ledger never disagree about who the vanguard is.
+   * dress. Advancing packs keep the verdict for fighting hulls.
+   * Returns the foe centroid plus the own gap and the pack average
+   * the step below walks to - one predicate so the fallback, the
+   * leash and the ledger never disagree about who the vanguard is.
    */
-  private def vanguardVerdict(unit: FriendlyUnitInfo): Option[(UnitInfo, Double, Double)] = {
+  private def vanguardVerdict(unit: FriendlyUnitInfo): Option[(Pixel, Double, Double)] = {
     if ( ! unit.unitClass.isWarrior || ! unit.canMove) return None
 
-    if (unit.squad.forall(squad => SquadState.update(squad, With.frame) != SquadState.FormationPending)) return None
+    // Vanguard fallback owns the duel's approach (owner order): while
+    // the line forms, the drill owns every frame; once it marches, a
+    // hull already fighting ahead of it still falls back instead of
+    // dueling alone while the rear advances. A packed line fights as
+    // one - the leash reads the same verdict, so nobody disagrees
+    // about who the vanguard is.
+    val drilling = unit.squad.exists(squad => SquadState.update(squad, With.frame) == SquadState.FormationPending)
+    val fightingAhead = unit.matchups.targetsInRange.nonEmpty || unit.matchups.engagedUpon
+    if ( ! drilling && ! fightingAhead) return None
 
     val mates = unit.squad.map(_.units.filter(u => u.alive && u.unitClass.isWarrior)).getOrElse(Seq.empty)
     if (mates.size < 2) return None
@@ -193,14 +219,18 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
             Tactic.Squads.Decisions.CanBeatTanksDefence.forcedToFightUnit(unit),
             shellTiles, breakDragoons, breakTanks)) return None
 
-        val own = unit.pixelDistanceEdge(foe) * Maff.inv32
+        // Crescent anchor (owner order, 15Drag_v_16Drag): the line
+        // dresses around the centroid of all tracked enemies inside the
+        // anchor band, never a blob around the nearest foe - the line
+        // converges instead of donating its vanguard.
+        val centroid = foeCentroid(unit).getOrElse(return None)
+        val own = unit.pixelDistanceCenter(centroid) * Maff.inv32
         if ( ! AdjustLine.inAnchorReach(own)) return None
 
-        val gaps = mates.flatMap(m => nearestDetectedFoe(m).map(f => m.pixelDistanceEdge(f) * Maff.inv32))
-        if (gaps.size < 2) return None
-
+        val gaps = mates.map(m => m.pixelDistanceCenter(centroid) * Maff.inv32)
         val avg = gaps.sum / gaps.size
-        if ( ! AdjustLine.shouldYield(own, avg)) None else Some((foe, own, avg))
+
+        Some((centroid, own, avg))
     }
   }
 
@@ -234,7 +264,14 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
     vanguardVerdict(unit) match {
       case None => false
       case Some((foe, own, avg)) =>
-        val stepped = unit.pixel.project(foe.pixel, -AdjustLine.fallbackTiles(own, avg) * 32.0).walkablePixel
+        // Loaded volleys plant first (owner order, ZDLH stand-off):
+        // stepping a loaded gun out of its own firing solution donates
+        // the volley for footwork. The duel owns the frame instead.
+        if (VolleyDiscipline.shouldVolley(
+          retreating = false,
+          unit.cooldownLeft,
+          unit.matchups.targetsInRange.nonEmpty)) return false
+        val stepped = unit.pixel.project(foe, AdjustLine.vanguardStep(own, avg) * 32.0).walkablePixel
         unit.agent.decision.set(stepped)
         combat.maneuvers.move()
         unit.agent.act("AdjustLine")
