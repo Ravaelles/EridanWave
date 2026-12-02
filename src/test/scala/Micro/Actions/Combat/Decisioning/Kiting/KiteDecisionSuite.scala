@@ -976,16 +976,17 @@ class KiteDecisionSuite extends AnyFunSuite {
   }
 
   test("lone PvP guns kite on a cooling scratched duel, framed hulls hold") {
-    // Owner order (15Drag_v_16Drag): a PvP dragoon past twelve frames
+    // Owner order (15Drag_v_16Drag): a PvP dragoon past six frames
     // with scratched shields and no friendly blades within five tiles
     // always yields - the pack cannot afford the even trade alone.
-    // Zealot-framed hulls keep the mirror hold instead.
+    // Zealot-framed hulls keep the mirror hold instead, and the bar
+    // outranks the lobby the way the presses do.
     val f = base.copy(
       raceZerg = false,
       raceTerran = false,
       foeZergUnits = false,
       foeProtossDuelists = true,
-      pureProtossLobby = false,
+      pureProtossLobby = true,
       cooldownLeft = 15,
       shieldWound = 30,
       shieldPoints = 50,
@@ -1014,8 +1015,8 @@ class KiteDecisionSuite extends AnyFunSuite {
       noFriendlyZealots = true)
     assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = false))
     assert(KiteDecision.decide(dragoon, zealot, f.copy(noFriendlyZealots = false)) == StandDown)
-    assert(KiteDecision.decide(dragoon, zealot, f.copy(cooldownLeft = 11)) == StandDown)
-    assert(KiteDecision.decide(dragoon, zealot, f.copy(shieldWound = 27, shieldPoints = 53)) == StandDown)
+    assert(KiteDecision.decide(dragoon, zealot, f.copy(cooldownLeft = 5)) == StandDown)
+    assert(KiteDecision.decide(dragoon, zealot, f.copy(shieldWound = 17, shieldPoints = 63, totalHealth = 163)) == StandDown)
   }
   test("a fresh dragoon holds its ground against a ling at 4.5 instead of yielding") {
     // Boundary pin for the 3.3 press: outside the radius a fresh hull

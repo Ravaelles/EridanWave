@@ -703,14 +703,14 @@ class KiteEngineSuite extends AnyFunSuite {
     // Owner order (15Drag_v_16Drag): PvP dragoon, cooldown past twelve,
     // shields scratched, no friendly blades within five tiles - always
     // yields. Zealot-framed hulls keep the mirror hold instead.
-    assert(KiteEngine.loneGunCooldownFrames == 12)
-    assert(KiteEngine.loneGunShieldWound == 28)
+    assert(KiteEngine.loneGunCooldownFrames == 6)
+    assert(KiteEngine.loneGunShieldWound == 18)
     assert(KiteEngine.loneGunZealotTiles == 5.0)
-    assert(KiteEngine.kitesLoneGun(pvpDuel = true, cooldownLeft = 12, shieldWound = 28, noFriendlyZealots = true))
+    assert(KiteEngine.kitesLoneGun(pvpDuel = true, cooldownLeft = 6, shieldWound = 18, noFriendlyZealots = true))
     assert(KiteEngine.kitesLoneGun(pvpDuel = true, cooldownLeft = 30, shieldWound = 80, noFriendlyZealots = true))
     assert( ! KiteEngine.kitesLoneGun(pvpDuel = false, cooldownLeft = 30, shieldWound = 80, noFriendlyZealots = true))
-    assert( ! KiteEngine.kitesLoneGun(pvpDuel = true, cooldownLeft = 11, shieldWound = 80, noFriendlyZealots = true))
-    assert( ! KiteEngine.kitesLoneGun(pvpDuel = true, cooldownLeft = 30, shieldWound = 27, noFriendlyZealots = true))
+    assert( ! KiteEngine.kitesLoneGun(pvpDuel = true, cooldownLeft = 5, shieldWound = 80, noFriendlyZealots = true))
+    assert( ! KiteEngine.kitesLoneGun(pvpDuel = true, cooldownLeft = 30, shieldWound = 17, noFriendlyZealots = true))
     assert( ! KiteEngine.kitesLoneGun(pvpDuel = true, cooldownLeft = 30, shieldWound = 80, noFriendlyZealots = false))
   }
 }

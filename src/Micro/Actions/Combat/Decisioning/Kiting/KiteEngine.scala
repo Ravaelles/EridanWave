@@ -81,8 +81,8 @@ object KiteEngine {
     * with no friendly blades around kites a cooling gun with scratched
     * shields - without the melee line the duel is donated. Zealot-framed
     * hulls keep the mirror hold instead. */
-  val loneGunCooldownFrames: Int = 12
-  val loneGunShieldWound: Int = 28
+  val loneGunCooldownFrames: Int = 6
+  val loneGunShieldWound: Int = 18
 
   /** Lone-gun radius, in tiles: no friendly blade this close means the
     * guns fight alone. */
