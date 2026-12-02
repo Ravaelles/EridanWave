@@ -214,6 +214,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Search latch 2026-12-03 (wlasciciel: wszystkie mapy UMS + smoke, brac najslabszego): sweep 25 map x1 = 12W/10L + 3 no-attach + 3 transients (5Zeal/3Zeal/ZDLH k0/l0 bez game.logow - NIE-gry); najslabszy z mechanizmem to ZDLings k27/l3 timeout z flapem Walk/Search 134x. Fix: latched search spot (jak Hunt latchedTarget) - gate moze mrugac, noga trzyma spot do kontaktu/dojscia/480f; stan na obiekcie z resetem co gre. Baza 1701 + suite green, jar w slocie. A/B ZDLings x2: 2-0 (32/3 + 32/4, flap na poziomie kadencji, ZERO par Walk/Search, waste move-only). 5Zeal 0-2 (scattered grind k7-14/l5, doktryna) i 3Zeal 0-2 (mirror Retreat-flap 50/50, doktryna WHEN) to znane zaparkowane ksztalty - bez kodu. Smoke po fixie parsera leci w tle.
 
+- 15Drag vanguard revert 2026-12-03 (wlasciciel kazal cofac walczacy wanguard AdjustLine): A/B 0-3 (k6-9/l15) vs baseline 0-2 (k6-11/l15) - W-L i kille bez zmian, ale AdjustLine 106->273 aktow, NOWE stucki 21f/47f (wczesniej max 4f), volley'e bez zmian (136-198 vs 113-161). Fallback kazal przedniej randze chodzic w kolko zamiast plantowac. REVERT calosci (drill-gate mial racje); lone-gun kite zostaje (neutralny, ledwo strzela, suite chroni). Wniosek: w 15v15 to nie formacja jest waskim gardlem tylko parytet Lanchestera - parkowac jak reszte mirrorow albo szukac first-blood (decyzja wlasciciela).
+
 ## Parked (do not touch)
 
 - 3Drag, 1v4, 2Zeal lings, LingsHydra, P_v_Lurkers maps (unwinnable setups or separate units).
