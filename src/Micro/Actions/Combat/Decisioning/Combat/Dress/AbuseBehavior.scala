@@ -3,10 +3,11 @@ package Micro.Actions.Combat.Decisioning.Combat.Dress
 import Micro.Actions.Combat.Maneuvering.Retreat
 import Micro.Agency.Commander
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import ProxyBwapi.UnitInfo.UnitInfo
 import Utilities.UnitFilters.IsWarrior
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline, AttackIfReadyBehavior}
 import Micro.Actions.Combat.Decisioning.Combat.Combat
+import Micro.Actions.Combat.Decisioning.Combat.EngagePipeline
+import Micro.Actions.Combat.Decisioning.Combat.Kernels.AbuseSpacing
 
 /**
  * Abuse behavior (was CombatEngagement.abuse): outranged units keep a
@@ -28,12 +29,15 @@ object AbuseBehavior extends Micro.Actions.BehaviorContract {
     // walks - the poke below owns cooling feet, the volley owns loaded
     // ones. Retreating hulls keep the fallback potshot. Without this the
     // spacing retreat below fires never, and the won trade dies loading -
-    // the same volley-first the dead slide terminal used to own.
+    // the same volley-first the dead slide terminal used to own. One-touch
+    // hulls never plant (shared veto with the duel snapshot and the
+    // volley stage): a dying hull kites instead of donating the trade.
     if (VolleyDiscipline.shouldVolley(
       retreating = combat.shouldRetreat,
       cooldownLeft = unit.cooldownLeft,
       hasHittable = unit.matchups.targetsInRange.nonEmpty) &&
-      combat.target.exists(t => VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))) {
+      combat.target.exists(t => VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t))) &&
+      ! EngagePipeline.oneTouchVeto(unit)) {
       if (AttackIfReadyBehavior.run(unit, combat)) return true
 
       Commander.hold(unit)
@@ -63,37 +67,29 @@ object AbuseBehavior extends Micro.Actions.BehaviorContract {
     var space = baseSpace(unit)
 
     if (combat.target.map(unit.readyForAttackOrder).getOrElse(unit.readyForAttackOrder)) {
-      space = Math.min(space, combat.target.map(unit.pixelRangeAgainst).getOrElse(unit.pixelRangeMax) - 24)
+      space = AbuseSpacing.capForTarget(
+        targetReady = true,
+        rangeOrMaxPx = combat.target.map(unit.pixelRangeAgainst).getOrElse(unit.pixelRangeMax),
+        current = space)
     }
 
     space
   }
 
   private def baseSpace(unit: FriendlyUnitInfo): Double = {
-    var minimumSpace = 16.0
+    var minimumSpace = AbuseSpacing.basePixels
     unit.matchups.threatDeepest.foreach(t => {
-      minimumSpace = widenForWarrior(unit, t, minimumSpace)
-      lazy val rangeDifferential = unit.pixelRangeAgainst(t) - t.pixelRangeAgainst(unit)
-      if (unit.canAttack(t) && rangeDifferential > 0) {
-        minimumSpace = Math.min(minimumSpace, rangeDifferential / 2)
-      }
+      minimumSpace = AbuseSpacing.widenForWarrior(
+        IsWarrior(t),
+        t.presumptiveTarget.contains(unit),
+        t.topSpeed > unit.topSpeed,
+        minimumSpace)
+      minimumSpace = AbuseSpacing.clampForRange(
+        unit.canAttack(t),
+        unit.pixelRangeAgainst(t) - t.pixelRangeAgainst(unit),
+        minimumSpace)
     })
 
     minimumSpace
-  }
-
-  private def widenForWarrior(unit: FriendlyUnitInfo, t: UnitInfo, current: Double): Double = {
-    var space = current
-    if (IsWarrior(t)) {
-      space += 32
-      if (t.presumptiveTarget.contains(unit)) {
-        space += 32
-      }
-      if (t.topSpeed > unit.topSpeed) {
-        space += 32
-      }
-    }
-
-    space
   }
 }
