@@ -138,7 +138,8 @@ object KiteDuelClose {
       fires = HoldToShoot.entersEarly(closing, f.chaserFacingUs, f.hasHittable) &&
         HoldToShoot.shouldStand(
           f.chaserGapPx,
-          HoldToShoot.effectiveRange(f.chaserRangePx, f.chaserClosingPxPerFrame, windupFrames = 0, f.brakingGlidePx),
+          HoldToShoot.effectiveRange(f.chaserRangePx, f.chaserClosingPxPerFrame, windupFrames = 0, f.brakingGlidePx) +
+            HoldToShoot.approachBonusPx(f.chaserClosingPxPerFrame, f.chaserTopSpeedPxPerFrame),
           f.cooldownLeft,
           f.latencyFrames,
           f.chaserClosingPxPerFrame,
@@ -159,13 +160,15 @@ object KiteDuelClose {
       f.cooldownLeft,
       f.latencyFrames,
       f.chaserClosingPxPerFrame,
-      f.chaserFacingUs)
+      f.chaserFacingUs,
+      f.chaserTopSpeedPxPerFrame)
   }
 
   private def vsChaserHold(f: KiteSituation, dragoon: DragoonDuel): Boolean = {
     HoldToShoot.shouldStand(
       f.chaserGapPx,
-      HoldToShoot.effectiveRange(f.chaserRangePx, f.chaserClosingPxPerFrame, windupFrames = 0, f.brakingGlidePx),
+      HoldToShoot.effectiveRange(f.chaserRangePx, f.chaserClosingPxPerFrame, windupFrames = 0, f.brakingGlidePx) +
+        HoldToShoot.approachBonusPx(f.chaserClosingPxPerFrame, f.chaserTopSpeedPxPerFrame),
       f.cooldownLeft,
       f.latencyFrames,
       f.chaserClosingPxPerFrame,

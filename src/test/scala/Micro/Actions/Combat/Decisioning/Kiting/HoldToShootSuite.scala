@@ -52,8 +52,33 @@ class HoldToShootSuite extends AnyFunSuite {
     // Own reach 128, Vulture reach 160: at 144px a ready gun cannot
     // reply, so a non-closing Vulture never pins the hold - the call
     // site passes our range, never the chaser's.
-    assert( ! HoldToShoot.shouldStandVsVulture(distPx = 144, rangePx = 128, cooldownLeft = 0, latencyFrames = 3, closingPxPerFrame = 0, foeFacingUs = false))
-    assert( ! HoldToShoot.shouldStandVsVulture(distPx = 144, rangePx = 128, cooldownLeft = 0, latencyFrames = 3, closingPxPerFrame = 4, foeFacingUs = false))
+    assert( ! HoldToShoot.shouldStandVsVulture(distPx = 144, rangePx = 128, cooldownLeft = 0, latencyFrames = 3, closingPxPerFrame = 0, foeFacingUs = false, chaserTopSpeedPxPerFrame = 8))
+    assert( ! HoldToShoot.shouldStandVsVulture(distPx = 144, rangePx = 128, cooldownLeft = 0, latencyFrames = 3, closingPxPerFrame = 4, foeFacingUs = false, chaserTopSpeedPxPerFrame = 8))
+  }
+
+  test("the approach lead follows the chaser's own speed") {
+    // Owner order: approachBonus was one flat 1.5x for every chaser -
+    // too high, it planted vs slow zealots from six tiles out. The lead
+    // is frames of closure capped by the chaser's own top speed
+    // (upgrade-aware, so a speedling earns more than a slowling): fast
+    // vultures earn more reach, slow zealots less, and a stood chaser
+    // earns none. Partial commitment discounts the bonus by
+    // construction - a veering chaser cannot strand the plant, because
+    // only its head-on component ever counted.
+    assert(HoldToShoot.approachLeadFrames == 2.0)
+    assert(HoldToShoot.approachBonusPx(closingPxPerFrame = 8, chaserTopSpeedPxPerFrame = 8) ==
+      2 * HoldToShoot.approachBonusPx(closingPxPerFrame = 4, chaserTopSpeedPxPerFrame = 4))
+    assert(HoldToShoot.approachBonusPx(closingPxPerFrame = 0, chaserTopSpeedPxPerFrame = 8) == 0)
+    assert(HoldToShoot.approachBonusPx(closingPxPerFrame = 4, chaserTopSpeedPxPerFrame = 8) ==
+      HoldToShoot.approachBonusPx(closingPxPerFrame = 4, chaserTopSpeedPxPerFrame = 4))
+  }
+
+  test("a fast chaser plants from farther out than a slow one") {
+    // Same gap, same hot gun: the vulture's speed already holds at
+    // 140 while the zealot still kites into its smaller edge - the old
+    // flat 192 planted both from six tiles.
+    assert(HoldToShoot.shouldStandVsVulture(140, 128, 0, 3, 8, foeFacingUs = true, chaserTopSpeedPxPerFrame = 8))
+    assert( ! HoldToShoot.shouldStandVsVulture(140, 128, 0, 3, 4, foeFacingUs = true, chaserTopSpeedPxPerFrame = 4))
   }
 
   test("effective range grows with windup, shrinks with braking, floors at zero") {
@@ -63,22 +88,25 @@ class HoldToShootSuite extends AnyFunSuite {
 
   test("a nearly-ready gun shoots a Vulture in range instead of kiting") {
     // Dragoon reach 128: inside it with cooldown 5 the Vulture eats steel.
-    assert(HoldToShoot.shouldStandVsVulture(100, 128, 5, 3, 4, foeFacingUs = true))
-    assert(HoldToShoot.shouldStandVsVulture(100, 128, 0, 3, 4, foeFacingUs = false))
+    assert(HoldToShoot.shouldStandVsVulture(100, 128, 5, 3, 4, foeFacingUs = true, chaserTopSpeedPxPerFrame = 8))
+    assert(HoldToShoot.shouldStandVsVulture(100, 128, 0, 3, 4, foeFacingUs = false, chaserTopSpeedPxPerFrame = 8))
   }
 
   test("a cooling gun keeps kiting a Vulture it cannot punish") {
-    assert( ! HoldToShoot.shouldStandVsVulture(100, 128, 6, 3, 4, foeFacingUs = false))
+    assert( ! HoldToShoot.shouldStandVsVulture(100, 128, 6, 3, 4, foeFacingUs = false, chaserTopSpeedPxPerFrame = 8))
   }
 
-  test("a head-on Vulture meets the shot at bonus reach") {
-    // 1.5x reach is 192: closing fast with a hot gun holds from 260 out,
-    // and point-blank at the bonus edge with no latency holds too - but a
-    // runner or a sideways Vulture never does.
-    assert(HoldToShoot.shouldStandVsVulture(260, 128, 0, 3, 8, foeFacingUs = true))
-    assert(HoldToShoot.shouldStandVsVulture(190, 128, 0, 0, 8, foeFacingUs = true))
-    assert( ! HoldToShoot.shouldStandVsVulture(190, 128, 0, 3, 8, foeFacingUs = false))
-    assert( ! HoldToShoot.shouldStandVsVulture(190, 128, 0, 3, 0, foeFacingUs = true))
+  test("a head-on Vulture meets the shot at speed-scaled reach") {
+    // Vulture top speed 8 with 2 lead frames is 144, not the old flat
+    // 192: closing fast with a hot gun holds from 260 out, and at the
+    // scaled edge with no latency holds too - 160 kites on into the
+    // margin band and plants on arrival instead of standing through
+    // it. A runner or a sideways Vulture never holds.
+    assert(HoldToShoot.shouldStandVsVulture(260, 128, 0, 3, 8, foeFacingUs = true, chaserTopSpeedPxPerFrame = 8))
+    assert(HoldToShoot.shouldStandVsVulture(144, 128, 0, 0, 8, foeFacingUs = true, chaserTopSpeedPxPerFrame = 8))
+    assert( ! HoldToShoot.shouldStandVsVulture(160, 128, 0, 0, 8, foeFacingUs = true, chaserTopSpeedPxPerFrame = 8))
+    assert( ! HoldToShoot.shouldStandVsVulture(190, 128, 0, 3, 8, foeFacingUs = false, chaserTopSpeedPxPerFrame = 8))
+    assert( ! HoldToShoot.shouldStandVsVulture(190, 128, 0, 3, 0, foeFacingUs = true, chaserTopSpeedPxPerFrame = 8))
   }
 
   test("a ready Dragoon potshots a head-on Vulture past its own reach") {

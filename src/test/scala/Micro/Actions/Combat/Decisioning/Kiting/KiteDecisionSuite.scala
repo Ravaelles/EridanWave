@@ -72,6 +72,7 @@ class KiteDecisionSuite extends AnyFunSuite {
     chaserClosingPxPerFrame = 0.0,
     chaserFacingUs = false,
     isVultureChaser = false,
+    chaserTopSpeedPxPerFrame = 0.0,
     ownRangeVsChaserPx = 0.0,
     brakingGlidePx = 16.0,
     latencyFrames = 2,
@@ -613,6 +614,7 @@ class KiteDecisionSuite extends AnyFunSuite {
       chaserClosingPxPerFrame = 3.0,
       chaserFacingUs = true,
       isVultureChaser = true,
+      chaserTopSpeedPxPerFrame = 8.0,
       ownRangeVsChaserPx = 128.0,
       nearestMeleeTiles = Double.PositiveInfinity,
       atEdge = true,
@@ -1886,6 +1888,7 @@ class KiteDecisionSuite extends AnyFunSuite {
       chaserClosingPxPerFrame = 4.0,
       chaserFacingUs = true,
       isVultureChaser = false,
+      chaserTopSpeedPxPerFrame = 4.0,
       ownRangeVsChaserPx = 128.0,
       nearestMeleeTiles = Double.PositiveInfinity,
       brakingGlidePx = 16.0,
@@ -1928,6 +1931,7 @@ class KiteDecisionSuite extends AnyFunSuite {
       chaserClosingPxPerFrame = 4.0,
       chaserFacingUs = true,
       isVultureChaser = true,
+      chaserTopSpeedPxPerFrame = 8.0,
       ownRangeVsChaserPx = 128.0,
       cooldownLeft = 60,
       nearestMeleeTiles = Double.PositiveInfinity)
@@ -1964,12 +1968,13 @@ class KiteDecisionSuite extends AnyFunSuite {
       chaserClosingPxPerFrame = 4.0,
       chaserFacingUs = true,
       isVultureChaser = false,
+      chaserTopSpeedPxPerFrame = 4.0,
       ownRangeVsChaserPx = 128.0,
       nearestMeleeTiles = Double.PositiveInfinity,
       brakingGlidePx = 16.0,
       latencyFrames = 2)
     assert(KiteDecision.decide(dragoon, zealot, latched) == HoldShot)
-    val vulture = latched.copy(isVultureChaser = true, raceTerran = true)
+    val vulture = latched.copy(isVultureChaser = true, raceTerran = true, chaserTopSpeedPxPerFrame = 8.0)
     assert(KiteDecision.decide(dragoon, zealot, vulture) != HoldShot)
     val returned = latched.copy(chaserGapPx = 200.0, cooldownLeft = 60)
     assert(KiteDecision.decide(dragoon, zealot, returned) != HoldShot)
@@ -2004,6 +2009,7 @@ class KiteDecisionSuite extends AnyFunSuite {
       chaserClosingPxPerFrame = 4.0,
       chaserFacingUs = true,
       isVultureChaser = false,
+      chaserTopSpeedPxPerFrame = 4.0,
       ownRangeVsChaserPx = 128.0,
       nearestMeleeTiles = Double.PositiveInfinity,
       brakingGlidePx = 16.0,

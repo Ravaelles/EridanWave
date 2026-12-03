@@ -83,6 +83,7 @@ final case class KiteSituation(
   chaserClosingPxPerFrame: Double,
   chaserFacingUs: Boolean,
   isVultureChaser: Boolean,
+  chaserTopSpeedPxPerFrame: Double,
   ownRangeVsChaserPx: Double,
   brakingGlidePx: Double,
   latencyFrames: Int,
@@ -155,13 +156,16 @@ object KiteSituation {
     chaserClosingPxPerFrame: Double,
     chaserFacingUs: Boolean,
     isVultureChaser: Boolean,
+    chaserTopSpeedPxPerFrame: Double,
     ownRangeVsChaserPx: Double,
     brakingGlidePx: Double,
     latencyFrames: Int)
 
   /** Chaser read (owner order): the designated pursuer, if the duel
-    * named one - gap, reach, closure and facing travel together so the
-    * hold-to-shoot gate reads one vintage, never three framings. */
+    * named one - gap, reach, closure, facing and its own top speed
+    * travel together so the hold-to-shoot gate reads one vintage, never
+    * three framings. Top speed is upgrade-aware (legs, boosters and
+    * thrusters already ride it), so faster chasers earn more lead. */
   private def readChaser(unit: FriendlyUnitInfo, matchupThreats: Seq[UnitInfo], target: Option[UnitInfo]): ChaserRead = {
     val chaser = Maff.minBy(matchupThreats.view.filter(_.likelyStillThere))(_.pixelDistanceEdge(unit))
     ChaserRead(
@@ -171,6 +175,7 @@ object KiteSituation {
       chaserClosingPxPerFrame = chaser.map(_.speedApproaching(unit.pixel)).getOrElse(0.0),
       chaserFacingUs = chaser.exists(c => FacingAway.facingUs(c.angleRadians, c.pixel.radiansTo(unit.pixel))),
       isVultureChaser = chaser.exists(Terran.Vulture),
+      chaserTopSpeedPxPerFrame = chaser.map(_.topSpeed).getOrElse(0.0),
       ownRangeVsChaserPx = chaser.map(unit.pixelRangeAgainst).getOrElse(0.0),
       brakingGlidePx = unit.topSpeed * unit.unitClass.accelerationFrames / 2.0,
       latencyFrames = With.latency.latencyFrames)
@@ -425,6 +430,7 @@ object KiteSituation {
       chaserClosingPxPerFrame = chaser.chaserClosingPxPerFrame,
       chaserFacingUs = chaser.chaserFacingUs,
       isVultureChaser = chaser.isVultureChaser,
+      chaserTopSpeedPxPerFrame = chaser.chaserTopSpeedPxPerFrame,
       ownRangeVsChaserPx = chaser.ownRangeVsChaserPx,
       brakingGlidePx = chaser.brakingGlidePx,
       latencyFrames = chaser.latencyFrames,

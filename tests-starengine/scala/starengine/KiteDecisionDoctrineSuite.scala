@@ -101,6 +101,7 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
         chaserClosingPxPerFrame = 0.0,
         chaserFacingUs = false,
         isVultureChaser = nearest.exists(_.kind == Terran.Vulture),
+        chaserTopSpeedPxPerFrame = nearest.map(_.speed).getOrElse(0.0),
         ownRangeVsChaserPx = nearest.map(f => me.rangeAgainst(f)).getOrElse(0.0),
         brakingGlidePx = 0.0,
         latencyFrames = FixedLatency,
