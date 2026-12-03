@@ -102,9 +102,9 @@ object BeDetector extends Action with PerGame {
   private def overmind(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Observer(unit)) return false
 
-    val hasLiveEnemies = With.units.enemy.exists(_.alive)
+    val hasKnownEnemies = With.units.enemy.exists(e => e.unitClass.isWarrior && e.likelyStillThere)
     val hasBuildingPosition = With.units.enemy.exists(e => e.alive && e.unitClass.isBuilding)
-    if ( ! ObserverOvermind.oversees(With.umsMode, isObserver = true, hasLiveEnemies, With.self.supplyUsed200, hasBuildingPosition)) return false
+    if ( ! ObserverOvermind.oversees(With.umsMode, isObserver = true, hasKnownEnemies, With.self.supplyUsed200, hasBuildingPosition)) return false
 
     overmindSpots.get(unit.id).foreach(spot =>
       if (ObserverOvermind.arrived(unit.pixelDistanceCenter(spot) * Maff.inv32)) overmindSpots.remove(unit.id))

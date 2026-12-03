@@ -21,16 +21,18 @@ object ObserverOvermind {
 
   /**
    * Overmind trigger (pure flags for the suite): UMS eyes only, with no
-   * live enemies tracked anywhere - or a maxed army with no known enemy
-   * building position. Everywhere else the pack legs own the eye.
+   * known enemies - nobody visible and no live tracks, only ghosts or
+   * nothing. Remembered-but-unseen bodies do not count: the eye cannot
+   * follow what it cannot see, so it goes looking instead. A maxed army
+   * with no building position sends the eye anyway.
    */
   def oversees(
     umsMode: Boolean,
     isObserver: Boolean,
-    hasLiveEnemies: Boolean,
+    hasKnownEnemies: Boolean,
     supplyUsed: Int,
     hasBuildingPosition: Boolean): Boolean =
-    umsMode && isObserver && (! hasLiveEnemies || (supplyUsed > overmindSupply && ! hasBuildingPosition))
+    umsMode && isObserver && (! hasKnownEnemies || (supplyUsed > overmindSupply && ! hasBuildingPosition))
 
   /** Arrived (pure tiles for the suite): close enough to look. */
   def arrived(distTiles: Double): Boolean =
