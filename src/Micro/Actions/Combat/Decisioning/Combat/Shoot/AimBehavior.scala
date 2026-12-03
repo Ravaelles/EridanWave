@@ -20,9 +20,12 @@ object AimBehavior extends Micro.Actions.BehaviorContract {
 
   def run(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     if (unit.ready) {
-      Target.choose(unit, TargetFilterVisibleInRange)
-      Commander.attack(unit)
-      Commander.hold(unit)
+      // One order per frame: attack the pick, or hold with no pick -
+      // never both. The old attack-plus-hold pair always sacrificed one
+      // side (direct mode held, capture mode attacked) and named the
+      // loser in the ledger every frame.
+      if (Target.choose(unit, TargetFilterVisibleInRange).isDefined) Commander.attack(unit)
+      else Commander.hold(unit)
     }
     unit.unready
   }
