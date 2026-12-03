@@ -65,7 +65,7 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
     // only executes the verdict - no gates live here anymore.
     val snap = KiteSituation.read(unit, combat, dragoon)
     KiteDecision.decide(dragoon, zealot, snap) match {
-      case Kite(packMeleeNearby) => kiteAway(unit, combat, packMeleeNearby, profile); true
+      case Kite(packMeleeNearby) => kiteAway(unit, combat, packMeleeNearby, profile)
       case HoldVolley => plantVolley(unit); true
       case HoldGround => holdGround(unit); true
       case HoldShot => holdShot(unit); true
@@ -160,7 +160,7 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
       profile.kiteEdgeTiles)
   }
 
-  private def kiteAway(unit: FriendlyUnitInfo, combat: Combat, hasMeleeNearby: Boolean, profile: KiteProfile): Unit = {
+  private def kiteAway(unit: FriendlyUnitInfo, combat: Combat, hasMeleeNearby: Boolean, profile: KiteProfile): Boolean = {
     val dragoon = KiteProfiles.asDragoon(profile)
     unit.agent.act("KiteAway")
     // A commanded withdrawal is not stuckness: the stuck detector reads
@@ -315,7 +315,20 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
         if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) steadyHeadings(unit.id) = (freshHeading, With.frame)
         committed
     }
-    unit.agent.decision.set(clearFleeSpot(unit, steadied))
+    // Nearer-step veto (owner order): a kite step landing closer to the
+    // designated victim than it starts is a mis-set - the leg stands down
+    // instead of walking into contact, and the next stage owns the frame.
+    val spot = clearFleeSpot(unit, steadied)
+    val foe = unit.matchups.targetNearest.get
+    val distNowPx = unit.pixelDistanceEdge(foe)
+    val distDestPx = foe.pixelDistanceEdge(unit, spot)
+    if (KiteEngine.abortsNearerStep(distDestPx, distNowPx)) {
+      Debugging.Probe.note("KiteGate", unit.id, f"nearer-step abort dest=${distDestPx.toInt} now=${distNowPx.toInt}")
+
+      return false
+    }
+
+    unit.agent.decision.set(spot)
     // Kite moves interrupt the firing solution (owner order: always run
     // on kite): the verdict already weighed spend-vs-flee, and the veto
     // stands the hull it just ordered out - a standing attack order on a
@@ -327,6 +340,8 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
     // step.
     if (meleeContact || profile == KiteProfiles.DragoonVsZerg) Commander.moveOverriding(unit)
     else combat.maneuvers.move(32.0)
+
+    true
   }
 
   /**

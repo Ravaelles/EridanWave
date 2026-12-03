@@ -95,6 +95,12 @@ class KiteEngineSuite extends AnyFunSuite {
     assert(KiteEngine.contactYield(woundWantPixels = 96.0, pacedPixels = 96.0) == 96.0)
   }
 
+  test("a kite step landing closer than it starts never runs") {
+    assert(KiteEngine.abortsNearerStep(distDestPx = 90.0, distNowPx = 100.0))
+    assert( ! KiteEngine.abortsNearerStep(distDestPx = 100.0, distNowPx = 100.0))
+    assert( ! KiteEngine.abortsNearerStep(distDestPx = 110.0, distNowPx = 100.0))
+  }
+
   test("cooling guns hold their volleys, loaded guns hold the edge") {
     assert(KiteProfiles.DragoonVsDragoons.holdsForVolley( cooldownLeft = 0))
     assert(KiteProfiles.DragoonVsDragoons.holdsForVolley( cooldownLeft = 10))

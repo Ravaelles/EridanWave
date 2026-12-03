@@ -327,6 +327,12 @@ object KiteEngine {
   def edgeCappedYield(stepPixels: Double, distTiles: Double, rangeTiles: Double, edgeTiles: Double): Double =
     Math.min(stepPixels, Math.max(0.0, rangeTiles - edgeTiles - distTiles) * 32.0)
 
+  /** Nearer-step abort (pure pixels for the suite): a kite step landing
+   * closer to the foe than it starts is a mis-set - the leg stands down
+   * instead of walking into contact. Equal holds (a zero step plants). */
+  def abortsNearerStep(distDestPx: Double, distNowPx: Double): Boolean =
+    distDestPx < distNowPx
+
   def shouldChase(distTiles: Double, chaseTiles: Double): Boolean =
     distTiles <= chaseTiles
 
