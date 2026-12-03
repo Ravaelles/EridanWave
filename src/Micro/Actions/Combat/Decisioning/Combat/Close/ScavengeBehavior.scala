@@ -31,7 +31,6 @@ object ScavengeBehavior extends Micro.Actions.BehaviorContract {
   }
 
   private def snipe(unit: FriendlyUnitInfo, combat: Combat): Unit = {
-    unit.agent.act("Snipe")
     val framesSafe      = unit.matchups.threatSoonest.map(_.framesToLaunchAttack(unit)).getOrElse(Forever())
     val framesToAttack  = combat.target.map(unit.framesToLaunchAttack).getOrElse(0)
     if (framesToAttack >= framesSafe || ! AttackIfReadyBehavior.run(unit, combat)) {
@@ -40,13 +39,14 @@ object ScavengeBehavior extends Micro.Actions.BehaviorContract {
       // Same rule as the dance, the charge and the terminal - one
       // verdict, shared.
       if (VolleyDiscipline.shouldVolley(retreating = false, unit.cooldownLeft, unit.matchups.targetsInRange.nonEmpty)) {
+        unit.agent.act("Snipe")
         Micro.Agency.Commander.hold(unit)
 
         return
       }
 
       lurk(unit, combat, framesToAttack)
-    }
+    } else unit.agent.act("Snipe")
   }
 
   private def lurk(unit: FriendlyUnitInfo, combat: Combat, framesToAttack: Int): Unit = {
