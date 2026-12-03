@@ -55,7 +55,6 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
     "Micro.Actions.Combat.Decisioning.Kiting.KiteYield",
     "Micro.Actions.Combat.Decisioning.Kiting.KiteTo",
     "Micro.Actions.Combat.Decisioning.Kiting.SteadyGround",
-    "Micro.Actions.Combat.Decisioning.Kiting.DragoonVsSlowlot",
     "Micro.Actions.Combat.Decisioning.Kiting.MaintainRangeFromYourTarget",
     "Micro.Actions.Combat.Decisioning.Kiting.ClusterSafety",
     "Micro.Actions.Combat.Decisioning.Kiting.KiteAwayAsDragoon",
