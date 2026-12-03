@@ -76,6 +76,17 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     hasVisibleContact || arrived || heldFrames > searchHoldFrames
 
   /**
+   * Walk-down eligibility (pure flags for the suite, mirrors the
+   * HuntBehavior gate beside it): the endgame walk-down chases live
+   * tracks - visible or predicted-nearby - never busted ghosts. A
+   * memory we already verified empty roams through rank instead of
+   * re-walking the same tile, while a moved-but-real hider still
+   * draws the walk-down through its fresh prediction.
+   */
+  def walkdownable(likelyStillThere: Boolean): Boolean =
+    likelyStillThere
+
+  /**
    * Mop-up ownership (pure flags for the suite, mirrors HuntBehavior):
    * endgame search owns the frame only with contact history (a forming
    * pack with nothing ever seen dresses out instead of roaming blind),
@@ -175,7 +186,9 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     // splitting the pack across memory halves or roaming stale ground -
     // the duel owns the shot once in reach. Visible foes first (a stale
     // memory never outranks a live sighting); statics stay with the
-    // static doctrine, workers never seed a search.
+    // static doctrine, workers never seed a search. Busted ghosts never
+    // draw the walk-down (UMS ghost): a memory we already verified empty
+    // roams through rank instead - only live tracks count.
     // Lone hulls read the same rule for no one: a hull with no pack has
     // no vanguard to walk out, so the far veto below does not apply.
     val visibleFoes = With.units.enemy.view.filter(e =>
@@ -184,7 +197,8 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     Maff.minBy(visibleFoes)(unit.pixelDistanceEdge(_))
       .orElse(Maff.minBy(With.units.enemy.view.filter(e =>
         e.alive && unit.canAttack(e) && ! e.unitClass.isWorker &&
-          ! (e.unitClass.isCombatBuilding && e.unitClass.attacksGround)))(
+          ! (e.unitClass.isCombatBuilding && e.unitClass.attacksGround) &&
+          walkdownable(e.likelyStillThere)))(
         unit.pixelDistanceEdge(_)))
       .foreach(foe => return Some((foe.pixel, "foe")))
 

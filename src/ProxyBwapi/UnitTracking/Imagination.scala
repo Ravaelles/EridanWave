@@ -14,6 +14,15 @@ import Utilities.UnitFilters.{IsTank, IsWarrior}
 
 object Imagination {
 
+  /**
+   * Busted ghost (pure flags for the suite): we stare at the memory
+   * tile with live vision right now and the unit is not there - the
+   * track is stale this frame, not in 480. Buildings and burrowed
+   * hulls own their branches above; this answers only movers.
+   */
+  def ghostBusted(tileVisibleNow: Boolean, isBuilding: Boolean, likelyBurrowed: Boolean): Boolean =
+    tileVisibleNow && ! isBuilding && ! likelyBurrowed
+
   def checkVisibility(unit: ForeignUnitInfo): Unit = {
 
     // Yay, we see the unit!
@@ -90,6 +99,18 @@ object Imagination {
     // Buildings that can't move are either in the same place or dead
     if (unit.unitClass.isBuilding && ! unit.unitClass.isFlyingBuilding) {
       unit.changeVisibility(?(shouldBeVisible, Visibility.Dead, Visibility.InvisibleNearby))
+
+      return
+    }
+
+    // Seen-empty tile (owner order, UMS ghost): we stare at the memory
+    // tile with live vision and the unit is not there - the track is
+    // stale right now, not in 480, so the duel stops dressing at it
+    // and the search stops re-walking it. Buildings and burrowed hulls
+    // own their branches above; prediction may still re-arm the trail
+    // later from fog, exactly like the cold trail it fast-forwards.
+    if (ghostBusted(shouldBeVisible, unit.unitClass.isBuilding, likelyBurrowed)) {
+      unit.changeVisibility(Visibility.InvisibleMissing)
 
       return
     }

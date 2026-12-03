@@ -94,4 +94,13 @@ class SearchBehaviorSuite extends AnyFunSuite {
     assert( ! SearchBehavior.releaseSearch(hasVisibleContact = false, arrived = false, heldFrames = 10))
   }
 
+  test("busted ghosts never draw the walk-down, live tracks do") {
+    // Owner order (UMS ghost): a memory we already verified empty is
+    // not a target - the walk-down chases live tracks (visible or
+    // predicted-nearby) while busted ones roam through rank instead
+    // of re-walking the same empty tile.
+    assert(SearchBehavior.walkdownable(likelyStillThere = true))
+    assert( ! SearchBehavior.walkdownable(likelyStillThere = false))
+  }
+
 }
