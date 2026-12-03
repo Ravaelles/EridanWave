@@ -54,6 +54,10 @@ object KiteDecision {
         case k @ Kite(_) if ! KiteEngine.confirmsPress(f.nearestEnemyTiles, f.enemyCanAttackWithBonus, f.hydraClosing, f.cooldownLeft, f.shieldWound) => StandDown
         case other => other
       }
+      .map {
+        case Kite(_) if f.isDragoon && KiteEngine.plantsLoadedVolley(f.cooldownLeft, f.totalHealth, f.hasVictim) => HoldVolley
+        case other => other
+      }
       .getOrElse(StandDown)
   }
 }

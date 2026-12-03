@@ -95,6 +95,17 @@ class KiteEngineSuite extends AnyFunSuite {
     assert(KiteEngine.contactYield(woundWantPixels = 96.0, pacedPixels = 96.0) == 96.0)
   }
 
+  test("a loaded healthy hull with a victim never kites (1Drag_v_1Zeal)") {
+    // Muzzle hot and hull whole: the volley plants instead of yielding
+    // ground it could shoot from - the kite leg would own the frame and
+    // the VolleyWaste ledger would never see the forgone shot.
+    assert(KiteEngine.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 40, hasVictim = true))
+    assert(KiteEngine.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 180, hasVictim = true))
+    assert( ! KiteEngine.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 39, hasVictim = true))
+    assert( ! KiteEngine.plantsLoadedVolley(cooldownLeft = 1, totalHealth = 180, hasVictim = true))
+    assert( ! KiteEngine.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 180, hasVictim = false))
+  }
+
   test("a kite step landing closer than it starts never runs") {
     assert(KiteEngine.abortsNearerStep(distDestPx = 90.0, distNowPx = 100.0))
     assert( ! KiteEngine.abortsNearerStep(distDestPx = 100.0, distNowPx = 100.0))

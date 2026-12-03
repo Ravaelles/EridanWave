@@ -323,6 +323,16 @@ object KiteEngine {
   def contactYield(woundWantPixels: Double, pacedPixels: Double): Double =
     Math.max(woundWantPixels, pacedPixels)
 
+  /** Loaded-gun floor, in total HP (owner order, 1Drag_v_1Zeal): a hull
+   * this healthy with its gun loaded and a victim never kites - it
+   * plants the volley instead of yielding ground it could shoot from.
+   * The kite leg would own the frame and the VolleyWaste ledger would
+   * never see the forgone shot, so the verdict never yields it. */
+  val loadedPlantHp: Int = 40
+
+  def plantsLoadedVolley(cooldownLeft: Int, totalHealth: Int, hasVictim: Boolean): Boolean =
+    hasVictim && cooldownLeft <= 0 && totalHealth >= loadedPlantHp
+
   /** Edge-capped yield: the step never walks past the gun's own reach minus the edge margin. */
   def edgeCappedYield(stepPixels: Double, distTiles: Double, rangeTiles: Double, edgeTiles: Double): Double =
     Math.min(stepPixels, Math.max(0.0, rangeTiles - edgeTiles - distTiles) * 32.0)

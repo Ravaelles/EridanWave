@@ -2020,4 +2020,78 @@ class KiteDecisionSuite extends AnyFunSuite {
     val returned = latched.copy(chaserGapPx = 200.0, cooldownLeft = 60)
     assert(KiteDecision.decide(dragoon, zealot, returned) != HoldShot)
   }
+
+  test("a loaded healthy dragoon with a victim plants instead of kiting (1Drag_v_1Zeal)") {
+    // Owner order: cooldown zero and hull whole means the gun shoots -
+    // the melee press below would kite a loaded gun out of a volley it
+    // could fire point-blank, and the waste ledger never sees it.
+    val pvp = KiteProfiles.DragoonVsZealots
+    val f = base.copy(
+      raceZerg = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = false,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      meleeNearMargin = true,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      lingClose33 = false,
+      meleeClose34 = false,
+      meleeClose37 = false,
+      nearestEnemyTiles = 1.5,
+      enemyCanAttackWithBonus = true,
+      noFriendlyZealots = false,
+      clearWithin2Tiles = false,
+      nothingReachesWithBonus = true,
+      victimInRange = false,
+      preyVictim = false,
+      outrangedVictim = false,
+      fullyHealthy = false,
+      cooldownLeft = 0,
+      shieldWound = 20,
+      shieldPoints = 60,
+      maxShields = 80,
+      totalHealth = 160,
+      hitPoints = 100,
+      hasHittable = false,
+      hasVictim = true,
+      nearestMeleeTiles = 1.5,
+      edgeTiles = 3.3,
+      atEdge = false,
+      fastestBladeSpeed = 0.0,
+      unitTopSpeed = 2.0,
+      dragoonMatesHpTotal = 0,
+      dragoonMatesCount = 0,
+      hasDesignatedChaser = false,
+      chaserGapPx = 0.0,
+      chaserRangePx = 0.0,
+      chaserClosingPxPerFrame = 0.0,
+      chaserFacingUs = false,
+      isVultureChaser = false,
+      chaserTopSpeedPxPerFrame = 0.0,
+      ownRangeVsChaserPx = 0.0,
+      brakingGlidePx = 16.0,
+      latencyFrames = 2,
+      templarNear = false,
+      anchorIsBuilding = false,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      foeZealotsInMargin = 0,
+      matesInMargin = 0,
+      packIntact = false,
+      attackingMelee = false,
+      framesSinceDamage = 0,
+      zealotPackHpTotal = 0,
+      zealotPackCount = 0)
+    assert(KiteDecision.decide(pvp, zealot, f) == HoldVolley)
+  }
 }
