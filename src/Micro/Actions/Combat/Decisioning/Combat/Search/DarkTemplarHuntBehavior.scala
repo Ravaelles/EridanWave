@@ -52,7 +52,15 @@ object DarkTemplarHuntBehavior extends PerGame with Micro.Actions.BehaviorContra
     // answer this cycle yields instead of standing into the blades - the
     // kite leg below owns the escape, the hunt resumes off cooldown.
     if (Protoss.Dragoon(unit) && KiteProfiles.asDragoon(KiteProfiles.forUnit(unit)).mustHideFromTemplar(unit.cooldownLeft, templarNear = true)) return false
-    if (unit.agent.toAttack.exists(t => Protoss.DarkTemplar(t) && unit.inRangeToAttack(t))) return false
+
+    if (unit.agent.toAttack.exists(t => Protoss.DarkTemplar(t) && unit.inRangeToAttack(t))) {
+      // Keep dueling, but refresh the latch off the live pick: without
+      // this the flicker bridge below can resolve from the stale pin
+      // once this duel ends instead of re-picking.
+      unit.agent.toAttack.filter(Protoss.DarkTemplar(_)).foreach(t => latched(unit.id) = t.id)
+
+      return false
+    }
 
     val main =
       if (With.geography.ourBases.nonEmpty) With.geography.ourMain.heart.center
