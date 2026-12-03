@@ -700,15 +700,6 @@ private[Decisioning] object EngagePipeline {
     }
   }
 
-  val duelStages: Vector[BehaviorStage] = Vector(
-    PushDuelStage,
-    ScavengeDuelStage,
-    FormationDuelStage,
-    VolleyDuelStage,
-    KiteDuelStage,
-    CloseDuelStage,
-    CoolingSlideDuelStage)
-
   /**
    * Helpless prey, unit-level read for the engage gate and the formation
    * break below: workers-only contacts, or a three-to-one local skim

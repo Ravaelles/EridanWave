@@ -409,24 +409,6 @@ private[Decisioning] object TechniquePipeline {
         } else AbuseBehavior.run(unit, combat)
       })
   }
-
-  val stages: Vector[BehaviorStage] = Vector(
-    AvoidEffectsStage,
-    AvoidStage,
-    StaticKeepOffStage,
-    WalkStage,
-    AimStage,
-    DodgeStage,
-    PotshotStage,
-    AlwaysAttackStage,
-    DarkTemplarHuntStage,
-    DragoonStandStage,
-    DragoonCarrierStage,
-    DragoonMineDefuseStage,
-    RearguardStage,
-    RetreatStage,
-    BrawlStage,
-    AbuseStage)
 }
 
 final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
