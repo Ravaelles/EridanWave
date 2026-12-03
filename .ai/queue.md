@@ -233,6 +233,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Decisioning dead-code sweep 2026-12-03 (refactor): DragoonVsSlowlot had zero production callers since the BeDragoonVsSlowlot dance removal (280d08f28) - pure kernels + suite with no reader, concept absorbed by KiteEngine's wound/yield/edge ladder. Deleted object + suite + registry exemptPure line (KiteAwayAsDragoon stays: owner-pinned spec, queue 82 "Bez Twojego OK nie wpinam"; CorsairSafety stays: live ladder-pending doctrine with registry reason). Base 1772->1765 green (6 suite rows gone), jar synced, zero behavior change by construction (compilation is the proof - no callers).
 
+- AdvanceGate legs split out of execute 2026-12-03 (refactor, zero behavior change): execute held five inline legs plus a twice-computed nearest-foe scan; now four named private legs behind one dispatch (rallyOutlier/forceAttack/braceUnderThreat/drillOrChase) sharing one foe vintage per frame. Verbatim move, order preserved, De Morgan on the outlier gate only. Base 1765 green, 1Drag x2 smoke 2-0 (hits 2/14, ForceAttack fires, KiteHold 0/1, low-only bids) - variance band, no regression. KEEP.
+
 ## Parked review (do not touch bez decyzji wlasciciela)
 
 - Leash-release doktryna (ZealotLeash.releaseFor): releaseFor(1.0)=0.0 i releaseFor(0.5)<0.0 przy releases `dist < release` sa nieosiagalne - raz zalatchowany PvP/escort wraca do domu do konca gry. Suite to pinuja jako zamiar (ZealotLeashSuite:43,58: "only touching hulls stand down"). Opcje: (a) zostawic sticky (doktryna glue), (b) floor na touching-band ~0.25, (c) polowa leasha (0.5/0.25). Zmiana czestosci re-screenow w PvP - decyzja wlasciciela.
