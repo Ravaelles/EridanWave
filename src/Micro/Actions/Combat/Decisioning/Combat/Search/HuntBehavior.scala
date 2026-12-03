@@ -98,19 +98,35 @@ object HuntBehavior extends Micro.Actions.BehaviorContract {
    * contacts.
    */
   def latchedTarget(unit: FriendlyUnitInfo): Option[UnitInfo] = {
-    val cands = huntables(unit)
-    val mem = unit.agent.huntTarget
-    val alive = mem.flatMap(id => With.units.getId(id)).exists(_.alive)
-    val legal = mem.exists(id => cands.exists(_.id == id))
-    val challenger = Maff.minBy(cands.filter(t => isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding)))(unit.pixelDistanceCenter(_)).map(_.id)
-    val held = challenger match {
-      case Some(pid) => Micro.Targeting.StickyAnchor.next(mem, alive && freshMem(unit, mem), legal, pid)
-      case None      => None
-    }
+    val held = resolveHeld(unit, huntables(unit), unit.agent.huntTarget)
     held.foreach(id => { unit.agent.huntTarget = Some(id); unit.agent.huntFrame = With.frame })
     if (held.isEmpty) unit.agent.huntTarget = None
 
-    held.flatMap(id => cands.find(_.id == id))
+    held.flatMap(id => huntables(unit).find(_.id == id))
+  }
+
+  /**
+   * Read-only latched pick (no writes): what the hunt would walk -
+   * shared by the run below and the fight snapshot, so prediction and
+   * dispatch read one vintage. The writes stay in latchedTarget.
+   */
+  def pickLatched(unit: FriendlyUnitInfo): Option[UnitInfo] = {
+    val held = resolveHeld(unit, huntables(unit), unit.agent.huntTarget)
+
+    held.flatMap(id => huntables(unit).find(_.id == id))
+  }
+
+  /** Held-id resolution (one home for the latch math): the fresh
+    * challenger nearest the hull, or the sticky incumbent when it is
+    * still alive, fresh and legal. No writes - callers own the pins. */
+  private def resolveHeld(unit: FriendlyUnitInfo, cands: Seq[UnitInfo], mem: Option[Int]): Option[Int] = {
+    val alive = mem.flatMap(id => With.units.getId(id)).exists(_.alive)
+    val legal = mem.exists(id => cands.exists(_.id == id))
+    val challenger = Maff.minBy(cands.filter(t => isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding)))(unit.pixelDistanceCenter(_)).map(_.id)
+    challenger match {
+      case Some(pid) => Micro.Targeting.StickyAnchor.next(mem, alive && freshMem(unit, mem), legal, pid)
+      case None      => None
+    }
   }
 
   /** The incumbent memory is still fresh enough to hold (or a building). */

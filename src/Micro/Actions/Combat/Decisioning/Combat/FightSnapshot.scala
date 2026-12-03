@@ -6,6 +6,7 @@ import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline}
 import Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior
+import Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation
 import Micro.Actions.Combat.Decisioning.Formation.FormationHold
 import Micro.Actions.Combat.Decisioning.Kiting.{DuelScope, KiteDecision, KiteEngine, KiteProfiles, KiteSituation, StandDown}
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques
@@ -60,7 +61,16 @@ object FightSnapshot {
     FightSnapshot(
       canAct = unit.alive,
       dodgeNeeded = combat.techniqueIs(Techniques.Dodge),
-      marchOwnsFeet = combat.techniqueIs(Techniques.Walk),
+      // March owns the feet exactly when the WalkStage mop-up yields
+      // them: the dress and the retreat keep forming/withdrawing
+      // frames, the mop-up roams the rest. One kernel, two readers -
+      // the hint and the stage never disagree about who walks.
+      marchOwnsFeet = ! TechniquePipeline.WalkStage.mopUpOwnsUnclaimed(
+        dressHeld = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Dress,
+        retreatHeld = Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame),
+        hasVisibleEnemies = With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior),
+        freshExists = HuntBehavior.huntables(unit).exists(t =>
+          HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding))),
       crucialVictimArmed = false,
       retreatOrdered = readRetreat(unit),
       loadedShot = VolleyDiscipline.shouldVolley(
@@ -79,7 +89,7 @@ object FightSnapshot {
         sight) != StandDown,
       dressHolds = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Dress,
       closeCalled = readClose(unit),
-      searchWanted = readSearch(unit, target, motionHeld))
+      searchWanted = readSearch(unit, combat, target, motionHeld))
   }
 
   /** Retreat read: the held squad verdict, overruled by the cluster posture. */
@@ -98,8 +108,11 @@ object FightSnapshot {
       .exists(f => unit.pixelDistanceEdge(f) > unit.pixelRangeAgainst(f))
   }
 
-  /** Search read: the blind mop-up gate plus its latch, read-only. */
-  private def readSearch(unit: FriendlyUnitInfo, target: Option[UnitInfo], motionHeld: Tactic.Squads.Decisions.MotionVerdict.Mode): Boolean =
+  /** Search read: the blind mop-up gate plus its latch, read-only.
+    * Mirrors HuntStage.execute (dressed-line veto, then the same latch):
+    * prediction and dispatch claim the same frames. */
+  private def readSearch(unit: FriendlyUnitInfo, combat: Combat, target: Option[UnitInfo], motionHeld: Tactic.Squads.Decisions.MotionVerdict.Mode): Boolean =
+    ! ApproachEnemyFormation.eligible(unit, combat) &&
     HuntBehavior.shouldHunt(
       umsMode = With.umsMode,
       hasVisibleEnemies = With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior),
@@ -112,5 +125,5 @@ object FightSnapshot {
       targetBeyondSight = target.exists(t => ! t.visible && unit.pixelsToGetInRange(t) > unit.sightPixels + HuntBehavior.sightMarginPixels),
       verdictDuel = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Duel,
       dressHeld = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Dress) &&
-      HuntBehavior.huntLatched(unit)
+      HuntBehavior.pickLatched(unit).exists(foe => ! foe.visible)
 }
