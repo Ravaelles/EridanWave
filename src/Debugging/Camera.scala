@@ -9,8 +9,19 @@ import ProxyBwapi.UnitInfo.UnitInfo
 import Utilities.Time.Seconds
 import bwapi.MouseButton
 
-class Camera extends TimedTask {
+object Camera {
 
+  /** Anchor pick (pure for the suite): the lowest-ID alive warrior, never
+    * ammo or workers - IDs only grow, so the frame follows one veteran
+    * until it dies instead of jumping between living hulls. A death hands
+    * the camera to the next veteran, exactly once. */
+  def anchorWarrior(units: Seq[UnitInfo]): Option[UnitInfo] =
+    Maff.minBy(units.view.filter(u =>
+      u.alive && u.unitClass.isWarrior &&
+        u.isNone(Protoss.Interceptor, Protoss.Scarab, Terran.SpiderMine)))(_.id)
+}
+
+class Camera extends TimedTask {
   withSkipsMax(0)
   withCosmetic(true)
   
@@ -61,30 +72,22 @@ class Camera extends TimedTask {
     val unitInterests       = eligibleUnits.map(unit => (unit, totalInterest(unit)))
     val mostInterestingUnit = Maff.maxBy(unitInterests)(_._2)
 
-    // Alpha centroid (owner order): with follow-cam on, watch the main
-    // army's centroid instead of chasing the most novel unit - wandering
-    // observers steal the frame while the ball fights elsewhere. Falls
-    // back to the novelty pick while the alpha is empty or gone.
-    val alpha = With.tactics.attackSquad
-    val followingAlpha = alpha.units.nonEmpty
-    if (followingAlpha) {
-      focusUnit = null
-      focus = alpha.centroidGround
-      tweenFrom = focus
-      if (alpha.fightConsensus) setCameraSpeed(With.configuration.cameraDynamicSpeedSlowest)
-      else setCameraSpeed(With.configuration.cameraDynamicSpeedFastest)
-      With.viewport.centerOn(focus)
-    } else if (mostInterestingUnit.isDefined) {
-      focusOn(mostInterestingUnit.get._1)
-    }
-
-    if ( ! followingAlpha) {
-      if (focusUnit != null && focusUnit.battle.isDefined) {
-        setCameraSpeed(With.configuration.cameraDynamicSpeedSlowest)
-      }
-      else {
-        setCameraSpeed(With.configuration.cameraDynamicSpeedFastest)
-      }
+    // Hard anchor (owner order): the frame always follows the lowest-ID
+    // alive warrior instead of chasing centroids and novelties - the
+    // pick cannot flap (IDs only grow), so the only jump left is the
+    // handover on death, carried by the tween below. No warriors left:
+    // fall back to the novelty pick instead of freezing.
+    Camera.anchorWarrior(With.units.ours.toSeq) match {
+      case Some(anchor) => followAnchor(anchor)
+      case None if mostInterestingUnit.isDefined =>
+        focusOn(mostInterestingUnit.get._1)
+        if (focusUnit != null && focusUnit.battle.isDefined) {
+          setCameraSpeed(With.configuration.cameraDynamicSpeedSlowest)
+        }
+        else {
+          setCameraSpeed(With.configuration.cameraDynamicSpeedFastest)
+        }
+      case None =>
     }
     
     tween()
@@ -99,6 +102,24 @@ class Camera extends TimedTask {
     focusUnit = unit
     focusFrame = With.frame
     tweenFrom = focus
+  }
+
+  /** Hard follow (owner order): take the anchor now when there is none
+    * or it died - never through the refocus cooldown, so a death hands
+    * the frame over instead of staring at a corpse. A living anchor
+    * never re-takes, so the tween glides instead of jumping. */
+  private def followAnchor(anchor: UnitInfo): Unit = {
+    if (focusUnit == null || ! focusUnit.alive || focusUnit.id != anchor.id) {
+      focusUnit = anchor
+      focusFrame = With.frame
+      tweenFrom = focus
+    }
+    if (focusUnit.battle.isDefined) {
+      setCameraSpeed(With.configuration.cameraDynamicSpeedSlowest)
+    }
+    else {
+      setCameraSpeed(With.configuration.cameraDynamicSpeedFastest)
+    }
   }
   
   def setCameraSpeed(speed: Int): Unit = {
