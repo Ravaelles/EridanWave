@@ -299,6 +299,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Loaded walk-down holds instead (2026-12-03, owner: Walk/Volley wchodza we wroga w zasiegu bez strzalu): SearchBehavior walk-down never asked the volley - lone+hittable+visible walked at the foe even loaded. New holdsLoadedVolley kernel (suite red-first, proved red by stash) + hold leg in run (geometric read, never grid alone - blips keep walking). Base 1777 green, jar synced. A/B 1Drag_v_1Zeal x4: 4-0 (V532/V629/V563/V530, k4/l0, hits 8/14/10/10, zero waste/flap; hold fired 0x - flicker-loaded shape rare on this map, guard armed). ZealDrag_v_Lings x2: 2-0 (k64/l7, full clears, roam intact). Doctrine complete: every walker (Volley, Kite verdict, Formation gate, Close StandAndFire, Hunt visible-decline, AdvanceGate aimingVolley, Search hold) now defers to the loaded volley. KEEP as guard.
 
+- SearchHold StarEngine keeper 2026-12-03 (owner: long-term tests so loaded guns never walk in again): SearchHoldDoctrineSuite - hold pilot reads shipped VolleyHold.shouldVolley every tick vs walk-down disease control on a passive foe (flicker isolated: pickless loaded+hittable). Live loop over 300 ticks: hold drift 0px minGap 96px dealt 160 holds 8; walk drift 96px minGap 0px dealt 160. Engine resolves no windups so volley timing ties by construction - feet discipline is what it pins (plus kernel unit rows + UMS ledger watch). StarEngine kite family 18/18 green. KEEP.
+
 ## Parked (do not touch)
 
 - 3Drag, 1v4, 2Zeal lings, LingsHydra, P_v_Lurkers maps (unwinnable setups or separate units).
