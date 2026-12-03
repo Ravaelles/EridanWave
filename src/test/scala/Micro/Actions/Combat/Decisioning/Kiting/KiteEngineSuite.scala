@@ -747,6 +747,16 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! KiteEngine.kitesOneTouch(false, 17, 0, 3.5))
   }
 
+  test("a volley that kills answers even on one touch") {
+    // Owner order (Wounded finisher): withholding the killing shot
+    // donates the game for nothing - a dead foe answers nothing, so
+    // the one-touch veto yields to the finisher.
+    assert(KiteEngine.finisherKills(foeHp = 10, volleyDamage = 10))
+    assert(KiteEngine.finisherKills(foeHp = 1, volleyDamage = 20))
+    assert( ! KiteEngine.finisherKills(foeHp = 11, volleyDamage = 10))
+    assert( ! KiteEngine.finisherKills(foeHp = 100, volleyDamage = 20))
+  }
+
   test("kiting needs a confirmed press inside three and a half tiles") {
     // Owner order: no kite without an enemy this close that can attack
     // us with the bonus - yielding ground to unthreatening proximity

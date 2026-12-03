@@ -26,7 +26,7 @@ import Micro.Agency.UnitIntentionReason
 import ProxyBwapi.Orders
 import Micro.Targeting.TradeSense
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
-import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Tactic.Squads.Decisions.ClusterPosture
 import Tactic.Squads.Decisions.MarchDress
 import Tactic.Squads.Decisions.MotionVerdict
@@ -125,7 +125,7 @@ private[Decisioning] object EngagePipeline {
       // march home; non-warriors keep walking.
       val aimingVolley = unit.unitClass.isWarrior && ! combat.shouldRetreat &&
         VolleyDiscipline.shouldVolley(retreating = false, unit.cooldownLeft, combat.designatedInRange) &&
-        ! EngagePipeline.oneTouchVeto(unit)
+        ! EngagePipeline.oneTouchVeto(unit, combat.target)
       val meleeStatic = unit.unitClass.melee && ! combat.shouldRetreat && Maff.minBy(unit.matchups.targetsInRange)(
         _.pixelDistanceEdge(unit)).exists(_.unitClass.isBuilding)
       // Close-vetoed advance (owner order, Dragoons_v_Zealots): the duel
@@ -337,7 +337,7 @@ private[Decisioning] object EngagePipeline {
       // Reads the shared vintage on Combat: the march gate above holds
       // for exactly the volleys this gate spends, never for grid blips.
       if (VolleyDiscipline.shouldVolley(retreating = combat.shouldRetreat, unit.cooldownLeft, combat.designatedInRange) &&
-        ! EngagePipeline.oneTouchVeto(unit)) {
+        ! EngagePipeline.oneTouchVeto(unit, combat.target)) {
         if (AttackIfReadyBehavior.run(unit, combat)) {
           return UnitControl.Claimed
         }
@@ -722,7 +722,7 @@ private[Decisioning] object EngagePipeline {
    * gate (volley stage, advance pre-read), same vintage as the duel's
    * snapshot: scope off the field, melee gap off live threats.
    */
-  private[Decisioning] def oneTouchVeto(unit: FriendlyUnitInfo): Boolean = {
+  private[Decisioning] def oneTouchVeto(unit: FriendlyUnitInfo, target: Option[UnitInfo]): Boolean = {
     val foeWarriors = With.units.enemy.view.filter(u => u.alive && u.unitClass.isWarrior)
     val scope = DuelScope.read(
       With.enemies.exists(_.isZerg),
@@ -731,8 +731,9 @@ private[Decisioning] object EngagePipeline {
       foeWarriors.exists(u => Protoss.Dragoon(u) || Protoss.Zealot(u)))
     val nearestMeleeTiles = Maff.minBy(unit.matchups.threats.view.filter(t => t.likelyStillThere && t.unitClass.melee))(
       unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    val finisher = target.exists(t => KiteEngine.finisherKills(t.totalHealth, unit.damageOnNextHitAgainst(t)))
 
-    KiteEngine.kitesOneTouch(scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, nearestMeleeTiles)
+    ! finisher && KiteEngine.kitesOneTouch(scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, nearestMeleeTiles)
   }
 }
 

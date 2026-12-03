@@ -40,7 +40,7 @@ object ScavengeBehavior extends Micro.Actions.BehaviorContract {
       // Same rule as the dance, the charge and the terminal - one
       // verdict, shared. One-touch hulls never plant with the rest.
       if (VolleyDiscipline.shouldVolley(retreating = false, unit.cooldownLeft, unit.matchups.targetsInRange.nonEmpty) &&
-        ! EngagePipeline.oneTouchVeto(unit)) {
+        ! EngagePipeline.oneTouchVeto(unit, combat.target)) {
         unit.agent.act("Snipe")
         Micro.Agency.Commander.hold(unit)
 

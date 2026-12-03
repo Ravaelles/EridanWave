@@ -140,6 +140,14 @@ object KiteEngine {
   def kitesOneTouch(duel: Boolean, totalHp: Int, cooldownLeft: Int, nearestMeleeTiles: Double): Boolean =
     duel && totalHp < oneTouchHp && cooldownLeft <= 0 && nearestMeleeTiles <= oneTouchTiles
 
+  /**
+   * Finisher (pure hp for the suite): a volley that kills answers even
+   * on one touch - withholding it donates the game for nothing, since
+   * a dead foe answers nothing. Same vintage as the veto below.
+   */
+  def finisherKills(foeHp: Int, volleyDamage: Int): Boolean =
+    foeHp <= volleyDamage
+
   /** Mirror press (owner order, Dragoons_v_Zealots): a PvP dragoon with
    * seven-plus frames on the gun and enemy melee inside 3.4 tiles
    * always yields - standing lets blades close for free. No health,

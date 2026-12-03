@@ -37,7 +37,7 @@ object AbuseBehavior extends Micro.Actions.BehaviorContract {
       cooldownLeft = unit.cooldownLeft,
       hasHittable = unit.matchups.targetsInRange.nonEmpty) &&
       combat.target.exists(t => VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t))) &&
-      ! EngagePipeline.oneTouchVeto(unit)) {
+      ! EngagePipeline.oneTouchVeto(unit, combat.target)) {
       if (AttackIfReadyBehavior.run(unit, combat)) return true
 
       Commander.hold(unit)
