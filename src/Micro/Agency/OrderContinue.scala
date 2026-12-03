@@ -50,4 +50,24 @@ object OrderContinue {
    */
   def attackMoveContinues(onGoal: Boolean, movedRecently: Boolean, holdsCourse: Boolean, stuck: Boolean): Boolean =
     onGoal && movedRecently && holdsCourse && ! stuck
+
+  /**
+   * Firing-solution hold (pure numbers for the suite, owner order,
+   * 1Drag_v_1Zeal): an ordered attack whose gun is imminent keeps its
+   * solution instead of chasing micro-drifts - re-moving to re-aim
+   * resets turn and windup and the volley never leaves (f23 ordered in
+   * range, f29 closein 5px re-aim cancelled it, damage f49 instead of
+   * ~f35). In range holds as before; out of range holds only inside the
+   * band while the victim closes - a fleeing victim still gets chased,
+   * a far one walked down. Kiting, retreats and dodges keep their
+   * explicit interrupt (moveOverriding) untouched.
+   */
+  def holdsFiringSolution(
+    inRange: Boolean,
+    beyondTiles: Double,
+    closingOnUs: Boolean,
+    framesToReady: Int,
+    latencyFrames: Int,
+    bandTiles: Double): Boolean =
+    framesToReady <= latencyFrames + 2 && (inRange || (beyondTiles <= bandTiles && closingOnUs))
 }

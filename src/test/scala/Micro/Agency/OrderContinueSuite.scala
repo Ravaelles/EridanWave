@@ -38,4 +38,18 @@ class OrderContinueSuite extends AnyFunSuite {
     assert( ! OrderContinue.attackMoveContinues(onGoal = true, movedRecently = false, holdsCourse = true, stuck = false))
     assert( ! OrderContinue.attackMoveContinues(onGoal = true, movedRecently = true, holdsCourse = true, stuck = true))
   }
+
+  test("an ordered volley holds its solution through micro-drifts (1Drag_v_1Zeal f23-f31)") {
+    // Owner order: f23 attack in range, f29 closein 5px re-aim cancelled
+    // the windup, damage f49 instead of ~f35 - re-moving to re-aim resets
+    // turn and windup and the volley never leaves. In range holds as
+    // before; out of range holds only inside the forced band while the
+    // victim closes (a fleeing victim still gets chased, a far one
+    // walked down).
+    assert(OrderContinue.holdsFiringSolution(inRange = true, beyondTiles = -1.0, closingOnUs = false, framesToReady = 0, latencyFrames = 2, bandTiles = 1.0))
+    assert(OrderContinue.holdsFiringSolution(inRange = false, beyondTiles = 0.16, closingOnUs = true, framesToReady = 0, latencyFrames = 2, bandTiles = 1.0))
+    assert( ! OrderContinue.holdsFiringSolution(inRange = false, beyondTiles = 0.16, closingOnUs = false, framesToReady = 0, latencyFrames = 2, bandTiles = 1.0))
+    assert( ! OrderContinue.holdsFiringSolution(inRange = false, beyondTiles = 1.1, closingOnUs = true, framesToReady = 0, latencyFrames = 2, bandTiles = 1.0))
+    assert( ! OrderContinue.holdsFiringSolution(inRange = true, beyondTiles = -1.0, closingOnUs = false, framesToReady = 30, latencyFrames = 2, bandTiles = 1.0))
+  }
 }

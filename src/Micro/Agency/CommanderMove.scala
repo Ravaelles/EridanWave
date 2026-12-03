@@ -172,16 +172,27 @@ object CommanderMove extends BehaviorContract {
 
     // Never cancel an imminent volley: an attack order on a live target
     // in range owns the frame while the shot is about to leave -
-    // re-issuing a move over it trades the volley for a step. A cooling
-    // gun owns nothing: the shot already fired, and standing through the
-    // whole cooldown under it pins kiting hulls in place while the
-    // presser walks in (1DragWounded: the dragoon stood every cooldown
-    // behind its own order and died standing). Kiting, retreats and
-    // dodges run after the march and interrupt explicitly when they must.
+    // re-issuing a move over it trades the volley for a step. Out of
+    // range the solution holds too, but only inside the forced band
+    // while the victim closes: re-aiming a 5px drift resets turn and
+    // windup and the volley never leaves (1Drag_v_1Zeal: f23 ordered in
+    // range, f29 closein 5px re-aim cancelled it, damage f49 instead of
+    // ~f35). A cooling gun owns nothing: the shot already fired, and
+    // standing through the whole cooldown under it pins kiting hulls in
+    // place while the presser walks in (1DragWounded: the dragoon stood
+    // every cooldown behind its own order and died standing). Kiting,
+    // retreats and dodges run after the march and interrupt explicitly
+    // when they must.
     if ( ! overrideFiringSolution &&
       (unit.order == Orders.AttackUnit || unit.order == Orders.AttackTile) &&
-      unit.orderTarget.exists(t => t.alive && t.visible && unit.inRangeToAttack(t) &&
-        unit.framesToBeReadyForAttackOrder(t) <= With.latency.latencyFrames + 2)) return
+      unit.orderTarget.exists(t => t.alive && t.visible &&
+        OrderContinue.holdsFiringSolution(
+          unit.inRangeToAttack(t),
+          unit.pixelsToGetInRange(t) * Maff.inv32,
+          t.speedApproaching(unit.pixel) > 0,
+          unit.framesToBeReadyForAttackOrder(t),
+          With.latency.latencyFrames,
+          Micro.Actions.Combat.Decisioning.Combat.EngageAdvance.forcedAttackTiles))) return
 
     if (CommanderCore.autoUnburrow(unit)) return
 
