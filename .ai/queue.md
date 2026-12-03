@@ -301,6 +301,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - SearchHold StarEngine keeper 2026-12-03 (owner: long-term tests so loaded guns never walk in again): SearchHoldDoctrineSuite - hold pilot reads shipped VolleyHold.shouldVolley every tick vs walk-down disease control on a passive foe (flicker isolated: pickless loaded+hittable). Live loop over 300 ticks: hold drift 0px minGap 96px dealt 160 holds 8; walk drift 96px minGap 0px dealt 160. Engine resolves no windups so volley timing ties by construction - feet discipline is what it pins (plus kernel unit rows + UMS ledger watch). StarEngine kite family 18/18 green. KEEP.
 
+- Volley timing matrix + veto REVERTED 2026-12-04 (owner: zwlekac z atakiem, volley gdy wrog bardzo blisko; gap-at-order measured 2.2/1.1 alternating = rushed every other volley): StarEngine matrix (shipped kernels only) - delay floor 1.5 wins slow: slowlot 0 vs 72 hits same kill tick, slowling 20 vs 45; fast untestable in engine (no map edges) so production gate stayed slow-only per owner order. Shipped veto (KiteDecision+VolleyDuelStage+ForceAttack slow-far gate, red-first) REVERTED: Lings showed Hold<>AttackMove 530x flip-flop on a hard 1.5 band without hysteresis (rule 10) while timeouts stayed pre-existing (baseline 0-2 too); 1Drag gained (far volleys 67%->~30%, hits ~-2) but cost +~100f kills. Lesson kept in the keeper suite; real fix needs a latched band shared by all three readers (rule 11) as its own unit. Tree back at SearchHold HEAD, jar clean-rebuilt.
+
 ## Parked (do not touch)
 
 - 3Drag, 1v4, 2Zeal lings, LingsHydra, P_v_Lurkers maps (unwinnable setups or separate units).
