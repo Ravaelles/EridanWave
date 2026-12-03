@@ -200,7 +200,8 @@ private[Decisioning] object EngagePipeline {
           unit.pixelDistanceEdge(_))
         val forcedWindow = forcedVictim.isDefined &&
           EngageAdvance.forcesAttackWindow(
-            forcedVictim.map(v => unit.pixelsToGetInRange(v) * Maff.inv32).getOrElse(Double.PositiveInfinity)) &&
+            forcedVictim.map(v => unit.pixelsToGetInRange(v) * Maff.inv32).getOrElse(Double.PositiveInfinity),
+            unit.totalHealth) &&
           unit.unitClass.isWarrior && ! combat.shouldRetreat &&
           ! EngagePipeline.oneTouchVeto(unit, forcedVictim)
         if (forcedWindow) {

@@ -1,5 +1,6 @@
 package Micro.Actions.Combat.Decisioning.Combat
 
+import Micro.Actions.Combat.Decisioning.Kiting.KiteEngine
 import Tactic.Squads.Decisions.MotionVerdict
 
 /**
@@ -75,11 +76,14 @@ object EngageAdvance {
   /** Forced attack band, in tiles beyond attack range: inside it the
    * hull attacks its nearest victim instead of marching - closing the
    * last tile deliberately starts the firing solution, while a march
-   * move to a slot or terminus only sidesteps it. */
+   * move to a slot or terminus only sidesteps it. Only hulls healthy
+   * enough to trade contact (the kite-ban bar - a wounded hull walking
+   * into blades donates instead of fighting, 1DragWounded f11 closein
+   * dead by f100 without a shot). */
   var forcedAttackTiles: Double = 1.0
 
-  def forcesAttackWindow(tilesBeyondRange: Double): Boolean =
-    tilesBeyondRange <= forcedAttackTiles
+  def forcesAttackWindow(tilesBeyondRange: Double, totalHealth: Int): Boolean =
+    tilesBeyondRange <= forcedAttackTiles && totalHealth >= KiteEngine.loadedPlantHp
 
   /**
    * Brace entry (pure flags, owner order, 1Drag_v_1Zeal): a hull closing

@@ -153,9 +153,18 @@ class EngageAdvanceSuite extends AnyFunSuite {
   test("within a tile of attack range the hull attacks instead of marching (1Drag_v_1Zeal)") {
     // Closing the last tile deliberately starts the firing solution,
     // while a march move to a slot or terminus only sidesteps it.
-    assert(EngageAdvance.forcesAttackWindow(tilesBeyondRange = 1.0))
-    assert(EngageAdvance.forcesAttackWindow(tilesBeyondRange = 0.0))
-    assert(EngageAdvance.forcesAttackWindow(tilesBeyondRange = -2.0))
-    assert( ! EngageAdvance.forcesAttackWindow(tilesBeyondRange = 1.1))
+    assert(EngageAdvance.forcesAttackWindow(tilesBeyondRange = 1.0, totalHealth = 180))
+    assert(EngageAdvance.forcesAttackWindow(tilesBeyondRange = 0.0, totalHealth = 40))
+    assert(EngageAdvance.forcesAttackWindow(tilesBeyondRange = -2.0, totalHealth = 180))
+    assert( ! EngageAdvance.forcesAttackWindow(tilesBeyondRange = 1.1, totalHealth = 180))
+  }
+
+  test("a wounded hull never force-attacks into blades (1DragWounded_v_1Zeal f11)") {
+    // f11 forced close-in walked a ~26hp dragoon at the zealot and it
+    // died by ~f100 without a shot - below the trade bar a hull kites
+    // instead of closing (same bar the loaded plant stands on).
+    assert( ! EngageAdvance.forcesAttackWindow(tilesBeyondRange = 1.0, totalHealth = 39))
+    assert( ! EngageAdvance.forcesAttackWindow(tilesBeyondRange = 0.0, totalHealth = 25))
+    assert(EngageAdvance.forcesAttackWindow(tilesBeyondRange = 0.5, totalHealth = 40))
   }
 }
