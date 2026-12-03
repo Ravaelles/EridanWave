@@ -30,4 +30,14 @@ class FacingAwaySuite extends AnyFunSuite {
     assert( ! FacingAway.dismissMelee(isMelee = false, foeShowsBack = true))
     assert( ! FacingAway.dismissMelee(isMelee = false, foeShowsBack = false))
   }
+
+  test("a foe three-fifths turned still faces us (1Drag_v_1Zeal)") {
+    // Owner order: plus-minus seventy degrees counts as facing - a
+    // blade arcing into the duel meets the hold before it arrives,
+    // not after it turns head-on. Past seventy the duel owns the
+    // frame instead.
+    assert(FacingAway.facingUs(foeAngle = 0.0, radiansFoeToUs = Math.PI / 3))
+    assert(FacingAway.facingUs(foeAngle = 0.0, radiansFoeToUs = 70.0 * Math.PI / 180.0))
+    assert( ! FacingAway.facingUs(foeAngle = 0.0, radiansFoeToUs = 71.0 * Math.PI / 180.0))
+  }
 }

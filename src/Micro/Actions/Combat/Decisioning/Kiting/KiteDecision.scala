@@ -46,6 +46,7 @@ object KiteDecision {
     // yielding to unthreatening proximity donates it for free. Holds
     // plant their volleys regardless; only the yield is gated.
     KiteCooldownBars.bar(dragoon, scope.zergRules, scope.pvpRules, f)
+      .orElse(KiteEarlyHold.hold(f))
       .orElse(KiteEntryGates.gate(dragoon, scope.zergRules, scope.pvpRules, scope.terranPure, f))
       .orElse(KiteAbsolutes.flee(dragoon, f))
       .orElse(KitePosture.hold(dragoon, scope.zergRules, scope.pvpRules, scope.terranPure, f))

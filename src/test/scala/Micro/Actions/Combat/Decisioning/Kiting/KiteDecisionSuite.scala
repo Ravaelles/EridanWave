@@ -2245,4 +2245,81 @@ class KiteDecisionSuite extends AnyFunSuite {
       zealotPackCount = 0)
     assert(KiteDecision.decide(pvp, zealot, pressed) == Kite(packMeleeNearby = true))
   }
+
+  test("a fresh hull holds the shot for a committed head-on chaser (1Drag_v_1Zeal)") {
+    // Owner order: walking out to meet a committed run donates the
+    // duel - a fresh loaded hull with a chaser closing head-on plants
+    // before arrival instead of marching into it. The fresh shields
+    // below never stand a committed chase down: the hold outranks
+    // every fresh-ground StandDown, the contact bar above keeps
+    // cooling contact kiting as before.
+    val pvp = KiteProfiles.DragoonVsZealots
+    val opening = base.copy(
+      raceZerg = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = true,
+      meleeChase = false,
+      gunsNear = false,
+      hydraClosing = false,
+      meleeNearMargin = false,
+      hasMeleeNearby = false,
+      enemyInMargin = true,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      lingClose33 = false,
+      meleeClose34 = false,
+      meleeClose37 = false,
+      nearestEnemyTiles = 9.0,
+      enemyCanAttackWithBonus = true,
+      noFriendlyZealots = true,
+      clearWithin2Tiles = true,
+      nothingReachesWithBonus = true,
+      victimInRange = false,
+      preyVictim = false,
+      outrangedVictim = false,
+      fullyHealthy = true,
+      cooldownLeft = 0,
+      shieldWound = 0,
+      shieldPoints = 80,
+      maxShields = 80,
+      totalHealth = 180,
+      hitPoints = 100,
+      hasHittable = false,
+      hasVictim = true,
+      nearestMeleeTiles = 9.0,
+      edgeTiles = 3.3,
+      atEdge = false,
+      fastestBladeSpeed = 0.0,
+      unitTopSpeed = 2.0,
+      dragoonMatesHpTotal = 0,
+      dragoonMatesCount = 0,
+      hasDesignatedChaser = true,
+      chaserGapPx = 300.0,
+      chaserRangePx = 0.0,
+      chaserClosingPxPerFrame = 4.0,
+      chaserFacingUs = true,
+      isVultureChaser = false,
+      chaserTopSpeedPxPerFrame = 4.0,
+      ownRangeVsChaserPx = 128.0,
+      brakingGlidePx = 16.0,
+      latencyFrames = 2,
+      templarNear = false,
+      anchorIsBuilding = false,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      foeZealotsInMargin = 0,
+      matesInMargin = 0,
+      packIntact = false,
+      attackingMelee = false,
+      framesSinceDamage = 0,
+      zealotPackHpTotal = 0,
+      zealotPackCount = 0)
+    assert(KiteDecision.decide(pvp, zealot, opening) == HoldShot)
+  }
 }

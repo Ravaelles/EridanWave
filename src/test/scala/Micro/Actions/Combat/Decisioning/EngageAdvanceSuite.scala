@@ -150,13 +150,16 @@ class EngageAdvanceSuite extends AnyFunSuite {
       inContact = false, attackWindow = false, retreating = true))
   }
 
-  test("within a tile of attack range the hull attacks instead of marching (1Drag_v_1Zeal)") {
-    // Closing the last tile deliberately starts the firing solution,
-    // while a march move to a slot or terminus only sidesteps it.
-    assert(EngageAdvance.forcesAttackWindow(tilesBeyondRange = 1.0, totalHealth = 180))
+  test("within two and a half tiles the hull attacks instead of marching (1Drag_v_1Zeal)") {
+    // Closing the last tiles deliberately starts the firing solution,
+    // while a march move to a slot or terminus only sidesteps it: any
+    // victim the gun can reach inside two and a half tiles earns the
+    // attack order, not the march.
+    assert(EngageAdvance.forcesAttackWindow(tilesBeyondRange = 2.5, totalHealth = 180))
+    assert(EngageAdvance.forcesAttackWindow(tilesBeyondRange = 1.1, totalHealth = 180))
     assert(EngageAdvance.forcesAttackWindow(tilesBeyondRange = 0.0, totalHealth = 40))
     assert(EngageAdvance.forcesAttackWindow(tilesBeyondRange = -2.0, totalHealth = 180))
-    assert( ! EngageAdvance.forcesAttackWindow(tilesBeyondRange = 1.1, totalHealth = 180))
+    assert( ! EngageAdvance.forcesAttackWindow(tilesBeyondRange = 2.6, totalHealth = 180))
   }
 
   test("a wounded hull never force-attacks into blades (1DragWounded_v_1Zeal f11)") {

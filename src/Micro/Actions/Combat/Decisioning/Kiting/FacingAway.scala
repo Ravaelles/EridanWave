@@ -10,8 +10,11 @@ import Mathematics.Maff
  */
 object FacingAway {
 
-  /** Inside this half-angle around us the enemy looks at us. */
-  val facingHalfAngle: Double = Math.PI / 4
+  /** Inside this half-angle around us the enemy looks at us
+    * (owner order, 1Drag_v_1Zeal): plus-minus seventy degrees counts
+    * as facing - a blade arcing into the duel meets the hold before
+    * it arrives, not after it turns head-on. */
+  val facingHalfAngle: Double = 70.0 * Math.PI / 180.0
 
   /** Past this angle the enemy shows its back. */
   val backAngle: Double = 3 * Math.PI / 4
