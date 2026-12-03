@@ -67,10 +67,13 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
    * Search release (pure flags for the suite): a latched spot releases
    * to live contact (the duel owns it outright), on arrival, or when
    * the hold outlives its window - then the line re-picks instead of
-   * marching at a ghost until the clock runs out.
+   * marching at a ghost until the clock runs out. Only visible contact
+   * releases: a sensed-but-unseen foe in range is declined by the duel,
+   * so dropping the latch mills the pack instead of walking the hider
+   * down until it shows.
    */
-  def releaseSearch(hasContact: Boolean, arrived: Boolean, heldFrames: Int): Boolean =
-    hasContact || arrived || heldFrames > searchHoldFrames
+  def releaseSearch(hasVisibleContact: Boolean, arrived: Boolean, heldFrames: Int): Boolean =
+    hasVisibleContact || arrived || heldFrames > searchHoldFrames
 
   /**
    * Mop-up ownership (pure flags for the suite, mirrors HuntBehavior):
@@ -135,7 +138,7 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     // outlives its window. State rides the object, reset per game.
     searchSpots.get(unit.id).foreach { case (pixel, frame) =>
       if (releaseSearch(
-        hasContact = unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty,
+        hasVisibleContact = unit.matchups.targetsInRange.exists(_.visible) || unit.matchups.threatsInRange.exists(_.visible),
         arrived = unit.pixelDistanceCenter(pixel) <= searchArriveTiles * 32.0,
         heldFrames = With.frame - frame)) searchSpots.remove(unit.id)
     }

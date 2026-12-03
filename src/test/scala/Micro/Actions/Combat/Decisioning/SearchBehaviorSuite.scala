@@ -79,11 +79,19 @@ class SearchBehaviorSuite extends AnyFunSuite {
     // the release, never the sight edge.
     assert(SearchBehavior.searchHoldFrames == 480)
     assert(SearchBehavior.searchArriveTiles == 2.0)
-    assert(SearchBehavior.releaseSearch(hasContact = true, arrived = false, heldFrames = 0))
-    assert(SearchBehavior.releaseSearch(hasContact = false, arrived = true, heldFrames = 0))
-    assert(SearchBehavior.releaseSearch(hasContact = false, arrived = false, heldFrames = 481))
-    assert( ! SearchBehavior.releaseSearch(hasContact = false, arrived = false, heldFrames = 480))
-    assert( ! SearchBehavior.releaseSearch(hasContact = false, arrived = false, heldFrames = 0))
+    assert(SearchBehavior.releaseSearch(hasVisibleContact = true, arrived = false, heldFrames = 0))
+    assert(SearchBehavior.releaseSearch(hasVisibleContact = false, arrived = true, heldFrames = 0))
+    assert(SearchBehavior.releaseSearch(hasVisibleContact = false, arrived = false, heldFrames = 481))
+    assert( ! SearchBehavior.releaseSearch(hasVisibleContact = false, arrived = false, heldFrames = 480))
+    assert( ! SearchBehavior.releaseSearch(hasVisibleContact = false, arrived = false, heldFrames = 0))
+  }
+
+  test("an invisible contact never releases the walk-down") {
+    // Owner order (ZDLH closure): a sensed-but-unseen foe in range
+    // releases nothing - the duel declines the invisible, so dropping
+    // the latch mills the pack between the spot and the vicinity
+    // instead of walking the hider down until it shows.
+    assert( ! SearchBehavior.releaseSearch(hasVisibleContact = false, arrived = false, heldFrames = 10))
   }
 
 }
