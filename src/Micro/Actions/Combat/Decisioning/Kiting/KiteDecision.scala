@@ -55,7 +55,12 @@ object KiteDecision {
         case other => other
       }
       .map {
-        case Kite(_) if f.isDragoon && KiteEngine.plantsLoadedVolley(f.cooldownLeft, f.totalHealth, f.hasVictim) => HoldVolley
+        // Loaded plant (owner order, 1Drag_v_1Zeal): a hot loaded gun
+        // with something hittable plants instead of kiting - but only
+        // what it can hit, never into an approach (the duel below owns
+        // that). Cooling contact never reaches this map: the bar above
+        // already holds the kite through it.
+        case Kite(_) if f.isDragoon && KiteEngine.plantsLoadedVolley(f.cooldownLeft, f.totalHealth, f.hasVictim, f.hasHittable) => HoldVolley
         case other => other
       }
       .getOrElse(StandDown)

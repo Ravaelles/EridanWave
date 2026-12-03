@@ -289,6 +289,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Geyser pocket 1Drag_v_3Zeal 2026-12-02 (wlasciciel: umieramy wchodzac w gejzer; dziury: held-heading i fallback bez korytarza/mineralow + walkable clamp po walidacji. Fix: korytarz i mineraly na kazdej sciezce + clearOfMinerals w fallbacku. A/B x3: 2-1 (V3/0 + V3/0 + D0/1 f821 na NE, poza 4-tile'owym marginesem). KEEP - pierwsze winy na 1v3/1v4.
 
+- Contact kite lock + hittable plant 2026-12-03 (owner: cd>=7 + melee<=2.7 always kites; loaded plant only what it can hit): pressesContact kernel + bar-first seat above every plant/hold + 4-arg plantsLoadedVolley (hasHittable gate) + suites (kernel ghost/lock rows + decide keeper/ghost/lock, red-first). Base 1769 + StarEngine kite 17 green, jar synced. A/B 1Drag_v_1Zeal x4: 4-0 (V563/V530/V563/V530, k4/l0, hits 11/9/8/12, first volley f26/f32/f38/f41, zero waste/flap; ForceAttack f9-17 stands, no f29 cancel; plant-then-volley cadence 12-14 Volley acts). 1-3 hits bar still open (mid-game kite cadence). ZealDrag_v_Lings x3: 2-1 (V1225/V860 full clears k32/l3, D4820 k31/l3 closure - full-HP stragglers + Search mill, parked mop-up family, no stuck/waste). KEEP.
+
 ## Parked (do not touch)
 
 - 3Drag, 1v4, 2Zeal lings, LingsHydra, P_v_Lurkers maps (unwinnable setups or separate units).

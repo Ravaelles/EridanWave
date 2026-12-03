@@ -2021,10 +2021,12 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(dragoon, zealot, returned) != HoldShot)
   }
 
-  test("a loaded healthy dragoon with a victim plants instead of kiting (1Drag_v_1Zeal)") {
+  test("a loaded healthy dragoon with a hittable victim plants instead of kiting (1Drag_v_1Zeal)") {
     // Owner order: cooldown zero and hull whole means the gun shoots -
     // the melee press below would kite a loaded gun out of a volley it
     // could fire point-blank, and the waste ledger never sees it.
+    // Hittable only: planting what the gun cannot see never fires, so
+    // the duel below owns those frames instead.
     val pvp = KiteProfiles.DragoonVsZealots
     val f = base.copy(
       raceZerg = false,
@@ -2037,16 +2039,90 @@ class KiteDecisionSuite extends AnyFunSuite {
       meleeNearMargin = true,
       hasMeleeNearby = true,
       enemyInMargin = true,
-      meleeContactHold = false,
+      meleeContactHold = true,
       meleeWithinRim = false,
-      meleeWithin2Tiles = false,
-      contactCloseKite = false,
-      meleeClose27 = false,
-      meleeVeryClose25 = false,
-      meleeInContactRadius = false,
+      meleeWithin2Tiles = true,
+      contactCloseKite = true,
+      meleeClose27 = true,
+      meleeVeryClose25 = true,
+      meleeInContactRadius = true,
       lingClose33 = false,
-      meleeClose34 = false,
-      meleeClose37 = false,
+      meleeClose34 = true,
+      meleeClose37 = true,
+      nearestEnemyTiles = 1.5,
+      enemyCanAttackWithBonus = true,
+      noFriendlyZealots = false,
+      clearWithin2Tiles = false,
+      nothingReachesWithBonus = true,
+      victimInRange = true,
+      preyVictim = false,
+      outrangedVictim = false,
+      fullyHealthy = false,
+      cooldownLeft = 0,
+      shieldWound = 20,
+      shieldPoints = 60,
+      maxShields = 80,
+      totalHealth = 160,
+      hitPoints = 100,
+      hasHittable = true,
+      hasVictim = true,
+      nearestMeleeTiles = 1.5,
+      edgeTiles = 3.3,
+      atEdge = false,
+      fastestBladeSpeed = 0.0,
+      unitTopSpeed = 2.0,
+      dragoonMatesHpTotal = 0,
+      dragoonMatesCount = 0,
+      hasDesignatedChaser = false,
+      chaserGapPx = 0.0,
+      chaserRangePx = 0.0,
+      chaserClosingPxPerFrame = 0.0,
+      chaserFacingUs = false,
+      isVultureChaser = false,
+      chaserTopSpeedPxPerFrame = 0.0,
+      ownRangeVsChaserPx = 0.0,
+      brakingGlidePx = 16.0,
+      latencyFrames = 2,
+      templarNear = false,
+      anchorIsBuilding = false,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      foeZealotsInMargin = 0,
+      matesInMargin = 0,
+      packIntact = false,
+      attackingMelee = false,
+      framesSinceDamage = 0,
+      zealotPackHpTotal = 0,
+      zealotPackCount = 0)
+    assert(KiteDecision.decide(pvp, zealot, f) == HoldVolley)
+  }
+
+  test("a loaded gun with nothing hittable never plants into an approach (1Drag_v_1Zeal)") {
+    // Same duel but the victim is a memory the gun cannot see: planting
+    // would hold for a volley that never leaves, so the duel below owns
+    // the approach instead - the kite verdict stands.
+    val pvp = KiteProfiles.DragoonVsZealots
+    val ghost = base.copy(
+      raceZerg = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = false,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      meleeNearMargin = true,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeContactHold = true,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = true,
+      contactCloseKite = true,
+      meleeClose27 = true,
+      meleeVeryClose25 = true,
+      meleeInContactRadius = true,
+      lingClose33 = false,
+      meleeClose34 = true,
+      meleeClose37 = true,
       nearestEnemyTiles = 1.5,
       enemyCanAttackWithBonus = true,
       noFriendlyZealots = false,
@@ -2092,6 +2168,81 @@ class KiteDecisionSuite extends AnyFunSuite {
       framesSinceDamage = 0,
       zealotPackHpTotal = 0,
       zealotPackCount = 0)
-    assert(KiteDecision.decide(pvp, zealot, f) == HoldVolley)
+    assert(KiteDecision.decide(pvp, zealot, ghost) == Kite(packMeleeNearby = true))
+  }
+
+  test("a cooling dragoon in contact kites through fresh shields and plants (1Drag_v_1Zeal)") {
+    // Owner order: cooldown>=7 plus melee inside 2.7 always kites - the
+    // contact lock sits above every plant and hold, so a fresh,
+    // loaded-enough hull with a gun nearby holds its volley only on
+    // paper; live it keeps kiting instead of standing into contact.
+    val pvp = KiteProfiles.DragoonVsZealots
+    val pressed = base.copy(
+      raceZerg = false,
+      foeZergUnits = false,
+      foeProtossDuelists = false,
+      pureProtossLobby = true,
+      meleeChase = false,
+      gunsNear = true,
+      hydraClosing = false,
+      meleeNearMargin = true,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = true,
+      contactCloseKite = false,
+      meleeClose27 = true,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      lingClose33 = false,
+      meleeClose34 = true,
+      meleeClose37 = true,
+      nearestEnemyTiles = 1.5,
+      enemyCanAttackWithBonus = true,
+      noFriendlyZealots = true,
+      clearWithin2Tiles = false,
+      nothingReachesWithBonus = false,
+      victimInRange = false,
+      preyVictim = false,
+      outrangedVictim = false,
+      fullyHealthy = false,
+      cooldownLeft = 8,
+      shieldWound = 10,
+      shieldPoints = 70,
+      maxShields = 80,
+      totalHealth = 170,
+      hitPoints = 100,
+      hasHittable = true,
+      hasVictim = true,
+      nearestMeleeTiles = 1.5,
+      edgeTiles = 3.3,
+      atEdge = false,
+      fastestBladeSpeed = 0.0,
+      unitTopSpeed = 2.0,
+      dragoonMatesHpTotal = 0,
+      dragoonMatesCount = 0,
+      hasDesignatedChaser = false,
+      chaserGapPx = 0.0,
+      chaserRangePx = 0.0,
+      chaserClosingPxPerFrame = 0.0,
+      chaserFacingUs = false,
+      isVultureChaser = false,
+      chaserTopSpeedPxPerFrame = 0.0,
+      ownRangeVsChaserPx = 0.0,
+      brakingGlidePx = 16.0,
+      latencyFrames = 2,
+      templarNear = false,
+      anchorIsBuilding = false,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      foeZealotsInMargin = 0,
+      matesInMargin = 0,
+      packIntact = false,
+      attackingMelee = false,
+      framesSinceDamage = 0,
+      zealotPackHpTotal = 0,
+      zealotPackCount = 0)
+    assert(KiteDecision.decide(pvp, zealot, pressed) == Kite(packMeleeNearby = true))
   }
 }

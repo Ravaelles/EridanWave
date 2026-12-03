@@ -155,6 +155,19 @@ object KiteEngine {
   def pressesPvp(profile: DragoonDuel, pvpRules: Boolean, cooldownLeft: Int, meleeClose34: Boolean): Boolean =
     pvpRules && cooldownLeft >= profile.pvpPressCooldownFrames && meleeClose34
 
+  /** Contact kite lock (owner order, 1Drag_v_1Zeal): a dragoon with
+   * seven-plus frames on the gun and enemy melee inside 2.7 tiles
+   * always kites - standing the cooldown lets blades close for free,
+   * and stopping the kite donates contact. No health, facing, chase or
+   * matchup gates: the radius plus the gun is the whole rule, fresh
+   * shields included. Sits above every plant and hold: cooling contact
+   * never plants, never stands - it yields until the gun is loaded or
+   * the blades leave the band, whichever the ladder reads first. */
+  val contactKiteCooldownFrames: Int = 7
+
+  def pressesContact(isDragoon: Boolean, cooldownLeft: Int, meleeClose27: Boolean, hasVictim: Boolean): Boolean =
+    isDragoon && cooldownLeft >= contactKiteCooldownFrames && meleeClose27 && hasVictim
+
   /** Hydra press (owner order, ZealDrag_v_LingsHydra): a wounded PvZ
    * dragoon yields to hydras closing inside the chase band instead of
    * trading the whole cooldown standing - shields at forty or less with
@@ -324,14 +337,15 @@ object KiteEngine {
     Math.max(woundWantPixels, pacedPixels)
 
   /** Loaded-gun floor, in total HP (owner order, 1Drag_v_1Zeal): a hull
-   * this healthy with its gun loaded and a victim never kites - it
-   * plants the volley instead of yielding ground it could shoot from.
-   * The kite leg would own the frame and the VolleyWaste ledger would
-   * never see the forgone shot, so the verdict never yields it. */
+   * this healthy with its gun loaded and a victim it can hit never
+   * kites - it plants the volley instead of yielding ground it could
+   * shoot from. The kite leg would own the frame and the VolleyWaste
+   * ledger would never see the forgone shot, so the verdict never
+   * yields it. */
   val loadedPlantHp: Int = 40
 
-  def plantsLoadedVolley(cooldownLeft: Int, totalHealth: Int, hasVictim: Boolean): Boolean =
-    hasVictim && cooldownLeft <= 0 && totalHealth >= loadedPlantHp
+  def plantsLoadedVolley(cooldownLeft: Int, totalHealth: Int, hasVictim: Boolean, hasHittable: Boolean): Boolean =
+    hasVictim && hasHittable && cooldownLeft <= 0 && totalHealth >= loadedPlantHp
 
   /** Edge-capped yield: the step never walks past the gun's own reach minus the edge margin. */
   def edgeCappedYield(stepPixels: Double, distTiles: Double, rangeTiles: Double, edgeTiles: Double): Double =

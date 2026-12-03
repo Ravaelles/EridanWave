@@ -1,21 +1,32 @@
 package Micro.Actions.Combat.Decisioning.Kiting
 
 /**
- * Cooldown bars (owner order): the unconditional yields - a long-empty
- * PvZ gun, a ling inside 3.3, a mirror blade inside 3.4. Each answers
- * only its own press; the ladder order lives in KiteDecision.
+ * Cooldown bars (owner order): the unconditional yields - a contact
+ * press inside 2.7 first of all, then a long-empty PvZ gun, a ling
+ * inside 3.3, a mirror blade inside 3.4. Each answers only its own
+ * press; the ladder order lives in KiteDecision.
  */
 object KiteCooldownBars {
 
-  // PvZ long-empty gun (owner order, 2DragUpg_v_3HydraUpg): a PvZ
-  // dragoon with a long-empty gun always yields while cooling -
-  // standing the trade against closing hydras donates the hull.
-  // Sits above the lobby and steady holds on purpose: those pin
-  // fresh shields for the mirror, and the bar overrules them in PvZ.
-  // Templar proximity keeps the pack shape, like the absolute below.
-  // Exceptions only: an AlwaysAttack prey on the pick, a victim
-  // that outranges us, and masonry (unless dying).
   def bar(dragoon: DragoonDuel, zergRules: Boolean, pvpRules: Boolean, f: KiteSituation): Option[KiteVerdict] = {
+    // Contact kite lock (owner order, 1Drag_v_1Zeal): a dragoon with
+    // seven-plus frames on the gun and enemy melee inside 2.7 tiles
+    // never stops kiting - fresh shields, plants and rims below all
+    // stand a cooling hull down while blades close in, donating the
+    // contact the kite was already buying distance from. First on
+    // purpose: the whole bar agrees below it, so order among Kites
+    // never matters, only beating the stands and plants does.
+    if (KiteEngine.pressesContact(f.isDragoon, f.cooldownLeft, f.meleeClose27, f.hasVictim))
+      return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
+
+    // PvZ long-empty gun (owner order, 2DragUpg_v_3HydraUpg): a PvZ
+    // dragoon with a long-empty gun always yields while cooling -
+    // standing the trade against closing hydras donates the hull.
+    // Sits above the lobby and steady holds on purpose: those pin
+    // fresh shields for the mirror, and the bar overrules them in PvZ.
+    // Templar proximity keeps the pack shape, like the absolute below.
+    // Exceptions only: an AlwaysAttack prey on the pick, a victim
+    // that outranges us, and masonry (unless dying).
     if (KiteEngine.yieldsCooldownGun(
       dragoon, f.isDragoon, zergRules, f.hasVictim, f.cooldownLeft,
       f.preyVictim, f.outrangedVictim, f.fullyHealthy, f.meleeContactHold, f.anchorIsBuilding,

@@ -99,11 +99,31 @@ class KiteEngineSuite extends AnyFunSuite {
     // Muzzle hot and hull whole: the volley plants instead of yielding
     // ground it could shoot from - the kite leg would own the frame and
     // the VolleyWaste ledger would never see the forgone shot.
-    assert(KiteEngine.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 40, hasVictim = true))
-    assert(KiteEngine.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 180, hasVictim = true))
-    assert( ! KiteEngine.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 39, hasVictim = true))
-    assert( ! KiteEngine.plantsLoadedVolley(cooldownLeft = 1, totalHealth = 180, hasVictim = true))
-    assert( ! KiteEngine.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 180, hasVictim = false))
+    assert(KiteEngine.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 40, hasVictim = true, hasHittable = true))
+    assert(KiteEngine.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 180, hasVictim = true, hasHittable = true))
+    assert( ! KiteEngine.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 39, hasVictim = true, hasHittable = true))
+    assert( ! KiteEngine.plantsLoadedVolley(cooldownLeft = 1, totalHealth = 180, hasVictim = true, hasHittable = true))
+    assert( ! KiteEngine.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 180, hasVictim = false, hasHittable = true))
+  }
+
+  test("a loaded gun with nothing hittable never plants into an approach (1Drag_v_1Zeal)") {
+    // Planting out of range parks the hull while the chaser closes for
+    // free - the duel below owns the approach instead.
+    assert( ! KiteEngine.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 180, hasVictim = true, hasHittable = false))
+    assert( ! KiteEngine.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 40, hasVictim = true, hasHittable = false))
+  }
+
+  test("a cooling dragoon never stops kiting inside contact (1Drag_v_1Zeal)") {
+    // Owner order: cooldown>=7 plus melee inside 2.7 tiles always kites -
+    // standing the cooldown lets blades close for free, and stopping the
+    // kite donates contact. No health, facing, chase or matchup gates:
+    // the radius plus the gun is the whole rule, fresh shields included.
+    assert(KiteEngine.pressesContact(isDragoon = true, cooldownLeft = 7, meleeClose27 = true, hasVictim = true))
+    assert(KiteEngine.pressesContact(isDragoon = true, cooldownLeft = 30, meleeClose27 = true, hasVictim = true))
+    assert( ! KiteEngine.pressesContact(isDragoon = true, cooldownLeft = 6, meleeClose27 = true, hasVictim = true))
+    assert( ! KiteEngine.pressesContact(isDragoon = true, cooldownLeft = 7, meleeClose27 = false, hasVictim = true))
+    assert( ! KiteEngine.pressesContact(isDragoon = true, cooldownLeft = 7, meleeClose27 = true, hasVictim = false))
+    assert( ! KiteEngine.pressesContact(isDragoon = false, cooldownLeft = 7, meleeClose27 = true, hasVictim = true))
   }
 
   test("a kite step landing closer than it starts never runs") {
