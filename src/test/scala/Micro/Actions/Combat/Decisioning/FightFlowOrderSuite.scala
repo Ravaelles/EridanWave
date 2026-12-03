@@ -62,7 +62,7 @@ class FightFlowOrderSuite extends AnyFunSuite {
 
   test("kite yields, then dances") {
     val stages = FightFlow.order.toMap.apply(FightPhase.Kite)
-    assert(stages.map(_._1.name) == Vector("Kite", "SuperKite"))
+    assert(stages.map(_._1.name) == Vector("Kite"))
   }
 
   test("dress pokes, forms, leashes and rejoins before any close") {

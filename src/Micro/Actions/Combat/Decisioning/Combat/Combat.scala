@@ -9,7 +9,6 @@ import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Actions.Combat.Decisioning.Skirmish.{DragoonMineDefuseBehavior, HandleEnemyCombatBuildings}
 import Micro.Actions.Combat.Decisioning.Combat.Dress.{AbuseBehavior, ApproachEnemyFormation}
-import Micro.Actions.Combat.Decisioning.Combat.Kite.SuperkiteBehavior
 import Micro.Actions.Combat.Decisioning.Combat.Close.DragoonCarrierBehavior
 import Micro.Actions.Combat.Decisioning.Combat.Retreat.PotshotBehavior
 import Micro.Actions.Combat.Decisioning.Combat.Search.{DarkTemplarHuntBehavior, HuntBehavior, SearchBehavior}
@@ -411,23 +410,6 @@ private[Decisioning] object TechniquePipeline {
       })
   }
 
-  /**
-   * Superkite owns the air duel its hulls were built for: Wraiths and
-   * Mutalisks dance instead of trading. Nobody else spins up the dance.
-   */
-  object SuperKiteStage extends BehaviorStage("SuperKite", DispatchBand.Medium, UnitIntentionReason.Duel) {
-    override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
-    def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
-      unit.isAny(Terran.Wraith, Zerg.Mutalisk)
-
-    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
-    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
-    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
-
-    protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
-      UnitControl.claimedIf(combat.technique == SuperKite && advance && SuperkiteBehavior.run(unit, combat))
-  }
-
   val stages: Vector[BehaviorStage] = Vector(
     AvoidEffectsStage,
     AvoidStage,
@@ -444,8 +426,7 @@ private[Decisioning] object TechniquePipeline {
     RearguardStage,
     RetreatStage,
     BrawlStage,
-    AbuseStage,
-    SuperKiteStage)
+    AbuseStage)
 }
 
 final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {

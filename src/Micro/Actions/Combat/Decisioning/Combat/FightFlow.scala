@@ -46,8 +46,7 @@ object FightFlow extends BehaviorContract {
       (TechniquePipeline.DarkTemplarHuntStage, false),
       (EngagePipeline.HuntStage, true)),
     FightPhase.Kite -> Vector(
-      (EngagePipeline.KiteDuelStage, true),
-      (TechniquePipeline.SuperKiteStage, false)),
+      (EngagePipeline.KiteDuelStage, true)),
     FightPhase.Dress -> Vector(
       (TechniquePipeline.AbuseStage, false),
       (EngagePipeline.FormationDuelStage, true),

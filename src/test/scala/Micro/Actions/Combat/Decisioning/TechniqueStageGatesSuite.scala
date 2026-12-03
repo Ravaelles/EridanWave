@@ -98,14 +98,6 @@ class TechniqueStageGatesSuite extends AnyFunSuite {
     assert( ! TechniquePipeline.AbuseStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Zealot, 2)))
   }
 
-  test("superkite spins up for Wraiths and Mutalisks only") {
-    TestKit.seedWorld()
-    assert(TechniquePipeline.SuperKiteStage.appliesToUnit(TestKit.friendly(UnitType.Terran_Wraith, 1)))
-    assert(TechniquePipeline.SuperKiteStage.appliesToUnit(TestKit.friendly(UnitType.Zerg_Mutalisk, 2)))
-    assert( ! TechniquePipeline.SuperKiteStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 3)))
-    assert( ! TechniquePipeline.SuperKiteStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Corsair, 4)))
-  }
-
   test("mop-up owns dressed frames with nothing left to dress for") {
     // Owner order (3Drag_v_Zealots closure): a dressed pack with no
     // visible enemy and no fresh trail roams instead of milling at

@@ -31,7 +31,6 @@ class BehaviorCoverageSuite extends AnyFunSuite {
     "Retreat" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
     "Brawl" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
     "Abuse" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
-    "SuperKite" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
     "ContainFire" -> Seq("Micro.Actions.Combat.Decisioning.EngageStageGatesSuite"),
     "Hunt" -> Seq(
       "Micro.Actions.Combat.Decisioning.EngageStageGatesSuite",
