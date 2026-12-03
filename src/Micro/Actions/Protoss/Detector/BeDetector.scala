@@ -1,8 +1,9 @@
 package Micro.Actions.Protoss.Detector
 
 import Micro.Actions.UnitControl
-import Lifecycle.With
+import Lifecycle.{PerGame, With}
 import Mathematics.{Maff, Separation}
+import Mathematics.Points.{Pixel, Tile}
 import Micro.Actions.Action
 import Micro.Actions.Protoss.Air.BeFlier
 import Micro.Actions.Combat.Maneuvering.AirFlee
@@ -12,6 +13,8 @@ import Micro.Agency.Commander
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
+import scala.collection.mutable
+
 /**
  * Detector driver: eyes never belonged in Fight - they cannot shoot, so a
  * combat chain dispatching on them is a category error. This runs instead:
@@ -20,7 +23,7 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * before, honest dispatch. Monitor eyes (isScout) ride along: they never
  * entered Fight either, and stacked watches die together.
  */
-object BeDetector extends Action {
+object BeDetector extends Action with PerGame {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
   override def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
     unit.unitClass.isDetector && unit.canMove
@@ -31,6 +34,13 @@ object BeDetector extends Action {
 
   override def allowed(unit: FriendlyUnitInfo): Boolean =
     unit.unitClass.isDetector && unit.canMove
+
+  /** Overmind destinations by unit (reset per game): the latched roam
+    * holds until arrival - re-picking every frame jitters the eye
+    * between the trail and a new random tile and neither gets scouted. */
+  private val overmindSpots = mutable.HashMap[Int, Pixel]()
+
+  def reset(): Unit = overmindSpots.clear()
 
   override protected def perform(unit: FriendlyUnitInfo): UnitControl = {
     // Genuine threats first: a flee order sticks in the engine while a
@@ -45,6 +55,14 @@ object BeDetector extends Action {
     // blown it holds four tiles off their centroid instead of donating
     // the hull for nothing.
     if (fleeDetected(unit)) return UnitControl.claimedIf(! unit.ready)
+    // Overmind (owner order): the top mission on UMS endgames - with no
+    // live enemies tracked, or maxed out with no building position, the
+    // eye stops babysitting and goes looking: last-seen ground first,
+    // then roam tiles until something shows. Survival above owns
+    // threatened frames (a dead eye finds nothing); this owns the calm
+    // ones, like the scout below owns its own. If the mission must also
+    // preempt fleeing, move this above the flee legs - one line.
+    if (overmind(unit)) return UnitControl.claimedIf(! unit.ready)
     // Templar watch: the senior eye sticks to the enemy blade nearest
     // our main while one works inside fifty ground tiles of it. Survival
     // above already claimed guns, so this step only steers a safe eye.
@@ -71,6 +89,43 @@ object BeDetector extends Action {
     Spot(unit)
     Recharge(unit)
     unit.agent.combat.perform(unit)
+  }
+
+  /**
+   * Overmind (owner order): on UMS endgames with no live enemies - or
+   * maxed out with no building position - the eye stops babysitting
+   * and goes looking. Last-seen ground first (the freshest trail is
+   * where it was); on arrival the spot counts as checked and the next
+   * frame walks a roam tile instead of re-walking the ghost. Fliers
+   * take the raw center: no path check can strand them.
+   */
+  private def overmind(unit: FriendlyUnitInfo): Boolean = {
+    if ( ! Protoss.Observer(unit)) return false
+
+    val hasLiveEnemies = With.units.enemy.exists(_.alive)
+    val hasBuildingPosition = With.units.enemy.exists(e => e.alive && e.unitClass.isBuilding)
+    if ( ! ObserverOvermind.oversees(With.umsMode, isObserver = true, hasLiveEnemies, With.self.supplyUsed200, hasBuildingPosition)) return false
+
+    overmindSpots.get(unit.id).foreach(spot =>
+      if (ObserverOvermind.arrived(unit.pixelDistanceCenter(spot) * Maff.inv32)) overmindSpots.remove(unit.id))
+    val dest = overmindSpots.getOrElse(unit.id, {
+      val trails = With.units.everEnemy.view.filter(_.lastSeen > 0).map(e => (e.tile.x, e.tile.y, e.lastSeen)).toSeq
+      val pick = ObserverOvermind.lastSeen(trails)
+        .map { case (tx, ty) => Tile(tx, ty).center }
+        .getOrElse(ObserverOvermind.roamTile(
+          scala.util.Random.nextDouble(),
+          scala.util.Random.nextDouble(),
+          With.mapTileWidth,
+          With.mapTileHeight).center)
+      overmindSpots(unit.id) = pick
+
+      pick
+    })
+    unit.agent.act("ObserverOvermind")
+    unit.agent.forceTo(dest)
+    Commander.move(unit)
+
+    true
   }
 
   /**
