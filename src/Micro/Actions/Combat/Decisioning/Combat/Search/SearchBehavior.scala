@@ -87,6 +87,14 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     likelyStillThere
 
   /**
+   * Walk-down reachability (pure flags for the suite): the pick needs
+   * a land road, like every ranked and roam spot already does - fliers
+   * check everything, ground hulls never march into a wall corner.
+   */
+  def walkdownReachable(isFlying: Boolean, pathExists: Boolean): Boolean =
+    isFlying || pathExists
+
+  /**
    * Mop-up ownership (pure flags for the suite, mirrors HuntBehavior):
    * endgame search owns the frame only with contact history (a forming
    * pack with nothing ever seen dresses out instead of roaming blind),
@@ -193,15 +201,20 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     // roams through rank instead - only live tracks count.
     // Lone hulls read the same rule for no one: a hull with no pack has
     // no vanguard to walk out, so the far veto below does not apply.
+    // Every pick needs a road (UMS stall): a remembered foe with no
+    // land path must not draw an attack-move that clamps across a wall
+    // corner and hangs the order - rank and roam check the path, the
+    // walk-down takes the same gate instead of marching blind.
     val visibleFoes = With.units.enemy.view.filter(e =>
       e.alive && e.visible && unit.canAttack(e) && ! e.unitClass.isWorker &&
         ! (e.unitClass.isCombatBuilding && e.unitClass.attacksGround))
     Maff.minBy(visibleFoes)(unit.pixelDistanceEdge(_))
+      .filter(foe => walkdownReachable(unit.flying, With.paths.groundPathExists(unit.tile, foe.tile)))
       .orElse(Maff.minBy(With.units.enemy.view.filter(e =>
         e.alive && unit.canAttack(e) && ! e.unitClass.isWorker &&
           ! (e.unitClass.isCombatBuilding && e.unitClass.attacksGround) &&
-          walkdownable(e.likelyStillThere)))(
-        unit.pixelDistanceEdge(_)))
+          walkdownable(e.likelyStillThere)))(unit.pixelDistanceEdge(_))
+        .filter(foe => walkdownReachable(unit.flying, With.paths.groundPathExists(unit.tile, foe.tile))))
       .foreach(foe => return Some((foe.pixel, "foe")))
 
     val spots = enemySpots()

@@ -112,4 +112,14 @@ class SearchBehaviorSuite extends AnyFunSuite {
     assert( ! SearchBehavior.walkdownable(likelyStillThere = false))
   }
 
+  test("the walk-down needs a road, fliers excepted") {
+    // Owner order (5Drag stall): a remembered foe with no land path
+    // must not draw an attack-move that clamps across a wall corner
+    // and hangs the order - rank and roam already check the path,
+    // the walk-down takes the same gate instead of marching blind.
+    assert(SearchBehavior.walkdownReachable(isFlying = true, pathExists = false))
+    assert(SearchBehavior.walkdownReachable(isFlying = false, pathExists = true))
+    assert( ! SearchBehavior.walkdownReachable(isFlying = false, pathExists = false))
+  }
+
 }
