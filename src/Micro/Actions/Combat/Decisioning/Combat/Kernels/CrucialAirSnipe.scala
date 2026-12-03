@@ -2,7 +2,7 @@ package Micro.Actions.Combat.Decisioning.Combat.Kernels
 
 /**
  * Always-attack victims in range (no game access) - a pre-`Target` doctrine pick
- * (conventions rule 15): a fixed priority that outranks retreat, so it
+ * (conventions rule 19): a fixed priority that outranks retreat, so it
  * stays one documented ladder instead of joining `Target`'s scoring.
  *
  * Grounded warriors shoot the
