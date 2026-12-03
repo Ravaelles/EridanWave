@@ -79,11 +79,11 @@ class SearchBehaviorSuite extends AnyFunSuite {
     // the release, never the sight edge.
     assert(SearchBehavior.searchHoldFrames == 480)
     assert(SearchBehavior.searchArriveTiles == 2.0)
-    assert(SearchBehavior.releaseSearch(hasVisibleContact = true, arrived = false, heldFrames = 0))
-    assert(SearchBehavior.releaseSearch(hasVisibleContact = false, arrived = true, heldFrames = 0))
-    assert(SearchBehavior.releaseSearch(hasVisibleContact = false, arrived = false, heldFrames = 481))
-    assert( ! SearchBehavior.releaseSearch(hasVisibleContact = false, arrived = false, heldFrames = 480))
-    assert( ! SearchBehavior.releaseSearch(hasVisibleContact = false, arrived = false, heldFrames = 0))
+    assert(SearchBehavior.releaseSearch(hasVisibleEnemies = true, arrived = false, heldFrames = 0))
+    assert(SearchBehavior.releaseSearch(hasVisibleEnemies = false, arrived = true, heldFrames = 0))
+    assert(SearchBehavior.releaseSearch(hasVisibleEnemies = false, arrived = false, heldFrames = 481))
+    assert( ! SearchBehavior.releaseSearch(hasVisibleEnemies = false, arrived = false, heldFrames = 480))
+    assert( ! SearchBehavior.releaseSearch(hasVisibleEnemies = false, arrived = false, heldFrames = 0))
   }
 
   test("an invisible contact never releases the walk-down") {
@@ -91,7 +91,16 @@ class SearchBehaviorSuite extends AnyFunSuite {
     // releases nothing - the duel declines the invisible, so dropping
     // the latch mills the pack between the spot and the vicinity
     // instead of walking the hider down until it shows.
-    assert( ! SearchBehavior.releaseSearch(hasVisibleContact = false, arrived = false, heldFrames = 10))
+    assert( ! SearchBehavior.releaseSearch(hasVisibleEnemies = false, arrived = false, heldFrames = 10))
+  }
+
+  test("any live sighting beats the latched memory") {
+    // Owner order (review hole): a visible warrior anywhere releases
+    // the old spot even out of range - the walk-down re-picks the live
+    // contact next frame instead of finishing a ghost walk while the
+    // real enemy shows elsewhere. Invisible ghosts never release.
+    assert(SearchBehavior.releaseSearch(hasVisibleEnemies = true, arrived = false, heldFrames = 10))
+    assert( ! SearchBehavior.releaseSearch(hasVisibleEnemies = false, arrived = false, heldFrames = 10))
   }
 
   test("busted ghosts never draw the walk-down, live tracks do") {

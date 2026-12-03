@@ -65,15 +65,15 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
 
   /**
    * Search release (pure flags for the suite): a latched spot releases
-   * to live contact (the duel owns it outright), on arrival, or when
-   * the hold outlives its window - then the line re-picks instead of
-   * marching at a ghost until the clock runs out. Only visible contact
-   * releases: a sensed-but-unseen foe in range is declined by the duel,
-   * so dropping the latch mills the pack instead of walking the hider
-   * down until it shows.
+   * to any live sighting (the duel or the fresh pick owns it outright),
+   * on arrival, or when the hold outlives its window - then the line
+   * re-picks instead of marching at a ghost until the clock runs out.
+   * Only visible enemies release: a sensed-but-unseen foe is declined
+   * by the duel, so dropping the latch mills the pack instead of
+   * walking the hider down until it shows.
    */
-  def releaseSearch(hasVisibleContact: Boolean, arrived: Boolean, heldFrames: Int): Boolean =
-    hasVisibleContact || arrived || heldFrames > searchHoldFrames
+  def releaseSearch(hasVisibleEnemies: Boolean, arrived: Boolean, heldFrames: Int): Boolean =
+    hasVisibleEnemies || arrived || heldFrames > searchHoldFrames
 
   /**
    * Walk-down eligibility (pure flags for the suite, mirrors the
@@ -144,12 +144,14 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     // Latched search (owner order, ZDLings Walk/Search flap): once the
     // search owns a frame it holds its spot through sight and freshness
     // flicker - re-picking every frame trades the march between the
-    // vicinity and a fresh spot and neither arrives. Releases to live
-    // contact (the duel owns it), on arrival, and when the hold
-    // outlives its window. State rides the object, reset per game.
+    // vicinity and a fresh spot and neither arrives. Releases to any
+    // live sighting (the duel or the fresh pick owns it), on arrival,
+    // and when the hold outlives its window. State rides the object,
+    // reset per game. Only visible enemies release: sensed-but-unseen
+    // foes are declined by the duel, so the walk-down holds them.
     searchSpots.get(unit.id).foreach { case (pixel, frame) =>
       if (releaseSearch(
-        hasVisibleContact = unit.matchups.targetsInRange.exists(_.visible) || unit.matchups.threatsInRange.exists(_.visible),
+        hasVisibleEnemies = With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior),
         arrived = unit.pixelDistanceCenter(pixel) <= searchArriveTiles * 32.0,
         heldFrames = With.frame - frame)) searchSpots.remove(unit.id)
     }
