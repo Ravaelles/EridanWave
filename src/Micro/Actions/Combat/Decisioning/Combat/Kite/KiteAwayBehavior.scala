@@ -40,6 +40,11 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
   /** Held kite headings by unit: re-deriving every frame turns forever. */
   private val steadyHeadings = new scala.collection.mutable.HashMap[Int, (Double, Int)]()
 
+  /** Shared mineral net, in tiles: stride plus the widest ring - one
+    * net per frame for the cruise, the slide and the held course alike,
+    * so no candidate reads a different field than the others. */
+  private val resourceNetTiles: Int = 17
+
   override def reset(): Unit = { steadyHeadings.clear() }
 
   def run(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
@@ -258,7 +263,7 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
     // covers the whole ray, not just the endpoint, on the cruise, the
     // slide and the held course alike. One net per frame (stride plus
     // the widest ring), shared by every candidate below.
-    val (mineralsNear, geysersNear) = resourceNet(unit, tiles = 17)
+    val (mineralsNear, geysersNear) = resourceNet(unit, tiles = resourceNetTiles)
     def corridorClear(to: Mathematics.Points.Pixel): Boolean =
       KiteEngine.corridorClear(unit.pixel, to, mineralsNear, geysersNear)
     def edgeClear(p: Mathematics.Points.Pixel): Boolean =
@@ -295,14 +300,16 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
     // Lone blades only: the mirror stays twitchy on purpose. New games
     // restart the frame counter, which releases every hold.
     val freshHeading = unit.pixel.radiansTo(committed)
+    val foePxOpt = unit.matchups.targetNearest.map(_.pixel)
     val steadied = steadyHeadings.get(unit.id) match {
       case Some((held, heldFrame)) if ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar &&
-        ! dragoon.shouldRefreshHeading( heldFrame, With.frame) &&
+        ! dragoon.shouldRefreshHeading(heldFrame, With.frame) &&
         KiteEngine.holdsHeading(freshHeading, held, OrderContinue.headingConeRadians) &&
         reachable(unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel) &&
         clearOfMinerals(unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel) &&
         corridorClear(unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel) &&
-        edgeClear(unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel) =>
+        edgeClear(unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel) &&
+        foePxOpt.forall(foePx => KiteEngine.fleesAway(unit.pixel, unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel, foePx)) =>
         unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel
       case _ =>
         if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) steadyHeadings(unit.id) = (freshHeading, With.frame)
@@ -414,7 +421,7 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
     val base = unit.pixel.radiansTo(away)
     val leftPt = unit.pixel.radiateRadians(base + KiteEngine.wallSlideRadians, stridePx)
     val rightPt = unit.pixel.radiateRadians(base - KiteEngine.wallSlideRadians, stridePx)
-    val (minerals, geysers) = resourceNet(unit, tiles = 17)
+    val (minerals, geysers) = resourceNet(unit, tiles = resourceNetTiles)
     def rayOk(pt: Mathematics.Points.Pixel): Boolean =
       pt.walkable && hasRunway(unit.pixel, pt) && With.paths.groundPathExists(unit.tile, pt.tile) && clearOfMinerals(pt) &&
         KiteEngine.corridorClear(unit.pixel, pt, minerals, geysers) &&
