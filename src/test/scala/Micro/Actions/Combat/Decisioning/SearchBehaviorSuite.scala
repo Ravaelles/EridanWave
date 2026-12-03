@@ -122,4 +122,15 @@ class SearchBehaviorSuite extends AnyFunSuite {
     assert( ! SearchBehavior.walkdownReachable(isFlying = false, pathExists = false))
   }
 
+  test("a loaded gun with something hittable holds instead of walking down (1Drag_v_1Zeal)") {
+    // Owner order (target flicker): the duel drops its pick for a few
+    // frames while a loaded gun still bears on a hittable enemy -
+    // HoldPosition auto-fires in range, attack-moving at the walk-down
+    // walks past the shot. Cooling guns and empty reaches keep the
+    // walk-down below.
+    assert(SearchBehavior.holdsLoadedVolley(cooldownLeft = 0, hasHittableInReach = true))
+    assert( ! SearchBehavior.holdsLoadedVolley(cooldownLeft = 1, hasHittableInReach = true))
+    assert( ! SearchBehavior.holdsLoadedVolley(cooldownLeft = 0, hasHittableInReach = false))
+  }
+
 }

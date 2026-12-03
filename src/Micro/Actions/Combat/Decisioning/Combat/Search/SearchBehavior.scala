@@ -4,6 +4,7 @@ import Lifecycle.{PerGame, With}
 import Debugging.Probe
 import Mathematics.Maff
 import Mathematics.Points.{Pixel, Tile}
+import Micro.Actions.Combat.Decisioning.Combat.Shared.VolleyHold
 import Micro.Agency.Commander
 import Micro.Targeting.SearchSpots
 import ProxyBwapi.Races.Protoss
@@ -95,6 +96,17 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     isFlying || pathExists
 
   /**
+   * Loaded hold (pure flags for the suite, owner order, 1Drag_v_1Zeal
+   * target flicker): the duel drops its pick for a few frames while a
+   * loaded gun still bears on a hittable enemy - HoldPosition
+   * auto-fires in range, attack-moving at the walk-down walks past
+   * the shot. One question, one answer: the volley verdict owns the
+   * frame, never the feet below it.
+   */
+  def holdsLoadedVolley(cooldownLeft: Int, hasHittableInReach: Boolean): Boolean =
+    VolleyHold.shouldVolley(retreating = false, cooldownLeft, hasHittableInReach)
+
+  /**
    * Mop-up ownership (pure flags for the suite, mirrors HuntBehavior):
    * endgame search owns the frame only with contact history (a forming
    * pack with nothing ever seen dresses out instead of roaming blind),
@@ -149,6 +161,19 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
       HuntBehavior.huntables(unit).exists(t =>
         HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding)),
       With.units.everEnemy.nonEmpty)
+    // Loaded hold (owner order, 1Drag_v_1Zeal target flicker): the duel
+    // drops its pick for a few frames while a loaded gun still bears on
+    // a hittable enemy - HoldPosition auto-fires in range, attack-moving
+    // at the walk-down walks past the shot. Geometric read, never the
+    // grid alone: a blip past the epsilon must walk, never park.
+    val hittableInReach = unit.matchups.targetsInRange.exists(t =>
+      unit.inRangeToAttack(t) && VolleyHold.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))
+    if (SearchBehavior.holdsLoadedVolley(unit.cooldownLeft, hittableInReach)) {
+      unit.agent.act("SearchHold")
+      Commander.hold(unit)
+
+      return true
+    }
     // Latched search (owner order, ZDLings Walk/Search flap): once the
     // search owns a frame it holds its spot through sight and freshness
     // flicker - re-picking every frame trades the march between the
