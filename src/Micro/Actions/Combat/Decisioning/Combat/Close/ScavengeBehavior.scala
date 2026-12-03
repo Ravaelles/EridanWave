@@ -9,6 +9,7 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.Time.Forever
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline, AttackIfReadyBehavior}
 import Micro.Actions.Combat.Decisioning.Combat.Combat
+import Micro.Actions.Combat.Decisioning.Combat.EngagePipeline
 
 /**
  * Scavenge behavior (was the Scavenge branch of CombatEngagement.engage):
@@ -37,8 +38,9 @@ object ScavengeBehavior extends Micro.Actions.BehaviorContract {
       // Loaded volley owns the frame: lurking past a hittable shot
       // donates the volley for an edge that never outruns the guns.
       // Same rule as the dance, the charge and the terminal - one
-      // verdict, shared.
-      if (VolleyDiscipline.shouldVolley(retreating = false, unit.cooldownLeft, unit.matchups.targetsInRange.nonEmpty)) {
+      // verdict, shared. One-touch hulls never plant with the rest.
+      if (VolleyDiscipline.shouldVolley(retreating = false, unit.cooldownLeft, unit.matchups.targetsInRange.nonEmpty) &&
+        ! EngagePipeline.oneTouchVeto(unit)) {
         unit.agent.act("Snipe")
         Micro.Agency.Commander.hold(unit)
 
