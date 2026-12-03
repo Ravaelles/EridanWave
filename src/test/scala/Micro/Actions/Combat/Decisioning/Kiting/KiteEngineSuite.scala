@@ -114,16 +114,16 @@ class KiteEngineSuite extends AnyFunSuite {
   }
 
   test("a cooling dragoon never stops kiting inside contact (1Drag_v_1Zeal)") {
-    // Owner order: cooldown>=7 plus melee inside 2.7 tiles always kites -
-    // standing the cooldown lets blades close for free, and stopping the
-    // kite donates contact. No health, facing, chase or matchup gates:
-    // the radius plus the gun is the whole rule, fresh shields included.
-    assert(KiteEngine.pressesContact(isDragoon = true, cooldownLeft = 7, meleeClose27 = true, hasVictim = true))
-    assert(KiteEngine.pressesContact(isDragoon = true, cooldownLeft = 30, meleeClose27 = true, hasVictim = true))
-    assert( ! KiteEngine.pressesContact(isDragoon = true, cooldownLeft = 6, meleeClose27 = true, hasVictim = true))
-    assert( ! KiteEngine.pressesContact(isDragoon = true, cooldownLeft = 7, meleeClose27 = false, hasVictim = true))
-    assert( ! KiteEngine.pressesContact(isDragoon = true, cooldownLeft = 7, meleeClose27 = true, hasVictim = false))
-    assert( ! KiteEngine.pressesContact(isDragoon = false, cooldownLeft = 7, meleeClose27 = true, hasVictim = true))
+    // Owner order: cooldown>=5 plus melee inside 2.8 tiles always kites -
+    // walking those frames in on Walk/AttackMove donates contact for
+    // nothing. No health, facing, chase or matchup gates: the radius
+    // plus the gun is the whole rule, fresh shields included.
+    assert(KiteEngine.pressesContact(isDragoon = true, cooldownLeft = 5, meleeClose28 = true, hasVictim = true))
+    assert(KiteEngine.pressesContact(isDragoon = true, cooldownLeft = 30, meleeClose28 = true, hasVictim = true))
+    assert( ! KiteEngine.pressesContact(isDragoon = true, cooldownLeft = 4, meleeClose28 = true, hasVictim = true))
+    assert( ! KiteEngine.pressesContact(isDragoon = true, cooldownLeft = 5, meleeClose28 = false, hasVictim = true))
+    assert( ! KiteEngine.pressesContact(isDragoon = true, cooldownLeft = 5, meleeClose28 = true, hasVictim = false))
+    assert( ! KiteEngine.pressesContact(isDragoon = false, cooldownLeft = 5, meleeClose28 = true, hasVictim = true))
   }
 
   test("a kite step landing closer than it starts never runs") {

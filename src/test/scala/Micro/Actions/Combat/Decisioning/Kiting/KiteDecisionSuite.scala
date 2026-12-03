@@ -2172,7 +2172,7 @@ class KiteDecisionSuite extends AnyFunSuite {
   }
 
   test("a cooling dragoon in contact kites through fresh shields and plants (1Drag_v_1Zeal)") {
-    // Owner order: cooldown>=7 plus melee inside 2.7 always kites - the
+    // Owner order: cooldown>=5 plus melee inside 2.8 always kites - the
     // contact lock sits above every plant and hold, so a fresh,
     // loaded-enough hull with a gun nearby holds its volley only on
     // paper; live it keeps kiting instead of standing into contact.
@@ -2193,6 +2193,7 @@ class KiteDecisionSuite extends AnyFunSuite {
       meleeWithin2Tiles = true,
       contactCloseKite = false,
       meleeClose27 = true,
+      meleeClose28 = true,
       meleeVeryClose25 = false,
       meleeInContactRadius = false,
       lingClose33 = false,

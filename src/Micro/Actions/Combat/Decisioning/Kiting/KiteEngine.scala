@@ -156,17 +156,18 @@ object KiteEngine {
     pvpRules && cooldownLeft >= profile.pvpPressCooldownFrames && meleeClose34
 
   /** Contact kite lock (owner order, 1Drag_v_1Zeal): a dragoon with
-   * seven-plus frames on the gun and enemy melee inside 2.7 tiles
-   * always kites - standing the cooldown lets blades close for free,
-   * and stopping the kite donates contact. No health, facing, chase or
-   * matchup gates: the radius plus the gun is the whole rule, fresh
-   * shields included. Sits above every plant and hold: cooling contact
-   * never plants, never stands - it yields until the gun is loaded or
-   * the blades leave the band, whichever the ladder reads first. */
-  val contactKiteCooldownFrames: Int = 7
+   * five-plus frames on the gun and enemy melee inside 2.8 tiles
+   * always kites - walking those frames in on Walk or AttackMove
+   * donates contact for nothing, and stopping the kite donates it.
+   * No health, facing, chase or matchup gates: the radius plus the
+   * gun is the whole rule, fresh shields included. Sits above every
+   * plant and hold: cooling contact never plants, never stands - it
+   * yields until the gun is loaded or the blades leave the band,
+   * whichever the ladder reads first. */
+  val contactKiteCooldownFrames: Int = 5
 
-  def pressesContact(isDragoon: Boolean, cooldownLeft: Int, meleeClose27: Boolean, hasVictim: Boolean): Boolean =
-    isDragoon && cooldownLeft >= contactKiteCooldownFrames && meleeClose27 && hasVictim
+  def pressesContact(isDragoon: Boolean, cooldownLeft: Int, meleeClose28: Boolean, hasVictim: Boolean): Boolean =
+    isDragoon && cooldownLeft >= contactKiteCooldownFrames && meleeClose28 && hasVictim
 
   /** Hydra press (owner order, ZealDrag_v_LingsHydra): a wounded PvZ
    * dragoon yields to hydras closing inside the chase band instead of

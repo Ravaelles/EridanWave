@@ -295,6 +295,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - Cooling guns never close 2026-12-03 (owner: Close rozkazuje move zamiast hold+volley; kite ma miec przewage, Close nie na dodatnim cooldownzie): closesWhileCooling kernel (ranged needs cd<=0, blades exempt - Brawl owns their swings) + first-veto in CloseDuelStage (cooling note); precedence already structural (Kite phase before Close, suite-pinned) + verdict fallback claims non-StandDown. Base 1776 + StarEngine 17 green, jar synced. A/B 1Drag_v_1Zeal x4: 4-0 (V530/V563/V530/V497, k4/l0, hits 10/8/5/9, zero Close-while-cooling acts, cooling veto in all 4 games, zero waste/flap). ZealDrag_v_Lings x3: 2-0 + NOATTACH (V895 k32/l4 + V794 k32/l2, full clears, healthy kite cadence) - blades close fine via Brawl. KEEP.
 
+- Walk-in kites at 2.8 from five frames 2026-12-03 (owner: Walk/AttackMove wchodzi we wroga, wiecej KiteAway; dystans 2.8 przy cd>=5): contact lock widened 7->5 + 2.7->2.8 (new meleeClose28 seam, old 2.7 kept for the fresh-hold) + suites red-first. Base 1776 + StarEngine 17 green, jar synced. A/B 1Drag_v_1Zeal x4: 4-0 (V497/V497/V530/V530, k4/l0, hits 8/13/8/10, first volley f28-36, zero waste/flap). ZealDrag_v_Lings x2: 2-0 (k64/l6, no over-kite). 1DragWounded x2: 0-2 k0/l1 (standing shape - late grinds f794/860, 4 hits, kite from f28, zero holds). KEEP.
+
 ## Parked (do not touch)
 
 - 3Drag, 1v4, 2Zeal lings, LingsHydra, P_v_Lurkers maps (unwinnable setups or separate units).

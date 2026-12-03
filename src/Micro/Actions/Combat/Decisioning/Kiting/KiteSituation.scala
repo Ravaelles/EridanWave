@@ -32,6 +32,7 @@ final case class KiteSituation(
   meleeWithin2Tiles: Boolean,
   contactCloseKite: Boolean,
   meleeClose27: Boolean,
+  meleeClose28: Boolean = false,
   meleeVeryClose25: Boolean,
   meleeInContactRadius: Boolean,
   lingClose33: Boolean = false,
@@ -242,6 +243,7 @@ object KiteSituation {
     meleeWithin2Tiles: Boolean,
     contactCloseKite: Boolean,
     meleeClose27: Boolean,
+    meleeClose28: Boolean,
     meleeVeryClose25: Boolean,
     meleeInContactRadius: Boolean,
     lingClose33: Boolean,
@@ -274,6 +276,9 @@ object KiteSituation {
       meleeClose27 = matchupThreats.exists(t =>
         t.likelyStillThere && t.unitClass.melee &&
           unit.pixelDistanceEdge(t) <= 2.7 * 32.0),
+      meleeClose28 = matchupThreats.exists(t =>
+        t.likelyStillThere && t.unitClass.melee &&
+          unit.pixelDistanceEdge(t) <= 2.8 * 32.0),
       meleeVeryClose25 = matchupThreats.exists(t =>
         t.likelyStillThere && t.unitClass.melee &&
           unit.pixelDistanceEdge(t) <= 2.5 * 32.0),
@@ -395,6 +400,7 @@ object KiteSituation {
       meleeWithin2Tiles = contact.meleeWithin2Tiles,
       contactCloseKite = contact.contactCloseKite,
       meleeClose27 = contact.meleeClose27,
+      meleeClose28 = contact.meleeClose28,
       meleeVeryClose25 = contact.meleeVeryClose25,
       meleeInContactRadius = contact.meleeInContactRadius,
       lingClose33 = contact.lingClose33,
