@@ -235,6 +235,8 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 
 - AdvanceGate legs split out of execute 2026-12-03 (refactor, zero behavior change): execute held five inline legs plus a twice-computed nearest-foe scan; now four named private legs behind one dispatch (rallyOutlier/forceAttack/braceUnderThreat/drillOrChase) sharing one foe vintage per frame. Verbatim move, order preserved, De Morgan on the outlier gate only. Base 1765 green, 1Drag x2 smoke 2-0 (hits 2/14, ForceAttack fires, KiteHold 0/1, low-only bids) - variance band, no regression. KEEP.
 
+- EngagePipeline extracted to its own file 2026-12-03 (refactor, zero behavior change): the 1149-line CombatEngagement.scala held the duel-dispatch registry plus the engage class; the registry moves verbatim to EngagePipeline.scala (same package, same visibility, same order - byte-identical move verified by diff). Base 1765 green, StarEngine green, 1Drag x2 smoke 2-0 (hits 10/2, ForceAttack f17/f19, first damage f45/f59) + ZealDrag_v_Lings x2 1-1 (V32/3 f994, D24/4 mop-up-mill timeout - known shape, no rally loop) - variance band, no regression. KEEP.
+
 ## Parked review (do not touch bez decyzji wlasciciela)
 
 - Leash-release doktryna (ZealotLeash.releaseFor): releaseFor(1.0)=0.0 i releaseFor(0.5)<0.0 przy releases `dist < release` sa nieosiagalne - raz zalatchowany PvP/escort wraca do domu do konca gry. Suite to pinuja jako zamiar (ZealotLeashSuite:43,58: "only touching hulls stand down"). Opcje: (a) zostawic sticky (doktryna glue), (b) floor na touching-band ~0.25, (c) polowa leasha (0.5/0.25). Zmiana czestosci re-screenow w PvP - decyzja wlasciciela.
