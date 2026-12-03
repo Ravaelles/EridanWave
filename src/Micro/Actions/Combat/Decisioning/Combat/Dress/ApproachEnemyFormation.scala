@@ -5,7 +5,7 @@ import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Points.Pixel
 import Micro.Actions.Combat.Decisioning.Combat.Combat
-import Micro.Actions.Combat.Decisioning.Combat.Shared.VolleyDiscipline
+import Micro.Actions.Combat.Decisioning.Combat.Shared.VolleyHold
 import Micro.Actions.Combat.Decisioning.Formation.AdjustLine
 import Micro.Actions.Combat.Decisioning.Formation.CrescentLine
 import Micro.Actions.Combat.Decisioning.Formation.OverwhelminglyStronger
@@ -230,7 +230,7 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
         // Loaded volleys plant first (owner order, ZDLH stand-off):
         // stepping a loaded gun out of its own firing solution donates
         // the volley for footwork. The duel owns the frame instead.
-        if (VolleyDiscipline.shouldVolley(
+        if (VolleyHold.shouldVolley(
           retreating = false,
           unit.cooldownLeft,
           unit.matchups.targetsInRange.nonEmpty)) return false

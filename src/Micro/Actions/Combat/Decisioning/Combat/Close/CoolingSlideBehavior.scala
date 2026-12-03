@@ -6,7 +6,7 @@ import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
 import Micro.Agency.Commander
 import Micro.Heuristics.Potential
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline, AttackIfReadyBehavior}
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold, AttackIfReadyBehavior}
 import Micro.Actions.Combat.Decisioning.Combat.Combat
 
 /**
@@ -52,7 +52,7 @@ object CoolingSlideBehavior extends Micro.Actions.BehaviorContract {
    * through the shared volley verdict now - one question, one owner.
    */
   def shouldVolley(retreating: Boolean, cooldownLeft: Int, hasHittable: Boolean): Boolean =
-    VolleyDiscipline.shouldVolley(retreating, cooldownLeft, hasHittable)
+    VolleyHold.shouldVolley(retreating, cooldownLeft, hasHittable)
 
   def run(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     if ( ! slideEnabled) return false
@@ -68,7 +68,7 @@ object CoolingSlideBehavior extends Micro.Actions.BehaviorContract {
     val dragoon = KiteProfiles.asDragoon(profile)
     val atEdge = combat.target.exists(t => profile.holdsTheEdge( unit.pixelDistanceEdge(t) * Maff.inv32, unit.pixelRangeAgainst(t) * Maff.inv32))
     if (shouldVolley(retreating = combat.shouldRetreat, cooldownLeft = unit.cooldownLeft, hasHittable = unit.matchups.targetsInRange.nonEmpty) && dragoon.holdsShot( unit.totalHealth, nearestMeleeTiles) && dragoon.plantsFromEdge( unit.totalHealth, nearestMeleeTiles, atEdge) &&
-      combat.target.exists(t => VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))) {
+      combat.target.exists(t => VolleyHold.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))) {
       if (AttackIfReadyBehavior.run(unit, combat)) return true
       // Loaded and hittable but not yet aimed: hold the volley instead
       // of footworking past it - same rule as the dance and the charge.

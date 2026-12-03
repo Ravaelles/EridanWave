@@ -119,7 +119,7 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
     "Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques",
     "Micro.Actions.Combat.Decisioning.Formation.StaticStandoff",
     "Micro.Actions.Combat.Decisioning.Combat.EngageAdvance",
-    "Micro.Actions.Combat.Decisioning.Combat.Shared.VolleyDiscipline")
+    "Micro.Actions.Combat.Decisioning.Combat.Shared.VolleyHold")
 
   /** Readers: take units, return data, write nothing (audit-verified). */
   private val exemptRead: Map[String, String] = Map(

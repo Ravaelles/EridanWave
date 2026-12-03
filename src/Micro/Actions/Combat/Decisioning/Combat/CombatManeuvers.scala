@@ -17,7 +17,7 @@ import Micro.Heuristics.Potential
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.?
-import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline, NearestShot, AttackIfReadyBehavior}
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold, NearestShot, AttackIfReadyBehavior}
 
 class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorContract {
 
@@ -144,7 +144,7 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
       val profile = KiteProfiles.forUnit(unit)
       val dragoon = KiteProfiles.asDragoon(profile)
       val atEdge = combat.target.exists(t => profile.holdsTheEdge( unit.pixelDistanceEdge(t) * Maff.inv32, unit.pixelRangeAgainst(t) * Maff.inv32))
-      if (VolleyDiscipline.shouldVolley(retreating = false, unit.cooldownLeft, unit.matchups.targetsInRange.nonEmpty) && dragoon.holdsShot( unit.totalHealth, nearestMeleeTiles) && dragoon.plantsFromEdge( unit.totalHealth, nearestMeleeTiles, atEdge) && ! dogfightingAir) {
+      if (VolleyHold.shouldVolley(retreating = false, unit.cooldownLeft, unit.matchups.targetsInRange.nonEmpty) && dragoon.holdsShot( unit.totalHealth, nearestMeleeTiles) && dragoon.plantsFromEdge( unit.totalHealth, nearestMeleeTiles, atEdge) && ! dogfightingAir) {
         unit.agent.act("StandAndFire")
         Commander.hold(unit)
       }

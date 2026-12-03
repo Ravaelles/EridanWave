@@ -1,9 +1,11 @@
 package Micro.Actions.Combat.Decisioning.Combat.Shared
 
 /**
- * Volley discipline (owner order: never yield ground for free): one
+ * Loaded-volley hold (owner order: never yield ground for free): one
  * verdict for loaded guns, shared by every mover that could walk past
- * a volley. A warrior whose gun is loaded with something hittable in
+ * a volley. Not to be confused with the DPS algebra in
+ * Micro.Matchups.VolleyDiscipline, which answers whether a volley is
+ * worth firing at all - this answers only the last mile: hold or walk. A warrior whose gun is loaded with something hittable in
  * reach holds the volley instead of walking - attack if the shot is
  * ready, hold if it is still aiming. Retreating hulls keep their way
  * out: the fallback owns their shots, never this gate. Pure flags
@@ -13,7 +15,7 @@ package Micro.Actions.Combat.Decisioning.Combat.Shared
  * scavenge leg, the dress step and the dying hold all ask here, so
  * no two classes can disagree about a loaded volley again.
  */
-object VolleyDiscipline {
+object VolleyHold {
 
   /**
    * Loaded volley owns the frame (pure flags for the suite): not

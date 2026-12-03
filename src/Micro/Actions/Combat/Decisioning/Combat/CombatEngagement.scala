@@ -36,7 +36,7 @@ import Tactic.Squads.Decisions.SuicideMission
 import Utilities.DispatchBand
 import Utilities.Latch
 import Utilities.?
-import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline, CombatDistances, AttackIfReadyBehavior, ContainFireBehavior, GuardBreak}
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold, CombatDistances, AttackIfReadyBehavior, ContainFireBehavior, GuardBreak}
 
 
 /**
@@ -124,7 +124,7 @@ private[Decisioning] object EngagePipeline {
       // StandAndFire/March flap at zero tiles). Retreating hulls keep the
       // march home; non-warriors keep walking.
       val aimingVolley = unit.unitClass.isWarrior && ! combat.shouldRetreat &&
-        VolleyDiscipline.shouldVolley(retreating = false, unit.cooldownLeft, combat.designatedInRange) &&
+        VolleyHold.shouldVolley(retreating = false, unit.cooldownLeft, combat.designatedInRange) &&
         ! EngagePipeline.oneTouchVeto(unit, combat.target)
       val meleeStatic = unit.unitClass.melee && ! combat.shouldRetreat && Maff.minBy(unit.matchups.targetsInRange)(
         _.pixelDistanceEdge(unit)).exists(_.unitClass.isBuilding)
@@ -336,7 +336,7 @@ private[Decisioning] object EngagePipeline {
       // retreating hulls and victimless frames keep the old legs below.
       // Reads the shared vintage on Combat: the march gate above holds
       // for exactly the volleys this gate spends, never for grid blips.
-      if (VolleyDiscipline.shouldVolley(retreating = combat.shouldRetreat, unit.cooldownLeft, combat.designatedInRange) &&
+      if (VolleyHold.shouldVolley(retreating = combat.shouldRetreat, unit.cooldownLeft, combat.designatedInRange) &&
         ! EngagePipeline.oneTouchVeto(unit, combat.target)) {
         if (AttackIfReadyBehavior.run(unit, combat)) {
           return UnitControl.Claimed

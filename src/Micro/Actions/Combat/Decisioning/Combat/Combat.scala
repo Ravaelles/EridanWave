@@ -44,7 +44,7 @@ import Tactic.Squads.Group.UnitGroup
 import Utilities.DispatchBand
 import Utilities.Time.Forever
 import Utilities.?
-import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline, CombatSituation, CombatDistances, AttackIfReadyBehavior, AlwaysAttackInRange, ContainFireBehavior}
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold, CombatSituation, CombatDistances, AttackIfReadyBehavior, AlwaysAttackInRange, ContainFireBehavior}
 
 /**
  * Technique dispatch pipeline (one explicit list, first claim wins):
@@ -399,7 +399,7 @@ private[Decisioning] object TechniquePipeline {
         // keep the poke (the kite owns cooling feet); loaded hittable
         // guns plant through the shared volley verdict below.
         val plants = combat.target.exists(t => ApproachEnemyFormation.winsStanding(unit, t)) &&
-          VolleyDiscipline.shouldVolley(
+          VolleyHold.shouldVolley(
             retreating = combat.shouldRetreat,
             cooldownLeft = unit.cooldownLeft,
             hasHittable = unit.matchups.targetsInRange.nonEmpty)
@@ -451,7 +451,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
    * epsilon the shot is real; on the line the hull closes instead.
    */
   private[Decisioning] def designatedInRange: Boolean = target.exists(t =>
-    unit.inRangeToAttack(t) && VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))
+    unit.inRangeToAttack(t) && VolleyHold.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))
   private[Decisioning] def targetDistanceHere    : Double  = target.map(unit.pixelDistanceEdge).getOrElse(0d)
   private[Decisioning] def targetDistanceThere   : Double  = target.map(unit.pixelDistanceEdgeFrom(_, unit.agent.destinationNext())).getOrElse(0d)
   private[Decisioning] def formationHelpsEngage  : Boolean = targetDistanceThere <= Math.min(targetDistanceHere, target.map(unit.pixelRangeAgainst).getOrElse(0d))

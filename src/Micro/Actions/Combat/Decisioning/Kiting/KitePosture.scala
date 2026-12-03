@@ -1,6 +1,6 @@
 package Micro.Actions.Combat.Decisioning.Kiting
 
-import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline}
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold}
 
 /**
  * Posture holds (owner order): what a hull that stays put does instead
@@ -34,7 +34,7 @@ object KitePosture {
     if (dragoon.isNearDead(f.shieldPoints, f.maxShields) &&
       dragoon.holdsShot(f.totalHealth, f.nearestMeleeTiles) &&
       dragoon.plantsFromEdge(f.totalHealth, f.nearestMeleeTiles, f.atEdge) &&
-      VolleyDiscipline.shouldVolley(retreating = false, f.cooldownLeft, f.hasHittable)) return Some(HoldVolley)
+      VolleyHold.shouldVolley(retreating = false, f.cooldownLeft, f.hasHittable)) return Some(HoldVolley)
 
     // Rim hold: a PvZ dragoon whose victim sits inside its own reach
     // holds the firing position instead of yielding it.

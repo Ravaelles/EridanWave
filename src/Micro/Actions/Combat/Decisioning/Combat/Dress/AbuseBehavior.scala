@@ -4,7 +4,7 @@ import Micro.Actions.Combat.Maneuvering.Retreat
 import Micro.Agency.Commander
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.UnitFilters.IsWarrior
-import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline, AttackIfReadyBehavior}
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold, AttackIfReadyBehavior}
 import Micro.Actions.Combat.Decisioning.Combat.Combat
 import Micro.Actions.Combat.Decisioning.Combat.EngagePipeline
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.AbuseSpacing
@@ -32,11 +32,11 @@ object AbuseBehavior extends Micro.Actions.BehaviorContract {
     // the same volley-first the dead slide terminal used to own. One-touch
     // hulls never plant (shared veto with the duel snapshot and the
     // volley stage): a dying hull kites instead of donating the trade.
-    if (VolleyDiscipline.shouldVolley(
+    if (VolleyHold.shouldVolley(
       retreating = combat.shouldRetreat,
       cooldownLeft = unit.cooldownLeft,
       hasHittable = unit.matchups.targetsInRange.nonEmpty) &&
-      combat.target.exists(t => VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t))) &&
+      combat.target.exists(t => VolleyHold.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t))) &&
       ! EngagePipeline.oneTouchVeto(unit, combat.target)) {
       if (AttackIfReadyBehavior.run(unit, combat)) return true
 

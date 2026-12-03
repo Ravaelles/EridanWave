@@ -4,7 +4,7 @@ import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Lifecycle.{Enemy, With}
 import Mathematics.Maff
-import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline}
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold}
 
 /**
  * Kite verdict (owner order, rule 11): one place that answers whether

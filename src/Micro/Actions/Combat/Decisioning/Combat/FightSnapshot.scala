@@ -4,7 +4,7 @@ import Lifecycle.With
 import Mathematics.Maff
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
-import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline}
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold}
 import Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior
 import Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation
 import Micro.Actions.Combat.Decisioning.Formation.FormationHold
@@ -51,7 +51,7 @@ object FightSnapshot {
     val profile = KiteProfiles.forUnit(unit)
     val dragoon = KiteProfiles.asDragoon(profile)
     val designatedInRange = combat.target.exists(t =>
-      unit.inRangeToAttack(t) && VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))
+      unit.inRangeToAttack(t) && VolleyHold.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))
     val motionHeld = Tactic.Squads.Decisions.MotionVerdict.held(unit.id, With.frame)
     val target = unit.agent.toAttack
     // One vintage for the shot and the kite below: the one-touch veto
@@ -73,7 +73,7 @@ object FightSnapshot {
           HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding))),
       crucialVictimArmed = false,
       retreatOrdered = readRetreat(unit),
-      loadedShot = VolleyDiscipline.shouldVolley(
+      loadedShot = VolleyHold.shouldVolley(
         retreating = combat.shouldRetreat,
         unit.cooldownLeft,
         designatedInRange) &&

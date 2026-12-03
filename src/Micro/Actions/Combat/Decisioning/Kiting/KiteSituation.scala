@@ -4,7 +4,7 @@ import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Lifecycle.{Enemy, With}
 import Mathematics.Maff
-import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyDiscipline}
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold}
 
 /**
  * Kite situation: everything the verdict reads, as plain values. The
@@ -314,7 +314,7 @@ object KiteSituation {
       hasHittable = unit.matchups.targetsInRange.nonEmpty,
       hasVictim = unit.matchups.targetNearest.nonEmpty,
       victimInRange = target.exists(t =>
-        unit.inRangeToAttack(t) && VolleyDiscipline.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t))),
+        unit.inRangeToAttack(t) && VolleyHold.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t))),
       preyVictim = target.exists(Zerg.Scourge),
       outrangedVictim = target.exists(t =>
         ! t.unitClass.isBuilding && unit.pixelRangeAgainst(t) < t.pixelRangeAgainst(unit)),
