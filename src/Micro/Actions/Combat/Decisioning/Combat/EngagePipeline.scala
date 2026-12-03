@@ -715,7 +715,15 @@ private[Decisioning] object EngagePipeline {
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
       val (open, why) = KiteDuelStage.outerGate(unit, combat)
-      if ( ! open) {
+      if ( ! EngageAdvance.closesWhileCooling(unit.unitClass.melee, unit.cooldownLeft)) {
+        // Cooling guns never close (owner order, 1Drag_v_1Zeal): the
+        // charge would walk the duel in with nothing loaded - hold or
+        // yield instead, the kite above owns every withdrawal and the
+        // volley above owns every loaded frame. Blades keep closing
+        // between swings through the same gate.
+        Debugging.Probe.note("CloseGate", unit.id, "cooling")
+        UnitControl.Declined
+      } else if ( ! open) {
         // Decline ledger (owner order, 5Drag_v_Lings): an abstaining duel
         // stands the hull down on a stale attack order while melee chews
         // it - name the veto so the trace shows who stood the frame down.

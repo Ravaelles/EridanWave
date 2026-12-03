@@ -170,4 +170,16 @@ class EngageAdvanceSuite extends AnyFunSuite {
     assert( ! EngageAdvance.forcesAttackWindow(tilesBeyondRange = 0.0, totalHealth = 25))
     assert(EngageAdvance.forcesAttackWindow(tilesBeyondRange = 0.5, totalHealth = 40))
   }
+
+  test("cooling guns never close, blades close between swings (1Drag_v_1Zeal)") {
+    // A ranged hull with frames left on the gun holds or yields instead
+    // of walking the duel in - the charge would meet the blades with
+    // nothing loaded while the kite verdict stands down. Blades keep
+    // closing between swings: stepping in is their only shot.
+    assert(EngageAdvance.closesWhileCooling(isMelee = false, cooldownLeft = 0))
+    assert( ! EngageAdvance.closesWhileCooling(isMelee = false, cooldownLeft = 1))
+    assert( ! EngageAdvance.closesWhileCooling(isMelee = false, cooldownLeft = 30))
+    assert(EngageAdvance.closesWhileCooling(isMelee = true, cooldownLeft = 0))
+    assert(EngageAdvance.closesWhileCooling(isMelee = true, cooldownLeft = 30))
+  }
 }

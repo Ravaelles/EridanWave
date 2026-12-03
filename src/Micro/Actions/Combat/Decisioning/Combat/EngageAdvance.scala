@@ -87,6 +87,14 @@ object EngageAdvance {
   def forcesAttackWindow(tilesBeyondRange: Double, totalHealth: Int): Boolean =
     tilesBeyondRange <= forcedAttackTiles && totalHealth >= KiteEngine.loadedPlantHp
 
+  /** Cooling guns never close (owner order, 1Drag_v_1Zeal): a ranged
+    * hull with frames left on the gun holds or yields instead of
+    * walking the duel in - the charge would meet the blades with
+    * nothing loaded while the kite verdict below stands down. Blades
+    * keep closing between swings: stepping in is their only shot. */
+  def closesWhileCooling(isMelee: Boolean, cooldownLeft: Int): Boolean =
+    isMelee || cooldownLeft <= 0
+
   /**
    * Brace entry (pure flags, owner order, 1Drag_v_1Zeal): a hull closing
    * on the foe and displacing while the foe faces it or holds it
