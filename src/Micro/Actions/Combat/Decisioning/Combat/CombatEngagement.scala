@@ -102,6 +102,13 @@ private[Decisioning] object EngagePipeline {
     def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
     def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
+    /**
+     * Brace latch (owner order, 1Drag_v_1Zeal): a stop reads as no closing,
+     * so an unlatched brace gate would flap march/hold every other frame -
+     * hold once, hold through the threat, release when it ends.
+     */
+    private val braceLatch = new Utilities.Latch
+
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
       Debugging.Probe.note("Gate", unit.id, s"advance=$advance prey=${preyDrive(unit)} consensus=${combat.fightConsensus} home=${unit.squadIntent.marchHome} commit=${unit.agent.commit}")
       // Drill owns the march gait (owner order): while the squad forms,
@@ -176,6 +183,54 @@ private[Decisioning] object EngagePipeline {
           } else {
             Commander.hold(unit)
           }
+
+          return UnitControl.Claimed
+        }
+
+        // Forced attack window (owner order, 1Drag_v_1Zeal): within a tile
+        // of attack range the hull attacks its nearest victim instead of
+        // marching sideways to a slot or terminus - closing the last tile
+        // deliberately starts the firing solution. Warriors only, never
+        // retreating, never into a one-touch donation (the kite owns
+        // dying hulls, the finisher bypass stays).
+        val foe = Maff.minBy(unit.matchups.enemies.view.filter(e =>
+          e.alive && e.visible && e.unitClass.isWarrior))(unit.pixelDistanceEdge(_))
+        val forcedVictim = Maff.minBy(unit.matchups.targets.view.filter(t =>
+          t.alive && t.visible && t.unitClass.isWarrior && unit.canAttack(t)))(
+          unit.pixelDistanceEdge(_))
+        val forcedWindow = forcedVictim.isDefined &&
+          EngageAdvance.forcesAttackWindow(
+            forcedVictim.map(v => unit.pixelsToGetInRange(v) * Maff.inv32).getOrElse(Double.PositiveInfinity)) &&
+          unit.unitClass.isWarrior && ! combat.shouldRetreat &&
+          ! EngagePipeline.oneTouchVeto(unit, forcedVictim)
+        if (forcedWindow) {
+          braceLatch(unit.id, fires = false, releases = true)
+
+          unit.agent.act("ForceAttack")
+          Commander.attack(unit, forcedVictim.get)
+
+          return UnitControl.Claimed
+        }
+
+        // Brace under threat (owner order, 1Drag_v_1Zeal): closing on a foe
+        // that faces us or holds us targeted donates the exchange - the foe
+        // hits us either way, so the hull braces instead of marching into
+        // it. Ranged warriors only (blades must close), never retreating,
+        // never into a one-touch donation, never in contact (the duel owns
+        // contact frames).
+        val closingOnFoe = foe.exists(f => unit.speedApproaching(f.pixel) > 0)
+        val displaced = unit.pixel != unit.previousPixel(2)
+        val foeFacingUs = foe.exists(f => FacingAway.facingUs(f.angleRadians, f.pixel.radiansTo(unit.pixel)))
+        val foeTargetingUs = foe.exists(f => f.orderTarget.contains(unit) || f.target.contains(unit))
+        val foeClosingOnUs = foe.exists(f => f.speedApproaching(unit.pixel) > 0)
+        val braceFires = unit.unitClass.isWarrior && ! unit.unitClass.melee && ! combat.shouldRetreat &&
+          ! EngagePipeline.oneTouchVeto(unit, foe) &&
+          EngageAdvance.entersBrace(closingOnFoe, displaced, foeFacingUs, foeTargetingUs, foeClosingOnUs, liveContact)
+        val braceReleases = EngageAdvance.releasesBrace(foeFacingUs, foeTargetingUs, foeClosingOnUs, liveContact, forcedWindow, combat.shouldRetreat)
+        if (braceLatch(unit.id, braceFires, braceReleases)) {
+          Debugging.Probe.note("Brace", unit.id,
+            s"closing=$closingOnFoe displaced=$displaced facing=$foeFacingUs targeting=$foeTargetingUs foeClosing=$foeClosingOnUs")
+          Commander.hold(unit)
 
           return UnitControl.Claimed
         }

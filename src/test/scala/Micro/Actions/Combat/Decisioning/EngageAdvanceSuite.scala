@@ -96,4 +96,66 @@ class EngageAdvanceSuite extends AnyFunSuite {
       umsMode = true, isWarrior = true, hasTarget = false,
       hasVisibleEnemy = true, dressEligible = false, retreating = true))
   }
+
+  test("a hull closing on a threatening foe braces instead of marching (1Drag_v_1Zeal f3-23)") {
+    // Walking into a foe that faces us or holds us targeted donates the
+    // exchange - the foe hits us either way, so the hull braces and lets
+    // the duel own the frame instead of marching closer.
+    assert(EngageAdvance.entersBrace(
+      closingOnFoe = true, displaced = true, foeFacingUs = true,
+      foeTargetingUs = false, foeClosingOnUs = true, inContact = false))
+    assert(EngageAdvance.entersBrace(
+      closingOnFoe = true, displaced = true, foeFacingUs = false,
+      foeTargetingUs = true, foeClosingOnUs = false, inContact = false))
+    assert( ! EngageAdvance.entersBrace(
+      closingOnFoe = false, displaced = true, foeFacingUs = true,
+      foeTargetingUs = false, foeClosingOnUs = true, inContact = false))
+    assert( ! EngageAdvance.entersBrace(
+      closingOnFoe = true, displaced = false, foeFacingUs = true,
+      foeTargetingUs = false, foeClosingOnUs = true, inContact = false))
+    assert( ! EngageAdvance.entersBrace(
+      closingOnFoe = true, displaced = true, foeFacingUs = false,
+      foeTargetingUs = false, foeClosingOnUs = true, inContact = false))
+    assert( ! EngageAdvance.entersBrace(
+      closingOnFoe = true, displaced = true, foeFacingUs = true,
+      foeTargetingUs = false, foeClosingOnUs = true, inContact = true))
+  }
+
+  test("a camping facer never braces the march (anti-stall: facing without closing is no attack)") {
+    // A foe that faces our way but neither closes nor holds us targeted
+    // never attacks us, so bracing it would statue the march into a
+    // timeout - the hull keeps marching to kill the camper.
+    assert( ! EngageAdvance.entersBrace(
+      closingOnFoe = true, displaced = true, foeFacingUs = true,
+      foeTargetingUs = false, foeClosingOnUs = false, inContact = false))
+  }
+
+  test("the brace stands only while the threat stands (1Drag_v_1Zeal)") {
+    // A foe that turns, drops us, or reaches contact hands the feet back;
+    // the attack window and a retreat own those frames instead.
+    assert( ! EngageAdvance.releasesBrace(
+      foeFacingUs = true, foeTargetingUs = false, foeClosingOnUs = true,
+      inContact = false, attackWindow = false, retreating = false))
+    assert(EngageAdvance.releasesBrace(
+      foeFacingUs = false, foeTargetingUs = false, foeClosingOnUs = false,
+      inContact = false, attackWindow = false, retreating = false))
+    assert(EngageAdvance.releasesBrace(
+      foeFacingUs = true, foeTargetingUs = true, foeClosingOnUs = true,
+      inContact = true, attackWindow = false, retreating = false))
+    assert(EngageAdvance.releasesBrace(
+      foeFacingUs = true, foeTargetingUs = false, foeClosingOnUs = true,
+      inContact = false, attackWindow = true, retreating = false))
+    assert(EngageAdvance.releasesBrace(
+      foeFacingUs = true, foeTargetingUs = false, foeClosingOnUs = true,
+      inContact = false, attackWindow = false, retreating = true))
+  }
+
+  test("within a tile of attack range the hull attacks instead of marching (1Drag_v_1Zeal)") {
+    // Closing the last tile deliberately starts the firing solution,
+    // while a march move to a slot or terminus only sidesteps it.
+    assert(EngageAdvance.forcesAttackWindow(tilesBeyondRange = 1.0))
+    assert(EngageAdvance.forcesAttackWindow(tilesBeyondRange = 0.0))
+    assert(EngageAdvance.forcesAttackWindow(tilesBeyondRange = -2.0))
+    assert( ! EngageAdvance.forcesAttackWindow(tilesBeyondRange = 1.1))
+  }
 }

@@ -71,4 +71,47 @@ object EngageAdvance {
     dressEligible: Boolean,
     retreating: Boolean): Boolean =
     umsMode && isWarrior && ! hasTarget && hasVisibleEnemy && ! dressEligible && ! retreating
+
+  /** Forced attack band, in tiles beyond attack range: inside it the
+   * hull attacks its nearest victim instead of marching - closing the
+   * last tile deliberately starts the firing solution, while a march
+   * move to a slot or terminus only sidesteps it. */
+  var forcedAttackTiles: Double = 1.0
+
+  def forcesAttackWindow(tilesBeyondRange: Double): Boolean =
+    tilesBeyondRange <= forcedAttackTiles
+
+  /**
+   * Brace entry (pure flags, owner order, 1Drag_v_1Zeal): a hull closing
+   * on the foe and displacing while the foe faces it or holds it
+   * targeted braces instead of marching - the foe hits it either way,
+   * so walking closer only donates distance. Contact never braces:
+   * inside range the duel owns the frame. A facing foe that neither
+   * closes nor targets never attacks, so bracing it would statue the
+   * march into a timeout - the hull keeps marching to kill the camper.
+   */
+  def entersBrace(
+    closingOnFoe: Boolean,
+    displaced: Boolean,
+    foeFacingUs: Boolean,
+    foeTargetingUs: Boolean,
+    foeClosingOnUs: Boolean,
+    inContact: Boolean): Boolean =
+    closingOnFoe && displaced &&
+      (foeTargetingUs || (foeFacingUs && foeClosingOnUs)) && ! inContact
+
+  /**
+   * Brace release (pure flags): the brace stands only while the threat
+   * stands - a foe that turns and drops us, contact, the attack window
+   * and a retreat all hand the feet back to whoever owns those frames.
+   */
+  def releasesBrace(
+    foeFacingUs: Boolean,
+    foeTargetingUs: Boolean,
+    foeClosingOnUs: Boolean,
+    inContact: Boolean,
+    attackWindow: Boolean,
+    retreating: Boolean): Boolean =
+    ! (foeTargetingUs || (foeFacingUs && foeClosingOnUs)) ||
+      inContact || attackWindow || retreating
 }
