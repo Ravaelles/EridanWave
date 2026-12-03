@@ -20,6 +20,8 @@ class CrescentLineSuite extends AnyFunSuite {
     assert(CrescentLine.closingRadius(avgGapTiles = 7.0) == 6.0)
     assert(CrescentLine.closingRadius(avgGapTiles = 2.5) == 2.0)
     assert(CrescentLine.closingRadius(avgGapTiles = 1.0) == 2.0)
+    assert(CrescentLine.closingRadius(avgGapTiles = 20.0, radiusTiles = CrescentLine.siegeRadiusTiles) == 15.5)
+    assert(CrescentLine.closingRadius(avgGapTiles = 14.0, radiusTiles = CrescentLine.siegeRadiusTiles) == 13.0)
   }
 
   test("the rank stands off siege range, twelve and a half elsewhere") {

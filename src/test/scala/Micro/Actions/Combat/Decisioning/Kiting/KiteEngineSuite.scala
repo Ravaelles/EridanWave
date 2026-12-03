@@ -601,6 +601,9 @@ class KiteEngineSuite extends AnyFunSuite {
     assert(KiteEngine.clearOfEdge(tileX = 124, tileY = 60, mapTilesW = 128, mapTilesH = 128) == false)
     assert(KiteEngine.clearOfEdge(tileX = 2, tileY = 120, mapTilesW = 128, mapTilesH = 128) == false)
     assert(KiteEngine.clearOfEdge(tileX = 0, tileY = 0, mapTilesW = 128, mapTilesH = 128) == false)
+    assert(KiteEngine.clearOfEdge(tileX = 3, tileY = 60, mapTilesW = 128, mapTilesH = 128) == false)
+    assert(KiteEngine.clearOfEdge(tileX = 4, tileY = 60, mapTilesW = 128, mapTilesH = 128))
+    assert(KiteEngine.clearOfEdge(tileX = 123, tileY = 60, mapTilesW = 128, mapTilesH = 128))
   }
 
   test("a corridor through a mineral line reads as blocked, around it reads clear") {
