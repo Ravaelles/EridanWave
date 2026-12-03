@@ -124,7 +124,8 @@ private[Decisioning] object EngagePipeline {
       // StandAndFire/March flap at zero tiles). Retreating hulls keep the
       // march home; non-warriors keep walking.
       val aimingVolley = unit.unitClass.isWarrior && ! combat.shouldRetreat &&
-        VolleyDiscipline.shouldVolley(retreating = false, unit.cooldownLeft, combat.designatedInRange)
+        VolleyDiscipline.shouldVolley(retreating = false, unit.cooldownLeft, combat.designatedInRange) &&
+        ! EngagePipeline.oneTouchVeto(unit)
       val meleeStatic = unit.unitClass.melee && ! combat.shouldRetreat && Maff.minBy(unit.matchups.targetsInRange)(
         _.pixelDistanceEdge(unit)).exists(_.unitClass.isBuilding)
       // Close-vetoed advance (owner order, Dragoons_v_Zealots): the duel
@@ -335,7 +336,8 @@ private[Decisioning] object EngagePipeline {
       // retreating hulls and victimless frames keep the old legs below.
       // Reads the shared vintage on Combat: the march gate above holds
       // for exactly the volleys this gate spends, never for grid blips.
-      if (VolleyDiscipline.shouldVolley(retreating = combat.shouldRetreat, unit.cooldownLeft, combat.designatedInRange)) {
+      if (VolleyDiscipline.shouldVolley(retreating = combat.shouldRetreat, unit.cooldownLeft, combat.designatedInRange) &&
+        ! EngagePipeline.oneTouchVeto(unit)) {
         if (AttackIfReadyBehavior.run(unit, combat)) {
           return UnitControl.Claimed
         }
@@ -720,6 +722,26 @@ private[Decisioning] object EngagePipeline {
       .getOrElse((0.0, 0.0))
 
     PreyDrive.shouldHunt(workersOnly, usSkim, foeSkim)
+  }
+
+  /**
+   * One-touch veto (owner order, watched game): below eighteen total HP
+   * a zealot volley kills - a one-touch hull never plants the Shoot
+   * phase, the kite owns the frame instead. One home for every plant
+   * gate (volley stage, advance pre-read), same vintage as the duel's
+   * snapshot: scope off the field, melee gap off live threats.
+   */
+  private[Decisioning] def oneTouchVeto(unit: FriendlyUnitInfo): Boolean = {
+    val foeWarriors = With.units.enemy.view.filter(u => u.alive && u.unitClass.isWarrior)
+    val scope = DuelScope.read(
+      With.enemies.exists(_.isZerg),
+      With.enemies.exists(_.isTerran),
+      foeWarriors.exists(_.unitClass.isZerg),
+      foeWarriors.exists(u => Protoss.Dragoon(u) || Protoss.Zealot(u)))
+    val nearestMeleeTiles = Maff.minBy(unit.matchups.threats.view.filter(t => t.likelyStillThere && t.unitClass.melee))(
+      unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+
+    KiteEngine.kitesOneTouch(scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, nearestMeleeTiles)
   }
 }
 
