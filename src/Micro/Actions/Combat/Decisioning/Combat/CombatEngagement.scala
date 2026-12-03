@@ -693,8 +693,8 @@ private[Decisioning] object EngagePipeline {
         return UnitControl.Claimed
       }
 
-      if ( ! SuicideEngageBehavior.run(unit) && ! IdleEngageBehavior.run(unit)) CoolingSlideBehavior.run(unit, combat)
-      UnitControl.Claimed
+      if (SuicideEngageBehavior.run(unit) || IdleEngageBehavior.run(unit) || CoolingSlideBehavior.run(unit, combat)) UnitControl.Claimed
+      else UnitControl.Declined
     }
   }
 
