@@ -27,7 +27,17 @@ object CommanderEngage extends BehaviorContract {
     else                                                                                          true
   }
   private[Micro] def attack(unit: FriendlyUnitInfo): Unit = unit.agent.toAttack.foreach(attack(unit, _))
-  private[Micro] def attack(unit: FriendlyUnitInfo, target: UnitInfo): Unit = {
+  /**
+   * Deliberate attack (thin seam over the firing solution): with
+   * skipCloseIn the hull issues the attack order at once instead of
+   * walking to a firing position first - re-moving to re-aim resets
+   * turn and windup and the volley never leaves (1Drag_v_1Zeal f23
+   * order, f29 5px closein re-aim, damage f49 instead of ~f35). Set it
+   * only when the victim already sits at firing distance (the forced
+   * window owns that verdict) - longer walks need closeIn's pathed
+   * move, and the engine would chase without our pathing.
+   */
+  private[Micro] def attack(unit: FriendlyUnitInfo, target: UnitInfo, skipCloseIn: Boolean = false): Unit = {
     // Vanguard leash (owner order): a drill-bound hull ahead of its pack
     // never walks a duel out - neither by attack nor by the arrival move
     // behind it. The drill owns the frame: hold the line while the pack
@@ -63,7 +73,7 @@ object CommanderEngage extends BehaviorContract {
     if (interceptorTarget(unit, target, attackFrom)) return
     if (carrierChase(unit, target, attackFrom)) return
     if (lurkerSiege(unit, target, attackFrom)) return
-    if (closeIn(unit, target)) return
+    if ( ! skipCloseIn && closeIn(unit, target)) return
     if (issueAttack(unit, target)) return
 
     CommanderMove.move(unit, attackFrom)

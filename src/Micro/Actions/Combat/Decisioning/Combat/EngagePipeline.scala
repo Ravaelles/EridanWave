@@ -158,7 +158,12 @@ private[Decisioning] object EngagePipeline {
       braceLatch(unit.id, fires = false, releases = true)
 
       unit.agent.act("ForceAttack")
-      Commander.attack(unit, forcedVictim.get)
+      // Raw order when the gun is already hot: walking the last tile as
+      // part of the attack order starts the windup at once instead of
+      // move-cancelling it one frame later (f23 order, f29 re-aim,
+      // damage f49 instead of ~f35). Cooling guns keep the deliberate
+      // close-in: walking in early only donates contact.
+      Commander.attack(unit, forcedVictim.get, skipCloseIn = unit.readyForAttackOrder(forcedVictim.get))
 
       true
     }
