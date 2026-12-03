@@ -33,6 +33,7 @@ import Micro.Targeting.ReaverTargets
 import Micro.Targeting.Target
 import Micro.Targeting.TargetChaff
 import Micro.Targeting.WallBreachTarget
+import Micro.Targeting.ZealotDragoonSupport
 import Information.Battles.ArmyStrength
 import Micro.Targeting.WorkerSpread
 import Micro.Actions.Combat.Decisioning.Formation.FormationHold
@@ -552,6 +553,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
     // Loaded and unarmed hulls keep the old targeting untouched.
     if (unit.agent.toAttack.forall(t =>
       ! Zerg.Lurker(t) && ! Protoss.DarkTemplar(t))) ReaverTargets.check(unit)
+    // Zealot support (pre-Target doctrine, rule 19): a blade inside five
+    // tiles of a gun takes the gun's fight instead of its own nearest -
+    // support first, exposure never. Ground enemies only.
+    if (unit.agent.toAttack.isEmpty) ZealotDragoonSupport.check(unit)
     if (unit.agent.toAttack.isEmpty) {
       Target.choose(unit)
     }
