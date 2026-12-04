@@ -26,7 +26,7 @@ startować w tej fazie.
 
 ## Wdrożenie (fakir z kodu i gier, nie plan)
 
-FOLLOW-UP N1-N4 (commit b6b89ccb0; baza 1820):
+FOLLOW-UP N1-N4 (commit b6b89ccb0, baza green):
 - N1 strand: march backstop (`UnitState.backstopMarch`: Closing + unclaimed
   + brak kontaktu; tripwire `MarchBackstop` - far-strand nie wrócił) +
   `forcesDuelWindow` pokrywa contact-band przy wetowanym Close (kernel
@@ -161,7 +161,7 @@ nie fallback.
 
 ## Stan drzewa (fakty, nie plany)
 
-WPIĘTE i zielone (baza 1820, StarEngine 2081 green, jar w slocie):
+WPIĘTE i zielone (baza + StarEngine green, jar w slocie):
 - Smycz (ZealotLeashStage) jako ostatnia-przed-Brawl noga fazy Close
   (P1 wylaczyl Dress w duelach i smycz nie wracala zilotow - ZDZD 0-4;
   po przenosinach 1-1 z mechanizmem).

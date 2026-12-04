@@ -2,9 +2,9 @@
 
 Each combat order-issuer answers exactly one question (rules 9/11), never sets another owner's state. Done: leash/rejoin extracted; Retreating-label token (compiler-enforced). Deferred as structural (needs owner): Combat.scala split, BeDarkTemplar/BeCarrier breakdowns, Commander* sink slimming, Target ladder ownership, Bust double toAttack write, perch.clear ownership, march-tick removal (load-bearing: marching-only units need a vote).
 
-# 1Drag_v_1Zeal kite duel (owner bar: max 1-3 hits, wins on both maps) - UNMET, reps stale
+# 1Drag_v_1Zeal kite duel (owner bar: max 0-2 total hits, wins on both maps) - wins consistent, hits bar open
 
-Mechanism: chase-7 kite from first sight, contact-kite bypass (dragoon + melee <= 2 tiles + cd >= 15), leashed/aligned/edge-capped guards. StarEngine: 0 hits, kill in 223f. UMS 1v1: wins + draws on identical code, hits 0-23 across reps (glue fights decide). Bar met ~2/9 on 2026-11-24 reps - STALE: dress/vanguard/chase-contact/AdjustLine rework since; needs a fresh batch before any new code.
+Mechanism proven Dec 2026: forced-attack window, firing-solution hold, loaded-plant/hold, contact-kite lock (all KEEP on 4-0 / 8-1 batches); pocket escape pinned in StarEngine (KitePocketSuite). Standing order: every test runs on Drag_v_Zeal AND 1Drag_v_1Zeal. Latest escape-ladder build 2-0 but over the bar (6/8 hits) - verdict pending on the next batch.
 Pending ladder confirmation (rule 21): UmsHold paced advance, CatchUp full-speed join, lone-blade kite, UMS-restricted Beast/Dragon maps. PvP home defense batch (needs ladder PvP/PvZ): expansion hold vs pressure, proxy no-retreat, ground choke distance, DT natural-choke hold, anti-DT cannon split, PvZ handful retreat, RetreatForbidden at/beside the choke.
 
 # Architecture: one governor per line (owner order 2026-11-24)
