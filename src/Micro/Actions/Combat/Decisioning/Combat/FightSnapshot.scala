@@ -59,7 +59,7 @@ object FightSnapshot {
     val target = unit.agent.toAttack
     // One vintage for the shot and the kite below: the one-touch veto
     // and the kite verdict read the same sight, never two.
-    val sight = KiteSituation.read(unit, combat, dragoon)
+    val sight = Debugging.TempPerfSonda.time("kite.read") { KiteSituation.read(unit, combat, dragoon) }
     val scope = DuelScope.read(sight.raceZerg, sight.raceTerran, sight.foeZergUnits, sight.foeProtossDuelists)
     combat.marginHold = sight.marginHold
     combat.crowdedHold = sight.crowdedHold
@@ -115,10 +115,10 @@ object FightSnapshot {
           scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, sight.nearestMeleeTiles),
         marginHold = sight.marginHold,
         crowdedHold = sight.crowdedHold),
-      kiteWanted = KiteDecision.decide(
+      kiteWanted = Debugging.TempPerfSonda.time("kite.decide") { KiteDecision.decide(
         dragoon,
         KiteProfiles.asZealot(profile),
-        sight) != StandDown,
+        sight) != StandDown },
       dressHolds = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Dress,
       closeCalled = readClose(unit),
       searchWanted = readSearch(unit, combat, target, motionHeld),

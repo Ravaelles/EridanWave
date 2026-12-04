@@ -34,15 +34,35 @@ case class MatchupAnalysis(me: UnitInfo) {
 
   private def withEntrants(source: Seq[UnitInfo], filter: (UnitInfo) => Boolean = (unit) => true): Seq[UnitInfo] = source ++ entrants.filter(filter).filterNot(source.contains)
 
-  def alliesInclSelf              : Seq[UnitInfo]     = battleUs.map(withEntrants(_, _.isAllyOf(me))).getOrElse(groupOf.groupUnits.view)
-  def allies                      : Seq[UnitInfo]     = alliesInclSelf.filterNot(_.id == me.id)
-  def enemies                     : Seq[UnitInfo]     = battleEnemies.map(withEntrants(_, _.isEnemyOf(me))).getOrElse(groupVs.groupUnits.view)
-  def others                      : Seq[UnitInfo]     = enemies ++ allies
-  def allUnits                    : Seq[UnitInfo]     = others :+ me
-  def threats                     : Seq[UnitInfo]     = enemies.filter(threatens(_, me, ownSide = false)).filterNot(Protoss.Interceptor)
-  def targets                     : Seq[UnitInfo]     = ?(me.unitClass.canAttack || me.unitClass.isTransport, enemies.filter(threatens(me, _, ownSide = true)), Seq.empty)
-  def threatsInRange              : Seq[UnitInfo]     = threats.filter(threat => threat.pixelRangeAgainst(me) >= threat.pixelDistanceEdge(me))
+  def alliesInclSelf              : Seq[UnitInfo]     = _alliesInclSelf()
+  def allies                      : Seq[UnitInfo]     = _allies()
+  def enemies                     : Seq[UnitInfo]     = _enemies()
+  def others                      : Seq[UnitInfo]     = _others()
+  def allUnits                    : Seq[UnitInfo]     = _allUnits()
+  def threats                     : Seq[UnitInfo]     = _threats()
+  def targets                     : Seq[UnitInfo]     = _targets()
+  def threatsInRange              : Seq[UnitInfo]     = _threatsInRange()
   def threatsInPixels(p: Double)  : Seq[UnitInfo]     = threats.filter(_.pixelsToGetInRange(me) <= p)
+
+  /**
+   * Per-frame memoized matchup lists (owner order, ZDLH slowdown):
+   * every gate in the Idle/Fight chains reads these dozens of times
+   * per unit per frame, and each read re-filtered all enemies with a
+   * fresh canAttack walk plus fresh collections - milliseconds per
+   * deciding unit and the GC churn behind the 200ms spikes. The Cache
+   * recomputes at most once per frame (same contract the minBy
+   * aggregates below already rely on), so gates share one snapshot
+   * instead of rebuilding it.
+   */
+  private val _alliesInclSelf = new Cache(() => battleUs.map(withEntrants(_, _.isAllyOf(me))).getOrElse(groupOf.groupUnits.view).toSeq)
+  private val _allies         = new Cache(() => _alliesInclSelf().filterNot(_.id == me.id))
+  private val _enemies        = new Cache(() => battleEnemies.map(withEntrants(_, _.isEnemyOf(me))).getOrElse(groupVs.groupUnits.view).toSeq)
+  private val _others         = new Cache(() => _enemies() ++ _allies())
+  private val _allUnits       = new Cache(() => _others() :+ me)
+  private val _threats        = new Cache(() => _enemies().filter(threatens(_, me, ownSide = false)).filterNot(Protoss.Interceptor))
+  private val _targets        = new Cache(() => ?(me.unitClass.canAttack || me.unitClass.isTransport, _enemies().filter(threatens(me, _, ownSide = true)), Seq.empty))
+  private val _threatsInRange  = new Cache(() => _threats().filter(threat => threat.pixelRangeAgainst(me) >= threat.pixelDistanceEdge(me)))
+  private val _targetsInRange  = new Cache(() => _targets().filter(target => target.visible && me.pixelRangeAgainst(target) >= target.pixelDistanceEdge(me) && (me.unitClass.groundMinRangeRaw <= 0 || me.pixelDistanceEdge(target) > 32.0 * 3.0)))
   /**
    * Enemies able to attack us within their range plus a tile bonus
    * (Atlantis enemiesCanAttackUs parity: bonus 2.5 on a range-4 enemy
@@ -54,7 +74,7 @@ case class MatchupAnalysis(me: UnitInfo) {
   def threatDeepestInRange        : Option[UnitInfo]  = _threatDeepestInRange()
   def threatSoonest               : Option[UnitInfo]  = _threatSoonest()
   def threatNearest               : Option[UnitInfo]  = _threatNearest()
-  def targetsInRange              : Seq[UnitInfo]     = targets.filter(target => target.visible && me.pixelRangeAgainst(target) >= target.pixelDistanceEdge(me) && (me.unitClass.groundMinRangeRaw <= 0 || me.pixelDistanceEdge(target) > 32.0 * 3.0))
+  def targetsInRange              : Seq[UnitInfo]     = _targetsInRange()
   def targetsInPixels(p: Double)  : Seq[UnitInfo]     = targets.filter(me.pixelsToGetInRange(_) <= p)
   def targetNearest               : Option[UnitInfo]  = _targetNearest()
   def targetNearestInRange        : Option[UnitInfo]  = _targetNearestInRange()

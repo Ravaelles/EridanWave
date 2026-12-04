@@ -68,30 +68,31 @@ class EridanWave extends DefaultBWListener {
     timeFrameZero(() => {
       tryCatch(() => {
         With.performance.startFrame()
-        With.onFrame()
+        Debugging.TempPerfSonda.time("with.onFrame") { With.onFrame() }
         unpauseIfPaused()
-        With.latency.onFrame()
-        With.units.onFrame()
-        Debugging.MapSnapshot.maybeDump()
-        Lifecycle.HitCounter.onFrame(With.units.ours)
-        Debugging.DeathWatch.update()
+        Debugging.TempPerfSonda.time("latency") { With.latency.onFrame() }
+        Debugging.TempPerfSonda.time("units") { With.units.onFrame() }
+        Debugging.TempPerfSonda.time("snapshot") { Debugging.MapSnapshot.maybeDump() }
+        Debugging.TempPerfSonda.time("hitCounter") { Lifecycle.HitCounter.onFrame(With.units.ours) }
+        Debugging.TempPerfSonda.time("deathWatch") { Debugging.DeathWatch.update() }
         // Parked while paused: the engine is frozen by togglePause, but
         // onFrame keeps arriving, so tracking, chat commands, camera and
         // visualization keep running and the overlay never vanishes.
         // Decisions, orders and speed tweaks stay parked until resume.
         val parked = ! Keyboard.GameCommands.isBotPaused
-        if (parked) MapSpecificCommander.onFrame()
-        if (parked) UmsMode.onFrame()
-        With.gathering.updateAccelerantPixels()
-        With.lambdas.onFrame()
-        if (parked) With.tasks.run(With.performance.msBeforeTarget)
-        With.efficiency.update()
-        With.storyteller.onFrame()
-        With.missionHistory.onFrame()
-        Debugging.CherryVis.CherryVis.update()
+        if (parked) Debugging.TempPerfSonda.time("mapSpecific") { MapSpecificCommander.onFrame() }
+        if (parked) Debugging.TempPerfSonda.time("umsMode") { UmsMode.onFrame() }
+        Debugging.TempPerfSonda.time("gathering") { With.gathering.updateAccelerantPixels() }
+        Debugging.TempPerfSonda.time("lambdas") { With.lambdas.onFrame() }
+        if (parked) Debugging.TempPerfSonda.time("tasks") { With.tasks.run(With.performance.msBeforeTarget) }
+        Debugging.TempPerfSonda.time("efficiency") { With.efficiency.update() }
+        Debugging.TempPerfSonda.time("storyteller") { With.storyteller.onFrame() }
+        Debugging.TempPerfSonda.time("missionHistory") { With.missionHistory.onFrame() }
+        Debugging.TempPerfSonda.time("cherryVis") { Debugging.CherryVis.CherryVis.update() }
         // Ladder map diagnostics; meaningless (and baseless-crashy) on UMS maps.
         if ( ! With.umsMode) WriteMapCSV()
-        With.performance.endFrame()
+        Debugging.TempPerfSonda.time("perfEnd") { With.performance.endFrame() }
+        Debugging.TempPerfSonda.endFrame()
         With.camera.onRun(24000)
         With.visualization.onRun(24000)
       })
@@ -139,6 +140,7 @@ class EridanWave extends DefaultBWListener {
   override def onEnd(isWinner: Boolean): Unit = {
     tryCatch(() => {
       EndOfGame.report(isWinner)
+      Debugging.TempPerfSonda.dumpTasks()
     })
     if (SessionExit.afterGame()) {
       With.logger.debug(f"Exiting after game end at frame ${With.frame}")

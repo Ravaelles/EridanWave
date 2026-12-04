@@ -51,8 +51,8 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
     // One verdict, many legs (owner order, rule 11): KiteDecision answers
     // whether THIS hull kites THIS frame, and as what. This behavior
     // only executes the verdict - no gates live here anymore.
-    val snap = KiteSituation.read(unit, combat, dragoon)
-    KiteDecision.decide(dragoon, zealot, snap) match {
+    val snap = Debugging.TempPerfSonda.time("kite.read") { KiteSituation.read(unit, combat, dragoon) }
+    Debugging.TempPerfSonda.time("kite.decide") { KiteDecision.decide(dragoon, zealot, snap) } match {
       case Kite(packMeleeNearby) => AsDragoon.run(unit, combat, packMeleeNearby, profile)
       case HoldVolley => plantVolley(unit); true
       case HoldGround => holdGround(unit); true

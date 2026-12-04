@@ -156,13 +156,13 @@ object AsDragoon extends Micro.Actions.BehaviorContract {
     // One resource net per frame (stride plus the widest ring),
     // shared by the cruise and the held course below.
     val (mineralsNear, geysersNear) = Place.resourceNet(unit, tiles = Place.resourceNetTiles)
-    val committed = Place.committed(unit, dragoon, profile, hasMeleeNearby, fleeFirst, nearDeadFar, gunsNear, leashedAway, escapeStridePx, mineralsNear, geysersNear)
+    val committed = Debugging.TempPerfSonda.time("place.committed") { Place.committed(unit, dragoon, profile, hasMeleeNearby, fleeFirst, nearDeadFar, gunsNear, leashedAway, escapeStridePx, mineralsNear, geysersNear) }
     // Steady the course: re-deriving the heading every frame from a
     // jittering chaser turns forever instead of cruising, so a held
     // heading stands until it lapses or the duel turns past the cone.
     // Lone blades only: the mirror stays twitchy on purpose. New games
     // restart the frame counter, which releases every hold.
-    val steadied = Place.steadied(unit, dragoon, committed, hasMeleeNearby, fleeFirst, nearDeadFar, gunsNear, escapeStridePx, mineralsNear, geysersNear)
+    val steadied = Debugging.TempPerfSonda.time("place.steadied") { Place.steadied(unit, dragoon, committed, hasMeleeNearby, fleeFirst, nearDeadFar, gunsNear, escapeStridePx, mineralsNear, geysersNear) }
     // Nearer-step veto (owner order): a kite step landing closer to the
     // designated victim than it starts is a mis-set - the leg stands down
     // instead of walking into contact, and the next stage owns the frame.

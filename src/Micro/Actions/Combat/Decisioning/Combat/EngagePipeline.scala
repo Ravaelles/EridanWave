@@ -663,8 +663,8 @@ private[Decisioning] object EngagePipeline {
         // and the suite read; safety vetoes stay absolute.
         val profile = KiteProfiles.forUnit(unit)
         val dragoon = KiteProfiles.asDragoon(profile)
-        val sight = KiteSituation.read(unit, combat, dragoon)
-        val verdict = KiteDecision.decide(dragoon, KiteProfiles.asZealot(profile), sight)
+        val sight = Debugging.TempPerfSonda.time("kite.read") { KiteSituation.read(unit, combat, dragoon) }
+        val verdict = Debugging.TempPerfSonda.time("kite.decide") { KiteDecision.decide(dragoon, KiteProfiles.asZealot(profile), sight) }
         val (safe, safetyWhy) = safetyOf(unit, combat)
         val verdictClaim = claimsOnVerdict(
           permissionOpen = false,

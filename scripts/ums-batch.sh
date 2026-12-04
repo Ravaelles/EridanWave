@@ -10,7 +10,7 @@
 #
 # Duel mode (head-to-head before/after comparisons): pick maps and reps
 # explicitly and keep every game log for later reading:
-#   bash scripts/ums-batch.sh --maps=3Drag_v_3Drag,4Drag_v_4Drag,8Drag_v_8Drag --times=4 [--timeout SECS] [--log-dir DIR]
+#   bash scripts/ums-batch.sh --maps=3Drag_v_3Drag,4Drag_v_4Drag,8Drag_v_8Drag --times=2 [--timeout SECS] [--log-dir DIR]
 #   --maps: comma-separated map names; each is a unique substring match
 #     against maps/ (or a path), so "3Drag_v_3Drag" finds
 #     maps/ums/rav/protoss/3Drag_v_3Drag.scm. Ambiguous names abort
@@ -20,7 +20,8 @@
 #     e.g. --filter=goon plays all *Drag*/*Goon* maps, --times each). The curated MAPS list is
 #     ignored; BROKEN marks do not apply to unlisted maps. Use it for
 #     family sweeps ("do all dragoon maps pass?"), --maps for A/B duels.
-#   --times: how many games per map (default 4).
+#   --times: how many games per map (default 1 - survey once; pass 2+
+#     only for A/B verdicts on the tuned map, never for a pass check).
 #   --log-dir: where per-game logs land (default out/ums-vs-<timestamp>):
 #     <slug>--<i>.run.log (run.sh stdout: result, kills/lost, flap, waste),
 #     <slug>--<i>.game.log (the debug trace), <slug>--<i>.errors.json.
@@ -43,7 +44,7 @@ SPEED=0
 ONLY=""
 FILTER=""
 MAPS_ARG=""
-TIMES=4
+TIMES=1
 LOGDIR=""
 for arg in "$@"; do
   case "$arg" in
