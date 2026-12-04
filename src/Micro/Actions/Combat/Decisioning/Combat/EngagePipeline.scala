@@ -429,7 +429,8 @@ private[Decisioning] object EngagePipeline {
         cooldownLeft = unit.cooldownLeft,
         designatedInRange = combat.designatedInRange,
         oneTouchVeto = EngagePipeline.oneTouchVeto(unit, combat.target),
-        marginHold = combat.marginHold)) {
+        marginHold = combat.marginHold,
+        crowdedHold = combat.crowdedHold)) {
         if (AttackIfReadyBehavior.run(unit, combat)) {
           return UnitControl.Claimed
         }

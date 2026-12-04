@@ -436,6 +436,12 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
     * falls under the HP-scaled required - every shooting leg reads this
     * vintage instead of recomputing the edge. */
   var marginHold            : Boolean = false
+  /** Slowlot crowd hold, written once per frame by FightSnapshot.read
+    * (owner order, Drag_v_Zeal, rule 11): more than three slow blades
+    * inside three tiles keep the hull yielding until at most two stay
+    * inside three-two - every shooting leg reads this vintage through
+    * VolleyHold.isAllowedToVolley beside the margin above. */
+  var crowdedHold           : Boolean = false
   /** Forced-duel window, written once per frame by FightSnapshot.read
     * (owner order, rule 11): a healthy warrior with a hittable victim
     * inside the forced band owns a fight approach - the state reads it

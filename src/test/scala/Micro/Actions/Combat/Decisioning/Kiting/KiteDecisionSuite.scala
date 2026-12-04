@@ -2177,6 +2177,33 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(pvp, zealot, held) == Kite(packMeleeNearby = true))
   }
 
+  test("a slowlot crowd keeps the loaded volley kiting (Drag_v_Zeal)") {
+    // More than three slow blades inside three tiles: standing the
+    // surround donates the hull one swing at a time, so the kite owns
+    // the frame until at most two stay inside three-two - the plant
+    // waits with the gun like it does for a blown margin.
+    val pvp = KiteProfiles.DragoonVsZealots
+    val crowded = base.copy(
+      raceZerg = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = false,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      meleeNearMargin = true,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      cooldownLeft = 0,
+      shieldPoints = 60,
+      totalHealth = 160,
+      hasHittable = true,
+      hasVictim = true,
+      victimInRange = true,
+      crowdedHold = true)
+    assert(KiteDecision.decide(pvp, zealot, crowded) == Kite(packMeleeNearby = true))
+  }
+
   test("a loaded gun with nothing hittable never plants into an approach (1Drag_v_1Zeal)") {
     // Same duel but the victim is a memory the gun cannot see: planting
     // would hold for a volley that never leaves, so the duel below owns

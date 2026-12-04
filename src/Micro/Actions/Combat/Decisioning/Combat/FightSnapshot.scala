@@ -62,6 +62,7 @@ object FightSnapshot {
     val sight = KiteSituation.read(unit, combat, dragoon)
     val scope = DuelScope.read(sight.raceZerg, sight.raceTerran, sight.foeZergUnits, sight.foeProtossDuelists)
     combat.marginHold = sight.marginHold
+    combat.crowdedHold = sight.crowdedHold
     // Forced-duel window (owner order, rule 11): one vintage for the
     // state, the fight leg and the march brace below - a healthy
     // warrior with a hittable victim inside the forced band, outside
@@ -112,7 +113,8 @@ object FightSnapshot {
         designatedInRange = designatedInRange,
         oneTouchVeto = KiteEngine.kitesOneTouch(
           scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, sight.nearestMeleeTiles),
-        marginHold = sight.marginHold),
+        marginHold = sight.marginHold,
+        crowdedHold = sight.crowdedHold),
       kiteWanted = KiteDecision.decide(
         dragoon,
         KiteProfiles.asZealot(profile),

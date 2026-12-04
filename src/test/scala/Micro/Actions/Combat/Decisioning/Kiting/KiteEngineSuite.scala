@@ -827,6 +827,19 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! KiteEngine.nextSlowlotHold(held = false, marginTiles = Double.PositiveInfinity, totalHealth = 180))
   }
 
+  test("a slowlot crowd holds the yield until it thins out") {
+    // Owner order (Drag_v_Zeal): more than three slow blades inside
+    // three tiles keep the hull yielding until at most two stay inside
+    // three-two - standing the surround donates the hull one swing at
+    // a time. Entry and release are a band, never a line: at three the
+    // last verdict stands, so a 2-3-2 flicker never flaps the feet.
+    assert(KiteEngine.nextCrowdedHold(held = false, near3 = 4, near32 = 4))
+    assert( ! KiteEngine.nextCrowdedHold(held = false, near3 = 3, near32 = 4))
+    assert(KiteEngine.nextCrowdedHold(held = true, near3 = 3, near32 = 3))
+    assert( ! KiteEngine.nextCrowdedHold(held = true, near3 = 1, near32 = 2))
+    assert( ! KiteEngine.nextCrowdedHold(held = false, near3 = 0, near32 = 0))
+  }
+
   test("kiting needs a confirmed press inside three and a half tiles") {
     // Owner order: no kite without an enemy this close that can attack
     // us with the bonus - yielding ground to unthreatening proximity
@@ -860,5 +873,24 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! KiteEngine.kitesLoneGun(pvpDuel = true, cooldownLeft = 5, shieldWound = 80, noFriendlyZealots = true))
     assert( ! KiteEngine.kitesLoneGun(pvpDuel = true, cooldownLeft = 30, shieldWound = 17, noFriendlyZealots = true))
     assert( ! KiteEngine.kitesLoneGun(pvpDuel = true, cooldownLeft = 30, shieldWound = 80, noFriendlyZealots = false))
+  }
+
+  test("a boxed hull flees its chasers centroid, four tiles straight out") {
+    // Owner order (Drag_v_Zeal mill): when no stride fits, the hull
+    // takes the centroid of its two nearest foes inside six tiles and
+    // walks four tiles straight away from it - any real step beats a
+    // frozen hull. Shorter than the cruise on purpose: the fan already
+    // proved twelve, six and three blocked.
+    import Mathematics.Points.Pixel
+    assert(KiteEngine.escapeFallbackTiles == Seq(6.0, 3.0))
+    assert(KiteEngine.crowdValveRadiusTiles == 6.0)
+    assert(KiteEngine.crowdValveFoes == 2)
+    assert(KiteEngine.crowdValveTiles == 4.0)
+    val me = Pixel(0, 0)
+    val out = KiteEngine.centroidAway(me, Seq(Pixel(3 * 32, 0), Pixel(0, 3 * 32)), 4.0 * 32.0)
+    assert(out.x < 0 && out.y < 0)
+    assert(math.abs(me.pixelDistance(out) - 4.0 * 32.0) < 32.0)
+    val solo = KiteEngine.centroidAway(me, Seq(Pixel(4 * 32, 0)), 4.0 * 32.0)
+    assert(solo.x < 0 && math.abs(solo.y) < 8.0)
   }
 }

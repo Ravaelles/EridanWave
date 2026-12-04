@@ -60,10 +60,11 @@ object KiteDecision {
         // with something hittable plants instead of kiting - but only
         // what it can hit, never into an approach (the duel below owns
         // that), and never past a blown slowlot margin (the kite owns
-        // those frames until the blade is past the release). Cooling
-        // contact never reaches this map: the bar above already holds
-        // the kite through it.
-        case Kite(_) if f.isDragoon && ! f.marginHold && KiteEngine.plantsLoadedVolley(f.cooldownLeft, f.totalHealth, f.hasVictim, f.hasHittable) => HoldVolley
+        // those frames until the blade is past the release) or a
+        // slowlot crowd (the pack owns those frames until it thins).
+        // Cooling contact never reaches this map: the bar above
+        // already holds the kite through it.
+        case Kite(_) if f.isDragoon && ! f.marginHold && ! f.crowdedHold && KiteEngine.plantsLoadedVolley(f.cooldownLeft, f.totalHealth, f.hasVictim, f.hasHittable) => HoldVolley
         case other => other
       }
       .getOrElse(StandDown)

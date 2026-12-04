@@ -52,21 +52,84 @@ object Place extends PerGame {
     mineralsNear: Seq[Pixel],
     geysersNear: Seq[Pixel]): Pixel = {
     if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) {
-      val foePx = unit.matchups.targetNearest.get.pixel
+      val foe = unit.matchups.targetNearest.get
+      val foePx = foe.pixel
       val base = unit.pixel.radiansTo(leashedAway)
       val square = unit.pixel.radiateRadians(base + KiteEngine.wallSlideRadians, dragoon.packBandTiles * 32.0)
       val squareOther = unit.pixel.radiateRadians(base - KiteEngine.wallSlideRadians, dragoon.packBandTiles * 32.0)
       val preferLeft = square.pixelDistance(foePx) >= squareOther.pixelDistance(foePx)
-      KiteEngine.pickEscapeTurn(unit.pixel, base, escapeStridePx, preferLeft, p =>
-        reachable(unit, p) && clearOfMinerals(p) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) && KiteEngine.rayClear(unit.pixel, p, _.walkable, 4.0))
-        .map(t => unit.pixel.radiateRadians(base + t, escapeStridePx).walkablePixel)
-        .filter(p => reachable(unit, p) && clearOfMinerals(p) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) && KiteEngine.fleesAway(unit.pixel, p, foePx))
-        .getOrElse({
-          val slide = wallSlide(unit, unit.matchups.targetNearest.get, leashedAway, escapeStridePx)
-          if (reachable(unit, slide) && clearOfMinerals(slide) && corridorClear(unit, slide, mineralsNear, geysersNear) && edgeClear(slide) && KiteEngine.fleesAway(unit.pixel, slide, foePx)) slide
-          else scanEscape(unit, foePx, escapeStridePx).filter(p => reachable(unit, p) && corridorClear(unit, p, mineralsNear, geysersNear)).getOrElse(fallbackSpot(unit, slide))
+      // Escape ladder (owner order, Drag_v_Zeal mill): the full stride
+      // first, then six tiles, then three - best first, any real step
+      // beats a frozen hull. Every tier cruises, slides and scans with
+      // the same gates; only the stride shortens.
+      val strides = escapeStridePx +: KiteEngine.escapeFallbackTiles.map(_ * 32.0)
+      val picked = strides.view.flatMap(stridePx => pickAt(unit, dragoon, foe, foePx, base, leashedAway, stridePx, mineralsNear, geysersNear, preferLeft)).headOption
+      if (picked.isDefined) Debugging.Probe.note("KiteGate", unit.id, s"placed stride=${(unit.pixelDistanceCenter(picked.get) / 32.0).toInt}")
+      picked
+        // Crowd valve (owner order, Drag_v_Zeal mill): when even the
+        // short strides find nothing, take up to two nearest foes
+        // inside six tiles and walk four tiles straight away from
+        // their centroid - the last resort before standing, never into
+        // the foe: the spot must be walkable, reachable and farther
+        // from the pack than we stand (the nearer-step veto below
+        // still refuses steps toward the designated victim).
+        .orElse({
+          val valve = crowdValve(unit)
+          if (valve.isDefined) Debugging.Probe.note("KiteGate", unit.id, "valve 4 tiles")
+          valve
         })
+        .getOrElse(fallbackSpot(unit, wallSlide(unit, foe, leashedAway, escapeStridePx)))
     } else leashedAway
+  }
+
+  /**
+   * One ladder rung (pure pick over the same gates): the straight
+   * cruise first, then the square slide, then the ring scan - the
+   * smoothest move owns the frame, whatever the stride. Returns None
+   * when the whole fan is unwalkable, pocketed or foe-bound, so the
+   * ladder below can shorten the stride instead of standing.
+   */
+  private def pickAt(
+    unit: FriendlyUnitInfo,
+    dragoon: DragoonDuel,
+    foe: UnitInfo,
+    foePx: Pixel,
+    base: Double,
+    leashedAway: Pixel,
+    stridePx: Double,
+    mineralsNear: Seq[Pixel],
+    geysersNear: Seq[Pixel],
+    preferLeft: Boolean): Option[Pixel] = {
+    KiteEngine.pickEscapeTurn(unit.pixel, base, stridePx, preferLeft, p =>
+      reachable(unit, p) && clearOfMinerals(p) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) && KiteEngine.rayClear(unit.pixel, p, _.walkable, 4.0))
+      .map(t => unit.pixel.radiateRadians(base + t, stridePx).walkablePixel)
+      .filter(p => reachable(unit, p) && clearOfMinerals(p) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) && KiteEngine.fleesAway(unit.pixel, p, foePx))
+      .orElse({
+        val slide = wallSlide(unit, foe, leashedAway, stridePx)
+        if (reachable(unit, slide) && clearOfMinerals(slide) && corridorClear(unit, slide, mineralsNear, geysersNear) && edgeClear(slide) && KiteEngine.fleesAway(unit.pixel, slide, foePx)) Some(slide)
+        else scanEscape(unit, foePx, stridePx).filter(p => reachable(unit, p) && corridorClear(unit, p, mineralsNear, geysersNear))
+      })
+  }
+
+  /**
+   * Crowd valve (owner order, Drag_v_Zeal mill): up to two nearest live
+   * warrior foes inside six tiles, straight four tiles away from their
+   * centroid. Walkable and reachable, or nothing - a hung order is
+   * worse than standing. Must land farther from the pack than we
+   * stand: fleeing into the foe is never an escape.
+   */
+  private def crowdValve(unit: FriendlyUnitInfo): Option[Pixel] = {
+    val pack = unit.matchups.enemies.view.filter(e =>
+      e.alive && e.visible && e.unitClass.isWarrior &&
+        unit.pixelDistanceEdge(e) <= KiteEngine.crowdValveRadiusTiles * 32.0).toSeq
+      .sortBy(unit.pixelDistanceEdge(_)).take(KiteEngine.crowdValveFoes)
+    if (pack.isEmpty) return None
+
+    val spot = KiteEngine.centroidAway(unit.pixel, pack.map(_.pixel), KiteEngine.crowdValveTiles * 32.0).walkablePixel
+    val centroid = Pixel(pack.map(_.pixel.x).sum / pack.size, pack.map(_.pixel.y).sum / pack.size)
+    if (spot.walkable && With.paths.groundPathExists(unit.tile, spot.tile) &&
+      spot.pixelDistance(centroid) > unit.pixel.pixelDistance(centroid)) Some(spot)
+    else None
   }
 
   /**

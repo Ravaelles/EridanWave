@@ -27,6 +27,14 @@ object KiteCooldownBars {
     if (f.isDragoon && f.marginHold && f.hasVictim)
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
 
+    // Slowlot crowd (owner order, Drag_v_Zeal): more than three slow
+    // blades inside three tiles keep the dragoon yielding until at
+    // most two stay inside three-two - standing the surround donates
+    // the hull one swing at a time. Sits with the presses above: a
+    // surrounded hull never plants into the pack.
+    if (f.isDragoon && f.crowdedHold && f.hasVictim)
+      return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
+
     // PvZ long-empty gun (owner order, 2DragUpg_v_3HydraUpg): a PvZ
     // dragoon with a long-empty gun always yields while cooling -
     // standing the trade against closing hydras donates the hull.

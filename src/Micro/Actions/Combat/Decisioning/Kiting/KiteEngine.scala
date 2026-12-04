@@ -195,6 +195,31 @@ object KiteEngine {
   private val slowlotHoldLatch = new Utilities.Latch
 
   /**
+   * Crowded slowlot hold (owner order, Drag_v_Zeal): more than three
+   * slow blades inside three tiles keep the hull yielding until at
+   * most two stay inside three-two. Pure flags for the suite: entry
+   * and release are a band, never a line.
+   */
+  def nextCrowdedHold(held: Boolean, near3: Int, near32: Int): Boolean =
+    if (near3 > 3) true
+    else if (near32 <= 2) false
+    else held
+
+  private val crowdedHoldLatch = new Utilities.Latch
+
+  /**
+   * Crowded hold (unit-keyed latch, one writer per frame vintage):
+   * the pack dictates - a third blade walking in starts the yield,
+   * thinning to two ends it. KiteSituation.read owns the single
+   * update per frame, like the slowlot margin beside it.
+   */
+  def updateCrowdedHold(key: Int, near3: Int, near32: Int): Boolean =
+    crowdedHoldLatch(
+      key,
+      fires = near3 > 3,
+      releases = near32 <= 2)
+
+  /**
    * Slowlot hold (unit-keyed latch, one writer per frame vintage): the
    * nearest slow blade dictates - a fast one mixed in bills the volley
    * now, never later. KiteSituation.read owns the single update per
@@ -606,6 +631,39 @@ object KiteEngine {
    * direction changes stay subtle while the chaser still gets
    * re-aimed every stride. */
   val escapeStrideTiles: Double = 12.0
+
+  /**
+   * Escape fallback strides, in tiles (owner order, Drag_v_Zeal mill):
+   * when no full stride fits, shorten instead of standing - six tiles,
+   * then three, best first. A short real step beats a frozen hull, and
+   * the nearer-step veto below still refuses steps toward the foe.
+   */
+  val escapeFallbackTiles: Seq[Double] = Seq(6.0, 3.0)
+
+  /**
+   * Crowd valve (owner order, Drag_v_Zeal mill): when even the short
+   * strides find nothing, take up to this many nearest foes inside
+   * this radius and walk this far straight away from their centroid -
+   * the last resort before standing, never into the foe by
+   * construction (the caller still checks walkable, reachable and
+   * farther-than-now, and the nearer-step veto stands behind it).
+   */
+  val crowdValveRadiusTiles: Double = 6.0
+  val crowdValveFoes: Int = 2
+  val crowdValveTiles: Double = 4.0
+
+  /** Centroid flee spot (pure pixels for the suite): the point a full
+   * stride past our pixel on the ray away from the foes centroid.
+   * Empty foes read as our own pixel - the caller only calls it with
+   * a live pack, never blind. */
+  def centroidAway(own: Pixel, foes: Seq[Pixel], stridePx: Double): Pixel = {
+    if (foes.isEmpty) return own
+
+    val cx = foes.map(_.x.toDouble).sum / foes.size
+    val cy = foes.map(_.y.toDouble).sum / foes.size
+    val base = own.radiansTo(Pixel(cx.toInt, cy.toInt))
+    own.radiateRadians(base + math.Pi, stridePx)
+  }
 
   /**
    * Straight ray check (pure geometry over a walkability read): every

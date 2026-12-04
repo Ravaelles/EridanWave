@@ -152,7 +152,8 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
         cooldownLeft = unit.cooldownLeft,
         designatedInRange = unit.matchups.targetsInRange.nonEmpty,
         oneTouchVeto = false,
-        marginHold = combat.marginHold) && dragoon.holdsShot( unit.totalHealth, nearestMeleeTiles) && dragoon.plantsFromEdge( unit.totalHealth, nearestMeleeTiles, atEdge) && ! dogfightingAir) {
+        marginHold = combat.marginHold,
+        crowdedHold = combat.crowdedHold) && dragoon.holdsShot( unit.totalHealth, nearestMeleeTiles) && dragoon.plantsFromEdge( unit.totalHealth, nearestMeleeTiles, atEdge) && ! dogfightingAir) {
         unit.agent.act("StandAndFire")
         Commander.hold(unit)
       }
