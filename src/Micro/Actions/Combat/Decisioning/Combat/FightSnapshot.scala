@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Combat
 
 import Lifecycle.With
+import Debugging.Probe
 import Mathematics.Maff
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
@@ -76,11 +77,20 @@ object FightSnapshot {
       ! KiteEngine.finisherKills(v.totalHealth, unit.damageOnNextHitAgainst(v)) &&
       KiteEngine.kitesOneTouch(scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, sight.nearestMeleeTiles))
     combat.forcedVictim = forcedVictim
-    combat.forcedDuel =
-      unit.unitClass.isWarrior && ! combat.shouldRetreat && ! forcedOneTouch &&
-      forcedVictim.exists(v => unit.pixelsToGetInRange(v) * Maff.inv32 <= EngageAdvance.forcedAttackTiles) &&
-      unit.totalHealth >= KiteEngine.loadedPlantHp &&
-      ! EngageAdvance.duelOwnsContact(foeNearContact)
+    combat.forcedDuel = EngageAdvance.forcesDuelWindow(
+      isWarrior = unit.unitClass.isWarrior,
+      retreating = combat.shouldRetreat,
+      oneTouchVeto = forcedOneTouch,
+      tilesBeyondRange = forcedVictim.map(v => unit.pixelsToGetInRange(v) * Maff.inv32).getOrElse(Double.PositiveInfinity),
+      totalHealth = unit.totalHealth,
+      contactDuel = EngageAdvance.duelOwnsContact(foeNearContact),
+      closeVetoed = ! Tactic.Squads.Decisions.SquadState.allows(unit, EngagePipeline.CloseDuelStage.name))
+    // Margin-blocked volley (owner order, unit-state follow-up N4): a
+    // loaded designated volley dies to the slowlot margin - the kite
+    // below owns the frame instead of spending it. Change-only, so the
+    // log counts blocked episodes, never frames.
+    if (unit.cooldownLeft <= 0 && designatedInRange && ! combat.shouldRetreat && combat.marginHold)
+      Probe.note("Volley", unit.id, "marginBlocksLoaded")
     FightSnapshot(
       canAct = unit.alive,
       dodgeNeeded = combat.techniqueIs(Techniques.Dodge),

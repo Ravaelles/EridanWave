@@ -1,6 +1,6 @@
 package Micro.Actions.Combat.Decisioning.Combat.Search
 
-import Lifecycle.With
+import Lifecycle.{PerGame, With}
 import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Formation.FormationHold
 import Micro.Agency.Commander
@@ -24,10 +24,44 @@ import Utilities.Time.Minutes
  * conditions, so the advance stays slot-bound and confidence-gated.
  * Reavers keep their pair doctrine (BeReaver owns their movement).
  */
-object HuntBehavior extends Micro.Actions.BehaviorContract {
+object HuntBehavior extends PerGame with Micro.Actions.BehaviorContract {
 
   /** Sight margin past which an invisible target is a ghost, not a contact. */
   val sightMarginPixels: Double = 32.0
+
+  /**
+   * Roam latch (owner order, unit-state follow-up N1): one holder for
+   * every mop-up roam - once blind, a hull keeps roaming its spot
+   * through distant sighting blips instead of ping-ponging with the
+   * terminus walk every few frames (ZealDrag_v_Lings mill: global
+   * sightings flicker as edge lings pop in and out). Local contact
+   * releases immediately: the duel owns live contacts, never the roam.
+   * Per-unit, reset per game with the rest; stale holds self-correct
+   * (blind refires, contact releases).
+   */
+  private val roamLatch = new Utilities.Latch
+
+  override def reset(): Unit = roamLatch.reset()
+
+  /**
+   * Held roam read (one vintage for every mop-up leg and gate): blind
+   * fires, local contact releases, distant blips hold. Walk and Hunt
+   * read the same hold, so both roam the same spot through the same
+   * flicker instead of trading destinations.
+   */
+  def roamHeld(unit: FriendlyUnitInfo): Boolean = {
+    val blind =
+      ! With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior) &&
+      ! huntables(unit).exists(t => isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding))
+    val held = roamLatch(unit.id, fires = blind, releases = unit.matchups.threatsInRange.nonEmpty)
+    // Flip ledger (owner order, unit-state follow-up N1): a held roam
+    // flipping every few frames names the flickering input - distant
+    // blips must hold, local contact must release. Unarmed by default,
+    // change-only when armed.
+    Debugging.Probe.note("RoamHold", unit.id, held.toString)
+
+    held
+  }
 
   /**
    * Unit context gate (no game beyond the unit): hunting is warriors'
@@ -43,7 +77,7 @@ object HuntBehavior extends Micro.Actions.BehaviorContract {
   def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
-  def run(unit: FriendlyUnitInfo): Boolean = {
+  def run(unit: FriendlyUnitInfo, roamHeld: Boolean = false): Boolean = {
     val target = unit.agent.toAttack
     if ( ! shouldHunt(
       umsMode             = With.umsMode,
@@ -56,7 +90,8 @@ object HuntBehavior extends Micro.Actions.BehaviorContract {
       targetBeyondPursuit = target.exists(t => unit.pixelsToGetInRange(t) > FormationHold.holdPursuitTiles * 32.0),
       targetBeyondSight   = target.exists(t => ! t.visible && unit.pixelsToGetInRange(t) > unit.sightPixels + sightMarginPixels),
       verdictDuel         = Tactic.Squads.Decisions.MotionVerdict.held(unit.id, With.frame) == Tactic.Squads.Decisions.MotionVerdict.Duel,
-      dressHeld           = Tactic.Squads.Decisions.MotionVerdict.held(unit.id, With.frame) == Tactic.Squads.Decisions.MotionVerdict.Dress)) return false
+      dressHeld           = Tactic.Squads.Decisions.MotionVerdict.held(unit.id, With.frame) == Tactic.Squads.Decisions.MotionVerdict.Dress,
+      roamHeld            = roamHeld)) return false
 
     val foe = latchedTarget(unit)
     if (foe.isEmpty) return false
@@ -199,12 +234,13 @@ object HuntBehavior extends Micro.Actions.BehaviorContract {
     targetBeyondPursuit : Boolean,
     targetBeyondSight   : Boolean,
     verdictDuel         : Boolean,
-    dressHeld           : Boolean): Boolean =
+    dressHeld           : Boolean,
+    roamHeld            : Boolean = false): Boolean =
     // A latched duel pins the hull only beside a live duel: with no
     // target there is no live duel to protect, only a stale latch, so
     // the fresh trail owns the frame instead of the march mill
     // (1DragWounded f176-189: 13 blind frames milling while the volley
     // window rotted).
-    umsMode && ! hasVisibleEnemies && isWarrior && ! isReaver && canMove && ! (verdictDuel && hasTarget) && ! dressHeld && (
+    umsMode && (roamHeld || ! hasVisibleEnemies) && isWarrior && ! isReaver && canMove && ! (verdictDuel && hasTarget) && ! dressHeld && (
       ! hasTarget || targetBeyondPursuit || ( ! targetVisible && targetBeyondSight))
 }

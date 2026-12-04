@@ -206,4 +206,30 @@ class EngageAdvanceSuite extends AnyFunSuite {
     assert( ! EngageAdvance.claimsForcedApproach(advance = false, duelCannotClose = false, preyDriven = false, aimingVolley = true, meleeStatic = false))
     assert( ! EngageAdvance.claimsForcedApproach(advance = false, duelCannotClose = false, preyDriven = false, aimingVolley = false, meleeStatic = true))
   }
+
+  test("a healthy hull never statues in contact while its duel is vetoed (Drag_v_Lings f349)") {
+    // Owner order (unit-state follow-up N1): with the squad vetoing
+    // Close (forming drill) and a live foe in the contact band, no leg
+    // closes - the window excludes contact while the duel is allowed,
+    // but a vetoed duel owns nothing, so the window covers the veto
+    // instead of standing. Wounded, retreating, one-touch and far hulls
+    // keep their holds - the window is a healthy contact cover, never a
+    // chase.
+    def window(contactDuel: Boolean, closeVetoed: Boolean) = EngageAdvance.forcesDuelWindow(
+      isWarrior = true, retreating = false, oneTouchVeto = false,
+      tilesBeyondRange = 0.6, totalHealth = 180,
+      contactDuel = contactDuel, closeVetoed = closeVetoed)
+    assert(window(contactDuel = true, closeVetoed = true))
+    assert( ! window(contactDuel = true, closeVetoed = false))
+    assert(window(contactDuel = false, closeVetoed = true))
+    assert(window(contactDuel = false, closeVetoed = false))
+    assert( ! EngageAdvance.forcesDuelWindow(
+      isWarrior = true, retreating = false, oneTouchVeto = false,
+      tilesBeyondRange = 3.0, totalHealth = 180,
+      contactDuel = false, closeVetoed = true))
+    assert( ! EngageAdvance.forcesDuelWindow(
+      isWarrior = true, retreating = false, oneTouchVeto = false,
+      tilesBeyondRange = 0.6, totalHealth = 39,
+      contactDuel = true, closeVetoed = true))
+  }
 }

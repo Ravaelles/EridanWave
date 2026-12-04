@@ -46,4 +46,23 @@ class FightDispatcherSuite extends AnyFunSuite {
     Seq(UnitState.Fighting, UnitState.Kiting, UnitState.Closing, UnitState.Advancing, UnitState.Fleeing).foreach(state =>
       assert(FightDispatcher.groupsFor(state, walkTechnique = true).map(_._1) == Vector(FightPhase.Dodge, FightPhase.March)))
   }
+
+  test("the march backstops far closes, never contact declines") {
+    // Owner order (unit-state follow-up N1): a duel state with no claim
+    // and no foe in the contact band strands the hull - the duel has no
+    // local business, so the march roams instead of standing (Drag_v_Lings
+    // f349: 4400 terminal-declined frames, three hulls stuck 2200f).
+    // Contact frames never backstop: the duel owns them even abstaining
+    // (explicit hold). Kiting never backstops either: the kite owns
+    // yielding absolutely, the march must not roam a cooling hull into
+    // its presser. Claimed frames never backstop by construction.
+    assert(UnitState.backstopMarch(UnitState.Closing, claimed = false, foeNearContact = false))
+    assert( ! UnitState.backstopMarch(UnitState.Closing, claimed = false, foeNearContact = true))
+    assert( ! UnitState.backstopMarch(UnitState.Closing, claimed = true, foeNearContact = false))
+    assert( ! UnitState.backstopMarch(UnitState.Fighting, claimed = false, foeNearContact = false))
+    assert( ! UnitState.backstopMarch(UnitState.Kiting, claimed = false, foeNearContact = false))
+    assert( ! UnitState.backstopMarch(UnitState.Fleeing, claimed = false, foeNearContact = false))
+    assert( ! UnitState.backstopMarch(UnitState.Advancing, claimed = false, foeNearContact = false))
+    assert( ! UnitState.backstopMarch(UnitState.Idle, claimed = false, foeNearContact = false))
+  }
 }

@@ -157,9 +157,12 @@ private[Decisioning] object TechniquePipeline {
         // a fresh memory the hull walks the trail down instead of roaming
         // ghosts - the duel declined and the hint skipped the Search
         // phase, so WalkStage owns the first latch. Stale trails and roam
-        // fall through to the search below.
-        val hunted = HuntBehavior.run(unit)
-        val searched = ! hunted && SearchBehavior.run(unit)
+        // fall through to the search below. The roam latch rides through
+        // distant sighting blips (one holder with the Hunt roam above),
+        // local contact releases it.
+        val roamHeld = HuntBehavior.roamHeld(unit)
+        val hunted = HuntBehavior.run(unit, roamHeld)
+        val searched = ! hunted && SearchBehavior.run(unit, roamHeld)
 
         return UnitControl.claimedIf(if (hunted || searched) true else combat.maneuvers.walk())
       }
@@ -178,9 +181,9 @@ private[Decisioning] object TechniquePipeline {
       val freshExists = HuntBehavior.huntables(unit).exists(t =>
         HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding))
       if ( ! mopUpOwnsUnclaimed(dressHeld, retreatHeld, hasVisibleEnemies, freshExists)) return UnitControl.Declined
-      if (HuntBehavior.run(unit)) return UnitControl.Claimed
+      if (HuntBehavior.run(unit, HuntBehavior.roamHeld(unit))) return UnitControl.Claimed
 
-      return UnitControl.claimedIf(SearchBehavior.run(unit))
+      return UnitControl.claimedIf(SearchBehavior.run(unit, HuntBehavior.roamHeld(unit)))
 
       UnitControl.Declined
     }

@@ -85,6 +85,27 @@ object FightDispatcher extends BehaviorContract {
       if (phaseRan) ran += p else if (phaseVetoed) vetoed += p
       i += 1
     }
+    // March backstop (owner order, unit-state follow-up N1): a Closing
+    // frame with no claim and no foe in the contact band strands the
+    // hull - the duel has no local business, so the march roams instead
+    // of standing. Contact frames never backstop (the duel owns them),
+    // kiting never backstops (the kite owns yielding absolutely).
+    if (UnitState.backstopMarch(state, claimed, combat.foeNearContact)) {
+      Debugging.Probe.note("MarchBackstop", unit.id, s"state=${state.key}")
+      val march = FightFlow.order.toMap.apply(FightPhase.March)
+      var j = 0
+      var phaseRan = false
+      while (j < march.length && ! claimed) {
+        val (stage, duel) = march(j)
+        if (SquadState.allows(unit, stage.name)) {
+          phaseRan = true
+          claimed = stage.shouldRun(unit, combat, ?(duel, duelAdvance, techAdvance)).claimed
+          if (claimed) phase = Some(FightPhase.March)
+        }
+        j += 1
+      }
+      if (phaseRan) ran += FightPhase.March
+    }
     CommanderCore.resolveBids(unit)
     // Blank-duel tripwire (owner order, 5Drag_v_Lings): an unclaimed frame
     // names who owned it - phases the squad state vetoed outright versus

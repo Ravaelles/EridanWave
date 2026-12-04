@@ -12,7 +12,8 @@ class SearchBehaviorSuite extends AnyFunSuite {
     canMove: Boolean = true,
     hasVisibleEnemies: Boolean = false,
     freshExists: Boolean = false,
-    hasHistory: Boolean = true): Boolean =
+    hasHistory: Boolean = true,
+    roamHeld: Boolean = false): Boolean =
     SearchBehavior.shouldSearch(
       umsMode,
       isWarrior,
@@ -20,7 +21,8 @@ class SearchBehaviorSuite extends AnyFunSuite {
       canMove,
       hasVisibleEnemies,
       freshExists,
-      hasHistory)
+      hasHistory,
+      roamHeld)
 
   test("a blind walker with history and no fresh trail mops up") {
     assert(search())
@@ -126,6 +128,18 @@ class SearchBehaviorSuite extends AnyFunSuite {
     assert(SearchBehavior.holdsLoadedVolley(cooldownLeft = 0, hasHittableInReach = true))
     assert( ! SearchBehavior.holdsLoadedVolley(cooldownLeft = 1, hasHittableInReach = true))
     assert( ! SearchBehavior.holdsLoadedVolley(cooldownLeft = 0, hasHittableInReach = false))
+  }
+
+  test("a held roam rides out distant sighting blips, fresh trails still defer") {
+    // Owner order (unit-state follow-up N1, ZealDrag_v_Lings mill):
+    // the same flicker that blinks the hunt blinks the search - a held
+    // roam keeps walking through distant blips instead of ping-ponging
+    // with the terminus walk. Fresh trails still defer to the hunt
+    // itself (its own latch owns them), held roam or not.
+    assert(search(hasVisibleEnemies = true, roamHeld = true))
+    assert(search(hasVisibleEnemies = false, roamHeld = true))
+    assert( ! search(hasVisibleEnemies = true))
+    assert(search())
   }
 
 }

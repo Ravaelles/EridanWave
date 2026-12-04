@@ -95,8 +95,10 @@ private[Decisioning] object EngagePipeline {
       // The dressed line owns outranged frames: hunting a ghost the line
       // holds against only walks it out of formation. Visible prey and
       // contacts belong to the duel and the hunt below untouched.
+      // The roam latch rides through distant sighting blips (one holder
+      // with the Walk roam below), local contact releases it.
       if (ApproachEnemyFormation.eligible(unit, combat)) UnitControl.Declined
-      else UnitControl.claimedIf(HuntBehavior.run(unit))
+      else UnitControl.claimedIf(HuntBehavior.run(unit, HuntBehavior.roamHeld(unit)))
   }
 
   /**

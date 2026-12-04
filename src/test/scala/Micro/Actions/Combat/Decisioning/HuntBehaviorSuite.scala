@@ -19,7 +19,8 @@ class HuntBehaviorSuite extends AnyFunSuite {
     targetBeyondPursuit : Boolean = false,
     targetBeyondSight   : Boolean = false,
     verdictDuel         : Boolean = false,
-    dressHeld           : Boolean = false): Boolean =
+    dressHeld           : Boolean = false,
+    roamHeld            : Boolean = false): Boolean =
     HuntBehavior.shouldHunt(
       umsMode,
       hasVisibleEnemies,
@@ -31,7 +32,8 @@ class HuntBehaviorSuite extends AnyFunSuite {
       targetBeyondPursuit,
       targetBeyondSight,
       verdictDuel,
-      dressHeld)
+      dressHeld,
+      roamHeld)
 
   test("a blind walker with no target mops up") {
     assert(hunt())
@@ -112,5 +114,18 @@ class HuntBehaviorSuite extends AnyFunSuite {
     assert( ! HuntBehavior.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 3)))
     assert( ! HuntBehavior.appliesToUnit(TestKit.friendly(UnitType.Protoss_Reaver, 4)))
     assert( ! HuntBehavior.appliesToUnit(TestKit.friendly(UnitType.Protoss_Pylon, 5)))
+  }
+
+  test("a held roam rides out distant sighting blips, local contact releases it") {
+    // Owner order (unit-state follow-up N1, ZealDrag_v_Lings mill):
+    // global sightings flicker as edge lings pop in and out - a held
+    // roam keeps walking its spot through the blips instead of
+    // ping-ponging with the terminus walk every few frames. Local
+    // contact releases immediately: the duel owns live contacts, never
+    // the roam (the caller latches the release, the kernel only reads it).
+    assert(hunt(hasVisibleEnemies = true, roamHeld = true))
+    assert(hunt(hasVisibleEnemies = false, roamHeld = true))
+    assert( ! hunt(hasVisibleEnemies = true))
+    assert(hunt(hasVisibleEnemies = false))
   }
 }

@@ -97,6 +97,28 @@ object EngageAdvance {
    * of fighting, 1DragWounded f11 closein dead by f100 without a shot). */
   var forcedAttackTiles: Double = 2.5
 
+  /**
+   * Forced-duel window (pure flags for the suite, owner order): a
+   * healthy warrior with a hittable victim inside the forced band,
+   * outside the contact the allowed duel already owns. When the squad
+   * vetoes Close (forming drill) the duel owns nothing, so the window
+   * covers the vetoed contact band instead of stranding the hull
+   * (Drag_v_Lings f349: 4400 terminal-declined frames). One-touch,
+   * retreating and far hulls keep their holds - the window is a
+   * healthy contact cover, never a chase.
+   */
+  def forcesDuelWindow(
+    isWarrior: Boolean,
+    retreating: Boolean,
+    oneTouchVeto: Boolean,
+    tilesBeyondRange: Double,
+    totalHealth: Int,
+    contactDuel: Boolean,
+    closeVetoed: Boolean): Boolean =
+    isWarrior && ! retreating && ! oneTouchVeto &&
+      tilesBeyondRange <= forcedAttackTiles && totalHealth >= KiteEngine.loadedPlantHp &&
+      (! contactDuel || closeVetoed)
+
   def forcesAttackWindow(tilesBeyondRange: Double, totalHealth: Int): Boolean =
     tilesBeyondRange <= forcedAttackTiles && totalHealth >= KiteEngine.loadedPlantHp
 

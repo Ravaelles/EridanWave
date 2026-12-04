@@ -66,6 +66,17 @@ object UnitState {
   }
 
   /**
+   * March backstop (owner order, unit-state follow-up N1): a Closing
+   * frame with no claim and no foe in the contact band strands the hull
+   * - the duel has no local business (vetoed, declined or windowless),
+   * so the march roams instead of standing. Contact frames never
+   * backstop: the duel owns them even abstaining (explicit hold).
+   * Kiting never backstops: the kite owns yielding absolutely.
+   */
+  def backstopMarch(state: UnitState, claimed: Boolean, foeNearContact: Boolean): Boolean =
+    ! claimed && ! foeNearContact && state == Closing
+
+  /**
    * The state owning a claimed phase: the shadow input. Survival
    * never maps (the dispatcher preempts before any state is read).
    */

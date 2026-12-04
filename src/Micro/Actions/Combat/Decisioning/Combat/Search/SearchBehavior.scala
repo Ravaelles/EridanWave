@@ -124,9 +124,10 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     canMove: Boolean,
     hasVisibleEnemies: Boolean,
     freshExists: Boolean,
-    hasHistory: Boolean): Boolean =
+    hasHistory: Boolean,
+    roamHeld: Boolean = false): Boolean =
     umsMode && isWarrior && ! isReaver && canMove && hasHistory &&
-      ! freshExists && ! hasVisibleEnemies
+      (roamHeld || (! freshExists && ! hasVisibleEnemies))
 
   /**
    * Lone hull (thin game read over the squad): no other living warrior
@@ -136,7 +137,7 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
   def isLone(unit: FriendlyUnitInfo): Boolean =
     ! unit.squad.exists(squad => squad.units.exists(o => o.id != unit.id && o.alive && o.unitClass.isWarrior))
 
-  def run(unit: FriendlyUnitInfo): Boolean = {
+  def run(unit: FriendlyUnitInfo, roamHeld: Boolean = false): Boolean = {
     // All gates live in shouldSearch beside the suite - run only feeds it.
     // Lone walk-downs belong to the duel and the march (ChaseVisible):
     // the mop-up never walks a visible foe down, pack or no pack.
@@ -148,7 +149,8 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
       With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior),
       HuntBehavior.huntables(unit).exists(t =>
         HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding)),
-      With.units.everEnemy.nonEmpty)
+      With.units.everEnemy.nonEmpty,
+      roamHeld)
     // Loaded hold (owner order, 1Drag_v_1Zeal target flicker): the duel
     // drops its pick for a few frames while a loaded gun still bears on
     // a hittable enemy - HoldPosition auto-fires in range, attack-moving
