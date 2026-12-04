@@ -73,6 +73,20 @@ object EngageAdvance {
     retreating: Boolean): Boolean =
     umsMode && isWarrior && ! hasTarget && hasVisibleEnemy && ! dressEligible && ! retreating
 
+  /** Forced approach ownership (pure flags for the suite, owner order):
+   * ForceAttack is a fight leg, never a march leg - it owns only the
+   * approaches the march releases: no duel advance, or Close
+   * squad-vetoed while the duel still advances. Prey drives, aiming
+   * volleys and masonry the blades chew keep their frames instead.
+   */
+  def claimsForcedApproach(
+    advance: Boolean,
+    duelCannotClose: Boolean,
+    preyDriven: Boolean,
+    aimingVolley: Boolean,
+    meleeStatic: Boolean): Boolean =
+    (! advance || duelCannotClose) && ! preyDriven && ! aimingVolley && ! meleeStatic
+
   /** Forced attack band, in tiles beyond attack range: inside it the
    * hull attacks its nearest victim instead of marching - closing the
    * last tiles deliberately starts the firing solution, while a march

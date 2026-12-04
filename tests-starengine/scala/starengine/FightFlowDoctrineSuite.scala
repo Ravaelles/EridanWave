@@ -60,7 +60,8 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
         (terranPress && KiteEngine.pressesTerran(pvt, cooling, gunsNear))),
       dressHolds = false,
       closeCalled = nearest.exists(f => me.dist(f) > me.rangeAgainst(f)),
-      searchWanted = false)
+      searchWanted = false,
+      forcedDuel = false)
   }
 
   /** Executor mapping: phase to feet, mirroring the live legs. */

@@ -49,6 +49,16 @@ import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold, CombatDistanc
 private[Decisioning] object EngagePipeline {
 
   /**
+   * Brace latch (owner order, 1Drag_v_1Zeal): a stop reads as no
+   * closing, so an unlatched brace gate would flap march/hold every
+   * other frame - hold once, hold through the threat, release when it
+   * ends. Shared by the march brace and the fight forced attack below:
+   * whoever owns the approach releases the other's hold, so no stale
+   * brace fires behind a forced attack.
+   */
+  private val braceLatch = new Utilities.Latch
+
+  /**
    * Contain fire (first claim): a ready weapon shoots instead of
    * dressing past the kill. Any hull the dispatch sends here - the
    * fight vote and the hittable target gate the shot below.
@@ -102,13 +112,6 @@ private[Decisioning] object EngagePipeline {
     def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
     /**
-     * Brace latch (owner order, 1Drag_v_1Zeal): a stop reads as no closing,
-     * so an unlatched brace gate would flap march/hold every other frame -
-     * hold once, hold through the threat, release when it ends.
-     */
-    private val braceLatch = new Utilities.Latch
-
-    /**
      * Outlier rally first: a hull fighting alone ahead of a clean
      * pack walks home to the live centroid whatever the march voted
      * - same feet as the terminal below, so the gait never splits
@@ -140,30 +143,6 @@ private[Decisioning] object EngagePipeline {
       } else {
         Commander.hold(unit)
       }
-
-      true
-    }
-
-    /**
-     * Forced attack window (owner order, 1Drag_v_1Zeal): within a tile
-     * of attack range the hull attacks its nearest victim instead of
-     * marching sideways to a slot or terminus - closing the last tile
-     * deliberately starts the firing solution. Warriors only, never
-     * retreating, never into a one-touch donation (the kite owns
-     * dying hulls, the finisher bypass stays).
-     */
-    private def forceAttack(unit: FriendlyUnitInfo, combat: Combat, forcedVictim: Option[UnitInfo], forcedWindow: Boolean): Boolean = {
-      if ( ! forcedWindow) return false
-
-      braceLatch(unit.id, fires = false, releases = true)
-
-      unit.agent.act("ForceAttack")
-      // Raw order when the gun is already hot: walking the last tile as
-      // part of the attack order starts the windup at once instead of
-      // move-cancelling it one frame later (f23 order, f29 re-aim,
-      // damage f49 instead of ~f35). Cooling guns keep the deliberate
-      // close-in: walking in early only donates contact.
-      Commander.attack(unit, forcedVictim.get, skipCloseIn = unit.readyForAttackOrder(forcedVictim.get))
 
       true
     }
@@ -301,35 +280,23 @@ private[Decisioning] object EngagePipeline {
         .getOrElse((0.0, 0.0))
       val outgunsBadly = EngageAdvance.outgunsBadly(usSkim, foeSkim)
       val armedNear = unit.matchups.enemiesCanAttackUs(15.0).nonEmpty
-      if ((! advance || duelCannotClose) && ! preyDrive(unit) && ! aimingVolley && ! meleeStatic) {
+      if (EngageAdvance.claimsForcedApproach(advance, duelCannotClose, preyDrive(unit), aimingVolley, meleeStatic)) {
         if (rallyOutlier(unit, combat, liveContact, movedRecently, outgunsBadly, armedNear)) return UnitControl.Claimed
 
-        // Forced attack window (owner order, 1Drag_v_1Zeal): within a tile
-        // of attack range the hull attacks its nearest victim instead of
-        // marching sideways to a slot or terminus - closing the last tile
-        // deliberately starts the firing solution. Warriors only, never
-        // retreating, never into a one-touch donation (the kite owns
-        // dying hulls, the finisher bypass stays).
+        // The forced attack left the march (owner order, unit-state
+        // dispatch): ForceAttack is a fight leg now, dueling in the
+        // Close phase below. The march reads the same single vintage
+        // the snapshot wrote - the window below releases the brace
+        // like the old leg did, so no stale brace fires behind it.
         val foe = Maff.minBy(unit.matchups.enemies.view.filter(e =>
           e.alive && e.visible && e.unitClass.isWarrior))(unit.pixelDistanceEdge(_))
-        val forcedVictim = Maff.minBy(unit.matchups.targets.view.filter(t =>
-          t.alive && t.visible && t.unitClass.isWarrior && unit.canAttack(t)))(
-          unit.pixelDistanceEdge(_))
-        val forcedWindow = forcedVictim.isDefined &&
-          ! EngageAdvance.duelOwnsContact(foeNear) &&
-          EngageAdvance.forcesAttackWindow(
-            forcedVictim.map(v => unit.pixelsToGetInRange(v) * Maff.inv32).getOrElse(Double.PositiveInfinity),
-            unit.totalHealth) &&
-          unit.unitClass.isWarrior && ! combat.shouldRetreat &&
-          ! EngagePipeline.oneTouchVeto(unit, forcedVictim)
-        if (forceAttack(unit, combat, forcedVictim, forcedWindow)) return UnitControl.Claimed
-
-        if (braceUnderThreat(unit, combat, foe, liveContact, forcedWindow)) return UnitControl.Claimed
+        if (braceUnderThreat(unit, combat, foe, liveContact, combat.forcedDuel)) return UnitControl.Claimed
 
         // Duel owns contact (owner order, AdvanceGate/ForceAttack flap):
-        // the march legs below stand down with the force leg above -
-        // marching a slot or terminus through contact while the duel
-        // abstains only trades the frame back and forth.
+        // the march legs below stand down - marching a slot or terminus
+        // through contact while the duel abstains only trades the frame
+        // back and forth. The forced window lives in the Close phase
+        // now, on the same vintage, so contact still closes through it.
         if (EngageAdvance.duelOwnsContact(foeNear)) return UnitControl.Declined
 
         drillOrChase(unit, combat, foe, liveContact, movedRecently, outgunsBadly, armedNear)
@@ -772,6 +739,54 @@ private[Decisioning] object EngagePipeline {
         combat.maneuvers.charge()
         UnitControl.Claimed
       }
+    }
+  }
+
+  /**
+   * Forced attack (owner order, unit-state dispatch): the fight's last
+   * word on the approach - a healthy warrior with a hittable victim
+   * inside the forced band attacks instead of marching sideways to a
+   * slot or terminus. Closing the last tiles deliberately starts the
+   * firing solution; a march move only sidesteps it. A fight leg, never
+   * a march leg: it fires only where the march releases the approach
+   * (no duel advance, or Close squad-vetoed while the duel advances),
+   * on the single forced-duel vintage the snapshot wrote - the window
+   * the state, the brace and the old march leg all read. Releases the
+   * shared brace like the old leg did, so no stale brace fires behind
+   * a forced attack. Last in the Close phase: every duel close above
+   * already declined, the march below never sees the frame.
+   */
+  object ForcedAttackDuelStage extends BehaviorStage("ForceAttack", DispatchBand.Medium, UnitIntentionReason.Duel) {
+    override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+    // Any hull may force: the window gates the how below, never the kind.
+    def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+    def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+    def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+    def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
+    protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
+      val duelCannotClose = advance && ! Tactic.Squads.Decisions.SquadState.allows(unit, CloseDuelStage.name)
+      val aimingVolley = unit.unitClass.isWarrior && ! combat.shouldRetreat &&
+        VolleyHold.shouldVolley(retreating = false, unit.cooldownLeft, combat.designatedInRange) &&
+        ! EngageAdvance.duelOwnsContact(unit.matchups.enemies.exists(e =>
+          e.alive && e.visible && e.unitClass.isWarrior && unit.canAttack(e, EngageAdvance.contactDuelTiles))) &&
+        ! EngagePipeline.oneTouchVeto(unit, combat.target)
+      val meleeStatic = unit.unitClass.melee && ! combat.shouldRetreat && Maff.minBy(unit.matchups.targetsInRange)(
+        _.pixelDistanceEdge(unit)).exists(_.unitClass.isBuilding)
+      if ( ! EngageAdvance.claimsForcedApproach(advance, duelCannotClose, preyDrive(unit), aimingVolley, meleeStatic)) return UnitControl.Declined
+      if ( ! combat.forcedDuel || combat.forcedVictim.isEmpty) return UnitControl.Declined
+
+      braceLatch(unit.id, fires = false, releases = true)
+
+      unit.agent.act("ForceAttack")
+      // Raw order when the gun is already hot: walking the last tile as
+      // part of the attack order starts the windup at once instead of
+      // move-cancelling it one frame later. Cooling guns keep the
+      // deliberate close-in: walking in early only donates contact.
+      Commander.attack(unit, combat.forcedVictim.get, skipCloseIn = unit.readyForAttackOrder(combat.forcedVictim.get))
+
+      UnitControl.Claimed
     }
   }
 

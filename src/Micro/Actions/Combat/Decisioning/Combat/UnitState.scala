@@ -43,6 +43,7 @@ object UnitState {
     else if (s.loadedShot) Fighting
     else if (s.searchWanted) Closing
     else if (s.kiteWanted) Kiting
+    else if (s.forcedDuel) Closing
     else if (s.dressHolds) Advancing
     else if (s.closeCalled) Closing
     else Advancing

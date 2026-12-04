@@ -58,7 +58,8 @@ object FightFlow extends BehaviorContract {
       (TechniquePipeline.BrawlStage, false),
       (EngagePipeline.PushDuelStage, true),
       (EngagePipeline.ScavengeDuelStage, true),
-      (EngagePipeline.CloseDuelStage, true)),
+      (EngagePipeline.CloseDuelStage, true),
+      (EngagePipeline.ForcedAttackDuelStage, true)),
     FightPhase.March -> Vector(
       (TechniquePipeline.WalkStage, false),
       (EngagePipeline.AdvanceGateStage, true)))

@@ -23,7 +23,8 @@ class FightFlowSuite extends AnyFunSuite {
     kiteWanted = false,
     dressHolds = false,
     closeCalled = false,
-    searchWanted = false)
+    searchWanted = false,
+    forcedDuel = false)
 
   test("no orders, no duel: the feet belong to no fight") {
     assert(FightPhaseKernel.phaseFor(base.copy(canAct = false)) == FightPhase.March)

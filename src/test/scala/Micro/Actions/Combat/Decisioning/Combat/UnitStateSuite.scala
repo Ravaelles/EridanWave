@@ -23,7 +23,8 @@ class UnitStateSuite extends AnyFunSuite {
     kiteWanted = false,
     dressHolds = false,
     closeCalled = false,
-    searchWanted = false)
+    searchWanted = false,
+    forcedDuel = false)
 
   test("no orders, no duel: the hull is idle and walks only") {
     assert(UnitState.stateFor(base.copy(canAct = false)) == UnitState.Idle)
@@ -77,7 +78,14 @@ class UnitStateSuite extends AnyFunSuite {
     assert(all.forall(p => UnitState.family(UnitState.stateOfPhase(p)).contains(p)))
   }
 
-  test("the state agrees with the phase kernel on every row") {
+  test("a forced window closes instead of dressing: the fight owns the approach") {
+    assert(UnitState.stateFor(base.copy(forcedDuel = true)) == UnitState.Closing)
+    assert(UnitState.stateFor(base.copy(forcedDuel = true, dressHolds = true)) == UnitState.Closing)
+    assert(UnitState.stateFor(base.copy(forcedDuel = true, kiteWanted = true)) == UnitState.Kiting)
+    assert(UnitState.stateFor(base.copy(forcedDuel = true, loadedShot = true)) == UnitState.Fighting)
+  }
+
+  test("the state agrees with the phase kernel on every row but the forced window") {
     val rows = Vector(
       base.copy(canAct = false),
       base.copy(dodgeNeeded = true),

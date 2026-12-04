@@ -429,6 +429,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
     * falls under the HP-scaled required - every shooting leg reads this
     * vintage instead of recomputing the edge. */
   var marginHold            : Boolean = false
+  /** Forced-duel window, written once per frame by FightSnapshot.read
+    * (owner order, rule 11): a healthy warrior with a hittable victim
+    * inside the forced band owns a fight approach - the state reads it
+    * to close instead of dressing, the fight leg and the march brace
+    * below read this vintage instead of rescanning the victim. */
+  var forcedDuel            : Boolean = false
+  var forcedVictim          : Option[UnitInfo] = None
   var technique             : Technique = Fight
   var framesUntilShot       : Int = Forever()
   var framesToPokeTarget    : Option[Int] = None

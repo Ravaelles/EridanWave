@@ -193,4 +193,17 @@ class EngageAdvanceSuite extends AnyFunSuite {
     assert(EngageAdvance.closesWhileCooling(isMelee = true, cooldownLeft = 0))
     assert(EngageAdvance.closesWhileCooling(isMelee = true, cooldownLeft = 30))
   }
+
+  test("the forced attack owns only approaches the march releases (fight leg, not march)") {
+    // Owner order: ForceAttack is a fight leg, never a march leg - it
+    // fires where the march yields the approach (no duel advance, or
+    // Close squad-vetoed while the duel still advances), never into
+    // prey drives, aiming volleys or masonry the blades chew instead.
+    assert(EngageAdvance.claimsForcedApproach(advance = false, duelCannotClose = false, preyDriven = false, aimingVolley = false, meleeStatic = false))
+    assert(EngageAdvance.claimsForcedApproach(advance = true, duelCannotClose = true, preyDriven = false, aimingVolley = false, meleeStatic = false))
+    assert( ! EngageAdvance.claimsForcedApproach(advance = true, duelCannotClose = false, preyDriven = false, aimingVolley = false, meleeStatic = false))
+    assert( ! EngageAdvance.claimsForcedApproach(advance = false, duelCannotClose = false, preyDriven = true, aimingVolley = false, meleeStatic = false))
+    assert( ! EngageAdvance.claimsForcedApproach(advance = false, duelCannotClose = false, preyDriven = false, aimingVolley = true, meleeStatic = false))
+    assert( ! EngageAdvance.claimsForcedApproach(advance = false, duelCannotClose = false, preyDriven = false, aimingVolley = false, meleeStatic = true))
+  }
 }

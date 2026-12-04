@@ -31,7 +31,8 @@ final case class FightSnapshot(
   kiteWanted: Boolean,
   dressHolds: Boolean,
   closeCalled: Boolean,
-  searchWanted: Boolean)
+  searchWanted: Boolean,
+  forcedDuel: Boolean)
 
 object FightSnapshot {
 
@@ -59,6 +60,25 @@ object FightSnapshot {
     val sight = KiteSituation.read(unit, combat, dragoon)
     val scope = DuelScope.read(sight.raceZerg, sight.raceTerran, sight.foeZergUnits, sight.foeProtossDuelists)
     combat.marginHold = sight.marginHold
+    // Forced-duel window (owner order, rule 11): one vintage for the
+    // state, the fight leg and the march brace below - a healthy
+    // warrior with a hittable victim inside the forced band, outside
+    // the contact the duel already owns. Written onto combat like the
+    // margin above; the state reads the snapshot field.
+    val foeNearContact = unit.matchups.enemies.exists(e =>
+      e.alive && e.visible && e.unitClass.isWarrior && unit.canAttack(e, EngageAdvance.contactDuelTiles))
+    val forcedVictim = Maff.minBy(unit.matchups.targets.view.filter(t =>
+      t.alive && t.visible && t.unitClass.isWarrior && unit.canAttack(t)))(
+      unit.pixelDistanceEdge(_))
+    val forcedOneTouch = forcedVictim.exists(v =>
+      ! KiteEngine.finisherKills(v.totalHealth, unit.damageOnNextHitAgainst(v)) &&
+      KiteEngine.kitesOneTouch(scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, sight.nearestMeleeTiles))
+    combat.forcedVictim = forcedVictim
+    combat.forcedDuel =
+      unit.unitClass.isWarrior && ! combat.shouldRetreat && ! forcedOneTouch &&
+      forcedVictim.exists(v => unit.pixelsToGetInRange(v) * Maff.inv32 <= EngageAdvance.forcedAttackTiles) &&
+      unit.totalHealth >= KiteEngine.loadedPlantHp &&
+      ! EngageAdvance.duelOwnsContact(foeNearContact)
     FightSnapshot(
       canAct = unit.alive,
       dodgeNeeded = combat.techniqueIs(Techniques.Dodge),
@@ -87,7 +107,8 @@ object FightSnapshot {
         sight) != StandDown,
       dressHolds = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Dress,
       closeCalled = readClose(unit),
-      searchWanted = readSearch(unit, combat, target, motionHeld))
+      searchWanted = readSearch(unit, combat, target, motionHeld),
+      forcedDuel = combat.forcedDuel)
   }
 
   /** Retreat read: the held squad verdict, overruled by the cluster posture. */

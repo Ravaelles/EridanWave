@@ -40,6 +40,12 @@ class DuelStageGatesSuite extends AnyFunSuite {
     assert(EngagePipeline.CloseDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 4)))
   }
 
+  test("the forced attack is a fight leg: any hull may force, the window gates the how") {
+    TestKit.seedWorld()
+    assert(EngagePipeline.ForcedAttackDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
+    assert(EngagePipeline.ForcedAttackDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
+  }
+
   test("the kite stage owns the frame the verdict orders, permission or not") {
     // Owner order (ZDZD): the duel permission reads a different reach
     // picture than the shipped kite verdict - when the verdict says

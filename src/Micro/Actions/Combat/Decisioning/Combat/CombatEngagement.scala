@@ -209,6 +209,16 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
       val tailClaimed = guardBroken || Tactic.Squads.Decisions.SquadState.allows(unit, EngagePipeline.CoolingSlideDuelStage.name) && EngagePipeline.CoolingSlideDuelStage.shouldRun(unit, combat, advance).claimed
       if ( ! tailClaimed) {
         Debugging.Probe.note("Duel", unit.id, s"terminal-declined advance=$advance tech=${combat.technique}")
+        // Explicit hold in contact (owner order, unit-state dispatch):
+        // the state owned the frame, the family abstained, the tail
+        // abstained too, and a live visible warrior stands inside our
+        // reach plus two - the hull keeps its orders instead of falling
+        // through to whoever runs after Combat. Probe only, never an
+        // order: issuing here would cancel the firing solution the
+        // volley above may spend next frame. Change-only.
+        if (unit.matchups.enemies.exists(e =>
+          e.alive && e.visible && e.unitClass.isWarrior && unit.canAttack(e, EngageAdvance.contactDuelTiles)))
+          Debugging.Probe.note("UnitHold", unit.id, s"contact-abstain state=${unitState.key}")
       }
     }
 
