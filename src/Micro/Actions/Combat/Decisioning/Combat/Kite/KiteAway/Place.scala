@@ -69,14 +69,23 @@ object Place extends PerGame {
         // Crowd valve (owner order, Drag_v_Zeal mill): when even the
         // short strides find nothing, take up to two nearest foes
         // inside six tiles and walk four tiles straight away from
-        // their centroid - the last resort before standing, never into
-        // the foe: the spot must be walkable, reachable and farther
-        // from the pack than we stand (the nearer-step veto below
-        // still refuses steps toward the designated victim).
+        // their centroid - never into the foe: the spot must be
+        // walkable, reachable and farther from the pack than we
+        // stand (the nearer-step veto below still refuses steps
+        // toward the designated victim).
         .orElse({
           val valve = crowdValve(unit)
           if (valve.isDefined) Debugging.Probe.note("KiteGate", unit.id, "valve 4 tiles")
           valve
+        })
+        // Last resort (owner order, Drag_v_Zeal): the fan and the
+        // valve found nothing - step one tile off the nearest blade
+        // instead of freezing for the generic Attack to chase with.
+        // Same vetoes as every tier above (walkable, reachable).
+        .orElse({
+          val last = lastResort(unit)
+          if (last.isDefined) Debugging.Probe.note("KiteGate", unit.id, "last resort 1 tile")
+          last
         })
         .getOrElse(fallbackSpot(unit, wallSlide(unit, foe, leashedAway, escapeStridePx)))
     } else leashedAway
@@ -128,6 +137,21 @@ object Place extends PerGame {
         if (reachable(unit, slide) && reasonableRun(unit, slide, foePx) && corridorClear(unit, slide, mineralsNear, geysersNear) && edgeClear(slide) && KiteEngine.fleesAway(unit.pixel, slide, foePx)) Some(slide)
         else scanEscape(unit, foePx, stridePx).filter(p => reachable(unit, p) && reasonableRun(unit, p, foePx) && corridorClear(unit, p, mineralsNear, geysersNear))
       })
+  }
+
+  /**
+   * Last resort (owner order, Drag_v_Zeal): the whole fan found
+   * nothing - step one tile straight off the nearest live melee
+   * blade instead of freezing for the generic Attack to chase with.
+   * Walkable and reachable, or nothing - a hung order is worse than
+   * standing, and the stand below still owns the frame.
+   */
+  def lastResort(unit: FriendlyUnitInfo): Option[Pixel] = {
+    val foe = Maff.minBy(unit.matchups.threats.view.filter(t =>
+      t.alive && t.likelyStillThere && t.unitClass.melee))(unit.pixelDistanceEdge(_)).getOrElse(return None)
+    val spot = KiteEngine.fleeMelee(unit.pixel, foe.pixel).walkablePixel
+    if (spot.walkable && With.paths.groundPathExists(unit.tile, spot.tile)) Some(spot)
+    else None
   }
 
   /**

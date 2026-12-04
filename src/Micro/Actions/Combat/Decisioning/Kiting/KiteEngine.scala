@@ -666,6 +666,18 @@ object KiteEngine {
   }
 
   /**
+   * Last resort (owner order, Drag_v_Zeal): one tile straight away
+   * from the nearest melee foe - a real step beats a frozen hull, and
+   * the nearer-step veto at the call site still refuses steps toward
+   * the designated victim. The caller only calls it with a live
+   * blade; same-spot reads radiate south by construction.
+   */
+  def fleeMelee(own: Pixel, foe: Pixel, tiles: Double = 1.0): Pixel = {
+    val base = own.radiansTo(foe)
+    own.radiateRadians(base + math.Pi, tiles * 32.0)
+  }
+
+  /**
    * Straight ray check (pure geometry over a walkability read): every
    * whole tile 1..tiles from the hull along the ray stays walkable.
    * The horizon IS the check - a wall anywhere on it turns the cruise

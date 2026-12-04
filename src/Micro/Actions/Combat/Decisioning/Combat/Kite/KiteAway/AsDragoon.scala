@@ -1,7 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway
 
 import Lifecycle.With
-import Mathematics.{Maff, WoundMargin}
+import Mathematics.{Maff, Points, WoundMargin}
 import Micro.Actions.Combat.Decisioning.Combat.Combat
 import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfile, KiteProfiles, KiteYield}
 import Micro.Agency.Commander
@@ -164,19 +164,34 @@ object AsDragoon extends Micro.Actions.BehaviorContract {
     // restart the frame counter, which releases every hold.
     val steadied = Place.steadied(unit, dragoon, committed, hasMeleeNearby, fleeFirst, nearDeadFar, gunsNear, escapeStridePx, mineralsNear, geysersNear)
     // Nearer-step veto (owner order): a kite step landing closer to the
-    // designated victim than it starts is a mis-set - the leg stands down
-    // instead of walking into contact, and the next stage owns the frame.
+    // designated victim than it starts is a mis-set - the leg steps a
+    // last resort instead of walking into contact, and holds instead
+    // of feeding the generic Attack an attack-move into the pocket.
     val spot = Place.clearFleeSpot(unit, steadied)
     val foe = unit.matchups.targetNearest.get
     val distNowPx = unit.pixelDistanceEdge(foe)
-    val distDestPx = foe.pixelDistanceEdge(unit, spot)
-    if (KiteEngine.abortsNearerStep(distDestPx, distNowPx)) {
-      Debugging.Probe.note("KiteGate", unit.id, f"nearer-step abort dest=${distDestPx.toInt} now=${distNowPx.toInt}")
+    def aborts(s: Points.Pixel): Boolean =
+      KiteEngine.abortsNearerStep(foe.pixelDistanceEdge(unit, s), distNowPx)
+    val stepped =
+      if ( ! aborts(spot)) Some(spot)
+      else {
+        Debugging.Probe.note("KiteGate", unit.id, f"nearer-step abort dest=${foe.pixelDistanceEdge(unit, spot).toInt} now=${distNowPx.toInt}")
+        Place.lastResort(unit).filter(s => ! aborts(s))
+      }
+    if (stepped.isEmpty) {
+      // Own the frame (owner order, Drag_v_Zeal): a cooling gun with no
+      // step holds its gap instead of standing Attack down into
+      // contact - the volley phase already passed on loaded guns, so
+      // holding loses no volley the chase would have spent.
+      Debugging.Probe.note("KiteGate", unit.id, "stand, no step")
+      unit.agent.act("KiteStand")
+      unit.agent.decision.set(unit.pixel)
+      Commander.hold(unit)
 
-      return false
+      return true
     }
 
-    unit.agent.decision.set(spot)
+    unit.agent.decision.set(stepped.get)
     // Kite moves interrupt the firing solution (owner order: always run
     // on kite): the verdict already weighed spend-vs-flee, and the veto
     // stands the hull it just ordered out - a standing attack order on a

@@ -893,4 +893,13 @@ class KiteEngineSuite extends AnyFunSuite {
     val solo = KiteEngine.centroidAway(me, Seq(Pixel(4 * 32, 0)), 4.0 * 32.0)
     assert(solo.x < 0 && math.abs(solo.y) < 8.0)
   }
+
+  test("a last resort steps one tile off the nearest melee") {
+    // Owner order (Drag_v_Zeal): when the whole fan finds nothing, the
+    // duel still steps - one tile straight away from the nearest blade
+    // instead of freezing for the generic Attack to chase with.
+    import Mathematics.Points.Pixel
+    assert(KiteEngine.fleeMelee(Pixel(0, 0), Pixel(32, 0)) == Pixel(-32, 0))
+    assert(KiteEngine.fleeMelee(Pixel(100, 100), Pixel(100, 200)) == Pixel(100, 68))
+  }
 }
