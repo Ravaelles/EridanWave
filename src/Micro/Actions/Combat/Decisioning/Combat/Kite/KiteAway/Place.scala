@@ -42,7 +42,6 @@ object Place extends PerGame {
   def committed(
     unit: FriendlyUnitInfo,
     dragoon: DragoonDuel,
-    profile: KiteProfile,
     hasMeleeNearby: Boolean,
     fleeFirst: Boolean,
     nearDeadFar: Boolean,
@@ -52,21 +51,50 @@ object Place extends PerGame {
     mineralsNear: Seq[Pixel],
     geysersNear: Seq[Pixel]): Pixel = {
     if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) {
-      val foePx = unit.matchups.targetNearest.get.pixel
+      val foe = unit.matchups.targetNearest.get
+      val foePx = foe.pixel
       val base = unit.pixel.radiansTo(leashedAway)
       val square = unit.pixel.radiateRadians(base + KiteEngine.wallSlideRadians, dragoon.packBandTiles * 32.0)
       val squareOther = unit.pixel.radiateRadians(base - KiteEngine.wallSlideRadians, dragoon.packBandTiles * 32.0)
       val preferLeft = square.pixelDistance(foePx) >= squareOther.pixelDistance(foePx)
-      KiteEngine.pickEscapeTurn(unit.pixel, base, escapeStridePx, preferLeft, p =>
-        reachable(unit, p) && clearOfMinerals(p) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) && KiteEngine.rayClear(unit.pixel, p, _.walkable, 4.0))
-        .map(t => unit.pixel.radiateRadians(base + t, escapeStridePx).walkablePixel)
-        .filter(p => reachable(unit, p) && clearOfMinerals(p) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) && KiteEngine.fleesAway(unit.pixel, p, foePx))
-        .getOrElse({
-          val slide = wallSlide(unit, unit.matchups.targetNearest.get, leashedAway, escapeStridePx)
-          if (reachable(unit, slide) && clearOfMinerals(slide) && corridorClear(unit, slide, mineralsNear, geysersNear) && edgeClear(slide) && KiteEngine.fleesAway(unit.pixel, slide, foePx)) slide
-          else scanEscape(unit, foePx, escapeStridePx).filter(p => reachable(unit, p) && corridorClear(unit, p, mineralsNear, geysersNear)).getOrElse(fallbackSpot(unit, slide))
-        })
+      // Escape ladder (owner order, Drag_v_Zeal mill): the full stride
+      // first, then six tiles, then three - best first, any real step
+      // beats a frozen hull. Shorter never means closer: every tier
+      // keeps the flees-away bar, and the nearer-step veto below still
+      // refuses steps toward the foe.
+      val strides = escapeStridePx +: KiteEngine.escapeFallbackTiles.map(_ * 32.0)
+      strides.view.flatMap(stride => pickAt(unit, dragoon, foe, foePx, base, leashedAway, stride, mineralsNear, geysersNear, preferLeft)).headOption
+        .getOrElse(fallbackSpot(unit, wallSlide(unit, foe, leashedAway, escapeStridePx)))
     } else leashedAway
+  }
+
+  /**
+   * One ladder rung (pure pick over the same gates): the straight
+   * cruise first, then the square slide, then the ring scan - the
+   * smoothest move owns the frame, whatever the stride. Returns None
+   * when the whole fan is unwalkable, pocketed or foe-bound, so the
+   * ladder below can shorten the stride instead of standing.
+   */
+  private def pickAt(
+    unit: FriendlyUnitInfo,
+    dragoon: DragoonDuel,
+    foe: UnitInfo,
+    foePx: Pixel,
+    base: Double,
+    leashedAway: Pixel,
+    stridePx: Double,
+    mineralsNear: Seq[Pixel],
+    geysersNear: Seq[Pixel],
+    preferLeft: Boolean): Option[Pixel] = {
+    KiteEngine.pickEscapeTurn(unit.pixel, base, stridePx, preferLeft, p =>
+      reachable(unit, p) && clearOfMinerals(p) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) && KiteEngine.rayClear(unit.pixel, p, _.walkable, 4.0))
+      .map(t => unit.pixel.radiateRadians(base + t, stridePx).walkablePixel)
+      .filter(p => reachable(unit, p) && clearOfMinerals(p) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) && KiteEngine.fleesAway(unit.pixel, p, foePx))
+      .orElse({
+        val slide = wallSlide(unit, foe, leashedAway, stridePx)
+        if (reachable(unit, slide) && clearOfMinerals(slide) && corridorClear(unit, slide, mineralsNear, geysersNear) && edgeClear(slide) && KiteEngine.fleesAway(unit.pixel, slide, foePx)) Some(slide)
+        else scanEscape(unit, foePx, stridePx).filter(p => reachable(unit, p) && corridorClear(unit, p, mineralsNear, geysersNear))
+      })
   }
 
   /**
