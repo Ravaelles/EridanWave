@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.Formation.{AdjustLine, AdjustLineVerdict}
+import Micro.Actions.Combat.Decisioning.Formation.{AdjustLineBack, AdjustLineVerdict}
 import ProxyBwapi.Races.Protoss
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -55,7 +55,7 @@ class VanguardCrescentSuite extends AnyFunSuite with StarEngineSuite {
       } else if (anchor.isEmpty) {
         parks += 1
         "park"
-      } else if (own < avg - AdjustLine.vanguardGateTiles) {
+      } else if (own < avg - AdjustLineBack.vanguardGateTiles) {
         backs += 1
         "back"
       } else {
@@ -66,7 +66,7 @@ class VanguardCrescentSuite extends AnyFunSuite with StarEngineSuite {
       verdict match {
         case "back" =>
           val (ax, ay) = anchor.get
-          val step = -AdjustLine.vanguardStep(own, avg) * 32.0
+          val step = -AdjustLineBack.yieldStep(own, avg) * 32.0
           val dx = me.x - ax
           val dy = me.y - ay
           val d = math.sqrt(dx * dx + dy * dy)
@@ -113,8 +113,8 @@ class VanguardCrescentSuite extends AnyFunSuite with StarEngineSuite {
       val ay = live.map(_.y).sum / live.size
       val gaps = ours.filter(_.alive).map(o => (o, math.hypot(o.x - ax, o.y - ay) / 32.0))
       val avg = gaps.map(_._2).sum / gaps.size
-      val ahead = gaps.filter { case (_, g) => g < avg - AdjustLine.vanguardGateTiles }
-      val behind = gaps.filter { case (_, g) => g >= avg - AdjustLine.vanguardGateTiles }
+      val ahead = gaps.filter { case (_, g) => g < avg - AdjustLineBack.vanguardGateTiles }
+      val behind = gaps.filter { case (_, g) => g >= avg - AdjustLineBack.vanguardGateTiles }
       val spread = gaps.map(_._2).max - gaps.map(_._2).min
       // While the line is still scattered the split must hold: ahead
       // hulls hold fallback directives, behind hulls advance ones...

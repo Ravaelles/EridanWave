@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.Formation.{AdjustLine, ZealotsBehindGoons}
+import Micro.Actions.Combat.Decisioning.Formation.{AdjustLineBack, ZealotsBehindGoons}
 import ProxyBwapi.Races.{Protoss, Zerg}
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -65,7 +65,7 @@ class ZealotsBehindGoonsSuite extends AnyFunSuite with StarEngineSuite {
       val avgGap = if (avgAll.isEmpty) Double.PositiveInfinity else avgAll.sum / avgAll.size
       if ( ! ZealotsBehindGoons.advancePast(own, avgGap)) {
         backs += 1
-        val step = AdjustLine.fallbackTiles(own, anchor, ZealotsBehindGoons.behindTiles) * 32.0
+        val step = AdjustLineBack.fallbackTiles(own, anchor, ZealotsBehindGoons.behindTiles) * 32.0
         val dx = me.x - foe.x
         val dy = me.y - foe.y
         val d = math.sqrt(dx * dx + dy * dy)

@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.Formation.{AdjustLine, AdjustLineVerdict}
+import Micro.Actions.Combat.Decisioning.Formation.{AdjustLineBack, AdjustLineVerdict}
 import ProxyBwapi.Races.Protoss
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -30,12 +30,12 @@ class AdjustLineSuite extends AnyFunSuite with StarEngineSuite {
       val avg = gaps.values.sum / gaps.size
       val own = gaps.getOrElse(me, avg)
       if ( ! AdjustLineVerdict.inAnchorReach(own)) return Hold
-      // Yield gate (was AdjustLine.shouldYield, deleted with the production
+      // Yield gate (was a shouldYield kernel, deleted with the production
       // kernel as dead code): ahead past tolerance yields, the rest holds.
       // Tolerance still reads the shipped knob, so the pilot tracks it.
-      if ( ! (avg - own > AdjustLine.toleranceTiles)) return Hold
+      if ( ! (avg - own > AdjustLineBack.toleranceTiles)) return Hold
       val foe = foes.minBy(me.dist)
-      val step = AdjustLine.fallbackTiles(own, avg) * tiles
+      val step = AdjustLineBack.fallbackTiles(own, avg) * tiles
       val dx = me.x - foe.x
       val dy = me.y - foe.y
       val d = Math.sqrt(dx * dx + dy * dy)
@@ -67,7 +67,7 @@ class AdjustLineSuite extends AnyFunSuite with StarEngineSuite {
     val avg = gaps.sum / gaps.size
     val deviation = gaps.map(g => math.abs(g - avg)).max
     println(f"DIAG gaps=${gaps.map(g => f"$g%.2f").mkString(",")} avg=$avg%.2f maxDev=$deviation%.2f")
-    assert(deviation <= AdjustLine.toleranceTiles + 1.0, f"outlier never rejoined the line: $deviation%.2f")
+    assert(deviation <= AdjustLineBack.toleranceTiles + 1.0, f"outlier never rejoined the line: $deviation%.2f")
     assert(gaps.min >= 4.5 - 0.01, "a hull advanced past its start instead of holding or yielding")
   }
 
@@ -77,7 +77,7 @@ class AdjustLineSuite extends AnyFunSuite with StarEngineSuite {
     val avg = gaps.sum / gaps.size
     val deviation = gaps.map(g => math.abs(g - avg)).max
     println(f"DIAG control gaps=${gaps.map(g => f"$g%.2f").mkString(",")} maxDev=$deviation%.2f")
-    assert(deviation > AdjustLine.toleranceTiles, "control should keep the outlier ahead")
+    assert(deviation > AdjustLineBack.toleranceTiles, "control should keep the outlier ahead")
   }
 
   test("past the anchor the outlier holds its ground, never dresses to a far ghost") {
@@ -86,7 +86,7 @@ class AdjustLineSuite extends AnyFunSuite with StarEngineSuite {
     val avg = gaps.sum / gaps.size
     val deviation = gaps.map(g => math.abs(g - avg)).max
     println(f"DIAG far gaps=${gaps.map(g => f"$g%.2f").mkString(",")} maxDev=$deviation%.2f")
-    assert(deviation > AdjustLine.toleranceTiles, "the anchor must stand the leg down past twenty tiles")
+    assert(deviation > AdjustLineBack.toleranceTiles, "the anchor must stand the leg down past twenty tiles")
     assert(gaps.min >= 21.0 - 0.01, "a hull walked at a foe past the anchor")
   }
 }

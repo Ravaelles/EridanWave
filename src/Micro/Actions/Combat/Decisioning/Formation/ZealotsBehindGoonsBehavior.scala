@@ -2,7 +2,7 @@ package Micro.Actions.Combat.Decisioning.Formation
 
 import Lifecycle.With
 import Mathematics.Maff
-import Micro.Actions.Combat.Decisioning.Formation.{AdjustLine, ZealotsBehindGoons}
+import Micro.Actions.Combat.Decisioning.Formation.{AdjustLineBack, ZealotsBehindGoons}
 import Micro.Agency.Commander
 import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
@@ -112,7 +112,7 @@ object ZealotsBehindGoonsBehavior extends Micro.Actions.BehaviorContract {
     // never pose.
     val avgGap = dragoons.map(_.pixelDistanceEdge(foe) * Maff.inv32).sum / dragoons.size
     if ( ! ZealotsBehindGoons.advancePast(ownTiles, avgGap)) {
-      val stepped = unit.pixel.project(foe.pixel, -AdjustLine.fallbackTiles(ownTiles, anchor._2, ZealotsBehindGoons.behindTiles) * 32.0).walkablePixel
+      val stepped = unit.pixel.project(foe.pixel, -AdjustLineBack.fallbackTiles(ownTiles, anchor._2, ZealotsBehindGoons.behindTiles) * 32.0).walkablePixel
       unit.agent.act("ZealotsBehindGoons")
       unit.agent.forceTo(stepped)
       Commander.move(unit)

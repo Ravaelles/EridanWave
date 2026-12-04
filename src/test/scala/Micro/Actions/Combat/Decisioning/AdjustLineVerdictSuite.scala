@@ -1,6 +1,6 @@
 package Micro.Actions.Combat.Decisioning
 
-import Micro.Actions.Combat.Decisioning.Formation.{AdjustLine, AdjustLineVerdict, VanguardSnapshot}
+import Micro.Actions.Combat.Decisioning.Formation.{AdjustLineBack, AdjustLineVerdict, VanguardSnapshot}
 import org.scalatest.funsuite.AnyFunSuite
 
 class AdjustLineVerdictSuite extends AnyFunSuite {
@@ -94,13 +94,13 @@ class AdjustLineVerdictSuite extends AnyFunSuite {
   }
 
   test("appliesYield needs a forming quiet line, an open duel and a real lead") {
-    assert(AdjustLineVerdict.appliesYield(evenDuel(), gateTiles = AdjustLine.vanguardGateTiles))
-    assert( ! AdjustLineVerdict.appliesYield(evenDuel(own = 4.6), gateTiles = AdjustLine.vanguardGateTiles))
-    assert( ! AdjustLineVerdict.appliesYield(evenDuel().copy(packFighting = true), gateTiles = AdjustLine.vanguardGateTiles))
-    assert( ! AdjustLineVerdict.appliesYield(evenDuel().copy(drilling = false), gateTiles = AdjustLine.vanguardGateTiles))
-    assert( ! AdjustLineVerdict.appliesYield(evenDuel().copy(wallUs = 140.0, totalHp = 180), gateTiles = AdjustLine.vanguardGateTiles))
-    assert( ! AdjustLineVerdict.appliesYield(evenDuel().copy(ownRangePx = 129.0, myHp = 180.0, foeHp = 80.0, myDps = 20.0 / 30, foeDps = 10.0 / 30), gateTiles = AdjustLine.vanguardGateTiles))
-    assert( ! AdjustLineVerdict.appliesYield(evenDuel().copy(ownTiles = 21.0, avgTiles = 22.0), gateTiles = AdjustLine.vanguardGateTiles))
+    assert(AdjustLineVerdict.appliesYield(evenDuel(), gateTiles = AdjustLineBack.vanguardGateTiles))
+    assert( ! AdjustLineVerdict.appliesYield(evenDuel(own = 4.6), gateTiles = AdjustLineBack.vanguardGateTiles))
+    assert( ! AdjustLineVerdict.appliesYield(evenDuel().copy(packFighting = true), gateTiles = AdjustLineBack.vanguardGateTiles))
+    assert( ! AdjustLineVerdict.appliesYield(evenDuel().copy(drilling = false), gateTiles = AdjustLineBack.vanguardGateTiles))
+    assert( ! AdjustLineVerdict.appliesYield(evenDuel().copy(wallUs = 140.0, totalHp = 180), gateTiles = AdjustLineBack.vanguardGateTiles))
+    assert( ! AdjustLineVerdict.appliesYield(evenDuel().copy(ownRangePx = 129.0, myHp = 180.0, foeHp = 80.0, myDps = 20.0 / 30, foeDps = 10.0 / 30), gateTiles = AdjustLineBack.vanguardGateTiles))
+    assert( ! AdjustLineVerdict.appliesYield(evenDuel().copy(ownTiles = 21.0, avgTiles = 22.0), gateTiles = AdjustLineBack.vanguardGateTiles))
   }
 
   test("appliesRally mirrors the rally verdict, one gate for the seam") {

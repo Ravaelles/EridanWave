@@ -6,7 +6,8 @@ import Mathematics.Maff
 import Mathematics.Points.Pixel
 import Micro.Actions.Combat.Decisioning.Combat.Combat
 import Micro.Actions.Combat.Decisioning.Combat.Shared.VolleyHold
-import Micro.Actions.Combat.Decisioning.Formation.AdjustLine
+import Micro.Actions.Combat.Decisioning.Formation.AdjustLineBack
+import Micro.Actions.Combat.Decisioning.Formation.AdjustLineForward
 import Micro.Actions.Combat.Decisioning.Formation.AdjustLineVerdict
 import Micro.Actions.Combat.Decisioning.Formation.CrescentLine
 import Micro.Actions.Combat.Decisioning.Formation.OverwhelminglyStronger
@@ -140,7 +141,7 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
           foe.dpfOnNextHitAgainst(unit),
           own,
           avg)
-        if ( ! AdjustLineVerdict.appliesYield(snap, AdjustLine.vanguardGateTiles)) return None
+        if ( ! AdjustLineVerdict.appliesYield(snap, AdjustLineBack.vanguardGateTiles)) return None
 
         Some((centroid, own, avg))
     }
@@ -207,7 +208,8 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
           retreating = false,
           unit.cooldownLeft,
           unit.matchups.targetsInRange.nonEmpty)) return false
-        val stepped = unit.pixel.project(foe, AdjustLine.vanguardStep(own, avg) * 32.0).walkablePixel
+        val gate = AdjustLineBack.vanguardGateTiles
+        val stepped = unit.pixel.project(foe, (if (own < avg - gate) AdjustLineBack.yieldStep(own, avg) else AdjustLineForward.advanceStep(own, avg)) * 32.0).walkablePixel
         unit.agent.decision.set(stepped)
         combat.maneuvers.move()
         unit.agent.act("AdjustLine")
