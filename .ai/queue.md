@@ -313,6 +313,11 @@ A/B: follow 7/626 aktow -> 0 (martwy), scout 0 -> 2/2 (steady), Nexus 0 -> 7/23 
 - HUD: rozkaz na gorze na szaro, pierwszy wpis zolty 2026-12-04 (owner: rozkaz ma byc na samej gorze, pierwszy log podswietlony).
 - HUD: timestampy jak w Atlantis + log do 8 2026-12-04 (owner: zamiast "Walk" ma byc "89-Walk"): wpisy (frame, akcja), format label() pinowany suita, cap historySize 5->8. Baza green, jar w slocie.
 
+- HUD: order na gorze na szaro + log z zolta pierwsza linia 2026-12-04 (owner: rozkaz ma byc na samej gorze, pierwszy log podswietlony). Baza green, jar w slocie.
+- Focus-unit behavior log 2026-12-04 (owner: analiza rozkazow po kazdym UMS; flap zyje w alternacji): UnitBehaviorLog (auto-pick najstarszy ladowy dragoon/wojownik, change-only, zapis per frame) + kopia batcha do <slug>.focus.log + .ai/behavior-log.md z rytualem. Zweryfikowane na zywcu (focus logi w batchu), suite green.
+- Search tylko po niewidzialnym 2026-12-04 (owner: Search aktywuje sie w walce i ja zaburza): shouldSearch bez loneVsVisible/visibleStaticCovers, twardy gate !hasVisibleEnemies na UMS (ladder nie tykany - kernel i tak UMS-gated). A/B ZealDrag_v_Lings 2-0 + 1v1 2-0 (bez walk-downow w walce, mop-up caly). WZIETE.
+- Duel owns contact 2026-12-04 (owner: AdvanceGate walczy z ForceAttack, nadpisywanie rozkazow): duelOwnsContact (zasieg+2, canAttack(e, 2.0)) gasi forceAttack i marsz w kontakcie; duel (Volley/Kite/Close) wladnie ramka. A/B 1v1 3-0 (szybkie kille, zero flapow po f40), ZDZD 1-1 (pasmo mirror), ZDLings 1-1 (porazka to znany mill-mop-up: 4200f bez celu, veto inert przy braku visible - udowodnione brakiem widocznych wrogow po f644). WZIETE z obserwacja live (HUD teraz to pokazuje).
+
 ## Parked (do not touch)
 
 - 3Drag, 1v4, 2Zeal lings, LingsHydra, P_v_Lurkers maps (unwinnable setups or separate units).
