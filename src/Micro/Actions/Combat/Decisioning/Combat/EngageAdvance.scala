@@ -86,6 +86,22 @@ object EngageAdvance {
   def forcesAttackWindow(tilesBeyondRange: Double, totalHealth: Int): Boolean =
     tilesBeyondRange <= forcedAttackTiles && totalHealth >= KiteEngine.loadedPlantHp
 
+  /** Contact-duel band, in tiles: with a live visible warrior this far
+    * past our own reach the duel owns the frame - the march and the
+    * forced attack below both stand down instead of overwriting dueling
+    * orders every other frame (1Drag_v_1Zeal AdvanceGate/ForceAttack
+    * flap). Any enemy inside our reach plus two tiles bills the duel,
+    * never the march. */
+  var contactDuelTiles: Double = 2.0
+
+  /**
+   * Duel owns contact (pure flags for the suite): a foe inside our
+   * reach plus the contact band hands every foot to the duel - march
+   * and forced-attack legs read this one verdict instead of racing the
+   * duel frame by frame.
+   */
+  def duelOwnsContact(foeInRangePlus2: Boolean): Boolean = foeInRangePlus2
+
   /** Cooling guns never close (owner order, 1Drag_v_1Zeal): a ranged
     * hull with frames left on the gun holds or yields instead of
     * walking the duel in - the charge would meet the blades with

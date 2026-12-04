@@ -309,7 +309,13 @@ private[Decisioning] object EngagePipeline {
         val forcedVictim = Maff.minBy(unit.matchups.targets.view.filter(t =>
           t.alive && t.visible && t.unitClass.isWarrior && unit.canAttack(t)))(
           unit.pixelDistanceEdge(_))
+        // Duel owns contact (owner order, AdvanceGate/ForceAttack flap):
+        // one vintage for the force and the march legs below, so the
+        // two never disagree about who owns a contact frame.
+        val foeNear = unit.matchups.enemies.exists(e =>
+          e.alive && e.visible && e.unitClass.isWarrior && unit.canAttack(e, EngageAdvance.contactDuelTiles))
         val forcedWindow = forcedVictim.isDefined &&
+          ! EngageAdvance.duelOwnsContact(foeNear) &&
           EngageAdvance.forcesAttackWindow(
             forcedVictim.map(v => unit.pixelsToGetInRange(v) * Maff.inv32).getOrElse(Double.PositiveInfinity),
             unit.totalHealth) &&
@@ -318,6 +324,12 @@ private[Decisioning] object EngagePipeline {
         if (forceAttack(unit, combat, forcedVictim, forcedWindow)) return UnitControl.Claimed
 
         if (braceUnderThreat(unit, combat, foe, liveContact, forcedWindow)) return UnitControl.Claimed
+
+        // Duel owns contact (owner order, AdvanceGate/ForceAttack flap):
+        // the march legs below stand down with the force leg above -
+        // marching a slot or terminus through contact while the duel
+        // abstains only trades the frame back and forth.
+        if (EngageAdvance.duelOwnsContact(foeNear)) return UnitControl.Declined
 
         drillOrChase(unit, combat, foe, liveContact, movedRecently, outgunsBadly, armedNear)
 

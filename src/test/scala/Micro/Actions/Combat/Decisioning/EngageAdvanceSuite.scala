@@ -162,6 +162,17 @@ class EngageAdvanceSuite extends AnyFunSuite {
     assert( ! EngageAdvance.forcesAttackWindow(tilesBeyondRange = 2.6, totalHealth = 180))
   }
 
+  test("the duel owns contact inside our reach plus two (AdvanceGate/ForceAttack flap)") {
+    // Owner order: AdvanceGate marched while ForceAttack attacked the
+    // same foe every other frame, donating the firing solution both
+    // ways. With any live visible warrior inside our reach plus two
+    // tiles the duel (Volley, Kite, Close) owns the frame - the march
+    // and the forced attack both stand down instead of overwriting it.
+    assert(EngageAdvance.contactDuelTiles == 2.0)
+    assert(EngageAdvance.duelOwnsContact(foeInRangePlus2 = true))
+    assert( ! EngageAdvance.duelOwnsContact(foeInRangePlus2 = false))
+  }
+
   test("a wounded hull never force-attacks into blades (1DragWounded_v_1Zeal f11)") {
     // f11 forced close-in walked a ~26hp dragoon at the zealot and it
     // died by ~f100 without a shot - below the trade bar a hull kites
