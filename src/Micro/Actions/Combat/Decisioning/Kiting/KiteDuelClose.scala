@@ -40,7 +40,7 @@ object KiteDuelClose {
 
     if ( ! shouldKite(f, dragoon, zealot, pressExempt, zergRules, pvpRules)) return Some(StandDown)
     // Bleeding hulls never hold-to-shoot into blades.
-    if (dragoon.holdsShot(f.totalHealth, f.nearestMeleeTiles) && dragoon.plantsFromEdge(f.totalHealth, f.nearestMeleeTiles, dragoon.holdsTheEdge(f.nearestMeleeTiles, f.edgeTiles)) && holdingShot(f, dragoon)) return Some(HoldShot)
+    if (dragoon.holdsShot(f.totalHealth, f.nearestMeleeTiles) && dragoon.plantsFromEdge(f.totalHealth, f.nearestMeleeTiles, dragoon.holdsTheEdge(f.nearestMeleeTiles, f.edgeTiles)) && holdingShot(f)) return Some(HoldShot)
     // Masonry never chases: a building anchor holds instead of yielding.
     if (KiteEngine.holdAgainstBuildings(f.anchorIsBuilding)) return Some(StandDown)
 
@@ -88,10 +88,10 @@ object KiteDuelClose {
       attackingMelee = f.attackingMelee)
   }
 
-  private def holdingShot(f: KiteSituation, dragoon: DragoonDuel): Boolean = {
+  private def holdingShot(f: KiteSituation): Boolean = {
     if ( ! f.hasDesignatedChaser) return false
 
-    if (f.isVultureChaser) vsVultureHold(f) else vsChaserHold(f, dragoon)
+    if (f.isVultureChaser) vsVultureHold(f) else vsChaserHold(f)
   }
 
   private def vsVultureHold(f: KiteSituation): Boolean = {
@@ -105,7 +105,7 @@ object KiteDuelClose {
       f.chaserTopSpeedPxPerFrame)
   }
 
-  private def vsChaserHold(f: KiteSituation, dragoon: DragoonDuel): Boolean = {
+  private def vsChaserHold(f: KiteSituation): Boolean = {
     HoldToShoot.shouldStand(
       f.chaserGapPx,
       HoldToShoot.effectiveRange(f.chaserRangePx, f.chaserClosingPxPerFrame, windupFrames = 0, f.brakingGlidePx) +

@@ -17,6 +17,9 @@ import org.scalatest.funsuite.AnyFunSuite
  */
 class FleeMineralsSuite extends AnyFunSuite with StarEngineSuite {
 
+  override def tags: Map[String, Set[String]] =
+    super.tags.map { case (n, s) => n -> (s + StarEngineTags.Dragoon.name + StarEngineTags.DT.name) }
+
   private val mineralField: Seq[(Double, Double)] =
     for {
       tx <- 20 to 29

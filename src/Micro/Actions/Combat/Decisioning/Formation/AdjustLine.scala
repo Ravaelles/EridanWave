@@ -94,14 +94,6 @@ object AdjustLine {
   def standsWinning(myHp: Double, foeHp: Double, myDps: Double, foeDps: Double): Boolean =
     Micro.Targeting.TradeSense.worthDuel(myHp, foeHp, myDps, foeDps, ourEngaged = 1, margin = winMargin)
 
-  /**
-   * Ahead of the line past tolerance (pure tiles for the suite): the
-   * hull must yield. Exactly at tolerance (or behind) it holds - no
-   * flap on the boundary.
-   */
-  def shouldYield(ownTiles: Double, avgTiles: Double, toleranceTiles: Double = AdjustLine.toleranceTiles): Boolean =
-    avgTiles - ownTiles > toleranceTiles
-
   /** Outnumbered-line hold (owner order): a pack forty percent stronger
     * holds instead of dressing the vanguard back - an Attack/AdjustLine
     * flap every other frame trades a won line for footwork. Only sturdy

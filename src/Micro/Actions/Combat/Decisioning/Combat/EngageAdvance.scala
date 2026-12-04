@@ -78,10 +78,9 @@ object EngageAdvance {
    * last tiles deliberately starts the firing solution, while a march
    * move to a slot or terminus only sidesteps it. Any victim the gun
    * can reach inside two and a half tiles earns the attack order, not
-   * the march. Only hulls healthy
-   * enough to trade contact (the kite-ban bar - a wounded hull walking
-   * into blades donates instead of fighting, 1DragWounded f11 closein
-   * dead by f100 without a shot). */
+   * the march. Only hulls healthy enough to trade contact (the
+   * kite-ban bar - a wounded hull walking into blades donates instead
+   * of fighting, 1DragWounded f11 closein dead by f100 without a shot). */
   var forcedAttackTiles: Double = 2.5
 
   def forcesAttackWindow(tilesBeyondRange: Double, totalHealth: Int): Boolean =

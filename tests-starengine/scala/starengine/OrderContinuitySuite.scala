@@ -18,6 +18,9 @@ import org.scalatest.funsuite.AnyFunSuite
  */
 class OrderContinuitySuite extends AnyFunSuite with StarEngineSuite {
 
+  override def tags: Map[String, Set[String]] =
+    super.tags.map { case (n, s) => n -> (s + StarEngineTags.Dragoon.name + StarEngineTags.March.name + StarEngineTags.PvP.name) }
+
   private val bonusPx: Double = 4.0 * 32.0
   private val epsilonPx: Double = 0.05 * 32.0
 

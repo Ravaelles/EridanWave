@@ -12,9 +12,6 @@ class ApproachEnemyFormationSuite extends AnyFunSuite {
 
   test("the dress holds past its edge and the line steps together") {
     assert(ApproachEnemyFormation.releaseMarginTiles == 1.5)
-    assert(ApproachEnemyFormation.advanceEveryFrames == 20)
-    assert(ApproachEnemyFormation.advanceWindowFrames == 8)
-    assert(ApproachEnemyFormation.advanceStepTiles == 0.85)
   }
 
   test("the pack brawls together: one fighting blade releases the dress") {
@@ -31,25 +28,6 @@ class ApproachEnemyFormationSuite extends AnyFunSuite {
     assert(ApproachEnemyFormation.packClear(fired = false, engagedUpon = false, hasHittable = false, hasThreatInRange = false, nearestFoeTiles = 3.51))
     assert( ! ApproachEnemyFormation.packClear(fired = false, engagedUpon = false, hasHittable = false, hasThreatInRange = false, nearestFoeTiles = 3.5))
     assert( ! ApproachEnemyFormation.packClear(fired = true, engagedUpon = false, hasHittable = false, hasThreatInRange = false, nearestFoeTiles = 99.0))
-  }
-
-  test("a stalled dresser nudges forward instead of holding forever") {
-    assert(ApproachEnemyFormation.stallFrames == 4)
-    assert(ApproachEnemyFormation.stallStepTiles == 1.5)
-  }
-
-  test("a fresh or winning hull never parks on hold") {
-    // Owner order: shields barely scratched or combat eval at least
-    // +3% breaks a stale formation hold - but only once the hull
-    // actually stood still, never every frame.
-    assert(ApproachEnemyFormation.staleHoldShieldWound == 4)
-    assert(ApproachEnemyFormation.staleHoldConfidence11 == 0.3)
-    assert(ApproachEnemyFormation.staleHoldFrames == 2)
-    assert(ApproachEnemyFormation.breaksStaleHold(shieldWound = 4, confidence11 = -1.0, stillFrames = 2))
-    assert(ApproachEnemyFormation.breaksStaleHold(shieldWound = 99, confidence11 = 0.3, stillFrames = 2))
-    assert(ApproachEnemyFormation.breaksStaleHold(shieldWound = 0, confidence11 = 1.0, stillFrames = 99))
-    assert( ! ApproachEnemyFormation.breaksStaleHold(shieldWound = 5, confidence11 = 0.29, stillFrames = 99))
-    assert( ! ApproachEnemyFormation.breaksStaleHold(shieldWound = 4, confidence11 = 1.0, stillFrames = 1))
   }
 
   test("screened guns walk with the line but never enter contact first") {

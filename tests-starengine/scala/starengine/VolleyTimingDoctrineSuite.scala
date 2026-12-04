@@ -122,4 +122,15 @@ class VolleyTimingDoctrineSuite extends AnyFunSuite with StarEngineSuite {
     report("slowling", asap, delay)
     assert(delay.hitsTaken < asap.hitsTaken, "holding for the close volley donated more hits than rushing it")
   }
+
+  test("the hold radius sweeps hits against a slow lot") {
+    // Owner order (tune the arm): the floor is the whole doctrine, so
+    // pin its curve before production grows a matching knob - bigger
+    // floors must not buy hits, and the knee sets the shipped value.
+    for (floor <- Seq(0.0, 1.0, 1.5, 2.0, 2.5)) {
+      val outcome = duel(_ => new DuelPilot(floorTiles = floor), slowlot, _ => new FullChase(w => w.ours))
+      println(s"DIAG sweep floor=$floor hits=${outcome.hitsTaken.toInt} dealt=${outcome.dealt.toInt} ticks=${outcome.ticks} minGap=${outcome.minGapPx.toInt}")
+      assert(outcome.dealt == 160, s"floor $floor sacrificed the kill")
+    }
+  }
 }

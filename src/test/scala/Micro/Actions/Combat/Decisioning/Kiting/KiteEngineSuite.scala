@@ -671,6 +671,7 @@ class KiteEngineSuite extends AnyFunSuite {
     val westFoe = Pixel(-20 * 32, 0)
     assert(KiteEngine.escapesFrom(Pixel(0, 0), open) == KiteEngine.scanDirs)
     assert(KiteEngine.onwardEscape(Pixel(0, 0), westFoe, open))
+    assert(KiteEngine.escapesFrom(Pixel(0, 0), open, away = Some((0.0, 0.0))) == KiteEngine.scanDirs)
     // U-pocket open only south: the single way out points back at the
     // chaser, so nothing leads onward.
     val pocket: Tile => Boolean = t => t.x == 0 && t.y <= 0

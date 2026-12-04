@@ -42,7 +42,7 @@ import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold, CombatDistanc
  * Engage pipelines (one explicit place, first claim wins): the duel
  * dispatch and its engage gate share this registry. Reorder by moving a
  * line, disable by commenting one out; bands say which arbitration each
- * stage fights in. Pinned by EngageDispatchOrderSuite. Every expression
+ * stage fights in. Pinned by EngageStageGatesSuite and DuelStageGatesSuite. Every expression
  * below is the old ladder line verbatim - the lists change the shape,
  * never the behavior.
  */

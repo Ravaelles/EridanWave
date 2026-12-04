@@ -44,57 +44,9 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
     if (terranSieged) 15.0 else 12.0
 
   /**
-   * Metronome advance, in tiles, inside a move window each cycle: the
-   * held line steps together toward the nearest known enemy instead of
-   * freezing in place - a dressed line that never advances parks the
-   * map. Every warrior steps, ranged included: outranged frames belong
-   * to the formation, and with no hittable target and no contact there
-   * is no volley to donate - standing still only trades the map for
-   * nothing. The window re-issues the step until the hull actually
-   * moves (a single step frame after holds never executes - the
-   * order-change skips movement), so the line walks instead of
-   * twitching. The duel takes over the moment anything is hittable or
-   * in contact, so the steps never walk a gun into blades.
-   */
-  val advanceEveryFrames: Int = 20
-  val advanceWindowFrames: Int = 8
-  val advanceStepTiles: Double = 0.85
-
-  /**
-   * Stall nudge, in tiles: a dressed hull that has not changed position
-   * in this many frames steps forward instead of holding forever. The
-   * back line's window steps die in the order-change skip, so without
-   * the nudge the far hulls pose while the near ones walk. Self-limiting
-   * (a stepped hull moves, so the nudge sleeps until the next stall) -
-   * no latch, no flap band.
-   */
-  val stallFrames: Int = 4
-  val stallStepTiles: Double = 1.5
-
-  /** Stale-hold break (owner order): shields this fresh never park. */
-  val staleHoldShieldWound: Int = 4
-
-  /** Stale-hold break (owner order): combat eval at least this far ahead never parks. */
-  val staleHoldConfidence11: Double = 0.3
-
-  /** Stale-hold break, in frames: only a hold this still gets broken, never every frame. */
-  val staleHoldFrames: Int = 2
-
-  /**
-   * Stale-hold break (pure flags for the suite): a hull with barely
-   * scratched shields or a winning eval breaks a stale formation
-   * hold and keeps marching - a fresh/winning line never poses.
-   */
-  def breaksStaleHold(shieldWound: Int, confidence11: Double, stillFrames: Int): Boolean =
-    (shieldWound <= staleHoldShieldWound || confidence11 >= staleHoldConfidence11) && stillFrames >= staleHoldFrames
-
-  /**
-   * Nearest tracked enemy warrior (game seam for the steps below):
-   * seen or remembered - the line aligns the moment the enemy is
-   * tracked, never only once it walks into sight. The squad's own
-   * geometry (median/min/rear gaps) already draws on the same tracked
-   * positions; the fallback leg finally reads them too. Sight-gated
-   * readers (the dress metronome, the dress latch) keep their own
+   * Nearest tracked enemy warrior (game seam for the steps below): a tracked
+   * foe is enough - the line aligns the moment the enemy is tracked, never
+   * only once it walks into sight. Sight-gated readers keep their own
    * visible-only seam below - dressing forward stays a sighted act,
    * falling back to the pack never was one.
    */

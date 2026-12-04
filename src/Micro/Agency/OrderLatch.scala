@@ -8,8 +8,9 @@ package Micro.Agency
  * past five frames (a standing hull never re-holds itself into a
  * stall); attacks re-issue only at a true geometric firing solution
  * with the gun ready, never at grid ghosts on the edge. Pure numbers
- * for the suite; CommanderCore reads it at the single door, so no two
- * legs can ever flap the frame again whatever their gates say.
+ * for the suite; staged for the leg-level latch (no readers yet),
+ * so no two legs can ever flap the frame again once it wires the
+ * door, whatever their gates say.
  */
 object OrderLatch {
 

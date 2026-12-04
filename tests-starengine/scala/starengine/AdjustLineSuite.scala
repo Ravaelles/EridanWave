@@ -30,7 +30,10 @@ class AdjustLineSuite extends AnyFunSuite with StarEngineSuite {
       val avg = gaps.values.sum / gaps.size
       val own = gaps.getOrElse(me, avg)
       if ( ! AdjustLine.inAnchorReach(own)) return Hold
-      if ( ! AdjustLine.shouldYield(own, avg)) return Hold
+      // Yield gate (was AdjustLine.shouldYield, deleted with the production
+      // kernel as dead code): ahead past tolerance yields, the rest holds.
+      // Tolerance still reads the shipped knob, so the pilot tracks it.
+      if ( ! (avg - own > AdjustLine.toleranceTiles)) return Hold
       val foe = foes.minBy(me.dist)
       val step = AdjustLine.fallbackTiles(own, avg) * tiles
       val dx = me.x - foe.x

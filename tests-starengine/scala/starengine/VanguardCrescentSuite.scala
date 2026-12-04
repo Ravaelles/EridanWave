@@ -15,6 +15,9 @@ import org.scalatest.funsuite.AnyFunSuite
  */
 class VanguardCrescentSuite extends AnyFunSuite with StarEngineSuite {
 
+  override def tags: Map[String, Set[String]] =
+    super.tags.map { case (n, s) => n -> (s + StarEngineTags.Dragoon.name + StarEngineTags.Formation.name + StarEngineTags.PvP.name) }
+
   private class CrescentPilot extends Pilot {
     var backs = 0
     var advances = 0

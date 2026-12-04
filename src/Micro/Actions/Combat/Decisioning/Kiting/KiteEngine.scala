@@ -456,9 +456,11 @@ object KiteEngine {
     rays: Int = scanDirs,
     horizonTiles: Double = escapeStrideTiles,
     away: Option[(Double, Double)] = None): Int = {
-    val cone = away.map { case (ax, ay) =>
+    val cone = away.flatMap { case (ax, ay) =>
       val ad = math.hypot(ax, ay)
-      (ax / ad, ay / ad)
+      // No direction to narrow to: a zero vector counts every ray instead
+      // of dividing by zero into NaN silence.
+      if (ad <= 0.0) None else Some((ax / ad, ay / ad))
     }
     (0 until rays).count(i => {
       val a = i * 2 * math.Pi / rays
