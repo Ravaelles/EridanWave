@@ -74,8 +74,12 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
     // Blades need no formation to yield (KiteEngine.requiresFormation):
     // melee never holds dress slots, so the gate would only strand blades
     // on formation-less maps. Ranged hulls keep it - their kite is a
-    // dress-line maneuver.
-    if (KiteEngine.requiresFormation(unit.unitClass.melee) && unit.formationEngage.isEmpty) return false
+    // dress-line maneuver. Lone hulls kite free (owner order, Drag_v_Zeal
+    // endgame): with no living warrior mates there is no line to dress,
+    // so requiring its engagement strands the last dragoon standing
+    // instead of kiting, and AdvanceGate holds it in place.
+    val hasMates = unit.squad.exists(_.units.exists(o => o.id != unit.id && o.alive && o.unitClass.isWarrior))
+    if (KiteEngine.requiresFormation(unit.unitClass.melee) && unit.formationEngage.isEmpty && hasMates) return false
 
     true
   }
