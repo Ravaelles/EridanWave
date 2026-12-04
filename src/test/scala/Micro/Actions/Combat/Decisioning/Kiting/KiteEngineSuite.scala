@@ -723,10 +723,6 @@ class KiteEngineSuite extends AnyFunSuite {
     // IS the check. A wall anywhere on the ray turns the cruise subtly
     // instead of pressing in.
     assert(KiteEngine.escapeStrideTiles == 12.0)
-    // Escape fallback ladder (owner order, Drag_v_Zeal mill): when no
-    // stride fits, shorten it instead of standing - six tiles, then
-    // three, best first, any real step beats a frozen hull.
-    assert(KiteEngine.escapeFallbackTiles == Seq(6.0, 3.0))
     val from = Pixel(0, 0)
     val to = Pixel(12 * 32, 0)
     val clear: Tile => Boolean = _ => true

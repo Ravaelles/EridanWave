@@ -156,7 +156,7 @@ object AsDragoon extends Micro.Actions.BehaviorContract {
     // One resource net per frame (stride plus the widest ring),
     // shared by the cruise and the held course below.
     val (mineralsNear, geysersNear) = Place.resourceNet(unit, tiles = Place.resourceNetTiles)
-    val committed = Place.committed(unit, dragoon, hasMeleeNearby, fleeFirst, nearDeadFar, gunsNear, leashedAway, escapeStridePx, mineralsNear, geysersNear)
+    val committed = Place.committed(unit, dragoon, profile, hasMeleeNearby, fleeFirst, nearDeadFar, gunsNear, leashedAway, escapeStridePx, mineralsNear, geysersNear)
     // Steady the course: re-deriving the heading every frame from a
     // jittering chaser turns forever instead of cruising, so a held
     // heading stands until it lapses or the duel turns past the cone.

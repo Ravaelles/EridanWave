@@ -608,15 +608,6 @@ object KiteEngine {
   val escapeStrideTiles: Double = 12.0
 
   /**
-   * Escape fallback strides, in tiles (owner order, Drag_v_Zeal mill):
-   * when no full-stride spot fits, shorten instead of standing - six
-   * tiles, then three, best first. A short real step beats a frozen
-   * hull; the nearer-step veto below still refuses steps toward the
-   * foe, so shorter never means closer.
-   */
-  val escapeFallbackTiles: Seq[Double] = Seq(6.0, 3.0)
-
-  /**
    * Straight ray check (pure geometry over a walkability read): every
    * whole tile 1..tiles from the hull along the ray stays walkable.
    * The horizon IS the check - a wall anywhere on it turns the cruise
