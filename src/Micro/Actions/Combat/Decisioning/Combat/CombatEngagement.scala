@@ -12,7 +12,8 @@ import Micro.Actions.Combat.Decisioning.Formation.{FormationHold, Overwhelmingly
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
 import Micro.Actions.Combat.Decisioning.Pack.PreyDrive
 import Micro.Actions.Combat.Decisioning.Combat.Dress.{ApproachEnemyFormation, ClusterRejoinBehavior, ZealotLeashBehavior}
-import Micro.Actions.Combat.Decisioning.Combat.Kite.{KiteAwayBehavior, TankHoldBehavior, TankHugBehavior}
+import Micro.Actions.Combat.Decisioning.Combat.Kite.{TankHoldBehavior, TankHugBehavior}
+import Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway.KiteAwayBehavior
 import Micro.Actions.Combat.Decisioning.Combat.Close.{CoolingSlideBehavior, IdleEngageBehavior, PushBehavior, ScavengeBehavior, SuicideEngageBehavior}
 import Micro.Actions.Combat.Decisioning.Combat.Retreat.PotshotBehavior
 import Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior
