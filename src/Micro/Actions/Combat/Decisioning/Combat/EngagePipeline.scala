@@ -440,8 +440,13 @@ private[Decisioning] object EngagePipeline {
       // retreating hulls and victimless frames keep the old legs below.
       // Reads the shared vintage on Combat: the march gate above holds
       // for exactly the volleys this gate spends, never for grid blips.
-      if (VolleyHold.shouldVolley(retreating = combat.shouldRetreat, unit.cooldownLeft, combat.designatedInRange) &&
-        ! EngagePipeline.oneTouchVeto(unit, combat.target)) {
+      // Permission runs through the single gate (rule 11): vetoed
+      // volleys (one-touch, scratched-vs-slowlot) never reach the order.
+      if (VolleyHold.isAllowedToVolley(
+        retreating = combat.shouldRetreat,
+        cooldownLeft = unit.cooldownLeft,
+        designatedInRange = combat.designatedInRange,
+        oneTouchVeto = EngagePipeline.oneTouchVeto(unit, combat.target))) {
         if (AttackIfReadyBehavior.run(unit, combat)) {
           return UnitControl.Claimed
         }

@@ -73,16 +73,12 @@ object FightSnapshot {
           HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding))),
       crucialVictimArmed = false,
       retreatOrdered = readRetreat(unit),
-      loadedShot = VolleyHold.shouldVolley(
+      loadedShot = VolleyHold.isAllowedToVolley(
         retreating = combat.shouldRetreat,
-        unit.cooldownLeft,
-        designatedInRange) &&
-        // One-touch no-attack (owner order, watched game): below 18
-        // total HP a zealot volley kills - a one-touch hull never takes
-        // the Shoot phase with blades inside 2.6 tiles, the Kite phase
-        // below (one-touch bar) owns the frame instead.
-        ! KiteEngine.kitesOneTouch(
-          scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, sight.nearestMeleeTiles),
+        cooldownLeft = unit.cooldownLeft,
+        designatedInRange = designatedInRange,
+        oneTouchVeto = KiteEngine.kitesOneTouch(
+          scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, sight.nearestMeleeTiles)),
       kiteWanted = KiteDecision.decide(
         dragoon,
         KiteProfiles.asZealot(profile),

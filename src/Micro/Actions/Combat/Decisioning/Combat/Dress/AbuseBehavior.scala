@@ -32,12 +32,13 @@ object AbuseBehavior extends Micro.Actions.BehaviorContract {
     // the same volley-first the dead slide terminal used to own. One-touch
     // hulls never plant (shared veto with the duel snapshot and the
     // volley stage): a dying hull kites instead of donating the trade.
-    if (VolleyHold.shouldVolley(
+    // Permission runs through the single gate (rule 11).
+    if (VolleyHold.isAllowedToVolley(
       retreating = combat.shouldRetreat,
       cooldownLeft = unit.cooldownLeft,
-      hasHittable = unit.matchups.targetsInRange.nonEmpty) &&
-      combat.target.exists(t => VolleyHold.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t))) &&
-      ! EngagePipeline.oneTouchVeto(unit, combat.target)) {
+      designatedInRange = unit.matchups.targetsInRange.nonEmpty &&
+        combat.target.exists(t => VolleyHold.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t))),
+      oneTouchVeto = EngagePipeline.oneTouchVeto(unit, combat.target))) {
       if (AttackIfReadyBehavior.run(unit, combat)) return true
 
       Commander.hold(unit)

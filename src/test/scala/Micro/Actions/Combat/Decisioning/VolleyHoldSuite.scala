@@ -41,4 +41,20 @@ class VolleyHoldSuite extends AnyFunSuite {
     assert( ! VolleyHold.nextLateVolleyHold(held = true, gapTiles = 5.0, slowBlade = false))
     assert( ! VolleyHold.nextLateVolleyHold(held = true, gapTiles = 1.0, slowBlade = false))
   }
+
+  test("a loaded hittable volley is allowed when no veto owns it") {
+    assert(VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = 0, designatedInRange = true, oneTouchVeto = false))
+  }
+
+  test("either veto alone forbids the volley") {
+    // Owner order (rule 11): one-touch forbids the loaded designated
+    // volley whatever the other flags say. Retreating and cooling keep
+    // today's gates below. (A scratched-vs-slowlot veto was A/B-tested
+    // here and reverted: withholding loaded volleys stretched kills
+    // +~270f at flat hits - the record lives in the queue, not the tree.)
+    assert( ! VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = 0, designatedInRange = true, oneTouchVeto = true))
+    assert( ! VolleyHold.isAllowedToVolley(retreating = true, cooldownLeft = 0, designatedInRange = true, oneTouchVeto = false))
+    assert( ! VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = 5, designatedInRange = true, oneTouchVeto = false))
+    assert( ! VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = 0, designatedInRange = false, oneTouchVeto = false))
+  }
 }

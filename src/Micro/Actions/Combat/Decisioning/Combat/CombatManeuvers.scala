@@ -138,13 +138,20 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
       // the gun cools. Air dancers keep their dance (motion is their
       // survival); everyone else stands and shoots. Bleeding hulls never
       // start that volley with blades on top (owner order, 1DragWounded):
-      // they kite first and shoot from safety instead. One verdict, shared.
+      // they kite first and shoot from safety instead. Permission runs
+      // through the single gate (rule 11).
+      // Vetoed volleys never reach the hold; the one-touch veto stays
+      // where it was (the holdsShot bar below already owns dying hulls).
       val nearestMeleeTiles = Maff.minBy(unit.matchups.threats.view.filter(t => t.likelyStillThere && t.unitClass.melee))(
         unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
       val profile = KiteProfiles.forUnit(unit)
       val dragoon = KiteProfiles.asDragoon(profile)
       val atEdge = combat.target.exists(t => profile.holdsTheEdge( unit.pixelDistanceEdge(t) * Maff.inv32, unit.pixelRangeAgainst(t) * Maff.inv32))
-      if (VolleyHold.shouldVolley(retreating = false, unit.cooldownLeft, unit.matchups.targetsInRange.nonEmpty) && dragoon.holdsShot( unit.totalHealth, nearestMeleeTiles) && dragoon.plantsFromEdge( unit.totalHealth, nearestMeleeTiles, atEdge) && ! dogfightingAir) {
+      if (VolleyHold.isAllowedToVolley(
+        retreating = false,
+        cooldownLeft = unit.cooldownLeft,
+        designatedInRange = unit.matchups.targetsInRange.nonEmpty,
+        oneTouchVeto = false) && dragoon.holdsShot( unit.totalHealth, nearestMeleeTiles) && dragoon.plantsFromEdge( unit.totalHealth, nearestMeleeTiles, atEdge) && ! dogfightingAir) {
         unit.agent.act("StandAndFire")
         Commander.hold(unit)
       }

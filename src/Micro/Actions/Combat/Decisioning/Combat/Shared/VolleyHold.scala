@@ -26,6 +26,22 @@ object VolleyHold {
     ! retreating && cooldownLeft <= 0 && hasHittable
 
   /**
+   * The single volley-permission gate (owner order, rule 11): a loaded,
+   * designated volley fires unless a veto owns the frame - one-touch
+   * (a dying hull never trades). Every leg that can produce a shot -
+   * the Volley stage, the loaded shot, the winners in Abuse, the march
+   * volley, the charge - reads this and nothing else for permission;
+   * each keeps its own vintage (designated grids, victim picks) and its
+   * own feet. Pure flags for the suite.
+   */
+  def isAllowedToVolley(
+    retreating: Boolean,
+    cooldownLeft: Int,
+    designatedInRange: Boolean,
+    oneTouchVeto: Boolean): Boolean =
+    shouldVolley(retreating, cooldownLeft, designatedInRange) && ! oneTouchVeto
+
+  /**
    * Geometric epsilon, in tiles: a target exactly at max range reads
    * hittable to the matchup grids while the gun cannot truly speak -
    * holding that volley parks the hull in silence. Inside the epsilon
