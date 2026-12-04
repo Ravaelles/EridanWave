@@ -30,6 +30,11 @@ final class Latch {
 
   def reset(): Unit = held.clear()
 
+  /** Read-only peek (no vote): what the latch holds for this key now,
+    * without moving it - shared readers that must not own the frame. */
+  def peek(key: Int, initial: Boolean = false): Boolean =
+    held.getOrElse(key, initial)
+
   Latches.register(this)
 }
 

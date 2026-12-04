@@ -40,4 +40,53 @@ object VolleyHold {
    */
   def geometricallyInRange(distPixels: Double, rangePixels: Double): Boolean =
     distPixels <= rangePixels - rangeEpsilonTiles * 32.0
+
+  /** Late-volley engage, in tiles (owner order, 1Drag_v_1Zeal volley
+    * timing): a slow blade (no legs, no metabolic) past this gap turns
+    * the wait on - rushing the volley lets it close during our cooldown
+    * and swing for free. SPEC ONLY, not wired (rule 11): the 1v1 A/B
+    * showed wait-plus-kite outruns its own release (first Volley-act
+    * attack f187-240 vs f26-41, kills +~100f at flat hits) - the wait
+    * needs still feet, never a rewire of these three readers. The band
+    * stays latched (rule 10): engage past 2.0, release inside 1.5, hold
+    * the side between so no future reader flaps on the edge.
+    */
+  var lateVolleyEngageTiles: Double = 2.0
+
+  /** Late-volley release, in tiles: the wait ends once the slow blade
+    * closes inside this - the volley lands point-blank instead of at
+    * max reach. Fast blades never engage the wait at all.
+    */
+  var lateVolleyReleaseTiles: Double = 1.5
+
+  /**
+   * Late-volley next side (pure flags for the suite): slow blades past
+   * the engage hold the volley, slow blades inside the release spend
+   * it, the band between keeps its side, fast blades always spend.
+   */
+  def nextLateVolleyHold(held: Boolean, gapTiles: Double, slowBlade: Boolean): Boolean =
+    if ( ! slowBlade) false
+    else if (gapTiles > lateVolleyEngageTiles) true
+    else if (gapTiles < lateVolleyReleaseTiles) false
+    else held
+
+  private val lateVolley = new Utilities.Latch
+
+  /**
+   * Late-volley hold (unit-keyed latch, one writer per frame vintage):
+   * the nearest blade dictates - a fast one mixed in bills the volley
+   * now, never later. KiteSituation.read owns the single update per
+   * frame; the kite verdict, the Volley stage and the forced window
+   * only read the held side, so no two legs can disagree about a slow
+   * volley again.
+   */
+  def updateLateVolley(key: Int, gapTiles: Double, slowBlade: Boolean): Boolean =
+    lateVolley(
+      key,
+      fires = slowBlade && gapTiles > lateVolleyEngageTiles,
+      releases = ! slowBlade || gapTiles < lateVolleyReleaseTiles)
+
+  /** Held late volley (read-only peek): spend or wait this frame. */
+  def holdsLateVolley(key: Int): Boolean =
+    lateVolley.peek(key)
 }

@@ -27,6 +27,14 @@ class LatchSuite extends AnyFunSuite {
     assert( ! latch(2, fires = false, releases = false))
   }
 
+  test("peeks the held side without voting") {
+    val latch = new Latch
+    assert( ! latch.peek(1))
+    latch(1, fires = true, releases = false)
+    assert(latch.peek(1))
+    assert( ! latch.peek(2))
+  }
+
   test("a game restart clears every registered latch, so ids never inherit") {
     val latch = new Latch
     assert(latch(42, fires = true, releases = false))
