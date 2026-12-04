@@ -56,4 +56,23 @@ class OrderShadowSuite extends AnyFunSuite {
     OrderShadow.reset()
     assert(OrderShadow.summary().contains("no duels"))
   }
+
+  test("state shadow tallies predicted state against claimed state") {
+    OrderShadow.reset()
+    OrderShadow.tallyState("Fighting", "Fighting")
+    OrderShadow.tallyState("Kiting", "Closing")
+    OrderShadow.tallyState("Kiting", "Closing")
+    val report = OrderShadow.stateSummary()
+    assert(report.contains("33%"))
+    assert(report.contains("Kiting>Closing 2"))
+  }
+
+  test("state shadow ignores slept frames and gaps") {
+    OrderShadow.reset()
+    OrderShadow.tallyState("Fighting", "Fighting", ready = false)
+    OrderShadow.tallyState("Advancing", "Advancing")
+    val report = OrderShadow.stateSummary()
+    assert(report.contains("100%"))
+    assert( ! report.contains(">"))
+  }
 }

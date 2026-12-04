@@ -17,10 +17,14 @@ object OrderShadow extends PerGame {
 
   private val pairs = new mutable.HashMap[String, Int]().withDefaultValue(0)
   private var frames = 0
+  private val statePairs = new mutable.HashMap[String, Int]().withDefaultValue(0)
+  private var stateFrames = 0
 
   override def reset(): Unit = {
     pairs.clear()
     frames = 0
+    statePairs.clear()
+    stateFrames = 0
   }
 
   /** One duel frame: the kernel's order and the dispatch's order.
@@ -39,6 +43,37 @@ object OrderShadow extends PerGame {
   def agreeRate: Int =
     if (frames == 0) 100
     else pairs.toSeq.filter { case (pair, _) => val sides = pair.split(">", -1); sides(0) == sides(1) }.map(_._2).sum * 100 / frames
+
+  /**
+   * State shadow (owner order, unit-state dispatch): every duel frame
+   * tallies the kernel-predicted unit state against the state owning
+   * the dispatch-claimed phase ("-" for survival and unclaimed).
+   * Agreement is the healthy state - the state specifies, the family
+   * executes. A mismatch pair names the exclusivity the dispatcher
+   * breaks, so the P1 enforcement knows which family to close first.
+   * Slept frames never tally, like the order shadow above.
+   */
+  def tallyState(predictedKey: String, claimedKey: String, ready: Boolean = true): Unit = {
+    if ( ! ready) return
+
+    stateFrames += 1
+    statePairs(predictedKey + ">" + claimedKey) += 1
+  }
+
+  /** State agreement share, in percent. */
+  def stateAgreeRate: Int =
+    if (stateFrames == 0) 100
+    else statePairs.toSeq.filter { case (pair, _) => val sides = pair.split(">", -1); sides(0) == sides(1) }.map(_._2).sum * 100 / stateFrames
+
+  /** State agreement plus the worst offending pairs, or the quiet ledger. */
+  def stateSummary(maxRows: Int = 3): String = {
+    if (stateFrames == 0) return "### State shadow: no duels"
+
+    val splits = statePairs.toSeq.filter { case (pair, _) => val sides = pair.split(">", -1); sides(0) != sides(1) }.sortBy(-_._2).take(maxRows).map { case (pair, count) => s"$pair $count" }.mkString(", ")
+    if (splits.isEmpty) return s"### State shadow: $stateAgreeRate% agree (${stateFrames}f)"
+
+    s"### State shadow: $stateAgreeRate% agree (${stateFrames}f); splits: $splits"
+  }
 
   /** Worst mismatch pairs first, agreement excluded. */
   def topSplits(maxRows: Int = 3): Seq[(String, Int)] =

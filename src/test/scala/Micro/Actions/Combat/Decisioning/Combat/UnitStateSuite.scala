@@ -1,0 +1,97 @@
+package Micro.Actions.Combat.Decisioning.Combat
+
+import org.scalatest.funsuite.AnyFunSuite
+
+/**
+ * UnitState: one state per unit per frame, decided once in a pure
+ * kernel. The state names who owns the frame - the dispatcher only
+ * walks that family's phases. Each row pins the same priority the
+ * phase kernel pins: dodge beats march-owned feet, feet beat crucial
+ * victims, victims beat retreat, retreat beats the volley, the volley
+ * beats the hunt, the hunt beats the kite, the kite beats the dress,
+ * the dress beats the close, the close beats the march.
+ */
+class UnitStateSuite extends AnyFunSuite {
+
+  private val base = FightSnapshot(
+    canAct = true,
+    dodgeNeeded = false,
+    marchOwnsFeet = false,
+    crucialVictimArmed = false,
+    retreatOrdered = false,
+    loadedShot = false,
+    kiteWanted = false,
+    dressHolds = false,
+    closeCalled = false,
+    searchWanted = false)
+
+  test("no orders, no duel: the hull is idle and walks only") {
+    assert(UnitState.stateFor(base.copy(canAct = false)) == UnitState.Idle)
+    assert(UnitState.family(UnitState.Idle) == Set(FightPhase.March))
+  }
+
+  test("dodge and retreat are fleeing, crucial victims are fighting") {
+    assert(UnitState.stateFor(base.copy(dodgeNeeded = true)) == UnitState.Fleeing)
+    assert(UnitState.stateFor(base.copy(retreatOrdered = true)) == UnitState.Fleeing)
+    assert(UnitState.stateFor(base.copy(crucialVictimArmed = true)) == UnitState.Fighting)
+  }
+
+  test("march-owned feet are advancing, never fighting") {
+    assert(UnitState.stateFor(base.copy(marchOwnsFeet = true)) == UnitState.Advancing)
+    assert(UnitState.stateFor(base.copy(marchOwnsFeet = true, loadedShot = true, kiteWanted = true)) == UnitState.Advancing)
+  }
+
+  test("a loaded gun is fighting: crucial victims, shoot plus the duel close, no march, no dress") {
+    assert(UnitState.stateFor(base.copy(loadedShot = true)) == UnitState.Fighting)
+    assert(UnitState.family(UnitState.Fighting) == Set(FightPhase.CrucialShoot, FightPhase.Shoot, FightPhase.Close))
+  }
+
+  test("a pressed cooling hull is kiting, and kite walks alone") {
+    assert(UnitState.stateFor(base.copy(kiteWanted = true)) == UnitState.Kiting)
+    assert(UnitState.stateFor(base.copy(kiteWanted = true, dressHolds = true, closeCalled = true)) == UnitState.Kiting)
+    assert(UnitState.family(UnitState.Kiting) == Set(FightPhase.Kite))
+  }
+
+  test("ghosts and broken lines are closing: hunt plus close, never march") {
+    assert(UnitState.stateFor(base.copy(searchWanted = true)) == UnitState.Closing)
+    assert(UnitState.stateFor(base.copy(closeCalled = true)) == UnitState.Closing)
+    assert(UnitState.family(UnitState.Closing) == Set(FightPhase.Search, FightPhase.Close))
+  }
+
+  test("a dressed line and the open field are advancing") {
+    assert(UnitState.stateFor(base.copy(dressHolds = true)) == UnitState.Advancing)
+    assert(UnitState.stateFor(base) == UnitState.Advancing)
+    assert(UnitState.family(UnitState.Advancing) == Set(FightPhase.Dress, FightPhase.March))
+  }
+
+  test("fleeing owns survival only: dodge, crucial victims, retreat") {
+    assert(UnitState.family(UnitState.Fleeing) == Set(FightPhase.Dodge, FightPhase.CrucialShoot, FightPhase.Retreat))
+  }
+
+  test("every non-survival phase belongs to exactly one state") {
+    val all = Vector(
+      FightPhase.CrucialShoot, FightPhase.Retreat,
+      FightPhase.Shoot, FightPhase.Search, FightPhase.Kite,
+      FightPhase.Dress, FightPhase.Close, FightPhase.March)
+    assert(all.map(UnitState.stateOfPhase).toSet.size == 5)
+    assert(all.forall(p => UnitState.family(UnitState.stateOfPhase(p)).contains(p)))
+  }
+
+  test("the state agrees with the phase kernel on every row") {
+    val rows = Vector(
+      base.copy(canAct = false),
+      base.copy(dodgeNeeded = true),
+      base.copy(marchOwnsFeet = true),
+      base.copy(crucialVictimArmed = true),
+      base.copy(retreatOrdered = true),
+      base.copy(loadedShot = true),
+      base.copy(searchWanted = true),
+      base.copy(kiteWanted = true),
+      base.copy(dressHolds = true),
+      base.copy(closeCalled = true),
+      base)
+    rows.foreach(s => assert(
+      UnitState.family(UnitState.stateFor(s)).contains(FightPhaseKernel.phaseFor(s)),
+      s"state ${UnitState.stateFor(s)} must walk phase ${FightPhaseKernel.phaseFor(s)}"))
+  }
+}

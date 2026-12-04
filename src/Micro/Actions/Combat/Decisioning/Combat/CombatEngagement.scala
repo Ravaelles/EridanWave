@@ -159,6 +159,14 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
       predictedOrder.map(_.key).getOrElse("-"),
       claimedOrder.map(_.key).getOrElse("-"),
       ready = unit.ready)
+    // State shadow (observability only, zero behavior): the unit state's
+    // family against the state owning the claimed phase - agreement is
+    // the healthy state, a mismatch pair names the exclusivity the P1
+    // enforcement must close. Survival reads as a gap, like above.
+    Debugging.OrderShadow.tallyState(
+      UnitState.stateFor(snapshot).key,
+      phase.filter(_ != FightPhase.Dodge).map(UnitState.stateOfPhase).map(_.key).getOrElse("-"),
+      ready = unit.ready)
     // Advance-split tripwire (observability only): a claimed fighting
     // frame riding exactly one advance - the technique and duel
     // computations disagree where it matters. Survival, verdict, feet
