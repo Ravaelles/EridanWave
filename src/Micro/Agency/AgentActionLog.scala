@@ -1,18 +1,24 @@
 package Micro.Agency
 
 /**
- * Per-unit action history (owner order, in-game forensics): a behavior
- * that owns a single frame is invisible on the HUD, so the label shows
- * the last five instead of the current one. Change-only like lastAction
- * (a hull holding one verdict keeps one entry), capped so a flap reads
- * as an alternation. Fresh per game with the agent; pure flags for the
- * suite, the agent owns the single write per act.
+ * Per-unit action history (owner order, in-game forensics, Atlantis
+ * style): a behavior that owns a single frame is invisible on the HUD,
+ * so the label shows the last eight with their frames (89-Walk,
+ * 90-Volley) instead of the current one. Change-only like lastAction
+ * (a hull holding one verdict keeps one entry, stamped with its first
+ * frame), capped so a flap reads as an alternation. Fresh per game
+ * with the agent; pure flags for the suite, the agent owns the single
+ * write per act.
  */
 object AgentActionLog {
 
-  /** History size (owner order): five recent behaviors over the unit. */
-  val historySize: Int = 5
+  /** History size (owner order, Atlantis UNIT_LOG_SIZE): eight recent behaviors over the unit. */
+  val historySize: Int = 8
 
-  def record(log: Vector[String], action: String, cap: Int = historySize): Vector[String] =
-    if (log.lastOption.contains(action)) log else (log :+ action).takeRight(cap)
+  def record(log: Vector[(Int, String)], frame: Int, action: String, cap: Int = historySize): Vector[(Int, String)] =
+    if (log.lastOption.exists(_._2 == action)) log else (log :+ (frame, action)).takeRight(cap)
+
+  /** HUD label (owner order): frame-prefixed like the Atlantis unit log. */
+  def label(frame: Int, action: String): String =
+    s"$frame-$action"
 }

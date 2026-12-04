@@ -111,7 +111,7 @@ object ShowUnitsFriendly extends DebugView {
       labelY += 7
     }
     if (showClient)       drawNextLabel(unit.friendly.map(_.client.toString).getOrElse(""))
-    if (showAction)       agent.actionLog.takeRight(AgentActionLog.historySize).reverse.foreach(s => drawNextLabel(s))
+    if (showAction)       agent.actionLog.takeRight(AgentActionLog.historySize).reverse.foreach { case (frame, action) => drawNextLabel(AgentActionLog.label(frame, action)) }
     if (showOrder)        drawNextLabel(unit.order.toString)
 
     if (showDistance) {
