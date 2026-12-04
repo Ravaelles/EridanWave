@@ -113,3 +113,8 @@ Ordered most to least important. Each is one rule; keep them short.
     on race inline. A fix for one enemy never touches another's path:
     shared kernels stay shared, enemy logic stays separate, and the
     ladders route instead of branching.
+27. **Survey once, verdict twice.** Multi-map check batches (does it
+    attach? does it pass? smoke after a refactor) run every map once
+    (`--times=1`). Repeating a map (`--times=2` or more) is reserved
+    for A/B verdicts on the tuned map or mechanic - the only place
+    W-L means anything. A single rep never decides keep/revert.

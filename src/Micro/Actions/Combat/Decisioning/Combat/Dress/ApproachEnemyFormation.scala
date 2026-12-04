@@ -167,6 +167,24 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
     nearestMeleeTiles > packContactTiles
   }
 
+  /** Nearest living warrior mate (thin read for the rally below). */
+  private def rallyMate(unit: FriendlyUnitInfo): Option[UnitInfo] =
+    Maff.minBy(unit.squad.map(_.units.filter(u =>
+      u.alive && u.id != unit.id && u.unitClass.isWarrior)).getOrElse(Seq.empty))(
+      unit.pixelDistanceCenter(_))
+
+  /** Safe to rally (thin read for the rally below): no tracked foe
+    * able to attack inside six tiles past its own range. */
+  private def rallySafe(unit: FriendlyUnitInfo): Boolean =
+    unit.matchups.threats.view.filter(_.likelyStillThere).forall(t =>
+      ! AdjustLineVerdict.threatensWithMargin(unit.pixelDistanceEdge(t) * Maff.inv32, t.pixelRangeAgainst(unit) * Maff.inv32))
+
+  /** Rally-eligible (thin read for the gate below): safe and alone
+    * with a latched walk - the march flap parks these hulls standing. */
+  private def rallyEligible(unit: FriendlyUnitInfo): Boolean =
+    rallyMate(unit).exists(mate =>
+      AdjustLineVerdict.rallyLatched(unit.id, rallySafe(unit), unit.pixelDistanceCenter(mate) * Maff.inv32))
+
   /**
    * Rally the pack (owner order): with no foe able to attack inside
    * six tiles past its own range and no friendly combat unit inside
@@ -176,13 +194,8 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
    * Returns true when it moved.
    */
   def rallyPack(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
-    val safe = unit.matchups.threats.view.filter(_.likelyStillThere).forall(t =>
-      ! AdjustLineVerdict.threatensWithMargin(unit.pixelDistanceEdge(t) * Maff.inv32, t.pixelRangeAgainst(unit) * Maff.inv32))
-
-    val mate = Maff.minBy(unit.squad.map(_.units.filter(u =>
-      u.alive && u.id != unit.id && u.unitClass.isWarrior)).getOrElse(Seq.empty))(
-      unit.pixelDistanceCenter(_)).getOrElse(return false)
-    if ( ! AdjustLineVerdict.rallyLatched(unit.id, safe, unit.pixelDistanceCenter(mate) * Maff.inv32)) return false
+    val mate = rallyMate(unit).getOrElse(return false)
+    if ( ! AdjustLineVerdict.rallyLatched(unit.id, rallySafe(unit), unit.pixelDistanceCenter(mate) * Maff.inv32)) return false
 
     unit.agent.decision.set(mate.pixel.walkablePixel)
     combat.maneuvers.move()
@@ -397,6 +410,13 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
     // tiles the kite leash reads - one distance for pack cohesion.
     // Squadless hulls march: without a pack there is nothing to dress.
     if (unit.squad.isEmpty) return false
+    // Safe-and-alone rally owns the frame before any dress gate:
+    // stragglers past the leash mill in the march flap
+    // (AdvanceGate vs FormationPending) standing far from any friend
+    // instead of regrouping - walking to the nearest mate converges
+    // the pack the march never regroups. Retreats and chases above
+    // already own their frames; the latch releases on threat.
+    if (rallyEligible(unit)) return true
     if (farFromPack(unit)) return false
     // The pack fights together (owner order): NObody dresses while a
     // mate fights - one hull dueling while the rest pose is a donation
