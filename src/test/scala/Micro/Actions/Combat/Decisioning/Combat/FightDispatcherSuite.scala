@@ -1,0 +1,49 @@
+package Micro.Actions.Combat.Decisioning.Combat
+
+import org.scalatest.funsuite.AnyFunSuite
+
+/**
+ * State-exclusive walk: the dispatcher runs the pre-gates first, then
+ * only the state's own family in table order - no hint, no fallback
+ * into alien phases. A fighting hull never marches, a kiting hull
+ * never dresses, an advancing hull never duels. The walk-technique
+ * exemption keeps the old Dodge-plus-March gait whatever the state
+ * says: the march gait never duels past its victims.
+ */
+class FightDispatcherSuite extends AnyFunSuite {
+
+  test("fighting walks survival, then shoot and close - no dress, no march") {
+    val walked = FightDispatcher.groupsFor(UnitState.Fighting, walkTechnique = false).map(_._1)
+    assert(walked == Vector(FightPhase.Dodge, FightPhase.CrucialShoot, FightPhase.Retreat, FightPhase.Shoot, FightPhase.Close))
+  }
+
+  test("kiting walks survival, then kite alone") {
+    val walked = FightDispatcher.groupsFor(UnitState.Kiting, walkTechnique = false).map(_._1)
+    assert(walked == Vector(FightPhase.Dodge, FightPhase.CrucialShoot, FightPhase.Retreat, FightPhase.Kite))
+  }
+
+  test("closing walks survival, then search and close") {
+    val walked = FightDispatcher.groupsFor(UnitState.Closing, walkTechnique = false).map(_._1)
+    assert(walked == Vector(FightPhase.Dodge, FightPhase.CrucialShoot, FightPhase.Retreat, FightPhase.Search, FightPhase.Close))
+  }
+
+  test("advancing walks survival, then dress and march - no duel") {
+    val walked = FightDispatcher.groupsFor(UnitState.Advancing, walkTechnique = false).map(_._1)
+    assert(walked == Vector(FightPhase.Dodge, FightPhase.CrucialShoot, FightPhase.Retreat, FightPhase.Dress, FightPhase.March))
+  }
+
+  test("fleeing walks survival only - no duel, no dress, no march") {
+    val walked = FightDispatcher.groupsFor(UnitState.Fleeing, walkTechnique = false).map(_._1)
+    assert(walked == Vector(FightPhase.Dodge, FightPhase.CrucialShoot, FightPhase.Retreat))
+  }
+
+  test("idle walks survival, then march only") {
+    val walked = FightDispatcher.groupsFor(UnitState.Idle, walkTechnique = false).map(_._1)
+    assert(walked == Vector(FightPhase.Dodge, FightPhase.CrucialShoot, FightPhase.Retreat, FightPhase.March))
+  }
+
+  test("the walk gait keeps dodge plus march whatever the state says") {
+    Seq(UnitState.Fighting, UnitState.Kiting, UnitState.Closing, UnitState.Advancing, UnitState.Fleeing).foreach(state =>
+      assert(FightDispatcher.groupsFor(state, walkTechnique = true).map(_._1) == Vector(FightPhase.Dodge, FightPhase.March)))
+  }
+}

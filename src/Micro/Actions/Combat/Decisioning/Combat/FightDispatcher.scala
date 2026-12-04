@@ -5,6 +5,7 @@ import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
 
 import Lifecycle.With
 import Micro.Actions.BehaviorContract
+import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Agency.CommanderCore
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.SquadState
@@ -36,16 +37,30 @@ object FightDispatcher extends BehaviorContract {
   private val preGatePhases: Set[FightPhase] =
     Set(FightPhase.Dodge, FightPhase.CrucialShoot, FightPhase.Retreat)
 
-  def dispatch(unit: FriendlyUnitInfo, combat: Combat, techAdvance: Boolean, duelAdvance: Boolean, orderHint: Option[DuelOrder]): (Boolean, Option[FightPhase]) = {
-    // Order-hinted walk (owner order): pre-gates first whatever the
-    // kernel predicts, then the walk starts where the order points
-    // and falls back downward on decline - the skipped prefix is the
-    // measured blast radius (OrderShadow), today zero claimed frames.
-    // March-owned feet keep the old Dodge-plus-March walk untouched.
-    val start = FightPhaseKernel.hintStart(orderHint)
-    val groups =
-      if (combat.techniqueIs(Techniques.Walk)) FightFlow.order.filter(g => g._1 == FightPhase.Dodge || g._1 == FightPhase.March)
-      else FightFlow.order.takeWhile(g => preGatePhases(g._1)) ++ FightFlow.order.dropWhile(g => g._1 != start)
+  /**
+   * State-exclusive walk (owner order, unit-state dispatch): the
+   * pre-gates first whatever the state says, then only the state's own
+   * family in table order. No hint, no fallback into alien phases - a
+   * fighting hull never marches, a kiting hull never dresses, an
+   * advancing hull never duels. The walk gait keeps the old
+   * Dodge-plus-March walk untouched: the march gait never duels past
+   * its victims, whatever the state says.
+   */
+  def groupsFor(state: UnitState, walkTechnique: Boolean): Vector[(FightPhase, Vector[(BehaviorStage, Boolean)])] =
+    if (walkTechnique) FightFlow.order.filter(g => g._1 == FightPhase.Dodge || g._1 == FightPhase.March)
+    else {
+      val allowed = UnitState.family(state)
+      FightFlow.order.filter(g => preGatePhases(g._1) || allowed(g._1))
+    }
+
+  def dispatch(unit: FriendlyUnitInfo, combat: Combat, techAdvance: Boolean, duelAdvance: Boolean, state: UnitState): (Boolean, Option[FightPhase]) = {
+    // State-exclusive walk (owner order): pre-gates first whatever the
+    // state says, then the walk covers only the state's family and
+    // stops - no fallback into alien phases. A frame no leg of the
+    // family claims is an explicit hold, named below, never a march
+    // past the duel. March-owned feet keep the old Dodge-plus-March
+    // walk untouched.
+    val groups = groupsFor(state, combat.techniqueIs(Techniques.Walk))
     unit.agent.capturingBids = true
     unit.agent.bidReason = None
     var claimed = false
@@ -76,9 +91,14 @@ object FightDispatcher extends BehaviorContract {
     // phases whose gates declined. State vetoes (scattered drill, chaos)
     // and doctrine declines (worth, outlier, holds) read identically in
     // the act chain; here they never do. Change-only.
+    // An unclaimed frame inside the family is an explicit hold (owner
+    // order, unit-state dispatch): the state owned the frame and no leg
+    // fired - the hull keeps its orders instead of falling through to
+    // an alien phase. Named here, change-only like every other probe.
     if ( ! claimed) {
-      val state = unit.squad.map(s => Tactic.Squads.Decisions.SquadState.update(s, Lifecycle.With.frame).toString).getOrElse("Squadless")
-      Debugging.Probe.note("DuelBlank", unit.id, s"state=$state ran=[${ran.map(_.key).mkString(",")}] vetoed=[${vetoed.map(_.key).mkString(",")}] tech=${combat.technique}")
+      Debugging.Probe.note("UnitHold", unit.id, s"state=${state.key}")
+      val squadState = unit.squad.map(s => Tactic.Squads.Decisions.SquadState.update(s, Lifecycle.With.frame).toString).getOrElse("Squadless")
+      Debugging.Probe.note("DuelBlank", unit.id, s"state=$squadState ran=[${ran.map(_.key).mkString(",")}] vetoed=[${vetoed.map(_.key).mkString(",")}] tech=${combat.technique}")
     }
 
     (claimed, phase)

@@ -143,13 +143,15 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
     // instead of the engage-plus-duel loops - the stages keep their
     // exact gates, only the global order is new. Opens and resolves
     // the bid window once.
-    // Order-hinted dispatch (owner order): the kernel predicts, the
-    // table walks from the hint with pre-gates first. The snapshot
-    // doubles as the shadow input below, so prediction and tally read
-    // one vintage.
+    // State-exclusive dispatch (owner order, unit-state dispatch): the
+    // state names who owns the frame, the walk covers only its family -
+    // a fighting hull never marches, a kiting hull never dresses. The
+    // snapshot doubles as the shadow input below, so prediction and
+    // tally read one vintage.
     val snapshot = FightSnapshot.read(unit, combat)
     val predictedOrder = if (snapshot.dodgeNeeded) None else Some(DuelOrder.fromPhase(FightPhaseKernel.phaseFor(snapshot)))
-    val (claimed, phase) = FightDispatcher.dispatch(unit, combat, techAdvance, advance, predictedOrder)
+    val unitState = UnitState.stateFor(snapshot)
+    val (claimed, phase) = FightDispatcher.dispatch(unit, combat, techAdvance, advance, unitState)
     val claimedOrder = phase.filter(_ != FightPhase.Dodge).map(DuelOrder.fromPhase)
     // Order shadow (observability only): the kernel's order against the
     // dispatch's - agreement is the healthy state, a mismatch pair names
@@ -164,7 +166,7 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
     // the healthy state, a mismatch pair names the exclusivity the P1
     // enforcement must close. Survival reads as a gap, like above.
     Debugging.OrderShadow.tallyState(
-      UnitState.stateFor(snapshot).key,
+      unitState.key,
       phase.filter(_ != FightPhase.Dodge).map(UnitState.stateOfPhase).map(_.key).getOrElse("-"),
       ready = unit.ready)
     // Advance-split tripwire (observability only): a claimed fighting

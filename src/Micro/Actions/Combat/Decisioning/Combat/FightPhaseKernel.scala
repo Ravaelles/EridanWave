@@ -9,8 +9,9 @@ package Micro.Actions.Combat.Decisioning.Combat
  * squad verdict (held bus, overrules, latches) - a wounded hull without
  * squad orders never retreats here. Presses (ling, mirror, early,
  * hydra, terran) arrive inside kiteWanted from the verdict; the kernel
- * only ranks them. The hint below tells a predicted order where its
- * table walk starts; the pre-gates always run first whatever it says.
+ * only ranks them. Below the pre-gates the walk covers the unit
+ * state's family outright (UnitState.family) - no hint, no fallback
+ * into alien phases, so there is nothing to predict here.
  */
 object FightPhaseKernel {
 
@@ -26,18 +27,4 @@ object FightPhaseKernel {
     else if (s.dressHolds) FightPhase.Dress
     else if (s.closeCalled) FightPhase.Close
     else FightPhase.March
-
-  /**
-   * First table phase for an order hint (suite-pinned): below the
-   * pre-gates the walk starts where the kernel points - Fight loses
-   * nothing (Shoot is fourth), Engage skips Shoot, Kite skips Shoot
-   * and Search, Move skips down to Dress. Retreat and the gap hint
-   * start right below the pre-gates.
-   */
-  private[Decisioning] def hintStart(hint: Option[DuelOrder]): FightPhase = hint match {
-    case Some(DuelOrder.Engage) => FightPhase.Search
-    case Some(DuelOrder.Kite)   => FightPhase.Kite
-    case Some(DuelOrder.Move)   => FightPhase.Dress
-    case _                      => FightPhase.Shoot
-  }
 }

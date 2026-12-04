@@ -2,7 +2,7 @@ package Micro.Actions.Combat.Decisioning
 
 import Utilities.DispatchBand.{High, Low, Medium}
 import org.scalatest.funsuite.AnyFunSuite
-import Micro.Actions.Combat.Decisioning.Combat.{DuelOrder, FightFlow, FightPhase, FightPhaseKernel}
+import Micro.Actions.Combat.Decisioning.Combat.{FightFlow, FightPhase}
 
 /**
  * FightFlow order: one ordered table of phases instead of the four
@@ -37,17 +37,10 @@ class FightFlowOrderSuite extends AnyFunSuite {
     assert(stages.map(_._1.name) == Vector("AlwaysAttack"))
   }
 
-  test("the order hint starts the walk at its first phase, pre-gates always first") {
-    // Survival, crucial and retreat never skip: they are today's top
-    // three either way. Below them the walk starts where the kernel
-    // points - Fight loses nothing (Shoot is fourth), Engage skips
-    // Shoot, Kite skips Shoot and Search, Move skips down to Dress.
-    assert(FightPhaseKernel.hintStart(Some(DuelOrder.Fight)) == FightPhase.Shoot)
-    assert(FightPhaseKernel.hintStart(Some(DuelOrder.Engage)) == FightPhase.Search)
-    assert(FightPhaseKernel.hintStart(Some(DuelOrder.Kite)) == FightPhase.Kite)
-    assert(FightPhaseKernel.hintStart(Some(DuelOrder.Move)) == FightPhase.Dress)
-    assert(FightPhaseKernel.hintStart(Some(DuelOrder.Retreat)) == FightPhase.Shoot)
-    assert(FightPhaseKernel.hintStart(None) == FightPhase.Shoot)
+  test("close never preempts shoot or kite: the table shoots, then yields, then closes") {
+    val phases = FightFlow.order.map(_._1)
+    assert(phases.indexOf(FightPhase.Shoot) < phases.indexOf(FightPhase.Kite))
+    assert(phases.indexOf(FightPhase.Kite) < phases.indexOf(FightPhase.Close))
   }
 
   test("retreat potshots, covers, then walks") {
