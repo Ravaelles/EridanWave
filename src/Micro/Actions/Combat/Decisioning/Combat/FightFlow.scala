@@ -50,11 +50,11 @@ object FightFlow extends BehaviorContract {
     FightPhase.Dress -> Vector(
       (TechniquePipeline.AbuseStage, false),
       (EngagePipeline.FormationDuelStage, true),
-      (EngagePipeline.ZealotLeashStage, true),
       (EngagePipeline.ClusterRejoinStage, true)),
     FightPhase.Close -> Vector(
       (TechniquePipeline.DragoonCarrierStage, false),
       (TechniquePipeline.DragoonMineDefuseStage, false),
+      (EngagePipeline.ZealotLeashStage, true),
       (TechniquePipeline.BrawlStage, false),
       (EngagePipeline.PushDuelStage, true),
       (EngagePipeline.ScavengeDuelStage, true),

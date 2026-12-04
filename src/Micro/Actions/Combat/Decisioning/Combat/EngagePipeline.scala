@@ -776,6 +776,16 @@ private[Decisioning] object EngagePipeline {
         _.pixelDistanceEdge(unit)).exists(_.unitClass.isBuilding)
       if ( ! EngageAdvance.claimsForcedApproach(advance, duelCannotClose, preyDrive(unit), aimingVolley, meleeStatic)) return UnitControl.Declined
       if ( ! combat.forcedDuel || combat.forcedVictim.isEmpty) return UnitControl.Declined
+      // Worth binds blades absolutely (owner order, ZealDrag_v_ZealDrag):
+      // a melee hull forcing a kiting gun walks into fire it cannot
+      // answer - the duel owns its no, like the Close charge below.
+      // Ranged hulls keep forcing without it: the window starts their
+      // firing solution, the volley gates judge the rest. Change-only.
+      if (unit.unitClass.melee && ! KiteDuelStage.tradeWorth(unit, combat)) {
+        Debugging.Probe.note("CloseGate", unit.id, "force worth=false")
+
+        return UnitControl.Declined
+      }
 
       braceLatch(unit.id, fires = false, releases = true)
 

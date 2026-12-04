@@ -159,9 +159,12 @@ kolejności); ForceAttack to noga Close (nie marszu); jawny HOLD to
 probe-only (bez rozkazu); drill stand-down i forced window liczy stan,
 nie fallback.
 
-## Stan drzewa na świeży start (fakty, nie plany)
+## Stan drzewa (fakty, nie plany)
 
-WPIĘTE i zielone (baza 1813, StarEngine doctrine green):
+WPIĘTE i zielone (baza 1820, StarEngine 2081 green, jar w slocie):
+- Smycz (ZealotLeashStage) jako ostatnia-przed-Brawl noga fazy Close
+  (P1 wylaczyl Dress w duelach i smycz nie wracala zilotow - ZDZD 0-4;
+  po przenosinach 1-1 z mechanizmem).
 - isAllowedToVolley: jedno miejsce na pozwolenie salwy (Volley,
   loadedShot, Abuse, charge). One-touch veto w środku.
 - Search tylko po niewidzialnym na UMS (mop-up nie wchodzi w walkę).
