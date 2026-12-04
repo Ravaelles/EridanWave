@@ -42,6 +42,12 @@
 - `python3 scripts/probe.py <normal.log> [--unit ID] [--key KEY]`
   (per-unit chains on traceless UMS: `Act`, `Move`, `Sim`, `Form`,
   `Hold`, `Target`; `probe.txt` arm keys).
+- Focus-unit order chains (flap hunting): every UMS game writes
+  `bwapi-data/write/unit-focus.log` (oldest land dragoon, else oldest
+  land warrior, change-only `frame id chain`); batches copy it next
+  to the game log as `<slug>--<i>.focus.log`. Read it first after
+  every UMS batch - tight alternations are flap pairs voting against
+  each other. Full approach in `.ai/behavior-log.md`.
 - Full behavior sequences (cycle hunting): arm
   `bwapi-data/write/behavior.txt` (`*` or unit ids, one per line),
   run the map, then `python3 scripts/detect-cycles.py

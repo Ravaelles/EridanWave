@@ -290,6 +290,12 @@ run_one() {
   if [ -f bwapi-data/write/errors.json ]; then
     cp bwapi-data/write/errors.json "$LOGDIR/${slug}--${iter}.errors.json"
   fi
+  # UMS focus-unit behavior log (owner order: analyze the order chains
+  # after every batch): the oldest land dragoon (or warrior) writes its
+  # decision chain on every change, so order flaps read as alternations.
+  if [ -f bwapi-data/write/unit-focus.log ]; then
+    cp bwapi-data/write/unit-focus.log "$LOGDIR/${slug}--${iter}.focus.log"
+  fi
   local parsed killed lost hits flap waste
   parsed="$(parse_game "$runlog")"
   killed="$(printf '%s' "$parsed" | cut -f2)"
