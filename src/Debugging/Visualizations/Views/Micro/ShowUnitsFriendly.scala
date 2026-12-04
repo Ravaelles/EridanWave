@@ -6,6 +6,7 @@ import Debugging.Visualizations.{Colors, CombatEvalLabel, Forces}
 import Lifecycle.With
 import Mathematics.Maff
 import Micro.Agency.AgentActionLog
+import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import bwapi.Color
 import bwapi.Text
@@ -25,9 +26,18 @@ object ShowUnitsFriendly extends DebugView {
   var showCharge      : Boolean = true
   var showTarget      : Boolean = true
   
-  override def renderMap(): Unit = { With.units.ours.foreach(renderUnitState) }
+  override def renderMap(): Unit = {
+    val foes = With.units.enemy.view.filter(_.alive).map(_.pixel).toSeq
+    val focus = HudFocus.pickFocus(With.units.ours.view.filter(_.alive).map(unit =>
+      HudFocus.Hull(
+        unit.id,
+        Protoss.Dragoon(unit),
+        unit.unitClass.isWarrior,
+        if (foes.isEmpty) Double.PositiveInfinity else foes.view.map(unit.pixelDistanceCenter(_)).min)).toSeq)
+    With.units.ours.foreach(unit => renderUnitState(unit, focus.contains(unit.id)))
+  }
   
-  def renderUnitState(unit: FriendlyUnitInfo): Unit = {
+  def renderUnitState(unit: FriendlyUnitInfo, focused: Boolean): Unit = {
     val agent = unit.agent
 
     var marker: Option[String] = None
@@ -112,6 +122,14 @@ object ShowUnitsFriendly extends DebugView {
       labelY += 7
     }
     if (showClient)       drawNextLabel(unit.friendly.map(_.client.toString).getOrElse(""))
+    // Non-focus hulls show only their newest behavior, gray, nothing
+    // else - the full readout lives on the oldest dragoon and on the
+    // combat unit nearest the foe.
+    if ( ! focused) {
+      if (showAction) agent.actionLog.lastOption.foreach { case (frame, action) => drawNextLabel(AgentActionLog.label(frame, action), Some(Text.Grey)) }
+
+      return
+    }
     // Order on top, gray (owner order): the current order owns the
     // frame, the log below explains how it got there.
     if (showOrder)        drawNextLabel(unit.order.toString, Some(Text.Grey))
