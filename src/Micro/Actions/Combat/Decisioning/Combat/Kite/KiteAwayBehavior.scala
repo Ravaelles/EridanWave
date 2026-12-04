@@ -163,11 +163,15 @@ object KiteAwayBehavior extends PerGame with Micro.Actions.BehaviorContract {
   private def kiteAway(unit: FriendlyUnitInfo, combat: Combat, hasMeleeNearby: Boolean, profile: KiteProfile): Boolean = {
     val dragoon = KiteProfiles.asDragoon(profile)
     unit.agent.act("KiteAway")
-    // A commanded withdrawal is not stuckness: the stuck detector reads
-    // a loaded, in-range, non-firing gun as failure and would stop the
-    // hull mid-kite - exactly the stutter that lets chasers close for
-    // free. Withholding fire on purpose is the doctrine, not a stall.
-    unit.resetSticking()
+    // A commanded withdrawal is not stuckness (Stardust parity): a
+    // loaded, in-range, non-firing gun withholds fire on purpose, never
+    // a failure - but a withdrawal that never moves is. The move counter
+    // belongs to movement (natural reset) and to Unstick, so the leg
+    // resets only the attack counter: zeroing both every frame blinded
+    // the detector through hour-long jams (~150f KiteAway hang with the
+    // gap frozen). Plants hold (tryingToMove stays false), so they never
+    // trip the move counter.
+    unit.resetAttackSticking()
     // Yield from the feet, never from the pin: a static formation slot
     // brakes the fallback every stride (arrive, guard, re-issue), and
     // the stutter lets chasers close for free - the loss pattern on

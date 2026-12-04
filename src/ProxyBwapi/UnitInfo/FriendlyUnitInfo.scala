@@ -66,6 +66,19 @@ final class FriendlyUnitInfo(base: bwapi.Unit, id: Int) extends BWAPICachedUnitP
     _framesFailingToAttack  = 0
   }
 
+  /**
+   * Attack-stuck reset only (owner order, Stardust parity): withholding
+   * fire on purpose is doctrine (a loaded plant is not a failure), but
+   * a commanded withdrawal that never moves is - the move counter
+   * belongs to movement (natural reset) and to Unstick, never to a
+   * blanket reset every kite frame (the ~150f KiteAway hang: the hull
+   * jammed and the leg kept zeroing the evidence). Plants hold
+   * (tryingToMove stays false), so they never trip the move counter.
+   */
+  def resetAttackSticking(): Unit = {
+    _framesFailingToAttack  = 0
+  }
+
   def remainingCompletionFrames : Int = bwapiUnit.getRemainingBuildTime
   def lastFrameOccupied         : Int = _lastFrameOccupied
   def framesIdle                : Int = _framesIdle
