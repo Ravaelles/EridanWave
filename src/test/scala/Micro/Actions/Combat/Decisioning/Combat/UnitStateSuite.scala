@@ -109,4 +109,25 @@ class UnitStateSuite extends AnyFunSuite {
       UnitState.family(UnitState.stateFor(s)).contains(FightPhaseKernel.phaseFor(s)),
       s"state ${UnitState.stateFor(s)} must walk phase ${FightPhaseKernel.phaseFor(s)}"))
   }
+
+  test("the two vocabularies agree: every order reads its state") {
+    // Owner order (unit-state dispatch): DuelOrder names the frame for
+    // the trace, UnitState names its owner for the walk - the table
+    // below pins both readings of every non-survival phase, so neither
+    // vocabulary drifts silently. Dodge never maps: survival preempts
+    // before any order or state is read.
+    val pairs = Vector(
+      (FightPhase.CrucialShoot, DuelOrder.Fight, UnitState.Fighting),
+      (FightPhase.Retreat, DuelOrder.Retreat, UnitState.Fleeing),
+      (FightPhase.Shoot, DuelOrder.Fight, UnitState.Fighting),
+      (FightPhase.Search, DuelOrder.Engage, UnitState.Closing),
+      (FightPhase.Kite, DuelOrder.Kite, UnitState.Kiting),
+      (FightPhase.Dress, DuelOrder.Move, UnitState.Advancing),
+      (FightPhase.Close, DuelOrder.Engage, UnitState.Closing),
+      (FightPhase.March, DuelOrder.Move, UnitState.Advancing))
+    pairs.foreach { case (phase, order, state) =>
+      assert(DuelOrder.fromPhase(phase) == order, s"$phase must read $order")
+      assert(UnitState.stateOfPhase(phase) == state, s"$phase must read $state")
+    }
+  }
 }

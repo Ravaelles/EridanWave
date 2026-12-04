@@ -19,12 +19,16 @@ object OrderShadow extends PerGame {
   private var frames = 0
   private val statePairs = new mutable.HashMap[String, Int]().withDefaultValue(0)
   private var stateFrames = 0
+  private var claimedFrames = 0
+  private val unclaimedByState = new mutable.HashMap[String, Int]().withDefaultValue(0)
 
   override def reset(): Unit = {
     pairs.clear()
     frames = 0
     statePairs.clear()
     stateFrames = 0
+    claimedFrames = 0
+    unclaimedByState.clear()
     beClaims.clear()
   }
 
@@ -59,21 +63,34 @@ object OrderShadow extends PerGame {
 
     stateFrames += 1
     statePairs(predictedKey + ">" + claimedKey) += 1
+    if (claimedKey == "-") unclaimedByState(predictedKey) += 1
+    else claimedFrames += 1
   }
 
-  /** State agreement share, in percent. */
+  /** State agreement share, in percent: agreement over claimed frames -
+    * unclaimed frames read below, never in the rate. */
   def stateAgreeRate: Int =
-    if (stateFrames == 0) 100
-    else statePairs.toSeq.filter { case (pair, _) => val sides = pair.split(">", -1); sides(0) == sides(1) }.map(_._2).sum * 100 / stateFrames
+    if (claimedFrames == 0) 100
+    else statePairs.toSeq.filter { case (pair, _) => val sides = pair.split(">", -1); sides(0) == sides(1) }.map(_._2).sum * 100 / claimedFrames
 
-  /** State agreement plus the worst offending pairs, or the quiet ledger. */
+  /**
+   * State agreement over claimed frames, unclaimed frames per state,
+   * cross-family claims apart: an unclaimed frame names the state that
+   * held no leg (approach, blind mill, total abstain), a cross-family
+   * pair names the exclusivity the walk broke - the walk-technique gait
+   * (Dodge-plus-March whatever the state says) reads here, never as a
+   * violation. Both sections stay silent when empty.
+   */
   def stateSummary(maxRows: Int = 3): String = {
     if (stateFrames == 0) return "### State shadow: no duels"
 
-    val splits = statePairs.toSeq.filter { case (pair, _) => val sides = pair.split(">", -1); sides(0) != sides(1) }.sortBy(-_._2).take(maxRows).map { case (pair, count) => s"$pair $count" }.mkString(", ")
-    if (splits.isEmpty) return s"### State shadow: $stateAgreeRate% agree (${stateFrames}f)"
-
-    s"### State shadow: $stateAgreeRate% agree (${stateFrames}f); splits: $splits"
+    val unclaimedTotal = unclaimedByState.toSeq.map(_._2).sum
+    val unclaimed = unclaimedByState.toSeq.sortBy(-_._2).take(maxRows).map { case (state, count) => s"$state $count" }.mkString(", ")
+    val cross = statePairs.toSeq.filter { case (pair, _) => val sides = pair.split(">", -1); sides(0) != sides(1) && sides(1) != "-" }.sortBy(-_._2).take(maxRows).map { case (pair, count) => s"$pair $count" }.mkString(", ")
+    val tail =
+      (if (unclaimedTotal > 0) s"; unclaimed: $unclaimed" else "") +
+      (if (cross.nonEmpty) s"; cross-family: $cross" else "")
+    s"### State shadow: $stateAgreeRate% agree (${claimedFrames}f claimed)$tail"
   }
 
   private val beClaims = new mutable.HashMap[String, Int]().withDefaultValue(0)

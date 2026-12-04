@@ -92,4 +92,23 @@ class OrderShadowSuite extends AnyFunSuite {
     OrderShadow.reset()
     assert(OrderShadow.beSummary().contains("no legacy claims"))
   }
+
+  test("state shadow counts unclaimed frames per state, apart from agreement") {
+    OrderShadow.reset()
+    OrderShadow.tallyState("Advancing", "-")
+    OrderShadow.tallyState("Advancing", "-")
+    OrderShadow.tallyState("Advancing", "Advancing")
+    val report = OrderShadow.stateSummary()
+    assert(report.contains("100%"))
+    assert(report.contains("unclaimed: Advancing 2"))
+  }
+
+  test("state shadow names cross-family claims apart from unclaimed") {
+    OrderShadow.reset()
+    OrderShadow.tallyState("Advancing", "-")
+    OrderShadow.tallyState("Kiting", "Closing")
+    val report = OrderShadow.stateSummary()
+    assert(report.contains("cross-family: Kiting>Closing 1"))
+    assert(report.contains("unclaimed: Advancing 1"))
+  }
 }
