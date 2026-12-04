@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.Formation.AdjustLine
+import Micro.Actions.Combat.Decisioning.Formation.{AdjustLine, AdjustLineVerdict}
 import ProxyBwapi.Races.Protoss
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -29,7 +29,7 @@ class AdjustLineSuite extends AnyFunSuite with StarEngineSuite {
       val gaps = ours.map(o => (o, foes.map(o.dist).min / tiles)).toMap
       val avg = gaps.values.sum / gaps.size
       val own = gaps.getOrElse(me, avg)
-      if ( ! AdjustLine.inAnchorReach(own)) return Hold
+      if ( ! AdjustLineVerdict.inAnchorReach(own)) return Hold
       // Yield gate (was AdjustLine.shouldYield, deleted with the production
       // kernel as dead code): ahead past tolerance yields, the rest holds.
       // Tolerance still reads the shipped knob, so the pilot tracks it.

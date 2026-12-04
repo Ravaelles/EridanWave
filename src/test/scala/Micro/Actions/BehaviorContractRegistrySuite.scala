@@ -45,6 +45,7 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
   /** Curated proof: famous pure kernels take no units and write no orders. */
   private val exemptPure: Set[String] = Set(
     "Micro.Actions.Combat.Decisioning.Formation.AdjustLine",
+    "Micro.Actions.Combat.Decisioning.Formation.AdjustLineVerdict",
     "Micro.Actions.Combat.Decisioning.Kiting.KiteEngine",
     "Micro.Actions.Combat.Decisioning.Kiting.DuelScope",
     "Micro.Actions.Combat.Decisioning.Kiting.KiteDecision",

@@ -7,8 +7,10 @@ import Mathematics.Points.Pixel
 import Micro.Actions.Combat.Decisioning.Combat.Combat
 import Micro.Actions.Combat.Decisioning.Combat.Shared.VolleyHold
 import Micro.Actions.Combat.Decisioning.Formation.AdjustLine
+import Micro.Actions.Combat.Decisioning.Formation.AdjustLineVerdict
 import Micro.Actions.Combat.Decisioning.Formation.CrescentLine
 import Micro.Actions.Combat.Decisioning.Formation.OverwhelminglyStronger
+import Micro.Actions.Combat.Decisioning.Formation.VanguardSnapshot
 import Micro.Actions.Combat.Decisioning.Kiting.KiteProfiles
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Terran
@@ -66,7 +68,7 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
   private def foeCentroid(unit: FriendlyUnitInfo): Option[Pixel] = {
     val foes = unit.matchups.threats.view.filter(t =>
       t.likelyStillThere && t.unitClass.isWarrior &&
-      unit.pixelDistanceEdge(t) <= AdjustLine.anchorTiles * 32.0).map(_.pixel).toSeq
+      unit.pixelDistanceEdge(t) <= AdjustLineVerdict.anchorTiles * 32.0).map(_.pixel).toSeq
     if (foes.isEmpty) None else Some(Maff.centroid(foes))
   }
 
@@ -87,33 +89,13 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
   private def vanguardVerdict(unit: FriendlyUnitInfo): Option[(Pixel, Double, Double)] = {
     if ( ! unit.unitClass.isWarrior || ! unit.canMove) return None
 
-    // Frame ownership (owner order, architectural ban): the fallback
-    // dresses a forming line, never a fighting one - drill with a
-    // quiet pack owns the frame; a fighting pack duels instead.
     val drilling = unit.squad.exists(squad => SquadState.update(squad, With.frame) == SquadState.FormationPending)
-    if ( ! AdjustLine.ownsFormingFrame(drilling, packFighting(unit))) return None
-
     val mates = unit.squad.map(_.units.filter(u => u.alive && u.unitClass.isWarrior)).getOrElse(Seq.empty)
     if (mates.size < 2) return None
 
     nearestDetectedFoe(unit) match {
       case None => None
       case Some(foe) =>
-        // Outnumbered line holds (owner order): a pack forty percent
-        // stronger with a sturdy hull never dresses its vanguard back -
-        // the Attack/AdjustLine flap every other frame trades a won line
-        // for footwork. Same skim the push below reads, computed once.
-        val (wallUs, wallFoe) =
-          Tactic.Squads.Decisions.MarchDress.localSkim(unit, With.units.ours.view)
-        if (AdjustLine.holdsOutnumbered(wallUs, wallFoe, unit.totalHealth)) return None
-
-        // Winning duels plant (owner order): a longer gun billing this
-        // foe at three-to-two never yields the line - the fallback would
-        // donate a won trade one step at a time. The leash reads the same
-        // verdict, so the volley flows instead of standing down.
-        if (AdjustLine.outranges(unit.pixelRangeAgainst(foe), foe.pixelRangeAgainst(unit)) &&
-          AdjustLine.standsWinning(unit.totalHealth, foe.totalHealth, unit.dpfOnNextHitAgainst(foe), foe.dpfOnNextHitAgainst(unit))) return None
-
         // Static push (owner order): inside ten tiles of enemy buildings
         // with local advantage the pack pushes instead of falling back -
         // the fallback would walk the fight away from the wall it came to
@@ -126,6 +108,8 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
         val shellTiles =
           Micro.Actions.Combat.Maneuvering.ArtilleryKeepOff.nearestShellTiles(unit)
         val (breakDragoons, breakTanks) = Tactic.Squads.Decisions.CanBreakThroughTanks.counts()
+        val (wallUs, wallFoe) =
+          Tactic.Squads.Decisions.MarchDress.localSkim(unit, With.units.ours.view)
         if (Tactic.Squads.Decisions.MarchDress.shouldPushThrough(
           Tactic.Squads.Decisions.MarchDress.nearestEnemyBuildingTiles(unit),
           wallUs, wallFoe) &&
@@ -140,10 +124,23 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
         // converges instead of donating its vanguard.
         val centroid = foeCentroid(unit).getOrElse(return None)
         val own = unit.pixelDistanceCenter(centroid) * Maff.inv32
-        if ( ! AdjustLine.inAnchorReach(own)) return None
-
         val gaps = mates.map(m => m.pixelDistanceCenter(centroid) * Maff.inv32)
         val avg = gaps.sum / gaps.size
+        val snap = VanguardSnapshot(
+          drilling,
+          packFighting(unit),
+          wallUs,
+          wallFoe,
+          unit.totalHealth,
+          unit.pixelRangeAgainst(foe),
+          foe.pixelRangeAgainst(unit),
+          unit.totalHealth,
+          foe.totalHealth,
+          unit.dpfOnNextHitAgainst(foe),
+          foe.dpfOnNextHitAgainst(unit),
+          own,
+          avg)
+        if ( ! AdjustLineVerdict.appliesYield(snap, AdjustLine.vanguardGateTiles)) return None
 
         Some((centroid, own, avg))
     }
@@ -160,9 +157,9 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
     * on top veto the stand (contact band): a planted hull under blades
     * is carved, so the poke keeps the feet. */
   def winsStanding(unit: FriendlyUnitInfo, foe: UnitInfo): Boolean = {
-    if ( ! AdjustLine.outranges(unit.pixelRangeAgainst(foe), foe.pixelRangeAgainst(unit))) return false
+    if ( ! AdjustLineVerdict.outranges(unit.pixelRangeAgainst(foe), foe.pixelRangeAgainst(unit))) return false
 
-    if ( ! AdjustLine.standsWinning(unit.totalHealth, foe.totalHealth, unit.dpfOnNextHitAgainst(foe), foe.dpfOnNextHitAgainst(unit))) return false
+    if ( ! AdjustLineVerdict.standsWinning(unit.totalHealth, foe.totalHealth, unit.dpfOnNextHitAgainst(foe), foe.dpfOnNextHitAgainst(unit))) return false
 
     val nearestMeleeTiles = Maff.minBy(unit.matchups.threats.view.filter(t => t.likelyStillThere && t.unitClass.melee))(
       unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
@@ -173,17 +170,18 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
    * Rally the pack (owner order): with no foe able to attack inside
    * six tiles past its own range and no friendly combat unit inside
    * two tiles, dressing the line poses alone for nobody - the hull
-   * walks to the nearest mate instead. Returns true when it moved.
+   * walks to the nearest mate instead. The verdict latch holds the
+   * walk through the band; threat releases it the same frame.
+   * Returns true when it moved.
    */
   def rallyPack(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     val safe = unit.matchups.threats.view.filter(_.likelyStillThere).forall(t =>
-      ! AdjustLine.threatensWithMargin(unit.pixelDistanceEdge(t) * Maff.inv32, t.pixelRangeAgainst(unit) * Maff.inv32))
-    if ( ! safe) return false
+      ! AdjustLineVerdict.threatensWithMargin(unit.pixelDistanceEdge(t) * Maff.inv32, t.pixelRangeAgainst(unit) * Maff.inv32))
 
     val mate = Maff.minBy(unit.squad.map(_.units.filter(u =>
       u.alive && u.id != unit.id && u.unitClass.isWarrior)).getOrElse(Seq.empty))(
       unit.pixelDistanceCenter(_)).getOrElse(return false)
-    if ( ! AdjustLine.ralliesToPack(safe = true, unit.pixelDistanceCenter(mate) * Maff.inv32)) return false
+    if ( ! AdjustLineVerdict.rallyLatched(unit.id, safe, unit.pixelDistanceCenter(mate) * Maff.inv32)) return false
 
     unit.agent.decision.set(mate.pixel.walkablePixel)
     combat.maneuvers.move()

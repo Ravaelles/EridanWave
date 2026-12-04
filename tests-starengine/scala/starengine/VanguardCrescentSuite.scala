@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.Formation.AdjustLine
+import Micro.Actions.Combat.Decisioning.Formation.{AdjustLine, AdjustLineVerdict}
 import ProxyBwapi.Races.Protoss
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -36,7 +36,7 @@ class VanguardCrescentSuite extends AnyFunSuite with StarEngineSuite {
       if (live.isEmpty) return Hold
 
       val mates = world.ours.filter(o => o.alive && o != me && o.kind == Protoss.Dragoon)
-      val anchor = centroid(live.filter(f => me.dist(f) <= AdjustLine.anchorTiles * 32.0))
+      val anchor = centroid(live.filter(f => me.dist(f) <= AdjustLineVerdict.anchorTiles * 32.0))
       val gaps = mates.flatMap(m => anchor.map { case (ax, ay) => math.hypot(m.x - ax, m.y - ay) / 32.0 })
       val avg = if (gaps.isEmpty) Double.PositiveInfinity else gaps.sum / gaps.size
       val own = anchor match {
