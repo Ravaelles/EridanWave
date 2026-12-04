@@ -297,6 +297,18 @@ run_one() {
   if [ -f bwapi-data/write/unit-focus.log ]; then
     cp bwapi-data/write/unit-focus.log "$LOGDIR/${slug}--${iter}.focus.log"
   fi
+  # Post-game behavior forensics (owner order): dead-hull cycles and
+  # standing deaths read off the trace, printed like ### Hits taken.
+  # The game log if this game wrote one, else the run transcript (it
+  # carries the same PROBE rows). Diagnostic only, never fails a game.
+  auditlog="$LOGDIR/${slug}--${iter}.game.log"
+  [ -f "$auditlog" ] || auditlog="$runlog"
+  if [ -f "$auditlog" ]; then
+    audit="$(python3 scripts/behavior_audit.py "$auditlog" 2>/dev/null)"
+    if [ -n "$audit" ]; then
+      printf '%s\n' "$audit" | tee -a "$runlog"
+    fi
+  fi
   local parsed killed lost hits flap waste
   parsed="$(parse_game "$runlog")"
   killed="$(printf '%s' "$parsed" | cut -f2)"

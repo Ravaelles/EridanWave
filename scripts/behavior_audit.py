@@ -61,9 +61,11 @@ def strip_frame_prefix(event):
     m = FOCUS_PREFIX.match(event)
     if m:
         return int(m.group(1)), m.group(3).strip()
+
     m = DASH_PREFIX.match(event)
     if m:
         return int(m.group(1)), m.group(2).strip()
+
     m = FRAME_PREFIX.match(event)
     if m and m.group(1) is not None:
         return int(m.group(1)), m.group(2).strip()
@@ -162,10 +164,12 @@ def check_stillness(unit_name, unit_id, death_frame, orders):
     """
     if not is_ranged(unit_name):
         return None
+
     moves = [f for f, o in orders if o.strip().lower() in MOVING_ORDERS]
     if not moves:
         return (f"{unit_name} #{unit_id} died f{death_frame}, "
                 f"never moved (orders: {', '.join(o for _, o in orders[-3:])})")
+
     gap = death_frame - max(moves)
     if gap > STILLNESS_FRAMES:
         return (f"{unit_name} #{unit_id} died f{death_frame}, "
