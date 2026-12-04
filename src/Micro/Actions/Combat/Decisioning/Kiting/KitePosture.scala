@@ -24,8 +24,9 @@ object KitePosture {
     // Cooling-but-healthy PvP hulls hold their volleys in range.
     if (pvpRules && dragoon.holdsVolley(f.cooldownLeft, f.totalHealth) && f.hasHittable) return Some(StandDown)
 
-    // Loaded-enough hulls plant the volley instead of entering the kite.
-    if (dragoon.shouldPlant(f.cooldownLeft, f.hasHittable, f.shieldPoints, f.maxShields, f.hasMeleeNearby) &&
+    // Loaded-enough hulls plant the volley instead of entering the kite -
+    // never past a blown slowlot margin (owner order).
+    if ( ! f.marginHold && dragoon.shouldPlant(f.cooldownLeft, f.hasHittable, f.shieldPoints, f.maxShields, f.hasMeleeNearby) &&
       dragoon.holdsShot(f.totalHealth, f.nearestMeleeTiles) &&
       dragoon.plantsFromEdge(f.totalHealth, f.nearestMeleeTiles, f.atEdge) &&
       (f.gunsNear || f.atEdge)) return Some(HoldVolley)

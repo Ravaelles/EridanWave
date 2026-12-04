@@ -795,6 +795,38 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! KiteEngine.finisherKills(foeHp = 100, volleyDamage = 20))
   }
 
+  test("a slowlot safety margin scales with health and commitment (PurpleWave)") {
+    // Owner order (1Drag_v_1Zeal, BeDragoonVsSlowlot port): the margin
+    // is the threat's walk-in plus a tile, minus half a tile for a
+    // committed chaser and half the head-on component - the required
+    // margin is a tile whole, growing a quarter tile per 14 hp lost.
+    // A healthy hull trades point-blank, a bleeding one walks before
+    // the blades arrive. Fast blades bill the volley now, never later.
+    assert(KiteEngine.slowlotBaseTiles == 1.0)
+    assert(KiteEngine.slowlotTargetTiles == 0.5)
+    assert(KiteEngine.slowlotClosingTiles == 0.5)
+    assert(KiteEngine.slowlotRequiredMaxTiles == 4.0)
+    assert(KiteEngine.slowlotRequiredStepTiles == 0.25)
+    assert(KiteEngine.slowlotHitsDivisor == 14)
+    assert(KiteEngine.slowlotReleaseTiles == 0.5)
+    // Full health closing head-on at 2 tiles edge: margin 2.0 holds.
+    assert(KiteEngine.slowlotMarginTiles(walkTiles = 2.0, targeted = true, closingDot = 1.0) == 2.0)
+    // Untargeted passer-by reads a tile farther than it stands.
+    assert(KiteEngine.slowlotMarginTiles(walkTiles = 2.0, targeted = false, closingDot = 0.0) == 3.0)
+    // Required margin: whole at full health, +0.25 per 14 hp lost.
+    assert(KiteEngine.slowlotRequiredTiles(totalHealth = 180) == 1.0)
+    assert(KiteEngine.slowlotRequiredTiles(totalHealth = 100) == 2.25)
+    assert(KiteEngine.slowlotRequiredTiles(totalHealth = 30) == 3.5)
+    // Yield while the margin is blown, hold the side inside the release
+    // band, spend once past it - no slowlot in reach reads as infinitely
+    // far, so fast blades never yield.
+    assert(KiteEngine.nextSlowlotHold(held = false, marginTiles = 0.9, totalHealth = 180))
+    assert( ! KiteEngine.nextSlowlotHold(held = false, marginTiles = 1.2, totalHealth = 180))
+    assert(KiteEngine.nextSlowlotHold(held = true, marginTiles = 1.2, totalHealth = 180))
+    assert( ! KiteEngine.nextSlowlotHold(held = true, marginTiles = 1.6, totalHealth = 180))
+    assert( ! KiteEngine.nextSlowlotHold(held = false, marginTiles = Double.PositiveInfinity, totalHealth = 180))
+  }
+
   test("kiting needs a confirmed press inside three and a half tiles") {
     // Owner order: no kite without an enemy this close that can attack
     // us with the bonus - yielding ground to unthreatening proximity

@@ -58,6 +58,7 @@ object FightSnapshot {
     // and the kite verdict read the same sight, never two.
     val sight = KiteSituation.read(unit, combat, dragoon)
     val scope = DuelScope.read(sight.raceZerg, sight.raceTerran, sight.foeZergUnits, sight.foeProtossDuelists)
+    combat.marginHold = sight.marginHold
     FightSnapshot(
       canAct = unit.alive,
       dodgeNeeded = combat.techniqueIs(Techniques.Dodge),
@@ -78,7 +79,8 @@ object FightSnapshot {
         cooldownLeft = unit.cooldownLeft,
         designatedInRange = designatedInRange,
         oneTouchVeto = KiteEngine.kitesOneTouch(
-          scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, sight.nearestMeleeTiles)),
+          scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, sight.nearestMeleeTiles),
+        marginHold = sight.marginHold),
       kiteWanted = KiteDecision.decide(
         dragoon,
         KiteProfiles.asZealot(profile),

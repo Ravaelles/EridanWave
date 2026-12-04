@@ -32,15 +32,17 @@ object KiteDuelClose {
       val loadedVolley = dragoon.holdsForVolley(f.cooldownLeft)
       val fastestBlade = f.fastestBladeSpeed
       val hasHittable = f.hasHittable
-      if (hasHittable && dragoon.holdsShot(f.totalHealth, f.nearestMeleeTiles) && dragoon.plantsFromEdge(f.totalHealth, f.nearestMeleeTiles, edge) && ((edge && (f.gunsNear || loadedVolley)) || (f.gunsNear && loadedVolley) ||
+      if (hasHittable && ! f.marginHold && dragoon.holdsShot(f.totalHealth, f.nearestMeleeTiles) && dragoon.plantsFromEdge(f.totalHealth, f.nearestMeleeTiles, edge) && ((edge && (f.gunsNear || loadedVolley)) || (f.gunsNear && loadedVolley) ||
         (loadedVolley && KiteEngine.shouldTradeContact(f.unitTopSpeed, fastestBlade)))) return Some(HoldVolley)
 
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby))
     }
 
     if ( ! shouldKite(f, dragoon, zealot, pressExempt, zergRules, pvpRules)) return Some(StandDown)
-    // Bleeding hulls never hold-to-shoot into blades.
-    if (dragoon.holdsShot(f.totalHealth, f.nearestMeleeTiles) && dragoon.plantsFromEdge(f.totalHealth, f.nearestMeleeTiles, dragoon.holdsTheEdge(f.nearestMeleeTiles, f.edgeTiles)) && holdingShot(f)) return Some(HoldShot)
+    // Bleeding hulls never hold-to-shoot into blades. Blown slowlot
+    // margins never hold either (owner order): the free shot costs a
+    // swing, so the kite owns it until the blade is past the release.
+    if ( ! f.marginHold && dragoon.holdsShot(f.totalHealth, f.nearestMeleeTiles) && dragoon.plantsFromEdge(f.totalHealth, f.nearestMeleeTiles, dragoon.holdsTheEdge(f.nearestMeleeTiles, f.edgeTiles)) && holdingShot(f)) return Some(HoldShot)
     // Masonry never chases: a building anchor holds instead of yielding.
     if (KiteEngine.holdAgainstBuildings(f.anchorIsBuilding)) return Some(StandDown)
 

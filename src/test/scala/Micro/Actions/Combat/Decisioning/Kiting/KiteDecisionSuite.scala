@@ -2097,6 +2097,82 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(pvp, zealot, f) == HoldVolley)
   }
 
+  test("a blown slowlot margin keeps the loaded volley kiting (1Drag_v_1Zeal)") {
+    // Same loaded duel but the nearest slow blade walks inside the
+    // HP-scaled required (PurpleWave port): firing point-blank donates
+    // a swing, so the kite owns the frame until the blade is past the
+    // release - the plant waits with the gun.
+    val pvp = KiteProfiles.DragoonVsZealots
+    val held = base.copy(
+      raceZerg = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = false,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      meleeNearMargin = true,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeContactHold = true,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = true,
+      contactCloseKite = true,
+      meleeClose27 = true,
+      meleeVeryClose25 = true,
+      meleeInContactRadius = true,
+      lingClose33 = false,
+      meleeClose34 = true,
+      meleeClose37 = true,
+      nearestEnemyTiles = 1.5,
+      enemyCanAttackWithBonus = true,
+      noFriendlyZealots = false,
+      clearWithin2Tiles = false,
+      nothingReachesWithBonus = true,
+      victimInRange = true,
+      preyVictim = false,
+      outrangedVictim = false,
+      fullyHealthy = false,
+      cooldownLeft = 0,
+      shieldWound = 20,
+      shieldPoints = 60,
+      maxShields = 80,
+      totalHealth = 160,
+      hitPoints = 100,
+      hasHittable = true,
+      hasVictim = true,
+      marginHold = true,
+      nearestMeleeTiles = 1.5,
+      edgeTiles = 3.3,
+      atEdge = false,
+      fastestBladeSpeed = 0.0,
+      unitTopSpeed = 2.0,
+      dragoonMatesHpTotal = 0,
+      dragoonMatesCount = 0,
+      hasDesignatedChaser = false,
+      chaserGapPx = 0.0,
+      chaserRangePx = 0.0,
+      chaserClosingPxPerFrame = 0.0,
+      chaserFacingUs = false,
+      isVultureChaser = false,
+      chaserTopSpeedPxPerFrame = 0.0,
+      ownRangeVsChaserPx = 0.0,
+      brakingGlidePx = 16.0,
+      latencyFrames = 2,
+      templarNear = false,
+      anchorIsBuilding = false,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      foeZealotsInMargin = 0,
+      matesInMargin = 0,
+      packIntact = false,
+      attackingMelee = false,
+      framesSinceDamage = 0,
+      zealotPackHpTotal = 0,
+      zealotPackCount = 0)
+    assert(KiteDecision.decide(pvp, zealot, held) == Kite(packMeleeNearby = true))
+  }
+
   test("a loaded gun with nothing hittable never plants into an approach (1Drag_v_1Zeal)") {
     // Same duel but the victim is a memory the gun cannot see: planting
     // would hold for a volley that never leaves, so the duel below owns

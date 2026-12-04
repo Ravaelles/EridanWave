@@ -71,6 +71,15 @@ final case class KiteSituation(
   hitPoints: Int,
   hasHittable: Boolean,
   hasVictim: Boolean,
+  /**
+   * Slowlot safety margin (owner order, 1Drag_v_1Zeal, PurpleWave
+   * BeDragoonVsSlowlot port): the nearest slow blade dictates - yield
+   * while its margin falls under the HP-scaled required. Written once
+   * per frame by the seam below through the shared KiteEngine latch;
+   * every shooting leg reads it through VolleyHold.isAllowedToVolley
+   * or directly, never recomputes it.
+   */
+  marginHold: Boolean = false,
   nearestMeleeTiles: Double,
   edgeTiles: Double,
   atEdge: Boolean,
@@ -380,6 +389,19 @@ object KiteSituation {
       o.alive && o != unit && Protoss.Zealot(o) &&
       unit.pixelDistanceEdge(o) <= KiteEngine.loneGunZealotTiles * 32.0)
 
+    // Slowlot safety margin (owner order, PurpleWave port): the
+    // nearest slow blade dictates - a fast one mixed in bills the
+    // volley now, never later. Single latch update per frame (rule 11).
+    val slowlotBlade = Maff.minBy(matchupThreats.view.filter(t =>
+      t.likelyStillThere && t.unitClass.melee && Utilities.UnitFilters.IsSlowlot(t)))(
+      unit.pixelDistanceEdge(_))
+    val slowlotGapTiles = slowlotBlade.map(b =>
+      KiteEngine.slowlotMarginTiles(
+        walkTiles = b.pixelsToGetInRange(unit) / 32.0,
+        targeted = b.presumptiveTarget.contains(unit),
+        closingDot = b.dot(unit.pixel))).getOrElse(Double.PositiveInfinity)
+    val marginHold = KiteEngine.updateSlowlotHold(unit.id, slowlotGapTiles, health.totalHealth)
+
     KiteSituation(
       unitId = unit.id,
       isDragoon = Protoss.Dragoon(unit),
@@ -423,6 +445,7 @@ object KiteSituation {
       hitPoints = health.hitPoints,
       hasHittable = victim.hasHittable,
       hasVictim = victim.hasVictim,
+      marginHold = marginHold,
       nearestMeleeTiles = contact.nearestMeleeTiles,
       edgeTiles = contact.edgeTiles,
       atEdge = contact.atEdge,

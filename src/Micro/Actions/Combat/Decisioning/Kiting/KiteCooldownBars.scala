@@ -19,6 +19,14 @@ object KiteCooldownBars {
     if (KiteEngine.pressesContact(f.isDragoon, f.cooldownLeft, f.meleeClose28, f.hasVictim))
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
 
+    // Slowlot safety margin (owner order, PurpleWave BeDragoonVsSlowlot
+    // port): a dragoon whose nearest slow blade walks inside the
+    // HP-scaled required margin always yields - healthy hulls trade at
+    // one tile, bleeding hulls walk before the blades arrive. Sits with
+    // the presses above: plants and holds never stand a pressed hull.
+    if (f.isDragoon && f.marginHold && f.hasVictim)
+      return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
+
     // PvZ long-empty gun (owner order, 2DragUpg_v_3HydraUpg): a PvZ
     // dragoon with a long-empty gun always yields while cooling -
     // standing the trade against closing hydras donates the hull.

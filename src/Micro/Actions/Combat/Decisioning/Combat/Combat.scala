@@ -424,6 +424,11 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
 
   var restrained            : Boolean = false
   var restrainedFrames      : Double  = 0.0
+  /** Slowlot safety margin, written once per frame by FightSnapshot.read
+    * (owner order, rule 11): yield while the nearest slow blade's margin
+    * falls under the HP-scaled required - every shooting leg reads this
+    * vintage instead of recomputing the edge. */
+  var marginHold            : Boolean = false
   var technique             : Technique = Fight
   var framesUntilShot       : Int = Forever()
   var framesToPokeTarget    : Option[Int] = None

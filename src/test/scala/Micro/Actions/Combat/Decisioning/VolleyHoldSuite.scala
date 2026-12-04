@@ -43,18 +43,27 @@ class VolleyHoldSuite extends AnyFunSuite {
   }
 
   test("a loaded hittable volley is allowed when no veto owns it") {
-    assert(VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = 0, designatedInRange = true, oneTouchVeto = false))
+    assert(VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = 0, designatedInRange = true, oneTouchVeto = false, marginHold = false))
+  }
+
+  test("a blown slowlot margin forbids the volley like one-touch does") {
+    // Owner order (1Drag_v_1Zeal, PurpleWave port): a blown margin
+    // means the nearest slow blade walks inside the HP-scaled required
+    // - firing point-blank donates a swing, so the kite owns the frame
+    // until the blade is past the release, exactly like a dying hull.
+    assert( ! VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = 0, designatedInRange = true, oneTouchVeto = false, marginHold = true))
+    assert(VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = -3, designatedInRange = true, oneTouchVeto = false, marginHold = false))
   }
 
   test("either veto alone forbids the volley") {
-    // Owner order (rule 11): one-touch forbids the loaded designated
-    // volley whatever the other flags say. Retreating and cooling keep
-    // today's gates below. (A scratched-vs-slowlot veto was A/B-tested
-    // here and reverted: withholding loaded volleys stretched kills
-    // +~270f at flat hits - the record lives in the queue, not the tree.)
-    assert( ! VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = 0, designatedInRange = true, oneTouchVeto = true))
-    assert( ! VolleyHold.isAllowedToVolley(retreating = true, cooldownLeft = 0, designatedInRange = true, oneTouchVeto = false))
-    assert( ! VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = 5, designatedInRange = true, oneTouchVeto = false))
-    assert( ! VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = 0, designatedInRange = false, oneTouchVeto = false))
+    // Owner order (rule 11): one-touch and a blown slowlot margin are
+    // the only two reasons a loaded designated volley never leaves -
+    // each alone forbids, whatever the other says. Retreating and
+    // cooling keep today's gates below.
+    assert( ! VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = 0, designatedInRange = true, oneTouchVeto = true, marginHold = false))
+    assert( ! VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = 0, designatedInRange = true, oneTouchVeto = false, marginHold = true))
+    assert( ! VolleyHold.isAllowedToVolley(retreating = true, cooldownLeft = 0, designatedInRange = true, oneTouchVeto = false, marginHold = false))
+    assert( ! VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = 5, designatedInRange = true, oneTouchVeto = false, marginHold = false))
+    assert( ! VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = 0, designatedInRange = false, oneTouchVeto = false, marginHold = false))
   }
 }

@@ -28,18 +28,22 @@ object VolleyHold {
   /**
    * The single volley-permission gate (owner order, rule 11): a loaded,
    * designated volley fires unless a veto owns the frame - one-touch
-   * (a dying hull never trades). Every leg that can produce a shot -
-   * the Volley stage, the loaded shot, the winners in Abuse, the march
-   * volley, the charge - reads this and nothing else for permission;
-   * each keeps its own vintage (designated grids, victim picks) and its
-   * own feet. Pure flags for the suite.
+   * (a dying hull never trades) or a blown slowlot margin (yield while
+   * the nearest slow blade walks inside the HP-scaled required). Every
+   * leg that can produce a shot - the Volley stage, the loaded shot,
+   * the plant, the hold-shot, the early hold, the winners in Abuse,
+   * the march volley, the charge - reads this (or the margin flag for
+   * non-volley questions like approach) and nothing else for
+   * permission; each keeps its own vintage (designated grids, victim
+   * picks) and its own feet. Pure flags for the suite.
    */
   def isAllowedToVolley(
     retreating: Boolean,
     cooldownLeft: Int,
     designatedInRange: Boolean,
-    oneTouchVeto: Boolean): Boolean =
-    shouldVolley(retreating, cooldownLeft, designatedInRange) && ! oneTouchVeto
+    oneTouchVeto: Boolean,
+    marginHold: Boolean): Boolean =
+    shouldVolley(retreating, cooldownLeft, designatedInRange) && ! oneTouchVeto && ! marginHold
 
   /**
    * Geometric epsilon, in tiles: a target exactly at max range reads

@@ -148,6 +148,65 @@ object KiteEngine {
   def finisherKills(foeHp: Int, volleyDamage: Int): Boolean =
     foeHp <= volleyDamage
 
+  /** Slowlot safety margin, in tiles (owner order, 1Drag_v_1Zeal,
+    * PurpleWave BeDragoonVsSlowlot port): the margin is the threat's
+    * walk-in plus a tile, minus half a tile for a committed chaser and
+    * half the head-on component - a committed run reads closer than it
+    * stands, a veering one reads farther. Pure tiles for the suite.
+    */
+  val slowlotBaseTiles: Double = 1.0
+  val slowlotTargetTiles: Double = 0.5
+  val slowlotClosingTiles: Double = 0.5
+
+  def slowlotMarginTiles(walkTiles: Double, targeted: Boolean, closingDot: Double): Double =
+    walkTiles + slowlotBaseTiles - (if (targeted) slowlotTargetTiles else 0.0) - slowlotClosingTiles * closingDot
+
+  /** Required margin, in tiles (owner order, same port): whole at full
+    * health, growing a quarter tile per 14 hp lost - healthy hulls
+    * trade point-blank, bleeding hulls walk before the blades arrive.
+    */
+  val slowlotRequiredMaxTiles: Double = 4.0
+  val slowlotRequiredStepTiles: Double = 0.25
+  val slowlotHitsDivisor: Int = 14
+
+  def slowlotRequiredTiles(totalHealth: Int): Double = {
+    val hitsLeft = totalHealth / slowlotHitsDivisor
+    math.max(1.0, slowlotRequiredMaxTiles - slowlotRequiredStepTiles * hitsLeft)
+  }
+
+  /** Slowlot release band, in tiles (rule 10): the hold releases past
+    * the required margin plus this, never on the line - a hard edge
+    * here flap-flops exactly like the veto band did. */
+  val slowlotReleaseTiles: Double = 0.5
+
+  /**
+   * Slowlot hold (pure flags for the suite): yield while the margin is
+   * blown, hold the side inside the release band, spend once past it.
+   * No slowlot in reach reads as infinitely far, so fast blades bill
+   * the volley now, never later.
+   */
+  def nextSlowlotHold(held: Boolean, marginTiles: Double, totalHealth: Int): Boolean = {
+    val required = slowlotRequiredTiles(totalHealth)
+    if (marginTiles < required) true
+    else if (marginTiles >= required + slowlotReleaseTiles) false
+    else held
+  }
+
+  private val slowlotHoldLatch = new Utilities.Latch
+
+  /**
+   * Slowlot hold (unit-keyed latch, one writer per frame vintage): the
+   * nearest slow blade dictates - a fast one mixed in bills the volley
+   * now, never later. KiteSituation.read owns the single update per
+   * frame; the verdict, the Volley stage and every other shooting leg
+   * read the held side through VolleyHold.isAllowedToVolley.
+   */
+  def updateSlowlotHold(key: Int, marginTiles: Double, totalHealth: Int): Boolean =
+    slowlotHoldLatch(
+      key,
+      fires = marginTiles < slowlotRequiredTiles(totalHealth),
+      releases = marginTiles >= slowlotRequiredTiles(totalHealth) + slowlotReleaseTiles)
+
   /** Mirror press (owner order, Dragoons_v_Zealots): a PvP dragoon with
    * seven-plus frames on the gun and enemy melee inside 3.4 tiles
    * always yields - standing lets blades close for free. No health,

@@ -63,6 +63,15 @@ object KiteEarlyHold {
 
     if (f.isVultureChaser) return false
 
+    // A blown margin clears the latch outright (owner order): no hold
+    // meets a chase the duel already yields - the next duel re-earns
+    // the hold instead of bridging the cooldown into contact.
+    if (f.marginHold) {
+      earlyHoldLatch(f.unitId, fires = false, releases = true)
+
+      return false
+    }
+
     val closing = f.chaserClosingPxPerFrame > 0
     earlyHoldLatch(
       f.unitId,

@@ -265,9 +265,15 @@ private[Decisioning] object EngagePipeline {
       // while the hold below waits for a cooldown that never comes (PvZ:
       // StandAndFire/March flap at zero tiles). Retreating hulls keep the
       // march home; non-warriors keep walking.
+      // Duel owns contact (owner order, AdvanceGate/ForceAttack flap):
+      // one vintage for every leg below, so the force, the march and
+      // the aiming hold never disagree about who owns a contact frame.
+      val foeNear = unit.matchups.enemies.exists(e =>
+        e.alive && e.visible && e.unitClass.isWarrior && unit.canAttack(e, EngageAdvance.contactDuelTiles))
       val aimingVolley = unit.unitClass.isWarrior && ! combat.shouldRetreat &&
         VolleyHold.shouldVolley(retreating = false, unit.cooldownLeft, combat.designatedInRange) &&
-        ! EngagePipeline.oneTouchVeto(unit, combat.target)
+        ! EngagePipeline.oneTouchVeto(unit, combat.target) &&
+        ! EngageAdvance.duelOwnsContact(foeNear)
       val meleeStatic = unit.unitClass.melee && ! combat.shouldRetreat && Maff.minBy(unit.matchups.targetsInRange)(
         _.pixelDistanceEdge(unit)).exists(_.unitClass.isBuilding)
       // Close-vetoed advance (owner order, Dragoons_v_Zealots): the duel
@@ -309,11 +315,6 @@ private[Decisioning] object EngagePipeline {
         val forcedVictim = Maff.minBy(unit.matchups.targets.view.filter(t =>
           t.alive && t.visible && t.unitClass.isWarrior && unit.canAttack(t)))(
           unit.pixelDistanceEdge(_))
-        // Duel owns contact (owner order, AdvanceGate/ForceAttack flap):
-        // one vintage for the force and the march legs below, so the
-        // two never disagree about who owns a contact frame.
-        val foeNear = unit.matchups.enemies.exists(e =>
-          e.alive && e.visible && e.unitClass.isWarrior && unit.canAttack(e, EngageAdvance.contactDuelTiles))
         val forcedWindow = forcedVictim.isDefined &&
           ! EngageAdvance.duelOwnsContact(foeNear) &&
           EngageAdvance.forcesAttackWindow(
@@ -453,12 +454,13 @@ private[Decisioning] object EngagePipeline {
       // Reads the shared vintage on Combat: the march gate above holds
       // for exactly the volleys this gate spends, never for grid blips.
       // Permission runs through the single gate (rule 11): vetoed
-      // volleys (one-touch, scratched-vs-slowlot) never reach the order.
+      // volleys (one-touch, blown slowlot margin) never reach the order.
       if (VolleyHold.isAllowedToVolley(
         retreating = combat.shouldRetreat,
         cooldownLeft = unit.cooldownLeft,
         designatedInRange = combat.designatedInRange,
-        oneTouchVeto = EngagePipeline.oneTouchVeto(unit, combat.target))) {
+        oneTouchVeto = EngagePipeline.oneTouchVeto(unit, combat.target),
+        marginHold = combat.marginHold)) {
         if (AttackIfReadyBehavior.run(unit, combat)) {
           return UnitControl.Claimed
         }
