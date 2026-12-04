@@ -123,6 +123,7 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
   /** Readers: take units, return data, write nothing (audit-verified). */
   private val exemptRead: Map[String, String] = Map(
     "Micro.Actions.Combat.Decisioning.Kiting.KiteSituation" -> "fact snapshot for KiteDecision; decides nothing",
+    "Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway.Place" -> "destination pixels for the kite leg; caller issues",
     "Micro.Actions.Protoss.Zealot.Leash.LeashSituation" -> "fact snapshot for LeashDecision; decides nothing",
     "Micro.Actions.Combat.Decisioning.Combat.FightSnapshot" -> "snapshot builder; decides nothing",
     "Micro.Actions.Combat.Decisioning.Kiting.KiteProfiles" -> "forUnit routes to a profile; kernels stay pure",

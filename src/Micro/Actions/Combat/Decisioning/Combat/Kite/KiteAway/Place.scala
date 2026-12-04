@@ -1,0 +1,280 @@
+package Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway
+
+import Lifecycle.{PerGame, With}
+import Mathematics.{Maff, Points}
+import Mathematics.Points.Pixel
+import _root_.Micro.Actions.Combat.Maneuvering.FleeMineralClearance
+import _root_.Micro.Actions.Combat.Decisioning.Kiting.{DragoonDuel, KiteEngine, KiteProfile, KiteProfiles}
+import Micro.Agency.OrderContinue
+import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+
+/**
+ * Kite destination (owner order, one question per unit): where the
+ * withdrawing hull steps - the cruise, the slide, the scan and the
+ * held course all read the same nets and corners, so no leg walks the
+ * duel into a pocket only the post-fix can push out of. Pure picking
+ * over explicit reads; the legs own the orders. Held headings live
+ * here beside the course they steady, reset per game with the rest.
+ */
+object Place extends PerGame {
+
+  /** Shared mineral net, in tiles: stride plus the widest ring - one
+    * net per frame for the cruise, the slide and the held course
+    * alike, so no candidate reads a different field than the others. */
+  val resourceNetTiles: Int = 17
+
+  /** Held kite headings by unit: re-deriving every frame turns forever. */
+  private val steadyHeadings = new scala.collection.mutable.HashMap[Int, (Double, Int)]()
+
+  override def reset(): Unit = { steadyHeadings.clear() }
+
+  /**
+   * Committed stride (owner order): run twelve tiles straight or
+   * subtly near it - square spins lose the loop. The straight cruise
+   * first, then subtle turns alternating to the foe-far side; only a
+   * fully blocked fan falls through to the square slide and the ring
+   * scan below. Blocked means no road for four tiles fleeing exactly
+   * away (owner rule) - the stride stays, the clearance bar stays
+   * four. Subtle turns stay inside the continuation cone, so the old
+   * order keeps cruising instead of resetting acceleration every
+   * frame.
+   */
+  def committed(
+    unit: FriendlyUnitInfo,
+    dragoon: DragoonDuel,
+    profile: KiteProfile,
+    hasMeleeNearby: Boolean,
+    fleeFirst: Boolean,
+    nearDeadFar: Boolean,
+    gunsNear: Boolean,
+    leashedAway: Pixel,
+    escapeStridePx: Double,
+    mineralsNear: Seq[Pixel],
+    geysersNear: Seq[Pixel]): Pixel = {
+    if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) {
+      val foePx = unit.matchups.targetNearest.get.pixel
+      val base = unit.pixel.radiansTo(leashedAway)
+      val square = unit.pixel.radiateRadians(base + KiteEngine.wallSlideRadians, dragoon.packBandTiles * 32.0)
+      val squareOther = unit.pixel.radiateRadians(base - KiteEngine.wallSlideRadians, dragoon.packBandTiles * 32.0)
+      val preferLeft = square.pixelDistance(foePx) >= squareOther.pixelDistance(foePx)
+      KiteEngine.pickEscapeTurn(unit.pixel, base, escapeStridePx, preferLeft, p =>
+        reachable(unit, p) && clearOfMinerals(p) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) && KiteEngine.rayClear(unit.pixel, p, _.walkable, 4.0))
+        .map(t => unit.pixel.radiateRadians(base + t, escapeStridePx).walkablePixel)
+        .filter(p => reachable(unit, p) && clearOfMinerals(p) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) && KiteEngine.fleesAway(unit.pixel, p, foePx))
+        .getOrElse({
+          val slide = wallSlide(unit, unit.matchups.targetNearest.get, leashedAway, escapeStridePx)
+          if (reachable(unit, slide) && clearOfMinerals(slide) && corridorClear(unit, slide, mineralsNear, geysersNear) && edgeClear(slide) && KiteEngine.fleesAway(unit.pixel, slide, foePx)) slide
+          else scanEscape(unit, foePx, escapeStridePx).filter(p => reachable(unit, p) && corridorClear(unit, p, mineralsNear, geysersNear)).getOrElse(fallbackSpot(unit, slide))
+        })
+    } else leashedAway
+  }
+
+  /**
+   * Steady the course: re-deriving the heading every frame from a
+   * jittering chaser turns forever instead of cruising, so a held
+   * heading stands until it lapses or the duel turns past the cone.
+   * Lone blades only: the mirror stays twitchy on purpose. New games
+   * restart the frame counter, which releases every hold.
+   */
+  def steadied(
+    unit: FriendlyUnitInfo,
+    dragoon: DragoonDuel,
+    committed: Pixel,
+    hasMeleeNearby: Boolean,
+    fleeFirst: Boolean,
+    nearDeadFar: Boolean,
+    gunsNear: Boolean,
+    escapeStridePx: Double,
+    mineralsNear: Seq[Pixel],
+    geysersNear: Seq[Pixel]): Pixel = {
+    val freshHeading = unit.pixel.radiansTo(committed)
+    val foePxOpt = unit.matchups.targetNearest.map(_.pixel)
+    steadyHeadings.get(unit.id) match {
+      case Some((held, heldFrame)) if ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar &&
+        ! dragoon.shouldRefreshHeading(heldFrame, With.frame) &&
+        KiteEngine.holdsHeading(freshHeading, held, OrderContinue.headingConeRadians) &&
+        reachable(unit, unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel) &&
+        clearOfMinerals(unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel) &&
+        corridorClear(unit, unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel, mineralsNear, geysersNear) &&
+        edgeClear(unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel) &&
+        foePxOpt.forall(foePx => KiteEngine.fleesAway(unit.pixel, unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel, foePx)) =>
+        unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel
+      case _ =>
+        if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) steadyHeadings(unit.id) = (freshHeading, With.frame)
+        committed
+    }
+  }
+
+  /**
+   * Reachability read (g3 silent death f159-195: no orders for 36f on a
+   * walkable-but-unreachable point - walkablePixel clamps across wall
+   * corners, the order hangs and the hull never goes ready again).
+   * Ground path from the hull, not just the tile flag; the scan and
+   * slide below ride the same read through their walkable closures.
+   */
+  def reachable(unit: FriendlyUnitInfo, p: Points.Pixel): Boolean =
+    p.walkable && With.paths.groundPathExists(unit.tile, p.tile)
+
+  /**
+   * Resource corridor (owner order, 1Drag_v_4Zeal): a clear spot past
+   * a mineral line still walks the hull through the field - the ban
+   * covers the whole ray, not just the endpoint, on the cruise, the
+   * slide and the held course alike. One net per frame (stride plus
+   * the widest ring), shared by every candidate below.
+   */
+  def corridorClear(unit: FriendlyUnitInfo, to: Points.Pixel, mineralsNear: Seq[Pixel], geysersNear: Seq[Pixel]): Boolean =
+    KiteEngine.corridorClear(unit.pixel, to, mineralsNear, geysersNear)
+
+  def edgeClear(p: Points.Pixel): Boolean =
+    KiteEngine.clearOfEdge(p.tile.x, p.tile.y, With.mapTileWidth, With.mapTileHeight)
+
+  /**
+   * Resource net (thin game read): minerals and geysers inside radius
+   * tiles of the hull - one shared lookup for the corridor and the
+   * backstop instead of a net per candidate.
+   */
+  def resourceNet(unit: FriendlyUnitInfo, tiles: Int): (Seq[Pixel], Seq[Pixel]) = {
+    val nearby = unit.tile.tilesInRadius(tiles).view.flatMap(_.units).toSeq
+    (nearby.filter(_.unitClass.isMinerals).map(_.pixel),
+      nearby.filter(_.unitClass.isGas).map(_.pixel))
+  }
+
+  /**
+   * Mineral ban (thin game reads over the pure rings, owner order,
+   * 1Drag_v_4Zeal): escape candidates keep off minerals and geysers -
+   * the cruise, the slide and the scan read the same net, so no leg
+   * walks the duel into a mineral pocket only the post-fix can push
+   * out of. Stricter than the asked 1.9 tiles (the rings hold 2.1 and
+   * 3.6), so the ban below always satisfies the bar above it.
+   */
+  def clearOfMinerals(p: Points.Pixel): Boolean = {
+    val nearby = p.tile.tilesInRadius(FleeMineralClearance.lookupRadiusTiles).view.flatMap(_.units).toSeq
+    FleeMineralClearance.clearOfResources(
+      p,
+      nearby.filter(_.unitClass.isMinerals).map(_.pixel),
+      nearby.filter(_.unitClass.isGas).map(_.pixel))
+  }
+
+  /**
+   * Resource-clear flee spot (owner order): large hulls wedge between
+   * fields and die there, so a flee point inside the knob rings slides
+   * onto the ring along the away-ray - the duel's direction survives,
+   * only the distance grows. The wide geyser ring strides past it to
+   * the far side instead of hugging it. The net covers the widest ring
+   * (tilesInRadius, never adjacent9 - a narrow net starves the veto).
+   * Deterministic per frame (a settled spot projects onto itself), so
+   * the dedup holds the order instead of flapping.
+   */
+  def clearFleeSpot(unit: FriendlyUnitInfo, spot: Pixel): Pixel = {
+    if ( ! FleeMineralClearance.applies(unit.unitClass.size == ProxyBwapi.Size.Large, unit.flying)) return spot
+
+    val nearby = spot.tile.tilesInRadius(FleeMineralClearance.lookupRadiusTiles).view.flatMap(_.units).toSeq
+    val minerals = nearby.filter(_.unitClass.isMinerals).map(_.pixel)
+    val geysers = nearby.filter(_.unitClass.isGas).map(_.pixel)
+    if (FleeMineralClearance.clearOfResources(spot, minerals, geysers)) return spot
+
+    FleeMineralClearance.pushClear(spot, minerals, geysers).walkablePixel
+  }
+
+  /**
+   * Pack leash (owner order): a kiter that ran more than six tiles from
+   * its nearest friendly warrior steers back toward the pack instead of
+   * across the map - but never closer to the chaser than it stands, and
+   * never on a heading that turns it back into the chase. No warriors
+   * out, no leash: a lone hull kites free. Near-dead hulls keep their
+   * far flight instead of dying among friends. The return lands on the
+   * six-tile ring, never at the friend's feet: the yield keeps its
+   * distance while the pack stays in sharing range.
+   */
+  def leashed(unit: FriendlyUnitInfo, foe: UnitInfo, away: Points.Pixel, profile: KiteProfile): Points.Pixel = {
+    val dragoon = KiteProfiles.asDragoon(profile)
+    if (dragoon.isNearDead(unit.shieldPoints, unit.unitClass.maxShields)) return away
+
+    Maff.minBy(unit.matchups.allies.view.filter(a =>
+      a.alive && a.id != unit.id && a.unitClass.isWarrior))(unit.pixelDistanceEdge(_))
+      .filter(f => KiteEngine.shouldLeash(
+        unit.pixelDistanceEdge(f) * Maff.inv32,
+        dragoon.packBandTiles,
+        f.pixelDistanceEdge(foe),
+        unit.pixelDistanceEdge(foe),
+        KiteEngine.alignedAway(unit.pixel, f.pixel, foe.pixel)))
+      .map(f => {
+        val over = f.pixel.pixelDistance(away) - dragoon.packBandTiles * 32.0
+        if (over <= 0) away else away.project(f.pixel, over).walkablePixel
+      })
+      .getOrElse(away)
+  }
+
+  /**
+   * Wall slide seam (thin game reads over the pure pick kernel): the
+   * cruise ray hit something unwalkable inside the stride, so slide
+   * square along it instead. Both slide rays are probed walkable,
+   * runway-clear and reachable, and the foe-far side wins; boxed-in
+   * falls back to the clamped point - pressing a wall we cannot leave
+   * still beats standing in the open. Slide rays need runway too:
+   * turning along a wall that pockets two tiles on just trades one
+   * trap for another. Reachability matters: walkablePixel clamps
+   * across wall corners, and an unreachable goal hangs the order.
+   */
+  def wallSlide(unit: FriendlyUnitInfo, foe: UnitInfo, away: Points.Pixel, stridePx: Double): Points.Pixel = {
+    val base = unit.pixel.radiansTo(away)
+    val leftPt = unit.pixel.radiateRadians(base + KiteEngine.wallSlideRadians, stridePx)
+    val rightPt = unit.pixel.radiateRadians(base - KiteEngine.wallSlideRadians, stridePx)
+    val (minerals, geysers) = resourceNet(unit, tiles = resourceNetTiles)
+    def rayOk(pt: Points.Pixel): Boolean =
+      pt.walkable && hasRunway(unit.pixel, pt) && With.paths.groundPathExists(unit.tile, pt.tile) && clearOfMinerals(pt) &&
+        KiteEngine.corridorClear(unit.pixel, pt, minerals, geysers) &&
+        KiteEngine.clearOfEdge(pt.tile.x, pt.tile.y, With.mapTileWidth, With.mapTileHeight)
+    KiteEngine.pickWallSlide(
+      leftBlocked = ! rayOk(leftPt),
+      rightBlocked = ! rayOk(rightPt),
+      leftFarther = leftPt.pixelDistance(foe.pixel) >= rightPt.pixelDistance(foe.pixel))
+      .map(turn => unit.pixel.radiateRadians(base + turn, stridePx).walkablePixel)
+      .getOrElse(fallbackSpot(unit, away))
+  }
+
+  /**
+   * Fallback spot (thin game reads): the clamped point when every ray
+   * fails - but never an unreachable one. A walkable-but-unreachable
+   * goal hangs the order (g3 silence f159-195); standing beats a hung
+   * order, the next frame re-votes anyway.
+   */
+  def fallbackSpot(unit: FriendlyUnitInfo, spot: Points.Pixel): Points.Pixel = {
+    val w = spot.walkablePixel
+    if (w.walkable && With.paths.groundPathExists(unit.tile, w.tile) && clearOfMinerals(w)) w else unit.pixel
+  }
+
+  /**
+   * Runway seam (thin game read over the pure kernel): slide and scan
+   * rays count only with the far horizon clear - the kernel checks ten
+   * tiles past the point, so a perpendicular wall or a tree line
+   * anywhere on a candidate ray fails it instead of pocketing it.
+   */
+  def hasRunway(from: Points.Pixel, to: Points.Pixel): Boolean =
+    KiteEngine.hasRunway(from, to, _.walkable)
+
+  /**
+   * Escape scan seam (thin game reads over the pure kernel): the
+   * straight cruise walks into the mouth and both square turns fail it
+   * too, so sample the ring and take the walkable, runway-clear pixel
+   * farthest from the chaser. Resource-adjacent rays never win (owner
+   * order, 1Drag_v_4Zeal): the same tilesInRadius net the final
+   * clearance reads, so the ring chooses around the fields instead of
+   * relying on the post-fix alone. Deterministic, so no in-place
+   * hopping. Candidates need a ground path from the hull - walkable is
+   * not reachable across wall corners. Boxed-in finds nothing and the
+   * press holds the slide point.
+   */
+  def scanEscape(unit: FriendlyUnitInfo, foePx: Points.Pixel, stridePx: Double): Option[Points.Pixel] = {
+    // The net covers the stride plus the widest ring: corridor samples
+    // and dead-end rays read past the candidate, so a 5-tile net
+    // around the hull would blind them to the far half of the ray.
+    val nearby = unit.tile.tilesInRadius(FleeMineralClearance.lookupRadiusTiles + (stridePx / 32).toInt).view.flatMap(_.units).toSeq
+    KiteEngine.scanEscape(unit.pixel, foePx, stridePx,
+      t => t.walkable &&
+        KiteEngine.clearOfEdge(t.x, t.y, With.mapTileWidth, With.mapTileHeight) &&
+        With.paths.groundPathExists(unit.tile, t),
+      nearby.filter(_.unitClass.isMinerals).map(_.pixel),
+      nearby.filter(_.unitClass.isGas).map(_.pixel))
+  }
+}
