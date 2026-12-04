@@ -2,7 +2,7 @@ package Micro.Actions.Combat.Decisioning.Kiting
 
 import Mathematics.Maff
 import Mathematics.Points.{Pixel, Tile}
-import Micro.Actions.Combat.Maneuvering.FleeMineralClearance
+import Micro.Actions.Combat.Maneuvering.IsReasonablePositionToRun
 
 /**
  * Kite engine (owner order: compose, never reimplement): every pure
@@ -589,7 +589,7 @@ object KiteEngine {
     val dy = if (dist <= 0) 0.0 else (to.y - from.y) / dist
     (0 to steps).forall(i => {
       val along = i * 32.0
-      FleeMineralClearance.clearOfResources(
+      IsReasonablePositionToRun.clearOfResources(
         Pixel((from.x + dx * along).toInt, (from.y + dy * along).toInt),
         minerals,
         geysers)
@@ -618,7 +618,7 @@ object KiteEngine {
       from.radiateRadians(a, stridePx)
     }).filter(p =>
       walkable(p.tile) && hasRunway(from, p, walkable) &&
-        FleeMineralClearance.clearOfResources(p, minerals, geysers) &&
+        IsReasonablePositionToRun.clearOfResources(p, minerals, geysers) &&
         corridorClear(from, p, minerals, geysers) &&
         onwardEscape(p, foe, walkable))
     cands.reduceOption((a, b) => if (a.pixelDistance(foe) >= b.pixelDistance(foe)) a else b)

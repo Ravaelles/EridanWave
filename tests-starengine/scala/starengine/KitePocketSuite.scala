@@ -2,7 +2,7 @@ package starengine
 
 import Mathematics.Points.{Pixel, Tile}
 import Micro.Actions.Combat.Decisioning.Kiting.KiteEngine
-import Micro.Actions.Combat.Maneuvering.FleeMineralClearance
+import Micro.Actions.Combat.Maneuvering.IsReasonablePositionToRun
 import ProxyBwapi.Races.{Neutral, Protoss}
 import ProxyBwapi.UnitClasses.UnitClasses
 import bwapi.UnitType
@@ -92,7 +92,7 @@ class KitePocketSuite extends AnyFunSuite with StarEngineSuite {
     private def mineralClear(px: Double, py: Double): Boolean = {
       val minerals = mineralField.map { case (x, y) => Pixel(x.toInt, y.toInt) }
       val gases = geysers.map { case (x, y) => Pixel(x.toInt, y.toInt) }
-      FleeMineralClearance.clearOfResources(Pixel(px.toInt, py.toInt), minerals, gases)
+      IsReasonablePositionToRun.clearOfResources(Pixel(px.toInt, py.toInt), minerals, gases)
     }
 
     private def fleesAway(mx: Double, my: Double, tx: Double, ty: Double, fx: Double, fy: Double): Boolean = {

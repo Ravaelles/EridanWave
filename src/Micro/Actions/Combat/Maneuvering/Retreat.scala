@@ -153,13 +153,13 @@ object Retreat extends Action {
       case MicroPathing.WaypointForces => "Force"
     }
     // Large land units wedge between fields and die there, so their flee
-    // spots stay clear of minerals and geysers by the FleeMineralClearance
+    // spots stay clear of minerals and geysers by IsReasonablePositionToRun
     // knobs (one shared rule, not a second predicate next to it). The net
     // covers the widest ring (never adjacent9 - a narrow net starves the
     // veto). The wide geyser ring strides past it to the far side instead
     // of hugging it - that hug designated the dead spot.
     def resourcesNear(pixel: Pixel): (Seq[Pixel], Seq[Pixel]) = {
-      val nearby = pixel.tile.tilesInRadius(FleeMineralClearance.lookupRadiusTiles).view.flatMap(_.units).toSeq
+      val nearby = pixel.tile.tilesInRadius(IsReasonablePositionToRun.lookupRadiusTiles).view.flatMap(_.units).toSeq
 
       (nearby.filter(_.unitClass.isMinerals).map(_.pixel),
         nearby.filter(_.unitClass.isGas).map(_.pixel))
@@ -167,9 +167,9 @@ object Retreat extends Action {
     def clearOfResources(pixel: Pixel): Boolean = {
       val (minerals, geysers) = resourcesNear(pixel)
 
-      FleeMineralClearance.clearOfResources(pixel, minerals, geysers)
+      IsReasonablePositionToRun.clearOfResources(pixel, minerals, geysers)
     }
-    val largeFleer = FleeMineralClearance.applies(unit.unitClass.size == ProxyBwapi.Size.Large, unit.flying)
+    val largeFleer = IsReasonablePositionToRun.applies(unit.unitClass.size == ProxyBwapi.Size.Large, unit.flying)
     val waypoint = ?(largeFleer,
       MicroPathing.bestWaypoints(unit, force, ?(goalOrigin, Some(unit.agent.safety), None), goalSafety && safetyIsSafe, tilePath, adjustPath = true)
         .find(w => clearOfResources(w._1)).map { case (p, leg) => (p, legName(leg)) }.getOrElse(waypointOrigin),

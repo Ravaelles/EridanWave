@@ -65,7 +65,6 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
     "Micro.Actions.Combat.Maneuvering.DOdge",
     "Micro.Actions.Combat.Maneuvering.DownhillPathfinder",
     "Micro.Actions.Combat.Maneuvering.FleeRelocation",
-    "Micro.Actions.Combat.Maneuvering.FleeMineralClearance",
     "Micro.Actions.Combat.Maneuvering.MineralLineHeat",
     "Micro.Actions.Combat.Maneuvering.AirFlee",
     "Micro.Actions.Combat.Maneuvering.CornerAntiStuckGuard",
@@ -122,6 +121,7 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
 
   /** Readers: take units, return data, write nothing (audit-verified). */
   private val exemptRead: Map[String, String] = Map(
+    "Micro.Actions.Combat.Maneuvering.IsReasonablePositionToRun" -> "run-spot verdict kernels plus per-game cluster cache; callers issue",
     "Micro.Actions.Combat.Decisioning.Kiting.KiteSituation" -> "fact snapshot for KiteDecision; decides nothing",
     "Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway.Place" -> "destination pixels for the kite leg; caller issues",
     "Micro.Actions.Protoss.Zealot.Leash.LeashSituation" -> "fact snapshot for LeashDecision; decides nothing",

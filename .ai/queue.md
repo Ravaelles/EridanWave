@@ -29,6 +29,7 @@ Details live in `details/` - the queue keeps one line per item.
 - Wall-e ranking: needs a wall game (ladder PvT depot or PvP wall-in) + UMS Sunkens A/B. No game, no touch.
 - Zealot leash as Close leg + blade worth-gate KEPT (ZDZD 1-1, first points in 6 games). Open owner calls: screen-doctrine vs kiting guns (generalize BehindGoons to dragoons?); spot-release on distant blips vs pinned doctrine.
 - Stardust parity (KiteAway resets attack-stuck only): KEPT, zero behavior; Unstick tripwire at 0 fires - benefit unproven live.
+- IsReasonablePositionToRun (owner: Drag_v_Zeal pocket escapes): one check() for every run - 2.1/3.6 rings (above the 2.0/3.0 floors), 6.0 cluster-medoid ban (pre-game neutral medoids, 5.0 gap), 3x3 wall margin (0.8-tile grid form), 10-tile onward horizon; FleeMineralClearance deleted, all readers migrated; Place cruise/slide/scan/valve/held + AvoidUnseenKillers fan read it. Base 1833 + StarEngine 2096 green, jar synced. A/B: 1v1 2-0 (f530/4 + f728/10, clean cadence, over the 0-2 bar inside the baseline band); Drag_v_Zeal 0-2 k0/l0 - duel never starts (zero KiteGate/Volley, rally/dress mill), parked cold-start, not the escape. KEEP as safety net (zero regression); contact reps need the BE/dressLeg unpark call.
 
 ## Parked review (do not touch bez decyzji wlasciciela)
 

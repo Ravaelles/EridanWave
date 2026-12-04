@@ -2,10 +2,11 @@ package Micro.Actions.Combat.Maneuvering
 
 import Lifecycle.With
 import Mathematics.Maff
-import Mathematics.Points.Pixel
+import Mathematics.Points.{Pixel, Tile}
 import Micro.Actions.BehaviorContract
 import Micro.Agency.Commander
 import Micro.Coordination.Pushing.TrafficPriorities
+import Micro.Actions.Combat.Decisioning.Kiting.KiteEngine
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
 /**
@@ -56,12 +57,38 @@ object AvoidUnseenKillers extends BehaviorContract {
     if (unit.flying || ! unit.unitClass.isWarrior) return false
     if ( ! shouldAvoid(unit.tileDistanceEdge(killer), radiusTiles)) return false
 
-    unit.agent.forceTo(awayFrom(unit.pixel, killer.pixel, fleeTiles).walkablePixel)
+    val away = awayFrom(unit.pixel, killer.pixel, fleeTiles).walkablePixel
+    unit.agent.forceTo(reasonableAway(unit, killer.pixel, away, fleeTiles))
     unit.agent.escalatePriority(TrafficPriorities.Dodge)
     Commander.move(unit)
     unit.agent.act(label)
 
     true
+  }
+
+  /**
+   * Run-spot verdict (owner order, Drag_v_Zeal): the straight-away
+   * point reads the one flee verdict first - walkable, off the walls,
+   * off the resources, off the cluster middles, with somewhere to
+   * walk onward. A banned straight point fans the ring at the same
+   * stride for the farthest reasonable ray instead; an all-banned fan
+   * keeps the raw point (standing under an unseen blade is dying, a
+   * pocket is only maybe dying).
+   */
+  def reasonableAway(unit: FriendlyUnitInfo, foePx: Pixel, away: Pixel, fleeTiles: Double): Pixel = {
+    val nearby = unit.tile.tilesInRadius(IsReasonablePositionToRun.lookupRadiusTiles).view.flatMap(_.units).toSeq
+    val minerals = nearby.filter(_.unitClass.isMinerals).map(_.pixel)
+    val geysers = nearby.filter(_.unitClass.isGas).map(_.pixel)
+    val medoids = IsReasonablePositionToRun.clusterMedoids
+    def reasonable(p: Pixel): Boolean =
+      IsReasonablePositionToRun.check(p, foePx, (_: Tile).walkable, minerals, geysers, medoids)
+    if (reasonable(away)) return away
+
+    (0 until KiteEngine.scanDirs).view
+      .map(i => unit.pixel.radiateRadians(i * 2 * math.Pi / KiteEngine.scanDirs, fleeTiles * 32.0).walkablePixel)
+      .filter(reasonable)
+      .reduceOption((a, b) => if (a.pixelDistance(foePx) >= b.pixelDistance(foePx)) a else b)
+      .getOrElse(away)
   }
 
   /** Convenience: find and flee in one call for the child brains. */
