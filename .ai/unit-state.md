@@ -1,7 +1,8 @@
-# Stan jednostki zamiast ifów: AdvanceGate i Close poza fazą walki (living doc na pracę po kompresji kontekstu)
+# Stan jednostki zamiast ifów: AdvanceGate i Close poza fazą walki (living doc)
 
-Status: zebrane 2026-12-04, NIE zaimplementowane. Najpierw potwierdzić
-na żywca z focus-logiem (`.ai/behavior-log.md`), potem budować.
+Status: WDROŻONE 2026-12-04 (P0-P3, 4 commity: f89ac6e77, 0f7447ae8, 7188e1941, 813cb88d4;
+baza 1813 + StarEngine doctrine green, jar w slocie). Ten plik to doktryna
++ luki + stan drzewa na świeży start.
 
 ## Doktryna właściciela (słowo w słowo, do trzymania się)
 
@@ -22,6 +23,44 @@ startować w tej fazie.
    a wykonał się Close (i StandAndFire bez strzału).
 2. Od pierwszych klatek (0-30) konflikt AdvanceGate vs ForceAttack:
    dwie klasy non-stop się nadpisują (rozkaz marszu vs rozkaz ataku).
+
+## Wdrożenie (fakir z kodu i gier, nie plan)
+
+P0 (f89ac6e77, zero behavior): `UnitState.stateFor/family/stateOfPhase`
++ `OrderShadow.tallyState/stateSummary` + EndOfGame. Kernel pinowany
+red-first (UnitStateSuite), cień mierzy wyłącznie.
+
+P1 (0f7447ae8): `FightDispatcher.groupsFor` (red-first suite) - pre-gates
++ tylko rodzina stanu, `hintStart` usunięty (dead). Brak claimu w rodzinie
+= `UnitHold` probe (change-only, bez rozkazu - act() zanieczyściłby
+FlapLedger). Walk-technique exemption (Dodge+March) nietknięty.
+
+P2 (7188e1941): `ForcedAttackDuelStage` ostatnia w fazie Close (gate
+`claimsForcedApproach` red-first + vintage `combat.forcedDuel/forcedVictim`
+pisany raz w `FightSnapshot.read`, czytany przez stan/nogę/marsz-brace;
+`braceLatch` dzielony). `forcedDuel` (okno 2.0-2.5, zdrowe działo, bez
+one-touch, poza contact-duel) zamyka zamiast dressować; `drillStandsDown`
+(formForced) demotuje Kite (stary fallback werdyktu, nazwany z przodu);
+`ForceAttack` dopuszczony w `FormationPack` (drillująca linia strzela
+zamiast stać - inaczej noga w fazie Close nie sięga ramy wetowanej przez
+skład). Contact-abstain `UnitHold` w ogonie engage. Semantyka Close:
+nigdy nie preemptuje Shoot/Kite (pin w FightFlowOrderSuite) + cooling/
+worth/shells/retreat veta nietknięte.
+
+P3 (813cb88d4): `OrderShadow.tallyBe/beSummary` (jedna linia w
+`Action.act`, tylko leaf-claimy `Be*`; EndOfGame) + jeden vintage
+`combat.foeNearContact` (snapshot pisze, March i ForcedAttack czytają).
+Retirement legacy `Be*`: brak gier z unikalnymi claimami (1v1: zero,
+ZDL: tylko BeDetector-observer) - miernik czeka na batch.
+
+A/B (jar z drzewa): 1v1 4-0 (V530-563, hity 4-6 vs baseline 6-14,
+kill-time równy, first volley f83-143 vs f32 - kontakt nondonowany)
++ ZDL 1-1 (V32/3 f926 SZYBCIEJ niż baseline V1190/V959; D26/4 f4820).
+DŁUG: młyn ZDL-g2 (Walk/Search 59x + Hold<>AttackMove 275x od f730)
+to tekstura zaparkowanej dziury mop-up/closure na migoczącym latchu
+(Walk-roam vs Hunt-roam) - baseline 2-0 bo hint Move omijał Search
+i Walk-roam szedł steady. Następny unit: własność blind-młyna
+(state-latch? unifikacja roamów? - najpierw vintage migotania).
 
 ## Analiza mechanizmu (potwierdzone czytaniem kodu, nie domysły)
 
@@ -84,31 +123,28 @@ startowała:
 3. Rally/brace w kontakcie: celowo poza wetem. Jeżeli live pokaże
    ICH flap z duelem, rozszerzyć weto - nie zgadywać.
 
-## Kierunek strukturalny (do zaprojektowania na świeżo, nie klepać ifów)
+## Kierunek strukturalny (wdrożony 2026-12-04 - to już nie projekt)
 
-Jeden stan jednostki na klatkę (Fleeing / Fighting / Advancing...),
-liczony PRZED dispatch z tych samych danych co FightSnapshot, a
-dispatcher puszcza TYLKO rodzinę faz tego stanu (rozłączność przez
-konstrukcję, nie przez bramki w nogach):
+Jeden stan jednostki na klatkę (`UnitState.stateFor` nad `FightSnapshot`),
+dispatcher puszcza TYLKO rodzinę faz stanu (`groupsFor` + pre-gates),
+rozłączność przez konstrukcję:
 
-- Fleeing: tylko Dodge + Kite (żadnych plantów/holdów ataku).
-- Fighting: tylko Shoot (Volley) + Close-duel, BEZ March i BEZ
-  formacji/dress. ForceAttack jako noga FIGHT (nie marszu).
-- Advancing: tylko Dress + March, ale start marszu wyłącznie gdy
-  żaden wróg w zasięgu+2 (weto już to robi - przenieść na poziom
-  stanu zamiast ifa w nodze).
+- Fleeing: Dodge + CrucialShoot + Retreat (żadnych plantów/holdów ataku).
+- Fighting: CrucialShoot + Shoot (Volley) + Close-duel (w tym ForceAttack
+  jako ostatnia noga), BEZ March i BEZ Dress.
+- Kiting: tylko Kite (loaded plantuje przez HoldVolley).
+- Closing: Search (Hunt) + Close (w tym ForceAttack) - zamykanie i duchy.
+- Advancing: Dress + March, kontakt-duel gasi marsz (vintage, nie if).
+- Idle: sam March (brak rozkazów, nogi do nikogo).
 
-Do rozstrzygnięcia na świeżo (nie ruszane w tej turze):
-- gdzie dokładnie liczyć stan (FightSnapshot vs osobny kernel),
-- czy Close to noga FIGHT (wtedy zostaje) czy osobna faza do
-  wygaszenia (właściciel: niższy priorytet - zdefiniować formalnie:
-  Close startuje tylko gdy Volley nie strzela I Kite nie ktituje?),
-- co robi fallthrough gdy w kontakcie abstainuje WSZYSTKO
-  (dziś: Charge albo stanie - zdefiniować jawnie zamiast milczenia).
+Rozstrzygnięte danymi: Close to faza FIGHT (po Shoot i Kite, pin
+kolejności); ForceAttack to noga Close (nie marszu); jawny HOLD to
+probe-only (bez rozkazu); drill stand-down i forced window liczy stan,
+nie fallback.
 
 ## Stan drzewa na świeży start (fakty, nie plany)
 
-WPIĘTE i zielone (baza 1788, StarEngine 26/26):
+WPIĘTE i zielone (baza 1813, StarEngine doctrine green):
 - isAllowedToVolley: jedno miejsce na pozwolenie salwy (Volley,
   loadedShot, Abuse, charge). One-touch veto w środku.
 - Search tylko po niewidzialnym na UMS (mop-up nie wchodzi w walkę).
