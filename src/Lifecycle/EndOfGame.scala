@@ -43,6 +43,7 @@ object EndOfGame {
     System.out.println(AdvanceSplit.summary())
     System.out.println(OrderShadow.summary())
     System.out.println(OrderShadow.stateSummary())
+    System.out.println(OrderShadow.beSummary())
     System.out.println(VolleyWaste.summary())
     System.out.println(HitsTaken.summary())
     System.out.println(FlapLedger.summary())

@@ -1792,7 +1792,8 @@ class KiteDecisionSuite extends AnyFunSuite {
       dressHolds = false,
       closeCalled = true,
       searchWanted = false,
-      forcedDuel = false)
+      forcedDuel = false,
+      drillStandsDown = false)
     assert(FightPhaseKernel.phaseFor(snapshot) == FightPhase.Kite)
   }
 
@@ -1854,7 +1855,8 @@ class KiteDecisionSuite extends AnyFunSuite {
       dressHolds = false,
       closeCalled = false,
       searchWanted = false,
-      forcedDuel = false)
+      forcedDuel = false,
+      drillStandsDown = false)
     assert(FightPhaseKernel.phaseFor(snapshot) == FightPhase.March)
   }
 

@@ -61,7 +61,8 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
       dressHolds = false,
       closeCalled = nearest.exists(f => me.dist(f) > me.rangeAgainst(f)),
       searchWanted = false,
-      forcedDuel = false)
+      forcedDuel = false,
+      drillStandsDown = false)
   }
 
   /** Executor mapping: phase to feet, mirroring the live legs. */

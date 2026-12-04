@@ -117,11 +117,11 @@ class SquadStateSuite extends AnyFunSuite {
       "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim",
       "Hunt", "Scavenge"))
     assert(FormationPending.allowed == Set(
-      "Formation",
+      "Formation", "ForceAttack",
       "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide",
       "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim"))
     assert(FormationReady.allowed == Set(
-      "Formation",
+      "Formation", "ForceAttack",
       "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide",
       "ContainFire", "AlwaysAttack",
       "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim"))

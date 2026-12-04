@@ -436,6 +436,11 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
     * below read this vintage instead of rescanning the victim. */
   var forcedDuel            : Boolean = false
   var forcedVictim          : Option[UnitInfo] = None
+  /** Live contact band, written once per frame by FightSnapshot.read
+    * (owner order, rule 11): a live visible warrior inside our reach
+    * plus two - the march legs and the fight forced attack below read
+    * this vintage instead of rescanning the enemy set each. */
+  var foeNearContact        : Boolean = false
   var technique             : Technique = Fight
   var framesUntilShot       : Int = Forever()
   var framesToPokeTarget    : Option[Int] = None

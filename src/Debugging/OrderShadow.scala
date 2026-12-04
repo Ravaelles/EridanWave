@@ -25,6 +25,7 @@ object OrderShadow extends PerGame {
     frames = 0
     statePairs.clear()
     stateFrames = 0
+    beClaims.clear()
   }
 
   /** One duel frame: the kernel's order and the dispatch's order.
@@ -73,6 +74,30 @@ object OrderShadow extends PerGame {
     if (splits.isEmpty) return s"### State shadow: $stateAgreeRate% agree (${stateFrames}f)"
 
     s"### State shadow: $stateAgreeRate% agree (${stateFrames}f); splits: $splits"
+  }
+
+  private val beClaims = new mutable.HashMap[String, Int]().withDefaultValue(0)
+
+  /**
+   * Legacy-brain shadow (owner order, unit-state dispatch P3): every
+   * claimed Be* leaf tallies its name - the retirement question ("does
+   * this brain ever own a frame no dispatch stage would?") gets numbers
+   * instead of opinions. Non-Be claims never tally: movers and
+   * kernels are not legacy brains. Counted, never gated - the next
+   * batch that shows zero unique claims retires the brain.
+   */
+  def tallyBe(name: String): Unit = {
+    if ( ! name.startsWith("Be")) return
+
+    beClaims(name) += 1
+  }
+
+  /** Claimed frames per legacy brain, most vocal first, or the quiet ledger. */
+  def beSummary(maxRows: Int = 8): String = {
+    if (beClaims.isEmpty) return "### Be shadow: no legacy claims"
+
+    val rows = beClaims.toSeq.sortBy(-_._2).take(maxRows).map { case (name, count) => s"$name $count" }.mkString(", ")
+    s"### Be shadow: $rows"
   }
 
   /** Worst mismatch pairs first, agreement excluded. */

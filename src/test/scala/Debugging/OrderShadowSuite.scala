@@ -75,4 +75,21 @@ class OrderShadowSuite extends AnyFunSuite {
     assert(report.contains("100%"))
     assert( ! report.contains(">"))
   }
+
+  test("legacy-brain shadow counts claimed frames per brain, nobody else") {
+    OrderShadow.reset()
+    OrderShadow.tallyBe("BeZealotVsZealot")
+    OrderShadow.tallyBe("BeZealotVsZealot")
+    OrderShadow.tallyBe("BeCarrier")
+    OrderShadow.tallyBe("Follow")
+    val report = OrderShadow.beSummary()
+    assert(report.contains("BeZealotVsZealot 2"))
+    assert(report.contains("BeCarrier 1"))
+    assert( ! report.contains("Follow"))
+  }
+
+  test("legacy-brain shadow stays quiet without claims") {
+    OrderShadow.reset()
+    assert(OrderShadow.beSummary().contains("no legacy claims"))
+  }
 }

@@ -247,12 +247,11 @@ private[Decisioning] object EngagePipeline {
       // Duel owns contact (owner order, AdvanceGate/ForceAttack flap):
       // one vintage for every leg below, so the force, the march and
       // the aiming hold never disagree about who owns a contact frame.
-      val foeNear = unit.matchups.enemies.exists(e =>
-        e.alive && e.visible && e.unitClass.isWarrior && unit.canAttack(e, EngageAdvance.contactDuelTiles))
+      // Written once per frame by the snapshot (rule 11), read here.
       val aimingVolley = unit.unitClass.isWarrior && ! combat.shouldRetreat &&
         VolleyHold.shouldVolley(retreating = false, unit.cooldownLeft, combat.designatedInRange) &&
         ! EngagePipeline.oneTouchVeto(unit, combat.target) &&
-        ! EngageAdvance.duelOwnsContact(foeNear)
+        ! EngageAdvance.duelOwnsContact(combat.foeNearContact)
       val meleeStatic = unit.unitClass.melee && ! combat.shouldRetreat && Maff.minBy(unit.matchups.targetsInRange)(
         _.pixelDistanceEdge(unit)).exists(_.unitClass.isBuilding)
       // Close-vetoed advance (owner order, Dragoons_v_Zealots): the duel
@@ -297,7 +296,7 @@ private[Decisioning] object EngagePipeline {
         // through contact while the duel abstains only trades the frame
         // back and forth. The forced window lives in the Close phase
         // now, on the same vintage, so contact still closes through it.
-        if (EngageAdvance.duelOwnsContact(foeNear)) return UnitControl.Declined
+        if (EngageAdvance.duelOwnsContact(combat.foeNearContact)) return UnitControl.Declined
 
         drillOrChase(unit, combat, foe, liveContact, movedRecently, outgunsBadly, armedNear)
 
@@ -769,8 +768,7 @@ private[Decisioning] object EngagePipeline {
       val duelCannotClose = advance && ! Tactic.Squads.Decisions.SquadState.allows(unit, CloseDuelStage.name)
       val aimingVolley = unit.unitClass.isWarrior && ! combat.shouldRetreat &&
         VolleyHold.shouldVolley(retreating = false, unit.cooldownLeft, combat.designatedInRange) &&
-        ! EngageAdvance.duelOwnsContact(unit.matchups.enemies.exists(e =>
-          e.alive && e.visible && e.unitClass.isWarrior && unit.canAttack(e, EngageAdvance.contactDuelTiles))) &&
+        ! EngageAdvance.duelOwnsContact(combat.foeNearContact) &&
         ! EngagePipeline.oneTouchVeto(unit, combat.target)
       val meleeStatic = unit.unitClass.melee && ! combat.shouldRetreat && Maff.minBy(unit.matchups.targetsInRange)(
         _.pixelDistanceEdge(unit)).exists(_.unitClass.isBuilding)

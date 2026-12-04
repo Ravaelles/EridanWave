@@ -69,7 +69,14 @@ abstract class Action extends BehaviorContract {
         if (latch(unit.id, enterCondition(unit), exitCondition(unit))) {
           val previousCredit = unit.agent.lastAction
           val verdict = perform(unit)
-          if (giveCredit && verdict.claimed) unit.agent.act(name)
+          if (giveCredit && verdict.claimed) {
+            unit.agent.act(name)
+            // Legacy-brain shadow (owner order, unit-state dispatch P3):
+            // every claimed Be* leaf tallies - the retirement question
+            // gets numbers instead of opinions. Counting only, the
+            // frame is untouched.
+            Debugging.OrderShadow.tallyBe(name)
+          }
           if (With.configuration.debugging && ! isContainer && verdict.claimed) {
             unit.agent.actions += name
           }

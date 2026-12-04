@@ -32,7 +32,8 @@ final case class FightSnapshot(
   dressHolds: Boolean,
   closeCalled: Boolean,
   searchWanted: Boolean,
-  forcedDuel: Boolean)
+  forcedDuel: Boolean,
+  drillStandsDown: Boolean)
 
 object FightSnapshot {
 
@@ -67,6 +68,7 @@ object FightSnapshot {
     // margin above; the state reads the snapshot field.
     val foeNearContact = unit.matchups.enemies.exists(e =>
       e.alive && e.visible && e.unitClass.isWarrior && unit.canAttack(e, EngageAdvance.contactDuelTiles))
+    combat.foeNearContact = foeNearContact
     val forcedVictim = Maff.minBy(unit.matchups.targets.view.filter(t =>
       t.alive && t.visible && t.unitClass.isWarrior && unit.canAttack(t)))(
       unit.pixelDistanceEdge(_))
@@ -108,7 +110,14 @@ object FightSnapshot {
       dressHolds = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Dress,
       closeCalled = readClose(unit),
       searchWanted = readSearch(unit, combat, target, motionHeld),
-      forcedDuel = combat.forcedDuel)
+      forcedDuel = combat.forcedDuel,
+      // Forced drill (owner order): while the forming window runs the
+      // kite stands down for the line - the verdict below would decline
+      // it through the duel permission, so the state never claims
+      // Kiting here. The window above still closes, the dress still
+      // forms: the old fallback order, named up front.
+      drillStandsDown = unit.squad.exists(squad =>
+        Tactic.Squads.Decisions.SquadState.formForced(squad, With.frame)))
   }
 
   /** Retreat read: the held squad verdict, overruled by the cluster posture. */

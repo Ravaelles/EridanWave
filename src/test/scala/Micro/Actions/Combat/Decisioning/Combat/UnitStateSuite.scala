@@ -24,7 +24,8 @@ class UnitStateSuite extends AnyFunSuite {
     dressHolds = false,
     closeCalled = false,
     searchWanted = false,
-    forcedDuel = false)
+    forcedDuel = false,
+    drillStandsDown = false)
 
   test("no orders, no duel: the hull is idle and walks only") {
     assert(UnitState.stateFor(base.copy(canAct = false)) == UnitState.Idle)
@@ -83,6 +84,12 @@ class UnitStateSuite extends AnyFunSuite {
     assert(UnitState.stateFor(base.copy(forcedDuel = true, dressHolds = true)) == UnitState.Closing)
     assert(UnitState.stateFor(base.copy(forcedDuel = true, kiteWanted = true)) == UnitState.Kiting)
     assert(UnitState.stateFor(base.copy(forcedDuel = true, loadedShot = true)) == UnitState.Fighting)
+  }
+
+  test("a forced drill stands the kite down: the window closes instead") {
+    assert(UnitState.stateFor(base.copy(kiteWanted = true, drillStandsDown = true)) == UnitState.Advancing)
+    assert(UnitState.stateFor(base.copy(kiteWanted = true, drillStandsDown = true, forcedDuel = true)) == UnitState.Closing)
+    assert(UnitState.stateFor(base.copy(kiteWanted = true, drillStandsDown = false)) == UnitState.Kiting)
   }
 
   test("the state agrees with the phase kernel on every row but the forced window") {

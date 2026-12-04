@@ -42,7 +42,7 @@ object UnitState {
     else if (s.retreatOrdered) Fleeing
     else if (s.loadedShot) Fighting
     else if (s.searchWanted) Closing
-    else if (s.kiteWanted) Kiting
+    else if (s.kiteWanted && ! s.drillStandsDown) Kiting
     else if (s.forcedDuel) Closing
     else if (s.dressHolds) Advancing
     else if (s.closeCalled) Closing

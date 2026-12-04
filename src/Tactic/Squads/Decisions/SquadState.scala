@@ -64,7 +64,7 @@ object SquadState extends PerGame {
   val SurvivalPack: Set[String] = Set(
     "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim")
   val FormationPack: Set[String] = Set(
-    "Formation")
+    "Formation", "ForceAttack")
   val MarchPack: Set[String] = Set(
     "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide")
   val HuntPack: Set[String] = Set(
