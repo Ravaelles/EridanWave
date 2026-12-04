@@ -26,6 +26,8 @@ class PurpleWave extends DefaultBWListener {
         Walls.logInfo = With.configuration.logstd
         JBWEBWrapper.onStart()
         With.history.onStart()
+        Debugging.HitsTaken.reset()
+        Debugging.VolleyWaste.reset()
         With.units.onStart()
         UmsMode.detectAndApply()
         With.grids.creep.update()
@@ -113,6 +115,9 @@ class PurpleWave extends DefaultBWListener {
       With.storyteller.onEnd()
       With.simulation.onEnd()
       With.manners.onEnd(isWinner)
+      // Cross-bot ledgers, reported once (same format as EridanWave).
+      With.logger.debug(Debugging.VolleyWaste.summary())
+      With.logger.debug(Debugging.HitsTaken.summary())
       Debugging.CherryVis.CherryVis.finish(isWinner)
       // Terminate the combat visualizer if we launched it at start
       try { if (With.configuration != null && With.configuration.debugging && With.configuration.simviz) Debugging.CombatVisIO.terminateVisualizer() } catch { case exception: Exception => With.logger.quietlyOnException(exception) }

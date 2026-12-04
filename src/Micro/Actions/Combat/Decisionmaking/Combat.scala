@@ -63,6 +63,20 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     innerPerform()
     restrainedFrames += ?(restrained, 1.0, -0.5) * With.framesSince(unit.agent.lastFrame)
     restrainedFrames = Math.max(0, restrainedFrames)
+    // Cross-bot ledgers (observation only, never behavior): volley waste
+    // and hits taken, same math and format as EridanWave, so UMS batches
+    // compare on numbers instead of impressions. Read after the duel ran.
+    val enemyInBonusReach = unit.matchups.targets.exists(t =>
+      t.visible && Debugging.VolleyWaste.inBonusReach(unit.pixelsToGetInRange(t)))
+    Debugging.VolleyWaste.bump(unit.id, unit.unitClass.toString, unit.cooldownLeft, enemyInBonusReach, unit.order, unit.unitClass.isWarrior,
+      frame = With.frame, staleFrames = With.latency.latencyFrames + 1,
+      retreating = shouldRetreat,
+      hasHittableNear = enemyInBonusReach,
+      standingStill = unit.speed < 1.0,
+      framesSinceAttack = With.framesSince(unit.lastFrameStartingAttack),
+      periodFrames = unit.cooldownMaxAirGround,
+      latencyFrames = With.latency.latencyFrames)
+    if (unit.unitClass.isWarrior) Debugging.HitsTaken.bump(unit.id, unit.unitClass.toString, unit.totalHealth)
   }
   def innerPerform(): Unit = {
     if (unit.agent.toAttack.isEmpty) {
