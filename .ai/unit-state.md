@@ -26,6 +26,23 @@ startować w tej fazie.
 
 ## Wdrożenie (fakir z kodu i gier, nie plan)
 
+FOLLOW-UP N1-N4 (commit b6b89ccb0; baza 1820):
+- N1 strand: march backstop (`UnitState.backstopMarch`: Closing + unclaimed
+  + brak kontaktu; tripwire `MarchBackstop` - far-strand nie wrócił) +
+  `forcesDuelWindow` pokrywa contact-band przy wetowanym Close (kernel
+  red-first w EngageAdvanceSuite; DL-statua f349 i ZDL-statua zamknięte).
+- N1 młyn: `HuntBehavior.roamHeld` (jeden latch-holder, PerGame-reset;
+  zwalnia tylko lokalny kontakt) + `roamHeld=false` default w
+  `shouldHunt/shouldSearch` (red-first; reszta call-site'ów bit-identyczna)
+  + wpięcie w HuntStage i obie ścieżki WalkStage. Walk/Search 826x martwy,
+  RoamHold jeden flip na kadłub.
+- N2: cień rozdzielony (agree po claimowanych + unclaimed-per-state +
+  cross-family tripwire; live 100% agree, zero cross-family).
+- N3: cross-pin DuelOrder<->UnitState (red-check flipem).
+- N4: ForceAttack watch (98-221x na swarmach; 0x na 1v1-sliverach - nisza
+  udokumentowana) + sonda `marginBlocksLoaded` w snapshocie (1 blok/1v1,
+  zero na swarmach - margines zostaje).
+
 P0 (f89ac6e77, zero behavior): `UnitState.stateFor/family/stateOfPhase`
 + `OrderShadow.tallyState/stateSummary` + EndOfGame. Kernel pinowany
 red-first (UnitStateSuite), cień mierzy wyłącznie.

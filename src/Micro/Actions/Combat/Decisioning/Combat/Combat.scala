@@ -181,9 +181,13 @@ private[Decisioning] object TechniquePipeline {
       val freshExists = HuntBehavior.huntables(unit).exists(t =>
         HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding))
       if ( ! mopUpOwnsUnclaimed(dressHeld, retreatHeld, hasVisibleEnemies, freshExists)) return UnitControl.Declined
-      if (HuntBehavior.run(unit, HuntBehavior.roamHeld(unit))) return UnitControl.Claimed
+      // One roam vintage for both legs below (owner order, unit-state
+      // follow-up N1): the hunt and the search roam the same spot
+      // through the same flicker instead of trading destinations.
+      val roamHeld = HuntBehavior.roamHeld(unit)
+      if (HuntBehavior.run(unit, roamHeld)) return UnitControl.Claimed
 
-      return UnitControl.claimedIf(SearchBehavior.run(unit, HuntBehavior.roamHeld(unit)))
+      return UnitControl.claimedIf(SearchBehavior.run(unit, roamHeld))
 
       UnitControl.Declined
     }
