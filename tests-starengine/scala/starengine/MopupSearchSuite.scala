@@ -51,8 +51,6 @@ class MopupSearchSuite extends AnyFunSuite with StarEngineSuite {
         isReaver = false,
         canMove = true,
         hasVisibleEnemies = visibleEnemies.nonEmpty,
-        loneVsVisible = true,
-        visibleStaticCovers = false,
         freshExists = freshExists,
         hasHistory = everSeen.nonEmpty)) return Hold
 

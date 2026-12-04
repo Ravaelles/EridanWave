@@ -11,8 +11,6 @@ class SearchBehaviorSuite extends AnyFunSuite {
     isReaver: Boolean = false,
     canMove: Boolean = true,
     hasVisibleEnemies: Boolean = false,
-    loneVsVisible: Boolean = false,
-    visibleStaticCovers: Boolean = false,
     freshExists: Boolean = false,
     hasHistory: Boolean = true): Boolean =
     SearchBehavior.shouldSearch(
@@ -21,8 +19,6 @@ class SearchBehaviorSuite extends AnyFunSuite {
       isReaver,
       canMove,
       hasVisibleEnemies,
-      loneVsVisible,
-      visibleStaticCovers,
       freshExists,
       hasHistory)
 
@@ -32,7 +28,7 @@ class SearchBehaviorSuite extends AnyFunSuite {
 
   test("macro columns never chase remembered contacts") {
     assert( ! search(umsMode = false))
-    assert( ! search(umsMode = false, hasHistory = true, loneVsVisible = true))
+    assert( ! search(umsMode = false, hasHistory = true))
   }
 
   test("reavers keep the pair doctrine, the immobile stay") {
@@ -44,33 +40,32 @@ class SearchBehaviorSuite extends AnyFunSuite {
   test("fresh memories belong to the hunt - which only runs blind") {
     assert( ! search(freshExists = true))
     assert( ! search(freshExists = true, hasVisibleEnemies = false, hasHistory = true))
-    // ...but the hunt stands visible frames down, so a fresh memory next
-    // to a visible foe does not pin a lone hull that nobody else owns.
-    assert( ! search(freshExists = true, hasVisibleEnemies = true, loneVsVisible = false))
-    assert(search(freshExists = true, hasVisibleEnemies = true, loneVsVisible = true, visibleStaticCovers = false, hasHistory = true))
-    assert( ! search(freshExists = true, hasVisibleEnemies = true, loneVsVisible = true, visibleStaticCovers = true, hasHistory = true))
+    assert( ! search(freshExists = true, hasVisibleEnemies = true))
+    assert( ! search(freshExists = true, hasVisibleEnemies = true, hasHistory = true))
   }
 
   test("a forming pack with nothing ever seen dresses out instead of roaming blind") {
     assert( ! search(hasHistory = false))
-    assert( ! search(hasHistory = false, loneVsVisible = true))
     assert( ! search(hasHistory = false, hasVisibleEnemies = false, freshExists = false))
   }
 
   test("any visible enemy warrior owns the frame for a pack hull: no trickle out") {
     assert( ! search(hasVisibleEnemies = true))
-    assert( ! search(hasVisibleEnemies = true, loneVsVisible = false))
-    assert( ! search(hasVisibleEnemies = true, loneVsVisible = false, hasHistory = true))
+    assert( ! search(hasVisibleEnemies = true, hasHistory = true))
   }
 
-  test("a lone hull with no pack walks a visible foe down: no vanguard to protect") {
-    assert(search(hasVisibleEnemies = true, loneVsVisible = true))
-    assert(search(hasVisibleEnemies = true, loneVsVisible = true, hasHistory = true, freshExists = false))
+  test("a lone hull never walks a visible foe down on UMS: the duel owns live contact") {
+    // Owner order: Search activates mid-fight and the walk-down trades
+    // the duel's feet for a second opinion - with any visible enemy the
+    // mop-up stands down, lone or not. Lone walk-downs belong to the
+    // duel and the march (ChaseVisible), never to the mop-up.
+    assert( ! search(hasVisibleEnemies = true))
+    assert( ! search(hasVisibleEnemies = true, hasHistory = true, freshExists = false))
   }
 
-  test("visible statics pin even a lone hull: guns own their reach") {
-    assert( ! search(hasVisibleEnemies = true, loneVsVisible = true, visibleStaticCovers = true))
-    assert(search(hasVisibleEnemies = true, loneVsVisible = true, visibleStaticCovers = false))
+  test("visible enemies pin every search: guns own their reach") {
+    assert( ! search(hasVisibleEnemies = true))
+    assert( ! search(hasVisibleEnemies = true, hasHistory = true, freshExists = false))
   }
 
   test("a latched spot holds through flicker, then releases") {

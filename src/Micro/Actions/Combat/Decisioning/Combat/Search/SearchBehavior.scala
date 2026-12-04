@@ -110,13 +110,12 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
    * Mop-up ownership (pure flags for the suite, mirrors HuntBehavior):
    * endgame search owns the frame only with contact history (a forming
    * pack with nothing ever seen dresses out instead of roaming blind),
-   * and a lone hull may walk a visible foe down (no line to protect -
-   * the vanguard veto below exists so a pack never trickles out; a
-   * hull with no pack has no vanguard). Visible statics still pin a
-   * lone hull: guns own their reach, the search walks mobile hiders.
-   * Fresh memories belong to the hunt - which only runs blind, so a
-   * fresh memory next to a visible foe does not pin the search while
-   * the hunt stands the frame down.
+   * zero fresh memories (they belong to the hunt, which only runs
+   * blind) and zero visible enemies (any live sighting belongs to the
+   * duel, the march or the fresh pick - a walk-down through a live
+   * fight only trades the duel's feet for a second opinion). Lone
+   * walk-downs belong to the duel and the march (ChaseVisible), never
+   * to the mop-up.
    */
   def shouldSearch(
     umsMode: Boolean,
@@ -124,40 +123,29 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     isReaver: Boolean,
     canMove: Boolean,
     hasVisibleEnemies: Boolean,
-    loneVsVisible: Boolean,
-    visibleStaticCovers: Boolean,
     freshExists: Boolean,
     hasHistory: Boolean): Boolean =
     umsMode && isWarrior && ! isReaver && canMove && hasHistory &&
-      (! freshExists || hasVisibleEnemies) &&
-      (! hasVisibleEnemies || (loneVsVisible && ! visibleStaticCovers))
+      ! freshExists && ! hasVisibleEnemies
 
   /**
    * Lone hull (thin game read over the squad): no other living warrior
-   * beside it - squadless counts as lone. One predicate for the visible
-   * rule below and the unclaimed-frame mop-up in WalkStage, so the gate
-   * and the legs never disagree about who has no pack.
+   * beside it - squadless counts as lone. Read by the forming-line dress
+   * veto and the unclaimed-frame mop-up in WalkStage.
    */
   def isLone(unit: FriendlyUnitInfo): Boolean =
     ! unit.squad.exists(squad => squad.units.exists(o => o.id != unit.id && o.alive && o.unitClass.isWarrior))
 
   def run(unit: FriendlyUnitInfo): Boolean = {
-    // Lone hulls read the pack rules for no one: the visible-far veto
-    // below protects a forming line's vanguard, but a hull with no
-    // line has no vanguard to walk out - it walks its foe down.
-    // Visible statics still pin it: guns own their reach.
     // All gates live in shouldSearch beside the suite - run only feeds it.
-    val lone = SearchBehavior.isLone(unit)
-    val visibleStatic = With.units.enemy.exists(e =>
-      e.alive && e.visible && e.unitClass.isStaticDefense && e.canAttack(unit))
+    // Lone walk-downs belong to the duel and the march (ChaseVisible):
+    // the mop-up never walks a visible foe down, pack or no pack.
     val gate = shouldSearch(
       With.umsMode,
       unit.unitClass.isWarrior,
       Protoss.Reaver(unit),
       unit.canMove && ! unit.loaded,
       With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior),
-      lone,
-      visibleStatic,
       HuntBehavior.huntables(unit).exists(t =>
         HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding)),
       With.units.everEnemy.nonEmpty)
