@@ -149,10 +149,10 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
     // a fighting hull never marches, a kiting hull never dresses. The
     // snapshot doubles as the shadow input below, so prediction and
     // tally read one vintage.
-    val snapshot = Debugging.TempPerfSonda.time("fight.snapshot") { FightSnapshot.read(unit, combat) }
+    val snapshot = FightSnapshot.read(unit, combat)
     val predictedOrder = if (snapshot.dodgeNeeded) None else Some(DuelOrder.fromPhase(FightPhaseKernel.phaseFor(snapshot)))
     val unitState = UnitState.stateFor(snapshot)
-    val (claimed, phase, backstopClaimed) = Debugging.TempPerfSonda.time("fight.dispatch") { FightDispatcher.dispatch(unit, combat, techAdvance, advance, unitState) }
+    val (claimed, phase, backstopClaimed) = FightDispatcher.dispatch(unit, combat, techAdvance, advance, unitState)
     val claimedOrder = phase.filter(_ != FightPhase.Dodge).map(DuelOrder.fromPhase)
     // Order shadow (observability only): the kernel's order against the
     // dispatch's - agreement is the healthy state, a mismatch pair names

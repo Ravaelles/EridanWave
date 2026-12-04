@@ -7,6 +7,8 @@ import Lifecycle.{Enemy, With}
 import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold}
 
+import scala.collection.mutable
+
 /**
  * Kite situation: everything the verdict reads, as plain values. The
  * behavior feeds it once per frame from live game objects (thin seam
@@ -371,6 +373,27 @@ object KiteSituation {
 
   /** Thin game seam: reads live objects into plain values, decides nothing. */
   def read(unit: FriendlyUnitInfo, combat: Micro.Actions.Combat.Decisioning.Combat.Combat, dragoon: DragoonDuel): KiteSituation = {
+    if (sightFrame != With.frame) {
+      sightCache.clear()
+      sightFrame = With.frame
+    }
+    val key = (With.frame, unit.id, dragoon, combat.target.map(_.id), System.identityHashCode(combat))
+    sightCache.getOrElseUpdate(key, readUncached(unit, combat, dragoon))
+  }
+
+  /**
+   * One sight per unit per frame (owner order, ZDLH slowdown): the
+   * snapshot, the verdict and the legs each read the same sight, and
+   * the uncached build scans every threat three times over. The key
+   * names every input that can move mid-frame (target id, combat
+   * instance, duel profile) - a changed input recomputes exactly like
+   * today, an unchanged one shares. Frame rollover clears the map, so
+   * nothing crosses a game boundary.
+   */
+  private val sightCache = mutable.HashMap[(Int, Int, DragoonDuel, Option[Int], Int), KiteSituation]()
+  private var sightFrame: Int = -1
+
+  private def readUncached(unit: FriendlyUnitInfo, combat: Micro.Actions.Combat.Decisioning.Combat.Combat, dragoon: DragoonDuel): KiteSituation = {
     val profile = KiteProfiles.forUnit(unit)
     val matchupThreats = unit.matchups.threats
     val zealot = KiteProfiles.asZealot(profile)

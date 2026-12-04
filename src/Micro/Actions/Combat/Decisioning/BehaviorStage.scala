@@ -62,7 +62,7 @@ abstract class BehaviorStage(val name: String, val band: DispatchBand, val reaso
     if ( ! latched(unit.id, enterCondition(unit), exitCondition(unit))) return UnitControl.Declined
 
     unit.agent.bidReason = Some(reason)
-    val verdict = Debugging.TempPerfSonda.stage(name) { execute(unit, combat, advance) }
+    val verdict = execute(unit, combat, advance)
     if (verdict.claimed) unit.agent.act(name)
     verdict
   }
