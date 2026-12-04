@@ -82,4 +82,25 @@ class AdjustLineSuite extends AnyFunSuite {
     assert( ! AdjustLine.ownsFormingFrame(drilling = false, packFighting = false))
     assert( ! AdjustLine.ownsFormingFrame(drilling = false, packFighting = true))
   }
+
+  test("a lone hull rallies to the pack instead of dressing: safe past range-plus-six, alone past two") {
+    // Owner order: AdjustLine never poses for nobody - with no foe
+    // able to attack inside six tiles past its own range and no
+    // friendly combat unit inside two tiles, the hull walks to the
+    // nearest mate instead of dressing the line.
+    assert(AdjustLine.threatMarginTiles == 6.0)
+    assert(AdjustLine.loneMateTiles == 2.0)
+    // A foe at exactly range-plus-six still binds; past it the hull is safe.
+    assert(AdjustLine.threatensWithMargin(gapTiles = 10.0, foeRangeTiles = 4.0))
+    assert( ! AdjustLine.threatensWithMargin(gapTiles = 10.1, foeRangeTiles = 4.0))
+    assert(AdjustLine.threatensWithMargin(gapTiles = 6.0, foeRangeTiles = 0.0))
+    assert( ! AdjustLine.threatensWithMargin(gapTiles = 6.1, foeRangeTiles = 0.0))
+    // A mate at two tiles keeps the dress; past two the hull rallies.
+    assert( ! AdjustLine.alonePastMates(nearestMateTiles = 2.0))
+    assert(AdjustLine.alonePastMates(nearestMateTiles = 2.1))
+    // The verdict needs both: safe and alone rallies, either held dresses.
+    assert(AdjustLine.ralliesToPack(safe = true, nearestMateTiles = 2.1))
+    assert( ! AdjustLine.ralliesToPack(safe = true, nearestMateTiles = 2.0))
+    assert( ! AdjustLine.ralliesToPack(safe = false, nearestMateTiles = 5.0))
+  }
 }

@@ -3,6 +3,7 @@ src/Micro/Actions/Combat/Decisioning/Actions/Follow.scala :: .decision.set(maybe
 src/Micro/Actions/Combat/Decisioning/Combat/Behaviors/ApproachEnemyFormation.scala :: .decision.set(slot)
 src/Micro/Actions/Combat/Decisioning/Combat/Behaviors/ApproachEnemyFormation.scala :: .decision.set(stepped)
 src/Micro/Actions/Combat/Decisioning/Combat/Behaviors/ApproachEnemyFormation.scala :: .decision.set(stepped)
+src/Micro/Actions/Combat/Decisioning/Combat/Dress/ApproachEnemyFormation.scala :: .decision.set(mate.pixel.walkablePixel)
 src/Micro/Actions/Combat/Decisioning/Combat/Behaviors/ClusterRejoinBehavior.scala :: .forceTo(centroid)
 src/Micro/Actions/Combat/Decisioning/Combat/Behaviors/ClusterRejoinBehavior.scala :: .forceTo(centroid)
 src/Micro/Actions/Combat/Decisioning/Combat/Behaviors/DragoonCarrierBehavior.scala :: .attack(unit, carrier.get)

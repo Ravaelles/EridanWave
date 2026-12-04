@@ -104,6 +104,33 @@ object AdjustLine {
   def holdsOutnumbered(usSkim: Double, foeSkim: Double, totalHp: Int): Boolean =
     totalHp >= sturdyHullHp && usSkim >= outmatchAdvantage * foeSkim
 
+  /** Threat margin, in tiles (owner order): a foe able to attack inside
+    * this past its own range still binds the line - past it the hull
+    * is safe and rallies to the pack instead of dressing. */
+  val threatMarginTiles: Double = 6.0
+
+  /** Lone-mate band, in tiles (owner order): no friendly combat unit
+    * inside this means the hull stands alone - it walks to the
+    * nearest mate instead of posing the line for nobody. */
+  val loneMateTiles: Double = 2.0
+
+  /** Binds the line (pure tiles for the suite): the foe gap still
+    * inside its own range plus the margin - past it the duel owns no
+    * frame and the hull is free to rally. */
+  def threatensWithMargin(gapTiles: Double, foeRangeTiles: Double, marginTiles: Double = threatMarginTiles): Boolean =
+    gapTiles <= foeRangeTiles + marginTiles
+
+  /** Stands alone (pure tiles for the suite): the nearest mate past
+    * the band - at the band the dress still holds, past it the rally
+    * owns the frame. */
+  def alonePastMates(nearestMateTiles: Double, loneTiles: Double = loneMateTiles): Boolean =
+    nearestMateTiles > loneTiles
+
+  /** Rallies to the pack (pure flags for the suite): safe and alone
+    * walks to the nearest mate - either held keeps the dress. */
+  def ralliesToPack(safe: Boolean, nearestMateTiles: Double, loneTiles: Double = loneMateTiles): Boolean =
+    safe && alonePastMates(nearestMateTiles, loneTiles)
+
   /**
    * Backward step, in tiles (pure tiles for the suite): land exactly on
    * average-minus-tolerance, never forward. A hull exactly at tolerance

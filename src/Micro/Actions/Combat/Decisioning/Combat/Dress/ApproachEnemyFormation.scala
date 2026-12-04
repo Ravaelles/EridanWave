@@ -170,6 +170,29 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
   }
 
   /**
+   * Rally the pack (owner order): with no foe able to attack inside
+   * six tiles past its own range and no friendly combat unit inside
+   * two tiles, dressing the line poses alone for nobody - the hull
+   * walks to the nearest mate instead. Returns true when it moved.
+   */
+  def rallyPack(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
+    val safe = unit.matchups.threats.view.filter(_.likelyStillThere).forall(t =>
+      ! AdjustLine.threatensWithMargin(unit.pixelDistanceEdge(t) * Maff.inv32, t.pixelRangeAgainst(unit) * Maff.inv32))
+    if ( ! safe) return false
+
+    val mate = Maff.minBy(unit.squad.map(_.units.filter(u =>
+      u.alive && u.id != unit.id && u.unitClass.isWarrior)).getOrElse(Seq.empty))(
+      unit.pixelDistanceCenter(_)).getOrElse(return false)
+    if ( ! AdjustLine.ralliesToPack(safe = true, unit.pixelDistanceCenter(mate) * Maff.inv32)) return false
+
+    unit.agent.decision.set(mate.pixel.walkablePixel)
+    combat.maneuvers.move()
+    unit.agent.act("RallyPack")
+
+    true
+  }
+
+  /**
    * AdjustLine seam (owner order: never pose ahead of the pack): a hull
    * ahead of the average walks straight back to average-minus-tolerance
    * instead of dueling alone. Shared by engage()'s first claim and the
@@ -248,6 +271,11 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
 
   def run(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     if ( ! eligible(unit, combat)) return false
+
+    // Rally the pack (owner order): safe and alone never dresses -
+    // no foe in range-plus-six and no mate in two tiles walks to the
+    // nearest mate instead of posing the line for nobody.
+    if (rallyPack(unit, combat)) return true
 
     // AdjustLine (owner order: never pose ahead of the pack): while the
     // line is still forming, a hull standing ahead of its squad average
