@@ -151,7 +151,7 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
     val snapshot = FightSnapshot.read(unit, combat)
     val predictedOrder = if (snapshot.dodgeNeeded) None else Some(DuelOrder.fromPhase(FightPhaseKernel.phaseFor(snapshot)))
     val unitState = UnitState.stateFor(snapshot)
-    val (claimed, phase) = FightDispatcher.dispatch(unit, combat, techAdvance, advance, unitState)
+    val (claimed, phase, backstopClaimed) = FightDispatcher.dispatch(unit, combat, techAdvance, advance, unitState)
     val claimedOrder = phase.filter(_ != FightPhase.Dodge).map(DuelOrder.fromPhase)
     // Order shadow (observability only): the kernel's order against the
     // dispatch's - agreement is the healthy state, a mismatch pair names
@@ -163,11 +163,14 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
       ready = unit.ready)
     // State shadow (observability only, zero behavior): the unit state's
     // family against the state owning the claimed phase - agreement is
-    // the healthy state, a mismatch pair names the exclusivity the P1
-    // enforcement must close. Survival reads as a gap, like above.
+    // the healthy state. A backstop claim reads as the predicted state,
+    // never as a cross-family split: the walk did what the rule says,
+    // and the MarchBackstop note names those frames. Survival reads as
+    // a gap, like above.
     Debugging.OrderShadow.tallyState(
       unitState.key,
-      phase.filter(_ != FightPhase.Dodge).map(UnitState.stateOfPhase).map(_.key).getOrElse("-"),
+      if (backstopClaimed) unitState.key
+      else phase.filter(_ != FightPhase.Dodge).map(UnitState.stateOfPhase).map(_.key).getOrElse("-"),
       ready = unit.ready)
     // Advance-split tripwire (observability only): a claimed fighting
     // frame riding exactly one advance - the technique and duel

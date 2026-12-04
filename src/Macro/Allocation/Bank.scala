@@ -14,6 +14,9 @@ class Bank {
   private var gasLeft         = 0
   private var supplyLeft      = 0
 
+  // Min-first on the untouched priority number (Scala dequeues the
+  // greatest, hence the negation): the earliest requester within the
+  // reset window is served first, the never-prioritized last.
   val requests = new mutable.PriorityQueue[LockCurrency]()(Ordering.by( - _.owner.priorityUntouched))
   var requestsLast: Seq[LockCurrency] = Seq.empty
   

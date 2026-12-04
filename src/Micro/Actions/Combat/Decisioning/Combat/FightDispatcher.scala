@@ -53,7 +53,7 @@ object FightDispatcher extends BehaviorContract {
       FightFlow.order.filter(g => preGatePhases(g._1) || allowed(g._1))
     }
 
-  def dispatch(unit: FriendlyUnitInfo, combat: Combat, techAdvance: Boolean, duelAdvance: Boolean, state: UnitState): (Boolean, Option[FightPhase]) = {
+  def dispatch(unit: FriendlyUnitInfo, combat: Combat, techAdvance: Boolean, duelAdvance: Boolean, state: UnitState): (Boolean, Option[FightPhase], Boolean) = {
     // State-exclusive walk (owner order): pre-gates first whatever the
     // state says, then the walk covers only the state's family and
     // stops - no fallback into alien phases. A frame no leg of the
@@ -89,7 +89,10 @@ object FightDispatcher extends BehaviorContract {
     // frame with no claim and no foe in the contact band strands the
     // hull - the duel has no local business, so the march roams instead
     // of standing. Contact frames never backstop (the duel owns them),
-    // kiting never backstops (the kite owns yielding absolutely).
+    // kiting never backstops (the kite owns yielding absolutely). The
+    // backstop claim reads as the predicted state in the shadow below,
+    // never as a cross-family split - the walk did what the rule says.
+    var backstopClaimed = false
     if (UnitState.backstopMarch(state, claimed, combat.foeNearContact)) {
       Debugging.Probe.note("MarchBackstop", unit.id, s"state=${state.key}")
       val march = FightFlow.order.toMap.apply(FightPhase.March)
@@ -100,7 +103,7 @@ object FightDispatcher extends BehaviorContract {
         if (SquadState.allows(unit, stage.name)) {
           phaseRan = true
           claimed = stage.shouldRun(unit, combat, ?(duel, duelAdvance, techAdvance)).claimed
-          if (claimed) phase = Some(FightPhase.March)
+          if (claimed) { phase = Some(FightPhase.March); backstopClaimed = true }
         }
         j += 1
       }
@@ -122,6 +125,6 @@ object FightDispatcher extends BehaviorContract {
       Debugging.Probe.note("DuelBlank", unit.id, s"state=$squadState ran=[${ran.map(_.key).mkString(",")}] vetoed=[${vetoed.map(_.key).mkString(",")}] tech=${combat.technique}")
     }
 
-    (claimed, phase)
+    (claimed, phase, backstopClaimed)
   }
 }

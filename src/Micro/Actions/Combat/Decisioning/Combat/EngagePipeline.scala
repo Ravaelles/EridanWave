@@ -572,11 +572,14 @@ private[Decisioning] object EngagePipeline {
      * eight trade evenly. Joined packmates draw fire, so the verdict
      * reads the pack, never the lone hull. Buildings keep their own
      * doctrines (static pushes, sieges). Binds Close absolutely; Kite
-     * answers it per hull through the kite verdict instead.
+     * answers it per hull through the kite verdict instead. The victim
+     * is explicit: the charge bills the designated pick, the forced
+     * attack bills the victim it closes - worth against any other hull
+     * answers the wrong question.
      */
-    def tradeWorth(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
+    def tradeWorth(unit: FriendlyUnitInfo, combat: Combat, target: Option[UnitInfo]): Boolean = {
       val profile = KiteProfiles.forUnit(unit)
-      combat.target.forall(t =>
+      target.forall(t =>
         t.unitClass.isBuilding || TradeSense.worthDuel(
           myHp = unit.totalHealth.toDouble,
           targetHp = t.totalHealth.toDouble,
@@ -717,7 +720,7 @@ private[Decisioning] object EngagePipeline {
         // Change-only, like every other probe.
         Debugging.Probe.note("CloseGate", unit.id, why)
         UnitControl.Declined
-      } else if ( ! KiteDuelStage.tradeWorth(unit, combat)) {
+      } else if ( ! KiteDuelStage.tradeWorth(unit, combat, combat.target)) {
         // Worth veto binds Close absolutely: charging outnumbered
         // donates the hull. Kite answers the same question per hull
         // through its own verdict instead of this gate.
@@ -781,7 +784,7 @@ private[Decisioning] object EngagePipeline {
       // answer - the duel owns its no, like the Close charge below.
       // Ranged hulls keep forcing without it: the window starts their
       // firing solution, the volley gates judge the rest. Change-only.
-      if (unit.unitClass.melee && ! KiteDuelStage.tradeWorth(unit, combat)) {
+      if (unit.unitClass.melee && ! KiteDuelStage.tradeWorth(unit, combat, combat.forcedVictim)) {
         Debugging.Probe.note("CloseGate", unit.id, "force worth=false")
 
         return UnitControl.Declined
