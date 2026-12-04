@@ -73,6 +73,21 @@ class HoldToShootSuite extends AnyFunSuite {
       HoldToShoot.approachBonusPx(closingPxPerFrame = 4, chaserTopSpeedPxPerFrame = 4))
   }
 
+  test("a slowlot-scale lead kites the cooling gun instead of standing it") {
+    // Owner order (1Drag_v_1Zeal, 9-hit vintage): the 2.0 lead stood a
+    // cooling dragoon while the slowlot closed from ~2 tiles to contact
+    // every cycle - the race credited the chaser too little to decline
+    // the stand. A/B 1v1 x4 at 3.0 read FLAT (hits 8.0 vs 8.0, kills
+    // 563 vs ~540-560): the volley already fires the instant the gun is
+    // ready, so a stricter race only moves feet that were already
+    // kiting - the binding constraint is leg movement, not the race.
+    // REVERTED to 2.0; the row pins the decided boundary.
+    assert(HoldToShoot.approachBonusPx(closingPxPerFrame = 3, chaserTopSpeedPxPerFrame = 3) == 6.0)
+    val effRange = 32.0 + HoldToShoot.approachBonusPx(closingPxPerFrame = 3, chaserTopSpeedPxPerFrame = 3)
+    assert(HoldToShoot.shouldStand(gapPx = 87, effectiveRangePx = effRange, cooldownLeft = 8, latencyFrames = 3, closingPxPerFrame = 3, holdMarginFrames = 5))
+    assert(HoldToShoot.shouldStand(gapPx = 87, effectiveRangePx = effRange, cooldownLeft = 0, latencyFrames = 3, closingPxPerFrame = 3, holdMarginFrames = 5))
+  }
+
   test("a fast chaser plants from farther out than a slow one") {
     // Same gap, same hot gun: the vulture's speed already holds at
     // 140 while the zealot still kites into its smaller edge - the old
