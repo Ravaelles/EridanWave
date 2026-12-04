@@ -5,6 +5,7 @@ import Debugging.Visualizations.Views.DebugView
 import Debugging.Visualizations.{Colors, CombatEvalLabel, Forces}
 import Lifecycle.With
 import Mathematics.Maff
+import Micro.Agency.AgentActionLog
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import bwapi.Color
 
@@ -110,7 +111,7 @@ object ShowUnitsFriendly extends DebugView {
       labelY += 7
     }
     if (showClient)       drawNextLabel(unit.friendly.map(_.client.toString).getOrElse(""))
-    if (showAction)       drawNextLabel(agent.lastAction.getOrElse(""))
+    if (showAction)       agent.actionLog.takeRight(AgentActionLog.historySize).reverse.foreach(s => drawNextLabel(s))
     if (showOrder)        drawNextLabel(unit.order.toString)
 
     if (showDistance) {

@@ -64,6 +64,14 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
   var lastAction  : Option[String]   = None
   val actions     : ArrayBuffer[String] = new ArrayBuffer[String]()
   /**
+   * Recent action history, newest last (owner order, in-game forensics):
+   * a behavior that owns a single frame is invisible on the HUD, so the
+   * label shows the last five instead of the current one. Change-only,
+   * capped - a flap reads as an alternation instead of a flicker. Fresh
+   * per game with the agent (same lifecycle as lastAction).
+   */
+  var actionLog   : Vector[String] = Vector.empty
+  /**
    * Sticky pick anchor (bug-hunt fix): the last target that WON the
    * ladder, never the last one forced by a frame of illegality (see
    * StickyAnchor). Survives across frames by design; the frame stamp
@@ -96,6 +104,7 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
 
   def act(value: String): Unit = {
     actions += value
+    actionLog = AgentActionLog.record(actionLog, value)
     lastAction = Some(value)
   }
 
