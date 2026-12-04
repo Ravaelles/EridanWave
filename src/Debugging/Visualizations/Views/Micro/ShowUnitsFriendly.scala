@@ -8,6 +8,7 @@ import Mathematics.Maff
 import Micro.Agency.AgentActionLog
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import bwapi.Color
+import bwapi.Text
 
 object ShowUnitsFriendly extends DebugView {
   
@@ -47,12 +48,12 @@ object ShowUnitsFriendly extends DebugView {
 
     var labelY = -28
     
-    def drawNextLabel(value: String): Unit = {
-      DrawMap.label(value, origin.add(0, labelY), drawBackground = false)
+    def drawNextLabel(value: String, color: Option[Text] = None): Unit = {
+      DrawMap.label(value, origin.add(0, labelY), drawBackground = false, textColor = color)
       labelY += 7
     }
 
-    marker.foreach(drawNextLabel)
+    marker.foreach(m => drawNextLabel(m))
 
     if (showLeaders) {
       if (agent.leader().contains(unit)) {
@@ -111,8 +112,17 @@ object ShowUnitsFriendly extends DebugView {
       labelY += 7
     }
     if (showClient)       drawNextLabel(unit.friendly.map(_.client.toString).getOrElse(""))
-    if (showAction)       agent.actionLog.takeRight(AgentActionLog.historySize).reverse.foreach { case (frame, action) => drawNextLabel(AgentActionLog.label(frame, action)) }
-    if (showOrder)        drawNextLabel(unit.order.toString)
+    // Order on top, gray (owner order): the current order owns the
+    // frame, the log below explains how it got there.
+    if (showOrder)        drawNextLabel(unit.order.toString, Some(Text.Grey))
+    // Action log below, newest first with the newest yellow (owner
+    // order): a one-frame behavior stays readable instead of flickering
+    // past while the order above it never moves.
+    if (showAction) {
+      val logged = agent.actionLog.takeRight(AgentActionLog.historySize).reverse
+      logged.headOption.foreach { case (frame, action) => drawNextLabel(AgentActionLog.label(frame, action), Some(Text.Yellow)) }
+      logged.drop(1).foreach { case (frame, action) => drawNextLabel(AgentActionLog.label(frame, action)) }
+    }
 
     if (showDistance) {
       DrawMap.arrow(origin, agent.destinationFinal(), Color.Black)
