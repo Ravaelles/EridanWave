@@ -28,14 +28,64 @@ case class VanguardSnapshot(
  * decision apart from execution): whether the ahead hull rallies,
  * yields, plants or dresses - every gate the dress legs, the leash
  * and the plant legs read, so no two readers disagree about who the
- * vanguard is. Pure numbers in, one answer out; the legs only walk
- * it. Geometry (steps, slots, bands that pace feet) stays in
- * AdjustLine - this object owns whether, never how far.
+ * vanguard is. Read top-down: appliesRally, appliesPlant,
+ * appliesYield - everything below is their detail. Pure numbers in,
+ * one answer out; the legs only walk it. Geometry (steps, slots,
+ * bands that pace feet) stays in AdjustLine - this object owns
+ * whether, never how far.
  */
 object AdjustLineVerdict {
 
-  /** Line tolerance lives with the step (AdjustLine): the verdict
-    * reads gaps, never paces them. */
+  /** Threat margin, in tiles (owner order): a foe able to attack inside
+   * this past its own range still binds the line - past it the hull
+   * is safe and rallies to the pack instead of dressing. */
+  val threatMarginTiles: Double = 6.0
+
+  /** Lone-mate band, in tiles (owner order): no friendly combat unit
+   * inside this means the hull stands alone - it walks to the
+   * nearest mate instead of posing the line for nobody. */
+  val loneMateTiles: Double = 2.0
+
+  /** Rally release, in tiles (owner order): enter past two, release a
+   * half tile inside - the same band shape the march rally reads, so
+   * a breathing pack never flip-flops the walk. Threat releases the
+   * same frame, band or not. */
+  val rallyReleaseTiles: Double = 1.5
+
+  private val rallying = new Latch
+
+  /** Applies: the rally leg walks (owner order) - safe and alone, see
+   * the rally gate. */
+  def appliesRally(safe: Boolean, nearestMateTiles: Double): Boolean =
+    ralliesToPack(safe, nearestMateTiles)
+
+  /**
+   * Latched rally (one hysteresis home for the rally question): the
+   * pure gate above decides, this holds the walk through the band.
+   * Per-unit state, cleared every game with the rest.
+   */
+  def rallyLatched(unitId: Int, safe: Boolean, nearestMateTiles: Double): Boolean =
+    rallying(
+      unitId,
+      fires    = ralliesToPack(safe, nearestMateTiles),
+      releases = ! safe || nearestMateTiles < rallyReleaseTiles)
+
+  /** Applies: the won outranging duel plants (owner order) - a longer
+   * gun billing three-to-two never yields the line one step at a
+   * time. */
+  def appliesPlant(s: VanguardSnapshot): Boolean =
+    outranges(s.ownRangePx, s.foeRangePx) && standsWinning(s.myHp, s.foeHp, s.myDps, s.foeDps)
+
+  /** Applies: the vanguard yields (owner order) - a forming quiet
+   * line, an open duel, the anchor in reach and a real lead past the
+   * step gate. The gate width rides the step (one step always clears
+   * it), so the caller passes the step's own knob. */
+  def appliesYield(s: VanguardSnapshot, gateTiles: Double): Boolean =
+    ownsFormingFrame(s.drilling, s.packFighting) &&
+      ! holdsOutnumbered(s.wallUs, s.wallFoe, s.totalHp) &&
+      ! appliesPlant(s) &&
+      inAnchorReach(s.ownTiles) &&
+      s.ownTiles < s.avgTiles - gateTiles
 
   /** Outnumbered-line hold (owner order): a pack forty percent
     * stronger with a sturdy hull never dresses its vanguard back -
@@ -92,16 +142,6 @@ object AdjustLineVerdict {
    * still binds the hull. Past twenty tiles the leg stands down. */
   def inAnchorReach(ownTiles: Double): Boolean = ownTiles <= anchorTiles
 
-  /** Threat margin, in tiles (owner order): a foe able to attack inside
-   * this past its own range still binds the line - past it the hull
-   * is safe and rallies to the pack instead of dressing. */
-  val threatMarginTiles: Double = 6.0
-
-  /** Lone-mate band, in tiles (owner order): no friendly combat unit
-   * inside this means the hull stands alone - it walks to the
-   * nearest mate instead of posing the line for nobody. */
-  val loneMateTiles: Double = 2.0
-
   /** Binds the line (pure tiles for the suite): the foe gap still
    * inside its own range plus the margin - past it the duel owns no
    * frame and the hull is free to rally. */
@@ -118,45 +158,4 @@ object AdjustLineVerdict {
    * walks to the nearest mate - either held keeps the dress. */
   def ralliesToPack(safe: Boolean, nearestMateTiles: Double, loneTiles: Double = loneMateTiles): Boolean =
     safe && alonePastMates(nearestMateTiles, loneTiles)
-
-  /** Rally release, in tiles (owner order): enter past two, release a
-   * half tile inside - the same band shape the march rally reads, so
-   * a breathing pack never flip-flops the walk. Threat releases the
-   * same frame, band or not. */
-  val rallyReleaseTiles: Double = 1.5
-
-  private val rallying = new Latch
-
-  /**
-   * Latched rally (one hysteresis home for the rally question): the
-   * pure gate above decides, this holds the walk through the band.
-   * Per-unit state, cleared every game with the rest.
-   */
-  def rallyLatched(unitId: Int, safe: Boolean, nearestMateTiles: Double): Boolean =
-    rallying(
-      unitId,
-      fires    = ralliesToPack(safe, nearestMateTiles),
-      releases = ! safe || nearestMateTiles < rallyReleaseTiles)
-
-  /** Applies: the rally leg walks (owner order) - safe and alone, see
-   * the rally gate. */
-  def appliesRally(safe: Boolean, nearestMateTiles: Double): Boolean =
-    ralliesToPack(safe, nearestMateTiles)
-
-  /** Applies: the won outranging duel plants (owner order) - a longer
-   * gun billing three-to-two never yields the line one step at a
-   * time. */
-  def appliesPlant(s: VanguardSnapshot): Boolean =
-    outranges(s.ownRangePx, s.foeRangePx) && standsWinning(s.myHp, s.foeHp, s.myDps, s.foeDps)
-
-  /** Applies: the vanguard yields (owner order) - a forming quiet
-   * line, an open duel, the anchor in reach and a real lead past the
-   * step gate. The gate width rides the step (one step always clears
-   * it), so the caller passes the step's own knob. */
-  def appliesYield(s: VanguardSnapshot, gateTiles: Double): Boolean =
-    ownsFormingFrame(s.drilling, s.packFighting) &&
-      ! holdsOutnumbered(s.wallUs, s.wallFoe, s.totalHp) &&
-      ! appliesPlant(s) &&
-      inAnchorReach(s.ownTiles) &&
-      s.ownTiles < s.avgTiles - gateTiles
 }
