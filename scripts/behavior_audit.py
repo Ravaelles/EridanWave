@@ -30,6 +30,7 @@ import sys
 from collections import defaultdict
 
 STILLNESS_FRAMES = 20
+STILLNESS_PX = 16
 CYCLE_WINDOW = 30
 CYCLE_MIN_TRANSITIONS = 3
 
@@ -41,10 +42,6 @@ ATTACK_ALIASES = {"attack", "attackunit"}
 # Melee blades hold ground instead of kiting; workers are not army.
 MELEE_SUBSTRINGS = ("zealot", "archon", "templar", "zergling", "ultralisk")
 WORKER_SUBSTRINGS = ("probe", "scv", "drone")
-
-# Orders that change position. An #AttackUnit plants to shoot; a chase
-# still shows up as a human-readable order list next to the verdict.
-MOVING_ORDERS = {"#move", "#attackmove"}
 
 FRAME_PREFIX = re.compile(r"^(?:f?(\d+)\s+)?(.+)$")
 DASH_PREFIX = re.compile(r"^(\d+)\s*[-:]\s*(.+)$")
@@ -156,27 +153,27 @@ def is_ranged(unit_name):
     return not any(w in name for w in MELEE_SUBSTRINGS)
 
 
-def check_stillness(unit_name, unit_id, death_frame, orders):
-    """Ranged death with no move order in the last STILLNESS_FRAMES.
-
-    Returns a human line or None. A hull that never moved at all
-    reports "never moved" - that is the extreme case, not a pass.
+def check_stillness(unit_name, unit_id, death_frame, death_xy, trail):
+    """Ranged death without moving: displacement over the last
+    STILLNESS_FRAMES is below STILLNESS_PX - standing under fire,
+    not dying on the run. Melee hulls and workers are exempt (holding
+    ground is their job); a life too short to judge stays quiet.
     """
     if not is_ranged(unit_name):
         return None
 
-    moves = [f for f, o in orders if o.strip().lower() in MOVING_ORDERS]
-    if not moves:
-        return (f"{unit_name} #{unit_id} died f{death_frame}, "
-                f"never moved (orders: {', '.join(o for _, o in orders[-3:])})")
+    old = [(f, x, y) for f, x, y in trail if f <= death_frame - STILLNESS_FRAMES]
+    if not old:
+        return None
 
-    gap = death_frame - max(moves)
-    if gap > STILLNESS_FRAMES:
-        return (f"{unit_name} #{unit_id} died f{death_frame}, "
-                f"no move since f{max(moves)} ({gap}f gap)")
+    f, x, y = max(old)
+    import math
+    moved = math.hypot(death_xy[0] - x, death_xy[1] - y)
+    if moved >= STILLNESS_PX:
+        return None
 
-
-    return None
+    return (f"{unit_name} #{unit_id} died f{death_frame}, "
+            f"moved {moved:.0f}px in last {death_frame - f}f (f{f})")
 
 
 class Death:
@@ -184,12 +181,15 @@ class Death:
         self.unit_name = unit_name
         self.unit_id = unit_id
         self.frame = frame
+        self.xy = None
         self.orders = []
         self.behaved = []
+        self.trail = []
 
 
 def parse_deaths(text):
-    """Parse DEATHWATCH blocks: death, orders and behaved chains.
+    """Parse DEATHWATCH blocks: death, orders, behaved chains and the
+    position trail.
 
     Blocks repeat (plain plus DEBUG-prefixed copy) - the first block
     per unit wins, repeats are identical. Returns [Death] in log order.
@@ -201,11 +201,13 @@ def parse_deaths(text):
         if at < 0:
             continue
         body = line[at + len("DEATHWATCH"):].strip()
-        m = re.match(r"Our (\S+) #(\d+).*?\bdied f(\d+)", body)
+        m = re.match(r"Our (\S+) #(\d+).*?\bdied f(\d+) at \[(\d+), (\d+)\]", body)
         if m:
             key = (m.group(1), int(m.group(2)))
             if key not in deaths:
-                deaths[key] = Death(m.group(1), int(m.group(2)), int(m.group(3)))
+                d = Death(m.group(1), int(m.group(2)), int(m.group(3)))
+                d.xy = (int(m.group(4)), int(m.group(5)))
+                deaths[key] = d
                 order.append(key)
             current = deaths[key]
             continue
@@ -222,6 +224,13 @@ def parse_deaths(text):
                 (int(f), c.strip())
                 for f, c in re.findall(r"f(\d+)\s+([^;]+)", m.group(1))
             ]
+            continue
+        m = re.match(r"trail:(.*)$", body)
+        if m and order and not deaths[order[-1]].trail:
+            deaths[order[-1]].trail = [
+                (int(f), int(x), int(y))
+                for f, x, y in re.findall(r"f(\d+)\s+\[(\d+), (\d+)\]", m.group(1))
+            ]
 
     return [deaths[k] for k in order]
 
@@ -231,6 +240,7 @@ def audit_text(text):
     deaths = parse_deaths(text)
     cycle_bits = []
     still_bits = []
+    no_trail = bool(deaths) and all(not d.trail for d in deaths)
     for d in deaths:
         chains = [c for _, c in d.behaved[-CYCLE_WINDOW:]]
         cycled = find_cycles(chains)[:1]
@@ -242,13 +252,17 @@ def audit_text(text):
             if trans:
                 edges = ", ".join(f"{a}->{b} x{n}" for a, b, n in trans)
                 cycle_bits.append(f"{d.unit_name} #{d.unit_id} [{edges}]")
-        still = check_stillness(d.unit_name, d.unit_id, d.frame, d.orders)
-        if still:
-            still_bits.append(still)
+        if d.xy is not None:
+            still = check_stillness(d.unit_name, d.unit_id, d.frame, d.xy, d.trail)
+            if still:
+                still_bits.append(still)
     cycles = ("### Abnormal behavior cycles: " +
               (" | ".join(cycle_bits) if cycle_bits else "none"))
-    stillness = ("### Abnormal stillness: " +
-                 (" | ".join(still_bits) if still_bits else "none"))
+    if no_trail:
+        stillness = "### Abnormal stillness: none (no position trails logged)"
+    else:
+        stillness = ("### Abnormal stillness: " +
+                     (" | ".join(still_bits) if still_bits else "none"))
 
     return cycles + "\n" + stillness + "\n"
 

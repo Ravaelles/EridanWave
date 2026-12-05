@@ -10,14 +10,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import behavior_audit as ba
 
 
-def orders(*pairs):
-    return list(pairs)
-
-
-def behaved(*pairs):
-    return list(pairs)
-
-
 class AliasTest(unittest.TestCase):
 
     def test_attack_orders_collapse_to_one_token(self):
@@ -84,47 +76,46 @@ class CycleTest(unittest.TestCase):
 
 class StillnessTest(unittest.TestCase):
 
-    def test_ranged_death_without_recent_move_reports(self):
-        o = orders((800, "#AttackUnit"), (857, "#Move"), (887, "#AttackUnit"))
-        rep = ba.check_stillness("Dragoon", 130, 919, o)
+    def test_trail_stillness_reports(self):
+        trail = [(871, 2930, 2130), (895, 2940, 2132)]
+        rep = ba.check_stillness("Dragoon", 130, 919, (2943, 2135), trail)
         self.assertIsNotNone(rep)
-        self.assertIn("62f", rep)
+        self.assertIn("24f", rep)
+        self.assertIn("4px", rep)
 
-    def test_boundary_twenty_is_quiet(self):
-        o = orders((880, "#Move"), (887, "#AttackUnit"))
-        self.assertIsNone(ba.check_stillness("Dragoon", 130, 900, o))
+    def test_boundary_sixteen_is_quiet(self):
+        self.assertIsNone(ba.check_stillness("Dragoon", 130, 100, (0, 0), [(80, 16, 0)]))
 
-    def test_twenty_one_reports(self):
-        o = orders((879, "#Move"), (887, "#AttackUnit"))
-        self.assertIsNotNone(ba.check_stillness("Dragoon", 130, 900, o))
+    def test_just_inside_reports(self):
+        rep = ba.check_stillness("Dragoon", 130, 100, (0, 0), [(80, 15, 0)])
+        self.assertIsNotNone(rep)
+        self.assertIn("20f", rep)
+
+    def test_mover_is_quiet(self):
+        self.assertIsNone(ba.check_stillness("Dragoon", 130, 100, (0, 0), [(80, 200, 0)]))
+
+    def test_short_life_stays_quiet(self):
+        # No sample old enough to judge a 20f window - not evidence.
+        self.assertIsNone(ba.check_stillness("Dragoon", 130, 30, (0, 0), [(25, 0, 0)]))
 
     def test_melee_is_exempt(self):
-        o = orders((800, "#AttackUnit"))
-        self.assertIsNone(ba.check_stillness("Zealot", 7, 900, o))
-
-    def test_never_moved_reports(self):
-        o = orders((800, "#AttackUnit"), (850, "#Guard"))
-        rep = ba.check_stillness("Dragoon", 131, 900, o)
-        self.assertIsNotNone(rep)
-        self.assertIn("never moved", rep)
-
-    def test_moving_to_the_end_is_quiet(self):
-        o = orders((880, "#Move"), (895, "#Move"))
-        self.assertIsNone(ba.check_stillness("Dragoon", 131, 900, o))
+        self.assertIsNone(ba.check_stillness("Zealot", 7, 900, (0, 0), [(800, 0, 0)]))
 
     def test_workers_are_exempt(self):
-        o = orders((800, "#HoldPosition"))
-        self.assertIsNone(ba.check_stillness("Probe", 9, 900, o))
+        self.assertIsNone(ba.check_stillness("Probe", 9, 900, (0, 0), [(800, 0, 0)]))
 
 
 class EndToEndTest(unittest.TestCase):
 
     # Real DeathWatch triple from Drag_v_Zeal (dragoon #130, died f919):
     # the Kite/Attack flap interleaved with three-chain variants, plus
-    # a 62-frame stillness before death.
+    # a position trail proving the 24-frame stillness before death.
+    # (The trail lines are the new format; the orders/behaved above are
+    # verbatim from the game log.)
     LOG = """DEATHWATCH Our Dragoon #130 3/100 (1/80) [2943, 2135](91, 66) died f919 at [2943, 2135](91, 66)
 DEATHWATCH orders: f544 #AttackUnit; f554 #Move; f578 #AttackUnit; f588 #Move; f642 #AttackUnit; f654 #Move; f672 #Guard; f673 #PlayerGuard; f674 #Move; f676 #AttackUnit; f686 #Move; f716 #AttackUnit; f726 #Move; f728 #AttackUnit; f763 #Move; f771 #AttackUnit; f790 #Move; f798 #AttackUnit; f857 #Move; f887 #AttackUnit
 DEATHWATCH behaved: f654 Kite/KiteAway; f674 Kite/Volley; f684 Volley/KiteAway/Kite; f686 Kite/KiteAway; f714 Kite/Attack; f724 Attack/KiteAway/Kite; f726 Kite/Attack; f729 Attack; f761 Attack/KiteAway/Kite; f763 Kite/KiteAway; f769 Kite/Attack; f772 Attack; f788 Attack/KiteAway/Kite; f790 Kite/KiteAway; f796 Kite/Attack; f799 Attack; f855 Attack/KiteAway/Kite; f857 Kite/KiteAway; f885 Kite/Attack; f895 Attack
+DEATHWATCH trail: f823 [2890, 2105]; f847 [2915, 2118]; f871 [2930, 2130]; f895 [2940, 2132]
 919 | 0:38 | DEBUG | DEATHWATCH Our Dragoon #130 3/100 (1/80) [2943, 2135](91, 66) died f919 at [2943, 2135](91, 66)
 """
 
@@ -135,6 +126,7 @@ DEATHWATCH behaved: f654 Kite/KiteAway; f674 Kite/Volley; f684 Volley/KiteAway/K
         self.assertEqual(deaths[0].frame, 919)
         self.assertEqual([f for f, _ in deaths[0].orders][-2:], [857, 887])
         self.assertEqual(len(deaths[0].behaved), 20)
+        self.assertEqual(deaths[0].trail[-1], (895, 2940, 2132))
 
     def test_real_flap_names_its_edges(self):
         out = ba.audit_text(self.LOG)
@@ -142,7 +134,11 @@ DEATHWATCH behaved: f654 Kite/KiteAway; f674 Kite/Volley; f684 Volley/KiteAway/K
                       "[Kite/KiteAway->Kite/attack x4, "
                       "Kite/attack->attack x4, "
                       "attack->attack/KiteAway/Kite x3]", out)
-        self.assertIn("Dragoon #130 died f919, no move since f857 (62f gap)", out)
+        self.assertIn("Dragoon #130 died f919, moved 4px in last 24f (f895)", out)
+
+    def test_old_logs_without_trails_stay_quiet_on_stillness(self):
+        out = ba.audit_text(self.LOG.split("DEATHWATCH trail:")[0])
+        self.assertIn("### Abnormal stillness: none (no position trails logged)", out)
 
 
 if __name__ == "__main__":

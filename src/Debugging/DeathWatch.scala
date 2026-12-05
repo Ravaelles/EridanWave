@@ -39,10 +39,12 @@ object DeathWatch extends PerGame {
   private val depth = 20
   private val orderRings = new mutable.HashMap[Int, mutable.Queue[(Int, String)]]()
   private val behavedRings = new mutable.HashMap[Int, mutable.Queue[(Int, String)]]()
+  private val posRings = new mutable.HashMap[Int, mutable.Queue[(Int, Int, Int)]]()
 
   override def reset(): Unit = {
     orderRings.clear()
     behavedRings.clear()
+    posRings.clear()
   }
 
   def update(): Unit = {
@@ -64,15 +66,36 @@ object DeathWatch extends PerGame {
     System.out.println(f"DEATHWATCH $unit died f${With.frame} at ${unit.pixel}")
     System.out.println(f"DEATHWATCH orders: $orders")
     System.out.println(f"DEATHWATCH behaved: $behaved")
+    System.out.println(f"DEATHWATCH trail: ${trail(unit.id)}")
     With.logger.debug(f"DEATHWATCH $unit died f${With.frame} at ${unit.pixel}")
     With.logger.debug(f"DEATHWATCH orders: $orders")
     With.logger.debug(f"DEATHWATCH behaved: $behaved")
+    With.logger.debug(f"DEATHWATCH trail: ${trail(unit.id)}")
     orderRings.remove(unit.id)
     behavedRings.remove(unit.id)
+    posRings.remove(unit.id)
   }
+
+  /**
+   * Position trail (owner order, standing-death forensics): order names
+   * collapse repeats, so a hull cruising on one #Move looks identical
+   * to one parked on it. Pixels do not lie - sample every 24 frames so
+   * the audit can tell standing under fire from dying on the run.
+   */
+  private val posEveryFrames: Int = 24
+  private val posDepth: Int = 20
+
+  private def trail(unitId: Int): String =
+    posRings.getOrElse(unitId, mutable.Queue.empty).map(p =>
+      f"f${p._1} [${p._2}, ${p._3}]").mkString("; ")
 
   private def trackOrders(unit: UnitInfo): Unit = {
     push(orderRings, unit.id, (With.frame, unit.order))
+    if (With.frame % posEveryFrames == 0 || ! posRings.contains(unit.id)) {
+      val ring = posRings.getOrElseUpdate(unit.id, new mutable.Queue[(Int, Int, Int)]())
+      ring.enqueue((With.frame, unit.pixel.x, unit.pixel.y))
+      while (ring.size > posDepth) ring.dequeue()
+    }
   }
 
   private def push(rings: mutable.HashMap[Int, mutable.Queue[(Int, String)]], unitId: Int, entry: (Int, String)): Unit = {
