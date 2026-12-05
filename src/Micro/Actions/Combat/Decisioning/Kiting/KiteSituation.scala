@@ -75,6 +75,15 @@ final case class KiteSituation(
   hasHittable: Boolean,
   hasVictim: Boolean,
   /**
+   * Killing volley (owner order, Drag_v_Zeal grind): the designated
+   * victim dies to the next volley - a dead foe answers nothing, so
+   * the plant spends through the margin and the crowd instead of
+   * kiting the kill away (shields regen, the cycle never reopens).
+   * Computed in the seam off the nearest pick; the gate below reads
+   * it, never recomputes it.
+   */
+  finisherReady: Boolean = false,
+  /**
    * Slowlot safety margin (owner order, 1Drag_v_1Zeal, PurpleWave
    * BeDragoonVsSlowlot port): the nearest slow blade dictates - yield
    * while its margin falls under the HP-scaled required. Written once
@@ -489,6 +498,8 @@ object KiteSituation {
       hitPoints = health.hitPoints,
       hasHittable = victim.hasHittable,
       hasVictim = victim.hasVictim,
+      finisherReady = unit.matchups.targetNearest.exists(t =>
+        t.alive && KiteEngine.finisherKills(t.totalHealth, unit.damageOnNextHitAgainst(t))),
       marginHold = marginHold,
       crowdedHold = crowdedHold,
       nearestMeleeTiles = contact.nearestMeleeTiles,

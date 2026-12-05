@@ -2177,6 +2177,58 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(pvp, zealot, held) == Kite(packMeleeNearby = true))
   }
 
+  test("a killing volley plants through a blown margin and a crowd (Drag_v_Zeal)") {
+    // Owner order (Drag_v_Zeal grind): the pack whittled the focus to
+    // 6hp and the margin blew - kiting the kill donates it (shields
+    // regen, the cycle never reopens), while a dead foe answers
+    // nothing, so the plant spends through both vetoes. Loaded gun
+    // and hittable victim still required; the margin and the crowd
+    // keep every non-killing volley kiting.
+    val pvp = KiteProfiles.DragoonVsZealots
+    val held = base.copy(
+      raceZerg = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = false,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      meleeNearMargin = true,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeContactHold = true,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = true,
+      contactCloseKite = true,
+      meleeClose27 = true,
+      meleeVeryClose25 = true,
+      meleeInContactRadius = true,
+      lingClose33 = false,
+      meleeClose34 = true,
+      meleeClose37 = true,
+      nearestEnemyTiles = 1.5,
+      enemyCanAttackWithBonus = true,
+      noFriendlyZealots = false,
+      clearWithin2Tiles = false,
+      nothingReachesWithBonus = true,
+      victimInRange = true,
+      preyVictim = false,
+      outrangedVictim = false,
+      fullyHealthy = false,
+      cooldownLeft = 0,
+      shieldWound = 20,
+      shieldPoints = 60,
+      maxShields = 80,
+      totalHealth = 160,
+      hitPoints = 100,
+      hasHittable = true,
+      hasVictim = true,
+      marginHold = true,
+      crowdedHold = true,
+      finisherReady = true)
+    assert(KiteDecision.decide(pvp, zealot, held) == HoldVolley)
+  }
+
   test("a slowlot crowd keeps the loaded volley kiting (Drag_v_Zeal)") {
     // More than three slow blades inside three tiles: standing the
     // surround donates the hull one swing at a time, so the kite owns

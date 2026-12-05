@@ -61,10 +61,13 @@ object KiteDecision {
         // what it can hit, never into an approach (the duel below owns
         // that), and never past a blown slowlot margin (the kite owns
         // those frames until the blade is past the release) or a
-        // slowlot crowd (the pack owns those frames until it thins).
-        // Cooling contact never reaches this map: the bar above
-        // already holds the kite through it.
-        case Kite(_) if f.isDragoon && ! f.marginHold && ! f.crowdedHold && KiteEngine.plantsLoadedVolley(f.cooldownLeft, f.totalHealth, f.hasVictim, f.hasHittable) => HoldVolley
+        // slowlot crowd (the pack owns those frames until it thins) -
+        // unless the volley kills (owner order, Drag_v_Zeal grind): a
+        // dead foe answers nothing, so the finisher spends through
+        // both vetoes instead of kiting the kill away. Cooling contact
+        // never reaches this map: the bar above already holds the kite
+        // through it.
+        case Kite(_) if f.isDragoon && (f.finisherReady || ( ! f.marginHold && ! f.crowdedHold)) && KiteEngine.plantsLoadedVolley(f.cooldownLeft, f.totalHealth, f.hasVictim, f.hasHittable) => HoldVolley
         case other => other
       }
       .getOrElse(StandDown)
