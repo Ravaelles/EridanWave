@@ -16,7 +16,7 @@ import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.?
 import Utilities.Time.Minutes
-import Utilities.UnitFilters.{IsSlowling, IsTank, IsWarrior, IsWorker}
+import Utilities.UnitFilters.{IsSlowlot, IsSlowling, IsTank, IsWarrior, IsWorker}
 
 object FightOrFlee extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
@@ -218,7 +218,23 @@ object FightOrFlee extends Action {
           unit.agent.decideFight(true, "")
         } else {
           val simFight = unit.combatForecast.get.judgement.get.unitShouldFight(unit)
-          unit.agent.decideFight(simFight, ?(simFight, "Yes", "No"))
+          // Slowlot press (owner order, DragZeal): dragoons are faster
+          // than enemy zealots, so with slowlots on the field and
+          // nothing else that shoots back the duel presses instead of
+          // withdrawing - the speed edge wins the real fight the sim
+          // prices as a loss. Slow zealots only, never anything else:
+          // a single enemy dragoon (or anything that shoots back)
+          // keeps today's sim verdict. Statics count as something
+          // else: pressing under guns the duel cannot see is a donation,
+          // not pressure.
+          val foes = With.units.enemy.view.filter(_.alive)
+          val pressSlowlot = DragoonPvpRetreat.pressSlowlot(
+            Protoss.Dragoon(unit),
+            foes.exists(f => f.unitClass.isWarrior && IsSlowlot(f)),
+            foes.exists(f => (f.unitClass.isWarrior && ! IsSlowlot(f)) ||
+              (f.unitClass.isStaticDefense && f.unitClass.attacksGround)))
+          val fight = simFight || pressSlowlot
+          unit.agent.decideFight(fight, if (pressSlowlot && ! simFight) "PressSlowlot" else ?(simFight, "Yes", "No"))
         }
     }
   }

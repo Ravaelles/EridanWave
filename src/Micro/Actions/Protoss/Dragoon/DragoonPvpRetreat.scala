@@ -31,4 +31,15 @@ object DragoonPvpRetreat {
       ArmyStrength.units(
         ApplyEarlyGamePressurePenalty.adjust(usUnits, usUnits.toInt, enemyIsProtoss, enemyHasDragoons),
         foeUnits) < ArmyStrength.retreatBelowUnitsFor(umsMode)
+
+  /**
+   * Slowlot press (pure flags for the suite, owner order, DragZeal):
+   * dragoons are faster than enemy zealots, so with slowlots on the
+   * field and nothing else that shoots back, the duel presses instead
+   * of withdrawing - the speed edge wins the real fight the sim
+   * prices as a loss. Only dragoons read it; a single enemy dragoon
+   * (or anything else) returns the normal rules.
+   */
+  def pressSlowlot(isDragoon: Boolean, hasSlowlotFoes: Boolean, hasOtherFoes: Boolean): Boolean =
+    isDragoon && hasSlowlotFoes && ! hasOtherFoes
 }

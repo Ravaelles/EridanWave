@@ -360,6 +360,16 @@ abstract class UnitInfo(val bwapiUnit: bwapi.Unit, val id: Int) extends UnitProx
   @inline final def canAttackGround : Boolean = canAttack && attacksAgainstGround > 0
   @inline final def canBurrow       : Boolean = canDoAnything && (is(Zerg.Lurker) || (Zerg.Burrow(player) && unitClass.canBurrow))
 
+  /**
+   * Land path to a target (owner order, UMS cliff ghosts): fliers go
+   * anywhere, ground hulls only where a ground road leads - attacking
+   * a pixel with no road points the hull at a wall it can never walk
+   * around, and the order hangs there forever. The hunt owns the only
+   * callers: designating anything else never checks the march first.
+   */
+  @inline final def hasLandPathTo(target: UnitInfo): Boolean =
+    flying || With.paths.groundPathExists(tile, target.tile)
+
   def confidence01: Double = (confidence11 + 1) / 2
   def confidence11: Double = _confidence()
   private val _confidence = new Cache(() => if (matchups.threats.isEmpty) 1.0 else combatJudgment.map(j => if (flying) j.confidence11Air else j.confidence11Ground).getOrElse(1.0))

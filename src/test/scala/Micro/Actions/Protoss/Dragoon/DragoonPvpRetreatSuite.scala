@@ -47,4 +47,18 @@ class DragoonPvpRetreatSuite extends AnyFunSuite {
     assert(retreat(usUnits = 6.9, foeUnits = 10.0, umsMode = true))
     assert( ! retreat(isDragoon = false, umsMode = true))
   }
+
+  test("a dragoon presses slowlots instead of retreating (DragZeal)") {
+    // Owner order (PvP, dragoons are faster than enemy zealots): with
+    // slowlots on the field and no enemy dragoon anywhere, the duel
+    // presses instead of withdrawing - the speed edge wins the real
+    // fight the sim prices as a loss. Only dragoons read it, only
+    // slowlots plus nothing else trigger it: a single enemy dragoon
+    // (or anything else that shoots back) returns the normal rules.
+    assert(DragoonPvpRetreat.pressSlowlot(isDragoon = true, hasSlowlotFoes = true, hasOtherFoes = false))
+    assert( ! DragoonPvpRetreat.pressSlowlot(isDragoon = false, hasSlowlotFoes = true, hasOtherFoes = false))
+    assert( ! DragoonPvpRetreat.pressSlowlot(isDragoon = true, hasSlowlotFoes = false, hasOtherFoes = false))
+    assert( ! DragoonPvpRetreat.pressSlowlot(isDragoon = true, hasSlowlotFoes = true, hasOtherFoes = true))
+    assert( ! DragoonPvpRetreat.pressSlowlot(isDragoon = true, hasSlowlotFoes = false, hasOtherFoes = true))
+  }
 }

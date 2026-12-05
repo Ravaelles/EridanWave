@@ -96,6 +96,19 @@ object HuntBehavior extends PerGame with Micro.Actions.BehaviorContract {
     val foe = latchedTarget(unit)
     if (foe.isEmpty) return false
 
+    // Reachable prey only (owner order, UMS cliff ghosts): never
+    // designate a target with no land path - an attack-move at a
+    // memory behind a cliff clamps at the wall and hangs there,
+    // re-issued forever while the hull never arrives and never fires.
+    // Declining hands the frame to the roam below, which only walks
+    // checked, reachable ground instead. Fliers skip the check, like
+    // the walk-down beside it.
+    if ( ! unit.hasLandPathTo(foe.get)) {
+      Debugging.Probe.note("Hunt", unit.id, s"unreachable ${foe.get.pixel.x},${foe.get.pixel.y}")
+
+      return false
+    }
+
     unit.agent.act("Hunt")
     unit.agent.toAttack = Some(foe.get)
     unit.agent.toAttackSource = "hunt"
