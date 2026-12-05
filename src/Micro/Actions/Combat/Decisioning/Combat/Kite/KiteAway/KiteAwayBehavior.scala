@@ -84,6 +84,37 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
     true
   }
 
+  /**
+   * Kite intent (owner order, Drag_v_Zeal Attack overwrite): the duel
+   * wants this hull kiting and the leg would run it - the generic
+   * Attack stands down instead of overwriting the kite move with an
+   * attack order into the pocket. Scoped to KiteAway hulls: carriers,
+   * reavers and workers keep today's Attack. Mirrors run()'s decline
+   * gates (kill-switch, yolo, banked stock, no-move, kitable hull), so
+   * the two never disagree about who owns the frame. Static standoff
+   * needs no mirror: it claims its own frame, starving Attack anyway.
+   */
+  def wantsKite(unit: FriendlyUnitInfo): Boolean = {
+    if ( ! appliesToUnit(unit)) return false
+
+    if ( ! kiteEnabled) return false
+
+    if (With.yolo.active) return false
+
+    val profile = KiteProfiles.forUnit(unit)
+    if (profile.skipKiting(With.self.minerals)) return false
+
+    if ( ! unit.canMove) return false
+
+    if ( ! kitable(unit, profile)) return false
+
+    val dragoon = KiteProfiles.asDragoon(profile)
+    KiteDecision.decide(dragoon, KiteProfiles.asZealot(profile), KiteSituation.read(unit, unit.agent.combat, dragoon)) match {
+      case Kite(_) => true
+      case _       => false
+    }
+  }
+
   // Hold-to-shoot act (no verdict here): the verdict already checked
   // the committed chaser against the nearly-ready gun. Standing takes
   // the free shot; the kite owns every other cooling frame.
