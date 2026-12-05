@@ -43,6 +43,10 @@ final case class KiteSituation(
   meleeClose37: Boolean = false,
   nearestEnemyTiles: Double,
   enemyCanAttackWithBonus: Boolean,
+  /** Own reach against the nearest presser, in tiles (owner order,
+    * Drag_v_HydraUpg): the wounded bar yields until the press falls
+    * past this minus three tenths - always read, never a lobby number. */
+  ownRangeTiles: Double,
   noFriendlyZealots: Boolean,
   clearWithin2Tiles: Boolean,
   nothingReachesWithBonus: Boolean,
@@ -430,8 +434,14 @@ object KiteSituation {
     // and whether any of them answers us with the bonus - unthreatening
     // proximity never owns a kite frame.
     val liveEnemies = unit.matchups.enemies.view.filter(e => e.alive && e.likelyStillThere)
-    val nearestEnemyTiles = Maff.minBy(liveEnemies)(unit.pixelDistanceEdge(_))
+    val nearestFoe = Maff.minBy(liveEnemies)(unit.pixelDistanceEdge(_))
+    val nearestEnemyTiles = nearestFoe
       .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    // Our reach against the same presser (owner order, Drag_v_HydraUpg):
+    // a wounded gun yields until the press falls past its own reach,
+    // so the bar below reads the gun it owns, never a lobby number.
+    val ownRangeTiles = nearestFoe
+      .map(foe => unit.pixelRangeAgainst(foe) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     val enemyCanAttackWithBonus = liveEnemies.exists(_.canAttackWithBonus(KiteEngine.confirmedPressTiles, unit))
     // Lone-gun support (owner order): no friendly blade this close
     // means the guns fight alone.
@@ -496,6 +506,7 @@ object KiteSituation {
       meleeClose37 = contact.meleeClose37,
       nearestEnemyTiles = nearestEnemyTiles,
       enemyCanAttackWithBonus = enemyCanAttackWithBonus,
+      ownRangeTiles = ownRangeTiles,
       noFriendlyZealots = noFriendlyZealots,
       clearWithin2Tiles = contact.clearWithin2Tiles,
       nothingReachesWithBonus = contact.nothingReachesWithBonus,

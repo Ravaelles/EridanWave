@@ -127,6 +127,22 @@ object KiteEngine {
   def kitesWounded(pvzDuel: Boolean, pvpRules: Boolean, totalHp: Int, cooldownLeft: Int, meleeClose37: Boolean): Boolean =
     (pvzDuel || pvpRules) && totalHp <= woundedFleeHp && cooldownLeft > 0 && meleeClose37
 
+  /** Outrange band, in tiles (owner order, Drag_v_HydraUpg): a wounded
+    * press counts as answered once it falls past our own reach minus
+    * this - inside it the blades still bill, outside it the walk-back
+    * is wasted motion. */
+  val woundedOutrangeTiles: Double = 0.3
+
+  /** Wounded outranging (pure numbers for the suite, owner order,
+    * Drag_v_HydraUpg): a dragoon strictly under sixty HP with a cooling
+    * gun keeps yielding while the press stands inside its own reach
+    * minus three tenths - loaded guns and clear pressers belong to
+    * the plant and the approach instead. Sixty itself holds the line
+    * like the melee bar above; the scope mirrors it (PvZ and mirrors
+    * duel it out, Terran lines keep today's legs). */
+  def kitesWoundedOutranged(zergRules: Boolean, pvpRules: Boolean, totalHp: Int, cooldownLeft: Int, foeDistTiles: Double, ownRangeTiles: Double): Boolean =
+    (zergRules || pvpRules) && totalHp < woundedFleeHp && cooldownLeft > 0 && foeDistTiles <= ownRangeTiles - woundedOutrangeTiles
+
   /** One-touch no-attack (owner order, watched game): below 18 total
    * HP a zealot volley (2x8) kills - never plant the loaded gun with
    * blades inside 3.6 tiles, kite through it on the 12-tile stride

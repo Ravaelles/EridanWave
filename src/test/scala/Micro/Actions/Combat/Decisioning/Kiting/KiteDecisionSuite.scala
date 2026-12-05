@@ -44,6 +44,7 @@ class KiteDecisionSuite extends AnyFunSuite {
     meleeInContactRadius = false,
     nearestEnemyTiles = 3.0,
     enemyCanAttackWithBonus = true,
+    ownRangeTiles = 4.0,
     noFriendlyZealots = false,
     clearWithin2Tiles = true,
     nothingReachesWithBonus = true,

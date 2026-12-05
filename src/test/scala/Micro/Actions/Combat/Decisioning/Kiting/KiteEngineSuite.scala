@@ -945,6 +945,23 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! KiteEngine.holdsUnthreatening(isDragoon = false, victimMelee = true, distTiles = 5.0, victimStill = true, victimFacingAway = true))
   }
 
+  test("a wounded dragoon yields until loaded or outranged (Drag_v_HydraUpg)") {
+    // Owner order (Drag_v_HydraUpg): a dragoon under sixty HP kites
+    // while cooling until the gun is loaded or the press falls past
+    // its own reach minus three tenths - standing the trade against
+    // closing hydras donates the hull, and kiting at the rim wastes
+    // the walk-back. Strictly under sixty; sixty itself holds the
+    // mirror line like the melee bar beside it.
+    assert(KiteEngine.woundedFleeHp == 60)
+    assert(KiteEngine.woundedOutrangeTiles == 0.3)
+    assert(KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = 59, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0))
+    assert(KiteEngine.kitesWoundedOutranged(zergRules = false, pvpRules = true, totalHp = 30, cooldownLeft = 1, foeDistTiles = 2.0, ownRangeTiles = 6.0))
+    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = 60, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0))
+    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = 59, cooldownLeft = 0, foeDistTiles = 5.0, ownRangeTiles = 6.0))
+    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = 59, cooldownLeft = 5, foeDistTiles = 5.8, ownRangeTiles = 6.0))
+    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = false, pvpRules = false, totalHp = 59, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0))
+  }
+
   test("a boxed hull flees its chasers centroid, four tiles straight out") {
     // Owner order (Drag_v_Zeal mill): when no stride fits, the hull
     // takes the centroid of its two nearest foes inside six tiles and

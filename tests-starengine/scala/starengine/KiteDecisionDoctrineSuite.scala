@@ -77,6 +77,7 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
         meleeClose34 = live.exists(f => f.kind.melee && me.dist(f) <= profile.pvpPressTiles * 32.0),
         nearestEnemyTiles = live.map(f => me.dist(f) / 32.0).reduceOption(_ min _).getOrElse(Double.PositiveInfinity),
         enemyCanAttackWithBonus = live.exists(f => f.damageAgainst(me) > 0 && f.rangeAgainst(me) > 0 && me.dist(f) - f.rangeAgainst(me) <= KiteEngine.confirmedPressTiles * 32.0),
+        ownRangeTiles = nearest.map(f => me.rangeAgainst(f) / 32.0).getOrElse(Double.PositiveInfinity),
         clearWithin2Tiles = ! live.exists(f => me.dist(f) <= 64.0),
         nothingReachesWithBonus = ! live.exists(f => f.damageAgainst(me) > 0 && f.rangeAgainst(me) > 0 && me.dist(f) <= f.rangeAgainst(me) + profile.rimBonusTiles * 32.0),
         victimInRange = victim.exists(v => me.dist(v) <= me.rangeAgainst(v)),

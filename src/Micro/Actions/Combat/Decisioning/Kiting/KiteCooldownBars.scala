@@ -65,6 +65,16 @@ object KiteCooldownBars {
     if (f.isDragoon && KiteEngine.kitesWounded(zergRules, pvpRules, f.totalHealth, f.cooldownLeft, f.meleeClose37))
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
 
+    // Wounded outranging (owner order, Drag_v_HydraUpg): a dragoon
+    // strictly under sixty hit points with a cooling gun kites until
+    // the gun is loaded or the press falls past its own reach minus
+    // three tenths - standing the trade against closing hydras donates
+    // the hull, kiting at the rim wastes the walk-back. Sits beside
+    // the melee bar above (contact owns first); loaded guns and clear
+    // presses belong to the plant and the approach instead.
+    if (f.isDragoon && f.hasVictim && KiteEngine.kitesWoundedOutranged(zergRules, pvpRules, f.totalHealth, f.cooldownLeft, f.nearestEnemyTiles, f.ownRangeTiles))
+      return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
+
     // One-touch no-attack (owner order, watched game): below 18 total
     // HP a zealot volley kills - never plant the loaded gun with blades
     // inside 2.6 tiles, kite through it on the 12-tile stride instead.
