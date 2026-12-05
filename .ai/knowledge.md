@@ -1,4 +1,4 @@
-# Knowledge base - vendored libs and build
+# Knowledge base - vendored libs, build, and game numbers
 
 Third-party code under `3rdparty/` is vendored as plain files, no
 submodules: jbwapi + mjson kept, javajps/jbweb deleted with
@@ -35,3 +35,14 @@ submodules: jbwapi + mjson kept, javajps/jbweb deleted with
 - Keep `cherryvis` (Debugging/CherryVis imports it) and bwem/bwta.
 - `/sc-ai/BOTS/__PlayAsEridan/__GENERIC-RUN-ERIDAN.sh` + wrappers
   live outside git.
+
+## Game numbers (stable reference, was `attack-delay.md`)
+
+Withhold the follow-up until its projected arrival clears (attack
+start frame + stop frames + 2). The +2 is the empirical margin:
+consecutive shots otherwise miss. Dragoon iScript puts the safe move
+at ~frame 9 after the order executes; jaj22 and JohnJ converge on 8-9
+frames after isStartingAttack, latency aside. Consequence: micro must
+run on every frame to hit the earliest safe window. Full archaeology
+(fallout timelines, 2017 chats, spreadsheet): git history of
+`src/Micro/Agency/AttackDelay.scala`.
