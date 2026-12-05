@@ -2103,9 +2103,9 @@ class KiteDecisionSuite extends AnyFunSuite {
 
   test("a blown slowlot margin keeps the loaded volley kiting (1Drag_v_1Zeal)") {
     // Same loaded duel but the nearest slow blade walks inside the
-    // HP-scaled required (PurpleWave port): firing point-blank donates
-    // a swing, so the kite owns the frame until the blade is past the
-    // release - the plant waits with the gun.
+    // HP-scaled required: with the wider 2.0 bar the kite owns more
+    // frames before contact, so the plant waits for a safe volley
+    // instead of trading into the swing.
     val pvp = KiteProfiles.DragoonVsZealots
     val held = base.copy(
       raceZerg = false,

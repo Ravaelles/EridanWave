@@ -161,17 +161,17 @@ object KiteEngine {
   def slowlotMarginTiles(walkTiles: Double, targeted: Boolean, closingDot: Double): Double =
     walkTiles + slowlotBaseTiles - (if (targeted) slowlotTargetTiles else 0.0) - slowlotClosingTiles * closingDot
 
-  /** Required margin, in tiles (owner order, same port): whole at full
-    * health, growing a quarter tile per 14 hp lost - healthy hulls
-    * trade point-blank, bleeding hulls walk before the blades arrive.
-    */
+  /** Required margin, in tiles (owner order, same port): two tiles
+    * whole, growing a quarter tile per 14 hp lost - healthy hulls
+    * yield before blades connect, bleeding hulls walk before the
+    * blades arrive. The floor is the 1v1 bar: never take the swing. */
   val slowlotRequiredMaxTiles: Double = 4.0
   val slowlotRequiredStepTiles: Double = 0.25
   val slowlotHitsDivisor: Int = 14
 
   def slowlotRequiredTiles(totalHealth: Int): Double = {
     val hitsLeft = totalHealth / slowlotHitsDivisor
-    math.max(1.0, slowlotRequiredMaxTiles - slowlotRequiredStepTiles * hitsLeft)
+    math.max(2.0, slowlotRequiredMaxTiles - slowlotRequiredStepTiles * hitsLeft)
   }
 
   /** Slowlot release band, in tiles (rule 10): the hold releases past
