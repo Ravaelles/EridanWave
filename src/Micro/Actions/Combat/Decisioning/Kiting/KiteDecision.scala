@@ -57,17 +57,22 @@ object KiteDecision {
       }
       .map {
         // Loaded plant (owner order, 1Drag_v_1Zeal): a hot loaded gun
-        // with something hittable plants instead of kiting - but only
         // what it can hit, never into an approach (the duel below owns
         // that), and never past a blown slowlot margin (the kite owns
         // those frames until the blade is past the release) or a
         // slowlot crowd (the pack owns those frames until it thins) -
         // unless the volley kills (owner order, Drag_v_Zeal grind): a
         // dead foe answers nothing, so the finisher spends through
-        // both vetoes instead of kiting the kill away. Cooling contact
-        // never reaches this map: the bar above already holds the kite
-        // through it.
-        case Kite(_) if f.isDragoon && (f.finisherReady || ( ! f.marginHold && ! f.crowdedHold)) && KiteEngine.plantsLoadedVolley(f.cooldownLeft, f.totalHealth, f.hasVictim, f.hasHittable) => HoldVolley
+        // both vetoes instead of kiting the kill away - or the pack
+        // stands formed behind it (same order): a blown margin with
+        // two live dragoon mates plants instead of kiting, the press
+        // shared and their volleys finishing what one hull starts.
+        // Mateless hulls never read the pack plant, so the 1v1 bar
+        // cannot move; the crowd veto stays for every non-killing
+        // volley. Cooling contact never reaches this map: the bar
+        // above already holds the kite through it.
+        case Kite(_) if f.isDragoon && KiteEngine.plantsLoadedVolley(f.cooldownLeft, f.totalHealth, f.hasVictim, f.hasHittable) &&
+          (f.finisherReady || (! f.crowdedHold && ( ! f.marginHold || KiteEngine.plantsWithPack(f.dragoonMatesCount)))) => HoldVolley
         case other => other
       }
       .getOrElse(StandDown)

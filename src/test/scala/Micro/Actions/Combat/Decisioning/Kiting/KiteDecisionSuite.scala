@@ -2229,6 +2229,63 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(pvp, zealot, held) == HoldVolley)
   }
 
+  test("a formed pack plants through a blown margin, a lone hull kites it (Drag_v_Zeal)") {
+    // Owner order (Drag_v_Zeal grind): the press is shared across live
+    // mates and their volleys finish what one hull starts, so a blown
+    // margin with two live dragoon mates plants instead of kiting -
+    // while a lone hull kiting the same margin only donates the cycle.
+    // The crowd veto stays for every non-killing volley, and mateless
+    // hulls never read the pack plant (the 1v1 bar cannot move).
+    val pvp = KiteProfiles.DragoonVsZealots
+    val packed = base.copy(
+      raceZerg = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = false,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      meleeNearMargin = true,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeContactHold = true,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = true,
+      contactCloseKite = true,
+      meleeClose27 = true,
+      meleeVeryClose25 = true,
+      meleeInContactRadius = true,
+      lingClose33 = false,
+      meleeClose34 = true,
+      meleeClose37 = true,
+      nearestEnemyTiles = 1.5,
+      enemyCanAttackWithBonus = true,
+      noFriendlyZealots = false,
+      clearWithin2Tiles = false,
+      nothingReachesWithBonus = true,
+      victimInRange = true,
+      preyVictim = false,
+      outrangedVictim = false,
+      fullyHealthy = false,
+      cooldownLeft = 0,
+      shieldWound = 20,
+      shieldPoints = 60,
+      maxShields = 80,
+      totalHealth = 160,
+      hitPoints = 100,
+      hasHittable = true,
+      hasVictim = true,
+      marginHold = true,
+      crowdedHold = false,
+      finisherReady = false,
+      dragoonMatesCount = 2)
+    assert(KiteDecision.decide(pvp, zealot, packed) == HoldVolley)
+    // One mate is no pack: the lone hull kites the margin.
+    assert(KiteDecision.decide(pvp, zealot, packed.copy(dragoonMatesCount = 1)) == Kite(packMeleeNearby = true))
+    // A surround still belongs to the pack, never to a plant.
+    assert(KiteDecision.decide(pvp, zealot, packed.copy(crowdedHold = true)) == Kite(packMeleeNearby = true))
+  }
+
   test("a slowlot crowd keeps the loaded volley kiting (Drag_v_Zeal)") {
     // More than three slow blades inside three tiles: standing the
     // surround donates the hull one swing at a time, so the kite owns

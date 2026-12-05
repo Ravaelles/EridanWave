@@ -432,6 +432,19 @@ object KiteEngine {
   def plantsLoadedVolley(cooldownLeft: Int, totalHealth: Int, hasVictim: Boolean, hasHittable: Boolean): Boolean =
     hasVictim && hasHittable && cooldownLeft <= 0 && totalHealth >= loadedPlantHp
 
+  /** Pack plant (owner order, Drag_v_Zeal grind): a blown margin with
+    * the pack formed plants instead of kiting - the press is shared
+    * across live mates and their volleys finish what one hull starts,
+    * while a lone hull kiting the same margin only donates the cycle.
+    * Two live dragoon mates minimum (1v1 mateless hulls never read it,
+    * so the bar cannot move); the crowd veto stays (a surround still
+    * belongs to the pack, never to a plant).
+    */
+  val packPlantMates: Int = 2
+
+  def plantsWithPack(dragoonMatesCount: Int): Boolean =
+    dragoonMatesCount >= packPlantMates
+
   /** Edge-capped yield: the step never walks past the gun's own reach minus the edge margin. */
   def edgeCappedYield(stepPixels: Double, distTiles: Double, rangeTiles: Double, edgeTiles: Double): Double =
     Math.min(stepPixels, Math.max(0.0, rangeTiles - edgeTiles - distTiles) * 32.0)
