@@ -382,7 +382,12 @@ private[Decisioning] object TechniquePipeline {
       // An outlier never brawls alone (owner order): far ahead fighting
       // while the pack's heart is clean it rejoins the centroid through
       // the terminal below - trading solo donates the hull either way.
-      UnitControl.claimedIf(combat.shouldEngage && advance && ! Tactic.Squads.MarchOrders.outlierStandsDown(unit) && Brawl.allowed(unit) && Brawl(unit))
+      // Arrival hands back with the rally legs (same vote, same band):
+      // an arrived hull brawls with its pack instead of standing down.
+      UnitControl.claimedIf(combat.shouldEngage && advance &&
+        ! (Tactic.Squads.MarchOrders.outlierStandsDown(unit) &&
+          unit.pixelDistanceCenter(unit.squad.map(_.centroidGround).getOrElse(unit.pixel)) > 3 * 32) &&
+        Brawl.allowed(unit) && Brawl(unit))
   }
 
   /**

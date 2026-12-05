@@ -516,9 +516,16 @@ private[Decisioning] object EngagePipeline {
       // is already fighting while the pack's heart is still clean
       // rejoins the centroid instead of charging alone - the march leg
       // walks it home, the duel stands down here. Lone wolves duel as
-      // before. One shared predicate (the march leg, the brawl and the
-      // terminal read the same), so nobody disagrees about who rallies.
-      val outlier = Tactic.Squads.MarchOrders.outlierStandsDown(unit)
+      // before. Arrival hands back (owner order, DragZeal statue): a
+      // hull already home fights instead of posing - the veto lifts
+      // and the terminal below stands down, so the duel owns arrived
+      // frames and the rally only walks the genuinely displaced.
+      // One shared predicate (the march leg, the brawl and the
+      // terminal read the same arrival), so nobody disagrees about
+      // who rallies.
+      val home = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
+      val outlier = Tactic.Squads.MarchOrders.outlierStandsDown(unit) &&
+        unit.pixelDistanceCenter(home) > 3 * 32
       // Forced drill (owner order): while the window runs nobody charges,
       // no matter what - not on sight, not on contact, not for the pack.
       // The bitten vanguard rallies home through the outlier leg above
@@ -561,9 +568,12 @@ private[Decisioning] object EngagePipeline {
         hasContact       = unit.matchups.threatsInRange.nonEmpty,
         squadEngagedUpon = combat.squadEngagedUpon,
         squadEngagingOn  = combat.squadEngagingOn) || combat.shouldChase
+      // Arrival hands back like the permission above: the fallback
+      // recomputes the same vote, never a stricter one.
+      val home = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
       safetyClear(
         bladeArrival,
-        Tactic.Squads.MarchOrders.outlierStandsDown(unit),
+        Tactic.Squads.MarchOrders.outlierStandsDown(unit) && unit.pixelDistanceCenter(home) > 3 * 32,
         unit.squad.exists(squad => SquadState.formForced(squad, With.frame)),
         Tactic.Squads.MarchOrders.dragoonScreenHolds(unit))
     }
@@ -848,21 +858,20 @@ private[Decisioning] object EngagePipeline {
       // still clean. Brawl and Charge stood down above, so the terminal
       // walks home to the pack centroid instead of sliding at the
       // target: sliding fights alone and splits the army in half,
-      // rallying reforms the line. The centroid is read live, never
-      // from the march intent - the march leg gates on consensus the
-      // duel does not share, but home is home either way. Standing fire
-      // stays untouched - only feet obey here. Templars never rally:
-      // the escort owns their feet (march side), so the duel stands
-      // down instead of yo-yoing home against it.
-      if ( ! Protoss.HighTemplar(unit) && Tactic.Squads.MarchOrders.outlierStandsDown(unit)) {
+      // rallying reforms the line. Arrival hands back (owner order,
+      // DragZeal statue): an arrived hull falls through to the legs
+      // below instead of holding - the hold posed it under fire while
+      // the duel above had already stood down for it. Templars never
+      // rally: the escort owns their feet (march side), so the duel
+      // stands down instead of yo-yoing home against it.
+      if ( ! Protoss.HighTemplar(unit) && Tactic.Squads.MarchOrders.outlierStandsDown(unit) &&
+        unit.pixelDistanceCenter(unit.squad.map(_.centroidGround).getOrElse(unit.pixel)) > 3 * 32) {
         unit.agent.act("RallyingToPack")
         val home = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
-        if (unit.pixelDistanceCenter(home) > 3 * 32) {
-          unit.agent.forceTo(home)
-          combat.maneuvers.move()
-        } else {
-          Commander.hold(unit)
-        }
+        // The outer arrival guard owns the handover: a leg that runs
+        // always walks - the hold below only stood arrived hulls down.
+        unit.agent.forceTo(home)
+        combat.maneuvers.move()
 
         return UnitControl.Claimed
       }
