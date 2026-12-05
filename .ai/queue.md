@@ -24,15 +24,14 @@ Details live in `details/` - the queue keeps one line per item.
 - Zealot leash as Close leg + blade worth-gate KEPT (ZDZD 1-1, first points in 6 games). Open owner calls: screen-doctrine vs kiting guns (generalize BehindGoons to dragoons?); spot-release on distant blips vs pinned doctrine.
 - 1v1 hit timing (owner: bar is max 4 hits, ideally 2; ACTIVE): DeathWatch logs every HP drop with its frame (permanent, watched hulls only); audit tool reads them next. Measured: hits land in pairs through the whole fight, coinciding with ladder collapses (stride=1) and hold orders. Map history averages ~9; recent builds average ~5 with frequent 2s - variance-dominated, no single systematic source found yet.
 - NEXT HUNT (owner call, no code): corner cooldown-window trap - 1v1 (13,50): planted volley mauled 7 hits over 70f while Kite/Volley owned the frame. Plant timing vs corners is a separate unit from destination stability.
-- NEXT HUNT (no code yet): degenerate 0-0 standoffs (Drag 4820f k0/l0, 1v1 4820f k0/l0) - passive foe + dress holds + march Move/Hold treadmill to timeout, full armies starving with loaded guns. They bias every A/B average they land in: exclude no-contact games from verdicts, or hunt the dress-vs-passive-foe standoff as its own unit.
+- NEXT HUNT (no code yet): degenerate 0-0 standoffs (Drag 4820f k0/l0, 1v1 4820f k0/l0) - passive foe + dress holds + march Move/Hold treadmill to timeout, full armies starving with loaded guns. Dress-freshness shipped as the answer (no 0-0 in 3 batches since); if a 0-0 returns, check foe visibility first (ghost vs visible-passive need different units).
 - WATCH (downgraded: productive cadence, not a flap): Hold>AttackMove 176x alternation on DragZeal is plant-hold (KiteHold/Volley) interleaved with attack-move chase and Kite/Attack volley cadence every ~20-30f - kills land through it (k4-6), firing solutions complete. Do NOT gate it: the alternation IS the duel breathing. Revisit only on a tight (<10f) pair with zero kills.
-- DragZeal blades need the screen doctrine (READY for owner call, parked item below): both games lose the SAME way - our 2 zealots brawl 2v5 at f31 (pack-fight release) and die by f412 while dragoons never die and grind k4-6 alone. The BehindGoons generalization (blades hold behind guns when outnumbered) is the fix; 2-game repro with f31 timing logged in out/ums-glued-plant.
 
 ## Standing (working state for map iteration, no history)
 
 - 1Drag_v_1Zeal: won every batch (2-0 throughout); bar (<=4, ideally <=2) met in roughly half the games - the rest is foe variance (sticky chasers), not verdict shape. Guard, do not chase.
 - Drag_v_Zeal: first VICTORY k15/l3 f2477 this week (strict-snapshots batch); otherwise 0-2 grind timeouts, kills 1-22 with foe variance dominating. Iteration map: volley volume up (+finisher/pack/plant lanes), sleep tax untouched.
-- DragZeal_v_Zeal: 1-1 best (fast win + fought loss); our 2 zealots die 2v5 by f412 every game while dragoons never die - needs the parked screen doctrine (owner call).
+- DragZeal_v_Zeal: 0-2 chronic, best 1-1 (two fast wins total); our 2 zealots die 2v5 by f412 every game while dragoons never die and grind k4-6 alone - needs the parked screen doctrine (owner call).
 
 ## Parked review (do not touch bez decyzji wlasciciela)
 
