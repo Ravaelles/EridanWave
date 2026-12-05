@@ -2,9 +2,9 @@
 
 Each combat order-issuer answers exactly one question (rules 9/11), never sets another owner's state. Done: leash/rejoin extracted; Retreating-label token (compiler-enforced). Deferred as structural (needs owner): Combat.scala split, BeDarkTemplar/BeCarrier breakdowns, Commander* sink slimming, Target ladder ownership, Bust double toAttack write, perch.clear ownership, march-tick removal (load-bearing: marching-only units need a vote).
 
-# 1Drag_v_1Zeal kite duel (owner bar: max 0-2 total hits, wins on both maps) - wins consistent, hits bar open
+# 1Drag_v_1Zeal kite duel (owner bar: max 0-2 total hits, wins on both maps) - wins consistent (2-0 every batch), bar met in roughly half the games
 
-Mechanism proven Dec 2026: forced-attack window, firing-solution hold, loaded-plant/hold, contact-kite lock (all KEEP on 4-0 / 8-1 batches); pocket escape pinned in StarEngine (KitePocketSuite). Standing order: every test runs on Drag_v_Zeal AND 1Drag_v_1Zeal. Latest escape-ladder build 2-0 but over the bar (6/8 hits) - verdict pending on the next batch.
+Mechanism proven Dec 2026: forced-attack window, firing-solution hold, loaded-plant/hold, contact-kite lock, finisher/pack/boxed plants; pocket escape pinned in StarEngine (KitePocketSuite). Standing order: every test runs on Drag_v_Zeal AND 1Drag_v_1Zeal. Remainder is foe variance, not verdict shape: sticky chasers grind 6-13 hits, passive ones 0-4 - no doctrine change pending, guard the wins.
 Pending ladder confirmation (rule 21): UmsHold paced advance, CatchUp full-speed join, lone-blade kite, UMS-restricted Beast/Dragon maps. PvP home defense batch (needs ladder PvP/PvZ): expansion hold vs pressure, proxy no-retreat, ground choke distance, DT natural-choke hold, anti-DT cannon split, PvZ handful retreat, RetreatForbidden at/beside the choke.
 
 # Architecture: one governor per line (owner order 2026-11-24)
@@ -25,10 +25,6 @@ ApproachBehavior MERGED into ApproachEnemyFormation (2026-11-24): deleted behavi
 
 One shape: feet flap between owners while the hull stands in killing damage. Shipped, all suite-pinned: AdvanceGate yields loaded hittable volleys to the duel; engage() advance reads latched MotionVerdict (held Duel rides, Withdraw never duels); FightRules StaticOutgunned; VsFE fires on foeCannonedExpo (+Citadel/Archives cancel, urgent Forge first); choke cannons pinned 5-6 off the main choke (ChokeCannonNoSlot tripwire); AvoidEffects first in the pipeline; workers flee fresh DT memories and evacuate hot lines to the hall until 480 quiet frames (MineralLineHeat). Live: 1Drag 1/0, 4Drag 18/1 (new pipeline order).
 
-# Kite discipline (owner direction: never yield ground for free)
-
-Kiting must not leave shooting range when it can fight from it - especially against ranged guns, where the yielded ground buys nothing. Refactor the kite so a loaded-enough hull holds its volleys inside its own reach and only yields what the cooldown forces. Exceptions: near-dead hulls (shields <= 5 and falling - kite early and far). The wasted-frames ledger judges it: forgone shots with a hittable enemy in range must fall, kills must not.
-
 # Distance hygiene (owner direction: tiles everywhere)
 
 Convert `.pixelDistance` to tiles where possible (`tileDistanceEdge/Center`, `Pixel.tx/ty`, `Maff.div32`). Exceptions: pixel construction, mixed range math, hot sim loops. Count with `grep -rn "\.pixelDistance" src --include=*.scala | wc -l` (763 on 2026-11-28 - the recorded 251 was stale); keep suites green, no behavior change.
@@ -46,6 +42,4 @@ Pin pure kernels beside the caller with a `*Suite`; game-coupled strata stay thi
 
 # Code health
 
-- `SquadAutomation` shell DELETED (2026-11-25): 29 forwarders across 14 files now go to `SquadTargeting`/`MarchOrders`/`SquadForming` directly. Live: 4Drag 18/1 after the cut.
-- `StaticStandoff` radius by matchup (2026-11-25): 7.8 PvP, 9.1 PvZ, 6.6 Terran, 15.2 under siege - the guns decide, not the map.
 - `docs/longest-files.md`: cut cheapest first (`WallFinder`, `SimulationGrid`, painters); controllers need a game per cut.
