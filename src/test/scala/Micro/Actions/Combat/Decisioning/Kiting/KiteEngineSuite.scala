@@ -767,6 +767,26 @@ class KiteEngineSuite extends AnyFunSuite {
     assert(KiteEngine.pickEscapeTurn(me, 0.0, stride, preferLeft = true, shut).isEmpty)
   }
 
+  test("the fan ranks every turn nearest to the previous destination (DragZeal)") {
+    // Owner order (DragZeal legs): re-deriving the side every frame
+    // from a jittering chaser turns forever - the fan commits to the
+    // target it has, so the ladder order below and the ground-distance
+    // preference rank the same turns. Straight first, then alternating
+    // to the foe-far side; ties keep ladder order, emptiness stays empty.
+    import Mathematics.Points.Pixel
+    val left = KiteEngine.escapeTurnLadder(preferLeft = true)
+    val right = KiteEngine.escapeTurnLadder(preferLeft = false)
+    assert(left.head == 0.0 && right.head == 0.0)
+    assert(left(1) == KiteEngine.shallowRadians && right(1) == -KiteEngine.shallowRadians)
+    assert(left.size == right.size && left.size == 1 + 2 * KiteEngine.shallowSteps)
+    val me = Pixel(0, 0)
+    val near = Pixel(100, 0)
+    val far = Pixel(0, 100)
+    assert(KiteEngine.nearestToPrev(Seq((far, 200.0), (near, 50.0))).contains(near))
+    assert(KiteEngine.nearestToPrev(Seq((near, 50.0), (far, 50.0))).contains(near))
+    assert(KiteEngine.nearestToPrev(Seq.empty).isEmpty)
+  }
+
   test("a one-touch hull never plants into blades inside 3.6 tiles") {
     // Owner order (watched game): below 18 total HP a zealot volley
     // (2x8) kills - kite through the loaded gun on the 12-tile stride

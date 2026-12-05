@@ -4,7 +4,6 @@ import Lifecycle.{PerGame, With}
 import Debugging.Probe
 import Mathematics.Maff
 import Mathematics.Points.{Pixel, Tile}
-import Micro.Actions.Combat.Decisioning.Combat.Shared.VolleyHold
 import Micro.Agency.Commander
 import Micro.Targeting.SearchSpots
 import ProxyBwapi.Races.Protoss
@@ -96,17 +95,6 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     isFlying || pathExists
 
   /**
-   * Loaded hold (pure flags for the suite, owner order, 1Drag_v_1Zeal
-   * target flicker): the duel drops its pick for a few frames while a
-   * loaded gun still bears on a hittable enemy - HoldPosition
-   * auto-fires in range, attack-moving at the walk-down walks past
-   * the shot. One question, one answer: the volley verdict owns the
-   * frame, never the feet below it.
-   */
-  def holdsLoadedVolley(cooldownLeft: Int, hasHittableInReach: Boolean): Boolean =
-    VolleyHold.shouldVolley(retreating = false, cooldownLeft, hasHittableInReach)
-
-  /**
    * Mop-up ownership (pure flags for the suite, mirrors HuntBehavior):
    * endgame search owns the frame only with contact history (a forming
    * pack with nothing ever seen dresses out instead of roaming blind),
@@ -137,10 +125,33 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
   def isLone(unit: FriendlyUnitInfo): Boolean =
     ! unit.squad.exists(squad => squad.units.exists(o => o.id != unit.id && o.alive && o.unitClass.isWarrior))
 
+  /**
+   * No-search radius, in tiles (owner order, DragZeal standing deaths):
+   * the whole Search family - roam, walk-down, loaded hold and every
+   * derivative - never runs while any alive enemy stands inside ten
+   * tiles. The duel owns those frames instead of posing through
+   * contact: a blip that close is either a live press the duel must
+   * answer or nothing at all, never a search.
+   */
+  val searchNoContactTiles: Double = 10.0
+
+  /** Clear skirts (pure pixels for the suite): every known hostile must
+    * stand past the no-search band, or the duel owns the frame. */
+  def noEnemyNear(distancesPx: Seq[Double]): Boolean =
+    distancesPx.forall(_ > searchNoContactTiles * 32.0)
+
   def run(unit: FriendlyUnitInfo, roamHeld: Boolean = false): Boolean = {
-    // All gates live in shouldSearch beside the suite - run only feeds it.
-    // Lone walk-downs belong to the duel and the march (ChaseVisible):
+    // All gates live beside the suite - run only feeds them. Lone
+    // walk-downs belong to the duel and the march (ChaseVisible):
     // the mop-up never walks a visible foe down, pack or no pack.
+    // No searching under fire (owner order, DragZeal): any alive enemy
+    // inside ten tiles hands the frame to the duel, the march or the
+    // retreat instead - the Search legs hold their fire AND their feet
+    // rather than posing or roaming through contact. This retires the
+    // loaded hold below outright: a hittable gun is always inside ten
+    // tiles, so the duel's own Volley owns every volley now.
+    if ( ! noEnemyNear(unit.matchups.enemies.view.filter(_.alive).map(e => unit.pixelDistanceEdge(e)).toSeq)) return false
+
     val gate = shouldSearch(
       With.umsMode,
       unit.unitClass.isWarrior,
@@ -151,19 +162,6 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
         HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding)),
       With.units.everEnemy.nonEmpty,
       roamHeld)
-    // Loaded hold (owner order, 1Drag_v_1Zeal target flicker): the duel
-    // drops its pick for a few frames while a loaded gun still bears on
-    // a hittable enemy - HoldPosition auto-fires in range, attack-moving
-    // at the walk-down walks past the shot. Geometric read, never the
-    // grid alone: a blip past the epsilon must walk, never park.
-    val hittableInReach = unit.matchups.targetsInRange.exists(t =>
-      unit.inRangeToAttack(t) && VolleyHold.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t)))
-    if (SearchBehavior.holdsLoadedVolley(unit.cooldownLeft, hittableInReach)) {
-      unit.agent.act("SearchHold")
-      Commander.hold(unit)
-
-      return true
-    }
     // Latched search (owner order, ZDLings Walk/Search flap): once the
     // search owns a frame it holds its spot through sight and freshness
     // flicker - re-picking every frame trades the march between the

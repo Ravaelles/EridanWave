@@ -70,6 +70,21 @@ class SearchBehaviorSuite extends AnyFunSuite {
     assert( ! search(hasVisibleEnemies = true, hasHistory = true, freshExists = false))
   }
 
+  test("any enemy inside ten tiles pins every search, hold included (DragZeal)") {
+    // Owner order (DragZeal, standing deaths under SearchHold): the
+    // whole Search family - roam, walk-down, loaded hold and every
+    // derivative - never runs while any alive enemy stands inside ten
+    // tiles. The duel owns those frames instead of posing through
+    // contact. Ten tiles, edge distance, any foe: ghosts count, because
+    // a stale blip near the hull is either a live press the duel must
+    // answer or nothing at all - never a search.
+    assert(SearchBehavior.searchNoContactTiles == 10.0)
+    assert(SearchBehavior.noEnemyNear(Seq(11.0 * 32.0, 30.0 * 32.0)))
+    assert( ! SearchBehavior.noEnemyNear(Seq(11.0 * 32.0, 9.0 * 32.0)))
+    assert( ! SearchBehavior.noEnemyNear(Seq(10.0 * 32.0)))
+    assert(SearchBehavior.noEnemyNear(Seq.empty))
+  }
+
   test("a latched spot holds through flicker, then releases") {
     // Owner order (ZDLings Walk/Search flap): once the search owns a
     // frame it holds its spot - contact, arrival and the window own
@@ -117,17 +132,6 @@ class SearchBehaviorSuite extends AnyFunSuite {
     assert(SearchBehavior.walkdownReachable(isFlying = true, pathExists = false))
     assert(SearchBehavior.walkdownReachable(isFlying = false, pathExists = true))
     assert( ! SearchBehavior.walkdownReachable(isFlying = false, pathExists = false))
-  }
-
-  test("a loaded gun with something hittable holds instead of walking down (1Drag_v_1Zeal)") {
-    // Owner order (target flicker): the duel drops its pick for a few
-    // frames while a loaded gun still bears on a hittable enemy -
-    // HoldPosition auto-fires in range, attack-moving at the walk-down
-    // walks past the shot. Cooling guns and empty reaches keep the
-    // walk-down below.
-    assert(SearchBehavior.holdsLoadedVolley(cooldownLeft = 0, hasHittableInReach = true))
-    assert( ! SearchBehavior.holdsLoadedVolley(cooldownLeft = 1, hasHittableInReach = true))
-    assert( ! SearchBehavior.holdsLoadedVolley(cooldownLeft = 0, hasHittableInReach = false))
   }
 
   test("a held roam rides out distant sighting blips, fresh trails still defer") {

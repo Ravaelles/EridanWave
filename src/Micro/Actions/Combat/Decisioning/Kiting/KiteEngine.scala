@@ -773,13 +773,29 @@ object KiteEngine {
    * the chaser moves. Nothing clear returns None and the slide below
    * owns the frame.
    */
-  def pickEscapeTurn(from: Pixel, baseRadians: Double, stridePx: Double, preferLeft: Boolean, clear: Pixel => Boolean): Option[Double] = {
+  def pickEscapeTurn(from: Pixel, baseRadians: Double, stridePx: Double, preferLeft: Boolean, clear: Pixel => Boolean): Option[Double] =
+    escapeTurnLadder(preferLeft).collectFirst { case t if clear(from.radiateRadians(baseRadians + t, stridePx)) => t }
+
+  /** Escape ladder (pure order for the suite): straight first, then
+    * subtle turns alternating to the foe-far side. Shared with the
+    * previous-destination preference below, so the fan and the hold
+    * rank the same turns. */
+  def escapeTurnLadder(preferLeft: Boolean): Seq[Double] = {
     val lefts = (1 to shallowSteps).map(i => i * shallowRadians)
     val rights = (1 to shallowSteps).map(i => -i * shallowRadians)
-    val ordered: Seq[Double] = 0.0 +: (if (preferLeft) lefts.zip(rights).flatMap(p => Seq(p._1, p._2))
+    0.0 +: (if (preferLeft) lefts.zip(rights).flatMap(p => Seq(p._1, p._2))
     else rights.zip(lefts).flatMap(p => Seq(p._1, p._2)))
-    ordered.collectFirst { case t if clear(from.radiateRadians(baseRadians + t, stridePx)) => t }
   }
+
+  /** Previous-destination preference (pure pixels for the suite):
+    * nearest candidate to where the hull already walks wins -
+    * re-deriving the side every frame from a jittering chaser turns
+    * forever instead of cruising, so the fan commits to the target it
+    * has instead of voting a new one. Ties keep the earlier turn
+    * (the ladder order above), emptiness stays empty. Distances arrive
+    * precomputed by the seam (ground pixels, never air cuts past legs). */
+  def nearestToPrev(candidates: Seq[(Pixel, Double)]): Option[Pixel] =
+    candidates.reduceOption((a, b) => if (a._2 <= b._2) a else b).map(_._1)
 
   // Duel ownership.
 

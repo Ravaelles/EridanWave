@@ -152,15 +152,35 @@ object Place extends PerGame {
     mineralsNear: Seq[Pixel],
     geysersNear: Seq[Pixel],
     preferLeft: Boolean): Option[Pixel] = {
-    KiteEngine.pickEscapeTurn(unit.pixel, base, stridePx, preferLeft, p =>
-      reachable(unit, p) && reasonableRun(unit, p, foePx) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) && KiteEngine.rayClear(unit.pixel, p, _.walkable, 4.0))
-      .map(t => unit.pixel.radiateRadians(base + t, stridePx).walkablePixel)
-      .filter(p => reachable(unit, p) && reasonableRun(unit, p, foePx) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) && KiteEngine.fleesAway(unit.pixel, p, foePx))
-      .orElse({
-        val slide = wallSlide(unit, foe, leashedAway, stridePx)
-        if (reachable(unit, slide) && reasonableRun(unit, slide, foePx) && corridorClear(unit, slide, mineralsNear, geysersNear) && edgeClear(slide) && KiteEngine.fleesAway(unit.pixel, slide, foePx)) Some(slide)
-        else scanEscape(unit, foePx, stridePx).filter(p => reachable(unit, p) && reasonableRun(unit, p, foePx) && corridorClear(unit, p, mineralsNear, geysersNear))
-      })
+    // Nearest-to-previous (owner order, DragZeal legs): the fan commits
+    // to the target it has instead of re-deriving the side every frame
+    // from a jittering chaser - every clear turn of the tier ranks by
+    // ground distance to the last ordered destination, and the nearest
+    // valid step wins (same gates as ever). No memory yet: the old
+    // first-clear ladder decides exactly as before.
+    heldSpots.get(unit.id).map(_._1) match {
+      case Some(prev) =>
+        val clear = KiteEngine.escapeTurnLadder(preferLeft).view.map(t =>
+          unit.pixel.radiateRadians(base + t, stridePx).walkablePixel).filter(p =>
+          reachable(unit, p) && reasonableRun(unit, p, foePx) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) &&
+            KiteEngine.rayClear(unit.pixel, p, _.walkable, 4.0) && KiteEngine.fleesAway(unit.pixel, p, foePx))
+          .map(p => (p, With.paths.groundPixels(p, prev))).toSeq
+        KiteEngine.nearestToPrev(clear).orElse({
+          val slide = wallSlide(unit, foe, leashedAway, stridePx)
+          if (reachable(unit, slide) && reasonableRun(unit, slide, foePx) && corridorClear(unit, slide, mineralsNear, geysersNear) && edgeClear(slide) && KiteEngine.fleesAway(unit.pixel, slide, foePx)) Some(slide)
+          else scanEscape(unit, foePx, stridePx).filter(p => reachable(unit, p) && reasonableRun(unit, p, foePx) && corridorClear(unit, p, mineralsNear, geysersNear))
+        })
+      case None =>
+        KiteEngine.pickEscapeTurn(unit.pixel, base, stridePx, preferLeft, p =>
+          reachable(unit, p) && reasonableRun(unit, p, foePx) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) && KiteEngine.rayClear(unit.pixel, p, _.walkable, 4.0))
+          .map(t => unit.pixel.radiateRadians(base + t, stridePx).walkablePixel)
+          .filter(p => reachable(unit, p) && reasonableRun(unit, p, foePx) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) && KiteEngine.fleesAway(unit.pixel, p, foePx))
+          .orElse({
+            val slide = wallSlide(unit, foe, leashedAway, stridePx)
+            if (reachable(unit, slide) && reasonableRun(unit, slide, foePx) && corridorClear(unit, slide, mineralsNear, geysersNear) && edgeClear(slide) && KiteEngine.fleesAway(unit.pixel, slide, foePx)) Some(slide)
+            else scanEscape(unit, foePx, stridePx).filter(p => reachable(unit, p) && reasonableRun(unit, p, foePx) && corridorClear(unit, p, mineralsNear, geysersNear))
+          })
+    }
   }
 
   /**
