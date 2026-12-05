@@ -40,11 +40,13 @@ object DeathWatch extends PerGame {
   private val orderRings = new mutable.HashMap[Int, mutable.Queue[(Int, String)]]()
   private val behavedRings = new mutable.HashMap[Int, mutable.Queue[(Int, String)]]()
   private val posRings = new mutable.HashMap[Int, mutable.Queue[(Int, Int, Int)]]()
+  private val lastHp = new mutable.HashMap[Int, Int]()
 
   override def reset(): Unit = {
     orderRings.clear()
     behavedRings.clear()
     posRings.clear()
+    lastHp.clear()
   }
 
   def update(): Unit = {
@@ -91,6 +93,14 @@ object DeathWatch extends PerGame {
 
   private def trackOrders(unit: UnitInfo): Unit = {
     push(orderRings, unit.id, (With.frame, unit.order))
+    // Hit timing (owner order, 1v1 bar): every HP drop with its frame,
+    // so hits land on the timeline next to orders and chains instead
+    // of hiding in an end-of-game total. Watched hulls only, deaths
+    // are rare, and the audit tool reads these lines back.
+    val hp = unit.totalHealth
+    lastHp.get(unit.id).foreach(prev => if (hp < prev)
+      With.logger.debug(s"HIT $unit -${prev - hp} at $hp f${With.frame}"))
+    lastHp(unit.id) = hp
     if (With.frame % posEveryFrames == 0 || ! posRings.contains(unit.id)) {
       val ring = posRings.getOrElseUpdate(unit.id, new mutable.Queue[(Int, Int, Int)]())
       ring.enqueue((With.frame, unit.pixel.x, unit.pixel.y))
