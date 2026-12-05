@@ -288,8 +288,10 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
       // the legs never ran - a sleeping march or a legacy brain issuing
       // orders ahead of the technique does exactly this. Counted, not
       // probed: one integer per frame, read once at game end. Unclaimed
-      // sleep is rhythm, never starvation.
-      DuelStarvation.bump(unit.id, unit.unitClass.toString, claimed)
+      // sleep is rhythm, never starvation. The loaded split judges the
+      // hole: a hot gun slept through is a lost volley, a cooling gun
+      // slept through is rhythm no verdict can shoot.
+      DuelStarvation.bump(unit.id, unit.unitClass.toString, claimed, unit.cooldownLeft <= 0)
       // Hits land on slept frames too - the ready-gate above never sees
       // them, so the ledger starves while Times hit climbs.
       if (unit.unitClass.isWarrior) HitsTaken.bump(unit.id, unit.unitClass.toString, unit.totalHealth)

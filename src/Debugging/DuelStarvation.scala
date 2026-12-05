@@ -17,10 +17,12 @@ import scala.collection.mutable
 object DuelStarvation extends PerGame {
 
   private val starvedFrames = new mutable.HashMap[Int, Int]()
+  private val loadedStarved = new mutable.HashMap[Int, Int]()
   private val classById     = new mutable.HashMap[Int, String]()
 
   override def reset(): Unit = {
     starvedFrames.clear()
+    loadedStarved.clear()
     classById.clear()
   }
 
@@ -29,12 +31,16 @@ object DuelStarvation extends PerGame {
    * duel and the legs never ran - a sleeping march or a legacy brain
    * issuing ahead of the technique. Unclaimed sleep is rhythm, never
    * starvation - the old unconditional bump measured the sleep cadence
-   * (15Drag: 200f+ per hull) instead of the voted hole.
+   * (15Drag: 200f+ per hull) instead of the voted hole. The loaded
+   * split names the hunt: a hot gun slept through is a lost volley
+   * (who ordered the sleep?), a cooling gun slept through is rhythm
+   * (no verdict can shoot a cooldown).
    */
-  def bump(unitId: Int, unitClass: String, claimed: Boolean = true): Unit = {
+  def bump(unitId: Int, unitClass: String, claimed: Boolean, loadedGun: Boolean): Unit = {
     if ( ! claimed) return
 
     starvedFrames(unitId) = starvedFrames.getOrElse(unitId, 0) + 1
+    if (loadedGun) loadedStarved(unitId) = loadedStarved.getOrElse(unitId, 0) + 1
     classById(unitId) = unitClass
   }
 
@@ -43,7 +49,10 @@ object DuelStarvation extends PerGame {
     if (starvedFrames.isEmpty) return "### Duel starvation: none"
 
     val top = starvedFrames.toSeq.sortBy(-_._2).take(maxRows)
-      .map { case (id, frames) => s"${classById.getOrElse(id, "?")} #$id ${frames}f" }
+      .map { case (id, frames) =>
+        val loaded = loadedStarved.getOrElse(id, 0)
+        s"${classById.getOrElse(id, "?")} #$id ${frames}f (loaded ${loaded}f, cooling ${frames - loaded}f)"
+      }
       .mkString(", ")
     f"### Duel starvation: $top"
   }
