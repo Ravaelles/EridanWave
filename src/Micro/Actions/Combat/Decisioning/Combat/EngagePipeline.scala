@@ -133,7 +133,12 @@ private[Decisioning] object EngagePipeline {
       movedRecently: Boolean,
       outgunsBadly: Boolean,
       armedNear: Boolean): Boolean = {
-      if (Protoss.HighTemplar(unit) || Protoss.Observer(unit) || ! Tactic.Squads.MarchOrders.outlierStandsDown(unit) ||
+      // No pack to rally to (owner order, Drag_v_Zeal lone-hull endgame):
+      // a hull with no living warrior mates holds its own pixel as
+      // "home" and statues there instead of fighting - the duel, the
+      // chase and the march below own those frames instead.
+      val hasMates = unit.squad.exists(_.units.exists(o => o.id != unit.id && o.alive && o.unitClass.isWarrior))
+      if (Protoss.HighTemplar(unit) || Protoss.Observer(unit) || ! hasMates || ! Tactic.Squads.MarchOrders.outlierStandsDown(unit) ||
         EngageAdvance.outlierRallyStandsDown(MotionVerdict.held(unit.id, With.frame))) return false
 
       unit.agent.act("RallyingToPack")
@@ -207,7 +212,12 @@ private[Decisioning] object EngagePipeline {
         // Visible chase (owner order, UMS maps): targetless with a
         // visible enemy, walk the nearest one down instead of marching
         // at the squad goal - the duel declined, the dress does not
-        // own the frame.
+        // own the frame. Lone hulls chase even designated (owner order,
+        // Drag_v_Zeal lone-hull endgame): a stale pick on a dead or
+        // distant victim must not park the last hull while live foes
+        // stand in sight - the pack-focus doctrine needs a pack.
+        val mateless = unit.unitClass.isWarrior && ! unit.squad.exists(_.units.exists(o =>
+          o.id != unit.id && o.alive && o.unitClass.isWarrior))
         foe match {
           case Some(victim) if EngageAdvance.shouldChaseVisible(
             umsMode = With.umsMode,
@@ -215,7 +225,8 @@ private[Decisioning] object EngagePipeline {
             hasTarget = unit.agent.toAttack.isDefined,
             hasVisibleEnemy = true,
             dressEligible = ApproachEnemyFormation.eligible(unit, combat),
-            retreating = combat.shouldRetreat) =>
+            retreating = combat.shouldRetreat) ||
+            (mateless && ! combat.shouldRetreat) =>
             unit.agent.act("ChaseVisible")
             Commander.attackMove(unit, victim.pixel)
           case _ =>
