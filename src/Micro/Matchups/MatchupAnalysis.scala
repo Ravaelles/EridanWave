@@ -15,7 +15,12 @@ import Utilities.UnitFilters.IsWorker
 case class MatchupAnalysis(me: UnitInfo) {
   // Default units allow identification of targets when destroying an empty base, because no Battle is happening
   // The necessity of this is a good argument for defining battles even if they would have trivial simulation results
-  private def defaultUnits: Seq[UnitInfo] = if (me.canAttack) me.zone.units.view.filter(u => u.isEnemyOf(me) && BattleFilters.local(u)) else Seq.empty.view
+  // Strict snapshots, never views: the memo caches below hand the same
+  // list out all frame, and a lazy view over a mid-frame mutation
+  // (squad/battle churn on deaths) throws IndexOutOfBounds mid-iteration
+  // (NoRetreat.reaverBrave, two live sightings). One strict copy per
+  // frame beats a crash; the cache still computes it once.
+  private def defaultUnits: Seq[UnitInfo] = if (me.canAttack) me.zone.units.filter(u => u.isEnemyOf(me) && BattleFilters.local(u)) else Seq.empty
 
   def groupOf: UnitGroup = me.team.getOrElse(_groupOf())
   def groupVs: UnitGroup = me.team.map(_.opponent).getOrElse(_groupVs())
@@ -27,10 +32,10 @@ case class MatchupAnalysis(me: UnitInfo) {
       me.zone.units.size, // Modifying the zone units invalidates views based on the mutable underlying container (zone.units) and can cause IndexOutOfBoundsException
       me.friendly.flatMap(_.targetsAssigned))) // Modifying targetsAssigned invalidates any unit group constructed from it
 
-  private def battleAll     : Option[Seq[UnitInfo]] = me.battle.map(_.teams.view.flatMap(_.units))
-  private def battleUs      : Option[Seq[UnitInfo]] = me.team.map(_.units.view)
-  private def battleEnemies : Option[Seq[UnitInfo]] = me.team.map(_.opponent.units.view)
-  private def entrants      : Seq[UnitInfo]         = me.battle.flatMap(With.matchups.entrants.get).getOrElse(Seq.empty).view
+  private def battleAll     : Option[Seq[UnitInfo]] = me.battle.map(_.teams.flatMap(_.units))
+  private def battleUs      : Option[Seq[UnitInfo]] = me.team.map(_.units)
+  private def battleEnemies : Option[Seq[UnitInfo]] = me.team.map(_.opponent.units)
+  private def entrants      : Seq[UnitInfo]         = me.battle.flatMap(With.matchups.entrants.get).getOrElse(Seq.empty)
 
   private def withEntrants(source: Seq[UnitInfo], filter: (UnitInfo) => Boolean = (unit) => true): Seq[UnitInfo] = source ++ entrants.filter(filter).filterNot(source.contains)
 
@@ -54,9 +59,9 @@ case class MatchupAnalysis(me: UnitInfo) {
    * aggregates below already rely on), so gates share one snapshot
    * instead of rebuilding it.
    */
-  private val _alliesInclSelf = new Cache(() => battleUs.map(withEntrants(_, _.isAllyOf(me))).getOrElse(groupOf.groupUnits.view).toSeq)
+  private val _alliesInclSelf = new Cache(() => battleUs.map(withEntrants(_, _.isAllyOf(me))).getOrElse(groupOf.groupUnits).toSeq)
   private val _allies         = new Cache(() => _alliesInclSelf().filterNot(_.id == me.id))
-  private val _enemies        = new Cache(() => battleEnemies.map(withEntrants(_, _.isEnemyOf(me))).getOrElse(groupVs.groupUnits.view).toSeq)
+  private val _enemies        = new Cache(() => battleEnemies.map(withEntrants(_, _.isEnemyOf(me))).getOrElse(groupVs.groupUnits).toSeq)
   private val _others         = new Cache(() => _enemies() ++ _allies())
   private val _allUnits       = new Cache(() => _others() :+ me)
   private val _threats        = new Cache(() => _enemies().filter(threatens(_, me, ownSide = false)).filterNot(Protoss.Interceptor))
