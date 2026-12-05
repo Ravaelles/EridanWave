@@ -121,3 +121,17 @@ Ordered most to least important. Each is one rule; keep them short.
     Named-map runs are single-map single-rep: when the owner names a
     map, run only that map, only once (`--maps=<it> --times=1`) -
     no standing-order companions, no verdict reps.
+28. **Match the evidence to the question.** Not every change needs
+    games, and not every question needs W-L. Mechanism questions
+    ("does this gate fire?", "who orders this retreat?") get ONE
+    instrumented game on the relevant map (TEMP probe armed for
+    the run, reverted after) plus log forensics
+    (`scripts/behavior_audit.py`, per-unit act/order counts) -
+    including over historical logs in `out/`, before any new run.
+    Integration questions ("does it break anything?") get the
+    suites plus one smoke game with error-ledger review. W-L
+    verdicts get batches only where variance allows one: skip or
+    down-weight degenerate games (NOATTACH, REFUSED, transient
+    traces, k0/l0 timeouts), and prefer per-frame rates over
+    totals where foe variance dominates. A batch that cannot
+    decide is not run twice.

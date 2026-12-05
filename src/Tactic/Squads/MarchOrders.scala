@@ -364,6 +364,19 @@ object MarchOrders extends BehaviorContract {
     // three quarters of its skim, so it walks home instead of trading.
     // Same penalized score on all three arms, or the trio drifts apart.
     val expeditionScore = RetreatExtraPenalties.expeditionScore(facts.armyUnitsScore)
+    // Slowlot press (owner order, DragZeal): dragoons never hold a
+    // retreat against slowlots alone - same kernel the sim vote reads,
+    // so the bus never opens what the duel already owns.
+    // TEMP sonda (revert after the verdict): why the press does not
+    // fire when dragoons retreat anyway.
+    val pressSlowlot = Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat.dragoonPressesSlowlot(unit)
+    if (Protoss.Dragoon(unit)) {
+      val pressFoes = With.units.enemy.view.filter(_.alive)
+      Debugging.Probe.note("Press", unit.id,
+        s"slow=${pressFoes.exists(f => f.unitClass.isWarrior && Utilities.UnitFilters.IsSlowlot(f))} " +
+        s"other=${pressFoes.exists(f => (f.unitClass.isWarrior && ! Utilities.UnitFilters.IsSlowlot(f)) || (f.unitClass.isStaticDefense && f.unitClass.attacksGround))} " +
+        s"hp=${unit.totalHealth} press=$pressSlowlot")
+    }
     RetreatVerdict.update(
       unit.id,
       (RetreatVerdict.shouldHold(
@@ -379,10 +392,7 @@ object MarchOrders extends BehaviorContract {
         MacroFacts.enemyHardCounterKnown,
         Maff.minBy(With.units.enemy.view.filter(e => e.alive && e.unitClass.isWarrior))(_.pixelDistanceCenter(unit.pixel))
           .map(e => unit.pixelDistanceCenter(e.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity),
-        // Slowlot press (owner order, DragZeal): dragoons never hold a
-        // retreat against slowlots alone - same kernel the sim vote
-        // reads, so the bus never opens what the duel already owns.
-        Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat.dragoonPressesSlowlot(unit)) ||
+        pressSlowlot) ||
         // PvZ handful retreats to the natural choke: below ten hulls and
         // two hundred skim the line falls back and receives the wave
         // there instead of trading in the open. Same gate on both arms.
@@ -414,7 +424,10 @@ object MarchOrders extends BehaviorContract {
     // release that frees the technique owns the march, or the two
     // phases split the frame between home and the duel.
     val verdictRetreat = RetreatVerdict.heldArmy(With.frame) &&
-      ! ClusterPosture.overrulesRetreat(squad.battlePosture, facts.armyUnitsScore)
+      ! ClusterPosture.overrulesRetreat(squad.battlePosture, facts.armyUnitsScore) &&
+      // Slowlot press (owner order, DragZeal): a pressing dragoon never
+      // sees the army retreat - the squad may walk home without it.
+      ! Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat.dragoonPressesSlowlot(unit)
     // Stage 2 motion verdict: tick the desired owner from the fresh duel
     // and dressing scans. The gates read the latched side instead of
     // re-deriving their own; the legs always march, the technique duels

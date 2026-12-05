@@ -194,7 +194,11 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
       unit.matchups.pixelsEntangled * Maff.inv32,
       ! Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame),
       unit.confidence11)
-    val verdictRetreat = Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame) && ! overwhelmingLine
+    val verdictRetreat = Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame) && ! overwhelmingLine &&
+      // Slowlot press (owner order, DragZeal): a pressing dragoon never
+      // sees the army retreat - same kernel the march arm reads, so
+      // both arms release the hull together.
+      ! NoRetreat.dragoonPressesSlowlot(unit)
     combat.technique =
             if ( ! unit.canMove)                                    Fight
       // Latched retreat: once falling back, hold Flee until clear of the
