@@ -223,10 +223,6 @@ object FightOrFlee extends Action {
           // instead of withdrawing. Same kernel the bus arms below, so
           // the technique vote and the bus never disagree about it.
           val pressSlowlot = NoRetreat.dragoonPressesSlowlot(unit)
-          // TEMP sonda (revert after the DragZeal press verdict): which
-          // half of the gate blocks when the press stays off.
-          if (Protoss.Dragoon(unit) && ! pressSlowlot)
-            Debugging.Probe.note("PressSlowlot", unit.id, s"off sim=$simFight")
           val fight = simFight || pressSlowlot
           unit.agent.decideFight(fight, if (pressSlowlot && ! simFight) "PressSlowlot" else ?(simFight, "Yes", "No"))
         }

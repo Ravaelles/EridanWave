@@ -367,16 +367,7 @@ object MarchOrders extends BehaviorContract {
     // Slowlot press (owner order, DragZeal): dragoons never hold a
     // retreat against slowlots alone - same kernel the sim vote reads,
     // so the bus never opens what the duel already owns.
-    // TEMP sonda (revert after the verdict): why the press does not
-    // fire when dragoons retreat anyway.
     val pressSlowlot = Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat.dragoonPressesSlowlot(unit)
-    if (Protoss.Dragoon(unit)) {
-      val pressFoes = With.units.enemy.view.filter(_.alive)
-      Debugging.Probe.note("Press", unit.id,
-        s"slow=${pressFoes.exists(f => f.unitClass.isWarrior && Utilities.UnitFilters.IsSlowlot(f))} " +
-        s"other=${pressFoes.exists(f => (f.unitClass.isWarrior && ! Utilities.UnitFilters.IsSlowlot(f)) || (f.unitClass.isStaticDefense && f.unitClass.attacksGround))} " +
-        s"hp=${unit.totalHealth} press=$pressSlowlot")
-    }
     RetreatVerdict.update(
       unit.id,
       (RetreatVerdict.shouldHold(
