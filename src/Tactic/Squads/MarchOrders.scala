@@ -243,13 +243,14 @@ object MarchOrders extends BehaviorContract {
   }
 
   /**
-   * Outlier stand-down (thin game seam shared by the march, the motion
-   * verdict and the technique): a hull far ahead of its pack that is
-   * already fighting while the pack's heart is still clean rejoins the
-   * centroid instead of dueling alone - the march leg walks it home,
-   * the duel stands down. Lone wolves duel as before. Same predicate
-   * everywhere, so the march, the charge gate, the brawl and the
-   * terminal never disagree about who rallies.
+   * Outlier stand-down (thin game seam: the raw vote, shared by the
+   * march legs and read raw by every duel leg): a hull far ahead of
+   * its pack that is already fighting while the pack's heart is still
+   * clean rejoins the centroid instead of dueling alone. One predicate
+   * for all readers (march leg, kite verdict, safety, brawl,
+   * terminal) - a single source that cannot disagree with itself;
+   * temporal stability of the vote is an open hunt (unit-state
+   * follow-up), not a second predicate.
    */
   def outlierStandsDown(unit: FriendlyUnitInfo): Boolean =
     ! unit.flying && ! Protoss.DarkTemplar(unit) && unit.squad.exists(squad =>
@@ -659,7 +660,8 @@ object MarchOrders extends BehaviorContract {
    * locally outnumbered rejoins the centroid instead of dueling alone.
    * Ground blades and guns only: fliers dance their own dance, Dark
    * Templar duel alone by doctrine. Rally, never retreat.
-   */  private def outlierLeg(squad: Squad, unit: FriendlyUnitInfo, suicide: Boolean, slotOpen: Boolean): (Boolean, Pixel) = {
+   */
+  private def outlierLeg(squad: Squad, unit: FriendlyUnitInfo, suicide: Boolean, slotOpen: Boolean): (Boolean, Pixel) = {
     if (unit.flying || Protoss.DarkTemplar(unit)) return (false, unit.pixel)
 
     val pack = squad.centroidGround

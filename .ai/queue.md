@@ -46,6 +46,11 @@ Details live in `details/` - the queue keeps one line per item.
 - Held destination SHIPPED (owner: KiteAway flaps left/right around legs, every switch eats a swing): holdsSpot kernel (arrived releases, past-cone releases, inside holds) + heldSpots seam (fresh gates re-checked from the current pos: reachable, reasonable, corridor, edge, away) + AsDragoon hook between steadied and clearFleeSpot. The heading hold drops where its ray reads a leg; the spot hold commits to one side while it stays legal. Base 1841 + StarEngine 2104 green, jar synced. A/B: 1v1 2-0 (V794/0 perfect + V794/7; the 7 is one corner cooldown-window trade f695-768 under Kite/Volley with zero KiteGate in the window - unrelated shape, variance band); Drag_v_Zeal k13/l3 DEFEAT clean (best trade yet) + k2/l6 tainted (frame-2 NoRetreat crash, discarded - see watch). Mechanism engages (142-169 holds/1v1, 1567/Drag), no new flap pairs, suites green. KEEP.
 - WATCH: NoRetreat.reaverBrave IndexOutOfBounds at frame 2 (first sighting, Drag_v_Zeal top-up, no Reavers on the map - all call args evaluate before Protoss.Reaver short-circuits; allies.exists over the frame-2 list). Same-build games clean (held-spot batch, starve-split, floor-only). Needs a second sighting with a repro - do not fix blind (rule 4).
 - NEXT HUNT (owner call, no code): corner cooldown-window trap - 1v1 (13,50): planted volley mauled 7 hits over 70f while Kite/Volley owned the frame. Plant timing vs corners is a separate unit from destination stability.
+- Squad + unit-state review SHIPPED (owner: autonomous review, no questions): profile-tests.sh reads 1844 tests in 1.8s avg 1.0ms - single 728ms is first-test TestKit init (siblings 5-13ms), nothing moves to demand-only; MarchOrders outlierStandsDown doc rewritten to the raw single-source truth + outlierLeg formatting; full findings in .ai/review-squad-unit-state.md. Base + StarEngine green, jar synced.
+- OutlierRally REVERTED (unified+latched verdict, spread-aware arrival): DragZeal statue gone + first win, but Drag kills halved twice (7, then 1 vs 11-22 pre-rally) and 1v1 hits up (11+6, 11+7 vs 4+0); v2 batch tainted (0-0 degenerate game + REFUSED box), v3 clean but foe-variance dominates (near-identical code: 22 kills vs 1). Tree back to the raw single source; the design (one verdict, latch, pack-unit arrival) stays recorded for a scoped retry (compactness-gated rally). Base 1844 + StarEngine 2107 green, jar synced.
+- NEXT HUNT (no code yet): degenerate 0-0 standoffs (Drag 4820f k0/l0, 1v1 4820f k0/l0) - passive foe + dress holds + march Move/Hold treadmill to timeout, full armies starving with loaded guns. They bias every A/B average they land in: exclude no-contact games from verdicts, or hunt the dress-vs-passive-foe standoff as its own unit.
+- WATCH: AttackMove>Hold 82x (DragZeal v3 game1, our Zealot #2) - sustained attack-move vs hold alternation; needs a pre-change baseline before calling it new, do not chase blind.
+- architectural-challenges.md DELETED (owner order): every closed item verified in git history; 8 survivors moved to Parked below; march-vs-technique tension to architecture.md; squad/state review log to .ai/review-squad-unit-state.md.
 
 ## Parked review (do not touch bez decyzji wlasciciela)
 
@@ -65,6 +70,14 @@ Details live in `details/` - the queue keeps one line per item.
 - Screen-doctrine vs kiting guns (generalize BehindGoons beyond zealots?): owner call, whole-PvP blast radius.
 - March dressLeg release (stand down with no visible + no fresh so Walk/Search run): bigger blast radius on the ladder march - owner OK only.
 - Be retirement: BeDetector-observer is a load-bearing scout (NOT retired); retirement needs zero claims everywhere + manual review, counter alone never suffices.
+- Shared focus quorum (from challenges.md): SharedFocus latch (pack memory, hold while reach>=1, release on death/zero-reach); open owner calls: kite-vs-focus doctrine, score-term rebalancing. Needs ladder validation (rule 21).
+- Corner awareness (from challenges.md): 1DragWounded (12,4x) veto net shipped (widest ring, tilesInRadius); kiting INTO dead-ends still open - needs pathing, not a push.
+- Single retreat verdict (from challenges.md): no RetreatVote in tree; target is one pure vote per unit per frame. Blocked on a ladder game reaching lone statics; known leftover: technique terminal gates on nearestArmedTiles while the march bus gates on nearestEnemyWarriorTiles.
+- Wall-in duplication (from challenges.md): Terran + Protoss implementations grew in parallel; the next wall rule (Zerg?) must generalize, not copy.
+- Target-memory horizon (from challenges.md): TargetRecall.shouldRecall is spatial-only (12 tiles); needs a temporal bound that does not break the Goon_v_DT hunt.
+- Sunkens3 map-side answer (from challenges.md): hold-at-range for picked lurkers shipped (ReaverLurkerHold); map-side answer still owner call.
+- Mode selection as data (from challenges.md): SquadAttack.chooseMode is if/else, not a table; extract into an order table only when a reorder flaps provenly, not before.
+- StrategyToggles still default-OFF (from challenges.md, PvP Robo/Reaver testing 2026-11): revert is two vars (roboGameplansEnabled, reaverProductionEnabled) - owner call before the temporary kill fossilizes into doctrine.
 
 ## Needs a live game (code green, jar includes it)
 

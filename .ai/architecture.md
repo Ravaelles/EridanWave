@@ -50,3 +50,11 @@ code intact and the new behavior default.
 
 One `*Behavior` object per decision (when it fires, what it yields
 to). Split methods past 15 lines. No new run-everything lists.
+
+## Standing tensions (not doctrine, not debt)
+
+- March vs technique movement ownership: both write movement
+  (terminus/intent vs decision/move) and only convention separates
+  them - MotionVerdict bus, first-claims order, one raw outlier vote.
+  Every locomotion flap is this seam disagreeing with itself: unify
+  on a game showing it, never by re-deriving one side alone.
