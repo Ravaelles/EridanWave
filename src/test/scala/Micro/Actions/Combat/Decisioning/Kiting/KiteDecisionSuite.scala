@@ -84,6 +84,8 @@ class KiteDecisionSuite extends AnyFunSuite {
     matesInMargin = 0,
     packIntact = false,
     attackingMelee = false,
+    victimStill = false,
+    victimFacingAway = false,
     framesSinceDamage = 0,
     zealotPackHpTotal = 0,
     zealotPackCount = 0)
@@ -2284,6 +2286,65 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(pvp, zealot, packed.copy(dragoonMatesCount = 1)) == Kite(packMeleeNearby = true))
     // A surround still belongs to the pack, never to a plant.
     assert(KiteDecision.decide(pvp, zealot, packed.copy(crowdedHold = true)) == Kite(packMeleeNearby = true))
+  }
+
+  test("a standing blade past two tiles never draws a kite (DragZeal)") {
+    // Owner order (DragZeal, melee only, past 2.1 tiles): a blade that
+    // stands still or looks away past seventy degrees is not pressing -
+    // the duel below owns the frame instead of yielding ground for
+    // free. Cooling guns stand down (the duel shoots or closes); loaded
+    // guns still plant above, so the volley is never wasted. Inside
+    // the band, ranged victims and non-dragoons keep today's legs.
+    val pvp = KiteProfiles.DragoonVsZealots
+    val duel = base.copy(
+      raceZerg = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = false,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      meleeNearMargin = true,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeContactHold = true,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = true,
+      contactCloseKite = true,
+      meleeClose27 = true,
+      meleeVeryClose25 = true,
+      meleeInContactRadius = true,
+      lingClose33 = false,
+      meleeClose34 = true,
+      meleeClose37 = true,
+      nearestEnemyTiles = 3.0,
+      enemyCanAttackWithBonus = true,
+      noFriendlyZealots = false,
+      clearWithin2Tiles = true,
+      nothingReachesWithBonus = true,
+      victimInRange = true,
+      preyVictim = false,
+      outrangedVictim = false,
+      fullyHealthy = false,
+      cooldownLeft = 20,
+      shieldWound = 0,
+      shieldPoints = 80,
+      maxShields = 80,
+      totalHealth = 180,
+      hitPoints = 100,
+      hasHittable = true,
+      hasVictim = true,
+      attackingMelee = true,
+      marginHold = false,
+      crowdedHold = false,
+      finisherReady = false,
+      victimStill = true,
+      victimFacingAway = false)
+    assert(KiteDecision.decide(pvp, zealot, duel) == StandDown)
+    // A turning blade draws the kite again, and so does contact.
+    assert(KiteDecision.decide(pvp, zealot, duel.copy(victimStill = false, victimFacingAway = false)) == Kite(packMeleeNearby = true))
+    assert(KiteDecision.decide(pvp, zealot, duel.copy(nearestEnemyTiles = 2.0)) == Kite(packMeleeNearby = true))
+    assert(KiteDecision.decide(pvp, zealot, duel.copy(attackingMelee = false)) == Kite(packMeleeNearby = true))
   }
 
   test("a slowlot crowd keeps the loaded volley kiting (Drag_v_Zeal)") {

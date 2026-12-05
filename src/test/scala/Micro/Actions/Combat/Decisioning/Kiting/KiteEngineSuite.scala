@@ -909,6 +909,22 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! KiteEngine.kitesLoneGun(pvpDuel = true, cooldownLeft = 30, shieldWound = 80, noFriendlyZealots = false))
   }
 
+  test("an unthreatening blade never draws a kite past two tiles (DragZeal)") {
+    // Owner order (DragZeal, never kite what does not press): a dragoon
+    // holds its ground instead of kiting a melee duelist past 2.1 tiles
+    // that stands still or looks away past seventy degrees - yielding to
+    // a blade that is not closing donates ground for free. Inside the
+    // band the blades own the frame (contact is contact); guns and
+    // non-dragoons keep today's legs.
+    assert(KiteEngine.unthreateningDuelTiles == 2.1)
+    assert(KiteEngine.holdsUnthreatening(isDragoon = true, victimMelee = true, distTiles = 2.2, victimStill = true, victimFacingAway = false))
+    assert(KiteEngine.holdsUnthreatening(isDragoon = true, victimMelee = true, distTiles = 5.0, victimStill = false, victimFacingAway = true))
+    assert( ! KiteEngine.holdsUnthreatening(isDragoon = true, victimMelee = true, distTiles = 2.0, victimStill = true, victimFacingAway = true))
+    assert( ! KiteEngine.holdsUnthreatening(isDragoon = true, victimMelee = true, distTiles = 2.2, victimStill = false, victimFacingAway = false))
+    assert( ! KiteEngine.holdsUnthreatening(isDragoon = true, victimMelee = false, distTiles = 5.0, victimStill = true, victimFacingAway = true))
+    assert( ! KiteEngine.holdsUnthreatening(isDragoon = false, victimMelee = true, distTiles = 5.0, victimStill = true, victimFacingAway = true))
+  }
+
   test("a boxed hull flees its chasers centroid, four tiles straight out") {
     // Owner order (Drag_v_Zeal mill): when no stride fits, the hull
     // takes the centroid of its two nearest foes inside six tiles and

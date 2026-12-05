@@ -125,6 +125,8 @@ final case class KiteSituation(
   matesInMargin: Int,
   packIntact: Boolean,
   attackingMelee: Boolean,
+  victimStill: Boolean,
+  victimFacingAway: Boolean,
   framesSinceDamage: Int,
   zealotPackHpTotal: Int,
   zealotPackCount: Int)
@@ -337,12 +339,17 @@ object KiteSituation {
     preyVictim: Boolean,
     outrangedVictim: Boolean,
     anchorIsBuilding: Boolean,
-    attackingMelee: Boolean)
+    attackingMelee: Boolean,
+    victimStill: Boolean,
+    victimFacingAway: Boolean)
 
   /** Victim read (owner order): what the duel picked and whether the
-    * gun answers it - hittable, designated, in range, prey, outranged
-    * and masonry travel together so plant and hold-shot never split
-    * the pick from the reach. */
+    * gun answers it - hittable, designated, in range, prey, outranged,
+    * masonry and melee travel together so plant and hold-shot never
+    * split the pick from the reach. Stillness and facing ride along
+    * for the unthreatening hold: a blade that stands still or looks
+    * away is not pressing, so the duel owns that frame instead of
+    * yielding it. */
   private def readVictim(unit: FriendlyUnitInfo, target: Option[UnitInfo]): VictimRead = {
     VictimRead(
       hasHittable = unit.matchups.targetsInRange.nonEmpty,
@@ -353,7 +360,9 @@ object KiteSituation {
       outrangedVictim = target.exists(t =>
         ! t.unitClass.isBuilding && unit.pixelRangeAgainst(t) < t.pixelRangeAgainst(unit)),
       anchorIsBuilding = unit.matchups.targetNearest.exists(_.unitClass.isBuilding),
-      attackingMelee = unit.matchups.targetNearest.exists(_.unitClass.melee))
+      attackingMelee = unit.matchups.targetNearest.exists(_.unitClass.melee),
+      victimStill = unit.matchups.targetNearest.exists(_.speed < KiteEngine.unthreateningStillPx),
+      victimFacingAway = unit.matchups.targetNearest.exists(t => ! FacingAway.facingUs(t.angleRadians, t.pixel.radiansTo(unit.pixel))))
   }
 
   private final case class HealthRead(
@@ -531,6 +540,8 @@ object KiteSituation {
       matesInMargin = pack.matesInMargin,
       packIntact = pack.packIntact,
       attackingMelee = victim.attackingMelee,
+      victimStill = victim.victimStill,
+      victimFacingAway = victim.victimFacingAway,
       framesSinceDamage = health.framesSinceDamage,
       zealotPackHpTotal = pack.zealotPackHpTotal,
       zealotPackCount = pack.zealotPackCount)

@@ -124,6 +124,8 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
         matesInMargin = 0,
         packIntact = false,
         attackingMelee = nearest.exists(_.kind.melee),
+        victimStill = false,
+        victimFacingAway = false,
         framesSinceDamage = if (me.lastDamageFrame < 0) 1000 else 0,
         zealotPackHpTotal = 0,
         zealotPackCount = 0,

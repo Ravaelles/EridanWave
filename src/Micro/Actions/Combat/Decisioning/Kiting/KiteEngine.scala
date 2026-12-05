@@ -473,6 +473,25 @@ object KiteEngine {
   def holdsHeading(freshRadians: Double, heldRadians: Double, coneRadians: Double): Boolean =
     Math.abs(Maff.normalizePiToPi(freshRadians - heldRadians)) <= coneRadians
 
+  /** Unthreatening-duel band, in tiles (owner order, DragZeal): past
+    * this only a closing blade draws a kite - standing still or looking
+    * away past seventy degrees is not closing. Sits just outside the
+    * 2.0 slowlot floor, so the margin owns every frame inside it. */
+  val unthreateningDuelTiles: Double = 2.1
+
+  /** Stillness bar, in pixels per frame (owner order, same duel): the
+    * same standstill the engage leg reads - a duelist gliding slower
+    * than this is not pressing anyone. */
+  val unthreateningStillPx: Double = 1.0
+
+  /** Unthreatening press (pure flags for the suite): a dragoon holds
+    * instead of kiting a melee duelist past the band that stands still
+    * or looks away - the duel below owns those frames (shoot or close,
+    * never yield). Inside the band, non-melee victims and
+    * non-dragoons keep today's legs. */
+  def holdsUnthreatening(isDragoon: Boolean, victimMelee: Boolean, distTiles: Double, victimStill: Boolean, victimFacingAway: Boolean): Boolean =
+    isDragoon && victimMelee && distTiles > unthreateningDuelTiles && (victimStill || victimFacingAway)
+
   /** Stuck window, in frames (owner order, Drag_v_Zeal body-block):
     * move orders into a wall of blades go nowhere - trying to move
     * with an unchanged pixel past this long is the fan failing

@@ -73,6 +73,14 @@ object KiteDecision {
         // above already holds the kite through it.
         case Kite(_) if f.isDragoon && KiteEngine.plantsLoadedVolley(f.cooldownLeft, f.totalHealth, f.hasVictim, f.hasHittable) &&
           (f.finisherReady || (! f.crowdedHold && ( ! f.marginHold || KiteEngine.plantsWithPack(f.dragoonMatesCount)))) => HoldVolley
+        // Unthreatening duel (owner order, DragZeal): past two tiles a
+        // melee duelist that stands still or looks away past seventy
+        // degrees is not pressing - the duel below owns the frame
+        // (shoot or close) instead of yielding ground for free. Runs
+        // after the plant above, so a loaded gun still spends first;
+        // cooling hulls stand down instead of kiting air. Inside the
+        // band, ranged victims and non-dragoons keep today's legs.
+        case Kite(_) if KiteEngine.holdsUnthreatening(f.isDragoon, f.attackingMelee, f.nearestEnemyTiles, f.victimStill, f.victimFacingAway) => StandDown
         case other => other
       }
       .getOrElse(StandDown)
