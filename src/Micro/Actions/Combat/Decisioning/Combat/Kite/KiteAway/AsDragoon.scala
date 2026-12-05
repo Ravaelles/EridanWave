@@ -163,11 +163,16 @@ object AsDragoon extends Micro.Actions.BehaviorContract {
     // Lone blades only: the mirror stays twitchy on purpose. New games
     // restart the frame counter, which releases every hold.
     val steadied = Place.steadied(unit, dragoon, committed, hasMeleeNearby, fleeFirst, nearDeadFar, gunsNear, escapeStridePx, mineralsNear, geysersNear)
+    // Held destination (owner order, 1v1 legs): the heading hold drops
+    // where its ray reads a leg and the fresh pick then flaps
+    // left/right around it - the held spot commits to one side while
+    // it stays a legal escape inside the cone.
+    val held = Place.heldSpot(unit, dragoon, steadied, hasMeleeNearby, fleeFirst, nearDeadFar, gunsNear, mineralsNear, geysersNear)
     // Nearer-step veto (owner order): a kite step landing closer to the
     // designated victim than it starts is a mis-set - the leg steps a
     // last resort instead of walking into contact, and holds instead
     // of feeding the generic Attack an attack-move into the pocket.
-    val spot = Place.clearFleeSpot(unit, steadied)
+    val spot = Place.clearFleeSpot(unit, held)
     val foe = unit.matchups.targetNearest.get
     val distNowPx = unit.pixelDistanceEdge(foe)
     def aborts(s: Points.Pixel): Boolean =

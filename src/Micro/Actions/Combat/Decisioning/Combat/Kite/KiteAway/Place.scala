@@ -26,7 +26,16 @@ object Place extends PerGame {
   /** Held kite headings by unit: re-deriving every frame turns forever. */
   private val steadyHeadings = new scala.collection.mutable.HashMap[Int, (Double, Int)]()
 
-  override def reset(): Unit = { steadyHeadings.clear() }
+  /** Held kite destinations by unit (owner order, 1v1 legs): the
+    * heading hold drops where its ray reads a leg, and the fresh pick
+    * then alternates left/right around it when the chaser runs
+    * head-on - every switch eats a swing. The held spot stands while
+    * it stays a legal escape on the fresh gates and inside the cone,
+    * so the hull commits to one side of the leg instead of voting
+    * again every frame. */
+  private val heldSpots = new scala.collection.mutable.HashMap[Int, (Pixel, Int)]()
+
+  override def reset(): Unit = { steadyHeadings.clear(); heldSpots.clear() }
 
   /**
    * Committed stride (owner order): run twelve tiles straight or
@@ -208,6 +217,45 @@ object Place extends PerGame {
       case _ =>
         if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) steadyHeadings(unit.id) = (freshHeading, With.frame)
         committed
+    }
+  }
+
+  /**
+   * Held destination (owner order, 1v1 legs): the heading hold above
+   * drops where its ray reads a leg, and the fresh pick then
+   * alternates left/right around it when the chaser runs head-on -
+   * every switch eats a swing. The held spot stands while it stays a
+   * legal escape on the fresh gates and the fresh pick still walks
+   * near it (same cone as the heading hold), so the hull commits to
+   * one side of the leg instead of voting again every frame. Lapses
+   * with the heading hold; arriving re-picks (a stood-on point is no
+   * destination); the duel turning past the cone re-picks.
+   */
+  def heldSpot(
+    unit: FriendlyUnitInfo,
+    dragoon: DragoonDuel,
+    steadied: Pixel,
+    hasMeleeNearby: Boolean,
+    fleeFirst: Boolean,
+    nearDeadFar: Boolean,
+    gunsNear: Boolean,
+    mineralsNear: Seq[Pixel],
+    geysersNear: Seq[Pixel]): Pixel = {
+    val foePxOpt = unit.matchups.targetNearest.map(_.pixel)
+    heldSpots.get(unit.id) match {
+      case Some((held, heldFrame)) if ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar &&
+        ! dragoon.shouldRefreshHeading(heldFrame, With.frame) &&
+        reachable(unit, held) &&
+        reasonableRun(unit, held, foePxOpt.getOrElse(unit.pixel)) &&
+        corridorClear(unit, held, mineralsNear, geysersNear) &&
+        edgeClear(held) &&
+        foePxOpt.forall(foePx => KiteEngine.fleesAway(unit.pixel, held, foePx)) &&
+        KiteEngine.holdsSpot(held, unit.pixel, steadied, OrderContinue.headingConeRadians) =>
+        Debugging.Probe.note("KiteGate", unit.id, "holds spot")
+        held
+      case _ =>
+        if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) heldSpots(unit.id) = (steadied, With.frame)
+        steadied
     }
   }
 

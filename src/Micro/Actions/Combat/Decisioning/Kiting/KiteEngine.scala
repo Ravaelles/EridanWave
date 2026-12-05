@@ -460,6 +460,22 @@ object KiteEngine {
   def holdsHeading(freshRadians: Double, heldRadians: Double, coneRadians: Double): Boolean =
     Math.abs(Maff.normalizePiToPi(freshRadians - heldRadians)) <= coneRadians
 
+  /** Arrived band, in pixels (owner order, 1v1 legs): a held spot
+    * closer than this is stood-on, not a destination - holding it
+    * would park the hull instead of steadying it. */
+  val spotArrivedPx: Double = 32.0
+
+  /** Spot hysteresis (pure pixels for the suite): the held destination
+    * stands while the hull still walks somewhere near it - arrived
+    * releases (a stood-on point is no destination), turned past the
+    * cone releases (the duel faces a new fight), inside the cone
+    * holds. The seam re-checks the gates (walkable, reasonable,
+    * corridor, edge, away) beside this; the kernel only answers
+    * whether the fresh pick still walks near the held one. */
+  def holdsSpot(prevSpot: Pixel, from: Pixel, freshSpot: Pixel, coneRadians: Double): Boolean =
+    from.pixelDistance(prevSpot) > spotArrivedPx &&
+      holdsHeading(from.radiansTo(freshSpot), from.radiansTo(prevSpot), coneRadians)
+
   /** Wall slide, in radians: a cruise ending in a wall turns square along
     * it instead of pressing it - speed is useless into a dead end. */
   val wallSlideRadians: Double = Math.PI / 2

@@ -899,6 +899,26 @@ class KiteEngineSuite extends AnyFunSuite {
     assert(solo.x < 0 && math.abs(solo.y) < 8.0)
   }
 
+  test("a held destination stands while the duel still walks near it (1v1 legs)") {
+    // Owner order (1v1 obstacle legs): re-picking the escape every
+    // frame alternates left/right around a leg when the chaser runs
+    // head-on (both sides read equally far), and every switch eats a
+    // swing - so the held spot stands while the hull still walks
+    // somewhere near it. Arrived means re-pick (a stood-on point is not
+    // a destination); turned past the cone means re-pick (the duel faces
+    // a new fight); inside the cone means hold.
+    import Mathematics.Points.Pixel
+    import Micro.Agency.OrderContinue
+    assert(KiteEngine.spotArrivedPx == 32.0)
+    val me = Pixel(0, 0)
+    // Still walking at it, fresh agrees: hold.
+    assert(KiteEngine.holdsSpot(Pixel(12 * 32, 0), me, Pixel(12 * 32, 40), OrderContinue.headingConeRadians))
+    // Stood on it: release, it is not a destination anymore.
+    assert( ! KiteEngine.holdsSpot(Pixel(10, 10), me, Pixel(12 * 32, 0), OrderContinue.headingConeRadians))
+    // Duel turned around (fresh points back past the cone): release.
+    assert( ! KiteEngine.holdsSpot(Pixel(12 * 32, 0), me, Pixel(-12 * 32, 0), OrderContinue.headingConeRadians))
+  }
+
   test("a last resort steps one tile off the nearest melee") {
     // Owner order (Drag_v_Zeal): when the whole fan finds nothing, the
     // duel still steps - one tile straight away from the nearest blade
