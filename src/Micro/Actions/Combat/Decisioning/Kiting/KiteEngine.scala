@@ -473,6 +473,17 @@ object KiteEngine {
   def holdsHeading(freshRadians: Double, heldRadians: Double, coneRadians: Double): Boolean =
     Math.abs(Maff.normalizePiToPi(freshRadians - heldRadians)) <= coneRadians
 
+  /** Stuck window, in frames (owner order, Drag_v_Zeal body-block):
+    * move orders into a wall of blades go nowhere - trying to move
+    * with an unchanged pixel past this long is the fan failing
+    * physically instead of geometrically. Same four frames as the
+    * formation stall nudge: a step covers tiles by then, and only a
+    * glued hull still stands. */
+  val stuckFrames: Int = 4
+
+  def stuckToPlant(tryingToMove: Boolean, unchangedFrames: Int): Boolean =
+    tryingToMove && unchangedFrames >= stuckFrames
+
   /** Arrived band, in pixels (owner order, 1v1 legs): a held spot
     * closer than this is stood-on, not a destination - holding it
     * would park the hull instead of steadying it. */

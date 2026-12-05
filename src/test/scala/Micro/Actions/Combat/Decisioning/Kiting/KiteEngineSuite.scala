@@ -832,6 +832,22 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! KiteEngine.nextSlowlotHold(held = false, marginTiles = Double.PositiveInfinity, totalHealth = 180))
   }
 
+  test("a glued hull counts as boxed (Drag_v_Zeal body-block)") {
+    // Owner order (Drag_v_Zeal loss, #130 stuck 246f with a loaded gun):
+    // move orders into a wall of blades go nowhere - trying to move
+    // with an unchanged pixel is the fan failing physically instead
+    // of geometrically. Same release as the boxed stand: a glued hull
+    // shoots or dies either way, and the volley needs no footsteps.
+    // Four frames like the formation stall nudge (a step should cover
+    // tiles by then); standing hulls without orders keep today's
+    // stand (the fallback flag owns them, not this).
+    assert(KiteEngine.stuckFrames == 4)
+    assert(KiteEngine.stuckToPlant(tryingToMove = true, unchangedFrames = 4))
+    assert(KiteEngine.stuckToPlant(tryingToMove = true, unchangedFrames = 40))
+    assert( ! KiteEngine.stuckToPlant(tryingToMove = true, unchangedFrames = 3))
+    assert( ! KiteEngine.stuckToPlant(tryingToMove = false, unchangedFrames = 40))
+  }
+
   test("a boxed hull releases both holds and spends its volleys (DragZeal pocket)") {
     // Owner order: the fan found no stride, no valve and no 1-tile
     // step - the hull stands where it is. Kiting a blown margin or a
