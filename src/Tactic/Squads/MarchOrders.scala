@@ -111,8 +111,14 @@ object MarchOrders extends BehaviorContract {
     val holdShuttle = Protoss.Shuttle(unit) && unit.loadedUnitCount == 0
     // Honest labels: marching home with no fight is not returning to a
     // slot. The slot return only names the trip home under contact.
+    // Fresh eyes only (owner order, UMS 0-0 standoffs): a stale ghost
+    // never recalled anyone home - likelyStillThere tracks the Imagination
+    // trail (at-home packs never go Missing), but nobody marches home
+    // for a blip unseen for 72f. Buildings are always fresh (they do
+    // not move), so static lines dress exactly as before.
     val returning = ! marching && ! holdShuttle && unit.matchups.enemies.exists(e =>
-      e.likelyStillThere && MarchDress.enemyNear(unit.pixelDistanceEdge(e) * Maff.inv32))
+      e.likelyStillThere && Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior.isFresh(With.framesSince(e.lastSeen), e.unitClass.isBuilding) &&
+      MarchDress.enemyNear(unit.pixelDistanceEdge(e) * Maff.inv32))
     val marchHome = ?(marching || holdShuttle, marchLabel, ?(returning, MarchLabel.ReturningToSlot, MarchLabel.MarchingHome))
     // Retreats carry their reason in parens on the visible march label:
     // a stronger army routing with no enemy in front reads what it
@@ -693,13 +699,19 @@ object MarchOrders extends BehaviorContract {
   // stuck counter (tryingToMove is false), so Unstick stays out of it.
   // Reavers never hold: a slow hull waiting ahead of a stalled pack
   // freezes next to the enemy, so it walks back to the pack instead.
+  // Fresh eyes only (owner order, UMS 0-0 standoffs): the line dresses
+  // for live pressers and fresh blips, never for a 72f-stale ghost -
+  // a pack that never revalidates its intel marches instead of posing
+  // at home until the timeout. Same isFresh the hunt reads, so the
+  // march and the mop-up never disagree about what counts as seen.
   private def dressLeg(squad: Squad, unit: FriendlyUnitInfo, meanDistToGoalTiles: Double, suicide: Boolean, slotOpen: Boolean): (Boolean, Boolean) = {
     // Fresh reinforcements never dress on an empty battlefield: with no
-    // enemy inside twenty tiles there is no contact to dress for, so the
+    // enemy inside twenty tiles there is nothing to dress for, so the
     // line marches instead of posing at the spawn. A strong compact pack
     // with no armed enemy in sight marches through for the same reason.
     val enemyNear = unit.matchups.enemies.exists(e =>
-      e.likelyStillThere && MarchDress.enemyNear(unit.pixelDistanceEdge(e) * Maff.inv32))
+      e.likelyStillThere && Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior.isFresh(With.framesSince(e.lastSeen), e.unitClass.isBuilding) &&
+      MarchDress.enemyNear(unit.pixelDistanceEdge(e) * Maff.inv32))
     val skipCompactStrong = MarchDress.shouldSkipWait(
       squad.warriorsCasters.map(_.subjectiveValue).sum,
       Maff.minBy(squad.units.view.filter(_ != unit))(_.pixelDistanceCenter(unit.pixel)).map(_.pixelDistanceCenter(unit.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity),

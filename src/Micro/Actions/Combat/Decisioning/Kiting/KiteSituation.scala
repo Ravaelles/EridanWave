@@ -441,7 +441,8 @@ object KiteSituation {
         walkTiles = b.pixelsToGetInRange(unit) / 32.0,
         targeted = b.presumptiveTarget.contains(unit),
         closingDot = b.dot(unit.pixel))).getOrElse(Double.PositiveInfinity)
-    val marginHold = KiteEngine.updateSlowlotHold(unit.id, slowlotGapTiles, health.totalHealth)
+    val marginHold = KiteEngine.updateSlowlotHold(unit.id, slowlotGapTiles, health.totalHealth,
+      Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway.Place.boxed(unit.id))
 
     // Slowlot crowd (owner order, Drag_v_Zeal): more than three slow
     // blades inside three tiles keep the hull yielding until at most
@@ -452,7 +453,8 @@ object KiteSituation {
     val slowlotNear32 = matchupThreats.count(t =>
       t.likelyStillThere && Utilities.UnitFilters.IsSlowlot(t) &&
       unit.pixelDistanceEdge(t) <= 3.2 * 32.0)
-    val crowdedHold = KiteEngine.updateCrowdedHold(unit.id, slowlotNear3, slowlotNear32)
+    val crowdedHold = KiteEngine.updateCrowdedHold(unit.id, slowlotNear3, slowlotNear32,
+      Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway.Place.boxed(unit.id))
     if (crowdedHold) Probe.note("KiteGate", unit.id, s"crowd holds ${slowlotNear3} inside 3")
 
     KiteSituation(

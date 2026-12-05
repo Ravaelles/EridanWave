@@ -832,6 +832,19 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! KiteEngine.nextSlowlotHold(held = false, marginTiles = Double.PositiveInfinity, totalHealth = 180))
   }
 
+  test("a boxed hull releases both holds and spends its volleys (DragZeal pocket)") {
+    // Owner order: the fan found no stride, no valve and no 1-tile
+    // step - the hull stands where it is. Kiting a blown margin or a
+    // surround it cannot leave donates the hull swing by swing for
+    // zero volleys; releasing both holds spends loaded volleys from
+    // the stand instead. Incoming fire is identical (stationary either
+    // way), so the plant strictly dominates the pose.
+    assert(KiteEngine.updateSlowlotHold(key = -101, marginTiles = 1.0, totalHealth = 180, boxed = false))
+    assert( ! KiteEngine.updateSlowlotHold(key = -101, marginTiles = 1.0, totalHealth = 180, boxed = true))
+    assert(KiteEngine.updateCrowdedHold(key = -102, near3 = 4, near32 = 4, boxed = false))
+    assert( ! KiteEngine.updateCrowdedHold(key = -102, near3 = 4, near32 = 4, boxed = true))
+  }
+
   test("a slowlot crowd holds the yield until it thins out") {
     // Owner order (Drag_v_Zeal): more than three slow blades inside
     // three tiles keep the hull yielding until at most two stay inside

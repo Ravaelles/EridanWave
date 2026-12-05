@@ -35,7 +35,15 @@ object Place extends PerGame {
     * again every frame. */
   private val heldSpots = new scala.collection.mutable.HashMap[Int, (Pixel, Int)]()
 
-  override def reset(): Unit = { steadyHeadings.clear(); heldSpots.clear() }
+  /** Boxed hulls by unit (owner order, DragZeal pocket): the fan found
+    * nothing to step to last frame, so the hull stood. The margin and
+    * crowd latches read this instead of re-deriving the fan - one
+    * writer per frame, reset per game with the rest. */
+  private val boxedLast = new scala.collection.mutable.HashMap[Int, Boolean]()
+
+  def boxed(unitId: Int): Boolean = boxedLast.getOrElse(unitId, false)
+
+  override def reset(): Unit = { steadyHeadings.clear(); heldSpots.clear(); boxedLast.clear() }
 
   /**
    * Committed stride (owner order): run twelve tiles straight or
@@ -74,7 +82,7 @@ object Place extends PerGame {
       val strides = escapeStridePx +: KiteEngine.escapeFallbackTiles.map(_ * 32.0)
       val picked = strides.view.flatMap(stridePx => pickAt(unit, dragoon, foe, foePx, base, leashedAway, stridePx, mineralsNear, geysersNear, preferLeft)).headOption
       if (picked.isDefined) Debugging.Probe.note("KiteGate", unit.id, s"placed stride=${(unit.pixelDistanceCenter(picked.get) / 32.0).toInt}")
-      picked
+      val stepped = picked
         // Crowd valve (owner order, Drag_v_Zeal mill): when even the
         // short strides find nothing, take up to two nearest foes
         // inside six tiles and walk four tiles straight away from
@@ -96,7 +104,14 @@ object Place extends PerGame {
           if (last.isDefined) Debugging.Probe.note("KiteGate", unit.id, "last resort 1 tile")
           last
         })
-        .getOrElse(fallbackSpot(unit, wallSlide(unit, foe, leashedAway, escapeStridePx)))
+      // Boxed (owner order, DragZeal pocket): no stride, no valve and
+      // no 1-tile step either - the hull stands where it is. The
+      // margin and crowd latches read this next frame and release, so
+      // the stand spends loaded volleys instead of posing for free
+      // swings (a boxed hull shoots or dies either way).
+      boxedLast(unit.id) = stepped.isEmpty
+      if (stepped.isEmpty) Debugging.Probe.note("KiteGate", unit.id, "boxed stand")
+      stepped.getOrElse(fallbackSpot(unit, wallSlide(unit, foe, leashedAway, escapeStridePx)))
     } else leashedAway
   }
 

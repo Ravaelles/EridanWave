@@ -213,11 +213,11 @@ object KiteEngine {
    * thinning to two ends it. KiteSituation.read owns the single
    * update per frame, like the slowlot margin beside it.
    */
-  def updateCrowdedHold(key: Int, near3: Int, near32: Int): Boolean =
+  def updateCrowdedHold(key: Int, near3: Int, near32: Int, boxed: Boolean = false): Boolean =
     crowdedHoldLatch(
       key,
-      fires = near3 > 3,
-      releases = near32 <= 2)
+      fires = near3 > 3 && ! boxed,
+      releases = near32 <= 2 || boxed)
 
   /**
    * Slowlot hold (unit-keyed latch, one writer per frame vintage): the
@@ -226,11 +226,11 @@ object KiteEngine {
    * frame; the verdict, the Volley stage and every other shooting leg
    * read the held side through VolleyHold.isAllowedToVolley.
    */
-  def updateSlowlotHold(key: Int, marginTiles: Double, totalHealth: Int): Boolean =
+  def updateSlowlotHold(key: Int, marginTiles: Double, totalHealth: Int, boxed: Boolean = false): Boolean =
     slowlotHoldLatch(
       key,
-      fires = marginTiles < slowlotRequiredTiles(totalHealth),
-      releases = marginTiles >= slowlotRequiredTiles(totalHealth) + slowlotReleaseTiles)
+      fires = marginTiles < slowlotRequiredTiles(totalHealth) && ! boxed,
+      releases = marginTiles >= slowlotRequiredTiles(totalHealth) + slowlotReleaseTiles || boxed)
 
   /** Mirror press (owner order, Dragoons_v_Zealots): a PvP dragoon with
    * seven-plus frames on the gun and enemy melee inside 3.4 tiles
