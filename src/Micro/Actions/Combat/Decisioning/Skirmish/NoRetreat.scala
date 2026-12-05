@@ -10,9 +10,11 @@ import Micro.Actions.Protoss.Dragoon.DragoonPackStand
 import Micro.Actions.Protoss.ReaverShuttle.ReaverBrave
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+import Tactic.Squads.Decisions.RetreatAllowed
 import Tactic.Squads.Decisions.SuicideMission
 import Utilities.Latch
 import Utilities.UnitFilters.IsTank
+import Utilities.UnitFilters.IsSlowlot
 
 /**
  * Single registry of critical no-retreat situations (SRP: one reason to
@@ -26,6 +28,20 @@ object NoRetreat {
   /** In the enemy main the mission owns the unit, never the sim. */
   def suicideMission(unit: FriendlyUnitInfo): Boolean =
     SuicideMission.held(unit)
+
+  /** Slowlot press (owner order, DragZeal): dragoons are faster than
+    * enemy zealots, so with slowlots on the field and nothing else that
+    * shoots back the duel presses instead of withdrawing - the speed
+    * edge wins the real fight the sim prices as a loss. Dying hulls keep
+    * today's retreat (a 35hp hull pressing donates itself either way).
+    * Reads the field, never the lobby: only live enemies vote. */
+  def dragoonPressesSlowlot(unit: FriendlyUnitInfo): Boolean = {
+    val foes = With.units.enemy.view.filter(_.alive)
+    Protoss.Dragoon(unit) && unit.totalHealth > RetreatAllowed.dyingHp &&
+      foes.exists(f => f.unitClass.isWarrior && IsSlowlot(f)) &&
+      ! foes.exists(f => (f.unitClass.isWarrior && ! IsSlowlot(f)) ||
+        (f.unitClass.isStaticDefense && f.unitClass.attacksGround))
+  }
 
   /** Early shielded Dragoons trade Marines instead of kiting them. */
   def dragoonBrave(unit: FriendlyUnitInfo): Boolean =

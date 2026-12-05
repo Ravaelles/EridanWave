@@ -149,7 +149,11 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
         proxyRush,
         hardCounterKnown,
         Maff.minBy(With.units.enemy.view.filter(e => e.alive && e.unitClass.isWarrior))(_.pixelDistanceCenter(unit.pixel))
-          .map(e => unit.pixelDistanceCenter(e.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity)) ||
+          .map(e => unit.pixelDistanceCenter(e.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity),
+        // Slowlot press (owner order, DragZeal): dragoons never hold a
+        // retreat against slowlots alone - same kernel the sim vote
+        // reads, so the bus never opens what the duel already owns.
+        NoRetreat.dragoonPressesSlowlot(unit)) ||
         // PvZ handful retreats to the natural choke: below ten hulls and
         // two hundred skim the line falls back and receives the wave
         // there instead of trading in the open. Same gate on both arms.

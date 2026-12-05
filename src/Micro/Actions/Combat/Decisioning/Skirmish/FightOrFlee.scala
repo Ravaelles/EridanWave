@@ -16,7 +16,7 @@ import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.?
 import Utilities.Time.Minutes
-import Utilities.UnitFilters.{IsSlowlot, IsSlowling, IsTank, IsWarrior, IsWorker}
+import Utilities.UnitFilters.{IsSlowling, IsTank, IsWarrior, IsWorker}
 
 object FightOrFlee extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
@@ -218,21 +218,15 @@ object FightOrFlee extends Action {
           unit.agent.decideFight(true, "")
         } else {
           val simFight = unit.combatForecast.get.judgement.get.unitShouldFight(unit)
-          // Slowlot press (owner order, DragZeal): dragoons are faster
-          // than enemy zealots, so with slowlots on the field and
-          // nothing else that shoots back the duel presses instead of
-          // withdrawing - the speed edge wins the real fight the sim
-          // prices as a loss. Slow zealots only, never anything else:
-          // a single enemy dragoon (or anything that shoots back)
-          // keeps today's sim verdict. Statics count as something
-          // else: pressing under guns the duel cannot see is a donation,
-          // not pressure.
-          val foes = With.units.enemy.view.filter(_.alive)
-          val pressSlowlot = DragoonPvpRetreat.pressSlowlot(
-            Protoss.Dragoon(unit),
-            foes.exists(f => f.unitClass.isWarrior && IsSlowlot(f)),
-            foes.exists(f => (f.unitClass.isWarrior && ! IsSlowlot(f)) ||
-              (f.unitClass.isStaticDefense && f.unitClass.attacksGround)))
+          // Slowlot press (owner order, DragZeal): the shared NoRetreat
+          // read - a dragoon with only slowlots on the field presses
+          // instead of withdrawing. Same kernel the bus arms below, so
+          // the technique vote and the bus never disagree about it.
+          val pressSlowlot = NoRetreat.dragoonPressesSlowlot(unit)
+          // TEMP sonda (revert after the DragZeal press verdict): which
+          // half of the gate blocks when the press stays off.
+          if (Protoss.Dragoon(unit) && ! pressSlowlot)
+            Debugging.Probe.note("PressSlowlot", unit.id, s"off sim=$simFight")
           val fight = simFight || pressSlowlot
           unit.agent.decideFight(fight, if (pressSlowlot && ! simFight) "PressSlowlot" else ?(simFight, "Yes", "No"))
         }

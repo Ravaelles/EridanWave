@@ -15,7 +15,8 @@ class RetreatVerdictSuite extends AnyFunSuite {
     nearestArmedTiles: Double = 40.0,
     proxyRush: Boolean = false,
     hardCounterKnown: Boolean = false,
-    nearestFoeWarriorTiles: Double = 0.0): Boolean =
+    nearestFoeWarriorTiles: Double = 0.0,
+    pressSlowlot: Boolean = false): Boolean =
     RetreatVerdict.shouldHold(
       isWarrior,
       isReaver,
@@ -27,7 +28,17 @@ class RetreatVerdictSuite extends AnyFunSuite {
       nearestArmedTiles,
       proxyRush,
       hardCounterKnown,
-      nearestFoeWarriorTiles)
+      nearestFoeWarriorTiles,
+      pressSlowlot)
+
+  test("a pressing dragoon never holds the retreat (DragZeal)") {
+    // Owner order: dragoons are faster than slow zealots, so with only
+    // slowlots on the field the duel presses instead of withdrawing -
+    // same kernel the sim vote reads, so the bus and the technique
+    // never disagree about it.
+    assert(hold(nearestArmedTiles = 5.0))
+    assert( ! hold(nearestArmedTiles = 5.0, pressSlowlot = true))
+  }
 
   test("retreat labels carry the reason plus both skim shares in tens") {
     assert(RetreatVerdict.retreatLabel("OutOfContact", 80.0, 20.0) == "OutOfContact 80vs20")

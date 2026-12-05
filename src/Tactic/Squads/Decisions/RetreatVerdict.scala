@@ -60,9 +60,11 @@ object RetreatVerdict extends PerGame with BehaviorContract {
    * Unified verdict (pure numbers for the suite): a warrior that may flee,
    * holds no storm cast, lost the skirmish verdict and may retreat, holds
    * the retreat - unless no enemy warrior is near enough to run from.
-   * Matches the march arm where the arms agree; where they differ
-   * (committed hulls, casting Templars) it sides with the technique arm
-   * and the disagreement probes out against the march label.
+   * A pressing dragoon never holds (owner order, DragZeal slowlots):
+   * same kernel the sim vote reads, so the bus and the technique never
+   * disagree about it. Matches the march arm where the arms agree; where
+   * they differ (committed hulls, casting Templars) it sides with the
+   * technique arm and the disagreement probes out against the march label.
    */
   def shouldHold(
     isWarrior: Boolean,
@@ -75,13 +77,15 @@ object RetreatVerdict extends PerGame with BehaviorContract {
     nearestArmedTiles: Double,
     proxyRush: Boolean,
     hardCounterKnown: Boolean,
-    nearestEnemyWarriorTiles: Double = 0.0): Boolean =
+    nearestEnemyWarriorTiles: Double = 0.0,
+    pressSlowlot: Boolean = false): Boolean =
     isWarrior &&
       ! isReaver &&
       canFlee &&
       ! stormHold &&
       ! shouldFight &&
       ! lonely(nearestEnemyWarriorTiles) &&
+      ! pressSlowlot &&
       RetreatAllowed.forUnit(totalHp, unitsScore, nearestArmedTiles, proxyRush, hardCounterKnown)
 
   private val lastRaw = new mutable.HashMap[Int, Boolean]()

@@ -118,3 +118,6 @@ Ordered most to least important. Each is one rule; keep them short.
     (`--times=1`). Repeating a map (`--times=2` or more) is reserved
     for A/B verdicts on the tuned map or mechanic - the only place
     W-L means anything. A single rep never decides keep/revert.
+    Named-map runs are single-map single-rep: when the owner names a
+    map, run only that map, only once (`--maps=<it> --times=1`) -
+    no standing-order companions, no verdict reps.
