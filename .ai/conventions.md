@@ -51,8 +51,8 @@ Ordered most to least important. Each is one rule; keep them short.
    into the existing one instead.
 12. **Every fix gets an architecture review.** One paragraph per solved
     problem: third instance of the shape? Shared gate, pure kernel,
-    deleted special case? Log it in
-    `.ai/architectural-challenges.md` with the fixing commit.
+    deleted special case? Log it in the fixing commit message (the
+    challenges file was retired; git log is the record).
 13. **Rebuild the bot jar when done.** Run `scripts/build-jar.sh`
     before the final message so the owner never waits on a cold build.
 14. **The owner's tree changes are theirs.** A dirty working tree is
