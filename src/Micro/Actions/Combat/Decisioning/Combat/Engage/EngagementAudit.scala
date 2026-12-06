@@ -2,6 +2,7 @@ package Micro.Actions.Combat.Decisioning.Combat.Engage
 
 import Debugging.{AdvanceSplit, DuelStarvation, HitsTaken, MotionMismatch, OrderShadow, Probe, VolleyWaste}
 import Lifecycle.With
+import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Combat.{Combat, DuelOrder, FightPhase, FightSnapshot, UnitState}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.MotionVerdict
@@ -93,7 +94,14 @@ object EngagementAudit {
       standingStill = unit.speed < 1.0,
       framesSinceAttack = With.framesSince(unit.lastFrameStartingAttack),
       periodFrames = unit.cooldownMaxAirGround,
-      latencyFrames = With.latency.latencyFrames)
+      latencyFrames = With.latency.latencyFrames,
+      // Idle blades (owner order, 4+3Zeal): the pack fights while this
+      // melee hull stands silent on an unchanged position - the Close
+      // stander the speed ledger never sees.
+      isMelee = unit.unitClass.melee,
+      squadFought = unit.squad.exists(_.units.exists(o =>
+        o.alive && o.unitClass.isWarrior && With.framesSince(o.lastFrameStartingAttack) <= VolleyWaste.meleeIdleWindowFrames)),
+      movedTilesLookback = unit.pixelDistanceCenter(unit.previousPixel(VolleyWaste.idleLookbackFrames)) * Mathematics.Maff.inv32)
     // Hits-taken ledger, every frame (owner order): every hp drop
     // counts as a landed hit, no matter the guns - slept frames take
     // hits too, and the old ready-gate read 3 against Times hit 141.

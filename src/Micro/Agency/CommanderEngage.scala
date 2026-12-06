@@ -137,6 +137,22 @@ object CommanderEngage extends BehaviorContract {
   private def closeIn(unit: FriendlyUnitInfo, target: UnitInfo): Boolean = {
     if ( ! (unit.canMove && ! unit.inRangeToAttack(target))) return false
 
+    // Standing blades attack-move, never close-in (owner order, 4+3Zeal):
+    // a close-in Move to a firing position a step away never arrives
+    // (deadband, arrival, traffic), so a designated victim a tile out
+    // never gets chased while the hull stands loaded - the Close
+    // stander the idle ledger counts. Attack-move walks and auto-swings
+    // on contact; the re-aim concern below owns moving hulls only - a
+    // standing hull protects no windup. Fighters only: retreats keep
+    // the old walk out, ranged keep their kite approach.
+    if (unit.unitClass.melee && unit.agent.shouldFight &&
+      unit.pixelDistanceCenter(unit.previousPixel(Debugging.VolleyWaste.idleLookbackFrames)) * Mathematics.Maff.inv32 < Debugging.VolleyWaste.idleDriftTiles) {
+      CommanderMove.attackMove(unit, target.pixel)
+      Probe.note("Order", unit.id, s"standchase act=${unit.agent.lastAction.getOrElse("-")}")
+
+      return true
+    }
+
     if (unit.agent.toAttack.exists(_.alive)) {
       CommanderMove.move(unit, unit.pixelToFireAtExhaustive(target))
       Probe.note("Order", unit.id, s"closein act=${unit.agent.lastAction.getOrElse("-")}")

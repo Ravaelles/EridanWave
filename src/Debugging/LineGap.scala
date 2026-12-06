@@ -81,7 +81,7 @@ object LineGap extends PerGame {
         unit.pixelDistanceCenter(_)).map(unit.pixelDistanceCenter(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
       val mateShow = if (mate < Double.PositiveInfinity) f"$mate%.1f" else "-"
       val gapShow = if (gap < Double.PositiveInfinity) f"$gap%.1f" else "-"
-      With.logger.debug(f"LINEGAP $frame ${unit.id} foe=$gapShow mate=$mateShow cd=${unit.cooldownLeft} act=${unit.agent.lastAction.getOrElse("-")}")
+      With.logger.debug(f"LINEGAP $frame ${unit.id} foe=$gapShow mate=$mateShow cd=${unit.cooldownLeft} act=${unit.agent.lastAction.getOrElse("-")} ord=${unit.order} spd=${unit.speed}%.1f inrng=${unit.matchups.targetsInRange.size}")
     }
   }
 

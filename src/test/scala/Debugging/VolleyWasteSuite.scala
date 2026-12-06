@@ -138,4 +138,37 @@ class VolleyWasteSuite extends AnyFunSuite {
     assert(VolleyWaste.isStaleOrder(sinceFrame = 0, nowFrame = 3, staleFrames = 3))
     assert(VolleyWaste.isStaleOrder(sinceFrame = 10, nowFrame = 100, staleFrames = 3))
   }
+
+  test("the idle window is thirty frames") {
+    assert(VolleyWaste.meleeIdleWindowFrames == 30)
+  }
+
+  test("a melee blade silent on one spot while its pack fights is idle") {
+    assert(VolleyWaste.isIdleBlade(isMelee = true, isWarrior = true, squadFoughtRecently = true,
+      movedTilesLookback = 0.2, framesSinceAttack = 40, periodFrames = 22, latencyFrames = 3))
+    assert( ! VolleyWaste.isIdleBlade(isMelee = false, isWarrior = true, squadFoughtRecently = true,
+      movedTilesLookback = 0.2, framesSinceAttack = 40, periodFrames = 22, latencyFrames = 3))
+    assert( ! VolleyWaste.isIdleBlade(isMelee = true, isWarrior = true, squadFoughtRecently = false,
+      movedTilesLookback = 0.2, framesSinceAttack = 40, periodFrames = 22, latencyFrames = 3))
+    assert( ! VolleyWaste.isIdleBlade(isMelee = true, isWarrior = true, squadFoughtRecently = true,
+      movedTilesLookback = 2.0, framesSinceAttack = 40, periodFrames = 22, latencyFrames = 3))
+    assert( ! VolleyWaste.isIdleBlade(isMelee = true, isWarrior = true, squadFoughtRecently = true,
+      movedTilesLookback = 0.2, framesSinceAttack = 10, periodFrames = 22, latencyFrames = 3))
+    assert( ! VolleyWaste.isIdleBlade(isMelee = true, isWarrior = true, squadFoughtRecently = true,
+      movedTilesLookback = 0.2, framesSinceAttack = 40, periodFrames = 22, latencyFrames = 3, retreating = true))
+    assert(VolleyWaste.idleDriftTiles == 0.5)
+    assert(VolleyWaste.idleLookbackFrames == 24)
+  }
+
+  test("idle blades land in their own bucket") {
+    VolleyWaste.reset()
+    VolleyWaste.bump(7, "Zealot", cooldownLeft = 0, hasHittable = false, order = Orders.Move, isWarrior = true, frame = 100,
+      isMelee = true, squadFought = true, movedTilesLookback = 0.2, framesSinceAttack = 40, periodFrames = 22, latencyFrames = 3)
+    VolleyWaste.bump(7, "Zealot", cooldownLeft = 0, hasHittable = false, order = Orders.Move, isWarrior = true, frame = 104,
+      isMelee = true, squadFought = true, movedTilesLookback = 0.2, framesSinceAttack = 44, periodFrames = 22, latencyFrames = 3)
+    VolleyWaste.bump(7, "Zealot", cooldownLeft = 0, hasHittable = false, order = Orders.Move, isWarrior = true, frame = 105,
+      isMelee = true, squadFought = true, movedTilesLookback = 0.2, framesSinceAttack = 45, periodFrames = 22, latencyFrames = 3)
+    val report = VolleyWaste.summary()
+    assert(report.contains("idle 1f"), report)
+  }
 }

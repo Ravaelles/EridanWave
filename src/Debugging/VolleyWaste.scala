@@ -20,6 +20,7 @@ object VolleyWaste extends PerGame {
   private val wastedFrames = new mutable.HashMap[Int, Int]()
   private val wastedMoveFrames = new mutable.HashMap[Int, Int]()
   private val wastedStuckFrames = new mutable.HashMap[Int, Int]()
+  private val wastedIdleFrames = new mutable.HashMap[Int, Int]()
   private val classById = new mutable.HashMap[Int, String]()
   private val orderSince = new mutable.HashMap[Int, (String, Int)]()
   private val wasteStreak = new mutable.HashMap[Int, Int]()
@@ -28,6 +29,7 @@ object VolleyWaste extends PerGame {
     wastedFrames.clear()
     wastedMoveFrames.clear()
     wastedStuckFrames.clear()
+    wastedIdleFrames.clear()
     classById.clear()
     orderSince.clear()
     wasteStreak.clear()
@@ -61,6 +63,12 @@ object VolleyWaste extends PerGame {
    * Charge kept hulls moving just outside true range forever without
    * firing, and the ledger never saw them.
    */
+  /** Idle-blade window, in frames (owner order, 4+3Zeal): an attack
+   * this recent anywhere in the pack means the pack fights - a blade
+   * standing silent through it donates its volleys, whatever its own
+   * gun says. */
+  val meleeIdleWindowFrames: Int = 30
+
   val bonusReachTiles: Double = 4.0
 
   /**
@@ -83,6 +91,39 @@ object VolleyWaste extends PerGame {
       framesSinceAttack > periodFrames + latencyFrames
 
   /**
+   * Idle-blade predicate (owner order, 4+3Zeal, pure flags for the
+   * suite): a melee warrior whose pack attacked inside the window,
+   * going nowhere for a full period and silent past it - the Close
+   * stander the speed ledger never sees (arrival jitter keeps the
+   * speed above zero and the pixels churning while the hull never
+   * leaves the tile) and the pixel ledger forgives (a pixel of drift
+   * resets it). Coarse drift over the lookback decides, never the
+   * instantaneous pixel - between-volley plants shoot inside the
+   * period and chasers displace, only the silent stander reads idle.
+   */
+  def isIdleBlade(
+    isMelee: Boolean,
+    isWarrior: Boolean,
+    squadFoughtRecently: Boolean,
+    movedTilesLookback: Double,
+    framesSinceAttack: Int,
+    periodFrames: Int,
+    latencyFrames: Int,
+    retreating: Boolean = false): Boolean =
+    isWarrior && isMelee && squadFoughtRecently && ! retreating &&
+      movedTilesLookback < idleDriftTiles &&
+      framesSinceAttack > periodFrames + latencyFrames
+
+  /** Idle drift, in tiles (owner order, 4+3Zeal): displacement inside
+   * this over the lookback below still reads standing - a hull that
+   * never leaves its tile donates its volleys, jitter or not. */
+  val idleDriftTiles: Double = 0.5
+
+  /** Idle lookback, in frames (owner order, 4+3Zeal): one full volley
+   * period of going nowhere is standing, not maneuver. */
+  val idleLookbackFrames: Int = 24
+
+  /**
    * Stale orders only (pure frames for the suite): an order takes
    * latency to apply, so the frame that issues a move past a firing
    * gun still reads Move while the volley it ordered lands. Count the
@@ -95,7 +136,8 @@ object VolleyWaste extends PerGame {
   def bump(unitId: Int, unitClass: String, cooldownLeft: Int, hasHittable: Boolean, order: String, isWarrior: Boolean,
     frame: Int = Lifecycle.With.frame, staleFrames: Int = 3, retreating: Boolean = false,
     hasHittableNear: Boolean = false, standingStill: Boolean = false,
-    framesSinceAttack: Int = 0, periodFrames: Int = Int.MaxValue, latencyFrames: Int = 0): Unit = {
+    framesSinceAttack: Int = 0, periodFrames: Int = Int.MaxValue, latencyFrames: Int = 0,
+    isMelee: Boolean = false, squadFought: Boolean = false, movedTilesLookback: Double = Double.PositiveInfinity): Unit = {
     orderSince.get(unitId) match {
       case Some((lastOrder, _)) if lastOrder == order =>
       case _ => orderSince(unitId) = (order, frame)
@@ -104,7 +146,8 @@ object VolleyWaste extends PerGame {
     val stale = isStaleOrder(sinceFrame, frame, staleFrames)
     val forgone = isForgone(cooldownLeft, hasHittable, order, isWarrior, retreating) && stale
     val stuck = isStuckGun(cooldownLeft, hasHittableNear, standingStill, framesSinceAttack, periodFrames, latencyFrames, isWarrior) && stale
-    if ( ! forgone && ! stuck) {
+    val idle = isIdleBlade(isMelee, isWarrior, squadFought, movedTilesLookback, framesSinceAttack, periodFrames, latencyFrames, retreating) && stale
+    if ( ! forgone && ! stuck && ! idle) {
       wasteStreak.remove(unitId)
 
       return
@@ -118,7 +161,8 @@ object VolleyWaste extends PerGame {
 
     wastedFrames(unitId) = wastedFrames.getOrElse(unitId, 0) + 1
     if (forgone) wastedMoveFrames(unitId) = wastedMoveFrames.getOrElse(unitId, 0) + 1
-    else wastedStuckFrames(unitId) = wastedStuckFrames.getOrElse(unitId, 0) + 1
+    if (stuck) wastedStuckFrames(unitId) = wastedStuckFrames.getOrElse(unitId, 0) + 1
+    if (idle) wastedIdleFrames(unitId) = wastedIdleFrames.getOrElse(unitId, 0) + 1
     classById(unitId) = unitClass
   }
 
@@ -130,7 +174,7 @@ object VolleyWaste extends PerGame {
 
     val total = wastedFrames.values.sum
     val top = wastedFrames.toSeq.sortBy(-_._2).take(maxRows)
-      .map { case (id, frames) => s"${classById.getOrElse(id, "?")} #$id ${frames}f (move ${wastedMoveFrames.getOrElse(id, 0)}f, stuck ${wastedStuckFrames.getOrElse(id, 0)}f)" }
+      .map { case (id, frames) => s"${classById.getOrElse(id, "?")} #$id ${frames}f (move ${wastedMoveFrames.getOrElse(id, 0)}f, stuck ${wastedStuckFrames.getOrElse(id, 0)}f, idle ${wastedIdleFrames.getOrElse(id, 0)}f)" }
       .mkString(", ")
     f"### Volley waste: $top | ${wastedFrames.size} hulls, ${total}f total"
   }
