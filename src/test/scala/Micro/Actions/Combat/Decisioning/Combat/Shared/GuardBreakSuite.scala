@@ -28,4 +28,22 @@ class GuardBreakSuite extends AnyFunSuite {
     assert( ! GuardBreak.shouldBreak(isWarrior = true, loaded = false, hasGuardOrder = false, retreating = false, hasHittable = true))
     assert( ! GuardBreak.shouldBreak(isWarrior = true, loaded = false, hasGuardOrder = true, retreating = false, hasHittable = false))
   }
+
+  test("a designated victim just out of reach earns the attack, never a stand (4+3Zeal)") {
+    // Owner order: an unclaimed hull with a designated pick inside the
+    // contact band walks it down instead of posing - the duel abstained
+    // and the march never picked it up, but the pick sits two tiles out.
+    // In reach needs no order (auto-attack owns it); wounded hulls keep
+    // the forced window's floor; the drill still owns forming frames.
+    assert(GuardBreak.shouldForceDesignated(isWarrior = true, canMove = true, advance = true, mayFight = true, retreating = false, totalHp = 100, designatedBeyondTiles = 0.6))
+    assert(GuardBreak.shouldForceDesignated(isWarrior = true, canMove = true, advance = true, mayFight = true, retreating = false, totalHp = 40, designatedBeyondTiles = 2.0))
+    assert( ! GuardBreak.shouldForceDesignated(isWarrior = true, canMove = true, advance = true, mayFight = true, retreating = false, totalHp = 100, designatedBeyondTiles = 0.0))
+    assert( ! GuardBreak.shouldForceDesignated(isWarrior = true, canMove = true, advance = true, mayFight = true, retreating = false, totalHp = 100, designatedBeyondTiles = 2.1))
+    assert( ! GuardBreak.shouldForceDesignated(isWarrior = true, canMove = true, advance = true, mayFight = true, retreating = false, totalHp = 39, designatedBeyondTiles = 0.6))
+    assert( ! GuardBreak.shouldForceDesignated(isWarrior = true, canMove = true, advance = true, mayFight = true, retreating = true, totalHp = 100, designatedBeyondTiles = 0.6))
+    assert( ! GuardBreak.shouldForceDesignated(isWarrior = true, canMove = true, advance = false, mayFight = true, retreating = false, totalHp = 100, designatedBeyondTiles = 0.6))
+    assert( ! GuardBreak.shouldForceDesignated(isWarrior = true, canMove = true, advance = true, mayFight = false, retreating = false, totalHp = 100, designatedBeyondTiles = 0.6))
+    assert( ! GuardBreak.shouldForceDesignated(isWarrior = true, canMove = false, advance = true, mayFight = true, retreating = false, totalHp = 100, designatedBeyondTiles = 0.6))
+    assert( ! GuardBreak.shouldForceDesignated(isWarrior = false, canMove = true, advance = true, mayFight = true, retreating = false, totalHp = 100, designatedBeyondTiles = 0.6))
+  }
 }

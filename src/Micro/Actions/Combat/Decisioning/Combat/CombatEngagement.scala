@@ -210,7 +210,29 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
           Commander.attack(unit, victim)
           true
         })
-      val tailClaimed = guardBroken || Tactic.Squads.Decisions.SquadState.allows(unit, EngagePipeline.CoolingSlideDuelStage.name) && EngagePipeline.CoolingSlideDuelStage.shouldRun(unit, combat, advance).claimed
+      val forceVictim = combat.target.filter(t =>
+        GuardBreak.shouldForceDesignated(
+          isWarrior = unit.unitClass.isWarrior,
+          canMove = unit.canMove,
+          advance = advance,
+          mayFight = unit.squad.map(s => Tactic.Squads.Decisions.SquadState.mayFight(s, With.frame)).getOrElse(true),
+          retreating = combat.shouldRetreat,
+          totalHp = unit.totalHealth,
+          designatedBeyondTiles = unit.pixel.pixelDistance(t.pixel) * Maff.inv32 - unit.pixelRangeMax * Maff.inv32))
+      // Designated-victim cover (owner order, 4+3Zeal): an unclaimed
+      // hull with a designated victim just out of reach attacks instead
+      // of standing - the drill window still owns forming frames (gated
+      // above), but past it a designated pick two tiles out is an
+      // attack order, never a stand. Same cover shape as the guard
+      // break: only unclaimed frames, act names the owner.
+      val forceBroken = forceVictim.exists(victim => {
+        Debugging.Probe.note("DesignatedAttack", unit.id, s"last=${unit.agent.lastAction.getOrElse("none")} order=${unit.order} target=$victim")
+        unit.agent.act("DesignatedAttack")
+        Commander.attack(unit, victim)
+
+        true
+      })
+      val tailClaimed = guardBroken || forceBroken || Tactic.Squads.Decisions.SquadState.allows(unit, EngagePipeline.CoolingSlideDuelStage.name) && EngagePipeline.CoolingSlideDuelStage.shouldRun(unit, combat, advance).claimed
       if ( ! tailClaimed) {
         Debugging.Probe.note("Duel", unit.id, s"terminal-declined advance=$advance tech=${combat.technique}")
         // Explicit hold in contact (owner order, unit-state dispatch):
