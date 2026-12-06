@@ -11,6 +11,7 @@ import Performance.Cache
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitTracking.UnorderedBuffer
+import Tactic.Squads.Decisions.AttackModeVote
 import Tactic.Squads.Decisions.AttackModes._
 import Utilities.In
 import Utilities.Time.Minutes
@@ -18,6 +19,7 @@ import Utilities.UnitFilters.{IsBuilding, IsWorker}
 
 import scala.collection.mutable.ArrayBuffer
 import Tactic.Squads.Decisions.HuntLogic
+import Tactic.Squads.Decisions.AttackModeVote
 import Tactic.Squads.Decisions.AttackModes
 import Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat
 import Tactic.Squads.Decisions.ClusterPosture
@@ -124,34 +126,14 @@ class SquadAttack extends Squad {
   }
 
   def chooseMode(): AttackMode = {
-    // Never abandon contain: while the definition holds the cluster keeps
-    // the contain spot and roster. Self-releasing as members fall.
-    if (ContainStatus.now()) {
-      setMode(
-        ContainArmy,
-        With.scouting.enemyThreatOrigin.center,
-        SquadTargeting.rankedEnRoute(this))
-
-      return mode
-    }
-
-    // Zerg expo punish: a discovered expansion dies to the main force once
-    // the mobile score says so - the raze detail is for containing armies,
-    // not for this. Static turtle score cannot fake the punch (units only),
-    // and leaving a contain still confirms through setMode, so no flap.
-    if (ArmyStrength.shouldPunishExpo(
+    // Flags first, vote once: the kernel below owns the priority,
+    // the arms below only build each leaf's vicinity and targets.
+    val containNow = ContainStatus.now()
+    val punishExpo = ArmyStrength.shouldPunishExpo(
       ContainStatus.vsZerg(),
       SquadRazeExpansion.expansionTarget.isDefined,
       With.battles.globalAttack.us.skimStrengthUnits,
-      With.battles.globalAttack.enemy.skimStrengthUnits)) {
-      val expo = SquadRazeExpansion.expansionTarget.get
-      setMode(
-        PushExpo,
-        expo.heart.center,
-        SquadTargeting.rankedAround(this))
-
-      return mode
-    }
+      With.battles.globalAttack.enemy.skimStrengthUnits)
 
     val legalTargets = With.units.enemy
       .filter(u => attacksAir     || ! u.unitClass.canFly || ( u.visible && ! u.flying) || u.tile.walkable)
@@ -166,110 +148,123 @@ class SquadAttack extends Squad {
     lazy val unseenTile           = Maff.minBy(tilesSparse)(t => attackKeyDistanceTo(t.center))
     lazy val unguardedBases       = With.geography.enemyBases.filter(b => attackKeyDistanceTo(b.heart.center) < b.groundPixels(With.scouting.enemyThreatOrigin)).sortBy(b => attackKeyDistanceTo(b.heart.center))
 
-    if (With.yolo.active) {
-
-      setMode(
-        YOLO,
-        nearestEnemyBuilding
-          .orElse(neutralBase.map(_.heart.center))
-          .orElse(unseenTile.map(_.center))
-          .getOrElse(With.scouting.enemyHome.center),
-        SquadTargeting.rankForArmy(this, legalTargets.filter(e => IsBuilding(e) || e.matchups.pixelsToThreatRange.exists(_ <= 0)).toVector))
-
-    } else if (enemyBasesOccupied.nonEmpty) {
-
-      setMode(
-        RazeBase,
-        enemyBasesOccupied.map(_.heart.center).minBy(attackKeyDistanceTo),
-        SquadTargeting.rankedAround(this))
-
-    } else if (proxies.nonEmpty) {
-
-      setMode(
-        RazeProxy,
-        proxies.map(_.pixel).minBy(attackKeyDistanceTo),
-        SquadTargeting.rankedAround(this))
-
-    } else if (With.umsMode && huntDestination.isDefined) {
-
-      // On UMS maps guessed locations (enemy home, muscle origin) do not exist
-      // physically, so a remembered contact outranks all speculation: go where
-      // we last saw the enemy instead of marching at a guess. Off UMS the hunt
-      // is always empty here, so the order below is unchanged.
-      setMode(
-        HuntContact,
-        huntDestination.get,
-        SquadTargeting.rankedAround(this))
-
-    } else if (MacroFacts.killPotential) {
-
-      setMode(
-        PushMain,
-        nearestEnemyBuilding.getOrElse(With.scouting.enemyHome.center),
-        SquadTargeting.rankedEnRoute(this))
-
-    } else if (MacroFacts.safePushing) {
-
-      if (With.scouting.enemyProximity > 0.4) {
-
-        setMode(
-          CrushArmy,
-          With.scouting.enemyMuscleOrigin.center,
-          SquadTargeting.rankedEnRoute(this))
-
-      } else if (unguardedBases.nonEmpty) {
-
-        setMode(
-          PushExpo,
-          unguardedBases.head.heart.center,
-          SquadTargeting.rankedAround(this))
-
-      } else {
-
+    AttackModeVote.decide(
+      containNow,
+      punishExpo,
+      With.yolo.active,
+      enemyBasesOccupied.nonEmpty,
+      proxies.nonEmpty,
+      With.umsMode && huntDestination.isDefined,
+      MacroFacts.killPotential,
+      MacroFacts.safePushing,
+      With.scouting.enemyProximity > 0.4,
+      unguardedBases.nonEmpty,
+      faster,
+      With.umsMode && visibleEnemyChase.isDefined) match {
+      case AttackModeVote.Contain =>
+      // Never abandon contain: while the definition holds the cluster keeps
+      // the contain spot and roster. Self-releasing as members fall.
         setMode(
           ContainArmy,
           With.scouting.enemyThreatOrigin.center,
           SquadTargeting.rankedEnRoute(this))
 
-      }
-    } else if (faster && With.scouting.enemyProximity > 0.4) {
+      case AttackModeVote.PunishExpo =>
+      // Zerg expo punish: a discovered expansion dies to the main force once
+      // the mobile score says so - the raze detail is for containing armies,
+      // not for this. Static turtle score cannot fake the punch (units only),
+      // and leaving a contain still confirms through setMode, so no flap.
+        val expo = SquadRazeExpansion.expansionTarget.get
+        setMode(
+          PushExpo,
+          expo.heart.center,
+          SquadTargeting.rankedAround(this))
 
-      setMode(
-        Backstab,
-        Maff.maxBy(With.geography.enemyBases.map(_.heart))(_.groundPixels(With.scouting.enemyMuscleOrigin)).getOrElse(With.scouting.enemyHome).center,
-        SquadTargeting.rankedAround(this))
+      case AttackModeVote.Yolo =>
+        setMode(
+          YOLO,
+          nearestEnemyBuilding
+            .orElse(neutralBase.map(_.heart.center))
+            .orElse(unseenTile.map(_.center))
+            .getOrElse(With.scouting.enemyHome.center),
+          SquadTargeting.rankForArmy(this, legalTargets.filter(e => IsBuilding(e) || e.matchups.pixelsToThreatRange.exists(_ <= 0)).toVector))
 
-    } else if (With.umsMode && visibleEnemyChase.isDefined) {
+      case AttackModeVote.RazeBase =>
+        setMode(
+          RazeBase,
+          enemyBasesOccupied.map(_.heart.center).minBy(attackKeyDistanceTo),
+          SquadTargeting.rankedAround(this))
 
-      // Mop-up chase (UMS): a live visible contact outranks the geography
-      // speculation in ClearMap below the same way a remembered one does
-      // above. Without this the squad sits in stale slots while a visible
-      // enemy walks away - advancing when it blinks out, stalling when it
-      // reappears. Battle modes above are untouched.
-      setMode(
-        HuntContact,
-        visibleEnemyChase.get,
-        SquadTargeting.rankedAround(this))
+      case AttackModeVote.RazeProxy =>
+        setMode(
+          RazeProxy,
+          proxies.map(_.pixel).minBy(attackKeyDistanceTo),
+          SquadTargeting.rankedAround(this))
 
-    } else {
+      case AttackModeVote.HuntMemory =>
+        // On UMS maps guessed locations (enemy home, muscle origin) do not exist
+        // physically, so a remembered contact outranks all speculation: go where
+        // we last saw the enemy instead of marching at a guess. Off UMS the hunt
+        // is always empty here, so the order below is unchanged.
+        setMode(
+          HuntContact,
+          huntDestination.get,
+          SquadTargeting.rankedAround(this))
 
-      val target =
-        Maff.orElse(
+      case AttackModeVote.PushMain =>
+        setMode(
+          PushMain,
+          nearestEnemyBuilding.getOrElse(With.scouting.enemyHome.center),
+          SquadTargeting.rankedEnRoute(this))
+
+      case AttackModeVote.CrushArmy =>
+        setMode(
+          CrushArmy,
+          With.scouting.enemyMuscleOrigin.center,
+          SquadTargeting.rankedEnRoute(this))
+
+      case AttackModeVote.PushExpoUnguarded =>
+        setMode(
+          PushExpo,
+          unguardedBases.head.heart.center,
+          SquadTargeting.rankedAround(this))
+
+      case AttackModeVote.Backstab =>
+        setMode(
+          Backstab,
+          Maff.maxBy(With.geography.enemyBases.map(_.heart))(_.groundPixels(With.scouting.enemyMuscleOrigin)).getOrElse(With.scouting.enemyHome).center,
+          SquadTargeting.rankedAround(this))
+
+      case AttackModeVote.ChaseVisible =>
+        // Mop-up chase (UMS): a live visible contact outranks the geography
+        // speculation in ClearMap below the same way a remembered one does
+        // above. Without this the squad sits in stale slots while a visible
+        // enemy walks away - advancing when it blinks out, stalling when it
+        // reappears. Battle modes above are untouched.
+        setMode(
+          HuntContact,
+          visibleEnemyChase.get,
+          SquadTargeting.rankedAround(this))
+
+      case AttackModeVote.ClearMap =>
+        val target =
           Maff.orElse(
-            With.geography.enemyBases.filterNot(b => With.scouting.enemyMain.exists(_.metro.bases.contains(b))),
-            With.geography.enemyBases.filterNot(b => With.scouting.enemyMain.contains(b) || With.scouting.enemyNatural.contains(b)))
-          .toSeq
-          .sortBy(b => attackKeyDistanceTo(b.heart.center) - With.scouting.enemyThreatOrigin.groundPixels(b.heart)),
-        With.geography.preferredExpansionsEnemy.filter(_.lastFrameScoutedByUs < With.frame - Minutes(1)()),
-        With.geography.preferredExpansionsEnemy)
-          .headOption
-          .map(_.heart.center)
-          .getOrElse(With.scouting.enemyThreatOrigin.center)
+            Maff.orElse(
+              With.geography.enemyBases.filterNot(b => With.scouting.enemyMain.exists(_.metro.bases.contains(b))),
+              With.geography.enemyBases.filterNot(b => With.scouting.enemyMain.contains(b) || With.scouting.enemyNatural.contains(b)))
+            .toSeq
+            .sortBy(b => attackKeyDistanceTo(b.heart.center) - With.scouting.enemyThreatOrigin.groundPixels(b.heart)),
+          With.geography.preferredExpansionsEnemy.filter(_.lastFrameScoutedByUs < With.frame - Minutes(1)()),
+          With.geography.preferredExpansionsEnemy)
+            .headOption
+            .map(_.heart.center)
+            .getOrElse(With.scouting.enemyThreatOrigin.center)
 
-      setMode(
-        ClearMap,
-        target,
-        SquadTargeting.rankedAround(this))
+        setMode(
+          ClearMap,
+          target,
+          SquadTargeting.rankedAround(this))
+
     }
 
     mode

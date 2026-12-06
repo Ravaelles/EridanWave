@@ -120,10 +120,6 @@ object PairArbiter {
       return PairDirective(Flee, RideAlong)
     }
 
-    if (shuttlePressured && loaded) {
-      return PairDirective(Flee, RideAlong)
-    }
-
     if (shuttlePressured) {
       val reaver =
         if (reaverDoomed && ReaverShuttleReboard.rideInReach(mateDistTiles)) BoardRide
