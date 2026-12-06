@@ -4,47 +4,47 @@ import bwapi.UnitType
 import org.scalatest.funsuite.AnyFunSuite
 import testkit.TestKit
 import Micro.Actions.Combat.Decisioning.Combat.Engage.DuelGate
-import Micro.Actions.Combat.Decisioning.Combat.EngagePipeline
+import Micro.Actions.Combat.Decisioning.Combat.Engage.{CloseDuelStage, CoolingSlideDuelStage, ForcedAttackDuelStage, FormationDuelStage, KiteDuelStage, PushDuelStage, ScavengeDuelStage, VolleyDuelStage}
 
 class DuelStageGatesSuite extends AnyFunSuite {
 
   test("pushing is for grounded hulls: fliers dance instead") {
     TestKit.seedWorld()
-    assert(EngagePipeline.PushDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
-    assert( ! EngagePipeline.PushDuelStage.appliesToUnit(TestKit.friendly(UnitType.Zerg_Mutalisk, 2)))
+    assert(PushDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
+    assert( ! PushDuelStage.appliesToUnit(TestKit.friendly(UnitType.Zerg_Mutalisk, 2)))
   }
 
   test("scavenging is technique-owned: any duelist may pick at the edge") {
     TestKit.seedWorld()
-    assert(EngagePipeline.ScavengeDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
-    assert(EngagePipeline.ScavengeDuelStage.appliesToUnit(TestKit.friendly(UnitType.Zerg_Zergling, 2)))
+    assert(ScavengeDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
+    assert(ScavengeDuelStage.appliesToUnit(TestKit.friendly(UnitType.Zerg_Zergling, 2)))
   }
 
   test("forming is open to every warrior: the behavior gates the how") {
     TestKit.seedWorld()
-    assert(EngagePipeline.FormationDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
-    assert(EngagePipeline.FormationDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Zealot, 2)))
+    assert(FormationDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
+    assert(FormationDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Zealot, 2)))
   }
 
   test("volleys plant for non-dancers: Wraiths and Mutalisks dance instead") {
     TestKit.seedWorld()
-    assert(EngagePipeline.VolleyDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
-    assert(EngagePipeline.VolleyDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
-    assert( ! EngagePipeline.VolleyDuelStage.appliesToUnit(TestKit.friendly(UnitType.Zerg_Mutalisk, 3)))
+    assert(VolleyDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
+    assert(VolleyDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
+    assert( ! VolleyDuelStage.appliesToUnit(TestKit.friendly(UnitType.Zerg_Mutalisk, 3)))
   }
 
   test("kites and closes are owned by the duel, never by unit kind") {
     TestKit.seedWorld()
-    assert(EngagePipeline.KiteDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
-    assert(EngagePipeline.KiteDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
-    assert(EngagePipeline.CloseDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 3)))
-    assert(EngagePipeline.CloseDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 4)))
+    assert(KiteDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
+    assert(KiteDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
+    assert(CloseDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 3)))
+    assert(CloseDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 4)))
   }
 
   test("the forced attack is a fight leg: any hull may force, the window gates the how") {
     TestKit.seedWorld()
-    assert(EngagePipeline.ForcedAttackDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
-    assert(EngagePipeline.ForcedAttackDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
+    assert(ForcedAttackDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
+    assert(ForcedAttackDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
   }
 
   test("the kite stage owns the frame the verdict orders, permission or not") {
@@ -75,7 +75,7 @@ class DuelStageGatesSuite extends AnyFunSuite {
 
   test("the terminal repositions whoever the duel leaves behind") {
     TestKit.seedWorld()
-    assert(EngagePipeline.CoolingSlideDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
-    assert(EngagePipeline.CoolingSlideDuelStage.appliesToUnit(TestKit.friendly(UnitType.Zerg_Overlord, 2)))
+    assert(CoolingSlideDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
+    assert(CoolingSlideDuelStage.appliesToUnit(TestKit.friendly(UnitType.Zerg_Overlord, 2)))
   }
 }

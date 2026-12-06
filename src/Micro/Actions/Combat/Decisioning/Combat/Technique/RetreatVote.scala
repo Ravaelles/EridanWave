@@ -1,0 +1,74 @@
+package Micro.Actions.Combat.Decisioning.Combat.Technique
+
+import Lifecycle.With
+import Macro.Facts.MacroFacts
+import Mathematics.Maff
+import Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat
+import ProxyBwapi.Races.{Protoss, Terran}
+import Micro.Actions.Combat.Spells.Protoss.PsionicStorm
+import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Tactic.Squads.Decisions.{NaturalChokeRetreat, RetreatVerdict}
+
+/**
+ * Retreat vote (owner order): ticks the shared RetreatVerdict bus with
+ * frame-fresh inputs and obeys the held verdict. The raw inputs match
+ * the old arm one for one; the only behavior change is the hold - a
+ * verdict that flickered fight for a frame or two no longer flips the
+ * technique out from under the retreat. CombatTechniques feeds it the
+ * skim inputs it already computed; the bus owns the memory (DIP).
+ */
+object RetreatVote {
+
+  def tick(
+    unit: FriendlyUnitInfo,
+    unitsScore: Double,
+    expeditionScore: Double,
+    nearestArmedTiles: Double,
+    proxyRush: Boolean,
+    hardCounterKnown: Boolean): Unit = {
+      // Second verdict reader (step 2): the technique ticks the shared bus
+      // with frame-fresh inputs and obeys the held verdict. The raw inputs
+      // match the old arm one for one; the only behavior change is the hold
+      // - a verdict that flickered fight for a frame or two, or a march
+      // tick still arriving on the last frame's news, no longer flips the
+      // technique out from under the retreat.
+      RetreatVerdict.update(
+        unit.id,
+        (RetreatVerdict.shouldHold(
+          unit.unitClass.isWarrior,
+          Protoss.Reaver(unit),
+          unit.squadIntent.canFlee,
+          Protoss.HighTemplar(unit) && PsionicStorm.canCast(unit),
+          unit.agent.shouldFight,
+          unit.totalHealth,
+          expeditionScore,
+          nearestArmedTiles,
+          proxyRush,
+          hardCounterKnown,
+          Maff.minBy(With.units.enemy.view.filter(e => e.alive && e.unitClass.isWarrior))(_.pixelDistanceCenter(unit.pixel))
+            .map(e => unit.pixelDistanceCenter(e.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity),
+          // Slowlot press (owner order, DragZeal): dragoons never hold a
+          // retreat against slowlots alone - same kernel the sim vote
+          // reads, so the bus never opens what the duel already owns.
+          NoRetreat.dragoonPressesSlowlot(unit)) ||
+          // PvZ handful retreats to the natural choke: below ten hulls and
+          // two hundred skim the line falls back and receives the wave
+          // there instead of trading in the open. Same gate on both arms.
+          // Ladder homes only: UMS duels are always joined, never judged.
+          ! With.umsMode && NaturalChokeRetreat.shouldRetreat(
+            With.enemies.exists(_.isZerg),
+            With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
+            unitsScore,
+            nearestArmedTiles)) &&
+          // PvP proxy defense owns both verdict arms: with few hulls home
+          // and an enemy ground army already inside, neither phase walks
+          // the line home - the march and the technique read the same gate.
+          ! NoRetreat.proxyDefense() &&
+          // Forbidden retreat owns them too: an enemy on or past our
+          // natural choke with our hull inside dueling range fights where
+          // it stands instead of walking home through the enemy.
+          ! NoRetreat.retreatForbidden(unit) &&
+          ! RetreatVerdict.suppressUmsOpening(With.umsMode, With.frame),
+        With.frame)
+  }
+}

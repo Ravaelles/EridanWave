@@ -6,7 +6,7 @@ import Mathematics.Maff
 import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
 import Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat
-import Micro.Actions.Combat.Decisioning.Combat.Kernels.TankHug
+import Micro.Actions.Combat.Decisioning.Combat.Technique.{RetreatVote, TankVote}
 import Micro.Actions.Combat.Decisioning.Skirmish.{ReengageLatch, StormStand}
 import Tactic.Squads.Decisions.ClusterPosture
 import Micro.Actions.Combat.Spells.Protoss.PsionicStorm
@@ -78,98 +78,14 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
       .map(e => unit.pixelDistanceCenter(e.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     val proxyRush = With.enemies.exists(_.isTerran) && With.fingerprints.proxyRax()
     val hardCounterKnown = MacroFacts.enemyHardCounterKnown
-    // Single tank verdict (one decider for the guns): the nearest tank
-    // of either mode, its reach and dead zone, and the odds on both
-    // sides evaluated right at the guns - our nearby pack against the
-    // escorts. Dead-zone hulls shoot for free and cooling hugs walk the
-    // tank down; inside reach plus standoff the latched odds decide -
-    // commit at two-to-one, leave below three-to-two. Past the band
-    // the duel has not started and the verdict abstains, keeping the
-    // last call instead of renegotiating the edge. FIGHT falls through
-    // to the normal duel below; LEAVE walks out through Fallback.
-    // A lonely tank is always walked down to the dead zone.
-    val nearestTank = Maff.minBy(unit.matchups.threats.view.filter(t => t.unitClass.isTank))(_.pixelDistanceEdge(unit))
-    nearestTank match {
-      case None => Tactic.Squads.Decisions.TankVerdict.clear(unit.id)
-      case Some(tank) =>
-        val reachTiles = tank.pixelRangeAgainst(unit) * Maff.inv32
-        val escorts = unit.matchups.threats.view.filter(e =>
-          e.id != tank.id &&
-          e.alive && e.likelyStillThere &&
-          e.unitClass.canAttack(unit) &&
-          e.pixelDistanceEdge(tank.pixel) <= Tactic.Squads.Decisions.TankVerdict.escortRadiusTiles * 32.0).toSeq
-        val usSkim = With.units.ours.view.filter(o =>
-          o.alive && o.unitClass.isWarrior &&
-          o.pixelDistanceCenter(unit.pixel) <= Tactic.Squads.Decisions.TankVerdict.packRadiusTiles * 32.0)
-          .map(_.subjectiveValue).sum
-        val foeSkim = (tank +: escorts).map(_.subjectiveValue).sum
-        val fightingTanksNow = Tactic.Squads.Decisions.TankVerdict.held(unit.id).contains(Tactic.Squads.Decisions.TankVerdict.Fight)
-        val tankDesire = Tactic.Squads.Decisions.TankVerdict.desire(
-          unit.pixelDistanceEdge(tank) * Maff.inv32,
-          reachTiles,
-          tank.pixelRangeMin * Maff.inv32,
-          TankHug.shouldHug(
-            if (Terran.SiegeTankSieged(tank)) unit.pixelDistanceEdge(tank) * Maff.inv32 else Double.PositiveInfinity,
-            unit.cooldownLeft,
-            unit.agent.shouldFight,
-            unit.canMove),
-          unit.unitClass.isWarrior && unit.canAttack(tank),
-          escorts.isEmpty,
-          usSkim,
-          foeSkim,
-          fightingTanksNow)
-        tankDesire.foreach(Tactic.Squads.Decisions.TankVerdict.update(unit.id, _))
-    }
+    TankVote.tick(unit)
     val retreatPermitted = Tactic.Squads.Decisions.RetreatAllowed.forUnit(
       unit.totalHealth,
       expeditionScore,
       nearestArmedTiles,
       proxyRush,
       hardCounterKnown)
-    // Second verdict reader (step 2): the technique ticks the shared bus
-    // with frame-fresh inputs and obeys the held verdict. The raw inputs
-    // match the old arm one for one; the only behavior change is the hold
-    // - a verdict that flickered fight for a frame or two, or a march
-    // tick still arriving on the last frame's news, no longer flips the
-    // technique out from under the retreat.
-    Tactic.Squads.Decisions.RetreatVerdict.update(
-      unit.id,
-      (Tactic.Squads.Decisions.RetreatVerdict.shouldHold(
-        unit.unitClass.isWarrior,
-        Protoss.Reaver(unit),
-        unit.squadIntent.canFlee,
-        Protoss.HighTemplar(unit) && PsionicStorm.canCast(unit),
-        unit.agent.shouldFight,
-        unit.totalHealth,
-        expeditionScore,
-        nearestArmedTiles,
-        proxyRush,
-        hardCounterKnown,
-        Maff.minBy(With.units.enemy.view.filter(e => e.alive && e.unitClass.isWarrior))(_.pixelDistanceCenter(unit.pixel))
-          .map(e => unit.pixelDistanceCenter(e.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity),
-        // Slowlot press (owner order, DragZeal): dragoons never hold a
-        // retreat against slowlots alone - same kernel the sim vote
-        // reads, so the bus never opens what the duel already owns.
-        NoRetreat.dragoonPressesSlowlot(unit)) ||
-        // PvZ handful retreats to the natural choke: below ten hulls and
-        // two hundred skim the line falls back and receives the wave
-        // there instead of trading in the open. Same gate on both arms.
-        // Ladder homes only: UMS duels are always joined, never judged.
-        ! With.umsMode && Tactic.Squads.Decisions.NaturalChokeRetreat.shouldRetreat(
-          With.enemies.exists(_.isZerg),
-          With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
-          unitsScore,
-          nearestArmedTiles)) &&
-        // PvP proxy defense owns both verdict arms: with few hulls home
-        // and an enemy ground army already inside, neither phase walks
-        // the line home - the march and the technique read the same gate.
-        ! Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat.proxyDefense() &&
-        // Forbidden retreat owns them too: an enemy on or past our
-        // natural choke with our hull inside dueling range fights where
-        // it stands instead of walking home through the enemy.
-        ! Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat.retreatForbidden(unit) &&
-        ! Tactic.Squads.Decisions.RetreatVerdict.suppressUmsOpening(With.umsMode, With.frame),
-      With.frame)
+    RetreatVote.tick(unit, unitsScore, expeditionScore, nearestArmedTiles, proxyRush, hardCounterKnown)
     // Overwhelming line never routs: when the unit's own squad votes to
     // fight from a clearly superior skim, a latched personal retreat
     // releases immediately instead of waiting for duel confidence that

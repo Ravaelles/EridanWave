@@ -1,5 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Combat
 
+import Micro.Actions.Combat.Decisioning.Combat.Engage.{AdvanceGateStage, CloseDuelStage, ClusterRejoinStage, ContainFireStage, CoolingSlideDuelStage, ForcedAttackDuelStage, FormationDuelStage, HuntStage, KiteDuelStage, PushDuelStage, ScavengeDuelStage, VolleyDuelStage, ZealotLeashStage}
+import Micro.Actions.Combat.Decisioning.Combat.Technique.{AbuseStage, AimStage, AlwaysAttackStage, AvoidEffectsStage, AvoidStage, BrawlStage, DarkTemplarHuntStage, DodgeStage, DragoonCarrierStage, DragoonMineDefuseStage, DragoonStandStage, PotshotStage, RearguardStage, RetreatStage, StaticKeepOffStage, WalkStage}
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 
 import Micro.Actions.BehaviorContract
@@ -27,44 +29,44 @@ object FightFlow extends BehaviorContract {
    */
   val order: Vector[(FightPhase, Vector[(BehaviorStage, Boolean)])] = Vector(
     FightPhase.Dodge -> Vector(
-      (TechniquePipeline.AvoidEffectsStage, false),
-      (TechniquePipeline.AvoidStage, false),
-      (TechniquePipeline.StaticKeepOffStage, false),
-      (TechniquePipeline.DodgeStage, false)),
+      (AvoidEffectsStage, false),
+      (AvoidStage, false),
+      (StaticKeepOffStage, false),
+      (DodgeStage, false)),
     FightPhase.CrucialShoot -> Vector(
-      (TechniquePipeline.AlwaysAttackStage, false)),
+      (AlwaysAttackStage, false)),
     FightPhase.Retreat -> Vector(
-      (TechniquePipeline.PotshotStage, false),
-      (TechniquePipeline.RearguardStage, false),
-      (TechniquePipeline.RetreatStage, false)),
+      (PotshotStage, false),
+      (RearguardStage, false),
+      (RetreatStage, false)),
     FightPhase.Shoot -> Vector(
-      (TechniquePipeline.AimStage, false),
-      (TechniquePipeline.DragoonStandStage, false),
-      (EngagePipeline.ContainFireStage, true),
-      (EngagePipeline.VolleyDuelStage, true)),
+      (AimStage, false),
+      (DragoonStandStage, false),
+      (ContainFireStage, true),
+      (VolleyDuelStage, true)),
     FightPhase.Search -> Vector(
-      (TechniquePipeline.DarkTemplarHuntStage, false),
-      (EngagePipeline.HuntStage, true)),
+      (DarkTemplarHuntStage, false),
+      (HuntStage, true)),
     FightPhase.Kite -> Vector(
-      (EngagePipeline.KiteDuelStage, true)),
+      (KiteDuelStage, true)),
     FightPhase.Dress -> Vector(
-      (TechniquePipeline.AbuseStage, false),
-      (EngagePipeline.FormationDuelStage, true),
-      (EngagePipeline.ClusterRejoinStage, true)),
+      (AbuseStage, false),
+      (FormationDuelStage, true),
+      (ClusterRejoinStage, true)),
     FightPhase.Close -> Vector(
-      (TechniquePipeline.DragoonCarrierStage, false),
-      (TechniquePipeline.DragoonMineDefuseStage, false),
-      (EngagePipeline.ZealotLeashStage, true),
-      (TechniquePipeline.BrawlStage, false),
-      (EngagePipeline.PushDuelStage, true),
-      (EngagePipeline.ScavengeDuelStage, true),
-      (EngagePipeline.CloseDuelStage, true),
-      (EngagePipeline.ForcedAttackDuelStage, true)),
+      (DragoonCarrierStage, false),
+      (DragoonMineDefuseStage, false),
+      (ZealotLeashStage, true),
+      (BrawlStage, false),
+      (PushDuelStage, true),
+      (ScavengeDuelStage, true),
+      (CloseDuelStage, true),
+      (ForcedAttackDuelStage, true)),
     FightPhase.March -> Vector(
-      (TechniquePipeline.WalkStage, false),
-      (EngagePipeline.AdvanceGateStage, true)))
+      (WalkStage, false),
+      (AdvanceGateStage, true)))
 
   /** Every dispatched stage, for the registry and permission suites. */
   val allStages: Vector[BehaviorStage] =
-    order.flatMap(_._2.map(_._1)) :+ EngagePipeline.CoolingSlideDuelStage
+    order.flatMap(_._2.map(_._1)) :+ CoolingSlideDuelStage
 }

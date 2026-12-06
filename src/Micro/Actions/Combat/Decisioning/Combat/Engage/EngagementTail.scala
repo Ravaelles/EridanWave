@@ -4,7 +4,7 @@ import Debugging.Probe
 import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.BehaviorContract
-import Micro.Actions.Combat.Decisioning.Combat.{Combat, EngagePipeline, UnitState}
+import Micro.Actions.Combat.Decisioning.Combat.{Combat, UnitState}
 import Micro.Actions.Combat.Decisioning.Combat.Shared.GuardBreak
 import Micro.Agency.Commander
 import ProxyBwapi.Orders
@@ -86,7 +86,7 @@ object EngagementTail extends BehaviorContract {
 
       true
     })
-    val tailClaimed = guardBroken || forceBroken || (SquadState.allows(unit, EngagePipeline.CoolingSlideDuelStage.name) && EngagePipeline.CoolingSlideDuelStage.shouldRun(unit, combat, advance).claimed)
+    val tailClaimed = guardBroken || forceBroken || (SquadState.allows(unit, CoolingSlideDuelStage.name) && CoolingSlideDuelStage.shouldRun(unit, combat, advance).claimed)
     if ( ! tailClaimed) {
       Probe.note("Duel", unit.id, s"terminal-declined advance=$advance tech=${combat.technique}")
       // Explicit hold in contact (owner order, unit-state dispatch):

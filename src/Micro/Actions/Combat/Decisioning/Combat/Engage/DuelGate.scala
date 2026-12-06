@@ -4,7 +4,7 @@ import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Combat.{Combat, EngageAdvance}
 import Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation
-import Micro.Actions.Combat.Decisioning.Combat.Shared.CombatDistances
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{CombatDistances, VolleyHold}
 import Micro.Actions.Combat.Decisioning.Kiting.{DuelScope, FacingAway, KiteEngine, KiteProfiles}
 import Micro.Targeting.TradeSense
 import Micro.Actions.Combat.Decisioning.Pack.PreyDrive
@@ -23,7 +23,16 @@ import Tactic.Squads.MarchOrders
 object DuelGate {
 
   /**
-   * Duel permission (owner order, one predicate for both halves of the old
+   * Brace latch (owner order, 1Drag_v_1Zeal): a stop reads as no
+   * closing, so an unlatched brace gate would flap march/hold every
+   * other frame - hold once, hold through the threat, release when it
+   * ends. Shared by the march brace and the fight forced attack:
+   * whoever owns the approach releases the other's hold, so no stale
+   * brace fires behind a forced attack.
+   */
+  private[Decisioning] val braceLatch = new Utilities.Latch
+
+  /**
    * Charge, shared through the Kite and Close stages): reach or a real
    * chase plus pack arrival, no outlier or drill stand-down, no screen
    * to hold - and nothing else. Answers only whether the duel may own
@@ -274,4 +283,25 @@ object DuelGate {
 
     ! finisher && KiteEngine.kitesOneTouch(scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, nearestMeleeTiles)
   }
+
+  /**
+   * Aiming volley (owner order, one vintage for the force, the march
+   * and the aiming hold): a warrior with a loaded designated volley,
+   * no one-touch veto and no contact the duel already owns holds its
+   * approach instead of marching through the firing solution.
+   */
+  def aimingVolley(unit: FriendlyUnitInfo, combat: Combat): Boolean =
+    unit.unitClass.isWarrior && ! combat.shouldRetreat &&
+      VolleyHold.shouldVolley(retreating = false, unit.cooldownLeft, combat.designatedInRange) &&
+      ! EngageAdvance.duelOwnsContact(combat.foeNearContact) &&
+      ! oneTouchVeto(unit, combat.target)
+
+  /**
+   * Melee-static cover (owner order): a melee hull with masonry
+   * hittable swings instead of repositioning - its only play against
+   * buildings is contact. Read once here, never per leg.
+   */
+  def meleeStatic(unit: FriendlyUnitInfo, combat: Combat): Boolean =
+    unit.unitClass.melee && ! combat.shouldRetreat && Maff.minBy(unit.matchups.targetsInRange)(
+      _.pixelDistanceEdge(unit)).exists(_.unitClass.isBuilding)
 }

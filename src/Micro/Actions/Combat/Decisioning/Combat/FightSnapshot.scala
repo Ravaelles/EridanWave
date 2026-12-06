@@ -8,6 +8,8 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold}
 import Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior
 import Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation
+import Micro.Actions.Combat.Decisioning.Combat.Technique.WalkStage
+import Micro.Actions.Combat.Decisioning.Combat.Engage.CloseDuelStage
 import Micro.Actions.Combat.Decisioning.Formation.FormationHold
 import Micro.Actions.Combat.Decisioning.Kiting.{DuelScope, KiteDecision, KiteEngine, KiteProfiles, KiteSituation, StandDown}
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques
@@ -85,7 +87,7 @@ object FightSnapshot {
       tilesBeyondRange = forcedVictim.map(v => unit.pixelsToGetInRange(v) * Maff.inv32).getOrElse(Double.PositiveInfinity),
       totalHealth = unit.totalHealth,
       contactDuel = EngageAdvance.duelOwnsContact(foeNearContact),
-      closeVetoed = ! Tactic.Squads.Decisions.SquadState.allows(unit, EngagePipeline.CloseDuelStage.name))
+      closeVetoed = ! Tactic.Squads.Decisions.SquadState.allows(unit, CloseDuelStage.name))
     // Margin-blocked volley (owner order, unit-state follow-up N4): a
     // loaded designated volley dies to the slowlot margin - the kite
     // below owns the frame instead of spending it. Change-only, so the
@@ -99,7 +101,7 @@ object FightSnapshot {
       // them: the dress and the retreat keep forming/withdrawing
       // frames, the mop-up roams the rest. One kernel, two readers -
       // the hint and the stage never disagree about who walks.
-      marchOwnsFeet = ! TechniquePipeline.WalkStage.mopUpOwnsUnclaimed(
+      marchOwnsFeet = ! WalkStage.mopUpOwnsUnclaimed(
         dressHeld = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Dress,
         retreatHeld = Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame),
         hasVisibleEnemies = With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior),

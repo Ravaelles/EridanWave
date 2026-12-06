@@ -124,6 +124,8 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
   /** Readers: take units, return data, write nothing (audit-verified). */
   private val exemptRead: Map[String, String] = Map(
     "Micro.Actions.Combat.Decisioning.Combat.Engage.DuelGate" -> "duel permission, safety, worth and veto reads; caller executes",
+    "Micro.Actions.Combat.Decisioning.Combat.Technique.TankVote" -> "tank verdict tick from frame-fresh inputs; caller sequences",
+    "Micro.Actions.Combat.Decisioning.Combat.Technique.RetreatVote" -> "retreat bus tick from frame-fresh inputs; caller sequences",
     "Micro.Actions.Combat.Decisioning.Combat.DodgeGate" -> "dodge gate seam over the DOdge kernel; callers execute",
     "Micro.Actions.Combat.Decisioning.Combat.Engage.AdvanceGate" -> "advance vote plus game reads; CombatEngagement sequences",
     "Micro.Actions.Combat.Decisioning.Combat.Engage.PursuitLatch" -> "pursuit latch plus pure vote; caller holds",
