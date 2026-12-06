@@ -28,6 +28,17 @@ object DuelDecision {
   def fallbackAllowed(umsDuel: Boolean, armyShare: Double): Boolean =
     ! umsDuel || armyShare < fightShareFloor
 
+  /**
+   * Fallback reasons that stay per-hull on UMS (owner order, 4+3Zeal):
+   * a mobbed or dying blade's mirror-duel verdict routes only itself -
+   * the army OR never opens on these, or one hull's one-frame vote walks
+   * six fighting hulls home (f316: six +Committed hulls withdrew on one
+   * 6hp hull's single-frame FallbackDying, its gun loaded 59f unfired)
+   * and donates the grind. Strings match FightRules.zealotDuel verbatim,
+   * the way the trace reads them.
+   */
+  val perHullFallbackReasons: Set[String] = Set("FallbackOutnumbered", "FallbackDying")
+
   /** Attackers on one hull that rout it (ladder): two blades on you is a donation. */
   val outnumberedLadder: Int = 1
 

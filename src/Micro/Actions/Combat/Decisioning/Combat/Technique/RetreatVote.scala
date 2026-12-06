@@ -32,6 +32,12 @@ object RetreatVote {
       // - a verdict that flickered fight for a frame or two, or a march
       // tick still arriving on the last frame's news, no longer flips the
       // technique out from under the retreat.
+      // Per-hull fallback stays per-hull (owner order, 4+3Zeal): a mobbed or
+      // dying blade's mirror-duel fallback never routes the army on a baseless
+      // map - the hull runs alone through the unit bus while the ball keeps
+      // fighting. Ladder keeps the old OR; army-level votes still route.
+      val duelFallbackSolo = With.umsMode &&
+        Micro.Actions.Protoss.Zealot.DuelDecision.perHullFallbackReasons.contains(unit.agent.fightReason)
       RetreatVerdict.update(
         unit.id,
         (RetreatVerdict.shouldHold(
@@ -69,6 +75,7 @@ object RetreatVote {
           // it stands instead of walking home through the enemy.
           ! NoRetreat.retreatForbidden(unit) &&
           ! RetreatVerdict.suppressUmsOpening(With.umsMode, With.frame),
-        With.frame)
+        With.frame,
+        toArmy = ! duelFallbackSolo)
   }
 }

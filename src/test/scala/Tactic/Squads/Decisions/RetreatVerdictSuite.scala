@@ -114,6 +114,18 @@ class RetreatVerdictSuite extends AnyFunSuite {
     assert(RetreatVerdict.heldArmy(frame = 101))
   }
 
+  test("a per-hull UMS fallback never routes the army") {
+    // Owner order (4+3Zeal): one hull's one-frame mirror-duel fallback
+    // walked six fighting hulls home - toArmy=false keeps the unit bus
+    // (the hull still runs alone) while the army bus stays on fight.
+    RetreatVerdict.reset()
+    RetreatVerdict.update(id = 7, rawHold = true, frame = 100, toArmy = false)
+    RetreatVerdict.update(id = 8, rawHold = false, frame = 100)
+    RetreatVerdict.update(id = 8, rawHold = false, frame = 101)
+    assert( ! RetreatVerdict.heldArmy(frame = 101))
+    assert(RetreatVerdict.held(id = 7, frame = 101))
+  }
+
   test("a unanimous fight releases the army past the hold") {
     RetreatVerdict.reset()
     RetreatVerdict.update(id = 7, rawHold = true, frame = 100)

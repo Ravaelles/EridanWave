@@ -39,6 +39,12 @@ object MarchTerminus {
     // retreat against slowlots alone - same kernel the sim vote reads,
     // so the bus never opens what the duel already owns.
     val pressSlowlot = Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat.dragoonPressesSlowlot(unit)
+    // Per-hull fallback stays per-hull (owner order, 4+3Zeal): a mobbed or
+    // dying blade's mirror-duel fallback never routes the army on a baseless
+    // map - the hull runs alone through the unit bus while the ball keeps
+    // fighting. Ladder keeps the old OR; army-level votes still route.
+    val duelFallbackSolo = With.umsMode &&
+      Micro.Actions.Protoss.Zealot.DuelDecision.perHullFallbackReasons.contains(unit.agent.fightReason)
     RetreatVerdict.update(
       unit.id,
       (RetreatVerdict.shouldHold(
@@ -81,7 +87,8 @@ object MarchTerminus {
         // it stands instead of walking home through the enemy.
         ! Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat.retreatForbidden(unit) &&
         ! RetreatVerdict.suppressUmsOpening(With.umsMode, With.frame),
-      With.frame)
+      With.frame,
+      toArmy = ! duelFallbackSolo)
     // An overwhelming line marches instead of going home: the same
     // release that frees the technique owns the march, or the two
     // phases split the frame between home and the duel.

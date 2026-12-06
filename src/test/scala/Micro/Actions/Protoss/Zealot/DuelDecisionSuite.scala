@@ -59,4 +59,11 @@ class DuelDecisionSuite extends AnyFunSuite {
     assert(DuelDecision.dyingBelowHp(umsMode = false) == 14)
     assert(DuelDecision.dyingBelowHp(umsMode = true) == 7)
   }
+
+  test("UMS fallbacks stay per-hull: the army OR never opens on them") {
+    // Owner order (4+3Zeal): one hull's one-frame FallbackDying walked
+    // six fighting hulls home - the set below is exactly the verdicts
+    // the army bus ignores on baseless maps.
+    assert(DuelDecision.perHullFallbackReasons == Set("FallbackOutnumbered", "FallbackDying"))
+  }
 }

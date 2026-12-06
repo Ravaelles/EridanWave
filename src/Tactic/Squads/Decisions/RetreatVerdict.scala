@@ -127,9 +127,11 @@ object RetreatVerdict extends PerGame with BehaviorContract {
    * Verdict tick (one call per reader per tick): records the raw verdict
    * for the unit. Both phases call this on their own schedule; the last
    * writer wins the raw side, the hold below absorbs the skew. The tick
-   * also folds into the army-wide OR, closed one frame behind.
+   * also folds into the army-wide OR, closed one frame behind - unless
+   * toArmy is false (owner order, 4+3Zeal): a per-hull UMS fallback routes
+   * only its own hull through the unit bus, never the army.
    */
-  def update(id: Int, rawHold: Boolean, frame: Int): Unit = {
+  def update(id: Int, rawHold: Boolean, frame: Int, toArmy: Boolean = true): Unit = {
     if (frame != armyFrame) {
       if (armyFrame != Int.MinValue && armyRaw != closedRaw) {
         if ( ! armyRaw) armyEdgeFrame = armyFrame
@@ -138,7 +140,7 @@ object RetreatVerdict extends PerGame with BehaviorContract {
       armyFrame = frame
       armyRaw = false
     }
-    armyRaw ||= rawHold
+    armyRaw ||= rawHold && toArmy
     if (lastRaw.get(id).contains(rawHold)) return
 
     lastRaw(id) = rawHold
