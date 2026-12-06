@@ -7,7 +7,7 @@ import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold}
 import Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior
-import Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation
+import Micro.Actions.Combat.Decisioning.Combat.Dress.{ApproachEnemyFormation, DressSnapshot}
 import Micro.Actions.Combat.Decisioning.Combat.Technique.WalkStage
 import Micro.Actions.Combat.Decisioning.Combat.Engage.CloseDuelStage
 import Micro.Actions.Combat.Decisioning.Formation.FormationHold
@@ -154,7 +154,7 @@ object FightSnapshot {
     * Mirrors HuntStage.execute (dressed-line veto, then the same latch):
     * prediction and dispatch claim the same frames. */
   private def readSearch(unit: FriendlyUnitInfo, combat: Combat, target: Option[UnitInfo], motionHeld: Tactic.Squads.Decisions.MotionVerdict.Mode): Boolean =
-    ! ApproachEnemyFormation.eligible(unit, combat) &&
+    ! DressSnapshot.eligible(unit, combat) &&
     HuntBehavior.shouldHunt(
       umsMode = With.umsMode,
       hasVisibleEnemies = With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior),

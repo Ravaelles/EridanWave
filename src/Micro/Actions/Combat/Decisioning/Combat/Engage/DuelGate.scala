@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning.Combat.Engage
 import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Combat.{Combat, EngageAdvance}
-import Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation
+import Micro.Actions.Combat.Decisioning.Combat.Dress.{ApproachEnemyFormation, DressSnapshot}
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{CombatDistances, VolleyHold}
 import Micro.Actions.Combat.Decisioning.Kiting.{DuelScope, FacingAway, KiteEngine, KiteProfiles}
 import Micro.Targeting.TradeSense
@@ -61,7 +61,7 @@ object DuelGate {
       val noVolley = ! unit.matchups.wantsToVolley.contains(true) && KiteEngine.duelInReach(
         hasContact = unit.matchups.threatsInRange.nonEmpty,
         hasHittable = unit.matchups.targetsInRange.nonEmpty,
-        seenNear = ApproachEnemyFormation.seenNearFoe(unit))
+        seenNear = DressSnapshot.seenNearFoe(unit))
       val loneBlade = KiteEngine.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)
       // Blades never charge on sight alone (owner order, 4+3Zeal): the
       // whole outer gate bows to the pack arrival - own duel, pack

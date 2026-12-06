@@ -2,6 +2,7 @@ package Micro.Actions.Combat.Decisioning.Combat.Technique
 
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Actions.Combat.Decisioning.Combat.{Combat}
+import Micro.Actions.Combat.Decisioning.Combat.Dress.DressSnapshot
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
 import Micro.Actions.Combat.Decisioning.Combat.Dress.{AbuseBehavior, ApproachEnemyFormation}
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{AttackIfReadyBehavior, VolleyHold}
@@ -34,7 +35,7 @@ private[Decisioning] object AbuseStage extends BehaviorStage("Abuse", DispatchBa
       // fast closers and the won trade dies loading. Cooling hulls
       // keep the poke (the kite owns cooling feet); loaded hittable
       // guns plant through the shared volley verdict below.
-      val plants = combat.target.exists(t => ApproachEnemyFormation.winsStanding(unit, t)) &&
+      val plants = combat.target.exists(t => DressSnapshot.winsStanding(unit, t)) &&
         VolleyHold.shouldVolley(
           retreating = combat.shouldRetreat,
           cooldownLeft = unit.cooldownLeft,

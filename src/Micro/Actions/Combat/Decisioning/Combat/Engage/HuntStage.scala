@@ -2,6 +2,7 @@ package Micro.Actions.Combat.Decisioning.Combat.Engage
 
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Actions.Combat.Decisioning.Combat.{Combat}
+import Micro.Actions.Combat.Decisioning.Combat.Dress.DressSnapshot
 import Micro.Actions.Combat.Decisioning.Combat.Dress.{ApproachEnemyFormation}
 import Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior
 import Micro.Actions.UnitControl
@@ -32,6 +33,6 @@ private[Decisioning] object HuntStage extends BehaviorStage("Hunt", DispatchBand
     // contacts belong to the duel and the hunt below untouched.
     // The roam latch rides through distant sighting blips (one holder
     // with the Walk roam below), local contact releases it.
-    if (ApproachEnemyFormation.eligible(unit, combat)) UnitControl.Declined
+    if (DressSnapshot.eligible(unit, combat)) UnitControl.Declined
     else UnitControl.claimedIf(HuntBehavior.run(unit, HuntBehavior.roamHeld(unit)))
 }

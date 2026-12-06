@@ -4,7 +4,7 @@ import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Actions.Combat.Decisioning.Combat.{Combat, EngageAdvance}
-import Micro.Actions.Combat.Decisioning.Combat.Dress.{ApproachEnemyFormation}
+import Micro.Actions.Combat.Decisioning.Combat.Dress.{ApproachEnemyFormation, DressSnapshot}
 import Micro.Actions.UnitControl
 import Micro.Actions.Combat.Decisioning.Kiting.{FacingAway}
 import Micro.Agency.Commander
@@ -138,7 +138,7 @@ private[Decisioning] object AdvanceGateStage extends BehaviorStage("AdvanceGate"
           isWarrior = unit.unitClass.isWarrior,
           hasTarget = unit.agent.toAttack.isDefined,
           hasVisibleEnemy = true,
-          dressEligible = ApproachEnemyFormation.eligible(unit, combat),
+          dressEligible = DressSnapshot.eligible(unit, combat),
           retreating = combat.shouldRetreat) ||
           (mateless && ! combat.shouldRetreat) =>
           unit.agent.act("ChaseVisible")

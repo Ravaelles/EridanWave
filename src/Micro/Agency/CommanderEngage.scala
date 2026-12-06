@@ -46,7 +46,7 @@ object CommanderEngage extends BehaviorContract {
     // wolves, far anchors) never drill.
     if ( ! unit.inRangeToAttack(target) &&
       Tactic.Squads.MarchOrders.assemblyHolding(unit) &&
-      Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation.aheadOfPack(unit)) {
+      Micro.Actions.Combat.Decisioning.Combat.Dress.DressSnapshot.aheadOfPack(unit)) {
       ErrorLedger.note(
         "drillLeashAttack.at." + unit.unitClass.toString,
         ErrorLedger.Priority.Low,

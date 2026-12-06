@@ -126,6 +126,8 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
     "Micro.Actions.Combat.Decisioning.Combat.Engage.DuelGate" -> "duel permission, safety, worth and veto reads; caller executes",
     "Micro.Actions.Combat.Decisioning.Combat.Technique.TankVote" -> "tank verdict tick from frame-fresh inputs; caller sequences",
     "Micro.Actions.Combat.Decisioning.Combat.Technique.RetreatVote" -> "retreat bus tick from frame-fresh inputs; caller sequences",
+    "Tactic.Squads.MarchTerminus" -> "terminus selection plus verdict ticks; MarchOrders walks",
+    "Micro.Actions.Combat.Decisioning.Combat.Dress.DressSnapshot" -> "dress reads, verdicts and gates; legs walk the vintage",
     "Micro.Actions.Combat.Decisioning.Combat.DodgeGate" -> "dodge gate seam over the DOdge kernel; callers execute",
     "Micro.Actions.Combat.Decisioning.Combat.Engage.AdvanceGate" -> "advance vote plus game reads; CombatEngagement sequences",
     "Micro.Actions.Combat.Decisioning.Combat.Engage.PursuitLatch" -> "pursuit latch plus pure vote; caller holds",

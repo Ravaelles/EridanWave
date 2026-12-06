@@ -1,0 +1,192 @@
+package Tactic.Squads
+
+import Lifecycle.With
+import Macro.Facts.MacroFacts
+import Mathematics.Maff
+import Mathematics.Points.Pixel
+import Micro.Actions.Combat.Decisioning.Combat.EngageAdvance
+import Micro.Actions.Combat.Spells.Protoss.PsionicStorm
+import ProxyBwapi.Races.{Protoss}
+import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Tactic.Squads.Decisions.{CatchUpMarch, ClusterPosture, MarchDress, SquadState, MarchFacts, MarchGates, MarchLabel, MarchUnit, MotionVerdict, RetreatExtraPenalties, RetreatVerdict, SuicideMission}
+import Utilities.?
+
+/**
+ * Terminus selection (owner order): ticks the retreat and motion
+ * buses from frame-fresh inputs, then picks where the hull walks -
+ * gate table, retreat home, or the legs below. MarchOrders owns the
+ * walk; this owns the choice (DIP).
+ */
+object MarchTerminus {
+
+  private[Squads] def select(squad: Squad, unit: FriendlyUnitInfo, meanDistToGoalTiles: Double, defaultReturn: Option[Pixel], facts: MarchFacts): (Pixel, MarchLabel) = {
+    val suicide = SuicideMission.assign(unit)
+    // The verdict postdates the read (it needs the armed scan below),
+    // so the gate reads it through a copy: the duel and retreat facts
+    // ride the same unit, never two vintages.
+    val marchUnit = MarchUnit.read(squad, unit, facts, verdictRetreat = false)
+    // First verdict reader (step 2): the march ticks the shared bus with
+    // the unified raw inputs and obeys the held verdict instead of
+    // re-deriving retreat. Same vintage as before (shouldFight arrives
+    // from the unit phase); only the inputs unify - a committed hull or
+    // a storm-holding Templar no longer marches home under a technique
+    // that walks or duels beside it.
+    // Weak far expedition (owner order): a thin force deep out counts
+    // three quarters of its skim, so it walks home instead of trading.
+    // Same penalized score on all three arms, or the trio drifts apart.
+    val expeditionScore = RetreatExtraPenalties.expeditionScore(facts.armyUnitsScore)
+    // Slowlot press (owner order, DragZeal): dragoons never hold a
+    // retreat against slowlots alone - same kernel the sim vote reads,
+    // so the bus never opens what the duel already owns.
+    val pressSlowlot = Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat.dragoonPressesSlowlot(unit)
+    RetreatVerdict.update(
+      unit.id,
+      (RetreatVerdict.shouldHold(
+        unit.unitClass.isWarrior,
+        Protoss.Reaver(unit),
+        unit.squadIntent.canFlee,
+        Protoss.HighTemplar(unit) && PsionicStorm.canCast(unit),
+        unit.agent.shouldFight,
+        unit.totalHealth,
+        expeditionScore,
+        marchUnit.nearestArmedTiles,
+        facts.proxyRush,
+        MacroFacts.enemyHardCounterKnown,
+        Maff.minBy(With.units.enemy.view.filter(e => e.alive && e.unitClass.isWarrior))(_.pixelDistanceCenter(unit.pixel))
+          .map(e => unit.pixelDistanceCenter(e.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity),
+        pressSlowlot) ||
+        // PvZ handful retreats to the natural choke: below ten hulls and
+        // two hundred skim the line falls back and receives the wave
+        // there instead of trading in the open. Same gate on both arms.
+        // A weak handful holds home outright, enemy sighted or not:
+        // marching blind out of the base donates the wave before it
+        // arrives, and no consensus outranks the empty roster - only
+        // recovery releases it. Ladder homes only: UMS duels are always
+        // joined, never judged.
+        ! With.umsMode && (Tactic.Squads.Decisions.NaturalChokeRetreat.shouldRetreat(
+          With.enemies.exists(_.isZerg),
+          With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
+          facts.armyUnitsScore,
+          marchUnit.nearestArmedTiles) ||
+          Tactic.Squads.Decisions.NaturalChokeRetreat.shouldHoldHome(
+            With.enemies.exists(_.isZerg),
+            With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
+            facts.armyUnitsScore))) &&
+        // PvP proxy defense owns both verdict arms: with few hulls home
+        // and an enemy ground army already inside, neither phase walks
+        // the line home - the march and the technique read the same gate.
+        ! Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat.proxyDefense() &&
+        // Forbidden retreat owns them too: an enemy on or past our
+        // natural choke with our hull inside dueling range fights where
+        // it stands instead of walking home through the enemy.
+        ! Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat.retreatForbidden(unit) &&
+        ! RetreatVerdict.suppressUmsOpening(With.umsMode, With.frame),
+      With.frame)
+    // An overwhelming line marches instead of going home: the same
+    // release that frees the technique owns the march, or the two
+    // phases split the frame between home and the duel.
+    val verdictRetreat = RetreatVerdict.heldArmy(With.frame) &&
+      ! ClusterPosture.overrulesRetreat(squad.battlePosture, facts.armyUnitsScore) &&
+      // Slowlot press (owner order, DragZeal): a pressing dragoon never
+      // sees the army retreat - the squad may walk home without it.
+      ! pressSlowlot
+    // Stage 2 motion verdict: tick the desired owner from the fresh duel
+    // and dressing scans. The gates read the latched side instead of
+    // re-deriving their own; the legs always march, the technique duels
+    // through its own orders. Upgrades preempt sharp (contact answers
+    // the same frame the march sees it), downgrades wait out the
+    // release, so a one-frame target flicker never marches the duel
+    // out of the map.
+    // Catch-up (nadrzędna): a reinforcement trailing the alpha joins at
+    // full speed - a far assigned target is a march, not a duel, so the
+    // verdict reads Advance and both phases march instead of dancing.
+    // Nearby teeth still own the frame (hittable in reach, fire incoming,
+    // statics owning their reach); retreat outranks everything. Same
+    // predicate the gate reads, ticked once here: the latches are
+    // idempotent within the frame, so gate and verdict agree.
+    val catchUpFullSpeed = marchUnit.shouldFight && ! marchUnit.isHighTemplar && ! verdictRetreat && ! marchUnit.hasContact &&
+      marchUnit.nearestStaticTiles.forall(_ > MarchDress.staticDressTiles) &&
+      CatchUpMarch.catchUp(marchUnit.unitId, marchUnit.behindAlphaTiles)
+    // Drill pins the verdict (owner order, extraordinary formation):
+    // while the squad drills every warrior dresses - even sight-only or
+    // momentarily blind. Per-unit visibility flickers at sight range and
+    // would otherwise flap Dress/Duel every few frames, wedging the
+    // latch on Duel and marching the duel out of the map. Contact hulls
+    // rally home through the outlier leg below; the verdict still holds
+    // the line. Eyes keep their jobs.
+    val drilling = unit.unitClass.isWarrior && ! unit.flying && ! Protoss.DarkTemplar(unit) &&
+      unit.squad.exists(s => SquadState.update(s, With.frame) == SquadState.FormationPending)
+    // Contact release (owner order, 4+3Zeal): a dressed line that meets
+    // the enemy stops dressing - the duel owns contact frames (its own
+    // reach plus the contact band, same vintage the technique reads)
+    // instead of posing through them while the march walks the line
+    // home and back.
+    val foeNearContact = unit.matchups.enemies.exists(e =>
+      e.alive && e.visible && e.unitClass.isWarrior && unit.canAttack(e, EngageAdvance.contactDuelTiles))
+    val wanted = MotionVerdict.desired(verdictRetreat, marchUnit.hasDuel && ! catchUpFullSpeed, MarchOrders.farWaitHolding(unit) || MarchOrders.assemblyHolding(unit) || drilling, foeNearContact)
+    MotionVerdict.update(unit.id, wanted, With.frame)
+    val verdictDuel = MotionVerdict.held(unit.id, With.frame) == MotionVerdict.Duel
+    val latched = marchUnit.copy(verdictRetreat = verdictRetreat, verdictDuel = verdictDuel)
+    val (terminus, marchLabel) = MarchGates.select(facts, latched) match {
+      // A lone hull kites better from a set line than from a march: at
+      // five tiles outside gun reach it dresses and waits instead of
+      // walking into the enemy corner, where there is nowhere left to
+      // kite to. Same gate as the dressed far-wait, same creep.
+      case Some(MarchLabel.LoneMarch) if MarchOrders.farWaitHolding(unit) => (MarchLegs.farCreepPixel(unit), MarchLabel.WaitingForPack)
+      case Some(label) => (squad.vicinity, label)
+      case None if verdictRetreat =>
+        // Retreat outranks every formation rule below: the verdict already
+        // sent this hull home, so no gate and no leg gets asked - the line
+        // to the Guard slot is the whole order for this frame. A forbidden
+        // retreat (strong and clear, or proxy answered, unless dying)
+        // falls through to the legs instead, so the line marches instead
+        // of milling home.
+        (MarchOrders.getReturn(unit, squad, defaultReturn), MarchLabel.Retreating(RetreatVerdict.tokenOrThrow(With.frame)))
+      case None =>
+        val finalTravel = getTravel(unit, squad, defaultReturn)
+        MarchLegs.marchLegs(squad, unit, facts, meanDistToGoalTiles, finalTravel, suicide, verdictRetreat)
+    }
+    // Stage 2 motion audit: the desired owner, the latched verdict the
+    // technique obeys, and what the march actually ordered. The change-only
+    // probe keeps quiet maps quiet; want-vs-held disagreements inside the
+    // release are the flicker the bus absorbs. Duels own no march label:
+    // the legs always march, the technique duels through its own orders -
+    // so have=Duel never appears and want=Duel against have=Advance is
+    // the healthy split, not a flap.
+    val actual = marchLabel match {
+      case _: MarchLabel.Retreating => MotionVerdict.Withdraw
+      case MarchLabel.WaitingForPack => MotionVerdict.Dress
+      case _                        => MotionVerdict.Advance
+    }
+    // L1 rivalry tripwire: the march retreats a held duel - the line walks
+    // the fight out of the map. (Was compared against the mapped motion
+    // verdict, which can never equal a march label - the tripwire never
+    // fired. It reads the march label now, as intended.)
+    if (MarchLabel.isRetreating(marchLabel) && MotionVerdict.held(unit.id, With.frame) == MotionVerdict.Duel) {
+      Debugging.MotionMismatch.bumpMarch(unit.id, unit.unitClass.toString, With.frame)
+    }
+
+    Debugging.Probe.note("Motion", unit.id, s"want=${wanted.label} have=${actual.label} held=${MotionVerdict.held(unit.id, With.frame).label}")
+    (terminus, marchLabel)
+  }
+
+  /**
+   * Posture marching (one predicate for the send and the travel legs):
+   * an attacking cluster walks at the goal and a regrouping one dresses
+   * out to it - both move without consensus, and the legs stay inert
+   * without it, so the column walks instead of dancing. Squads without
+   * a posture keep the consensus gate untouched.
+   */
+  private[Squads] def postureMarches(squad: Squad): Boolean =
+    squad.battlePosture.exists(p => ClusterPosture.advances(p) || p == ClusterPosture.Regroup)
+
+  def getTravel(unit: FriendlyUnitInfo, squad: Squad, defaultReturn: Option[Pixel] = None): Pixel =
+    ?(squad.hasGround, None, Some(squad.vicinity))
+      .orElse(
+        squad
+          .formations
+          .headOption
+          .find(_.placements.contains(unit))
+          .map(_.placements(unit)))
+      .getOrElse(?(squad.fightConsensus || postureMarches(squad), squad.vicinity, MarchOrders.getReturn(unit, squad, defaultReturn)))
+}
