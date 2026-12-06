@@ -9,7 +9,7 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.Time.Forever
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold, AttackIfReadyBehavior}
 import Micro.Actions.Combat.Decisioning.Combat.Combat
-import Micro.Actions.Combat.Decisioning.Combat.EngagePipeline
+import Micro.Actions.Combat.Decisioning.Combat.Engage.DuelGate
 
 /**
  * Scavenge behavior (was the Scavenge branch of CombatEngagement.engage):
@@ -40,7 +40,7 @@ object ScavengeBehavior extends Micro.Actions.BehaviorContract {
       // Same rule as the dance, the charge and the terminal - one
       // verdict, shared. One-touch hulls never plant with the rest.
       if (VolleyHold.shouldVolley(retreating = false, unit.cooldownLeft, unit.matchups.targetsInRange.nonEmpty) &&
-        ! EngagePipeline.oneTouchVeto(unit, combat.target)) {
+        ! DuelGate.oneTouchVeto(unit, combat.target)) {
         unit.agent.act("Snipe")
         Micro.Agency.Commander.hold(unit)
 

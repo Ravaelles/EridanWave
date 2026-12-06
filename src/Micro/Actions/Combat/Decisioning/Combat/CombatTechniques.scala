@@ -9,7 +9,6 @@ import Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.TankHug
 import Micro.Actions.Combat.Decisioning.Skirmish.{ReengageLatch, StormStand}
 import Tactic.Squads.Decisions.ClusterPosture
-import Micro.Actions.Combat.Maneuvering.DOdge
 import Micro.Actions.Combat.Spells.Protoss.PsionicStorm
 import Micro.Coordination.Pushing.TrafficPriorities
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
@@ -81,9 +80,7 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
     val hardCounterKnown = MacroFacts.enemyHardCounterKnown
     // Single tank verdict (one decider for the guns): the nearest tank
     // of either mode, its reach and dead zone, and the odds on both
-    // Single tank verdict (one decider for the guns): the nearest tank
-    // of any mode, its reach and dead zone, and the odds evaluated
-    // right at the guns - our nearby pack against the tank plus its
+    // sides evaluated right at the guns - our nearby pack against the
     // escorts. Dead-zone hulls shoot for free and cooling hugs walk the
     // tank down; inside reach plus standoff the latched odds decide -
     // commit at two-to-one, leave below three-to-two. Past the band
@@ -199,63 +196,35 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
       // sees the army retreat - same kernel the march arm reads, so
       // both arms release the hull together.
       ! NoRetreat.dragoonPressesSlowlot(unit)
-    combat.technique =
-            if ( ! unit.canMove)                                    Fight
-      // Latched retreat: once falling back, hold Flee until clear of the
-      // deepest threat with margin and the army verdict says fight (or the
-      // duel is confident enough to turn inside contact). The latch derives
-      // from the verdict, never votes beside it: a local skirmish win must
-      // not turn a hull back into a withdrawing army. Units that may
-      // not flee keep the old ladder untouched below. Committed hunts
-      // never latch: the order already bypassed the vote, so holding
-      // the retreat would walk a duel it was sent to fight.
-      else  if (latchRetreat)                                          Flee
-      // Held verdict owns the duel above the fresh skirmish vote: the bus
-      // carries the last 24 frames both phases already agreed on, so a
-      // verdict that just flipped fight under a march still walking home
-      // holds Flee instead of charging back through the retreat. Fresh
-      // fight with no retreat behind it falls through untouched.
-      else  if (verdictRetreat)                                      Flee
-      // Single tank verdict (one decider for the guns): LEAVE walks out
-      // through Fallback - unconditional inside the footprint unless a
-      // dead-zone free kill or a cooling hug says fight, committed past
-      // it only with a stronger local and global army. FIGHT falls
-      // through to the normal duel below, which closes and duels
-      // instead of parking. A transition cannot do this: Fight never
-      // transitions into Fallback, so the ladder assigns it directly.
-      else  if ( ! standGroundNow &&
-        Tactic.Squads.Decisions.TankVerdict.held(unit.id).contains(Tactic.Squads.Decisions.TankVerdict.Leave)) Fallback
-      else  if (unit.agent.shouldFight && combat.target.isDefined)   Fight
-      else  if (safePassage && combat.target.exists(unit.inRangeToAttack)) Fight
-      else  if (safePassage)                                        Walk
-      // Templar storm stand: a loaded hull walks into cast range instead
-      // of retreating out of it - the cast itself already fired first in
-      // the chain, so holding here only keeps it in reach for the next
-      // volley. Gated on siege, not race: walking Zerg or unsieged
-      // Terran down is allowed danger, walking into siege shells is not
-      // (the cast itself still vetoes tank-covered boxes).
-      else  if (StormStand.shouldHold(
-        Protoss.HighTemplar(unit),
-        With.enemies.exists(_.isZerg),
-        PsionicStorm.canCast(unit),
-        Maff.minBy(unit.matchups.enemies.view.filter(_.alive))(_.pixelDistanceEdge(unit))
-          .map(unit.pixelDistanceEdge(_) * Maff.inv32)
-          .getOrElse(Double.PositiveInfinity),
-        unit.squad.exists(_.fightConsensus),
-        With.units.enemy.exists(e =>
-          e.alive && e.likelyStillThere && Terran.SiegeTankSieged(e)))) Fight
-      else  if ( ! unit.squadIntent.canFlee)                             Walk
-      // Standing ground never retreats: the verdict above already
-      // voted fight, but with no target picked yet the ladder below
-      // would fall through to Flee - hold the line instead and let
-      // the engage pick the duel up.
-      else  if (standGroundNow)                                       Fight
-      // No permission, no retreat: the cluster doctrine above forbids
-      // this withdrawal (strong on a clear field, proxy answered not
-      // fled), so the frame belongs to the march, not to safety.
-      // Dying hulls and known hard counters keep the old Flee.
-      else  if (retreatPermitted)                                     Flee
-      else                                                            Walk
+    // Templar storm stand: a loaded hull walks into cast range instead
+    // of retreating out of it - the cast itself already fired first in
+    // the chain, so holding here only keeps it in reach for the next
+    // volley. Gated on siege, not race: walking Zerg or unsieged
+    // Terran down is allowed danger, walking into siege shells is not
+    // (the cast itself still vetoes tank-covered boxes).
+    val stormHold = StormStand.shouldHold(
+      Protoss.HighTemplar(unit),
+      With.enemies.exists(_.isZerg),
+      PsionicStorm.canCast(unit),
+      Maff.minBy(unit.matchups.enemies.view.filter(_.alive))(_.pixelDistanceEdge(unit))
+        .map(unit.pixelDistanceEdge(_) * Maff.inv32)
+        .getOrElse(Double.PositiveInfinity),
+      unit.squad.exists(_.fightConsensus),
+      With.units.enemy.exists(e =>
+        e.alive && e.likelyStillThere && Terran.SiegeTankSieged(e)))
+    combat.technique = Kernels.TechniqueLadder.decide(
+      canMove = unit.canMove,
+      latchRetreat = latchRetreat,
+      verdictRetreat = verdictRetreat,
+      standGroundNow = standGroundNow,
+      tankLeave = Tactic.Squads.Decisions.TankVerdict.held(unit.id).contains(Tactic.Squads.Decisions.TankVerdict.Leave),
+      shouldFight = unit.agent.shouldFight,
+      hasTarget = combat.target.isDefined,
+      safePassage = safePassage,
+      targetInRange = combat.target.exists(unit.inRangeToAttack),
+      stormHold = stormHold,
+      canFlee = unit.squadIntent.canFlee,
+      retreatPermitted = retreatPermitted)
     // Split tripwire (observability only, never doctrine): a Flee the
     // held verdict would not order belongs to the latch or to the bare
     // permission - the kernel names exactly that leg, or nothing, so the
@@ -274,13 +243,10 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
   /**
    * Dodge discipline: close to our own main a nearly-ready gun holds
    * instead of shuffling - same gate as the execution below, so the
-   * label and the move can never disagree.
+   * label and the move can never disagree. One home (DodgeGate), never
+   * two copies of the same read.
    */
-  private def shouldDodge: Boolean =
-    Micro.Actions.Combat.Maneuvering.DOdge.shouldDodge(
-      distMainTiles   = Information.Geography.BaseLocations.main.map(base => unit.pixelDistanceCenter(base.heart.center) * Maff.inv32).getOrElse(Double.PositiveInfinity),
-      homeRadiusTiles = Information.Geography.Distances.naturalChokeToMainBase(),
-      cooldownLeft    = unit.cooldownLeft)
+  private def shouldDodge: Boolean = DodgeGate.shouldDodge(unit)
 
   /**
    * Standing-ground lock (one read per frame, set above): while any

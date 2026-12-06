@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning.Combat.Engage
 import Debugging.FormationAudit
 import Debugging.Probe
 import Lifecycle.With
-import Micro.Actions.Combat.Decisioning.Combat.{Combat, EngagePipeline}
+import Micro.Actions.Combat.Decisioning.Combat.Combat
 import Micro.Actions.Combat.Decisioning.Formation.{FormationHold, OverwhelminglyStronger}
 import Micro.Actions.Combat.Decisioning.Kiting.KiteProfiles
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -92,7 +92,7 @@ object BreakFormation {
    * screen walk in instead of trickling out to meet it.
    */
   private def breakForPrey(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
-    if ( ! EngagePipeline.preyDrive(unit)) return false
+    if ( ! DuelGate.preyDrive(unit)) return false
 
     val targets = unit.matchups.targets
     val workersOnly = targets.nonEmpty && targets.forall(_.unitClass.isWorker)

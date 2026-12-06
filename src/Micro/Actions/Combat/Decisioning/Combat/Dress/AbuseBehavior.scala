@@ -6,7 +6,7 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.UnitFilters.IsWarrior
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold, AttackIfReadyBehavior}
 import Micro.Actions.Combat.Decisioning.Combat.Combat
-import Micro.Actions.Combat.Decisioning.Combat.EngagePipeline
+import Micro.Actions.Combat.Decisioning.Combat.Engage.DuelGate
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.AbuseSpacing
 
 /**
@@ -38,7 +38,7 @@ object AbuseBehavior extends Micro.Actions.BehaviorContract {
       cooldownLeft = unit.cooldownLeft,
       designatedInRange = unit.matchups.targetsInRange.nonEmpty &&
         combat.target.exists(t => VolleyHold.geometricallyInRange(unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t))),
-      oneTouchVeto = EngagePipeline.oneTouchVeto(unit, combat.target),
+      oneTouchVeto = DuelGate.oneTouchVeto(unit, combat.target),
       marginHold = combat.marginHold,
       crowdedHold = combat.crowdedHold)) {
       if (AttackIfReadyBehavior.run(unit, combat)) return true

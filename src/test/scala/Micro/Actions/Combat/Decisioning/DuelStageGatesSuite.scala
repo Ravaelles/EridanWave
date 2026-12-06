@@ -3,6 +3,7 @@ package Micro.Actions.Combat.Decisioning
 import bwapi.UnitType
 import org.scalatest.funsuite.AnyFunSuite
 import testkit.TestKit
+import Micro.Actions.Combat.Decisioning.Combat.Engage.DuelGate
 import Micro.Actions.Combat.Decisioning.Combat.EngagePipeline
 
 class DuelStageGatesSuite extends AnyFunSuite {
@@ -52,12 +53,24 @@ class DuelStageGatesSuite extends AnyFunSuite {
     // yield and no safety veto stands, the gate never vetoes what the
     // verdict orders. Safety stays absolute: a vetoed hull never
     // claims, verdict or not.
-    assert(EngagePipeline.KiteDuelStage.claimsOnVerdict(permissionOpen = true, verdictWantsKite = false, safetyClear = true))
-    assert(EngagePipeline.KiteDuelStage.claimsOnVerdict(permissionOpen = true, verdictWantsKite = false, safetyClear = false))
-    assert(EngagePipeline.KiteDuelStage.claimsOnVerdict(permissionOpen = false, verdictWantsKite = true, safetyClear = true))
-    assert( ! EngagePipeline.KiteDuelStage.claimsOnVerdict(permissionOpen = false, verdictWantsKite = true, safetyClear = false))
-    assert( ! EngagePipeline.KiteDuelStage.claimsOnVerdict(permissionOpen = false, verdictWantsKite = false, safetyClear = true))
-    assert( ! EngagePipeline.KiteDuelStage.claimsOnVerdict(permissionOpen = false, verdictWantsKite = false, safetyClear = false))
+    assert(DuelGate.claimsOnVerdict(permissionOpen = true, verdictWantsKite = false, safetyClear = true))
+    assert(DuelGate.claimsOnVerdict(permissionOpen = true, verdictWantsKite = false, safetyClear = false))
+    assert(DuelGate.claimsOnVerdict(permissionOpen = false, verdictWantsKite = true, safetyClear = true))
+    assert( ! DuelGate.claimsOnVerdict(permissionOpen = false, verdictWantsKite = true, safetyClear = false))
+    assert( ! DuelGate.claimsOnVerdict(permissionOpen = false, verdictWantsKite = false, safetyClear = true))
+    assert( ! DuelGate.claimsOnVerdict(permissionOpen = false, verdictWantsKite = false, safetyClear = false))
+  }
+
+  test("safety reads arrival without vetoes, any veto stands the duel down") {
+    // Owner order: pack arrival, outlier rally, forced drill and the
+    // dragoon screen share one predicate - the permission and the
+    // verdict fallback read the same vintage instead of disagreeing.
+    val open = DuelGate.safetyClear(bladeArrival = true, outlier = false, forced = false, screened = false)
+    assert(open == ((true, "arrival=true outlier=false forced=false screened=false")))
+    assert( ! DuelGate.safetyClear(bladeArrival = false, outlier = false, forced = false, screened = false)._1)
+    assert( ! DuelGate.safetyClear(bladeArrival = true, outlier = true, forced = false, screened = false)._1)
+    assert( ! DuelGate.safetyClear(bladeArrival = true, outlier = false, forced = true, screened = false)._1)
+    assert( ! DuelGate.safetyClear(bladeArrival = true, outlier = false, forced = false, screened = true)._1)
   }
 
   test("the terminal repositions whoever the duel leaves behind") {

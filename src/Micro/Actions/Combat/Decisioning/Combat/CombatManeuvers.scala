@@ -17,7 +17,7 @@ import Micro.Heuristics.Potential
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.?
-import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold, NearestShot, AttackIfReadyBehavior}
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{NearestShot, AttackIfReadyBehavior}
 
 class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorContract {
 
@@ -95,10 +95,7 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
 
     // Same gate as the technique transition above: a suppressed label
     // with a live dodge (or the reverse) reads as flapping, not doctrine.
-    if ( ! Micro.Actions.Combat.Maneuvering.DOdge.shouldDodge(
-      Information.Geography.BaseLocations.main.map(base => unit.pixelDistanceCenter(base.heart.center) * Maff.inv32).getOrElse(Double.PositiveInfinity),
-      Information.Geography.Distances.naturalChokeToMainBase(),
-      unit.cooldownLeft)) return false
+    if ( ! DodgeGate.shouldDodge(unit)) return false
 
     combat.technique = Dodge
     unit.agent.act(combat.technique.toString)
@@ -147,27 +144,36 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
       val profile = KiteProfiles.forUnit(unit)
       val dragoon = KiteProfiles.asDragoon(profile)
       val atEdge = combat.target.exists(t => profile.holdsTheEdge( unit.pixelDistanceEdge(t) * Maff.inv32, unit.pixelRangeAgainst(t) * Maff.inv32))
-      if (VolleyHold.isAllowedToVolley(
-        retreating = false,
-        cooldownLeft = unit.cooldownLeft,
-        designatedInRange = unit.matchups.targetsInRange.nonEmpty,
-        oneTouchVeto = false,
-        marginHold = combat.marginHold,
-        crowdedHold = combat.crowdedHold) && dragoon.holdsShot( unit.totalHealth, nearestMeleeTiles) && dragoon.plantsFromEdge( unit.totalHealth, nearestMeleeTiles, atEdge) && ! dogfightingAir) {
-        unit.agent.act("StandAndFire")
-        Commander.hold(unit)
-      }
       // A blade with masonry hittable swings instead of repositioning:
       // its only play against buildings is contact, so walking to a slot
       // donates the swing it already holds - the shared nearest-shot tail
       // owns the order (deduped while the victim lives), never the march.
       // Live units keep the legacy slotting - only masonry is exempt.
-      else if (unit.unitClass.melee && Maff.minBy(unit.matchups.targetsInRange)(
-        _.pixelDistanceEdge(unit)).exists(_.unitClass.isBuilding)) meleeContact()
-      else if (slidingInFormation) slideInFormation()
-      else if (dogfightingAir) dogfightAir()
-      else if (combat.breakFormationToAttack) breakToAttack()
-      else moveToSlot()
+      val masonryHittable = Maff.minBy(unit.matchups.targetsInRange)(
+        _.pixelDistanceEdge(unit)).exists(_.unitClass.isBuilding)
+      Kernels.ChargeVote.decide(
+        cooldownLeft = unit.cooldownLeft,
+        targetsInRange = unit.matchups.targetsInRange.nonEmpty,
+        marginHold = combat.marginHold,
+        crowdedHold = combat.crowdedHold,
+        totalHp = unit.totalHealth,
+        nearestMeleeTiles = nearestMeleeTiles,
+        atEdge = atEdge,
+        dogfightingAir = dogfightingAir,
+        melee = unit.unitClass.melee,
+        masonryHittable = masonryHittable,
+        sliding = slidingInFormation,
+        breakFormation = combat.breakFormationToAttack,
+        dragoon = dragoon) match {
+        case Kernels.ChargeVote.Plant =>
+          unit.agent.act("StandAndFire")
+          Commander.hold(unit)
+        case Kernels.ChargeVote.MeleeContact => meleeContact()
+        case Kernels.ChargeVote.Slide => slideInFormation()
+        case Kernels.ChargeVote.Dogfight => dogfightAir()
+        case Kernels.ChargeVote.Break => breakToAttack()
+        case Kernels.ChargeVote.Slot => moveToSlot()
+      }
     }
     unit.unready
   }
