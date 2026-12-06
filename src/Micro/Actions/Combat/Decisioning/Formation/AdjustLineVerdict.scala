@@ -94,17 +94,6 @@ object AdjustLineVerdict {
     ownsDressFrame(s) &&
       s.ownTiles > s.avgTiles + gateTiles
 
-  /** Rejoin band, in tiles (owner order, 4+3Zeal): a hull farther
-   * than this from its nearest mate walks to the pack first instead
-   * of dressing at the enemy alone. Same band the yield reads: the
-   * line breathes inside half a tile, stragglers rejoin outside it. */
-  val rejoinBandTiles: Double = 0.5
-
-  /** Rejoin verdict (pure tiles for the suite): scattered hulls walk
-   * to the pack, formed ones dress. */
-  def rejoinsPack(nearestMateTiles: Double): Boolean =
-    nearestMateTiles > rejoinBandTiles
-
   /** Dress frame (shared read for the yield above and its forward
    * twin): a forming quiet line, an open duel and the anchor in
    * reach - everything except the gap direction, so both legs never

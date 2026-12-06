@@ -34,6 +34,9 @@ object FightOrFlee extends Action {
   //noinspection NameBooleanParameters
   override def perform(u: FriendlyUnitInfo): UnitControl = {
     applyVerdict(u, gatherFacts(u))
+    // Line-gap ledger (owner order, 4+3Zeal): every frame's foe gap per
+    // warrior, observability only - the first-3s forming metric reads it.
+    Debugging.LineGap.bump(u)
 
     if (With.configuration.debugging && With.configuration.logCombatForecasts) Debugging.CombatForecastDiagnostics.decision(u)
     UnitControl.Declined

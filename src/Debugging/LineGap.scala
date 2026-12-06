@@ -1,0 +1,124 @@
+package Debugging
+
+import Lifecycle.PerGame
+import Lifecycle.With
+import Mathematics.Maff
+import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+
+import scala.collection.mutable
+
+/**
+ * Line-gap ledger (owner order, 4+3Zeal): how far each warrior stands
+ * from its nearest enemy, sampled every frame. Every twenty frames the
+ * readout lands in the debug log (LINEGAP rows: foe gap, mate gap,
+ * cooldown, last act), so a traceless UMS game still shows whether the
+ * line forms as one or stands as two. Over the first three seconds
+ * (the forming window) it folds every frame into the forming metric:
+ * mean foe gap, summed deviation per frame, and the worst single
+ * deviation from the pack mean - the number the dress must minimize.
+ * Zero behavior, UMS-only readout, one summary line at game end.
+ */
+object LineGap extends PerGame {
+
+  /** First-3s window, in frames: the forming window the line must own. */
+  val formingWindowFrames: Int = 72
+
+  /** Display cadence, in frames: one readout per unit this often. */
+  val displayCadenceFrames: Int = 20
+
+  private var curFrame: Int = -1
+  private val curGaps = new mutable.ArrayBuffer[(Int, Double)]()
+  private var windowFrames: Int = 0
+  private var windowMeanSum: Double = 0.0
+  private var windowDevSum: Double = 0.0
+  private var worstDev: Double = 0.0
+  private var worstFrame: Int = -1
+  private var worstUnit: Int = -1
+  private val unitGapSum = new mutable.HashMap[Int, Double]()
+  private val unitGapN = new mutable.HashMap[Int, Int]()
+
+  override def reset(): Unit = {
+    curFrame = -1
+    curGaps.clear()
+    windowFrames = 0
+    windowMeanSum = 0.0
+    windowDevSum = 0.0
+    worstDev = 0.0
+    worstFrame = -1
+    worstUnit = -1
+    unitGapSum.clear()
+    unitGapN.clear()
+  }
+
+  /**
+   * Gap stats (pure tiles for the suite): mean foe gap, summed
+   * deviation from the mean, and the worst single deviation - the
+   * forming metric the dress minimizes.
+   */
+  def stats(gaps: Seq[Double]): (Double, Double, Double) = {
+    if (gaps.isEmpty) return (0.0, 0.0, 0.0)
+
+    val mean = gaps.sum / gaps.size
+    val devs = gaps.map(g => math.abs(g - mean))
+
+    (mean, devs.sum, devs.max)
+  }
+
+  def bump(unit: FriendlyUnitInfo): Unit = {
+    if ( ! unit.unitClass.isWarrior) return
+
+    val frame = With.frame
+    if (frame != curFrame) {
+      finalizeFrame()
+      curFrame = frame
+    }
+    val gap = Maff.minBy(unit.matchups.threats.view.filter(_.likelyStillThere))(
+      unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    if (gap < Double.PositiveInfinity) curGaps += ((unit.id, gap))
+    if (frame % displayCadenceFrames == 0 && With.umsMode) {
+      val mate = Maff.minBy(unit.squad.map(_.units.filter(u =>
+        u.alive && u.id != unit.id && u.unitClass.isWarrior)).getOrElse(Seq.empty))(
+        unit.pixelDistanceCenter(_)).map(unit.pixelDistanceCenter(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+      val mateShow = if (mate < Double.PositiveInfinity) f"$mate%.1f" else "-"
+      val gapShow = if (gap < Double.PositiveInfinity) f"$gap%.1f" else "-"
+      With.logger.debug(f"LINEGAP $frame ${unit.id} foe=$gapShow mate=$mateShow cd=${unit.cooldownLeft} act=${unit.agent.lastAction.getOrElse("-")}")
+    }
+  }
+
+  private def finalizeFrame(): Unit = {
+    if (curFrame < 0 || curFrame > formingWindowFrames || curGaps.isEmpty) {
+      curGaps.clear()
+
+      return
+    }
+
+    val gaps = curGaps.map(_._2).toSeq
+    val (mean, devSum, maxDev) = stats(gaps)
+    windowFrames += 1
+    windowMeanSum += mean
+    windowDevSum += devSum
+    if (maxDev > worstDev) {
+      worstDev = maxDev
+      worstFrame = curFrame
+      worstUnit = curGaps.maxBy(g => math.abs(g._2 - mean))._1
+    }
+    for ((id, g) <- curGaps) {
+      unitGapSum(id) = unitGapSum.getOrElse(id, 0.0) + g
+      unitGapN(id) = unitGapN.getOrElse(id, 0) + 1
+    }
+    curGaps.clear()
+  }
+
+  def summary(): String = {
+    finalizeFrame()
+    if (windowFrames == 0) return "### Line gap: none"
+
+    val meanGap = windowMeanSum / windowFrames
+    val meanDev = windowDevSum / windowFrames
+    val perUnit = unitGapSum.toSeq.sortBy(_._1).map { case (id, s) =>
+      f"#$id=${s / unitGapN(id)}%.1f"
+    }.mkString(" ")
+
+    f"### Line gap: first3s frames=$windowFrames mean=$meanGap%.1f dev/frame=$meanDev%.1f maxdev=$worstDev%.1f @f$worstFrame #$worstUnit | $perUnit"
+  }
+}

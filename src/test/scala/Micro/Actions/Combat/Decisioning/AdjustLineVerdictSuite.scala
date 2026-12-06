@@ -118,17 +118,6 @@ class AdjustLineVerdictSuite extends AnyFunSuite {
     assert( ! AdjustLineVerdict.appliesAdvance(evenDuel(own = 21.0, avg = 20.0), gateTiles = AdjustLineBack.vanguardGateTiles))
   }
 
-  test("a lagging hull rejoins its nearest mate past half a tile (4+3Zeal)") {
-    // Owner order: the dress never walks a straggler at the enemy -
-    // a hull over half a tile from its nearest mate walks to the mate
-    // first, and only then dresses to the line. Same band the yield
-    // reads: the line breathes inside half a tile.
-    assert(AdjustLineVerdict.rejoinBandTiles == 0.5)
-    assert(AdjustLineVerdict.rejoinsPack(nearestMateTiles = 0.6))
-    assert(AdjustLineVerdict.rejoinsPack(nearestMateTiles = 5.0))
-    assert( ! AdjustLineVerdict.rejoinsPack(nearestMateTiles = 0.5))
-    assert( ! AdjustLineVerdict.rejoinsPack(nearestMateTiles = 0.2))
-  }
 
   test("appliesRally mirrors the rally verdict, one gate for the seam") {
     assert(AdjustLineVerdict.appliesRally(safe = true, nearestMateTiles = 2.1))
