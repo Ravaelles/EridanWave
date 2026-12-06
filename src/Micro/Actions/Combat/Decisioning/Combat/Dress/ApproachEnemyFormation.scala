@@ -232,20 +232,28 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
    * Formation behavior so both draw the same line.
    */
   def adjustLine(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
-    vanguardVerdict(unit) match {
-      case Some((foe, own, avg)) =>
-        // Ahead of the pack: yield back toward the line (unchanged).
-        walkDressedStep(unit, combat, foe, AdjustLineBack.yieldStep(own, avg))
-      case None =>
-        // Behind the pack (owner order, Drag_v_HydraUpg): walk up to
-        // the line - the forward twin of the yield above, same walk,
-        // opposite step. Never the leash: aheadOfPack reads the
-        // vanguard verdict only.
-        rearVerdict(unit) match {
-          case None => false
-          case Some((foe, own, avg)) =>
-            walkDressedStep(unit, combat, foe, AdjustLineForward.advanceStep(own, avg))
-        }
+    // Rally first (owner order, 4+3Zeal): a hull scattered past half
+    // a tile from its nearest mate walks to the pack instead of
+    // dressing at the enemy alone - the line advances as one, never
+    // piecemeal. Once inside the band the verdict below dresses it.
+    rallyMate(unit).filter(mate =>
+      AdjustLineVerdict.rejoinsPack(unit.pixelDistanceCenter(mate.pixel) * Maff.inv32)) match {
+      case Some(mate) => walkToMate(unit, combat, mate.pixel)
+      case None => vanguardVerdict(unit) match {
+        case Some((foe, own, avg)) =>
+          // Ahead of the pack: yield back toward the line (unchanged).
+          walkDressedStep(unit, combat, foe, AdjustLineBack.yieldStep(own, avg))
+        case None =>
+          // Behind the pack (owner order, Drag_v_HydraUpg): walk up to
+          // the line - the forward twin of the yield above, same walk,
+          // opposite step. Never the leash: aheadOfPack reads the
+          // vanguard verdict only.
+          rearVerdict(unit) match {
+            case None => false
+            case Some((foe, own, avg)) =>
+              walkDressedStep(unit, combat, foe, AdjustLineForward.advanceStep(own, avg))
+          }
+      }
     }
   }
 
@@ -255,15 +263,35 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
    * the pinned step kernels, never here - this only executes.
    */
   private def walkDressedStep(unit: FriendlyUnitInfo, combat: Combat, foe: Pixel, stepTiles: Double): Boolean = {
-    // Loaded volleys plant first (owner order, ZDLH stand-off):
-    // stepping a loaded gun out of its own firing solution donates
-    // the volley for footwork. The duel owns the frame instead.
-    if (VolleyHold.shouldVolley(
-      retreating = false,
-      unit.cooldownLeft,
-      unit.matchups.targetsInRange.nonEmpty)) return false
+    if (plantsVolley(unit)) return false
+
     val stepped = unit.pixel.project(foe, stepTiles * 32.0).walkablePixel
     unit.agent.decision.set(stepped)
+    combat.maneuvers.move()
+    unit.agent.act("AdjustLine")
+
+    true
+  }
+
+  /** Loaded volleys plant first (owner order, ZDLH stand-off):
+   * stepping a loaded gun out of its own firing solution donates
+   * the volley for footwork. The duel owns the frame instead. One
+   * check for every dress leg - the rally below plants like the
+   * ladder above. */
+  private def plantsVolley(unit: FriendlyUnitInfo): Boolean =
+    VolleyHold.shouldVolley(
+      retreating = false,
+      unit.cooldownLeft,
+      unit.matchups.targetsInRange.nonEmpty)
+
+  /** Rally walk (shared legs for the dress approach): a scattered
+   * hull walks to its nearest mate - the line advances as one, never
+   * piecemeal through the forming gap. Same plant-first rule as the
+   * dressed step above, same act on the chain. */
+  private def walkToMate(unit: FriendlyUnitInfo, combat: Combat, mate: Pixel): Boolean = {
+    if (plantsVolley(unit)) return false
+
+    unit.agent.decision.set(mate.walkablePixel)
     combat.maneuvers.move()
     unit.agent.act("AdjustLine")
 

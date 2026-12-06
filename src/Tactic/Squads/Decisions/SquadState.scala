@@ -126,6 +126,19 @@ object SquadState extends PerGame {
     * FormationPending-to-FormationReady handover only. */
   val formForceFrames: Int = 60
 
+  /** Opening drill, in frames (owner order, 4+3Zeal): three seconds
+   * from the first tick the pack forms instead of fighting - no duels
+   * out of the gate, the line owns every frame until it stands
+   * shoulder-to-shoulder. UMS duels only; ladder keeps its scouting
+   * opening. */
+  val forcedFormOpeningFrames: Int = 72
+
+  /** Forced forming (pure frames for the suite): inside the opening
+   * window the squad drills whatever the field says - sightings do not
+   * rush a line that has not formed yet. */
+  def forcedForming(umsMode: Boolean, frame: Int): Boolean =
+    umsMode && frame < forcedFormOpeningFrames
+
   /** Safe drill, in frames (owner order): while no enemy can attack us
     * inside the safety margin the drill holds longer - there is no
     * reason to rush a safe line. */
@@ -387,7 +400,11 @@ object SquadState extends PerGame {
     // than sight range); ladder keeps the twelve-tile dress edge.
     val drillGap = if (With.umsMode && minGap < Double.PositiveInfinity) math.min(medianGap, foeNearTiles) else medianGap
     val anyFighting = warriors.exists(o => o.matchups.engagedUpon || o.matchups.engagingOn)
-    val grown = next(state(squad), drillGap, spread, contactMedian, retreating, anyFighting)
+    // Opening drill (owner order, 4+3Zeal): the first three seconds
+    // belong to the forming line, whatever the field says - sightings
+    // do not rush a pack that has not formed yet. UMS duels only.
+    val grown = if (forcedForming(With.umsMode, frame)) FormationPending
+    else next(state(squad), drillGap, spread, contactMedian, retreating, anyFighting)
     val prev = memory.get(squad).map(_.state).getOrElse(Chaotic)
     val formStart = memory.get(squad).map(_.formStart).getOrElse(frame)
     // Fresh drills start the clock; re-drills after a lull or a break

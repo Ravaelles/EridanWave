@@ -151,4 +151,16 @@ class SquadStateSuite extends AnyFunSuite {
     assert(heartSpread(Seq.empty[(Double, Boolean)]) == 0.0)
     assert(heartSpread(Seq(9.5 -> false)) == 0.0)
   }
+
+  test("the opening drill holds the line through the first three seconds (4+3Zeal)") {
+    // Owner order: no duels out of the gate - the forming line owns
+    // every frame until it stands shoulder-to-shoulder, so nobody
+    // trickles out ahead of the pack. UMS duels only; ladder keeps
+    // its scouting opening.
+    assert(SquadState.forcedFormOpeningFrames == 72)
+    assert(SquadState.forcedForming(umsMode = true, frame = 0))
+    assert(SquadState.forcedForming(umsMode = true, frame = 71))
+    assert( ! SquadState.forcedForming(umsMode = true, frame = 72))
+    assert( ! SquadState.forcedForming(umsMode = false, frame = 0))
+  }
 }
