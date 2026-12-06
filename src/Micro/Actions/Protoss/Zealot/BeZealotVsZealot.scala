@@ -35,9 +35,22 @@ object BeZealotVsZealot extends Action {
     // charge overrides the forming line. Squadless hulls decide alone.
     if ( ! unit.squad.map(s => SquadState.mayFight(s, With.frame)).getOrElse(true)) return UnitControl.Declined
 
-    val obviousTarget = Maff.minBy(unit.matchups.targetsInPixels(16))(t => t.totalHealth / (1.0 + t.matchups.threatsInRange.count(unit!=)))
-    unit.agent.toAttack = obviousTarget
-    val target = obviousTarget.orElse(unit.matchups.targetNearest)
+    // Focused designation (owner order, 4+3Zeal): cooling blades join
+    // the pack on time-to-kill instead of splitting volleys, nearly
+    // loaded ones spend their own volley first - the kernel owns the
+    // pick, this seam only feeds it live rows. Same toAttack write as
+    // the obvious target above, widened from sixteen pixels to the
+    // focus band; designation only, the duel still owns the feet.
+    val focusFoes = unit.matchups.targets.view.filter(t => t.alive && t.visible)
+    val focusPick = ZealotFocus.pickBest(
+      focusFoes.map(t => ZealotFocus.FocusRow(
+        foeId = t.id,
+        distTiles = unit.pixelDistanceEdge(t) * Maff.inv32,
+        totalHp = t.totalHealth,
+        focusedBy = t.matchups.threatsInRange.count(unit !=))).toSeq,
+      unit.cooldownLeft).flatMap(row => focusFoes.find(_.id == row.foeId))
+    unit.agent.toAttack = focusPick
+    val target = focusPick.orElse(unit.matchups.targetNearest)
 
     DuelDecision.decide(DuelDecision.DuelFacts(
       outnumbered = DuelDecision.outnumberedBy(
