@@ -76,6 +76,12 @@ object FightOrFlee extends Action {
 
     val obviousTarget = Maff.minBy(u.matchups.targetsInPixels(16))(t => t.totalHealth / (1.0 + t.matchups.threatsInRange.count(u !=)))
     val target = obviousTarget.orElse(u.matchups.targetNearest)
+    // Army share for the UMS fallback floor (owner order,
+    // 4+3Zeal_v_4+3Zeal): the global skim split - on a duel map the
+    // whole army shares one grind, so the global vintage reads like
+    // the local one without a second battle lookup.
+    val usSkim = With.battles.globalAttack.us.skimStrengthUnits
+    val foeSkim = With.battles.globalAttack.enemy.skimStrengthUnits
     DuelDecision.decide(DuelDecision.DuelFacts(
       outnumbered = DuelDecision.outnumberedBy(
         u.matchups.threatsInPixels(24).filter(Protoss.Zealot).count(_.presumptiveTarget.contains(u)),
@@ -86,7 +92,9 @@ object FightOrFlee extends Action {
         && target.exists(enemy =>
         enemy.presumptiveTarget.exists(ally =>
           ally.friendly.exists(_.agent.shouldFight)
-            || u.totalHealth * (1 + u.confidence11) > enemy.totalHealth)))) match {
+            || u.totalHealth * (1 + u.confidence11) > enemy.totalHealth)),
+      umsDuel = With.umsMode,
+      armyShare = Maff.nanToZero(usSkim / Math.max(1, usSkim + foeSkim)))) match {
       case DuelDecision.FallbackOutnumbered => base.copy(zealotOutnumbered = true)
       case DuelDecision.FallbackDying      => base.copy(zealotDying = true)
       case DuelDecision.EngageEven         => base.copy(zealotEven = true)

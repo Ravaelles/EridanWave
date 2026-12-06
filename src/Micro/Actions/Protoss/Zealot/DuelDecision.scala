@@ -10,6 +10,20 @@ import Utilities.?
  */
 object DuelDecision {
 
+  /** Army share that still fights (owner order, 4+3Zeal_v_4+3Zeal):
+   * a blade holds the line while our skim share beats this, even
+   * mobbed or bleeding - a routing blade never escapes on a baseless
+   * map (same speed, no cannons), it just donates swings walking
+   * home. Past minus five percent the fallback resumes: feeding a
+   * lost grind donates the ball. Ladder keeps the old per-hull
+   * verdict - reinforcements and cannons can still save a rout. */
+  val fightShareFloor: Double = 0.475
+
+  /** Fallback permission (pure flags for the suite): ladder blades
+   * always may, UMS blades only past the floor above. */
+  def fallbackAllowed(umsDuel: Boolean, armyShare: Double): Boolean =
+    ! umsDuel || armyShare < fightShareFloor
+
   /** Attackers on one hull that rout it (ladder): two blades on you is a donation. */
   val outnumberedLadder: Int = 1
 
@@ -49,12 +63,14 @@ object DuelDecision {
     outnumbered : Boolean,
     dying       : Boolean,
     duelling    : Boolean,
-    outnumbering: Boolean)
+    outnumbering: Boolean,
+    umsDuel     : Boolean = false,
+    armyShare   : Double = 0.0)
 
   /** First matching rule wins, in the historical priority order. */
   def decide(f: DuelFacts): DuelVerdict = {
-    if (f.outnumbered)        FallbackOutnumbered
-    else if (f.dying)         FallbackDying
+    if (f.outnumbered && fallbackAllowed(f.umsDuel, f.armyShare))        FallbackOutnumbered
+    else if (f.dying && fallbackAllowed(f.umsDuel, f.armyShare))         FallbackDying
     else if (f.duelling)      EngageEven
     else if (f.outnumbering)  EngageAsNumerous
     else                      Undecided
