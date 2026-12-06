@@ -80,9 +80,16 @@ object AdjustLineVerdict {
    * line, an open duel, the anchor in reach and a real lead past the
    * step gate. The gate width rides the step (one step always clears
    * it), so the caller passes the step's own knob. The rear twin
-   * below reads the same frame through ownsDressFrame, opposite gap. */
+   * below reads the same frame through ownsDressFrame, opposite gap.
+   * A locally outnumbering sturdy line never yields its vanguard back
+   * (outnumbered-line hold below): an Attack/AdjustLine flap every
+   * other frame trades a won line for footwork. The hold binds the
+   * yield only - a behind hull still advances into the line, or split
+   * clusters read local odds and never merge (4+3Zeal: the rear held
+   * at own=17 avg=13 while the vanguard dressed alone). */
   def appliesYield(s: VanguardSnapshot, gateTiles: Double): Boolean =
     ownsDressFrame(s) &&
+      ! holdsOutnumbered(s.wallUs, s.wallFoe, s.totalHp) &&
       s.ownTiles < s.avgTiles - gateTiles
 
   /** Applies: the rear hull advances (owner order, Drag_v_HydraUpg) -
@@ -94,21 +101,35 @@ object AdjustLineVerdict {
     ownsDressFrame(s) &&
       s.ownTiles > s.avgTiles + gateTiles
 
+  /** Mate-close band, in tiles of edge distance (owner order,
+   * 4+3Zeal): centers never fit tighter than the hulls themselves,
+   * so the pack tightens edge to edge - past fifteen hundredths the
+   * hull steps to its nearest mate. The line first, then the pack:
+   * dress owns the frame above this, this only tightens a formed one. */
+  val mateCloseBandTiles: Double = 0.15
+
+  /** Mate closeness (pure tiles for the suite): a hull past the band
+   * from its nearest mate steps in - never a substitute for the dress
+   * above, only the tightening after it. */
+  def appliesMateClose(nearestMateEdgeTiles: Double, bandTiles: Double = mateCloseBandTiles): Boolean =
+    nearestMateEdgeTiles > bandTiles
+
   /** Dress frame (shared read for the yield above and its forward
    * twin): a forming quiet line, an open duel and the anchor in
-   * reach - everything except the gap direction, so both legs never
-   * disagree about who owns the frame. */
+   * reach - everything except the gap direction and the yield-only
+   * outnumbered hold, so both legs never disagree about who owns
+   * the frame. */
   private def ownsDressFrame(s: VanguardSnapshot): Boolean =
     ownsFormingFrame(s.drilling, s.packFighting) &&
-      ! holdsOutnumbered(s.wallUs, s.wallFoe, s.totalHp) &&
       ! appliesPlant(s) &&
       inAnchorReach(s.ownTiles)
 
-  /** Outnumbered-line hold (owner order): a pack forty percent
-    * stronger with a sturdy hull never dresses its vanguard back -
-    * an Attack/AdjustLine flap every other frame trades a won line
-    * for footwork. Only sturdy hulls (80hp or more): a marked blade
-    * still falls back. */
+  /** Outnumbered-line hold (owner order, yield only): a pack forty
+    * percent stronger with a sturdy hull never dresses its vanguard
+    * back - an Attack/AdjustLine flap every other frame trades a won
+    * line for footwork. Only sturdy hulls (80hp or more): a marked
+    * blade still falls back. Read by the yield above, never by the
+    * advance: a behind hull catching up is not a vanguard donation. */
   val outmatchAdvantage: Double = 1.4
   val sturdyHullHp: Int = 80
 

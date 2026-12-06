@@ -113,7 +113,10 @@ class AdjustLineVerdictSuite extends AnyFunSuite {
     assert( ! AdjustLineVerdict.appliesAdvance(evenDuel(own = 5.4), gateTiles = AdjustLineBack.vanguardGateTiles))
     assert( ! AdjustLineVerdict.appliesAdvance(evenDuel(own = 5.6).copy(packFighting = true), gateTiles = AdjustLineBack.vanguardGateTiles))
     assert( ! AdjustLineVerdict.appliesAdvance(evenDuel(own = 5.6).copy(drilling = false), gateTiles = AdjustLineBack.vanguardGateTiles))
-    assert( ! AdjustLineVerdict.appliesAdvance(evenDuel(own = 5.6).copy(wallUs = 140.0, totalHp = 180), gateTiles = AdjustLineBack.vanguardGateTiles))
+    // Owner order (4+3Zeal): the outnumbered hold binds the yield
+    // only - a locally outnumbering sturdy line still advances its
+    // behind hulls, or split clusters never merge.
+    assert(AdjustLineVerdict.appliesAdvance(evenDuel(own = 5.6).copy(wallUs = 140.0, totalHp = 180), gateTiles = AdjustLineBack.vanguardGateTiles))
     assert( ! AdjustLineVerdict.appliesAdvance(evenDuel(own = 5.6).copy(ownRangePx = 129.0, myHp = 180.0, foeHp = 80.0, myDps = 20.0 / 30, foeDps = 10.0 / 30), gateTiles = AdjustLineBack.vanguardGateTiles))
     assert( ! AdjustLineVerdict.appliesAdvance(evenDuel(own = 21.0, avg = 20.0), gateTiles = AdjustLineBack.vanguardGateTiles))
   }
@@ -123,6 +126,26 @@ class AdjustLineVerdictSuite extends AnyFunSuite {
     assert(AdjustLineVerdict.appliesRally(safe = true, nearestMateTiles = 2.1))
     assert( ! AdjustLineVerdict.appliesRally(safe = true, nearestMateTiles = 2.0))
     assert( ! AdjustLineVerdict.appliesRally(safe = false, nearestMateTiles = 5.0))
+  }
+
+  test("the outnumbered hold binds the yield, never the advance (4+3Zeal)") {
+    // Owner order: the rear catches up while the vanguard holds - a
+    // locally outnumbering sturdy line still advances its behind hulls
+    // into the line, or split clusters read local odds and never merge
+    // (rear held at own=17 avg=13 while the vanguard dressed alone).
+    assert(AdjustLineVerdict.appliesAdvance(evenDuel(own = 17.0, avg = 13.0).copy(wallUs = 140.0), gateTiles = AdjustLineBack.vanguardGateTiles))
+    assert( ! AdjustLineVerdict.appliesYield(evenDuel(own = 4.4, avg = 5.0).copy(wallUs = 140.0), gateTiles = AdjustLineBack.vanguardGateTiles))
+  }
+
+  test("mate closeness tightens edge to edge past fifteen hundredths (4+3Zeal)") {
+    // Owner order: the line first, then the pack - dress owns the frame
+    // above, this only tightens a formed line. Centers never fit
+    // tighter than the hulls themselves, so the band reads edge gaps.
+    assert(AdjustLineVerdict.mateCloseBandTiles == 0.15)
+    assert(AdjustLineVerdict.appliesMateClose(nearestMateEdgeTiles = 0.16))
+    assert(AdjustLineVerdict.appliesMateClose(nearestMateEdgeTiles = 2.0))
+    assert( ! AdjustLineVerdict.appliesMateClose(nearestMateEdgeTiles = 0.15))
+    assert( ! AdjustLineVerdict.appliesMateClose(nearestMateEdgeTiles = 0.0))
   }
 
   test("the rally latch holds the walk through the band, threat releases at once") {

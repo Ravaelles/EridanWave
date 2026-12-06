@@ -76,12 +76,15 @@ object LineGap extends PerGame {
       unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     if (gap < Double.PositiveInfinity) curGaps += ((unit.id, gap))
     if (frame % displayCadenceFrames == 0 && With.umsMode) {
-      val mate = Maff.minBy(unit.squad.map(_.units.filter(u =>
+      val mateUnit = Maff.minBy(unit.squad.map(_.units.filter(u =>
         u.alive && u.id != unit.id && u.unitClass.isWarrior)).getOrElse(Seq.empty))(
-        unit.pixelDistanceCenter(_)).map(unit.pixelDistanceCenter(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+        unit.pixelDistanceCenter(_))
+      val mate = mateUnit.map(unit.pixelDistanceCenter(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+      val mateEdge = mateUnit.map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
       val mateShow = if (mate < Double.PositiveInfinity) f"$mate%.1f" else "-"
+      val mateEdgeShow = if (mateEdge < Double.PositiveInfinity) f"$mateEdge%.2f" else "-"
       val gapShow = if (gap < Double.PositiveInfinity) f"$gap%.1f" else "-"
-      With.logger.debug(f"LINEGAP $frame ${unit.id} foe=$gapShow mate=$mateShow cd=${unit.cooldownLeft} act=${unit.agent.lastAction.getOrElse("-")} ord=${unit.order} spd=${unit.speed}%.1f inrng=${unit.matchups.targetsInRange.size}")
+      With.logger.debug(f"LINEGAP $frame ${unit.id} foe=$gapShow mate=$mateShow mateE=$mateEdgeShow cd=${unit.cooldownLeft} act=${unit.agent.lastAction.getOrElse("-")} ord=${unit.order} spd=${unit.speed}%.1f inrng=${unit.matchups.targetsInRange.size}")
     }
   }
 
