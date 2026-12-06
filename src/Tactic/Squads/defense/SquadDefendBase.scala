@@ -27,6 +27,7 @@ import Tactic.Squads.Group.GenericFriendlyUnitGroup
 import Tactic.Squads.Decisions.MainChokeHold
 import Tactic.Squads.support.SquadAcePilots
 import Tactic.Squads.Squad
+import Tactic.Squads.MarchHome
 import Tactic.Squads.MarchOrders
 import Tactic.Squads.SquadTargeting
 import Tactic.Squads.Squads
@@ -360,7 +361,7 @@ class SquadDefendBase(base: Base) extends Squad {
     scourer.squadIntend(this)
       .setTargets(target)
       .setTerminus(where)
-      .setRedoubt(MarchOrders.getReturn(scourer, squad))
+      .setRedoubt(MarchHome.getReturn(scourer, squad))
   }
 
   def scour(): Unit = {
@@ -403,7 +404,7 @@ class SquadDefendBase(base: Base) extends Squad {
       }
     })
     excluded.filterNot(unit => targets.get.exists(unit.canAttack)).foreach(unit => {
-      val where = formationDisengage.flatMap(_(unit)).getOrElse(MarchOrders.getReturn(unit, this))
+      val where = formationDisengage.flatMap(_(unit)).getOrElse(MarchHome.getReturn(unit, this))
       unit.squadIntend(this)
         .setTargets(Vector.empty)
         .setTerminus(where)

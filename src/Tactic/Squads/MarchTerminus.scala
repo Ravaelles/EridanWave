@@ -141,7 +141,7 @@ object MarchTerminus {
         // retreat (strong and clear, or proxy answered, unless dying)
         // falls through to the legs instead, so the line marches instead
         // of milling home.
-        (MarchOrders.getReturn(unit, squad, defaultReturn), MarchLabel.Retreating(RetreatVerdict.tokenOrThrow(With.frame)))
+        (MarchHome.getReturn(unit, squad, defaultReturn), MarchLabel.Retreating(RetreatVerdict.tokenOrThrow(With.frame)))
       case None =>
         val finalTravel = getTravel(unit, squad, defaultReturn)
         MarchLegs.marchLegs(squad, unit, facts, meanDistToGoalTiles, finalTravel, suicide, verdictRetreat)
@@ -180,7 +180,7 @@ object MarchTerminus {
   private[Squads] def postureMarches(squad: Squad): Boolean =
     squad.battlePosture.exists(p => ClusterPosture.advances(p) || p == ClusterPosture.Regroup)
 
-  def getTravel(unit: FriendlyUnitInfo, squad: Squad, defaultReturn: Option[Pixel] = None): Pixel =
+  private def getTravel(unit: FriendlyUnitInfo, squad: Squad, defaultReturn: Option[Pixel] = None): Pixel =
     ?(squad.hasGround, None, Some(squad.vicinity))
       .orElse(
         squad
@@ -188,5 +188,5 @@ object MarchTerminus {
           .headOption
           .find(_.placements.contains(unit))
           .map(_.placements(unit)))
-      .getOrElse(?(squad.fightConsensus || postureMarches(squad), squad.vicinity, MarchOrders.getReturn(unit, squad, defaultReturn)))
+      .getOrElse(?(squad.fightConsensus || postureMarches(squad), squad.vicinity, MarchHome.getReturn(unit, squad, defaultReturn)))
 }

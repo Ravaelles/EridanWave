@@ -1,15 +1,13 @@
 package Tactic.Squads
 
-import Information.Geography.Chokes
 import Lifecycle.With
 import Macro.Facts.MacroFacts
 import Mathematics.Maff
 import Mathematics.Points.Pixel
 import Micro.Actions.Combat.Decisioning.Kiting.{KiteProfile, KiteProfiles}
-import Micro.Formation.{FormationStyleDisengage, FormationStyleGuard}
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{SquadState, MarchDress, MarchFacts, MarchLabel, RetreatVerdict, SuicideMission, ToothlessMarch, WithdrawAnchor}
+import Tactic.Squads.Decisions.{SquadState, MarchDress, MarchFacts, MarchLabel, RetreatVerdict, SuicideMission, ToothlessMarch}
 import Utilities.?
 import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior
@@ -85,7 +83,7 @@ object MarchOrders extends BehaviorContract {
     // destination. Only the current owner sends; unassigned hulls march.
     if (unit.squad.exists(_ != squad)) return
 
-    val finalReturn = getReturn(unit, squad, defaultReturn)
+    val finalReturn = MarchHome.getReturn(unit, squad, defaultReturn)
     val assault = SuicideMission.held(unit)
     // A toothless Terran fields nothing worth dressing against: the
     // posture vote below attacks instead of posing, and the legs walk
@@ -318,45 +316,5 @@ object MarchOrders extends BehaviorContract {
 
 
 
-  def getReturn(unit: FriendlyUnitInfo, squad: Squad, defaultReturn: Option[Pixel] = None): Pixel = squad
-    .formations
-    .find(f => f.style == FormationStyleGuard || f.style == FormationStyleDisengage)
-    .filter(_.placements.contains(unit))
-    .map(_.placements(unit))
-    .orElse(defaultReturn)
-    // No slot and no override: the middle choke anchors the withdrawal
-    // instead of bleeding home through the open map - the choke narrows
-    // what can chase, and the march back out is short. Home when the
-    // choke is unknown or the ground path there does not exist.
-    .getOrElse(withdrawAnchor(unit, squad))
-
-  private def withdrawAnchor(unit: FriendlyUnitInfo, squad: Squad): Pixel = {
-    val home = squad.homeConsensus
-    // PvZ handful retreats to the natural choke, not the middle: below
-    // ten hulls and two hundred skim the line receives the wave at the
-    // wall instead of bleeding home through the open map - or worse,
-    // trickling out to meet it past the middle. Same gate the verdict
-    // arms read, so the vote and the feet never disagree.
-    // Ladder homes only (see the verdict gates above).
-    val weakPvZ = ! With.umsMode && Tactic.Squads.Decisions.NaturalChokeRetreat.shouldRetreat(
-      With.enemies.exists(_.isZerg),
-      With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
-      Information.Battles.ArmyStrength.score(
-        With.battles.globalAttack.us.skimStrengthUnits,
-        With.battles.globalAttack.enemy.skimStrengthUnits),
-      Maff.minBy(With.units.enemy.view.filter(e =>
-        e.alive && e.likelyStillThere && e.unitClass.canAttack(unit)))(_.pixelDistanceCenter(unit.pixel))
-        .map(e => unit.pixelDistanceCenter(e.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity))
-    val choke = Chokes.middleChoke.map(_.pixelCenter)
-    val natural = Chokes.naturalChoke.map(_.pixelCenter)
-    if (weakPvZ && natural.exists(n => With.paths.groundPathExists(unit.tile, n.tile)))
-      return natural.get.walkablePixel
-
-    val (ax, ay) = WithdrawAnchor.anchor(
-      home.x.toDouble, home.y.toDouble,
-      choke.map(c => (c.x.toDouble, c.y.toDouble)),
-      choke.exists(c => With.paths.groundPathExists(unit.tile, c.tile)))
-    new Pixel(ax.toInt, ay.toInt).walkablePixel
-  }
 
 }
