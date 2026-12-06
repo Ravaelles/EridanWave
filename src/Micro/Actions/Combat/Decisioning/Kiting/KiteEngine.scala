@@ -119,7 +119,7 @@ object KiteEngine {
       (hydraClosing && (cooldownLeft > hydraKiteCooldownFrames || shieldWound > hydraKiteShieldWound)))
 
   /** Wounded duel (owner order, Drag_v_LingsUpg): a PvZ dragoon down to
-   * sixty hit points kites a melee press inside 3.7 tiles until the gun
+   * eighty hit points kites a melee press inside 3.7 tiles until the gun
    * is loaded - standing nearly dead donates the hull, and a loaded gun
    * spends its volley instead of yielding ground for free. */
   val woundedFleeHp: Int = 80
