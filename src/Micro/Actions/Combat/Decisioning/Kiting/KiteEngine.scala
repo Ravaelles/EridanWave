@@ -122,7 +122,7 @@ object KiteEngine {
    * sixty hit points kites a melee press inside 3.7 tiles until the gun
    * is loaded - standing nearly dead donates the hull, and a loaded gun
    * spends its volley instead of yielding ground for free. */
-  val woundedFleeHp: Int = 60
+  val woundedFleeHp: Int = 80
   val woundedMeleeTiles: Double = 3.7
   def kitesWounded(pvzDuel: Boolean, pvpRules: Boolean, totalHp: Int, cooldownLeft: Int, meleeClose37: Boolean): Boolean =
     (pvzDuel || pvpRules) && totalHp <= woundedFleeHp && cooldownLeft > 0 && meleeClose37

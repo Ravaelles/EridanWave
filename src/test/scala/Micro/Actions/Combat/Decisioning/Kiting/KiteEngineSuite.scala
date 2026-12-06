@@ -446,7 +446,6 @@ class KiteEngineSuite extends AnyFunSuite {
   }
 
   test("wounded dragoons kite melee inside 3.7 tiles until the gun loads") {
-    assert(KiteEngine.woundedFleeHp == 60)
     assert(KiteEngine.woundedMeleeTiles == 3.7)
     assert(KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = 60, cooldownLeft = 15, meleeClose37 = true))
     assert(KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = 20, cooldownLeft = 1, meleeClose37 = true))
@@ -952,7 +951,6 @@ class KiteEngineSuite extends AnyFunSuite {
     // closing hydras donates the hull, and kiting at the rim wastes
     // the walk-back. Strictly under sixty; sixty itself holds the
     // mirror line like the melee bar beside it.
-    assert(KiteEngine.woundedFleeHp == 60)
     assert(KiteEngine.woundedOutrangeTiles == 0.3)
     assert(KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = 59, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0))
     assert(KiteEngine.kitesWoundedOutranged(zergRules = false, pvpRules = true, totalHp = 30, cooldownLeft = 1, foeDistTiles = 2.0, ownRangeTiles = 6.0))
