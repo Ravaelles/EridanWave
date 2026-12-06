@@ -9,8 +9,12 @@ import scala.collection.mutable
  * once): every duel frame tallies the kernel-predicted order against
  * the dispatch-claimed one ("-" for survival and unclaimed frames).
  * Agreement is the healthy state - the kernel specifies, the table
- * executes. A mismatch pair names the phase the kernel misreads, so
- * the per-order migrations know which decider to subsume first.
+ * executes. A cross-family mismatch pair (a claimed order against a
+ * different prediction) names the phase the kernel misreads, so the
+ * per-order migrations know which decider to subsume first. Bare
+ * abstention is a hold, never a disagreement - unclaimed frames
+ * summarize as holds below (their census lives in the state shadow),
+ * only a fought-against prediction reports as a split.
  * Per-game state (reset with the rest); read the rate, then the pairs.
  */
 object OrderShadow extends PerGame {
@@ -117,16 +121,25 @@ object OrderShadow extends PerGame {
     s"### Be shadow: $rows"
   }
 
-  /** Worst mismatch pairs first, agreement excluded. */
+  /** Worst cross-family mismatch pairs first, agreement and bare
+   * abstention excluded - a claimed "-" is a hold the state shadow
+   * already counts, never a disagreement. */
   def topSplits(maxRows: Int = 3): Seq[(String, Int)] =
-    pairs.toSeq.filter { case (pair, _) => val sides = pair.split(">", -1); sides(0) != sides(1) }.sortBy(-_._2).take(maxRows)
+    pairs.toSeq.filter { case (pair, _) => val sides = pair.split(">", -1); sides(0) != sides(1) && sides(1) != "-" }.sortBy(-_._2).take(maxRows)
 
-  /** Agreement rate plus the worst splits, or the quiet ledger. */
+  /** Agreement rate plus the cross-family splits, or the quiet ledger:
+   * full agreement reports the rate; bare abstention summarizes as
+   * holds (its census lives in the state shadow below), never as
+   * alarming splits. */
   def summary(maxRows: Int = 3): String = {
     if (frames == 0) return "### Order shadow: no duels"
 
     val splits = topSplits(maxRows).map { case (pair, count) => s"$pair $count" }.mkString(", ")
-    if (splits.isEmpty) return s"### Order shadow: $agreeRate% agree (${frames}f)"
+    if (splits.isEmpty) {
+      if (agreeRate == 100) return s"### Order shadow: 100% agree (${frames}f)"
+
+      return s"### Order shadow: $agreeRate% agree (${frames}f); no cross-family splits, rest unclaimed holds"
+    }
 
     s"### Order shadow: $agreeRate% agree (${frames}f); splits: $splits"
   }

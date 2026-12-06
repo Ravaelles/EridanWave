@@ -33,13 +33,27 @@ class OrderShadowSuite extends AnyFunSuite {
     assert(report.contains("Kite>Close 2"))
   }
 
-  test("survival and unclaimed read as gaps, never as orders") {
+  test("survival and unclaimed read as gaps, never as alarming splits") {
+    // A fought-against survival prediction still names its split, but
+    // bare abstention is a hold, never a disagreement.
     OrderShadow.reset()
     OrderShadow.tally("-", "Fight")
     OrderShadow.tally("Kite", "-")
     val report = OrderShadow.summary()
     assert(report.contains("->Fight 1"))
-    assert(report.contains("Kite>- 1"))
+    assert( ! report.contains("Kite>-"))
+  }
+
+  test("bare abstention summarizes as holds, never as splits") {
+    OrderShadow.reset()
+    OrderShadow.tally("Kite", "-")
+    OrderShadow.tally("Move", "-")
+    val report = OrderShadow.summary()
+    assert(report.contains("0% agree"))
+    assert(report.contains("no cross-family splits"))
+    assert(report.contains("unclaimed holds"))
+    assert( ! report.contains("Kite>-"))
+    assert( ! report.contains("Move>-"))
   }
 
   test("slept frames never tally - nobody acted on them") {

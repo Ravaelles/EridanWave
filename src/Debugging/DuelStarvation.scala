@@ -18,11 +18,13 @@ object DuelStarvation extends PerGame {
 
   private val starvedFrames = new mutable.HashMap[Int, Int]()
   private val loadedStarved = new mutable.HashMap[Int, Int]()
+  private val lostVolleys   = new mutable.HashMap[Int, Int]()
   private val classById     = new mutable.HashMap[Int, String]()
 
   override def reset(): Unit = {
     starvedFrames.clear()
     loadedStarved.clear()
+    lostVolleys.clear()
     classById.clear()
   }
 
@@ -31,33 +33,38 @@ object DuelStarvation extends PerGame {
    * duel and the legs never ran - a sleeping march or a legacy brain
    * issuing ahead of the technique. Unclaimed sleep is rhythm, never
    * starvation - the old unconditional bump measured the sleep cadence
-   * (15Drag: 200f+ per hull) instead of the voted hole. The loaded
-   * split names the hunt: a hot gun slept through is a lost volley
-   * (who ordered the sleep?), a cooling gun slept through is rhythm
-   * (no verdict can shoot a cooldown).
+   * (15Drag: 200f+ per hull) instead of the voted hole. The lost split
+   * names the hunt: a hot gun slept through WITH something hittable in
+   * reach is a lost volley (who ordered the sleep?) - a hot gun slept
+   * through with an empty sky is the march-out walk, and a cooling gun
+   * slept through is rhythm no verdict can shoot. Only lost volleys
+   * report; the rest stays quiet by design.
    */
-  def bump(unitId: Int, unitClass: String, claimed: Boolean, loadedGun: Boolean): Unit = {
+  def bump(unitId: Int, unitClass: String, claimed: Boolean, loadedGun: Boolean, firable: Boolean): Unit = {
     if ( ! claimed) return
 
     starvedFrames(unitId) = starvedFrames.getOrElse(unitId, 0) + 1
     if (loadedGun) loadedStarved(unitId) = loadedStarved.getOrElse(unitId, 0) + 1
+    if (loadedGun && firable) lostVolleys(unitId) = lostVolleys.getOrElse(unitId, 0) + 1
     classById(unitId) = unitClass
   }
 
-  /** Top offenders for the end-of-game box, or the all-clear. */
+  /** Top offenders for the end-of-game box, or the all-clear. Only
+   * lost volleys report - slept rhythm never cries starvation. */
   def summary(maxRows: Int = 3): String = {
-    if (starvedFrames.isEmpty) return "### Duel starvation: none"
+    if (lostVolleys.isEmpty) return "### Duel starvation: none"
 
-    val top = starvedFrames.toSeq.sortBy(-_._2).take(maxRows)
-      .map { case (id, frames) =>
+    val top = lostVolleys.toSeq.sortBy(-_._2).take(maxRows)
+      .map { case (id, lost) =>
         val loaded = loadedStarved.getOrElse(id, 0)
-        s"${classById.getOrElse(id, "?")} #$id ${frames}f (loaded ${loaded}f, cooling ${frames - loaded}f)"
+        val starved = starvedFrames.getOrElse(id, 0)
+        s"${classById.getOrElse(id, "?")} #$id ${lost}f lost (loaded ${loaded}f, cooling ${starved - loaded}f)"
       }
       .mkString(", ")
     f"### Duel starvation: $top"
   }
 
-  /** Worst single-unit total, for suites. */
+  /** Worst single-unit lost-volley total, for suites. */
   def worstTotal: Int =
-    if (starvedFrames.isEmpty) 0 else starvedFrames.values.max
+    if (lostVolleys.isEmpty) 0 else lostVolleys.values.max
 }

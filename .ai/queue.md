@@ -17,6 +17,7 @@ Details live in `details/` - the queue keeps one line per item.
 - Sunkens wipe tripwire: >50% wipe rate over 6 games triggers bisection via stash.
 - Goon_v_DT closure: Nexus never seen (0 sightings) - needs a scouting doctrine (observer scout? Search-to-buildings? unpark fetch?) - owner call.
 - Ladder flap pairs (Attack/CatchUp, Retreat/AdvanceGate-outlier) + DuelStarvation: need ladder probe games with behavior.txt arming; do not touch march or duel blind.
+- Quiet box SHIPPED (owner: display nothing that is not a problem): DuelStarvation reports lost volleys only (loaded + unready + hittable in reach; march-out walks and cooling sleep stay quiet) and OrderShadow reports cross-family splits only (bare abstention summarizes as holds, census stays in the state shadow). Base 1854 + StarEngine 2116 green, jar synced. A/B (1 Drag_v_HydraUpg game): starvation "23f lost (loaded 138f, cooling 92f)" instead of "300f", shadow "no cross-family splits, rest unclaimed holds" instead of "0% agree", VICTORY k15/l3, zero errors. KEEP (same counters, loss-led headlines; no behavior change).
 - PvZ dragoon-vs-ling KiteAway: insertion REVERTED (line kites instead of shooting) - plant-preserving variant only with owner OK.
 - TanksVult local assault: wiring REVERTED, kernel + suite pinned as spec - retry needs owner OK + new batch.
 - Observer forward scout: the eye reaches the post but never sits (anchor flips + re-issue resets accel) - next step is an anchor latch or leg-level order latch.
