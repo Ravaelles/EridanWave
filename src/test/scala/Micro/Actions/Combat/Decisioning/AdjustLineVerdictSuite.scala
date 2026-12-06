@@ -103,6 +103,21 @@ class AdjustLineVerdictSuite extends AnyFunSuite {
     assert( ! AdjustLineVerdict.appliesYield(evenDuel().copy(ownTiles = 21.0, avgTiles = 22.0), gateTiles = AdjustLineBack.vanguardGateTiles))
   }
 
+  test("appliesAdvance mirrors the yield: a hull behind its average walks up (Drag_v_HydraUpg)") {
+    // Owner order: the forward twin of the yield above - a forming
+    // quiet line, an open duel and a real lag past the same gate.
+    // One advance step lands a tenth past the average, inside the
+    // dead band, so the advance self-terminates like the yield.
+    assert(AdjustLineVerdict.appliesAdvance(evenDuel(own = 5.6), gateTiles = AdjustLineBack.vanguardGateTiles))
+    assert( ! AdjustLineVerdict.appliesAdvance(evenDuel(), gateTiles = AdjustLineBack.vanguardGateTiles))
+    assert( ! AdjustLineVerdict.appliesAdvance(evenDuel(own = 5.4), gateTiles = AdjustLineBack.vanguardGateTiles))
+    assert( ! AdjustLineVerdict.appliesAdvance(evenDuel(own = 5.6).copy(packFighting = true), gateTiles = AdjustLineBack.vanguardGateTiles))
+    assert( ! AdjustLineVerdict.appliesAdvance(evenDuel(own = 5.6).copy(drilling = false), gateTiles = AdjustLineBack.vanguardGateTiles))
+    assert( ! AdjustLineVerdict.appliesAdvance(evenDuel(own = 5.6).copy(wallUs = 140.0, totalHp = 180), gateTiles = AdjustLineBack.vanguardGateTiles))
+    assert( ! AdjustLineVerdict.appliesAdvance(evenDuel(own = 5.6).copy(ownRangePx = 129.0, myHp = 180.0, foeHp = 80.0, myDps = 20.0 / 30, foeDps = 10.0 / 30), gateTiles = AdjustLineBack.vanguardGateTiles))
+    assert( ! AdjustLineVerdict.appliesAdvance(evenDuel(own = 21.0, avg = 20.0), gateTiles = AdjustLineBack.vanguardGateTiles))
+  }
+
   test("appliesRally mirrors the rally verdict, one gate for the seam") {
     assert(AdjustLineVerdict.appliesRally(safe = true, nearestMateTiles = 2.1))
     assert( ! AdjustLineVerdict.appliesRally(safe = true, nearestMateTiles = 2.0))

@@ -74,20 +74,16 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
   }
 
   /**
-   * Vanguard verdict (one shared read for the fallback leg and the
+   * Line snapshot (one shared read for both dress legs and the
    * attack leash): Pending drill with a quiet pack, a tracked foe
-   * inside the twenty-tile anchor, and this hull ahead of its squad
-   * average past the gate - unless the hull outranges its foe and
-   * outguns the duel half again (owner order): a won trade plants
-   * and shoots, only open duels dress. Positioning never owns a
+   * inside the twenty-tile anchor, plus this hull's own gap and the
+   * pack average the steps below walk to. Positioning never owns a
    * fighting frame (architectural ban): the moment any mate fights,
-   * the duel owns every frame and the verdict stands down, no
-   * per-hull exception. Returns the foe centroid plus the own gap
-   * and the pack average the step below walks to - one predicate so
-   * the fallback, the leash and the ledger never disagree about who
-   * the vanguard is.
+   * the duel owns every frame and the snapshot stands down, no
+   * per-hull exception. Pure read, no verdict - the predicates below
+   * own the gaps, so the legs never disagree about the frame.
    */
-  private def vanguardVerdict(unit: FriendlyUnitInfo): Option[(Pixel, Double, Double)] = {
+  private def lineSnapshot(unit: FriendlyUnitInfo): Option[(VanguardSnapshot, Pixel, Double, Double)] = {
     if ( ! unit.unitClass.isWarrior || ! unit.canMove) return None
 
     val drilling = unit.squad.exists(squad => SquadState.update(squad, With.frame) == SquadState.FormationPending)
@@ -141,11 +137,36 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
           foe.dpfOnNextHitAgainst(unit),
           own,
           avg)
-        if ( ! AdjustLineVerdict.appliesYield(snap, AdjustLineBack.vanguardGateTiles)) return None
-
-        Some((centroid, own, avg))
+        Some((snap, centroid, own, avg))
     }
   }
+
+  /**
+   * Vanguard verdict (one filter over the shared snapshot for the
+   * fallback leg and the attack leash): this hull ahead of its squad
+   * average past the gate - unless the hull outranges its foe and
+   * outguns the duel half again (owner order): a won trade plants
+   * and shoots, only open duels dress - one predicate so the
+   * fallback, the leash and the ledger never disagree about who the
+   * vanguard is. Never behind hulls: the advance verdict below owns
+   * those frames, never this one.
+   */
+  private def vanguardVerdict(unit: FriendlyUnitInfo): Option[(Pixel, Double, Double)] =
+    lineSnapshot(unit).collect {
+      case (snap, centroid, own, avg) if AdjustLineVerdict.appliesYield(snap, AdjustLineBack.vanguardGateTiles) => (centroid, own, avg)
+    }
+
+  /**
+   * Rear verdict (advance leg only, never the leash): this hull
+   * behind its squad average past the same gate - the forward twin
+   * of the vanguard above, same snapshot, opposite gap. aheadOfPack
+   * never reads it: a lagging hull is no vanguard, and the drill
+   * leash must not hold it back.
+   */
+  private def rearVerdict(unit: FriendlyUnitInfo): Option[(Pixel, Double, Double)] =
+    lineSnapshot(unit).collect {
+      case (snap, centroid, own, avg) if AdjustLineVerdict.appliesAdvance(snap, AdjustLineBack.vanguardGateTiles) => (centroid, own, avg)
+    }
 
   /** Ahead of the pack (thin read over the verdict above): the attack
     * leash asks this instead of re-deriving the vanguard. */
@@ -212,23 +233,41 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
    */
   def adjustLine(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     vanguardVerdict(unit) match {
-      case None => false
       case Some((foe, own, avg)) =>
-        // Loaded volleys plant first (owner order, ZDLH stand-off):
-        // stepping a loaded gun out of its own firing solution donates
-        // the volley for footwork. The duel owns the frame instead.
-        if (VolleyHold.shouldVolley(
-          retreating = false,
-          unit.cooldownLeft,
-          unit.matchups.targetsInRange.nonEmpty)) return false
-        val gate = AdjustLineBack.vanguardGateTiles
-        val stepped = unit.pixel.project(foe, (if (own < avg - gate) AdjustLineBack.yieldStep(own, avg) else AdjustLineForward.advanceStep(own, avg)) * 32.0).walkablePixel
-        unit.agent.decision.set(stepped)
-        combat.maneuvers.move()
-        unit.agent.act("AdjustLine")
-
-        true
+        // Ahead of the pack: yield back toward the line (unchanged).
+        walkDressedStep(unit, combat, foe, AdjustLineBack.yieldStep(own, avg))
+      case None =>
+        // Behind the pack (owner order, Drag_v_HydraUpg): walk up to
+        // the line - the forward twin of the yield above, same walk,
+        // opposite step. Never the leash: aheadOfPack reads the
+        // vanguard verdict only.
+        rearVerdict(unit) match {
+          case None => false
+          case Some((foe, own, avg)) =>
+            walkDressedStep(unit, combat, foe, AdjustLineForward.advanceStep(own, avg))
+        }
     }
+  }
+
+  /**
+   * Dressed walk (shared legs for both dress directions): loaded
+   * volleys plant first, then the step walks. The direction lives in
+   * the pinned step kernels, never here - this only executes.
+   */
+  private def walkDressedStep(unit: FriendlyUnitInfo, combat: Combat, foe: Pixel, stepTiles: Double): Boolean = {
+    // Loaded volleys plant first (owner order, ZDLH stand-off):
+    // stepping a loaded gun out of its own firing solution donates
+    // the volley for footwork. The duel owns the frame instead.
+    if (VolleyHold.shouldVolley(
+      retreating = false,
+      unit.cooldownLeft,
+      unit.matchups.targetsInRange.nonEmpty)) return false
+    val stepped = unit.pixel.project(foe, stepTiles * 32.0).walkablePixel
+    unit.agent.decision.set(stepped)
+    combat.maneuvers.move()
+    unit.agent.act("AdjustLine")
+
+    true
   }
 
   /** Dress release margin, in tiles: the line holds formation past the

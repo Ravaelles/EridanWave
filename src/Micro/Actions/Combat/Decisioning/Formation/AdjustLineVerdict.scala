@@ -79,13 +79,30 @@ object AdjustLineVerdict {
   /** Applies: the vanguard yields (owner order) - a forming quiet
    * line, an open duel, the anchor in reach and a real lead past the
    * step gate. The gate width rides the step (one step always clears
-   * it), so the caller passes the step's own knob. */
+   * it), so the caller passes the step's own knob. The rear twin
+   * below reads the same frame through ownsDressFrame, opposite gap. */
   def appliesYield(s: VanguardSnapshot, gateTiles: Double): Boolean =
+    ownsDressFrame(s) &&
+      s.ownTiles < s.avgTiles - gateTiles
+
+  /** Applies: the rear hull advances (owner order, Drag_v_HydraUpg) -
+   * the forward twin of the yield above: the same forming quiet
+   * frame and the same gate, opposite gap. One advance step lands a
+   * tenth past the average, inside the dead band, so the advance
+   * self-terminates instead of marching through the line. */
+  def appliesAdvance(s: VanguardSnapshot, gateTiles: Double): Boolean =
+    ownsDressFrame(s) &&
+      s.ownTiles > s.avgTiles + gateTiles
+
+  /** Dress frame (shared read for the yield above and its forward
+   * twin): a forming quiet line, an open duel and the anchor in
+   * reach - everything except the gap direction, so both legs never
+   * disagree about who owns the frame. */
+  private def ownsDressFrame(s: VanguardSnapshot): Boolean =
     ownsFormingFrame(s.drilling, s.packFighting) &&
       ! holdsOutnumbered(s.wallUs, s.wallFoe, s.totalHp) &&
       ! appliesPlant(s) &&
-      inAnchorReach(s.ownTiles) &&
-      s.ownTiles < s.avgTiles - gateTiles
+      inAnchorReach(s.ownTiles)
 
   /** Outnumbered-line hold (owner order): a pack forty percent
     * stronger with a sturdy hull never dresses its vanguard back -
