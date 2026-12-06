@@ -20,6 +20,18 @@ object KiteEngine {
 
   // Wound ladder.
 
+  /** Mirror-blade floor, in total HP (owner order, 4+3Zeal): a PvP
+   * zealot at or above this never kites - kiting a mirror blade
+   * donates the trade while the chaser swings for free, only dying
+   * blades yield. */
+  val mirrorBladeNoKiteHp: Int = 50
+
+  /** Mirror hold (pure flags for the suite): a healthy PvP blade
+   * stands and brawls instead of yielding. Non-mirrors keep today's
+   * legs: ling surrounds still need the yield. */
+  def holdsMirrorGround(isZealot: Boolean, foeProtoss: Boolean, totalHp: Int): Boolean =
+    isZealot && foeProtoss && totalHp >= mirrorBladeNoKiteHp
+
   def isSeriouslyWounded(profile: KiteProfile, totalHealth: Int): Boolean =
     totalHealth <= profile.seriousWoundHp
 

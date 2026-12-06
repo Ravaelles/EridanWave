@@ -696,6 +696,19 @@ class KiteEngineSuite extends AnyFunSuite {
     assert(KiteEngine.onwardEscape(Pixel(0, 0), westFoe, corridor))
   }
 
+  test("mirror blades never kite healthy (4+3Zeal)") {
+    // Owner order: a PvP zealot at fifty hit points or more stands and
+    // brawls - kiting a mirror blade donates the trade while the chaser
+    // swings for free, only dying blades yield. Non-mirrors keep
+    // today's legs: ling surrounds still need the yield.
+    assert(KiteEngine.mirrorBladeNoKiteHp == 50)
+    assert(KiteEngine.holdsMirrorGround(isZealot = true, foeProtoss = true, totalHp = 50))
+    assert(KiteEngine.holdsMirrorGround(isZealot = true, foeProtoss = true, totalHp = 100))
+    assert( ! KiteEngine.holdsMirrorGround(isZealot = true, foeProtoss = true, totalHp = 49))
+    assert( ! KiteEngine.holdsMirrorGround(isZealot = true, foeProtoss = false, totalHp = 100))
+    assert( ! KiteEngine.holdsMirrorGround(isZealot = false, foeProtoss = true, totalHp = 100))
+  }
+
   test("a boxed hull scans the ring and takes the farthest safe ray") {
     import Mathematics.Points.{Pixel, Tile}
     // No straight cruise, no square turn: sample the ring and walk the

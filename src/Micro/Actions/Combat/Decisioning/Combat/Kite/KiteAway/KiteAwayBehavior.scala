@@ -66,6 +66,12 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
   private def kitable(unit: FriendlyUnitInfo, profile: KiteProfile): Boolean = {
     val zealot = KiteProfiles.asZealot(profile)
     if (unit.unitClass.melee && ! unit.isAny(Protoss.Zealot, Protoss.Archon)) return false
+    // Mirror blades never kite healthy (owner order, 4+3Zeal): a PvP
+    // zealot at fifty hit points or more stands and brawls instead of
+    // yielding - kiting a mirror blade donates the trade while the
+    // chaser swings for free. Only dying blades yield, like the wounded
+    // bar below.
+    if (unit.unitClass.melee && KiteEngine.holdsMirrorGround(Protoss.Zealot(unit), With.enemies.exists(_.isProtoss), unit.totalHealth)) return false
     // Healthy blades never kite like ranged (owner order, 4+3 grind):
     // a blade with hit points to trade stands and brawls; only
     // bleeding blades yield. A swing nearly over also holds - kiting
