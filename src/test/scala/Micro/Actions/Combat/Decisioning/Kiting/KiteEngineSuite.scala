@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Kiting
 
 import org.scalatest.funsuite.AnyFunSuite
+import ProxyBwapi.Races.{Protoss, Zerg}
 
 /**
  * Kite verdicts, one engine: every pure decision the behavior composes,
@@ -445,25 +446,36 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! KiteEngine.pressesPvp(dragoon, pvpRules = false, cooldownLeft = 7, meleeClose34 = true))
   }
 
+  test("the wounded floor rides the class, dragoons bill the tuned knob") {
+    // Owner order: one method, never two knobs - dragoons kite off the
+    // A/B-tuned floor below, every other class holds sixty until its
+    // own game names a number.
+    assert(KiteEngine.woundedFleeHp(Protoss.Dragoon) == KiteEngine.dragoonWoundedFleeHp)
+    assert(KiteEngine.woundedFleeHp(Protoss.Zealot) == 60)
+    assert(KiteEngine.woundedFleeHp(Zerg.Hydralisk) == 60)
+  }
+
   test("wounded dragoons kite melee inside 3.7 tiles until the gun loads") {
-    assert(KiteEngine.woundedFleeHp == 80)
+    // The boundary rides the dragoon knob, never a hardcoded number -
+    // the A/B tunes the knob, the suite pins the edge around it.
+    val floor = KiteEngine.dragoonWoundedFleeHp
+    assert(KiteEngine.woundedFleeHp(Protoss.Dragoon) == floor)
     assert(KiteEngine.woundedMeleeTiles == 3.7)
-    assert(KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = 80, cooldownLeft = 15, meleeClose37 = true))
-    assert(KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = 20, cooldownLeft = 1, meleeClose37 = true))
-    assert( ! KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = 80, cooldownLeft = 0, meleeClose37 = true))
-    assert( ! KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = 81, cooldownLeft = 15, meleeClose37 = true))
-    assert( ! KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = 80, cooldownLeft = 15, meleeClose37 = false))
-    assert( ! KiteEngine.kitesWounded(pvzDuel = false, pvpRules = false, totalHp = 80, cooldownLeft = 15, meleeClose37 = true))
+    assert(KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = floor, cooldownLeft = 15, meleeClose37 = true, woundHp = floor))
+    assert(KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = 20, cooldownLeft = 1, meleeClose37 = true, woundHp = floor))
+    assert( ! KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = floor, cooldownLeft = 0, meleeClose37 = true, woundHp = floor))
+    assert( ! KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = floor + 1, cooldownLeft = 15, meleeClose37 = true, woundHp = floor))
+    assert( ! KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = floor, cooldownLeft = 15, meleeClose37 = false, woundHp = floor))
+    assert( ! KiteEngine.kitesWounded(pvzDuel = false, pvpRules = false, totalHp = floor, cooldownLeft = 15, meleeClose37 = true, woundHp = floor))
   }
 
   test("wounded mirror duels kite the same way (1DragWounded_v_1Zeal)") {
     // Same shape as the PvZ wounded duel, mirror seat: a dying dragoon
     // yields closing blades until loaded instead of trading standing.
-    assert(KiteEngine.woundedFleeHp == 80)
-    assert(KiteEngine.kitesWounded(pvzDuel = false, pvpRules = true, totalHp = 80, cooldownLeft = 15, meleeClose37 = true))
-    assert( ! KiteEngine.kitesWounded(pvzDuel = false, pvpRules = true, totalHp = 80, cooldownLeft = 0, meleeClose37 = true))
-    assert( ! KiteEngine.kitesWounded(pvzDuel = false, pvpRules = true, totalHp = 81, cooldownLeft = 15, meleeClose37 = true))
-    assert( ! KiteEngine.kitesWounded(pvzDuel = false, pvpRules = false, totalHp = 80, cooldownLeft = 15, meleeClose37 = true))
+    assert(KiteEngine.kitesWounded(pvzDuel = false, pvpRules = true, totalHp = KiteEngine.dragoonWoundedFleeHp, cooldownLeft = 15, meleeClose37 = true, woundHp = KiteEngine.dragoonWoundedFleeHp))
+    assert( ! KiteEngine.kitesWounded(pvzDuel = false, pvpRules = true, totalHp = KiteEngine.dragoonWoundedFleeHp, cooldownLeft = 0, meleeClose37 = true, woundHp = KiteEngine.dragoonWoundedFleeHp))
+    assert( ! KiteEngine.kitesWounded(pvzDuel = false, pvpRules = true, totalHp = KiteEngine.dragoonWoundedFleeHp + 1, cooldownLeft = 15, meleeClose37 = true, woundHp = KiteEngine.dragoonWoundedFleeHp))
+    assert( ! KiteEngine.kitesWounded(pvzDuel = false, pvpRules = false, totalHp = KiteEngine.dragoonWoundedFleeHp, cooldownLeft = 15, meleeClose37 = true, woundHp = KiteEngine.dragoonWoundedFleeHp))
   }
 
   test("wounded dragoons yield to pressing hydras, whole or cooling-fresh hulls hold") {
@@ -947,20 +959,21 @@ class KiteEngineSuite extends AnyFunSuite {
   }
 
   test("a wounded dragoon yields until loaded or outranged (Drag_v_HydraUpg)") {
-    // Owner order (Drag_v_HydraUpg, raised limit): a dragoon under
-    // eighty HP kites while cooling until the gun is loaded or the
-    // press falls past its own reach minus three tenths - standing
-    // the trade against closing hydras donates the hull, and kiting
-    // at the rim wastes the walk-back. Strictly under eighty; eighty
-    // itself holds the mirror line like the melee bar beside it.
-    assert(KiteEngine.woundedFleeHp == 80)
+    // Owner order (Drag_v_HydraUpg, raised limit): a dragoon under the
+    // floor kites while cooling until the gun is loaded or the press
+    // falls past its own reach minus three tenths - standing the trade
+    // against closing hydras donates the hull, and kiting at the rim
+    // wastes the walk-back. Strictly under the floor; the floor itself
+    // holds the mirror line like the melee bar beside it.
+    val floor = KiteEngine.dragoonWoundedFleeHp
+    assert(KiteEngine.woundedFleeHp(Protoss.Dragoon) == floor)
     assert(KiteEngine.woundedOutrangeTiles == 0.3)
-    assert(KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = 79, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0))
-    assert(KiteEngine.kitesWoundedOutranged(zergRules = false, pvpRules = true, totalHp = 30, cooldownLeft = 1, foeDistTiles = 2.0, ownRangeTiles = 6.0))
-    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = 80, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0))
-    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = 79, cooldownLeft = 0, foeDistTiles = 5.0, ownRangeTiles = 6.0))
-    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = 79, cooldownLeft = 5, foeDistTiles = 5.8, ownRangeTiles = 6.0))
-    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = false, pvpRules = false, totalHp = 79, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0))
+    assert(KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor - 1, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor))
+    assert(KiteEngine.kitesWoundedOutranged(zergRules = false, pvpRules = true, totalHp = 30, cooldownLeft = 1, foeDistTiles = 2.0, ownRangeTiles = 6.0, woundHp = floor))
+    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor))
+    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor - 1, cooldownLeft = 0, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor))
+    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor - 1, cooldownLeft = 5, foeDistTiles = 5.8, ownRangeTiles = 6.0, woundHp = floor))
+    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = false, pvpRules = false, totalHp = floor - 1, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor))
   }
 
   test("a boxed hull flees its chasers centroid, four tiles straight out") {

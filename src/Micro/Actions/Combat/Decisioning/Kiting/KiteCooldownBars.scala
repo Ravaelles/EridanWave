@@ -1,5 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Kiting
 
+import ProxyBwapi.Races.Protoss
+
 /**
  * Cooldown bars (owner order): the unconditional yields - a contact
  * press inside 2.8 first of all, then a long-empty PvZ gun, a ling
@@ -58,21 +60,22 @@ object KiteCooldownBars {
     if (f.isDragoon && KiteEngine.pressesLings(dragoon, zergRules, f.cooldownLeft, f.lingClose33))
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
 
-    // Wounded duel (owner order, Drag_v_LingsUpg): a PvZ dragoon down to
-    // sixty hit points kites a melee press inside 3.7 tiles until the gun
-    // is loaded - standing nearly dead donates the hull, and a loaded gun
-    // spends its volley instead of yielding. Sits with the presses above.
-    if (f.isDragoon && KiteEngine.kitesWounded(zergRules, pvpRules, f.totalHealth, f.cooldownLeft, f.meleeClose37))
+    // Wounded duel (owner order, Drag_v_LingsUpg): a PvZ dragoon at or
+    // under the class floor kites a melee press inside 3.7 tiles until
+    // the gun is loaded - standing nearly dead donates the hull, and a
+    // loaded gun spends its volley instead of yielding. Sits with the
+    // presses above.
+    if (f.isDragoon && KiteEngine.kitesWounded(zergRules, pvpRules, f.totalHealth, f.cooldownLeft, f.meleeClose37, KiteEngine.woundedFleeHp(Protoss.Dragoon)))
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
 
     // Wounded outranging (owner order, Drag_v_HydraUpg): a dragoon
-    // strictly under sixty hit points with a cooling gun kites until
+    // strictly under the class floor with a cooling gun kites until
     // the gun is loaded or the press falls past its own reach minus
     // three tenths - standing the trade against closing hydras donates
     // the hull, kiting at the rim wastes the walk-back. Sits beside
     // the melee bar above (contact owns first); loaded guns and clear
     // presses belong to the plant and the approach instead.
-    if (f.isDragoon && f.hasVictim && KiteEngine.kitesWoundedOutranged(zergRules, pvpRules, f.totalHealth, f.cooldownLeft, f.nearestEnemyTiles, f.ownRangeTiles))
+    if (f.isDragoon && f.hasVictim && KiteEngine.kitesWoundedOutranged(zergRules, pvpRules, f.totalHealth, f.cooldownLeft, f.nearestEnemyTiles, f.ownRangeTiles, KiteEngine.woundedFleeHp(Protoss.Dragoon)))
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
 
     // One-touch no-attack (owner order, watched game): below 18 total

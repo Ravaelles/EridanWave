@@ -3,6 +3,8 @@ package Micro.Actions.Combat.Decisioning.Kiting
 import Mathematics.Maff
 import Mathematics.Points.{Pixel, Tile}
 import Micro.Actions.Combat.Maneuvering.IsReasonablePositionToRun
+import ProxyBwapi.Races.Protoss
+import ProxyBwapi.UnitClasses.UnitClass
 
 /**
  * Kite engine (owner order: compose, never reimplement): every pure
@@ -118,14 +120,21 @@ object KiteEngine {
       nearestEnemyTiles <= confirmedPressTiles ||
       (hydraClosing && (cooldownLeft > hydraKiteCooldownFrames || shieldWound > hydraKiteShieldWound)))
 
-  /** Wounded duel (owner order, Drag_v_LingsUpg): a PvZ dragoon down to
-   * eighty hit points kites a melee press inside 3.7 tiles until the gun
-   * is loaded - standing nearly dead donates the hull, and a loaded gun
-   * spends its volley instead of yielding ground for free. */
-  val woundedFleeHp: Int = 80
+  /** Wounded duel (owner order, Drag_v_LingsUpg): a PvZ dragoon at or
+   * under the class floor kites a melee press inside 3.7 tiles until
+   * the gun is loaded - standing nearly dead donates the hull, and a
+   * loaded gun spends its volley instead of yielding ground for free. */
+  val dragoonWoundedFleeHp: Int = 80
+
+  /** Wounded-flee floor, in total HP (owner order): one method, never
+   * two knobs - dragoons bill the tuned floor above, every other class
+   * holds sixty until its own game names a number. */
+  def woundedFleeHp(unitClass: UnitClass): Int =
+    if (unitClass == Protoss.Dragoon) dragoonWoundedFleeHp else 60
+
   val woundedMeleeTiles: Double = 3.7
-  def kitesWounded(pvzDuel: Boolean, pvpRules: Boolean, totalHp: Int, cooldownLeft: Int, meleeClose37: Boolean): Boolean =
-    (pvzDuel || pvpRules) && totalHp <= woundedFleeHp && cooldownLeft > 0 && meleeClose37
+  def kitesWounded(pvzDuel: Boolean, pvpRules: Boolean, totalHp: Int, cooldownLeft: Int, meleeClose37: Boolean, woundHp: Int): Boolean =
+    (pvzDuel || pvpRules) && totalHp <= woundHp && cooldownLeft > 0 && meleeClose37
 
   /** Outrange band, in tiles (owner order, Drag_v_HydraUpg): a wounded
     * press counts as answered once it falls past our own reach minus
@@ -134,14 +143,14 @@ object KiteEngine {
   val woundedOutrangeTiles: Double = 0.3
 
   /** Wounded outranging (pure numbers for the suite, owner order,
-    * Drag_v_HydraUpg): a dragoon strictly under sixty HP with a cooling
-    * gun keeps yielding while the press stands inside its own reach
-    * minus three tenths - loaded guns and clear pressers belong to
-    * the plant and the approach instead. Sixty itself holds the line
-    * like the melee bar above; the scope mirrors it (PvZ and mirrors
-    * duel it out, Terran lines keep today's legs). */
-  def kitesWoundedOutranged(zergRules: Boolean, pvpRules: Boolean, totalHp: Int, cooldownLeft: Int, foeDistTiles: Double, ownRangeTiles: Double): Boolean =
-    (zergRules || pvpRules) && totalHp < woundedFleeHp && cooldownLeft > 0 && foeDistTiles <= ownRangeTiles - woundedOutrangeTiles
+    * Drag_v_HydraUpg): a dragoon strictly under the class floor with a
+    * cooling gun keeps yielding while the press stands inside its own
+    * reach minus three tenths - loaded guns and clear pressers belong
+    * to the plant and the approach instead. The floor itself holds the
+    * line like the melee bar above; the scope mirrors it (PvZ and
+    * mirrors duel it out, Terran lines keep today's legs). */
+  def kitesWoundedOutranged(zergRules: Boolean, pvpRules: Boolean, totalHp: Int, cooldownLeft: Int, foeDistTiles: Double, ownRangeTiles: Double, woundHp: Int): Boolean =
+    (zergRules || pvpRules) && totalHp < woundHp && cooldownLeft > 0 && foeDistTiles <= ownRangeTiles - woundedOutrangeTiles
 
   /** One-touch no-attack (owner order, watched game): below 18 total
    * HP a zealot volley (2x8) kills - never plant the loaded gun with
