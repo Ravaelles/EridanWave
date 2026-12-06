@@ -14,7 +14,11 @@ New code follows this file; it outranks local habits.
 
 Ordered behaviors, first `applies` wins (one `*Behavior` object per
 decision, orchestrated by `CombatEngagement.engage`). Order is the
-contract and reads as documentation.
+contract and reads as documentation. The engage frame itself is split
+the same way: `Combat/Engage/*` holds one narrow seam per phase
+(advance vote, pursuit latch, tail covers, break-formation, audit
+ledgers) over pure suite-pinned kernels - `CombatEngagement` owns the
+order and nothing else.
 
 ## 3. Override contract (unit over squad)
 

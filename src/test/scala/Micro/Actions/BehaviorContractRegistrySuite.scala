@@ -123,6 +123,10 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
 
   /** Readers: take units, return data, write nothing (audit-verified). */
   private val exemptRead: Map[String, String] = Map(
+    "Micro.Actions.Combat.Decisioning.Combat.Engage.AdvanceGate" -> "advance vote plus game reads; CombatEngagement sequences",
+    "Micro.Actions.Combat.Decisioning.Combat.Engage.PursuitLatch" -> "pursuit latch plus pure vote; caller holds",
+    "Micro.Actions.Combat.Decisioning.Combat.Engage.EngagementAudit" -> "frame ledgers and shadows; decides nothing",
+    "Micro.Actions.Combat.Decisioning.Combat.Engage.BreakFormation" -> "break-formation resolution; caller sequences",
     "Micro.Actions.Combat.Maneuvering.IsReasonablePositionToRun" -> "run-spot verdict kernels plus per-game cluster cache; callers issue",
     "Micro.Actions.Combat.Decisioning.Kiting.KiteSituation" -> "fact snapshot for KiteDecision; decides nothing",
     "Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway.Place" -> "destination pixels for the kite leg; caller issues",
