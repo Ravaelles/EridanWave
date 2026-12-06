@@ -216,15 +216,19 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
           canMove = unit.canMove,
           advance = advance,
           mayFight = unit.squad.map(s => Tactic.Squads.Decisions.SquadState.mayFight(s, With.frame)).getOrElse(true),
+          drilling = Tactic.Squads.MarchOrders.isDrilling(unit),
           retreating = combat.shouldRetreat,
           totalHp = unit.totalHealth,
           designatedBeyondTiles = unit.pixel.pixelDistance(t.pixel) * Maff.inv32 - unit.pixelRangeMax * Maff.inv32))
       // Designated-victim cover (owner order, 4+3Zeal): an unclaimed
-      // hull with a designated victim just out of reach attacks instead
-      // of standing - the drill window still owns forming frames (gated
-      // above), but past it a designated pick two tiles out is an
-      // attack order, never a stand. Same cover shape as the guard
-      // break: only unclaimed frames, act names the owner.
+      // hull with a designated victim just out of reach walks it down
+      // instead of posing - the duel abstained and the march never
+      // picked it up, but the pick sits two tiles out. Closein walk,
+      // never a chase order: attack orders follow deserters out of the
+      // line and feed the grind piecemeal (A/B: direct attacks fed lone
+      // chasers, k2), while a firing position holds the concave.
+      // Drilling hulls hold the line instead. Same cover shape as the
+      // guard break: only unclaimed frames, act names the owner.
       val forceBroken = forceVictim.exists(victim => {
         Debugging.Probe.note("DesignatedAttack", unit.id, s"last=${unit.agent.lastAction.getOrElse("none")} order=${unit.order} target=$victim")
         unit.agent.act("DesignatedAttack")

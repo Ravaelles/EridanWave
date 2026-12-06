@@ -86,9 +86,9 @@ object MotionVerdict extends PerGame with BehaviorContract {
    * so the order itself stays a stateless function the suite pins row
    * by row.
    */
-  def desired(verdictRetreat: Boolean, hasDuel: Boolean, dressing: Boolean): Mode =
+  def desired(verdictRetreat: Boolean, hasDuel: Boolean, dressing: Boolean, inContact: Boolean): Mode =
     if (verdictRetreat) Withdraw
-    else if (dressing) Dress
+    else if (dressing && ! inContact) Dress
     else if (hasDuel) Duel
     else Advance
 

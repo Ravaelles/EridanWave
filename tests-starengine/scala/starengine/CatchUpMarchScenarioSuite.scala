@@ -68,7 +68,7 @@ class CatchUpMarchScenarioSuite extends AnyFunSuite with StarEngineSuite {
       val contact = foeSet.exists(f => me.canHit(f) && me.dist(f) <= me.rangeAgainst(f)) || world.underAttack(me)
       val catchUp = useCatchUp && ! verdictRetreat && ! contact &&
         CatchUpMarch.catchUp(id, behindTiles)
-      val desired = MotionVerdict.desired(verdictRetreat, hasDuel && ! catchUp, dressing = false)
+      val desired = MotionVerdict.desired(verdictRetreat, hasDuel && ! catchUp, dressing = false, inContact = contact)
       MotionVerdict.update(id, desired, world.frame)
       val heldNow = MotionVerdict.held(id, world.frame)
       if (heldNow == MotionVerdict.Advance) advances += 1

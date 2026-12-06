@@ -5,6 +5,7 @@ import Lifecycle.With
 import Macro.Facts.MacroFacts
 import Mathematics.Maff
 import Mathematics.Points.Pixel
+import Micro.Actions.Combat.Decisioning.Combat.EngageAdvance
 import Micro.Actions.Combat.Decisioning.Kiting.{KiteProfile, KiteProfiles}
 import Micro.Actions.Combat.Spells.Protoss.PsionicStorm
 import Micro.Agency.Commander
@@ -445,7 +446,14 @@ object MarchOrders extends BehaviorContract {
     // the line. Eyes keep their jobs.
     val drilling = unit.unitClass.isWarrior && ! unit.flying && ! Protoss.DarkTemplar(unit) &&
       unit.squad.exists(s => SquadState.update(s, With.frame) == SquadState.FormationPending)
-    val wanted = MotionVerdict.desired(verdictRetreat, marchUnit.hasDuel && ! catchUpFullSpeed, farWaitHolding(unit) || assemblyHolding(unit) || drilling)
+    // Contact release (owner order, 4+3Zeal): a dressed line that meets
+    // the enemy stops dressing - the duel owns contact frames (its own
+    // reach plus the contact band) instead of posing through them while
+    // the march walks the line home and back.
+    val foeNearContact = unit.matchups.enemies.exists(e =>
+      e.alive && e.visible && e.unitClass.isWarrior &&
+      unit.pixelDistanceEdge(e) <= (unit.pixelRangeMax + EngageAdvance.contactDuelTiles) * 32.0)
+    val wanted = MotionVerdict.desired(verdictRetreat, marchUnit.hasDuel && ! catchUpFullSpeed, farWaitHolding(unit) || assemblyHolding(unit) || drilling, foeNearContact)
     MotionVerdict.update(unit.id, wanted, With.frame)
     val verdictDuel = MotionVerdict.held(unit.id, With.frame) == MotionVerdict.Duel
     val latched = marchUnit.copy(verdictRetreat = verdictRetreat, verdictDuel = verdictDuel)

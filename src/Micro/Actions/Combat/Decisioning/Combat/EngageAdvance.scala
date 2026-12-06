@@ -138,6 +138,15 @@ object EngageAdvance {
    */
   def duelOwnsContact(foeInRangePlus2: Boolean): Boolean = foeInRangePlus2
 
+  /** Closing designated duel (owner order, 4+3Zeal): the duel owns a
+   * designated foe inside the chase band while the gap shrinks - a
+   * meeting engagement is never a march, whatever the lobby says.
+   * Static sightings keep the old pack-arrival gate: only a closing
+   * foe proves the duel instead of a screen. Distances in tiles,
+   * closing positive toward each other. */
+  def closesDesignated(hasDesignated: Boolean, beyondTiles: Double, chaseTiles: Double, closingTilesPerFrame: Double): Boolean =
+    hasDesignated && beyondTiles > 0.0 && beyondTiles <= chaseTiles && closingTilesPerFrame > 0.0
+
   /** Cooling guns never close (owner order, 1Drag_v_1Zeal): a ranged
     * hull with frames left on the gun holds or yields instead of
     * walking the duel in - the charge would meet the blades with

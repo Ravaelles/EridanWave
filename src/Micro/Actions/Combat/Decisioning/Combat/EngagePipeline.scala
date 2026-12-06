@@ -589,6 +589,28 @@ private[Decisioning] object EngagePipeline {
       permissionOpen || (verdictWantsKite && safetyClear)
 
     /**
+     * Close permission (owner order, 4+3Zeal): the duel gate plus the
+     * closing designated duel - a designated foe inside the chase band
+     * while the gap shrinks is a meeting engagement the duel owns,
+     * never the march. Same vintage as the verdict above, so the gate
+     * never disagrees with itself. Kite keeps the unextended gate -
+     * this branch is the duel closing, never yielding.
+     */
+    def closeGate(unit: FriendlyUnitInfo, combat: Combat): (Boolean, String) = {
+      val (open, why) = outerGate(unit, combat)
+      if (open) return (true, why)
+
+      val target = combat.target
+      val closing = target.exists(t =>
+        EngageAdvance.closesDesignated(
+          hasDesignated = true,
+          beyondTiles = unit.pixelsToGetInRange(t) * Maff.inv32,
+          chaseTiles = KiteProfiles.forUnit(unit).chaseTiles,
+          closingTilesPerFrame = (t.speedApproaching(unit.pixel) + unit.speedApproaching(t.pixel)) * Maff.inv32))
+      (closing, if (closing) why + " closingDesignated" else why)
+    }
+
+    /**
      * Duel worth (owner order, moved verbatim from the old shared gate):
      * a duel that bills more than the hull is a donation, never
      * pressure - three guns focus one hull down while eight split over
@@ -727,7 +749,7 @@ private[Decisioning] object EngagePipeline {
     def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
     protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
-      val (open, why) = KiteDuelStage.outerGate(unit, combat)
+      val (open, why) = KiteDuelStage.closeGate(unit, combat)
       if ( ! EngageAdvance.closesWhileCooling(unit.unitClass.melee, unit.cooldownLeft)) {
         // Cooling guns never close (owner order, 1Drag_v_1Zeal): the
         // charge would walk the duel in with nothing loaded - hold or

@@ -5,21 +5,32 @@ import org.scalatest.funsuite.AnyFunSuite
 class MotionVerdictSuite extends AnyFunSuite {
 
   test("a held retreat outranks everything") {
-    assert(MotionVerdict.desired(verdictRetreat = true, hasDuel = true, dressing = true) == MotionVerdict.Withdraw)
-    assert(MotionVerdict.desired(verdictRetreat = true, hasDuel = false, dressing = false) == MotionVerdict.Withdraw)
+    assert(MotionVerdict.desired(verdictRetreat = true, hasDuel = true, dressing = true, inContact = false) == MotionVerdict.Withdraw)
+    assert(MotionVerdict.desired(verdictRetreat = true, hasDuel = false, dressing = false, inContact = false) == MotionVerdict.Withdraw)
   }
 
   test("the dressed line outranks the duel until contact releases it") {
-    assert(MotionVerdict.desired(verdictRetreat = false, hasDuel = true, dressing = true) == MotionVerdict.Dress)
-    assert(MotionVerdict.desired(verdictRetreat = false, hasDuel = true, dressing = false) == MotionVerdict.Duel)
+    assert(MotionVerdict.desired(verdictRetreat = false, hasDuel = true, dressing = true, inContact = false) == MotionVerdict.Dress)
+    assert(MotionVerdict.desired(verdictRetreat = false, hasDuel = true, dressing = false, inContact = false) == MotionVerdict.Duel)
+  }
+
+  test("contact releases the dress to the duel (4+3Zeal)") {
+    // Owner order: a dressed line that meets the enemy stops dressing -
+    // the duel owns contact frames instead of posing through them while
+    // the march walks the line home and back. No duel yet means the
+    // march still owns the walk, dress or not.
+    assert(MotionVerdict.desired(verdictRetreat = false, hasDuel = true, dressing = true, inContact = true) == MotionVerdict.Duel)
+    assert(MotionVerdict.desired(verdictRetreat = false, hasDuel = false, dressing = true, inContact = true) == MotionVerdict.Advance)
+    assert(MotionVerdict.desired(verdictRetreat = false, hasDuel = true, dressing = true, inContact = false) == MotionVerdict.Dress)
   }
 
   test("dressing outranks the open march") {
-    assert(MotionVerdict.desired(verdictRetreat = false, hasDuel = false, dressing = true) == MotionVerdict.Dress)
+    assert(MotionVerdict.desired(verdictRetreat = false, hasDuel = false, dressing = true, inContact = false) == MotionVerdict.Dress)
   }
 
   test("nothing claimed means advance") {
-    assert(MotionVerdict.desired(verdictRetreat = false, hasDuel = false, dressing = false) == MotionVerdict.Advance)
+    assert(MotionVerdict.desired(verdictRetreat = false, hasDuel = false, dressing = false, inContact = false) == MotionVerdict.Advance)
+    assert(MotionVerdict.desired(verdictRetreat = false, hasDuel = false, dressing = false, inContact = true) == MotionVerdict.Advance)
   }
 
   test("contact and safety preempt sharply, downgrades wait out the release") {

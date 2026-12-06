@@ -29,18 +29,22 @@ object GuardBreak {
    * but the pick sits inside the contact band, so the tail walks it
    * down instead of posing. In reach needs no order (auto-attack owns
    * it); wounded hulls keep the forced window's floor; the drill still
-   * owns forming frames (the caller gates those). Fires only where
-   * nothing claimed, like the guard break above. Distances
+   * owns forming frames (the caller gates those). Never chases: the
+   * walk is a closein to a firing position, never an attack order -
+   * attack orders follow deserters out of the line and feed the grind
+   * piecemeal, while a firing position holds the concave. Fires only
+   * where nothing claimed, like the guard break above. Distances
    * center-based, like the reach they extend. */
   def shouldForceDesignated(
     isWarrior: Boolean,
     canMove: Boolean,
     advance: Boolean,
     mayFight: Boolean,
+    drilling: Boolean,
     retreating: Boolean,
     totalHp: Int,
     designatedBeyondTiles: Double): Boolean =
-    isWarrior && canMove && advance && mayFight && ! retreating &&
+    isWarrior && canMove && advance && mayFight && ! drilling && ! retreating &&
       totalHp >= KiteEngine.loadedPlantHp &&
       designatedBeyondTiles > 0.0 &&
       designatedBeyondTiles <= EngageAdvance.contactDuelTiles

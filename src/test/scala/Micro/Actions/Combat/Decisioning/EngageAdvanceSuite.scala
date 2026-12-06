@@ -232,4 +232,19 @@ class EngageAdvanceSuite extends AnyFunSuite {
       tilesBeyondRange = 0.6, totalHealth = 39,
       contactDuel = true, closeVetoed = true))
   }
+
+  test("a closing designated duel belongs to the duel, never the march (4+3Zeal)") {
+    // Owner order: a designated foe inside the chase band while the gap
+    // shrinks is a meeting engagement, not a march - the duel owns those
+    // frames instead of dressing through them. A static sighting keeps
+    // the old pack-arrival gate: only a closing foe proves the duel
+    // instead of a screen, and in-reach foes belong to the volley.
+    assert(EngageAdvance.closesDesignated(hasDesignated = true, beyondTiles = 3.0, chaseTiles = 7.0, closingTilesPerFrame = 0.1))
+    assert(EngageAdvance.closesDesignated(hasDesignated = true, beyondTiles = 0.6, chaseTiles = 7.0, closingTilesPerFrame = 0.1))
+    assert( ! EngageAdvance.closesDesignated(hasDesignated = false, beyondTiles = 3.0, chaseTiles = 7.0, closingTilesPerFrame = 0.1))
+    assert( ! EngageAdvance.closesDesignated(hasDesignated = true, beyondTiles = 0.0, chaseTiles = 7.0, closingTilesPerFrame = 0.1))
+    assert( ! EngageAdvance.closesDesignated(hasDesignated = true, beyondTiles = 7.1, chaseTiles = 7.0, closingTilesPerFrame = 0.1))
+    assert( ! EngageAdvance.closesDesignated(hasDesignated = true, beyondTiles = 3.0, chaseTiles = 7.0, closingTilesPerFrame = 0.0))
+    assert( ! EngageAdvance.closesDesignated(hasDesignated = true, beyondTiles = 3.0, chaseTiles = 7.0, closingTilesPerFrame = -0.1))
+  }
 }
