@@ -8,6 +8,7 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.{MarchDress, SquadState, MarchFacts, MarchLabel, SlotDiscipline, SquadRally, SuicideMission, UmsHold}
 import Utilities.?
 import Micro.Actions.BehaviorContract
+import Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior
 
 /**
  * March legs (owner order): rally stragglers, escort casters,
@@ -252,7 +253,7 @@ object MarchLegs extends BehaviorContract {
     // line marches instead of posing at the spawn. A strong compact pack
     // with no armed enemy in sight marches through for the same reason.
     val enemyNear = unit.matchups.enemies.exists(e =>
-      e.alive && e.likelyStillThere && Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior.isFresh(With.framesSince(e.lastSeen), e.unitClass.isBuilding) &&
+      e.alive && e.likelyStillThere && HuntBehavior.isFresh(With.framesSince(e.lastSeen), e.unitClass.isBuilding) &&
       MarchDress.enemyNear(unit.pixelDistanceEdge(e) * Maff.inv32))
     val skipCompactStrong = MarchDress.shouldSkipWait(
       squad.warriorsCasters.map(_.subjectiveValue).sum,

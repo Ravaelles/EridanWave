@@ -12,6 +12,7 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.{SquadState, MarchDress, MarchFacts, MarchLabel, RetreatVerdict, SuicideMission, ToothlessMarch, WithdrawAnchor}
 import Utilities.?
 import Micro.Actions.BehaviorContract
+import Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior
 
 /**
  * March orders: where each squad unit walks. One reason to change: the
@@ -115,7 +116,7 @@ object MarchOrders extends BehaviorContract {
     // for a blip unseen for 72f. Buildings are always fresh (they do
     // not move), so static lines dress exactly as before.
     val returning = ! marching && ! holdShuttle && unit.matchups.enemies.exists(e =>
-      e.alive && e.likelyStillThere && Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior.isFresh(With.framesSince(e.lastSeen), e.unitClass.isBuilding) &&
+      e.alive && e.likelyStillThere && HuntBehavior.isFresh(With.framesSince(e.lastSeen), e.unitClass.isBuilding) &&
       MarchDress.enemyNear(unit.pixelDistanceEdge(e) * Maff.inv32))
     val marchHome = ?(marching || holdShuttle, marchLabel, ?(returning, MarchLabel.ReturningToSlot, MarchLabel.MarchingHome))
     // Retreats carry their reason in parens on the visible march label:

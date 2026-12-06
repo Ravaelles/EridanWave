@@ -1,7 +1,5 @@
 package Tactic.Squads.Decisions
 
-import Tactic.Squads.Decisions.AttackModes._
-
 /**
  * Attack mode vote (owner order, pure flags for the suite): which
  * maneuver the attack squad names, first match wins. The squad feeds
@@ -17,7 +15,7 @@ object AttackModeVote {
     * HuntContact leaves aim differently, so they vote separately
     * even though they bill the same mode. */
   sealed trait Call {
-    def mode: AttackMode
+    def mode: AttackModes.AttackMode
   }
 
   case object Contain extends Call { val mode = AttackModes.ContainArmy }
