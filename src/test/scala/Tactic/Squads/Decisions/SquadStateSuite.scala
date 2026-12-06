@@ -156,11 +156,14 @@ class SquadStateSuite extends AnyFunSuite {
     // Owner order: no duels out of the gate - the forming line owns
     // every frame until it stands shoulder-to-shoulder, so nobody
     // trickles out ahead of the pack. UMS duels only; ladder keeps
-    // its scouting opening.
+    // its scouting opening. Pressure releases it early: a foe that
+    // can already hit us ends the drill, the line fights instead of
+    // posing through the first volley.
     assert(SquadState.forcedFormOpeningFrames == 72)
-    assert(SquadState.forcedForming(umsMode = true, frame = 0))
-    assert(SquadState.forcedForming(umsMode = true, frame = 71))
-    assert( ! SquadState.forcedForming(umsMode = true, frame = 72))
-    assert( ! SquadState.forcedForming(umsMode = false, frame = 0))
+    assert(SquadState.forcedForming(umsMode = true, frame = 0, pressured = false))
+    assert(SquadState.forcedForming(umsMode = true, frame = 71, pressured = false))
+    assert( ! SquadState.forcedForming(umsMode = true, frame = 72, pressured = false))
+    assert( ! SquadState.forcedForming(umsMode = false, frame = 0, pressured = false))
+    assert( ! SquadState.forcedForming(umsMode = true, frame = 0, pressured = true))
   }
 }

@@ -44,7 +44,9 @@ class ZealotFocusSuite extends AnyFunSuite {
   test("a nearly loaded blade spends its own volley first") {
     // Eleven frames on the gun: the most wounded hull inside a tile
     // and a fifth earns the plant - the walk-up must not donate the
-    // volley it already paid for. Past the band the nearest foe wins.
+    // volley it already paid for. Past the band the pick is empty and
+    // the caller falls back to the nearest foe (same hull, honest
+    // owner: the duel bills the far victim, never a focus pick).
     val plant = ZealotFocus.pickBest(
       Seq(row(foeId = 1, distTiles = 1.0, totalHp = 80.0, focusedBy = 0),
         row(foeId = 2, distTiles = 0.5, totalHp = 30.0, focusedBy = 0)),
@@ -54,7 +56,7 @@ class ZealotFocusSuite extends AnyFunSuite {
       Seq(row(foeId = 1, distTiles = 5.0, totalHp = 80.0, focusedBy = 0),
         row(foeId = 2, distTiles = 3.0, totalHp = 10.0, focusedBy = 0)),
       cooldownLeft = 11)
-    assert(walk.exists(_.foeId == 2))
+    assert(walk.isEmpty)
     assert(ZealotFocus.pickBest(Seq.empty, cooldownLeft = 11).isEmpty)
   }
 

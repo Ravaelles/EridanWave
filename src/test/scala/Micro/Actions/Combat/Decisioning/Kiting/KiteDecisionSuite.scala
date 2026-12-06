@@ -2346,6 +2346,12 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(pvp, zealot, duel.copy(victimStill = false, victimFacingAway = false)) == Kite(packMeleeNearby = true))
     assert(KiteDecision.decide(pvp, zealot, duel.copy(nearestEnemyTiles = 2.0)) == Kite(packMeleeNearby = true))
     assert(KiteDecision.decide(pvp, zealot, duel.copy(attackingMelee = false)) == Kite(packMeleeNearby = true))
+    // A blown margin owns the frame even when the blade stands still:
+    // a zealot planted at 2.2 is mid-swing, not disengaged - the kite
+    // holds until the press falls past the release, never stands down
+    // into the swing.
+    assert(KiteDecision.decide(pvp, zealot, duel.copy(marginHold = true, nearestEnemyTiles = 2.2)) == Kite(packMeleeNearby = true))
+    assert(KiteDecision.decide(pvp, zealot, duel.copy(crowdedHold = true, nearestEnemyTiles = 2.2)) == Kite(packMeleeNearby = true))
   }
 
   test("a slowlot crowd keeps the loaded volley kiting (Drag_v_Zeal)") {

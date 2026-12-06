@@ -31,8 +31,8 @@ case class VanguardSnapshot(
  * vanguard is. Read top-down: appliesRally, appliesPlant,
  * appliesYield - everything below is their detail. Pure numbers in,
  * one answer out; the legs only walk it. Geometry (steps, slots,
- * bands that pace feet) stays in AdjustLine - this object owns
- * whether, never how far.
+ * bands that pace feet) stays in AdjustLineBack/Forward - this object
+ * owns whether, never how far.
  */
 object AdjustLineVerdict {
 
@@ -67,7 +67,7 @@ object AdjustLineVerdict {
   def rallyLatched(unitId: Int, safe: Boolean, nearestMateTiles: Double): Boolean =
     rallying(
       unitId,
-      fires    = ralliesToPack(safe, nearestMateTiles),
+      fires    = appliesRally(safe, nearestMateTiles),
       releases = ! safe || nearestMateTiles < rallyReleaseTiles)
 
   /** Applies: the won outranging duel plants (owner order) - a longer

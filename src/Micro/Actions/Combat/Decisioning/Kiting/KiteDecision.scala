@@ -80,7 +80,12 @@ object KiteDecision {
         // after the plant above, so a loaded gun still spends first;
         // cooling hulls stand down instead of kiting air. Inside the
         // band, ranged victims and non-dragoons keep today's legs.
-        case Kite(_) if KiteEngine.holdsUnthreatening(f.isDragoon, f.attackingMelee, f.nearestEnemyTiles, f.victimStill, f.victimFacingAway) => StandDown
+        // Never inside a blown veto or a live press: a still blade
+        // inside the margin or the crowd is mid-swing, not disengaged -
+        // the veto owns those frames until the press falls past the
+        // release. Hydras closing and guns nearby veto the same way: a
+        // still zealot beside a real press never stands the kite down.
+        case Kite(_) if ! f.marginHold && ! f.crowdedHold && ! f.hydraClosing && ! f.gunsNear && KiteEngine.holdsUnthreatening(f.isDragoon, f.attackingMelee, f.nearestEnemyTiles, f.victimStill, f.victimFacingAway) => StandDown
         case other => other
       }
       .getOrElse(StandDown)

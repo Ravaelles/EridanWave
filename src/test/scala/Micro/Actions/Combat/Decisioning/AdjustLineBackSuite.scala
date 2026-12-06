@@ -36,5 +36,9 @@ class AdjustLineBackSuite extends AnyFunSuite {
     assert(math.abs(AdjustLineBack.yieldStep(ownTiles = 4.9, avgTiles = 5.0) + 0.085) < 1e-9)
     assert(math.abs(AdjustLineBack.yieldStep(ownTiles = 4.4, avgTiles = 5.0) + 0.51) < 1e-9)
     assert(math.abs(AdjustLineBack.yieldStep(ownTiles = 3.0, avgTiles = 5.0) + 1.7) < 1e-9)
+    // Clamped: an unguarded call never steps forward - the callers
+    // guard via appliesYield, the kernel refuses anyway.
+    assert(AdjustLineBack.yieldStep(ownTiles = 5.5, avgTiles = 5.0) == 0.0)
+    assert(AdjustLineBack.yieldStep(ownTiles = 5.0, avgTiles = 5.0) == 0.0)
   }
 }

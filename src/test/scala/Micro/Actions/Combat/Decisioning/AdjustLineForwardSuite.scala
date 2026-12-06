@@ -15,5 +15,9 @@ class AdjustLineForwardSuite extends AnyFunSuite {
     assert(AdjustLineForward.advanceStep(ownTiles = 5.0, avgTiles = 5.0) == 0.1)
     assert(AdjustLineForward.advanceStep(ownTiles = 5.5, avgTiles = 5.0) == 0.6)
     assert(AdjustLineForward.advanceStep(ownTiles = 6.0, avgTiles = 5.0) == 1.1)
+    // Clamped: an unguarded call never steps back - the callers guard
+    // via appliesAdvance, the kernel refuses anyway (epsilon: the
+    // nudge arithmetic leaves sub-pixel dust, never a real step).
+    assert(math.abs(AdjustLineForward.advanceStep(ownTiles = 4.9, avgTiles = 5.0)) < 1e-9)
   }
 }

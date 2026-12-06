@@ -95,7 +95,7 @@ object EngageAdvance {
    * the march. Only hulls healthy enough to trade contact (the
    * kite-ban bar - a wounded hull walking into blades donates instead
    * of fighting, 1DragWounded f11 closein dead by f100 without a shot). */
-  var forcedAttackTiles: Double = 2.5
+  val forcedAttackTiles: Double = 2.5
 
   /**
    * Forced-duel window (pure flags for the suite, owner order): a
@@ -128,7 +128,7 @@ object EngageAdvance {
     * orders every other frame (1Drag_v_1Zeal AdvanceGate/ForceAttack
     * flap). Any enemy inside our reach plus two tiles bills the duel,
     * never the march. */
-  var contactDuelTiles: Double = 2.0
+  val contactDuelTiles: Double = 2.0
 
   /**
    * Duel owns contact (pure flags for the suite): a foe inside our
@@ -141,11 +141,13 @@ object EngageAdvance {
   /** Closing designated duel (owner order, 4+3Zeal): the duel owns a
    * designated foe inside the chase band while the gap shrinks - a
    * meeting engagement is never a march, whatever the lobby says.
-   * Static sightings keep the old pack-arrival gate: only a closing
-   * foe proves the duel instead of a screen. Distances in tiles,
-   * closing positive toward each other. */
-  def closesDesignated(hasDesignated: Boolean, beyondTiles: Double, chaseTiles: Double, closingTilesPerFrame: Double): Boolean =
-    hasDesignated && beyondTiles > 0.0 && beyondTiles <= chaseTiles && closingTilesPerFrame > 0.0
+   * Designation lives in the caller (a live visible target is the
+   * pick, a fog memory never proves the duel). Static sightings keep
+   * the old pack-arrival gate: only a closing foe proves the duel
+   * instead of a screen. Distances in tiles, closing positive toward
+   * each other. */
+  def closesDesignated(beyondTiles: Double, chaseTiles: Double, closingTilesPerFrame: Double): Boolean =
+    beyondTiles > 0.0 && beyondTiles <= chaseTiles && closingTilesPerFrame > 0.0
 
   /** Cooling guns never close (owner order, 1Drag_v_1Zeal): a ranged
     * hull with frames left on the gun holds or yields instead of

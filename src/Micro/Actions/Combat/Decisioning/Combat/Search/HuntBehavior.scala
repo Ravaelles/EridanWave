@@ -105,6 +105,10 @@ object HuntBehavior extends PerGame with Micro.Actions.BehaviorContract {
     // the walk-down beside it.
     if ( ! unit.hasLandPathTo(foe.get)) {
       Debugging.Probe.note("Hunt", unit.id, s"unreachable ${foe.get.pixel.x},${foe.get.pixel.y}")
+      // Release the latch: an unreachable memory is huntable and fresh
+      // forever, so holding it would pin this decline every frame -
+      // the next frame roams or picks the next memory instead.
+      unit.agent.huntTarget = None
 
       return false
     }

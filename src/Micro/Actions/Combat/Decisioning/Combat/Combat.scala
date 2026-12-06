@@ -385,8 +385,7 @@ private[Decisioning] object TechniquePipeline {
       // Arrival hands back with the rally legs (same vote, same band):
       // an arrived hull brawls with its pack instead of standing down.
       UnitControl.claimedIf(combat.shouldEngage && advance &&
-        ! (Tactic.Squads.MarchOrders.outlierStandsDown(unit) &&
-          unit.pixelDistanceCenter(unit.squad.map(_.centroidGround).getOrElse(unit.pixel)) > 3 * 32) &&
+        ! Tactic.Squads.MarchOrders.outlierNeedsRally(unit) &&
         Brawl.allowed(unit) && Brawl(unit))
   }
 

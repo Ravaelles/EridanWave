@@ -5,7 +5,7 @@ import ProxyBwapi.Races.Protoss
 import org.scalatest.funsuite.AnyFunSuite
 
 /**
- * AdjustLine: while the line is still forming, a hull standing ahead of
+ * DressLine: while the line is still forming, a hull standing ahead of
  * its squad average walks straight back to average-minus-tolerance
  * instead of posing out front alone. Four dragoons start staggered
  * (one ~2.5 tiles ahead of the pack average) against a passive foe;
@@ -13,7 +13,7 @@ import org.scalatest.funsuite.AnyFunSuite
  * A hold-everything control run proves the scenario is sensitive: with
  * no adjustment the outlier stays ahead, with it the line converges.
  */
-class AdjustLineSuite extends AnyFunSuite with StarEngineSuite {
+class DressLineSuite extends AnyFunSuite with StarEngineSuite {
 
   override def tags: Map[String, Set[String]] =
     super.tags.map { case (n, s) => n -> (s + StarEngineTags.Formation.name + StarEngineTags.Dragoon.name) }

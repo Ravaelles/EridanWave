@@ -33,8 +33,10 @@ object GuardBreak {
    * walk is a closein to a firing position, never an attack order -
    * attack orders follow deserters out of the line and feed the grind
    * piecemeal, while a firing position holds the concave. Fires only
-   * where nothing claimed, like the guard break above. Distances
-   * center-based, like the reach they extend. */
+   * where nothing claimed, like the guard break above. Distances are
+   * edge-based pixelsToGetInRange, the same vintage the forced
+   * window (forcesDuelWindow) and the closing gate (closesDesignated)
+   * read - one band, never two. */
   def shouldForceDesignated(
     isWarrior: Boolean,
     canMove: Boolean,

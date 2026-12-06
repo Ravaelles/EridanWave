@@ -118,7 +118,7 @@ object MarchOrders extends BehaviorContract {
     // for a blip unseen for 72f. Buildings are always fresh (they do
     // not move), so static lines dress exactly as before.
     val returning = ! marching && ! holdShuttle && unit.matchups.enemies.exists(e =>
-      e.likelyStillThere && Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior.isFresh(With.framesSince(e.lastSeen), e.unitClass.isBuilding) &&
+      e.alive && e.likelyStillThere && Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior.isFresh(With.framesSince(e.lastSeen), e.unitClass.isBuilding) &&
       MarchDress.enemyNear(unit.pixelDistanceEdge(e) * Maff.inv32))
     val marchHome = ?(marching || holdShuttle, marchLabel, ?(returning, MarchLabel.ReturningToSlot, MarchLabel.MarchingHome))
     // Retreats carry their reason in parens on the visible march label:
@@ -270,6 +270,24 @@ object MarchOrders extends BehaviorContract {
               ! unit.agent.toAttack.exists(_.unitClass.isStaticDefense)),
           SquadState.medianContact(squad, With.frame)))
 
+  /** Arrival band, in tiles: inside this of the pack centroid the hull
+   * counts as home - the rally walks only the genuinely displaced,
+   * arrived hulls fight with the pack instead of posing. */
+  val outlierArrivalTiles: Double = 3.0
+
+  /**
+   * Outlier rally need (one predicate for the brawl, the outer gate,
+   * the safety and the terminal): the shared stand-down vote plus the
+   * arrival band - an arrived hull brawls with its pack instead of
+   * standing down. Fliers never stand down above, so the ground
+   * centroid is the only home this reads. The march rally leg keeps
+   * its own raw vote (it walks arrived hulls through home instead of
+   * holding them), like the outlier leg below.
+   */
+  def outlierNeedsRally(unit: FriendlyUnitInfo): Boolean =
+    outlierStandsDown(unit) &&
+      unit.pixelDistanceCenter(unit.squad.map(_.centroidGround).getOrElse(unit.pixel)) > outlierArrivalTiles * 32.0
+
   /**
    * Chase contact (owner order, 8Drag mirror): an enemy inside the kite
    * chase band the hull already walks at counts as pressed for the
@@ -419,7 +437,7 @@ object MarchOrders extends BehaviorContract {
       ! ClusterPosture.overrulesRetreat(squad.battlePosture, facts.armyUnitsScore) &&
       // Slowlot press (owner order, DragZeal): a pressing dragoon never
       // sees the army retreat - the squad may walk home without it.
-      ! Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat.dragoonPressesSlowlot(unit)
+      ! pressSlowlot
     // Stage 2 motion verdict: tick the desired owner from the fresh duel
     // and dressing scans. The gates read the latched side instead of
     // re-deriving their own; the legs always march, the technique duels
@@ -448,11 +466,11 @@ object MarchOrders extends BehaviorContract {
       unit.squad.exists(s => SquadState.update(s, With.frame) == SquadState.FormationPending)
     // Contact release (owner order, 4+3Zeal): a dressed line that meets
     // the enemy stops dressing - the duel owns contact frames (its own
-    // reach plus the contact band) instead of posing through them while
-    // the march walks the line home and back.
+    // reach plus the contact band, same vintage the technique reads)
+    // instead of posing through them while the march walks the line
+    // home and back.
     val foeNearContact = unit.matchups.enemies.exists(e =>
-      e.alive && e.visible && e.unitClass.isWarrior &&
-      unit.pixelDistanceEdge(e) <= (unit.pixelRangeMax + EngageAdvance.contactDuelTiles) * 32.0)
+      e.alive && e.visible && e.unitClass.isWarrior && unit.canAttack(e, EngageAdvance.contactDuelTiles))
     val wanted = MotionVerdict.desired(verdictRetreat, marchUnit.hasDuel && ! catchUpFullSpeed, farWaitHolding(unit) || assemblyHolding(unit) || drilling, foeNearContact)
     MotionVerdict.update(unit.id, wanted, With.frame)
     val verdictDuel = MotionVerdict.held(unit.id, With.frame) == MotionVerdict.Duel
@@ -726,7 +744,7 @@ object MarchOrders extends BehaviorContract {
     // line marches instead of posing at the spawn. A strong compact pack
     // with no armed enemy in sight marches through for the same reason.
     val enemyNear = unit.matchups.enemies.exists(e =>
-      e.likelyStillThere && Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior.isFresh(With.framesSince(e.lastSeen), e.unitClass.isBuilding) &&
+      e.alive && e.likelyStillThere && Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior.isFresh(With.framesSince(e.lastSeen), e.unitClass.isBuilding) &&
       MarchDress.enemyNear(unit.pixelDistanceEdge(e) * Maff.inv32))
     val skipCompactStrong = MarchDress.shouldSkipWait(
       squad.warriorsCasters.map(_.subjectiveValue).sum,

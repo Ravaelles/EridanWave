@@ -52,6 +52,13 @@ object BeZealotVsZealot extends Action {
     unit.agent.toAttack = focusPick
     val target = focusPick.orElse(unit.matchups.targetNearest)
 
+    // Army share for the UMS fallback floor (owner order,
+    // 4+3Zeal_v_4+3Zeal): the local grind's skim split - the same
+    // vintage FightOrFlee reads, so the brain and the vote agree.
+    // Duels without a local battle read the global grind instead.
+    val duelBattle = unit.battle.getOrElse(With.battles.globalAttack)
+    val duelUs = duelBattle.us.skimStrengthUnits
+    val duelFoe = duelBattle.enemy.skimStrengthUnits
     DuelDecision.decide(DuelDecision.DuelFacts(
       outnumbered = DuelDecision.outnumberedBy(
         unit.matchups.threatsInPixels(24).filter(Protoss.Zealot).count(_.presumptiveTarget.contains(unit)),
@@ -62,7 +69,9 @@ object BeZealotVsZealot extends Action {
         && target.exists(enemy =>
         enemy.presumptiveTarget.exists(ally =>
           ally.friendly.exists(_.agent.shouldFight)
-          || unit.totalHealth * (1 + unit.confidence11) > enemy.totalHealth)))) match {
+          || unit.totalHealth * (1 + unit.confidence11) > enemy.totalHealth)),
+      umsDuel = With.umsMode,
+      armyShare = Maff.nanToZero(duelUs / Math.max(1, duelUs + duelFoe)))) match {
       case DuelDecision.FallbackOutnumbered =>
         return UnitControl.Declined
 

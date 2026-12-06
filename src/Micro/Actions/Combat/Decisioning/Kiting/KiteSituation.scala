@@ -467,11 +467,13 @@ object KiteSituation {
     // Slowlot crowd (owner order, Drag_v_Zeal): more than three slow
     // blades inside three tiles keep the hull yielding until at most
     // two stay inside three-two. Single latch update per frame.
+    // Visible only, like the crowd valve below - a stale memory never
+    // holds the pack while the valve sees nothing to walk from.
     val slowlotNear3 = matchupThreats.count(t =>
-      t.likelyStillThere && Utilities.UnitFilters.IsSlowlot(t) &&
+      t.likelyStillThere && t.visible && Utilities.UnitFilters.IsSlowlot(t) &&
       unit.pixelDistanceEdge(t) <= 3.0 * 32.0)
     val slowlotNear32 = matchupThreats.count(t =>
-      t.likelyStillThere && Utilities.UnitFilters.IsSlowlot(t) &&
+      t.likelyStillThere && t.visible && Utilities.UnitFilters.IsSlowlot(t) &&
       unit.pixelDistanceEdge(t) <= 3.2 * 32.0)
     val crowdedHold = KiteEngine.updateCrowdedHold(unit.id, slowlotNear3, slowlotNear32,
       Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway.Place.boxed(unit.id) ||

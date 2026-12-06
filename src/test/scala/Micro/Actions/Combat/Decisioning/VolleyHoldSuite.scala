@@ -65,5 +65,9 @@ class VolleyHoldSuite extends AnyFunSuite {
     assert( ! VolleyHold.isAllowedToVolley(retreating = true, cooldownLeft = 0, designatedInRange = true, oneTouchVeto = false, marginHold = false))
     assert( ! VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = 5, designatedInRange = true, oneTouchVeto = false, marginHold = false))
     assert( ! VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = 0, designatedInRange = false, oneTouchVeto = false, marginHold = false))
+    // The crowd veto binds like the margin: a surrounded hull never
+    // plants into the pack, loaded or not.
+    assert( ! VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = 0, designatedInRange = true, oneTouchVeto = false, marginHold = false, crowdedHold = true))
+    assert(VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = 0, designatedInRange = true, oneTouchVeto = false, marginHold = false, crowdedHold = false))
   }
 }

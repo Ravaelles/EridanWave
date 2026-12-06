@@ -184,10 +184,14 @@ object AsDragoon extends Micro.Actions.BehaviorContract {
         Place.lastResort(unit).filter(s => ! aborts(s))
       }
     if (stepped.isEmpty) {
-      // Own the frame (owner order, Drag_v_Zeal): a cooling gun with no
+      // Own the frame (owner order, Drag_v_Zeal): a LOADED gun with no
       // step holds its gap instead of standing Attack down into
-      // contact - the volley phase already passed on loaded guns, so
-      // holding loses no volley the chase would have spent.
+      // contact - holding spends the volley the chase would have fired
+      // from farther out. A cooling gun owns nothing here: holding
+      // under blades with an empty gun donates the hull, so the frame
+      // falls through to the Retreat below, which flees far instead.
+      if (unit.cooldownLeft > 0) return false
+
       Debugging.Probe.note("KiteGate", unit.id, "stand, no step")
       unit.agent.act("KiteStand")
       unit.agent.decision.set(unit.pixel)

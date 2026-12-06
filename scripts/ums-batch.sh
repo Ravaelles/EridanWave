@@ -11,6 +11,7 @@
 # Duel mode (head-to-head before/after comparisons): pick maps and reps
 # explicitly and keep every game log for later reading:
 #   bash scripts/ums-batch.sh --maps=3Drag_v_3Drag,4Drag_v_4Drag,8Drag_v_8Drag --times=2 [--timeout SECS] [--log-dir DIR]
+#   (--times=2 to przyklad A/B; do survey wystarczy 1)
 #   --maps: comma-separated map names; each is a unique substring match
 #     against maps/ (or a path), so "3Drag_v_3Drag" finds
 #     maps/ums/rav/protoss/3Drag_v_3Drag.scm. Ambiguous names abort

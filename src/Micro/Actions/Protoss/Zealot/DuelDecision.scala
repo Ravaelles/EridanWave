@@ -16,7 +16,11 @@ object DuelDecision {
    * map (same speed, no cannons), it just donates swings walking
    * home. Past minus five percent the fallback resumes: feeding a
    * lost grind donates the ball. Ladder keeps the old per-hull
-   * verdict - reinforcements and cannons can still save a rout. */
+   * verdict - reinforcements and cannons can still save a rout.
+   * Share is global skim (us over us-plus-foe), read like the local
+   * grind on single-battle duel maps. The floor sits at 47.5% skim -
+   * five percent relatively below parity - fights at the floor,
+   * fallbacks below it. */
   val fightShareFloor: Double = 0.475
 
   /** Fallback permission (pure flags for the suite): ladder blades

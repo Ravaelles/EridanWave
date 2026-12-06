@@ -6,7 +6,9 @@ import ProxyBwapi.Races.Protoss
  * Cooldown bars (owner order): the unconditional yields - a contact
  * press inside 2.8 first of all, then a long-empty PvZ gun, a ling
  * inside 3.3, a mirror blade inside 3.4. Each answers only its own
- * press; the ladder order lives in KiteDecision.
+ * press; the ladder order lives in KiteDecision. Thin seam, no direct
+ * suite: every bar delegates to pinned KiteEngine kernels, covered via
+ * KiteDecisionSuite like KiteSituation.read.
  */
 object KiteCooldownBars {
 

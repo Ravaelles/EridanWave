@@ -156,18 +156,6 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
       case (snap, centroid, own, avg) if AdjustLineVerdict.appliesYield(snap, AdjustLineBack.vanguardGateTiles) => (centroid, own, avg)
     }
 
-  /**
-   * Rear verdict (advance leg only, never the leash): this hull
-   * behind its squad average past the same gate - the forward twin
-   * of the vanguard above, same snapshot, opposite gap. aheadOfPack
-   * never reads it: a lagging hull is no vanguard, and the drill
-   * leash must not hold it back.
-   */
-  private def rearVerdict(unit: FriendlyUnitInfo): Option[(Pixel, Double, Double)] =
-    lineSnapshot(unit).collect {
-      case (snap, centroid, own, avg) if AdjustLineVerdict.appliesAdvance(snap, AdjustLineBack.vanguardGateTiles) => (centroid, own, avg)
-    }
-
   /** Ahead of the pack (thin read over the verdict above): the attack
     * leash asks this instead of re-deriving the vanguard. */
   def aheadOfPack(unit: FriendlyUnitInfo): Boolean = vanguardVerdict(unit).isDefined
@@ -239,20 +227,21 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
     rallyMate(unit).filter(mate =>
       AdjustLineVerdict.rejoinsPack(unit.pixelDistanceCenter(mate.pixel) * Maff.inv32)) match {
       case Some(mate) => walkToMate(unit, combat, mate.pixel)
-      case None => vanguardVerdict(unit) match {
-        case Some((foe, own, avg)) =>
+      // One snapshot for both gaps (owner order): the vanguard and
+      // the rear read the same line, never two vintages of it - a
+      // foe that dies between the two reads used to dress one step
+      // and yield the next. Yield first, then advance, like before.
+      case None => lineSnapshot(unit) match {
+        case Some((snap, foe, own, avg)) if AdjustLineVerdict.appliesYield(snap, AdjustLineBack.vanguardGateTiles) =>
           // Ahead of the pack: yield back toward the line (unchanged).
           walkDressedStep(unit, combat, foe, AdjustLineBack.yieldStep(own, avg))
-        case None =>
+        case Some((snap, foe, own, avg)) if AdjustLineVerdict.appliesAdvance(snap, AdjustLineBack.vanguardGateTiles) =>
           // Behind the pack (owner order, Drag_v_HydraUpg): walk up to
           // the line - the forward twin of the yield above, same walk,
           // opposite step. Never the leash: aheadOfPack reads the
           // vanguard verdict only.
-          rearVerdict(unit) match {
-            case None => false
-            case Some((foe, own, avg)) =>
-              walkDressedStep(unit, combat, foe, AdjustLineForward.advanceStep(own, avg))
-          }
+          walkDressedStep(unit, combat, foe, AdjustLineForward.advanceStep(own, avg))
+        case _ => false
       }
     }
   }

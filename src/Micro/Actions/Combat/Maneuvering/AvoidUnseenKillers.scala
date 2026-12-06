@@ -76,12 +76,15 @@ object AvoidUnseenKillers extends BehaviorContract {
    * pocket is only maybe dying).
    */
   def reasonableAway(unit: FriendlyUnitInfo, foePx: Pixel, away: Pixel, fleeTiles: Double): Pixel = {
-    val nearby = unit.tile.tilesInRadius(IsReasonablePositionToRun.lookupRadiusTiles).view.flatMap(_.units).toSeq
-    val minerals = nearby.filter(_.unitClass.isMinerals).map(_.pixel)
-    val geysers = nearby.filter(_.unitClass.isGas).map(_.pixel)
     val medoids = IsReasonablePositionToRun.clusterMedoids
-    def reasonable(p: Pixel): Boolean =
+    // Candidate-local nets (owner order): the straight point and the
+    // ring rays stand up to a stride away, so each reads the minerals
+    // around itself - a hull-local net misses the pocket the candidate
+    // sits in and vetoes on pockets the candidate never visits.
+    def reasonable(p: Pixel): Boolean = {
+      val (minerals, geysers) = IsReasonablePositionToRun.netsAround(p.tile, IsReasonablePositionToRun.lookupRadiusTiles)
       IsReasonablePositionToRun.check(p, foePx, (_: Tile).walkable, minerals, geysers, medoids)
+    }
     if (reasonable(away)) return away
 
     (0 until KiteEngine.scanDirs).view

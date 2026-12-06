@@ -9,7 +9,9 @@ import Mathematics.Maff
  * already on it, so the duel the pack deletes first owns the pick
  * and the line stops spreading volleys it cannot finish. A nearly
  * loaded gun spends its own volley first (most wounded inside a tile
- * and a fifth), falling back to the nearest foe past the band.
+ * and a fifth), else nothing - past the band the caller falls back
+ * to the nearest foe, so the duel bills the far victim instead of a
+ * focus pick that cannot join the pack.
  * Only the duel's own pick travels here: the brain feeds live rows,
  * the ladder owns every other pick, and no second scoring ladder
  * grows beside Target (rule 19).
@@ -56,11 +58,12 @@ object ZealotFocus {
     Maff.minBy(rows.view.filter(_.distTiles <= focusBandTiles))(r => score(r.totalHp, r.focusedBy))
 
   /** Volley pick (pure rows for the suite): the most wounded hull
-   * inside a tile and a fifth, else the nearest foe anywhere. */
-  def pickCooling(rows: Seq[FocusRow]): Option[FocusRow] = {
+   * inside a tile and a fifth, else nothing - past the band the caller
+   * falls back to the nearest foe instead of designating across the
+   * map (same target, honest owner: the duel bills the far victim,
+   * never a focus pick that cannot join the pack). */
+  def pickCooling(rows: Seq[FocusRow]): Option[FocusRow] =
     Maff.minBy(rows.view.filter(_.distTiles <= coolingBandTiles))(_.totalHp)
-      .orElse(Maff.minBy(rows.view)(_.distTiles))
-  }
 
   /** Designated victim (pure rows for the suite): cooling guns join
    * the pack, nearly loaded ones spend first. Nothing picked means

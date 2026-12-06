@@ -23,5 +23,5 @@ object AdjustLineForward {
    * branch only ever steps forward.
    */
   def advanceStep(ownTiles: Double, avgTiles: Double): Double =
-    (ownTiles - avgTiles) + vanguardForwardTiles
+    math.max(0.0, (ownTiles - avgTiles) + vanguardForwardTiles)
 }

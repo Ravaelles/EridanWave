@@ -66,6 +66,18 @@ object IsReasonablePositionToRun extends PerGame {
     ! geysers.exists(g => spot.pixelDistance(g) < geyserClearTiles * 32.0)
 
   /**
+   * Resource nets (one home for the mineral/gas scan): every run-spot
+   * verdict reads the nets around the candidate it judges, never a
+   * hull-local one - candidate-local nets never miss the pocket the
+   * candidate sits in nor veto on pockets it never visits.
+   */
+  def netsAround(tile: Tile, radiusTiles: Int): (Seq[Pixel], Seq[Pixel]) = {
+    val nearby = tile.tilesInRadius(radiusTiles).view.flatMap(_.units).toSeq
+    (nearby.filter(_.unitClass.isMinerals).map(_.pixel),
+      nearby.filter(_.unitClass.isGas).map(_.pixel))
+  }
+
+  /**
    * Slide the spot off every violated ring along the away-ray (resource
    * to spot): the run direction survives, only the distance grows.
    * Bounded (three passes over a handful of pixels): a settled spot
@@ -178,6 +190,8 @@ object IsReasonablePositionToRun extends PerGame {
    */
   private var medoidsCache: Option[Seq[Pixel]] = None
 
+  /** Memoized middles (no direct suite: the accessor only caches,
+   * clusterMinerals/medoid own the pins above, reset clears below). */
   def clusterMedoids: Seq[Pixel] = medoidsCache.getOrElse {
     val out = clusterMinerals(
       With.units.neutral.view.filter(_.unitClass.isMinerals).map(_.pixel).toSeq,

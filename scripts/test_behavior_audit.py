@@ -141,5 +141,23 @@ DEATHWATCH trail: f823 [2890, 2105]; f847 [2915, 2118]; f871 [2930, 2130]; f895 
         self.assertIn("### Abnormal stillness: none (no position trails logged)", out)
 
 
+class TopTransitionsTest(unittest.TestCase):
+
+    def test_prefixed_chains_group_by_behavior(self):
+        # Frame prefixes never split a behavior: "11-Attack" and
+        # "12-Attack" count one edge, not two singletons below min_count.
+        chains = ["11-Attack", "12-Kite/KiteAway", "13-Attack",
+                  "14-Kite/KiteAway", "15-Attack", "16-Kite/KiteAway"]
+        trans = ba.top_transitions(chains)
+        self.assertIn(("attack", "Kite/KiteAway", 3), trans)
+        # The reverse edge fires only twice - below min_count it stays
+        # quiet instead of naming half a rotation.
+        self.assertNotIn(("Kite/KiteAway", "attack", 2), trans)
+
+    def test_rare_edges_stay_quiet(self):
+        chains = ["Attack", "Kite/KiteAway", "Attack"]
+        self.assertEqual(ba.top_transitions(chains), [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

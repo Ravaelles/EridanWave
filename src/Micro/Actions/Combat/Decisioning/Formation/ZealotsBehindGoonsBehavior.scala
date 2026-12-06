@@ -14,7 +14,7 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
  * dragoon average they fall back to it, the rest advance on the foe.
  * Unupgraded legs still never duel hydras they cannot touch alone:
  * the duel owns engaged hulls, the press owns the brawl, and the
- * exceptions below own the rest. Same approach as AdjustLine (one
+ * exceptions below own the rest. Same approach as AdjustLineBack (one
  * verdict reads the gaps, one leg walks back to
  * anchor-minus-tolerance), only the anchor differs: the foremost
  * Dragoon, not the pack average. Exceptions (own gate below, same
@@ -78,7 +78,7 @@ object ZealotsBehindGoonsBehavior extends Micro.Actions.BehaviorContract {
     // Static push (owner order): inside ten tiles of enemy buildings with
     // local advantage the blades fight instead of holding behind the guns
     // - the hold would walk the fight away from the wall it came to breach.
-    // Same decider as the AdjustLine fallback above, so the two legs never
+    // Same decider as the AdjustLineBack fallback above, so the two legs never
     // disagree at the wall. Weaker bar than the open-field overmatch: even
     // odds push at the wall, the double needs open ground.
     // Scan is the shared wallScan: same filters the leg ran inline.

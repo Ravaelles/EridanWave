@@ -210,7 +210,11 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
           Commander.attack(unit, victim)
           true
         })
-      val forceVictim = combat.target.filter(t =>
+      // Live victims only (owner order): a stale fog memory or a
+      // corpse never earns a walk - the tail would chase a ghost out
+      // of the line instead of holding the concave. Edge-based
+      // distance, the same vintage the forced window reads.
+      val forceVictim = combat.target.filter(t => t.alive && t.visible &&
         GuardBreak.shouldForceDesignated(
           isWarrior = unit.unitClass.isWarrior,
           canMove = unit.canMove,
@@ -219,7 +223,7 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
           drilling = Tactic.Squads.MarchOrders.isDrilling(unit),
           retreating = combat.shouldRetreat,
           totalHp = unit.totalHealth,
-          designatedBeyondTiles = unit.pixel.pixelDistance(t.pixel) * Maff.inv32 - unit.pixelRangeMax * Maff.inv32))
+          designatedBeyondTiles = unit.pixelsToGetInRange(t) * Maff.inv32))
       // Designated-victim cover (owner order, 4+3Zeal): an unclaimed
       // hull with a designated victim just out of reach walks it down
       // instead of posing - the duel abstained and the march never
@@ -236,7 +240,7 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
 
         true
       })
-      val tailClaimed = guardBroken || forceBroken || Tactic.Squads.Decisions.SquadState.allows(unit, EngagePipeline.CoolingSlideDuelStage.name) && EngagePipeline.CoolingSlideDuelStage.shouldRun(unit, combat, advance).claimed
+      val tailClaimed = guardBroken || forceBroken || (Tactic.Squads.Decisions.SquadState.allows(unit, EngagePipeline.CoolingSlideDuelStage.name) && EngagePipeline.CoolingSlideDuelStage.shouldRun(unit, combat, advance).claimed)
       if ( ! tailClaimed) {
         Debugging.Probe.note("Duel", unit.id, s"terminal-declined advance=$advance tech=${combat.technique}")
         // Explicit hold in contact (owner order, unit-state dispatch):
@@ -245,9 +249,9 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
         // reach plus two - the hull keeps its orders instead of falling
         // through to whoever runs after Combat. Probe only, never an
         // order: issuing here would cancel the firing solution the
-        // volley above may spend next frame. Change-only.
-        if (unit.matchups.enemies.exists(e =>
-          e.alive && e.visible && e.unitClass.isWarrior && unit.canAttack(e, EngageAdvance.contactDuelTiles)))
+        // volley above may spend next frame. Change-only. Same vintage
+        // the snapshot wrote above, never a second read.
+        if (combat.foeNearContact)
           Debugging.Probe.note("UnitHold", unit.id, s"contact-abstain state=${unitState.key}")
       }
     }

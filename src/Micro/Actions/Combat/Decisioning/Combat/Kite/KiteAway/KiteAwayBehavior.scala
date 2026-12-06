@@ -97,8 +97,9 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
    * attack order into the pocket. Scoped to KiteAway hulls: carriers,
    * reavers and workers keep today's Attack. Mirrors run()'s decline
    * gates (kill-switch, yolo, banked stock, no-move, kitable hull), so
-   * the two never disagree about who owns the frame. Static standoff
-   * needs no mirror: it claims its own frame, starving Attack anyway.
+   * the two never disagree about who owns the frame. The static
+   * standoff reads the same pure gate the leg executes (no move), so
+   * Attack stands down instead of overwriting the step-out.
    */
   def wantsKite(unit: FriendlyUnitInfo): Boolean = {
     if ( ! appliesToUnit(unit)) return false
@@ -111,6 +112,8 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
     if (profile.skipKiting(With.self.minerals)) return false
 
     if ( ! unit.canMove) return false
+
+    if (standsOff(unit, profile)) return true
 
     if ( ! kitable(unit, profile)) return false
 
@@ -163,17 +166,25 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
   // committed pushes (shouldFight) are untouched; the attack window lapses
   // once fire stops, so the squad resumes on its own (hysteresis).
   private def staticStandoff(unit: FriendlyUnitInfo, combat: Combat, profile: KiteProfile): Boolean = {
+    if ( ! standsOff(unit, profile)) return false
+
+    val threat = Maff.minBy(unit.matchups.threats.filter(_.unitClass.isStaticDefense))(_.pixelDistanceEdge(unit))
+    stepOut(unit, combat, threat.get, standoffGap(unit, threat.get, profile))
+
+    true
+  }
+
+  /** Standoff intent (pure read for wantsKite below): the same gate the
+   * leg executes, without the move - Attack stands down on a standoff
+   * hull instead of overwriting the step-out with an attack order into
+   * the static's reach. */
+  private def standsOff(unit: FriendlyUnitInfo, profile: KiteProfile): Boolean = {
     if ( ! standoffHot(unit)) return false
 
     val threat = Maff.minBy(unit.matchups.threats.filter(_.unitClass.isStaticDefense))(_.pixelDistanceEdge(unit))
     if (threat.isEmpty) return false
 
-    val gap = standoffGap(unit, threat.get, profile)
-    if (gap <= 0) return false
-
-    stepOut(unit, combat, threat.get, gap)
-
-    true
+    standoffGap(unit, threat.get, profile) > 0
   }
 
   private def standoffHot(unit: FriendlyUnitInfo): Boolean = {

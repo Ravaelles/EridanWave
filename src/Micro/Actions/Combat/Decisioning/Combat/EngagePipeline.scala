@@ -523,9 +523,7 @@ private[Decisioning] object EngagePipeline {
       // One shared predicate (the march leg, the brawl and the
       // terminal read the same arrival), so nobody disagrees about
       // who rallies.
-      val home = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
-      val outlier = Tactic.Squads.MarchOrders.outlierStandsDown(unit) &&
-        unit.pixelDistanceCenter(home) > 3 * 32
+      val outlier = Tactic.Squads.MarchOrders.outlierNeedsRally(unit)
       // Forced drill (owner order): while the window runs nobody charges,
       // no matter what - not on sight, not on contact, not for the pack.
       // The bitten vanguard rallies home through the outlier leg above
@@ -570,10 +568,9 @@ private[Decisioning] object EngagePipeline {
         squadEngagingOn  = combat.squadEngagingOn) || combat.shouldChase
       // Arrival hands back like the permission above: the fallback
       // recomputes the same vote, never a stricter one.
-      val home = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
       safetyClear(
         bladeArrival,
-        Tactic.Squads.MarchOrders.outlierStandsDown(unit) && unit.pixelDistanceCenter(home) > 3 * 32,
+        Tactic.Squads.MarchOrders.outlierNeedsRally(unit),
         unit.squad.exists(squad => SquadState.formForced(squad, With.frame)),
         Tactic.Squads.MarchOrders.dragoonScreenHolds(unit))
     }
@@ -600,10 +597,12 @@ private[Decisioning] object EngagePipeline {
       val (open, why) = outerGate(unit, combat)
       if (open) return (true, why)
 
-      val target = combat.target
+      // A closing duel needs a live designation: stale fog memories,
+      // corpses and buildings never prove a meeting engagement, so
+      // only a live visible foe past our reach counts as closing.
+      val target = combat.target.filter(t => t.alive && t.visible)
       val closing = target.exists(t =>
         EngageAdvance.closesDesignated(
-          hasDesignated = true,
           beyondTiles = unit.pixelsToGetInRange(t) * Maff.inv32,
           chaseTiles = KiteProfiles.forUnit(unit).chaseTiles,
           closingTilesPerFrame = (t.speedApproaching(unit.pixel) + unit.speedApproaching(t.pixel)) * Maff.inv32))
@@ -886,8 +885,7 @@ private[Decisioning] object EngagePipeline {
       // the duel above had already stood down for it. Templars never
       // rally: the escort owns their feet (march side), so the duel
       // stands down instead of yo-yoing home against it.
-      if ( ! Protoss.HighTemplar(unit) && Tactic.Squads.MarchOrders.outlierStandsDown(unit) &&
-        unit.pixelDistanceCenter(unit.squad.map(_.centroidGround).getOrElse(unit.pixel)) > 3 * 32) {
+      if ( ! Protoss.HighTemplar(unit) && Tactic.Squads.MarchOrders.outlierNeedsRally(unit)) {
         unit.agent.act("RallyingToPack")
         val home = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
         // The outer arrival guard owns the handover: a leg that runs

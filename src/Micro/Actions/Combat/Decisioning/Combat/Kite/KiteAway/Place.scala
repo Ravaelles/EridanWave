@@ -38,12 +38,18 @@ object Place extends PerGame {
   /** Boxed hulls by unit (owner order, DragZeal pocket): the fan found
     * nothing to step to last frame, so the hull stood. The margin and
     * crowd latches read this instead of re-deriving the fan - one
-    * writer per frame, reset per game with the rest. */
-  private val boxedLast = new scala.collection.mutable.HashMap[Int, Boolean]()
+    * writer per frame, reset per game with the rest. Frame-stamped: a
+    * stand older than last frame never pins the latches open, so a
+    * hull that stops kiting cannot hold yesterday's box forever. */
+  private val boxedFrame = new scala.collection.mutable.HashMap[Int, Int]()
 
-  def boxed(unitId: Int): Boolean = boxedLast.getOrElse(unitId, false)
+  def boxed(unitId: Int): Boolean = boxedFrame.get(unitId) match {
+    case Some(f) if f == With.frame || f == With.frame - 1 => true
+    case Some(_) => boxedFrame.remove(unitId); false
+    case None => false
+  }
 
-  override def reset(): Unit = { steadyHeadings.clear(); heldSpots.clear(); boxedLast.clear() }
+  override def reset(): Unit = { steadyHeadings.clear(); heldSpots.clear(); boxedFrame.clear() }
 
   /**
    * Committed stride (owner order): run twelve tiles straight or
@@ -109,10 +115,10 @@ object Place extends PerGame {
       // margin and crowd latches read this next frame and release, so
       // the stand spends loaded volleys instead of posing for free
       // swings (a boxed hull shoots or dies either way).
-      boxedLast(unit.id) = stepped.isEmpty
-      if (stepped.isEmpty) Debugging.Probe.note("KiteGate", unit.id, "boxed stand")
+      if (stepped.isEmpty) { boxedFrame(unit.id) = With.frame; Debugging.Probe.note("KiteGate", unit.id, "boxed stand") }
+      else boxedFrame.remove(unit.id)
       stepped.getOrElse(fallbackSpot(unit, wallSlide(unit, foe, leashedAway, escapeStridePx)))
-    } else leashedAway
+    } else { boxedFrame.remove(unit.id); leashedAway }
   }
 
   /**
@@ -123,14 +129,14 @@ object Place extends PerGame {
    * the old mineral ban); middles ride the per-game cache.
    */
   def reasonableRun(unit: FriendlyUnitInfo, p: Points.Pixel, foePx: Points.Pixel): Boolean = {
-    val nearby = p.tile.tilesInRadius(IsReasonablePositionToRun.lookupRadiusTiles).view.flatMap(_.units).toSeq
+    val (minerals, geysers) = IsReasonablePositionToRun.netsAround(p.tile, IsReasonablePositionToRun.lookupRadiusTiles)
 
     IsReasonablePositionToRun.check(
       p,
       foePx,
       _.walkable,
-      nearby.filter(_.unitClass.isMinerals).map(_.pixel),
-      nearby.filter(_.unitClass.isGas).map(_.pixel),
+      minerals,
+      geysers,
       IsReasonablePositionToRun.clusterMedoids)
   }
 
@@ -166,9 +172,13 @@ object Place extends PerGame {
             KiteEngine.rayClear(unit.pixel, p, _.walkable, 4.0) && KiteEngine.fleesAway(unit.pixel, p, foePx))
           .map(p => (p, With.paths.groundPixels(p, prev))).toSeq
         KiteEngine.nearestToPrev(clear).orElse({
+          // Same ranking as the cruise above: the slide and the scan
+          // commit to the previous destination instead of flapping to
+          // whichever validates first when the chaser runs head-on.
           val slide = wallSlide(unit, foe, leashedAway, stridePx)
-          if (reachable(unit, slide) && reasonableRun(unit, slide, foePx) && corridorClear(unit, slide, mineralsNear, geysersNear) && edgeClear(slide) && KiteEngine.fleesAway(unit.pixel, slide, foePx)) Some(slide)
-          else scanEscape(unit, foePx, stridePx).filter(p => reachable(unit, p) && reasonableRun(unit, p, foePx) && corridorClear(unit, p, mineralsNear, geysersNear))
+          val slideOk = if (reachable(unit, slide) && reasonableRun(unit, slide, foePx) && corridorClear(unit, slide, mineralsNear, geysersNear) && edgeClear(slide) && KiteEngine.fleesAway(unit.pixel, slide, foePx)) Some((slide, With.paths.groundPixels(slide, prev))) else None
+          val scanned = scanEscape(unit, foePx, stridePx).filter(p => reachable(unit, p) && reasonableRun(unit, p, foePx) && corridorClear(unit, p, mineralsNear, geysersNear)).map(p => (p, With.paths.groundPixels(p, prev))).toSeq
+          KiteEngine.nearestToPrev(slideOk.toSeq ++ scanned)
         })
       case None =>
         KiteEngine.pickEscapeTurn(unit.pixel, base, stridePx, preferLeft, p =>
@@ -194,7 +204,11 @@ object Place extends PerGame {
     val foe = Maff.minBy(unit.matchups.threats.view.filter(t =>
       t.alive && t.likelyStillThere && t.unitClass.melee))(unit.pixelDistanceEdge(_)).getOrElse(return None)
     val spot = KiteEngine.fleeMelee(unit.pixel, foe.pixel).walkablePixel
-    if (spot.walkable && With.paths.groundPathExists(unit.tile, spot.tile)) Some(spot)
+    // No wall-hug (owner order): the 1-tile step must stand clear of
+    // walls like every tier above - hugging reads walkable but strands
+    // the next fan. Cluster and onward checks stay out: a last resort
+    // that demanded them would stand more often than it steps.
+    if (spot.walkable && With.paths.groundPathExists(unit.tile, spot.tile) && IsReasonablePositionToRun.wallMarginClear(spot, _.walkable)) Some(spot)
     else None
   }
 
@@ -322,11 +336,8 @@ object Place extends PerGame {
    * tiles of the hull - one shared lookup for the corridor and the
    * backstop instead of a net per candidate.
    */
-  def resourceNet(unit: FriendlyUnitInfo, tiles: Int): (Seq[Pixel], Seq[Pixel]) = {
-    val nearby = unit.tile.tilesInRadius(tiles).view.flatMap(_.units).toSeq
-    (nearby.filter(_.unitClass.isMinerals).map(_.pixel),
-      nearby.filter(_.unitClass.isGas).map(_.pixel))
-  }
+  def resourceNet(unit: FriendlyUnitInfo, tiles: Int): (Seq[Pixel], Seq[Pixel]) =
+    IsReasonablePositionToRun.netsAround(unit.tile, tiles)
 
   /**
    * Mineral ban (thin game reads over the pure rings, owner order,
@@ -337,11 +348,8 @@ object Place extends PerGame {
    * 3.6), so the ban below always satisfies the bar above it.
    */
   def clearOfMinerals(p: Points.Pixel): Boolean = {
-    val nearby = p.tile.tilesInRadius(IsReasonablePositionToRun.lookupRadiusTiles).view.flatMap(_.units).toSeq
-    IsReasonablePositionToRun.clearOfResources(
-      p,
-      nearby.filter(_.unitClass.isMinerals).map(_.pixel),
-      nearby.filter(_.unitClass.isGas).map(_.pixel))
+    val (minerals, geysers) = IsReasonablePositionToRun.netsAround(p.tile, IsReasonablePositionToRun.lookupRadiusTiles)
+    IsReasonablePositionToRun.clearOfResources(p, minerals, geysers)
   }
 
   /**

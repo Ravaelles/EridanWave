@@ -74,14 +74,21 @@ object FightOrFlee extends Action {
       u.squad.map(s => SquadState.mayFight(s, With.frame)).getOrElse(true)
     if ( ! inMirror) return base
 
+    // Scoring windows (owner order): the facts bill the 16px obvious
+    // target while the brain designates inside two tiles - the verdict
+    // names a victim, never the pick, so both read the same focusedBy
+    // definition over different bands. Unifying the bands is a
+    // doctrine change (designation range), never cleanup.
     val obviousTarget = Maff.minBy(u.matchups.targetsInPixels(16))(t => t.totalHealth / (1.0 + t.matchups.threatsInRange.count(u !=)))
     val target = obviousTarget.orElse(u.matchups.targetNearest)
     // Army share for the UMS fallback floor (owner order,
-    // 4+3Zeal_v_4+3Zeal): the global skim split - on a duel map the
-    // whole army shares one grind, so the global vintage reads like
-    // the local one without a second battle lookup.
-    val usSkim = With.battles.globalAttack.us.skimStrengthUnits
-    val foeSkim = With.battles.globalAttack.enemy.skimStrengthUnits
+    // 4+3Zeal_v_4+3Zeal): the local grind's skim split - on a duel map
+    // the whole army shares one grind, so the local vintage reads like
+    // the global one without drifting on multi-battle macro maps.
+    // Duels without a local battle read the global grind instead.
+    val duelBattle = u.battle.getOrElse(With.battles.globalAttack)
+    val usSkim = duelBattle.us.skimStrengthUnits
+    val foeSkim = duelBattle.enemy.skimStrengthUnits
     DuelDecision.decide(DuelDecision.DuelFacts(
       outnumbered = DuelDecision.outnumberedBy(
         u.matchups.threatsInPixels(24).filter(Protoss.Zealot).count(_.presumptiveTarget.contains(u)),

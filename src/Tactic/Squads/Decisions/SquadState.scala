@@ -127,17 +127,24 @@ object SquadState extends PerGame {
   val formForceFrames: Int = 60
 
   /** Opening drill, in frames (owner order, 4+3Zeal): three seconds
-   * from the first tick the pack forms instead of fighting - no duels
+   * of the game opening the pack forms instead of fighting - no duels
    * out of the gate, the line owns every frame until it stands
-   * shoulder-to-shoulder. UMS duels only; ladder keeps its scouting
-   * opening. */
+   * shoulder-to-shoulder. Absolute game frames, not form-relative:
+   * late reinforcements join a formed line instead of re-drilling it.
+   * UMS duels only; ladder keeps its scouting opening. */
   val forcedFormOpeningFrames: Int = 72
 
-  /** Forced forming (pure frames for the suite): inside the opening
-   * window the squad drills whatever the field says - sightings do not
-   * rush a line that has not formed yet. */
-  def forcedForming(umsMode: Boolean, frame: Int): Boolean =
-    umsMode && frame < forcedFormOpeningFrames
+  /** Pressure bonus, in tiles (owner order, 4+3Zeal): a foe that can
+   * already hit anyone in the pack ends the drill - the line fights
+   * instead of posing through the first volley. */
+  val pressureBonusTiles: Double = 1.0
+
+  /** Forced forming (pure flags for the suite): inside the opening
+   * window the squad drills whatever the field says - sightings do
+   * not rush a line that has not formed yet. Pressure releases it
+   * early: a foe in hitting range owns the frame, never the drill. */
+  def forcedForming(umsMode: Boolean, frame: Int, pressured: Boolean): Boolean =
+    umsMode && frame < forcedFormOpeningFrames && ! pressured
 
   /** Safe drill, in frames (owner order): while no enemy can attack us
     * inside the safety margin the drill holds longer - there is no
@@ -400,11 +407,26 @@ object SquadState extends PerGame {
     // than sight range); ladder keeps the twelve-tile dress edge.
     val drillGap = if (With.umsMode && minGap < Double.PositiveInfinity) math.min(medianGap, foeNearTiles) else medianGap
     val anyFighting = warriors.exists(o => o.matchups.engagedUpon || o.matchups.engagingOn)
+    // Pressure handover (owner order, 4+3Zeal): a foe that can
+    // already hit the pack's heart ends the drill outright - the
+    // line fights instead of posing through the first volley. Heart,
+    // never any hull (rule 11): a vanguard brushing the enemy never
+    // dissolves the drill, only the pack meeting it commits everyone.
+    // Retreating still dissolves everything first. UMS only: ladder
+    // keeps the median handover below.
+    val pressured = With.umsMode && {
+      val heart = median
+      With.units.enemy.view.exists(e =>
+        e.alive && e.visible && e.unitClass.isWarrior && e.canAttack(heart, pressureBonusTiles))
+    }
     // Opening drill (owner order, 4+3Zeal): the first three seconds
     // belong to the forming line, whatever the field says - sightings
-    // do not rush a pack that has not formed yet. UMS duels only.
-    val grown = if (forcedForming(With.umsMode, frame)) FormationPending
-    else next(state(squad), drillGap, spread, contactMedian, retreating, anyFighting)
+    // do not rush a pack that has not formed yet, but pressure does.
+    // UMS duels only.
+    val grown =
+      if (forcedForming(With.umsMode, frame, pressured)) FormationPending
+      else if (pressured && ! retreating) Fighting
+      else next(state(squad), drillGap, spread, contactMedian, retreating, anyFighting)
     val prev = memory.get(squad).map(_.state).getOrElse(Chaotic)
     val formStart = memory.get(squad).map(_.formStart).getOrElse(frame)
     // Fresh drills start the clock; re-drills after a lull or a break

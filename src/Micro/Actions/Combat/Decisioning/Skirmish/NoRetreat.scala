@@ -7,10 +7,10 @@ import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.Protoss.Dragoon.DragoonBrave
 import Micro.Actions.Protoss.Dragoon.DragoonPackStand
+import Micro.Actions.Protoss.Dragoon.DragoonPvpRetreat
 import Micro.Actions.Protoss.ReaverShuttle.ReaverBrave
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
-import Tactic.Squads.Decisions.RetreatAllowed
 import Tactic.Squads.Decisions.SuicideMission
 import Utilities.Latch
 import Utilities.UnitFilters.IsTank
@@ -37,10 +37,12 @@ object NoRetreat {
     * Reads the field, never the lobby: only live enemies vote. */
   def dragoonPressesSlowlot(unit: FriendlyUnitInfo): Boolean = {
     val foes = With.units.enemy.view.filter(_.alive)
-    Protoss.Dragoon(unit) && unit.totalHealth > RetreatAllowed.dyingHp &&
-      foes.exists(f => f.unitClass.isWarrior && IsSlowlot(f)) &&
-      ! foes.exists(f => (f.unitClass.isWarrior && ! IsSlowlot(f)) ||
-        (f.unitClass.isStaticDefense && f.unitClass.attacksGround))
+    DragoonPvpRetreat.pressSlowlot(
+      Protoss.Dragoon(unit),
+      unit.totalHealth,
+      foes.exists(f => f.unitClass.isWarrior && IsSlowlot(f)),
+      foes.exists(f => (f.unitClass.isWarrior && ! IsSlowlot(f)) ||
+        (f.unitClass.isStaticDefense && f.unitClass.attacksGround)))
   }
 
   /** Early shielded Dragoons trade Marines instead of kiting them. */

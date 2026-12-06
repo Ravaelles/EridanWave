@@ -158,17 +158,18 @@ object Retreat extends Action {
     // covers the widest ring (never adjacent9 - a narrow net starves the
     // veto). The wide geyser ring strides past it to the far side instead
     // of hugging it - that hug designated the dead spot.
-    def resourcesNear(pixel: Pixel): (Seq[Pixel], Seq[Pixel]) = {
-      val nearby = pixel.tile.tilesInRadius(IsReasonablePositionToRun.lookupRadiusTiles).view.flatMap(_.units).toSeq
-
-      (nearby.filter(_.unitClass.isMinerals).map(_.pixel),
-        nearby.filter(_.unitClass.isGas).map(_.pixel))
-    }
+    def resourcesNear(pixel: Pixel): (Seq[Pixel], Seq[Pixel]) =
+      IsReasonablePositionToRun.netsAround(pixel.tile, IsReasonablePositionToRun.lookupRadiusTiles)
     def clearOfResources(pixel: Pixel): Boolean = {
       val (minerals, geysers) = resourcesNear(pixel)
 
       IsReasonablePositionToRun.clearOfResources(pixel, minerals, geysers)
     }
+    // Waypoints read the resource ban only, never the full run-spot
+    // verdict (owner order): a retreat waypoint must stay reachable
+    // above all - the wall and onward checks would strand the flee on
+    // pocketed maps, so the march keeps moving through imperfect
+    // ground instead of holding for perfect ground it never reaches.
     val largeFleer = IsReasonablePositionToRun.applies(unit.unitClass.size == ProxyBwapi.Size.Large, unit.flying)
     val waypoint = ?(largeFleer,
       MicroPathing.bestWaypoints(unit, force, ?(goalOrigin, Some(unit.agent.safety), None), goalSafety && safetyIsSafe, tilePath, adjustPath = true)

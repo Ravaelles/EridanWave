@@ -40,7 +40,7 @@ object AdjustLineBack {
    * twin's - this branch only ever steps back.
    */
   def yieldStep(ownTiles: Double, avgTiles: Double): Double =
-    -vanguardFallbackRatio * (avgTiles - ownTiles)
+    math.min(0.0, -vanguardFallbackRatio * (avgTiles - ownTiles))
 
   /**
    * Backward step, in tiles (pure tiles for the suite): land exactly on

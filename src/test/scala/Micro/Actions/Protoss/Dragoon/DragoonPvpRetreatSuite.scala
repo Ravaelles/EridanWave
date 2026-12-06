@@ -55,10 +55,13 @@ class DragoonPvpRetreatSuite extends AnyFunSuite {
     // fight the sim prices as a loss. Only dragoons read it, only
     // slowlots plus nothing else trigger it: a single enemy dragoon
     // (or anything else that shoots back) returns the normal rules.
-    assert(DragoonPvpRetreat.pressSlowlot(isDragoon = true, hasSlowlotFoes = true, hasOtherFoes = false))
-    assert( ! DragoonPvpRetreat.pressSlowlot(isDragoon = false, hasSlowlotFoes = true, hasOtherFoes = false))
-    assert( ! DragoonPvpRetreat.pressSlowlot(isDragoon = true, hasSlowlotFoes = false, hasOtherFoes = false))
-    assert( ! DragoonPvpRetreat.pressSlowlot(isDragoon = true, hasSlowlotFoes = true, hasOtherFoes = true))
-    assert( ! DragoonPvpRetreat.pressSlowlot(isDragoon = true, hasSlowlotFoes = false, hasOtherFoes = true))
+    assert(DragoonPvpRetreat.pressSlowlot(isDragoon = true, totalHp = 100, hasSlowlotFoes = true, hasOtherFoes = false))
+    assert( ! DragoonPvpRetreat.pressSlowlot(isDragoon = false, totalHp = 100, hasSlowlotFoes = true, hasOtherFoes = false))
+    assert( ! DragoonPvpRetreat.pressSlowlot(isDragoon = true, totalHp = 100, hasSlowlotFoes = false, hasOtherFoes = false))
+    assert( ! DragoonPvpRetreat.pressSlowlot(isDragoon = true, totalHp = 100, hasSlowlotFoes = true, hasOtherFoes = true))
+    assert( ! DragoonPvpRetreat.pressSlowlot(isDragoon = true, totalHp = 100, hasSlowlotFoes = false, hasOtherFoes = true))
+    // Dying hulls keep today's retreat even against slowlots alone.
+    assert( ! DragoonPvpRetreat.pressSlowlot(isDragoon = true, totalHp = 35, hasSlowlotFoes = true, hasOtherFoes = false))
+    assert( ! DragoonPvpRetreat.pressSlowlot(isDragoon = true, totalHp = 1, hasSlowlotFoes = true, hasOtherFoes = false))
   }
 }

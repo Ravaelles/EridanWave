@@ -38,8 +38,9 @@ object DragoonPvpRetreat {
    * field and nothing else that shoots back, the duel presses instead
    * of withdrawing - the speed edge wins the real fight the sim
    * prices as a loss. Only dragoons read it; a single enemy dragoon
-   * (or anything else) returns the normal rules.
+   * (or anything else) returns the normal rules. Dying hulls keep
+   * today's retreat: a 35hp hull pressing donates itself either way.
    */
-  def pressSlowlot(isDragoon: Boolean, hasSlowlotFoes: Boolean, hasOtherFoes: Boolean): Boolean =
-    isDragoon && hasSlowlotFoes && ! hasOtherFoes
+  def pressSlowlot(isDragoon: Boolean, totalHp: Int, hasSlowlotFoes: Boolean, hasOtherFoes: Boolean): Boolean =
+    isDragoon && totalHp > Tactic.Squads.Decisions.RetreatAllowed.dyingHp && hasSlowlotFoes && ! hasOtherFoes
 }

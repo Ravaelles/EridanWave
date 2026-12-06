@@ -82,9 +82,11 @@ object MotionVerdict extends PerGame with BehaviorContract {
 
   /**
    * Desired owner (pure flags for the suite): first claim wins, in the
-   * documented order. No memory here - the latch lives in the bus below,
-   * so the order itself stays a stateless function the suite pins row
-   * by row.
+   * documented order. Contact releases dressing only to a held duel -
+   * contact with no duel still marches (a catching-up hull never stops
+   * to duel, the march owns the walk). No memory here - the latch
+   * lives in the bus below, so the order itself stays a stateless
+   * function the suite pins row by row.
    */
   def desired(verdictRetreat: Boolean, hasDuel: Boolean, dressing: Boolean, inContact: Boolean): Mode =
     if (verdictRetreat) Withdraw

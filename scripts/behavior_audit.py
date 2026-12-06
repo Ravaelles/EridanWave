@@ -71,10 +71,14 @@ def strip_frame_prefix(event):
 
 
 def normalize_chain(chain):
-    """Canonical chain text: alias attack names, keep everything else."""
+    """Canonical chain text: strip per-event frame prefixes, alias
+    attack names, keep everything else. "11-Attack" and "12-Attack"
+    are one and the same Attack - the timestamp never splits a
+    behavior, so strip before aliasing (both find_cycles and
+    top_transitions share this)."""
     return "/".join(
         "attack" if token.strip().lstrip("#").lower() in ATTACK_ALIASES else token.strip()
-        for token in chain.split("/")
+        for token in (strip_frame_prefix(t)[1] for t in chain.split("/"))
     )
 
 
