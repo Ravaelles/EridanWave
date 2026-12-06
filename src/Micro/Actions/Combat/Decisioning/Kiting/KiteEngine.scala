@@ -126,6 +126,13 @@ object KiteEngine {
    * loaded gun spends its volley instead of yielding ground for free. */
   val dragoonWoundedFleeHp: Int = 80
 
+  /** Hydra-press wounded floor, in total HP (owner order, Drag_v_HydraUpg
+    * A/B): the knob the 60/80/100/120 games tuned, scoped to hydra
+    * pressure - a cooling dragoon under it yields instead of trading
+    * nearly dead. Ling-only presses and other races keep the base floor
+    * above until their own games name a number. */
+  val dragoonWoundedFleeHydraHp: Int = 120
+
   /** Wounded-flee floor, in total HP (owner order): one method, never
    * two knobs - dragoons bill the tuned floor above, every other class
    * holds sixty until its own game names a number. */
@@ -148,9 +155,12 @@ object KiteEngine {
     * reach minus three tenths - loaded guns and clear pressers belong
     * to the plant and the approach instead. The floor itself holds the
     * line like the melee bar above; the scope mirrors it (PvZ and
-    * mirrors duel it out, Terran lines keep today's legs). */
-  def kitesWoundedOutranged(zergRules: Boolean, pvpRules: Boolean, totalHp: Int, cooldownLeft: Int, foeDistTiles: Double, ownRangeTiles: Double, woundHp: Int): Boolean =
-    (zergRules || pvpRules) && totalHp < woundHp && cooldownLeft > 0 && foeDistTiles <= ownRangeTiles - woundedOutrangeTiles
+    * mirrors duel it out, Terran lines keep today's legs). A victim
+    * that outranges us never draws the kite: kiting a longer gun
+    * donates the trade, standing trades it - the duel spends the
+    * volley instead. */
+  def kitesWoundedOutranged(zergRules: Boolean, pvpRules: Boolean, totalHp: Int, cooldownLeft: Int, foeDistTiles: Double, ownRangeTiles: Double, woundHp: Int, outrangedVictim: Boolean): Boolean =
+    (zergRules || pvpRules) && totalHp < woundHp && cooldownLeft > 0 && foeDistTiles <= ownRangeTiles - woundedOutrangeTiles && ! outrangedVictim
 
   /** One-touch no-attack (owner order, watched game): below 18 total
    * HP a zealot volley (2x8) kills - never plant the loaded gun with

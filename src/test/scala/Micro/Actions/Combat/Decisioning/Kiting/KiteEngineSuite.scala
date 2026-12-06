@@ -964,16 +964,21 @@ class KiteEngineSuite extends AnyFunSuite {
     // falls past its own reach minus three tenths - standing the trade
     // against closing hydras donates the hull, and kiting at the rim
     // wastes the walk-back. Strictly under the floor; the floor itself
-    // holds the mirror line like the melee bar beside it.
+    // holds the mirror line like the melee bar beside it. A victim
+    // that outranges us never draws the kite (owner order, plant
+    // doctrine): kiting a longer gun donates the trade, standing
+    // trades it - the duel spends the volley instead.
     val floor = KiteEngine.dragoonWoundedFleeHp
+    assert(KiteEngine.dragoonWoundedFleeHydraHp == 120)
     assert(KiteEngine.woundedFleeHp(Protoss.Dragoon) == floor)
     assert(KiteEngine.woundedOutrangeTiles == 0.3)
-    assert(KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor - 1, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor))
-    assert(KiteEngine.kitesWoundedOutranged(zergRules = false, pvpRules = true, totalHp = 30, cooldownLeft = 1, foeDistTiles = 2.0, ownRangeTiles = 6.0, woundHp = floor))
-    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor))
-    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor - 1, cooldownLeft = 0, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor))
-    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor - 1, cooldownLeft = 5, foeDistTiles = 5.8, ownRangeTiles = 6.0, woundHp = floor))
-    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = false, pvpRules = false, totalHp = floor - 1, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor))
+    assert(KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor - 1, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = false))
+    assert(KiteEngine.kitesWoundedOutranged(zergRules = false, pvpRules = true, totalHp = 30, cooldownLeft = 1, foeDistTiles = 2.0, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = false))
+    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = false))
+    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor - 1, cooldownLeft = 0, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = false))
+    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor - 1, cooldownLeft = 5, foeDistTiles = 5.8, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = false))
+    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = false, pvpRules = false, totalHp = floor - 1, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = false))
+    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor - 1, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = true))
   }
 
   test("a boxed hull flees its chasers centroid, four tiles straight out") {
