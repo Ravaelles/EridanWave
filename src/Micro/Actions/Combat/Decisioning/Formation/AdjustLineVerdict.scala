@@ -102,11 +102,12 @@ object AdjustLineVerdict {
       s.ownTiles > s.avgTiles + gateTiles
 
   /** Mate-close band, in tiles of edge distance (owner order,
-   * 4+3Zeal): centers never fit tighter than the hulls themselves,
-   * so the pack tightens edge to edge - past fifteen hundredths the
-   * hull steps to its nearest mate. The line first, then the pack:
-   * dress owns the frame above this, this only tightens a formed one. */
-  val mateCloseBandTiles: Double = 0.15
+   * 4+3Zeal): packs touch - past a tenth the hull steps to its nearest
+   * mate. Edge distance already subtracts both hulls' bodies, so the
+   * band reads touching, never overlapping - at zero the hulls truly
+   * stand shoulder-to-shoulder. The line first, then the pack: dress
+   * owns the frame above this, this only tightens a formed one. */
+  val mateCloseBandTiles: Double = 0.1
 
   /** Mate closeness (pure tiles for the suite): a hull past the band
    * from its nearest mate steps in - never a substitute for the dress

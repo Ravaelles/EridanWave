@@ -137,14 +137,15 @@ class AdjustLineVerdictSuite extends AnyFunSuite {
     assert( ! AdjustLineVerdict.appliesYield(evenDuel(own = 4.4, avg = 5.0).copy(wallUs = 140.0), gateTiles = AdjustLineBack.vanguardGateTiles))
   }
 
-  test("mate closeness tightens edge to edge past fifteen hundredths (4+3Zeal)") {
+  test("mate closeness packs touching past a tenth (4+3Zeal)") {
     // Owner order: the line first, then the pack - dress owns the frame
-    // above, this only tightens a formed line. Centers never fit
-    // tighter than the hulls themselves, so the band reads edge gaps.
-    assert(AdjustLineVerdict.mateCloseBandTiles == 0.15)
-    assert(AdjustLineVerdict.appliesMateClose(nearestMateEdgeTiles = 0.16))
+    // above, this only tightens a formed line. Edge distance already
+    // subtracts both hulls, so the band reads touching: at zero the
+    // hulls truly stand shoulder-to-shoulder.
+    assert(AdjustLineVerdict.mateCloseBandTiles == 0.1)
+    assert(AdjustLineVerdict.appliesMateClose(nearestMateEdgeTiles = 0.11))
     assert(AdjustLineVerdict.appliesMateClose(nearestMateEdgeTiles = 2.0))
-    assert( ! AdjustLineVerdict.appliesMateClose(nearestMateEdgeTiles = 0.15))
+    assert( ! AdjustLineVerdict.appliesMateClose(nearestMateEdgeTiles = 0.1))
     assert( ! AdjustLineVerdict.appliesMateClose(nearestMateEdgeTiles = 0.0))
   }
 
