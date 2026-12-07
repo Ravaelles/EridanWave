@@ -393,12 +393,17 @@ object KiteEscape {
   }
 
   /** Previous-destination preference (pure pixels for the suite):
-    * nearest candidate to where the hull already walks wins -
-    * re-deriving the side every frame from a jittering chaser turns
-    * forever instead of cruising, so the fan commits to the target it
-    * has instead of voting a new one. Ties keep the earlier turn
-    * (the ladder order above), emptiness stays empty. Distances arrive
-    * precomputed by the seam (ground pixels, never air cuts past legs). */
+   * nearest candidate to where the hull already walks wins -
+   * re-deriving the side every frame from a jittering chaser turns
+   * forever instead of cruising, so the fan commits to the target it
+   * has instead of voting a new one. Ties keep the earlier turn
+   * (the ladder order above), emptiness stays empty. Distances arrive
+   * precomputed by the seam (ground pixels, never air cuts past legs).
+   * Inward steps never win (owner order, 1DragWounded): a stride
+   * toward the foe feeds the grind it flees - the flee direction is
+   * a precondition, never a tiebreak, so a pocketed hull shortens
+   * its stride instead of stepping in.
+   */
   def nearestToPrev(candidates: Seq[(Pixel, Double)]): Option[Pixel] =
     candidates.reduceOption((a, b) => if (a._2 <= b._2) a else b).map(_._1)
 
