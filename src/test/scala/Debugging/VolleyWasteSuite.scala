@@ -171,4 +171,22 @@ class VolleyWasteSuite extends AnyFunSuite {
     val report = VolleyWaste.summary()
     assert(report.contains("idle 1f"), report)
   }
+
+  test("nearly dead hulls never bill volleys - they flee, never duel (4+3Zeal)") {
+    // Owner order: totalHp at or under forty means running, so a loaded
+    // gun, a stuck hold or an idle stand counts nowhere - not as waste.
+    assert(VolleyWaste.fleeingHp == 40)
+    VolleyWaste.reset()
+    VolleyWaste.bump(7, "Zealot", cooldownLeft = 0, hasHittable = true, order = Orders.Move, isWarrior = true, frame = 100, totalHealth = 40)
+    VolleyWaste.bump(7, "Zealot", cooldownLeft = 0, hasHittable = true, order = Orders.HoldPosition, isWarrior = true, frame = 104,
+      hasHittableNear = true, standingStill = true, framesSinceAttack = 40, periodFrames = 22, latencyFrames = 3, totalHealth = 3)
+    VolleyWaste.bump(7, "Zealot", cooldownLeft = 0, hasHittable = false, order = Orders.Move, isWarrior = true, frame = 105,
+      isMelee = true, squadFought = true, movedTilesLookback = 0.2, framesSinceAttack = 45, periodFrames = 22, latencyFrames = 3, totalHealth = 35)
+    VolleyWaste.bump(9, "Zealot", cooldownLeft = 0, hasHittable = true, order = Orders.Move, isWarrior = true, frame = 106, totalHealth = 41)
+    VolleyWaste.bump(9, "Zealot", cooldownLeft = 0, hasHittable = true, order = Orders.Move, isWarrior = true, frame = 110, totalHealth = 41)
+    VolleyWaste.bump(9, "Zealot", cooldownLeft = 0, hasHittable = true, order = Orders.Move, isWarrior = true, frame = 111, totalHealth = 41)
+    val report = VolleyWaste.summary()
+    assert( ! report.contains("#7"), report)
+    assert(report.contains("Zealot #9 1f"), report)
+  }
 }

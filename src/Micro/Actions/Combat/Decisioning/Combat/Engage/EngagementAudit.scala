@@ -101,7 +101,8 @@ object EngagementAudit {
       isMelee = unit.unitClass.melee,
       squadFought = unit.squad.exists(_.units.exists(o =>
         o.alive && o.unitClass.isWarrior && With.framesSince(o.lastFrameStartingAttack) <= VolleyWaste.meleeIdleWindowFrames)),
-      movedTilesLookback = unit.pixelDistanceCenter(unit.previousPixel(VolleyWaste.idleLookbackFrames)) * Mathematics.Maff.inv32)
+      movedTilesLookback = unit.pixelDistanceCenter(unit.previousPixel(VolleyWaste.idleLookbackFrames)) * Mathematics.Maff.inv32,
+      totalHealth = unit.totalHealth)
     // Hits-taken ledger, every frame (owner order): every hp drop
     // counts as a landed hit, no matter the guns - slept frames take
     // hits too, and the old ready-gate read 3 against Times hit 141.
@@ -120,7 +121,7 @@ object EngagementAudit {
    * above never sees them, so the ledger starves while Times hit climbs.
    */
   def auditUnready(unit: FriendlyUnitInfo, combat: Combat, claimed: Boolean): Unit = {
-    DuelStarvation.bump(unit.id, unit.unitClass.toString, claimed, unit.cooldownLeft <= 0, unit.matchups.targetsInRange.nonEmpty)
+    DuelStarvation.bump(unit.id, unit.unitClass.toString, claimed, unit.cooldownLeft <= 0, unit.matchups.targetsInRange.nonEmpty, totalHealth = unit.totalHealth)
     if (unit.unitClass.isWarrior) HitsTaken.bump(unit.id, unit.unitClass.toString, unit.totalHealth)
   }
 }

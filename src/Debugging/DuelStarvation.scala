@@ -40,8 +40,11 @@ object DuelStarvation extends PerGame {
    * slept through is rhythm no verdict can shoot. Only lost volleys
    * report; the rest stays quiet by design.
    */
-  def bump(unitId: Int, unitClass: String, claimed: Boolean, loadedGun: Boolean, firable: Boolean): Unit = {
+  def bump(unitId: Int, unitClass: String, claimed: Boolean, loadedGun: Boolean, firable: Boolean, totalHealth: Int = Int.MaxValue): Unit = {
     if ( ! claimed) return
+    // Fleeing hulls bill nothing (owner order): nearly dead means
+    // running, not dueling - same floor as the wasted-volley ledger.
+    if (totalHealth <= VolleyWaste.fleeingHp) return
 
     starvedFrames(unitId) = starvedFrames.getOrElse(unitId, 0) + 1
     if (loadedGun) loadedStarved(unitId) = loadedStarved.getOrElse(unitId, 0) + 1

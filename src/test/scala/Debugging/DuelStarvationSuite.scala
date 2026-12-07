@@ -33,4 +33,17 @@ class DuelStarvationSuite extends AnyFunSuite {
     DuelStarvation.reset()
     assert(DuelStarvation.summary() == "### Duel starvation: none")
   }
+
+  test("nearly dead hulls never bill volleys - they flee, never duel (4+3Zeal)") {
+    // Owner order: totalHp at or under the floor means running, so the
+    // loaded gun it carries home counts nowhere - not as starvation.
+    assert(VolleyWaste.fleeingHp == 40)
+    DuelStarvation.reset()
+    DuelStarvation.bump(7, "Zealot", claimed = true, loadedGun = true, firable = true, totalHealth = 40)
+    DuelStarvation.bump(7, "Zealot", claimed = true, loadedGun = true, firable = true, totalHealth = 3)
+    DuelStarvation.bump(9, "Zealot", claimed = true, loadedGun = true, firable = true, totalHealth = 41)
+    val report = DuelStarvation.summary()
+    assert( ! report.contains("#7"), report)
+    assert(report.contains("Zealot #9 1f lost"), report)
+  }
 }

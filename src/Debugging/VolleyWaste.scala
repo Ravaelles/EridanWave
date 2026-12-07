@@ -69,6 +69,15 @@ object VolleyWaste extends PerGame {
    * gun says. */
   val meleeIdleWindowFrames: Int = 30
 
+  /**
+   * Fleeing-hull floor, in total HP (owner order): a hull this hurt is
+   * almost certainly running, not dueling - its loaded gun never bills
+   * a volley here or in the starvation ledger. Dying hulls donate
+   * their shots walking home either way; counting them would blame
+   * the duel for the retreat.
+   */
+  val fleeingHp: Int = 40
+
   val bonusReachTiles: Double = 4.0
 
   /**
@@ -137,7 +146,12 @@ object VolleyWaste extends PerGame {
     frame: Int = Lifecycle.With.frame, staleFrames: Int = 3, retreating: Boolean = false,
     hasHittableNear: Boolean = false, standingStill: Boolean = false,
     framesSinceAttack: Int = 0, periodFrames: Int = Int.MaxValue, latencyFrames: Int = 0,
-    isMelee: Boolean = false, squadFought: Boolean = false, movedTilesLookback: Double = Double.PositiveInfinity): Unit = {
+    isMelee: Boolean = false, squadFought: Boolean = false, movedTilesLookback: Double = Double.PositiveInfinity,
+    totalHealth: Int = Int.MaxValue): Unit = {
+    // Fleeing hulls bill nothing (owner order): nearly dead means
+    // running, not dueling - the gun it carries home counts nowhere.
+    if (totalHealth <= fleeingHp) return
+
     orderSince.get(unitId) match {
       case Some((lastOrder, _)) if lastOrder == order =>
       case _ => orderSince(unitId) = (order, frame)
