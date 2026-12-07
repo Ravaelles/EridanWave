@@ -109,6 +109,24 @@ private[Decisioning] object AdvanceGateStage extends BehaviorStage("AdvanceGate"
     movedRecently: Boolean,
     outgunsBadly: Boolean,
     armedNear: Boolean): Boolean = {
+    // Forming leash (owner order, 4+3Zeal): while the squad drills, a
+    // zealot past two tenths from every other live zealot holds for
+    // the pack instead of walking out alone - an AdvanceGate walk ten
+    // tiles ahead donates the vanguard. Two live zealots minimum: a
+    // lone blade has no line to hold.
+    if (unit.squad.exists(squad =>
+      EngageAdvance.holdsFormingLeash(
+        Protoss.Zealot(unit),
+        SquadState.update(squad, With.frame) == SquadState.FormationPending,
+        squad.units.count(o => o.alive && Protoss.Zealot(o)),
+        Maff.minBy(squad.units.view.filter(o => o.alive && o.id != unit.id && Protoss.Zealot(o)))(
+          unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)))) {
+      Debugging.Probe.note("Gate2", unit.id, "formingleash")
+      Commander.hold(unit)
+
+      return true
+    }
+
     if (Tactic.Squads.MarchOrders.isDrilling(unit)) {
       unit.squadIntent.terminus match {
         case Some(goal) if unit.pixelDistanceCenter(goal) > 3 * 32 =>

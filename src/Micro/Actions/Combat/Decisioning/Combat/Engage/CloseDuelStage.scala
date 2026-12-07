@@ -1,5 +1,6 @@
 package Micro.Actions.Combat.Decisioning.Combat.Engage
 
+import Lifecycle.With
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Actions.Combat.Decisioning.Combat.{Combat, EngageAdvance}
 import Micro.Actions.UnitControl
@@ -28,7 +29,17 @@ private[Decisioning] object CloseDuelStage extends BehaviorStage("Close", Dispat
 
   protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
     val (open, why) = DuelGate.closeGate(unit, combat)
-    if ( ! EngageAdvance.closesWhileCooling(unit.unitClass.melee, unit.cooldownLeft)) {
+    // Mid-grind hold (owner order, 4+3Zeal): the pack attacked inside
+    // thirty frames, so Close never replans a duel that already shoots
+    // - re-planning churns orders (Approach/Chase flap) while the foe
+    // answers, instead of walking the victim down. Same window as the
+    // idle blade's pack read; retreats still yield through the verdict.
+    if (unit.squad.exists(_.units.exists(o =>
+      o.alive && o.unitClass.isWarrior && With.framesSince(o.lastFrameStartingAttack) <= EngageAdvance.packFoughtWindowFrames)) &&
+      ! combat.shouldRetreat) {
+      Debugging.Probe.note("CloseGate", unit.id, "packfought")
+      UnitControl.Declined
+    } else if ( ! EngageAdvance.closesWhileCooling(unit.unitClass.melee, unit.cooldownLeft)) {
       // Cooling guns never close (owner order, 1Drag_v_1Zeal): the
       // charge would walk the duel in with nothing loaded - hold or
       // yield instead, the kite above owns every withdrawal and the

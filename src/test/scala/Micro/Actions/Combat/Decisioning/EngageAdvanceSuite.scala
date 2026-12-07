@@ -236,6 +236,7 @@ class EngageAdvanceSuite extends AnyFunSuite {
   test("a closing designated duel belongs to the duel, never the march (4+3Zeal)") {
     // Owner order: a designated foe inside the chase band while the gap
     // shrinks is a meeting engagement, not a march - the duel owns those
+    // shrinks is a meeting engagement, not a march - the duel owns those
     // frames instead of dressing through them. Designation lives in the
     // caller (only a live visible pick reaches the kernel); a static
     // sighting keeps the old pack-arrival gate: only a closing foe
@@ -247,5 +248,28 @@ class EngageAdvanceSuite extends AnyFunSuite {
     assert( ! EngageAdvance.closesDesignated(beyondTiles = 7.1, chaseTiles = 7.0, closingTilesPerFrame = 0.1))
     assert( ! EngageAdvance.closesDesignated(beyondTiles = 3.0, chaseTiles = 7.0, closingTilesPerFrame = 0.0))
     assert( ! EngageAdvance.closesDesignated(beyondTiles = 3.0, chaseTiles = 7.0, closingTilesPerFrame = -0.1))
+  }
+
+  test("a drilling zealot holds inside two tenths of another live zealot (4+3Zeal)") {
+    // Owner order: while the squad drills, no zealot walks ten tiles
+    // ahead alone - past the leash from every other live zealot it
+    // holds for the pack. A lone blade has no line to hold.
+    assert(EngageAdvance.formingZealotLeashTiles == 0.2)
+    assert(EngageAdvance.holdsFormingLeash(isZealot = true, drilling = true, liveZealots = 2, nearestZealotEdgeTiles = 0.21))
+    assert(EngageAdvance.holdsFormingLeash(isZealot = true, drilling = true, liveZealots = 7, nearestZealotEdgeTiles = 5.0))
+    assert( ! EngageAdvance.holdsFormingLeash(isZealot = true, drilling = true, liveZealots = 2, nearestZealotEdgeTiles = 0.2))
+    assert( ! EngageAdvance.holdsFormingLeash(isZealot = true, drilling = true, liveZealots = 1, nearestZealotEdgeTiles = 5.0))
+    assert( ! EngageAdvance.holdsFormingLeash(isZealot = true, drilling = false, liveZealots = 2, nearestZealotEdgeTiles = 5.0))
+    assert( ! EngageAdvance.holdsFormingLeash(isZealot = false, drilling = true, liveZealots = 2, nearestZealotEdgeTiles = 5.0))
+  }
+
+  test("a fought pack never replans through Close (4+3Zeal)") {
+    // Owner order: an attack inside thirty frames means the pack is
+    // mid-grind - Close would only re-plan a duel that already shoots,
+    // churning orders while the foe answers.
+    assert(EngageAdvance.packFoughtWindowFrames == 30)
+    assert(EngageAdvance.blocksCloseOnRecentAttack(framesSinceSquadAttack = 0))
+    assert(EngageAdvance.blocksCloseOnRecentAttack(framesSinceSquadAttack = 30))
+    assert( ! EngageAdvance.blocksCloseOnRecentAttack(framesSinceSquadAttack = 31))
   }
 }

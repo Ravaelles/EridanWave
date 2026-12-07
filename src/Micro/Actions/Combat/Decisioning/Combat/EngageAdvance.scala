@@ -13,6 +13,37 @@ import Tactic.Squads.Decisions.MotionVerdict
  */
 object EngageAdvance {
 
+  /**
+   * Forming leash, in tiles of edge distance (owner order, 4+3Zeal):
+   * while the squad drills, a zealot past two tenths from every other
+   * live zealot holds for the pack instead of walking ten tiles ahead
+   * alone - a split line donates its vanguard, and the centroid never
+   * catches a tenth-tile gap. Two live zealots minimum: a lone blade
+   * has no line to hold.
+   */
+  val formingZealotLeashTiles: Double = 0.2
+
+  /** Forming leash (pure flags for the suite, owner order): drilling
+   * with two live zealots and no other zealot this close means hold -
+   * the duel never walks a lone blade out while the pack drills. */
+  def holdsFormingLeash(isZealot: Boolean, drilling: Boolean, liveZealots: Int, nearestZealotEdgeTiles: Double): Boolean =
+    isZealot && drilling && liveZealots >= 2 && nearestZealotEdgeTiles > formingZealotLeashTiles
+
+  /**
+   * Fought-recently window, in frames (owner order, 4+3Zeal): an
+   * attack this recent means the pack is mid-grind - Close would only
+   * re-plan a duel that already shoots, churning orders while the foe
+   * answers. The duel-wide version of the idle blade's pack window:
+   * thirty frames like the ledger it shadows.
+   */
+  val packFoughtWindowFrames: Int = 30
+
+  /** Fought-recently gate (pure flags for the suite, owner order): a
+   * squad that attacked inside the window keeps fighting - Close, a
+   * closing planner, never owns a mid-grind frame. */
+  def blocksCloseOnRecentAttack(framesSinceSquadAttack: Int): Boolean =
+    framesSinceSquadAttack <= packFoughtWindowFrames
+
   def posturelessAdvance(held: MotionVerdict.Mode, fightConsensus: Boolean, marchHome: Boolean): Boolean =
     held match {
       case MotionVerdict.Duel     => ! marchHome
