@@ -467,11 +467,15 @@ object Place extends PerGame {
     // and dead-end rays read past the candidate, so a 5-tile net
     // around the hull would blind them to the far half of the ray.
     val nearby = unit.tile.tilesInRadius(IsReasonablePositionToRun.lookupRadiusTiles + (stridePx / 32).toInt).view.flatMap(_.units).toSeq
+    // Eight-tile ground-road sweep (owner order, 1DragWounded): rank
+    // by road from the foe, longest wins - the ring's air distance
+    // lies across walls. Same road reader the held ranking uses.
     KiteEscape.scanEscape(unit.pixel, foePx, stridePx,
       t => t.walkable &&
         KiteEscape.clearOfEdge(t.x, t.y, With.mapTileWidth, With.mapTileHeight) &&
         With.paths.groundPathExists(unit.tile, t),
       nearby.filter(_.unitClass.isMinerals).map(_.pixel),
-      nearby.filter(_.unitClass.isGas).map(_.pixel))
+      nearby.filter(_.unitClass.isGas).map(_.pixel),
+      (a, b) => With.paths.groundPixels(a, b))
   }
 }

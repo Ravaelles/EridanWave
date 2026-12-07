@@ -216,6 +216,15 @@ object KiteEscape {
    * Deterministic (fixed ring, first max wins), so the pick holds
    * instead of jittering while the chaser moves. Boxed-in finds nothing
    * and the press stands its ground.
+   *
+   * Farthest-tile sweep (owner order, 1DragWounded): the ring ranks by
+   * air distance, which lies across walls - a ray past the foe reads
+   * far while its ground road runs back through the pocket. Every
+   * walkable tile inside eight tiles ranks by ground road from the
+   * foe instead: the longest road wins, air distance breaks ties
+   * (deterministic, first max wins). The caller passes its own ground
+   * pixels reader; the sweep below samples the same walkable band,
+   * so no new map reads enter the kernel.
    */
   def scanEscape(
     from: Pixel,
@@ -223,17 +232,69 @@ object KiteEscape {
     stridePx: Double,
     walkable: Tile => Boolean,
     minerals: Seq[Pixel] = Seq.empty,
-    geysers: Seq[Pixel] = Seq.empty): Option[Pixel] = {
-    val cands = (0 until scanDirs).map(i => {
-      val a = i * 2 * math.Pi / scanDirs
-      from.radiateRadians(a, stridePx)
-    }).filter(p =>
-      walkable(p.tile) && hasRunway(from, p, walkable) &&
-        IsReasonablePositionToRun.clearOfResources(p, minerals, geysers) &&
-        corridorClear(from, p, minerals, geysers) &&
-        onwardEscape(p, foe, walkable))
-    cands.reduceOption((a, b) => if (a.pixelDistance(foe) >= b.pixelDistance(foe)) a else b)
+    geysers: Seq[Pixel] = Seq.empty,
+    groundRoad: (Pixel, Pixel) => Double = (_, _) => -1.0): Option[Pixel] = {
+    sweepFarthest(from, foe, stridePx, walkable, minerals, geysers, groundRoad).orElse({
+      val cands = (0 until scanDirs).map(i => {
+        val a = i * 2 * math.Pi / scanDirs
+        from.radiateRadians(a, stridePx)
+      }).filter(p =>
+        walkable(p.tile) && hasRunway(from, p, walkable) &&
+          IsReasonablePositionToRun.clearOfResources(p, minerals, geysers) &&
+          corridorClear(from, p, minerals, geysers) &&
+          onwardEscape(p, foe, walkable))
+      cands.reduceOption((a, b) => if (a.pixelDistance(foe) >= b.pixelDistance(foe)) a else b)
+    })
   }
+
+  /**
+   * Farthest-road sweep (pure tiles for the suite, owner order,
+   * 1DragWounded): every walkable tile inside eight tiles ranks by
+   * ground road from the foe - the longest road wins, air distance
+   * breaks ties (deterministic scan order, first max wins).
+   * Resource-adjacent tiles never win, like the ring above;
+   * unwalkable tiles never enter. A negative road means no reader -
+   * the ring below decides alone, exactly as before.
+   */
+  val sweepTiles: Int = 8
+
+  def sweepFarthest(
+    from: Pixel,
+    foe: Pixel,
+    stridePx: Double,
+    walkable: Tile => Boolean,
+    minerals: Seq[Pixel],
+    geysers: Seq[Pixel],
+    groundRoad: (Pixel, Pixel) => Double): Option[Pixel] = {
+    val radiusTiles = math.max(1, math.min(sweepTiles, math.round(stridePx / 32.0).toInt))
+    var best: Option[Pixel] = None
+    var bestRoad = -1.0
+    var bestAir = -1.0
+    var tx = from.tile.x - radiusTiles
+    while (tx <= from.tile.x + radiusTiles) {
+      var ty = from.tile.y - radiusTiles
+      while (ty <= from.tile.y + radiusTiles) {
+        val tile = Tile(tx, ty)
+        if (tile.valid && walkable(tile) &&
+          IsReasonablePositionToRun.clearOfResources(tile.center, minerals, geysers)) {
+          val road = groundRoad(tile.center, foe)
+          if (road >= 0) {
+            val air = tile.center.pixelDistance(foe)
+            if (road > bestRoad || (road == bestRoad && air > bestAir)) {
+              best = Some(tile.center)
+              bestRoad = road
+              bestAir = air
+            }
+          }
+        }
+        ty += 1
+      }
+      tx += 1
+    }
+
+    best
+  }
+
   /** Escape stride, in tiles (owner order, watched game): run 12 tiles
    * straight or subtly near it - the horizon that steadies the heading
    * instead of spinning it. Longer strides commit through the

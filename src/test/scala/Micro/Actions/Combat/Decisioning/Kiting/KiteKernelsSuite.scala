@@ -739,6 +739,29 @@ class KiteKernelsSuite extends AnyFunSuite {
     assert(KiteEscape.scanEscape(me, foe, 6 * 32.0, open).contains(Pixel(-6 * 32, 0)))
   }
 
+  test("the sweep ranks walkable tiles by ground road from the foe (1DragWounded)") {
+    import Mathematics.Points.{Pixel, Tile}
+    // Owner order: air distance lies across walls, so the ring alone
+    // picks rays whose ground road runs back through the pocket.
+    // The sweep ranks every walkable tile inside eight by its road
+    // from the foe - longest wins, air breaks ties, resources veto.
+    assert(KiteEscape.sweepTiles == 8)
+    val open: Tile => Boolean = _ => true
+    val road: (Pixel, Pixel) => Double = (a, b) => if (a.x / 32 <= 0) 1000.0 else 10.0
+    val me = Pixel(0, 0)
+    val foe = Pixel(20 * 32, 0)
+    val pick = KiteEscape.sweepFarthest(me, foe, 6 * 32.0, open, Seq.empty, Seq.empty, road)
+    assert(pick.exists(p => p.x / 32 <= 0), pick.toString)
+    // No road reader: the ring decides alone, exactly as before.
+    assert(KiteEscape.scanEscape(me, foe, 6 * 32.0, open).contains(Pixel(-6 * 32, 0)))
+    // Nothing walkable except home: only the home tile ranks.
+    val shut: Tile => Boolean = t => t.x == me.x / 32 && t.y == me.y / 32
+    assert(KiteEscape.sweepFarthest(me, foe, 6 * 32.0, shut, Seq.empty, Seq.empty, road).exists(_ == Pixel(15, 15)))
+    // A mineral clump vetoes the longest road.
+    val westMinerals = Seq(Pixel(-6 * 32, 0))
+    assert(KiteEscape.sweepFarthest(me, foe, 6 * 32.0, open, westMinerals, Seq.empty, road).forall(p => p.x >= 0))
+  }
+
   test("the escape cruise reads twelve tiles straight ahead") {
     import Mathematics.Points.{Pixel, Tile}
     // Owner order (watched game): run 12 tiles straight - the horizon
