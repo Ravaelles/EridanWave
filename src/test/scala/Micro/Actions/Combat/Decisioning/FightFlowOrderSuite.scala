@@ -63,10 +63,10 @@ class FightFlowOrderSuite extends AnyFunSuite {
     assert(stages.map(_._1.name) == Vector("Abuse", "Formation", "ClusterRejoin"))
   }
 
-  test("close answers carriers and mines, leashes, brawls, pushes, scavenges, charges, then forces") {
+  test("close answers carriers and mines, leashes, retreats, brawls, pushes, scavenges, charges, then forces") {
     val stages = FightFlow.order.toMap.apply(FightPhase.Close)
-    assert(stages.map(_._1.name) == Vector("DragoonCarrier", "DragoonMineDefuse", "ZealotLeash", "Brawl", "Push", "Scavenge", "Close", "ForceAttack"))
-    assert(stages.map(_._2) == Vector(false, false, true, false, true, true, true, true))
+    assert(stages.map(_._1.name) == Vector("DragoonCarrier", "DragoonMineDefuse", "ZealotLeash", "ZealotRetreat", "Brawl", "Push", "Scavenge", "Close", "ForceAttack"))
+    assert(stages.map(_._2) == Vector(false, false, true, true, false, true, true, true, true))
   }
 
   test("search hunts templars, then ghosts, then marches") {

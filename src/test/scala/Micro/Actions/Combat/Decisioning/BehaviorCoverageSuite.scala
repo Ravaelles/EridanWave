@@ -41,6 +41,7 @@ class BehaviorCoverageSuite extends AnyFunSuite {
       "Micro.Actions.Combat.Decisioning.EngageStageGatesSuite",
       "Tactic.Squads.Decisions.ClusterCohesionSuite"),
     "Push" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
+    "ZealotRetreat" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
     "Scavenge" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
     "Formation" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
     "Volley" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),

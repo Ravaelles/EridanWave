@@ -5,6 +5,7 @@ import org.scalatest.funsuite.AnyFunSuite
 import testkit.TestKit
 import Micro.Actions.Combat.Decisioning.Combat.Engage.DuelGate
 import Micro.Actions.Combat.Decisioning.Combat.Engage.{CloseDuelStage, CoolingSlideDuelStage, ForcedAttackDuelStage, FormationDuelStage, KiteDuelStage, PushDuelStage, ScavengeDuelStage, VolleyDuelStage}
+import Micro.Actions.Combat.Decisioning.Combat.Technique.{ZealotRetreatStage}
 
 class DuelStageGatesSuite extends AnyFunSuite {
 
@@ -12,6 +13,13 @@ class DuelStageGatesSuite extends AnyFunSuite {
     TestKit.seedWorld()
     assert(PushDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
     assert( ! PushDuelStage.appliesToUnit(TestKit.friendly(UnitType.Zerg_Mutalisk, 2)))
+  }
+
+  test("small-scale retreats are blade-only: guns keep their duel legs") {
+    TestKit.seedWorld()
+    assert(ZealotRetreatStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Zealot, 1)))
+    assert( ! ZealotRetreatStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 2)))
+    assert( ! ZealotRetreatStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 3)))
   }
 
   test("scavenging is technique-owned: any duelist may pick at the edge") {
