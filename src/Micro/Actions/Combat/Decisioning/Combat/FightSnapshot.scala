@@ -131,7 +131,8 @@ object FightSnapshot {
       // Kiting here. The window above still closes, the dress still
       // forms: the old fallback order, named up front.
       drillStandsDown = unit.squad.exists(squad =>
-        Tactic.Squads.Decisions.SquadState.formForced(squad, With.frame)))
+        Tactic.Squads.Decisions.SquadState.formForced(squad, With.frame) &&
+        unit.totalHealth >= KiteProfiles.DragoonVsDragoons.contactHp))
   }
 
   /** Retreat read: the held squad verdict, overruled by the cluster posture. */

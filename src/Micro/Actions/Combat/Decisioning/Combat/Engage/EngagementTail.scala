@@ -50,7 +50,9 @@ object EngagementTail extends BehaviorContract {
         loaded = unit.loaded,
         hasGuardOrder = unit.order == Orders.PlayerGuard,
         retreating = combat.shouldRetreat,
-        hasHittable = true) && {
+        hasHittable = true,
+        totalHealth = unit.totalHealth,
+        contactHp = GuardBreak.guardBreakContactHp) && {
         Probe.note("GuardBreak", unit.id, s"last=${unit.agent.lastAction.getOrElse("none")} order=${unit.order} target=$victim")
         unit.agent.act("GuardBreak")
         Commander.attack(unit, victim)

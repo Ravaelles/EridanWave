@@ -39,7 +39,7 @@ object SquadState extends PerGame {
   }
 
   case object FormationPending extends FormState {
-    def allowed: Set[String] = FormationPack ++ MarchPack ++ SurvivalPack
+    def allowed: Set[String] = FormationPack ++ MarchPack ++ SurvivalPack ++ KitePack
   }
 
   case object FormationReady extends FormState {
@@ -75,6 +75,14 @@ object SquadState extends PerGame {
     "Volley", "Kite", "Close", "ZealotRetreat", "ForceAttack", "ContainFire", "AlwaysAttack", "Brawl", "Abuse",
     "Scavenge", "Push", "CoolingSlide", "Potshot",
     "DragoonStand", "DragoonCarrier", "DragoonMineDefuse")
+  /** Wounded-duel kite (owner order, 1DragWounded): a hull below the
+   * contact-survival floor kites even while its squad still drills -
+   * the line forms for the living, the dying hull runs through the
+   * Kite phase instead of standing through it. Kite stage only (the
+   * duel close below would donate it the same); healthy hulls keep
+   * today's drill discipline. */
+  val KitePack: Set[String] = Set(
+    "Kite")
   val RetreatPack: Set[String] = Set(
     "Retreat", "Potshot", "Rearguard")
 

@@ -70,8 +70,12 @@ object KiteDecision {
         // Mateless hulls never read the pack plant, so the 1v1 bar
         // cannot move; the crowd veto stays for every non-killing
         // volley. Cooling contact never reaches this map: the bar
-        // above already holds the kite through it.
-        case Kite(_) if f.isDragoon && KiteVolley.plantsLoadedVolley(f.cooldownLeft, f.totalHealth, f.hasVictim, f.hasHittable) &&
+        // above already holds the kite through it. Below the contact
+        // survival floor the plant never binds either (owner order,
+        // 1DragWounded): a hull that cannot survive contact donates
+        // standing - the wounded kite owns those frames from the first
+        // tick instead.
+        case Kite(_) if f.isDragoon && f.totalHealth >= dragoon.contactHp && KiteVolley.plantsLoadedVolley(f.cooldownLeft, f.totalHealth, f.hasVictim, f.hasHittable) &&
           (f.finisherReady || (! f.crowdedHold && ( ! f.marginHold || KiteVolley.plantsWithPack(f.dragoonMatesCount)))) => HoldVolley
         // Unthreatening duel (owner order, DragZeal): past two tiles a
         // melee duelist that stands still or looks away past seventy

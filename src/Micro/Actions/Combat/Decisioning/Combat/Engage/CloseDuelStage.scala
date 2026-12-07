@@ -34,7 +34,11 @@ private[Decisioning] object CloseDuelStage extends BehaviorStage("Close", Dispat
     // - re-planning churns orders (Approach/Chase flap) while the foe
     // answers, instead of walking the victim down. Same window as the
     // idle blade's pack read; retreats still yield through the verdict.
-    if (unit.squad.exists(_.units.exists(o =>
+    // Single hulls never read it (owner order, 1DragWounded 1v1): a lone
+    // blade duels whenever the gate opens it - the pack cannot have
+    // attacked, and standing its duel down strands the 1v1.
+    val mateCount = unit.squad.map(_.units.count(o => o.alive && o.unitClass.isWarrior)).getOrElse(1)
+    if (mateCount >= 2 && unit.squad.exists(_.units.exists(o =>
       o.alive && o.unitClass.isWarrior && With.framesSince(o.lastFrameStartingAttack) <= EngageAdvance.packFoughtWindowFrames)) &&
       ! combat.shouldRetreat) {
       Debugging.Probe.note("CloseGate", unit.id, "packfought")

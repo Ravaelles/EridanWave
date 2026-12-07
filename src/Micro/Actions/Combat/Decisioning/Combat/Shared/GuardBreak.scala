@@ -20,8 +20,17 @@ object GuardBreak {
     loaded: Boolean,
     hasGuardOrder: Boolean,
     retreating: Boolean,
-    hasHittable: Boolean): Boolean =
-    isWarrior && ! loaded && hasGuardOrder && ! retreating && hasHittable
+    hasHittable: Boolean,
+    totalHealth: Int = Int.MaxValue,
+    contactHp: Int = 55): Boolean =
+    isWarrior && ! loaded && hasGuardOrder && ! retreating && hasHittable &&
+      totalHealth >= contactHp
+
+  /** Guard-break floor (owner order, 1DragWounded): a dying hull
+   * owns no guard break - the tail would plant a 6-HP dragoon under
+   * the zealot's swing instead of kiting it. Same floor as the Attack
+   * gate: below contact survival only kite or march own the frame. */
+  val guardBreakContactHp: Int = 55
 
   /** Designated-victim cover (owner order, 4+3Zeal): an unclaimed hull
    * with a designated victim just out of reach attacks instead of

@@ -36,6 +36,20 @@ private[Decisioning] object KiteDuelStage extends BehaviorStage("Kite", Dispatch
     // stood the frame down, the PvZ bar opens it instead - visible
     // so batches can count how often the bar owns the entry.
     if (open && why.contains("cooldownKite")) Debugging.Probe.note("KiteGate", unit.id, "open " + why)
+    // Wounded fast lane (owner order, 1DragWounded): a dragoon below
+    // the contact-survival floor never waits for the duel gate - the
+    // march walks it thirty frames with the zealot on its back before
+    // the Kite phase ever owns a frame, and the dying hull donates
+    // itself standing. The kite legs own the frame outright instead.
+    // Healthy hulls keep today's gate; dragoons only, like the
+    // absolutes kernel beside the legs.
+    if (Protoss.Dragoon(unit) && unit.totalHealth < KiteProfiles.DragoonVsDragoons.contactHp) {
+      Debugging.Probe.note("KiteGate", unit.id, "woundedfast")
+      if (TankHugBehavior.run(unit, combat) || KiteAwayBehavior.run(unit, combat) || TankHoldBehavior.run(unit, combat)) return UnitControl.Claimed
+
+      return UnitControl.Declined
+    }
+
     val allowed = if (open) true else {
       // Verdict fallback (owner order, ZDZD): the duel permission
       // reads a different reach picture than the shipped kite verdict,

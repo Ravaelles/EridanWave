@@ -95,6 +95,10 @@ object AsDragoon extends Micro.Actions.BehaviorContract {
     // Flee-first (owner order, 1DragWounded): a bleeding hull with melee
     // inside the chase runs far instead of edging to zero - the edge cap
     // assumes a hull that can afford the trade, and a dying hull cannot.
+    // Below the contact-survival floor the hull always runs far (owner
+    // order, 1DragWounded f63): a 6-HP dragoon donates itself standing -
+    // even a full wound want (~1.4 tiles) never outruns the zealot's
+    // next swing.
     val nearestMeleeTiles = Maff.minBy(unit.matchups.threats.view.filter(t => t.likelyStillThere && t.unitClass.melee))(
       unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     // Fleeing hulls cruise instead of re-aiming every frame: without a
@@ -103,7 +107,8 @@ object AsDragoon extends Micro.Actions.BehaviorContract {
     // top speed - exactly where a dying hull needs it most. Same
     // exclusion as the mirror: guns keep their twitch, near-dead keeps
     // its far flight.
-    val fleeFirst = dragoon.fleesFirst( unit.totalHealth, nearestMeleeTiles)
+    val fleeFirst = dragoon.fleesFirst( unit.totalHealth, nearestMeleeTiles) ||
+      (Protoss.Dragoon(unit) && unit.totalHealth < dragoon.contactHp)
     val runFar = nearDeadFar || fleeFirst
     // Escape clearance (owner order): a dying dragoon wedged in its own
     // pack cannot slip out - mates stacked inside half a tile make room
