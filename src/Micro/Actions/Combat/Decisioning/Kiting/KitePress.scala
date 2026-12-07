@@ -7,6 +7,11 @@ package Micro.Actions.Combat.Decisioning.Kiting
  * split from KiteEngine so the press question has one home.
  */
 object KitePress {
+  /** Loaded-gun floor, in frames (owner order, 4+3Zeal): a zealot this
+   * close to firing never kites - it stands and spends the volley
+   * instead of yielding ground for free while the chaser swings. */
+  val zealotLoadedCooldownFrames: Int = 12
+
   def shouldKite(profile: DragoonDuel, shieldWound: Int, meleeNearby: Boolean): Boolean =
     shieldWound > profile.freshShieldWound && meleeNearby
   /** PvZ dragoon rule (owner order): the swarm always draws the kite -

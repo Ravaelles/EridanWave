@@ -1068,6 +1068,7 @@ class KiteKernelsSuite extends AnyFunSuite {
 
   test("direct kernel pins: press and kite gates (KitePress)") {
     val duel = KiteProfiles.DragoonVsDragoons
+    assert(KitePress.zealotLoadedCooldownFrames == 12)
     assert(KitePress.shouldKite(duel, shieldWound = 15, meleeNearby = true))
     assert( ! KitePress.shouldKite(duel, shieldWound = 14, meleeNearby = true))
     assert( ! KitePress.shouldKite(duel, shieldWound = 80, meleeNearby = false))

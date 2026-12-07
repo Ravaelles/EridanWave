@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway
 import Debugging.Probe
 import Lifecycle.With
 import Mathematics.{Maff, WoundMargin}
-import Micro.Actions.Combat.Decisioning.Kiting.{ClusterSafety, DuelScope, HoldGround, HoldShot, HoldVolley, Kite, KiteDecision, KiteProfile, KiteProfiles, KiteRetreat, KiteSituation, KiteWounds, KiteYield, StandDown}
+import Micro.Actions.Combat.Decisioning.Kiting.{ClusterSafety, DuelScope, HoldGround, HoldShot, HoldVolley, Kite, KiteDecision, KitePress, KiteProfile, KiteProfiles, KiteRetreat, KiteSituation, KiteWounds, KiteYield, StandDown}
 import Micro.Agency.Commander
 import Micro.Coordination.Pushing.TrafficPriorities
 import ProxyBwapi.Races.Protoss
@@ -72,6 +72,11 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
     // chaser swings for free. Only dying blades yield, like the wounded
     // bar below.
     if (unit.unitClass.melee && KiteWounds.holdsMirrorGround(Protoss.Zealot(unit), With.enemies.exists(_.isProtoss), unit.totalHealth)) return false
+    // Loaded blades never kite (owner order, 4+3Zeal): a zealot this
+    // close to firing stands and spends the volley instead of yielding
+    // ground for free - kiting on a nearly ready gun donates the shot
+    // while the chaser swings.
+    if (Protoss.Zealot(unit) && unit.cooldownLeft <= KitePress.zealotLoadedCooldownFrames) return false
     // Healthy blades never kite like ranged (owner order, 4+3 grind):
     // a blade with hit points to trade stands and brawls; only
     // bleeding blades yield. A swing nearly over also holds - kiting
