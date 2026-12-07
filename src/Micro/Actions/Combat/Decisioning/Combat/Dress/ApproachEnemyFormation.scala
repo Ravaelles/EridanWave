@@ -86,13 +86,13 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
     DressSnapshot.lineSnapshot(unit) match {
       case Some((snap, foe, own, avg)) if AdjustLineVerdict.appliesYield(snap, AdjustLineBack.vanguardGateTiles) =>
           // Ahead of the pack: yield back toward the line (unchanged).
-          walkDressedStep(unit, combat, foe, AdjustLineBack.yieldStep(own, avg))
+          walkFormationStep(unit, combat, foe, AdjustLineBack.yieldStep(own, avg))
       case Some((snap, foe, own, avg)) if AdjustLineVerdict.appliesAdvance(snap, AdjustLineBack.vanguardGateTiles) =>
           // Behind the pack (owner order, Drag_v_HydraUpg): walk up to
           // the line - the forward twin of the yield above, same walk,
           // opposite step. Never the leash: aheadOfPack reads the
           // vanguard verdict only.
-          walkDressedStep(unit, combat, foe, AdjustLineForward.advanceStep(own, avg))
+          walkFormationStep(unit, combat, foe, AdjustLineForward.advanceStep(own, avg))
       case Some((snap, foe, own, avg)) =>
         // Mate closeness second (owner order, 4+3Zeal): the line first,
         // then the pack - a hull past fifteen hundredths of edge from
@@ -102,7 +102,7 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
         // parked hull never tightens.
         DressSnapshot.rallyMate(unit) match {
           case Some(mate) if AdjustLineVerdict.appliesMateClose(unit.pixelDistanceEdge(mate) * Maff.inv32) =>
-            walkMateClose(unit, combat, mate.pixel)
+            walkFormationStep(unit, combat, mate.pixel, AdjustLineMate.closeStep(unit.pixelDistanceEdge(mate) * Maff.inv32, AdjustLineVerdict.mateCloseBandTiles))
           case Some(mate) =>
             Debugging.Probe.note("DressGate", unit.id, f"hold own=$own%.1f avg=$avg%.1f mateEdge=${unit.pixelDistanceEdge(mate) * Maff.inv32}%.2f")
 
@@ -120,14 +120,14 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
   }
 
   /**
-   * Dressed walk (shared legs for both dress directions): loaded
-   * volleys plant first, then the step walks. The direction lives in
-   * the pinned step kernels, never here - this only executes.
+   * Dressed walk (shared legs for every dress direction): loaded
+   * volleys plant first, then the step walks. The direction and size
+   * live in the pinned step kernels, never here - this only executes.
    */
-  private def walkDressedStep(unit: FriendlyUnitInfo, combat: Combat, foe: Pixel, stepTiles: Double): Boolean = {
+  private def walkFormationStep(unit: FriendlyUnitInfo, combat: Combat, toward: Pixel, stepTiles: Double): Boolean = {
     if (plantsVolley(unit)) return false
 
-    val stepped = unit.pixel.project(foe, stepTiles * 32.0).walkablePixel
+    val stepped = unit.pixel.project(toward, stepTiles * 32.0).walkablePixel
     unit.agent.decision.set(stepped)
     combat.maneuvers.move()
     unit.agent.act("AdjustLine")
@@ -159,22 +159,6 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
     unit.agent.decision.set(pack.get.walkablePixel)
     combat.maneuvers.move()
     unit.agent.act("RallyPack")
-
-    true
-  }
-
-  /** Mate-close walk (shared legs for the dress approach): a hull past
-   * the mate band walks the excess toward its nearest mate - tighten
-   * the formed line, never pose at the enemy alone. Same plant-first
-   * rule as the dressed step above, same act on the chain. */
-  private def walkMateClose(unit: FriendlyUnitInfo, combat: Combat, mate: Pixel): Boolean = {
-    if (plantsVolley(unit)) return false
-
-    val edgeTiles = unit.pixelDistanceEdge(mate) * Maff.inv32
-    val stepped = unit.pixel.project(mate, AdjustLineMate.closeStep(edgeTiles, AdjustLineVerdict.mateCloseBandTiles) * 32.0).walkablePixel
-    unit.agent.decision.set(stepped)
-    combat.maneuvers.move()
-    unit.agent.act("AdjustLine")
 
     true
   }

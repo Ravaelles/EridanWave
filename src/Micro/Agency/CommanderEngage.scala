@@ -1,7 +1,7 @@
 package Micro.Agency
-import Debugging.Probe
-import Debugging.ErrorLedger
+import Debugging.{ErrorLedger, Probe, VolleyWaste}
 import Lifecycle.With
+import Mathematics.Maff
 import Mathematics.Points.{Pixel, Points, Tile}
 import Micro.Coordination.Pushing._
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
@@ -146,7 +146,7 @@ object CommanderEngage extends BehaviorContract {
     // standing hull protects no windup. Fighters only: retreats keep
     // the old walk out, ranged keep their kite approach.
     if (unit.unitClass.melee && unit.agent.shouldFight &&
-      unit.pixelDistanceCenter(unit.previousPixel(Debugging.VolleyWaste.idleLookbackFrames)) * Mathematics.Maff.inv32 < Debugging.VolleyWaste.idleDriftTiles) {
+      unit.pixelDistanceCenter(unit.previousPixel(VolleyWaste.idleLookbackFrames)) * Maff.inv32 < VolleyWaste.idleDriftTiles) {
       CommanderMove.attackMove(unit, target.pixel)
       Probe.note("Order", unit.id, s"standchase act=${unit.agent.lastAction.getOrElse("-")}")
 
