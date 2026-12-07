@@ -37,6 +37,14 @@ object LineGap extends PerGame {
   private val unitGapSum = new mutable.HashMap[Int, Double]()
   private val unitGapN = new mutable.HashMap[Int, Int]()
 
+  /** Walk-toward band, in tiles (owner order, 1DragWounded): a hull
+   * moving toward a live foe inside this while a kite wants the frame
+   * eats its hard-won gap - the march (or the tail) overwriting the
+   * kite instead of shooting or yielding. */
+  val walkTowardFoeTiles: Double = 3.9
+
+  private val walkTowardNote = new mutable.HashMap[(Int, String), String]()
+
   override def reset(): Unit = {
     curFrame = -1
     curGaps.clear()
@@ -48,6 +56,7 @@ object LineGap extends PerGame {
     worstUnit = -1
     unitGapSum.clear()
     unitGapN.clear()
+    walkTowardNote.clear()
   }
 
   /**
@@ -75,6 +84,22 @@ object LineGap extends PerGame {
     val gap = Maff.minBy(unit.matchups.threats.view.filter(_.likelyStillThere))(
       unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     if (gap < Double.PositiveInfinity) curGaps += ((unit.id, gap))
+    // Walk-toward-foe watch (owner order, 1DragWounded): a hull moving
+    // toward a live foe inside 3.9 tiles - the frame a kite should own.
+    // Change-only, so the trace shows when the march (or the tail)
+    // eats our hard-won gap instead of shooting or kiting.
+    Maff.minBy(unit.matchups.threats.view.filter(t => t.alive && t.likelyStillThere))(
+      unit.pixelDistanceEdge(_)).foreach(foe => {
+      val foeTiles = unit.pixelDistanceEdge(foe) * Maff.inv32
+      if (foeTiles < walkTowardFoeTiles && unit.speedApproaching(foe.pixel) > 0) {
+        val key = (unit.id, "walktofoe")
+        val now = f"foe=$foeTiles%.1f cd=${unit.cooldownLeft} act=${unit.agent.lastAction.getOrElse("-")} ord=${unit.order}"
+        if (walkTowardNote.getOrElse(key, "") != now) {
+          walkTowardNote(key) = now
+          With.logger.debug(f"TOWARDFOE $frame ${unit.id} $now")
+        }
+      }
+    })
     if (frame % displayCadenceFrames == 0 && With.umsMode) {
       val mateUnit = Maff.minBy(unit.squad.map(_.units.filter(u =>
         u.alive && u.id != unit.id && u.unitClass.isWarrior)).getOrElse(Seq.empty))(
