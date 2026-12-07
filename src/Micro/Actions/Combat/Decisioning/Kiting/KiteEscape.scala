@@ -256,6 +256,11 @@ object KiteEscape {
    * unwalkable tiles never enter. A negative road means no reader -
    * the ring below decides alone, exactly as before.
    */
+
+  /** Sweep band, in tiles (owner order, 1DragWounded): one approach
+   * only - every walkable tile inside this of the hull ranks by
+   * ground road from the foe. Same band the eligible legs read when
+   * they ask for the farthest road. */
   val sweepTiles: Int = 8
 
   def sweepFarthest(
@@ -300,8 +305,30 @@ object KiteEscape {
    * instead of spinning it. Longer strides commit through the
    * order-continuation dedup (no re-issue inside the cone), so
    * direction changes stay subtle while the chaser still gets
-   * re-aimed every stride. */
+   * re-aimed every stride. First entry of the forward ladder below. */
   val escapeStrideTiles: Double = 12.0
+
+  /**
+   * Forward lengths (owner order, 1DragWounded): one approach only -
+   * forward rays of different lengths from the away heading, longest
+   * first. The fan commits to the target it has instead of re-deriving
+   * the side every frame; every length reads the same turn ladder,
+   * so the only choice is how far forward, never which way.
+   */
+  val forwardStrides: Seq[Double] = Seq(12.0, 6.0, 3.0)
+
+  /**
+   * Flee-direction hold (pure pixels for the suite, owner order,
+   * 1DragWounded): the step must keep the flee direction - a stride
+   * toward the foe feeds the grind it flees, so only steps at least
+   * as far from the foe as we stand count. The retreat exception:
+   * standing already six-plus tiles off, even a closing step keeps
+   * a safe berth - the hull is out, not in.
+   */
+  val retreatBerthTiles: Double = 6.0
+
+  def holdsFleeDirection(fromDistPx: Double, stepDistPx: Double, berthPx: Double): Boolean =
+    stepDistPx >= fromDistPx || fromDistPx >= berthPx
   /**
    * Escape fallback strides, in tiles (owner order, Drag_v_Zeal mill):
    * when no full stride fits, shorten instead of standing - six tiles,

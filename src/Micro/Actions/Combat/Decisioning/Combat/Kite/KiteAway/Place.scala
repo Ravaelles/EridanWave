@@ -81,35 +81,26 @@ object Place extends PerGame {
       val square = unit.pixel.radiateRadians(base + KiteEscape.wallSlideRadians, dragoon.packBandTiles * 32.0)
       val squareOther = unit.pixel.radiateRadians(base - KiteEscape.wallSlideRadians, dragoon.packBandTiles * 32.0)
       val preferLeft = square.pixelDistance(foePx) >= squareOther.pixelDistance(foePx)
-      // Escape ladder (owner order, Drag_v_Zeal mill): the full stride
-      // first, then six tiles, then three - best first, any real step
-      // beats a frozen hull. Every tier cruises, slides and scans with
-      // the same gates; only the stride shortens.
-      val strides = escapeStridePx +: KiteEscape.escapeFallbackTiles.map(_ * 32.0)
+      // Approach ladder (owner order, 1DragWounded): one approach
+      // only - forward rays of different lengths from the away
+      // heading, longest first; then the ground-road sweep. No
+      // square slides, no compass fan, no 1-tile steps into contact:
+      // the only choice is how far forward, never which way. Every
+      // tier keeps the flee direction (or already stands six-plus
+      // tiles off); the box and the wall-slide own the genuinely
+      // empty board instead of pulling the hull back in.
+      val strides = KiteEscape.forwardStrides.map(_ * 32.0)
       val picked = strides.view.flatMap(stridePx => pickAt(unit, dragoon, foe, foePx, base, leashedAway, stridePx, mineralsNear, geysersNear, preferLeft)).headOption
+        .orElse({
+          val sweep = KiteEscape.sweepFarthest(unit.pixel, foePx, strides.last, _.walkable, mineralsNear, geysersNear,
+            (a, b) => With.paths.groundPixels(a, b))
+            .filter(p => reachable(unit, p) && reasonableRun(unit, p, foePx) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) &&
+              KiteEscape.holdsFleeDirection(unit.pixel.pixelDistance(foePx), p.pixelDistance(foePx), KiteEscape.retreatBerthTiles * 32.0))
+          if (sweep.isDefined) Debugging.Probe.note("KiteGate", unit.id, "sweep farthest road")
+          sweep
+        })
       if (picked.isDefined) Debugging.Probe.note("KiteGate", unit.id, s"placed stride=${(unit.pixelDistanceCenter(picked.get) / 32.0).toInt}")
       val stepped = picked
-        // Crowd valve (owner order, Drag_v_Zeal mill): when even the
-        // short strides find nothing, take up to two nearest foes
-        // inside six tiles and walk four tiles straight away from
-        // their centroid - never into the foe: the spot must be
-        // walkable, reachable and farther from the pack than we
-        // stand (the nearer-step veto below still refuses steps
-        // toward the designated victim).
-        .orElse({
-          val valve = crowdValve(unit)
-          if (valve.isDefined) Debugging.Probe.note("KiteGate", unit.id, "valve 4 tiles")
-          valve
-        })
-        // Last resort (owner order, Drag_v_Zeal): the fan and the
-        // valve found nothing - step one tile off the nearest blade
-        // instead of freezing for the generic Attack to chase with.
-        // Same vetoes as every tier above (walkable, reachable).
-        .orElse({
-          val last = lastResort(unit)
-          if (last.isDefined) Debugging.Probe.note("KiteGate", unit.id, "last resort 1 tile")
-          last
-        })
       // Boxed (owner order, DragZeal pocket): no stride, no valve and
       // no 1-tile step either - the hull stands where it is. The
       // margin and crowd latches read this next frame and release, so
