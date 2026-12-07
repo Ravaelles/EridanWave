@@ -12,10 +12,9 @@ import ProxyBwapi.UnitClasses.UnitClass
  */
 object KiteWounds {
   /** Mirror-blade floor, in total HP (owner order, 4+3Zeal): a PvP
-   * zealot at or above this never kites - kiting a mirror blade
-   * donates the trade while the chaser swings for free, only dying
-   * blades yield. */
-  val mirrorBladeNoKiteHp: Int = 50
+   * zealot above sixty never kites - kiting a mirror blade donates the
+   * trade while the chaser swings for free, only dying blades yield. */
+  val mirrorBladeNoKiteHp: Int = 60
   /** Mirror hold (pure flags for the suite): a healthy PvP blade
    * stands and brawls instead of yielding. Non-mirrors keep today's
    * legs: ling surrounds still need the yield. */

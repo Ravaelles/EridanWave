@@ -67,7 +67,7 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
     val zealot = KiteProfiles.asZealot(profile)
     if (unit.unitClass.melee && ! unit.isAny(Protoss.Zealot, Protoss.Archon)) return false
     // Mirror blades never kite healthy (owner order, 4+3Zeal): a PvP
-    // zealot at fifty hit points or more stands and brawls instead of
+    // zealot above sixty hit points stands and brawls instead of
     // yielding - kiting a mirror blade donates the trade while the
     // chaser swings for free. Only dying blades yield, like the wounded
     // bar below.

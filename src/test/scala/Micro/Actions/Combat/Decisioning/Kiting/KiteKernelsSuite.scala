@@ -693,14 +693,14 @@ class KiteKernelsSuite extends AnyFunSuite {
   }
 
   test("mirror blades never kite healthy (4+3Zeal)") {
-    // Owner order: a PvP zealot at fifty hit points or more stands and
+    // Owner order: a PvP zealot above sixty hit points stands and
     // brawls - kiting a mirror blade donates the trade while the chaser
     // swings for free, only dying blades yield. Non-mirrors keep
     // today's legs: ling surrounds still need the yield.
-    assert(KiteWounds.mirrorBladeNoKiteHp == 50)
-    assert(KiteWounds.holdsMirrorGround(isZealot = true, foeProtoss = true, totalHp = 50))
+    assert(KiteWounds.mirrorBladeNoKiteHp == 60)
+    assert(KiteWounds.holdsMirrorGround(isZealot = true, foeProtoss = true, totalHp = 60))
     assert(KiteWounds.holdsMirrorGround(isZealot = true, foeProtoss = true, totalHp = 100))
-    assert( ! KiteWounds.holdsMirrorGround(isZealot = true, foeProtoss = true, totalHp = 49))
+    assert( ! KiteWounds.holdsMirrorGround(isZealot = true, foeProtoss = true, totalHp = 59))
     assert( ! KiteWounds.holdsMirrorGround(isZealot = true, foeProtoss = false, totalHp = 100))
     assert( ! KiteWounds.holdsMirrorGround(isZealot = false, foeProtoss = true, totalHp = 100))
   }
@@ -1061,7 +1061,7 @@ class KiteKernelsSuite extends AnyFunSuite {
     assert(KiteWounds.isFullyHealthy(shieldWound = 0, hitPoints = 100, maxHitPoints = 100, woundBar = 14))
     assert( ! KiteWounds.isFullyHealthy(shieldWound = 15, hitPoints = 100, maxHitPoints = 100, woundBar = 14))
     assert( ! KiteWounds.isFullyHealthy(shieldWound = 0, hitPoints = 99, maxHitPoints = 100, woundBar = 14))
-    assert(KiteWounds.mirrorBladeNoKiteHp == 50)
+    assert(KiteWounds.mirrorBladeNoKiteHp == 60)
     assert(KiteWounds.oneTouchHp == 18)
     assert(KiteWounds.oneTouchTiles == 3.6)
   }

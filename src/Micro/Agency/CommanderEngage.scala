@@ -153,6 +153,20 @@ object CommanderEngage extends BehaviorContract {
       return true
     }
 
+    // Hold a fresh chase (owner order, 4+3Zeal): an attackMove already
+    // walking at this same victim keeps walking - overriding it with a
+    // close-in Move every time the hull stalls restarts acceleration
+    // and the walk never finishes (Close/Engage/Approach flapping
+    // against Close/Engage/Chase). Only re-aim once the victim left
+    // the chase pixel; retreats keep the old walk out.
+    if (unit.agent.shouldFight &&
+      unit.order == ProxyBwapi.Orders.AttackMove &&
+      unit.orderTargetPixel.exists(_.pixelDistance(target.pixel) < 64.0)) {
+      Probe.note("Order", unit.id, s"holdchase act=${unit.agent.lastAction.getOrElse("-")}")
+
+      return true
+    }
+
     if (unit.agent.toAttack.exists(_.alive)) {
       CommanderMove.move(unit, unit.pixelToFireAtExhaustive(target))
       Probe.note("Order", unit.id, s"closein act=${unit.agent.lastAction.getOrElse("-")}")
