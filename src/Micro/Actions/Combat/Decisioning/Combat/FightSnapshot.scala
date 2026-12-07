@@ -11,7 +11,7 @@ import Micro.Actions.Combat.Decisioning.Combat.Dress.{ApproachEnemyFormation, Dr
 import Micro.Actions.Combat.Decisioning.Combat.Technique.WalkStage
 import Micro.Actions.Combat.Decisioning.Combat.Engage.CloseDuelStage
 import Micro.Actions.Combat.Decisioning.Formation.FormationHold
-import Micro.Actions.Combat.Decisioning.Kiting.{DuelScope, KiteDecision, KiteEngine, KiteProfiles, KiteSituation, StandDown}
+import Micro.Actions.Combat.Decisioning.Kiting.{DuelScope, KiteDecision, KiteProfiles, KiteSituation, KiteVolley, KiteWounds, StandDown}
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
 
@@ -77,8 +77,8 @@ object FightSnapshot {
       t.alive && t.visible && t.unitClass.isWarrior && unit.canAttack(t)))(
       unit.pixelDistanceEdge(_))
     val forcedOneTouch = forcedVictim.exists(v =>
-      ! KiteEngine.finisherKills(v.totalHealth, unit.damageOnNextHitAgainst(v)) &&
-      KiteEngine.kitesOneTouch(scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, sight.nearestMeleeTiles))
+      ! KiteVolley.finisherKills(v.totalHealth, unit.damageOnNextHitAgainst(v)) &&
+      KiteWounds.kitesOneTouch(scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, sight.nearestMeleeTiles))
     combat.forcedVictim = forcedVictim
     combat.forcedDuel = EngageAdvance.forcesDuelWindow(
       isWarrior = unit.unitClass.isWarrior,
@@ -113,7 +113,7 @@ object FightSnapshot {
         retreating = combat.shouldRetreat,
         cooldownLeft = unit.cooldownLeft,
         designatedInRange = designatedInRange,
-        oneTouchVeto = KiteEngine.kitesOneTouch(
+        oneTouchVeto = KiteWounds.kitesOneTouch(
           scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, sight.nearestMeleeTiles),
         marginHold = sight.marginHold,
         crowdedHold = sight.crowdedHold),

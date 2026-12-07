@@ -66,12 +66,12 @@ class ReaverSunkensScaleSuite extends AnyFunSuite with StarEngineSuite {
   /**
    * Kite pilot behind the shipped kernel: the movement half of kiting
    * (the engine fires on its own). Retreat vectors come from
-   * KiteEngine.shouldRetreatRanged on live facts; everything else delegates to
+   * KiteRetreat.shouldRetreatRanged on live facts; everything else delegates to
    * plain attack-move, so any survival gap against AttackMove is the
    * kernel's, not the harness's.
    */
   private class KitePilot(fallback: (Double, Double)) extends Pilot {
-    import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
+    import Micro.Actions.Combat.Decisioning.Kiting.KiteProfiles
 
     private val attack = new Pilots.AttackMove(_.foes, (_, _) => true, fallback)
 

@@ -18,8 +18,8 @@ trait ZealotDuel extends KiteProfile {
   var packMateTiles: Double = 2.0
   var packKiteTiles: Double = 1.0
 
-  def holdsMeleeGround(totalHealth: Int, cooldownLeft: Int): Boolean = KiteEngine.holdsMeleeGround(this, totalHealth, cooldownLeft)
+  def holdsMeleeGround(totalHealth: Int, cooldownLeft: Int): Boolean = KiteRetreat.holdsMeleeGround(this, totalHealth, cooldownLeft)
   def shouldRetreatMelee(totalHp: Int, coolingDown: Boolean, hasSlowLingNearby: Boolean, hasSpeedlingNearby: Boolean, packIntact: Boolean, outnumberedByZealots: Boolean, attackingMelee: Boolean): Boolean =
-    KiteEngine.shouldRetreatMelee(this, totalHp, coolingDown, hasSlowLingNearby, hasSpeedlingNearby, packIntact, outnumberedByZealots, attackingMelee)
-  def holdsWhenCalm(framesSinceDamage: Int, totalHp: Int): Boolean = KiteEngine.holdsWhenCalm(this, framesSinceDamage, totalHp)
+    KiteRetreat.shouldRetreatMelee(this, totalHp, coolingDown, hasSlowLingNearby, hasSpeedlingNearby, packIntact, outnumberedByZealots, attackingMelee)
+  def holdsWhenCalm(framesSinceDamage: Int, totalHp: Int): Boolean = KiteRetreat.holdsWhenCalm(this, framesSinceDamage, totalHp)
 }

@@ -91,7 +91,7 @@ final case class KiteSituation(
    * Slowlot safety margin (owner order, 1Drag_v_1Zeal, PurpleWave
    * BeDragoonVsSlowlot port): the nearest slow blade dictates - yield
    * while its margin falls under the HP-scaled required. Written once
-   * per frame by the seam below through the shared KiteEngine latch;
+   * per frame by the seam below through the shared KiteSlowlot latch;
    * every shooting leg reads it through VolleyHold.isAllowedToVolley
    * or directly, never recomputes it.
    */
@@ -100,7 +100,7 @@ final case class KiteSituation(
    * Slowlot crowd (owner order, Drag_v_Zeal): more than three slow
    * blades inside three tiles keep the hull yielding until at most
    * two stay inside three-two. Written once per frame by the seam
-   * below through the shared KiteEngine latch, read by the cooldown
+   * below through the shared KiteCrowd latch, read by the cooldown
    * bar and the volley gate beside the margin.
    */
   crowdedHold: Boolean = false,
@@ -327,7 +327,7 @@ object KiteSituation {
           unit.pixelDistanceEdge(t) * Maff.inv32 <= dragoon.pvpPressTiles),
       meleeClose37 = matchupThreats.exists(t =>
         t.likelyStillThere && t.unitClass.melee &&
-          unit.pixelDistanceEdge(t) * Maff.inv32 <= KiteEngine.woundedMeleeTiles),
+          unit.pixelDistanceEdge(t) * Maff.inv32 <= KiteWounds.woundedMeleeTiles),
       clearWithin2Tiles = ! unit.matchups.threatsInPixels(64.0).exists(_.likelyStillThere),
       nothingReachesWithBonus = ! matchupThreats.exists(t =>
         t.likelyStillThere && t.canAttackWithBonus(dragoon.rimBonusTiles, unit)),
@@ -365,7 +365,7 @@ object KiteSituation {
         ! t.unitClass.isBuilding && unit.pixelRangeAgainst(t) < t.pixelRangeAgainst(unit)),
       anchorIsBuilding = unit.matchups.targetNearest.exists(_.unitClass.isBuilding),
       attackingMelee = unit.matchups.targetNearest.exists(_.unitClass.melee),
-      victimStill = unit.matchups.targetNearest.exists(_.speed < KiteEngine.unthreateningStillPx),
+      victimStill = unit.matchups.targetNearest.exists(_.speed < KiteEscape.unthreateningStillPx),
       victimFacingAway = unit.matchups.targetNearest.exists(t => ! FacingAway.facingUs(t.angleRadians, t.pixel.radiansTo(unit.pixel))))
   }
 
@@ -383,7 +383,7 @@ object KiteSituation {
     * and the gun clock the wound ladder and the volley gates bill. */
   private def readHealth(unit: FriendlyUnitInfo, dragoon: DragoonDuel): HealthRead = {
     HealthRead(
-      fullyHealthy = KiteEngine.isFullyHealthy(unit.shieldWound, unit.hitPoints, unit.unitClass.maxHitPoints, dragoon.zergShieldWound),
+      fullyHealthy = KiteWounds.isFullyHealthy(unit.shieldWound, unit.hitPoints, unit.unitClass.maxHitPoints, dragoon.zergShieldWound),
       shieldWound = unit.shieldWound,
       shieldPoints = unit.shieldPoints,
       maxShields = unit.unitClass.maxShields,
@@ -442,12 +442,12 @@ object KiteSituation {
     // so the bar below reads the gun it owns, never a lobby number.
     val ownRangeTiles = nearestFoe
       .map(foe => unit.pixelRangeAgainst(foe) * Maff.inv32).getOrElse(Double.PositiveInfinity)
-    val enemyCanAttackWithBonus = liveEnemies.exists(_.canAttackWithBonus(KiteEngine.confirmedPressTiles, unit))
+    val enemyCanAttackWithBonus = liveEnemies.exists(_.canAttackWithBonus(KitePress.confirmedPressTiles, unit))
     // Lone-gun support (owner order): no friendly blade this close
     // means the guns fight alone.
     val noFriendlyZealots = ! With.units.ours.view.exists(o =>
       o.alive && o != unit && Protoss.Zealot(o) &&
-      unit.pixelDistanceEdge(o) <= KiteEngine.loneGunZealotTiles * 32.0)
+      unit.pixelDistanceEdge(o) <= KiteRetreat.loneGunZealotTiles * 32.0)
 
     // Slowlot safety margin (owner order, PurpleWave port): the
     // nearest slow blade dictates - a fast one mixed in bills the
@@ -456,13 +456,13 @@ object KiteSituation {
       t.likelyStillThere && t.unitClass.melee && Utilities.UnitFilters.IsSlowlot(t)))(
       unit.pixelDistanceEdge(_))
     val slowlotGapTiles = slowlotBlade.map(b =>
-      KiteEngine.slowlotMarginTiles(
+      KiteSlowlot.slowlotMarginTiles(
         walkTiles = b.pixelsToGetInRange(unit) / 32.0,
         targeted = b.presumptiveTarget.contains(unit),
         closingDot = b.dot(unit.pixel))).getOrElse(Double.PositiveInfinity)
-    val marginHold = KiteEngine.updateSlowlotHold(unit.id, slowlotGapTiles, health.totalHealth,
+    val marginHold = KiteSlowlot.updateSlowlotHold(unit.id, slowlotGapTiles, health.totalHealth,
       Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway.Place.boxed(unit.id) ||
-        KiteEngine.stuckToPlant(unit.agent.tryingToMove, unit.lastChangedPosition))
+        KiteEscape.stuckToPlant(unit.agent.tryingToMove, unit.lastChangedPosition))
 
     // Slowlot crowd (owner order, Drag_v_Zeal): more than three slow
     // blades inside three tiles keep the hull yielding until at most
@@ -475,9 +475,9 @@ object KiteSituation {
     val slowlotNear32 = matchupThreats.count(t =>
       t.likelyStillThere && t.visible && Utilities.UnitFilters.IsSlowlot(t) &&
       unit.pixelDistanceEdge(t) <= 3.2 * 32.0)
-    val crowdedHold = KiteEngine.updateCrowdedHold(unit.id, slowlotNear3, slowlotNear32,
+    val crowdedHold = KiteCrowd.updateCrowdedHold(unit.id, slowlotNear3, slowlotNear32,
       Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway.Place.boxed(unit.id) ||
-        KiteEngine.stuckToPlant(unit.agent.tryingToMove, unit.lastChangedPosition))
+        KiteEscape.stuckToPlant(unit.agent.tryingToMove, unit.lastChangedPosition))
     if (crowdedHold) Probe.note("KiteGate", unit.id, s"crowd holds ${slowlotNear3} inside 3")
 
     KiteSituation(
@@ -525,7 +525,7 @@ object KiteSituation {
       hasHittable = victim.hasHittable,
       hasVictim = victim.hasVictim,
       finisherReady = unit.matchups.targetNearest.exists(t =>
-        t.alive && KiteEngine.finisherKills(t.totalHealth, unit.damageOnNextHitAgainst(t))),
+        t.alive && KiteVolley.finisherKills(t.totalHealth, unit.damageOnNextHitAgainst(t))),
       marginHold = marginHold,
       crowdedHold = crowdedHold,
       nearestMeleeTiles = contact.nearestMeleeTiles,

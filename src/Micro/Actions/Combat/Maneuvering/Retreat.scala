@@ -6,7 +6,7 @@ import Lifecycle.With
 import Mathematics.Points.Pixel
 import Mathematics.{Maff, Shapes}
 import Micro.Actions.Action
-import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
+import Micro.Actions.Combat.Decisioning.Kiting.{KiteProfiles}
 import Micro.Agency.Commander
 import Micro.Coordination.Pathing.MicroPathing
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}

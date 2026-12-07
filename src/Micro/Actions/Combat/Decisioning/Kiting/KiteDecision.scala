@@ -52,7 +52,7 @@ object KiteDecision {
       .orElse(KitePosture.hold(dragoon, scope.zergRules, scope.pvpRules, scope.terranPure, f))
       .orElse(KiteDuelClose.duel(dragoon, zealot, scope.zergRules, scope.pvpRules, scope.terranPure, f))
       .map {
-        case k @ Kite(_) if ! KiteEngine.confirmsPress(f.nearestEnemyTiles, f.enemyCanAttackWithBonus, f.hydraClosing, f.cooldownLeft, f.shieldWound) => StandDown
+        case k @ Kite(_) if ! KitePress.confirmsPress(f.nearestEnemyTiles, f.enemyCanAttackWithBonus, f.hydraClosing, f.cooldownLeft, f.shieldWound) => StandDown
         case other => other
       }
       .map {
@@ -71,8 +71,8 @@ object KiteDecision {
         // cannot move; the crowd veto stays for every non-killing
         // volley. Cooling contact never reaches this map: the bar
         // above already holds the kite through it.
-        case Kite(_) if f.isDragoon && KiteEngine.plantsLoadedVolley(f.cooldownLeft, f.totalHealth, f.hasVictim, f.hasHittable) &&
-          (f.finisherReady || (! f.crowdedHold && ( ! f.marginHold || KiteEngine.plantsWithPack(f.dragoonMatesCount)))) => HoldVolley
+        case Kite(_) if f.isDragoon && KiteVolley.plantsLoadedVolley(f.cooldownLeft, f.totalHealth, f.hasVictim, f.hasHittable) &&
+          (f.finisherReady || (! f.crowdedHold && ( ! f.marginHold || KiteVolley.plantsWithPack(f.dragoonMatesCount)))) => HoldVolley
         // Unthreatening duel (owner order, DragZeal): past two tiles a
         // melee duelist that stands still or looks away past seventy
         // degrees is not pressing - the duel below owns the frame
@@ -85,7 +85,7 @@ object KiteDecision {
         // the veto owns those frames until the press falls past the
         // release. Hydras closing and guns nearby veto the same way: a
         // still zealot beside a real press never stands the kite down.
-        case Kite(_) if ! f.marginHold && ! f.crowdedHold && ! f.hydraClosing && ! f.gunsNear && KiteEngine.holdsUnthreatening(f.isDragoon, f.attackingMelee, f.nearestEnemyTiles, f.victimStill, f.victimFacingAway) => StandDown
+        case Kite(_) if ! f.marginHold && ! f.crowdedHold && ! f.hydraClosing && ! f.gunsNear && KiteEscape.holdsUnthreatening(f.isDragoon, f.attackingMelee, f.nearestEnemyTiles, f.victimStill, f.victimFacingAway) => StandDown
         case other => other
       }
       .getOrElse(StandDown)

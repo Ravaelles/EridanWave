@@ -1,7 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Combat.Kernels
 
 import Micro.Actions.Combat.Decisioning.Combat.Shared.VolleyHold
-import Micro.Actions.Combat.Decisioning.Kiting.{DragoonDuel, KiteEngine}
+import Micro.Actions.Combat.Decisioning.Kiting.{DragoonDuel}
 
 /**
  * Charge branch (owner order, pure flags for the suite): the order the

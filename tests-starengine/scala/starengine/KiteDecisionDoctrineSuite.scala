@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.Kiting.{Kite, KiteDecision, KiteEngine, KiteProfiles, KiteSituation}
+import Micro.Actions.Combat.Decisioning.Kiting.{Kite, KiteDecision, KiteEscape, KitePress, KiteProfiles, KiteRetreat, KiteSituation, KiteWounds}
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -76,7 +76,7 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
         lingClose33 = live.exists(f => f.kind == Zerg.Zergling && me.dist(f) <= profile.lingPressTiles * 32.0),
         meleeClose34 = live.exists(f => f.kind.melee && me.dist(f) <= profile.pvpPressTiles * 32.0),
         nearestEnemyTiles = live.map(f => me.dist(f) / 32.0).reduceOption(_ min _).getOrElse(Double.PositiveInfinity),
-        enemyCanAttackWithBonus = live.exists(f => f.damageAgainst(me) > 0 && f.rangeAgainst(me) > 0 && me.dist(f) - f.rangeAgainst(me) <= KiteEngine.confirmedPressTiles * 32.0),
+        enemyCanAttackWithBonus = live.exists(f => f.damageAgainst(me) > 0 && f.rangeAgainst(me) > 0 && me.dist(f) - f.rangeAgainst(me) <= KitePress.confirmedPressTiles * 32.0),
         ownRangeTiles = nearest.map(f => me.rangeAgainst(f) / 32.0).getOrElse(Double.PositiveInfinity),
         clearWithin2Tiles = ! live.exists(f => me.dist(f) <= 64.0),
         nothingReachesWithBonus = ! live.exists(f => f.damageAgainst(me) > 0 && f.rangeAgainst(me) > 0 && me.dist(f) <= f.rangeAgainst(me) + profile.rimBonusTiles * 32.0),
@@ -111,7 +111,7 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
         // Pooled-bar split: shields absorb first, so hull HP is what
         // remains past the remaining shields - mirrors the production
         // fullyHealthy read (fresh bar, whole hull).
-        fullyHealthy = KiteEngine.isFullyHealthy(
+        fullyHealthy = KiteWounds.isFullyHealthy(
           shieldWound,
           (me.hp - shieldPoints).toInt,
           (me.maxHp - ShieldBar).toInt,
@@ -132,7 +132,7 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
         zealotPackCount = 0,
         noFriendlyZealots = ! world.ours.exists(o =>
           o.alive && o != me && o.kind == Protoss.Zealot &&
-          me.dist(o) <= KiteEngine.loneGunZealotTiles * 32.0))
+          me.dist(o) <= KiteRetreat.loneGunZealotTiles * 32.0))
     }
 
     override def direct(me: Body, world: World): Directive = {
@@ -146,8 +146,8 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
               val woundWant = (1.0 - me.hp / me.maxHp) * profile.maxOffsetTiles * 32.0
               val walkback = math.max(0, me.cooldownLeft - FixedLatency) * me.speed
               val contact = me.dist(f) <= profile.holdContactTiles * 32.0
-              val step = if (contact) KiteEngine.contactYield(woundWant, walkback)
-              else KiteEngine.edgeCappedYield(math.min(woundWant, walkback), me.dist(f) / 32.0, me.rangeAgainst(f) / 32.0, profile.kiteEdgeTiles)
+              val step = if (contact) KiteEscape.contactYield(woundWant, walkback)
+              else KiteEscape.edgeCappedYield(math.min(woundWant, walkback), me.dist(f) / 32.0, me.rangeAgainst(f) / 32.0, profile.kiteEdgeTiles)
               if (step <= 0) Hold
               else {
                 val dx = me.x - f.x
@@ -179,7 +179,7 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
       val woundWant = (1.0 - me.hp / me.maxHp) * profile.maxOffsetTiles * 32.0
       val walkback = math.max(0, me.cooldownLeft - FixedLatency) * me.speed
       val contact = me.dist(foe) <= profile.holdContactTiles * 32.0
-      val step = if (contact) KiteEngine.contactYield(woundWant, walkback) else math.min(woundWant, walkback)
+      val step = if (contact) KiteEscape.contactYield(woundWant, walkback) else math.min(woundWant, walkback)
       if (step <= 0) return Hold
 
       yields += 1

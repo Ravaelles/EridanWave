@@ -4,11 +4,12 @@ import org.scalatest.funsuite.AnyFunSuite
 import ProxyBwapi.Races.{Protoss, Zerg}
 
 /**
- * Kite verdicts, one engine: every pure decision the behavior composes,
- * read off an explicit profile. Merged from the per-duel suites -
- * the verdicts never changed, only their address did.
+ * Kite kernel verdicts: every pure decision the behavior composes, read
+ * off an explicit profile. Merged from the per-duel suites, then split
+ * with KiteEngine into one home per question - the verdicts never
+ * changed, only their address did.
  */
-class KiteEngineSuite extends AnyFunSuite {
+class KiteKernelsSuite extends AnyFunSuite {
 
   test("wound levels follow total HP boundaries") {    assert(KiteProfiles.Default.isCriticallyWounded( 25))
     assert( ! KiteProfiles.Default.isCriticallyWounded( 26))
@@ -88,30 +89,28 @@ class KiteEngineSuite extends AnyFunSuite {
     assert( ! KiteProfiles.DragoonVsDragoons.shouldKite( shieldWound = 80, meleeNearby = false))
   }
 
-
-
   test("contact floor never drops below the paced step") {
-    assert(KiteEngine.contactYield(woundWantPixels = 0.0, pacedPixels = 96.0) == 96.0)
-    assert(KiteEngine.contactYield(woundWantPixels = 120.0, pacedPixels = 96.0) == 120.0)
-    assert(KiteEngine.contactYield(woundWantPixels = 96.0, pacedPixels = 96.0) == 96.0)
+    assert(KiteEscape.contactYield(woundWantPixels = 0.0, pacedPixels = 96.0) == 96.0)
+    assert(KiteEscape.contactYield(woundWantPixels = 120.0, pacedPixels = 96.0) == 120.0)
+    assert(KiteEscape.contactYield(woundWantPixels = 96.0, pacedPixels = 96.0) == 96.0)
   }
 
   test("a loaded healthy hull with a victim never kites (1Drag_v_1Zeal)") {
     // Muzzle hot and hull whole: the volley plants instead of yielding
     // ground it could shoot from - the kite leg would own the frame and
     // the VolleyWaste ledger would never see the forgone shot.
-    assert(KiteEngine.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 40, hasVictim = true, hasHittable = true))
-    assert(KiteEngine.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 180, hasVictim = true, hasHittable = true))
-    assert( ! KiteEngine.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 39, hasVictim = true, hasHittable = true))
-    assert( ! KiteEngine.plantsLoadedVolley(cooldownLeft = 1, totalHealth = 180, hasVictim = true, hasHittable = true))
-    assert( ! KiteEngine.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 180, hasVictim = false, hasHittable = true))
+    assert(KiteVolley.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 40, hasVictim = true, hasHittable = true))
+    assert(KiteVolley.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 180, hasVictim = true, hasHittable = true))
+    assert( ! KiteVolley.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 39, hasVictim = true, hasHittable = true))
+    assert( ! KiteVolley.plantsLoadedVolley(cooldownLeft = 1, totalHealth = 180, hasVictim = true, hasHittable = true))
+    assert( ! KiteVolley.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 180, hasVictim = false, hasHittable = true))
   }
 
   test("a loaded gun with nothing hittable never plants into an approach (1Drag_v_1Zeal)") {
     // Planting out of range parks the hull while the chaser closes for
     // free - the duel below owns the approach instead.
-    assert( ! KiteEngine.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 180, hasVictim = true, hasHittable = false))
-    assert( ! KiteEngine.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 40, hasVictim = true, hasHittable = false))
+    assert( ! KiteVolley.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 180, hasVictim = true, hasHittable = false))
+    assert( ! KiteVolley.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 40, hasVictim = true, hasHittable = false))
   }
 
   test("a cooling dragoon never stops kiting inside contact (1Drag_v_1Zeal)") {
@@ -119,18 +118,18 @@ class KiteEngineSuite extends AnyFunSuite {
     // walking those frames in on Walk/AttackMove donates contact for
     // nothing. No health, facing, chase or matchup gates: the radius
     // plus the gun is the whole rule, fresh shields included.
-    assert(KiteEngine.pressesContact(isDragoon = true, cooldownLeft = 5, meleeClose28 = true, hasVictim = true))
-    assert(KiteEngine.pressesContact(isDragoon = true, cooldownLeft = 30, meleeClose28 = true, hasVictim = true))
-    assert( ! KiteEngine.pressesContact(isDragoon = true, cooldownLeft = 4, meleeClose28 = true, hasVictim = true))
-    assert( ! KiteEngine.pressesContact(isDragoon = true, cooldownLeft = 5, meleeClose28 = false, hasVictim = true))
-    assert( ! KiteEngine.pressesContact(isDragoon = true, cooldownLeft = 5, meleeClose28 = true, hasVictim = false))
-    assert( ! KiteEngine.pressesContact(isDragoon = false, cooldownLeft = 5, meleeClose28 = true, hasVictim = true))
+    assert(KitePress.pressesContact(isDragoon = true, cooldownLeft = 5, meleeClose28 = true, hasVictim = true))
+    assert(KitePress.pressesContact(isDragoon = true, cooldownLeft = 30, meleeClose28 = true, hasVictim = true))
+    assert( ! KitePress.pressesContact(isDragoon = true, cooldownLeft = 4, meleeClose28 = true, hasVictim = true))
+    assert( ! KitePress.pressesContact(isDragoon = true, cooldownLeft = 5, meleeClose28 = false, hasVictim = true))
+    assert( ! KitePress.pressesContact(isDragoon = true, cooldownLeft = 5, meleeClose28 = true, hasVictim = false))
+    assert( ! KitePress.pressesContact(isDragoon = false, cooldownLeft = 5, meleeClose28 = true, hasVictim = true))
   }
 
   test("a kite step landing closer than it starts never runs") {
-    assert(KiteEngine.abortsNearerStep(distDestPx = 90.0, distNowPx = 100.0))
-    assert( ! KiteEngine.abortsNearerStep(distDestPx = 100.0, distNowPx = 100.0))
-    assert( ! KiteEngine.abortsNearerStep(distDestPx = 110.0, distNowPx = 100.0))
+    assert(KiteEscape.abortsNearerStep(distDestPx = 90.0, distNowPx = 100.0))
+    assert( ! KiteEscape.abortsNearerStep(distDestPx = 100.0, distNowPx = 100.0))
+    assert( ! KiteEscape.abortsNearerStep(distDestPx = 110.0, distNowPx = 100.0))
   }
 
   test("cooling guns hold their volleys, loaded guns hold the edge") {
@@ -143,9 +142,9 @@ class KiteEngineSuite extends AnyFunSuite {
   }
 
   test("edge-capped steps never walk out of range") {
-    assert(math.abs(KiteEngine.edgeCappedYield(stepPixels = 128.0, distTiles = 2.0, rangeTiles = 4.0, edgeTiles = 0.7) - 1.3 * 32.0) < 1e-9)
-    assert(math.abs(KiteEngine.edgeCappedYield(stepPixels = 128.0, distTiles = 3.0, rangeTiles = 4.0, edgeTiles = 0.7) - 0.3 * 32.0) < 1e-9)
-    assert(KiteEngine.edgeCappedYield(stepPixels = 128.0, distTiles = 3.5, rangeTiles = 4.0, edgeTiles = 0.7) == 0.0)
+    assert(math.abs(KiteEscape.edgeCappedYield(stepPixels = 128.0, distTiles = 2.0, rangeTiles = 4.0, edgeTiles = 0.7) - 1.3 * 32.0) < 1e-9)
+    assert(math.abs(KiteEscape.edgeCappedYield(stepPixels = 128.0, distTiles = 3.0, rangeTiles = 4.0, edgeTiles = 0.7) - 0.3 * 32.0) < 1e-9)
+    assert(KiteEscape.edgeCappedYield(stepPixels = 128.0, distTiles = 3.5, rangeTiles = 4.0, edgeTiles = 0.7) == 0.0)
   }
 
   test("pins the lone-blade chase, leash and escape") {
@@ -156,64 +155,61 @@ class KiteEngineSuite extends AnyFunSuite {
   }
 
   test("an approaching blade starts the kite before contact") {
-    assert(KiteEngine.shouldChase(distTiles = 7.0, chaseTiles = 7.0))
-    assert(KiteEngine.shouldChase(distTiles = 3.0, chaseTiles = 7.0))
-    assert( ! KiteEngine.shouldChase(distTiles = 7.1, chaseTiles = 7.0))
+    assert(KiteEscape.shouldChase(distTiles = 7.0, chaseTiles = 7.0))
+    assert(KiteEscape.shouldChase(distTiles = 3.0, chaseTiles = 7.0))
+    assert( ! KiteEscape.shouldChase(distTiles = 7.1, chaseTiles = 7.0))
   }
 
   test("a lone blade with no guns nearby belongs to the duel, not the line") {
-    assert(KiteEngine.loneBladeDuel(gunsNear = false, meleeChase = true, melee = false))
-    assert( ! KiteEngine.loneBladeDuel(gunsNear = true, meleeChase = true, melee = false))
-    assert( ! KiteEngine.loneBladeDuel(gunsNear = false, meleeChase = false, melee = false))
-    assert( ! KiteEngine.loneBladeDuel(gunsNear = false, meleeChase = true, melee = true))
+    assert(KiteEscape.loneBladeDuel(gunsNear = false, meleeChase = true, melee = false))
+    assert( ! KiteEscape.loneBladeDuel(gunsNear = true, meleeChase = true, melee = false))
+    assert( ! KiteEscape.loneBladeDuel(gunsNear = false, meleeChase = false, melee = false))
+    assert( ! KiteEscape.loneBladeDuel(gunsNear = false, meleeChase = true, melee = true))
   }
 
   test("unoutrunnable pressers are traded, slower ones are kited to the edge") {
-    assert(KiteEngine.shouldTradeContact(unitTopSpeed = 5.0, fastestBladeSpeed = 6.0))
-    assert(KiteEngine.shouldTradeContact(unitTopSpeed = 5.0, fastestBladeSpeed = 5.0))
-    assert( ! KiteEngine.shouldTradeContact(unitTopSpeed = 5.0, fastestBladeSpeed = 4.0))
-    assert( ! KiteEngine.shouldTradeContact(unitTopSpeed = 5.0, fastestBladeSpeed = 0.0))
+    assert(KiteEscape.shouldTradeContact(unitTopSpeed = 5.0, fastestBladeSpeed = 6.0))
+    assert(KiteEscape.shouldTradeContact(unitTopSpeed = 5.0, fastestBladeSpeed = 5.0))
+    assert( ! KiteEscape.shouldTradeContact(unitTopSpeed = 5.0, fastestBladeSpeed = 4.0))
+    assert( ! KiteEscape.shouldTradeContact(unitTopSpeed = 5.0, fastestBladeSpeed = 0.0))
   }
 
   test("the duel owns contact, hittable guns and seen enemies in range") {
-    assert(KiteEngine.duelInReach(hasContact = true, hasHittable = false, seenNear = false))
-    assert(KiteEngine.duelInReach(hasContact = false, hasHittable = true, seenNear = false))
-    assert(KiteEngine.duelInReach(hasContact = false, hasHittable = false, seenNear = true))
-    assert( ! KiteEngine.duelInReach(hasContact = false, hasHittable = false, seenNear = false))
+    assert(KiteEscape.duelInReach(hasContact = true, hasHittable = false, seenNear = false))
+    assert(KiteEscape.duelInReach(hasContact = false, hasHittable = true, seenNear = false))
+    assert(KiteEscape.duelInReach(hasContact = false, hasHittable = false, seenNear = true))
+    assert( ! KiteEscape.duelInReach(hasContact = false, hasHittable = false, seenNear = false))
   }
-
-
 
   test("a held heading survives jitter but releases on turns and lapses") {
     assert( ! KiteProfiles.Default.shouldRefreshHeading( lastFrame = 10, frame = 12))
     assert(KiteProfiles.Default.shouldRefreshHeading( lastFrame = 10, frame = 18))
     assert(KiteProfiles.Default.shouldRefreshHeading( lastFrame = 100, frame = 5))
-    assert(KiteEngine.holdsHeading(freshRadians = 0.1, heldRadians = 0.0, coneRadians = math.Pi / 4))
-    assert( ! KiteEngine.holdsHeading(freshRadians = 1.0, heldRadians = 0.0, coneRadians = math.Pi / 4))
+    assert(KiteEscape.holdsHeading(freshRadians = 0.1, heldRadians = 0.0, coneRadians = math.Pi / 4))
+    assert( ! KiteEscape.holdsHeading(freshRadians = 1.0, heldRadians = 0.0, coneRadians = math.Pi / 4))
   }
 
   test("the leash pulls home but never toward the chaser") {
-    assert(KiteEngine.shouldLeash(distFriendTiles = 6.1, leashTiles = 6.0, distFriendFoePx = 400.0, distUnitFoePx = 100.0, alignedAway = true))
-    assert( ! KiteEngine.shouldLeash(distFriendTiles = 6.0, leashTiles = 6.0, distFriendFoePx = 400.0, distUnitFoePx = 100.0, alignedAway = true))
-    assert( ! KiteEngine.shouldLeash(distFriendTiles = 10.0, leashTiles = 6.0, distFriendFoePx = 100.0, distUnitFoePx = 100.0, alignedAway = true))
-    assert( ! KiteEngine.shouldLeash(distFriendTiles = 10.0, leashTiles = 6.0, distFriendFoePx = 50.0, distUnitFoePx = 100.0, alignedAway = true))
-    assert( ! KiteEngine.shouldLeash(distFriendTiles = 10.0, leashTiles = 6.0, distFriendFoePx = 400.0, distUnitFoePx = 100.0, alignedAway = false))
+    assert(KiteEscape.shouldLeash(distFriendTiles = 6.1, leashTiles = 6.0, distFriendFoePx = 400.0, distUnitFoePx = 100.0, alignedAway = true))
+    assert( ! KiteEscape.shouldLeash(distFriendTiles = 6.0, leashTiles = 6.0, distFriendFoePx = 400.0, distUnitFoePx = 100.0, alignedAway = true))
+    assert( ! KiteEscape.shouldLeash(distFriendTiles = 10.0, leashTiles = 6.0, distFriendFoePx = 100.0, distUnitFoePx = 100.0, alignedAway = true))
+    assert( ! KiteEscape.shouldLeash(distFriendTiles = 10.0, leashTiles = 6.0, distFriendFoePx = 50.0, distUnitFoePx = 100.0, alignedAway = true))
+    assert( ! KiteEscape.shouldLeash(distFriendTiles = 10.0, leashTiles = 6.0, distFriendFoePx = 400.0, distUnitFoePx = 100.0, alignedAway = false))
   }
 
   test("the run home must head away from the foe") {
     val unit = new Mathematics.Points.Pixel(0, 0)
     val north = new Mathematics.Points.Pixel(0, 100)
     val foeSouth = new Mathematics.Points.Pixel(0, -100)
-    assert(KiteEngine.alignedAway(unit, north, foeSouth))
-    assert( ! KiteEngine.alignedAway(unit, foeSouth, foeSouth))
-    assert( ! KiteEngine.alignedAway(unit, new Mathematics.Points.Pixel(100, 0), foeSouth))
+    assert(KiteEscape.alignedAway(unit, north, foeSouth))
+    assert( ! KiteEscape.alignedAway(unit, foeSouth, foeSouth))
+    assert( ! KiteEscape.alignedAway(unit, new Mathematics.Points.Pixel(100, 0), foeSouth))
   }
 
   test("a loaded hull with blades on top still steps out") {
-    assert(KiteEngine.escapeYield(stepPixels = 0.0, escapeTiles = 1.0) == 32.0)
-    assert(KiteEngine.escapeYield(stepPixels = 64.0, escapeTiles = 1.0) == 64.0)
+    assert(KiteEscape.escapeYield(stepPixels = 0.0, escapeTiles = 1.0) == 32.0)
+    assert(KiteEscape.escapeYield(stepPixels = 64.0, escapeTiles = 1.0) == 64.0)
   }
-
 
   test("pvp cooling allowance: 18+ frames of wait with pressure means kite") {
     assert(KiteProfiles.DragoonVsDragoons.kitesWhileCooling( pvp = true, cooldownLeft = 18, enemyPressing = true))
@@ -297,8 +293,8 @@ class KiteEngineSuite extends AnyFunSuite {
   }
 
   test("blades need no formation, guns keep the dress-line gate") {
-    assert( ! KiteEngine.requiresFormation(melee = true))
-    assert(KiteEngine.requiresFormation(melee = false))
+    assert( ! KiteRetreat.requiresFormation(melee = true))
+    assert(KiteRetreat.requiresFormation(melee = false))
   }
 
   test("calm healthy-enough blades hold instead of kiting") {
@@ -310,11 +306,11 @@ class KiteEngineSuite extends AnyFunSuite {
   }
 
   test("blades whose mates average less hold instead of kiting") {
-    assert(KiteEngine.standsWithWeakerPack(mateHpTotal = 60, mateCount = 2, myHp = 100))
-    assert(KiteEngine.standsWithWeakerPack(mateHpTotal = 30, mateCount = 1, myHp = 31))
-    assert( ! KiteEngine.standsWithWeakerPack(mateHpTotal = 0, mateCount = 0, myHp = 100))
-    assert( ! KiteEngine.standsWithWeakerPack(mateHpTotal = 100, mateCount = 2, myHp = 50))
-    assert( ! KiteEngine.standsWithWeakerPack(mateHpTotal = 200, mateCount = 2, myHp = 100))
+    assert(KiteRetreat.standsWithWeakerPack(mateHpTotal = 60, mateCount = 2, myHp = 100))
+    assert(KiteRetreat.standsWithWeakerPack(mateHpTotal = 30, mateCount = 1, myHp = 31))
+    assert( ! KiteRetreat.standsWithWeakerPack(mateHpTotal = 0, mateCount = 0, myHp = 100))
+    assert( ! KiteRetreat.standsWithWeakerPack(mateHpTotal = 100, mateCount = 2, myHp = 50))
+    assert( ! KiteRetreat.standsWithWeakerPack(mateHpTotal = 200, mateCount = 2, myHp = 100))
   }
 
   test("a detached blade holds formation instead of dueling alone") {
@@ -344,9 +340,9 @@ class KiteEngineSuite extends AnyFunSuite {
 
   test("whole hulls belong to the line, never to the duel") {
     assert( ! KiteProfiles.DragoonVsDragoons.shouldPlant( cooldownLeft = 0, hasHittable = true, shieldPoints = 80, maxShields = 80, hasMeleeNearby = false))
-    assert(KiteEngine.isWounded(shieldPoints = 79, maxShields = 80))
-    assert( ! KiteEngine.isWounded(shieldPoints = 80, maxShields = 80))
-    assert( ! KiteEngine.isWounded(shieldPoints = 0, maxShields = 0))
+    assert(KiteWounds.isWounded(shieldPoints = 79, maxShields = 80))
+    assert( ! KiteWounds.isWounded(shieldPoints = 80, maxShields = 80))
+    assert( ! KiteWounds.isWounded(shieldPoints = 0, maxShields = 0))
   }
 
   test("long cooldowns keep yielding, empty reach keeps moving") {
@@ -403,107 +399,107 @@ class KiteEngineSuite extends AnyFunSuite {
   }
 
   test("pvz dragoons kite the swarm, only whole hulls without melee hold") {
-    assert( ! KiteEngine.kitesZergDuel(shieldWound = 0, meleeWithin2Tiles = false))
-    assert(KiteEngine.kitesZergDuel(shieldWound = 0, meleeWithin2Tiles = true))
-    assert(KiteEngine.kitesZergDuel(shieldWound = 1, meleeWithin2Tiles = false))
-    assert(KiteEngine.kitesZergDuel(shieldWound = 14, meleeWithin2Tiles = false))
+    assert( ! KitePress.kitesZergDuel(shieldWound = 0, meleeWithin2Tiles = false))
+    assert(KitePress.kitesZergDuel(shieldWound = 0, meleeWithin2Tiles = true))
+    assert(KitePress.kitesZergDuel(shieldWound = 1, meleeWithin2Tiles = false))
+    assert(KitePress.kitesZergDuel(shieldWound = 14, meleeWithin2Tiles = false))
   }
 
   test("a dying hull boxed by its pack clears the escape, whole or spaced hulls never") {
-    assert(KiteEngine.clearsEscape(shieldPoints = 10, mateCount = 3))
-    assert(KiteEngine.clearsEscape(shieldPoints = 0, mateCount = 5))
-    assert( ! KiteEngine.clearsEscape(shieldPoints = 11, mateCount = 3))
-    assert( ! KiteEngine.clearsEscape(shieldPoints = 10, mateCount = 2))
-    assert( ! KiteEngine.clearsEscape(shieldPoints = 80, mateCount = 9))
+    assert(KitePress.clearsEscape(shieldPoints = 10, mateCount = 3))
+    assert(KitePress.clearsEscape(shieldPoints = 0, mateCount = 5))
+    assert( ! KitePress.clearsEscape(shieldPoints = 11, mateCount = 3))
+    assert( ! KitePress.clearsEscape(shieldPoints = 10, mateCount = 2))
+    assert( ! KitePress.clearsEscape(shieldPoints = 80, mateCount = 9))
   }
 
   test("fast blades closing through the chase press a cooling PvZ gun early") {
-    assert(KiteEngine.pressesEarly(pvzDuel = true, cooling = true, meleeChase = true))
-    assert( ! KiteEngine.pressesEarly(pvzDuel = true, cooling = false, meleeChase = true))
-    assert( ! KiteEngine.pressesEarly(pvzDuel = true, cooling = true, meleeChase = false))
-    assert( ! KiteEngine.pressesEarly(pvzDuel = false, cooling = true, meleeChase = true))
+    assert(KitePress.pressesEarly(pvzDuel = true, cooling = true, meleeChase = true))
+    assert( ! KitePress.pressesEarly(pvzDuel = true, cooling = false, meleeChase = true))
+    assert( ! KitePress.pressesEarly(pvzDuel = true, cooling = true, meleeChase = false))
+    assert( ! KitePress.pressesEarly(pvzDuel = false, cooling = true, meleeChase = true))
   }
 
   test("cooling dragoons yield to lings inside 3.3 tiles, whatever the chase says") {
     val dragoon = KiteProfiles.DragoonVsZerg
     assert(dragoon.lingPressCooldownFrames == 7)
     assert(dragoon.lingPressTiles == 3.3)
-    assert(KiteEngine.pressesLings(dragoon, pvzDuel = true, cooldownLeft = 7, lingClose33 = true))
-    assert(KiteEngine.pressesLings(dragoon, pvzDuel = true, cooldownLeft = 30, lingClose33 = true))
-    assert( ! KiteEngine.pressesLings(dragoon, pvzDuel = true, cooldownLeft = 6, lingClose33 = true))
-    assert( ! KiteEngine.pressesLings(dragoon, pvzDuel = true, cooldownLeft = 7, lingClose33 = false))
-    assert( ! KiteEngine.pressesLings(dragoon, pvzDuel = false, cooldownLeft = 7, lingClose33 = true))
+    assert(KitePress.pressesLings(dragoon, pvzDuel = true, cooldownLeft = 7, lingClose33 = true))
+    assert(KitePress.pressesLings(dragoon, pvzDuel = true, cooldownLeft = 30, lingClose33 = true))
+    assert( ! KitePress.pressesLings(dragoon, pvzDuel = true, cooldownLeft = 6, lingClose33 = true))
+    assert( ! KitePress.pressesLings(dragoon, pvzDuel = true, cooldownLeft = 7, lingClose33 = false))
+    assert( ! KitePress.pressesLings(dragoon, pvzDuel = false, cooldownLeft = 7, lingClose33 = true))
   }
 
   test("cooling dragoons yield to melee inside 3.4 tiles in the mirror, unconditionally") {
     val dragoon = KiteProfiles.DragoonVsDragoons
     assert(dragoon.pvpPressCooldownFrames == 7)
     assert(dragoon.pvpPressTiles == 3.4)
-    assert(KiteEngine.pressesPvp(dragoon, pvpRules = true, cooldownLeft = 7, meleeClose34 = true))
-    assert(KiteEngine.pressesPvp(dragoon, pvpRules = true, cooldownLeft = 30, meleeClose34 = true))
-    assert( ! KiteEngine.pressesPvp(dragoon, pvpRules = true, cooldownLeft = 6, meleeClose34 = true))
-    assert( ! KiteEngine.pressesPvp(dragoon, pvpRules = true, cooldownLeft = 7, meleeClose34 = false))
-    assert( ! KiteEngine.pressesPvp(dragoon, pvpRules = false, cooldownLeft = 7, meleeClose34 = true))
+    assert(KitePress.pressesPvp(dragoon, pvpRules = true, cooldownLeft = 7, meleeClose34 = true))
+    assert(KitePress.pressesPvp(dragoon, pvpRules = true, cooldownLeft = 30, meleeClose34 = true))
+    assert( ! KitePress.pressesPvp(dragoon, pvpRules = true, cooldownLeft = 6, meleeClose34 = true))
+    assert( ! KitePress.pressesPvp(dragoon, pvpRules = true, cooldownLeft = 7, meleeClose34 = false))
+    assert( ! KitePress.pressesPvp(dragoon, pvpRules = false, cooldownLeft = 7, meleeClose34 = true))
   }
 
   test("the wounded floor rides the class, dragoons bill the tuned knob") {
     // Owner order: one method, never two knobs - dragoons kite off the
     // A/B-tuned floor below, every other class holds sixty until its
     // own game names a number.
-    assert(KiteEngine.woundedFleeHp(Protoss.Dragoon) == KiteEngine.dragoonWoundedFleeHp)
-    assert(KiteEngine.woundedFleeHp(Protoss.Zealot) == 60)
-    assert(KiteEngine.woundedFleeHp(Zerg.Hydralisk) == 60)
+    assert(KiteWounds.woundedFleeHp(Protoss.Dragoon) == KiteWounds.dragoonWoundedFleeHp)
+    assert(KiteWounds.woundedFleeHp(Protoss.Zealot) == 60)
+    assert(KiteWounds.woundedFleeHp(Zerg.Hydralisk) == 60)
   }
 
   test("wounded dragoons kite melee inside 3.7 tiles until the gun loads") {
     // The boundary rides the dragoon knob, never a hardcoded number -
     // the A/B tunes the knob, the suite pins the edge around it.
-    val floor = KiteEngine.dragoonWoundedFleeHp
-    assert(KiteEngine.woundedFleeHp(Protoss.Dragoon) == floor)
-    assert(KiteEngine.woundedMeleeTiles == 3.7)
-    assert(KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = floor, cooldownLeft = 15, meleeClose37 = true, woundHp = floor))
-    assert(KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = 20, cooldownLeft = 1, meleeClose37 = true, woundHp = floor))
-    assert( ! KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = floor, cooldownLeft = 0, meleeClose37 = true, woundHp = floor))
-    assert( ! KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = floor + 1, cooldownLeft = 15, meleeClose37 = true, woundHp = floor))
-    assert( ! KiteEngine.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = floor, cooldownLeft = 15, meleeClose37 = false, woundHp = floor))
-    assert( ! KiteEngine.kitesWounded(pvzDuel = false, pvpRules = false, totalHp = floor, cooldownLeft = 15, meleeClose37 = true, woundHp = floor))
+    val floor = KiteWounds.dragoonWoundedFleeHp
+    assert(KiteWounds.woundedFleeHp(Protoss.Dragoon) == floor)
+    assert(KiteWounds.woundedMeleeTiles == 3.7)
+    assert(KiteWounds.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = floor, cooldownLeft = 15, meleeClose37 = true, woundHp = floor))
+    assert(KiteWounds.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = 20, cooldownLeft = 1, meleeClose37 = true, woundHp = floor))
+    assert( ! KiteWounds.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = floor, cooldownLeft = 0, meleeClose37 = true, woundHp = floor))
+    assert( ! KiteWounds.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = floor + 1, cooldownLeft = 15, meleeClose37 = true, woundHp = floor))
+    assert( ! KiteWounds.kitesWounded(pvzDuel = true, pvpRules = false, totalHp = floor, cooldownLeft = 15, meleeClose37 = false, woundHp = floor))
+    assert( ! KiteWounds.kitesWounded(pvzDuel = false, pvpRules = false, totalHp = floor, cooldownLeft = 15, meleeClose37 = true, woundHp = floor))
   }
 
   test("wounded mirror duels kite the same way (1DragWounded_v_1Zeal)") {
     // Same shape as the PvZ wounded duel, mirror seat: a dying dragoon
     // yields closing blades until loaded instead of trading standing.
-    assert(KiteEngine.kitesWounded(pvzDuel = false, pvpRules = true, totalHp = KiteEngine.dragoonWoundedFleeHp, cooldownLeft = 15, meleeClose37 = true, woundHp = KiteEngine.dragoonWoundedFleeHp))
-    assert( ! KiteEngine.kitesWounded(pvzDuel = false, pvpRules = true, totalHp = KiteEngine.dragoonWoundedFleeHp, cooldownLeft = 0, meleeClose37 = true, woundHp = KiteEngine.dragoonWoundedFleeHp))
-    assert( ! KiteEngine.kitesWounded(pvzDuel = false, pvpRules = true, totalHp = KiteEngine.dragoonWoundedFleeHp + 1, cooldownLeft = 15, meleeClose37 = true, woundHp = KiteEngine.dragoonWoundedFleeHp))
-    assert( ! KiteEngine.kitesWounded(pvzDuel = false, pvpRules = false, totalHp = KiteEngine.dragoonWoundedFleeHp, cooldownLeft = 15, meleeClose37 = true, woundHp = KiteEngine.dragoonWoundedFleeHp))
+    assert(KiteWounds.kitesWounded(pvzDuel = false, pvpRules = true, totalHp = KiteWounds.dragoonWoundedFleeHp, cooldownLeft = 15, meleeClose37 = true, woundHp = KiteWounds.dragoonWoundedFleeHp))
+    assert( ! KiteWounds.kitesWounded(pvzDuel = false, pvpRules = true, totalHp = KiteWounds.dragoonWoundedFleeHp, cooldownLeft = 0, meleeClose37 = true, woundHp = KiteWounds.dragoonWoundedFleeHp))
+    assert( ! KiteWounds.kitesWounded(pvzDuel = false, pvpRules = true, totalHp = KiteWounds.dragoonWoundedFleeHp + 1, cooldownLeft = 15, meleeClose37 = true, woundHp = KiteWounds.dragoonWoundedFleeHp))
+    assert( ! KiteWounds.kitesWounded(pvzDuel = false, pvpRules = false, totalHp = KiteWounds.dragoonWoundedFleeHp, cooldownLeft = 15, meleeClose37 = true, woundHp = KiteWounds.dragoonWoundedFleeHp))
   }
 
   test("wounded dragoons yield to pressing hydras, whole or cooling-fresh hulls hold") {
-    assert(KiteEngine.fleesHydras(pvzDuel = true, shieldPoints = 40, cooldownLeft = 9, hydraClosing = true))
-    assert(KiteEngine.fleesHydras(pvzDuel = true, shieldPoints = 0, cooldownLeft = 30, hydraClosing = true))
-    assert( ! KiteEngine.fleesHydras(pvzDuel = true, shieldPoints = 41, cooldownLeft = 9, hydraClosing = true))
-    assert( ! KiteEngine.fleesHydras(pvzDuel = true, shieldPoints = 40, cooldownLeft = 8, hydraClosing = true))
-    assert( ! KiteEngine.fleesHydras(pvzDuel = true, shieldPoints = 40, cooldownLeft = 9, hydraClosing = false))
-    assert( ! KiteEngine.fleesHydras(pvzDuel = false, shieldPoints = 40, cooldownLeft = 9, hydraClosing = true))
+    assert(KiteRetreat.fleesHydras(pvzDuel = true, shieldPoints = 40, cooldownLeft = 9, hydraClosing = true))
+    assert(KiteRetreat.fleesHydras(pvzDuel = true, shieldPoints = 0, cooldownLeft = 30, hydraClosing = true))
+    assert( ! KiteRetreat.fleesHydras(pvzDuel = true, shieldPoints = 41, cooldownLeft = 9, hydraClosing = true))
+    assert( ! KiteRetreat.fleesHydras(pvzDuel = true, shieldPoints = 40, cooldownLeft = 8, hydraClosing = true))
+    assert( ! KiteRetreat.fleesHydras(pvzDuel = true, shieldPoints = 40, cooldownLeft = 9, hydraClosing = false))
+    assert( ! KiteRetreat.fleesHydras(pvzDuel = false, shieldPoints = 40, cooldownLeft = 9, hydraClosing = true))
   }
 
   test("cooling PvT dragoons yield to closing guns, whole or loaded hulls hold") {
-    assert(KiteEngine.pressesTerran(pvtDuel = true, cooling = true, gunsClosing = true))
-    assert( ! KiteEngine.pressesTerran(pvtDuel = true, cooling = false, gunsClosing = true))
-    assert( ! KiteEngine.pressesTerran(pvtDuel = true, cooling = true, gunsClosing = false))
-    assert( ! KiteEngine.pressesTerran(pvtDuel = false, cooling = true, gunsClosing = true))
+    assert(KitePress.pressesTerran(pvtDuel = true, cooling = true, gunsClosing = true))
+    assert( ! KitePress.pressesTerran(pvtDuel = true, cooling = false, gunsClosing = true))
+    assert( ! KitePress.pressesTerran(pvtDuel = true, cooling = true, gunsClosing = false))
+    assert( ! KitePress.pressesTerran(pvtDuel = false, cooling = true, gunsClosing = true))
   }
 
   test("sturdy PvZ hulls hold the rim when the victim stays in range, nothing else does") {
     val p = KiteProfiles.DragoonVsZerg
-    assert(KiteEngine.holdsRim(p, pvzDuel = true, meleeWithinRim = false, totalHealth = 180, nothingReachesWithBonus = false, victimInRange = true))
-    assert(KiteEngine.holdsRim(p, pvzDuel = true, meleeWithinRim = false, totalHealth = 81, nothingReachesWithBonus = false, victimInRange = true))
-    assert(KiteEngine.holdsRim(p, pvzDuel = true, meleeWithinRim = false, totalHealth = 80, nothingReachesWithBonus = true, victimInRange = true))
-    assert( ! KiteEngine.holdsRim(p, pvzDuel = true, meleeWithinRim = true, totalHealth = 180, nothingReachesWithBonus = true, victimInRange = true))
-    assert( ! KiteEngine.holdsRim(p, pvzDuel = true, meleeWithinRim = false, totalHealth = 80, nothingReachesWithBonus = false, victimInRange = true))
-    assert( ! KiteEngine.holdsRim(p, pvzDuel = true, meleeWithinRim = false, totalHealth = 40, nothingReachesWithBonus = false, victimInRange = true))
-    assert( ! KiteEngine.holdsRim(p, pvzDuel = true, meleeWithinRim = false, totalHealth = 180, nothingReachesWithBonus = true, victimInRange = false))
-    assert( ! KiteEngine.holdsRim(p, pvzDuel = false, meleeWithinRim = false, totalHealth = 180, nothingReachesWithBonus = true, victimInRange = true))
+    assert(KiteVolley.holdsRim(p, pvzDuel = true, meleeWithinRim = false, totalHealth = 180, nothingReachesWithBonus = false, victimInRange = true))
+    assert(KiteVolley.holdsRim(p, pvzDuel = true, meleeWithinRim = false, totalHealth = 81, nothingReachesWithBonus = false, victimInRange = true))
+    assert(KiteVolley.holdsRim(p, pvzDuel = true, meleeWithinRim = false, totalHealth = 80, nothingReachesWithBonus = true, victimInRange = true))
+    assert( ! KiteVolley.holdsRim(p, pvzDuel = true, meleeWithinRim = true, totalHealth = 180, nothingReachesWithBonus = true, victimInRange = true))
+    assert( ! KiteVolley.holdsRim(p, pvzDuel = true, meleeWithinRim = false, totalHealth = 80, nothingReachesWithBonus = false, victimInRange = true))
+    assert( ! KiteVolley.holdsRim(p, pvzDuel = true, meleeWithinRim = false, totalHealth = 40, nothingReachesWithBonus = false, victimInRange = true))
+    assert( ! KiteVolley.holdsRim(p, pvzDuel = true, meleeWithinRim = false, totalHealth = 180, nothingReachesWithBonus = true, victimInRange = false))
+    assert( ! KiteVolley.holdsRim(p, pvzDuel = false, meleeWithinRim = false, totalHealth = 180, nothingReachesWithBonus = true, victimInRange = true))
   }
 
   private def cooldownYield(
@@ -520,7 +516,7 @@ class KiteEngineSuite extends AnyFunSuite {
     totalHealth: Int = 150,
     isDragoon: Boolean = true,
     zergRules: Boolean = true): Boolean =
-    KiteEngine.yieldsCooldownGun(
+    KiteVolley.yieldsCooldownGun(
       KiteProfiles.DragoonVsZerg, isDragoon, zergRules,
       hasVictim, cooldownLeft, preyVictim, outrangedVictim, fullyHealthy, foeClose, anchorIsBuilding,
       meleeChase, hydraClosing, gunsNear, totalHealth)
@@ -565,19 +561,19 @@ class KiteEngineSuite extends AnyFunSuite {
   }
 
   test("fully healthy means scratched paint on a whole hull") {
-    assert(KiteEngine.isFullyHealthy(shieldWound = 0, hitPoints = 100, maxHitPoints = 100, woundBar = 8))
-    assert(KiteEngine.isFullyHealthy(shieldWound = 8, hitPoints = 100, maxHitPoints = 100, woundBar = 8))
-    assert( ! KiteEngine.isFullyHealthy(shieldWound = 9, hitPoints = 100, maxHitPoints = 100, woundBar = 8))
-    assert( ! KiteEngine.isFullyHealthy(shieldWound = 0, hitPoints = 99, maxHitPoints = 100, woundBar = 8))
+    assert(KiteWounds.isFullyHealthy(shieldWound = 0, hitPoints = 100, maxHitPoints = 100, woundBar = 8))
+    assert(KiteWounds.isFullyHealthy(shieldWound = 8, hitPoints = 100, maxHitPoints = 100, woundBar = 8))
+    assert( ! KiteWounds.isFullyHealthy(shieldWound = 9, hitPoints = 100, maxHitPoints = 100, woundBar = 8))
+    assert( ! KiteWounds.isFullyHealthy(shieldWound = 0, hitPoints = 99, maxHitPoints = 100, woundBar = 8))
   }
 
   test("walk-back paces the cooling hull home by the next volley") {
     // Pixels a hull covers backing off while cooling: full cooldown
     // minus reaction, floored at zero - never negative, never a guess.
-    assert(KiteEngine.walkbackPixels(cooldownLeft = 20, topSpeedPixels = 4.0, latencyFrames = 2) == 64.0)
-    assert(KiteEngine.walkbackPixels(cooldownLeft = 10, topSpeedPixels = 4.0, latencyFrames = 2) == 24.0)
-    assert(KiteEngine.walkbackPixels(cooldownLeft = 4, topSpeedPixels = 4.0, latencyFrames = 2) == 0.0)
-    assert(KiteEngine.walkbackPixels(cooldownLeft = 0, topSpeedPixels = 4.0, latencyFrames = 2) == 0.0)
+    assert(KiteEscape.walkbackPixels(cooldownLeft = 20, topSpeedPixels = 4.0, latencyFrames = 2) == 64.0)
+    assert(KiteEscape.walkbackPixels(cooldownLeft = 10, topSpeedPixels = 4.0, latencyFrames = 2) == 24.0)
+    assert(KiteEscape.walkbackPixels(cooldownLeft = 4, topSpeedPixels = 4.0, latencyFrames = 2) == 0.0)
+    assert(KiteEscape.walkbackPixels(cooldownLeft = 0, topSpeedPixels = 4.0, latencyFrames = 2) == 0.0)
   }
 
   test("healthy hulls with nothing close hold instead of kiting") {
@@ -588,43 +584,43 @@ class KiteEngineSuite extends AnyFunSuite {
   }
 
   test("a walled cruise slides square along the wall, never into it") {
-    assert(KiteEngine.wallSlideRadians == math.Pi / 2)
+    assert(KiteEscape.wallSlideRadians == math.Pi / 2)
     // Free side farther from the foe wins; ties go left.
-    assert(KiteEngine.pickWallSlide(leftBlocked = false, rightBlocked = false, leftFarther = true).contains(math.Pi / 2))
-    assert(KiteEngine.pickWallSlide(leftBlocked = false, rightBlocked = false, leftFarther = false).contains(-math.Pi / 2))
+    assert(KiteEscape.pickWallSlide(leftBlocked = false, rightBlocked = false, leftFarther = true).contains(math.Pi / 2))
+    assert(KiteEscape.pickWallSlide(leftBlocked = false, rightBlocked = false, leftFarther = false).contains(-math.Pi / 2))
     // One side blocked: the free side wins whatever the distance says.
-    assert(KiteEngine.pickWallSlide(leftBlocked = false, rightBlocked = true, leftFarther = false).contains(math.Pi / 2))
-    assert(KiteEngine.pickWallSlide(leftBlocked = true, rightBlocked = false, leftFarther = true).contains(-math.Pi / 2))
+    assert(KiteEscape.pickWallSlide(leftBlocked = false, rightBlocked = true, leftFarther = false).contains(math.Pi / 2))
+    assert(KiteEscape.pickWallSlide(leftBlocked = true, rightBlocked = false, leftFarther = true).contains(-math.Pi / 2))
     // Boxed: press and volley, there is nowhere to slide to.
-    assert(KiteEngine.pickWallSlide(leftBlocked = true, rightBlocked = true, leftFarther = true).isEmpty)
-    assert(KiteEngine.pickWallSlide(leftBlocked = true, rightBlocked = true, leftFarther = false).isEmpty)
+    assert(KiteEscape.pickWallSlide(leftBlocked = true, rightBlocked = true, leftFarther = true).isEmpty)
+    assert(KiteEscape.pickWallSlide(leftBlocked = true, rightBlocked = true, leftFarther = false).isEmpty)
   }
 
   test("a flee spot counts only with runway past it (1DragWounded walls and trees)") {
     import Mathematics.Points.{Pixel, Tile}
-    assert(KiteEngine.runwayNearTiles == 2.0)
-    assert(KiteEngine.runwayFarTiles == 10.0)
+    assert(KiteEscape.runwayNearTiles == 2.0)
+    assert(KiteEscape.runwayFarTiles == 10.0)
     val from = Pixel(0, 0)
     val to = Pixel(10 * 32, 0)
     val clear: Tile => Boolean = _ => true
-    assert(KiteEngine.hasRunway(from, to, clear))
+    assert(KiteEscape.hasRunway(from, to, clear))
     // A wall two tiles past the spot kills the runway (perpendicular wall).
     val wallAt2: Tile => Boolean = t => t.x != 12
-    assert( ! KiteEngine.hasRunway(from, to, wallAt2))
+    assert( ! KiteEscape.hasRunway(from, to, wallAt2))
     // A tree line four tiles past the spot kills it too.
     val wallAt4: Tile => Boolean = t => t.x != 14
-    assert( ! KiteEngine.hasRunway(from, to, wallAt4))
+    assert( ! KiteEscape.hasRunway(from, to, wallAt4))
     // A wall right behind the spot kills it as well (no room to run on).
     val wallAt1: Tile => Boolean = t => t.x != 11
-    assert( ! KiteEngine.hasRunway(from, to, wallAt1))
+    assert( ! KiteEscape.hasRunway(from, to, wallAt1))
     // Six and ten tiles out count the same: the horizon covers the
     // whole escape, not just the wall behind the spot.
     val wallAt6: Tile => Boolean = t => t.x != 16
-    assert( ! KiteEngine.hasRunway(from, to, wallAt6))
+    assert( ! KiteEscape.hasRunway(from, to, wallAt6))
     val wallAt10: Tile => Boolean = t => t.x != 20
-    assert( ! KiteEngine.hasRunway(from, to, wallAt10))
+    assert( ! KiteEscape.hasRunway(from, to, wallAt10))
     val wallAt3: Tile => Boolean = t => t.x != 13
-    assert( ! KiteEngine.hasRunway(from, to, wallAt3))
+    assert( ! KiteEscape.hasRunway(from, to, wallAt3))
   }
 
   test("a flee spot closer to the chaser than we stand is no escape") {
@@ -635,10 +631,10 @@ class KiteEngineSuite extends AnyFunSuite {
     val me = Pixel(0, 0)
     val away = Pixel(-6 * 32, 0)
     val foe = Pixel(10 * 32, 0)
-    assert(KiteEngine.fleesAway(me, away, foe))
-    assert(KiteEngine.fleesAway(me, me, foe))
-    assert(KiteEngine.fleesAway(me, Pixel(0, 6 * 32), foe))
-    assert( ! KiteEngine.fleesAway(me, Pixel(6 * 32, 0), foe))
+    assert(KiteEscape.fleesAway(me, away, foe))
+    assert(KiteEscape.fleesAway(me, me, foe))
+    assert(KiteEscape.fleesAway(me, Pixel(0, 6 * 32), foe))
+    assert( ! KiteEscape.fleesAway(me, Pixel(6 * 32, 0), foe))
   }
 
   test("escape rays ending at the map edge lose to inland rays") {
@@ -646,14 +642,14 @@ class KiteEngineSuite extends AnyFunSuite {
     // edge (x 116-127) - the farthest ray herded the hull into the wall
     // instead of away from the chase. Edge-adjacent endpoints read as
     // blocked, so the ring picks inland.
-    assert(KiteEngine.edgeMarginTiles == 4)
-    assert(KiteEngine.clearOfEdge(tileX = 10, tileY = 10, mapTilesW = 128, mapTilesH = 128))
-    assert(KiteEngine.clearOfEdge(tileX = 124, tileY = 60, mapTilesW = 128, mapTilesH = 128) == false)
-    assert(KiteEngine.clearOfEdge(tileX = 2, tileY = 120, mapTilesW = 128, mapTilesH = 128) == false)
-    assert(KiteEngine.clearOfEdge(tileX = 0, tileY = 0, mapTilesW = 128, mapTilesH = 128) == false)
-    assert(KiteEngine.clearOfEdge(tileX = 3, tileY = 60, mapTilesW = 128, mapTilesH = 128) == false)
-    assert(KiteEngine.clearOfEdge(tileX = 4, tileY = 60, mapTilesW = 128, mapTilesH = 128))
-    assert(KiteEngine.clearOfEdge(tileX = 123, tileY = 60, mapTilesW = 128, mapTilesH = 128))
+    assert(KiteEscape.edgeMarginTiles == 4)
+    assert(KiteEscape.clearOfEdge(tileX = 10, tileY = 10, mapTilesW = 128, mapTilesH = 128))
+    assert(KiteEscape.clearOfEdge(tileX = 124, tileY = 60, mapTilesW = 128, mapTilesH = 128) == false)
+    assert(KiteEscape.clearOfEdge(tileX = 2, tileY = 120, mapTilesW = 128, mapTilesH = 128) == false)
+    assert(KiteEscape.clearOfEdge(tileX = 0, tileY = 0, mapTilesW = 128, mapTilesH = 128) == false)
+    assert(KiteEscape.clearOfEdge(tileX = 3, tileY = 60, mapTilesW = 128, mapTilesH = 128) == false)
+    assert(KiteEscape.clearOfEdge(tileX = 4, tileY = 60, mapTilesW = 128, mapTilesH = 128))
+    assert(KiteEscape.clearOfEdge(tileX = 123, tileY = 60, mapTilesW = 128, mapTilesH = 128))
   }
 
   test("a corridor through a mineral line reads as blocked, around it reads clear") {
@@ -664,13 +660,13 @@ class KiteEngineSuite extends AnyFunSuite {
     val me = Pixel(0, 0)
     val through = Pixel(10 * 32, 0)
     val minerals = Seq(Pixel(5 * 32, 0))
-    assert( ! KiteEngine.corridorClear(me, through, minerals, Seq.empty))
-    assert(KiteEngine.corridorClear(me, Pixel(0, 10 * 32), minerals, Seq.empty))
-    assert(KiteEngine.corridorClear(me, through, Seq.empty, Seq.empty))
+    assert( ! KiteEscape.corridorClear(me, through, minerals, Seq.empty))
+    assert(KiteEscape.corridorClear(me, Pixel(0, 10 * 32), minerals, Seq.empty))
+    assert(KiteEscape.corridorClear(me, through, Seq.empty, Seq.empty))
     // The scan rejects rays crossing the field even at a clear endpoint.
     val open: Tile => Boolean = _ => true
     val clump = Seq(Pixel(3 * 32, 0))
-    assert(KiteEngine.scanEscape(me, Pixel(-20 * 32, 0), 6 * 32.0, open, clump, Seq.empty).forall(p => p.x <= 0))
+    assert(KiteEscape.scanEscape(me, Pixel(-20 * 32, 0), 6 * 32.0, open, clump, Seq.empty).forall(p => p.x <= 0))
   }
 
   test("a pocket mouth reads as a dead end, open ground does not") {
@@ -682,18 +678,18 @@ class KiteEngineSuite extends AnyFunSuite {
     // directions and stay open.
     val open: Tile => Boolean = _ => true
     val westFoe = Pixel(-20 * 32, 0)
-    assert(KiteEngine.escapesFrom(Pixel(0, 0), open) == KiteEngine.scanDirs)
-    assert(KiteEngine.onwardEscape(Pixel(0, 0), westFoe, open))
-    assert(KiteEngine.escapesFrom(Pixel(0, 0), open, away = Some((0.0, 0.0))) == KiteEngine.scanDirs)
+    assert(KiteEscape.escapesFrom(Pixel(0, 0), open) == KiteEscape.scanDirs)
+    assert(KiteEscape.onwardEscape(Pixel(0, 0), westFoe, open))
+    assert(KiteEscape.escapesFrom(Pixel(0, 0), open, away = Some((0.0, 0.0))) == KiteEscape.scanDirs)
     // U-pocket open only south: the single way out points back at the
     // chaser, so nothing leads onward.
     val pocket: Tile => Boolean = t => t.x == 0 && t.y <= 0
-    assert(KiteEngine.escapesFrom(Pixel(0, 0), pocket) == 1)
-    assert( ! KiteEngine.onwardEscape(Pixel(0, 0), westFoe, pocket))
+    assert(KiteEscape.escapesFrom(Pixel(0, 0), pocket) == 1)
+    assert( ! KiteEscape.onwardEscape(Pixel(0, 0), westFoe, pocket))
     // North-south corridor stays open: two ways through, one onward.
     val corridor: Tile => Boolean = t => t.x == 0
-    assert(KiteEngine.escapesFrom(Pixel(0, 0), corridor) == 2)
-    assert(KiteEngine.onwardEscape(Pixel(0, 0), westFoe, corridor))
+    assert(KiteEscape.escapesFrom(Pixel(0, 0), corridor) == 2)
+    assert(KiteEscape.onwardEscape(Pixel(0, 0), westFoe, corridor))
   }
 
   test("mirror blades never kite healthy (4+3Zeal)") {
@@ -701,12 +697,12 @@ class KiteEngineSuite extends AnyFunSuite {
     // brawls - kiting a mirror blade donates the trade while the chaser
     // swings for free, only dying blades yield. Non-mirrors keep
     // today's legs: ling surrounds still need the yield.
-    assert(KiteEngine.mirrorBladeNoKiteHp == 50)
-    assert(KiteEngine.holdsMirrorGround(isZealot = true, foeProtoss = true, totalHp = 50))
-    assert(KiteEngine.holdsMirrorGround(isZealot = true, foeProtoss = true, totalHp = 100))
-    assert( ! KiteEngine.holdsMirrorGround(isZealot = true, foeProtoss = true, totalHp = 49))
-    assert( ! KiteEngine.holdsMirrorGround(isZealot = true, foeProtoss = false, totalHp = 100))
-    assert( ! KiteEngine.holdsMirrorGround(isZealot = false, foeProtoss = true, totalHp = 100))
+    assert(KiteWounds.mirrorBladeNoKiteHp == 50)
+    assert(KiteWounds.holdsMirrorGround(isZealot = true, foeProtoss = true, totalHp = 50))
+    assert(KiteWounds.holdsMirrorGround(isZealot = true, foeProtoss = true, totalHp = 100))
+    assert( ! KiteWounds.holdsMirrorGround(isZealot = true, foeProtoss = true, totalHp = 49))
+    assert( ! KiteWounds.holdsMirrorGround(isZealot = true, foeProtoss = false, totalHp = 100))
+    assert( ! KiteWounds.holdsMirrorGround(isZealot = false, foeProtoss = true, totalHp = 100))
   }
 
   test("a boxed hull scans the ring and takes the farthest safe ray") {
@@ -714,19 +710,19 @@ class KiteEngineSuite extends AnyFunSuite {
     // No straight cruise, no square turn: sample the ring and walk the
     // ray farthest from the chaser - deterministic, so no flap. A full
     // box finds nothing and the press stands its ground.
-    assert(KiteEngine.scanDirs == 8)
+    assert(KiteEscape.scanDirs == 8)
     val me = Pixel(0, 0)
     val foe = Pixel(20 * 32, 0)
     val open: Tile => Boolean = _ => true
-    assert(KiteEngine.scanEscape(me, foe, 6 * 32.0, open).contains(Pixel(-6 * 32, 0)))
+    assert(KiteEscape.scanEscape(me, foe, 6 * 32.0, open).contains(Pixel(-6 * 32, 0)))
     // A wall on the west arm sends the flight north instead (unique max).
     val eastHalf: Tile => Boolean = t => t.x >= 0 && t.y >= 0
-    assert(KiteEngine.scanEscape(me, foe, 6 * 32.0, eastHalf).contains(Pixel(0, 6 * 32)))
+    assert(KiteEscape.scanEscape(me, foe, 6 * 32.0, eastHalf).contains(Pixel(0, 6 * 32)))
     // Nothing walkable past the hull: boxed, hold the press.
     // (Coordinate compare, not Tile == : tile hashing folds on the
     // seeded map width, so suites never rely on it.)
     val shut: Tile => Boolean = t => t.x == me.x / 32 && t.y == me.y / 32
-    assert(KiteEngine.scanEscape(me, foe, 6 * 32.0, shut).isEmpty)
+    assert(KiteEscape.scanEscape(me, foe, 6 * 32.0, shut).isEmpty)
   }
 
   test("the ring scan walks around resources, never into them") {
@@ -738,9 +734,9 @@ class KiteEngineSuite extends AnyFunSuite {
     val foe = Pixel(20 * 32, 0)
     val open: Tile => Boolean = _ => true
     val westMinerals = Seq(Pixel(-6 * 32, 0))
-    assert(KiteEngine.scanEscape(me, foe, 6 * 32.0, open, westMinerals, Seq.empty).exists(p => p.x < 0 && p.y != 0))
+    assert(KiteEscape.scanEscape(me, foe, 6 * 32.0, open, westMinerals, Seq.empty).exists(p => p.x < 0 && p.y != 0))
     // A clear best ray still wins (no phantom veto).
-    assert(KiteEngine.scanEscape(me, foe, 6 * 32.0, open).contains(Pixel(-6 * 32, 0)))
+    assert(KiteEscape.scanEscape(me, foe, 6 * 32.0, open).contains(Pixel(-6 * 32, 0)))
   }
 
   test("the escape cruise reads twelve tiles straight ahead") {
@@ -748,20 +744,20 @@ class KiteEngineSuite extends AnyFunSuite {
     // Owner order (watched game): run 12 tiles straight - the horizon
     // IS the check. A wall anywhere on the ray turns the cruise subtly
     // instead of pressing in.
-    assert(KiteEngine.escapeStrideTiles == 12.0)
+    assert(KiteEscape.escapeStrideTiles == 12.0)
     val from = Pixel(0, 0)
     val to = Pixel(12 * 32, 0)
     val clear: Tile => Boolean = _ => true
-    assert(KiteEngine.rayClear(from, to, clear))
+    assert(KiteEscape.rayClear(from, to, clear))
     // A wall mid-ray fails the cruise even with open ground behind it.
     val wallAt6: Tile => Boolean = t => t.x != 6
-    assert( ! KiteEngine.rayClear(from, to, wallAt6))
+    assert( ! KiteEscape.rayClear(from, to, wallAt6))
     // A wall past the horizon does not: the next stride re-votes.
     val wallAt13: Tile => Boolean = t => t.x != 13
-    assert(KiteEngine.rayClear(from, to, wallAt13))
+    assert(KiteEscape.rayClear(from, to, wallAt13))
     // Zero-length ray checks the spot itself.
-    assert(KiteEngine.rayClear(from, from, clear))
-    assert( ! KiteEngine.rayClear(from, from, _ => false))
+    assert(KiteEscape.rayClear(from, from, clear))
+    assert( ! KiteEscape.rayClear(from, from, _ => false))
   }
 
   test("a blocked cruise turns subtly before it turns square") {
@@ -770,27 +766,27 @@ class KiteEngineSuite extends AnyFunSuite {
     // subtly (+-15, +-30, foe-far side first) before squaring. Square is
     // NOT here; the slide below owns it. Deterministic, first clear
     // wins.
-    assert(KiteEngine.shallowRadians == math.Pi / 12)
-    assert(KiteEngine.shallowSteps == 2)
+    assert(KiteEscape.shallowRadians == math.Pi / 12)
+    assert(KiteEscape.shallowSteps == 2)
     val me = Pixel(0, 0)
-    val stride = KiteEngine.escapeStrideTiles * 32.0
+    val stride = KiteEscape.escapeStrideTiles * 32.0
     val open: Pixel => Boolean = _ => true
-    assert(KiteEngine.pickEscapeTurn(me, 0.0, stride, preferLeft = true, open).contains(0.0))
+    assert(KiteEscape.pickEscapeTurn(me, 0.0, stride, preferLeft = true, open).contains(0.0))
     // Straight blocked, foe-far side (+15) open: takes it, not -15.
     val straightBlocked: Pixel => Boolean = p => p != me.radiateRadians(0.0, stride)
-    assert(KiteEngine.pickEscapeTurn(me, 0.0, stride, preferLeft = true, straightBlocked).exists(
-      a => math.abs(a - KiteEngine.shallowRadians) < 1e-9))
+    assert(KiteEscape.pickEscapeTurn(me, 0.0, stride, preferLeft = true, straightBlocked).exists(
+      a => math.abs(a - KiteEscape.shallowRadians) < 1e-9))
     // Straight and +15 blocked: -15 (foe-near side still beats +30).
     val plusBlocked: Pixel => Boolean = p =>
-      p != me.radiateRadians(0.0, stride) && p != me.radiateRadians(KiteEngine.shallowRadians, stride)
-    assert(KiteEngine.pickEscapeTurn(me, 0.0, stride, preferLeft = true, plusBlocked).exists(
-      a => math.abs(a + KiteEngine.shallowRadians) < 1e-9))
+      p != me.radiateRadians(0.0, stride) && p != me.radiateRadians(KiteEscape.shallowRadians, stride)
+    assert(KiteEscape.pickEscapeTurn(me, 0.0, stride, preferLeft = true, plusBlocked).exists(
+      a => math.abs(a + KiteEscape.shallowRadians) < 1e-9))
     // Foe-far side is the right on this seat: straight blocked takes -15 first.
-    assert(KiteEngine.pickEscapeTurn(me, 0.0, stride, preferLeft = false, straightBlocked).exists(
-      a => math.abs(a + KiteEngine.shallowRadians) < 1e-9))
+    assert(KiteEscape.pickEscapeTurn(me, 0.0, stride, preferLeft = false, straightBlocked).exists(
+      a => math.abs(a + KiteEscape.shallowRadians) < 1e-9))
     // Full fan blocked: None, the square slide owns the frame.
     val shut: Pixel => Boolean = _ => false
-    assert(KiteEngine.pickEscapeTurn(me, 0.0, stride, preferLeft = true, shut).isEmpty)
+    assert(KiteEscape.pickEscapeTurn(me, 0.0, stride, preferLeft = true, shut).isEmpty)
   }
 
   test("the fan ranks every turn nearest to the previous destination (DragZeal)") {
@@ -800,17 +796,17 @@ class KiteEngineSuite extends AnyFunSuite {
     // preference rank the same turns. Straight first, then alternating
     // to the foe-far side; ties keep ladder order, emptiness stays empty.
     import Mathematics.Points.Pixel
-    val left = KiteEngine.escapeTurnLadder(preferLeft = true)
-    val right = KiteEngine.escapeTurnLadder(preferLeft = false)
+    val left = KiteEscape.escapeTurnLadder(preferLeft = true)
+    val right = KiteEscape.escapeTurnLadder(preferLeft = false)
     assert(left.head == 0.0 && right.head == 0.0)
-    assert(left(1) == KiteEngine.shallowRadians && right(1) == -KiteEngine.shallowRadians)
-    assert(left.size == right.size && left.size == 1 + 2 * KiteEngine.shallowSteps)
+    assert(left(1) == KiteEscape.shallowRadians && right(1) == -KiteEscape.shallowRadians)
+    assert(left.size == right.size && left.size == 1 + 2 * KiteEscape.shallowSteps)
     val me = Pixel(0, 0)
     val near = Pixel(100, 0)
     val far = Pixel(0, 100)
-    assert(KiteEngine.nearestToPrev(Seq((far, 200.0), (near, 50.0))).contains(near))
-    assert(KiteEngine.nearestToPrev(Seq((near, 50.0), (far, 50.0))).contains(near))
-    assert(KiteEngine.nearestToPrev(Seq.empty).isEmpty)
+    assert(KiteEscape.nearestToPrev(Seq((far, 200.0), (near, 50.0))).contains(near))
+    assert(KiteEscape.nearestToPrev(Seq((near, 50.0), (far, 50.0))).contains(near))
+    assert(KiteEscape.nearestToPrev(Seq.empty).isEmpty)
   }
 
   test("a one-touch hull never plants into blades inside 3.6 tiles") {
@@ -818,27 +814,27 @@ class KiteEngineSuite extends AnyFunSuite {
     // (2x8) kills - kite through the loaded gun on the 12-tile stride
     // instead of planting it. Dragoon range is 4.0: the 3.6 gate keeps
     // the volley while the blades still have to walk.
-    assert(KiteEngine.oneTouchHp == 18)
-    assert(KiteEngine.oneTouchTiles == 3.6)
-    assert(KiteEngine.kitesOneTouch(true, 17, 0, 3.5))
-    assert(KiteEngine.kitesOneTouch(true, 17, 0, 3.6))
-    assert( ! KiteEngine.kitesOneTouch(true, 17, 0, 3.7))
-    assert( ! KiteEngine.kitesOneTouch(true, 18, 0, 3.5))
+    assert(KiteWounds.oneTouchHp == 18)
+    assert(KiteWounds.oneTouchTiles == 3.6)
+    assert(KiteWounds.kitesOneTouch(true, 17, 0, 3.5))
+    assert(KiteWounds.kitesOneTouch(true, 17, 0, 3.6))
+    assert( ! KiteWounds.kitesOneTouch(true, 17, 0, 3.7))
+    assert( ! KiteWounds.kitesOneTouch(true, 18, 0, 3.5))
     // Cooling hulls belong to the wounded bar, open blades to the plant.
-    assert( ! KiteEngine.kitesOneTouch(true, 17, 5, 3.5))
-    assert( ! KiteEngine.kitesOneTouch(true, 17, 0, 5.0))
+    assert( ! KiteWounds.kitesOneTouch(true, 17, 5, 3.5))
+    assert( ! KiteWounds.kitesOneTouch(true, 17, 0, 5.0))
     // No duel, no bar.
-    assert( ! KiteEngine.kitesOneTouch(false, 17, 0, 3.5))
+    assert( ! KiteWounds.kitesOneTouch(false, 17, 0, 3.5))
   }
 
   test("a volley that kills answers even on one touch") {
     // Owner order (Wounded finisher): withholding the killing shot
     // donates the game for nothing - a dead foe answers nothing, so
     // the one-touch veto yields to the finisher.
-    assert(KiteEngine.finisherKills(foeHp = 10, volleyDamage = 10))
-    assert(KiteEngine.finisherKills(foeHp = 1, volleyDamage = 20))
-    assert( ! KiteEngine.finisherKills(foeHp = 11, volleyDamage = 10))
-    assert( ! KiteEngine.finisherKills(foeHp = 100, volleyDamage = 20))
+    assert(KiteVolley.finisherKills(foeHp = 10, volleyDamage = 10))
+    assert(KiteVolley.finisherKills(foeHp = 1, volleyDamage = 20))
+    assert( ! KiteVolley.finisherKills(foeHp = 11, volleyDamage = 10))
+    assert( ! KiteVolley.finisherKills(foeHp = 100, volleyDamage = 20))
   }
 
   test("a slowlot safety margin scales with health and commitment (PurpleWave)") {
@@ -848,34 +844,34 @@ class KiteEngineSuite extends AnyFunSuite {
     // margin is a tile whole, growing a quarter tile per 14 hp lost.
     // A healthy hull trades point-blank, a bleeding one walks before
     // the blades arrive. Fast blades bill the volley now, never later.
-    assert(KiteEngine.slowlotBaseTiles == 1.0)
-    assert(KiteEngine.slowlotTargetTiles == 0.5)
-    assert(KiteEngine.slowlotClosingTiles == 0.5)
-    assert(KiteEngine.slowlotRequiredMaxTiles == 4.0)
-    assert(KiteEngine.slowlotRequiredStepTiles == 0.25)
-    assert(KiteEngine.slowlotHitsDivisor == 14)
-    assert(KiteEngine.slowlotReleaseTiles == 0.5)
+    assert(KiteSlowlot.slowlotBaseTiles == 1.0)
+    assert(KiteSlowlot.slowlotTargetTiles == 0.5)
+    assert(KiteSlowlot.slowlotClosingTiles == 0.5)
+    assert(KiteSlowlot.slowlotRequiredMaxTiles == 4.0)
+    assert(KiteSlowlot.slowlotRequiredStepTiles == 0.25)
+    assert(KiteSlowlot.slowlotHitsDivisor == 14)
+    assert(KiteSlowlot.slowlotReleaseTiles == 0.5)
     // Full health closing head-on at 2 tiles edge: margin 2.0 holds.
-    assert(KiteEngine.slowlotMarginTiles(walkTiles = 2.0, targeted = true, closingDot = 1.0) == 2.0)
+    assert(KiteSlowlot.slowlotMarginTiles(walkTiles = 2.0, targeted = true, closingDot = 1.0) == 2.0)
     // Untargeted passer-by reads a tile farther than it stands.
-    assert(KiteEngine.slowlotMarginTiles(walkTiles = 2.0, targeted = false, closingDot = 0.0) == 3.0)
+    assert(KiteSlowlot.slowlotMarginTiles(walkTiles = 2.0, targeted = false, closingDot = 0.0) == 3.0)
     // Required margin: two tiles whole, then +0.25 per 14 hp lost -
     // healthy hulls yield before blades connect, bleeding hulls walk
     // before the blades arrive. The floor is the owner bar (1v1):
     // never take the swing, kite cooling guns from farther out.
-    assert(KiteEngine.slowlotRequiredTiles(totalHealth = 180) == 2.0)
-    assert(KiteEngine.slowlotRequiredTiles(totalHealth = 112) == 2.0)
-    assert(KiteEngine.slowlotRequiredTiles(totalHealth = 100) == 2.25)
-    assert(KiteEngine.slowlotRequiredTiles(totalHealth = 30) == 3.5)
+    assert(KiteSlowlot.slowlotRequiredTiles(totalHealth = 180) == 2.0)
+    assert(KiteSlowlot.slowlotRequiredTiles(totalHealth = 112) == 2.0)
+    assert(KiteSlowlot.slowlotRequiredTiles(totalHealth = 100) == 2.25)
+    assert(KiteSlowlot.slowlotRequiredTiles(totalHealth = 30) == 3.5)
     // Yield while the margin is blown, hold the side inside the release
     // band, spend once past it - no slowlot in reach reads as infinitely
     // far, so fast blades never yield. The bar sits at two tiles whole:
     // a cooling Healthy hull never lets the blade touch it.
-    assert(KiteEngine.nextSlowlotHold(held = false, marginTiles = 1.9, totalHealth = 180))
-    assert( ! KiteEngine.nextSlowlotHold(held = false, marginTiles = 2.6, totalHealth = 180))
-    assert(KiteEngine.nextSlowlotHold(held = true, marginTiles = 2.4, totalHealth = 180))
-    assert( ! KiteEngine.nextSlowlotHold(held = true, marginTiles = 2.6, totalHealth = 180))
-    assert( ! KiteEngine.nextSlowlotHold(held = false, marginTiles = Double.PositiveInfinity, totalHealth = 180))
+    assert(KiteSlowlot.nextSlowlotHold(held = false, marginTiles = 1.9, totalHealth = 180))
+    assert( ! KiteSlowlot.nextSlowlotHold(held = false, marginTiles = 2.6, totalHealth = 180))
+    assert(KiteSlowlot.nextSlowlotHold(held = true, marginTiles = 2.4, totalHealth = 180))
+    assert( ! KiteSlowlot.nextSlowlotHold(held = true, marginTiles = 2.6, totalHealth = 180))
+    assert( ! KiteSlowlot.nextSlowlotHold(held = false, marginTiles = Double.PositiveInfinity, totalHealth = 180))
   }
 
   test("a glued hull counts as boxed (Drag_v_Zeal body-block)") {
@@ -887,11 +883,11 @@ class KiteEngineSuite extends AnyFunSuite {
     // Four frames like the formation stall nudge (a step should cover
     // tiles by then); standing hulls without orders keep today's
     // stand (the fallback flag owns them, not this).
-    assert(KiteEngine.stuckFrames == 4)
-    assert(KiteEngine.stuckToPlant(tryingToMove = true, unchangedFrames = 4))
-    assert(KiteEngine.stuckToPlant(tryingToMove = true, unchangedFrames = 40))
-    assert( ! KiteEngine.stuckToPlant(tryingToMove = true, unchangedFrames = 3))
-    assert( ! KiteEngine.stuckToPlant(tryingToMove = false, unchangedFrames = 40))
+    assert(KiteEscape.stuckFrames == 4)
+    assert(KiteEscape.stuckToPlant(tryingToMove = true, unchangedFrames = 4))
+    assert(KiteEscape.stuckToPlant(tryingToMove = true, unchangedFrames = 40))
+    assert( ! KiteEscape.stuckToPlant(tryingToMove = true, unchangedFrames = 3))
+    assert( ! KiteEscape.stuckToPlant(tryingToMove = false, unchangedFrames = 40))
   }
 
   test("a boxed hull releases both holds and spends its volleys (DragZeal pocket)") {
@@ -901,10 +897,10 @@ class KiteEngineSuite extends AnyFunSuite {
     // zero volleys; releasing both holds spends loaded volleys from
     // the stand instead. Incoming fire is identical (stationary either
     // way), so the plant strictly dominates the pose.
-    assert(KiteEngine.updateSlowlotHold(key = -101, marginTiles = 1.0, totalHealth = 180, boxed = false))
-    assert( ! KiteEngine.updateSlowlotHold(key = -101, marginTiles = 1.0, totalHealth = 180, boxed = true))
-    assert(KiteEngine.updateCrowdedHold(key = -102, near3 = 4, near32 = 4, boxed = false))
-    assert( ! KiteEngine.updateCrowdedHold(key = -102, near3 = 4, near32 = 4, boxed = true))
+    assert(KiteSlowlot.updateSlowlotHold(key = -101, marginTiles = 1.0, totalHealth = 180, boxed = false))
+    assert( ! KiteSlowlot.updateSlowlotHold(key = -101, marginTiles = 1.0, totalHealth = 180, boxed = true))
+    assert(KiteCrowd.updateCrowdedHold(key = -102, near3 = 4, near32 = 4, boxed = false))
+    assert( ! KiteCrowd.updateCrowdedHold(key = -102, near3 = 4, near32 = 4, boxed = true))
   }
 
   test("a slowlot crowd holds the yield until it thins out") {
@@ -913,11 +909,11 @@ class KiteEngineSuite extends AnyFunSuite {
     // three-two - standing the surround donates the hull one swing at
     // a time. Entry and release are a band, never a line: at three the
     // last verdict stands, so a 2-3-2 flicker never flaps the feet.
-    assert(KiteEngine.nextCrowdedHold(held = false, near3 = 4, near32 = 4))
-    assert( ! KiteEngine.nextCrowdedHold(held = false, near3 = 3, near32 = 4))
-    assert(KiteEngine.nextCrowdedHold(held = true, near3 = 3, near32 = 3))
-    assert( ! KiteEngine.nextCrowdedHold(held = true, near3 = 1, near32 = 2))
-    assert( ! KiteEngine.nextCrowdedHold(held = false, near3 = 0, near32 = 0))
+    assert(KiteCrowd.nextCrowdedHold(held = false, near3 = 4, near32 = 4))
+    assert( ! KiteCrowd.nextCrowdedHold(held = false, near3 = 3, near32 = 4))
+    assert(KiteCrowd.nextCrowdedHold(held = true, near3 = 3, near32 = 3))
+    assert( ! KiteCrowd.nextCrowdedHold(held = true, near3 = 1, near32 = 2))
+    assert( ! KiteCrowd.nextCrowdedHold(held = false, near3 = 0, near32 = 0))
   }
 
   test("kiting needs a confirmed press inside three and a half tiles") {
@@ -925,34 +921,34 @@ class KiteEngineSuite extends AnyFunSuite {
     // us with the bonus - yielding ground to unthreatening proximity
     // donates it for free. Closing hydras press by nature, but a fresh
     // gun with whole shields holds its volley instead of yielding it.
-    assert(KiteEngine.confirmedPressTiles == 3.5)
-    assert(KiteEngine.hydraKiteCooldownFrames == 20)
-    assert(KiteEngine.hydraKiteShieldWound == 8)
-    assert(KiteEngine.confirmsPress(nearestEnemyTiles = 3.5, enemyCanAttackWithBonus = true, hydraClosing = false, cooldownLeft = 30, shieldWound = 80))
-    assert(KiteEngine.confirmsPress(nearestEnemyTiles = 0.0, enemyCanAttackWithBonus = true, hydraClosing = false, cooldownLeft = 30, shieldWound = 80))
-    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = 3.6, enemyCanAttackWithBonus = true, hydraClosing = false, cooldownLeft = 30, shieldWound = 80))
-    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = 2.0, enemyCanAttackWithBonus = false, hydraClosing = false, cooldownLeft = 30, shieldWound = 80))
-    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = Double.PositiveInfinity, enemyCanAttackWithBonus = true, hydraClosing = false, cooldownLeft = 30, shieldWound = 80))
-    assert(KiteEngine.confirmsPress(nearestEnemyTiles = 5.0, enemyCanAttackWithBonus = true, hydraClosing = true, cooldownLeft = 30, shieldWound = 0))
-    assert(KiteEngine.confirmsPress(nearestEnemyTiles = 5.0, enemyCanAttackWithBonus = true, hydraClosing = true, cooldownLeft = 20, shieldWound = 9))
-    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = 5.0, enemyCanAttackWithBonus = true, hydraClosing = true, cooldownLeft = 20, shieldWound = 8))
-    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = 5.0, enemyCanAttackWithBonus = true, hydraClosing = true, cooldownLeft = 0, shieldWound = 0))
-    assert( ! KiteEngine.confirmsPress(nearestEnemyTiles = 5.0, enemyCanAttackWithBonus = false, hydraClosing = true, cooldownLeft = 30, shieldWound = 80))
+    assert(KitePress.confirmedPressTiles == 3.5)
+    assert(KitePress.hydraKiteCooldownFrames == 20)
+    assert(KitePress.hydraKiteShieldWound == 8)
+    assert(KitePress.confirmsPress(nearestEnemyTiles = 3.5, enemyCanAttackWithBonus = true, hydraClosing = false, cooldownLeft = 30, shieldWound = 80))
+    assert(KitePress.confirmsPress(nearestEnemyTiles = 0.0, enemyCanAttackWithBonus = true, hydraClosing = false, cooldownLeft = 30, shieldWound = 80))
+    assert( ! KitePress.confirmsPress(nearestEnemyTiles = 3.6, enemyCanAttackWithBonus = true, hydraClosing = false, cooldownLeft = 30, shieldWound = 80))
+    assert( ! KitePress.confirmsPress(nearestEnemyTiles = 2.0, enemyCanAttackWithBonus = false, hydraClosing = false, cooldownLeft = 30, shieldWound = 80))
+    assert( ! KitePress.confirmsPress(nearestEnemyTiles = Double.PositiveInfinity, enemyCanAttackWithBonus = true, hydraClosing = false, cooldownLeft = 30, shieldWound = 80))
+    assert(KitePress.confirmsPress(nearestEnemyTiles = 5.0, enemyCanAttackWithBonus = true, hydraClosing = true, cooldownLeft = 30, shieldWound = 0))
+    assert(KitePress.confirmsPress(nearestEnemyTiles = 5.0, enemyCanAttackWithBonus = true, hydraClosing = true, cooldownLeft = 20, shieldWound = 9))
+    assert( ! KitePress.confirmsPress(nearestEnemyTiles = 5.0, enemyCanAttackWithBonus = true, hydraClosing = true, cooldownLeft = 20, shieldWound = 8))
+    assert( ! KitePress.confirmsPress(nearestEnemyTiles = 5.0, enemyCanAttackWithBonus = true, hydraClosing = true, cooldownLeft = 0, shieldWound = 0))
+    assert( ! KitePress.confirmsPress(nearestEnemyTiles = 5.0, enemyCanAttackWithBonus = false, hydraClosing = true, cooldownLeft = 30, shieldWound = 80))
   }
 
   test("a lone gun kites on a cooling scratched duel, never framed") {
     // Owner order (15Drag_v_16Drag): PvP dragoon, cooldown past twelve,
     // shields scratched, no friendly blades within five tiles - always
     // yields. Zealot-framed hulls keep the mirror hold instead.
-    assert(KiteEngine.loneGunCooldownFrames == 6)
-    assert(KiteEngine.loneGunShieldWound == 18)
-    assert(KiteEngine.loneGunZealotTiles == 5.0)
-    assert(KiteEngine.kitesLoneGun(pvpDuel = true, cooldownLeft = 6, shieldWound = 18, noFriendlyZealots = true))
-    assert(KiteEngine.kitesLoneGun(pvpDuel = true, cooldownLeft = 30, shieldWound = 80, noFriendlyZealots = true))
-    assert( ! KiteEngine.kitesLoneGun(pvpDuel = false, cooldownLeft = 30, shieldWound = 80, noFriendlyZealots = true))
-    assert( ! KiteEngine.kitesLoneGun(pvpDuel = true, cooldownLeft = 5, shieldWound = 80, noFriendlyZealots = true))
-    assert( ! KiteEngine.kitesLoneGun(pvpDuel = true, cooldownLeft = 30, shieldWound = 17, noFriendlyZealots = true))
-    assert( ! KiteEngine.kitesLoneGun(pvpDuel = true, cooldownLeft = 30, shieldWound = 80, noFriendlyZealots = false))
+    assert(KiteRetreat.loneGunCooldownFrames == 6)
+    assert(KiteRetreat.loneGunShieldWound == 18)
+    assert(KiteRetreat.loneGunZealotTiles == 5.0)
+    assert(KiteRetreat.kitesLoneGun(pvpDuel = true, cooldownLeft = 6, shieldWound = 18, noFriendlyZealots = true))
+    assert(KiteRetreat.kitesLoneGun(pvpDuel = true, cooldownLeft = 30, shieldWound = 80, noFriendlyZealots = true))
+    assert( ! KiteRetreat.kitesLoneGun(pvpDuel = false, cooldownLeft = 30, shieldWound = 80, noFriendlyZealots = true))
+    assert( ! KiteRetreat.kitesLoneGun(pvpDuel = true, cooldownLeft = 5, shieldWound = 80, noFriendlyZealots = true))
+    assert( ! KiteRetreat.kitesLoneGun(pvpDuel = true, cooldownLeft = 30, shieldWound = 17, noFriendlyZealots = true))
+    assert( ! KiteRetreat.kitesLoneGun(pvpDuel = true, cooldownLeft = 30, shieldWound = 80, noFriendlyZealots = false))
   }
 
   test("an unthreatening blade never draws a kite past two tiles (DragZeal)") {
@@ -962,13 +958,13 @@ class KiteEngineSuite extends AnyFunSuite {
     // a blade that is not closing donates ground for free. Inside the
     // band the blades own the frame (contact is contact); guns and
     // non-dragoons keep today's legs.
-    assert(KiteEngine.unthreateningDuelTiles == 2.1)
-    assert(KiteEngine.holdsUnthreatening(isDragoon = true, victimMelee = true, distTiles = 2.2, victimStill = true, victimFacingAway = false))
-    assert(KiteEngine.holdsUnthreatening(isDragoon = true, victimMelee = true, distTiles = 5.0, victimStill = false, victimFacingAway = true))
-    assert( ! KiteEngine.holdsUnthreatening(isDragoon = true, victimMelee = true, distTiles = 2.0, victimStill = true, victimFacingAway = true))
-    assert( ! KiteEngine.holdsUnthreatening(isDragoon = true, victimMelee = true, distTiles = 2.2, victimStill = false, victimFacingAway = false))
-    assert( ! KiteEngine.holdsUnthreatening(isDragoon = true, victimMelee = false, distTiles = 5.0, victimStill = true, victimFacingAway = true))
-    assert( ! KiteEngine.holdsUnthreatening(isDragoon = false, victimMelee = true, distTiles = 5.0, victimStill = true, victimFacingAway = true))
+    assert(KiteEscape.unthreateningDuelTiles == 2.1)
+    assert(KiteEscape.holdsUnthreatening(isDragoon = true, victimMelee = true, distTiles = 2.2, victimStill = true, victimFacingAway = false))
+    assert(KiteEscape.holdsUnthreatening(isDragoon = true, victimMelee = true, distTiles = 5.0, victimStill = false, victimFacingAway = true))
+    assert( ! KiteEscape.holdsUnthreatening(isDragoon = true, victimMelee = true, distTiles = 2.0, victimStill = true, victimFacingAway = true))
+    assert( ! KiteEscape.holdsUnthreatening(isDragoon = true, victimMelee = true, distTiles = 2.2, victimStill = false, victimFacingAway = false))
+    assert( ! KiteEscape.holdsUnthreatening(isDragoon = true, victimMelee = false, distTiles = 5.0, victimStill = true, victimFacingAway = true))
+    assert( ! KiteEscape.holdsUnthreatening(isDragoon = false, victimMelee = true, distTiles = 5.0, victimStill = true, victimFacingAway = true))
   }
 
   test("a wounded dragoon yields until loaded or outranged (Drag_v_HydraUpg)") {
@@ -981,17 +977,17 @@ class KiteEngineSuite extends AnyFunSuite {
     // that outranges us never draws the kite (owner order, plant
     // doctrine): kiting a longer gun donates the trade, standing
     // trades it - the duel spends the volley instead.
-    val floor = KiteEngine.dragoonWoundedFleeHp
-    assert(KiteEngine.dragoonWoundedFleeHydraHp == 120)
-    assert(KiteEngine.woundedFleeHp(Protoss.Dragoon) == floor)
-    assert(KiteEngine.woundedOutrangeTiles == 0.3)
-    assert(KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor - 1, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = false))
-    assert(KiteEngine.kitesWoundedOutranged(zergRules = false, pvpRules = true, totalHp = 30, cooldownLeft = 1, foeDistTiles = 2.0, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = false))
-    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = false))
-    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor - 1, cooldownLeft = 0, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = false))
-    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor - 1, cooldownLeft = 5, foeDistTiles = 5.8, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = false))
-    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = false, pvpRules = false, totalHp = floor - 1, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = false))
-    assert( ! KiteEngine.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor - 1, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = true))
+    val floor = KiteWounds.dragoonWoundedFleeHp
+    assert(KiteWounds.dragoonWoundedFleeHydraHp == 120)
+    assert(KiteWounds.woundedFleeHp(Protoss.Dragoon) == floor)
+    assert(KiteWounds.woundedOutrangeTiles == 0.3)
+    assert(KiteWounds.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor - 1, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = false))
+    assert(KiteWounds.kitesWoundedOutranged(zergRules = false, pvpRules = true, totalHp = 30, cooldownLeft = 1, foeDistTiles = 2.0, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = false))
+    assert( ! KiteWounds.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = false))
+    assert( ! KiteWounds.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor - 1, cooldownLeft = 0, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = false))
+    assert( ! KiteWounds.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor - 1, cooldownLeft = 5, foeDistTiles = 5.8, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = false))
+    assert( ! KiteWounds.kitesWoundedOutranged(zergRules = false, pvpRules = false, totalHp = floor - 1, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = false))
+    assert( ! KiteWounds.kitesWoundedOutranged(zergRules = true, pvpRules = false, totalHp = floor - 1, cooldownLeft = 5, foeDistTiles = 5.0, ownRangeTiles = 6.0, woundHp = floor, outrangedVictim = true))
   }
 
   test("a boxed hull flees its chasers centroid, four tiles straight out") {
@@ -1001,15 +997,15 @@ class KiteEngineSuite extends AnyFunSuite {
     // frozen hull. Shorter than the cruise on purpose: the fan already
     // proved twelve, six and three blocked.
     import Mathematics.Points.Pixel
-    assert(KiteEngine.escapeFallbackTiles == Seq(6.0, 3.0))
-    assert(KiteEngine.crowdValveRadiusTiles == 6.0)
-    assert(KiteEngine.crowdValveFoes == 2)
-    assert(KiteEngine.crowdValveTiles == 4.0)
+    assert(KiteEscape.escapeFallbackTiles == Seq(6.0, 3.0))
+    assert(KiteEscape.crowdValveRadiusTiles == 6.0)
+    assert(KiteEscape.crowdValveFoes == 2)
+    assert(KiteEscape.crowdValveTiles == 4.0)
     val me = Pixel(0, 0)
-    val out = KiteEngine.centroidAway(me, Seq(Pixel(3 * 32, 0), Pixel(0, 3 * 32)), 4.0 * 32.0)
+    val out = KiteEscape.centroidAway(me, Seq(Pixel(3 * 32, 0), Pixel(0, 3 * 32)), 4.0 * 32.0)
     assert(out.x < 0 && out.y < 0)
     assert(math.abs(me.pixelDistance(out) - 4.0 * 32.0) < 32.0)
-    val solo = KiteEngine.centroidAway(me, Seq(Pixel(4 * 32, 0)), 4.0 * 32.0)
+    val solo = KiteEscape.centroidAway(me, Seq(Pixel(4 * 32, 0)), 4.0 * 32.0)
     assert(solo.x < 0 && math.abs(solo.y) < 8.0)
   }
 
@@ -1023,14 +1019,14 @@ class KiteEngineSuite extends AnyFunSuite {
     // a new fight); inside the cone means hold.
     import Mathematics.Points.Pixel
     import Micro.Agency.OrderContinue
-    assert(KiteEngine.spotArrivedPx == 32.0)
+    assert(KiteEscape.spotArrivedPx == 32.0)
     val me = Pixel(0, 0)
     // Still walking at it, fresh agrees: hold.
-    assert(KiteEngine.holdsSpot(Pixel(12 * 32, 0), me, Pixel(12 * 32, 40), OrderContinue.headingConeRadians))
+    assert(KiteEscape.holdsSpot(Pixel(12 * 32, 0), me, Pixel(12 * 32, 40), OrderContinue.headingConeRadians))
     // Stood on it: release, it is not a destination anymore.
-    assert( ! KiteEngine.holdsSpot(Pixel(10, 10), me, Pixel(12 * 32, 0), OrderContinue.headingConeRadians))
+    assert( ! KiteEscape.holdsSpot(Pixel(10, 10), me, Pixel(12 * 32, 0), OrderContinue.headingConeRadians))
     // Duel turned around (fresh points back past the cone): release.
-    assert( ! KiteEngine.holdsSpot(Pixel(12 * 32, 0), me, Pixel(-12 * 32, 0), OrderContinue.headingConeRadians))
+    assert( ! KiteEscape.holdsSpot(Pixel(12 * 32, 0), me, Pixel(-12 * 32, 0), OrderContinue.headingConeRadians))
   }
 
   test("a last resort steps one tile off the nearest melee") {
@@ -1038,7 +1034,118 @@ class KiteEngineSuite extends AnyFunSuite {
     // duel still steps - one tile straight away from the nearest blade
     // instead of freezing for the generic Attack to chase with.
     import Mathematics.Points.Pixel
-    assert(KiteEngine.fleeMelee(Pixel(0, 0), Pixel(32, 0)) == Pixel(-32, 0))
-    assert(KiteEngine.fleeMelee(Pixel(100, 100), Pixel(100, 200)) == Pixel(100, 68))
+    assert(KiteEscape.fleeMelee(Pixel(0, 0), Pixel(32, 0)) == Pixel(-32, 0))
+    assert(KiteEscape.fleeMelee(Pixel(100, 100), Pixel(100, 200)) == Pixel(100, 68))
+  }
+
+  test("direct kernel pins: wounds read total HP bands (KiteWounds)") {
+    assert(KiteWounds.isSeriouslyWounded(KiteProfiles.Default, totalHealth = 65))
+    assert( ! KiteWounds.isSeriouslyWounded(KiteProfiles.Default, totalHealth = 66))
+    assert(KiteWounds.isCriticallyWounded(KiteProfiles.Default, totalHealth = 25))
+    assert( ! KiteWounds.isCriticallyWounded(KiteProfiles.Default, totalHealth = 26))
+    assert(KiteWounds.woundOffsetTiles(KiteProfiles.Default, injury01 = 0.0) == 0.0)
+    assert(KiteWounds.woundOffsetTiles(KiteProfiles.Default, injury01 = 1.0) == KiteProfiles.Default.maxOffsetTiles)
+    assert(KiteWounds.woundOffsetTiles(KiteProfiles.Default, injury01 = 2.0) == KiteProfiles.Default.maxOffsetTiles)
+    assert(KiteWounds.exemptFromVolley(KiteProfiles.Default, totalHealth = 65))
+    assert( ! KiteWounds.exemptFromVolley(KiteProfiles.Default, totalHealth = 66))
+  }
+
+  test("direct kernel pins: near-dead and wounded read shield bands (KiteWounds)") {
+    val duel = KiteProfiles.DragoonVsDragoons
+    assert(KiteWounds.isNearDead(duel, shieldPoints = 5, maxShields = 60))
+    assert( ! KiteWounds.isNearDead(duel, shieldPoints = 6, maxShields = 60))
+    assert( ! KiteWounds.isNearDead(duel, shieldPoints = 5, maxShields = 0))
+    assert(KiteWounds.isWounded(shieldPoints = 5, maxShields = 60))
+    assert( ! KiteWounds.isWounded(shieldPoints = 60, maxShields = 60))
+    assert( ! KiteWounds.isWounded(shieldPoints = 5, maxShields = 0))
+    assert(KiteWounds.isFullyHealthy(shieldWound = 0, hitPoints = 100, maxHitPoints = 100, woundBar = 14))
+    assert( ! KiteWounds.isFullyHealthy(shieldWound = 15, hitPoints = 100, maxHitPoints = 100, woundBar = 14))
+    assert( ! KiteWounds.isFullyHealthy(shieldWound = 0, hitPoints = 99, maxHitPoints = 100, woundBar = 14))
+    assert(KiteWounds.mirrorBladeNoKiteHp == 50)
+    assert(KiteWounds.oneTouchHp == 18)
+    assert(KiteWounds.oneTouchTiles == 3.6)
+  }
+
+  test("direct kernel pins: press and kite gates (KitePress)") {
+    val duel = KiteProfiles.DragoonVsDragoons
+    assert(KitePress.shouldKite(duel, shieldWound = 15, meleeNearby = true))
+    assert( ! KitePress.shouldKite(duel, shieldWound = 14, meleeNearby = true))
+    assert( ! KitePress.shouldKite(duel, shieldWound = 80, meleeNearby = false))
+    assert(KitePress.kitesWhileCooling(duel, pvp = true, cooldownLeft = 18, enemyPressing = true))
+    assert( ! KitePress.kitesWhileCooling(duel, pvp = false, cooldownLeft = 30, enemyPressing = true))
+    assert(KitePress.skipKiting(KiteProfiles.Default, minerals = 1000))
+    assert( ! KitePress.skipKiting(KiteProfiles.Default, minerals = 999))
+    assert(KitePress.contactKiteCooldownFrames == 5)
+  }
+
+  test("direct kernel pins: loaded volleys hold, plant and finish (KiteVolley)") {
+    val duel = KiteProfiles.DragoonVsDragoons
+    assert(KiteVolley.holdsForVolley(duel, cooldownLeft = 10))
+    assert( ! KiteVolley.holdsForVolley(duel, cooldownLeft = 11))
+    assert(KiteVolley.holdsTheEdge(KiteProfiles.Default, distTiles = 4.0, rangeTiles = 4.0))
+    assert( ! KiteVolley.holdsTheEdge(KiteProfiles.Default, distTiles = 3.2, rangeTiles = 4.0))
+    assert(KiteVolley.holdsFire(duel, cooldownLeft = 15, hitPoints = 80, enemyClose = false))
+    assert( ! KiteVolley.holdsFire(duel, cooldownLeft = 16, hitPoints = 80, enemyClose = false))
+    assert( ! KiteVolley.holdsFire(duel, cooldownLeft = 15, hitPoints = 79, enemyClose = false))
+    assert( ! KiteVolley.holdsFire(duel, cooldownLeft = 15, hitPoints = 80, enemyClose = true))
+    assert(KiteVolley.holdsVolley(duel, cooldownLeft = 20, totalHealth = 81))
+    assert( ! KiteVolley.holdsVolley(duel, cooldownLeft = 19, totalHealth = 81))
+    assert( ! KiteVolley.holdsVolley(duel, cooldownLeft = 20, totalHealth = 80))
+    assert(KiteVolley.finisherKills(foeHp = 16, volleyDamage = 16))
+    assert( ! KiteVolley.finisherKills(foeHp = 17, volleyDamage = 16))
+    assert(KiteVolley.loadedPlantHp == 40)
+    assert(KiteVolley.packPlantMates == 2)
+    assert(KiteVolley.plantsWithPack(dragoonMatesCount = 2))
+    assert( ! KiteVolley.plantsWithPack(dragoonMatesCount = 1))
+    assert(KiteVolley.holdsHealthyGround(fullyHealthy = true, foeClose = false))
+    assert( ! KiteVolley.holdsHealthyGround(fullyHealthy = true, foeClose = true))
+    assert( ! KiteVolley.holdsHealthyGround(fullyHealthy = false, foeClose = false))
+  }
+
+  test("direct kernel pins: plant and shot discipline (KiteVolley)") {
+    val duel = KiteProfiles.DragoonVsDragoons
+    assert(KiteVolley.shouldPlant(duel, cooldownLeft = 6, hasHittable = true, shieldPoints = 10, maxShields = 60, hasMeleeNearby = false))
+    assert( ! KiteVolley.shouldPlant(duel, cooldownLeft = 6, hasHittable = true, shieldPoints = 10, maxShields = 60, hasMeleeNearby = true))
+    assert(KiteVolley.holdsShot(duel, totalHealth = 100, nearestMeleeTiles = 2.8))
+    assert( ! KiteVolley.holdsShot(duel, totalHealth = 60, nearestMeleeTiles = 2.7))
+    assert(KiteVolley.plantsFromEdge(duel, totalHealth = 100, nearestMeleeTiles = 7.0, atEdge = false))
+    assert(KiteVolley.plantsFromEdge(duel, totalHealth = 60, nearestMeleeTiles = 1.0, atEdge = true))
+    assert( ! KiteVolley.plantsFromEdge(duel, totalHealth = 60, nearestMeleeTiles = 1.0, atEdge = false))
+  }
+
+  test("direct kernel pins: retreat and near-dead verdicts (KiteRetreat)") {
+    val duel = KiteProfiles.DragoonVsDragoons
+    assert(KiteRetreat.shouldRetreatRanged(duel, totalHealth = 20, cooldownLeft = 5, enemyInMargin = true, hasMeleeNearby = false))
+    assert( ! KiteRetreat.shouldRetreatRanged(duel, totalHealth = 20, cooldownLeft = 5, enemyInMargin = false, hasMeleeNearby = false))
+    assert(KiteRetreat.mustFleeContact(duel, cooldownLeft = 15, meleeContact = true, totalHealth = 54))
+    assert( ! KiteRetreat.mustFleeContact(duel, cooldownLeft = 14, meleeContact = true, totalHealth = 54))
+    assert( ! KiteRetreat.mustFleeContact(duel, cooldownLeft = 15, meleeContact = false, totalHealth = 54))
+    assert(KiteRetreat.mustHideFromTemplar(duel, cooldownLeft = 6, templarNear = true))
+    assert( ! KiteRetreat.mustHideFromTemplar(duel, cooldownLeft = 5, templarNear = true))
+    assert(KiteRetreat.shouldFleeNearDead(duel, shieldPoints = 5, maxShields = 60, enemyInMargin = true, hasMeleeNearby = true))
+    assert( ! KiteRetreat.shouldFleeNearDead(duel, shieldPoints = 6, maxShields = 60, enemyInMargin = true, hasMeleeNearby = true))
+    assert(KiteRetreat.fleesFirst(duel, totalHealth = 65, nearestMeleeTiles = 7.0))
+    assert( ! KiteRetreat.fleesFirst(duel, totalHealth = 66, nearestMeleeTiles = 7.0))
+    assert(KiteRetreat.holdsWhenCalm(KiteProfiles.ZealotVsProtoss, framesSinceDamage = 41, totalHp = 42))
+    assert( ! KiteRetreat.holdsWhenCalm(KiteProfiles.ZealotVsProtoss, framesSinceDamage = 40, totalHp = 42))
+    assert(KiteRetreat.holdsMeleeGround(KiteProfiles.ZealotVsProtoss, totalHealth = 61, cooldownLeft = 22))
+    assert( ! KiteRetreat.holdsMeleeGround(KiteProfiles.ZealotVsProtoss, totalHealth = 60, cooldownLeft = 22))
+    assert(KiteRetreat.hydraFleeShields == 40)
+    assert(KiteRetreat.hydraFleeCooldown == 9)
+  }
+
+  test("direct kernel pins: pack stand, trade and leash geometry (KiteRetreat/KiteEscape)") {
+    assert(KiteRetreat.standsWithWeakerPack(mateHpTotal = 100, mateCount = 2, myHp = 51))
+    assert( ! KiteRetreat.standsWithWeakerPack(mateHpTotal = 100, mateCount = 2, myHp = 50))
+    assert( ! KiteRetreat.standsWithWeakerPack(mateHpTotal = 100, mateCount = 0, myHp = 51))
+    assert(KiteRetreat.holdsForPack(KiteProfiles.Default, isMelee = true, hasPack = true, nearestMateTiles = 6.1, nearestFoeTiles = 7.0))
+    assert( ! KiteRetreat.holdsForPack(KiteProfiles.Default, isMelee = false, hasPack = true, nearestMateTiles = 6.1, nearestFoeTiles = 7.0))
+    assert(KiteRetreat.requiresFormation(melee = false))
+    assert( ! KiteRetreat.requiresFormation(melee = true))
+    assert(KiteEscape.shouldTradeContact(unitTopSpeed = 4.0, fastestBladeSpeed = 4.0))
+    assert( ! KiteEscape.shouldTradeContact(unitTopSpeed = 4.1, fastestBladeSpeed = 4.0))
+    assert(KiteEscape.shouldRefreshHeading(KiteProfiles.Default, lastFrame = 0, frame = 8))
+    assert( ! KiteEscape.shouldRefreshHeading(KiteProfiles.Default, lastFrame = 0, frame = 7))
+    assert(KiteEscape.unthreateningStillPx == 1.0)
   }
 }

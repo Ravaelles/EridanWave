@@ -39,7 +39,7 @@ object KitePosture {
 
     // Rim hold: a PvZ dragoon whose victim sits inside its own reach
     // holds the firing position instead of yielding it.
-    if (f.isDragoon && KiteEngine.holdsRim(
+    if (f.isDragoon && KiteVolley.holdsRim(
       dragoon, zergRules, f.meleeWithinRim, f.totalHealth, f.nothingReachesWithBonus, f.victimInRange)) return Some(HoldGround)
 
     None

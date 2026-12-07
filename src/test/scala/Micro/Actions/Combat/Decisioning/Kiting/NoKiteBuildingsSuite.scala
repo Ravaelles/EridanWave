@@ -5,7 +5,7 @@ import org.scalatest.funsuite.AnyFunSuite
 class NoKiteBuildingsSuite extends AnyFunSuite {
 
   test("a building anchor holds instead of yielding") {
-    assert(KiteEngine.holdAgainstBuildings(anchorIsBuilding = true))
-    assert( ! KiteEngine.holdAgainstBuildings(anchorIsBuilding = false))
+    assert(KiteVolley.holdAgainstBuildings(anchorIsBuilding = true))
+    assert( ! KiteVolley.holdAgainstBuildings(anchorIsBuilding = false))
   }
 }

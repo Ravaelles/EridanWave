@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
+import Micro.Actions.Combat.Decisioning.Kiting.{KiteEscape, KiteProfiles, KiteVolley}
 import ProxyBwapi.Races.{Protoss, Zerg}
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -47,7 +47,7 @@ class DragoonRimHoldSuite extends AnyFunSuite with StarEngineSuite {
       val nothingReaches = ! live.exists(f => f.damageAgainst(me) > 0 && f.rangeAgainst(me) > 0 &&
         me.dist(f) <= f.rangeAgainst(me) + profile.rimBonusTiles * 32.0)
       val victimInRange = me.damageAgainst(foe) > 0 && me.rangeAgainst(foe) > 0 && me.dist(foe) <= me.rangeAgainst(foe)
-      if (KiteEngine.holdsRim(profile, pvz, meleeWithinRim, me.hp.toInt, nothingReaches, victimInRange)) {
+      if (KiteVolley.holdsRim(profile, pvz, meleeWithinRim, me.hp.toInt, nothingReaches, victimInRange)) {
         holds += 1
 
         return Hold
@@ -66,10 +66,10 @@ class DragoonRimHoldSuite extends AnyFunSuite with StarEngineSuite {
       val step =
         if (meleeNear) {
           val contact = me.dist(foe) <= profile.holdContactTiles * 32.0
-          val edged = KiteEngine.edgeCappedYield(
-            KiteEngine.contactYield(woundWant, walkback),
+          val edged = KiteEscape.edgeCappedYield(
+            KiteEscape.contactYield(woundWant, walkback),
             me.dist(foe) / 32.0, me.rangeAgainst(foe) / 32.0, profile.kiteEdgeTiles)
-          if (! contact) edged else KiteEngine.escapeYield(edged, profile.meleeEscapeTiles)
+          if (! contact) edged else KiteEscape.escapeYield(edged, profile.meleeEscapeTiles)
         } else math.min(woundWant, walkback)
       if (step <= 0) return Hold
 

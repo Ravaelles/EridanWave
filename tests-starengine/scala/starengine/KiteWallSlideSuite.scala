@@ -1,13 +1,13 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.Kiting.KiteEngine
+import Micro.Actions.Combat.Decisioning.Kiting.KiteEscape
 import ProxyBwapi.Races.{Protoss, Zerg}
 import org.scalatest.funsuite.AnyFunSuite
 
 /**
  * Kite wall-slide: a dragoon kiting south into a walled pocket with a
  * zealot pressing from the north. The shipped seam turns square along
- * the wall when the cruise ray hits it (KiteEngine.pickWallSlide) instead
+ * the wall when the cruise ray hits it (KiteEscape.pickWallSlide) instead
  * of clamping to the wall and posing for free swings - the UMS death
  * that held a 89px cruise into contact. The control pilot holds the old
  * course into the wall; bodies cannot enter blocked rects (mirrors the
@@ -113,7 +113,7 @@ class KiteWallSlideSuite extends AnyFunSuite with StarEngineSuite {
       val rx = me.x + ay * stridePx
       val ry = me.y - ax * stridePx
       val leftFarther = Math.hypot(lx - foe.x, ly - foe.y) >= Math.hypot(rx - foe.x, ry - foe.y)
-      val s = KiteEngine.shallowRadians
+      val s = KiteEscape.shallowRadians
       val ordered = if (leftFarther) Seq(s, -s, 2 * s, -2 * s) else Seq(-s, s, -2 * s, 2 * s)
       ordered.view.map(t => {
         val ca = Math.cos(t)
@@ -167,7 +167,7 @@ class KiteWallSlideSuite extends AnyFunSuite with StarEngineSuite {
           val leftBlocked = pointBlocked(world, me.x, me.y, lx, ly)
           val rightBlocked = pointBlocked(world, me.x, me.y, rx, ry)
           val leftFarther = Math.hypot(lx - foe.x, ly - foe.y) >= Math.hypot(rx - foe.x, ry - foe.y)
-          KiteEngine.pickWallSlide(leftBlocked, rightBlocked, leftFarther) match {
+          KiteEscape.pickWallSlide(leftBlocked, rightBlocked, leftFarther) match {
             case Some(turn) =>
               val ca = Math.cos(turn)
               val sa = Math.sin(turn)

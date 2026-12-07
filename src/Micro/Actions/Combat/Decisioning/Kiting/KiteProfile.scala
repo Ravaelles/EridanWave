@@ -34,13 +34,13 @@ trait KiteProfile {
   var kiteEdgeTiles: Double = 0.7
   var steadyHoldFrames: Int = 8
 
-  def isSeriouslyWounded(totalHealth: Int): Boolean = KiteEngine.isSeriouslyWounded(this, totalHealth)
-  def isCriticallyWounded(totalHealth: Int): Boolean = KiteEngine.isCriticallyWounded(this, totalHealth)
-  def woundOffsetTiles(injury01: Double): Double = KiteEngine.woundOffsetTiles(this, injury01)
-  def skipKiting(minerals: Int): Boolean = KiteEngine.skipKiting(this, minerals)
-  def holdsTheEdge(distTiles: Double, rangeTiles: Double): Boolean = KiteEngine.holdsTheEdge(this, distTiles, rangeTiles)
+  def isSeriouslyWounded(totalHealth: Int): Boolean = KiteWounds.isSeriouslyWounded(this, totalHealth)
+  def isCriticallyWounded(totalHealth: Int): Boolean = KiteWounds.isCriticallyWounded(this, totalHealth)
+  def woundOffsetTiles(injury01: Double): Double = KiteWounds.woundOffsetTiles(this, injury01)
+  def skipKiting(minerals: Int): Boolean = KitePress.skipKiting(this, minerals)
+  def holdsTheEdge(distTiles: Double, rangeTiles: Double): Boolean = KiteVolley.holdsTheEdge(this, distTiles, rangeTiles)
   def holdsForPack(isMelee: Boolean, hasPack: Boolean, nearestMateTiles: Double, nearestFoeTiles: Double): Boolean =
-    KiteEngine.holdsForPack(this, isMelee, hasPack, nearestMateTiles, nearestFoeTiles)
-  def shouldRefreshHeading(lastFrame: Int, frame: Int): Boolean = KiteEngine.shouldRefreshHeading(this, lastFrame, frame)
-  def exemptFromVolley(totalHealth: Int): Boolean = KiteEngine.exemptFromVolley(this, totalHealth)
+    KiteRetreat.holdsForPack(this, isMelee, hasPack, nearestMateTiles, nearestFoeTiles)
+  def shouldRefreshHeading(lastFrame: Int, frame: Int): Boolean = KiteEscape.shouldRefreshHeading(this, lastFrame, frame)
+  def exemptFromVolley(totalHealth: Int): Boolean = KiteWounds.exemptFromVolley(this, totalHealth)
 }

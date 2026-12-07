@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
+import Micro.Actions.Combat.Decisioning.Kiting.{KiteProfiles}
 import ProxyBwapi.Races.{Protoss, Zerg}
 import org.scalatest.funsuite.AnyFunSuite
 

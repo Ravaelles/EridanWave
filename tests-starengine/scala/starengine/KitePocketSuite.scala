@@ -1,7 +1,7 @@
 package starengine
 
 import Mathematics.Points.{Pixel, Tile}
-import Micro.Actions.Combat.Decisioning.Kiting.KiteEngine
+import Micro.Actions.Combat.Decisioning.Kiting.KiteEscape
 import Micro.Actions.Combat.Maneuvering.IsReasonablePositionToRun
 import ProxyBwapi.Races.{Neutral, Protoss}
 import ProxyBwapi.UnitClasses.UnitClasses
@@ -104,7 +104,7 @@ class KitePocketSuite extends AnyFunSuite with StarEngineSuite {
 
     private def pickCruise(world: World, me: Body, foe: Body, stridePx: Double, preferLeft: Boolean): Option[(Double, Double)] = {
       val base = math.atan2(me.y - foe.y, me.x - foe.x)
-      val s = KiteEngine.shallowRadians
+      val s = KiteEscape.shallowRadians
       val ordered = if (preferLeft) Seq(0.0, s, -s, 2 * s, -2 * s) else Seq(0.0, -s, s, -2 * s, 2 * s)
       ordered.view.map(t => {
         val ax = math.cos(base + t)
@@ -115,9 +115,9 @@ class KitePocketSuite extends AnyFunSuite with StarEngineSuite {
       }).find { case (px, py, ax, ay) =>
         val tile = Tile((px / 32).toInt, (py / 32).toInt)
         walkable(tile) && mineralClear(px, py) &&
-          KiteEngine.corridorClear(Pixel(me.x.toInt, me.y.toInt), Pixel(px.toInt, py.toInt),
+          KiteEscape.corridorClear(Pixel(me.x.toInt, me.y.toInt), Pixel(px.toInt, py.toInt),
             mineralField.map(p => Pixel(p._1.toInt, p._2.toInt)), geysers.map(p => Pixel(p._1.toInt, p._2.toInt))) &&
-          KiteEngine.rayClear(Pixel(me.x.toInt, me.y.toInt), Pixel(px.toInt, py.toInt), walkable, 4.0) &&
+          KiteEscape.rayClear(Pixel(me.x.toInt, me.y.toInt), Pixel(px.toInt, py.toInt), walkable, 4.0) &&
           world.groundPathExists(me.x, me.y, px, py) && fleesAway(me.x, me.y, px, py, foe.x, foe.y)
       }.map { case (px, py, _, _) => (px, py) }
     }
@@ -132,7 +132,7 @@ class KitePocketSuite extends AnyFunSuite with StarEngineSuite {
       val leftPt = (me.x - ay * stridePx, me.y + ax * stridePx)
       val rightPt = (me.x + ay * stridePx, me.y - ax * stridePx)
       val leftFarther = math.hypot(leftPt._1 - foe.x, leftPt._2 - foe.y) >= math.hypot(rightPt._1 - foe.x, rightPt._2 - foe.y)
-      KiteEngine.pickWallSlide(leftBlocked, rightBlocked, if (preferLeft) leftFarther else ! leftFarther).flatMap(turn =>
+      KiteEscape.pickWallSlide(leftBlocked, rightBlocked, if (preferLeft) leftFarther else ! leftFarther).flatMap(turn =>
         if (turn == 0.0) None
         else {
           val ca = math.cos(turn)
@@ -165,19 +165,19 @@ class KitePocketSuite extends AnyFunSuite with StarEngineSuite {
     private def corridorClearCheck(me: Body, px: Double, py: Double): Boolean = {
       val minerals = mineralField.map(p => Pixel(p._1.toInt, p._2.toInt))
       val gases = geysers.map(p => Pixel(p._1.toInt, p._2.toInt))
-      KiteEngine.corridorClear(Pixel(me.x.toInt, me.y.toInt), Pixel(px.toInt, py.toInt), minerals, gases)
+      KiteEscape.corridorClear(Pixel(me.x.toInt, me.y.toInt), Pixel(px.toInt, py.toInt), minerals, gases)
     }
 
     private def pickValve(world: World, me: Body): Option[(Double, Double)] = {
       val pack = world.foes.filter(_.alive)
-        .sortBy(me.dist).take(KiteEngine.crowdValveFoes)
-        .filter(f => me.dist(f) <= KiteEngine.crowdValveRadiusTiles * 32.0)
+        .sortBy(me.dist).take(KiteEscape.crowdValveFoes)
+        .filter(f => me.dist(f) <= KiteEscape.crowdValveRadiusTiles * 32.0)
       if (pack.isEmpty) return None
 
-      val spot = KiteEngine.centroidAway(
+      val spot = KiteEscape.centroidAway(
         Pixel(me.x.toInt, me.y.toInt),
         pack.map(f => Pixel(f.x.toInt, f.y.toInt)),
-        KiteEngine.crowdValveTiles * 32.0).walkablePixel
+        KiteEscape.crowdValveTiles * 32.0).walkablePixel
       val tile = Tile((spot.x / 32).toInt, (spot.y / 32).toInt)
       val cx = pack.map(_.x).sum / pack.size
       val cy = pack.map(_.y).sum / pack.size

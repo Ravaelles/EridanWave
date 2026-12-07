@@ -59,21 +59,21 @@ trait DragoonDuel extends KiteProfile {
   // Dragoon near-dead bar, in shield points.
   var nearDeadShields: Int = 5
 
-  def holdsForVolley(cooldownLeft: Int): Boolean = KiteEngine.holdsForVolley(this, cooldownLeft)
-  def shouldKite(shieldWound: Int, meleeNearby: Boolean): Boolean = KiteEngine.shouldKite(this, shieldWound, meleeNearby)
-  def kitesWhileCooling(pvp: Boolean, cooldownLeft: Int, enemyPressing: Boolean): Boolean = KiteEngine.kitesWhileCooling(this, pvp, cooldownLeft, enemyPressing)
+  def holdsForVolley(cooldownLeft: Int): Boolean = KiteVolley.holdsForVolley(this, cooldownLeft)
+  def shouldKite(shieldWound: Int, meleeNearby: Boolean): Boolean = KitePress.shouldKite(this, shieldWound, meleeNearby)
+  def kitesWhileCooling(pvp: Boolean, cooldownLeft: Int, enemyPressing: Boolean): Boolean = KitePress.kitesWhileCooling(this, pvp, cooldownLeft, enemyPressing)
   def shouldRetreatRanged(totalHealth: Int, cooldownLeft: Int, enemyInMargin: Boolean, hasMeleeNearby: Boolean): Boolean =
-    KiteEngine.shouldRetreatRanged(this, totalHealth, cooldownLeft, enemyInMargin, hasMeleeNearby)
-  def mustFleeContact(cooldownLeft: Int, meleeContact: Boolean, totalHealth: Int): Boolean = KiteEngine.mustFleeContact(this, cooldownLeft, meleeContact, totalHealth)
-  def mustHideFromTemplar(cooldownLeft: Int, templarNear: Boolean): Boolean = KiteEngine.mustHideFromTemplar(this, cooldownLeft, templarNear)
-  def holdsFire(cooldownLeft: Int, hitPoints: Int, enemyClose: Boolean): Boolean = KiteEngine.holdsFire(this, cooldownLeft, hitPoints, enemyClose)
-  def holdsVolley(cooldownLeft: Int, totalHealth: Int): Boolean = KiteEngine.holdsVolley(this, cooldownLeft, totalHealth)
-  def isNearDead(shieldPoints: Int, maxShields: Int): Boolean = KiteEngine.isNearDead(this, shieldPoints, maxShields)
+    KiteRetreat.shouldRetreatRanged(this, totalHealth, cooldownLeft, enemyInMargin, hasMeleeNearby)
+  def mustFleeContact(cooldownLeft: Int, meleeContact: Boolean, totalHealth: Int): Boolean = KiteRetreat.mustFleeContact(this, cooldownLeft, meleeContact, totalHealth)
+  def mustHideFromTemplar(cooldownLeft: Int, templarNear: Boolean): Boolean = KiteRetreat.mustHideFromTemplar(this, cooldownLeft, templarNear)
+  def holdsFire(cooldownLeft: Int, hitPoints: Int, enemyClose: Boolean): Boolean = KiteVolley.holdsFire(this, cooldownLeft, hitPoints, enemyClose)
+  def holdsVolley(cooldownLeft: Int, totalHealth: Int): Boolean = KiteVolley.holdsVolley(this, cooldownLeft, totalHealth)
+  def isNearDead(shieldPoints: Int, maxShields: Int): Boolean = KiteWounds.isNearDead(this, shieldPoints, maxShields)
   def shouldPlant(cooldownLeft: Int, hasHittable: Boolean, shieldPoints: Int, maxShields: Int, hasMeleeNearby: Boolean): Boolean =
-    KiteEngine.shouldPlant(this, cooldownLeft, hasHittable, shieldPoints, maxShields, hasMeleeNearby)
+    KiteVolley.shouldPlant(this, cooldownLeft, hasHittable, shieldPoints, maxShields, hasMeleeNearby)
   def shouldFleeNearDead(shieldPoints: Int, maxShields: Int, enemyInMargin: Boolean, hasMeleeNearby: Boolean): Boolean =
-    KiteEngine.shouldFleeNearDead(this, shieldPoints, maxShields, enemyInMargin, hasMeleeNearby)
-  def holdsShot(totalHealth: Int, nearestMeleeTiles: Double): Boolean = KiteEngine.holdsShot(this, totalHealth, nearestMeleeTiles)
-  def fleesFirst(totalHealth: Int, nearestMeleeTiles: Double): Boolean = KiteEngine.fleesFirst(this, totalHealth, nearestMeleeTiles)
-  def plantsFromEdge(totalHealth: Int, nearestMeleeTiles: Double, atEdge: Boolean): Boolean = KiteEngine.plantsFromEdge(this, totalHealth, nearestMeleeTiles, atEdge)
+    KiteRetreat.shouldFleeNearDead(this, shieldPoints, maxShields, enemyInMargin, hasMeleeNearby)
+  def holdsShot(totalHealth: Int, nearestMeleeTiles: Double): Boolean = KiteVolley.holdsShot(this, totalHealth, nearestMeleeTiles)
+  def fleesFirst(totalHealth: Int, nearestMeleeTiles: Double): Boolean = KiteRetreat.fleesFirst(this, totalHealth, nearestMeleeTiles)
+  def plantsFromEdge(totalHealth: Int, nearestMeleeTiles: Double, atEdge: Boolean): Boolean = KiteVolley.plantsFromEdge(this, totalHealth, nearestMeleeTiles, atEdge)
 }

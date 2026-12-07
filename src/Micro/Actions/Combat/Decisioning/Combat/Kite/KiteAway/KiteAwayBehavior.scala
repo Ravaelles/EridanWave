@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway
 import Debugging.Probe
 import Lifecycle.With
 import Mathematics.{Maff, WoundMargin}
-import Micro.Actions.Combat.Decisioning.Kiting.{ClusterSafety, DuelScope, HoldGround, HoldShot, HoldVolley, Kite, KiteDecision, KiteEngine, KiteProfile, KiteProfiles, KiteSituation, KiteYield, StandDown}
+import Micro.Actions.Combat.Decisioning.Kiting.{ClusterSafety, DuelScope, HoldGround, HoldShot, HoldVolley, Kite, KiteDecision, KiteProfile, KiteProfiles, KiteRetreat, KiteSituation, KiteWounds, KiteYield, StandDown}
 import Micro.Agency.Commander
 import Micro.Coordination.Pushing.TrafficPriorities
 import ProxyBwapi.Races.Protoss
@@ -71,13 +71,13 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
     // yielding - kiting a mirror blade donates the trade while the
     // chaser swings for free. Only dying blades yield, like the wounded
     // bar below.
-    if (unit.unitClass.melee && KiteEngine.holdsMirrorGround(Protoss.Zealot(unit), With.enemies.exists(_.isProtoss), unit.totalHealth)) return false
+    if (unit.unitClass.melee && KiteWounds.holdsMirrorGround(Protoss.Zealot(unit), With.enemies.exists(_.isProtoss), unit.totalHealth)) return false
     // Healthy blades never kite like ranged (owner order, 4+3 grind):
     // a blade with hit points to trade stands and brawls; only
     // bleeding blades yield. A swing nearly over also holds - kiting
     // away from a loaded swing donates it for nothing.
     if (unit.unitClass.melee && zealot.holdsMeleeGround( unit.totalHealth, unit.cooldownLeft)) return false
-    // Blades need no formation to yield (KiteEngine.requiresFormation):
+    // Blades need no formation to yield (KiteRetreat.requiresFormation):
     // melee never holds dress slots, so the gate would only strand blades
     // on formation-less maps. Ranged hulls keep it - their kite is a
     // dress-line maneuver. Lone hulls kite free (owner order, Drag_v_Zeal
@@ -85,7 +85,7 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
     // so requiring its engagement strands the last dragoon standing
     // instead of kiting, and AdvanceGate holds it in place.
     val hasMates = unit.squad.exists(_.units.exists(o => o.id != unit.id && o.alive && o.unitClass.isWarrior))
-    if (KiteEngine.requiresFormation(unit.unitClass.melee) && unit.formationEngage.isEmpty && hasMates) return false
+    if (KiteRetreat.requiresFormation(unit.unitClass.melee) && unit.formationEngage.isEmpty && hasMates) return false
 
     true
   }
@@ -157,8 +157,6 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
     unit.agent.decision.set(unit.pixel)
     Commander.hold(unit)
   }
-
-
 
   // Static standoff: an idle unit standing inside a defensive building's
   // reach while the cluster takes fire steps out to range + margin + bonus

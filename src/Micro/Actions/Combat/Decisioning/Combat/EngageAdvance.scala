@@ -1,6 +1,6 @@
 package Micro.Actions.Combat.Decisioning.Combat
 
-import Micro.Actions.Combat.Decisioning.Kiting.KiteEngine
+import Micro.Actions.Combat.Decisioning.Kiting.KiteVolley
 import Tactic.Squads.Decisions.MotionVerdict
 
 /**
@@ -116,11 +116,11 @@ object EngageAdvance {
     contactDuel: Boolean,
     closeVetoed: Boolean): Boolean =
     isWarrior && ! retreating && ! oneTouchVeto &&
-      tilesBeyondRange <= forcedAttackTiles && totalHealth >= KiteEngine.loadedPlantHp &&
+      tilesBeyondRange <= forcedAttackTiles && totalHealth >= KiteVolley.loadedPlantHp &&
       (! contactDuel || closeVetoed)
 
   def forcesAttackWindow(tilesBeyondRange: Double, totalHealth: Int): Boolean =
-    tilesBeyondRange <= forcedAttackTiles && totalHealth >= KiteEngine.loadedPlantHp
+    tilesBeyondRange <= forcedAttackTiles && totalHealth >= KiteVolley.loadedPlantHp
 
   /** Contact-duel band, in tiles: with a live visible warrior this far
     * past our own reach the duel owns the frame - the march and the

@@ -1,7 +1,7 @@
 package starengine
 
 import Micro.Actions.Combat.Decisioning.Combat.{FightFlow, FightPhase, FightPhaseKernel, FightSnapshot}
-import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
+import Micro.Actions.Combat.Decisioning.Kiting.{KitePress, KiteProfiles, KiteRetreat, KiteVolley}
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -54,10 +54,10 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
       retreatOrdered = retreatOrdered,
       loadedShot = loaded,
       kiteWanted = nearest.isDefined && ((cooling && pressed) ||
-        (pvz && KiteEngine.kitesZergDuel(shieldWound, meleeNear) && (pressed || meleeNear)) ||
-        (earlyPress && KiteEngine.pressesEarly(pvz, cooling, meleeChase)) ||
-        (hydraPress && KiteEngine.fleesHydras(pvz, shieldPoints, me.cooldownLeft, hydraChase)) ||
-        (terranPress && KiteEngine.pressesTerran(pvt, cooling, gunsNear))),
+        (pvz && KitePress.kitesZergDuel(shieldWound, meleeNear) && (pressed || meleeNear)) ||
+        (earlyPress && KitePress.pressesEarly(pvz, cooling, meleeChase)) ||
+        (hydraPress && KiteRetreat.fleesHydras(pvz, shieldPoints, me.cooldownLeft, hydraChase)) ||
+        (terranPress && KitePress.pressesTerran(pvt, cooling, gunsNear))),
       dressHolds = false,
       closeCalled = nearest.exists(f => me.dist(f) > me.rangeAgainst(f)),
       searchWanted = false,
@@ -84,7 +84,7 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
             val nothingReaches = ! live.exists(g => g.damageAgainst(me) > 0 && g.rangeAgainst(me) > 0 &&
               me.dist(g) <= g.rangeAgainst(me) + KiteProfiles.DragoonVsZerg.rimBonusTiles * 32.0)
             val victimInRange = me.damageAgainst(f) > 0 && me.rangeAgainst(f) > 0 && me.dist(f) <= me.rangeAgainst(f)
-            if (KiteEngine.holdsRim(KiteProfiles.DragoonVsZerg, pvz, meleeWithinRim, me.hp.toInt, nothingReaches, victimInRange)) Hold
+            if (KiteVolley.holdsRim(KiteProfiles.DragoonVsZerg, pvz, meleeWithinRim, me.hp.toInt, nothingReaches, victimInRange)) Hold
             else {
               val dx = me.x - f.x
               val dy = me.y - f.y

@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
+import Micro.Actions.Combat.Decisioning.Kiting.{KiteProfiles}
 import Micro.Actions.Protoss.Dragoon.DragoonPvpRetreat
 import ProxyBwapi.Races.Protoss
 import org.scalatest.funsuite.AnyFunSuite

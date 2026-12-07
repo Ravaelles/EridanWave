@@ -12,13 +12,13 @@ object KiteDuelClose {
 
   def duel(dragoon: DragoonDuel, zealot: ZealotDuel, zergRules: Boolean, pvpRules: Boolean, terranPure: Boolean, f: KiteSituation): Option[KiteVerdict] = {
     val cooling = ! dragoon.holdsForVolley(f.cooldownLeft)
-    val coolingEarly = KiteEngine.pressesEarly(zergRules, cooling, f.meleeChase)
+    val coolingEarly = KitePress.pressesEarly(zergRules, cooling, f.meleeChase)
     val hydraPress = f.isDragoon &&
-      KiteEngine.fleesHydras(zergRules, f.shieldPoints, f.cooldownLeft, f.hydraClosing)
+      KiteRetreat.fleesHydras(zergRules, f.shieldPoints, f.cooldownLeft, f.hydraClosing)
     val terranPress = f.isDragoon &&
-      KiteEngine.pressesTerran(terranPure, cooling, f.gunsNear)
+      KitePress.pressesTerran(terranPure, cooling, f.gunsNear)
     val pvzKite = f.isDragoon && zergRules &&
-      KiteEngine.kitesZergDuel(f.shieldWound, f.meleeWithin2Tiles)
+      KitePress.kitesZergDuel(f.shieldWound, f.meleeWithin2Tiles)
     val pressExempt = pvzKite || (f.isDragoon && (coolingEarly || terranPress)) || hydraPress
     val shielded = f.maxShields > 0
     // Kite while cooling: melee pressing a ranged hull inside our reach means distance is life.
@@ -27,13 +27,13 @@ object KiteDuelClose {
     val zergFresh = zergRules && shielded && f.shieldWound <= dragoon.zergShieldWound && ! pressExempt
     if ((pvpRules || zergRules || terranPure) && ! zergFresh && meleePressing &&
       ! dragoon.isNearDead(f.shieldPoints, f.maxShields) &&
-      ! (zergRules && KiteEngine.holdsHealthyGround(f.fullyHealthy, f.meleeContactHold))) {
+      ! (zergRules && KiteVolley.holdsHealthyGround(f.fullyHealthy, f.meleeContactHold))) {
       val edge = dragoon.holdsTheEdge(f.nearestMeleeTiles, f.edgeTiles)
       val loadedVolley = dragoon.holdsForVolley(f.cooldownLeft)
       val fastestBlade = f.fastestBladeSpeed
       val hasHittable = f.hasHittable
       if (hasHittable && ! f.marginHold && dragoon.holdsShot(f.totalHealth, f.nearestMeleeTiles) && dragoon.plantsFromEdge(f.totalHealth, f.nearestMeleeTiles, edge) && ((edge && (f.gunsNear || loadedVolley)) || (f.gunsNear && loadedVolley) ||
-        (loadedVolley && KiteEngine.shouldTradeContact(f.unitTopSpeed, fastestBlade)))) return Some(HoldVolley)
+        (loadedVolley && KiteEscape.shouldTradeContact(f.unitTopSpeed, fastestBlade)))) return Some(HoldVolley)
 
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby))
     }
@@ -44,7 +44,7 @@ object KiteDuelClose {
     // swing, so the kite owns it until the blade is past the release.
     if ( ! f.marginHold && dragoon.holdsShot(f.totalHealth, f.nearestMeleeTiles) && dragoon.plantsFromEdge(f.totalHealth, f.nearestMeleeTiles, dragoon.holdsTheEdge(f.nearestMeleeTiles, f.edgeTiles)) && holdingShot(f)) return Some(HoldShot)
     // Masonry never chases: a building anchor holds instead of yielding.
-    if (KiteEngine.holdAgainstBuildings(f.anchorIsBuilding)) return Some(StandDown)
+    if (KiteVolley.holdAgainstBuildings(f.anchorIsBuilding)) return Some(StandDown)
 
     Some(Kite(packMeleeNearby = f.hasMeleeNearby))
   }
@@ -54,7 +54,7 @@ object KiteDuelClose {
     // Healthy hulls with nothing close hold the line.
     if (f.maxShields > 0 && f.shieldWound == 0 && f.clearWithin2Tiles) return false
     // Zerg fresh hulls hold: the classic ladder owns the rest.
-    if (zergRules && f.maxShields > 0 && f.shieldWound <= dragoon.zergShieldWound && ! KiteEngine.kitesZergDuel(f.shieldWound, f.meleeWithin2Tiles)) return false
+    if (zergRules && f.maxShields > 0 && f.shieldWound <= dragoon.zergShieldWound && ! KitePress.kitesZergDuel(f.shieldWound, f.meleeWithin2Tiles)) return false
     // Fresh PvP hulls hold their loaded volleys, contact or not.
     if (pvpRules && f.maxShields > 0) {
       if ( ! dragoon.shouldKite(f.shieldWound, f.contactCloseKite) && dragoon.holdsForVolley(f.cooldownLeft)) return false
@@ -77,7 +77,7 @@ object KiteDuelClose {
     if (pvpRules) {
       if (zealot.holdsWhenCalm(f.framesSinceDamage, f.totalHealth)) return false
 
-      if (KiteEngine.standsWithWeakerPack(f.zealotPackHpTotal, f.zealotPackCount, f.totalHealth)) return false
+      if (KiteRetreat.standsWithWeakerPack(f.zealotPackHpTotal, f.zealotPackCount, f.totalHealth)) return false
     }
 
     zealot.shouldRetreatMelee(

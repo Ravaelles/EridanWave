@@ -6,7 +6,7 @@ import Mathematics.Points.{Pixel, Tile}
 import Micro.Actions.BehaviorContract
 import Micro.Agency.Commander
 import Micro.Coordination.Pushing.TrafficPriorities
-import Micro.Actions.Combat.Decisioning.Kiting.KiteEngine
+import Micro.Actions.Combat.Decisioning.Kiting.KiteEscape
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
 /**
@@ -87,8 +87,8 @@ object AvoidUnseenKillers extends BehaviorContract {
     }
     if (reasonable(away)) return away
 
-    (0 until KiteEngine.scanDirs).view
-      .map(i => unit.pixel.radiateRadians(i * 2 * math.Pi / KiteEngine.scanDirs, fleeTiles * 32.0).walkablePixel)
+    (0 until KiteEscape.scanDirs).view
+      .map(i => unit.pixel.radiateRadians(i * 2 * math.Pi / KiteEscape.scanDirs, fleeTiles * 32.0).walkablePixel)
       .filter(reasonable)
       .reduceOption((a, b) => if (a.pixelDistance(foePx) >= b.pixelDistance(foePx)) a else b)
       .getOrElse(away)

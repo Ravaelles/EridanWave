@@ -2,7 +2,7 @@ package Micro.Actions.Combat.Decisioning.Combat.Search
 
 import Lifecycle.{PerGame, With}
 import Mathematics.Maff
-import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
+import Micro.Actions.Combat.Decisioning.Kiting.{KiteProfiles}
 import Micro.Targeting.DarkTemplarHunt
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo

@@ -1,7 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Combat.Shared
 
 import Micro.Actions.Combat.Decisioning.Combat.EngageAdvance
-import Micro.Actions.Combat.Decisioning.Kiting.KiteEngine
+import Micro.Actions.Combat.Decisioning.Kiting.KiteVolley
 
 /**
  * Stale-guard break (owner order, Dragoons_v_Zealots): an unclaimed
@@ -47,7 +47,7 @@ object GuardBreak {
     totalHp: Int,
     designatedBeyondTiles: Double): Boolean =
     isWarrior && canMove && advance && mayFight && ! drilling && ! retreating &&
-      totalHp >= KiteEngine.loadedPlantHp &&
+      totalHp >= KiteVolley.loadedPlantHp &&
       designatedBeyondTiles > 0.0 &&
       designatedBeyondTiles <= EngageAdvance.contactDuelTiles
 }

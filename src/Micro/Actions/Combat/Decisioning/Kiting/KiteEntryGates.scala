@@ -11,12 +11,12 @@ object KiteEntryGates {
   def gate(dragoon: DragoonDuel, zergRules: Boolean, pvpRules: Boolean, terranPure: Boolean, f: KiteSituation): Option[KiteVerdict] = {
     val cooling = ! dragoon.holdsForVolley(f.cooldownLeft)
     val pvzKite = f.isDragoon && zergRules &&
-      KiteEngine.kitesZergDuel(f.shieldWound, f.meleeWithin2Tiles)
-    val coolingEarly = KiteEngine.pressesEarly(zergRules, cooling, f.meleeChase)
+      KitePress.kitesZergDuel(f.shieldWound, f.meleeWithin2Tiles)
+    val coolingEarly = KitePress.pressesEarly(zergRules, cooling, f.meleeChase)
     val hydraPress = f.isDragoon &&
-      KiteEngine.fleesHydras(zergRules, f.shieldPoints, f.cooldownLeft, f.hydraClosing)
+      KiteRetreat.fleesHydras(zergRules, f.shieldPoints, f.cooldownLeft, f.hydraClosing)
     val terranPress = f.isDragoon &&
-      KiteEngine.pressesTerran(terranPure, cooling, f.gunsNear)
+      KitePress.pressesTerran(terranPure, cooling, f.gunsNear)
     val pressExempt = pvzKite || (f.isDragoon && (coolingEarly || terranPress)) || hydraPress
 
     // Fresh shields hold their ground in PvP (lobby read, verbatim).

@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway
 import Lifecycle.With
 import Mathematics.{Maff, Points, WoundMargin}
 import Micro.Actions.Combat.Decisioning.Combat.Combat
-import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfile, KiteProfiles, KiteYield}
+import Micro.Actions.Combat.Decisioning.Kiting.{KiteEscape, KitePress, KiteProfile, KiteProfiles, KiteYield}
 import Micro.Agency.Commander
 import Micro.Coordination.Pushing.TrafficPriorities
 import ProxyBwapi.Races.Protoss
@@ -39,8 +39,8 @@ object AsDragoon extends Micro.Actions.BehaviorContract {
     // the floor below it lifts nothing. Contact needs the raw walk-back
     // (shoot every cycle, spend cooling frames on distance), floored by
     // the wound want above it, never capped by it.
-    val walkback = KiteEngine.walkbackPixels(unit.cooldownLeft, unit.topSpeed, With.latency.latencyFrames)
-    if (meleeContact) KiteEngine.contactYield(woundWant, walkback) else woundWant
+    val walkback = KiteEscape.walkbackPixels(unit.cooldownLeft, unit.topSpeed, With.latency.latencyFrames)
+    if (meleeContact) KiteEscape.contactYield(woundWant, walkback) else woundWant
   }
 
   /**
@@ -51,7 +51,7 @@ object AsDragoon extends Micro.Actions.BehaviorContract {
    */
   def edgedYield(unit: FriendlyUnitInfo, woundWant: Double, profile: KiteProfile): Double = {
     val foe = unit.matchups.targetNearest.get
-    KiteEngine.edgeCappedYield(
+    KiteEscape.edgeCappedYield(
       contactYield(unit, woundWant, profile),
       unit.pixelDistanceEdge(foe) * Maff.inv32,
       unit.pixelRangeMax * Maff.inv32,
@@ -114,7 +114,7 @@ object AsDragoon extends Micro.Actions.BehaviorContract {
     if (Protoss.Dragoon(unit) && runFar) {
       val boxedMates = unit.matchups.allies.count(a => a.friendly.exists(f =>
         f.alive && f.id != unit.id && ! f.flying && f.unitClass.isWarrior && f.pixelDistanceEdge(unit) <= 0.5 * 32.0))
-      if (KiteEngine.clearsEscape(unit.shieldPoints, boxedMates)) {
+      if (KitePress.clearsEscape(unit.shieldPoints, boxedMates)) {
         Commander.pushAway(unit, unit.pixel, TrafficPriorities.Bump)
       }
     }
@@ -129,7 +129,7 @@ object AsDragoon extends Micro.Actions.BehaviorContract {
     val offsetPixels = if (runFar) dragoon.nearDeadTiles * 32.0
       else if (hasMeleeNearby) {
         val edged = edgedYield(unit, woundWant, profile)
-        if (! gunsNear && meleeContact) KiteEngine.escapeYield(edged, dragoon.meleeEscapeTiles) else edged
+        if (! gunsNear && meleeContact) KiteEscape.escapeYield(edged, dragoon.meleeEscapeTiles) else edged
       }
       // PvZ long kite (owner order): run the full walk-back in a straight
       // line, no edge cap - the capped shuffle stood the hull in place
@@ -137,9 +137,9 @@ object AsDragoon extends Micro.Actions.BehaviorContract {
       // matter (the walk-back returns the hull on time for the volley).
       // Every other duel keeps the edge-capped min: the mirror paces its
       // volleys inside its own reach, never out of it.
-      else if (profile == KiteProfiles.DragoonVsZerg) KiteEngine.contactYield(
+      else if (profile == KiteProfiles.DragoonVsZerg) KiteEscape.contactYield(
         woundWant,
-        KiteEngine.walkbackPixels(unit.cooldownLeft, unit.topSpeed, With.latency.latencyFrames))
+        KiteEscape.walkbackPixels(unit.cooldownLeft, unit.topSpeed, With.latency.latencyFrames))
       else KiteYield.offsetPixels(woundWant, unit.cooldownLeft, unit.topSpeed, With.latency.latencyFrames + 2)
     val away = anchor.project(unit.matchups.targetNearest.get.pixel, -offsetPixels).walkablePixel
     // The leash stays in the gun-free duel too: dragging the pack into a
@@ -152,7 +152,7 @@ object AsDragoon extends Micro.Actions.BehaviorContract {
     // Committed strides cruise instead of braking into every hop, but
     // only where no guns watch: the mirror paces its volleys inside its
     // own reach, and dying hulls keep their far flight.
-    val escapeStridePx = KiteEngine.escapeStrideTiles * 32.0
+    val escapeStridePx = KiteEscape.escapeStrideTiles * 32.0
     // One resource net per frame (stride plus the widest ring),
     // shared by the cruise and the held course below.
     val (mineralsNear, geysersNear) = Place.resourceNet(unit, tiles = Place.resourceNetTiles)
@@ -176,7 +176,7 @@ object AsDragoon extends Micro.Actions.BehaviorContract {
     val foe = unit.matchups.targetNearest.get
     val distNowPx = unit.pixelDistanceEdge(foe)
     def aborts(s: Points.Pixel): Boolean =
-      KiteEngine.abortsNearerStep(foe.pixelDistanceEdge(unit, s), distNowPx)
+      KiteEscape.abortsNearerStep(foe.pixelDistanceEdge(unit, s), distNowPx)
     val stepped =
       if ( ! aborts(spot)) Some(spot)
       else {

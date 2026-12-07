@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
+import Micro.Actions.Combat.Decisioning.Kiting.{KiteProfiles, KiteRetreat}
 import ProxyBwapi.Races.Protoss
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -73,7 +73,7 @@ class MirrorKiteSuite extends AnyFunSuite with StarEngineSuite {
 
       val mates = world.ours.view.filter(o =>
         o.alive && o.kind == Protoss.Zealot && o != me && me.dist(o) <= KiteProfiles.ZealotVsProtoss.packMateTiles * 32.0)
-      if (KiteEngine.standsWithWeakerPack(mates.map(_.hp.toInt).sum, mates.size, me.hp.toInt)) return Hold
+      if (KiteRetreat.standsWithWeakerPack(mates.map(_.hp.toInt).sum, mates.size, me.hp.toInt)) return Hold
 
       val foe = world.nearestFoeOf(me, world.foes, (_, _) => true)
       val liveMargin = KiteProfiles.ZealotVsProtoss.enemyMarginTiles * 32.0

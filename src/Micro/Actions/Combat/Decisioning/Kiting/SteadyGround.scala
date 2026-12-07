@@ -25,5 +25,5 @@ object SteadyGround {
     mateHpTotal: Int,
     mateCount: Int): Boolean =
     shieldWound <= profile.freshShieldWound ||
-      (isDragoon && KiteEngine.standsWithWeakerPack(mateHpTotal, mateCount, myHp))
+      (isDragoon && KiteRetreat.standsWithWeakerPack(mateHpTotal, mateCount, myHp))
 }

@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
+import Micro.Actions.Combat.Decisioning.Kiting.{KiteEscape, KiteProfiles}
 import ProxyBwapi.Races.Protoss
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -47,9 +47,9 @@ class DragoonZealotKiteSuite extends AnyFunSuite with StarEngineSuite {
       yields += 1
       val woundWant = (1.0 - me.hp / me.maxHp) * KiteProfiles.DragoonVsZealots.maxOffsetTiles * 32.0
       val walkback = math.max(0, me.cooldownLeft - 2) * me.speed
-      var step = KiteEngine.edgeCappedYield(
-        KiteEngine.contactYield(woundWant, walkback), distTiles, rangeTiles, KiteProfiles.DragoonVsZealots.kiteEdgeTiles)
-      if ( ! gunsNear && contact) step = KiteEngine.escapeYield(step, KiteProfiles.DragoonVsZealots.meleeEscapeTiles)
+      var step = KiteEscape.edgeCappedYield(
+        KiteEscape.contactYield(woundWant, walkback), distTiles, rangeTiles, KiteProfiles.DragoonVsZealots.kiteEdgeTiles)
+      if ( ! gunsNear && contact) step = KiteEscape.escapeYield(step, KiteProfiles.DragoonVsZealots.meleeEscapeTiles)
       val dx = me.x - foe.x
       val dy = me.y - foe.y
       val d = Math.sqrt(dx * dx + dy * dy)
@@ -59,7 +59,7 @@ class DragoonZealotKiteSuite extends AnyFunSuite with StarEngineSuite {
         val sep = me.dist(m) / 32.0
         maxSepTiles = math.max(maxSepTiles, sep)
         val aligned = (m.x - me.x) * (me.x - foe.x) + (m.y - me.y) * (me.y - foe.y) > 0
-        if (useLeash && ! gunsNear && KiteEngine.shouldLeash(sep, KiteProfiles.DragoonVsZealots.packBandTiles, m.dist(foe), me.dist(foe), aligned)) {
+        if (useLeash && ! gunsNear && KiteEscape.shouldLeash(sep, KiteProfiles.DragoonVsZealots.packBandTiles, m.dist(foe), me.dist(foe), aligned)) {
           leashes += 1
           val over = math.hypot(tx - m.x, ty - m.y) - KiteProfiles.DragoonVsZealots.packBandTiles * 32.0
           if (over > 0) {

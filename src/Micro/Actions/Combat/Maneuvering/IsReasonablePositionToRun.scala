@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Maneuvering
 import Lifecycle.{PerGame, With}
 import Mathematics.Maff
 import Mathematics.Points.{Pixel, Tile}
-import Micro.Actions.Combat.Decisioning.Kiting.KiteEngine
+import Micro.Actions.Combat.Decisioning.Kiting.KiteEscape
 
 /**
  * One verdict for every run (owner order, Drag_v_Zeal): a spot is
@@ -55,7 +55,7 @@ object IsReasonablePositionToRun extends PerGame {
   val openHorizonTiles: Double = 10.0
 
   /** Open rays to count, and how many must stay walkable onward. */
-  val openRays: Int = KiteEngine.scanDirs
+  val openRays: Int = KiteEscape.scanDirs
   val openNeed: Int = 1
 
   def applies(isLarge: Boolean, flying: Boolean): Boolean =
@@ -156,7 +156,7 @@ object IsReasonablePositionToRun extends PerGame {
    * rays; the foe narrows them to onward ones.
    */
   def openEscape(spot: Pixel, foe: Pixel, walkable: Tile => Boolean): Boolean =
-    KiteEngine.escapesFrom(
+    KiteEscape.escapesFrom(
       spot,
       walkable,
       openRays,

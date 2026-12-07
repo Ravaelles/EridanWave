@@ -1,7 +1,7 @@
 package starengine
 
 import Mathematics.Points.Pixel
-import Micro.Actions.Combat.Decisioning.Kiting.KiteEngine
+import Micro.Actions.Combat.Decisioning.Kiting.KiteEscape
 import ProxyBwapi.Races.{Neutral, Protoss}
 import bwapi.UnitType
 import ProxyBwapi.UnitClasses.UnitClasses
@@ -47,7 +47,7 @@ class FleeMineralsSuite extends AnyFunSuite with StarEngineSuite {
       val foe = live.minBy(me.dist)
       val minerals = if (withResources) mineralField.map { case (x, y) => Pixel(x.toInt, y.toInt) } else Seq.empty
       val gases = if (withResources) geysers.map { case (x, y) => Pixel(x.toInt, y.toInt) } else Seq.empty
-      val spot = KiteEngine.scanEscape(
+      val spot = KiteEscape.scanEscape(
         Pixel(me.x.toInt, me.y.toInt),
         Pixel(foe.x.toInt, foe.y.toInt),
         6 * 32.0,

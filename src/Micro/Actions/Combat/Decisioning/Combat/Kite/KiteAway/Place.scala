@@ -4,7 +4,7 @@ import Lifecycle.{PerGame, With}
 import Mathematics.{Maff, Points}
 import Mathematics.Points.Pixel
 import _root_.Micro.Actions.Combat.Maneuvering.IsReasonablePositionToRun
-import _root_.Micro.Actions.Combat.Decisioning.Kiting.{DragoonDuel, KiteEngine, KiteProfile, KiteProfiles}
+import _root_.Micro.Actions.Combat.Decisioning.Kiting.{DragoonDuel, KiteEscape, KiteProfile, KiteProfiles}
 import Micro.Agency.OrderContinue
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
@@ -78,14 +78,14 @@ object Place extends PerGame {
       val foe = unit.matchups.targetNearest.get
       val foePx = foe.pixel
       val base = unit.pixel.radiansTo(leashedAway)
-      val square = unit.pixel.radiateRadians(base + KiteEngine.wallSlideRadians, dragoon.packBandTiles * 32.0)
-      val squareOther = unit.pixel.radiateRadians(base - KiteEngine.wallSlideRadians, dragoon.packBandTiles * 32.0)
+      val square = unit.pixel.radiateRadians(base + KiteEscape.wallSlideRadians, dragoon.packBandTiles * 32.0)
+      val squareOther = unit.pixel.radiateRadians(base - KiteEscape.wallSlideRadians, dragoon.packBandTiles * 32.0)
       val preferLeft = square.pixelDistance(foePx) >= squareOther.pixelDistance(foePx)
       // Escape ladder (owner order, Drag_v_Zeal mill): the full stride
       // first, then six tiles, then three - best first, any real step
       // beats a frozen hull. Every tier cruises, slides and scans with
       // the same gates; only the stride shortens.
-      val strides = escapeStridePx +: KiteEngine.escapeFallbackTiles.map(_ * 32.0)
+      val strides = escapeStridePx +: KiteEscape.escapeFallbackTiles.map(_ * 32.0)
       val picked = strides.view.flatMap(stridePx => pickAt(unit, dragoon, foe, foePx, base, leashedAway, stridePx, mineralsNear, geysersNear, preferLeft)).headOption
       if (picked.isDefined) Debugging.Probe.note("KiteGate", unit.id, s"placed stride=${(unit.pixelDistanceCenter(picked.get) / 32.0).toInt}")
       val stepped = picked
@@ -166,28 +166,28 @@ object Place extends PerGame {
     // first-clear ladder decides exactly as before.
     heldSpots.get(unit.id).map(_._1) match {
       case Some(prev) =>
-        val clear = KiteEngine.escapeTurnLadder(preferLeft).view.map(t =>
+        val clear = KiteEscape.escapeTurnLadder(preferLeft).view.map(t =>
           unit.pixel.radiateRadians(base + t, stridePx).walkablePixel).filter(p =>
           reachable(unit, p) && reasonableRun(unit, p, foePx) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) &&
-            KiteEngine.rayClear(unit.pixel, p, _.walkable, 4.0) && KiteEngine.fleesAway(unit.pixel, p, foePx))
+            KiteEscape.rayClear(unit.pixel, p, _.walkable, 4.0) && KiteEscape.fleesAway(unit.pixel, p, foePx))
           .map(p => (p, With.paths.groundPixels(p, prev))).toSeq
-        KiteEngine.nearestToPrev(clear).orElse({
+        KiteEscape.nearestToPrev(clear).orElse({
           // Same ranking as the cruise above: the slide and the scan
           // commit to the previous destination instead of flapping to
           // whichever validates first when the chaser runs head-on.
           val slide = wallSlide(unit, foe, leashedAway, stridePx)
-          val slideOk = if (reachable(unit, slide) && reasonableRun(unit, slide, foePx) && corridorClear(unit, slide, mineralsNear, geysersNear) && edgeClear(slide) && KiteEngine.fleesAway(unit.pixel, slide, foePx)) Some((slide, With.paths.groundPixels(slide, prev))) else None
+          val slideOk = if (reachable(unit, slide) && reasonableRun(unit, slide, foePx) && corridorClear(unit, slide, mineralsNear, geysersNear) && edgeClear(slide) && KiteEscape.fleesAway(unit.pixel, slide, foePx)) Some((slide, With.paths.groundPixels(slide, prev))) else None
           val scanned = scanEscape(unit, foePx, stridePx).filter(p => reachable(unit, p) && reasonableRun(unit, p, foePx) && corridorClear(unit, p, mineralsNear, geysersNear)).map(p => (p, With.paths.groundPixels(p, prev))).toSeq
-          KiteEngine.nearestToPrev(slideOk.toSeq ++ scanned)
+          KiteEscape.nearestToPrev(slideOk.toSeq ++ scanned)
         })
       case None =>
-        KiteEngine.pickEscapeTurn(unit.pixel, base, stridePx, preferLeft, p =>
-          reachable(unit, p) && reasonableRun(unit, p, foePx) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) && KiteEngine.rayClear(unit.pixel, p, _.walkable, 4.0))
+        KiteEscape.pickEscapeTurn(unit.pixel, base, stridePx, preferLeft, p =>
+          reachable(unit, p) && reasonableRun(unit, p, foePx) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) && KiteEscape.rayClear(unit.pixel, p, _.walkable, 4.0))
           .map(t => unit.pixel.radiateRadians(base + t, stridePx).walkablePixel)
-          .filter(p => reachable(unit, p) && reasonableRun(unit, p, foePx) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) && KiteEngine.fleesAway(unit.pixel, p, foePx))
+          .filter(p => reachable(unit, p) && reasonableRun(unit, p, foePx) && corridorClear(unit, p, mineralsNear, geysersNear) && edgeClear(p) && KiteEscape.fleesAway(unit.pixel, p, foePx))
           .orElse({
             val slide = wallSlide(unit, foe, leashedAway, stridePx)
-            if (reachable(unit, slide) && reasonableRun(unit, slide, foePx) && corridorClear(unit, slide, mineralsNear, geysersNear) && edgeClear(slide) && KiteEngine.fleesAway(unit.pixel, slide, foePx)) Some(slide)
+            if (reachable(unit, slide) && reasonableRun(unit, slide, foePx) && corridorClear(unit, slide, mineralsNear, geysersNear) && edgeClear(slide) && KiteEscape.fleesAway(unit.pixel, slide, foePx)) Some(slide)
             else scanEscape(unit, foePx, stridePx).filter(p => reachable(unit, p) && reasonableRun(unit, p, foePx) && corridorClear(unit, p, mineralsNear, geysersNear))
           })
     }
@@ -203,7 +203,7 @@ object Place extends PerGame {
   def lastResort(unit: FriendlyUnitInfo): Option[Pixel] = {
     val foe = Maff.minBy(unit.matchups.threats.view.filter(t =>
       t.alive && t.likelyStillThere && t.unitClass.melee))(unit.pixelDistanceEdge(_)).getOrElse(return None)
-    val spot = KiteEngine.fleeMelee(unit.pixel, foe.pixel).walkablePixel
+    val spot = KiteEscape.fleeMelee(unit.pixel, foe.pixel).walkablePixel
     // No wall-hug (owner order): the 1-tile step must stand clear of
     // walls like every tier above - hugging reads walkable but strands
     // the next fan. Cluster and onward checks stay out: a last resort
@@ -222,11 +222,11 @@ object Place extends PerGame {
   private def crowdValve(unit: FriendlyUnitInfo): Option[Pixel] = {
     val pack = unit.matchups.enemies.view.filter(e =>
       e.alive && e.visible && e.unitClass.isWarrior &&
-        unit.pixelDistanceEdge(e) <= KiteEngine.crowdValveRadiusTiles * 32.0).toSeq
-      .sortBy(unit.pixelDistanceEdge(_)).take(KiteEngine.crowdValveFoes)
+        unit.pixelDistanceEdge(e) <= KiteEscape.crowdValveRadiusTiles * 32.0).toSeq
+      .sortBy(unit.pixelDistanceEdge(_)).take(KiteEscape.crowdValveFoes)
     if (pack.isEmpty) return None
 
-    val spot = KiteEngine.centroidAway(unit.pixel, pack.map(_.pixel), KiteEngine.crowdValveTiles * 32.0).walkablePixel
+    val spot = KiteEscape.centroidAway(unit.pixel, pack.map(_.pixel), KiteEscape.crowdValveTiles * 32.0).walkablePixel
     val centroid = Pixel(pack.map(_.pixel.x).sum / pack.size, pack.map(_.pixel.y).sum / pack.size)
     if (spot.walkable && With.paths.groundPathExists(unit.tile, spot.tile) &&
       spot.pixelDistance(centroid) > unit.pixel.pixelDistance(centroid) && reasonableRun(unit, spot, centroid)) Some(spot)
@@ -256,12 +256,12 @@ object Place extends PerGame {
     steadyHeadings.get(unit.id) match {
       case Some((held, heldFrame)) if ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar &&
         ! dragoon.shouldRefreshHeading(heldFrame, With.frame) &&
-        KiteEngine.holdsHeading(freshHeading, held, OrderContinue.headingConeRadians) &&
+        KiteEscape.holdsHeading(freshHeading, held, OrderContinue.headingConeRadians) &&
         reachable(unit, unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel) &&
         reasonableRun(unit, unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel, foePxOpt.getOrElse(unit.pixel)) &&
         corridorClear(unit, unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel, mineralsNear, geysersNear) &&
         edgeClear(unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel) &&
-        foePxOpt.forall(foePx => KiteEngine.fleesAway(unit.pixel, unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel, foePx)) =>
+        foePxOpt.forall(foePx => KiteEscape.fleesAway(unit.pixel, unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel, foePx)) =>
         unit.pixel.radiateRadians(held, escapeStridePx).walkablePixel
       case _ =>
         if ( ! gunsNear && (hasMeleeNearby || fleeFirst) && ! nearDeadFar) steadyHeadings(unit.id) = (freshHeading, With.frame)
@@ -298,8 +298,8 @@ object Place extends PerGame {
         reasonableRun(unit, held, foePxOpt.getOrElse(unit.pixel)) &&
         corridorClear(unit, held, mineralsNear, geysersNear) &&
         edgeClear(held) &&
-        foePxOpt.forall(foePx => KiteEngine.fleesAway(unit.pixel, held, foePx)) &&
-        KiteEngine.holdsSpot(held, unit.pixel, steadied, OrderContinue.headingConeRadians) =>
+        foePxOpt.forall(foePx => KiteEscape.fleesAway(unit.pixel, held, foePx)) &&
+        KiteEscape.holdsSpot(held, unit.pixel, steadied, OrderContinue.headingConeRadians) =>
         Debugging.Probe.note("KiteGate", unit.id, "holds spot")
         held
       case _ =>
@@ -326,10 +326,10 @@ object Place extends PerGame {
    * the widest ring), shared by every candidate below.
    */
   def corridorClear(unit: FriendlyUnitInfo, to: Points.Pixel, mineralsNear: Seq[Pixel], geysersNear: Seq[Pixel]): Boolean =
-    KiteEngine.corridorClear(unit.pixel, to, mineralsNear, geysersNear)
+    KiteEscape.corridorClear(unit.pixel, to, mineralsNear, geysersNear)
 
   def edgeClear(p: Points.Pixel): Boolean =
-    KiteEngine.clearOfEdge(p.tile.x, p.tile.y, With.mapTileWidth, With.mapTileHeight)
+    KiteEscape.clearOfEdge(p.tile.x, p.tile.y, With.mapTileWidth, With.mapTileHeight)
 
   /**
    * Resource net (thin game read): minerals and geysers inside radius
@@ -389,12 +389,12 @@ object Place extends PerGame {
 
     Maff.minBy(unit.matchups.allies.view.filter(a =>
       a.alive && a.id != unit.id && a.unitClass.isWarrior))(unit.pixelDistanceEdge(_))
-      .filter(f => KiteEngine.shouldLeash(
+      .filter(f => KiteEscape.shouldLeash(
         unit.pixelDistanceEdge(f) * Maff.inv32,
         dragoon.packBandTiles,
         f.pixelDistanceEdge(foe),
         unit.pixelDistanceEdge(foe),
-        KiteEngine.alignedAway(unit.pixel, f.pixel, foe.pixel)))
+        KiteEscape.alignedAway(unit.pixel, f.pixel, foe.pixel)))
       .map(f => {
         val over = f.pixel.pixelDistance(away) - dragoon.packBandTiles * 32.0
         if (over <= 0) away else away.project(f.pixel, over).walkablePixel
@@ -415,14 +415,14 @@ object Place extends PerGame {
    */
   def wallSlide(unit: FriendlyUnitInfo, foe: UnitInfo, away: Points.Pixel, stridePx: Double): Points.Pixel = {
     val base = unit.pixel.radiansTo(away)
-    val leftPt = unit.pixel.radiateRadians(base + KiteEngine.wallSlideRadians, stridePx)
-    val rightPt = unit.pixel.radiateRadians(base - KiteEngine.wallSlideRadians, stridePx)
+    val leftPt = unit.pixel.radiateRadians(base + KiteEscape.wallSlideRadians, stridePx)
+    val rightPt = unit.pixel.radiateRadians(base - KiteEscape.wallSlideRadians, stridePx)
     val (minerals, geysers) = resourceNet(unit, tiles = resourceNetTiles)
     def rayOk(pt: Points.Pixel): Boolean =
       pt.walkable && hasRunway(unit.pixel, pt) && With.paths.groundPathExists(unit.tile, pt.tile) && reasonableRun(unit, pt, foe.pixel) &&
-        KiteEngine.corridorClear(unit.pixel, pt, minerals, geysers) &&
-        KiteEngine.clearOfEdge(pt.tile.x, pt.tile.y, With.mapTileWidth, With.mapTileHeight)
-    KiteEngine.pickWallSlide(
+        KiteEscape.corridorClear(unit.pixel, pt, minerals, geysers) &&
+        KiteEscape.clearOfEdge(pt.tile.x, pt.tile.y, With.mapTileWidth, With.mapTileHeight)
+    KiteEscape.pickWallSlide(
       leftBlocked = ! rayOk(leftPt),
       rightBlocked = ! rayOk(rightPt),
       leftFarther = leftPt.pixelDistance(foe.pixel) >= rightPt.pixelDistance(foe.pixel))
@@ -448,7 +448,7 @@ object Place extends PerGame {
    * anywhere on a candidate ray fails it instead of pocketing it.
    */
   def hasRunway(from: Points.Pixel, to: Points.Pixel): Boolean =
-    KiteEngine.hasRunway(from, to, _.walkable)
+    KiteEscape.hasRunway(from, to, _.walkable)
 
   /**
    * Escape scan seam (thin game reads over the pure kernel): the
@@ -467,9 +467,9 @@ object Place extends PerGame {
     // and dead-end rays read past the candidate, so a 5-tile net
     // around the hull would blind them to the far half of the ray.
     val nearby = unit.tile.tilesInRadius(IsReasonablePositionToRun.lookupRadiusTiles + (stridePx / 32).toInt).view.flatMap(_.units).toSeq
-    KiteEngine.scanEscape(unit.pixel, foePx, stridePx,
+    KiteEscape.scanEscape(unit.pixel, foePx, stridePx,
       t => t.walkable &&
-        KiteEngine.clearOfEdge(t.x, t.y, With.mapTileWidth, With.mapTileHeight) &&
+        KiteEscape.clearOfEdge(t.x, t.y, With.mapTileWidth, With.mapTileHeight) &&
         With.paths.groundPathExists(unit.tile, t),
       nearby.filter(_.unitClass.isMinerals).map(_.pixel),
       nearby.filter(_.unitClass.isGas).map(_.pixel))

@@ -7,7 +7,7 @@ import ProxyBwapi.Races.Protoss
  * press inside 2.8 first of all, then a long-empty PvZ gun, a ling
  * inside 3.3, a mirror blade inside 3.4. Each answers only its own
  * press; the ladder order lives in KiteDecision. Thin seam, no direct
- * suite: every bar delegates to pinned KiteEngine kernels, covered via
+ * suite: every bar delegates to pinned KitePress kernels, covered via
  * KiteDecisionSuite like KiteSituation.read.
  */
 object KiteCooldownBars {
@@ -20,7 +20,7 @@ object KiteCooldownBars {
     // contact the kite was already buying distance from. First on
     // purpose: the whole bar agrees below it, so order among Kites
     // never matters, only beating the stands and plants does.
-    if (KiteEngine.pressesContact(f.isDragoon, f.cooldownLeft, f.meleeClose28, f.hasVictim))
+    if (KitePress.pressesContact(f.isDragoon, f.cooldownLeft, f.meleeClose28, f.hasVictim))
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
 
     // Slowlot safety margin (owner order, PurpleWave BeDragoonVsSlowlot
@@ -47,7 +47,7 @@ object KiteCooldownBars {
     // Templar proximity keeps the pack shape, like the absolute below.
     // Exceptions only: an AlwaysAttack prey on the pick, a victim
     // that outranges us, and masonry (unless dying).
-    if (KiteEngine.yieldsCooldownGun(
+    if (KiteVolley.yieldsCooldownGun(
       dragoon, f.isDragoon, zergRules, f.hasVictim, f.cooldownLeft,
       f.preyVictim, f.outrangedVictim, f.fullyHealthy, f.meleeContactHold, f.anchorIsBuilding,
       f.meleeChase, f.hydraClosing, f.gunsNear, f.totalHealth))
@@ -59,7 +59,7 @@ object KiteCooldownBars {
     // donates the hull one volley at a time. Sits with the cooldown
     // bar above: lobby, steady ground, plants and the rim never stand
     // a pressed hull down. No health, facing or chase gates.
-    if (f.isDragoon && KiteEngine.pressesLings(dragoon, zergRules, f.cooldownLeft, f.lingClose33))
+    if (f.isDragoon && KitePress.pressesLings(dragoon, zergRules, f.cooldownLeft, f.lingClose33))
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
 
     // Wounded duel (owner order, Drag_v_LingsUpg): a PvZ dragoon at or
@@ -69,7 +69,7 @@ object KiteCooldownBars {
     // presses above. Hydra pressure bills the hydra floor (owner order,
     // Drag_v_HydraUpg A/B) - ling-only presses and mirrors keep the
     // base floor until their own games name a number.
-    if (f.isDragoon && KiteEngine.kitesWounded(zergRules, pvpRules, f.totalHealth, f.cooldownLeft, f.meleeClose37, if (f.hydraClosing) KiteEngine.dragoonWoundedFleeHydraHp else KiteEngine.woundedFleeHp(Protoss.Dragoon)))
+    if (f.isDragoon && KiteWounds.kitesWounded(zergRules, pvpRules, f.totalHealth, f.cooldownLeft, f.meleeClose37, if (f.hydraClosing) KiteWounds.dragoonWoundedFleeHydraHp else KiteWounds.woundedFleeHp(Protoss.Dragoon)))
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
 
     // Wounded outranging (owner order, Drag_v_HydraUpg): a dragoon
@@ -81,14 +81,14 @@ object KiteCooldownBars {
     // reads the same gate, so both legs never disagree about the
     // press. Loaded guns and clear presses belong to the plant and
     // the approach instead.
-    if (f.isDragoon && f.hasVictim && KiteEngine.kitesWoundedOutranged(zergRules, pvpRules, f.totalHealth, f.cooldownLeft, f.nearestEnemyTiles, f.ownRangeTiles, if (f.hydraClosing) KiteEngine.dragoonWoundedFleeHydraHp else KiteEngine.woundedFleeHp(Protoss.Dragoon), f.outrangedVictim))
+    if (f.isDragoon && f.hasVictim && KiteWounds.kitesWoundedOutranged(zergRules, pvpRules, f.totalHealth, f.cooldownLeft, f.nearestEnemyTiles, f.ownRangeTiles, if (f.hydraClosing) KiteWounds.dragoonWoundedFleeHydraHp else KiteWounds.woundedFleeHp(Protoss.Dragoon), f.outrangedVictim))
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
 
     // One-touch no-attack (owner order, watched game): below 18 total
     // HP a zealot volley kills - never plant the loaded gun with blades
     // inside 2.6 tiles, kite through it on the 12-tile stride instead.
     // Sits with the wounded bar above.
-    if (f.isDragoon && KiteEngine.kitesOneTouch(
+    if (f.isDragoon && KiteWounds.kitesOneTouch(
       zergRules || pvpRules, f.totalHealth, f.cooldownLeft, f.nearestMeleeTiles))
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
 
@@ -97,14 +97,14 @@ object KiteCooldownBars {
     // tiles always yields - standing lets blades close for free.
     // Same seat as the ling press above: above lobby, steady holds,
     // plants and the rim, no gates.
-    if (f.isDragoon && KiteEngine.pressesPvp(dragoon, pvpRules, f.cooldownLeft, f.meleeClose34))
+    if (f.isDragoon && KitePress.pressesPvp(dragoon, pvpRules, f.cooldownLeft, f.meleeClose34))
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
 
     // Lone-gun caution (owner order, 15Drag_v_16Drag): a PvP dragoon
     // with no friendly blades around kites a cooling gun with scratched
     // shields - without the melee line the duel is donated. Zealot-framed
     // hulls keep the mirror hold instead. Same seat as the presses above.
-    if (f.isDragoon && KiteEngine.kitesLoneGun(pvpRules, f.cooldownLeft, f.shieldWound, f.noFriendlyZealots))
+    if (f.isDragoon && KiteRetreat.kitesLoneGun(pvpRules, f.cooldownLeft, f.shieldWound, f.noFriendlyZealots))
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
 
     None

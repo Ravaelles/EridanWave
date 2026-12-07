@@ -5,7 +5,7 @@ import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Combat.{Combat, EngageAdvance}
 import Micro.Actions.Combat.Decisioning.Combat.Dress.{ApproachEnemyFormation, DressSnapshot}
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{CombatDistances, VolleyHold}
-import Micro.Actions.Combat.Decisioning.Kiting.{DuelScope, FacingAway, KiteEngine, KiteProfiles}
+import Micro.Actions.Combat.Decisioning.Kiting.{DuelScope, FacingAway, KiteEscape, KiteProfiles, KiteVolley, KiteWounds}
 import Micro.Targeting.TradeSense
 import Micro.Actions.Combat.Decisioning.Pack.PreyDrive
 import ProxyBwapi.Races.{Protoss, Zerg}
@@ -58,11 +58,11 @@ object DuelGate {
       // hittable gun or a seen enemy inside formation range the duel
       // would charge across the map under auto-acquire - the march and
       // the formation own those frames instead.
-      val noVolley = ! unit.matchups.wantsToVolley.contains(true) && KiteEngine.duelInReach(
+      val noVolley = ! unit.matchups.wantsToVolley.contains(true) && KiteEscape.duelInReach(
         hasContact = unit.matchups.threatsInRange.nonEmpty,
         hasHittable = unit.matchups.targetsInRange.nonEmpty,
         seenNear = DressSnapshot.seenNearFoe(unit))
-      val loneBlade = KiteEngine.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)
+      val loneBlade = KiteEscape.loneBladeDuel(gunsNear, meleeChase, unit.unitClass.melee)
       // Blades never charge on sight alone (owner order, 4+3Zeal): the
       // whole outer gate bows to the pack arrival - own duel, pack
       // fight or a real chase. Sight-only approaches march through the
@@ -224,7 +224,7 @@ object DuelGate {
         foeWarriors.exists(u => Protoss.Dragoon(u) || Protoss.Zealot(u)))
       val chasePx = profile.chaseTiles * 32.0
       val target = combat.target
-      val yields = KiteEngine.yieldsCooldownGun(
+      val yields = KiteVolley.yieldsCooldownGun(
         dragoon,
         isDragoon = true,
         scope.zergRules,
@@ -232,7 +232,7 @@ object DuelGate {
         unit.cooldownLeft,
         target.exists(Zerg.Scourge),
         target.exists(t => ! t.unitClass.isBuilding && unit.pixelRangeAgainst(t) < t.pixelRangeAgainst(unit)),
-        fullyHealthy = KiteEngine.isFullyHealthy(unit.shieldWound, unit.hitPoints, unit.unitClass.maxHitPoints, dragoon.zergShieldWound),
+        fullyHealthy = KiteWounds.isFullyHealthy(unit.shieldWound, unit.hitPoints, unit.unitClass.maxHitPoints, dragoon.zergShieldWound),
         foeClose = unit.matchups.threatsInPixels(dragoon.holdContactTiles * 32.0).exists(_.likelyStillThere),
         unit.matchups.targetNearest.exists(_.unitClass.isBuilding),
         unit.matchups.threatsInPixels(chasePx).exists(t =>
@@ -246,7 +246,6 @@ object DuelGate {
         unit.totalHealth)
       (yields, if (yields) why + " cooldownKite" else why)
     }
-
 
   /**
    * Helpless prey, unit-level read for the engage gate and the formation
@@ -279,9 +278,9 @@ object DuelGate {
       foeWarriors.exists(u => Protoss.Dragoon(u) || Protoss.Zealot(u)))
     val nearestMeleeTiles = Maff.minBy(unit.matchups.threats.view.filter(t => t.likelyStillThere && t.unitClass.melee))(
       unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
-    val finisher = target.exists(t => KiteEngine.finisherKills(t.totalHealth, unit.damageOnNextHitAgainst(t)))
+    val finisher = target.exists(t => KiteVolley.finisherKills(t.totalHealth, unit.damageOnNextHitAgainst(t)))
 
-    ! finisher && KiteEngine.kitesOneTouch(scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, nearestMeleeTiles)
+    ! finisher && KiteWounds.kitesOneTouch(scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, nearestMeleeTiles)
   }
 
   /**

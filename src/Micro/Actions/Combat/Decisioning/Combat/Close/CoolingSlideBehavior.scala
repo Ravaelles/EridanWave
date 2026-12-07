@@ -2,7 +2,7 @@ package Micro.Actions.Combat.Decisioning.Combat.Close
 
 import Debugging.Visualizations.Forces
 import Mathematics.Maff
-import Micro.Actions.Combat.Decisioning.Kiting.{KiteEngine, KiteProfiles}
+import Micro.Actions.Combat.Decisioning.Kiting.{KiteProfiles}
 import Micro.Agency.Commander
 import Micro.Heuristics.Potential
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
