@@ -94,19 +94,30 @@ object FightSnapshot {
     // log counts blocked episodes, never frames.
     if (unit.cooldownLeft <= 0 && designatedInRange && ! combat.shouldRetreat && combat.marginHold)
       Probe.note("Volley", unit.id, "marginBlocksLoaded")
+    // Retreat never marches (owner order, 10Zeal_v_Lings): a held
+    // army retreat routes the Retreat family, never the March one -
+    // the march owns withdrawing feet only through its own verdict,
+    // never through the mop-up's yield. Without this a held (even
+    // overruled) retreat parks the state in Advancing while the duel
+    // stays locked: pred=Kite every frame, terminal-declined, Attack
+    // acts, hulls standing in the grind. Retreat outranks kite,
+    // kite outranks march - the kernels enforce it structurally once
+    // the march stops claiming retreat frames.
+    val retreatHeldArmy = Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame)
     FightSnapshot(
       canAct = unit.alive,
       dodgeNeeded = combat.techniqueIs(Techniques.Dodge),
       // March owns the feet exactly when the WalkStage mop-up yields
-      // them: the dress and the retreat keep forming/withdrawing
-      // frames, the mop-up roams the rest. One kernel, two readers -
-      // the hint and the stage never disagree about who walks.
+      // them: the dress keeps forming frames and the roam keeps the
+      // rest - but never a held retreat, which the Retreat family
+      // owns outright. One kernel, two readers - the hint and the
+      // stage never disagree about who walks.
       marchOwnsFeet = ! WalkStage.mopUpOwnsUnclaimed(
         dressHeld = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Dress,
-        retreatHeld = Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame),
+        retreatHeld = retreatHeldArmy,
         hasVisibleEnemies = With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior),
         freshExists = HuntBehavior.huntables(unit).exists(t =>
-          HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding))),
+          HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding))) && ! retreatHeldArmy,
       crucialVictimArmed = false,
       retreatOrdered = readRetreat(unit),
       loadedShot = VolleyHold.isAllowedToVolley(
