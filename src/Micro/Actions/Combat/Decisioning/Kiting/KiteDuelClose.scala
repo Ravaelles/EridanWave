@@ -69,6 +69,13 @@ object KiteDuelClose {
   }
 
   private def shouldKiteMelee(f: KiteSituation, zealot: ZealotDuel, zergRules: Boolean, pvpRules: Boolean): Boolean = {
+    // Squad kite order (owner order, 10Zeal_v_Lings): the pack clock
+    // fires every blade at once - a forced step-off owns this frame
+    // outright instead of re-deriving the duel per hull. Fresh-hold,
+    // dress and pack rules below stay for unforced frames; the bus
+    // only ever orders UMS zealot packs against lings.
+    if (f.squadKiteOrdered) return true
+
     if (zergRules && f.maxShields > 0 && f.shieldWound <= zealot.zergShieldWound) return false
 
     val foeIsLing = f.foeSlowLingInMargin || f.foeSpeedLingInMargin

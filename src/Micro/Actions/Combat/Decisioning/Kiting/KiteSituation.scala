@@ -133,7 +133,15 @@ final case class KiteSituation(
   victimFacingAway: Boolean,
   framesSinceDamage: Int,
   zealotPackHpTotal: Int,
-  zealotPackCount: Int)
+  zealotPackCount: Int,
+  /**
+   * Squad kite order (owner order, 10Zeal_v_Lings): the pack clock
+   * fires every blade at once and releases every blade at once, so
+   * the line volleys together and yields together instead of
+   * donating one by one. Read-only here - the SquadKite bus owns
+   * the clock, this only carries it into the verdict.
+   */
+  squadKiteOrdered: Boolean = false)
 
 object KiteSituation {
 
@@ -557,7 +565,8 @@ object KiteSituation {
       victimFacingAway = victim.victimFacingAway,
       framesSinceDamage = health.framesSinceDamage,
       zealotPackHpTotal = pack.zealotPackHpTotal,
-      zealotPackCount = pack.zealotPackCount)
+      zealotPackCount = pack.zealotPackCount,
+      squadKiteOrdered = SquadKite.ordered(unit))
   }
 }
 

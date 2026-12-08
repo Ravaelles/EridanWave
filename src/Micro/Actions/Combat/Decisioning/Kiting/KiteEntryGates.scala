@@ -25,7 +25,10 @@ object KiteEntryGates {
         (f.shieldPoints >= 20 && ! f.meleeVeryClose25))) return Some(StandDown)
 
     // Steady ground: fresh shields or above the pack average never move backward.
-    if ( ! pressExempt && SteadyGround.standsFirm(
+    // A squad-ordered step-off owns its own frames: simultaneity outranks
+    // the steady hold, like the press exemption beside it - the pack
+    // clock already proved the press, so the hold never vetoes it.
+    if ( ! pressExempt && ! f.squadKiteOrdered && SteadyGround.standsFirm(
       dragoon,
       f.isDragoon,
       f.shieldWound,
@@ -33,7 +36,10 @@ object KiteEntryGates {
       f.dragoonMatesHpTotal,
       f.dragoonMatesCount)) return Some(StandDown)
 
-    if ( ! f.hasVictim) return Some(StandDown)
+    // Victimless frames stand down as before - unless the pack clock
+    // ordered the step-off: the trigger read live lings in the margin,
+    // so a missing designation never strands a pressed pack.
+    if ( ! f.hasVictim && ! f.squadKiteOrdered) return Some(StandDown)
 
     None
   }

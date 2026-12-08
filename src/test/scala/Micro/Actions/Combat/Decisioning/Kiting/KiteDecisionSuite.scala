@@ -2607,4 +2607,30 @@ class KiteDecisionSuite extends AnyFunSuite {
       zealotPackCount = 0)
     assert(KiteDecision.decide(pvp, zealot, opening) == HoldShot)
   }
+
+  test("a squad-ordered blade yields even fresh and loaded (10Zeal_v_Lings)") {
+    // Owner order: the pack clock fires every blade at once - a forced
+    // step-off owns the frame outright instead of re-deriving the duel
+    // per hull. Fresh shields, loaded gun, live contact: still kites,
+    // because simultaneity is the doctrine and the unanimous release
+    // re-arms every gun as one. Without the order the same frame
+    // stands down (no cooldown, whole shields).
+    val contact = base.copy(
+      isDragoon = false,
+      isMelee = true,
+      meleeNearMargin = true,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      nearestEnemyTiles = 1.0,
+      nearestMeleeTiles = 1.0,
+      hasDesignatedChaser = false,
+      cooldownLeft = 0,
+      shieldWound = 0,
+      shieldPoints = 80,
+      totalHealth = 160,
+      foeSlowLingInMargin = true,
+      attackingMelee = true)
+    assert(KiteDecision.decide(dragoon, zealot, contact) == StandDown)
+    assert(KiteDecision.decide(dragoon, zealot, contact.copy(squadKiteOrdered = true)) == Kite(packMeleeNearby = true))
+  }
 }

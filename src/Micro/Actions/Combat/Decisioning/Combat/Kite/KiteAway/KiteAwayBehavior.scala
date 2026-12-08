@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway
 import Debugging.Probe
 import Lifecycle.With
 import Mathematics.{Maff, WoundMargin}
-import Micro.Actions.Combat.Decisioning.Kiting.{ClusterSafety, DuelScope, HoldGround, HoldShot, HoldVolley, Kite, KiteDecision, KitePress, KiteProfile, KiteProfiles, KiteRetreat, KiteSituation, KiteWounds, KiteYield, StandDown}
+import Micro.Actions.Combat.Decisioning.Kiting.{ClusterSafety, DuelScope, HoldGround, HoldShot, HoldVolley, Kite, KiteDecision, KitePress, KiteProfile, KiteProfiles, KiteRetreat, KiteSituation, KiteWounds, KiteYield, SquadKite, StandDown}
 import Micro.Agency.Commander
 import Micro.Coordination.Pushing.TrafficPriorities
 import ProxyBwapi.Races.Protoss
@@ -77,19 +77,24 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
     // ground for free - kiting on a nearly ready gun donates the shot
     // while the chaser swings. The early blade kite below owns its own
     // frames: a cooling, wounded PvZ blade yields even inside twelve.
+    // The squad clock below owns its own frames too: a pack-ordered
+    // step-off yields even fresh and loaded - simultaneity is the
+    // doctrine, and the unanimous release re-arms every gun as one.
     val earlyBladeKite = KitePress.kitesEarlyBlade(
       With.umsMode,
       unit.matchups.threatsInPixels(zealot.enemyMarginTiles * 32.0).filter(_.likelyStillThere)
         .exists(t => Utilities.UnitFilters.IsSlowling(t) || Utilities.UnitFilters.IsSpeedling(t)),
       unit.cooldownLeft,
       unit.shieldWound)
-    if (Protoss.Zealot(unit) && unit.cooldownLeft <= KitePress.zealotLoadedCooldownFrames && ! earlyBladeKite) return false
+    val squadKite = SquadKite.ordered(unit)
+    if (Protoss.Zealot(unit) && unit.cooldownLeft <= KitePress.zealotLoadedCooldownFrames && ! earlyBladeKite && ! squadKite) return false
     // Healthy blades never kite like ranged (owner order, 4+3 grind):
     // a blade with hit points to trade stands and brawls; only
     // bleeding blades yield. A swing nearly over also holds - kiting
     // away from a loaded swing donates it for nothing. Same early
-    // exemption as above: the wound outranks the hold.
-    if (unit.unitClass.melee && ! earlyBladeKite && zealot.holdsMeleeGround( unit.totalHealth, unit.cooldownLeft)) return false
+    // exemption as above: the wound outranks the hold. A squad-ordered
+    // step-off outranks it too, like the early one.
+    if (unit.unitClass.melee && ! earlyBladeKite && ! squadKite && zealot.holdsMeleeGround( unit.totalHealth, unit.cooldownLeft)) return false
     // Blades need no formation to yield (KiteRetreat.requiresFormation):
     // melee never holds dress slots, so the gate would only strand blades
     // on formation-less maps. Ranged hulls keep it - their kite is a
