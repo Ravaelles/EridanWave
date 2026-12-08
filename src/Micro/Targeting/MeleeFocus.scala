@@ -1,6 +1,5 @@
 package Micro.Targeting
 
-import Lifecycle.With
 import Mathematics.Maff
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
@@ -23,12 +22,6 @@ object MeleeFocus {
   def swingsToKill(healthTotal: Double, packDamage: Double): Int =
     if (packDamage <= 0) Int.MaxValue else Math.max(1, Math.ceil(healthTotal / packDamage).toInt)
 
-  /** Sticky finisher (pure hp for the suite): a hittable victim this
-   * close to death keeps its blade - re-pointing a one-swing kill at
-   * a fresh target donates a volley that was already earned. */
-  def keepsFinisher(targetHp: Int, damageOnNextHit: Double): Boolean =
-    targetHp > 0 && targetHp <= damageOnNextHit
-
   /**
    * The pack's shared chew for this blade, if the pack is on: weakest
    * enemy the pack can hit now that a pack mate can also reach.
@@ -42,18 +35,6 @@ object MeleeFocus {
   def sharedTarget(attacker: FriendlyUnitInfo): Option[UnitInfo] = {
     val squad = attacker.squad.getOrElse(return None)
     if ( ! attacker.unitClass.canAttack || ! attacker.unitClass.melee) return None
-    // Sticky finisher (owner order, 10Zeal_v_Lings): a blade already
-    // aimed at a live, visible, hittable one-swing kill keeps it -
-    // re-pointing an earned volley at a fresh target donates the kill
-    // someone else must re-earn (four abandoned finishers per grind).
-    // Focused picks above already spoke; the pack chew below keeps
-    // everything else. UMS only; ladder keeps today's chew.
-    if (With.umsMode) {
-      val finisher = attacker.agent.toAttack.filter(t =>
-        t.alive && t.visible && attacker.canAttack(t) && attacker.inRangeToAttack(t) &&
-          keepsFinisher(t.totalHealth, attacker.damageOnNextHitAgainst(t)))
-      if (finisher.isDefined) return finisher
-    }
 
     val pack = squad.attackers.view.filter(u =>
       u.alive && u.unitClass.melee && u.unitClass.canAttack && u.friendly.exists(_ != attacker)).toSeq
