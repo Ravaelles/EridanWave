@@ -51,12 +51,25 @@ private[Decisioning] object AdvanceGateStage extends BehaviorStage("AdvanceGate"
     // a hull with no living warrior mates holds its own pixel as
     // "home" and statues there instead of fighting - the duel, the
     // chase and the march below own those frames instead.
+    // Untouchable press (owner order, 4Drag_v_Lings stuck-visible
+    // endgame): recalling off a visible victim with no land path
+    // changes nothing - the hull yo-yoed home for thousands of frames
+    // while the pack never followed and the clock rotted. Hold
+    // instead; the roam below may still round the wall.
+    // Recall horizon (owner order, 4Drag_v_Lings split endgame): past
+    // twelve tiles the duel never walks home - the march owns far
+    // regroups, never the duel (TargetRecall band). A splintered pack
+    // chased its own centroid into a wall for thousands of frames
+    // while the mop-up never ran. UMS only; ladder keeps today's
+    // recall.
     val hasMates = unit.squad.exists(_.units.exists(o => o.id != unit.id && o.alive && o.unitClass.isWarrior))
+    val home = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
     if (Protoss.HighTemplar(unit) || Protoss.Observer(unit) || ! hasMates || ! Tactic.Squads.MarchOrders.outlierStandsDown(unit) ||
-      EngageAdvance.outlierRallyStandsDown(MotionVerdict.held(unit.id, With.frame))) return false
+      EngageAdvance.outlierRallyStandsDown(MotionVerdict.held(unit.id, With.frame)) ||
+      (With.umsMode && unit.agent.toAttack.exists(t => t.visible && ! unit.hasLandPathTo(t))) ||
+      (With.umsMode && unit.pixelDistanceCenter(home) * Mathematics.Maff.inv32 > Micro.Targeting.TargetRecall.recallTiles)) return false
 
     unit.agent.act("RallyingToPack")
-    val home = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
     // Arrived holds break on live contact (owner order): walk
     // through home instead of stopping three tiles out under fire.
     if (unit.pixelDistanceCenter(home) > 3 * 32 || ! EngageAdvance.shouldHoldOnArrival(liveContact, movedRecently, outgunsBadly, armedNear)) {
