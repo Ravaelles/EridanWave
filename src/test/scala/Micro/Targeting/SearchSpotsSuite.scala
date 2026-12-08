@@ -64,4 +64,10 @@ class SearchSpotsSuite extends AnyFunSuite {
     assert(SearchSpots.scoutTileReachable(isFlying = false, pathExists = true))
     assert( ! SearchSpots.scoutTileReachable(isFlying = false, pathExists = false))
   }
+
+  test("checked tiles stay out of rank and roam until the window lapses") {
+    assert(SearchSpots.tabu(Seq((1, 1), (2, 2)), Set((1, 1))) == Seq((2, 2)))
+    assert(SearchSpots.tabu(Seq((1, 1), (2, 2)), Set.empty) == Seq((1, 1), (2, 2)))
+    assert(SearchSpots.tabu(Seq((1, 1)), Set((1, 1))).isEmpty)
+  }
 }

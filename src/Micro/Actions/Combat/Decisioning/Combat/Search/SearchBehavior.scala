@@ -42,7 +42,7 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     * re-picking every frame. */
   private val searchSpots = mutable.HashMap[Int, (Pixel, Int)]()
 
-  override def reset(): Unit = searchSpots.clear()
+  override def reset(): Unit = { searchSpots.clear(); tabuTiles.clear() }
 
   /** Roam sampling stride, in tiles: fixed coarse grid, deterministic.
     * Sight diameter covers the gaps, so the sweep cannot miss a hull
@@ -62,6 +62,23 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
   /** Latched search arrival, in tiles: this close to the spot counts
     * as checked - the next frame picks a fresh trail instead. */
   val searchArriveTiles: Double = 2.0
+
+  /** Checked-spot tabu, in frames (owner order 2026-12-09, 5Drag
+    * stall): a walked-down spot that held the pack 3600 frames latches
+    * the same stalest tile forever - arrival expires the hold, the
+    * re-pick returns the identical spot, nothing ever progresses.
+    * An arrived spot stays out of every pick for two hold windows, so
+    * arrival means coverage and the sweep must move on. */
+  val tabuFrames: Int = 960
+
+  /** Checked tiles by unit (reset per game): arrived spots with their
+    * expiry frames - rank, memory walk-down and roam all read it. */
+  private val tabuTiles = mutable.HashMap[Int, ((Int, Int), Int)]()
+
+  /** Tabu read (pure flags for the suite): an unexpired arrival
+    * blocks the tile, an expired one (or none) never does. */
+  def tabuBlocks(expiryFrame: Int, nowFrame: Int): Boolean =
+    nowFrame < expiryFrame
 
   /**
    * Search release (pure flags for the suite): a latched spot releases
@@ -182,10 +199,19 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     // reset per game. Only visible enemies release: sensed-but-unseen
     // foes are declined by the duel, so the walk-down holds them.
     searchSpots.get(unit.id).foreach { case (pixel, frame) =>
+      val arrived = unit.pixelDistanceCenter(pixel) <= searchArriveTiles * 32.0
       if (releaseSearch(
         hasVisibleEnemies = With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior),
-        arrived = unit.pixelDistanceCenter(pixel) <= searchArriveTiles * 32.0,
-        heldFrames = With.frame - frame)) searchSpots.remove(unit.id)
+        arrived = arrived,
+        heldFrames = With.frame - frame)) {
+        searchSpots.remove(unit.id)
+        // Checked means checked (owner order 2026-12-09, 5Drag stall):
+        // an arrived spot stays out of every pick for two hold windows
+        // instead of re-latching the same stalest tile until the clock
+        // runs out. Hold-expiry without arrival bans nothing - unvisited
+        // ground stays eligible.
+        if (arrived) tabuTiles(unit.id) = ((pixel.tile.x, pixel.tile.y), With.frame + tabuFrames)
+      }
     }
     val held = searchSpots.contains(unit.id)
     if ( ! gate && ! held) return false
@@ -215,6 +241,11 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     val ids = mates.map(_.id).toSeq
     if (ids.isEmpty) return None
 
+    // Checked tiles stay out (owner order 2026-12-09): arrived spots
+    // are coverage, not candidates - the sweep must move on.
+    val blocked: Set[(Int, Int)] = tabuTiles.get(unit.id)
+      .filter { case (_, expiry) => tabuBlocks(expiry, With.frame) }.map(_._1).toSet
+
     // Nearest-enemy walk-down (owner order, UMS endgame): with any
     // live enemy known anywhere, walk the nearest one down instead of
     // splitting the pack across memory halves or roaming stale ground -
@@ -229,6 +260,10 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     // land path must not draw an attack-move that clamps across a wall
     // corner and hangs the order - rank and roam check the path, the
     // walk-down takes the same gate instead of marching blind.
+    // Checked memories stay out: an arrived-then-rearmed ghost re-walks
+    // through rank instead of pinning the pack on its pixel (Drag
+    // stall: one memory drew 3400 frames). Visible foes never block -
+    // live contact always draws the walk-down.
     val visibleFoes = With.units.enemy.view.filter(e =>
       e.alive && e.visible && unit.canAttack(e) && ! e.unitClass.isWorker &&
         ! (e.unitClass.isCombatBuilding && e.unitClass.attacksGround))
@@ -240,14 +275,15 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
           ! (e.unitClass.isCombatBuilding && e.unitClass.attacksGround) &&
           walkdownable(e.likelyStillThere)))(unit.pixelDistanceEdge(_))
         .filter(foe => walkdownReachable(unit.flying, With.paths.groundPathExists(unit.tile, foe.tile)))
-        .filter(foe => unit.hasLivePathTo(foe.pixel)))
+        .filter(foe => unit.hasLivePathTo(foe.pixel))
+        .filter(foe => ! blocked.contains((foe.pixel.tile.x, foe.pixel.tile.y))))
       .foreach(foe => return Some((foe.pixel, "foe")))
 
     val spots = enemySpots()
     val ranked = SearchSpots.rank(spots, seenByUs(spots), With.frame)
-    val assigned = SearchSpots.assign(ids, reachable(unit, ranked))
+    val assigned = SearchSpots.assign(ids, SearchSpots.tabu(reachable(unit, ranked), blocked))
     assigned.get(unit.id).map { case (tx, ty) => (Tile(tx, ty).center, "foe") }
-      .orElse(roamSpot(unit, ids))
+      .orElse(roamSpot(unit, ids, blocked))
   }
 
   /** Last-known enemy pixels, alive or dead, with their frames. */
@@ -274,8 +310,9 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
    * 2026-12-09, UMS roam stall): the static zone math passes
    * cliff-separated tiles, and marching at one hangs the order until
    * the clock runs out. A hull whose half is unreachable converges on
-   * its mate's half instead of the wall. */
-  private def roamSpot(unit: FriendlyUnitInfo, ids: Seq[Int]): Option[(Pixel, String)] = {
+   * its mate's half instead of the wall. Checked tiles stay out for
+   * the tabu window, so arrival means coverage. */
+  private def roamSpot(unit: FriendlyUnitInfo, ids: Seq[Int], blocked: Set[(Int, Int)]): Option[(Pixel, String)] = {
     var samples = Vector.newBuilder[(Int, Int, Int)]
     var tx = 0
     while (tx < With.mapTileWidth) {
@@ -288,7 +325,7 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
       }
       tx += roamStrideTiles
     }
-    val ranked = SearchSpots.roam(samples.result())
+    val ranked = SearchSpots.tabu(SearchSpots.roam(samples.result()), blocked)
     val candidates = SearchSpots.preference(SearchSpots.assign(ids, ranked).get(unit.id), ranked)
     candidates.collectFirst { case (x, y) if unit.hasLivePathTo(Tile(x, y).center) => (Tile(x, y).center, "roam") }
   }

@@ -146,4 +146,13 @@ class SearchBehaviorSuite extends AnyFunSuite {
     assert(search())
   }
 
+  test("an arrived spot stays out for two hold windows, then re-arms") {
+    // Owner order (5Drag stall): arrival is coverage - the re-pick
+    // must not return the identical spot until the tabu lapses.
+    assert(SearchBehavior.tabuFrames == 960)
+    assert(SearchBehavior.tabuBlocks(expiryFrame = 2000, nowFrame = 1999))
+    assert( ! SearchBehavior.tabuBlocks(expiryFrame = 2000, nowFrame = 2000))
+    assert( ! SearchBehavior.tabuBlocks(expiryFrame = 2000, nowFrame = 2960))
+  }
+
 }

@@ -99,4 +99,13 @@ object SearchSpots {
    */
   def scoutTileReachable(isFlying: Boolean, pathExists: Boolean): Boolean =
     isFlying || pathExists
+
+  /**
+   * Checked-spot tabu (pure tiles for the suite): tiles the pack
+   * already walked down and found empty stay out of the rank and the
+   * roam until the window lapses - arrival must mean progress, never
+   * a re-latch of the same stalest spot until the clock runs out.
+   */
+  def tabu(spots: Seq[(Int, Int)], blocked: Set[(Int, Int)]): Seq[(Int, Int)] =
+    if (blocked.isEmpty) spots else spots.filterNot(blocked.contains)
 }
