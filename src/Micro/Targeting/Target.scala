@@ -108,6 +108,20 @@ object Target extends BehaviorContract {
       output = focusedTarget(attacker, allFilters)
       if (output.isDefined) { mark("focused"); return output }
 
+      // Sticky incumbent (owner order, 10Zeal_v_Lings): a melee hull
+      // that already holds a live, visible, hittable target in range
+      // keeps it instead of re-picking the pack chew or the ladder
+      // every few frames - re-aiming in a surround trades volleys for
+      // turns while nothing dies. Focused picks above still overrule;
+      // the pack and the ladder below keep unclaimed frames. UMS
+      // only; ladder keeps today's chew.
+      if (With.umsMode && attacker.unitClass.melee) {
+        val sticky = attacker.agent.toAttack.filter(t =>
+          keepsIncumbent(t.alive, t.visible, attacker.canAttack(t), attacker.inRangeToAttack(t)) &&
+            legalByFilters(attacker, t, allFilters))
+        if (sticky.isDefined) { mark("sticky"); return sticky }
+      }
+
       output = meleeSharedTarget(attacker, allFilters)
       if (output.isDefined) { mark("melee"); return output }
 
@@ -404,6 +418,18 @@ object Target extends BehaviorContract {
    */
   def shouldDropMemory(targetVisible: Boolean, otherHittableInRange: Boolean): Boolean =
     ! targetVisible && otherHittableInRange
+
+  /**
+   * Sticky incumbent (pure flags for the suite, owner order,
+   * 10Zeal_v_Lings): a melee hull that already holds a live, visible,
+   * hittable target in range keeps it instead of re-picking every few
+   * frames - re-aiming in a surround trades volleys for turns (142
+   * target changes per grind, a third of theoretical DPS lost). Only
+   * the pick itself is sticky; dead, fogged or out-of-range targets
+   * release exactly like before.
+   */
+  def keepsIncumbent(targetAlive: Boolean, targetVisible: Boolean, canHit: Boolean, inRange: Boolean): Boolean =
+    targetAlive && targetVisible && canHit && inRange
 
   /**
    * Duel-worthy target (pure booleans for the suite): a warrior holds

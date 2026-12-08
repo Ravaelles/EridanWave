@@ -17,6 +17,18 @@ class TargetMemorySuite extends AnyFunSuite {
     assert(Target.shouldDropMemory(targetVisible = false, otherHittableInRange = true))
   }
 
+  test("an in-range hittable incumbent sticks through the grind (10Zeal_v_Lings)") {
+    // Owner order: re-picking the pack chew or the ladder every few
+    // frames trades volleys for turns (142 target changes per grind).
+    // Dead, fogged, unhittable or out-of-range targets release exactly
+    // like before; only the live in-range hold changes hands.
+    assert(Target.keepsIncumbent(targetAlive = true, targetVisible = true, canHit = true, inRange = true))
+    assert( ! Target.keepsIncumbent(targetAlive = false, targetVisible = true, canHit = true, inRange = true))
+    assert( ! Target.keepsIncumbent(targetAlive = true, targetVisible = false, canHit = true, inRange = true))
+    assert( ! Target.keepsIncumbent(targetAlive = true, targetVisible = true, canHit = false, inRange = true))
+    assert( ! Target.keepsIncumbent(targetAlive = true, targetVisible = true, canHit = true, inRange = false))
+  }
+
   test("a warrior holds only what it could hit, casters keep aiming") {
     assert(Target.holdsDuelTarget(isWarrior = true, canHitEvenDetected = true))
     assert( ! Target.holdsDuelTarget(isWarrior = true, canHitEvenDetected = false))
