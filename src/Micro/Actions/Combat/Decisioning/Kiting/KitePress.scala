@@ -12,20 +12,25 @@ object KitePress {
    * instead of yielding ground for free while the chaser swings. */
   val zealotLoadedCooldownFrames: Int = 12
 
-  /** Always-kite bar, in frames (owner order, 10Zeal_v_Lings
-   * EXPERIMENT-A): a PvZ zealot this far from firing steps off whenever
-   * lings press it - no wound gate. The grind math only works when
-   * blades re-engage loaded. */
-  val bladeZergKiteCooldownFrames: Int = 9
+  /** Early blade kite, in frames (owner order, 10Zeal_v_Lings): a PvZ
+   * zealot this far from firing with lings on it steps off instead of
+   * trading the rest of its shields standing. */
+  val bladeEarlyKiteCooldownFrames: Int = 10
+
+  /** Early blade kite, in shield wound (owner order, 10Zeal_v_Lings):
+   * whole shields hold the grind, scratched ones yield it. */
+  val bladeEarlyKiteWound: Int = 20
 
   /**
-   * Always-kite blade (pure flags for the suite, owner order,
-   * 10Zeal_v_Lings EXPERIMENT-A): a cooling blade with lings in the
-   * margin always yields - wound never gates it. UMS PvZ only; ladder
-   * and mirrors keep today's holds.
+   * Early blade kite (pure flags for the suite, owner order,
+   * 10Zeal_v_Lings): a cooling blade with lings in the margin and
+   * twenty-plus shield wound yields early - #239 stood f150-174
+   * through sixty shield damage and died f219; the grind math only
+   * works when blades re-engage loaded. UMS PvZ only; ladder and
+   * mirrors keep today's holds (cd<=12, hp>60).
    */
-  def kitesZergBlade(umsMode: Boolean, foeLing: Boolean, cooldownLeft: Int): Boolean =
-    umsMode && foeLing && cooldownLeft >= bladeZergKiteCooldownFrames
+  def kitesEarlyBlade(umsMode: Boolean, foeLing: Boolean, cooldownLeft: Int, shieldWound: Int): Boolean =
+    umsMode && foeLing && cooldownLeft >= bladeEarlyKiteCooldownFrames && shieldWound >= bladeEarlyKiteWound
 
   def shouldKite(profile: DragoonDuel, shieldWound: Int, meleeNearby: Boolean): Boolean =
     shieldWound > profile.freshShieldWound && meleeNearby
