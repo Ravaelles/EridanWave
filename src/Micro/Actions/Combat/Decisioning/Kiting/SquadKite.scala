@@ -100,6 +100,10 @@ object SquadKite extends PerGame with Micro.Actions.BehaviorContract {
    * same cooldown-plus-wound-plus-margin vote the individual kite
    * casts, read for every pack blade - the quorum above counts these,
    * never its own bar. */
+  /** Per-mate early-kite vote (thin seam over the shipped bar): the
+   * same cooldown-plus-wound-plus-margin vote the individual kite
+   * casts, read for every pack blade - the quorum above counts these,
+   * never its own bar. */
   private def mateVotes(mates: Seq[FriendlyUnitInfo]): Int =
     mates.count(mate =>
       Protoss.Zealot(mate) && KitePress.kitesEarlyBlade(
@@ -108,6 +112,18 @@ object SquadKite extends PerGame with Micro.Actions.BehaviorContract {
           .exists(t => IsSlowling(t) || IsSpeedling(t)),
         mate.cooldownLeft,
         mate.shieldWound))
+
+  /**
+   * Speed press veto (thin seam over the live margin): any speedling
+   * pressing any blade vetoes the synchronized step-off - a line
+   * cannot outrun what chases it down (8Zeal_v_LingUp wiped 8->1
+   * across sync cycles into upgraded lings). Individual blades keep
+   * today's gates; only the pack clock stands down.
+   */
+  private[Kiting] def speedPressed(mates: Seq[FriendlyUnitInfo]): Boolean =
+    mates.exists(mate =>
+      mate.matchups.threatsInPixels(KiteProfiles.forUnit(mate).enemyMarginTiles * 32.0).filter(_.likelyStillThere)
+        .exists(t => IsSpeedling(t)))
 
   /**
    * Pack clock tick (one computation per squad per frame, read by
@@ -131,7 +147,7 @@ object SquadKite extends PerGame with Micro.Actions.BehaviorContract {
     val since = clocks.get(squad).map(_.since).getOrElse(With.frame)
     val kiting =
       if ( ! scoped) false
-      else if ( ! previous) quorumMet(mateVotes(mates))
+      else if ( ! previous) quorumMet(mateVotes(mates)) && ! speedPressed(mates)
       else {
         val allLoaded = mates.forall(_.cooldownLeft <= 0)
         val groundClean = ! foes.exists(foe => mates.exists(mate =>
