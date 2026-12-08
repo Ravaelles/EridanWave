@@ -65,6 +65,28 @@ class AttackModeVoteSuite extends AnyFunSuite {
     assert(base.decide.mode == AttackModes.ClearMap)
   }
 
+  test("live contact outranks UMS speculation the way memory does") {
+    // Owner order 2026-12-09 (5Drag parade): PushMain/CrushArmy/expo
+    // hold/Backstab all march at guesses a parading foe never visits.
+    val push = base; push.umsVisibleChase = true; push.killPotential = true
+    assert(push.decide == AttackModeVote.ChaseVisible)
+    val crush = base; crush.umsVisibleChase = true; crush.safePushing = true; crush.enemyProximityHigh = true
+    assert(crush.decide == AttackModeVote.ChaseVisible)
+    val hold = base; hold.umsVisibleChase = true; hold.safePushing = true
+    assert(hold.decide == AttackModeVote.ChaseVisible)
+    val expo = base; expo.umsVisibleChase = true; expo.safePushing = true; expo.unguardedExpos = true
+    assert(expo.decide == AttackModeVote.ChaseVisible)
+    val back = base; back.umsVisibleChase = true; back.faster = true; back.enemyProximityHigh = true
+    assert(back.decide == AttackModeVote.ChaseVisible)
+    // Real fights still lead: contain, punish, yolo, raze, memory.
+    val contain = base; contain.umsVisibleChase = true; contain.containNow = true
+    assert(contain.decide == AttackModeVote.Contain)
+    val memory = base; memory.umsVisibleChase = true; memory.umsHunt = true
+    assert(memory.decide == AttackModeVote.HuntMemory)
+    val raze = base; raze.umsVisibleChase = true; raze.basesOccupied = true
+    assert(raze.decide == AttackModeVote.RazeBase)
+  }
+
   test("the hunt flag stays lazy: earlier leaves never tick the latch") {
     var reads = 0
     def hunt(): Boolean = { reads += 1; true }
