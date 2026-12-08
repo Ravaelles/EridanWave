@@ -150,7 +150,13 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     // rather than posing or roaming through contact. This retires the
     // loaded hold below outright: a hittable gun is always inside ten
     // tiles, so the duel's own Volley owns every volley now.
-    if ( ! noEnemyNear(unit.matchups.enemies.view.filter(_.alive).map(e => unit.pixelDistanceEdge(e)).toSeq)) return false
+    // Ghost veto (owner order, 4Drag_v_Lings endgame): an unseen
+    // memory inside ten tiles is no press - it vetoed the walk-down
+    // while nothing hunted it (stale past the 72f hunt hold), so the
+    // endgame rotted on won games. A live press inside ten is always
+    // visible; ghosts never veto on UMS. Ladder keeps today's reads.
+    val vetoEnemies = unit.matchups.enemies.view.filter(_.alive).filter(e => ! With.umsMode || e.visible)
+    if ( ! noEnemyNear(vetoEnemies.map(e => unit.pixelDistanceEdge(e)).toSeq)) return false
 
     val gate = shouldSearch(
       With.umsMode,

@@ -53,10 +53,16 @@ object MarchUnit {
       // The duel the legs would hold, read here so the gate and the legs
       // agree by construction: a hittable target even with detection on,
       // or incoming fire. Ghosts never qualify (recall horizon drops
-      // them before they arm), unhittable watchers neither.
+      // them before they arm), unhittable watchers neither. Ghost
+      // contact (owner order, 4Drag_v_Lings endgame): engagedUpon fires
+      // on unseen memories too - a hull stepping on a stale ghost
+      // flipped the Motion want to Duel for two frames every ~28f, and
+      // the latch wedged on the blips until timeout. A live press is
+      // always visible, so unseen memories never duel on UMS; ladder
+      // keeps today's reads.
       hasDuel             = unit.agent.toAttack.exists(t =>
         Micro.Targeting.Target.holdsDuelTarget(unit.unitClass.isWarrior, unit.canAttack(t, assumeDetection = true))) ||
-        unit.matchups.engagedUpon,
+        (unit.matchups.engagedUpon && (! With.umsMode || unit.matchups.threatDeepest.exists(_.visible))),
       nearestWarriorTiles = Maff.minBy(squad.units.view.filter(u => u != unit && u.unitClass.isWarrior))(_.pixelDistanceCenter(unit.pixel))
         .map(a => unit.pixelDistanceCenter(a.pixel) * Maff.inv32),
       distHomeTiles       = facts.home.map(h => unit.pixel.groundPixels(h) * Maff.inv32),
@@ -81,6 +87,9 @@ object MarchUnit {
       behindAlphaTiles = CatchUpMarch.behindAlphaTiles(unit, facts.catchUpAnchor, facts.alphaAnchorTiles),
       // Teeth, not paperwork: a hittable target in reach or incoming fire
       // owns the frame even behind the alpha - a far assigned target with
-      // clear skies is a march, never a duel.
-      hasContact = unit.matchups.targetsInRange.nonEmpty || unit.matchups.engagedUpon)
+      // clear skies is a march, never a duel. Unseen memories are no
+      // teeth on UMS (owner order, 4Drag_v_Lings endgame): a stale
+      // ghost blocked the catch-up the same way it wedged the duel.
+      hasContact = unit.matchups.targetsInRange.nonEmpty ||
+        (unit.matchups.engagedUpon && (! With.umsMode || unit.matchups.threatDeepest.exists(_.visible))))
 }

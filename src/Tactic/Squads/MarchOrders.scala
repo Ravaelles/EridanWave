@@ -254,9 +254,17 @@ object MarchOrders extends BehaviorContract {
         SquadState.outlierYields(
           MarchDress.outlierHold(unit.id, outlierAhead(squad, unit)),
           unit.matchups.targetsInRange.exists(t => ! t.unitClass.isStaticDefense) ||
-            unit.matchups.threatsInRange.exists(t => ! t.unitClass.isStaticDefense) ||
+            // Ghost contact (owner order, 4Drag_v_Lings endgame): threats
+            // and chase reads fire on unseen memories too - a hull
+            // stepping on a stale ghost recalled home every ~28f while
+            // the real ling sat twelve tiles out, and the Motion latch
+            // wedged on the two-frame Duel blips until timeout. A live
+            // press this close is always visible, so unseen memories are
+            // never contact on UMS; ladder keeps today's reads.
+            unit.matchups.threatsInRange.exists(t => ! t.unitClass.isStaticDefense && (! With.umsMode || t.visible)) ||
             (chaseContact(unit, KiteProfiles.forUnit(unit)) &&
-              ! unit.agent.toAttack.exists(_.unitClass.isStaticDefense)),
+              ! unit.agent.toAttack.exists(_.unitClass.isStaticDefense) &&
+              (! With.umsMode || unit.agent.toAttack.exists(_.visible))),
           SquadState.medianContact(squad, With.frame)))
 
   /** Arrival band, in tiles: inside this of the pack centroid the hull
