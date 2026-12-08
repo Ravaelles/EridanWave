@@ -49,7 +49,19 @@ object Place extends PerGame {
     case None => false
   }
 
-  override def reset(): Unit = { steadyHeadings.clear(); heldSpots.clear(); boxedFrame.clear() }
+  override def reset(): Unit = { steadyHeadings.clear(); heldSpots.clear(); boxedFrame.clear(); kiteGoals.clear() }
+
+  /**
+   * Kite-goal latch (owner order, 2Drag_v_3Zeal): the hull commits to
+   * its escape destination instead of re-picking every frame - a goal
+   * holds while the hull still walks it (over two tiles away), and at
+   * most seven frames inside the deadband. Re-picks come only from a
+   * fresh press, never from jitter. Per-unit state, reset per game.
+   */
+  private val kiteGoals = new scala.collection.mutable.HashMap[Int, (Pixel, Int)]()
+
+  def holdsKiteGoal(unitId: Int, goal: Pixel, frame: Int): Boolean =
+    kiteGoals.get(unitId).exists { case (g, f) => g == goal && frame - f < KiteEscape.kiteGoalFrames }
 
   /**
    * Committed stride (owner order): run twelve tiles straight or
@@ -100,7 +112,21 @@ object Place extends PerGame {
           sweep
         })
       if (picked.isDefined) Debugging.Probe.note("KiteGate", unit.id, s"placed stride=${(unit.pixelDistanceCenter(picked.get) / 32.0).toInt}")
-      val stepped = picked
+      // Kite-goal latch (owner order, 2Drag_v_3Zeal): a fresh pick over
+      // two tiles out re-arms the latch; inside the deadband the held
+      // goal rides at most seven frames, then the hull re-picks instead
+      // of milling while the presser closes. A pick nearer-far through
+      // jitter never re-arms it - the walk holds its target.
+      picked.foreach(p =>
+        if (unit.pixelDistanceCenter(p) * Maff.inv32 > KiteEscape.kiteGoalTiles)
+          kiteGoals(unit.id) = (p, With.frame))
+      val stepped = picked.filter(p =>
+        unit.pixelDistanceCenter(p) * Maff.inv32 > KiteEscape.kiteGoalTiles ||
+        holdsKiteGoal(unit.id, p, With.frame)).orElse(
+        kiteGoals.get(unit.id).filter { case (g, f) =>
+          With.frame - f < KiteEscape.kiteGoalFrames &&
+          reachable(unit, g) && KiteEscape.fleesAway(unit.pixel, g, foePx)
+        }.map(_._1))
       // Boxed (owner order, DragZeal pocket): no stride, no valve and
       // no 1-tile step either - the hull stands where it is. The
       // margin and crowd latches read this next frame and release, so

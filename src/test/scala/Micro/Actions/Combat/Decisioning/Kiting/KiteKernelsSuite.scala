@@ -762,6 +762,20 @@ class KiteKernelsSuite extends AnyFunSuite {
     assert(KiteEscape.sweepFarthest(me, foe, 6 * 32.0, open, westMinerals, Seq.empty, road).forall(p => p.x >= 0))
   }
 
+  test("the kite goal holds seven frames inside two tiles (2Drag_v_3Zeal)") {
+    // Owner order: the hull commits to its escape destination instead
+    // of re-picking every frame - a goal holds while the hull still
+    // walks it (over two tiles out), at most seven frames inside the
+    // deadband. Fresh presses re-arm it; jitter never does.
+    assert(KiteEscape.kiteGoalFrames == 7)
+    assert(KiteEscape.kiteGoalTiles == 2.0)
+    assert(KiteEscape.forwardStrides == Seq(12.0, 6.0, 3.0))
+    assert(KiteEscape.holdsFleeDirection(fromDistPx = 5.0 * 32, stepDistPx = 6.0 * 32, berthPx = 6.0 * 32))
+    assert( ! KiteEscape.holdsFleeDirection(fromDistPx = 5.0 * 32, stepDistPx = 4.0 * 32, berthPx = 6.0 * 32))
+    assert( ! KiteEscape.holdsFleeDirection(fromDistPx = 5.0 * 32, stepDistPx = 4.9 * 32, berthPx = 6.0 * 32))
+    assert(KiteEscape.holdsFleeDirection(fromDistPx = 7.0 * 32, stepDistPx = 4.0 * 32, berthPx = 6.0 * 32))
+  }
+
   test("the escape cruise reads twelve tiles straight ahead") {
     import Mathematics.Points.{Pixel, Tile}
     // Owner order (watched game): run 12 tiles straight - the horizon

@@ -257,6 +257,17 @@ object KiteEscape {
    * the ring below decides alone, exactly as before.
    */
 
+  /** Goal validity, in frames (owner order, 2Drag_v_3Zeal): at most
+   * this long inside the two-tile deadband - then the hull re-picks
+   * instead of milling on a stale point while the presser closes. */
+  val kiteGoalFrames: Int = 7
+
+  /** Re-pick deadband, in tiles (owner order, 2Drag_v_3Zeal): inside
+   * this of the goal the hull holds its pick through jitter - outside
+   * it the gap proves the duel, so a fresh pick never donates a
+   * walk-in. */
+  val kiteGoalTiles: Double = 2.0
+
   /** Sweep band, in tiles (owner order, 1DragWounded): one approach
    * only - every walkable tile inside this of the hull ranks by
    * ground road from the foe. Same band the eligible legs read when
