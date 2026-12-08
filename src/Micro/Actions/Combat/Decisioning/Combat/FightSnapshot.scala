@@ -73,13 +73,24 @@ object FightSnapshot {
     val foeNearContact = unit.matchups.enemies.exists(e =>
       e.alive && e.visible && e.unitClass.isWarrior && unit.canAttack(e, EngageAdvance.contactDuelTiles))
     combat.foeNearContact = foeNearContact
-    val forcedVictim = Maff.minBy(unit.matchups.targets.view.filter(t =>
+    val forcedFresh = Maff.minBy(unit.matchups.targets.view.filter(t =>
       t.alive && t.visible && t.unitClass.isWarrior && unit.canAttack(t)))(
       unit.pixelDistanceEdge(_))
+    // Sticky approach (owner order, 10Zeal_v_Lings): closing the last
+    // tiles deliberately means closing on ONE victim - re-picking the
+    // nearest every frame re-aims the windup while nothing dies (142
+    // target changes per grind). Melee only: dragoon volleys re-pick
+    // freely (a forced hold split their focus fire in A/B). A live,
+    // visible, hittable, in-range current pick sticks; fresh nearest
+    // still fills empty slots and out-of-range chases. UMS only;
+    // ladder keeps today's re-pick.
+    val forcedVictim = (if (With.umsMode && unit.unitClass.melee) unit.agent.toAttack.filter(t =>
+      t.alive && t.visible && t.unitClass.isWarrior && unit.canAttack(t) && unit.inRangeToAttack(t)) else None)
+      .orElse(forcedFresh)
+    combat.forcedVictim = forcedVictim
     val forcedOneTouch = forcedVictim.exists(v =>
       ! KiteVolley.finisherKills(v.totalHealth, unit.damageOnNextHitAgainst(v)) &&
       KiteWounds.kitesOneTouch(scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, sight.nearestMeleeTiles))
-    combat.forcedVictim = forcedVictim
     combat.forcedDuel = EngageAdvance.forcesDuelWindow(
       isWarrior = unit.unitClass.isWarrior,
       retreating = combat.shouldRetreat,
