@@ -200,17 +200,24 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     // foes are declined by the duel, so the walk-down holds them.
     searchSpots.get(unit.id).foreach { case (pixel, frame) =>
       val arrived = unit.pixelDistanceCenter(pixel) <= searchArriveTiles * 32.0
+      // Busted spot (owner order 2026-12-09, Upg stare-down): the
+      // latched destination is under live vision right now with
+      // nothing left within five tiles - the brown-background memory
+      // is wrong, drop it and pick a new target instead of standing
+      // around staring at it. Checked-empty tabus like an arrival.
+      val busted = SearchSpots.spotBusted(
+        pixel.tile.valid && pixel.tile.visible,
+        With.units.enemy.count(e => e.alive && e.totalHealth >= 1 && e.pixelDistanceCenter(pixel) <= SearchSpots.bustTiles * 32.0))
       if (releaseSearch(
         hasVisibleEnemies = With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior),
         arrived = arrived,
-        heldFrames = With.frame - frame)) {
+        heldFrames = With.frame - frame) || busted) {
         searchSpots.remove(unit.id)
-        // Checked means checked (owner order 2026-12-09, 5Drag stall):
-        // an arrived spot stays out of every pick for two hold windows
-        // instead of re-latching the same stalest tile until the clock
-        // runs out. Hold-expiry without arrival bans nothing - unvisited
-        // ground stays eligible.
-        if (arrived) tabuTiles(unit.id) = ((pixel.tile.x, pixel.tile.y), With.frame + tabuFrames)
+        // Checked means checked: an arrived or visibly-empty spot stays
+        // out of every pick for two hold windows instead of re-latching
+        // the same stalest tile until the clock runs out. Hold-expiry
+        // without arrival bans nothing - unvisited ground stays eligible.
+        if (arrived || busted) tabuTiles(unit.id) = ((pixel.tile.x, pixel.tile.y), With.frame + tabuFrames)
       }
     }
     val held = searchSpots.contains(unit.id)

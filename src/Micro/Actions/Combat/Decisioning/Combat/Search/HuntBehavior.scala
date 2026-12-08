@@ -5,6 +5,7 @@ import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Formation.FormationHold
 import Micro.Agency.Commander
 import Micro.Targeting.StickyAnchor
+import Micro.Targeting.SearchSpots
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.Time.Minutes
@@ -95,6 +96,20 @@ object HuntBehavior extends PerGame with Micro.Actions.BehaviorContract {
 
     val foe = latchedTarget(unit)
     if (foe.isEmpty) return false
+
+    // Busted memory (owner order 2026-12-09, Upg stare-down): the
+    // memory's pixel is under live vision right now with nothing left
+    // within five tiles - the brown-background position is wrong, so
+    // release the latch and let the roam below pick a new target
+    // instead of attacking empty ground. Visible foes never bust:
+    // live contact belongs to the duel, never to a ghost check.
+    if ( ! foe.get.visible && SearchSpots.spotBusted(
+      foe.get.pixel.tile.valid && foe.get.pixel.tile.visible,
+      With.units.enemy.count(e => e.alive && e.totalHealth >= 1 && e.pixelDistanceCenter(foe.get.pixel) <= SearchSpots.bustTiles * 32.0))) {
+      unit.agent.huntTarget = None
+
+      return false
+    }
 
     // Reachable prey only (owner order, UMS cliff ghosts): never
     // designate a target with no land path - an attack-move at a

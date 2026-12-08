@@ -70,4 +70,11 @@ class SearchSpotsSuite extends AnyFunSuite {
     assert(SearchSpots.tabu(Seq((1, 1), (2, 2)), Set.empty) == Seq((1, 1), (2, 2)))
     assert(SearchSpots.tabu(Seq((1, 1)), Set((1, 1))).isEmpty)
   }
+
+  test("a visibly empty destination busts, however the memory reads") {
+    assert(SearchSpots.bustTiles == 5.0)
+    assert(SearchSpots.spotBusted(tileVisibleNow = true, enemiesNear = 0))
+    assert( ! SearchSpots.spotBusted(tileVisibleNow = true, enemiesNear = 1))
+    assert( ! SearchSpots.spotBusted(tileVisibleNow = false, enemiesNear = 0))
+  }
 }

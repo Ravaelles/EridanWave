@@ -108,4 +108,18 @@ object SearchSpots {
    */
   def tabu(spots: Seq[(Int, Int)], blocked: Set[(Int, Int)]): Seq[(Int, Int)] =
     if (blocked.isEmpty) spots else spots.filterNot(blocked.contains)
+
+  /** Busted-spot radius, in tiles (owner order 2026-12-09, Upg
+    * stare-down): a destination we already see with no enemy left
+    * within five is checked-empty, however the memory reads. */
+  val bustTiles: Double = 5.0
+
+  /**
+   * Busted spot (pure flags for the suite): the tile is under live
+   * vision right now and nothing with hit points stands within five -
+   * the brown-background memory is wrong, release the latch and pick
+   * a new target instead of standing around staring at it.
+   */
+  def spotBusted(tileVisibleNow: Boolean, enemiesNear: Int): Boolean =
+    tileVisibleNow && enemiesNear == 0
 }
