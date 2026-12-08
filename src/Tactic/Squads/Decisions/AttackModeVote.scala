@@ -69,20 +69,14 @@ object AttackModeVote {
     // the ladder did: the read ticks the hunt latch, so an eagerly
     // evaluated flag would advance hunts on frames another leaf owns.
     else if (umsHunt) HuntMemory
-    // Mop-up chase (UMS, owner order 2026-12-09, 5Drag parade): a live
-    // visible contact outranks the speculation below the same way a
-    // remembered one does above - PushMain/CrushArmy/PushExpo/Contain
-    // all march at guesses (home, muscle, threat origin) that a
-    // parading foe never visits, so a strong pack sat dressing at a
-    // guess 17 tiles out while 2 lings walked away for 2400 frames.
-    // Ladder-neutral: both UMS flags read false off UMS, so the ladder
-    // order below never sees this leaf.
-    else if (umsVisibleChase) ChaseVisible
     else if (killPotential) PushMain
     else if (safePushing && enemyProximityHigh) CrushArmy
     else if (safePushing && unguardedExpos) PushExpoUnguarded
     // Leaving a contain still confirms through setMode, so no flap.
     else if (safePushing) Contain
     else if (faster && enemyProximityHigh) Backstab
+    // Mop-up chase (UMS): a live visible contact outranks the
+    // geography speculation in ClearMap below.
+    else if (umsVisibleChase) ChaseVisible
     else ClearMap
 }
