@@ -28,6 +28,27 @@ class CatchUpMarchSuite extends AnyFunSuite {
     assert( ! CatchUpMarch.catchUp(1, behindTiles = 5.0))
   }
 
+  test("a far straggler latches past eight and releases inside six") {
+    // Owner order (ladder stragglers): the centroid only walks while
+    // the anchor breathes with the fight, so a hull past eight tiles
+    // from the pack joins at full speed whatever the anchor says -
+    // and holds the frame until it is home instead of flapping back
+    // to AdvanceGate every few frames.
+    assert(CatchUpMarch.farCentroidEnterTiles == 8.0)
+    assert(CatchUpMarch.farCentroidReleaseTiles == 6.0)
+    CatchUpMarch.reset()
+    assert(CatchUpMarch.catchUpFar(1, centroidTiles = 8.1))
+    assert(CatchUpMarch.catchUpFar(1, centroidTiles = 7.0))
+    assert( ! CatchUpMarch.catchUpFar(1, centroidTiles = 5.9))
+    assert( ! CatchUpMarch.catchUpFar(1, centroidTiles = 7.0))
+  }
+
+  test("a fresh hull only catches far past the sharp edge") {
+    CatchUpMarch.reset()
+    assert(CatchUpMarch.catchUpFar(7, centroidTiles = 8.1))
+    assert( ! CatchUpMarch.catchUpFar(8, centroidTiles = 8.0))
+  }
+
   test("a fresh unit only catches up past the sharp edge") {
     CatchUpMarch.reset()
     assert(CatchUpMarch.catchUp(7, behindTiles = 6.1))

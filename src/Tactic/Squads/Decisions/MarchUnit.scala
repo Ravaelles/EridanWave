@@ -33,7 +33,13 @@ final case class MarchUnit(
   nearestStaticTiles  : Option[Double],
   nearestVisibleArmedTiles : Double,
   behindAlphaTiles    : Double,
-  hasContact          : Boolean)
+  hasContact          : Boolean,
+  /** Far-pack pull (owner order, ladder stragglers): past eight tiles
+   * from the centroid the hull joins at full speed whatever the
+   * anchor says - computed beside behindAlphaTiles so the gate and
+   * the verdict read one vintage like it. Defaults off so suites pin
+   * the old rows unchanged; the reader always writes it. */
+  catchUpFar          : Boolean = false)
 
 object MarchUnit {
 
@@ -85,6 +91,15 @@ object MarchUnit {
       // means joining from behind. No anchor, no trail - negative
       // infinity never clears the margin.
       behindAlphaTiles = CatchUpMarch.behindAlphaTiles(unit, facts.catchUpAnchor, facts.alphaAnchorTiles),
+      // Far-pack pull (owner order, ladder stragglers): the centroid
+      // only walks while the anchor breathes with the fight, so a hull
+      // past eight tiles from the pack joins at full speed even when
+      // the anchor band would flap it. Ladder only: UMS packs drill
+      // and rally instead of marching, and the tuned micro maps never
+      // see eight tiles of split.
+      catchUpFar = ! With.umsMode && CatchUpMarch.catchUpFar(
+        unit.id,
+        unit.pixelDistanceCenter(if (unit.flying) squad.centroidAir else squad.centroidGround) * Maff.inv32),
       // Teeth, not paperwork: a hittable target in reach or incoming fire
       // owns the frame even behind the alpha - a far assigned target with
       // clear skies is a march, never a duel. Unseen memories are no

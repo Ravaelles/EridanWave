@@ -26,18 +26,23 @@ object MarchGates {
     // alpha centroid by five tiles joins at full speed instead of
     // rallying, slotting or dressing - the BetaStar flap was mates
     // arriving together (LoneMarch needs no company, so it never fired
-    // for them) and dancing on far assigned targets. Nearby teeth still
-    // own the frame (hittable in reach, fire incoming, statics owning
-    // their reach), so a held duel on a far target never pins the march
-    // again. Latched both ways; the MotionVerdict input reads the same
-    // predicate, so gate and verdict agree by construction.
+    // for them) and dancing on far assigned targets. A hull past eight
+    // tiles from the pack centroid joins the same way whatever the
+    // anchor says (owner order, ladder stragglers): the anchor
+    // breathes with the fight while the centroid only walks, so an
+    // anchor-only band flaps AdvanceGate against CatchUp every few
+    // frames. Nearby teeth still own the frame (hittable in reach,
+    // fire incoming, statics owning their reach), so a held duel on a
+    // far target never pins the march again. Latched both ways; the
+    // MotionVerdict input reads the same predicate, so gate and
+    // verdict agree by construction.
     MarchGate(MarchLabel.CatchUp, (_, unit) =>
       unit.shouldFight &&
       ! unit.isHighTemplar &&
       ! unit.verdictRetreat &&
       ! unit.hasContact &&
       unit.nearestStaticTiles.forall(_ > MarchDress.staticDressTiles) &&
-      CatchUpMarch.catchUp(unit.unitId, unit.behindAlphaTiles)),
+      (CatchUpMarch.catchUp(unit.unitId, unit.behindAlphaTiles) || unit.catchUpFar)),
     // Main march: past 90 supply a unit sitting on our doorstep never
     // poses, rallies or walks to a slot - the column just walks out, so
     // the base stops choking on its own formation dance. No bases (UMS

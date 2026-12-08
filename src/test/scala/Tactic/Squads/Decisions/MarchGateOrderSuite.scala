@@ -51,11 +51,12 @@ class MarchGateOrderSuite extends AnyFunSuite {
     nearestStaticTiles  : Option[Double] = None,
     nearestVisibleArmedTiles : Double = Double.PositiveInfinity,
     behindAlphaTiles    : Double = Double.NegativeInfinity,
-    hasContact          : Boolean = false): MarchUnit = {
+    hasContact          : Boolean = false,
+    catchUpFar          : Boolean = false): MarchUnit = {
     nextId += 1
     MarchUnit(
       nextId, isDarkTemplar, isCorsair, isDragoon, isHighTemplar, isWarrior, isLoadedShuttle,
-      isSuicide, shouldFight, verdictRetreat, verdictDuel, hasDuel, nearestWarriorTiles, distHomeTiles, nearestArmedTiles, nearestStaticTiles, nearestVisibleArmedTiles, behindAlphaTiles, hasContact)
+      isSuicide, shouldFight, verdictRetreat, verdictDuel, hasDuel, nearestWarriorTiles, distHomeTiles, nearestArmedTiles, nearestStaticTiles, nearestVisibleArmedTiles, behindAlphaTiles, hasContact, catchUpFar)
   }
 
   private def check(name: String, f: MarchFacts, u: MarchUnit, want: Option[MarchLabel]): Unit =
@@ -182,6 +183,18 @@ class MarchGateOrderSuite extends AnyFunSuite {
     facts(enemyIsProtoss = true, enemyDragoonSeen = true),
     unit(isWarrior = true, shouldFight = true,
       nearestWarriorTiles = Some(3.0), nearestStaticTiles = Some(5.0), behindAlphaTiles = 10.0),
+    None)
+
+  check("a far straggler joins at full speed with no trail (ladder order)",
+    facts(enemyIsProtoss = true, enemyDragoonSeen = true),
+    unit(isWarrior = true, shouldFight = true,
+      nearestWarriorTiles = Some(3.0), nearestVisibleArmedTiles = 30.0, catchUpFar = true),
+    Some(MarchLabel.CatchUp))
+
+  check("contact still owns the frame for a far straggler",
+    facts(enemyIsProtoss = true, enemyDragoonSeen = true),
+    unit(isWarrior = true, shouldFight = true, hasDuel = true, verdictDuel = true, hasContact = true,
+      nearestWarriorTiles = Some(3.0), nearestVisibleArmedTiles = 30.0, catchUpFar = true),
     None)
 
   check("a leader ahead of the alpha marches the legs",

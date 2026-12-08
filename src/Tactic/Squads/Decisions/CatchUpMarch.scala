@@ -44,7 +44,25 @@ object CatchUpMarch {
 
   private val catchingUp = new Latch
 
-  def reset(): Unit = catchingUp.reset()
+  /**
+   * Far-pack pull (owner order, ladder stragglers): past eight tiles
+   * from the pack centroid a hull is joining, never leading - the
+   * alpha anchor breathes with the fight (nearest-enemy changes move
+   * it tiles per frame), while the centroid only walks. A 4/6 anchor
+   * band flaps a straggler every few frames between AdvanceGate and
+   * CatchUp; an 8/6 centroid pull with its own latch holds the frame
+   * until the hull is home. Latched like the anchor band: fires past
+   * eight, releases inside six, holds its side in between - a fresh
+   * hull past eight joins at once instead of waiting out the walk-in.
+   */
+  val farCentroidEnterTiles: Double = 8.0
+
+  /** Releases inside this, in tiles. */
+  val farCentroidReleaseTiles: Double = 6.0
+
+  private val catchingFar = new Latch
+
+  def reset(): Unit = { catchingUp.reset(); catchingFar.reset() }
 
   def catchUp(unitId: Int, behindTiles: Double): Boolean =
     catchingUp(
@@ -52,4 +70,11 @@ object CatchUpMarch {
       fires    = behindTiles > behindEnterTiles,
       releases = behindTiles < behindExitTiles,
       initial  = shouldCatchUp(behindTiles))
+
+  def catchUpFar(unitId: Int, centroidTiles: Double): Boolean =
+    catchingFar(
+      unitId,
+      fires    = centroidTiles > farCentroidEnterTiles,
+      releases = centroidTiles < farCentroidReleaseTiles,
+      initial  = centroidTiles > farCentroidEnterTiles)
 }

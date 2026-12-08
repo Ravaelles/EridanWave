@@ -107,13 +107,17 @@ object MarchTerminus {
     // Catch-up (nadrzędna): a reinforcement trailing the alpha joins at
     // full speed - a far assigned target is a march, not a duel, so the
     // verdict reads Advance and both phases march instead of dancing.
-    // Nearby teeth still own the frame (hittable in reach, fire incoming,
-    // statics owning their reach); retreat outranks everything. Same
-    // predicate the gate reads, ticked once here: the latches are
-    // idempotent within the frame, so gate and verdict agree.
+    // A hull past eight tiles from the pack centroid joins the same way
+    // whatever the anchor says (the far-centroid latch beside the
+    // anchor one): a breathing anchor must not flap the desired owner
+    // between Duel and Advance every few frames. Nearby teeth still
+    // own the frame (hittable in reach, fire incoming, statics owning
+    // their reach); retreat outranks everything. Same predicate the
+    // gate reads, ticked once here: the latches are idempotent within
+    // the frame, so gate and verdict agree.
     val catchUpFullSpeed = marchUnit.shouldFight && ! marchUnit.isHighTemplar && ! verdictRetreat && ! marchUnit.hasContact &&
       marchUnit.nearestStaticTiles.forall(_ > MarchDress.staticDressTiles) &&
-      CatchUpMarch.catchUp(marchUnit.unitId, marchUnit.behindAlphaTiles)
+      (CatchUpMarch.catchUp(marchUnit.unitId, marchUnit.behindAlphaTiles) || marchUnit.catchUpFar)
     // Drill pins the verdict (owner order, extraordinary formation):
     // while the squad drills every warrior dresses - even sight-only or
     // momentarily blind. Per-unit visibility flickers at sight range and
