@@ -76,4 +76,27 @@ object SearchSpots {
 
     accepted.map(s => (s._1, s._2)).toSeq
   }
+
+  /**
+   * Roam preference (pure tiles for the suite): the assigned half-spot
+   * first, then the rest of the ranked roam in order - a hull whose
+   * half is unreachable on the live pathfinder converges on its mate's
+   * half instead of marching at a wall. The live gate beside the
+   * caller walks this order and takes the first spot the game's own
+   * pathfinder reaches, so the pack sweeps together rather than one
+   * hull hanging while the other clears.
+   */
+  def preference(assigned: Option[(Int, Int)], ranked: Seq[(Int, Int)]): Seq[(Int, Int)] = {
+    val head = assigned.toSeq
+    head ++ ranked.filterNot(head.contains)
+  }
+
+  /**
+   * Scout tile reachability (pure flags for the suite, mirrors the
+   * walk-down gate beside it): fliers check everything, ground hulls
+   * only scout tiles a land road reaches - an unscouted tile across a
+   * cliff is not a destination, it is a wall to hang on.
+   */
+  def scoutTileReachable(isFlying: Boolean, pathExists: Boolean): Boolean =
+    isFlying || pathExists
 }

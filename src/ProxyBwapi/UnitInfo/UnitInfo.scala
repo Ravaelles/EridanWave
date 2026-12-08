@@ -370,6 +370,20 @@ abstract class UnitInfo(val bwapiUnit: bwapi.Unit, val id: Int) extends UnitProx
   @inline final def hasLandPathTo(target: UnitInfo): Boolean =
     flying || With.paths.groundPathExists(tile, target.tile)
 
+  /**
+   * Live land path to a pixel (owner order 2026-12-09, UMS roam stall):
+   * the static zone math above passes cliff-separated tiles as
+   * reachable, and the order then hangs on a wall the hull can never
+   * walk around. The game's own pathfinder has the last word - a
+   * random roam/scout spot with no live path is declined instead of
+   * marched at. Fail-open: a query error never blocks an order that
+   * today's static math already allowed.
+   */
+  @inline final def hasLivePathTo(pixel: Pixel): Boolean =
+    flying || {
+      try bwapiUnit.hasPath(pixel.bwapi) catch { case _: Exception => true }
+    }
+
   def confidence01: Double = (confidence11 + 1) / 2
   def confidence11: Double = _confidence()
   private val _confidence = new Cache(() => if (matchups.threats.isEmpty) 1.0 else combatJudgment.map(j => if (flying) j.confidence11Air else j.confidence11Ground).getOrElse(1.0))

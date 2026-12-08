@@ -79,6 +79,7 @@ abstract class AbstractSearch extends Action {
         With.grids.lastSeen.framesSince(tile) > boredomFrames
         && tile.buildableTerrain
         && tile.walkable
+        && Micro.Targeting.SearchSpots.scoutTileReachable(unit.flying, With.paths.groundPathExists(unit.tile, tile))
         && (tile.enemyRangeAgainst(unit) <= 0 || ( unit.cloaked && ! tile.enemyDetected))
         && ! bannedTiles.contains(tile)
         && tile.base.forall(base =>
@@ -99,7 +100,16 @@ abstract class AbstractSearch extends Action {
     val force = tilesToScout.view.map(tile => Gravity(tile.center, With.grids.lastSeen.framesSince(tile))).map(_(unit.pixel)).reduce(_ + _)
 
     val target = unit.pixel.add(force.normalize(64.0).toPoint)
-    unit.agent.decision.set(tilesToScout.minBy(_.center.pixelDistance(target)).center)
+    // Live gate (owner order 2026-12-09, UMS roam stall): the nearest
+    // unscouted tile can sit across a cliff the static math passes -
+    // marching at it hangs the order on a wall. Take the nearest tile
+    // the game's own pathfinder reaches; with none, decline instead
+    // of issuing an order the hull can never complete.
+    val ordered = tilesToScout.sortBy(_.center.pixelDistance(target))
+    ordered.collectFirst { case tile if unit.hasLivePathTo(tile.center) => tile } match {
+      case None => return UnitControl.Declined
+      case Some(tile) => unit.agent.decision.set(tile.center)
+    }
 
     val profile               = new PathfindProfile(unit.tile)
     profile.end               = Some(unit.agent.destinationNext().tile)

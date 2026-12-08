@@ -234,11 +234,13 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
         ! (e.unitClass.isCombatBuilding && e.unitClass.attacksGround))
     Maff.minBy(visibleFoes)(unit.pixelDistanceEdge(_))
       .filter(foe => walkdownReachable(unit.flying, With.paths.groundPathExists(unit.tile, foe.tile)))
+      .filter(foe => unit.hasLivePathTo(foe.pixel))
       .orElse(Maff.minBy(With.units.enemy.view.filter(e =>
         e.alive && unit.canAttack(e) && ! e.unitClass.isWorker &&
           ! (e.unitClass.isCombatBuilding && e.unitClass.attacksGround) &&
           walkdownable(e.likelyStillThere)))(unit.pixelDistanceEdge(_))
-        .filter(foe => walkdownReachable(unit.flying, With.paths.groundPathExists(unit.tile, foe.tile))))
+        .filter(foe => walkdownReachable(unit.flying, With.paths.groundPathExists(unit.tile, foe.tile)))
+        .filter(foe => unit.hasLivePathTo(foe.pixel)))
       .foreach(foe => return Some((foe.pixel, "foe")))
 
     val spots = enemySpots()
@@ -266,7 +268,13 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     if (unit.flying) ranked
     else ranked.filter { case (tx, ty) => With.paths.groundPathExists(unit.tile, Tile(tx, ty)) }
 
-  /** Roam fallback: stalest walkable ground, halves sweep different corners. */
+  /** Roam fallback: stalest walkable ground, halves sweep different corners.
+   * The live gate walks the assigned-half-first preference and takes
+   * the first spot the game's own pathfinder reaches (owner order
+   * 2026-12-09, UMS roam stall): the static zone math passes
+   * cliff-separated tiles, and marching at one hangs the order until
+   * the clock runs out. A hull whose half is unreachable converges on
+   * its mate's half instead of the wall. */
   private def roamSpot(unit: FriendlyUnitInfo, ids: Seq[Int]): Option[(Pixel, String)] = {
     var samples = Vector.newBuilder[(Int, Int, Int)]
     var tx = 0
@@ -281,6 +289,7 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
       tx += roamStrideTiles
     }
     val ranked = SearchSpots.roam(samples.result())
-    SearchSpots.assign(ids, ranked).get(unit.id).map { case (x, y) => (Tile(x, y).center, "roam") }
+    val candidates = SearchSpots.preference(SearchSpots.assign(ids, ranked).get(unit.id), ranked)
+    candidates.collectFirst { case (x, y) if unit.hasLivePathTo(Tile(x, y).center) => (Tile(x, y).center, "roam") }
   }
 }

@@ -50,4 +50,18 @@ class SearchSpotsSuite extends AnyFunSuite {
     val roam = SearchSpots.roam(Seq((5, 5, 9000), (6, 6, 8000), (90, 90, 7000)))
     assert(roam == Seq((5, 5), (90, 90)))
   }
+
+  test("roam preference leads with the assigned half, then the rest in order") {
+    assert(SearchSpots.preference(Some((1, 1)), Seq((1, 1), (2, 2))) == Seq((1, 1), (2, 2)))
+    assert(SearchSpots.preference(Some((2, 2)), Seq((1, 1), (2, 2))) == Seq((2, 2), (1, 1)))
+    assert(SearchSpots.preference(None, Seq((1, 1), (2, 2))) == Seq((1, 1), (2, 2)))
+    assert(SearchSpots.preference(Some((9, 9)), Seq((1, 1), (2, 2))) == Seq((9, 9), (1, 1), (2, 2)))
+    assert(SearchSpots.preference(None, Seq.empty).isEmpty)
+  }
+
+  test("scout tiles need a road, fliers excepted") {
+    assert(SearchSpots.scoutTileReachable(isFlying = true, pathExists = false))
+    assert(SearchSpots.scoutTileReachable(isFlying = false, pathExists = true))
+    assert( ! SearchSpots.scoutTileReachable(isFlying = false, pathExists = false))
+  }
 }
