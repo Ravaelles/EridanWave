@@ -126,6 +126,20 @@ class KiteKernelsSuite extends AnyFunSuite {
     assert( ! KitePress.pressesContact(isDragoon = false, cooldownLeft = 5, meleeClose28 = true, hasVictim = true))
   }
 
+  test("a cooling wounded blade yields early in PvZ (10Zeal_v_Lings)") {
+    // Owner order: cooldown>=10 plus twenty-plus shield wound with
+    // lings in the margin kites - #239 stood f150-174 through sixty
+    // shield damage and died f219; the grind math only works when
+    // blades re-engage loaded. UMS PvZ only; ladder keeps today's
+    // holds.
+    assert(KitePress.kitesEarlyBlade(umsMode = true, foeLing = true, cooldownLeft = 10, shieldWound = 20))
+    assert(KitePress.kitesEarlyBlade(umsMode = true, foeLing = true, cooldownLeft = 30, shieldWound = 59))
+    assert( ! KitePress.kitesEarlyBlade(umsMode = true, foeLing = true, cooldownLeft = 9, shieldWound = 20))
+    assert( ! KitePress.kitesEarlyBlade(umsMode = true, foeLing = true, cooldownLeft = 10, shieldWound = 19))
+    assert( ! KitePress.kitesEarlyBlade(umsMode = true, foeLing = false, cooldownLeft = 30, shieldWound = 59))
+    assert( ! KitePress.kitesEarlyBlade(umsMode = false, foeLing = true, cooldownLeft = 30, shieldWound = 59))
+  }
+
   test("a kite step landing closer than it starts never runs") {
     assert(KiteEscape.abortsNearerStep(distDestPx = 90.0, distNowPx = 100.0))
     assert( ! KiteEscape.abortsNearerStep(distDestPx = 100.0, distNowPx = 100.0))

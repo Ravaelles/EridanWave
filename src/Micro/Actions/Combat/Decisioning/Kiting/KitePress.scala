@@ -12,6 +12,26 @@ object KitePress {
    * instead of yielding ground for free while the chaser swings. */
   val zealotLoadedCooldownFrames: Int = 12
 
+  /** Early blade kite, in frames (owner order, 10Zeal_v_Lings): a PvZ
+   * zealot this far from firing with lings on it steps off instead of
+   * trading the rest of its shields standing. */
+  val bladeEarlyKiteCooldownFrames: Int = 10
+
+  /** Early blade kite, in shield wound (owner order, 10Zeal_v_Lings):
+   * whole shields hold the grind, scratched ones yield it. */
+  val bladeEarlyKiteWound: Int = 20
+
+  /**
+   * Early blade kite (pure flags for the suite, owner order,
+   * 10Zeal_v_Lings): a cooling blade with lings in the margin and
+   * twenty-plus shield wound yields early - #239 stood f150-174
+   * through sixty shield damage and died f219; the grind math only
+   * works when blades re-engage loaded. UMS PvZ only; ladder and
+   * mirrors keep today's holds (cd<=12, hp>60).
+   */
+  def kitesEarlyBlade(umsMode: Boolean, foeLing: Boolean, cooldownLeft: Int, shieldWound: Int): Boolean =
+    umsMode && foeLing && cooldownLeft >= bladeEarlyKiteCooldownFrames && shieldWound >= bladeEarlyKiteWound
+
   def shouldKite(profile: DragoonDuel, shieldWound: Int, meleeNearby: Boolean): Boolean =
     shieldWound > profile.freshShieldWound && meleeNearby
   /** PvZ dragoon rule (owner order): the swarm always draws the kite -
