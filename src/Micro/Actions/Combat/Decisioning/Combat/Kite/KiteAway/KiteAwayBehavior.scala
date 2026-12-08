@@ -75,21 +75,20 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
     // Loaded blades never kite (owner order, 4+3Zeal): a zealot this
     // close to firing stands and spends the volley instead of yielding
     // ground for free - kiting on a nearly ready gun donates the shot
-    // while the chaser swings. The early blade kite below owns its own
-    // frames: a cooling, wounded PvZ blade yields even inside twelve.
-    val earlyBladeKite = KitePress.kitesEarlyBlade(
+    // while the chaser swings. The always-kite below owns its own
+    // frames: a cooling PvZ blade yields even inside twelve.
+    val zergBladeKite = KitePress.kitesZergBlade(
       With.umsMode,
       unit.matchups.threatsInPixels(zealot.enemyMarginTiles * 32.0).filter(_.likelyStillThere)
         .exists(t => Utilities.UnitFilters.IsSlowling(t) || Utilities.UnitFilters.IsSpeedling(t)),
-      unit.cooldownLeft,
-      unit.shieldWound)
-    if (Protoss.Zealot(unit) && unit.cooldownLeft <= KitePress.zealotLoadedCooldownFrames && ! earlyBladeKite) return false
+      unit.cooldownLeft)
+    if (Protoss.Zealot(unit) && unit.cooldownLeft <= KitePress.zealotLoadedCooldownFrames && ! zergBladeKite) return false
     // Healthy blades never kite like ranged (owner order, 4+3 grind):
     // a blade with hit points to trade stands and brawls; only
     // bleeding blades yield. A swing nearly over also holds - kiting
-    // away from a loaded swing donates it for nothing. Same early
-    // exemption as above: the wound outranks the hold.
-    if (unit.unitClass.melee && ! earlyBladeKite && zealot.holdsMeleeGround( unit.totalHealth, unit.cooldownLeft)) return false
+    // away from a loaded swing donates it for nothing. Same always-kite
+    // exemption as above: the cooldown outranks the hold.
+    if (unit.unitClass.melee && ! zergBladeKite && zealot.holdsMeleeGround( unit.totalHealth, unit.cooldownLeft)) return false
     // Blades need no formation to yield (KiteRetreat.requiresFormation):
     // melee never holds dress slots, so the gate would only strand blades
     // on formation-less maps. Ranged hulls keep it - their kite is a

@@ -126,18 +126,14 @@ class KiteKernelsSuite extends AnyFunSuite {
     assert( ! KitePress.pressesContact(isDragoon = false, cooldownLeft = 5, meleeClose28 = true, hasVictim = true))
   }
 
-  test("a cooling wounded blade yields early in PvZ (10Zeal_v_Lings)") {
-    // Owner order: cooldown>=10 plus twenty-plus shield wound with
-    // lings in the margin kites - #239 stood f150-174 through sixty
-    // shield damage and died f219; the grind math only works when
-    // blades re-engage loaded. UMS PvZ only; ladder keeps today's
-    // holds.
-    assert(KitePress.kitesEarlyBlade(umsMode = true, foeLing = true, cooldownLeft = 10, shieldWound = 20))
-    assert(KitePress.kitesEarlyBlade(umsMode = true, foeLing = true, cooldownLeft = 30, shieldWound = 59))
-    assert( ! KitePress.kitesEarlyBlade(umsMode = true, foeLing = true, cooldownLeft = 9, shieldWound = 20))
-    assert( ! KitePress.kitesEarlyBlade(umsMode = true, foeLing = true, cooldownLeft = 10, shieldWound = 19))
-    assert( ! KitePress.kitesEarlyBlade(umsMode = true, foeLing = false, cooldownLeft = 30, shieldWound = 59))
-    assert( ! KitePress.kitesEarlyBlade(umsMode = false, foeLing = true, cooldownLeft = 30, shieldWound = 59))
+  test("a cooling blade always yields in PvZ (10Zeal_v_Lings EXPERIMENT-A)") {
+    // Owner order: cooldown>=9 with lings in the margin always kites -
+    // no wound gate. UMS PvZ only; ladder keeps today's holds.
+    assert(KitePress.kitesZergBlade(umsMode = true, foeLing = true, cooldownLeft = 9))
+    assert(KitePress.kitesZergBlade(umsMode = true, foeLing = true, cooldownLeft = 30))
+    assert( ! KitePress.kitesZergBlade(umsMode = true, foeLing = true, cooldownLeft = 8))
+    assert( ! KitePress.kitesZergBlade(umsMode = true, foeLing = false, cooldownLeft = 30))
+    assert( ! KitePress.kitesZergBlade(umsMode = false, foeLing = true, cooldownLeft = 30))
   }
 
   test("a kite step landing closer than it starts never runs") {
