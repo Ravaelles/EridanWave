@@ -79,16 +79,7 @@ object FightSnapshot {
     val forcedOneTouch = forcedVictim.exists(v =>
       ! KiteVolley.finisherKills(v.totalHealth, unit.damageOnNextHitAgainst(v)) &&
       KiteWounds.kitesOneTouch(scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, sight.nearestMeleeTiles))
-    // Sticky approach (owner order, 10Zeal_v_Lings): closing the last
-    // tiles deliberately means closing on ONE victim - re-picking the
-    // nearest every frame re-aims the windup while nothing dies (142
-    // target changes per grind). A live, visible, hittable, in-range
-    // current pick sticks; fresh nearest still fills empty slots and
-    // out-of-range chases. UMS only; ladder keeps today's re-pick.
-    // Pinned beside Target.shouldDropMemory; the seam only feeds it.
-    val stickyVictim = if (With.umsMode) unit.agent.toAttack.filter(t =>
-      t.unitClass.isWarrior && Micro.Targeting.Target.keepsIncumbent(t.alive, t.visible, unit.canAttack(t), unit.inRangeToAttack(t))) else None
-    combat.forcedVictim = stickyVictim.orElse(forcedVictim)
+    combat.forcedVictim = forcedVictim
     combat.forcedDuel = EngageAdvance.forcesDuelWindow(
       isWarrior = unit.unitClass.isWarrior,
       retreating = combat.shouldRetreat,

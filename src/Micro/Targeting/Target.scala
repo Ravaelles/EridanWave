@@ -406,18 +406,6 @@ object Target extends BehaviorContract {
     ! targetVisible && otherHittableInRange
 
   /**
-   * Sticky incumbent (pure flags for the suite, owner order,
-   * 10Zeal_v_Lings): a melee hull that already holds a live, visible,
-   * hittable target in range keeps it instead of re-picking every few
-   * frames - re-aiming in a surround trades volleys for turns (142
-   * target changes per grind, a third of theoretical DPS lost). Only
-   * the pick itself is sticky; dead, fogged or out-of-range targets
-   * release exactly like before.
-   */
-  def keepsIncumbent(targetAlive: Boolean, targetVisible: Boolean, canHit: Boolean, inRange: Boolean): Boolean =
-    targetAlive && targetVisible && canHit && inRange
-
-  /**
    * Duel-worthy target (pure booleans for the suite): a warrior holds
    * its march only for a target it could hit with detection on.
    * Zealots froze under an Overlord contact while the march held the
