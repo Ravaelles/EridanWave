@@ -21,4 +21,16 @@ class MeleeFocusSuite extends AnyFunSuite {
   test("no pack damage cannot kill anything") {
     assert(MeleeFocus.swingsToKill(healthTotal = 32.0, packDamage = 0.0) == Int.MaxValue)
   }
+
+  test("a one-swing kill keeps its blade (10Zeal_v_Lings)") {
+    // Owner order: re-pointing an earned volley at a fresh target
+    // donates a kill someone else must re-earn - four abandoned
+    // finishers per grind at ~16 damage each. Corpses never count,
+    // and a full-health hull is never a finisher.
+    assert(MeleeFocus.keepsFinisher(targetHp = 4, damageOnNextHit = 16.0))
+    assert(MeleeFocus.keepsFinisher(targetHp = 16, damageOnNextHit = 16.0))
+    assert( ! MeleeFocus.keepsFinisher(targetHp = 0, damageOnNextHit = 16.0))
+    assert( ! MeleeFocus.keepsFinisher(targetHp = 17, damageOnNextHit = 16.0))
+    assert( ! MeleeFocus.keepsFinisher(targetHp = 35, damageOnNextHit = 16.0))
+  }
 }
