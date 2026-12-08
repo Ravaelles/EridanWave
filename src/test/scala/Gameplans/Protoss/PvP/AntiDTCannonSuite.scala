@@ -41,4 +41,20 @@ class AntiDTCannonSuite extends AnyFunSuite {
     assert( ! AntiDTCannon.urgentArchivesNow(dtLikely = true, onDTPlan = true, haveForge = false, haveCitadel = true, haveArchives = false))
     assert( ! AntiDTCannon.urgentArchivesNow(dtLikely = false, onDTPlan = true, haveForge = true, haveCitadel = true, haveArchives = false))
   }
+
+  test("history suspects DT vs Protoss only") {
+    assert(AntiDTCannon.suspectByHistory(recentDT = true, vsProtoss = true))
+    assert( ! AntiDTCannon.suspectByHistory(recentDT = true, vsProtoss = false))
+    assert( ! AntiDTCannon.suspectByHistory(recentDT = false, vsProtoss = true))
+  }
+
+  test("clock plus backbone suspects DT past four minutes at 160") {
+    assert(AntiDTCannon.suspectMinutes == 4.0)
+    assert(AntiDTCannon.suspectArmyUnits == 160.0)
+    assert(AntiDTCannon.suspectByClockAndArmy(minutes = 4.0, armyUnits = 160.0, vsProtoss = true))
+    assert(AntiDTCannon.suspectByClockAndArmy(minutes = 10.0, armyUnits = 500.0, vsProtoss = true))
+    assert( ! AntiDTCannon.suspectByClockAndArmy(minutes = 3.9, armyUnits = 500.0, vsProtoss = true))
+    assert( ! AntiDTCannon.suspectByClockAndArmy(minutes = 10.0, armyUnits = 159.9, vsProtoss = true))
+    assert( ! AntiDTCannon.suspectByClockAndArmy(minutes = 10.0, armyUnits = 500.0, vsProtoss = false))
+  }
 }

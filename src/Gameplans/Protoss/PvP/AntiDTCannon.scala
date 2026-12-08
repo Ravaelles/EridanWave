@@ -40,4 +40,30 @@ object AntiDTCannon {
   /** Our Archives follows the Citadel on a mirror race (pure flags). */
   def urgentArchivesNow(dtLikely: Boolean, onDTPlan: Boolean, haveForge: Boolean, haveCitadel: Boolean, haveArchives: Boolean): Boolean =
     dtLikely && onDTPlan && haveForge && haveCitadel && ! haveArchives
+
+  /**
+   * DT suspicion from memory (pure flags, owner order 2026-12-08 vs
+   * BetaStar): a recent DT rush fingerprint against this enemy means
+   * the next game opens suspected - scouting a hidden Archives is
+   * not required, the track record is. Gated on vs-Protoss so a
+   * Protoss fingerprint never orders a Forge into a Terran/Zerg game.
+   */
+  def suspectByHistory(recentDT: Boolean, vsProtoss: Boolean): Boolean =
+    vsProtoss && recentDT
+
+  /** Clock floor for the backbone suspicion, in minutes. */
+  val suspectMinutes: Double = 4.0
+
+  /** Backbone size that smells like enemy tech instead of enemy army. */
+  val suspectArmyUnits: Double = 160.0
+
+  /**
+   * DT suspicion from clock + backbone (pure numbers, owner order
+   * 2026-12-08 vs BetaStar): past four minutes with a 160-strong
+   * backbone the enemy is not matching army - they are teching, and
+   * in PvP that tech is Dark Templar. Mandatory Forge, no scout
+   * required. Gated on vs-Protoss like the history clause.
+   */
+  def suspectByClockAndArmy(minutes: Double, armyUnits: Double, vsProtoss: Boolean): Boolean =
+    vsProtoss && minutes >= suspectMinutes && armyUnits >= suspectArmyUnits
 }

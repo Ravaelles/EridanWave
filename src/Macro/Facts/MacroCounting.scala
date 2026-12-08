@@ -240,6 +240,14 @@ trait MacroCounting {
     With.fingerprints.dtRush()
     || enemyHasUpgrade(Protoss.ZealotSpeed)
     || enemiesShown(Protoss.DarkTemplar, Protoss.HighTemplar, Protoss.Archon, Protoss.DarkArchon, Protoss.TemplarArchives, Protoss.ArbiterTribunal, Protoss.Arbiter) > 0
+    // Memory (owner order 2026-12-08 vs BetaStar): a recent DT rush
+    // against this enemy opens the next game suspected - a hidden
+    // Archives can no longer keep dt=false until the swipe.
+    || Gameplans.Protoss.PvP.AntiDTCannon.suspectByHistory(enemyRecentStrategy(With.fingerprints.dtRush), With.enemies.exists(_.isProtoss))
+    // Clock + backbone (owner order 2026-12-08): past four minutes
+    // with a 160-strong backbone the enemy is teching, not matching
+    // army - in PvP that tech is DT, so the Forge is mandatory.
+    || Gameplans.Protoss.PvP.AntiDTCannon.suspectByClockAndArmy(With.frame / 24.0 / 60.0, With.battles.globalAttack.us.skimStrengthUnits, With.enemies.exists(_.isProtoss))
   )
 
   def enemyRobo: Boolean = {

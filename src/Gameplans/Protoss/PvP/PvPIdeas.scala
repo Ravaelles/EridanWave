@@ -271,7 +271,11 @@ object PvPIdeas extends MacroActions {
         get(Protoss.Forge)
         val bestBase    = Some(With.geography.ourFoyer).filter(_.ourUnits.exists(u => Protoss.PhotonCannon(u) && u.complete)).getOrElse(With.geography.ourMain)
         val holdNatural = bestBase.naturalOf.isDefined && ! With.strategy.isMoneyMap
-        val bestTile    = ?(holdNatural, bestBase.zone.exitNowOrHeart, ?(cannonsAreReady, bestBase.zone.exitNowOrHeart, bestBase.heart))
+        // Scrambling at the main holds the front, never the back
+        // (owner order 2026-12-08 vs BetaStar): heart is the middle of
+        // the base, the DT walks around it to the minerals - the hall
+        // cannon belongs between the minerals and the choke.
+        val bestTile    = ?(holdNatural, bestBase.zone.exitNowOrHeart, ?(cannonsAreReady, bestBase.zone.exitNowOrHeart, ?(bestBase.isOurMain, hallFrontTile.getOrElse(bestBase.heart), bestBase.heart)))
         val label       = ?(holdNatural || cannonsAreReady, DefendEntrance, DefendHall)
         status(f"DTHere-Hold${?(holdNatural, "Nat", "Main")}-${?(cannonsAreReady, "Prepared", "Scrambling")}")
         get(RequestUnit(Protoss.PhotonCannon, ?(enemiesHaveComplete(Protoss.DarkTemplar, Protoss.TemplarArchives), ?(cannonsAreReady, 3, 4), 1),
