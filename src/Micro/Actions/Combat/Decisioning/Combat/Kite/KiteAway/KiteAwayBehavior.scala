@@ -64,6 +64,10 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
   }
 
   private def kitable(unit: FriendlyUnitInfo, profile: KiteProfile): Boolean = {
+    // EXPERIMENT-B (10Zeal_v_Lings): zealots never kite - stand and
+    // trade, always. A/B against always-kite.
+    if (Protoss.Zealot(unit)) return false
+
     val zealot = KiteProfiles.asZealot(profile)
     if (unit.unitClass.melee && ! unit.isAny(Protoss.Zealot, Protoss.Archon)) return false
     // Mirror blades never kite healthy (owner order, 4+3Zeal): a PvP
