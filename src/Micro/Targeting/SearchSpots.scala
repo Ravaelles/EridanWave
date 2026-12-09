@@ -1,5 +1,7 @@
 package Micro.Targeting
 
+import Mathematics.Maff
+
 /**
  * Mop-up search (pure tiles for the suite): when no fresh enemy is
  * tracked anywhere, the line stops standing and goes looking - two
@@ -109,24 +111,53 @@ object SearchSpots {
   def tabu(spots: Seq[(Int, Int)], blocked: Set[(Int, Int)]): Seq[(Int, Int)] =
     if (blocked.isEmpty) spots else spots.filterNot(blocked.contains)
 
+  /** Second-pass sweep distance, in tiles (owner order, Drag_v_LingsUpg
+    * endgame): with no unexplored road left, the roam commits this far
+    * out instead of re-milling the same ground. */
+  val sweepDistantTiles: Double = 60.0
+
+  /** Sampled sweep candidate (pure tiles for the suite): tile, whether
+    * our vision already covered it, how far it stands from the hull and
+    * whether a road reaches it. The seam fills it; the table below only
+    * reads it, so the engine can prove the wiring on pilot-owned flags.
+    */
+  case class SweepSpot(x: Int, y: Int, explored: Boolean, distTiles: Double, reachable: Boolean)
+
   /**
-   * Far sweep (pure tiles for the suite, owner order Drag_v_LingsUpg
-   * endgame): the endgame roam commits thirty-plus tiles out,
-   * elsewhere - re-picking nearby just re-mills the same ground while
-   * real trails wait across the map. Falls back to the full pool where
-   * nothing far qualifies, so small maps keep today's sweep.
+   * Sweep order (pure tiles for the suite, owner order Drag_v_LingsUpg
+   * endgame): the first reachable unexplored tile wins - unseen ground
+   * first, always. Second pass walks reachable ground sixty-plus tiles
+   * out instead of re-milling the same ground while real trails wait
+   * across the map. Reachable explored ground inside sixty is the last
+   * resort, never nothing while a road exists.
    */
-  def far(
-    spots: Seq[(Int, Int)],
-    fromX: Double,
-    fromY: Double,
-    minTiles: Double): Seq[(Int, Int)] = {
-    val far = spots.filter { case (x, y) =>
-      val dx = x * 32.0 + 15.0 - fromX
-      val dy = y * 32.0 + 15.0 - fromY
-      Math.sqrt(dx * dx + dy * dy) / 32.0 >= minTiles
+  def sweep(spots: Seq[SweepSpot], distantTiles: Double): Seq[SweepSpot] = {
+    val open = spots.filter(_.reachable)
+    val fresh = open.filterNot(_.explored)
+    if (fresh.nonEmpty) fresh
+    else {
+      val far = open.filter(_.distTiles >= distantTiles)
+      if (far.nonEmpty) far else open
     }
-    if (far.nonEmpty) far else spots
+  }
+
+  /** Free-region fallback (pure tiles for the suite): someone else's
+    * ground, never ours and never the hull's own - a free (neutral)
+    * region first, any other region if none is free, the nearer heart
+    * breaking ties. */
+  case class RegionHeart(x: Double, y: Double, isOurs: Boolean, isMine: Boolean, isFree: Boolean)
+
+  def regionFallback(zones: Seq[RegionHeart], fromX: Double, fromY: Double): Option[(Double, Double)] = {
+    val elsewhere = zones.filter(z => ! z.isOurs && ! z.isMine)
+    val pool = elsewhere.filter(_.isFree) match {
+      case free if free.nonEmpty => free
+      case _                     => elsewhere
+    }
+    Maff.minBy(pool)(z => {
+      val dx = z.x - fromX
+      val dy = z.y - fromY
+      dx * dx + dy * dy
+    }).map(z => (z.x, z.y))
   }
 
   /** Busted-spot radius, in tiles (owner order 2026-12-09, Upg

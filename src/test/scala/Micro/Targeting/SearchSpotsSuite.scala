@@ -78,17 +78,40 @@ class SearchSpotsSuite extends AnyFunSuite {
     assert( ! SearchSpots.spotBusted(tileVisibleNow = false, enemiesNear = 0))
   }
 
-  test("the far sweep commits thirty-plus tiles out, falling back where nothing far qualifies") {
-    // Owner order (Drag_v_LingsUpg endgame): re-picking nearby just
-    // re-mills the same ground while real trails wait across the map.
-    // Tile centers read +15px, like the production Tile.center.
-    val near = (10, 10)
-    val far = (50, 10)
-    val from = (10.0 * 32.0 + 15.0, 10.0 * 32.0 + 15.0)
-    assert(SearchSpots.far(Seq(near, far), from._1, from._2, 30.0) == Seq(far))
-    assert(SearchSpots.far(Seq(far, near), from._1, from._2, 30.0) == Seq(far))
-    assert(SearchSpots.far(Seq(near), from._1, from._2, 30.0) == Seq(near))
-    assert(SearchSpots.far(Seq.empty, from._1, from._2, 30.0).isEmpty)
-    assert(SearchSpots.far(Seq(near, far), from._1, from._2, 100.0) == Seq(near, far))
+  test("the sweep walks unexplored roads first, sixty-plus tiles second, settled ground last") {
+    // Owner order (Drag_v_LingsUpg endgame): unseen ground first,
+    // always - a close fog tile beats a far roam. With no unexplored
+    // road left the sweep commits sixty-plus tiles out instead of
+    // re-milling the same ground; reachable explored ground inside
+    // sixty is the last resort, never nothing while a road exists.
+    import SearchSpots.SweepSpot
+    val nearFresh = SweepSpot(10, 10, explored = false, distTiles = 5.0, reachable = true)
+    val farStale = SweepSpot(90, 10, explored = true, distTiles = 80.0, reachable = true)
+    val nearStale = SweepSpot(11, 10, explored = true, distTiles = 1.0, reachable = true)
+    val farUnreached = SweepSpot(90, 11, explored = false, distTiles = 80.0, reachable = false)
+    assert(SearchSpots.sweepDistantTiles == 60.0)
+    assert(SearchSpots.sweep(Seq(nearStale, farStale, nearFresh), 60.0) == Seq(nearFresh))
+    assert(SearchSpots.sweep(Seq(nearFresh, farStale), 60.0) == Seq(nearFresh))
+    assert(SearchSpots.sweep(Seq(nearStale, farStale), 60.0) == Seq(farStale))
+    assert(SearchSpots.sweep(Seq(nearStale), 60.0) == Seq(nearStale))
+    assert(SearchSpots.sweep(Seq(farUnreached), 60.0).isEmpty)
+    assert(SearchSpots.sweep(Seq.empty, 60.0).isEmpty)
+  }
+
+  test("the region fallback walks someone else's ground, free regions first") {
+    // Owner order (Drag_v_LingsUpg endgame): when fifty samples found
+    // no road at all, the sweep walks a free (neutral) other region's
+    // heart instead of standing - any other region if none is free,
+    // never ours and never the hull's own, nearer hearts first.
+    import SearchSpots.RegionHeart
+    val here = RegionHeart(0.0, 0.0, isOurs = false, isMine = true, isFree = false)
+    val home = RegionHeart(100.0, 0.0, isOurs = true, isMine = false, isFree = false)
+    val freeNear = RegionHeart(320.0, 0.0, isOurs = false, isMine = false, isFree = true)
+    val freeFar = RegionHeart(3000.0, 0.0, isOurs = false, isMine = false, isFree = true)
+    val taken = RegionHeart(640.0, 0.0, isOurs = false, isMine = false, isFree = false)
+    assert(SearchSpots.regionFallback(Seq(here, home, freeNear, freeFar, taken), 0.0, 0.0) == Some((320.0, 0.0)))
+    assert(SearchSpots.regionFallback(Seq(here, home, taken), 0.0, 0.0) == Some((640.0, 0.0)))
+    assert(SearchSpots.regionFallback(Seq(here, home), 0.0, 0.0).isEmpty)
+    assert(SearchSpots.regionFallback(Seq.empty, 0.0, 0.0).isEmpty)
   }
 }

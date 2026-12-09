@@ -23,13 +23,20 @@ class MopupSearchSuite extends AnyFunSuite with StarEngineSuite {
     super.tags.map { case (n, s) => n -> (s + StarEngineTags.Dragoon.name + StarEngineTags.Hunt.name) }
 
   private val tilePx = 32.0
-  private val roamStrideTiles = 8
 
   /** Mirrors SearchBehavior.run + pickSpot over pilot-owned memory. */
   private class SearchPilot extends Pilot {
     var memory = Map.empty[Body, (Double, Double, Int)]
     var everSeen = Set.empty[Body]
     val seenTiles = new mutable.HashMap[(Int, Int), Int]()
+    val rng = new scala.util.Random(7)
+
+    /** Committed roam pick (mirrors the production latch): hold the
+      * sampled spot through re-picks until arrival, then draw again. */
+    var committed: Option[(Int, Int)] = None
+
+    /** Whether the committed roam pick was unexplored when drawn. */
+    var lastRoamUnexplored: Option[Boolean] = None
 
     private def tileOf(x: Double, y: Double): (Int, Int) = ((x / tilePx).toInt, (y / tilePx).toInt)
 
@@ -64,24 +71,35 @@ class MopupSearchSuite extends AnyFunSuite with StarEngineSuite {
       assigned.get(0) match {
         case Some((rx, ry)) => MoveTo(rx * tilePx, ry * tilePx)
         case None           =>
-          var samples = Vector.newBuilder[(Int, Int, Int)]
-          var gx = 0
-          while (gx < 64) {
-            var gy = 0
-            while (gy < 64) {
-              if (world.groundPathExists(me.x, me.y, gx * tilePx, gy * tilePx))
-                samples += ((gx, gy, seenTiles.getOrElse((gx, gy), Int.MinValue)))
-              gy += roamStrideTiles
-            }
-            gx += roamStrideTiles
+          // Endgame sweep (owner order, Drag_v_LingsUpg): fifty random
+          // tiles through the shipped sweep order - unexplored
+          // reachable ground first, sixty-plus tiles out second, the
+          // assigned-half split still dividing the pack. The latch
+          // above holds the drawn pick through arrival.
+          committed = committed.filter { case (rx, ry) =>
+            Math.hypot(me.x - rx * tilePx, me.y - ry * tilePx) >= 3 * tilePx
           }
-          val roamed = SearchSpots.roam(samples.result())
-          // Endgame sweep (owner order, Drag_v_LingsUpg): the roam
-          // commits thirty-plus tiles out, elsewhere - the shipped far
-          // pool, same knob, so the engine proves the wiring, not a
-          // second number.
-          val far = SearchSpots.far(roamed, me.x, me.y, SearchBehavior.stuckRoamTiles)
-          SearchSpots.assign(Seq(0), far).get(0) match {
+          val dest = committed.orElse({
+            val samples = (0 until SearchBehavior.roamSamples).map(_ =>
+              (rng.nextInt(64), rng.nextInt(64))).filter { case (gx, gy) =>
+              world.groundPathExists(me.x, me.y, gx * tilePx, gy * tilePx)
+            }
+            val sweep = SearchSpots.sweep(
+              samples.map { case (gx, gy) => SearchSpots.SweepSpot(
+                gx,
+                gy,
+                seenTiles.contains((gx, gy)),
+                Math.hypot(me.x - (gx * tilePx + 15.0), me.y - (gy * tilePx + 15.0)) / tilePx,
+                reachable = true) },
+              SearchSpots.sweepDistantTiles)
+            val pick = SearchSpots.assign(Seq(0), sweep.map(s => (s.x, s.y))).get(0)
+            pick.foreach { case (rx, ry) =>
+              lastRoamUnexplored = Some( ! seenTiles.contains((rx, ry)))
+            }
+            pick
+          })
+          committed = dest
+          dest match {
             case Some((rx, ry)) => MoveTo(rx * tilePx, ry * tilePx)
             case None           => Hold
           }
@@ -125,17 +143,36 @@ class MopupSearchSuite extends AnyFunSuite with StarEngineSuite {
     assert(moved == 0.0, "a pack with nothing ever seen roamed blind instead of dressing out")
   }
 
-  test("the endgame roam commits thirty-plus tiles out, not the nearest stale ground") {
-    // Owner order (Drag_v_LingsUpg endgame): re-picking nearby just
-    // re-mills the same ground while real trails wait across the map -
-    // the sweep walks a far tile first, however stale the near grid
-    // reads. Stale close memory walks down first (the duel's own
-    // vintage), then the roam takes over.
+  test("the endgame roam walks unexplored roads first, not the nearest stale ground") {
+    // Owner order (Drag_v_LingsUpg endgame sweep, pass a): unseen
+    // ground first, always - a close fog tile beats a far roam. Stale
+    // close memory walks down first (the duel's own vintage), then the
+    // roam draws its first pick from unseen roads.
     val dragoon = new Body(Protoss.Dragoon, 0.0, 0.0, Protoss.Dragoon.maxTotalHealth)
     val lurker = new Body(Zerg.Zergling, 3000.0, 0.0, Zerg.Zergling.maxTotalHealth)
     val pilot = new SearchPilot
     pilot.memory += lurker -> (400.0, 0.0, -500)
     pilot.everSeen += lurker
+    val world = new World(Seq(dragoon), Seq(lurker),
+      Map(dragoon -> pilot, lurker -> new Pilots.Hold), Seq.empty)
+    while (world.frame < 600 && dragoon.alive && pilot.lastRoamUnexplored.isEmpty) {
+      world.step()
+    }
+    println(s"DIAG first-roam unexplored=${pilot.lastRoamUnexplored} frames=${world.frame}")
+    assert(pilot.lastRoamUnexplored.contains(true), "the first roam pick walked settled ground instead of unseen roads")
+  }
+
+  test("with no unexplored road left the roam commits sixty-plus tiles out") {
+    // Owner order (Drag_v_LingsUpg endgame sweep, pass b): re-picking
+    // nearby just re-mills the same ground while real trails wait
+    // across the map. The whole grid reads explored, so the sweep must
+    // walk sixty-plus tiles out instead of posing.
+    val dragoon = new Body(Protoss.Dragoon, 0.0, 0.0, Protoss.Dragoon.maxTotalHealth)
+    val lurker = new Body(Zerg.Zergling, 3000.0, 0.0, Zerg.Zergling.maxTotalHealth)
+    val pilot = new SearchPilot
+    pilot.memory += lurker -> (400.0, 0.0, -500)
+    pilot.everSeen += lurker
+    for (gx <- 0 until 64; gy <- 0 until 64) pilot.seenTiles((gx, gy)) = 0
     val world = new World(Seq(dragoon), Seq(lurker),
       Map(dragoon -> pilot, lurker -> new Pilots.Hold), Seq.empty)
     var furthest = 0.0
@@ -144,6 +181,6 @@ class MopupSearchSuite extends AnyFunSuite with StarEngineSuite {
       furthest = Math.max(furthest, Math.hypot(dragoon.x - 0.0, dragoon.y - 0.0))
     }
     println(s"DIAG far-roam furthest=${furthest.toInt}px frames=${world.frame}")
-    assert(furthest > 30.0 * tilePx - 10.0, "the roam re-picked nearby instead of committing thirty-plus tiles out")
+    assert(furthest > 60.0 * tilePx - 10.0, "the roam re-picked nearby instead of committing sixty-plus tiles out")
   }
 }

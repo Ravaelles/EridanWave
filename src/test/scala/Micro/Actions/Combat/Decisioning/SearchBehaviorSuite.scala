@@ -177,12 +177,9 @@ class SearchBehaviorSuite extends AnyFunSuite {
     // fresh trails and live targets keep theirs; busted tracks never
     // count as contact.
     assert(SearchBehavior.stuckSearchFrames == 10)
-    assert(SearchBehavior.stuckRoamTiles == 30.0)
     assert(SearchBehavior.stuckToSearch(unchangedFrames = 10))
     assert(SearchBehavior.stuckToSearch(unchangedFrames = 400))
     assert( ! SearchBehavior.stuckToSearch(unchangedFrames = 9))
-    assert(SearchBehavior.stuckFarEnough(distTiles = 30.0))
-    assert( ! SearchBehavior.stuckFarEnough(distTiles = 29.9))
     assert(SearchBehavior.stuckMopUp(umsMode = true, unchangedFrames = 10, retreatHeld = false, nearestEnemyTiles = 10.0, freshExists = false, hasTarget = false))
     assert( ! SearchBehavior.stuckMopUp(umsMode = false, unchangedFrames = 400, retreatHeld = false, nearestEnemyTiles = 100.0, freshExists = false, hasTarget = false))
     assert( ! SearchBehavior.stuckMopUp(umsMode = true, unchangedFrames = 9, retreatHeld = false, nearestEnemyTiles = 100.0, freshExists = false, hasTarget = false))

@@ -46,11 +46,6 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
 
   override def reset(): Unit = { searchSpots.clear(); tabuTiles.clear() }
 
-  /** Roam sampling stride, in tiles: fixed coarse grid, deterministic.
-    * Sight diameter covers the gaps, so the sweep cannot miss a hull
-    * standing between samples. */
-  val roamStrideTiles: Int = 8
-
   /** Candidate pool cap: ranked spots past this never assign - the
     * pack checks the hottest trails, not the archive. */
   val spotPoolLimit: Int = 6
@@ -182,14 +177,10 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
   def stuckToSearch(unchangedFrames: Int): Boolean =
     unchangedFrames >= stuckSearchFrames
 
-  /** Endgame sweep stride, in tiles (owner order, Drag_v_LingsUpg):
-    * the roam commits ground at least this far out, elsewhere -
-    * re-picking nearby just re-mills the same ground while real trails
-    * wait across the map. Unmoved hulls read the same far pool through
-    * the stuck bypass beside the gate. */
-  val stuckRoamTiles: Double = 30.0
-  def stuckFarEnough(distTiles: Double): Boolean =
-    distTiles >= stuckRoamTiles
+  /** Sample count per roam pick (owner order, Drag_v_LingsUpg endgame):
+    * fifty random map tiles per pick - enough that an unexplored or far
+    * tile almost always qualifies, cheap enough to run every pick. */
+  val roamSamples: Int = 50
 
   /**
    * Stuck mop-up ownership (pure flags for the suite): an unmoved
@@ -381,35 +372,60 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     if (unit.flying) ranked
     else ranked.filter { case (tx, ty) => With.paths.groundPathExists(unit.tile, Tile(tx, ty)) }
 
-  /** Roam fallback: stalest walkable ground, halves sweep different corners.
-   * The live gate walks the assigned-half-first preference and takes
-   * the first spot the game's own pathfinder reaches (owner order
-   * 2026-12-09, UMS roam stall): the static zone math passes
-   * cliff-separated tiles, and marching at one hangs the order until
-   * the clock runs out. A hull whose half is unreachable converges on
-   * its mate's half instead of the wall. Checked tiles stay out for
-   * the tabu window, so arrival means coverage. The sweep commits
-   * thirty-plus tiles out, elsewhere (owner order, Drag_v_LingsUpg
-   * endgame): re-picking nearby just re-mills the same ground while
-   * real trails wait across the map - stuck hulls and roaming hulls
-   * read the same far pool.
+  private val roamRng = new scala.util.Random()
+
+  /** Random walkable tiles across the map, one pick's worth: the sweep
+    * table below ranks them, so sampling stays dumb and fair. */
+  private def sampleRoamTiles(count: Int): Seq[Tile] = {
+    val w = With.mapTileWidth
+    val h = With.mapTileHeight
+    (0 until count).view
+      .map(_ => Tile(roamRng.nextInt(w), roamRng.nextInt(h)))
+      .filter(t => t.valid && t.walkable).toSeq
+  }
+
+  /** Free-region fallback (thin seam over the pure pick): someone
+    * else's ground with a live road to it - a free (neutral) region
+    * first, any other region if none is free. Only fires when fifty
+    * samples found no road at all, so the sweep never stands on an
+    * empty pool. */
+  private def freeRegionCenter(unit: FriendlyUnitInfo): Option[Pixel] = {
+    val mine = unit.tile.zone
+    val zones = With.geography.zones.view.filter(_.tiles.exists(_.walkable)).map(z =>
+      SearchSpots.RegionHeart(
+        z.heart.center.x.toDouble,
+        z.heart.center.y.toDouble,
+        z.isOurs,
+        z == mine,
+        z.isNeutral)).toSeq
+    SearchSpots.regionFallback(zones, unit.pixel.x, unit.pixel.y)
+      .map { case (x, y) => Pixel(x.toInt, y.toInt).walkablePixel }
+      .filter(p => unit.hasLivePathTo(p))
+  }
+
+  /** Roam fallback: halves sweep different corners.
+   * Sample fifty random tiles and walk the sweep order: unexplored
+   * reachable ground first, sixty-plus tiles out second, a free other
+   * region when no sample found a road - re-picking nearby just
+   * re-mills the same ground while real trails wait across the map
+   * (owner order, Drag_v_LingsUpg endgame). The assigned-half-first
+   * preference still splits the pack, and the live pathfinder still
+   * takes the first spot it reaches, so a hull whose half is
+   * unreachable converges on its mate's instead of the wall. Checked
+   * tiles stay out, so arrival means coverage.
    */
   private def roamSpot(unit: FriendlyUnitInfo, ids: Seq[Int], blocked: Set[(Int, Int)]): Option[(Pixel, String)] = {
-    var samples = Vector.newBuilder[(Int, Int, Int)]
-    var tx = 0
-    while (tx < With.mapTileWidth) {
-      var ty = 0
-      while (ty < With.mapTileHeight) {
-        val tile = Tile(tx, ty)
-        if (tile.valid && tile.walkable && (unit.flying || With.paths.groundPathExists(unit.tile, tile)))
-          samples += ((tx, ty, With.grids.lastSeen.framesSince(tile)))
-        ty += roamStrideTiles
-      }
-      tx += roamStrideTiles
-    }
-    val ranked = SearchSpots.tabu(SearchSpots.roam(samples.result()), blocked)
-    val pool = SearchSpots.far(ranked, unit.pixel.x, unit.pixel.y, stuckRoamTiles)
-    val candidates = SearchSpots.preference(SearchSpots.assign(ids, pool).get(unit.id), pool)
+    val sampled = sampleRoamTiles(roamSamples).filterNot(t => blocked.contains((t.x, t.y)))
+    val spots = sampled.map(t => SearchSpots.SweepSpot(
+      t.x,
+      t.y,
+      t.explored,
+      unit.pixelDistanceCenter(t.center) * Maff.inv32,
+      unit.flying || With.paths.groundPathExists(unit.tile, t)))
+    val ordered = SearchSpots.sweep(spots, SearchSpots.sweepDistantTiles)
+    val pool = SearchSpots.assign(ids, ordered.map(s => (s.x, s.y)))
+    val candidates = SearchSpots.preference(pool.get(unit.id), ordered.map(s => (s.x, s.y)))
     candidates.collectFirst { case (x, y) if unit.hasLivePathTo(Tile(x, y).center) => (Tile(x, y).center, "roam") }
+      .orElse(freeRegionCenter(unit).map(p => (p, "roam")))
   }
 }
