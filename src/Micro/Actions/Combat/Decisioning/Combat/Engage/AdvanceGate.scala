@@ -65,6 +65,16 @@ object AdvanceGate {
   def enemyInAdvanceRange(distTiles: Double): Boolean =
     distTiles <= advanceEnemyTiles
 
+  /**
+   * AdvanceGate needs guns (owner order, Steamhammer zealot flap): with
+   * no live visible enemy able to hit us inside fifteen tiles the duel
+   * attack owns every frame - no slot dance, no formation, only engage.
+   * Absolute tiles: a farther threat still dresses the line through its
+   * own gates.
+   */
+  def enemyArmedNear(distTiles: Double): Boolean =
+    distTiles <= advanceEnemyTiles
+
   /** Thin seam: reads the world, the vote decides. */
   def advance(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     val posture = unit.squad.flatMap(_.battlePosture)

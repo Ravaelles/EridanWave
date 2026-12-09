@@ -53,10 +53,23 @@ class AdvanceGateSuite extends AnyFunSuite {
     // inside fifteen the duel owns nothing - the march mill at the goal
     // only trades the sweep for posing. Anything farther belongs to
     // the sweep, never to the gate.
+    // inside fifteen the duel owns nothing - the march mill at the goal
+    // only trades the sweep for posing. Anything farther belongs to
+    // the sweep, never to the gate.
     assert(AdvanceGate.advanceEnemyTiles == 15.0)
     assert(AdvanceGate.enemyInAdvanceRange(distTiles = 0.0))
     assert(AdvanceGate.enemyInAdvanceRange(distTiles = 15.0))
     assert( ! AdvanceGate.enemyInAdvanceRange(distTiles = 15.1))
     assert( ! AdvanceGate.enemyInAdvanceRange(distTiles = 100.0))
+  }
+
+  test("the gate needs guns, not eyes: unarmed scouts never justify the advance") {
+    // Owner order (Steamhammer zealot flap): with no live visible enemy
+    // able to hit us inside fifteen tiles the duel attack owns every
+    // frame - no slot dance, no formation, only engage.
+    assert(AdvanceGate.enemyArmedNear(distTiles = 0.0))
+    assert(AdvanceGate.enemyArmedNear(distTiles = 15.0))
+    assert( ! AdvanceGate.enemyArmedNear(distTiles = 15.1))
+    assert( ! AdvanceGate.enemyArmedNear(distTiles = 100.0))
   }
 }

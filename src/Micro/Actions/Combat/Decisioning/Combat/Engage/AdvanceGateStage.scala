@@ -188,15 +188,16 @@ private[Decisioning] object AdvanceGateStage extends BehaviorStage("AdvanceGate"
   }
 
   protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
-    // AdvanceGate needs eyes (owner order, Drag_v_LingsUpg endgame):
-    // with no visible enemy inside fifteen tiles the duel owns
-    // nothing - the march mill at the goal only trades the sweep for
-    // posing, so the stage stands down and WalkStage's roam (or the
-    // tail) owns the frame instead. The march gait below keeps walking
-    // on persisted orders; the gate only stops overriding them.
-    if ( ! unit.matchups.enemies.exists(e =>
-      e.alive && e.visible && unit.pixelDistanceEdge(e) * Maff.inv32 <= AdvanceGate.advanceEnemyTiles)) {
-      Debugging.Probe.note("Gate", unit.id, "noEyes")
+    // AdvanceGate needs guns (owner order, Steamhammer zealot flap):
+    // with no live visible enemy able to hit us inside fifteen tiles
+    // the duel attack owns every frame - no slot dance, no formation,
+    // only engage. The march gait below keeps walking on persisted
+    // orders; the gate only stops overriding the attack.
+    val nearestArmedTiles = Maff.minBy(unit.matchups.threats.view.filter(t =>
+      t.alive && t.visible))(_.pixelDistanceEdge(unit.pixel))
+      .map(t => unit.pixelDistanceEdge(t) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    if ( ! AdvanceGate.enemyArmedNear(nearestArmedTiles)) {
+      Debugging.Probe.note("Gate", unit.id, "noGuns")
 
       return UnitControl.Declined
     }
