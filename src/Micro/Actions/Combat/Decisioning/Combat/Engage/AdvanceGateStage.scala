@@ -47,6 +47,11 @@ private[Decisioning] object AdvanceGateStage extends BehaviorStage("AdvanceGate"
     movedRecently: Boolean,
     outgunsBadly: Boolean,
     armedNear: Boolean): Boolean = {
+    // Rally into Pack DISABLED (owner order 2026-12-10): no vanguard
+    // rallies home - it walks its slot or goal instead. Kept for
+    // reference; see SquadRally.
+    if (true) return false
+
     // No pack to rally to (owner order, Drag_v_Zeal lone-hull endgame):
     // a hull with no living warrior mates holds its own pixel as
     // "home" and statues there instead of fighting - the duel, the
@@ -68,12 +73,6 @@ private[Decisioning] object AdvanceGateStage extends BehaviorStage("AdvanceGate"
       EngageAdvance.outlierRallyStandsDown(MotionVerdict.held(unit.id, With.frame)) ||
       (With.umsMode && unit.agent.toAttack.exists(t => t.visible && ! unit.hasLandPathTo(t))) ||
       (With.umsMode && unit.pixelDistanceCenter(home) * Mathematics.Maff.inv32 > Micro.Targeting.TargetRecall.recallTiles)) return false
-
-    // Overwhelming attack (owner order, Drag_v_LingsUpg): at crushing
-    // odds the pack walks at the enemy instead of rallying home -
-    // same bar the march reads, so the gait never splits the frame
-    // against it.
-    if (MarchOrders.overwhelmingAttack(unit)) return false
 
     unit.agent.act("RallyingToPack")
     // Arrived holds break on live contact (owner order): walk

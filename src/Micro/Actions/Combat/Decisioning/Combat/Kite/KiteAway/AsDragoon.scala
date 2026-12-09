@@ -5,7 +5,7 @@ import Mathematics.{Maff, Points, WoundMargin}
 import Micro.Actions.Combat.Decisioning.Combat.Combat
 import Micro.Actions.Combat.Decisioning.Kiting.{KiteEscape, KitePress, KiteProfile, KiteProfiles, KiteYield}
 import Micro.Agency.Commander
-import Micro.Coordination.Pushing.TrafficPriorities
+import Micro.Coordination.Pushing.{DragoonMakeRoom, TrafficPriorities}
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
@@ -121,6 +121,25 @@ object AsDragoon extends Micro.Actions.BehaviorContract {
         f.alive && f.id != unit.id && ! f.flying && f.unitClass.isWarrior && f.pixelDistanceEdge(unit) <= 0.5 * 32.0))
       if (KitePress.clearsEscape(unit.shieldPoints, boxedMates)) {
         Commander.pushAway(unit, unit.pixel, TrafficPriorities.Bump)
+      }
+    }
+    // Make room (owner order, Drag_v_LingsUpg): a dying blade, or a
+    // blade with melee on it, must not get wedged in its own pack -
+    // mates stacked inside two tenths back off through the traffic
+    // system instead of standing on the escape. PvZ presses at three
+    // blades, PvP at two; warriors only, so workers never part the
+    // pack. The push radius is the crowd itself: only stacked mates
+    // feel it, never the formation.
+    if (Protoss.Dragoon(unit)) {
+      val meleeNearPress = unit.matchups.threats.count(t =>
+        t.likelyStillThere && t.unitClass.melee && t.unitClass.isWarrior &&
+        unit.pixelDistanceEdge(t) <= DragoonMakeRoom.pressTiles * 32.0)
+      if (DragoonMakeRoom.needsRoom(
+        unit.shieldPoints,
+        meleeNearPress,
+        With.enemies.exists(_.isProtoss),
+        With.enemies.exists(_.isZerg))) {
+        Commander.pushAway(unit, unit.pixel, TrafficPriorities.Bump, DragoonMakeRoom.crowdTiles * 32.0)
       }
     }
     // No guns nearby, blades on top: a loaded hull still steps out

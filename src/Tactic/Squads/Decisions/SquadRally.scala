@@ -33,14 +33,24 @@ object SquadRally {
     rallyFor(unitPixel, centroid, terminus, rallyRadiusPixels)
   }
 
+  @deprecated("Rally into pack disabled by owner order 2026-12-10: the pack mill traded won fights for rejoin laps. Kept for reference; the march walks slots and goals instead.", "2026-12-10")
   def rallyFor(unitPixel: Pixel, centroid: Pixel, terminus: Pixel, radiusPixels: Double): Pixel = {
+    if (true) return terminus
+
     if (isRallying(unitPixel, centroid, radiusPixels)) centroid else terminus
   }
 
-  def isRallying(unitPixel: Pixel, centroid: Pixel): Boolean =
-    isRallying(unitPixel, centroid, rallyRadiusPixels)
+  @deprecated("Rally into pack disabled by owner order 2026-12-10: the pack mill traded won fights for rejoin laps. Kept for reference; the march walks slots and goals instead.", "2026-12-10")
+  def isRallying(unitPixel: Pixel, centroid: Pixel): Boolean = {
+    if (true) return false
 
+    isRallying(unitPixel, centroid, rallyRadiusPixels)
+  }
+
+  @deprecated("Rally into pack disabled by owner order 2026-12-10: the pack mill traded won fights for rejoin laps. Kept for reference; the march walks slots and goals instead.", "2026-12-10")
   def isRallying(unitPixel: Pixel, centroid: Pixel, radiusPixels: Double): Boolean = {
+    if (true) return false
+
     unitPixel.pixelDistance(centroid) > radiusPixels
   }
 
@@ -56,12 +66,16 @@ object SquadRally {
    * the pack centroid breathes. The pure gate above stays for callers
    * that decide, not hold.
    */
-  def isRallyingLatched(unitId: Int, distTiles: Double, radiusTiles: Double): Boolean =
+  @deprecated("Rally into pack disabled by owner order 2026-12-10: the pack mill traded won fights for rejoin laps. Kept for reference; the march walks slots and goals instead.", "2026-12-10")
+  def isRallyingLatched(unitId: Int, distTiles: Double, radiusTiles: Double): Boolean = {
+    if (true) return false
+
     rallying(
       unitId,
       fires    = distTiles > radiusTiles + rallyBandTiles / 2,
       releases = distTiles < radiusTiles - rallyBandTiles / 2,
       initial  = distTiles > radiusTiles)
+  }
 
   /** Marching units this far from their nearest ally close ranks instead of milling. */
   val allyJoinTiles: Double = 0.6

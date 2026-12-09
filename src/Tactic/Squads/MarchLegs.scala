@@ -161,6 +161,11 @@ object MarchLegs extends BehaviorContract {
   // where the guns are. Non-warriors keep their legs (no verdict gates
   // what never fights).
   private def rallyLeg(squad: Squad, unit: FriendlyUnitInfo, finalTravel: Pixel, suicide: Boolean, slotOpen: Boolean, overwhelm: Boolean): (Pixel, Boolean) = {
+    // Straggler rally DISABLED (owner order 2026-12-10): Rally into
+    // Pack is off - a lagging hull walks its slot or goal instead of
+    // rejoining the pack centroid. Kept for reference; see SquadRally.
+    if (true) return (finalTravel, false)
+
     val pack     = ?(unit.flying, squad.centroidAir, squad.centroidGround)
     val leash    = SquadRally.rallyRadiusFor(Protoss.Reaver(unit))
     val rallying = ! overwhelm && ! suicide && slotOpen && squad.fightConsensus && SquadRally.mayRally(unit.unitClass.isWarrior, unit.agent.shouldFight) && SquadRally.isRallyingLatched(
@@ -220,6 +225,12 @@ object MarchLegs extends BehaviorContract {
    * Templar duel alone by doctrine. Rally, never retreat.
    */
   private def outlierLeg(squad: Squad, unit: FriendlyUnitInfo, suicide: Boolean, slotOpen: Boolean, overwhelm: Boolean): (Boolean, Pixel) = {
+    // Outlier rally DISABLED (owner order 2026-12-10): Rally into Pack
+    // is off - a vanguard hull walks its slot or goal instead of
+    // rejoining the centroid. Kept for reference; see SquadRally.
+    if (true) return (false, unit.pixel)
+
+    if (unit.flying || Protoss.DarkTemplar(unit)) return (false, unit.pixel)
     if (unit.flying || Protoss.DarkTemplar(unit)) return (false, unit.pixel)
 
     val pack = squad.centroidGround

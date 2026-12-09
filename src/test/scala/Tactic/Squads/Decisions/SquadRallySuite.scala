@@ -8,8 +8,10 @@ class SquadRallySuite extends AnyFunSuite {
   private val centroid = Pixel(1000, 1000)
   private val terminus = Pixel(3000, 3000)
 
-  test("straggler beyond rally radius rejoins the centroid") {
-    assert(SquadRally.rallyFor(Pixel(1000, 1200), centroid, terminus) == centroid)
+  test("stragglers never rally home anymore, they walk their terminus") {
+    // Owner order 2026-12-10: Rally into Pack is disabled - a lagging
+    // hull walks its slot or goal instead of rejoining the centroid.
+    assert(SquadRally.rallyFor(Pixel(1000, 1200), centroid, terminus) == terminus)
   }
 
   test("unit inside rally radius keeps its terminus") {
@@ -24,19 +26,21 @@ class SquadRallySuite extends AnyFunSuite {
     assert(SquadRally.rallyFor(centroid, centroid, terminus) == terminus)
   }
 
-  test("isRallying mirrors the rally decision") {
-    assert(SquadRally.isRallying(Pixel(1000, 1200), centroid))
+  test("isRallying never fires anymore") {
+    // Owner order 2026-12-10: Rally into Pack is disabled.
+    assert( ! SquadRally.isRallying(Pixel(1000, 1200), centroid))
     assert( ! SquadRally.isRallying(Pixel(1050, 1050), centroid))
   }
 
-  test("slow hulls hold the line five tiles further out") {
+  test("slow hulls walk their terminus like everyone else") {
+    // Owner order 2026-12-10: the long leash retires with the rally.
     assert(SquadRally.rallyRadiusFor(slow = false) == SquadRally.rallyRadiusPixels)
     assert(SquadRally.rallyRadiusFor(slow = true) == SquadRally.rallyRadiusPixels + 5 * 32)
-    // 200px out rallies a normal unit but not a Reaver on the long leash.
-    assert(SquadRally.isRallying(Pixel(1000, 1200), centroid, SquadRally.rallyRadiusFor(slow = false)))
+    // 200px out used to rally a normal unit; now nobody rallies.
+    assert( ! SquadRally.isRallying(Pixel(1000, 1200), centroid, SquadRally.rallyRadiusFor(slow = false)))
     assert( ! SquadRally.isRallying(Pixel(1000, 1200), centroid, SquadRally.rallyRadiusFor(slow = true)))
-    // Past the long leash even a Reaver rejoins.
-    assert(SquadRally.isRallying(Pixel(1000, 1300), centroid, SquadRally.rallyRadiusFor(slow = true)))
+    // Past the long leash nobody rejoins either.
+    assert( ! SquadRally.isRallying(Pixel(1000, 1300), centroid, SquadRally.rallyRadiusFor(slow = true)))
     assert(SquadRally.rallyFor(Pixel(1000, 1200), centroid, terminus, SquadRally.rallyRadiusFor(slow = true)) == terminus)
   }
 
@@ -53,15 +57,13 @@ class SquadRallySuite extends AnyFunSuite {
     assert(SquadRally.mayRally(isWarrior = false, wantsFight = false))
   }
 
-  test("the rally latch holds through the boundary breathing") {
+  test("the rally latch stays disengaged") {
+    // Owner order 2026-12-10: Rally into Pack is disabled - the latch
+    // never engages, whatever the distance.
     val id = 424242
     assert( ! SquadRally.isRallyingLatched(id, 3.0, 4.0))
-    assert(SquadRally.isRallyingLatched(id, 5.0, 4.0))
-    assert(SquadRally.isRallyingLatched(id, 4.2, 4.0))
-    assert(SquadRally.isRallyingLatched(id, 3.8, 4.0))
-    assert( ! SquadRally.isRallyingLatched(id, 3.4, 4.0))
+    assert( ! SquadRally.isRallyingLatched(id, 5.0, 4.0))
     assert( ! SquadRally.isRallyingLatched(id, 4.2, 4.0))
-    assert(SquadRally.isRallyingLatched(id, 4.6, 4.0))
   }
 
   test("the escort anchor sits behind the pack away from the threat") {
