@@ -14,4 +14,13 @@ class ImaginationSuite extends AnyFunSuite {
     assert( ! Imagination.ghostBusted(tileVisibleNow = true, isBuilding = true, likelyBurrowed = false))
     assert( ! Imagination.ghostBusted(tileVisibleNow = true, isBuilding = false, likelyBurrowed = true))
   }
+
+  test("a bust newer than the sighting stays missing, a re-sighting resumes") {
+    // Owner order 2026-12-10 (Upg ghost loop): newer negative
+    // information beats the older track - no resurrection through
+    // prediction until something is actually seen again.
+    assert(Imagination.bustSuppressesPrediction(frameBusted = 1000, lastSeen = 500))
+    assert( ! Imagination.bustSuppressesPrediction(frameBusted = 500, lastSeen = 1000))
+    assert( ! Imagination.bustSuppressesPrediction(frameBusted = 500, lastSeen = 500))
+  }
 }

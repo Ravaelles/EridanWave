@@ -4,6 +4,7 @@ import Lifecycle.With
 import Mathematics.Maff
 import ProxyBwapi.Races.Zerg
 import ProxyBwapi.UnitTracking.{GhostUnit, Imagination}
+import Utilities.Time.Forever
 import bwapi.UnitType
 
 final class ForeignUnitInfo(bwapiUnit: bwapi.Unit, id: Int) extends BWAPICachedUnitProxy(bwapiUnit, id) {
@@ -11,6 +12,14 @@ final class ForeignUnitInfo(bwapiUnit: bwapi.Unit, id: Int) extends BWAPICachedU
   override val foreign: Option[ForeignUnitInfo] = Some(this)
 
   var lastImagination: Int = 0
+
+  /** Verified-empty stamp (owner order 2026-12-10, Upg ghost loop):
+    * the last frame we stared at this track's pixel with live vision
+    * and found nothing. Newer negative information than any older
+    * sighting - while it stands, the track stays missing instead of
+    * resurrecting through prediction. A re-sighting (lastSeen past
+    * the bust) resumes the track on its own, no reset needed. */
+  var frameBusted: Int = -Forever()
 
   override def update(): Unit = {
     if (GhostUnit(this)) {

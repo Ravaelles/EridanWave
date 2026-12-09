@@ -146,6 +146,7 @@ object HuntBehavior extends PerGame with Micro.Actions.BehaviorContract {
   def huntables(unit: FriendlyUnitInfo): Seq[UnitInfo] =
     With.units.enemy.view.filter(e =>
       e.alive
+      && ! e.busted
       && unit.canAttack(e)
       && (e.likelyStillThere
         || remembersMobile(With.framesSince(e.lastSeen))

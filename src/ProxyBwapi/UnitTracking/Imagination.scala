@@ -23,6 +23,14 @@ object Imagination {
   def ghostBusted(tileVisibleNow: Boolean, isBuilding: Boolean, likelyBurrowed: Boolean): Boolean =
     tileVisibleNow && ! isBuilding && ! likelyBurrowed
 
+  /**
+   * Busted track (pure flags for the suite): a bust newer than the
+   * last sighting is newer information - the track stays missing,
+   * never re-predicts. A re-sighting past the bust resumes it.
+   */
+  def bustSuppressesPrediction(frameBusted: Int, lastSeen: Int): Boolean =
+    frameBusted > lastSeen
+
   def checkVisibility(unit: ForeignUnitInfo): Unit = {
 
     // Yay, we see the unit!
@@ -105,11 +113,27 @@ object Imagination {
 
     // Seen-empty tile (owner order, UMS ghost): we stare at the memory
     // tile with live vision and the unit is not there - the track is
-    // stale right now, not in 480, so the duel stops dressing at it
-    // and the search stops re-walking it. Buildings and burrowed hulls
-    // own their branches above; prediction may still re-arm the trail
-    // later from fog, exactly like the cold trail it fast-forwards.
+    // bust right now. The bust is stamped only for units that would
+    // show if present: a cloaked or burrowed hull on the tile is
+    // invisible without being gone, and forgetting it would blind
+    // detection (ladder DT). Stamp or not, the track reads missing
+    // this frame; the stamp additionally bars re-prediction below, so
+    // a checked-empty track cannot resurrect every 128f and re-draw
+    // the walk-down to ground we already cleared. A re-sighting past
+    // the bust resumes the track on its own.
     if (ghostBusted(shouldBeVisible, unit.unitClass.isBuilding, likelyBurrowed)) {
+      unit.changeVisibility(Visibility.InvisibleMissing)
+      if ( ! unit.cloaked && ! unit.burrowed) unit.frameBusted = With.frame
+
+      return
+    }
+
+    // Verified-empty memory (owner order 2026-12-10, Upg ghost loop):
+    // a bust newer than the last sighting means we already checked
+    // where the track points and found nothing - keep it missing
+    // instead of re-imagining it every 128 frames and re-drawing the
+    // walk-down to checked-empty ground forever.
+    if (bustSuppressesPrediction(unit.frameBusted, unit.lastSeen)) {
       unit.changeVisibility(Visibility.InvisibleMissing)
 
       return

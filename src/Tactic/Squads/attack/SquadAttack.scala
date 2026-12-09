@@ -303,7 +303,7 @@ class SquadAttack extends Squad {
     Maff.minBy(With.units.enemy.filter(e => e.alive && e.visible))(e => attackKeyDistanceTo(e.pixel)).map(_.pixel)
 
   private def freshestFoggedContact: Option[UnitInfo] =
-    Maff.maxBy(With.units.enemy.filter(e => ! e.visible && With.framesSince(e.lastSeen) < Minutes(3)()))(_.lastSeen)
+    Maff.maxBy(With.units.enemy.filter(e => ! e.visible && ! e.busted && With.framesSince(e.lastSeen) < Minutes(3)()))(_.lastSeen)
 
   private def huntReached: Boolean =
     huntPixel.exists(p => units.exists(_.pixelDistanceCenter(p) < 32 * 6))

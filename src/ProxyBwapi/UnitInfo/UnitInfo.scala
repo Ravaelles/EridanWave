@@ -666,6 +666,10 @@ abstract class UnitInfo(val bwapiUnit: bwapi.Unit, val id: Int) extends UnitProx
     visibility == Visibility.Visible
     || visibility == Visibility.InvisibleNearby
     || visibility == Visibility.InvisibleBurrowed))
+  /** Busted memory (owner order 2026-12-10, Upg ghost loop): stared
+    * at empty with live vision more recently than last seen - the
+    * brown-background position is checked-empty, not a contact. */
+  @inline final def busted: Boolean = foreign.exists(f => f.frameBusted > lastSeen)
   @inline final def cloakedOrBurrowed: Boolean = cloaked || burrowed
   @inline final def effectivelyCloaked: Boolean = _effectivelyCloaked()
   private val _effectivelyCloaked = new Cache(() =>
