@@ -155,15 +155,4 @@ class SearchBehaviorSuite extends AnyFunSuite {
     assert( ! SearchBehavior.tabuBlocks(expiryFrame = 2000, nowFrame = 2960))
   }
 
-  test("a committed roam holds through distant blips, releases on visibility") {
-    // Owner order (Drag_v_LingsUpg): re-picking on every far-off
-    // blip mills the pack between destinations - the sweep holds
-    // until its spot shows, arrives, or the window lapses.
-    assert(SearchBehavior.releaseRoam(spotVisibleNow = true, arrived = false, heldFrames = 0))
-    assert(SearchBehavior.releaseRoam(spotVisibleNow = false, arrived = true, heldFrames = 0))
-    assert(SearchBehavior.releaseRoam(spotVisibleNow = false, arrived = false, heldFrames = 481))
-    assert( ! SearchBehavior.releaseRoam(spotVisibleNow = false, arrived = false, heldFrames = 480))
-    assert( ! SearchBehavior.releaseRoam(spotVisibleNow = false, arrived = false, heldFrames = 0))
-  }
-
 }

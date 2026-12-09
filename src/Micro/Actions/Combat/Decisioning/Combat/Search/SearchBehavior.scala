@@ -39,10 +39,8 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
 
   /** Latched spots by unit (reset per game): the search holds its
     * committed spot through sight and freshness flicker instead of
-    * re-picking every frame. Roam spots additionally ride out distant
-    * sighting blips - only the spot going visible, arrival, or the
-    * hold window releases them. */
-  private val searchSpots = mutable.HashMap[Int, (Pixel, Int, Boolean)]()
+    * re-picking every frame. */
+  private val searchSpots = mutable.HashMap[Int, (Pixel, Int)]()
 
   override def reset(): Unit = { searchSpots.clear(); tabuTiles.clear() }
 
@@ -81,16 +79,6 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     * blocks the tile, an expired one (or none) never does. */
   def tabuBlocks(expiryFrame: Int, nowFrame: Int): Boolean =
     nowFrame < expiryFrame
-
-  /**
-   * Roam release (pure flags for the suite, owner order,
-   * Drag_v_LingsUpg): a committed roam holds through distant sighting
-   * blips - only the spot going visible, arrival, or the hold window
-   * releases it. Re-picking on every far-off blip mills the pack
-   * between destinations instead of sweeping the map.
-   */
-  def releaseRoam(spotVisibleNow: Boolean, arrived: Boolean, heldFrames: Int): Boolean =
-    spotVisibleNow || arrived || heldFrames > searchHoldFrames
 
   /**
    * Search release (pure flags for the suite): a latched spot releases
@@ -210,7 +198,7 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     // and when the hold outlives its window. State rides the object,
     // reset per game. Only visible enemies release: sensed-but-unseen
     // foes are declined by the duel, so the walk-down holds them.
-    searchSpots.get(unit.id).foreach { case (pixel, frame, isRoam) =>
+    searchSpots.get(unit.id).foreach { case (pixel, frame) =>
       val arrived = unit.pixelDistanceCenter(pixel) <= searchArriveTiles * 32.0
       // Busted spot (owner order 2026-12-09, Upg stare-down): the
       // latched destination is under live vision right now with
@@ -220,18 +208,10 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
       val busted = SearchSpots.spotBusted(
         pixel.tile.valid && pixel.tile.visible,
         With.units.enemy.count(e => e.alive && e.totalHealth >= 1 && e.pixelDistanceCenter(pixel) <= SearchSpots.bustTiles * 32.0))
-      // Roam spots hold through distant blips (owner order,
-      // Drag_v_LingsUpg): only the spot going visible, arrival, or
-      // the window releases the sweep - a far-off sighting belongs to
-      // the squad hunt, never to a re-pick. Foe walk-downs keep the
-      // live-sighting release beside the bust.
-      val released =
-        if (isRoam) releaseRoam(pixel.tile.valid && pixel.tile.visible, arrived, With.frame - frame) || busted
-        else releaseSearch(
-          hasVisibleEnemies = With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior),
-          arrived = arrived,
-          heldFrames = With.frame - frame) || busted
-      if (released) {
+      if (releaseSearch(
+        hasVisibleEnemies = With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior),
+        arrived = arrived,
+        heldFrames = With.frame - frame) || busted) {
         searchSpots.remove(unit.id)
         // Checked means checked: an arrived or visibly-empty spot stays
         // out of every pick for two hold windows instead of re-latching
@@ -243,7 +223,7 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     val held = searchSpots.contains(unit.id)
     if ( ! gate && ! held) return false
 
-    val spot = if (held) searchSpots.get(unit.id).map { case (pixel, _, _) => (pixel, "held") }
+    val spot = if (held) searchSpots.get(unit.id).map { case (pixel, _) => (pixel, "held") }
       else pickSpot(unit)
     spot match {
       case None =>
@@ -251,7 +231,7 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
 
         false
       case Some((pixel, where)) =>
-        if ( ! held) searchSpots(unit.id) = (pixel, With.frame, where == "roam")
+        if ( ! held) searchSpots(unit.id) = (pixel, With.frame)
         if ((With.frame + unit.id) % 96 == 0)
           Debugging.Probe.note("Search", unit.id, s"$where at=${pixel.x},${pixel.y}")
         unit.agent.act("Search")
@@ -338,10 +318,7 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
    * cliff-separated tiles, and marching at one hangs the order until
    * the clock runs out. A hull whose half is unreachable converges on
    * its mate's half instead of the wall. Checked tiles stay out for
-   * the tabu window, so arrival means coverage. Only far ground
-   * counts (owner order, Drag_v_LingsUpg): the sweep commits twenty
-   * tiles out and holds until the spot shows - hopping between nearby
-   * tiles mills the pack around its own feet. */
+   * the tabu window, so arrival means coverage. */
   private def roamSpot(unit: FriendlyUnitInfo, ids: Seq[Int], blocked: Set[(Int, Int)]): Option[(Pixel, String)] = {
     var samples = Vector.newBuilder[(Int, Int, Int)]
     var tx = 0
@@ -356,10 +333,7 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
       tx += roamStrideTiles
     }
     val ranked = SearchSpots.tabu(SearchSpots.roam(samples.result()), blocked)
-    val far = ranked.filter { case (x, y) =>
-      SearchSpots.farEnough(unit.pixelDistanceCenter(Tile(x, y).center) * Maff.inv32) }
-    val pool = if (far.nonEmpty) far else ranked
-    val candidates = SearchSpots.preference(SearchSpots.assign(ids, pool).get(unit.id), pool)
+    val candidates = SearchSpots.preference(SearchSpots.assign(ids, ranked).get(unit.id), ranked)
     candidates.collectFirst { case (x, y) if unit.hasLivePathTo(Tile(x, y).center) => (Tile(x, y).center, "roam") }
   }
 }
