@@ -50,6 +50,7 @@ object MarchTerminus {
       (RetreatVerdict.shouldHold(
         unit.unitClass.isWarrior,
         Protoss.Reaver(unit),
+        Protoss.Corsair(unit),
         unit.squadIntent.canFlee,
         Protoss.HighTemplar(unit) && PsionicStorm.canCast(unit),
         unit.agent.shouldFight,
@@ -71,13 +72,15 @@ object MarchTerminus {
         pressSlowlot) ||
         // PvZ handful retreats to the natural choke: below ten hulls and
         // two hundred skim the line falls back and receives the wave
-        // there instead of trading in the open. Same gate on both arms.
+        // there instead of trading in the open. Corsairs never fall back
+        // with the line (owner order, Steamhammer flap). Same gate on
+        // both arms.
         // A weak handful holds home outright, enemy sighted or not:
         // marching blind out of the base donates the wave before it
         // arrives, and no consensus outranks the empty roster - only
         // recovery releases it. Ladder homes only: UMS duels are always
         // joined, never judged.
-        ! With.umsMode && (Tactic.Squads.Decisions.NaturalChokeRetreat.shouldRetreat(
+        ! With.umsMode && ! Protoss.Corsair(unit) && (Tactic.Squads.Decisions.NaturalChokeRetreat.shouldRetreat(
           With.enemies.exists(_.isZerg),
           With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
           facts.armyUnitsScore,
@@ -99,8 +102,11 @@ object MarchTerminus {
       toArmy = ! duelFallbackSolo)
     // An overwhelming line marches instead of going home: the same
     // release that frees the technique owns the march, or the two
-    // phases split the frame between home and the duel.
+    // phases split the frame between home and the duel. Corsairs never
+    // march home on an army verdict (owner order, Steamhammer flap):
+    // only their own flee owns their feet.
     val verdictRetreat = RetreatVerdict.heldArmy(With.frame) &&
+      ! Protoss.Corsair(unit) &&
       ! ClusterPosture.overrulesRetreat(squad.battlePosture, facts.armyUnitsScore) &&
       // Slowlot press (owner order, DragZeal): a pressing dragoon never
       // sees the army retreat - the squad may walk home without it.

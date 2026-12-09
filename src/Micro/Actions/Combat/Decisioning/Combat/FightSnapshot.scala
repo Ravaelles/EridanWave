@@ -157,9 +157,12 @@ object FightSnapshot {
         unit.totalHealth >= KiteProfiles.DragoonVsDragoons.contactHp))
   }
 
-  /** Retreat read: the held squad verdict, overruled by the cluster posture. */
+  /** Retreat read: the held squad verdict, overruled by the cluster posture.
+    * Corsairs never read it (owner order, Steamhammer flap): only their
+    * own flee owns their feet, never the army verdict. */
   private def readRetreat(unit: FriendlyUnitInfo): Boolean =
-    Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame) &&
+    ! ProxyBwapi.Races.Protoss.Corsair(unit) &&
+      Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame) &&
       ! Tactic.Squads.Decisions.ClusterPosture.overrulesRetreat(
         unit.squad.flatMap(_.battlePosture),
         Information.Battles.ArmyStrength.score(

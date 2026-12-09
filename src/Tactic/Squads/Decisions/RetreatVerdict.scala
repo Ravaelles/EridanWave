@@ -63,7 +63,9 @@ object RetreatVerdict extends PerGame with BehaviorContract {
    * Unified verdict (pure numbers for the suite): a warrior that may flee,
    * holds no storm cast, lost the skirmish verdict and may retreat, holds
    * the retreat - unless no enemy warrior is near enough to run from.
-   * A pressing dragoon never holds (owner order, DragZeal slowlots):
+   * Reavers keep their own brain and Corsairs keep their hunt: neither
+   * ever holds the shared verdict, so no bus vote drags them home. A
+   * pressing dragoon never holds (owner order, DragZeal slowlots):
    * same kernel the sim vote reads, so the bus and the technique never
    * disagree about it. Matches the march arm where the arms agree; where
    * they differ (committed hulls, casting Templars) it sides with the
@@ -72,6 +74,7 @@ object RetreatVerdict extends PerGame with BehaviorContract {
   def shouldHold(
     isWarrior: Boolean,
     isReaver: Boolean,
+    isCorsair: Boolean,
     canFlee: Boolean,
     stormHold: Boolean,
     shouldFight: Boolean,
@@ -84,6 +87,7 @@ object RetreatVerdict extends PerGame with BehaviorContract {
     pressSlowlot: Boolean = false): Boolean =
     isWarrior &&
       ! isReaver &&
+      ! isCorsair &&
       canFlee &&
       ! stormHold &&
       ! shouldFight &&

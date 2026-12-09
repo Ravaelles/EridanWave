@@ -7,6 +7,7 @@ class RetreatVerdictSuite extends AnyFunSuite {
   private def hold(
     isWarrior: Boolean = true,
     isReaver: Boolean = false,
+    isCorsair: Boolean = false,
     canFlee: Boolean = true,
     stormHold: Boolean = false,
     shouldFight: Boolean = false,
@@ -20,6 +21,7 @@ class RetreatVerdictSuite extends AnyFunSuite {
     RetreatVerdict.shouldHold(
       isWarrior,
       isReaver,
+      isCorsair,
       canFlee,
       stormHold,
       shouldFight,
@@ -68,6 +70,15 @@ class RetreatVerdictSuite extends AnyFunSuite {
 
   test("reavers keep their own brain") {
     assert( ! hold(isReaver = true))
+  }
+
+  test("corsairs are never managed by the retreat, only by their own flee") {
+    // Owner order (Steamhammer flap): a retreating Corsair walks into the
+    // guns that outrange it and dies - Retreat/CorsairSpread every other
+    // frame. The duel owns no retreat frames for them at all.
+    assert( ! hold(isCorsair = true))
+    assert( ! hold(isCorsair = true, nearestFoeWarriorTiles = 1.0))
+    assert(hold(isCorsair = false, nearestArmedTiles = 3.0))
   }
 
   test("a committed hull holds no retreat (sides with the technique arm)") {

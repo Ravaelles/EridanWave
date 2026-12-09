@@ -43,6 +43,7 @@ object RetreatVote {
         (RetreatVerdict.shouldHold(
           unit.unitClass.isWarrior,
           Protoss.Reaver(unit),
+          Protoss.Corsair(unit),
           unit.squadIntent.canFlee,
           Protoss.HighTemplar(unit) && PsionicStorm.canCast(unit),
           unit.agent.shouldFight,
@@ -67,9 +68,11 @@ object RetreatVote {
           NoRetreat.dragoonPressesSlowlot(unit)) ||
           // PvZ handful retreats to the natural choke: below ten hulls and
           // two hundred skim the line falls back and receives the wave
-          // there instead of trading in the open. Same gate on both arms.
+          // there instead of trading in the open. Corsairs never fall
+          // back with the line (owner order, Steamhammer flap): only
+          // their own flee owns their feet. Same gate on both arms.
           // Ladder homes only: UMS duels are always joined, never judged.
-          ! With.umsMode && NaturalChokeRetreat.shouldRetreat(
+          ! With.umsMode && ! Protoss.Corsair(unit) && NaturalChokeRetreat.shouldRetreat(
             With.enemies.exists(_.isZerg),
             With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
             unitsScore,

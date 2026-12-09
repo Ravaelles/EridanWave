@@ -108,6 +108,10 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
       ! Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame),
       unit.confidence11)
     val verdictRetreat = Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame) && ! overwhelmingLine &&
+      // Corsairs never read the verdict (owner order, Steamhammer flap):
+      // only their own flee owns their feet. Their own latch below keeps
+      // working - fleeing is dodging, withdrawing is marching home.
+      ! Protoss.Corsair(unit) &&
       // Slowlot press (owner order, DragZeal): a pressing dragoon never
       // sees the army retreat - same kernel the march arm reads, so
       // both arms release the hull together.
