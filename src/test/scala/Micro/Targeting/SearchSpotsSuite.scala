@@ -77,4 +77,12 @@ class SearchSpotsSuite extends AnyFunSuite {
     assert( ! SearchSpots.spotBusted(tileVisibleNow = true, enemiesNear = 1))
     assert( ! SearchSpots.spotBusted(tileVisibleNow = false, enemiesNear = 0))
   }
+
+  test("the blind sweep commits twenty tiles out, never to its own feet") {
+    assert(SearchSpots.roamFarTiles == 20.0)
+    assert(SearchSpots.farEnough(distTiles = 20.0))
+    assert(SearchSpots.farEnough(distTiles = 60.0))
+    assert( ! SearchSpots.farEnough(distTiles = 19.9))
+    assert( ! SearchSpots.farEnough(distTiles = 0.0))
+  }
 }

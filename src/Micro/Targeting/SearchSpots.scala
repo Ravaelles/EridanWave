@@ -118,10 +118,23 @@ object SearchSpots {
 
   /**
    * Busted spot (pure flags for the suite): the tile is under live
-   * vision right now and nothing with hit points stands within five -
+   * vision right now and nothing with hit points stands within ten -
    * the brown-background memory is wrong, release the latch and pick
    * a new target instead of standing around staring at it.
    */
   def spotBusted(tileVisibleNow: Boolean, enemiesNear: Int): Boolean =
     tileVisibleNow && enemiesNear == 0
+
+  /** Roam stride, in tiles (owner order, Drag_v_LingsUpg): the blind
+    * sweep commits to ground at least this far out - hopping between
+    * nearby tiles mills the pack around its own feet instead of
+    * covering the map, and every re-pick must mean progress. */
+  val roamFarTiles: Double = 20.0
+
+  /**
+   * Far roam ground (pure tiles for the suite): only spots past the
+   * roam stride count - the sweep walks somewhere worth walking to.
+   */
+  def farEnough(distTiles: Double): Boolean =
+    distTiles >= roamFarTiles
 }
