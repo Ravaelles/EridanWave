@@ -65,7 +65,7 @@ case class MatchupAnalysis(me: UnitInfo) {
   private val _others         = new Cache(() => _enemies() ++ _allies())
   private val _allUnits       = new Cache(() => _others() :+ me)
   private val _threats        = new Cache(() => _enemies().filter(threatens(_, me, ownSide = false)).filterNot(Protoss.Interceptor))
-  private val _targets        = new Cache(() => ?(me.unitClass.canAttack || me.unitClass.isTransport, _enemies().filter(threatens(me, _, ownSide = true)).filterNot(_.busted), Seq.empty))
+  private val _targets        = new Cache(() => ?(me.unitClass.canAttack || me.unitClass.isTransport, _enemies().filter(threatens(me, _, ownSide = true)), Seq.empty))
   private val _threatsInRange  = new Cache(() => _threats().filter(threat => threat.pixelRangeAgainst(me) >= threat.pixelDistanceEdge(me)))
   private val _targetsInRange  = new Cache(() => _targets().filter(target => target.visible && me.pixelRangeAgainst(target) >= target.pixelDistanceEdge(me) && (me.unitClass.groundMinRangeRaw <= 0 || me.pixelDistanceEdge(target) > 32.0 * 3.0)))
   /**

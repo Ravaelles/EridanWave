@@ -79,14 +79,9 @@ object TargetAcquisition extends BehaviorContract {
   // deliberately through the shared queue, so dropping it here just
   // re-picks the same head next frame - or worse, flaps to a solo duel
   // while the pack keeps chewing.
-  // A busted memory is not a target at all (owner order 2026-12-10,
-  // Upg ghost loop): stared-at-empty newer than the sighting, so even
-  // the pack head releases it - the rows below cannot re-offer a
-  // busted track, and pounding checked-empty ground must end.
   private def releaseStaleTarget(unit: FriendlyUnitInfo): Unit =
     if (unit.agent.toAttack.exists(t =>
-      t.busted
-      || ! t.alive
+      ! t.alive
       || TargetChaff.isChaff(t.unitClass)
       || Target.shouldDropLifted(t.unitClass.isFlyingBuilding, unit.canAttackAir)
       || (Target.shouldDropMemory(
