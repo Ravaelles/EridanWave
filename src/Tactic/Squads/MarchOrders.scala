@@ -98,7 +98,7 @@ object MarchOrders extends BehaviorContract {
     // dressed instead of sitting on its return slots - the Roam vote
     // below is posture now, and the legs stay inert without consensus,
     // so the column moves without dancing.
-    val marching = squad.fightConsensus || MarchTerminus.postureMarches(squad) || assault || toothless
+    val marching = squad.fightConsensus || MarchTerminus.postureMarches(squad) || assault || toothless || MarchOrders.overwhelmingAttack(unit)
     // Pair shuttles never march home: an empty ride that awaits, escorts
     // or rejoins belongs with the army, and marching it to a slot strands
     // the next Reaver exactly like the old fetch bug did. Loaded hulls
@@ -237,6 +237,20 @@ object MarchOrders extends BehaviorContract {
     }
     else Double.NegativeInfinity
   }
+
+  /**
+   * Overwhelming attack (owner order, Drag_v_LingsUpg): at crushing
+   * global odds the pack walks straight at the enemy and attacks - no
+   * rallying home, no advance-gate dance around a won fight. Same bar
+   * as the global dress-skip, so the march and the formation agree.
+   * Retreats, suicides, casters and slow hulls keep their own orders;
+   * callers add that context beside this read.
+   */
+  def overwhelmingAttack(unit: FriendlyUnitInfo): Boolean =
+    unit.unitClass.isWarrior && ! Protoss.Reaver(unit) && ! Protoss.HighTemplar(unit) &&
+      Micro.Actions.Combat.Decisioning.Formation.OverwhelminglyStronger.globally(
+        With.battles.globalAttack.us.skimStrengthTotal,
+        With.battles.globalAttack.enemy.skimStrengthTotal)
 
   /**
    * Outlier stand-down (thin game seam: the raw vote, shared by the

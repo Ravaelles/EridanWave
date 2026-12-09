@@ -7,11 +7,32 @@ import ProxyBwapi.UnitClasses.UnitClass
 import ProxyBwapi.UnitInfo.UnitInfo
 import ProxyBwapi.Upgrades.Upgrade
 import Utilities.?
+import Utilities.Time.Minutes
 import Utilities.UnitFilters.{IsRangedGoon, IsSpeedVulture, IsSpeedling, IsSpeedlot}
 
 object BattleFilters {
   def local(unit: UnitInfo): Boolean = any(unit) && unit.likelyStillThere
-  def global(unit: UnitInfo): Boolean = any(unit)
+  def global(unit: UnitInfo): Boolean = any(unit) && remembered(unit)
+
+  /**
+   * Remembered contact (owner order, Drag_v_LingsUpg): battles count
+   * live sightings and fresh tracks, not resurrected ghosts. A mover
+   * nobody has seen for three minutes is forgotten by force math -
+   * counting it inflates combat eval (twenty guns reading +4% against
+   * one ling) and the pack dresses against ghosts instead of
+   * attacking. Buildings, cloaked and burrowed hulls keep memory
+   * play: statics never move, and unseen blades stay answered.
+   * Friendlies are always known. UMS-only: ladder keeps every
+   * contact it ever confirmed.
+   */
+  def remembered(unit: UnitInfo): Boolean =
+    ! With.umsMode ||
+      unit.isFriendly ||
+      unit.unitClass.isBuilding ||
+      unit.visible ||
+      unit.cloaked ||
+      unit.burrowed ||
+      With.framesSince(unit.lastSeen) < Minutes(3)()
   
   private def any(unit: UnitInfo): Boolean = (
     unit.alive

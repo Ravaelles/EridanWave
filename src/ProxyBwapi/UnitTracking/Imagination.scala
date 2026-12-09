@@ -31,6 +31,26 @@ object Imagination {
   def bustSuppressesPrediction(frameBusted: Int, lastSeen: Int): Boolean =
     frameBusted > lastSeen
 
+  /**
+   * Stale track cutoff, in frames (owner order, Drag_v_LingsUpg):
+   * a mobile nobody has seen for three minutes is forgotten, not
+   * re-imagined - re-arming it resurrects ghosts that inflate combat
+   * eval and redraw walk-downs to checked-empty ground. Matches the
+   * contact-memory horizon everywhere else (remembersMobile, the
+   * fogged-contact pick, the recheck grid), so one rule retires
+   * tracks instead of three disagreeing. Buildings, burrowed hulls
+   * and home bodies with company keep today's recollections.
+   */
+  val staleTrackFrames: Int = Minutes(3)()
+
+  /**
+   * Stale mobile track (pure flags for the suite): old, homeless and
+   * companiless means forgotten - the prediction below must not
+   * re-arm it.
+   */
+  def dropsStaleTrack(isBuilding: Boolean, likelyBurrowed: Boolean, atHome: Boolean, hasCompany: Boolean, framesSinceSeen: Int): Boolean =
+    ! isBuilding && ! likelyBurrowed && ! atHome && ! hasCompany && framesSinceSeen >= staleTrackFrames
+
   def checkVisibility(unit: ForeignUnitInfo): Unit = {
 
     // Yay, we see the unit!
@@ -112,17 +132,21 @@ object Imagination {
     }
 
     // Seen-empty tile (owner order, UMS ghost): we stare at the memory
-    // tile with live vision and the unit is not there - the track is
-    // bust right now. The bust is stamped only for units that would
-    // show if present: a cloaked or burrowed hull on the tile is
-    // invisible without being gone, and forgetting it would blind
-    // detection (ladder DT). Stamp or not, the track reads missing
-    // this frame; the stamp additionally bars re-prediction below, so
-    // a checked-empty track cannot resurrect every 128f and re-draw
-    // the walk-down to ground we already cleared. A re-sighting past
-    // the bust resumes the track on its own.
+    // tile with live vision and the unit is not there - a life sign
+    // would show on a watched tile, so absence is death until a
+    // re-sighting says otherwise (units re-birth on sight, so a wrong
+    // call self-heals). Cloaked and burrowed hulls never die this
+    // way: an invisible blade standing on watched ground is hidden,
+    // not gone - forgetting it would blind detection. Movers only:
+    // masonry keeps today's missing read. The bust is stamped the
+    // same way, so a checked-empty track cannot resurrect every 128f
+    // and re-draw the walk-down to ground we already cleared.
     if (ghostBusted(shouldBeVisible, unit.unitClass.isBuilding, likelyBurrowed)) {
-      unit.changeVisibility(Visibility.InvisibleMissing)
+      if ( ! unit.cloaked && ! unit.burrowed && ! unit.unitClass.isBuilding) {
+        unit.changeVisibility(Visibility.Dead)
+      } else {
+        unit.changeVisibility(Visibility.InvisibleMissing)
+      }
       if ( ! unit.cloaked && ! unit.burrowed) unit.frameBusted = With.frame
 
       return
@@ -143,6 +167,19 @@ object Imagination {
     lazy val atHome     = unit.metro.exists(_.bases.exists(_.owner == unit.player))
     lazy val hasCompany = unit.matchups.allies.exists(ally => With.framesSince(ally.lastSeen) < 24 * 10 && ally.pixelDistanceEdge(unit) < 32 * 15)
     if (With.framesSince(unit.lastSeen) > 24 * 20 && ! atHome && ! hasCompany) {
+      unit.changeVisibility(Visibility.InvisibleMissing)
+
+      return
+    }
+
+    // Long-unseen movers stay missing (owner order, Drag_v_LingsUpg):
+    // re-arming a track nobody has seen for minutes resurrects ghosts
+    // that inflate combat eval and redraw walk-downs to checked-empty
+    // ground. The cold trail above already says missing; this keeps it
+    // missing instead of letting the re-try below re-arm it. Buildings,
+    // burrowed hulls and home bodies with company keep today's
+    // recollections; a re-sighting re-arms everything on its own.
+    if (dropsStaleTrack(unit.unitClass.isBuilding, likelyBurrowed, atHome, hasCompany, With.framesSince(unit.lastSeen))) {
       unit.changeVisibility(Visibility.InvisibleMissing)
 
       return

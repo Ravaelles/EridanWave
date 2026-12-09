@@ -69,6 +69,12 @@ private[Decisioning] object AdvanceGateStage extends BehaviorStage("AdvanceGate"
       (With.umsMode && unit.agent.toAttack.exists(t => t.visible && ! unit.hasLandPathTo(t))) ||
       (With.umsMode && unit.pixelDistanceCenter(home) * Mathematics.Maff.inv32 > Micro.Targeting.TargetRecall.recallTiles)) return false
 
+    // Overwhelming attack (owner order, Drag_v_LingsUpg): at crushing
+    // odds the pack walks at the enemy instead of rallying home -
+    // same bar the march reads, so the gait never splits the frame
+    // against it.
+    if (MarchOrders.overwhelmingAttack(unit)) return false
+
     unit.agent.act("RallyingToPack")
     // Arrived holds break on live contact (owner order): walk
     // through home instead of stopping three tiles out under fire.

@@ -23,4 +23,18 @@ class ImaginationSuite extends AnyFunSuite {
     assert( ! Imagination.bustSuppressesPrediction(frameBusted = 500, lastSeen = 1000))
     assert( ! Imagination.bustSuppressesPrediction(frameBusted = 500, lastSeen = 500))
   }
+
+  test("a long-unseen mover with no home or company stays missing") {
+    // Owner order (Drag_v_LingsUpg): re-arming a track nobody has seen
+    // for three minutes resurrects ghosts - the cold trail holds.
+    // Buildings, burrowed hulls, home bodies and grouped units keep
+    // today's recollections.
+    assert(Imagination.dropsStaleTrack(isBuilding = false, likelyBurrowed = false, atHome = false, hasCompany = false, framesSinceSeen = 4320))
+    assert(Imagination.dropsStaleTrack(isBuilding = false, likelyBurrowed = false, atHome = false, hasCompany = false, framesSinceSeen = 99999))
+    assert( ! Imagination.dropsStaleTrack(isBuilding = false, likelyBurrowed = false, atHome = false, hasCompany = false, framesSinceSeen = 4319))
+    assert( ! Imagination.dropsStaleTrack(isBuilding = true, likelyBurrowed = false, atHome = false, hasCompany = false, framesSinceSeen = 99999))
+    assert( ! Imagination.dropsStaleTrack(isBuilding = false, likelyBurrowed = true, atHome = false, hasCompany = false, framesSinceSeen = 99999))
+    assert( ! Imagination.dropsStaleTrack(isBuilding = false, likelyBurrowed = false, atHome = true, hasCompany = false, framesSinceSeen = 99999))
+    assert( ! Imagination.dropsStaleTrack(isBuilding = false, likelyBurrowed = false, atHome = false, hasCompany = true, framesSinceSeen = 99999))
+  }
 }

@@ -43,6 +43,11 @@ object MarchLabel {
 
   case object MarchingToSlot extends MarchLabel("Marching to formation slot")
 
+  /** Overwhelming attack (owner order, Drag_v_LingsUpg): at crushing
+    * odds the pack walks straight at the enemy and attacks - no
+    * rallying home, no advance-gate dance around a won fight. */
+  case object OverwhelmingAttack extends MarchLabel("Attacking")
+
   case object UmsHold extends MarchLabel("UmsHold")
 
   case object ReturningToSlot extends MarchLabel("Returning to slot")
