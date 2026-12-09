@@ -156,15 +156,18 @@ class SearchBehaviorSuite extends AnyFunSuite {
     assert( ! SearchBehavior.tabuBlocks(expiryFrame = 2000, nowFrame = 2960))
   }
 
-  test("a committed roam holds through distant blips, releases on visibility") {
+  test("a committed roam holds through distant blips, releases on empty visibility") {
     // Owner order (Drag_v_LingsUpg): re-picking on every far-off
-    // blip mills the pack between destinations - only the spot going
-    // visible, arrival, or the window releases the sweep.
-    assert(SearchBehavior.releaseRoam(spotVisibleNow = true, arrived = false, heldFrames = 0))
-    assert(SearchBehavior.releaseRoam(spotVisibleNow = false, arrived = true, heldFrames = 0))
-    assert(SearchBehavior.releaseRoam(spotVisibleNow = false, arrived = false, heldFrames = 481))
-    assert( ! SearchBehavior.releaseRoam(spotVisibleNow = false, arrived = false, heldFrames = 480))
-    assert( ! SearchBehavior.releaseRoam(spotVisibleNow = false, arrived = false, heldFrames = 0))
+    // blip mills the pack between destinations - only a visibly empty
+    // spot, arrival, or the window releases the sweep. A visible spot
+    // that still holds the enemy keeps the line walking at it instead
+    // of re-picking away from a contact it just found.
+    assert(SearchBehavior.releaseRoam(spotVisibleNow = true, spotHasEnemy = false, arrived = false, heldFrames = 0))
+    assert(SearchBehavior.releaseRoam(spotVisibleNow = false, spotHasEnemy = false, arrived = true, heldFrames = 0))
+    assert(SearchBehavior.releaseRoam(spotVisibleNow = false, spotHasEnemy = false, arrived = false, heldFrames = 481))
+    assert( ! SearchBehavior.releaseRoam(spotVisibleNow = true, spotHasEnemy = true, arrived = false, heldFrames = 0))
+    assert( ! SearchBehavior.releaseRoam(spotVisibleNow = false, spotHasEnemy = false, arrived = false, heldFrames = 480))
+    assert( ! SearchBehavior.releaseRoam(spotVisibleNow = false, spotHasEnemy = false, arrived = false, heldFrames = 0))
   }
 
   test("an unmoved hull without contact, trails or a live victim sweeps") {

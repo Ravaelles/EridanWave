@@ -85,12 +85,14 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
   /**
    * Roam release (pure flags for the suite, owner order,
    * Drag_v_LingsUpg): a committed roam holds through distant sighting
-   * blips - only the spot going visible, arrival, or the hold window
-   * releases it. Re-picking on every far-off blip mills the pack
-   * between destinations instead of sweeping the map.
+   * blips - only the spot going visible with nothing left on it,
+   * arrival, or the hold window releases it. Walking away from a
+   * visible spot that holds the enemy would donate the contact the
+   * sweep just found: with a foe inside ten tiles the line keeps
+   * walking at it, intending to attack, instead of re-picking away.
    */
-  def releaseRoam(spotVisibleNow: Boolean, arrived: Boolean, heldFrames: Int): Boolean =
-    spotVisibleNow || arrived || heldFrames > searchHoldFrames
+  def releaseRoam(spotVisibleNow: Boolean, spotHasEnemy: Boolean, arrived: Boolean, heldFrames: Int): Boolean =
+    (spotVisibleNow && ! spotHasEnemy) || arrived || heldFrames > searchHoldFrames
 
   /**
    * Search release (pure flags for the suite): a latched spot releases
@@ -264,11 +266,15 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
       // nothing left within ten tiles - the brown-background memory
       // is wrong, drop it and pick a new target instead of standing
       // around staring at it. Checked-empty tabus like an arrival.
-      val busted = SearchSpots.spotBusted(
-        pixel.tile.valid && pixel.tile.visible,
-        With.units.enemy.count(e => e.alive && e.totalHealth >= 1 && e.pixelDistanceCenter(pixel) <= SearchSpots.bustTiles * 32.0))
+      // A visible spot that still holds the enemy never releases the
+      // roam (owner order, Drag_v_LingsUpg): the line walks at the foe
+      // intending to attack it instead of re-picking away from a
+      // contact it just found.
+      val foesNearSpot = With.units.enemy.count(e => e.alive && e.totalHealth >= 1 && e.pixelDistanceCenter(pixel) <= SearchSpots.bustTiles * 32.0)
+      val spotVisible = pixel.tile.valid && pixel.tile.visible
+      val busted = SearchSpots.spotBusted(spotVisible, foesNearSpot)
       val released =
-        if (isRoam) releaseRoam(pixel.tile.valid && pixel.tile.visible, arrived, With.frame - frame) || busted
+        if (isRoam) releaseRoam(spotVisible, foesNearSpot > 0, arrived, With.frame - frame) || busted
         else releaseSearch(
           hasVisibleEnemies = With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior),
           arrived = arrived,
