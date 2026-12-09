@@ -78,7 +78,7 @@ object HuntBehavior extends PerGame with Micro.Actions.BehaviorContract {
   def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
-  def run(unit: FriendlyUnitInfo, roamHeld: Boolean = false): Boolean = {
+  def run(unit: FriendlyUnitInfo, roamHeld: Boolean = false, stuck: Boolean = false): Boolean = {
     val target = unit.agent.toAttack
     if ( ! shouldHunt(
       umsMode             = With.umsMode,
@@ -92,7 +92,8 @@ object HuntBehavior extends PerGame with Micro.Actions.BehaviorContract {
       targetBeyondSight   = target.exists(t => ! t.visible && unit.pixelsToGetInRange(t) > unit.sightPixels + sightMarginPixels),
       verdictDuel         = Tactic.Squads.Decisions.MotionVerdict.held(unit.id, With.frame) == Tactic.Squads.Decisions.MotionVerdict.Duel,
       dressHeld           = Tactic.Squads.Decisions.MotionVerdict.held(unit.id, With.frame) == Tactic.Squads.Decisions.MotionVerdict.Dress,
-      roamHeld            = roamHeld)) return false
+      roamHeld            = roamHeld,
+      stuck               = stuck)) return false
 
     val foe = latchedTarget(unit)
     if (foe.isEmpty) return false
@@ -268,12 +269,13 @@ object HuntBehavior extends PerGame with Micro.Actions.BehaviorContract {
     targetBeyondSight   : Boolean,
     verdictDuel         : Boolean,
     dressHeld           : Boolean,
-    roamHeld            : Boolean = false): Boolean =
+    roamHeld            : Boolean = false,
+    stuck               : Boolean = false): Boolean =
     // A latched duel pins the hull only beside a live duel: with no
     // target there is no live duel to protect, only a stale latch, so
     // the fresh trail owns the frame instead of the march mill
     // (1DragWounded f176-189: 13 blind frames milling while the volley
     // window rotted).
-    umsMode && (roamHeld || ! hasVisibleEnemies) && isWarrior && ! isReaver && canMove && ! (verdictDuel && hasTarget) && ! dressHeld && (
+    umsMode && (roamHeld || stuck || ! hasVisibleEnemies) && isWarrior && ! isReaver && canMove && ! (verdictDuel && hasTarget) && ! dressHeld && (
       ! hasTarget || targetBeyondPursuit || ( ! targetVisible && targetBeyondSight))
 }

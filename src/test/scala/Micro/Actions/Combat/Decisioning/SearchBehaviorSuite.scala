@@ -13,7 +13,8 @@ class SearchBehaviorSuite extends AnyFunSuite {
     hasVisibleEnemies: Boolean = false,
     freshExists: Boolean = false,
     hasHistory: Boolean = true,
-    roamHeld: Boolean = false): Boolean =
+    roamHeld: Boolean = false,
+    stuck: Boolean = false): Boolean =
     SearchBehavior.shouldSearch(
       umsMode,
       isWarrior,
@@ -22,7 +23,8 @@ class SearchBehaviorSuite extends AnyFunSuite {
       hasVisibleEnemies,
       freshExists,
       hasHistory,
-      roamHeld)
+      roamHeld,
+      stuck)
 
   test("a blind walker with history and no fresh trail mops up") {
     assert(search())
@@ -153,6 +155,38 @@ class SearchBehaviorSuite extends AnyFunSuite {
     assert(SearchBehavior.tabuBlocks(expiryFrame = 2000, nowFrame = 1999))
     assert( ! SearchBehavior.tabuBlocks(expiryFrame = 2000, nowFrame = 2000))
     assert( ! SearchBehavior.tabuBlocks(expiryFrame = 2000, nowFrame = 2960))
+  }
+
+  test("an unmoved hull without contact, trails or a live victim sweeps") {
+    // Owner order (Drag_v_LingsUpg): ten frames without a position
+    // change hand the feet to the mop-up even under a held dress -
+    // the march mill owns feet that go nowhere. Retreat, contact,
+    // fresh trails and live targets keep theirs; busted tracks never
+    // count as contact.
+    assert(SearchBehavior.stuckSearchFrames == 10)
+    assert(SearchBehavior.stuckRoamTiles == 30.0)
+    assert(SearchBehavior.stuckToSearch(unchangedFrames = 10))
+    assert(SearchBehavior.stuckToSearch(unchangedFrames = 400))
+    assert( ! SearchBehavior.stuckToSearch(unchangedFrames = 9))
+    assert(SearchBehavior.stuckFarEnough(distTiles = 30.0))
+    assert( ! SearchBehavior.stuckFarEnough(distTiles = 29.9))
+    assert(SearchBehavior.stuckMopUp(umsMode = true, unchangedFrames = 10, retreatHeld = false, nearestEnemyTiles = 10.0, freshExists = false, hasTarget = false))
+    assert( ! SearchBehavior.stuckMopUp(umsMode = false, unchangedFrames = 400, retreatHeld = false, nearestEnemyTiles = 100.0, freshExists = false, hasTarget = false))
+    assert( ! SearchBehavior.stuckMopUp(umsMode = true, unchangedFrames = 9, retreatHeld = false, nearestEnemyTiles = 100.0, freshExists = false, hasTarget = false))
+    assert( ! SearchBehavior.stuckMopUp(umsMode = true, unchangedFrames = 400, retreatHeld = true, nearestEnemyTiles = 100.0, freshExists = false, hasTarget = false))
+    assert( ! SearchBehavior.stuckMopUp(umsMode = true, unchangedFrames = 400, retreatHeld = false, nearestEnemyTiles = 9.9, freshExists = false, hasTarget = false))
+    assert( ! SearchBehavior.stuckMopUp(umsMode = true, unchangedFrames = 400, retreatHeld = false, nearestEnemyTiles = 100.0, freshExists = true, hasTarget = false))
+    assert( ! SearchBehavior.stuckMopUp(umsMode = true, unchangedFrames = 400, retreatHeld = false, nearestEnemyTiles = 100.0, freshExists = false, hasTarget = true))
+  }
+
+  test("a stuck hull searches through distant blips, a held hull keeps today's gate") {
+    // The stuck bypass only opens the blind gate for unmoved hulls -
+    // moving hulls keep the exact old verdicts.
+    assert(search(hasVisibleEnemies = true, stuck = true))
+    assert(search(hasVisibleEnemies = true, freshExists = true, stuck = true))
+    assert( ! search(hasVisibleEnemies = true))
+    assert( ! search(hasVisibleEnemies = true, freshExists = true))
+    assert(search())
   }
 
 }

@@ -130,9 +130,10 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     hasVisibleEnemies: Boolean,
     freshExists: Boolean,
     hasHistory: Boolean,
-    roamHeld: Boolean = false): Boolean =
+    roamHeld: Boolean = false,
+    stuck: Boolean = false): Boolean =
     umsMode && isWarrior && ! isReaver && canMove && hasHistory &&
-      (roamHeld || (! freshExists && ! hasVisibleEnemies))
+      (roamHeld || stuck || (! freshExists && ! hasVisibleEnemies))
 
   /**
    * Lone hull (thin game read over the squad): no other living warrior
@@ -157,7 +158,47 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
   def noEnemyNear(distancesPx: Seq[Double]): Boolean =
     distancesPx.forall(_ > searchNoContactTiles * 32.0)
 
-  def run(unit: FriendlyUnitInfo, roamHeld: Boolean = false): Boolean = {
+  /** Stuck window, in frames (owner order, Drag_v_LingsUpg): a hull
+    * that hasn't changed position this long isn't holding - it's hung.
+    * Volley plants own their frames through the duel, never through
+    * the mop-up, so an unmoved hull with no contact, no fresh trail
+    * and no designated victim belongs to the sweep instead of the
+    * march mill. */
+  val stuckSearchFrames: Int = 10
+  def stuckToSearch(unchangedFrames: Int): Boolean =
+    unchangedFrames >= stuckSearchFrames
+
+  /** Stuck sweep stride, in tiles (owner order, Drag_v_LingsUpg): an
+    * unmoved hull re-seeks ground at least this far out, elsewhere -
+    * re-picking nearby just re-hangs the same wall. */
+  val stuckRoamTiles: Double = 30.0
+  def stuckFarEnough(distTiles: Double): Boolean =
+    distTiles >= stuckRoamTiles
+
+  /**
+   * Stuck mop-up ownership (pure flags for the suite): an unmoved
+   * UMS hull with no contact inside the no-search band, no fresh
+   * trail and no visible designated victim belongs to the sweep even
+   * under a held dress - the march mill owns feet that go nowhere. A
+   * ghost designation never protects the mill: only a live target
+   * does. Retreat, live contact, fresh trails and duels keep their
+   * frames; ladder never fires (the legs below gate on UMS anyway,
+   * so nothing to walk). Busted tracks never count as contact:
+   * checked-empty is not a press.
+   */
+  def stuckMopUp(
+    umsMode: Boolean,
+    unchangedFrames: Int,
+    retreatHeld: Boolean,
+    nearestEnemyTiles: Double,
+    freshExists: Boolean,
+    hasTarget: Boolean): Boolean =
+    umsMode && ! retreatHeld && ! hasTarget &&
+      stuckToSearch(unchangedFrames) &&
+      nearestEnemyTiles >= searchNoContactTiles &&
+      ! freshExists
+
+  def run(unit: FriendlyUnitInfo, roamHeld: Boolean = false, stuck: Boolean = false): Boolean = {
     // All gates live beside the suite - run only feeds them. Lone
     // walk-downs belong to the duel and the march (ChaseVisible):
     // the mop-up never walks a visible foe down, pack or no pack.
@@ -189,7 +230,8 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
       HuntBehavior.huntables(unit).exists(t =>
         HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding)),
       With.units.everEnemy.nonEmpty,
-      roamHeld)
+      roamHeld,
+      stuck)
     // Latched search (owner order, ZDLings Walk/Search flap): once the
     // search owns a frame it holds its spot through sight and freshness
     // flicker - re-picking every frame trades the march between the
@@ -318,7 +360,10 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
    * cliff-separated tiles, and marching at one hangs the order until
    * the clock runs out. A hull whose half is unreachable converges on
    * its mate's half instead of the wall. Checked tiles stay out for
-   * the tabu window, so arrival means coverage. */
+   * the tabu window, so arrival means coverage. An unmoved hull
+   * re-seeks thirty-plus tiles out (owner order, Drag_v_LingsUpg):
+   * re-picking nearby just re-hangs the same wall.
+   */
   private def roamSpot(unit: FriendlyUnitInfo, ids: Seq[Int], blocked: Set[(Int, Int)]): Option[(Pixel, String)] = {
     var samples = Vector.newBuilder[(Int, Int, Int)]
     var tx = 0
@@ -333,7 +378,13 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
       tx += roamStrideTiles
     }
     val ranked = SearchSpots.tabu(SearchSpots.roam(samples.result()), blocked)
-    val candidates = SearchSpots.preference(SearchSpots.assign(ids, ranked).get(unit.id), ranked)
+    val pool =
+      if (stuckToSearch(unit.lastChangedPosition)) {
+        val far = ranked.filter { case (x, y) =>
+          stuckFarEnough(unit.pixelDistanceCenter(Tile(x, y).center) * Maff.inv32) }
+        if (far.nonEmpty) far else ranked
+      } else ranked
+    val candidates = SearchSpots.preference(SearchSpots.assign(ids, pool).get(unit.id), pool)
     candidates.collectFirst { case (x, y) if unit.hasLivePathTo(Tile(x, y).center) => (Tile(x, y).center, "roam") }
   }
 }

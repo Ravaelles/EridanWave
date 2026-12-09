@@ -7,6 +7,7 @@ import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold}
 import Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior
+import Micro.Actions.Combat.Decisioning.Combat.Search.SearchBehavior
 import Micro.Actions.Combat.Decisioning.Combat.Dress.{ApproachEnemyFormation, DressSnapshot}
 import Micro.Actions.Combat.Decisioning.Combat.Technique.WalkStage
 import Micro.Actions.Combat.Decisioning.Combat.Engage.CloseDuelStage
@@ -110,14 +111,24 @@ object FightSnapshot {
       // March owns the feet exactly when the WalkStage mop-up yields
       // them: the dress keeps forming frames and the roam keeps the
       // rest - but never a held retreat, which the Retreat family
-      // owns outright. One kernel, two readers - the hint and the
-      // stage never disagree about who walks.
+      // owns outright, and never an unmoved hull, which the stuck
+      // rule hands to the sweep. One kernel, two readers - the hint
+      // and the stage never disagree about who walks.
       marchOwnsFeet = ! WalkStage.mopUpOwnsUnclaimed(
         dressHeld = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Dress,
         retreatHeld = retreatHeldArmy,
         hasVisibleEnemies = With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior),
         freshExists = HuntBehavior.huntables(unit).exists(t =>
-          HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding))) && ! retreatHeldArmy,
+          HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding))) &&
+        ! SearchBehavior.stuckMopUp(
+          With.umsMode,
+          unit.lastChangedPosition,
+          retreatHeldArmy,
+          Maff.minBy(With.units.enemy.view.filter(e => e.alive && ! e.busted))(unit.pixelDistanceEdge(_))
+            .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity),
+          HuntBehavior.huntables(unit).exists(t =>
+            HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding)),
+          unit.agent.toAttack.exists(_.visible)) && ! retreatHeldArmy,
       crucialVictimArmed = false,
       retreatOrdered = readRetreat(unit),
       loadedShot = VolleyHold.isAllowedToVolley(

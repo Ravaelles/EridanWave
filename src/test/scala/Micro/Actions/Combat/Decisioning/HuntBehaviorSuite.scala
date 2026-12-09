@@ -20,7 +20,8 @@ class HuntBehaviorSuite extends AnyFunSuite {
     targetBeyondSight   : Boolean = false,
     verdictDuel         : Boolean = false,
     dressHeld           : Boolean = false,
-    roamHeld            : Boolean = false): Boolean =
+    roamHeld            : Boolean = false,
+    stuck               : Boolean = false): Boolean =
     HuntBehavior.shouldHunt(
       umsMode,
       hasVisibleEnemies,
@@ -33,7 +34,8 @@ class HuntBehaviorSuite extends AnyFunSuite {
       targetBeyondSight,
       verdictDuel,
       dressHeld,
-      roamHeld)
+      roamHeld,
+      stuck)
 
   test("a blind walker with no target mops up") {
     assert(hunt())
@@ -126,6 +128,17 @@ class HuntBehaviorSuite extends AnyFunSuite {
     assert(hunt(hasVisibleEnemies = true, roamHeld = true))
     assert(hunt(hasVisibleEnemies = false, roamHeld = true))
     assert( ! hunt(hasVisibleEnemies = true))
+    assert(hunt(hasVisibleEnemies = false))
+  }
+
+  test("an unmoved hull hunts through distant blips, a moving hull keeps today's gate") {
+    // Owner order (Drag_v_LingsUpg): the stuck bypass only opens the
+    // blind gate for unmoved hulls - the march mill owns feet that go
+    // nowhere, while moving hulls keep the exact old verdicts.
+    assert(hunt(hasVisibleEnemies = true, stuck = true))
+    assert(hunt(hasVisibleEnemies = true, hasTarget = true, targetBeyondPursuit = true, stuck = true))
+    assert( ! hunt(hasVisibleEnemies = true))
+    assert( ! hunt(hasVisibleEnemies = true, hasTarget = true, targetBeyondPursuit = true))
     assert(hunt(hasVisibleEnemies = false))
   }
 }

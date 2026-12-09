@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Combat.Technique
 
 import Lifecycle.With
+import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Actions.Combat.Decisioning.Combat.{Combat}
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
@@ -47,6 +48,26 @@ private[Decisioning] object WalkStage extends BehaviorStage("Walk", DispatchBand
     // frames milling while the volley window rotted).
     if (HuntBehavior.huntLatched(unit)) return UnitControl.claimedIf(HuntBehavior.run(unit))
 
+    // Stuck mop-up (owner order, Drag_v_LingsUpg): an unmoved hull
+    // with no contact, no fresh trail and no designated victim belongs
+    // to the sweep even under a held dress - the march mill owns feet
+    // that go nowhere. Computed once, read by both legs below and the
+    // march-ownership kernel beside the dispatch, so the two never
+    // disagree about whose feet these are.
+    val dressHeldNow = Tactic.Squads.Decisions.MotionVerdict.held(unit.id, With.frame) == Tactic.Squads.Decisions.MotionVerdict.Dress
+    val retreatHeldNow = Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame)
+    val freshExistsNow = HuntBehavior.huntables(unit).exists(t =>
+      HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding))
+    val nearestEnemyNow = Maff.minBy(With.units.enemy.view.filter(e => e.alive && ! e.busted))(unit.pixelDistanceEdge(_))
+      .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    val stuckMopUp = SearchBehavior.stuckMopUp(
+      With.umsMode,
+      unit.lastChangedPosition,
+      retreatHeldNow,
+      nearestEnemyNow,
+      freshExistsNow,
+      unit.agent.toAttack.exists(_.visible))
+
     if (combat.technique == Walk) {
       // Fresh trails hunt first (owner order, 1DragWounded): blind with
       // a fresh memory the hull walks the trail down instead of roaming
@@ -56,8 +77,8 @@ private[Decisioning] object WalkStage extends BehaviorStage("Walk", DispatchBand
       // distant sighting blips (one holder with the Hunt roam above),
       // local contact releases it.
       val roamHeld = HuntBehavior.roamHeld(unit)
-      val hunted = HuntBehavior.run(unit, roamHeld)
-      val searched = ! hunted && SearchBehavior.run(unit, roamHeld)
+      val hunted = HuntBehavior.run(unit, roamHeld, stuckMopUp)
+      val searched = ! hunted && SearchBehavior.run(unit, roamHeld, stuckMopUp)
 
       return UnitControl.claimedIf(if (hunted || searched) true else combat.maneuvers.walk())
     }
@@ -68,21 +89,21 @@ private[Decisioning] object WalkStage extends BehaviorStage("Walk", DispatchBand
     // trail down instead of roaming ghosts; stale trails roam through
     // the search below. The dress and the retreat keep frames where
     // contact or a fresh trail exists to form against - with nothing
-    // left to dress for the mop-up roams instead of milling.
-    val dressHeld =
-      Tactic.Squads.Decisions.MotionVerdict.held(unit.id, With.frame) == Tactic.Squads.Decisions.MotionVerdict.Dress
-    val retreatHeld = Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame)
+    // left to dress for the mop-up roams instead of milling. An
+    // unmoved hull reads the stuck rule above: the dress never pins
+    // feet that go nowhere.
+    val dressHeld = dressHeldNow
+    val retreatHeld = retreatHeldNow
     val hasVisibleEnemies = With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior)
-    val freshExists = HuntBehavior.huntables(unit).exists(t =>
-      HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding))
-    if ( ! mopUpOwnsUnclaimed(dressHeld, retreatHeld, hasVisibleEnemies, freshExists)) return UnitControl.Declined
+    val freshExists = freshExistsNow
+    if ( ! mopUpOwnsUnclaimed(dressHeld, retreatHeld, hasVisibleEnemies, freshExists) && ! stuckMopUp) return UnitControl.Declined
     // One roam vintage for both legs below (owner order, unit-state
     // follow-up N1): the hunt and the search roam the same spot
     // through the same flicker instead of trading destinations.
     val roamHeld = HuntBehavior.roamHeld(unit)
-    if (HuntBehavior.run(unit, roamHeld)) return UnitControl.Claimed
+    if (HuntBehavior.run(unit, roamHeld, stuckMopUp)) return UnitControl.Claimed
 
-    return UnitControl.claimedIf(SearchBehavior.run(unit, roamHeld))
+    return UnitControl.claimedIf(SearchBehavior.run(unit, roamHeld, stuckMopUp))
 
     UnitControl.Declined
   }
