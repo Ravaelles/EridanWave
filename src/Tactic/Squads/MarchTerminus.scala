@@ -58,7 +58,15 @@ object MarchTerminus {
         marchUnit.nearestArmedTiles,
         facts.proxyRush,
         MacroFacts.enemyHardCounterKnown,
-        Maff.minBy(With.units.enemy.view.filter(e => e.alive && e.unitClass.isWarrior))(_.pixelDistanceCenter(unit.pixel))
+        // Lonely pack (owner order, Steamhammer mass retreat): no live
+        // visible enemy ground warrior inside twenty tiles of the pack
+        // centroid means nothing to withdraw from - fog memories and
+        // fliers never count, so one hull's ghost never routes the army
+        // through the shared bus. Same read on both arms, or the arms
+        // disagree about whose ghost it is.
+        Maff.minBy(With.units.enemy.view.filter(e =>
+          e.alive && e.visible && e.unitClass.isWarrior && ! e.unitClass.isFlyer))(
+          _.pixelDistanceCenter(unit.squad.map(_.centroidGround).getOrElse(unit.pixel)))
           .map(e => unit.pixelDistanceCenter(e.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity),
         pressSlowlot) ||
         // PvZ handful retreats to the natural choke: below ten hulls and

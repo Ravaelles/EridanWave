@@ -46,12 +46,15 @@ object RetreatVerdict extends PerGame with BehaviorContract {
     umsMode && frame < umsNoRetreatFrames
 
   /**
-   * No enemy warriors inside this, in tiles, and there is nothing to
-   * retreat from: the vote stays fight no matter what the skirmish
-   * verdict just said, so Reinforcements marching through empty ground
-   * never route on fog flicker or stale news.
+   * No visible enemy ground warriors inside this, in tiles of the squad
+   * centroid, and there is nothing to retreat from: the vote stays fight
+   * no matter what the skirmish verdict just said, so Reinforcements
+   * marching through empty ground never route on fog flicker or stale
+   * news - and one hull's unseen ghost never routes the whole army
+   * through the shared bus. Fog memories and fliers never count: only
+   * live visible ground contact justifies a withdrawal.
    */
-  val lonelyTiles: Double = 12.0
+  val lonelyTiles: Double = 20.0
 
   def lonely(nearestEnemyWarriorTiles: Double): Boolean =
     nearestEnemyWarriorTiles > lonelyTiles

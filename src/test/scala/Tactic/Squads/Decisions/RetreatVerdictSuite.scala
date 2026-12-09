@@ -166,13 +166,14 @@ class RetreatVerdictSuite extends AnyFunSuite {
     assert( ! RetreatVerdict.held(id = 7, frame = 100))
   }
 
-  test("no enemy warriors inside twelve tiles means no retreat, ever") {
-    assert(RetreatVerdict.lonely(12.01))
-    assert( ! RetreatVerdict.lonely(12.0))
+  test("no visible enemy ground warriors inside twenty tiles means no retreat, ever") {
+    assert(RetreatVerdict.lonelyTiles == 20.0)
+    assert(RetreatVerdict.lonely(20.01))
+    assert( ! RetreatVerdict.lonely(20.0))
     assert( ! RetreatVerdict.lonely(0.0))
-    assert(hold(nearestFoeWarriorTiles = 12.0, nearestArmedTiles = 3.0))
-    assert( ! hold(nearestFoeWarriorTiles = 12.01))
+    assert(hold(nearestFoeWarriorTiles = 20.0, nearestArmedTiles = 3.0))
+    assert( ! hold(nearestFoeWarriorTiles = 20.01))
     assert( ! hold(nearestFoeWarriorTiles = 100.0))
-    assert(hold(nearestFoeWarriorTiles = 11.9, nearestArmedTiles = 3.0))
+    assert(hold(nearestFoeWarriorTiles = 19.9, nearestArmedTiles = 3.0))
   }
 }
