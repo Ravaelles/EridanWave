@@ -136,8 +136,7 @@ class SearchBehaviorSuite extends AnyFunSuite {
     assert( ! SearchBehavior.walkdownReachable(isFlying = false, pathExists = false))
   }
 
-  test("a held roam rides out distant sighting blips, fresh trails still defer") {
-    // Owner order (unit-state follow-up N1, ZealDrag_v_Lings mill):
+  test("a held roam rides out distant sighting blips, fresh trails still defer") {    // Owner order (unit-state follow-up N1, ZealDrag_v_Lings mill):
     // the same flicker that blinks the hunt blinks the search - a held
     // roam keeps walking through distant blips instead of ping-ponging
     // with the terminus walk. Fresh trails still defer to the hunt
@@ -155,6 +154,17 @@ class SearchBehaviorSuite extends AnyFunSuite {
     assert(SearchBehavior.tabuBlocks(expiryFrame = 2000, nowFrame = 1999))
     assert( ! SearchBehavior.tabuBlocks(expiryFrame = 2000, nowFrame = 2000))
     assert( ! SearchBehavior.tabuBlocks(expiryFrame = 2000, nowFrame = 2960))
+  }
+
+  test("a committed roam holds through distant blips, releases on visibility") {
+    // Owner order (Drag_v_LingsUpg): re-picking on every far-off
+    // blip mills the pack between destinations - only the spot going
+    // visible, arrival, or the window releases the sweep.
+    assert(SearchBehavior.releaseRoam(spotVisibleNow = true, arrived = false, heldFrames = 0))
+    assert(SearchBehavior.releaseRoam(spotVisibleNow = false, arrived = true, heldFrames = 0))
+    assert(SearchBehavior.releaseRoam(spotVisibleNow = false, arrived = false, heldFrames = 481))
+    assert( ! SearchBehavior.releaseRoam(spotVisibleNow = false, arrived = false, heldFrames = 480))
+    assert( ! SearchBehavior.releaseRoam(spotVisibleNow = false, arrived = false, heldFrames = 0))
   }
 
   test("an unmoved hull without contact, trails or a live victim sweeps") {
