@@ -301,8 +301,11 @@ object BeDarkTemplar extends Action {
         // Lone raiders march on the enemy base instead of holding empty
         // ground: standing still donates time while the hunt has nothing,
         // and the squad's rejoin leg does not apply to hunters operating
-        // alone. Only when the base is known; an unscouted map keeps the
-        // old hold-and-rejoin.
+        // alone. Only when the base is known; an unscouted map sweeps
+        // the freshest live memory instead of holding for a base that
+        // may not exist - standing on an empty pixel while enemies live
+        // elsewhere is how raids rot. Truly nothing known keeps the old
+        // hold-and-rejoin.
         With.scouting.enemyMain match {
           case Some(base) =>
             unit.agent.act("DarkTemplarMarch")
@@ -310,7 +313,13 @@ object BeDarkTemplar extends Action {
             Commander.move(unit)
           case None =>
             unit.agent.act("DarkTemplarHold")
-            rejoinSquad(unit)
+            if ( ! rejoinSquad(unit)) {
+              Maff.minBy(With.units.enemy.view.filter(_.alive))(unit.pixelDistanceCenter(_)).foreach(foe => {
+                unit.agent.act("DarkTemplarMarch")
+                unit.agent.forceTo(foe.pixel)
+                Commander.move(unit)
+              })
+            }
         }
     }
   }

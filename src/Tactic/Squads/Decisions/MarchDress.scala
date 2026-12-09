@@ -67,6 +67,25 @@ object MarchDress {
   def enemyNear(distTiles: Double): Boolean =
     distTiles <= dressEnemyRadiusTiles
 
+  /**
+   * Fighting-squad window, in frames (owner order, Drag_v_LingsUpg):
+   * attacked or fired inside this window the squad is fighting, not
+   * forming - half the pack must never dress while the other half
+   * duels. Cooling guns are the exception below: a hull that cannot
+   * shoot yet may still adjust while the line fights.
+   */
+  val fightingFrames: Int = 30
+
+  /** Cooling guns may still dress while the squad fights, in frames. */
+  val fightingCooldownFrames: Int = 10
+
+  /**
+   * Recent fight (pure frames for the suite): attacked or fired this
+   * recently means contact, not parade ground.
+   */
+  def foughtRecently(framesSinceDamage: Int, framesSinceFired: Int): Boolean =
+    framesSinceDamage <= fightingFrames || framesSinceFired <= fightingFrames
+
   /** Guns that can walk us down, in tiles past their reach: a leader a
     * threat can hit after two tiles never poses for the pack - holding
     * still under incoming fire donates the hull. */

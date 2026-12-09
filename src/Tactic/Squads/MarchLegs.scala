@@ -290,7 +290,13 @@ object MarchLegs extends BehaviorContract {
     // within two tiles past its reach owns the frame - the line walks
     // instead of donating a standing hull.
     val threatInReach = unit.matchups.threatsInPixels(MarchDress.threatReachTiles * 32.0).nonEmpty
-    val waiting      = ! overwhelm && ! suicide && slotOpen && MarchDress.shouldHoldForPack(
+    // No dressing while the squad fights (owner order, Drag_v_LingsUpg):
+    // half the pack must never pose while the other half duels - a hot
+    // gun fights instead of holding its slot, only a cooling one may
+    // still adjust. Attacked or fired inside thirty frames means contact.
+    val squadFighting = squad.units.exists(u => u.alive && u.unitClass.isWarrior &&
+      MarchDress.foughtRecently(With.framesSince(u.lastFrameTakingDamage), With.framesSince(u.lastFrameStartingAttack)))
+    val waiting      = ! overwhelm && ! suicide && slotOpen && (! squadFighting || unit.cooldownLeft >= MarchDress.fightingCooldownFrames) && MarchDress.shouldHoldForPack(
       squad.fightConsensus,
       enemyNear,
       skipCompactStrong,

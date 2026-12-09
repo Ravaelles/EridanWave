@@ -11,6 +11,20 @@ class MarchDressSuite extends AnyFunSuite {
     assert(MarchDress.enemyNear(0.0))
   }
 
+  test("a squad that fought inside thirty frames fights on, cooling hulls may adjust") {
+    // Owner order (Drag_v_LingsUpg): half the pack must never pose
+    // while the other half duels - attacked or fired inside thirty
+    // frames means contact. Hot guns hold the exception: only cooling
+    // hulls still dress while the line fights.
+    assert(MarchDress.fightingFrames == 30)
+    assert(MarchDress.fightingCooldownFrames == 10)
+    assert(MarchDress.foughtRecently(framesSinceDamage = 0, framesSinceFired = 1000))
+    assert(MarchDress.foughtRecently(framesSinceDamage = 1000, framesSinceFired = 0))
+    assert(MarchDress.foughtRecently(framesSinceDamage = 30, framesSinceFired = 30))
+    assert( ! MarchDress.foughtRecently(framesSinceDamage = 31, framesSinceFired = 1000))
+    assert( ! MarchDress.foughtRecently(framesSinceDamage = 1000, framesSinceFired = 31))
+  }
+
   test("an armed enemy in sight always dresses") {
     assert( ! MarchDress.shouldSkipWait(1000.0, 0.0, armedEnemyVisible = true))
   }

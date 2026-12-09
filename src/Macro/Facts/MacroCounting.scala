@@ -254,6 +254,18 @@ trait MacroCounting {
     enemyHasShown(Protoss.RoboticsFacility, Protoss.RoboticsSupportBay, Protoss.Observatory, Protoss.Shuttle, Protoss.Reaver, Protoss.Observer)
   }
 
+  /**
+   * Confirmed blades (owner order): retreats answer only hard
+   * evidence - a seen Dark Templar, Archives, Tribunal or Arbiter, or
+   * a firing rush fingerprint. Suspicion opens the Forge, never the
+   * retreat: a clock- or history-based guess must not route a winning
+   * push while our own Templar raids the enemy base.
+   */
+  def enemyDarkTemplarConfirmed: Boolean = (
+    With.fingerprints.dtRush()
+    || enemiesShown(Protoss.DarkTemplar, Protoss.TemplarArchives, Protoss.ArbiterTribunal, Protoss.Arbiter) > 0
+  )
+
   def enemyLurkersLikely: Boolean = {
     enemyHasShown(Zerg.Lurker, Zerg.LurkerEgg) || (With.self.isTerran && enemyHasShown(Zerg.Hydralisk, Zerg.HydraliskDen) && enemyHasShown(Zerg.Lair, Zerg.Hive, Zerg.Spire, Zerg.Mutalisk))
   }
@@ -262,12 +274,14 @@ trait MacroCounting {
    * Unfair-fight markers (no game access beyond the intel reads): lurkers,
    * Dark Templar, carriers and dug-in siege break lines the units score
    * cannot see, so a strong cluster keeps its old retreat vote against
-   * them. Suspicion counts as knowledge - only a confident clear field
-   * holds the attack floor.
+   * them. Only confirmed blades count here - suspicion opens detection
+   * (Forge, cannons, observers), never a retreat: a clock- or
+   * history-based guess must not route a winning push while our own
+   * Templar raids the enemy base.
    */
   def enemyHardCounterKnown: Boolean =
     enemyLurkersLikely ||
-      enemyDarkTemplarLikely ||
+      enemyDarkTemplarConfirmed ||
       enemyCarriersLikely ||
       With.units.enemy.exists(e => e.alive && Terran.SiegeTankSieged(e))
 

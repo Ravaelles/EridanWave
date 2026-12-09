@@ -295,9 +295,13 @@ object MarchOrders extends BehaviorContract {
    * its own raw vote (it walks arrived hulls through home instead of
    * holding them), like the outlier leg below.
    */
-  def outlierNeedsRally(unit: FriendlyUnitInfo): Boolean =
+  @deprecated("Rally into pack disabled by owner order 2026-12-10: outliers hold their ground and fight instead of rejoining the centroid. Kept for reference.", "2026-12-10")
+  def outlierNeedsRally(unit: FriendlyUnitInfo): Boolean = {
+    if (true) return false
+
     outlierStandsDown(unit) &&
       unit.pixelDistanceCenter(unit.squad.map(_.centroidGround).getOrElse(unit.pixel)) > outlierArrivalTiles * 32.0
+  }
 
   /**
    * Chase contact (owner order, 8Drag mirror): an enemy inside the kite

@@ -6,7 +6,7 @@ import Mathematics.Maff
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
-import Tactic.Squads.Decisions.RetreatVerdict
+import Tactic.Squads.Decisions.{MarchDress, RetreatVerdict}
 import Utilities.Latch
 import Utilities.Time.Minutes
 import Micro.Actions.BehaviorContract
