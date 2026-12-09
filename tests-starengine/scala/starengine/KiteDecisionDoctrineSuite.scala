@@ -58,6 +58,9 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
         foeProtossDuelists = live.exists(f => f.kind == Protoss.Dragoon || f.kind == Protoss.Zealot),
         pureProtossLobby = false,
         meleeChase = live.exists(f => f.kind.melee && me.dist(f) <= chasePx),
+        // Closing lings read the chase band, not contact: the absolute
+        // owns cooling frames under a press that is still walking in.
+        lingChase = live.exists(f => f.kind == Zerg.Zergling && me.dist(f) <= chasePx),
         gunsNear = live.exists(f => ! f.kind.melee && me.damageAgainst(f) > 0 && me.rangeAgainst(f) > 0 && me.dist(f) <= chasePx),
         hydraClosing = live.exists(f => f.kind == Zerg.Hydralisk && me.dist(f) <= chasePx),
         meleeNearMargin = live.exists(f => f.kind.melee && me.dist(f) <= marginPx),
@@ -130,6 +133,15 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
         framesSinceDamage = if (me.lastDamageFrame < 0) 1000 else 0,
         zealotPackHpTotal = 0,
         zealotPackCount = 0,
+        // Unknown strength never stands a press down: whole-side
+        // pooled HP stands in for battle skim (scenario scale fits one
+        // screen, so the local band is the whole side) - zero with no
+        // measured enemy, like the production seam.
+        localSkimRatio = {
+          val us = world.ours.filter(_.alive).map(_.maxHp).sum
+          val foe = live.map(_.maxHp).sum
+          if (foe > 0) us / foe else 0.0
+        },
         noFriendlyZealots = ! world.ours.exists(o =>
           o.alive && o != me && o.kind == Protoss.Zealot &&
           me.dist(o) <= KiteRetreat.loneGunZealotTiles * 32.0))
@@ -192,9 +204,18 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
 
   private case class Outcome(dealt: Double, maxDriftPx: Double, holds: Int, yields: Int, frames: Int, alive: Boolean, first: Option[String])
 
-  private def grind(oursP: Body => Pilot, cooldown: Int, lings: Int = 2, wound: Int = 0, lingDistTiles: Double = 3.0, hydra: Boolean = true, packZealots: Int = 0, packDistTiles: Double = 3.0): Outcome = {
+  private def grind(oursP: Body => Pilot, cooldown: Int, lings: Int = 2, wound: Int = 0, lingDistTiles: Double = 3.0, hydra: Boolean = true, packZealots: Int = 0, packDistTiles: Double = 3.0, extraDragoons: Int = 0): Outcome = {
     val dragoon = new Body(Protoss.Dragoon, 600.0, 900.0, Protoss.Dragoon.maxTotalHealth - wound)
     dragoon.cooldownLeft = cooldown
+    // Overwhelming-pack mates: same gun, same clock, their own pilots -
+    // the first hull's verdicts still read the pack's skim through the
+    // whole-side ratio above.
+    val mates = (0 until extraDragoons).map(i => {
+      val m = new Body(Protoss.Dragoon, 600.0 + (i + 1) * 40.0, 900.0, Protoss.Dragoon.maxTotalHealth)
+      m.cooldownLeft = cooldown
+
+      m
+    })
     val heavies = if (hydra) Seq(new Body(Zerg.Hydralisk, 600.0, 900.0 - 3.5 * 32.0, Zerg.Hydralisk.maxTotalHealth)) else Seq.empty
     val pack = (0 until lings).map(i =>
       new Body(Zerg.Zergling, 600.0 + (i - (lings - 1) / 2.0) * 40.0, 900.0 - lingDistTiles * 32.0, Zerg.Zergling.maxTotalHealth))
@@ -202,7 +223,7 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
       new Body(Protoss.Zealot, 600.0 + (i - (packZealots - 1) / 2.0) * 40.0, 900.0 - packDistTiles * 32.0, Protoss.Zealot.maxTotalHealth))
     val foes = heavies ++ pack ++ blades
     val pilot = oursP(dragoon)
-    val world = new World(Seq(dragoon), foes, (Seq(dragoon).map(o => o -> pilot) ++ foes.map(f => f -> new Pilots.ZombieAttack(w => w.ours, (600.0, 1400.0)))).toMap, Seq.empty)
+    val world = new World(Seq(dragoon) ++ mates, foes, (Seq(dragoon).map(o => o -> pilot) ++ mates.map(m => m -> oursP(m)) ++ foes.map(f => f -> new Pilots.ZombieAttack(w => w.ours, (600.0, 1400.0)))).toMap, Seq.empty)
     val total = foes.map(_.hp).sum
     var drift = 0.0
     var f = 0
@@ -224,10 +245,10 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
   test("the verdict holds the rim instead of yielding it from frame zero") {
     // Marked just enough to lift the fresh-hold below the bar: the
     // rim owns the firing position, never the wound ladder. Lings
-    // wait outside the 3.3 press radius on purpose: inside it the
-    // ling press owns the frame by owner order, and this scenario
-    // pins the rim, not the press.
-    val rim = grind(_ => new VerdictPilot, cooldown = 9, wound = 10, lingDistTiles = 4.0)
+    // wait outside the chase press band on purpose: inside it the ling
+    // absolute owns the frame by owner order, and this scenario pins
+    // the rim, not the press.
+    val rim = grind(_ => new VerdictPilot, cooldown = 9, wound = 10, lingDistTiles = 7.5)
     println(s"DIAG verdict dealt=${rim.dealt.toInt} drift=${rim.maxDriftPx.toInt}px holds=${rim.holds} yields=${rim.yields} frames=${rim.frames} alive=${rim.alive} first=${rim.first}")
     assert(rim.holds > 0, "the verdict never owned a frame - the press walked the hull out of its own reach")
     assert(rim.first.contains("HoldGround"), "the opening frame must hold the firing position, not yield it")
@@ -282,5 +303,31 @@ class KiteDecisionDoctrineSuite extends AnyFunSuite with StarEngineSuite {
     println(s"DIAG healthy-hold dealt=${hold.dealt.toInt} drift=${hold.maxDriftPx.toInt}px holds=${hold.holds} yields=${hold.yields} frames=${hold.frames} alive=${hold.alive} first=${hold.first}")
     assert(hold.first.contains("StandDown"), "a fully healthy hull with the duel out of contact holds its ground")
     assert(hold.holds > 0, "the hold owns frames - standing is a verdict, not an abstain")
+  }
+
+  test("a cooling dragoon kites a closing ling at 4.5 while healthy") {
+    // Owner order (Drag_v_LingsUpg): the ling absolute owns every
+    // cooling frame under a ling press - health never stands the trade.
+    // One dragoon against two lings is nowhere near triple skim, so a
+    // fresh hull the old rim would have held now yields from frame zero.
+    val press = grind(_ => new VerdictPilot, cooldown = 20, wound = 0, lings = 2, lingDistTiles = 4.5, hydra = false)
+    println(s"DIAG ling-absolute dealt=${press.dealt.toInt} drift=${press.maxDriftPx.toInt}px holds=${press.holds} yields=${press.yields} frames=${press.frames} alive=${press.alive} first=${press.first}")
+    assert(press.first.contains("Kite"), "the ling absolute owns cooling frames under a press - a healthy gun yields like a wounded one")
+    assert(press.yields > 0, "the absolute must own frames, not just the opening one")
+  }
+
+  test("full shields with triple local eval open standing, then kite as shields scratch") {
+    // Owner order (Drag_v_LingsUpg): the only stand in the absolute -
+    // an overwhelming pack spends its opening volleys instead of
+    // yielding ground to a cleanup. Three fresh guns over two lings
+    // read past triple, so the duel opens standing. The pin is the
+    // opening, not the whole fight: the first lings that land scratch
+    // the shields and the absolute takes over - the kernels hand the
+    // frame off live, which is exactly the wound ladder the old rim
+    // never owned.
+    val stand = grind(_ => new VerdictPilot, cooldown = 20, wound = 0, lings = 2, lingDistTiles = 3.0, hydra = false, extraDragoons = 2)
+    println(s"DIAG overwhelm-stand dealt=${stand.dealt.toInt} drift=${stand.maxDriftPx.toInt}px holds=${stand.holds} yields=${stand.yields} frames=${stand.frames} alive=${stand.alive} first=${stand.first}")
+    assert(stand.first.contains("HoldGround"), "an overwhelming pack opens standing - the volleys are spent, not donated")
+    assert(stand.holds > stand.yields, "the stand owns the fight - the scratch handoff never out-yields the opening trade")
   }
 }
