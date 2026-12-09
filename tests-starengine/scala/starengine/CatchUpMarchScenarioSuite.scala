@@ -51,6 +51,7 @@ class CatchUpMarchScenarioSuite extends AnyFunSuite with StarEngineSuite {
       val verdictRetreat = RetreatVerdict.shouldHold(
         isWarrior = true,
         isReaver = false,
+        isCorsair = me.kind == Protoss.Corsair,
         canFlee = true,
         stormHold = false,
         shouldFight = true,

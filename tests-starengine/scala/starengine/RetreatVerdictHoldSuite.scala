@@ -40,6 +40,7 @@ class RetreatVerdictHoldSuite extends AnyFunSuite with StarEngineSuite {
       RetreatVerdict.shouldHold(
         isWarrior = true,
         isReaver = false,
+        isCorsair = false,
         canFlee = true,
         stormHold = false,
         shouldFight(frame),
