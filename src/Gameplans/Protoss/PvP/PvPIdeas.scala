@@ -65,6 +65,19 @@ object PvPIdeas extends MacroActions {
    * follow in the same order - race kept, defense first.
    */
   def urgentForgeVsDT(): Unit = {
+    // Emergency cannon jumps our own race (owner order 2026-12-09 vs
+    // MegaBot): a seen blade with no cannon extant wants Forge and
+    // cannons now, never the Citadel/Archives behind it - the detection
+    // below owns this frame's cannon order, this only keeps the race
+    // from stealing the wallet ahead of it.
+    if (AntiDTCannon.emergencyCannonNow(enemyHasShown(Protoss.DarkTemplar), have(Protoss.PhotonCannon))) {
+      status("DTEmergencyForge")
+
+      if ( ! have(Protoss.Forge)) get(Protoss.Forge)
+
+      return
+    }
+
     if (AntiDTCannon.urgentForgeNow(enemyDarkTemplarLikely, have(Protoss.Forge))) get(Protoss.Forge)
     else if (AntiDTCannon.urgentCitadelNow(enemyDarkTemplarLikely, PvPDT(), have(Protoss.Forge), have(Protoss.CitadelOfAdun))) get(Protoss.CitadelOfAdun)
     else if (AntiDTCannon.urgentArchivesNow(enemyDarkTemplarLikely, PvPDT(), have(Protoss.Forge), have(Protoss.CitadelOfAdun), have(Protoss.TemplarArchives))) get(Protoss.TemplarArchives)
@@ -241,6 +254,46 @@ object PvPIdeas extends MacroActions {
         || (cannonsAreReady && enemyHasShown(Protoss.DarkTemplar) && ! With.geography.ourFoyer.ourUnits.exists(Protoss.PhotonCannon))) // We need to leave our base sooner rather than later
 
     if (auditing) return goObserver
+
+    // Emergency cannon (owner order 2026-12-09 vs MegaBot): a seen
+    // blade with no cannon extant at all builds the whole set NOW -
+    // Forge, power and cannons with minStartFrame zero, no pacing on
+    // any arrival estimate. The paced branch below donated thirty
+    // seconds (Forge done 5:24 at 300 minerals, first cannon 5:54)
+    // because a far expectedArrival kept the cannonMinStartFrame in
+    // the future while the blade was already real. Hard evidence
+    // skips the estimate entirely. Short wallet cancels mineral sinks
+    // - probes, gateways, blades, our own race - so the cannon never
+    // waits behind army pumps; a funded wallet cancels nothing.
+    if (AntiDTCannon.emergencyCannonNow(enemyHasShown(Protoss.DarkTemplar), have(Protoss.PhotonCannon))) {
+      status(f"DTEmergencyCannon")
+      get(Protoss.Forge)
+
+      if (bases > 1) {
+        requestTower(Protoss.PhotonCannon, 4, With.geography.ourFoyer, DefendEntrance)
+      } else {
+        requestChokePylon()
+        requestChokeCannon(3)
+        requestTower(Protoss.PhotonCannon, 1, With.geography.ourMain, DefendHall, 0, hallFrontTile)
+      }
+
+      val needMinerals =
+        ?(have(Protoss.Forge), 0, Protoss.Forge.mineralPrice) +
+          Protoss.Pylon.mineralPrice + Protoss.PhotonCannon.mineralPrice
+      if (With.self.minerals < needMinerals) {
+        status(f"DTEmergencyCancel")
+        cancel(
+          Protoss.Probe,
+          Protoss.Gateway,
+          Protoss.Zealot,
+          Protoss.Dragoon,
+          Protoss.CitadelOfAdun,
+          Protoss.TemplarArchives,
+          Protoss.DarkTemplar)
+      }
+
+      return false
+    }
 
     status(enemyContained,          "Containing")
     status(enemyDarkTemplarLikely, f"ExpectDT@${Frames(expectedArrival)}")

@@ -56,7 +56,6 @@ object AntiDTCannon {
 
   /** Backbone size that smells like enemy tech instead of enemy army. */
   val suspectArmyUnits: Double = 160.0
-
   /**
    * DT suspicion from clock + backbone (pure numbers, owner order
    * 2026-12-08 vs BetaStar): past four minutes with a 160-strong
@@ -66,4 +65,16 @@ object AntiDTCannon {
    */
   def suspectByClockAndArmy(minutes: Double, armyUnits: Double, vsProtoss: Boolean): Boolean =
     vsProtoss && minutes >= suspectMinutes && armyUnits >= suspectArmyUnits
+
+  /**
+   * Emergency cannon (pure flags, owner order 2026-12-09 vs MegaBot):
+   * a SEEN enemy blade with no cannon extant at all orders the whole
+   * set now - Forge, pylon and cannons with minStartFrame zero, ahead
+   * of our own Citadel/Archives/Templar (defense first, race second),
+   * cancelling mineral sinks when the wallet is short. Suspicion alone
+   * never fires this: clock/history opens the Forge through the normal
+   * paced branches, only hard evidence jumps the queue and eats builds.
+   */
+  def emergencyCannonNow(enemyDTShown: Boolean, haveAnyCannon: Boolean): Boolean =
+    enemyDTShown && ! haveAnyCannon
 }
