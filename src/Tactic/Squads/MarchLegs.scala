@@ -116,7 +116,6 @@ object MarchLegs extends BehaviorContract {
     val farCreep = farCreepPixel(unit)
     val pack                   = ?(unit.flying, squad.centroidAir, squad.centroidGround)
     // Drill freeze (owner order, extraordinary formation): while the
-    // Drill freeze (owner order, extraordinary formation): while the
     // squad drills, nobody walks at the enemy - the line forms in place
     // and the enemy closes the distance. Fallbacks step back, stragglers
     // rally home, everyone else holds. Strides, creeps and marches wait
@@ -230,7 +229,6 @@ object MarchLegs extends BehaviorContract {
     // rejoining the centroid. Kept for reference; see SquadRally.
     if (true) return (false, unit.pixel)
 
-    if (unit.flying || Protoss.DarkTemplar(unit)) return (false, unit.pixel)
     if (unit.flying || Protoss.DarkTemplar(unit)) return (false, unit.pixel)
 
     val pack = squad.centroidGround

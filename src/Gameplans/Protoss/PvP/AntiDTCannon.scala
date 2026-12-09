@@ -56,6 +56,7 @@ object AntiDTCannon {
 
   /** Backbone size that smells like enemy tech instead of enemy army. */
   val suspectArmyUnits: Double = 160.0
+
   /**
    * DT suspicion from clock + backbone (pure numbers, owner order
    * 2026-12-08 vs BetaStar): past four minutes with a 160-strong

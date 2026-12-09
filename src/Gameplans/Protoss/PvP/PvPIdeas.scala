@@ -266,7 +266,7 @@ object PvPIdeas extends MacroActions {
     // - probes, gateways, blades, our own race - so the cannon never
     // waits behind army pumps; a funded wallet cancels nothing.
     if (AntiDTCannon.emergencyCannonNow(enemyHasShown(Protoss.DarkTemplar), have(Protoss.PhotonCannon))) {
-      status(f"DTEmergencyCannon")
+      status("DTEmergencyCannon")
       get(Protoss.Forge)
 
       if (bases > 1) {
@@ -281,7 +281,7 @@ object PvPIdeas extends MacroActions {
         ?(have(Protoss.Forge), 0, Protoss.Forge.mineralPrice) +
           Protoss.Pylon.mineralPrice + Protoss.PhotonCannon.mineralPrice
       if (With.self.minerals < needMinerals) {
-        status(f"DTEmergencyCancel")
+        status("DTEmergencyCancel")
         cancel(
           Protoss.Probe,
           Protoss.Gateway,

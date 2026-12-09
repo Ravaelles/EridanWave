@@ -11,6 +11,7 @@ import Micro.Agency.Commander
 import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Tactic.Squads.Decisions.SquadRally
+import Utilities.Latch
 import Utilities.Time.Minutes
 import Utilities.UnitFilters.{IsWarrior, IsWorker}
 
@@ -48,18 +49,28 @@ object BeRushingZealot extends Action {
   )
 
   /**
-   * Trailing the pack (thin seam over the rally latch): the same
-   * latched distance the rally leg marches on. While it holds, the
-   * march owns the feet at full speed; the rush resumes past it.
+   * Trailing the pack (local latch over the rally band): while the
+   * hull trails past the rally radius the march owns the feet at full
+   * speed and the rush stands down instead of trading move orders
+   * with it every frame (stop-start crawl, never full speed). Own
+   * latch, same band the pack rally used to read: Rally into Pack is
+   * off, so the march walks the slot instead of the centroid - but
+   * the stand-down still holds, the feet are still the march's.
    */
+  private val trailing = new Latch
+
   private def rallying(unit: FriendlyUnitInfo): Boolean =
     unit.squad.exists(squad =>
       squad.fightConsensus &&
         SquadRally.mayRally(unit.unitClass.isWarrior, unit.agent.shouldFight) &&
-        SquadRally.isRallyingLatched(
+        trailing(
           unit.id,
-          unit.pixelDistanceCenter(squad.centroidGround) * Maff.inv32,
-          SquadRally.rallyRadiusFor(false) * Maff.inv32))
+          fires    = unit.pixelDistanceCenter(squad.centroidGround) * Maff.inv32 >
+            SquadRally.rallyRadiusFor(false) * Maff.inv32 + SquadRally.rallyBandTiles / 2,
+          releases = unit.pixelDistanceCenter(squad.centroidGround) * Maff.inv32 <
+            SquadRally.rallyRadiusFor(false) * Maff.inv32 - SquadRally.rallyBandTiles / 2,
+          initial  = unit.pixelDistanceCenter(squad.centroidGround) >
+            SquadRally.rallyRadiusFor(false)))
 
   override protected def perform(zealot: FriendlyUnitInfo): UnitControl = {
     val fieldScore            = ZealotRushScoring.fieldScore(zealot)
