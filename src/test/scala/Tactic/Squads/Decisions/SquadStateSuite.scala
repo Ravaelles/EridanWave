@@ -45,6 +45,17 @@ class SquadStateSuite extends AnyFunSuite {
     assert(next(FormationReady, medianGapTiles = 8.0, spreadTiles = 1.0, medianContact = false, retreating = false, anyFighting = true) == FormationReady)
   }
 
+  test("a fighting squad never re-pends on scatter: the lull re-forms, the grind does not") {
+    // Owner order: without this a trading pack wider than three tiles
+    // flaps Pending/Fighting every frame (dress through its own grind).
+    // Fighting plus a live trade holds even scattered; the lull below
+    // still reads the line again, and a formed line still waits out
+    // its own contact.
+    assert(next(Fighting, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = false, anyFighting = true) == Fighting)
+    assert(next(Fighting, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = true, retreating = false, anyFighting = true) == Fighting)
+    assert(next(Fighting, medianGapTiles = 8.0, spreadTiles = 1.0, medianContact = false, retreating = false, anyFighting = true) == Fighting)
+  }
+
   test("the lull re-forms: Fighting without contact reads the line again") {
     assert(next(Fighting, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = false) == FormationPending)
     assert(next(Fighting, medianGapTiles = 8.0, spreadTiles = 1.0, medianContact = false, retreating = false) == FormationReady)

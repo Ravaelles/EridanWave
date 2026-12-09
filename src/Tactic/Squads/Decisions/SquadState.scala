@@ -245,8 +245,13 @@ object SquadState extends PerGame {
     // Any-fight handover (owner order): a member that attacks or is
     // attacked ends the drill for the whole pack - the squad joins the
     // bite instead of posing FormationPending while one hull trades
-    // alone. The median handover below stays for the heart's own call.
+    // alone. The handover also holds: a fighting squad never re-pends
+    // on scatter - re-forming is the lull's job (below), and a pack
+    // that trades while spread would otherwise flap Pending/Fighting
+    // every frame and dress through its own grind. The median handover
+    // below stays for the heart's own call.
     if (current == FormationPending && anyFighting) return Fighting
+    if (current == Fighting && anyFighting) return Fighting
 
     // The heart's contact is the handover: the pack joins the bite
     // instead of posing through the grind. Imminence counts the same -
