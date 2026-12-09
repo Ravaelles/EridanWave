@@ -81,6 +81,16 @@ object RetreatVote {
           // and an enemy ground army already inside, neither phase walks
           // the line home - the march and the technique read the same gate.
           ! NoRetreat.proxyDefense() &&
+          // Escorted pack never votes to walk home (owner order,
+          // Steamhammer mass retreat): two Dark Templar plus a
+          // ninety-strong backbone with no enemy Observer answer
+          // everything on the ground, so the shared bus stays quiet.
+          ! NoRetreat.dtEscort(
+            unit,
+            With.enemies.exists(_.isProtoss),
+            With.units.ours.count(u => u.alive && Protoss.DarkTemplar(u)),
+            With.battles.globalAttack.us.skimStrengthUnits,
+            With.units.enemy.exists(e => e.alive && Protoss.Observer(e))) &&
           // Forbidden retreat owns them too: an enemy on or past our
           // natural choke with our hull inside dueling range fights where
           // it stands instead of walking home through the enemy.

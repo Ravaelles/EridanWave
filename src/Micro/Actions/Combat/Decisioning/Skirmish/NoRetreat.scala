@@ -5,6 +5,7 @@ import Information.Geography.Chokes
 import Lifecycle.Enemy
 import Lifecycle.With
 import Mathematics.Maff
+import Micro.Actions.Protoss.DarkTemplar.DarkTemplarEscort
 import Micro.Actions.Protoss.Dragoon.DragoonBrave
 import Micro.Actions.Protoss.Dragoon.DragoonPackStand
 import Micro.Actions.Protoss.Dragoon.DragoonPvpRetreat
@@ -97,13 +98,36 @@ object NoRetreat {
    * Standing ground (one predicate for the posture floor and the
    * technique lock): any sacred-ground rule firing pins the whole
    * cluster - a single hull that must not retreat vetoes a Withdraw
-   * for everyone, the way one vote already decides a consensus.
+   * for everyone, the way one vote already decides a consensus. An
+   * escorted pack never walks home: two Dark Templar with a
+   * ninety-strong backbone and no enemy Observer answer everything on
+   * the ground, so the line holds instead of routing a won fight.
    */
-  def holdsAny(unit: FriendlyUnitInfo): Boolean =
+  def holdsAny(unit: FriendlyUnitInfo): Boolean = {
+    val ours = With.units.ours
     homeStand(unit) || tanksAtNatural(unit) || dragoonBrave(unit) ||
       dragoonPack(unit) || reaverBrave(unit) || proxyDefense() ||
       retreatForbidden(unit) ||
+      dtEscort(
+        unit,
+        With.enemies.exists(_.isProtoss),
+        ours.count(u => u.alive && Protoss.DarkTemplar(u)),
+        With.battles.globalAttack.us.skimStrengthUnits,
+        With.units.enemy.exists(e => e.alive && Protoss.Observer(e))) ||
       umsEndgame(With.umsMode, With.frame, unit.matchups.targetsInRange.nonEmpty)
+  }
+
+  /**
+   * Escorted pack (owner order, Steamhammer mass retreat): two Dark
+   * Templar plus a ninety-strong backbone with no enemy Observer
+   * answer everything on the ground - retreating it donates a won
+   * fight because the sim prices the invisible blades at nothing.
+   * PvP only: elsewhere the Templar count means something else. The
+   * Templars themselves always hold: the escort never walks home
+   * without its blades.
+   */
+  def dtEscort(unit: FriendlyUnitInfo, vsProtoss: Boolean, templars: Int, armyUnits: Double, enemyObserver: Boolean): Boolean =
+    Protoss.DarkTemplar(unit) || DarkTemplarEscort.standsGround(vsProtoss, templars, armyUnits, enemyObserver)
 
   /** Ten seconds in, UMS micro maps stop retreating for good. */
   val umsNoRetreatFrames: Int = Utilities.Time.Seconds(10)()
