@@ -8,7 +8,7 @@ import Micro.Actions.Combat.Decisioning.Combat.EngageAdvance
 import Micro.Actions.Combat.Spells.Protoss.PsionicStorm
 import ProxyBwapi.Races.{Protoss}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{CatchUpMarch, ClusterPosture, MarchDress, SquadState, MarchFacts, MarchGates, MarchLabel, MarchUnit, MotionVerdict, RetreatExtraPenalties, RetreatVerdict, SuicideMission}
+import Tactic.Squads.Decisions.{ClusterPosture, MarchDress, SquadState, MarchFacts, MarchGates, MarchLabel, MarchUnit, MotionVerdict, RetreatExtraPenalties, RetreatVerdict, SuicideMission}
 import Utilities.?
 
 /**
@@ -104,20 +104,11 @@ object MarchTerminus {
     // the same frame the march sees it), downgrades wait out the
     // release, so a one-frame target flicker never marches the duel
     // out of the map.
-    // Catch-up (nadrzędna): a reinforcement trailing the alpha joins at
-    // full speed - a far assigned target is a march, not a duel, so the
-    // verdict reads Advance and both phases march instead of dancing.
-    // A hull past eight tiles from the pack centroid joins the same way
-    // whatever the anchor says (the far-centroid latch beside the
-    // anchor one): a breathing anchor must not flap the desired owner
-    // between Duel and Advance every few frames. Nearby teeth still
-    // own the frame (hittable in reach, fire incoming, statics owning
-    // their reach); retreat outranks everything. Same predicate the
-    // gate reads, ticked once here: the latches are idempotent within
-    // the frame, so gate and verdict agree.
-    val catchUpFullSpeed = marchUnit.shouldFight && ! marchUnit.isHighTemplar && ! verdictRetreat && ! marchUnit.hasContact &&
-      marchUnit.nearestStaticTiles.forall(_ > MarchDress.staticDressTiles) &&
-      (CatchUpMarch.catchUp(marchUnit.unitId, marchUnit.behindAlphaTiles) || marchUnit.catchUpFar)
+    // CatchUp DISABLED (owner order 2026-12-10: the Attack/CatchUp
+    // flap milled every duel it touched): every hull reads its own
+    // duel, no forced march-through - far duels duel instead of
+    // marching home. See MarchGates for the doctrinal risk on record.
+    val catchUpFullSpeed = false
     // Drill pins the verdict (owner order, extraordinary formation):
     // while the squad drills every warrior dresses - even sight-only or
     // momentarily blind. Per-unit visibility flickers at sight range and

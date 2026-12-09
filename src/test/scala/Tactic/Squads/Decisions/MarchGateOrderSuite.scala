@@ -137,11 +137,11 @@ class MarchGateOrderSuite extends AnyFunSuite {
       nearestWarriorTiles = None, nearestVisibleArmedTiles = 10.0),
     None)
 
-  check("distant guns let the catch-up through",
+  check("distant guns leave a trailing hull to the legs, never a sprint",
     facts(enemyIsProtoss = true, enemyDragoonSeen = true),
     unit(isWarrior = true, shouldFight = true,
       nearestWarriorTiles = Some(3.0), nearestVisibleArmedTiles = 30.0, behindAlphaTiles = 10.0),
-    Some(MarchLabel.CatchUp))
+    None)
 
   check("a trailing templar never sprints - the escort owns its feet",
     facts(enemyIsProtoss = true, enemyDragoonSeen = true),
@@ -155,17 +155,17 @@ class MarchGateOrderSuite extends AnyFunSuite {
       nearestWarriorTiles = Some(3.0), nearestStaticTiles = Some(5.0)),
     None)
 
-  check("a reinforcement trailing the alpha outranks the doorstep march",
+  check("a reinforcement trailing the alpha still outranks the doorstep march",
     facts(supplyUsed = 100),
     unit(isWarrior = true, shouldFight = true, distHomeTiles = Some(5.0),
       nearestWarriorTiles = Some(3.0), nearestVisibleArmedTiles = 30.0, behindAlphaTiles = 10.0),
-    Some(MarchLabel.CatchUp))
+    Some(MarchLabel.MainMarch))
 
-  check("a far duel never pins a catching-up reinforcement",
+  check("a far duel duels instead of marching home",
     facts(enemyIsProtoss = true, enemyDragoonSeen = true),
     unit(isWarrior = true, shouldFight = true, hasDuel = true, verdictDuel = true,
       nearestWarriorTiles = Some(3.0), nearestVisibleArmedTiles = 30.0, behindAlphaTiles = 10.0),
-    Some(MarchLabel.CatchUp))
+    None)
 
   check("contact owns the frame even behind the alpha",
     facts(enemyIsProtoss = true, enemyDragoonSeen = true),
@@ -173,11 +173,11 @@ class MarchGateOrderSuite extends AnyFunSuite {
       nearestWarriorTiles = Some(3.0), nearestVisibleArmedTiles = 30.0, behindAlphaTiles = 10.0),
     None)
 
-  check("a visible gun off the contact line does not stop the catch-up",
+  check("a visible gun off the contact line leaves the trailer to the legs",
     facts(enemyIsProtoss = true, enemyDragoonSeen = true),
     unit(isWarrior = true, shouldFight = true,
       nearestWarriorTiles = Some(3.0), nearestVisibleArmedTiles = 10.0, behindAlphaTiles = 10.0),
-    Some(MarchLabel.CatchUp))
+    None)
 
   check("a static gun on the path holds the catch-up",
     facts(enemyIsProtoss = true, enemyDragoonSeen = true),
@@ -185,11 +185,11 @@ class MarchGateOrderSuite extends AnyFunSuite {
       nearestWarriorTiles = Some(3.0), nearestStaticTiles = Some(5.0), behindAlphaTiles = 10.0),
     None)
 
-  check("a far straggler joins at full speed with no trail (ladder order)",
+  check("a far straggler walks the legs, never sprints",
     facts(enemyIsProtoss = true, enemyDragoonSeen = true),
     unit(isWarrior = true, shouldFight = true,
       nearestWarriorTiles = Some(3.0), nearestVisibleArmedTiles = 30.0, catchUpFar = true),
-    Some(MarchLabel.CatchUp))
+    None)
 
   check("contact still owns the frame for a far straggler",
     facts(enemyIsProtoss = true, enemyDragoonSeen = true),
@@ -213,7 +213,6 @@ class MarchGateOrderSuite extends AnyFunSuite {
     assert(MarchGates.order == Seq(
       MarchLabel.DarkTemplarHunt,
       MarchLabel.CorsairHunt,
-      MarchLabel.CatchUp,
       MarchLabel.MainMarch,
       MarchLabel.SuicideMission,
       MarchLabel.PairRide))

@@ -55,19 +55,10 @@ object ClusterRejoinBehavior extends Micro.Actions.BehaviorContract {
     // rejoin resumes - no stuck casters.
     if (unit.agent.spellIntent.isDefined) return false
 
-    // Catch-up owns trailing reinforcements (owner order: one decider
-    // for join-vs-rejoin): a hull the march sprints at the pack never
-    // walks home through the duel on the same frame - the two latches
-    // trade it every other frame instead of committing to either leg
-    // (ladder Crona: CatchUp/ForceRejoin alternating for 2000+ frames
-    // while the pack fought without it). Same latch and same anchor
-    // math as the march gate, so gate and leg agree by construction.
-    // The rejoin keeps every other shape: the march never sprints
-    // scouts, suicides, loaded hulls or non-warriors home.
-    val (catchUpAnchor, alphaAnchorTiles) = Tactic.Squads.MarchOrders.catchUpAnchors()
-    if (Tactic.Squads.Decisions.CatchUpMarch.catchUp(
-      unit.id,
-      Tactic.Squads.Decisions.CatchUpMarch.behindAlphaTiles(unit, catchUpAnchor, alphaAnchorTiles))) return false
+    // Catch-up guard REMOVED with the doctrine (owner order 2026-12-10):
+    // the march never sprints trailing hulls at the pack anymore, so
+    // there is no sprint to yield to - the rejoin below reads only its
+    // own must-rejoin latch now. See MarchGates for the risk on record.
 
     val centroid = ?(unit.flying, squad.centroidAir, squad.centroidGround)
     val contactTiles = 2.0

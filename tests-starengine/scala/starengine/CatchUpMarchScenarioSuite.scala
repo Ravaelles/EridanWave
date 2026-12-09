@@ -6,16 +6,15 @@ import Utilities.Latches
 import org.scalatest.funsuite.AnyFunSuite
 
 /**
- * Catch-up march: a reinforcement trailing the alpha with clear skies
- * joins at full speed. The BetaStar bill was mates arriving together:
- * LoneMarch needs no company, so it never fired for them, and a far
- * assigned target owned their movement through the duel verdict - the
- * march slotted while the technique danced, every frame the other way.
- * The pilot below drives the shipped kernels with engine-measured
- * numbers: the gate must fire with mates nearby (where LoneMarch
- * cannot), and a forced far duel must read Advance the whole run, so
- * no frame dances. Nobody shoots here (passive line, passive guns):
- * this isolates the joining, not the contact.
+ * Catch-up march, KILLED (owner order 2026-12-10: the Attack/CatchUp
+ * flap milled every duel it touched - no hull sprints at the pack
+ * through the march while the duel owns the frame). The pilot below
+ * drives the shipped kernels with engine-measured numbers to prove
+ * the new shape holds: with the gate gone, a far assigned target
+ * owns the march through the duel verdict - held Duel every frame, no
+ * sprint, no dance between owners. The old BetaStar bill (mates
+ * arriving together dancing on far targets) is the accepted risk on
+ * record; the recall horizon owns parts of it now.
  */
 class CatchUpMarchScenarioSuite extends AnyFunSuite with StarEngineSuite {
 
@@ -25,8 +24,7 @@ class CatchUpMarchScenarioSuite extends AnyFunSuite with StarEngineSuite {
   private class TrailerPilot(
     id: Int,
     goal: (Double, Double),
-    alpha: Seq[Body],
-    useCatchUp: Boolean) extends Pilot {
+    alpha: Seq[Body]) extends Pilot {
 
     var catchUps: Int = 0
     var advances: Int = 0
@@ -63,12 +61,13 @@ class CatchUpMarchScenarioSuite extends AnyFunSuite with StarEngineSuite {
         hardCounterKnown = false,
         nearestEnemyWarriorTiles = gapTiles)
       // A far assigned target, like the production Target hands the
-      // march: hittable nowhere near, but owned by the squad.
+      // march: hittable nowhere near, but owned by the squad. No
+      // catch-up sprint anymore: the duel verdict owns the frame, so
+      // the trailer duels its far target all the way in instead of
+      // dancing between owners.
       val hasDuel = true
       val contact = foeSet.exists(f => me.canHit(f) && me.dist(f) <= me.rangeAgainst(f)) || world.underAttack(me)
-      val catchUp = useCatchUp && ! verdictRetreat && ! contact &&
-        CatchUpMarch.catchUp(id, behindTiles)
-      val desired = MotionVerdict.desired(verdictRetreat, hasDuel && ! catchUp, dressing = false, inContact = contact)
+      val desired = MotionVerdict.desired(verdictRetreat, hasDuel, dressing = false, inContact = contact)
       MotionVerdict.update(id, desired, world.frame)
       val heldNow = MotionVerdict.held(id, world.frame)
       if (heldNow == MotionVerdict.Advance) advances += 1
@@ -118,7 +117,7 @@ class CatchUpMarchScenarioSuite extends AnyFunSuite with StarEngineSuite {
     }
   }
 
-  private def runJoin(useCatchUp: Boolean, frames: Int = 1500): (Body, TrailerPilot) = {
+  private def runJoin(frames: Int = 1500): (Body, TrailerPilot) = {
     val foes = Seq(
       new Body(Protoss.Dragoon, -60.0, 0.0, Protoss.Dragoon.maxTotalHealth),
       new Body(Protoss.Dragoon, 60.0, 0.0, Protoss.Dragoon.maxTotalHealth))
@@ -131,8 +130,8 @@ class CatchUpMarchScenarioSuite extends AnyFunSuite with StarEngineSuite {
     val trailer = new Body(Protoss.Dragoon, 0.0, -800.0, Protoss.Dragoon.maxTotalHealth)
     val mate = new Body(Protoss.Dragoon, 50.0, -800.0, Protoss.Dragoon.maxTotalHealth)
     Latches.resetAll()
-    val trailerPilot = new TrailerPilot(31, (0.0, 100.0), alpha, useCatchUp)
-    val matePilot = new TrailerPilot(32, (0.0, 100.0), alpha, useCatchUp)
+    val trailerPilot = new TrailerPilot(31, (0.0, 100.0), alpha)
+    val matePilot = new TrailerPilot(32, (0.0, 100.0), alpha)
     val pilots: Map[Body, Pilot] = Map(
       trailer -> trailerPilot,
       mate -> matePilot) ++
@@ -144,21 +143,14 @@ class CatchUpMarchScenarioSuite extends AnyFunSuite with StarEngineSuite {
     (trailer, trailerPilot)
   }
 
-  test("a reinforcement trailing the alpha joins at full speed, never dueling") {
-    val (trailer, pilot) = runJoin(useCatchUp = true)
+  test("no sprint without the gate: a far duel owns the joining frames") {
+    val (trailer, pilot) = runJoin()
     val goalDist = Math.hypot(trailer.x - 0.0, trailer.y - 100.0)
-    println(s"DIAG join alive=${trailer.alive} catchUps=${pilot.catchUps} advances=${pilot.advances} duels=${pilot.duels} trailDuels=${pilot.duelsWhileTrailing} goalDist=${goalDist.toInt}px")
-    assert(pilot.catchUps > 0, "the gate never fired with mates nearby - LoneMarch territory, nothing proven")
-    assert(pilot.duelsWhileTrailing == 0, "a forced far duel owned joining frames it must never own")
-    assert(pilot.advances > 0, "the verdict never read Advance on a joining march")
+    println(s"DIAG no-sprint alive=${trailer.alive} catchUps=${pilot.catchUps} advances=${pilot.advances} duels=${pilot.duels} trailDuels=${pilot.duelsWhileTrailing} goalDist=${goalDist.toInt}px")
+    assert(pilot.catchUps == 0, "the dead gate fired - CatchUp is off everywhere")
+    assert(pilot.advances == 0, "the verdict read Advance on a joining march - the duel owns these frames now")
+    assert(pilot.duels > 0, "the duel never owned the joining frames")
+    assert(pilot.duelsWhileTrailing > 0, "no far duel on the way in - nothing proven about the accepted dance")
     assert(trailer.alive, "the reinforcement died joining with clear skies")
-    assert(goalDist <= 12 * 32.0, "the reinforcement never reached the pack it was joining")
-  }
-
-  test("without the catch-up a far assigned target owns the march") {
-    val (trailer, pilot) = runJoin(useCatchUp = false)
-    println(s"DIAG old catchUps=${pilot.catchUps} advances=${pilot.advances} duels=${pilot.duels} trailDuels=${pilot.duelsWhileTrailing}")
-    assert(pilot.advances == 0, "the old brain marches without the zeroing")
-    assert(pilot.duelsWhileTrailing > 0, "the old brain never dances its far duel on the way in - nothing to fix here")
   }
 }
