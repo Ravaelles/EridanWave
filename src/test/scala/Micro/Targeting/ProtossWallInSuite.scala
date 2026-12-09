@@ -63,4 +63,15 @@ class ProtossWallInSuite extends AnyFunSuite {
     assert(ProtossWallIn.shieldsHold(shieldPoints = 20))
     assert( ! ProtossWallIn.shieldsHold(shieldPoints = 19))
   }
+
+  test("without a local edge the wall mission stands down") {
+    // Owner order (Drag_v_LingsUpg): no advantage, no grind - retreat
+    // owns the frame outright and the duel kites instead of planting
+    // into a losing trade.
+    assert(ProtossWallIn.outgunned(wallUs = 100.0, wallFoe = 100.0))
+    assert(ProtossWallIn.outgunned(wallUs = 100.0, wallFoe = 101.0))
+    assert(ProtossWallIn.outgunned(wallUs = 0.0, wallFoe = 0.0))
+    assert( ! ProtossWallIn.outgunned(wallUs = 100.1, wallFoe = 100.0))
+    assert( ! ProtossWallIn.outgunned(wallUs = 500.0, wallFoe = 100.0))
+  }
 }

@@ -116,6 +116,12 @@ object ProtossWallIn extends BehaviorContract {
   def woundOf(unit: FriendlyUnitInfo): Int =
     unit.unitClass.maxTotalHealth - unit.totalHealth
 
+  /** Outgunned (pure numbers for the suite): without a local edge the
+    * wall mission stands down - retreat owns the frame outright and
+    * the duel kites instead of planting into a losing grind. */
+  def outgunned(wallUs: Double, wallFoe: Double): Boolean =
+    wallFoe >= wallUs
+
   def check(unit: FriendlyUnitInfo): Boolean = {
     if ( ! unit.unitClass.isWarrior || unit.flying) return false
     if ( ! Protoss.Dragoon(unit)) return false
@@ -146,6 +152,27 @@ object ProtossWallIn extends BehaviorContract {
 
       return true
     }
+
+    // No local edge, no grind (owner order, Drag_v_LingsUpg): without
+    // the advantage the wall mission stands the frame down and retreat
+    // owns it outright, while the duel kites instead of planting into
+    // a losing trade. Maxed and banked lines keep their brute force.
+    val (wallUs, wallFoe) = MarchDress.localSkim(unit, With.units.ours.view)
+    if (outgunned(wallUs, wallFoe) && ! overrideNow(With.self.supplyUsed200, With.self.minerals)) return false
+
+    // Units first (owner order, Drag_v_LingsUpg): a hittable warrior in
+    // range outranks the masonry - designate the nearest one instead
+    // of the wall piece, so the line answers contact instead of
+    // chewing past it.
+    val closeWarrior = Maff.minBy(unit.matchups.targetsInRange.view.filter(t =>
+      t.alive && t.unitClass.isWarrior && unit.canAttack(t)))(unit.pixelDistanceEdge(_))
+    closeWarrior.foreach(w => {
+      unit.agent.toAttack = Some(w)
+      unit.agent.toAttackSource = "wall-in"
+      unit.agent.act("ProtossWallUnits")
+      Commander.attack(unit, w)
+    })
+    if (closeWarrior.isDefined) return true
 
     Maff.minBy(pieces)(_.pixelDistanceCenter(centroid)).foreach(piece => {
       unit.agent.toAttack = Some(piece)
