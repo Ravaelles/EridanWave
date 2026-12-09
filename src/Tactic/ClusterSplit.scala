@@ -21,6 +21,18 @@ object ClusterSplit {
   /** Percent of warriors that must stay with the main cluster. */
   val mainPercent: Int = 55
 
+  /** PvP deathball ceiling, in warriors: below this every base squad
+    * holds at most one hull - detachments split a small ball into free
+    * kills, so everything past the first guard marches with Alpha. */
+  val pvpDeathballWarriors: Int = 25
+
+  /** Small PvP ball stays whole (owner order): no multi-hull base
+    * squads while the whole army is smaller than the ceiling - one
+    * guard answers a quiet base, the deathball answers everything
+    * else. Other matchups keep today's split. */
+  def keepSingles(vsProtoss: Boolean, totalWarriors: Int): Boolean =
+    vsProtoss && totalWarriors < pvpDeathballWarriors
+
   /** Smallest detachment worth sending at a real attack, in warriors. */
   val minDetachment: Int = 5
 

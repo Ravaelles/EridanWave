@@ -125,12 +125,25 @@ final class SquadStaffing(tactician: Tactician) {
     // First pass gets essential defenders
     // Second pass gets additional defenders to be sure
     Seq(1.0, 0.75).foreach(ratio => squadsDefending.foreach(squad => Assignment.squadsPick(freelancers, Seq(squad._2), ratio)))
-    // Detachments answer real attacks at fighting strength, never piecemeal.
-    squadsDefending.foreach { case (_, squad) =>
-      Assignment.unitsPick(
-        freelancers,
-        Seq(squad),
-        filter = (f, s) => f.unitClass.isWarrior && s.unitsNext.count(_.unitClass.isWarrior) < ClusterSplit.minDetachment)
+    // PvP deathball (owner order): below twenty-five warriors every base
+    // squad holds at most one hull - detachments split a small ball into
+    // free kills, so everything past the first guard marches with Alpha
+    // instead. The min-detachment top-up below stays off.
+    if (ClusterSplit.keepSingles(With.enemies.exists(_.isProtoss), With.units.ours.count(_.unitClass.isWarrior))) {
+      squadsDefending.foreach { case (_, squad) =>
+        squad.unitsNext.view.filter(_.unitClass.isWarrior).drop(1).toVector.foreach(extra => {
+          tactician.attackSquad.addUnit(extra)
+          With.recruiter.lockTo(tactician.attackSquad.lock, extra)
+        })
+      }
+    } else {
+      // Detachments answer real attacks at fighting strength, never piecemeal.
+      squadsDefending.foreach { case (_, squad) =>
+        Assignment.unitsPick(
+          freelancers,
+          Seq(squad),
+          filter = (f, s) => f.unitClass.isWarrior && s.unitsNext.count(_.unitClass.isWarrior) < ClusterSplit.minDetachment)
+      }
     }
     noteDefenseStaffed("division", before - freelancers.size, enemyCensus(squadsDefending.flatMap(_._2.enemies).distinct))
   }

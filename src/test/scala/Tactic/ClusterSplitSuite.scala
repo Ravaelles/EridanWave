@@ -23,4 +23,18 @@ class ClusterSplitSuite extends AnyFunSuite {
     assert( ! ClusterSplit.keepTogether(20))
     assert( ! ClusterSplit.keepTogether(100))
   }
+
+  test("PvP small armies keep at most one hull per base squad") {
+    // Owner order: below twenty-five warriors every SquadsBase holds
+    // at most one hull - everything past the first guard marches with
+    // Alpha instead of feeding piecemeal. Other matchups keep today's
+    // split at every size.
+    assert(ClusterSplit.pvpDeathballWarriors == 25)
+    assert(ClusterSplit.keepSingles(vsProtoss = true, totalWarriors = 0))
+    assert(ClusterSplit.keepSingles(vsProtoss = true, totalWarriors = 24))
+    assert( ! ClusterSplit.keepSingles(vsProtoss = true, totalWarriors = 25))
+    assert( ! ClusterSplit.keepSingles(vsProtoss = true, totalWarriors = 200))
+    assert( ! ClusterSplit.keepSingles(vsProtoss = false, totalWarriors = 10))
+    assert( ! ClusterSplit.keepSingles(vsProtoss = false, totalWarriors = 24))
+  }
 }
