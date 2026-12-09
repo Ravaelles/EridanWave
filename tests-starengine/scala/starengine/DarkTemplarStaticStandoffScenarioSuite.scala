@@ -14,13 +14,15 @@ import org.scalatest.funsuite.AnyFunSuite
  * unseen eye, the reveal only fires once the tile already burns - inside
  * gun reach, eating the guard volley the whole way out, and the hunt
  * re-grabs the covered prey on the next frame. The standoff owns the
- * approach first: a closing hull stops inside the critical band,
- * everything else inside the close band strides 0.2 tiles straight off
- * the remembered gun, never closer than 7.4 tiles to the Cannon. Speeds,
- * reaches, damage and sights are the real UnitType numbers; both pilots
- * call the shipped kernels, the engine owns the loop only. The engine has
- * no facing, so the pilot passes showingBack=false and the facing gate
- * stays pinned by the base suite.
+ * approach first: a closing hull stops at exactly 7.25 tiles, everything
+ * else inside 7.35 strides the full two tiles straight off the remembered
+ * gun. Speeds, reaches, damage and sights are the real UnitType numbers;
+ * both pilots call the shipped kernels, the engine owns the loop only.
+ * The engine has no facing, so the pilot passes showingBack=false and
+ * the facing gate stays pinned by the base suite. The band sits
+ * deliberately inside the Cannon's eleven-tile eyes: verification by
+ * approach - a real gun reveals the hull and the evade legs own those
+ * frames, a stale memory lets it straight through.
  */
 class DarkTemplarStaticStandoffScenarioSuite extends AnyFunSuite with StarEngineSuite {
 
@@ -60,8 +62,6 @@ class DarkTemplarStaticStandoffScenarioSuite extends AnyFunSuite with StarEngine
     var stopFires: Int = 0
     var pushMoves: Int = 0
     var pushSwipes: Int = 0
-    var minGunDist: Double = Double.PositiveInfinity
-    var distAtFirstStandoff: Double = Double.PositiveInfinity
     private var lastDist: Double = Double.PositiveInfinity
 
     override def direct(me: Body, world: World): Directive = {
@@ -91,18 +91,13 @@ class DarkTemplarStaticStandoffScenarioSuite extends AnyFunSuite with StarEngine
 
       if (guns.nonEmpty) {
         val dist = guns.map(me.dist).min
-        minGunDist = Math.min(minGunDist, dist)
         val approaching = dist < lastDist
         lastDist = dist
         val gun = guns.minBy(me.dist)
-        val danger = DarkTemplarStaticStandoff.dangerTiles(
-          gun.kind.pixelRangeMax.toDouble / 32.0,
-          sightPx(gun.kind) / 32.0)
         if (useStandoff && DarkTemplarStaticStandoff.standoffLatched(
-          id, dist / 32.0, danger, approaching, showingBack = false)) {
-          if (standoffFires == 0) distAtFirstStandoff = dist
+          id, dist / 32.0, approaching, showingBack = false)) {
           standoffFires += 1
-          if (DarkTemplarStaticStandoff.shouldStop(dist / 32.0, danger, approaching, showingBack = false)) {
+          if (DarkTemplarStaticStandoff.shouldStop(dist / 32.0, approaching, showingBack = false)) {
             stopFires += 1
             val open = world.foes.filter(f =>
               f.alive && me.dist(f) <= dtSight && DarkTemplarTargets.isPrey(f.kind) && me.dist(f) <= me.rangeAgainst(f))
@@ -168,68 +163,57 @@ class DarkTemplarStaticStandoffScenarioSuite extends AnyFunSuite with StarEngine
     }
   }
 
-  private case class Outcome(
-    alive: Boolean,
-    hpEnd: Double,
-    standoffFires: Int,
-    stopFires: Int,
-    pushMoves: Int,
-    pushSwipes: Int,
-    minGunDist: Double,
-    distAtFirstStandoff: Double)
-
-  private def runRaid(useStandoff: Boolean, usePush: Boolean, dtStart: (Double, Double), frames: Int): Outcome = {
+  private def runRaid(useStandoff: Boolean, usePush: Boolean, dtStart: (Double, Double), frames: Int, liveGun: Boolean = true, guards: Boolean = true): (Body, RaidPilot, Double) = {
     val cannon = new Body(Protoss.PhotonCannon, 0.0, 0.0, Protoss.PhotonCannon.maxTotalHealth)
-    val guards = Seq(
+    val goons = if (guards) Seq(
       new Body(Protoss.Dragoon, -100.0, 120.0, Protoss.Dragoon.maxTotalHealth),
-      new Body(Protoss.Dragoon, 100.0, 120.0, Protoss.Dragoon.maxTotalHealth))
+      new Body(Protoss.Dragoon, 100.0, 120.0, Protoss.Dragoon.maxTotalHealth)) else Seq.empty
     val dt = new Body(Protoss.DarkTemplar, dtStart._1, dtStart._2, Protoss.DarkTemplar.maxTotalHealth)
     dt.cloaked = true
-    val pilot = new RaidPilot(11, (0.0, 600.0), (0.0, -500.0), Seq(cannon), useStandoff, usePush)
-    val pilots: Map[Body, Pilot] = Map(dt -> pilot, cannon -> new Pilots.Hold) ++ guards.map(_ -> new Pilots.Hold)
-    val world = new World(Seq(dt), cannon +: guards, pilots, Seq.empty)
+    // Stale memory: the remembered gun has no live body in the world,
+    // so the tile never burns and the push walks the pixel down.
+    val remembered = Seq(cannon)
+    val foes = (if (liveGun) Seq(cannon) else Seq.empty) ++ goons
+    val pilot = new RaidPilot(11, (0.0, 600.0), (0.0, -500.0), remembered, useStandoff, usePush)
+    val pilots: Map[Body, Pilot] = Map(dt -> pilot) ++ foes.map(_ -> new Pilots.Hold)
+    val world = new World(Seq(dt), foes, pilots, Seq.empty)
     var f = 0
-    while (f < frames && dt.alive) { world.step(); f += 1 }
-    Outcome(dt.alive, dt.hp, pilot.standoffFires, pilot.stopFires, pilot.pushMoves, pilot.pushSwipes, pilot.minGunDist, pilot.distAtFirstStandoff)
+    var minGun = Double.PositiveInfinity
+    while (f < frames && dt.alive) {
+      world.step()
+      minGun = Math.min(minGun, Math.hypot(dt.x - cannon.x, dt.y - cannon.y))
+      f += 1
+    }
+    (dt, pilot, minGun)
   }
 
-  test("a raiding Templar never walks into a remembered Cannon") {
-    val cannonRange = Protoss.PhotonCannon.pixelRangeMax.toDouble
-    val cannonSight = Protoss.PhotonCannon.sightPixels.toDouble
-    println(s"DIAG cannonRange=${cannonRange.toInt}px cannonSight=${cannonSight.toInt}px")
-
+  test("a stale memory lets the raid straight through, never holding at the band") {
+    // Owner order (7.25/7.35): a remembered gun with no live body never
+    // burns, so the push walks the pixel down instead of cowering at
+    // the old twelve-tile line.
     DarkTemplarEvade.reset()
     DarkTemplarStaticStandoff.reset()
-    val fixed = runRaid(useStandoff = true, usePush = true, dtStart = (0.0, -448.0), frames = 1500)
-    println(s"DIAG fixed alive=${fixed.alive} hp=${fixed.hpEnd.toInt} push=${fixed.pushMoves}+${fixed.pushSwipes} standoff=${fixed.standoffFires} firstAt=${fixed.distAtFirstStandoff.toInt}px minGun=${fixed.minGunDist.toInt}px")
-    assert(fixed.pushMoves > 0, "the push never walked the unseen approach straight at the gun")
-    assert(fixed.standoffFires > 0, "the standoff never caught the raid at the burn edge")
-    assert(fixed.distAtFirstStandoff <= cannonSight, "the standoff fired past the burn instead of catching it at the edge")
-    assert(fixed.minGunDist > DarkTemplarStaticStandoff.neverCloserTiles * 32.0,
-      "the Templar closed past the 7.4-tile Cannon floor")
-    assert(fixed.minGunDist > cannonRange, "the Templar entered gun reach it must never touch")
-    assert(fixed.alive, "the Templar died walking past the gun")
-    assert(fixed.hpEnd == Protoss.DarkTemplar.maxTotalHealth, "the Templar took fire it should never have met")
+    val (ghost, ghostPilot, ghostMin) = runRaid(useStandoff = true, usePush = true, dtStart = (0.0, -448.0), frames = 1500, liveGun = false, guards = false)
+    println(s"DIAG ghost alive=${ghost.alive} hp=${ghost.hp.toInt} push=${ghostPilot.pushMoves}+${ghostPilot.pushSwipes} standoff=${ghostPilot.standoffFires} minGun=${ghostMin.toInt}px")
+    assert(ghostPilot.pushMoves > 0, "the push never walked the unseen approach straight at the memory")
+    assert(ghostPilot.standoffFires == 0, "the standoff held empty ground - verified-empty pixels belong to the hunt, never to the hold")
+    assert(ghostMin < 3.0 * 32.0, "the raid never walked the stale memory down")
+    assert(ghost.alive, "the Templar died walking at a ghost")
+    assert(ghost.hp == Protoss.DarkTemplar.maxTotalHealth, "the Templar took fire it should never have met")
 
-    DarkTemplarEvade.reset()
-    DarkTemplarStaticStandoff.reset()
-    val old = runRaid(useStandoff = false, usePush = false, dtStart = (0.0, -448.0), frames = 1500)
-    println(s"DIAG old alive=${old.alive} hp=${old.hpEnd.toInt} minGun=${old.minGunDist.toInt}px")
-    assert(old.minGunDist < cannonSight, "the old brain never even enters the tile-burn - nothing to fix here")
   }
 
-  test("a Templar caught inside the critical band stops, then strides out") {
+  test("a Templar caught inside the band stops, then strides the full two tiles out") {
     val cannonRange = Protoss.PhotonCannon.pixelRangeMax.toDouble
     DarkTemplarEvade.reset()
     DarkTemplarStaticStandoff.reset()
-    val fixed = runRaid(useStandoff = true, usePush = true, dtStart = (0.0, -240.0), frames = 800)
-    println(s"DIAG inside alive=${fixed.alive} hp=${fixed.hpEnd.toInt} stops=${fixed.stopFires} standoff=${fixed.standoffFires} minGun=${fixed.minGunDist.toInt}px")
-    assert(fixed.stopFires > 0, "the stop never owned the closing frame inside the critical band")
-    assert(fixed.minGunDist > DarkTemplarStaticStandoff.neverCloserTiles * 32.0,
-      "the Templar closed past the 7.4-tile Cannon floor")
-    assert(fixed.minGunDist > cannonRange, "the Templar entered gun reach it must never touch")
-    assert(fixed.alive, "the Templar died inside the critical band")
-    assert(fixed.hpEnd == Protoss.DarkTemplar.maxTotalHealth, "the Templar took fire it should never have met")
+    val (dt, pilot, minGun) = runRaid(useStandoff = true, usePush = true, dtStart = (0.0, -230.0), frames = 800)
+    println(s"DIAG inside alive=${dt.alive} hp=${dt.hp.toInt} stops=${pilot.stopFires} standoff=${pilot.standoffFires} minGun=${minGun.toInt}px")
+    assert(pilot.stopFires > 0, "the stop never owned the closing frame inside the band")
+    assert(minGun > cannonRange, "the Templar entered gun reach it must never touch")
+    assert(minGun < 7.35 * 32.0, "the Templar never pressed into the band it must own")
+    assert(dt.alive, "the Templar died inside the band")
+    assert(dt.hp == Protoss.DarkTemplar.maxTotalHealth, "the Templar took fire it should never have met")
   }
 
   test("an unseen Templar walks straight at the gun and swipes the masonry") {

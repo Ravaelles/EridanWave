@@ -12,17 +12,18 @@ class DarkTemplarRaidSuite extends AnyFunSuite {
     assert( ! DarkTemplarRaid.shouldTakeWorker(1.06))
   }
 
-  test("guns are avoided inside their close band, never dived") {
-    assert(DarkTemplarRaid.shouldAvoidCannon(distTiles = 8.0, dangerTiles = 7.0))
-    assert(DarkTemplarRaid.shouldAvoidCannon(distTiles = 4.0, dangerTiles = 7.0))
-    assert( ! DarkTemplarRaid.shouldAvoidCannon(distTiles = 8.2, dangerTiles = 7.0))
+  test("guns are avoided inside the fixed band, never dived") {
+    assert(DarkTemplarRaid.shouldAvoidCannon(distTiles = 7.35))
+    assert(DarkTemplarRaid.shouldAvoidCannon(distTiles = 4.0))
+    assert( ! DarkTemplarRaid.shouldAvoidCannon(distTiles = 7.36))
   }
 
   test("the escape lands past the release band, on the away ray") {
-    val out = DarkTemplarRaid.escapeFrom(Pixel(0, 0), Pixel(96, 0), 7.0)
+    val out = DarkTemplarRaid.escapeFrom(Pixel(0, 0), Pixel(96, 0))
     assert(out.x < 0 && out.y == 0)
     val distTiles = Pixel(0, 0).pixelDistance(out) / 32.0
-    assert(distTiles > 7.0 + 1.1 + 1.0)
-    assert(Math.abs(DarkTemplarRaid.releaseDistTiles(7.0) - 9.1) < 1e-9)
+    assert(distTiles > DarkTemplarRaid.releaseDistTiles())
+    assert(Math.abs(distTiles - (DarkTemplarStaticStandoff.releaseTiles + 1.0)) < 0.1)
+    assert(Math.abs(DarkTemplarRaid.releaseDistTiles() - 7.35) < 1e-9)
   }
 }

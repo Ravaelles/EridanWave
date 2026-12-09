@@ -45,11 +45,8 @@ class DarkTemplarAvoidSuite extends AnyFunSuite with StarEngineSuite {
         val gun = guns.minBy(me.dist)
         val dist = me.dist(gun)
         minGunDist = Math.min(minGunDist, dist)
-        val danger = DarkTemplarStaticStandoff.dangerTiles(
-          gun.kind.pixelRangeMax.toDouble / 32.0,
-          gun.kind.sightPixels.toDouble / 32.0)
-        val close = dist / 32.0 <= danger + DarkTemplarStaticStandoff.closeMarginTiles
-        val release = dist / 32.0 > DarkTemplarRaid.releaseDistTiles(danger)
+        val close = dist / 32.0 <= DarkTemplarStaticStandoff.releaseTiles
+        val release = dist / 32.0 > DarkTemplarRaid.releaseDistTiles()
         if (close) avoiding = true
         if (release) avoiding = false
         if (avoiding && close) {
@@ -61,14 +58,14 @@ class DarkTemplarAvoidSuite extends AnyFunSuite with StarEngineSuite {
           val foeHp = pack.map(_.hp).sum
           if ( ! DarkTemplarBravery.shouldDuel(me.hp, ourDps, foeHp, foeDps)) {
             avoidFires += 1
-            val out = DarkTemplarRaid.escapeFrom(pixelOf(me), pixelOf(gun), danger)
+            val out = DarkTemplarRaid.escapeFrom(pixelOf(me), pixelOf(gun))
 
             return MoveTo(out.x.toDouble, out.y.toDouble)
           }
           avoiding = false
         }
         if (avoiding) {
-          val out = DarkTemplarRaid.escapeFrom(pixelOf(me), pixelOf(gun), danger)
+          val out = DarkTemplarRaid.escapeFrom(pixelOf(me), pixelOf(gun))
 
           return MoveTo(out.x.toDouble, out.y.toDouble)
         }
@@ -115,8 +112,6 @@ class DarkTemplarAvoidSuite extends AnyFunSuite with StarEngineSuite {
     val guarded = runRaid(dtStart = (0.0, -448.0), guards = true, observer = true, gunKind = Protoss.PhotonCannon)
     println(s"DIAG guarded alive=${guarded.alive} hp=${guarded.hpEnd.toInt} avoid=${guarded.avoidFires} push=${guarded.pushMoves} minGun=${guarded.minGunDist.toInt}px")
     assert(guarded.avoidFires > 0, "the avoid never owned the band against a guarded gun")
-    assert(guarded.minGunDist > DarkTemplarStaticStandoff.neverCloserTiles * 32.0,
-      "the Templar closed past the 7.4-tile Cannon floor")
     assert(guarded.minGunDist > cannonRange, "the Templar entered gun reach it must never touch")
     assert(guarded.alive, "the Templar died walking past the gun")
     assert(guarded.hpEnd == Protoss.DarkTemplar.maxTotalHealth, "the Templar took fire it should never have met")

@@ -107,7 +107,7 @@ object BeDarkTemplar extends Action {
 
   /**
    * Static-gun standoff (thin game seam over the pure kernel): the nearest
-   * remembered gun sets the band, velocity says closing (the gun sees us
+   * remembered gun sets the frame, velocity says closing (the gun sees us
    * coming through `isOtherUnitFacingUs`), facing says leaving (our back
    * is turned through `showingBackTo`) - a stop would re-face the guns,
    * so only the stride owns that frame. A hittable prey in reach still
@@ -117,14 +117,11 @@ object BeDarkTemplar extends Action {
     Maff.minBy(With.units.enemy.view.filter(e =>
       e.likelyStillThere && (e.unitClass.isCombatBuilding || Terran.Bunker(e))))(
       unit.pixelDistanceEdge(_)).exists(gun => {
-      val danger = DarkTemplarStaticStandoff.dangerTiles(
-        gun.unitClass.pixelRangeMax * Maff.inv32,
-        gun.sightPixels * Maff.inv32)
       val dist = unit.pixelDistanceEdge(gun) * Maff.inv32
       val approaching = gun.isOtherUnitFacingUs(unit)
       val back = unit.showingBackTo(gun)
-      DarkTemplarStaticStandoff.standoffLatched(unit.id, dist, danger, approaching, back) && (
-        if (DarkTemplarStaticStandoff.shouldStop(dist, danger, approaching, back)) holdStatic(unit)
+      DarkTemplarStaticStandoff.standoffLatched(unit.id, dist, approaching, back) && (
+        if (DarkTemplarStaticStandoff.shouldStop(dist, approaching, back)) holdStatic(unit)
         else backOffStatic(unit, gun))
     })
   }

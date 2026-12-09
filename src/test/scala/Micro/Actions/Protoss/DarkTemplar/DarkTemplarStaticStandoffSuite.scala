@@ -5,57 +5,45 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class DarkTemplarStaticStandoffSuite extends AnyFunSuite {
 
-  test("pins the standoff bands") {
-    assert(DarkTemplarStaticStandoff.criticalMarginTiles == 0.7)
-    assert(DarkTemplarStaticStandoff.closeMarginTiles == 1.1)
-    assert(DarkTemplarStaticStandoff.exitMarginTiles == 1.0)
-    assert(DarkTemplarStaticStandoff.stepTiles == 0.2)
-    assert(DarkTemplarStaticStandoff.neverCloserTiles == 7.4)
+  test("pins the fixed approach band") {
+    // Owner order: approach to exactly 7.25, release past 7.35, back
+    // off the full two tiles - no danger-relative margins anymore.
+    assert(DarkTemplarStaticStandoff.approachTiles == 7.25)
+    assert(DarkTemplarStaticStandoff.releaseTiles == 7.35)
+    assert(DarkTemplarStaticStandoff.stepTiles == 2.0)
   }
 
-  test("danger is the longer of gun reach and eyesight") {
-    assert(DarkTemplarStaticStandoff.dangerTiles(rangeTiles = 7.0, sightTiles = 7.0) == 7.0)
-    assert(DarkTemplarStaticStandoff.dangerTiles(rangeTiles = 7.0, sightTiles = 5.0) == 7.0)
-    // A Cannon sees eleven tiles out while shooting seven: the band opens
-    // past the eyes, never the reach, or the tile burns first.
-    assert(DarkTemplarStaticStandoff.dangerTiles(rangeTiles = 7.0, sightTiles = 11.0) == 11.0)
-    assert(DarkTemplarStaticStandoff.dangerTiles(rangeTiles = 4.0, sightTiles = 7.0) == 7.0)
-  }
-
-  test("a closing hull inside the critical band stops") {
-    assert(DarkTemplarStaticStandoff.shouldStop(distTiles = 7.6, dangerTiles = 7.0, approaching = true, showingBack = false))
-    assert(DarkTemplarStaticStandoff.shouldStop(distTiles = 7.7, dangerTiles = 7.0, approaching = true, showingBack = false))
+  test("a closing hull inside the approach limit stops") {
+    assert(DarkTemplarStaticStandoff.shouldStop(distTiles = 7.25, approaching = true, showingBack = false))
+    assert(DarkTemplarStaticStandoff.shouldStop(distTiles = 0.0, approaching = true, showingBack = false))
   }
 
   test("a stopped, leaving or turned hull never stops") {
-    assert( ! DarkTemplarStaticStandoff.shouldStop(distTiles = 7.6, dangerTiles = 7.0, approaching = false, showingBack = false))
-    assert( ! DarkTemplarStaticStandoff.shouldStop(distTiles = 7.6, dangerTiles = 7.0, approaching = true, showingBack = true))
-    assert( ! DarkTemplarStaticStandoff.shouldStop(distTiles = 7.8, dangerTiles = 7.0, approaching = true, showingBack = false))
+    assert( ! DarkTemplarStaticStandoff.shouldStop(distTiles = 7.25, approaching = false, showingBack = false))
+    assert( ! DarkTemplarStaticStandoff.shouldStop(distTiles = 7.25, approaching = true, showingBack = true))
+    assert( ! DarkTemplarStaticStandoff.shouldStop(distTiles = 7.26, approaching = true, showingBack = false))
   }
 
-  test("the close band backs off, never past a stop") {
-    assert(DarkTemplarStaticStandoff.shouldStep(distTiles = 8.1, dangerTiles = 7.0, approaching = true, showingBack = false))
-    assert(DarkTemplarStaticStandoff.shouldStep(distTiles = 8.1, dangerTiles = 7.0, approaching = false, showingBack = false))
-    assert(DarkTemplarStaticStandoff.shouldStep(distTiles = 7.6, dangerTiles = 7.0, approaching = false, showingBack = false))
-    assert( ! DarkTemplarStaticStandoff.shouldStep(distTiles = 7.6, dangerTiles = 7.0, approaching = true, showingBack = false))
-    assert( ! DarkTemplarStaticStandoff.shouldStep(distTiles = 8.2, dangerTiles = 7.0, approaching = false, showingBack = false))
+  test("the band backs off, never past a stop") {
+    assert(DarkTemplarStaticStandoff.shouldStep(distTiles = 7.35, approaching = true, showingBack = false))
+    assert(DarkTemplarStaticStandoff.shouldStep(distTiles = 7.35, approaching = false, showingBack = false))
+    assert(DarkTemplarStaticStandoff.shouldStep(distTiles = 7.26, approaching = false, showingBack = false))
+    assert( ! DarkTemplarStaticStandoff.shouldStep(distTiles = 7.25, approaching = true, showingBack = false))
+    assert( ! DarkTemplarStaticStandoff.shouldStep(distTiles = 7.36, approaching = false, showingBack = false))
   }
 
-  test("the stride walks straight off the gun in 0.2-tile steps") {
+  test("the stride walks straight off the gun in full two-tile strides") {
     val stepped = DarkTemplarStaticStandoff.stepAway(Pixel(0, 0), Pixel(320, 0))
     assert(stepped.y == 0)
     assert(stepped.x < 0)
-    assert(math.abs(Pixel(0, 0).pixelDistance(stepped) - 0.2 * 32.0) <= 1.0)
+    assert(math.abs(Pixel(0, 0).pixelDistance(stepped) - 2.0 * 32.0) <= 1.0)
   }
 
-  test("the latch enters sharp and releases past the margin") {
+  test("the latch enters sharp and releases past the edge") {
     DarkTemplarStaticStandoff.reset()
-    val danger = 7.0
-    val close = danger + DarkTemplarStaticStandoff.closeMarginTiles
-    val release = close + DarkTemplarStaticStandoff.exitMarginTiles
-    assert(DarkTemplarStaticStandoff.standoffLatched(1, close - 0.5, danger, approaching = true, showingBack = false))
-    assert(DarkTemplarStaticStandoff.standoffLatched(1, close - 0.5, danger, approaching = false, showingBack = false))
-    assert( ! DarkTemplarStaticStandoff.standoffLatched(1, release + 0.5, danger, approaching = false, showingBack = false))
-    assert( ! DarkTemplarStaticStandoff.standoffLatched(1, close + 0.5, danger, approaching = false, showingBack = false))
+    assert(DarkTemplarStaticStandoff.standoffLatched(1, 7.3, approaching = true, showingBack = false))
+    assert(DarkTemplarStaticStandoff.standoffLatched(1, 7.3, approaching = false, showingBack = false))
+    assert( ! DarkTemplarStaticStandoff.standoffLatched(1, 7.4, approaching = false, showingBack = false))
+    assert( ! DarkTemplarStaticStandoff.standoffLatched(1, 7.36, approaching = false, showingBack = false))
   }
 }

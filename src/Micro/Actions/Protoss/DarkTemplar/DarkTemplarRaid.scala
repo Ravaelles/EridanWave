@@ -31,21 +31,21 @@ object DarkTemplarRaid extends Action {
   def shouldTakeWorker(distTiles: Double): Boolean =
     distTiles <= workerDefaultTiles
 
-  /** Guns are avoided inside their close band, never dived into. */
-  def shouldAvoidCannon(distTiles: Double, dangerTiles: Double): Boolean =
-    distTiles <= dangerTiles + DarkTemplarStaticStandoff.closeMarginTiles
+  /** Guns are avoided inside the fixed band, never dived into. */
+  def shouldAvoidCannon(distTiles: Double): Boolean =
+    distTiles <= DarkTemplarStaticStandoff.releaseTiles
 
-  /** Release past the close band plus the exit margin: the escape commits. */
-  def releaseDistTiles(dangerTiles: Double): Double =
-    dangerTiles + DarkTemplarStaticStandoff.closeMarginTiles + DarkTemplarStaticStandoff.exitMarginTiles
+  /** Release past the band: the escape commits. */
+  def releaseDistTiles(): Double =
+    DarkTemplarStaticStandoff.releaseTiles
 
   /**
    * Escape past the release band on the away ray: walkable snapping can
    * shave a tile, so the leg lands one past the band instead of on it -
    * a settled escape projects onto itself instead of oscillating.
    */
-  def escapeFrom(own: Pixel, gun: Pixel, dangerTiles: Double): Pixel =
-    own.project(gun, -(dangerTiles + DarkTemplarStaticStandoff.closeMarginTiles + DarkTemplarStaticStandoff.exitMarginTiles + 1.0) * 32.0)
+  def escapeFrom(own: Pixel, gun: Pixel): Pixel =
+    own.project(gun, -(DarkTemplarStaticStandoff.releaseTiles + 1.0) * 32.0)
 
   override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.DarkTemplar(unit)
   def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
@@ -73,7 +73,6 @@ object DarkTemplarRaid extends Action {
 
     val g = gun.get
     val distTiles = unit.pixelDistanceEdge(g) * Maff.inv32
-    val dangerTiles = DarkTemplarStaticStandoff.dangerTiles(g.pixelRangeAgainst(unit) * Maff.inv32, g.sightPixels * Maff.inv32)
     // Clearly positive evaluation fights the gun instead: the shared
     // duel math, same inputs as the hunt, so the raid never disagrees
     // with the brain about a free cannon. Latched like the standoff:
@@ -82,11 +81,11 @@ object DarkTemplarRaid extends Action {
     if (duelWorthIt(unit, g)) { avoid(unit.id, fires = false, releases = true); return false }
 
     if ( ! avoid(unit.id,
-      fires = shouldAvoidCannon(distTiles, dangerTiles),
-      releases = distTiles > releaseDistTiles(dangerTiles))) return false
+      fires = shouldAvoidCannon(distTiles),
+      releases = distTiles > releaseDistTiles())) return false
 
     unit.agent.act("DarkTemplarStaticAvoid")
-    val dest = escapeFrom(unit.pixel, g.pixel, dangerTiles)
+    val dest = escapeFrom(unit.pixel, g.pixel)
     unit.agent.forceTo(?(dest.walkable, dest, dest.walkablePixel))
     Commander.move(unit)
 
