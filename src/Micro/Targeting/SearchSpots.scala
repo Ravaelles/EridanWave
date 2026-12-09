@@ -111,8 +111,10 @@ object SearchSpots {
 
   /** Busted-spot radius, in tiles (owner order 2026-12-09, Upg
     * stare-down): a destination we already see with no enemy left
-    * within five is checked-empty, however the memory reads. */
-  val bustTiles: Double = 5.0
+    * within ten is checked-empty, however the memory reads - ten, so
+    * an arrived pack never stands on a ghost pixel while real trails
+    * wait elsewhere. */
+  val bustTiles: Double = 10.0
 
   /**
    * Busted spot (pure flags for the suite): the tile is under live

@@ -99,7 +99,7 @@ object HuntBehavior extends PerGame with Micro.Actions.BehaviorContract {
 
     // Busted memory (owner order 2026-12-09, Upg stare-down): the
     // memory's pixel is under live vision right now with nothing left
-    // within five tiles - the brown-background position is wrong, so
+    // within ten tiles - the brown-background position is wrong, so
     // release the latch and let the roam below pick a new target
     // instead of attacking empty ground. Visible foes never bust:
     // live contact belongs to the duel, never to a ghost check.

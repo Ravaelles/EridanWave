@@ -202,7 +202,7 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
       val arrived = unit.pixelDistanceCenter(pixel) <= searchArriveTiles * 32.0
       // Busted spot (owner order 2026-12-09, Upg stare-down): the
       // latched destination is under live vision right now with
-      // nothing left within five tiles - the brown-background memory
+      // nothing left within ten tiles - the brown-background memory
       // is wrong, drop it and pick a new target instead of standing
       // around staring at it. Checked-empty tabus like an arrival.
       val busted = SearchSpots.spotBusted(
