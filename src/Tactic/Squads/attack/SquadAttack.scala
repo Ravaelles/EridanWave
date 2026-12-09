@@ -2,6 +2,7 @@ package Tactic.Squads.attack
 
 import Debugging.Probe
 import Information.Battles.ArmyStrength
+import Information.Geography.Chokes
 import Lifecycle.With
 import Macro.Facts.MacroFacts
 import Mathematics.Maff
@@ -156,6 +157,12 @@ class SquadAttack extends Squad {
       proxies.nonEmpty,
       With.umsMode && huntDestination.isDefined,
       MacroFacts.killPotential,
+      AttackModeVote.holdMid(
+        vsProtoss = With.enemies.exists(_.isProtoss),
+        umsMode = With.umsMode,
+        middleChokeKnown = Chokes.middleChoke.isDefined,
+        armyUnits = With.battles.globalAttack.us.skimStrengthUnits,
+        supplyUsed = With.self.supplyUsed200),
       MacroFacts.safePushing,
       With.scouting.enemyProximity > 0.4,
       unguardedBases.nonEmpty,
@@ -209,6 +216,17 @@ class SquadAttack extends Squad {
         setMode(
           HuntContact,
           huntDestination.get,
+          SquadTargeting.rankedAround(this))
+
+      case AttackModeVote.HoldMid =>
+        // PvP staging (owner order): below the backbone and supply
+        // ceilings the attack squad forms at the middle choke instead
+        // of marching out - meet the enemy on staged ground, never
+        // trickle. Targets stay around the pack; the push-out can wait
+        // for a bigger line.
+        setMode(
+          HoldMid,
+          Chokes.middleChoke.map(_.pixelCenter).getOrElse(With.scouting.enemyThreatOrigin.center),
           SquadTargeting.rankedAround(this))
 
       case AttackModeVote.PushMain =>

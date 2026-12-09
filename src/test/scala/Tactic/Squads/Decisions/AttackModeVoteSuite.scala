@@ -12,6 +12,7 @@ class AttackModeVoteSuite extends AnyFunSuite {
     var proxiesFound = false
     var umsHunt = false
     var killPotential = false
+    var holdMid = false
     var safePushing = false
     var enemyProximityHigh = false
     var unguardedExpos = false
@@ -19,7 +20,7 @@ class AttackModeVoteSuite extends AnyFunSuite {
     var umsVisibleChase = false
     def decide: AttackModeVote.Call = AttackModeVote.decide(
       containNow, punishExpo, yolo, basesOccupied, proxiesFound, umsHunt,
-      killPotential, safePushing, enemyProximityHigh, unguardedExpos,
+      killPotential, holdMid, safePushing, enemyProximityHigh, unguardedExpos,
       faster, umsVisibleChase)
   }
 
@@ -57,6 +58,32 @@ class AttackModeVoteSuite extends AnyFunSuite {
     assert(back.decide == AttackModeVote.Backstab)
   }
 
+  test("a small PvP army stages at the middle choke instead of marching out") {
+    // Owner order: below the backbone and supply ceilings the line
+    // forms mid-map instead of trickling into the enemy.
+    assert(AttackModeVote.holdMidArmyUnits == 300.0)
+    assert(AttackModeVote.holdMidSupply == 190)
+    assert(AttackModeVote.holdMid(vsProtoss = true, umsMode = false, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 0))
+    assert(AttackModeVote.holdMid(vsProtoss = true, umsMode = false, middleChokeKnown = true, armyUnits = 300.0, supplyUsed = 189))
+    assert( ! AttackModeVote.holdMid(vsProtoss = true, umsMode = false, middleChokeKnown = true, armyUnits = 300.1, supplyUsed = 0))
+    assert( ! AttackModeVote.holdMid(vsProtoss = true, umsMode = false, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 190))
+    assert( ! AttackModeVote.holdMid(vsProtoss = true, umsMode = false, middleChokeKnown = false, armyUnits = 0.0, supplyUsed = 0))
+    assert( ! AttackModeVote.holdMid(vsProtoss = true, umsMode = true, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 0))
+    assert( ! AttackModeVote.holdMid(vsProtoss = false, umsMode = false, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 0))
+  }
+
+  test("the mid hold outranks pushes but never answers and never all-ins") {
+    val hold = base; hold.holdMid = true; hold.killPotential = true; hold.safePushing = true; hold.enemyProximityHigh = true
+    assert(hold.decide == AttackModeVote.HoldMid)
+    assert(hold.decide.mode == AttackModes.HoldMid)
+    val raze = base; raze.holdMid = true; raze.basesOccupied = true
+    assert(raze.decide == AttackModeVote.RazeBase)
+    val yolo = base; yolo.holdMid = true; yolo.yolo = true
+    assert(yolo.decide == AttackModeVote.Yolo)
+    val contain = base; contain.holdMid = true; contain.containNow = true
+    assert(contain.decide == AttackModeVote.Contain)
+  }
+
   test("visible chase and clear map close the ladder") {
     val chase = base; chase.umsVisibleChase = true
     assert(chase.decide == AttackModeVote.ChaseVisible)
@@ -69,7 +96,7 @@ class AttackModeVoteSuite extends AnyFunSuite {
     var reads = 0
     def hunt(): Boolean = { reads += 1; true }
     val f = base; f.yolo = true
-    assert(AttackModeVote.decide(false, false, true, false, false, hunt, false, false, false, false, false, false) == AttackModeVote.Yolo)
+    assert(AttackModeVote.decide(false, false, true, false, false, hunt, false, false, false, false, false, false, false) == AttackModeVote.Yolo)
     assert(reads == 0)
   }
 }

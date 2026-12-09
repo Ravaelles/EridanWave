@@ -34,6 +34,8 @@ object AttackModeVote {
 
   case object CrushArmy extends Call { val mode = AttackModes.CrushArmy }
 
+  case object HoldMid extends Call { val mode = AttackModes.HoldMid }
+
   case object PushExpoUnguarded extends Call { val mode = AttackModes.PushExpo }
 
   case object Backstab extends Call { val mode = AttackModes.Backstab }
@@ -41,6 +43,30 @@ object AttackModeVote {
   case object ChaseVisible extends Call { val mode = AttackModes.HuntContact }
 
   case object ClearMap extends Call { val mode = AttackModes.ClearMap }
+
+  /** PvP staging ceiling (owner order): below this backbone the attack
+    * squad stages instead of marching out - a small line meets the
+    * enemy on its own ground instead of trickling into theirs. */
+  val holdMidArmyUnits: Double = 300.0
+
+  /** PvP staging supply ceiling (owner order): maxed lines push. */
+  val holdMidSupply: Int = 190
+
+  /**
+   * PvP staging hold (pure flags for the suite): small Protoss-mirror
+   * armies with a known middle choke form up mid-map instead of
+   * marching out - contains, punishes, all-ins and answers keep their
+   * priority above; pushes, crushes and clear-maps wait behind the
+   * line. Ladder only: UMS hunts own their maps.
+   */
+  def holdMid(
+    vsProtoss: Boolean,
+    umsMode: Boolean,
+    middleChokeKnown: Boolean,
+    armyUnits: Double,
+    supplyUsed: Int): Boolean =
+    vsProtoss && ! umsMode && middleChokeKnown &&
+      armyUnits <= holdMidArmyUnits && supplyUsed < holdMidSupply
 
   def decide(
     containNow: Boolean,
@@ -50,6 +76,7 @@ object AttackModeVote {
     proxiesFound: Boolean,
     umsHunt: => Boolean,
     killPotential: Boolean,
+    holdMid: Boolean,
     safePushing: Boolean,
     enemyProximityHigh: Boolean,
     unguardedExpos: Boolean,
@@ -69,6 +96,7 @@ object AttackModeVote {
     // the ladder did: the read ticks the hunt latch, so an eagerly
     // evaluated flag would advance hunts on frames another leaf owns.
     else if (umsHunt) HuntMemory
+    else if (holdMid) HoldMid
     else if (killPotential) PushMain
     else if (safePushing && enemyProximityHigh) CrushArmy
     else if (safePushing && unguardedExpos) PushExpoUnguarded
