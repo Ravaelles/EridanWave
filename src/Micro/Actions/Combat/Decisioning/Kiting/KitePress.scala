@@ -62,6 +62,36 @@ object KitePress {
   def pressesLings(profile: DragoonDuel, pvzDuel: Boolean, cooldownLeft: Int, lingClose33: Boolean): Boolean =
     pvzDuel && cooldownLeft >= profile.lingPressCooldownFrames && lingClose33
 
+  /** Ling-kite cooldown (owner order, Drag_v_LingsUpg): kite while the
+    * gun needs more than this many frames - the plant owns loaded
+    * guns, the kite owns everything cooling. */
+  val lingKiteCooldownFrames: Int = 6
+
+  /** Ling-stand eval bar (owner order, Drag_v_LingsUpg): full shields
+    * plus this local skim multiple stands and trades - an
+    * overwhelming pack spends its volleys instead of yielding ground
+    * to a cleanup. Anything less, wounded or outnumbered, yields. */
+  val lingStandEvalRatio: Double = 3.0
+
+  /**
+   * Ling absolute (pure flags for the suite, owner order,
+   * Drag_v_LingsUpg): a PvZ dragoon pressed by lings kites while the
+   * gun needs work - health never stands the trade, only full shields
+   * with triple local eval do. The band is the chase: contact closes
+   * below, the 3.3 radius reads inside it.
+   */
+  def kitesLingsAbsolute(cooldownLeft: Int, lingPressing: Boolean, shieldWound: Int, localSkimRatio: Double): Boolean =
+    lingPressing && cooldownLeft > lingKiteCooldownFrames &&
+      ! standsOverwhelmingLings(shieldWound, localSkimRatio)
+
+  /**
+   * Overwhelming stand (pure flags for the suite): full shields with
+   * triple local skim stand and trade instead of yielding - the pack
+   * outguns the press too far to donate ground to it.
+   */
+  def standsOverwhelmingLings(shieldWound: Int, localSkimRatio: Double): Boolean =
+    shieldWound == 0 && localSkimRatio >= lingStandEvalRatio
+
   /** Lone-gun caution (owner order, 15Drag_v_16Drag): a PvP dragoon
     * with no friendly blades around kites a cooling gun with scratched
     * shields - without the melee line the duel is donated. Zealot-framed

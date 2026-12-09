@@ -20,6 +20,13 @@ object KiteDuelClose {
     val pvzKite = f.isDragoon && zergRules &&
       KitePress.kitesZergDuel(f.shieldWound, f.meleeWithin2Tiles)
     val pressExempt = pvzKite || (f.isDragoon && (coolingEarly || terranPress)) || hydraPress
+    // Overwhelming stand (owner order, Drag_v_LingsUpg): full shields
+    // with triple local eval trade instead of kiting - the pack
+    // outguns the press, so the duel stands down and the volley legs
+    // spend instead of yielding ground to a cleanup.
+    if (f.isDragoon && zergRules && KitePress.standsOverwhelmingLings(f.shieldWound, f.localSkimRatio))
+      return Some(StandDown)
+
     val shielded = f.maxShields > 0
     // Kite while cooling: melee pressing a ranged hull inside our reach means distance is life.
     val meleeNear = f.meleeNearMargin

@@ -173,6 +173,8 @@ class KiteDecisionSuite extends AnyFunSuite {
   }
 
   test("wounded hulls without a confirmed press hold") {
+    // Seventy health yields, a hundred holds the rim, sixty at six
+    // still holds it (the wounded bar starts at seven).
     val base7 = base.copy(
       cooldownLeft = 8,
       hasVictim = true,
@@ -186,8 +188,6 @@ class KiteDecisionSuite extends AnyFunSuite {
       hasMeleeNearby = false,
       enemyInMargin = false,
       nearestMeleeTiles = 5.0)
-    // Seventy health yields, a hundred holds the rim, sixty at six
-    // still holds it (the wounded bar starts at seven).
     assert(KiteDecision.decide(dragoon, zealot, base7.copy(totalHealth = 70, hitPoints = 0, shieldWound = 10, shieldPoints = 70)) == StandDown)
     assert(KiteDecision.decide(dragoon, zealot, base7.copy(totalHealth = 100, hitPoints = 40, shieldWound = 10, shieldPoints = 70)) == HoldGround)
     assert(KiteDecision.decide(dragoon, zealot, base7.copy(cooldownLeft = 6, totalHealth = 60, hitPoints = 0, shieldWound = 20, shieldPoints = 60)) == HoldGround)
@@ -1029,10 +1029,11 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(dragoon, zealot, f.copy(cooldownLeft = 5)) == StandDown)
     assert(KiteDecision.decide(dragoon, zealot, f.copy(shieldWound = 17, shieldPoints = 63, totalHealth = 163)) == StandDown)
   }
-  test("a fresh dragoon holds its ground against a ling at 4.5 instead of yielding") {
-    // Boundary pin for the 3.3 press: outside the radius a fresh hull
-    // keeps its volleys and its ground - Steady owns the frame before
-    // the rim is ever asked. Contrast with the 3.3 Kite above.
+  test("a fresh dragoon kites a closing ling at 4.5 while cooling") {
+    // Owner order (Drag_v_LingsUpg): the ling absolute owns every
+    // cooling frame under a ling press, fresh shields or not - waiting
+    // for contact donates the surround. Only full shields with triple
+    // local eval stand the trade instead.
     val f = base.copy(
       nearestEnemyTiles = 4.5,
       cooldownLeft = 7,
@@ -1046,6 +1047,7 @@ class KiteDecisionSuite extends AnyFunSuite {
       victimInRange = true,
       nothingReachesWithBonus = true,
       meleeChase = true,
+      lingChase = true,
       gunsNear = false,
       hydraClosing = false,
       hasHittable = true,
@@ -1065,13 +1067,12 @@ class KiteDecisionSuite extends AnyFunSuite {
       foeSlowLingInMargin = false,
       foeSpeedLingInMargin = false,
       attackingMelee = true)
-    assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = false))
   }
 
-  test("a closing ling at 4.5 stands a cooling wounded dragoon down") {
-    // Same band, gun empty and hull marked: the chase press owns the
-    // frame even outside the 3.3 radius - the press reads closing
-    // blades at seven tiles, not contact.
+  test("a closing ling at 4.5 kites a cooling dragoon, wounded or not") {
+    // Same band, gun empty and hull marked: the ling absolute owns
+    // the frame the same way - health never stands the trade.
     val f = base.copy(
       cooldownLeft = 20,
       shieldWound = 30,
@@ -1084,6 +1085,7 @@ class KiteDecisionSuite extends AnyFunSuite {
       victimInRange = true,
       nothingReachesWithBonus = false,
       meleeChase = true,
+      lingChase = true,
       gunsNear = false,
       hydraClosing = false,
       hasHittable = true,
@@ -1104,7 +1106,7 @@ class KiteDecisionSuite extends AnyFunSuite {
       foeSlowLingInMargin = false,
       foeSpeedLingInMargin = true,
       attackingMelee = true)
-    assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
+    assert(KiteDecision.decide(dragoon, zealot, f) == Kite(packMeleeNearby = false))
   }
 
   test("a ling at 3.0 that looks away still presses a cooling dragoon") {
@@ -2632,5 +2634,65 @@ class KiteDecisionSuite extends AnyFunSuite {
       attackingMelee = true)
     assert(KiteDecision.decide(dragoon, zealot, contact) == StandDown)
     assert(KiteDecision.decide(dragoon, zealot, contact.copy(squadKiteOrdered = true)) == Kite(packMeleeNearby = true))
+  }
+
+  test("full shields with triple local eval stand the ling press down") {
+    // Owner order (Drag_v_LingsUpg): the only stand in the absolute -
+    // an overwhelming pack spends its volleys instead of yielding
+    // ground to a cleanup. Anything less kites.
+    val f = base.copy(
+      cooldownLeft = 20,
+      shieldWound = 0,
+      shieldPoints = 80,
+      maxShields = 80,
+      totalHealth = 180,
+      hitPoints = 100,
+      fullyHealthy = true,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = true,
+      meleeChase = true,
+      lingChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = false,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      nearestMeleeTiles = 3.0,
+      lingClose33 = true,
+      localSkimRatio = 3.0)
+    // The hold keeps the firing position instead of yielding it -
+    // standing the trade is the point, not the verdict shape.
+    assert(KiteDecision.decide(dragoon, zealot, f) == HoldGround)
+    // A scratch short of triple, or full shields at even odds:
+    // the absolute owns every cooling frame.
+    assert(KiteDecision.decide(dragoon, zealot, f.copy(localSkimRatio = 2.99)) == Kite(packMeleeNearby = true))
+    assert(KiteDecision.decide(dragoon, zealot, f.copy(shieldWound = 1, shieldPoints = 79)) == Kite(packMeleeNearby = true))
+    assert(KiteDecision.decide(dragoon, zealot, f.copy(cooldownLeft = 30, localSkimRatio = 2.5)) == Kite(packMeleeNearby = true))
+  }
+
+  test("loaded guns ignore the ling absolute and plant") {
+    // The plant owns loaded guns: six frames and under the absolute
+    // stands down instead of kiting the volley away.
+    val f = base.copy(
+      cooldownLeft = 6,
+      shieldWound = 20,
+      shieldPoints = 60,
+      maxShields = 80,
+      totalHealth = 160,
+      hitPoints = 100,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = true,
+      meleeChase = true,
+      lingChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = true,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      nearestMeleeTiles = 3.0,
+      lingClose33 = true)
+    assert(KiteDecision.decide(dragoon, zealot, f) != Kite(packMeleeNearby = true))
   }
 }

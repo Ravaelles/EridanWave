@@ -46,13 +46,23 @@ object KiteDecision {
     // yielding to unthreatening proximity donates it for free. Holds
     // plant their volleys regardless; only the yield is gated.
     KiteCooldownBars.bar(dragoon, scope.zergRules, scope.pvpRules, f)
+      // Ling absolute (owner order, Drag_v_LingsUpg): a PvZ dragoon
+      // pressed by lings kites while the gun needs work - health never
+      // stands the trade, only full shields with triple local eval do.
+      // Second on purpose: the bar above already yields every press it
+      // owns; this catches everything cooling it stands down.
+      .orElse(if (f.isDragoon && scope.zergRules && KitePress.kitesLingsAbsolute(
+        f.cooldownLeft, f.lingClose33 || f.lingChase, f.shieldWound, f.localSkimRatio))
+        Some(Kite(packMeleeNearby = f.hasMeleeNearby)) else None)
       .orElse(KiteEarlyHold.hold(f))
       .orElse(KiteEntryGates.gate(dragoon, scope.zergRules, scope.pvpRules, scope.terranPure, f))
       .orElse(KiteAbsolutes.flee(dragoon, f))
       .orElse(KitePosture.hold(dragoon, scope.zergRules, scope.pvpRules, scope.terranPure, f))
       .orElse(KiteDuelClose.duel(dragoon, zealot, scope.zergRules, scope.pvpRules, scope.terranPure, f))
       .map {
-        case k @ Kite(_) if ! KitePress.confirmsPress(f.nearestEnemyTiles, f.enemyCanAttackWithBonus, f.hydraClosing, f.cooldownLeft, f.shieldWound) => StandDown
+        case k @ Kite(_) if ! KitePress.kitesLingsAbsolute(
+          f.cooldownLeft, f.lingClose33 || f.lingChase, f.shieldWound, f.localSkimRatio) &&
+          ! KitePress.confirmsPress(f.nearestEnemyTiles, f.enemyCanAttackWithBonus, f.hydraClosing, f.cooldownLeft, f.shieldWound) => StandDown
         case other => other
       }
       .map {

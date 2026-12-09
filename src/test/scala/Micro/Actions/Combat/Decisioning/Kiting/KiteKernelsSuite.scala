@@ -445,6 +445,31 @@ class KiteKernelsSuite extends AnyFunSuite {
     assert( ! KitePress.pressesLings(dragoon, pvzDuel = false, cooldownLeft = 7, lingClose33 = true))
   }
 
+  test("a pressed PvZ dragoon kites while cooling, only triple eval stands it") {
+    // Owner order (Drag_v_LingsUpg): health never stands the trade -
+    // only full shields with triple local skim trade instead of
+    // yielding. The kite owns everything cooling past six frames; the
+    // plant owns loaded guns.
+    assert(KitePress.lingKiteCooldownFrames == 6)
+    assert(KitePress.lingStandEvalRatio == 3.0)
+    assert(KitePress.kitesLingsAbsolute(cooldownLeft = 7, lingPressing = true, shieldWound = 30, localSkimRatio = 0.0))
+    assert(KitePress.kitesLingsAbsolute(cooldownLeft = 7, lingPressing = true, shieldWound = 0, localSkimRatio = 0.0))
+    assert(KitePress.kitesLingsAbsolute(cooldownLeft = 30, lingPressing = true, shieldWound = 80, localSkimRatio = 1.5))
+    assert( ! KitePress.kitesLingsAbsolute(cooldownLeft = 7, lingPressing = true, shieldWound = 0, localSkimRatio = 3.0))
+    assert( ! KitePress.kitesLingsAbsolute(cooldownLeft = 7, lingPressing = true, shieldWound = 0, localSkimRatio = 9.0))
+    assert(KitePress.kitesLingsAbsolute(cooldownLeft = 7, lingPressing = true, shieldWound = 0, localSkimRatio = 2.99))
+    assert( ! KitePress.kitesLingsAbsolute(cooldownLeft = 6, lingPressing = true, shieldWound = 30, localSkimRatio = 0.0))
+    assert( ! KitePress.kitesLingsAbsolute(cooldownLeft = 0, lingPressing = true, shieldWound = 0, localSkimRatio = 0.0))
+    assert( ! KitePress.kitesLingsAbsolute(cooldownLeft = 7, lingPressing = false, shieldWound = 30, localSkimRatio = 0.0))
+  }
+
+  test("only full shields with triple eval stand a press down") {
+    assert(KitePress.standsOverwhelmingLings(shieldWound = 0, localSkimRatio = 3.0))
+    assert(KitePress.standsOverwhelmingLings(shieldWound = 0, localSkimRatio = 9.0))
+    assert( ! KitePress.standsOverwhelmingLings(shieldWound = 0, localSkimRatio = 2.99))
+    assert( ! KitePress.standsOverwhelmingLings(shieldWound = 1, localSkimRatio = 9.0))
+  }
+
   test("cooling dragoons yield to melee inside 3.4 tiles in the mirror, unconditionally") {
     val dragoon = KiteProfiles.DragoonVsDragoons
     assert(dragoon.pvpPressCooldownFrames == 7)

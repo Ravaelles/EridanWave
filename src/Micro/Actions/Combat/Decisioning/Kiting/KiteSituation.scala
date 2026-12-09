@@ -25,6 +25,7 @@ final case class KiteSituation(
   foeProtossDuelists: Boolean,
   pureProtossLobby: Boolean,
   meleeChase: Boolean,
+  lingChase: Boolean = false,
   gunsNear: Boolean,
   hydraClosing: Boolean,
   meleeNearMargin: Boolean,
@@ -141,7 +142,14 @@ final case class KiteSituation(
    * donating one by one. Read-only here - the SquadKite bus owns
    * the clock, this only carries it into the verdict.
    */
-  squadKiteOrdered: Boolean = false)
+  squadKiteOrdered: Boolean = false,
+  /**
+   * Local skim ratio (owner order, Drag_v_LingsUpg): our local battle
+   * skim over the foe's, zero with no measured enemy - unknown
+   * strength never stands a press down. Read-only here; the seam
+   * below reads the forecast once, the ling absolute gates on it.
+   */
+  localSkimRatio: Double = 0.0)
 
 object KiteSituation {
 
@@ -167,6 +175,7 @@ object KiteSituation {
 
   private final case class ChaseRead(
     meleeChase: Boolean,
+    lingChase: Boolean,
     gunsNear: Boolean,
     hydraClosing: Boolean,
     fastestBladeSpeed: Double,
@@ -180,6 +189,9 @@ object KiteSituation {
     ChaseRead(
       meleeChase = inChase.exists(t =>
         t.likelyStillThere && t.unitClass.melee &&
+          ! FacingAway.dismissMelee(isMelee = true, FacingAway.showingBack(t.angleRadians, t.pixel.radiansTo(unit.pixel)))),
+      lingChase = inChase.exists(t =>
+        t.likelyStillThere && Zerg.Zergling(t) &&
           ! FacingAway.dismissMelee(isMelee = true, FacingAway.showingBack(t.angleRadians, t.pixel.radiansTo(unit.pixel)))),
       gunsNear = matchupThreats.exists(t =>
         t.likelyStillThere && t.canAttack(unit) && ! t.unitClass.melee &&
@@ -456,6 +468,13 @@ object KiteSituation {
     val noFriendlyZealots = ! With.units.ours.view.exists(o =>
       o.alive && o != unit && Protoss.Zealot(o) &&
       unit.pixelDistanceEdge(o) <= KiteRetreat.loneGunZealotTiles * 32.0)
+    // Local eval (owner order, Drag_v_LingsUpg): our battle skim over
+    // the foe's for the ling absolute - zero with no measured enemy,
+    // so unknown strength never stands a press down.
+    val (usSkim, foeSkim) = unit.combatForecast
+      .map(battle => (battle.us.skimStrengthTotal, battle.enemy.skimStrengthTotal))
+      .getOrElse((0.0, 0.0))
+    val localSkimRatio = if (foeSkim > 0) usSkim / foeSkim else 0.0
 
     // Slowlot safety margin (owner order, PurpleWave port): the
     // nearest slow blade dictates - a fast one mixed in bills the
@@ -498,6 +517,7 @@ object KiteSituation {
       foeProtossDuelists = lobby.foeProtossDuelists,
       pureProtossLobby = lobby.pureProtossLobby,
       meleeChase = chase.meleeChase,
+      lingChase = chase.lingChase,
       gunsNear = chase.gunsNear,
       hydraClosing = chase.hydraClosing,
       meleeNearMargin = margin.meleeNearMargin,
@@ -566,7 +586,8 @@ object KiteSituation {
       framesSinceDamage = health.framesSinceDamage,
       zealotPackHpTotal = pack.zealotPackHpTotal,
       zealotPackCount = pack.zealotPackCount,
-      squadKiteOrdered = SquadKite.ordered(unit))
+      squadKiteOrdered = SquadKite.ordered(unit),
+      localSkimRatio = localSkimRatio)
   }
 }
 

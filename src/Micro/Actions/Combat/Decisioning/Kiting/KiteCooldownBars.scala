@@ -46,8 +46,10 @@ object KiteCooldownBars {
     // fresh shields for the mirror, and the bar overrules them in PvZ.
     // Templar proximity keeps the pack shape, like the absolute below.
     // Exceptions only: an AlwaysAttack prey on the pick, a victim
-    // that outranges us, and masonry (unless dying).
-    if (KiteVolley.yieldsCooldownGun(
+    // that outranges us, and masonry (unless dying) - plus the
+    // overwhelming stand below, which trades a won fight instead.
+    if (f.isDragoon && ! KitePress.standsOverwhelmingLings(f.shieldWound, f.localSkimRatio) &&
+      KiteVolley.yieldsCooldownGun(
       dragoon, f.isDragoon, zergRules, f.hasVictim, f.cooldownLeft,
       f.preyVictim, f.outrangedVictim, f.fullyHealthy, f.meleeContactHold, f.anchorIsBuilding,
       f.meleeChase, f.hydraClosing, f.gunsNear, f.totalHealth))
@@ -58,8 +60,10 @@ object KiteCooldownBars {
     // always yields - standing the trade against closing speedlings
     // donates the hull one volley at a time. Sits with the cooldown
     // bar above: lobby, steady ground, plants and the rim never stand
-    // a pressed hull down. No health, facing or chase gates.
-    if (f.isDragoon && KitePress.pressesLings(dragoon, zergRules, f.cooldownLeft, f.lingClose33))
+    // a pressed hull down. No health, facing or chase gates - only
+    // the overwhelming stand below trades instead of yielding.
+    if (f.isDragoon && ! KitePress.standsOverwhelmingLings(f.shieldWound, f.localSkimRatio) &&
+      KitePress.pressesLings(dragoon, zergRules, f.cooldownLeft, f.lingClose33))
       return Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
 
     // Wounded duel (owner order, Drag_v_LingsUpg): a PvZ dragoon at or
