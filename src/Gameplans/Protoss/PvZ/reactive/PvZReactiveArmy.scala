@@ -43,7 +43,7 @@ trait PvZReactiveArmy extends PvZ1BaseReactiveUtilities {
 
     if (composition.contains(Reaver) && ReaverGas.allowsReaver(units(Protoss.Reaver), gas)) {
       compositor.setNeed(Protoss.Reaver,  mix.reavers)
-      compositor.setGoal(Protoss.Reaver,  6)
+      compositor.capGoal(Protoss.Reaver,  3)
     }
     // A Shuttle for the ferry always queues; one only for Reavers waits on gas.
     if (composition.contains(Reaver) && (With.blackboard.ferry() || ReaverGas.allowsReaver(units(Protoss.Reaver), gas))) {
@@ -53,7 +53,7 @@ trait PvZReactiveArmy extends PvZ1BaseReactiveUtilities {
 
     if (have(Protoss.TemplarArchives) && supplyUsed200 >= 150) {
       compositor.setNeed(Protoss.HighTemplar, mix.archons)
-      compositor.setGoal(Protoss.HighTemplar, 4)
+      compositor.capGoal(Protoss.HighTemplar, 12)
     }
 
     if (have(Protoss.Stargate)) {
@@ -64,7 +64,7 @@ trait PvZReactiveArmy extends PvZ1BaseReactiveUtilities {
     compositor.produceAndPump()
 
     if (supplyUsed200 >= 150) {
-      pump(Protoss.HighTemplar)
+      pump(Protoss.HighTemplar, 12)
     }
     if ( ! enemyHydralisksLikely) {
       pump(Protoss.Scout)

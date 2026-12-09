@@ -70,7 +70,7 @@ class PvZ1GateCoreYoloSpeedlot extends GameplanImperative {
     }
     makeArchons()
     pump(Protoss.Corsair, Math.max(?(enemyMutalisksLikely, 4, 1), enemies(Zerg.Mutalisk)))
-    pump(Protoss.HighTemplar)
+    pump(Protoss.HighTemplar, 12)
     pumpGasPumps()
     pump(Protoss.Zealot)
 

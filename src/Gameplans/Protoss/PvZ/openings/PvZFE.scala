@@ -231,12 +231,16 @@ class PvZFE extends GameplanImperative {
       pumpRatio(Protoss.Dragoon, 1, 24, Seq(Friendly(Protoss.Zealot, 0.5), Enemy(Zerg.Lurker, 1.0), Enemy(Zerg.Mutalisk, 2.0), Friendly(Protoss.Corsair, -2.0)))
     }
     pumpRatio(Protoss.Observer, 1, 3, Seq(Enemy(Zerg.Lurker, 0.5)))
-    pumpShuttleAndReavers()
+    // PvZ deathball caps (owner order): at most three Reavers at once -
+    // the ferry multiplies shells, not hulls.
+    pumpShuttleAndReavers(3)
     pump(Protoss.DarkTemplar, 2)
     once(2, Protoss.HighTemplar)
     get(Protoss.PsionicStorm)
     get(Protoss.HighTemplarEnergy)
-    pump(Protoss.HighTemplar)
+    // PvZ deathball caps (owner order): at most twelve High Templar at
+    // once - the storm battery, not the army.
+    pump(Protoss.HighTemplar, 12)
     if (upgradeStarted(Protoss.DragoonRange) && ! upgradeStarted(Protoss.ZealotSpeed)) {
       //pump(Protoss.Dragoon)
     }
