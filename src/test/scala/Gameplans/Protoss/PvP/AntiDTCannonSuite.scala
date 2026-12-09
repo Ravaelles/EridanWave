@@ -64,4 +64,17 @@ class AntiDTCannonSuite extends AnyFunSuite {
     assert( ! AntiDTCannon.emergencyCannonNow(enemyDTShown = false, haveAnyCannon = false))
     assert( ! AntiDTCannon.emergencyCannonNow(enemyDTShown = false, haveAnyCannon = true))
   }
+
+  test("cannons queue the moment the Forge is queued or standing, never on a paced estimate") {
+    // Owner order (2026-12-10 vs MegaBot): a far expectedArrival held a
+    // funded cannon out for twenty-five seconds - suspicion with a Forge
+    // commitment starts power and cannons now. Mere suspicion with no
+    // Forge order keeps the old pacing.
+    assert(AntiDTCannon.orderCannonsNow(doForgeCannon = true, haveForge = false, dtLikely = true))
+    assert(AntiDTCannon.orderCannonsNow(doForgeCannon = true, haveForge = true, dtLikely = false))
+    assert(AntiDTCannon.orderCannonsNow(doForgeCannon = true, haveForge = true, dtLikely = true))
+    assert( ! AntiDTCannon.orderCannonsNow(doForgeCannon = true, haveForge = false, dtLikely = false))
+    assert( ! AntiDTCannon.orderCannonsNow(doForgeCannon = false, haveForge = true, dtLikely = true))
+    assert( ! AntiDTCannon.orderCannonsNow(doForgeCannon = false, haveForge = false, dtLikely = false))
+  }
 }

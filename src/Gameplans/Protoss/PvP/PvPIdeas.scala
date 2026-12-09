@@ -367,16 +367,19 @@ object PvPIdeas extends MacroActions {
         // (dtRush prints, speedlots with no robo answer) starts Forge
         // and cannon on the arrival timing instead of waiting for a
         // shown Citadel - waiting donated the whole game to the first
-        // swipe. The minStartFrames below still pace the spend, so an
-        // early scare never bankrupts the build.
+        // swipe. Once the Forge is ordered or standing, everything runs
+        // now instead: a far expectedArrival kept a funded cannon out
+        // for twenty-five seconds (owner order 2026-12-10 vs MegaBot),
+        // so suspicion with a Forge commitment never paces.
         val doForgeCannon       = dtArePossibility && (PvPDT() || enemyDarkTemplarLikely || enemyHasShown(Protoss.CitadelOfAdun) || enemies(Protoss.DarkTemplar) > 0)
+        val immediate           = AntiDTCannon.orderCannonsNow(doForgeCannon, have(Protoss.Forge), enemyDarkTemplarLikely)
 
         status(f"DTAfterCannon@${Frames(forgeMinStartFrame)}-${Frames(pylonMinStartFrame)}-${Frames(cannonMinStartFrame)}")
         if (naturalPylonNow) status("NaturalPylon")
 
         if (doForgeCannon) {
           status("DoForgeCannon")
-          get(RequestUnit(Protoss.Forge,                                 minStartFrameArg = forgeMinStartFrame))
+          get(RequestUnit(Protoss.Forge,                                 minStartFrameArg = ?(immediate, 0, forgeMinStartFrame)))
           if (injectPylon) {
             // Power where the cannons need it: the choke pylon on one
             // base (it unlocks the choke slots above), the foyer split
@@ -384,9 +387,9 @@ object PvPIdeas extends MacroActions {
             // a paced pylon behind an immediate cannon stalls the cannon
             // on power instead of starting it.
             if (bases > 1) {
-              requestTower(Protoss.Pylon, 1, With.geography.ourFoyer, DefendHall, pylonMinStartFrame)
+              requestTower(Protoss.Pylon, 1, With.geography.ourFoyer, DefendHall, ?(immediate, 0, pylonMinStartFrame))
             } else {
-              requestChokePylon(?(dtTimingConfirmed, 0, pylonMinStartFrame))
+              requestChokePylon(?(immediate || dtTimingConfirmed, 0, pylonMinStartFrame))
             }
           }
           val n = Maff.clamp(enemies(Protoss.DarkTemplar) + 1, 2, 4)
@@ -395,13 +398,32 @@ object PvPIdeas extends MacroActions {
           // paces it on the arrival. The hall cannon covers the minerals
           // from the front of the base, never from its back.
           if (bases > 1) {
-            requestTower(Protoss.PhotonCannon, n - 1, With.geography.ourFoyer, DefendEntrance, cannonMinStartFrame)
+            requestTower(Protoss.PhotonCannon, n - 1, With.geography.ourFoyer, DefendEntrance, ?(immediate, 0, cannonMinStartFrame))
           } else {
-            requestChokeCannon(n - 1, ?(dtTimingConfirmed, 0, cannonMinStartFrame))
+            requestChokeCannon(n - 1, ?(immediate || dtTimingConfirmed, 0, cannonMinStartFrame))
           }
-          requestTower(Protoss.PhotonCannon, 1, With.geography.ourMain, DefendHall, cannonMinStartFrame, hallFrontTile)
+          requestTower(Protoss.PhotonCannon, 1, With.geography.ourMain, DefendHall, ?(immediate, 0, cannonMinStartFrame), hallFrontTile)
+          // Short wallet cancels mineral sinks (same list as the emergency
+          // set): the cannon never waits behind army pumps when the Forge
+          // is already committed; a funded wallet cancels nothing.
+          if (immediate) {
+            val needMinerals =
+              ?(have(Protoss.Forge), 0, Protoss.Forge.mineralPrice) +
+                Protoss.Pylon.mineralPrice + Protoss.PhotonCannon.mineralPrice
+            if (With.self.minerals < needMinerals) {
+              status("DTCannonCancel")
+              cancel(
+                Protoss.Probe,
+                Protoss.Gateway,
+                Protoss.Zealot,
+                Protoss.Dragoon,
+                Protoss.CitadelOfAdun,
+                Protoss.TemplarArchives,
+                Protoss.DarkTemplar)
+            }
+          }
         } else if (injectPylon) {
-          requestTower(Protoss.Pylon,         1, With.geography.ourFoyer,   DefendHall,     ?(naturalPylonNow, 0, pylonMinStartFrame))
+          requestTower(Protoss.Pylon,         1, With.geography.ourFoyer,   DefendHall,     ?(immediate || naturalPylonNow, 0, pylonMinStartFrame))
         }
       }
     }

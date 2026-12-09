@@ -42,6 +42,17 @@ object AntiDTCannon {
     dtLikely && onDTPlan && haveForge && haveCitadel && ! haveArchives
 
   /**
+   * Cannons queue with the Forge (pure flags, owner order 2026-12-10 vs
+   * MegaBot): a paced cannonMinStartFrame kept a funded cannon out for
+   * twenty-five seconds while a far expectedArrival held the queue - so
+   * whenever the Forge is ordered for anti-DT or already standing, power
+   * and cannons start now instead of on an arrival estimate. Mere
+   * suspicion without a Forge order keeps the old pacing.
+   */
+  def orderCannonsNow(doForgeCannon: Boolean, haveForge: Boolean, dtLikely: Boolean): Boolean =
+    doForgeCannon && (haveForge || dtLikely)
+
+  /**
    * DT suspicion from memory (pure flags, owner order 2026-12-08 vs
    * BetaStar): a recent DT rush fingerprint against this enemy means
    * the next game opens suspected - scouting a hidden Archives is
