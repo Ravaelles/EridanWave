@@ -50,6 +50,21 @@ object AdvanceGate {
           With.battles.globalAttack.us.skimStrengthUnits,
           With.battles.globalAttack.enemy.skimStrengthUnits)))
 
+  /**
+   * AdvanceGate needs eyes, in tiles (owner order, Drag_v_LingsUpg
+   * endgame): with no visible enemy inside fifteen the duel owns
+   * nothing - the march mill at the goal only trades the sweep for
+   * posing. The stage stands down instead so WalkStage's roam (or the
+   * tail) owns the frame.
+   */
+  val advanceEnemyTiles: Double = 15.0
+
+  /** Eyes in range (pure tiles for the suite): a visible enemy this
+    * close justifies the advance - anything farther belongs to the
+    * sweep, never to the gate. */
+  def enemyInAdvanceRange(distTiles: Double): Boolean =
+    distTiles <= advanceEnemyTiles
+
   /** Thin seam: reads the world, the vote decides. */
   def advance(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     val posture = unit.squad.flatMap(_.battlePosture)

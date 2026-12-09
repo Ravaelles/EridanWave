@@ -109,6 +109,26 @@ object SearchSpots {
   def tabu(spots: Seq[(Int, Int)], blocked: Set[(Int, Int)]): Seq[(Int, Int)] =
     if (blocked.isEmpty) spots else spots.filterNot(blocked.contains)
 
+  /**
+   * Far sweep (pure tiles for the suite, owner order Drag_v_LingsUpg
+   * endgame): the endgame roam commits thirty-plus tiles out,
+   * elsewhere - re-picking nearby just re-mills the same ground while
+   * real trails wait across the map. Falls back to the full pool where
+   * nothing far qualifies, so small maps keep today's sweep.
+   */
+  def far(
+    spots: Seq[(Int, Int)],
+    fromX: Double,
+    fromY: Double,
+    minTiles: Double): Seq[(Int, Int)] = {
+    val far = spots.filter { case (x, y) =>
+      val dx = x * 32.0 + 15.0 - fromX
+      val dy = y * 32.0 + 15.0 - fromY
+      Math.sqrt(dx * dx + dy * dy) / 32.0 >= minTiles
+    }
+    if (far.nonEmpty) far else spots
+  }
+
   /** Busted-spot radius, in tiles (owner order 2026-12-09, Upg
     * stare-down): a destination we already see with no enemy left
     * within ten is checked-empty, however the memory reads - ten, so

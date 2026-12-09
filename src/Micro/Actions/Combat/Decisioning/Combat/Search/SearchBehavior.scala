@@ -182,9 +182,11 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
   def stuckToSearch(unchangedFrames: Int): Boolean =
     unchangedFrames >= stuckSearchFrames
 
-  /** Stuck sweep stride, in tiles (owner order, Drag_v_LingsUpg): an
-    * unmoved hull re-seeks ground at least this far out, elsewhere -
-    * re-picking nearby just re-hangs the same wall. */
+  /** Endgame sweep stride, in tiles (owner order, Drag_v_LingsUpg):
+    * the roam commits ground at least this far out, elsewhere -
+    * re-picking nearby just re-mills the same ground while real trails
+    * wait across the map. Unmoved hulls read the same far pool through
+    * the stuck bypass beside the gate. */
   val stuckRoamTiles: Double = 30.0
   def stuckFarEnough(distTiles: Double): Boolean =
     distTiles >= stuckRoamTiles
@@ -386,9 +388,11 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
    * cliff-separated tiles, and marching at one hangs the order until
    * the clock runs out. A hull whose half is unreachable converges on
    * its mate's half instead of the wall. Checked tiles stay out for
-   * the tabu window, so arrival means coverage. An unmoved hull
-   * re-seeks thirty-plus tiles out (owner order, Drag_v_LingsUpg):
-   * re-picking nearby just re-hangs the same wall.
+   * the tabu window, so arrival means coverage. The sweep commits
+   * thirty-plus tiles out, elsewhere (owner order, Drag_v_LingsUpg
+   * endgame): re-picking nearby just re-mills the same ground while
+   * real trails wait across the map - stuck hulls and roaming hulls
+   * read the same far pool.
    */
   private def roamSpot(unit: FriendlyUnitInfo, ids: Seq[Int], blocked: Set[(Int, Int)]): Option[(Pixel, String)] = {
     var samples = Vector.newBuilder[(Int, Int, Int)]
@@ -404,12 +408,7 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
       tx += roamStrideTiles
     }
     val ranked = SearchSpots.tabu(SearchSpots.roam(samples.result()), blocked)
-    val pool =
-      if (stuckToSearch(unit.lastChangedPosition)) {
-        val far = ranked.filter { case (x, y) =>
-          stuckFarEnough(unit.pixelDistanceCenter(Tile(x, y).center) * Maff.inv32) }
-        if (far.nonEmpty) far else ranked
-      } else ranked
+    val pool = SearchSpots.far(ranked, unit.pixel.x, unit.pixel.y, stuckRoamTiles)
     val candidates = SearchSpots.preference(SearchSpots.assign(ids, pool).get(unit.id), pool)
     candidates.collectFirst { case (x, y) if unit.hasLivePathTo(Tile(x, y).center) => (Tile(x, y).center, "roam") }
   }

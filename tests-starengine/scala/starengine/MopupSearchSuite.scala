@@ -76,7 +76,12 @@ class MopupSearchSuite extends AnyFunSuite with StarEngineSuite {
             gx += roamStrideTiles
           }
           val roamed = SearchSpots.roam(samples.result())
-          SearchSpots.assign(Seq(0), roamed).get(0) match {
+          // Endgame sweep (owner order, Drag_v_LingsUpg): the roam
+          // commits thirty-plus tiles out, elsewhere - the shipped far
+          // pool, same knob, so the engine proves the wiring, not a
+          // second number.
+          val far = SearchSpots.far(roamed, me.x, me.y, SearchBehavior.stuckRoamTiles)
+          SearchSpots.assign(Seq(0), far).get(0) match {
             case Some((rx, ry)) => MoveTo(rx * tilePx, ry * tilePx)
             case None           => Hold
           }
@@ -118,5 +123,27 @@ class MopupSearchSuite extends AnyFunSuite with StarEngineSuite {
     val moved = Math.hypot(dragoon.x - 0.0, dragoon.y - 0.0)
     println(s"DIAG forming moved=${moved.toInt}px")
     assert(moved == 0.0, "a pack with nothing ever seen roamed blind instead of dressing out")
+  }
+
+  test("the endgame roam commits thirty-plus tiles out, not the nearest stale ground") {
+    // Owner order (Drag_v_LingsUpg endgame): re-picking nearby just
+    // re-mills the same ground while real trails wait across the map -
+    // the sweep walks a far tile first, however stale the near grid
+    // reads. Stale close memory walks down first (the duel's own
+    // vintage), then the roam takes over.
+    val dragoon = new Body(Protoss.Dragoon, 0.0, 0.0, Protoss.Dragoon.maxTotalHealth)
+    val lurker = new Body(Zerg.Zergling, 3000.0, 0.0, Zerg.Zergling.maxTotalHealth)
+    val pilot = new SearchPilot
+    pilot.memory += lurker -> (400.0, 0.0, -500)
+    pilot.everSeen += lurker
+    val world = new World(Seq(dragoon), Seq(lurker),
+      Map(dragoon -> pilot, lurker -> new Pilots.Hold), Seq.empty)
+    var furthest = 0.0
+    while (world.frame < 1500 && dragoon.alive) {
+      world.step()
+      furthest = Math.max(furthest, Math.hypot(dragoon.x - 0.0, dragoon.y - 0.0))
+    }
+    println(s"DIAG far-roam furthest=${furthest.toInt}px frames=${world.frame}")
+    assert(furthest > 30.0 * tilePx - 10.0, "the roam re-picked nearby instead of committing thirty-plus tiles out")
   }
 }

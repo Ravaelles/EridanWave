@@ -47,4 +47,16 @@ class AdvanceGateSuite extends AnyFunSuite {
       postureAdvances = None, suicideOrYolo = false, marchHome = false,
       held = MotionVerdict.Advance, fightConsensus = false, umsDuelistAdvances = true))
   }
+
+  test("the gate needs eyes inside fifteen tiles, nothing farther") {
+    // Owner order (Drag_v_LingsUpg endgame): with no visible enemy
+    // inside fifteen the duel owns nothing - the march mill at the goal
+    // only trades the sweep for posing. Anything farther belongs to
+    // the sweep, never to the gate.
+    assert(AdvanceGate.advanceEnemyTiles == 15.0)
+    assert(AdvanceGate.enemyInAdvanceRange(distTiles = 0.0))
+    assert(AdvanceGate.enemyInAdvanceRange(distTiles = 15.0))
+    assert( ! AdvanceGate.enemyInAdvanceRange(distTiles = 15.1))
+    assert( ! AdvanceGate.enemyInAdvanceRange(distTiles = 100.0))
+  }
 }

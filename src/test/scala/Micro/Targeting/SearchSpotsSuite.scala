@@ -77,4 +77,18 @@ class SearchSpotsSuite extends AnyFunSuite {
     assert( ! SearchSpots.spotBusted(tileVisibleNow = true, enemiesNear = 1))
     assert( ! SearchSpots.spotBusted(tileVisibleNow = false, enemiesNear = 0))
   }
+
+  test("the far sweep commits thirty-plus tiles out, falling back where nothing far qualifies") {
+    // Owner order (Drag_v_LingsUpg endgame): re-picking nearby just
+    // re-mills the same ground while real trails wait across the map.
+    // Tile centers read +15px, like the production Tile.center.
+    val near = (10, 10)
+    val far = (50, 10)
+    val from = (10.0 * 32.0 + 15.0, 10.0 * 32.0 + 15.0)
+    assert(SearchSpots.far(Seq(near, far), from._1, from._2, 30.0) == Seq(far))
+    assert(SearchSpots.far(Seq(far, near), from._1, from._2, 30.0) == Seq(far))
+    assert(SearchSpots.far(Seq(near), from._1, from._2, 30.0) == Seq(near))
+    assert(SearchSpots.far(Seq.empty, from._1, from._2, 30.0).isEmpty)
+    assert(SearchSpots.far(Seq(near, far), from._1, from._2, 100.0) == Seq(near, far))
+  }
 }

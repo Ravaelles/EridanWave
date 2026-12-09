@@ -188,6 +188,19 @@ private[Decisioning] object AdvanceGateStage extends BehaviorStage("AdvanceGate"
   }
 
   protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
+    // AdvanceGate needs eyes (owner order, Drag_v_LingsUpg endgame):
+    // with no visible enemy inside fifteen tiles the duel owns
+    // nothing - the march mill at the goal only trades the sweep for
+    // posing, so the stage stands down and WalkStage's roam (or the
+    // tail) owns the frame instead. The march gait below keeps walking
+    // on persisted orders; the gate only stops overriding them.
+    if ( ! unit.matchups.enemies.exists(e =>
+      e.alive && e.visible && unit.pixelDistanceEdge(e) * Maff.inv32 <= AdvanceGate.advanceEnemyTiles)) {
+      Debugging.Probe.note("Gate", unit.id, "noEyes")
+
+      return UnitControl.Declined
+    }
+
     Debugging.Probe.note("Gate", unit.id, s"advance=$advance prey=${DuelGate.preyDrive(unit)} consensus=${combat.fightConsensus} home=${unit.squadIntent.marchHome} commit=${unit.agent.commit}")
     // Drill owns the march gait (owner order): while the squad forms,
     // walk the march's own terminus through a fresh force - it beats
