@@ -102,8 +102,14 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
     // endgame): with no living warrior mates there is no line to dress,
     // so requiring its engagement strands the last dragoon standing
     // instead of kiting, and AdvanceGate holds it in place.
+    // Pressed hulls with no slot duel anyway (owner order, 2Drag_v_3Zeal):
+    // contact owns the feet, formation or not - standing in the press
+    // without legs donates the hull exactly like the lone one above.
+    // Post-holders and unpressed hulls keep the gate, so guards keep
+    // their posts and reinforcements keep marching to the line.
     val hasMates = unit.squad.exists(_.units.exists(o => o.id != unit.id && o.alive && o.unitClass.isWarrior))
-    if (KiteRetreat.requiresFormation(unit.unitClass.melee) && unit.formationEngage.isEmpty && hasMates) return false
+    val pressed = unit.matchups.threatsInRange.exists(_.likelyStillThere)
+    if (KiteRetreat.holdsForFormation(unit.unitClass.melee, unit.formationEngage.isDefined, hasMates, unit.squad.exists(_.holdsGround), pressed)) return false
 
     true
   }

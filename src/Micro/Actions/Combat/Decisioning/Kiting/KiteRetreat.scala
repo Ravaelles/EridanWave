@@ -81,4 +81,15 @@ object KiteRetreat {
     isMelee && hasPack && nearestMateTiles > profile.packBandTiles && nearestFoeTiles <= profile.chaseTiles
   /** Blades need no formation to yield: melee never holds formation slots. */
   def requiresFormation(melee: Boolean): Boolean = ! melee
+
+  /** Formation gate (owner order, 2Drag_v_3Zeal): a ranged hull kites on
+    * a dress line - without a slot there is nothing to dress, so the
+    * march owns the frame. Post-holders keep their post and unpressed
+    * hulls keep marching to the line either way. But a pressed hull
+    * with no slot duels anyway: standing in the press without legs
+    * donates it exactly like the lone hull the exemption was built
+    * for - contact owns the feet, formation or not.
+    */
+  def holdsForFormation(melee: Boolean, engaged: Boolean, hasMates: Boolean, holdsPost: Boolean, pressed: Boolean): Boolean =
+    requiresFormation(melee) && ! engaged && hasMates && (holdsPost || ! pressed)
 }

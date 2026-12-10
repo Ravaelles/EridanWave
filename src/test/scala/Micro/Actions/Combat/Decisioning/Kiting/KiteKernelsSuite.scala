@@ -321,6 +321,18 @@ class KiteKernelsSuite extends AnyFunSuite {
     assert(KiteRetreat.requiresFormation(melee = false))
   }
 
+  test("a pressed hull with no slot still duels, posts and marches keep the gate (2Drag_v_3Zeal)") {
+    // A mated hull with no slot has no line to dress - but contact owns
+    // the feet: pressed it duels anyway instead of standing in the press
+    // without legs. Post-holders and unpressed hulls keep today's gate.
+    assert( ! KiteRetreat.holdsForFormation(melee = true, engaged = false, hasMates = true, holdsPost = false, pressed = true))
+    assert( ! KiteRetreat.holdsForFormation(melee = false, engaged = true, hasMates = true, holdsPost = false, pressed = true))
+    assert( ! KiteRetreat.holdsForFormation(melee = false, engaged = false, hasMates = false, holdsPost = false, pressed = true))
+    assert( ! KiteRetreat.holdsForFormation(melee = false, engaged = false, hasMates = true, holdsPost = false, pressed = true))
+    assert(KiteRetreat.holdsForFormation(melee = false, engaged = false, hasMates = true, holdsPost = true, pressed = true))
+    assert(KiteRetreat.holdsForFormation(melee = false, engaged = false, hasMates = true, holdsPost = false, pressed = false))
+  }
+
   test("calm healthy-enough blades hold instead of kiting") {
     assert(KiteProfiles.ZealotVsProtoss.holdsWhenCalm( framesSinceDamage = 41, totalHp = 42))
     assert(KiteProfiles.ZealotVsProtoss.holdsWhenCalm( framesSinceDamage = 400, totalHp = 160))
