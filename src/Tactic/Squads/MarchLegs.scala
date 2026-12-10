@@ -115,13 +115,25 @@ object MarchLegs extends BehaviorContract {
     val farWait = ! verdictRetreat && MarchOrders.farWaitHolding(unit)
     val farCreep = farCreepPixel(unit)
     val pack                   = ?(unit.flying, squad.centroidAir, squad.centroidGround)
+    // Slot-march threat (owner order): formation slots march only under
+    // guns - with no armed enemy warrior inside its reach plus eight
+    // tiles the walk to the slot poses for free, so the hull holds
+    // instead. Warriors only; eyes, casters and slotless marches keep
+    // today's feet (reinforcements still join, advances still advance).
+    val hasSlot = squad.formations.headOption.exists(_.placements.contains(unit))
+    val slotThreatened = unit.unitClass.isWarrior && hasSlot && unit.matchups.enemies.exists(e =>
+      e.alive && e.unitClass.isWarrior && ! e.unitClass.isBuilding &&
+      SlotDiscipline.marchesSlots(e.canAttack(unit), unit.pixelDistanceEdge(e) * Maff.inv32, e.pixelRangeAgainst(unit) * Maff.inv32))
+    val (finalMarchGated, finalLabel) =
+      if ( ! hasSlot || slotThreatened) (finalTravel, MarchLabel.MarchingToSlot)
+      else (unit.pixel, MarchLabel.WaitingForPack)
     // Drill freeze (owner order, extraordinary formation): while the
     // squad drills, nobody walks at the enemy - the line forms in place
     // and the enemy closes the distance. Fallbacks step back, stragglers
     // rally home, everyone else holds. Strides, creeps and marches wait
     // for a formed line. Warriors only: eyes keep their jobs.
-    val terminus = overwhelmFoe.map(_.pixel).getOrElse(templarPixel.getOrElse(?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(umsHolding, umsPixel, ?(farWait, farCreep, ?(holding, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch))))))))))
-    val label    = overwhelmFoe.map(_ => MarchLabel.OverwhelmingAttack).getOrElse(if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(assembling || drillHold, MarchLabel.WaitingForPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(rallying || homing, MarchLabel.RallyingToPack, MarchLabel.MarchingToSlot))))))
+    val terminus = overwhelmFoe.map(_.pixel).getOrElse(templarPixel.getOrElse(?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(umsHolding, umsPixel, ?(farWait, farCreep, ?(holding, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarchGated))))))))))
+    val label    = overwhelmFoe.map(_ => MarchLabel.OverwhelmingAttack).getOrElse(if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(assembling || drillHold, MarchLabel.WaitingForPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(rallying || homing, MarchLabel.RallyingToPack, finalLabel))))))
     (terminus, label)
   }
 
