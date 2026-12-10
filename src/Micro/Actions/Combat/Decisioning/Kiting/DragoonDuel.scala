@@ -10,6 +10,11 @@ trait DragoonDuel extends KiteProfile {
   var sturdyHullHp: Int = 80
   var contactHp: Int = 55
 
+  // Loaded-gun shield bar (owner order, 2Drag_v_3Zeal): a hull this
+  // fresh with a loaded gun and a victim it can hit never kites - it
+  // plants the volley instead of yielding ground it could shoot from.
+  var loadedPlantShieldWound: Int = 40
+
   // Dragoon cooldown bars, in frames.
   var loadedCooldownFrames: Int = 10
   var criticalCooldown: Int = 4

@@ -111,6 +111,12 @@ object KiteDecision {
         case Kite(_) if scope.pvpRules && f.isDragoon && KiteVolley.plantsLoadedVolley(f.cooldownLeft, f.totalHealth, f.hasVictim, f.hasHittable) &&
           KiteVolley.plantsDuoWithMate(f.dragoonMatesCount) &&
           (f.finisherReady || (! f.crowdedHold && ! f.marginHold)) => HoldVolley
+        // Fresh loaded gun (owner order, 2Drag_v_3Zeal): shields at most
+        // scratched and the gun loaded means shoot, never kite - a hull
+        // that can spend its volley spends it instead of yielding ground
+        // it could shoot from, holds and margins notwithstanding. Mirror
+        // duels only: hydras and lings keep their own frames.
+        case Kite(_) if scope.pvpRules && f.isDragoon && f.shieldWound <= dragoon.loadedPlantShieldWound && KiteVolley.plantsLoadedVolley(f.cooldownLeft, f.totalHealth, f.hasVictim, f.hasHittable) => HoldVolley
         case other => other
       }
       .getOrElse(StandDown)

@@ -1005,6 +1005,59 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(dragoon, zealot, duo.copy(totalHealth = 39, hitPoints = 14)) == Kite(packMeleeNearby = true))
   }
 
+  test("a fresh loaded gun plants instead of kiting in the mirror (2Drag_v_3Zeal)") {
+    // Owner order: shields at most scratched and the gun loaded means
+    // shoot, never kite - holds and margins notwithstanding. Hydras and
+    // lings keep their own frames; past the shield bar the wound ladder
+    // owns the frame again.
+    val fresh = base.copy(
+      raceZerg = false,
+      raceTerran = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = false,
+      cooldownLeft = 0,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = false,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = true,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = true,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = false,
+      nearestEnemyTiles = 1.0,
+      nearestMeleeTiles = 1.0,
+      lingClose33 = false,
+      meleeClose34 = true,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      foeZealotsInMargin = 1,
+      matesInMargin = 0,
+      packIntact = false,
+      attackingMelee = true,
+      dragoonMatesCount = 0,
+      dragoonMatesHpTotal = 0,
+      crowdedHold = false,
+      marginHold = false,
+      finisherReady = false)
+    assert(KiteDecision.decide(dragoon, zealot, fresh) == HoldVolley)
+    assert(KiteDecision.decide(dragoon, zealot, fresh.copy(crowdedHold = true)) == HoldVolley)
+    assert(KiteDecision.decide(dragoon, zealot, fresh.copy(marginHold = true)) == HoldVolley)
+    assert(KiteDecision.decide(dragoon, zealot, fresh.copy(shieldWound = 41, shieldPoints = 39, totalHealth = 139, hitPoints = 100, marginHold = true)) == Kite(packMeleeNearby = true))
+    assert(KiteDecision.decide(dragoon, zealot, fresh.copy(cooldownLeft = 11)) == Kite(packMeleeNearby = true))
+    assert(KiteDecision.decide(dragoon, zealot, fresh.copy(hasHittable = false)) == Kite(packMeleeNearby = true))
+  }
+
   test("cooling PvP dragoons yield to melee inside 3.4 tiles, fresh and loaded or not") {
     // Dragoons_v_Zealots: a fresh mirror hull with a mid-cooldown gun
     // and blades closing inside the press radius always yields -
@@ -2166,11 +2219,12 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(pvp, zealot, f) == HoldVolley)
   }
 
-  test("a blown slowlot margin keeps the loaded volley kiting (1Drag_v_1Zeal)") {
-    // Same loaded duel but the nearest slow blade walks inside the
-    // HP-scaled required: with the wider 2.0 bar the kite owns more
-    // frames before contact, so the plant waits for a safe volley
-    // instead of trading into the swing.
+  test("a fresh loaded gun plants through a blown slowlot margin (2Drag_v_3Zeal)") {
+    // Owner order overrides the yield below: shields at most scratched
+    // and the gun loaded means shoot, never kite - a hull that can
+    // spend its volley spends it instead of yielding ground it could
+    // shoot from, the blown margin notwithstanding. Kiting a loaded
+    // fresh gun donated the 2v3 grind one volley at a time.
     val pvp = KiteProfiles.DragoonVsZealots
     val held = base.copy(
       raceZerg = false,
@@ -2239,7 +2293,7 @@ class KiteDecisionSuite extends AnyFunSuite {
       framesSinceDamage = 0,
       zealotPackHpTotal = 0,
       zealotPackCount = 0)
-    assert(KiteDecision.decide(pvp, zealot, held) == Kite(packMeleeNearby = true))
+    assert(KiteDecision.decide(pvp, zealot, held) == HoldVolley)
   }
 
   test("a killing volley plants through a blown margin and a crowd (Drag_v_Zeal)") {
@@ -2294,13 +2348,15 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(pvp, zealot, held) == HoldVolley)
   }
 
-  test("a formed pack plants through a blown margin, a lone hull kites it (Drag_v_Zeal)") {
+  test("a formed pack plants through a blown margin, and so does a fresh duelist (2Drag_v_3Zeal)") {
     // Owner order (Drag_v_Zeal grind): the press is shared across live
     // mates and their volleys finish what one hull starts, so a blown
-    // margin with two live dragoon mates plants instead of kiting -
-    // while a lone hull kiting the same margin only donates the cycle.
-    // The crowd veto stays for every non-killing volley, and mateless
-    // hulls never read the pack plant (the 1v1 bar cannot move).
+    // margin with two live dragoon mates plants instead of kiting.
+    // Owner order (2Drag_v_3Zeal): a fresh hull plants through the same
+    // margin alone - shields at most scratched and the gun loaded means
+    // shoot, never kite, with or without mates, holds notwithstanding.
+    // The crowd veto stays for cooling and wounded hulls; fresh guns
+    // spend through it like the margin.
     val pvp = KiteProfiles.DragoonVsZealots
     val packed = base.copy(
       raceZerg = false,
@@ -2345,10 +2401,13 @@ class KiteDecisionSuite extends AnyFunSuite {
       finisherReady = false,
       dragoonMatesCount = 2)
     assert(KiteDecision.decide(pvp, zealot, packed) == HoldVolley)
-    // One mate is no pack: the lone hull kites the margin.
-    assert(KiteDecision.decide(pvp, zealot, packed.copy(dragoonMatesCount = 1)) == Kite(packMeleeNearby = true))
-    // A surround still belongs to the pack, never to a plant.
-    assert(KiteDecision.decide(pvp, zealot, packed.copy(crowdedHold = true)) == Kite(packMeleeNearby = true))
+    // One mate is no pack for the wounded, but a fresh hull plants with
+    // or without mates: shields at most scratched and the gun loaded
+    // means shoot, never kite (owner order, 2Drag_v_3Zeal).
+    assert(KiteDecision.decide(pvp, zealot, packed.copy(dragoonMatesCount = 1)) == HoldVolley)
+    // A fresh gun spends through the crowd the same way: the surround
+    // veto stays for cooling and wounded hulls, never for a loaded one.
+    assert(KiteDecision.decide(pvp, zealot, packed.copy(crowdedHold = true)) == HoldVolley)
   }
 
   test("a standing blade past two tiles never draws a kite (DragZeal)") {
@@ -2416,11 +2475,12 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(pvp, zealot, duel.copy(crowdedHold = true, nearestEnemyTiles = 2.2)) == Kite(packMeleeNearby = true))
   }
 
-  test("a slowlot crowd keeps the loaded volley kiting (Drag_v_Zeal)") {
-    // More than three slow blades inside three tiles: standing the
-    // surround donates the hull one swing at a time, so the kite owns
-    // the frame until at most two stay inside three-two - the plant
-    // waits with the gun like it does for a blown margin.
+  test("a fresh loaded gun plants through a slowlot crowd (2Drag_v_3Zeal)") {
+    // Owner order overrides the yield below: shields at most scratched
+    // and the gun loaded means shoot, never kite - a hull that can
+    // spend its volley spends it instead of yielding ground it could
+    // shoot from. Cooling and wounded hulls keep the kite; fresh guns
+    // spend through the crowd like the margin.
     val pvp = KiteProfiles.DragoonVsZealots
     val crowded = base.copy(
       raceZerg = false,
@@ -2440,7 +2500,7 @@ class KiteDecisionSuite extends AnyFunSuite {
       hasVictim = true,
       victimInRange = true,
       crowdedHold = true)
-    assert(KiteDecision.decide(pvp, zealot, crowded) == Kite(packMeleeNearby = true))
+    assert(KiteDecision.decide(pvp, zealot, crowded) == HoldVolley)
   }
 
   test("a loaded gun with nothing hittable never plants into an approach (1Drag_v_1Zeal)") {
