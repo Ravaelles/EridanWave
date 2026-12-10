@@ -36,4 +36,32 @@ class KillCreditsSuite extends AnyFunSuite {
     assert(KillCredits.shortName(Protoss.DarkTemplar) == "Dark Templar")
     assert(KillCredits.shortName(Zerg.Zergling) == "Zergling")
   }
+
+  test("birth books the build debt once per hull") {
+    KillCredits.reset()
+    KillCredits.noteBirthDebt(unitId = 1, Protoss.Dragoon)
+    assert(KillCredits.balanceOf(1) == -UnitBounty.weightedOf(Protoss.Dragoon))
+    assert(KillCredits.classAverageOf(Protoss.Dragoon) == -UnitBounty.weightedOf(Protoss.Dragoon))
+  }
+
+  test("re-birth keeps earned bounties and counts the hull once") {
+    KillCredits.reset()
+    KillCredits.noteBirthDebt(unitId = 1, Protoss.Dragoon)
+    KillCredits.noteKill(killerId = 1, victimClass = Protoss.Zealot)
+    val earned = KillCredits.balanceOf(1)
+    // Re-sight, same hull, same id: debt must not reset the book and
+    // the hull must not weigh twice in the class averages.
+    KillCredits.noteBirthDebt(unitId = 1, Protoss.Dragoon)
+    assert(KillCredits.balanceOf(1) == earned)
+    assert(KillCredits.classAverageOf(Protoss.Dragoon) == earned)
+    assert(KillCredits.recentAverageOf(Protoss.Dragoon, 10) == earned)
+  }
+
+  test("kills credit the killer on top of the debt") {
+    KillCredits.reset()
+    KillCredits.noteBirthDebt(unitId = 7, Protoss.DarkTemplar)
+    val total = KillCredits.noteKill(killerId = 7, victimClass = Protoss.Zealot)
+    assert(total == -UnitBounty.weightedOf(Protoss.DarkTemplar) + UnitBounty.weightedOf(Protoss.Zealot))
+    assert(KillCredits.balanceOf(7) == total)
+  }
 }

@@ -18,8 +18,19 @@ object KillCredits {
   def noteBirth(unit: FriendlyUnitInfo): Unit = {
     if ( ! unit.isOurs) return
 
-    balances(unit.id) = -UnitBounty.weightedOf(unit.unitClass)
-    order(unit.unitClass) = order.getOrElse(unit.unitClass, Vector.empty) :+ unit.id
+    noteBirthDebt(unit.id, unit.unitClass)
+  }
+
+  /**
+   * Birth debt, once per hull per game: a re-sighted hull re-tracks
+   * the same id, so it keeps its earned bounties and counts once in
+   * the class averages instead of resetting the book and weighing
+   * twice. Ids never repeat inside a game, so one key covers both.
+   */
+  def noteBirthDebt(unitId: Int, unitClass: UnitClass): Unit = {
+    if ( ! balances.contains(unitId)) balances(unitId) = -UnitBounty.weightedOf(unitClass)
+    val ids = order.getOrElse(unitClass, Vector.empty)
+    if ( ! ids.contains(unitId)) order(unitClass) = ids :+ unitId
   }
 
   def noteKill(killerId: Int, victimClass: UnitClass): Double = {
