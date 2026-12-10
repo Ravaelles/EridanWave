@@ -54,8 +54,13 @@ final class UnitTracker {
   private def kill(id: Int, countDeath: Boolean = true): Unit = {
     getId(id).foreach(unit => {
       bufferHistoric.add(new HistoricalUnitInfo(unit))
-      if (countDeath) Information.Battles.KillLedger.noteDeath(unit)
-      if (unit.isEnemy) creditKiller(unit)
+      // Counted deaths are BWAPI-verified destroys only (onUnitDestroy):
+      // a track dropped for disappearance (bust, timeout, mine-trip)
+      // never died, so it books nothing and credits no killer either.
+      if (countDeath) {
+        Information.Battles.KillLedger.noteDeath(unit)
+        if (unit.isEnemy) creditKiller(unit)
+      }
       if (unit.isOurs) noteDeathBalance(unit)
       if (unit.isOurs) Debugging.DeathWatch.reportIfWatched(unit)
       unit.friendly.foreach(bufferFriendly.remove)
@@ -125,7 +130,12 @@ final class UnitTracker {
   private def killDeadForeign(): Unit = {
     var i = 0
     while (i < deadForeignIds.length) {
-      kill(deadForeignIds(i))
+      // Disappearance, not death: busts, survival timeouts and mine-trips
+      // retire the track, but only onUnitDestroy books a kill - a warrior
+      // that walked out of sight is alive, and a re-sighting re-births
+      // the same hull instead of double-counting it. Same shape as the
+      // renegade path below, which already passes countDeath = false.
+      kill(deadForeignIds(i), countDeath = false)
       i += 1
     }
     deadForeignIds.clear()
