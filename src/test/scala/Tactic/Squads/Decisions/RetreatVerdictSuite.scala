@@ -17,7 +17,8 @@ class RetreatVerdictSuite extends AnyFunSuite {
     proxyRush: Boolean = false,
     hardCounterKnown: Boolean = false,
     nearestFoeWarriorTiles: Double = 0.0,
-    pressSlowlot: Boolean = false): Boolean =
+    pressSlowlot: Boolean = false,
+    nearestEnemyGroundTiles: Double = 0.0): Boolean =
     RetreatVerdict.shouldHold(
       isWarrior,
       isReaver,
@@ -31,7 +32,8 @@ class RetreatVerdictSuite extends AnyFunSuite {
       proxyRush,
       hardCounterKnown,
       nearestFoeWarriorTiles,
-      pressSlowlot)
+      pressSlowlot,
+      nearestEnemyGroundTiles)
 
   test("a pressing dragoon never holds the retreat (DragZeal)") {
     // Owner order: dragoons are faster than slow zealots, so with only
@@ -186,5 +188,21 @@ class RetreatVerdictSuite extends AnyFunSuite {
     assert( ! hold(nearestFoeWarriorTiles = 20.01))
     assert( ! hold(nearestFoeWarriorTiles = 100.0))
     assert(hold(nearestFoeWarriorTiles = 19.9, nearestArmedTiles = 3.0))
+  }
+
+  test("no enemy unit inside fifteen ground tiles means no retreat, ever") {
+    // Owner order: back-line dragoons never route while the army fights
+    // ahead - with no enemy unit inside fifteen ground tiles of the hull
+    // there is nothing to retreat from. Ground path, not air: across a
+    // cliff the enemy is no pressure.
+    assert(RetreatVerdict.noContactTiles == 15.0)
+    assert(RetreatVerdict.noContact(15.01))
+    assert(RetreatVerdict.noContact(Double.PositiveInfinity))
+    assert( ! RetreatVerdict.noContact(15.0))
+    assert( ! RetreatVerdict.noContact(0.0))
+    assert(hold(nearestEnemyGroundTiles = 15.0, nearestArmedTiles = 3.0))
+    assert( ! hold(nearestEnemyGroundTiles = 15.01))
+    assert( ! hold(nearestEnemyGroundTiles = 100.0))
+    assert(hold(nearestEnemyGroundTiles = 14.9, nearestArmedTiles = 3.0))
   }
 }

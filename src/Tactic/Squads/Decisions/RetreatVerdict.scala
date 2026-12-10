@@ -60,9 +60,23 @@ object RetreatVerdict extends PerGame with BehaviorContract {
     nearestEnemyWarriorTiles > lonelyTiles
 
   /**
+   * No-contact bar, in tiles (owner order): with no enemy unit inside
+   * fifteen ground tiles of the hull there is nothing to retreat from -
+   * back-line dragoons never route while the army fights ahead of them.
+   * Ground path, not air: across a cliff the enemy is no pressure.
+   * Visible non-buildings only: fog ghosts never route (like lonely),
+   * and masonry does not chase - statics keep their own game.
+   */
+  val noContactTiles: Double = 15.0
+
+  def noContact(nearestEnemyGroundTiles: Double): Boolean =
+    nearestEnemyGroundTiles > noContactTiles
+
+  /**
    * Unified verdict (pure numbers for the suite): a warrior that may flee,
    * holds no storm cast, lost the skirmish verdict and may retreat, holds
-   * the retreat - unless no enemy warrior is near enough to run from.
+   * the retreat - unless no enemy warrior is near enough to run from, or
+   * no enemy unit at all stands inside fifteen ground tiles of the hull.
    * Reavers keep their own brain and Corsairs keep their hunt: neither
    * ever holds the shared verdict, so no bus vote drags them home. A
    * pressing dragoon never holds (owner order, DragZeal slowlots):
@@ -84,7 +98,8 @@ object RetreatVerdict extends PerGame with BehaviorContract {
     proxyRush: Boolean,
     hardCounterKnown: Boolean,
     nearestEnemyWarriorTiles: Double = 0.0,
-    pressSlowlot: Boolean = false): Boolean =
+    pressSlowlot: Boolean = false,
+    nearestEnemyGroundTiles: Double = 0.0): Boolean =
     isWarrior &&
       ! isReaver &&
       ! isCorsair &&
@@ -92,6 +107,7 @@ object RetreatVerdict extends PerGame with BehaviorContract {
       ! stormHold &&
       ! shouldFight &&
       ! lonely(nearestEnemyWarriorTiles) &&
+      ! noContact(nearestEnemyGroundTiles) &&
       ! pressSlowlot &&
       RetreatAllowed.forUnit(totalHp, unitsScore, nearestArmedTiles, proxyRush, hardCounterKnown)
 

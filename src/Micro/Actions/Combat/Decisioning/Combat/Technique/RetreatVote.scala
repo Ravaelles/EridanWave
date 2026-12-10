@@ -70,7 +70,16 @@ object RetreatVote {
           // Slowlot press (owner order, DragZeal): dragoons never hold a
           // retreat against slowlots alone - same kernel the sim vote
           // reads, so the bus never opens what the duel already owns.
-          NoRetreat.dragoonPressesSlowlot(unit)) ||
+          NoRetreat.dragoonPressesSlowlot(unit),
+          // No-contact bar (owner order): no visible enemy unit inside
+          // fifteen ground tiles of the hull means nothing to retreat
+          // from - back-line dragoons never route while the army fights
+          // ahead. Same read as the march arm above. Ground path, not
+          // air; fog ghosts and masonry never count.
+          Maff.minBy(With.units.enemy.view.filter(e =>
+            e.alive && e.visible && ! e.unitClass.isBuilding))(
+            e => unit.pixelDistanceTravelling(e.pixel))
+            .map(e => unit.pixelDistanceTravelling(e.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity)) ||
           // PvZ handful retreats to the natural choke: below ten hulls and
           // two hundred skim the line falls back and receives the wave
           // there instead of trading in the open. Corsairs never fall
