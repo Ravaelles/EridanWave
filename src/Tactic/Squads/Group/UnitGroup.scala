@@ -119,8 +119,8 @@ trait UnitGroup {
   private val _detectionAvailable         = new Cache(() => detectors.nonEmpty || ?(groupUnits.headOption.exists(_.isOurs), With.units.existsOurs(u => Terran.Comsat(u) && u.complete && u.energy >= 50), MacroFacts.enemyHasShown(Terran.Comsat, Terran.SpellScannerSweep)))
   private val _widthPixels                = new Cache(() => warriorsCasters.view.filterNot(_.flying).filter(_.canMove).map(_.unitClass.radialHypotenuse * 2).sum)
   private val _centroidKey                = new Cache(() => ?(_hasGround(), centroidGround, centroidAir))
-  private val _centroidAir                = new Cache(() => GroupCentroid.air   (centroidUnits(Maff.orElse(           groupOrderable, groupUnits)), _.pixel))
-  private val _centroidGround             = new Cache(() => GroupCentroid.ground(centroidUnits(Maff.orElse(           groupOrderable, groupUnits)), _.pixel))
+  private val _centroidAir                = new Cache(() => anchoredAir(  centroidUnits(Maff.orElse(           groupOrderable, groupUnits))))
+  private val _centroidGround             = new Cache(() => anchoredGround(centroidUnits(Maff.orElse(           groupOrderable, groupUnits))))
   private val _attackCentroidAir          = new Cache(() => GroupCentroid.air   (centroidUnits(Maff.orElse(attackers, groupOrderable, groupUnits)), _.pixel))
   private val _attackCentroidGround       = new Cache(() => GroupCentroid.ground(centroidUnits(Maff.orElse(attackers, groupOrderable, groupUnits)), _.pixel))
   private val _attackCentroidKey          = new Cache(() => ?(_hasGround(), attackCentroidGround, attackCentroidAir))
@@ -158,6 +158,50 @@ trait UnitGroup {
     groupOrderable.view.filter(_.likelyStillThere),
     groupOrderable.view.filter(_.likelyStillThere),
     groupUnits)
+
+  /**
+   * Median-anchored centroids (owner order): the pack maneuvers around
+   * its central hull instead of a jittering mean - the anchor re-elects
+   * at most every thirty frames, and between elections the centroid
+   * follows the live hull. A lost anchor (dead or gone from the pack)
+   * re-elects immediately. Empty packs read the map middle, like before.
+   */
+  private var _groundAnchorId: Option[Int] = None
+  private var _groundAnchorFrame: Int = -100000
+  private var _airAnchorId: Option[Int] = None
+  private var _airAnchorFrame: Int = -100000
+
+  private def anchoredGround(units: Iterable[UnitInfo]): Pixel = {
+    val pool = Maff.orElse(
+      units.view.filterNot(_.airborne),
+      units.view.filterNot(_.flying)).toVector
+    if (pool.isEmpty) return GroupCentroid.air(units, _.pixel).walkablePixel
+
+    val idsPixels = pool.map(u => (u.id, u.pixel))
+    _groundAnchorId.filter(id => idsPixels.exists(_._1 == id)) match {
+      case Some(id) if ( ! GroupCentroid.anchorDue(With.frame - _groundAnchorFrame)) =>
+        idsPixels.find(_._1 == id).map(_._2.walkablePixel).getOrElse(GroupCentroid.ground(pool, _.pixel))
+      case _ =>
+        _groundAnchorId    = GroupCentroid.medianAnchor(idsPixels)
+        _groundAnchorFrame = With.frame
+        _groundAnchorId.flatMap(id => idsPixels.find(_._1 == id)).map(_._2.walkablePixel).getOrElse(GroupCentroid.ground(pool, _.pixel))
+    }
+  }
+
+  private def anchoredAir(units: Iterable[UnitInfo]): Pixel = {
+    val pool = units.toVector
+    if (pool.isEmpty) return GroupCentroid.air(units, _.pixel)
+
+    val idsPixels = pool.map(u => (u.id, u.pixel))
+    _airAnchorId.filter(id => idsPixels.exists(_._1 == id)) match {
+      case Some(id) if ( ! GroupCentroid.anchorDue(With.frame - _airAnchorFrame)) =>
+        idsPixels.find(_._1 == id).map(_._2).getOrElse(GroupCentroid.air(pool, _.pixel))
+      case _ =>
+        _airAnchorId    = GroupCentroid.medianAnchor(idsPixels)
+        _airAnchorFrame = With.frame
+        _airAnchorId.flatMap(id => idsPixels.find(_._1 == id)).map(_._2).getOrElse(GroupCentroid.air(pool, _.pixel))
+    }
+  }
 
   override def toString: String = f"Group: $EnumerateUnits(groupUnits)"
 }

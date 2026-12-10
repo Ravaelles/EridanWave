@@ -32,8 +32,9 @@ object MarchLegs extends BehaviorContract {
   // start as !entry; widen per leg only with a game showing the flap).
   // | leg          | entry (claims)                                              | exit (releases)                        |
   // |--------------|-------------------------------------------------------------|----------------------------------------|
-  // | rallyLeg     | !suicide && slotOpen && fightConsensus && mayRally &&      | !entry (rally latch releases inside    |
-  // |              | isRallyingLatched(dist > rallyRadius, Reaver-long leash) | the leash)                             |
+  // | rallyLeg     | warriors only && !suicide && slotOpen (volley      | !entry (pack rejoined / mate nearby)    |
+  // |              | first) && far past 6 from centroid with <2 mates in   |                                        |
+  // |              | 2 tiles: RallyToPack instead of milling alone         |                                        |
   // | templarLeg   | ladder only && HighTemplar && canMove && !suicide &&      | !entry (UMS / non-templar / suicide /  |
   // |              | (spellIntent spot || shouldPush spearhead || centroid    | immobile; cast keeps its pixel)        |
   // |              | standoff anchor)                                          |                                        |
@@ -150,27 +151,18 @@ object MarchLegs extends BehaviorContract {
     } else (true, unit.pixel)
   }
 
-  // Straggler rally (Stardust): a unit lagging behind the marching pack
-  // rejoins the pack centroid first instead of walking alone to its slot.
-  // Returning units keep their own slots - they are meant to disperse.
-    // Slow hulls (Reavers) rally on a longer leash so they keep their slot
-  // and their shot instead of chasing the pack all march.
-  // A retreating warrior never rallies: it walks its own way out instead
-  // of rejoining the pack centroid it just fled - the line it left is
-  // where the guns are. Non-warriors keep their legs (no verdict gates
-  // what never fights).
+  // Straggler rally (owner order): a warrior further than six tiles
+  // from the pack centroid with fewer than two warrior mates nearby
+  // rejoins the pack instead of milling alone - the slot march waits
+  // while the hull walks home. Volley always wins first (a loaded gun
+  // spends instead of rejoining), and only warriors rally: eyes keep
+  // their march, suicides keep their mission, the overwhelm keeps
+  // charging.
   private def rallyLeg(squad: Squad, unit: FriendlyUnitInfo, finalTravel: Pixel, suicide: Boolean, slotOpen: Boolean, overwhelm: Boolean): (Pixel, Boolean) = {
-    // Straggler rally DISABLED (owner order 2026-12-10): Rally into
-    // Pack is off - a lagging hull walks its slot or goal instead of
-    // rejoining the pack centroid. Kept for reference; see SquadRally.
-    if (true) return (finalTravel, false)
-
     val pack     = ?(unit.flying, squad.centroidAir, squad.centroidGround)
-    val leash    = SquadRally.rallyRadiusFor(Protoss.Reaver(unit))
-    val rallying = ! overwhelm && ! suicide && slotOpen && squad.fightConsensus && SquadRally.mayRally(unit.unitClass.isWarrior, unit.agent.shouldFight) && SquadRally.isRallyingLatched(
-      unit.id,
-      unit.pixelDistanceCenter(pack) * Maff.inv32,
-      leash * Maff.inv32)
+    val matesNear = squad.units.count(o => o != unit && o.alive && o.unitClass.isWarrior && unit.tileDistanceCenter(o.pixel) < SquadRally.rallyPackMateTiles)
+    val rallying = ! overwhelm && ! suicide && unit.unitClass.isWarrior && slotOpen &&
+      SquadRally.shouldRallyPack(unit.pixelDistanceCenter(pack) * Maff.inv32, matesNear)
     (?(rallying, pack, finalTravel), rallying)
   }
 

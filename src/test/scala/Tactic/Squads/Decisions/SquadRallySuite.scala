@@ -8,6 +8,21 @@ class SquadRallySuite extends AnyFunSuite {
   private val centroid = Pixel(1000, 1000)
   private val terminus = Pixel(3000, 3000)
 
+  test("a far lonely hull rejoins the pack instead of milling (owner order)") {
+    // Further than six tiles from the centroid with fewer than two
+    // warrior mates nearby the hull walks home to the pack - company
+    // nearby or a shorter leg keeps its own leg.
+    assert(SquadRally.rallyPackTiles == 6.0)
+    assert(SquadRally.rallyPackMates == 2)
+    assert(SquadRally.rallyPackMateTiles == 2.0)
+    assert(SquadRally.shouldRallyPack(distTiles = 6.01, matesNear = 0))
+    assert(SquadRally.shouldRallyPack(distTiles = 20.0, matesNear = 1))
+    assert( ! SquadRally.shouldRallyPack(distTiles = 6.0, matesNear = 0))
+    assert( ! SquadRally.shouldRallyPack(distTiles = 20.0, matesNear = 2))
+    assert( ! SquadRally.shouldRallyPack(distTiles = 20.0, matesNear = 5))
+    assert( ! SquadRally.shouldRallyPack(distTiles = 0.0, matesNear = 0))
+  }
+
   test("stragglers never rally home anymore, they walk their terminus") {
     // Owner order 2026-12-10: Rally into Pack is disabled - a lagging
     // hull walks its slot or goal instead of rejoining the centroid.

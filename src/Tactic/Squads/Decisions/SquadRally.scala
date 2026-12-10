@@ -77,6 +77,27 @@ object SquadRally {
       initial  = distTiles > radiusTiles)
   }
 
+  /**
+   * Rally-to-pack (owner order): further than this from the pack
+   * centroid the hull walks home instead of milling alone - but only
+   * loners: a hull with packmates nearby holds its leg, and firing
+   * guns spend their volleys first.
+   */
+  val rallyPackTiles: Double = 6.0
+
+  /** Pack company, in tiles: this many live warrior mates nearby means
+    * the hull is not alone, whatever the centroid says. */
+  val rallyPackMates: Int = 2
+
+  /** Mate radius, in tiles: warriors this close count as company -
+    * a hull with two mates inside two tiles holds its leg. */
+  val rallyPackMateTiles: Double = 2.0
+
+  /** Alone and far (pure tiles for the suite): past the rally radius
+    * with fewer mates than the company the hull rejoins the pack. */
+  def shouldRallyPack(distTiles: Double, matesNear: Int): Boolean =
+    distTiles > rallyPackTiles && matesNear < rallyPackMates
+
   /** Marching units this far from their nearest ally close ranks instead of milling. */
   val allyJoinTiles: Double = 0.6
 
