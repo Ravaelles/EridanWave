@@ -83,7 +83,17 @@ object MarchTerminus {
         Maff.minBy(With.units.enemy.view.filter(e =>
           e.alive && e.visible && ! e.unitClass.isBuilding))(
           e => unit.pixelDistanceTravelling(e.pixel))
-          .map(e => unit.pixelDistanceTravelling(e.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity)) ||
+          .map(e => unit.pixelDistanceTravelling(e.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity),
+        // Early-cannon hold (owner order, PvP): before nine minutes with
+        // Dragoons out and a known Cannon the line holds - fresh hulls
+        // chew, only holed ones route, never under the wall mission.
+        // Same read on both arms.
+        With.enemies.exists(_.isProtoss),
+        With.units.ours.count(o => o.alive && Protoss.Dragoon(o)),
+        With.frame,
+        With.unitsShown.allEnemies(Protoss.PhotonCannon) > 0,
+        Maff.max(With.units.ours.view.filter(o => o.alive && Protoss.Dragoon(o)).map(_.shieldWound)).getOrElse(0),
+        Micro.Targeting.ProtossWallIn.active()) ||
         // PvZ handful retreats to the natural choke: below ten hulls and
         // two hundred skim the line falls back and receives the wave
         // there instead of trading in the open. Corsairs never fall back

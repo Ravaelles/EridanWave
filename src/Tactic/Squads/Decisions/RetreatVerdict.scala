@@ -5,6 +5,7 @@ import Lifecycle.PerGame
 import scala.collection.mutable
 import Micro.Actions.BehaviorContract
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Utilities.Time.Minutes
 
 /**
  * Unified retreat verdict (no game access): one object owning the question
@@ -73,11 +74,37 @@ object RetreatVerdict extends PerGame with BehaviorContract {
     nearestEnemyGroundTiles > noContactTiles
 
   /**
+   * Early-cannon hold, in frames (owner order, PvP): before nine minutes,
+   * with Dragoons out and a known enemy Cannon, the line holds instead of
+   * routing - cannons are chewed, not fled. Only a badly holed Dragoon
+   * (shields down past sixty) earns its way out - and never while the
+   * wall mission is on: the wall grinds, nobody retreats from masonry.
+   */
+  val earlyCannonFrames: Int = Minutes(9)()
+
+  /** Past this shield wound a Dragoon may route from early cannons. */
+  val cannonHoldWound: Int = 60
+
+  def holdsVsEarlyCannons(
+    enemyIsProtoss: Boolean,
+    dragoons: Int,
+    frame: Int,
+    enemyCannonKnown: Boolean,
+    maxDragoonShieldWound: Int,
+    wallInActive: Boolean): Boolean =
+    enemyIsProtoss &&
+      dragoons >= 1 &&
+      frame < earlyCannonFrames &&
+      enemyCannonKnown &&
+      (maxDragoonShieldWound <= cannonHoldWound || wallInActive)
+
+  /**
    * Unified verdict (pure numbers for the suite): a warrior that may flee,
    * holds no storm cast, lost the skirmish verdict and may retreat, holds
-   * the retreat - unless no enemy warrior is near enough to run from, or
-   * no enemy unit at all stands inside fifteen ground tiles of the hull.
-   * Reavers keep their own brain and Corsairs keep their hunt: neither
+   * the retreat - unless no enemy warrior is near enough to run from, no
+   * enemy unit at all stands inside fifteen ground tiles of the hull, or
+   * fresh Dragoons face known early cannons in a mirror. Reavers keep
+   * their own brain and Corsairs keep their hunt: neither
    * ever holds the shared verdict, so no bus vote drags them home. A
    * pressing dragoon never holds (owner order, DragZeal slowlots):
    * same kernel the sim vote reads, so the bus and the technique never
@@ -99,7 +126,13 @@ object RetreatVerdict extends PerGame with BehaviorContract {
     hardCounterKnown: Boolean,
     nearestEnemyWarriorTiles: Double = 0.0,
     pressSlowlot: Boolean = false,
-    nearestEnemyGroundTiles: Double = 0.0): Boolean =
+    nearestEnemyGroundTiles: Double = 0.0,
+    enemyIsProtoss: Boolean = false,
+    dragoons: Int = 0,
+    frame: Int = Int.MaxValue,
+    enemyCannonKnown: Boolean = false,
+    maxDragoonShieldWound: Int = Int.MaxValue,
+    wallInActive: Boolean = false): Boolean =
     isWarrior &&
       ! isReaver &&
       ! isCorsair &&
@@ -108,6 +141,7 @@ object RetreatVerdict extends PerGame with BehaviorContract {
       ! shouldFight &&
       ! lonely(nearestEnemyWarriorTiles) &&
       ! noContact(nearestEnemyGroundTiles) &&
+      ! holdsVsEarlyCannons(enemyIsProtoss, dragoons, frame, enemyCannonKnown, maxDragoonShieldWound, wallInActive) &&
       ! pressSlowlot &&
       RetreatAllowed.forUnit(totalHp, unitsScore, nearestArmedTiles, proxyRush, hardCounterKnown)
 

@@ -18,7 +18,13 @@ class RetreatVerdictSuite extends AnyFunSuite {
     hardCounterKnown: Boolean = false,
     nearestFoeWarriorTiles: Double = 0.0,
     pressSlowlot: Boolean = false,
-    nearestEnemyGroundTiles: Double = 0.0): Boolean =
+    nearestEnemyGroundTiles: Double = 0.0,
+    enemyIsProtoss: Boolean = false,
+    dragoons: Int = 0,
+    frame: Int = Int.MaxValue,
+    enemyCannonKnown: Boolean = false,
+    maxDragoonShieldWound: Int = Int.MaxValue,
+    wallInActive: Boolean = false): Boolean =
     RetreatVerdict.shouldHold(
       isWarrior,
       isReaver,
@@ -33,7 +39,13 @@ class RetreatVerdictSuite extends AnyFunSuite {
       hardCounterKnown,
       nearestFoeWarriorTiles,
       pressSlowlot,
-      nearestEnemyGroundTiles)
+      nearestEnemyGroundTiles,
+      enemyIsProtoss,
+      dragoons,
+      frame,
+      enemyCannonKnown,
+      maxDragoonShieldWound,
+      wallInActive)
 
   test("a pressing dragoon never holds the retreat (DragZeal)") {
     // Owner order: dragoons are faster than slow zealots, so with only
@@ -204,5 +216,37 @@ class RetreatVerdictSuite extends AnyFunSuite {
     assert( ! hold(nearestEnemyGroundTiles = 15.01))
     assert( ! hold(nearestEnemyGroundTiles = 100.0))
     assert(hold(nearestEnemyGroundTiles = 14.9, nearestArmedTiles = 3.0))
+  }
+
+  test("early cannons hold fresh dragoons, holed ones route unless the wall is on") {
+    // Owner order (PvP): before nine minutes with Dragoons out and a
+    // known Cannon the line holds - fresh hulls chew, only holed ones
+    // route, and never while the wall mission grinds.
+    assert(RetreatVerdict.earlyCannonFrames == 9 * 60 * 24)
+    assert(RetreatVerdict.cannonHoldWound == 60)
+    assert(RetreatVerdict.holdsVsEarlyCannons(
+      enemyIsProtoss = true, dragoons = 1, frame = 0,
+      enemyCannonKnown = true, maxDragoonShieldWound = 0, wallInActive = false))
+    assert(RetreatVerdict.holdsVsEarlyCannons(
+      enemyIsProtoss = true, dragoons = 3, frame = 9 * 60 * 24 - 1,
+      enemyCannonKnown = true, maxDragoonShieldWound = 60, wallInActive = false))
+    assert(RetreatVerdict.holdsVsEarlyCannons(
+      enemyIsProtoss = true, dragoons = 1, frame = 0,
+      enemyCannonKnown = true, maxDragoonShieldWound = 100, wallInActive = true))
+    assert( ! RetreatVerdict.holdsVsEarlyCannons(
+      enemyIsProtoss = true, dragoons = 1, frame = 0,
+      enemyCannonKnown = true, maxDragoonShieldWound = 61, wallInActive = false))
+    assert( ! RetreatVerdict.holdsVsEarlyCannons(
+      enemyIsProtoss = true, dragoons = 1, frame = 9 * 60 * 24,
+      enemyCannonKnown = true, maxDragoonShieldWound = 0, wallInActive = false))
+    assert( ! RetreatVerdict.holdsVsEarlyCannons(
+      enemyIsProtoss = true, dragoons = 1, frame = 0,
+      enemyCannonKnown = false, maxDragoonShieldWound = 0, wallInActive = false))
+    assert( ! RetreatVerdict.holdsVsEarlyCannons(
+      enemyIsProtoss = true, dragoons = 0, frame = 0,
+      enemyCannonKnown = true, maxDragoonShieldWound = 0, wallInActive = false))
+    assert( ! RetreatVerdict.holdsVsEarlyCannons(
+      enemyIsProtoss = false, dragoons = 1, frame = 0,
+      enemyCannonKnown = true, maxDragoonShieldWound = 0, wallInActive = false))
   }
 }
