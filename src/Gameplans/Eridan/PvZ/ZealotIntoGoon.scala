@@ -70,13 +70,27 @@ object ZealotIntoGoon extends MacroActions {
   // Dragoons once the line stands: Zealots at count, Core up, bank allows.
   // The top need, so production fills Dragoons before more Zealots.
   private def queueDragoons(): Unit = {
-    if ( ! zealotLineStands) return
+    if ( ! zealotLineStands && ! dragoonPressure(
+      gas,
+      upgradeStarted(Protoss.ZealotSpeed),
+      upgradeStarted(Protoss.GroundDamage))) return
     if ( ! have(Protoss.CyberneticsCore)) return
     if ( ! Gameplans.Protoss.PvZ.policy.GasBank.allowsDragoon(units(Protoss.Dragoon), gas, With.units.ours.count(_.unitClass.isWarrior))) return
 
     compositor.setNeed(Protoss.Dragoon, 4.0)
     compositor.setGoal(Protoss.Dragoon, 6 + enemies(Zerg.Mutalisk) + enemies(Zerg.Hydralisk))
   }
+
+  /** Dragoon pressure, in gas (owner order, Crona): banked gas with
+    * Zealot legs or +1 done means the Zealot line is funded - queue
+    * Dragoons even while the line still bleeds, instead of flooding
+    * Zealots forever on a 500 bank with one Dragoon out. Pure numbers
+    * and flags for the suite; researching counts as done (gas already
+    * committed, mid-game either way). */
+  val pressureGas: Int = 250
+
+  def dragoonPressure(gas: Int, legsUp: Boolean, attackUp: Boolean): Boolean =
+    gas >= pressureGas && (legsUp || attackUp)
 
   private def supplyCapped: Boolean =
     supplyUsed200 >= ZealotBank.maxSupply
