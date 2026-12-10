@@ -48,8 +48,11 @@ object MarchLegs extends BehaviorContract {
   // |              | Reaver branch: Reaver && holdDress leash walks home      |                                        |
   // | umsHoldLeg   | umsMode && warrior && (no known warriors -> hold; else  | !entry (non-UMS / non-warrior)         |
   // |              | settled 4/5 still && strideNow throttles the stride)    |                                        |
-  // | assembleFor  | RETIRED with the drill (owner order): the state     | never (no Pending, no assembly)        |
-  // |              | never holds, so the gate below never claims a frame.    |                                        |
+  // | assembleFor  | warrior && canMove && !scout && !flying && !DT &&        | !entry (drill stood / contact arrived /|
+  // |              | !holdsAny-retreat && !suicide && !flanking &&            | foe axis inside the rear band)         |
+  // |              | FormationPending && !targetsInRange && !threatsInRange  |                                        |
+  // |              | && mates >= 2 && ahead >= -rearBand; step>0 strides      |                                        |
+  // |              | away, step<=0 holds                                      |                                        |
   // The march legs: rallying stragglers beat slots, closing ranks beats
   // marching alone, dressing beats everything but a gated march above.
   // Every leg answers to the slot discipline: a firing gun, fresh wounds
