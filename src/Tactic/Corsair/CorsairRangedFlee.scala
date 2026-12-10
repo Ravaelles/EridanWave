@@ -2,6 +2,7 @@ package Tactic.Corsair
 
 import Lifecycle.With
 import Mathematics.Maff
+import Mathematics.Points.Pixel
 import Micro.Actions.Combat.Maneuvering.{AirFlee, CornerAntiStuckGuard, FleeRelocation}
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -19,11 +20,28 @@ import Tactic.Squads.support.SquadAcePilots
 object CorsairRangedFlee {
 
   /**
-   * Corsair trigger radius, in tiles: Corsairs start their run two tiles
-   * outside the shared air rule - ground guns outrange the skirmish, so
-   * reacting at twelve means reacting inside their reach.
+   * Flee focus, in tiles (owner order): only guns inside ten tiles bend
+   * the run - further ones are not yet a threat worth turning for.
    */
-  val corsairTriggerTiles: Double = 14.0
+  val fleeFocusTiles: Double = 10.0
+
+  /** Flee focus, in hulls (owner order): the escape runs straight off
+    * the centroid of the three nearest guns, never the whole sky - a
+    * distant fourth must not drag it sideways. */
+  val fleeFocusFoes: Int = 3
+
+  /**
+   * Flee focus (pure pixels for the suite): the centroid of the three
+   * nearest foes inside ten tiles. Nothing in range means nothing to
+   * run from - the caller holds its hunt instead.
+   */
+  def fleeFocus(ownPixel: Pixel, foePixels: Seq[Pixel]): Option[Pixel] = {
+    val near = foePixels
+      .filter(p => ownPixel.pixelDistance(p) <= fleeFocusTiles * 32.0)
+      .sortBy(p => ownPixel.pixelDistance(p))
+      .take(fleeFocusFoes)
+    AirFlee.focus(near)
+  }
 
   def act(squad: SquadAcePilots, unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Corsair(unit)) return false
@@ -40,25 +58,18 @@ object CorsairRangedFlee {
     val threats = With.units.enemy.view.filter(e =>
       e.alive && e.likelyStillThere && e.unitClass.canAttack(unit)).map(_.pixel).toSeq
     val marginPixels = AirFlee.marginTiles(unit.woundPercent(), AirFlee.marginLowTiles, AirFlee.marginHighTiles) * 32.0
-    // Cornered corsairs flee the guns and the corner together: inside
-    // the corner zone the escape blends the enemy centroid with the
-    // corner push (guns weighted double), so the leg bends off the trap
-    // instead of hugging it while the guns close in. Outside the zone
-    // the scored worst-threat rule stands untouched.
-    val inTrigger = threats.filter(t => unit.pixelDistanceCenter(t) < corsairTriggerTiles * 32.0)
+    // Focused escape (owner order): the run bends straight off the
+    // centroid of the three nearest guns inside ten tiles instead of a
+    // scored blend of the whole sky. Cornered corsairs still bend off
+    // the corner together with the focus. Nothing focused means nothing
+    // to run from - the hunt owns the frame.
+    val focus = fleeFocus(unit.pixel, threats)
     val corner = CornerAntiStuckGuard.nearestCorner(unit.pixel, With.mapPixelWidth, With.mapPixelHeight)
-    val away =
-      if (inTrigger.nonEmpty && CornerAntiStuckGuard.inCornerZone(unit.pixel, With.mapPixelWidth, With.mapPixelHeight, CornerAntiStuckGuard.corsairTiles))
-        Some(CornerAntiStuckGuard.blendedEscape(unit.pixel, Maff.centroid(inTrigger), corner, marginPixels))
+    val away = focus.map(focused =>
+      if (CornerAntiStuckGuard.inCornerZone(unit.pixel, With.mapPixelWidth, With.mapPixelHeight, CornerAntiStuckGuard.corsairTiles))
+        CornerAntiStuckGuard.blendedEscape(unit.pixel, focused, corner, marginPixels)
       else
-        AirFlee.fleeScored(
-          unit.pixel,
-          threats.map(t => (t, corsairTriggerTiles * 32.0 - unit.pixelDistanceCenter(t))),
-          _ > 0.0,
-          marginPixels,
-          With.mapPixelWidth,
-          With.mapPixelHeight,
-          CornerAntiStuckGuard.corsairTiles)
+        unit.pixel.project(focused, -marginPixels))
     away.exists(away => {
       // Aired out: fleeing the same line without getting anywhere means
       // cornered or herded, so rotate the escape instead of milling.
