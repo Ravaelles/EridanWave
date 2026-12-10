@@ -93,12 +93,12 @@ class FocusFireSuite extends AnyFunSuite {
     assert(FocusFire.reachBonusTiles(vsZerg = false, vsProtossMirror = false) == MostWoundedBonusEight.bonusTiles)
   }
 
-  test("the shared take needs the band, the plant needs the gun") {
-    assert(FocusFire.takesShared(vsZerg = true, vsProtossMirror = false, inRange = true, gapPx = 0.0))
-    assert( ! FocusFire.takesShared(vsZerg = true, vsProtossMirror = false, inRange = false, gapPx = 32.0))
-    assert(FocusFire.takesShared(vsZerg = false, vsProtossMirror = true, inRange = false, gapPx = 3.0 * 32.0))
-    assert( ! FocusFire.takesShared(vsZerg = false, vsProtossMirror = true, inRange = false, gapPx = 3.0 * 32.0 + 1.0))
-    assert(FocusFire.takesShared(vsZerg = false, vsProtossMirror = false, inRange = false, gapPx = 99999.0))
+  test("the shared take needs the gun, never a walk-down (2Drag_v_3Zeal)") {
+    // The pack pick binds only inside the gun - an out-of-range head
+    // belongs to the most-wounded hittable, never to a walk across
+    // the map into the guns.
+    assert(FocusFire.takesShared(inRange = true))
+    assert( ! FocusFire.takesShared(inRange = false))
   }
 
   test("with nothing wounded the pack walks the nearest down") {

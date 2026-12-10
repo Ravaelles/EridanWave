@@ -54,16 +54,13 @@ object FocusFire {
     else MostWoundedBonusEight.bonusTiles
 
   /**
-   * Shared-pick take, per hull (pure flags for the suite): PvP walks
-   * the pick down inside +3, PvZ plants on the hittable, everything
-   * else takes whatever the gun covers. Range-gated, never absolute:
-   * an out-of-band head belongs to the ladder below, not to a march
-   * across the map.
+   * Shared-pick take, per hull (pure flags for the suite): the pack pick
+   * binds only inside the gun - an out-of-range head belongs to the
+   * most-wounded hittable below, never to a walk across the map into
+   * the guns. Range-gated, never absolute (owner order, 2Drag_v_3Zeal).
    */
-  def takesShared(vsZerg: Boolean, vsProtossMirror: Boolean, inRange: Boolean, gapPx: Double): Boolean =
-    if (vsZerg) inRange
-    else if (vsProtossMirror) gapPx <= pvpBonusTiles * 32.0
-    else true
+  def takesShared(inRange: Boolean): Boolean =
+    inRange
 
   /**
    * PvZ grind order (pure ids for the suite): with nothing wounded the

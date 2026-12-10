@@ -333,11 +333,26 @@ object Target extends BehaviorContract {
       }
     })
 
-    shared.filter(target => attacker.canAttack(target) && FocusFire.takesShared(
-      Enemy.zerg(),
-      Enemy.protoss() && ! Enemy.terran() && ! Enemy.zerg(),
-      attacker.inRangeToAttack(target),
-      attacker.pixelsToGetInRange(target)) && legalByFilters(attacker, target, allFilters))
+    val sharedTaken = shared.filter(target => attacker.canAttack(target) && FocusFire.takesShared(
+      attacker.inRangeToAttack(target)) && legalByFilters(attacker, target, allFilters))
+    sharedTaken.orElse(
+      // Designated but out of reach (owner order, 2Drag_v_3Zeal): never
+      // walk it down into the guns - shoot the most wounded victim in
+      // range instead, period. The feet keep whatever the duel owns.
+      if (shared.exists(target => attacker.canAttack(target) && legalByFilters(attacker, target, allFilters)))
+        mostWoundedInRange(attacker, allFilters)
+      else None)
+  }
+
+  /** Most wounded hittable victim (owner order, 2Drag_v_3Zeal): raw
+    * missing HP in range now - the out-of-range designated pick never
+    * walks the hull down, this pick does the shooting instead. */
+  private def mostWoundedInRange(attacker: FriendlyUnitInfo, allFilters: IndexedSeq[TargetFilter]): Option[UnitInfo] = {
+    val hittable = attacker.matchups.targets.view
+      .filter(t => t.alive && attacker.canAttack(t) && attacker.inRangeToAttack(t) && legalByFilters(attacker, t, allFilters))
+      .map(t => (t.id, t.unitClass.maxHitPoints + t.unitClass.maxShields - t.totalHealth, t)).toVector
+    MostWounded.pick(hittable.map(_._1), hittable.map(_._1).toSet, id => hittable.find(_._1 == id).map(_._2).getOrElse(0))
+      .flatMap(id => hittable.find(_._1 == id).map(_._3))
   }
 
   // Melee shared chew: the pack's weakest reachable target outranks each
