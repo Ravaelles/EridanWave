@@ -35,15 +35,6 @@ object SlotDiscipline {
   def meleeEngaged(isMelee: Boolean, distTiles: Double): Boolean =
     isMelee && distTiles <= meleeEnemyVetoTiles
 
-  /** Slot-march threat margin, in tiles (owner order): past the
-    * enemy's reach plus this nobody marches to formation slots -
-    * forming up with nothing that can hit us poses for free. Warriors
-    * only (the line owns slots; eyes keep their march). */
-  val slotThreatMarginTiles: Double = 8.0
-
-  def marchesSlots(canAttack: Boolean, distTiles: Double, rangeTiles: Double): Boolean =
-    canAttack && distTiles <= rangeTiles + slotThreatMarginTiles
-
   def maySlot(
     firingNow: Boolean,
     framesSinceDamage: Int,

@@ -74,15 +74,4 @@ class SlotDisciplineSuite extends AnyFunSuite {
     assert(dress(melee = true, nearEnemy = 4.01))
     assert(dress(melee = false, nearEnemy = 0.0))
   }
-
-  test("slots march only under guns inside reach plus eight (owner order)") {
-    // Forming up with nothing that can hit us poses for free - an
-    // armed enemy warrior inside its reach plus the margin keeps the
-    // walk to the slot, anything else holds.
-    assert(SlotDiscipline.slotThreatMarginTiles == 8.0)
-    assert(SlotDiscipline.marchesSlots(canAttack = true, distTiles = 6.0, rangeTiles = 6.0))
-    assert(SlotDiscipline.marchesSlots(canAttack = true, distTiles = 14.0, rangeTiles = 6.0))
-    assert( ! SlotDiscipline.marchesSlots(canAttack = true, distTiles = 14.01, rangeTiles = 6.0))
-    assert( ! SlotDiscipline.marchesSlots(canAttack = false, distTiles = 0.0, rangeTiles = 6.0))
-  }
 }
