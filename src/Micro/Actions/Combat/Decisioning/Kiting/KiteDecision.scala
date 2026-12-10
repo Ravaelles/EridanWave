@@ -100,6 +100,17 @@ object KiteDecision {
         // release. Hydras closing and guns nearby veto the same way: a
         // still zealot beside a real press never stands the kite down.
         case Kite(_) if ! f.marginHold && ! f.crowdedHold && ! f.hydraClosing && ! f.gunsNear && KiteEscape.holdsUnthreatening(f.isDragoon, f.attackingMelee, f.nearestEnemyTiles, f.victimStill, f.victimFacingAway) => StandDown
+        // Duo survival plant (owner order, 2Drag_v_3Zeal): a duo's hull
+        // with its one live mate plants the loaded volley with the pack
+        // instead of kiting alone into sequential 1v2s - one mate is the
+        // whole pack here, and shared volleys flip the math where lone
+        // kites donate it one hull at a time. The finisher spends through
+        // the vetoes like the pack plant above; mateless and crowded
+        // hulls keep their frames. Mirror duels only: the ling absolute
+        // and the hydra press keep their own frames elsewhere.
+        case Kite(_) if scope.pvpRules && f.isDragoon && KiteVolley.plantsLoadedVolley(f.cooldownLeft, f.totalHealth, f.hasVictim, f.hasHittable) &&
+          KiteVolley.plantsDuoWithMate(f.dragoonMatesCount) &&
+          (f.finisherReady || (! f.crowdedHold && ! f.marginHold)) => HoldVolley
         case other => other
       }
       .getOrElse(StandDown)

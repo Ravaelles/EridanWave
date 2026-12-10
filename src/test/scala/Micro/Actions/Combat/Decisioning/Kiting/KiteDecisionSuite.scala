@@ -945,6 +945,66 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(mirror, zealot, f) == Kite(packMeleeNearby = true))
   }
 
+  test("a duo's loaded hull plants with its one live mate instead of kiting alone") {
+    // Owner order (2Drag_v_3Zeal): one mate is the whole pack - the duo
+    // spends loaded volleys together so the math flips instead of
+    // donating one hull at a time. Mateless, crowded and held-margin
+    // hulls keep their frames, and the loaded-gun floor still binds
+    // near-dead hulls.
+    val duo = base.copy(
+      raceZerg = false,
+      raceTerran = false,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      pureProtossLobby = false,
+      cooldownLeft = 0,
+      shieldWound = 55,
+      shieldPoints = 25,
+      maxShields = 80,
+      totalHealth = 45,
+      hitPoints = 20,
+      fullyHealthy = false,
+      hasVictim = true,
+      victimInRange = true,
+      nothingReachesWithBonus = false,
+      meleeChase = true,
+      gunsNear = false,
+      hydraClosing = false,
+      hasHittable = true,
+      hasMeleeNearby = true,
+      enemyInMargin = true,
+      meleeNearMargin = false,
+      meleeContactHold = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = true,
+      contactCloseKite = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = false,
+      nearestEnemyTiles = 1.0,
+      nearestMeleeTiles = 1.0,
+      lingClose33 = false,
+      meleeClose34 = true,
+      foeSlowLingInMargin = false,
+      foeSpeedLingInMargin = false,
+      foeZealotsInMargin = 1,
+      matesInMargin = 0,
+      packIntact = false,
+      attackingMelee = true,
+      dragoonMatesCount = 1,
+      dragoonMatesHpTotal = 100,
+      crowdedHold = false,
+      marginHold = false,
+      finisherReady = false)
+    assert(KiteDecision.decide(dragoon, zealot, duo) == HoldVolley)
+    assert(KiteDecision.decide(dragoon, zealot, duo.copy(dragoonMatesCount = 0)) == Kite(packMeleeNearby = true))
+    assert(KiteDecision.decide(dragoon, zealot, duo.copy(dragoonMatesCount = 2)) == Kite(packMeleeNearby = true))
+    assert(KiteDecision.decide(dragoon, zealot, duo.copy(crowdedHold = true)) == Kite(packMeleeNearby = true))
+    assert(KiteDecision.decide(dragoon, zealot, duo.copy(marginHold = true)) == Kite(packMeleeNearby = true))
+    assert(KiteDecision.decide(dragoon, zealot, duo.copy(totalHealth = 39, hitPoints = 14)) == Kite(packMeleeNearby = true))
+  }
+
   test("cooling PvP dragoons yield to melee inside 3.4 tiles, fresh and loaded or not") {
     // Dragoons_v_Zealots: a fresh mirror hull with a mid-cooldown gun
     // and blades closing inside the press radius always yields -

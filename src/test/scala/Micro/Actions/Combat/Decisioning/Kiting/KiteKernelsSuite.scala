@@ -113,6 +113,16 @@ class KiteKernelsSuite extends AnyFunSuite {
     assert( ! KiteVolley.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 40, hasVictim = true, hasHittable = false))
   }
 
+  test("a duo plants together: exactly one live mate is the whole pack (2Drag_v_3Zeal)") {
+    // One mate is the pack here - shared volleys flip the math while
+    // lone kites donate the duo one hull at a time. Two-plus mates
+    // keep the pack plant above; mateless hulls keep the lone kite.
+    assert(KiteVolley.duoPlantMates == 1)
+    assert(KiteVolley.plantsDuoWithMate(dragoonMatesCount = 1))
+    assert( ! KiteVolley.plantsDuoWithMate(dragoonMatesCount = 0))
+    assert( ! KiteVolley.plantsDuoWithMate(dragoonMatesCount = 2))
+  }
+
   test("a cooling dragoon never stops kiting inside contact (1Drag_v_1Zeal)") {
     // Owner order: cooldown>=5 plus melee inside 2.8 tiles always kites -
     // walking those frames in on Walk/AttackMove donates contact for

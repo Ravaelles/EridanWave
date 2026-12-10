@@ -129,4 +129,17 @@ object KiteVolley {
   val packPlantMates: Int = 2
   def plantsWithPack(dragoonMatesCount: Int): Boolean =
     dragoonMatesCount >= packPlantMates
+
+  /** Duo survival plant (owner order, 2Drag_v_3Zeal): exactly one live
+    * dragoon mate is the whole pack here - the duo plants its loaded
+    * volleys together instead of kiting alone into sequential 1v2s.
+    * Shared volleys flip the math while lone kites donate it one hull
+    * at a time. The loaded-gun floor still binds (a near-dead hull
+    * donates standing) and the crowd veto stays (a surround belongs to
+    * the pack, never to a plant). Two-plus mates keep the pack plant
+    * above; mateless hulls keep the lone kite.
+    */
+  val duoPlantMates: Int = 1
+  def plantsDuoWithMate(dragoonMatesCount: Int): Boolean =
+    dragoonMatesCount == duoPlantMates
 }
