@@ -3,6 +3,7 @@ package Tactic.Squads.attack
 import Debugging.Probe
 import Information.Battles.ArmyStrength
 import Information.Geography.Chokes
+import Information.Geography.Types.Base
 import Lifecycle.With
 import Macro.Facts.MacroFacts
 import Mathematics.Maff
@@ -149,6 +150,23 @@ class SquadAttack extends Squad {
     lazy val unseenTile           = Maff.minBy(tilesSparse)(t => attackKeyDistanceTo(t.center))
     lazy val unguardedBases       = With.geography.enemyBases.filter(b => attackKeyDistanceTo(b.heart.center) < b.groundPixels(With.scouting.enemyThreatOrigin)).sortBy(b => attackKeyDistanceTo(b.heart.center))
 
+    // PvP staging reads (owner order): the pack stages while small -
+    // unless an enemy land warrior already beats it home, in which
+    // case the pack defends its bases instead. The intruder scan runs
+    // only when the pack would otherwise stage, so forward marches in
+    // every matchup never pay it.
+    val wouldStage = AttackModeVote.shouldHoldMid(
+      vsProtoss = With.enemies.exists(_.isProtoss),
+      umsMode = With.umsMode,
+      middleChokeKnown = Chokes.middleChoke.isDefined,
+      armyUnits = With.battles.globalAttack.us.skimStrengthUnits,
+      supplyUsed = With.self.supplyUsed200,
+      advantageScore = ArmyStrength.score(
+        With.battles.globalAttack.us.skimStrengthUnits,
+        With.battles.globalAttack.enemy.skimStrengthUnits),
+      defendHome = false)
+    val defendBase = if ( ! wouldStage) None else threatenedBase
+
     AttackModeVote.decide(
       containNow,
       punishExpo,
@@ -156,13 +174,9 @@ class SquadAttack extends Squad {
       enemyBasesOccupied.nonEmpty,
       proxies.nonEmpty,
       With.umsMode && huntDestination.isDefined,
+      defendBase.isDefined,
+      wouldStage && defendBase.isEmpty,
       MacroFacts.killPotential,
-      AttackModeVote.holdMid(
-        vsProtoss = With.enemies.exists(_.isProtoss),
-        umsMode = With.umsMode,
-        middleChokeKnown = Chokes.middleChoke.isDefined,
-        armyUnits = With.battles.globalAttack.us.skimStrengthUnits,
-        supplyUsed = With.self.supplyUsed200),
       MacroFacts.safePushing,
       With.scouting.enemyProximity > 0.4,
       unguardedBases.nonEmpty,
@@ -227,6 +241,17 @@ class SquadAttack extends Squad {
         setMode(
           HoldMid,
           Chokes.middleChoke.map(_.pixelCenter).getOrElse(With.scouting.enemyThreatOrigin.center),
+          SquadTargeting.rankedAround(this))
+
+      case AttackModeVote.DefendHome =>
+        // Intruder past the staged line (owner order): a land warrior
+        // already closer to home than the pack has walked past it - the
+        // pack defends the threatened base instead of posing mid-map.
+        // Targets stay around the pack; the staging can wait for a
+        // clear road home.
+        setMode(
+          DefendBase,
+          defendBase.map(_.heart.center).getOrElse(With.geography.ourMain.heart.center),
           SquadTargeting.rankedAround(this))
 
       case AttackModeVote.PushMain =>
@@ -322,6 +347,24 @@ class SquadAttack extends Squad {
 
   private def freshestFoggedContact: Option[UnitInfo] =
     Maff.maxBy(With.units.enemy.filter(e => ! e.visible && ! e.busted && With.framesSince(e.lastSeen) < Minutes(3)()))(_.lastSeen)
+
+  // Intruder past the staged line (owner order, PvP): the owned base an
+  // enemy land warrior already beats the pack home to, if any. Ground
+  // legs on both sides - the runby and the recall both walk. None when
+  // no land warrior is closer to any of our bases than the pack is.
+  private def threatenedBase: Option[Base] = {
+    val landWarriors = With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && e.unitClass.isWarrior && ! e.flying)
+    if (landWarriors.isEmpty) return None
+
+    val home = centroidGround
+    Maff.minBy(With.geography.ourBases.view.flatMap(base => {
+      val ourLeg = base.heart.groundPixels(home)
+      landWarriors
+        .map(e => (base, base.heart.groundPixels(e.pixel)))
+        .filter(p => AttackModeVote.intruderPastUs(p._2, ourLeg))
+    }).toVector)(_._2).map(_._1)
+  }
 
   private def huntReached: Boolean =
     huntPixel.exists(p => units.exists(_.pixelDistanceCenter(p) < 32 * 6))

@@ -13,4 +13,16 @@ class ChokesSuite extends AnyFunSuite {
     assert(Chokes.middleScoreOf(distancePixels = 64, radiusPixels = 16) <
       Chokes.middleScoreOf(distancePixels = 640, radiusPixels = 96))
   }
+
+  test("the lane between the mains beats a pocket hugging either base") {
+    // Owner order: the staging choke minimizes our leg plus the enemy's
+    // - a choke on the road between the mains beats a pocket hugging
+    // our walls while the enemy walks the whole map (the TauCross pick).
+    assert(Chokes.betweenScoreOf(ourDistPixels = 1000, enemyDistPixels = 1000) ==
+      2000.0)
+    assert(Chokes.betweenScoreOf(ourDistPixels = 1000, enemyDistPixels = 1000) <
+      Chokes.betweenScoreOf(ourDistPixels = 100, enemyDistPixels = 3900))
+    assert(Chokes.betweenScoreOf(ourDistPixels = 1000, enemyDistPixels = 1000) <
+      Chokes.betweenScoreOf(ourDistPixels = 3900, enemyDistPixels = 100))
+  }
 }

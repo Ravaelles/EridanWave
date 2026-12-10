@@ -32,14 +32,32 @@ object Chokes {
 
   /**
    * The most central lane that is none of the base chokes above.
-   * Scored by distance to map middle minus choke radius: central and wide
-   * enough to set up a formation around wins. The standing guard posts
-   * here past thirteen warriors (see MiddleChokeHold / BaseGuardPost).
+   * Scored by the shortest lane between the two mains: the choke
+   * whose ground legs from our base and the enemy's sum the
+   * smallest stages the pack on the enemy's road instead of a
+   * geometric middle that belongs to nobody (TauCross picks the
+   * wrong pocket by geometry alone). Falls back to the central
+   * scoring while either main is unknown.
    */
   def middleChoke: Option[Edge] = {
     val taken = Set(mainChoke, naturalChoke, enemyMainChoke, enemyNaturalChoke).flatten.map(_.pixelCenter)
-    Maff.minBy(With.geography.edges.filterNot(edge => taken.contains(edge.pixelCenter)))(middleScore)
+    val candidates = With.geography.edges.filterNot(edge => taken.contains(edge.pixelCenter))
+    val ourHeart = Bases.main.orElse(BaseLocations.main).map(_.heart)
+    val enemyHeart = BaseLocations.enemyMain.map(_.heart)
+    (ourHeart, enemyHeart) match {
+      case (Some(ours), Some(foe)) =>
+        Maff.minBy(candidates)(edge => betweenScoreOf(ours.groundPixels(edge.pixelCenter), foe.groundPixels(edge.pixelCenter)))
+      case _ =>
+        Maff.minBy(candidates)(middleScore)
+    }
   }
+
+  /** Through-lane score (owner order): the choke on the shortest lane
+    * between the two mains wins - the ground leg from our base plus the
+    * ground leg from the enemy's. Lower is better. Pure numbers so the
+    * tradeoff stays testable. */
+  def betweenScoreOf(ourDistPixels: Double, enemyDistPixels: Double): Double =
+    ourDistPixels + enemyDistPixels
 
   /** Lower is more desirable. Pure numbers so the tradeoff stays testable. */
   def middleScoreOf(distancePixels: Double, radiusPixels: Double): Double =

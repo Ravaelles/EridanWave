@@ -10,6 +10,7 @@ object AttackModes {
   object CrushArmy    extends AttackMode { override val toString = "Crush"    }
   object ContainArmy  extends AttackMode { override val toString = "Contain"  }
   object HoldMid      extends AttackMode { override val toString = "HoldMid"  }
+  object DefendBase   extends AttackMode { override val toString = "Defend"   }
   object Backstab     extends AttackMode { override val toString = "Backstab" }
   object ClearMap     extends AttackMode { override val toString = "Clear"    }
   object HuntContact  extends AttackMode { override val toString = "Hunt"     }

@@ -36,6 +36,8 @@ object AttackModeVote {
 
   case object HoldMid extends Call { val mode = AttackModes.HoldMid }
 
+  case object DefendHome extends Call { val mode = AttackModes.DefendBase }
+
   case object PushExpoUnguarded extends Call { val mode = AttackModes.PushExpo }
 
   case object Backstab extends Call { val mode = AttackModes.Backstab }
@@ -52,21 +54,40 @@ object AttackModeVote {
   /** PvP staging supply ceiling (owner order): maxed lines push. */
   val holdMidSupply: Int = 190
 
+  /** PvP staging advantage ceiling (owner order): a crushing pack
+    * pushes instead of staging - at nearly twice the enemy's mobile
+    * skim the line finishes the game instead of holding the middle. */
+  val holdMidAdvantage: Double = 190.0
+
+  /**
+   * Intruder past the line (owner order, PvP staging): an enemy land
+   * warrior this close to one of our bases, in ground pixels, has
+   * walked past the staged pack - staging mid-map while it kills home
+   * poses for nothing. Pure comparison so the suite pins the rule.
+   */
+  def intruderPastUs(enemyBaseDistPixels: Double, ourBaseDistPixels: Double): Boolean =
+    enemyBaseDistPixels < ourBaseDistPixels
+
   /**
    * PvP staging hold (pure flags for the suite): small Protoss-mirror
    * armies with a known middle choke form up mid-map instead of
    * marching out - contains, punishes, all-ins and answers keep their
    * priority above; pushes, crushes and clear-maps wait behind the
-   * line. Ladder only: UMS hunts own their maps.
+   * line. Never while an intruder beats the pack home (see
+   * intruderPastUs): then the pack defends its bases instead.
+   * Ladder only: UMS hunts own their maps.
    */
-  def holdMid(
+  def shouldHoldMid(
     vsProtoss: Boolean,
     umsMode: Boolean,
     middleChokeKnown: Boolean,
     armyUnits: Double,
-    supplyUsed: Int): Boolean =
+    supplyUsed: Int,
+    advantageScore: Double,
+    defendHome: Boolean): Boolean =
     vsProtoss && ! umsMode && middleChokeKnown &&
-      armyUnits <= holdMidArmyUnits && supplyUsed < holdMidSupply
+      armyUnits <= holdMidArmyUnits && supplyUsed < holdMidSupply &&
+      advantageScore < holdMidAdvantage && ! defendHome
 
   def decide(
     containNow: Boolean,
@@ -75,8 +96,9 @@ object AttackModeVote {
     basesOccupied: Boolean,
     proxiesFound: Boolean,
     umsHunt: => Boolean,
-    killPotential: Boolean,
+    defendHome: Boolean,
     holdMid: Boolean,
+    killPotential: Boolean,
     safePushing: Boolean,
     enemyProximityHigh: Boolean,
     unguardedExpos: Boolean,
@@ -96,6 +118,11 @@ object AttackModeVote {
     // the ladder did: the read ticks the hunt latch, so an eagerly
     // evaluated flag would advance hunts on frames another leaf owns.
     else if (umsHunt) HuntMemory
+    // Intruder past the staged line (owner order): a land warrior
+    // already closer to home than the pack has walked past it - the
+    // pack defends its bases instead of posing mid-map. Answers and
+    // all-ins above keep their say; pushes below wait behind the line.
+    else if (defendHome) DefendHome
     else if (holdMid) HoldMid
     else if (killPotential) PushMain
     else if (safePushing && enemyProximityHigh) CrushArmy
