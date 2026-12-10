@@ -85,6 +85,11 @@ object MarchTerminus {
         // arrives, and no consensus outranks the empty roster - only
         // recovery releases it. Ladder homes only: UMS duels are always
         // joined, never judged.
+        // A weak dragoon-less handful retreats outright (owner order):
+        // at most one Dragoon, below one-ninety skim and a dozen
+        // warriors the line walks home instead of trading in the open -
+        // unless it already stands at home, where it defends. Same
+        // census and the same home leg on both arms.
         ! With.umsMode && ! Protoss.Corsair(unit) && (Tactic.Squads.Decisions.NaturalChokeRetreat.shouldRetreat(
           With.enemies.exists(_.isZerg),
           With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
@@ -93,7 +98,14 @@ object MarchTerminus {
           Tactic.Squads.Decisions.NaturalChokeRetreat.shouldHoldHome(
             With.enemies.exists(_.isZerg),
             With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
-            facts.armyUnitsScore))) &&
+            facts.armyUnitsScore) ||
+          Tactic.Squads.Decisions.PvZWeakRetreat.shouldRetreat(
+            With.enemies.exists(_.isZerg),
+            With.units.ours.count(u => u.alive && Protoss.Dragoon(u)),
+            With.battles.globalAttack.us.skimStrengthUnits,
+            With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
+            Maff.min(With.units.ours.view.filter(o => o.alive && o.unitClass.isBuilding).map(b => unit.tile.groundTiles(b.tile)))
+              .map(_.toDouble).getOrElse(Double.PositiveInfinity)))) &&
         // PvP proxy defense owns both verdict arms: with few hulls home
         // and an enemy ground army already inside, neither phase walks
         // the line home - the march and the technique read the same gate.
