@@ -167,6 +167,13 @@ class SquadAttack extends Squad {
       defendHome = false)
     val defendBase = if ( ! wouldStage) None else threatenedBase
 
+    // Endgame hunt (owner order, 2Drag_v_3Zeal): when every remaining
+    // enemy is live and visible there is nothing to guess at - the
+    // pack finishes what's on the board instead of marching at stale
+    // muscle origins and dressing into a timeout. One scan; forward
+    // marches with hidden enemies never pay it.
+    val allEnemiesVisible = With.umsMode && With.units.enemy.nonEmpty && With.units.enemy.forall(_.visible)
+
     AttackModeVote.decide(
       containNow,
       punishExpo,
@@ -181,7 +188,8 @@ class SquadAttack extends Squad {
       With.scouting.enemyProximity > 0.4,
       unguardedBases.nonEmpty,
       faster,
-      With.umsMode && visibleEnemyChase.isDefined) match {
+      With.umsMode && visibleEnemyChase.isDefined,
+      allEnemiesVisible) match {
       case AttackModeVote.Contain =>
       // Never abandon contain: while the definition holds the cluster keeps
       // the contain spot and roster. Self-releasing as members fall.

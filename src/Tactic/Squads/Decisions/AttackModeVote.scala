@@ -103,7 +103,8 @@ object AttackModeVote {
     enemyProximityHigh: Boolean,
     unguardedExpos: Boolean,
     faster: Boolean,
-    umsVisibleChase: Boolean): Call =
+    umsVisibleChase: Boolean,
+    allEnemiesVisible: Boolean): Call =
     // Never abandon contain: while the definition holds the cluster
     // keeps the contain spot and roster.
     if (containNow) Contain
@@ -118,6 +119,13 @@ object AttackModeVote {
     // the ladder did: the read ticks the hunt latch, so an eagerly
     // evaluated flag would advance hunts on frames another leaf owns.
     else if (umsHunt) HuntMemory
+    // Endgame hunt (owner order, 2Drag_v_3Zeal): every remaining enemy
+    // is live and visible - finish it instead of marching at guesses.
+    // A dressed pack staring at a tracked foe eleven tiles out while
+    // the forward leaves aim at stale muscle origins is how endgames
+    // time out. Answers above keep their say; midgame pushes with
+    // hidden enemies keep today's order below.
+    else if (umsVisibleChase && allEnemiesVisible) ChaseVisible
     // Intruder past the staged line (owner order): a land warrior
     // already closer to home than the pack has walked past it - the
     // pack defends its bases instead of posing mid-map. Answers and
@@ -131,7 +139,9 @@ object AttackModeVote {
     else if (safePushing) Contain
     else if (faster && enemyProximityHigh) Backstab
     // Mop-up chase (UMS): a live visible contact outranks the
-    // geography speculation in ClearMap below.
+    // geography speculation in ClearMap below. The endgame hunt above
+    // owns the all-visible endgame; this stays for midgame contacts
+    // with hidden enemies elsewhere.
     else if (umsVisibleChase) ChaseVisible
     else ClearMap
 }

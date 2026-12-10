@@ -19,10 +19,11 @@ class AttackModeVoteSuite extends AnyFunSuite {
     var unguardedExpos = false
     var faster = false
     var umsVisibleChase = false
+    var allEnemiesVisible = false
     def decide: AttackModeVote.Call = AttackModeVote.decide(
       containNow, punishExpo, yolo, basesOccupied, proxiesFound, umsHunt,
       defendHome, holdMid, killPotential, safePushing, enemyProximityHigh,
-      unguardedExpos, faster, umsVisibleChase)
+      unguardedExpos, faster, umsVisibleChase, allEnemiesVisible)
   }
 
   test("contain and expo punish outrank everything") {
@@ -120,11 +121,33 @@ class AttackModeVoteSuite extends AnyFunSuite {
     assert(base.decide.mode == AttackModes.ClearMap)
   }
 
+  test("an all-visible endgame hunts instead of marching at guesses") {
+    // Owner order (2Drag_v_3Zeal): every remaining enemy live and
+    // visible means finish it - a dressed pack staring at a tracked
+    // foe while the forward leaves aim at stale origins is how
+    // endgames time out. Answers keep their say; midgames with hidden
+    // enemies keep today's mop-up order below.
+    val end = base; end.umsVisibleChase = true; end.allEnemiesVisible = true
+    assert(end.decide == AttackModeVote.ChaseVisible)
+    end.killPotential = true; end.safePushing = true; end.enemyProximityHigh = true
+    end.faster = true; end.unguardedExpos = true
+    assert(end.decide == AttackModeVote.ChaseVisible)
+    end.yolo = true
+    assert(end.decide == AttackModeVote.Yolo)
+    end.yolo = false; end.containNow = true
+    assert(end.decide == AttackModeVote.Contain)
+    val mid = base; mid.umsVisibleChase = true; mid.allEnemiesVisible = false
+    mid.killPotential = true
+    assert(mid.decide == AttackModeVote.PushMain)
+    mid.killPotential = false; mid.safePushing = true; mid.enemyProximityHigh = true
+    assert(mid.decide == AttackModeVote.CrushArmy)
+  }
+
   test("the hunt flag stays lazy: earlier leaves never tick the latch") {
     var reads = 0
     def hunt(): Boolean = { reads += 1; true }
     val f = base; f.yolo = true
-    assert(AttackModeVote.decide(false, false, true, false, false, hunt, false, false, false, false, false, false, false, false) == AttackModeVote.Yolo)
+    assert(AttackModeVote.decide(false, false, true, false, false, hunt, false, false, false, false, false, false, false, false, false) == AttackModeVote.Yolo)
     assert(reads == 0)
   }
 }
