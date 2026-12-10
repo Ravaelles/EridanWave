@@ -150,13 +150,15 @@ class SquadAttack extends Squad {
     lazy val unseenTile           = Maff.minBy(tilesSparse)(t => attackKeyDistanceTo(t.center))
     lazy val unguardedBases       = With.geography.enemyBases.filter(b => attackKeyDistanceTo(b.heart.center) < b.groundPixels(With.scouting.enemyThreatOrigin)).sortBy(b => attackKeyDistanceTo(b.heart.center))
 
-    // PvP staging reads (owner order): the pack stages while small -
-    // unless an enemy land warrior already beats it home, in which
-    // case the pack defends its bases instead. The intruder scan runs
-    // only when the pack would otherwise stage, so forward marches in
-    // every matchup never pay it.
+    // Staging reads (owner order): while a small PvP or PvZ pack is
+    // attacking it stages instead of marching out - unless an enemy
+    // land warrior already beats it home, in which case the pack
+    // defends its bases instead. The intruder scan runs only when the
+    // pack would otherwise stage, so forward marches in every matchup
+    // never pay it.
     val wouldStage = AttackModeVote.shouldHoldMid(
       vsProtoss = With.enemies.exists(_.isProtoss),
+      vsZerg = With.enemies.exists(_.isZerg),
       umsMode = With.umsMode,
       middleChokeKnown = Chokes.middleChoke.isDefined,
       armyUnits = With.battles.globalAttack.us.skimStrengthUnits,
@@ -164,7 +166,8 @@ class SquadAttack extends Squad {
       advantageScore = ArmyStrength.score(
         With.battles.globalAttack.us.skimStrengthUnits,
         With.battles.globalAttack.enemy.skimStrengthUnits),
-      defendHome = false)
+      defendHome = false,
+      attacking = With.blackboard.wantToAttack())
     val defendBase = if ( ! wouldStage) None else threatenedBase
 
     // Endgame hunt (owner order, 2Drag_v_3Zeal): when every remaining

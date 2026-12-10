@@ -60,24 +60,27 @@ class AttackModeVoteSuite extends AnyFunSuite {
     assert(back.decide == AttackModeVote.Backstab)
   }
 
-  test("a small PvP army stages at the middle choke instead of marching out") {
-    // Owner order: below the backbone and supply ceilings the line
-    // forms mid-map instead of trickling into the enemy.
+  test("a small PvP or PvZ army stages at the middle choke instead of marching out") {
+    // Owner order: below the backbone and supply ceilings an attacking
+    // line forms mid-map instead of trickling into the enemy.
     // Crushing packs push instead: at nearly twice the enemy's mobile
     // skim the line finishes the game instead of holding the middle.
-    assert(AttackModeVote.holdMidArmyUnits == 300.0)
-    assert(AttackModeVote.holdMidSupply == 190)
+    assert(AttackModeVote.holdMidArmyUnits == 170.0)
+    assert(AttackModeVote.holdMidSupply == 120)
     assert(AttackModeVote.holdMidAdvantage == 190.0)
-    assert(AttackModeVote.shouldHoldMid(vsProtoss = true, umsMode = false, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 0, advantageScore = 100.0, defendHome = false))
-    assert(AttackModeVote.shouldHoldMid(vsProtoss = true, umsMode = false, middleChokeKnown = true, armyUnits = 300.0, supplyUsed = 189, advantageScore = 100.0, defendHome = false))
-    assert( ! AttackModeVote.shouldHoldMid(vsProtoss = true, umsMode = false, middleChokeKnown = true, armyUnits = 300.1, supplyUsed = 0, advantageScore = 100.0, defendHome = false))
-    assert( ! AttackModeVote.shouldHoldMid(vsProtoss = true, umsMode = false, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 190, advantageScore = 100.0, defendHome = false))
-    assert( ! AttackModeVote.shouldHoldMid(vsProtoss = true, umsMode = false, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 0, advantageScore = 190.0, defendHome = false))
-    assert( ! AttackModeVote.shouldHoldMid(vsProtoss = true, umsMode = false, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 0, advantageScore = 732.0, defendHome = false))
-    assert( ! AttackModeVote.shouldHoldMid(vsProtoss = true, umsMode = false, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 0, advantageScore = 100.0, defendHome = true))
-    assert( ! AttackModeVote.shouldHoldMid(vsProtoss = true, umsMode = false, middleChokeKnown = false, armyUnits = 0.0, supplyUsed = 0, advantageScore = 100.0, defendHome = false))
-    assert( ! AttackModeVote.shouldHoldMid(vsProtoss = true, umsMode = true, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 0, advantageScore = 100.0, defendHome = false))
-    assert( ! AttackModeVote.shouldHoldMid(vsProtoss = false, umsMode = false, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 0, advantageScore = 100.0, defendHome = false))
+    assert(AttackModeVote.shouldHoldMid(vsProtoss = true, vsZerg = false, umsMode = false, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 0, advantageScore = 100.0, defendHome = false, attacking = true))
+    assert(AttackModeVote.shouldHoldMid(vsProtoss = false, vsZerg = true, umsMode = false, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 0, advantageScore = 100.0, defendHome = false, attacking = true))
+    assert(AttackModeVote.shouldHoldMid(vsProtoss = true, vsZerg = false, umsMode = false, middleChokeKnown = true, armyUnits = 170.0, supplyUsed = 119, advantageScore = 100.0, defendHome = false, attacking = true))
+    assert( ! AttackModeVote.shouldHoldMid(vsProtoss = true, vsZerg = false, umsMode = false, middleChokeKnown = true, armyUnits = 170.1, supplyUsed = 0, advantageScore = 100.0, defendHome = false, attacking = true))
+    assert( ! AttackModeVote.shouldHoldMid(vsProtoss = true, vsZerg = false, umsMode = false, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 120, advantageScore = 100.0, defendHome = false, attacking = true))
+    assert( ! AttackModeVote.shouldHoldMid(vsProtoss = false, vsZerg = true, umsMode = false, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 120, advantageScore = 100.0, defendHome = false, attacking = true))
+    assert( ! AttackModeVote.shouldHoldMid(vsProtoss = true, vsZerg = false, umsMode = false, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 0, advantageScore = 190.0, defendHome = false, attacking = true))
+    assert( ! AttackModeVote.shouldHoldMid(vsProtoss = true, vsZerg = false, umsMode = false, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 0, advantageScore = 732.0, defendHome = false, attacking = true))
+    assert( ! AttackModeVote.shouldHoldMid(vsProtoss = true, vsZerg = false, umsMode = false, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 0, advantageScore = 100.0, defendHome = true, attacking = true))
+    assert( ! AttackModeVote.shouldHoldMid(vsProtoss = true, vsZerg = false, umsMode = false, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 0, advantageScore = 100.0, defendHome = false, attacking = false))
+    assert( ! AttackModeVote.shouldHoldMid(vsProtoss = true, vsZerg = false, umsMode = false, middleChokeKnown = false, armyUnits = 0.0, supplyUsed = 0, advantageScore = 100.0, defendHome = false, attacking = true))
+    assert( ! AttackModeVote.shouldHoldMid(vsProtoss = true, vsZerg = false, umsMode = true, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 0, advantageScore = 100.0, defendHome = false, attacking = true))
+    assert( ! AttackModeVote.shouldHoldMid(vsProtoss = false, vsZerg = false, umsMode = false, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 0, advantageScore = 100.0, defendHome = false, attacking = true))
   }
 
   test("an intruder past the line sends the pack home to defend") {

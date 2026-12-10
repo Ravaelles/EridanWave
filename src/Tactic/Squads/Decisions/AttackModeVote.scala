@@ -46,13 +46,13 @@ object AttackModeVote {
 
   case object ClearMap extends Call { val mode = AttackModes.ClearMap }
 
-  /** PvP staging ceiling (owner order): below this backbone the attack
+  /** Staging ceiling (owner order): below this backbone the attack
     * squad stages instead of marching out - a small line meets the
     * enemy on its own ground instead of trickling into theirs. */
-  val holdMidArmyUnits: Double = 300.0
+  val holdMidArmyUnits: Double = 170.0
 
-  /** PvP staging supply ceiling (owner order): maxed lines push. */
-  val holdMidSupply: Int = 190
+  /** Staging supply ceiling (owner order): maxed lines push. */
+  val holdMidSupply: Int = 120
 
   /** PvP staging advantage ceiling (owner order): a crushing pack
     * pushes instead of staging - at nearly twice the enemy's mobile
@@ -69,8 +69,8 @@ object AttackModeVote {
     enemyBaseDistPixels < ourBaseDistPixels
 
   /**
-   * PvP staging hold (pure flags for the suite): small Protoss-mirror
-   * armies with a known middle choke form up mid-map instead of
+   * Staging hold (owner order, PvP and PvZ): small armies that are
+   * attacking, with a known middle choke, form up mid-map instead of
    * marching out - contains, punishes, all-ins and answers keep their
    * priority above; pushes, crushes and clear-maps wait behind the
    * line. Never while an intruder beats the pack home (see
@@ -79,13 +79,15 @@ object AttackModeVote {
    */
   def shouldHoldMid(
     vsProtoss: Boolean,
+    vsZerg: Boolean,
     umsMode: Boolean,
     middleChokeKnown: Boolean,
     armyUnits: Double,
     supplyUsed: Int,
     advantageScore: Double,
-    defendHome: Boolean): Boolean =
-    vsProtoss && ! umsMode && middleChokeKnown &&
+    defendHome: Boolean,
+    attacking: Boolean): Boolean =
+    (vsProtoss || vsZerg) && ! umsMode && middleChokeKnown && attacking &&
       armyUnits <= holdMidArmyUnits && supplyUsed < holdMidSupply &&
       advantageScore < holdMidAdvantage && ! defendHome
 
