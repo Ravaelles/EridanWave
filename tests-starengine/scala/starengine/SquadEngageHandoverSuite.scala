@@ -196,12 +196,11 @@ class SquadEngageHandoverSuite extends AnyFunSuite with StarEngineSuite {
     (ours, foe, brain)
   }
 
-  test("the first trade dissolves the drill for every hull") {
-    // Owner order: a member that attacks or is attacked ends a Pending
-    // drill for the whole pack - the squad joins the bite instead of
-    // posing FormationPending while one hull trades alone. Vanguard in
-    // range, heart clean: the median handover stays quiet, the
-    // any-fight handover owns the frame.
+  test("a scattered pack facing the enemy fights from frame zero - no drill, no dress") {
+    // Owner order: no FormationPending, ever - a scattered pack facing
+    // the foe joins the fight instead of posing through contact.
+    // Vanguard in range, heart clean: the median handover stays quiet,
+    // the any-fight handover owns every frame from the first trade.
     MotionVerdict.reset()
     val (ours, foe, brain) = scatteredPack(seed = 7, foeX = 540.0, idBase = 1000)
     val pilots: Map[Body, Pilot] = ours.map(_ -> new JoinPilot(brain)).toMap ++
@@ -213,10 +212,10 @@ class SquadEngageHandoverSuite extends AnyFunSuite with StarEngineSuite {
     }
 
     println(s"DIAG handover squad0=${brain.squadHistory.headOption.map(_.toString)} fightFrames=${brain.fightFrames.take(3).mkString(",")}")
-    assert(brain.squadHistory.headOption.contains(SquadState.FormationPending), "the scattered pack must drill before contact - forming dresses pre-contact")
+    assert(brain.squadHistory.headOption.contains(SquadState.Fighting), "the scattered pack must fight, not drill, before contact")
     assert(brain.fightFrames.nonEmpty, "the vanguard never traded - no handover to pin")
     val firstFight = brain.fightFrames.head
-    assert(brain.squadHistory(firstFight) == SquadState.Fighting, "the first trade must dissolve the drill for the whole pack")
+    assert(brain.squadHistory(firstFight) == SquadState.Fighting, "the first trade must keep the whole pack fighting")
 
     // Past the bus release the whole squad marches or duels, never
     // dresses: contact hulls own fight families, far hulls Advance to
@@ -253,10 +252,11 @@ class SquadEngageHandoverSuite extends AnyFunSuite with StarEngineSuite {
     })
   }
 
-  test("a clean pack keeps drilling - forming is legal pre-contact") {
-    // Contrast: the same scatter with a foe that never trades holds
-    // Pending the whole window - the drill is the doctrine before
-    // contact, the handover above only fires on a real bite.
+  test("a clean pack facing the enemy holds Fighting, never Pending") {
+    // Contrast: the same scatter with a foe that never trades still
+    // never drills - the stance is the doctrine with or without
+    // contact, the handover above only fires on a real bite. Hulls
+    // advance or close instead of dressing.
     MotionVerdict.reset()
     val (ours, foe, brain) = scatteredPack(seed = 7, foeX = 540.0, idBase = 2000)
     val pilots: Map[Body, Pilot] = ours.map(_ -> new HoldPilot(brain)).toMap ++ Map(foe -> new Pilots.Hold)
@@ -269,7 +269,7 @@ class SquadEngageHandoverSuite extends AnyFunSuite with StarEngineSuite {
 
     println(s"DIAG clean squads=${brain.squadHistory.distinct.mkString(",")} frames=${world.frame}")
     assert(brain.fightFrames.isEmpty, "nothing traded - the handover must stay quiet")
-    assert(brain.squadHistory.forall(_ == SquadState.FormationPending), "a clean forming pack holds Pending - no fight, no handover")
+    assert(brain.squadHistory.forall(_ != SquadState.FormationPending), "no frame drills, traded or not")
     assert(brain.squadHistory.size >= 200, "history must cover the whole clean window")
   }
 }

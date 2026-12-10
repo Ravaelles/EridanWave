@@ -11,18 +11,16 @@ import scala.collection.mutable
 
 /**
  * Squad state (one source of truth for the pack): Chaotic (no line -
- * stragglers, post-retreat) becomes FormationPending once a seen enemy
- * stands inside formation reach, FormationPending becomes FormationReady
- * once the front-back depth closes to shoulder-to-shoulder, and any
- * contact (or its imminence) hands the squad to Fighting - the pack
- * joins the bite instead of posing through the grind. A lull re-reads
- * the line (back to FormationPending or FormationReady); retreat moves
- * to Withdrawing, whose end dissolves back to Chaotic. Pure transition
+ * stragglers, post-retreat) forms up on the march and fights on contact
+ * instead of posing - there is no drilling state. FormationPending
+ * stays in the table as a dead letter so the kernel stays total, but
+ * the tick below never elects it and the dispatch never runs its
+ * behaviors: the line joins the bite instead of grinding through it,
+ * and a lull re-marches instead of re-posing. Retreat moves to
+ * Withdrawing, whose end dissolves back to Chaotic. Pure transition
  * table below, pinned in SquadStateSuite; the thin per-squad memory
  * beside it ticks once per frame. March and technique read the state
- * instead of re-deriving forming from their own gates, and the dispatch
- * runs only the behaviors each state allows - so the line drills as
- * one and never fights before contact.
+ * instead of re-deriving forming from their own gates.
  */
 object SquadState extends PerGame {
 
@@ -127,32 +125,15 @@ object SquadState extends PerGame {
   /** Rear rank band, in tiles: hulls this close to the rearmost hold the anchor. */
   val rearBandTiles: Double = 1.5
 
-  /** Forced drill, in frames (owner order): once the line starts forming
-    * it drills at least this long before it may stand formed - the pack
-    * meets the enemy shoulder-to-shoulder, never on the first stepped
-    * frame. Contact freezes, retreat dissolves; the force binds the
-    * FormationPending-to-FormationReady handover only. */
+  /** Forced drill window, in frames (owner order): kept for the
+    * handover math below, which no longer binds anything since the
+    * drill handover itself is retired. */
   val formForceFrames: Int = 60
-
-  /** Opening drill, in frames (owner order, 4+3Zeal): three seconds
-   * of the game opening the pack forms instead of fighting - no duels
-   * out of the gate, the line owns every frame until it stands
-   * shoulder-to-shoulder. Absolute game frames, not form-relative:
-   * late reinforcements join a formed line instead of re-drilling it.
-   * UMS duels only; ladder keeps its scouting opening. */
-  val forcedFormOpeningFrames: Int = 72
 
   /** Pressure bonus, in tiles (owner order, 4+3Zeal): a foe that can
    * already hit anyone in the pack ends the drill - the line fights
    * instead of posing through the first volley. */
   val pressureBonusTiles: Double = 1.0
-
-  /** Forced forming (pure flags for the suite): inside the opening
-   * window the squad drills whatever the field says - sightings do
-   * not rush a line that has not formed yet. Pressure releases it
-   * early: a foe in hitting range owns the frame, never the drill. */
-  def forcedForming(umsMode: Boolean, frame: Int, pressured: Boolean): Boolean =
-    umsMode && frame < forcedFormOpeningFrames && ! pressured
 
   /** Safe drill, in frames (owner order): while no enemy can attack us
     * inside the safety margin the drill holds longer - there is no
@@ -243,15 +224,14 @@ object SquadState extends PerGame {
     if (retreating) return Withdrawing
 
     // Any-fight handover (owner order): a member that attacks or is
-    // attacked ends the drill for the whole pack - the squad joins the
-    // bite instead of posing FormationPending while one hull trades
-    // alone. The handover also holds: a fighting squad never re-pends
-    // on scatter - re-forming is the lull's job (below), and a pack
-    // that trades while spread would otherwise flap Pending/Fighting
-    // every frame and dress through its own grind. The median handover
-    // below stays for the heart's own call.
-    if (current == FormationPending && anyFighting) return Fighting
-    if (current == Fighting && anyFighting) return Fighting
+    // attacked ends the pose for the whole pack - the squad joins the
+    // bite instead of posing while one hull trades alone. The handover
+    // also holds: a fighting squad never re-pends on scatter - re-forming
+    // is the lull's job (below), and a pack that trades while spread
+    // would otherwise flap Pending/Fighting every frame and dress
+    // through its own grind. The median handover below stays for the
+    // heart's own call. Retreating still wins above.
+    if (anyFighting) return Fighting
 
     // The heart's contact is the handover: the pack joins the bite
     // instead of posing through the grind. Imminence counts the same -
@@ -262,12 +242,15 @@ object SquadState extends PerGame {
 
     current match {
       case Withdrawing => Chaotic
-      case Fighting => ?(spreadTiles > spreadEnterTiles, FormationPending, FormationReady)
-      case FormationReady  => ?(spreadTiles > spreadEnterTiles, FormationPending, FormationReady)
-      case FormationPending => ?(spreadTiles <= spreadExitTiles, FormationReady, FormationPending)
+      // Drill retired (owner order): a scattered pack never re-pends -
+      // it keeps fighting (kite and duel stay live through the lull)
+      // instead of posing through the next contact.
+      case Fighting => Fighting
+      case FormationReady  => ?(spreadTiles > spreadEnterTiles, Fighting, FormationReady)
+      case FormationPending => ?(spreadTiles <= spreadExitTiles, FormationReady, Fighting)
       case Chaotic =>
         if (medianGapTiles > foeNearTiles) Chaotic
-        else if (spreadTiles > spreadExitTiles) FormationPending
+        else if (spreadTiles > spreadExitTiles) Fighting
         else FormationReady
     }
   }
@@ -437,8 +420,7 @@ object SquadState extends PerGame {
     // do not rush a pack that has not formed yet, but pressure does.
     // UMS duels only.
     val grown =
-      if (forcedForming(With.umsMode, frame, pressured)) FormationPending
-      else if (pressured && ! retreating) Fighting
+      if (pressured && ! retreating) Fighting
       else next(state(squad), drillGap, spread, contactMedian, retreating, anyFighting)
     val prev = memory.get(squad).map(_.state).getOrElse(Chaotic)
     val formStart = memory.get(squad).map(_.formStart).getOrElse(frame)

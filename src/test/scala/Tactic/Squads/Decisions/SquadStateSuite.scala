@@ -12,9 +12,12 @@ class SquadStateSuite extends AnyFunSuite {
     assert(next(FormationReady, medianGapTiles = 30.0, spreadTiles = 1.0, medianContact = false, retreating = false) == Chaotic)
   }
 
-  test("a scattered pack facing the enemy forms") {
-    assert(next(Chaotic, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = false) == FormationPending)
-    assert(next(Chaotic, medianGapTiles = 12.0, spreadTiles = 9.0, medianContact = false, retreating = false) == FormationPending)
+  test("a scattered pack facing the enemy fights, never drills") {
+    // Owner order: no FormationPending, ever - a spread line facing
+    // the enemy joins the bite (kite and duel stay live through the
+    // lull) instead of posing through the next contact.
+    assert(next(Chaotic, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = false) == Fighting)
+    assert(next(Chaotic, medianGapTiles = 12.0, spreadTiles = 9.0, medianContact = false, retreating = false) == Fighting)
   }
 
   test("an already tight pack facing the enemy stands formed") {
@@ -22,13 +25,13 @@ class SquadStateSuite extends AnyFunSuite {
     assert(next(FormationPending, medianGapTiles = 8.0, spreadTiles = 1.5, medianContact = false, retreating = false) == FormationReady)
   }
 
-  test("the line holds formed through small breathing, reforms past three") {
+  test("the line holds formed through small breathing, spreads fight") {
     assert(next(FormationReady, medianGapTiles = 8.0, spreadTiles = 2.5, medianContact = false, retreating = false) == FormationReady)
-    assert(next(FormationReady, medianGapTiles = 8.0, spreadTiles = 3.01, medianContact = false, retreating = false) == FormationPending)
+    assert(next(FormationReady, medianGapTiles = 8.0, spreadTiles = 3.01, medianContact = false, retreating = false) == Fighting)
   }
 
   test("sight flicker at the edge never flaps the line") {
-    assert(next(FormationPending, medianGapTiles = 13.4, spreadTiles = 9.0, medianContact = false, retreating = false) == FormationPending)
+    assert(next(FormationPending, medianGapTiles = 13.4, spreadTiles = 9.0, medianContact = false, retreating = false) == Fighting)
     assert(next(FormationPending, medianGapTiles = 13.51, spreadTiles = 9.0, medianContact = false, retreating = false) == Chaotic)
   }
 
@@ -39,10 +42,10 @@ class SquadStateSuite extends AnyFunSuite {
     assert(next(FormationReady, medianGapTiles = 2.0, spreadTiles = 1.0, medianContact = false, retreating = false) == Fighting)
   }
 
-  test("any fighting member ends the drill: Pending yields to Fighting") {
+  test("any fighting member commits the pack, drill or not") {
     assert(next(FormationPending, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = false, anyFighting = true) == Fighting)
-    assert(next(FormationPending, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = false, anyFighting = false) == FormationPending)
-    assert(next(FormationReady, medianGapTiles = 8.0, spreadTiles = 1.0, medianContact = false, retreating = false, anyFighting = true) == FormationReady)
+    assert(next(FormationPending, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = false, anyFighting = false) == Fighting)
+    assert(next(FormationReady, medianGapTiles = 8.0, spreadTiles = 1.0, medianContact = false, retreating = false, anyFighting = true) == Fighting)
   }
 
   test("a fighting squad never re-pends on scatter: the lull re-forms, the grind does not") {
@@ -56,9 +59,11 @@ class SquadStateSuite extends AnyFunSuite {
     assert(next(Fighting, medianGapTiles = 8.0, spreadTiles = 1.0, medianContact = false, retreating = false, anyFighting = true) == Fighting)
   }
 
-  test("the lull re-forms: Fighting without contact reads the line again") {
-    assert(next(Fighting, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = false) == FormationPending)
-    assert(next(Fighting, medianGapTiles = 8.0, spreadTiles = 1.0, medianContact = false, retreating = false) == FormationReady)
+  test("the lull keeps fighting instead of re-drilling") {
+    // Owner order: no FormationPending, ever - a scattered lull keeps
+    // kite and duel live instead of posing through the next contact.
+    assert(next(Fighting, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = false) == Fighting)
+    assert(next(Fighting, medianGapTiles = 8.0, spreadTiles = 1.0, medianContact = false, retreating = false) == Fighting)
     assert(next(Fighting, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = true) == Withdrawing)
   }
 
@@ -161,20 +166,5 @@ class SquadStateSuite extends AnyFunSuite {
     assert(heartSpread(Seq((9.5 -> true), (4.2 -> true))) == 5.3)
     assert(heartSpread(Seq.empty[(Double, Boolean)]) == 0.0)
     assert(heartSpread(Seq(9.5 -> false)) == 0.0)
-  }
-
-  test("the opening drill holds the line through the first three seconds (4+3Zeal)") {
-    // Owner order: no duels out of the gate - the forming line owns
-    // every frame until it stands shoulder-to-shoulder, so nobody
-    // trickles out ahead of the pack. UMS duels only; ladder keeps
-    // its scouting opening. Pressure releases it early: a foe that
-    // can already hit us ends the drill, the line fights instead of
-    // posing through the first volley.
-    assert(SquadState.forcedFormOpeningFrames == 72)
-    assert(SquadState.forcedForming(umsMode = true, frame = 0, pressured = false))
-    assert(SquadState.forcedForming(umsMode = true, frame = 71, pressured = false))
-    assert( ! SquadState.forcedForming(umsMode = true, frame = 72, pressured = false))
-    assert( ! SquadState.forcedForming(umsMode = false, frame = 0, pressured = false))
-    assert( ! SquadState.forcedForming(umsMode = true, frame = 0, pressured = true))
   }
 }
