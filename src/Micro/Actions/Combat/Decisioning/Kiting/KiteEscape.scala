@@ -37,6 +37,16 @@ object KiteEscape {
     distFriendTiles > leashTiles && distFriendFoePx > distUnitFoePx && alignedAway
   def alignedAway(unitPx: Mathematics.Points.Pixel, friendPx: Mathematics.Points.Pixel, foePx: Mathematics.Points.Pixel): Boolean =
     (friendPx.x - unitPx.x) * (unitPx.x - foePx.x) + (friendPx.y - unitPx.y) * (unitPx.y - foePx.y) > 0
+
+  /** Duo cohesion pull (owner order, 2Drag_v_3Zeal): with one live mate
+    * left the duo drifts apart into solo duels - the pick splits,
+    * shared volleys stop, and the grind is lost one hull at a time.
+    * Past the pack band the escape drifts back toward the mate instead
+    * of across the map. The pull itself never steps closer to the
+    * chaser - that gate lives beside the caller, next to the leash.
+    */
+  def shouldCohere(mateCount: Int, mateDistTiles: Double, leashTiles: Double): Boolean =
+    mateCount == 1 && mateDistTiles > leashTiles
   def escapeYield(stepPixels: Double, escapeTiles: Double): Double =
     Math.max(stepPixels, escapeTiles * 32.0)
   def shouldRefreshHeading(profile: KiteProfile, lastFrame: Int, frame: Int): Boolean =

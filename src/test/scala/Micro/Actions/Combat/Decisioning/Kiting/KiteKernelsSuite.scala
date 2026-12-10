@@ -156,6 +156,15 @@ class KiteKernelsSuite extends AnyFunSuite {
     assert( ! KiteEscape.abortsNearerStep(distDestPx = 110.0, distNowPx = 100.0))
   }
 
+  test("a lone duo mate past the pack band pulls the escape home (2Drag_v_3Zeal)") {
+    assert(KiteEscape.shouldCohere(mateCount = 1, mateDistTiles = 7.0, leashTiles = 6.0))
+    assert(KiteEscape.shouldCohere(mateCount = 1, mateDistTiles = 21.0, leashTiles = 6.0))
+    assert( ! KiteEscape.shouldCohere(mateCount = 1, mateDistTiles = 6.0, leashTiles = 6.0))
+    assert( ! KiteEscape.shouldCohere(mateCount = 1, mateDistTiles = 5.0, leashTiles = 6.0))
+    assert( ! KiteEscape.shouldCohere(mateCount = 0, mateDistTiles = 21.0, leashTiles = 6.0))
+    assert( ! KiteEscape.shouldCohere(mateCount = 2, mateDistTiles = 21.0, leashTiles = 6.0))
+  }
+
   test("a kite step landing inside 3.5 tiles of the foe never runs (2Drag_v_3Zeal)") {
     // A step that arrives into contact re-picks every frame and never
     // reaches top speed - short steps that close the gap donate the

@@ -404,6 +404,25 @@ object Place extends PerGame {
     val dragoon = KiteProfiles.asDragoon(profile)
     if (dragoon.isNearDead(unit.shieldPoints, unit.unitClass.maxShields)) return away
 
+    val mates = unit.matchups.allies.view.filter(a =>
+      a.alive && a.id != unit.id && a.unitClass.isWarrior).toVector
+    // Duo cohesion (owner order, 2Drag_v_3Zeal): exactly one live mate
+    // left and past the band means the duo is splitting into solo
+    // duels - the flee point drifts back toward it instead of across
+    // the map. Never closer to the chaser than the flee point stands:
+    // a pull into the press donates both hulls. Falls through to the
+    // leash below when the mate is close or the pull walks into guns.
+    if (mates.size == 1) {
+      val mate = mates.head
+      if (KiteEscape.shouldCohere(mates.size, unit.pixelDistanceEdge(mate) * Maff.inv32, dragoon.packBandTiles)) {
+        val over = mate.pixel.pixelDistance(away) - dragoon.packBandTiles * 32.0
+        if (over > 0) {
+          val pulled = away.project(mate.pixel, over).walkablePixel
+          if (foe.pixelDistanceEdge(pulled) >= foe.pixelDistanceEdge(away)) return pulled
+        } else return away
+      }
+    }
+
     Maff.minBy(unit.matchups.allies.view.filter(a =>
       a.alive && a.id != unit.id && a.unitClass.isWarrior))(unit.pixelDistanceEdge(_))
       .filter(f => KiteEscape.shouldLeash(
