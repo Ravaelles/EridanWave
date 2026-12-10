@@ -111,6 +111,12 @@ object BeReaver extends Action {
   private def backToPack(context: GroundContext): Boolean = {
     if (With.geography.ourBases.isEmpty) return false
 
+    // Owner orders: a fresh hull holds and shoots, and in PvP/PvZ no
+    // hull withdraws while no enemy ground weapon stands inside eleven
+    // tiles - the flap log showed BackToPack trading frames with the
+    // pack rally against nothing. Statics keep their own game below.
+    if (neverWithdraws(context.unit)) return false
+
     val centroid = context.unit.squad.map(_.centroidGround).getOrElse(return false)
     val mainPx = With.geography.ourMain.heart.center
     val reaverMainTiles = context.unit.pixelDistanceTravelling(mainPx) * Maff.inv32
@@ -139,6 +145,10 @@ object BeReaver extends Action {
 
   /** No ride anywhere: walk to the army, never hold for a pickup that is not coming. */
   private def walkToArmy(unit: FriendlyUnitInfo): Boolean = {
+    // Same veto as the pack anchor above: fresh hulls hold and shoot,
+    // and in PvP/PvZ no withdrawal while harmless.
+    if (neverWithdraws(unit)) return false
+
     unit.agent.act("PairWalkArmy")
     unit.agent.forceTo(ReaverShuttlePair.armyGoal)
     Commander.move(unit)
@@ -194,6 +204,10 @@ object BeReaver extends Action {
 
   /** Inside the reach of a static we outrange (an escort melee dragged us in): step back out to our max reach, keep shooting for free. */
   private def backOffOutrangedStatic(context: GroundContext): Boolean = {
+    // Fresh hulls hold and shoot (owner order): the back-off is a
+    // withdrawal like the pack anchor, not survival.
+    if (neverWithdraws(context.unit)) return false
+
     val backOff = context.foe.filter(t => t.unitClass.isStaticDefense && ReaverShuttleStaticAttack.advantageBackoff(
       context.unit.pixelRangeAgainst(t) * Maff.inv32,
       t.pixelRangeAgainst(context.unit) * Maff.inv32,
@@ -312,6 +326,9 @@ object BeReaver extends Action {
 
   /** Already inside the reach of a static that outranges us: back off to our own max reach instead of trading. */
   private def backOffOutrangedInRange(context: GroundContext): Boolean = {
+    // Same veto as the outranged step-back above: fresh hulls hold.
+    if (neverWithdraws(context.unit)) return false
+
     val backOff = context.foe.filter(t =>
       t.unitClass.isStaticDefense && outranges(t, context.unit) && context.unit.inRangeToAttack(t))
     backOff.foreach(t => {
@@ -422,9 +439,37 @@ object BeReaver extends Action {
       e.alive && e.likelyStillThere && e.unitClass.isStaticDefense &&
         e.pixelDistanceEdge(foe) <= e.pixelRangeMax + unit.unitClass.dimensionMax)
 
+  /**
+   * Withdrawal veto (owner orders, thin game read over pure kernels):
+   * a fresh hull holds and shoots, and in PvP/PvZ no hull withdraws
+   * while no enemy ground weapon stands inside eleven tiles. Boards,
+   * rides and the static keep-off keep their own game; this owns only
+   * the withdrawals (pack anchor, army rejoin, static back-offs).
+   */
+  private def neverWithdraws(unit: FriendlyUnitInfo): Boolean =
+    ReaverAnchor.freshHullHolds(unit.shieldWound) || harmlessNeighborhood(unit)
+
   /** Never walk onto guns that outrange us: the Reaver or the squad assignment handles those. */
   private def outranges(threat: UnitInfo, unit: FriendlyUnitInfo): Boolean =
     threat.pixelRangeAgainst(unit) > unit.pixelRangeAgainst(threat)
+
+  /**
+   * Harmless-neighborhood seam (owner order, thin game read over the
+   * pure ReaverAnchor kernel): in PvP/PvZ no enemy ground weapon
+   * inside eleven tiles means no withdrawal - Potshot spends, the
+   * hull holds, the rally owns the feet.
+   */
+  private def harmlessNeighborhood(unit: FriendlyUnitInfo): Boolean = {
+    val enemyIsProtoss = With.enemies.exists(_.isProtoss)
+    val enemyIsZerg    = With.enemies.exists(_.isZerg)
+    if ( ! enemyIsProtoss && ! enemyIsZerg) return false
+
+    val nearestTiles = Maff.minBy(unit.matchups.enemies.view.filter(e =>
+      e.alive && e.canAttackGround))(e => unit.tileDistanceCenter(e.pixel))
+      .map(e => unit.tileDistanceCenter(e.pixel))
+      .getOrElse(Double.PositiveInfinity)
+    ReaverAnchor.harmlessNeighborhood(enemyIsProtoss, enemyIsZerg, nearestTiles)
+  }
 
   /** No scarab to spend while pressured: the hull is a target, not a threat. */
   private def shotlessPressured(unit: FriendlyUnitInfo): Boolean =

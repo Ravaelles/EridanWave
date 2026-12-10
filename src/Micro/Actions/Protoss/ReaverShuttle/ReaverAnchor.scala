@@ -26,4 +26,30 @@ object ReaverAnchor {
 
   def shouldBackToPack(reaverMainTiles: Double, armyMainTiles: Double, wound01: Double): Boolean =
     beyondAnchor(reaverMainTiles, armyMainTiles, Maff.clamp01(wound01))
+
+  /**
+   * Harmless radius, in tiles (owner order): with no enemy ground
+   * weapon inside eleven tiles a Reaver holds and shoots instead of
+   * withdrawing - there is nothing to retreat from. PvP/PvZ only:
+   * Terran siege outranges the radius, so the tank legs keep their
+   * withdrawals there.
+   */
+  val harmlessTiles: Double = 11.0
+
+  /** True while no enemy ground weapon stands inside the harmless radius (pure tiles for the suite). */
+  def harmlessNeighborhood(enemyIsProtoss: Boolean, enemyIsZerg: Boolean, nearestGroundThreatTiles: Double): Boolean =
+    (enemyIsProtoss || enemyIsZerg) && nearestGroundThreatTiles > harmlessTiles
+
+  /**
+   * Fresh-hull floor, in shields (owner order): a Reaver missing this
+   * many shields or fewer never withdraws - fresh hulls hold and shoot,
+   * only holed ones walk home, back off or rejoin the army. Pair rides,
+   * boards and the static keep-off keep their own game; this owns only
+   * the withdrawals.
+   */
+  val freshShieldWound: Int = 38
+
+  /** True while the hull is fresh enough to hold instead of withdrawing (pure shields for the suite). */
+  def freshHullHolds(shieldWound: Int): Boolean =
+    shieldWound <= freshShieldWound
 }
