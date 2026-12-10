@@ -98,6 +98,21 @@ object FocusFire {
   }
 
   /**
+   * Join-mates pick (pure ids for the suite, owner order): out of the
+   * head's reach the hull shoots whoever its packmates already shoot -
+   * the most wounded of those - instead of wound-ranking the whole
+   * field alone. Two bleeding victims split the finish when every hull
+   * ranks alone (2Drag_v_3Zeal); joining keeps one sequence. Nobody
+   * joined yet means no pick here; the caller falls back to the most
+   * wounded in range, then to any enemy.
+   */
+  def joinMates(hittableWounds: Map[Int, Int], mateTargets: Set[Int]): Option[Int] = {
+    val joined = mateTargets.filter(hittableWounds.contains)
+    if (joined.isEmpty) None
+    else MostWoundedBonusEight.pick(joined.toVector, joined, hittableWounds.getOrElse(_, 0))
+  }
+
+  /**
    * Overkill cut (pure numbers for the suite): damage already committed
    * to the victim covers its remaining health, so it dies without us -
    * piling on wastes the volley. The exclusion is live every frame, so

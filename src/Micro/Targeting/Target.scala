@@ -337,23 +337,42 @@ object Target extends BehaviorContract {
       attacker.inRangeToAttack(target)) && legalByFilters(attacker, target, allFilters))
     sharedTaken.orElse(
       // Designated but out of reach (owner order, 2Drag_v_3Zeal): never
-      // walk it down into the guns - shoot the most wounded victim in
-      // range instead, period. The feet keep whatever the duel owns.
+      // walk it down into the guns - join whoever the pack already
+      // shoots first, the most wounded in range only with nobody joined,
+      // any enemy only past that. The feet keep whatever the duel owns.
       if (shared.exists(target => attacker.canAttack(target) && legalByFilters(attacker, target, allFilters)))
-        mostWoundedInRange(attacker, allFilters)
+        mateJoinedInRange(attacker, allFilters).orElse(mostWoundedInRange(attacker, allFilters))
       else None)
   }
 
+  /** Join-mates fallback (owner order, 2Drag_v_3Zeal): whoever the pack
+    * already shoots, most wounded of those - one sequence instead of
+    * every hull wound-ranking alone. */
+  private def mateJoinedInRange(attacker: FriendlyUnitInfo, allFilters: IndexedSeq[TargetFilter]): Option[UnitInfo] = {
+    val hittable = hittableWounds(attacker, allFilters)
+    val mateIds = attacker.squad.toSeq.flatMap(_.attackers).filter(_.id != attacker.id)
+      .flatMap(_.friendly.flatMap(_.agent.toAttack.map(_.id))).toSet
+    val joined = FocusFire.joinMates(hittable.map(h => (h._1, h._2)).toMap, mateIds)
+    // Join log (owner order): the fallback names its victim, so the next
+    // batch reads joins off the log instead of re-deriving them - a silent
+    // convergence is invisible fire-concentration.
+    joined.foreach(id => Probe.note("FocusJoin", attacker.id, s"joined #$id"))
+    joined.flatMap(id => hittable.find(_._1 == id).map(_._3))
+  }
   /** Most wounded hittable victim (owner order, 2Drag_v_3Zeal): raw
     * missing HP in range now - the out-of-range designated pick never
     * walks the hull down, this pick does the shooting instead. */
   private def mostWoundedInRange(attacker: FriendlyUnitInfo, allFilters: IndexedSeq[TargetFilter]): Option[UnitInfo] = {
-    val hittable = attacker.matchups.targets.view
-      .filter(t => t.alive && attacker.canAttack(t) && attacker.inRangeToAttack(t) && legalByFilters(attacker, t, allFilters))
-      .map(t => (t.id, t.unitClass.maxHitPoints + t.unitClass.maxShields - t.totalHealth, t)).toVector
+    val hittable = hittableWounds(attacker, allFilters)
     MostWounded.pick(hittable.map(_._1), hittable.map(_._1).toSet, id => hittable.find(_._1 == id).map(_._2).getOrElse(0))
       .flatMap(id => hittable.find(_._1 == id).map(_._3))
   }
+
+  /** Hittable victims with their wounds, one home for both fallbacks above. */
+  private def hittableWounds(attacker: FriendlyUnitInfo, allFilters: IndexedSeq[TargetFilter]): Vector[(Int, Int, UnitInfo)] =
+    attacker.matchups.targets.view
+      .filter(t => t.alive && attacker.canAttack(t) && attacker.inRangeToAttack(t) && legalByFilters(attacker, t, allFilters))
+      .map(t => (t.id, t.unitClass.maxHitPoints + t.unitClass.maxShields - t.totalHealth, t)).toVector
 
   // Melee shared chew: the pack's weakest reachable target outranks each
   // blade's own pick, so damage concentrates instead of spreading over

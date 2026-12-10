@@ -117,4 +117,21 @@ class FocusFireSuite extends AnyFunSuite {
     assert(FocusFire.designate(Vector(7), Set(98, 111), wounds, _ == 98) == Some(111))
     assert(FocusFire.designate(Vector(7), Set(98), wounds, _ == 98) == Some(98))
   }
+
+  test("out of the head's reach the hull joins its mates, not the wound rank") {
+    // Owner order (2Drag_v_3Zeal): two bleeding victims split the finish
+    // when every hull ranks alone - the fallback shoots whoever the pack
+    // already shoots, most wounded of those. Nobody joined yet means no
+    // pick here; the most-wounded fallback below owns that frame.
+    val wounds = Map(108 -> 102, 126 -> 115)
+    // Mates on 108: join 108 however much 126 bleeds.
+    assert(FocusFire.joinMates(wounds, mateTargets = Set(108)) == Some(108))
+    // Mates on both: most wounded of the joined wins.
+    assert(FocusFire.joinMates(wounds, mateTargets = Set(108, 126)) == Some(126))
+    // Mates on nobody hittable: no pick, fall back to the wound rank.
+    assert(FocusFire.joinMates(wounds, mateTargets = Set.empty).isEmpty)
+    assert(FocusFire.joinMates(wounds, mateTargets = Set(999)).isEmpty)
+    // Ties break toward the lower id, like every wound rank.
+    assert(FocusFire.joinMates(Map(108 -> 100, 126 -> 100), mateTargets = Set(108, 126)) == Some(108))
+  }
 }
