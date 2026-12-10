@@ -172,6 +172,7 @@ object FightOrFlee extends Action {
   private def staticCovered(u: FriendlyUnitInfo): Boolean =
     u.unitClass.isWarrior && ! u.flying && u.matchups.enemies.exists(e =>
       e.alive && e.likelyStillThere && e.unitClass.isStaticDefense && e.canAttack(u) &&
+      ! Micro.Targeting.StaticPower.unpowered(e.isEnemy, e.unitClass.isBuilding, e.unitClass.isProtoss, e.powered) &&
       u.pixelDistanceEdge(e) <= e.pixelRangeAgainst(u) + FightRules.staticCoverMarginTiles * 32.0)
 
   /** Nearest live Sunken that can hit us, in tiles - the trap the blade walks home from. */

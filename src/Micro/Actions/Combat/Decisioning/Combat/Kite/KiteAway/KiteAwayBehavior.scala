@@ -190,7 +190,9 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
   private def staticStandoff(unit: FriendlyUnitInfo, combat: Combat, profile: KiteProfile): Boolean = {
     if ( ! standsOff(unit, profile)) return false
 
-    val threat = Maff.minBy(unit.matchups.threats.filter(_.unitClass.isStaticDefense))(_.pixelDistanceEdge(unit))
+    val threat = Maff.minBy(unit.matchups.threats.filter(t =>
+      t.unitClass.isStaticDefense &&
+      ! Micro.Targeting.StaticPower.unpowered(t.isEnemy, t.unitClass.isBuilding, t.unitClass.isProtoss, t.powered)))(_.pixelDistanceEdge(unit))
     stepOut(unit, combat, threat.get, standoffGap(unit, threat.get, profile))
 
     true
@@ -203,7 +205,9 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
   private def standsOff(unit: FriendlyUnitInfo, profile: KiteProfile): Boolean = {
     if ( ! standoffHot(unit)) return false
 
-    val threat = Maff.minBy(unit.matchups.threats.filter(_.unitClass.isStaticDefense))(_.pixelDistanceEdge(unit))
+    val threat = Maff.minBy(unit.matchups.threats.filter(t =>
+      t.unitClass.isStaticDefense &&
+      ! Micro.Targeting.StaticPower.unpowered(t.isEnemy, t.unitClass.isBuilding, t.unitClass.isProtoss, t.powered)))(_.pixelDistanceEdge(unit))
     if (threat.isEmpty) return false
 
     standoffGap(unit, threat.get, profile) > 0

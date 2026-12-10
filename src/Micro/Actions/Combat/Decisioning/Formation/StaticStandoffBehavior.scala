@@ -77,8 +77,12 @@ object StaticStandoffBehavior extends Micro.Actions.BehaviorContract {
     if (combat.shouldRetreat) return false
     if ( ! unit.squad.exists(_.holdsLine)) return false
 
+    // Unpowered enemy Protoss buildings never count: without power a
+    // cannon cannot shoot, so the line neither stands off nor nudges
+    // around masonry that cannot fire.
     val static = Maff.minBy(unit.matchups.enemies.view.filter(e =>
-      e.alive && e.likelyStillThere && e.unitClass.isStaticDefense && e.canAttack(unit)))(
+      e.alive && e.likelyStillThere && e.unitClass.isStaticDefense && e.canAttack(unit) &&
+      ! Micro.Targeting.StaticPower.unpowered(e.isEnemy, e.unitClass.isBuilding, e.unitClass.isProtoss, e.powered)))(
       unit.pixelDistanceEdge(_))
     if (static.isEmpty) return false
 

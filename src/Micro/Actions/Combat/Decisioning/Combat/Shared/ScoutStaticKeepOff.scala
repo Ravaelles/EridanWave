@@ -67,7 +67,8 @@ object ScoutStaticKeepOff extends Micro.Actions.BehaviorContract {
     if (target.isEmpty) return false
 
     val static = Maff.minBy(unit.matchups.enemies.view.filter(e =>
-      e.alive && e.unitClass.isStaticDefense && e.canAttack(unit)))(
+      e.alive && e.unitClass.isStaticDefense && e.canAttack(unit) &&
+      ! Micro.Targeting.StaticPower.unpowered(e.isEnemy, e.unitClass.isBuilding, e.unitClass.isProtoss, e.powered)))(
       unit.pixelDistanceEdge(_))
     if (static.isEmpty) return false
 

@@ -74,7 +74,8 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
     // Same penalized score on all three arms, or the trio drifts apart.
     // NaturalChoke keeps the raw score - it owns its own weak thresholds.
     val expeditionScore = Tactic.Squads.Decisions.RetreatExtraPenalties.expeditionScore(unitsScore)
-    val nearestArmedTiles = Maff.minBy(With.units.enemy.view.filter(e => e.alive && e.likelyStillThere && e.unitClass.canAttack(unit)))(_.pixelDistanceCenter(unit.pixel))
+    val nearestArmedTiles = Maff.minBy(With.units.enemy.view.filter(e => e.alive && e.likelyStillThere && e.unitClass.canAttack(unit) &&
+      ! Micro.Targeting.StaticPower.unpowered(e.isEnemy, e.unitClass.isBuilding, e.unitClass.isProtoss, e.powered)))(_.pixelDistanceCenter(unit.pixel))
       .map(e => unit.pixelDistanceCenter(e.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     val proxyRush = With.enemies.exists(_.isTerran) && With.fingerprints.proxyRax()
     val hardCounterKnown = MacroFacts.enemyHardCounterKnown

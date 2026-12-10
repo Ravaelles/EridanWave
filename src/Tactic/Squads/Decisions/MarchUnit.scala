@@ -73,7 +73,8 @@ object MarchUnit {
         .map(a => unit.pixelDistanceCenter(a.pixel) * Maff.inv32),
       distHomeTiles       = facts.home.map(h => unit.pixel.groundPixels(h) * Maff.inv32),
       nearestArmedTiles   = Maff.minBy(With.units.enemy.view.filter(e =>
-        e.alive && e.likelyStillThere && e.unitClass.canAttack(unit)))(_.pixelDistanceCenter(unit.pixel))
+        e.alive && e.likelyStillThere && e.unitClass.canAttack(unit) &&
+        ! Micro.Targeting.StaticPower.unpowered(e.isEnemy, e.unitClass.isBuilding, e.unitClass.isProtoss, e.powered)))(_.pixelDistanceCenter(unit.pixel))
         .map(e => e.pixelDistanceCenter(unit.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity),
       nearestStaticTiles  = Maff.minBy(unit.matchups.enemies.view.filter(e =>
         e.likelyStillThere
