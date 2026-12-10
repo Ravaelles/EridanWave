@@ -45,6 +45,11 @@ object MarchTerminus {
     // fighting. Ladder keeps the old OR; army-level votes still route.
     val duelFallbackSolo = With.umsMode &&
       Micro.Actions.Protoss.Zealot.DuelDecision.perHullFallbackReasons.contains(unit.agent.fightReason)
+    // Lonely-20 anchor: the pack centroid, own pixel when squadless.
+    // Selection and measurement read the same point, so every hull
+    // votes one number - an outlier's brush with a warrior the pack
+    // never met must not route the army through the shared bus.
+    val lonelyCentroid = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
     RetreatVerdict.update(
       unit.id,
       (RetreatVerdict.shouldHold(
@@ -67,8 +72,8 @@ object MarchTerminus {
         // disagree about whose ghost it is.
         Maff.minBy(With.units.enemy.view.filter(e =>
           e.alive && e.visible && e.unitClass.isWarrior && ! e.unitClass.isFlyer))(
-          _.pixelDistanceCenter(unit.squad.map(_.centroidGround).getOrElse(unit.pixel)))
-          .map(e => unit.pixelDistanceCenter(e.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity),
+          _.pixelDistanceCenter(lonelyCentroid))
+          .map(e => lonelyCentroid.pixelDistance(e.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity),
         pressSlowlot) ||
         // PvZ handful retreats to the natural choke: below ten hulls and
         // two hundred skim the line falls back and receives the wave

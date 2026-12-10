@@ -38,6 +38,11 @@ object RetreatVote {
       // fighting. Ladder keeps the old OR; army-level votes still route.
       val duelFallbackSolo = With.umsMode &&
         Micro.Actions.Protoss.Zealot.DuelDecision.perHullFallbackReasons.contains(unit.agent.fightReason)
+      // Lonely-20 anchor: the pack centroid, own pixel when squadless.
+      // Selection and measurement read the same point, so every hull
+      // votes one number - an outlier's brush with a warrior the pack
+      // never met must not route the army through the shared bus.
+      val lonelyCentroid = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
       RetreatVerdict.update(
         unit.id,
         (RetreatVerdict.shouldHold(
@@ -60,8 +65,8 @@ object RetreatVote {
           // disagree about whose ghost it is.
           Maff.minBy(With.units.enemy.view.filter(e =>
             e.alive && e.visible && e.unitClass.isWarrior && ! e.unitClass.isFlyer))(
-            _.pixelDistanceCenter(unit.squad.map(_.centroidGround).getOrElse(unit.pixel)))
-            .map(e => unit.pixelDistanceCenter(e.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity),
+            _.pixelDistanceCenter(lonelyCentroid))
+            .map(e => lonelyCentroid.pixelDistance(e.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity),
           // Slowlot press (owner order, DragZeal): dragoons never hold a
           // retreat against slowlots alone - same kernel the sim vote
           // reads, so the bus never opens what the duel already owns.
