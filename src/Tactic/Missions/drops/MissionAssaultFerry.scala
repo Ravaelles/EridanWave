@@ -81,8 +81,14 @@ class MissionAssaultFerry extends MissionDrop {
     frontGoal(transport)
 
   override protected def readyToRaid(transport: FriendlyUnitInfo): Boolean =
+    // Arrival with any crew aboard is raid-ready: delivered fighters
+    // stay fighters, so a shuttle carrying only delivered crew
+    // disembarks at the goal instead of parking them at home with no
+    // unload path left (no required crew can ever re-arm the old gate,
+    // and the mission never terminates on its own). Trip-one and mixed
+    // crews read identically - required aboard implies non-empty aboard.
     destinationBase.exists(_.isEnemy) &&
-      passengersFor(transport).exists(requiredPassenger) &&
+      passengersFor(transport).nonEmpty &&
       transport.pixelDistanceCenter(landingGoal(transport)) <= 64
 
   override protected def onRaidHandoff(transport: FriendlyUnitInfo): Unit = {
