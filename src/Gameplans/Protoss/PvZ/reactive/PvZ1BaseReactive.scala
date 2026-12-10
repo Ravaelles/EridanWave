@@ -1,6 +1,6 @@
 package Gameplans.Protoss.PvZ.reactive
 
-import Gameplans.Protoss.PvZ.policy.{DefenseWithoutDragoons, EarlyPressure}
+import Gameplans.Protoss.PvZ.policy.{DefenseWithoutDragoons, EarlyPressure, WeakArmyDefense}
 import Lifecycle.With
 import Macro.Actions.Compositor
 import Performance.Cache
@@ -80,7 +80,10 @@ class PvZ1BaseReactive extends PvZ1BaseReactiveUtilities
     val timing      = timingAttackNow
 
     aggression(?(allIn || timing, 1.5, 0.75))
-    attack((allIn || earlyAttack || timing || needToPushLurkers) && ! mustDefend)
+    attack((allIn || earlyAttack || timing || needToPushLurkers) && ! mustDefend && ! WeakArmyDefense.holdHome(
+      With.battles.globalAttack.us.skimStrengthUnits,
+      With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
+      With.units.ours.count(u => u.alive && Protoss.Dragoon(u))))
     reportStatus(allIn, earlyAttack, timing)
     With.blackboard.scoutExpansions.set(enemyBases == 0 || supplyUsed200 >= 100)
 

@@ -1,6 +1,7 @@
 package Gameplans.Protoss.PvZ.openings
 
 import Gameplans.All.GameplanImperative
+import Gameplans.Protoss.PvZ.policy.WeakArmyDefense
 import Gameplans.Protoss.PvZ.reactive.Pv4Pool
 import Lifecycle.With
 import Macro.Actions.BuildDefense
@@ -74,7 +75,10 @@ class PvZ1GateCoreExpand extends GameplanImperative {
     shouldAttack ||= enemyMutalisksLikely &&  ! enemiesHave(Zerg.Mutalisk)
     shouldAttack ||= safePushing && confidenceAttacking01 > 0.6
     shouldAttack ||= miningBases < 1
-    attack(shouldAttack)
+    attack(shouldAttack && ! WeakArmyDefense.holdHome(
+      With.battles.globalAttack.us.skimStrengthUnits,
+      With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
+      With.units.ours.count(u => u.alive && Protoss.Dragoon(u))))
     With.blackboard.acePilots.set( ! enemyHasShown(Zerg.Mutalisk))
 
     /////////////

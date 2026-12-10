@@ -1,6 +1,7 @@
 package Gameplans.Protoss.PvZ.openings
 
 import Gameplans.All.GameplanImperative
+import Gameplans.Protoss.PvZ.policy.WeakArmyDefense
 import Gameplans.Protoss.PvZ.reactive.PvZ1BaseReactive
 import Lifecycle.With
 import Macro.Actions.{Enemy, Friendly}
@@ -263,15 +264,22 @@ class PvZFE extends GameplanImperative {
     get(15, Protoss.Gateway)
 
 
+    // Weak handful holds home (owner order, PvZ): below 160 backbone
+    // skim with at most fifteen warriors and two Dragoons the army
+    // defends instead of attacking - marching out donates the handful.
+    val weakArmy = WeakArmyDefense.holdHome(
+      With.battles.globalAttack.us.skimStrengthUnits,
+      With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
+      With.units.ours.count(u => u.alive && Protoss.Dragoon(u)))
     if (bases > 2) {
-      attack()
+      attack( ! weakArmy)
     }
     if (PvZGFE() || upgradeComplete(Protoss.ZealotSpeed) || unitsEverComplete(IsWarrior) >= 15) {
       if (safePushing && ! enemyHasUpgrade(Zerg.ZerglingSpeed) && ! enemyHasUpgrade(Zerg.HydraliskSpeed) && enemiesComplete(Zerg.SunkenColony) < 2) {
-        attack()
+        attack( ! weakArmy)
       }
       if (safePushing && upgradeComplete(Protoss.ZealotSpeed) && (haveComplete(Protoss.Observer) || ! enemiesHave(Zerg.Lurker))) {
-        attack()
+        attack( ! weakArmy)
       }
     }
   }

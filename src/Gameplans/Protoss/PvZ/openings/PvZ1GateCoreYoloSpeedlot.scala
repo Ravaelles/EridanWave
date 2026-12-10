@@ -1,6 +1,7 @@
 package Gameplans.Protoss.PvZ.openings
 
 import Gameplans.All.GameplanImperative
+import Gameplans.Protoss.PvZ.policy.WeakArmyDefense
 import Gameplans.Protoss.PvZ.reactive.Pv4Pool
 import Lifecycle.With
 import ProxyBwapi.Races.{Protoss, Zerg}
@@ -46,7 +47,10 @@ class PvZ1GateCoreYoloSpeedlot extends GameplanImperative {
     var shouldAttack: Boolean = false
     shouldAttack ||= enemyLurkersLikely
     shouldAttack ||= safePushing
-    attack(shouldAttack)
+    attack(shouldAttack && ! WeakArmyDefense.holdHome(
+      With.battles.globalAttack.us.skimStrengthUnits,
+      With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
+      With.units.ours.count(u => u.alive && Protoss.Dragoon(u))))
     With.blackboard.acePilots.set( ! enemyHasShown(Zerg.Mutalisk))
     if (enemyHasShown(Zerg.Mutalisk)) {
       allIn()
