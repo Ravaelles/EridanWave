@@ -24,6 +24,13 @@ object KiteEscape {
    * instead of walking into contact. Equal holds (a zero step plants). */
   def abortsNearerStep(distDestPx: Double, distNowPx: Double): Boolean =
     distDestPx < distNowPx
+
+  /** Foe-side clearance (owner order, 2Drag_v_3Zeal): a kite step
+    * landing inside this of the foe is no escape - the hull arrives
+    * into contact, re-picks every frame and never reaches top speed.
+    */
+  val foeClearTiles: Double = 2.2
+  def clearsFoe(distPx: Double): Boolean = distPx >= foeClearTiles * 32.0
   def shouldChase(distTiles: Double, chaseTiles: Double): Boolean =
     distTiles <= chaseTiles
   def shouldLeash(distFriendTiles: Double, leashTiles: Double, distFriendFoePx: Double, distUnitFoePx: Double, alignedAway: Boolean): Boolean =

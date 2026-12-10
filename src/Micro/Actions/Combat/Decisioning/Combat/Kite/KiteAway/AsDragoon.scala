@@ -200,7 +200,8 @@ object AsDragoon extends Micro.Actions.BehaviorContract {
     val foe = unit.matchups.targetNearest.get
     val distNowPx = unit.pixelDistanceEdge(foe)
     def aborts(s: Points.Pixel): Boolean =
-      KiteEscape.abortsNearerStep(foe.pixelDistanceEdge(unit, s), distNowPx)
+      KiteEscape.abortsNearerStep(foe.pixelDistanceEdge(unit, s), distNowPx) ||
+        ! KiteEscape.clearsFoe(foe.pixelDistanceEdge(unit, s))
     val stepped =
       if ( ! aborts(spot)) Some(spot)
       else {
