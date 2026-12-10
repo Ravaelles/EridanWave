@@ -53,6 +53,20 @@ object ProtossWallIn extends BehaviorContract {
   /** A banked line fights wounded: replacements outvalue shields. */
   val fightMinerals: Int = 1000
 
+  /** Weak-hull standoff (owner order): below this HP a chewer stands
+    * further out instead of grinding inside cannon range - with
+    * Singularity it still shoots while the cannons cannot answer;
+    * without it the hull holds instead of donating. */
+  val weakHp: Int = 60
+
+  /** Weak chewers hold this past their own reach, in tiles. */
+  val weakExtraTiles: Double = 1.5
+
+  /** Standoff tiles for a weak chewer (pure numbers for the suite):
+    * its own reach plus the weak margin. */
+  def weakStandTiles(rangeTiles: Double): Double =
+    rangeTiles + weakExtraTiles
+
   /**
    * Hold and chew only this close to a wall piece, in tiles: marching
    * twenty tiles to a chew through live guns donates the hull before
@@ -177,8 +191,22 @@ object ProtossWallIn extends BehaviorContract {
     Maff.minBy(pieces)(_.pixelDistanceCenter(centroid)).foreach(piece => {
       unit.agent.toAttack = Some(piece)
         unit.agent.toAttackSource = "wall-in"
-      unit.agent.act("ProtossWallIn")
-      Commander.attack(unit, piece)
+      // Weak chewers stand a tile and a half further out (owner order):
+      // below sixty HP the hull holds past its own reach instead of
+      // grinding inside cannon range. In range it still spends - with
+      // Singularity that outranges the cannons; out of range it backs
+      // off to the standoff or holds it instead of donating.
+      if (unit.totalHealth < ProtossWallIn.weakHp) {
+        unit.agent.act("ProtossWallWeak")
+        val standTiles = ProtossWallIn.weakStandTiles(unit.pixelRangeAgainst(piece) * Maff.inv32)
+        if (unit.inRangeToAttack(piece)) Commander.attack(unit, piece)
+        else if (unit.pixelDistanceEdge(piece) * Maff.inv32 < standTiles)
+          Commander.move(unit, piece.pixel.project(unit.pixel, standTiles * 32.0).walkablePixel)
+        else Commander.hold(unit)
+      } else {
+        unit.agent.act("ProtossWallIn")
+        Commander.attack(unit, piece)
+      }
     })
 
     pieces.nonEmpty

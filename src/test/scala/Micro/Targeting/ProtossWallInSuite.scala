@@ -74,4 +74,15 @@ class ProtossWallInSuite extends AnyFunSuite {
     assert( ! ProtossWallIn.outgunned(wallUs = 100.1, wallFoe = 100.0))
     assert( ! ProtossWallIn.outgunned(wallUs = 500.0, wallFoe = 100.0))
   }
+
+  test("weak chewers hold a tile and a half past their own reach") {
+    // Owner order: below sixty HP the hull stands further out instead
+    // of grinding inside cannon range - with Singularity it still
+    // shoots while the cannons cannot answer; without it the hull
+    // holds instead of donating.
+    assert(ProtossWallIn.weakHp == 60)
+    assert(ProtossWallIn.weakExtraTiles == 1.5)
+    assert(ProtossWallIn.weakStandTiles(rangeTiles = 6.0) == 7.5)
+    assert(ProtossWallIn.weakStandTiles(rangeTiles = 4.0) == 5.5)
+  }
 }
