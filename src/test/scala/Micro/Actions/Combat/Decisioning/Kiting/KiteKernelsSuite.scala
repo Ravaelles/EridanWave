@@ -156,15 +156,15 @@ class KiteKernelsSuite extends AnyFunSuite {
     assert( ! KiteEscape.abortsNearerStep(distDestPx = 110.0, distNowPx = 100.0))
   }
 
-  test("a kite step landing inside 2.2 tiles of the foe never runs (2Drag_v_3Zeal)") {
+  test("a kite step landing inside 3.5 tiles of the foe never runs (2Drag_v_3Zeal)") {
     // A step that arrives into contact re-picks every frame and never
     // reaches top speed - short steps that close the gap donate the
     // swing they were meant to buy, so the leg picks a new point
     // instead of shuffling in place.
-    assert(KiteEscape.foeClearTiles == 2.2)
-    assert(KiteEscape.clearsFoe(distPx = 2.2 * 32.0))
+    assert(KiteEscape.foeClearTiles == 3.5)
+    assert(KiteEscape.clearsFoe(distPx = 3.5 * 32.0))
     assert(KiteEscape.clearsFoe(distPx = 10.0 * 32.0))
-    assert( ! KiteEscape.clearsFoe(distPx = 2.19 * 32.0))
+    assert( ! KiteEscape.clearsFoe(distPx = 3.49 * 32.0))
     assert( ! KiteEscape.clearsFoe(distPx = 0.0))
   }
 
