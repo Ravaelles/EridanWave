@@ -115,9 +115,20 @@ object PsionicStorm extends TargetedSpell {
   def vetoThinPack(foeCount: Int, hasCrucialTarget: Boolean, energy: Int, enemyIsProtoss: Boolean): Boolean =
     ! hasCrucialTarget && foeCount < minPackEnemies(energy, enemyIsProtoss)
 
+  /**
+   * Storm-foe count (pure numbers for the suite): masonry never storms -
+   * buildings in the box do not count toward the pack minimum, so a lone
+   * Hydra among three Sunkens never spends a storm. Crucial targets ride
+   * the same box, and none of them is a building.
+   */
+  def stormFoes(enemies: Int, buildings: Int): Int =
+    enemies - buildings
+
   override protected def vetoBox(units: Iterable[UnitInfo], caster: FriendlyUnitInfo): Boolean =
     vetoFriendlyHits(units.count(_.isFriendly)) || vetoThinPack(
-      foeCount          = units.count(_.isEnemy),
+      foeCount          = stormFoes(
+        enemies   = units.count(_.isEnemy),
+        buildings = units.count(u => u.isEnemy && u.unitClass.isBuilding)),
       hasCrucialTarget  = units.exists(crucialStormTarget),
       energy            = caster.energy,
       enemyIsProtoss    = With.enemies.exists(_.isProtoss))

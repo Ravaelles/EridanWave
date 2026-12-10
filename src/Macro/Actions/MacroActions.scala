@@ -135,7 +135,10 @@ trait MacroActions extends MacroCounting {
       enemyIsProtoss    = With.enemies.exists(_.isProtoss),
       enemyCannonKnown  = enemyHasShown(Protoss.PhotonCannon),
       haveReaver        = have(Protoss.Reaver),
-      haveBay           = have(Protoss.RoboticsSupportBay)))
+      haveBay           = have(Protoss.RoboticsSupportBay),
+      templars          = units(Protoss.HighTemplar),
+      enemyIsZerg       = With.enemies.exists(_.isZerg),
+      reavers           = units(Protoss.Reaver)))
     if (veto.isDefined) Probe.note("ProductionVeto", 0, unit.toString + ":" + veto.get.label)
     veto
   }

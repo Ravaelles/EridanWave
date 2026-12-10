@@ -133,7 +133,7 @@ class PvZ1GateCoreExpand extends GameplanImperative {
       get(Protoss.HighTemplarEnergy)
       pump(Protoss.Shuttle, 1)
     }
-    if (units(Protoss.Dragoon) >= PvZ1GateCoreExpand.minDragoonsBeforeTemplar) pump(Protoss.HighTemplar, 12)
+    if (units(Protoss.Dragoon) >= PvZ1GateCoreExpand.minDragoonsBeforeTemplar) pump(Protoss.HighTemplar, 13)
     if (enemyMutalisksLikely) {
       With.geography.ourMiningBases.foreach(base =>
         BuildDefense(

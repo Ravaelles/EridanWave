@@ -17,6 +17,10 @@ import Strategery.StrategyToggles
  *
  * Registered rules (one per commit, each with its suite):
  * - backbone before the first Reaver hull or Bay (PvP only).
+ * - at most two Reavers at once vs Zerg (PvZ only).
+ * - young Templar waits for the dragoon line (all matchups).
+ * - the battery never outnumbers its dragoon escort (all matchups).
+ * - absolute Templar cap (all matchups).
  * The Shuttle veto keeps its own lines until it migrates in as the
  * second rule; committed play (hulls already out) always flows.
  */
@@ -37,13 +41,31 @@ object ProductionPolicy {
     override def label: String = s"disabled: $what"
   }
 
+  /** First Templar waits for the dragoon escort - count and bar travel along. */
+  final case class TemplarNeedsDragoons(dragoons: Int, need: Int) extends Veto {
+    override def label: String = s"dragoons $dragoons < $need"
+  }
+
+  /** The battery never outnumbers its escort: Templars cast over dragoons, never alone. */
+  final case class TemplarOutnumbersDragoons(templars: Int, dragoons: Int) extends Veto {
+    override def label: String = s"templars $templars > $dragoons dragoons"
+  }
+
+  /** Absolute battery cap, however deep the escort. */
+  final case class TemplarCapped(count: Int, max: Int) extends Veto {
+    override def label: String = s"templars $count >= $max"
+  }
+
   /** Game-read facts the fold decides on; the seam gathers them. */
   final case class Facts(
     dragoons: Int,
     enemyIsProtoss: Boolean,
     enemyCannonKnown: Boolean,
     haveReaver: Boolean,
-    haveBay: Boolean)
+    haveBay: Boolean,
+    templars: Int = 0,
+    enemyIsZerg: Boolean = false,
+    reavers: Int = 0)
 
   /**
    * Veto for a requested class (pure fold for the suite): unregistered
@@ -81,7 +103,59 @@ object ProductionPolicy {
    */
   private val rules: Seq[Rule] = Seq(toggleRule, backboneRule)
 
+  /** Young Templar waits for the dragoon line (owner order): no
+    * Templar leaves the Gate before ten Dragoons stand - the battery
+    * casts over an escort, never alone. All matchups, no committed
+    * exception: the line comes first, however early the Archives. */
+  val minDragoonsForTemplar: Int = 10
+
+  /** Absolute battery cap (owner order): however deep the escort,
+    * thirteen Templars is the whole storm battery, never more. */
+  val maxTemplars: Int = 13
+
+  /** Deathball cap vs Zerg (owner order): at most two Reavers at once -
+    * the ferry multiplies shells, not hulls. Losses re-open the gate,
+    * like every count gate. PvZ only: other matchups keep their tracks. */
+  val maxReaversVsZerg: Int = 2
+
+  /** Too many Reavers against Zerg: the ferry, not a third hull. */
+  final case class ReaverCappedVsZerg(reavers: Int, max: Int) extends Veto {
+    override def label: String = s"reavers $reavers >= $max vs Zerg"
+  }
+
+  private val templarFloorRule: Rule = { (unit, facts) =>
+    if (unit != Protoss.HighTemplar) None
+    else if (facts.dragoons >= minDragoonsForTemplar) None
+    else Some(TemplarNeedsDragoons(facts.dragoons, minDragoonsForTemplar))
+  }
+
+  private val templarRatioRule: Rule = { (unit, facts) =>
+    if (unit != Protoss.HighTemplar) None
+    else if (facts.templars <= facts.dragoons) None
+    else Some(TemplarOutnumbersDragoons(facts.templars, facts.dragoons))
+  }
+
+  private val templarCapRule: Rule = { (unit, facts) =>
+    if (unit != Protoss.HighTemplar) None
+    else if (facts.templars < maxTemplars) None
+    else Some(TemplarCapped(facts.templars, maxTemplars))
+  }
+
+  /** Templar battery rules, all matchups: the escort question is the
+    * same against every race, so these run before the mirror-only
+    * fold below. */
+  private val templarRules: Seq[Rule] = Seq(templarCapRule, templarFloorRule, templarRatioRule)
+
+  private val reaverPvZCapRule: Rule = { (unit, facts) =>
+    if (unit != Protoss.Reaver) None
+    else if ( ! facts.enemyIsZerg) None
+    else if (facts.reavers < maxReaversVsZerg) None
+    else Some(ReaverCappedVsZerg(facts.reavers, maxReaversVsZerg))
+  }
+
   def veto(unit: UnitClass, facts: Facts): Option[Veto] =
-    if ( ! facts.enemyIsProtoss) None
-    else rules.view.flatMap(_(unit, facts)).headOption
+    templarRules.view.flatMap(_(unit, facts)).headOption.orElse(
+      reaverPvZCapRule(unit, facts)).orElse(
+      if ( ! facts.enemyIsProtoss) None
+      else rules.view.flatMap(_(unit, facts)).headOption)
 }

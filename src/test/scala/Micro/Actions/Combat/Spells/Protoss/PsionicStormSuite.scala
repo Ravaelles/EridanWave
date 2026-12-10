@@ -46,6 +46,15 @@ class PsionicStormSuite extends AnyFunSuite {
     assert(PsionicStorm.stormLeadTiles == 2.0)
   }
 
+  test("masonry never storms: buildings do not count toward the pack") {
+    // Owner order: HT storms only non-buildings. A lone Hydra among
+    // three Sunkens is one foe, not four - below every pack minimum.
+    assert(PsionicStorm.stormFoes(enemies = 4, buildings = 3) == 1)
+    assert(PsionicStorm.stormFoes(enemies = 2, buildings = 0) == 2)
+    assert(PsionicStorm.stormFoes(enemies = 0, buildings = 0) == 0)
+    assert(PsionicStorm.vetoThinPack(foeCount = PsionicStorm.stormFoes(4, 3), hasCrucialTarget = false, energy = 99, enemyIsProtoss = false))
+  }
+
   test("storms search just inside cast range, never past it") {
     assert(PsionicStorm.stormSearchTiles == 8.9)
     assert(PsionicStorm.stormSearchTiles * 32 < PsionicStorm.castRangePixels, "storm picked victims out of cast range")

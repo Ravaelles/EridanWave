@@ -64,7 +64,7 @@ trait PvZReactiveArmy extends PvZ1BaseReactiveUtilities {
     compositor.produceAndPump()
 
     if (supplyUsed200 >= 150) {
-      pump(Protoss.HighTemplar, 12)
+      pump(Protoss.HighTemplar, 13)
     }
     if ( ! enemyHydralisksLikely) {
       pump(Protoss.Scout)

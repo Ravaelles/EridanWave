@@ -113,8 +113,10 @@ object ZealotIntoGoon extends MacroActions {
     // still follow composition (scouting decides Robo vs Archives vs
     // Stargate); without the tech these needs stay unfulfilled.
     if (have(Protoss.RoboticsSupportBay) && Gameplans.Protoss.PvZ.policy.ReaverGas.allowsReaver(units(Protoss.Reaver), gas)) {
+      // PvZ deathball cap (owner order): at most two Reavers at once -
+      // the policy sink vetoes the third, the goal never asks for it.
       compositor.setNeed(Protoss.Reaver, 3.0)
-      compositor.setGoal(Protoss.Reaver, 6)
+      compositor.setGoal(Protoss.Reaver, 2)
     }
     // A Shuttle for the ferry always queues; one only for Reavers waits on gas.
     if (canProduceShuttle() && have(Protoss.RoboticsSupportBay) && (With.blackboard.ferry() || Gameplans.Protoss.PvZ.policy.ReaverGas.allowsReaver(units(Protoss.Reaver), gas))) {
