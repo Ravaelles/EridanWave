@@ -1,6 +1,5 @@
 package Micro.Actions.Commands
 
-import Lifecycle.With
 import Micro.Actions.UnitControl
 import Micro.Actions.Action
 import Micro.Agency.Commander
@@ -8,7 +7,6 @@ import Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway.KiteAwayBehavior
 import Micro.Actions.Combat.Decisioning.Kiting.KiteProfiles
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.SquadState
 
 object Attack extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
@@ -21,19 +19,11 @@ object Attack extends Action {
   // the hopeless hulls outright.
   private def survivesContact(unit: FriendlyUnitInfo): Boolean =
     ! (Protoss.Dragoon(unit) && unit.totalHealth < KiteProfiles.DragoonVsDragoons.contactHp)
-  // No attacks out of the drill (owner order, 15Drag_v_16Drag): while
-  // the squad drills, no hull duels - a far designation never pulls a
-  // hull out of the forming line through this sequential fallback. The
-  // drill is time-bounded with contact release, retreats never drill,
-  // and in-range volleys keep flowing through holds; only walked-out
-  // duels stand down.
-  private def drillHoldsAttack(unit: FriendlyUnitInfo): Boolean =
-    unit.squad.exists(squad => SquadState.update(squad, With.frame) == SquadState.FormationPending)
   def enterCondition(unit: FriendlyUnitInfo): Boolean =
-    unit.canAttack && unit.agent.toAttack.isDefined && survivesContact(unit) && ! KiteAwayBehavior.wantsKite(unit) && ! drillHoldsAttack(unit)
+    unit.canAttack && unit.agent.toAttack.isDefined && survivesContact(unit) && ! KiteAwayBehavior.wantsKite(unit)
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def allowed(unit: FriendlyUnitInfo): Boolean =
-    unit.canAttack && unit.agent.toAttack.isDefined && survivesContact(unit) && ! KiteAwayBehavior.wantsKite(unit) && ! drillHoldsAttack(unit)
+    unit.canAttack && unit.agent.toAttack.isDefined && survivesContact(unit) && ! KiteAwayBehavior.wantsKite(unit)
   override def perform(unit: FriendlyUnitInfo): UnitControl = {
     Commander.attack(unit)
 
