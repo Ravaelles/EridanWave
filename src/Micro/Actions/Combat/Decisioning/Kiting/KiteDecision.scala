@@ -206,7 +206,9 @@ object KiteDecision {
           f.maxShields,
           dragoon.nearDeadShields,
           f.cooldownLeft,
-          f.hasVictim) => Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear)
+          f.hasVictim) =>
+          Debugging.Probe.note("StrippedKite", f.unitId, f.shieldPoints + "sh cd" + f.cooldownLeft)
+          Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear)
         case other => other
       }
       .getOrElse(StandDown)
