@@ -31,21 +31,24 @@ object DarkTemplarRaid extends Action {
   def shouldTakeWorker(distTiles: Double): Boolean =
     distTiles <= workerDefaultTiles
 
-  /** Guns are avoided inside the fixed band, never dived into. */
-  def shouldAvoidCannon(distTiles: Double): Boolean =
-    distTiles <= DarkTemplarStaticStandoff.releaseTiles
+  /** Guns are avoided inside the gun-relative band, never dived into:
+    * the gun's current reach plus the wound-scaled band - the shared
+    * standoff math, so the raid never disagrees with the brain about
+    * where the edge sits. */
+  def shouldAvoidCannon(distTiles: Double, gunRangeTiles: Double, woundBonusTiles: Double): Boolean =
+    distTiles <= DarkTemplarStaticStandoff.releaseTiles(gunRangeTiles, woundBonusTiles)
 
-  /** Release past the band: the escape commits. */
-  def releaseDistTiles(): Double =
-    DarkTemplarStaticStandoff.releaseTiles
+  /** Release edge past a gun's own reach, in tiles. */
+  def releaseDistTiles(gunRangeTiles: Double, woundBonusTiles: Double): Double =
+    DarkTemplarStaticStandoff.releaseTiles(gunRangeTiles, woundBonusTiles)
 
   /**
    * Escape past the release band on the away ray: walkable snapping can
    * shave a tile, so the leg lands one past the band instead of on it -
    * a settled escape projects onto itself instead of oscillating.
    */
-  def escapeFrom(own: Pixel, gun: Pixel): Pixel =
-    own.project(gun, -(DarkTemplarStaticStandoff.releaseTiles + 1.0) * 32.0)
+  def escapeFrom(own: Pixel, gun: Pixel, release: Double): Pixel =
+    own.project(gun, -(release + 1.0) * 32.0)
 
   override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.DarkTemplar(unit)
   def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
@@ -80,12 +83,17 @@ object DarkTemplarRaid extends Action {
     // re-grab the hull every other frame on the boundary.
     if (duelWorthIt(unit, g)) { avoid(unit.id, fires = false, releases = true); return false }
 
+    // Gun-relative band (owner order): the gun's current reach plus the
+    // wound-scaled band - same edge the brain's standoff holds.
+    val wound = unit.woundPercentBonus(0.0, 7.0)
+    val range = g.pixelRangeAgainst(unit) * Maff.inv32
+    val release = releaseDistTiles(range, wound)
     if ( ! avoid(unit.id,
-      fires = shouldAvoidCannon(distTiles),
-      releases = distTiles > releaseDistTiles())) return false
+      fires = shouldAvoidCannon(distTiles, range, wound),
+      releases = distTiles > release)) return false
 
     unit.agent.act("DarkTemplarStaticAvoid")
-    val dest = escapeFrom(unit.pixel, g.pixel)
+    val dest = escapeFrom(unit.pixel, g.pixel, release)
     unit.agent.forceTo(?(dest.walkable, dest, dest.walkablePixel))
     Commander.move(unit)
 

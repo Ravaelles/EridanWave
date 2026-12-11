@@ -12,18 +12,24 @@ class DarkTemplarRaidSuite extends AnyFunSuite {
     assert( ! DarkTemplarRaid.shouldTakeWorker(1.06))
   }
 
-  test("guns are avoided inside the fixed band, never dived") {
-    assert(DarkTemplarRaid.shouldAvoidCannon(distTiles = 7.35))
-    assert(DarkTemplarRaid.shouldAvoidCannon(distTiles = 4.0))
-    assert( ! DarkTemplarRaid.shouldAvoidCannon(distTiles = 7.36))
+  test("guns are avoided inside the gun-relative band, never dived") {
+    // Cannon reach 7: a whole hull avoids to the edge plus the gap, a
+    // fully wounded one seven past it - the shared standoff math, so
+    // the raid never disagrees with the brain about the edge.
+    assert(DarkTemplarRaid.shouldAvoidCannon(distTiles = 7.1, gunRangeTiles = 7.0, woundBonusTiles = 0.0))
+    assert(DarkTemplarRaid.shouldAvoidCannon(distTiles = 4.0, gunRangeTiles = 7.0, woundBonusTiles = 0.0))
+    assert( ! DarkTemplarRaid.shouldAvoidCannon(distTiles = 7.11, gunRangeTiles = 7.0, woundBonusTiles = 0.0))
+    assert(DarkTemplarRaid.shouldAvoidCannon(distTiles = 14.1, gunRangeTiles = 7.0, woundBonusTiles = 7.0))
+    assert( ! DarkTemplarRaid.shouldAvoidCannon(distTiles = 14.11, gunRangeTiles = 7.0, woundBonusTiles = 7.0))
   }
 
   test("the escape lands past the release band, on the away ray") {
-    val out = DarkTemplarRaid.escapeFrom(Pixel(0, 0), Pixel(96, 0))
+    val release = DarkTemplarRaid.releaseDistTiles(gunRangeTiles = 7.0, woundBonusTiles = 0.0)
+    assert(math.abs(release - 7.1) < 1e-9)
+    val out = DarkTemplarRaid.escapeFrom(Pixel(0, 0), Pixel(96, 0), release)
     assert(out.x < 0 && out.y == 0)
     val distTiles = Pixel(0, 0).pixelDistance(out) / 32.0
-    assert(distTiles > DarkTemplarRaid.releaseDistTiles())
-    assert(Math.abs(distTiles - (DarkTemplarStaticStandoff.releaseTiles + 1.0)) < 0.1)
-    assert(Math.abs(DarkTemplarRaid.releaseDistTiles() - 7.35) < 1e-9)
+    assert(distTiles > release)
+    assert(Math.abs(distTiles - (release + 1.0)) < 0.1)
   }
 }

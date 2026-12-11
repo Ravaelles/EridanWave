@@ -120,8 +120,15 @@ object BeDarkTemplar extends Action {
       val dist = unit.pixelDistanceEdge(gun) * Maff.inv32
       val approaching = gun.isOtherUnitFacingUs(unit)
       val back = unit.showingBackTo(gun)
-      DarkTemplarStaticStandoff.standoffLatched(unit.id, dist, approaching, back) && (
-        if (DarkTemplarStaticStandoff.shouldStop(dist, approaching, back)) holdStatic(unit)
+      // Gun-relative band (owner order): the gun's current reach plus
+      // the wound-scaled band - whole hulls shave the edge, wounded
+      // hulls stand off up to seven past it. One kernel owns the numbers.
+      val wound = unit.woundPercentBonus(0.0, 7.0)
+      val range = gun.pixelRangeAgainst(unit) * Maff.inv32
+      val approach = DarkTemplarStaticStandoff.approachTiles(range, wound)
+      val release = DarkTemplarStaticStandoff.releaseTiles(range, wound)
+      DarkTemplarStaticStandoff.standoffLatched(unit.id, dist, approaching, back, approach, release) && (
+        if (DarkTemplarStaticStandoff.shouldStop(dist, approaching, back, approach)) holdStatic(unit)
         else backOffStatic(unit, gun))
     })
   }
