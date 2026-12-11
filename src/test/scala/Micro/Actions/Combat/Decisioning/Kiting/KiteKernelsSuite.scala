@@ -550,8 +550,9 @@ class KiteKernelsSuite extends AnyFunSuite {
   test("half-shield dragoons with a long-empty gun always yield (16Drag_v_16Drag)") {
     // Owner order: down to forty shields with eight-plus frames on the
     // gun the hull yields instead of trading half-dead against fresh
-    // guns. Same PvZ/mirror scope as the wounded bars, loaded guns
-    // spend instead of yielding - and longer guns keep their plant: a
+    // guns. One floor for every matchup - the mirror twelve died on
+    // A/B (0W/3L k26/l48 vs 1W/1L k24/l24 at eight): standing longer
+    // only donated fuller trades. Longer guns keep their plant: a
     // victim that outranges us is shot standing, never kited away.
     assert(KiteWounds.shieldKiteShields == 40)
     assert(KiteWounds.shieldKiteCooldown == 8)
