@@ -38,6 +38,7 @@ class Visualization extends TimedTask {
     ShowProduction,
     ShowEfficiency,
     ShowKillLedger,
+    ShowCrescentSlots,
 
     //ShowMutalisks,
     //ShowFlowField,

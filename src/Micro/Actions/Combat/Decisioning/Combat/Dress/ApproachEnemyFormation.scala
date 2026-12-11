@@ -163,14 +163,20 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
    * the pack centroid, walked in tangent order. Arrived hulls hold the
    * rank; blind packs hold the line. None means hold above.
    */
-  private def crescentStep(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
+  /**
+   * Crescent slot of this hull (pure read, no orders): the same slot
+   * the dress walk below walks - shared so the debug view draws exactly
+   * the formation the behavior owns, never a second vintage of it.
+   * None means hold above (lone, blind or slotless packs).
+   */
+  def crescentSlotFor(unit: FriendlyUnitInfo): Option[Pixel] = {
     val mates = unit.squad.map(_.units.filter(u => u.alive && u.unitClass.isWarrior)).getOrElse(Seq.empty)
-    if (mates.size < 2) return false
+    if (mates.size < 2) return None
 
     val centroid = Maff.centroid(mates.map(_.pixel))
     val anchor = Maff.minBy(unit.matchups.threats.view.filter(t =>
       t.likelyStillThere && t.unitClass.isWarrior))(
-      t => t.pixelDistanceCenter(centroid)).getOrElse(return false)
+      t => t.pixelDistanceCenter(centroid)).getOrElse(return None)
     val anchorPx = (anchor.pixel.x.toDouble, anchor.pixel.y.toDouble)
     val facingPx = (centroid.x.toDouble, centroid.y.toDouble)
     // Closing rank (owner order, Zeal_v_Lings): the arc walks down at
@@ -195,10 +201,14 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
     val ty = facingPx._1 - anchorPx._1
     val order = mates.sortBy(m => m.pixel.x * tx + m.pixel.y * ty)
     val idx = order.indexWhere(_.id == unit.id)
-    if (idx < 0) return false
+    if (idx < 0) return None
 
     val slot = slots(idx)
-    val slotPx = Pixel(slot._1.toInt, slot._2.toInt).walkablePixel
+    Some(Pixel(slot._1.toInt, slot._2.toInt).walkablePixel)
+  }
+
+  private def crescentStep(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
+    val slotPx = crescentSlotFor(unit).getOrElse(return false)
     if (unit.pixelDistanceCenter(slotPx) <= 16.0) {
       Commander.hold(unit)
 
