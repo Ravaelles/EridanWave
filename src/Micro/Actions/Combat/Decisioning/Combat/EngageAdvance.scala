@@ -161,25 +161,6 @@ object EngageAdvance {
     * never the march. */
   val contactDuelTiles: Double = 2.0
 
-  /** Drill attack bonus, in tiles beyond our reach (owner order,
-    * 15Drag_v_16Drag): while the squad drills, an attack needs its
-    * victim inside this past our reach - farther victims belong to
-    * the formation, never to a walked-out duel. Tighter than the
-    * contact band above on purpose: the drill owns every out-of-contact
-    * frame, the duel owns contact itself. */
-  val drillAttackBonusTiles: Double = 1.0
-
-  /**
-   * Drill attack leash (pure numbers for the suite, owner order,
-   * 15Drag_v_16Drag): a drilling hull with its victim farther than a
-   * tile past our reach stands down - one breaker walking out teaches
-   * the pack to follow and the line dies in detail. In-range volleys
-   * keep flowing; contact releases the drill through the squad state,
-   * never through this gate.
-   */
-  def standsDrillDownAttack(inRange: Boolean, beyondTiles: Double, drilling: Boolean): Boolean =
-    drilling && ! inRange && beyondTiles > drillAttackBonusTiles
-
   /**
    * Duel owns contact (pure flags for the suite): a foe inside our
    * reach plus the contact band hands every foot to the duel - march

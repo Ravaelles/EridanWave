@@ -54,19 +54,6 @@ object CommanderEngage extends BehaviorContract {
 
       return
     }
-    // Drill attack leash (owner order, 15Drag_v_16Drag): while the squad
-    // drills, no hull walks a duel out - an attack needs its victim
-    // inside our reach plus one tile, otherwise the feet stay with the
-    // formation. In-range volleys keep flowing; contact releases the
-    // drill itself through the squad state, never this gate.
-    if (Micro.Actions.Combat.Decisioning.Combat.EngageAdvance.standsDrillDownAttack(
-      unit.inRangeToAttack(target),
-      unit.pixelsToGetInRange(target) * Maff.inv32,
-      Tactic.Squads.MarchOrders.isDrilling(unit))) {
-      Probe.note("DrillLeash", unit.id, f"beyond ${unit.pixelsToGetInRange(target).toInt}")
-
-      return
-    }
 
     unit.agent.toAttack = Some(target)
     lazy val attackFrom = unit.agent.perch.pixel.filter(acceptableAttackFrom(unit, target, _)).getOrElse(unit.agent.choosePerch()())
