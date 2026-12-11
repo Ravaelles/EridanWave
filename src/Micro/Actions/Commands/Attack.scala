@@ -6,7 +6,7 @@ import Micro.Actions.Action
 import Micro.Agency.Commander
 import Micro.Actions.Combat.Decisioning.Combat.Dress.DressSnapshot
 import Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway.KiteAwayBehavior
-import Micro.Actions.Combat.Decisioning.Kiting.{KiteProfiles, KiteVolley}
+import Micro.Actions.Combat.Decisioning.Kiting.KiteProfiles
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.SquadState
@@ -51,9 +51,10 @@ object Attack extends Action {
       hasHittable = unit.matchups.targetsInRange.nonEmpty)
 
   override def perform(unit: FriendlyUnitInfo): UnitControl = {
-    // A/B baseline (temporary): plant gate bypassed to measure against
-    // the 0-3 with-plant batch - identical predicate stays in KiteVolley
-    // with its suite, only the wiring here sleeps for three games.
+    // A/B decided (16Drag_v_16Drag): holding a loaded gun past its duel
+    // lost 0-3 against chasing 2-1 on the same box - the hold breaks
+    // focus and the pack while the chase keeps both, so Attack chases
+    // and the volley legs own the plants.
     Commander.attack(unit)
 
     UnitControl.claimedIf(! unit.ready)

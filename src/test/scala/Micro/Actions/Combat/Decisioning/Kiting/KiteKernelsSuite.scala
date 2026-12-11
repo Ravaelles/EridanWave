@@ -113,22 +113,6 @@ class KiteKernelsSuite extends AnyFunSuite {
     assert( ! KiteVolley.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 40, hasVictim = true, hasHittable = false))
   }
 
-  test("a healthy loaded dragoon in a live duel plants instead of chasing past the shot (16Drag_v_16Drag)") {
-    // Owner order: Move orders never shoot, so marching a loaded gun
-    // past a hittable warrior donates every volley - hold and spend
-    // instead. The duel stays (focus is never re-pointed); chases,
-    // retreats and masonry walks keep today's legs.
-    assert(KiteVolley.healthyVolleyHp == 80)
-    assert(KiteVolley.plantsInsteadOfChasing(isDragoon = true, totalHealth = 81, cooldownLeft = 0, shouldFight = true, hasLiveDuel = true, hasHittableWarrior = true))
-    assert(KiteVolley.plantsInsteadOfChasing(isDragoon = true, totalHealth = 180, cooldownLeft = 0, shouldFight = true, hasLiveDuel = true, hasHittableWarrior = true))
-    assert( ! KiteVolley.plantsInsteadOfChasing(isDragoon = true, totalHealth = 80, cooldownLeft = 0, shouldFight = true, hasLiveDuel = true, hasHittableWarrior = true))
-    assert( ! KiteVolley.plantsInsteadOfChasing(isDragoon = true, totalHealth = 81, cooldownLeft = 1, shouldFight = true, hasLiveDuel = true, hasHittableWarrior = true))
-    assert( ! KiteVolley.plantsInsteadOfChasing(isDragoon = true, totalHealth = 81, cooldownLeft = 0, shouldFight = false, hasLiveDuel = true, hasHittableWarrior = true))
-    assert( ! KiteVolley.plantsInsteadOfChasing(isDragoon = true, totalHealth = 81, cooldownLeft = 0, shouldFight = true, hasLiveDuel = false, hasHittableWarrior = true))
-    assert( ! KiteVolley.plantsInsteadOfChasing(isDragoon = true, totalHealth = 81, cooldownLeft = 0, shouldFight = true, hasLiveDuel = true, hasHittableWarrior = false))
-    assert( ! KiteVolley.plantsInsteadOfChasing(isDragoon = false, totalHealth = 180, cooldownLeft = 0, shouldFight = true, hasLiveDuel = true, hasHittableWarrior = true))
-  }
-
   test("a duo plants together: exactly one live mate is the whole pack (2Drag_v_3Zeal)") {
     // One mate is the pack here - shared volleys flip the math while
     // lone kites donate the duo one hull at a time. Two-plus mates
