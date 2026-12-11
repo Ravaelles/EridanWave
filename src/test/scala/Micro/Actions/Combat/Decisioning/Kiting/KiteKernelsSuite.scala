@@ -548,20 +548,23 @@ class KiteKernelsSuite extends AnyFunSuite {
   }
 
   test("half-shield dragoons with a long-empty gun always yield (16Drag_v_16Drag)") {
-    // Owner order: down to forty shields with eight-plus frames on the
-    // gun the hull yields instead of trading half-dead against fresh
-    // guns. One floor for every matchup - the mirror twelve died on
-    // A/B (0W/3L k26/l48 vs 1W/1L k24/l24 at eight): standing longer
-    // only donated fuller trades. Longer guns keep their plant: a
-    // victim that outranges us is shot standing, never kited away.
-    assert(KiteWounds.shieldKiteShields == 40)
-    assert(KiteWounds.shieldKiteCooldown == 8)
-    assert(KiteWounds.kitesShields(pvzDuel = false, pvpRules = true, shieldPoints = 40, cooldownLeft = 8, outrangedVictim = false))
-    assert(KiteWounds.kitesShields(pvzDuel = true, pvpRules = false, shieldPoints = 0, cooldownLeft = 30, outrangedVictim = false))
-    assert( ! KiteWounds.kitesShields(pvzDuel = false, pvpRules = true, shieldPoints = 40, cooldownLeft = 8, outrangedVictim = true))
-    assert( ! KiteWounds.kitesShields(pvzDuel = false, pvpRules = true, shieldPoints = 41, cooldownLeft = 8, outrangedVictim = false))
-    assert( ! KiteWounds.kitesShields(pvzDuel = false, pvpRules = true, shieldPoints = 40, cooldownLeft = 7, outrangedVictim = false))
-    assert( ! KiteWounds.kitesShields(pvzDuel = false, pvpRules = false, shieldPoints = 40, cooldownLeft = 8, outrangedVictim = false))
+    // Owner order A/B: yield on a burned-through battery (twenty shields
+    // with twelve-plus frames) or on a holed hull (eighty total HP with
+    // six-plus frames) - hit points never come back, so a holed hull
+    // spends nothing standing. Longer guns keep their plant: a victim
+    // that outranges us is shot standing, never kited away.
+    assert(KiteWounds.shieldKiteDeepShields == 20)
+    assert(KiteWounds.shieldKiteDeepCooldown == 12)
+    assert(KiteWounds.hullKiteHp == 80)
+    assert(KiteWounds.hullKiteCooldown == 6)
+    assert(KiteWounds.kitesShields(pvzDuel = false, pvpRules = true, shieldPoints = 20, totalHp = 120, cooldownLeft = 12, outrangedVictim = false))
+    assert(KiteWounds.kitesShields(pvzDuel = true, pvpRules = false, shieldPoints = 80, totalHp = 80, cooldownLeft = 6, outrangedVictim = false))
+    assert(KiteWounds.kitesShields(pvzDuel = true, pvpRules = false, shieldPoints = 0, totalHp = 10, cooldownLeft = 30, outrangedVictim = false))
+    assert( ! KiteWounds.kitesShields(pvzDuel = false, pvpRules = true, shieldPoints = 20, totalHp = 120, cooldownLeft = 12, outrangedVictim = true))
+    assert( ! KiteWounds.kitesShields(pvzDuel = false, pvpRules = true, shieldPoints = 21, totalHp = 120, cooldownLeft = 12, outrangedVictim = false))
+    assert( ! KiteWounds.kitesShields(pvzDuel = false, pvpRules = true, shieldPoints = 20, totalHp = 120, cooldownLeft = 11, outrangedVictim = false))
+    assert( ! KiteWounds.kitesShields(pvzDuel = false, pvpRules = true, shieldPoints = 80, totalHp = 81, cooldownLeft = 11, outrangedVictim = false))
+    assert( ! KiteWounds.kitesShields(pvzDuel = false, pvpRules = false, shieldPoints = 0, totalHp = 0, cooldownLeft = 30, outrangedVictim = false))
   }
 
   test("wounded mirror duels kite the same way (1DragWounded_v_1Zeal)") {

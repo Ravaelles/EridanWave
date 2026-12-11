@@ -74,12 +74,26 @@ object KiteWounds {
     * yields - a half-shield hull trading against fresh guns donates
     * itself while its own gun is still out. Same PvZ/mirror scope as
     * the wounded bars beside it; loaded guns spend instead of yielding. */
-  val shieldKiteShields: Int = 40
+  /** Deep-shield kite, in shields (owner order, 16Drag_v_16Drag A/B):
+    * a hull that burned through to twenty shields with twelve-plus
+    * frames on the gun yields - past this point the next trade kills,
+    * so the hull banks the hull instead of donating it. */
+  val shieldKiteDeepShields: Int = 20
 
-  val shieldKiteCooldown: Int = 8
+  val shieldKiteDeepCooldown: Int = 12
 
-  def kitesShields(pvzDuel: Boolean, pvpRules: Boolean, shieldPoints: Int, cooldownLeft: Int, outrangedVictim: Boolean): Boolean =
-    (pvzDuel || pvpRules) && shieldPoints <= shieldKiteShields && cooldownLeft >= shieldKiteCooldown && ! outrangedVictim
+  /** Holed-hull kite, in total HP (owner order, 16Drag_v_16Drag A/B):
+    * at eighty total HP with six-plus frames on the gun the hull yields
+    * however intact its shields look - hit points never come back, so a
+    * holed hull spends nothing standing. */
+  val hullKiteHp: Int = 80
+
+  val hullKiteCooldown: Int = 6
+
+  def kitesShields(pvzDuel: Boolean, pvpRules: Boolean, shieldPoints: Int, totalHp: Int, cooldownLeft: Int, outrangedVictim: Boolean): Boolean =
+    (pvzDuel || pvpRules) && ! outrangedVictim && (
+      (shieldPoints <= shieldKiteDeepShields && cooldownLeft >= shieldKiteDeepCooldown) ||
+      (totalHp <= hullKiteHp && cooldownLeft >= hullKiteCooldown))
   /** One-touch no-attack (owner order, watched game): below 18 total
    * HP a zealot volley (2x8) kills - never plant the loaded gun with
    * blades inside 3.6 tiles, kite through it on the 12-tile stride

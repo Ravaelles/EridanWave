@@ -190,7 +190,10 @@ class KiteDecisionSuite extends AnyFunSuite {
       nearestMeleeTiles = 5.0)
     assert(KiteDecision.decide(dragoon, zealot, base7.copy(totalHealth = 70, hitPoints = 0, shieldWound = 10, shieldPoints = 70)) == StandDown)
     assert(KiteDecision.decide(dragoon, zealot, base7.copy(totalHealth = 100, hitPoints = 40, shieldWound = 10, shieldPoints = 70)) == HoldGround)
-    assert(KiteDecision.decide(dragoon, zealot, base7.copy(cooldownLeft = 6, totalHealth = 60, hitPoints = 0, shieldWound = 20, shieldPoints = 60)) == HoldGround)
+    // Holed hulls yield instead (owner order, 16Drag_v_16Drag A/B 2W/0L):
+    // sixty total HP with six on the gun kites out instead of holding
+    // the rim - standing donated fuller trades in pack fights.
+    assert(KiteDecision.decide(dragoon, zealot, base7.copy(cooldownLeft = 6, totalHealth = 60, hitPoints = 0, shieldWound = 20, shieldPoints = 60)) == StandDown)
   }
 
   test("closing hydras do not press a fresh healthy hull") {
@@ -450,8 +453,9 @@ class KiteDecisionSuite extends AnyFunSuite {
 
   test("a reaching foe past three and a half never kites the rim") {
     // Below both bars only, like the sturdy hold above (cooldown 6:
-    // the wounded bar starts at seven, and seventy health would trip
-    // it there).
+    // the wounded bar starts at seven). Seventy health at six yields
+    // instead (owner order, 16Drag_v_16Drag A/B 2W/0L): a holed hull
+    // spends nothing holding the rim in a pack fight.
     val held = base.copy(
       cooldownLeft = 6,
       totalHealth = 70,
@@ -467,7 +471,7 @@ class KiteDecisionSuite extends AnyFunSuite {
       hasHittable = false,
       nearestEnemyTiles = 4.0,
       nearestMeleeTiles = 5.0)
-    assert(KiteDecision.decide(dragoon, zealot, held) == HoldGround)
+    assert(KiteDecision.decide(dragoon, zealot, held) == StandDown)
     val fled = held.copy(nothingReachesWithBonus = false)
     assert(KiteDecision.decide(dragoon, zealot, fled) == StandDown)
   }

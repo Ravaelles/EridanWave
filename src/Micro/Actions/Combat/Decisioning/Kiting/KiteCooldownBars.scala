@@ -125,7 +125,7 @@ object KiteCooldownBars {
    * longer guns keep their plant like beside them.
    */
   def shieldBar(dragoon: DragoonDuel, zergRules: Boolean, pvpRules: Boolean, f: KiteSituation): Option[KiteVerdict] = {
-    if (f.isDragoon && f.hasVictim && KiteWounds.kitesShields(zergRules, pvpRules, f.shieldPoints, f.cooldownLeft, f.outrangedVictim)) {
+    if (f.isDragoon && f.hasVictim && KiteWounds.kitesShields(zergRules, pvpRules, f.shieldPoints, f.totalHealth, f.cooldownLeft, f.outrangedVictim)) {
       // Firing log (owner order): the next batch reads shield yields
       // off the log instead of re-deriving them - a silent kite is
       // invisible survival.
