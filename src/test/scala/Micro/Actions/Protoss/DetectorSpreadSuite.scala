@@ -5,25 +5,35 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class DetectorSpreadSuite extends AnyFunSuite {
 
-  test("observers keep six tiles off enemy detectors") {
-    assert(DetectorSpread.shouldYieldToDetector(5.9))
-    assert( ! DetectorSpread.shouldYieldToDetector(6.0))
-    assert(DetectorSpread.standOff(Pixel(0, 0), Pixel(96, 0)) == Pixel(-96, 0))
+  test("the eye holds outside what can see it, mobile detectors only") {
+    // Owner order: a fixed six-tile ring parks the eye revealed under
+    // Overlord eyes (seven) while the escorts close in - the ring reads
+    // the detector's own sight plus the margin instead. Static
+    // detectors never read this ring: a cannon cannot chase, so the gun
+    // legs own them and standing seen-but-out-of-range costs nothing.
+    assert(DetectorSpread.detectorSightMarginTiles == 2.0)
+    assert(DetectorSpread.detectorReleaseTiles == 2.0)
+    assert(DetectorSpread.shouldYieldToDetector(distTiles = 8.9, detectorSightTiles = 7.0))
+    assert( ! DetectorSpread.shouldYieldToDetector(distTiles = 9.0, detectorSightTiles = 7.0))
+    assert(DetectorSpread.shouldYieldToDetector(distTiles = 10.9, detectorSightTiles = 9.0))
+    assert( ! DetectorSpread.shouldYieldToDetector(distTiles = 11.0, detectorSightTiles = 9.0))
+    assert(DetectorSpread.standOffReleaseTiles(7.0) == 11.0)
+    assert(DetectorSpread.standOff(Pixel(0, 0), Pixel(96, 0), 9.0) == Pixel(-192, 0))
   }
 
-  test("the standoff latch enters sharp and releases past the margin") {
+  test("the standoff latch enters sharp and releases past both margins") {
     DetectorSpread.reset()
-    assert(DetectorSpread.standOffLatched(1, 5.9))
-    assert(DetectorSpread.standOffLatched(1, 6.1))
-    assert(DetectorSpread.standOffLatched(1, 7.9))
-    assert( ! DetectorSpread.standOffLatched(1, 8.1))
-    assert( ! DetectorSpread.standOffLatched(1, 6.1))
+    assert(DetectorSpread.standOffLatched(1, 8.9, 7.0))
+    assert(DetectorSpread.standOffLatched(1, 9.1, 7.0))
+    assert(DetectorSpread.standOffLatched(1, 10.9, 7.0))
+    assert( ! DetectorSpread.standOffLatched(1, 11.1, 7.0))
+    assert( ! DetectorSpread.standOffLatched(1, 9.1, 7.0))
   }
 
   test("a fresh eye only yields past the sharp edge") {
     DetectorSpread.reset()
-    assert(DetectorSpread.standOffLatched(7, 5.9))
-    assert( ! DetectorSpread.standOffLatched(8, 6.1))
+    assert(DetectorSpread.standOffLatched(7, 4.9, 3.0))
+    assert( ! DetectorSpread.standOffLatched(8, 5.1, 3.0))
   }
 
   test("vessels keep eleven tiles off, latched like the generic ring") {

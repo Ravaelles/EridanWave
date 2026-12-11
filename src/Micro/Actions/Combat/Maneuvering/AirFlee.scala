@@ -33,6 +33,21 @@ object AirFlee {
   def marginTiles(wound01: Double, lowTiles: Double, highTiles: Double): Double =
     WoundMargin(lowTiles, highTiles).tiles(wound01)
 
+  /**
+   * Reach-aware margin, in tiles (owner order): the wound band never
+   * parks a hull inside the longest gun answering it - a fresh eye
+   * fleeing a cannon to six tiles sits inside its seven-tile reach
+   * and dies standing, so the margin clears the worst reach plus the
+   * buffer instead. Pure numbers for the suite.
+   */
+  def reachMarginTiles(
+    wound01: Double,
+    lowTiles: Double,
+    highTiles: Double,
+    worstReachTiles: Double,
+    bufferTiles: Double = 2.0): Double =
+    math.max(marginTiles(wound01, lowTiles, highTiles), worstReachTiles + bufferTiles)
+
   /** Centroid of the threats, single or many: one answer, no convergence split. */
   def focus(threats: Seq[Pixel]): Option[Pixel] =
     if (threats.isEmpty) None else Some(Maff.centroid(threats))

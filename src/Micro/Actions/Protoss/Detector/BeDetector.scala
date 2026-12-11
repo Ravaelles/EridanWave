@@ -249,13 +249,22 @@ object BeDetector extends Action with PerGame {
   private def fleeAttackers(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Observer(unit)) return false
 
-    val threats = With.units.enemy.view.filter(e =>
-      e.alive && e.likelyStillThere && e.unitClass.canAttack(unit)).map(_.pixel).toSeq
+    // Reach-aware margin (owner order): the wound band never parks the
+    // eye inside the longest gun answering it - a fresh eye fleeing a
+    // cannon to six tiles sits inside its seven-tile reach and dies
+    // standing, so the margin clears the worst reach plus the buffer.
+    val foes = With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && e.unitClass.canAttack(unit)).toSeq
+    val marginTiles = AirFlee.reachMarginTiles(
+      unit.woundPercent(),
+      marginLowTiles,
+      marginHighTiles,
+      foes.map(_.pixelRangeAgainst(unit) * Maff.inv32).reduceOption(_ max _).getOrElse(0.0))
     AirFlee.fleeScored(
       unit.pixel,
-      threats.map(t => (t, AirFlee.triggerTiles * 32.0 - unit.pixelDistanceCenter(t))),
+      foes.map(t => (t.pixel, AirFlee.triggerTiles * 32.0 - unit.pixelDistanceCenter(t.pixel))),
       _ > 0.0,
-      AirFlee.marginTiles(unit.woundPercent(), marginLowTiles, marginHighTiles) * 32.0,
+      marginTiles * 32.0,
       With.mapPixelWidth,
       With.mapPixelHeight).exists(dest => {
       unit.cherryVisUnitLog("ObserverFlee")
@@ -341,11 +350,17 @@ object BeDetector extends Action with PerGame {
     })
   }
 
-  /** Observer keep-off: never close inside six tiles of an enemy detector; back straight out instead. */
+  /** Observer keep-off: never close inside an enemy detector's sight plus the margin; back straight out instead. */
   private def keepOffDetectors(unit: FriendlyUnitInfo): Boolean = {    if ( ! Protoss.Observer(unit)) return false
 
-    // Nearest enemy detector, regardless of id: foe ids carry no seniority.
-    val nearest = Maff.minBy(With.units.enemy.view.filter(e => e.alive && e.unitClass.isDetector))(unit.pixelDistanceEdge)
+    // Mobile detectors only, sight-relative (owner order): the eye holds
+    // outside what can see it - a fixed six-tile ring parks it revealed
+    // under Overlord eyes (seven) while the escorts close in. Static
+    // detectors keep the gun legs above, never this ring: a cannon
+    // cannot chase, so standing seen-but-out-of-range costs nothing.
+    // Nearest mobile enemy detector, regardless of id: foe ids carry no seniority.
+    val nearest = Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.unitClass.isDetector && ! e.unitClass.isBuilding))(unit.pixelDistanceEdge)
     // Latch-input probe: the standoff flips run-length-one in hunter
     // games and the latch itself is pinned, so either the detector set
     // or visibility flickers underneath it. Log the inputs per frame -
@@ -354,11 +369,13 @@ object BeDetector extends Action with PerGame {
     nearest match {
       case Some(foe) =>
         val distTiles = unit.tileDistanceEdge(foe)
-        val latched = DetectorSpread.standOffLatched(unit.id, distTiles)
-        Debugging.Probe.note("StandOff", unit.id, f"det=${foe.id} dist=$distTiles%.1f vis=${foe.visible} latched=$latched")
+        val sightTiles = foe.sightPixels * Maff.inv32
+        val latched = DetectorSpread.standOffLatched(unit.id, distTiles, sightTiles)
+        Debugging.Probe.note("StandOff", unit.id, f"det=${foe.id} dist=$distTiles%.1f sight=$sightTiles%.1f latched=$latched")
         if (latched) {
           unit.cherryVisUnitLog("ObserverStandOff")
-          unit.agent.forceTo(DetectorSpread.standOff(unit.pixel, foe.pixel))
+          unit.agent.forceTo(DetectorSpread.standOff(
+            unit.pixel, foe.pixel, sightTiles + DetectorSpread.detectorSightMarginTiles))
           Commander.move(unit)
           true
         } else false

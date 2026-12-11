@@ -57,6 +57,16 @@ class AirFleeSuite extends AnyFunSuite {
       AirFlee.marginLowTiles, AirFlee.marginHighTiles, AirFlee.groundTriggerTiles).isEmpty)
   }
 
+  test("the wound band never parks inside the longest answering gun") {
+    // Owner order: a fresh eye fleeing a cannon to six tiles sits inside
+    // its seven-tile reach and dies standing - the margin clears the
+    // worst reach plus the buffer instead.
+    assert(AirFlee.reachMarginTiles(0.0, 6.0, 12.0, 7.0) == 9.0)
+    assert(AirFlee.reachMarginTiles(0.0, 6.0, 12.0, 4.0) == 6.0)
+    assert(AirFlee.reachMarginTiles(1.0, 6.0, 12.0, 7.0) == 12.0)
+    assert(AirFlee.reachMarginTiles(1.0, 6.0, 12.0, 11.0) == 13.0)
+  }
+
   test("no score or no latch means no scored flee") {
     assert(AirFlee.fleeScored(Pixel(2000, 2000), Seq.empty, _ => true, 128.0, mapW, mapH).isEmpty)
     assert(AirFlee.fleeScored(Pixel(2000, 2000), Seq((Pixel(2100, 2000), 5.0)), _ => false, 128.0, mapW, mapH).isEmpty)

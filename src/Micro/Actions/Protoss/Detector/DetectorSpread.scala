@@ -14,12 +14,25 @@ object DetectorSpread {
   /** Same-type eyes keep at least this apart, in tiles (`Separation` carries the rule). */
   val minDistTiles: Double = 15.0
 
-  /** Observers keep this clear of enemy detectors, in tiles. */
-  val enemyKeepOffTiles: Double = 6.0
+  /** Margin past a mobile detector's own sight, in tiles (owner order):
+    * the eye holds outside what can see it - a fixed six-tile ring parks
+    * it revealed under Overlord eyes (seven) while the escorts close in.
+    * Static detectors keep the gun legs below, never this ring: a cannon
+    * cannot chase, so standing seen-but-out-of-range costs nothing. */
+  val detectorSightMarginTiles: Double = 2.0
 
-  /** Inside the keep-off radius the eye backs away instead of closing. */
-  def shouldYieldToDetector(distTiles: Double): Boolean =
-    distTiles < enemyKeepOffTiles
+  /** Release past the sight-relative keep-off, in tiles: same latched
+    * shape as the Vessel ring, so the escort pull cannot flap the eye
+    * on the edge. */
+  val detectorReleaseTiles: Double = 2.0
+
+  /** Inside the detector's sight plus the margin the eye backs away. */
+  def shouldYieldToDetector(distTiles: Double, detectorSightTiles: Double): Boolean =
+    distTiles < detectorSightTiles + detectorSightMarginTiles
+
+  /** Past the sight plus both margins the eye resumes instead of backing. */
+  def standOffReleaseTiles(detectorSightTiles: Double): Double =
+    detectorSightTiles + detectorSightMarginTiles + detectorReleaseTiles
 
   /**
    * Science Vessels keep-off, in tiles: a Vessel sees eleven out, so an
@@ -34,32 +47,24 @@ object DetectorSpread {
     distTiles < vesselKeepOffTiles
 
   /**
-   * Standoff release margin, in tiles: a yielding eye keeps backing off
-   * until the detector is this far past the keep-off radius. The escort
-   * (monitor layer, every frame) pulls toward the pack while the brain
-   * pushes off the detector, so a sharp edge alternates hundreds of
-   * times - live games show StandOff/Escort flipping 1400-2200 times on
-   * one eye until hunters catch it. Latched LoneMarch shape: enter sharp,
-   * hold inside the band, release past the margin. Per-eye, reset per game.
+   * Yield latch, per eye: enter sharp at the sight-relative edge, hold
+   * inside the band, release past both margins - the escort pull cannot
+   * flap the eye on the edge. Per-eye, reset per game.
    */
-  val standOffReleaseTiles: Double = 2.0
-
-  def standOffReleaseDistTiles: Double = enemyKeepOffTiles + standOffReleaseTiles
-
   private val yielding = new Latch
 
   def reset(): Unit = { yielding.reset(); yieldingVessel.reset() }
 
-  def standOffLatched(eyeId: Int, distTiles: Double): Boolean =
+  def standOffLatched(eyeId: Int, distTiles: Double, detectorSightTiles: Double): Boolean =
     yielding(
       eyeId,
-      fires    = shouldYieldToDetector(distTiles),
-      releases = distTiles > standOffReleaseDistTiles,
-      initial  = shouldYieldToDetector(distTiles))
+      fires    = shouldYieldToDetector(distTiles, detectorSightTiles),
+      releases = distTiles > standOffReleaseTiles(detectorSightTiles),
+      initial  = shouldYieldToDetector(distTiles, detectorSightTiles))
 
-  /** Full standoff from an enemy detector along the ray past us. */
-  def standOff(us: Pixel, them: Pixel): Pixel =
-    them.project(us, enemyKeepOffTiles * 32.0)
+  /** Full standoff past the detector's sight plus the margin. */
+  def standOff(us: Pixel, them: Pixel, keepOffTiles: Double): Pixel =
+    them.project(us, keepOffTiles * 32.0)
 
   /**
    * Vessel standoff release, in tiles: same latched shape as the generic
