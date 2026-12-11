@@ -27,4 +27,15 @@ class DressSnapshotSuite extends AnyFunSuite {
     assert(DressSnapshot.farFromPackHeld(id + 1, distTiles = 6.0, bandTiles = 6.0) == false)
     assert( ! DressSnapshot.farFromPackHeld(id, distTiles = 5.4, bandTiles = 6.0))
   }
+
+  test("a cooling gun always dresses, never duels empty (15Drag_v_16Drag)") {
+    // Owner order: a ranged hull with an emptying gun belongs in its
+    // slot - the line volleys, cools home, and volleys again. Melee
+    // brawls in contact instead of posing.
+    assert(DressSnapshot.formationCooldownFrames == 15)
+    assert(DressSnapshot.coolsInFormation(isRanged = true, cooldownLeft = 15))
+    assert(DressSnapshot.coolsInFormation(isRanged = true, cooldownLeft = 40))
+    assert( ! DressSnapshot.coolsInFormation(isRanged = true, cooldownLeft = 14))
+    assert( ! DressSnapshot.coolsInFormation(isRanged = false, cooldownLeft = 30))
+  }
 }

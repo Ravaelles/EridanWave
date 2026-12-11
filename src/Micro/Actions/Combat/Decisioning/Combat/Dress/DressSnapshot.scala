@@ -197,6 +197,21 @@ object DressSnapshot {
   def dressesDrillApproach(dressLatched: Boolean, drilling: Boolean, trackedFoe: Boolean): Boolean =
     dressLatched || (drilling && trackedFoe)
 
+  /** Cooling formation bar, in cooldown frames (owner order,
+    * 15Drag_v_16Drag): a ranged hull this cooling belongs in its slot,
+    * never in a duel it cannot shoot - the line volleys, cools home,
+    * and volleys again instead of dueling empty. */
+  val formationCooldownFrames: Int = 15
+
+  /**
+   * Cooling formation (pure flags for the suite, owner order): a ranged
+   * hull with an emptying gun dresses whatever the pack does - the slot
+   * is the only safe place for a gun that cannot answer. Melee brawls
+   * in contact instead of posing.
+   */
+  def coolsInFormation(isRanged: Boolean, cooldownLeft: Int): Boolean =
+    isRanged && cooldownLeft >= formationCooldownFrames
+
   /**
    * Formation gate (shared with the Hunt stage): the dressed line owns
    * outranged frames, so a ghost hunt never walks it out of formation.
@@ -216,6 +231,14 @@ object DressSnapshot {
     // halfway - only a visibly fleeing target keeps its chase.
     if (combat.shouldRetreat) return false
     if (combat.shouldChase && combat.target.exists(t => t.visible && t.likelyStillThere && t.speedApproaching(unit) < 0)) return false
+
+    // Cooling guns always dress (owner order, 15Drag_v_16Drag): a ranged
+    // hull with an emptying gun belongs in its slot, never in a duel it
+    // cannot shoot - the line volleys, cools home, and volleys again.
+    // Contact still belongs to the kite and the duel (a hull standing
+    // under fire donates it); stragglers rally home through the walk
+    // below instead of dressing scattered.
+    if (coolsInFormation( ! unit.unitClass.melee, unit.cooldownLeft)) return true
 
     // Stragglers rally, they never dress: past the leash the march owns
     // the frame (rally, catch-up), inside it the line owns it. Same six
