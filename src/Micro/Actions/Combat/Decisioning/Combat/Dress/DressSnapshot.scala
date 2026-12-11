@@ -12,7 +12,6 @@ import ProxyBwapi.Races.Terran
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Tactic.Squads.Decisions.SquadState
 import Tactic.Squads.MarchOrders
-import Tactic.Squads.MarchOrders
 import Utilities.Latch
 
 /**

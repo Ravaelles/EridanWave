@@ -53,11 +53,11 @@ object AdvanceGate {
     else Formation
 
   /**
-   * Advance vote (pure flags for the suite): a posture reads its own
-   * advance (suicide and yolo bypass, marching home vetoes); without
-   * a posture the latched verdict rides through the sim seesaw;
-   * a committed UMS duelist advances on top of either. No game
-   * access - the seam feeds it live rows.
+   * Posture vote (pure flags for the suite): a posture reads its own
+   * advance (suicide and yolo bypass, marching home vetoes, a quiet
+   * drill vetoes everything) - without a posture the latched verdict
+   * rides through the sim seesaw; a committed UMS duelist advances on
+   * top of either vote. No game access - the seam feeds it live rows.
    */
   def decide(
     postureAdvances: Option[Boolean],
@@ -65,11 +65,12 @@ object AdvanceGate {
     marchHome: Boolean,
     held: MotionVerdict.Mode,
     fightConsensus: Boolean,
-    umsDuelistAdvances: Boolean): Boolean =
-    (postureAdvances match {
+    umsDuelistAdvances: Boolean,
+    drillQuiet: Boolean = false): Boolean =
+    ! drillQuiet && ((postureAdvances match {
       case Some(advances) => (advances || suicideOrYolo) && ! marchHome
       case None           => EngageAdvance.posturelessAdvance(held, fightConsensus, marchHome)
-    }) || umsDuelistAdvances
+    }) || umsDuelistAdvances)
 
   /**
    * Committed UMS duelists advance while no retreat is held (owner
@@ -114,13 +115,20 @@ object AdvanceGate {
   /** Thin seam: reads the world, the vote decides. */
   def advance(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     val posture = unit.squad.flatMap(_.battlePosture)
+    // Quiet drill stands the duel down (owner order): while the pack
+    // forms with no contact the line dresses instead of dueling - a
+    // UMS-only leash so AdvanceGate never fights Formation over the
+    // opening. Ladder keeps today's vote.
+    val drillQuiet = With.umsMode && Tactic.Squads.MarchOrders.isDrilling(unit) &&
+      ! unit.agent.shouldFight && unit.matchups.threatsInRange.isEmpty && unit.matchups.targetsInRange.isEmpty
     decide(
       posture.map(ClusterPosture.advances),
       SuicideMission.held(unit) || With.yolo.active,
       unit.squadIntent.marchHome,
       MotionVerdict.held(unit.id, With.frame),
       combat.fightConsensus,
-      umsDuelistsAdvance(unit))
+      umsDuelistsAdvance(unit),
+      drillQuiet)
   }
 
   /**
