@@ -48,6 +48,17 @@ class AdvanceGateSuite extends AnyFunSuite {
       held = MotionVerdict.Advance, fightConsensus = false, umsDuelistAdvances = true))
   }
 
+  test("one frame owns exactly one posture: retreat, fight, rally, formation") {
+    // Owner order: survival first, then the duel, then the rejoin, then
+    // the dress - one answer, no abstains, legs never re-derive it.
+    assert(AdvanceGate.decidePosture(advance = true, straggler = true, retreatHeld = true) == AdvanceGate.Retreat)
+    assert(AdvanceGate.decidePosture(advance = true, straggler = true, retreatHeld = false) == AdvanceGate.Fight)
+    assert(AdvanceGate.decidePosture(advance = true, straggler = false, retreatHeld = false) == AdvanceGate.Fight)
+    assert(AdvanceGate.decidePosture(advance = false, straggler = true, retreatHeld = false) == AdvanceGate.Rally)
+    assert(AdvanceGate.decidePosture(advance = false, straggler = false, retreatHeld = false) == AdvanceGate.Formation)
+    assert(AdvanceGate.decidePosture(advance = false, straggler = false, retreatHeld = true) == AdvanceGate.Retreat)
+  }
+
   test("the gate needs eyes inside fifteen tiles, nothing farther") {
     // Owner order (Drag_v_LingsUpg endgame): with no visible enemy
     // inside fifteen the duel owns nothing - the march mill at the goal

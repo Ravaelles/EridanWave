@@ -28,6 +28,12 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
     // Who duels: the posture, the mission, the latch or the committed
     // UMS duelist - one vote, so the march and the technique agree.
     val advance = AdvanceGate.advance(unit, combat)
+    // Frame posture (owner order: one question, one decider): the vote
+    // above plus the straggler and retreat reads name exactly one
+    // posture per frame - advisory and probed today, execution migrates
+    // posture by posture. Legs never re-derive it.
+    val posture = AdvanceGate.posture(unit, advance)
+    Debugging.Probe.note("Posture", unit.id, posture.key)
     // Arbitration window (live since Step 3): the stages stamp their
     // reason in the shared template and post UnitIntention bids; the
     // resolve issues the winner once - highest rank wins, first posted

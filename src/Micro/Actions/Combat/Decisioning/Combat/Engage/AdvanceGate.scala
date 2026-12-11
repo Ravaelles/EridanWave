@@ -2,9 +2,11 @@ package Micro.Actions.Combat.Decisioning.Combat.Engage
 
 import Information.Battles.ArmyStrength
 import Lifecycle.With
+import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Combat.{Combat, EngageAdvance}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{ClusterPosture, MotionVerdict, RetreatVerdict, SuicideMission}
+import Tactic.Squads.Decisions.{ClusterPosture, MotionVerdict, RetreatVerdict, SquadRally, SuicideMission}
+import Utilities.?
 
 /**
  * Advance gate (owner order, FightFlow): who duels this frame - the
@@ -13,8 +15,42 @@ import Tactic.Squads.Decisions.{ClusterPosture, MotionVerdict, RetreatVerdict, S
  * duelist. One narrow seam (game reads) over one pure vote (suite),
  * so the march gate above and the technique below never disagree
  * about whose frame it is. CombatEngagement sequences, never votes.
+ *
+ * Frame menu (owner order: one question, one decider): every combat
+ * frame answers exactly one posture, and legs only execute it - never
+ * vote a second one. Fight hands the feet to the duel (Close, Volley,
+ * Kite and the rest inside); Formation dresses, rallies and holds
+ * slots (the Dress behavior owns all three); Rally rejoins the pack
+ * centroid (loners past six tiles with fewer than two mates); Retreat
+ * marches home on the held verdict. KiteAway stays a duel technique
+ * inside Fight, never a top-level split. The vote below names the
+ * posture, the probe chain shows it; execution migrates posture by
+ * posture, each with its own A/B - never by rewriting the dispatch.
  */
 object AdvanceGate {
+
+  /** Frame posture (owner order): the only answers a frame may give. */
+  sealed trait Posture { def key: String }
+
+  case object Fight extends Posture { val key: String = "Fight" }
+
+  case object Formation extends Posture { val key: String = "Formation" }
+
+  case object Rally extends Posture { val key: String = "Rally" }
+
+  case object Retreat extends Posture { val key: String = "Retreat" }
+
+  /**
+   * Posture vote (pure flags for the suite): survival first, then the
+   * duel, then the rejoin, then the dress - one answer, no abstains.
+   * The seam feeds it the advance vote above plus the straggler and
+   * retreat reads; legs never re-derive it.
+   */
+  def decidePosture(advance: Boolean, straggler: Boolean, retreatHeld: Boolean): Posture =
+    if (retreatHeld) Retreat
+    else if (advance) Fight
+    else if (straggler) Rally
+    else Formation
 
   /**
    * Advance vote (pure flags for the suite): a posture reads its own
@@ -85,5 +121,21 @@ object AdvanceGate {
       MotionVerdict.held(unit.id, With.frame),
       combat.fightConsensus,
       umsDuelistsAdvance(unit))
+  }
+
+  /**
+   * Posture seam (thin game reads over the pure vote above): the
+   * straggler read mirrors MarchLegs' rally leg bit for bit (six tiles,
+   * fewer than two mates in two), so the vote and the feet never
+   * disagree about who rejoins. Retreat reads the shared held verdict.
+   */
+  def posture(unit: FriendlyUnitInfo, advance: Boolean): Posture = {
+    val straggler = unit.squad.exists(squad => {
+      val pack = ?(unit.flying, squad.centroidAir, squad.centroidGround)
+      val matesNear = squad.units.count(o => o != unit && o.alive && o.unitClass.isWarrior &&
+        unit.tileDistanceCenter(o.pixel) < SquadRally.rallyPackMateTiles)
+      SquadRally.shouldRallyPack(unit.pixelDistanceCenter(pack) * Maff.inv32, matesNear)
+    })
+    decidePosture(advance, straggler, RetreatVerdict.held(unit.id, With.frame))
   }
 }
