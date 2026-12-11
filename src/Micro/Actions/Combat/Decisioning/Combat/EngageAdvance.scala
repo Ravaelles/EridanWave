@@ -161,6 +161,37 @@ object EngageAdvance {
     * never the march. */
   val contactDuelTiles: Double = 2.0
 
+  /** Approach pace, in frames (owner order, 15Drag_v_16Drag): a far
+    * approach walks one step in this many - holds own the rest, and a
+    * hold auto-fires the moment the foe walks in, so receiving costs
+    * nothing while lunging across the map costs the concave. */
+  val approachPaceFrames: Int = 4
+
+  /** Paced-approach band, in tiles beyond our reach (owner order,
+    * 15Drag_v_16Drag): past the contact band the walk is an approach,
+    * never a duel - the duel keeps full speed inside it. */
+  val approachPaceBandTiles: Double = 2.0
+
+  /**
+   * Paced approach (pure flags for the suite, owner order,
+   * 15Drag_v_16Drag): UMS guns closing from past the contact band
+   * while the squad forms advance at quarter pace - one step in four,
+   * holds otherwise. Blades run their contact down at full speed (they
+   * only bill it there), rejoining stragglers catch up unpaced, lone
+   * hulls and formed squads keep today's walk, and contact duels never
+   * pace.
+   */
+  def pacesApproach(
+    umsMode: Boolean,
+    isMelee: Boolean,
+    forming: Boolean,
+    rejoining: Boolean,
+    beyondTiles: Double,
+    frame: Int,
+    unitId: Int): Boolean =
+    umsMode && ! isMelee && forming && ! rejoining && beyondTiles > approachPaceBandTiles &&
+      (frame + unitId) % approachPaceFrames != 0
+
   /**
    * Duel owns contact (pure flags for the suite): a foe inside our
    * reach plus the contact band hands every foot to the duel - march

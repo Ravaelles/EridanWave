@@ -272,4 +272,21 @@ class EngageAdvanceSuite extends AnyFunSuite {
     assert(EngageAdvance.blocksCloseOnRecentAttack(framesSinceSquadAttack = 30))
     assert( ! EngageAdvance.blocksCloseOnRecentAttack(framesSinceSquadAttack = 31))
   }
+
+  test("a forming gun closes at quarter pace, duels at full speed (15Drag_v_16Drag)") {
+    // Owner order: UMS guns closing from past the contact band while
+    // the squad forms advance one step in four - holds own the rest
+    // and auto-fire receives. Contact duels, blades, rejoining
+    // stragglers, lone hulls and formed squads keep today's walk.
+    assert(EngageAdvance.approachPaceFrames == 4)
+    assert(EngageAdvance.approachPaceBandTiles == 2.0)
+    assert(EngageAdvance.pacesApproach(umsMode = true, isMelee = false, forming = true, rejoining = false, beyondTiles = 2.01, frame = 1, unitId = 0))
+    assert(EngageAdvance.pacesApproach(umsMode = true, isMelee = false, forming = true, rejoining = false, beyondTiles = 20.0, frame = 2, unitId = 0))
+    assert( ! EngageAdvance.pacesApproach(umsMode = true, isMelee = false, forming = true, rejoining = false, beyondTiles = 2.01, frame = 0, unitId = 0))
+    assert( ! EngageAdvance.pacesApproach(umsMode = true, isMelee = false, forming = true, rejoining = false, beyondTiles = 2.0, frame = 1, unitId = 0))
+    assert( ! EngageAdvance.pacesApproach(umsMode = true, isMelee = false, forming = true, rejoining = true, beyondTiles = 20.0, frame = 1, unitId = 0))
+    assert( ! EngageAdvance.pacesApproach(umsMode = true, isMelee = true, forming = true, rejoining = false, beyondTiles = 20.0, frame = 1, unitId = 0))
+    assert( ! EngageAdvance.pacesApproach(umsMode = true, isMelee = false, forming = false, rejoining = false, beyondTiles = 20.0, frame = 1, unitId = 0))
+    assert( ! EngageAdvance.pacesApproach(umsMode = false, isMelee = false, forming = true, rejoining = false, beyondTiles = 20.0, frame = 1, unitId = 0))
+  }
 }
