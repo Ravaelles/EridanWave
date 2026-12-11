@@ -118,6 +118,23 @@ object KiteVolley {
   def plantsLoadedVolley(cooldownLeft: Int, totalHealth: Int, hasVictim: Boolean, hasHittable: Boolean): Boolean =
     hasVictim && hasHittable && cooldownLeft <= 0 && totalHealth >= loadedPlantHp
 
+  /** Healthy-volley floor, in total HP (owner order, 16Drag_v_16Drag):
+    * a hull healthier than this never donates loaded volleys to a
+    * march - it plants and spends instead. Below it the kite and the
+    * duel keep their verdicts about yielding ground. */
+  val healthyVolleyHp: Int = 80
+
+  /**
+   * Plant instead of chasing (pure flags for the suite, owner order,
+   * 16Drag_v_16Drag): a healthy loaded dragoon in a live non-masonry
+   * duel with a warrior hittable holds and spends instead of marching
+   * past the volley - the designated pick stays (focus is never
+   * re-pointed), but the gun answers what it can hit. Chases, retreats
+   * and masonry walks keep today's legs.
+   */
+  def plantsInsteadOfChasing(isDragoon: Boolean, totalHealth: Int, cooldownLeft: Int, shouldFight: Boolean, hasLiveDuel: Boolean, hasHittableWarrior: Boolean): Boolean =
+    isDragoon && totalHealth > healthyVolleyHp && cooldownLeft <= 0 && shouldFight && hasLiveDuel && hasHittableWarrior
+
   /** Pack plant (owner order, Drag_v_Zeal grind): a blown margin with
     * the pack formed plants instead of kiting - the press is shared
     * across live mates and their volleys finish what one hull starts,
