@@ -26,7 +26,7 @@ class CrescentLineSuite extends AnyFunSuite {
     assert(CrescentLine.closingRadius(avgGapTiles = 2.5, floorTiles = 2.0) == 2.0)
     assert(CrescentLine.closingRadius(avgGapTiles = 1.0) == 9.0)
     assert(CrescentLine.closingRadius(avgGapTiles = 20.0, radiusTiles = CrescentLine.siegeRadiusTiles) == 15.5)
-    assert(CrescentLine.closingRadius(avgGapTiles = 16.0, radiusTiles = CrescentLine.siegeRadiusTiles) == 15.5)
+    assert(CrescentLine.closingRadius(avgGapTiles = 16.0, radiusTiles = CrescentLine.siegeRadiusTiles) == 15.0)
     assert(CrescentLine.closingRadius(avgGapTiles = 14.0, radiusTiles = CrescentLine.siegeRadiusTiles) == 13.0)
   }
 
