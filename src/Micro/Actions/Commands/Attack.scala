@@ -51,25 +51,9 @@ object Attack extends Action {
       hasHittable = unit.matchups.targetsInRange.nonEmpty)
 
   override def perform(unit: FriendlyUnitInfo): UnitControl = {
-    // Plant instead of chasing past the shot (owner order): a healthy
-    // loaded dragoon in a live non-masonry duel with a warrior hittable
-    // holds and spends instead of marching past the volley - Move orders
-    // never shoot, so the walk donates every shot until a chase
-    // re-points it. Scouts and suicide missions keep their orders; the
-    // walk resumes on its own once the gun cools.
-    if ( ! unit.agent.isScout && ! Tactic.Squads.Decisions.SuicideMission.assign(unit) && KiteVolley.plantsInsteadOfChasing(
-      Protoss.Dragoon(unit),
-      unit.totalHealth,
-      unit.cooldownLeft,
-      unit.agent.shouldFight,
-      unit.agent.toAttack.exists(t => t.alive && ! t.unitClass.isBuilding),
-      unit.matchups.targetsInRange.exists(_.unitClass.isWarrior))) {
-      Commander.hold(unit)
-      Debugging.Probe.note("Plant", unit.id, "plantchase")
-
-      return UnitControl.claimedIf( ! unit.ready)
-    }
-
+    // A/B baseline (temporary): plant gate bypassed to measure against
+    // the 0-3 with-plant batch - identical predicate stays in KiteVolley
+    // with its suite, only the wiring here sleeps for three games.
     Commander.attack(unit)
 
     UnitControl.claimedIf(! unit.ready)
