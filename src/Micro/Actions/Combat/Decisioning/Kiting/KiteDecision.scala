@@ -32,6 +32,42 @@ case object StandDown extends KiteVerdict
 
 object KiteDecision {
 
+  /** Cooling formation hold, in frames (owner order): past twelve frames
+    * on the gun the hull holds its formation slot instead of kiting
+    * away - ten frames per volley in line beat ten frames running
+    * from it, while the gun reloads anyway. */
+  val formationHoldCooldown: Int = 12
+
+  /** Cooling formation hold, in total HP (owner order): below sixty the
+    * hull repositions out of range instead - hit points never come
+    * back, so a holed hull spends nothing standing. */
+  val formationHoldHp: Int = 60
+
+  /** Cooling formation hold, in tiles (owner order): no melee inside
+    * this means standing costs nothing - a blade in the band owns the
+    * frame instead, and the duel keeps contact anyway. */
+  val formationHoldMeleeTiles: Double = 2.3
+
+  /**
+   * Cooling formation hold (pure numbers for the suite, owner order):
+   * a healthy cooling gun with no melee on top stands its slot down
+   * instead of kiting - KiteAway routes to Formation here, to
+   * Reposition everywhere the wound bars own. Longer guns keep their
+   * plant and closing hydras keep their press: both predate the hold.
+   */
+  def holdsCoolingFormation(
+    pvzDuel: Boolean,
+    pvpRules: Boolean,
+    hasVictim: Boolean,
+    cooldownLeft: Int,
+    totalHp: Int,
+    nearestMeleeTiles: Double,
+    outrangedVictim: Boolean,
+    hydraClosing: Boolean): Boolean =
+    (pvzDuel || pvpRules) && hasVictim && cooldownLeft > formationHoldCooldown &&
+      totalHp >= formationHoldHp && nearestMeleeTiles > formationHoldMeleeTiles &&
+      ! outrangedVictim && ! hydraClosing
+
   /**
    * Kite verdict (owner order, rule 11): one ordered place that answers
    * whether THIS hull yields THIS frame, and as what. Each question
@@ -62,6 +98,17 @@ object KiteDecision {
       .orElse(KiteEntryGates.gate(dragoon, scope.zergRules, scope.pvpRules, scope.terranPure, f))
       .orElse(KiteAbsolutes.flee(dragoon, f))
       .orElse(KitePosture.hold(dragoon, scope.zergRules, scope.pvpRules, scope.terranPure, f))
+      // Cooling formation hold (owner order): a healthy cooling gun
+      // with no melee on top stands its slot down instead of kiting -
+      // KiteAway routes to Formation here, to Reposition everywhere
+      // the wound bars own. Sits below every hold on purpose: rims,
+      // volleys, flees and committed chasers keep their frames, and
+      // below the bars: presses already claimed their Kites above.
+      // Only the duel-close escape yields to the slot. Terran keeps
+      // today's legs.
+      .orElse(if (f.isDragoon && KiteDecision.holdsCoolingFormation(
+        scope.zergRules, scope.pvpRules, f.hasVictim, f.cooldownLeft, f.totalHealth,
+        f.nearestMeleeTiles, f.outrangedVictim, f.hydraClosing)) Some(StandDown) else None)
       .orElse(KiteDuelClose.duel(dragoon, zealot, scope.zergRules, scope.pvpRules, scope.terranPure, f))
       .map {
         case k @ Kite(_) if ! KitePress.kitesLingsAbsolute(

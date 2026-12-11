@@ -2819,4 +2819,24 @@ class KiteDecisionSuite extends AnyFunSuite {
       lingClose33 = true)
     assert(KiteDecision.decide(dragoon, zealot, f) != Kite(packMeleeNearby = true))
   }
+
+  test("a healthy cooling gun holds its formation slot instead of kiting") {
+    // Owner order: past twelve frames on the gun with sixty-plus total
+    // HP and no melee inside 2.3 tiles the hull stands its slot down -
+    // ten frames per volley in line beat ten frames running from it.
+    // KiteAway routes to Formation here, to Reposition everywhere the
+    // wound bars own. Longer guns and closing hydras keep their frames.
+    assert(KiteDecision.formationHoldCooldown == 12)
+    assert(KiteDecision.formationHoldHp == 60)
+    assert(KiteDecision.formationHoldMeleeTiles == 2.3)
+    assert(KiteDecision.holdsCoolingFormation(pvzDuel = true, pvpRules = false, hasVictim = true, cooldownLeft = 13, totalHp = 60, nearestMeleeTiles = 2.31, outrangedVictim = false, hydraClosing = false))
+    assert(KiteDecision.holdsCoolingFormation(pvzDuel = false, pvpRules = true, hasVictim = true, cooldownLeft = 30, totalHp = 180, nearestMeleeTiles = 10.0, outrangedVictim = false, hydraClosing = false))
+    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = true, pvpRules = false, hasVictim = true, cooldownLeft = 12, totalHp = 60, nearestMeleeTiles = 2.31, outrangedVictim = false, hydraClosing = false))
+    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = true, pvpRules = false, hasVictim = true, cooldownLeft = 13, totalHp = 59, nearestMeleeTiles = 2.31, outrangedVictim = false, hydraClosing = false))
+    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = true, pvpRules = false, hasVictim = true, cooldownLeft = 13, totalHp = 60, nearestMeleeTiles = 2.3, outrangedVictim = false, hydraClosing = false))
+    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = true, pvpRules = false, hasVictim = false, cooldownLeft = 13, totalHp = 60, nearestMeleeTiles = 2.31, outrangedVictim = false, hydraClosing = false))
+    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = true, pvpRules = false, hasVictim = true, cooldownLeft = 13, totalHp = 60, nearestMeleeTiles = 2.31, outrangedVictim = true, hydraClosing = false))
+    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = true, pvpRules = false, hasVictim = true, cooldownLeft = 13, totalHp = 60, nearestMeleeTiles = 2.31, outrangedVictim = false, hydraClosing = true))
+    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = false, pvpRules = false, hasVictim = true, cooldownLeft = 13, totalHp = 60, nearestMeleeTiles = 2.31, outrangedVictim = false, hydraClosing = false))
+  }
 }
