@@ -55,6 +55,10 @@ object KiteDecision {
         f.cooldownLeft, f.lingClose33 || f.lingChase, f.shieldWound, f.localSkimRatio))
         Some(Kite(packMeleeNearby = f.hasMeleeNearby)) else None)
       .orElse(KiteEarlyHold.hold(f))
+      // Shield kite, below the early hold (owner order, 16Drag_v_16Drag):
+      // the committed chaser keeps its pinned hold above; everything
+      // else cooling and half-shield yields instead of trading.
+      .orElse(KiteCooldownBars.shieldBar(dragoon, scope.zergRules, scope.pvpRules, f))
       .orElse(KiteEntryGates.gate(dragoon, scope.zergRules, scope.pvpRules, scope.terranPure, f))
       .orElse(KiteAbsolutes.flee(dragoon, f))
       .orElse(KitePosture.hold(dragoon, scope.zergRules, scope.pvpRules, scope.terranPure, f))

@@ -113,4 +113,25 @@ object KiteCooldownBars {
 
     None
   }
+
+  /**
+   * Shield kite, below the early hold (owner order, 16Drag_v_16Drag):
+   * a dragoon down to forty shields with eight-plus frames on the gun
+   * always yields - half shields trading against fresh guns donate the
+   * hull while its own gun is still out. Sits below the early hold on
+   * purpose: a committed chaser met with a plantable gun keeps its
+   * pinned hold, everything else cooling and half-shield yields. Same
+   * PvZ/mirror scope and loaded-gun release as the wounded bars, and
+   * longer guns keep their plant like beside them.
+   */
+  def shieldBar(dragoon: DragoonDuel, zergRules: Boolean, pvpRules: Boolean, f: KiteSituation): Option[KiteVerdict] = {
+    if (f.isDragoon && f.hasVictim && KiteWounds.kitesShields(zergRules, pvpRules, f.shieldPoints, f.cooldownLeft, f.outrangedVictim)) {
+      // Firing log (owner order): the next batch reads shield yields
+      // off the log instead of re-deriving them - a silent kite is
+      // invisible survival.
+      Debugging.Probe.note("ShieldKite", f.unitId, f.shieldPoints + "sh cd" + f.cooldownLeft)
+      Some(Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear))
+    }
+    else None
+  }
 }

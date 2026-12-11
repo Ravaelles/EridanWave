@@ -68,6 +68,18 @@ object KiteWounds {
     * volley instead. */
   def kitesWoundedOutranged(zergRules: Boolean, pvpRules: Boolean, totalHp: Int, cooldownLeft: Int, foeDistTiles: Double, ownRangeTiles: Double, woundHp: Int, outrangedVictim: Boolean): Boolean =
     (zergRules || pvpRules) && totalHp < woundHp && cooldownLeft > 0 && foeDistTiles <= ownRangeTiles - woundedOutrangeTiles && ! outrangedVictim
+
+  /** Shield kite, in shields (owner order, 16Drag_v_16Drag): down to
+    * forty shields with eight-plus frames on the gun the hull always
+    * yields - a half-shield hull trading against fresh guns donates
+    * itself while its own gun is still out. Same PvZ/mirror scope as
+    * the wounded bars beside it; loaded guns spend instead of yielding. */
+  val shieldKiteShields: Int = 40
+
+  val shieldKiteCooldown: Int = 8
+
+  def kitesShields(pvzDuel: Boolean, pvpRules: Boolean, shieldPoints: Int, cooldownLeft: Int, outrangedVictim: Boolean): Boolean =
+    (pvzDuel || pvpRules) && shieldPoints <= shieldKiteShields && cooldownLeft >= shieldKiteCooldown && ! outrangedVictim
   /** One-touch no-attack (owner order, watched game): below 18 total
    * HP a zealot volley (2x8) kills - never plant the loaded gun with
    * blades inside 3.6 tiles, kite through it on the 12-tile stride
