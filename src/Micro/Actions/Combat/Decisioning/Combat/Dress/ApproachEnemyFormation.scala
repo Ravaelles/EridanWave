@@ -6,24 +6,19 @@ import Mathematics.Maff
 import Mathematics.Points.Pixel
 import Micro.Actions.Combat.Decisioning.Combat.Combat
 import Micro.Actions.Combat.Decisioning.Combat.Shared.VolleyHold
-import Micro.Actions.Combat.Decisioning.Formation.AdjustLineBack
-import Micro.Actions.Combat.Decisioning.Formation.AdjustLineForward
-import Micro.Actions.Combat.Decisioning.Formation.AdjustLineMate
-import Micro.Actions.Combat.Decisioning.Formation.AdjustLineVerdict
 import Micro.Actions.Combat.Decisioning.Formation.CrescentLine
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Terran
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo}
-import Tactic.Squads.Decisions.SquadState
 
 /**
  * Formation approach (owner order: fight positions, never charges):
  * a warrior the duel sends to fight with nothing hittable and no
- * contact dresses the line instead of attack-moving - slots when
- * scattered, hold when slotted, creep when dressed with a target past
- * the gun. Melee closes anyway, retreats march home, active chases
- * stay with the duel, overwhelming lines charge as today. Returns true
- * when it moved or held the unit.
+ * contact takes its formation slot instead of attack-moving - slots
+ * when scattered, hold when slotted, creep when dressed with a target
+ * past the gun. Melee closes anyway, retreats march home, active
+ * chases stay with the duel, overwhelming lines charge as today.
+ * Returns true when it moved or held the unit.
  */
 object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
 
@@ -51,89 +46,6 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
 
 
 
-
-  /**
-   * AdjustLine seam (owner order: never pose ahead of the pack): a hull
-   * ahead of the average walks straight back to average-minus-tolerance
-   * instead of dueling alone. Shared by engage()'s first claim and the
-   * Formation behavior so both draw the same line. Formation pending
-   * only: the ban in the body never lets it own a fighting frame.
-   */
-  def adjustLine(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
-    val drilling = unit.squad.exists(squad => SquadState.update(squad, With.frame) == SquadState.FormationPending)
-    val packFighting = DressSnapshot.packFighting(unit)
-    if ( ! AdjustLineVerdict.ownsFormingFrame(drilling, packFighting)) {
-      // Decline ledger (owner order, 4+3Zeal): name the closed gate so
-      // the trace answers why a hull never dresses - same shape as the
-      // CloseGate decline ledger below the duel. Change-only like every
-      // other probe.
-      Debugging.Probe.note("DressGate", unit.id, s"ban drill=$drilling fighting=$packFighting")
-
-      return false
-    }
-
-    // True stragglers walk to the pack (owner order, 4+3Zeal): past the
-    // pack leash the hull rejoins the centroid; inside the leash the
-    // dress below owns the frame. Rallying to the nearest mate preempts
-    // the dress forever - mates always stand past half a tile - so the
-    // line never forms and split clusters never merge.
-    if (DressSnapshot.farFromPack(unit)) return walkToPack(unit, combat)
-
-    // One snapshot for both gaps (owner order): the vanguard and
-    // the rear read the same line, never two vintages of it - a
-    // foe that dies between the two reads used to dress one step
-    // and yield the next. Yield first, then advance, like before.
-    DressSnapshot.lineSnapshot(unit) match {
-      case Some((snap, foe, own, avg)) if AdjustLineVerdict.appliesYield(snap, AdjustLineBack.vanguardGateTiles) =>
-          // Ahead of the pack: yield back toward the line (unchanged).
-          walkFormationStep(unit, combat, foe, AdjustLineBack.yieldStep(own, avg))
-      case Some((snap, foe, own, avg)) if AdjustLineVerdict.appliesAdvance(snap, AdjustLineBack.vanguardGateTiles) =>
-          // Behind the pack (owner order, Drag_v_HydraUpg): walk up to
-          // the line - the forward twin of the yield above, same walk,
-          // opposite step. Never the leash: aheadOfPack reads the
-          // vanguard verdict only.
-          walkFormationStep(unit, combat, foe, AdjustLineForward.advanceStep(own, avg))
-      case Some((snap, foe, own, avg)) =>
-        // Mate closeness second (owner order, 4+3Zeal): the line first,
-        // then the pack - a hull past fifteen hundredths of edge from
-        // its nearest mate steps in. Mate-first walking split the pack
-        // into two lines, so the dress above always votes first. The
-        // hold below names its numbers, so the trace answers why a
-        // parked hull never tightens.
-        DressSnapshot.rallyMate(unit) match {
-          case Some(mate) if AdjustLineVerdict.appliesMateClose(unit.pixelDistanceEdge(mate) * Maff.inv32) =>
-            walkFormationStep(unit, combat, mate.pixel, AdjustLineMate.closeStep(unit.pixelDistanceEdge(mate) * Maff.inv32, AdjustLineVerdict.mateCloseBandTiles))
-          case Some(mate) =>
-            Debugging.Probe.note("DressGate", unit.id, f"hold own=$own%.1f avg=$avg%.1f mateEdge=${unit.pixelDistanceEdge(mate) * Maff.inv32}%.2f")
-
-            false
-          case _ =>
-            Debugging.Probe.note("DressGate", unit.id, f"hold own=$own%.1f avg=$avg%.1f mate=-")
-
-            false
-        }
-      case _ =>
-        Debugging.Probe.note("DressGate", unit.id, "blind")
-
-        false
-    }
-  }
-
-  /**
-   * Dressed walk (shared legs for every dress direction): loaded
-   * volleys plant first, then the step walks. The direction and size
-   * live in the pinned step kernels, never here - this only executes.
-   */
-  private def walkFormationStep(unit: FriendlyUnitInfo, combat: Combat, toward: Pixel, stepTiles: Double): Boolean = {
-    if (plantsVolley(unit)) return false
-
-    val stepped = unit.pixel.project(toward, stepTiles * 32.0).walkablePixel
-    unit.agent.decision.set(stepped)
-    combat.maneuvers.move()
-    unit.agent.act("AdjustLine")
-
-    true
-  }
 
   /** Loaded volleys plant first (owner order, ZDLH stand-off):
    * stepping a loaded gun out of its own firing solution donates
@@ -217,11 +129,12 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
   def run(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     if ( ! DressSnapshot.eligible(unit, combat)) return false
 
-    // AdjustLine (owner order: never pose ahead of the pack): while the
-    // line is still forming, a hull standing ahead of its squad average
-    // walks back to average-minus-tolerance instead of dueling alone -
-    // the alternative is exactly the donated vanguard we keep burying.
-    if (adjustLine(unit, combat)) return true
+    // Rally owns stragglers (owner order): past the pack leash the hull
+    // rejoins the centroid instead of dressing - slots dress packs,
+    // never scattered hulls. The dress walk below owns every other
+    // frame: slots when scattered, hold when slotted, creep when
+    // dressed with a target past the gun.
+    if (DressSnapshot.farFromPack(unit)) return walkToPack(unit, combat)
 
     unit.agent.act("Dress")
 

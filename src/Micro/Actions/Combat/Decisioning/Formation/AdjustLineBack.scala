@@ -8,8 +8,8 @@ package Micro.Actions.Combat.Decisioning.Formation
  * average-minus-tolerance instead of posing out front alone - the
  * line converges instead of donating its vanguard. Pure numbers for
  * the suite; the formation behavior feeds it live gaps and walks the
- * step it answers. The walk-up half lives in AdjustLineForward -
- * this object only ever steps back.
+ * step it answers. The walk-up half died with the dress walk (owner
+ * order: slots own the feet now) - this object only ever steps back.
  */
 object AdjustLineBack {
 

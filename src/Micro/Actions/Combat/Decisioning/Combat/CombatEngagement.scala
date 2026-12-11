@@ -1,7 +1,6 @@
 package Micro.Actions.Combat.Decisioning.Combat
 
 import Micro.Actions.BehaviorContract
-import Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation
 import Micro.Actions.Combat.Decisioning.Combat.Engage.{AdvanceGate, BreakFormation, EngagementAudit, EngagementTail}
 import Micro.Agency.CommanderCore
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -26,11 +25,6 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   private[Decisioning] def engage(techAdvance: Boolean): Boolean = {
-    // AdjustLine first claim (owner order): while the squad is still
-    // forming with a quiet pack, an ahead hull falls straight back to
-    // the line instead of posing, dueling, charging or marching alone.
-    // Positioning never owns a fighting frame (architectural ban).
-    if (ApproachEnemyFormation.adjustLine(unit, combat)) return true
     // Who duels: the posture, the mission, the latch or the committed
     // UMS duelist - one vote, so the march and the technique agree.
     val advance = AdvanceGate.advance(unit, combat)
