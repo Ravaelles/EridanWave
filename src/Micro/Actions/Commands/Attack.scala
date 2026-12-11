@@ -69,15 +69,6 @@ object Attack extends Action {
 
       return UnitControl.claimedIf( ! unit.ready)
     }
-    // Diagnostic twin (owner order, temporary): when a loaded dragoon
-    // with a hittable warrior does NOT plant, name the blocking
-    // condition so the gate can be tuned against reality instead of
-    // guesses. Change-only, one line per hull per reason.
-    if (Protoss.Dragoon(unit) && unit.cooldownLeft <= 0 && unit.matchups.targetsInRange.exists(_.unitClass.isWarrior))
-      Debugging.Probe.note(
-        "Plant",
-        unit.id,
-        f"skip hp${unit.totalHealth} fight${unit.agent.shouldFight} duel${unit.agent.toAttack.exists(t => t.alive && ! t.unitClass.isBuilding)}")
 
     Commander.attack(unit)
 

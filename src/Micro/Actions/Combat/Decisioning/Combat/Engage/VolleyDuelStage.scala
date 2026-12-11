@@ -9,8 +9,6 @@ import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo}
 import Utilities.{DispatchBand}
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold, AttackIfReadyBehavior}
-import Micro.Actions.Combat.Decisioning.Kiting.KiteVolley
-import Tactic.Squads.Decisions.SuicideMission
 
 /**
  * Loaded volley first (owner order, FightFlow SHOOT): a loaded gun
@@ -51,27 +49,6 @@ private[Decisioning] object VolleyDuelStage extends BehaviorStage("Volley", Disp
       }
 
       Commander.hold(unit)
-
-      return UnitControl.Claimed
-    }
-
-    // Plant instead of chasing past the shot (owner order, 16Drag_v_16Drag):
-    // a healthy loaded dragoon in a live non-masonry duel with a warrior
-    // hittable holds and spends instead of marching past the volley -
-    // the Shoot phase runs for every state, so this catches the loaded
-    // walks the duel legs below never see (designated out of reach while
-    // someone else stands hittable). Scouts and suicide missions keep
-    // their orders; the walk resumes on its own once the gun cools.
-    // (Same bar as the Attack action; one knob in KiteVolley.)
-    if ( ! unit.agent.isScout && ! Tactic.Squads.Decisions.SuicideMission.assign(unit) && KiteVolley.plantsInsteadOfChasing(
-      Protoss.Dragoon(unit),
-      unit.totalHealth,
-      unit.cooldownLeft,
-      unit.agent.shouldFight,
-      combat.target.exists(t => t.alive && ! t.unitClass.isBuilding),
-      unit.matchups.targetsInRange.exists(_.unitClass.isWarrior)) && ! combat.marginHold && ! combat.crowdedHold) {
-      Commander.hold(unit)
-      Debugging.Probe.note("Plant", unit.id, "plantvolley")
 
       return UnitControl.Claimed
     }

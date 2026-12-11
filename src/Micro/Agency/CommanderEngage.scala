@@ -10,7 +10,6 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.?
 import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation
-import Micro.Actions.Combat.Decisioning.Kiting.KiteVolley
 /** See Commander: role-grouped delegates behind the facade. */
 object CommanderEngage extends BehaviorContract {
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
@@ -137,25 +136,6 @@ object CommanderEngage extends BehaviorContract {
   // move path below untouched.
   private def closeIn(unit: FriendlyUnitInfo, target: UnitInfo): Boolean = {
     if ( ! (unit.canMove && ! unit.inRangeToAttack(target))) return false
-
-    // Plant instead of chasing past the shot (owner order, 16Drag_v_16Drag):
-    // a healthy loaded dragoon in a live non-masonry duel with a warrior
-    // hittable holds and spends instead of marching past the volley -
-    // every duel walk funnels through here, so one gate covers charges,
-    // chases and the tail alike. Scouts and suicide missions keep their
-    // orders; the walk resumes on its own once the gun cools.
-    if ( ! unit.agent.isScout && ! Tactic.Squads.Decisions.SuicideMission.assign(unit) && KiteVolley.plantsInsteadOfChasing(
-      Protoss.Dragoon(unit),
-      unit.totalHealth,
-      unit.cooldownLeft,
-      unit.agent.shouldFight,
-      target.alive && ! target.unitClass.isBuilding,
-      unit.matchups.targetsInRange.exists(_.unitClass.isWarrior))) {
-      Commander.hold(unit)
-      Probe.note("Order", unit.id, "plantchase")
-
-      return true
-    }
 
     // Standing blades attack-move, never close-in (owner order, 4+3Zeal):
     // a close-in Move to a firing position a step away never arrives
