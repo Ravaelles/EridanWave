@@ -40,4 +40,38 @@ object NearestShot extends BehaviorContract {
   /** Pure pick behind the shared tail: the best-ranked candidate, if any. Pinned; take adds the order. */
   def pick(candidates: Iterable[UnitInfo], rankBy: UnitInfo => Double): Option[UnitInfo] =
     Maff.minBy(candidates)(rankBy)
+
+  /** Weakest hittable gun (pure flags for the suite, owner order): the
+    * most wounded defensive building in reach - the weakest gun falls
+    * first, so the line spends its volleys where they finish fastest
+    * instead of chewing masonry past the guns. */
+  def weakestGun(inReach: Iterable[UnitInfo]): Option[UnitInfo] =
+    Maff.minBy(inReach.view.filter(u =>
+      u.unitClass.isBuilding && u.unitClass.isStaticDefense))(_.totalHealth)
+
+  /**
+   * Static-fight pick (pure flags for the suite, owner order): hittable
+   * enemy units first (nearest - contact answers contact), then the
+   * weakest hittable gun, plain masonry only when nothing else answers -
+   * chewing past guns donates the hull. One home, so the wall-in chew
+   * and the standoff hold never disagree on what dies first.
+   */
+  def pickStaticFight(hittable: Iterable[UnitInfo], nearest: UnitInfo => Double): Option[UnitInfo] = {
+    val reached = hittable.toSeq
+    Maff.minBy(reached.view.filterNot(_.unitClass.isBuilding))(nearest)
+      .orElse(weakestGun(reached))
+      .orElse(Maff.minBy(reached.view.filter(_.unitClass.isBuilding))(nearest))
+  }
+
+  /** Tiered tail (owner order): the static-fight pick above, then the
+    * order like take - same no-double-order seam. */
+  def takeStaticFight(unit: FriendlyUnitInfo, label: String, hittable: Iterable[UnitInfo]): Boolean =
+    pickStaticFight(hittable, unit.pixelDistanceEdge(_)).map(target => {
+      if ( ! unit.orderTarget.contains(target)) {
+        unit.agent.act(label)
+        Commander.attack(unit, target)
+      }
+
+      true
+    }).getOrElse(false)
 }

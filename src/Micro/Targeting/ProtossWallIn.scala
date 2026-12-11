@@ -3,6 +3,8 @@ package Micro.Targeting
 import Information.Geography.Chokes
 import Lifecycle.With
 import Mathematics.Maff
+import Micro.Actions.BehaviorContract
+import Micro.Actions.Combat.Decisioning.Combat.Shared.NearestShot
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
@@ -188,7 +190,15 @@ object ProtossWallIn extends BehaviorContract {
     })
     if (closeWarrior.isDefined) return true
 
-    Maff.minBy(pieces)(_.pixelDistanceCenter(centroid)).foreach(piece => {
+    // Weakest gun first (owner order): the most wounded defensive piece
+    // inside our reach falls first - plain masonry waits while a gun
+    // answers. Out of reach the nearest piece still owns the approach,
+    // so the lane keeps opening instead of stalling out of range.
+    val hittableGuns = pieces.filter(p =>
+      p.unitClass.isStaticDefense && unit.inRangeToAttack(p))
+    NearestShot.weakestGun(hittableGuns)
+      .orElse(Maff.minBy(pieces)(_.pixelDistanceCenter(centroid)))
+      .foreach(piece => {
       unit.agent.toAttack = Some(piece)
         unit.agent.toAttackSource = "wall-in"
       // Weak chewers stand a tile and a half further out (owner order):

@@ -117,7 +117,10 @@ object StaticStandoffBehavior extends Micro.Actions.BehaviorContract {
       vsProtoss   = With.enemies.exists(_.isProtoss))
     if (unit.matchups.targetsInRange.nonEmpty) {
       unit.agent.act("StaticStandoff")
-      NearestShot.take(unit, "StaticStandoff", unit.matchups.targetsInRange)
+      // Tiered volleys (owner order): hittable units first, then the
+      // weakest gun, masonry only when nothing else answers - the hold
+      // spends where it finishes fastest instead of chewing past guns.
+      NearestShot.takeStaticFight(unit, "StaticStandoff", unit.matchups.targetsInRange)
     } else if (StaticStandoff.shouldNudge(distTiles, gun.pixelRangeAgainst(unit) * Maff.inv32, backoffTiles)) {
       unit.agent.act("StaticNudge")
       unit.agent.decision.set(StaticStandoff.backoff(unit.pixel, gun.pixel).walkablePixel)

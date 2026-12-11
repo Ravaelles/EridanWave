@@ -1,16 +1,23 @@
 package Micro.Actions.Combat.Decisioning
 
 import ProxyBwapi.Races.Protoss
-import ProxyBwapi.UnitInfo.UnitInfo
+import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+import Micro.Actions.Combat.Decisioning.Combat.Shared.{NearestShot}
 import bwapi.UnitType
 import org.scalatest.funsuite.AnyFunSuite
 import testkit.TestKit
-import Micro.Actions.Combat.Decisioning.Combat.Shared.{NearestShot}
 
 class NearestShotSuite extends AnyFunSuite {
 
   private def dragoon(id: Int, x: Int): UnitInfo =
     TestKit.friendly(UnitType.Protoss_Dragoon, id, x, 0)
+
+  private def foe(unitType: UnitType, id: Int, x: Int, hitPoints: Int): UnitInfo = {
+    val unit = new FriendlyUnitInfo(TestKit.mockUnit(unitType, x, 0, hitPoints), id)
+    unit.changeUnitType(ProxyBwapi.UnitClasses.UnitClasses.get(unitType))
+    unit.readProxy()
+    unit
+  }
 
   test("empty candidates pick nothing") {
     TestKit.seedWorld()
@@ -30,5 +37,24 @@ class NearestShotSuite extends AnyFunSuite {
     val strong = dragoon(2, 320)
     assert(NearestShot.pick(Seq(weak, strong), -_.id).contains(strong))
     assert(NearestShot.pick(Seq(weak, strong), _.id).contains(weak))
+  }
+
+  test("units outrank guns, guns outrank masonry, weakest gun falls first") {
+    // Owner order: contact answers contact even past nearer guns, the
+    // most wounded gun falls first, plain masonry waits while anything
+    // else answers - chewing past guns donates the hull.
+    TestKit.seedWorld()
+    val pylon = foe(UnitType.Protoss_Pylon, 0, 0, 100)
+    val cannonNear = foe(UnitType.Protoss_Photon_Cannon, 1, 32, 100)
+    val cannonWeak = foe(UnitType.Protoss_Photon_Cannon, 2, 64, 50)
+    val ling = foe(UnitType.Zerg_Zergling, 5, 320, 35)
+    assert(NearestShot.pickStaticFight(Seq(pylon, cannonNear, cannonWeak, ling), _.id).contains(ling))
+    assert(NearestShot.pickStaticFight(Seq(pylon, cannonNear, cannonWeak), _.id).contains(cannonWeak))
+    assert(NearestShot.pickStaticFight(Seq(pylon, cannonNear), _.id).contains(cannonNear))
+    assert(NearestShot.pickStaticFight(Seq(pylon), _.id).contains(pylon))
+    assert(NearestShot.pickStaticFight(Seq.empty, _.id) == None)
+    assert(NearestShot.weakestGun(Seq(cannonNear, cannonWeak)).contains(cannonWeak))
+    assert(NearestShot.weakestGun(Seq(pylon)) == None)
+    assert(NearestShot.weakestGun(Seq.empty) == None)
   }
 }
