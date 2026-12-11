@@ -28,14 +28,16 @@ class DressSnapshotSuite extends AnyFunSuite {
     assert( ! DressSnapshot.farFromPackHeld(id, distTiles = 5.4, bandTiles = 6.0))
   }
 
-  test("a cooling gun always dresses, never duels empty (15Drag_v_16Drag)") {
-    // Owner order: a ranged hull with an emptying gun belongs in its
-    // slot - the line volleys, cools home, and volleys again. Melee
-    // brawls in contact instead of posing.
+  test("a cooling dragoon always dresses, never duels empty (15Drag_v_16Drag)") {
+    // Owner order: a dragoon with an emptying gun and a live
+    // non-masonry duel belongs in its slot - the line volleys, cools
+    // home, and volleys again instead of dueling empty. Masonry never
+    // earns a walk home; victimless hulls belong to the march.
     assert(DressSnapshot.formationCooldownFrames == 15)
-    assert(DressSnapshot.coolsInFormation(isRanged = true, cooldownLeft = 15))
-    assert(DressSnapshot.coolsInFormation(isRanged = true, cooldownLeft = 40))
-    assert( ! DressSnapshot.coolsInFormation(isRanged = true, cooldownLeft = 14))
-    assert( ! DressSnapshot.coolsInFormation(isRanged = false, cooldownLeft = 30))
+    assert(DressSnapshot.coolsInFormation(isDragoon = true, cooldownLeft = 15, hasLiveDuel = true))
+    assert(DressSnapshot.coolsInFormation(isDragoon = true, cooldownLeft = 40, hasLiveDuel = true))
+    assert( ! DressSnapshot.coolsInFormation(isDragoon = true, cooldownLeft = 14, hasLiveDuel = true))
+    assert( ! DressSnapshot.coolsInFormation(isDragoon = false, cooldownLeft = 40, hasLiveDuel = true))
+    assert( ! DressSnapshot.coolsInFormation(isDragoon = true, cooldownLeft = 40, hasLiveDuel = false))
   }
 }

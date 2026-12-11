@@ -8,7 +8,7 @@ import Micro.Actions.Combat.Decisioning.Formation.AdjustLineBack
 import Micro.Actions.Combat.Decisioning.Formation.AdjustLineVerdict
 import Micro.Actions.Combat.Decisioning.Kiting.KiteProfiles
 import Micro.Actions.Combat.Decisioning.Formation.{OverwhelminglyStronger, VanguardSnapshot}
-import ProxyBwapi.Races.Terran
+import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Tactic.Squads.Decisions.SquadState
 import Tactic.Squads.MarchOrders
@@ -204,13 +204,14 @@ object DressSnapshot {
   val formationCooldownFrames: Int = 15
 
   /**
-   * Cooling formation (pure flags for the suite, owner order): a ranged
-   * hull with an emptying gun dresses whatever the pack does - the slot
-   * is the only safe place for a gun that cannot answer. Melee brawls
-   * in contact instead of posing.
+   * Cooling formation (pure flags for the suite, owner order): a dragoon
+   * with an emptying gun and a live non-masonry duel dresses whatever
+   * the pack does - the slot is the only place for a gun that cannot
+   * answer, and masonry never earns a walk home. Single predicate so
+   * every reader gates on one verdict instead of disagreeing about it.
    */
-  def coolsInFormation(isRanged: Boolean, cooldownLeft: Int): Boolean =
-    isRanged && cooldownLeft >= formationCooldownFrames
+  def coolsInFormation(isDragoon: Boolean, cooldownLeft: Int, hasLiveDuel: Boolean): Boolean =
+    isDragoon && cooldownLeft >= formationCooldownFrames && hasLiveDuel
 
   /**
    * Formation gate (shared with the Hunt stage): the dressed line owns
@@ -219,9 +220,6 @@ object DressSnapshot {
   def eligible(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     if ( ! unit.unitClass.isWarrior || ! unit.canMove) return false
     if (unit.agent.isScout) return false
-    // Hittable frames belong to the duel, contact belongs to the kite.
-    if (unit.matchups.targetsInRange.nonEmpty) return false
-    if (unit.matchups.threatsInRange.nonEmpty) return false
     // Lone warriors duel, never dress: with no pack there are no slots
     // to hold, and holding hands the chaser a free walk-in to our wall.
     if (isLone(unit)) return false
@@ -232,13 +230,21 @@ object DressSnapshot {
     if (combat.shouldRetreat) return false
     if (combat.shouldChase && combat.target.exists(t => t.visible && t.likelyStillThere && t.speedApproaching(unit) < 0)) return false
 
-    // Cooling guns always dress (owner order, 15Drag_v_16Drag): a ranged
-    // hull with an emptying gun belongs in its slot, never in a duel it
-    // cannot shoot - the line volleys, cools home, and volleys again.
-    // Contact still belongs to the kite and the duel (a hull standing
-    // under fire donates it); stragglers rally home through the walk
-    // below instead of dressing scattered.
-    if (coolsInFormation( ! unit.unitClass.melee, unit.cooldownLeft)) return true
+    // Cooling dragoons always dress (owner order, 15Drag_v_16Drag): a
+    // dragoon with an emptying gun and a live non-masonry duel belongs
+    // in its slot, never in a duel it cannot shoot - the line volleys,
+    // cools home, and volleys again. Contact and stragglers keep their
+    // gates below on purpose: a hull standing under fire donates it,
+    // and the walk below already rejoins the scattered through the
+    // pack instead of dressing them.
+    if (coolsInFormation(
+      Protoss.Dragoon(unit),
+      unit.cooldownLeft,
+      combat.target.exists(t => t.alive && ! t.unitClass.isBuilding))) return true
+
+    // Hittable frames belong to the duel, contact belongs to the kite.
+    if (unit.matchups.targetsInRange.nonEmpty) return false
+    if (unit.matchups.threatsInRange.nonEmpty) return false
 
     // Stragglers rally, they never dress: past the leash the march owns
     // the frame (rally, catch-up), inside it the line owns it. Same six
