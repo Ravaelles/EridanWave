@@ -54,6 +54,7 @@ object LineGap extends PerGame {
     worstDev = 0.0
     worstFrame = -1
     worstUnit = -1
+    firstShotFrame = -1
     unitGapSum.clear()
     unitGapN.clear()
     walkTowardNote.clear()
@@ -71,6 +72,42 @@ object LineGap extends PerGame {
     val devs = gaps.map(g => math.abs(g - mean))
 
     (mean, devs.sum, devs.max)
+  }
+
+  /**
+   * First-shot stats (pure tiles for the suite): mean foe gap and its
+   * population standard deviation at the first ordered volley - the
+   * number the rank must minimize. Zero behavior, UMS-only readout.
+   */
+  def firstShotStats(gaps: Seq[Double]): (Double, Double) = {
+    if (gaps.isEmpty) return (0.0, 0.0)
+
+    val mean = gaps.sum / gaps.size
+    val variance = gaps.map(g => (g - mean) * (g - mean)).sum / gaps.size
+
+    (mean, math.sqrt(variance))
+  }
+
+  private var firstShotFrame: Int = -1
+
+  /**
+   * First ordered volley (UMS-only readout, zero behavior): the frame
+   * our first AttackUnit order issues, the ledger reads every live
+   * warrior's center-tiles gap to its nearest live enemy and logs mean
+   * with standard deviation - a thin firing rank reads small on both,
+   * a clump reads far with a wide spread. Once per game.
+   */
+  def noteFirstShot(): Unit = {
+    if ( ! With.umsMode || firstShotFrame >= 0) return
+
+    firstShotFrame = With.frame
+    val gaps = With.units.ours.view.filter(o => o.alive && o.unitClass.isWarrior).flatMap(o =>
+      Maff.minBy(With.units.enemy.view.filter(_.alive))(o.pixelDistanceCenter(_))
+        .map(foe => o.pixelDistanceCenter(foe) * Maff.inv32)).toSeq
+    if (gaps.isEmpty) return
+
+    val (mean, stddev) = firstShotStats(gaps)
+    With.logger.debug(f"FIRSTSHOT f$firstShotFrame mean=$mean%.1f stddev=$stddev%.1f n=${gaps.size}")
   }
 
   def bump(unit: FriendlyUnitInfo): Unit = {

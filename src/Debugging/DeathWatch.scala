@@ -93,6 +93,10 @@ object DeathWatch extends PerGame {
 
   private def trackOrders(unit: UnitInfo): Unit = {
     push(orderRings, unit.id, (With.frame, unit.order))
+    // First ordered volley (owner order): the first AttackUnit issue is
+    // the firing line's birthday - the LineGap ledger reads mean and
+    // deviation off it, so the batch judges ranks on one number.
+    if (unit.order == ProxyBwapi.Orders.AttackUnit) LineGap.noteFirstShot()
     // Hit timing (owner order, 1v1 bar): every HP drop with its frame,
     // so hits land on the timeline next to orders and chains instead
     // of hiding in an end-of-game total. Watched hulls only, deaths

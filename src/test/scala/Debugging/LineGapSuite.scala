@@ -30,4 +30,18 @@ class LineGapSuite extends AnyFunSuite {
     assert(LineGap.formingWindowFrames == 72)
     assert(LineGap.displayCadenceFrames == 20)
   }
+
+  test("first shot reads mean and true deviation of the firing line") {
+    // Owner order: at the first ordered volley the batch compares mean
+    // foe gap and its standard deviation - a thin rank at range reads
+    // small on both, a clump reads far with a wide spread.
+    assert(LineGap.firstShotStats(Seq.empty) == (0.0, 0.0))
+    assert(LineGap.firstShotStats(Seq(5.0, 5.0, 5.0, 5.0)) == (5.0, 0.0))
+    val (mean, stddev) = LineGap.firstShotStats(Seq(4.0, 4.0, 8.0, 8.0))
+    assert(mean == 6.0)
+    assert(stddev == 2.0)
+    val (mean2, stddev2) = LineGap.firstShotStats(Seq(5.0, 5.0, 5.0, 9.0))
+    assert(mean2 == 6.0)
+    assert(math.abs(stddev2 - math.sqrt(3.0)) < 0.001)
+  }
 }
