@@ -26,6 +26,11 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
   var run           : Int = 0
   var tryingToMove  : Boolean = false // TODO: Can we infer this from destinations?
   var waypointFallback: Option[(Pixel, Double)] = None // (Destination pixel before waypoint substitution, remaining ground-distance threshold for retrying)
+  /** Observed-order ledger (owner order, drill order commitment): the BWAPI order actually
+    * running, stamped on the frame it appears. The doors read it so a hull ordered to move
+    * or attack moments ago keeps its order instead of trading it every wake for a twin. */
+  var lastOrderKind: String = ""
+  var lastOrderFrame: Int = -1000
 
   ///////////////
   // Decisions //
@@ -174,6 +179,7 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
     if (stickyFrame > With.frame) stickyTarget = None
     if (huntFrame > With.frame) huntTarget = None
     unit.orderTarget.foreach(_.removeDamage(unit))
+    if (unit.order != lastOrderKind) { lastOrderKind = unit.order; lastOrderFrame = With.frame }
 
     ridesharing.reconcileBoarding()
 

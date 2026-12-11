@@ -1,5 +1,7 @@
 package Micro.Agency
 
+import ProxyBwapi.Orders
+
 /**
  * Order-continuation course check (no game access): re-issuing a move
  * order resets acceleration, so a far goal that merely drifted should
@@ -62,6 +64,35 @@ object OrderContinue {
    */
   def moveThrottleAllows(orderIsMove: Boolean, frame: Int, unitId: Int): Boolean =
     ! orderIsMove || (frame + unitId) % 3 == 0
+
+  /**
+   * Drill order commitment, in frames (owner order): while the squad
+   * drills, a hull ordered to move or attack moments ago keeps its
+   * order - re-issuing every wake resets BW acceleration and the hull
+   * never builds speed, hanging for hundreds of frames instead of
+   * finishing the walk. Same vintage as the sleep that usually covers
+   * it; this closes the door outright.
+   */
+  val drillCommitFrames: Int = 2
+
+  /**
+   * Drill order commitment (pure frames for the suite, owner order):
+   * a drilling hull whose last move/attack order is younger than the
+   * window above keeps it instead of trading it for a twin - dodges,
+   * new victims and arrived goals always go through (their vintage
+   * differs), only the twin-swap waits out the clock.
+   */
+  def holdsDrillOrder(drilling: Boolean, lastWasTravelOrAttack: Boolean, framesSinceOrder: Int): Boolean =
+    drilling && lastWasTravelOrAttack && framesSinceOrder < drillCommitFrames
+
+  /**
+   * Travel-or-attack orders (pure strings for the suite, owner order):
+   * the locomotion and attack doors the commitment covers - holds and
+   * stops end frames instead of starting them, so they never wait.
+   */
+  def isTravelOrAttackOrder(order: String): Boolean =
+    order == Orders.Move || order == Orders.AttackMove || order == Orders.Patrol ||
+      order == Orders.AttackUnit || order == Orders.AttackTile
 
   /**
    * Firing-solution hold (pure numbers for the suite, owner order,

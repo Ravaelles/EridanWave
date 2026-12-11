@@ -59,6 +59,13 @@ object CommanderOrder {
     if ( ! unit.squadIntent.shouldAdjustXY) return argTo
 
     var to: Pixel = argTo
+    // Stuck repath (owner order, drill order commitment): a hull failing
+    // to move for two dozen frames grinds the same blocked ray - drop the
+    // remembered fallback so the waypointing below computes a fresh local
+    // ray instead of coasting on a stale far goal. Command path only
+    // (planning queries keep their state); drilling hulls only, since a
+    // stuck traveler anywhere else already re-issues through its own door.
+    if (remember && unit.seeminglyStuck && Tactic.Squads.MarchOrders.isDrilling(unit)) unit.agent.waypointFallback = None
     // Send some units past their destination to maximize acceleration
     if (With.reaction.sluggishness == 0 && (unit.isAny(Terran.ScienceVessel, Protoss.Observer, Protoss.Shuttle, Zerg.Mutalisk, Zerg.Overlord, Zerg.Queen) || unit.loadedUnits.nonEmpty)) {
       val overshootDistance = ?(unit.airborne, 288.0, 8)

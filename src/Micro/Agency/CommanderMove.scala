@@ -103,10 +103,23 @@ object CommanderMove extends BehaviorContract {
       OrderContinue.holdsCourse(distTiles, onCourse),
       unit.seeminglyStuck)
     if ( ! continuing) {
-      CommanderCore.issueOrder(unit, OrderIssuer.MoveAttackMove) {
-        unit.bwapiUnit.attack(to.bwapi)
-        Debugging.FlapLedger.note(unit.id, unit.unitClass.toString, Debugging.FlapLedger.AttackMoveKind, With.frame)
+      // Drill order commitment (owner order): same twin-swap guard as
+      // the move door - a cruising attack-move keeps cruising, and a
+      // hull ordered moments ago keeps its order instead of restarting
+      // acceleration every wake. Dodges always go through.
+      val dodging = unit.agent.receivedPushPriority() >= TrafficPriorities.Dodge
+      if ( ! dodging && alreadyAttackMovingThere && OrderContinue.holdsDrillOrder(
+        Tactic.Squads.MarchOrders.isDrilling(unit),
+        OrderContinue.isTravelOrAttackOrder(unit.agent.lastOrderKind),
+        With.frame - unit.agent.lastOrderFrame)) {
+        Debugging.Probe.note("Move", unit.id, "drillhold")
         CommanderCore.sleepAttack(unit)
+      } else {
+        CommanderCore.issueOrder(unit, OrderIssuer.MoveAttackMove) {
+          unit.bwapiUnit.attack(to.bwapi)
+          Debugging.FlapLedger.note(unit.id, unit.unitClass.toString, Debugging.FlapLedger.AttackMoveKind, With.frame)
+          CommanderCore.sleepAttack(unit)
+        }
       }
     } else CommanderCore.sleepAttack(unit)
   }
@@ -267,14 +280,21 @@ object CommanderMove extends BehaviorContract {
         orderNearGoal = orderTarget.exists(_.pixelDistance(goal) < tolerancePixels),
         holdsCourse = OrderContinue.holdsCourse(distTiles, onCourse))
       if ( ! continuing || unit.seeminglyStuck) {
-        // Move-issue throttle (owner order): a hull already walking
-        // under a Move order re-decides at most every third frame -
-        // the re-issue below resets BW acceleration, so deciding every
-        // frame mills the column in place. Off-cadence frames coast on
-        // the old order through the normal sleep. Explicit interrupts
-        // (kite / retreat / dodge overrides) bypass - a proved gate
-        // never waits for the metronome.
-        if ( ! overrideFiringSolution && ! OrderContinue.moveThrottleAllows(orderIsMove = unit.order == Orders.Move, frame = With.frame, unitId = unit.id)) {
+        // Drill order commitment (owner order): a hull ordered to move
+        // or attack moments ago keeps its order - re-issuing every wake
+        // resets BW acceleration and the hull never builds speed, hanging
+        // for hundreds of frames instead of finishing the walk. Same
+        // goal only (the orderTarget check below): new destinations,
+        // explicit interrupts and dodge pushes always go through.
+        val sameGoal = orderTarget.exists(_.pixelDistance(goal) < tolerancePixels)
+        val dodging = unit.agent.receivedPushPriority() >= TrafficPriorities.Dodge
+        if ( ! overrideFiringSolution && ! dodging && sameGoal && OrderContinue.holdsDrillOrder(
+          Tactic.Squads.MarchOrders.isDrilling(unit),
+          OrderContinue.isTravelOrAttackOrder(unit.agent.lastOrderKind),
+          With.frame - unit.agent.lastOrderFrame)) {
+          Debugging.Probe.note("Move", unit.id, "drillhold")
+          CommanderCore.sleep(unit)
+        } else if ( ! overrideFiringSolution && ! OrderContinue.moveThrottleAllows(orderIsMove = unit.order == Orders.Move, frame = With.frame, unitId = unit.id)) {
           Debugging.Probe.note("Move", unit.id,
             f"throttle gap ${unit.pixelDistanceCenter(to).toInt} final ${unit.pixelDistanceCenter(unit.agent.destinationFinal()).toInt}")
           CommanderCore.sleep(unit)

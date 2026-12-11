@@ -52,6 +52,27 @@ class OrderContinueSuite extends AnyFunSuite {
     assert( ! OrderContinue.moveThrottleAllows(orderIsMove = true, frame = 0, unitId = 1))
   }
 
+  test("a drilling hull finishes its recent move or attack order instead of trading it") {
+    // Owner order (drill order commitment): a move/attack order issued
+    // inside the window is still being carried out - re-issuing a twin
+    // resets BW acceleration and the hull never builds speed. Holds and
+    // stops end frames instead of starting them, so they never wait.
+    assert(OrderContinue.drillCommitFrames == 2)
+    assert(OrderContinue.holdsDrillOrder(drilling = true, lastWasTravelOrAttack = true, framesSinceOrder = 0))
+    assert(OrderContinue.holdsDrillOrder(drilling = true, lastWasTravelOrAttack = true, framesSinceOrder = 1))
+    assert( ! OrderContinue.holdsDrillOrder(drilling = true, lastWasTravelOrAttack = true, framesSinceOrder = 2))
+    assert( ! OrderContinue.holdsDrillOrder(drilling = true, lastWasTravelOrAttack = false, framesSinceOrder = 0))
+    assert( ! OrderContinue.holdsDrillOrder(drilling = false, lastWasTravelOrAttack = true, framesSinceOrder = 0))
+    assert(OrderContinue.isTravelOrAttackOrder(ProxyBwapi.Orders.Move))
+    assert(OrderContinue.isTravelOrAttackOrder(ProxyBwapi.Orders.AttackMove))
+    assert(OrderContinue.isTravelOrAttackOrder(ProxyBwapi.Orders.Patrol))
+    assert(OrderContinue.isTravelOrAttackOrder(ProxyBwapi.Orders.AttackUnit))
+    assert(OrderContinue.isTravelOrAttackOrder(ProxyBwapi.Orders.AttackTile))
+    assert( ! OrderContinue.isTravelOrAttackOrder(ProxyBwapi.Orders.HoldPosition))
+    assert( ! OrderContinue.isTravelOrAttackOrder(ProxyBwapi.Orders.Stop))
+    assert( ! OrderContinue.isTravelOrAttackOrder(ProxyBwapi.Orders.Guard))
+  }
+
   test("an ordered volley holds its solution through micro-drifts (1Drag_v_1Zeal f23-f31)") {
     // Owner order: f23 attack in range, f29 closein 5px re-aim cancelled
     // the windup, damage f49 instead of ~f35 - re-moving to re-aim resets

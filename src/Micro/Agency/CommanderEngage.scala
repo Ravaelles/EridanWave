@@ -202,12 +202,27 @@ object CommanderEngage extends BehaviorContract {
         || (overdueToAttack && (moving || alreadyInRange))
         || (target.isFriendly && Protoss.Carrier(unit))) // Carrier warmup; spam attack to avoid actually doing damage
     if (shouldOrder) {
-      CommanderCore.issueOrder(unit, OrderIssuer.EngageAttack) {
-        unit.bwapiUnit.attack(target.bwapiUnit)
-        Debugging.FlapLedger.note(unit.id, unit.unitClass.toString, Debugging.FlapLedger.AttackKind, With.frame)
-        Probe.note("Order", unit.id, s"attack #${target.id} act=${unit.agent.lastAction.getOrElse("-")}")
-        target.addFutureAttack(unit)
+      // Drill order commitment (owner order): same twin-swap guard as the
+      // move doors - a drilling hull keeps its attack on the same victim
+      // instead of re-issuing it every wake and resetting acceleration
+      // into the same walk. New victims, dodges and loaded volleys always
+      // go through; only the identical re-issue waits out the clock.
+      val sameVictim = unit.orderTarget.contains(target)
+      val dodging = unit.agent.receivedPushPriority() >= TrafficPriorities.Dodge
+      if ( ! dodging && sameVictim && OrderContinue.holdsDrillOrder(
+        Tactic.Squads.MarchOrders.isDrilling(unit),
+        OrderContinue.isTravelOrAttackOrder(unit.agent.lastOrderKind),
+        With.frame - unit.agent.lastOrderFrame)) {
+        Debugging.Probe.note("Order", unit.id, "drillhold")
         CommanderCore.sleepAttack(unit)
+      } else {
+        CommanderCore.issueOrder(unit, OrderIssuer.EngageAttack) {
+          unit.bwapiUnit.attack(target.bwapiUnit)
+          Debugging.FlapLedger.note(unit.id, unit.unitClass.toString, Debugging.FlapLedger.AttackKind, With.frame)
+          Probe.note("Order", unit.id, s"attack #${target.id} act=${unit.agent.lastAction.getOrElse("-")}")
+          target.addFutureAttack(unit)
+          CommanderCore.sleepAttack(unit)
+        }
       }
     } else {
       CommanderCore.sleep(unit)
