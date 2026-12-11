@@ -11,6 +11,7 @@ import Micro.Coordination.Pathing.MicroPathing
 import Micro.Heuristics.Potential
 import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Tactic.Corsair.{CorsairHuntKnownOverlords, CorsairRelocateWhenIdle}
 
 object BeFlier extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
@@ -70,6 +71,14 @@ object BeFlier extends Action {
 
   private def fleeGround(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Corsair(unit)) return false
+
+    // Never abandon an uncovered Overlord (owner order): the hunt chain
+    // owns kills inside eighteen tiles, so a flee that fires on every
+    // firing position strands the kill while the guns watch - same
+    // exemption as the squad brain's ten-tile flee, so the wider
+    // fifteen-tile micro leg never vetoes what the hunt protects.
+    if (CorsairHuntKnownOverlords.overlord(unit).exists(o =>
+      CorsairRelocateWhenIdle.keepOverlord(o.tileDistanceCenter(unit.pixel)))) return false
 
     val threats = With.units.enemy.view.filter(e =>
       e.alive && e.likelyStillThere && ! e.flying && e.unitClass.canAttack(unit)).map(_.pixel).toSeq
