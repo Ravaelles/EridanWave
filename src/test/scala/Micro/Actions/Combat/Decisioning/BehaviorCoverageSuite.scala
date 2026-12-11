@@ -40,6 +40,9 @@ class BehaviorCoverageSuite extends AnyFunSuite {
     "ClusterRejoin" -> Seq(
       "Micro.Actions.Combat.Decisioning.EngageStageGatesSuite",
       "Tactic.Squads.Decisions.ClusterCohesionSuite"),
+    "CooldownToSlot" -> Seq(
+      "Micro.Actions.Combat.Decisioning.EngageStageGatesSuite",
+      "Micro.Actions.Combat.Decisioning.Combat.Engage.CooldownToSlotDuelStageSuite"),
     "Push" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
     "ZealotRetreat" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
     "Scavenge" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),

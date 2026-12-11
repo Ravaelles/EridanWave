@@ -1,0 +1,66 @@
+package Micro.Actions.Combat.Decisioning.Combat.Engage
+
+import Mathematics.Maff
+import Micro.Actions.Combat.Decisioning.BehaviorStage
+import Micro.Actions.Combat.Decisioning.Combat.Combat
+import Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation
+import Micro.Actions.UnitControl
+import Micro.Agency.UnitIntentionReason
+import ProxyBwapi.Races.Protoss
+import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Utilities.DispatchBand
+
+/**
+ * Cooldown rejoin (owner order): a cooling dragoon ahead of its
+ * formation slot walks home instead of dueling alone - an empty gun
+ * has no business starting a duel ahead of the line. Kite owns every
+ * frame it claims (Kite phase runs first); the duel owns every frame
+ * this declines. Dragoons only: blades brawl, casters escort, retreats
+ * march home. Committed duelists keep their duel.
+ */
+private[Decisioning] object CooldownToSlotDuelStage extends BehaviorStage("CooldownToSlot", DispatchBand.Medium, UnitIntentionReason.Formation) {
+  override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Dragoon(unit) && unit.canMove
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
+  /** Rejoin floor, in cooldown frames (owner order): only guns this
+    * empty walk home - a nearly loaded gun spends instead of yielding. */
+  val rejoinCooldownFrames: Int = 10
+
+  /** Rejoin gap, in tiles (owner order): only hulls this far from their
+    * slot walk home - breathing inside the band is the line, not a
+    * donation. Measured center to center, like the rally band. */
+  val rejoinSlotTiles: Double = 1.5
+
+  /**
+   * Rejoin gate (pure numbers for the suite): cooling past the floor
+   * and ahead of the slot past the gap - behind hulls advance through
+   * the formation instead, loaded hulls spend where they stand.
+   */
+  def shouldRejoin(ownFoeTiles: Double, slotFoeTiles: Double, slotDistTiles: Double, cooldownLeft: Int): Boolean =
+    cooldownLeft >= rejoinCooldownFrames && slotDistTiles >= rejoinSlotTiles && ownFoeTiles < slotFoeTiles
+
+  protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
+    if (unit.agent.isScout || unit.agent.commit || combat.shouldRetreat) return UnitControl.Declined
+
+    ApproachEnemyFormation.crescentSlotFor(unit).foreach(slot => {
+      val anchor = Maff.minBy(unit.matchups.threats.view.filter(t =>
+        t.likelyStillThere && t.unitClass.isWarrior))(
+        unit.pixelDistanceEdge(_)).getOrElse(return UnitControl.Declined)
+      val ownFoeTiles = unit.pixelDistanceEdge(anchor) * Maff.inv32
+      val slotFoeTiles = slot.pixelDistance(anchor.pixel) * Maff.inv32
+      val slotDistTiles = unit.tileDistanceCenter(slot)
+      if ( ! shouldRejoin(ownFoeTiles, slotFoeTiles, slotDistTiles, unit.cooldownLeft)) return UnitControl.Declined
+
+      unit.agent.decision.set(slot)
+      combat.maneuvers.move()
+      unit.agent.act("CooldownToSlot")
+
+      return UnitControl.Claimed
+    })
+
+    UnitControl.Declined
+  }
+}

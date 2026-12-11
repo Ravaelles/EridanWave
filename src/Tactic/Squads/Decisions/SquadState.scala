@@ -64,7 +64,7 @@ object SquadState extends PerGame {
   val SurvivalPack: Set[String] = Set(
     "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim")
   val FormationPack: Set[String] = Set(
-    "Formation", "ForceAttack")
+    "Formation", "ForceAttack", "CooldownToSlot")
   val MarchPack: Set[String] = Set(
     "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide")
   val HuntPack: Set[String] = Set(
@@ -73,7 +73,7 @@ object SquadState extends PerGame {
     "ContainFire", "AlwaysAttack")
   val DuelPack: Set[String] = Set(
     "Volley", "Kite", "Close", "ZealotRetreat", "ForceAttack", "ContainFire", "AlwaysAttack", "Brawl", "Abuse",
-    "Scavenge", "Push", "CoolingSlide", "Potshot",
+    "Scavenge", "Push", "CooldownToSlot", "CoolingSlide", "Potshot",
     "DragoonStand", "DragoonCarrier", "DragoonMineDefuse")
   /** Wounded-duel kite (owner order, 1DragWounded): a hull below the
    * contact-survival floor kites even while its squad still drills -
