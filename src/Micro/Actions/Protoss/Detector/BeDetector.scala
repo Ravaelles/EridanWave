@@ -161,12 +161,23 @@ object BeDetector extends Action with PerGame {
     val foremost = Maff.minBy(pack)(_.pixelDistanceEdge(foePixel))
       .getOrElse(return false)
     val anchor = ObserverScout.scoutAnchor(foremost.pixel, foePixel)
-    if (ObserverScout.holdsPost(unit.tileDistanceEdge(anchor))) {
+    // Zerg leash (owner order): the post sits ten past the foremost hull,
+    // which strands the eye past Scourge and Mutalisk answers - against
+    // Zerg the post never leaves seven tiles of the pack centroid, so the
+    // eye watches with the pack instead of donating itself past it.
+    val home = Maff.centroid(pack.view.map(_.pixel))
+    val distTiles = anchor.pixelDistance(home) * Maff.inv32
+    val post =
+      if (With.enemy.isZerg && ObserverScout.beyondLeash(distTiles)) {
+        Debugging.Probe.note("Order", unit.id, f"scoutleash dist=$distTiles%.1f")
+        ObserverScout.leashAnchor(anchor, home)
+      } else anchor
+    if (ObserverScout.holdsPost(unit.tileDistanceEdge(post))) {
       unit.agent.act("ObserverScout")
       Commander.hold(unit)
     } else {
       unit.agent.act("ObserverScout")
-      unit.agent.forceTo(anchor.walkablePixel)
+      unit.agent.forceTo(post.walkablePixel)
       Commander.move(unit)
     }
 

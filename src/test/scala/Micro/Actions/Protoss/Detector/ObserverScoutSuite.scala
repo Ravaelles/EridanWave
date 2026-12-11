@@ -31,4 +31,17 @@ class ObserverScoutSuite extends AnyFunSuite {
     assert(ObserverScout.holdsPost(2.0))
     assert( ! ObserverScout.holdsPost(2.01))
   }
+
+  test("against Zerg the post never leaves seven tiles of the pack centroid") {
+    // Owner order: Scourge and Mutalisks punish a stray eye, so the
+    // Zerg leash pins the post to the pack ring - inside it the anchor
+    // stands untouched, past it the eye pulls back onto the ring.
+    assert(ObserverScout.leashTiles == 7.0)
+    assert( ! ObserverScout.beyondLeash(7.0))
+    assert(ObserverScout.beyondLeash(7.01))
+    assert(ObserverScout.leashAnchor(Pixel(96, 0), Pixel(0, 0)) == Pixel(96, 0))
+    val leashed = ObserverScout.leashAnchor(Pixel(320, 0), Pixel(0, 0))
+    assert(leashed.y == 0 && leashed.x > 0)
+    assert(math.abs(leashed.pixelDistance(Pixel(0, 0)) - 7.0 * 32.0) <= 1.0)
+  }
 }

@@ -20,6 +20,22 @@ object ObserverScout {
   /** Hold band around the post, in tiles: inside it the eye watches, outside it steps. */
   val scoutHoldTiles: Double = 2.0
 
+  /** Leash radius around the pack centroid, in tiles (owner order, vs Zerg):
+    * Scourge and Mutalisks punish a stray eye, so against Zerg the post
+    * never leaves this ring - the eye watches with the pack it protects,
+    * never from past the guns that would answer it. */
+  val leashTiles: Double = 7.0
+
+  def beyondLeash(distTiles: Double): Boolean =
+    distTiles > leashTiles
+
+  /** Leashed post (pure pixels): the anchor pulled back onto the leash
+    * ring when it strays past it, untouched inside - the ring is the
+    * farthest the eye may stand from its pack, never a new post. */
+  def leashAnchor(anchor: Pixel, centroid: Pixel): Pixel =
+    if (anchor.pixelDistance(centroid) <= leashTiles * 32.0) anchor
+    else centroid.project(anchor, leashTiles * 32.0)
+
   def scoutAnchor(foremostPixel: Pixel, foePixel: Pixel): Pixel =
     foremostPixel.project(foePixel, scoutAheadTiles * 32.0)
 
