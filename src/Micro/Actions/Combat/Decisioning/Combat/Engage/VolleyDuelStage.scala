@@ -69,8 +69,9 @@ private[Decisioning] object VolleyDuelStage extends BehaviorStage("Volley", Disp
       unit.cooldownLeft,
       unit.agent.shouldFight,
       combat.target.exists(t => t.alive && ! t.unitClass.isBuilding),
-      unit.matchups.targetsInRange.exists(_.unitClass.isWarrior))) {
+      unit.matchups.targetsInRange.exists(_.unitClass.isWarrior)) && ! combat.marginHold && ! combat.crowdedHold) {
       Commander.hold(unit)
+      Debugging.Probe.note("Plant", unit.id, "plantvolley")
 
       return UnitControl.Claimed
     }
