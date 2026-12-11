@@ -1,12 +1,15 @@
 package Micro.Actions.Commands
 
+import Lifecycle.With
 import Micro.Actions.UnitControl
 import Micro.Actions.Action
 import Micro.Agency.Commander
+import Micro.Actions.Combat.Decisioning.Combat.Dress.DressSnapshot
 import Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway.KiteAwayBehavior
 import Micro.Actions.Combat.Decisioning.Kiting.KiteProfiles
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Tactic.Squads.Decisions.SquadState
 
 object Attack extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
@@ -19,11 +22,33 @@ object Attack extends Action {
   // the hopeless hulls outright.
   private def survivesContact(unit: FriendlyUnitInfo): Boolean =
     ! (Protoss.Dragoon(unit) && unit.totalHealth < KiteProfiles.DragoonVsDragoons.contactHp)
+  /**
+   * Forming hold (pure flags for the suite, owner order): while the
+   * squad sets its formation (drilling or formed-holding) a hull with
+   * nothing hittable never walks a far designation out - the feet stay
+   * with the line (formation slots when dressed, march feet otherwise)
+   * instead of trading the concave for a solo duel. Hulls with
+   * something hittable keep their duel outright: designated focus fire
+   * never stands down for the pose, and in-range volleys keep flowing
+   * through holds. Contact flips the squad to Fighting by itself,
+   * retreats never form, and lone hulls keep their duel (nothing to
+   * form with).
+   */
+  def holdsForForming(isForming: Boolean, isLone: Boolean, hasHittable: Boolean): Boolean =
+    isForming && ! isLone && ! hasHittable
   def enterCondition(unit: FriendlyUnitInfo): Boolean =
-    unit.canAttack && unit.agent.toAttack.isDefined && survivesContact(unit) && ! KiteAwayBehavior.wantsKite(unit)
+    unit.canAttack && unit.agent.toAttack.isDefined && survivesContact(unit) && ! KiteAwayBehavior.wantsKite(unit) && ! formingHoldsAttack(unit)
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def allowed(unit: FriendlyUnitInfo): Boolean =
-    unit.canAttack && unit.agent.toAttack.isDefined && survivesContact(unit) && ! KiteAwayBehavior.wantsKite(unit)
+    unit.canAttack && unit.agent.toAttack.isDefined && survivesContact(unit) && ! KiteAwayBehavior.wantsKite(unit) && ! formingHoldsAttack(unit)
+  private def formingHoldsAttack(unit: FriendlyUnitInfo): Boolean =
+    holdsForForming(
+      isForming = unit.squad.exists(squad => {
+        val state = SquadState.update(squad, With.frame)
+        state == SquadState.FormationPending || state == SquadState.FormationReady
+      }),
+      isLone = DressSnapshot.isLone(unit),
+      hasHittable = unit.matchups.targetsInRange.nonEmpty)
   override def perform(unit: FriendlyUnitInfo): UnitControl = {
     Commander.attack(unit)
 
