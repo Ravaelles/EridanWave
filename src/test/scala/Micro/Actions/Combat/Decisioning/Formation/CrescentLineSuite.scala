@@ -17,7 +17,7 @@ class CrescentLineSuite extends AnyFunSuite {
     // never strands it. A tile inside the pack gap, floored at the
     // ranged/melee anchor floor instead of the duel ring.
     assert(CrescentLine.closingRadius(avgGapTiles = 20.0) == 12.5)
-    assert(CrescentLine.closingRadius(avgGapTiles = 13.0) == 12.5)
+    assert(CrescentLine.closingRadius(avgGapTiles = 13.0) == 12.0)
     assert(CrescentLine.closingRadius(avgGapTiles = 12.5) == 11.5)
     assert(CrescentLine.closingRadius(avgGapTiles = 9.0) == 9.0)
     assert(CrescentLine.closingRadius(avgGapTiles = 7.0) == 9.0)
