@@ -30,10 +30,10 @@ private[Decisioning] object CooldownToSlotDuelStage extends BehaviorStage("Coold
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /** Rejoin floor, in cooldown frames (owner order): only guns this
-    * empty walk home - at fifteen-plus the gun is truly out, so the
-    * hull always rejoins instead of starting a duel it cannot shoot.
-    * A nearly loaded gun spends instead of yielding. */
-  val rejoinCooldownFrames: Int = 15
+    * empty walk home - a nearly loaded gun spends instead of yielding.
+    * Ten frames keeps the walk frequent: cooling vanguards belong home,
+    * dueling empties donate the grind (A/B: fifteen lost it). */
+  val rejoinCooldownFrames: Int = 10
 
   /** Rejoin gap, in tiles (owner order): only hulls this far from their
     * slot walk home - breathing inside the band is the line, not a

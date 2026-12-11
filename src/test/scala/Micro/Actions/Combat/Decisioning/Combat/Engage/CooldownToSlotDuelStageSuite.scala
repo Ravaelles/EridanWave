@@ -10,11 +10,11 @@ class CooldownToSlotDuelStageSuite extends AnyFunSuite {
     // loaded hulls spend where they stand. Fifteen-plus frames means
     // truly out: the walk is unconditional there, never outvoted by a
     // fresh designation.
-    assert(CooldownToSlotDuelStage.rejoinCooldownFrames == 15)
+    assert(CooldownToSlotDuelStage.rejoinCooldownFrames == 10)
     assert(CooldownToSlotDuelStage.rejoinSlotTiles == 1.5)
-    assert(CooldownToSlotDuelStage.shouldRejoin(ownFoeTiles = 4.0, slotFoeTiles = 6.0, slotDistTiles = 1.5, cooldownLeft = 15))
+    assert(CooldownToSlotDuelStage.shouldRejoin(ownFoeTiles = 4.0, slotFoeTiles = 6.0, slotDistTiles = 1.5, cooldownLeft = 10))
     assert(CooldownToSlotDuelStage.shouldRejoin(ownFoeTiles = 4.0, slotFoeTiles = 6.0, slotDistTiles = 5.0, cooldownLeft = 30))
-    assert( ! CooldownToSlotDuelStage.shouldRejoin(ownFoeTiles = 4.0, slotFoeTiles = 6.0, slotDistTiles = 1.5, cooldownLeft = 14))
+    assert( ! CooldownToSlotDuelStage.shouldRejoin(ownFoeTiles = 4.0, slotFoeTiles = 6.0, slotDistTiles = 1.5, cooldownLeft = 9))
     assert( ! CooldownToSlotDuelStage.shouldRejoin(ownFoeTiles = 4.0, slotFoeTiles = 6.0, slotDistTiles = 1.4, cooldownLeft = 15))
     assert( ! CooldownToSlotDuelStage.shouldRejoin(ownFoeTiles = 6.0, slotFoeTiles = 6.0, slotDistTiles = 5.0, cooldownLeft = 15))
     assert( ! CooldownToSlotDuelStage.shouldRejoin(ownFoeTiles = 7.0, slotFoeTiles = 6.0, slotDistTiles = 5.0, cooldownLeft = 15))
