@@ -18,11 +18,10 @@ class TechniqueLadderSuite extends AnyFunSuite {
     var stormHold = false
     var canFlee = true
     var retreatPermitted = false
-    var nearAttackableTiles = 0.0
     def decide: Techniques.Technique = TechniqueLadder.decide(
       canMove, latchRetreat, verdictRetreat, standGroundNow, tankLeave,
       shouldFight, hasTarget, safePassage, targetInRange, stormHold,
-      canFlee, retreatPermitted, nearAttackableTiles)
+      canFlee, retreatPermitted)
   }
 
   test("an immobile hull fights in place") {
@@ -50,24 +49,6 @@ class TechniqueLadderSuite extends AnyFunSuite {
     assert(vote.decide == Techniques.Fight)
     val passage = base; passage.safePassage = true; passage.targetInRange = true
     assert(passage.decide == Techniques.Fight)
-  }
-
-  test("a far designated victim is a march, never a duel") {
-    // Owner order (15Drag_v_16Drag): a duel needs an attackable enemy
-    // inside thirteen tiles - the rear walks the formation instead of
-    // dueling a victim across the map. The bar binds the vote, never
-    // the passage, the storm or the ground.
-    assert(TechniqueLadder.farDuelTiles == 13.0)
-    val far = base; far.shouldFight = true; far.hasTarget = true; far.nearAttackableTiles = 13.01
-    assert(far.decide == Techniques.Walk)
-    val none = base; none.shouldFight = true; none.hasTarget = true; none.nearAttackableTiles = Double.PositiveInfinity
-    assert(none.decide == Techniques.Walk)
-    val near = base; near.shouldFight = true; near.hasTarget = true; near.nearAttackableTiles = 13.0
-    assert(near.decide == Techniques.Fight)
-    val passage = base; passage.safePassage = true; passage.targetInRange = true; passage.nearAttackableTiles = 99.0
-    assert(passage.decide == Techniques.Fight)
-    val storm = base; storm.stormHold = true; storm.shouldFight = true; storm.hasTarget = true; storm.nearAttackableTiles = 99.0
-    assert(storm.decide == Techniques.Fight)
   }
 
   test("a storm stand and standing ground hold the line") {

@@ -11,11 +11,6 @@ import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
  */
 object TechniqueLadder {
 
-  /** Far-duel bar, in tiles (owner order, 15Drag_v_16Drag): a duel
-    * needs an attackable enemy inside this - a designated victim
-    * across the map is a march, never a duel. */
-  val farDuelTiles: Double = 13.0
-
   def decide(
     canMove: Boolean,
     latchRetreat: Boolean,
@@ -28,8 +23,7 @@ object TechniqueLadder {
     targetInRange: Boolean,
     stormHold: Boolean,
     canFlee: Boolean,
-    retreatPermitted: Boolean,
-    nearAttackableTiles: Double = 0.0): Technique =
+    retreatPermitted: Boolean): Technique =
     if ( ! canMove)                                     Fight
     // Latched retreat: once falling back, hold Flee until clear of the
     // deepest threat with margin and the army verdict says fight (or the
@@ -40,10 +34,7 @@ object TechniqueLadder {
     // Single tank verdict: LEAVE walks out through Fallback.
     // FIGHT falls through to the normal duel below.
     else if ( ! standGroundNow && tankLeave)            Fallback
-    // No far duels (owner order, 15Drag_v_16Drag): a designated victim
-    // with nothing attackable near is a march, never a duel - the
-    // technique walks the formation instead of dueling the horizon.
-    else if (shouldFight && hasTarget && nearAttackableTiles <= farDuelTiles) Fight
+    else if (shouldFight && hasTarget)                  Fight
     else if (safePassage && targetInRange)              Fight
     // Templar storm stand: a loaded hull walks into cast range instead
     // of retreating out of it. Gated on siege, not race.

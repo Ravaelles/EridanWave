@@ -133,13 +133,6 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
       unit.squad.exists(_.fightConsensus),
       With.units.enemy.exists(e =>
         e.alive && e.likelyStillThere && Terran.SiegeTankSieged(e)))
-    // No far duels (owner order, 15Drag_v_16Drag): a designated victim
-    // across the map with nothing attackable near is a march, never a
-    // duel - the technique walks the formation instead of dueling the
-    // horizon. UMS only: ladder keeps today's chase (needs its own
-    // owner call), so off-UMS the flag reads point-blank.
-    val nearAttackableTiles = if ( ! With.umsMode) 0.0 else Maff.minBy(unit.matchups.targets.view.filter(_.alive))(unit.pixelDistanceEdge(_))
-      .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     combat.technique = Kernels.TechniqueLadder.decide(
       canMove = unit.canMove,
       latchRetreat = latchRetreat,
@@ -148,7 +141,6 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
       tankLeave = Tactic.Squads.Decisions.TankVerdict.held(unit.id).contains(Tactic.Squads.Decisions.TankVerdict.Leave),
       shouldFight = unit.agent.shouldFight,
       hasTarget = combat.target.isDefined,
-      nearAttackableTiles = nearAttackableTiles,
       safePassage = safePassage,
       targetInRange = combat.target.exists(unit.inRangeToAttack),
       stormHold = stormHold,
