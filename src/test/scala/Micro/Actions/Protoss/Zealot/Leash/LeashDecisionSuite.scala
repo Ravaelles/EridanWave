@@ -1,6 +1,7 @@
 package Micro.Actions.Protoss.Zealot.Leash
 
 import Mathematics.Points.Pixel
+import Micro.Actions.Protoss.Zealot.ZealotLeash
 import org.scalatest.funsuite.AnyFunSuite
 
 class LeashDecisionSuite extends AnyFunSuite {
@@ -48,9 +49,19 @@ class LeashDecisionSuite extends AnyFunSuite {
   test("no melee on the guns holds the line a tile ahead of them") {
     // The screen owns the frame: hold at the dragoons' average gap
     // minus one tile, on our own ray - ahead hulls fall back through
-    // it instead of posing, trailing hulls advance to it.
-    val f = base.copy(screenFoe = Some(Pixel(0, 200)))
+    // it instead of posing, trailing hulls advance to it. Only glued
+    // blades screen: past a tile and a half the blade stands down and
+    // rejoins instead of screening from afar.
+    val f = base.copy(anchorTiles = 1.0, screenFoe = Some(Pixel(0, 200)))
     assert(LeashDecision.decide(f, latched = false) == LeashScreen(Pixel(0, 104)))
+  }
+
+  test("a blade off its guns stands down instead of screening from afar") {
+    assert(LeashDecision.decide(base.copy(screenFoe = Some(Pixel(0, 200))), latched = false) == LeashStandDown)
+    assert(LeashDecision.decide(base.copy(anchorTiles = 1.5, screenFoe = Some(Pixel(0, 200))), latched = false) == LeashScreen(Pixel(0, 104)))
+    assert(ZealotLeash.screenAnchorTiles == 1.5)
+    assert(ZealotLeash.holdsScreenAnchor(1.5))
+    assert( ! ZealotLeash.holdsScreenAnchor(1.6))
   }
 
   test("a latched hull walks home only with nothing to fight or screen") {
@@ -78,6 +89,6 @@ class LeashDecisionSuite extends AnyFunSuite {
     assert(LeashDecision.decide(far.copy(screenFoe = Some(Pixel(0, 200))), latched = false) == LeashStandDown)
     assert(LeashDecision.decide(far, latched = true) == LeashStandDown)
     val edge = base.copy(anchorTiles = 10.0, screenFoe = Some(Pixel(0, 200)))
-    assert(LeashDecision.decide(edge, latched = false) == LeashScreen(Pixel(0, 104)))
+    assert(LeashDecision.decide(edge, latched = false) == LeashStandDown)
   }
 }

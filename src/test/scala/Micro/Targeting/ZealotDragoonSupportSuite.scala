@@ -5,13 +5,14 @@ import org.scalatest.funsuite.AnyFunSuite
 class ZealotDragoonSupportSuite extends AnyFunSuite {
 
   test("a zealot far from dragoons keeps its own duel") {
-    assert( ! ZealotDragoonSupport.supportsDragoon(5.0))
+    assert( ! ZealotDragoonSupport.supportsDragoon(1.5))
     assert( ! ZealotDragoonSupport.supportsDragoon(6.0))
   }
 
-  test("a zealot inside five tiles supports the dragoons") {
+  test("a zealot glued to the dragoons supports them") {
+    assert(ZealotDragoonSupport.supportRadiusTiles == 1.5)
     assert(ZealotDragoonSupport.supportsDragoon(0.0))
-    assert(ZealotDragoonSupport.supportsDragoon(4.9))
+    assert(ZealotDragoonSupport.supportsDragoon(1.4))
   }
 
   test("support picks the ground enemy nearest the nearest dragoon") {

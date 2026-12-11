@@ -20,15 +20,15 @@ class ZealotLeashSuite extends AnyFunSuite {
 
   test("minority blades hold a tight leash to their dragoon") {
     assert(ZealotLeash.tightShareMax == 0.75)
-    assert(ZealotLeash.leashFor(0.0) == 3.8)
-    assert(ZealotLeash.leashFor(0.5) == 3.8)
-    assert(ZealotLeash.leashFor(0.74) == 3.8)
-    assert(ZealotLeash.leashFor(0.75) == 5.5)
-    assert(ZealotLeash.leashFor(1.0) == 5.5)
-    assert(ZealotLeash.releaseFor(3.8) == 2.8)
-    assert(ZealotLeash.releaseFor(5.5) == 4.5)
-    assert( ! ZealotLeash.shouldRejoin(3.8, 3.8))
-    assert(ZealotLeash.shouldRejoin(3.9, 3.8))
+    assert(ZealotLeash.maxLeashTiles == 1.5)
+    assert(ZealotLeash.leashFor(0.0) == 1.5)
+    assert(ZealotLeash.leashFor(0.5) == 1.5)
+    assert(ZealotLeash.leashFor(0.74) == 1.5)
+    assert(ZealotLeash.leashFor(0.75) == 1.5)
+    assert(ZealotLeash.leashFor(1.0) == 1.5)
+    assert(ZealotLeash.releaseFor(1.5) == 0.5)
+    assert( ! ZealotLeash.shouldRejoin(1.5, 1.5))
+    assert(ZealotLeash.shouldRejoin(1.6, 1.5))
   }
 
   test("mustered terran guns glue the blades to them") {
@@ -36,10 +36,10 @@ class ZealotLeashSuite extends AnyFunSuite {
     assert(ZealotLeash.escortDragoons == 2)
     assert(ZealotLeash.leashFor(1.0, dragoons = 2, vsTerran = true) == 0.5)
     assert(ZealotLeash.leashFor(0.0, dragoons = 9, vsTerran = true) == 0.5)
-    assert(ZealotLeash.leashFor(1.0, dragoons = 1, vsTerran = true) == 5.5)
-    assert(ZealotLeash.leashFor(0.0, dragoons = 1, vsTerran = true) == 3.8)
-    assert(ZealotLeash.leashFor(1.0, dragoons = 9, vsTerran = false) == 5.5)
-    assert(ZealotLeash.leashFor(0.0, dragoons = 0, vsTerran = false) == 3.8)
+    assert(ZealotLeash.leashFor(1.0, dragoons = 1, vsTerran = true) == 1.5)
+    assert(ZealotLeash.leashFor(0.0, dragoons = 1, vsTerran = true) == 1.5)
+    assert(ZealotLeash.leashFor(1.0, dragoons = 9, vsTerran = false) == 1.5)
+    assert(ZealotLeash.leashFor(0.0, dragoons = 0, vsTerran = false) == 1.5)
     assert(ZealotLeash.releaseFor(ZealotLeash.escortLeashTiles) < 0.0)
     assert(ZealotLeash.shouldRejoin(0.6, ZealotLeash.escortLeashTiles))
   }

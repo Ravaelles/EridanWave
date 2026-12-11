@@ -8,13 +8,13 @@ import Micro.Actions.BehaviorContract
 
 /**
  * Zealot dragoon support (pre-`Target` doctrine, not a second ladder,
- * rule 19): a Zealot inside five tiles of any friendly Dragoon attacks
- * the ground enemy nearest that Dragoon instead of dueling its own
- * nearest pick - but only with no hittable target in range. Blades hold
- * the gun line instead of chasing solo duels across it - support first,
- * exposure never. In contact blades chew their own fight through the
- * shared melee chew instead. Ground enemies only: blades cannot punish
- * air, so air never steals the support pick.
+ * rule 19): a Zealot glued to any friendly Dragoon - inside a tile and
+ * a half - attacks the ground enemy nearest that Dragoon instead of
+ * dueling its own nearest pick - but only with no hittable target in
+ * range. Blades hold the gun line instead of chasing solo duels across
+ * it - support first, exposure never. In contact blades chew their own
+ * fight through the shared melee chew instead. Ground enemies only:
+ * blades cannot punish air, so air never steals the support pick.
  */
 object ZealotDragoonSupport extends BehaviorContract {
 
@@ -26,13 +26,15 @@ object ZealotDragoonSupport extends BehaviorContract {
 
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
-  /** Support radius, in tiles: a blade this close to a gun fights with it. */
-  var supportRadiusTiles: Double = 5.0
+  /** Support radius, in tiles: a blade glued to a gun fights with it -
+    * past a tile and a half the blade rejoins instead of supporting
+    * from afar, same bar as the leash cap. */
+  var supportRadiusTiles: Double = 1.5
 
   /** One candidate: how far from the dragoon, and whether blades hit it. */
   final case class Mark(id: Int, distTiles: Double, isGround: Boolean)
 
-  /** Support gate (pure tiles): a blade inside five tiles fights supported. */
+  /** Support gate (pure tiles): a blade inside a tile and a half fights supported. */
   def supportsDragoon(zealotToDragoonTiles: Double): Boolean =
     zealotToDragoonTiles < supportRadiusTiles
 

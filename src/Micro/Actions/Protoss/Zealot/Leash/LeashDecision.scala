@@ -64,10 +64,12 @@ object LeashDecision {
     s.structureFoe.foreach(foe =>
       if (ZealotLeash.chasesStructure(s.structureToGunsTiles)) return LeashWalkdown(foe))
 
-    // Screen: no melee on the guns - hold a tile ahead of the dragoons'
-    // average gap, on our own ray, so the line starts the duel together
-    // instead of parking behind it.
-    s.screenFoe.foreach(foe => if (s.anchor.nonEmpty) return LeashScreen(
+    // Screen: no melee on the guns - a blade glued to its Dragoon
+    // holds a tile ahead of the dragoons' average gap, on our own ray,
+    // so the line starts the duel together instead of parking behind
+    // it. Farther than a tile and a half the blade stands down and
+    // rejoins instead of screening from afar.
+    s.screenFoe.foreach(foe => if (s.anchor.nonEmpty && ZealotLeash.holdsScreenAnchor(s.anchorTiles)) return LeashScreen(
       ZealotLeash.screenSpot(foe, s.ownPixel, s.avgDragoonGapTiles - ZealotLeash.screenAheadTiles)))
 
     // Leash home: a latched hull walks back to its dragoon; the latch

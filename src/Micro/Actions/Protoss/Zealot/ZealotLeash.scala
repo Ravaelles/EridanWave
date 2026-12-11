@@ -34,6 +34,14 @@ object ZealotLeash {
   /** Tight release: one tile inside the tight leash, same band shape. */
   val tightReleaseTiles: Double = 2.8
 
+  /**
+   * Hard leash cap, in tiles (owner order): no blade ever operates past
+   * a tile and a half from its nearest Dragoon while leashing,
+   * supporting or screening - past it every leg walks home instead.
+   * The escort and mirror glues sit inside the cap untouched.
+   */
+  val maxLeashTiles: Double = 1.5
+
   /** Close escort, in tiles: with guns mustered the blades glue to them
     * instead of roaming - a Zealot that leaves its Dragoons against
     * Terran guns donates itself alone. */
@@ -75,6 +83,17 @@ object ZealotLeash {
   def holdsLeash(anchorTiles: Double): Boolean =
     anchorTiles <= leashDragoonTiles
 
+  /** Screen anchor, in tiles (owner order): a blade screens only
+    * glued to its Dragoon - past a tile and a half it stands down and
+    * rejoins through the pack instead of screening from afar. Same bar
+    * as the hard leash cap above. */
+  val screenAnchorTiles: Double = 1.5
+
+  /** Screen scope (pure tiles for the suite): the anchor this close or
+    * closer owns a screen; farther out the blade stands down. */
+  def holdsScreenAnchor(anchorTiles: Double): Boolean =
+    anchorTiles <= screenAnchorTiles
+
   /** Screen offset, in tiles: leashed blades hold this closer to the
     * enemy than the dragoons' average gap, so the line starts the duel
     * together instead of parking behind it. */
@@ -114,14 +133,17 @@ object ZealotLeash {
   /**
    * Leash for this pack shape: the escort leash while Terran guns are
    * mustered, the mirror glue in Protoss mirrors, the tight one while
-   * blades are a minority, the open one otherwise. Pure numbers for
+   * blades are a minority, the open one otherwise - all capped at a
+   * tile and a half from the nearest Dragoon. Pure numbers for
    * the suite.
    */
   def leashFor(bladeShare: Double, dragoons: Int = 0, vsTerran: Boolean = false, vsProtoss: Boolean = false): Double =
-    if (vsTerran && dragoons >= escortDragoons) escortLeashTiles
-    else if (vsProtoss) pvpLeashTiles
-    else if (bladeShare < tightShareMax) tightLeashTiles
-    else leashTiles
+    math.min(
+      if (vsTerran && dragoons >= escortDragoons) escortLeashTiles
+      else if (vsProtoss) pvpLeashTiles
+      else if (bladeShare < tightShareMax) tightLeashTiles
+      else leashTiles,
+      maxLeashTiles)
 
   /** Release for this leash: one tile inside, whichever leash binds. */
   def releaseFor(leashTilesBound: Double): Double =
