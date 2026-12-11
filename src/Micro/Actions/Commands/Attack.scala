@@ -83,6 +83,7 @@ object Attack extends Action {
       unit.agent.toAttack.map(t => unit.pixelsToGetInRange(t) * Mathematics.Maff.inv32).getOrElse(Double.PositiveInfinity),
       unit.matchups.targetsInRange.exists(_.unitClass.isWarrior))) {
       Commander.hold(unit)
+      Debugging.Probe.note("Plant", unit.id, "plantchase")
 
       return UnitControl.claimedIf( ! unit.ready)
     }
