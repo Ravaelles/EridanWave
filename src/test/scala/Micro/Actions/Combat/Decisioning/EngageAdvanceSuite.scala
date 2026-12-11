@@ -233,6 +233,21 @@ class EngageAdvanceSuite extends AnyFunSuite {
       contactDuel = true, closeVetoed = true))
   }
 
+  test("a drilling hull never walks a duel out (15Drag_v_16Drag)") {
+    // Owner order: while the squad drills, an attack needs its victim
+    // inside our reach plus one tile - farther victims belong to the
+    // formation, never to a walked-out duel. One breaker walking out
+    // teaches the pack to follow and the line dies in detail. In-range
+    // volleys keep flowing; contact releases the drill itself.
+    assert(EngageAdvance.drillAttackBonusTiles == 1.0)
+    assert(EngageAdvance.standsDrillDownAttack(inRange = false, beyondTiles = 1.01, drilling = true))
+    assert(EngageAdvance.standsDrillDownAttack(inRange = false, beyondTiles = 5.0, drilling = true))
+    assert( ! EngageAdvance.standsDrillDownAttack(inRange = false, beyondTiles = 1.0, drilling = true))
+    assert( ! EngageAdvance.standsDrillDownAttack(inRange = false, beyondTiles = 0.5, drilling = true))
+    assert( ! EngageAdvance.standsDrillDownAttack(inRange = true, beyondTiles = 0.0, drilling = true))
+    assert( ! EngageAdvance.standsDrillDownAttack(inRange = false, beyondTiles = 5.0, drilling = false))
+  }
+
   test("a closing designated duel belongs to the duel, never the march (4+3Zeal)") {
     // Owner order: a designated foe inside the chase band while the gap
     // shrinks is a meeting engagement, not a march - the duel owns those
