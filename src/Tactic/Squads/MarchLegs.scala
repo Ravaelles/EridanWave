@@ -8,6 +8,7 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.{MarchDress, SquadState, MarchFacts, MarchLabel, SlotDiscipline, SquadRally, SuicideMission, UmsHold}
 import Utilities.?
 import Micro.Actions.BehaviorContract
+import Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation
 import Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior
 
 /**
@@ -102,6 +103,22 @@ object MarchLegs extends BehaviorContract {
     // isDrilling): eyes and lone templars never drill.
     val drilling = MarchOrders.isDrilling(unit)
     val drillHold = drilling && ! assembling && ! outliering && ! rallying && ! homing
+    // Drill slot (owner order, 15Drag_v_16Drag): while the squad drills,
+    // every warrior walks its own crescent slot instead of the leg
+    // outputs above - one slot, one owner, no march/duel foot flap. The
+    // duel walks the same slots through its own gait, so both phases
+    // converge instead of trading destinations every other frame.
+    // Retreats, suicides and templars keep their own feet; overwhelming
+    // lines keep charging; blind packs keep the old legs (no arc to
+    // dress on without a tracked foe).
+    val drillSlot = if ( ! suicide && ! verdictRetreat && templarPixel.isEmpty && ! overwhelm &&
+      unit.unitClass.isWarrior && unit.canMove && ! unit.agent.isScout && ! unit.flying && ! Protoss.DarkTemplar(unit) &&
+      ! unit.formationEngage.exists(_.flanking) && drilling)
+      ApproachEnemyFormation.crescentSlotFor(unit) else None
+    if (drillSlot.isDefined) {
+      unit.agent.formationStep = true
+      unit.agent.act("FormationPending")
+    }
     // Drill intent (owner order): while the squad drills, the march votes
     // formation positions (fallback, rally home, in-place hold) and the
     // unit-phase gait below executes them - march-set pixels die in the
@@ -121,8 +138,8 @@ object MarchLegs extends BehaviorContract {
     // and the enemy closes the distance. Fallbacks step back, stragglers
     // rally home, everyone else holds. Strides, creeps and marches wait
     // for a formed line. Warriors only: eyes keep their jobs.
-    val terminus = overwhelmFoe.map(_.pixel).getOrElse(templarPixel.getOrElse(?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(umsHolding, umsPixel, ?(farWait, farCreep, ?(holding, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch))))))))))
-    val label    = overwhelmFoe.map(_ => MarchLabel.OverwhelmingAttack).getOrElse(if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(assembling || drillHold, MarchLabel.WaitingForPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(rallying || homing, MarchLabel.RallyingToPack, MarchLabel.MarchingToSlot))))))
+    val terminus = overwhelmFoe.map(_.pixel).getOrElse(templarPixel.getOrElse(drillSlot.getOrElse(?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(umsHolding, umsPixel, ?(farWait, farCreep, ?(holding, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch)))))))))))
+    val label    = overwhelmFoe.map(_ => MarchLabel.OverwhelmingAttack).getOrElse(if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(drillSlot.isDefined || assembling || drillHold, MarchLabel.WaitingForPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(rallying || homing, MarchLabel.RallyingToPack, MarchLabel.MarchingToSlot))))))
     (terminus, label)
   }
 
