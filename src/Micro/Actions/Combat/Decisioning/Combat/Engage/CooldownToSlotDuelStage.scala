@@ -10,6 +10,7 @@ import Micro.Agency.UnitIntentionReason
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.DispatchBand
+import Utilities.Latch
 
 /**
  * Cooldown rejoin (owner order): a cooling dragoon ahead of its
@@ -45,6 +46,30 @@ private[Decisioning] object CooldownToSlotDuelStage extends BehaviorStage("Coold
   def shouldRejoin(ownFoeTiles: Double, slotFoeTiles: Double, slotDistTiles: Double, cooldownLeft: Int): Boolean =
     cooldownLeft >= rejoinCooldownFrames && slotDistTiles >= rejoinSlotTiles && ownFoeTiles < slotFoeTiles
 
+  /** Release gap, in tiles: arrived hulls hold their slot instead of
+    * milling around it - the walk ends inside half a tile. */
+  val rejoinReleaseTiles: Double = 0.5
+
+  /** Release floor, in cooldown frames: a nearly loaded gun belongs to
+    * the duel again, not to the walk home. */
+  val rejoinReleaseCooldown: Int = 6
+
+  private val rejoining = new Latch
+
+  /**
+   * Latched rejoin (per-unit state): once the walk home starts it holds
+   * until the slot is reached, the gun nearly loads, or the hull stops
+   * being ahead - a hull breathing on the entry band must not trade
+   * frames with a fresh designation every other tick. The pure gate
+   * above stays for callers that decide; this holds the walk.
+   */
+  def shouldHoldRejoin(unitId: Int, ownFoeTiles: Double, slotFoeTiles: Double, slotDistTiles: Double, cooldownLeft: Int): Boolean =
+    rejoining(
+      unitId,
+      fires = shouldRejoin(ownFoeTiles, slotFoeTiles, slotDistTiles, cooldownLeft),
+      releases = slotDistTiles < rejoinReleaseTiles || cooldownLeft < rejoinReleaseCooldown || ownFoeTiles >= slotFoeTiles,
+      initial = false)
+
   protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
     if (unit.agent.isScout || (unit.agent.commit && ! With.umsMode) || combat.shouldRetreat) return UnitControl.Declined
 
@@ -55,7 +80,7 @@ private[Decisioning] object CooldownToSlotDuelStage extends BehaviorStage("Coold
       val ownFoeTiles = unit.pixelDistanceEdge(anchor) * Maff.inv32
       val slotFoeTiles = slot.pixelDistance(anchor.pixel) * Maff.inv32
       val slotDistTiles = unit.tileDistanceCenter(slot)
-      if ( ! shouldRejoin(ownFoeTiles, slotFoeTiles, slotDistTiles, unit.cooldownLeft)) return UnitControl.Declined
+      if ( ! shouldHoldRejoin(unit.id, ownFoeTiles, slotFoeTiles, slotDistTiles, unit.cooldownLeft)) return UnitControl.Declined
 
       unit.agent.decision.set(slot)
       combat.maneuvers.move()
