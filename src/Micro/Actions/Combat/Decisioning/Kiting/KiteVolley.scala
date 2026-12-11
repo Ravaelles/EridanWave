@@ -1,7 +1,5 @@
 package Micro.Actions.Combat.Decisioning.Kiting
 
-import Debugging.VolleyWaste
-
 /**
  * Loaded volleys (owner order): what a loaded gun does - holds, plants,
  * finishers, pack volleys. Pure flags in, no game reads;
@@ -119,23 +117,6 @@ object KiteVolley {
   val loadedPlantHp: Int = 40
   def plantsLoadedVolley(cooldownLeft: Int, totalHealth: Int, hasVictim: Boolean, hasHittable: Boolean): Boolean =
     hasVictim && hasHittable && cooldownLeft <= 0 && totalHealth >= loadedPlantHp
-
-  /** Wedged-plant floor, in total HP (owner order, 16Drag_v_16Drag):
-    * a hull healthier than this never donates loaded volleys to a
-    * blocked walk - it plants and spends instead. Below it the kite
-    * and the duel keep their verdicts about yielding ground. */
-  val wedgedPlantHp: Int = 80
-
-  /**
-   * Wedged plant (pure numbers for the suite, owner order,
-   * 16Drag_v_16Drag): a healthy loaded dragoon going nowhere with
-   * something hittable plants its volley instead of grinding the same
-   * blocked ray - Move orders never shoot, so a stuck walk donates
-   * every volley until the hull dies silent. Melee closes instead of
-   * planting; dying hulls kite or march.
-   */
-  def plantsWedgedVolley(isDragoon: Boolean, totalHealth: Int, cooldownLeft: Int, hasHittable: Boolean, movedTilesLookback: Double): Boolean =
-    isDragoon && totalHealth > wedgedPlantHp && cooldownLeft <= 0 && hasHittable && movedTilesLookback < VolleyWaste.idleDriftTiles
 
   /** Pack plant (owner order, Drag_v_Zeal grind): a blown margin with
     * the pack formed plants instead of kiting - the press is shared

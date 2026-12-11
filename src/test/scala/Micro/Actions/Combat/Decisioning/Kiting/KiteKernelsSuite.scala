@@ -113,21 +113,6 @@ class KiteKernelsSuite extends AnyFunSuite {
     assert( ! KiteVolley.plantsLoadedVolley(cooldownLeft = 0, totalHealth = 40, hasVictim = true, hasHittable = false))
   }
 
-  test("a healthy loaded dragoon going nowhere plants instead of grinding (16Drag_v_16Drag)") {
-    // Owner order: Move orders never shoot, so a stuck walk with a
-    // loaded gun donates every volley until the hull dies silent - plant
-    // and spend instead. Melee closes, dying hulls kite or march, and
-    // an empty or victimless gun keeps walking.
-    assert(KiteVolley.wedgedPlantHp == 80)
-    assert(KiteVolley.plantsWedgedVolley(isDragoon = true, totalHealth = 81, cooldownLeft = 0, hasHittable = true, movedTilesLookback = 0.0))
-    assert(KiteVolley.plantsWedgedVolley(isDragoon = true, totalHealth = 180, cooldownLeft = 0, hasHittable = true, movedTilesLookback = 0.49))
-    assert( ! KiteVolley.plantsWedgedVolley(isDragoon = true, totalHealth = 80, cooldownLeft = 0, hasHittable = true, movedTilesLookback = 0.0))
-    assert( ! KiteVolley.plantsWedgedVolley(isDragoon = true, totalHealth = 81, cooldownLeft = 1, hasHittable = true, movedTilesLookback = 0.0))
-    assert( ! KiteVolley.plantsWedgedVolley(isDragoon = true, totalHealth = 81, cooldownLeft = 0, hasHittable = false, movedTilesLookback = 0.0))
-    assert( ! KiteVolley.plantsWedgedVolley(isDragoon = true, totalHealth = 81, cooldownLeft = 0, hasHittable = true, movedTilesLookback = 0.5))
-    assert( ! KiteVolley.plantsWedgedVolley(isDragoon = false, totalHealth = 180, cooldownLeft = 0, hasHittable = true, movedTilesLookback = 0.0))
-  }
-
   test("a duo plants together: exactly one live mate is the whole pack (2Drag_v_3Zeal)") {
     // One mate is the pack here - shared volleys flip the math while
     // lone kites donate the duo one hull at a time. Two-plus mates
