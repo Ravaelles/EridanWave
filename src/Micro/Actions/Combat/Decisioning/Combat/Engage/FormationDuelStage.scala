@@ -3,6 +3,7 @@ package Micro.Actions.Combat.Decisioning.Combat.Engage
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Actions.Combat.Decisioning.Combat.{Combat}
 import Micro.Actions.Combat.Decisioning.Combat.Dress.{ApproachEnemyFormation}
+import Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway.KiteAwayBehavior
 import Micro.Actions.UnitControl
 import Micro.Agency.UnitIntentionReason
 import ProxyBwapi.Races.{Protoss}
@@ -14,7 +15,9 @@ import Utilities.{DispatchBand}
  * nothing hittable and no contact dresses the line instead of
  * attack-moving - slots when scattered, hold when slotted, creep
  * when dressed with a target past the gun. Fires before Charge so the
- * hold owns outranged frames and the charge only sees duels.
+ * hold owns outranged frames and the charge only sees duels. Never
+ * dresses a kiting hull (owner order): KiteAway owns those frames, so
+ * a hull the verdict sends away never steps back into its slot.
  */
 private[Decisioning] object FormationDuelStage extends BehaviorStage("Formation", DispatchBand.Medium, UnitIntentionReason.Formation) {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
@@ -22,7 +25,8 @@ private[Decisioning] object FormationDuelStage extends BehaviorStage("Formation"
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
 
   def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
-  def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean =
+    appliesToUnit(unit) && ! KiteAwayBehavior.wantsKite(unit)
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
