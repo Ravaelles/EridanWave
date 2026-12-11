@@ -68,6 +68,28 @@ object KiteDecision {
       totalHp >= formationHoldHp && nearestMeleeTiles > formationHoldMeleeTiles &&
       ! outrangedVictim && ! hydraClosing
 
+  /** Stripped-shield kite floor, in frames (owner order, 15Drag_v_16Drag):
+    * a gun this empty never stands its slot - the next trade kills. */
+  val strippedKiteCooldownFrames: Int = 8
+
+  /**
+   * Stripped-shield yield (pure flags for the suite, owner order,
+   * 15Drag_v_16Drag): a dragoon in a pure dragoon mirror down to
+   * near-dead shields with an emptying gun and a designated victim
+   * yields instead of standing - whatever held the frame above owned
+   * healthy guns, never a hull one trade from death.
+   */
+  def kitesStrippedShields(
+    isDragoon: Boolean,
+    mirrorDuel: Boolean,
+    shieldPoints: Int,
+    maxShields: Int,
+    nearDeadShields: Int,
+    cooldownLeft: Int,
+    hasVictim: Boolean): Boolean =
+    isDragoon && mirrorDuel && maxShields > 0 && shieldPoints <= nearDeadShields &&
+      cooldownLeft >= strippedKiteCooldownFrames && hasVictim
+
   /**
    * Kite verdict (owner order, rule 11): one ordered place that answers
    * whether THIS hull yields THIS frame, and as what. Each question
@@ -168,6 +190,23 @@ object KiteDecision {
         // it could shoot from, holds and margins notwithstanding. Mirror
         // duels only: hydras and lings keep their own frames.
         case Kite(_) if scope.pvpRules && f.isDragoon && f.shieldWound <= dragoon.loadedPlantShieldWound && KiteVolley.plantsLoadedVolley(f.cooldownLeft, f.totalHealth, f.hasVictim, f.hasHittable) => HoldVolley
+        case other => other
+      }
+      .map {
+        // Stripped-shield yield (owner order, 15Drag_v_16Drag): a
+        // dragoon in a pure dragoon mirror down to near-dead shields
+        // with an emptying gun yields instead of standing - the holds
+        // above only stand healthy guns and the press confirmation only
+        // sees blades. Loaded plants keep their frames (they need a
+        // loaded gun the stripped hull never has), so this sits last.
+        case StandDown if KiteDecision.kitesStrippedShields(
+          f.isDragoon,
+          dragoon == KiteProfiles.DragoonVsDragoons,
+          f.shieldPoints,
+          f.maxShields,
+          dragoon.nearDeadShields,
+          f.cooldownLeft,
+          f.hasVictim) => Kite(packMeleeNearby = f.hasMeleeNearby || f.templarNear)
         case other => other
       }
       .getOrElse(StandDown)
