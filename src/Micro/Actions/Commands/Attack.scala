@@ -24,14 +24,17 @@ object Attack extends Action {
     ! (Protoss.Dragoon(unit) && unit.totalHealth < KiteProfiles.DragoonVsDragoons.contactHp)
   // No attacks while the squad sets its formation (owner order,
   // 15Drag_v_16Drag): a hull in a drilling or formed-holding squad
-  // never walks a far designation out - the feet stay with the line
-  // (formation slots when dressed, march feet otherwise) instead of
-  // trading the concave for a solo duel. Contact flips the squad to
-  // Fighting by itself, retreats never form, and lone hulls keep
-  // their duel (nothing to form with). Time-bounded by the drill and
-  // its contact release - never a parking lot.
+  // with nothing hittable never walks a far designation out - the feet
+  // stay with the line (formation slots when dressed, march feet
+  // otherwise) instead of trading the concave for a solo duel. Hulls
+  // with something hittable keep their duel outright: designated focus
+  // fire never stands down for the pose, and in-range volleys keep
+  // flowing through holds. Contact flips the squad to Fighting by
+  // itself, retreats never form, and lone hulls keep their duel
+  // (nothing to form with). Time-bounded by the drill and its contact
+  // release - never a parking lot.
   private def formingHoldsAttack(unit: FriendlyUnitInfo): Boolean =
-    ! DressSnapshot.isLone(unit) && unit.squad.exists(squad => {
+    ! DressSnapshot.isLone(unit) && unit.matchups.targetsInRange.isEmpty && unit.squad.exists(squad => {
       val state = SquadState.update(squad, With.frame)
       state == SquadState.FormationPending || state == SquadState.FormationReady
     })
