@@ -15,13 +15,13 @@ Rule for this list: a behavior change ships A/B-tested with the best kept; singl
 7. Forming-Attack ban REVERTED with evidence (owner-ordered, two A/Bs killed it: 1-2 k40/l40 then 0-2 k22/l32): Attack action declined while the squad formed - verified zero Attack-during-forming on nearest hulls, but re-pends re-arm the ban ALL game (Pending<->Ready flap f100-203): zero Attack ACTS in full games, no designated focus, no chase - k9/k13 grind losses. Unscoped and hittable-scoped both lose; the ban is the common factor. Floor-9 arc kept (explicit owner order, needs its own batch).
 8. Drill-attack +1 leash REVERTED unfired (measured, not shipped): the door gate at Commander.attack stood down drilling hulls past reach+1, but fired 0x in 2 valid games - formation already owns drill frames (Pending->Ready->Fighting f162 with no drill attacks; "Attack/Pending" chains are stale-act artifacts + wantsKite-declined Attack action). The batch losses were formed-brawl collapses (first death f135 in Ready), not drill-breakers. Real breaker lever (if wanted): the anyFighting instant-handover flips the whole squad to Fighting on first bite - contradicts "join the bite", needs its own owner call + A/B.
 9. Kite-rarity answer (measured, not shipped): stripped shields<=5 gate fired 0x - volley granularity skips the window (hulls die at 7-8 shields) and wound bars + confirmed presses already kite those frames. Real rarity levers are holdsCoolingFormation (healthy cooling guns stand), confirmsPress 3.5 demotion (gun presses at 4-8 tiles don't confirm) and Close-owns-contact routing - each its own A/B, never a bundle.
-9. Drill approach (tracked-foe dress) A/B was inconclusive (box dead, 1W/2L + NOATTACHs) - re-run vs baseline.
-10. 16v16 matrix re-run on healthy box (recent: 2-0, 3-0, 1-2, 0-3, 2-1, 3-0, 1-2, 0-3, 2-1, 2-1 - foe variance dominates, 3-game batches only).
-11. Posture vote binding: Formation/Rally/Retreat posture owns the frame (dispatch reads the vote); start with Rally (march gait stands down for the rally leg).
-12. marchHome re-derivation (MarchOrders.sendUnit:101-119) reads the RetreatVerdict bus instead - suspected root of Move>Attack 40-60x flaps.
-13. Drill feet: assembleFor backStep vs AdvanceGate drill walk vs Formation slots - one owner (Formation claims first today; AdvanceGate declined by experiment, assembleFor still walks).
-14. Rejoin radii: RallyToPack 6/<2 vs ClusterRejoin 14 vs outlier vs joinLeg 0.6 - one band. Rear latch (6.0 +- 0.5) is the first bound band; the rest still flap.
-15. Box health: NOATTACH storms 2026-12-11 afternoon (host-side); kill leftovers + `wineserver -k`, single-game probe before batches.
+10. Drill approach (tracked-foe dress) A/B was inconclusive (box dead, 1W/2L + NOATTACHs) - re-run vs baseline.
+11. 16v16 matrix re-run on healthy box (recent: 2-0, 3-0, 1-2, 0-3, 2-1, 3-0, 1-2, 0-3, 2-1, 2-1 - foe variance dominates, 3-game batches only).
+12. Posture vote binding: Formation/Rally/Retreat posture owns the frame (dispatch reads the vote); start with Rally (march gait stands down for the rally leg).
+13. marchHome re-derivation (MarchOrders.sendUnit:101-119) reads the RetreatVerdict bus instead - suspected root of Move>Attack 40-60x flaps.
+14. Drill feet: assembleFor backStep vs AdvanceGate drill walk vs Formation slots - one owner (Formation claims first today; AdvanceGate declined by experiment, assembleFor still walks).
+15. Rejoin radii: RallyToPack 6/<2 vs ClusterRejoin 14 vs outlier vs joinLeg 0.6 - one band. Rear latch (6.0 +- 0.5) is the first bound band; the rest still flap.
+16. Box health: NOATTACH storms 2026-12-11 afternoon (host-side); kill leftovers + `wineserver -k`, single-game probe before batches.
 
 ## Standing (working state, no history)
 
