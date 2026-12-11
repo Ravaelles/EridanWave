@@ -11,6 +11,8 @@ import Micro.Actions.Combat.Decisioning.Formation.{OverwhelminglyStronger, Vangu
 import ProxyBwapi.Races.Terran
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Tactic.Squads.Decisions.SquadState
+import Tactic.Squads.MarchOrders
+import Tactic.Squads.MarchOrders
 import Utilities.Latch
 
 /**
@@ -187,6 +189,16 @@ object DressSnapshot {
   }
 
   /**
+   * Drill approach (owner order): a drilling pack dresses toward a
+   * tracked foe past the dress latch - slots own the approach march
+   * instead of the terminus walk, so the line arrives formed instead
+   * of as a terminus blob. Blind packs keep the march: with no tracked
+   * foe there is no arc to dress on. Same vintage as the latch below.
+   */
+  def dressesDrillApproach(dressLatched: Boolean, drilling: Boolean, trackedFoe: Boolean): Boolean =
+    dressLatched || (drilling && trackedFoe)
+
+  /**
    * Formation gate (shared with the Hunt stage): the dressed line owns
    * outranged frames, so a ghost hunt never walks it out of formation.
    */
@@ -228,9 +240,12 @@ object DressSnapshot {
     if (packFighting(unit)) return false
     // Dress on a seen enemy inside formation range, and hold the dress
     // past its edge: sight flicker at the boundary must not flap the
-    // line between dressing and charging every other frame. Farther
-    // out the march owns the walk. Overwhelming lines charge as today.
-    if ( ! dressLatched(unit)) return false
+    // line between dressing and charging every other frame. A drilling
+    // pack dresses toward a tracked foe past the edge - slots own the
+    // approach instead of the terminus walk (UMS only; ladder keeps
+    // today's march). Farther out, or blind, the march owns the walk.
+    // Overwhelming lines charge as today.
+    if ( ! dressesDrillApproach(dressLatched(unit), MarchOrders.isDrilling(unit), nearestDetectedFoe(unit).isDefined)) return false
     if (OverwhelminglyStronger.skipFormation(unit)) return false
 
     true
