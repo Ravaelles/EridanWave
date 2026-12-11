@@ -6,7 +6,7 @@ Rule for this list: a behavior change ships A/B-tested with the best kept; singl
 ## Now (next steps, in order)
 
 1. CooldownToSlot KEPT (Close phase, latched): A/B 2W/1L k47/l33, 174 firings, no CooldownToSlot-involved flaps - cooling vanguards rejoin instead of force-dueling alone. Latch holds the walk against per-frame re-designation.
-2. Rear laggards are body-blocked, not undecided (#137 stood 240f at spawn while ordered to move; waste stuck 20-85f/hull) - DragoonMakeRoom traffic or march spacing; separate unit from CooldownToSlot.
+2. Rear laggards SHIPPED on wins (3W/0L k48/l30) but stall metric unconvinced: rejoin latch (pack<->slot holds through the leash) + Unstick never stops travelers (no counter reset, no Hold flap) + stuck jog (1.5 tiles lateral, sides alternate every 24f). Game2 outlier: #119 240f move / 114f stuck, team still won 16/9 - next probe is funnel vs clump at [1959,1251]: if the queue stands at a map choke, the column needs spacing, not a stronger jog.
 3. Fresh-gun ForceAttack-ahead: allowed (spend volleys) or gated like cooling - owner call.
 4. Drill approach (tracked-foe dress) A/B was inconclusive (box dead, 1W/2L + NOATTACHs) - re-run vs baseline.
 5. 16v16 matrix re-run on healthy box (recent: 2-0, 3-0, 1-2, 0-3, 2-1 - foe variance dominates, 3-game batches only).
@@ -18,7 +18,7 @@ Rule for this list: a behavior change ships A/B-tested with the best kept; singl
 
 ## Standing (working state, no history)
 
-- 16v16: won 10 of last 14 valid (sweeps k16/l5-l11 when won); losses grind out k7-16/l16. FIRSTSHOT mean ~10-14, std 2-5 (opening still clumps; the fight decides). CooldownToSlot firing (174/batch), no involved flaps.
+- 16v16: won 13 of last 17 valid (sweeps k16/l5-l11 when won); losses grind out k7-16/l16. Latest 3-0 k48/l30 on the rear-column unit (latch + traveler-Unstick + stuck jog). FIRSTSHOT mean ~10-14, std 2-5 (opening still clumps; the fight decides). CooldownToSlot firing (44-82/game), no involved flaps.
 - 4+3Zeal: 1-2 band (k15-16/l15-17); zealot 1.5-tile leash holds.
 - 1Drag_v_1Zeal: won every batch; bar (<=4, ideally 2) met ~half (foe variance, guard it).
 - Focus fire: queue advances on death in every game (measured 83 head + 23 fallback picks); join-mates fallback shipped, matrix still needed (rule 25).
