@@ -188,6 +188,13 @@ private[Decisioning] object AdvanceGateStage extends BehaviorStage("AdvanceGate"
   }
 
   protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
+    // DISABLED (owner order, 15Drag_v_16Drag experiment): the formation
+    // owns the feet outright - the march gait below (Walk legs, tail
+    // closein, post-drill charge) walks every approach the gate used to
+    // own, and gating it removes the slot<->chase flap that pulled hulls
+    // out of the dressed line. Revert to re-arm: delete this early-out.
+    if (true) return UnitControl.Declined
+
     // AdvanceGate needs guns (owner order, Steamhammer zealot flap):
     // with no live visible enemy able to hit us inside fifteen tiles
     // the duel attack owns every frame - no slot dance, no formation,

@@ -188,7 +188,13 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
     // siege shells against sieged tanks, twelve and a half elsewhere.
     val sieged = unit.matchups.threats.exists(t =>
       t.likelyStillThere && Terran.SiegeTankSieged(t))
-    val radius = CrescentLine.closingRadius(avg, CrescentLine.rankRadius(sieged))
+    // Anchor floor per kind (owner order, 15Drag_v_16Drag): guns never
+    // dress their rank inside seven of the anchor, blades never inside
+    // four - a rank smaller than this stands under fire (guns) or
+    // balls up (blades) instead of lining out. Contact still belongs
+    // to the duel, never to the dress.
+    val floorTiles = if (unit.unitClass.melee) CrescentLine.meleeFloorTiles else CrescentLine.rangedFloorTiles
+    val radius = CrescentLine.closingRadius(avg, CrescentLine.rankRadius(sieged), floorTiles = floorTiles)
     val slots = CrescentLine.slots(
       anchor = anchorPx,
       facing = facingPx,

@@ -41,9 +41,17 @@ object CrescentLine {
     * so slots are always a direction, never a destination. */
   val closeMarginTiles: Double = 1.0
 
-  /** Duel ring floor, in tiles: the rank never enters the duel's
-    * contact ring - inside two tiles the duel owns every frame. */
-  val rankFloorTiles: Double = 2.0
+  /** Rank floor for guns, in tiles (owner order, 15Drag_v_16Drag):
+    * the arc never stands a firing line inside this of the anchor - a
+    * rank dressed under the enemy's reach donates the line instead of
+    * receiving the charge. */
+  val rangedFloorTiles: Double = 7.0
+
+  /** Rank floor for blades, in tiles (owner order, 15Drag_v_16Drag):
+    * the arc never collapses its blades onto the anchor - a rank
+    * smaller than this balls up instead of lining out. Contact itself
+    * still belongs to the duel, never to the dress. */
+  val meleeFloorTiles: Double = 4.0
 
   /**
    * Pack gap to the anchor (pure pixels for the suite): the average
@@ -70,7 +78,7 @@ object CrescentLine {
     avgGapTiles: Double,
     radiusTiles: Double = radiusTiles,
     closeMarginTiles: Double = closeMarginTiles,
-    floorTiles: Double = rankFloorTiles): Double =
+    floorTiles: Double = rangedFloorTiles): Double =
     if (avgGapTiles > radiusTiles) avgGapTiles
     else math.min(radiusTiles, math.max(avgGapTiles - closeMarginTiles, floorTiles))
 
