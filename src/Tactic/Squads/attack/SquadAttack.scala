@@ -170,6 +170,17 @@ class SquadAttack extends Squad {
       attacking = With.blackboard.wantToAttack())
     val defendBase = if ( ! wouldStage) None else threatenedBase
 
+    // Weak PvZ turtle (owner order): a tiny force - thin backbone, a
+    // handful of warriors, at most one Dragoon - sits the main base
+    // instead of staging or trickling out. Global counts: the gate is
+    // about the whole line, never the squad slice.
+    val defendMain = AttackModeVote.shouldDefendMain(
+      vsZerg = With.enemies.exists(_.isZerg),
+      umsMode = With.umsMode,
+      armyUnits = With.battles.globalAttack.us.skimStrengthUnits,
+      warriors = With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
+      dragoons = With.units.ours.count(u => u.alive && Protoss.Dragoon(u)))
+
     // Endgame hunt (owner order, 2Drag_v_3Zeal): when every remaining
     // enemy is live and visible there is nothing to guess at - the
     // pack finishes what's on the board instead of marching at stale
@@ -185,6 +196,7 @@ class SquadAttack extends Squad {
       proxies.nonEmpty,
       With.umsMode && huntDestination.isDefined,
       defendBase.isDefined,
+      defendMain,
       wouldStage && defendBase.isEmpty,
       MacroFacts.killPotential,
       MacroFacts.safePushing,

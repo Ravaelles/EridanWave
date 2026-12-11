@@ -12,6 +12,7 @@ class AttackModeVoteSuite extends AnyFunSuite {
     var proxiesFound = false
     var umsHunt = false
     var defendHome = false
+    var defendMain = false
     var killPotential = false
     var holdMid = false
     var safePushing = false
@@ -22,7 +23,7 @@ class AttackModeVoteSuite extends AnyFunSuite {
     var allEnemiesVisible = false
     def decide: AttackModeVote.Call = AttackModeVote.decide(
       containNow, punishExpo, yolo, basesOccupied, proxiesFound, umsHunt,
-      defendHome, holdMid, killPotential, safePushing, enemyProximityHigh,
+      defendHome, defendMain, holdMid, killPotential, safePushing, enemyProximityHigh,
       unguardedExpos, faster, umsVisibleChase, allEnemiesVisible)
   }
 
@@ -81,6 +82,44 @@ class AttackModeVoteSuite extends AnyFunSuite {
     assert( ! AttackModeVote.shouldHoldMid(vsProtoss = true, vsZerg = false, umsMode = false, middleChokeKnown = false, armyUnits = 0.0, supplyUsed = 0, advantageScore = 100.0, defendHome = false, attacking = true))
     assert( ! AttackModeVote.shouldHoldMid(vsProtoss = true, vsZerg = false, umsMode = true, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 0, advantageScore = 100.0, defendHome = false, attacking = true))
     assert( ! AttackModeVote.shouldHoldMid(vsProtoss = false, vsZerg = false, umsMode = false, middleChokeKnown = true, armyUnits = 0.0, supplyUsed = 0, advantageScore = 100.0, defendHome = false, attacking = true))
+  }
+
+  test("a tiny PvZ force turtles the main instead of staging or trickling out") {
+    // Owner order: thin backbone plus a handful turtles; a leaner
+    // backbone with a slightly bigger handful turtles too. Nothing
+    // else changes - PvP, UMS and grown lines keep today's order.
+    assert(AttackModeVote.defendMainArmyUnits == 180.0)
+    assert(AttackModeVote.defendMainWarriors == 10)
+    assert(AttackModeVote.defendMainDragoons == 1)
+    assert(AttackModeVote.defendMainLeanArmyUnits == 150.0)
+    assert(AttackModeVote.defendMainLeanWarriors == 15)
+    assert(AttackModeVote.defendMainLeanDragoons == 2)
+    assert(AttackModeVote.shouldDefendMain(vsZerg = true, umsMode = false, armyUnits = 180.0, warriors = 10, dragoons = 1))
+    assert(AttackModeVote.shouldDefendMain(vsZerg = true, umsMode = false, armyUnits = 0.0, warriors = 0, dragoons = 0))
+    assert(AttackModeVote.shouldDefendMain(vsZerg = true, umsMode = false, armyUnits = 150.0, warriors = 15, dragoons = 2))
+    assert(AttackModeVote.shouldDefendMain(vsZerg = true, umsMode = false, armyUnits = 100.0, warriors = 15, dragoons = 2))
+    assert( ! AttackModeVote.shouldDefendMain(vsZerg = true, umsMode = false, armyUnits = 180.1, warriors = 10, dragoons = 1))
+    assert( ! AttackModeVote.shouldDefendMain(vsZerg = true, umsMode = false, armyUnits = 180.0, warriors = 11, dragoons = 1))
+    assert( ! AttackModeVote.shouldDefendMain(vsZerg = true, umsMode = false, armyUnits = 180.0, warriors = 10, dragoons = 2))
+    assert( ! AttackModeVote.shouldDefendMain(vsZerg = true, umsMode = false, armyUnits = 150.1, warriors = 15, dragoons = 2))
+    assert( ! AttackModeVote.shouldDefendMain(vsZerg = true, umsMode = false, armyUnits = 150.0, warriors = 16, dragoons = 2))
+    assert( ! AttackModeVote.shouldDefendMain(vsZerg = true, umsMode = false, armyUnits = 150.0, warriors = 15, dragoons = 3))
+    assert( ! AttackModeVote.shouldDefendMain(vsZerg = false, umsMode = false, armyUnits = 0.0, warriors = 0, dragoons = 0))
+    assert( ! AttackModeVote.shouldDefendMain(vsZerg = true, umsMode = true, armyUnits = 0.0, warriors = 0, dragoons = 0))
+  }
+
+  test("the main turtle outranks staging but never answers and never all-ins") {
+    val turtle = base; turtle.defendMain = true; turtle.holdMid = true; turtle.killPotential = true; turtle.safePushing = true; turtle.enemyProximityHigh = true
+    assert(turtle.decide == AttackModeVote.DefendMain)
+    assert(turtle.decide.mode == AttackModes.DefendBase)
+    val home = base; home.defendMain = true; home.defendHome = true
+    assert(home.decide == AttackModeVote.DefendHome)
+    val raze = base; raze.defendMain = true; raze.basesOccupied = true
+    assert(raze.decide == AttackModeVote.RazeBase)
+    val yolo = base; yolo.defendMain = true; yolo.yolo = true
+    assert(yolo.decide == AttackModeVote.Yolo)
+    val contain = base; contain.defendMain = true; contain.containNow = true
+    assert(contain.decide == AttackModeVote.Contain)
   }
 
   test("an intruder past the line sends the pack home to defend") {
@@ -150,7 +189,7 @@ class AttackModeVoteSuite extends AnyFunSuite {
     var reads = 0
     def hunt(): Boolean = { reads += 1; true }
     val f = base; f.yolo = true
-    assert(AttackModeVote.decide(false, false, true, false, false, hunt, false, false, false, false, false, false, false, false, false) == AttackModeVote.Yolo)
+    assert(AttackModeVote.decide(false, false, true, false, false, hunt, false, false, false, false, false, false, false, false, false, false) == AttackModeVote.Yolo)
     assert(reads == 0)
   }
 }

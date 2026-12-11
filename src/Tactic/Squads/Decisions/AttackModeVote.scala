@@ -38,6 +38,11 @@ object AttackModeVote {
 
   case object DefendHome extends Call { val mode = AttackModes.DefendBase }
 
+  /** Weak PvZ turtle (owner order): a tiny force turtles the main
+    * instead of staging or trickling out - same mode as the intruder
+    * answer, different trigger. */
+  case object DefendMain extends Call { val mode = AttackModes.DefendBase }
+
   case object PushExpoUnguarded extends Call { val mode = AttackModes.PushExpo }
 
   case object Backstab extends Call { val mode = AttackModes.Backstab }
@@ -91,6 +96,48 @@ object AttackModeVote {
       armyUnits <= holdMidArmyUnits && supplyUsed < holdMidSupply &&
       advantageScore < holdMidAdvantage && ! defendHome
 
+  /** Main-turtle army ceiling (owner order, PvZ): at or below this
+    * backbone the line cannot staff the mid-map, so it sits the main. */
+  val defendMainArmyUnits: Double = 180.0
+
+  /** Main turtle: at most this many warriors is a handful, not a line. */
+  val defendMainWarriors: Int = 10
+
+  /** Main turtle: at most this many Dragoons covers the ramp. */
+  val defendMainDragoons: Int = 1
+
+  /** Lean-backbone army ceiling (owner order, PvZ): a thinner backbone
+    * with a slightly bigger handful still turtles - fewer guns per
+    * hull is not a line either. */
+  val defendMainLeanArmyUnits: Double = 150.0
+
+  /** Lean backbone: at most this many warriors still turtles. */
+  val defendMainLeanWarriors: Int = 15
+
+  /** Lean backbone: at most this many Dragoons still turtles. */
+  val defendMainLeanDragoons: Int = 2
+
+  /**
+   * Main-base turtle (owner order, PvZ): a tiny force - thin backbone,
+   * a handful of warriors, at most one Dragoon - defends the main base
+   * instead of staging mid-map or trickling out. A leaner backbone
+   * with a slightly bigger handful turtles too. Ladder only: baseless
+   * maps have no main to sit.
+   */
+  def shouldDefendMain(
+    vsZerg: Boolean,
+    umsMode: Boolean,
+    armyUnits: Double,
+    warriors: Int,
+    dragoons: Int): Boolean =
+    vsZerg && ! umsMode && (
+      (armyUnits <= defendMainArmyUnits &&
+        warriors <= defendMainWarriors &&
+        dragoons <= defendMainDragoons) ||
+      (armyUnits <= defendMainLeanArmyUnits &&
+        warriors <= defendMainLeanWarriors &&
+        dragoons <= defendMainLeanDragoons))
+
   def decide(
     containNow: Boolean,
     punishExpo: Boolean,
@@ -99,6 +146,7 @@ object AttackModeVote {
     proxiesFound: Boolean,
     umsHunt: => Boolean,
     defendHome: Boolean,
+    defendMain: Boolean,
     holdMid: Boolean,
     killPotential: Boolean,
     safePushing: Boolean,
@@ -133,6 +181,11 @@ object AttackModeVote {
     // pack defends its bases instead of posing mid-map. Answers and
     // all-ins above keep their say; pushes below wait behind the line.
     else if (defendHome) DefendHome
+    // Weak PvZ turtle (owner order): a tiny force sits the main base
+    // instead of staging mid-map or trickling out - the intruder leaf
+    // above keeps the closer trigger, the mid hold below keeps the
+    // bigger lines.
+    else if (defendMain) DefendMain
     else if (holdMid) HoldMid
     else if (killPotential) PushMain
     else if (safePushing && enemyProximityHigh) CrushArmy
