@@ -10,15 +10,14 @@ class CrescentLineSuite extends AnyFunSuite {
     assert(CrescentLine.outerTiles == 15.0)
   }
 
-  test("the rank forms at the pack while far, closes inside it near") {
-    // Owner order (15Drag_v_16Drag): a dressed line with no contact
-    // forms where it stands instead of lunging forward to pose - the
-    // first arc value is the pack mean past the rank, a tile inside
-    // the gap once the pack closes. Slots stay a direction, never a
-    // destination: the drill clock and the post-drill advance own the
-    // walk in. Floored at the duel's two-tile ring either way.
-    assert(CrescentLine.closingRadius(avgGapTiles = 20.0) == 20.0)
-    assert(CrescentLine.closingRadius(avgGapTiles = 13.0) == 13.0)
+  test("the rank walks down at the enemy while far, closes inside it near") {
+    // Owner order: a dressed line with no contact walks its arc down
+    // at the enemy instead of posing - the arc is the advance while
+    // the squad forms, so banning duel-walks out of the forming line
+    // never strands it. A tile inside the pack gap, floored at the
+    // ranged/melee anchor floor instead of the duel ring.
+    assert(CrescentLine.closingRadius(avgGapTiles = 20.0) == 12.5)
+    assert(CrescentLine.closingRadius(avgGapTiles = 13.0) == 12.5)
     assert(CrescentLine.closingRadius(avgGapTiles = 12.5) == 11.5)
     assert(CrescentLine.closingRadius(avgGapTiles = 9.0) == 9.0)
     assert(CrescentLine.closingRadius(avgGapTiles = 7.0) == 9.0)
@@ -26,8 +25,8 @@ class CrescentLineSuite extends AnyFunSuite {
     assert(CrescentLine.closingRadius(avgGapTiles = 2.5) == 9.0)
     assert(CrescentLine.closingRadius(avgGapTiles = 2.5, floorTiles = 2.0) == 2.0)
     assert(CrescentLine.closingRadius(avgGapTiles = 1.0) == 9.0)
-    assert(CrescentLine.closingRadius(avgGapTiles = 20.0, radiusTiles = CrescentLine.siegeRadiusTiles) == 20.0)
-    assert(CrescentLine.closingRadius(avgGapTiles = 16.0, radiusTiles = CrescentLine.siegeRadiusTiles) == 16.0)
+    assert(CrescentLine.closingRadius(avgGapTiles = 20.0, radiusTiles = CrescentLine.siegeRadiusTiles) == 15.5)
+    assert(CrescentLine.closingRadius(avgGapTiles = 16.0, radiusTiles = CrescentLine.siegeRadiusTiles) == 15.5)
     assert(CrescentLine.closingRadius(avgGapTiles = 14.0, radiusTiles = CrescentLine.siegeRadiusTiles) == 13.0)
   }
 

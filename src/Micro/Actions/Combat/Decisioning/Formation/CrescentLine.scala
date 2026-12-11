@@ -67,21 +67,20 @@ object CrescentLine {
 
   /**
    * Closing rank radius (pure tiles for the suite): the arc radius for
-   * this frame - the pack's own mean gap while far, then a tile inside
-   * the pack gap, floored at the duel ring. A dressed line with no
-   * contact forms where it stands instead of lunging forward to pose:
-   * the first value is the mean when the mean stands past the rank, a
-   * tile inside it once the pack closes. Slots stay a direction, never
-   * a destination - the drill clock and the post-drill advance still
-   * own the walk in.
+   * this frame - the walk-down rank while far, then a tile inside the
+   * pack gap, floored at the anchor floor. A dressed line with no
+   * contact walks its arc down at the enemy instead of posing: the arc
+   * is the advance while the squad forms, so banning duel-walks out of
+   * the forming line never strands it. Floored at the ranged/melee
+   * anchor floor instead of the duel ring, so the line never dresses
+   * under the enemy's reach.
    */
   def closingRadius(
     avgGapTiles: Double,
     radiusTiles: Double = radiusTiles,
     closeMarginTiles: Double = closeMarginTiles,
     floorTiles: Double = rangedFloorTiles): Double =
-    if (avgGapTiles > radiusTiles) avgGapTiles
-    else math.min(radiusTiles, math.max(avgGapTiles - closeMarginTiles, floorTiles))
+    math.min(radiusTiles, math.max(avgGapTiles - closeMarginTiles, floorTiles))
 
   /**
    * Crescent slots (pure pixels for the suite): count points on the

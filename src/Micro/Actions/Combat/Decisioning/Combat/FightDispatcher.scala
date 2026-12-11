@@ -60,7 +60,15 @@ object FightDispatcher extends BehaviorContract {
     // family claims is an explicit hold, named below, never a march
     // past the duel. March-owned feet keep the old Dodge-plus-March
     // walk untouched.
-    val groups = groupsFor(state, combat.techniqueIs(Techniques.Walk))
+    // Drill owns the frame (owner order, 15Drag_v_16Drag): while the
+    // squad drills, the dispatch walks the Advancing family (dress plus
+    // march) whatever the snapshot says - no duel walks out of a
+    // forming line. Time-bounded by the drill clock with contact and
+    // pressure release; Ready keeps today's families so a formed line
+    // still duels a hull that is closing itself.
+    val effectiveState = if (unit.squad.exists(squad =>
+      SquadState.update(squad, With.frame) == SquadState.FormationPending)) UnitState.Advancing else state
+    val groups = groupsFor(effectiveState, combat.techniqueIs(Techniques.Walk))
     unit.agent.capturingBids = true
     unit.agent.bidReason = None
     var claimed = false
