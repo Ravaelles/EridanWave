@@ -24,7 +24,7 @@ Rule for this list: a behavior change ships A/B-tested with the best kept; singl
 
 ## Standing (working state, no history)
 
-- 16v16: won 20 of last 32 valid (sweeps k16/l5-l11 when won); losses grind out k7-16/l16. Rear-column unit 3-0 k48/l30; throttle kept (waste 652 -> <=178, flaps ~none); crescent far-branch kept (2W/1L k47/l28, FIRSTSHOT later f163/f201 in 2 of 3). AdvanceGate OFF + anchor floor 7/4 kept on level (2W/1L k47/l31, ZERO AdvanceGate acts in 3 games, FIRSTSHOT f48/f154/f164 - brace loss watches the f48 game). 13-tile far-duel gate killed by A/B (0-3, all 14/16) and reverted. CooldownToSlot firing (44-82/game), no involved flaps.
+- 16v16: won 20 of last 35 valid (sweeps k16/l5-l11 when won); losses grind out k7-16/l16. Rear-column unit 3-0 k48/l30; throttle kept (waste 652 -> <=178, flaps ~none); crescent far-branch kept (2W/1L k47/l28, FIRSTSHOT later f163/f201 in 2 of 3). AdvanceGate OFF + anchor floor 7/4 kept on level (2W/1L k47/l31, ZERO AdvanceGate acts in 3 games, FIRSTSHOT f48/f154/f164 - brace loss watches the f48 game). 13-tile far-duel gate killed by A/B (0-3, all 14/16) and reverted. CooldownToSlot firing (44-82/game), no involved flaps.
 - 4+3Zeal: 1-2 band (k15-16/l15-17); zealot 1.5-tile leash holds.
 - 1Drag_v_1Zeal: won every batch; bar (<=4, ideally 2) met ~half (foe variance, guard it).
 - Focus fire: queue advances on death in every game (measured 83 head + 23 fallback picks); join-mates fallback shipped, matrix still needed (rule 25).
