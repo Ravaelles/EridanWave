@@ -1,5 +1,6 @@
 package Micro.Actions.Combat.Decisioning.Combat.Engage
 
+import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Actions.Combat.Decisioning.Combat.Combat
@@ -16,7 +17,9 @@ import Utilities.DispatchBand
  * has no business starting a duel ahead of the line. Kite owns every
  * frame it claims (Kite phase runs first); the duel owns every frame
  * this declines. Dragoons only: blades brawl, casters escort, retreats
- * march home. Committed duelists keep their duel.
+ * march home. Committed duelists keep their duel on ladder; on UMS
+ * every warrior is blanket-committed, so the flag carries no per-hull
+ * meaning there.
  */
 private[Decisioning] object CooldownToSlotDuelStage extends BehaviorStage("CooldownToSlot", DispatchBand.Medium, UnitIntentionReason.Formation) {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
@@ -43,7 +46,7 @@ private[Decisioning] object CooldownToSlotDuelStage extends BehaviorStage("Coold
     cooldownLeft >= rejoinCooldownFrames && slotDistTiles >= rejoinSlotTiles && ownFoeTiles < slotFoeTiles
 
   protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
-    if (unit.agent.isScout || unit.agent.commit || combat.shouldRetreat) return UnitControl.Declined
+    if (unit.agent.isScout || (unit.agent.commit && ! With.umsMode) || combat.shouldRetreat) return UnitControl.Declined
 
     ApproachEnemyFormation.crescentSlotFor(unit).foreach(slot => {
       val anchor = Maff.minBy(unit.matchups.threats.view.filter(t =>
