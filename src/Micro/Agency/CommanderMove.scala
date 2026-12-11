@@ -135,9 +135,38 @@ object CommanderMove extends BehaviorContract {
    */
   private[Micro] def moveOverriding(unit: FriendlyUnitInfo): Unit =
     move(unit, unit.agent.destinationNext(), 32.0, true)
+  /** Stuck sidestep, in tiles (owner order): a hull failing to move
+    * for 24f+ grinds into its own clump or a wall - jogging the goal
+    * laterally forces BW to compute a new path around instead of
+    * pushing the same blocked ray. Holds one side for two dozen
+    * frames (BW needs several to path), then tries the other. */
+  val stuckJogTiles: Double = 1.5
+
+  /** Stuck-jog side window, in frames: one side holds this long. */
+  val stuckJogWindowFrames: Int = 24
+
+  /**
+   * Stuck-jog goal (pure pixels for the suite): the goal offset
+   * perpendicular to the approach, alternating sides by window so a
+   * one-sided jog never pins the hull against the next wall. Raw
+   * pixels - the caller snaps to walkable.
+   */
+  def stuckJogGoal(unitId: Int, frame: Int, from: Pixel, goal: Pixel): Pixel = {
+    val side = if ((unitId + frame / stuckJogWindowFrames) % 2 == 0) 1.0 else -1.0
+    goal.radiateRadians(from.radiansTo(goal) + side * Math.PI / 2, stuckJogTiles * 32.0)
+  }
   private[Micro] def move(unit: FriendlyUnitInfo, destination: Pixel, tolerancePixels: Double = 128, overrideFiringSolution: Boolean = false): Unit = {
     // Adjust even while unready: transport coordination below still needs the destination.
-    val to = CommanderOrder.adjustDestination(unit, destination, remember = unit.ready)
+    // Stuck sidestep (owner order): a hull failing to move grinds the
+    // same blocked ray - jog the goal laterally so BW computes a new
+    // path around the clump instead. Travelers only (far goal);
+    // arrivals and fliers keep today's point.
+    val to = {
+      val adjusted = CommanderOrder.adjustDestination(unit, destination, remember = unit.ready)
+      if (unit.seeminglyStuck && ! unit.flying && unit.pixelDistanceCenter(adjusted) > 3 * 32)
+        stuckJogGoal(unit.id, With.frame, unit.pixel, adjusted).walkablePixel
+      else adjusted
+    }
     unit.agent.setRideGoal(to)
     CommanderCore.leadFollower(unit, move(_, to))
     unit.agent.tryingToMove = unit.pixelDistanceCenter(to) > CommanderCore.tryingToMoveThreshold

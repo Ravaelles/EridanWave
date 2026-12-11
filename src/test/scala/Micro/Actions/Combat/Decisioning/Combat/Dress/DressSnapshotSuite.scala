@@ -15,4 +15,16 @@ class DressSnapshotSuite extends AnyFunSuite {
     assert( ! DressSnapshot.dressesDrillApproach(dressLatched = false, drilling = true, trackedFoe = false))
     assert( ! DressSnapshot.dressesDrillApproach(dressLatched = false, drilling = false, trackedFoe = false))
   }
+
+  test("the pack walk latches through the leash instead of trading destinations") {
+    // No pack<->slot flap on centroid breathing: the walk holds past
+    // the six-tile leash and releases half a tile inside it.
+    assert(DressSnapshot.rejoinBandTiles == 1.0)
+    val id = 777001
+    assert( ! DressSnapshot.farFromPackHeld(id, distTiles = 6.0, bandTiles = 6.0))
+    assert(DressSnapshot.farFromPackHeld(id, distTiles = 6.6, bandTiles = 6.0))
+    assert(DressSnapshot.farFromPackHeld(id, distTiles = 6.0, bandTiles = 6.0))
+    assert(DressSnapshot.farFromPackHeld(id + 1, distTiles = 6.0, bandTiles = 6.0) == false)
+    assert( ! DressSnapshot.farFromPackHeld(id, distTiles = 5.4, bandTiles = 6.0))
+  }
 }

@@ -229,7 +229,7 @@ object DressSnapshot {
     // the pack the march never regroups. Retreats and chases above
     // already own their frames; the latch releases on threat.
     if (rallyEligible(unit)) return true
-    if (farFromPack(unit)) return false
+    if (farFromPackHeld(unit)) return false
     // The pack fights together (owner order): NObody dresses while a
     // mate fights - one hull dueling while the rest pose is a donation
     // in detail, ranged arc or not. Entry on any fight sign, release
@@ -276,6 +276,38 @@ object DressSnapshot {
     unit.squad.exists(squad => {
       val pack = if (unit.flying) squad.centroidAir else squad.centroidGround
       unit.pixelDistanceCenter(pack) * Maff.inv32 > KiteProfiles.forUnit(unit).packBandTiles
+    })
+
+  /** Rejoin band, in tiles: the pack walk holds past the leash and
+    * releases half a tile inside it - a hull breathing on the six-tile
+    * leash must not trade destinations with its slot every other
+    * frame. Same band shape as the rally latch, same six tiles the
+    * kite leash reads. */
+  val rejoinBandTiles: Double = 1.0
+
+  private val packRejoinLatch = new Latch
+
+  /**
+   * Latched straggler read (per-unit state): past the leash the hull
+   * rejoins the centroid, inside the band it dresses - the walk
+   * commits instead of flapping pack<->slot on centroid breathing.
+   * The pure farFromPack above stays for readers that decide; this
+   * holds the feet.
+   */
+  def farFromPackHeld(unitId: Int, distTiles: Double, bandTiles: Double): Boolean =
+    packRejoinLatch(
+      unitId,
+      fires    = distTiles > bandTiles + rejoinBandTiles / 2,
+      releases = distTiles < bandTiles - rejoinBandTiles / 2,
+      initial  = distTiles > bandTiles)
+
+  /** Latched straggler read over the live pack (thin seam): one
+    * vintage for the gate below and the walk beside it, so the two
+    * never disagree about whose feet these are. */
+  def farFromPackHeld(unit: FriendlyUnitInfo): Boolean =
+    unit.squad.exists(squad => {
+      val pack = if (unit.flying) squad.centroidAir else squad.centroidGround
+      farFromPackHeld(unit.id, unit.pixelDistanceCenter(pack) * Maff.inv32, KiteProfiles.forUnit(unit).packBandTiles)
     })
 
   /**

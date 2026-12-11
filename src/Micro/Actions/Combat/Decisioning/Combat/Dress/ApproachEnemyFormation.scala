@@ -134,7 +134,7 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
     // never scattered hulls. The dress walk below owns every other
     // frame: slots when scattered, hold when slotted, creep when
     // dressed with a target past the gun.
-    if (DressSnapshot.farFromPack(unit)) return walkToPack(unit, combat)
+    if (DressSnapshot.farFromPackHeld(unit)) return walkToPack(unit, combat)
 
     unit.agent.act("Dress")
 
