@@ -5,8 +5,8 @@ Rule for this list: a behavior change ships A/B-tested with the best kept; singl
 
 ## Now (next steps, in order)
 
-1. CooldownToSlot A/B re-verify on a healthy box (NOATTACH storm killed 2 batches; only evidence is 2W/1L k47/l33, 136 firings) - keep on wins, revert on 0-3.
-2. Rear laggards are body-blocked, not undecided (waste stuck 20-85f/hull, coasting waypoints through our own clump) - DragoonMakeRoom traffic or march spacing; separate unit from CooldownToSlot.
+1. CooldownToSlot KEPT (Close phase, latched): A/B 2W/1L k47/l33, 174 firings, no CooldownToSlot-involved flaps - cooling vanguards rejoin instead of force-dueling alone. Latch holds the walk against per-frame re-designation.
+2. Rear laggards are body-blocked, not undecided (#137 stood 240f at spawn while ordered to move; waste stuck 20-85f/hull) - DragoonMakeRoom traffic or march spacing; separate unit from CooldownToSlot.
 3. Fresh-gun ForceAttack-ahead: allowed (spend volleys) or gated like cooling - owner call.
 4. Drill approach (tracked-foe dress) A/B was inconclusive (box dead, 1W/2L + NOATTACHs) - re-run vs baseline.
 5. 16v16 matrix re-run on healthy box (recent: 2-0, 3-0, 1-2, 0-3, 2-1 - foe variance dominates, 3-game batches only).
@@ -18,7 +18,7 @@ Rule for this list: a behavior change ships A/B-tested with the best kept; singl
 
 ## Standing (working state, no history)
 
-- 16v16: won 8 of last 11 valid (sweeps k16/l5-l11 when won); losses grind out k7-16/l16. FIRSTSHOT mean ~10-14, std 2-5 (opening still clumps; the fight decides).
+- 16v16: won 10 of last 14 valid (sweeps k16/l5-l11 when won); losses grind out k7-16/l16. FIRSTSHOT mean ~10-14, std 2-5 (opening still clumps; the fight decides). CooldownToSlot firing (174/batch), no involved flaps.
 - 4+3Zeal: 1-2 band (k15-16/l15-17); zealot 1.5-tile leash holds.
 - 1Drag_v_1Zeal: won every batch; bar (<=4, ideally 2) met ~half (foe variance, guard it).
 - Focus fire: queue advances on death in every game (measured 83 head + 23 fallback picks); join-mates fallback shipped, matrix still needed (rule 25).
