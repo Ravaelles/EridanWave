@@ -25,8 +25,17 @@ private[Decisioning] object FormationDuelStage extends BehaviorStage("Formation"
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
 
   def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
-  def enterCondition(unit: FriendlyUnitInfo): Boolean =
-    appliesToUnit(unit) && ! KiteAwayBehavior.wantsKite(unit)
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = {
+    // Yield receipt (owner order): a hull the verdict sends away never
+    // steps back into its slot - change-only, one line per hull.
+    if (appliesToUnit(unit) && KiteAwayBehavior.wantsKite(unit)) {
+      Debugging.Probe.note("KiteGate", unit.id, "formation-yield")
+
+      return false
+    }
+
+    appliesToUnit(unit)
+  }
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
