@@ -267,13 +267,26 @@ object CommanderMove extends BehaviorContract {
         orderNearGoal = orderTarget.exists(_.pixelDistance(goal) < tolerancePixels),
         holdsCourse = OrderContinue.holdsCourse(distTiles, onCourse))
       if ( ! continuing || unit.seeminglyStuck) {
-        CommanderCore.issueOrder(unit, OrderIssuer.MoveStep) {
-          unit.bwapiUnit.move(goal.bwapi)
-          Debugging.FlapLedger.note(unit.id, unit.unitClass.toString, Debugging.FlapLedger.MoveKind, With.frame)
-          if ( ! unit.flying) {
-            CommanderCore.pushThrough(unit, to, TrafficPriorities.Freedom)
-          }
+        // Move-issue throttle (owner order): a hull already walking
+        // under a Move order re-decides at most every third frame -
+        // the re-issue below resets BW acceleration, so deciding every
+        // frame mills the column in place. Off-cadence frames coast on
+        // the old order through the normal sleep. Explicit interrupts
+        // (kite / retreat / dodge overrides) bypass - a proved gate
+        // never waits for the metronome.
+        if ( ! overrideFiringSolution && ! OrderContinue.moveThrottleAllows(orderIsMove = unit.order == Orders.Move, frame = With.frame, unitId = unit.id)) {
+          Debugging.Probe.note("Move", unit.id,
+            f"throttle gap ${unit.pixelDistanceCenter(to).toInt} final ${unit.pixelDistanceCenter(unit.agent.destinationFinal()).toInt}")
           CommanderCore.sleep(unit)
+        } else {
+          CommanderCore.issueOrder(unit, OrderIssuer.MoveStep) {
+            unit.bwapiUnit.move(goal.bwapi)
+            Debugging.FlapLedger.note(unit.id, unit.unitClass.toString, Debugging.FlapLedger.MoveKind, With.frame)
+            if ( ! unit.flying) {
+              CommanderCore.pushThrough(unit, to, TrafficPriorities.Freedom)
+            }
+            CommanderCore.sleep(unit)
+          }
         }
       } else {
         Debugging.Probe.note("Move", unit.id,

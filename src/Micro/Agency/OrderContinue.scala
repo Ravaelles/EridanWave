@@ -52,6 +52,18 @@ object OrderContinue {
     onGoal && movedRecently && holdsCourse && ! stuck
 
   /**
+   * Move-issue throttle (owner order): a hull already walking under a
+   * Move order re-issues at most every third frame - re-issuing resets
+   * BW acceleration, so a column re-deciding every frame never builds
+   * speed and mills its flaps. Staggered by unit id so the army never
+   * bursts all its orders onto one frame. Explicit interrupts (kite /
+   * retreat / dodge overrides) and fresh orders (no Move behind them)
+   * bypass - starting to walk stays immediate.
+   */
+  def moveThrottleAllows(orderIsMove: Boolean, frame: Int, unitId: Int): Boolean =
+    ! orderIsMove || (frame + unitId) % 3 == 0
+
+  /**
    * Firing-solution hold (pure numbers for the suite, owner order,
    * 1Drag_v_1Zeal): an ordered attack whose gun is imminent keeps its
    * solution instead of chasing micro-drifts - re-moving to re-aim

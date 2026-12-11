@@ -39,6 +39,19 @@ class OrderContinueSuite extends AnyFunSuite {
     assert( ! OrderContinue.attackMoveContinues(onGoal = true, movedRecently = true, holdsCourse = true, stuck = true))
   }
 
+  test("a walking Move order re-issues at most every third frame, staggered by hull") {
+    // Owner order: re-issuing resets BW acceleration, so a column
+    // re-deciding every frame never builds speed. Fresh orders start
+    // at once; walking hulls wait for their staggered tick so the
+    // army never bursts onto one frame.
+    assert(OrderContinue.moveThrottleAllows(orderIsMove = false, frame = 1, unitId = 7))
+    assert(OrderContinue.moveThrottleAllows(orderIsMove = true, frame = 2, unitId = 7))
+    assert( ! OrderContinue.moveThrottleAllows(orderIsMove = true, frame = 1, unitId = 7))
+    assert( ! OrderContinue.moveThrottleAllows(orderIsMove = true, frame = 3, unitId = 7))
+    assert(OrderContinue.moveThrottleAllows(orderIsMove = true, frame = 0, unitId = 0))
+    assert( ! OrderContinue.moveThrottleAllows(orderIsMove = true, frame = 0, unitId = 1))
+  }
+
   test("an ordered volley holds its solution through micro-drifts (1Drag_v_1Zeal f23-f31)") {
     // Owner order: f23 attack in range, f29 closein 5px re-aim cancelled
     // the windup, damage f49 instead of ~f35 - re-moving to re-aim resets
