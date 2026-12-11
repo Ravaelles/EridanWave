@@ -173,13 +173,15 @@ class SquadAttack extends Squad {
     // Weak PvZ turtle (owner order): a tiny force - thin backbone, a
     // handful of warriors, at most one Dragoon - sits the main base
     // instead of staging or trickling out. Global counts: the gate is
-    // about the whole line, never the squad slice.
+    // about the whole line, never the squad slice. Warriors first, so
+    // the Dragoon scan walks the handful, never the army.
+    val ourWarriors = With.units.ours.view.filter(u => u.alive && u.unitClass.isWarrior)
     val defendMain = AttackModeVote.shouldDefendMain(
       vsZerg = With.enemies.exists(_.isZerg),
       umsMode = With.umsMode,
       armyUnits = With.battles.globalAttack.us.skimStrengthUnits,
-      warriors = With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
-      dragoons = With.units.ours.count(u => u.alive && Protoss.Dragoon(u)))
+      warriors = ourWarriors.size,
+      dragoons = ourWarriors.count(u => Protoss.Dragoon(u)))
 
     // Endgame hunt (owner order, 2Drag_v_3Zeal): when every remaining
     // enemy is live and visible there is nothing to guess at - the
@@ -275,6 +277,16 @@ class SquadAttack extends Squad {
         setMode(
           DefendBase,
           defendBase.map(_.heart.center).getOrElse(With.geography.ourMain.heart.center),
+          SquadTargeting.rankedAround(this))
+
+      case AttackModeVote.DefendMain =>
+        // Weak PvZ turtle (owner order): vicinity pins the main heart -
+        // the pack sits home ground instead of staging mid-map or
+        // trickling out. Targets stay around the pack like the
+        // intruder answer above.
+        setMode(
+          DefendBase,
+          With.geography.ourMain.heart.center,
           SquadTargeting.rankedAround(this))
 
       case AttackModeVote.PushMain =>
