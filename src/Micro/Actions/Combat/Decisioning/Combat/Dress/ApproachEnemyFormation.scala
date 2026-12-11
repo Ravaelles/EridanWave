@@ -209,6 +209,10 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
 
   private def crescentStep(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     val slotPx = crescentSlotFor(unit).getOrElse(return false)
+    // Formation-owned feet (owner order): the drill freeze in the move
+    // below stands down for this walk - the slot is the plan, not a
+    // march order to veto.
+    unit.agent.formationStep = true
     if (unit.pixelDistanceCenter(slotPx) <= 16.0) {
       Commander.hold(unit)
 

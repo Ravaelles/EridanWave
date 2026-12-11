@@ -43,6 +43,13 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
   var wantsUnload   : Boolean                   = false
   var wantsPickup   : Boolean                   = false
   /**
+   * Formation-owned feet (owner order): set when the crescent dress
+   * picks this hull's slot - the drill freeze below stands down for
+   * formation steps, since the formation is the plan. Reset every
+   * frame with the destinations; read-only everywhere else.
+   */
+  var formationStep : Boolean                   = false
+  /**
    * The single writer for the fight verdict: the value and its reason
    * always travel together, so the trace never shows one without the
    * other. The reason defaults to sticky: verdicts that only flip the
@@ -158,6 +165,7 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
     tryingToMove  = false
     wantsUnload   = false
     wantsPickup   = false
+    formationStep = false
     flushDecisionChain()
     actions.clear()
     bids.clear()

@@ -154,9 +154,10 @@ object CommanderMove extends BehaviorContract {
     // squad drills, no march order may take a hull nearer to any visible
     // enemy - fallbacks and rejoiners walk away or laterally by
     // construction, so a destination closing on the foe is always a
-    // stale march goal, never the drill. It becomes a hold instead.
-    // Retreats keep their own way out: the verdict owns those frames.
-    if (Tactic.Squads.MarchOrders.isDrilling(unit) &&
+    // stale march goal, never the drill. Formation steps are exempt:
+    // the slot is the plan, never a march order to veto. Retreats keep
+    // their own way out: the verdict owns those frames.
+    if (Tactic.Squads.MarchOrders.isDrilling(unit) && ! unit.agent.formationStep &&
       ! Tactic.Squads.Decisions.RetreatVerdict.held(unit.id, With.frame)) {
       val foeNear = Maff.minBy(With.units.enemy.view.filter(e =>
         e.alive && e.likelyStillThere && e.visible && e.unitClass.isWarrior))(
