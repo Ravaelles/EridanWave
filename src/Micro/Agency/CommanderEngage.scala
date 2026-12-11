@@ -10,6 +10,7 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.?
 import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation
+import Micro.Actions.Combat.Decisioning.Kiting.KiteVolley
 /** See Commander: role-grouped delegates behind the facade. */
 object CommanderEngage extends BehaviorContract {
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
@@ -136,6 +137,25 @@ object CommanderEngage extends BehaviorContract {
   // move path below untouched.
   private def closeIn(unit: FriendlyUnitInfo, target: UnitInfo): Boolean = {
     if ( ! (unit.canMove && ! unit.inRangeToAttack(target))) return false
+
+    // Wedged plant (owner order, 16Drag_v_16Drag): a healthy loaded
+    // dragoon going nowhere with something hittable plants its volley
+    // instead of grinding the same blocked ray - Move orders never
+    // shoot, so a stuck walk donates every volley until the hull dies
+    // silent. Melee closes instead of planting; dying hulls keep their
+    // walk-out. The walk resumes on its own once the hull displaces or
+    // the victim dies - the gate only holds standing hulls.
+    if (KiteVolley.plantsWedgedVolley(
+      Protoss.Dragoon(unit),
+      unit.totalHealth,
+      unit.cooldownLeft,
+      unit.matchups.targetsInRange.nonEmpty,
+      unit.pixelDistanceCenter(unit.previousPixel(Debugging.VolleyWaste.idleLookbackFrames)) * Maff.inv32)) {
+      Commander.hold(unit)
+      Probe.note("Order", unit.id, s"wedgedplant act=${unit.agent.lastAction.getOrElse("-")}")
+
+      return true
+    }
 
     // Standing blades attack-move, never close-in (owner order, 4+3Zeal):
     // a close-in Move to a firing position a step away never arrives
