@@ -30,13 +30,24 @@ private[Decisioning] object CooldownToSlotDuelStage extends BehaviorStage("Coold
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /** Rejoin floor, in cooldown frames (owner order): only guns this
-    * empty walk home - a nearly loaded gun spends instead of yielding. */
-  val rejoinCooldownFrames: Int = 10
+    * empty walk home - at fifteen-plus the gun is truly out, so the
+    * hull always rejoins instead of starting a duel it cannot shoot.
+    * A nearly loaded gun spends instead of yielding. */
+  val rejoinCooldownFrames: Int = 15
 
   /** Rejoin gap, in tiles (owner order): only hulls this far from their
     * slot walk home - breathing inside the band is the line, not a
     * donation. Measured center to center, like the rally band. */
   val rejoinSlotTiles: Double = 1.5
+
+  /**
+   * Live-duel gate (pure flags for the suite, owner order): only a
+   * designated live victim that is no masonry bills the walk home - a
+   * hull chewing a building keeps chewing instead of donating the
+   * chew for a walk, and a victimless hull belongs to the march.
+   */
+  def duelsLiveTarget(targetAlive: Boolean, targetIsBuilding: Boolean): Boolean =
+    targetAlive && ! targetIsBuilding
 
   /**
    * Rejoin gate (pure numbers for the suite): cooling past the floor
@@ -72,6 +83,13 @@ private[Decisioning] object CooldownToSlotDuelStage extends BehaviorStage("Coold
 
   protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
     if (unit.agent.isScout || (unit.agent.commit && ! With.umsMode) || combat.shouldRetreat) return UnitControl.Declined
+
+    // Live-duel gate (owner order): DesignatedAttack and Attack must
+    // never overrule the walk home - so the walk only yields to frames
+    // with no live non-masonry duel of their own. The stage already
+    // claims first in the Close phase and latches the walk; this keeps
+    // the gate from ever opening one for them.
+    if ( ! duelsLiveTarget(combat.target.exists(_.alive), combat.target.exists(_.unitClass.isBuilding))) return UnitControl.Declined
 
     ApproachEnemyFormation.crescentSlotFor(unit).foreach(slot => {
       val anchor = Maff.minBy(unit.matchups.threats.view.filter(t =>
