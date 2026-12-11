@@ -167,30 +167,6 @@ object CommanderEngage extends BehaviorContract {
       return true
     }
 
-    // Paced approach (owner order, 15Drag_v_16Drag): UMS guns closing
-    // from past the contact band while the squad forms advance at
-    // quarter pace - one step in four, holds otherwise. A hold
-    // auto-fires the moment the foe walks in, so receiving costs
-    // nothing; lunging across the map costs the concave. Contact
-    // duels, blades, rejoining stragglers, lone hulls, formed squads
-    // and the ferry keep today's full-speed walk.
-    if ( ! Protoss.Reaver(unit) && Micro.Actions.Combat.Decisioning.Combat.EngageAdvance.pacesApproach(
-      With.umsMode,
-      unit.unitClass.melee,
-      ! Micro.Actions.Combat.Decisioning.Combat.Dress.DressSnapshot.isLone(unit) && unit.squad.exists(squad => {
-        val state = Tactic.Squads.Decisions.SquadState.update(squad, With.frame)
-        state == Tactic.Squads.Decisions.SquadState.FormationPending || state == Tactic.Squads.Decisions.SquadState.FormationReady
-      }),
-      Micro.Actions.Combat.Decisioning.Combat.Dress.DressSnapshot.farFromPack(unit),
-      unit.pixelsToGetInRange(target) * Maff.inv32,
-      With.frame,
-      unit.id)) {
-      Commander.hold(unit)
-      Probe.note("Order", unit.id, s"pacesetter act=${unit.agent.lastAction.getOrElse("-")}")
-
-      return true
-    }
-
     if (unit.agent.toAttack.exists(_.alive)) {
       CommanderMove.move(unit, unit.pixelToFireAtExhaustive(target))
       Probe.note("Order", unit.id, s"closein act=${unit.agent.lastAction.getOrElse("-")}")
