@@ -45,6 +45,18 @@ class AirFleeSuite extends AnyFunSuite {
     assert(away.exists(p => p.y > 2320 && p.x == 2160))
   }
 
+  test("ground answers reach fifteen tiles for the sail that cannot shoot back") {
+    // Owner order: rifles answer a Corsair from fifteen - inside it the
+    // sail runs, past it the sky is free.
+    assert(AirFlee.groundTriggerTiles == 15.0)
+    assert(AirFlee.fleePixel(
+      Pixel(0, 0), Seq(Pixel(15 * 32, 0)), wound01 = 0.0, mapW, mapH,
+      AirFlee.marginLowTiles, AirFlee.marginHighTiles, AirFlee.groundTriggerTiles).isDefined)
+    assert(AirFlee.fleePixel(
+      Pixel(0, 0), Seq(Pixel(16 * 32, 0)), wound01 = 0.0, mapW, mapH,
+      AirFlee.marginLowTiles, AirFlee.marginHighTiles, AirFlee.groundTriggerTiles).isEmpty)
+  }
+
   test("no score or no latch means no scored flee") {
     assert(AirFlee.fleeScored(Pixel(2000, 2000), Seq.empty, _ => true, 128.0, mapW, mapH).isEmpty)
     assert(AirFlee.fleeScored(Pixel(2000, 2000), Seq((Pixel(2100, 2000), 5.0)), _ => false, 128.0, mapW, mapH).isEmpty)

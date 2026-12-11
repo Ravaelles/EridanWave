@@ -5,11 +5,11 @@ import Debugging.Visualizations.Forces
 import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.Action
-import Micro.Actions.Combat.Maneuvering.AirStaticStandoff
+import Micro.Actions.Combat.Maneuvering.{AirFlee, AirStaticStandoff}
 import Micro.Agency.Commander
 import Micro.Coordination.Pathing.MicroPathing
 import Micro.Heuristics.Potential
-import ProxyBwapi.Races.Zerg
+import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 object BeFlier extends Action {
@@ -53,7 +53,39 @@ object BeFlier extends Action {
         Commander.move(unit)
       }
     }
+    // Survival owns the frame: once the Scourge dodge above moved, the
+    // ground leg below must not overwrite its destination with a
+    // suppressed order.
+    if (unit.unready) return UnitControl.claimedIf(! unit.ready)
+
+    // Ground answers (owner order): marines, ghosts and hydras answer a
+    // Corsair from fifteen tiles - the static leg above owns buildings,
+    // the Scourge dodge above owns the instant kill, this owns the
+    // rifles. Corsairs only: the sail cannot shoot the ground, so
+    // parking inside its reach donates the hull for nothing.
+    if (fleeGround(unit)) return UnitControl.claimedIf(! unit.ready)
+
     UnitControl.claimedIf(! unit.ready)
+  }
+
+  private def fleeGround(unit: FriendlyUnitInfo): Boolean = {
+    if ( ! Protoss.Corsair(unit)) return false
+
+    val threats = With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && ! e.flying && e.unitClass.canAttack(unit)).map(_.pixel).toSeq
+    AirFlee.fleePixel(
+      unit.pixel,
+      threats,
+      unit.woundPercent(),
+      With.mapPixelWidth,
+      With.mapPixelHeight,
+      AirFlee.marginLowTiles,
+      AirFlee.marginHighTiles,
+      AirFlee.groundTriggerTiles).exists(dest => {
+      unit.agent.forceTo(dest)
+      Commander.move(unit)
+      true
+    })
   }
 
 }

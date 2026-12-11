@@ -19,6 +19,11 @@ object AirFlee {
   /** Only enemies inside this radius, in tiles, trigger the flee. */
   val triggerTiles: Double = 12.0
 
+  /** Ground-answer trigger, in tiles (owner order): rifles and fangs
+    * answer a Corsair from here - a sail parked inside dies to the
+    * ground it cannot shoot, never to the Scourge it was watching. */
+  val groundTriggerTiles: Double = 15.0
+
   /** Safe margin, in tiles, for a fresh hull. */
   val marginLowTiles: Double = 3.0
 
