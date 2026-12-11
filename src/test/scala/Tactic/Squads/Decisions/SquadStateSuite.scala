@@ -128,17 +128,17 @@ class SquadStateSuite extends AnyFunSuite {
       "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim",
       "Hunt", "Scavenge"))
     assert(FormationPending.allowed == Set(
-      "Formation", "ForceAttack", "Kite",
+      "Formation", "ForceAttack", "Kite", "SlotReturn",
       "AdvanceGate", "ClusterRejoin", "CooldownToSlot", "ZealotLeash", "Walk", "CoolingSlide",
       "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim"))
     assert(FormationReady.allowed == Set(
-      "Formation", "ForceAttack", "CooldownToSlot",
+      "Formation", "ForceAttack", "CooldownToSlot", "SlotReturn",
       "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide",
       "ContainFire", "AlwaysAttack",
       "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim"))
     assert(Fighting.allowed == Set(
       "Volley", "Kite", "Close", "ZealotRetreat", "ForceAttack", "ContainFire", "AlwaysAttack", "Brawl", "Abuse",
-      "Scavenge", "Push", "CooldownToSlot", "CoolingSlide", "Potshot",
+      "Scavenge", "Push", "CooldownToSlot", "CoolingSlide", "Potshot", "SlotReturn",
       "DragoonStand", "DragoonCarrier", "DragoonMineDefuse",
       "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide",
       "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim",
