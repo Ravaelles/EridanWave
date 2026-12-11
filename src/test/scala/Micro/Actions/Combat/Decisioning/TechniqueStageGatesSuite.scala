@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning
 import bwapi.UnitType
 import org.scalatest.funsuite.AnyFunSuite
 import testkit.TestKit
-import Micro.Actions.Combat.Decisioning.Combat.Technique.{AbuseStage, AimStage, AlwaysAttackStage, AvoidEffectsStage, AvoidStage, BrawlStage, DarkTemplarHuntStage, DodgeStage, DragoonCarrierStage, DragoonMineDefuseStage, DragoonStandStage, PotshotStage, RearguardStage, RetreatStage, StaticKeepOffStage, WalkStage}
+import Micro.Actions.Combat.Decisioning.Combat.Technique.{AbuseStage, AimStage, AlwaysAttackStage, AvoidEffectsStage, AvoidStage, BrawlStage, DarkTemplarHuntStage, DodgeStage, DragoonCarrierStage, DragoonMineDefuseStage, DragoonStandStage, PotshotStage, RearguardStage, RetreatStage, SlotReturnStage, StaticKeepOffStage, WalkStage}
 
 class TechniqueStageGatesSuite extends AnyFunSuite {
 
@@ -40,6 +40,13 @@ class TechniqueStageGatesSuite extends AnyFunSuite {
     TestKit.seedWorld()
     assert(DodgeStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
     assert( ! DodgeStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Pylon, 2)))
+  }
+
+  test("slot return is a mobile dragoon's walk, never a blade's or a building's") {
+    TestKit.seedWorld()
+    assert(SlotReturnStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
+    assert( ! SlotReturnStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Zealot, 2)))
+    assert( ! SlotReturnStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Pylon, 3)))
   }
 
   test("potshots claim the cadence for any hull the technique walks out") {

@@ -26,10 +26,10 @@ class FightFlowOrderSuite extends AnyFunSuite {
       FightPhase.March))
   }
 
-  test("dodge runs effects, killers, shells, then the dance") {
+  test("dodge runs effects, killers, shells, the dance, then the slot walk home") {
     val stages = FightFlow.order.toMap.apply(FightPhase.Dodge)
-    assert(stages.map(_._1.name) == Vector("AvoidEffects", "Avoid", "StaticKeepOff", "Dodge"))
-    assert(stages.map(_._1.band) == Vector(High, High, High, Medium))
+    assert(stages.map(_._1.name) == Vector("AvoidEffects", "Avoid", "StaticKeepOff", "Dodge", "SlotReturn"))
+    assert(stages.map(_._1.band) == Vector(High, High, High, Medium, Medium))
   }
 
   test("crucial victims shoot even while leaving") {
