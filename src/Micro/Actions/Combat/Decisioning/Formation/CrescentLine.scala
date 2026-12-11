@@ -44,8 +44,9 @@ object CrescentLine {
   /** Rank floor for guns, in tiles (owner order, 15Drag_v_16Drag):
     * the arc never stands a firing line inside this of the anchor - a
     * rank dressed under the enemy's reach donates the line instead of
-    * receiving the charge. */
-  val rangedFloorTiles: Double = 7.0
+    * receiving the charge. Nine for Protoss guns: the line stands a
+    * full three past max range instead of trading at its edge. */
+  val rangedFloorTiles: Double = 9.0
 
   /** Rank floor for blades, in tiles (owner order, 15Drag_v_16Drag):
     * the arc never collapses its blades onto the anchor - a rank
