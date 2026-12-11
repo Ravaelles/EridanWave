@@ -6,7 +6,7 @@ import Micro.Actions.Action
 import Micro.Agency.Commander
 import Micro.Actions.Combat.Decisioning.Combat.Dress.DressSnapshot
 import Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway.KiteAwayBehavior
-import Micro.Actions.Combat.Decisioning.Kiting.KiteProfiles
+import Micro.Actions.Combat.Decisioning.Kiting.{KiteProfiles, KiteVolley}
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.SquadState
@@ -50,23 +50,6 @@ object Attack extends Action {
       isLone = DressSnapshot.isLone(unit),
       hasHittable = unit.matchups.targetsInRange.nonEmpty)
 
-  /** Healthy-volley floor, in total HP (owner order, 16Drag_v_16Drag):
-    * a hull healthier than this never donates loaded volleys to a march
-    * - it plants and spends instead. Below it the kite and the duel
-    * keep their verdicts about yielding ground. */
-  val healthyVolleyHp: Int = 80
-
-  /**
-   * Plant instead of chasing (pure flags for the suite, owner order,
-   * 16Drag_v_16Drag): a healthy loaded dragoon in a live non-masonry
-   * duel with a warrior hittable holds and spends instead of marching
-   * past the volley - the designated pick stays (focus is never
-   * re-pointed), but the gun answers what it can hit. Chases, retreats
-   * and masonry walks keep today's legs.
-   */
-  def plantsInsteadOfChasing(isDragoon: Boolean, totalHealth: Int, cooldownLeft: Int, shouldFight: Boolean, hasLiveDuel: Boolean, hasHittableWarrior: Boolean): Boolean =
-    isDragoon && totalHealth > healthyVolleyHp && cooldownLeft <= 0 && shouldFight && hasLiveDuel && hasHittableWarrior
-
   override def perform(unit: FriendlyUnitInfo): UnitControl = {
     // Plant instead of chasing past the shot (owner order): a healthy
     // loaded dragoon in a live non-masonry duel with a warrior hittable
@@ -74,7 +57,7 @@ object Attack extends Action {
     // never shoot, so the walk donates every shot until a chase
     // re-points it. Scouts and suicide missions keep their orders; the
     // walk resumes on its own once the gun cools.
-    if ( ! unit.agent.isScout && ! Tactic.Squads.Decisions.SuicideMission.assign(unit) && plantsInsteadOfChasing(
+    if ( ! unit.agent.isScout && ! Tactic.Squads.Decisions.SuicideMission.assign(unit) && KiteVolley.plantsInsteadOfChasing(
       Protoss.Dragoon(unit),
       unit.totalHealth,
       unit.cooldownLeft,
