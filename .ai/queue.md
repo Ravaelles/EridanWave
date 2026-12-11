@@ -8,17 +8,18 @@ Rule for this list: a behavior change ships A/B-tested with the best kept; singl
 1. CooldownToSlot KEPT (Close phase, latched): A/B 2W/1L k47/l33, 174 firings, no CooldownToSlot-involved flaps - cooling vanguards rejoin instead of force-dueling alone. Latch holds the walk against per-frame re-designation.
 2. Rear laggards SHIPPED on wins (3W/0L k48/l30) but stall metric unconvinced: rejoin latch (pack<->slot holds through the leash) + Unstick never stops travelers (no counter reset, no Hold flap) + stuck jog (1.5 tiles lateral, sides alternate every 24f). Game2 outlier: #119 240f move / 114f stuck, team still won 16/9 - next probe is funnel vs clump at [1959,1251]: if the queue stands at a map choke, the column needs spacing, not a stronger jog.
 3. Fresh-gun ForceAttack-ahead: allowed (spend volleys) or gated like cooling - owner call.
+4. Move-issue throttle SHIPPED (owner order): walking Move re-issues at most every 3rd frame, id-staggered, kite/retreat/dodge overrides bypass. Metrics green (waste totals 224/652/291 -> 146/178/136, flap offenders 4-5 -> 0-1, FIRSTSHOT earlier f43/f56 - the column walks instead of milling), result 1W/2L under variance watch (both losses grind-out k11/l16, first death f273 - no head donation). Confirmatory batch pending before calling it against the 3-0.
 4. Drill approach (tracked-foe dress) A/B was inconclusive (box dead, 1W/2L + NOATTACHs) - re-run vs baseline.
-5. 16v16 matrix re-run on healthy box (recent: 2-0, 3-0, 1-2, 0-3, 2-1 - foe variance dominates, 3-game batches only).
+5. 16v16 matrix re-run on healthy box (recent: 2-0, 3-0, 1-2, 0-3, 2-1, 3-0, 1-2 - foe variance dominates, 3-game batches only).
 6. Posture vote binding: Formation/Rally/Retreat posture owns the frame (dispatch reads the vote); start with Rally (march gait stands down for the rally leg).
 7. marchHome re-derivation (MarchOrders.sendUnit:101-119) reads the RetreatVerdict bus instead - suspected root of Move>Attack 40-60x flaps.
 8. Drill feet: assembleFor backStep vs AdvanceGate drill walk vs Formation slots - one owner (Formation claims first today, but all three still move).
-9. Rejoin radii: RallyToPack 6/<2 vs ClusterRejoin 14 vs outlier vs joinLeg 0.6 - one band.
+9. Rejoin radii: RallyToPack 6/<2 vs ClusterRejoin 14 vs outlier vs joinLeg 0.6 - one band. Rear latch (6.0 +- 0.5) is the first bound band; the rest still flap.
 10. Box health: NOATTACH storms 2026-12-11 afternoon (host-side); kill leftovers + `wineserver -k`, single-game probe before batches.
 
 ## Standing (working state, no history)
 
-- 16v16: won 13 of last 17 valid (sweeps k16/l5-l11 when won); losses grind out k7-16/l16. Latest 3-0 k48/l30 on the rear-column unit (latch + traveler-Unstick + stuck jog). FIRSTSHOT mean ~10-14, std 2-5 (opening still clumps; the fight decides). CooldownToSlot firing (44-82/game), no involved flaps.
+- 16v16: won 14 of last 20 valid (sweeps k16/l5-l11 when won); losses grind out k7-16/l16. Rear-column unit went 3-0 k48/l30; throttle batch 1W/2L k38/l37 with waste way down (652 -> <=178) and flaps ~none - variance watch, confirmatory batch pending. FIRSTSHOT earlier under throttle (f43/f56 vs f129-156 - the column walks instead of milling); watch the dress timing. CooldownToSlot firing (44-82/game), no involved flaps.
 - 4+3Zeal: 1-2 band (k15-16/l15-17); zealot 1.5-tile leash holds.
 - 1Drag_v_1Zeal: won every batch; bar (<=4, ideally 2) met ~half (foe variance, guard it).
 - Focus fire: queue advances on death in every game (measured 83 head + 23 fallback picks); join-mates fallback shipped, matrix still needed (rule 25).
