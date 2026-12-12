@@ -127,6 +127,16 @@ object SquadRally {
   def clampsFar(hasPack: Boolean, walkTechnique: Boolean, distTiles: Double): Boolean =
     hasPack && ! walkTechnique && distTiles > rallyFarTiles
 
+  /**
+   * Pack attack (pure flags for the suite, owner order): the pack fights
+   * with consensus and a live hittable duel - stragglers advance instead
+   * of rallying home and nobody poses, so half the pack never rallies
+   * while the other half duels. Without consensus the line forms;
+   * without contact there is nothing to join.
+   */
+  def packAttacking(fightConsensus: Boolean, squadHasHittableDuel: Boolean): Boolean =
+    fightConsensus && squadHasHittableDuel
+
   /** Clear-of-foes radius, in tiles (owner order): with an enemy warrior
     * inside this the rally walk would cross the duel - the duel owns
     * those frames, the rally only walks clear ground. Workers and

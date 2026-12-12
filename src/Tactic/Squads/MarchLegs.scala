@@ -93,13 +93,21 @@ object MarchLegs extends BehaviorContract {
     // no rallying home, no advance-gate dance around a won fight.
     // Casters keep their escort, retreats and suicides keep theirs.
     val overwhelm = ! suicide && ! verdictRetreat && templarPixel.isEmpty && MarchOrders.overwhelmingAttack(unit)
-    val (finalMarch, rallying) = rallyLeg(squad, unit, finalTravel, suicide, slotOpen, overwhelm)
+    // Pack attack (owner order): consensus plus a live hittable duel in
+    // the pack means the line joins the bite - rally-home and hot
+    // posing stand down so half the pack never mills while the other
+    // half duels. Without consensus the line forms; without contact
+    // there is nothing to join.
+    val attacking = SquadRally.packAttacking(
+      squad.fightConsensus,
+      squad.units.exists(u => u.alive && u.unitClass.isWarrior && u.matchups.targetsInRange.nonEmpty))
+    val (finalMarch, rallying) = rallyLeg(squad, unit, finalTravel, suicide, slotOpen, overwhelm, attacking)
     val overwhelmFoe = if ( ! overwhelm) None else Maff.minBy(
       With.units.enemy.view.filter(e => e.alive && e.visible && e.unitClass.isWarrior))(
       unit.pixelDistanceEdge(_)).filter(foe => unit.hasLivePathTo(foe.pixel))
     val (outliering, outlierPixel) = outlierLeg(squad, unit, suicide, slotOpen, overwhelm)
     val joinPixel              = joinLeg(squad, unit, suicide, slotOpen)
-    val (holding, homing)      = dressLeg(squad, unit, meanDistToGoalTiles, suicide, dressOpen, overwhelm)
+    val (holding, homing)      = dressLeg(squad, unit, meanDistToGoalTiles, suicide, dressOpen, overwhelm, attacking)
     val (umsHolding, umsPixel) = umsHoldLeg(squad, unit, facts)
     val (assembling, assemblePixel, assembleStepped) = assembleFor(squad, unit)
     // One definition of drilling for march and technique alike (see
@@ -175,7 +183,7 @@ object MarchLegs extends BehaviorContract {
   // radius with no enemy warrior inside five tiles the hull marches
   // home instead of milling - inside six the rally is banned, inside
   // five of a foe the duel owns the frame. Volley always wins first.
-  private def rallyLeg(squad: Squad, unit: FriendlyUnitInfo, finalTravel: Pixel, suicide: Boolean, slotOpen: Boolean, overwhelm: Boolean): (Pixel, Boolean) = {
+  private def rallyLeg(squad: Squad, unit: FriendlyUnitInfo, finalTravel: Pixel, suicide: Boolean, slotOpen: Boolean, overwhelm: Boolean, attacking: Boolean): (Pixel, Boolean) = {
     val pack     = ?(unit.flying, squad.centroidAir, squad.centroidGround)
     val matesNear = squad.units.count(o => o != unit && o.alive && o.unitClass.isWarrior && unit.tileDistanceCenter(o.pixel) < SquadRally.rallyPackMateTiles)
     val distCentroidTiles = unit.pixelDistanceCenter(pack) * Maff.inv32
@@ -183,7 +191,10 @@ object MarchLegs extends BehaviorContract {
     val nearestFoeTiles = Maff.minBy(unit.matchups.enemies.view.filter(e =>
       e.alive && e.likelyStillThere && e.unitClass.isWarrior))(
       unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
-    val rallying = ! overwhelm && ! suicide && unit.unitClass.isWarrior && slotOpen &&
+    // Solo doctrines keep today's feet: the Reaver ferry and lone blades
+    // never rally home on anyone's order.
+    val soloDoctrine = Protoss.Reaver(unit) || Protoss.DarkTemplar(unit)
+    val rallying = ! overwhelm && ! suicide && unit.unitClass.isWarrior && slotOpen && ! (attacking && ! soloDoctrine) &&
       SquadRally.rallyClear(nearestFoeTiles) &&
       (SquadRally.shouldRallyPack(distCentroidTiles, matesNear) ||
         (unit.matchups.targetsInRange.isEmpty && SquadRally.shouldRallyFar(distCentroidTiles, distSlotTiles)))
@@ -281,7 +292,7 @@ object MarchLegs extends BehaviorContract {
   // a pack that never revalidates its intel marches instead of posing
   // at home until the timeout. Same isFresh the hunt reads, so the
   // march and the mop-up never disagree about what counts as seen.
-  private def dressLeg(squad: Squad, unit: FriendlyUnitInfo, meanDistToGoalTiles: Double, suicide: Boolean, slotOpen: Boolean, overwhelm: Boolean): (Boolean, Boolean) = {
+  private def dressLeg(squad: Squad, unit: FriendlyUnitInfo, meanDistToGoalTiles: Double, suicide: Boolean, slotOpen: Boolean, overwhelm: Boolean, attacking: Boolean): (Boolean, Boolean) = {
     // Fresh reinforcements never dress on an empty battlefield: with no
     // enemy inside twenty tiles there is nothing to dress for, so the
     // line marches instead of posing at the spawn. A strong compact pack
@@ -310,7 +321,11 @@ object MarchLegs extends BehaviorContract {
     // still adjust. Attacked or fired inside thirty frames means contact.
     val squadFighting = squad.units.exists(u => u.alive && u.unitClass.isWarrior &&
       MarchDress.foughtRecently(With.framesSince(u.lastFrameTakingDamage), With.framesSince(u.lastFrameStartingAttack)))
-    val waiting      = ! overwhelm && ! suicide && slotOpen && (! squadFighting || unit.cooldownLeft >= MarchDress.fightingCooldownFrames) && MarchDress.shouldHoldForPack(
+    // Hot guns never pose while the pack attacks: a loaded hull advances
+    // or duels instead of waiting out the fight. Cooling guns keep
+    // today's hold - the volley cycle walks them through slots, never
+    // through the guns.
+    val waiting      = ! overwhelm && ! suicide && slotOpen && (! squadFighting || unit.cooldownLeft >= MarchDress.fightingCooldownFrames) && ! (attacking && unit.cooldownLeft < MarchDress.fightingCooldownFrames) && MarchDress.shouldHoldForPack(
       squad.fightConsensus,
       enemyNear,
       skipCompactStrong,

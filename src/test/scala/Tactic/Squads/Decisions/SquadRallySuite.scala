@@ -98,6 +98,18 @@ class SquadRallySuite extends AnyFunSuite {
     assert( ! SquadRally.clampsFar(hasPack = true, walkTechnique = true, distTiles = 100.0))
   }
 
+  test("an attacking pack never rallies home, it rejoins the bite") {
+    // Owner order: when the squad fights with consensus and a live
+    // hittable duel, stragglers advance instead of walking home and
+    // nobody poses - half the pack must never rally while the other
+    // half duels. Without consensus the line forms; without contact
+    // there is nothing to join.
+    assert(SquadRally.packAttacking(fightConsensus = true, squadHasHittableDuel = true))
+    assert( ! SquadRally.packAttacking(fightConsensus = true, squadHasHittableDuel = false))
+    assert( ! SquadRally.packAttacking(fightConsensus = false, squadHasHittableDuel = true))
+    assert( ! SquadRally.packAttacking(fightConsensus = false, squadHasHittableDuel = false))
+  }
+
   test("drifters at six tenths close ranks") {    assert(SquadRally.shouldJoinAlly(0.6))
     assert(SquadRally.shouldJoinAlly(5.0))
     assert( ! SquadRally.shouldJoinAlly(0.59))
