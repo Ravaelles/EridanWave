@@ -1,7 +1,6 @@
 package Micro.Actions.Combat.Decisioning.Combat.Engage
 
 import Debugging.Probe
-import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Combat.{Combat, UnitState}
@@ -10,7 +9,6 @@ import Micro.Agency.Commander
 import ProxyBwapi.Orders
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.SquadState
-import Tactic.Squads.MarchOrders
 
 /**
  * Engagement tail (owner order): whoever the dispatch leaves behind
@@ -58,20 +56,12 @@ object EngagementTail extends BehaviorContract {
         Commander.attack(unit, victim)
         true
       })
-    // Live victims only (owner order): a stale fog memory or a
-    // corpse never earns a walk - the tail would chase a ghost out
-    // of the line instead of holding the concave. Edge-based
-    // distance, the same vintage the forced window reads.
-    val forceVictim = combat.target.filter(t => t.alive && t.visible &&
-      GuardBreak.shouldForceDesignated(
-        isWarrior = unit.unitClass.isWarrior,
-        canMove = unit.canMove,
-        advance = advance,
-        mayFight = unit.squad.map(s => SquadState.mayFight(s, With.frame)).getOrElse(true),
-        drilling = MarchOrders.isDrilling(unit),
-        retreating = combat.shouldRetreat,
-        totalHp = unit.totalHealth,
-        designatedBeyondTiles = unit.pixelsToGetInRange(t) * Maff.inv32))
+    // Force-victim cover DISABLED (owner order 2026-12-12): an unclaimed
+    // frame is a verdict, not a hole - walking every abstained hull at
+    // its designee pulls single hulls out of the line piecemeal, so the
+    // branch below stays inert while this reads None. The tail keeps
+    // the guard break above and the terminal hold below.
+    val forceVictim = None
     // Designated-victim cover (owner order, 4+3Zeal): an unclaimed
     // hull with a designated victim just out of reach walks it down
     // instead of posing - the duel abstained and the march never

@@ -126,7 +126,7 @@ object ShowUnitsFriendly extends DebugView {
     // else - the full readout lives on the oldest dragoon and on the
     // combat unit nearest the foe.
     if ( ! focused) {
-      if (showAction) agent.actionLog.lastOption.foreach { case (frame, action) => drawNextLabel(AgentActionLog.label(frame, action), Some(Text.Grey)) }
+      if (showAction) agent.actionLog.reverse.find { case (_, action) => ! agent.isFeetOnly(action) }.foreach { case (frame, action) => drawNextLabel(AgentActionLog.label(frame, action), Some(Text.Grey)) }
 
       return
     }
@@ -137,7 +137,7 @@ object ShowUnitsFriendly extends DebugView {
     // order): a one-frame behavior stays readable instead of flickering
     // past while the order above it never moves.
     if (showAction) {
-      val logged = agent.actionLog.takeRight(AgentActionLog.historySize).reverse
+      val logged = agent.actionLog.filter { case (_, action) => ! agent.isFeetOnly(action) }.takeRight(AgentActionLog.historySize).reverse
       logged.headOption.foreach { case (frame, action) => drawNextLabel(AgentActionLog.label(frame, action), Some(Text.Yellow)) }
       logged.drop(1).foreach { case (frame, action) => drawNextLabel(AgentActionLog.label(frame, action)) }
     }

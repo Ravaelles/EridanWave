@@ -82,6 +82,11 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
    * with a game showing a pure-execution act worth hiding.
    */
   private val feetOnly: Set[String] = Set("Travel")
+
+  /** Feet-only test for displays (owner order): the HUD heads-up chains
+    * read behaviors, never movement - one source with the CherryVis
+    * filter below, so no display re-derives the list. */
+  def isFeetOnly(value: String): Boolean = feetOnly.contains(value)
   /**
    * Recent action history, newest last (owner order, in-game forensics,
    * Atlantis style): entries carry their frame (89-Walk, 90-Volley) and
