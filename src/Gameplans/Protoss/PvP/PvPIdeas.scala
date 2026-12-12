@@ -212,6 +212,45 @@ object PvPIdeas extends MacroActions {
       e.base.exists(b => With.geography.enemyBases.contains(b)))
 
   private def detectWithObserverOrCannon(auditing: Boolean): Boolean = {
+    // Emergency cannon jumps the shortcut below too (owner order, vs
+    // BetaStar): a seen blade with no cannon wants the whole set now
+    // even with an Observer or Observatory out - one eye cannot cover
+    // the mineral line, and the shortcut would otherwise bury the
+    // emergency for the rest of the game (Forge since 2:54, DT shown
+    // 5:00, zero cannons ever). Auditing only reads the preference,
+    // never orders, so the emergency stays out of its way.
+    if ( ! auditing && AntiDTCannon.emergencyCannonNow(enemyHasShown(Protoss.DarkTemplar), have(Protoss.PhotonCannon))) {
+      status("DTEmergencyCannon")
+      get(Protoss.Forge)
+
+      if (bases > 1) {
+        requestTower(Protoss.PhotonCannon, 4, With.geography.ourFoyer, DefendEntrance)
+      } else {
+        requestChokePylon()
+        requestChokeCannon(3)
+        requestTower(Protoss.PhotonCannon, 1, With.geography.ourMain, DefendHall, 0, hallFrontTile)
+      }
+
+      val needMinerals =
+        ?(have(Protoss.Forge), 0, Protoss.Forge.mineralPrice) +
+          Protoss.Pylon.mineralPrice + Protoss.PhotonCannon.mineralPrice
+      if (With.self.minerals < needMinerals) {
+        status("DTEmergencyCancel")
+        cancel(
+          Protoss.Probe,
+          Protoss.Gateway,
+          Protoss.Zealot,
+          Protoss.Dragoon,
+          Protoss.CitadelOfAdun,
+          Protoss.TemplarArchives,
+          Protoss.DarkTemplar,
+          Protoss.Observatory,
+          Protoss.Observer)
+      }
+
+      return false
+    }
+
     // Performance shortcut
     if (With.units.existsOurs(Protoss.Observer, Protoss.Observatory)) {
       if ( ! auditing) { makeObservers() }
@@ -254,46 +293,6 @@ object PvPIdeas extends MacroActions {
         || (cannonsAreReady && enemyHasShown(Protoss.DarkTemplar) && ! With.geography.ourFoyer.ourUnits.exists(Protoss.PhotonCannon))) // We need to leave our base sooner rather than later
 
     if (auditing) return goObserver
-
-    // Emergency cannon (owner order 2026-12-09 vs MegaBot): a seen
-    // blade with no cannon extant at all builds the whole set NOW -
-    // Forge, power and cannons with minStartFrame zero, no pacing on
-    // any arrival estimate. The paced branch below donated thirty
-    // seconds (Forge done 5:24 at 300 minerals, first cannon 5:54)
-    // because a far expectedArrival kept the cannonMinStartFrame in
-    // the future while the blade was already real. Hard evidence
-    // skips the estimate entirely. Short wallet cancels mineral sinks
-    // - probes, gateways, blades, our own race - so the cannon never
-    // waits behind army pumps; a funded wallet cancels nothing.
-    if (AntiDTCannon.emergencyCannonNow(enemyHasShown(Protoss.DarkTemplar), have(Protoss.PhotonCannon))) {
-      status("DTEmergencyCannon")
-      get(Protoss.Forge)
-
-      if (bases > 1) {
-        requestTower(Protoss.PhotonCannon, 4, With.geography.ourFoyer, DefendEntrance)
-      } else {
-        requestChokePylon()
-        requestChokeCannon(3)
-        requestTower(Protoss.PhotonCannon, 1, With.geography.ourMain, DefendHall, 0, hallFrontTile)
-      }
-
-      val needMinerals =
-        ?(have(Protoss.Forge), 0, Protoss.Forge.mineralPrice) +
-          Protoss.Pylon.mineralPrice + Protoss.PhotonCannon.mineralPrice
-      if (With.self.minerals < needMinerals) {
-        status("DTEmergencyCancel")
-        cancel(
-          Protoss.Probe,
-          Protoss.Gateway,
-          Protoss.Zealot,
-          Protoss.Dragoon,
-          Protoss.CitadelOfAdun,
-          Protoss.TemplarArchives,
-          Protoss.DarkTemplar)
-      }
-
-      return false
-    }
 
     status(enemyContained,          "Containing")
     status(enemyDarkTemplarLikely, f"ExpectDT@${Frames(expectedArrival)}")
