@@ -137,13 +137,14 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
   private def flushDecisionChain(): Unit = {
     val chain = actions.distinct
     if (chain.nonEmpty) {
-      // Feet never name the frame (owner order): Travel is how the hull
-      // moves, never why - the HUD reads the behavior that owns the hull
-      // (KiteAway, Attack, ...), not its execution. A bare Travel stays:
-      // moving with no behavior owning the frame is the story then.
+      // Feet never name the frame on the HUD (owner order): Travel is how
+      // the hull moves, never why - the HUD keeps the last owning behavior
+      // (KiteAway, Attack, ...) instead of flickering to movement. A bare
+      // Travel stays out of the CherryVis unit log entirely; the forensic
+      // chains below still record the frame, so nothing is lost to review.
       val owned = chain.filterNot(feetOnly.contains)
       val label = (if (owned.nonEmpty) owned else chain).mkString("/")
-      Debugging.CherryVis.CherryVis.decision(unit.id, label)
+      if (owned.nonEmpty) Debugging.CherryVis.CherryVis.decision(unit.id, label)
       Debugging.Probe.note("Act", unit.id, label)
       Debugging.UnitBehaviorLog.note(unit, label)
       if (With.configuration.formationAudit) Debugging.FormationAudit.tally(label)
