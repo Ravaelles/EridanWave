@@ -21,4 +21,14 @@ class ChokesSuite extends AnyFunSuite {
     assert( ! Chokes.beyondNatural(ourDistTiles = 10.0, naturalDistTiles = 10.0))
     assert( ! Chokes.beyondNatural(ourDistTiles = 5.0, naturalDistTiles = 10.0))
   }
+
+  test("the staging lane sits on the way to the enemy, not the nearest pocket") {
+    // Owner order: nearest-to-home past the natural stages the wrong
+    // pocket whenever the enemy holds the far side (TauCross) - the lane
+    // minimizing natural-exit -> lane -> enemy-main is the marched-through
+    // lane, so the sum of the legs owns the pick, never home distance.
+    assert(Chokes.towardEnemy(naturalToLaneTiles = 10.0, laneToFoeTiles = 10.0) == 20.0)
+    assert(Chokes.towardEnemy(naturalToLaneTiles = 5.0, laneToFoeTiles = 60.0) >
+      Chokes.towardEnemy(naturalToLaneTiles = 30.0, laneToFoeTiles = 30.0))
+  }
 }

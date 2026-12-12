@@ -30,12 +30,13 @@ object Chokes {
   def enemyNaturalChoke: Option[Edge] = BaseLocations.enemyNatural.flatMap(_.zone.exitOriginal)
 
   /**
-   * The nearest lane past our natural that is none of the base chokes
-   * above and narrower than ten tiles (owner order): the pack stages
-   * on its own side of the middle instead of a geometric middle that
-   * belongs to nobody (TauCross picks the wrong pocket by geometry
-   * alone) or a wide-open passage no line can hold. No narrow lane
-   * past the natural means no middle choke at all.
+   * Staging lane (owner order): among the narrow non-base lanes the pick
+   * minimizes our-natural -> lane -> enemy-main - the lane the pack
+   * marches through, on our side of the middle. A geometric nearest
+   * past our exit stages the wrong pocket whenever the enemy holds the
+   * far side (TauCross), so the sum of the legs owns the pick, never
+   * home distance. Wide-open passages stage no line; unknown enemy base
+   * falls back to nearest home past our exit.
    */
   def middleChoke: Option[Edge] = {
     val taken = Set(mainChoke, naturalChoke, enemyMainChoke, enemyNaturalChoke).flatten.map(_.pixelCenter)
@@ -50,8 +51,23 @@ object Chokes {
         narrow.filter(edge => home.groundPixels(edge.pixelCenter) > naturalLeg)
       case _ => narrow
     }
-    ours.flatMap(home => Maff.minBy(beyond)(edge => home.groundPixels(edge.pixelCenter)))
+    val anchor = Bases.natural.map(_.heart).orElse(ours)
+    val foe = BaseLocations.enemyMain.map(_.heart)
+    (anchor, foe) match {
+      case (Some(a), Some(e)) =>
+        Maff.minBy(narrow)(edge => towardEnemy(a.groundPixels(edge.pixelCenter), edge.pixelCenter.groundPixels(e)))
+      case _ =>
+        ours.flatMap(home => Maff.minBy(beyond)(edge => home.groundPixels(edge.pixelCenter)))
+    }
   }
+
+  /**
+   * Staging lane toward the enemy (pure numbers for the suite): the
+   * troop path our-natural-exit -> lane -> enemy-main, minimized - the
+   * lane on the way out, never the nearer pocket off the route.
+   */
+  def towardEnemy(naturalToLaneTiles: Double, laneToFoeTiles: Double): Double =
+    naturalToLaneTiles + laneToFoeTiles
 
   /** Staging lanes stay narrow, in tiles: a wider pocket is no choke
     * to form up in - the line would hold open ground instead. */

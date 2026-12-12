@@ -66,6 +66,12 @@ object CherryVis {
     board("ArmyStrengthUnits", ArmyStrength.score(
       With.battles.globalAttack.us.skimStrengthUnits,
       With.battles.globalAttack.enemy.skimStrengthUnits).toInt.toString)
+    // Staging pick beside the strengths (owner order, middle-choke
+    // forensics): the lane pixel, so the next ladder log shows whether
+    // the pack stages on the way to the enemy or in the wrong pocket.
+    // Change-only like every board row, so steady picks cost nothing.
+    board("MiddleChoke", Information.Geography.Chokes.middleChoke.map(edge =>
+      edge.pixelCenter.x + "," + edge.pixelCenter.y).getOrElse("none"))
   }
 
   /**
