@@ -10,6 +10,8 @@ import Micro.Agency.Commander
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
+import scala.collection.mutable
+
 /**
  * Reaver half of the pair doctrine: the arbiter picks one order per
  * frame, this brain executes it. Boarding, fighting, holding, walking
@@ -32,10 +34,17 @@ object BeReaver extends Action {
     if (unit.loaded) {
       // Landing is an order: the arbiter opens the attempt on the band
       // or the mission word, unload() refines it the way it always did.
-      if (PairArbiter.reaverOrder(unit) == PairArbiter.UnloadHere) unload(unit)
+      if (PairArbiter.reaverOrder(unit) == PairArbiter.UnloadHere) {
+        unload(unit)
+        loadedStillSince.remove(unit.id)
+      } else {
+        watchStalledUnload(unit)
+      }
 
       return UnitControl.claimedIf(! unit.ready)
     }
+
+    loadedStillSince.remove(unit.id)
 
     // Survival first, always: a hull inside a static's reach steps
     // out before any order moves or shoots it deeper in. WalkArmy
@@ -387,6 +396,45 @@ object BeReaver extends Action {
     Commander.rightClick(context.unit, context.ride.get)
 
     true
+  }
+
+  /** Stalled-unload watch, in frames (owner order): a hull riding a
+    * parked shuttle that never opens the doors rots with its gun - after
+    * twenty seconds still loaded and still, with something hittable from
+    * the ramp, the hull gets out and fights instead of riding out the
+    * clock. Moving rides and fresh boardings keep their own legs; only
+    * the parked wait trips the wire. */
+  val unloadStallFrames: Int = 480
+
+  private val loadedStillSince = new mutable.HashMap[Int, Int]()
+
+  /** Parked too long with a shot (pure frames for the suite): the still
+    * count runs from the first parked-loaded frame, so a moving ride or
+    * a fresh boarding never trips a stale count. */
+  def shouldForceUnload(stillFrames: Int): Boolean =
+    stillFrames >= unloadStallFrames
+
+  /**
+   * Stalled-unload watch (thin game seam): a loaded hull whose ride sits
+   * still with hittable targets in reach gets out instead of waiting
+   * for an unload order that never comes - the Sunkens stall parked a
+   * loaded pair in gun range to the timeout. No order, no claim when
+   * the ride moves, the hull is fresh aboard, or nothing answers.
+   */
+  private def watchStalledUnload(unit: FriendlyUnitInfo): Unit = {
+    val parkedRide = ReaverShuttlePair.rideOf(unit).filter(_.speed < 1.0)
+    if (parkedRide.isEmpty || unit.matchups.targetsInRange.isEmpty) {
+      loadedStillSince.remove(unit.id)
+
+      return
+    }
+
+    val since = loadedStillSince.getOrElseUpdate(unit.id, With.frame)
+    if (shouldForceUnload(With.frame - since)) {
+      unit.agent.act("UnloadStalled")
+      Commander.unload(parkedRide.get, unit)
+      loadedStillSince.remove(unit.id)
+    }
   }
 
   /** Idle pair on a baseless map: the ride came for us, board it even with nowhere urgent to go. */
