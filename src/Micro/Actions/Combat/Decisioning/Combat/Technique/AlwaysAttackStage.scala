@@ -17,6 +17,7 @@ import Utilities.?
  * to finish; the ladder picks, the gun fires, the frame ends here.
  * Grounded warriors: the sky and the helpless never reach for a gun.
  */
+@deprecated("Core-cut 2026-12-12: disabled, micro core is Retreat/Formation/Dress/Engage.", "EridanWave-core")
 private[Decisioning] object AlwaysAttackStage extends BehaviorStage("AlwaysAttack", DispatchBand.High, UnitIntentionReason.Duel) {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
@@ -26,6 +27,9 @@ private[Decisioning] object AlwaysAttackStage extends BehaviorStage("AlwaysAttac
   def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
-  protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
+  protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
+    // Core-cut 2026-12-12: disabled, micro core is Retreat/Formation/Dress/Engage.
+    if (true) return UnitControl.Declined
     UnitControl.claimedIf(AlwaysAttackInRange.run(unit, combat.shouldRetreat, advance))
+  }
 }

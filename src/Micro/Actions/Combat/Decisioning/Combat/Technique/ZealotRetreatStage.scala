@@ -20,6 +20,7 @@ import Utilities.{DispatchBand}
  * every other leg, so the contract suite pins its shape (pure verdict
  * in ZealotSmallScaleRetreat, feet in RunAwayFromEnemy).
  */
+@deprecated("Core-cut 2026-12-12: disabled, micro core is Retreat/Formation/Dress/Engage.", "EridanWave-core")
 private[Decisioning] object ZealotRetreatStage extends BehaviorStage("ZealotRetreat", DispatchBand.Medium, UnitIntentionReason.Duel) {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
 
@@ -31,6 +32,8 @@ private[Decisioning] object ZealotRetreatStage extends BehaviorStage("ZealotRetr
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
+    // Core-cut 2026-12-12: disabled, micro core is Retreat/Formation/Dress/Engage.
+    if (true) return UnitControl.Declined
     // Retreating hulls never re-route (FightRules owns whether): a hull
     // the march already walks home stays home, the duel never overrides.
     if (combat.shouldRetreat) return UnitControl.Declined

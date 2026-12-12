@@ -21,6 +21,7 @@ import Utilities.DispatchBand
  * keep their eyes, suicides keep their mission, scourge picks keep
  * their duel, ladder commits keep theirs.
  */
+@deprecated("Core-cut 2026-12-12: disabled, micro core is Retreat/Formation/Dress/Engage.", "EridanWave-core")
 private[Decisioning] object SlotReturnStage extends BehaviorStage("SlotReturn", DispatchBand.Medium, UnitIntentionReason.Formation) {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Dragoon(unit) && unit.canMove
@@ -39,6 +40,8 @@ private[Decisioning] object SlotReturnStage extends BehaviorStage("SlotReturn", 
     isDragoon && canMove && cooldownLeft >= DressSnapshot.formationCooldownFrames && hasLiveDuel
 
   protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
+    // Core-cut 2026-12-12: disabled, micro core is Retreat/Formation/Dress/Engage.
+    if (true) return UnitControl.Declined
     if (unit.agent.isScout || SuicideMission.assign(unit) || (unit.agent.commit && ! With.umsMode)) return UnitControl.Declined
 
     if (combat.shouldRetreat) return UnitControl.Declined

@@ -19,6 +19,7 @@ import Utilities.?
  * trading volleys. Only hulls the doctrine covers - the ladder
  * whitelists abusers, everyone else fights fair.
  */
+@deprecated("Core-cut 2026-12-12: disabled, micro core is Retreat/Formation/Dress/Engage.", "EridanWave-core")
 private[Decisioning] object AbuseStage extends BehaviorStage("Abuse", DispatchBand.Medium, UnitIntentionReason.Duel) {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.unitClass.abuseAllowed
@@ -27,7 +28,9 @@ private[Decisioning] object AbuseStage extends BehaviorStage("Abuse", DispatchBa
   def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
-  protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
+  protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
+    // Core-cut 2026-12-12: disabled, micro core is Retreat/Formation/Dress/Engage.
+    if (true) return UnitControl.Declined
     UnitControl.claimedIf(combat.technique == Abuse && advance && {
       // Winners plant (owner order): a duel billed three-to-two with
       // the longer gun and no blades on top shoots from the line
@@ -45,4 +48,5 @@ private[Decisioning] object AbuseStage extends BehaviorStage("Abuse", DispatchBa
         else { Commander.hold(unit); true }
       } else AbuseBehavior.run(unit, combat)
     })
+  }
 }
