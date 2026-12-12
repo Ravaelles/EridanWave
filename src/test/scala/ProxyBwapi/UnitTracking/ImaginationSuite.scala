@@ -24,6 +24,17 @@ class ImaginationSuite extends AnyFunSuite {
     assert( ! Imagination.bustSuppressesPrediction(frameBusted = 500, lastSeen = 500))
   }
 
+  test("a timeout retires only clockwork deaths, guesses stay missing") {
+    // Owner order: absence is not destruction - an expired timed unit
+    // or a lethally irradiated hull died by the game rules, so the
+    // track retires. A warrior past its expectancy is missing, not
+    // dead: the contact horizon owns the math, never the tracker.
+    // Verified destroys keep their own verdict.
+    assert(Imagination.timeoutOutcome(isTimedUnit = true, painfullyIrradiated = false) == Visibility.Dead)
+    assert(Imagination.timeoutOutcome(isTimedUnit = false, painfullyIrradiated = true) == Visibility.Dead)
+    assert(Imagination.timeoutOutcome(isTimedUnit = false, painfullyIrradiated = false) == Visibility.InvisibleMissing)
+  }
+
   test("a long-unseen mover with no home or company stays missing") {
     // Owner order (Drag_v_LingsUpg): re-arming a track nobody has seen
     // for three minutes resurrects ghosts - the cold trail holds.

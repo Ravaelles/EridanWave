@@ -51,6 +51,17 @@ object Imagination {
   def dropsStaleTrack(isBuilding: Boolean, likelyBurrowed: Boolean, atHome: Boolean, hasCompany: Boolean, framesSinceSeen: Int): Boolean =
     ! isBuilding && ! likelyBurrowed && ! atHome && ! hasCompany && framesSinceSeen >= staleTrackFrames
 
+  /**
+   * Timeout outcome (pure flags for the suite, owner order): a clockwork
+   * death (expired timed unit, lethal irradiation) retires the track -
+   * the game rules killed it, not our imagination. A warrior past its
+   * expectancy is missing, not dead: absence is not destruction, and
+   * the contact horizon owns the math, never the tracker. Verified
+   * destroys keep their own verdict.
+   */
+  def timeoutOutcome(isTimedUnit: Boolean, painfullyIrradiated: Boolean): Visibility.Value =
+    ?(isTimedUnit || painfullyIrradiated, Visibility.Dead, Visibility.InvisibleMissing)
+
   def checkVisibility(unit: ForeignUnitInfo): Unit = {
 
     // Yay, we see the unit!
@@ -99,7 +110,9 @@ object Imagination {
       else                                Forever()
 
     if (With.framesSince(unit.lastSeen) > expectedSurvivalFrames) {
-      unit.changeVisibility(Visibility.Dead)
+      unit.changeVisibility(timeoutOutcome(
+        unit.isAny(Zerg.Broodling, Zerg.SpelLDarkSwarm, Protoss.SpellDisruptionWeb, Terran.SpellScannerSweep),
+        unit.painfullyIrradiated))
 
       return
     }
@@ -141,12 +154,14 @@ object Imagination {
     // masonry keeps today's missing read. The bust is stamped the
     // same way, so a checked-empty track cannot resurrect every 128f
     // and re-draw the walk-down to ground we already cleared.
+    // Busted track outcome (owner order): a checked-empty memory keeps
+    // the track as Missing, never Dead - the unit stepped out of sight,
+    // it was not destroyed (10/10 busts rebirthed alive on
+    // 16Drag_v_16Drag). The bust stamp still suppresses prediction, the
+    // duel still excludes Missing tracks, the horizon still owns the
+    // math - only the false death is gone.
     if (ghostBusted(shouldBeVisible, unit.unitClass.isBuilding, likelyBurrowed)) {
-      if ( ! unit.cloaked && ! unit.burrowed && ! unit.unitClass.isBuilding) {
-        unit.changeVisibility(Visibility.Dead)
-      } else {
-        unit.changeVisibility(Visibility.InvisibleMissing)
-      }
+      unit.changeVisibility(Visibility.InvisibleMissing)
       if ( ! unit.cloaked && ! unit.burrowed) unit.frameBusted = With.frame
 
       return
