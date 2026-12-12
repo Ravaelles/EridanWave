@@ -1,6 +1,6 @@
 package Micro.Actions.Combat.Decisioning.Combat
 
-import Micro.Actions.Combat.Decisioning.Combat.Engage.{AdvanceGateStage, CloseDuelStage, ClusterRejoinStage, ContainFireStage, CoolingSlideDuelStage, CooldownToSlotDuelStage, ForcedAttackDuelStage, FormationDuelStage, HuntStage, KiteDuelStage, PushDuelStage, ScavengeDuelStage, VolleyDuelStage, ZealotLeashStage}
+import Micro.Actions.Combat.Decisioning.Combat.Engage.{AdvanceGateStage, CloseDuelStage, ClusterRejoinStage, ContainFireStage, CoolingSlideDuelStage, ForcedAttackDuelStage, FormationDuelStage, HuntStage, KiteDuelStage, PushDuelStage, ScavengeDuelStage, VolleyDuelStage, ZealotLeashStage}
 import Micro.Actions.Combat.Decisioning.Combat.Technique.{AbuseStage, AimStage, AlwaysAttackStage, AvoidEffectsStage, AvoidStage, BrawlStage, DarkTemplarHuntStage, DodgeStage, DragoonCarrierStage, DragoonMineDefuseStage, DragoonStandStage, PotshotStage, RearguardStage, RetreatStage, SlotReturnStage, StaticKeepOffStage, WalkStage, ZealotRetreatStage}
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 
@@ -62,7 +62,6 @@ object FightFlow extends BehaviorContract {
       (BrawlStage, false),
       (PushDuelStage, true),
       (ScavengeDuelStage, true),
-      (CooldownToSlotDuelStage, true),
       (CloseDuelStage, true),
       (ForcedAttackDuelStage, true)),
     FightPhase.March -> Vector(
