@@ -25,12 +25,13 @@ class AttackFormingSuite extends AnyFunSuite {
     assert(Attack.alonePackTiles == 8.0)
     assert(Attack.aloneSlotTiles == 3.0)
     assert(Attack.aloneMateTiles == 1.0)
-    assert(Attack.holdsAloneFarFromPack(hasSquad = true, distCentroidTiles = 8.01, distSlotTiles = 3.01, mateTiles = 1.01))
+    // AB-old-10-tiles (temporary): blanket ban for the ZealDrag A/B.
+    assert( ! Attack.holdsAloneFarFromPack(hasSquad = true, distCentroidTiles = 8.01, distSlotTiles = 3.01, mateTiles = 1.01))
     assert(Attack.holdsAloneFarFromPack(hasSquad = true, distCentroidTiles = 20.0, distSlotTiles = 20.0, mateTiles = 99.0))
     assert( ! Attack.holdsAloneFarFromPack(hasSquad = true, distCentroidTiles = 8.0, distSlotTiles = 20.0, mateTiles = 99.0))
-    assert( ! Attack.holdsAloneFarFromPack(hasSquad = true, distCentroidTiles = 20.0, distSlotTiles = 3.0, mateTiles = 99.0))
-    assert( ! Attack.holdsAloneFarFromPack(hasSquad = true, distCentroidTiles = 20.0, distSlotTiles = 20.0, mateTiles = 1.0))
-    assert( ! Attack.holdsAloneFarFromPack(hasSquad = true, distCentroidTiles = 20.0, distSlotTiles = 20.0, mateTiles = 0.0))
+    assert(Attack.holdsAloneFarFromPack(hasSquad = true, distCentroidTiles = 20.0, distSlotTiles = 3.0, mateTiles = 99.0))
+    assert(Attack.holdsAloneFarFromPack(hasSquad = true, distCentroidTiles = 20.0, distSlotTiles = 20.0, mateTiles = 1.0))
+    assert(Attack.holdsAloneFarFromPack(hasSquad = true, distCentroidTiles = 20.0, distSlotTiles = 20.0, mateTiles = 0.0))
     assert( ! Attack.holdsAloneFarFromPack(hasSquad = false, distCentroidTiles = 99.0, distSlotTiles = 99.0, mateTiles = 99.0))
   }
 
