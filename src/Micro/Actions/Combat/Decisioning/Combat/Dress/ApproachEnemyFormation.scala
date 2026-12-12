@@ -58,12 +58,23 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
       unit.cooldownLeft,
       unit.matchups.targetsInRange.nonEmpty)
 
+  /** Clear ground for the rally walk (thin read for the gate above):
+    * no enemy warrior inside five tiles - the walk home never crosses
+    * contact. Same foe radius the march rally reads, so both phases
+    * agree on whose feet these are. */
+  private def rallyClearOfFoes(unit: FriendlyUnitInfo): Boolean = {
+    val nearestFoeTiles = Maff.minBy(unit.matchups.enemies.view.filter(e =>
+      e.alive && e.likelyStillThere && e.unitClass.isWarrior))(
+      unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+
+    Tactic.Squads.Decisions.SquadRally.rallyClear(nearestFoeTiles)
+  }
+
   /** Pack walk (shared legs for the dress approach): a scattered
    * hull walks to the pack centroid - the line advances as one, never
    * piecemeal through the forming gap. Same plant-first rule as the
    * dressed step above; the RallyPack act names the leg on the chain. */
-  private def walkToPack(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
-    val pack = unit.squad.map(squad => if (unit.flying) squad.centroidAir else squad.centroidGround)
+  private def walkToPack(unit: FriendlyUnitInfo, combat: Combat): Boolean = {    val pack = unit.squad.map(squad => if (unit.flying) squad.centroidAir else squad.centroidGround)
     if (pack.isEmpty) return false
 
     if (plantsVolley(unit)) return false
@@ -133,8 +144,10 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
     // rejoins the centroid instead of dressing - slots dress packs,
     // never scattered hulls. The dress walk below owns every other
     // frame: slots when scattered, hold when slotted, creep when
-    // dressed with a target past the gun.
-    if (DressSnapshot.farFromPackHeld(unit)) return walkToPack(unit, combat)
+    // dressed with a target past the gun. Only on clear ground (owner
+    // order): with an enemy warrior inside five tiles the duel owns
+    // the frame - the rally never walks through contact.
+    if (DressSnapshot.farFromPackHeld(unit) && rallyClearOfFoes(unit)) return walkToPack(unit, combat)
 
     unit.agent.act("Dress")
 

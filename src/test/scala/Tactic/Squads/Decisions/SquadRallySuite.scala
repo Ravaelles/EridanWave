@@ -75,8 +75,18 @@ class SquadRallySuite extends AnyFunSuite {
     assert(SquadRally.rallyFor(Pixel(1000, 1200), centroid, terminus, SquadRally.rallyRadiusFor(slow = true)) == terminus)
   }
 
-  test("drifters at six tenths close ranks") {
-    assert(SquadRally.shouldJoinAlly(0.6))
+  test("the rally only walks clear ground, never through contact") {
+    // Owner order: with an enemy warrior inside five tiles the duel
+    // owns the frame - the walk home never crosses contact, whichever
+    // leg asks (march or dress read the same radius).
+    assert(SquadRally.rallyFoeTiles == 5.0)
+    assert(SquadRally.rallyClear(nearestFoeTiles = 5.01))
+    assert(SquadRally.rallyClear(nearestFoeTiles = 20.0))
+    assert( ! SquadRally.rallyClear(nearestFoeTiles = 5.0))
+    assert( ! SquadRally.rallyClear(nearestFoeTiles = 0.0))
+  }
+
+  test("drifters at six tenths close ranks") {    assert(SquadRally.shouldJoinAlly(0.6))
     assert(SquadRally.shouldJoinAlly(5.0))
     assert( ! SquadRally.shouldJoinAlly(0.59))
     assert( ! SquadRally.shouldJoinAlly(0.0))

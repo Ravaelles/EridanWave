@@ -117,6 +117,17 @@ object SquadRally {
     * hittable targets out, this kernel only reads distances. */
   def shouldRallyFar(distCentroidTiles: Double, distSlotTiles: Double): Boolean =
     distCentroidTiles > rallyFarTiles && distSlotTiles > rallySlotTiles
+
+  /** Clear-of-foes radius, in tiles (owner order): with an enemy warrior
+    * inside this the rally walk would cross the duel - the duel owns
+    * those frames, the rally only walks clear ground. Workers and
+    * Overlords never pin the walk: only warriors threaten it. */
+  val rallyFoeTiles: Double = 5.0
+
+  /** Clear to rally (pure tiles for the suite): no enemy warrior inside
+    * the foe radius - past it the walk home never crosses contact. */
+  def rallyClear(nearestFoeTiles: Double): Boolean =
+    nearestFoeTiles > rallyFoeTiles
   /** Marching units this far from their nearest ally close ranks instead of milling. */
   val allyJoinTiles: Double = 0.6
 

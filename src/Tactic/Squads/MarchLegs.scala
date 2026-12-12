@@ -33,11 +33,12 @@ object MarchLegs extends BehaviorContract {
   // start as !entry; widen per leg only with a game showing the flap).
   // | leg          | entry (claims)                                              | exit (releases)                        |
   // |--------------|-------------------------------------------------------------|----------------------------------------|
-  // | rallyLeg     | warriors only && !suicide && slotOpen (volley      | !entry (pack rejoined / mate nearby)    |
-  // |              | first) && far past 6 from centroid with <2 mates in   |                                        |
-  // |              | 2 tiles: RallyToPack instead of milling alone; or     |                                        |
-  // |              | past 8 from centroid && past 4 from its station with  |                                        |
-  // |              | nothing hittable: RallyToPack instead of chasing      |                                        |
+  // | rallyLeg     | warriors only && !suicide && slotOpen (volley      | !entry (pack rejoined / mate nearby    |
+  // |              | first) && no foe warrior inside 5 && (far past 6     | / foe closed in)                     |
+  // |              | from centroid with <2 mates in 2 tiles, or past 8    |                                        |
+  // |              | from centroid && past 4 from its station with        |                                        |
+  // |              | nothing hittable): RallyToPack instead of milling    |                                        |
+  // |              | or chasing                                           |                                        |
   // | templarLeg   | ladder only && HighTemplar && canMove && !suicide &&      | !entry (UMS / non-templar / suicide /  |
   // |              | (spellIntent spot || shouldPush spearhead || centroid    | immobile; cast keeps its pixel)        |
   // |              | standoff anchor)                                          |                                        |
@@ -170,22 +171,20 @@ object MarchLegs extends BehaviorContract {
     } else (true, unit.pixel)
   }
 
-  // Straggler rally (owner order): a warrior further than six tiles
-  // from the pack centroid with fewer than two warrior mates nearby
-  // rejoins the pack instead of milling alone - the slot march waits
-  // while the hull walks home. Volley always wins first (a loaded gun
-  // spends instead of rejoining), and only warriors rally: eyes keep
-  // their march, suicides keep their mission, the overwhelm keeps
-  // charging. Far chasers rally mates or not (owner order): past eight
-  // tiles from the centroid and four from its own station the hull
-  // rallies instead of chasing - but never out of contact (hittable
-  // targets still duel) and never over a loaded gun (slotOpen).
+  // Rally owns stragglers absolutely (owner order): past the centroid
+  // radius with no enemy warrior inside five tiles the hull marches
+  // home instead of milling - inside six the rally is banned, inside
+  // five of a foe the duel owns the frame. Volley always wins first.
   private def rallyLeg(squad: Squad, unit: FriendlyUnitInfo, finalTravel: Pixel, suicide: Boolean, slotOpen: Boolean, overwhelm: Boolean): (Pixel, Boolean) = {
     val pack     = ?(unit.flying, squad.centroidAir, squad.centroidGround)
     val matesNear = squad.units.count(o => o != unit && o.alive && o.unitClass.isWarrior && unit.tileDistanceCenter(o.pixel) < SquadRally.rallyPackMateTiles)
     val distCentroidTiles = unit.pixelDistanceCenter(pack) * Maff.inv32
     val distSlotTiles = unit.stationEngage.map(station => unit.pixelDistanceCenter(station) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    val nearestFoeTiles = Maff.minBy(unit.matchups.enemies.view.filter(e =>
+      e.alive && e.likelyStillThere && e.unitClass.isWarrior))(
+      unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     val rallying = ! overwhelm && ! suicide && unit.unitClass.isWarrior && slotOpen &&
+      SquadRally.rallyClear(nearestFoeTiles) &&
       (SquadRally.shouldRallyPack(distCentroidTiles, matesNear) ||
         (unit.matchups.targetsInRange.isEmpty && SquadRally.shouldRallyFar(distCentroidTiles, distSlotTiles)))
     (?(rallying, pack, finalTravel), rallying)
