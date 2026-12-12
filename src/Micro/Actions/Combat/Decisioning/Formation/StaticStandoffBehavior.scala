@@ -49,6 +49,25 @@ object StaticStandoff {
   /** Nudge step while inside the guns, in tiles: a few pixels, not a walk. */
   val nudgeStepTiles: Double = 0.05
 
+  /** Close exchange edge, in tiles (owner order): inside this the line
+    * trades with guns only clearly ahead - a close exchange eats volleys
+    * both ways, so the margin must be decisive. */
+  val closeEdgeTiles: Double = 7.5
+
+  /** Close-exchange local edge, in score (100 at parity): inside the
+    * close band guns trade only ahead by this. */
+  val closeEdgeScore: Double = 135.0
+
+  /** Far-exchange local edge, in score: past the close band a smaller
+    * edge still trades - distance dilutes the answer. */
+  val farEdgeScore: Double = 120.0
+
+  /** Local edge to trade with a gun (pure numbers for the suite): inside
+    * seven and a half tiles the line needs the clear edge, further out
+    * the smaller one suffices. */
+  def hasLocalEdge(distTiles: Double, advantageScore: Double): Boolean =
+    advantageScore >= (if (distTiles < closeEdgeTiles) closeEdgeScore else farEdgeScore)
+
   /** Inside the stand radius plus the wound backoff the unit holds instead of closing. */
   def shouldHold(distTiles: Double, standTiles: Double, backoffTiles: Double): Boolean =
     distTiles <= standTiles + backoffTiles
@@ -117,11 +136,16 @@ object StaticStandoffBehavior extends Micro.Actions.BehaviorContract {
       vsProtoss   = With.enemies.exists(_.isProtoss))
     if (unit.matchups.targetsInRange.nonEmpty) {
       unit.agent.act("StaticStandoff")
-      // Tiered volleys (owner order): hittable units first, then the
-      // weakest gun, masonry only when nothing else answers - the hold
-      // spends where it finishes fastest instead of chewing past guns.
-      NearestShot.takeStaticFight(unit, "StaticStandoff", unit.matchups.targetsInRange)
-    } else if (StaticStandoff.shouldNudge(distTiles, gun.pixelRangeAgainst(unit) * Maff.inv32, backoffTiles)) {
+      // Tiered volleys with a local edge (owner order): hittable units
+      // always answer, but guns trade only ahead - inside seven and a
+      // half tiles the line needs the clear edge, further out the
+      // smaller one. Without the edge the hold below owns the frame
+      // instead of donating volleys into superior guns.
+      if (takeEdgedShot(unit)) return true
+
+    }
+
+    if (StaticStandoff.shouldNudge(distTiles, gun.pixelRangeAgainst(unit) * Maff.inv32, backoffTiles)) {
       unit.agent.act("StaticNudge")
       unit.agent.decision.set(StaticStandoff.backoff(unit.pixel, gun.pixel).walkablePixel)
       Commander.move(unit)
@@ -132,5 +156,34 @@ object StaticStandoffBehavior extends Micro.Actions.BehaviorContract {
 
       true
     } else false
+  }
+
+  /**
+   * Edged shot (thin game seam over the tier kernel): the tier pick
+   * shoots unless it is a building without the local edge - close guns
+   * need the clear edge, far ones the smaller. Shares the push scan
+   * below (same twelve-tile window, same skim), so the shot and the
+   * push never disagree about the odds. No order, no claim when gated:
+   * the hold below owns the frame instead.
+   */
+  private def takeEdgedShot(unit: FriendlyUnitInfo): Boolean = {
+    val pick = NearestShot.pickStaticFight(unit.matchups.targetsInRange, unit.pixelDistanceEdge(_))
+    pick.exists(target => {
+      // Units always answer; guns trade only ahead (owner order).
+      val edged = ! target.unitClass.isBuilding || {
+        val (wallUs, wallFoe) = Tactic.Squads.Decisions.MarchDress.localSkim(unit, With.units.ours.view)
+        val edge = Information.Battles.ArmyStrength.score(wallUs, wallFoe)
+        StaticStandoff.hasLocalEdge(unit.pixelDistanceEdge(target) * Maff.inv32, edge)
+      }
+      if ( ! edged) false
+      else {
+        if ( ! unit.orderTarget.contains(target)) {
+          unit.agent.act("StaticStandoff")
+          Commander.attack(unit, target)
+        }
+
+        true
+      }
+    })
   }
 }

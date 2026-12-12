@@ -43,4 +43,18 @@ class StaticStandoffSuite extends AnyFunSuite {
     assert(back.x < 0 && back.y == 0)
     assert(Math.abs(back.x) <= 2)
   }
+
+  test("guns trade only ahead: clear edge close in, smaller edge past seven and a half") {
+    // Owner order: a close exchange eats volleys both ways, so inside
+    // seven and a half the line needs +35, further out +20 suffices.
+    assert(StaticStandoff.closeEdgeTiles == 7.5)
+    assert(StaticStandoff.closeEdgeScore == 135.0)
+    assert(StaticStandoff.farEdgeScore == 120.0)
+    assert(StaticStandoff.hasLocalEdge(distTiles = 7.49, advantageScore = 135.0))
+    assert(StaticStandoff.hasLocalEdge(distTiles = 0.0, advantageScore = 200.0))
+    assert( ! StaticStandoff.hasLocalEdge(distTiles = 7.49, advantageScore = 134.9))
+    assert(StaticStandoff.hasLocalEdge(distTiles = 7.5, advantageScore = 120.0))
+    assert(StaticStandoff.hasLocalEdge(distTiles = 20.0, advantageScore = 120.0))
+    assert( ! StaticStandoff.hasLocalEdge(distTiles = 7.5, advantageScore = 119.9))
+  }
 }

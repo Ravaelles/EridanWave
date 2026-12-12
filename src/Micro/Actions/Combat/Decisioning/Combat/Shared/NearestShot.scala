@@ -62,16 +62,4 @@ object NearestShot extends BehaviorContract {
       .orElse(weakestGun(reached))
       .orElse(Maff.minBy(reached.view.filter(_.unitClass.isBuilding))(nearest))
   }
-
-  /** Tiered tail (owner order): the static-fight pick above, then the
-    * order like take - same no-double-order seam. */
-  def takeStaticFight(unit: FriendlyUnitInfo, label: String, hittable: Iterable[UnitInfo]): Boolean =
-    pickStaticFight(hittable, unit.pixelDistanceEdge(_)).map(target => {
-      if ( ! unit.orderTarget.contains(target)) {
-        unit.agent.act(label)
-        Commander.attack(unit, target)
-      }
-
-      true
-    }).getOrElse(false)
 }
