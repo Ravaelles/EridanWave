@@ -86,6 +86,18 @@ class SquadRallySuite extends AnyFunSuite {
     assert( ! SquadRally.rallyClear(nearestFoeTiles = 0.0))
   }
 
+  test("past eight tiles only survival, retreat, always-attack and rally claim") {
+    // Owner order: the far hull rallies instead of dueling - march
+    // feet aside, the dispatch keeps nothing but the critical legs.
+    // Squadless hulls and marching gaits keep today's dispatch.
+    assert(SquadRally.clampsFar(hasPack = true, walkTechnique = false, distTiles = 8.01))
+    assert(SquadRally.clampsFar(hasPack = true, walkTechnique = false, distTiles = 100.0))
+    assert( ! SquadRally.clampsFar(hasPack = true, walkTechnique = false, distTiles = 8.0))
+    assert( ! SquadRally.clampsFar(hasPack = true, walkTechnique = false, distTiles = 0.0))
+    assert( ! SquadRally.clampsFar(hasPack = false, walkTechnique = false, distTiles = 100.0))
+    assert( ! SquadRally.clampsFar(hasPack = true, walkTechnique = true, distTiles = 100.0))
+  }
+
   test("drifters at six tenths close ranks") {    assert(SquadRally.shouldJoinAlly(0.6))
     assert(SquadRally.shouldJoinAlly(5.0))
     assert( ! SquadRally.shouldJoinAlly(0.59))

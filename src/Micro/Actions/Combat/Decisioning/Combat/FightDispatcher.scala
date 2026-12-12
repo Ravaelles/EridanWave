@@ -4,11 +4,13 @@ import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
 
 import Lifecycle.With
+import Mathematics.Maff
 import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.BehaviorStage
+import Micro.Actions.Combat.Decisioning.Combat.Engage.{ClusterRejoinStage, FormationDuelStage}
 import Micro.Agency.CommanderCore
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.SquadState
+import Tactic.Squads.Decisions.{SquadRally, SquadState}
 import Utilities.?
 
 /**
@@ -53,6 +55,19 @@ object FightDispatcher extends BehaviorContract {
       FightFlow.order.filter(g => preGatePhases(g._1) || allowed(g._1))
     }
 
+  /**
+   * Far-pack whitelist (owner order): past eight tiles the only
+   * duel claims are survival (Dodge), the always-attack answer
+   * (CrucialShoot), leaving (Retreat) and the rally walk home - the
+   * Formation duel stage carries the walk beside its dress legs (its
+   * own gates own those frames), the cluster rejoins beside it, and
+   * the march owns the feet through its own phase. Everything else
+   * stands down instead of posing, chasing or milling.
+   */
+  private[Decisioning] def farAllowed(phase: FightPhase, stage: BehaviorStage): Boolean =
+    preGatePhases(phase) || phase == FightPhase.March ||
+      stage == FormationDuelStage || stage == ClusterRejoinStage
+
   def dispatch(unit: FriendlyUnitInfo, combat: Combat, techAdvance: Boolean, duelAdvance: Boolean, state: UnitState): (Boolean, Option[FightPhase], Boolean) = {
     // State-exclusive walk (owner order): pre-gates first whatever the
     // state says, then the walk covers only the state's family and
@@ -72,7 +87,19 @@ object FightDispatcher extends BehaviorContract {
       val form = SquadState.update(squad, With.frame)
       form == SquadState.FormationPending || form == SquadState.FormationReady
     })) UnitState.Advancing else state
-    val groups = groupsFor(effectiveState, combat.techniqueIs(Techniques.Walk))
+    val walkTech = combat.techniqueIs(Techniques.Walk)
+    val groups = groupsFor(effectiveState, walkTech)
+    // Far-pack clamp (owner order): past eight tiles from the pack
+    // centroid the hull rallies instead of dueling - survival, retreat
+    // and the always-attack answer keep their claims, everything else
+    // stands down so no leg poses, chases or mills instead of rejoining.
+    // Squadless hulls keep today's dispatch (no pack means no leash to
+    // measure) and the walk gait keeps its own (the march never duels).
+    val packDistTiles = unit.squad.map(squad => {
+      val home = if (unit.flying) squad.centroidAir else squad.centroidGround
+      unit.pixelDistanceCenter(home) * Maff.inv32
+    }).getOrElse(Double.PositiveInfinity)
+    val farPack = SquadRally.clampsFar(unit.squad.isDefined, walkTech, packDistTiles)
     unit.agent.capturingBids = true
     unit.agent.bidReason = None
     var claimed = false
@@ -87,7 +114,9 @@ object FightDispatcher extends BehaviorContract {
       var phaseVetoed = false
       while (j < stages.length && ! claimed) {
         val (stage, duel) = stages(j)
-        if (SquadState.allows(unit, stage.name)) {
+        if (farPack && ! farAllowed(p, stage)) {
+          phaseVetoed = true
+        } else if (SquadState.allows(unit, stage.name)) {
           phaseRan = true
           claimed = stage.shouldRun(unit, combat, ?(duel, duelAdvance, techAdvance)).claimed
           if (claimed) phase = Some(p)

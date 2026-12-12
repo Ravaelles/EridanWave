@@ -1,5 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Combat
 
+import Micro.Actions.Combat.Decisioning.Combat.Engage.{ClusterRejoinStage, FormationDuelStage, KiteDuelStage, PushDuelStage, VolleyDuelStage}
+import Micro.Actions.Combat.Decisioning.Combat.Technique.{AbuseStage, AlwaysAttackStage, AvoidStage, RetreatStage, WalkStage}
 import org.scalatest.funsuite.AnyFunSuite
 
 /**
@@ -45,6 +47,23 @@ class FightDispatcherSuite extends AnyFunSuite {
   test("the walk gait keeps dodge plus march whatever the state says") {
     Seq(UnitState.Fighting, UnitState.Kiting, UnitState.Closing, UnitState.Advancing, UnitState.Fleeing).foreach(state =>
       assert(FightDispatcher.groupsFor(state, walkTechnique = true).map(_._1) == Vector(FightPhase.Dodge, FightPhase.March)))
+  }
+
+  test("past eight tiles only survival, retreat, always-attack and rally claim") {
+    // Owner order: the far hull rallies instead of dueling - survival,
+    // retreat and the always-attack answer keep their claims, everything
+    // else stands down. The Formation duel stage carries the rally walk,
+    // the cluster rejoins beside it, the march owns the feet.
+    assert(FightDispatcher.farAllowed(FightPhase.Dodge, AvoidStage))
+    assert(FightDispatcher.farAllowed(FightPhase.CrucialShoot, AlwaysAttackStage))
+    assert(FightDispatcher.farAllowed(FightPhase.Retreat, RetreatStage))
+    assert(FightDispatcher.farAllowed(FightPhase.March, WalkStage))
+    assert(FightDispatcher.farAllowed(FightPhase.Dress, FormationDuelStage))
+    assert(FightDispatcher.farAllowed(FightPhase.Dress, ClusterRejoinStage))
+    assert( ! FightDispatcher.farAllowed(FightPhase.Shoot, VolleyDuelStage))
+    assert( ! FightDispatcher.farAllowed(FightPhase.Kite, KiteDuelStage))
+    assert( ! FightDispatcher.farAllowed(FightPhase.Dress, AbuseStage))
+    assert( ! FightDispatcher.farAllowed(FightPhase.Close, PushDuelStage))
   }
 
   test("the march backstops far closes, never contact declines") {

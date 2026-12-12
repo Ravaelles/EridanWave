@@ -118,6 +118,15 @@ object SquadRally {
   def shouldRallyFar(distCentroidTiles: Double, distSlotTiles: Double): Boolean =
     distCentroidTiles > rallyFarTiles && distSlotTiles > rallySlotTiles
 
+  /** Far-pack clamp (pure flags for the suite): past eight tiles from
+    * the pack centroid the dispatch keeps only survival, retreat, the
+    * always-attack answer and the rally walk - everything else stands
+    * down so no leg poses, chases or mills instead of rejoining.
+    * Squadless hulls keep today's dispatch (no pack means no leash to
+    * measure) and marching gaits keep theirs (the march never duels). */
+  def clampsFar(hasPack: Boolean, walkTechnique: Boolean, distTiles: Double): Boolean =
+    hasPack && ! walkTechnique && distTiles > rallyFarTiles
+
   /** Clear-of-foes radius, in tiles (owner order): with an enemy warrior
     * inside this the rally walk would cross the duel - the duel owns
     * those frames, the rally only walks clear ground. Workers and
