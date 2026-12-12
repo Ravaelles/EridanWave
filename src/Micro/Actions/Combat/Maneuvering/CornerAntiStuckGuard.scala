@@ -45,6 +45,21 @@ object CornerAntiStuckGuard {
     own.pixelDistance(nearestCorner(own, mapWpx, mapHpx)) <= zoneTiles * 32.0
 
   /**
+   * Inside the trap square itself (pure pixels for the suite): the same
+   * square the guard slides destinations out of - the zone circle never
+   * covers its far edges, so an escape marching along the edge into it
+   * must hand the frame to the corner blend instead of eating the slide.
+   */
+  def inCornerSquare(dest: Pixel, mapWpx: Int, mapHpx: Int, cornerTiles: Double = defaultTiles): Boolean = {
+    val c = (cornerTiles * 32).toInt
+    val inLeft = dest.x < c
+    val inRight = dest.x > mapWpx - c
+    val inTop = dest.y < c
+    val inBottom = dest.y > mapHpx - c
+    (inLeft || inRight) && (inTop || inBottom)
+  }
+
+  /**
    * Blended escape: the enemy leg (away-ray at full leg) plus the corner
    * leg (away-ray at the same leg), averaged two-to-one for the guns -
    * direction comes from both, distance stays one leg. Settles: aligned

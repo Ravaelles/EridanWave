@@ -24,6 +24,15 @@ class CornerAntiStuckGuardSuite extends AnyFunSuite {
     assert( ! CornerAntiStuckGuard.inCornerZone(Pixel(21 * 32, 0), 4096, 4096, 20.0))
   }
 
+  test("the corner square reads off the guard's own trap") {
+    // The square the guard slides out of is the branch domain the zone
+    // circle never fully covers - an edge slide marching into it must
+    // hand the frame to the corner blend instead of eating a teleport.
+    assert(CornerAntiStuckGuard.inCornerSquare(Pixel(100, 100), 1024, 1024))
+    assert( ! CornerAntiStuckGuard.inCornerSquare(Pixel(512, 512), 1024, 1024))
+    assert( ! CornerAntiStuckGuard.inCornerSquare(Pixel(100, 512), 1024, 1024))
+  }
+
   test("the blended escape bends off the corner, enemies first") {
     // Threat due south, corner south-west: the pure enemy ray runs dead
     // north, so any east in the answer is the corner push working.
