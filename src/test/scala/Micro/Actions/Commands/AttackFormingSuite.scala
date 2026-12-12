@@ -15,4 +15,17 @@ class AttackFormingSuite extends AnyFunSuite {
     assert( ! Attack.holdsForForming(isForming = true, isLone = true, hasHittable = false))
     assert( ! Attack.holdsForForming(isForming = false, isLone = false, hasHittable = false))
   }
+
+  test("no Attack past ten tiles from the pack centroid") {
+    // Owner order: a hull further than ten tiles from its squad centroid
+    // never chases a designation out - it rallies home through the march
+    // instead, shooting only what is already in reach. Squadless hulls
+    // have no centroid to measure and keep today's duel, like lone hulls
+    // whose centroid is themselves.
+    assert(Attack.farPackTiles == 10.0)
+    assert(Attack.holdsFarFromPack(hasSquad = true, distTiles = 10.1))
+    assert( ! Attack.holdsFarFromPack(hasSquad = true, distTiles = 10.0))
+    assert( ! Attack.holdsFarFromPack(hasSquad = true, distTiles = 9.9))
+    assert( ! Attack.holdsFarFromPack(hasSquad = false, distTiles = 99.0))
+  }
 }

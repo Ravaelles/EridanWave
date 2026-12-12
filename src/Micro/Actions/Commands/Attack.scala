@@ -1,6 +1,7 @@
 package Micro.Actions.Commands
 
 import Lifecycle.With
+import Mathematics.Maff
 import Micro.Actions.UnitControl
 import Micro.Actions.Action
 import Micro.Agency.Commander
@@ -36,11 +37,21 @@ object Attack extends Action {
    */
   def holdsForForming(isForming: Boolean, isLone: Boolean, hasHittable: Boolean): Boolean =
     isForming && ! isLone && ! hasHittable
+  /**
+   * Far-from-pack ceiling, in tiles (owner order): past ten tiles from
+   * the squad centroid a hull never chases a designation out - it
+   * rallies home through the march instead, shooting only what is
+   * already in reach (AlwaysAttack, volleys). Squadless hulls have no
+   * centroid to measure; a lone hull's centroid is itself.
+   */
+  val farPackTiles: Double = 10.0
+  def holdsFarFromPack(hasSquad: Boolean, distTiles: Double): Boolean =
+    hasSquad && distTiles > farPackTiles
   def enterCondition(unit: FriendlyUnitInfo): Boolean =
-    unit.canAttack && unit.agent.toAttack.isDefined && survivesContact(unit) && ! KiteAwayBehavior.wantsKite(unit) && ! formingHoldsAttack(unit)
+    unit.canAttack && unit.agent.toAttack.isDefined && survivesContact(unit) && ! KiteAwayBehavior.wantsKite(unit) && ! formingHoldsAttack(unit) && ! farFromPackHoldsAttack(unit)
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def allowed(unit: FriendlyUnitInfo): Boolean =
-    unit.canAttack && unit.agent.toAttack.isDefined && survivesContact(unit) && ! KiteAwayBehavior.wantsKite(unit) && ! formingHoldsAttack(unit)
+    unit.canAttack && unit.agent.toAttack.isDefined && survivesContact(unit) && ! KiteAwayBehavior.wantsKite(unit) && ! formingHoldsAttack(unit) && ! farFromPackHoldsAttack(unit)
   private def formingHoldsAttack(unit: FriendlyUnitInfo): Boolean =
     holdsForForming(
       isForming = unit.squad.exists(squad => {
@@ -49,6 +60,19 @@ object Attack extends Action {
       }),
       isLone = DressSnapshot.isLone(unit),
       hasHittable = unit.matchups.targetsInRange.nonEmpty)
+  /**
+   * Far-from-pack hold (thin game seam over the pure kernel): past ten
+   * tiles from the squad centroid the chase stands down whatever the
+   * duel says - the march owns far feet through the rally. Squadless
+   * hulls keep today's duel (no centroid to measure against).
+   */
+  private def farFromPackHoldsAttack(unit: FriendlyUnitInfo): Boolean =
+    holdsFarFromPack(
+      hasSquad = unit.squad.isDefined,
+      distTiles = unit.squad.map(squad => {
+        val home = if (unit.flying) squad.centroidAir else squad.centroidGround
+        unit.pixelDistanceCenter(home) * Maff.inv32
+      }).getOrElse(Double.PositiveInfinity))
 
   override def perform(unit: FriendlyUnitInfo): UnitControl = {
     // A/B decided (16Drag_v_16Drag): holding a loaded gun past its duel
