@@ -34,6 +34,7 @@ final case class LeashSituation(
   structureFoe: Option[Pixel],
   screenFoe: Option[Pixel],
   avgDragoonGapTiles: Double,
+  pressDragoons: Boolean,
   ownPixel: Pixel)
 
 object LeashSituation {
@@ -105,6 +106,12 @@ object LeashSituation {
           dragoons.map(o => f.pixelDistanceEdge(o) * Maff.inv32).sum / dragoons.size
         case _ => Double.PositiveInfinity
       },
+      pressDragoons = Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat.zealotsPressDragoons(
+        Protoss.Zealot(unit),
+        Lifecycle.Enemy.protoss(),
+        unit.matchups.allies.exists(a => a.alive && Protoss.Dragoon(a) && a.matchups.targetsInRange.nonEmpty),
+        Macro.Facts.MacroFacts.enemyHasShown(Protoss.Dragoon),
+        unit.agent.isScout),
       ownPixel = unit.pixel)
   }
 }

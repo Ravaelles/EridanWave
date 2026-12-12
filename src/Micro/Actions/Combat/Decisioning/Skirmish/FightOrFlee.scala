@@ -139,12 +139,6 @@ object FightOrFlee extends Action {
     irradiated  = u.painfullyIrradiated,
     dragoonBrave  = NoRetreat.dragoonBrave(u),
     dragoonPack   = NoRetreat.dragoonPack(u),
-    zealotPack    = NoRetreat.zealotsPressDragoons(
-      Protoss.Zealot(u),
-      Enemy.protoss(),
-      u.matchups.allies.exists(a => a.alive && Protoss.Dragoon(a) && a.matchups.targetsInRange.nonEmpty),
-      Macro.Facts.MacroFacts.enemyHasShown(Protoss.Dragoon),
-      u.agent.isScout),
     homeStand     = NoRetreat.homeStand(u),
     tanksAtNatural = NoRetreat.tanksAtNatural(u),
     reaverBrave   = NoRetreat.reaverBrave(u))
