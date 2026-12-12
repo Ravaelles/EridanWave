@@ -8,11 +8,12 @@ import org.scalatest.funsuite.AnyFunSuite
 /**
  * Corsairs against Overlords, with and without Hydralisk cover: the
  * brain flees ranged threats first on the shipped CorsairRangedFlee
- * composition (14-tile scored trigger, corner blend inside the zone,
- * relocate on a stuck line, corner-guarded) and hunts the nearest
- * Overlord second. Harmless eyes never trigger the flee - the turn-away
- * bug ends here - while real guns keep the hulls out of reach and the
- * Overlords still die.
+ * composition (ten-tile focus, corner blend inside the zone and the
+ * square, corner-averaged focus with the destination fifteen tiles out
+ * inside the five-tile edge trap, relocate on a stuck line, corner-guarded)
+ * and hunts the nearest Overlord second. Harmless eyes never trigger the
+ * flee - the turn-away bug ends here - while real guns keep the hulls out
+ * of reach and the Overlords still die.
  */
 class CorsairHuntSuite extends AnyFunSuite with StarEngineSuite {
 
@@ -22,6 +23,9 @@ class CorsairHuntSuite extends AnyFunSuite with StarEngineSuite {
   /** Production order: flee ranged threats first, hunt the nearest Overlord second. */
   private class CorsairHunt(id: Int) extends Pilot {
     var flees = 0
+    var latchedCorner: Option[Mathematics.Points.Pixel] = None
+    private val mapWpx = 8192
+    private val mapHpx = 8192
 
     /** Mirrors CorsairHuntKnownOverlords + keepOverlord: nearest uncovered eye. */
     private def keptOverlord(me: Body, world: World): Option[Body] =
@@ -31,36 +35,37 @@ class CorsairHuntSuite extends AnyFunSuite with StarEngineSuite {
         .sortBy(me.dist).headOption.filter(o => me.dist(o) <= 18.0 * 32.0)
 
     override def direct(me: Body, world: World): Directive = {
-      val own = Mathematics.Points.Pixel(me.x.toInt, me.y.toInt)
+      import Mathematics.Points.Pixel
+      import Tactic.Corsair.CorsairRangedFlee
+      val own = Pixel(me.x.toInt, me.y.toInt)
       // Never abandon an uncovered Overlord (owner order): the hunt owns
       // kills inside eighteen tiles, mirroring CorsairRangedFlee's yield.
       val hunt = keptOverlord(me, world)
       if (hunt.isEmpty) {
-        val ranged = world.foes.view.filter(f => f.alive && f.kind.canAttack(me.kind)).toSeq
+        if ( ! CorsairRangedFlee.inEdgeTrap(own, mapWpx, mapHpx)) latchedCorner = None
+        val threats = world.foes.view.filter(f => f.alive && f.kind.canAttack(me.kind)).map(f => Pixel(f.x.toInt, f.y.toInt)).toSeq
         val marginPixels = AirFlee.marginTiles(me.lossFraction, AirFlee.marginLowTiles, AirFlee.marginHighTiles) * 32.0
-        val inTrigger = ranged.filter(f => own.pixelDistance(Mathematics.Points.Pixel(f.x.toInt, f.y.toInt)) < Tactic.Corsair.CorsairRangedFlee.corsairTriggerTiles * 32.0)
-        val mapWpx = 8192
-        val mapHpx = 8192
-        val corner = CornerAntiStuckGuard.nearestCorner(own, mapWpx, mapHpx)
-        val away =
-          if (inTrigger.nonEmpty && CornerAntiStuckGuard.inCornerZone(own, mapWpx, mapHpx, CornerAntiStuckGuard.corsairTiles))
-            Some(CornerAntiStuckGuard.blendedEscape(own, Mathematics.Maff.centroid(inTrigger.map(f => Mathematics.Points.Pixel(f.x.toInt, f.y.toInt))), corner, marginPixels))
-          else
-            AirFlee.fleeScored(
-              own,
-              ranged.map(f => {
-                val p = Mathematics.Points.Pixel(f.x.toInt, f.y.toInt)
-                (p, Tactic.Corsair.CorsairRangedFlee.corsairTriggerTiles * 32.0 - own.pixelDistance(p))
-              }),
-              _ > 0.0,
-              marginPixels,
-              mapWpx,
-              mapHpx,
-              CornerAntiStuckGuard.corsairTiles)
-        away.foreach(dest => {
+        val focus = CorsairRangedFlee.fleeFocus(own, threats)
+        val cornered = CornerAntiStuckGuard.inCornerZone(own, mapWpx, mapHpx, CornerAntiStuckGuard.corsairTiles) ||
+          CornerAntiStuckGuard.inCornerSquare(own, mapWpx, mapHpx, CornerAntiStuckGuard.corsairTiles)
+        val away = focus.map(focused => {
+          val raw =
+            if (cornered)
+              CornerAntiStuckGuard.blendedEscape(own, focused, CornerAntiStuckGuard.nearestCorner(own, mapWpx, mapHpx), marginPixels)
+            else if (CorsairRangedFlee.inEdgeTrap(own, mapWpx, mapHpx)) {
+              val corner = CorsairRangedFlee.latchedEdgeCorner(latchedCorner, own, mapWpx, mapHpx)
+              latchedCorner = Some(corner)
+              val blend = CorsairRangedFlee.edgeBlendFocus(focused, corner)
+              own.project(blend, -CorsairRangedFlee.edgeEscapeLegPixels(marginPixels, own.pixelDistance(blend)))
+            } else
+              own.project(focused, -marginPixels)
+          if (cornered || ! CornerAntiStuckGuard.inCornerSquare(raw, mapWpx, mapHpx, CornerAntiStuckGuard.corsairTiles)) raw
+          else CornerAntiStuckGuard.blendedEscape(own, focused, CornerAntiStuckGuard.nearestCorner(own, mapWpx, mapHpx), marginPixels)
+        })
+        away.foreach(dest0 => {
           flees += 1
           val guarded = CornerAntiStuckGuard.guard(
-            Micro.Actions.Combat.Maneuvering.FleeRelocation.relocate(id, own, dest, world.frame),
+            Micro.Actions.Combat.Maneuvering.FleeRelocation.relocate(id, own, dest0, world.frame),
             mapWpx,
             mapHpx,
             CornerAntiStuckGuard.corsairTiles)

@@ -88,7 +88,7 @@ class SunkensPairScenarioSuite extends AnyFunSuite with StarEngineSuite {
       val px = (x * 32.0, y * 32.0)
       val distStatic = Math.hypot(px._1 - staticPx._1, px._2 - staticPx._2) / 32.0
       val distHome = Math.hypot(px._1 - homePx._1, px._2 - homePx._2) / 32.0
-      ReaverDropSpot.Candidate(x, y, distStatic, Double.PositiveInfinity, distHome)
+      ReaverDropSpot.Candidate(x, y, distStatic, Double.PositiveInfinity, distHome, distStatic)
     }
     val picked = ReaverDropSpot.pick(candidates)
     assert(picked.isDefined, "ring has no legal spot on an open plane")

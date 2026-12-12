@@ -45,8 +45,14 @@ class DarkTemplarAvoidSuite extends AnyFunSuite with StarEngineSuite {
         val gun = guns.minBy(me.dist)
         val dist = me.dist(gun)
         minGunDist = Math.min(minGunDist, dist)
-        val close = dist / 32.0 <= DarkTemplarStaticStandoff.releaseTiles
-        val release = dist / 32.0 > DarkTemplarRaid.releaseDistTiles()
+        // Gun-relative band, mirroring the shipped raid: the gun's
+        // current reach plus the wound-scaled band, never a fixed radius.
+        val gunRangeTiles = gun.rangeAgainst(me) / 32.0
+        val woundBonusTiles = (1.0 - me.hp / me.kind.maxTotalHealth) * 7.0
+        val bandTiles = DarkTemplarStaticStandoff.releaseTiles(gunRangeTiles, woundBonusTiles)
+        val releaseTiles = DarkTemplarRaid.releaseDistTiles(gunRangeTiles, woundBonusTiles)
+        val close = dist / 32.0 <= bandTiles
+        val release = dist / 32.0 > releaseTiles
         if (close) avoiding = true
         if (release) avoiding = false
         if (avoiding && close) {
@@ -58,14 +64,14 @@ class DarkTemplarAvoidSuite extends AnyFunSuite with StarEngineSuite {
           val foeHp = pack.map(_.hp).sum
           if ( ! DarkTemplarBravery.shouldDuel(me.hp, ourDps, foeHp, foeDps)) {
             avoidFires += 1
-            val out = DarkTemplarRaid.escapeFrom(pixelOf(me), pixelOf(gun))
+            val out = DarkTemplarRaid.escapeFrom(pixelOf(me), pixelOf(gun), releaseTiles)
 
             return MoveTo(out.x.toDouble, out.y.toDouble)
           }
           avoiding = false
         }
         if (avoiding) {
-          val out = DarkTemplarRaid.escapeFrom(pixelOf(me), pixelOf(gun))
+          val out = DarkTemplarRaid.escapeFrom(pixelOf(me), pixelOf(gun), releaseTiles)
 
           return MoveTo(out.x.toDouble, out.y.toDouble)
         }

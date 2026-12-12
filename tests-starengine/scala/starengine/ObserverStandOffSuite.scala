@@ -28,18 +28,21 @@ class ObserverStandOffSuite extends AnyFunSuite with StarEngineSuite {
         case None => Hold
         case Some(f) =>
           val distTiles = me.dist(f) / 32.0
+          // Sight-relative keep-off, mirroring the shipped standoff: the
+          // eye yields inside the detector's sight plus the margin and
+          // holds past both margins - never a fixed ring.
+          val sightTiles = f.kind.sightPixels.toDouble / 32.0
+          val keepOffTiles = sightTiles + DetectorSpread.detectorSightMarginTiles
           val yieldNow =
-            if (latched) DetectorSpread.standOffLatched(id, distTiles)
-            else DetectorSpread.shouldYieldToDetector(distTiles)
+            if (latched) DetectorSpread.standOffLatched(id, distTiles, sightTiles)
+            else DetectorSpread.shouldYieldToDetector(distTiles, sightTiles)
           yielded += yieldNow
           if (yieldNow) {
-            val dx = me.x - f.x
-            val dy = me.y - f.y
-            val dist = Math.sqrt(dx * dx + dy * dy)
-            if (dist > 0) {
-              val stand = DetectorSpread.enemyKeepOffTiles * 32.0
-              MoveTo(f.x + dx / dist * stand, f.y + dy / dist * stand)
-            } else Hold
+            val stand = DetectorSpread.standOff(
+              Mathematics.Points.Pixel(me.x.toInt, me.y.toInt),
+              Mathematics.Points.Pixel(f.x.toInt, f.y.toInt),
+              keepOffTiles)
+            MoveTo(stand.x, stand.y)
           } else {
             MoveTo(400.0, anchorY(world.frame))
           }
@@ -54,8 +57,15 @@ class ObserverStandOffSuite extends AnyFunSuite with StarEngineSuite {
 
   private def runEye(latched: Boolean): Outcome = {
     if (latched) DetectorSpread.reset()
-    val eye = new Body(Protoss.Observer, 400.0, 300.0 + 7.0 * 32.0, Protoss.Observer.maxTotalHealth)
+    // Start outside the release ring: the sight-relative band holds far
+    // wider than the old fixed ring, so a seven-tile start would count
+    // the whole walk-out as inside instead of the breathing dips the
+    // suite pins. Sixteen tiles starts released; the escort anchor drags
+    // the eye back in every breath from there.
+    val eye = new Body(Protoss.Observer, 400.0, 300.0 + 16.0 * 32.0, Protoss.Observer.maxTotalHealth)
     val over = new Body(Zerg.Overlord, 400.0, 300.0, Zerg.Overlord.maxTotalHealth)
+    val sightTiles = over.kind.sightPixels.toDouble / 32.0
+    val keepOffTiles = sightTiles + DetectorSpread.detectorSightMarginTiles
     val pilot = new EyePilot(1, latched)
     val pilots: Map[Body, Pilot] = Map(eye -> pilot, over -> new Pilots.Hold)
     val world = new World(Seq(eye), Seq(over), pilots, Seq.empty)
@@ -63,7 +73,7 @@ class ObserverStandOffSuite extends AnyFunSuite with StarEngineSuite {
     var inside = 0
     while (world.frame < 1500 && eye.alive) {
       world.step()
-      if (eye.dist(over) / 32.0 < DetectorSpread.enemyKeepOffTiles) inside += 1
+      if (eye.dist(over) / 32.0 < keepOffTiles) inside += 1
     }
     val flips = pilot.yielded.sliding(2).count(w => w(0) != w(1))
     Outcome(flips, inside)

@@ -94,10 +94,16 @@ class DarkTemplarStaticStandoffScenarioSuite extends AnyFunSuite with StarEngine
         val approaching = dist < lastDist
         lastDist = dist
         val gun = guns.minBy(me.dist)
+        // Gun-relative band, mirroring the shipped standoff: the gun's
+        // current reach plus the wound-scaled band, never a fixed radius.
+        val gunRangeTiles = gun.rangeAgainst(me) / 32.0
+        val woundBonusTiles = (1.0 - me.hp / me.kind.maxTotalHealth) * 7.0
+        val approachTiles = DarkTemplarStaticStandoff.approachTiles(gunRangeTiles, woundBonusTiles)
+        val releaseTiles = DarkTemplarStaticStandoff.releaseTiles(gunRangeTiles, woundBonusTiles)
         if (useStandoff && DarkTemplarStaticStandoff.standoffLatched(
-          id, dist / 32.0, approaching, showingBack = false)) {
+          id, dist / 32.0, approaching, showingBack = false, approachTiles, releaseTiles)) {
           standoffFires += 1
-          if (DarkTemplarStaticStandoff.shouldStop(dist / 32.0, approaching, showingBack = false)) {
+          if (DarkTemplarStaticStandoff.shouldStop(dist / 32.0, approaching, showingBack = false, approachTiles)) {
             stopFires += 1
             val open = world.foes.filter(f =>
               f.alive && me.dist(f) <= dtSight && DarkTemplarTargets.isPrey(f.kind) && me.dist(f) <= me.rangeAgainst(f))
@@ -163,12 +169,12 @@ class DarkTemplarStaticStandoffScenarioSuite extends AnyFunSuite with StarEngine
     }
   }
 
-  private def runRaid(useStandoff: Boolean, usePush: Boolean, dtStart: (Double, Double), frames: Int, liveGun: Boolean = true, guards: Boolean = true): (Body, RaidPilot, Double) = {
+  private def runRaid(useStandoff: Boolean, usePush: Boolean, dtStart: (Double, Double), frames: Int, liveGun: Boolean = true, guards: Boolean = true, woundedHp: Double = Protoss.DarkTemplar.maxTotalHealth): (Body, RaidPilot, Double) = {
     val cannon = new Body(Protoss.PhotonCannon, 0.0, 0.0, Protoss.PhotonCannon.maxTotalHealth)
     val goons = if (guards) Seq(
       new Body(Protoss.Dragoon, -100.0, 120.0, Protoss.Dragoon.maxTotalHealth),
       new Body(Protoss.Dragoon, 100.0, 120.0, Protoss.Dragoon.maxTotalHealth)) else Seq.empty
-    val dt = new Body(Protoss.DarkTemplar, dtStart._1, dtStart._2, Protoss.DarkTemplar.maxTotalHealth)
+    val dt = new Body(Protoss.DarkTemplar, dtStart._1, dtStart._2, woundedHp)
     dt.cloaked = true
     // Stale memory: the remembered gun has no live body in the world,
     // so the tile never burns and the push walks the pixel down.
@@ -204,16 +210,25 @@ class DarkTemplarStaticStandoffScenarioSuite extends AnyFunSuite with StarEngine
   }
 
   test("a Templar caught inside the band stops, then strides the full two tiles out") {
+    // Band geometry follows the shipped gun-relative math: a fresh hull
+    // holds at the gun's own reach, so a full-health start just outside
+    // reach never trips the stop - the wound-scaled band is what holds a
+    // holed hull further out. Start wounded inside the widened band but
+    // outside reach: the stop owns the frame, the stride walks it out,
+    // and the guns never touch it.
     val cannonRange = Protoss.PhotonCannon.pixelRangeMax.toDouble
     DarkTemplarEvade.reset()
     DarkTemplarStaticStandoff.reset()
-    val (dt, pilot, minGun) = runRaid(useStandoff = true, usePush = true, dtStart = (0.0, -230.0), frames = 800)
+    val woundHp = Protoss.DarkTemplar.maxTotalHealth - 40.0
+    val woundTiles = (1.0 - woundHp / Protoss.DarkTemplar.maxTotalHealth) * 7.0
+    val releasePx = (cannonRange / 32.0 + woundTiles + 0.1) * 32.0
+    val (dt, pilot, minGun) = runRaid(useStandoff = true, usePush = true, dtStart = (0.0, -290.0), frames = 800, woundedHp = woundHp)
     println(s"DIAG inside alive=${dt.alive} hp=${dt.hp.toInt} stops=${pilot.stopFires} standoff=${pilot.standoffFires} minGun=${minGun.toInt}px")
     assert(pilot.stopFires > 0, "the stop never owned the closing frame inside the band")
     assert(minGun > cannonRange, "the Templar entered gun reach it must never touch")
-    assert(minGun < 7.35 * 32.0, "the Templar never pressed into the band it must own")
+    assert(minGun < releasePx, "the Templar never pressed into the band it must own")
     assert(dt.alive, "the Templar died inside the band")
-    assert(dt.hp == Protoss.DarkTemplar.maxTotalHealth, "the Templar took fire it should never have met")
+    assert(dt.hp == woundHp, "the Templar took fire it should never have met")
   }
 
   test("an unseen Templar walks straight at the gun and swipes the masonry") {
