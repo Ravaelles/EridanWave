@@ -135,7 +135,6 @@ object StaticStandoffBehavior extends Micro.Actions.BehaviorContract {
       siegedTanks = With.units.enemy.exists(e => e.alive && Terran.SiegeTankSieged(e)),
       vsProtoss   = With.enemies.exists(_.isProtoss))
     if (unit.matchups.targetsInRange.nonEmpty) {
-      unit.agent.act("StaticStandoff")
       // Tiered volleys with a local edge (owner order): hittable units
       // always answer, but guns trade only ahead - inside seven and a
       // half tiles the line needs the clear edge, further out the
