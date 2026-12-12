@@ -197,13 +197,17 @@ object CommanderEngage extends BehaviorContract {
     lazy val moving           = unit.moving
     lazy val alreadyInRange   = unit.inRangeToAttack(target)
     lazy val overdueToAttack  = unit.cooldownLeft == 0 && With.framesSince(unit.lastFrameStartingAttack) > 2.0 * unit.cooldownMaxAirGround
-    // AB-no-watchdog-no-reissue (temporary): stuck trigger disabled for
-    // the Sunkens3 A/B, reverted or kept by its verdict.
-    // (stuckAttacking removed here; see git history for the original.)
+    // Stuck trigger (owner order): a hull ordered at a hittable victim
+    // that starts no attack for three full periods is wedged, not
+    // patient - cooldowns always expire on their own, so a gun still
+    // hot past three windows never got its volley out. Re-issue instead
+    // of sleeping forever on a stale order; normal duels fire inside a
+    // period and never trip it.
+    lazy val stuckAttacking = unit.cooldownLeft > 0 && With.framesSince(unit.lastFrameStartingAttack) > 3 * unit.cooldownMaxAirGround
     lazy val thisIsANewTarget = ! unit.orderTarget.contains(target)
     val shouldOrder = (
       thisIsANewTarget
-        || (overdueToAttack && (moving || alreadyInRange))
+        || ((overdueToAttack || stuckAttacking) && (moving || alreadyInRange))
         || (target.isFriendly && Protoss.Carrier(unit))) // Carrier warmup; spam attack to avoid actually doing damage
     if (shouldOrder) {
       // Drill order commitment (owner order): same twin-swap guard as the
