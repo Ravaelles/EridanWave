@@ -50,9 +50,7 @@ object Attack extends Action {
   val aloneSlotTiles: Double = 3.0
   val aloneMateTiles: Double = 1.0
   def holdsAloneFarFromPack(hasSquad: Boolean, distCentroidTiles: Double, distSlotTiles: Double, mateTiles: Double): Boolean =
-    // AB-old-10-tiles (temporary): old blanket ban for the ZealDrag A/B,
-    // reverted or kept by its verdict.
-    hasSquad && distCentroidTiles > 10.0
+    hasSquad && distCentroidTiles > alonePackTiles && distSlotTiles > aloneSlotTiles && mateTiles > aloneMateTiles
   /**
    * No-consensus hold (pure flags for the suite, owner order): a squad
    * that voted not to fight rallies instead of dueling - a straggler
