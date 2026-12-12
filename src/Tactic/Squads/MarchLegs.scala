@@ -93,10 +93,14 @@ object MarchLegs extends BehaviorContract {
     // no rallying home, no advance-gate dance around a won fight.
     // Casters keep their escort, retreats and suicides keep theirs.
     val overwhelm = ! suicide && ! verdictRetreat && templarPixel.isEmpty && MarchOrders.overwhelmingAttack(unit)
-    // AB-no-pack-attack-2 (temporary): pack-attack coherence disabled
-    // for the 16v16 A/B re-run, reverted or kept by its verdict.
-    // (packAttacking kernel call removed here; see git history.)
-    val attacking = false
+    // Pack attack (owner order): consensus plus a live hittable duel in
+    // the pack means the line joins the bite - rally-home and hot
+    // posing stand down so half the pack never mills while the other
+    // half duels. Without consensus the line forms; without contact
+    // there is nothing to join.
+    val attacking = SquadRally.packAttacking(
+      squad.fightConsensus,
+      squad.units.exists(u => u.alive && u.unitClass.isWarrior && u.matchups.targetsInRange.nonEmpty))
     val (finalMarch, rallying) = rallyLeg(squad, unit, finalTravel, suicide, slotOpen, overwhelm, attacking)
     val overwhelmFoe = if ( ! overwhelm) None else Maff.minBy(
       With.units.enemy.view.filter(e => e.alive && e.visible && e.unitClass.isWarrior))(
