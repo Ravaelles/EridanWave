@@ -35,7 +35,9 @@ object MarchLegs extends BehaviorContract {
   // |--------------|-------------------------------------------------------------|----------------------------------------|
   // | rallyLeg     | warriors only && !suicide && slotOpen (volley      | !entry (pack rejoined / mate nearby)    |
   // |              | first) && far past 6 from centroid with <2 mates in   |                                        |
-  // |              | 2 tiles: RallyToPack instead of milling alone         |                                        |
+  // |              | 2 tiles: RallyToPack instead of milling alone; or     |                                        |
+  // |              | past 8 from centroid && past 4 from its station with  |                                        |
+  // |              | nothing hittable: RallyToPack instead of chasing      |                                        |
   // | templarLeg   | ladder only && HighTemplar && canMove && !suicide &&      | !entry (UMS / non-templar / suicide /  |
   // |              | (spellIntent spot || shouldPush spearhead || centroid    | immobile; cast keeps its pixel)        |
   // |              | standoff anchor)                                          |                                        |
@@ -174,12 +176,18 @@ object MarchLegs extends BehaviorContract {
   // while the hull walks home. Volley always wins first (a loaded gun
   // spends instead of rejoining), and only warriors rally: eyes keep
   // their march, suicides keep their mission, the overwhelm keeps
-  // charging.
+  // charging. Far chasers rally mates or not (owner order): past eight
+  // tiles from the centroid and four from its own station the hull
+  // rallies instead of chasing - but never out of contact (hittable
+  // targets still duel) and never over a loaded gun (slotOpen).
   private def rallyLeg(squad: Squad, unit: FriendlyUnitInfo, finalTravel: Pixel, suicide: Boolean, slotOpen: Boolean, overwhelm: Boolean): (Pixel, Boolean) = {
     val pack     = ?(unit.flying, squad.centroidAir, squad.centroidGround)
     val matesNear = squad.units.count(o => o != unit && o.alive && o.unitClass.isWarrior && unit.tileDistanceCenter(o.pixel) < SquadRally.rallyPackMateTiles)
+    val distCentroidTiles = unit.pixelDistanceCenter(pack) * Maff.inv32
+    val distSlotTiles = unit.stationEngage.map(station => unit.pixelDistanceCenter(station) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     val rallying = ! overwhelm && ! suicide && unit.unitClass.isWarrior && slotOpen &&
-      SquadRally.shouldRallyPack(unit.pixelDistanceCenter(pack) * Maff.inv32, matesNear)
+      (SquadRally.shouldRallyPack(distCentroidTiles, matesNear) ||
+        (unit.matchups.targetsInRange.isEmpty && SquadRally.shouldRallyFar(distCentroidTiles, distSlotTiles)))
     (?(rallying, pack, finalTravel), rallying)
   }
 

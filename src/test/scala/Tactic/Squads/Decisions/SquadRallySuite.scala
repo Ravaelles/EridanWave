@@ -23,6 +23,22 @@ class SquadRallySuite extends AnyFunSuite {
     assert( ! SquadRally.shouldRallyPack(distTiles = 0.0, matesNear = 0))
   }
 
+  test("far off-slot chasers rally the pack, company or not") {
+    // Owner order: past eight tiles from the centroid and four from
+    // its station the hull rallies instead of chasing - a group chase
+    // never rallies on company alone. Contact still duels and firing
+    // guns still spend: the caller keeps those frames, this kernel
+    // only reads distances.
+    assert(SquadRally.rallyFarTiles == 8.0)
+    assert(SquadRally.rallySlotTiles == 4.0)
+    assert(SquadRally.shouldRallyFar(distCentroidTiles = 8.01, distSlotTiles = 4.01))
+    assert(SquadRally.shouldRallyFar(distCentroidTiles = 20.0, distSlotTiles = 20.0))
+    assert( ! SquadRally.shouldRallyFar(distCentroidTiles = 8.0, distSlotTiles = 4.01))
+    assert( ! SquadRally.shouldRallyFar(distCentroidTiles = 8.01, distSlotTiles = 4.0))
+    assert( ! SquadRally.shouldRallyFar(distCentroidTiles = 0.0, distSlotTiles = 20.0))
+    assert( ! SquadRally.shouldRallyFar(distCentroidTiles = 20.0, distSlotTiles = 0.0))
+  }
+
   test("stragglers never rally home anymore, they walk their terminus") {
     // Owner order 2026-12-10: Rally into Pack is disabled - a lagging
     // hull walks its slot or goal instead of rejoining the centroid.
