@@ -237,8 +237,12 @@ object Target extends BehaviorContract {
     // contact never outranks a live one (releaseStaleTarget drops the
     // memory the moment anything hittable shows, and every live stratum
     // above already spoke), and past the horizon the march owns movement,
-    // never the duel.
-    output = bestInStratum(attacker, matchups, allFilters, rankByScore = true, requireCombatPriority = false, requireInRange = false, requireAcceleratesDemise = false)
+    // never the duel. Fogged non-buildings older than the memory
+    // horizon never pick here either, or the release above drops a
+    // ghost the ladder re-picks the same frame.
+    val matchupsFresh = matchups.view.filter(t =>
+      memoryFresh(t.unitClass.isBuilding, With.framesSince(t.lastSeen)))
+    output = bestInStratum(attacker, matchupsFresh, allFilters, rankByScore = true, requireCombatPriority = false, requireInRange = false, requireAcceleratesDemise = false)
     if (output.isDefined) { mark("ladder-remembered"); return output }
 
     val tail = bestInStratum(attacker, rememberedNear(attacker), allFilters, rankByScore = true, requireCombatPriority = false, requireInRange = false, requireAcceleratesDemise = false)
@@ -251,6 +255,8 @@ object Target extends BehaviorContract {
    * Tracked enemies the live sources miss, inside the recall horizon:
    * alive, non-chaff, believed-present, hittable, close. Same registry
    * BeMutalisk hunts off, minus the horizon the duel must not cross.
+   * Fogged non-buildings older than the memory horizon never recall:
+   * a ghost past it belongs to the release above, never to a walk.
    */
   private def rememberedNear(attacker: FriendlyUnitInfo): Seq[UnitInfo] =
     With.units.enemy.view.filter(e =>
@@ -259,7 +265,8 @@ object Target extends BehaviorContract {
       && e.likelyStillThere
       && attacker.canAttack(e)
       && Target.visibleHpLegal(Protoss.DarkTemplar(e), e.visible)
-      && TargetRecall.shouldRecall(attacker.tileDistanceEdge(e))).toSeq
+      && TargetRecall.shouldRecall(attacker.tileDistanceEdge(e))
+      && memoryFresh(e.unitClass.isBuilding, With.framesSince(e.lastSeen))).toSeq
 
   // Assigned-before-matchups sweep for one predicate: the ladder's atom.
   // Every doctrine above walks the same two sources in the same order;
@@ -438,6 +445,25 @@ object Target extends BehaviorContract {
    */
   def shouldDropMemory(targetVisible: Boolean, otherHittableInRange: Boolean): Boolean =
     ! targetVisible && otherHittableInRange
+
+  /** Fogged-memory horizon, in frames (owner order): a non-building
+    * recollection never re-verified past this drops even with nothing
+    * else hittable - parking on a ghost until timeout donates the game.
+    * Masonry never expires: buildings do not move, so a remembered gun
+    * is still a gun. Re-verification (a fresh sighting) restarts the
+    * clock through lastSeen. */
+  val memoryHorizonFrames: Int = 360
+
+  /** Too old to duel (pure frames for the suite): past the horizon a
+    * fogged non-building memory is a ghost, not a contact. */
+  def memoryExpired(isBuilding: Boolean, framesSinceSeen: Int): Boolean =
+    ! memoryFresh(isBuilding, framesSinceSeen)
+
+  /** Fresh enough to duel or recall (pure frames for the suite): masonry
+    * never expires, live sightings are always fresh - only fogged
+    * non-buildings age out past the horizon. */
+  def memoryFresh(isBuilding: Boolean, framesSinceSeen: Int): Boolean =
+    isBuilding || framesSinceSeen <= memoryHorizonFrames
 
   /**
    * Duel-worthy target (pure booleans for the suite): a warrior holds

@@ -75,6 +75,9 @@ object TargetAcquisition extends BehaviorContract {
   // memory is not a contact either: with another hittable target in
   // range the fogged recollection drops and the ladder re-picks, so a
   // zealot posed at a far memory shoots the base a tile away instead.
+  // Past the memory horizon it drops too, re-verified or not: parking
+  // on a ghost until timeout donates the game where a walk would have
+  // re-checked it. Buildings never expire: masonry does not move.
   // The pack's committed head is exempt: the pack chose that victim
   // deliberately through the shared queue, so dropping it here just
   // re-picks the same head next frame - or worse, flaps to a solo duel
@@ -84,10 +87,11 @@ object TargetAcquisition extends BehaviorContract {
       ! t.alive
       || TargetChaff.isChaff(t.unitClass)
       || Target.shouldDropLifted(t.unitClass.isFlyingBuilding, unit.canAttackAir)
-      || (Target.shouldDropMemory(
-        targetVisible = t.visible,
-        otherHittableInRange = unit.matchups.targetsInRange.exists(o =>
-          o.visible && o.id != t.id && unit.canAttack(o))) &&
+      || ((Target.memoryExpired(isBuilding = t.unitClass.isBuilding, framesSinceSeen = Lifecycle.With.framesSince(t.lastSeen))
+        || Target.shouldDropMemory(
+          targetVisible = t.visible,
+          otherHittableInRange = unit.matchups.targetsInRange.exists(o =>
+            o.visible && o.id != t.id && unit.canAttack(o)))) &&
         ! unit.squad.exists(s => FocusMemory.read(s).headOption.contains(t.id))))) unit.agent.toAttack = None
 
   /**

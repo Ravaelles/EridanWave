@@ -17,6 +17,20 @@ class TargetMemorySuite extends AnyFunSuite {
     assert(Target.shouldDropMemory(targetVisible = false, otherHittableInRange = true))
   }
 
+  test("a fogged unit older than the horizon drops even with nothing else hittable") {
+    // Owner order: parking on a ghost until timeout donates the game -
+    // re-verification by approach owns those frames instead. Masonry
+    // never expires: buildings do not move.
+    assert(Target.memoryHorizonFrames == 360)
+    assert(Target.memoryFresh(isBuilding = false, framesSinceSeen = 0))
+    assert(Target.memoryFresh(isBuilding = false, framesSinceSeen = 360))
+    assert( ! Target.memoryFresh(isBuilding = false, framesSinceSeen = 361))
+    assert(Target.memoryFresh(isBuilding = true, framesSinceSeen = 100000))
+    assert( ! Target.memoryExpired(isBuilding = false, framesSinceSeen = 360))
+    assert(Target.memoryExpired(isBuilding = false, framesSinceSeen = 361))
+    assert( ! Target.memoryExpired(isBuilding = true, framesSinceSeen = 100000))
+  }
+
   test("a warrior holds only what it could hit, casters keep aiming") {
     assert(Target.holdsDuelTarget(isWarrior = true, canHitEvenDetected = true))
     assert( ! Target.holdsDuelTarget(isWarrior = true, canHitEvenDetected = false))
