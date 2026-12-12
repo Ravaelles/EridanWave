@@ -38,7 +38,8 @@ object BeReaver extends Action {
         unload(unit)
         loadedStillSince.remove(unit.id)
       } else {
-        watchStalledUnload(unit)
+        // AB-no-watchdog-no-reissue (temporary): disabled for the
+        // Sunkens3 A/B, reverted or kept by its verdict.
       }
 
       return UnitControl.claimedIf(! unit.ready)
