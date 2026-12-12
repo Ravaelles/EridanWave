@@ -448,12 +448,22 @@ object BeShuttle extends Action {
             _.pixelDistanceCenter(px))
             .map(_.pixelDistanceCenter(px) * Maff.inv32)
             .getOrElse(Double.PositiveInfinity)
+          // Nearest static of any kind (owner order): the unload veto
+          // reads every gun, so the berth is measured against all of
+          // them - an anchor-only ring parks inside a second gun's
+          // berth and the pair never unloads.
+          val nearestTiles = Maff.minBy(With.units.enemy.view.filter(e =>
+            e.alive && e.likelyStillThere && e.unitClass.isStaticDefense && e.canAttackGround))(
+            _.pixelDistanceCenter(px))
+            .map(_.tileDistanceEdge(px))
+            .getOrElse(Double.PositiveInfinity)
           Some(ReaverDropSpot.Candidate(
             x,
             y,
             px.pixelDistance(s.pixel) * Maff.inv32,
             mobileTiles,
-            px.pixelDistance(home) * Maff.inv32))
+            px.pixelDistance(home) * Maff.inv32,
+            nearestTiles))
         }
       }
       ReaverDropSpot.pick(candidates).map(c =>

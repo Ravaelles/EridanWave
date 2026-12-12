@@ -6,10 +6,13 @@ package Micro.Actions.Protoss.ReaverShuttle
  * pixel, parked over the Sunken and circled until something died. The
  * ring below designates the landing instead: eight tiles around the
  * nearest static, never closer than the floor, clear of mobile guns,
- * nearest our side of the map. The ring sits past the DropSafety berth
- * so the unload order fires on arrival, and inside the engage band so
- * the hull walks the last tiles instead of reboarding. The caller feeds
- * distances; this only generates the ring and picks the spot.
+ * nearest our side of the map. Every ring point also clears the
+ * DropSafety berth against every static (not just the anchor) - the
+ * veto that blocks the unload reads all guns, so a spot eight and a
+ * half past one gun but inside another's berth strands the pair
+ * forever. Inside the engage band so the hull walks the last tiles
+ * instead of reboarding. The caller feeds distances; this only
+ * generates the ring and picks the spot.
  */
 object ReaverDropSpot {
 
@@ -34,7 +37,8 @@ object ReaverDropSpot {
     yTiles: Double,
     distStaticTiles: Double,
     distMobileTiles: Double,
-    distHomeTiles: Double)
+    distHomeTiles: Double,
+    distNearestTiles: Double)
 
   /** Ring points around the static, in tiles. */
   def ring(staticTile: (Double, Double)): Seq[(Double, Double)] =
@@ -44,12 +48,14 @@ object ReaverDropSpot {
         staticTile._2 + ringTiles * Math.sin(angle))
     })
 
-  def isValid(distStaticTiles: Double, distMobileTiles: Double): Boolean =
-    distStaticTiles >= staticFloorTiles && distMobileTiles >= mobileMarginTiles
+  def isValid(distStaticTiles: Double, distMobileTiles: Double, distNearestTiles: Double): Boolean =
+    distStaticTiles >= staticFloorTiles &&
+      distMobileTiles >= mobileMarginTiles &&
+      ! Micro.Actions.Transportation.DropSafety.vetoLanding(Some(distNearestTiles))
 
   /** Nearest-home valid spot; nothing when every point breaks a margin. */
   def pick(candidates: Seq[Candidate]): Option[Candidate] = {
-    val valid = candidates.filter(c => isValid(c.distStaticTiles, c.distMobileTiles))
+    val valid = candidates.filter(c => isValid(c.distStaticTiles, c.distMobileTiles, c.distNearestTiles))
     if (valid.isEmpty) None else Some(valid.minBy(_.distHomeTiles))
   }
 }
