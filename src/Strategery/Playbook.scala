@@ -46,4 +46,11 @@ class TestingPlaybook extends NormalPlaybook {
   override def respectHistory: Boolean = false
 }
 
-object DefaultPlaybook extends NormalPlaybook {}
+object DefaultPlaybook extends NormalPlaybook {
+  // Merit-weighted randomization (owner order): Greedy exploited the
+  // point estimate with no exploration bonus, so with thin history the
+  // same opening won every noise tie-break forever - the sampler below
+  // explores in proportion to merit (near-ties vary, real gaps exploit),
+  // which is what randomization means on a ladder that must also win.
+  override def policy: StrategySelectionPolicy = StrategySelectionDynamic
+}
