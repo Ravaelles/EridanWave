@@ -195,9 +195,7 @@ object DressSnapshot {
    * foe there is no arc to dress on. Same vintage as the latch below.
    */
   def dressesDrillApproach(dressLatched: Boolean, drilling: Boolean, trackedFoe: Boolean): Boolean =
-    // AB-no-drill-approach (temporary): drill-approach disabled for the
-    // 4+3Zeal + 16v16 A/B, reverted or kept by its verdict.
-    dressLatched
+    dressLatched || (drilling && trackedFoe)
 
   /** Cooling formation bar, in cooldown frames (owner order,
     * 15Drag_v_16Drag): a ranged hull this cooling belongs in its slot,

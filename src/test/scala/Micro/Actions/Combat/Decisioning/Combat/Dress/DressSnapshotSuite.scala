@@ -9,9 +9,7 @@ class DressSnapshotSuite extends AnyFunSuite {
     // walk - the line arrives formed instead of as a terminus blob. Blind packs
     // keep the march: with no tracked foe there is no arc to dress on.
     assert(DressSnapshot.dressesDrillApproach(dressLatched = true, drilling = false, trackedFoe = false))
-    // AB-no-drill-approach (temporary): (false, true, true) must read
-    // false on the WITHOUT arm; the revert restores the true below.
-    assert( ! DressSnapshot.dressesDrillApproach(dressLatched = false, drilling = true, trackedFoe = true))
+    assert(DressSnapshot.dressesDrillApproach(dressLatched = false, drilling = true, trackedFoe = true))
     assert(DressSnapshot.dressesDrillApproach(dressLatched = true, drilling = true, trackedFoe = true))
     assert( ! DressSnapshot.dressesDrillApproach(dressLatched = false, drilling = false, trackedFoe = true))
     assert( ! DressSnapshot.dressesDrillApproach(dressLatched = false, drilling = true, trackedFoe = false))
