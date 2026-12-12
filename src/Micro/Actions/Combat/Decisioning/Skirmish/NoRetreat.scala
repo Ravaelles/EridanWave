@@ -62,21 +62,6 @@ object NoRetreat {
    * Dragoons only - a worker caught in the same contact keeps its own
    * verdict instead of standing into Marines.
    */
-  /**
-   * Zealot pack (owner order): in PvP dragoon duels the blades engage
-   * instead of walking home - while our dragoons trade with theirs the
-   * zealots press too, or the pack donates the grind fighting shorthanded
-   * while its blades mill. Scouts keep scouting; dragoons keep their own
-   * verdicts. Pure flags, the game reads beside dragoonPack.
-   */
-  def zealotsPressDragoons(
-    isZealot: Boolean,
-    vsProtoss: Boolean,
-    dragoonMateDueling: Boolean,
-    enemyDragoonsShown: Boolean,
-    isScout: Boolean): Boolean =
-    isZealot && vsProtoss && dragoonMateDueling && enemyDragoonsShown && ! isScout
-
   def dragoonPack(unit: FriendlyUnitInfo): Boolean =
     Protoss.Dragoon(unit) && DragoonPackStand.shouldStand(
       enemyIsTerran = Enemy.terran(),

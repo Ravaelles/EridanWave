@@ -25,7 +25,6 @@ class LeashDecisionSuite extends AnyFunSuite {
     structureFoe = None,
     screenFoe = None,
     avgDragoonGapTiles = 4.0,
-    pressDragoons = false,
     ownPixel = Pixel(0, 0))
 
   test("melee on the guns breaks the screen and gets walked down") {
@@ -63,17 +62,6 @@ class LeashDecisionSuite extends AnyFunSuite {
     assert(ZealotLeash.screenAnchorTiles == 1.5)
     assert(ZealotLeash.holdsScreenAnchor(1.5))
     assert( ! ZealotLeash.holdsScreenAnchor(1.6))
-  }
-
-  test("pressing blades join the dragoon duel instead of screening home") {
-    // Owner order: in a PvP dragoon duel the blades press with the
-    // guns instead of holding the screen - a screening blade donates
-    // the grind while the pack fights shorthanded. Walkdowns keep
-    // theirs; the screen and the latched walk home stand down.
-    val screen = base.copy(anchorTiles = 1.0, screenFoe = Some(Pixel(0, 200)), pressDragoons = true)
-    assert(LeashDecision.decide(screen, latched = false) == LeashStandDown)
-    assert(LeashDecision.decide(screen, latched = true) == LeashStandDown)
-    assert(LeashDecision.decide(base.copy(pressDragoons = true), latched = true) == LeashStandDown)
   }
 
   test("a latched hull walks home only with nothing to fight or screen") {

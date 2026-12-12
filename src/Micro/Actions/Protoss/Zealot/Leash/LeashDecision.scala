@@ -64,13 +64,6 @@ object LeashDecision {
     s.structureFoe.foreach(foe =>
       if (ZealotLeash.chasesStructure(s.structureToGunsTiles)) return LeashWalkdown(foe))
 
-    // Press (owner order): in a PvP dragoon duel the blades join the
-    // grind instead of screening behind the guns - while our dragoons
-    // trade with theirs the screen would hold the line out of the
-    // fight it came to join. Walkdowns above keep theirs; the screen
-    // and the walk home below stand down so Close owns the frame.
-    if (s.pressDragoons) return LeashStandDown
-
     // Screen: no melee on the guns - a blade glued to its Dragoon
     // holds a tile ahead of the dragoons' average gap, on our own ray,
     // so the line starts the duel together instead of parking behind
