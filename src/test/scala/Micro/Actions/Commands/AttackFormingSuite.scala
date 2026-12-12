@@ -16,17 +16,22 @@ class AttackFormingSuite extends AnyFunSuite {
     assert( ! Attack.holdsForForming(isForming = false, isLone = false, hasHittable = false))
   }
 
-  test("no Attack past ten tiles from the pack centroid") {
-    // Owner order: a hull further than ten tiles from its squad centroid
-    // never chases a designation out - it rallies home through the march
-    // instead, shooting only what is already in reach. Squadless hulls
-    // have no centroid to measure and keep today's duel, like lone hulls
-    // whose centroid is themselves.
-    assert(Attack.farPackTiles == 10.0)
-    assert(Attack.holdsFarFromPack(hasSquad = true, distTiles = 10.1))
-    assert( ! Attack.holdsFarFromPack(hasSquad = true, distTiles = 10.0))
-    assert( ! Attack.holdsFarFromPack(hasSquad = true, distTiles = 9.9))
-    assert( ! Attack.holdsFarFromPack(hasSquad = false, distTiles = 99.0))
+  test("no unsupported solo chase past eight from the pack") {
+    // Owner order: past eight tiles from the centroid AND past three
+    // from its own slot with no friendly warrior inside one tile, the
+    // hull never chases a designation out. Slotted hulls spend where
+    // they stand, hulls with company are not alone, squadless hulls
+    // keep today's duel.
+    assert(Attack.alonePackTiles == 8.0)
+    assert(Attack.aloneSlotTiles == 3.0)
+    assert(Attack.aloneMateTiles == 1.0)
+    assert(Attack.holdsAloneFarFromPack(hasSquad = true, distCentroidTiles = 8.01, distSlotTiles = 3.01, mateTiles = 1.01))
+    assert(Attack.holdsAloneFarFromPack(hasSquad = true, distCentroidTiles = 20.0, distSlotTiles = 20.0, mateTiles = 99.0))
+    assert( ! Attack.holdsAloneFarFromPack(hasSquad = true, distCentroidTiles = 8.0, distSlotTiles = 20.0, mateTiles = 99.0))
+    assert( ! Attack.holdsAloneFarFromPack(hasSquad = true, distCentroidTiles = 20.0, distSlotTiles = 3.0, mateTiles = 99.0))
+    assert( ! Attack.holdsAloneFarFromPack(hasSquad = true, distCentroidTiles = 20.0, distSlotTiles = 20.0, mateTiles = 1.0))
+    assert( ! Attack.holdsAloneFarFromPack(hasSquad = true, distCentroidTiles = 20.0, distSlotTiles = 20.0, mateTiles = 0.0))
+    assert( ! Attack.holdsAloneFarFromPack(hasSquad = false, distCentroidTiles = 99.0, distSlotTiles = 99.0, mateTiles = 99.0))
   }
 
   test("no Attack without the squad's engage consensus") {

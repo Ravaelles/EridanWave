@@ -38,15 +38,19 @@ object Attack extends Action {
   def holdsForForming(isForming: Boolean, isLone: Boolean, hasHittable: Boolean): Boolean =
     isForming && ! isLone && ! hasHittable
   /**
-   * Far-from-pack ceiling, in tiles (owner order): past ten tiles from
-   * the squad centroid a hull never chases a designation out - it
-   * rallies home through the march instead, shooting only what is
-   * already in reach (AlwaysAttack, volleys). Squadless hulls have no
-   * centroid to measure; a lone hull's centroid is itself.
+   * Unsupported solo chase (pure flags for the suite, owner order): past
+   * eight tiles from the squad centroid AND past three from its own slot
+   * with no friendly warrior inside one tile, the hull never chases a
+   * designation out - an unsupported solo duel donates the hull while
+   * the line fights elsewhere. Slotted hulls spend where they stand,
+   * hulls with company are not alone, squadless hulls keep today's
+   * duel (no pack to measure against).
    */
-  val farPackTiles: Double = 10.0
-  def holdsFarFromPack(hasSquad: Boolean, distTiles: Double): Boolean =
-    hasSquad && distTiles > farPackTiles
+  val alonePackTiles: Double = 8.0
+  val aloneSlotTiles: Double = 3.0
+  val aloneMateTiles: Double = 1.0
+  def holdsAloneFarFromPack(hasSquad: Boolean, distCentroidTiles: Double, distSlotTiles: Double, mateTiles: Double): Boolean =
+    hasSquad && distCentroidTiles > alonePackTiles && distSlotTiles > aloneSlotTiles && mateTiles > aloneMateTiles
   /**
    * No-consensus hold (pure flags for the suite, owner order): a squad
    * that voted not to fight rallies instead of dueling - a straggler
@@ -69,18 +73,22 @@ object Attack extends Action {
       isLone = DressSnapshot.isLone(unit),
       hasHittable = unit.matchups.targetsInRange.nonEmpty)
   /**
-   * Far-from-pack hold (thin game seam over the pure kernel): past ten
-   * tiles from the squad centroid the chase stands down whatever the
-   * duel says - the march owns far feet through the rally. Squadless
-   * hulls keep today's duel (no centroid to measure against).
+   * Unsupported-solo hold (thin game seam over the pure kernel): past
+   * eight tiles from the centroid and past three from its own slot with
+   * no friendly warrior inside one tile, the chase stands down whatever
+   * the duel says - the march owns lone feet through the rally, slotted
+   * feet through the dress. Squadless hulls keep today's duel.
    */
-  private def farFromPackHoldsAttack(unit: FriendlyUnitInfo): Boolean =
-    holdsFarFromPack(
+  private def farFromPackHoldsAttack(unit: FriendlyUnitInfo): Boolean = {
+    val home = unit.squad.map(squad => if (unit.flying) squad.centroidAir else squad.centroidGround)
+    holdsAloneFarFromPack(
       hasSquad = unit.squad.isDefined,
-      distTiles = unit.squad.map(squad => {
-        val home = if (unit.flying) squad.centroidAir else squad.centroidGround
-        unit.pixelDistanceCenter(home) * Maff.inv32
-      }).getOrElse(Double.PositiveInfinity))
+      distCentroidTiles = home.map(h => unit.pixelDistanceCenter(h) * Maff.inv32).getOrElse(Double.PositiveInfinity),
+      distSlotTiles = unit.stationEngage.map(station => unit.pixelDistanceCenter(station) * Maff.inv32).getOrElse(Double.PositiveInfinity),
+      mateTiles = unit.squad.flatMap(squad =>
+        Maff.minBy(squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior))(
+          o => unit.tileDistanceCenter(o.pixel)).map(mate => unit.tileDistanceCenter(mate.pixel))).getOrElse(Double.PositiveInfinity))
+  }
   /**
    * No-consensus hold (thin game seam over the pure kernel): the squad
    * voted not to fight, so no hull chases a designation out from it -
