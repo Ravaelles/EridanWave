@@ -18,4 +18,16 @@ class NoRetreatSuite extends AnyFunSuite {
     assert( ! NoRetreat.umsEndgame(umsMode = true, frame = 10000, hasTargetInRange = true))
     assert( ! NoRetreat.umsEndgame(umsMode = false, frame = 10000, hasTargetInRange = false))
   }
+
+  test("zealots press dragoon duels instead of walking home") {
+    // Owner order: in PvP dragoon duels the blades engage while our
+    // dragoons trade with theirs - a retreating blade donates the grind
+    // while the pack fights shorthanded. Scouts keep scouting.
+    assert(NoRetreat.zealotsPressDragoons(isZealot = true, vsProtoss = true, dragoonMateDueling = true, enemyDragoonsShown = true, isScout = false))
+    assert( ! NoRetreat.zealotsPressDragoons(isZealot = true, vsProtoss = true, dragoonMateDueling = true, enemyDragoonsShown = true, isScout = true))
+    assert( ! NoRetreat.zealotsPressDragoons(isZealot = false, vsProtoss = true, dragoonMateDueling = true, enemyDragoonsShown = true, isScout = false))
+    assert( ! NoRetreat.zealotsPressDragoons(isZealot = true, vsProtoss = false, dragoonMateDueling = true, enemyDragoonsShown = true, isScout = false))
+    assert( ! NoRetreat.zealotsPressDragoons(isZealot = true, vsProtoss = true, dragoonMateDueling = false, enemyDragoonsShown = true, isScout = false))
+    assert( ! NoRetreat.zealotsPressDragoons(isZealot = true, vsProtoss = true, dragoonMateDueling = true, enemyDragoonsShown = false, isScout = false))
+  }
 }
