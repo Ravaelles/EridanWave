@@ -63,8 +63,11 @@ object SquadState extends PerGame {
    */
   val SurvivalPack: Set[String] = Set(
     "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim")
+  // CooldownToSlot unlisted while disabled (owner order): no dispatched
+  // stage needs an allow-list entry, and the permission suite requires
+  // every allowed name to map to a real dispatched stage.
   val FormationPack: Set[String] = Set(
-    "Formation", "ForceAttack", "CooldownToSlot", "SlotReturn")
+    "Formation", "ForceAttack", "SlotReturn")
   val MarchPack: Set[String] = Set(
     "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide")
   val HuntPack: Set[String] = Set(
@@ -73,7 +76,7 @@ object SquadState extends PerGame {
     "ContainFire", "AlwaysAttack")
   val DuelPack: Set[String] = Set(
     "Volley", "Kite", "Close", "ZealotRetreat", "ForceAttack", "ContainFire", "AlwaysAttack", "Brawl", "Abuse",
-    "Scavenge", "Push", "CooldownToSlot", "CoolingSlide", "Potshot", "SlotReturn",
+    "Scavenge", "Push", "CoolingSlide", "Potshot", "SlotReturn",
     "DragoonStand", "DragoonCarrier", "DragoonMineDefuse")
   /** Wounded-duel kite (owner order, 1DragWounded): a hull below the
    * contact-survival floor kites even while its squad still drills -
