@@ -98,9 +98,10 @@ object MarchLegs extends BehaviorContract {
     // posing stand down so half the pack never mills while the other
     // half duels. Without consensus the line forms; without contact
     // there is nothing to join.
-    val attacking = SquadRally.packAttacking(
-      squad.fightConsensus,
-      squad.units.exists(u => u.alive && u.unitClass.isWarrior && u.matchups.targetsInRange.nonEmpty))
+    // AB-no-pack-attack (temporary): pack-attack coherence disabled for
+    // the 16v16 A/B, reverted or kept by its verdict.
+    // (packAttacking kernel call removed here; see git history.)
+    val attacking = false
     val (finalMarch, rallying) = rallyLeg(squad, unit, finalTravel, suicide, slotOpen, overwhelm, attacking)
     val overwhelmFoe = if ( ! overwhelm) None else Maff.minBy(
       With.units.enemy.view.filter(e => e.alive && e.visible && e.unitClass.isWarrior))(
