@@ -41,13 +41,15 @@ object CrescentLine {
     * so slots are always a direction, never a destination. */
   val closeMarginTiles: Double = 1.0
 
-  /** Rank floor for guns, in tiles (owner order, 15Drag_v_16Drag,
-    * standoff at ten): the arc never stands a firing line inside this
-    * of the anchor - a rank dressed under the enemy's reach donates
-    * the line instead of receiving the charge. Ten for Protoss guns:
-    * the line stands off and provokes instead of walking the last
-    * stretch in. Blades keep their own floor below. */
-  val rangedFloorTiles: Double = 10.0
+  /** Rank floor for guns, in tiles (owner order, 15Drag_v_16Drag):
+    * the arc never stands a firing line inside this of the anchor - a
+    * rank dressed under the enemy's reach donates the line instead of
+    * receiving the charge. Nine for Protoss guns: the line stands a
+    * full three past max range instead of trading at its edge. A/B
+    * verdict on ZealDrag (WITH 0-3 k11 vs WITHOUT 1-2 k20): the ten-tile
+    * standoff donated the race without buying anything, so the nine-tile
+    * floor stands. */
+  val rangedFloorTiles: Double = 9.0
 
   /** Rank floor for blades, in tiles (owner order, 15Drag_v_16Drag):
     * the arc never collapses its blades onto the anchor - a rank
