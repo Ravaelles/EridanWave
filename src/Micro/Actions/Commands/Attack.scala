@@ -47,11 +47,19 @@ object Attack extends Action {
   val farPackTiles: Double = 10.0
   def holdsFarFromPack(hasSquad: Boolean, distTiles: Double): Boolean =
     hasSquad && distTiles > farPackTiles
+  /**
+   * No-consensus hold (pure flags for the suite, owner order): a squad
+   * that voted not to fight rallies instead of dueling - a straggler
+   * chasing a designation out while the pack rallies home donates
+   * itself alone. Squadless hulls have no consensus to read.
+   */
+  def holdsWithoutConsensus(hasSquad: Boolean, consensus: Boolean): Boolean =
+    hasSquad && ! consensus
   def enterCondition(unit: FriendlyUnitInfo): Boolean =
-    unit.canAttack && unit.agent.toAttack.isDefined && survivesContact(unit) && ! KiteAwayBehavior.wantsKite(unit) && ! formingHoldsAttack(unit) && ! farFromPackHoldsAttack(unit)
+    unit.canAttack && unit.agent.toAttack.isDefined && survivesContact(unit) && ! KiteAwayBehavior.wantsKite(unit) && ! formingHoldsAttack(unit) && ! farFromPackHoldsAttack(unit) && ! consensusHoldsAttack(unit)
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def allowed(unit: FriendlyUnitInfo): Boolean =
-    unit.canAttack && unit.agent.toAttack.isDefined && survivesContact(unit) && ! KiteAwayBehavior.wantsKite(unit) && ! formingHoldsAttack(unit) && ! farFromPackHoldsAttack(unit)
+    unit.canAttack && unit.agent.toAttack.isDefined && survivesContact(unit) && ! KiteAwayBehavior.wantsKite(unit) && ! formingHoldsAttack(unit) && ! farFromPackHoldsAttack(unit) && ! consensusHoldsAttack(unit)
   private def formingHoldsAttack(unit: FriendlyUnitInfo): Boolean =
     holdsForForming(
       isForming = unit.squad.exists(squad => {
@@ -73,6 +81,16 @@ object Attack extends Action {
         val home = if (unit.flying) squad.centroidAir else squad.centroidGround
         unit.pixelDistanceCenter(home) * Maff.inv32
       }).getOrElse(Double.PositiveInfinity))
+  /**
+   * No-consensus hold (thin game seam over the pure kernel): the squad
+   * voted not to fight, so no hull chases a designation out from it -
+   * the rally owns every foot until consensus returns. Squadless hulls
+   * keep today's duel.
+   */
+  private def consensusHoldsAttack(unit: FriendlyUnitInfo): Boolean =
+    holdsWithoutConsensus(
+      hasSquad = unit.squad.isDefined,
+      consensus = unit.squad.forall(_.fightConsensus))
 
   override def perform(unit: FriendlyUnitInfo): UnitControl = {
     // A/B decided (16Drag_v_16Drag): holding a loaded gun past its duel

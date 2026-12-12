@@ -28,4 +28,14 @@ class AttackFormingSuite extends AnyFunSuite {
     assert( ! Attack.holdsFarFromPack(hasSquad = true, distTiles = 9.9))
     assert( ! Attack.holdsFarFromPack(hasSquad = false, distTiles = 99.0))
   }
+
+  test("no Attack without the squad's engage consensus") {
+    // Owner order: a squad that voted not to fight rallies instead of
+    // dueling - a straggler chasing a designation out while the pack
+    // rallies home donates itself alone (Steamhammer 1v10). Squadless
+    // hulls keep today's duel: no consensus to read.
+    assert(Attack.holdsWithoutConsensus(hasSquad = true, consensus = false))
+    assert( ! Attack.holdsWithoutConsensus(hasSquad = true, consensus = true))
+    assert( ! Attack.holdsWithoutConsensus(hasSquad = false, consensus = false))
+  }
 }
