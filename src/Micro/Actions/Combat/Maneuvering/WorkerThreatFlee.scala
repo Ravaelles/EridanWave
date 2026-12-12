@@ -42,6 +42,16 @@ object WorkerThreatFlee {
    * a seen fight owns the miner through the normal paths, not the hot line. */
   val visibleEnemyTiles: Double = 5.0
 
+  /**
+   * Line-wide visible cover (pure tiles for the suite, owner order):
+   * a visible foe near ANY miner of the line means the line sees its
+   * killer - the threat legs own those hulls, never the hot-line evac.
+   * Per-worker sight evacuates the far side of a ling raid while the
+   * near side bleeds, flapping the line between evacuate and potshot.
+   */
+  def lineSeesFoe(nearestFoeTiles: Double): Boolean =
+    nearestFoeTiles <= visibleEnemyTiles
+
   def fleeDarkTemplarStraight(distTiles: Double): Boolean =
     distTiles <= darkTemplarTiles
 

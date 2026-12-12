@@ -68,4 +68,15 @@ class WorkerThreatFleeSuite extends AnyFunSuite {
     assert( ! WorkerThreatFlee.freshTemplarMemory(WorkerThreatFlee.templarMemoryFrames + 1))
     assert(WorkerThreatFlee.visibleEnemyTiles == 5.0)
   }
+
+  test("a visible foe anywhere on the line spoils the evacuation") {
+    // Owner order (PvZ ling raid): per-worker sight evacuates the far
+    // side of the line while lings chew the near side - the line sees
+    // its killer as one, so any visible foe near any miner owns every
+    // hull through the threat legs instead of the hot line.
+    assert(WorkerThreatFlee.lineSeesFoe(nearestFoeTiles = 0.0))
+    assert(WorkerThreatFlee.lineSeesFoe(nearestFoeTiles = 5.0))
+    assert( ! WorkerThreatFlee.lineSeesFoe(nearestFoeTiles = 5.01))
+    assert( ! WorkerThreatFlee.lineSeesFoe(nearestFoeTiles = Double.PositiveInfinity))
+  }
 }

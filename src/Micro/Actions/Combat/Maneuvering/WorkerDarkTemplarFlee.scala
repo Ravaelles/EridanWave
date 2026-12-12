@@ -53,10 +53,15 @@ object WorkerDarkTemplarFlee extends BehaviorContract {
     if (miners.isEmpty) return false
 
     val framesSinceDamage = miners.view.map(m => With.framesSince(m.lastFrameTakingDamage)).foldLeft(Int.MaxValue)(_ min _)
+    // Line-wide cover (owner order): a visible foe near ANY miner means
+    // the line sees its killer - the per-worker read evacuates the far
+    // side of a ling raid while the near side bleeds. find short-circuits
+    // on the first foe inside the radius; the kernel owns the edge.
+    val foeNearLineTiles = miners.view.flatMap(m =>
+      m.matchups.threats.view.filter(_.visible).map(t => m.pixelDistanceEdge(t) * Maff.inv32)).find(_ <= WorkerThreatFlee.visibleEnemyTiles).getOrElse(Double.PositiveInfinity)
     MineralLineHeat.heating(
       minerDamagedRecently = framesSinceDamage <= MineralLineHeat.damageWindowFrames,
-      visibleEnemyNear     = unit.matchups.threats.exists(t =>
-        t.visible && t.pixelDistanceEdge(unit) < WorkerThreatFlee.visibleEnemyTiles * 32.0))
+      visibleEnemyNear     = WorkerThreatFlee.lineSeesFoe(foeNearLineTiles))
   }
 
   /** Escape stride straight away from the blade, in tiles: a stride,
@@ -124,10 +129,14 @@ object WorkerDarkTemplarFlee extends BehaviorContract {
     if (miners.isEmpty) return false
 
     val framesSinceDamage = miners.view.map(m => With.framesSince(m.lastFrameTakingDamage)).foldLeft(Int.MaxValue)(_ min _)
+    // Same line-wide cover as the enter gate above: a visible foe near
+    // any miner means the line sees its killer, so the hot line never
+    // owns a frame the threat legs already answer.
+    val foeNearLineTiles = miners.view.flatMap(m =>
+      m.matchups.threats.view.filter(_.visible).map(t => m.pixelDistanceEdge(t) * Maff.inv32)).find(_ <= WorkerThreatFlee.visibleEnemyTiles).getOrElse(Double.PositiveInfinity)
     val heating = MineralLineHeat.heating(
       minerDamagedRecently = framesSinceDamage <= MineralLineHeat.damageWindowFrames,
-      visibleEnemyNear     = unit.matchups.threats.exists(t =>
-        t.visible && t.pixelDistanceEdge(unit) < WorkerThreatFlee.visibleEnemyTiles * 32.0))
+      visibleEnemyNear     = WorkerThreatFlee.lineSeesFoe(foeNearLineTiles))
     if ( ! lineHot(
       hallId.get,
       heating = heating,
