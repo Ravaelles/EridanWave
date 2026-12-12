@@ -27,7 +27,7 @@ class FightRulesSuite extends AnyFunSuite {
       (off.copy(tankHunt = true),    (true,  "TankHunt")),
       (off.copy(carrierBrawl = true), (true,  "CarrierBrawl")),
       (off.copy(dragoonPack = true), (true,  "DragoonPack")),
-      // AB-no-zealot-press-temporary: row dropped with the branch.
+      (off.copy(zealotPack = true), (true,  "ZealotPack")),
       (off.copy(outmatchedGoon = true), (false, "OutmatchedGoon")),
       (off.copy(zealotOutnumbered = true), (false, "FallbackOutnumbered")),
       (off.copy(zealotDying = true), (false, "FallbackDying")),
@@ -57,7 +57,7 @@ class FightRulesSuite extends AnyFunSuite {
       (off.copy(miners = true),      (true,  "Miners")),
       (off.copy(reave = true),       (true,  "Reave")),
       (off.copy(energized = true),   (true,  "Energized")))
-    assert(cases.size == 40)
+    assert(cases.size == 41)
     cases.foreach { case (facts, expected) =>
       assert(FightRules.decide(facts).contains(expected), expected)
     }

@@ -128,7 +128,7 @@ object FightRules {
     // Overlaps dragoonBrave on all-Marine contact (both true); first wins,
     // same verdict either way - the pack rule only widens the conditions.
     else if (f.dragoonPack) Some((true,  "DragoonPack"))
-    // AB-no-zealot-press-temporary
+    else if (f.zealotPack) Some((true,  "ZealotPack"))
     else if (f.homeStand)   Some((true,  "HomeStand"))
     else if (f.tanksAtNatural) Some((true,  "TanksAtNatural"))
     else if (f.reaverBrave) Some((true,  "ReaverBrave"))
