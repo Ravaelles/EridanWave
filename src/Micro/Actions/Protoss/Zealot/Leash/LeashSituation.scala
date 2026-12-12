@@ -106,8 +106,12 @@ object LeashSituation {
           dragoons.map(o => f.pixelDistanceEdge(o) * Maff.inv32).sum / dragoons.size
         case _ => Double.PositiveInfinity
       },
-      // AB-no-zealot-leash-press-temporary: press disabled for the ZealDrag A/B.
-      pressDragoons = false,
+      pressDragoons = Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat.zealotsPressDragoons(
+        Protoss.Zealot(unit),
+        Lifecycle.Enemy.protoss(),
+        unit.matchups.allies.exists(a => a.alive && Protoss.Dragoon(a) && a.matchups.targetsInRange.nonEmpty),
+        Macro.Facts.MacroFacts.enemyHasShown(Protoss.Dragoon),
+        unit.agent.isScout),
       ownPixel = unit.pixel)
   }
 }
