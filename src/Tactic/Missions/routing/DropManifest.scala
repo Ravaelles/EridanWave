@@ -48,4 +48,15 @@ private[Missions] object DropManifest {
     }
     result.toMap
   }
+
+  /** Fetchable manifest (pure flags for the suite, owner order): a ride
+    * carrying a Reaver fetches only its own required manifest passenger -
+    * other units never divert the pair, but the missing mate still boards,
+    * or the evacuation waits forever for a hull it refuses to fetch while
+    * the hull waits for a boarding order that never comes. */
+  def fetchableManifest(
+    hasReaverAboard: Boolean,
+    required: Seq[FriendlyUnitInfo],
+    candidates: Seq[FriendlyUnitInfo]): Seq[FriendlyUnitInfo] =
+    if (hasReaverAboard) required else candidates
 }

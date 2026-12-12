@@ -100,19 +100,27 @@ trait DropManifestOps extends BehaviorContract {
 
   private[Missions] def pickupTarget(transport: FriendlyUnitInfo, assembling: Boolean): Option[FriendlyUnitInfo] = pickupTargets.synchronized {
     abandonUnsafePickups()
-    // A transport already carrying a Reaver belongs to the pair: never
-    // fetch other passengers for it (no travel/assemble for other units).
-    if (transport.loadedUnits.exists(Protoss.Reaver(_))) return None
 
     if (assembling && unassignedCargo(transport).nonEmpty) return None
 
     val unloaded = passengersFor(transport).filterNot(_.loaded)
       .filter(p => !assembling || readyForPickup(p))
-    val required = Maff.orElse(unloaded.filter(requiredPassenger), unloaded).toVector
+    val strictRequired = unloaded.filter(requiredPassenger)
+    val required = Maff.orElse(strictRequired, unloaded).toVector
     val candidates = if (assembling) required else
       Maff.orElse(required.filter(_.matchups.threatsInRange.nonEmpty), required).toVector
-    val selected = pickupTargets.get(transport).filter(candidates.contains)
-      .orElse(Maff.minBy(candidates)(_.pixelDistanceSquared(transport)))
+    // A transport already carrying a Reaver belongs to the pair: it never
+    // fetches other passengers for other units' sake - but its own required
+    // manifest passenger still boards. Without the mate an Evacuating ride
+    // with a loaded Reaver waits forever for a hull it refuses to fetch
+    // while the missing hull waits for a boarding order that never comes
+    // (1400-frame holds with the Reaver aboard, doing nothing).
+    val fetchable = DropManifest.fetchableManifest(
+      hasReaverAboard = transport.loadedUnits.exists(Protoss.Reaver(_)),
+      required = strictRequired,
+      candidates = candidates)
+    val selected = pickupTargets.get(transport).filter(fetchable.contains)
+      .orElse(Maff.minBy(fetchable)(_.pixelDistanceSquared(transport)))
     selected.foreach(pickupTargets(transport) = _)
     selected
   }
