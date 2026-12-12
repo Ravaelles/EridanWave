@@ -31,10 +31,6 @@ object BeReaver extends Action {
   override def allowed(unit: FriendlyUnitInfo): Boolean = Protoss.Reaver(unit)
 
   override protected def perform(unit: FriendlyUnitInfo): UnitControl = {
-    // TEMP diagnostic (revert after the read): scarab supply trajectory -
-    // same map builds 13 scarabs one game and 4 the next.
-    if (With.frame % 100 == 0)
-      Debugging.Probe.note("Order", unit.id, f"scarab ${unit.scarabs} min${With.self.minerals} cd${unit.cooldownLeft} loaded${unit.loaded}")
     if (unit.loaded) {
       // Landing is an order: the arbiter opens the attempt on the band
       // or the mission word, unload() refines it the way it always did.
