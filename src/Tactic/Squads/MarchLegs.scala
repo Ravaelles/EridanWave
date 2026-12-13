@@ -119,6 +119,13 @@ object MarchLegs extends BehaviorContract {
     val (outliering, outlierPixel) = outlierLeg(squad, unit, suicide, slotOpen, overwhelm)
     val joinPixel              = joinLeg(squad, unit, suicide, slotOpen)
     val mateFighting = matesFighting(squad, unit)
+    // No posing under static guns (owner order, Steamhammer): a Waiting
+    // for pack pose inside eight tiles of an enemy defensive building
+    // trades the line under guns that never move - the duel owns those
+    // feet instead (close or hold through its own gait). Same eight as
+    // the dress bar above, one rule for every Waiting leg.
+    val staticDefenseNear = unit.matchups.enemies.exists(e =>
+      e.alive && e.unitClass.isStaticDefense && MarchDress.staticNear(unit.tileDistanceEdge(e)))
     // Contact hold (owner order, Steamhammer grind): the duel owns
     // in-range feet - a hull with something hittable or shooting it
     // holds instead of walking a slot or the squad goal through the
@@ -133,7 +140,7 @@ object MarchLegs extends BehaviorContract {
     // One definition of drilling for march and technique alike (see
     // isDrilling): eyes and lone templars never drill.
     val drilling = MarchOrders.isDrilling(unit)
-    val drillHold = drilling && ! foeClose && ! assembling && ! outliering && ! rallying && ! homing && ! mateFighting
+    val drillHold = drilling && ! foeClose && ! assembling && ! outliering && ! rallying && ! homing && ! mateFighting && ! staticDefenseNear
     // Drill slot (owner order, 15Drag_v_16Drag): while the squad drills,
     // every warrior walks its own crescent slot instead of the leg
     // outputs above - one slot, one owner, no march/duel foot flap. The
@@ -149,7 +156,7 @@ object MarchLegs extends BehaviorContract {
     // No slots walked through contact (owner order, BetaStar grind):
     // a hull the enemy can already hit, or that can already hit back,
     // holds instead of walking its slot - the duel owns those feet.
-    val drillSlot = if ( ! suicide && ! verdictRetreat && templarPixel.isEmpty && ! overwhelm && ! mateFighting && ! outliering && ! contactHold && ! rallying && ! foeClose &&
+    val drillSlot = if ( ! suicide && ! verdictRetreat && templarPixel.isEmpty && ! overwhelm && ! mateFighting && ! outliering && ! contactHold && ! rallying && ! foeClose && ! staticDefenseNear &&
       unit.unitClass.isWarrior && unit.canMove && ! unit.agent.isScout && ! unit.flying && ! Protoss.DarkTemplar(unit) &&
       ! unit.formationEngage.exists(_.flanking) && drilling)
       ApproachEnemyFormation.crescentSlotFor(unit) else None
@@ -434,6 +441,14 @@ object MarchLegs extends BehaviorContract {
     // contact - the hull rallies, closes or marches instead. Same kernel
     // as the drill and dress legs above, one verdict for all poses.
     if (mateFighting) return (false, unit.pixel, false)
+
+    // No posing under static guns (owner order, Steamhammer): a rear-rank
+    // hold inside eight tiles of an enemy defensive building trades the
+    // line under guns that never move - the duel owns those feet instead.
+    // Same eight-tile bar the dress leg reads, one rule for every pose.
+    val staticGunNear = unit.matchups.enemies.exists(e =>
+      e.alive && e.unitClass.isStaticDefense && MarchDress.staticNear(unit.tileDistanceEdge(e)))
+    if (staticGunNear) return (false, unit.pixel, false)
 
     // Rally owns stragglers (owner order, walk-stop-walk flap): a hull
     // walking home never holds the forming line - the march owns one
