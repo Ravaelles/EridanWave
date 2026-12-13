@@ -2,7 +2,7 @@ package Micro.Actions.Combat.Decisioning.Combat.Technique
 
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Actions.Combat.Decisioning.Combat.{Combat}
-import Micro.Actions.Combat.Decisioning.Combat.Close.{DragoonCarrierBehavior}
+import Micro.Actions.Combat.Decisioning.Skirmish.{DragoonMineDefuseBehavior}
 import Micro.Actions.UnitControl
 import Micro.Agency.UnitIntentionReason
 import ProxyBwapi.Races.{Protoss}
@@ -11,11 +11,12 @@ import Utilities.DispatchBand
 import Utilities.?
 
 /**
- * A shielded Dragoon answers a Carrier in range and closes a pathed
- * one inside eleven tiles instead of retreating past the kill.
+ * A Dragoon that spots a detected Spider Mine inside ten tiles
+ * shoots it instead of walking into it - but only with no enemy
+ * that can answer inside twelve; under guns the duel owns the
+ * frame. Advancing only: a retreating hull keeps running.
  */
-@deprecated("Core-cut 2026-12-12: disabled, micro core is Retreat/Formation/Dress/Engage.", "EridanWave-core")
-private[Decisioning] object DragoonCarrierStage extends BehaviorStage("DragoonCarrier", DispatchBand.Medium, UnitIntentionReason.Duel) {
+private[Decisioning] object DragoonMineDefuseStage extends BehaviorStage("DragoonMineDefuse", DispatchBand.Medium, UnitIntentionReason.Dodge) {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean = Protoss.Dragoon(unit)
 
@@ -23,9 +24,6 @@ private[Decisioning] object DragoonCarrierStage extends BehaviorStage("DragoonCa
   def enterCondition(unit: FriendlyUnitInfo): Boolean = appliesToUnit(unit)
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
-  protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
-    // Core-cut 2026-12-12: disabled, micro core is Retreat/Formation/Dress/Engage.
-    if (true) return UnitControl.Declined
-    UnitControl.claimedIf(advance && DragoonCarrierBehavior.run(unit, combat))
-  }
+  protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl =
+    UnitControl.claimedIf(advance && DragoonMineDefuseBehavior.run(unit))
 }
