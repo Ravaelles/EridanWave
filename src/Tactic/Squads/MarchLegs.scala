@@ -112,6 +112,14 @@ object MarchLegs extends BehaviorContract {
     // dress holds, the duel owns the feet. Squadless hulls keep
     // today's legs (no pack means no mate to answer for).
     val mateFighting = squad.units.exists(o => o != unit && o.alive && o.unitClass.isWarrior && (o.matchups.engagedUpon || o.matchups.engagingOn))
+    // Contact hold (owner order, Steamhammer grind): the duel owns
+    // in-range feet - a hull with something hittable or shooting it
+    // holds instead of walking a slot or the squad goal through the
+    // contact. Far contact still forms; only this band holds.
+    // Computed here so drill slots and dress holds below both read it.
+    val contactHold = MarchDress.holdForContact(
+      unit.matchups.targetsInRange.nonEmpty,
+      unit.matchups.threatsInRange.exists(_.canAttack(unit)))
     val (holding, homing)      = dressLeg(squad, unit, meanDistToGoalTiles, suicide, dressOpen, overwhelm, attacking, mateFighting)
     val (umsHolding, umsPixel) = umsHoldLeg(squad, unit, facts)
     val (assembling, assemblePixel, assembleStepped) = assembleFor(squad, unit)
@@ -131,11 +139,10 @@ object MarchLegs extends BehaviorContract {
     // the drill slot the same way the drill hold already yields to it
     // below (drillHold checks ! outliering) - a vanguard in contact
     // walks home, never to its arc slot.
-    // Drill holds while the squad drills, but a firing outlier rejoins
-    // instead of dressing: the rejoin outranks the slot, the way drill
-    // hold already yields to it below - a vanguard in contact walks
-    // home, never to its arc slot.
-    val drillSlot = if ( ! suicide && ! verdictRetreat && templarPixel.isEmpty && ! overwhelm && ! mateFighting && ! outliering && ! outliering &&
+    // No slots walked through contact (owner order, BetaStar grind):
+    // a hull the enemy can already hit, or that can already hit back,
+    // holds instead of walking its slot - the duel owns those feet.
+    val drillSlot = if ( ! suicide && ! verdictRetreat && templarPixel.isEmpty && ! overwhelm && ! mateFighting && ! outliering && ! contactHold &&
       unit.unitClass.isWarrior && unit.canMove && ! unit.agent.isScout && ! unit.flying && ! Protoss.DarkTemplar(unit) &&
       ! unit.formationEngage.exists(_.flanking) && drilling)
       ApproachEnemyFormation.crescentSlotFor(unit) else None
@@ -162,13 +169,6 @@ object MarchLegs extends BehaviorContract {
     // and the enemy closes the distance. Fallbacks step back, stragglers
     // rally home, everyone else holds. Strides, creeps and marches wait
     // for a formed line. Warriors only: eyes keep their jobs.
-    // Contact hold (owner order, Steamhammer grind): the duel owns
-    // in-range feet - a hull with something hittable or shooting it
-    // holds instead of walking a slot or the squad goal through the
-    // contact. Far contact still forms; only this band holds.
-    val contactHold = MarchDress.holdForContact(
-      unit.matchups.targetsInRange.nonEmpty,
-      unit.matchups.threatsInRange.exists(_.canAttack(unit)))
     val terminus = overwhelmFoe.map(_.pixel).getOrElse(templarPixel.getOrElse(drillSlot.getOrElse(?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(umsHolding, umsPixel, ?(farWait, farCreep, ?(rallying, pack, ?(holding, unit.pixel, ?(contactHold, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch)))))))))))))
     val label    = overwhelmFoe.map(_ => MarchLabel.OverwhelmingAttack).getOrElse(if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(drillSlot.isDefined || assembling || drillHold, MarchLabel.WaitingForPack, ?(rallying, MarchLabel.RallyingToPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(homing, MarchLabel.RallyingToPack, ?(contactHold, MarchLabel.WaitingForPack, MarchLabel.MarchingToSlot))))))))
     (terminus, label)
