@@ -64,6 +64,36 @@ object AttackModeVote {
     * skim the line finishes the game instead of holding the middle. */
   val holdMidAdvantage: Double = 190.0
 
+  /** Weak-Zerg total bar: at or below this global score the push has
+    * no clear superiority over fortified Zerg. */
+  val weakZergTotal: Double = 160.0
+
+  /** Weak-Zerg mobile bar: at or below this mobile score the push has
+    * no clear superiority either - static turtles fake the total. */
+  val weakZergUnits: Double = 230.0
+
+  /** Weak-Zerg supply ceiling: maxed lines push through. */
+  val weakZergSupply: Int = 160
+
+  /**
+   * Weak-Zerg middle hold (owner order, PvZ): without clear superiority
+   * a push into fortified Zerg donates itself - total at most 160 or
+   * mobile at most 230 with supply at most 160 stages the middle choke
+   * instead of attacking. Either strength bar releases; maxed lines
+   * push. Ladder only: UMS hunts own their maps, and an unknown middle
+   * holds nothing.
+   */
+  def shouldHoldWeakZerg(
+    vsZerg: Boolean,
+    umsMode: Boolean,
+    middleChokeKnown: Boolean,
+    strengthTotal: Double,
+    strengthUnits: Double,
+    supplyUsed: Int): Boolean =
+    vsZerg && ! umsMode && middleChokeKnown &&
+      (strengthTotal <= weakZergTotal || strengthUnits <= weakZergUnits) &&
+      supplyUsed <= weakZergSupply
+
   /**
    * Intruder past the line (owner order, PvP staging): an enemy land
    * warrior this close to one of our bases, in ground pixels, has

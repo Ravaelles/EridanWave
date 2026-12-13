@@ -197,6 +197,23 @@ class SquadAttack extends Squad {
       warriors = ourWarriors.size,
       dragoons = ourWarriors.count(u => Protoss.Dragoon(u)))
 
+    // Weak-Zerg middle hold (owner order, PvZ): without clear superiority
+    // the pack stages the middle choke instead of donating into
+    // fortified Zerg - same HoldMid leaf as the staging vote above,
+    // wider bars below it. Total and mobile read the same vintages the
+    // boards show; maxed lines push through.
+    val weakZergHold = AttackModeVote.shouldHoldWeakZerg(
+      vsZerg = With.enemies.exists(_.isZerg),
+      umsMode = With.umsMode,
+      middleChokeKnown = Chokes.middleChoke.isDefined,
+      strengthTotal = ArmyStrength.score(
+        With.battles.globalAttack.us.skimStrengthTotal,
+        With.battles.globalAttack.enemy.skimStrengthTotal),
+      strengthUnits = ArmyStrength.score(
+        With.battles.globalAttack.us.skimStrengthUnits,
+        With.battles.globalAttack.enemy.skimStrengthUnits),
+      supplyUsed = With.self.supplyUsed200)
+
     // Endgame hunt (owner order, 2Drag_v_3Zeal): when every remaining
     // enemy is live and visible there is nothing to guess at - the
     // pack finishes what's on the board instead of marching at stale
@@ -213,7 +230,7 @@ class SquadAttack extends Squad {
       With.umsMode && huntDestination.isDefined,
       defendBase.isDefined || recallBase.isDefined,
       defendMain,
-      wouldStage && defendBase.isEmpty,
+      (wouldStage && defendBase.isEmpty) || weakZergHold,
       MacroFacts.killPotential,
       MacroFacts.safePushing,
       With.scouting.enemyProximity > 0.4,

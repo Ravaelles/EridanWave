@@ -192,4 +192,22 @@ class AttackModeVoteSuite extends AnyFunSuite {
     assert(AttackModeVote.decide(false, false, true, false, false, hunt, false, false, false, false, false, false, false, false, false, false) == AttackModeVote.Yolo)
     assert(reads == 0)
   }
+
+  test("a weak PvZ push holds the middle instead of donating into statics") {
+    // Owner order (Crona grind): without clear superiority a push into
+    // fortified Zerg donates itself - total at most 160 or mobile at
+    // most 230 with supply at most 160 stages the middle choke instead
+    // of attacking. Either strength bar releases; maxed lines push.
+    assert(AttackModeVote.weakZergTotal == 160.0)
+    assert(AttackModeVote.weakZergUnits == 230.0)
+    assert(AttackModeVote.weakZergSupply == 160)
+    assert(AttackModeVote.shouldHoldWeakZerg(vsZerg = true, umsMode = false, middleChokeKnown = true, strengthTotal = 110.0, strengthUnits = 208.0, supplyUsed = 150))
+    assert(AttackModeVote.shouldHoldWeakZerg(vsZerg = true, umsMode = false, middleChokeKnown = true, strengthTotal = 100.0, strengthUnits = 500.0, supplyUsed = 100))
+    assert(AttackModeVote.shouldHoldWeakZerg(vsZerg = true, umsMode = false, middleChokeKnown = true, strengthTotal = 500.0, strengthUnits = 100.0, supplyUsed = 100))
+    assert( ! AttackModeVote.shouldHoldWeakZerg(vsZerg = true, umsMode = false, middleChokeKnown = true, strengthTotal = 161.0, strengthUnits = 231.0, supplyUsed = 100))
+    assert( ! AttackModeVote.shouldHoldWeakZerg(vsZerg = true, umsMode = false, middleChokeKnown = true, strengthTotal = 110.0, strengthUnits = 208.0, supplyUsed = 161))
+    assert( ! AttackModeVote.shouldHoldWeakZerg(vsZerg = false, umsMode = false, middleChokeKnown = true, strengthTotal = 110.0, strengthUnits = 208.0, supplyUsed = 100))
+    assert( ! AttackModeVote.shouldHoldWeakZerg(vsZerg = true, umsMode = true, middleChokeKnown = true, strengthTotal = 110.0, strengthUnits = 208.0, supplyUsed = 100))
+    assert( ! AttackModeVote.shouldHoldWeakZerg(vsZerg = true, umsMode = false, middleChokeKnown = false, strengthTotal = 110.0, strengthUnits = 208.0, supplyUsed = 100))
+  }
 }
