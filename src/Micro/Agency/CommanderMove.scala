@@ -205,7 +205,21 @@ object CommanderMove extends BehaviorContract {
         e.alive && e.likelyStillThere && e.visible && e.unitClass.isWarrior))(
         unit.pixelDistanceEdge(_))
       foeNear.foreach(foe => {
-        if (unit.pixelDistanceEdge(foe) - to.pixelDistance(foe.pixel) > 32.0) {
+        // Rejoin exemption (owner order, 16Drag rear deadlock): a
+        // destination nearer to the own pack than the hull stands is a
+        // rejoin, not a charge - the freeze keeps drillers from walking
+        // out at the foe, never from walking home. Rear hulls crawled
+        // at 1.5px/f because every pack-bound Move closed on the foe
+        // past the pack and froze into Hold.
+        val closesOnFoe = unit.pixelDistanceEdge(foe) - to.pixelDistance(foe.pixel) > 32.0
+        val rejoining = unit.squad.exists(squad => {
+          val home = squad.centroidGround
+          ! OrderContinue.drillFreezeVetoes(
+            closesOnFoe,
+            to.pixelDistance(home) * Maff.inv32,
+            unit.pixelDistanceCenter(home) * Maff.inv32)
+        })
+        if (closesOnFoe && ! rejoining) {
           Commander.hold(unit)
 
           return

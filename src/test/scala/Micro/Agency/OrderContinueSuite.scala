@@ -86,4 +86,17 @@ class OrderContinueSuite extends AnyFunSuite {
     assert( ! OrderContinue.holdsFiringSolution(inRange = false, beyondTiles = 1.1, closingOnUs = true, framesToReady = 0, latencyFrames = 2, bandTiles = 1.0))
     assert( ! OrderContinue.holdsFiringSolution(inRange = true, beyondTiles = -1.0, closingOnUs = false, framesToReady = 30, latencyFrames = 2, bandTiles = 1.0))
   }
+
+  test("the drill freeze never vetoes a rejoin: a goal nearer the pack walks home") {
+    // Owner order (16Drag rear deadlock): while the squad drills, march
+    // goals closing on the foe stand down - but a goal nearer to the
+    // own pack than the hull stands is a rejoin, not a charge. Rear
+    // hulls (u37/u119 f0-91) crawled at 1.5px/f because every march
+    // Move closed on the foe past the pack and froze into Hold.
+    assert( ! OrderContinue.drillFreezeVetoes(closesOnFoe = true, toPackDistTiles = 2.0, unitPackDistTiles = 8.0))
+    assert(OrderContinue.drillFreezeVetoes(closesOnFoe = true, toPackDistTiles = 8.0, unitPackDistTiles = 2.0))
+    assert(OrderContinue.drillFreezeVetoes(closesOnFoe = true, toPackDistTiles = 5.0, unitPackDistTiles = 5.0))
+    assert( ! OrderContinue.drillFreezeVetoes(closesOnFoe = false, toPackDistTiles = 8.0, unitPackDistTiles = 2.0))
+    assert( ! OrderContinue.drillFreezeVetoes(closesOnFoe = false, toPackDistTiles = 2.0, unitPackDistTiles = 8.0))
+  }
 }

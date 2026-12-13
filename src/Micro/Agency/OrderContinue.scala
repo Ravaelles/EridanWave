@@ -95,6 +95,17 @@ object OrderContinue {
       order == Orders.AttackUnit || order == Orders.AttackTile
 
   /**
+   * Drill-freeze rejoin exemption (pure tiles for the suite, owner
+   * order, 16Drag rear deadlock): the freeze keeps drilling hulls from
+   * walking out at the foe, never from walking home - a destination
+   * nearer to the own pack than the hull stands is a rejoin, not a
+   * charge, so the freeze stands down for it. Lateral and outward
+   * goals keep today's veto; non-closing goals never veto either way.
+   */
+  def drillFreezeVetoes(closesOnFoe: Boolean, toPackDistTiles: Double, unitPackDistTiles: Double): Boolean =
+    closesOnFoe && toPackDistTiles >= unitPackDistTiles
+
+  /**
    * Firing-solution hold (pure numbers for the suite, owner order,
    * 1Drag_v_1Zeal): an ordered attack whose gun is imminent keeps its
    * solution instead of chasing micro-drifts - re-moving to re-aim
