@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning
 import bwapi.UnitType
 import org.scalatest.funsuite.AnyFunSuite
 import testkit.TestKit
-import Micro.Actions.Combat.Decisioning.Combat.Engage.{AdvanceGateStage, ClusterRejoinStage, ContainFireStage, CooldownToSlotDuelStage, HuntStage, ZealotLeashStage}
+import Micro.Actions.Combat.Decisioning.Combat.Engage.{AdvanceGateStage, ClusterRejoinStage, ContainFireStage, CooldownToSlotDuelStage}
 
 /**
  * Engage-pipeline gate tests: every stage states up front which units
@@ -19,25 +19,10 @@ class EngageStageGatesSuite extends AnyFunSuite {
     assert(ContainFireStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
   }
 
-  test("only mobile warriors hunt, never Reavers") {
-    TestKit.seedWorld()
-    assert(HuntStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
-    assert(HuntStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Zealot, 2)))
-    assert( ! HuntStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 3)))
-    assert( ! HuntStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Reaver, 4)))
-    assert( ! HuntStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Pylon, 5)))
-  }
-
   test("the advance gate is the march's own gait: every hull") {
     TestKit.seedWorld()
     assert(AdvanceGateStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
     assert(AdvanceGateStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
-  }
-
-  test("only blades answer the leash") {
-    TestKit.seedWorld()
-    assert(ZealotLeashStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Zealot, 1)))
-    assert( ! ZealotLeashStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 2)))
   }
 
   test("only warriors rejoin the cluster") {

@@ -1,7 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Combat
 
-import Micro.Actions.Combat.Decisioning.Combat.Engage.{AdvanceGateStage, CloseDuelStage, ClusterRejoinStage, ContainFireStage, CoolingSlideDuelStage, ForcedAttackDuelStage, FormationDuelStage, HuntStage, KiteDuelStage, PushDuelStage, ScavengeDuelStage, VolleyDuelStage, ZealotLeashStage}
-import Micro.Actions.Combat.Decisioning.Combat.Technique.{AbuseStage, AimStage, AlwaysAttackStage, AvoidEffectsStage, AvoidStage, BrawlStage, DarkTemplarHuntStage, DodgeStage, DragoonCarrierStage, DragoonMineDefuseStage, DragoonStandStage, PotshotStage, RearguardStage, RetreatStage, SlotReturnStage, StaticKeepOffStage, WalkStage, ZealotRetreatStage}
+import Micro.Actions.Combat.Decisioning.Combat.Engage.{AdvanceGateStage, CloseDuelStage, ClusterRejoinStage, ContainFireStage, CoolingSlideDuelStage, ForcedAttackDuelStage, FormationDuelStage, VolleyDuelStage}
+import Micro.Actions.Combat.Decisioning.Combat.Technique.{AimStage, DragoonStandStage, RetreatStage, WalkStage}
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 
 import Micro.Actions.BehaviorContract
@@ -28,40 +28,20 @@ object FightFlow extends BehaviorContract {
    * victims, exactly like the old Walk-first order.
    */
   val order: Vector[(FightPhase, Vector[(BehaviorStage, Boolean)])] = Vector(
-    FightPhase.Dodge -> Vector(
-      (AvoidEffectsStage, false),
-      (AvoidStage, false),
-      (StaticKeepOffStage, false),
-      (DodgeStage, false),
-      (SlotReturnStage, false)),
-    FightPhase.CrucialShoot -> Vector(
-      (AlwaysAttackStage, false)),
+    // Dodge leg cut by the core-cut (owner order): the phase stays as a
+    // concept (pre-gates, families), but no leg runs in it for now.
+    FightPhase.Dodge -> Vector(),
     FightPhase.Retreat -> Vector(
-      (PotshotStage, false),
-      (RearguardStage, false),
       (RetreatStage, false)),
     FightPhase.Shoot -> Vector(
       (AimStage, false),
       (DragoonStandStage, false),
       (ContainFireStage, true),
       (VolleyDuelStage, true)),
-    FightPhase.Search -> Vector(
-      (DarkTemplarHuntStage, false),
-      (HuntStage, true)),
-    FightPhase.Kite -> Vector(
-      (KiteDuelStage, true)),
     FightPhase.Dress -> Vector(
-      (AbuseStage, false),
       (FormationDuelStage, true),
       (ClusterRejoinStage, true)),
     FightPhase.Close -> Vector(
-      (DragoonCarrierStage, false),
-      (DragoonMineDefuseStage, false),
-      (ZealotLeashStage, true),
-      (ZealotRetreatStage, true),
-      (BrawlStage, false),
-      (PushDuelStage, true),
-      (ScavengeDuelStage, true),
       (CloseDuelStage, true),
       (ForcedAttackDuelStage, true)),
     FightPhase.March -> Vector(

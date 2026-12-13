@@ -62,32 +62,29 @@ object SquadState extends PerGame {
    * real stage, so neither side drifts silently.
    */
   val SurvivalPack: Set[String] = Set(
-    "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim")
+    "Aim")
   // CooldownToSlot unlisted while disabled (owner order): no dispatched
   // stage needs an allow-list entry, and the permission suite requires
   // every allowed name to map to a real dispatched stage.
   val FormationPack: Set[String] = Set(
-    "Formation", "ForceAttack", "SlotReturn")
+    "Formation", "ForceAttack")
   val MarchPack: Set[String] = Set(
-    "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide")
-  val HuntPack: Set[String] = Set(
-    "Hunt", "Scavenge")
+    "AdvanceGate", "ClusterRejoin", "Walk", "CoolingSlide")
+  val HuntPack: Set[String] = Set()
   val ArcFirePack: Set[String] = Set(
-    "ContainFire", "AlwaysAttack")
+    "ContainFire")
   val DuelPack: Set[String] = Set(
-    "Volley", "Kite", "Close", "ZealotRetreat", "ForceAttack", "ContainFire", "AlwaysAttack", "Brawl", "Abuse",
-    "Scavenge", "Push", "CoolingSlide", "Potshot", "SlotReturn",
-    "DragoonStand", "DragoonCarrier", "DragoonMineDefuse")
+    "Volley", "Close", "ForceAttack", "ContainFire",
+    "CoolingSlide", "DragoonStand")
   /** Wounded-duel kite (owner order, 1DragWounded): a hull below the
    * contact-survival floor kites even while its squad still drills -
    * the line forms for the living, the dying hull runs through the
    * Kite phase instead of standing through it. Kite stage only (the
    * duel close below would donate it the same); healthy hulls keep
    * today's drill discipline. */
-  val KitePack: Set[String] = Set(
-    "Kite")
+  val KitePack: Set[String] = Set()
   val RetreatPack: Set[String] = Set(
-    "Retreat", "Potshot", "Rearguard")
+    "Retreat")
 
   /** All states, for suites that pin the whole mapping at once. */
   val allStates: Seq[FormState] = Seq(Chaotic, FormationPending, FormationReady, Fighting, Withdrawing)

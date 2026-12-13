@@ -1,6 +1,5 @@
 package Micro.Actions.Combat.Decisioning
 
-import Utilities.DispatchBand.{High, Low, Medium}
 import org.scalatest.funsuite.AnyFunSuite
 import Micro.Actions.Combat.Decisioning.Combat.{FightFlow, FightPhase}
 
@@ -13,64 +12,55 @@ import Micro.Actions.Combat.Decisioning.Combat.{FightFlow, FightPhase}
  */
 class FightFlowOrderSuite extends AnyFunSuite {
 
-  test("the flow dodges, shoots the crucial, retreats, shoots, then searches") {
+  test("the flow dodges, retreats, shoots, then dresses and closes") {
     assert(FightFlow.order.map(_._1) == Vector(
       FightPhase.Dodge,
-      FightPhase.CrucialShoot,
       FightPhase.Retreat,
       FightPhase.Shoot,
-      FightPhase.Search,
-      FightPhase.Kite,
       FightPhase.Dress,
       FightPhase.Close,
       FightPhase.March))
   }
 
-  test("dodge runs effects, killers, shells, the dance, then the slot walk home") {
+  test("dodge stands parked: the phase stays, no leg runs in it") {
     val stages = FightFlow.order.toMap.apply(FightPhase.Dodge)
-    assert(stages.map(_._1.name) == Vector("AvoidEffects", "Avoid", "StaticKeepOff", "Dodge", "SlotReturn"))
-    assert(stages.map(_._1.band) == Vector(High, High, High, Medium, Medium))
+    assert(stages.isEmpty)
   }
 
-  test("crucial victims shoot even while leaving") {
-    val stages = FightFlow.order.toMap.apply(FightPhase.CrucialShoot)
-    assert(stages.map(_._1.name) == Vector("AlwaysAttack"))
-  }
-
-  test("close never preempts shoot or kite: the table shoots, then yields, then closes") {
+  test("the cut phases are gone from the table, not just empty") {
     val phases = FightFlow.order.map(_._1)
-    assert(phases.indexOf(FightPhase.Shoot) < phases.indexOf(FightPhase.Kite))
-    assert(phases.indexOf(FightPhase.Kite) < phases.indexOf(FightPhase.Close))
+    assert( ! phases.contains(FightPhase.CrucialShoot))
+    assert( ! phases.contains(FightPhase.Search))
+    assert( ! phases.contains(FightPhase.Kite))
   }
 
-  test("retreat potshots, covers, then walks") {
+  test("close never preempts shoot: the table shoots, then closes") {
+    val phases = FightFlow.order.map(_._1)
+    assert(phases.indexOf(FightPhase.Shoot) < phases.indexOf(FightPhase.Close))
+  }
+
+  test("retreat walks") {
     val stages = FightFlow.order.toMap.apply(FightPhase.Retreat)
-    assert(stages.map(_._1.name) == Vector("Potshot", "Rearguard", "Retreat"))
+    assert(stages.map(_._1.name) == Vector("Retreat"))
   }
 
-  test("shoot aims, stands, volleys, then kites") {
+  test("shoot aims, stands, contains and volleys") {
     val stages = FightFlow.order.toMap.apply(FightPhase.Shoot)
     assert(stages.map(_._1.name) == Vector("Aim", "DragoonStand", "ContainFire", "Volley"))
   }
 
-  test("kite yields, then dances") {
-    val stages = FightFlow.order.toMap.apply(FightPhase.Kite)
-    assert(stages.map(_._1.name) == Vector("Kite"))
-  }
-
-  test("dress pokes, forms and rejoins before any close") {
+  test("dress forms and rejoins before any close") {
     val stages = FightFlow.order.toMap.apply(FightPhase.Dress)
-    assert(stages.map(_._1.name) == Vector("Abuse", "Formation", "ClusterRejoin"))
+    assert(stages.map(_._1.name) == Vector("Formation", "ClusterRejoin"))
   }
 
-  test("close answers carriers and mines, leashes, retreats, brawls, pushes, scavenges, charges, then forces") {
+  test("close charges, then forces") {
     val stages = FightFlow.order.toMap.apply(FightPhase.Close)
-    assert(stages.map(_._1.name) == Vector("DragoonCarrier", "DragoonMineDefuse", "ZealotLeash", "ZealotRetreat", "Brawl", "Push", "Scavenge", "Close", "ForceAttack"))
-    assert(stages.map(_._2) == Vector(false, false, true, true, false, true, true, true, true))
+    assert(stages.map(_._1.name) == Vector("Close", "ForceAttack"))
+    assert(stages.map(_._2) == Vector(true, true))
   }
 
-  test("search hunts templars, then ghosts, then marches") {
-    assert(FightFlow.order.toMap.apply(FightPhase.Search).map(_._1.name) == Vector("DarkTemplarHunt", "Hunt"))
+  test("the march walks, then gates the advance") {
     assert(FightFlow.order.toMap.apply(FightPhase.March).map(_._1.name) == Vector("Walk", "AdvanceGate"))
   }
 }

@@ -132,8 +132,10 @@
                         <configuration>
                             <analysisCacheFile>${project.build.directory}/analysis/main</analysisCacheFile>
                             <!-- Unit tests live under src/test and compile in the tests profile only. -->
+                            <!-- src/unused is the notepad: dead dispatch stages waiting for a verdict, never compiled. -->
                             <excludes>
                                 <exclude>test/**</exclude>
+                                <exclude>unused/**</exclude>
                             </excludes>
                             <classpath>
                                 <add>${project.build.directory}/${project.artifactId}-macros.jar</add>

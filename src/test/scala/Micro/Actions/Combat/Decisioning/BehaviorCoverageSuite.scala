@@ -15,40 +15,17 @@ import Micro.Actions.Combat.Decisioning.Skirmish.HandleEnemyCombatBuildings
 class BehaviorCoverageSuite extends AnyFunSuite {
 
   private val fight: Map[String, Seq[String]] = Map(
-    "AvoidEffects" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
-    "Avoid" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
-    "StaticKeepOff" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
     "Walk" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
     "Aim" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
-    "Dodge" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
-    "SlotReturn" -> Seq(
-      "Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite",
-      "Micro.Actions.Combat.Decisioning.Combat.Technique.SlotReturnStageSuite"),
-    "Potshot" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
-    "AlwaysAttack" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
-    "DarkTemplarHunt" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
     "DragoonStand" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
-    "DragoonCarrier" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
-    "DragoonMineDefuse" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
-    "Rearguard" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
     "Retreat" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
-    "Brawl" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
-    "Abuse" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
     "ContainFire" -> Seq("Micro.Actions.Combat.Decisioning.EngageStageGatesSuite"),
-    "Hunt" -> Seq(
-      "Micro.Actions.Combat.Decisioning.EngageStageGatesSuite",
-      "Micro.Actions.Combat.Decisioning.HuntBehaviorSuite"),
     "AdvanceGate" -> Seq("Micro.Actions.Combat.Decisioning.EngageStageGatesSuite"),
-    "ZealotLeash" -> Seq("Micro.Actions.Combat.Decisioning.EngageStageGatesSuite"),
     "ClusterRejoin" -> Seq(
       "Micro.Actions.Combat.Decisioning.EngageStageGatesSuite",
       "Tactic.Squads.Decisions.ClusterCohesionSuite"),
-    "Push" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
-    "ZealotRetreat" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
-    "Scavenge" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
     "Formation" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
     "Volley" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
-    "Kite" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
     "Close" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
     "ForceAttack" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
     "CoolingSlide" -> Seq(

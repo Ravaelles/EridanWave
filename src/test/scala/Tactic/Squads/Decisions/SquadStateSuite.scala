@@ -124,30 +124,27 @@ class SquadStateSuite extends AnyFunSuite {
 
   test("each state owns its behavior list, nothing more") {
     assert(Chaotic.allowed == Set(
-      "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide",
-      "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim",
-      "Hunt", "Scavenge"))
+      "AdvanceGate", "ClusterRejoin", "Walk", "CoolingSlide",
+      "Aim"))
     assert(FormationPending.allowed == Set(
-      "Formation", "ForceAttack", "Kite", "SlotReturn",
-      "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide",
-      "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim"))
+      "Formation", "ForceAttack",
+      "AdvanceGate", "ClusterRejoin", "Walk", "CoolingSlide",
+      "Aim"))
     assert(FormationReady.allowed == Set(
-      "Formation", "ForceAttack", "SlotReturn",
-      "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide",
-      "ContainFire", "AlwaysAttack",
-      "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim"))
+      "Formation", "ForceAttack",
+      "AdvanceGate", "ClusterRejoin", "Walk", "CoolingSlide",
+      "ContainFire",
+      "Aim"))
     assert(Fighting.allowed == Set(
-      "Volley", "Kite", "Close", "ZealotRetreat", "ForceAttack", "ContainFire", "AlwaysAttack", "Brawl", "Abuse",
-      "Scavenge", "Push", "CoolingSlide", "Potshot", "SlotReturn",
-      "DragoonStand", "DragoonCarrier", "DragoonMineDefuse",
-      "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide",
-      "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim",
-      "Hunt", "Scavenge",
-      "Retreat", "Rearguard"))
+      "Volley", "Close", "ForceAttack", "ContainFire", "CoolingSlide",
+      "DragoonStand",
+      "AdvanceGate", "ClusterRejoin", "Walk",
+      "Aim",
+      "Retreat"))
     assert(Withdrawing.allowed == Set(
-      "Retreat", "Potshot", "Rearguard",
-      "AvoidEffects", "Avoid", "StaticKeepOff", "DarkTemplarHunt", "Dodge", "Aim",
-      "AdvanceGate", "ClusterRejoin", "ZealotLeash", "Walk", "CoolingSlide"))
+      "Retreat",
+      "Aim",
+      "AdvanceGate", "ClusterRejoin", "Walk", "CoolingSlide"))
   }
 
   test("the drill reads the heart, never a latched outlier") {

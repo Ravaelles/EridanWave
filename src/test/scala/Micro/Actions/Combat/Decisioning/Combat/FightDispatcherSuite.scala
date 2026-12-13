@@ -1,7 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Combat
 
-import Micro.Actions.Combat.Decisioning.Combat.Engage.{ClusterRejoinStage, FormationDuelStage, KiteDuelStage, PushDuelStage, VolleyDuelStage}
-import Micro.Actions.Combat.Decisioning.Combat.Technique.{AbuseStage, AlwaysAttackStage, AvoidStage, RetreatStage, WalkStage}
+import Micro.Actions.Combat.Decisioning.Combat.Engage.{CloseDuelStage, ClusterRejoinStage, FormationDuelStage, VolleyDuelStage}
+import Micro.Actions.Combat.Decisioning.Combat.Technique.{RetreatStage, WalkStage}
 import org.scalatest.funsuite.AnyFunSuite
 
 /**
@@ -16,32 +16,32 @@ class FightDispatcherSuite extends AnyFunSuite {
 
   test("fighting walks survival, then shoot and close - no dress, no march") {
     val walked = FightDispatcher.groupsFor(UnitState.Fighting, walkTechnique = false).map(_._1)
-    assert(walked == Vector(FightPhase.Dodge, FightPhase.CrucialShoot, FightPhase.Retreat, FightPhase.Shoot, FightPhase.Close))
+    assert(walked == Vector(FightPhase.Dodge, FightPhase.Retreat, FightPhase.Shoot, FightPhase.Close))
   }
 
-  test("kiting walks survival, then kite alone") {
+  test("kiting walks survival only - the kite leg is cut, the vote still routes here") {
     val walked = FightDispatcher.groupsFor(UnitState.Kiting, walkTechnique = false).map(_._1)
-    assert(walked == Vector(FightPhase.Dodge, FightPhase.CrucialShoot, FightPhase.Retreat, FightPhase.Kite))
+    assert(walked == Vector(FightPhase.Dodge, FightPhase.Retreat))
   }
 
-  test("closing walks survival, then search and close") {
+  test("closing walks survival, then close") {
     val walked = FightDispatcher.groupsFor(UnitState.Closing, walkTechnique = false).map(_._1)
-    assert(walked == Vector(FightPhase.Dodge, FightPhase.CrucialShoot, FightPhase.Retreat, FightPhase.Search, FightPhase.Close))
+    assert(walked == Vector(FightPhase.Dodge, FightPhase.Retreat, FightPhase.Close))
   }
 
   test("advancing walks survival, then dress and march - no duel") {
     val walked = FightDispatcher.groupsFor(UnitState.Advancing, walkTechnique = false).map(_._1)
-    assert(walked == Vector(FightPhase.Dodge, FightPhase.CrucialShoot, FightPhase.Retreat, FightPhase.Dress, FightPhase.March))
+    assert(walked == Vector(FightPhase.Dodge, FightPhase.Retreat, FightPhase.Dress, FightPhase.March))
   }
 
   test("fleeing walks survival only - no duel, no dress, no march") {
     val walked = FightDispatcher.groupsFor(UnitState.Fleeing, walkTechnique = false).map(_._1)
-    assert(walked == Vector(FightPhase.Dodge, FightPhase.CrucialShoot, FightPhase.Retreat))
+    assert(walked == Vector(FightPhase.Dodge, FightPhase.Retreat))
   }
 
   test("idle walks survival, then march only") {
     val walked = FightDispatcher.groupsFor(UnitState.Idle, walkTechnique = false).map(_._1)
-    assert(walked == Vector(FightPhase.Dodge, FightPhase.CrucialShoot, FightPhase.Retreat, FightPhase.March))
+    assert(walked == Vector(FightPhase.Dodge, FightPhase.Retreat, FightPhase.March))
   }
 
   test("the walk gait keeps dodge plus march whatever the state says") {
@@ -49,21 +49,18 @@ class FightDispatcherSuite extends AnyFunSuite {
       assert(FightDispatcher.groupsFor(state, walkTechnique = true).map(_._1) == Vector(FightPhase.Dodge, FightPhase.March)))
   }
 
-  test("past eight tiles only survival, retreat, always-attack and rally claim") {
-    // Owner order: the far hull rallies instead of dueling - survival,
-    // retreat and the always-attack answer keep their claims, everything
-    // else stands down. The Formation duel stage carries the rally walk,
-    // the cluster rejoins beside it, the march owns the feet.
-    assert(FightDispatcher.farAllowed(FightPhase.Dodge, AvoidStage))
-    assert(FightDispatcher.farAllowed(FightPhase.CrucialShoot, AlwaysAttackStage))
+  test("past eight tiles only survival, retreat and rally claim") {
+    // Owner order: the far hull rallies instead of dueling - survival
+    // and retreat keep their claims, everything else stands down. The
+    // Formation duel stage carries the rally walk, the cluster rejoins
+    // beside it, the march owns the feet.
+    assert(FightDispatcher.farAllowed(FightPhase.Dodge, WalkStage))
     assert(FightDispatcher.farAllowed(FightPhase.Retreat, RetreatStage))
     assert(FightDispatcher.farAllowed(FightPhase.March, WalkStage))
     assert(FightDispatcher.farAllowed(FightPhase.Dress, FormationDuelStage))
     assert(FightDispatcher.farAllowed(FightPhase.Dress, ClusterRejoinStage))
     assert( ! FightDispatcher.farAllowed(FightPhase.Shoot, VolleyDuelStage))
-    assert( ! FightDispatcher.farAllowed(FightPhase.Kite, KiteDuelStage))
-    assert( ! FightDispatcher.farAllowed(FightPhase.Dress, AbuseStage))
-    assert( ! FightDispatcher.farAllowed(FightPhase.Close, PushDuelStage))
+    assert( ! FightDispatcher.farAllowed(FightPhase.Close, CloseDuelStage))
   }
 
   test("the march backstops far closes, never contact declines") {
