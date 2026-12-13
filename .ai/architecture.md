@@ -111,7 +111,7 @@ whole - these are pinned here instead)
 - Targeting (Target ladder + filters): I4 in-range means pickable (worker discipline is the race-gated exception); I5 one ladder, first claim wins.
 - Leash (cut 2026-12, stage in src-unused): blades owned by Close/ForceAttack only - no screen/home fallback without an I2 owner.
 - Force-victim tail (disabled 2026-12-12, tail file live): I2 - unclaimed frames stay unclaimed (explicit hold + probe label).
-- Corsair ceiling (PvZCorsairCap): I9, pure kernel, red-first suite.
+- Corsair ceiling (PvZArmyWeights.corsairCap): I9, pure kernel, red-first suite.
 - Zerg static discipline (mayHitZergStatic + 196 bar): I3 permission with the pick; I2 free shots stay legal; I4 in-range static stays hittable.
 - Mine/DT-hunt legs restored to tree, dormant (2026-12-13, owner order: keep, fix manually): DarkTemplarHunt/DragoonCarrier/DragoonMineDefuse stages + behaviors compile but dispatch nothing (CooldownToSlot pattern) - manual fix owns them, no games yet.
 - Worker discipline (TargetFilterWorkerDiscipline): I2 far workers illegal vs P/Z, in-range cleanup stays legal; I9 pure kernel.
@@ -121,3 +121,17 @@ whole - these are pinned here instead)
 - Top-priority reflexes (TopPriorityStage, Dodge pre-gate): I1 survival + opportunistic shots outrank every phase, squadless included; I9 legs stay pure, the stage only orders them first.
 - Outlier rally, compact packs only (march leg + duel safety share the vote): I1/I7 far vanguard rejoins instead of dueling alone or posing; I8 latched vote, arrival hands back; I10 needs a game.
 - No forming while the pack fights (march dress + drill slot yield): I1/I2 the duel owns those feet; I9 pure kernel.
+- Wall push (WallPush 14/80/7.15/2x + TargetFilterWallBust): I3 healthy dragoons spend the volley on the wall instead of posing; I5 one filter, dragoons only; I9 pure kernel.
+- Weak-PvZ middle hold (shouldHoldWeakZerg 160/230/160, holdMid outranks pushes): I6 one posture vote per army; I9 pure kernel; I10 needs ladder.
+- Armed-only dress (enemyNear reads warriors only): I1 no line posed at unarmed statics; I9 pure kernel.
+- Bleeding-worker draft (workersNeedHelp, hurt worker within 12 tiles): I1 the pack fight drafts its line; I9 pure kernel, potshots don't count.
+- No wait inside six (yieldsNearFoe 6.0 + duelEngageTiles): I1/I7 contact owns the feet, dress/drill/assemble yield; I9 pure kernel.
+- Overwhelming crush (OverwhelminglyStronger 2.5+4.0 skip, 5.0 crush): I1 the won fight owns the frame, no dress parade; I9 pure kernel.
+- Choke-mouth proximity (0.3 bar, 7.5 tiles): I6 feeds the single fight vote; verdict-only, no latch by design.
+- Small deathball (holdDeathball, under 20 warriors vs P/Z): I6 one posture vote (march with Alpha, whole-army recall); I9 pure numbers.
+- Suicide threats-first (Target.best workers, then in-range threats, then any-range threats, DT-exempt): I4 in-range threats stay pickable past masonry; I5 one ladder, first claim wins.
+- Air static standoff supreme (AirStaticStandoff 8/12 latch): I8 engage at 8, release past 12, deliberate engagements exempt; I2 the fallback leg owns vetoed frames.
+- Build-pipeline tripwires (buildNoSite/Waits/Retarget/EnRoute/Waiting + sim-denial buildDenied): ledger only, no behavior; I10 ladder confirms the stall pattern.
+- Point-blank force (dormant, lost mirror A/B 2026-12-13): kernel pinned, dispatches nothing; returns only on a fresh A/B.
+- Drill-freeze rejoin (re-wired on ladder proof): I7 rejoin owns the feet home, outward freeze stays vetoed.
+- Reaver pair (ReaverVolley.mustShoot first + threatened-shuttle-flees): I3 the ready shot owns the frame, no walk outranks a volley; I1 a threatened hull flies before it ferries; I9 pure kernel.
