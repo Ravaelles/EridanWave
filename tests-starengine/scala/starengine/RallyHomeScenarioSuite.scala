@@ -153,4 +153,39 @@ class RallyHomeScenarioSuite extends AnyFunSuite with StarEngineSuite {
     assert(pilot.chases > 0, "contact never reached the duel")
     assert(hydra.hp < hydra.maxHp, "duel never spent a volley on the contact")
   }
+
+  test("a competing formation slot never outbids the walk home") {
+    // Owner order (walk-stop-walk flap): rally owns stragglers
+    // absolutely - while the latch holds, drill slots, holds and dress
+    // legs stand down instead of trading destinations every wake. The
+    // pilot applies the production order (rally first, formation only
+    // when the latch releases) and the walk keeps one destination.
+    val home = (1600.0, 500.0)
+    val pilot = new RallyPilot(home) {
+      // A formation leg bids every wake, like production slots do while
+      // the pack drills - the pilot spends the rally first anyway, so
+      // any other directive here fails the walk outright.
+      override def direct(me: Body, world: World): Directive =
+        super.direct(me, world) match {
+          case MoveTo(x, y) if x == home._1 && y == home._2 => MoveTo(x, y)
+          case _ => fail("formation bid stole a frame from the rally")
+        }
+    }
+    val dragoon = new Body(Protoss.Dragoon, 320.0, 500.0, Protoss.Dragoon.maxTotalHealth)
+    val pack = Seq(
+      new Body(Protoss.Dragoon, 1560.0, 500.0, Protoss.Dragoon.maxTotalHealth),
+      new Body(Protoss.Dragoon, 1640.0, 500.0, Protoss.Dragoon.maxTotalHealth))
+    val world = new World(Seq(dragoon) ++ pack, Seq.empty,
+      Map(dragoon -> pilot) ++ pack.map(_ -> new Pilots.Hold).toMap, Seq.empty)
+    var f = 0
+    while (f < 1500 && dragoon.alive &&
+      Math.hypot(dragoon.x - home._1, dragoon.y - home._2) >= SquadRally.rallyArriveTiles * 32.0) {
+      world.step()
+      f = world.frame
+    }
+    val endDist = Math.hypot(dragoon.x - home._1, dragoon.y - home._2) / 32.0
+    println(s"DIAG formation-bids=every-wake dests=${pilot.dests.size} end=$endDist")
+    assert(endDist < SquadRally.rallyArriveTiles, "straggler never arrived")
+    assert(pilot.dests == Set(home), "destination changed mid-stride (twin-swap walk)")
+  }
 }

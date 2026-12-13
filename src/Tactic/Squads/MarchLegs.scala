@@ -138,7 +138,7 @@ object MarchLegs extends BehaviorContract {
       unit.matchups.threatsInRange.exists(_.canAttack(unit)))
     val (holding, homing)      = dressLeg(squad, unit, meanDistToGoalTiles, suicide, dressOpen, overwhelm, attacking, mateFighting, foeClose)
     val (umsHolding, umsPixel) = umsHoldLeg(squad, unit, facts)
-    val (assembling, assemblePixel, assembleStepped) = assembleFor(squad, unit)
+    val (assembling, assemblePixel, assembleStepped) = assembleFor(squad, unit, rallying)
     // One definition of drilling for march and technique alike (see
     // isDrilling): eyes and lone templars never drill.
     val drilling = MarchOrders.isDrilling(unit)
@@ -391,8 +391,13 @@ object MarchLegs extends BehaviorContract {
         .getOrElse(unit.pixel)
     else unit.pixel
 
-  private[Squads] def assembleFor(squad: Squad, unit: FriendlyUnitInfo): (Boolean, Pixel, Boolean) = {
+  private[Squads] def assembleFor(squad: Squad, unit: FriendlyUnitInfo, rallying: Boolean = false): (Boolean, Pixel, Boolean) = {
     if ( ! unit.unitClass.isWarrior || ! unit.canMove || unit.agent.isScout || unit.flying) return (false, unit.pixel, false)
+
+    // Rally owns stragglers (owner order, walk-stop-walk flap): a hull
+    // walking home never holds the forming line - the march owns one
+    // destination per frame, never a hold here and a walk there.
+    if (rallying) return (false, unit.pixel, false)
 
     if (Protoss.DarkTemplar(unit)) return (false, unit.pixel, false)
 
