@@ -1,7 +1,10 @@
 package Micro.Targeting.FiltersRequired
 
 import Micro.Targeting.TargetOverrideFilter
+import Mathematics.Maff
+import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+import Tactic.Squads.Decisions.SuicideAssault
 
 /**
  * Wall-bust override: with no enemy inside our shot plus a 1.5-tile margin
@@ -33,5 +36,39 @@ object TargetFilterWallBust extends TargetOverrideFilter {
         e.id == target.id
         || actor.pixelDistanceEdge(e) >= actor.pixelRangeAgainst(e) + wallBustMarginTiles * 32.0),
       targetIsBuilding    = target.unitClass.isBuilding,
-      targetOutrangesUs   = target.pixelRangeAgainst(actor) > actor.pixelRangeAgainst(target))
+      targetOutrangesUs   = target.pixelRangeAgainst(actor) > actor.pixelRangeAgainst(target)) ||
+    wallPushLegal(actor, target)
+
+  /**
+   * Wall-push release (owner order, PvP wall-in): a healthy Dragoon
+   * attacks instead of posing at the wall - fresh shields and hull,
+   * or a clear local advantage, and no answering Cannon unless
+   * advantaged. Same owner as the bust above (one verdict for
+   * shooting masonry), wider bars below it. Singularity needs no
+   * special case: the ranges below read live tiles.
+   */
+  def wallPushLegal(actor: FriendlyUnitInfo, target: UnitInfo): Boolean = {
+    if ( ! Protoss.Dragoon(actor)) return false
+    if ( ! target.unitClass.isBuilding) return false
+
+    val nearestCannonTiles = Maff.minBy(actor.matchups.enemies.view.filter(e =>
+      e.alive && Protoss.PhotonCannon(e)))(
+      actor.pixelDistanceEdge(_))
+      .map(actor.pixelDistanceEdge(_) * Maff.inv32)
+      .getOrElse(Double.PositiveInfinity)
+    val usSkim = actor.matchups.alliesInclSelf.view.filter(o =>
+      o.alive && o.unitClass.isWarrior &&
+        actor.pixelDistanceEdge(o) <= SuicideAssault.localRadiusTiles * 32.0).map(_.subjectiveValue).sum
+    // Guns answer too: a lone Cannon is the threat, so statics join
+    // the foe side - otherwise an empty warrior window would read as
+    // advantage and donate a solo hull into the gun it fears.
+    val foeSkim = actor.matchups.enemies.view.filter(e =>
+      e.alive && (e.unitClass.isWarrior || e.unitClass.isStaticDefense) &&
+        actor.pixelDistanceEdge(e) <= SuicideAssault.localRadiusTiles * 32.0).map(_.subjectiveValue).sum
+    WallPush.mayPush(
+      shieldWound = actor.unitClass.maxShields - actor.shieldPoints,
+      totalHp = actor.totalHealth,
+      nearestCannonTiles = nearestCannonTiles,
+      advantaged = WallPush.advantaged(usSkim, foeSkim))
+  }
 }
