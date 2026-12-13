@@ -205,21 +205,21 @@ object CommanderMove extends BehaviorContract {
         e.alive && e.likelyStillThere && e.visible && e.unitClass.isWarrior))(
         unit.pixelDistanceEdge(_))
       foeNear.foreach(foe => {
-        // Rejoin exemption (owner order, 16Drag rear deadlock): a
-        // destination nearer to the own pack than the hull stands is a
-        // rejoin, not a charge - the freeze keeps drillers from walking
-        // out at the foe, never from walking home. Rear hulls crawled
-        // at 1.5px/f because every pack-bound Move closed on the foe
-        // past the pack and froze into Hold.
-        val closesOnFoe = unit.pixelDistanceEdge(foe) - to.pixelDistance(foe.pixel) > 32.0
-        val rejoining = unit.squad.exists(squad => {
-          val home = squad.centroidGround
-          ! OrderContinue.drillFreezeVetoes(
-            closesOnFoe,
-            to.pixelDistance(home) * Maff.inv32,
-            unit.pixelDistanceCenter(home) * Maff.inv32)
-        })
-        if (closesOnFoe && ! rejoining) {
+        if (unit.pixelDistanceEdge(foe) - to.pixelDistance(foe.pixel) > 32.0) {
+          // Freeze tripwire (owner order, 16Drag rear deadlock): the
+          // rejoin exemption (OrderContinue.drillFreezeVetoes,
+          // suite-pinned but dormant) never fired in 5 A/B games - the
+          // f0-91 crawl seen live did not reproduce either leg, so the
+          // wire stays reverted until a game proves it. This note
+          // catches the next occurrence with the gaps attached instead
+          // of guessing from positions after the fact.
+          unit.squad.foreach(squad => {
+            val home = squad.centroidGround
+            Debugging.ErrorLedger.note(
+              "drillFreezeHold.at." + unit.unitClass.toString,
+              Debugging.ErrorLedger.Priority.Low,
+              f"unit ${unit.id} frame ${With.frame} toPack ${to.pixelDistance(home) * Maff.inv32}%.1f vs unitPack ${unit.pixelDistanceCenter(home) * Maff.inv32}%.1f")
+          })
           Commander.hold(unit)
 
           return
