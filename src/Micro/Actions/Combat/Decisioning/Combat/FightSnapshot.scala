@@ -95,6 +95,15 @@ object FightSnapshot {
     // log counts blocked episodes, never frames.
     if (unit.cooldownLeft <= 0 && designatedInRange && ! combat.shouldRetreat && combat.marginHold)
       Probe.note("Volley", unit.id, "marginBlocksLoaded")
+    // Same blocked-volley census for the other two vetoes (owner order,
+    // volley audit): the mirror never fires them (no slow blades), so a
+    // mixed game must name its own blocker - one probe per veto, all
+    // three beside the margin above, change-only like it.
+    if (unit.cooldownLeft <= 0 && designatedInRange && ! combat.shouldRetreat && combat.crowdedHold)
+      Probe.note("Volley", unit.id, "crowdedBlocksLoaded")
+    if (unit.cooldownLeft <= 0 && designatedInRange && ! combat.shouldRetreat &&
+      KiteWounds.kitesOneTouch(scope.zergRules || scope.pvpRules, unit.totalHealth, unit.cooldownLeft, sight.nearestMeleeTiles))
+      Probe.note("Volley", unit.id, "oneTouchBlocksLoaded")
     // Retreat never marches (owner order, 10Zeal_v_Lings): a held
     // army retreat routes the Retreat family, never the March one -
     // the march owns withdrawing feet only through its own verdict,
