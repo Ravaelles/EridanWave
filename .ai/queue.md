@@ -19,7 +19,8 @@ Rule for this file: decided items leave (git log keeps them); only live question
 6. Rejoin radii: RallyToPack 6/<2 vs ClusterRejoin 14 vs outlier vs joinLeg 0.6 - one band. Rear latch (6.0 +- 0.5) is the first bound band; the rest still flap.
 7. Ladder validation list (one game each, code ready): PvP anti-DT cannons, PvT wall chew, PvZ weak handful, DT raid preempt, PvP weak-small expo, PvZ SunkenTrap, Corsair corner escape, melee contact attack, Citadel-sweep, zealot rally vs rush, suicide latch, DT unfinished-static, 4Drag_v_Zeal endgame hunt, artillery gate. PvP survival batch: StaticOutgunned retreat, FFE exit + cancel, urgent Forge, choke-cannon ring, aim guard, storm leave, hot-line evac.
 8. Pending-specs triggers (each its game): DT leash, vulture cannons, bank gates, weak PvP hold, HT-vs-rejoin, artillery-vs-duels, carrier-vs-siege, natural crescent hold, 2Zeal hunt-side, stalled-duel fetch.
-9. StarEngine gaps: no-dress-while-fighting, DragoonMakeRoom wiring, stuck mop-up + tabu, overwhelm-attack scenario, emergency DT cannon, DarkTemplarConfirmed narrowing, DT hunt fallback, BeRushingZealot latch.
+9. Pack coherence program (owner order 2026-12-13, four questions): (a) fast rejoin past 8 tiles with hysteresis, no rally/travel flap; (b) attack consensus - one hull attacks, pack joins, no drill through contact; (c) zealot-dragoon split - guns must spend when blades press (margin-hold suspect); (d) old-code audit vs original PW. Mechanism first on one instrumented UMS game each (DragZeal/4+3Zeal/16Drag), then doctrine. Full analysis in chat history 2026-12-13.
+10. StarEngine gaps: no-dress-while-fighting, DragoonMakeRoom wiring, stuck mop-up + tabu, overwhelm-attack scenario, emergency DT cannon, DarkTemplarConfirmed narrowing, DT hunt fallback, BeRushingZealot latch.
 
 ## Parked / owner call needed, do not touch
 
