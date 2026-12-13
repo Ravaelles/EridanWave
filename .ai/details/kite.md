@@ -11,3 +11,18 @@ LIVE 2026-12-13 (restored after the core-cut comparison game): KiteDuelStage dis
 - 1DragWounded regressed post-audit (was ~50/50, now losing with k0):
   open item with evidence in the queue; the kite kernel itself still
   pins the doctrine in `WoundedDuelSuite`.
+
+## Vetoed-holds-yield (REVERTED 2026-12-13, void A/B - design record for a scoped retry)
+
+Mechanism (DragZeal_v_Zeal L k0/l5): 143 blocked dragoon episodes,
+deaths standing with loaded guns, KiteHold<->KiteAway flap. Fix:
+KitePosture.hold StandDown branches (holdsFire/holdsVolley/rim) and
+the holdsCoolingFormation call site yield vetoed frames to Away (I2:
+the veto names Away as fallback); dying spend-first untouched, fresh
+plant/duel maps untouched. Suite red-first (3 failed pre-fix), full
+suite green post-fix. A/B void: WITH DragZeal 0-2 k1/l10 + ZealDrag
+0-3 k15/l27 vs WITHOUT DragZeal 0-3 k4/l15 + ZealDrag 0-3 k9/l27 -
+both variants lose everything on a map won 2-0 that afternoon on the
+same WITHOUT tree; NOATTACH mid-WITH sick-boxed the comparison.
+Stand-die deaths leaned 1 (WITH) vs 5 (WITHOUT), unjudged. Retry on a
+healthy box: DragZeal 3+3 decisive; suite revives from git.
