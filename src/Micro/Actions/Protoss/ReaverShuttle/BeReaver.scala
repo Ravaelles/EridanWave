@@ -107,7 +107,25 @@ object BeReaver extends Action {
 
   /** Combat family, in order; the arbiter gates it behind the fight. */
   private val combatClaims: Seq[GroundContext => Boolean] = Seq(
-    backToPack, backOffOutrangedStatic, coolWalk, standShoot, staticHoldFire, closeStatic, backOffOutrangedInRange)
+    volleyFirst, backToPack, backOffOutrangedStatic, coolWalk, standShoot, staticHoldFire, closeStatic, backOffOutrangedInRange)
+
+  /**
+   * Loaded volleys own the frame (owner order): a gun with a hittable
+   * non-masonry victim and a shot ready attacks instead of walking -
+   * the pack anchor, the cooling walk and the ride home never outrank
+   * a volley that is ready now. Statics keep their own game (launch
+   * band, back-off, hold cadence); this is the open-field duel only.
+   */
+  private def volleyFirst(context: GroundContext): Boolean = {
+    val target = Maff.minBy(context.unit.matchups.targets.view.filter(t =>
+      ! t.unitClass.isBuilding && context.unit.inRangeToAttack(t)))(_.pixelDistanceEdge(context.unit))
+    if ( ! ReaverVolley.mustShoot(context.unit.scarabs, context.unit.hasActiveScarab, context.unit.cooldownLeft, target.isDefined)) return false
+
+    context.unit.agent.act("VolleyFirst")
+    Commander.attack(context.unit, target.get)
+
+    true
+  }
 
   /**
    * Pack anchor (always first in the combat family): a hull standing

@@ -52,8 +52,21 @@ object BeShuttle extends Action {
     // reach, whatever the arbiter ordered.
     if (AvoidDangerousUnits.act(shuttle)) return UnitControl.claimedIf(! shuttle.ready)
 
-    PairArbiter.shuttleOrder(shuttle) match {
-      case order @ PairArbiter.Flee       => shuttle.agent.act(order.label); if ( ! flee(shuttle)) support(shuttle)
+    val order = PairArbiter.shuttleOrder(shuttle)
+    shuttle.agent.act(order.label)
+    // A threatened hull flies first (owner order): fetch/await/guard
+    // legs that keep milling under guns trade the hull for nothing -
+    // the arbiter's Flee already owns pressured frames, this covers
+    // the ones it calls safe. Bait provokes on purpose, raids are
+    // ordered strikes, and Flee orders keep their own arms.
+    val yieldsToFlee = order match {
+      case PairArbiter.Flee | PairArbiter.FleeToMate | PairArbiter.Bait | PairArbiter.RaidCarry => false
+      case _ => true
+    }
+    if (yieldsToFlee && flee(shuttle)) return UnitControl.claimedIf(! shuttle.ready)
+
+    order match {
+      case PairArbiter.Flee       => if ( ! flee(shuttle)) support(shuttle)
       // Glued retreat: hold the mate first (escort/rejoin fly it back
       // into board reach); flee away only with no mate lock left.
       case order @ PairArbiter.FleeToMate => shuttle.agent.act(order.label); if ( ! escort(shuttle) && ! rejoin(shuttle) && ! flee(shuttle)) support(shuttle)
