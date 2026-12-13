@@ -134,4 +134,13 @@ class MarchDressSuite extends AnyFunSuite {
     assert(MarchDress.creepNow(25))
     assert( ! MarchDress.creepNow(26))
   }
+
+  test("contact holds the march: the duel owns in-range feet") {
+    // Owner order, Steamhammer grind: a hull with something hittable or
+    // something shooting it never walks a slot or the squad goal through
+    // the contact - far contact still forms, only the in-range band holds.
+    assert(MarchDress.holdForContact(hasHittable = true, threatInRange = false))
+    assert(MarchDress.holdForContact(hasHittable = false, threatInRange = true))
+    assert( ! MarchDress.holdForContact(hasHittable = false, threatInRange = false))
+  }
 }

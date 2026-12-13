@@ -14,6 +14,12 @@ object ForceGlobalAttack {
   /** Units-strength score (ArmyStrength.score, 100 = parity) that buys static objectives. */
   val staticAttackScore: Double = 140.0
 
+  /** Zerg static-attack bar, in the same skim score: covered masonry
+    * waits for a real line advantage, not a skirmish edge (owner order:
+    * 140 x 1.4 - Sunkens are not walked at piecemeal). Free shots stay
+    * legal through the caller, like the force above. */
+  val zergStaticAttackScore: Double = 196.0
+
   /**
    * Force the attack: macro game, Protoss or Terran enemy, our Dark
    * Templar alive, no enemy mobile detection. Pure booleans for the
@@ -38,4 +44,12 @@ object ForceGlobalAttack {
     advantaged: Boolean,
     inOurRange: Boolean): Boolean =
     ! forceActive || ! targetIsStaticDefense || advantaged || inOurRange
+
+  /**
+   * Zerg static legality (no game access): covered masonry waits for the
+   * bar above, free shots stay legal - the line chews what it can
+   * already hit instead of walking into a Sunken line piecemeal.
+   */
+  def mayHitZergStatic(vsZerg: Boolean, advantaged: Boolean, inOurRange: Boolean): Boolean =
+    ! vsZerg || advantaged || inOurRange
 }

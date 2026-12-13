@@ -179,6 +179,17 @@ object MarchDress {
   def creepNow(frame: Int): Boolean =
     frame % creepEveryFrames < creepFrames
 
+  /**
+   * Contact hold (owner order, Steamhammer grind): a hull with something
+   * hittable or something shooting it never walks a slot or the squad
+   * goal through the contact - the duel owns those feet, the march holds
+   * its own. Far contact still forms (slots, dress, goal); only the
+   * in-range band holds. Pure flags for the suite; the leg feeds live
+   * reads.
+   */
+  def holdForContact(hasHittable: Boolean, threatInRange: Boolean): Boolean =
+    hasHittable || threatInRange
+
   private val farWaiting = new Latch
 
   /**

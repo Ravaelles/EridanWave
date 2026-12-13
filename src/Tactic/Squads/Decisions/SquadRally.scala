@@ -186,4 +186,13 @@ object SquadRally {
    */
   def mayRally(isWarrior: Boolean, wantsFight: Boolean): Boolean =
     ! isWarrior || wantsFight
+
+  /**
+   * Join discipline (owner order): flying support never rejoins - a
+   * Shuttle or Observer pulled back to its nearest ally ping-pongs
+   * against its own flee and dies standing. Guns and ground crews
+   * keep today's close-ranks join. Pure flags for the suite.
+   */
+  def mayJoin(isWarrior: Boolean, flying: Boolean, wantsFight: Boolean): Boolean =
+    mayRally(isWarrior, wantsFight) && ( ! flying || isWarrior)
 }

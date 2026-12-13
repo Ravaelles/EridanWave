@@ -149,8 +149,15 @@ object MarchLegs extends BehaviorContract {
     // and the enemy closes the distance. Fallbacks step back, stragglers
     // rally home, everyone else holds. Strides, creeps and marches wait
     // for a formed line. Warriors only: eyes keep their jobs.
-    val terminus = overwhelmFoe.map(_.pixel).getOrElse(templarPixel.getOrElse(drillSlot.getOrElse(?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(umsHolding, umsPixel, ?(farWait, farCreep, ?(rallying, pack, ?(holding, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch))))))))))))
-    val label    = overwhelmFoe.map(_ => MarchLabel.OverwhelmingAttack).getOrElse(if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(drillSlot.isDefined || assembling || drillHold, MarchLabel.WaitingForPack, ?(rallying, MarchLabel.RallyingToPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(homing, MarchLabel.RallyingToPack, MarchLabel.MarchingToSlot)))))))
+    // Contact hold (owner order, Steamhammer grind): the duel owns
+    // in-range feet - a hull with something hittable or shooting it
+    // holds instead of walking a slot or the squad goal through the
+    // contact. Far contact still forms; only this band holds.
+    val contactHold = MarchDress.holdForContact(
+      unit.matchups.targetsInRange.nonEmpty,
+      unit.matchups.threatsInRange.exists(_.canAttack(unit)))
+    val terminus = overwhelmFoe.map(_.pixel).getOrElse(templarPixel.getOrElse(drillSlot.getOrElse(?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(umsHolding, umsPixel, ?(farWait, farCreep, ?(rallying, pack, ?(holding, unit.pixel, ?(contactHold, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch)))))))))))))
+    val label    = overwhelmFoe.map(_ => MarchLabel.OverwhelmingAttack).getOrElse(if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(drillSlot.isDefined || assembling || drillHold, MarchLabel.WaitingForPack, ?(rallying, MarchLabel.RallyingToPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(homing, MarchLabel.RallyingToPack, ?(contactHold, MarchLabel.WaitingForPack, MarchLabel.MarchingToSlot))))))))
     (terminus, label)
   }
 
@@ -276,9 +283,12 @@ object MarchLegs extends BehaviorContract {
   // Close ranks on the march: a unit adrift from its nearest ally
   // rejoins instead of milling alone. Consensus-only, so guards and
   // defenders keep their posts instead of bunching up.
+  // Flying support never rejoins (owner order): a Shuttle or Observer
+  // pulled back to its nearest ally ping-pongs against its own flee
+  // and dies standing - support hulls hold while their brains work.
   private def joinLeg(squad: Squad, unit: FriendlyUnitInfo, suicide: Boolean, slotOpen: Boolean): Option[Pixel] = {
     val nearestAlly  = Maff.minBy(squad.units.view.filter(_ != unit))(_.pixelDistanceCenter(unit.pixel))
-    val joiningAlly  = ! suicide && slotOpen && squad.fightConsensus && SquadRally.mayRally(unit.unitClass.isWarrior, unit.agent.shouldFight) && nearestAlly.exists(a => SquadRally.shouldJoinAlly(unit.tileDistanceCenter(a.pixel)))
+    val joiningAlly  = ! suicide && slotOpen && squad.fightConsensus && SquadRally.mayJoin(unit.unitClass.isWarrior, unit.flying, unit.agent.shouldFight) && nearestAlly.exists(a => SquadRally.shouldJoinAlly(unit.tileDistanceCenter(a.pixel)))
     if (joiningAlly) nearestAlly.map(_.pixel) else None
   }
 

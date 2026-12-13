@@ -3,7 +3,7 @@ package Micro.Targeting.FiltersRequired
 import Information.Battles.ArmyStrength
 import Lifecycle.With
 import Micro.Targeting.TargetFilter
-import ProxyBwapi.Races.{Protoss, Terran}
+import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Tactic.ForceGlobalAttack
 
@@ -20,18 +20,27 @@ object TargetFilterForceStatic extends TargetFilter {
   private var frame: Int = -1
   private var forceActive: Boolean = false
   private var advantaged: Boolean = false
+  private var zergAdvantaged: Boolean = false
 
   override def legal(attacker: FriendlyUnitInfo, target: UnitInfo): Boolean = {
     if ( ! target.unitClass.isStaticDefense) return true
 
     refresh()
-    if ( ! forceActive) return true
-
-    ForceGlobalAttack.mayHitStatic(
-      forceActive             = true,
-      targetIsStaticDefense   = true,
-      advantaged              = advantaged,
-      inOurRange              = attacker.inRangeToAttack(target))
+    // Zerg static discipline (owner order): covered masonry waits for a
+    // real line advantage - the line chews what it can already hit
+    // instead of walking into a Sunken line piecemeal. Same free-shot
+    // principle as the force above.
+    if (forceActive)
+      ForceGlobalAttack.mayHitStatic(
+        forceActive             = true,
+        targetIsStaticDefense   = true,
+        advantaged              = advantaged,
+        inOurRange              = attacker.inRangeToAttack(target))
+    else
+      ForceGlobalAttack.mayHitZergStatic(
+        vsZerg      = With.enemies.exists(_.isZerg),
+        advantaged  = zergAdvantaged,
+        inOurRange  = attacker.inRangeToAttack(target))
   }
 
   private def refresh(): Unit = {
@@ -47,5 +56,8 @@ object TargetFilterForceStatic extends TargetFilter {
     advantaged = ArmyStrength.score(
       With.battles.globalAttack.us.skimStrengthUnits,
       With.battles.globalAttack.enemy.skimStrengthUnits) >= ForceGlobalAttack.staticAttackScore
+    zergAdvantaged = ArmyStrength.score(
+      With.battles.globalAttack.us.skimStrengthUnits,
+      With.battles.globalAttack.enemy.skimStrengthUnits) >= ForceGlobalAttack.zergStaticAttackScore
   }
 }

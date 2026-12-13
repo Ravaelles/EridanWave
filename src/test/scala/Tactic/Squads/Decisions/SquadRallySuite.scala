@@ -122,6 +122,17 @@ class SquadRallySuite extends AnyFunSuite {
     assert(SquadRally.mayRally(isWarrior = false, wantsFight = false))
   }
 
+  test("flying support never rejoins the pack") {
+    // Owner order: a Shuttle or Observer pulled back to its nearest ally
+    // ping-pongs against its own flee and dies standing - support hulls
+    // hold while their brains work.
+    assert(SquadRally.mayJoin(isWarrior = true, flying = false, wantsFight = true))
+    assert(SquadRally.mayJoin(isWarrior = true, flying = true, wantsFight = true))
+    assert( ! SquadRally.mayJoin(isWarrior = false, flying = true, wantsFight = true))
+    assert( ! SquadRally.mayJoin(isWarrior = false, flying = true, wantsFight = false))
+    assert(SquadRally.mayJoin(isWarrior = false, flying = false, wantsFight = true))
+  }
+
   test("the rally latch stays disengaged") {
     // Owner order 2026-12-10: Rally into Pack is disabled - the latch
     // never engages, whatever the distance.

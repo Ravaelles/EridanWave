@@ -134,5 +134,16 @@ pairs, stillness deaths)
   never a walk at a designee.
 - Corsair ceiling (PvZCorsairCap): I9-adjacent (production doctrine,
   pure kernel, red-first suite).
+- Zerg static discipline (TargetFilterForceStatic Zerg branch,
+  mayHitZergStatic + zergStaticAttackScore 196): I3 (permission lives
+  with the pick), I2 (free shots stay legal instead of an unclaimed
+  frame), I4 (in-range static stays hittable).
+- Worker discipline (TargetFilterWorkerDiscipline): I2 (far workers
+  illegal vs P/Z, in-range cleanup stays legal), I9 (pure kernel).
+- Contact hold (MarchDress.holdForContact + marchLegs fallthrough):
+  I1/I7 (duel owns in-range feet; march never walks slots/goal
+  through contact), I9 (pure kernel, red-first suite).
+- Join discipline (SquadRally.mayJoin): I7 (flying support never
+  rejoins - flee owns those feet), I9.
 - Choke hold (MainChokeHold + SquadDefendBase): I8 (post range with
   release), I6 (one posture vote per squad).

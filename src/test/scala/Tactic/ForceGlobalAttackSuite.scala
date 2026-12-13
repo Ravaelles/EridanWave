@@ -37,4 +37,14 @@ class ForceGlobalAttackSuite extends AnyFunSuite {
     assert(ForceGlobalAttack.mayHitStatic(forceActive = true, targetIsStaticDefense = true, advantaged = true, inOurRange = false))
     assert(ForceGlobalAttack.mayHitStatic(forceActive = true, targetIsStaticDefense = true, advantaged = false, inOurRange = true))
   }
+
+  test("Zerg masonry waits for a real line advantage, free shots stay legal") {
+    // Owner order: covered Sunkens/Spores are not walked at piecemeal -
+    // the line chews what it can already hit instead. 140 x 1.4.
+    assert(ForceGlobalAttack.zergStaticAttackScore == 196.0)
+    assert(ForceGlobalAttack.mayHitZergStatic(vsZerg = false, advantaged = false, inOurRange = false))
+    assert( ! ForceGlobalAttack.mayHitZergStatic(vsZerg = true, advantaged = false, inOurRange = false))
+    assert(ForceGlobalAttack.mayHitZergStatic(vsZerg = true, advantaged = true, inOurRange = false))
+    assert(ForceGlobalAttack.mayHitZergStatic(vsZerg = true, advantaged = false, inOurRange = true))
+  }
 }
