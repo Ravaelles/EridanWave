@@ -190,7 +190,7 @@ object BeDarkTemplar extends Action {
     // a slow eye owns its ground past eyesight - faster detectors do
     // not, their ghosts lie.
     Maff.minBy(unit.matchups.groupVs.detectors.filter(d =>
-      (d.likelyStillThere || (Zerg.Overlord(d) && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen)))) && ! Terran.SpiderMine(d)))(
+      (d.likelyStillThere || (Zerg.Overlord(d) && ! d.busted && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen)))) && ! Terran.SpiderMine(d)))(
       unit.pixelDistanceEdge(_)).exists(detector =>
       DarkTemplarEvade.evadeLatched(unit.id, unit.pixelDistanceEdge(detector), detector.sightPixels)
         && fleeAway(unit, detector.pixel, "DarkTemplarEvade"))
@@ -229,7 +229,7 @@ object BeDarkTemplar extends Action {
     // only picks the direction. Overlords count fifteen seconds back,
     // like the evade above.
     Maff.minBy(unit.matchups.groupVs.detectors.filter(d =>
-      (d.likelyStillThere || (Zerg.Overlord(d) && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen)))) && ! Terran.SpiderMine(d)))(
+      (d.likelyStillThere || (Zerg.Overlord(d) && ! d.busted && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen)))) && ! Terran.SpiderMine(d)))(
       unit.pixelDistanceEdge(_)) match {
       case Some(detector) => fleeAway(unit, detector.pixel, "DarkTemplarReveal")
       case None =>
@@ -443,7 +443,7 @@ object BeDarkTemplar extends Action {
     DarkTemplarEvade.underDetection(
       target.pixel,
       unit.matchups.groupVs.detectors.view
-        .filter(d => (d.likelyStillThere || (Zerg.Overlord(d) && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen)))) && ! Terran.SpiderMine(d))
+        .filter(d => (d.likelyStillThere || (Zerg.Overlord(d) && ! d.busted && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen)))) && ! Terran.SpiderMine(d))
         .map(d => (d.pixel, d.sightPixels.toDouble)).toSeq)
 
   private def rememberedContact(unit: FriendlyUnitInfo): Option[UnitInfo] =

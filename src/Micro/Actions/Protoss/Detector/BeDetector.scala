@@ -244,7 +244,7 @@ object BeDetector extends Action with PerGame {
     if ( ! Protoss.Observer(unit)) return false
 
     val detector = Maff.minBy(With.units.enemy.view.filter(e =>
-      e.alive && e.unitClass.isDetector))(_.tileDistanceCenter(unit.pixel))
+      e.alive && e.visible && e.unitClass.isDetector))(_.tileDistanceCenter(unit.pixel))
     val detectorTiles = detector.map(e => unit.tileDistanceCenter(e.pixel)).getOrElse(Double.PositiveInfinity)
     val detectorVisible = detector.exists(_.visible)
     val hunterPixel = Maff.minBy(With.units.enemy.view.filter(e =>
@@ -294,7 +294,7 @@ object BeDetector extends Action with PerGame {
   private def keepOffVessels(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Observer(unit)) return false
 
-    Maff.minBy(With.units.enemy.view.filter(e => e.alive && Terran.ScienceVessel(e)))(unit.pixelDistanceEdge)
+    Maff.minBy(With.units.enemy.view.filter(e => e.alive && e.visible && Terran.ScienceVessel(e)))(unit.pixelDistanceEdge)
       .exists(vessel => {
         val distTiles = unit.tileDistanceEdge(vessel)
         if (DetectorSpread.standOffVesselLatched(unit.id, distTiles, detectorVisible = vessel.visible)) {
@@ -401,9 +401,13 @@ object BeDetector extends Action with PerGame {
     // under Overlord eyes (seven) while the escorts close in. Static
     // detectors keep the gun legs above, never this ring: a cannon
     // cannot chase, so standing seen-but-out-of-range costs nothing.
-    // Nearest mobile enemy detector, regardless of id: foe ids carry no seniority.
+    // Nearest live mobile detector (owner order): a ghost has no sight
+    // to stand off - standing off it hangs the eye while lurkers chew
+    // the pack. Foe ids carry no seniority; visibility does. The latch
+    // below repeats the visible requirement so the verdict never rests
+    // on one gate alone.
     val nearest = Maff.minBy(With.units.enemy.view.filter(e =>
-      e.alive && e.unitClass.isDetector && ! e.unitClass.isBuilding))(unit.pixelDistanceEdge)
+      e.alive && e.visible && e.unitClass.isDetector && ! e.unitClass.isBuilding))(unit.pixelDistanceEdge)
     // Latch-input probe: the standoff flips run-length-one in hunter
     // games and the latch itself is pinned, so either the detector set
     // or visibility flickers underneath it. Log the inputs per frame -
