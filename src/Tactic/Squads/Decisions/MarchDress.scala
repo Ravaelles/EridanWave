@@ -198,6 +198,20 @@ object MarchDress {
   def holdForContact(hasHittable: Boolean, threatInRange: Boolean): Boolean =
     hasHittable || threatInRange
 
+  /**
+   * Near-foe release (owner order): an armed enemy inside six tiles is
+   * contact, never patience - the line joins instead of posing while
+   * the duel closes, or it stands through the only volleys it will
+   * ever get. The first engager breaks the wait for the rest: nobody
+   * has fired yet, so the recent-fire reads stay clean and the line
+   * would pose forever. Pure tiles for the suite; the legs feed live
+   * warrior reads, fresh like the dress vintage.
+   */
+  val duelEngageTiles: Double = 6.0
+
+  def yieldsNearFoe(nearestFoeTiles: Double): Boolean =
+    nearestFoeTiles <= duelEngageTiles
+
   private val farWaiting = new Latch
 
   /**

@@ -150,4 +150,17 @@ class MarchDressSuite extends AnyFunSuite {
     assert(MarchDress.holdForContact(hasHittable = false, threatInRange = true))
     assert( ! MarchDress.holdForContact(hasHittable = false, threatInRange = false))
   }
+
+  test("contact breaks the wait: a foe inside six tiles is a duel, never patience") {
+    // Owner order: zealots with an enemy inside six tiles never wait
+    // for the pack - waiting through the only volleys they will ever
+    // get donates the pack one hull at a time. The first engager
+    // breaks the wait for the rest: nobody has fired yet, so the
+    // recent-fire reads stay clean and the line would pose forever.
+    assert(MarchDress.duelEngageTiles == 6.0)
+    assert(MarchDress.yieldsNearFoe(5.9))
+    assert(MarchDress.yieldsNearFoe(0.0))
+    assert( ! MarchDress.yieldsNearFoe(6.1))
+    assert( ! MarchDress.yieldsNearFoe(Double.PositiveInfinity))
+  }
 }

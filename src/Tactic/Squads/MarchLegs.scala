@@ -80,6 +80,17 @@ object MarchLegs extends BehaviorContract {
       unit.pixelDistanceEdge(_))
       .map(unit.pixelDistanceEdge(_) * Maff.inv32)
       .getOrElse(Double.PositiveInfinity)
+    // Near-foe release (owner order): an armed enemy inside six tiles
+    // is contact, never patience - first engager breaks every wait
+    // below so the line joins instead of posing through its volleys.
+    // Fresh like the dress vintage, so stale ghosts never charge us.
+    val foeCloseTiles = Maff.minBy(unit.matchups.enemies.view.filter(e =>
+      e.alive && e.likelyStillThere && e.unitClass.isWarrior &&
+      HuntBehavior.isFresh(With.framesSince(e.lastSeen), e.unitClass.isBuilding)))(
+      unit.pixelDistanceEdge(_))
+      .map(unit.pixelDistanceEdge(_) * Maff.inv32)
+      .getOrElse(Double.PositiveInfinity)
+    val foeClose = MarchDress.yieldsNearFoe(foeCloseTiles)
     val dressOpen            = SlotDiscipline.mayDress(
       firingNow         = unit.matchups.targetsInRange.nonEmpty && unit.cooldownLeft <= 0,
       framesSinceDamage = With.framesSince(unit.lastFrameTakingDamage),
@@ -125,13 +136,13 @@ object MarchLegs extends BehaviorContract {
     val contactHold = MarchDress.holdForContact(
       unit.matchups.targetsInRange.nonEmpty,
       unit.matchups.threatsInRange.exists(_.canAttack(unit)))
-    val (holding, homing)      = dressLeg(squad, unit, meanDistToGoalTiles, suicide, dressOpen, overwhelm, attacking, mateFighting)
+    val (holding, homing)      = dressLeg(squad, unit, meanDistToGoalTiles, suicide, dressOpen, overwhelm, attacking, mateFighting, foeClose)
     val (umsHolding, umsPixel) = umsHoldLeg(squad, unit, facts)
     val (assembling, assemblePixel, assembleStepped) = assembleFor(squad, unit)
     // One definition of drilling for march and technique alike (see
     // isDrilling): eyes and lone templars never drill.
     val drilling = MarchOrders.isDrilling(unit)
-    val drillHold = drilling && ! assembling && ! outliering && ! rallying && ! homing
+    val drillHold = drilling && ! foeClose && ! assembling && ! outliering && ! rallying && ! homing
     // Drill slot (owner order, 15Drag_v_16Drag): while the squad drills,
     // every warrior walks its own crescent slot instead of the leg
     // outputs above - one slot, one owner, no march/duel foot flap. The
@@ -147,7 +158,7 @@ object MarchLegs extends BehaviorContract {
     // No slots walked through contact (owner order, BetaStar grind):
     // a hull the enemy can already hit, or that can already hit back,
     // holds instead of walking its slot - the duel owns those feet.
-    val drillSlot = if ( ! suicide && ! verdictRetreat && templarPixel.isEmpty && ! overwhelm && ! mateFighting && ! outliering && ! contactHold &&
+    val drillSlot = if ( ! suicide && ! verdictRetreat && templarPixel.isEmpty && ! overwhelm && ! mateFighting && ! outliering && ! contactHold && ! foeClose &&
       unit.unitClass.isWarrior && unit.canMove && ! unit.agent.isScout && ! unit.flying && ! Protoss.DarkTemplar(unit) &&
       ! unit.formationEngage.exists(_.flanking) && drilling)
       ApproachEnemyFormation.crescentSlotFor(unit) else None
@@ -324,7 +335,7 @@ object MarchLegs extends BehaviorContract {
   // a pack that never revalidates its intel marches instead of posing
   // at home until the timeout. Same isFresh the hunt reads, so the
   // march and the mop-up never disagree about what counts as seen.
-  private def dressLeg(squad: Squad, unit: FriendlyUnitInfo, meanDistToGoalTiles: Double, suicide: Boolean, slotOpen: Boolean, overwhelm: Boolean, attacking: Boolean, mateFighting: Boolean): (Boolean, Boolean) = {
+  private def dressLeg(squad: Squad, unit: FriendlyUnitInfo, meanDistToGoalTiles: Double, suicide: Boolean, slotOpen: Boolean, overwhelm: Boolean, attacking: Boolean, mateFighting: Boolean, foeClose: Boolean): (Boolean, Boolean) = {
     // Fresh reinforcements never dress on an empty battlefield: with no
     // enemy inside twenty tiles there is nothing to dress for, so the
     // line marches instead of posing at the spawn. A strong compact pack
@@ -360,7 +371,7 @@ object MarchLegs extends BehaviorContract {
     // or duels instead of waiting out the fight. Cooling guns keep
     // today's hold - the volley cycle walks them through slots, never
     // through the guns.
-    val waiting      = ! overwhelm && ! suicide && slotOpen && MarchDress.noDressWhilePackFights(mateFighting) && (! squadFighting || unit.cooldownLeft >= MarchDress.fightingCooldownFrames) && ! (attacking && unit.cooldownLeft < MarchDress.fightingCooldownFrames) && MarchDress.shouldHoldForPack(
+    val waiting      = ! overwhelm && ! suicide && ! foeClose && slotOpen && MarchDress.noDressWhilePackFights(mateFighting) && (! squadFighting || unit.cooldownLeft >= MarchDress.fightingCooldownFrames) && ! (attacking && unit.cooldownLeft < MarchDress.fightingCooldownFrames) && MarchDress.shouldHoldForPack(
       squad.fightConsensus,
       enemyNear,
       skipCompactStrong,
@@ -395,6 +406,17 @@ object MarchLegs extends BehaviorContract {
     if (SquadState.update(squad, With.frame) != SquadState.FormationPending) return (false, unit.pixel, false)
 
     if (unit.matchups.targetsInRange.nonEmpty || unit.matchups.threatsInRange.nonEmpty) return (false, unit.pixel, false)
+
+    // Near-foe release (owner order): like the dress wait above, the
+    // rear-rank hold dissolves at six tiles - the hull advances with
+    // the line instead of posing behind it while the duel closes.
+    val foeCloseAssemble = MarchDress.yieldsNearFoe(Maff.minBy(unit.matchups.enemies.view.filter(e =>
+      e.alive && e.likelyStillThere && e.unitClass.isWarrior &&
+      HuntBehavior.isFresh(With.framesSince(e.lastSeen), e.unitClass.isBuilding)))(
+      unit.pixelDistanceEdge(_))
+      .map(unit.pixelDistanceEdge(_) * Maff.inv32)
+      .getOrElse(Double.PositiveInfinity))
+    if (foeCloseAssemble) return (false, unit.pixel, false)
 
     val mates = squad.units.filter(o => o.alive && o.unitClass.isWarrior && ! o.flying)
     if (mates.size < 2) return (false, unit.pixel, false)
