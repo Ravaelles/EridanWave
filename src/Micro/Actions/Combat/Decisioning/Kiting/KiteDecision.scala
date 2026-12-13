@@ -105,8 +105,10 @@ object KiteDecision {
       // volleys, flees and committed chasers keep their frames, and
       // below the bars: presses already claimed their Kites above.
       // Only the duel-close escape yields to the slot. Terran keeps
-      // today's legs.
-      .orElse(if (f.isDragoon && KiteDecision.holdsCoolingFormation(
+      // today's legs. Vetoed frames yield like the posture holds (I2):
+      // a blown margin or crowd owns the frame for the Away, never
+      // the slot (DragZeal_v_Zeal 2026-12-13).
+      .orElse(if (f.isDragoon && ! f.marginHold && ! f.crowdedHold && KiteDecision.holdsCoolingFormation(
         scope.zergRules, scope.pvpRules, f.hasVictim, f.cooldownLeft, f.totalHealth,
         f.nearestMeleeTiles, f.outrangedVictim, f.hydraClosing)) Some(StandDown) else None)
       .orElse(KiteDuelClose.duel(dragoon, zealot, scope.zergRules, scope.pvpRules, scope.terranPure, f))
