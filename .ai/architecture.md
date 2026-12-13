@@ -135,3 +135,4 @@ whole - these are pinned here instead)
 - Point-blank force (dormant, lost mirror A/B 2026-12-13): kernel pinned, dispatches nothing; returns only on a fresh A/B.
 - Drill-freeze rejoin (re-wired on ladder proof): I7 rejoin owns the feet home, outward freeze stays vetoed.
 - Reaver pair (ReaverVolley.mustShoot first + threatened-shuttle-flees): I3 the ready shot owns the frame, no walk outranks a volley; I1 a threatened hull flies before it ferries; I9 pure kernel.
+- Emergency eyes stay (emergencyCancelSet funds Forge + first cannon without Observatory/Observers): I2 the eyes own fallback detection frames when the cannon never breaks ground; I6 single scheduler, only the cancel set narrowed.

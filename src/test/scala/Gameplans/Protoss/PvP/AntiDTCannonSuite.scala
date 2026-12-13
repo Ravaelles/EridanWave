@@ -77,4 +77,17 @@ class AntiDTCannonSuite extends AnyFunSuite {
     assert( ! AntiDTCannon.orderCannonsNow(doForgeCannon = false, haveForge = true, dtLikely = true))
     assert( ! AntiDTCannon.orderCannonsNow(doForgeCannon = false, haveForge = false, dtLikely = false))
   }
+
+  test("the emergency refund never touches the eyes") {
+    // Owner order (2026-12-14, BetaStar 2026-11-25 game): the Observatory
+    // and morphing Observers are the fallback when the ordered cannon
+    // never breaks ground - the funders below still pay for the Forge
+    // and the first cannon, the eyes never do.
+    val set = AntiDTCannon.emergencyCancelSet
+    assert( ! set.contains(ProxyBwapi.Races.Protoss.Observer))
+    assert( ! set.contains(ProxyBwapi.Races.Protoss.Observatory))
+    assert(set.contains(ProxyBwapi.Races.Protoss.Probe))
+    assert(set.contains(ProxyBwapi.Races.Protoss.Gateway))
+    assert(set.contains(ProxyBwapi.Races.Protoss.DarkTemplar))
+  }
 }

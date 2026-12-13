@@ -236,16 +236,9 @@ object PvPIdeas extends MacroActions {
           Protoss.Pylon.mineralPrice + Protoss.PhotonCannon.mineralPrice
       if (With.self.minerals < needMinerals) {
         status("DTEmergencyCancel")
-        cancel(
-          Protoss.Probe,
-          Protoss.Gateway,
-          Protoss.Zealot,
-          Protoss.Dragoon,
-          Protoss.CitadelOfAdun,
-          Protoss.TemplarArchives,
-          Protoss.DarkTemplar,
-          Protoss.Observatory,
-          Protoss.Observer)
+        // Eyes stay (owner order 2026-12-14): the kernel owns the set,
+        // the Observatory and Observers never fund the refund.
+        cancel(AntiDTCannon.emergencyCancelSet: _*)
       }
 
       return false

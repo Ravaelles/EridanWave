@@ -89,4 +89,22 @@ object AntiDTCannon {
    */
   def emergencyCannonNow(enemyDTShown: Boolean, haveAnyCannon: Boolean): Boolean =
     enemyDTShown && ! haveAnyCannon
+
+  /**
+   * Emergency refund set (pure classes, owner order 2026-12-14, BetaStar
+   * 2026-11-25 game): when the wallet is short the emergency cancels
+   * these morphing sinks to fund the Forge and the first cannon - but
+   * never the Observatory or the Observers. One eye is the fallback
+   * when the ordered cannon never breaks ground (243 cancelled
+   * Observers, zero cannons, DT already inside); the funders below
+   * still pay, the eyes never do.
+   */
+  def emergencyCancelSet: Seq[ProxyBwapi.UnitClasses.UnitClass] = Seq(
+    ProxyBwapi.Races.Protoss.Probe,
+    ProxyBwapi.Races.Protoss.Gateway,
+    ProxyBwapi.Races.Protoss.Zealot,
+    ProxyBwapi.Races.Protoss.Dragoon,
+    ProxyBwapi.Races.Protoss.CitadelOfAdun,
+    ProxyBwapi.Races.Protoss.TemplarArchives,
+    ProxyBwapi.Races.Protoss.DarkTemplar)
 }
