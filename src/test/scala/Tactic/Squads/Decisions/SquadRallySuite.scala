@@ -116,6 +116,14 @@ class SquadRallySuite extends AnyFunSuite {
     assert( ! SquadRally.shouldJoinAlly(0.0))
   }
 
+  test("the rejoin commits only inside a packed pack") {
+    // Owner order, outlier-rally retry: on a scattered line the walk
+    // home is the v2 donation, so only a compact pack rallies.
+    assert(SquadRally.packCompact(0.0))
+    assert(SquadRally.packCompact(8.0))
+    assert( ! SquadRally.packCompact(8.01))
+  }
+
   test("a retreating warrior never rallies, others keep their legs") {
     assert(SquadRally.mayRally(isWarrior = true, wantsFight = true))
     assert( ! SquadRally.mayRally(isWarrior = true, wantsFight = false))

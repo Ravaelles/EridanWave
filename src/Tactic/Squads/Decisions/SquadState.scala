@@ -62,7 +62,7 @@ object SquadState extends PerGame {
    * real stage, so neither side drifts silently.
    */
   val SurvivalPack: Set[String] = Set(
-    "Aim")
+    "TopPriority", "Aim")
   // CooldownToSlot unlisted while disabled (owner order): no dispatched
   // stage needs an allow-list entry, and the permission suite requires
   // every allowed name to map to a real dispatched stage.

@@ -82,6 +82,13 @@ class MarchDressSuite extends AnyFunSuite {
     assert( ! MarchDress.holdDress(424244, 1.8))
   }
 
+  test("no dressing while the pack fights") {
+    // Owner order: a mate fighting means the line joins instead of
+    // posing - no drill slots, no dress holds, the duel owns the feet.
+    assert(MarchDress.noDressWhilePackFights(mateFighting = false))
+    assert( ! MarchDress.noDressWhilePackFights(mateFighting = true))
+  }
+
   test("outlier wait latches the same band on its own home") {
     val id = 515151
     assert( ! MarchDress.outlierHold(id, 0.0))

@@ -290,17 +290,21 @@ object MarchOrders extends BehaviorContract {
    * Outlier rally need (one predicate for the brawl, the outer gate,
    * the safety and the terminal): the shared stand-down vote plus the
    * arrival band - an arrived hull brawls with its pack instead of
-   * standing down. Fliers never stand down above, so the ground
-   * centroid is the only home this reads. The march rally leg keeps
-   * its own raw vote (it walks arrived hulls through home instead of
-   * holding them), like the outlier leg below.
+   * standing down. Compact packs only (owner order, outlier-rally
+   * retry): the duel stands down for a rejoining hull exactly where
+   * the march rallies it, so the two phases never flap. Fliers never
+   * stand down above, so the ground centroid is the only home this
+   * reads. The march rally leg keeps its own raw vote (it walks
+   * arrived hulls through home instead of holding them).
    */
-  @deprecated("Rally into pack disabled by owner order 2026-12-10: outliers hold their ground and fight instead of rejoining the centroid. Kept for reference.", "2026-12-10")
   def outlierNeedsRally(unit: FriendlyUnitInfo): Boolean = {
-    if (true) return false
+    val squad = unit.squad.getOrElse(return false)
+    val pack = squad.centroidGround
+    val spread = squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior)
+      .map(_.pixelDistanceCenter(pack) * Mathematics.Maff.inv32).foldLeft(0.0)(_ max _)
 
-    outlierStandsDown(unit) &&
-      unit.pixelDistanceCenter(unit.squad.map(_.centroidGround).getOrElse(unit.pixel)) > outlierArrivalTiles * 32.0
+    outlierStandsDown(unit) && Tactic.Squads.Decisions.SquadRally.packCompact(spread) &&
+      unit.pixelDistanceCenter(squad.centroidGround) > outlierArrivalTiles * 32.0
   }
 
   /**

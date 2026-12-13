@@ -119,6 +119,14 @@ object MarchDress {
       ! targetsInRange &&
       ! threatInReach
 
+  /**
+   * No dressing while the pack fights (owner order): a mate fighting
+   * means the line joins instead of posing - no drill slots, no dress
+   * holds, the duel owns the feet. Pure flags for the suite.
+   */
+  def noDressWhilePackFights(mateFighting: Boolean): Boolean =
+    ! mateFighting
+
   /** A pack this strong marches through instead of dressing, in value. */
   val strongArmyStrength: Double = 150.0
 

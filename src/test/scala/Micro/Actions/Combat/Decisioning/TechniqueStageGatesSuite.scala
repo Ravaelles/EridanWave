@@ -3,9 +3,15 @@ package Micro.Actions.Combat.Decisioning
 import bwapi.UnitType
 import org.scalatest.funsuite.AnyFunSuite
 import testkit.TestKit
-import Micro.Actions.Combat.Decisioning.Combat.Technique.{AimStage, DragoonStandStage, RetreatStage, WalkStage}
+import Micro.Actions.Combat.Decisioning.Combat.Technique.{AimStage, DragoonStandStage, RetreatStage, TopPriorityStage, WalkStage}
 
 class TechniqueStageGatesSuite extends AnyFunSuite {
+
+  test("top priority answers for every hull: survival outranks everything") {
+    TestKit.seedWorld()
+    assert(TopPriorityStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
+    assert(TopPriorityStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
+  }
 
   test("walking needs legs, aiming needs their absence") {
     TestKit.seedWorld()

@@ -15,6 +15,7 @@ import Micro.Actions.Combat.Decisioning.Skirmish.HandleEnemyCombatBuildings
 class BehaviorCoverageSuite extends AnyFunSuite {
 
   private val fight: Map[String, Seq[String]] = Map(
+    "TopPriority" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
     "Walk" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
     "Aim" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
     "DragoonStand" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),

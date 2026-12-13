@@ -23,9 +23,9 @@ class FightFlowOrderSuite extends AnyFunSuite {
       FightPhase.March))
   }
 
-  test("dodge stands parked: the phase stays, no leg runs in it") {
+  test("dodge runs the top-priority reflexes") {
     val stages = FightFlow.order.toMap.apply(FightPhase.Dodge)
-    assert(stages.isEmpty)
+    assert(stages.map(_._1.name) == Vector("TopPriority"))
   }
 
   test("the cut phases are gone from the table, not just empty") {

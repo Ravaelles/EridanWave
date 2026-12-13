@@ -118,3 +118,6 @@ whole - these are pinned here instead)
 - Contact hold (holdForContact + marchLegs fallthrough): I1/I7 duel owns in-range feet; I9 pure kernel.
 - Join discipline (mayJoin): I7 flying support never rejoins; I9.
 - Choke hold (MainChokeHold + SquadDefendBase): I8 post range with release; I6 one posture vote per squad.
+- Top-priority reflexes (TopPriorityStage, Dodge pre-gate): I1 survival + opportunistic shots outrank every phase, squadless included; I9 legs stay pure, the stage only orders them first.
+- Outlier rally, compact packs only (march leg + duel safety share the vote): I1/I7 far vanguard rejoins instead of dueling alone or posing; I8 latched vote, arrival hands back; I10 needs a game.
+- No forming while the pack fights (march dress + drill slot yield): I1/I2 the duel owns those feet; I9 pure kernel.

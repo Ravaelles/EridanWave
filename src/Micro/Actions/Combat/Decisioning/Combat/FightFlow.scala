@@ -1,7 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Combat
 
 import Micro.Actions.Combat.Decisioning.Combat.Engage.{CloseDuelStage, ClusterRejoinStage, ContainFireStage, CoolingSlideDuelStage, ForcedAttackDuelStage, FormationDuelStage, KiteDuelStage, VolleyDuelStage}
-import Micro.Actions.Combat.Decisioning.Combat.Technique.{AimStage, DragoonStandStage, RetreatStage, WalkStage}
+import Micro.Actions.Combat.Decisioning.Combat.Technique.{AimStage, DragoonStandStage, RetreatStage, TopPriorityStage, WalkStage}
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 
 import Micro.Actions.BehaviorContract
@@ -29,8 +29,10 @@ object FightFlow extends BehaviorContract {
    */
   val order: Vector[(FightPhase, Vector[(BehaviorStage, Boolean)])] = Vector(
     // Dodge leg cut by the core-cut (owner order): the phase stays as a
-    // concept (pre-gates, families), but no leg runs in it for now.
-    FightPhase.Dodge -> Vector(),
+    // concept (pre-gates, families), but only the top-priority reflexes
+    // run in it - everything else moved to src-unused/.
+    FightPhase.Dodge -> Vector(
+      (TopPriorityStage, false)),
     FightPhase.Retreat -> Vector(
       (RetreatStage, false)),
     FightPhase.Shoot -> Vector(

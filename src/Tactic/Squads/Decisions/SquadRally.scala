@@ -147,11 +147,24 @@ object SquadRally {
     * the foe radius - past it the walk home never crosses contact. */
   def rallyClear(nearestFoeTiles: Double): Boolean =
     nearestFoeTiles > rallyFoeTiles
-  /** Marching units this far from their nearest ally close ranks instead of milling. */
+  /** Close ranks (pure tiles for the suite): a unit adrift from its nearest
+    * ally rejoins instead of milling - consensus only, so guards and
+    * defenders keep their posts instead of bunching up. */
   val allyJoinTiles: Double = 0.6
 
   def shouldJoinAlly(distTiles: Double): Boolean =
     distTiles >= allyJoinTiles
+
+  /**
+   * Compact pack (owner order, outlier-rally retry): the rejoin commits
+   * only inside a packed pack - on a scattered line the walk home is
+   * the v2 donation (long walks veto the kite/duel while the hull
+   * mills across the map). Pure tiles for the suite.
+   */
+  val outlierCompactTiles: Double = 8.0
+
+  def packCompact(spreadTiles: Double): Boolean =
+    spreadTiles <= outlierCompactTiles
 
   /** Templar escort standoff, in tiles: the anchor sits this far behind
     * the pack centroid away from the nearest threat - close enough to
