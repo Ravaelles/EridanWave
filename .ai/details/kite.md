@@ -25,4 +25,7 @@ suite green post-fix. A/B void: WITH DragZeal 0-2 k1/l10 + ZealDrag
 both variants lose everything on a map won 2-0 that afternoon on the
 same WITHOUT tree; NOATTACH mid-WITH sick-boxed the comparison.
 Stand-die deaths leaned 1 (WITH) vs 5 (WITHOUT), unjudged. Retry on a
-healthy box: DragZeal 3+3 decisive; suite revives from git.
+healthy box 2026-12-13, DragZeal 3+3: WITH 0-3 k1/l15 stand-dies 5 vs
+WITHOUT 0-3 k4/l15 stand-dies 5 - lean evaporated, kills favor WITHOUT.
+WITHOUT kept (best-kept-wins); gate closed, design stays for the
+record only.
