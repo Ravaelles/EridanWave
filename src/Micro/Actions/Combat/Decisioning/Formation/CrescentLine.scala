@@ -41,13 +41,15 @@ object CrescentLine {
     * so slots are always a direction, never a destination. */
   val closeMarginTiles: Double = 1.0
 
-  /** Rank floor for guns, in tiles (owner order, 16Drag, override of
-    * the ZealDrag-kept nine): the arc never stands a firing line inside
-    * eleven of the anchor - the nine-tile line dressed under reaching
-    * fire and lost the mirror grind, so the rank moves two tiles out.
-    * Watch: the ZealDrag A/B kept nine (ten donated), revisit if the
-    * eleven-tile line yields the grind without buying anything. */
-  val rangedFloorTiles: Double = 11.0
+  /** Rank floor for guns, in tiles (owner order, 15Drag_v_16Drag):
+    * the arc never stands a firing line inside this of the anchor - a
+    * rank dressed under the enemy's reach donates the line instead of
+    * receiving the charge. Nine for Protoss guns: the line stands a
+    * full three past max range instead of trading at its edge. A/B
+    * verdict on ZealDrag (WITH 0-3 k11 vs WITHOUT 1-2 k20): the ten-tile
+    * standoff donated the race without buying anything, so the nine-tile
+    * floor stands. */
+  val rangedFloorTiles: Double = 9.0
 
   /** Rank floor for blades, in tiles (owner order, 15Drag_v_16Drag):
     * the arc never collapses its blades onto the anchor - a rank
