@@ -324,8 +324,11 @@ object MarchLegs extends BehaviorContract {
     // enemy inside twenty tiles there is nothing to dress for, so the
     // line marches instead of posing at the spawn. A strong compact pack
     // with no armed enemy in sight marches through for the same reason.
+    // Armed means warriors: Overlords, scouts and ghosts never own the
+    // dress, so the column walks out instead of stepping forward and
+    // back in front of them.
     val enemyNear = unit.matchups.enemies.exists(e =>
-      e.alive && e.likelyStillThere && HuntBehavior.isFresh(With.framesSince(e.lastSeen), e.unitClass.isBuilding) &&
+      e.alive && e.likelyStillThere && e.unitClass.isWarrior && HuntBehavior.isFresh(With.framesSince(e.lastSeen), e.unitClass.isBuilding) &&
       MarchDress.enemyNear(unit.pixelDistanceEdge(e) * Maff.inv32))
     val skipCompactStrong = MarchDress.shouldSkipWait(
       squad.warriorsCasters.map(_.subjectiveValue).sum,
