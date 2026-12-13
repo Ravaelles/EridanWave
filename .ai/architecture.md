@@ -105,7 +105,7 @@ whole - these are pinned here instead)
 
 - Volley (VolleyDuelStage + VolleyHold + ContainFire): I1 unclaimed loaded frames hold and shoot; I3 permission inline; I4 designated == hittable.
 - Retreat (RetreatVote bus + RetreatStage + MotionVerdict): I6 one verdict; I8 held verdict, timed release; I7 march owns withdrawing feet only through its verdict.
-- Kite (cut 2026-12, stage in src-unused): a margin/crowd-blocked volley must name its owner every frame (hold or charge), never dress-march by fallthrough (I1/I2).
+- Kite (KiteDuelStage restored 2026-12-13 after the core-cut comparison game): a margin/crowd-blocked volley must name its owner every frame (hold or charge), never dress-march by fallthrough (I1/I2).
 - Close (CloseDuelStage + ForcedAttack + packfought hold): I2 - a declined charge names its owner (forced-attack window, formation slot, explicit hold).
 - Formation (FormationDuelStage + slots + drill): I7 slots own feet; I8 drill latch with contact release; I9 dress never vetoes a loaded volley.
 - Targeting (Target ladder + filters): I4 in-range means pickable (worker discipline is the race-gated exception); I5 one ladder, first claim wins.
