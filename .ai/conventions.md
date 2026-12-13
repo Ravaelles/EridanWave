@@ -135,3 +135,5 @@ Ordered most to least important. Each is one rule; keep them short.
     traces, k0/l0 timeouts), and prefer per-frame rates over
     totals where foe variance dominates. A batch that cannot
     decide is not run twice.
+
+38. **Doctrine gate (owner order 2026-12-13): no behavior change without a verdict.** Before implementing, the assistant states: (1) the frame - which unit, what happens today per trace/log, what should happen instead; (2) the invariant(s) at stake from `.ai/architecture.md`; (3) the verdict: PROCEED, REDIRECT (with the concrete alternative), or REFUSE (with the reason). A new veto must name its fallback owner; a new decider merges into the existing vote-holder; a threshold tweak needs a game first. Green tests are necessary, never sufficient - suites pin parts, the invariants pin the whole. An explicit owner override after a REFUSE is always allowed, but the commit message marks it as such and opens a watch item, so future breakage traces back to the decision, not to the code.
