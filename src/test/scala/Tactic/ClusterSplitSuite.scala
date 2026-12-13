@@ -37,4 +37,18 @@ class ClusterSplitSuite extends AnyFunSuite {
     assert( ! ClusterSplit.keepSingles(vsProtoss = false, totalWarriors = 10))
     assert( ! ClusterSplit.keepSingles(vsProtoss = false, totalWarriors = 24))
   }
+
+  test("small PvP and PvZ armies hold no base squads at all") {
+    // Owner order: below twenty warriors every base-assigned hull
+    // marches with Alpha instead of feeding piecemeal - no defense
+    // divisions, no standing guards, and a threatened main pulls the
+    // whole deathball home. Terran keeps today's split (mines need
+    // answers even small).
+    assert(ClusterSplit.holdDeathball(vsProtoss = true, vsZerg = false, totalWarriors = 0))
+    assert(ClusterSplit.holdDeathball(vsProtoss = true, vsZerg = false, totalWarriors = 19))
+    assert(ClusterSplit.holdDeathball(vsProtoss = false, vsZerg = true, totalWarriors = 9))
+    assert( ! ClusterSplit.holdDeathball(vsProtoss = true, vsZerg = false, totalWarriors = 20))
+    assert( ! ClusterSplit.holdDeathball(vsProtoss = false, vsZerg = true, totalWarriors = 100))
+    assert( ! ClusterSplit.holdDeathball(vsProtoss = false, vsZerg = false, totalWarriors = 9))
+  }
 }

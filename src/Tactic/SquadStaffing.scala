@@ -42,6 +42,30 @@ final class SquadStaffing(tactician: Tactician) {
   private def enemyCensus(enemies: Iterable[UnitInfo]): String =
     enemies.toSeq.groupBy(_.unitClass.toString).toSeq.sortBy(-_._2.size).map { case (c, us) => f"$c(${us.size})" }.mkString(" ")
   private def armyWarriors: Int = With.units.ours.count(_.unitClass.isWarrior)
+
+  /**
+   * Small deathball holds every hull (thin game seam over the suite
+   * kernel): ladder PvP/PvZ below twenty warriors staffs no
+   * base-assigned squads and recalls the ones it holds - every warrior
+   * marches with Alpha instead of feeding piecemeal. UMS keeps today's
+   * draft (baseless maps staff no home squads anyway).
+   */
+  private def smallDeathball: Boolean =
+    ! With.umsMode &&
+      (With.enemies.exists(_.isProtoss) || With.enemies.exists(_.isZerg)) &&
+      ClusterSplit.keepTogether(armyWarriors)
+
+  // Small deathball recalls its guards (owner order, PvP/PvZ): every
+  // base-assigned warrior rejoins Alpha instead of holding a division
+  // or a post the draft below skips - the threatened base pulls the
+  // whole squad home through the attack vote instead of detaching it.
+  private def recallBaseDefenders(): Unit = {
+    (tactician.defenseSquads.values.toVector :+ tactician.baseGuards)
+      .flatMap(_.units).filter(_.unitClass.isWarrior).foreach(u => {
+        tactician.attackSquad.addUnit(u)
+        With.recruiter.lockTo(tactician.attackSquad.lock, u)
+      })
+  }
   private def noteDefenseStaffed(reason: String, units: Int, enemies: String): Unit = {
     if (units > 0) defenseReasons += f"$reason:${units}war $enemies [army $armyWarriors]"
   }
@@ -58,11 +82,20 @@ final class SquadStaffing(tactician: Tactician) {
       .sortBy(u => (u.unitClass.isTransport, - u.frameDiscovered)) // New units first, with transports after other candidates so squads that need them can still claim them
     val freelancerCountInitial  = freelancers.size
 
-    fillDefenseSquads(squadsDefending, freelancers)
-    defendVsMutas(freelancers)
-    defendVsDrops(freelancers, freelancerCountInitial)
-    defendVsBreach(freelancers)
-    staffBaseGuards(freelancers)
+    // Small deathball holds every hull (owner order, PvP/PvZ): below
+    // twenty warriors the draft skips base-assigned squads outright and
+    // recalls the ones it holds - the first freelancer draft below would
+    // otherwise split a 9-unit army across the base and Alpha. Terran
+    // and bigger armies keep today's draft and trim.
+    if ( ! smallDeathball) {
+      fillDefenseSquads(squadsDefending, freelancers)
+      defendVsMutas(freelancers)
+      defendVsDrops(freelancers, freelancerCountInitial)
+      defendVsBreach(freelancers)
+      staffBaseGuards(freelancers)
+    } else {
+      recallBaseDefenders()
+    }
     // A threatened base with a small army owns every warrior: the cluster
     // consolidates home instead of trimming defenders back out, so the
     // split-trim below stays out of the way while consolidation runs.
@@ -287,14 +320,14 @@ final class SquadStaffing(tactician: Tactician) {
   }
   private def fillAttackSquad(freelancers: ListBuffer[FriendlyUnitInfo], squadsDefending: Seq[(DefenseDivision, SquadDefendBase)]): Unit = {
     val smallArmy = ClusterSplit.keepTogether(With.units.ours.count(_.unitClass.isWarrior))
-    if (smallArmy && squadsDefending.nonEmpty) {
+    if (smallArmy && squadsDefending.nonEmpty && ! smallDeathball) {
       consolidateSmallArmy(squadsDefending, freelancers)
 
       return
     }
 
     if (smallArmy) recallSplinters()
-    if (shouldStaffAttackSquad(freelancers)) {
+    if (shouldStaffAttackSquad(freelancers) || smallDeathball) {
       primeAttackSquadQualities()
       Assignment.unitsPick(freelancers, Seq(tactician.attackSquad))
     } else if (With.geography.ourBases.nonEmpty) {

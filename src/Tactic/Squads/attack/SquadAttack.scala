@@ -15,6 +15,8 @@ import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitTracking.UnorderedBuffer
 import Tactic.Squads.Decisions.AttackModeVote
 import Tactic.Squads.Decisions.AttackModes._
+import Tactic.ClusterSplit
+import Tactic.Squads.Decisions.OurBaseUnderAttack
 import Utilities.In
 import Utilities.Time.Minutes
 import Utilities.UnitFilters.{IsBuilding, IsWorker}
@@ -169,6 +171,18 @@ class SquadAttack extends Squad {
       defendHome = false,
       attacking = With.blackboard.wantToAttack())
     val defendBase = if ( ! wouldStage) None else threatenedBase
+    // Small deathball recalls (owner order, PvP/PvZ): below twenty
+    // warriors a threatened main pulls the whole squad home even when
+    // Alpha is out attacking - no detachments exist to answer instead,
+    // so the attack vote owns the return. Staging packs keep today's
+    // intruder answer above; burrowed and fogged ghosts never recall.
+    val smallRecall = ! With.umsMode &&
+      (With.enemies.exists(_.isProtoss) || With.enemies.exists(_.isZerg)) &&
+      ClusterSplit.keepTogether(With.units.ours.count(_.unitClass.isWarrior)) &&
+      OurBaseUnderAttack.atLeastSingleEnemy(
+        With.geography.ourMain.heart.center,
+        With.units.enemy.view.filter(e => e.alive && e.visible && e.unitClass.isWarrior).map(_.pixel).toSeq)
+    val recallBase = if (smallRecall) Some(With.geography.ourMain) else defendBase
 
     // Weak PvZ turtle (owner order): a tiny force - thin backbone, a
     // handful of warriors, at most one Dragoon - sits the main base
@@ -197,7 +211,7 @@ class SquadAttack extends Squad {
       enemyBasesOccupied.nonEmpty,
       proxies.nonEmpty,
       With.umsMode && huntDestination.isDefined,
-      defendBase.isDefined,
+      defendBase.isDefined || recallBase.isDefined,
       defendMain,
       wouldStage && defendBase.isEmpty,
       MacroFacts.killPotential,
@@ -270,13 +284,14 @@ class SquadAttack extends Squad {
 
       case AttackModeVote.DefendHome =>
         // Intruder past the staged line (owner order): a land warrior
-        // already closer to home than the pack has walked past it - the
-        // pack defends the threatened base instead of posing mid-map.
+        // already closer to home than the pack has walked past it - or a
+        // small deathball recalled outright - the pack defends the
+        // threatened base instead of posing mid-map.
         // Targets stay around the pack; the staging can wait for a
         // clear road home.
         setMode(
           DefendBase,
-          defendBase.map(_.heart.center).getOrElse(With.geography.ourMain.heart.center),
+          recallBase.orElse(defendBase).map(_.heart.center).getOrElse(With.geography.ourMain.heart.center),
           SquadTargeting.rankedAround(this))
 
       case AttackModeVote.DefendMain =>

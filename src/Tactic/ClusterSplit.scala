@@ -18,6 +18,17 @@ object ClusterSplit {
 
   def keepTogether(totalWarriors: Int): Boolean = totalWarriors < minSplitArmy
 
+  /**
+   * Small deathball holds every hull (owner order, PvP/PvZ): below
+   * twenty warriors no base-assigned squad exists - no defense
+   * divisions, no standing guards - every warrior marches with Alpha,
+   * and a threatened main pulls the whole squad home. Terran keeps
+   * today's split at every size (mines and siege need answers even
+   * small); ladder only, baseless maps never staff home squads anyway.
+   */
+  def holdDeathball(vsProtoss: Boolean, vsZerg: Boolean, totalWarriors: Int): Boolean =
+    (vsProtoss || vsZerg) && keepTogether(totalWarriors)
+
   /** Percent of warriors that must stay with the main cluster. */
   val mainPercent: Int = 55
 
