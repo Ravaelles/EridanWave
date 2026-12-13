@@ -57,4 +57,18 @@ class NearestShotSuite extends AnyFunSuite {
     assert(NearestShot.weakestGun(Seq(pylon)) == None)
     assert(NearestShot.weakestGun(Seq.empty) == None)
   }
+
+  test("a suicide charge fights the army and the guns, never the nearest Gateway") {
+    // Owner order (Beta base race): a base assault walks at Dragoons
+    // and Cannons before harmless production - chewing the nearest
+    // Gateway past a firing Cannon while Dragoons answer for free
+    // donates the won game. Same tiers as the wall chew, one home.
+    TestKit.seedWorld()
+    val gateway = foe(UnitType.Protoss_Gateway, 10, 0, 500)
+    val cannon = foe(UnitType.Protoss_Photon_Cannon, 11, 96, 100)
+    val dragoon = foe(UnitType.Protoss_Dragoon, 12, 160, 100)
+    assert(NearestShot.pickStaticFight(Seq(gateway, cannon, dragoon), _.id).contains(dragoon))
+    assert(NearestShot.pickStaticFight(Seq(gateway, cannon), _.id).contains(cannon))
+    assert(NearestShot.pickStaticFight(Seq(gateway), _.id).contains(gateway))
+  }
 }
