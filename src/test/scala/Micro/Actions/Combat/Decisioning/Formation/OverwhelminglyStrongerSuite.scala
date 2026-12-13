@@ -38,4 +38,16 @@ class OverwhelminglyStrongerSuite extends AnyFunSuite {
     assert( ! OverwhelminglyStronger.globally(10.0, 0.0))
     assert( ! OverwhelminglyStronger.globally(0.0, 0.0))
   }
+
+  test("a five-to-one local crush skips formation even against global reinforcements") {
+    // Owner order: fifteen guns milling around one worker donate the
+    // whole advance - at five-to-one locally the line walks the kill
+    // down instead of dressing for it, whatever marches in behind.
+    assert(OverwhelminglyStronger.overwhelmLocalCrushRatio == 5.0)
+    assert(OverwhelminglyStronger.crushLocally(500.0, 100.0))
+    assert(OverwhelminglyStronger.crushLocally(500.0, 99.9))
+    assert( ! OverwhelminglyStronger.crushLocally(499.9, 100.0))
+    assert( ! OverwhelminglyStronger.crushLocally(1000.0, 0.0))
+    assert( ! OverwhelminglyStronger.crushLocally(0.0, 0.0))
+  }
 }

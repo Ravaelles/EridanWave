@@ -5,7 +5,8 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 /**
  * The one decision point for overwhelming force: two-and-a-half times
  * the local skim strength AND four times the global skim means no
- * formations anywhere. Dressing the line, holding slots and sliding in
+ * formations anywhere - or five times local alone, which walks the
+ * kill down instead of dressing for it. Dressing the line, holding
  * formation all cost time the overwhelming force should spend attacking.
  * Either side below its bar still dresses: a local edge means nothing
  * against the reinforcements marching in, and a global edge means
@@ -21,8 +22,23 @@ object OverwhelminglyStronger {
   /** ...and this global skim ratio or better. Both must hold. */
   val overwhelmGlobalRatio: Double = 4.0
 
+  /** Local crush bar, in ratio: at five-to-one the line walks the kill
+    * down instead of dressing for it, whatever marches in behind. */
+  val overwhelmLocalCrushRatio: Double = 5.0
+
   def locally(usSkim: Double, foeSkim: Double): Boolean =
     foeSkim <= 0 || usSkim / foeSkim >= overwhelmLocalRatio
+
+  /**
+   * Measured crush (pure numbers for the suite, owner order): five
+   * guns on one worker do not dress around it - the pack walks the
+   * kill down instead of milling in formation while it runs.
+   * Unknown strength never crushes, like never skips: at spawn the
+   * enemy total reads zero, and that is exactly the march where the
+   * line forms.
+   */
+  def crushLocally(usSkim: Double, foeSkim: Double): Boolean =
+    foeSkim > 0 && usSkim / foeSkim >= overwhelmLocalCrushRatio
 
   /**
    * Globally overwhelming (pure numbers for the suite): four-to-one with
@@ -50,8 +66,10 @@ object OverwhelminglyStronger {
   def skipFormation(unit: FriendlyUnitInfo): Boolean = {
     val local = unit.combatForecast.exists(battle =>
       measuredLocally(battle.us.skimStrengthTotal, battle.enemy.skimStrengthTotal))
-    local && globally(
+    val crush = unit.combatForecast.exists(battle =>
+      crushLocally(battle.us.skimStrengthTotal, battle.enemy.skimStrengthTotal))
+    (local && globally(
       Lifecycle.With.battles.globalAttack.us.skimStrengthTotal,
-      Lifecycle.With.battles.globalAttack.enemy.skimStrengthTotal)
+      Lifecycle.With.battles.globalAttack.enemy.skimStrengthTotal)) || crush
   }
 }
