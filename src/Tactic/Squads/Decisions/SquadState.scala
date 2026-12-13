@@ -225,6 +225,21 @@ object SquadState extends PerGame {
   def packFighting(engagedUpon: Boolean, engagingOn: Boolean, framesSinceDamage: Int, framesSinceFired: Int): Boolean =
     engagingOn || engagedUpon || MarchDress.foughtRecently(framesSinceDamage, framesSinceFired)
 
+  /** Help radius, in tiles: a worker bleeding inside this of the pack
+    * (handover) or the hull (march legs) drafts warriors instead of
+    * posing - workers potshot all game, so only wounds count, never
+    * outgoing fire. Same thirty frames as the dress wait, one vintage. */
+  val workerHelpTiles: Double = 12.0
+
+  /**
+   * Bleeding-worker draft (pure flags for the suite, owner order,
+   * Steamhammer worker defense): zealots support fighting workers
+   * instead of dressing while they die - a nearby worker taking
+   * damage is a fight the line joins.
+   */
+  def workersNeedHelp(workerDamagedRecently: Boolean, workerDistTiles: Double): Boolean =
+    workerDamagedRecently && workerDistTiles <= workerHelpTiles
+
   /**
    * Dragoon screen (pure flags for the suite, mirror of the Zealot
    * leash): guns never enter contact before the blades - a dragoon
@@ -435,7 +450,12 @@ object SquadState extends PerGame {
     // than sight range); ladder keeps the twelve-tile dress edge.
     val drillGap = if (With.umsMode && minGap < Double.PositiveInfinity) math.min(medianGap, foeNearTiles) else medianGap
     val anyFighting = warriors.exists(o =>
-      SquadState.packFighting(o.matchups.engagedUpon, o.matchups.engagingOn, With.framesSince(o.lastFrameTakingDamage), With.framesSince(o.lastFrameStartingAttack)))
+      SquadState.packFighting(o.matchups.engagedUpon, o.matchups.engagingOn, With.framesSince(o.lastFrameTakingDamage), With.framesSince(o.lastFrameStartingAttack))) ||
+      Maff.minBy(With.units.ours.view.filter(o =>
+        o.alive && o.unitClass.isWorker &&
+        MarchDress.foughtRecently(With.framesSince(o.lastFrameTakingDamage), Int.MaxValue)))(
+        o => o.pixelDistanceEdge(median)).map(o => o.pixelDistanceEdge(median) * Maff.inv32).exists(d =>
+        SquadState.workersNeedHelp(workerDamagedRecently = true, workerDistTiles = d))
     // Pressure handover (owner order, 4+3Zeal): a foe that can
     // already hit the pack's heart ends the drill outright - the
     // line fights instead of posing through the first volley. Heart,

@@ -187,4 +187,15 @@ class SquadStateSuite extends AnyFunSuite {
     assert( ! SquadState.packFighting(engagedUpon = false, engagingOn = false, framesSinceDamage = 9999, framesSinceFired = 9999))
     assert( ! SquadState.packFighting(engagedUpon = false, engagingOn = false, framesSinceDamage = 31, framesSinceFired = 31))
   }
+
+  test("a bleeding worker drafts the line: wounds mean a real fight, potshots do not") {
+    // Owner order (Steamhammer worker defense): zealots must support
+    // fighting workers instead of posing - a worker taking damage is
+    // a fight, a worker merely potshotting is Saturday. Same thirty
+    // frames as the dress wait, one vintage.
+    assert(SquadState.workerHelpTiles == 12.0)
+    assert(SquadState.workersNeedHelp(workerDamagedRecently = true, workerDistTiles = 11.9))
+    assert( ! SquadState.workersNeedHelp(workerDamagedRecently = false, workerDistTiles = 0.0))
+    assert( ! SquadState.workersNeedHelp(workerDamagedRecently = true, workerDistTiles = 12.1))
+  }
 }
