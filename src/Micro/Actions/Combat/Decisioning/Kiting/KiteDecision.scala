@@ -168,19 +168,6 @@ object KiteDecision {
         // it could shoot from, holds and margins notwithstanding. Mirror
         // duels only: hydras and lings keep their own frames.
         case Kite(_) if scope.pvpRules && f.isDragoon && f.shieldWound <= dragoon.loadedPlantShieldWound && KiteVolley.plantsLoadedVolley(f.cooldownLeft, f.totalHealth, f.hasVictim, f.hasHittable) => HoldVolley
-        // PvP dragoon mirror (owner order, 16Drag): fresh shields or a
-        // nearly-loaded gun never kite - the hull stands and spends its
-        // volley instead of yielding ground; a wounded hull pressed by
-        // two or more ranged guns kites instead of trading into focus
-        // fire. Mirror duels only: other matchups keep their frames.
-        // A melee presser keeps the wounded-duel behavior (owner order,
-        // 1DragWounded): a dying hull yields closing blades until loaded
-        // instead of trading standing - the stand-down below is for the
-        // ranged grind, never for a blade on top.
-        case _ if scope.pvpRules && f.isDragoon && dragoon == KiteProfiles.DragoonVsDragoons && f.shieldWound > 18 && f.cooldownLeft > 8 && f.rangedAttackers >= 2 =>
-          Kite(packMeleeNearby = f.hasMeleeNearby)
-        case Kite(_) if scope.pvpRules && f.isDragoon && dragoon == KiteProfiles.DragoonVsDragoons && ! f.hasMeleeNearby && (f.shieldWound <= 18 || f.cooldownLeft <= 8) =>
-          StandDown
         case other => other
       }
       .getOrElse(StandDown)

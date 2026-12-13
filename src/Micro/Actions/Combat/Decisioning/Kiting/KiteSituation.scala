@@ -27,10 +27,6 @@ final case class KiteSituation(
   meleeChase: Boolean,
   lingChase: Boolean = false,
   gunsNear: Boolean,
-  /** Ranged pressers inside the chase band (owner order, 16Drag mirror):
-    * ranged guns able to hit us - the mirror-duel stand counts them,
-    * not merely their presence somewhere on the map. */
-  rangedAttackers: Int = 0,
   hydraClosing: Boolean,
   meleeNearMargin: Boolean,
   hasMeleeNearby: Boolean,
@@ -523,9 +519,6 @@ object KiteSituation {
       meleeChase = chase.meleeChase,
       lingChase = chase.lingChase,
       gunsNear = chase.gunsNear,
-      rangedAttackers = matchupThreats.count(t =>
-        t.likelyStillThere && t.canAttack(unit) && t.unitClass.ranged &&
-          unit.pixelDistanceEdge(t) * Maff.inv32 <= profile.chaseTiles),
       hydraClosing = chase.hydraClosing,
       meleeNearMargin = margin.meleeNearMargin,
       hasMeleeNearby = margin.hasMeleeNearby,
