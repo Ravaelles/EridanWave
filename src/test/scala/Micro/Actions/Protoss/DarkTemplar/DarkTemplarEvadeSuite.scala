@@ -33,6 +33,16 @@ class DarkTemplarEvadeSuite extends AnyFunSuite {
     assert( ! DarkTemplarEvade.shouldHoldVsDetector(shieldsDown = 0, attackerNear = true))
   }
 
+  test("overlords are avoided fifteen seconds back, not just when seen") {
+    // Owner order (Crona): the hunt walks into overlords seen seconds
+    // ago - only visible eyes own the evade today. A slow overlord seen
+    // inside fifteen seconds still owns its ground; older ghosts do not.
+    assert(DarkTemplarEvade.remembersOverlord(visible = false, framesSinceSeen = 0))
+    assert(DarkTemplarEvade.remembersOverlord(visible = false, framesSinceSeen = 360))
+    assert( ! DarkTemplarEvade.remembersOverlord(visible = false, framesSinceSeen = 361))
+    assert( ! DarkTemplarEvade.remembersOverlord(visible = true, framesSinceSeen = 0))
+  }
+
   test("guns outrank eyes inside thirteen tiles") {
     assert(DarkTemplarEvade.shouldFleeAttacker(distTiles = 0.0))
     assert(DarkTemplarEvade.shouldFleeAttacker(distTiles = 13.0))

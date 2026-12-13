@@ -39,6 +39,18 @@ object DarkTemplarEvade {
   val hideBandTiles: Double = 2.0
 
   /**
+   * Overlord memory window, in frames (owner order, Crona): the hunt
+   * walks into overlords last seen seconds ago, so a slow eye owns its
+   * ground fifteen seconds back - not just while visible. Faster
+   * detectors keep today's eyesight-only rule: their ghosts lie.
+   */
+  val overlordMemoryFrames: Int = Seconds(15)()
+
+  /** A non-visible overlord seen inside the window still owns the ground. */
+  def remembersOverlord(visible: Boolean, framesSinceSeen: Int): Boolean =
+    ! visible && framesSinceSeen <= overlordMemoryFrames
+
+  /**
    * Attacker-flee radius, in tiles: a visible enemy that can actually hit
    * the Templar this close outranks the detector - flee the guns, not
    * the eyes. Overlords and Observers cannot hit back, so the reveal

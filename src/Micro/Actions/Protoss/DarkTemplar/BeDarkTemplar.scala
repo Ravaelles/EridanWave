@@ -6,7 +6,7 @@ import Mathematics.Maff
 import Micro.Actions.Action
 import Micro.Agency.Commander
 import Micro.Targeting.DarkTemplarTargets
-import ProxyBwapi.Races.{Protoss, Terran}
+import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitClasses.UnitClass
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.Time.Minutes
@@ -186,8 +186,11 @@ object BeDarkTemplar extends Action {
     // Mines are not eyes: their trigger radius, not their sight, sets
     // the rule - they get their own sidestep below instead of the
     // nine-tile detector evade that pinned hulls off the hunt.
+    // Overlord memories count fifteen seconds back (owner order, Crona):
+    // a slow eye owns its ground past eyesight - faster detectors do
+    // not, their ghosts lie.
     Maff.minBy(unit.matchups.groupVs.detectors.filter(d =>
-      d.likelyStillThere && ! Terran.SpiderMine(d)))(
+      (d.likelyStillThere || (Zerg.Overlord(d) && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen)))) && ! Terran.SpiderMine(d)))(
       unit.pixelDistanceEdge(_)).exists(detector =>
       DarkTemplarEvade.evadeLatched(unit.id, unit.pixelDistanceEdge(detector), detector.sightPixels)
         && fleeAway(unit, detector.pixel, "DarkTemplarEvade"))
@@ -223,9 +226,10 @@ object BeDarkTemplar extends Action {
     if ( ! DarkTemplarEvade.shouldWithdrawRevealed(unit.tile.enemyDetected, unit.underAttack)) return false
     // The eyes that burn, nearest first: a remembered fix is enough to
     // run from - the evade band already held the approach loop, this
-    // only picks the direction.
+    // only picks the direction. Overlords count fifteen seconds back,
+    // like the evade above.
     Maff.minBy(unit.matchups.groupVs.detectors.filter(d =>
-      d.likelyStillThere && ! Terran.SpiderMine(d)))(
+      (d.likelyStillThere || (Zerg.Overlord(d) && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen)))) && ! Terran.SpiderMine(d)))(
       unit.pixelDistanceEdge(_)) match {
       case Some(detector) => fleeAway(unit, detector.pixel, "DarkTemplarReveal")
       case None =>
@@ -439,7 +443,7 @@ object BeDarkTemplar extends Action {
     DarkTemplarEvade.underDetection(
       target.pixel,
       unit.matchups.groupVs.detectors.view
-        .filter(d => d.likelyStillThere && ! Terran.SpiderMine(d))
+        .filter(d => (d.likelyStillThere || (Zerg.Overlord(d) && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen)))) && ! Terran.SpiderMine(d))
         .map(d => (d.pixel, d.sightPixels.toDouble)).toSeq)
 
   private def rememberedContact(unit: FriendlyUnitInfo): Option[UnitInfo] =
