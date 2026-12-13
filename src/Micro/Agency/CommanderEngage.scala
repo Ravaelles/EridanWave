@@ -10,7 +10,6 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.?
 import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation
-import Micro.Actions.Combat.Decisioning.Combat.Shared.VolleyHold
 /** See Commander: role-grouped delegates behind the facade. */
 object CommanderEngage extends BehaviorContract {
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
@@ -28,21 +27,6 @@ object CommanderEngage extends BehaviorContract {
     else                                                                                          true
   }
   private[Micro] def attack(unit: FriendlyUnitInfo): Unit = unit.agent.toAttack.foreach(attack(unit, _))
-
-  /**
-   * Point-blank force (thin game seam over the suite kernel): a loaded
-   * gun half a tile past a live victim attacks now - no leash, no
-   * stale-move sleep, no close-in re-aim. Lone-vanguard coherence
-   * still rallies (the pack owns lone frames), dodges keep their
-   * interrupt, and scarab/interceptor flows keep theirs.
-   */
-  private def pointBlankShot(unit: FriendlyUnitInfo, target: UnitInfo): Boolean =
-    VolleyHold.forcesPointBlankShot(
-      beyondTiles = unit.pixelsToGetInRange(target) * Maff.inv32,
-      cooldownLeft = unit.cooldownLeft,
-      hasLiveTarget = target.alive && target.visible && ! Protoss.Reaver(unit) && ! Protoss.Carrier(unit),
-      outlierYield = Tactic.Squads.MarchOrders.outlierNeedsRally(unit),
-      dodging = unit.agent.receivedPushPriority() >= TrafficPriorities.Dodge)
   /**
    * Deliberate attack (thin seam over the firing solution): with
    * skipCloseIn the hull issues the attack order at once instead of
@@ -59,22 +43,10 @@ object CommanderEngage extends BehaviorContract {
     // behind it. The drill owns the frame: hold the line while the pack
     // catches up, the fallback leg below owns the feet. In-range volleys
     // keep flowing; hulls outside the drill (retreats, duels, lone
-    // wolves, far anchors) never drill. A loaded gun half a tile out
-    // owns its own frame (point-blank force above): one step finishes
-    // the solution, so the leash stands down for it. A rallying lone
-    // vanguard still rallies - the force never fires for it, and the
-    // ledger below counts every such stand-down instead of hiding it.
+    // wolves, far anchors) never drill.
     if ( ! unit.inRangeToAttack(target) &&
       Tactic.Squads.MarchOrders.assemblyHolding(unit) &&
-      Micro.Actions.Combat.Decisioning.Combat.Dress.DressSnapshot.aheadOfPack(unit) &&
-      ! pointBlankShot(unit, target)) {
-      if (unit.cooldownLeft <= 0 && target.alive && target.visible &&
-        unit.pixelsToGetInRange(target) * Maff.inv32 <= VolleyHold.pointBlankTiles) {
-        ErrorLedger.note(
-          "pointBlankStandDown.at." + unit.unitClass.toString,
-          ErrorLedger.Priority.Low,
-          f"unit ${unit.id} frame ${With.frame} outlier rallies instead of firing")
-      }
+      Micro.Actions.Combat.Decisioning.Combat.Dress.DressSnapshot.aheadOfPack(unit)) {
       ErrorLedger.note(
         "drillLeashAttack.at." + unit.unitClass.toString,
         ErrorLedger.Priority.Low,
@@ -94,19 +66,14 @@ object CommanderEngage extends BehaviorContract {
     unit.agent.setRideGoal(attackFrom)
     CommanderCore.leadFollower(unit, attack(_, target))
     unit.agent.tryingToMove = unit.pixelsToGetInRange(target) > CommanderCore.tryingToMoveThreshold
-    // Point-blank interrupt (owner order, 16Drag vanguard): a loaded
-    // gun half a tile out never sleeps through a stale move - unless
-    // its attack order is already out on this victim (re-issuing over
-    // it resets windup and the volley never leaves).
-    val alreadyAttackingTarget = unit.order == ProxyBwapi.Orders.AttackUnit && unit.orderTarget.contains(target)
-    if (unit.unready && ! (pointBlankShot(unit, target) && ! alreadyAttackingTarget)) return
+    if (unit.unready) return
 
     if (airliftUnload(unit, target, attackFrom)) return
     if ( ! Zerg.Lurker(unit) && CommanderCore.autoUnburrow(unit)) return
     if (interceptorTarget(unit, target, attackFrom)) return
     if (carrierChase(unit, target, attackFrom)) return
     if (lurkerSiege(unit, target, attackFrom)) return
-    if ( ! skipCloseIn && ! pointBlankShot(unit, target) && closeIn(unit, target)) return
+    if ( ! skipCloseIn && closeIn(unit, target)) return
     if (issueAttack(unit, target)) return
 
     CommanderMove.move(unit, attackFrom)
@@ -238,25 +205,19 @@ object CommanderEngage extends BehaviorContract {
     // period and never trip it.
     lazy val stuckAttacking = unit.cooldownLeft > 0 && With.framesSince(unit.lastFrameStartingAttack) > 3 * unit.cooldownMaxAirGround
     lazy val thisIsANewTarget = ! unit.orderTarget.contains(target)
-    // Point-blank force (owner order, 16Drag vanguard): a loaded gun
-    // half a tile out attacks now - the volley cannot wait for the
-    // overdue clock while the victim stands a step away.
-    lazy val pointBlank = pointBlankShot(unit, target)
     val shouldOrder = (
       thisIsANewTarget
         || ((overdueToAttack || stuckAttacking) && (moving || alreadyInRange))
-        || pointBlank
         || (target.isFriendly && Protoss.Carrier(unit))) // Carrier warmup; spam attack to avoid actually doing damage
     if (shouldOrder) {
       // Drill order commitment (owner order): same twin-swap guard as the
       // move doors - a drilling hull keeps its attack on the same victim
       // instead of re-issuing it every wake and resetting acceleration
       // into the same walk. New victims, dodges and loaded volleys always
-      // go through; only the identical re-issue waits out the clock. A
-      // point-blank gun skips the wait too: the shot owns the frame.
+      // go through; only the identical re-issue waits out the clock.
       val sameVictim = unit.orderTarget.contains(target)
       val dodging = unit.agent.receivedPushPriority() >= TrafficPriorities.Dodge
-      if ( ! dodging && sameVictim && ! pointBlank && OrderContinue.holdsDrillOrder(
+      if ( ! dodging && sameVictim && OrderContinue.holdsDrillOrder(
         Tactic.Squads.MarchOrders.isDrilling(unit),
         OrderContinue.isTravelOrAttackOrder(unit.agent.lastOrderKind),
         With.frame - unit.agent.lastOrderFrame)) {
