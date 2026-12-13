@@ -158,7 +158,7 @@ object MarchLegs extends BehaviorContract {
     // No slots walked through contact (owner order, BetaStar grind):
     // a hull the enemy can already hit, or that can already hit back,
     // holds instead of walking its slot - the duel owns those feet.
-    val drillSlot = if ( ! suicide && ! verdictRetreat && templarPixel.isEmpty && ! overwhelm && ! mateFighting && ! outliering && ! contactHold && ! foeClose &&
+    val drillSlot = if ( ! suicide && ! verdictRetreat && templarPixel.isEmpty && ! overwhelm && ! mateFighting && ! outliering && ! contactHold && ! rallying && ! foeClose &&
       unit.unitClass.isWarrior && unit.canMove && ! unit.agent.isScout && ! unit.flying && ! Protoss.DarkTemplar(unit) &&
       ! unit.formationEngage.exists(_.flanking) && drilling)
       ApproachEnemyFormation.crescentSlotFor(unit) else None
@@ -232,8 +232,7 @@ object MarchLegs extends BehaviorContract {
     val soloDoctrine = Protoss.Reaver(unit) || Protoss.DarkTemplar(unit)
     val rallying = ! overwhelm && ! suicide && unit.unitClass.isWarrior && slotOpen && ! (attacking && ! soloDoctrine) &&
       SquadRally.rallyClear(nearestFoeTiles) &&
-      (SquadRally.shouldRallyPack(distCentroidTiles, matesNear) ||
-        (unit.matchups.targetsInRange.isEmpty && SquadRally.shouldRallyFar(distCentroidTiles, distSlotTiles)))
+      SquadRally.rallyHeld(unit.id, distCentroidTiles, matesNear, distSlotTiles, nearestFoeTiles, unit.matchups.targetsInRange.isEmpty)
     (?(rallying, pack, finalTravel), rallying)
   }
 

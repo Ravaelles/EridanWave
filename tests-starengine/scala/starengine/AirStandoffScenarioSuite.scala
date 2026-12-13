@@ -30,16 +30,16 @@ class AirStandoffScenarioSuite extends AnyFunSuite with StarEngineSuite {
 
   /**
    * Standoff pilot, production order: nearest static AA gun, the shipped
-   * keep-off against the wound, the shipped six-tile fallback with a
-   * fixed jitter (suites pin pixels, the game rolls +-2 tiles).
+   * eight/twelve latch, the shipped six-tile fallback with a fixed
+   * jitter (suites pin pixels, the game rolls +-2 tiles).
    */
-  private class StandPilot(jitterTiles: (Double, Double)) extends Pilot {
+  private class StandPilot(jitterTiles: (Double, Double), eyeId: Int) extends Pilot {
     var yields = 0
 
     override def direct(me: Body, world: World): Directive = {
       val gun = world.foes.filter(f => f.alive && f.kind.isBuilding && f.kind.attacksAir).sortBy(me.dist).headOption
       gun match {
-        case Some(g) if AirStaticStandoff.shouldYield(me.dist(g) / 32.0, me.lossFraction) =>
+        case Some(g) if AirStaticStandoff.keepOffLatched(eyeId, me.dist(g) / 32.0) =>
           yields += 1
           val dest = AirStaticStandoff.fallback(
             Pixel(me.x.toInt, me.y.toInt),
@@ -75,7 +75,7 @@ class AirStandoffScenarioSuite extends AnyFunSuite with StarEngineSuite {
   }
 
   test("a standoff eye never enters gun reach and lives") {
-    val pilot = new StandPilot((1.0, -1.0))
+    val pilot = new StandPilot((1.0, -1.0), eyeId = 770101)
     val (eye, turret, frames, minDist) = runEye(pilot)
     val reach = turret.rangeAgainst(eye)
     println(s"DIAG stand reach=$reach minDist=${minDist.toInt}px frames=$frames yields=${pilot.yields} alive=${eye.alive}")

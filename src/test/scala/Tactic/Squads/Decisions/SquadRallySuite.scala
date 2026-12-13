@@ -165,4 +165,22 @@ class SquadRallySuite extends AnyFunSuite {
     assert(SquadRally.shouldPush(120))
     assert(SquadRally.shouldPush(200))
   }
+
+  test("the rally holds its side: release on contact or arrival, never on breathing") {
+    // Owner order (walk-stop-walk march flap): once rallying, the hull
+    // keeps walking home until an enemy warrior closes inside fifteen
+    // or it arrives inside six of the centroid - a breathing destination
+    // never trades the walk for a slot mid-stride.
+    assert(SquadRally.rallyArriveTiles == 6.0)
+    assert(SquadRally.rallyFoeReleaseTiles == 15.0)
+    val u = 901001
+    assert(SquadRally.rallyHeld(u, distCentroidTiles = 40.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = Double.PositiveInfinity, targetsInRangeEmpty = true))
+    assert(SquadRally.rallyHeld(u, distCentroidTiles = 7.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = Double.PositiveInfinity, targetsInRangeEmpty = true))
+    assert( ! SquadRally.rallyHeld(u, distCentroidTiles = 5.9, matesNear = 0, distSlotTiles = 0.0, nearestFoeTiles = Double.PositiveInfinity, targetsInRangeEmpty = true))
+    val v = 901002
+    assert( ! SquadRally.rallyHeld(v, distCentroidTiles = 6.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = Double.PositiveInfinity, targetsInRangeEmpty = true))
+    assert(SquadRally.rallyHeld(v, distCentroidTiles = 40.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = 15.1, targetsInRangeEmpty = true))
+    assert( ! SquadRally.rallyHeld(v, distCentroidTiles = 40.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = 14.9, targetsInRangeEmpty = true))
+    assert( ! SquadRally.rallyHeld(v, distCentroidTiles = 40.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = 14.9, targetsInRangeEmpty = true))
+  }
 }

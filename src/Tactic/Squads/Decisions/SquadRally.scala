@@ -156,6 +156,45 @@ object SquadRally {
     distTiles >= allyJoinTiles
 
   /**
+   * Arrival radius, in tiles: inside six of the centroid the hull is
+   * home - the rally hands back to the march instead of milling past it.
+   */
+  val rallyArriveTiles: Double = 6.0
+
+  /**
+   * Contact release, in tiles: an enemy warrior this close owns the
+   * frame instead - the duel answers contact, never the walk home.
+   */
+  val rallyFoeReleaseTiles: Double = 15.0
+
+  private val rallyHold = new Latch
+
+  /**
+   * Latched rally (per-unit state, owner order, walk-stop-walk march
+   * flap): once rallying, the hull keeps walking home until an enemy
+   * warrior closes inside fifteen or it arrives inside six of the
+   * centroid - a breathing destination never trades the walk for a
+   * slot mid-stride. Entry mirrors today's sharp gates; the hold is
+   * the latch. Fresh ids start wherever the gates say.
+   */
+  def rallyHeld(
+    unitId: Int,
+    distCentroidTiles: Double,
+    matesNear: Int,
+    distSlotTiles: Double,
+    nearestFoeTiles: Double,
+    targetsInRangeEmpty: Boolean): Boolean =
+    rallyHold(
+      unitId,
+      fires    = (shouldRallyPack(distCentroidTiles, matesNear) ||
+          (targetsInRangeEmpty && shouldRallyFar(distCentroidTiles, distSlotTiles))) &&
+        nearestFoeTiles >= rallyFoeReleaseTiles,
+      releases = nearestFoeTiles < rallyFoeReleaseTiles || distCentroidTiles < rallyArriveTiles,
+      initial  = (shouldRallyPack(distCentroidTiles, matesNear) ||
+          (targetsInRangeEmpty && shouldRallyFar(distCentroidTiles, distSlotTiles))) &&
+        nearestFoeTiles >= rallyFoeReleaseTiles)
+
+  /**
    * Compact pack (owner order, outlier-rally retry): the rejoin commits
    * only inside a packed pack - on a scattered line the walk home is
    * the v2 donation (long walks veto the kite/duel while the hull
