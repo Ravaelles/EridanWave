@@ -31,7 +31,6 @@ private[Decisioning] object KiteDuelStage extends BehaviorStage("Kite", Dispatch
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
-
     val (open, why) = DuelGate.kiteGate(unit, combat)
     // Cooldown-kite allow (change-only): the duel gate would have
     // stood the frame down, the PvZ bar opens it instead - visible

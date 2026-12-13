@@ -56,29 +56,12 @@ object EngagementTail extends BehaviorContract {
         Commander.attack(unit, victim)
         true
       })
-    // Force-victim cover DISABLED (owner order 2026-12-12): an unclaimed
-    // frame is a verdict, not a hole - walking every abstained hull at
-    // its designee pulls single hulls out of the line piecemeal, so the
-    // branch below stays inert while this reads None. The tail keeps
-    // the guard break above and the terminal hold below.
-    val forceVictim = None
-    // Designated-victim cover (owner order, 4+3Zeal): an unclaimed
-    // hull with a designated victim just out of reach walks it down
-    // instead of posing - the duel abstained and the march never
-    // picked it up, but the pick sits two tiles out. Closein walk,
-    // never a chase order: attack orders follow deserters out of the
-    // line and feed the grind piecemeal (A/B: direct attacks fed lone
-    // chasers, k2), while a firing position holds the concave.
-    // Drilling hulls hold the line instead. Same cover shape as the
-    // guard break: only unclaimed frames, act names the owner.
-    val forceBroken = forceVictim.exists(victim => {
-      Probe.note("DesignatedAttack", unit.id, s"last=${unit.agent.lastAction.getOrElse("none")} order=${unit.order} target=$victim")
-      unit.agent.act("DesignatedAttack")
-      Commander.attack(unit, victim)
-
-      true
-    })
-    val tailClaimed = guardBroken || forceBroken || (SquadState.allows(unit, CoolingSlideDuelStage.name) && CoolingSlideDuelStage.shouldRun(unit, combat, advance).claimed)
+    // Designated-victim cover REMOVED 2026-12-13 (owner order): an
+    // unclaimed frame is a verdict, not a hole - the cover walked every
+    // abstained hull at its designee and fed the grind piecemeal. The
+    // doctrine and its A/B live in git history; the tail keeps the guard
+    // break above and the terminal hold below.
+    val tailClaimed = guardBroken || (SquadState.allows(unit, CoolingSlideDuelStage.name) && CoolingSlideDuelStage.shouldRun(unit, combat, advance).claimed)
     if ( ! tailClaimed) {
       Probe.note("Duel", unit.id, s"terminal-declined advance=$advance tech=${combat.technique}")
       // Explicit hold in contact (owner order, unit-state dispatch):

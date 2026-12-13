@@ -70,6 +70,9 @@ object SquadState extends PerGame {
     "Formation", "ForceAttack")
   val MarchPack: Set[String] = Set(
     "ClusterRejoin", "Walk", "CoolingSlide")
+  // HuntPack parked with its stages in src-unused/ (core-cut): no
+  // dispatched hunt leg exists, so no state may allow one. Revert is
+  // git mv back plus re-adding the name here.
   val HuntPack: Set[String] = Set()
   val ArcFirePack: Set[String] = Set(
     "ContainFire")
