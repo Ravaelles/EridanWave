@@ -83,6 +83,31 @@ object VolleyHold {
   var lateVolleyReleaseTiles: Double = 1.5
 
   /**
+   * Point-blank band, in tiles (owner order, 16Drag vanguard): a loaded
+   * gun this close past its victim owns the frame outright - one step
+   * finishes the firing solution, so no leash, sleep or close-in walk
+   * may spend it. Scarab and interceptor flows keep their own frames;
+   * callers exclude them beside the live-target read.
+   */
+  val pointBlankTiles: Double = 0.5
+
+  /**
+   * Point-blank force (pure flags for the suite): a loaded gun with a
+   * live victim inside the band above attacks now - the drill leash
+   * stands down for it, a stale move sleep never covers it, and no
+   * close-in walk re-aims it. A rallying lone vanguard still rallies
+   * (pack coherence owns lone frames), and dodges keep their
+   * interrupt - the force spends volleys, never survival.
+   */
+  def forcesPointBlankShot(
+    beyondTiles: Double,
+    cooldownLeft: Int,
+    hasLiveTarget: Boolean,
+    outlierYield: Boolean,
+    dodging: Boolean): Boolean =
+    hasLiveTarget && cooldownLeft <= 0 && beyondTiles <= pointBlankTiles && ! outlierYield && ! dodging
+
+  /**
    * Late-volley next side (pure flags for the suite): slow blades past
    * the engage hold the volley, slow blades inside the release spend
    * it, the band between keeps its side, fast blades always spend.

@@ -70,4 +70,21 @@ class VolleyHoldSuite extends AnyFunSuite {
     assert( ! VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = 0, designatedInRange = true, oneTouchVeto = false, marginHold = false, crowdedHold = true))
     assert(VolleyHold.isAllowedToVolley(retreating = false, cooldownLeft = 0, designatedInRange = true, oneTouchVeto = false, marginHold = false, crowdedHold = false))
   }
+
+  test("a loaded gun half a tile out forces the shot, coherence and dodges excepted") {
+    // Owner order (16Drag vanguard): a loaded gun half a tile past its
+    // victim owns the frame outright - one step finishes the firing
+    // solution, so no leash, sleep or close-in walk may spend it. A
+    // rallying lone vanguard still rallies (pack coherence kept), and
+    // dodges keep their interrupt.
+    assert(VolleyHold.pointBlankTiles == 0.5)
+    assert(VolleyHold.forcesPointBlankShot(beyondTiles = 0.5, cooldownLeft = 0, hasLiveTarget = true, outlierYield = false, dodging = false))
+    assert(VolleyHold.forcesPointBlankShot(beyondTiles = 0.0, cooldownLeft = 0, hasLiveTarget = true, outlierYield = false, dodging = false))
+    assert(VolleyHold.forcesPointBlankShot(beyondTiles = -1.0, cooldownLeft = 0, hasLiveTarget = true, outlierYield = false, dodging = false))
+    assert( ! VolleyHold.forcesPointBlankShot(beyondTiles = 0.51, cooldownLeft = 0, hasLiveTarget = true, outlierYield = false, dodging = false))
+    assert( ! VolleyHold.forcesPointBlankShot(beyondTiles = 0.5, cooldownLeft = 5, hasLiveTarget = true, outlierYield = false, dodging = false))
+    assert( ! VolleyHold.forcesPointBlankShot(beyondTiles = 0.5, cooldownLeft = 0, hasLiveTarget = false, outlierYield = false, dodging = false))
+    assert( ! VolleyHold.forcesPointBlankShot(beyondTiles = 0.5, cooldownLeft = 0, hasLiveTarget = true, outlierYield = true, dodging = false))
+    assert( ! VolleyHold.forcesPointBlankShot(beyondTiles = 0.5, cooldownLeft = 0, hasLiveTarget = true, outlierYield = false, dodging = true))
+  }
 }
