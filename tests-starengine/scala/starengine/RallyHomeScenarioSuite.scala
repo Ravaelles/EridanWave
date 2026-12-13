@@ -1,6 +1,6 @@
 package starengine
 
-import ProxyBwapi.Races.Protoss
+import ProxyBwapi.Races.{Protoss, Zerg}
 import Tactic.Squads.Decisions.SquadRally
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -99,5 +99,58 @@ class RallyHomeScenarioSuite extends AnyFunSuite with StarEngineSuite {
     println(s"DIAG near-foe rallies=${pilot.rallies} chases=${pilot.chases} releasedEarly=${pilot.releasedEarly} foe=${foe.hp} in $f")
     assert(pilot.rallies == 0, "walk held through contact it must yield")
     assert(pilot.chases > 0, "contact never reached the duel")
+  }
+
+  test("zerg pressers off the road watch the rally walk past, never divert it") {
+    // Owner order: a closing pack owns frames, distant pressers do not -
+    // lings at twenty tiles and a hydra off the road are not contact,
+    // so the latch holds the walk home instead of flapping to a duel
+    // it cannot reach. Same road, same single destination as the calm walk.
+    val ling = new Body(Zerg.Zergling, 960.0, 1140.0, Zerg.Zergling.maxTotalHealth)
+    val hydra = new Body(Zerg.Hydralisk, 1280.0, 1140.0, Zerg.Hydralisk.maxTotalHealth)
+    val pilot = new RallyPilot((1600.0, 500.0))
+    val dragoon = new Body(Protoss.Dragoon, 320.0, 500.0, Protoss.Dragoon.maxTotalHealth)
+    val pack = Seq(
+      new Body(Protoss.Dragoon, 1560.0, 500.0, Protoss.Dragoon.maxTotalHealth),
+      new Body(Protoss.Dragoon, 1640.0, 500.0, Protoss.Dragoon.maxTotalHealth))
+    val world = new World(Seq(dragoon) ++ pack, Seq(ling, hydra),
+      Map(dragoon -> pilot) ++ pack.map(_ -> new Pilots.Hold).toMap ++ Seq(ling -> new Pilots.Hold, hydra -> new Pilots.Hold).toMap, Seq.empty)
+    var f = 0
+    while (f < 1500 && dragoon.alive &&
+      Math.hypot(dragoon.x - 1600.0, dragoon.y - 500.0) >= SquadRally.rallyArriveTiles * 32.0) {
+      world.step()
+      f = world.frame
+    }
+    val endDist = Math.hypot(dragoon.x - 1600.0, dragoon.y - 500.0) / 32.0
+    println(s"DIAG zerg-press moves=${pilot.moves} releasedEarly=${pilot.releasedEarly} chases=${pilot.chases} dests=${pilot.dests.size} ling=${ling.hp} hydra=${hydra.hp} end=$endDist in $f")
+    assert(endDist < SquadRally.rallyArriveTiles, "straggler never arrived past the pressers")
+    assert(pilot.releasedEarly == 0, "off-road pressers broke the latch")
+    assert(pilot.dests.size == 1, "destination changed mid-stride (twin-swap walk)")
+    assert(pilot.chases == 0, "walk diverted into a duel it never called")
+    assert(ling.hp == ling.maxHp && hydra.hp == hydra.maxHp, "walk shot at pressers it should have ignored")
+  }
+
+  test("a hydra on the road releases the walk into a real fight") {
+    // The other side of the latch: a hydra standing on the road inside
+    // fifteen is contact - the walk yields and the duel spends it.
+    // A ling far off the road never counts.
+    val ling = new Body(Zerg.Zergling, 960.0, 1140.0, Zerg.Zergling.maxTotalHealth)
+    val hydra = new Body(Zerg.Hydralisk, 640.0, 500.0, Zerg.Hydralisk.maxTotalHealth)
+    val pilot = new RallyPilot((1600.0, 500.0))
+    val dragoon = new Body(Protoss.Dragoon, 320.0, 500.0, Protoss.Dragoon.maxTotalHealth)
+    val pack = Seq(
+      new Body(Protoss.Dragoon, 1560.0, 500.0, Protoss.Dragoon.maxTotalHealth),
+      new Body(Protoss.Dragoon, 1640.0, 500.0, Protoss.Dragoon.maxTotalHealth))
+    val world = new World(Seq(dragoon) ++ pack, Seq(ling, hydra),
+      Map(dragoon -> pilot) ++ pack.map(_ -> new Pilots.Hold).toMap ++ Seq(ling -> new Pilots.Hold, hydra -> new Pilots.Hold).toMap, Seq.empty)
+    var f = 0
+    while (f < 600 && dragoon.alive && hydra.alive) {
+      world.step()
+      f = world.frame
+    }
+    println(s"DIAG road-hydra rallies=${pilot.rallies} chases=${pilot.chases} hydra=${hydra.hp} ling=${ling.hp} in $f")
+    assert(pilot.rallies == 0, "walk held through contact it must yield")
+    assert(pilot.chases > 0, "contact never reached the duel")
+    assert(hydra.hp < hydra.maxHp, "duel never spent a volley on the contact")
   }
 }
