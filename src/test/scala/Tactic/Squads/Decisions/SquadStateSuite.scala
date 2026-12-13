@@ -174,4 +174,17 @@ class SquadStateSuite extends AnyFunSuite {
     assert( ! SquadState.forcedForming(umsMode = false, frame = 0, pressured = false))
     assert( ! SquadState.forcedForming(umsMode = true, frame = 0, pressured = true))
   }
+
+  test("a pack that fired or bled inside the window fights, range flags or not") {
+    // Owner order: a kiting front reads clean between volleys on the
+    // instantaneous range flags - recent fire and damage own those
+    // frames, so the rear joins instead of pending. Same window the
+    // dress wait reads, one vintage.
+    assert(SquadState.packFighting(engagedUpon = true, engagingOn = false, framesSinceDamage = 9999, framesSinceFired = 9999))
+    assert(SquadState.packFighting(engagedUpon = false, engagingOn = true, framesSinceDamage = 9999, framesSinceFired = 9999))
+    assert(SquadState.packFighting(engagedUpon = false, engagingOn = false, framesSinceDamage = 10, framesSinceFired = 9999))
+    assert(SquadState.packFighting(engagedUpon = false, engagingOn = false, framesSinceDamage = 9999, framesSinceFired = 29))
+    assert( ! SquadState.packFighting(engagedUpon = false, engagingOn = false, framesSinceDamage = 9999, framesSinceFired = 9999))
+    assert( ! SquadState.packFighting(engagedUpon = false, engagingOn = false, framesSinceDamage = 31, framesSinceFired = 31))
+  }
 }

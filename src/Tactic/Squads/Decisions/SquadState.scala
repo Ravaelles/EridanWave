@@ -215,6 +215,17 @@ object SquadState extends PerGame {
     holdDress && ownContact && ! medianContact
 
   /**
+   * Pack-fight read (pure flags for the suite, owner order): a mate
+   * that is dueling now, fired, or bled inside the fighting window
+   * means the pack fights - the line joins instead of posing. The
+   * instantaneous range flags go blind between volleys (a kiting front
+   * reads clean while it cools), so recent fire and damage own those
+   * frames. One vintage: the same window the dress wait reads.
+   */
+  def packFighting(engagedUpon: Boolean, engagingOn: Boolean, framesSinceDamage: Int, framesSinceFired: Int): Boolean =
+    engagingOn || engagedUpon || MarchDress.foughtRecently(framesSinceDamage, framesSinceFired)
+
+  /**
    * Dragoon screen (pure flags for the suite, mirror of the Zealot
    * leash): guns never enter contact before the blades - a dragoon
    * line arriving ahead of its zealots meets the enemy alone, convex
@@ -423,7 +434,8 @@ object SquadState extends PerGame {
     // Sight caps the effect by construction (a seen foe is never farther
     // than sight range); ladder keeps the twelve-tile dress edge.
     val drillGap = if (With.umsMode && minGap < Double.PositiveInfinity) math.min(medianGap, foeNearTiles) else medianGap
-    val anyFighting = warriors.exists(o => o.matchups.engagedUpon || o.matchups.engagingOn)
+    val anyFighting = warriors.exists(o =>
+      SquadState.packFighting(o.matchups.engagedUpon, o.matchups.engagingOn, With.framesSince(o.lastFrameTakingDamage), With.framesSince(o.lastFrameStartingAttack)))
     // Pressure handover (owner order, 4+3Zeal): a foe that can
     // already hit the pack's heart ends the drill outright - the
     // line fights instead of posing through the first volley. Heart,

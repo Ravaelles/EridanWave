@@ -111,7 +111,7 @@ object MarchLegs extends BehaviorContract {
     // order): the line joins instead of posing - no drill slots, no
     // dress holds, the duel owns the feet. Squadless hulls keep
     // today's legs (no pack means no mate to answer for).
-    val mateFighting = squad.units.exists(o => o != unit && o.alive && o.unitClass.isWarrior && (o.matchups.engagedUpon || o.matchups.engagingOn))
+    val mateFighting = squad.units.exists(o => o != unit && o.alive && o.unitClass.isWarrior && SquadState.packFighting(o.matchups.engagedUpon, o.matchups.engagingOn, With.framesSince(o.lastFrameTakingDamage), With.framesSince(o.lastFrameStartingAttack)))
     // Contact hold (owner order, Steamhammer grind): the duel owns
     // in-range feet - a hull with something hittable or shooting it
     // holds instead of walking a slot or the squad goal through the
