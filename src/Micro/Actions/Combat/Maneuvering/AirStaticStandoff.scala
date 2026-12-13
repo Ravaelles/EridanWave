@@ -1,51 +1,64 @@
 package Micro.Actions.Combat.Maneuvering
 
 import Lifecycle.With
-import Mathematics.{Maff, WoundMargin}
+import Mathematics.Maff
 import Mathematics.Points.Pixel
 import Micro.Actions.BehaviorContract
 import Micro.Agency.Commander
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Utilities.Latch
 
 /**
- * Static-AA standoff, one rule for every air unit (no game in the kernel):
- * no flyer ever closes inside 8 tiles of an enemy gun building, plus up
- * to 5 wound tiles - a dying hull turns at thirteen, a fresh one at
- * eight. The fallback runs six tiles straight out with a two-tile random
+ * Static-AA standoff, one supreme rule for every air unit (owner order,
+ * Beta Star observer): no flyer ever closes inside 8 tiles of an enemy
+ * gun building it is not deliberately engaging - observers, Corsairs,
+ * Arbiters and Carriers alike. The latch engages at eight, holds
+ * through the band, and releases past twelve, so no leg flaps the
+ * hull on the line. A hull whose designated victim IS the gun stays
+ * free to spend it (the capped Corsair on a spore wall, a Carrier
+ * answering a Cannon): the veto owns transit frames, never a duel.
+ * The fallback runs six tiles straight out with a two-tile random
  * square on top, so two eyes on the same ray do not stack and mill.
- * Ground shooters keep their own range discipline (a Carrier forced
- * thirteen off a Turret could never answer it); transports keep the
- * Shuttle discipline (a second movement owner flaps the ride).
+ * Transports keep the Shuttle discipline (a second movement owner
+ * flaps the ride): BeFlier never sends them here.
  */
 object AirStaticStandoff extends BehaviorContract {
 
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
-    unit.flying && ! unit.unitClass.isBuilding && ! unit.canAttackGround
+    unit.flying && ! unit.unitClass.isBuilding
 
   def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
 
   def enterCondition(unit: FriendlyUnitInfo): Boolean =
-    unit.flying && ! unit.unitClass.isBuilding && ! unit.canAttackGround
+    unit.flying && ! unit.unitClass.isBuilding
 
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
-  /** Keep-off of a fresh hull, in tiles: outside every static gun's reach. */
-  val baseKeepOffTiles: Double = 8.0
+  /** Latch engage, in tiles: inside this of a gun building the rule owns the frame. */
+  val engageTiles: Double = 8.0
 
-  /** Extra keep-off of a fully wounded hull, in tiles. */
-  val woundBonusTiles: Double = 5.0
+  /** Latch release, in tiles: past this the hull is free again. */
+  val releaseTiles: Double = 12.0
+
+  private val keepOff = new Latch
+
+  /**
+   * Keep-off latch (pure tiles plus per-unit state for the suite, owner
+   * order): engages at eight, holds through the band, releases past
+   * twelve. Fresh ids start disengaged outside eight.
+   */
+  def keepOffLatched(unitId: Int, nearestDistTiles: Double): Boolean =
+    keepOff(
+      unitId,
+      fires = nearestDistTiles <= engageTiles,
+      releases = nearestDistTiles > releaseTiles,
+      initial = nearestDistTiles <= engageTiles)
 
   /** Fallback leg, in tiles: straight out from the gun. */
   val fallbackTiles: Double = 6.0
 
   /** Random square half-side, in tiles: the fallback lands inside +- this. */
   val jitterTiles: Double = 2.0
-
-  def keepOffTiles(wound01: Double): Double =
-    baseKeepOffTiles + WoundMargin(0.0, woundBonusTiles).tiles(wound01)
-
-  def shouldYield(distTiles: Double, wound01: Double): Boolean =
-    distTiles < keepOffTiles(wound01)
 
   def fallback(own: Pixel, threat: Pixel, jitterXpx: Double, jitterYpx: Double): Pixel =
     own.project(threat, -fallbackTiles * 32.0).add(jitterXpx.toInt, jitterYpx.toInt)
@@ -56,12 +69,17 @@ object AirStaticStandoff extends BehaviorContract {
 
   def act(unit: FriendlyUnitInfo): Boolean = {
     if ( ! unit.flying || unit.unitClass.isBuilding) return false
-    if (unit.canAttackGround) return false
 
+    // Deliberate engagements stay free (owner order): a hull whose
+    // designated victim IS the gun spends it - the capped Corsair on
+    // a spore wall, a Carrier answering a Cannon. The veto owns
+    // transit frames, never a duel the targeting ladder chose.
+    val designatedId = unit.agent.toAttack.filter(_.alive).map(_.id)
     val guns = With.units.enemy.view.filter(e =>
-      e.alive && e.likelyStillThere && e.unitClass.isBuilding && e.unitClass.attacksAir)
+      e.alive && e.likelyStillThere && e.unitClass.isBuilding && e.unitClass.attacksAir &&
+        ! designatedId.contains(e.id))
     Maff.minBy(guns)(_.pixelDistanceEdge(unit)).exists(gun => {
-      if (shouldYield(unit.pixelDistanceEdge(gun) * Maff.inv32, unit.woundPercent())) {
+      if (keepOffLatched(unit.id, unit.pixelDistanceEdge(gun) * Maff.inv32)) {
         unit.cherryVisUnitLog("AirStaticStandoff")
         val dest = CornerAntiStuckGuard.guard(
           fallback(unit.pixel, gun.pixel, randomJitterPx(), randomJitterPx()),

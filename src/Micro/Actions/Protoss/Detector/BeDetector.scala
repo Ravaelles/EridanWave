@@ -6,7 +6,7 @@ import Mathematics.{Maff, Separation}
 import Mathematics.Points.{Pixel, Tile}
 import Micro.Actions.Action
 import Micro.Actions.Protoss.Air.BeFlier
-import Micro.Actions.Combat.Maneuvering.AirFlee
+import Micro.Actions.Combat.Maneuvering.{AirFlee, AirStaticStandoff}
 import Micro.Actions.Combat.Maneuvering.CornerAntiStuckGuard
 import Micro.Actions.Combat.Tactics.{Recharge, Spot}
 import Micro.Agency.Commander
@@ -43,6 +43,13 @@ object BeDetector extends Action with PerGame {
   def reset(): Unit = overmindSpots.clear()
 
   override protected def perform(unit: FriendlyUnitInfo): UnitControl = {
+    // Static guns supreme (owner order, Beta Star observer): no eye
+    // ever closes inside eight tiles of a gun building it is not
+    // engaging - the flee legs below score single threats and steer
+    // into the second gun, so the keep-off owns the frame first and
+    // the latch (eight in, twelve out) owns the edge instead of
+    // flapping on it. Deliberate engagements stay free inside the leg.
+    if (AirStaticStandoff.act(unit)) return UnitControl.claimedIf(! unit.ready)
     // Genuine threats first: a flee order sticks in the engine while a
     // later one is suppressed, so the widest flee must claim before the
     // narrower steering below overwrites its destination.

@@ -5,17 +5,27 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class AirStaticStandoffSuite extends AnyFunSuite {
 
-  test("a fresh hull keeps eight, a dying one thirteen") {
-    assert(AirStaticStandoff.keepOffTiles(0.0) == 8.0)
-    assert(AirStaticStandoff.keepOffTiles(1.0) == 13.0)
-    assert(AirStaticStandoff.keepOffTiles(0.5) == 10.5)
+  test("the latch engages at eight and releases past twelve") {
+    // Owner order (Beta Star observer): a sharp edge flaps the eye on
+    // the line - the latch engages at eight, holds through the band,
+    // and releases past twelve. Fixed numbers, no wound band: the
+    // wound legs own dying hulls, this owns the line for every hull.
+    // Fresh ids: latch state is per unit, reset per game.
+    assert(AirStaticStandoff.engageTiles == 8.0)
+    assert(AirStaticStandoff.releaseTiles == 12.0)
+    val u = 900001
+    assert(AirStaticStandoff.keepOffLatched(u, 7.9))
+    assert(AirStaticStandoff.keepOffLatched(u, 8.1))
+    assert(AirStaticStandoff.keepOffLatched(u, 12.0))
+    assert( ! AirStaticStandoff.keepOffLatched(u, 12.01))
+    assert( ! AirStaticStandoff.keepOffLatched(u, 13.0))
   }
 
-  test("the edge is sharp: inside yields, the line itself holds") {
-    assert(AirStaticStandoff.shouldYield(7.9, 0.0))
-    assert( ! AirStaticStandoff.shouldYield(8.0, 0.0))
-    assert(AirStaticStandoff.shouldYield(12.9, 1.0))
-    assert( ! AirStaticStandoff.shouldYield(13.0, 1.0))
+  test("a fresh hull outside eight never engages") {
+    val u = 900002
+    assert( ! AirStaticStandoff.keepOffLatched(u, 8.1))
+    assert( ! AirStaticStandoff.keepOffLatched(u, 12.0))
+    assert(AirStaticStandoff.keepOffLatched(u, 8.0))
   }
 
   test("the fallback runs six tiles out with the jitter on top") {
