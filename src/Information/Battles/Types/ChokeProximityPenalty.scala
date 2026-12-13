@@ -2,7 +2,7 @@ package Information.Battles.Types
 
 /**
  * Choke-mouth penalty (pure numbers, no game access): a push whose
- * centroid holds inside five tiles of a choke fights the verdict bar
+ * centroid holds inside seven and a half tiles of a choke fights the verdict bar
  * hiked by 0.3 - on the -1..1 scale the fight needs a significant
  * advantage to say yes. Lanes funnel volleys and wall-offs; the sim
  * shows how the push dies inside, this bar decides whether to walk in
@@ -14,7 +14,7 @@ package Information.Battles.Types
 object ChokeProximityPenalty {
 
   /** Inside this of a choke mouth, in tiles, the lane owns the verdict. */
-  val proximityTiles: Double = 5.0
+  val proximityTiles: Double = 7.5
 
   /** Fight bar hike inside the mouth, on the verdict scale. */
   val penaltyDelta: Double = 0.3
