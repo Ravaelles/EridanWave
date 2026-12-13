@@ -182,9 +182,10 @@ class SquadDefendBase(base: Base) extends Squad {
     // Choke hold (early Zerg, handful army): post the line on the home
     // choke - main with one base, natural with two - instead of camping
     // the bastion: lings run past a base camp and chew probes, and a
-    // lone pack gets surrounded out on the map. Runs after the wall plugs (gaps are more precise than the
-    // choke pixel) and before the bastion camp. Committed hold, like
-    // every hold stance: the choke is the ground, it is not abandoned.
+    // lone pack gets surrounded out on the map. Runs after the wall
+    // plugs (gaps are more precise than the choke pixel) and before the
+    // bastion camp. Committed hold, like every hold stance: the choke is
+    // the ground, it is not abandoned.
     else if (chokeHoldStance())   ()
     else                          holdStance(formationBastion)
   }

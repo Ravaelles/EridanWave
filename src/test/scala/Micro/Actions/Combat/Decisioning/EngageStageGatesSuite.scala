@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning
 import bwapi.UnitType
 import org.scalatest.funsuite.AnyFunSuite
 import testkit.TestKit
-import Micro.Actions.Combat.Decisioning.Combat.Engage.{AdvanceGateStage, ClusterRejoinStage, ContainFireStage, CooldownToSlotDuelStage}
+import Micro.Actions.Combat.Decisioning.Combat.Engage.{ClusterRejoinStage, ContainFireStage, CooldownToSlotDuelStage}
 
 /**
  * Engage-pipeline gate tests: every stage states up front which units
@@ -17,12 +17,6 @@ class EngageStageGatesSuite extends AnyFunSuite {
     TestKit.seedWorld()
     assert(ContainFireStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
     assert(ContainFireStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
-  }
-
-  test("the advance gate is the march's own gait: every hull") {
-    TestKit.seedWorld()
-    assert(AdvanceGateStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
-    assert(AdvanceGateStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
   }
 
   test("only warriors rejoin the cluster") {

@@ -66,7 +66,7 @@ class FightFlowOrderSuite extends AnyFunSuite {
     assert(stages.map(_._2) == Vector(true, true))
   }
 
-  test("the march walks, then gates the advance") {
-    assert(FightFlow.order.toMap.apply(FightPhase.March).map(_._1.name) == Vector("Walk", "AdvanceGate"))
+  test("the march walks") {
+    assert(FightFlow.order.toMap.apply(FightPhase.March).map(_._1.name) == Vector("Walk"))
   }
 }

@@ -1,6 +1,6 @@
 package Micro.Actions.Combat.Decisioning.Combat
 
-import Micro.Actions.Combat.Decisioning.Combat.Engage.{AdvanceGateStage, CloseDuelStage, ClusterRejoinStage, ContainFireStage, CoolingSlideDuelStage, ForcedAttackDuelStage, FormationDuelStage, KiteDuelStage, VolleyDuelStage}
+import Micro.Actions.Combat.Decisioning.Combat.Engage.{CloseDuelStage, ClusterRejoinStage, ContainFireStage, CoolingSlideDuelStage, ForcedAttackDuelStage, FormationDuelStage, KiteDuelStage, VolleyDuelStage}
 import Micro.Actions.Combat.Decisioning.Combat.Technique.{AimStage, DragoonStandStage, RetreatStage, WalkStage}
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 
@@ -47,8 +47,7 @@ object FightFlow extends BehaviorContract {
       (CloseDuelStage, true),
       (ForcedAttackDuelStage, true)),
     FightPhase.March -> Vector(
-      (WalkStage, false),
-      (AdvanceGateStage, true)))
+      (WalkStage, false)))
 
   /** Every dispatched stage, for the registry and permission suites. */
   val allStages: Vector[BehaviorStage] =

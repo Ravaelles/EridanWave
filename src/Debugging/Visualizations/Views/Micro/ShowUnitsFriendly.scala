@@ -126,7 +126,7 @@ object ShowUnitsFriendly extends DebugView {
     // else - the full readout lives on the oldest dragoon and on the
     // combat unit nearest the foe.
     if ( ! focused) {
-      if (showAction) agent.actionLog.reverse.find { case (_, action) => ! agent.isFeetOnly(action) }.foreach { case (frame, action) => drawNextLabel(AgentActionLog.label(frame, action), Some(Text.Grey)) }
+      if (showAction) agent.actionLog.reverseIterator.find { case (_, action) => ! agent.isFeetOnly(action) }.foreach { case (frame, action) => drawNextLabel(AgentActionLog.label(frame, action), Some(Text.Grey)) }
 
       return
     }
