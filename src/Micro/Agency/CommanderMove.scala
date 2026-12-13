@@ -206,23 +206,34 @@ object CommanderMove extends BehaviorContract {
         unit.pixelDistanceEdge(_))
       foeNear.foreach(foe => {
         if (unit.pixelDistanceEdge(foe) - to.pixelDistance(foe.pixel) > 32.0) {
-          // Freeze tripwire (owner order, 16Drag rear deadlock): the
-          // rejoin exemption (OrderContinue.drillFreezeVetoes,
-          // suite-pinned but dormant) never fired in 5 A/B games - the
-          // f0-91 crawl seen live did not reproduce either leg, so the
-          // wire stays reverted until a game proves it. This note
-          // catches the next occurrence with the gaps attached instead
-          // of guessing from positions after the fact.
-          unit.squad.foreach(squad => {
+          // Rejoin exemption (owner order, proven on ladder): a
+          // destination nearer to the own pack than the hull stands is
+          // a rejoin, not a charge - the freeze keeps drillers from
+          // walking out at the foe, never from walking home. Ladder
+          // proof over the reverted A/B (which never reproduced on UMS):
+          // 2598 rejoin-vetoed frames with the centroid as the goal
+          // (toPack 0.0 vs unitPack 27.8, crawling home at a third
+          // speed), zero outward. Outward goals keep the veto below,
+          // and the tripwire beside it now counts only those.
+          val rejoining = unit.squad.exists(squad => {
             val home = squad.centroidGround
-            Debugging.ErrorLedger.note(
-              "drillFreezeHold.at." + unit.unitClass.toString,
-              Debugging.ErrorLedger.Priority.Low,
-              f"unit ${unit.id} frame ${With.frame} toPack ${to.pixelDistance(home) * Maff.inv32}%.1f vs unitPack ${unit.pixelDistanceCenter(home) * Maff.inv32}%.1f")
+            ! OrderContinue.drillFreezeVetoes(
+              closesOnFoe = true,
+              toPackDistTiles = to.pixelDistance(home) * Maff.inv32,
+              unitPackDistTiles = unit.pixelDistanceCenter(home) * Maff.inv32)
           })
-          Commander.hold(unit)
+          if ( ! rejoining) {
+            unit.squad.foreach(squad => {
+              val home = squad.centroidGround
+              Debugging.ErrorLedger.note(
+                "drillFreezeHold.at." + unit.unitClass.toString,
+                Debugging.ErrorLedger.Priority.Low,
+                f"unit ${unit.id} frame ${With.frame} toPack ${to.pixelDistance(home) * Maff.inv32}%.1f vs unitPack ${unit.pixelDistanceCenter(home) * Maff.inv32}%.1f")
+            })
+            Commander.hold(unit)
 
-          return
+            return
+          }
         }
       })
     }
