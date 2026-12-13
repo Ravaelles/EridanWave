@@ -19,30 +19,32 @@ class CrescentLineSuite extends AnyFunSuite {
     assert(CrescentLine.closingRadius(avgGapTiles = 20.0) == 12.5)
     assert(CrescentLine.closingRadius(avgGapTiles = 13.0) == 12.0)
     assert(CrescentLine.closingRadius(avgGapTiles = 12.5) == 11.5)
-    assert(CrescentLine.closingRadius(avgGapTiles = 9.0) == 9.0)
-    assert(CrescentLine.closingRadius(avgGapTiles = 7.0) == 9.0)
+    assert(CrescentLine.closingRadius(avgGapTiles = 11.0) == 11.0)
+    assert(CrescentLine.closingRadius(avgGapTiles = 7.0) == 11.0)
     assert(CrescentLine.closingRadius(avgGapTiles = 7.0, floorTiles = 2.0) == 6.0)
-    assert(CrescentLine.closingRadius(avgGapTiles = 2.5) == 9.0)
+    assert(CrescentLine.closingRadius(avgGapTiles = 2.5) == 11.0)
     assert(CrescentLine.closingRadius(avgGapTiles = 2.5, floorTiles = 2.0) == 2.0)
-    assert(CrescentLine.closingRadius(avgGapTiles = 1.0) == 9.0)
+    assert(CrescentLine.closingRadius(avgGapTiles = 1.0) == 11.0)
     assert(CrescentLine.closingRadius(avgGapTiles = 20.0, radiusTiles = CrescentLine.siegeRadiusTiles) == 15.5)
     assert(CrescentLine.closingRadius(avgGapTiles = 16.0, radiusTiles = CrescentLine.siegeRadiusTiles) == 15.0)
     assert(CrescentLine.closingRadius(avgGapTiles = 14.0, radiusTiles = CrescentLine.siegeRadiusTiles) == 13.0)
   }
 
   test("the rank never dresses inside the anchor floor") {
-    // Owner order (15Drag_v_16Drag, A/B verdict on ZealDrag): guns never stand their rank inside
-    // nine tiles of the anchor, blades never inside
+    // Owner order (16Drag, override of the ZealDrag-kept nine): guns
+    // never stand their rank inside eleven tiles of the anchor - the
+    // nine-tile line dressed under reaching fire and lost the mirror
+    // grind, so the rank moves two tiles out. Blades never inside
     // four - a smaller rank stands under fire or balls up instead of
     // lining out. Contact itself still belongs to the duel, never
-    // to the dress.
-    assert(CrescentLine.rangedFloorTiles == 9.0)
+    // to the dress. Watch: ZealDrag verdict kept nine (ten donated).
+    assert(CrescentLine.rangedFloorTiles == 11.0)
     assert(CrescentLine.meleeFloorTiles == 4.0)
-    assert(CrescentLine.closingRadius(avgGapTiles = 9.0, floorTiles = CrescentLine.rangedFloorTiles) == 9.0)
-    assert(CrescentLine.closingRadius(avgGapTiles = 7.0, floorTiles = CrescentLine.rangedFloorTiles) == 9.0)
+    assert(CrescentLine.closingRadius(avgGapTiles = 11.0, floorTiles = CrescentLine.rangedFloorTiles) == 11.0)
+    assert(CrescentLine.closingRadius(avgGapTiles = 7.0, floorTiles = CrescentLine.rangedFloorTiles) == 11.0)
     assert(CrescentLine.closingRadius(avgGapTiles = 5.0, floorTiles = CrescentLine.meleeFloorTiles) == 4.0)
     assert(CrescentLine.closingRadius(avgGapTiles = 2.5, floorTiles = CrescentLine.meleeFloorTiles) == 4.0)
-    assert(CrescentLine.closingRadius(avgGapTiles = 9.0) == 9.0)
+    assert(CrescentLine.closingRadius(avgGapTiles = 9.0) == 11.0)
   }
 
   test("the rank stands off siege range, twelve and a half elsewhere") {
