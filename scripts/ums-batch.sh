@@ -275,6 +275,11 @@ run_one() {
   esac
   local frame
   frame="$(grep -ao "Exiting after game end at frame [0-9]*" out/wine/WINE_DEBUG 2>/dev/null | grep -ao "[0-9]*$" | tail -1)"
+  if [ -z "${frame:-}" ]; then
+    # Same short-game gap as ums-smoke.sh: no exit line before the
+    # 120f SessionExit gate, so report the last debug frame.
+    frame="$(tr -d '\0' < out/wine/WINE_DEBUG 2>/dev/null | grep -aoE "^[0-9]+ \|" | grep -aoE "[0-9]+" | tail -1)"
+  fi
   local high="?"
   if [ -f bwapi-data/write/errors.json ]; then
     high="$(python3 -c "import json;print(sum(1 for k in json.load(open('bwapi-data/write/errors.json')) if k.get('priority')=='high'))")"
