@@ -9,21 +9,21 @@ Pending ladder confirmation (rule 21): UmsHold paced advance, CatchUp full-speed
 
 # Architecture: one governor per line (owner order 2026-11-24)
 
-ApproachBehavior MERGED into ApproachEnemyFormation (2026-11-24): deleted behavior + FormationApproach kernel + suite + lineStats seam + allowlist row (smoke: 1Drag 1/1, 15v16 16/8, LingsUpg 40/0). Abuse stays a Close leg (bisect: fold correlated with 15v16 losses, no mechanism/acts; mirror back 16/7 after withdrawal - closed unless a game proves it). HoldLineAdvance folded into the Formation metronome (advanceAnchor deleted, terminal calls Reposition; Be* untouched).
+ApproachBehavior MERGED into ApproachEnemyFormation (2026-11-24). HoldLineAdvance folded into the Formation metronome. Core-cut 2026-12-12 moved Abuse, Kite, Hunt and the rest of the exotic legs to src-unused/ (dispatch table in FightFlow owns the live set; revert is git mv back).
 
 # Formation advance (owner orders: 0.85 tiles window, 1.5 tiles stall nudge)
 
 - Move window: frames 0-8 of every 20f, all warriors step staggered by id, 0.85 tiles/step; re-issues until the hull moves. Reads lastChangedPosition (memorized per frame in UnitInfo.update).
 - Stall nudge: a Formation-ordered hull unchanged 4f steps 1.5 tiles at the nearest known foe (self-limiting, no latch).
 - Pack brawls together (melee only): one fighting blade releases the whole melee line (any mate firing/engaged/hittable/in-gun/contacted); re-dress only when every blade stands clear (2.0/3.5 band).
-- Kite press is personal: only the press on the hull enters the kite decision; far hulls decline and walk via Close.
-- Hunt is blind mop-up: zero visible enemy warriors - live contact owns the frame (duel+formation), memories walk only when nothing live is in sight.
+- Kite press was personal while its leg lived (cut 2026-12-12, stage in src-unused).
+- Hunt was blind mop-up (leg cut 2026-12-12, stage in src-unused).
 - Formation receives as a line ("follow the slot", 8Zeal_v_LingUp 18/2): melee breaks only for the pack fight, never sight alone; 3:1 skim breaks only at contact, workers-only anywhere; slotless holds while its formed pack stands calm; pursuit waits for full placement, never chases a pack-pressing enemy. Watch: vanguard still pursues retreating screens past 12 - needs a game lost on it.
 - PvP don't-die batch (2026-11-25, needs ladder PvP): StaticOutgunned retreat, FFE exit (foeCannonedExpo + cancel), urgent Forge order, choke-cannon ring slots, aim guard + latched advance, storm leave, hot-line evacuation.
 
 # Don't stand and die (owner orders 2026-11-25 - "najważniejsza zasada")
 
-One shape: feet flap between owners while the hull stands in killing damage. Shipped, all suite-pinned: AdvanceGate yields loaded hittable volleys to the duel; engage() advance reads latched MotionVerdict (held Duel rides, Withdraw never duels); FightRules StaticOutgunned; VsFE fires on foeCannonedExpo (+Citadel/Archives cancel, urgent Forge first); choke cannons pinned 5-6 off the main choke (ChokeCannonNoSlot tripwire); AvoidEffects first in the pipeline; workers flee fresh DT memories and evacuate hot lines to the hall until 480 quiet frames (MineralLineHeat). Live: 1Drag 1/0, 4Drag 18/1 (new pipeline order).
+One shape: feet flap between owners while the hull stands in killing damage. Shipped, all suite-pinned: AdvanceGate yields loaded hittable volleys to the duel; engage() advance reads latched MotionVerdict (held Duel rides, Withdraw never duels); FightRules StaticOutgunned; VsFE fires on foeCannonedExpo (+Citadel/Archives cancel, urgent Forge first); choke cannons pinned 5-6 off the main choke (ChokeCannonNoSlot tripwire); workers flee fresh DT memories and evacuate hot lines to the hall until 480 quiet frames (MineralLineHeat). Dodge/Avoid legs cut 2026-12-12 (stages in src-unused). Live: 1Drag 1/0, 4Drag 18/1 (new pipeline order).
 
 # Distance hygiene (owner direction: tiles everywhere)
 

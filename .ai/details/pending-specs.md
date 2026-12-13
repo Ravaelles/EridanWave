@@ -1,9 +1,9 @@
 # Pending specs (numbers for the live checks)
 
+PARKED 2026-12-12 (core-cut): ZealotLeash and MineDefuse specs live in git history with their stages (src-unused/).
+
 - DT leash: no worker/loner hunt inside 60 ground tiles of the enemy
   main; duels within 1.1 always allowed.
-- MineDefuse: detected mines inside 10 die when no answering threat
-  is inside 12.
 - Vulture cannons: 4+ Vultures double the expo cannons (2 per expo).
 - Bank gates: minerals > 800 forces 13 gateways; 3+ bases build
   forward of the natural-choke line (`Distances`).
@@ -26,7 +26,6 @@
   carriers or siege are known; dying hulls and proxy keep their outs.
 - PackRegroup: never fires in contact; anchors on fighting mates
   (not the squad centroid); mayFight needs HP > 20.
-- ZealotLeash: dragoon leash 5.5, release 4.5.
 - Natural crescent hold: SPEC ONLY (natural choke + N tiles, 40s,
   only if ASU <= 140 vs Protoss). Needs guard-machinery reading.
 - Carrier vs sieged tank with no other AA: implemented as attack.

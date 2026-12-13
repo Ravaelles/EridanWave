@@ -1,6 +1,8 @@
 # Stan jednostki zamiast ifów: AdvanceGate i Close poza fazą walki (living doc)
 
 Status: WDROŻONE 2026-12-04 (P0-P3 + N1-N4), utrzymywane od tego czasu -
+NOTE 2026-12-13 (core-cut, doctrine below unchanged): Kite/Search/CrucialShoot phases have no legs in dispatch (stages moved to src-unused/), so Kiting/Closing states fall through to pre-gates and march until a verdict says whether the legs return or the states get cut too. The rest (Dodge-empty, Retreat, Shoot, Dress, Close, March) is structurally unchanged.
+
 kolejne unity (finisher, pack-plant, boxed-plant, arrival-hands-back)
 wpinają się w ten sam dispatch bez zmian architektury. Ten plik to
 doktryna właściciela (słowo w słowo, do trzymania się) + jak dispatch

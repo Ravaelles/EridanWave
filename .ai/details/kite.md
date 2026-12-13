@@ -1,17 +1,7 @@
 # Kite doctrine (evidence + live read guide)
 
-- Ranged: only the dying yield (below 61 total HP while cooling past
-  10, `KiteAway.kiteVsRangedHp`); everything else holds its volleys.
-  Mild-wound rotation deleted - in even mirrors it donated volleys
-  (StarEngine: focus-kite 12 kills vs focus-plant 14 down two guns).
-- Melee: kites slow lings; speedlings only as an intact pack
-  (`MeleeKiteAway.packIntact`, seam reads nearest zealot mate) - alone
-  a blade stands. 2Zeal parked hard (upgraded 2v6, 1W/7L): the ceiling
-  without a melee shared pick (declined).
-- Far dress-and-wait (`MarchDress.holdFarWait`: fires at five out,
-  holds through the creep, releases on contact or past six; warriors
-  only, UMS mirrors, never under reavers) outranks memory duels; race
-  read off seen units.
+PARKED 2026-12-12 (core-cut): the kite dispatch stage sleeps in src-unused/ - the pre-cut doctrine lives in git history. The kernels stay tested as the re-enable spec; only the live bullets below still apply.
+
 - UMS endgame (`NoRetreat.umsEndgame`): past ten seconds a unit with
   nothing in range holds instead of withdrawing - duels keep the skim
   vote.
