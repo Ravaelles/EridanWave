@@ -33,6 +33,12 @@ object MarchLabel {
 
   case object MarchingHome extends MarchLabel("Marching home")
 
+  /** Fliers marching with the army (owner order): the slot fallthrough
+    * below never names a formation slot for a flying hull - fliers do
+    * not form, so they follow instead. Ground fallthrough keeps the
+    * old wording byte-for-byte. */
+  case object FollowingArmy extends MarchLabel("Following army")
+
   case object LoneMarch extends MarchLabel("LoneMarch")
 
   case object WaitingForPack extends MarchLabel("Waiting for pack")

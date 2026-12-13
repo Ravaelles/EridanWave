@@ -5,7 +5,7 @@ import Mathematics.Maff
 import Mathematics.Points.Pixel
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{MarchDress, SquadState, MarchFacts, MarchLabel, SlotDiscipline, SquadRally, SuicideMission, UmsHold}
+import Tactic.Squads.Decisions.{MarchDress, SquadState, MarchFacts, MarchLabel, SlotDiscipline, SquadRally, SuicideMission, TemplarStaticKeepOff, UmsHold}
 import Utilities.?
 import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation
@@ -189,7 +189,7 @@ object MarchLegs extends BehaviorContract {
     // change-only key instead (the March note format stays untouched),
     // so a flap reads as an alternation, not an invisible stutter.
     Debugging.Probe.note("MarchLeg", unit.id, leg)
-    val label    = overwhelmFoe.map(_ => MarchLabel.OverwhelmingAttack).getOrElse(if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(drillSlot.isDefined || assembling || drillHold, MarchLabel.WaitingForPack, ?(rallying, MarchLabel.RallyingToPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(homing, MarchLabel.RallyingToPack, ?(contactHold, MarchLabel.WaitingForPack, MarchLabel.MarchingToSlot))))))))
+    val label    = overwhelmFoe.map(_ => MarchLabel.OverwhelmingAttack).getOrElse(if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(drillSlot.isDefined || assembling || drillHold, MarchLabel.WaitingForPack, ?(rallying, MarchLabel.RallyingToPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(homing, MarchLabel.RallyingToPack, ?(contactHold, MarchLabel.WaitingForPack, ?(unit.flying, MarchLabel.FollowingArmy, MarchLabel.MarchingToSlot)))))))))
     (terminus, label)
   }
 
@@ -251,6 +251,23 @@ object MarchLegs extends BehaviorContract {
    * walk instead of dragging the hull home mid-cast. Casters never
    * drill, never dress, never rally home.
    */
+  /**
+   * Static keep-off (owner order): no Templar walks inside a
+   * ground-hitting static defense - the escort anchor and the spearhead
+   * push both bend past the 7.5-tile keep-out to the 8.5 release band.
+   * Committed casts keep their pixel: the cast owns that frame.
+   */
+  private def keepOffStatic(unit: FriendlyUnitInfo, dest: Pixel): Pixel = {
+    Maff.minBy(unit.matchups.enemies.view.filter(e =>
+      e.alive && e.unitClass.isStaticDefense && e.canAttackGround))(
+      unit.pixelDistanceEdge(_)).filter(gun =>
+      TemplarStaticKeepOff.insideKeepOut(unit.tileDistanceEdge(gun))).map(gun => {
+      val pushed = TemplarStaticKeepOff.pushOut(
+        dest.x / 32.0, dest.y / 32.0, gun.pixel.x / 32.0, gun.pixel.y / 32.0)
+      Pixel((pushed._1 * 32).toInt, (pushed._2 * 32).toInt)
+    }).getOrElse(dest)
+  }
+
   private def templarLeg(squad: Squad, unit: FriendlyUnitInfo, suicide: Boolean): Option[Pixel] = {
     // Ladder only: UMS Templar play keeps today's legs.
     if (With.umsMode || ! Protoss.HighTemplar(unit)) return None
@@ -274,10 +291,10 @@ object MarchLegs extends BehaviorContract {
           val front = Maff.minBy(fighters)(u =>
             Maff.minBy(u.matchups.threats.view.filter(t => t.likelyStillThere && t.unitClass.isWarrior))(
               _.pixelDistanceEdge(u)).map(u.pixelDistanceEdge(_)).getOrElse(Double.PositiveInfinity))
-          Some(front.map(_.pixel).getOrElse(SquadRally.templarAnchor(centroid, None)).walkablePixel)
+          Some(keepOffStatic(unit, front.map(_.pixel).getOrElse(SquadRally.templarAnchor(centroid, None))).walkablePixel)
         } else {
           val foe = Maff.minBy(unit.matchups.threats.view.filter(_.likelyStillThere))(_.pixelDistanceEdge(unit))
-          Some(SquadRally.templarAnchor(centroid, foe.map(_.pixel)).walkablePixel)
+          Some(keepOffStatic(unit, SquadRally.templarAnchor(centroid, foe.map(_.pixel))).walkablePixel)
         }
     }
   }

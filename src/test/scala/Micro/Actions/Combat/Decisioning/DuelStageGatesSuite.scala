@@ -14,6 +14,19 @@ class DuelStageGatesSuite extends AnyFunSuite {
     assert(FormationDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Zealot, 2)))
   }
 
+  test("formation never takes fliers: no slots, no march to them") {
+    // Owner order (repeated): the Dress family lines ground hulls up -
+    // fliers keep the march and their brains instead. WalkStage owns
+    // advancing flier feet (it admits everything that can move), so
+    // closing the door strands nothing.
+    TestKit.seedWorld()
+    assert( ! FormationDuelStage.enterCondition(TestKit.friendly(UnitType.Protoss_Observer, 11)))
+    assert( ! FormationDuelStage.enterCondition(TestKit.friendly(UnitType.Protoss_Corsair, 12)))
+    assert( ! FormationDuelStage.enterCondition(TestKit.friendly(UnitType.Protoss_Shuttle, 13)))
+    // Ground gate unchanged (kite receipt needs live game state, so the
+    // suite pins appliesToUnit for ground hulls in the row above).
+  }
+
   test("volleys plant for non-dancers: Wraiths and Mutalisks dance instead") {
     TestKit.seedWorld()
     assert(VolleyDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))

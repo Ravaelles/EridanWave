@@ -26,6 +26,17 @@ private[Decisioning] object FormationDuelStage extends BehaviorStage("Formation"
 
   def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
   def enterCondition(unit: FriendlyUnitInfo): Boolean = {
+    // No formation for fliers (owner order, repeated): slots and the
+    // march to them are ground business - the march Walk and the mission
+    // brains own flier feet instead. First on purpose, ahead of the kite
+    // receipt below: fliers never reach game reads they cannot satisfy.
+    // Change-only, one line per hull.
+    if (unit.flying) {
+      Debugging.Probe.note("KiteGate", unit.id, "formation-flier")
+
+      return false
+    }
+
     // Yield receipt (owner order): a hull the verdict sends away never
     // steps back into its slot - change-only, one line per hull.
     if (appliesToUnit(unit) && KiteAwayBehavior.wantsKite(unit)) {
