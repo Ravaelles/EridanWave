@@ -4,7 +4,8 @@
 # but never engage) without reading a single log by hand.
 #
 # Usage: bash scripts/ums-smoke.sh [--timeout SECS]
-#   defaults: 1Drag_v_1Drag.scm + 15Drag_v_16Drag.scm, 600 s per map
+#   defaults: 6 micro maps (15Drag/1DragWounded/LingsUpg/1Drag/
+#   ZealDrag/ZealDrag_v_LingsHydra), 600 s per map
 #   (INCONCLUSIVE on expiry, like smoke.sh)
 #
 # Pass per map: attached, game ended with a VICTORY!/Defeat line,
@@ -68,10 +69,21 @@ for MAP in "${MAPS[@]}"; do
     echo "FAIL no game result (never fought to a conclusion)"; FAIL=1
   fi
   FRAME="$(grep -ao "Exiting after game end at frame [0-9]*" out/wine/WINE_DEBUG 2>/dev/null | grep -ao "[0-9]*$" | tail -1)"
-  # Floor stays low on purpose: a 1v1 duel is legitimately over by frame 365.
-  # Attach + a fought result above already prove the game went somewhere.
-  [ -n "${FRAME:-}" ] && [ "$FRAME" -gt 100 ] \
-    && echo "PASS frames played: $FRAME" || { echo "FAIL game never got going (frame ${FRAME:-?})"; FAIL=1; }
+  FRAME_SRC="exit line"
+  if [ -z "${FRAME:-}" ]; then
+    # Short games never log the exit line: SessionExit.afterGame only
+    # exits (and logs) past frame 120, so a fought duel ending earlier
+    # (1DragWounded ends ~65f: attach + Defeat, three runs 2026-12-13)
+    # falls back to the last debug frame.
+    FRAME="$(tr -d '\0' < out/wine/WINE_DEBUG 2>/dev/null | grep -aoE "^[0-9]+ \|" | grep -aoE "[0-9]+" | tail -1)"
+    FRAME_SRC="last debug frame (no exit line: game ended before the 120f SessionExit gate)"
+  fi
+  # Floor 30 is the stillborn net only: a stale-screen onEnd fires at
+  # frame ~0 (the reason SessionExit guards at 120) while the shortest
+  # fought duel runs ~65f. Attach + a fought result above already prove
+  # the game went somewhere.
+  [ -n "${FRAME:-}" ] && [ "$FRAME" -gt 30 ] \
+    && echo "PASS frames played: $FRAME ($FRAME_SRC)" || { echo "FAIL game never got going (frame ${FRAME:-?})"; FAIL=1; }
   if [ -f bwapi-data/write/errors.json ]; then
     python3 scripts/summarize-errors.py bwapi-data/write/errors.json --min-priority high --limit 10
     HIGH="$(python3 -c "import json;print(sum(1 for k in json.load(open('bwapi-data/write/errors.json')) if k.get('priority')=='high'))")"
