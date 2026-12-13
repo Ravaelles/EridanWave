@@ -118,16 +118,7 @@ object MarchLegs extends BehaviorContract {
       unit.pixelDistanceEdge(_)).filter(foe => unit.hasLivePathTo(foe.pixel))
     val (outliering, outlierPixel) = outlierLeg(squad, unit, suicide, slotOpen, overwhelm)
     val joinPixel              = joinLeg(squad, unit, suicide, slotOpen)
-    // A mate fighting anywhere in the pack ends all dressing (owner
-    // order): the line joins instead of posing - no drill slots, no
-    // dress holds, the duel owns the feet. Squadless hulls keep
-    // today's legs (no pack means no mate to answer for).
-    val mateFighting = squad.units.exists(o => o != unit && o.alive && o.unitClass.isWarrior && SquadState.packFighting(o.matchups.engagedUpon, o.matchups.engagingOn, With.framesSince(o.lastFrameTakingDamage), With.framesSince(o.lastFrameStartingAttack))) ||
-      Maff.minBy(With.units.ours.view.filter(o =>
-        o.alive && o.unitClass.isWorker &&
-        MarchDress.foughtRecently(With.framesSince(o.lastFrameTakingDamage), Int.MaxValue)))(
-        o => unit.pixelDistanceEdge(o)).map(o => unit.pixelDistanceEdge(o) * Maff.inv32).exists(d =>
-        SquadState.workersNeedHelp(workerDamagedRecently = true, workerDistTiles = d))
+    val mateFighting = matesFighting(squad, unit)
     // Contact hold (owner order, Steamhammer grind): the duel owns
     // in-range feet - a hull with something hittable or shooting it
     // holds instead of walking a slot or the squad goal through the
@@ -138,11 +129,11 @@ object MarchLegs extends BehaviorContract {
       unit.matchups.threatsInRange.exists(_.canAttack(unit)))
     val (holding, homing)      = dressLeg(squad, unit, meanDistToGoalTiles, suicide, dressOpen, overwhelm, attacking, mateFighting, foeClose)
     val (umsHolding, umsPixel) = umsHoldLeg(squad, unit, facts)
-    val (assembling, assemblePixel, assembleStepped) = assembleFor(squad, unit, rallying)
+    val (assembling, assemblePixel, assembleStepped) = assembleFor(squad, unit, rallying, mateFighting)
     // One definition of drilling for march and technique alike (see
     // isDrilling): eyes and lone templars never drill.
     val drilling = MarchOrders.isDrilling(unit)
-    val drillHold = drilling && ! foeClose && ! assembling && ! outliering && ! rallying && ! homing
+    val drillHold = drilling && ! foeClose && ! assembling && ! outliering && ! rallying && ! homing && ! mateFighting
     // Drill slot (owner order, 15Drag_v_16Drag): while the squad drills,
     // every warrior walks its own crescent slot instead of the leg
     // outputs above - one slot, one owner, no march/duel foot flap. The
@@ -346,6 +337,21 @@ object MarchLegs extends BehaviorContract {
   // a pack that never revalidates its intel marches instead of posing
   // at home until the timeout. Same isFresh the hunt reads, so the
   // march and the mop-up never disagree about what counts as seen.
+  /**
+   * Mates fighting (one shared read for the pose legs and the assembly
+   * verdict): a mate dueling, recently hit, or a hurt worker nearby means
+   * the pack fights - no drill slots, no dress holds, no rear-rank
+   * assembly poses while the duel owns feet. Squadless hulls keep
+   * today's legs (no pack means no mate to answer for).
+   */
+  private[Squads] def matesFighting(squad: Squad, unit: FriendlyUnitInfo): Boolean =
+    squad.units.exists(o => o != unit && o.alive && o.unitClass.isWarrior && SquadState.packFighting(o.matchups.engagedUpon, o.matchups.engagingOn, With.framesSince(o.lastFrameTakingDamage), With.framesSince(o.lastFrameStartingAttack))) ||
+      Maff.minBy(With.units.ours.view.filter(o =>
+        o.alive && o.unitClass.isWorker &&
+        MarchDress.foughtRecently(With.framesSince(o.lastFrameTakingDamage), Int.MaxValue)))(
+        o => unit.pixelDistanceEdge(o)).map(o => unit.pixelDistanceEdge(o) * Maff.inv32).exists(d =>
+        SquadState.workersNeedHelp(workerDamagedRecently = true, workerDistTiles = d))
+
   private def dressLeg(squad: Squad, unit: FriendlyUnitInfo, meanDistToGoalTiles: Double, suicide: Boolean, slotOpen: Boolean, overwhelm: Boolean, attacking: Boolean, mateFighting: Boolean, foeClose: Boolean): (Boolean, Boolean) = {
     // Fresh reinforcements never dress on an empty battlefield: with no
     // enemy inside twenty tiles there is nothing to dress for, so the
@@ -403,8 +409,14 @@ object MarchLegs extends BehaviorContract {
         .getOrElse(unit.pixel)
     else unit.pixel
 
-  private[Squads] def assembleFor(squad: Squad, unit: FriendlyUnitInfo, rallying: Boolean = false): (Boolean, Pixel, Boolean) = {
+  private[Squads] def assembleFor(squad: Squad, unit: FriendlyUnitInfo, rallying: Boolean = false, mateFighting: Boolean = false): (Boolean, Pixel, Boolean) = {
     if ( ! unit.unitClass.isWarrior || ! unit.canMove || unit.agent.isScout || unit.flying) return (false, unit.pixel, false)
+
+    // No posing while the pack fights (owner order, BetaStar retreat):
+    // a rear-rank hold while mates duel is a Waiting for pack pose in
+    // contact - the hull rallies, closes or marches instead. Same kernel
+    // as the drill and dress legs above, one verdict for all poses.
+    if (mateFighting) return (false, unit.pixel, false)
 
     // Rally owns stragglers (owner order, walk-stop-walk flap): a hull
     // walking home never holds the forming line - the march owns one

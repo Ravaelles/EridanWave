@@ -207,7 +207,7 @@ object MarchOrders extends BehaviorContract {
    * this hull drills (movement or hold), false when another leg owns it.
    */
   def assemblyHolding(unit: FriendlyUnitInfo): Boolean =
-    unit.squad.exists(squad => MarchLegs.assembleFor(squad, unit)._1)
+    unit.squad.exists(squad => MarchLegs.assembleFor(squad, unit, rallying = false, mateFighting = MarchLegs.matesFighting(squad, unit))._1)
 
   /** Drilling right now (thin read over the tick above): the unit-phase
     * gait asks this instead of marching at a stale goal - the march owns
