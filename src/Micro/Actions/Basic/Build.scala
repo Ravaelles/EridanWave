@@ -7,6 +7,7 @@ import Mathematics.Shapes.Spiral
 import Lifecycle.PerGame
 import Lifecycle.With
 import Micro.Actions.Action
+import Debugging.ErrorLedger
 import Micro.Actions.Combat.Decisioning.Skirmish.FightOrFlee
 import Micro.Actions.Combat.Fight
 import Micro.Agency.Commander
@@ -158,6 +159,17 @@ object Build extends Action {
     unit.agent.act(?(atSite,
       ?(squadIntent.startNow && site.visible && affordable, f"issueBuild:${Tactic.Missions.evaluation.KillCredits.shortName(building)}", "waiting"),
       ?(squadIntent.startNow, "moveToConstruct", "assigned")))
+
+    // Waiting tripwire (owner order, Steamhammer zero-build): a builder
+    // at the site that cannot start names why - fogged tile, empty
+    // bank, or a started twin - instead of camping silently. Normal
+    // arrivals pass through in a few frames; campers accumulate here.
+    if (atSite && ! (squadIntent.startNow && site.visible && unit.pixelDistanceCenter(movePixel) < 112 && affordable)) {
+      ErrorLedger.note(
+        "buildWaiting.at." + building.toString,
+        ErrorLedger.Priority.Low,
+        f"unit ${unit.id} frame ${With.frame} startNow=${squadIntent.startNow} visible=${site.visible} affordable=$affordable started=${site.units.exists(u => u.isOurs && u.unitClass.isBuilding)}")
+    }
 
     if (squadIntent.startNow
       && site.visible

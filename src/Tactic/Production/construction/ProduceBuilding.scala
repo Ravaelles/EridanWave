@@ -1,6 +1,7 @@
 package Tactic.Production.construction
 
 import Information.Counting.MacroCounter
+import Debugging.ErrorLedger
 import Lifecycle.With
 import Macro.Requests.RequestBuildable
 import Mathematics.Maff
@@ -31,6 +32,13 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
   var foundation      : Option[Foundation]  = None
   var intendAfter     : Option[Int]         = None
   var stallFrames     : Int                 = 0
+  /** En-route watchdog, in frames: a dispatched builder that never
+    * produces a trainee. Past a full map cross the walk is stuck, not
+    * traveling - counted below instead of idling silently. */
+  var enRouteFrames   : Int                 = 0
+  /** En-route timeout, in frames: a cross-map walk finishes inside
+    * this; past it the builder is recalled-looping, blocked, or lost. */
+  val enRouteTimeoutFrames: Int = 600
 
   private var _trainee: Option[FriendlyUnitInfo] = None
   private val recycledBuilder = new Cache(() => ?(
@@ -115,7 +123,17 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
         foundation = foundation.filter(f => With.groundskeeper.isFree(f.tile, buildingClass.tileWidthPlusAddon, buildingClass.tileHeight))
         foundation = foundation.filter(placementQuery.accept)
       } while (foundation.isEmpty)
-      if (foundation.isEmpty) return
+      if (foundation.isEmpty) {
+        // No-site tripwire (owner order, Steamhammer zero-build): a live
+        // request with no placement at all used to die silently here -
+        // the request stayed live, no builder ever moved, nothing logged.
+        ErrorLedger.note(
+          "buildNoSite.at." + buildingClass.toString,
+          ErrorLedger.Priority.Low,
+          f"frame ${With.frame} no foundation for $request")
+
+        return
+      }
 
       With.architecture.assumePlacement(foundation.get.tile, buildingClass, expectedFrames) // Mainly needed so we know what will be powered in the future
       if ( ! tileLock.acquireTiles(new TileRectangle(foundation.get.tile, buildingClass.tileWidthPlusAddon, buildingClass.tileHeight).tiles)) {
@@ -151,6 +169,20 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
     if ( ! hasSpent) { currencyLock.acquire() }
     if ( ! needBuilder) {
       builderLock.release()
+      // Wait-reason tripwire (owner order, Steamhammer zero-build): a
+      // live request parking here names why - trainee done, no site, no
+      // currency, no builder, or the advance math vetoing the dispatch -
+      // instead of idling with minerals banked and supply blocked.
+      val waitReason =
+        if (trainee.isDefined) "trainee-done"
+        else if (desiredTile.isEmpty) "no-site"
+        else if (currencyLock.expectedFrames > builderTravelFramesMax) "no-currency"
+        else if (proposedBuilder().isEmpty) "no-builder"
+        else "advance-veto"
+      ErrorLedger.note(
+        "buildWaits.at." + buildingClass.toString,
+        ErrorLedger.Priority.Low,
+        f"frame ${With.frame} waits: $waitReason request $request")
 
       return
     }
@@ -185,6 +217,15 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
       val squadIntent = recycledBuilder().map(_.squadIntent).filter(_.frameCreated >= With.frame).getOrElse(builder.get.squadIntend(this))
       if (trainee.isEmpty) {
         if (orderedTile.exists( ! desiredTile.contains(_))) {
+          // Retarget tripwire (owner order, Steamhammer zero-build): the
+          // placement moved under a dispatched builder - recall, wait out
+          // latency, re-dispatch. Each retarget restarts the walk; a
+          // flapping placement recalls forever and the building never
+          // starts (8 dispatches, 0 issues). Counted here, never hidden.
+          ErrorLedger.note(
+            "buildRetarget.at." + buildingClass.toString,
+            ErrorLedger.Priority.Low,
+            f"unit frame ${With.frame} ${orderedTile.map(_.toString).getOrElse("-")} -> ${desiredTile.map(_.toString).getOrElse("-")}")
           // The building placement has changed. This puts us at risk of building the same building twice.
           // We've already sent the builder out. We need to recall them if they haven't already started.
           // If we just issue another build order, latency may mean that they just started the building in the old location
@@ -211,6 +252,21 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
           .setCanFight(false)
           .setFinish(trainee)
       }
+    }
+
+    // En-route watchdog (owner order, Steamhammer zero-build): a builder
+    // dispatched frames ago with no trainee to show for it. Normal walks
+    // finish inside the timeout; past it the builder loops recalls,
+    // camps a dead tile, or never arrives - counted with the gaps so
+    // the next occurrence names its own layer instead of idling.
+    val enRoute = builder.isDefined && trainee.isEmpty && desiredTile.isDefined
+    enRouteFrames = ?(enRoute, enRouteFrames + 1, 0)
+    if (enRoute && enRouteFrames % enRouteTimeoutFrames == 0) {
+      val site = desiredTile.get
+      ErrorLedger.note(
+        "buildEnRoute.at." + buildingClass.toString,
+        ErrorLedger.Priority.Low,
+        f"unit frame ${With.frame} builder ${builder.map(_.id).getOrElse(-1)} ${enRouteFrames}f to $site")
     }
   }
 
