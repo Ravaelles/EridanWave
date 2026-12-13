@@ -4,7 +4,7 @@ Scope: `Tactic/Squads/*` + unit-state dispatch (`UnitState`, `FightPhase(Kernel)
 
 ## Test timing (profile-tests.sh)
 
-1844 tests, total 1.8s. First-test JVM init dominates; whole suite stays in the default run. Re-check if total passes 10s.
+2052 tests, green 2026-12-13. First-test JVM init dominates; whole suite stays in the default run. Re-check if total passes 10s.
 
 ## Fixed in this unit
 
@@ -13,11 +13,11 @@ Scope: `Tactic/Squads/*` + unit-state dispatch (`UnitState`, `FightPhase(Kernel)
 
 ## Reverted with evidence (design kept for a scoped retry)
 
-- `OutlierRally` unified+latched rally verdict: DragZeal statue gone + first win, but Drag kills halved twice and 1v1 hits up. Full revert; design recorded in `.ai/details/outlier-rally.md` for a scoped retry (compactness gate + fresh A/B).
+- `OutlierRally` unified+latched rally verdict: DragZeal statue gone + first win, but Drag kills halved twice and 1v1 hits up. Full revert; design recorded in `.ai/details/outlier-rally.md` for a scoped retry (compactness gate + fresh A/B). Retry shipped 2026-12-13 as `rallyHeld` + `packCompact` 8.0; remainder in queue item 9.
 
-## Logged, not fixed (each needs a game or a design call)
+## Logged (item 1 fixed 2026-12-13, rest need a game or a design call)
 
-1. Arrival-hold statue: rally legs hold on arrival while the slide they fall back to is kill-switched - a silent hold with no attack. Arrival must hand back, never pose.
+1. FIXED 2026-12-13 (rallyHeld arrival handover): rally legs held on arrival while the slide they fell back to was kill-switched - an arrived hull now falls through to the duel instead of posing.
 2. Degenerate 0-0 standoff games (Drag_v_Zeal 4820f k0/l0): passive foe + dress holds + march Move/Hold treadmill to timeout. Exclude no-contact games from A/B verdicts; hunt the dress-vs-passive-foe standoff as its own unit.
 3. AttackMove>Hold 82x flap (DragZeal v3 game1, our Zealot #2): needs a pre-change baseline before calling it new - do not chase blind.
 4. `SquadTargeting.rankForArmy` weighs two distances (centroidKey + vicinity) - possible double count. Needs a game showing a wrong pick; do not touch on reading alone.

@@ -14,12 +14,9 @@ event, not bot logic; grab GAME_* immediately if it recurs)
 - 14-vs-16 dragoon ball (`ums/rav/protoss/14Drag_v_16Drag.scm`):
   formation + focus trades better but wins unstable; suspects:
   mop-up, partial focus (wings out of shared-target range).
-- Single unexplained suite flake before three 1208/1208 greens: watch.
 
 ## Parked / blocked
-- Reaver ferry (owner order 2026-11-22): broken beyond measure, no
-  more Reaver testing. Vote agreement + BoardStalled leg stay
-  suite-pinned but unproven live.
+- Reaver pair (owner order 2026-11-22 parked, resumed 2026-12-13): shuttle flee-first + loaded-volley-first (ReaverVolley.mustShoot, cc3cbd2b1) shipped; needs ladder proof. Vote agreement + BoardStalled leg stay suite-pinned.
 - Terran maps out of scope (owner order 2026-11-22): Protoss units
   only - Zealots and Dragoons (ZealDrag/1Drag/16Drag/1Zeal/2Zeal/
   Wounded/3Zeal mirrors + StarEngine mirrors below).

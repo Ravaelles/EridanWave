@@ -1,6 +1,6 @@
 # Kite doctrine (evidence + live read guide)
 
-PARKED 2026-12-12 (core-cut): the kite dispatch stage sleeps in src-unused/ - the pre-cut doctrine lives in git history. The kernels stay tested as the re-enable spec; only the live bullets below still apply.
+LIVE 2026-12-13 (restored after the core-cut comparison game): KiteDuelStage dispatches again - kernels + stage stay tested as the spec; the pre-cut doctrine lives in git history.
 
 - UMS endgame (`NoRetreat.umsEndgame`): past ten seconds a unit with
   nothing in range holds instead of withdrawing - duels keep the skim

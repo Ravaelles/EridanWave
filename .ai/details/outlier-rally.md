@@ -1,9 +1,6 @@
-# Outlier rally, unified + latched (REVERTED - design record for a scoped retry)
+# Outlier rally, unified + latched (RETRY SHIPPED 2026-12-13 as rallyHeld + packCompact 8.0; remainder in queue item 9)
 
-Status: reverted to the raw single-source vote (commit "Review squad/state",
-Dec 2026). The mechanism below is sound but unscoped: the latch holds too
-long on spread kite packs. A retry needs a compactness gate
-(rally only commits inside the pack's own spread) plus a fresh A/B.
+Status: first revert recorded below; the retry shipped 2026-12-13 (compactness gate + arrival handover live in SquadRally). What remains is queue item 9b-d (attack consensus, zealot-dragoon split, old-code audit).
 
 ## Problem (DragZeal_v_Zeal, owner observation)
 
