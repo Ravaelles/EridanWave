@@ -19,6 +19,17 @@ object Scout extends Action {
   override def allowed(unit: FriendlyUnitInfo): Boolean = unit.agent.isScout
   
   override protected def perform(unit: FriendlyUnitInfo): UnitControl = {
+    // Static guns supreme, mission scouts included (owner order, BetaStar
+    // #171): a scout mission owns its eye exclusively - BeDetector and
+    // its flee legs never run for it - so a stale scout destination
+    // flies straight through gun coverage with no leg to interrupt it
+    // (f9201 Move, then 960 silent frames into Cannons). The keep-off
+    // latch (eight in, twelve out) owns the frame first here too;
+    // deliberate engagements stay free inside the leg. Ground scouts
+    // and transports keep their own disciplines.
+    if (unit.flying && ! unit.isTransport && Micro.Actions.Combat.Maneuvering.AirStaticStandoff.act(unit))
+      return UnitControl.claimedIf(! unit.ready)
+
     CannonRush(unit)
     PylonTrap(unit)
     FightWithZealot(unit)
