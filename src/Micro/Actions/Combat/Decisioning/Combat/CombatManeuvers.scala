@@ -84,6 +84,10 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
       // frame, never a ghost hunt. A consensus walk with a useless
       // target and nothing live in sight is a parking lot otherwise.
     } else {
+      // Name the issuer (owner order): Hunt and Search act their own
+      // names above, so a bare Walk stage claim never says who walked -
+      // the march gait signs here instead of hiding behind the stage.
+      unit.agent.act("MarchGait")
       move()
     }
     unit.unready

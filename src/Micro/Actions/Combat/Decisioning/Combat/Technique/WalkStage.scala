@@ -78,7 +78,17 @@ private[Decisioning] object WalkStage extends BehaviorStage("Walk", DispatchBand
       // local contact releases it.
       val roamHeld = HuntBehavior.roamHeld(unit)
       val hunted = HuntBehavior.run(unit, roamHeld, stuckMopUp)
-      val searched = ! hunted && SearchBehavior.run(unit, roamHeld, stuckMopUp)
+      // One owner walks out (owner order, BetaStar march-out): while the
+      // posture says fight and no visible warrior stands inside fifteen
+      // tiles, the roam stands down and the march gait below walks the
+      // terminus instead of milling through the search - idling roam
+      // while the column has a goal is the stop-start the log showed.
+      // Trails still hunt first above; UMS keeps today's roam.
+      val roamYields = combat.fightConsensus && ! With.umsMode && Tactic.Squads.Decisions.MarchDress.skipsFormation(
+        Maff.minBy(unit.matchups.enemies.view.filter(e =>
+          e.alive && e.visible && e.unitClass.isWarrior))(
+          unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity))
+      val searched = ! hunted && ! roamYields && SearchBehavior.run(unit, roamHeld, stuckMopUp)
 
       return UnitControl.claimedIf(if (hunted || searched) true else combat.maneuvers.walk())
     }

@@ -1,5 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Combat.Engage
 
+import Lifecycle.With
+import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Actions.Combat.Decisioning.Combat.{Combat}
 import Micro.Actions.Combat.Decisioning.Combat.Dress.{ApproachEnemyFormation}
@@ -8,6 +10,7 @@ import Micro.Actions.UnitControl
 import Micro.Agency.UnitIntentionReason
 import ProxyBwapi.Races.{Protoss}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo}
+import Tactic.Squads.Decisions.MarchDress
 import Utilities.{DispatchBand}
 
 /**
@@ -41,6 +44,18 @@ private[Decisioning] object FormationDuelStage extends BehaviorStage("Formation"
     // steps back into its slot - change-only, one line per hull.
     if (appliesToUnit(unit) && KiteAwayBehavior.wantsKite(unit)) {
       Debugging.Probe.note("KiteGate", unit.id, "formation-yield")
+
+      return false
+    }
+
+    // No formation at nothing (owner order, BetaStar march-out): without
+    // a visible enemy warrior inside fifteen tiles the line marches out
+    // instead of dressing - the same horizon the march legs read, one
+    // rule for the stage and the legs. Ladder only, like those legs.
+    if ( ! With.umsMode && MarchDress.skipsFormation(Maff.minBy(unit.matchups.enemies.view.filter(e =>
+      e.alive && e.visible && e.unitClass.isWarrior))(
+      unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity))) {
+      Debugging.Probe.note("KiteGate", unit.id, "formation-far")
 
       return false
     }

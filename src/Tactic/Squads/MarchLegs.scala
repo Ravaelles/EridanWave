@@ -90,6 +90,16 @@ object MarchLegs extends BehaviorContract {
       unit.pixelDistanceEdge(_))
       .map(unit.pixelDistanceEdge(_) * Maff.inv32)
       .getOrElse(Double.PositiveInfinity)
+    // No forming at nothing (owner order, BetaStar march-out): without a
+    // visible enemy warrior inside fifteen tiles the drill, the slots
+    // and the rear-rank hold stand down - the march owns the walk out
+    // instead of posing at nothing. Ladder only: UMS keeps today's legs.
+    val foeVisibleTiles = Maff.minBy(unit.matchups.enemies.view.filter(e =>
+      e.alive && e.visible && e.unitClass.isWarrior))(
+      unit.pixelDistanceEdge(_))
+      .map(unit.pixelDistanceEdge(_) * Maff.inv32)
+      .getOrElse(Double.PositiveInfinity)
+    val skipFormation = ! With.umsMode && MarchDress.skipsFormation(foeVisibleTiles)
     val foeClose = MarchDress.yieldsNearFoe(foeCloseTiles)
     val dressOpen            = SlotDiscipline.mayDress(
       firingNow         = unit.matchups.targetsInRange.nonEmpty && unit.cooldownLeft <= 0,
@@ -140,7 +150,7 @@ object MarchLegs extends BehaviorContract {
     // One definition of drilling for march and technique alike (see
     // isDrilling): eyes and lone templars never drill.
     val drilling = MarchOrders.isDrilling(unit)
-    val drillHold = drilling && ! foeClose && ! assembling && ! outliering && ! rallying && ! homing && ! mateFighting && ! staticDefenseNear
+    val drillHold = drilling && ! foeClose && ! assembling && ! outliering && ! rallying && ! homing && ! mateFighting && ! staticDefenseNear && ! skipFormation
     // Drill slot (owner order, 15Drag_v_16Drag): while the squad drills,
     // every warrior walks its own crescent slot instead of the leg
     // outputs above - one slot, one owner, no march/duel foot flap. The
@@ -156,7 +166,7 @@ object MarchLegs extends BehaviorContract {
     // No slots walked through contact (owner order, BetaStar grind):
     // a hull the enemy can already hit, or that can already hit back,
     // holds instead of walking its slot - the duel owns those feet.
-    val drillSlot = if ( ! suicide && ! verdictRetreat && templarPixel.isEmpty && ! overwhelm && ! mateFighting && ! outliering && ! contactHold && ! rallying && ! foeClose && ! staticDefenseNear &&
+    val drillSlot = if ( ! suicide && ! verdictRetreat && templarPixel.isEmpty && ! overwhelm && ! mateFighting && ! outliering && ! contactHold && ! rallying && ! foeClose && ! staticDefenseNear && ! skipFormation &&
       unit.unitClass.isWarrior && unit.canMove && ! unit.agent.isScout && ! unit.flying && ! Protoss.DarkTemplar(unit) &&
       ! unit.formationEngage.exists(_.flanking) && drilling)
       ApproachEnemyFormation.crescentSlotFor(unit) else None
@@ -441,6 +451,14 @@ object MarchLegs extends BehaviorContract {
     // contact - the hull rallies, closes or marches instead. Same kernel
     // as the drill and dress legs above, one verdict for all poses.
     if (mateFighting) return (false, unit.pixel, false)
+
+    // No forming at nothing (owner order, BetaStar march-out): same
+    // fifteen-tile horizon as the drill legs above - without a visible
+    // enemy warrior in sight the rear rank marches instead of holding a
+    // line nobody threatens. Ladder only: UMS keeps today's forming.
+    if ( ! With.umsMode && MarchDress.skipsFormation(Maff.minBy(unit.matchups.enemies.view.filter(e =>
+      e.alive && e.visible && e.unitClass.isWarrior))(
+      unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity))) return (false, unit.pixel, false)
 
     // No posing under static guns (owner order, Steamhammer): a rear-rank
     // hold inside eight tiles of an enemy defensive building trades the

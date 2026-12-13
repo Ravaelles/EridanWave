@@ -68,6 +68,18 @@ object MarchDress {
     distTiles <= dressEnemyRadiusTiles
 
   /**
+   * Formation skip horizon, in tiles (owner order): with no visible
+   * enemy warrior inside this, nothing dresses, drills or slots - the
+   * march owns the walk out instead of posing at nothing. Fifteen
+   * matches the retreat no-contact bar, one number for both.
+   */
+  val formationSkipTiles: Double = 15.0
+
+  /** Skip the formation while the nearest visible warrior stands past the horizon. */
+  def skipsFormation(nearestFoeTiles: Double): Boolean =
+    nearestFoeTiles > formationSkipTiles
+
+  /**
    * Fighting-squad window, in frames (owner order, Drag_v_LingsUpg):
    * attacked or fired inside this window the squad is fighting, not
    * forming - half the pack must never dress while the other half

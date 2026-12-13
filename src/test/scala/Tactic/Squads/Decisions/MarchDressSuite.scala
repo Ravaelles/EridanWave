@@ -52,6 +52,15 @@ class MarchDressSuite extends AnyFunSuite {
     assert( ! MarchDress.staticNear(8.01))
   }
 
+  test("no formation while no enemy stands inside fifteen tiles") {
+    // Owner order (BetaStar march-out): dressing, drilling and slotting
+    // with nothing in sight poses at nothing - the march owns the walk
+    // out until a visible warrior closes inside fifteen.
+    assert( ! MarchDress.skipsFormation(0.0))
+    assert( ! MarchDress.skipsFormation(15.0))
+    assert(MarchDress.skipsFormation(15.01))
+  }
+
   test("nobody rallies or slots inside ten tiles of static guns") {
     assert(MarchDress.shouldPushPastStatics(0.0))
     assert(MarchDress.shouldPushPastStatics(10.0))
