@@ -35,6 +35,7 @@ object JudgmentModifiers {
     add("HiddenTanks",  Colors.MediumIndigo,  hiddenTanks(battle))
     add("Choke",        Colors.MediumOrange,  choke(battle))
     add("TankChoke",    Colors.MediumRed,     tankChoke(battle))
+    add("ChokeNear",    Colors.MediumOrange,  chokeProximity(battle))
     //add("TankLock",     Colors.MediumRed,     tankLock(battle))
     add("Caught",       Colors.BrightGreen,   caught(battle))
     add("Hysteresis",   Colors.MediumViolet,  hysteresis(battle))
@@ -123,6 +124,21 @@ object JudgmentModifiers {
     val speedMultiplier = 1 - battle.us.combatGroundFraction + battle.us.combatGroundFraction * Maff.nanToOne(1.0 / badness)
     val targetDelta     = battle.us.combatGroundFraction * Maff.clamp((badness - 1) * 0.0175, 0.0, 0.3)
     Some(JudgmentModifier(speedMultiplier = speedMultiplier, targetDelta = targetDelta))
+  }
+
+  // Avoid walking into a choke mouth under strength: our centroid
+  // inside five tiles of the lane fights the verdict bar hiked - lanes
+  // funnel volleys and wall-offs, so a push that is not clearly stronger
+  // holds the line instead of feeding it. Verdict-only like the tank
+  // bar, so it stays on regardless of the collision sim. Any matchup:
+  // the mouth, not the covering guns, owns these frames.
+  def chokeProximity(battle: Battle): Option[JudgmentModifier] = {
+    val chokeDistTiles = battle.choke
+      .map(edge => battle.us.attackCentroidGround.pixelDistance(edge.pixelCenter) / 32.0)
+      .getOrElse(Double.PositiveInfinity)
+    if ( ! ChokeProximityPenalty.shouldPenalize(chokeDistTiles)) return None
+
+    modifyTarget(ChokeProximityPenalty.penaltyDelta)
   }
 
   // Avoid pushing a choke covered by siege tanks: our centroid inside
