@@ -205,10 +205,10 @@ object JudgmentModifiers {
   }
 
   // Static defense (Photon Cannons, Sunken Colonies, Missile Turrets) must be
-  // sieged, not traded against: count the enemy up to 20% stronger, scaled by
+  // sieged, not traded against: count the enemy up to 40% stronger, scaled by
   // the defense's share of enemy value, so local fights engage only when
   // sure of winning them. A covered static - 2+ armed defenders within 8
-  // tiles - counts another 50%: charging a screened Cannon line is how
+  // tiles - counts double: charging a screened Cannon line is how
   // armies evaporate, so the judgment must price the screen, not the brick.
   def staticDefense(battle: Battle): Option[JudgmentModifier] = {
     val enemies = battle.enemy.units
@@ -220,8 +220,11 @@ object JudgmentModifiers {
     modifyTarget(0.2 * guardedValue(base, guarded) / Math.max(1, value(enemies)))
   }
 
-  /** Extra strength of a screened static defense, as a share of its value. */
-  val guardBonus: Double = 0.5
+  /** A screened static counts double (owner order, PvZ grind): chewing
+    * into guarded sunken lines donated the game, so the judgment prices
+    * the screen, not the brick - a fully screened static line reads
+    * forty percent on top (0.2 on its doubled value). */
+  val guardBonus: Double = 1.0
 
   /** Defenders this close, in tiles, screen a static defense. */
   val guardRadiusTiles: Double = 8.0

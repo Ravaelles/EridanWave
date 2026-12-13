@@ -169,6 +169,12 @@ class PvZ1BaseReactive extends PvZ1BaseReactiveUtilities
     }
     get(5 * miningBases - units(Protoss.RoboticsFacility, Protoss.Stargate), Protoss.Gateway)
     requireMiningBases(2) // Unlikely to happen but maybe useful if we run out of building room at home
+    // Weak-hand expansion (owner order, Crona grind): past 120 supply on
+    // fewer than four mining bases with an army at 130 skim or less the
+    // game is not won by attacking a fortified Zerg base - keep taking
+    // bases up to four and hold the middle instead of grinding.
+    if (PvZWeakExpand.shouldExpand(supplyUsed200, miningBases, With.battles.globalAttack.us.skimStrengthTotal))
+      requireMiningBases(PvZWeakExpand.weakMiningBases)
   }
 
 }

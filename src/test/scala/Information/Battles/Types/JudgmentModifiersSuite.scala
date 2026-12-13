@@ -74,9 +74,9 @@ class JudgmentModifiersSuite extends AnyFunSuite {
     assert(JudgmentModifiers.guardedValue(100.0, 0.0) == 100.0)
   }
 
-  test("a screened static counts fifty percent extra") {
-    assert(JudgmentModifiers.guardedValue(100.0, 100.0) == 150.0)
-    assert(JudgmentModifiers.guardedValue(100.0, 50.0) == 125.0)
+  test("a screened static counts double (forty percent on a full screen)") {
+    assert(JudgmentModifiers.guardedValue(100.0, 100.0) == 200.0)
+    assert(JudgmentModifiers.guardedValue(100.0, 50.0) == 150.0)
   }
 
   test("a single defender does not screen a static") {
