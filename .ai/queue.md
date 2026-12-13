@@ -22,6 +22,12 @@ Rule for this file: decided items leave (git log keeps them); only live question
 9. Pack coherence program (owner order 2026-12-13): (a) fast rejoin shipped (rallyHeld + packCompact 8.0); (b) attack consensus healthy on UMS (4+3Zeal W k7/l2: first Attack f88, pack joins within 7f, no cross-family splits) - needs a ladder game showing solo attacks; (c) zealot-dragoon split - guns must spend when blades press (margin-hold suspect CLEARED for dragoons: 0 veto-blocked dragoon volleys in 15v16 + DragZeal A/Bs; zealot-swing blocks under retreat belong to the retreat doctrine); (d) old-code audit vs original PW. Mechanism first on one instrumented UMS game each, then doctrine.
 10. StarEngine gaps: DragoonMakeRoom wiring, stuck mop-up + tabu, overwhelm-attack scenario, emergency DT cannon, DarkTemplarConfirmed narrowing, DT hunt fallback, BeRushingZealot latch.
 
+## Proposed, needs owner call (no code yet)
+
+- Local retreat unit (BetaStar f18729: pack retreats while the lone dragoon attacks and dies): the bus is army-global by design (one hull's vote would rout 100 supply), so the fix is a per-hull fallback that does NOT join the army OR (duelFallbackSolo pattern), never a local vote. Needs owner call + A/B.
+- Retreat-bus hold at parity (Yes/No sim flicker at 50vs50 re-arms the whole army; 24f hold bridges only shorter gaps): lengthen the hold or add sim hysteresis. Material trade-off (delays genuine retreats) - needs owner call + A/B.
+- PressSlowlot march/unit asymmetry (select() ignores the army retreat for pressed dragoons, readRetreat does not): unify on one side or document the split. Needs owner call - touches the DragZeal doctrine.
+
 ## Parked / owner call needed, do not touch
 
 - Kite-vs-focus doctrine (kite cooling hulls or hold them on the head for the finish); score-term rebalancing; needs ladder (rule 21).

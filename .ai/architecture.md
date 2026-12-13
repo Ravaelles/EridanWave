@@ -136,3 +136,12 @@ whole - these are pinned here instead)
 - Drill-freeze rejoin (re-wired on ladder proof): I7 rejoin owns the feet home, outward freeze stays vetoed.
 - Reaver pair (ReaverVolley.mustShoot first + threatened-shuttle-flees): I3 the ready shot owns the frame, no walk outranks a volley; I1 a threatened hull flies before it ferries; I9 pure kernel.
 - Emergency eyes stay (emergencyCancelSet funds Forge + first cannon without Observatory/Observers): I2 the eyes own fallback detection frames when the cannon never breaks ground; I6 single scheduler, only the cancel set narrowed.
+- No posing while the pack fights, all Waiting legs (matesFighting shared read; assemble + drillHold gated like dress + drill slot): I1/I2 the duel owns fighting feet; contactHold stays (duel owns contact feet, label only); I9 pure kernel.
+- Formation never takes fliers (FormationDuelStage enter gate + FollowingArmy fallthrough label): I7 march Walk + mission brains own flier feet; I5 no second ladder, one gate; ClusterRejoin untouched (rejoin is not a slot).
+- High Templar static keep-off (7.5 engage, 8.5 release, committed casts exempt): I7 the escort/push anchor bends out, no new writer; I8 band pinned in suite.
+- Rush static priority (cannons/sunkens inside 8 own the rush pick; no Waiting pose inside 8 of static guns): I4 designated == hittable past masonry; I3 the volley spends instead of farming workers; I9 kernels.
+- March walks out until contact (15-tile formation skip + roam yield, ladder-only): I7 one purposeful owner per frame when posture fights with no foe in 15; I1 no milling; I9 pure kernel.
+- DT overlord memory (15s window on top of likelyStillThere; busted memories exempt): I8 latch unchanged, window pinned; I2 flee names the gun.
+- Observer escort glues to centroid (monitor's pick executed; standoff + spread yield to it; visible-only detectors): I7 one owner; I2 ghosts name no fallback, live eyes keep survival.
+- PvZ weak expand (supply>=120, <4 mining bases, army<=130: require up to four bases): I6 one build queue, new branch not a new voter; I10 ladder decides.
+- Screened static counts double (guardBonus 0.5->1.0: fully-guarded line reads +40%): I4 the bar prices the screen; I9 pure kernel.
