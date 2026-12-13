@@ -58,7 +58,11 @@ trait PvZReactiveArmy extends PvZ1BaseReactiveUtilities {
 
     if (have(Protoss.Stargate)) {
       compositor.setNeed(Protoss.Corsair, mix.corsairs)
-      compositor.capGoal(Protoss.Corsair, Math.max(mix.mutalisks, ?(enemyHydralisksLikely, 1, 3)))
+      compositor.capGoal(Protoss.Corsair, PvZArmyWeights.corsairCap(
+        enemies(Zerg.SporeColony),
+        enemies(Zerg.Mutalisk),
+        enemyHydralisksLikely,
+        mix.mutalisks))
     }
 
     compositor.produceAndPump()

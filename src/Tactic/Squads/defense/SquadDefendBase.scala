@@ -179,10 +179,10 @@ class SquadDefendBase(base: Base) extends Squad {
     else if (plan.canPlugWall)    plugWallStance(formationBastion, plan.wallGaps)
     else if (plan.canPlugEdge)    plugEdgeStance()
     else if (plan.canGuard)       guardStance(plan, formationScour, formationGuard)
-    // Main-choke hold (early Zerg, handful army): post the line on the
-    // main choke instead of camping the bastion - lings run past a base
-    // camp and chew probes, and a lone pack gets surrounded out on the
-    // map. Runs after the wall plugs (gaps are more precise than the
+    // Choke hold (early Zerg, handful army): post the line on the home
+    // choke - main with one base, natural with two - instead of camping
+    // the bastion: lings run past a base camp and chew probes, and a
+    // lone pack gets surrounded out on the map. Runs after the wall plugs (gaps are more precise than the
     // choke pixel) and before the bastion camp. Committed hold, like
     // every hold stance: the choke is the ground, it is not abandoned.
     else if (chokeHoldStance())   ()
@@ -190,7 +190,10 @@ class SquadDefendBase(base: Base) extends Squad {
   }
 
   private def chokeHoldStance(): Boolean = {
-    val choke = Chokes.mainChoke.map(_.pixelCenter)
+    // One base sits the main, two or more sit the natural (owner order,
+    // PvZ weak handful): the line holds the door the wave must come
+    // through, never a camp behind it.
+    val choke = ?(MainChokeHold.atNatural(With.geography.ourBases.size), Chokes.naturalChoke, Chokes.mainChoke).map(_.pixelCenter)
     if (choke.isEmpty) return false
 
     if ( ! MainChokeHold.shouldHold(

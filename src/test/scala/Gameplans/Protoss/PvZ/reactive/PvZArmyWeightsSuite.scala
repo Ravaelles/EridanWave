@@ -71,4 +71,19 @@ class PvZArmyWeightsSuite extends AnyFunSuite {
     // Under a hundred gas nothing is banked.
     close(PvZArmyWeights.of(seen(gas = 90)).archons, 1.0)
   }
+
+  test("a spore wall with no Mutalisks caps Corsairs at one") {
+    // Owner order, PvZ: static anti-air with nothing to hunt means the
+    // Corsair play failed - hold one hull, spend the rest on the ground.
+    assert(PvZArmyWeights.corsairCap(spores = 1, mutalisks = 0, hydralisksLikely = false, mixMutalisks = 0) == 1)
+    assert(PvZArmyWeights.corsairCap(spores = 3, mutalisks = 0, hydralisksLikely = false, mixMutalisks = 8) == 1)
+    assert(PvZArmyWeights.corsairCap(spores = 1, mutalisks = 0, hydralisksLikely = true, mixMutalisks = 4) == 1)
+  }
+
+  test("without the spore wall the cap follows Mutalisks and Hydra odds") {
+    assert(PvZArmyWeights.corsairCap(spores = 0, mutalisks = 0, hydralisksLikely = false, mixMutalisks = 0) == 3)
+    assert(PvZArmyWeights.corsairCap(spores = 0, mutalisks = 0, hydralisksLikely = true, mixMutalisks = 0) == 1)
+    assert(PvZArmyWeights.corsairCap(spores = 0, mutalisks = 5, hydralisksLikely = false, mixMutalisks = 5) == 5)
+    assert(PvZArmyWeights.corsairCap(spores = 2, mutalisks = 4, hydralisksLikely = false, mixMutalisks = 4) == 4)
+  }
 }

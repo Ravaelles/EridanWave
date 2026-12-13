@@ -1,5 +1,7 @@
 package Gameplans.Protoss.PvZ.reactive
 
+import Utilities.?
+
 /**
  * Weights behind the PvZ army mix: what the Zerg has been seen with, what
  * the scouting expects, and how much of our army should answer each of those
@@ -58,4 +60,14 @@ object PvZArmyWeights {
       archons  = weightZerglings  + weightMutalisks + templarWeight,
       corsairs = weightMutalisks)
   }
+
+  /**
+   * Spore-wall Corsair ceiling (owner order, PvZ): static anti-air with
+   * no Mutalisks means the Corsair play failed - the Stargate money is
+   * dead, so the line holds one hull and spends the rest on the ground.
+   * Pure counts in, one ceiling out; the caller feeds live reads.
+   */
+  def corsairCap(spores: Int, mutalisks: Int, hydralisksLikely: Boolean, mixMutalisks: Int): Int =
+    if (spores > 0 && mutalisks == 0) 1
+    else Math.max(mixMutalisks, ?(hydralisksLikely, 1, 3))
 }

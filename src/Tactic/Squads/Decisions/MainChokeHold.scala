@@ -2,14 +2,14 @@ package Tactic.Squads.Decisions
 
 /**
  * Main-choke hold (no game access): against Zerg, while the army is
- * still a handful, fighters belong on the main choke - not in the base
+ * still a handful, fighters belong on the home choke - not in the base
  * (lings run past a base camp and chew probes) and not out on the map
- * (a lone pack gets surrounded). The choke funnels lings into zealot
- * blades; five hulls hold what twenty chase. Fires before any scout
- * confirmation is needed beyond the race: a proxy-gate Zerg and a
- * 4-pool both arrive before scouting pays, and holding the choke is
- * never wrong against Zerg while weak. Releases the moment the army
- * outgrows the handful or the score says we stand elsewhere.
+ * (a lone pack gets surrounded). One base sits the main, two sit the
+ * natural - the line holds the door the wave must come through. Fires
+ * before any scout confirmation is needed beyond the race: a proxy-gate
+ * Zerg and a 4-pool both arrive before scouting pays, and holding the
+ * choke is never wrong against Zerg while weak. Releases the moment the
+ * army outgrows the handful or the score says we stand elsewhere.
  */
 object MainChokeHold {
 
@@ -17,19 +17,27 @@ object MainChokeHold {
   val minWarriors: Int = 4
 
   /** At most this many warriors to hold the choke instead of forming up. */
-  val maxWarriors: Int = 8
+  val maxWarriors: Int = 10
 
-  /** At most this army score to hold the choke instead of forming up. */
-  val maxUnitsScore: Double = 160.0
+  /** Below this army score to hold the choke instead of forming up. */
+  val maxUnitsScore: Double = 200.0
 
   /**
-   * Choke hold (pure numbers for the suite): Zerg enemy, four to eight
-   * warriors, a small score - post the line on the main choke. Below
-   * four there is no line, only a donation; past eight the army forms
+   * Choke hold (pure numbers for the suite): Zerg enemy, four to ten
+   * warriors, a small score - post the line on the home choke. Below
+   * four there is no line, only a donation; past ten the army forms
    * up instead.
    */
   def shouldHold(enemyIsZerg: Boolean, warriors: Int, unitsScore: Double): Boolean =
-    enemyIsZerg && warriors >= minWarriors && warriors <= maxWarriors && unitsScore <= maxUnitsScore
+    enemyIsZerg && warriors >= minWarriors && warriors <= maxWarriors && unitsScore < maxUnitsScore
+
+  /**
+   * Home door (pure flags for the suite, owner order): one base sits
+   * the main, two or more sit the natural - the handful holds the
+   * choke the wave must come through, never a camp behind it.
+   */
+  def atNatural(bases: Int): Boolean =
+    bases >= 2
 
   /** A holder below this total health walks home instead of posting. */
   val minHolderHp: Int = 30

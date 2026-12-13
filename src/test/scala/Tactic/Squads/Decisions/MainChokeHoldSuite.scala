@@ -4,10 +4,17 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class MainChokeHoldSuite extends AnyFunSuite {
 
-  test("a pack of four to eight against Zerg holds the main choke") {
-    assert(MainChokeHold.shouldHold(enemyIsZerg = true, warriors = 4, unitsScore = 160.0))
+  test("a pack of four to ten against Zerg holds the home choke") {
+    assert(MainChokeHold.shouldHold(enemyIsZerg = true, warriors = 4, unitsScore = 199.9))
     assert(MainChokeHold.shouldHold(enemyIsZerg = true, warriors = 5, unitsScore = 160.0))
-    assert(MainChokeHold.shouldHold(enemyIsZerg = true, warriors = 8, unitsScore = 160.0))
+    assert(MainChokeHold.shouldHold(enemyIsZerg = true, warriors = 10, unitsScore = 199.9))
+  }
+
+  test("one base sits the main, two or more sit the natural") {
+    assert( ! MainChokeHold.atNatural(0))
+    assert( ! MainChokeHold.atNatural(1))
+    assert(MainChokeHold.atNatural(2))
+    assert(MainChokeHold.atNatural(3))
   }
 
   test("other races form up instead") {
@@ -19,8 +26,8 @@ class MainChokeHoldSuite extends AnyFunSuite {
     assert( ! MainChokeHold.shouldHold(enemyIsZerg = true, warriors = 0, unitsScore = 0.0))
     assert( ! MainChokeHold.shouldHold(enemyIsZerg = true, warriors = 1, unitsScore = 40.0))
     assert( ! MainChokeHold.shouldHold(enemyIsZerg = true, warriors = 3, unitsScore = 100.0))
-    assert( ! MainChokeHold.shouldHold(enemyIsZerg = true, warriors = 9, unitsScore = 100.0))
-    assert( ! MainChokeHold.shouldHold(enemyIsZerg = true, warriors = 5, unitsScore = 160.01))
+    assert( ! MainChokeHold.shouldHold(enemyIsZerg = true, warriors = 11, unitsScore = 100.0))
+    assert( ! MainChokeHold.shouldHold(enemyIsZerg = true, warriors = 5, unitsScore = 200.0))
   }
 
   test("only a healthy hull posted at the choke with a mate holds it") {
