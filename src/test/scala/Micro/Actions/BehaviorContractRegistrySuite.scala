@@ -227,6 +227,7 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
     "Micro.Targeting.FiltersRequired.TargetFilterVsTank" -> "tank-danger predicate; votes only",
     "Micro.Targeting.FiltersRequired.TargetFilterVulture" -> "vulture predicate; votes only",
     "Micro.Targeting.FiltersRequired.TargetFilterWallBust" -> "wall-bust override vote",
+    "Micro.Targeting.FiltersRequired.TargetFilterWorkerDiscipline" -> "worker discipline vote; chases only Terrans",
     "Micro.Targeting.FiltersSituational.TargetFilterCombatants" -> "combatant predicate; votes only",
     "Micro.Targeting.FiltersSituational.TargetFilterPotshot" -> "potshot predicate; votes only",
     "Micro.Targeting.FiltersSituational.TargetFilterVisibleInRange" -> "visibility range check; votes only",
