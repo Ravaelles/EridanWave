@@ -22,7 +22,8 @@ object MonitorEscort {
       .setRedoubt(With.geography.home.center)
   }
 
-  private def anchor(): Pixel = {
+  /** Army anchor (shared with the escort leg): the attack squad centroid, home when it sits. */
+  def anchor(): Pixel = {
     val army = With.tactics.attackSquad
 
     if (army.units.nonEmpty) army.centroidKey else With.geography.home.center

@@ -2,6 +2,7 @@ package Micro.Actions.Protoss.Detector
 
 import Micro.Actions.UnitControl
 import Lifecycle.{PerGame, With}
+import Macro.Facts.MacroFacts
 import Mathematics.{Maff, Separation}
 import Mathematics.Points.{Pixel, Tile}
 import Micro.Actions.Action
@@ -12,6 +13,7 @@ import Micro.Actions.Combat.Tactics.{Recharge, Spot}
 import Micro.Agency.Commander
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Tactic.Tactics.Scouting.Monitor.MonitorEscort
 
 import scala.collection.mutable
 
@@ -62,6 +64,13 @@ object BeDetector extends Action with PerGame {
     // blown it holds four tiles off their centroid instead of donating
     // the hull for nothing.
     if (fleeDetected(unit)) return UnitControl.claimedIf(! unit.ready)
+    // Army escort (owner order): with lurkers known and the attack squad
+    // out, the monitor's pick glues to the centroid instead of spreading
+    // or scouting - one eye overhead beats two eyes elsewhere while
+    // burrowed guns walk under the pack. Flee legs above keep genuine
+    // threats; everything below (spread, standoff, scout, Spot) stands
+    // down for the escort instead of pulling it off the pack.
+    if (escortCentroid(unit)) return UnitControl.claimedIf(! unit.ready)
     // Overmind (owner order): the top mission on UMS endgames - with no
     // live enemies tracked, or maxed out with no building position, the
     // eye stops babysitting and goes looking: last-seen ground first,
@@ -227,21 +236,21 @@ object BeDetector extends Action with PerGame {
   val hunterFleeDetectorTiles: Double = 11.0
   val hunterFleeThreatTiles: Double = 20.0
 
-  def shouldFleeHunters(detectorTiles: Double, hunterTiles: Double): Boolean =
-    detectorTiles <= hunterFleeDetectorTiles && hunterTiles <= hunterFleeThreatTiles
+  def shouldFleeHunters(detectorTiles: Double, hunterTiles: Double, detectorVisible: Boolean): Boolean =
+    detectorVisible && detectorTiles <= hunterFleeDetectorTiles && hunterTiles <= hunterFleeThreatTiles
 
   /** Flee fast hunters on early warning: detector inside eleven tiles means seen. */
   private def fleeFastHunters(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Observer(unit)) return false
 
-    val detectorTiles = Maff.minBy(With.units.enemy.view.filter(e =>
+    val detector = Maff.minBy(With.units.enemy.view.filter(e =>
       e.alive && e.unitClass.isDetector))(_.tileDistanceCenter(unit.pixel))
-      .map(e => unit.tileDistanceCenter(e.pixel))
-      .getOrElse(Double.PositiveInfinity)
+    val detectorTiles = detector.map(e => unit.tileDistanceCenter(e.pixel)).getOrElse(Double.PositiveInfinity)
+    val detectorVisible = detector.exists(_.visible)
     val hunterPixel = Maff.minBy(With.units.enemy.view.filter(e =>
       e.alive && e.likelyStillThere && e.isAny(Zerg.Scourge, Protoss.Corsair, Terran.Wraith, Zerg.Mutalisk)))(
       _.pixelDistanceCenter(unit.pixel))
-    (for (hunter <- hunterPixel; if shouldFleeHunters(detectorTiles, unit.tileDistanceCenter(hunter.pixel))) yield {
+    (for (hunter <- hunterPixel; if shouldFleeHunters(detectorTiles, unit.tileDistanceCenter(hunter.pixel), detectorVisible)) yield {
       unit.cherryVisUnitLog("ObserverFleeHunters")
       unit.agent.forceTo(CornerAntiStuckGuard.guard(
         AirFlee.fleeFrom(unit.pixel, hunter.pixel, AirFlee.marginTiles(unit.woundPercent(), marginLowTiles, marginHighTiles)),
@@ -288,7 +297,7 @@ object BeDetector extends Action with PerGame {
     Maff.minBy(With.units.enemy.view.filter(e => e.alive && Terran.ScienceVessel(e)))(unit.pixelDistanceEdge)
       .exists(vessel => {
         val distTiles = unit.tileDistanceEdge(vessel)
-        if (DetectorSpread.standOffVesselLatched(unit.id, distTiles)) {
+        if (DetectorSpread.standOffVesselLatched(unit.id, distTiles, detectorVisible = vessel.visible)) {
           unit.cherryVisUnitLog("ObserverVesselKeepOff")
           unit.agent.forceTo(DetectorSpread.standOffVessel(unit.pixel, vessel.pixel))
           Commander.move(unit)
@@ -316,6 +325,33 @@ object BeDetector extends Action with PerGame {
       Commander.move(unit)
       true
     } else false
+  }
+
+  /**
+   * Army escort (owner order): with lurkers known and the attack squad
+   * out, the monitor's pick - nearest eye to the centroid - glues to it
+   * instead of spreading or scouting. One eye overhead, always: stacked
+   * eyes die together, but a pack with no eye dies to lurkers. Same
+   * verdict as the monitor (same inputs, same pick), only executed
+   * here so the spread below cannot pull the escort off the pack.
+   * Flee legs above keep genuine threats; this owns calm frames.
+   */
+  private def escortCentroid(unit: FriendlyUnitInfo): Boolean = {
+    if ( ! Protoss.Observer(unit)) return false
+
+    if ( ! MonitorEscort.applies(
+      With.tactics.attackSquad.units.nonEmpty,
+      MacroFacts.enemyHasShown(Zerg.Lurker, Zerg.LurkerEgg))) return false
+    val eyes = With.units.ours.view.filter(u =>
+      u.alive && Protoss.Observer(u) && u.canMove).toSeq.sortBy(_.id)
+    if ( ! MonitorEscort.pick(eyes).exists(_.id == unit.id)) return false
+
+    val anchor = MonitorEscort.anchor()
+    unit.agent.forceTo(anchor)
+    Commander.move(unit)
+    unit.cherryVisUnitLog("ObserverEscortCentroid")
+
+    true
   }
 
   /**
@@ -377,8 +413,8 @@ object BeDetector extends Action with PerGame {
       case Some(foe) =>
         val distTiles = unit.tileDistanceEdge(foe)
         val sightTiles = foe.sightPixels * Maff.inv32
-        val latched = DetectorSpread.standOffLatched(unit.id, distTiles, sightTiles)
-        Debugging.Probe.note("StandOff", unit.id, f"det=${foe.id} dist=$distTiles%.1f sight=$sightTiles%.1f latched=$latched")
+        val latched = DetectorSpread.standOffLatched(unit.id, distTiles, sightTiles, detectorVisible = foe.visible)
+        Debugging.Probe.note("StandOff", unit.id, f"det=${foe.id} dist=$distTiles%.1f sight=$sightTiles%.1f vis=${foe.visible} latched=$latched")
         if (latched) {
           unit.cherryVisUnitLog("ObserverStandOff")
           unit.agent.forceTo(DetectorSpread.standOff(

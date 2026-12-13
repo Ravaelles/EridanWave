@@ -55,12 +55,12 @@ object DetectorSpread {
 
   def reset(): Unit = { yielding.reset(); yieldingVessel.reset() }
 
-  def standOffLatched(eyeId: Int, distTiles: Double, detectorSightTiles: Double): Boolean =
+  def standOffLatched(eyeId: Int, distTiles: Double, detectorSightTiles: Double, detectorVisible: Boolean): Boolean =
     yielding(
       eyeId,
-      fires    = shouldYieldToDetector(distTiles, detectorSightTiles),
-      releases = distTiles > standOffReleaseTiles(detectorSightTiles),
-      initial  = shouldYieldToDetector(distTiles, detectorSightTiles))
+      fires    = detectorVisible && shouldYieldToDetector(distTiles, detectorSightTiles),
+      releases = ! detectorVisible || distTiles > standOffReleaseTiles(detectorSightTiles),
+      initial  = detectorVisible && shouldYieldToDetector(distTiles, detectorSightTiles))
 
   /** Full standoff past the detector's sight plus the margin. */
   def standOff(us: Pixel, them: Pixel, keepOffTiles: Double): Pixel =
@@ -77,12 +77,12 @@ object DetectorSpread {
 
   private val yieldingVessel = new Latch
 
-  def standOffVesselLatched(eyeId: Int, distTiles: Double): Boolean =
+  def standOffVesselLatched(eyeId: Int, distTiles: Double, detectorVisible: Boolean): Boolean =
     yieldingVessel(
       eyeId,
-      fires    = shouldYieldToVessel(distTiles),
-      releases = distTiles > vesselReleaseDistTiles,
-      initial  = shouldYieldToVessel(distTiles))
+      fires    = detectorVisible && shouldYieldToVessel(distTiles),
+      releases = ! detectorVisible || distTiles > vesselReleaseDistTiles,
+      initial  = detectorVisible && shouldYieldToVessel(distTiles))
 
   /** Full standoff from a Vessel along the ray past us. */
   def standOffVessel(us: Pixel, them: Pixel): Pixel =
