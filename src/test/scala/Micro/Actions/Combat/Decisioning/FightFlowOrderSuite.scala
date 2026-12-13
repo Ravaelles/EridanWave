@@ -17,6 +17,7 @@ class FightFlowOrderSuite extends AnyFunSuite {
       FightPhase.Dodge,
       FightPhase.Retreat,
       FightPhase.Shoot,
+      FightPhase.Kite,
       FightPhase.Dress,
       FightPhase.Close,
       FightPhase.March))
@@ -31,12 +32,17 @@ class FightFlowOrderSuite extends AnyFunSuite {
     val phases = FightFlow.order.map(_._1)
     assert( ! phases.contains(FightPhase.CrucialShoot))
     assert( ! phases.contains(FightPhase.Search))
-    assert( ! phases.contains(FightPhase.Kite))
   }
 
-  test("close never preempts shoot: the table shoots, then closes") {
+  test("close never preempts shoot or kite: the table shoots, then yields, then closes") {
     val phases = FightFlow.order.map(_._1)
-    assert(phases.indexOf(FightPhase.Shoot) < phases.indexOf(FightPhase.Close))
+    assert(phases.indexOf(FightPhase.Shoot) < phases.indexOf(FightPhase.Kite))
+    assert(phases.indexOf(FightPhase.Kite) < phases.indexOf(FightPhase.Close))
+  }
+
+  test("kite yields, then dances") {
+    val stages = FightFlow.order.toMap.apply(FightPhase.Kite)
+    assert(stages.map(_._1.name) == Vector("Kite"))
   }
 
   test("retreat walks") {

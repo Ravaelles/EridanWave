@@ -19,9 +19,9 @@ class FightDispatcherSuite extends AnyFunSuite {
     assert(walked == Vector(FightPhase.Dodge, FightPhase.Retreat, FightPhase.Shoot, FightPhase.Close))
   }
 
-  test("kiting walks survival only - the kite leg is cut, the vote still routes here") {
+  test("kiting walks survival, then kite alone") {
     val walked = FightDispatcher.groupsFor(UnitState.Kiting, walkTechnique = false).map(_._1)
-    assert(walked == Vector(FightPhase.Dodge, FightPhase.Retreat))
+    assert(walked == Vector(FightPhase.Dodge, FightPhase.Retreat, FightPhase.Kite))
   }
 
   test("closing walks survival, then close") {

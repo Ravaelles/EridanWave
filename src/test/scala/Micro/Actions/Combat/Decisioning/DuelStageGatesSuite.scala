@@ -4,7 +4,7 @@ import bwapi.UnitType
 import org.scalatest.funsuite.AnyFunSuite
 import testkit.TestKit
 import Micro.Actions.Combat.Decisioning.Combat.Engage.DuelGate
-import Micro.Actions.Combat.Decisioning.Combat.Engage.{CloseDuelStage, CoolingSlideDuelStage, ForcedAttackDuelStage, FormationDuelStage, VolleyDuelStage}
+import Micro.Actions.Combat.Decisioning.Combat.Engage.{CloseDuelStage, CoolingSlideDuelStage, ForcedAttackDuelStage, FormationDuelStage, KiteDuelStage, VolleyDuelStage}
 
 class DuelStageGatesSuite extends AnyFunSuite {
 
@@ -21,8 +21,10 @@ class DuelStageGatesSuite extends AnyFunSuite {
     assert( ! VolleyDuelStage.appliesToUnit(TestKit.friendly(UnitType.Zerg_Mutalisk, 3)))
   }
 
-  test("closes are owned by the duel, never by unit kind") {
+  test("kites and closes are owned by the duel, never by unit kind") {
     TestKit.seedWorld()
+    assert(KiteDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
+    assert(KiteDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
     assert(CloseDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 3)))
     assert(CloseDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 4)))
   }

@@ -21,7 +21,6 @@ import Debugging.{Probe}
  * worth veto keeps guarding the close below; the kite legs own the
  * frame here (loaded volleys plant, cooling hulls yield).
  */
-@deprecated("Core-cut 2026-12-12: disabled, micro core is Retreat/Formation/Dress/Engage.", "EridanWave-core")
 private[Decisioning] object KiteDuelStage extends BehaviorStage("Kite", DispatchBand.Medium, UnitIntentionReason.Duel) {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
   // Any hull may yield: the legs gate the how below.
@@ -32,8 +31,6 @@ private[Decisioning] object KiteDuelStage extends BehaviorStage("Kite", Dispatch
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
-    // Core-cut 2026-12-12: disabled, micro core is Retreat/Formation/Dress/Engage.
-    if (true) return UnitControl.Declined
 
     val (open, why) = DuelGate.kiteGate(unit, combat)
     // Cooldown-kite allow (change-only): the duel gate would have

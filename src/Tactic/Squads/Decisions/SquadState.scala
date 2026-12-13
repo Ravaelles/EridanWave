@@ -74,7 +74,7 @@ object SquadState extends PerGame {
   val ArcFirePack: Set[String] = Set(
     "ContainFire")
   val DuelPack: Set[String] = Set(
-    "Volley", "Close", "ForceAttack", "ContainFire",
+    "Volley", "Kite", "Close", "ForceAttack", "ContainFire",
     "CoolingSlide", "DragoonStand")
   /** Wounded-duel kite (owner order, 1DragWounded): a hull below the
    * contact-survival floor kites even while its squad still drills -
@@ -82,7 +82,8 @@ object SquadState extends PerGame {
    * Kite phase instead of standing through it. Kite stage only (the
    * duel close below would donate it the same); healthy hulls keep
    * today's drill discipline. */
-  val KitePack: Set[String] = Set()
+  val KitePack: Set[String] = Set(
+    "Kite")
   val RetreatPack: Set[String] = Set(
     "Retreat")
 

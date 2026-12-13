@@ -127,7 +127,7 @@ class SquadStateSuite extends AnyFunSuite {
       "AdvanceGate", "ClusterRejoin", "Walk", "CoolingSlide",
       "Aim"))
     assert(FormationPending.allowed == Set(
-      "Formation", "ForceAttack",
+      "Formation", "ForceAttack", "Kite",
       "AdvanceGate", "ClusterRejoin", "Walk", "CoolingSlide",
       "Aim"))
     assert(FormationReady.allowed == Set(
@@ -136,7 +136,7 @@ class SquadStateSuite extends AnyFunSuite {
       "ContainFire",
       "Aim"))
     assert(Fighting.allowed == Set(
-      "Volley", "Close", "ForceAttack", "ContainFire", "CoolingSlide",
+      "Volley", "Kite", "Close", "ForceAttack", "ContainFire", "CoolingSlide",
       "DragoonStand",
       "AdvanceGate", "ClusterRejoin", "Walk",
       "Aim",
