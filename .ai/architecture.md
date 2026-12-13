@@ -12,13 +12,10 @@ New code follows this file; it outranks local habits.
 
 ## 2. Arbitration: first-claims chain
 
-Ordered behaviors, first `applies` wins (one `*Behavior` object per
-decision, orchestrated by `CombatEngagement.engage`). Order is the
-contract and reads as documentation. The engage frame itself is split
-the same way: `Combat/Engage/*` holds one narrow seam per phase
-(advance vote, pursuit latch, tail covers, break-formation, audit
-ledgers) over pure suite-pinned kernels - `CombatEngagement` owns the
-order and nothing else.
+Ordered behaviors, first claim wins. The table is `FightFlow.order`,
+walked by `FightDispatcher` (pre-gates, then only the state's own
+family) - order reads as documentation. One narrow seam per phase
+over pure suite-pinned kernels. No second ladder re-orders the table.
 
 ## 3. Override contract (unit over squad)
 
@@ -50,10 +47,12 @@ Port the decision (unload safety, hold-to-fire, tank evac), keep our
 plumbing. Risky rewrites hide behind a Strategy switch with the old
 code intact and the new behavior default.
 
-## 7. New behavior = new object + dispatch line + contract comment
+## 7. New behavior = verdict first, then object + dispatch line
 
 One `*Behavior` object per decision (when it fires, what it yields
 to). Split methods past 15 lines. No new run-everything lists.
+Every addition passes the doctrine gate first (conventions rule 29):
+frame, invariants, PROCEED/REDIRECT/REFUSE.
 
 ## Standing tensions (not doctrine, not debt)
 
@@ -102,48 +101,19 @@ whole - these are pinned here instead)
     ship A/B-tested on batches, keepers decided on W-L plus kills plus
     mechanism - never on one game, never on a void-by-mechanism batch.
 
-## Decision audit map (periodic check: every live doctrine below must
-satisfy every invariant above; the auditor is `scripts/tests.sh` plus
-the per-game ledgers - terminal-declined share, volley waste, flap
-pairs, stillness deaths)
+## Decision audit map (every live doctrine must satisfy every invariant above; auditor: `scripts/tests.sh` + per-game ledgers - terminal-declined share, volley waste, flap pairs, stillness deaths)
 
-- Volley dispatch (VolleyDuelStage + VolleyHold + ContainFire): I1 (an
-  unclaimed loaded frame holds and shoots), I3 (permission inline
-  with the shot), I4 (designated == hittable vintage).
-- Retreat (RetreatVote bus + RetreatStage + MotionVerdict): I6 (one
-  verdict), I8 (held verdict, timed release), I7 (march owns
-  withdrawing feet only through its own verdict).
-- Kite (cut 2026-12: stage in src-unused): while cut, I1/I2 are
-  checked at the Volley gate instead - a margin/crowd-blocked volley
-  must name its owner every frame (kite, hold, or charge), never
-  dress-march by fallthrough.
-- Close (CloseDuelStage + ForcedAttack + packfought hold): I2 (a
-  declined charge names the owner: forced-attack window, formation
-  slot, or explicit hold - never an unclaimed frame).
-- Formation (FormationDuelStage + slots + drill): I7 (slots own feet),
-  I8 (drill latch with contact release), I9 (dress never vetoes a
-  loaded volley).
-- Targeting (Target ladder + filters): I4 (in-range means pickable;
-  worker discipline as the race-gated exception), I5 (one ladder,
-  first claim wins, TargetVeto log on refusal).
-- Leash (cut 2026-12: stage in src-unused): while cut, blades are
-  owned by Close/ForceAttack only - no screen/home fallback may
-  reappear without an I2 owner.
-- Force-victim tail (disabled 2026-12-12, tail file live): I2 - an
-  unclaimed frame stays unclaimed (explicit hold + probe label),
-  never a walk at a designee.
-- Corsair ceiling (PvZCorsairCap): I9-adjacent (production doctrine,
-  pure kernel, red-first suite).
-- Zerg static discipline (TargetFilterForceStatic Zerg branch,
-  mayHitZergStatic + zergStaticAttackScore 196): I3 (permission lives
-  with the pick), I2 (free shots stay legal instead of an unclaimed
-  frame), I4 (in-range static stays hittable).
-- Worker discipline (TargetFilterWorkerDiscipline): I2 (far workers
-  illegal vs P/Z, in-range cleanup stays legal), I9 (pure kernel).
-- Contact hold (MarchDress.holdForContact + marchLegs fallthrough):
-  I1/I7 (duel owns in-range feet; march never walks slots/goal
-  through contact), I9 (pure kernel, red-first suite).
-- Join discipline (SquadRally.mayJoin): I7 (flying support never
-  rejoins - flee owns those feet), I9.
-- Choke hold (MainChokeHold + SquadDefendBase): I8 (post range with
-  release), I6 (one posture vote per squad).
+- Volley (VolleyDuelStage + VolleyHold + ContainFire): I1 unclaimed loaded frames hold and shoot; I3 permission inline; I4 designated == hittable.
+- Retreat (RetreatVote bus + RetreatStage + MotionVerdict): I6 one verdict; I8 held verdict, timed release; I7 march owns withdrawing feet only through its verdict.
+- Kite (cut 2026-12, stage in src-unused): a margin/crowd-blocked volley must name its owner every frame (hold or charge), never dress-march by fallthrough (I1/I2).
+- Close (CloseDuelStage + ForcedAttack + packfought hold): I2 - a declined charge names its owner (forced-attack window, formation slot, explicit hold).
+- Formation (FormationDuelStage + slots + drill): I7 slots own feet; I8 drill latch with contact release; I9 dress never vetoes a loaded volley.
+- Targeting (Target ladder + filters): I4 in-range means pickable (worker discipline is the race-gated exception); I5 one ladder, first claim wins.
+- Leash (cut 2026-12, stage in src-unused): blades owned by Close/ForceAttack only - no screen/home fallback without an I2 owner.
+- Force-victim tail (disabled 2026-12-12, tail file live): I2 - unclaimed frames stay unclaimed (explicit hold + probe label).
+- Corsair ceiling (PvZCorsairCap): I9, pure kernel, red-first suite.
+- Zerg static discipline (mayHitZergStatic + 196 bar): I3 permission with the pick; I2 free shots stay legal; I4 in-range static stays hittable.
+- Worker discipline (TargetFilterWorkerDiscipline): I2 far workers illegal vs P/Z, in-range cleanup stays legal; I9 pure kernel.
+- Contact hold (holdForContact + marchLegs fallthrough): I1/I7 duel owns in-range feet; I9 pure kernel.
+- Join discipline (mayJoin): I7 flying support never rejoins; I9.
+- Choke hold (MainChokeHold + SquadDefendBase): I8 post range with release; I6 one posture vote per squad.

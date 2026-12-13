@@ -50,10 +50,11 @@ nie fallback.
 
 ## Stan drzewa (co gdzie mieszka)
 
-- Smycz (ZealotLeashStage) jako noga fazy Close (FightFlow.scala).
+- Smycz WYCIĘTA 2026-12-12 (stage w src-unused/; zachowanie czeka na werdykt).
 - `isAllowedToVolley`: jedno miejsce na pozwolenie salwy (Volley,
-  loadedShot, Abuse, charge). One-touch veto w środku.
-- Search tylko po niewidzialnym na UMS (mop-up nie wchodzi w walkę).
+  loadedShot, charge). One-touch veto w środku.
+- Search WYCIĘTY 2026-12-12 (nogi Hunt/DarkTemplarHunt w src-unused/; mop-up
+  nie istnieje, dopóki nikt go nie przywróci).
 - Duel-owns-contact: forceAttack + drillOrChase stand down w
   zasięgu+2 (tylko March; hint-skip, rally i brace celowo nietknięte).
 - HUD: rozkaz na szaro na górze, 8 ostatnich zachowań z klatkami,
