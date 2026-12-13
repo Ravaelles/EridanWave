@@ -431,8 +431,27 @@ if [ "$ATTACHED" -eq 0 ]; then
 fi
 
 # The game ends when the client JVM exits (win or lose): tear the session down.
+# Bounded wait (owner order, end-of-game hang): a client that outlives a fresh
+# replay never exits on its own - no onEnd delivery, stale table, or a guard
+# that said no - and this loop used to sit forever (bare run.sh has no
+# timeout of its own). Once StarCraft has written the end-of-game replay the
+# match is over, so a client still alive past the grace gets torn down with
+# the rest instead of wedging the box. No fresh replay yet means the game
+# may still be running: keep waiting.
 say "###############################################"
-while kill -0 "$CLIENT_PID" 2>/dev/null; do sleep 2; done
+CLIENT_END_GRACE="${CLIENT_END_GRACE:-60}"
+END_REPLAY_SEEN_AT=0
+while kill -0 "$CLIENT_PID" 2>/dev/null; do
+  CUR_REP="$(ls -t "$REPLAYS_DIR"/*.rep 2>/dev/null | head -1 || true)"
+  if [ -n "${CUR_REP:-}" ] && [ "$CUR_REP" != "${PRE_REP:-}" ]; then
+    if [ "$END_REPLAY_SEEN_AT" -eq 0 ]; then END_REPLAY_SEEN_AT=$(date +%s); fi
+    if [ "$(( $(date +%s) - END_REPLAY_SEEN_AT ))" -ge "$CLIENT_END_GRACE" ]; then
+      say "TIMEOUT: fresh replay present but client JVM still alive after ${CLIENT_END_GRACE}s - forcing teardown (client never exited on game end)"
+      break
+    fi
+  fi
+  sleep 2
+done
 # Replay flush grace: StarCraft writes the .rep on game end, but on a
 # manual exit there may be nothing new coming - waiting the full window
 # then just burns wall-clock (Escape took ~15s). Break early once the
