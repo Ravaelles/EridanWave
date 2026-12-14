@@ -164,7 +164,9 @@ object PvPIdeas extends MacroActions {
   def forbidSecondBase(): Boolean = {
     val veto = ExpandForbidden.check(
       minutes             = With.frame / 24.0 / 60.0,
-      armyStrengthUnits   = With.battles.globalAttack.us.skimStrengthUnits,
+      advantageScore      = ArmyStrength.score(
+        With.battles.globalAttack.us.skimStrengthUnits,
+        With.battles.globalAttack.enemy.skimStrengthUnits),
       enemyStronger       = ArmyStrength.score(
         With.battles.globalAttack.us.skimStrengthTotal,
         With.battles.globalAttack.enemy.skimStrengthTotal) < 100.0,
@@ -194,7 +196,9 @@ object PvPIdeas extends MacroActions {
       detectionReady  = With.units.existsOurs(Protoss.Observer) ||
         With.units.ours.exists(u => Protoss.PhotonCannon(u) && u.complete),
       forgeAffordable = With.self.minerals >= Protoss.Forge.mineralPrice,
-      armyStrengthUnits = With.battles.globalAttack.us.skimStrengthUnits)) {
+      advantageScore = ArmyStrength.score(
+        With.battles.globalAttack.us.skimStrengthUnits,
+        With.battles.globalAttack.enemy.skimStrengthUnits))) {
       status("DTCancelBase")
       With.logger.debug(f"CancelNexus dtShown=true detection=false forgeAffordable=${With.self.minerals >= Protoss.Forge.mineralPrice} frame=${With.frame}")
       cancel(Protoss.Nexus)

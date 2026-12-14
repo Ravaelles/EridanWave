@@ -8,62 +8,48 @@ package Macro.Actions
  * 100 minerals per cycle is structurally impossible instead of
  * merely unlikely.
  *
- * Weak means weak (owner order): at or below 115 skim the line builds
- * warriors, not bases - expanding behind a handful donates the game,
- * so the veto fires on the army score alone. Past nine minutes the
- * base is unconditional either way: comebacks need gates, and gates
- * need gas. The older ten-minute backbone and twelve-minute clocks
- * below stay as deeper backstops, unreachable past nine.
+ * Safety margin (owner order): the army expands only from a clear
+ * advantage - at or below 115 on the global score (100 is parity)
+ * the line builds warriors, not bases, since expanding behind a
+ * handful donates the game. Past nine minutes the base is
+ * unconditional either way: comebacks need gates, and gates need gas.
  *
- * The cancel side reads the Dark Templar clause or the weak line:
- * an unanswered blade with no Forge money kills the morphing base
- * for free, so the refund funds detection instead - and a morphing
- * base behind 115 skim never pays for itself, so that refund builds
- * the army instead.
+ * The cancel side reads the Dark Templar clause or the margin: an
+ * unanswered blade with no Forge money kills the morphing base for
+ * free, so the refund funds detection instead - and a morphing base
+ * without a commanding +15% never pays for itself, so that refund
+ * builds the army instead.
  */
 object ExpandForbidden {
 
   /** Past this game time the second base is unconditional. */
   val freeMinutes: Double = 9.0
 
-  /** At or below this army value the line builds warriors, not bases. */
-  val weakArmyUnits: Double = 115.0
-
-  /** Past this game time with the backbone below, expand freely. */
-  val allowMinutes: Double = 10.0
-
-  /** Past this army value with ten minutes, expand freely. */
-  val allowArmyUnits: Double = 160.0
-
-  /** Past this game time the second base is unconditional. */
-  val forceMinutes: Double = 12.0
+  /** At or below this global score the line builds warriors, not bases. */
+  val advantageBar: Double = 115.0
 
   /**
-   * Ordering veto (pure numbers for the suite): forbid while weak,
-   * behind or Dark-Templar-threatened, unless the game clock or the
-   * backbone already earned the base. Weak means weak, full stop
-   * (owner order): at or below 115 skim the line builds warriors,
-   * not bases - expanding behind a handful donates the game.
-   * Past nine minutes the base is unconditional either way.
+   * Ordering veto (pure numbers for the suite): forbid without a
+   * commanding +15%, behind, or Dark-Templar-threatened. Past nine
+   * minutes the base is unconditional either way.
    */
   def check(
     minutes: Double,
-    armyStrengthUnits: Double,
+    advantageScore: Double,
     enemyStronger: Boolean,
     darkTemplarShown: Boolean,
     detectionReady: Boolean,
     forgeAffordable: Boolean): Boolean = {
     if (minutes >= freeMinutes) false
-    else if (armyStrengthUnits <= weakArmyUnits) true
-    else if (minutes >= allowMinutes && armyStrengthUnits >= allowArmyUnits) false
+    else if (advantageScore <= advantageBar) true
     else enemyStronger || (darkTemplarShown && ! detectionReady && ! forgeAffordable)
   }
 
   /**
    * Cancel veto (pure numbers for the suite): an in-flight morphing
    * Nexus dies to an unanswered blade with no Forge money - the
-   * imminent-doom refund funds detection instead. Or the line is weak
-   * (owner order): a morphing base behind 115 skim never pays for
+   * imminent-doom refund funds detection instead. Or the line has no
+   * commanding +15%: a morphing base without it never pays for
    * itself, so the refund builds the army instead. Past nine minutes
    * neither fires.
    */
@@ -73,9 +59,9 @@ object ExpandForbidden {
     darkTemplarShown: Boolean,
     detectionReady: Boolean,
     forgeAffordable: Boolean,
-    armyStrengthUnits: Double): Boolean =
+    advantageScore: Double): Boolean =
     morphing &&
       minutes < freeMinutes &&
       ((darkTemplarShown && ! detectionReady && ! forgeAffordable) ||
-        armyStrengthUnits <= weakArmyUnits)
+        advantageScore <= advantageBar)
 }
