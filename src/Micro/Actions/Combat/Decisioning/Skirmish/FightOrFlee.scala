@@ -195,7 +195,8 @@ object FightOrFlee extends Action {
   /** Nearest live Cannon that can hit us, in tiles - the gun the dragoon walks out of. */
   private def cannonNear(u: FriendlyUnitInfo): Double =
     Maff.minBy(u.matchups.enemies.view.filter(e =>
-      e.alive && e.likelyStillThere && Protoss.PhotonCannon(e) && e.canAttack(u)))(
+      e.alive && e.likelyStillThere && Protoss.PhotonCannon(e) && e.canAttack(u) &&
+      ! Micro.Targeting.StaticPower.unpowered(e.isEnemy, e.unitClass.isBuilding, e.unitClass.isProtoss, e.powered)))(
       u.pixelDistanceEdge(_)).map(u.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
 
   private def locallyOutnumbered(u: FriendlyUnitInfo): Boolean = {

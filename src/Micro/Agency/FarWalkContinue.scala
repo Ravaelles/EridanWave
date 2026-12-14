@@ -33,10 +33,11 @@ object FarWalkContinue {
 
   /**
    * Cruise vote (pure flags for the suite): a moving hull whose standing
-   * BW order is a far Move, with no land foe near, keeps cruising - a
-   * stand, any other order, an arrival, a near foe, a stuck hull or a
+   * BW order is a far Move, with no visible land foe near, keeps cruising -
+   * a stand, any other order, an arrival, a near foe, a stuck hull or a
    * retreat hands the frame back the same frame, so contact, recovery
-   * and withdrawals always preempt the walk.
+   * and withdrawals always preempt the walk. Fresh eyes only at the call
+   * sites, like the dress skip: fog ghosts never break a cruise.
    */
   def continues(
     moving: Boolean,

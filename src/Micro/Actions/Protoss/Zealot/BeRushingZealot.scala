@@ -49,17 +49,17 @@ object BeRushingZealot extends Action {
     // inputs - gate and leg agree by construction.
     && ! rallying(unit)
     // A cruising hull belongs to its standing order, never to the rush:
-    // with no land warrior in fifteen and a far Move already walking,
-    // re-deciding the feet trades destinations with the march every
-    // frame (Crona flap). Same live reads as the march above, so the
-    // vote agrees by construction - no arbitration.
+    // with no visible land warrior in fifteen and a far Move already
+    // walking, re-deciding the feet trades destinations with the march
+    // every frame (Crona flap). Fresh eyes only, like the march above,
+    // so the vote agrees by construction - no arbitration.
     && ! FarWalkContinue.continues(
       moving        = unit.pixel != unit.previousPixel(2),
       orderIsMove   = unit.order == Orders.Move,
       orderGoalFar  = unit.orderTargetPixel.exists(t =>
         FarWalkContinue.goalIsFar(unit.pixelDistanceCenter(t) * Maff.inv32)),
       noLandFoeNear = ! unit.matchups.enemies.exists(e =>
-        e.alive && e.likelyStillThere && e.unitClass.isWarrior && ! e.unitClass.isFlyer &&
+        e.alive && e.visible && e.unitClass.isWarrior && ! e.unitClass.isFlyer &&
           unit.pixelDistanceEdge(e) * Maff.inv32 <= FarWalkContinue.foeHorizonTiles),
       stuck         = unit.seeminglyStuck,
       retreating    = RetreatVerdict.heldArmy(With.frame))
