@@ -24,7 +24,7 @@ Rule for this file: decided items leave (git log keeps them); only live question
 
 ## Proposed, needs owner call (no code yet)
 
-(none open - decided 2026-12-14: no local retreat vote (whole squad retreats together; stragglers rejoin, never vote); release hysteresis +15% shipped; pressSlowlot unified to unit-follows-march. Details in git log.)
+(none open - decided 2026-12-14: no local retreat vote (whole squad retreats together; stragglers rejoin, never vote); release hysteresis + pressSlowlot unification A/B void on sick box (WITH 0-2-1 k4/l6 + NOATTACH vs WITHOUT 0-3 k10/l13), reverted, design in git log. Retry on a healthy box.)
 
 ## Parked / owner call needed, do not touch
 
