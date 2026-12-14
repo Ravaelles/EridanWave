@@ -168,15 +168,9 @@ object FightSnapshot {
 
   /** Retreat read: the held squad verdict, overruled by the cluster posture.
     * Corsairs never read it (owner order, Steamhammer flap): only their
-    * own flee owns their feet, never the army verdict. Pressed dragoons
-    * never read it either (owner order, DragZeal, unified 2026-12-14):
-    * a hull pressed by slowlots duels instead of marching home with the
-    * army - the same NoRetreat kernel the march arm reads, so one verdict
-    * owns the frame instead of the label saying retreat while the gun
-    * attacks (BetaStar f18719). */
+    * own flee owns their feet, never the army verdict. */
   private def readRetreat(unit: FriendlyUnitInfo): Boolean =
     ! ProxyBwapi.Races.Protoss.Corsair(unit) &&
-      ! Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat.dragoonPressesSlowlot(unit) &&
       Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame) &&
       ! Tactic.Squads.Decisions.ClusterPosture.overrulesRetreat(
         unit.squad.flatMap(_.battlePosture),

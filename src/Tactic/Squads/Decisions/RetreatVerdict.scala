@@ -187,14 +187,8 @@ object RetreatVerdict extends PerGame with BehaviorContract {
    * also folds into the army-wide OR, closed one frame behind - unless
    * toArmy is false (owner order, 4+3Zeal): a per-hull UMS fallback routes
    * only its own hull through the unit bus, never the army.
-   * The release is hysteretic (owner order, BetaStar f18729): a held
-   * retreat lets go only into fifteen percent advantage or better, so a
-   * sim verdict flickering Yes/No on noise at parity cannot re-arm the
-   * whole army every dozen frames. Same advantage read on both arms.
    */
-  def update(id: Int, rawHold: Boolean, frame: Int, toArmy: Boolean = true, advantageRatio: Double = Double.PositiveInfinity): Unit = {
-    val wasHolding = lastRaw.getOrElse(id, rawHold)
-    val effectiveHold = RetreatRelease.keepHolding(wasHolding, rawHold, advantageRatio)
+  def update(id: Int, rawHold: Boolean, frame: Int, toArmy: Boolean = true): Unit = {
     if (frame != armyFrame) {
       if (armyFrame != Int.MinValue && armyRaw != closedRaw) {
         if ( ! armyRaw) armyEdgeFrame = armyFrame
@@ -203,11 +197,11 @@ object RetreatVerdict extends PerGame with BehaviorContract {
       armyFrame = frame
       armyRaw = false
     }
-    armyRaw ||= effectiveHold && toArmy
-    if (lastRaw.get(id).contains(effectiveHold)) return
+    armyRaw ||= rawHold && toArmy
+    if (lastRaw.get(id).contains(rawHold)) return
 
-    lastRaw(id) = effectiveHold
-    if ( ! effectiveHold) fightEdgeFrame(id) = frame
+    lastRaw(id) = rawHold
+    if ( ! rawHold) fightEdgeFrame(id) = frame
   }
 
   /**

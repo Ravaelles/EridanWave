@@ -24,12 +24,11 @@ Rule for this file: decided items leave (git log keeps them); only live question
 
 ## Proposed, needs owner call (no code yet)
 
-- Local retreat unit (BetaStar f18729: pack retreats while the lone dragoon attacks and dies): the bus is army-global by design (one hull's vote would rout 100 supply), so the fix is a per-hull fallback that does NOT join the army OR (duelFallbackSolo pattern), never a local vote. Needs owner call + A/B.
-- Retreat-bus hold at parity (Yes/No sim flicker at 50vs50 re-arms the whole army; 24f hold bridges only shorter gaps): lengthen the hold or add sim hysteresis. Material trade-off (delays genuine retreats) - needs owner call + A/B.
-- PressSlowlot march/unit asymmetry (select() ignores the army retreat for pressed dragoons, readRetreat does not): unify on one side or document the split. Needs owner call - touches the DragZeal doctrine.
+(none open - decided 2026-12-14: no local retreat vote (whole squad retreats together; stragglers rejoin, never vote); release hysteresis +15% shipped; pressSlowlot unified to unit-follows-march. Details in git log.)
 
 ## Parked / owner call needed, do not touch
 
+- Latched duel-claim: design in details/duel-claim.md, attack-side re-vote proven on UMS DEATHWATCH logs; mop-up mill not found in either Steamhammer ladder trace (steady closing, no mill candidate) - needs owner's game moment.
 - Kite-vs-focus doctrine (kite cooling hulls or hold them on the head for the finish); score-term rebalancing; needs ladder (rule 21).
 - Goon_v_DT closure: Nexus never seen - needs a scouting doctrine.
 - Sunkens victim order (lings-first vs masonry-first A/B); wipe tripwire (>50% over 6 games -> bisect).
