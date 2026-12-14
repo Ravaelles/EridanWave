@@ -88,6 +88,8 @@ class AntiDTCannonSuite extends AnyFunSuite {
     assert( ! set.contains(ProxyBwapi.Races.Protoss.Observatory))
     assert(set.contains(ProxyBwapi.Races.Protoss.Probe))
     assert(set.contains(ProxyBwapi.Races.Protoss.Gateway))
-    assert(set.contains(ProxyBwapi.Races.Protoss.DarkTemplar))
+    assert( ! set.contains(ProxyBwapi.Races.Protoss.DarkTemplar))
+    assert( ! set.contains(ProxyBwapi.Races.Protoss.CitadelOfAdun))
+    assert( ! set.contains(ProxyBwapi.Races.Protoss.TemplarArchives))
   }
 }

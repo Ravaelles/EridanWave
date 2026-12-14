@@ -97,14 +97,14 @@ object AntiDTCannon {
    * never the Observatory or the Observers. One eye is the fallback
    * when the ordered cannon never breaks ground (243 cancelled
    * Observers, zero cannons, DT already inside); the funders below
-   * still pay, the eyes never do.
+   * still pay, the eyes never do. The DT line (Citadel, Archives, own
+   * blades) is not cancelled either - it is demoted instead: cannons
+   * first, observers second, Templars last (the request order below
+   * already gates the race behind the Forge; no refund touches it).
    */
   def emergencyCancelSet: Seq[ProxyBwapi.UnitClasses.UnitClass] = Seq(
     ProxyBwapi.Races.Protoss.Probe,
     ProxyBwapi.Races.Protoss.Gateway,
     ProxyBwapi.Races.Protoss.Zealot,
-    ProxyBwapi.Races.Protoss.Dragoon,
-    ProxyBwapi.Races.Protoss.CitadelOfAdun,
-    ProxyBwapi.Races.Protoss.TemplarArchives,
-    ProxyBwapi.Races.Protoss.DarkTemplar)
+    ProxyBwapi.Races.Protoss.Dragoon)
 }

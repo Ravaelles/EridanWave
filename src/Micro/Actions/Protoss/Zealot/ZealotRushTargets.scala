@@ -2,7 +2,7 @@ package Micro.Actions.Protoss.Zealot
 
 import Lifecycle.With
 import Mathematics.Maff
-import ProxyBwapi.Races.{Protoss, Zerg}
+import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Tactic.Squads.Decisions.MarchDress
 import Utilities.UnitFilters.IsWorker
@@ -42,22 +42,37 @@ object ZealotRushTargets {
       id = t.id,
       distTiles = zealot.tileDistanceEdge(t),
       staticDefense = t.isAny(Protoss.PhotonCannon, Zerg.SunkenColony),
-      walkCost = t.totalHealth + 1.0 * zealot.pixelsToGetInRange(t))).toSeq
-    rankStaticFirst(rows).flatMap(id => targets.find(_.id == id))
+      walkCost = t.totalHealth + 1.0 * zealot.pixelsToGetInRange(t),
+      isWorker = IsWorker(t),
+      isBunker = t.isAny(Terran.Bunker))).toSeq
+    rankStaticFirst(rows, vsTerran = With.enemies.exists(_.isTerran)).flatMap(id => targets.find(_.id == id))
   }
 
   /** Rush pick row (pure numbers for the suite): the pick names the
     * victim, the walk cost keeps the old cheapest-walk rule. */
-  final case class RushPick(id: Int, distTiles: Double, staticDefense: Boolean, walkCost: Double)
+  final case class RushPick(id: Int, distTiles: Double, staticDefense: Boolean, walkCost: Double, isWorker: Boolean = false, isBunker: Boolean = false)
+
+  /** Bunker brawl radius, in tiles (owner order, Terran special case):
+   * inside six a bunker owns the rush like a cannon does - but a
+   * bunker eats repairs, so close workers die first and the masonry
+   * waits its turn. Far workers keep today's rule (never chase). */
+  val bunkerBrawlTiles: Double = 6.0
 
   /**
    * Static defense first (pure pick for the suite, owner order,
    * Steamhammer): an enemy cannon or sunken inside eight tiles owns the
    * rush - the cheapest-HP rule aims a worker past the guns otherwise.
-   * Nearest such static first; with no static in reach the cheapest
-   * walk wins like before.
+   * Nearest such static first; Terran bunkers play the same game closer
+   * in (workers inside six first, then the bunker); with no static in
+   * reach the cheapest walk wins like before.
    */
-  def rankStaticFirst(rows: Seq[RushPick]): Option[Int] = {
+  def rankStaticFirst(rows: Seq[RushPick], vsTerran: Boolean = false): Option[Int] = {
+    if (vsTerran) {
+      Maff.minBy(rows.view.filter(r => r.isWorker && r.distTiles <= bunkerBrawlTiles))(_.distTiles).map(_.id)
+        .orElse(Maff.minBy(rows.view.filter(r => r.isBunker && r.distTiles <= bunkerBrawlTiles))(_.distTiles).map(_.id))
+        .foreach(id => return Some(id))
+    }
+
     Maff.minBy(rows.view.filter(r => r.staticDefense && MarchDress.staticNear(r.distTiles)))(_.distTiles).map(_.id)
       .orElse(Maff.minBy(rows)(_.walkCost).map(_.id))
   }
