@@ -219,13 +219,17 @@ object PvPIdeas extends MacroActions {
 
   private def detectWithObserverOrCannon(auditing: Boolean): Boolean = {
     // Emergency cannon jumps the shortcut below too (owner order, vs
-    // BetaStar): a seen blade with no cannon wants the whole set now
-    // even with an Observer or Observatory out - one eye cannot cover
-    // the mineral line, and the shortcut would otherwise bury the
-    // emergency for the rest of the game (Forge since 2:54, DT shown
-    // 5:00, zero cannons ever). Auditing only reads the preference,
-    // never orders, so the emergency stays out of its way.
-    if ( ! auditing && AntiDTCannon.emergencyCannonNow(enemyHasShown(Protoss.DarkTemplar), have(Protoss.PhotonCannon))) {
+    // BetaStar): a seen blade - or hard build signs of one (DT-rush
+    // print, a seen Citadel or Archives) - with no cannon wants the
+    // whole set now even with an Observer or Observatory out - one eye
+    // cannot cover the mineral line, and the shortcut would otherwise
+    // bury the emergency for the rest of the game (Forge since 2:54,
+    // DT shown 5:00, zero cannons ever). Auditing only reads the
+    // preference, never orders, so the emergency stays out of its way.
+    if ( ! auditing && AntiDTCannon.emergencyCannonNow(
+      enemyHasShown(Protoss.DarkTemplar),
+      have(Protoss.PhotonCannon),
+      dtBuildSigns = With.fingerprints.dtRush() || enemiesHave(Protoss.CitadelOfAdun, Protoss.TemplarArchives))) {
       status("DTEmergencyCannon")
       get(Protoss.Forge)
 
@@ -245,6 +249,18 @@ object PvPIdeas extends MacroActions {
         // Eyes stay (owner order 2026-12-14): the kernel owns the set,
         // the Observatory and Observers never fund the refund.
         cancel(AntiDTCannon.emergencyCancelSet: _*)
+      }
+
+      // No-detection backstop (owner order, BetaStar grind): a shown or
+      // hard-signed blade with no eye on the way gets the Robo chain
+      // now, not after the opening completes - cannons detect, but only
+      // where they stand; the first eye ends the massacre everywhere.
+      // No base gate: this runs from the opening every frame.
+      if ( ! With.units.existsOurs(Protoss.Observer, Protoss.Observatory, Protoss.RoboticsFacility)) {
+        status("DTEmergencyEye")
+        get(Protoss.RoboticsFacility)
+        get(Protoss.Observatory)
+        makeObservers()
       }
 
       return false
@@ -289,7 +305,8 @@ object PvPIdeas extends MacroActions {
         // 2026-11-25 vs BetaStar: Citadel seen f5018, zero Robo/Obs ever built,
         // first cannon f7890 after the DT was already inside.
         || (dtPrecedesCannon && ! With.units.existsOurs(Protoss.Forge) && With.units.existsOurs(Protoss.RoboticsFacility)) // Cannons are awful once DTs are already inside your base; Obs is better
-        || (cannonsAreReady && enemyHasShown(Protoss.DarkTemplar) && ! With.geography.ourFoyer.ourUnits.exists(Protoss.PhotonCannon))) // We need to leave our base sooner rather than later
+        || (cannonsAreReady && enemyHasShown(Protoss.DarkTemplar) && ! With.geography.ourFoyer.ourUnits.exists(Protoss.PhotonCannon)) // We need to leave our base sooner rather than later
+        || (enemyHasShown(Protoss.DarkTemplar) && ! With.units.existsOurs(Protoss.Observer, Protoss.Observatory, Protoss.RoboticsFacility))) // No eye on the way at all: a shown blade with zero detection path gets the Robo chain now, never after the opening completes
 
     if (auditing) return goObserver
 

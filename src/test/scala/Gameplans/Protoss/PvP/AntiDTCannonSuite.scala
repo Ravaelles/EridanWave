@@ -58,11 +58,12 @@ class AntiDTCannonSuite extends AnyFunSuite {
     assert( ! AntiDTCannon.suspectByClockAndArmy(minutes = 10.0, armyUnits = 500.0, vsProtoss = false))
   }
 
-  test("emergency cannon fires on a seen blade with no cannon, never on suspicion") {
+  test("emergency cannon fires on a seen blade or hard build signs with no cannon, never on suspicion") {
     assert(AntiDTCannon.emergencyCannonNow(enemyDTShown = true, haveAnyCannon = false))
+    assert(AntiDTCannon.emergencyCannonNow(enemyDTShown = false, haveAnyCannon = false, dtBuildSigns = true))
     assert( ! AntiDTCannon.emergencyCannonNow(enemyDTShown = true, haveAnyCannon = true))
+    assert( ! AntiDTCannon.emergencyCannonNow(enemyDTShown = false, haveAnyCannon = true, dtBuildSigns = true))
     assert( ! AntiDTCannon.emergencyCannonNow(enemyDTShown = false, haveAnyCannon = false))
-    assert( ! AntiDTCannon.emergencyCannonNow(enemyDTShown = false, haveAnyCannon = true))
   }
 
   test("cannons queue the moment the Forge is queued or standing, never on a paced estimate") {

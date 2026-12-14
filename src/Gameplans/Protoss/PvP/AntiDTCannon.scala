@@ -80,15 +80,17 @@ object AntiDTCannon {
 
   /**
    * Emergency cannon (pure flags, owner order 2026-12-09 vs MegaBot):
-   * a SEEN enemy blade with no cannon extant at all orders the whole
-   * set now - Forge, pylon and cannons with minStartFrame zero, ahead
-   * of our own Citadel/Archives/Templar (defense first, race second),
-   * cancelling mineral sinks when the wallet is short. Suspicion alone
-   * never fires this: clock/history opens the Forge through the normal
-   * paced branches, only hard evidence jumps the queue and eats builds.
+   * a seen enemy blade - or hard build signs of one (DT-rush print,
+   * a seen Citadel or Archives) - with no cannon extant at all orders
+   * the whole set now - Forge, pylon and cannons with minStartFrame
+   * zero, ahead of our own Citadel/Archives/Templar (defense first,
+   * race second), cancelling mineral sinks when the wallet is short.
+   * Mere suspicion never fires this: clock/history opens the Forge
+   * through the normal paced branches, only hard evidence jumps the
+   * queue and eats builds.
    */
-  def emergencyCannonNow(enemyDTShown: Boolean, haveAnyCannon: Boolean): Boolean =
-    enemyDTShown && ! haveAnyCannon
+  def emergencyCannonNow(enemyDTShown: Boolean, haveAnyCannon: Boolean, dtBuildSigns: Boolean = false): Boolean =
+    (enemyDTShown || dtBuildSigns) && ! haveAnyCannon
 
   /**
    * Emergency refund set (pure classes, owner order 2026-12-14, BetaStar
