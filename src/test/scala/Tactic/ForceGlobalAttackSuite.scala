@@ -40,14 +40,14 @@ class ForceGlobalAttackSuite extends AnyFunSuite {
 
   test("Zerg masonry waits for a real line advantage, free shots stay legal") {
     // Owner order: covered Sunkens/Spores are not walked at piecemeal -
-    // the line chews what it can already hit instead. Latched 150/110:
-    // the push commits only at +50% and rides the chew down to +10%,
+    // the line chews what it can already hit instead. Latched 160/110:
+    // the push commits only at +60% and rides the chew down to +10%,
     // so mid-chew losses never flap the line in and out of the Sunken
     // range halfway through the job.
-    assert(ForceGlobalAttack.zergStaticEnterScore == 150.0)
+    assert(ForceGlobalAttack.zergStaticEnterScore == 160.0)
     assert(ForceGlobalAttack.zergStaticExitScore == 110.0)
-    assert(ForceGlobalAttack.zergStaticEnter(150.0))
-    assert( ! ForceGlobalAttack.zergStaticEnter(149.9))
+    assert(ForceGlobalAttack.zergStaticEnter(160.0))
+    assert( ! ForceGlobalAttack.zergStaticEnter(159.9))
     assert(ForceGlobalAttack.zergStaticExit(110.0))
     assert( ! ForceGlobalAttack.zergStaticExit(110.1))
     assert(ForceGlobalAttack.mayHitZergStatic(vsZerg = false, advantaged = false, inOurRange = false))

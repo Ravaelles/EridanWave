@@ -16,15 +16,15 @@ object ForceGlobalAttack {
 
   /**
    * Zerg static push, latched (owner order): covered masonry commits
-   * only at +50% and rides the chew down to +10% - entering at-twice
+   * only at +60% and rides the chew down to +10% - entering at-twice
    * flapped the line in and out of the Sunken range as the first
    * losses landed, donating the push halfway through the job. Free
    * shots stay legal through the caller, like the force above.
    */
-  val zergStaticEnterScore: Double = 150.0
+  val zergStaticEnterScore: Double = 160.0
   val zergStaticExitScore: Double = 110.0
 
-  /** Push commits at +50%, in the same skim score as the force bar. */
+  /** Push commits at +60%, in the same skim score as the force bar. */
   def zergStaticEnter(score: Double): Boolean =
     score >= zergStaticEnterScore
 

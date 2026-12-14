@@ -112,7 +112,7 @@ whole - these are pinned here instead)
 - Leash (cut 2026-12, stage in src-unused): blades owned by Close/ForceAttack only - no screen/home fallback without an I2 owner.
 - Force-victim tail (disabled 2026-12-12, tail file live): I2 - unclaimed frames stay unclaimed (explicit hold + probe label).
 - Corsair ceiling (PvZArmyWeights.corsairCap): I9, pure kernel, red-first suite.
-- Zerg static discipline (mayHitZergStatic + 196 bar): I3 permission with the pick; I2 free shots stay legal; I4 in-range static stays hittable.
+- Zerg static discipline (mayHitZergStatic + latched 160/110 push): I3 permission with the pick; I2 free shots stay legal; I4 in-range static stays hittable.
 - Mine/DT-hunt legs restored to tree, dormant (2026-12-13, owner order: keep, fix manually): DarkTemplarHunt/DragoonCarrier/DragoonMineDefuse stages + behaviors compile but dispatch nothing (CooldownToSlot pattern) - manual fix owns them, no games yet.
 - Worker discipline (TargetFilterWorkerDiscipline): I2 far workers illegal vs P/Z, in-range cleanup stays legal; I9 pure kernel.
 - Contact hold (holdForContact + marchLegs fallthrough): I1/I7 duel owns in-range feet; I9 pure kernel.
