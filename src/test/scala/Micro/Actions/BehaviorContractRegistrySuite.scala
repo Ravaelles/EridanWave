@@ -211,6 +211,7 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
     "Micro.Targeting.CarrierTargets" -> "hittable ranking; caller picks",
     "Micro.Targeting.FiltersRequired.TargetFilterAntiAir" -> "flying-actor predicate; votes only",
     "Micro.Targeting.FiltersRequired.TargetFilterCanAttack" -> "capability check; votes only",
+    "Micro.Targeting.FiltersRequired.TargetFilterCannonDiscipline" -> "cannon discipline vote; caller decides",
     "Micro.Targeting.FiltersRequired.TargetFilterEnemy" -> "ownership check; votes only",
     "Micro.Targeting.FiltersRequired.TargetFilterFocus" -> "override vote for assigned targets",
     "Micro.Targeting.FiltersRequired.TargetFilterForceStatic" -> "forced-attack discipline vote",

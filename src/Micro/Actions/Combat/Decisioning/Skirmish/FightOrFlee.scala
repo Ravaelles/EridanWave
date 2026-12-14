@@ -3,6 +3,7 @@ package Micro.Actions.Combat.Decisioning.Skirmish
 
 import Micro.Actions.UnitControl
 import Debugging.Probe
+import Information.Battles.ArmyStrength
 import Lifecycle.{Enemy, With}
 import Mathematics.Maff
 import Micro.Actions.Action
@@ -167,7 +168,17 @@ object FightOrFlee extends Action {
     sunkenTrap = FightRules.sunkenTrap(
       u.unitClass.melee,
       sunkenNear(u),
-      u.matchups.threatsInRange.exists(t => ! t.unitClass.isStaticDefense)))
+      u.matchups.threatsInRange.exists(t => ! t.unitClass.isStaticDefense)),
+    // Cannon keep-off (owner order, BetaStar grind): a dragoon inside
+    // a live Cannon's wound-scaled reach walks out instead of planting
+    // volleys into an outranging gun - an advantaged line grinds
+    // instead, the same +50% that owns the cannon pick.
+    cannonKeepOff = Protoss.Dragoon(u) && Micro.Targeting.CannonDiscipline.shouldLeave(
+      cannonNear(u),
+      u.woundPercent(),
+      Micro.Targeting.CannonDiscipline.advantaged(ArmyStrength.score(
+        With.battles.globalAttack.us.skimStrengthUnits,
+        With.battles.globalAttack.enemy.skimStrengthUnits))))
 
   private def staticCovered(u: FriendlyUnitInfo): Boolean =
     u.unitClass.isWarrior && ! u.flying && u.matchups.enemies.exists(e =>
@@ -179,6 +190,12 @@ object FightOrFlee extends Action {
   private def sunkenNear(u: FriendlyUnitInfo): Double =
     Maff.minBy(u.matchups.enemies.view.filter(e =>
       e.alive && e.likelyStillThere && Zerg.SunkenColony(e) && e.canAttack(u)))(
+      u.pixelDistanceEdge(_)).map(u.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+
+  /** Nearest live Cannon that can hit us, in tiles - the gun the dragoon walks out of. */
+  private def cannonNear(u: FriendlyUnitInfo): Double =
+    Maff.minBy(u.matchups.enemies.view.filter(e =>
+      e.alive && e.likelyStillThere && Protoss.PhotonCannon(e) && e.canAttack(u)))(
       u.pixelDistanceEdge(_)).map(u.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
 
   private def locallyOutnumbered(u: FriendlyUnitInfo): Boolean = {

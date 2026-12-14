@@ -54,7 +54,8 @@ final case class FightFacts(
   homeStand   : Boolean = false,
   tanksAtNatural : Boolean = false,
   reaverBrave : Boolean = false,
-  sunkenTrap  : Boolean = false)
+  sunkenTrap  : Boolean = false,
+  cannonKeepOff: Boolean = false)
 
 object FightRules {
 
@@ -152,6 +153,11 @@ object FightRules {
     // pack math: the static cover above needs outnumbering, but a solo
     // hull chewing a Sunken donates itself either way.
     else if (f.sunkenTrap) Some((false, "SunkenTrap"))
+    // A dragoon inside a live Cannon's wound-scaled reach walks out
+    // instead of planting volleys into an outranging gun (owner order,
+    // BetaStar grind): chewing at parity trades the hull for nothing,
+    // an advantaged line grinds instead - the same +50% owns both.
+    else if (f.cannonKeepOff) Some((false, "CannonKeepOff"))
     else None
 
   private def contactState(f: FightFacts): Option[(Boolean, String)] = {    // Ordered onto the enemy hall, the fight is not over just because
