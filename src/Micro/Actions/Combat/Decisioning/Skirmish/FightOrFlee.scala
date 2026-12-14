@@ -143,7 +143,19 @@ object FightOrFlee extends Action {
     homeStand     = NoRetreat.homeStand(u),
     tanksAtNatural = NoRetreat.tanksAtNatural(u),
     reaverBrave   = NoRetreat.reaverBrave(u))
-  private def contactFacts(u: FriendlyUnitInfo, base: FightFacts): FightFacts = base.copy(
+  private def contactFacts(u: FriendlyUnitInfo, base: FightFacts): FightFacts = {
+    // Shared reads for the cannon gates below: keep-off and the press
+    // draft read the same vintage, or the duel flaps between leaving
+    // the gun and joining the blades every other frame.
+    val cannonTiles = cannonNear(u)
+    val advantaged = Micro.Targeting.CannonDiscipline.advantaged(ArmyStrength.score(
+      With.battles.globalAttack.us.skimStrengthUnits,
+      With.battles.globalAttack.enemy.skimStrengthUnits))
+    val cannonKeep = Protoss.Dragoon(u) && Micro.Targeting.CannonDiscipline.shouldLeave(
+      cannonTiles,
+      u.woundPercent(),
+      advantaged)
+    base.copy(
     safe        = u.battle.exists(! _.enemy.canAttackIfVisible(u)),
     // Cluster-level contact: no enemy within firing range plus margin of ANY
     // squad unit means the fight is over - disengage unconditionally and
@@ -173,12 +185,20 @@ object FightOrFlee extends Action {
     // a live Cannon's wound-scaled reach walks out instead of planting
     // volleys into an outranging gun - an advantaged line grinds
     // instead, the same +50% that owns the cannon pick.
-    cannonKeepOff = Protoss.Dragoon(u) && Micro.Targeting.CannonDiscipline.shouldLeave(
-      cannonNear(u),
-      u.woundPercent(),
-      Micro.Targeting.CannonDiscipline.advantaged(ArmyStrength.score(
-        With.battles.globalAttack.us.skimStrengthUnits,
-        With.battles.globalAttack.enemy.skimStrengthUnits))))
+    cannonKeepOff = cannonKeep,
+    // Pressing blades draft the guns (owner order): a zealot already
+    // fighting means the line is in it - every Dragoon spends its
+    // volley instead of dressing through the pack's fight. Never into
+    // an outranging gun without +50%: the keep-off above owns those
+    // frames, so the draft reads its verdict instead of re-voting it.
+    zealotPress = Protoss.Dragoon(u) && ! cannonKeep && bladesPressing(u))
+  }
+
+  /** A zealot of our squad already fighting: designated victim or live contact. */
+  private def bladesPressing(u: FriendlyUnitInfo): Boolean =
+    u.squad.exists(squad => squad.units.exists(z =>
+      z.alive && z != u && Protoss.Zealot(z) &&
+        (z.agent.toAttack.isDefined || z.matchups.engagedUpon || z.matchups.engagingOn)))
 
   private def staticCovered(u: FriendlyUnitInfo): Boolean =
     u.unitClass.isWarrior && ! u.flying && u.matchups.enemies.exists(e =>

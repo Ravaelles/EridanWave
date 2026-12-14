@@ -44,6 +44,7 @@ final case class FightFacts(
   energized   : Boolean = false,
   dragoonBrave: Boolean = false,
   dragoonPack: Boolean = false,
+  zealotPress : Boolean = false,
   zealotOutnumbered: Boolean = false,
   zealotDying   : Boolean = false,
   zealotEven    : Boolean = false,
@@ -128,6 +129,13 @@ object FightRules {
     // Overlaps dragoonBrave on all-Marine contact (both true); first wins,
     // same verdict either way - the pack rule only widens the conditions.
     else if (f.dragoonPack) Some((true,  "DragoonPack"))
+    // Pressing blades draft the guns (owner order): a zealot already
+    // fighting means the line is in it - every Dragoon spends its
+    // volley instead of dressing, holding or kiting through the pack's
+    // fight. The cannon keep-off owns its own frames: it never drafts
+    // hulls into an outranging gun without +50% (gated at the facts,
+    // so the priority order below stays untouched).
+    else if (f.zealotPress) Some((true,  "ZealotPress"))
     else if (f.homeStand)   Some((true,  "HomeStand"))
     else if (f.tanksAtNatural) Some((true,  "TanksAtNatural"))
     else if (f.reaverBrave) Some((true,  "ReaverBrave"))
