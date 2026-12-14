@@ -85,4 +85,27 @@ class ProtossWallInSuite extends AnyFunSuite {
     assert(ProtossWallIn.weakStandTiles(rangeTiles = 6.0) == 7.5)
     assert(ProtossWallIn.weakStandTiles(rangeTiles = 4.0) == 5.5)
   }
+
+  test("stripped hulls never grind, cooling low shields kite off") {
+    // Owner order: pressing hard never means donating - below twenty
+    // shields the hull stands down, and below forty with a cold gun it
+    // steps off the way KiteAway spends movement, never fire.
+    assert(ProtossWallIn.fightShieldFloor == 20)
+    assert(ProtossWallIn.kiteShields == 40)
+    assert(ProtossWallIn.kiteCooldownFrames == 5)
+    assert(ProtossWallIn.shieldsUp(20))
+    assert( ! ProtossWallIn.shieldsUp(19))
+    assert(ProtossWallIn.shouldKite(shieldPoints = 39, cooldownLeft = 5))
+    assert(ProtossWallIn.shouldKite(shieldPoints = 0, cooldownLeft = 100))
+    assert( ! ProtossWallIn.shouldKite(shieldPoints = 40, cooldownLeft = 5))
+    assert( ! ProtossWallIn.shouldKite(shieldPoints = 39, cooldownLeft = 4))
+  }
+
+  test("the line chews toward home, never past the guns") {
+    // Owner order: a piece closer to our main, by ground, than the
+    // nearest cannon is the near side.
+    assert(ProtossWallIn.nearSide(pieceGroundTiles = 10.0, cannonGroundTiles = 20.0))
+    assert( ! ProtossWallIn.nearSide(pieceGroundTiles = 20.0, cannonGroundTiles = 20.0))
+    assert( ! ProtossWallIn.nearSide(pieceGroundTiles = 21.0, cannonGroundTiles = 20.0))
+  }
 }

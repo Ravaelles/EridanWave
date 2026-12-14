@@ -1,6 +1,7 @@
 package Micro.Targeting
 
 import Information.Geography.Chokes
+import Information.Battles.ArmyStrength
 import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.BehaviorContract
@@ -63,6 +64,38 @@ object ProtossWallIn extends BehaviorContract {
 
   /** Weak chewers hold this past their own reach, in tiles. */
   val weakExtraTiles: Double = 1.5
+
+  /**
+   * Never fight under this many shields (owner order): a stripped hull
+   * leaves instead of grinding - pressing hard never means donating.
+   */
+  val fightShieldFloor: Int = 20
+
+  /** Kite band: below this many shields the chewer steps off while cooling. */
+  val kiteShields: Int = 40
+
+  /** Kite while this far from ready, in frames: stepping off with a hot gun wastes the volley. */
+  val kiteCooldownFrames: Int = 5
+
+  /** Shields up to fight at all: below the floor the hull stands down. */
+  def shieldsUp(shieldPoints: Int): Boolean =
+    shieldPoints >= fightShieldFloor
+
+  /**
+   * Kite while cooling (pure flags for the suite, owner order): chewing
+   * with low shields and a cold gun plants volleys into the answer -
+   * step off instead, the way KiteAway spends movement, never fire.
+   */
+  def shouldKite(shieldPoints: Int, cooldownLeft: Int): Boolean =
+    shieldPoints < kiteShields && cooldownLeft >= kiteCooldownFrames
+
+  /**
+   * Near-side chew (owner order): a piece closer to our main, by ground,
+   * than the nearest cannon is the near side - the line chews toward
+   * home, never past the guns.
+   */
+  def nearSide(pieceGroundTiles: Double, cannonGroundTiles: Double): Boolean =
+    pieceGroundTiles < cannonGroundTiles
 
   /** Standoff tiles for a weak chewer (pure numbers for the suite):
     * its own reach plus the weak margin. */
@@ -146,6 +179,9 @@ object ProtossWallIn extends BehaviorContract {
     // outvotes a retreat, it only grinds walls nobody is dying on. The
     // verdict counts units, never masonry.
     if (RetreatVerdict.held(unit.id, With.frame)) return false
+    // Stripped hulls never grind (owner order): below twenty shields
+    // pressing hard means donating - the hull stands down instead.
+    if ( ! shieldsUp(unit.shieldPoints)) return false
 
     val centroid = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
     val pieces = Chokes.enemyNaturalChoke.map(wallPiecesNear).getOrElse(Seq.empty)
@@ -190,17 +226,42 @@ object ProtossWallIn extends BehaviorContract {
     })
     if (closeWarrior.isDefined) return true
 
-    // Weakest gun first (owner order): the most wounded defensive piece
-    // inside our reach falls first - plain masonry waits while a gun
-    // answers. Out of reach the nearest piece still owns the approach,
-    // so the lane keeps opening instead of stalling out of range.
-    val hittableGuns = pieces.filter(p =>
-      p.unitClass.isStaticDefense && unit.inRangeToAttack(p))
+    // Near-side chew (owner order): whatever is in range and closer to
+    // our main, by ground, than the nearest cannon is the near side -
+    // the line chews toward home, never past the guns. The cannon
+    // itself waits for +50% like everywhere else; free shots stay
+    // legal through the same pick. Out of reach the nearest piece
+    // still owns the approach, so the lane keeps opening instead of
+    // stalling out of range.
+    val home = With.geography.ourMain.heart
+    val cannonGround = Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(
+      _.tile.groundTiles(home)).map(_.tile.groundTiles(home).toDouble).getOrElse(Double.PositiveInfinity)
+    val advantaged = CannonDiscipline.advantaged(ArmyStrength.score(
+      With.battles.globalAttack.us.skimStrengthUnits,
+      With.battles.globalAttack.enemy.skimStrengthUnits))
+    val chewable = pieces.view.filter(p =>
+      unit.inRangeToAttack(p) &&
+      p.tile.groundTiles(home) < cannonGround &&
+      CannonDiscipline.mayPickCannon(Protoss.PhotonCannon(p), advantaged, inOurRange = true)).toSeq
+    val hittableGuns = chewable.filter(p =>
+      p.unitClass.isStaticDefense)
     NearestShot.weakestGun(hittableGuns)
+      .orElse(Maff.minBy(chewable)(_.pixelDistanceCenter(centroid)))
       .orElse(Maff.minBy(pieces)(_.pixelDistanceCenter(centroid)))
       .foreach(piece => {
       unit.agent.toAttack = Some(piece)
         unit.agent.toAttackSource = "wall-in"
+      // Kite while cooling (owner order): chewing with low shields and
+      // a cold gun plants volleys into the answer - step off to the
+      // standoff instead, the way KiteAway spends movement, never fire.
+      // Hot guns still spend; the weak standoff below owns the rest.
+      // Out of range the approach below still owns the walk in.
+      if (unit.inRangeToAttack(piece) && shouldKite(unit.shieldPoints, unit.cooldownLeft)) {
+        unit.agent.act("ProtossWallKite")
+        val standTiles = ProtossWallIn.weakStandTiles(unit.pixelRangeAgainst(piece) * Maff.inv32)
+        Commander.move(unit, piece.pixel.project(unit.pixel, standTiles * 32.0).walkablePixel)
+      }
       // Weak chewers stand a tile and a half further out (owner order):
       // below sixty HP the hull holds past its own reach instead of
       // grinding inside cannon range. In range it still spends - with
