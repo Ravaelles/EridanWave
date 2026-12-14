@@ -22,15 +22,29 @@ object PvZWeakRetreat {
   /** Inside this, in tiles, of one of our buildings the handful defends instead of leaving. */
   val homeTiles: Double = 6.0
 
+  /**
+   * Sunken shadow, in tiles (owner order): the sightless walk-home
+   * below fires only with a live Sunken Colony inside this of the hull -
+   * without one there is nothing to retreat from and the line marches
+   * instead of walking home blind. Same fifteen the choke hold reads.
+   */
+  val sunkenRetreatTiles: Double = 15.0
+
+  /** A live Sunken inside fifteen tiles owns the weak line's feet. */
+  def sunkenNear(nearestSunkenTiles: Double): Boolean =
+    nearestSunkenTiles <= sunkenRetreatTiles
+
   def shouldRetreat(
     enemyIsZerg: Boolean,
     dragoons: Int,
     armyUnits: Double,
     warriors: Int,
-    nearestHomeTiles: Double): Boolean =
+    nearestHomeTiles: Double,
+    nearestSunkenTiles: Double): Boolean =
     enemyIsZerg &&
       dragoons <= maxDragoons &&
       armyUnits < weakArmyUnits &&
       warriors < maxWarriors &&
-      nearestHomeTiles > homeTiles
+      nearestHomeTiles > homeTiles &&
+      sunkenNear(nearestSunkenTiles)
 }

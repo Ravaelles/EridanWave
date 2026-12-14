@@ -18,6 +18,20 @@ object NaturalChokeRetreat {
   /** An armed enemy inside this, in tiles, is close enough to run from. */
   val foeNearTiles: Double = 12.0
 
+  /**
+   * Sunken shadow, in tiles (owner order): the sightless hold below
+   * fires only with a live Sunken Colony inside this of the hull -
+   * without one there is nothing to retreat from and the line marches
+   * instead of sitting home blind. Same fifteen the dress skip, the
+   * far-walk cruise and the no-contact bar read, one number for every
+   * far-from-contact read.
+   */
+  val sunkenRetreatTiles: Double = 15.0
+
+  /** A live Sunken inside fifteen tiles owns the weak line's feet. */
+  def sunkenNear(nearestSunkenTiles: Double): Boolean =
+    nearestSunkenTiles <= sunkenRetreatTiles
+
   def shouldRetreat(enemyIsZerg: Boolean, ourWarriors: Int, armyUnitsScore: Double, nearestArmedTiles: Double): Boolean =
     enemyIsZerg && ourWarriors < maxWarriors && armyUnitsScore < weakArmyUnits && nearestArmedTiles <= foeNearTiles
 
@@ -27,8 +41,11 @@ object NaturalChokeRetreat {
    * armed enemy in sight there is nothing to retreat from, but marching
    * blind into Zerg territory donates the wave before it arrives. Same
    * count and strength as the retreat above, minus the proximity gate;
-   * the consensus never outranks it, only recovery releases it.
+   * the consensus never outranks it, only recovery releases it. Sightless
+   * no more (owner order): the hold fires only under a Sunken shadow -
+   * without a colony in fifteen the line marches instead of sitting
+   * home blind.
    */
-  def shouldHoldHome(enemyIsZerg: Boolean, ourWarriors: Int, armyUnitsScore: Double): Boolean =
-    enemyIsZerg && ourWarriors < maxWarriors && armyUnitsScore < weakArmyUnits
+  def shouldHoldHome(enemyIsZerg: Boolean, ourWarriors: Int, armyUnitsScore: Double, nearestSunkenTiles: Double): Boolean =
+    enemyIsZerg && ourWarriors < maxWarriors && armyUnitsScore < weakArmyUnits && sunkenNear(nearestSunkenTiles)
 }

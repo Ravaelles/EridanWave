@@ -5,7 +5,7 @@ import Information.Battles.ArmyStrength
 import Macro.Facts.MacroFacts
 import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat
-import ProxyBwapi.Races.{Protoss, Terran}
+import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import Micro.Actions.Combat.Spells.Protoss.PsionicStorm
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.{NaturalChokeRetreat, RetreatVerdict}
@@ -44,6 +44,14 @@ object RetreatVote {
       // votes one number - an outlier's brush with a warrior the pack
       // never met must not route the army through the shared bus.
       val lonelyCentroid = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
+      // Sunken shadow (owner order): the sightless walk-home below fires
+      // only with a live Sunken Colony inside fifteen tiles of the hull -
+      // same read as the march arm, or the arms disagree about whose
+      // shadow it is.
+      val nearestSunkenTiles = Maff.minBy(With.units.enemy.view.filter(e =>
+        e.alive && e.likelyStillThere && Zerg.SunkenColony(e)))(
+        unit.pixelDistanceEdge(_))
+        .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
       RetreatVerdict.update(
         unit.id,
         (RetreatVerdict.shouldHold(
@@ -113,7 +121,8 @@ object RetreatVote {
               With.battles.globalAttack.us.skimStrengthUnits,
               With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
               Maff.min(With.units.ours.view.filter(o => o.alive && o.unitClass.isBuilding).map(b => unit.tile.groundTiles(b.tile)))
-                .map(_.toDouble).getOrElse(Double.PositiveInfinity)))) &&
+                .map(_.toDouble).getOrElse(Double.PositiveInfinity),
+              nearestSunkenTiles))) &&
           // PvP proxy defense owns both verdict arms: with few hulls home
           // and an enemy ground army already inside, neither phase walks
           // the line home - the march and the technique read the same gate.

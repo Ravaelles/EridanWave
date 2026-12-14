@@ -9,7 +9,7 @@ import Micro.Actions.Combat.Decisioning.Combat.EngageAdvance
 import Micro.Actions.Combat.Spells.Protoss.PsionicStorm
 import Micro.Agency.FarWalkContinue
 import ProxyBwapi.Orders
-import ProxyBwapi.Races.{Protoss}
+import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.{ClusterPosture, MarchDress, SquadState, MarchFacts, MarchGates, MarchLabel, MarchUnit, MotionVerdict, RetreatExtraPenalties, RetreatVerdict, SuicideMission}
 import Utilities.?
@@ -53,6 +53,16 @@ object MarchTerminus {
     // votes one number - an outlier's brush with a warrior the pack
     // never met must not route the army through the shared bus.
     val lonelyCentroid = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
+    // Sunken shadow (owner order): the sightless weak votes below fire
+    // only with a live Sunken Colony inside fifteen tiles of the hull -
+    // without one there is nothing to retreat from and the line marches
+    // instead of sitting home blind. Morphing colonies count: a colony
+    // about to finish is the threat. Computed once here so both votes
+    // below read the same number.
+    val nearestSunkenTiles = Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && Zerg.SunkenColony(e)))(
+      unit.pixelDistanceEdge(_))
+      .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     RetreatVerdict.update(
       unit.id,
       (RetreatVerdict.shouldHold(
@@ -112,6 +122,9 @@ object MarchTerminus {
         // warriors the line walks home instead of trading in the open -
         // unless it already stands at home, where it defends. Same
         // census and the same home leg on both arms.
+        // The armed-foe retreat above keeps its own twelve-tile gate -
+        // a handful facing real fangs still falls back, Sunkens or not.
+        // The sightless votes below read the shadow computed above.
         ! With.umsMode && ! Protoss.Corsair(unit) && (Tactic.Squads.Decisions.NaturalChokeRetreat.shouldRetreat(
           With.enemies.exists(_.isZerg),
           With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
@@ -120,14 +133,16 @@ object MarchTerminus {
           Tactic.Squads.Decisions.NaturalChokeRetreat.shouldHoldHome(
             With.enemies.exists(_.isZerg),
             With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
-            facts.armyUnitsScore) ||
+            facts.armyUnitsScore,
+            nearestSunkenTiles) ||
           Tactic.Squads.Decisions.PvZWeakRetreat.shouldRetreat(
             With.enemies.exists(_.isZerg),
             With.units.ours.count(u => u.alive && Protoss.Dragoon(u)),
             With.battles.globalAttack.us.skimStrengthUnits,
             With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
             Maff.min(With.units.ours.view.filter(o => o.alive && o.unitClass.isBuilding).map(b => unit.tile.groundTiles(b.tile)))
-              .map(_.toDouble).getOrElse(Double.PositiveInfinity)))) &&
+              .map(_.toDouble).getOrElse(Double.PositiveInfinity),
+            nearestSunkenTiles))) &&
         // PvP proxy defense owns both verdict arms: with few hulls home
         // and an enemy ground army already inside, neither phase walks
         // the line home - the march and the technique read the same gate.
