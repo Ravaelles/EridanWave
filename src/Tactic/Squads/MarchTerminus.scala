@@ -1,6 +1,7 @@
 package Tactic.Squads
 
 import Lifecycle.With
+import Information.Battles.ArmyStrength
 import Macro.Facts.MacroFacts
 import Mathematics.Maff
 import Mathematics.Points.Pixel
@@ -145,7 +146,12 @@ object MarchTerminus {
         ! Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat.retreatForbidden(unit) &&
         ! RetreatVerdict.suppressUmsOpening(With.umsMode, With.frame),
       With.frame,
-      toArmy = ! duelFallbackSolo)
+      toArmy = ! duelFallbackSolo,
+      // Same release read as the technique arm above: one advantage
+      // number for both voters, or the hysteresis itself flaps.
+      advantageRatio = ArmyStrength.score(
+        With.battles.globalAttack.us.skimStrengthUnits,
+        With.battles.globalAttack.enemy.skimStrengthUnits) / 100.0)
     // An overwhelming line marches instead of going home: the same
     // release that frees the technique owns the march, or the two
     // phases split the frame between home and the duel. Corsairs never
