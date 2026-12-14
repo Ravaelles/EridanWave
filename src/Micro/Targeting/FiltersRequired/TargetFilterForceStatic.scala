@@ -6,6 +6,7 @@ import Micro.Targeting.TargetFilter
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Tactic.ForceGlobalAttack
+import Utilities.Latch
 
 /**
  * Forced-attack static discipline (required filter): while the unseen
@@ -21,6 +22,14 @@ object TargetFilterForceStatic extends TargetFilter {
   private var forceActive: Boolean = false
   private var advantaged: Boolean = false
   private var zergAdvantaged: Boolean = false
+
+  /**
+   * Zerg static push latch (owner order): the whole army commits and
+   * stands down together - one global key, same inputs for every
+   * (attacker, target) pair, so the vote is idempotent per frame.
+   * Self-registers, cleared per game with the latch family.
+   */
+  private val zergStaticPush = new Latch
 
   override def legal(attacker: FriendlyUnitInfo, target: UnitInfo): Boolean = {
     if ( ! target.unitClass.isStaticDefense) return true
@@ -56,8 +65,18 @@ object TargetFilterForceStatic extends TargetFilter {
     advantaged = ArmyStrength.score(
       With.battles.globalAttack.us.skimStrengthUnits,
       With.battles.globalAttack.enemy.skimStrengthUnits) >= ForceGlobalAttack.staticAttackScore
-    zergAdvantaged = ArmyStrength.score(
+    // Latched 150/110 (owner order): the push commits only at +50% and
+    // rides the chew down to +10% - first losses under a sharp bar
+    // flipped the filter mid-chew and milled the line in Sunken range.
+    // Voted once per frame here; the per-pair legal() reads below only
+    // obey the held side.
+    val zergScore = ArmyStrength.score(
       With.battles.globalAttack.us.skimStrengthUnits,
-      With.battles.globalAttack.enemy.skimStrengthUnits) >= ForceGlobalAttack.zergStaticAttackScore
+      With.battles.globalAttack.enemy.skimStrengthUnits)
+    zergAdvantaged = zergStaticPush(
+      0,
+      fires    = ForceGlobalAttack.zergStaticEnter(zergScore),
+      releases = ForceGlobalAttack.zergStaticExit(zergScore),
+      initial  = false)
   }
 }

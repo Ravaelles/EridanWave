@@ -14,11 +14,23 @@ object ForceGlobalAttack {
   /** Units-strength score (ArmyStrength.score, 100 = parity) that buys static objectives. */
   val staticAttackScore: Double = 140.0
 
-  /** Zerg static-attack bar, in the same skim score: covered masonry
-    * waits for a real line advantage, not a skirmish edge (owner order:
-    * 140 x 1.4 - Sunkens are not walked at piecemeal). Free shots stay
-    * legal through the caller, like the force above. */
-  val zergStaticAttackScore: Double = 196.0
+  /**
+   * Zerg static push, latched (owner order): covered masonry commits
+   * only at +50% and rides the chew down to +10% - entering at-twice
+   * flapped the line in and out of the Sunken range as the first
+   * losses landed, donating the push halfway through the job. Free
+   * shots stay legal through the caller, like the force above.
+   */
+  val zergStaticEnterScore: Double = 150.0
+  val zergStaticExitScore: Double = 110.0
+
+  /** Push commits at +50%, in the same skim score as the force bar. */
+  def zergStaticEnter(score: Double): Boolean =
+    score >= zergStaticEnterScore
+
+  /** Committed push rides down to +10% before the line stands down. */
+  def zergStaticExit(score: Double): Boolean =
+    score <= zergStaticExitScore
 
   /**
    * Force the attack: macro game, Protoss or Terran enemy, our Dark
