@@ -55,4 +55,21 @@ class ForceGlobalAttackSuite extends AnyFunSuite {
     assert(ForceGlobalAttack.mayHitZergStatic(vsZerg = true, advantaged = true, inOurRange = false))
     assert(ForceGlobalAttack.mayHitZergStatic(vsZerg = true, advantaged = false, inOurRange = true))
   }
+
+  test("globally weak lines chew masonry only with a crushing local edge") {
+    // Owner order: at or below +30% global the line sieges guns only
+    // with +100% local - otherwise the latched (or sharp) bar owns
+    // the pick. Same combiner for Sunken and Cannon picks.
+    assert(ForceGlobalAttack.weakGlobalScore == 130.0)
+    assert(ForceGlobalAttack.crushLocalScore == 200.0)
+    assert(ForceGlobalAttack.globallyWeak(130.0))
+    assert( ! ForceGlobalAttack.globallyWeak(130.1))
+    assert(ForceGlobalAttack.crushesLocal(200.0))
+    assert( ! ForceGlobalAttack.crushesLocal(199.9))
+    assert(ForceGlobalAttack.staticAdvantaged(globalWeak = true, normalAdvantaged = false, localScore = 200.0))
+    assert( ! ForceGlobalAttack.staticAdvantaged(globalWeak = true, normalAdvantaged = true, localScore = 150.0))
+    assert( ! ForceGlobalAttack.staticAdvantaged(globalWeak = true, normalAdvantaged = true, localScore = 199.9))
+    assert(ForceGlobalAttack.staticAdvantaged(globalWeak = false, normalAdvantaged = true, localScore = 100.0))
+    assert( ! ForceGlobalAttack.staticAdvantaged(globalWeak = false, normalAdvantaged = false, localScore = 300.0))
+  }
 }

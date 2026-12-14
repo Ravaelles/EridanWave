@@ -1,5 +1,7 @@
 package Tactic
 
+import Utilities.?
+
 /**
  * Forced global attack behind the unseen blade (no game access): with our
  * first Dark Templar alive in a Protoss or Terran macro game and no mobile
@@ -31,6 +33,33 @@ object ForceGlobalAttack {
   /** Committed push rides down to +10% before the line stands down. */
   def zergStaticExit(score: Double): Boolean =
     score <= zergStaticExitScore
+
+  /**
+   * Weak global score (owner order): at or below this the line sieges
+   * masonry only with a crushing local edge - walking onto guns while
+   * losing everywhere donates the push.
+   */
+  val weakGlobalScore: Double = 130.0
+
+  /** Crushing local edge, in score: the only way to chew masonry while globally weak. */
+  val crushLocalScore: Double = 200.0
+
+  /** Globally weak at or below +30%: no commanding position anywhere. */
+  def globallyWeak(globalScore: Double): Boolean =
+    globalScore <= weakGlobalScore
+
+  /** Crushing local edge at +100%: the pack outguns the guns. */
+  def crushesLocal(localScore: Double): Boolean =
+    localScore >= crushLocalScore
+
+  /**
+   * Static-pick advantage (pure flags for the suite, owner order):
+   * globally weak lines chew masonry only with a crushing local edge -
+   * otherwise the latched (or sharp) bar owns the pick. Same combiner
+   * for Sunken and Cannon picks, so both filters read one verdict.
+   */
+  def staticAdvantaged(globalWeak: Boolean, normalAdvantaged: Boolean, localScore: Double): Boolean =
+    ?(globalWeak, crushesLocal(localScore), normalAdvantaged)
 
   /**
    * Force the attack: macro game, Protoss or Terran enemy, our Dark

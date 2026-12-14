@@ -148,9 +148,20 @@ object FightOrFlee extends Action {
     // draft read the same vintage, or the duel flaps between leaving
     // the gun and joining the blades every other frame.
     val cannonTiles = cannonNear(u)
-    val advantaged = Micro.Targeting.CannonDiscipline.advantaged(ArmyStrength.score(
+    val localUs = u.matchups.alliesInclSelf.view.filter(o =>
+      o.alive && o.unitClass.isWarrior &&
+        u.pixelDistanceEdge(o) <= Tactic.Squads.Decisions.MarchDress.pushLocalTiles * 32.0).map(_.subjectiveValue).sum
+    val localFoe = u.matchups.enemies.view.filter(e =>
+      e.alive && (e.unitClass.isWarrior || e.unitClass.isStaticDefense) &&
+        u.pixelDistanceEdge(e) <= Tactic.Squads.Decisions.MarchDress.pushLocalTiles * 32.0).map(_.subjectiveValue).sum
+    val localScore = ArmyStrength.score(localUs, localFoe)
+    val globalWeak = Tactic.ForceGlobalAttack.globallyWeak(ArmyStrength.score(
       With.battles.globalAttack.us.skimStrengthUnits,
       With.battles.globalAttack.enemy.skimStrengthUnits))
+    val advantaged = Tactic.ForceGlobalAttack.staticAdvantaged(
+      globalWeak,
+      Micro.Targeting.CannonDiscipline.advantaged(localScore),
+      localScore)
     val cannonKeep = Protoss.Dragoon(u) && Micro.Targeting.CannonDiscipline.shouldLeave(
       cannonTiles,
       u.woundPercent(),

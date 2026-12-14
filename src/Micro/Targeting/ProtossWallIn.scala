@@ -237,9 +237,16 @@ object ProtossWallIn extends BehaviorContract {
     val cannonGround = Maff.minBy(With.units.enemy.view.filter(e =>
       e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(
       _.tile.groundTiles(home)).map(_.tile.groundTiles(home).toDouble).getOrElse(Double.PositiveInfinity)
-    val advantaged = CannonDiscipline.advantaged(ArmyStrength.score(
-      With.battles.globalAttack.us.skimStrengthUnits,
-      With.battles.globalAttack.enemy.skimStrengthUnits))
+    // Local +50% (owner order): the cannon bar reads the wall fight,
+    // not the map - globally weak lines grind it only with a crushing
+    // +100% local edge.
+    val localScore = ArmyStrength.score(wallUs, wallFoe)
+    val advantaged = Tactic.ForceGlobalAttack.staticAdvantaged(
+      Tactic.ForceGlobalAttack.globallyWeak(ArmyStrength.score(
+        With.battles.globalAttack.us.skimStrengthUnits,
+        With.battles.globalAttack.enemy.skimStrengthUnits)),
+      CannonDiscipline.advantaged(localScore),
+      localScore)
     val chewable = pieces.view.filter(p =>
       unit.inRangeToAttack(p) &&
       p.tile.groundTiles(home) < cannonGround &&
