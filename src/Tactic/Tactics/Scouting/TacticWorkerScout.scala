@@ -2,6 +2,7 @@ package Tactic.Tactics.Scouting
 
 import Tactic.Tactics.Tactic
 
+import Debugging.Probe
 import Information.Geography.Types.Base
 import Lifecycle.With
 import Mathematics.Maff
@@ -64,14 +65,21 @@ class TacticWorkerScout extends Tactic {
       scoutingAbandoned ||= With.units.enemy.exists(e => e.complete && e.isAny(Protoss.PhotonCannon, Zerg.SunkenColony) && scouts.forall(_.proximity > e.proximity))
     }
 
-    if (scoutingAbandoned) {
+    // One scout always walks (owner order): losing the only eyes means
+    // the third-base minute check never fires, so an abandoned plan
+    // still fields a single probe while workers allow it - never an
+    // army of them, just the one the check needs to stay alive.
+    val forcedScout = basesToScout.nonEmpty && With.units.countOurs(IsWorker) > 4
+    if (scoutingAbandoned && ! forcedScout) {
       return
     }
 
-    val scoutCount = Maff.vmin(
-      With.blackboard.maximumScouts(),
-      With.units.countOurs(IsWorker) - 3,
-      basesToScout.map(_.metro).distinct.size)
+    val scoutCount =
+      if (forcedScout && scoutingAbandoned) 1
+      else Maff.vmin(
+        With.blackboard.maximumScouts(),
+        With.units.countOurs(IsWorker) - 3,
+        basesToScout.map(_.metro).distinct.size)
     if (lock.units.size > scoutCount) { lock.release() }
 
     scouts = lock
@@ -104,13 +112,13 @@ class TacticWorkerScout extends Tactic {
       }
       val scout = orderedScouts(i)
       forcedThird.get(scout) match {
-        case Some(third) => sendScoutTo(scout, third, basesToScoutQueue, enemyHasCombatUnits)
+        case Some(third) => sendScoutTo(scout, third, basesToScoutQueue, enemyHasCombatUnits, isThird = true)
         case None =>
           val ovieBase  = With.tactics.scoutWithOverlord.vicinity.base.filter(b => With.tactics.scoutWithOverlord.units.nonEmpty)
           val base      = Maff
             .orElse(basesToScoutQueue.filter(_.isCross || i > 0 || ! With.blackboard.crossScout()), basesToScoutQueue)
             .minBy(b => scout.pixelDistanceTravelling(b.townHallTile) + 32 * 64 * Maff.fromBoolean(ovieBase.contains(b)))
-          sendScoutTo(scout, base, basesToScoutQueue, enemyHasCombatUnits)
+          sendScoutTo(scout, base, basesToScoutQueue, enemyHasCombatUnits, isThird = false)
       }
     })
   }
@@ -119,10 +127,18 @@ class TacticWorkerScout extends Tactic {
     scout               : FriendlyUnitInfo,
     base                : Base,
     basesToScoutQueue   : UnorderedBuffer[Base],
-    enemyHasCombatUnits : Boolean): Unit = {
+    enemyHasCombatUnits : Boolean,
+    isThird             : Boolean = false): Unit = {
     val bases     = Seq(base) ++ base.natural.filter(natural => ! enemyHasCombatUnits && ! base.tiles.exists(t => t.buildable && ! t.explored))
     val explored  = base.townHallArea.tiles.exists(_.explored)
     bases.foreach(basesToScoutQueue.remove)
+    // Logged steps (owner order): a scout that walks must say where -
+    // the minute third-check, the natural opener and the queue each name
+    // themselves so the log reads as an itinerary, not silence.
+    val isNatural = With.scouting.enemyNatural.contains(base)
+    val leg = if (isThird) "ScoutThird" else if (isNatural) "ScoutNatural" else "ScoutBase"
+    scout.agent.act(leg)
+    Debugging.Probe.note("Scout", scout.id, s"$leg at=${base.townHallArea.center.x},${base.townHallArea.center.y}")
     scout.squadIntend(this)
       .setTerminus(base.townHallArea.cornerPixels.minBy(scout.pixelDistanceTravelling))
       .setScout(
