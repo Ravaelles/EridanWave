@@ -30,7 +30,7 @@ FLIGHT = {
     "Dodge", "AirFlee", "ObserverFlee", "StaticRepel",
 }
 HOLD = {
-    "Waiting for pack", "Marching to formation slot",
+    "Waiting for pack", "Holding for duel", "Marching to formation slot",
     "Rallying to pack centroid", "Hold", "Move", "Slide", "Dress",
     "LoneMarch", "MainMarch", "PairRide", "StaticPush", "PackRegroup",
     "StrongMarch", "NoTankMarch", "ToothlessMarch", "MarchDress",

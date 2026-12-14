@@ -177,6 +177,7 @@ object AttackModeVote {
     umsHunt: => Boolean,
     defendHome: Boolean,
     defendMain: Boolean,
+    weakHold: Boolean,
     holdMid: Boolean,
     killPotential: Boolean,
     safePushing: Boolean,
@@ -185,12 +186,14 @@ object AttackModeVote {
     faster: Boolean,
     umsVisibleChase: Boolean,
     allEnemiesVisible: Boolean): Call =
-    // Never abandon contain: while the definition holds the cluster
-    // keeps the contain spot and roster.
-    if (containNow) Contain
+    // Never abandon contain... unless weak (owner order, Crona flap):
+    // a weak army that holds the middle does not contain a stronger
+    // Zerg or punish its expos - it sits the line instead of feeding
+    // the grind. All-ins, razes and base defense keep their say above.
+    if (containNow && ! weakHold) Contain
     // Zerg expo punish: a discovered expansion dies to the main force
     // once the mobile score says so.
-    else if (punishExpo) PunishExpo
+    else if (punishExpo && ! weakHold) PunishExpo
     else if (yolo) Yolo
     else if (basesOccupied) RazeBase
     else if (proxiesFound) RazeProxy

@@ -230,6 +230,7 @@ class SquadAttack extends Squad {
       With.umsMode && huntDestination.isDefined,
       defendBase.isDefined || recallBase.isDefined,
       defendMain,
+      weakZergHold,
       (wouldStage && defendBase.isEmpty) || weakZergHold,
       MacroFacts.killPotential,
       MacroFacts.safePushing,

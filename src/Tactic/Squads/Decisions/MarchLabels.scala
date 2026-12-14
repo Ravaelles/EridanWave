@@ -43,6 +43,22 @@ object MarchLabel {
 
   case object WaitingForPack extends MarchLabel("Waiting for pack")
 
+  /**
+   * Holding for the duel (owner order, BetaStar f18729): a hull whose
+   * victim is hittable or whose shooter is already answered holds its
+   * pixel INSTEAD of walking a slot or the squad goal through contact.
+   * This is not a pose and never vetoes an attack: the duel shoots
+   * through its own orders on the same frames (Volley/Close stages own
+   * the gun, the march only owns the feet). If the gun stays silent
+   * under this label, the reason lives in the duel - no designated
+   * victim in range, cooling down, or a vetoed volley (margin/crowd/
+   * one-touch) - never in the hold itself. Removing it would march
+   * hulls across live contact whenever no other leg claims the frame
+   * (see the Steamhammer grind the contact hold was built for), so it
+   * stays; only the misleading Waiting for pack name goes.
+   */
+  case object HoldingForDuel extends MarchLabel("Holding for duel")
+
   case object RallyingToPack extends MarchLabel("Rallying to pack centroid")
 
   case object TemplarEscort extends MarchLabel("Templar escort")

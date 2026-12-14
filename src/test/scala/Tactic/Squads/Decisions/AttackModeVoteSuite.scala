@@ -13,6 +13,7 @@ class AttackModeVoteSuite extends AnyFunSuite {
     var umsHunt = false
     var defendHome = false
     var defendMain = false
+    var weakHold = false
     var killPotential = false
     var holdMid = false
     var safePushing = false
@@ -23,7 +24,7 @@ class AttackModeVoteSuite extends AnyFunSuite {
     var allEnemiesVisible = false
     def decide: AttackModeVote.Call = AttackModeVote.decide(
       containNow, punishExpo, yolo, basesOccupied, proxiesFound, umsHunt,
-      defendHome, defendMain, holdMid, killPotential, safePushing, enemyProximityHigh,
+      defendHome, defendMain, weakHold, holdMid, killPotential, safePushing, enemyProximityHigh,
       unguardedExpos, faster, umsVisibleChase, allEnemiesVisible)
   }
 
@@ -155,6 +156,18 @@ class AttackModeVoteSuite extends AnyFunSuite {
     assert(contain.decide == AttackModeVote.Contain)
   }
 
+  test("a weak hold outranks contain and expo punish, never answers and all-ins") {
+    // Owner order (Crona flap): a weak army that holds the middle does
+    // not contain a stronger Zerg or punish its expos - Yolo, razes and
+    // base defense keep their say; everything else waits behind the line.
+    val weak = base; weak.weakHold = true; weak.holdMid = true; weak.containNow = true; weak.punishExpo = true
+    assert(weak.decide == AttackModeVote.HoldMid)
+    val yolo = base; yolo.weakHold = true; yolo.holdMid = true; yolo.yolo = true
+    assert(yolo.decide == AttackModeVote.Yolo)
+    val defend = base; defend.weakHold = true; defend.holdMid = true; defend.defendHome = true
+    assert(defend.decide == AttackModeVote.DefendHome)
+  }
+
   test("visible chase and clear map close the ladder") {
     val chase = base; chase.umsVisibleChase = true
     assert(chase.decide == AttackModeVote.ChaseVisible)
@@ -189,7 +202,7 @@ class AttackModeVoteSuite extends AnyFunSuite {
     var reads = 0
     def hunt(): Boolean = { reads += 1; true }
     val f = base; f.yolo = true
-    assert(AttackModeVote.decide(false, false, true, false, false, hunt, false, false, false, false, false, false, false, false, false, false) == AttackModeVote.Yolo)
+    assert(AttackModeVote.decide(false, false, true, false, false, hunt, false, false, false, false, false, false, false, false, false, false, false) == AttackModeVote.Yolo)
     assert(reads == 0)
   }
 
