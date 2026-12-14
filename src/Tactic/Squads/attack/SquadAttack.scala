@@ -36,6 +36,7 @@ import Tactic.Squads.Decisions.ToothlessMarch
 import Tactic.Squads.Decisions.RetreatExtraPenalties
 import Tactic.Squads.Decisions.RetreatAllowed
 import Tactic.Squads.ContainStatus
+import Utilities.?
 import Tactic.Squads.Decisions.VoteConfirmation
 import Tactic.Squads.Decisions.SuicideMission
 import Tactic.Squads.MarchOrders
@@ -268,9 +269,22 @@ class SquadAttack extends Squad {
           SquadTargeting.rankForArmy(this, legalTargets.filter(e => IsBuilding(e) || e.matchups.pixelsToThreatRange.exists(_ <= 0)).toVector))
 
       case AttackModeVote.RazeBase =>
+        // Third-first raze (owner order, PvZ): the line chews the third
+        // and the expansions, never the fortified natural - nearest
+        // occupied grinds into Sunkens at the choke. Falls back to
+        // nearest occupied when no third stands (endgames, UMS).
+        val razePool = ?(
+          With.enemies.exists(_.isZerg) &&
+            enemyBasesOccupied.exists(b =>
+              With.scouting.enemyMain.forall(_ != b) &&
+                With.scouting.enemyNatural.forall(_ != b)),
+          enemyBasesOccupied.filter(b =>
+            With.scouting.enemyMain.forall(_ != b) &&
+              With.scouting.enemyNatural.forall(_ != b)),
+          enemyBasesOccupied)
         setMode(
           RazeBase,
-          enemyBasesOccupied.map(_.heart.center).minBy(attackKeyDistanceTo),
+          razePool.map(_.heart.center).minBy(attackKeyDistanceTo),
           SquadTargeting.rankedAround(this))
 
       case AttackModeVote.RazeProxy =>
