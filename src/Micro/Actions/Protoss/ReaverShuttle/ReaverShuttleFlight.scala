@@ -18,6 +18,14 @@ object ReaverShuttleFlight {
   /** Scourge this close, in tiles, send a loaded Shuttle running. */
   val scourgeDistTiles: Double = 12.0
 
+  /**
+   * Air trigger floor, in tiles (owner order): the ferry flees air
+   * attackers from at least fifteen tiles out - a Shuttle sitting
+   * inside Mutalisk reach while the band prices a ground threat
+   * donates the hull. Ground triggers keep today's reach-plus-band.
+   */
+  val airTriggerTiles: Double = 15.0
+
   /** Preemptive band beyond a ranged threat's own reach, in tiles. */
   val baseFleeMarginTiles: Double = 4.0
 

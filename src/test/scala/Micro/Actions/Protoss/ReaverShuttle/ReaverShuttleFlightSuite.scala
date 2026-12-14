@@ -21,6 +21,12 @@ class ReaverShuttleFlightSuite extends AnyFunSuite {
     assert(ReaverShuttleFlight.penetrationPixels(distPixels = 500.0, triggerPixels = 480.0) == -20.0)
   }
 
+  test("air attackers trigger the flee from at least fifteen tiles") {
+    assert(ReaverShuttleFlight.airTriggerTiles == 15.0)
+    assert(ReaverShuttleFlight.penetrationPixels(distPixels = 15.0 * 32.0, triggerPixels = 15.0 * 32.0) == 0.0)
+    assert(ReaverShuttleFlight.penetrationPixels(distPixels = 15.0 * 32.0 - 1.0, triggerPixels = 15.0 * 32.0) == 1.0)
+  }
+
   test("the rear is the third of the cluster nearest our base") {
     val members = Seq(Pixel(320, 0), Pixel(640, 0), Pixel(960, 0), Pixel(9600, 0))
     val rear = ReaverShuttleFlight.rearOfCluster(members, Pixel(0, 0))

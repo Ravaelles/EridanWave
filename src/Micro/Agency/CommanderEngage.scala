@@ -38,6 +38,12 @@ object CommanderEngage extends BehaviorContract {
    * move, and the engine would chase without our pathing.
    */
   private[Micro] def attack(unit: FriendlyUnitInfo, target: UnitInfo, skipCloseIn: Boolean = false): Unit = {
+    // Weaponless hulls never attack (owner order, Shuttle grind): a
+    // Shuttle, Observer or Templar issued an attack order chases instead
+    // of fleeing or holding - the order also overwrites the flee that
+    // owns the frame. Carriers keep their interceptor launch through
+    // the same door.
+    if ( ! unit.canAttack && ! Protoss.Carrier(unit)) return
     // Vanguard leash (owner order): a drill-bound hull ahead of its pack
     // never walks a duel out - neither by attack nor by the arrival move
     // behind it. The drill owns the frame: hold the line while the pack

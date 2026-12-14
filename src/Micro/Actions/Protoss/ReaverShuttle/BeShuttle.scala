@@ -277,11 +277,22 @@ object BeShuttle extends Action {
     val attackers = shuttle.matchups.threats.view.filter(t => t.canAttack(shuttle) && t.likelyStillThere).toVector
     val scored = attackers.view.flatMap(t =>
       if (Zerg.Scourge(t))
-        Some((t.pixel, ReaverShuttleFlight.penetrationPixels(t.pixelDistanceEdge(shuttle), ReaverShuttleFlight.scourgeDistTiles * 32.0)))
+        Some((t.pixel, ReaverShuttleFlight.penetrationPixels(t.pixelDistanceEdge(shuttle), math.max(
+          ReaverShuttleFlight.scourgeDistTiles * 32.0,
+          ReaverShuttleFlight.airTriggerTiles * 32.0))))
       else {
         val reach = t.pixelRangeAgainst(shuttle)
-        if (Micro.Actions.Combat.Maneuvering.RangedReach.isRanged(reach))
-          Some((t.pixel, ReaverShuttleFlight.penetrationPixels(t.pixelDistanceEdge(shuttle), reach + preemptPixels)))
+        if (Micro.Actions.Combat.Maneuvering.RangedReach.isRanged(reach)) {
+          // Air floor (owner order): the ferry flees air attackers from
+          // at least fifteen tiles out - a ground-priced band parks the
+          // hull inside Mutalisk reach. Ground threats keep today's
+          // reach-plus-band.
+          val triggerPixels = if (t.flying) math.max(
+            reach + preemptPixels,
+            ReaverShuttleFlight.airTriggerTiles * 32.0)
+          else reach + preemptPixels
+          Some((t.pixel, ReaverShuttleFlight.penetrationPixels(t.pixelDistanceEdge(shuttle), triggerPixels)))
+        }
         else None
       }).toVector
     // Corner-guarded on the Shuttle width: a 4->13-tile flee leg ending
