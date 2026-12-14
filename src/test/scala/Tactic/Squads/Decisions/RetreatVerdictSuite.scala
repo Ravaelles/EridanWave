@@ -161,6 +161,20 @@ class RetreatVerdictSuite extends AnyFunSuite {
     assert( ! RetreatVerdict.heldArmy(frame = 127))
   }
 
+  test("parity never releases a held retreat, fifteen percent does") {
+    // Owner order (BetaStar f18729): the sim flips Yes/No on noise at
+    // parity, and every flip must not re-arm the whole army - hold
+    // through 1.0, let go at 1.15 like the release kernel demands.
+    RetreatVerdict.reset()
+    RetreatVerdict.update(id = 7, rawHold = true, frame = 100, advantageRatio = 1.0)
+    for (f <- 101 to 200) RetreatVerdict.update(id = 7, rawHold = false, frame = f, advantageRatio = 1.0)
+    assert(RetreatVerdict.heldArmy(frame = 200))
+    RetreatVerdict.reset()
+    RetreatVerdict.update(id = 7, rawHold = true, frame = 100, advantageRatio = 1.0)
+    for (f <- 101 to 150) RetreatVerdict.update(id = 7, rawHold = false, frame = f, advantageRatio = 1.15)
+    assert( ! RetreatVerdict.held(id = 7, frame = 151))
+  }
+
   test("the retreat token exists exactly while the army holds the retreat") {
     RetreatVerdict.reset()
     assert(RetreatVerdict.token(frame = 100).isEmpty)

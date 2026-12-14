@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Combat.Technique
 
 import Lifecycle.With
+import Information.Battles.ArmyStrength
 import Macro.Facts.MacroFacts
 import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat
@@ -133,6 +134,12 @@ object RetreatVote {
           ! NoRetreat.retreatForbidden(unit) &&
           ! RetreatVerdict.suppressUmsOpening(With.umsMode, With.frame),
         With.frame,
-        toArmy = ! duelFallbackSolo)
+        toArmy = ! duelFallbackSolo,
+        // Release hysteresis (owner order, BetaStar f18729): same global
+        // skim ratio both arms read for the overrule below (units, ~100
+        // at parity), so a held retreat lets go only into +15%.
+        advantageRatio = ArmyStrength.score(
+          With.battles.globalAttack.us.skimStrengthUnits,
+          With.battles.globalAttack.enemy.skimStrengthUnits) / 100.0)
   }
 }
