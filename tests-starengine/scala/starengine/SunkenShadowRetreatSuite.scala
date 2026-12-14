@@ -1,6 +1,7 @@
 package starengine
 
 import ProxyBwapi.Races.{Protoss, Zerg}
+import ProxyBwapi.UnitClasses.UnitClass
 import Tactic.Squads.Decisions.{NaturalChokeRetreat, PvZWeakRetreat, RetreatVerdict}
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -35,28 +36,31 @@ class SunkenShadowRetreatSuite extends AnyFunSuite with StarEngineSuite {
       val homeTiles = Math.hypot(me.x - home._1, me.y - home._2) / 32.0
       val sunkenTiles = sunkens.view.filter(_.alive).map(me.dist(_) / 32.0).reduceOption(_ min _)
         .getOrElse(Double.PositiveInfinity)
-      val raw =
-        NaturalChokeRetreat.shouldHoldHome(
-          enemyIsZerg = true, ourWarriors = warriors, armyUnitsScore = weakSkim, nearestSunkenTiles = sunkenTiles) ||
+      // Quiet front (owner order): nothing armed near means no vote -
+      // warriors and armed statics count, unpowered masonry never does.
+      // Same ban the production bus reads, same fifteen tiles.
+      val noArmedFoeNear = ! world.foes.exists(f =>
+        f.alive && (f.kind.isWarrior || (f.kind.isStaticDefense && f.kind.canAttack)) &&
+          me.dist(f) <= RetreatVerdict.evalClearTiles * 32.0)
+      val quiet = RetreatVerdict.quietFront(vsZerg = true, noArmedFoeNear)
+      val raw = ! quiet && (NaturalChokeRetreat.shouldHoldHome(
+        enemyIsZerg = true, ourWarriors = warriors, armyUnitsScore = weakSkim, nearestSunkenTiles = sunkenTiles) ||
         PvZWeakRetreat.shouldRetreat(
           enemyIsZerg = true, dragoons = dragoons, armyUnits = weakSkim, warriors = warriors,
-          nearestHomeTiles = homeTiles, nearestSunkenTiles = sunkenTiles)
-      // Clear skies read max (shipped wiring): no live mobile foe near
-      // at all means nothing to run from - statics keep their own game
-      // through the shadow above. A raw global skim would hold the bus
-      // forever at parity instead.
-      val noArmedFoeNear = ! world.foes.exists(f =>
-        f.alive && ! f.kind.isBuilding && me.dist(f) <= RetreatVerdict.evalClearTiles * 32.0)
+          nearestHomeTiles = homeTiles, nearestSunkenTiles = sunkenTiles))
+      // Clear-skies eval (shipped wiring): quiet reads max, contact the
+      // raw skim - a raw global skim would hold the bus forever at
+      // parity instead.
       val ratio = RetreatVerdict.advantageOrMax(0.8, noArmedFoeNear)
       RetreatVerdict.update(key, raw, world.frame, toArmy = true, advantageRatio = ratio)
       if (RetreatVerdict.heldArmy(world.frame)) MoveTo(home._1, home._2) else Hold
     }
   }
 
-  private def run(sunkenXY: Seq[(Double, Double)], killFrame: Int, frames: Int, watch: Set[Int]): (Seq[Body], Seq[Body], Map[Int, Boolean]) = {
+  private def run(sunkenXY: Seq[(Double, Double)], killFrame: Int, frames: Int, watch: Set[Int], foeKind: UnitClass = Zerg.SunkenColony): (Seq[Body], Seq[Body], Map[Int, Boolean]) = {
     RetreatVerdict.reset()
     val ours = starts.zip(kinds).map { case ((x, y), k) => new Body(k, x, y, k.maxTotalHealth) }
-    val sunkens = sunkenXY.map { case (x, y) => new Body(Zerg.SunkenColony, x, y, Zerg.SunkenColony.maxTotalHealth) }
+    val sunkens = sunkenXY.map { case (x, y) => new Body(foeKind, x, y, foeKind.maxTotalHealth) }
     val pilots: Map[Body, Pilot] = ours.zipWithIndex.map { case (b, i) => b -> new ShadowPilot(i, sunkens) }.toMap
     val world = new World(ours, sunkens,
       pilots ++ sunkens.map(_ -> new Pilots.Hold).toMap, Seq.empty)
@@ -113,5 +117,19 @@ class SunkenShadowRetreatSuite extends AnyFunSuite with StarEngineSuite {
     assert(early.forall(! _), "bus held with no shadow in sight")
     assert(ours.zipWithIndex.forall { case (o, i) => distStart(o, i) <= 1.0 },
       "line moved with no vote behind it")
+  }
+
+  test("unarmed masonry never owns the retreat") {
+    // Pylons at ten tiles are masonry, not guns: the weak gates would
+    // fire on count alone, but the quiet front bans the vote - the
+    // line stands instead of sitting home blind. Fails on the
+    // pre-ban wiring, which routed quiet hulls through the army bus.
+    val watch = (25 until 400 by 25).toSet
+    val (ours, _, heldAt) = run(Seq((-150.0, 180.0), (150.0, 180.0)), killFrame = -1, frames = 400, watch = watch, foeKind = Protoss.Pylon)
+    val early = watch.toSeq.sorted.map(heldAt(_))
+    println(s"DIAG masonry held=${early.mkString(",")} drift=${ours.zipWithIndex.map { case (o, i) => distStart(o, i).toInt }.mkString(",")}")
+    assert(early.forall(! _), "bus held for unarmed masonry")
+    assert(ours.zipWithIndex.forall { case (o, i) => distStart(o, i) <= 1.0 },
+      "line walked home from unarmed masonry")
   }
 }

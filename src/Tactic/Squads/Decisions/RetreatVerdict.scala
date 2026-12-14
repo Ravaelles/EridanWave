@@ -88,9 +88,19 @@ object RetreatVerdict extends PerGame with BehaviorContract {
   /** Max advantage, in ratio: clear skies mean nothing to run from. */
   val maxAdvantageRatio: Double = 9.99
 
-  /** Clear skies read max, otherwise the global skim ratio stands. */
+  /** Clear-skies eval, in ratio: quiet means max, contact reads the skim. */
   def advantageOrMax(advantageRatio: Double, noArmedFoeNear: Boolean): Double =
     ?(noArmedFoeNear, maxAdvantageRatio, advantageRatio)
+
+  /**
+   * Quiet front (owner order, Crona scatter): against Zerg, a hull with
+   * no live armed enemy inside fifteen tiles never retreats - neither
+   * votes nor obeys one. Stragglers far from the grind used to ride the
+   * army bus home while the pack fought on, scattering the line across
+   * dozens of tiles with every hull owning a different frame.
+   */
+  def quietFront(vsZerg: Boolean, noArmedFoeNear: Boolean): Boolean =
+    vsZerg && noArmedFoeNear
 
   /**
    * Early-cannon hold, in frames (owner order, PvP): before nine minutes,

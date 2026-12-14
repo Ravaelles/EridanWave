@@ -90,6 +90,15 @@ class RetreatVerdictSuite extends AnyFunSuite {
     assert(RetreatVerdict.advantageOrMax(0.5, noArmedFoeNear = true) == 9.99)
   }
 
+  test("a quiet front never retreats, neither voting nor obeying") {
+    // Owner order, Crona scatter: against Zerg a hull with nothing
+    // armed inside fifteen tiles stays out of the retreat entirely -
+    // stragglers stop riding the army bus home while the pack fights.
+    assert(RetreatVerdict.quietFront(vsZerg = true, noArmedFoeNear = true))
+    assert( ! RetreatVerdict.quietFront(vsZerg = true, noArmedFoeNear = false))
+    assert( ! RetreatVerdict.quietFront(vsZerg = false, noArmedFoeNear = true))
+  }
+
   test("non-warriors never hold a warrior retreat") {
     assert( ! hold(isWarrior = false))
   }

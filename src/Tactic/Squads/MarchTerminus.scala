@@ -66,14 +66,19 @@ object MarchTerminus {
     // Clear-skies eval (owner order): no live armed enemy inside fifteen
     // tiles of the hull means nothing to run from - the eval reads max
     // so the release lets go the same frame instead of holding the
-    // retreat into a death spiral at parity. Air and ground warriors
-    // count; statics keep their own game (the shadow above votes them).
+    // retreat into a death spiral at parity. Warriors and armed statics
+    // count (a Sunken is armed); unpowered masonry never counts.
     val noArmedFoeNear = ! With.units.enemy.exists(e =>
-      e.alive && e.likelyStillThere && e.unitClass.isWarrior &&
+      e.alive && e.likelyStillThere &&
+        (e.unitClass.isWarrior || (e.unitClass.isStaticDefense && e.unitClass.canAttack)) &&
         unit.pixelDistanceEdge(e) * Maff.inv32 <= RetreatVerdict.evalClearTiles)
+    // Quiet front (owner order, Crona scatter): against Zerg a hull with
+    // nothing armed near neither votes nor obeys a retreat - computed
+    // once here so the vote and the verdict below read the same ban.
+    val quietFront = RetreatVerdict.quietFront(With.enemies.exists(_.isZerg), noArmedFoeNear)
     RetreatVerdict.update(
       unit.id,
-      (RetreatVerdict.shouldHold(
+      ! quietFront && (RetreatVerdict.shouldHold(
         unit.unitClass.isWarrior,
         Protoss.Reaver(unit),
         Protoss.Corsair(unit),
@@ -191,6 +196,10 @@ object MarchTerminus {
     val verdictRetreat = RetreatVerdict.heldArmy(With.frame) &&
       ! Protoss.Corsair(unit) &&
       ! ClusterPosture.overrulesRetreat(squad.battlePosture, facts.armyUnitsScore) &&
+      // Quiet front obeys nothing (owner order, Crona scatter): a hull
+      // with nothing armed near owns its feet - the army bus may route
+      // the hulls in contact, never the stragglers far from the grind.
+      ! quietFront &&
       // Slowlot press (owner order, DragZeal): a pressing dragoon never
       // sees the army retreat - the squad may walk home without it.
       ! pressSlowlot

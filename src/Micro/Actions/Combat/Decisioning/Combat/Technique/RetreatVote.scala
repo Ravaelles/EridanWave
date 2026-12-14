@@ -55,12 +55,17 @@ object RetreatVote {
       // Clear-skies eval (owner order): no live armed enemy inside fifteen
       // tiles of the hull means nothing to run from - same read as the
       // march arm, or the release itself flaps between the phases.
+      // Warriors and armed statics count; unpowered masonry never does.
       val noArmedFoeNear = ! With.units.enemy.exists(e =>
-        e.alive && e.likelyStillThere && e.unitClass.isWarrior &&
+        e.alive && e.likelyStillThere &&
+          (e.unitClass.isWarrior || (e.unitClass.isStaticDefense && e.unitClass.canAttack)) &&
           unit.pixelDistanceEdge(e) * Maff.inv32 <= RetreatVerdict.evalClearTiles)
+      // Quiet front (owner order, Crona scatter): same ban as the march
+      // arm - a hull with nothing armed near neither votes nor obeys.
+      val quietFront = RetreatVerdict.quietFront(With.enemies.exists(_.isZerg), noArmedFoeNear)
       RetreatVerdict.update(
         unit.id,
-        (RetreatVerdict.shouldHold(
+        ! quietFront && (RetreatVerdict.shouldHold(
           unit.unitClass.isWarrior,
           Protoss.Reaver(unit),
           Protoss.Corsair(unit),
