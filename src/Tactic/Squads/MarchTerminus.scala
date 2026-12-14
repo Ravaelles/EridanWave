@@ -63,6 +63,14 @@ object MarchTerminus {
       e.alive && e.likelyStillThere && Zerg.SunkenColony(e)))(
       unit.pixelDistanceEdge(_))
       .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    // Clear-skies eval (owner order): no live armed enemy inside fifteen
+    // tiles of the hull means nothing to run from - the eval reads max
+    // so the release lets go the same frame instead of holding the
+    // retreat into a death spiral at parity. Air and ground warriors
+    // count; statics keep their own game (the shadow above votes them).
+    val noArmedFoeNear = ! With.units.enemy.exists(e =>
+      e.alive && e.likelyStillThere && e.unitClass.isWarrior &&
+        unit.pixelDistanceEdge(e) * Maff.inv32 <= RetreatVerdict.evalClearTiles)
     RetreatVerdict.update(
       unit.id,
       (RetreatVerdict.shouldHold(
@@ -165,10 +173,16 @@ object MarchTerminus {
       With.frame,
       toArmy = ! duelFallbackSolo,
       // Same release read as the technique arm above: one advantage
-      // number for both voters, or the hysteresis itself flaps.
-      advantageRatio = ArmyStrength.score(
-        With.battles.globalAttack.us.skimStrengthUnits,
-        With.battles.globalAttack.enemy.skimStrengthUnits) / 100.0)
+      // number for both voters, or the hysteresis itself flaps. Clear
+      // skies read max (owner order): no live armed enemy inside
+      // fifteen tiles of the hull means nothing to run from, so the
+      // release lets go the same frame instead of holding the retreat
+      // into a death spiral at parity.
+      advantageRatio = RetreatVerdict.advantageOrMax(
+        ArmyStrength.score(
+          With.battles.globalAttack.us.skimStrengthUnits,
+          With.battles.globalAttack.enemy.skimStrengthUnits) / 100.0,
+        noArmedFoeNear))
     // An overwhelming line marches instead of going home: the same
     // release that frees the technique owns the march, or the two
     // phases split the frame between home and the duel. Corsairs never

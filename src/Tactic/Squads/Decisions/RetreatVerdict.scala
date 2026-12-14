@@ -5,6 +5,7 @@ import Lifecycle.PerGame
 import scala.collection.mutable
 import Micro.Actions.BehaviorContract
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Utilities.?
 import Utilities.Time.Minutes
 
 /**
@@ -72,6 +73,24 @@ object RetreatVerdict extends PerGame with BehaviorContract {
 
   def noContact(nearestEnemyGroundTiles: Double): Boolean =
     nearestEnemyGroundTiles > noContactTiles
+
+  /**
+   * Clear-skies eval (owner order): with no live armed enemy inside
+   * fifteen tiles of the hull there is nothing to run from - the eval
+   * reads max instead of the global skim, so the release lets go the
+   * same frame instead of holding the retreat into a death spiral at
+   * parity. Same fifteen as every other far-from-contact read. Air and
+   * ground warriors count (a Muta overhead is armed); static defense
+   * keeps its own game (the Sunken shadow votes separately).
+   */
+  val evalClearTiles: Double = 15.0
+
+  /** Max advantage, in ratio: clear skies mean nothing to run from. */
+  val maxAdvantageRatio: Double = 9.99
+
+  /** Clear skies read max, otherwise the global skim ratio stands. */
+  def advantageOrMax(advantageRatio: Double, noArmedFoeNear: Boolean): Double =
+    ?(noArmedFoeNear, maxAdvantageRatio, advantageRatio)
 
   /**
    * Early-cannon hold, in frames (owner order, PvP): before nine minutes,

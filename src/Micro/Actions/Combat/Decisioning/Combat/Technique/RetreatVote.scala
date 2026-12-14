@@ -52,6 +52,12 @@ object RetreatVote {
         e.alive && e.likelyStillThere && Zerg.SunkenColony(e)))(
         unit.pixelDistanceEdge(_))
         .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+      // Clear-skies eval (owner order): no live armed enemy inside fifteen
+      // tiles of the hull means nothing to run from - same read as the
+      // march arm, or the release itself flaps between the phases.
+      val noArmedFoeNear = ! With.units.enemy.exists(e =>
+        e.alive && e.likelyStillThere && e.unitClass.isWarrior &&
+          unit.pixelDistanceEdge(e) * Maff.inv32 <= RetreatVerdict.evalClearTiles)
       RetreatVerdict.update(
         unit.id,
         (RetreatVerdict.shouldHold(
@@ -146,9 +152,12 @@ object RetreatVote {
         toArmy = ! duelFallbackSolo,
         // Release hysteresis (owner order, BetaStar f18729): same global
         // skim ratio both arms read for the overrule below (units, ~100
-        // at parity), so a held retreat lets go only into +15%.
-        advantageRatio = ArmyStrength.score(
-          With.battles.globalAttack.us.skimStrengthUnits,
-          With.battles.globalAttack.enemy.skimStrengthUnits) / 100.0)
+        // at parity), so a held retreat lets go only into +15%. Clear
+        // skies read max instead: nothing to run from, nothing to hold.
+        advantageRatio = RetreatVerdict.advantageOrMax(
+          ArmyStrength.score(
+            With.battles.globalAttack.us.skimStrengthUnits,
+            With.battles.globalAttack.enemy.skimStrengthUnits) / 100.0,
+          noArmedFoeNear))
   }
 }

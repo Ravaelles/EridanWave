@@ -78,6 +78,18 @@ class RetreatVerdictSuite extends AnyFunSuite {
     assert( ! hold(shouldFight = true))
   }
 
+  test("clear skies read max eval so the release lets go at once") {
+    // Owner order: with no live armed enemy inside fifteen tiles there
+    // is nothing to run from - the eval reads +999% instead of the
+    // global skim, so a held retreat drops the same frame instead of
+    // locking into a death spiral at parity.
+    assert(RetreatVerdict.evalClearTiles == 15.0)
+    assert(RetreatVerdict.maxAdvantageRatio == 9.99)
+    assert(RetreatVerdict.advantageOrMax(1.0, noArmedFoeNear = true) == 9.99)
+    assert(RetreatVerdict.advantageOrMax(1.0, noArmedFoeNear = false) == 1.0)
+    assert(RetreatVerdict.advantageOrMax(0.5, noArmedFoeNear = true) == 9.99)
+  }
+
   test("non-warriors never hold a warrior retreat") {
     assert( ! hold(isWarrior = false))
   }
