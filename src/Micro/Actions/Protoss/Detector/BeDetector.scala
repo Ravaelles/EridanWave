@@ -236,7 +236,7 @@ object BeDetector extends Action with PerGame {
   val hunterFleeDetectorTiles: Double = 11.0
   val hunterFleeThreatTiles: Double = 20.0
 
-  def shouldFleeHunters(detectorTiles: Double, hunterTiles: Double, detectorVisible: Boolean): Boolean =
+  def shouldFleeHunters(detectorTiles: Double, hunterTiles: Double, detectorVisible: Boolean = true): Boolean =
     detectorVisible && detectorTiles <= hunterFleeDetectorTiles && hunterTiles <= hunterFleeThreatTiles
 
   /** Flee fast hunters on early warning: detector inside eleven tiles means seen. */

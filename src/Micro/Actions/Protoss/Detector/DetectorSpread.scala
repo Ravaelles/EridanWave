@@ -55,7 +55,7 @@ object DetectorSpread {
 
   def reset(): Unit = { yielding.reset(); yieldingVessel.reset() }
 
-  def standOffLatched(eyeId: Int, distTiles: Double, detectorSightTiles: Double, detectorVisible: Boolean): Boolean =
+  def standOffLatched(eyeId: Int, distTiles: Double, detectorSightTiles: Double, detectorVisible: Boolean = true): Boolean =
     yielding(
       eyeId,
       fires    = detectorVisible && shouldYieldToDetector(distTiles, detectorSightTiles),
@@ -77,7 +77,7 @@ object DetectorSpread {
 
   private val yieldingVessel = new Latch
 
-  def standOffVesselLatched(eyeId: Int, distTiles: Double, detectorVisible: Boolean): Boolean =
+  def standOffVesselLatched(eyeId: Int, distTiles: Double, detectorVisible: Boolean = true): Boolean =
     yieldingVessel(
       eyeId,
       fires    = detectorVisible && shouldYieldToVessel(distTiles),
