@@ -135,7 +135,16 @@ whole - these are pinned here instead)
 - Point-blank force (dormant, lost mirror A/B 2026-12-13): kernel pinned, dispatches nothing; returns only on a fresh A/B.
 - Drill-freeze rejoin (re-wired on ladder proof): I7 rejoin owns the feet home, outward freeze stays vetoed.
 - Reaver pair (ReaverVolley.mustShoot first + threatened-shuttle-flees): I3 the ready shot owns the frame, no walk outranks a volley; I1 a threatened hull flies before it ferries; I9 pure kernel.
-- Emergency eyes stay (emergencyCancelSet funds Forge + first cannon without Observatory/Observers): I2 the eyes own fallback detection frames when the cannon never breaks ground; I6 single scheduler, only the cancel set narrowed.
+- Emergency eyes stay (emergencyCancelSet funds Forge + first cannon without Observatory/Observers; DT line demoted, not cancelled): I2 the eyes own fallback detection frames when the cannon never breaks ground; I6 single scheduler, only the cancel set narrowed.
+- Retreat hysteresis (+15% release) + pressSlowlot unification (unit follows march): I2/I8 debounced bus; ADDED WITHOUT A/B PER OWNER ORDER (void A/Bs on sick box, UMS cannot judge it) - ladder validates or it gets reverted.
+- Observer escort glues to centroid (monitor's pick executed; standoff yields): I7 one owner; visible-only detectors.
+- DT overlord memory (15s window): I8 latch unchanged; busted ghosts exempt.
+- HoldMid beats Contain/PunishExpo when weak (weakHold verdict): I6 one ladder; Yolo/Raze/Defend untouched.
+- No Waiting while pack fights (assemble + drillHold join dress + drillSlot): I2 duel owns fighting feet; contactHold stays duels (Holding for duel label).
+- HT static keep-off 7.5/8.5 + wall-push static priority (rankStaticFirst 8 tiles, bunkers 6): pure kernels, game-coupled wiring.
+- PvZ weak-expand to four (120+ supply, weak army) + screened static counts double (guardBonus 1.0 = +40% fully guarded): I6 one queue; I4 the bar prices the screen.
+- March walks out until contact (15-tile no-formation + roam yield, ladder-only; MarchGait names the walker; FollowingArmy for fliers): I7 one purposeful mover.
+- Forced worker scout + ScoutThird/Natural/Base logs (third-base minute check keeps eyes): ladder-only.
 - No posing while the pack fights, all Waiting legs (matesFighting shared read; assemble + drillHold gated like dress + drill slot): I1/I2 the duel owns fighting feet; contactHold stays (duel owns contact feet, label only); I9 pure kernel.
 - Formation never takes fliers (FormationDuelStage enter gate + FollowingArmy fallthrough label): I7 march Walk + mission brains own flier feet; I5 no second ladder, one gate; ClusterRejoin untouched (rejoin is not a slot).
 - High Templar static keep-off (7.5 engage, 8.5 release, committed casts exempt): I7 the escort/push anchor bends out, no new writer; I8 band pinned in suite.
