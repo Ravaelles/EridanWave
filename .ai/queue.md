@@ -26,7 +26,7 @@ Rule for this file: decided items leave (git log keeps them); only live question
 
 ## Proposed, needs owner call (no code yet)
 
-(none open - decided 2026-12-14: no local retreat vote (whole squad retreats together; stragglers rejoin, never vote); release hysteresis + pressSlowlot unification A/B void on sick box (WITH 0-2-1 k4/l6 + NOATTACH vs WITHOUT 0-3 k10/l13), reverted, design in git log. Retry on a healthy box.)
+(none open - decided 2026-12-14: no local retreat vote (whole squad retreats together; stragglers rejoin, never vote); release hysteresis + pressSlowlot unification SHIPPED per owner answers (void A/Bs on sick box, UMS cannot judge it) - ladder validates, design in git log. Retry only if ladder shows regression.)
 
 ## Parked / owner call needed, do not touch
 
