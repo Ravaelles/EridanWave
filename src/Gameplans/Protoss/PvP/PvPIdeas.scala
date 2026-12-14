@@ -157,10 +157,9 @@ object PvPIdeas extends MacroActions {
    * ordering"): the ordering sites and the cancel below read the same
    * predicate with the same live inputs, so a forbidden base never
    * gets ordered and an allowed one never gets cancelled for economy.
-   * The Dark Templar clause is the only canceller: an unanswered blade
-   * with no Forge money kills the morphing base for free, so the refund
-   * funds detection instead. The army score never cancels - it breathes,
-   * and breathing must not eat bases.
+   * Weak lines and unanswered blades both route home: at or below 115
+   * skim the line builds warriors, not bases, and an unanswered blade
+   * with no Forge money kills the morphing base for free.
    */
   def forbidSecondBase(): Boolean = {
     val veto = ExpandForbidden.check(
@@ -180,9 +179,11 @@ object PvPIdeas extends MacroActions {
   /**
    * Shown DT plus a morphing base that the veto still forbids: cancel
    * the Nexus so the refund funds detection instead of donating 400
-   * minerals to the first swipe. The veto already checked the clock,
-   * the backbone and the answers, so this fires only on a genuine
-   * fresh threat - and every firing lands in the log with its reason.
+   * minerals to the first swipe - or a weak line's morphing base, so
+   * the refund builds the army instead. The veto already checked the
+   * clock, the backbone and the answers, so this fires only on a
+   * genuine fresh threat or a genuinely weak line - and every firing
+   * lands in the log with its reason.
    */
   def cancelBaseVsDarkTemplar(): Unit = {
     val morphing = With.units.ours.exists(u => Protoss.Nexus(u) && ! u.complete)
@@ -192,7 +193,8 @@ object PvPIdeas extends MacroActions {
       darkTemplarShown = enemyHasShown(Protoss.DarkTemplar),
       detectionReady  = With.units.existsOurs(Protoss.Observer) ||
         With.units.ours.exists(u => Protoss.PhotonCannon(u) && u.complete),
-      forgeAffordable = With.self.minerals >= Protoss.Forge.mineralPrice)) {
+      forgeAffordable = With.self.minerals >= Protoss.Forge.mineralPrice,
+      armyStrengthUnits = With.battles.globalAttack.us.skimStrengthUnits)) {
       status("DTCancelBase")
       With.logger.debug(f"CancelNexus dtShown=true detection=false forgeAffordable=${With.self.minerals >= Protoss.Forge.mineralPrice} frame=${With.frame}")
       cancel(Protoss.Nexus)
