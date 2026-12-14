@@ -135,7 +135,7 @@ object MarchLegs extends BehaviorContract {
     // feet instead (close or hold through its own gait). Same eight as
     // the dress bar above, one rule for every Waiting leg.
     val staticDefenseNear = unit.matchups.enemies.exists(e =>
-      e.alive && e.unitClass.isStaticDefense && MarchDress.staticNear(unit.tileDistanceEdge(e)))
+      e.alive && e.likelyStillThere && e.unitClass.isStaticDefense && MarchDress.staticNear(unit.tileDistanceEdge(e)))
     // Contact hold (owner order, Steamhammer grind): the duel owns
     // in-range feet - a hull with something hittable or shooting it
     // holds instead of walking a slot or the squad goal through the
@@ -196,15 +196,10 @@ object MarchLegs extends BehaviorContract {
     val terminus = overwhelmFoe.map(_.pixel).getOrElse(templarPixel.getOrElse(drillSlot.getOrElse(?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(umsHolding, umsPixel, ?(farWait, farCreep, ?(rallying, pack, ?(holding, unit.pixel, ?(contactHold, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch)))))))))))))
     // Winning-leg census (owner order, drill-feet audit): every leg
     // above reports WaitingForPack, so the label never names the owner
-    // while the terminus churns between them - the leg rides along in
-    // the note, change-only like the rest, so a flap reads as an
-    // alternation instead of an invisible destination stutter.
-    val leg = if (overwhelmFoe.isDefined) "overwhelm" else if (templarPixel.isDefined) "templar" else if (drillSlot.isDefined) "drillSlot" else if (assembling) "assemble" else if (outliering) "outlier" else if (drillHold) "drillHold" else if (umsHolding) "umsHold" else if (farWait) "farWait" else if (rallying) "rally" else if (holding) "hold" else if (contactHold) "contact" else if (joinPixel.isDefined) "join" else if (homing) "home" else "march"
-    // Winning-leg census (owner order, drill-feet audit): every leg
-    // above reports WaitingForPack, so the label never names the owner
     // while the terminus churns between them - the leg rides a separate
     // change-only key instead (the March note format stays untouched),
     // so a flap reads as an alternation, not an invisible stutter.
+    val leg = if (overwhelmFoe.isDefined) "overwhelm" else if (templarPixel.isDefined) "templar" else if (drillSlot.isDefined) "drillSlot" else if (assembling) "assemble" else if (outliering) "outlier" else if (drillHold) "drillHold" else if (umsHolding) "umsHold" else if (farWait) "farWait" else if (rallying) "rally" else if (holding) "hold" else if (contactHold) "contact" else if (joinPixel.isDefined) "join" else if (homing) "home" else "march"
     Debugging.Probe.note("MarchLeg", unit.id, leg)
     val label    = overwhelmFoe.map(_ => MarchLabel.OverwhelmingAttack).getOrElse(if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(drillSlot.isDefined || assembling || drillHold, MarchLabel.WaitingForPack, ?(rallying, MarchLabel.RallyingToPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(homing, MarchLabel.RallyingToPack, ?(contactHold, MarchLabel.HoldingForDuel, ?(unit.flying, MarchLabel.FollowingArmy, MarchLabel.MarchingToSlot)))))))))
     (terminus, label)
@@ -465,7 +460,7 @@ object MarchLegs extends BehaviorContract {
     // line under guns that never move - the duel owns those feet instead.
     // Same eight-tile bar the dress leg reads, one rule for every pose.
     val staticGunNear = unit.matchups.enemies.exists(e =>
-      e.alive && e.unitClass.isStaticDefense && MarchDress.staticNear(unit.tileDistanceEdge(e)))
+      e.alive && e.likelyStillThere && e.unitClass.isStaticDefense && MarchDress.staticNear(unit.tileDistanceEdge(e)))
     if (staticGunNear) return (false, unit.pixel, false)
 
     // Rally owns stragglers (owner order, walk-stop-walk flap): a hull

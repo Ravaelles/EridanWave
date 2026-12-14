@@ -331,10 +331,11 @@ object BeDetector extends Action with PerGame {
    * Army escort (owner order): with lurkers known and the attack squad
    * out, the monitor's pick - nearest eye to the centroid - glues to it
    * instead of spreading or scouting. One eye overhead, always: stacked
-   * eyes die together, but a pack with no eye dies to lurkers. Same
-   * verdict as the monitor (same inputs, same pick), only executed
-   * here so the spread below cannot pull the escort off the pack.
-   * Flee legs above keep genuine threats; this owns calm frames.
+   * eyes die together, but a pack with no eye dies to lurkers. Same pick
+   * kernel as the monitor over all our observers, so the usual case
+   * agrees with it; executed here so the spread below cannot pull the
+   * escort off the pack. Flee legs above keep genuine threats; this
+   * owns calm frames.
    */
   private def escortCentroid(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Observer(unit)) return false
