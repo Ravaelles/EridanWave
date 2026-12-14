@@ -111,10 +111,15 @@ object ZealotIntoGoon extends MacroActions {
     With.units.ours.count(u => Protoss.Gateway(u) && u.complete && u.trainingQueue.isEmpty)
 
   private def expandWhenAhead(): Unit = {
-    // Second base at 75 supply, but only from a position of strength
-    // (Atlantis-style: 110 = 10% stronger, with a margin against noise).
-    // requireMiningBases is a no-op when two mining bases already exist.
-    if (supplyUsed200 >= 75 && armyStrength >= 110.0) {
+    // Second base at 75 supply, but only from a commanding position
+    // (owner order): the reactive veto owns the bar now - at or below
+    // +15% global the line builds warriors, not bases. Planned
+    // openers never read this gate.
+    if (supplyUsed200 >= 75 && ! Macro.Actions.ExpandForbidden.forbidWeakReactive(
+      With.frame / 24.0 / 60.0,
+      Information.Battles.ArmyStrength.score(
+        With.battles.globalAttack.us.skimStrengthUnits,
+        With.battles.globalAttack.enemy.skimStrengthUnits))) {
       requireMiningBases(2)
       status(f"ZealotIntoGoonExpand at strength ${armyStrength.toInt}")
     }

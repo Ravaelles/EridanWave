@@ -44,4 +44,18 @@ class ExpandForbiddenSuite extends AnyFunSuite {
   test("nothing morphing means nothing to cancel") {
     assert( ! ExpandForbidden.shouldCancelBase(minutes = 5.0, morphing = false, darkTemplarShown = true, detectionReady = false, forgeAffordable = false, advantageScore = 0.0))
   }
+
+  test("at or above this global score the line may expand") {
+    assert(ExpandForbidden.advantageBar == 115.0)
+    assert(ExpandForbidden.freeMinutes == 9.0)
+  }
+
+  test("reactive expands wait for a commanding +15% before nine minutes") {
+    // Owner order: planned openers never read this gate, so only
+    // mid-game greed gets held to the army it can defend.
+    assert(ExpandForbidden.forbidWeakReactive(minutes = 5.0, advantageScore = 115.0))
+    assert(ExpandForbidden.forbidWeakReactive(minutes = 0.0, advantageScore = 0.0))
+    assert( ! ExpandForbidden.forbidWeakReactive(minutes = 5.0, advantageScore = 115.1))
+    assert( ! ExpandForbidden.forbidWeakReactive(minutes = 9.0, advantageScore = 0.0))
+  }
 }

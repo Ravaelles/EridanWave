@@ -177,7 +177,13 @@ class PvTFastCarrier extends PvTOpeners {
    * clause: contain plus a safe path, never blind.
    */
   private def expandWhileContaining(): Unit = {
-    if (Tactic.Squads.ContainStatus.now() && With.geography.safeExpansions.nonEmpty) {
+    // Reactive contain expand (owner order): same commanding bar as the
+    // other reactive seconds - no base without +15% before nine minutes.
+    if (Tactic.Squads.ContainStatus.now() && With.geography.safeExpansions.nonEmpty && ! Macro.Actions.ExpandForbidden.forbidWeakReactive(
+      With.frame / 24.0 / 60.0,
+      Information.Battles.ArmyStrength.score(
+        With.battles.globalAttack.us.skimStrengthUnits,
+        With.battles.globalAttack.enemy.skimStrengthUnits))) {
       status("ContainExpand")
       expandOnce()
     }

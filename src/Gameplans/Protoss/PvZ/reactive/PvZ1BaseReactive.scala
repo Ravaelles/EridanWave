@@ -150,7 +150,13 @@ class PvZ1BaseReactive extends PvZ1BaseReactiveUtilities
 
   private def requestBases(timing: Boolean): Unit = {
     requireMiningBases(?(frame > Minutes(10)(), 2, 1))
-    if (timing && With.scouting.enemyProximity < 0.75 && (PvZExpand(committedExpand) || PvZMuscle())) {
+    // Reactive timing expand (owner order): same commanding bar as the
+    // other reactive seconds - no base without +15% before nine minutes.
+    if (timing && With.scouting.enemyProximity < 0.75 && (PvZExpand(committedExpand) || PvZMuscle()) && ! Macro.Actions.ExpandForbidden.forbidWeakReactive(
+      With.frame / 24.0 / 60.0,
+      Information.Battles.ArmyStrength.score(
+        With.battles.globalAttack.us.skimStrengthUnits,
+        With.battles.globalAttack.enemy.skimStrengthUnits))) {
       requireMiningBases(2)
     }
   }
@@ -163,7 +169,11 @@ class PvZ1BaseReactive extends PvZ1BaseReactiveUtilities
 
     ensureCompositionTech()
 
-    if (PvZExpand(committedExpand)) {
+    if (PvZExpand(committedExpand) && ! Macro.Actions.ExpandForbidden.forbidWeakReactive(
+      With.frame / 24.0 / 60.0,
+      Information.Battles.ArmyStrength.score(
+        With.battles.globalAttack.us.skimStrengthUnits,
+        With.battles.globalAttack.enemy.skimStrengthUnits))) {
       get(Math.max(2, 3 - units(Protoss.RoboticsFacility, Protoss.Stargate)), Protoss.Gateway)
       requireMiningBases(2)
     }

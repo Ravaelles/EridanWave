@@ -25,8 +25,18 @@ object ExpandForbidden {
   /** Past this game time the second base is unconditional. */
   val freeMinutes: Double = 9.0
 
-  /** At or below this global score the line builds warriors, not bases. */
+  /** At or above this global score the line may expand. */
   val advantageBar: Double = 115.0
+
+  /**
+   * Reactive-expansion veto (pure numbers for the suite, owner order):
+   * a reactive second base needs a commanding +15% global score before
+   * nine minutes - planned openers never read this gate, so fast
+   * expands stay exactly as designed and only mid-game greed gets
+   * held to the army it can defend.
+   */
+  def forbidWeakReactive(minutes: Double, advantageScore: Double): Boolean =
+    minutes < freeMinutes && advantageScore <= advantageBar
 
   /**
    * Ordering veto (pure numbers for the suite): forbid without a
