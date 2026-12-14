@@ -7,6 +7,8 @@ import Mathematics.Maff
 import Mathematics.Points.Pixel
 import Micro.Actions.Combat.Decisioning.Combat.EngageAdvance
 import Micro.Actions.Combat.Spells.Protoss.PsionicStorm
+import Micro.Agency.FarWalkContinue
+import ProxyBwapi.Orders
 import ProxyBwapi.Races.{Protoss}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.{ClusterPosture, MarchDress, SquadState, MarchFacts, MarchGates, MarchLabel, MarchUnit, MotionVerdict, RetreatExtraPenalties, RetreatVerdict, SuicideMission}
@@ -214,6 +216,26 @@ object MarchTerminus {
         val finalTravel = getTravel(unit, squad, defaultReturn)
         MarchLegs.marchLegs(squad, unit, facts, meanDistToGoalTiles, finalTravel, suicide, verdictRetreat)
     }
+    // Far-walk continuation (owner order, Crona march/rush flap): with
+    // no land warrior inside fifteen tiles, a hull already walking at
+    // a far goal keeps its standing BW order - the march adopts the
+    // standing target instead of trading destinations with the rush
+    // brain every frame (acceleration reset, stop-start crawl). The
+    // buses above stay fresh; only the issued goal cruises. Retreats,
+    // stands, arrivals, near foes and stuck hulls never cruise.
+    // Same live reads as the rush brain below, or the two writers
+    // disagree about who owns the walk.
+    val cruising = FarWalkContinue.continues(
+      moving        = unit.pixel != unit.previousPixel(2),
+      orderIsMove   = unit.order == Orders.Move,
+      orderGoalFar  = unit.orderTargetPixel.exists(t =>
+        FarWalkContinue.goalIsFar(unit.pixelDistanceCenter(t) * Maff.inv32)),
+      noLandFoeNear = ! unit.matchups.enemies.exists(e =>
+        e.alive && e.likelyStillThere && e.unitClass.isWarrior && ! e.unitClass.isFlyer &&
+          unit.pixelDistanceEdge(e) * Maff.inv32 <= FarWalkContinue.foeHorizonTiles),
+      stuck         = unit.seeminglyStuck,
+      retreating    = verdictRetreat)
+    val cruised = if (cruising) unit.orderTargetPixel.getOrElse(terminus) else terminus
     // Stage 2 motion audit: the desired owner, the latched verdict the
     // technique obeys, and what the march actually ordered. The change-only
     // probe keeps quiet maps quiet; want-vs-held disagreements inside the
@@ -235,7 +257,7 @@ object MarchTerminus {
     }
 
     Debugging.Probe.note("Motion", unit.id, s"want=${wanted.label} have=${actual.label} held=${MotionVerdict.held(unit.id, With.frame).label}")
-    (terminus, marchLabel)
+    (cruised, marchLabel)
   }
 
   /**

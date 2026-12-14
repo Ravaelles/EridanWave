@@ -1,6 +1,7 @@
 package Micro.Actions.Protoss.Zealot
 
 import Micro.Actions.UnitControl
+import Micro.Agency.FarWalkContinue
 import Debugging.Visualizations.Rendering.DrawMap
 import Lifecycle.With
 import Mathematics.Maff
@@ -8,9 +9,10 @@ import Micro.Actions.Action
 import Micro.Actions.Combat.Maneuvering.Withdraw
 import Micro.Actions.Combat.Tactics.Recharge
 import Micro.Agency.Commander
+import ProxyBwapi.Orders
 import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
-import Tactic.Squads.Decisions.SquadRally
+import Tactic.Squads.Decisions.{RetreatVerdict, SquadRally}
 import Utilities.Latch
 import Utilities.Time.Minutes
 import Utilities.UnitFilters.{IsWarrior, IsWorker}
@@ -46,6 +48,21 @@ object BeRushingZealot extends Action {
     // frame (stop-start crawl, never full speed). Same latch, same
     // inputs - gate and leg agree by construction.
     && ! rallying(unit)
+    // A cruising hull belongs to its standing order, never to the rush:
+    // with no land warrior in fifteen and a far Move already walking,
+    // re-deciding the feet trades destinations with the march every
+    // frame (Crona flap). Same live reads as the march above, so the
+    // vote agrees by construction - no arbitration.
+    && ! FarWalkContinue.continues(
+      moving        = unit.pixel != unit.previousPixel(2),
+      orderIsMove   = unit.order == Orders.Move,
+      orderGoalFar  = unit.orderTargetPixel.exists(t =>
+        FarWalkContinue.goalIsFar(unit.pixelDistanceCenter(t) * Maff.inv32)),
+      noLandFoeNear = ! unit.matchups.enemies.exists(e =>
+        e.alive && e.likelyStillThere && e.unitClass.isWarrior && ! e.unitClass.isFlyer &&
+          unit.pixelDistanceEdge(e) * Maff.inv32 <= FarWalkContinue.foeHorizonTiles),
+      stuck         = unit.seeminglyStuck,
+      retreating    = RetreatVerdict.heldArmy(With.frame))
   )
 
   /**
