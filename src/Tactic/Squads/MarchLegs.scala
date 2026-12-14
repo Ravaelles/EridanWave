@@ -140,10 +140,13 @@ object MarchLegs extends BehaviorContract {
     // in-range feet - a hull with something hittable or shooting it
     // holds instead of walking a slot or the squad goal through the
     // contact. Far contact still forms; only this band holds.
+    // PvZ Dragoons exempt (owner order): the hold plants guns under
+    // lings instead of kiting them, so they keep walking their feet.
     // Computed here so drill slots and dress holds below both read it.
     val contactHold = MarchDress.holdForContact(
       unit.matchups.targetsInRange.nonEmpty,
-      unit.matchups.threatsInRange.exists(_.canAttack(unit)))
+      unit.matchups.threatsInRange.exists(_.canAttack(unit))) &&
+      MarchDress.holdsContactVsZerg(Protoss.Dragoon(unit), With.enemies.exists(_.isZerg))
     val (holding, homing)      = dressLeg(squad, unit, meanDistToGoalTiles, suicide, dressOpen, overwhelm, attacking, mateFighting, foeClose)
     val (umsHolding, umsPixel) = umsHoldLeg(squad, unit, facts)
     val (assembling, assemblePixel, assembleStepped) = assembleFor(squad, unit, rallying, mateFighting)

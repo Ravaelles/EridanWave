@@ -160,6 +160,15 @@ class MarchDressSuite extends AnyFunSuite {
     assert( ! MarchDress.holdForContact(hasHittable = false, threatInRange = false))
   }
 
+  test("PvZ dragoons never contact-hold: the hold plants guns under lings") {
+    // Owner order: for Dragoons in PvZ the contact hold does more harm
+    // than good - a planted gun under closing lings donates the hull
+    // instead of kiting it. Other matchups and units keep today's hold.
+    assert(MarchDress.holdsContactVsZerg(isDragoon = true, vsZerg = false))
+    assert(MarchDress.holdsContactVsZerg(isDragoon = false, vsZerg = true))
+    assert( ! MarchDress.holdsContactVsZerg(isDragoon = true, vsZerg = true))
+  }
+
   test("contact breaks the wait: a foe inside six tiles is a duel, never patience") {
     // Owner order: zealots with an enemy inside six tiles never wait
     // for the pack - waiting through the only volleys they will ever

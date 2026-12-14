@@ -211,6 +211,15 @@ object MarchDress {
     hasHittable || threatInRange
 
   /**
+   * PvZ Dragoon carve-out (owner order): Dragoons in PvZ never take the
+   * contact hold - a planted gun under closing lings donates the hull
+   * instead of kiting it. Every other matchup and unit keeps the hold.
+   * Pure flags for the suite; the leg feeds live race and class reads.
+   */
+  def holdsContactVsZerg(isDragoon: Boolean, vsZerg: Boolean): Boolean =
+    ! (isDragoon && vsZerg)
+
+  /**
    * Near-foe release (owner order): an armed enemy inside six tiles is
    * contact, never patience - the line joins instead of posing while
    * the duel closes, or it stands through the only volleys it will
