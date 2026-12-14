@@ -120,7 +120,7 @@ whole - these are pinned here instead)
 - Choke hold (MainChokeHold + SquadDefendBase): I8 post range with release; I6 one posture vote per squad.
 - Top-priority reflexes (TopPriorityStage, Dodge pre-gate): I1 survival + opportunistic shots outrank every phase, squadless included; I9 legs stay pure, the stage only orders them first.
 - Outlier rally, compact packs only (march leg + duel safety share the vote): I1/I7 far vanguard rejoins instead of dueling alone or posing; I8 latched vote, arrival hands back; I10 needs a game.
-- No forming while the pack fights (march dress + drill slot yield): I1/I2 the duel owns those feet; I9 pure kernel.
+- No forming while the pack fights (march dress + drill slot + assemble + drillHold yield; contactHold stays duels): I1/I2 the duel owns those feet; I9 pure kernel. BetaStar A/B kept (WITH 1W-2L k21/l25 vs WITHOUT 1W-2L k15/l24, no new flaps vs one Move>Attack flap without).
 - Wall push (WallPush 14/80/7.15/2x + TargetFilterWallBust): I3 healthy dragoons spend the volley on the wall instead of posing; I5 one filter, dragoons only; I9 pure kernel.
 - Weak-PvZ middle hold (shouldHoldWeakZerg 160/230/160, holdMid outranks pushes): I6 one posture vote per army; I9 pure kernel; I10 needs ladder.
 - Armed-only dress (enemyNear reads warriors only): I1 no line posed at unarmed statics; I9 pure kernel.
