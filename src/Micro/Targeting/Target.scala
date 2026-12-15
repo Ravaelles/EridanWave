@@ -4,7 +4,7 @@ import Debugging.Probe
 import Lifecycle.Enemy
 import Lifecycle.With
 import Mathematics.Maff
-import Micro.Targeting.FiltersRequired.{TargetFilterAntiAir, TargetFilterCanAttack, TargetFilterCannonDiscipline, TargetFilterEnemy, TargetFilterFocus, TargetFilterForceStatic, TargetFilterHallCleanup, TargetFilterMissing, TargetFilterOverlord, TargetFilterPointBlank, TargetFilterReaver, TargetFilterRush, TargetFilterScout, TargetFilterScourge, TargetFilterStayCloaked, TargetFilterType, TargetFilterVsTank, TargetFilterVulture, TargetFilterWallBust, TargetFilterWorkerDiscipline}
+import Micro.Targeting.FiltersRequired.{TargetFilterAntiAir, TargetFilterCanAttack, TargetFilterCannonDiscipline, TargetFilterDragoonStaticFirst, TargetFilterEnemy, TargetFilterFocus, TargetFilterForceStatic, TargetFilterHallCleanup, TargetFilterMissing, TargetFilterOverlord, TargetFilterPointBlank, TargetFilterReaver, TargetFilterRush, TargetFilterScout, TargetFilterScourge, TargetFilterStayCloaked, TargetFilterType, TargetFilterVsTank, TargetFilterVulture, TargetFilterWallBust, TargetFilterWorkerDiscipline}
 import Micro.Targeting.FiltersSituational.TargetFilterWhitelist
 import ProxyBwapi.Orders
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
@@ -31,6 +31,7 @@ object Target extends BehaviorContract {
     TargetFilterScout,
     TargetFilterForceStatic,
     TargetFilterCannonDiscipline,
+    TargetFilterDragoonStaticFirst,
     TargetFilterFocus,
     TargetFilterHallCleanup,
     TargetFilterPointBlank,
