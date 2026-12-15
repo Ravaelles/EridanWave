@@ -1,6 +1,8 @@
 package Tactic.Squads.Decisions
 
+import bwapi.UnitType
 import org.scalatest.funsuite.AnyFunSuite
+import testkit.TestKit
 
 class PackCohesionSuite extends AnyFunSuite {
 
@@ -95,6 +97,21 @@ class PackCohesionSuite extends AnyFunSuite {
     assert(PackCohesion.row(true, false, 30, 6.0, 5, retreating = false, 2, 6.0, ladderOnly = true, 3, 1).contains("overmatched"))
     assert(PackCohesion.shouldRejoin(true, false, 3, 30.0, 0, retreating = false, 0, Double.PositiveInfinity, ladderOnly = true, 0, 5))
     assert( ! PackCohesion.shouldRejoin(true, false, 3, 1.0, 5, retreating = false, 0, Double.PositiveInfinity, ladderOnly = true, 0, 5))
+  }
+
+  test("company counts read one loop with one convention") {
+    // The hull counts as its own closest company: lonely means nobody
+    // ELSE is near, overmatched counts its own gun in the duel. One
+    // loop for company, brawl and foe reads alike, so no caller drifts
+    // into its own radius or membership.
+    TestKit.seedWorld()
+    val a = TestKit.friendly(UnitType.Protoss_Zealot, 1, x = 0, y = 0)
+    val b = TestKit.friendly(UnitType.Protoss_Zealot, 2, x = 32, y = 0)
+    val c = TestKit.friendly(UnitType.Protoss_Zealot, 3, x = 320, y = 0)
+    assert(PackCohesion.countNear(a, Seq(a, b, c), 1.0) == 2)
+    assert(PackCohesion.countNear(a, Seq(a, b, c), 0.5) == 1)
+    assert(PackCohesion.countNear(a, Seq(b, c), 1.0) == 1)
+    assert(PackCohesion.countNear(a, Seq(c), 1.0) == 0)
   }
 
   test("the walk holds past the entry edge and releases at home") {

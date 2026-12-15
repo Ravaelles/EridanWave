@@ -142,16 +142,13 @@ object MarchLegs extends BehaviorContract {
     val forcePack = ?(unit.flying, squad.centroidAir, squad.centroidGround)
     val distCentroidTiles = unit.pixelDistanceCenter(forcePack) * Maff.inv32
     val warriorsOut = With.units.ours.count(o => o.alive && o.unitClass.isWarrior)
-    val matesNear4 = squad.units.count(o => o != unit && o.alive && o.unitClass.isWarrior &&
-      unit.tileDistanceCenter(o.pixel) <= PackCohesion.lonelyMateTiles)
+    val matesNear4 = PackCohesion.countNear(unit, squad.units.view.filterNot(_ == unit), PackCohesion.lonelyMateTiles)
     val zealotBlades = squad.units.view.filter(o => o.alive && Protoss.Zealot(o)).toSeq
     val distZealotMateTiles = zealotBlades.view.filterNot(_ == unit)
       .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
       .getOrElse(Double.PositiveInfinity)
-    val friendNear5 = squad.units.count(o => o.alive && o.unitClass.isWarrior &&
-      unit.tileDistanceCenter(o.pixel) <= PackCohesion.brawlTiles)
-    val foeNear5 = unit.matchups.enemies.count(e => e.alive && e.unitClass.isWarrior &&
-      unit.tileDistanceCenter(e.pixel) <= PackCohesion.brawlTiles)
+    val friendNear5 = PackCohesion.countNear(unit, squad.units, PackCohesion.brawlTiles)
+    val foeNear5 = PackCohesion.countNear(unit, unit.matchups.enemies, PackCohesion.brawlTiles)
     val recalling = ! suicide && ! overwhelm && ! verdictRetreat &&
       unit.unitClass.isWarrior && unit.canMove && ! unit.agent.isScout &&
       ! Protoss.Reaver(unit) && ! Protoss.DarkTemplar(unit) &&

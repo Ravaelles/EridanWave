@@ -40,7 +40,8 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
   private val mustContract: Set[String] = Set(
     "Tactic.Squads.Decisions.MotionVerdict",
     "Tactic.Squads.Decisions.RetreatVerdict",
-    "Tactic.Squads.Decisions.TankVerdict")
+    "Tactic.Squads.Decisions.TankVerdict",
+    "Tactic.Squads.Decisions.PackCohesion")
 
   /** Curated proof: famous pure kernels take no units and write no orders. */
   private val exemptPure: Set[String] = Set(
@@ -99,7 +100,6 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
     "Tactic.Squads.Decisions.RetreatForbidden",
     "Tactic.Squads.Decisions.SlotDiscipline",
     "Tactic.Squads.Decisions.SquadRally",
-    "Tactic.Squads.Decisions.PackCohesion",
     "Micro.Actions.Combat.Decisioning.Kiting.KiteVerdict",
     "Micro.Formation.FormationStyleMarch",
     "Micro.Targeting.TargetOverrideFilter",

@@ -54,16 +54,13 @@ object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
     // never above the survival and retreat frames above. The row names
     // the walk for the trace; the latch owns the frame.
     val warriorsOut = With.units.ours.count(o => o.alive && o.unitClass.isWarrior)
-    val matesNear4 = squad.units.count(o => o != unit && o.alive && o.unitClass.isWarrior &&
-      unit.tileDistanceCenter(o.pixel) <= PackCohesion.lonelyMateTiles)
+    val matesNear4 = PackCohesion.countNear(unit, squad.units.view.filterNot(_ == unit), PackCohesion.lonelyMateTiles)
     val zealotBlades = squad.units.view.filter(o => o.alive && Protoss.Zealot(o)).toSeq
     val distZealotMateTiles = zealotBlades.view.filterNot(_ == unit)
       .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
       .getOrElse(Double.PositiveInfinity)
-    val friendNear5 = squad.units.count(o => o.alive && o.unitClass.isWarrior &&
-      unit.tileDistanceCenter(o.pixel) <= PackCohesion.brawlTiles)
-    val foeNear5 = unit.matchups.enemies.count(e => e.alive && e.unitClass.isWarrior &&
-      unit.tileDistanceCenter(e.pixel) <= PackCohesion.brawlTiles)
+    val friendNear5 = PackCohesion.countNear(unit, squad.units, PackCohesion.brawlTiles)
+    val foeNear5 = PackCohesion.countNear(unit, unit.matchups.enemies, PackCohesion.brawlTiles)
     if (PackCohesion.holdRejoin(
       unit.id,
       Protoss.Zealot(unit),

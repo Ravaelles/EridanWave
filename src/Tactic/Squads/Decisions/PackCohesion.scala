@@ -1,5 +1,8 @@
 package Tactic.Squads.Decisions
 
+import Mathematics.Points.Pixel
+import Micro.Actions.BehaviorContract
+import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.Latch
 
 /**
@@ -22,7 +25,15 @@ import Utilities.Latch
  * about who walks (rule 11). The walk releases inside a tile and a
  * half of the centroid, never on the entry edge.
  */
-object PackCohesion {
+object PackCohesion extends BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /** Early-army bar, in warriors: at most this many out the line sticks instead of chasing. */
   val earlyArmyUnits: Int = 6
@@ -56,6 +67,16 @@ object PackCohesion {
     * never trades the walk for a slot mid-stride. Doubles as the chain
     * row's ball gate below, so one number owns every arrival. */
   val rejoinArriveTiles: Double = 1.5
+
+  /**
+   * Near warriors (shared counter, rule 11): live warriors within tiles
+   * of the hull - one loop for company, brawl and foe reads alike, so
+   * no caller drifts into its own radius or membership. Self counts:
+   * the hull is its own closest company (lonely means nobody ELSE is
+   * near, outmatched counts its own gun in the duel).
+   */
+  def countNear(center: FriendlyUnitInfo, units: Iterable[UnitInfo], tiles: Double): Int =
+    units.count(u => u.alive && u.unitClass.isWarrior && center.tileDistanceCenter(u.pixel) <= tiles)
 
   /**
    * Hard-recall row (pure flags for the suite): which walk-home rule
