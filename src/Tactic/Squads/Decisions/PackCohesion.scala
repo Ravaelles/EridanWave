@@ -6,12 +6,14 @@ import Utilities.Latch
  * Pack cohesion (owner order, Crona scatter): the one hard-recall
  * verdict for the whole line - a blade or gun that must abandon its
  * business and walk the centroid now, not when the ground is clear.
- * Four rows, one destination, first row wins:
+ * Five rows, one destination, first row wins:
  * - stick: a small-army blade past two tiles (early zealots never duel alone),
  * - recall: a small-army gun past eight (the early line has no split to hold),
  * - lonely: any warrior past eight with no company inside four,
  * - chain: a blade past one tile from its blades in a real ball
- *   (Steamhammer scatter - four plus zealots never trickle alone).
+ *   (Steamhammer scatter - four plus zealots never trickle alone),
+ * - overmatched: a blade losing its own brawl past five from blades
+ *   and pack (small-blade detachments the census rows never see).
  * The soft rally (clear ground only), the vanguard outlier, the
  * battle drift and the close-ranks join keep their own gates beside
  * it - this owns the unconditional walk home, never their frames.
@@ -46,6 +48,9 @@ object PackCohesion {
   /** Chain link, in tiles: a blade further than this from its nearest blade rejoin the ball. */
   val chainMateTiles: Double = 1.0
 
+  /** Lone-duel window, in tiles: foes and friends inside this decide whether the duel is lost. */
+  val brawlTiles: Double = 5.0
+
   /** Rejoin arrival, in tiles: inside this the hull is home - the walk
     * releases past the entry edge, never on it, so a breathing centroid
     * never trades the walk for a slot mid-stride. Doubles as the chain
@@ -56,10 +61,11 @@ object PackCohesion {
    * Hard-recall row (pure flags for the suite): which walk-home rule
    * fires, if any. Retreating hulls walk their own way out, never the
    * centroid - rallying into the line just left feeds the guns just fled.
-   * The chain row is ladder-only (UMS lines drill at slot spacing the
-   * leash would mistake for scatter) and ball-gated (a blade the ball
-   * surrounds is home, however far its nearest blade stands) - the
-   * shared arrival doubles as its gate, so the latch holds for it.
+   * The chain and overmatched rows are ladder-only (UMS lines duel and
+   * drill at spacings the leash would mistake for scatter) and the chain
+   * row is ball-gated (a blade the ball surrounds is home, however far
+   * its nearest blade stands) - the shared arrival doubles as its gate,
+   * so the latch holds for it.
    */
   def row(
     isZealot: Boolean,
@@ -70,12 +76,15 @@ object PackCohesion {
     retreating: Boolean,
     zealotsInSquad: Int,
     distZealotMateTiles: Double,
-    chainAllowed: Boolean): Option[String] =
+    ladderOnly: Boolean,
+    foeNear5: Int,
+    friendNear5: Int): Option[String] =
     if (retreating) None
     else if (combatUnits <= earlyArmyUnits && isZealot && distCentroidTiles > zealotStickTiles) Some("stick")
     else if (combatUnits <= earlyArmyUnits && isDragoon && distCentroidTiles > dragoonRecallTiles) Some("recall")
     else if (distCentroidTiles > lonelyTiles && matesNear4 < lonelyMates) Some("lonely")
-    else if (chainAllowed && isZealot && zealotsInSquad > chainZealots && distZealotMateTiles > chainMateTiles && distCentroidTiles > rejoinArriveTiles) Some("chain")
+    else if (ladderOnly && isZealot && zealotsInSquad > chainZealots && distZealotMateTiles > chainMateTiles && distCentroidTiles > rejoinArriveTiles) Some("chain")
+    else if (ladderOnly && isZealot && foeNear5 > friendNear5 && distZealotMateTiles > brawlTiles && distCentroidTiles > brawlTiles) Some("overmatched")
     else None
 
   /** Hard recall (pure flags over the rows): any row fires, the hull walks. */
@@ -88,8 +97,10 @@ object PackCohesion {
     retreating: Boolean,
     zealotsInSquad: Int,
     distZealotMateTiles: Double,
-    chainAllowed: Boolean): Boolean =
-    row(isZealot, isDragoon, combatUnits, distCentroidTiles, matesNear4, retreating, zealotsInSquad, distZealotMateTiles, chainAllowed).isDefined
+    ladderOnly: Boolean,
+    foeNear5: Int,
+    friendNear5: Int): Boolean =
+    row(isZealot, isDragoon, combatUnits, distCentroidTiles, matesNear4, retreating, zealotsInSquad, distZealotMateTiles, ladderOnly, foeNear5, friendNear5).isDefined
 
   private val rejoinHold = new Latch
 
@@ -110,10 +121,12 @@ object PackCohesion {
     retreating: Boolean,
     zealotsInSquad: Int,
     distZealotMateTiles: Double,
-    chainAllowed: Boolean): Boolean =
+    ladderOnly: Boolean,
+    foeNear5: Int,
+    friendNear5: Int): Boolean =
     rejoinHold(
       unitId,
-      fires    = shouldRejoin(isZealot, isDragoon, combatUnits, distCentroidTiles, matesNear4, retreating, zealotsInSquad, distZealotMateTiles, chainAllowed),
+      fires    = shouldRejoin(isZealot, isDragoon, combatUnits, distCentroidTiles, matesNear4, retreating, zealotsInSquad, distZealotMateTiles, ladderOnly, foeNear5, friendNear5),
       releases = distCentroidTiles < rejoinArriveTiles,
-      initial  = shouldRejoin(isZealot, isDragoon, combatUnits, distCentroidTiles, matesNear4, retreating, zealotsInSquad, distZealotMateTiles, chainAllowed))
+      initial  = shouldRejoin(isZealot, isDragoon, combatUnits, distCentroidTiles, matesNear4, retreating, zealotsInSquad, distZealotMateTiles, ladderOnly, foeNear5, friendNear5))
 }

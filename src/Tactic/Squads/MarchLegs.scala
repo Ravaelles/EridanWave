@@ -148,6 +148,10 @@ object MarchLegs extends BehaviorContract {
     val distZealotMateTiles = zealotBlades.view.filterNot(_ == unit)
       .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
       .getOrElse(Double.PositiveInfinity)
+    val friendNear5 = squad.units.count(o => o.alive && o.unitClass.isWarrior &&
+      unit.tileDistanceCenter(o.pixel) <= PackCohesion.brawlTiles)
+    val foeNear5 = unit.matchups.enemies.count(e => e.alive && e.unitClass.isWarrior &&
+      unit.tileDistanceCenter(e.pixel) <= PackCohesion.brawlTiles)
     val recalling = ! suicide && ! overwhelm && ! verdictRetreat &&
       unit.unitClass.isWarrior && unit.canMove && ! unit.agent.isScout &&
       ! Protoss.Reaver(unit) && ! Protoss.DarkTemplar(unit) &&
@@ -161,7 +165,9 @@ object MarchLegs extends BehaviorContract {
         retreating = verdictRetreat,
         zealotBlades.size,
         distZealotMateTiles,
-        chainAllowed = ! With.umsMode)
+        ladderOnly = ! With.umsMode,
+        foeNear5,
+        friendNear5)
     val recallRow = PackCohesion.row(
       Protoss.Zealot(unit),
       Protoss.Dragoon(unit),
@@ -171,7 +177,9 @@ object MarchLegs extends BehaviorContract {
       retreating = verdictRetreat,
       zealotBlades.size,
       distZealotMateTiles,
-      chainAllowed = ! With.umsMode)
+      ladderOnly = ! With.umsMode,
+      foeNear5,
+      friendNear5)
     val cohesionHome = if (recalling) Some(forcePack) else None
     val rallyingAll = rallying || recalling
     val overwhelmFoe = if ( ! overwhelm) None else Maff.minBy(
