@@ -56,7 +56,8 @@ final case class FightFacts(
   tanksAtNatural : Boolean = false,
   reaverBrave : Boolean = false,
   sunkenTrap  : Boolean = false,
-  cannonKeepOff: Boolean = false)
+  cannonKeepOff: Boolean = false,
+  coveredChase: Boolean = false)
 
 object FightRules {
 
@@ -166,6 +167,11 @@ object FightRules {
     // BetaStar grind): chewing at parity trades the hull for nothing,
     // an advantaged line grinds instead - the same +50% owns both.
     else if (f.cannonKeepOff) Some((false, "CannonKeepOff"))
+    // A covered chase is declined the same way (owner order, BetaStar
+    // even-fight grind): walking a warrior down that sits under a live
+    // gun without +50% donates the hull before the duel even starts -
+    // same outmatched family, same Retreat owner.
+    else if (f.coveredChase) Some((false, "CoveredChase"))
     else None
 
   private def contactState(f: FightFacts): Option[(Boolean, String)] = {    // Ordered onto the enemy hall, the fight is not over just because

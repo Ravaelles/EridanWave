@@ -166,6 +166,22 @@ object FightOrFlee extends Action {
       cannonTiles,
       u.woundPercent(),
       advantaged)
+    // Covered chase (owner order, BetaStar even-fight grind): the nearest
+    // hittable warrior sitting under a live shooting gun is not walked at
+    // without +50% - an even fight under cannon cover is a donation, not
+    // a duel. Same vintage and advantage as the keep-off above, so the
+    // two never disagree about who owns the frame.
+    val coverTarget = Maff.minBy(u.matchups.targets.view.filter(t =>
+      t.alive && t.unitClass.isWarrior && u.canAttack(t)))(u.pixelDistanceEdge(_))
+    val targetCovered = coverTarget.exists(t =>
+      With.units.enemy.exists(g =>
+        g.alive && g.likelyStillThere && Protoss.PhotonCannon(g) && g.canAttack(t) &&
+          ! Micro.Targeting.StaticPower.unpowered(g.isEnemy, g.unitClass.isBuilding, g.unitClass.isProtoss, g.powered) &&
+          t.pixelDistanceEdge(g) <= g.pixelRangeAgainst(t) + FightRules.staticCoverMarginTiles * 32.0))
+    val coveredChase = Micro.Targeting.CannonDiscipline.coveredChase(
+      Protoss.Dragoon(u),
+      targetCovered,
+      advantaged)
     base.copy(
     safe        = u.battle.exists(! _.enemy.canAttackIfVisible(u)),
     // Cluster-level contact: no enemy within firing range plus margin of ANY
@@ -197,12 +213,14 @@ object FightOrFlee extends Action {
     // volleys into an outranging gun - an advantaged line grinds
     // instead, the same +50% that owns the cannon pick.
     cannonKeepOff = cannonKeep,
+    coveredChase = coveredChase,
     // Pressing blades draft the guns (owner order): a zealot already
     // fighting means the line is in it - every Dragoon spends its
     // volley instead of dressing through the pack's fight. Never into
-    // an outranging gun without +50%: the keep-off above owns those
-    // frames, so the draft reads its verdict instead of re-voting it.
-    zealotPress = Protoss.Dragoon(u) && ! cannonKeep && bladesPressing(u))
+    // an outranging gun and never into covered ground without +50%:
+    // the keep-off and the covered chase above own those frames, so
+    // the draft reads their verdict instead of re-voting it.
+    zealotPress = Protoss.Dragoon(u) && ! cannonKeep && ! coveredChase && bladesPressing(u))
   }
 
   /** A zealot of our squad already fighting: designated victim or live contact. */

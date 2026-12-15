@@ -42,6 +42,15 @@ object CannonDiscipline {
     score >= attackAdvantageScore
 
   /**
+   * Covered chase (owner order, BetaStar even-fight grind): never walk
+   * a warrior down that sits under a live shooting gun without +50% -
+   * an even fight under cannon cover is a donation, not a duel, since
+   * the gun casts the deciding vote. Pure flags for the suite.
+   */
+  def coveredChase(isDragoon: Boolean, targetCovered: Boolean, advantaged: Boolean): Boolean =
+    isDragoon && targetCovered && ! advantaged
+
+  /**
    * Cannon pick legality (pure flags for the suite): live cannons wait
    * for +50% - the ladder chews what it can already hit instead of
    * trading hulls into an outranging gun. Free shots stay legal through

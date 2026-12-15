@@ -36,6 +36,8 @@ class FightRulesSuite extends AnyFunSuite {
       (off.copy(loneScout = true), (false, "LoneScout")),
       (off.copy(staticOutgunned = true), (false, "StaticOutgunned")),
       (off.copy(sunkenTrap = true), (false, "SunkenTrap")),
+      (off.copy(cannonKeepOff = true), (false, "CannonKeepOff")),
+      (off.copy(coveredChase = true), (false, "CoveredChase")),
       (off.copy(outOfContact = true), (false, "OutOfContact")),
       (off.copy(detonated = true),   (true,  "Detonated")),
       (off.copy(hugTank = true),     (true,  "HugTank")),
@@ -57,7 +59,7 @@ class FightRulesSuite extends AnyFunSuite {
       (off.copy(miners = true),      (true,  "Miners")),
       (off.copy(reave = true),       (true,  "Reave")),
       (off.copy(energized = true),   (true,  "Energized")))
-    assert(cases.size == 41)
+    assert(cases.size == 43)
     cases.foreach { case (facts, expected) =>
       assert(FightRules.decide(facts).contains(expected), expected)
     }
