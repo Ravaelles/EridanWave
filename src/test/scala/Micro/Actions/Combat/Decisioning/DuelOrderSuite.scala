@@ -21,11 +21,9 @@ class DuelOrderSuite extends AnyFunSuite {
 
   test("spending the volley is fighting") {
     assert(DuelOrder.fromPhase(FightPhase.Shoot) == DuelOrder.Fight)
-    assert(DuelOrder.fromPhase(FightPhase.CrucialShoot) == DuelOrder.Fight)
   }
 
   test("seeking contact is engaging") {
-    assert(DuelOrder.fromPhase(FightPhase.Search) == DuelOrder.Engage)
     assert(DuelOrder.fromPhase(FightPhase.Close) == DuelOrder.Engage)
   }
 

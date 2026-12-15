@@ -1,7 +1,7 @@
 package Micro.Actions.Combat.Decisioning
 
 import org.scalatest.funsuite.AnyFunSuite
-import Micro.Actions.Combat.Decisioning.Combat.{FightFlow, FightPhase}
+import Micro.Actions.Combat.Decisioning.Combat.{DuelOrder, FightFlow, FightPhase, UnitState}
 
 /**
  * FightFlow order: one ordered table of phases instead of the four
@@ -28,10 +28,21 @@ class FightFlowOrderSuite extends AnyFunSuite {
     assert(stages.map(_._1.name) == Vector("TopPriority"))
   }
 
-  test("the cut phases are gone from the table, not just empty") {
+  test("every table phase has a kernel row and a family (F7)") {
+    // The dead CrucialShoot/Search phases are gone from the vocabulary:
+    // every phase the table walks must be predicted by the kernel and
+    // owned by exactly one family, so no phase can exist in one place only.
     val phases = FightFlow.order.map(_._1)
-    assert( ! phases.contains(FightPhase.CrucialShoot))
-    assert( ! phases.contains(FightPhase.Search))
+    // Dodge is the survival pre-gate: it belongs to the Fleeing family,
+    // but stateOfPhase/fromPhase deliberately throw for it - survival
+    // preempts states and orders, so it owns neither.
+    assert(UnitState.family(UnitState.Fleeing).contains(FightPhase.Dodge))
+    val mapped = phases.filter(_ != FightPhase.Dodge)
+    mapped.foreach(p =>
+      assert(UnitState.family(UnitState.stateOfPhase(p)).contains(p), s"$p needs a family")
+    )
+    mapped.foreach(p =>
+      assert(DuelOrder.fromPhase(p) != null, s"$p needs an order"))
   }
 
   test("close never preempts shoot or kite: the table shoots, then yields, then closes") {

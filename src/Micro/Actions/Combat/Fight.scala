@@ -54,28 +54,38 @@ object Fight extends Action {
       return UnitControl.Claimed
     }
 
-    Follow(unit)
-    StrategicNuke(unit)
-    Cast(unit)
-    Spot(unit)
-    Stim(unit)
-    EmergencyBunk(unit)
-    Root(unit)
-    BeFlier(unit)
-    BeCombatSCV(unit)
-    BeVulture(unit)
-    BeRushingZealot(unit)
-    BeZealotVsZealot(unit)
-    BeDarkTemplar(unit)
-    BeCarrier(unit)
-    BeArbiter(unit)
-    BeReaver(unit)
-    BeMutalisk(unit)
-    Recharge(unit)
-    Bust(unit)
-    Stealth(unit)
-    StaticDefenseRepel(unit)
+    // Early exit (F8): Action.act already gates every later specialist
+    // on readiness, so this only stops spending calls and timing on
+    // specialists that cannot run this frame - no claim, no work.
+    // Break at the first claim, exactly like the dispatcher: a direct
+    // order past the engaged window must not let the next specialist
+    // double-order unchecked. OccupyBunker stays last after combat,
+    // and the worker exceptions above keep their early returns.
+    if (Follow(unit)) return UnitControl.Claimed
+    if (StrategicNuke(unit)) return UnitControl.Claimed
+    if (Cast(unit)) return UnitControl.Claimed
+    if (Spot(unit)) return UnitControl.Claimed
+    if (Stim(unit)) return UnitControl.Claimed
+    if (EmergencyBunk(unit)) return UnitControl.Claimed
+    if (Root(unit)) return UnitControl.Claimed
+    if (BeFlier(unit)) return UnitControl.Claimed
+    if (BeCombatSCV(unit)) return UnitControl.Claimed
+    if (BeVulture(unit)) return UnitControl.Claimed
+    if (BeRushingZealot(unit)) return UnitControl.Claimed
+    if (BeZealotVsZealot(unit)) return UnitControl.Claimed
+    if (BeDarkTemplar(unit)) return UnitControl.Claimed
+    if (BeCarrier(unit)) return UnitControl.Claimed
+    if (BeArbiter(unit)) return UnitControl.Claimed
+    if (BeReaver(unit)) return UnitControl.Claimed
+    if (BeMutalisk(unit)) return UnitControl.Claimed
+    if (Recharge(unit)) return UnitControl.Claimed
+    if (Bust(unit)) return UnitControl.Claimed
+    if (Stealth(unit)) return UnitControl.Claimed
+    if (StaticDefenseRepel(unit)) return UnitControl.Claimed
+
     unit.agent.combat.perform(unit)
+    if ( ! unit.ready) return UnitControl.Claimed
+
     OccupyBunker(unit)
     UnitControl.claimedIf(! unit.ready)
   }

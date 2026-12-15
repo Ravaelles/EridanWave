@@ -50,8 +50,8 @@ object PackCohesion extends BehaviorContract {
   /** Lonely company, in tiles: warriors this close count as the pack around the hull. */
   val lonelyMateTiles: Double = 4.0
 
-  /** Lonely company: this many live warrior mates nearby means the hull is not alone. */
-  val lonelyMates: Int = 2
+  /** Lonely company (F11): this many hulls, self included, nearby means the hull is not alone. */
+  val lonelyIncludingSelf: Int = 2
 
   /** Chain ball, in zealots: past this many blades out the ball never trickles alone. */
   val chainZealots: Int = 3
@@ -62,8 +62,8 @@ object PackCohesion extends BehaviorContract {
   /** Close company, in tiles: buddies inside this fight together, never alone. */
   val companyTiles: Double = 1.5
 
-  /** Close company, in warriors: this many hulls (self included) means the hull is not alone. */
-  val companyMates: Int = 2
+  /** Close company, in warriors (F11): this many hulls (self included) means the hull is not alone. */
+  val companyIncludingSelf: Int = 2
 
   /** Lone-duel window, in tiles: foes and friends inside this decide whether the duel is lost. */
   val brawlTiles: Double = 5.0
@@ -110,10 +110,10 @@ object PackCohesion extends BehaviorContract {
     friendNear5: Int,
     matesNear15: Int): Option[String] =
     if (retreating) None
-    else if (matesNear15 >= companyMates) None
+    else if (matesNear15 >= companyIncludingSelf) None
     else if (combatUnits <= earlyArmyUnits && isZealot && distCentroidTiles > zealotStickTiles) Some("stick")
     else if (combatUnits <= earlyArmyUnits && isDragoon && distCentroidTiles > dragoonRecallTiles) Some("recall")
-    else if (distCentroidTiles > lonelyTiles && matesNear4 < lonelyMates) Some("lonely")
+    else if (distCentroidTiles > lonelyTiles && matesNear4 < lonelyIncludingSelf) Some("lonely")
     else if (ladderOnly && isZealot && zealotsInSquad > chainZealots && distZealotMateTiles > chainMateTiles && distCentroidTiles > rejoinArriveTiles) Some("chain")
     else if (ladderOnly && isZealot && foeNear5 > friendNear5 && distZealotMateTiles > brawlTiles && distCentroidTiles > brawlTiles) Some("overmatched")
     else None

@@ -1907,13 +1907,11 @@ class KiteDecisionSuite extends AnyFunSuite {
       canAct = true,
       dodgeNeeded = false,
       marchOwnsFeet = false,
-      crucialVictimArmed = false,
       retreatOrdered = false,
       loadedShot = false,
       kiteWanted = verdict != StandDown,
       dressHolds = false,
       closeCalled = true,
-      searchWanted = false,
       forcedDuel = false,
       drillStandsDown = false)
     assert(FightPhaseKernel.phaseFor(snapshot) == FightPhase.Kite)
@@ -1970,13 +1968,11 @@ class KiteDecisionSuite extends AnyFunSuite {
       canAct = true,
       dodgeNeeded = false,
       marchOwnsFeet = false,
-      crucialVictimArmed = false,
       retreatOrdered = false,
       loadedShot = false,
       kiteWanted = verdict != StandDown,
       dressHolds = false,
       closeCalled = false,
-      searchWanted = false,
       forcedDuel = false,
       drillStandsDown = false)
     assert(FightPhaseKernel.phaseFor(snapshot) == FightPhase.March)

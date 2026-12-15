@@ -102,11 +102,10 @@ private[Decisioning] object WalkStage extends BehaviorStage("Walk", DispatchBand
     // left to dress for the mop-up roams instead of milling. An
     // unmoved hull reads the stuck rule above: the dress never pins
     // feet that go nowhere.
-    val dressHeld = dressHeldNow
-    val retreatHeld = retreatHeldNow
     val hasVisibleEnemies = With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior)
-    val freshExists = freshExistsNow
-    if ( ! mopUpOwnsUnclaimed(dressHeld, retreatHeld, hasVisibleEnemies, freshExists) && ! stuckMopUp) return UnitControl.Declined
+    // One vintage (F9): dressHeldNow/retreatHeldNow/freshExistsNow above
+    // are the same reads - no second names to drift.
+    if ( ! mopUpOwnsUnclaimed(dressHeldNow, retreatHeldNow, hasVisibleEnemies, freshExistsNow) && ! stuckMopUp) return UnitControl.Declined
     // One roam vintage for both legs below (owner order, unit-state
     // follow-up N1): the hunt and the search roam the same spot
     // through the same flicker instead of trading destinations.
@@ -114,7 +113,5 @@ private[Decisioning] object WalkStage extends BehaviorStage("Walk", DispatchBand
     if (HuntBehavior.run(unit, roamHeld, stuckMopUp)) return UnitControl.Claimed
 
     return UnitControl.claimedIf(SearchBehavior.run(unit, roamHeld, stuckMopUp))
-
-    UnitControl.Declined
   }
 }

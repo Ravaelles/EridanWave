@@ -54,7 +54,7 @@ object VolleyHold {
    * holding that volley parks the hull in silence. Inside the epsilon
    * the shot is real; on the line the hull closes instead of holding.
    */
-  var rangeEpsilonTiles: Double = 0.05
+  val rangeEpsilonTiles: Double = 0.05
 
   /**
    * Truly in range (pure pixels for the suite): edge distance inside
@@ -74,13 +74,13 @@ object VolleyHold {
     * stays latched (rule 10): engage past 2.0, release inside 1.5, hold
     * the side between so no future reader flaps on the edge.
     */
-  var lateVolleyEngageTiles: Double = 2.0
+  val lateVolleyEngageTiles: Double = 2.0
 
   /** Late-volley release, in tiles: the wait ends once the slow blade
     * closes inside this - the volley lands point-blank instead of at
     * max reach. Fast blades never engage the wait at all.
     */
-  var lateVolleyReleaseTiles: Double = 1.5
+  val lateVolleyReleaseTiles: Double = 1.5
 
   /**
    * Point-blank band, in tiles (owner order, 16Drag vanguard): a loaded

@@ -142,13 +142,11 @@ class SquadEngageHandoverSuite extends AnyFunSuite with StarEngineSuite {
             retreatHeld = false,
             hasVisibleEnemies = foes.nonEmpty,
             freshExists = false),
-          crucialVictimArmed = false,
           retreatOrdered = false,
           loadedShot = o.cooldownLeft <= 0 && foes.exists(f => inRange(o, f)),
           kiteWanted = o.cooldownLeft > 0 && foes.exists(f => o.dist(f) <= kitePressTiles * 32.0),
           dressHolds = held == MotionVerdict.Dress,
           closeCalled = nearestFoe.exists(f => o.dist(f) > o.rangeAgainst(f)),
-          searchWanted = false,
           forcedDuel = false,
           drillStandsDown = squad == SquadState.FormationPending &&
             o.hp.toInt >= Micro.Actions.Combat.Decisioning.Kiting.KiteProfiles.DragoonVsDragoons.contactHp)

@@ -9,7 +9,9 @@ import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Actions.Combat.Decisioning.Combat.Engage.{ClusterRejoinStage, FormationDuelStage}
 import Micro.Agency.CommanderCore
+import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Micro.Actions.Combat.Decisioning.Kiting.KiteProfiles
 import Tactic.Squads.Decisions.{SquadRally, SquadState}
 import Utilities.?
 
@@ -33,11 +35,16 @@ object FightDispatcher extends BehaviorContract {
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /**
-   * Pre-gates run before any hint: survival, crucial victims and
-   * retreat own the top of the table whatever the kernel predicts.
+   * Pre-gates run before any hint: survival and retreat own the top
+   * of the table whatever the kernel predicts.
    */
   private val preGatePhases: Set[FightPhase] =
-    Set(FightPhase.Dodge, FightPhase.CrucialShoot, FightPhase.Retreat)
+    Set(FightPhase.Dodge, FightPhase.Retreat)
+
+  /** March stages, hoisted once (F13): the backstop reads them per
+    * unclaimed Closing frame instead of rebuilding a table map. */
+  private val marchStages: Vector[(BehaviorStage, Boolean)] =
+    FightFlow.order.find(_._1 == FightPhase.March).map(_._2).getOrElse(Vector.empty)
 
   /**
    * State-exclusive walk (owner order, unit-state dispatch): the
@@ -57,9 +64,8 @@ object FightDispatcher extends BehaviorContract {
 
   /**
    * Far-pack whitelist (owner order): past eight tiles the only
-   * duel claims are survival (Dodge), the always-attack answer
-   * (CrucialShoot), leaving (Retreat) and the rally walk home - the
-   * Formation duel stage carries the walk beside its dress legs (its
+   * duel claims are survival (Dodge), leaving (Retreat) and the rally
+   * walk home - the Formation duel stage carries the walk beside its dress legs (its
    * own gates own those frames), the cluster rejoins beside it, and
    * the march owns the feet through its own phase. Everything else
    * stands down instead of posing, chasing or milling.
@@ -78,12 +84,21 @@ object FightDispatcher extends BehaviorContract {
     // A forming squad never duels (owner order, 15Drag_v_16Drag): while
     // the line drills or holds formed, the dispatch walks the Advancing
     // family (dress plus march) whatever the snapshot says - no duel
-    // walks a hull out of the forming line. Contact flips the squad to
-    // Fighting by itself; retreats never form; lone hulls keep their
-    // duel. Time-bounded by the drill clock with contact and pressure
-    // release, and the kernel prediction keeps reading the snapshot
-    // (the shadow names the forming frames instead of hiding them).
-    val effectiveState = if (unit.squad.exists(squad => {
+    // walks a hull out of the forming line. One exception owns the
+    // wounded hull (owner order, 1DragWounded; F1): a dragoon below the
+    // contact-survival floor keeps the Kite phase while its squad
+    // drills - the KiteDuelStage fast lane owns that frame, and the
+    // KitePack allow-list already voted for it. Healthy hulls keep the
+    // drill discipline, so the line never loses a sound gun to the
+    // yield. Contact flips the squad to Fighting by itself; retreats
+    // never form; lone hulls keep their duel. Time-bounded by the drill
+    // clock with contact and pressure release, and the kernel
+    // prediction keeps reading the snapshot (the shadow names the
+    // forming frames instead of hiding them).
+    val woundedKiting = Protoss.Dragoon(unit) &&
+      unit.totalHealth < KiteProfiles.DragoonVsDragoons.contactHp
+    val effectiveState = if (woundedKiting) UnitState.Kiting
+    else if (unit.squad.exists(squad => {
       val form = SquadState.update(squad, With.frame)
       form == SquadState.FormationPending || form == SquadState.FormationReady
     })) UnitState.Advancing else state
@@ -91,7 +106,7 @@ object FightDispatcher extends BehaviorContract {
     val groups = groupsFor(effectiveState, walkTech)
     // Far-pack clamp (owner order): past eight tiles from the pack
     // centroid the hull rallies instead of dueling - survival, retreat
-    // and the always-attack answer keep their claims, everything else
+    // keep their claims, everything else
     // stands down so no leg poses, chases or mills instead of rejoining.
     // Squadless hulls keep today's dispatch (no pack means no leash to
     // measure) and the walk gait keeps its own (the march never duels).
@@ -136,7 +151,7 @@ object FightDispatcher extends BehaviorContract {
     var backstopClaimed = false
     if (UnitState.backstopMarch(state, claimed, combat.foeNearContact)) {
       Debugging.Probe.note("MarchBackstop", unit.id, s"state=${state.key}")
-      val march = FightFlow.order.toMap.apply(FightPhase.March)
+      val march = marchStages
       var j = 0
       var phaseRan = false
       while (j < march.length && ! claimed) {
@@ -150,22 +165,27 @@ object FightDispatcher extends BehaviorContract {
       }
       if (phaseRan) ran += FightPhase.March
     }
-    CommanderCore.resolveBids(unit)
+        // The bid window stays OPEN past the walk (F2): CombatEngagement
+    // runs the tail inside it and this resolve arbitrates everything
+    // posted, dispatch and tail alike - one resolve per engage. An
+    // unready hull posts nothing (the door drops slept frames); the
+    // resolve below only clears the window for the next unit.
     // Blank-duel tripwire (owner order, 5Drag_v_Lings): an unclaimed frame
     // names who owned it - phases the squad state vetoed outright versus
     // phases whose gates declined. State vetoes (scattered drill, chaos)
     // and doctrine declines (worth, outlier, holds) read identically in
-    // the act chain; here they never do. Change-only.
-    // An unclaimed frame inside the family is an explicit hold (owner
-    // order, unit-state dispatch): the state owned the frame and no leg
-    // fired - the hull keeps its orders instead of falling through to
-    // an alien phase. Named here, change-only like every other probe.
-    if ( ! claimed) {
+    // the act chain; here they never do. Change-only. An unclaimed frame
+    // inside the family is an explicit hold (owner order, unit-state
+    // dispatch): the state owned the frame and no leg fired - the hull
+    // keeps its orders instead of falling through to an alien phase.
+    // The drill state is the one vintage the dispatcher read above -
+    // the probe names it instead of re-ticking update (frame-cached,
+    // but one read site owns the frame).
+    if (!claimed) {
       Debugging.Probe.note("UnitHold", unit.id, s"state=${state.key}")
-      val squadState = unit.squad.map(s => Tactic.Squads.Decisions.SquadState.update(s, Lifecycle.With.frame).toString).getOrElse("Squadless")
+      val squadState = unit.squad.map(s => Tactic.Squads.Decisions.SquadState.state(s).toString).getOrElse("Squadless")
       Debugging.Probe.note("DuelBlank", unit.id, s"state=$squadState ran=[${ran.map(_.key).mkString(",")}] vetoed=[${vetoed.map(_.key).mkString(",")}] tech=${combat.technique}")
     }
-
     (claimed, phase, backstopClaimed)
   }
 }

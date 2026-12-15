@@ -6,10 +6,11 @@ import org.scalatest.funsuite.AnyFunSuite
  * UnitState: one state per unit per frame, decided once in a pure
  * kernel. The state names who owns the frame - the dispatcher only
  * walks that family's phases. Each row pins the same priority the
- * phase kernel pins: dodge beats march-owned feet, feet beat crucial
- * victims, victims beat retreat, retreat beats the volley, the volley
- * beats the hunt, the hunt beats the kite, the kite beats the dress,
- * the dress beats the close, the close beats the march.
+ * phase kernel pins: dodge beats march-owned feet, feet beat retreat,
+ * retreat beats the volley, the volley beats the kite, the kite beats
+ * the dress, the dress beats the close, the close beats the march.
+ * F7: the dead CrucialShoot/Search rows are gone - neither phase had
+ * a group in the live table.
  */
 class UnitStateSuite extends AnyFunSuite {
 
@@ -17,13 +18,11 @@ class UnitStateSuite extends AnyFunSuite {
     canAct = true,
     dodgeNeeded = false,
     marchOwnsFeet = false,
-    crucialVictimArmed = false,
     retreatOrdered = false,
     loadedShot = false,
     kiteWanted = false,
     dressHolds = false,
     closeCalled = false,
-    searchWanted = false,
     forcedDuel = false,
     drillStandsDown = false)
 
@@ -32,10 +31,10 @@ class UnitStateSuite extends AnyFunSuite {
     assert(UnitState.family(UnitState.Idle) == Set(FightPhase.March))
   }
 
-  test("dodge and retreat are fleeing, crucial victims are fighting") {
+  test("dodge and retreat are fleeing") {
     assert(UnitState.stateFor(base.copy(dodgeNeeded = true)) == UnitState.Fleeing)
     assert(UnitState.stateFor(base.copy(retreatOrdered = true)) == UnitState.Fleeing)
-    assert(UnitState.stateFor(base.copy(crucialVictimArmed = true)) == UnitState.Fighting)
+    assert(UnitState.stateFor(base.copy(loadedShot = true)) == UnitState.Fighting)
   }
 
   test("march-owned feet are advancing, never fighting") {
@@ -43,9 +42,9 @@ class UnitStateSuite extends AnyFunSuite {
     assert(UnitState.stateFor(base.copy(marchOwnsFeet = true, loadedShot = true, kiteWanted = true)) == UnitState.Advancing)
   }
 
-  test("a loaded gun is fighting: crucial victims, shoot plus the duel close, no march, no dress") {
+  test("a loaded gun is fighting: shoot plus the duel close, no march, no dress") {
     assert(UnitState.stateFor(base.copy(loadedShot = true)) == UnitState.Fighting)
-    assert(UnitState.family(UnitState.Fighting) == Set(FightPhase.CrucialShoot, FightPhase.Shoot, FightPhase.Close))
+    assert(UnitState.family(UnitState.Fighting) == Set(FightPhase.Shoot, FightPhase.Close))
   }
 
   test("a pressed cooling hull is kiting, and kite walks alone") {
@@ -54,10 +53,9 @@ class UnitStateSuite extends AnyFunSuite {
     assert(UnitState.family(UnitState.Kiting) == Set(FightPhase.Kite))
   }
 
-  test("ghosts and broken lines are closing: hunt plus close, never march") {
-    assert(UnitState.stateFor(base.copy(searchWanted = true)) == UnitState.Closing)
+  test("a broken line is closing: the duel close, never march") {
     assert(UnitState.stateFor(base.copy(closeCalled = true)) == UnitState.Closing)
-    assert(UnitState.family(UnitState.Closing) == Set(FightPhase.Search, FightPhase.Close))
+    assert(UnitState.family(UnitState.Closing) == Set(FightPhase.Close))
   }
 
   test("a dressed line and the open field are advancing") {
@@ -66,14 +64,14 @@ class UnitStateSuite extends AnyFunSuite {
     assert(UnitState.family(UnitState.Advancing) == Set(FightPhase.Dress, FightPhase.March))
   }
 
-  test("fleeing owns survival only: dodge, crucial victims, retreat") {
-    assert(UnitState.family(UnitState.Fleeing) == Set(FightPhase.Dodge, FightPhase.CrucialShoot, FightPhase.Retreat))
+  test("fleeing owns survival only: dodge and retreat") {
+    assert(UnitState.family(UnitState.Fleeing) == Set(FightPhase.Dodge, FightPhase.Retreat))
   }
 
   test("every non-survival phase belongs to exactly one state") {
     val all = Vector(
-      FightPhase.CrucialShoot, FightPhase.Retreat,
-      FightPhase.Shoot, FightPhase.Search, FightPhase.Kite,
+      FightPhase.Retreat,
+      FightPhase.Shoot, FightPhase.Kite,
       FightPhase.Dress, FightPhase.Close, FightPhase.March)
     assert(all.map(UnitState.stateOfPhase).toSet.size == 5)
     assert(all.forall(p => UnitState.family(UnitState.stateOfPhase(p)).contains(p)))
@@ -97,10 +95,8 @@ class UnitStateSuite extends AnyFunSuite {
       base.copy(canAct = false),
       base.copy(dodgeNeeded = true),
       base.copy(marchOwnsFeet = true),
-      base.copy(crucialVictimArmed = true),
       base.copy(retreatOrdered = true),
       base.copy(loadedShot = true),
-      base.copy(searchWanted = true),
       base.copy(kiteWanted = true),
       base.copy(dressHolds = true),
       base.copy(closeCalled = true),
@@ -110,6 +106,17 @@ class UnitStateSuite extends AnyFunSuite {
       s"state ${UnitState.stateFor(s)} must walk phase ${FightPhaseKernel.phaseFor(s)}"))
   }
 
+  test("an en-route hull only walks: family March, Joining state") {
+    // Owner order (Reinforcement): joining preempts the duel but never
+    // survival or the spent volley - retreat still flees, a loaded shot
+    // still fights, everything else yields to the walk.
+    assert(UnitState.stateFor(base.copy(joining = true, retreatOrdered = true)) == UnitState.Fleeing)
+    assert(UnitState.stateFor(base.copy(joining = true, loadedShot = true)) == UnitState.Fighting)
+    assert(UnitState.stateFor(base.copy(joining = true)) == UnitState.Joining)
+    assert(UnitState.stateFor(base.copy(joining = true, kiteWanted = true, dressHolds = true, closeCalled = true)) == UnitState.Joining)
+    assert(UnitState.family(UnitState.Joining) == Set(FightPhase.March))
+  }
+
   test("the two vocabularies agree: every order reads its state") {
     // Owner order (unit-state dispatch): DuelOrder names the frame for
     // the trace, UnitState names its owner for the walk - the table
@@ -117,13 +124,12 @@ class UnitStateSuite extends AnyFunSuite {
     // vocabulary drifts silently. Dodge never maps: survival preempts
     // before any order or state is read.
     val pairs = Vector(
-      (FightPhase.CrucialShoot, DuelOrder.Fight, UnitState.Fighting),
       (FightPhase.Retreat, DuelOrder.Retreat, UnitState.Fleeing),
       (FightPhase.Shoot, DuelOrder.Fight, UnitState.Fighting),
-      (FightPhase.Search, DuelOrder.Engage, UnitState.Closing),
       (FightPhase.Kite, DuelOrder.Kite, UnitState.Kiting),
       (FightPhase.Dress, DuelOrder.Move, UnitState.Advancing),
       (FightPhase.Close, DuelOrder.Engage, UnitState.Closing),
+      (FightPhase.Joining, DuelOrder.Move, UnitState.Joining),
       (FightPhase.March, DuelOrder.Move, UnitState.Advancing))
     pairs.foreach { case (phase, order, state) =>
       assert(DuelOrder.fromPhase(phase) == order, s"$phase must read $order")

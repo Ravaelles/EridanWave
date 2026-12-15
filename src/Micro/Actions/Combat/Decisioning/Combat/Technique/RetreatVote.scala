@@ -125,6 +125,16 @@ object RetreatVote {
             With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
             unitsScore,
             nearestArmedTiles) ||
+            // F6 parity with the march arm: the weak handful holds home
+            // under a Sunken shadow. Without this vote the technique
+            // tick overwrote the march tick with false in the same
+            // frame, so the held army verdict depended on tick order.
+            // Same owner, same gate (owner order, Sprint-2 follow-up).
+            NaturalChokeRetreat.shouldHoldHome(
+              With.enemies.exists(_.isZerg),
+              With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
+              unitsScore,
+              nearestSunkenTiles) ||
             Tactic.Squads.Decisions.PvZWeakRetreat.shouldRetreat(
               With.enemies.exists(_.isZerg),
               With.units.ours.count(u => u.alive && Protoss.Dragoon(u)),

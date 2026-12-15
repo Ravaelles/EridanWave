@@ -16,8 +16,10 @@ import org.scalatest.funsuite.AnyFunSuite
  *
  * Engine approximations, all documented: one pooled HP bar (shields
  * read as the first 80 damage), no formations (Dress never holds, the
- * line kits open-field), no storms or crucial victims (Dodge and
- * CrucialShoot stay covered by unit tests and their own suites).
+ * line kits open-field), no storms or crucial victims (Dodge stays
+ * covered by unit tests and its own suites; the dead CrucialShoot
+ * phase and its field were removed in F7, so neither seeder here
+ * passes one any more).
  */
 class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
 
@@ -50,7 +52,6 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
       canAct = me.alive,
       dodgeNeeded = false,
       marchOwnsFeet = false,
-      crucialVictimArmed = false,
       retreatOrdered = retreatOrdered,
       loadedShot = loaded,
       kiteWanted = nearest.isDefined && ((cooling && pressed) ||
@@ -60,7 +61,6 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
         (terranPress && KitePress.pressesTerran(pvt, cooling, gunsNear))),
       dressHolds = false,
       closeCalled = nearest.exists(f => me.dist(f) > me.rangeAgainst(f)),
-      searchWanted = false,
       forcedDuel = false,
       drillStandsDown = false)
   }
@@ -69,8 +69,8 @@ class FightFlowDoctrineSuite extends AnyFunSuite with StarEngineSuite {
   private def act(me: Body, world: World, foes: Seq[Body], phase: FightPhase, home: (Double, Double)): Directive = {
     val live = foes.filter(_.alive)
     phase match {
-      case FightPhase.Retreat | FightPhase.March => MoveTo(home._1, home._2)
-      case FightPhase.Shoot | FightPhase.Close | FightPhase.Search =>
+      case FightPhase.Retreat | FightPhase.March | FightPhase.Joining => MoveTo(home._1, home._2)
+      case FightPhase.Shoot | FightPhase.Close =>
         live.filter(f => me.canHit(f)).sortBy(me.dist).headOption.map(Chase).getOrElse(MoveTo(home._1, home._2))
       case FightPhase.Kite =>
         live.sortBy(me.dist).headOption match {

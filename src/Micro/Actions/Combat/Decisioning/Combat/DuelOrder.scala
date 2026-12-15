@@ -33,18 +33,18 @@ object DuelOrder {
   /**
    * Phase vocabulary, pinned: the shipped table's grouping in the five
    * orders. Dress reads Move - the feet own the frame while the gun
-   * only positions (revisit if Abuse earns its own order). Search reads
-   * Engage - both its stages seek contact to kill.
+   * only positions (revisit if Abuse earns its own order). F7: the dead
+   * CrucialShoot (Fight) and Search (Engage) rows are gone with their
+   * phases - the table never walked them.
    */
   def fromPhase(phase: FightPhase): DuelOrder =
     phase match {
       case FightPhase.Retreat                => Retreat
       case FightPhase.Shoot                  => Fight
-      case FightPhase.CrucialShoot           => Fight
-      case FightPhase.Search                 => Engage
       case FightPhase.Kite                   => Kite
       case FightPhase.Dress                  => Move
       case FightPhase.Close                  => Engage
+      case FightPhase.Joining                => Move
       case FightPhase.March                  => Move
       case FightPhase.Dodge                  => throw new IllegalArgumentException("survival preempts orders")
     }

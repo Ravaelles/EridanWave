@@ -53,19 +53,27 @@ class CombatEngagement(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
     val (claimed, phase, backstopClaimed) = FightDispatcher.dispatch(unit, combat, techAdvance, advance, unitState)
     EngagementAudit.auditDispatch(unit, combat, techAdvance, advance,
       EngagementAudit.FrameAudit(snapshot, predictedOrder, unitState, phase, claimed, backstopClaimed))
-    // Tail net: whoever the phases leave behind cools down through it.
-    if ( ! claimed) {
-      EngagementTail.run(unit, combat, advance, unitState)
-    }
+    // Tail net, INSIDE the bid window (F2, one resolve per engage): the
+    // dispatch left the window open, so the tail's orders post as bids
+    // and the single resolve below arbitrates dispatch and tail alike -
+    // never a second, unarbitrated writer after it. Whoever the phases
+    // leave behind cools down through it. Only ready hulls post (the
+    // door drops slept frames); the unready branch resolves below to
+    // clear the same window.
+    val tailClaimed = if (!claimed) EngagementTail.run(unit, combat, advance, unitState) else false
 
     if (unit.ready) {
+      // The one resolve: dispatch and tail bids arbitrate here, once.
+      // BreakFormation afterwards only sets combat flags (plus clears
+      // the perch) - it issues no order, so it never races the winner.
+      CommanderCore.resolveBids(unit)
       BreakFormation.resolve(unit, combat)
       EngagementAudit.auditReady(unit, combat)
     } else {
       // Unready on entry: no bids were posted (the seam drops slept
       // frames), the resolve only clears the window for the next unit.
       CommanderCore.resolveBids(unit)
-      EngagementAudit.auditUnready(unit, combat, claimed)
+      EngagementAudit.auditUnready(unit, combat, claimed || tailClaimed)
     }
     unit.unready
   }

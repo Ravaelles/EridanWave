@@ -238,6 +238,11 @@ trait MacroCounting {
 
   def enemyDarkTemplarLikely: Boolean = (
     With.fingerprints.dtRush()
+    // Direct sighting (owner order 2026-12-15 vs BetaStar): a DT once
+    // seen stays in everEnemy for the whole game, so the board and the
+    // PvP gameplans read true from the first visible frame instead of
+    // waiting on the sampled UnitsShown table or a late fingerprint.
+    || With.units.everEnemy.exists(Protoss.DarkTemplar)
     || enemyHasUpgrade(Protoss.ZealotSpeed)
     || enemiesShown(Protoss.DarkTemplar, Protoss.HighTemplar, Protoss.Archon, Protoss.DarkArchon, Protoss.TemplarArchives, Protoss.ArbiterTribunal, Protoss.Arbiter) > 0
     // Memory (owner order 2026-12-08 vs BetaStar): a recent DT rush
@@ -263,6 +268,7 @@ trait MacroCounting {
    */
   def enemyDarkTemplarConfirmed: Boolean = (
     With.fingerprints.dtRush()
+    || With.units.everEnemy.exists(Protoss.DarkTemplar)
     || enemiesShown(Protoss.DarkTemplar, Protoss.TemplarArchives, Protoss.ArbiterTribunal, Protoss.Arbiter) > 0
   )
 

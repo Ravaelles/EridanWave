@@ -35,13 +35,27 @@ object SquadTargeting extends BehaviorContract {
     squad.setTargets(rankForArmy(squad, Maff.orElse(targetCombat, targetHall, unrankedTargets).toVector).sortBy( ! _.unitClass.isWorker))
   }
 
+  // F12 range cost: distance from the squad PLUS distance from its
+  // goal (vicinity). The two anchors coincide for several callers
+  // (defense squads post attackCentroidKey as vicinity; attack squads
+  // post the attack centroid), so there the sum is 2x one distance - a
+  // scale, monotone within the squad, which still outranks the fixed
+  // 160px visibility/staleness penalties more strongly. When the
+  // anchors differ (a base heart as vicinity), the sum keeps the
+  // nearer-of-two ordering off the table and ranks the middle
+  // targets first instead. Read as one blended cost, not two counts
+  // of the same distance; changing either weight is a targeting
+  // behaviour change and needs its own A/B.
+  def rangeCost(group: Squad, target: UnitInfo): Double = {
+    target.pixelDistanceCenter(group.centroidKey) + target.pixelDistanceCenter(group.vicinity)
+  }
+
   def rankForArmy(squad: Squad, targets: Vector[UnitInfo]): Vector[UnitInfo] = {
     targets.sortBy(t =>
         ?(t.visible,                                  0, 32 * 5)
       + ?(t.pixel == t.pixelObserved,                 0, 32 * 5)
       + ?(t.unitClass.isWorker || squad.engagedUpon,  0, 32 * 5)
-      + t.pixelDistanceCenter(squad.centroidKey)
-      + t.pixelDistanceCenter(squad.vicinity))
+      + rangeCost(squad, t))
   }
 
   def unrankedEnRouteTo(group: FriendlyUnitGroup, to: Pixel): Set[UnitInfo] = {

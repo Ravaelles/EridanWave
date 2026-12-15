@@ -153,7 +153,12 @@ abstract class Squad extends Tactic with FriendlyUnitGroup with BehaviorContract
     _enemiesNext = swapEnemies
   }
 
-  @inline final def formationEngage     : Option[Formation] = formations.dropRight(1).headOption
+  // Engage is the first posted formation (the march line), disengage
+  // the last: with one or none posted, engage stays empty so
+  // `formation` falls back to disengage. Written plainly: the old
+  // dropRight(1).headOption read the same first element on every
+  // size, so this changes no frame, only the reading.
+  @inline final def formationEngage     : Option[Formation] = if (formations.size >= 2) formations.headOption else None
   @inline final def formationDisengage  : Option[Formation] = formations.lastOption
   @inline final def formation           : Option[Formation] = ?(fightConsensus, formationEngage.orElse(formationDisengage), formationDisengage)
 

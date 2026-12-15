@@ -16,7 +16,7 @@ sealed trait UnitState { def key: String }
 
 object UnitState {
 
-  /** Leaving: dodge, crucial victims, retreat. Guns stay silent. */
+  /** Leaving: dodge and retreat. Guns stay silent. */
   case object Fleeing extends UnitState { val key: String = "Fleeing" }
 
   /** Killing what is in reach: the volley plus the duel close. */
@@ -25,11 +25,15 @@ object UnitState {
   /** Yielding while cooling: the kite alone, loaded volleys plant. */
   case object Kiting extends UnitState { val key: String = "Kiting" }
 
-  /** Closing to kill: ghost hunts plus the duel close. */
+  /** Closing to kill: the duel close. */
   case object Closing extends UnitState { val key: String = "Closing" }
 
   /** Feet own the frame: dressing, leashing, rejoining, marching. */
   case object Advancing extends UnitState { val key: String = "Advancing" }
+
+  /** En route to the pack: only survival, retreat, a loaded shot and
+    * the march walk - no dress, no kite, no duel close while travelling. */
+  case object Joining extends UnitState { val key: String = "Joining" }
 
   /** No orders, no duel: the feet belong to no fight, walk only. */
   case object Idle extends UnitState { val key: String = "Idle" }
@@ -37,11 +41,16 @@ object UnitState {
   def stateFor(s: FightSnapshot): UnitState =
     if ( ! s.canAct) Idle
     else if (s.dodgeNeeded) Fleeing
+    // En route (owner order): retreat and a loaded shot preempt the
+    // walk, everything else yields - a fresh hull travelling to a
+    // forming pack never dresses, kites or closes beside it. Only
+    // joining=true reads this row; the old order below is untouched.
+    else if (s.joining && s.retreatOrdered) Fleeing
+    else if (s.joining && s.loadedShot) Fighting
+    else if (s.joining) Joining
     else if (s.marchOwnsFeet) Advancing
-    else if (s.crucialVictimArmed) Fighting
     else if (s.retreatOrdered) Fleeing
     else if (s.loadedShot) Fighting
-    else if (s.searchWanted) Closing
     else if (s.kiteWanted && ! s.drillStandsDown) Kiting
     else if (s.forcedDuel) Closing
     else if (s.dressHolds) Advancing
@@ -50,18 +59,20 @@ object UnitState {
 
   /**
    * The only phases the state may walk, below the pre-gates the
-   * dispatcher always runs first (Dodge, CrucialShoot, Retreat own
-   * survival whatever the state says). Disjoint by construction
-   * outside the pre-gates: Shoot and Close belong to Fighting, Kite
-   * to Kiting, Search and Close to Closing, Dress and March to
-   * Advancing, March alone to Idle.
+   * dispatcher always runs first (Dodge and Retreat own survival
+   * whatever the state says). Disjoint by construction outside the
+   * pre-gates: Shoot and Close belong to Fighting, Kite to Kiting,
+   * Close to Closing, Dress and March to Advancing, March alone to
+   * Idle. F7: the dead CrucialShoot and Search phases are gone from
+   * every family - the table never walked them.
    */
   def family(state: UnitState): Set[FightPhase] = state match {
-    case Fleeing   => Set(FightPhase.Dodge, FightPhase.CrucialShoot, FightPhase.Retreat)
-    case Fighting  => Set(FightPhase.CrucialShoot, FightPhase.Shoot, FightPhase.Close)
+    case Fleeing   => Set(FightPhase.Dodge, FightPhase.Retreat)
+    case Fighting  => Set(FightPhase.Shoot, FightPhase.Close)
     case Kiting    => Set(FightPhase.Kite)
-    case Closing   => Set(FightPhase.Search, FightPhase.Close)
+    case Closing   => Set(FightPhase.Close)
     case Advancing => Set(FightPhase.Dress, FightPhase.March)
+    case Joining   => Set(FightPhase.March)
     case Idle      => Set(FightPhase.March)
   }
 
@@ -82,13 +93,12 @@ object UnitState {
    */
   def stateOfPhase(phase: FightPhase): UnitState = phase match {
     case FightPhase.Dodge        => throw new IllegalArgumentException("survival preempts states")
-    case FightPhase.CrucialShoot => Fighting
     case FightPhase.Retreat      => Fleeing
     case FightPhase.Shoot        => Fighting
-    case FightPhase.Search       => Closing
     case FightPhase.Kite         => Kiting
     case FightPhase.Dress        => Advancing
     case FightPhase.Close        => Closing
+    case FightPhase.Joining      => Joining
     case FightPhase.March        => Advancing
   }
 }

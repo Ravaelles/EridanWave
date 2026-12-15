@@ -40,7 +40,7 @@ class PackCohesionSuite extends AnyFunSuite {
     // alone donates the ball.
     assert(PackCohesion.lonelyTiles == 8.0)
     assert(PackCohesion.lonelyMateTiles == 4.0)
-    assert(PackCohesion.lonelyMates == 2)
+    assert(PackCohesion.lonelyIncludingSelf == 2)
     assert(PackCohesion.row(false, false, 30, 8.01, 0, retreating = false, 0, Double.PositiveInfinity, ladderOnly = true, 0, 5, matesNear15 = 1).contains("lonely"))
     assert(PackCohesion.row(false, false, 30, 30.0, 1, retreating = false, 0, Double.PositiveInfinity, ladderOnly = true, 0, 5, matesNear15 = 1).contains("lonely"))
     assert(PackCohesion.row(false, false, 30, 8.0, 0, retreating = false, 0, Double.PositiveInfinity, ladderOnly = true, 0, 5, matesNear15 = 1).isEmpty)
@@ -93,7 +93,7 @@ class PackCohesionSuite extends AnyFunSuite {
     // the centroid, the census or the duel says. The count includes the
     // hull itself, so two means a pair fighting together.
     assert(PackCohesion.companyTiles == 1.5)
-    assert(PackCohesion.companyMates == 2)
+    assert(PackCohesion.companyIncludingSelf == 2)
     assert(PackCohesion.row(true, false, 3, 30.0, 0, retreating = false, 0, Double.PositiveInfinity, ladderOnly = true, 0, 5, matesNear15 = 2).isEmpty)
     assert(PackCohesion.row(true, false, 3, 30.0, 0, retreating = false, 0, Double.PositiveInfinity, ladderOnly = true, 4, 1, matesNear15 = 3).isEmpty)
     assert(PackCohesion.row(true, false, 3, 30.0, 0, retreating = false, 4, 1.01, ladderOnly = true, 3, 1, matesNear15 = 2).isEmpty)

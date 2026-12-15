@@ -436,17 +436,19 @@ object SquadState extends PerGame {
     // Drill spread reads the heart, never a latched outlier: a lone
     // chase sprinting ahead fans max-min past the enter edge and re-arms
     // everyone's drill (Zeal_v_Lings: 63 AdjustLine fallbacks, engagement
-    // f527 vs f396 without the trip). Ahead is foe-axis off the rearmost,
-    // mirroring foeGeometry without re-entering update (foeGeometry ticks
-    // update itself); the latch is the shared outlierHold verdict
-    // (rule 11), the outlier leg rallies these hulls home. Blind packs
-    // keep the old all-warrior read.
+    // f527 vs f396 without the trip). F4: the spread is the FOE-AXIS depth
+    // - the same gaps map the state machine already computed above -
+    // never distance to the vicinity anchor, which measures a column
+    // marching toward its goal as if it were a deep line. The latch is
+    // the shared outlierHold verdict (rule 11), the outlier leg rallies
+    // these hulls home. Blind packs (every gap infinite) keep the old
+    // all-warrior read: heartSpread over infinities is 0.0, as before.
     val spread = heartSpread(warriors.map(o => {
       val own = gaps.getOrElse(o, Double.PositiveInfinity)
       val outlier =
         own < Double.PositiveInfinity && rearGap < Double.PositiveInfinity && rearGap != own &&
           MarchDress.outlierHold(o.id, rearGap - own)
-      (o.tileDistanceCenter(squad.vicinity), outlier)
+      (own, outlier)
     }))
     val median = Maff.minBy(warriors)(o => o.pixelDistanceSquared(Maff.centroid(warriors.view.map(_.pixel)))).get
     val medianGap = gaps.getOrElse(median, Double.PositiveInfinity)

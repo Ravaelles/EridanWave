@@ -4,14 +4,12 @@ import Lifecycle.With
 import Debugging.Probe
 import Mathematics.Maff
 import ProxyBwapi.Races.Protoss
-import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold}
 import Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior
 import Micro.Actions.Combat.Decisioning.Combat.Search.SearchBehavior
-import Micro.Actions.Combat.Decisioning.Combat.Dress.{ApproachEnemyFormation, DressSnapshot}
 import Micro.Actions.Combat.Decisioning.Combat.Technique.WalkStage
 import Micro.Actions.Combat.Decisioning.Combat.Engage.CloseDuelStage
-import Micro.Actions.Combat.Decisioning.Formation.FormationHold
 import Micro.Actions.Combat.Decisioning.Kiting.{DuelScope, KiteDecision, KiteProfiles, KiteSituation, KiteVolley, KiteWounds, StandDown}
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
@@ -29,15 +27,14 @@ final case class FightSnapshot(
   canAct: Boolean,
   dodgeNeeded: Boolean,
   marchOwnsFeet: Boolean,
-  crucialVictimArmed: Boolean,
   retreatOrdered: Boolean,
   loadedShot: Boolean,
   kiteWanted: Boolean,
   dressHolds: Boolean,
   closeCalled: Boolean,
-  searchWanted: Boolean,
   forcedDuel: Boolean,
-  drillStandsDown: Boolean)
+  drillStandsDown: Boolean,
+  joining: Boolean = false)
 
 object FightSnapshot {
 
@@ -48,10 +45,12 @@ object FightSnapshot {
    * shipped kite verdict (single holder - the engine formula stays the
    * StarEngine/spec approximation); dress reads the latched feet-owner;
    * the hunt reuses its read-only latch; dodge and march-feet read the
-   * technique itself, decided just before. Crucial victims stay false:
-   * their pick executes shots, so the seam cannot read it without
-   * splitting the kernel - the shadow measures that gap, the split is
-   * queued.
+   * technique itself, decided just before. F7: the crucialVictimArmed
+   * and searchWanted fields are gone - the first was hard-false in
+   * production (its pick fires shots; the work lives in
+   * TopPriorityStage), the second duplicated WalkStage's own hunt
+   * read. Neither phase has a group in the table, so both measured a
+   * gap live dispatch could never close.
    */
   def read(unit: FriendlyUnitInfo, combat: Combat): FightSnapshot = {
     val profile = KiteProfiles.forUnit(unit)
@@ -138,7 +137,6 @@ object FightSnapshot {
           HuntBehavior.huntables(unit).exists(t =>
             HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding)),
           unit.agent.toAttack.exists(_.visible)) && ! retreatHeldArmy,
-      crucialVictimArmed = false,
       retreatOrdered = readRetreat(unit),
       loadedShot = VolleyHold.isAllowedToVolley(
         retreating = combat.shouldRetreat,
@@ -154,7 +152,6 @@ object FightSnapshot {
         sight) != StandDown,
       dressHolds = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Dress,
       closeCalled = readClose(unit),
-      searchWanted = readSearch(unit, combat, target, motionHeld),
       forcedDuel = combat.forcedDuel,
       // Forced drill (owner order): while the forming window runs the
       // kite stands down for the line - the verdict below would decline
@@ -163,7 +160,13 @@ object FightSnapshot {
       // forms: the old fallback order, named up front.
       drillStandsDown = unit.squad.exists(squad =>
         Tactic.Squads.Decisions.SquadState.formForced(squad, With.frame) &&
-        unit.totalHealth >= KiteProfiles.DragoonVsDragoons.contactHp))
+        unit.totalHealth >= KiteProfiles.DragoonVsDragoons.contactHp),
+      // Reinforcement en route (owner order): the march ticks the
+      // latch once per frame in MarchTerminus; the snapshot only
+      // peeks it (peek never moves the latch), so duel and march read
+      // one verdict the same frame. Default false keeps every other
+      // construction bit-for-bit: no tick, no joining.
+      joining = Tactic.Squads.Decisions.Reinforcement.peek(unit.id))
   }
 
   /** Retreat read: the held squad verdict, overruled by the cluster posture.
@@ -190,23 +193,4 @@ object FightSnapshot {
     Maff.minBy(threats)(unit.pixelDistanceEdge)
       .exists(f => unit.pixelDistanceEdge(f) > unit.pixelRangeAgainst(f))
   }
-
-  /** Search read: the blind mop-up gate plus its latch, read-only.
-    * Mirrors HuntStage.execute (dressed-line veto, then the same latch):
-    * prediction and dispatch claim the same frames. */
-  private def readSearch(unit: FriendlyUnitInfo, combat: Combat, target: Option[UnitInfo], motionHeld: Tactic.Squads.Decisions.MotionVerdict.Mode): Boolean =
-    ! DressSnapshot.eligible(unit, combat) &&
-    HuntBehavior.shouldHunt(
-      umsMode = With.umsMode,
-      hasVisibleEnemies = With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior),
-      isWarrior = unit.unitClass.isWarrior,
-      isReaver = Protoss.Reaver(unit),
-      canMove = unit.canMove && ! unit.loaded,
-      hasTarget = target.isDefined,
-      targetVisible = target.forall(_.visible),
-      targetBeyondPursuit = target.exists(t => unit.pixelsToGetInRange(t) > FormationHold.holdPursuitTiles * 32.0),
-      targetBeyondSight = target.exists(t => ! t.visible && unit.pixelsToGetInRange(t) > unit.sightPixels + HuntBehavior.sightMarginPixels),
-      verdictDuel = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Duel,
-      dressHeld = motionHeld == Tactic.Squads.Decisions.MotionVerdict.Dress) &&
-      HuntBehavior.pickLatched(unit).exists(foe => ! foe.visible)
 }

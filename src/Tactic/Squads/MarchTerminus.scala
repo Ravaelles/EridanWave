@@ -52,6 +52,15 @@ object MarchTerminus {
     // votes one number - an outlier's brush with a warrior the pack
     // never met must not route the army through the shared bus.
     val lonelyCentroid = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
+    // Reinforcement en route (owner order): a far hull is travelling,
+    // not forming - tick the shared latch once per frame here; the
+    // fight snapshot only peeks it (rule 11), so the legs and the duel
+    // kernel never disagree about who walks. Squadless releases: the
+    // own-pixel anchor reads zero distance, exactly the no-pack release.
+    Tactic.Squads.Decisions.Reinforcement.held(
+      unit.id,
+      squadless = unit.squad.isEmpty,
+      unit.pixelDistanceCenter(lonelyCentroid) * Maff.inv32)
     // Sunken shadow (owner order): the sightless weak votes below fire
     // only with a live Sunken Colony inside fifteen tiles of the hull -
     // without one there is nothing to retreat from and the line marches
@@ -193,7 +202,11 @@ object MarchTerminus {
     // phases split the frame between home and the duel. Corsairs never
     // march home on an army verdict (owner order, Steamhammer flap):
     // only their own flee owns their feet.
+    // F3: the guard and the token read ONE vintage - the token mints
+    // beside this read, never re-read at the label, so a bus tick
+    // between the two can never throw or split the frame.
     val armyRetreat = RetreatVerdict.heldArmy(With.frame)
+    val retreatToken = RetreatVerdict.token(With.frame)
     val exemptRetreat = Protoss.Corsair(unit) ||
       ClusterPosture.overrulesRetreat(squad.battlePosture, facts.armyUnitsScore) ||
       // Quiet front obeys nothing (owner order, Crona scatter): a hull
@@ -261,14 +274,15 @@ object MarchTerminus {
       // kite to. Same gate as the dressed far-wait, same creep.
       case Some(MarchLabel.LoneMarch) if MarchOrders.farWaitHolding(unit) => (MarchLegs.farCreepPixel(unit), MarchLabel.WaitingForPack, false)
       case Some(label) => (squad.vicinity, label, false)
-      case None if verdictRetreat && armyRetreat =>
+      case None if verdictRetreat && armyRetreat && retreatToken.isDefined =>
         // Retreat outranks every formation rule below: the verdict already
         // sent this hull home, so no gate and no leg gets asked - the line
         // to the Guard slot is the whole order for this frame. A forbidden
         // retreat (strong and clear, or proxy answered, unless dying)
         // falls through to the legs instead, so the line marches instead
-        // of milling home.
-        (MarchHome.getReturn(unit, squad, defaultReturn), MarchLabel.Retreating(RetreatVerdict.tokenOrThrow(With.frame)), false)
+        // of milling home. The token minted beside armyRetreat above:
+        // this arm never re-reads the bus, so the label cannot throw.
+        (MarchHome.getReturn(unit, squad, defaultReturn), MarchLabel.Retreating(retreatToken.get), false)
       case None if verdictRetreat =>
         // Personal retreat holds (owner order, BetaStar split): the duel
         // walks its own way out while the army fights on - the march

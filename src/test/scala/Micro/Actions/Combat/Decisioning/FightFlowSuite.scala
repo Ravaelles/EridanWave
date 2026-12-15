@@ -17,13 +17,11 @@ class FightFlowSuite extends AnyFunSuite {
     canAct = true,
     dodgeNeeded = false,
     marchOwnsFeet = false,
-    crucialVictimArmed = false,
     retreatOrdered = false,
     loadedShot = false,
     kiteWanted = false,
     dressHolds = false,
     closeCalled = false,
-    searchWanted = false,
     forcedDuel = false,
     drillStandsDown = false)
 
@@ -39,19 +37,24 @@ class FightFlowSuite extends AnyFunSuite {
 
   test("march-owned feet skip the duel, but never the dodge") {
     assert(FightPhaseKernel.phaseFor(base.copy(marchOwnsFeet = true)) == FightPhase.March)
-    assert(FightPhaseKernel.phaseFor(base.copy(marchOwnsFeet = true, crucialVictimArmed = true, loadedShot = true, closeCalled = true)) == FightPhase.March)
+    assert(FightPhaseKernel.phaseFor(base.copy(marchOwnsFeet = true, loadedShot = true, closeCalled = true)) == FightPhase.March)
     assert(FightPhaseKernel.phaseFor(base.copy(marchOwnsFeet = true, dodgeNeeded = true)) == FightPhase.Dodge)
-  }
-
-  test("crucial victims die even while leaving") {
-    assert(FightPhaseKernel.phaseFor(base.copy(crucialVictimArmed = true)) == FightPhase.CrucialShoot)
-    assert(FightPhaseKernel.phaseFor(base.copy(crucialVictimArmed = true, retreatOrdered = true, loadedShot = true)) == FightPhase.CrucialShoot)
   }
 
   test("retreat outranks the volley: a leaving hull walks") {
     assert(FightPhaseKernel.phaseFor(base.copy(retreatOrdered = true)) == FightPhase.Retreat)
     assert(FightPhaseKernel.phaseFor(base.copy(retreatOrdered = true, loadedShot = true)) == FightPhase.Retreat)
     assert(FightPhaseKernel.phaseFor(base.copy(retreatOrdered = true, kiteWanted = true, dressHolds = true)) == FightPhase.Retreat)
+  }
+
+  test("an en-route hull walks: retreat and a loaded shot preempt, everything else yields") {
+    // Owner order (Reinforcement): joining preempts the duel but never
+    // survival or the spent volley - the same exceptions UnitState reads.
+    assert(FightPhaseKernel.phaseFor(base.copy(joining = true, retreatOrdered = true)) == FightPhase.Retreat)
+    assert(FightPhaseKernel.phaseFor(base.copy(joining = true, loadedShot = true)) == FightPhase.Shoot)
+    assert(FightPhaseKernel.phaseFor(base.copy(joining = true)) == FightPhase.Joining)
+    assert(FightPhaseKernel.phaseFor(base.copy(joining = true, kiteWanted = true, dressHolds = true, closeCalled = true)) == FightPhase.Joining)
+    assert(FightPhaseKernel.phaseFor(base.copy(joining = true, dodgeNeeded = true)) == FightPhase.Dodge)
   }
 
   test("a wound without squad orders never retreats here") {
@@ -64,10 +67,9 @@ class FightFlowSuite extends AnyFunSuite {
     assert(FightPhaseKernel.phaseFor(base.copy(loadedShot = true, kiteWanted = true, dressHolds = true)) == FightPhase.Shoot)
   }
 
-  test("a cooling pressed hull yields instead of closing, but hunts ghosts first") {
+  test("a cooling pressed hull yields instead of closing") {
     assert(FightPhaseKernel.phaseFor(base.copy(kiteWanted = true, dressHolds = true)) == FightPhase.Kite)
     assert(FightPhaseKernel.phaseFor(base.copy(kiteWanted = true, dressHolds = true, closeCalled = true)) == FightPhase.Kite)
-    assert(FightPhaseKernel.phaseFor(base.copy(searchWanted = true, kiteWanted = true, dressHolds = true, closeCalled = true)) == FightPhase.Search)
   }
 
   test("an unpressed line holds before it closes") {
@@ -75,10 +77,8 @@ class FightFlowSuite extends AnyFunSuite {
     assert(FightPhaseKernel.phaseFor(base.copy(dressHolds = true, closeCalled = true)) == FightPhase.Dress)
   }
 
-  test("a broken line closes, ghosts divert to the hunt, then marches") {
+  test("a broken line closes, then marches") {
     assert(FightPhaseKernel.phaseFor(base.copy(closeCalled = true)) == FightPhase.Close)
-    assert(FightPhaseKernel.phaseFor(base.copy(closeCalled = true, searchWanted = true)) == FightPhase.Search)
-    assert(FightPhaseKernel.phaseFor(base.copy(searchWanted = true)) == FightPhase.Search)
     assert(FightPhaseKernel.phaseFor(base) == FightPhase.March)
   }
 }

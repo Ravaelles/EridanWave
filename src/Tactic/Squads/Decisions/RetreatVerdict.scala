@@ -206,8 +206,9 @@ object RetreatVerdict extends PerGame with BehaviorContract {
   def token(frame: Int): Option[RetreatToken] =
     if (heldArmy(frame)) Some(RetreatToken.held) else None
 
-  def tokenOrThrow(frame: Int): RetreatToken =
-    token(frame).getOrElse(throw new IllegalStateException("retreat label without an army verdict"))
+  // F3: no throwing mint. The only caller mints the token beside the
+  // heldArmy read that guards it (MarchTerminus), so a second read at
+  // the label can never split the frame or crash the march.
 
   /**
    * Verdict tick (one call per reader per tick): records the raw verdict
