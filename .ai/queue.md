@@ -24,9 +24,11 @@ Rule for this file: decided items leave (git log keeps them); only live question
 
 11. Shipped 2026-12-14, ladder validation pending: DTE eyes-kept + DT-line demoted (no cancel), flier formation ban + FollowingArmy label, HT keep-off 7.5/8.5, rush static priority in 8 + bunker 6-tile rule, no-Wait near static guns (BetaStar A/B kept: WITH 1W-2L k21/l25 vs WITHOUT 1W-2L k15/l24, no new flaps), MarchGait walk naming, 15-tile no-formation + roam yield, DT 15s overlord memory, observer escort glues to centroid + visible-only detectors, PvZ weak-expand to four + screened static counts double, no-pose-while-fighting assemble/drillHold, Holding for duel label, weak-hold beats Contain/PunishExpo, forced worker scout + ScoutThird/Natural/Base logs, retreat package (hysteresis +15%, pressSlowlot unified) restored WITHOUT A/B per explicit owner order (two void A/Bs on sick box).
 
-## Proposed, needs owner call (no code yet)
+## Proposed, needs owner call
 
-(none open - decided 2026-12-14: no local retreat vote (whole squad retreats together; stragglers rejoin, never vote); release hysteresis + pressSlowlot unification SHIPPED per owner answers (void A/Bs on sick box, UMS cannot judge it) - ladder validates, design in git log. Retry only if ladder shows regression.)
+- S+B+C ladder validation of the 2026-12-15 batch (owner decision 2026-12-15): coveredChase veto + dragoon static-first filter + WallIn review gates (keep-off, near-side chew, kite band, shields floor) + emergency DT (hard signs + Robo backstop, no base gate) + expansion veto on global score (115/+9min, incl. reactive PvZ/PvT rollout) + quiet-front retreat ban. Nothing in this batch has ladder coverage; no blind reverts on W-L alone (I10). Standing rule: S+B+C runs only on explicit owner order.
+- f19266 dragoon-walks-in forensics: CLOSED by owner decision 2026-12-15 - accepted as covered by quiet-front ban + keep-off + coveredChase (all shipped after that game); no per-unit forensics pursued.
+- (none older open - decided 2026-12-14: no local retreat vote (whole squad retreats together; stragglers rejoin, never vote); release hysteresis + pressSlowlot unification SHIPPED per owner answers (void A/Bs on sick box, UMS cannot judge it) - ladder validates, design in git log. Retry only if ladder shows regression.)
 
 ## Parked / owner call needed, do not touch
 
