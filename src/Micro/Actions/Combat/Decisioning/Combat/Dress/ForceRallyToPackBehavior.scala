@@ -61,6 +61,7 @@ object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
       .getOrElse(Double.PositiveInfinity)
     val friendNear5 = PackCohesion.countNear(unit, squad.units, PackCohesion.brawlTiles)
     val foeNear5 = PackCohesion.countNear(unit, unit.matchups.enemies, PackCohesion.brawlTiles)
+    val matesNear15 = PackCohesion.countNear(unit, squad.units, PackCohesion.companyTiles)
     if (PackCohesion.holdRejoin(
       unit.id,
       Protoss.Zealot(unit),
@@ -73,7 +74,8 @@ object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
       distZealotMateTiles,
       ladderOnly = ! With.umsMode,
       foeNear5,
-      friendNear5)) {
+      friendNear5,
+      matesNear15)) {
       val row = PackCohesion.row(
         Protoss.Zealot(unit),
         Protoss.Dragoon(unit),
@@ -85,7 +87,8 @@ object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
         distZealotMateTiles,
         ladderOnly = ! With.umsMode,
         foeNear5,
-        friendNear5)
+        friendNear5,
+        matesNear15)
       unit.agent.act(if (row.contains("stick")) "StickEarlyArmy" else if (row.contains("chain")) "ChainRecall" else if (row.contains("overmatched")) "OvermatchedRecall" else "ForceRallyToPack")
       unit.agent.toAttack = None
       unit.agent.toAttackSource = ""

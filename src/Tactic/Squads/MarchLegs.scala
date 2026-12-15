@@ -68,7 +68,7 @@ object MarchLegs extends BehaviorContract {
   // Every leg answers to the slot discipline: a firing gun, fresh wounds
   // or a held retreat vetoes the pose that frame, but contact alone never
   // does - the line only exists if it forms while the enemy is out there.
-  private[Squads] def marchLegs(squad: Squad, unit: FriendlyUnitInfo, facts: MarchFacts, meanDistToGoalTiles: Double, finalTravel: Pixel, suicide: Boolean, verdictRetreat: Boolean): (Pixel, MarchLabel) = {
+  private[Squads] def marchLegs(squad: Squad, unit: FriendlyUnitInfo, facts: MarchFacts, meanDistToGoalTiles: Double, finalTravel: Pixel, suicide: Boolean, verdictRetreat: Boolean): (Pixel, MarchLabel, Boolean) = {
     val slotOpen             = SlotDiscipline.maySlot(
       firingNow         = unit.matchups.targetsInRange.nonEmpty && unit.cooldownLeft <= 0,
       framesSinceDamage = With.framesSince(unit.lastFrameTakingDamage),
@@ -149,6 +149,7 @@ object MarchLegs extends BehaviorContract {
       .getOrElse(Double.PositiveInfinity)
     val friendNear5 = PackCohesion.countNear(unit, squad.units, PackCohesion.brawlTiles)
     val foeNear5 = PackCohesion.countNear(unit, unit.matchups.enemies, PackCohesion.brawlTiles)
+    val matesNear15 = PackCohesion.countNear(unit, squad.units, PackCohesion.companyTiles)
     val recalling = ! suicide && ! overwhelm && ! verdictRetreat &&
       unit.unitClass.isWarrior && unit.canMove && ! unit.agent.isScout &&
       ! Protoss.Reaver(unit) && ! Protoss.DarkTemplar(unit) &&
@@ -164,7 +165,8 @@ object MarchLegs extends BehaviorContract {
         distZealotMateTiles,
         ladderOnly = ! With.umsMode,
         foeNear5,
-        friendNear5)
+        friendNear5,
+        matesNear15)
     val recallRow = PackCohesion.row(
       Protoss.Zealot(unit),
       Protoss.Dragoon(unit),
@@ -176,7 +178,8 @@ object MarchLegs extends BehaviorContract {
       distZealotMateTiles,
       ladderOnly = ! With.umsMode,
       foeNear5,
-      friendNear5)
+      friendNear5,
+      matesNear15)
     val cohesionHome = if (recalling) Some(forcePack) else None
     val rallyingAll = rallying || recalling
     val overwhelmFoe = if ( ! overwhelm) None else Maff.minBy(
@@ -263,7 +266,7 @@ object MarchLegs extends BehaviorContract {
     val leg = if (overwhelmFoe.isDefined) "overwhelm" else if (templarPixel.isDefined) "templar" else if (recalling) recallRow.getOrElse("recall") else if (drillSlot.isDefined) "drillSlot" else if (assembling) "assemble" else if (outliering) "outlier" else if (drillHold) "drillHold" else if (umsHolding) "umsHold" else if (farWait) "farWait" else if (rallying) "rally" else if (holding) "hold" else if (contactHold) "contact" else if (joinPixel.isDefined) "join" else if (homing) "home" else "march"
     Debugging.Probe.note("MarchLeg", unit.id, leg)
     val label    = overwhelmFoe.map(_ => MarchLabel.OverwhelmingAttack).getOrElse(if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(drillSlot.isDefined || assembling || drillHold, MarchLabel.WaitingForPack, ?(rallyingAll, MarchLabel.RallyingToPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(homing, MarchLabel.RallyingToPack, ?(contactHold, MarchLabel.HoldingForDuel, ?(unit.flying, MarchLabel.FollowingArmy, MarchLabel.MarchingToSlot)))))))))
-    (terminus, label)
+    (terminus, label, recalling)
   }
 
   /**

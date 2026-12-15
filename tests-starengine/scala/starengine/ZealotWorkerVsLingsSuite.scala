@@ -76,7 +76,7 @@ class ZealotWorkerVsLingsSuite extends AnyFunSuite with StarEngineSuite {
       val warriorsOut = world.ours.count(b => b.alive && b.kind.isWarrior)
       val (cx, cy) = centroid(world)
       val distTiles = Math.hypot(me.x - cx, me.y - cy) / 32.0
-      if (PackCohesion.shouldRejoin(isZealot = true, isDragoon = false, warriorsOut, distTiles, matesNear4 = 5, retreating = false, zealotsInSquad = 3, distZealotMateTiles = Double.PositiveInfinity, ladderOnly = true, foeNear5 = 0, friendNear5 = 5)) {
+      if (PackCohesion.shouldRejoin(isZealot = true, isDragoon = false, warriorsOut, distTiles, matesNear4 = 5, retreating = false, zealotsInSquad = 3, distZealotMateTiles = Double.PositiveInfinity, ladderOnly = true, foeNear5 = 0, friendNear5 = 5, matesNear15 = 1)) {
         stickFires += 1
         return MoveTo(cx, cy)
       }

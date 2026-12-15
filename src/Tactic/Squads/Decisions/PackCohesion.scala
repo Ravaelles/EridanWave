@@ -56,8 +56,14 @@ object PackCohesion extends BehaviorContract {
   /** Chain ball, in zealots: past this many blades out the ball never trickles alone. */
   val chainZealots: Int = 3
 
-  /** Chain link, in tiles: a blade further than this from its nearest blade rejoin the ball. */
+  /** Chain link, in tiles: a blade further than this from its nearest blade rejoins the ball. */
   val chainMateTiles: Double = 1.0
+
+  /** Close company, in tiles: buddies inside this fight together, never alone. */
+  val companyTiles: Double = 1.5
+
+  /** Close company, in warriors: this many hulls (self included) means the hull is not alone. */
+  val companyMates: Int = 2
 
   /** Lone-duel window, in tiles: foes and friends inside this decide whether the duel is lost. */
   val brawlTiles: Double = 5.0
@@ -82,11 +88,13 @@ object PackCohesion extends BehaviorContract {
    * Hard-recall row (pure flags for the suite): which walk-home rule
    * fires, if any. Retreating hulls walk their own way out, never the
    * centroid - rallying into the line just left feeds the guns just fled.
-   * The chain and overmatched rows are ladder-only (UMS lines duel and
-   * drill at spacings the leash would mistake for scatter) and the chain
-   * row is ball-gated (a blade the ball surrounds is home, however far
-   * its nearest blade stands) - the shared arrival doubles as its gate,
-   * so the latch holds for it.
+   * Close company vetoes everything below (owner order, Steamhammer
+   * scatter): a hull with a buddy inside a tile and a half duels with
+   * it instead of walking home alone. The chain and overmatched rows
+   * are ladder-only (UMS lines duel and drill at spacings the leash
+   * would mistake for scatter) and the chain row is ball-gated (a blade
+   * the ball surrounds is home, however far its nearest blade stands) -
+   * the shared arrival doubles as its gate, so the latch holds for it.
    */
   def row(
     isZealot: Boolean,
@@ -99,8 +107,10 @@ object PackCohesion extends BehaviorContract {
     distZealotMateTiles: Double,
     ladderOnly: Boolean,
     foeNear5: Int,
-    friendNear5: Int): Option[String] =
+    friendNear5: Int,
+    matesNear15: Int): Option[String] =
     if (retreating) None
+    else if (matesNear15 >= companyMates) None
     else if (combatUnits <= earlyArmyUnits && isZealot && distCentroidTiles > zealotStickTiles) Some("stick")
     else if (combatUnits <= earlyArmyUnits && isDragoon && distCentroidTiles > dragoonRecallTiles) Some("recall")
     else if (distCentroidTiles > lonelyTiles && matesNear4 < lonelyMates) Some("lonely")
@@ -120,8 +130,9 @@ object PackCohesion extends BehaviorContract {
     distZealotMateTiles: Double,
     ladderOnly: Boolean,
     foeNear5: Int,
-    friendNear5: Int): Boolean =
-    row(isZealot, isDragoon, combatUnits, distCentroidTiles, matesNear4, retreating, zealotsInSquad, distZealotMateTiles, ladderOnly, foeNear5, friendNear5).isDefined
+    friendNear5: Int,
+    matesNear15: Int): Boolean =
+    row(isZealot, isDragoon, combatUnits, distCentroidTiles, matesNear4, retreating, zealotsInSquad, distZealotMateTiles, ladderOnly, foeNear5, friendNear5, matesNear15).isDefined
 
   private val rejoinHold = new Latch
 
@@ -144,10 +155,11 @@ object PackCohesion extends BehaviorContract {
     distZealotMateTiles: Double,
     ladderOnly: Boolean,
     foeNear5: Int,
-    friendNear5: Int): Boolean =
+    friendNear5: Int,
+    matesNear15: Int): Boolean =
     rejoinHold(
       unitId,
-      fires    = shouldRejoin(isZealot, isDragoon, combatUnits, distCentroidTiles, matesNear4, retreating, zealotsInSquad, distZealotMateTiles, ladderOnly, foeNear5, friendNear5),
+      fires    = shouldRejoin(isZealot, isDragoon, combatUnits, distCentroidTiles, matesNear4, retreating, zealotsInSquad, distZealotMateTiles, ladderOnly, foeNear5, friendNear5, matesNear15),
       releases = distCentroidTiles < rejoinArriveTiles,
-      initial  = shouldRejoin(isZealot, isDragoon, combatUnits, distCentroidTiles, matesNear4, retreating, zealotsInSquad, distZealotMateTiles, ladderOnly, foeNear5, friendNear5))
+      initial  = shouldRejoin(isZealot, isDragoon, combatUnits, distCentroidTiles, matesNear4, retreating, zealotsInSquad, distZealotMateTiles, ladderOnly, foeNear5, friendNear5, matesNear15))
 }
