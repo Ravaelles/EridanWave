@@ -20,4 +20,19 @@ class RetreatReleaseSuite extends AnyFunSuite {
     assert( ! RetreatRelease.keepHolding(wasHolding = true, rawHold = false, advantageRatio = 2.0))
     assert(RetreatRelease.keepHolding(wasHolding = true, rawHold = true, advantageRatio = 2.0))
   }
+
+  test("a held retreat walks home until the local edge or the base") {
+    // Owner order (BetaStar flap): below +15% local and further than
+    // eight ground tiles out the hull keeps walking instead of turning
+    // on a recovered global. Arrival defends, a real edge re-engages.
+    assert(RetreatRelease.homeArriveTiles == 8.0)
+    assert(RetreatRelease.continuesRetreat(advantageRatio = 1.0, distMainTiles = 8.01))
+    assert(RetreatRelease.continuesRetreat(advantageRatio = 0.0, distMainTiles = 100.0))
+    assert( ! RetreatRelease.continuesRetreat(advantageRatio = 1.15, distMainTiles = 100.0))
+    assert( ! RetreatRelease.continuesRetreat(advantageRatio = 1.0, distMainTiles = 8.0))
+    assert( ! RetreatRelease.continuesRetreat(advantageRatio = 1.0, distMainTiles = 0.0))
+    assert(RetreatRelease.keepHolding(wasHolding = true, rawHold = false, advantageRatio = 1.0, distMainTiles = 9.0))
+    assert( ! RetreatRelease.keepHolding(wasHolding = true, rawHold = false, advantageRatio = 1.0, distMainTiles = 8.0))
+    assert(RetreatRelease.keepHolding(wasHolding = false, rawHold = true, advantageRatio = 2.0, distMainTiles = 0.0))
+  }
 }

@@ -25,12 +25,34 @@ object MarchHome {
     .find(f => f.style == FormationStyleGuard || f.style == FormationStyleDisengage)
     .filter(_.placements.contains(unit))
     .map(_.placements(unit))
+    // Retreat continuation home (owner order, BetaStar flap): far from
+    // home and locally outgunned the hull walks the main, never a
+    // forward slot or the fight it just left - the turn re-contacts and
+    // re-arms the retreat every few frames. Weak PvZ handfuls keep the
+    // natural receive below instead: the choke is the plan, not the flap.
+    .orElse(continuationMain(unit))
     .orElse(defaultReturn)
     // No slot and no override: the middle choke anchors the withdrawal
     // instead of bleeding home through the open map - the choke narrows
     // what can chase, and the march back out is short. Home when the
     // choke is unknown or the ground path there does not exist.
     .getOrElse(withdrawAnchor(unit, squad))
+
+  private def continuationMain(unit: FriendlyUnitInfo): Option[Pixel] =
+    if (Tactic.Squads.Decisions.RetreatHome.continuationHolds(unit) && ! weakPvZRetreat(unit))
+      Information.Geography.Bases.main.map(_.heart.center.walkablePixel)
+    else None
+
+  private def weakPvZRetreat(unit: FriendlyUnitInfo): Boolean =
+    ! With.umsMode && Tactic.Squads.Decisions.NaturalChokeRetreat.shouldRetreat(
+      With.enemies.exists(_.isZerg),
+      With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
+      Information.Battles.ArmyStrength.score(
+        With.battles.globalAttack.us.skimStrengthUnits,
+        With.battles.globalAttack.enemy.skimStrengthUnits),
+      Maff.minBy(With.units.enemy.view.filter(e =>
+        e.alive && e.likelyStillThere && e.unitClass.canAttack(unit)))(_.pixelDistanceCenter(unit.pixel))
+        .map(e => unit.pixelDistanceCenter(e.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity))
 
   private def withdrawAnchor(unit: FriendlyUnitInfo, squad: Squad): Pixel = {
     val home = squad.homeConsensus
@@ -40,15 +62,7 @@ object MarchHome {
     // trickling out to meet it past the middle. Same gate the verdict
     // arms read, so the vote and the feet never disagree.
     // Ladder homes only (see the verdict gates above).
-    val weakPvZ = ! With.umsMode && Tactic.Squads.Decisions.NaturalChokeRetreat.shouldRetreat(
-      With.enemies.exists(_.isZerg),
-      With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
-      Information.Battles.ArmyStrength.score(
-        With.battles.globalAttack.us.skimStrengthUnits,
-        With.battles.globalAttack.enemy.skimStrengthUnits),
-      Maff.minBy(With.units.enemy.view.filter(e =>
-        e.alive && e.likelyStillThere && e.unitClass.canAttack(unit)))(_.pixelDistanceCenter(unit.pixel))
-        .map(e => unit.pixelDistanceCenter(e.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity))
+    val weakPvZ = weakPvZRetreat(unit)
     val choke = Chokes.middleChoke.map(_.pixelCenter)
     val natural = Chokes.naturalChoke.map(_.pixelCenter)
     if (weakPvZ && natural.exists(n => With.paths.groundPathExists(unit.tile, n.tile)))

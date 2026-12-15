@@ -1,7 +1,6 @@
 package Tactic.Squads
 
 import Lifecycle.With
-import Information.Battles.ArmyStrength
 import Macro.Facts.MacroFacts
 import Mathematics.Maff
 import Mathematics.Points.Pixel
@@ -11,7 +10,7 @@ import Micro.Agency.FarWalkContinue
 import ProxyBwapi.Orders
 import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{ClusterPosture, MarchDress, SquadState, MarchFacts, MarchGates, MarchLabel, MarchUnit, MotionVerdict, RetreatExtraPenalties, RetreatVerdict, SuicideMission}
+import Tactic.Squads.Decisions.{ClusterPosture, MarchDress, SquadState, MarchFacts, MarchGates, MarchLabel, MarchUnit, MotionVerdict, RetreatExtraPenalties, RetreatHome, RetreatVerdict, SuicideMission}
 import Utilities.?
 
 /**
@@ -182,12 +181,13 @@ object MarchTerminus {
       // skies read max (owner order): no live armed enemy inside
       // fifteen tiles of the hull means nothing to run from, so the
       // release lets go the same frame instead of holding the retreat
-      // into a death spiral at parity.
+      // into a death spiral at parity. Local since the f8241 flap:
+      // a recovered global never turns a locally outgunned hull back
+      // into its fight; the road home gates the hold beside it.
       advantageRatio = RetreatVerdict.advantageOrMax(
-        ArmyStrength.score(
-          With.battles.globalAttack.us.skimStrengthUnits,
-          With.battles.globalAttack.enemy.skimStrengthUnits) / 100.0,
-        noArmedFoeNear))
+        RetreatHome.localAdvantage(unit),
+        noArmedFoeNear),
+      distMainTiles = RetreatHome.distMainTiles(unit))
     // An overwhelming line marches instead of going home: the same
     // release that frees the technique owns the march, or the two
     // phases split the frame between home and the duel. Corsairs never

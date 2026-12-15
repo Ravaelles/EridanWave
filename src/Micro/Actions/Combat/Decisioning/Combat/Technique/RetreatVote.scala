@@ -1,14 +1,13 @@
 package Micro.Actions.Combat.Decisioning.Combat.Technique
 
 import Lifecycle.With
-import Information.Battles.ArmyStrength
 import Macro.Facts.MacroFacts
 import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import Micro.Actions.Combat.Spells.Protoss.PsionicStorm
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{NaturalChokeRetreat, RetreatVerdict}
+import Tactic.Squads.Decisions.{NaturalChokeRetreat, RetreatHome, RetreatVerdict}
 
 /**
  * Retreat vote (owner order): ticks the shared RetreatVerdict bus with
@@ -155,14 +154,16 @@ object RetreatVote {
           ! RetreatVerdict.suppressUmsOpening(With.umsMode, With.frame),
         With.frame,
         toArmy = ! duelFallbackSolo,
-        // Release hysteresis (owner order, BetaStar f18729): same global
-        // skim ratio both arms read for the overrule below (units, ~100
-        // at parity), so a held retreat lets go only into +15%. Clear
-        // skies read max instead: nothing to run from, nothing to hold.
+        // Release hysteresis (owner order, BetaStar f18729, local since
+        // the f8241 flap): same local skim ratio both arms read for the
+        // overrule below (units, ~100 at parity) plus the road home, so
+        // a held retreat lets go only into a +15% local edge or at home
+        // - a recovered global never turns a locally outgunned hull back
+        // into its fight. Clear skies read max instead: nothing to run
+        // from, nothing to hold.
         advantageRatio = RetreatVerdict.advantageOrMax(
-          ArmyStrength.score(
-            With.battles.globalAttack.us.skimStrengthUnits,
-            With.battles.globalAttack.enemy.skimStrengthUnits) / 100.0,
-          noArmedFoeNear))
+          RetreatHome.localAdvantage(unit),
+          noArmedFoeNear),
+        distMainTiles = RetreatHome.distMainTiles(unit))
   }
 }

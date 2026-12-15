@@ -29,6 +29,16 @@ private[Decisioning] object FormationDuelStage extends BehaviorStage("Formation"
 
   def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
   def enterCondition(unit: FriendlyUnitInfo): Boolean = {
+    // No dressing a retreat (owner order, BetaStar flap): while the
+    // army holds the retreat the duel never forms - the road home owns
+    // those feet, never the dress line. First on purpose, ahead of
+    // every gate below.
+    if (Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame)) {
+      Debugging.Probe.note("KiteGate", unit.id, "formation-retreat")
+
+      return false
+    }
+
     // No formation for fliers (owner order, repeated): slots and the
     // march to them are ground business - the march Walk and the mission
     // brains own flier feet instead. First on purpose, ahead of the kite
