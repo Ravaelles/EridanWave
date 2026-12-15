@@ -9,12 +9,12 @@ class PvZStallExpandSuite extends AnyFunSuite {
     // the edge at or below 115 against two Sunkens, two or three mining
     // bases take the next one - a fortified Zerg base is outgrown, not
     // stormed.
-    assert(PvZStallExpand.stallArmyUnits == 200.0)
-    assert(PvZStallExpand.stallWarriors == 15)
-    assert(PvZStallExpand.stallAdvantage == 115.0)
-    assert(PvZStallExpand.stallSunkens == 2)
-    assert(PvZStallExpand.stallMinBases == 2)
-    assert(PvZStallExpand.stallMaxBases == 3)
+    assert(PvZStallExpand.profile.armyUnits == 200.0)
+    assert(PvZStallExpand.profile.warriors == 15)
+    assert(PvZStallExpand.profile.advantage == 115.0)
+    assert(PvZStallExpand.profile.minBases == 2)
+    assert(PvZStallExpand.profile.maxBases == 3)
+    assert(PvZStallExpand.profile.fortifications == 2)
     assert(PvZStallExpand.shouldExpand(vsZerg = true, miningBases = 2, armyUnits = 254.0, warriors = 20, advantageScore = 86.0, sunkens = 2, baseMorphing = false))
     assert(PvZStallExpand.shouldExpand(vsZerg = true, miningBases = 3, armyUnits = 300.0, warriors = 30, advantageScore = 100.0, sunkens = 5, baseMorphing = false))
   }

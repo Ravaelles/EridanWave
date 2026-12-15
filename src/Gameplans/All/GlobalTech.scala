@@ -2,6 +2,7 @@ package Gameplans.All
 
 import Gameplans.Protoss.PvZ.policy.StormResearch
 import Gameplans.Protoss.PvZ.policy.PvZStallExpand
+import Gameplans.Protoss.PvP.PvPStallExpand
 import Information.Battles.ArmyStrength
 import Lifecycle.With
 import Macro.Actions.MacroActions
@@ -26,6 +27,7 @@ object GlobalTech extends MacroActions {
     cannonsVsMutalisks()
     batteriesForCarriers()
     stallExpandVsZerg()
+    stallExpandVsProtoss()
   }
 
   private def stormForTemplars(): Unit = {
@@ -94,6 +96,29 @@ object GlobalTech extends MacroActions {
         With.battles.globalAttack.us.skimStrengthUnits,
         With.battles.globalAttack.enemy.skimStrengthUnits),
       enemies(Zerg.SunkenColony),
+      morphing)) {
+      requireMiningBases(miningBases + 1)
+    }
+  }
+
+  // Stalled-surge expansion vs Protoss (owner order): the mirror read of
+  // the Zerg rule - a strong army that cannot break two Photon Cannons
+  // outgrows them. Same verdict shape, separate bars: tuning the mirror
+  // never moves Zerg.
+  private def stallExpandVsProtoss(): Unit = {
+    if ( ! With.self.isProtoss) return
+    if ( ! With.enemies.exists(_.isProtoss)) return
+
+    val morphing = With.units.ours.exists(u => u.alive && u.unitClass.isTownHall && ! u.complete)
+    if (PvPStallExpand.shouldExpand(
+      vsProtoss = true,
+      miningBases,
+      With.battles.globalAttack.us.skimStrengthUnits,
+      With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
+      ArmyStrength.score(
+        With.battles.globalAttack.us.skimStrengthUnits,
+        With.battles.globalAttack.enemy.skimStrengthUnits),
+      enemies(Protoss.PhotonCannon),
       morphing)) {
       requireMiningBases(miningBases + 1)
     }
