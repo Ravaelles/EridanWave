@@ -4,6 +4,7 @@ import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Actions.Combat.Decisioning.Combat.{Combat}
 import Micro.Actions.Combat.Decisioning.Combat.Shared.AlwaysAttackInRange
 import Micro.Actions.Combat.Decisioning.Skirmish.DragoonMineDefuseBehavior
+import Micro.Actions.Combat.Maneuvering.AvoidLurkers
 import Micro.Actions.Combat.Maneuvering.AvoidStorm
 import Micro.Actions.UnitControl
 import Micro.Agency.UnitIntentionReason
@@ -14,11 +15,13 @@ import Utilities.DispatchBand
 /**
  * Top priority (owner order): survival reflexes and opportunistic shots
  * outrank every duel, dress and march - a hull standing in a storm
- * cell, a dragoon stepping on a detected mine, or a grounded warrior
- * with a hittable air victim never waits for the phase table. Squad
- * or squadless: the template consults the same four gates, so lone
- * hulls get the same protection. Pure legs decide; this only orders
- * them first.
+ * cell, a warrior stepping onto a remembered burrowed Lurker, a dragoon
+ * stepping on a detected mine, or a grounded warrior with a hittable
+ * air victim never waits for the phase table. Squad or squadless: the
+ * template consults the same gates, so lone hulls get the same
+ * protection. Pure legs decide; this only orders them first. The Lurker
+ * dodge stood here before the FightFlow split (Nov 14 wiring, lost Dec
+ * 6) - this restores it, storm keeps its seat.
  */
 private[Decisioning] object TopPriorityStage extends BehaviorStage("TopPriority", DispatchBand.High, UnitIntentionReason.Dodge) {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
@@ -31,6 +34,8 @@ private[Decisioning] object TopPriorityStage extends BehaviorStage("TopPriority"
 
   protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
     if (AvoidStorm.act(unit)) return UnitControl.Claimed
+
+    if (AvoidLurkers.act(unit)) return UnitControl.Claimed
 
     if (DragoonMineDefuseBehavior.run(unit)) return UnitControl.Claimed
 
