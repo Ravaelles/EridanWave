@@ -56,6 +56,7 @@ final case class FightFacts(
   tanksAtNatural : Boolean = false,
   reaverBrave : Boolean = false,
   sunkenTrap  : Boolean = false,
+  sunkenKeepOff: Boolean = false,
   cannonKeepOff: Boolean = false,
   coveredChase: Boolean = false)
 
@@ -172,6 +173,12 @@ object FightRules {
     // gun without +50% donates the hull before the duel even starts -
     // same outmatched family, same Retreat owner.
     else if (f.coveredChase) Some((false, "CoveredChase"))
+    // A weak PvZ line keeps twelve tiles off live Sunkens (owner order):
+    // walking onto an outranging gun at most +50% globally without a
+    // +100% local edge donates the push - same outmatched family, same
+    // Retreat owner. Last in the family, so older reasons keep firing
+    // where they used to.
+    else if (f.sunkenKeepOff) Some((false, "SunkenKeepOff"))
     else None
 
   private def contactState(f: FightFacts): Option[(Boolean, String)] = {    // Ordered onto the enemy hall, the fight is not over just because

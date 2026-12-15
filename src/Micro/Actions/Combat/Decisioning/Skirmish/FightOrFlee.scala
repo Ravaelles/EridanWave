@@ -146,7 +146,8 @@ object FightOrFlee extends Action {
   private def contactFacts(u: FriendlyUnitInfo, base: FightFacts): FightFacts = {
     // Shared reads for the cannon gates below: keep-off and the press
     // draft read the same vintage, or the duel flaps between leaving
-    // the gun and joining the blades every other frame.
+    // the gun and joining the blades every other frame. The Sunken gate
+    // reads the same vintage too - same flap, same fix.
     val cannonTiles = cannonNear(u)
     val localUs = u.matchups.alliesInclSelf.view.filter(o =>
       o.alive && o.unitClass.isWarrior &&
@@ -155,9 +156,15 @@ object FightOrFlee extends Action {
       e.alive && (e.unitClass.isWarrior || e.unitClass.isStaticDefense) &&
         u.pixelDistanceEdge(e) <= Tactic.Squads.Decisions.MarchDress.pushLocalTiles * 32.0).map(_.subjectiveValue).sum
     val localScore = ArmyStrength.score(localUs, localFoe)
-    val globalWeak = Tactic.ForceGlobalAttack.globallyWeak(ArmyStrength.score(
+    val globalScore = ArmyStrength.score(
       With.battles.globalAttack.us.skimStrengthUnits,
-      With.battles.globalAttack.enemy.skimStrengthUnits))
+      With.battles.globalAttack.enemy.skimStrengthUnits)
+    val globalWeak = Tactic.ForceGlobalAttack.globallyWeak(globalScore)
+    val sunkenKeep = Micro.Targeting.SunkenDiscipline.shouldKeepOff(
+      u.effectivelyCloaked,
+      sunkenColonyNear(u),
+      globalScore,
+      localScore)
     val advantaged = Tactic.ForceGlobalAttack.staticAdvantaged(
       globalWeak,
       Micro.Targeting.CannonDiscipline.advantaged(localScore),
@@ -211,7 +218,10 @@ object FightOrFlee extends Action {
     // Cannon keep-off (owner order, BetaStar grind): a dragoon inside
     // a live Cannon's wound-scaled reach walks out instead of planting
     // volleys into an outranging gun - an advantaged line grinds
-    // instead, the same +50% that owns the cannon pick.
+    // instead, the same +50% that owns the cannon pick. The Sunken
+    // keep-off below owns the same frames in PvZ: twelve tiles off a
+    // live colony without a +100% local edge, whatever the mirror says.
+    sunkenKeepOff = sunkenKeep,
     cannonKeepOff = cannonKeep,
     coveredChase = coveredChase,
     // Pressing blades draft the guns (owner order): a zealot already
@@ -219,8 +229,9 @@ object FightOrFlee extends Action {
     // volley instead of dressing through the pack's fight. Never into
     // an outranging gun and never into covered ground without +50%:
     // the keep-off and the covered chase above own those frames, so
-    // the draft reads their verdict instead of re-voting it.
-    zealotPress = Protoss.Dragoon(u) && ! cannonKeep && ! coveredChase && bladesPressing(u))
+    // the draft reads their verdict instead of re-voting it. Same for
+    // the Sunken band: the draft never re-votes that either.
+    zealotPress = Protoss.Dragoon(u) && ! cannonKeep && ! coveredChase && ! sunkenKeep && bladesPressing(u))
   }
 
   /** A zealot of our squad already fighting: designated victim or live contact. */
@@ -239,6 +250,14 @@ object FightOrFlee extends Action {
   private def sunkenNear(u: FriendlyUnitInfo): Double =
     Maff.minBy(u.matchups.enemies.view.filter(e =>
       e.alive && e.likelyStillThere && Zerg.SunkenColony(e) && e.canAttack(u)))(
+      u.pixelDistanceEdge(_)).map(u.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+
+  /** Nearest live Sunken Colony, in tiles - the gun the weak line keeps
+    * off. Hittable or not: the twelve-tile approach ban owns the walk
+    * up, not just the trade, so out-of-range masonry counts too. */
+  private def sunkenColonyNear(u: FriendlyUnitInfo): Double =
+    Maff.minBy(u.matchups.enemies.view.filter(e =>
+      e.alive && e.likelyStillThere && Zerg.SunkenColony(e)))(
       u.pixelDistanceEdge(_)).map(u.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
 
   /** Nearest live Cannon that can hit us, in tiles - the gun the dragoon walks out of. */
