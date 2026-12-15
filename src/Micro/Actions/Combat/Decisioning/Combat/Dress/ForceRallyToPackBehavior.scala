@@ -6,7 +6,7 @@ import Micro.Actions.Combat.Decisioning.Combat.Combat
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{SquadRally, SuicideMission}
+import Tactic.Squads.Decisions.{SquadRally, StickEarlyArmy, SuicideMission}
 import Utilities.?
 
 /**
@@ -48,6 +48,21 @@ object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
 
     val centroid = ?(unit.flying, squad.centroidAir, squad.centroidGround)
     val distTiles = unit.pixelDistanceCenter(centroid) * Maff.inv32
+    // StickEarlyArmy (owner order, Crona scatter): while the army is
+    // small a blade past two tiles and a gun past eight walk the
+    // centroid instead of dueling alone - above attack orders, never
+    // above the survival and retreat frames above.
+    val warriorsOut = With.units.ours.count(o => o.alive && o.unitClass.isWarrior)
+    if (StickEarlyArmy.sticksZealot(Protoss.Zealot(unit), warriorsOut, distTiles) ||
+      StickEarlyArmy.recallsDragoon(Protoss.Dragoon(unit), warriorsOut, distTiles)) {
+      unit.agent.act("StickEarlyArmy")
+      unit.agent.toAttack = None
+      unit.agent.toAttackSource = ""
+      unit.agent.forceTo(centroid)
+      Commander.move(unit)
+
+      return true
+    }
     val matesNear4 = squad.units.count(o => o != unit && o.alive && o.unitClass.isWarrior &&
       unit.tileDistanceCenter(o.pixel) <= SquadRally.forceRallyMateTiles)
     if ( ! SquadRally.forceRallyPack(distTiles, matesNear4, retreating = combat.shouldRetreat)) return false

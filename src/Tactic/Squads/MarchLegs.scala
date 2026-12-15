@@ -5,7 +5,7 @@ import Mathematics.Maff
 import Mathematics.Points.Pixel
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{MarchDress, SquadState, MarchFacts, MarchLabel, SlotDiscipline, SquadRally, SuicideMission, TemplarStaticKeepOff, UmsHold}
+import Tactic.Squads.Decisions.{MarchDress, SquadState, MarchFacts, MarchLabel, SlotDiscipline, SquadRally, StickEarlyArmy, SuicideMission, TemplarStaticKeepOff, UmsHold}
 import Utilities.?
 import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation
@@ -45,6 +45,10 @@ object MarchLegs extends BehaviorContract {
   // | forceLeg     | warriors only && !suicide && !verdictRetreat &&        | !entry (pack rejoined / mate nearby    |
   // |              | !overwhelm && !scout && past 8 from centroid with        | / retreat / suicide)                   |
   // |              | <2 mates inside 4: ForceRallyToPack instead of           |                                        |
+  // |              | dueling alone (Crona scatter)                             |                                        |
+  // | stickLeg     | blade/gun && !suicide && !verdictRetreat && !overwhelm  | !entry (pack rejoined / army grown     |
+  // |              | && !scout && small army (<=6) with a blade past 2 or     | / retreat / suicide)                   |
+  // |              | a gun past 8 from centroid: StickEarlyArmy instead of    |                                        |
   // |              | dueling alone (Crona scatter)                             |                                        |
   // | outlierLeg   | !flying && !DarkTemplar && !suicide && slotOpen &&        | !entry (pack rejoined / mobile        |
   // |              | fightConsensus && mayRally && outlierYields(outlierHold  | contact cleared / median contact)     |
@@ -134,16 +138,26 @@ object MarchLegs extends BehaviorContract {
     // lone blade trading alone donates the ball. Solo doctrines keep
     // today's feet, scouts keep their mission.
     val forcePack = ?(unit.flying, squad.centroidAir, squad.centroidGround)
+    val distCentroidTiles = unit.pixelDistanceCenter(forcePack) * Maff.inv32
     val forceRally = ! suicide && ! overwhelm && ! verdictRetreat &&
       unit.unitClass.isWarrior && unit.canMove && ! unit.agent.isScout &&
       ! Protoss.Reaver(unit) && ! Protoss.DarkTemplar(unit) &&
       SquadRally.forceRallyPack(
-        unit.pixelDistanceCenter(forcePack) * Maff.inv32,
+        distCentroidTiles,
         squad.units.count(o => o != unit && o.alive && o.unitClass.isWarrior &&
           unit.tileDistanceCenter(o.pixel) <= SquadRally.forceRallyMateTiles),
         retreating = verdictRetreat)
-    val forceRallyPixel = if (forceRally) Some(forcePack) else None
-    val rallyingAll = rallying || forceRally
+    // StickEarlyArmy (owner order, Crona scatter): while the army is
+    // small the line never splits - a small-army blade past two tiles
+    // and a small-army gun past eight walk the centroid instead of
+    // dueling alone. Same seat as the rally above, one home for both.
+    val warriorsOut = With.units.ours.count(o => o.alive && o.unitClass.isWarrior)
+    val sticksEarly = ! suicide && ! overwhelm && ! verdictRetreat &&
+      unit.canMove && ! unit.agent.isScout &&
+      (StickEarlyArmy.sticksZealot(Protoss.Zealot(unit), warriorsOut, distCentroidTiles) ||
+        StickEarlyArmy.recallsDragoon(Protoss.Dragoon(unit), warriorsOut, distCentroidTiles))
+    val cohesionHome = if (forceRally || sticksEarly) Some(forcePack) else None
+    val rallyingAll = rallying || forceRally || sticksEarly
     val overwhelmFoe = if ( ! overwhelm) None else Maff.minBy(
       With.units.enemy.view.filter(e => e.alive && e.visible && e.unitClass.isWarrior))(
       unit.pixelDistanceEdge(_)).filter(foe => unit.hasLivePathTo(foe.pixel))
@@ -219,13 +233,13 @@ object MarchLegs extends BehaviorContract {
     // and the enemy closes the distance. Fallbacks step back, stragglers
     // rally home, everyone else holds. Strides, creeps and marches wait
     // for a formed line. Warriors only: eyes keep their jobs.
-    val terminus = overwhelmFoe.map(_.pixel).getOrElse(templarPixel.getOrElse(forceRallyPixel.getOrElse(drillSlot.getOrElse(?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(umsHolding, umsPixel, ?(farWait, farCreep, ?(rallyingAll, pack, ?(holding, unit.pixel, ?(contactHold, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch))))))))))))))
+    val terminus = overwhelmFoe.map(_.pixel).getOrElse(templarPixel.getOrElse(cohesionHome.getOrElse(drillSlot.getOrElse(?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(umsHolding, umsPixel, ?(farWait, farCreep, ?(rallyingAll, pack, ?(holding, unit.pixel, ?(contactHold, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch))))))))))))))
     // Winning-leg census (owner order, drill-feet audit): every leg
     // above reports WaitingForPack, so the label never names the owner
     // while the terminus churns between them - the leg rides a separate
     // change-only key instead (the March note format stays untouched),
     // so a flap reads as an alternation, not an invisible stutter.
-    val leg = if (overwhelmFoe.isDefined) "overwhelm" else if (templarPixel.isDefined) "templar" else if (forceRally) "forceRally" else if (drillSlot.isDefined) "drillSlot" else if (assembling) "assemble" else if (outliering) "outlier" else if (drillHold) "drillHold" else if (umsHolding) "umsHold" else if (farWait) "farWait" else if (rallying) "rally" else if (holding) "hold" else if (contactHold) "contact" else if (joinPixel.isDefined) "join" else if (homing) "home" else "march"
+    val leg = if (overwhelmFoe.isDefined) "overwhelm" else if (templarPixel.isDefined) "templar" else if (sticksEarly) "stickEarly" else if (forceRally) "forceRally" else if (drillSlot.isDefined) "drillSlot" else if (assembling) "assemble" else if (outliering) "outlier" else if (drillHold) "drillHold" else if (umsHolding) "umsHold" else if (farWait) "farWait" else if (rallying) "rally" else if (holding) "hold" else if (contactHold) "contact" else if (joinPixel.isDefined) "join" else if (homing) "home" else "march"
     Debugging.Probe.note("MarchLeg", unit.id, leg)
     val label    = overwhelmFoe.map(_ => MarchLabel.OverwhelmingAttack).getOrElse(if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(drillSlot.isDefined || assembling || drillHold, MarchLabel.WaitingForPack, ?(rallyingAll, MarchLabel.RallyingToPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(homing, MarchLabel.RallyingToPack, ?(contactHold, MarchLabel.HoldingForDuel, ?(unit.flying, MarchLabel.FollowingArmy, MarchLabel.MarchingToSlot)))))))))
     (terminus, label)

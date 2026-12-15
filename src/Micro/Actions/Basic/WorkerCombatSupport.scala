@@ -1,6 +1,7 @@
 package Micro.Actions.Basic
 
 import Lifecycle.With
+import Mathematics.Maff
 import Mathematics.Points.Pixel
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -46,6 +47,24 @@ object WorkerCombatSupport {
   def holdsLine(myTiles: Double, packTiles: Double): Boolean =
     myTiles <= packTiles
 
+  /** Past-line window, in tiles of ground road: warriors holding this
+    * close to our base anchor the line - further out the pack fights
+    * its own fight and the miner answers to the line, never to it. */
+  val lineWindowTiles: Double = 20.0
+
+  /** Past-line isolation, in tiles: a miner this far from any warrior is alone, never supported. */
+  val lineIsolateTiles: Double = 1.5
+
+  /**
+   * Past the line and alone (pure tiles for the suite, owner order,
+   * Crona scatter): the miner stands further out from our base than
+   * every warrior holding near it, and further than a tile and a half
+   * from any of them - it is the vanguard, not the support, so it
+   * yields instead of trading alone.
+   */
+  def pastLine(workerBaseTiles: Double, combatBaseTiles: Double, gapTiles: Double): Boolean =
+    workerBaseTiles > combatBaseTiles && gapTiles > lineIsolateTiles
+
   /** Nearest live ground enemy to any of our Zealots, in tiles. */
   private def nearestEnemyToZealots(): Double = {
     val zealots = With.units.ours.view.filter(u => u.alive && Protoss.Zealot(u)).toSeq
@@ -71,5 +90,30 @@ object WorkerCombatSupport {
     anchoredFight(nearestEnemyToZealots()) &&
     holdsLine(
       groundTilesFromHome(worker.pixel),
-      groundTilesFromHome(With.tactics.attackSquad.centroidGround))
+      groundTilesFromHome(With.tactics.attackSquad.centroidGround)) &&
+    ! pastLineIsolated(worker)
+
+  /**
+   * Past-line isolation (thin game seam over the pure kernel above):
+   * a miner further out from our nearest base than every warrior
+   * holding within twenty ground tiles of it, and further than a tile
+   * and a half from any warrior at all, is the vanguard - it yields
+   * instead of trading alone. No warriors near the base reads as no
+   * line to be past, so miners keep mining while the army fights away.
+   */
+  private def pastLineIsolated(worker: FriendlyUnitInfo): Boolean = {
+    val gapTiles = Maff.minBy(With.units.ours.view.filter(o =>
+      o.alive && o.unitClass.isWarrior))(
+      worker.pixelDistanceEdge(_)).map(worker.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    // Shoulder to shoulder with a blade the miner supports, never leads.
+    if (gapTiles <= lineIsolateTiles) return false
+    val base = Maff.minBy(With.geography.ourBases)(b =>
+      worker.tile.groundTiles(b.heart)).getOrElse(return false)
+    val workerBaseTiles = worker.tile.groundTiles(base.heart).toDouble
+    val combatBaseTiles = With.units.ours.view.filter(o =>
+      o.alive && o.unitClass.isWarrior && o.tile.groundTiles(base.heart) <= lineWindowTiles)
+      .map(_.tile.groundTiles(base.heart).toDouble).reduceOption(_ min _)
+      .getOrElse(Double.PositiveInfinity)
+    pastLine(workerBaseTiles, combatBaseTiles, gapTiles)
+  }
 }
