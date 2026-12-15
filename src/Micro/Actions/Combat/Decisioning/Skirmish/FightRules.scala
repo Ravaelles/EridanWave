@@ -44,6 +44,7 @@ final case class FightFacts(
   energized   : Boolean = false,
   dragoonBrave: Boolean = false,
   dragoonPack: Boolean = false,
+  wallContact : Boolean = false,
   zealotPress : Boolean = false,
   zealotOutnumbered: Boolean = false,
   zealotDying   : Boolean = false,
@@ -141,6 +142,11 @@ object FightRules {
     else if (f.homeStand)   Some((true,  "HomeStand"))
     else if (f.tanksAtNatural) Some((true,  "TanksAtNatural"))
     else if (f.reaverBrave) Some((true,  "ReaverBrave"))
+    // Wall contact (owner order, BetaStar wall grind): a mission dragoon
+    // with a hittable warrior in range answers it - the designation the
+    // mission writes is honored by the duel instead of flapping against
+    // a standing-down vote. Last enthusiasm in, like the press above.
+    else if (f.wallContact) Some((true,  "WallContact"))
     else None
   }
 

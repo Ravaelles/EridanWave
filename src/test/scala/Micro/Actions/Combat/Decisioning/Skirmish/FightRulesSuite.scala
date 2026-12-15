@@ -38,6 +38,7 @@ class FightRulesSuite extends AnyFunSuite {
       (off.copy(sunkenTrap = true), (false, "SunkenTrap")),
       (off.copy(cannonKeepOff = true), (false, "CannonKeepOff")),
       (off.copy(coveredChase = true), (false, "CoveredChase")),
+      (off.copy(wallContact = true), (true, "WallContact")),
       (off.copy(sunkenKeepOff = true), (false, "SunkenKeepOff")),
       (off.copy(outOfContact = true), (false, "OutOfContact")),
       (off.copy(detonated = true),   (true,  "Detonated")),
@@ -60,7 +61,7 @@ class FightRulesSuite extends AnyFunSuite {
       (off.copy(miners = true),      (true,  "Miners")),
       (off.copy(reave = true),       (true,  "Reave")),
       (off.copy(energized = true),   (true,  "Energized")))
-    assert(cases.size == 44)
+    assert(cases.size == 45)
     cases.foreach { case (facts, expected) =>
       assert(FightRules.decide(facts).contains(expected), expected)
     }
@@ -99,6 +100,9 @@ class FightRulesSuite extends AnyFunSuite {
   test("explicit fight reasons outrank the static cover veto") {
     assert(FightRules.decide(off.copy(committed = true, staticOutgunned = true)).contains((true, "Committed")))
     assert(FightRules.decide(off.copy(dragoonBrave = true, staticOutgunned = true)).contains((true, "DragoonBrave")))
+    assert(FightRules.decide(off.copy(wallContact = true, coveredChase = true)).contains((true, "WallContact")))
+    assert(FightRules.decide(off.copy(wallContact = true, outmatchedGoon = true)).contains((true, "WallContact")))
+    assert(FightRules.decide(off.copy(cantFight = true, wallContact = true)).contains((false, "CantFight")))
   }
 
   test("the false-block keeps its order: scourge before casters, casters before siege") {

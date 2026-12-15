@@ -249,25 +249,29 @@ object ProtossWallIn extends BehaviorContract {
     // Units first (owner order, Drag_v_LingsUpg): a hittable warrior in
     // range outranks the masonry - designate the nearest one instead
     // of the wall piece, so the line answers contact instead of
-    // chewing past it. Never a covered chase without +50%: walking a
-    // covered warrior in is the same donation through a different
-    // target, so the veto owns those frames exactly like the keep-off.
+    // chewing past it. No cover veto here: the warrior is already in
+    // range, so answering it costs no walk into cover - the open-field
+    // covered chase (FightRules) keeps its veto outside the mission.
     val closeWarrior = Maff.minBy(unit.matchups.targetsInRange.view.filter(t =>
       t.alive && t.unitClass.isWarrior && unit.canAttack(t)))(unit.pixelDistanceEdge(_))
-    val coverTarget = closeWarrior.filter(t =>
-      With.units.enemy.exists(g =>
-        g.alive && g.likelyStillThere && Protoss.PhotonCannon(g) && g.canAttack(t) &&
-          ! Micro.Targeting.StaticPower.unpowered(g.isEnemy, g.unitClass.isBuilding, g.unitClass.isProtoss, g.powered) &&
-          t.pixelDistanceEdge(g) <= g.pixelRangeAgainst(t) + Micro.Actions.Combat.Decisioning.Skirmish.FightRules.staticCoverMarginTiles * 32.0))
-    if ( ! CannonDiscipline.coveredChase(isDragoon = true, targetCovered = coverTarget.isDefined, advantaged)) {
+    if (closeWarrior.isDefined && unit.squadIntent.canFight) {
       closeWarrior.foreach(w => {
         unit.agent.toAttack = Some(w)
         unit.agent.toAttackSource = "wall-in"
         unit.agent.act("ProtossWallUnits")
         Commander.attack(unit, w)
       })
-      if (closeWarrior.isDefined) return true
+
+      return true
     }
+
+    // Feet honor the vote (owner order, BetaStar wall flap): a masonry
+    // designation the duel will not honor is a flap seed - the march
+    // walks home while the mission re-designates every ninth frame.
+    // Contact answered above upgrades the vote itself (wallContact),
+    // so a standing-down vote owns the masonry frame outright instead
+    // of chewing through it.
+    if ( ! unit.agent.shouldFight) return false
 
     val chewable = pieces.view.filter(p =>
       unit.inRangeToAttack(p) &&

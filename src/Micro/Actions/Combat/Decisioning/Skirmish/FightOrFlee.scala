@@ -235,7 +235,14 @@ object FightOrFlee extends Action {
     // the keep-off and the covered chase above own those frames, so
     // the draft reads their verdict instead of re-voting it. Same for
     // the Sunken band: the draft never re-votes that either.
-    zealotPress = Protoss.Dragoon(u) && ! cannonKeep && ! coveredChase && ! sunkenKeep && bladesPressing(u))
+    zealotPress = Protoss.Dragoon(u) && ! cannonKeep && ! coveredChase && ! sunkenKeep && bladesPressing(u),
+    // Wall contact (owner order, BetaStar wall grind): a mission dragoon
+    // with a hittable warrior in range votes to answer it - the mission
+    // writes that designation, so the vote upgrades instead of flapping
+    // against it. cannotFight still outranks it above, like every
+    // enthusiasm.
+    wallContact = Protoss.Dragoon(u) && Micro.Targeting.ProtossWallIn.active() &&
+      u.matchups.targetsInRange.exists(t => t.alive && t.unitClass.isWarrior && u.canAttack(t)))
   }
 
   /** A zealot of our squad already fighting: designated victim or live contact. */
