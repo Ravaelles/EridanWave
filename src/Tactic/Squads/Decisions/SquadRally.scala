@@ -128,32 +128,6 @@ object SquadRally {
     hasPack && ! walkTechnique && distTiles > rallyFarTiles
 
   /**
-   * Force-rally bar, in tiles (owner order, Crona scatter): past this
-   * from the pack centroid a scattered hull is not fighting, it is
-   * lost - the line reclaims it before any attack.
-   */
-  val forceRallyTiles: Double = 8.0
-
-  /** Force-rally company, in tiles: warriors this close count as the
-    * pack around the hull - a hull with two mates inside four tiles
-    * duels with them, never walks home. */
-  val forceRallyMateTiles: Double = 4.0
-
-  /** Force-rally company: this many live warrior mates nearby means
-    * the hull is not alone, whatever the centroid says. */
-  val forceRallyMates: Int = 2
-
-  /**
-   * Force-rally need (pure tiles for the suite, owner order, Crona
-   * scatter): past eight tiles from the centroid with fewer than two
-   * warrior mates inside four tiles the hull walks the centroid -
-   * second only to survival and retreat, ahead of every attack. No
-   * contact exemption: a lone blade trading alone donates the ball.
-   */
-  def forceRallyPack(distCentroidTiles: Double, matesNear4: Int, retreating: Boolean): Boolean =
-    ! retreating && distCentroidTiles > forceRallyTiles && matesNear4 < forceRallyMates
-
-  /**
    * Pack attack (pure flags for the suite, owner order): the pack fights
    * with consensus and a live hittable duel - stragglers advance instead
    * of rallying home and nobody poses, so half the pack never rallies

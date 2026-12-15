@@ -99,7 +99,7 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
     "Tactic.Squads.Decisions.RetreatForbidden",
     "Tactic.Squads.Decisions.SlotDiscipline",
     "Tactic.Squads.Decisions.SquadRally",
-    "Tactic.Squads.Decisions.StickEarlyArmy",
+    "Tactic.Squads.Decisions.PackCohesion",
     "Micro.Actions.Combat.Decisioning.Kiting.KiteVerdict",
     "Micro.Formation.FormationStyleMarch",
     "Micro.Targeting.TargetOverrideFilter",
