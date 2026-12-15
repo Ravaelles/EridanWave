@@ -39,7 +39,8 @@ object MarchHome {
     .getOrElse(withdrawAnchor(unit, squad))
 
   private def continuationMain(unit: FriendlyUnitInfo): Option[Pixel] =
-    if (Tactic.Squads.Decisions.RetreatHome.continuationHolds(unit) && ! weakPvZRetreat(unit))
+    if (Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame) &&
+      Tactic.Squads.Decisions.RetreatHome.continuationHolds(unit) && ! weakPvZRetreat(unit))
       Information.Geography.Bases.main.map(_.heart.center.walkablePixel)
     else None
 

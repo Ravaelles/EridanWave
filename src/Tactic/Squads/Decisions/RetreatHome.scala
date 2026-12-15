@@ -1,7 +1,6 @@
 package Tactic.Squads.Decisions
 
 import Information.Battles.ArmyStrength
-import Lifecycle.With
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 /**
