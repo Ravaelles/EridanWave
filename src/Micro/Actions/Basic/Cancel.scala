@@ -20,7 +20,13 @@ object Cancel extends Action {
     // Redundant check to spare performance on .trainee()
     if (With.blackboard.toCancel().nonEmpty) {
       if ( ! unit.complete && With.blackboard.toCancel().contains(unit.unitClass)) {
-        return true
+        // Untouched morphs finish (owner order, BetaStar DT-less
+        // cancellations): a plan switch cancels the request side, never
+        // an unattacked non-base hull already morphing - the repeated
+        // build/cancel ping-pong wastes the builder and the tech while
+        // the enemy never shows the answer it was scouted for.
+        val unpowered = unit.unitClass.requiresPsi && ! unit.powered
+        if ( ! finishesUntouched(unit.unitClass.isTownHall, unpowered, unit.totalHealth < unit.unitClass.maxTotalHealth)) return true
       }
 
       if (unit.trainee.exists(t => With.blackboard.toCancel().contains(t.unitClass))) {
@@ -55,6 +61,16 @@ object Cancel extends Action {
 
     output
   }
+  /**
+   * Untouchable morph (pure flags for the suite, owner order, BetaStar
+   * DT-less cancellations): a morphing non-base that was never attacked
+   * finishes - plan switches cancel the request side, never the
+   * in-flight hull. Town halls keep their own base logic, unpowered
+   * hulls keep today's cancel (a dead pylon never powers them back).
+   */
+  def finishesUntouched(isTownHall: Boolean, unpowered: Boolean, damaged: Boolean): Boolean =
+    ! isTownHall && ! unpowered && ! damaged
+
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def isContainer: Boolean = true
   
@@ -65,7 +81,11 @@ object Cancel extends Action {
     // Redundant check to spare performance on .trainee()
     if (With.blackboard.toCancel().nonEmpty) {
       if ( ! unit.complete && With.blackboard.toCancel().contains(unit.unitClass)) {
-        return true
+        // Untouched morphs finish (owner order, BetaStar DT-less
+        // cancellations): a plan switch cancels the request side, never
+        // an unattacked non-base hull already morphing.
+        val unpowered = unit.unitClass.requiresPsi && ! unit.powered
+        if ( ! finishesUntouched(unit.unitClass.isTownHall, unpowered, unit.totalHealth < unit.unitClass.maxTotalHealth)) return true
       }
 
       if (unit.trainee.exists(t => With.blackboard.toCancel().contains(t.unitClass))) {
