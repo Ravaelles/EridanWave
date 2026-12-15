@@ -120,16 +120,30 @@ final case class UnitClass(base: UnitType) extends UnitClassProxy(base) with Uni
   // Via http://www.starcraftai.com/wiki/Regeneration
   lazy val repairHpPerFrame: Double = if (isMechanical) 0.9 * maxHitPoints / Math.max(1.0, buildFrames) else 0.0
 
+  /**
+   * Full volley damage (owner order, StarEngine audit): the per-cycle
+   * damage multiplies the amount by the hit factor - a Goliath fires
+   * twice per air cycle. The Zealot's second swing rides maxHits
+   * instead: point-blank multi-hits land on the same target, while
+   * cones and bounces spread over targets the engine does not model,
+   * so ranged maxHits keeps its single-target read. Single-hit reads
+   * understated both hulls and everything downstream of them (skim
+   * values, DPS ledgers, retreat and expansion bars).
+   */
+  private def volleyDamage(amount: Int, factor: Int, sameTargetHits: Int = 1): Int =
+    amount * math.max(1, factor) * math.max(1, sameTargetHits)
+
   lazy val effectiveAirDamage: Int =
-    if (this == Terran.Bunker) Terran.Marine.airDamageRaw
-    else if (this == Protoss.Carrier) Protoss.Interceptor.airDamageRaw
-    else airDamageRaw
+    if (this == Terran.Bunker) volleyDamage(Terran.Marine.airDamageRaw, Terran.Marine.airDamageFactorRaw)
+    else if (this == Protoss.Carrier) volleyDamage(Protoss.Interceptor.airDamageRaw, Protoss.Interceptor.airDamageFactorRaw)
+    else volleyDamage(airDamageRaw, airDamageFactorRaw)
 
   lazy val effectiveGroundDamage: Int =
-    if (this == Terran.Bunker) Terran.Marine.groundDamageRaw
-    else if (this == Protoss.Carrier) Protoss.Interceptor.groundDamageRaw
-    else if (this == Protoss.Reaver) Protoss.Scarab.groundDamageRaw
-    else groundDamageRaw
+    if (this == Terran.Bunker) volleyDamage(Terran.Marine.groundDamageRaw, Terran.Marine.groundDamageFactorRaw)
+    else if (this == Protoss.Carrier) volleyDamage(Protoss.Interceptor.groundDamageRaw, Protoss.Interceptor.groundDamageFactorRaw)
+    else if (this == Protoss.Reaver) volleyDamage(Protoss.Scarab.groundDamageRaw, Protoss.Scarab.groundDamageFactorRaw)
+    else if (this == Protoss.Zealot) volleyDamage(groundDamageRaw, groundDamageFactorRaw, maxGroundHitsRaw)
+    else volleyDamage(groundDamageRaw, groundDamageFactorRaw)
 
   /**
    * Outer splash radius of the ground weapon, in pixels (the Scarab's for
