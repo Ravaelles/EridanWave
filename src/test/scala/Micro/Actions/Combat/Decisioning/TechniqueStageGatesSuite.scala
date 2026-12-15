@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning
 import bwapi.UnitType
 import org.scalatest.funsuite.AnyFunSuite
 import testkit.TestKit
-import Micro.Actions.Combat.Decisioning.Combat.Technique.{AimStage, DragoonStandStage, RetreatStage, TopPriorityStage, WalkStage}
+import Micro.Actions.Combat.Decisioning.Combat.Technique.{AimStage, DragoonStandStage, ForceRallyToPackStage, RetreatStage, TopPriorityStage, WalkStage}
 
 class TechniqueStageGatesSuite extends AnyFunSuite {
 
@@ -31,6 +31,17 @@ class TechniqueStageGatesSuite extends AnyFunSuite {
     TestKit.seedWorld()
     assert(RetreatStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
     assert( ! RetreatStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Pylon, 2)))
+  }
+
+  test("only the line force-rallies home") {
+    // Owner order (Crona scatter): scattered line warriors walk the
+    // centroid instead of dueling alone - workers and buildings keep
+    // their own orders.
+    TestKit.seedWorld()
+    assert(ForceRallyToPackStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Zealot, 1)))
+    assert(ForceRallyToPackStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 2)))
+    assert( ! ForceRallyToPackStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 3)))
+    assert( ! ForceRallyToPackStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Pylon, 4)))
   }
 
   test("mop-up owns dressed frames with nothing left to dress for") {

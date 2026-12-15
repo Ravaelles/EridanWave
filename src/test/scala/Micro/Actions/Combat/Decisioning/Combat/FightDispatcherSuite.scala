@@ -1,7 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Combat
 
 import Micro.Actions.Combat.Decisioning.Combat.Engage.{CloseDuelStage, ClusterRejoinStage, FormationDuelStage, VolleyDuelStage}
-import Micro.Actions.Combat.Decisioning.Combat.Technique.{RetreatStage, WalkStage}
+import Micro.Actions.Combat.Decisioning.Combat.Technique.{ForceRallyToPackStage, RetreatStage, WalkStage}
 import org.scalatest.funsuite.AnyFunSuite
 
 /**
@@ -56,6 +56,7 @@ class FightDispatcherSuite extends AnyFunSuite {
     // beside it, the march owns the feet.
     assert(FightDispatcher.farAllowed(FightPhase.Dodge, WalkStage))
     assert(FightDispatcher.farAllowed(FightPhase.Retreat, RetreatStage))
+    assert(FightDispatcher.farAllowed(FightPhase.Retreat, ForceRallyToPackStage))
     assert(FightDispatcher.farAllowed(FightPhase.March, WalkStage))
     assert(FightDispatcher.farAllowed(FightPhase.Dress, FormationDuelStage))
     assert(FightDispatcher.farAllowed(FightPhase.Dress, ClusterRejoinStage))

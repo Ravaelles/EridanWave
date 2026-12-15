@@ -45,9 +45,11 @@ class FightFlowOrderSuite extends AnyFunSuite {
     assert(stages.map(_._1.name) == Vector("Kite"))
   }
 
-  test("retreat walks") {
+  test("retreat walks, then force-rallies") {
+    // Owner order (Crona scatter): the scatter walk rides second in
+    // the retreat phase - survival first, cohesion before any attack.
     val stages = FightFlow.order.toMap.apply(FightPhase.Retreat)
-    assert(stages.map(_._1.name) == Vector("Retreat"))
+    assert(stages.map(_._1.name) == Vector("Retreat", "ForceRally"))
   }
 
   test("shoot aims, stands, contains and volleys") {

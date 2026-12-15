@@ -1,7 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Combat
 
 import Micro.Actions.Combat.Decisioning.Combat.Engage.{CloseDuelStage, ClusterRejoinStage, ContainFireStage, CoolingSlideDuelStage, ForcedAttackDuelStage, FormationDuelStage, KiteDuelStage, VolleyDuelStage}
-import Micro.Actions.Combat.Decisioning.Combat.Technique.{AimStage, DragoonStandStage, RetreatStage, TopPriorityStage, WalkStage}
+import Micro.Actions.Combat.Decisioning.Combat.Technique.{AimStage, DragoonStandStage, ForceRallyToPackStage, RetreatStage, TopPriorityStage, WalkStage}
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 
 import Micro.Actions.BehaviorContract
@@ -34,7 +34,8 @@ object FightFlow extends BehaviorContract {
     FightPhase.Dodge -> Vector(
       (TopPriorityStage, false)),
     FightPhase.Retreat -> Vector(
-      (RetreatStage, false)),
+      (RetreatStage, false),
+      (ForceRallyToPackStage, false)),
     FightPhase.Shoot -> Vector(
       (AimStage, false),
       (DragoonStandStage, false),

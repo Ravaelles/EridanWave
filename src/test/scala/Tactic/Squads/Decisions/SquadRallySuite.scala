@@ -110,6 +110,23 @@ class SquadRallySuite extends AnyFunSuite {
     assert( ! SquadRally.packAttacking(fightConsensus = false, squadHasHittableDuel = false))
   }
 
+  test("a scattered hull force-rallies past eight with no company inside four") {
+    // Owner order (Crona scatter): past eight tiles from the centroid
+    // with fewer than two warrior mates inside four tiles the hull
+    // walks the centroid - second only to survival and retreat, ahead
+    // of every attack. A retreating hull walks its own way out.
+    assert(SquadRally.forceRallyTiles == 8.0)
+    assert(SquadRally.forceRallyMateTiles == 4.0)
+    assert(SquadRally.forceRallyMates == 2)
+    assert(SquadRally.forceRallyPack(distCentroidTiles = 8.01, matesNear4 = 0, retreating = false))
+    assert(SquadRally.forceRallyPack(distCentroidTiles = 30.0, matesNear4 = 1, retreating = false))
+    assert( ! SquadRally.forceRallyPack(distCentroidTiles = 8.0, matesNear4 = 0, retreating = false))
+    assert( ! SquadRally.forceRallyPack(distCentroidTiles = 30.0, matesNear4 = 2, retreating = false))
+    assert( ! SquadRally.forceRallyPack(distCentroidTiles = 30.0, matesNear4 = 5, retreating = false))
+    assert( ! SquadRally.forceRallyPack(distCentroidTiles = 0.0, matesNear4 = 0, retreating = false))
+    assert( ! SquadRally.forceRallyPack(distCentroidTiles = 30.0, matesNear4 = 0, retreating = true))
+  }
+
   test("drifters at six tenths close ranks") {    assert(SquadRally.shouldJoinAlly(0.6))
     assert(SquadRally.shouldJoinAlly(5.0))
     assert( ! SquadRally.shouldJoinAlly(0.59))
