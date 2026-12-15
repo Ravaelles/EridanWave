@@ -57,6 +57,19 @@ object AirStaticStandoff extends BehaviorContract {
   /** Fallback leg, in tiles: straight out from the gun. */
   val fallbackTiles: Double = 6.0
 
+  /** Guns counted for the escape anchor, in tiles: the release band -
+    * a gun joining past it re-aims the walk instead of trading it. */
+  val anchorTiles: Double = 12.0
+
+  /** Escape anchor (pure pixels): the centroid of the threatening guns.
+    * Fleeing the nearest gun re-picks the walk every frame between
+    * overlapping coverage - the hull mills in place instead of leaving
+    * (BetaStar observer between two cannons). The centroid commits one
+    * walk out of every ring at once; the latch below still owns the
+    * engage/release timing. */
+  def escapeAnchor(guns: Seq[Pixel]): Option[Pixel] =
+    if (guns.isEmpty) None else Some(Maff.centroid(guns))
+
   /** Random square half-side, in tiles: the fallback lands inside +- this. */
   val jitterTiles: Double = 2.0
 
@@ -78,11 +91,18 @@ object AirStaticStandoff extends BehaviorContract {
     val guns = With.units.enemy.view.filter(e =>
       e.alive && e.likelyStillThere && e.unitClass.isBuilding && e.unitClass.attacksAir &&
         ! designatedId.contains(e.id))
+    // Committed escape (owner order, BetaStar observer): the walk flees
+    // the centroid of every gun in the release band, never the nearest
+    // gun of the frame - re-picking the nearest mills the hull between
+    // overlapping rings instead of walking it out of both.
     Maff.minBy(guns)(_.pixelDistanceEdge(unit)).exists(gun => {
       if (keepOffLatched(unit.id, unit.pixelDistanceEdge(gun) * Maff.inv32)) {
         unit.cherryVisUnitLog("AirStaticStandoff")
+        val pack = guns.view.filter(g =>
+          unit.pixelDistanceEdge(g) <= anchorTiles * 32.0).map(_.pixel).toSeq
+        val anchor = escapeAnchor(pack).getOrElse(gun.pixel)
         val dest = CornerAntiStuckGuard.guard(
-          fallback(unit.pixel, gun.pixel, randomJitterPx(), randomJitterPx()),
+          fallback(unit.pixel, anchor, randomJitterPx(), randomJitterPx()),
           With.mapPixelWidth,
           With.mapPixelHeight)
         unit.agent.forceTo(dest)

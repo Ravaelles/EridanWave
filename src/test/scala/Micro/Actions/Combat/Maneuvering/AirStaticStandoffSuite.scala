@@ -52,4 +52,17 @@ class AirStaticStandoffSuite extends AnyFunSuite {
     assert(AirStaticStandoff.randomJitterPx(() => 0.5) == 0.0)
     assert(AirStaticStandoff.randomJitterPx(() => 1.0) == 2.0 * 32.0)
   }
+
+  test("the escape commits to the guns centroid, never the nearest gun") {
+    // Owner order (BetaStar observer): fleeing the nearest gun re-picks
+    // the walk every frame between overlapping rings - the hull mills in
+    // place instead of leaving. The anchor is the centroid of every gun
+    // in the release band, so one walk clears them all together.
+    assert(AirStaticStandoff.anchorTiles == 12.0)
+    assert(AirStaticStandoff.escapeAnchor(Seq.empty).isEmpty)
+    val solo = AirStaticStandoff.escapeAnchor(Seq(Pixel(320, 320)))
+    assert(solo.contains(Pixel(320, 320)))
+    val pair = AirStaticStandoff.escapeAnchor(Seq(Pixel(0, 0), Pixel(320, 0)))
+    assert(pair.exists(p => math.abs(p.x - 160.0) < 1.0 && math.abs(p.y - 0.0) < 1.0))
+  }
 }
