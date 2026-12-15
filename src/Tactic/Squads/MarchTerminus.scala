@@ -10,7 +10,7 @@ import Micro.Agency.FarWalkContinue
 import ProxyBwapi.Orders
 import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{ClusterPosture, MarchDress, SquadState, MarchFacts, MarchGates, MarchLabel, MarchUnit, MotionVerdict, RetreatExtraPenalties, RetreatHome, RetreatVerdict, SuicideMission}
+import Tactic.Squads.Decisions.{ClusterPosture, DistantRecall, MarchDress, SlotDiscipline, SquadState, MarchFacts, MarchGates, MarchLabel, MarchUnit, MotionVerdict, RetreatExtraPenalties, RetreatHome, RetreatVerdict, SuicideMission}
 import Utilities.?
 
 /**
@@ -241,6 +241,19 @@ object MarchTerminus {
     MotionVerdict.update(unit.id, wanted, With.frame)
     val verdictDuel = MotionVerdict.held(unit.id, With.frame) == MotionVerdict.Duel
     val latched = marchUnit.copy(verdictRetreat = verdictRetreat, verdictDuel = verdictDuel)
+    // Distant recall (owner order, BetaStar drift): a small healthy force
+    // far from home walks the main instead of milling out there. Dying
+    // hulls keep their flee, scouts keep their mission, solo blades keep
+    // their hunts and corsairs keep their hunt; baseless maps have
+    // nowhere to walk. March-owned feet only: the duel still owns
+    // contact frames through its own orders.
+    val mainHeart = Information.Geography.Bases.main.map(_.heart)
+    val farHome = ! With.umsMode && unit.unitClass.isWarrior && unit.canMove && ! unit.agent.isScout &&
+      ! Protoss.Corsair(unit) && ! Protoss.DarkTemplar(unit) && mainHeart.isDefined &&
+      DistantRecall.shouldRecall(
+        With.units.ours.count(o => o.alive && o.unitClass.isWarrior),
+        unit.tile.groundTiles(mainHeart.get).toDouble,
+        unit.totalHealth)
     val (terminus, marchLabel) = MarchGates.select(facts, latched) match {
       // A lone hull kites better from a set line than from a march: at
       // five tiles outside gun reach it dresses and waits instead of
@@ -263,6 +276,12 @@ object MarchTerminus {
         // Never a slot while fighting; dress owns the handback. No token
         // mints here: only the army verdict designates home.
         (unit.pixel, MarchLabel.WaitingForPack)
+      case None if farHome && mainHeart.isDefined =>
+        // A lost healthy hull walks the main outright - no slots, no
+        // dress, no advance while fifty-plus tiles out with a small
+        // army. The duel still owns contact frames; the march owns the
+        // road home.
+        (mainHeart.get.center.walkablePixel, MarchLabel.MarchingHome)
       case None =>
         val finalTravel = getTravel(unit, squad, defaultReturn)
         MarchLegs.marchLegs(squad, unit, facts, meanDistToGoalTiles, finalTravel, suicide, verdictRetreat)
@@ -331,6 +350,14 @@ object MarchTerminus {
           .formations
           .headOption
           .find(_.placements.contains(unit))
-          .map(_.placements(unit)))
+          .map(_.placements(unit))
+          // No slots while dueling (owner order, BetaStar dress/attack
+          // flap): a hull with a live victim inside two tiles of its
+          // slot keeps the duel instead of dressing sideways into it -
+          // the rank still forms around victimless hulls, which arrive
+          // as before.
+          .filter(slot => ! SlotDiscipline.holdsNearSlot(
+            unit.pixelDistanceCenter(slot) * Maff.inv32,
+            unit.agent.toAttack.exists(_.alive))))
       .getOrElse(?(squad.fightConsensus || postureMarches(squad), squad.vicinity, MarchHome.getReturn(unit, squad, defaultReturn)))
 }
