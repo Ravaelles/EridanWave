@@ -160,7 +160,11 @@ object FightOrFlee extends Action {
       With.battles.globalAttack.us.skimStrengthUnits,
       With.battles.globalAttack.enemy.skimStrengthUnits)
     val globalWeak = Tactic.ForceGlobalAttack.globallyWeak(globalScore)
-    val sunkenKeep = Micro.Targeting.SunkenDiscipline.shouldKeepOff(
+    // Sunkens cannot hit air, so the band owns ground hulls only -
+    // every older static rule in this family gates flyers out the same
+    // way (staticCovered, melee, dragoon), and a Corsair over a Sunken
+    // line has no reason to stand down its air fight.
+    val sunkenKeep = ! u.flying && Micro.Targeting.SunkenDiscipline.shouldKeepOff(
       u.effectivelyCloaked,
       sunkenColonyNear(u),
       globalScore,
