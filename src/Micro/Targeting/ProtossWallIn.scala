@@ -212,51 +212,81 @@ object ProtossWallIn extends BehaviorContract {
     val (wallUs, wallFoe) = MarchDress.localSkim(unit, With.units.ours.view)
     if (outgunned(wallUs, wallFoe) && ! overrideNow(With.self.supplyUsed200, With.self.minerals)) return false
 
-    // Units first (owner order, Drag_v_LingsUpg): a hittable warrior in
-    // range outranks the masonry - designate the nearest one instead
-    // of the wall piece, so the line answers contact instead of
-    // chewing past it.
-    val closeWarrior = Maff.minBy(unit.matchups.targetsInRange.view.filter(t =>
-      t.alive && t.unitClass.isWarrior && unit.canAttack(t)))(unit.pixelDistanceEdge(_))
-    closeWarrior.foreach(w => {
-      unit.agent.toAttack = Some(w)
-      unit.agent.toAttackSource = "wall-in"
-      unit.agent.act("ProtossWallUnits")
-      Commander.attack(unit, w)
-    })
-    if (closeWarrior.isDefined) return true
-
     // Near-side chew (owner order): whatever is in range and closer to
     // our main, by ground, than the nearest cannon is the near side -
-    // the line chews toward home, never past the guns. The cannon
-    // itself waits for +50% like everywhere else; free shots stay
-    // legal through the same pick. Out of reach the nearest piece
-    // still owns the approach, so the lane keeps opening instead of
-    // stalling out of range.
+    // the line chews toward home, never past the guns.
     val home = With.geography.ourMain.heart
     val cannonGround = Maff.minBy(With.units.enemy.view.filter(e =>
       e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(
       _.tile.groundTiles(home)).map(_.tile.groundTiles(home).toDouble).getOrElse(Double.PositiveInfinity)
     // Local +50% (owner order): the cannon bar reads the wall fight,
     // not the map - globally weak lines grind it only with a crushing
-    // +100% local edge.
-    val localScore = ArmyStrength.score(wallUs, wallFoe)
+    // +100% local edge. Guns answer on the foe side (same warrior-plus-
+    // statics skim as the duel and the pick filters): an empty warrior
+    // window must never read as advantage in front of the gun it fears.
+    // (localSkim above stays warriors-only: it feeds the outgunned bar,
+    // which has its own suite-pinned meaning.)
+    val localFoe = With.units.enemy.view.filter(e =>
+      e.alive && (e.unitClass.isWarrior || e.unitClass.isStaticDefense) &&
+        unit.pixelDistanceEdge(e) <= MarchDress.pushLocalTiles * 32.0).map(_.subjectiveValue).sum
+    val localScore = ArmyStrength.score(wallUs, localFoe)
     val advantaged = Tactic.ForceGlobalAttack.staticAdvantaged(
       Tactic.ForceGlobalAttack.globallyWeak(ArmyStrength.score(
         With.battles.globalAttack.us.skimStrengthUnits,
         With.battles.globalAttack.enemy.skimStrengthUnits)),
       CannonDiscipline.advantaged(localScore),
       localScore)
+    // Keep-off owns contact with the gun (owner order, BetaStar grind):
+    // a dragoon inside its wound-scaled reach walks out instead of
+    // designating anything - a designation the duel will not honor is
+    // a flap seed, so the Retreat owns those frames outright. Weak
+    // chewers keep their standoff outside the trigger.
+    val nearestCannonTiles = Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(unit.pixelDistanceEdge(_))
+      .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    if (CannonDiscipline.shouldLeave(nearestCannonTiles, unit.woundPercent(), advantaged)) return false
+
+    // Units first (owner order, Drag_v_LingsUpg): a hittable warrior in
+    // range outranks the masonry - designate the nearest one instead
+    // of the wall piece, so the line answers contact instead of
+    // chewing past it. Never a covered chase without +50%: walking a
+    // covered warrior in is the same donation through a different
+    // target, so the veto owns those frames exactly like the keep-off.
+    val closeWarrior = Maff.minBy(unit.matchups.targetsInRange.view.filter(t =>
+      t.alive && t.unitClass.isWarrior && unit.canAttack(t)))(unit.pixelDistanceEdge(_))
+    val coverTarget = closeWarrior.filter(t =>
+      With.units.enemy.exists(g =>
+        g.alive && g.likelyStillThere && Protoss.PhotonCannon(g) && g.canAttack(t) &&
+          ! Micro.Targeting.StaticPower.unpowered(g.isEnemy, g.unitClass.isBuilding, g.unitClass.isProtoss, g.powered) &&
+          t.pixelDistanceEdge(g) <= g.pixelRangeAgainst(t) + Micro.Actions.Combat.Decisioning.Skirmish.FightRules.staticCoverMarginTiles * 32.0))
+    if ( ! CannonDiscipline.coveredChase(isDragoon = true, targetCovered = coverTarget.isDefined, advantaged)) {
+      closeWarrior.foreach(w => {
+        unit.agent.toAttack = Some(w)
+        unit.agent.toAttackSource = "wall-in"
+        unit.agent.act("ProtossWallUnits")
+        Commander.attack(unit, w)
+      })
+      if (closeWarrior.isDefined) return true
+    }
+
     val chewable = pieces.view.filter(p =>
       unit.inRangeToAttack(p) &&
       p.tile.groundTiles(home) < cannonGround &&
       CannonDiscipline.mayPickCannon(Protoss.PhotonCannon(p), advantaged, inOurRange = true)).toSeq
     val hittableGuns = chewable.filter(p =>
       p.unitClass.isStaticDefense)
-    NearestShot.weakestGun(hittableGuns)
+    // The approach tier obeys the same pick rule: walking at a vetoed
+    // cannon to stand next to it is the same donation one frame later,
+    // so far masonry owns the walk in and nothing owns a vetoed gun.
+    // No pick means no order: the duel owns a quiet frame outright
+    // instead of holding a stale destination under the guns.
+    val approachable = pieces.view.filter(p =>
+      p.tile.groundTiles(home) < cannonGround &&
+        CannonDiscipline.mayPickCannon(Protoss.PhotonCannon(p), advantaged, inOurRange = false)).toSeq
+    val pick = NearestShot.weakestGun(hittableGuns)
       .orElse(Maff.minBy(chewable)(_.pixelDistanceCenter(centroid)))
-      .orElse(Maff.minBy(pieces)(_.pixelDistanceCenter(centroid)))
-      .foreach(piece => {
+      .orElse(Maff.minBy(approachable)(_.pixelDistanceCenter(centroid)))
+    pick.foreach(piece => {
       unit.agent.toAttack = Some(piece)
         unit.agent.toAttackSource = "wall-in"
       // Kite while cooling (owner order): chewing with low shields and
@@ -287,6 +317,6 @@ object ProtossWallIn extends BehaviorContract {
       }
     })
 
-    pieces.nonEmpty
+    pick.isDefined
   }
 }
