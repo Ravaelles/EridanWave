@@ -17,16 +17,21 @@ object Cancel extends Action {
     val maximumCannonRushBuilding = With.blackboard.cannonRushMaximum() && unit.isAny(Protoss.Pylon, Protoss.PhotonCannon)
     if ( ! maximumCannonRushBuilding && With.framesSince(unit.frameDiscovered) < Seconds(5)()) return false
 
+    // Untouchable morphs (owner order, BetaStar DT-less cancellations):
+    // past twenty percent a morphing non-base keeps morphing whatever
+    // the plan switched to or whatever shoots at it - the repeated
+    // build/cancel ping-pong wastes the builder and the tech. Only
+    // cheap (<80%) or dying (<=150 HP) bases cancel; firing completed
+    // buildings keep today's fire response.
+    if ( ! unit.complete && unit.unitClass.isBuilding && keepMorphing(
+      unit.unitClass.isTownHall,
+      progressPct(unit.remainingCompletionFrames, unit.unitClass.buildFrames),
+      unit.totalHealth)) return false
+
     // Redundant check to spare performance on .trainee()
     if (With.blackboard.toCancel().nonEmpty) {
       if ( ! unit.complete && With.blackboard.toCancel().contains(unit.unitClass)) {
-        // Untouched morphs finish (owner order, BetaStar DT-less
-        // cancellations): a plan switch cancels the request side, never
-        // an unattacked non-base hull already morphing - the repeated
-        // build/cancel ping-pong wastes the builder and the tech while
-        // the enemy never shows the answer it was scouted for.
-        val unpowered = unit.unitClass.requiresPsi && ! unit.powered
-        if ( ! finishesUntouched(unit.unitClass.isTownHall, unpowered, unit.totalHealth < unit.unitClass.maxTotalHealth)) return true
+        return true
       }
 
       if (unit.trainee.exists(t => With.blackboard.toCancel().contains(t.unitClass))) {
@@ -62,14 +67,32 @@ object Cancel extends Action {
     output
   }
   /**
-   * Untouchable morph (pure flags for the suite, owner order, BetaStar
-   * DT-less cancellations): a morphing non-base that was never attacked
-   * finishes - plan switches cancel the request side, never the
-   * in-flight hull. Town halls keep their own base logic, unpowered
-   * hulls keep today's cancel (a dead pylon never powers them back).
+   * Construction progress, in percent: completed share of the build.
+   * Unknown totals read as nothing built, so old logic decides.
    */
-  def finishesUntouched(isTownHall: Boolean, unpowered: Boolean, damaged: Boolean): Boolean =
-    ! isTownHall && ! unpowered && ! damaged
+  def progressPct(remainingFrames: Int, totalFrames: Int): Double =
+    if (totalFrames <= 0) 0.0 else 100.0 * (totalFrames - remainingFrames) / totalFrames
+
+  /** Past this construction progress a morphing non-base never cancels. */
+  val protectedProgressPct: Double = 20.0
+
+  /** Below this construction progress a morphing base still cancels cheap. */
+  val baseCancelProgressPct: Double = 80.0
+
+  /** At or under this health a morphing base cancels dying, whatever its progress. */
+  val baseCancelHp: Int = 150
+
+  /**
+   * Untouchable morph (pure numbers for the suite, owner order, BetaStar
+   * DT-less cancellations): past twenty percent a morphing non-base
+   * keeps morphing whatever the plan or the guns say - the repeated
+   * build/cancel ping-pong wastes the builder and the tech while the
+   * enemy never shows an answer for it. Bases cancel cheap (<80%) or
+   * dying (<=150 HP); completed buildings keep today's fire response.
+   */
+  def keepMorphing(isTownHall: Boolean, progressPct: Double, totalHp: Int): Boolean =
+    if (isTownHall) ! (progressPct < baseCancelProgressPct || totalHp <= baseCancelHp)
+    else progressPct > protectedProgressPct
 
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def isContainer: Boolean = true
@@ -78,14 +101,20 @@ object Cancel extends Action {
     val maximumCannonRushBuilding = With.blackboard.cannonRushMaximum() && unit.isAny(Protoss.Pylon, Protoss.PhotonCannon)
     if ( ! maximumCannonRushBuilding && With.framesSince(unit.frameDiscovered) < Seconds(5)()) return false
 
+    // Untouchable morphs (owner order, BetaStar DT-less cancellations):
+    // past twenty percent a morphing non-base keeps morphing whatever
+    // the plan switched to or whatever shoots at it. Only cheap (<80%)
+    // or dying (<=150 HP) bases cancel; firing completed buildings keep
+    // today's fire response.
+    if ( ! unit.complete && unit.unitClass.isBuilding && keepMorphing(
+      unit.unitClass.isTownHall,
+      progressPct(unit.remainingCompletionFrames, unit.unitClass.buildFrames),
+      unit.totalHealth)) return false
+
     // Redundant check to spare performance on .trainee()
     if (With.blackboard.toCancel().nonEmpty) {
       if ( ! unit.complete && With.blackboard.toCancel().contains(unit.unitClass)) {
-        // Untouched morphs finish (owner order, BetaStar DT-less
-        // cancellations): a plan switch cancels the request side, never
-        // an unattacked non-base hull already morphing.
-        val unpowered = unit.unitClass.requiresPsi && ! unit.powered
-        if ( ! finishesUntouched(unit.unitClass.isTownHall, unpowered, unit.totalHealth < unit.unitClass.maxTotalHealth)) return true
+        return true
       }
 
       if (unit.trainee.exists(t => With.blackboard.toCancel().contains(t.unitClass))) {
