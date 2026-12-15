@@ -1,7 +1,7 @@
 package Gameplans.Protoss.PvZ.openings
 
 import Gameplans.All.GameplanImperative
-import Gameplans.Protoss.PvZ.policy.WeakArmyDefense
+import Gameplans.Protoss.PvZ.policy.{GasBank, WeakArmyDefense}
 import Gameplans.Protoss.PvZ.reactive.Pv4Pool
 import Lifecycle.With
 import ProxyBwapi.Races.{Protoss, Zerg}
@@ -76,7 +76,15 @@ class PvZ1GateCoreYoloSpeedlot extends GameplanImperative {
     pump(Protoss.Corsair, Math.max(?(enemyMutalisksLikely, 4, 1), enemies(Zerg.Mutalisk)))
     pump(Protoss.HighTemplar, 13)
     pumpGasPumps()
-    pump(Protoss.Zealot)
+    // Banked gas buys the dragoon line (owner order): past two-fifty gas
+    // with fewer than ten Dragoons the Gates train guns, not blades -
+    // speedlots never bank gas they could shoot with. Needs a complete
+    // Core, or the gun requests pile up behind tech they cannot use
+    // while the mineral line stands idle.
+    if (GasBank.spendBankOnDragoons(gas, units(Protoss.Dragoon)) && haveComplete(Protoss.CyberneticsCore))
+      pump(Protoss.Dragoon)
+    else
+      pump(Protoss.Zealot)
 
     //////////////////
     // Low priority //

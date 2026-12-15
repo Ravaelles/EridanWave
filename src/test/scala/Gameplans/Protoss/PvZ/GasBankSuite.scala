@@ -27,4 +27,17 @@ class GasBankSuite extends AnyFunSuite {
     assert( ! GasBank.allowsDragoon(dragoons = 17, gas = 359, armyWarriors = 0))
     assert(GasBank.allowsDragoon(dragoons = 16, gas = 250, armyWarriors = 0))
   }
+
+  test("a banked fund fields guns before blades") {
+    // Owner order: past two-fifty gas with fewer than ten Dragoons the
+    // Gates train Dragoons instead of Zealots - never bank gas the line
+    // could shoot with. At the bar or at the line the plan keeps today's mix.
+    assert(GasBank.spendBankGas == 250)
+    assert(GasBank.spendDragoonLine == 10)
+    assert(GasBank.spendBankOnDragoons(gas = 251, dragoons = 9))
+    assert(GasBank.spendBankOnDragoons(gas = 600, dragoons = 0))
+    assert( ! GasBank.spendBankOnDragoons(gas = 250, dragoons = 9))
+    assert( ! GasBank.spendBankOnDragoons(gas = 251, dragoons = 10))
+    assert( ! GasBank.spendBankOnDragoons(gas = 0, dragoons = 0))
+  }
 }
