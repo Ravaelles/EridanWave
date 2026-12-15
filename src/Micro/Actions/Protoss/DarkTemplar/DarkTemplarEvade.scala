@@ -139,4 +139,40 @@ object DarkTemplarEvade {
 
   def shouldYieldGuns(totalHp: Int, enemyDetected: Boolean, hasVessel: Boolean, attackedRecently: Boolean): Boolean =
     totalHp <= yieldHp && enemyDetected && (hasVessel || attackedRecently)
+
+  /**
+   * Detected retreat (pure flags for the suite, owner order, Steamhammer
+   * grind): a revealed or shot Templar whose cloak no longer protects it
+   * runs for safety instead of stepping around the guns - the hide is
+   * blown, so the duel math below no longer prices anything. Shots always
+   * blow the hide, even on full shields; the lone-detector hold stays for
+   * eyes only: full shields with no attacker near cost nothing yet, so
+   * the hunt holds instead of donating the map.
+   */
+  def shouldRetreatDetected(enemyDetected: Boolean, underAttack: Boolean, shieldsDown: Int, attackerNear: Boolean): Boolean =
+    underAttack || (enemyDetected && ! shouldHoldVsDetector(shieldsDown, attackerNear))
+
+  /**
+   * Ghost-push gate (pure flags for the suite, owner order, Steamhammer
+   * f17746): the stale-fog walk owns only dark unshot ground with no
+   * detector on it - pushing toward a remembered gun through a live eye
+   * walks the hull into the army that killed the memory. Detectors outrank
+   * the push, so the evade owns those frames instead.
+   */
+  def shouldGhostPush(enemyDetected: Boolean, underAttack: Boolean, detectorNear: Boolean): Boolean =
+    ! enemyDetected && ! underAttack && ! detectorNear
+
+  /** Expansion-snipe eye clearance, in tiles (owner order): a slow eye
+    * owns far more ground than its sight - the snipe needs the whole
+    * approach dark, not just the target pixel outside the sight band. */
+  val overlordClearTiles: Double = 15.0
+
+  /**
+   * Expansion-snipe gate (pure flags for the suite, owner order): a fully
+   * healthy cloaked PvZ blade with no eye inside fifteen tiles takes the
+   * expansion Sunken instead of chewing the base past it - the gun never
+   * shoots back while the eye stays away.
+   */
+  def shouldSnipeExpansionSunken(isZerg: Boolean, fullHealth: Boolean, enemyDetected: Boolean, underAttack: Boolean, overlordNear: Boolean): Boolean =
+    isZerg && fullHealth && ! enemyDetected && ! underAttack && ! overlordNear
 }

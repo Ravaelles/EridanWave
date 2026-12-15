@@ -14,9 +14,10 @@ import Utilities.Time.Seconds
 import Utilities.?
 
 /**
- * Dark Templar brain: detectors outrank everything (evade first), then
- * snipe lone mines, otherwise hunt visible hittable enemies first and
- * freshly remembered contacts second - never unseen ground. March and
+ * Dark Templar brain: detectors outrank everything (retreat, then
+ * evade), then snipe lone mines, otherwise hunt visible hittable
+ * enemies first and freshly remembered contacts second - never unseen
+ * ground. March and
  * formations are bypassed elsewhere (no slots, no waiting, no rally), so
  * the hunt target here is the whole march program; with no contact the
  * Templar holds its decision and travels with the squad instead of
@@ -33,15 +34,11 @@ object BeDarkTemplar extends Action {
   override def allowed(unit: FriendlyUnitInfo): Boolean = Protoss.DarkTemplar(unit)
 
   override protected def perform(unit: FriendlyUnitInfo): UnitControl = {
-    // Unseen is unanswered: with no burn on the tile and no shots landed
-    // the cloak is absolute, so the hunt pushes straight at the gun and
-    // swipes anything in reach - the standoff below only owns live eyes.
-    if (ghostPush(unit)) return UnitControl.claimedIf(! unit.ready)
-
-    // Static guns outrank detectors: a remembered Cannon owns the ground
-    // before its eyes are seen, so the standoff holds the approach first
-    // and the evade below only owns live eyes.
-    if (staticStandoff(unit)) return UnitControl.claimedIf(! unit.ready)
+    // Revealed is revealed (owner order, Steamhammer f17746): a seen
+    // Templar is a dead Templar, so a blown hide runs for safety first
+    // and never hunts, snipes or holds through detection - the ghost
+    // walk below died walking into the army that owned the tile.
+    if (detectedRetreat(unit)) return UnitControl.claimedIf(! unit.ready)
 
     // Detectors outrank everything: a seen Templar is a dead Templar, so
     // evade first and never hunt, snipe or hold through detection.
@@ -59,6 +56,18 @@ object BeDarkTemplar extends Action {
     // Templars die. The hide above owns close guns; this owns the rest.
     if (revealedWithdraw(unit)) return UnitControl.claimedIf(! unit.ready)
 
+    // Unseen is unanswered: with no burn on the tile and no shots landed
+    // the cloak is absolute, so the hunt pushes straight at the gun and
+    // swipes anything in reach - the standoff below only owns live eyes.
+    // Detector-gated (owner order, Steamhammer f17746): the stale-fog
+    // walk never leads through a live eye into the army behind it.
+    if (ghostPush(unit)) return UnitControl.claimedIf(! unit.ready)
+
+    // Static guns outrank the hunt but never detectors: a remembered
+    // Cannon owns the ground before its eyes are seen, so the standoff
+    // holds the approach - the evade above owns live eyes.
+    if (staticStandoff(unit)) return UnitControl.claimedIf(! unit.ready)
+
     snipeSpiders(unit)
 
     // Minefield sidestep: known mines (seen or remembered) bend the
@@ -67,9 +76,48 @@ object BeDarkTemplar extends Action {
     // Sniping owns the frame when it answered a lone mine above.
     if (mineSidestep(unit)) return UnitControl.claimedIf(! unit.ready)
 
+    // Expansion Sunken first (owner order): a fully healthy cloaked PvZ
+    // blade with no eye inside fifteen tiles takes the expansion gun
+    // instead of chewing the base past it - it never shoots back.
+    if (snipeExpansionSunken(unit)) return UnitControl.claimedIf(! unit.ready)
+
     if (unit.agent.toAttack.isEmpty) hunt(unit)
     UnitControl.claimedIf(! unit.ready)
   }
+
+  /**
+   * Detected retreat (thin game seam over the pure kernel): a revealed
+   * or shot Templar whose cloak no longer protects it falls back to
+   * safety - the retreat equivalent, not a four-tile step that
+   * re-engages next frame. The lone-detector hold stays: full shields
+   * with no attacker near cost nothing yet, so the hunt holds.
+   */
+  private def detectedRetreat(unit: FriendlyUnitInfo): Boolean = {
+    val shieldsDown = unit.unitClass.maxShields - unit.shieldPoints
+    val attackerNear = unit.matchups.threats.exists(t =>
+      t.canAttack(unit) && unit.tileDistanceEdge(t) < DarkTemplarEvade.holdVsDetectorTiles)
+    if ( ! DarkTemplarEvade.shouldRetreatDetected(
+      unit.tile.enemyDetected, unit.underAttack, shieldsDown, attackerNear)) return false
+
+    unit.agent.toAttack = None
+    unit.agent.act("DarkTemplarRetreat")
+    val safety = unit.agent.safety
+    unit.agent.forceTo(?(safety.walkable, safety, safety.walkablePixel))
+    Commander.move(unit)
+
+    true
+  }
+
+  /**
+   * Live-eye check for the ghost push (thin game seam over the pure
+   * evade band): any likely detector owning this ground - including a
+   * remembered Overlord inside fifteen seconds - vetoes the stale-fog
+   * walk before it leads into the army behind the memory.
+   */
+  private def detectorNear(unit: FriendlyUnitInfo): Boolean =
+    unit.matchups.groupVs.detectors.exists(d =>
+      (d.likelyStillThere || (Zerg.Overlord(d) && ! d.busted && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen)))) && ! Terran.SpiderMine(d) &&
+        DarkTemplarEvade.shouldEvade(unit.pixelDistanceEdge(d), d.sightPixels))
 
   /**
    * Mobile-ghost push (thin game seam over the pure kernel): while the tile
@@ -80,7 +128,7 @@ object BeDarkTemplar extends Action {
    * to meet us - the raid avoid and the hunt's own tiers own all masonry.
    */
   private def ghostPush(unit: FriendlyUnitInfo): Boolean = {
-    if (unit.tile.enemyDetected || unit.underAttack) return false
+    if ( ! DarkTemplarEvade.shouldGhostPush(unit.tile.enemyDetected, unit.underAttack, detectorNear(unit))) return false
 
     Maff.minBy(With.units.enemy.view.filter(e =>
       e.likelyStillThere && e.unitClass.isWarrior && ! e.unitClass.isBuilding && With.framesSince(e.lastSeen) > Seconds(20)()))(
@@ -273,6 +321,53 @@ object BeDarkTemplar extends Action {
     Commander.move(unit)
 
     true
+  }
+
+  /**
+   * Expansion Sunken snipe (thin game seam over the pure gate, owner
+   * order): a fully healthy cloaked PvZ blade takes the expansion gun
+   * instead of chewing the base past it - the gun never shoots back
+   * while the eye stays away. Only with no Overlord inside fifteen
+   * tiles of the hull and none inside fifteen of the gun, and never
+   * through live eyes (the hunt's coverage check owns that).
+   */
+  private def snipeExpansionSunken(unit: FriendlyUnitInfo): Boolean = {
+    val overlordNearUnit = With.units.enemy.exists(e =>
+      e.alive && Zerg.Overlord(e) && unit.tileDistanceEdge(e) <= DarkTemplarEvade.overlordClearTiles)
+    if ( ! DarkTemplarEvade.shouldSnipeExpansionSunken(
+      With.enemies.exists(_.isZerg),
+      unit.totalHealth >= unit.unitClass.maxTotalHealth,
+      unit.tile.enemyDetected,
+      unit.underAttack,
+      overlordNearUnit)) return false
+
+    if ( ! unit.effectivelyCloaked) return false
+
+    val bases = With.geography.enemyBases
+    if (bases.isEmpty) return false
+
+    val expansions = With.scouting.enemyMain match {
+      case Some(main) => bases.filterNot(_ == main)
+      case None       => bases
+    }
+    val targets = ?(expansions.nonEmpty, expansions, bases)
+    Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && Zerg.SunkenColony(e) && unit.canAttack(e) &&
+        targets.exists(b => e.tile.groundPixels(b.heart) <= DarkTemplarEvade.overlordClearTiles) &&
+        ! coveredByDetector(unit, e) &&
+        ! With.units.enemy.exists(o =>
+          o.alive && Zerg.Overlord(o) && o.tileDistanceEdge(e) <= DarkTemplarEvade.overlordClearTiles)))(
+      unit.pixelDistanceEdge(_)).exists(sunken => {
+      unit.agent.toAttack = Some(sunken)
+      unit.agent.act("DarkTemplarSunken")
+      if (unit.inRangeToAttack(sunken)) Commander.attack(unit)
+      else {
+        unit.agent.forceTo(sunken.pixel)
+        Commander.move(unit)
+      }
+
+      true
+    })
   }
 
   private def snipeSpiders(unit: FriendlyUnitInfo): Unit = {

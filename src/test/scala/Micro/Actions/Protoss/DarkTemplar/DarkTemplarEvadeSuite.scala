@@ -104,4 +104,37 @@ class DarkTemplarEvadeSuite extends AnyFunSuite {
     assert( ! DarkTemplarEvade.shouldYieldGuns(totalHp = 50, enemyDetected = true, hasVessel = false, attackedRecently = false))
     assert( ! DarkTemplarEvade.shouldYieldGuns(totalHp = 50, enemyDetected = false, hasVessel = true, attackedRecently = false))
   }
+
+  test("a revealed or shot blade with guns on it runs for safety") {
+    // Owner order (Steamhammer f17746): the ghost walk died walking
+    // into the army that owned the tile - a blown hide runs for safety
+    // instead of stepping around the guns. The lone-detector hold stays:
+    // full shields with no attacker near cost nothing yet.
+    assert(DarkTemplarEvade.shouldRetreatDetected(enemyDetected = true, underAttack = false, shieldsDown = 10, attackerNear = true))
+    assert(DarkTemplarEvade.shouldRetreatDetected(enemyDetected = false, underAttack = true, shieldsDown = 0, attackerNear = false))
+    assert(DarkTemplarEvade.shouldRetreatDetected(enemyDetected = true, underAttack = true, shieldsDown = 59, attackerNear = false))
+    assert( ! DarkTemplarEvade.shouldRetreatDetected(enemyDetected = true, underAttack = false, shieldsDown = 0, attackerNear = false))
+    assert( ! DarkTemplarEvade.shouldRetreatDetected(enemyDetected = false, underAttack = false, shieldsDown = 59, attackerNear = true))
+  }
+
+  test("the stale-fog walk never leads through a live eye") {
+    // Owner order (Steamhammer f17746): pushing toward a remembered gun
+    // through detection walks the hull into the army behind the memory.
+    assert(DarkTemplarEvade.shouldGhostPush(enemyDetected = false, underAttack = false, detectorNear = false))
+    assert( ! DarkTemplarEvade.shouldGhostPush(enemyDetected = true, underAttack = false, detectorNear = false))
+    assert( ! DarkTemplarEvade.shouldGhostPush(enemyDetected = false, underAttack = true, detectorNear = false))
+    assert( ! DarkTemplarEvade.shouldGhostPush(enemyDetected = false, underAttack = false, detectorNear = true))
+  }
+
+  test("a healthy cloaked blade takes the expansion Sunken past far eyes") {
+    // Owner order: the gun never shoots back while the eye stays away -
+    // fifteen tiles of clearance around hull and gun both.
+    assert(DarkTemplarEvade.overlordClearTiles == 15.0)
+    assert(DarkTemplarEvade.shouldSnipeExpansionSunken(isZerg = true, fullHealth = true, enemyDetected = false, underAttack = false, overlordNear = false))
+    assert( ! DarkTemplarEvade.shouldSnipeExpansionSunken(isZerg = true, fullHealth = true, enemyDetected = false, underAttack = false, overlordNear = true))
+    assert( ! DarkTemplarEvade.shouldSnipeExpansionSunken(isZerg = true, fullHealth = false, enemyDetected = false, underAttack = false, overlordNear = false))
+    assert( ! DarkTemplarEvade.shouldSnipeExpansionSunken(isZerg = true, fullHealth = true, enemyDetected = true, underAttack = false, overlordNear = false))
+    assert( ! DarkTemplarEvade.shouldSnipeExpansionSunken(isZerg = true, fullHealth = true, enemyDetected = false, underAttack = true, overlordNear = false))
+    assert( ! DarkTemplarEvade.shouldSnipeExpansionSunken(isZerg = false, fullHealth = true, enemyDetected = false, underAttack = false, overlordNear = false))
+  }
 }
