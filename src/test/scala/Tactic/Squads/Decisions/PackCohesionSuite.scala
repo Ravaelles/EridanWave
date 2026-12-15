@@ -10,26 +10,26 @@ class PackCohesionSuite extends AnyFunSuite {
     // dueling alone, even with a target in reach.
     assert(PackCohesion.earlyArmyUnits == 6)
     assert(PackCohesion.zealotStickTiles == 2.0)
-    assert(PackCohesion.row(true, false, 3, 2.01, 5, retreating = false).contains("stick"))
-    assert(PackCohesion.row(true, false, 6, 30.0, 5, retreating = false).contains("stick"))
-    assert(PackCohesion.row(true, false, 0, 2.01, 0, retreating = false).contains("stick"))
-    assert(PackCohesion.row(true, false, 3, 2.0, 0, retreating = false).isEmpty)
-    assert(PackCohesion.row(true, false, 3, 0.0, 0, retreating = false).isEmpty)
-    assert(PackCohesion.row(true, false, 7, 30.0, 0, retreating = false).contains("lonely"))
-    assert(PackCohesion.row(false, false, 3, 30.0, 0, retreating = false).contains("lonely"))
-    assert(PackCohesion.row(true, false, 3, 30.0, 0, retreating = true).isEmpty)
+    assert(PackCohesion.row(true, false, 3, 2.01, 5, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true).contains("stick"))
+    assert(PackCohesion.row(true, false, 6, 30.0, 5, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true).contains("stick"))
+    assert(PackCohesion.row(true, false, 0, 2.01, 0, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true).contains("stick"))
+    assert(PackCohesion.row(true, false, 3, 2.0, 0, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true).isEmpty)
+    assert(PackCohesion.row(true, false, 3, 0.0, 0, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true).isEmpty)
+    assert(PackCohesion.row(true, false, 7, 30.0, 0, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true).contains("lonely"))
+    assert(PackCohesion.row(false, false, 3, 30.0, 0, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true).contains("lonely"))
+    assert(PackCohesion.row(true, false, 3, 30.0, 0, retreating = true, 0, Double.PositiveInfinity, chainAllowed = true).isEmpty)
   }
 
   test("a small-army gun past eight tiles recalls, company or not") {
     // Owner order (Crona scatter): the early gun line has no split to
     // hold - past eight from the centroid the gun recalls, mates or not.
     assert(PackCohesion.dragoonRecallTiles == 8.0)
-    assert(PackCohesion.row(false, true, 3, 8.01, 5, retreating = false).contains("recall"))
-    assert(PackCohesion.row(false, true, 6, 30.0, 5, retreating = false).contains("recall"))
-    assert(PackCohesion.row(false, true, 3, 8.0, 0, retreating = false).isEmpty)
-    assert(PackCohesion.row(false, true, 7, 30.0, 0, retreating = false).contains("lonely"))
-    assert(PackCohesion.row(false, false, 3, 30.0, 0, retreating = false).contains("lonely"))
-    assert(PackCohesion.row(false, true, 3, 30.0, 0, retreating = true).isEmpty)
+    assert(PackCohesion.row(false, true, 3, 8.01, 5, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true).contains("recall"))
+    assert(PackCohesion.row(false, true, 6, 30.0, 5, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true).contains("recall"))
+    assert(PackCohesion.row(false, true, 3, 8.0, 0, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true).isEmpty)
+    assert(PackCohesion.row(false, true, 7, 30.0, 0, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true).contains("lonely"))
+    assert(PackCohesion.row(false, false, 3, 30.0, 0, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true).contains("lonely"))
+    assert(PackCohesion.row(false, true, 3, 30.0, 0, retreating = true, 0, Double.PositiveInfinity, chainAllowed = true).isEmpty)
   }
 
   test("a lonely warrior past eight with no company walks, army or not") {
@@ -39,20 +39,42 @@ class PackCohesionSuite extends AnyFunSuite {
     assert(PackCohesion.lonelyTiles == 8.0)
     assert(PackCohesion.lonelyMateTiles == 4.0)
     assert(PackCohesion.lonelyMates == 2)
-    assert(PackCohesion.row(false, false, 30, 8.01, 0, retreating = false).contains("lonely"))
-    assert(PackCohesion.row(false, false, 30, 30.0, 1, retreating = false).contains("lonely"))
-    assert(PackCohesion.row(false, false, 30, 8.0, 0, retreating = false).isEmpty)
-    assert(PackCohesion.row(false, false, 30, 30.0, 2, retreating = false).isEmpty)
-    assert(PackCohesion.row(false, false, 30, 0.0, 0, retreating = false).isEmpty)
-    assert(PackCohesion.row(false, false, 30, 30.0, 0, retreating = true).isEmpty)
+    assert(PackCohesion.row(false, false, 30, 8.01, 0, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true).contains("lonely"))
+    assert(PackCohesion.row(false, false, 30, 30.0, 1, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true).contains("lonely"))
+    assert(PackCohesion.row(false, false, 30, 8.0, 0, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true).isEmpty)
+    assert(PackCohesion.row(false, false, 30, 30.0, 2, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true).isEmpty)
+    assert(PackCohesion.row(false, false, 30, 0.0, 0, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true).isEmpty)
+    assert(PackCohesion.row(false, false, 30, 30.0, 0, retreating = true, 0, Double.PositiveInfinity, chainAllowed = true).isEmpty)
+  }
+
+  test("a blade past one tile from its blades in a real ball walks") {
+    // Owner order (Steamhammer scatter): with more than three zealots
+    // out no blade drifts further than a tile from another blade - the
+    // ball never trickles alone, dragoon company or not. Ladder only:
+    // UMS lines drill at slot spacing the leash would mistake for
+    // scatter. A blade the ball surrounds is home, however far its
+    // nearest blade stands.
+    assert(PackCohesion.chainZealots == 3)
+    assert(PackCohesion.chainMateTiles == 1.0)
+    assert(PackCohesion.row(true, false, 30, 6.0, 5, retreating = false, 4, 1.01, chainAllowed = true).contains("chain"))
+    assert(PackCohesion.row(true, false, 30, 30.0, 5, retreating = false, 5, 9.0, chainAllowed = true).contains("chain"))
+    assert(PackCohesion.row(true, false, 30, 6.0, 5, retreating = false, 3, 1.01, chainAllowed = true).isEmpty)
+    assert(PackCohesion.row(true, false, 30, 6.0, 5, retreating = false, 4, 1.0, chainAllowed = true).isEmpty)
+    assert(PackCohesion.row(true, false, 30, 6.0, 5, retreating = false, 4, 1.01, chainAllowed = false).isEmpty)
+    assert(PackCohesion.row(true, false, 30, 1.0, 5, retreating = false, 4, 1.01, chainAllowed = true).isEmpty)
+    assert(PackCohesion.row(false, false, 30, 6.0, 5, retreating = false, 4, 1.01, chainAllowed = true).isEmpty)
+    assert(PackCohesion.row(true, false, 30, 6.0, 5, retreating = true, 4, 1.01, chainAllowed = true).isEmpty)
   }
 
   test("rows read in table order, first claim names the walk") {
     // A small-army lonely blade is a stick first: the rows converge on
-    // one destination, the name tells which rule owned the frame.
-    assert(PackCohesion.row(true, false, 3, 30.0, 0, retreating = false).contains("stick"))
-    assert(PackCohesion.shouldRejoin(true, false, 3, 30.0, 0, retreating = false))
-    assert( ! PackCohesion.shouldRejoin(true, false, 3, 1.0, 5, retreating = false))
+    // one destination, the name tells which rule owned the frame. The
+    // chain names only what the older rows miss, so the trace proves
+    // the new rule on ladder.
+    assert(PackCohesion.row(true, false, 3, 30.0, 0, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true).contains("stick"))
+    assert(PackCohesion.row(true, false, 30, 6.0, 5, retreating = false, 4, 1.01, chainAllowed = true).contains("chain"))
+    assert(PackCohesion.shouldRejoin(true, false, 3, 30.0, 0, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true))
+    assert( ! PackCohesion.shouldRejoin(true, false, 3, 1.0, 5, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true))
   }
 
   test("the walk holds past the entry edge and releases at home") {
@@ -60,13 +82,17 @@ class PackCohesionSuite extends AnyFunSuite {
     // edge walks through instead of trading the walk every other frame.
     assert(PackCohesion.rejoinArriveTiles == 1.5)
     val id = 77001
-    assert(PackCohesion.holdRejoin(id, true, false, 3, 2.01, 5, retreating = false))
-    assert(PackCohesion.holdRejoin(id, true, false, 3, 1.9, 5, retreating = false))
-    assert( ! PackCohesion.holdRejoin(id, true, false, 3, 1.4, 5, retreating = false))
-    assert( ! PackCohesion.holdRejoin(id, true, false, 3, 0.0, 5, retreating = false))
+    assert(PackCohesion.holdRejoin(id, true, false, 3, 2.01, 5, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true))
+    assert(PackCohesion.holdRejoin(id, true, false, 3, 1.9, 5, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true))
+    assert( ! PackCohesion.holdRejoin(id, true, false, 3, 1.4, 5, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true))
+    assert( ! PackCohesion.holdRejoin(id, true, false, 3, 0.0, 5, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true))
     val lonely = 77002
-    assert(PackCohesion.holdRejoin(lonely, false, false, 30, 8.01, 0, retreating = false))
-    assert(PackCohesion.holdRejoin(lonely, false, false, 30, 7.9, 0, retreating = false))
-    assert( ! PackCohesion.holdRejoin(lonely, false, false, 30, 1.4, 0, retreating = false))
+    assert(PackCohesion.holdRejoin(lonely, false, false, 30, 8.01, 0, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true))
+    assert(PackCohesion.holdRejoin(lonely, false, false, 30, 7.9, 0, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true))
+    assert( ! PackCohesion.holdRejoin(lonely, false, false, 30, 1.4, 0, retreating = false, 0, Double.PositiveInfinity, chainAllowed = true))
+    val chained = 77003
+    assert(PackCohesion.holdRejoin(chained, true, false, 30, 10.0, 5, retreating = false, 4, 1.1, chainAllowed = true))
+    assert(PackCohesion.holdRejoin(chained, true, false, 30, 10.0, 5, retreating = false, 4, 0.9, chainAllowed = true))
+    assert( ! PackCohesion.holdRejoin(chained, true, false, 30, 1.4, 5, retreating = false, 4, 0.4, chainAllowed = true))
   }
 }
