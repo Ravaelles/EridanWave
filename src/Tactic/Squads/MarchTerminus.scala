@@ -21,7 +21,7 @@ import Utilities.?
  */
 object MarchTerminus {
 
-  private[Squads] def select(squad: Squad, unit: FriendlyUnitInfo, meanDistToGoalTiles: Double, defaultReturn: Option[Pixel], facts: MarchFacts): (Pixel, MarchLabel) = {
+  private[Squads] def select(squad: Squad, unit: FriendlyUnitInfo, meanDistToGoalTiles: Double, defaultReturn: Option[Pixel], facts: MarchFacts): (Pixel, MarchLabel, Boolean) = {
     val suicide = SuicideMission.assign(unit)
     // The verdict postdates the read (it needs the armed scan below),
     // so the gate reads it through a copy: the duel and retreat facts
@@ -254,13 +254,13 @@ object MarchTerminus {
         With.units.ours.count(o => o.alive && o.unitClass.isWarrior),
         unit.tile.groundTiles(mainHeart.get).toDouble,
         unit.totalHealth)
-    val (terminus, marchLabel) = MarchGates.select(facts, latched) match {
+    val (terminus, marchLabel, recalling) = MarchGates.select(facts, latched) match {
       // A lone hull kites better from a set line than from a march: at
       // five tiles outside gun reach it dresses and waits instead of
       // walking into the enemy corner, where there is nowhere left to
       // kite to. Same gate as the dressed far-wait, same creep.
-      case Some(MarchLabel.LoneMarch) if MarchOrders.farWaitHolding(unit) => (MarchLegs.farCreepPixel(unit), MarchLabel.WaitingForPack)
-      case Some(label) => (squad.vicinity, label)
+      case Some(MarchLabel.LoneMarch) if MarchOrders.farWaitHolding(unit) => (MarchLegs.farCreepPixel(unit), MarchLabel.WaitingForPack, false)
+      case Some(label) => (squad.vicinity, label, false)
       case None if verdictRetreat && armyRetreat =>
         // Retreat outranks every formation rule below: the verdict already
         // sent this hull home, so no gate and no leg gets asked - the line
@@ -268,20 +268,20 @@ object MarchTerminus {
         // retreat (strong and clear, or proxy answered, unless dying)
         // falls through to the legs instead, so the line marches instead
         // of milling home.
-        (MarchHome.getReturn(unit, squad, defaultReturn), MarchLabel.Retreating(RetreatVerdict.tokenOrThrow(With.frame)))
+        (MarchHome.getReturn(unit, squad, defaultReturn), MarchLabel.Retreating(RetreatVerdict.tokenOrThrow(With.frame)), false)
       case None if verdictRetreat =>
         // Personal retreat holds (owner order, BetaStar split): the duel
         // walks its own way out while the army fights on - the march
         // holds position instead of marching a slot through the fight.
         // Never a slot while fighting; dress owns the handback. No token
         // mints here: only the army verdict designates home.
-        (unit.pixel, MarchLabel.WaitingForPack)
+        (unit.pixel, MarchLabel.WaitingForPack, false)
       case None if farHome && mainHeart.isDefined =>
         // A lost healthy hull walks the main outright - no slots, no
         // dress, no advance while fifty-plus tiles out with a small
         // army. The duel still owns contact frames; the march owns the
         // road home.
-        (mainHeart.get.center.walkablePixel, MarchLabel.MarchingHome)
+        (mainHeart.get.center.walkablePixel, MarchLabel.MarchingHome, false)
       case None =>
         val finalTravel = getTravel(unit, squad, defaultReturn)
         MarchLegs.marchLegs(squad, unit, facts, meanDistToGoalTiles, finalTravel, suicide, verdictRetreat)
@@ -330,7 +330,7 @@ object MarchTerminus {
     }
 
     Debugging.Probe.note("Motion", unit.id, s"want=${wanted.label} have=${actual.label} held=${MotionVerdict.held(unit.id, With.frame).label}")
-    (cruised, marchLabel)
+    (cruised, marchLabel, recalling)
   }
 
   /**

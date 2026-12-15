@@ -93,7 +93,7 @@ object MarchOrders extends BehaviorContract {
       facts.enemyIsTerran,
       facts.enemyHasTanks,
       facts.enemyHasVultures)
-    val (terminus, marchLabel) = MarchTerminus.select(squad, unit, meanDistToGoalTiles, defaultReturn, facts)
+    val (terminus, marchLabel, recalling) = MarchTerminus.select(squad, unit, meanDistToGoalTiles, defaultReturn, facts)
     // Posture marches: an attacking or regrouping cluster walks out
     // dressed instead of sitting on its return slots - the Roam vote
     // below is posture now, and the legs stay inert without consensus,
@@ -108,6 +108,10 @@ object MarchOrders extends BehaviorContract {
     val holdShuttle = Protoss.Shuttle(unit) && unit.loadedUnitCount == 0
     // Honest labels: marching home with no fight is not returning to a
     // slot. The slot return only names the trip home under contact.
+    // A recalling hull walks the pack centroid the duel already walks,
+    // never the return it would take alone - one destination for both
+    // writers, named for the pack, so ForceRally stops alternating with
+    // a home label every few frames.
     // Fresh eyes only (owner order, UMS 0-0 standoffs): a stale ghost
     // never recalled anyone home - likelyStillThere tracks the Imagination
     // trail (at-home packs never go Missing), but nobody marches home
@@ -116,7 +120,7 @@ object MarchOrders extends BehaviorContract {
     val returning = ! marching && ! holdShuttle && unit.matchups.enemies.exists(e =>
       e.alive && e.likelyStillThere && HuntBehavior.isFresh(With.framesSince(e.lastSeen), e.unitClass.isBuilding) &&
       MarchDress.enemyNear(unit.pixelDistanceEdge(e) * Maff.inv32))
-    val marchHome = ?(marching || holdShuttle, marchLabel, ?(returning, MarchLabel.ReturningToSlot, MarchLabel.MarchingHome))
+    val marchHome = ?(marching || holdShuttle, marchLabel, ?(recalling, MarchLabel.RallyingToPack, ?(returning, MarchLabel.ReturningToSlot, MarchLabel.MarchingHome)))
     // Retreats carry their reason in parens on the visible march label:
     // a stronger army routing with no enemy in front reads what it
     // voted and at what odds, instead of a bare Retreating.
@@ -131,7 +135,7 @@ object MarchOrders extends BehaviorContract {
     Debugging.Probe.note("March", unit.id,
       f"$marchHome terminus=${terminus.tx},${terminus.ty}")
     unit.squadIntend(squad)
-      .setTerminus(?(marching || holdShuttle, terminus, finalReturn))
+      .setTerminus(?(marching || holdShuttle || recalling, terminus, finalReturn))
       .setRedoubt(finalReturn)
       // The march-home verdict rides the frame-fresh intention: a unit the
       // march sent home must not re-engage in the unit phase. Consensus
