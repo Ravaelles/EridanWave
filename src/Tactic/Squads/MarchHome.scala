@@ -42,7 +42,15 @@ object MarchHome {
     if (Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame) &&
       Tactic.Squads.Decisions.RetreatHome.continuationHolds(unit) && ! weakPvZRetreat(unit))
       Information.Geography.Bases.main.map(_.heart.center.walkablePixel)
+        // Never a forced march through the enemy (owner order): the road
+        // home must read clear of ground range all the way - a hull cut
+        // off from its main keeps the old receive instead of walking into
+        // the guns it just fled.
+        .filter(home => roadHomeClear(unit, home))
     else None
+
+  private def roadHomeClear(unit: FriendlyUnitInfo, home: Pixel): Boolean =
+    Mathematics.Shapes.Ray(unit.pixel, home).forall(_.tile.enemyRangeGround <= 0)
 
   private def weakPvZRetreat(unit: FriendlyUnitInfo): Boolean =
     ! With.umsMode && Tactic.Squads.Decisions.NaturalChokeRetreat.shouldRetreat(

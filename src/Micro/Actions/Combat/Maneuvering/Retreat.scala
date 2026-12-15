@@ -92,7 +92,13 @@ object Retreat extends Action {
     lazy val goalCircle           = unit.matchups.threats.forall(unit.effectiveRangePixels > _.effectiveRangePixels + 32) && unit.zone == unit.agent.defaultHome.zone
     lazy val goalReturn           = ! unit.agent.isScout && ! goalSidestep && (unit.zone == unit.agent.safety.zone && unit.pixelDistanceCenter(unit.agent.safety) >= 32 * unit.agent.safety.tile.enemyRangeAgainst(unit) && Shapes.Ray(unit.pixel, unit.agent.safety).forall(_.tile.enemyRangeAgainst(unit) <= unit.tile.enemyRangeAgainst(unit)))
     lazy val goalHome             = ! unit.agent.isScout && ! goalSidestep && (unit.zone != unit.agent.safety.zone && (enemyCloser || enemySooner))
-    lazy val goalOrigin           = goalReturn || goalHome
+    // Retreat continuation home (owner order, BetaStar flap): while the
+    // verdict holds the hull homewards on the local edge, the waypoints
+    // prefer home too - one decision in march and duel alike (rule 11).
+    // Never a forced march through the enemy: prefer-home only biases
+    // the threat-aware planner below, which still routes around what
+    // shoots instead of walking into it.
+    lazy val goalOrigin           = goalReturn || goalHome || Tactic.Squads.Decisions.RetreatHome.continuationHolds(unit)
     lazy val goalSafety           = ! unit.matchups.withinSafetyMargin
     lazy val forceVector = {
       if (unit.agent.forces.isEmpty) {
