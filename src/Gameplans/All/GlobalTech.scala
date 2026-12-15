@@ -1,6 +1,8 @@
 package Gameplans.All
 
 import Gameplans.Protoss.PvZ.policy.StormResearch
+import Gameplans.Protoss.PvZ.policy.PvZStallExpand
+import Information.Battles.ArmyStrength
 import Lifecycle.With
 import Macro.Actions.MacroActions
 import Macro.Facts.UnitArchive
@@ -9,11 +11,11 @@ import Placement.Access.PlaceLabels
 import ProxyBwapi.Races.{Protoss, Zerg}
 
 /**
- * Cross-cutting tech intents, evaluated for every gameplan every game:
- * the "don't forget" invariants no single opening owns. Each rule carries
- * its own conservative kernel gate, production dedups repeated requests,
- * and UMS micro maps opt out (no economy to spend). Add rules here, never
- * by copying them into twenty gameplans.
+ * Cross-cutting tech and expansion intents, evaluated for every gameplan
+ * every game: the "don't forget" invariants no single opening owns. Each
+ * rule carries its own conservative kernel gate, production dedups
+ * repeated requests, and UMS micro maps opt out (no economy to spend).
+ * Add rules here, never by copying them into twenty gameplans.
  */
 object GlobalTech extends MacroActions {
 
@@ -23,6 +25,7 @@ object GlobalTech extends MacroActions {
     stormForTemplars()
     cannonsVsMutalisks()
     batteriesForCarriers()
+    stallExpandVsZerg()
   }
 
   private def stormForTemplars(): Unit = {
@@ -68,6 +71,32 @@ object GlobalTech extends MacroActions {
       .find(spot => With.units.ours.count(u => u.alive && Protoss.ShieldBattery(u) && u.base.contains(spot)) == 0)
       .takeWhile(_ => have < want)
       .foreach(spot => buildDefensesAt(1, Protoss.ShieldBattery, Seq(PlaceLabels.DefendHall), Seq(spot)))
+  }
+
+  // Stalled-surge expansion (owner order): a strong Protoss army that
+  // cannot break two Sunkens outgrows them instead of grinding into
+  // them - past two hundred skim and fifteen warriors at or below 115
+  // with two or three mining bases the line takes the next one and
+  // holds the middle. One base at a time: a morphing hall stands the
+  // rule down until it completes. Prerequisites and repeat requests
+  // dedup in production.
+  private def stallExpandVsZerg(): Unit = {
+    if ( ! With.self.isProtoss) return
+    if ( ! With.enemies.exists(_.isZerg)) return
+
+    val morphing = With.units.ours.exists(u => u.alive && u.unitClass.isTownHall && ! u.complete)
+    if (PvZStallExpand.shouldExpand(
+      vsZerg = true,
+      miningBases,
+      With.battles.globalAttack.us.skimStrengthUnits,
+      With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
+      ArmyStrength.score(
+        With.battles.globalAttack.us.skimStrengthUnits,
+        With.battles.globalAttack.enemy.skimStrengthUnits),
+      enemies(Zerg.SunkenColony),
+      morphing)) {
+      requireMiningBases(miningBases + 1)
+    }
   }
 
 }
