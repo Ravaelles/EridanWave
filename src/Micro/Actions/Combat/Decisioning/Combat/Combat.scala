@@ -106,6 +106,15 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
   private[Decisioning] def ground10              : Double  = ?(unit.flying, 0, 1)
   private[Decisioning] def shouldRetreat         : Boolean = techniqueIs(Fallback, Flee, Excuse)
   private[Decisioning] def shouldEngage          : Boolean = techniqueIs(Fight, Abuse, Scavenge)
+
+  /**
+   * Public retreat read (owner order, BetaStar split): whether this
+   * hull's technique walks its own way out right now. The march reads
+   * it to hold position instead of marching a slot through the fight
+   * while the duel retreats behind a released army verdict - same
+   * Fallback/Flee/Excuse the duel answers, never a re-derivation.
+   */
+  def techniqueRetreating: Boolean = techniqueIs(Fallback, Flee, Excuse)
   private[Decisioning] def canAbuse(t: UnitInfo) : Boolean = unit.canAttack(t) && unit.squadIntent.canFight && ( ! t.canAttack(unit) || (unit.topSpeed > t.topSpeed && unit.pixelRangeAgainst(t) > t.pixelRangeAgainst(unit)))
 
   override def allowed(unit: FriendlyUnitInfo): Boolean = (unit.canMove || unit.canAttack) && unit.squadIntent.canFight

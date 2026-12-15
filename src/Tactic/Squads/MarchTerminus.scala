@@ -193,16 +193,22 @@ object MarchTerminus {
     // phases split the frame between home and the duel. Corsairs never
     // march home on an army verdict (owner order, Steamhammer flap):
     // only their own flee owns their feet.
-    val verdictRetreat = RetreatVerdict.heldArmy(With.frame) &&
-      ! Protoss.Corsair(unit) &&
-      ! ClusterPosture.overrulesRetreat(squad.battlePosture, facts.armyUnitsScore) &&
+    val armyRetreat = RetreatVerdict.heldArmy(With.frame)
+    val exemptRetreat = Protoss.Corsair(unit) ||
+      ClusterPosture.overrulesRetreat(squad.battlePosture, facts.armyUnitsScore) ||
       // Quiet front obeys nothing (owner order, Crona scatter): a hull
       // with nothing armed near owns its feet - the army bus may route
       // the hulls in contact, never the stragglers far from the grind.
-      ! quietFront &&
+      quietFront ||
       // Slowlot press (owner order, DragZeal): a pressing dragoon never
       // sees the army retreat - the squad may walk home without it.
-      ! pressSlowlot
+      pressSlowlot
+    // Personal retreat follows the technique latch (owner order, BetaStar
+    // split): while the duel walks its own way out, the march holds
+    // position instead of marching a slot through the fight - no slots
+    // while fighting, dress owns the handback. Same exemptions as the
+    // army vote, so pressing dragoons and corsairs keep today's feet.
+    val verdictRetreat = (armyRetreat || unit.agent.combat.techniqueRetreating) && ! exemptRetreat
     // Stage 2 motion verdict: tick the desired owner from the fresh duel
     // and dressing scans. The gates read the latched side instead of
     // re-deriving their own; the legs always march, the technique duels
@@ -242,7 +248,7 @@ object MarchTerminus {
       // kite to. Same gate as the dressed far-wait, same creep.
       case Some(MarchLabel.LoneMarch) if MarchOrders.farWaitHolding(unit) => (MarchLegs.farCreepPixel(unit), MarchLabel.WaitingForPack)
       case Some(label) => (squad.vicinity, label)
-      case None if verdictRetreat =>
+      case None if verdictRetreat && armyRetreat =>
         // Retreat outranks every formation rule below: the verdict already
         // sent this hull home, so no gate and no leg gets asked - the line
         // to the Guard slot is the whole order for this frame. A forbidden
@@ -250,6 +256,13 @@ object MarchTerminus {
         // falls through to the legs instead, so the line marches instead
         // of milling home.
         (MarchHome.getReturn(unit, squad, defaultReturn), MarchLabel.Retreating(RetreatVerdict.tokenOrThrow(With.frame)))
+      case None if verdictRetreat =>
+        // Personal retreat holds (owner order, BetaStar split): the duel
+        // walks its own way out while the army fights on - the march
+        // holds position instead of marching a slot through the fight.
+        // Never a slot while fighting; dress owns the handback. No token
+        // mints here: only the army verdict designates home.
+        (unit.pixel, MarchLabel.WaitingForPack)
       case None =>
         val finalTravel = getTravel(unit, squad, defaultReturn)
         MarchLegs.marchLegs(squad, unit, facts, meanDistToGoalTiles, finalTravel, suicide, verdictRetreat)
