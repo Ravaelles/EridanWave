@@ -87,10 +87,13 @@ object AntiDTCannon {
    * race second), cancelling mineral sinks when the wallet is short.
    * Mere suspicion never fires this: clock/history opens the Forge
    * through the normal paced branches, only hard evidence jumps the
-   * queue and eats builds.
+   * queue and eats builds. Unseen mineral-line contact counts as hard
+   * evidence (owner order, BetaStar k0 shutout): miners bleeding with
+   * no visible enemy near is a cloaked killer - in a mirror, Dark
+   * Templar never sighted because nothing reveals it.
    */
-  def emergencyCannonNow(enemyDTShown: Boolean, haveAnyCannon: Boolean, dtBuildSigns: Boolean = false): Boolean =
-    (enemyDTShown || dtBuildSigns) && ! haveAnyCannon
+  def emergencyCannonNow(enemyDTShown: Boolean, haveAnyCannon: Boolean, dtBuildSigns: Boolean = false, dtContactSigns: Boolean = false): Boolean =
+    (enemyDTShown || dtBuildSigns || dtContactSigns) && ! haveAnyCannon
 
   /**
    * Emergency refund set (pure classes, owner order 2026-12-14, BetaStar

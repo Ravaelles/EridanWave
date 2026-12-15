@@ -224,12 +224,25 @@ object PvPIdeas extends MacroActions {
     // whole set now even with an Observer or Observatory out - one eye
     // cannot cover the mineral line, and the shortcut would otherwise
     // bury the emergency for the rest of the game (Forge since 2:54,
-    // DT shown 5:00, zero cannons ever). Auditing only reads the
-    // preference, never orders, so the emergency stays out of its way.
+    // DT shown 5:00, zero cannons ever). Unseen mineral-line contact
+    // counts as hard evidence too (owner order, BetaStar k0 shutout):
+    // miners bleeding with no visible enemy near is a cloaked killer -
+    // in a mirror, Dark Templar never sighted because nothing reveals
+    // it. Auditing only reads the preference, never orders, so the
+    // emergency stays out of its way.
+    // Unseen contact, computed once for the branch below: a bleeding
+    // miner with no visible threat near is the heat the worker flee
+    // leg reads - visible raids veto it, so only cloaked killers trip
+    // it; other matchups keep their own answers (lurkers want eyes).
+    val dtContactSigns = With.enemies.exists(_.isProtoss) && With.units.ours.exists(u =>
+      u.alive && u.unitClass.isWorker &&
+        With.framesSince(u.lastFrameTakingDamage) <= Micro.Actions.Combat.Maneuvering.MineralLineHeat.damageWindowFrames &&
+        ! u.matchups.threats.exists(_.visible))
     if ( ! auditing && AntiDTCannon.emergencyCannonNow(
       enemyHasShown(Protoss.DarkTemplar),
       have(Protoss.PhotonCannon),
-      dtBuildSigns = With.fingerprints.dtRush() || enemiesHave(Protoss.CitadelOfAdun, Protoss.TemplarArchives))) {
+      dtBuildSigns = With.fingerprints.dtRush() || enemiesHave(Protoss.CitadelOfAdun, Protoss.TemplarArchives),
+      dtContactSigns = dtContactSigns)) {
       status("DTEmergencyCannon")
       get(Protoss.Forge)
 

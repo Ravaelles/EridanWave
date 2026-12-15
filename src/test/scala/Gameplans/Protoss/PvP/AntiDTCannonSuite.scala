@@ -61,8 +61,10 @@ class AntiDTCannonSuite extends AnyFunSuite {
   test("emergency cannon fires on a seen blade or hard build signs with no cannon, never on suspicion") {
     assert(AntiDTCannon.emergencyCannonNow(enemyDTShown = true, haveAnyCannon = false))
     assert(AntiDTCannon.emergencyCannonNow(enemyDTShown = false, haveAnyCannon = false, dtBuildSigns = true))
+    assert(AntiDTCannon.emergencyCannonNow(enemyDTShown = false, haveAnyCannon = false, dtContactSigns = true))
     assert( ! AntiDTCannon.emergencyCannonNow(enemyDTShown = true, haveAnyCannon = true))
     assert( ! AntiDTCannon.emergencyCannonNow(enemyDTShown = false, haveAnyCannon = true, dtBuildSigns = true))
+    assert( ! AntiDTCannon.emergencyCannonNow(enemyDTShown = false, haveAnyCannon = true, dtContactSigns = true))
     assert( ! AntiDTCannon.emergencyCannonNow(enemyDTShown = false, haveAnyCannon = false))
   }
 
