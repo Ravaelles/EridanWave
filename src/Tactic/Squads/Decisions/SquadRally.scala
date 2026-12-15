@@ -155,6 +155,23 @@ object SquadRally {
   def shouldJoinAlly(distTiles: Double): Boolean =
     distTiles >= allyJoinTiles
 
+  /** Blade leash, in tiles: further than this from the nearest friendly
+    * blade a chasing zealot walks back instead of trickling alone. */
+  val bladeMateTiles: Double = 0.5
+
+  /** Blade clear ground, in tiles: with an enemy inside this the blade
+    * duels instead of walking - the walk home never crosses contact. */
+  val bladeClearTiles: Double = 3.0
+
+  /**
+   * Blade rejoin (pure tiles for the suite, owner order, Steamhammer
+   * scatter): a zealot chasing a melee victim with no enemy inside
+   * three tiles past half a tile from its nearest blade walks the
+   * blade instead of the victim - lone chases donate the surround.
+   */
+  def shouldJoinBlade(distTiles: Double): Boolean =
+    distTiles > bladeMateTiles
+
   /**
    * Arrival radius, in tiles: inside six of the centroid the hull is
    * home - the rally hands back to the march instead of milling past it.

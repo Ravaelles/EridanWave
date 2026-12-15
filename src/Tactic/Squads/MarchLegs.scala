@@ -417,7 +417,20 @@ object MarchLegs extends BehaviorContract {
   private def joinLeg(squad: Squad, unit: FriendlyUnitInfo, suicide: Boolean, slotOpen: Boolean): Option[Pixel] = {
     val nearestAlly  = Maff.minBy(squad.units.view.filter(_ != unit))(_.pixelDistanceCenter(unit.pixel))
     val joiningAlly  = ! suicide && slotOpen && squad.fightConsensus && SquadRally.mayJoin(unit.unitClass.isWarrior, unit.flying, unit.agent.shouldFight) && nearestAlly.exists(a => SquadRally.shouldJoinAlly(unit.tileDistanceCenter(a.pixel)))
-    if (joiningAlly) nearestAlly.map(_.pixel) else None
+    // Blade rejoin (owner order, Steamhammer scatter): a zealot chasing
+    // a melee victim with no enemy inside three tiles walks its nearest
+    // blade instead of trickling alone across the map - the victim can
+    // wait, the surround cannot. Consensus-gated like the close ranks
+    // above (a milling pack goes home instead), but never slot-gated:
+    // a cooling chaser is exactly who must turn back.
+    val nearestBlade = Maff.minBy(squad.units.view.filter(o => o != unit && o.alive && Protoss.Zealot(o)))(_.pixelDistanceCenter(unit.pixel))
+    val noFoeNear = ! unit.matchups.enemies.exists(e => e.alive && unit.tileDistanceCenter(e.pixel) <= SquadRally.bladeClearTiles)
+    val chasingMelee = unit.agent.toAttack.exists(t => t.alive && t.unitClass.melee)
+    val joiningBlade = ! suicide && squad.fightConsensus && Protoss.Zealot(unit) && noFoeNear && chasingMelee &&
+      nearestBlade.exists(b => SquadRally.shouldJoinBlade(unit.tileDistanceCenter(b.pixel)))
+    if (joiningBlade) nearestBlade.map(_.pixel)
+    else if (joiningAlly) nearestAlly.map(_.pixel)
+    else None
   }
 
   // March dressing: a leader running ahead of the pack holds position so

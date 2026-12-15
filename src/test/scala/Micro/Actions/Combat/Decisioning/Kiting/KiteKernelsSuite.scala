@@ -150,6 +150,23 @@ class KiteKernelsSuite extends AnyFunSuite {
     assert( ! KitePress.kitesEarlyBlade(umsMode = false, foeLing = true, cooldownLeft = 30, shieldWound = 59))
   }
 
+  test("a cooling scratched blade dueling melee kites on ladder") {
+    // Owner order (Steamhammer grind): cooldown>=6 plus thirteen-plus
+    // shield wound with a melee victim kites - standing the cooldown
+    // donates the surround while the next volley is still frames out.
+    // Ladder only: UMS keeps the early-blade bar, mirrors keep theirs.
+    assert(KitePress.thinBladeKiteCooldownFrames == 6)
+    assert(KitePress.thinBladeKiteWound == 13)
+    assert(KitePress.kitesThinBlade(umsMode = false, isZealot = true, pvzDuel = true, cooldownLeft = 6, shieldWound = 13, meleeVictim = true))
+    assert(KitePress.kitesThinBlade(umsMode = false, isZealot = true, pvzDuel = true, cooldownLeft = 30, shieldWound = 59, meleeVictim = true))
+    assert( ! KitePress.kitesThinBlade(umsMode = false, isZealot = true, pvzDuel = true, cooldownLeft = 5, shieldWound = 13, meleeVictim = true))
+    assert( ! KitePress.kitesThinBlade(umsMode = false, isZealot = true, pvzDuel = true, cooldownLeft = 6, shieldWound = 12, meleeVictim = true))
+    assert( ! KitePress.kitesThinBlade(umsMode = false, isZealot = true, pvzDuel = true, cooldownLeft = 6, shieldWound = 13, meleeVictim = false))
+    assert( ! KitePress.kitesThinBlade(umsMode = false, isZealot = true, pvzDuel = false, cooldownLeft = 30, shieldWound = 59, meleeVictim = true))
+    assert( ! KitePress.kitesThinBlade(umsMode = true, isZealot = true, pvzDuel = true, cooldownLeft = 30, shieldWound = 59, meleeVictim = true))
+    assert( ! KitePress.kitesThinBlade(umsMode = false, isZealot = false, pvzDuel = true, cooldownLeft = 30, shieldWound = 59, meleeVictim = true))
+  }
+
   test("a kite step landing closer than it starts never runs") {
     assert(KiteEscape.abortsNearerStep(distDestPx = 90.0, distNowPx = 100.0))
     assert( ! KiteEscape.abortsNearerStep(distDestPx = 100.0, distNowPx = 100.0))

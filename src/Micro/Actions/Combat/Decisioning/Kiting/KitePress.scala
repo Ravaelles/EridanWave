@@ -17,6 +17,27 @@ object KitePress {
    * trading the rest of its shields standing. */
   val bladeEarlyKiteCooldownFrames: Int = 10
 
+  /** Thin-blade kite, in frames (owner order, Steamhammer grind): a PvZ
+   * zealot this far from firing with a scratched battery yields instead
+   * of trading the rest of its shields standing - with few blades out
+   * there is no line to hold, so every blade must survive to re-engage
+   * loaded. */
+  val thinBladeKiteCooldownFrames: Int = 6
+
+  /** Thin-blade kite, in shield points (owner order, Steamhammer grind):
+   * whole batteries spend their volleys first, scratched ones yield. */
+  val thinBladeKiteWound: Int = 13
+
+  /**
+   * Thin-blade kite (pure flags for the suite, owner order, Steamhammer
+   * grind): a cooling PvZ zealot dueling a melee victim with a scratched
+   * battery yields - standing the cooldown donates the surround while
+   * the next volley is still frames out. Ladder only: UMS keeps the
+   * early-blade bar, mirrors keep their holds.
+   */
+  def kitesThinBlade(umsMode: Boolean, isZealot: Boolean, pvzDuel: Boolean, cooldownLeft: Int, shieldWound: Int, meleeVictim: Boolean): Boolean =
+    isZealot && ! umsMode && pvzDuel && cooldownLeft >= thinBladeKiteCooldownFrames && shieldWound >= thinBladeKiteWound && meleeVictim
+
   /** Early blade kite, in shield wound (owner order, 10Zeal_v_Lings):
    * whole shields hold the grind, scratched ones yield it. */
   val bladeEarlyKiteWound: Int = 20

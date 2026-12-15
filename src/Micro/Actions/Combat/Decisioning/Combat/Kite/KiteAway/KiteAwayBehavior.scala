@@ -86,15 +86,28 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
         .exists(t => Utilities.UnitFilters.IsSlowling(t) || Utilities.UnitFilters.IsSpeedling(t)),
       unit.cooldownLeft,
       unit.shieldWound)
+    // Thin blades kite cooling and scratched (owner order, Steamhammer
+    // grind): a PvZ zealot dueling melee on an emptying gun yields even
+    // with few frames left - standing donates the surround. Same seat
+    // as the early blade below, ladder only.
+    val thinBladeKite = KitePress.kitesThinBlade(
+      With.umsMode,
+      Protoss.Zealot(unit),
+      With.enemies.exists(_.isZerg),
+      unit.cooldownLeft,
+      unit.shieldWound,
+      unit.agent.toAttack.exists(t => t.alive && t.unitClass.melee))
     val squadKite = SquadKite.ordered(unit)
-    if (Protoss.Zealot(unit) && unit.cooldownLeft <= KitePress.zealotLoadedCooldownFrames && ! earlyBladeKite && ! squadKite) return false
+    if (Protoss.Zealot(unit) && unit.cooldownLeft <= KitePress.zealotLoadedCooldownFrames && ! earlyBladeKite && ! thinBladeKite && ! squadKite) return false
     // Healthy blades never kite like ranged (owner order, 4+3 grind):
     // a blade with hit points to trade stands and brawls; only
     // bleeding blades yield. A swing nearly over also holds - kiting
     // away from a loaded swing donates it for nothing. Same early
     // exemption as above: the wound outranks the hold. A squad-ordered
-    // step-off outranks it too, like the early one.
-    if (unit.unitClass.melee && ! earlyBladeKite && ! squadKite && zealot.holdsMeleeGround( unit.totalHealth, unit.cooldownLeft)) return false
+    // step-off outranks it too, like the early one. A thin-blade kite
+    // outranks it like both: wound plus cooldown plus a melee duel
+    // outranks the hold, whatever the mirror says.
+    if (unit.unitClass.melee && ! earlyBladeKite && ! thinBladeKite && ! squadKite && zealot.holdsMeleeGround( unit.totalHealth, unit.cooldownLeft)) return false
     // Blades need no formation to yield (KiteRetreat.requiresFormation):
     // melee never holds dress slots, so the gate would only strand blades
     // on formation-less maps. Ranged hulls keep it - their kite is a
