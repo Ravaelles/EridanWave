@@ -7,6 +7,7 @@ import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.{SquadRally, PackCohesion, SuicideMission}
+import Tactic.Squads.MarchOrders
 import Utilities.?
 
 /**
@@ -45,6 +46,12 @@ object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
     // Retreating hulls walk their own way out, never the centroid -
     // rallying into the line just left feeds the guns just fled.
     if (combat.shouldRetreat) return false
+    // Overwhelming attack (owner order, BetaStar last-base grind): at
+    // crushing global odds the march walks straight at the enemy and
+    // attacks - the march reads the same bar, so a rallying duel would
+    // fight its own phase over the feet every frame. The local retreat
+    // still owns bad duels, so hulls fall back instead of feeding.
+    if (MarchOrders.overwhelmingAttack(unit)) return false
 
     val centroid = ?(unit.flying, squad.centroidAir, squad.centroidGround)
     val distTiles = unit.pixelDistanceCenter(centroid) * Maff.inv32
