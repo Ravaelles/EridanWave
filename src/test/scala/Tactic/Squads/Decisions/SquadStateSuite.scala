@@ -45,6 +45,18 @@ class SquadStateSuite extends AnyFunSuite {
     assert(next(FormationReady, medianGapTiles = 8.0, spreadTiles = 1.0, medianContact = false, retreating = false, anyFighting = true) == FormationReady)
   }
 
+  test("a commanding pack skips the drill and engages") {
+    // Owner order (BetaStar grind): at +50% the pack fights instead of
+    // dressing - no formation poses while the window is open. Far packs
+    // still march, retreats still dissolve.
+    assert(engageAdvantage == 1.5)
+    assert(next(Chaotic, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = false, advantaged = true) == Fighting)
+    assert(next(FormationPending, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = false, advantaged = true) == Fighting)
+    assert(next(Chaotic, medianGapTiles = 30.0, spreadTiles = 9.0, medianContact = false, retreating = false, advantaged = true) == Chaotic)
+    assert(next(Chaotic, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = true, advantaged = true) == Withdrawing)
+    assert(next(Chaotic, medianGapTiles = 8.0, spreadTiles = 9.0, medianContact = false, retreating = false, advantaged = false) == FormationPending)
+  }
+
   test("a fighting squad never re-pends on scatter: the lull re-forms, the grind does not") {
     // Owner order: without this a trading pack wider than three tiles
     // flaps Pending/Fighting every frame (dress through its own grind).

@@ -100,6 +100,9 @@ object SquadState extends PerGame {
   /** Front-back depth that (re)opens the drill, in tiles: past three the line walks in detail. */
   val spreadEnterTiles: Double = 3.0
 
+  /** Engage edge, in skim ratio: at or past +50% the pack skips the
+    * drill and fights - no formation poses while the window is open. */
+  val engageAdvantage: Double = 1.5
   /** Front-back depth that closes the drill, in tiles: shoulder-to-shoulder. */
   val spreadExitTiles: Double = 1.5
 
@@ -269,7 +272,8 @@ object SquadState extends PerGame {
     spreadTiles: Double,
     medianContact: Boolean,
     retreating: Boolean,
-    anyFighting: Boolean = false): FormState = {
+    anyFighting: Boolean = false,
+    advantaged: Boolean = false): FormState = {
     if (retreating) return Withdrawing
 
     // Any-fight handover (owner order): a member that attacks or is
@@ -287,6 +291,13 @@ object SquadState extends PerGame {
     // instead of posing through the grind. Imminence counts the same -
     // at two tiles the duel owns the next frames.
     if (medianContact || medianGapTiles <= contactGapTiles) return Fighting
+
+    // Advantaged line skips the drill (owner order, BetaStar grind): at
+    // +50% the pack fights instead of dressing - no formation poses
+    // while the window is open. Far packs still march (Chaotic below);
+    // only the drill range hands over, and retreats keep today's
+    // dissolve. Ladder only: UMS lines drill on purpose.
+    if (advantaged && medianGapTiles <= foeNearTiles) return Fighting
 
     if (medianGapTiles > foeFarTiles) return Chaotic
 
@@ -472,20 +483,26 @@ object SquadState extends PerGame {
     // belong to the forming line, whatever the field says - sightings
     // do not rush a pack that has not formed yet, but pressure does.
     // UMS duels only.
+    val advantagedEngage = ! With.umsMode && ! retreating && drillGap <= foeNearTiles &&
+      Information.Battles.ArmyStrength.score(
+        With.battles.globalAttack.us.skimStrengthUnits,
+        With.battles.globalAttack.enemy.skimStrengthUnits) / 100.0 >= engageAdvantage
     val grown =
       if (forcedForming(With.umsMode, frame, pressured)) FormationPending
       else if (pressured && ! retreating) Fighting
-      else next(state(squad), drillGap, spread, contactMedian, retreating, anyFighting)
+      else next(state(squad), drillGap, spread, contactMedian, retreating, anyFighting, advantagedEngage)
     val prev = memory.get(squad).map(_.state).getOrElse(Chaotic)
     val formStart = memory.get(squad).map(_.formStart).getOrElse(frame)
     // Fresh drills start the clock; re-drills after a lull or a break
     // continue the old session instead of forcing a new window mid-brawl
     // - otherwise a one-frame contact flicker would re-arm the 60-frame
     // charge ban in the middle of a fight and the pack would pose
-    // instead of finishing.
+    // instead of finishing. An advantaged pack never drills at all (owner
+    // order, BetaStar grind): the Fighting handover above skips the
+    // window instead of serving it.
     val fresh = prev == Chaotic || prev == Withdrawing
     val started = if (fresh && grown == FormationPending) frame else formStart
-    val forced = enforceMinForm(prev, grown, frame - started, requiredFormFrames(minGap))
+    val forced = if (advantagedEngage) Fighting else enforceMinForm(prev, grown, frame - started, requiredFormFrames(minGap))
     memory(squad) = PackRead(frame, forced, started, contactAny, minGap, contactMedian, rearGap)
 
     forced
