@@ -179,10 +179,11 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
         else if (currencyLock.expectedFrames > builderTravelFramesMax) "no-currency"
         else if (proposedBuilder().isEmpty) "no-builder"
         else "advance-veto"
+      val probes = With.units.ours.count(u => u.alive && u.unitClass.isWorker)
       ErrorLedger.note(
         "buildWaits.at." + buildingClass.toString,
         ErrorLedger.Priority.Low,
-        f"frame ${With.frame} waits: $waitReason request $request")
+        f"frame ${With.frame} waits: $waitReason probes=$probes builderLocked=${builderLock.satisfied} proposed=${proposedBuilder().isDefined} request $request")
 
       return
     }

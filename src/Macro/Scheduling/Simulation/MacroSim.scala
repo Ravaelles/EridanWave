@@ -75,13 +75,15 @@ final class MacroSim {
     // sim refuses never become projects and die silently upstream - the
     // project tripwires below never see them. Count building denials by
     // class and reason (MissingMinerals, MissingProducer, ...) so the
-    // next missing building names its layer instead of idling.
-    // Buildings only; unit denials are economy noise.
+    // next missing building names its layer instead of idling. Buildings
+    // only; unit denials are economy noise. The snapshot alongside tells
+    // banked minerals, income and queue depth apart: a denial with a
+    // full bank and an empty queue is a broken estimate, not poverty.
     denied.view.filter(_._1.unit.exists(_.isBuilding)).foreach { case (request, result) =>
       Debugging.ErrorLedger.note(
         "buildDenied.at." + request.unit.map(_.toString).getOrElse("?"),
         Debugging.ErrorLedger.Priority.Low,
-        f"frame ${With.frame} ${result.toString}")
+        f"frame ${With.frame} ${result.toString} banked=${With.self.minerals.toInt} income=${_simIncomeMineralsPerFrame}%.2f queued=${steps.count(_.request.isDefined)}")
     }
   }
 
