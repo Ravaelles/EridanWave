@@ -59,4 +59,19 @@ object SlotDiscipline {
     maySlot(firingNow, framesSinceDamage, verdictHeld) &&
       ! nearBuilding(nearEnemyBuildingTiles) &&
       ! meleeEngaged(isMelee, nearEnemyTiles)
+
+  /** Near-slot radius, in tiles: inside this of its slot a dueling hull
+    * keeps its duel instead of dressing sideways into it. */
+  val nearSlotTiles: Double = 2.0
+
+  /**
+   * Slot-walk veto (pure flags for the suite, owner order, BetaStar
+   * dress/attack flap): a hull with a live victim inside two tiles of
+   * its formation slot never walks the slot - the duel owns those feet
+   * (close or hold through its own gait). Walking to the slot is for
+   * travel, never for duels: victimless walks still arrive, so the
+   * rank still forms around hulls with nothing to fight.
+   */
+  def holdsNearSlot(distSlotTiles: Double, hasVictim: Boolean): Boolean =
+    hasVictim && distSlotTiles <= nearSlotTiles
 }

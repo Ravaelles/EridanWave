@@ -74,4 +74,17 @@ class SlotDisciplineSuite extends AnyFunSuite {
     assert(dress(melee = true, nearEnemy = 4.01))
     assert(dress(melee = false, nearEnemy = 0.0))
   }
+
+  test("a dueling hull never walks its slot inside two tiles of it") {
+    // Owner order (BetaStar dress/attack flap): a hull with a live
+    // victim inside two tiles of its formation slot keeps the duel
+    // instead of dressing sideways into the slot - victimless walks
+    // still arrive.
+    assert(SlotDiscipline.nearSlotTiles == 2.0)
+    assert(SlotDiscipline.holdsNearSlot(distSlotTiles = 0.0, hasVictim = true))
+    assert(SlotDiscipline.holdsNearSlot(distSlotTiles = 2.0, hasVictim = true))
+    assert( ! SlotDiscipline.holdsNearSlot(distSlotTiles = 2.01, hasVictim = true))
+    assert( ! SlotDiscipline.holdsNearSlot(distSlotTiles = 0.0, hasVictim = false))
+    assert( ! SlotDiscipline.holdsNearSlot(distSlotTiles = 100.0, hasVictim = true))
+  }
 }
