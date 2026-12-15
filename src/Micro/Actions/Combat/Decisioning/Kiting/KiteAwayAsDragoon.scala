@@ -37,5 +37,26 @@ object KiteAwayAsDragoon {
      */
     def dragoonVsZergling(cooldownLeft: Int, lingClose27: Boolean): Boolean =
       cooldownLeft >= fleeCooldownFrames && lingClose27
+
+    /** Early-home bar, in warriors: below this the line has no pack
+      * to kite around - the duel owns feet it cannot hold. */
+    val earlyHomeUnits: Int = 10
+
+    /** Early-home band, in ground tiles to the main: inside six the
+      * hull already stands home, past fifty it duels where it stands -
+      * between them the choke sprint mills the duel into the surround. */
+    val earlyHomeNearTiles: Double = 6.0
+    val earlyHomeFarTiles: Double = 50.0
+
+    /**
+     * Early-home (pure numbers for the suite, owner order, Crona
+     * choke): a thin PvZ line kiting between six and fifty ground
+     * tiles out of the main walks the main instead of searching the
+     * fan - the receive owns those feet, not the escape net.
+     */
+    def retreatsHome(combatUnits: Int, groundDistMainTiles: Double): Boolean =
+      combatUnits < earlyHomeUnits &&
+        groundDistMainTiles > earlyHomeNearTiles &&
+        groundDistMainTiles <= earlyHomeFarTiles
   }
 }

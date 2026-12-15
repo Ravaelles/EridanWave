@@ -25,4 +25,19 @@ class KiteAwayAsDragoonSuite extends AnyFunSuite {
     assert( ! PvZ.dragoonVsZergling(cooldownLeft = 6, lingClose27 = true))
     assert( ! PvZ.dragoonVsZergling(cooldownLeft = 30, lingClose27 = false))
   }
+
+  test("thin lines kite home between six and fifty ground tiles out") {
+    // Owner order (Crona choke): fewer than ten warriors out kiting
+    // between six and fifty ground tiles out of the main walks the
+    // main instead of searching the fan.
+    assert(PvZ.earlyHomeUnits == 10)
+    assert(PvZ.earlyHomeNearTiles == 6.0)
+    assert(PvZ.earlyHomeFarTiles == 50.0)
+    assert(PvZ.retreatsHome(combatUnits = 9, groundDistMainTiles = 6.01))
+    assert(PvZ.retreatsHome(combatUnits = 0, groundDistMainTiles = 50.0))
+    assert( ! PvZ.retreatsHome(combatUnits = 10, groundDistMainTiles = 20.0))
+    assert( ! PvZ.retreatsHome(combatUnits = 9, groundDistMainTiles = 6.0))
+    assert( ! PvZ.retreatsHome(combatUnits = 9, groundDistMainTiles = 50.01))
+    assert( ! PvZ.retreatsHome(combatUnits = 9, groundDistMainTiles = 0.0))
+  }
 }

@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning.Combat.Kite.KiteAway
 import Lifecycle.With
 import Mathematics.{Maff, Points, WoundMargin}
 import Micro.Actions.Combat.Decisioning.Combat.Combat
-import Micro.Actions.Combat.Decisioning.Kiting.{KiteEscape, KitePress, KiteProfile, KiteProfiles, KiteYield}
+import Micro.Actions.Combat.Decisioning.Kiting.{KiteAwayAsDragoon, KiteEscape, KitePress, KiteProfile, KiteProfiles, KiteYield}
 import Micro.Agency.Commander
 import Micro.Coordination.Pushing.{DragoonMakeRoom, TrafficPriorities}
 import ProxyBwapi.Races.Protoss
@@ -70,6 +70,27 @@ object AsDragoon extends Micro.Actions.BehaviorContract {
     // gap frozen). Plants hold (tryingToMove stays false), so they never
     // trip the move counter.
     unit.resetAttackSticking()
+    // Early-home (owner order, Crona choke): a PvZ dragoon kiting on a
+    // thin line (fewer than ten warriors out) between six and fifty
+    // ground tiles out of the main walks the main instead of searching
+    // the fan - the choke sprint mills the duel into the surround while
+    // the main is the safe receive. The kite verdict already chose the
+    // yield, so the move overrides the firing solution like the long
+    // kite below instead of standing through it.
+    if (Protoss.Dragoon(unit) && profile == KiteProfiles.DragoonVsZerg) {
+      val home = Information.Geography.Bases.main
+      val distMainTiles = home.map(h => unit.tile.groundTiles(h.heart).toDouble).getOrElse(Double.PositiveInfinity)
+      val warriorsOut = With.units.ours.count(o => o.alive && o.unitClass.isWarrior)
+      if (KiteAwayAsDragoon.PvZ.retreatsHome(warriorsOut, distMainTiles)) {
+        home.foreach(h => {
+          unit.agent.act("KiteToMain")
+          Debugging.Probe.note("KiteGate", unit.id, f"early home ${distMainTiles.toInt}")
+          unit.agent.decision.set(h.heart.center.walkablePixel)
+          Commander.moveOverriding(unit)
+        })
+        return true
+      }
+    }
     // Yield from the feet, never from the pin: a static formation slot
     // brakes the fallback every stride (arrive, guard, re-issue), and
     // the stutter lets chasers close for free - the loss pattern on
