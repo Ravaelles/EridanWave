@@ -1,14 +1,20 @@
 package Tactic.Squads.Decisions
 
 import Information.Battles.ArmyStrength
+import Lifecycle.{PerGame, With}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+
+import scala.collection.mutable
 
 /**
  * Retreat-continuation reads (owner order, BetaStar flap): the local
  * edge and the road home a held retreat measures before letting go.
  * Pure kernels decide, thin seams read - callers vote and walk.
+ * Memoized per unit per frame: the march tick and the technique tick
+ * read the same vintage instead of re-deriving across a matchup refresh
+ * mid-frame (rule 11 - one number for both voters).
  */
-object RetreatHome {
+object RetreatHome extends PerGame {
 
   /**
    * Local fight window, in tiles: the same twelve every local bar
@@ -16,6 +22,21 @@ object RetreatHome {
    * verdicts about whose fight this is.
    */
   val localTiles: Double = MarchDress.pushLocalTiles
+
+  private var memoFrame: Int = Int.MinValue
+  private val memoLocal = new mutable.HashMap[Int, Double]()
+  private val memoDist = new mutable.HashMap[Int, Double]()
+
+  private def memoized(unit: FriendlyUnitInfo): (Double, Double) = {
+    if (With.frame != memoFrame) {
+      memoFrame = With.frame
+      memoLocal.clear()
+      memoDist.clear()
+    }
+    val id = unit.id
+    (memoLocal.getOrElseUpdate(id, computeLocal(unit)),
+      memoDist.getOrElseUpdate(id, computeDist(unit)))
+  }
 
   /**
    * Local advantage (thin game seam over ArmyStrength, owner order):
@@ -25,7 +46,10 @@ object RetreatHome {
    * vintage the FightOrFlee gates score, so the vote and the gates
    * never disagree about the odds.
    */
-  def localAdvantage(unit: FriendlyUnitInfo): Double = {
+  def localAdvantage(unit: FriendlyUnitInfo): Double =
+    memoized(unit)._1
+
+  private def computeLocal(unit: FriendlyUnitInfo): Double = {
     val localUs = unit.matchups.alliesInclSelf.view.filter(o =>
       o.alive && o.unitClass.isWarrior &&
         unit.pixelDistanceEdge(o) <= localTiles * 32.0).map(_.subjectiveValue).sum
@@ -41,6 +65,9 @@ object RetreatHome {
    * map never releases a retreat on arrival it cannot reach.
    */
   def distMainTiles(unit: FriendlyUnitInfo): Double =
+    memoized(unit)._2
+
+  private def computeDist(unit: FriendlyUnitInfo): Double =
     Information.Geography.Bases.main
       .map(m => unit.tile.groundTiles(m.heart).toDouble)
       .getOrElse(Double.PositiveInfinity)
@@ -54,4 +81,10 @@ object RetreatHome {
    */
   def continuationHolds(unit: FriendlyUnitInfo): Boolean =
     RetreatRelease.continuesRetreat(localAdvantage(unit), distMainTiles(unit))
+
+  override def reset(): Unit = {
+    memoFrame = Int.MinValue
+    memoLocal.clear()
+    memoDist.clear()
+  }
 }
