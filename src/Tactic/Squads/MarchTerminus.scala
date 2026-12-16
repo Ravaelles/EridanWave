@@ -373,5 +373,10 @@ object MarchTerminus {
           .filter(slot => ! SlotDiscipline.holdsNearSlot(
             unit.pixelDistanceCenter(slot) * Maff.inv32,
             unit.agent.toAttack.exists(_.alive))))
-      .getOrElse(?(squad.fightConsensus || postureMarches(squad), squad.vicinity, MarchHome.getReturn(unit, squad, defaultReturn)))
+      // Attack goal outranks consensus (owner order): an attack squad
+      // committed to a forward objective walks there steadily instead
+      // of milling home on a lost vote - the duel owns contact frames,
+      // the march owns the road. Retreats, suicides and drills keep
+      // their own branches above, so the vote still owns those.
+      .getOrElse(?(squad.fightConsensus || postureMarches(squad) || squad.advancesToGoal, squad.vicinity, MarchHome.getReturn(unit, squad, defaultReturn)))
 }

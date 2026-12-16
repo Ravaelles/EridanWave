@@ -67,6 +67,12 @@ class SquadAttack extends Squad {
   // into them while the pack closes the exits.
   override def holdsLine: Boolean = super.holdsLine || mode == AttackModes.ContainArmy
 
+  // Forward modes march at the objective (owner order): an attack squad
+  // committed to go somewhere walks there steadily instead of milling
+  // on consensus - the duel owns contact frames, the march owns the
+  // road. Contain, HoldMid and DefendBase keep today's feet.
+  override def advancesToGoal: Boolean = AttackModes.advances(mode)
+
   // HuntContact marches to contact: act as if the squad agreed to fight.
   // Cluster posture (phase 4 of _COMBAT-REFACTOR.md): one verdict per
   // cluster per frame, latched. The RegroupLatch stance retired here: the

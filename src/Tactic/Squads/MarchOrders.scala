@@ -97,8 +97,11 @@ object MarchOrders extends BehaviorContract {
     // Posture marches: an attacking or regrouping cluster walks out
     // dressed instead of sitting on its return slots - the Roam vote
     // below is posture now, and the legs stay inert without consensus,
-    // so the column moves without dancing.
-    val marching = squad.fightConsensus || MarchTerminus.postureMarches(squad) || assault || toothless || overwhelmingAttack(unit)
+    // so the column moves without dancing. Attack goal marches too
+    // (owner order): a committed squad walks at its objective steadily
+    // instead of alternating home labels with the duel gait - the goal
+    // owns the label and the intent terminus, contact owns the feet.
+    val marching = squad.fightConsensus || MarchTerminus.postureMarches(squad) || assault || toothless || overwhelmingAttack(unit) || squad.advancesToGoal
     // Pair shuttles never march home: an empty ride that awaits, escorts
     // or rejoins belongs with the army, and marching it to a slot strands
     // the next Reaver exactly like the old fetch bug did. Loaded hulls

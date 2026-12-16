@@ -70,6 +70,15 @@ abstract class Squad extends Tactic with FriendlyUnitGroup with BehaviorContract
    * below answers only where this holds.
    */
   def holdsLine: Boolean = battlePosture.contains(ClusterPosture.HoldLine)
+
+  /**
+   * Advances to its goal (owner order): an attack squad committed to a
+   * forward objective marches there steadily instead of milling on
+   * consensus - the duel owns contact frames, the march owns the road.
+   * Base squads hold today's feet; the attack squad overrides this
+   * where its mode says go.
+   */
+  def advancesToGoal: Boolean = false
   def assignedTransport(passenger: FriendlyUnitInfo): Option[FriendlyUnitInfo] = None
   def allowsPickup(transport: FriendlyUnitInfo, passenger: FriendlyUnitInfo): Boolean = true
   def accountForCargo(transport: FriendlyUnitInfo): Unit = {}
