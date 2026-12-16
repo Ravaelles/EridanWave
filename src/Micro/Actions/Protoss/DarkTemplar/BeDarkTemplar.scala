@@ -228,12 +228,24 @@ object BeDarkTemplar extends Action {
       // Gun-relative band (owner order): the gun's current reach plus
       // the wound-scaled band - whole hulls shave the edge, wounded
       // hulls stand off up to seven past it. One kernel owns the numbers.
-      val wound = unit.woundPercentBonus(0.0, 7.0)
+      val wound = unit.woundPercentBonus(0.0, 0.3)
       val range = gun.pixelRangeAgainst(unit) * Maff.inv32
       val approach = DarkTemplarStaticStandoff.approachTiles(range, wound)
       val release = DarkTemplarStaticStandoff.releaseTiles(range, wound)
+      // Circle the gun (owner order): a hunt goal past the cannon
+      // slides along the approach tangent instead of backing off
+      // the diameter it arrived on - around, not into. Only while
+      // the straight road actually crosses the circle: a clear
+      // segment declines the standoff and the hunt walks it.
+      val goal = unit.agent.toAttack.filter(_.alive)
+      val goalBeyond = goal.exists(g =>
+        DarkTemplarStaticStandoff.beyondGun(g.pixelDistanceCenter(gun.pixel) * Maff.inv32, approach))
+      val blocked = goal.exists(g =>
+        DarkTemplarStaticStandoff.segmentBlocked(unit.pixel, gun.pixel, approach * 32.0, g.pixel))
       DarkTemplarStaticStandoff.standoffLatched(unit.id, dist, approaching, back, approach, release) && (
-        if (DarkTemplarStaticStandoff.shouldStop(dist, approaching, back, approach)) holdStatic(unit)
+        if (blocked) circleStep(unit, gun, goal.get, approach)
+        else if (goalBeyond) false
+        else if (DarkTemplarStaticStandoff.shouldStop(dist, approaching, back, approach)) holdStatic(unit)
         else backOffStatic(unit, gun))
     })
   }
@@ -256,6 +268,18 @@ object BeDarkTemplar extends Action {
 
         true
     }
+  }
+
+  /** Tangent step (owner order): slide along the approach circle
+    * toward the goal side instead of backing off the diameter -
+    * the blade walks around the cannon parallel to its range. */
+  private def circleStep(unit: FriendlyUnitInfo, gun: UnitInfo, goal: UnitInfo, approach: Double): Boolean = {
+    unit.agent.act("DarkTemplarCircle")
+    val target = DarkTemplarStaticStandoff.tangentPoint(unit.pixel, gun.pixel, approach * 32.0, goal.pixel)
+    unit.agent.forceTo(?(target.walkable, target, target.walkablePixel))
+    Commander.move(unit)
+
+    true
   }
 
   private def backOffStatic(unit: FriendlyUnitInfo, gun: UnitInfo): Boolean = {

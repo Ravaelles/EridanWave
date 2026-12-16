@@ -83,9 +83,10 @@ object DarkTemplarRaid extends Action {
     // re-grab the hull every other frame on the boundary.
     if (duelWorthIt(unit, g)) { avoid(unit.id, fires = false, releases = true); return false }
 
-    // Gun-relative band (owner order): the gun's current reach plus the
-    // wound-scaled band - same edge the brain's standoff holds.
-    val wound = unit.woundPercentBonus(0.0, 7.0)
+    // Gun-relative band (owner order): the gun's current reach plus
+    // the edge hair plus the small wound term - same edge the
+    // brain's standoff holds, one math for both legs.
+    val wound = unit.woundPercentBonus(0.0, 0.3)
     val range = g.pixelRangeAgainst(unit) * Maff.inv32
     val release = releaseDistTiles(range, wound)
     if ( ! avoid(unit.id,
