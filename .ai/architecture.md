@@ -61,6 +61,14 @@ frame, invariants, PROCEED/REDIRECT/REFUSE.
   them - MotionVerdict bus, first-claims order, one raw outlier vote.
   Every locomotion flap is this seam disagreeing with itself: unify
   on a game showing it, never by re-deriving one side alone.
+- "Marching home" is the idle fallback, not a retreat order (no
+  RetreatVerdict token, no personal Fallback behind it): it means
+  marching==false (no consensus, posture, suicide, toothless,
+  overwhelm, advancesToGoal) with no recall and no fresh-enemy return.
+  Its terminus reuses the withdrawal chain (guard slot, then main on
+  a held army verdict, then default, then the middle-choke anchor) -
+  so an idle slotless hull walks at the withdrawal anchor, not home.
+  Retreating(...) labels, not this one, name real withdrawals.
 
 ## Load-bearing invariants (owner order 2026-12-13: the rules PurpleWave
 never wrote down, so every refactor preserved the parts and broke the

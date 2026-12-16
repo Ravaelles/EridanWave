@@ -8,6 +8,10 @@ event, not bot logic; grab GAME_* immediately if it recurs)
 
 ## Game-gated watch (needs a game, not code)
 
+- Idle fallback terminus: a squadless/slotless hull with no mission
+  marches at the withdrawal anchor (middle choke) instead of holding -
+  no fix ordered; needs a game showing a lone hull leaving its pack
+  for the anchor, then decide hold-vs-rally.
 - Retreat 160 deadband: kept; revisit on game evidence.
 - Long regroup verdicts: 130-gate scoped to 6+ warriors; melee
   boundary flap still unwatched.
