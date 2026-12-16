@@ -2870,14 +2870,17 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.formationHoldCooldown == 12)
     assert(KiteDecision.formationHoldHp == 60)
     assert(KiteDecision.formationHoldMeleeTiles == 2.3)
-    assert(KiteDecision.holdsCoolingFormation(pvzDuel = true, pvpRules = false, hasVictim = true, cooldownLeft = 13, totalHp = 60, nearestMeleeTiles = 2.31, outrangedVictim = false, hydraClosing = false))
-    assert(KiteDecision.holdsCoolingFormation(pvzDuel = false, pvpRules = true, hasVictim = true, cooldownLeft = 30, totalHp = 180, nearestMeleeTiles = 10.0, outrangedVictim = false, hydraClosing = false))
-    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = true, pvpRules = false, hasVictim = true, cooldownLeft = 12, totalHp = 60, nearestMeleeTiles = 2.31, outrangedVictim = false, hydraClosing = false))
-    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = true, pvpRules = false, hasVictim = true, cooldownLeft = 13, totalHp = 59, nearestMeleeTiles = 2.31, outrangedVictim = false, hydraClosing = false))
-    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = true, pvpRules = false, hasVictim = true, cooldownLeft = 13, totalHp = 60, nearestMeleeTiles = 2.3, outrangedVictim = false, hydraClosing = false))
-    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = true, pvpRules = false, hasVictim = false, cooldownLeft = 13, totalHp = 60, nearestMeleeTiles = 2.31, outrangedVictim = false, hydraClosing = false))
-    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = true, pvpRules = false, hasVictim = true, cooldownLeft = 13, totalHp = 60, nearestMeleeTiles = 2.31, outrangedVictim = true, hydraClosing = false))
-    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = true, pvpRules = false, hasVictim = true, cooldownLeft = 13, totalHp = 60, nearestMeleeTiles = 2.31, outrangedVictim = false, hydraClosing = true))
-    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = false, pvpRules = false, hasVictim = true, cooldownLeft = 13, totalHp = 60, nearestMeleeTiles = 2.31, outrangedVictim = false, hydraClosing = false))
+    assert(KiteDecision.holdsCoolingFormation(pvzDuel = true, hasVictim = true, cooldownLeft = 13, totalHp = 60, nearestMeleeTiles = 2.31, outrangedVictim = false, hydraClosing = false))
+    // PvP mirrors read the equal-line row instead (review fix):
+    // a healthy cooling mirror hull below the pack average now
+    // falls through to the duel close, not this hold.
+    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = false, hasVictim = true, cooldownLeft = 30, totalHp = 180, nearestMeleeTiles = 10.0, outrangedVictim = false, hydraClosing = false))
+    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = true, hasVictim = true, cooldownLeft = 12, totalHp = 60, nearestMeleeTiles = 2.31, outrangedVictim = false, hydraClosing = false))
+    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = true, hasVictim = true, cooldownLeft = 13, totalHp = 59, nearestMeleeTiles = 2.31, outrangedVictim = false, hydraClosing = false))
+    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = true, hasVictim = true, cooldownLeft = 13, totalHp = 60, nearestMeleeTiles = 2.3, outrangedVictim = false, hydraClosing = false))
+    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = true, hasVictim = false, cooldownLeft = 13, totalHp = 60, nearestMeleeTiles = 2.31, outrangedVictim = false, hydraClosing = false))
+    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = true, hasVictim = true, cooldownLeft = 13, totalHp = 60, nearestMeleeTiles = 2.31, outrangedVictim = true, hydraClosing = false))
+    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = true, hasVictim = true, cooldownLeft = 13, totalHp = 60, nearestMeleeTiles = 2.31, outrangedVictim = false, hydraClosing = true))
+    assert( ! KiteDecision.holdsCoolingFormation(pvzDuel = false, hasVictim = true, cooldownLeft = 13, totalHp = 60, nearestMeleeTiles = 2.31, outrangedVictim = false, hydraClosing = false))
   }
 }

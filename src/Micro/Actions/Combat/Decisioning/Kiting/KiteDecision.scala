@@ -52,19 +52,21 @@ object KiteDecision {
    * Cooling formation hold (pure numbers for the suite, owner order):
    * a healthy cooling gun with no melee on top stands its slot down
    * instead of kiting - KiteAway routes to Formation here, to
-   * Reposition everywhere the wound bars own. Longer guns keep their
-   * plant and closing hydras keep their press: both predate the hold.
+   * Reposition everywhere the wound bars own. PvZ only (review fix):
+   * the mirror-duel stand-down is owned by the equal-line row
+   * (KiteVolley.holdsEqualLine) - one decider per race shape.
+   * Longer guns keep their plant and closing hydras keep their
+   * press: both predate the hold.
    */
   def holdsCoolingFormation(
     pvzDuel: Boolean,
-    pvpRules: Boolean,
     hasVictim: Boolean,
     cooldownLeft: Int,
     totalHp: Int,
     nearestMeleeTiles: Double,
     outrangedVictim: Boolean,
     hydraClosing: Boolean): Boolean =
-    (pvzDuel || pvpRules) && hasVictim && cooldownLeft > formationHoldCooldown &&
+    pvzDuel && hasVictim && cooldownLeft > formationHoldCooldown &&
       totalHp >= formationHoldHp && nearestMeleeTiles > formationHoldMeleeTiles &&
       ! outrangedVictim && ! hydraClosing
 
@@ -101,13 +103,14 @@ object KiteDecision {
       // Cooling formation hold (owner order): a healthy cooling gun
       // with no melee on top stands its slot down instead of kiting -
       // KiteAway routes to Formation here, to Reposition everywhere
-      // the wound bars own. Sits below every hold on purpose: rims,
-      // volleys, flees and committed chasers keep their frames, and
-      // below the bars: presses already claimed their Kites above.
-      // Only the duel-close escape yields to the slot. Terran keeps
-      // today's legs.
+      // the wound bars own. PvZ only since the review fix: mirror
+      // duels read the equal-line row in the verdict map below.
+      // Sits below every hold on purpose: rims, volleys, flees and
+      // committed chasers keep their frames, and below the bars:
+      // presses already claimed their Kites above. Only the
+      // duel-close escape yields to the slot. Terran keeps today's legs.
       .orElse(if (f.isDragoon && KiteDecision.holdsCoolingFormation(
-        scope.zergRules, scope.pvpRules, f.hasVictim, f.cooldownLeft, f.totalHealth,
+        scope.zergRules, f.hasVictim, f.cooldownLeft, f.totalHealth,
         f.nearestMeleeTiles, f.outrangedVictim, f.hydraClosing)) Some(StandDown) else None)
       .orElse(KiteDuelClose.duel(dragoon, zealot, scope.zergRules, scope.pvpRules, scope.terranPure, f))
       .map {
