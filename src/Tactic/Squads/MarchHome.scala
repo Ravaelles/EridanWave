@@ -65,22 +65,26 @@ object MarchHome {
 
   private def withdrawAnchor(unit: FriendlyUnitInfo, squad: Squad): Pixel = {
     val home = squad.homeConsensus
-    // PvZ handful retreats to the natural choke, not the middle: below
-    // ten hulls and two hundred skim the line receives the wave at the
-    // wall instead of bleeding home through the open map - or worse,
-    // trickling out to meet it past the middle. Same gate the verdict
-    // arms read, so the vote and the feet never disagree.
+    // Fallback chain (owner order): middle choke, then the natural,
+    // then home - an anchor the road there cannot reach is skipped,
+    // never walked into. PvZ handfuls lead with the natural instead:
+    // below ten hulls and two hundred skim the line receives the wave
+    // at the wall instead of bleeding home through the open map -
+    // or worse, trickling out to meet it past the middle. Same gate
+    // the verdict arms read, so the vote and the feet never disagree.
     // Ladder homes only (see the verdict gates above).
     val weakPvZ = weakPvZRetreat(unit)
-    val choke = Chokes.middleChoke.map(_.pixelCenter)
+    val middle = Chokes.middleChoke.map(_.pixelCenter)
     val natural = Chokes.naturalChoke.map(_.pixelCenter)
-    if (weakPvZ && natural.exists(n => With.paths.groundPathExists(unit.tile, n.tile)))
-      return natural.get.walkablePixel
+    def reaches(point: Option[Pixel]): Boolean =
+      point.exists(c => With.paths.groundPathExists(unit.tile, c.tile))
+    def row(point: Option[Pixel]): (Option[(Double, Double)], Boolean) =
+      (point.map(c => (c.x.toDouble, c.y.toDouble)), reaches(point))
+    val chain =
+      if (weakPvZ) Seq(row(natural), row(middle))
+      else Seq(row(middle), row(natural))
 
-    val (ax, ay) = WithdrawAnchor.anchor(
-      home.x.toDouble, home.y.toDouble,
-      choke.map(c => (c.x.toDouble, c.y.toDouble)),
-      choke.exists(c => With.paths.groundPathExists(unit.tile, c.tile)))
+    val (ax, ay) = WithdrawAnchor.anchor((home.x.toDouble, home.y.toDouble), chain)
     new Pixel(ax.toInt, ay.toInt).walkablePixel
   }
 }

@@ -20,7 +20,7 @@ class WithdrawAnchorScenarioSuite extends AnyFunSuite with StarEngineSuite {
   private class AnchorPilot(home: (Double, Double), choke: Option[(Double, Double)]) extends Pilot {
     override def direct(me: Body, world: World): Directive = {
       val reaches = choke.exists(c => world.groundPathExists(me.x, me.y, c._1, c._2))
-      val (ax, ay) = WithdrawAnchor.anchor(home._1, home._2, choke, reaches)
+      val (ax, ay) = WithdrawAnchor.anchor(home, Seq((choke, reaches)))
       MoveTo(ax, ay)
     }
   }
