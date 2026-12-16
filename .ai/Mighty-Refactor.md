@@ -104,30 +104,21 @@ games or a decision.
   The 0.3 mate radius is deferred until march slots exist; 0.3 on a
   slotless march would pin the army in base.
 
-### 3.2 NEXT - march stutter fix: carrot ahead of the donkey
+### 3.2 DONE - march stutter fix: carrot ahead of the donkey
 
-Frame: during a march with no enemy nearby, formation slots can sit
-near or behind the formation centroid because the arc's rear-most slot
-is one tile behind the apex. Hulls reach their slot and stop, then the
-next frame centers another slot behind them; the march stutters.
-
-Direction:
-
-- Add a pure kernel (`MarchFormation`) beside `FormationStandard`:
-  minimum forward slot lead four tiles, arc-back one tile, tile-center
-  slack one tile, so the minimum no-enemy apex step is six tiles.
-- Wire it into `FormationStandard.parameterize()` for march style only,
-  gated by the existing no-visible-enemy-warrior horizon (fifteen
-  tiles, same `MarchDress.skipsFormation` read as the march legs). Do
-  not change enemy-near march slots, engage, guard or disengage arcs.
-- No enemy nearby means keep marching: walking a slot that stays ahead
-  of the centroid is the engine that keeps every hull moving; never
-  stop the line just to pose at an empty battlefield.
-- Acceptance: red-first `MarchFormationSuite`; existing no-enemy march
-  geometry keeps pace but never produces a slot behind the centroid;
-  row of tests green in base suite, full StarEngine green, jar rebuilt
-  and slot jar synced. Ladder confirmation stays on the owner order
-  queue.
+Shipped in `ecba5ab8e`. `MarchFormation` holds the carrot geometry:
+four-tile forward slot lead, one-tile arc back, one-tile tile slack,
+so the no-enemy apex step floor is six tiles through
+`apexStepTiles(paceStepTiles, noFoeNearby)`; `carrotActive` restricts
+it to march style. `FormationStandard.parameterize()` reads the
+nearest visible enemy warrior through the same
+`MarchDress.skipsFormation` fifteen-tile horizon as the march legs
+(ladder only; UMS keeps today's geometry), floors `stepTilesPace` and
+the final `stepTiles` after the engage cap, and leaves enemy-near
+marches, engage, guard and disengage untouched. Red-first
+`MarchFormationSuite`; base suite 2132, StarEngine 2422 green; jar
+rebuilt and slot synced. Ladder confirmation stays on the owner order
+queue.
 
 ### 3.3 NEXT - fight phase: non-fighting hulls push at max speed
 
