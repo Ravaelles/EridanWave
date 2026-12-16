@@ -1,5 +1,6 @@
 package Tactic
 
+import Micro.Targeting.SunkenDiscipline
 import Utilities.?
 
 /**
@@ -27,14 +28,15 @@ object ForceGlobalAttack {
   val zergStaticExitScore: Double = 110.0
 
   /** Sunken proximity band, in tiles (owner order): inside this
-    * of a live colony the whole latch band rises. */
-  val sunkenNearTiles: Double = 15.0
+    * of a live colony the whole latch band rises. One home for
+    * the numbers (SunkenDiscipline) - delegation, not a copy. */
+  val sunkenNearTiles: Double = SunkenDiscipline.nearTiles
 
   /** Sunken proximity bonus, in score points (owner order):
     * opening attempts to chew covered colonies died to ling
     * swarms for want of a real edge - near guns the push needs
     * fifty points more than the open-field bar. */
-  val sunkenNearBonus: Double = 50.0
+  val sunkenNearBonus: Double = SunkenDiscipline.nearBonusScore
 
   /** Push commits at +60% (+110% with a Sunken inside the band),
     * in the same skim score as the force bar. */
