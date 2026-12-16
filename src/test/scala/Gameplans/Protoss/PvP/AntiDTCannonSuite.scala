@@ -58,6 +58,23 @@ class AntiDTCannonSuite extends AnyFunSuite {
     assert( ! AntiDTCannon.suspectByClockAndArmy(minutes = 10.0, armyUnits = 500.0, vsProtoss = false))
   }
 
+  test("an absent army past 270 seconds suspects DT only against repeat offenders") {
+    // Owner order: past 270s with at most two enemy combat units
+    // visible the enemy is teching, not matching army - in PvP
+    // that tech is Dark Templar. Gated on this opponent's DT
+    // history: a clean record never orders the Forge on absence
+    // alone, and an unscouted-but-building enemy is exactly the
+    // case the history gate exists for.
+    assert(AntiDTCannon.absentArmySeconds == 270.0)
+    assert(AntiDTCannon.absentArmyMaxUnits == 2)
+    assert(AntiDTCannon.suspectByAbsentArmy(seconds = 270.0, enemyCombatUnits = 2, recentDT = true, vsProtoss = true))
+    assert(AntiDTCannon.suspectByAbsentArmy(seconds = 600.0, enemyCombatUnits = 0, recentDT = true, vsProtoss = true))
+    assert( ! AntiDTCannon.suspectByAbsentArmy(seconds = 269.9, enemyCombatUnits = 0, recentDT = true, vsProtoss = true))
+    assert( ! AntiDTCannon.suspectByAbsentArmy(seconds = 600.0, enemyCombatUnits = 3, recentDT = true, vsProtoss = true))
+    assert( ! AntiDTCannon.suspectByAbsentArmy(seconds = 600.0, enemyCombatUnits = 0, recentDT = false, vsProtoss = true))
+    assert( ! AntiDTCannon.suspectByAbsentArmy(seconds = 600.0, enemyCombatUnits = 0, recentDT = true, vsProtoss = false))
+  }
+
   test("emergency cannon fires on a seen blade or hard build signs with no cannon, never on suspicion") {
     assert(AntiDTCannon.emergencyCannonNow(enemyDTShown = true, haveAnyCannon = false))
     assert(AntiDTCannon.emergencyCannonNow(enemyDTShown = false, haveAnyCannon = false, dtBuildSigns = true))

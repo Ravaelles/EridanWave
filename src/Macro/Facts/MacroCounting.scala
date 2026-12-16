@@ -253,6 +253,14 @@ trait MacroCounting {
     // with a 160-strong backbone the enemy is teching, not matching
     // army - in PvP that tech is DT, so the Forge is mandatory.
     || Gameplans.Protoss.PvP.AntiDTCannon.suspectByClockAndArmy(With.frame / 24.0 / 60.0, With.battles.globalAttack.us.skimStrengthUnits, With.enemies.exists(_.isProtoss))
+    // Absent army (owner order): past 270 seconds with at most two
+    // enemy combat units shown, a repeat DT offender is teching
+    // again - the Forge goes up on absence alone, scout or none.
+    || Gameplans.Protoss.PvP.AntiDTCannon.suspectByAbsentArmy(
+      With.frame / 24.0,
+      With.units.enemy.count(e => e.alive && e.unitClass.isWarrior),
+      enemyRecentStrategy(With.fingerprints.dtRush),
+      With.enemies.exists(_.isProtoss))
   )
 
   def enemyRobo: Boolean = {

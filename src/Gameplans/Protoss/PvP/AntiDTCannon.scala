@@ -80,6 +80,27 @@ object AntiDTCannon {
   def suspectByClockAndArmy(minutes: Double, armyUnits: Double, vsProtoss: Boolean): Boolean =
     vsProtoss && minutes >= suspectMinutes && armyUnits >= suspectArmyUnits
 
+  /** Absent-army clock floor, in seconds (owner order): past this
+    * with no army to show, the enemy is teching, not macroing. */
+  val absentArmySeconds: Double = 270.0
+
+  /** Absent-army ceiling, in enemy combat units (owner order):
+    * at most this many visible warriors past the floor reads as
+    * a tech build, whatever the scout never reached. */
+  val absentArmyMaxUnits: Int = 2
+
+  /**
+   * DT suspicion from an absent army (pure numbers, owner order):
+   * past 270 seconds the enemy shows at most two combat units -
+   * they are teching, and in PvP that tech is Dark Templar.
+   * Gated on this opponent's DT history: a clean record never
+   * orders the Forge on absence alone, an unscouted scout
+   * never has to reach the enemy base to trip it. Gated on
+   * vs-Protoss like the other suspicion clauses.
+   */
+  def suspectByAbsentArmy(seconds: Double, enemyCombatUnits: Int, recentDT: Boolean, vsProtoss: Boolean): Boolean =
+    vsProtoss && recentDT && seconds >= absentArmySeconds && enemyCombatUnits <= absentArmyMaxUnits
+
   /**
    * Emergency cannon (pure flags, owner order 2026-12-09 vs MegaBot):
    * a seen enemy blade - or hard build signs of one (DT-rush print,
