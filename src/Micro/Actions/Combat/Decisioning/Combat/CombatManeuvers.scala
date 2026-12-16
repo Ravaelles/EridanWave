@@ -18,6 +18,7 @@ import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.?
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{NearestShot, AttackIfReadyBehavior}
+import Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation
 
 class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorContract {
 
@@ -117,9 +118,11 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
     unit.unready
   }
 
-  private[Decisioning] def chase(): Boolean = {
+  private[Decisioning] def chase(): Boolean = chaseToward("Chase")
+
+  private def chaseToward(label: String): Boolean = {
     if (unit.ready && combat.target.isDefined) {
-      unit.agent.act("Chase")
+      unit.agent.act(label)
       val to                  = combat.target.get.pixel
       val step                = combat.target.get.presumptiveDestinationNext
       val chaseGoal           = ?(step.traversableBy(unit) && unit.pixelDistanceSquared(step) >= unit.pixelDistanceSquared(to), step, to)
@@ -168,14 +171,18 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
         masonryHittable = masonryHittable,
         sliding = slidingInFormation,
         breakFormation = combat.breakFormationToAttack,
-        dragoon = dragoon) match {
+        dragoon = dragoon,
+        isDragoon = Protoss.Dragoon(unit),
+        hasLiveDuel = combat.target.exists(t => t.alive && ! t.unitClass.isBuilding)) match {
         case Kernels.ChargeVote.Plant =>
           unit.agent.act("StandAndFire")
           Commander.hold(unit)
+        case Kernels.ChargeVote.HoldEdge => holdEdge()
         case Kernels.ChargeVote.MeleeContact => meleeContact()
         case Kernels.ChargeVote.Slide => slideInFormation()
         case Kernels.ChargeVote.Dogfight => dogfightAir()
         case Kernels.ChargeVote.Break => breakToAttack()
+        case Kernels.ChargeVote.Push => pushAtEnemy()
         case Kernels.ChargeVote.Slot => moveToSlot()
       }
     }
@@ -237,10 +244,36 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
       val victim = unit.agent.toAttack.orElse(Maff.minBy(unit.matchups.threats.view.filter(_.likelyStillThere))(
         unit.pixelDistanceEdge(_)))
       victim.foreach(t => Commander.attack(unit, t))
-      if (victim.isEmpty) moveToSlot()
+      if (victim.isEmpty) pushAtEnemy()
     }
   }
 
+
+  /** Edge hold (owner order): a cooling gun with a live duel
+    * stands the ground it shoots from - the volley cycles back
+    * here, never after a walk to a slot and back. */
+  private def holdEdge(): Unit = {
+    unit.agent.act("HoldEdge")
+    Commander.hold(unit)
+  }
+
+  /** Push (owner order): nothing hittable means no slot walk -
+    * close on the designated victim at edge distance, else on
+    * the pack anchor the crescent dresses on. The slot stays
+    * the fallback when neither exists (lone or blind pack). */
+  private def pushAtEnemy(): Unit = {
+    if (combat.target.isDefined) {
+      chaseToward("Push")
+    } else {
+      ApproachEnemyFormation.packAnchorFor(unit) match {
+        case Some(anchor) =>
+          unit.agent.act("Push")
+          unit.agent.decision.set(anchor)
+          move()
+        case None => moveToSlot()
+      }
+    }
+  }
 
   private def moveToSlot(): Unit = {
     unit.agent.act("Move")

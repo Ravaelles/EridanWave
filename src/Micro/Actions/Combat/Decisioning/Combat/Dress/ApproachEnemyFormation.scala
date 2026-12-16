@@ -182,7 +182,10 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
    * the formation the behavior owns, never a second vintage of it.
    * None means hold above (lone, blind or slotless packs).
    */
-  def crescentSlotFor(unit: FriendlyUnitInfo): Option[Pixel] = {
+  /** Shared pack read: mates centroid and the nearest tracked
+    * enemy warrior to it - the one anchor the crescent dresses on
+    * and the push walks at. None means lone or blind pack. */
+  private def matesAnchor(unit: FriendlyUnitInfo): Option[(Seq[FriendlyUnitInfo], Pixel, Pixel)] = {
     val mates = unit.squad.map(_.units.filter(u => u.alive && u.unitClass.isWarrior)).getOrElse(Seq.empty)
     if (mates.size < 2) return None
 
@@ -190,7 +193,19 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
     val anchor = Maff.minBy(unit.matchups.threats.view.filter(t =>
       t.likelyStillThere && t.unitClass.isWarrior))(
       t => t.pixelDistanceCenter(centroid)).getOrElse(return None)
-    val anchorPx = (anchor.pixel.x.toDouble, anchor.pixel.y.toDouble)
+
+    Some((mates, centroid, anchor.pixel))
+  }
+
+  /** Pack anchor (shared read): where the pack's fight is - the
+    * destination a hull with nothing hittable pushes at instead
+    * of walking a slot. Walkable form of the crescent anchor. */
+  def packAnchorFor(unit: FriendlyUnitInfo): Option[Pixel] =
+    matesAnchor(unit).map(_._3.walkablePixel)
+
+  def crescentSlotFor(unit: FriendlyUnitInfo): Option[Pixel] = {
+    val (mates, centroid, anchorPixel) = matesAnchor(unit).getOrElse(return None)
+    val anchorPx = (anchorPixel.x.toDouble, anchorPixel.y.toDouble)
     val facingPx = (centroid.x.toDouble, centroid.y.toDouble)
     // Closing rank (owner order, Zeal_v_Lings): the arc walks down at
     // the enemy while out of contact instead of posing at twelve and
