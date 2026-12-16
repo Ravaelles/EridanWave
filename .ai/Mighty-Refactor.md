@@ -113,7 +113,7 @@ so the no-enemy apex step floor is six tiles through
 it to march style. `FormationStandard.parameterize()` reads the
 nearest visible enemy warrior through the same
 `MarchDress.skipsFormation` fifteen-tile horizon as the march legs
-(ladder only; UMS keeps today's geometry), floors `stepTilesPace` and
+(the same on ladder and UMS maps), floors `stepTilesPace` and
 the final `stepTiles` after the engage cap, and leaves enemy-near
 marches, engage, guard and disengage untouched. Red-first
 `MarchFormationSuite`; base suite 2132, StarEngine 2422 green; jar

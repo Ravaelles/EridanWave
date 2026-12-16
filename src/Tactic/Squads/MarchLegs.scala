@@ -99,13 +99,13 @@ object MarchLegs extends BehaviorContract {
     // No forming at nothing (owner order, BetaStar march-out): without a
     // visible enemy warrior inside fifteen tiles the drill, the slots
     // and the rear-rank hold stand down - the march owns the walk out
-    // instead of posing at nothing. Ladder only: UMS keeps today's legs.
+    // instead of posing at nothing. Ladder and UMS legs alike.
     val foeVisibleTiles = Maff.minBy(unit.matchups.enemies.view.filter(e =>
       e.alive && e.visible && e.unitClass.isWarrior))(
       unit.pixelDistanceEdge(_))
       .map(unit.pixelDistanceEdge(_) * Maff.inv32)
       .getOrElse(Double.PositiveInfinity)
-    val skipFormation = ! With.umsMode && MarchDress.skipsFormation(foeVisibleTiles)
+    val skipFormation = MarchDress.skipsFormation(foeVisibleTiles)
     val foeClose = MarchDress.yieldsNearFoe(foeCloseTiles)
     val dressOpen            = SlotDiscipline.mayDress(
       firingNow         = unit.matchups.targetsInRange.nonEmpty && unit.cooldownLeft <= 0,
@@ -509,8 +509,8 @@ object MarchLegs extends BehaviorContract {
     // No forming at nothing (owner order, BetaStar march-out): same
     // fifteen-tile horizon as the drill legs above - without a visible
     // enemy warrior in sight the rear rank marches instead of holding a
-    // line nobody threatens. Ladder only: UMS keeps today's forming.
-    if ( ! With.umsMode && MarchDress.skipsFormation(Maff.minBy(unit.matchups.enemies.view.filter(e =>
+    // line nobody threatens. Ladder and UMS forming alike.
+    if (MarchDress.skipsFormation(Maff.minBy(unit.matchups.enemies.view.filter(e =>
       e.alive && e.visible && e.unitClass.isWarrior))(
       unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity))) return (false, unit.pixel, false)
 

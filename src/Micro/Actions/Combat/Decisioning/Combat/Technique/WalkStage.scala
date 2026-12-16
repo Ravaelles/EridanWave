@@ -83,8 +83,8 @@ private[Decisioning] object WalkStage extends BehaviorStage("Walk", DispatchBand
       // tiles, the roam stands down and the march gait below walks the
       // terminus instead of milling through the search - idling roam
       // while the column has a goal is the stop-start the log showed.
-      // Trails still hunt first above; UMS keeps today's roam.
-      val roamYields = combat.fightConsensus && ! With.umsMode && Tactic.Squads.Decisions.MarchDress.skipsFormation(
+      // Trails still hunt first above; ladder and UMS walk out alike.
+      val roamYields = combat.fightConsensus && Tactic.Squads.Decisions.MarchDress.skipsFormation(
         Maff.minBy(unit.matchups.enemies.view.filter(e =>
           e.alive && e.visible && e.unitClass.isWarrior))(
           unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity))

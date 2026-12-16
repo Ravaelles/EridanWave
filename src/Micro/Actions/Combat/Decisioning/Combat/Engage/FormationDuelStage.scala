@@ -61,8 +61,8 @@ private[Decisioning] object FormationDuelStage extends BehaviorStage("Formation"
     // No formation at nothing (owner order, BetaStar march-out): without
     // a visible enemy warrior inside fifteen tiles the line marches out
     // instead of dressing - the same horizon the march legs read, one
-    // rule for the stage and the legs. Ladder only, like those legs.
-    if ( ! With.umsMode && MarchDress.skipsFormation(Maff.minBy(unit.matchups.enemies.view.filter(e =>
+    // rule for the stage and the legs, one behavior in ladder and UMS.
+    if (MarchDress.skipsFormation(Maff.minBy(unit.matchups.enemies.view.filter(e =>
       e.alive && e.visible && e.unitClass.isWarrior))(
       unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity))) {
       Debugging.Probe.note("KiteGate", unit.id, "formation-far")

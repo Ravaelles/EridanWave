@@ -158,7 +158,7 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
       // March:     Walk far enough to advance our army
       // Disengage: Walk far enough to be comfortable outside enemy range
       // Move all the way past any narrow choke except one that's in our goal
-      val noFoeNearby = style == FormationStyleMarch && ! With.umsMode && MarchDress.skipsFormation(nearestVisibleFoeTiles)
+      val noFoeNearby = style == FormationStyleMarch && MarchDress.skipsFormation(nearestVisibleFoeTiles)
       val marchCarrot = MarchFormation.carrotActive(style, noFoeNearby)
       stepTilesPace   = MarchFormation.apexStepTiles(
         Maff.clamp(group.meanTopSpeed * 24 * Maff.inv32 + 6 * Math.max(0.0, 1 - 2.0 * group.pace01), 1, 8).toInt,
