@@ -6,19 +6,27 @@ import Utilities.Latch
 /**
  * Static-gun standoff for a hunting Dark Templar (no game access, owner
  * order): the hull approaches to the gun's current reach plus the
- * wound-scaled band and stops - a whole hull shaves the edge, a fully
- * wounded one stands seven tiles past it - instead of a fixed band that
+ * wound-scaled band and STOPS - a whole hull shaves the edge, a fully
+ * wounded one stands further past it - instead of a fixed band that
  * fits Cannons and lies about everything else. Past the approach plus
  * the latch gap the hunt owns the frame again (Walk, attack, the brain's
  * own orders), so a verified-empty pixel never holds a blade. Inside
- * the approach it backs off the full two-tile stride instead of
- * shuffling in place. The band sits deliberately inside long detector
- * eyes (a Cannon sees eleven): verification by approach - a real gun
- * reveals the hull and the evade legs own those frames, a stale memory
- * lets it straight through. Latched LoneMarch shape: enter sharp,
- * release past the edge, so the hunt cannot re-trigger on the edge
- * without a real re-approach. Distances in tiles, pixels only at the
- * stride seam.
+ * the band the hull holds its ground and keeps swiping whatever safe
+ * prey stands in reach; only deeper than the inside edge (the gun's
+ * reach plus a hair) does it nudge a tenth of a tile back to the edge
+ * - the old two-tile stride plus the raid's escape flee made the hull
+ * yo-yo in and out of the band frame after frame, donating every swing
+ * to the walk (Photon Cannon traces, f13749-f13848). The band sits
+ * deliberately inside long detector eyes (a Cannon sees eleven): a
+ * real gun reveals the hull there, but detection alone never retreats
+ * it - only shots landed or a punishing attacker near (the evade
+ * kernel's gate) owns a real retreat, and that runs far. Latched
+ * LoneMarch shape: enter sharp, release past the edge, so the hunt
+ * cannot re-trigger on the edge without a real re-approach. Remembered
+ * guns count here exactly like seen ones (the caller passes
+ * likely-still-there statics, fog included): masonry behind fog of war
+ * owns its ground until verified empty. Distances in tiles, pixels
+ * only at the nudge and circle seams.
  */
 object DarkTemplarStaticStandoff {
 
@@ -47,35 +55,56 @@ object DarkTemplarStaticStandoff {
     goalDistTiles > approachTiles
 
   /** Release edge past the approach limit, in tiles: past this the hunt
-    * owns the frame again. */
+    * owns the frame again. Over a whole-hull Cannon the release sits
+    * at 7.25 - the outer edge of the hold band. */
   def releaseTiles(gunRangeTiles: Double, woundBonusTiles: Double): Double =
     approachTiles(gunRangeTiles, woundBonusTiles) + latchGapTiles
 
-  /** One back-off stride directly away from the gun, in tiles: the full
-    * two, never a shuffle - a hull that is too close leaves the band
-    * outright instead of milling on its edge. */
-  val stepTiles: Double = 2.0
+  /** Inside edge past a gun's own reach, in tiles (owner order): the
+    * gun's reach plus a hair plus the wound band - over a whole-hull
+    * Cannon 7.10. Deeper than this the hull is inside the gun's
+    * killing geometry and nudges back to the edge; between here and
+    * the release it simply holds. */
+  val insideEdgeTiles: Double = 0.10
+
+  def insideTiles(gunRangeTiles: Double, woundBonusTiles: Double): Double =
+    gunRangeTiles + insideEdgeTiles + woundBonusTiles
+
+  /** One nudge directly away from the gun, in tiles (owner order): a
+    * tenth of a tile - enough to step back over the edge line, never
+    * enough to donate the hunt to a walk out and back in again. */
+  val nudgeTiles: Double = 0.1
 
   /**
-   * Stop (pure flags for the suite): critically close and still closing
-   * with the back turned to the hunt, not to the gun. A hull already
-   * showing its back is leaving - stopping it would re-face the guns,
-   * so the stride below owns that frame instead. The approach limit is
-   * the gun's own reach plus the wound band, passed in by the caller.
+   * Hold (pure tiles for the suite): inside the release edge the hull
+   * keeps its ground - attacks safe prey in reach, holds otherwise -
+   * whatever its velocity or facing. Stopping is the whole point now:
+   * the back-off stride it replaced is what fed the in-out loop.
    */
-  def shouldStop(distTiles: Double, approaching: Boolean, showingBack: Boolean, approach: Double): Boolean =
-    approaching && ! showingBack && distTiles <= approach
+  def shouldHold(distTiles: Double, release: Double): Boolean =
+    distTiles <= release
 
   /**
-   * Stride (pure flags for the suite): the stop above owns its frames,
-   * everything else inside the band backs off - stopped hulls, leaving
-   * hulls, and close-but-not-critical approaches alike.
+   * Nudge (pure tiles for the suite): deeper than the inside edge the
+   * hull steps a tenth of a tile straight off the gun instead of
+   * holding inside the reach it came to shave.
    */
-  def shouldStep(distTiles: Double, approaching: Boolean, showingBack: Boolean, approach: Double, release: Double): Boolean =
-    ! shouldStop(distTiles, approaching, showingBack, approach) && distTiles <= release
+  def shouldNudge(distTiles: Double, gunRangeTiles: Double, woundBonusTiles: Double): Boolean =
+    distTiles <= insideTiles(gunRangeTiles, woundBonusTiles)
 
-  def stepAway(from: Pixel, gun: Pixel): Pixel =
-    from.project(gun, -stepTiles * 32.0)
+  def nudgeAway(from: Pixel, gun: Pixel): Pixel =
+    from.project(gun, -nudgeTiles * 32.0)
+
+  /**
+   * Circle radius in pixels (pure numbers for the suite): the band
+   * above is measured box-edge to box-edge, but the tangent slide
+   * runs on centers - so the rim sits the approach distance past the
+   * gun's own box plus the hull's box. Passing the bare edge tiles
+   * as a center radius circled a full tile inside the gun's reach:
+   * the "entered too close" Photon Cannon deaths.
+   */
+  def circleRadiusPx(approachTiles: Double, gunHalfPx: Double, ownHalfPx: Double): Double =
+    approachTiles * 32.0 + gunHalfPx + ownHalfPx
 
   /** Tangent slide step, in radians (owner order): how far along
     * the approach circle one slide aims - small on purpose, so
@@ -130,10 +159,10 @@ object DarkTemplarStaticStandoff {
 
   def reset(): Unit = { standing.reset() }
 
-  def standoffLatched(unitId: Int, distTiles: Double, approaching: Boolean, showingBack: Boolean, approach: Double, release: Double): Boolean =
+  def standoffLatched(unitId: Int, distTiles: Double, release: Double): Boolean =
     standing(
       unitId,
-      fires    = shouldStop(distTiles, approaching, showingBack, approach) || shouldStep(distTiles, approaching, showingBack, approach, release),
+      fires    = shouldHold(distTiles, release),
       releases = distTiles > release,
-      initial  = shouldStop(distTiles, approaching, showingBack, approach) || shouldStep(distTiles, approaching, showingBack, approach, release))
+      initial  = shouldHold(distTiles, release))
 }

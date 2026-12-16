@@ -56,18 +56,6 @@ object BeDarkTemplar extends Action {
     // the detected retreat above.
     if (snipeUnfinishedCannon(unit)) return UnitControl.claimedIf(! unit.ready)
 
-    // Shot is seen: while a ranged threat's reach plus the hide band
-    // touches the Templar, no re-attack - run first, hunt later.
-    if (revealedHide(unit)) return UnitControl.claimedIf(! unit.ready)
-
-    // Revealed is revealed: the tile sits under enemy detection, or
-    // shots have landed - the hide is blown whether the eyes are seen
-    // or not (an Observer outranges the Templar, so the detector arm
-    // above never fires on an unseen eye). Flee the fix if there is
-    // one, else fall back to safety - standing revealed is how
-    // Templars die. The hide above owns close guns; this owns the rest.
-    if (revealedWithdraw(unit)) return UnitControl.claimedIf(! unit.ready)
-
     // Unseen is unanswered: with no burn on the tile and no shots landed
     // the cloak is absolute, so the hunt pushes straight at the gun and
     // swipes anything in reach - the standoff below only owns live eyes.
@@ -207,11 +195,16 @@ object BeDarkTemplar extends Action {
 
   /**
    * Static-gun standoff (thin game seam over the pure kernel): the nearest
-   * remembered gun sets the frame, velocity says closing (the gun sees us
-   * coming through `isOtherUnitFacingUs`), facing says leaving (our back
-   * is turned through `showingBackTo`) - a stop would re-face the guns,
-   * so only the stride owns that frame. A hittable prey in reach still
-   * dies; the hold only owns empty ground.
+   * remembered gun sets the frame - fog counts exactly like sight
+   * (`likelyStillThere` includes buildings behind fog of war, which
+   * become `InvisibleNearby` memories, so a scouted Cannon owns its
+   * ground until verified empty). Inside the release band the hull
+   * HOLDS (owner order, f13749-f13848 oscillation death): it keeps
+   * swiping safe prey in reach and otherwise stands its ground -
+   * deeper than the inside edge it nudges a tenth of a tile back over
+   * the line. No stride out, no raid escape: the walk out and back in
+   * donated every swing to marching. Real retreat lives only in the
+   * legs above (attacked or punishably detected) and runs far.
    */
   private def staticStandoff(unit: FriendlyUnitInfo): Boolean = {
     // Unfinished guns own no standoff (owner order): a building
@@ -223,8 +216,6 @@ object BeDarkTemplar extends Action {
         ! DarkTemplarEvade.isUnfinished(constructionPercent(e))))(
       unit.pixelDistanceEdge(_)).exists(gun => {
       val dist = unit.pixelDistanceEdge(gun) * Maff.inv32
-      val approaching = gun.isOtherUnitFacingUs(unit)
-      val back = unit.showingBackTo(gun)
       // Gun-relative band (owner order): the gun's current reach plus
       // the wound-scaled band - whole hulls shave the edge, wounded
       // hulls stand off up to seven past it. One kernel owns the numbers.
@@ -236,56 +227,77 @@ object BeDarkTemplar extends Action {
       // slides along the approach tangent instead of backing off
       // the diameter it arrived on - around, not into. Only while
       // the straight road actually crosses the circle: a clear
-      // segment declines the standoff and the hunt walks it.
+      // segment declines the standoff and the hunt walks it. The
+      // circle runs center-to-center, so its radius carries both
+      // boxes on top of the edge-based band - the bare edge tiles
+      // circled a full tile inside the gun's reach.
+      val circleRadius = DarkTemplarStaticStandoff.circleRadiusPx(approach, halfExtentPx(gun), halfExtentPx(unit))
       val goal = unit.agent.toAttack.filter(_.alive)
       val goalBeyond = goal.exists(g =>
         DarkTemplarStaticStandoff.beyondGun(g.pixelDistanceCenter(gun.pixel) * Maff.inv32, approach))
       val blocked = goal.exists(g =>
-        DarkTemplarStaticStandoff.segmentBlocked(unit.pixel, gun.pixel, approach * 32.0, g.pixel))
-      DarkTemplarStaticStandoff.standoffLatched(unit.id, dist, approaching, back, approach, release) && (
-        if (blocked) circleStep(unit, gun, goal.get, approach)
+        DarkTemplarStaticStandoff.segmentBlocked(unit.pixel, gun.pixel, circleRadius, g.pixel))
+      DarkTemplarStaticStandoff.standoffLatched(unit.id, dist, release) && (
+        if (blocked) circleStep(unit, gun, goal.get, circleRadius)
         else if (goalBeyond) false
-        else if (DarkTemplarStaticStandoff.shouldStop(dist, approaching, back, approach)) holdStatic(unit)
-        else backOffStatic(unit, gun))
+        else if (DarkTemplarStaticStandoff.shouldNudge(dist, range, wound)) nudgeStatic(unit, gun)
+        else holdStatic(unit))
     })
   }
+
+  /** Mean half-extent of a unit's box, in pixels (thin game seam). */
+  private def halfExtentPx(u: UnitInfo): Double =
+    (u.unitClass.dimensionLeft + u.unitClass.dimensionRightExclusive +
+      u.unitClass.dimensionUp + u.unitClass.dimensionDownExclusive) / 4.0
 
   private def holdStatic(unit: FriendlyUnitInfo): Boolean = {
     // A hittable prey in reach still dies: the hold owns the ground,
     // not the cooldown - standing inside the band without shooting
     // donates the very volley the stop was bought to keep.
-    Maff.minBy(unit.matchups.targetsInRange.filter(t => DarkTemplarTargets.isPrey(t.unitClass)))(_.totalHealth) match {
-      case Some(prey) =>
-        unit.agent.toAttack = Some(prey)
-        unit.agent.act("DarkTemplarStaticStop")
-        Commander.attack(unit)
+    if (attackPreyInReach(unit)) return true
 
-        true
-      case None =>
-        unit.agent.toAttack = None
-        unit.agent.act("DarkTemplarStaticStop")
-        Commander.hold(unit)
+    unit.agent.toAttack = None
+    unit.agent.act("DarkTemplarStaticStop")
+    Commander.hold(unit)
 
-        true
-    }
+    true
   }
+
+  /** Weakest safe prey already in reach dies from the hold (thin split
+    * of the hold above): the nudge below asks here first, so a worker
+    * or wounded hull at the blade's feet dies on the nudge frame too
+    * instead of being stepped off. */
+  private def attackPreyInReach(unit: FriendlyUnitInfo): Boolean =
+    Maff.minBy(unit.matchups.targetsInRange.filter(t => DarkTemplarTargets.isPrey(t.unitClass)))(_.totalHealth).exists(prey => {
+      unit.agent.toAttack = Some(prey)
+      unit.agent.act("DarkTemplarStaticStop")
+      Commander.attack(unit)
+
+      true
+    })
 
   /** Tangent step (owner order): slide along the approach circle
     * toward the goal side instead of backing off the diameter -
     * the blade walks around the cannon parallel to its range. */
-  private def circleStep(unit: FriendlyUnitInfo, gun: UnitInfo, goal: UnitInfo, approach: Double): Boolean = {
+  private def circleStep(unit: FriendlyUnitInfo, gun: UnitInfo, goal: UnitInfo, circleRadiusPx: Double): Boolean = {
     unit.agent.act("DarkTemplarCircle")
-    val target = DarkTemplarStaticStandoff.tangentPoint(unit.pixel, gun.pixel, approach * 32.0, goal.pixel)
+    val target = DarkTemplarStaticStandoff.tangentPoint(unit.pixel, gun.pixel, circleRadiusPx, goal.pixel)
     unit.agent.forceTo(?(target.walkable, target, target.walkablePixel))
     Commander.move(unit)
 
     true
   }
 
-  private def backOffStatic(unit: FriendlyUnitInfo, gun: UnitInfo): Boolean = {
+  /** Inside-edge nudge (owner order): deeper than the gun's reach
+    * plus a hair, the hull steps a tenth of a tile straight off the
+    * gun and holds there - a shuffle back over the edge line, never
+    * the old two-tile stride out of the fight. */
+  private def nudgeStatic(unit: FriendlyUnitInfo, gun: UnitInfo): Boolean = {
+    if (attackPreyInReach(unit)) return true
+
     unit.agent.toAttack = None
-    unit.agent.act("DarkTemplarStaticStep")
-    val away = DarkTemplarStaticStandoff.stepAway(unit.pixel, gun.pixel)
+    unit.agent.act("DarkTemplarStaticNudge")
+    val away = DarkTemplarStaticStandoff.nudgeAway(unit.pixel, gun.pixel)
     unit.agent.forceTo(?(away.walkable, away, away.walkablePixel))
     Commander.move(unit)
 
@@ -298,6 +310,13 @@ object BeDarkTemplar extends Action {
     if (DarkTemplarEvade.shouldHoldVsDetector(
       unit.unitClass.maxShields - unit.shieldPoints,
       unit.matchups.threats.exists(t => t.canAttack(unit) && unit.tileDistanceEdge(t) < DarkTemplarEvade.holdVsDetectorTiles))) return false
+
+    // Retreat only on ground truth (owner order): proximity to a
+    // remembered eye or gun - fogged Photon Cannons included - never
+    // runs the hull off. Those own the standoff hold below instead.
+    // Only an actually burning tile or shots landed mean the hide is
+    // blown; an unseen Templar answers every gun it walks past.
+    if ( ! unit.tile.enemyDetected && ! unit.underAttack) return false
 
     // Attackers outrank detectors: a visible enemy that can actually
     // hit us inside thirteen tiles is the run trigger, not the Overlord
@@ -329,49 +348,18 @@ object BeDarkTemplar extends Action {
   /**
    * Run straight off a threat, dropping the target first: a stale target
    * would drag the hunt (and Combat) straight back under the guns next
-   * frame. Evade and hide are the same move with different labels.
+   * frame. Evade and retreat are the same move with different labels.
+   * Five tiles minimum (owner order): a real retreat - attacked or
+   * punishably detected, the only kind left - runs properly clear
+   * instead of stepping to the next frame's re-engagement.
    */
   private def fleeAway(unit: FriendlyUnitInfo, threatPixel: Mathematics.Points.Pixel, label: String): Boolean = {
     unit.agent.toAttack = None
     unit.agent.act(label)
-    val away = unit.pixel.project(threatPixel, -4.0 * 32.0)
+    val away = unit.pixel.project(threatPixel, -5.0 * 32.0)
     unit.agent.forceTo(?(away.walkable, away, away.walkablePixel))
     Commander.move(unit)
     true
-  }
-
-  private def revealedHide(unit: FriendlyUnitInfo): Boolean = {
-    // Spider mines are sniped, not hidden from - the snipe doctrine owns them.
-    Maff.minBy(unit.matchups.threats.filter(t =>
-      t.canAttack(unit)
-      && ! Terran.SpiderMine(t)
-      && DarkTemplarEvade.shouldHide(unit.pixelDistanceEdge(t), t.pixelRangeAgainst(unit))))(
-      unit.pixelDistanceEdge(_)).exists(threat =>
-      // No re-attack while hiding: the guns that just found the Templar
-      // outrange patience, so the slot stays empty until the band clears.
-      fleeAway(unit, threat.pixel, "DarkTemplarHide"))
-  }
-
-  private def revealedWithdraw(unit: FriendlyUnitInfo): Boolean = {
-    if ( ! DarkTemplarEvade.shouldWithdrawRevealed(unit.tile.enemyDetected, unit.underAttack)) return false
-    // The eyes that burn, nearest first: a remembered fix is enough to
-    // run from - the evade band already held the approach loop, this
-    // only picks the direction. Overlords count fifteen seconds back,
-    // like the evade above.
-    Maff.minBy(unit.matchups.groupVs.detectors.filter(d =>
-      (d.likelyStillThere || (Zerg.Overlord(d) && ! d.busted && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen)))) && ! Terran.SpiderMine(d)))(
-      unit.pixelDistanceEdge(_)) match {
-      case Some(detector) => fleeAway(unit, detector.pixel, "DarkTemplarReveal")
-      case None =>
-        // No fix at all: revealed by unseen eyes or shot from the fog.
-        // Fall back to safety instead of holding revealed ground.
-        unit.agent.toAttack = None
-        unit.agent.act("DarkTemplarReveal")
-        val safety = unit.agent.safety
-        unit.agent.forceTo(?(safety.walkable, safety, safety.walkablePixel))
-        Commander.move(unit)
-        true
-    }
   }
 
   private def mineSidestep(unit: FriendlyUnitInfo): Boolean = {

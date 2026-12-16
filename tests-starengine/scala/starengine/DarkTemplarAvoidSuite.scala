@@ -1,7 +1,6 @@
 package starengine
 
-import Mathematics.Points.Pixel
-import Micro.Actions.Protoss.DarkTemplar.{DarkTemplarBravery, DarkTemplarRaid, DarkTemplarStaticPush, DarkTemplarStaticStandoff}
+import Micro.Actions.Protoss.DarkTemplar.{DarkTemplarEvade, DarkTemplarStaticPush, DarkTemplarStaticStandoff}
 import Micro.Targeting.DarkTemplarTargets
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitClasses.UnitClass
@@ -9,12 +8,14 @@ import ProxyBwapi.UnitClasses.UnitClass
 import org.scalatest.funsuite.AnyFunSuite
 
 /**
- * DT cannon avoid: a Templar raiding past a remembered Cannon must arc
- * around it unless the duel is clearly positive - walking the push at a
- * guarded gun trades the hull for nothing (ladder bill: two Templars
- * feeding one guarded Cannon). The pilot mirrors the shipped raid order
- * verbatim (avoid, push, standoff): the avoid owns the band on a negative
- * duel and releases past it, the push still chews the free lone gun.
+ * DT cannon edge (owner order): a Templar raiding past a remembered
+ * Cannon HOLDS at the band edge and keeps swiping safe prey in reach -
+ * the old raid escape flee fought the brain's hold for the same band
+ * every other frame and donated the hull (BetaStar f13749-f13848).
+ * Real retreat runs only on a burning tile or landed shots with an
+ * attacker able to punish. The pilot mirrors the shipped brain order
+ * (unseen push, punishable-reveal retreat, standoff hold/nudge): the
+ * hold owns the band, the push still chews the free lone gun.
  * Speeds, reaches, damage and sights are the real UnitType numbers; the
  * engine owns the loop only. Detectors burn through cloak by range, like
  * the game.
@@ -24,20 +25,14 @@ class DarkTemplarAvoidSuite extends AnyFunSuite with StarEngineSuite {
   override def tags: Map[String, Set[String]] =
     super.tags.map { case (n, s) => n -> (s + StarEngineTags.DT.name + StarEngineTags.Detector.name) }
 
-  private def pixelOf(b: Body): Pixel = new Pixel(b.x.toInt, b.y.toInt)
-
-  private def dpsOf(kind: UnitClass): Double =
-    kind.effectiveGroundDamage.toDouble / kind.groundDamageCooldown.max(1)
-
   private class AvoidPilot(
     id: Int,
     goal: (Double, Double),
     remembered: Seq[Body]) extends Pilot {
 
-    var avoidFires: Int = 0
+    var holdFires: Int = 0
     var pushMoves: Int = 0
     var minGunDist: Double = Double.PositiveInfinity
-    private var avoiding = false
 
     override def direct(me: Body, world: World): Directive = {
       val guns = remembered.filter(_.alive)
@@ -45,40 +40,32 @@ class DarkTemplarAvoidSuite extends AnyFunSuite with StarEngineSuite {
         val gun = guns.minBy(me.dist)
         val dist = me.dist(gun)
         minGunDist = Math.min(minGunDist, dist)
-        // Gun-relative band, mirroring the shipped raid: the gun's
+        // Gun-relative band, mirroring the shipped brain: the gun's
         // current reach plus the wound-scaled band, never a fixed radius.
         val gunRangeTiles = gun.rangeAgainst(me) / 32.0
-        val woundBonusTiles = (1.0 - me.hp / me.kind.maxTotalHealth) * 7.0
-        val bandTiles = DarkTemplarStaticStandoff.releaseTiles(gunRangeTiles, woundBonusTiles)
-        val releaseTiles = DarkTemplarRaid.releaseDistTiles(gunRangeTiles, woundBonusTiles)
-        val close = dist / 32.0 <= bandTiles
-        val release = dist / 32.0 > releaseTiles
-        if (close) avoiding = true
-        if (release) avoiding = false
-        if (avoiding && close) {
-          val pack = world.foes.view.filter(f =>
-            f.alive && gun.dist(f) / 32.0 <= DarkTemplarBravery.packTiles).toSeq
-          val ourDps = dpsOf(me.kind)
-          val revealed = world.detectorsRevealing(me).nonEmpty
-          val foeDps = if (revealed) pack.map(f => dpsOf(f.kind)).sum else 0.0
-          val foeHp = pack.map(_.hp).sum
-          if ( ! DarkTemplarBravery.shouldDuel(me.hp, ourDps, foeHp, foeDps)) {
-            avoidFires += 1
-            val out = DarkTemplarRaid.escapeFrom(pixelOf(me), pixelOf(gun), releaseTiles)
+        val woundBonusTiles = (1.0 - me.hp / me.kind.maxTotalHealth) * 0.3
+        val releaseTiles = DarkTemplarStaticStandoff.releaseTiles(gunRangeTiles, woundBonusTiles)
+        val revealed = world.detectorsRevealing(me).nonEmpty
+        val shotAt = world.underAttack(me)
+        // Punishable reveal (production gate): burning tile or landed
+        // shots AND an attacker that can actually hit the hull now.
+        // Proximity to the gun's eyes alone never retreats it.
+        val attackerNear = revealed && world.foes.exists(f =>
+          f.alive && f.canHit(me) && me.dist(f) <= f.rangeAgainst(me) && me.dist(f) / 32.0 < DarkTemplarEvade.holdVsDetectorTiles)
+        if (shotAt || attackerNear) {
+          val threat = world.foes.filter(_.alive).sortBy(me.dist).headOption.getOrElse(gun)
+          val dx = me.x - threat.x
+          val dy = me.y - threat.y
+          val len = Math.max(0.001, Math.hypot(dx, dy))
 
-            return MoveTo(out.x.toDouble, out.y.toDouble)
-          }
-          avoiding = false
-        }
-        if (avoiding) {
-          val out = DarkTemplarRaid.escapeFrom(pixelOf(me), pixelOf(gun), releaseTiles)
-
-          return MoveTo(out.x.toDouble, out.y.toDouble)
+          return MoveTo(me.x + dx / len * 5.0 * 32.0, me.y + dy / len * 5.0 * 32.0)
         }
         // Unseen push, stripped to the raid: no burn, no shots landed.
-        if (world.detectorsRevealing(me).isEmpty && ! world.underAttack(me)) {
+        // Warrior prey is excluded here - production gates those duels
+        // through bravery and the raid leash; the push chews masonry.
+        if (! revealed && ! shotAt) {
           val near = world.foes.filter(f =>
-            f.alive && me.dist(f) <= me.kind.sightPixels.toDouble && me.canHit(f)
+            f.alive && ! f.kind.isWarrior && me.dist(f) <= me.kind.sightPixels.toDouble && me.canHit(f)
               && me.dist(f) <= me.rangeAgainst(f) + DarkTemplarStaticPush.attackMarginTiles * 32.0)
           near.sortBy(me.dist).headOption match {
             case Some(prey) => return Chase(prey)
@@ -88,13 +75,35 @@ class DarkTemplarAvoidSuite extends AnyFunSuite with StarEngineSuite {
               return MoveTo(gun.x, gun.y)
           }
         }
+        // Standoff hold (owner order): inside the release band the
+        // hull keeps its ground - prey in reach dies, deeper than
+        // the inside edge a tenth-of-a-tile nudge, else a plain hold.
+        if (dist / 32.0 <= releaseTiles) {
+          val prey = world.foes.filter(f =>
+            f.alive && DarkTemplarTargets.isPrey(f.kind) && me.canHit(f) && me.dist(f) <= me.rangeAgainst(f))
+          prey.sortBy(me.dist).headOption match {
+            case Some(p) => return Chase(p)
+            case None =>
+          }
+          holdFires += 1
+          if (DarkTemplarStaticStandoff.shouldNudge(dist / 32.0, gunRangeTiles, woundBonusTiles)) {
+            val dx = me.x - gun.x
+            val dy = me.y - gun.y
+            val len = Math.max(0.001, Math.hypot(dx, dy))
+            val nudgePx = DarkTemplarStaticStandoff.nudgeTiles * 32.0
+
+            return MoveTo(me.x + dx / len * nudgePx, me.y + dy / len * nudgePx)
+          }
+
+          return Hold
+        }
       }
 
       MoveTo(goal._1, goal._2)
     }
   }
 
-  private case class Outcome(alive: Boolean, hpEnd: Double, avoidFires: Int, pushMoves: Int, minGunDist: Double)
+  private case class Outcome(alive: Boolean, hpEnd: Double, holdFires: Int, pushMoves: Int, minGunDist: Double)
 
   private def runRaid(dtStart: (Double, Double), guards: Boolean, observer: Boolean, gunKind: UnitClass): Outcome = {
     val gun = new Body(gunKind, 0.0, 0.0, gunKind.maxTotalHealth)
@@ -110,23 +119,23 @@ class DarkTemplarAvoidSuite extends AnyFunSuite with StarEngineSuite {
     val world = new World(Seq(dt), gun +: goons ++: eyes, pilots, Seq.empty)
     var f = 0
     while (f < 1500 && dt.alive) { world.step(); f += 1 }
-    Outcome(dt.alive, dt.hp, pilot.avoidFires, pilot.pushMoves, pilot.minGunDist)
+    Outcome(dt.alive, dt.hp, pilot.holdFires, pilot.pushMoves, pilot.minGunDist)
   }
 
-  test("a revealed Templar arcs around the guarded gun instead of diving it") {
+  test("a revealed Templar holds at the guarded gun's edge instead of yo-yoing out") {
     val cannonRange = Protoss.PhotonCannon.pixelRangeMax.toDouble
     val guarded = runRaid(dtStart = (0.0, -448.0), guards = true, observer = true, gunKind = Protoss.PhotonCannon)
-    println(s"DIAG guarded alive=${guarded.alive} hp=${guarded.hpEnd.toInt} avoid=${guarded.avoidFires} push=${guarded.pushMoves} minGun=${guarded.minGunDist.toInt}px")
-    assert(guarded.avoidFires > 0, "the avoid never owned the band against a guarded gun")
+    println(s"DIAG guarded alive=${guarded.alive} hp=${guarded.hpEnd.toInt} hold=${guarded.holdFires} push=${guarded.pushMoves} minGun=${guarded.minGunDist.toInt}px")
+    assert(guarded.holdFires > 0, "the hold never owned the band against a guarded gun")
     assert(guarded.minGunDist > cannonRange, "the Templar entered gun reach it must never touch")
-    assert(guarded.alive, "the Templar died walking past the gun")
+    assert(guarded.alive, "the Templar died holding at the gun")
     assert(guarded.hpEnd == Protoss.DarkTemplar.maxTotalHealth, "the Templar took fire it should never have met")
   }
 
-  test("a lone blind gun is still chewed, never avoided") {
+  test("a lone blind gun is still chewed, never held at edge") {
     val free = runRaid(dtStart = (0.0, -448.0), guards = false, observer = false, gunKind = Terran.Bunker)
-    println(s"DIAG free alive=${free.alive} hp=${free.hpEnd.toInt} avoid=${free.avoidFires} push=${free.pushMoves}")
-    assert(free.avoidFires == 0, "the avoid owned a blind gun the duel already wins")
+    println(s"DIAG free alive=${free.alive} hp=${free.hpEnd.toInt} hold=${free.holdFires} push=${free.pushMoves}")
+    assert(free.holdFires == 0, "the hold owned a blind gun the push already chews")
     assert(free.pushMoves > 0, "the push never walked the unseen approach at the gun")
   }
 }

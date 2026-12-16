@@ -14,12 +14,13 @@ import org.scalatest.funsuite.AnyFunSuite
  * unseen eye, the reveal only fires once the tile already burns - inside
  * gun reach, eating the guard volley the whole way out, and the hunt
  * re-grabs the covered prey on the next frame. The standoff owns the
- * approach first: a closing hull stops at exactly 7.25 tiles, everything
- * else inside 7.35 strides the full two tiles straight off the remembered
- * gun. Speeds, reaches, damage and sights are the real UnitType numbers;
+ * approach first: a hull inside the band HOLDS at the edge (owner
+ * order) - no two-tile stride out, only a tenth-of-a-tile nudge
+ * deeper than the inside edge. The stride was half of the in-out
+ * oscillation that killed raiders at Photon Cannons. Speeds,
+ * reaches, damage and sights are the real UnitType numbers;
  * both pilots call the shipped kernels, the engine owns the loop only.
- * The engine has no facing, so the pilot passes showingBack=false and
- * the facing gate stays pinned by the base suite. The band sits
+ * The band sits
  * deliberately inside the Cannon's eleven-tile eyes: verification by
  * approach - a real gun reveals the hull and the evade legs own those
  * frames, a stale memory lets it straight through.
@@ -59,10 +60,9 @@ class DarkTemplarStaticStandoffScenarioSuite extends AnyFunSuite with StarEngine
     usePush: Boolean) extends Pilot {
 
     var standoffFires: Int = 0
-    var stopFires: Int = 0
+    var holdFires: Int = 0
     var pushMoves: Int = 0
     var pushSwipes: Int = 0
-    private var lastDist: Double = Double.PositiveInfinity
 
     override def direct(me: Body, world: World): Directive = {
       val dtSight = me.kind.sightPixels.toDouble
@@ -91,8 +91,6 @@ class DarkTemplarStaticStandoffScenarioSuite extends AnyFunSuite with StarEngine
 
       if (guns.nonEmpty) {
         val dist = guns.map(me.dist).min
-        val approaching = dist < lastDist
-        lastDist = dist
         val gun = guns.minBy(me.dist)
         // Gun-relative band, mirroring the shipped standoff: the gun's
         // current reach plus the wound-scaled band, never a fixed radius.
@@ -100,63 +98,48 @@ class DarkTemplarStaticStandoffScenarioSuite extends AnyFunSuite with StarEngine
         val woundBonusTiles = (1.0 - me.hp / me.kind.maxTotalHealth) * 7.0
         val approachTiles = DarkTemplarStaticStandoff.approachTiles(gunRangeTiles, woundBonusTiles)
         val releaseTiles = DarkTemplarStaticStandoff.releaseTiles(gunRangeTiles, woundBonusTiles)
+        // Real retreat, production gate (owner order): only a burning
+        // tile or landed shots, and only when an attacker can actually
+        // punish the reveal - proximity to eyes or guns never runs the
+        // hull off anymore; those frames belong to the hold below.
+        val revealed = world.detectorsRevealing(me).nonEmpty
+        val shotAt = world.underAttack(me)
+        val punishable = shotAt || world.foes.exists(f =>
+          f.alive && f.canHit(me) && me.dist(f) <= f.rangeAgainst(me) && revealed && me.dist(f) / 32.0 < DarkTemplarEvade.holdVsDetectorTiles)
+        if (punishable) {
+          val threat = world.foes.filter(_.alive).sortBy(me.dist).headOption.getOrElse(gun)
+          val (dx, dy) = away(me, threat.x, threat.y)
+
+          return MoveTo(me.x + dx * 5.0 * 32.0, me.y + dy * 5.0 * 32.0)
+        }
+
         if (useStandoff && DarkTemplarStaticStandoff.standoffLatched(
-          id, dist / 32.0, approaching, showingBack = false, approachTiles, releaseTiles)) {
+          id, dist / 32.0, releaseTiles)) {
           standoffFires += 1
-          if (DarkTemplarStaticStandoff.shouldStop(dist / 32.0, approaching, showingBack = false, approachTiles)) {
-            stopFires += 1
-            val open = world.foes.filter(f =>
-              f.alive && me.dist(f) <= dtSight && DarkTemplarTargets.isPrey(f.kind) && me.dist(f) <= me.rangeAgainst(f))
-            open.sortBy(me.dist).headOption match {
-              case Some(prey) =>
-                return Chase(prey)
+          // Prey in reach dies from the hold and from the nudge alike.
+          val open = world.foes.filter(f =>
+            f.alive && me.dist(f) <= dtSight && DarkTemplarTargets.isPrey(f.kind) && me.dist(f) <= me.rangeAgainst(f))
+          open.sortBy(me.dist).headOption match {
+            case Some(prey) =>
+              return Chase(prey)
 
-              case None =>
-                return Hold
-
-            }
+            case None =>
           }
 
-          val (dx, dy) = away(me, gun.x, gun.y)
-          val stepX = me.x + dx * DarkTemplarStaticStandoff.stepTiles * 32.0
-          val stepY = me.y + dy * DarkTemplarStaticStandoff.stepTiles * 32.0
+          if (DarkTemplarStaticStandoff.shouldNudge(dist / 32.0, gunRangeTiles, woundBonusTiles)) {
+            val (dx, dy) = away(me, gun.x, gun.y)
+            val nudgePx = DarkTemplarStaticStandoff.nudgeTiles * 32.0
 
-          return MoveTo(stepX, stepY)
+            return MoveTo(me.x + dx * nudgePx, me.y + dy * nudgePx)
+          }
 
+          holdFires += 1
+
+          return Hold
         }
-      }
-
-      val knownGuns = world.foes.filter(f => f.alive && me.dist(f) <= dtSight && f.canHit(me))
-      val nearGuns = knownGuns.filter(g => DarkTemplarEvade.shouldFleeAttacker(me.dist(g) / 32.0))
-      if (nearGuns.nonEmpty) {
-        val target = nearGuns.minBy(me.dist)
-        val (dx, dy) = away(me, target.x, target.y)
-
-        return MoveTo(me.x + dx * 128.0, me.y + dy * 128.0)
       }
 
       val knownEyes = world.foes.filter(f => f.alive && f.kind.isDetector && me.dist(f) <= dtSight)
-      val evade = knownEyes.filter(e => DarkTemplarEvade.evadeLatched(id, me.dist(e), e.kind.sightPixels.toDouble))
-      if (evade.nonEmpty) {
-        val eye = evade.minBy(me.dist)
-        val (dx, dy) = away(me, eye.x, eye.y)
-
-        return MoveTo(me.x + dx * 128.0, me.y + dy * 128.0)
-      }
-
-      if (DarkTemplarEvade.shouldWithdrawRevealed(
-        world.detectorsRevealing(me).nonEmpty, world.underAttack(me))) {
-        knownEyes.sortBy(me.dist).headOption match {
-          case Some(eye) =>
-            val (dx, dy) = away(me, eye.x, eye.y)
-
-            return MoveTo(me.x + dx * 128.0, me.y + dy * 128.0)
-
-          case None =>
-            return MoveTo(safety._1, safety._2)
-
-        }
-      }
 
       val open = world.foes.filter(f =>
         f.alive && me.dist(f) <= dtSight && DarkTemplarTargets.isPrey(f.kind)
@@ -209,12 +192,12 @@ class DarkTemplarStaticStandoffScenarioSuite extends AnyFunSuite with StarEngine
 
   }
 
-  test("a Templar caught inside the band stops, then strides the full two tiles out") {
+  test("a Templar caught inside the band holds at the edge instead of striding out") {
     // Band geometry follows the shipped gun-relative math: a fresh hull
     // holds at the gun's own reach, so a full-health start just outside
-    // reach never trips the stop - the wound-scaled band is what holds a
+    // reach never trips the hold - the wound-scaled band is what holds a
     // holed hull further out. Start wounded inside the widened band but
-    // outside reach: the stop owns the frame, the stride walks it out,
+    // outside reach: the hold owns the frame where the hull stands,
     // and the guns never touch it.
     val cannonRange = Protoss.PhotonCannon.pixelRangeMax.toDouble
     DarkTemplarEvade.reset()
@@ -223,8 +206,8 @@ class DarkTemplarStaticStandoffScenarioSuite extends AnyFunSuite with StarEngine
     val woundTiles = (1.0 - woundHp / Protoss.DarkTemplar.maxTotalHealth) * 7.0
     val releasePx = (cannonRange / 32.0 + woundTiles + 0.1) * 32.0
     val (dt, pilot, minGun) = runRaid(useStandoff = true, usePush = true, dtStart = (0.0, -290.0), frames = 800, woundedHp = woundHp)
-    println(s"DIAG inside alive=${dt.alive} hp=${dt.hp.toInt} stops=${pilot.stopFires} standoff=${pilot.standoffFires} minGun=${minGun.toInt}px")
-    assert(pilot.stopFires > 0, "the stop never owned the closing frame inside the band")
+    println(s"DIAG inside alive=${dt.alive} hp=${dt.hp.toInt} holds=${pilot.holdFires} standoff=${pilot.standoffFires} minGun=${minGun.toInt}px")
+    assert(pilot.holdFires > 0, "the hold never owned the frame inside the band")
     assert(minGun > cannonRange, "the Templar entered gun reach it must never touch")
     assert(minGun < releasePx, "the Templar never pressed into the band it must own")
     assert(dt.alive, "the Templar died inside the band")

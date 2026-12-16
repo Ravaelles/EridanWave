@@ -25,13 +25,16 @@ class DTTangentScenarioSuite extends AnyFunSuite with StarEngineSuite {
       minCannonDist = math.min(minCannonDist, me.dist(cannon))
       val wound = (1.0 - me.hp / me.maxHp) * 0.3
       val approach = DarkTemplarStaticStandoff.approachTiles(7.0, wound)
+      // Center-to-center rim: edge band plus both boxes (owner order) -
+      // the bare edge tiles circled inside the cannon's reach.
+      val rimPx = DarkTemplarStaticStandoff.circleRadiusPx(approach, gunHalfPx = 32.0, ownHalfPx = 16.0)
       val beyond = DarkTemplarStaticStandoff.beyondGun(target.dist(cannon) / 32.0, approach)
       val blocked = DarkTemplarStaticStandoff.segmentBlocked(
-        Pixel(me.x.toInt, me.y.toInt), Pixel(cannon.x.toInt, cannon.y.toInt), approach * 32.0,
+        Pixel(me.x.toInt, me.y.toInt), Pixel(cannon.x.toInt, cannon.y.toInt), rimPx,
         Pixel(target.x.toInt, target.y.toInt))
-      if (beyond && blocked && me.dist(cannon) / 32.0 <= approach + DarkTemplarStaticStandoff.latchGapTiles) {
+      if (beyond && blocked && me.dist(cannon) <= rimPx + DarkTemplarStaticStandoff.latchGapTiles * 32.0) {
         val tangent = DarkTemplarStaticStandoff.tangentPoint(
-          Pixel(me.x.toInt, me.y.toInt), Pixel(cannon.x.toInt, cannon.y.toInt), approach * 32.0,
+          Pixel(me.x.toInt, me.y.toInt), Pixel(cannon.x.toInt, cannon.y.toInt), rimPx,
           Pixel(target.x.toInt, target.y.toInt))
         MoveTo(tangent.x.toDouble, tangent.y.toDouble)
       } else Chase(target)
@@ -70,7 +73,7 @@ class DTTangentScenarioSuite extends AnyFunSuite with StarEngineSuite {
 
     println(s"DIAG dt-tangent reach tangent=$tangentReach straight=$straightReach minCannon tangent=$tangentMin straight=$straightMin")
     assert(tangentReach < 64.0, "the circling blade reaches the building past the cannon")
-    assert(tangentMin >= 7.0 * 32.0 - 32.0, "the circling blade never enters the cannon band")
+    assert(tangentMin >= 7.0 * 32.0, "the circling blade never enters the cannon band")
     assert(straightMin < tangentMin - 150.0, "the straight pilot walks the diameter through the cannon - the scenario discriminates")
   }
 }
