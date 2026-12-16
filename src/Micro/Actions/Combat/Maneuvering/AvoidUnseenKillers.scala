@@ -49,12 +49,14 @@ object AvoidUnseenKillers extends BehaviorContract {
       unit.pixelDistanceEdge(_))
 
   /**
-   * Shared dodge: warriors that cannot fly outrun the memory instead of
-   * standing in it. Flyers pass over both killers untouched, and workers
-   * keep their own flee - this is the combat line's rule.
+   * Shared dodge: ground hulls that cannot fly outrun the memory
+   * instead of standing in it - line warriors and workers alike
+   * (owner order: workers flee blades too, at their wider radii
+   * from AvoidDarkTemplar). Flyers pass over both killers
+   * untouched.
    */
   def fleeFrom(unit: FriendlyUnitInfo, killer: UnitInfo, radiusTiles: Double, fleeTiles: Double, label: String): Boolean = {
-    if (unit.flying || ! unit.unitClass.isWarrior) return false
+    if (unit.flying) return false
     if ( ! shouldAvoid(unit.tileDistanceEdge(killer), radiusTiles)) return false
 
     val away = awayFrom(unit.pixel, killer.pixel, fleeTiles).walkablePixel

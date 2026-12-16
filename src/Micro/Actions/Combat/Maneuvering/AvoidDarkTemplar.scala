@@ -13,12 +13,12 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 object AvoidDarkTemplar extends BehaviorContract {
 
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
-    ! unit.flying && unit.unitClass.isWarrior
+    ! unit.flying && (unit.unitClass.isWarrior || unit.unitClass.isWorker)
 
   def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
 
   def enterCondition(unit: FriendlyUnitInfo): Boolean =
-    ! unit.flying && unit.unitClass.isWarrior &&
+    ! unit.flying && (unit.unitClass.isWarrior || unit.unitClass.isWorker) &&
       AvoidUnseenKillers.nearestKillerSeen(unit, Protoss.DarkTemplar(_)).exists(killer =>
         if (killer.visible)
           answersDetected(unit.unitClass.isWorker, Protoss.Zealot(unit), unit.totalHealth, unit.cooldownLeft) &&
@@ -84,7 +84,7 @@ object AvoidDarkTemplar extends BehaviorContract {
   private def fleeSeen(unit: FriendlyUnitInfo, killer: UnitInfo): Boolean =
     if ( ! answersDetected(unit.unitClass.isWorker, Protoss.Zealot(unit), unit.totalHealth, unit.cooldownLeft)) false
     else if (Protoss.Dragoon(unit)) fleeDragoon(unit, killer)
-    else AvoidUnseenKillers.fleeFrom(unit, killer, avoidTiles, fleeTiles, "AvoidDarkTemplar")
+    else AvoidUnseenKillers.fleeFrom(unit, killer, avoidTilesFor(unit.unitClass.isWorker), fleeTiles, "AvoidDarkTemplar")
 
   private def fleeDragoon(unit: FriendlyUnitInfo, killer: UnitInfo): Boolean =
     AvoidUnseenKillers.fleeFrom(
