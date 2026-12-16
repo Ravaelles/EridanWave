@@ -18,6 +18,7 @@ import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.?
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{NearestShot, AttackIfReadyBehavior}
+import Micro.Actions.UnitDecision
 import Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation
 
 class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorContract {
@@ -89,7 +90,7 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
       // Name the issuer (owner order): Hunt and Search act their own
       // names above, so a bare Walk stage claim never says who walked -
       // the march gait signs here instead of hiding behind the stage.
-      unit.agent.act("MarchGait")
+      unit.agent.act(UnitDecision.March)
       move()
     }
     unit.unready
@@ -118,11 +119,11 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
     unit.unready
   }
 
-  private[Decisioning] def chase(): Boolean = chaseToward("Chase")
+  private[Decisioning] def chase(): Boolean = chaseToward(UnitDecision.Attack)
 
-  private def chaseToward(label: String): Boolean = {
+  private def chaseToward(decision: UnitDecision): Boolean = {
     if (unit.ready && combat.target.isDefined) {
-      unit.agent.act(label)
+      unit.agent.act(decision)
       val to                  = combat.target.get.pixel
       val step                = combat.target.get.presumptiveDestinationNext
       val chaseGoal           = ?(step.traversableBy(unit) && unit.pixelDistanceSquared(step) >= unit.pixelDistanceSquared(to), step, to)
@@ -175,7 +176,7 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
         isDragoon = Protoss.Dragoon(unit),
         hasLiveDuel = combat.target.exists(t => t.alive && ! t.unitClass.isBuilding)) match {
         case Kernels.ChargeVote.Plant =>
-          unit.agent.act("StandAndFire")
+          unit.agent.act(UnitDecision.HoldFire)
           Commander.hold(unit)
         case Kernels.ChargeVote.HoldEdge => holdEdge()
         case Kernels.ChargeVote.MeleeContact => meleeContact()
@@ -219,13 +220,13 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
       && unit.speedApproaching(t)           < 0.9 * unit.topSpeed)
 
   private def slideInFormation(): Unit = {
-    unit.agent.act("Slide")
+    unit.agent.act(UnitDecision.Dress)
     unit.agent.escalatePriority(TrafficPriorities.Nudge)
     move()
   }
 
   private def dogfightAir(): Unit = {
-    unit.agent.act("Dogfight")
+    unit.agent.act(UnitDecision.Attack)
     chase()
   }
 
@@ -235,7 +236,7 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
     } else if (PackRegroup.run(unit)) {
       // Acted and moved inside: the pack recenters instead of charging.
     } else {
-      unit.agent.act("Approach")
+      unit.agent.act(UnitDecision.Attack)
       // Close never ends orderless (owner order, ZDLH stand-off):
       // attacking with no designated victim issues nothing, so the
       // hull would stand on a stale order out of range instead of
@@ -253,7 +254,7 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
     * stands the ground it shoots from - the volley cycles back
     * here, never after a walk to a slot and back. */
   private def holdEdge(): Unit = {
-    unit.agent.act("HoldEdge")
+    unit.agent.act(UnitDecision.HoldFire)
     Commander.hold(unit)
   }
 
@@ -263,11 +264,11 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
     * the fallback when neither exists (lone or blind pack). */
   private def pushAtEnemy(): Unit = {
     if (combat.target.isDefined) {
-      chaseToward("Push")
+      chaseToward(UnitDecision.Push)
     } else {
       ApproachEnemyFormation.packAnchorFor(unit) match {
         case Some(anchor) =>
-          unit.agent.act("Push")
+          unit.agent.act(UnitDecision.Push)
           unit.agent.decision.set(anchor)
           move()
         case None => moveToSlot()
@@ -276,7 +277,7 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
   }
 
   private def moveToSlot(): Unit = {
-    unit.agent.act("Move")
+    unit.agent.act(UnitDecision.Dress)
     move()
   }
 }

@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Combat.Kite
 
 import Mathematics.Maff
+import Micro.Actions.UnitDecision
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Terran
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -43,7 +44,7 @@ object TankHugBehavior extends Micro.Actions.BehaviorContract {
       shouldFight     = unit.agent.shouldFight,
       canMove         = unit.canMove)) return false
 
-    unit.agent.act("HugTank")
+    unit.agent.act(UnitDecision.Attack)
     if ( ! TankHug.closeEnough(unit.tileDistanceEdge(tank.get))) {
       Commander.move(unit, tank.get.pixel)
     } else {

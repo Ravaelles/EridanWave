@@ -4,6 +4,7 @@ import Debugging.Probe
 import Lifecycle.With
 import Mathematics.{Maff, WoundMargin}
 import Micro.Actions.Combat.Decisioning.Kiting.{ClusterSafety, DuelScope, HoldGround, HoldShot, HoldVolley, Kite, KiteDecision, KitePress, KiteProfile, KiteProfiles, KiteRetreat, KiteSituation, KiteWounds, KiteYield, SquadKite, StandDown}
+import Micro.Actions.UnitDecision
 import Micro.Agency.Commander
 import Micro.Coordination.Pushing.TrafficPriorities
 import ProxyBwapi.Races.Protoss
@@ -163,7 +164,7 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
   // the committed chaser against the nearly-ready gun. Standing takes
   // the free shot; the kite owns every other cooling frame.
   private def holdShot(unit: FriendlyUnitInfo): Unit = {
-    unit.agent.act("HoldToShoot")
+    unit.agent.act(UnitDecision.HoldFire)
     unit.agent.decision.set(unit.pixel)
     Commander.hold(unit)
   }
@@ -172,7 +173,7 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
   // firing position against the rim. Holding keeps the volley instead
   // of walking back into the same shot.
   private def holdGround(unit: FriendlyUnitInfo): Unit = {
-    unit.agent.act("RimHold")
+    unit.agent.act(UnitDecision.HoldFire)
     unit.agent.decision.set(unit.pixel)
     Commander.hold(unit)
   }
@@ -188,7 +189,7 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
   }
 
   private def plantVolley(unit: FriendlyUnitInfo): Unit = {
-    unit.agent.act("KiteHold")
+    unit.agent.act(UnitDecision.HoldFire)
     unit.agent.decision.set(unit.pixel)
     Commander.hold(unit)
   }
@@ -244,7 +245,7 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
       clusterAttacked = true)
 
   private def stepOut(unit: FriendlyUnitInfo, combat: Combat, threat: UnitInfo, gap: Double): Unit = {
-    unit.agent.act("StaticStandoff")
+    unit.agent.act(UnitDecision.HoldFire)
     unit.agent.decision.set(unit.pixel.project(threat.pixel, -gap).walkablePixel)
     combat.maneuvers.move()
   }

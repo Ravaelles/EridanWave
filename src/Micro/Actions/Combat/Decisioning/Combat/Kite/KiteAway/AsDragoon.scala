@@ -5,6 +5,7 @@ import Mathematics.{Maff, Points, WoundMargin}
 import Micro.Actions.Combat.Decisioning.Combat.Combat
 import Micro.Actions.Combat.Decisioning.Kiting.{KiteAwayAsDragoon, KiteEscape, KitePress, KiteProfile, KiteProfiles, KiteYield}
 import Micro.Agency.Commander
+import Micro.Actions.UnitDecision
 import Micro.Coordination.Pushing.{DragoonMakeRoom, TrafficPriorities}
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
@@ -60,7 +61,7 @@ object AsDragoon extends Micro.Actions.BehaviorContract {
 
   def run(unit: FriendlyUnitInfo, combat: Combat, hasMeleeNearby: Boolean, profile: KiteProfile): Boolean = {
     val dragoon = KiteProfiles.asDragoon(profile)
-    unit.agent.act("KiteAway")
+    unit.agent.act(UnitDecision.KiteAway)
     // A commanded withdrawal is not stuckness (Stardust parity): a
     // loaded, in-range, non-firing gun withholds fire on purpose, never
     // a failure - but a withdrawal that never moves is. The move counter
@@ -83,11 +84,12 @@ object AsDragoon extends Micro.Actions.BehaviorContract {
       val warriorsOut = With.units.ours.count(o => o.alive && o.unitClass.isWarrior)
       if (KiteAwayAsDragoon.PvZ.retreatsHome(warriorsOut, distMainTiles)) {
         home.foreach(h => {
-          unit.agent.act("KiteToMain")
+          unit.agent.act(UnitDecision.KiteAway)
           Debugging.Probe.note("KiteGate", unit.id, f"early home ${distMainTiles.toInt}")
           unit.agent.decision.set(h.heart.center.walkablePixel)
           Commander.moveOverriding(unit)
         })
+
         return true
       }
     }
@@ -239,7 +241,7 @@ object AsDragoon extends Micro.Actions.BehaviorContract {
       if (unit.cooldownLeft > 0) return false
 
       Debugging.Probe.note("KiteGate", unit.id, "stand, no step")
-      unit.agent.act("KiteStand")
+      unit.agent.act(UnitDecision.HoldFire)
       unit.agent.decision.set(unit.pixel)
       Commander.hold(unit)
 

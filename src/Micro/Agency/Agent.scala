@@ -5,6 +5,7 @@ import Lifecycle.With
 import Mathematics.Physics.ForceMap
 import Mathematics.Points.Pixel
 import Micro.Actions.Combat.Decisioning.Combat.Combat
+import Micro.Actions.UnitDecision
 import Micro.Coordination.Pushing.{TrafficPriorities, TrafficPriority}
 import Performance.Cache
 import ProxyBwapi.Techs.Tech
@@ -131,6 +132,18 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
     actions += value
     actionLog = AgentActionLog.record(actionLog, With.frame, value)
     lastAction = Some(value)
+  }
+
+  /** Typed decision of the current dispatch (owner order): set by
+    * act(UnitDecision), cleared by the stage template before each
+    * execute, stamped onto the verdict when the stage claims. */
+  var lastDecision: Option[UnitDecision] = None
+
+  /** Typed act: records the decision beside the chain label, so
+    * every writer of a decision greps to its UnitDecision case. */
+  def act(decision: UnitDecision): Unit = {
+    lastDecision = Some(decision)
+    act(decision.key)
   }
 
   /**

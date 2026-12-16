@@ -62,8 +62,17 @@ abstract class BehaviorStage(val name: String, val band: DispatchBand, val reaso
     if ( ! latched(unit.id, enterCondition(unit), exitCondition(unit))) return UnitControl.Declined
 
     unit.agent.bidReason = Some(reason)
+    unit.agent.lastDecision = None
     val verdict = execute(unit, combat, advance)
-    if (verdict.claimed) unit.agent.act(name)
-    verdict
+    if (verdict.claimed) {
+      unit.agent.act(name)
+      // Typed decision stamp (owner order): a leg that named its
+      // decision through act(UnitDecision) during execute has its
+      // verdict upgraded here - one seam, every stage.
+      verdict.decisionKind match {
+        case Some(_) => verdict
+        case None    => unit.agent.lastDecision.map(UnitControl.Decided(_)).getOrElse(verdict)
+      }
+    } else verdict
   }
 }

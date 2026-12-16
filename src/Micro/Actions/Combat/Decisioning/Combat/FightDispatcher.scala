@@ -133,8 +133,12 @@ object FightDispatcher extends BehaviorContract {
           phaseVetoed = true
         } else if (SquadState.allows(unit, stage.name)) {
           phaseRan = true
-          claimed = stage.shouldRun(unit, combat, ?(duel, duelAdvance, techAdvance)).claimed
-          if (claimed) phase = Some(p)
+          val verdict = stage.shouldRun(unit, combat, ?(duel, duelAdvance, techAdvance))
+          claimed = verdict.claimed
+          if (claimed) {
+            phase = Some(p)
+            verdict.decisionKind.foreach(kind => Debugging.Probe.note("Decision", unit.id, kind.key))
+          }
         } else phaseVetoed = true
         j += 1
       }

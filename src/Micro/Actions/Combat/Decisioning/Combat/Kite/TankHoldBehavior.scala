@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Combat.Kite
 
 import Mathematics.Maff
+import Micro.Actions.UnitDecision
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -41,7 +42,7 @@ object TankHoldBehavior extends Micro.Actions.BehaviorContract {
       ownRangeTiles = unit.pixelRangeAgainst(target.get) * Maff.inv32,
       tankReachTiles = target.get.pixelRangeAgainst(unit) * Maff.inv32)) return false
 
-    unit.agent.act("TankHold")
+    unit.agent.act(UnitDecision.HoldFire)
     Commander.hold(unit)
 
     true
