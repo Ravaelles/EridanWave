@@ -140,16 +140,18 @@ object PackCohesion extends BehaviorContract {
   /**
    * Rally anchor (owner order): the median of fighting packmates - a
    * hull with a cooling gun is at the fight, so the walk leads to the
-   * front instead of the centroid behind the line. Nobody fighting
+   * front instead of the centroid behind the line. Nobody else fighting
    * cools to the centroid instead - the anchor never strands a lone
-   * hull on an empty pixel. One anchor for both phases (rule 11): the
-   * march leg and the duel behavior read this, never their own mates
-   * list. Air and ground packs keep their own skies and soil, like
-   * the centroids they fall back to.
+   * hull on an empty pixel, and a hull never rallies to itself: a lone
+   * blade trading alone still walks the pack, exactly as before. One
+   * anchor for both phases (rule 11): the march leg and the duel
+   * behavior read this, never their own mates list. Air and ground
+   * packs keep their own skies and soil, like the centroids they
+   * fall back to.
    */
   def rallyAnchor(squad: Tactic.Squads.Squad, unit: FriendlyUnitInfo): Pixel = {
     val fighting = squad.units.view.filter(o =>
-      o.alive && o.unitClass.isWarrior && o.flying == unit.flying && o.cooldownLeft > 0).map(_.pixel).toSeq
+      o != unit && o.alive && o.unitClass.isWarrior && o.flying == unit.flying && o.cooldownLeft > 0).map(_.pixel).toSeq
     if (fighting.isEmpty) ?(unit.flying, squad.centroidAir, squad.centroidGround)
     else medianPixel(fighting)
   }
@@ -161,6 +163,7 @@ object PackCohesion extends BehaviorContract {
    * owns the empty side.
    */
   def medianPixel(pixels: Seq[Pixel]): Pixel = {
+    require(pixels.nonEmpty, "median of no pixels - the anchor owns the empty side")
     val xs = pixels.map(_.x).sorted
     val ys = pixels.map(_.y).sorted
     Pixel(xs(xs.size / 2), ys(ys.size / 2))

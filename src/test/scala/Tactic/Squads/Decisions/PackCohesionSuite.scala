@@ -14,6 +14,8 @@ class PackCohesionSuite extends AnyFunSuite {
     assert(PackCohesion.medianPixel(Seq(Pixel(0, 0))) == Pixel(0, 0))
     assert(PackCohesion.medianPixel(Seq(Pixel(0, 0), Pixel(320, 0), Pixel(160, 320))) == Pixel(160, 0))
     assert(PackCohesion.medianPixel(Seq(Pixel(0, 0), Pixel(100, 200), Pixel(200, 0), Pixel(300, 400))) == Pixel(200, 200))
+    // No pixels, no median: the anchor owns the empty side instead.
+    intercept[IllegalArgumentException] { PackCohesion.medianPixel(Seq.empty) }
   }
 
   test("a small-army blade past two tiles walks, victim or not") {
