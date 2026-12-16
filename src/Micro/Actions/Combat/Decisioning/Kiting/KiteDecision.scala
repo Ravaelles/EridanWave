@@ -168,6 +168,14 @@ object KiteDecision {
         // it could shoot from, holds and margins notwithstanding. Mirror
         // duels only: hydras and lings keep their own frames.
         case Kite(_) if scope.pvpRules && f.isDragoon && f.shieldWound <= dragoon.loadedPlantShieldWound && KiteVolley.plantsLoadedVolley(f.cooldownLeft, f.totalHealth, f.hasVictim, f.hasHittable) => HoldVolley
+        // Equal line (owner order): healthier than the pack average
+        // with no enemy melee inside three tiles, a mirror dragoon
+        // never yields - it stands its ground so the pack's damage
+        // spreads evenly, and only the wounded edge below the
+        // average kites away. Loaded plants above keep their
+        // frames; the templar hide-away is exempt and contact
+        // fleeing never reads it (melee inside the band).
+        case Kite(_) if scope.pvpRules && f.isDragoon && ! f.templarNear && KiteVolley.holdsEqualLine(f.totalHealth, f.dragoonMatesHpTotal, f.dragoonMatesCount, f.nearestMeleeTiles) => StandDown
         case other => other
       }
       .getOrElse(StandDown)

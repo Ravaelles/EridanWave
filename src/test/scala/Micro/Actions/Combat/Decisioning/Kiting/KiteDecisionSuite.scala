@@ -739,6 +739,51 @@ class KiteDecisionSuite extends AnyFunSuite {
     assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
   }
 
+  test("a healthier-than-average mirror dragoon holds the equal line instead of kiting") {
+    // Owner order: in dragoon-vs-dragoon, a hull above the pack
+    // average with no enemy melee inside three tiles never yields -
+    // it stands its ground so damage spreads evenly; only the
+    // wounded edge kites. Melee inside the band, a healthier pack
+    // and a mateless hull keep today's yield.
+    val f = base.copy(
+      nearestEnemyTiles = 3.0,
+      foeZergUnits = false,
+      foeProtossDuelists = true,
+      raceZerg = false,
+      hydraClosing = false,
+      cooldownLeft = 20,
+      shieldWound = 30,
+      shieldPoints = 20,
+      totalHealth = 150,
+      hitPoints = 100,
+      dragoonMatesHpTotal = 100,
+      dragoonMatesCount = 1,
+      meleeChase = true,
+      gunsNear = true,
+      meleeNearMargin = false,
+      hasMeleeNearby = false,
+      enemyInMargin = false,
+      meleeContactHold = false,
+      contactCloseKite = false,
+      meleeWithinRim = false,
+      meleeWithin2Tiles = false,
+      meleeClose27 = false,
+      meleeVeryClose25 = false,
+      meleeInContactRadius = false,
+      clearWithin2Tiles = true,
+      hasHittable = false,
+      victimInRange = false,
+      hasDesignatedChaser = false,
+      nearestMeleeTiles = 5.0,
+      atEdge = false,
+      nothingReachesWithBonus = true,
+      templarNear = false)
+    assert(KiteDecision.decide(dragoon, zealot, f) == StandDown)
+    assert(KiteDecision.decide(dragoon, zealot, f.copy(nearestMeleeTiles = 3.0)) == Kite(packMeleeNearby = false))
+    assert(KiteDecision.decide(dragoon, zealot, f.copy(dragoonMatesHpTotal = 400)) == Kite(packMeleeNearby = false))
+    assert(KiteDecision.decide(dragoon, zealot, f.copy(dragoonMatesCount = 0, dragoonMatesHpTotal = 0)) == Kite(packMeleeNearby = false))
+  }
+
   test("slow lings press a fresh-enough zealot into kiting") {
     val f = base.copy(
       nearestEnemyTiles = 1.5,

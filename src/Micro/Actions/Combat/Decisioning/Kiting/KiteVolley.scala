@@ -129,6 +129,22 @@ object KiteVolley {
   def plantsWithPack(dragoonMatesCount: Int): Boolean =
     dragoonMatesCount >= packPlantMates
 
+  /** Equal-line melee band, in tiles (owner order): enemy melee
+    * inside this owns the yield - past it, no blade can tax the
+    * hull standing, so the healthier hulls hold the line. */
+  val equalLineMeleeTiles: Double = 3.0
+
+  /** Equal line (owner order): a dragoon healthier than its pack
+    * average - strictly above, mates counted with the hull, so
+    * `totalHealth * matesCount > matesHpTotal` - with no enemy
+    * melee inside three tiles never yields in the mirror: it
+    * stands its ground and the pack's damage spreads evenly,
+    * while the wounded edge below the average does the kiting.
+    * Mateless hulls have no average to beat. The caller gates
+    * dragoon-vs-dragoons scope and the templar hide-away. */
+  def holdsEqualLine(totalHealth: Int, matesHpTotal: Int, matesCount: Int, nearestMeleeTiles: Double): Boolean =
+    matesCount > 0 && totalHealth * matesCount > matesHpTotal && nearestMeleeTiles > equalLineMeleeTiles
+
   /** Duo survival plant (owner order, 2Drag_v_3Zeal): exactly one live
     * dragoon mate is the whole pack here - the duo plants its loaded
     * volleys together instead of kiting alone into sequential 1v2s.

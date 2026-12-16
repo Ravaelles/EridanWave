@@ -1259,6 +1259,20 @@ class KiteKernelsSuite extends AnyFunSuite {
     assert( ! KiteVolley.holdsHealthyGround(fullyHealthy = false, foeClose = false))
   }
 
+  test("equal line: healthier than the pack average, no melee inside three tiles (KiteVolley)") {
+    // Owner order: dragoon-vs-dragoon damage spreads evenly - a hull
+    // above the pack average stands its ground instead of kiting,
+    // unless enemy melee comes inside three tiles. Strictly above:
+    // at the average the hull is the line's wounded edge already.
+    assert(KiteVolley.equalLineMeleeTiles == 3.0)
+    assert(KiteVolley.holdsEqualLine(totalHealth = 150, matesHpTotal = 100, matesCount = 1, nearestMeleeTiles = 5.0))
+    assert(KiteVolley.holdsEqualLine(totalHealth = 100, matesHpTotal = 150, matesCount = 2, nearestMeleeTiles = 3.01))
+    assert( ! KiteVolley.holdsEqualLine(totalHealth = 150, matesHpTotal = 100, matesCount = 1, nearestMeleeTiles = 3.0))
+    assert( ! KiteVolley.holdsEqualLine(totalHealth = 100, matesHpTotal = 100, matesCount = 1, nearestMeleeTiles = 5.0))
+    assert( ! KiteVolley.holdsEqualLine(totalHealth = 150, matesHpTotal = 400, matesCount = 1, nearestMeleeTiles = 5.0))
+    assert( ! KiteVolley.holdsEqualLine(totalHealth = 180, matesHpTotal = 0, matesCount = 0, nearestMeleeTiles = 5.0))
+  }
+
   test("direct kernel pins: plant and shot discipline (KiteVolley)") {
     val duel = KiteProfiles.DragoonVsDragoons
     assert(KiteVolley.shouldPlant(duel, cooldownLeft = 6, hasHittable = true, shieldPoints = 10, maxShields = 60, hasMeleeNearby = false))
