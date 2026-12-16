@@ -189,12 +189,14 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
       Information.Battles.ArmyStrength.score(
         With.battles.globalAttack.us.skimStrengthUnits,
         With.battles.globalAttack.enemy.skimStrengthUnits))
-    // Committed UMS duelists advance while no retreat is held: the sim
+    // Committed duelists advance while no retreat is held: the sim
     // forecasts trades, but a losing trade the unit can kite is still a
     // duel, and without advance the technique never runs - the march
     // walks losing duels out of the map instead of kiting them. Same
-    // held verdict the march obeys, so both phases agree.
-    val umsDuelistAdvances = With.umsMode && unit.agent.commit &&
+    // held verdict the march obeys, so both phases agree. One
+    // behavior on every map (conventions rule 31): the commit is
+    // the situation, baseless maps commit every warrior upstream.
+    val committedAdvance = unit.agent.commit &&
       ! (RetreatVerdict.heldArmy(With.frame) && ! overruled)
     // The dressed line owns the approach: while the far-wait holds, the
     // duel waits with the march instead of charging through it - first
@@ -206,7 +208,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
     // The hold lags the release by the bus window; contact answers on
     // the next ticks, never on the old line.
     val advance = ((posture.forall(ClusterPosture.advances) && (! RetreatVerdict.heldArmy(With.frame) || overruled)) ||
-      umsDuelistAdvances) && ! MarchOrders.farWaitHolding(unit) &&
+      committedAdvance) && ! MarchOrders.farWaitHolding(unit) &&
       ! MarchOrders.assemblyHolding(unit) &&
       MotionVerdict.held(unit.id, With.frame) != MotionVerdict.Dress
 

@@ -9,43 +9,43 @@ class AdvanceGateSuite extends AnyFunSuite {
   test("an advancing posture duels unless marching home") {
     assert(AdvanceGate.decide(
       postureAdvances = Some(true), suicideOrYolo = false, marchHome = false,
-      held = MotionVerdict.Advance, fightConsensus = false, umsDuelistAdvances = false))
+      held = MotionVerdict.Advance, fightConsensus = false, committedAdvance = false))
     assert( ! AdvanceGate.decide(
       postureAdvances = Some(true), suicideOrYolo = false, marchHome = true,
-      held = MotionVerdict.Duel, fightConsensus = true, umsDuelistAdvances = false))
+      held = MotionVerdict.Duel, fightConsensus = true, committedAdvance = false))
   }
 
   test("suicide and yolo bypass a holding posture, never the march home") {
     assert(AdvanceGate.decide(
       postureAdvances = Some(false), suicideOrYolo = true, marchHome = false,
-      held = MotionVerdict.Advance, fightConsensus = false, umsDuelistAdvances = false))
+      held = MotionVerdict.Advance, fightConsensus = false, committedAdvance = false))
     assert( ! AdvanceGate.decide(
       postureAdvances = Some(false), suicideOrYolo = false, marchHome = false,
-      held = MotionVerdict.Advance, fightConsensus = false, umsDuelistAdvances = false))
+      held = MotionVerdict.Advance, fightConsensus = false, committedAdvance = false))
   }
 
   test("postureless squads ride the latched verdict through the seesaw") {
     assert(AdvanceGate.decide(
       postureAdvances = None, suicideOrYolo = false, marchHome = false,
-      held = MotionVerdict.Duel, fightConsensus = false, umsDuelistAdvances = false))
+      held = MotionVerdict.Duel, fightConsensus = false, committedAdvance = false))
     assert(AdvanceGate.decide(
       postureAdvances = None, suicideOrYolo = false, marchHome = false,
-      held = MotionVerdict.Advance, fightConsensus = true, umsDuelistAdvances = false))
+      held = MotionVerdict.Advance, fightConsensus = true, committedAdvance = false))
     assert( ! AdvanceGate.decide(
       postureAdvances = None, suicideOrYolo = false, marchHome = false,
-      held = MotionVerdict.Advance, fightConsensus = false, umsDuelistAdvances = false))
+      held = MotionVerdict.Advance, fightConsensus = false, committedAdvance = false))
     assert( ! AdvanceGate.decide(
       postureAdvances = None, suicideOrYolo = false, marchHome = false,
-      held = MotionVerdict.Withdraw, fightConsensus = true, umsDuelistAdvances = false))
+      held = MotionVerdict.Withdraw, fightConsensus = true, committedAdvance = false))
   }
 
   test("a committed UMS duelist advances on top of either vote") {
     assert(AdvanceGate.decide(
       postureAdvances = Some(false), suicideOrYolo = false, marchHome = true,
-      held = MotionVerdict.Advance, fightConsensus = false, umsDuelistAdvances = true))
+      held = MotionVerdict.Advance, fightConsensus = false, committedAdvance = true))
     assert(AdvanceGate.decide(
       postureAdvances = None, suicideOrYolo = false, marchHome = false,
-      held = MotionVerdict.Advance, fightConsensus = false, umsDuelistAdvances = true))
+      held = MotionVerdict.Advance, fightConsensus = false, committedAdvance = true))
   }
 
   test("one frame owns exactly one posture: retreat, fight, rally, formation") {
@@ -90,15 +90,15 @@ class AdvanceGateSuite extends AnyFunSuite {
     // over the opening. Contact, retreats and duels keep their frames.
     assert( ! AdvanceGate.decide(
       postureAdvances = Some(true), suicideOrYolo = false, marchHome = false,
-      held = MotionVerdict.Advance, fightConsensus = true, umsDuelistAdvances = true,
+      held = MotionVerdict.Advance, fightConsensus = true, committedAdvance = true,
       drillQuiet = true))
     assert(AdvanceGate.decide(
       postureAdvances = Some(true), suicideOrYolo = false, marchHome = false,
-      held = MotionVerdict.Advance, fightConsensus = true, umsDuelistAdvances = true,
+      held = MotionVerdict.Advance, fightConsensus = true, committedAdvance = true,
       drillQuiet = false))
     assert(AdvanceGate.decide(
       postureAdvances = Some(false), suicideOrYolo = true, marchHome = false,
-      held = MotionVerdict.Advance, fightConsensus = false, umsDuelistAdvances = false,
+      held = MotionVerdict.Advance, fightConsensus = false, committedAdvance = false,
       drillQuiet = false))
   }
 }

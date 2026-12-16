@@ -65,22 +65,23 @@ object AdvanceGate {
     marchHome: Boolean,
     held: MotionVerdict.Mode,
     fightConsensus: Boolean,
-    umsDuelistAdvances: Boolean,
+    committedAdvance: Boolean,
     drillQuiet: Boolean = false): Boolean =
     ! drillQuiet && ((postureAdvances match {
       case Some(advances) => (advances || suicideOrYolo) && ! marchHome
       case None           => EngageAdvance.posturelessAdvance(held, fightConsensus, marchHome)
-    }) || umsDuelistAdvances)
+    }) || committedAdvance)
 
   /**
-   * Committed UMS duelists advance while no retreat is held (owner
+   * Committed duelists advance while no retreat is held (owner
    * order): the sim forecasts trades, but a losing trade the unit can
    * kite is still a duel - without advance the technique never runs
    * and the march walks losing duels out of the map instead of kiting
-   * them. Retreating units keep marching home.
+   * them. Retreating units keep marching home. One behavior on
+   * every map (conventions rule 31): the commit is the situation.
    */
-  def umsDuelistsAdvance(unit: FriendlyUnitInfo): Boolean =
-    With.umsMode && unit.agent.commit &&
+  def committedAdvance(unit: FriendlyUnitInfo): Boolean =
+    unit.agent.commit &&
       ! (RetreatVerdict.heldArmy(With.frame) && ! ClusterPosture.overrulesRetreat(
         unit.squad.flatMap(_.battlePosture),
         ArmyStrength.score(
@@ -116,10 +117,11 @@ object AdvanceGate {
   def advance(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     val posture = unit.squad.flatMap(_.battlePosture)
     // Quiet drill stands the duel down (owner order): while the pack
-    // forms with no contact the line dresses instead of dueling - a
-    // UMS-only leash so AdvanceGate never fights Formation over the
-    // opening. Ladder keeps today's vote.
-    val drillQuiet = With.umsMode && Tactic.Squads.MarchOrders.isDrilling(unit) &&
+    // forms with no contact the line dresses instead of dueling -
+    // AdvanceGate never fights Formation over the opening, on every
+    // map (conventions rule 31): drilling, unfought and untouched
+    // is the whole gate.
+    val drillQuiet = Tactic.Squads.MarchOrders.isDrilling(unit) &&
       ! unit.agent.shouldFight && unit.matchups.threatsInRange.isEmpty && unit.matchups.targetsInRange.isEmpty
     decide(
       posture.map(ClusterPosture.advances),
@@ -127,7 +129,7 @@ object AdvanceGate {
       unit.squadIntent.marchHome,
       MotionVerdict.held(unit.id, With.frame),
       combat.fightConsensus,
-      umsDuelistsAdvance(unit),
+      committedAdvance(unit),
       drillQuiet)
   }
 
