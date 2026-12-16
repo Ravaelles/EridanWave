@@ -7,7 +7,7 @@ import Micro.Actions.Combat.Decisioning.Skirmish.NoRetreat
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import Micro.Actions.Combat.Spells.Protoss.PsionicStorm
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{NaturalChokeRetreat, RetreatHome, RetreatVerdict}
+import Tactic.Squads.Decisions.{NaturalChokeRetreat, PvPMidWithdraw, RetreatHome, RetreatVerdict}
 
 /**
  * Retreat vote (owner order): ticks the shared RetreatVerdict bus with
@@ -62,6 +62,16 @@ object RetreatVote {
       // Quiet front (owner order, Crona scatter): same ban as the march
       // arm - a hull with nothing armed near neither votes nor obeys.
       val quietFront = RetreatVerdict.quietFront(With.enemies.exists(_.isZerg), noArmedFoeNear)
+      // Past the middle (owner order): same read as the march arm - a
+      // hull further from our main than the middle choke sits has
+      // pushed past the point of no return. Computed once here so the
+      // vote below reads the same number; no landmark means never past.
+      val pastMidChoke = (for {
+        main <- Information.Geography.Bases.main.map(_.heart)
+        choke <- Information.Geography.Chokes.middleChoke
+      } yield PvPMidWithdraw.pastChoke(
+        unit.tile.groundTiles(main).toDouble,
+        choke.pixelCenter.tile.groundTiles(main).toDouble)).getOrElse(false)
       RetreatVerdict.update(
         unit.id,
         ! quietFront && (RetreatVerdict.shouldHold(
@@ -142,7 +152,17 @@ object RetreatVote {
               With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
               Maff.min(With.units.ours.view.filter(o => o.alive && o.unitClass.isBuilding).map(b => unit.tile.groundTiles(b.tile)))
                 .map(_.toDouble).getOrElse(Double.PositiveInfinity),
-              nearestSunkenTiles))) &&
+              nearestSunkenTiles) ||
+            // PvP handful past the middle (owner order): same gate as
+            // the march arm - at most twelve hulls at or below one-forty
+            // skim walk home instead of donating past the middle choke.
+            // F6 parity: without this vote the technique tick overwrote
+            // the march tick with false in the same frame.
+            PvPMidWithdraw.shouldWithdraw(
+              With.enemies.exists(_.isProtoss),
+              With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
+              unitsScore,
+              pastMidChoke))) &&
           // PvP proxy defense owns both verdict arms: with few hulls home
           // and an enemy ground army already inside, neither phase walks
           // the line home - the march and the technique read the same gate.

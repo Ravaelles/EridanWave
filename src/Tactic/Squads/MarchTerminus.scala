@@ -71,6 +71,16 @@ object MarchTerminus {
       e.alive && e.likelyStillThere && Zerg.SunkenColony(e)))(
       unit.pixelDistanceEdge(_))
       .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    // Past the middle (owner order): a hull further from our main than
+    // the middle choke sits has pushed past the point of no return.
+    // Computed once here so both votes below read the same number; no
+    // landmark means never past it, never a vote off a rumor.
+    val pastMidChoke = (for {
+      main <- Information.Geography.Bases.main.map(_.heart)
+      choke <- Information.Geography.Chokes.middleChoke
+    } yield Tactic.Squads.Decisions.PvPMidWithdraw.pastChoke(
+      unit.tile.groundTiles(main).toDouble,
+      choke.pixelCenter.tile.groundTiles(main).toDouble)).getOrElse(false)
     // Clear-skies eval (owner order): no live armed enemy inside fifteen
     // tiles of the hull means nothing to run from - the eval reads max
     // so the release lets go the same frame instead of holding the
@@ -163,7 +173,16 @@ object MarchTerminus {
             With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
             Maff.min(With.units.ours.view.filter(o => o.alive && o.unitClass.isBuilding).map(b => unit.tile.groundTiles(b.tile)))
               .map(_.toDouble).getOrElse(Double.PositiveInfinity),
-            nearestSunkenTiles))) &&
+            nearestSunkenTiles) ||
+          // PvP handful past the middle (owner order): at most twelve
+          // hulls at or below one-forty skim walk home instead of
+          // donating past the middle choke. Same census and the same
+          // past-mid read on both arms.
+          Tactic.Squads.Decisions.PvPMidWithdraw.shouldWithdraw(
+            With.enemies.exists(_.isProtoss),
+            With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
+            facts.armyUnitsScore,
+            pastMidChoke))) &&
         // PvP proxy defense owns both verdict arms: with few hulls home
         // and an enemy ground army already inside, neither phase walks
         // the line home - the march and the technique read the same gate.
