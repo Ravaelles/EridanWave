@@ -1,10 +1,20 @@
 package Tactic.Squads.Decisions
 
+import Mathematics.Points.Pixel
 import bwapi.UnitType
 import org.scalatest.funsuite.AnyFunSuite
 import testkit.TestKit
 
 class PackCohesionSuite extends AnyFunSuite {
+
+  test("the rally anchor is the fighting front, the centroid only when nobody fights") {
+    // Owner order: hulls with a cooling gun are at the fight, so the
+    // walk leads to their median instead of the centroid behind the
+    // line. Upper middle on even counts, deterministic either way.
+    assert(PackCohesion.medianPixel(Seq(Pixel(0, 0))) == Pixel(0, 0))
+    assert(PackCohesion.medianPixel(Seq(Pixel(0, 0), Pixel(320, 0), Pixel(160, 320))) == Pixel(160, 0))
+    assert(PackCohesion.medianPixel(Seq(Pixel(0, 0), Pixel(100, 200), Pixel(200, 0), Pixel(300, 400))) == Pixel(200, 200))
+  }
 
   test("a small-army blade past two tiles walks, victim or not") {
     // Owner order (Crona scatter): at most six warriors out, a blade

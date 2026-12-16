@@ -129,17 +129,19 @@ object MarchLegs extends BehaviorContract {
       squad.units.exists(u => u.alive && u.unitClass.isWarrior && u.matchups.targetsInRange.nonEmpty))
     val (finalMarch, rallying) = rallyLeg(squad, unit, finalTravel, suicide, slotOpen, overwhelm, attacking)
     // ForceRallyToPack (owner order, Crona scatter): past eight tiles
-    // from the centroid with fewer than two warrior mates inside four
-    // tiles the hull walks home - second only to survival and retreat,
-    // ahead of every slot, dress and attack. No contact exemption: a
-    // lone blade trading alone donates the ball. Solo doctrines keep
-    // today's feet, scouts keep their mission.
+    // from the anchor with fewer than two warrior mates inside four
+    // tiles the hull walks the fight - second only to survival and
+    // retreat, ahead of every slot, dress and attack. No contact
+    // exemption: a lone blade trading alone donates the ball. Solo
+    // doctrines keep today's feet, scouts keep their mission.
     // Pack cohesion (owner order, Crona scatter): the one hard-recall
-    // verdict - a scattered blade or gun walks the centroid instead of
-    // dueling alone. The march leg and the duel behavior tick the same
-    // latch, so the phases never disagree about who walks (rule 11).
-    // Solo doctrines keep today's feet, scouts keep their mission.
-    val forcePack = ?(unit.flying, squad.centroidAir, squad.centroidGround)
+    // verdict - a scattered blade or gun walks the fighting front
+    // (median of cooling packmates, centroid when nobody fights)
+    // instead of dueling alone. The march leg and the duel behavior
+    // tick the same latch on the same anchor, so the phases never
+    // disagree about who walks where (rule 11). Solo doctrines keep
+    // today's feet, scouts keep their mission.
+    val forcePack = PackCohesion.rallyAnchor(squad, unit)
     val distCentroidTiles = unit.pixelDistanceCenter(forcePack) * Maff.inv32
     val warriorsOut = With.units.ours.count(o => o.alive && o.unitClass.isWarrior)
     val matesNear4 = PackCohesion.countNear(unit, squad.units.view.filterNot(_ == unit), PackCohesion.lonelyMateTiles)

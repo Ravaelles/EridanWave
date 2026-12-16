@@ -4,6 +4,7 @@ import Mathematics.Points.Pixel
 import Micro.Actions.BehaviorContract
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.Latch
+import Utilities.?
 
 /**
  * Pack cohesion (owner order, Crona scatter): the one hard-recall
@@ -135,6 +136,35 @@ object PackCohesion extends BehaviorContract {
     row(isZealot, isDragoon, combatUnits, distCentroidTiles, matesNear4, retreating, zealotsInSquad, distZealotMateTiles, ladderOnly, foeNear5, friendNear5, matesNear15).isDefined
 
   private val rejoinHold = new Latch
+
+  /**
+   * Rally anchor (owner order): the median of fighting packmates - a
+   * hull with a cooling gun is at the fight, so the walk leads to the
+   * front instead of the centroid behind the line. Nobody fighting
+   * cools to the centroid instead - the anchor never strands a lone
+   * hull on an empty pixel. One anchor for both phases (rule 11): the
+   * march leg and the duel behavior read this, never their own mates
+   * list. Air and ground packs keep their own skies and soil, like
+   * the centroids they fall back to.
+   */
+  def rallyAnchor(squad: Tactic.Squads.Squad, unit: FriendlyUnitInfo): Pixel = {
+    val fighting = squad.units.view.filter(o =>
+      o.alive && o.unitClass.isWarrior && o.flying == unit.flying && o.cooldownLeft > 0).map(_.pixel).toSeq
+    if (fighting.isEmpty) ?(unit.flying, squad.centroidAir, squad.centroidGround)
+    else medianPixel(fighting)
+  }
+
+  /**
+   * Component-wise median (pure pixels for the suite): the middle x
+   * with the middle y - the upper middle on even counts, deterministic
+   * either way. Callers guarantee a non-empty pack; the anchor above
+   * owns the empty side.
+   */
+  def medianPixel(pixels: Seq[Pixel]): Pixel = {
+    val xs = pixels.map(_.x).sorted
+    val ys = pixels.map(_.y).sorted
+    Pixel(xs(xs.size / 2), ys(ys.size / 2))
+  }
 
   /**
    * Latched recall (per-unit state, rule 11): the march leg and the

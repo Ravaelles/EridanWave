@@ -8,15 +8,16 @@ import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.{SquadRally, PackCohesion, SuicideMission}
 import Tactic.Squads.MarchOrders
-import Utilities.?
 
 /**
  * Force-rally to pack (owner order, Crona scatter): a scattered hull
- * past eight tiles from the pack centroid with fewer than two warrior
- * mates inside four tiles walks the centroid - second only to survival
+ * past eight tiles from the fighting front with fewer than two warrior
+ * mates inside four tiles walks the front - second only to survival
  * and retreat, ahead of every attack. No contact exemption: a lone
  * blade trading alone donates the ball while the pack fights without
- * it. Rally, never retreat.
+ * it. Rally, never retreat. The front is the median of cooling
+ * packmates, the centroid only when nobody fights - the same anchor
+ * the march leg walks (rule 11), so the phases never disagree.
  */
 object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
 
@@ -53,12 +54,13 @@ object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
     // still owns bad duels, so hulls fall back instead of feeding.
     if (MarchOrders.overwhelmingAttack(unit)) return false
 
-    val centroid = ?(unit.flying, squad.centroidAir, squad.centroidGround)
-    val distTiles = unit.pixelDistanceCenter(centroid) * Maff.inv32
+    val anchor = PackCohesion.rallyAnchor(squad, unit)
+    val distTiles = unit.pixelDistanceCenter(anchor) * Maff.inv32
     // Pack cohesion (owner order, Crona scatter): the one hard-recall
-    // verdict, same latch the march leg ticks - a scattered blade or gun
-    // walks the centroid instead of dueling alone, above attack orders,
-    // never above the survival and retreat frames above. The row names
+    // verdict, same latch the march leg ticks on the same anchor - a
+    // scattered blade or gun walks the fighting front instead of
+    // dueling alone, above attack orders, never above the survival and
+    // retreat frames above. The row names
     // the walk for the trace; the latch owns the frame.
     val warriorsOut = With.units.ours.count(o => o.alive && o.unitClass.isWarrior)
     val matesNear4 = PackCohesion.countNear(unit, squad.units.view.filterNot(_ == unit), PackCohesion.lonelyMateTiles)
@@ -99,7 +101,7 @@ object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
       unit.agent.act(if (row.contains("stick")) "StickEarlyArmy" else if (row.contains("chain")) "ChainRecall" else if (row.contains("overmatched")) "OvermatchedRecall" else "ForceRallyToPack")
       unit.agent.toAttack = None
       unit.agent.toAttackSource = ""
-      unit.agent.forceTo(centroid)
+      unit.agent.forceTo(anchor)
       Commander.move(unit)
 
       return true
