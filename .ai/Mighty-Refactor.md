@@ -122,6 +122,16 @@ queue.
 
 ### 3.3 NEXT - fight phase: non-fighting hulls push at max speed
 
+Status 2026-12-16: the Close phase shipped (`ChargeVote.HoldEdge`
+for a cooling gun with a live duel, `ChargeVote.Push` with
+nothing hittable - designated victim at edge distance, else the
+shared pack anchor; slot stays fallthrough; StarEngine
+`ChargeEdgeHoldSuite` pins the mechanism). The Dress phase is
+deliberately unchanged for now: the `packFighting` gate already
+stands the dress down the moment a mate fights, and pre-contact
+forming is positioning, not fight-phase slot-walking - it gets
+revisited only with the stored-posture ownership below.
+
 Frame: in the fight/engage phase a hull with no live fight must not
 walk to a formation slot. Slot-walking is a hold/positioning behavior,
 not a way to join a fight; it produces slow sideways steps and
@@ -166,6 +176,18 @@ Direction:
 - Acceptance: pure state-transition suite with entry/release rows and
   no single-frame flicker; StarEngine scenarios for hold/withdraw;
   each posture unit committed separately with verification ritual.
+- Status 2026-12-16: stored posture already lived on `SquadAttack`
+  (latched by `ClusterPosture.next`); shipped slices - the withdraw
+  fallback chain (middle -> natural -> home, first reachable holds,
+  `WithdrawAnchor` kernel), hold-at-anchor deploy (7-tile deploy /
+  6.5 tripwire geometry in the same kernel, anchor stored beside the
+  posture, march holding leg walks it), and staging holds moved
+  under the stored state (`shouldHoldMid`/`shouldHoldWeakZerg` never
+  fire beside a Fight posture; the posture latch's 1.5-in/1.3-out
+  band is the staging release). Move-order throttle already lived
+  in `CommanderMove` (`OrderContinue.moveThrottleAllows`). Still
+  open: per-gameplan push overrides audit, and the 3.5 retreat-mode
+  and feed-forward items below (not wired yet).
 
 ### 3.5 THEN - engage and retreat prototype (PvZ + PvP)
 

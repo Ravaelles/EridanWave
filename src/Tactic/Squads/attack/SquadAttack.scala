@@ -171,8 +171,10 @@ class SquadAttack extends Squad {
     // land warrior already beats it home, in which case the pack
     // defends its bases instead. The intruder scan runs only when the
     // pack would otherwise stage, so forward marches in every matchup
-    // never pay it.
-    val wouldStage = AttackModeVote.shouldHoldMid(
+    // never pay it. Under the stored posture (owner order): a Fight
+    // line never stages beside its own verdict - the posture latch
+    // (enter 1.5, release 1.3) owns the staging release band.
+    val wouldStage = posture != ClusterPosture.Fight && AttackModeVote.shouldHoldMid(
       vsProtoss = With.enemies.exists(_.isProtoss),
       vsZerg = With.enemies.exists(_.isZerg),
       umsMode = With.umsMode,
@@ -215,8 +217,9 @@ class SquadAttack extends Squad {
     // the pack stages the middle choke instead of donating into
     // fortified Zerg - same HoldMid leaf as the staging vote above,
     // wider bars below it. Total and mobile read the same vintages the
-    // boards show; maxed lines push through.
-    val weakZergHold = AttackModeVote.shouldHoldWeakZerg(
+    // boards show; maxed lines push through. Under the stored posture
+    // like the staging vote: a Fight line never holds beside itself.
+    val weakZergHold = posture != ClusterPosture.Fight && AttackModeVote.shouldHoldWeakZerg(
       vsZerg = With.enemies.exists(_.isZerg),
       umsMode = With.umsMode,
       middleChokeKnown = Chokes.middleChoke.isDefined,
