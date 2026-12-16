@@ -27,4 +27,19 @@ class PvZWeakRetreatSuite extends AnyFunSuite {
     assert( ! PvZWeakRetreat.shouldRetreat(enemyIsZerg = true, dragoons = 0, armyUnits = 0.0, warriors = 12, nearestHomeTiles = 100.0, nearestSunkenTiles = 0.0))
     assert( ! PvZWeakRetreat.shouldRetreat(enemyIsZerg = false, dragoons = 0, armyUnits = 0.0, warriors = 0, nearestHomeTiles = 100.0, nearestSunkenTiles = 0.0))
   }
+
+  test("a weak outgunned handful retreats unconditionally, no shadow or home gate") {
+    // Owner order: below ten hulls at or below one-seventy global with
+    // a halved-or-worse local duel the line walks home, no questions
+    // asked - no sunken shadow, no home gate, no dragoon census.
+    assert(PvZWeakRetreat.forceMaxWarriors == 10)
+    assert(PvZWeakRetreat.forceWeakArmyUnits == 170.0)
+    assert(PvZWeakRetreat.forceWeakLocalUnits == 50.0)
+    assert(PvZWeakRetreat.shouldForceRetreat(enemyIsZerg = true, ourWarriors = 9, armyUnitsScore = 170.0, localScore = 50.0))
+    assert(PvZWeakRetreat.shouldForceRetreat(enemyIsZerg = true, ourWarriors = 0, armyUnitsScore = 0.0, localScore = 0.0))
+    assert( ! PvZWeakRetreat.shouldForceRetreat(enemyIsZerg = false, ourWarriors = 9, armyUnitsScore = 170.0, localScore = 50.0))
+    assert( ! PvZWeakRetreat.shouldForceRetreat(enemyIsZerg = true, ourWarriors = 10, armyUnitsScore = 170.0, localScore = 50.0))
+    assert( ! PvZWeakRetreat.shouldForceRetreat(enemyIsZerg = true, ourWarriors = 9, armyUnitsScore = 170.1, localScore = 50.0))
+    assert( ! PvZWeakRetreat.shouldForceRetreat(enemyIsZerg = true, ourWarriors = 9, armyUnitsScore = 170.0, localScore = 50.1))
+  }
 }

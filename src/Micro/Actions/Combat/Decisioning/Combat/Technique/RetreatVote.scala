@@ -153,6 +153,17 @@ object RetreatVote {
               Maff.min(With.units.ours.view.filter(o => o.alive && o.unitClass.isBuilding).map(b => unit.tile.groundTiles(b.tile)))
                 .map(_.toDouble).getOrElse(Double.PositiveInfinity),
               nearestSunkenTiles) ||
+            // Forced weak retreat (owner order, PvZ): below ten hulls
+            // at or below one-seventy global with a halved-or-worse
+            // local duel the line walks home, no questions asked. Same
+            // census and the same local skim as the march arm, so
+            // neither arm overwrites the other. F6 parity applies like
+            // the gates above.
+            Tactic.Squads.Decisions.PvZWeakRetreat.shouldForceRetreat(
+              With.enemies.exists(_.isZerg),
+              With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
+              unitsScore,
+              RetreatHome.localAdvantage(unit) * 100.0) ||
             // PvP handful past the middle (owner order): same gate as
             // the march arm - at most twelve hulls at or below one-forty
             // skim walk home instead of donating past the middle choke.

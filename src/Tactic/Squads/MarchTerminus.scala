@@ -174,6 +174,16 @@ object MarchTerminus {
             Maff.min(With.units.ours.view.filter(o => o.alive && o.unitClass.isBuilding).map(b => unit.tile.groundTiles(b.tile)))
               .map(_.toDouble).getOrElse(Double.PositiveInfinity),
             nearestSunkenTiles) ||
+          // Forced weak retreat (owner order, PvZ): below ten hulls at
+          // or below one-seventy global with a halved-or-worse local
+          // duel the line walks home, no questions asked - no sunken
+          // shadow, no home gate, no dragoon census. Same census and
+          // the same local skim as the technique arm.
+          Tactic.Squads.Decisions.PvZWeakRetreat.shouldForceRetreat(
+            With.enemies.exists(_.isZerg),
+            With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
+            facts.armyUnitsScore,
+            Tactic.Squads.Decisions.RetreatHome.localAdvantage(unit) * 100.0) ||
           // PvP handful past the middle (owner order): at most twelve
           // hulls at or below one-forty skim walk home instead of
           // donating past the middle choke. Same census and the same

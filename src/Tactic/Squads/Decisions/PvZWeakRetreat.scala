@@ -16,6 +16,15 @@ object PvZWeakRetreat {
   /** Below this backbone skim the handful cannot hold the open map. */
   val weakArmyUnits: Double = 190.0
 
+  /** At most this many combat units may stay out weak and outgunned. */
+  val forceMaxWarriors: Int = 10
+
+  /** At or below this army strength the handful never trades, period. */
+  val forceWeakArmyUnits: Double = 170.0
+
+  /** At or below this local duel the handful never trades, period. */
+  val forceWeakLocalUnits: Double = 50.0
+
   /** Fewer combat units than this is a handful, not a line. */
   val maxWarriors: Int = 12
 
@@ -47,4 +56,14 @@ object PvZWeakRetreat {
       warriors < maxWarriors &&
       nearestHomeTiles > homeTiles &&
       sunkenNear(nearestSunkenTiles)
+
+  /**
+   * Forced weak retreat (pure flags, owner order, PvZ): below ten hulls
+   * at or below one-seventy global with a halved-or-worse local duel
+   * the line walks home, no questions asked - no sunken shadow, no home
+   * gate, no dragoon census. The conditional retreats above own their
+   * frames; this owns the ones they leave behind.
+   */
+  def shouldForceRetreat(enemyIsZerg: Boolean, ourWarriors: Int, armyUnitsScore: Double, localScore: Double): Boolean =
+    enemyIsZerg && ourWarriors < forceMaxWarriors && armyUnitsScore <= forceWeakArmyUnits && localScore <= forceWeakLocalUnits
 }
