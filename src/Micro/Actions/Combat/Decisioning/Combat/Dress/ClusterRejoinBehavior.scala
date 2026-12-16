@@ -46,8 +46,9 @@ object ClusterRejoinBehavior extends Micro.Actions.BehaviorContract {
     // near-double-cast Templar back to the centroid every other frame
     // means it never reaches storm range in the first place (owner
     // order: always close to the most forward units on 120+ energy).
-    // Ladder only, like the push itself - UMS keeps today's legs.
-    if ( ! With.umsMode && Protoss.HighTemplar(unit) && SquadRally.shouldPush(unit.energy)) return false
+    // Committed hulls already stood down above (baseless maps commit
+    // every warrior), so this gate reads the same on every map.
+    if (Protoss.HighTemplar(unit) && SquadRally.shouldPush(unit.energy)) return false
     // A committed cast walk owns the frame: yanking a Templar with a
     // picked victim back to the centroid every other frame means the
     // four-frame stand never happens and a full battery circles forever.

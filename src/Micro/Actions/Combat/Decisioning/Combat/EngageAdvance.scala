@@ -89,20 +89,20 @@ object EngageAdvance {
     usSkim > 0 && (foeSkim <= 0 || usSkim / foeSkim >= outgunRatio)
 
   /**
-   * Visible chase (pure modes for the suite): on UMS a targetless
+   * Visible chase (pure modes for the suite): a targetless
    * warrior with a visible enemy walks the nearest one down instead of
    * marching at the squad goal or roaming ghosts - the duel declined,
-   * the dress does not own the frame. Ladder columns ride the march;
-   * retreating hulls keep theirs.
+   * the dress does not own the frame. Retreating hulls keep theirs.
+   * Parked with its stage since the core-cut; the kernel stays
+   * one-behavior (conventions rule 31) for when it returns.
    */
   def shouldChaseVisible(
-    umsMode: Boolean,
     isWarrior: Boolean,
     hasTarget: Boolean,
     hasVisibleEnemy: Boolean,
     dressEligible: Boolean,
     retreating: Boolean): Boolean =
-    umsMode && isWarrior && ! hasTarget && hasVisibleEnemy && ! dressEligible && ! retreating
+    isWarrior && ! hasTarget && hasVisibleEnemy && ! dressEligible && ! retreating
 
   /** Forced approach ownership (pure flags for the suite, owner order):
    * ForceAttack is a fight leg, never a march leg - it owns only the

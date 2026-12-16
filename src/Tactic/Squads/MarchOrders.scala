@@ -7,7 +7,7 @@ import Mathematics.Points.Pixel
 import Micro.Actions.Combat.Decisioning.Kiting.{KiteProfile, KiteProfiles}
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{SquadState, MarchDress, MarchFacts, MarchLabel, RetreatVerdict, SuicideMission, ToothlessMarch}
+import Tactic.Squads.Decisions.{SquadState, MarchDress, MarchFacts, MarchLabel, RetreatHome, RetreatVerdict, SuicideMission, ToothlessMarch}
 import Utilities.?
 import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior
@@ -168,10 +168,11 @@ object MarchOrders extends BehaviorContract {
   // pins the sequence row by row.
 
   /**
-   * Far dress-and-wait probe (UMS mirrors, no reavers): arriving at five
-   * tiles outside gun reach the line dresses and waits for the enemy
-   * ball instead of trickling into it. Cheap gates first so ladder
-   * games pay nothing: the scans run only while UMS Protoss stands.
+   * Far dress-and-wait probe (baseless mirrors, no reavers): arriving
+   * at five tiles outside gun reach the line dresses and waits for
+   * the enemy ball instead of trickling into it. Cheap gates first
+   * so macro games pay nothing: the scans run only while a baseless
+   * Protoss mirror stands (situation read, conventions rule 31).
    */
   /**
    * Far dress-and-wait read, shared with the technique: the dispatch
@@ -186,7 +187,7 @@ object MarchOrders extends BehaviorContract {
     // Eyes and guns never dress the line: the gap reads warriors only,
     // so an observer (or a cannon) never holds a column that should
     // march past it.
-    if ( ! With.umsMode) return false
+    if ( ! RetreatHome.baselessMap) return false
     if ( ! With.units.enemy.exists(_.unitClass.isProtoss)) return false
     if (With.units.enemy.exists(e => e.alive && Protoss.Reaver(e))) return false
 
@@ -196,7 +197,7 @@ object MarchOrders extends BehaviorContract {
     MarchDress.holdFarWait(
       unit.id,
       unit.unitClass.isWarrior,
-      umsMode = true,
+      baselessMap = true,
       enemyProtoss = true,
       enemyReaverKnown = false,
       gapTiles,

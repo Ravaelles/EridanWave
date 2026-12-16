@@ -236,26 +236,28 @@ object MarchDress {
   private val farWaiting = new Latch
 
   /**
-   * Far wait latch (holdDress shape): on UMS mirrors with no reavers the
-   * line dresses five tiles outside gun reach and waits for the enemy
-   * ball instead of trickling into it - first volley plus concave beats
-   * a meeting engagement. Fires arriving (gap at or inside five out),
-   * holds through the creep, releases on contact (the duel takes over)
-   * or once the gap reopens past six. Per-unit state, reset per game
-   * with the latch family. PvP-only: reavers punish a waiting line.
+   * Far wait latch (holdDress shape): on baseless mirrors with no
+   * reavers the line dresses five tiles outside gun reach and waits
+   * for the enemy ball instead of trickling into it - first volley
+   * plus concave beats a meeting engagement. Fires arriving (gap at
+   * or inside five out), holds through the creep, releases on
+   * contact (the duel takes over) or once the gap reopens past six.
+   * Per-unit state, reset per game with the latch family. PvP-only:
+   * reavers punish a waiting line. The baseless flag is the
+   * situation read (conventions rule 31): nowhere to advance to.
    */
   def holdFarWait(
     unitId: Int,
     isWarrior: Boolean,
-    umsMode: Boolean,
+    baselessMap: Boolean,
     enemyProtoss: Boolean,
     enemyReaverKnown: Boolean,
     gapTiles: Double,
     rangeTiles: Double): Boolean =
     farWaiting(
       unitId,
-      fires    = isWarrior && umsMode && enemyProtoss && ! enemyReaverKnown && gapTiles > rangeTiles && gapTiles <= rangeTiles + waitFarTiles,
-      releases = gapTiles <= rangeTiles || gapTiles > rangeTiles + resumeFarTiles || ! umsMode || ! enemyProtoss || enemyReaverKnown,
+      fires    = isWarrior && baselessMap && enemyProtoss && ! enemyReaverKnown && gapTiles > rangeTiles && gapTiles <= rangeTiles + waitFarTiles,
+      releases = gapTiles <= rangeTiles || gapTiles > rangeTiles + resumeFarTiles || ! baselessMap || ! enemyProtoss || enemyReaverKnown,
       initial  = false)
 
   /** Never rally or slot under static guns, in tiles: a pack milling in their reach trades the line for nothing. */

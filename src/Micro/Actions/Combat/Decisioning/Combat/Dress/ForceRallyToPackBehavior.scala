@@ -40,8 +40,9 @@ object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
     // Loaded casters hold the front, never rejoin it: yanking a
     // near-double-cast Templar back to the centroid every other frame
     // means it never reaches storm range in the first place.
-    // Ladder only, like the push itself - UMS keeps today's legs.
-    if ( ! With.umsMode && Protoss.HighTemplar(unit) && SquadRally.shouldPush(unit.energy)) return false
+    // Committed hulls already stood down above (baseless maps commit
+    // every warrior), so this gate reads the same on every map.
+    if (Protoss.HighTemplar(unit) && SquadRally.shouldPush(unit.energy)) return false
     // A committed cast walks its own pixel: the escort marches the walk
     // instead of dragging the hull home mid-cast.
     if (unit.agent.spellIntent.isDefined) return false
