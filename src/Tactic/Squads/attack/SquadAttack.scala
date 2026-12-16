@@ -38,7 +38,7 @@ import Tactic.Squads.Decisions.RetreatAllowed
 import Tactic.Squads.ContainStatus
 import Utilities.?
 import Tactic.Squads.Decisions.VoteConfirmation
-import Tactic.Squads.Decisions.{FeedForward, RetreatEligibility, RetreatHome, RetreatModes, WithdrawAnchor}
+import Tactic.Squads.Decisions.{FeedForward, PvZPressure, RetreatEligibility, RetreatHome, RetreatModes, WithdrawAnchor}
 import Tactic.Squads.Decisions.SuicideMission
 import Tactic.Squads.MarchOrders
 import Tactic.Squads.Squad
@@ -584,7 +584,14 @@ class SquadAttack extends Squad {
         With.units.enemy.exists(Terran.Vulture(_))) ||
       units.exists(u =>
         u.unitClass.isWarrior && u.agent.shouldFight &&
-          MarchDress.shouldPushPastStatics(nearestHittableStaticTiles(u)))
+          MarchDress.shouldPushPastStatics(nearestHittableStaticTiles(u))) ||
+      // PvZ pressure (owner order): a real army votes Fight
+      // outright - below the front-band retreat escalation and
+      // the sacred-ground floor, above every posing vote.
+      PvZPressure.shouldForceFight(
+        vsZerg = With.enemies.exists(_.isZerg),
+        armyUnits = With.battles.globalAttack.us.skimStrengthUnits,
+        combatUnits = With.units.ours.count(u => u.alive && u.unitClass.isWarrior))
     val forceRegroup =
       DragoonRoaming.mayRoam(
         units.exists(u => Protoss.Dragoon(u)),
