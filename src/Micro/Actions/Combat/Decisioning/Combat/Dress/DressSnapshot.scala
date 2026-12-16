@@ -8,7 +8,7 @@ import Micro.Actions.Combat.Decisioning.Formation.AdjustLineBack
 import Micro.Actions.Combat.Decisioning.Formation.AdjustLineVerdict
 import Micro.Actions.Combat.Decisioning.Kiting.KiteProfiles
 import Micro.Actions.Combat.Decisioning.Formation.{OverwhelminglyStronger, VanguardSnapshot}
-import ProxyBwapi.Races.{Protoss, Terran}
+import ProxyBwapi.Races.Terran
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Tactic.Squads.Decisions.SquadState
 import Tactic.Squads.MarchOrders
@@ -197,22 +197,6 @@ object DressSnapshot {
   def dressesDrillApproach(dressLatched: Boolean, drilling: Boolean, trackedFoe: Boolean): Boolean =
     dressLatched || (drilling && trackedFoe)
 
-  /** Cooling formation bar, in cooldown frames (owner order,
-    * 15Drag_v_16Drag): a ranged hull this cooling belongs in its slot,
-    * never in a duel it cannot shoot - the line volleys, cools home,
-    * and volleys again instead of dueling empty. */
-  val formationCooldownFrames: Int = 15
-
-  /**
-   * Cooling formation (pure flags for the suite, owner order): a dragoon
-   * with an emptying gun and a live non-masonry duel dresses whatever
-   * the pack does - the slot is the only place for a gun that cannot
-   * answer, and masonry never earns a walk home. Single predicate so
-   * every reader gates on one verdict instead of disagreeing about it.
-   */
-  def coolsInFormation(isDragoon: Boolean, cooldownLeft: Int, hasLiveDuel: Boolean): Boolean =
-    isDragoon && cooldownLeft >= formationCooldownFrames && hasLiveDuel
-
   /**
    * Formation gate (shared with the Hunt stage): the dressed line owns
    * outranged frames, so a ghost hunt never walks it out of formation.
@@ -229,18 +213,6 @@ object DressSnapshot {
     // halfway - only a visibly fleeing target keeps its chase.
     if (combat.shouldRetreat) return false
     if (combat.shouldChase && combat.target.exists(t => t.visible && t.likelyStillThere && t.speedApproaching(unit) < 0)) return false
-
-    // Cooling dragoons always dress (owner order, 15Drag_v_16Drag): a
-    // dragoon with an emptying gun and a live non-masonry duel belongs
-    // in its slot, never in a duel it cannot shoot - the line volleys,
-    // cools home, and volleys again. Contact and stragglers keep their
-    // gates below on purpose: a hull standing under fire donates it,
-    // and the walk below already rejoins the scattered through the
-    // pack instead of dressing them.
-    if (coolsInFormation(
-      Protoss.Dragoon(unit),
-      unit.cooldownLeft,
-      combat.target.exists(t => t.alive && ! t.unitClass.isBuilding))) return true
 
     // Hittable frames belong to the duel, contact belongs to the kite.
     if (unit.matchups.targetsInRange.nonEmpty) return false
