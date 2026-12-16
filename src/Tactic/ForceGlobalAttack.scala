@@ -26,13 +26,25 @@ object ForceGlobalAttack {
   val zergStaticEnterScore: Double = 160.0
   val zergStaticExitScore: Double = 110.0
 
-  /** Push commits at +60%, in the same skim score as the force bar. */
-  def zergStaticEnter(score: Double): Boolean =
-    score >= zergStaticEnterScore
+  /** Sunken proximity band, in tiles (owner order): inside this
+    * of a live colony the whole latch band rises. */
+  val sunkenNearTiles: Double = 15.0
 
-  /** Committed push rides down to +10% before the line stands down. */
-  def zergStaticExit(score: Double): Boolean =
-    score <= zergStaticExitScore
+  /** Sunken proximity bonus, in score points (owner order):
+    * opening attempts to chew covered colonies died to ling
+    * swarms for want of a real edge - near guns the push needs
+    * fifty points more than the open-field bar. */
+  val sunkenNearBonus: Double = 50.0
+
+  /** Push commits at +60% (+110% with a Sunken inside the band),
+    * in the same skim score as the force bar. */
+  def zergStaticEnter(score: Double, sunkenNear: Boolean = false): Boolean =
+    score >= zergStaticEnterScore + (if (sunkenNear) sunkenNearBonus else 0.0)
+
+  /** Committed push rides down to +10% (+60% near a Sunken)
+    * before the line stands down. */
+  def zergStaticExit(score: Double, sunkenNear: Boolean = false): Boolean =
+    score <= zergStaticExitScore + (if (sunkenNear) sunkenNearBonus else 0.0)
 
   /**
    * Weak global score (owner order): at or below this the line sieges

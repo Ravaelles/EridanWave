@@ -50,6 +50,15 @@ class ForceGlobalAttackSuite extends AnyFunSuite {
     assert( ! ForceGlobalAttack.zergStaticEnter(159.9))
     assert(ForceGlobalAttack.zergStaticExit(110.0))
     assert( ! ForceGlobalAttack.zergStaticExit(110.1))
+    // Near a Sunken the whole band rises fifty points: attempts to
+    // chew covered colonies from the opening died to ling swarms
+    // for want of a real edge - near guns the push needs +110%.
+    assert(ForceGlobalAttack.sunkenNearTiles == 15.0)
+    assert(ForceGlobalAttack.sunkenNearBonus == 50.0)
+    assert( ! ForceGlobalAttack.zergStaticEnter(209.9, sunkenNear = true))
+    assert(ForceGlobalAttack.zergStaticEnter(210.0, sunkenNear = true))
+    assert(ForceGlobalAttack.zergStaticExit(160.0, sunkenNear = true))
+    assert( ! ForceGlobalAttack.zergStaticExit(160.1, sunkenNear = true))
     assert(ForceGlobalAttack.mayHitZergStatic(vsZerg = false, advantaged = false, inOurRange = false))
     assert( ! ForceGlobalAttack.mayHitZergStatic(vsZerg = true, advantaged = false, inOurRange = false))
     assert(ForceGlobalAttack.mayHitZergStatic(vsZerg = true, advantaged = true, inOurRange = false))

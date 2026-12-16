@@ -52,10 +52,15 @@ object TargetFilterForceStatic extends TargetFilter {
       val globalScore = ArmyStrength.score(
         With.battles.globalAttack.us.skimStrengthUnits,
         With.battles.globalAttack.enemy.skimStrengthUnits)
+      // Sunken proximity (owner order): a live colony inside
+      // fifteen tiles raises the whole latch band fifty points.
+      val sunkenNear = With.units.enemy.exists(e =>
+        e.alive && Zerg.SunkenColony(e) &&
+          attacker.pixelDistanceEdge(e) <= ForceGlobalAttack.sunkenNearTiles * 32.0)
       val latched = zergStaticPush(
         attacker.id,
-        fires    = ForceGlobalAttack.zergStaticEnter(localScore),
-        releases = ForceGlobalAttack.zergStaticExit(localScore),
+        fires    = ForceGlobalAttack.zergStaticEnter(localScore, sunkenNear),
+        releases = ForceGlobalAttack.zergStaticExit(localScore, sunkenNear),
         initial  = false)
       ForceGlobalAttack.mayHitZergStatic(
         vsZerg      = With.enemies.exists(_.isZerg),
