@@ -104,7 +104,22 @@ and combat eval through one decision system, not a dozen gates.
   every 3 frames) is Stardust's busy-unit rule through our Commander;
   it belongs to section 5's march, not to any duel.
 
-## 7. Validation
+## 7. Engage / retreat prototype (owner order 2026-12-16, PvZ + PvP; Terran out)
+
+- ENGAGE (Fight): targeting + kite-away only. Slot hold/creep stays
+  (a slot is a firing position); chases, dresses and rallies stand down.
+  Tank-breaking stays on today's TankVerdict, unwired.
+- RETREAT (Withdraw): every hull walks the fallback anchor. Regroup
+  (stop running, rebuild the line) only when no enemy reaches any
+  hull even with +5 tiles of spare reach; otherwise keep running.
+- FEED-FORWARD: rear hulls return to the front in waves as the local
+  eval improves (e.g. 80 -> 100 -> 120), safest first, each wave under
+  the same +5 guard. No piecemeal donations.
+- Known prototype gaps (not wired): slow units set the chain's pace;
+  regroup past chokes, never in them; keep-off owns regroup points;
+  ground only; cloaked voids regroup; Terran excluded entirely.
+
+## 8. Validation
 
 CoherePack proves the veto shape on ladder first. Then posture states
 ship one at a time, A/B-tested, best kept (rule 10). Single reps
