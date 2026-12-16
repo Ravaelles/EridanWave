@@ -54,25 +54,34 @@ class ProtossWallInSuite extends AnyFunSuite {
     assert(ProtossWallIn.shouldFightWall(withdrawing = true, supplyUsed = 0, minerals = 1000))
   }
 
-  test("holders stand only close to the wall, with shields up") {
-    assert(ProtossWallIn.inReach(distTiles = 0.0))
-    assert(ProtossWallIn.inReach(distTiles = 9.0))
-    assert( ! ProtossWallIn.inReach(distTiles = 9.1))
-    assert( ! ProtossWallIn.inReach(distTiles = 20.0))
+  test("holders stand only with shields up") {
     assert(ProtossWallIn.shieldsHold(shieldPoints = 80))
     assert(ProtossWallIn.shieldsHold(shieldPoints = 20))
     assert( ! ProtossWallIn.shieldsHold(shieldPoints = 19))
   }
 
-  test("without a local edge the wall mission stands down") {
-    // Owner order (Drag_v_LingsUpg): no advantage, no grind - retreat
-    // owns the frame outright and the duel kites instead of planting
-    // into a losing trade.
-    assert(ProtossWallIn.outgunned(wallUs = 100.0, wallFoe = 100.0))
-    assert(ProtossWallIn.outgunned(wallUs = 100.0, wallFoe = 101.0))
-    assert(ProtossWallIn.outgunned(wallUs = 0.0, wallFoe = 0.0))
-    assert( ! ProtossWallIn.outgunned(wallUs = 100.1, wallFoe = 100.0))
-    assert( ! ProtossWallIn.outgunned(wallUs = 500.0, wallFoe = 100.0))
+  test("the wall fight is priced in dragoons, never combat evaluation") {
+    // Owner order: cannons poison every skim near them, so the
+    // mission counts hulls - ours strictly more dragoons than
+    // theirs walks in, parity stands down.
+    assert(ProtossWallIn.dragoonAdvantage(oursDragoons = 5, foeDragoons = 4))
+    assert( ! ProtossWallIn.dragoonAdvantage(oursDragoons = 4, foeDragoons = 4))
+    assert( ! ProtossWallIn.dragoonAdvantage(oursDragoons = 0, foeDragoons = 0))
+    assert( ! ProtossWallIn.dragoonAdvantage(oursDragoons = 3, foeDragoons = 9))
+  }
+
+  test("zealots keep ten tiles off cannons, foes at three force the step") {
+    // Owner order: blades escort at a distance and never chew
+    // into cannon range; any foe inside three tiles steps the
+    // chewer off instead of trading the volley.
+    assert(ProtossWallIn.zealotCannonMinTiles == 10.0)
+    assert(ProtossWallIn.zealotTooClose(distTiles = 9.9))
+    assert( ! ProtossWallIn.zealotTooClose(distTiles = 10.0))
+    assert(ProtossWallIn.closeFoeTiles == 3.0)
+    assert(ProtossWallIn.foeTooClose(distTiles = 3.0))
+    assert( ! ProtossWallIn.foeTooClose(distTiles = 3.1))
+    assert(ProtossWallIn.cannonTriggerTiles == 15.0)
+    assert(ProtossWallIn.cannonStandTiles == 7.5)
   }
 
   test("weak chewers hold a tile and a half past their own reach") {
@@ -88,17 +97,18 @@ class ProtossWallInSuite extends AnyFunSuite {
 
   test("stripped hulls never grind, cooling low shields kite off") {
     // Owner order: pressing hard never means donating - below twenty
-    // shields the hull stands down, and below forty with a cold gun it
-    // steps off the way KiteAway spends movement, never fire.
+    // shields the hull stands down, and at thirty or below with a
+    // gun six-plus frames cold it steps off the way KiteAway
+    // spends movement, never fire.
     assert(ProtossWallIn.fightShieldFloor == 20)
-    assert(ProtossWallIn.kiteShields == 40)
-    assert(ProtossWallIn.kiteCooldownFrames == 5)
+    assert(ProtossWallIn.kiteShields == 30)
+    assert(ProtossWallIn.kiteCooldownFrames == 6)
     assert(ProtossWallIn.shieldsUp(20))
     assert( ! ProtossWallIn.shieldsUp(19))
-    assert(ProtossWallIn.shouldKite(shieldPoints = 39, cooldownLeft = 5))
+    assert(ProtossWallIn.shouldKite(shieldPoints = 30, cooldownLeft = 6))
     assert(ProtossWallIn.shouldKite(shieldPoints = 0, cooldownLeft = 100))
-    assert( ! ProtossWallIn.shouldKite(shieldPoints = 40, cooldownLeft = 5))
-    assert( ! ProtossWallIn.shouldKite(shieldPoints = 39, cooldownLeft = 4))
+    assert( ! ProtossWallIn.shouldKite(shieldPoints = 31, cooldownLeft = 6))
+    assert( ! ProtossWallIn.shouldKite(shieldPoints = 30, cooldownLeft = 5))
   }
 
   test("the line chews toward home, never past the guns") {

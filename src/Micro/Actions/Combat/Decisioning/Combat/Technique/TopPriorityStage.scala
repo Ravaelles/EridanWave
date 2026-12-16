@@ -5,6 +5,7 @@ import Micro.Actions.Combat.Decisioning.Combat.{Combat}
 import Micro.Actions.Combat.Decisioning.Combat.Shared.AlwaysAttackInRange
 import Micro.Actions.Combat.Decisioning.Skirmish.DragoonMineDefuseBehavior
 import Micro.Actions.Combat.Maneuvering.AvoidDarkTemplar
+import Micro.Targeting.WallIn
 import Micro.Actions.Combat.Maneuvering.AvoidLurkers
 import Micro.Actions.Combat.Maneuvering.AvoidStorm
 import Micro.Actions.UnitControl
@@ -40,6 +41,13 @@ private[Decisioning] object TopPriorityStage extends BehaviorStage("TopPriority"
     if (AvoidDarkTemplar.act(unit)) return UnitControl.Claimed
 
     if (AvoidLurkers.act(unit)) return UnitControl.Claimed
+
+    // Wall-in above retreat (owner order, BetaStar grind): breaking
+    // a walled natural is its own fight - the cannons poison every
+    // evaluation below this leg, so the mission owns the frame
+    // outright inside its band instead of trading designations
+    // with the retreat verdict every ninth frame.
+    if (WallIn.act(unit).claimed) return UnitControl.Claimed
 
     if (DragoonMineDefuseBehavior.run(unit)) return UnitControl.Claimed
 

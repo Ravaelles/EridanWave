@@ -9,7 +9,6 @@ import Micro.Actions.Combat.Decisioning.Combat.Shared.NearestShot
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
-import Tactic.Squads.Decisions.{MarchDress, RetreatVerdict}
 import Utilities.Latch
 import Utilities.Time.Minutes
 import Micro.Actions.BehaviorContract
@@ -22,8 +21,13 @@ import Micro.Actions.BehaviorContract
  * one piece instead of each hull re-picking. A chewed hull steps off at
  * fifteen wound and comes back at thirteen (or with the bank behind it),
  * so the line grinds the wall down instead of donating dragoons one at
- * a time. Zealots are never claimed: blades have no business chewing
- * into cannons. Dark Templars keep their own brain.
+ * a time. Zealots never chew: inside ten tiles of a cannon they step
+ * back out to the ring. Dark Templars keep their own brain.
+ * The leg runs above retreat (TopPriority via WallIn): combat
+ * evaluation at a wall prices the cannons in and orders the
+ * retreat this mission exists to refuse, so the fight is priced
+ * in dragoons instead - strictly more dragoons than theirs, or
+ * the bank behind it.
  */
 object ProtossWallIn extends BehaviorContract {
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
@@ -71,11 +75,12 @@ object ProtossWallIn extends BehaviorContract {
    */
   val fightShieldFloor: Int = 20
 
-  /** Kite band: below this many shields the chewer steps off while cooling. */
-  val kiteShields: Int = 40
+  /** Kite band: at or below this many shields the chewer steps
+    * off while cooling (owner order). */
+  val kiteShields: Int = 30
 
   /** Kite while this far from ready, in frames: stepping off with a hot gun wastes the volley. */
-  val kiteCooldownFrames: Int = 5
+  val kiteCooldownFrames: Int = 6
 
   /** Shields up to fight at all: below the floor the hull stands down. */
   def shieldsUp(shieldPoints: Int): Boolean =
@@ -87,7 +92,7 @@ object ProtossWallIn extends BehaviorContract {
    * step off instead, the way KiteAway spends movement, never fire.
    */
   def shouldKite(shieldPoints: Int, cooldownLeft: Int): Boolean =
-    shieldPoints < kiteShields && cooldownLeft >= kiteCooldownFrames
+    shieldPoints <= kiteShields && cooldownLeft >= kiteCooldownFrames
 
   /**
    * Near-side chew (owner order): a piece closer to our main, by ground,
@@ -102,14 +107,32 @@ object ProtossWallIn extends BehaviorContract {
   def weakStandTiles(rangeTiles: Double): Double =
     rangeTiles + weakExtraTiles
 
-  /**
-   * Hold and chew only this close to a wall piece, in tiles: marching
-   * twenty tiles to a chew through live guns donates the hull before
-   * it ever shoots. Out of reach the march owns the approach.
-   */
-  val maxEngageTiles: Double = 9.0
+  /** Cannon trigger, in tiles (owner order): the mission engages
+    * only inside this of a live enemy Photon Cannon - outside it
+    * the march owns the walk in like any other objective. */
+  val cannonTriggerTiles: Double = 15.0
 
-  def inReach(distTiles: Double): Boolean = distTiles <= maxEngageTiles
+  /** Cannon stand floor, in tiles (owner order): chewers never
+    * close inside this of a live cannon - past the guns' reach
+    * (7) with a half-tile of grace to chew the near side. */
+  val cannonStandTiles: Double = 7.5
+
+  /** Zealot cannon keep-off, in tiles (owner order): blades
+    * escort at a distance and never chew - inside this of a
+    * live cannon a zealot steps back out to the ring. */
+  val zealotCannonMinTiles: Double = 10.0
+
+  /** Zealot too close to a cannon (pure tiles for the suite). */
+  def zealotTooClose(distTiles: Double): Boolean =
+    distTiles < zealotCannonMinTiles
+
+  /** Foe-close step-off, in tiles (owner order): any enemy this
+    * close steps the chewer off instead of trading the volley. */
+  val closeFoeTiles: Double = 3.0
+
+  /** Foe too close (pure tiles for the suite). */
+  def foeTooClose(distTiles: Double): Boolean =
+    distTiles <= closeFoeTiles
 
   /** Holders need shields up: below this the hull retreats instead of
     * standing under the guns. */
@@ -165,29 +188,50 @@ object ProtossWallIn extends BehaviorContract {
   def woundOf(unit: FriendlyUnitInfo): Int =
     unit.unitClass.maxTotalHealth - unit.totalHealth
 
-  /** Outgunned (pure numbers for the suite): without a local edge the
-    * wall mission stands down - retreat owns the frame outright and
-    * the duel kites instead of planting into a losing grind. */
-  def outgunned(wallUs: Double, wallFoe: Double): Boolean =
-    wallFoe >= wallUs
+  /** Dragoon advantage (pure counts for the suite, owner order):
+    * the wall fight is priced in dragoons, never in combat
+    * evaluation - cannons poison every skim near them, so the
+    * mission walks in only strictly outnumbering enemy dragoons. */
+  def dragoonAdvantage(oursDragoons: Int, foeDragoons: Int): Boolean =
+    oursDragoons > foeDragoons
 
   def check(unit: FriendlyUnitInfo): Boolean = {
     if ( ! unit.unitClass.isWarrior || unit.flying) return false
-    if ( ! Protoss.Dragoon(unit)) return false
     if ( ! active()) return false
-    // Retreat owns the frame when it is held: the wall mission never
-    // outvotes a retreat, it only grinds walls nobody is dying on. The
-    // verdict counts units, never masonry.
-    if (RetreatVerdict.held(unit.id, With.frame)) return false
+
+    val nearestCannon = Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(unit.pixelDistanceEdge(_))
+    val nearestCannonTiles = nearestCannon.map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+
+    // Zealot ring (owner order): blades escort at ten-plus tiles
+    // from cannons and never chew - inside the ring the blade
+    // steps back out to it instead of walking the guns down.
+    if (Protoss.Zealot(unit)) {
+      if ( ! nearestCannon.exists(cannon => zealotTooClose(nearestCannonTiles))) return false
+
+      unit.agent.act("ProtossWallZealot")
+      val cannon = nearestCannon.get
+      Commander.move(unit, cannon.pixel.project(unit.pixel, zealotCannonMinTiles * 32.0).walkablePixel)
+
+      return true
+    }
+
+    if ( ! Protoss.Dragoon(unit)) return false
+    // Wall-in outranks retreat (owner order, BetaStar grind): this
+    // leg runs above the retreat verdicts in TopPriority, and the
+    // old held-verdict stand-down here was the flap - the mission
+    // designates, retreat walks home, designation re-issues.
     // Stripped hulls never grind (owner order): below twenty shields
     // pressing hard means donating - the hull stands down instead.
     if ( ! shieldsUp(unit.shieldPoints)) return false
 
+    // Cannon trigger (owner order): the mission engages only
+    // inside fifteen tiles of a live cannon - farther out the
+    // march owns the walk in like any other objective.
+    if (nearestCannonTiles >= cannonTriggerTiles) return false
+
     val centroid = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
     val pieces = Chokes.enemyNaturalChoke.map(wallPiecesNear).getOrElse(Seq.empty)
-      .filter(piece => unit.pixelDistanceEdge(piece) * Maff.inv32 <= maxEngageTiles)
-    // Out of reach the march owns the approach: holding or chewing
-    // twenty tiles out fights the enemy army with a wall mission.
     if (pieces.isEmpty) return false
 
     val withdrawing = woundLatched(unit.id, woundOf(unit))
@@ -205,12 +249,15 @@ object ProtossWallIn extends BehaviorContract {
       return true
     }
 
-    // No local edge, no grind (owner order, Drag_v_LingsUpg): without
-    // the advantage the wall mission stands the frame down and retreat
-    // owns it outright, while the duel kites instead of planting into
-    // a losing trade. Maxed and banked lines keep their brute force.
-    val (wallUs, wallFoe) = MarchDress.localSkim(unit, With.units.ours.view)
-    if (outgunned(wallUs, wallFoe) && ! overrideNow(With.self.supplyUsed200, With.self.minerals)) return false
+    // Dragoon count (owner order): combat evaluation at a wall is
+    // poisoned by the cannons themselves - it always reads the
+    // guns and orders the retreat this mission exists to refuse.
+    // The fight is priced in dragoons: strictly more than theirs
+    // walks in, parity stands down. Maxed and banked lines keep
+    // their brute force.
+    val oursDragoons = With.units.ours.count(u => u.alive && Protoss.Dragoon(u))
+    val foeDragoons = With.units.enemy.count(e => e.alive && Protoss.Dragoon(e))
+    if ( ! dragoonAdvantage(oursDragoons, foeDragoons) && ! overrideNow(With.self.supplyUsed200, With.self.minerals)) return false
 
     // Near-side chew (owner order): whatever is in range and closer to
     // our main, by ground, than the nearest cannon is the near side -
@@ -233,26 +280,43 @@ object ProtossWallIn extends BehaviorContract {
         With.battles.globalAttack.enemy.skimStrengthUnits)),
       CannonDiscipline.advantaged(localScore),
       localScore)
-    // Keep-off owns contact with the gun (owner order, BetaStar grind):
-    // a dragoon inside its wound-scaled reach walks out instead of
-    // designating anything - a designation the duel will not honor is
-    // a flap seed, so the Retreat owns those frames outright. Weak
-    // chewers keep their standoff outside the trigger.
-    val nearestCannonTiles = Maff.minBy(With.units.enemy.view.filter(e =>
-      e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(unit.pixelDistanceEdge(_))
-      .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
-    if (CannonDiscipline.shouldLeave(nearestCannonTiles, unit.woundPercent(), advantaged)) return false
+    // Cannon floor (owner order): never inside 7.5 tiles of a live
+    // cannon - step off to the ring instead of returning the frame
+    // to retreat over whose edge it is (the old keep-off return was
+    // the BetaStar flap: mission designates, retreat walks home,
+    // mission re-designates). Past the ring the cannon cannot
+    // answer and the near side is chewable.
+    if (nearestCannonTiles < cannonStandTiles) {
+      val cannon = nearestCannon.get
+      unit.agent.act("ProtossWallKite")
+      Commander.move(unit, cannon.pixel.project(unit.pixel, cannonStandTiles * 32.0).walkablePixel)
+
+      return true
+    }
+
+    // Foe on top (owner order): any warrior inside three tiles
+    // steps the chewer off before it trades the volley.
+    val nearestFoe = Maff.minBy(unit.matchups.threats.view.filter(t =>
+      t.alive && t.unitClass.isWarrior && ! t.unitClass.isBuilding))(unit.pixelDistanceEdge(_))
+    if (nearestFoe.exists(foe => foeTooClose(unit.pixelDistanceEdge(foe) * Maff.inv32))) {
+      val foe = nearestFoe.get
+      unit.agent.act("ProtossWallKite")
+      Commander.move(unit, foe.pixel.project(unit.pixel, unit.pixelRangeAgainst(foe) + 32.0).walkablePixel)
+
+      return true
+    }
 
     // Units first (owner order, Drag_v_LingsUpg): a hittable warrior in
-    // range outranks the masonry - designate the nearest one instead
-    // of the wall piece, so the line answers contact instead of
-    // chewing past it. No cover veto here: the warrior is already in
-    // range, so answering it costs no walk into cover - the open-field
-    // covered chase (FightRules) keeps its veto outside the mission.
-    val closeWarrior = Maff.minBy(unit.matchups.targetsInRange.view.filter(t =>
-      t.alive && t.unitClass.isWarrior && unit.canAttack(t)))(unit.pixelDistanceEdge(_))
-    if (closeWarrior.isDefined && unit.squadIntent.canFight) {
-      closeWarrior.foreach(w => {
+    // range outranks the masonry - designate the most wounded one
+    // instead of the wall piece, so the line answers contact
+    // instead of chewing past it. No cover veto here: the warrior is
+    // already in range, so answering it costs no walk into cover -
+    // the open-field covered chase (FightRules) keeps its veto
+    // outside the mission.
+    val weakestFoe = Maff.minBy(unit.matchups.targetsInRange.view.filter(t =>
+      t.alive && t.unitClass.isWarrior && unit.canAttack(t)))(_.totalHealth)
+    if (weakestFoe.isDefined && unit.squadIntent.canFight) {
+      weakestFoe.foreach(w => {
         unit.agent.toAttack = Some(w)
         unit.agent.toAttackSource = "wall-in"
         unit.agent.act("ProtossWallUnits")
@@ -262,13 +326,11 @@ object ProtossWallIn extends BehaviorContract {
       return true
     }
 
-    // Feet honor the vote (owner order, BetaStar wall flap): a masonry
-    // designation the duel will not honor is a flap seed - the march
-    // walks home while the mission re-designates every ninth frame.
-    // Contact answered above upgrades the vote itself (wallContact),
-    // so a standing-down vote owns the masonry frame outright instead
-    // of chewing through it.
-    if ( ! unit.agent.shouldFight) return false
+    // No shouldFight gate (owner order, BetaStar flap): the sim
+    // vote prices the cannons in and stands the duel down every
+    // frame the mission designates - the flap this leg exists to
+    // end. Called from TopPriority, this leg claims the frame
+    // outright and issues the attack itself.
 
     val chewable = pieces.view.filter(p =>
       unit.inRangeToAttack(p) &&
