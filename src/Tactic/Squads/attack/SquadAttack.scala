@@ -38,6 +38,7 @@ import Tactic.Squads.Decisions.RetreatAllowed
 import Tactic.Squads.ContainStatus
 import Utilities.?
 import Tactic.Squads.Decisions.VoteConfirmation
+import Tactic.Squads.Decisions.WithdrawAnchor
 import Tactic.Squads.Decisions.SuicideMission
 import Tactic.Squads.MarchOrders
 import Tactic.Squads.Squad
@@ -80,6 +81,8 @@ class SquadAttack extends Squad {
   // the duel gate and the consensus, so two latches can never flap
   // against each other again.
   var posture: ClusterPosture.Posture = ClusterPosture.Fight
+  private var holdAnchorPixel: Option[Pixel] = None
+  private var holdChokePixel: Option[Pixel] = None
   var roles: Map[Int, ClusterRoles.Role] = Map.empty
   private var withdrawStartFrame: Int = 0
   // Contain-leave proposals need consecutive confirmation (the contain
@@ -99,6 +102,10 @@ class SquadAttack extends Squad {
   // posture, not the stale consensus. Squads without a posture keep None
   // and the old gate.
   override def battlePosture: Option[ClusterPosture.Posture] = Some(posture)
+
+  // Hold-at-anchor ground beside the posture (owner order): the
+  // march holding leg walks here while HoldLine stands.
+  override def holdAnchor: Option[Pixel] = holdAnchorPixel
 
   // Rearguard cover: the role table names the covering hulls while the
   // posture says Withdraw; everyone else walks the march.
@@ -563,6 +570,23 @@ class SquadAttack extends Squad {
       else forced
     if (floored == ClusterPosture.Withdraw && posture != ClusterPosture.Withdraw) withdrawStartFrame = With.frame
     posture = floored
+    // Hold-at-anchor (owner order): HoldLine names its ground -
+    // seven tiles off the middle choke center toward home, never
+    // where the hulls happen to stand. Stored beside the posture
+    // so the march executes it; a hull inside the tripwire walks
+    // back out to the deploy ground (the fault ledgers below).
+    holdChokePixel =
+      if (posture == ClusterPosture.HoldLine) Chokes.middleChoke.orElse(Chokes.naturalChoke).map(_.pixelCenter)
+      else None
+    holdAnchorPixel = holdChokePixel.flatMap(choke => {
+      val home = homeConsensus
+      val (dx, dy) = WithdrawAnchor.deployPoint((choke.x.toDouble, choke.y.toDouble), (home.x.toDouble, home.y.toDouble))
+      val deploy = new Pixel(dx.toInt, dy.toInt).walkablePixel
+      if (With.paths.groundPathExists(centroidGround.tile, deploy.tile)) Some(deploy) else None
+    })
+    holdChokePixel.foreach(choke => units.foreach(u =>
+      if (WithdrawAnchor.insideTripwire(u.pixelDistanceCenter(choke) * Maff.inv32))
+        Debugging.Probe.note("HoldTripwire", u.id, "inside")))
     huntMarches = mode == AttackModes.HuntContact && advantage >= ClusterPosture.withdrawBelowAdvantage
     roles = assignRolesShadow()
     Probe.note("Sim", 0, f"$posture fighting=$fighting%.2f coverage=$coverage%.2f adv=$advantage%.2f")

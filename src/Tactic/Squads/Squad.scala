@@ -2,6 +2,7 @@ package Tactic.Squads
 
 import Debugging.ToString
 import Lifecycle.With
+import Mathematics.Points.Pixel
 import Micro.Actions.BehaviorContract
 import Micro.Formation.Formation
 import Performance.Cache
@@ -45,6 +46,15 @@ abstract class Squad extends Tactic with FriendlyUnitGroup with BehaviorContract
    * one report None and keep the old consensus gate untouched.
    */
   def battlePosture: Option[ClusterPosture.Posture] = None
+
+  /**
+   * Hold-at-anchor ground (owner order): where a HoldLine cluster
+   * deploys - seven tiles off the choke center toward home,
+   * stored beside the posture so frames execute the state
+   * instead of re-deriving ground. None means no named ground:
+   * the march keeps today's hold-where-standing.
+   */
+  def holdAnchor: Option[Pixel] = None
   /**
    * Drop-mission contract, defaulting to plain-squad behavior: no pickup
    * gate, no cargo accounting, no unload requests, no newborn claims.
