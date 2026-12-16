@@ -118,6 +118,16 @@ and combat eval through one decision system, not a dozen gates.
 - Known prototype gaps (not wired): slow units set the chain's pace;
   regroup past chokes, never in them; keep-off owns regroup points;
   ground only; cloaked voids regroup; Terran excluded entirely.
+- Retreat modes (squad-level question, owner order 2026-12-16): the
+  squad computes hasSlowPrecious (Reaver/High Templar aboard) once per
+  frame. Slow hulls aboard -> CAUTIOUS (anchor waits, pace capped to
+  the escort, staged bands); nobody precious -> FAST (full run).
+  Today's per-unit exemptions (Reaver out of recall, templar escort)
+  fold into the mode, never beside it.
+- Prime improvement dial: CrescentLine.closingRadius (12.5 start,
+  7-gun / 4-blade floors) + FormationHold full-formation gate
+  (fractionInSlot == 1.0) + BreakFormation pursuit horizon (12).
+  Stardust shapes the same dial as arc-tighten-by-32 on 8-in-place.
 
 ## 8. Validation
 
