@@ -221,15 +221,12 @@ object ProtossWallIn extends BehaviorContract {
       _.tile.groundTiles(home)).map(_.tile.groundTiles(home).toDouble).getOrElse(Double.PositiveInfinity)
     // Local +50% (owner order): the cannon bar reads the wall fight,
     // not the map - globally weak lines grind it only with a crushing
-    // +100% local edge. Guns answer on the foe side (same warrior-plus-
-    // statics skim as the duel and the pick filters): an empty warrior
-    // window must never read as advantage in front of the gun it fears.
-    // (localSkim above stays warriors-only: it feeds the outgunned bar,
-    // which has its own suite-pinned meaning.)
-    val localFoe = With.units.enemy.view.filter(e =>
-      e.alive && (e.unitClass.isWarrior || e.unitClass.isStaticDefense) &&
-        unit.pixelDistanceEdge(e) <= MarchDress.pushLocalTiles * 32.0).map(_.subjectiveValue).sum
-    val localScore = ArmyStrength.score(wallUs, localFoe)
+    // +100% local edge. Guns answer on the foe side (the shared
+    // combatEval skim, same as the duel and the pick filters): an empty
+    // warrior window must never read as advantage in front of the gun
+    // it fears. (localSkim above stays warriors-only: it feeds the
+    // outgunned bar, which has its own suite-pinned meaning.)
+    val localScore = unit.combatEval() * 100.0
     val advantaged = Tactic.ForceGlobalAttack.staticAdvantaged(
       Tactic.ForceGlobalAttack.globallyWeak(ArmyStrength.score(
         With.battles.globalAttack.us.skimStrengthUnits,

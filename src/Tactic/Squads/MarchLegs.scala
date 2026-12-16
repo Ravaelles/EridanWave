@@ -145,7 +145,7 @@ object MarchLegs extends BehaviorContract {
       .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
       .getOrElse(Double.PositiveInfinity)
     val inSlot = unit.stationEngage.exists(station => unit.pixelDistanceCenter(station) * Maff.inv32 <= PackCohesion.slotExemptTiles)
-    val localAdvantage = Tactic.Squads.Decisions.RetreatHome.localAdvantage(unit) * 100.0
+    val localAdvantage = unit.combatEval() * 100.0
     val recalling = ! suicide && ! overwhelm && ! verdictRetreat &&
       unit.unitClass.isWarrior && unit.canMove && ! unit.agent.isScout &&
       ! Protoss.Reaver(unit) && ! Protoss.DarkTemplar(unit) &&

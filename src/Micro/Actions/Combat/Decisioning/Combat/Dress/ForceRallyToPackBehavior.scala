@@ -68,7 +68,7 @@ object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
       .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
       .getOrElse(Double.PositiveInfinity)
     val inSlot = unit.stationEngage.exists(station => unit.pixelDistanceCenter(station) * Maff.inv32 <= PackCohesion.slotExemptTiles)
-    val localAdvantage = Tactic.Squads.Decisions.RetreatHome.localAdvantage(unit) * 100.0
+    val localAdvantage = unit.combatEval() * 100.0
     if (PackCohesion.holdRejoin(
       unit.id,
       retreating = combat.shouldRetreat,

@@ -12,7 +12,7 @@ import ProxyBwapi.Races.Protoss
 import ProxyBwapi.Techs.{Tech, Techs}
 import ProxyBwapi.UnitTracking.IndexedSet
 import ProxyBwapi.Upgrades.{Upgrade, Upgrades}
-import Tactic.Squads.Decisions.SuicideMission
+import Tactic.Squads.Decisions.{RetreatHome, SuicideMission}
 import Tactic.Squads.Squad
 import Utilities.?
 import Utilities.Time.Forever
@@ -143,6 +143,13 @@ final class FriendlyUnitInfo(base: bwapi.Unit, id: Int) extends BWAPICachedUnitP
 
   /** Live suicide-mission read (no stored state): true inside the enemy base. */
   def isSuicideMission: Boolean = SuicideMission.isActive(this)
+
+  /**
+   * Relative local strength (owner order): 1.0 = parity, 1.5 = +50%.
+   * Reads this hull plus its nearby army against nearby enemies in the
+   * shared twelve-tile window; one memoized number per hull per frame.
+   */
+  def combatEval(): Double = RetreatHome.combatEval(this)
 
   def buildUnit     : Option[UnitInfo]  = With.units.get(base.getBuildUnit)
   def techingType   : Tech              = Techs.get(base.getTech)

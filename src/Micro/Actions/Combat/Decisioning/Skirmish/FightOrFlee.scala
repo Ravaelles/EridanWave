@@ -149,13 +149,7 @@ object FightOrFlee extends Action {
     // the gun and joining the blades every other frame. The Sunken gate
     // reads the same vintage too - same flap, same fix.
     val cannonTiles = cannonNear(u)
-    val localUs = u.matchups.alliesInclSelf.view.filter(o =>
-      o.alive && o.unitClass.isWarrior &&
-        u.pixelDistanceEdge(o) <= Tactic.Squads.Decisions.MarchDress.pushLocalTiles * 32.0).map(_.subjectiveValue).sum
-    val localFoe = u.matchups.enemies.view.filter(e =>
-      e.alive && (e.unitClass.isWarrior || e.unitClass.isStaticDefense) &&
-        u.pixelDistanceEdge(e) <= Tactic.Squads.Decisions.MarchDress.pushLocalTiles * 32.0).map(_.subjectiveValue).sum
-    val localScore = ArmyStrength.score(localUs, localFoe)
+    val localScore = u.combatEval() * 100.0
     val globalScore = ArmyStrength.score(
       With.battles.globalAttack.us.skimStrengthUnits,
       With.battles.globalAttack.enemy.skimStrengthUnits)

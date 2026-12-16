@@ -39,15 +39,21 @@ object RetreatHome extends PerGame {
   }
 
   /**
-   * Local advantage (thin game seam over ArmyStrength, owner order):
-   * our warriors' skim against their warriors' plus shooting statics'
-   * inside twelve tiles - the fight this hull stands in, never the
-   * reinforcements' or the other flank's. Reads exactly the contact
-   * vintage the FightOrFlee gates score, so the vote and the gates
-   * never disagree about the odds.
+   * Relative local strength (owner order, unit.combatEval): 1.0 at
+   * parity, 1.5 at +50%. The hull plus its nearby army (warriors,
+   * self included) weighed against nearby enemies (warriors plus
+   * shooting statics) inside twelve tiles - the fight this hull stands
+   * in, never the reinforcements' or the other flank's. Memoized per
+   * hull per frame, so every local bar, filter and vote reads one
+   * number.
    */
-  def localAdvantage(unit: FriendlyUnitInfo): Double =
+  def combatEval(unit: FriendlyUnitInfo): Double =
     memoized(unit)._1
+
+  /** Pure ratio form of combatEval (1.0 parity, 1.5 +50%), for suites
+    * and callers holding strength rows instead of a hull. */
+  def combatEval(ours: Double, foe: Double): Double =
+    ArmyStrength.score(ours, foe) / 100.0
 
   private def computeLocal(unit: FriendlyUnitInfo): Double = {
     val localUs = unit.matchups.alliesInclSelf.view.filter(o =>
@@ -56,7 +62,7 @@ object RetreatHome extends PerGame {
     val localFoe = unit.matchups.enemies.view.filter(e =>
       e.alive && (e.unitClass.isWarrior || e.unitClass.isStaticDefense) &&
         unit.pixelDistanceEdge(e) <= localTiles * 32.0).map(_.subjectiveValue).sum
-    ArmyStrength.score(localUs, localFoe) / 100.0
+    combatEval(localUs, localFoe)
   }
 
   /**
@@ -80,7 +86,7 @@ object RetreatHome extends PerGame {
    * two doors: a real local edge re-engages, arrival defends.
    */
   def continuationHolds(unit: FriendlyUnitInfo): Boolean =
-    RetreatRelease.continuesRetreat(localAdvantage(unit), distMainTiles(unit))
+    RetreatRelease.continuesRetreat(combatEval(unit), distMainTiles(unit))
 
   override def reset(): Unit = {
     memoFrame = Int.MinValue

@@ -249,7 +249,7 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
     "Tactic.Squads.Decisions.CatchUpMarch" -> "reinforcement latch; legs execute",
     "Tactic.Squads.Decisions.MarchGates" -> "first-claim routing table",
     "Tactic.Squads.Decisions.RetreatExtraPenalties" -> "strength discounts; caller holds",
-    "Tactic.Squads.Decisions.RetreatHome" -> "local retreat-continuation reads (local skim, road home); callers vote and walk",
+    "Tactic.Squads.Decisions.RetreatHome" -> "local combat eval and retreat-continuation reads (local skim, road home); callers vote and walk",
     "Tactic.Squads.Decisions.SquadState" -> "state machine gating behaviors",
     "Tactic.Squads.Group.FriendlyUnitGroup" -> "friendly list bridge",
     "Tactic.Squads.Group.GenericFriendlyUnitGroup" -> "ad-hoc friendly wrapper",

@@ -183,7 +183,7 @@ object MarchTerminus {
             With.enemies.exists(_.isZerg),
             With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
             facts.armyUnitsScore,
-            Tactic.Squads.Decisions.RetreatHome.localAdvantage(unit) * 100.0) ||
+            unit.combatEval() * 100.0) ||
           // PvP handful past the middle (owner order): at most twelve
           // hulls at or below one-forty skim walk home instead of
           // donating past the middle choke. Same census and the same
@@ -223,7 +223,7 @@ object MarchTerminus {
       // a recovered global never turns a locally outgunned hull back
       // into its fight; the road home gates the hold beside it.
       advantageRatio = RetreatVerdict.advantageOrMax(
-        RetreatHome.localAdvantage(unit),
+        unit.combatEval(),
         noArmedFoeNear),
       distMainTiles = RetreatHome.distMainTiles(unit))
     // An overwhelming line marches instead of going home: the same

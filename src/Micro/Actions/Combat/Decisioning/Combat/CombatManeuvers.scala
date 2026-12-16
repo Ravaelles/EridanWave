@@ -196,7 +196,7 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
 
   /** Local duel in ArmyStrength points, same vintage both phases read. */
   private def localAdvantage: Double =
-    Tactic.Squads.Decisions.RetreatHome.localAdvantage(unit) * 100.0
+    unit.combatEval() * 100.0
 
   /** Step cadence this frame: masonry crawls, odds set the rest. */
   private def advanceCadence: Int = {

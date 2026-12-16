@@ -163,7 +163,7 @@ object RetreatVote {
               With.enemies.exists(_.isZerg),
               With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
               unitsScore,
-              RetreatHome.localAdvantage(unit) * 100.0) ||
+              unit.combatEval() * 100.0) ||
             // PvP handful past the middle (owner order): same gate as
             // the march arm - at most twelve hulls at or below one-forty
             // skim walk home instead of donating past the middle choke.
@@ -203,7 +203,7 @@ object RetreatVote {
         // into its fight. Clear skies read max instead: nothing to run
         // from, nothing to hold.
         advantageRatio = RetreatVerdict.advantageOrMax(
-          RetreatHome.localAdvantage(unit),
+          unit.combatEval(),
           noArmedFoeNear),
         distMainTiles = RetreatHome.distMainTiles(unit))
   }
