@@ -64,6 +64,15 @@ abstract class Squad extends Tactic with FriendlyUnitGroup with BehaviorContract
    * as today).
    */
   def retreatMode: Option[RetreatModes.Mode] = None
+
+  /**
+   * Retreat eligibility (owner order): only the front band -
+   * the forty percent of the squad nearest the enemy - may
+   * start a retreat; the rear dresses or rejoins instead.
+   * Squads without a roster verdict report every hull eligible
+   * and keep today's per-hull behavior.
+   */
+  def retreatEligible(unitId: Int): Boolean = true
   /**
    * Drop-mission contract, defaulting to plain-squad behavior: no pickup
    * gate, no cargo accounting, no unload requests, no newborn claims.

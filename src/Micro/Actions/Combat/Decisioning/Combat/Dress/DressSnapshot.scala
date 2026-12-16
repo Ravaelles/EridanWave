@@ -10,7 +10,7 @@ import Micro.Actions.Combat.Decisioning.Kiting.KiteProfiles
 import Micro.Actions.Combat.Decisioning.Formation.{OverwhelminglyStronger, VanguardSnapshot}
 import ProxyBwapi.Races.Terran
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
-import Tactic.Squads.Decisions.SquadState
+import Tactic.Squads.Decisions.{RetreatEligibility, SquadState}
 import Tactic.Squads.MarchOrders
 import Utilities.Latch
 
@@ -244,8 +244,18 @@ object DressSnapshot {
     // pack dresses toward a tracked foe past the edge - slots own the
     // approach instead of the terminus walk (UMS only; ladder keeps
     // today's march). Farther out, or blind, the march owns the walk.
+    // Rear guard dress (owner order): a hull outside the front band
+    // may not retreat - past formation range it dresses with the
+    // line instead of walking home past the army it guards.
     // Overwhelming lines charge as today.
-    if ( ! dressesDrillApproach(dressLatched(unit), MarchOrders.isDrilling(unit), nearestDetectedFoe(unit).isDefined)) return false
+    val terranSieged = With.enemies.exists(_.isTerran) &&
+      With.units.enemy.exists(e => e.alive && e.likelyStillThere && Terran.SiegeTankSieged(e))
+    val rearFarDress = nearestDetectedFoe(unit).exists(foe =>
+      RetreatEligibility.shouldDress(
+        eligible = unit.squad.exists(_.retreatEligible(unit.id)),
+        distToEnemyTiles = unit.pixelDistanceEdge(foe) * Maff.inv32,
+        dressRangeTiles = ApproachEnemyFormation.formationRangeTiles(terranSieged)))
+    if ( ! dressesDrillApproach(dressLatched(unit), MarchOrders.isDrilling(unit), nearestDetectedFoe(unit).isDefined) && ! rearFarDress) return false
     if (OverwhelminglyStronger.skipFormation(unit)) return false
 
     true

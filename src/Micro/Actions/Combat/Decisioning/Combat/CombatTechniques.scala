@@ -102,8 +102,10 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
         With.battles.globalAttack.enemy.skimStrengthUnits))
     // Latched-retreat leg, named once for the ladder and the split
     // tripwire below: the predicate the chain always read, only the
-    // address changed - the frames stay bit-identical.
-    lazy val latchRetreat: Boolean = unit.squadIntent.canFlee && ! unit.agent.commit && ! standGroundNow && ! overwhelmingLine && ! Tactic.Squads.Decisions.RetreatVerdict.suppressUmsOpening(With.umsMode, With.frame) && ReengageLatch.shouldHoldRetreat(
+    // address changed - the frames stay bit-identical. Front band
+    // only (owner order): a rear hull never starts a retreat - its
+    // personal fallback is suppressed and the dress/march owns it.
+    lazy val latchRetreat: Boolean = unit.squadIntent.canFlee && ! unit.agent.commit && unit.squad.forall(_.retreatEligible(unit.id)) && ! standGroundNow && ! overwhelmingLine && ! Tactic.Squads.Decisions.RetreatVerdict.suppressUmsOpening(With.umsMode, With.frame) && ReengageLatch.shouldHoldRetreat(
       combat.techniqueIs(Fallback, Flee, Excuse),
       unit.matchups.pixelsEntangled * Maff.inv32,
       ! Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame),

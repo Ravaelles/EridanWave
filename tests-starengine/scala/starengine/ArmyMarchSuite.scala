@@ -131,7 +131,7 @@ class ArmyMarchSuite extends AnyFunSuite with StarEngineSuite {
       if (foeSet.nonEmpty && MarchDress.holdFarWait(
         System.identityHashCode(me),
         isWarrior = true,
-        umsMode = true,
+        baselessMap = true,
         enemyProtoss = true,
         enemyReaverKnown = false,
         gapTiles,

@@ -38,7 +38,7 @@ import Tactic.Squads.Decisions.RetreatAllowed
 import Tactic.Squads.ContainStatus
 import Utilities.?
 import Tactic.Squads.Decisions.VoteConfirmation
-import Tactic.Squads.Decisions.{FeedForward, RetreatHome, RetreatModes, WithdrawAnchor}
+import Tactic.Squads.Decisions.{FeedForward, RetreatEligibility, RetreatHome, RetreatModes, WithdrawAnchor}
 import Tactic.Squads.Decisions.SuicideMission
 import Tactic.Squads.MarchOrders
 import Tactic.Squads.Squad
@@ -84,6 +84,7 @@ class SquadAttack extends Squad {
   private var holdAnchorPixel: Option[Pixel] = None
   private var holdChokePixel: Option[Pixel] = None
   private var retreatModeValue: RetreatModes.Mode = RetreatModes.Fast
+  private var frontBandIds: Set[Int] = Set.empty
   var roles: Map[Int, ClusterRoles.Role] = Map.empty
   private var withdrawStartFrame: Int = 0
   // Contain-leave proposals need consecutive confirmation (the contain
@@ -111,6 +112,10 @@ class SquadAttack extends Squad {
   // Retreat mode beside the posture (owner order): computed once
   // per tick from the roster - slow precious hulls set the pace.
   override def retreatMode: Option[RetreatModes.Mode] = Some(retreatModeValue)
+
+  // Front band (owner order): recomputed each tick in
+  // updatePosture - the forty percent nearest the enemy.
+  override def retreatEligible(unitId: Int): Boolean = frontBandIds.contains(unitId)
 
   // Rearguard cover: the role table names the covering hulls while the
   // posture says Withdraw; everyone else walks the march.
@@ -533,6 +538,15 @@ class SquadAttack extends Squad {
         foes.map(f => f.pixelDistanceCenter(centroidGround) * Maff.inv32).min,
         foes.map(f => f.pixelRangeMax * Maff.inv32).max)
     }
+    // Front band (owner order): retreat initiation rights live
+    // at the front - the forty percent of warriors nearest the
+    // enemy, ranked by edge distance. Stored for the technique
+    // suppression, the dress override and the escalation below.
+    val bandRanked = units.filter(u => u.alive && u.unitClass.isWarrior).map(u =>
+      u -> battleEnemies.filter(_.alive).map(f => u.pixelDistanceEdge(f)).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)).sortBy(_._2)
+    frontBandIds = bandRanked.zipWithIndex.collect {
+      case ((hull, _), rank) if RetreatEligibility.isFront(rank, bandRanked.size) => hull.id
+    }.toSet
     val next = ClusterPosture.next(posture, fighting, coverage, advantage, inContact = contact, framesSinceWithdraw = With.frame - withdrawStartFrame, canWithdraw = ! With.umsMode,
       retreatAllowed = RetreatAllowed.forCluster(expeditionAdvantage, nearestArmed, proxyRush, MacroFacts.enemyHardCounterKnown),
       forceFight = With.umsMode,
@@ -576,8 +590,15 @@ class SquadAttack extends Squad {
         units.exists(u => Protoss.Dragoon(u)),
         With.enemies.exists(_.isProtoss),
         MacroFacts.enemyHasShown(Protoss.Dragoon))
+    // Squad-forced retreat (owner order): any front-band hull in
+    // a personal retreat escalates the whole cluster this tick -
+    // the squad retreats together or not at all. The sacred-ground
+    // floor below still vetoes home soil.
+    val forceWithdraw = units.exists(u =>
+      u.alive && frontBandIds.contains(u.id) && u.agent.combat.techniqueRetreating)
     val forced =
-      if (forceFight) ClusterPosture.Fight
+      if (forceWithdraw) ClusterPosture.Withdraw
+      else if (forceFight) ClusterPosture.Fight
       else if (forceRegroup) ClusterPosture.Regroup
       else next
     // Sacred-ground floor: any hull that must not retreat vetoes a
