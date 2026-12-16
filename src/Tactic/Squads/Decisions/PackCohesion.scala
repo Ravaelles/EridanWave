@@ -38,8 +38,24 @@ object PackCohesion extends BehaviorContract {
   /** Supreme centroid, in tiles: past this of the anchor any warrior walks it, company or not. */
   val supremeCentroidTiles: Double = 5.0
 
-  /** Supreme mate, in tiles: with no squadmate inside this any warrior walks the anchor. */
-  val supremeMateTiles: Double = 1.5
+  /** Supreme mate, in tiles: with no squadmate inside this the hull walks
+    * the anchor - unless the local duel runs at least fifty percent hot.
+    * Stays above the physical stacking floor (hulls cannot hold centers
+    * inside half a tile): tenths like Stardust wait for march slots, so
+    * slotless hulls always have a reachable release. */
+  val supremeMateTiles: Double = 1.0
+
+  /** Supreme local, in ArmyStrength points (100 is even): at or above
+    * this the mate row stands down - a won fight may spread, chase and
+    * surround instead of clumping. The centroid row never stands down:
+    * distance is physical truth, not odds. */
+  val supremeLocalAdvantage: Double = 150.0
+
+  /** Slot exemption, in tiles: inside this of its formation station the
+    * hull is in formation by definition - no cohesion walk, whatever
+    * the anchor and the mates say. Hulls with no station never read as
+    * in slot. */
+  val slotExemptTiles: Double = 0.7
 
   /** Rejoin arrival, in tiles: inside this the hull is home - the walk
     * releases past the entry edge, never on it, so a breathing anchor
@@ -58,28 +74,35 @@ object PackCohesion extends BehaviorContract {
    * Hard-recall verdict (pure flags for the suite, owner order: the squad
    * never splits): which walk-home rule fires, if any. Retreating hulls
    * walk their own way out, never the anchor - rallying into the line
-   * just left feeds the guns just fled. Otherwise two rows, first wins:
-   * past five tiles of the fighting-front anchor the hull walks it,
-   * company or not (a detached pair is still detached); with no
-   * squadmate inside a tile and a half it walks the anchor, however
-   * close to it (the duel there would be fought alone). Ladder and UMS
-   * alike: distance is physical truth, not matchup doctrine.
+   * just left feeds the guns just fled. A hull inside its formation
+   * station is in formation by definition - no walk. Otherwise two rows,
+   * first wins: past five tiles of the fighting-front anchor the hull
+   * walks it, company or not (a detached pair is still detached); with
+   * no squadmate inside a tile the hull walks the anchor, however close
+   * to it - unless the local duel runs fifty percent hot, in which case
+   * the won fight owns the spread. Ladder and UMS alike: distance is
+   * physical truth, not matchup doctrine.
    */
   def row(
     retreating: Boolean,
+    inSlot: Boolean,
     distCentroidTiles: Double,
-    nearestMateTiles: Double): Option[String] =
+    nearestMateTiles: Double,
+    localAdvantage: Double): Option[String] =
     if (retreating) None
+    else if (inSlot) None
     else if (distCentroidTiles > supremeCentroidTiles) Some("supreme-centroid")
-    else if (nearestMateTiles > supremeMateTiles) Some("supreme-mate")
+    else if (nearestMateTiles > supremeMateTiles && localAdvantage < supremeLocalAdvantage) Some("supreme-mate")
     else None
 
   /** Hard recall (pure flags over the rows): any row fires, the hull walks. */
   def shouldRejoin(
     retreating: Boolean,
+    inSlot: Boolean,
     distCentroidTiles: Double,
-    nearestMateTiles: Double): Boolean =
-    row(retreating, distCentroidTiles, nearestMateTiles).isDefined
+    nearestMateTiles: Double,
+    localAdvantage: Double): Boolean =
+    row(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage).isDefined
 
   private val rejoinHold = new Latch
 
@@ -125,11 +148,13 @@ object PackCohesion extends BehaviorContract {
   def holdRejoin(
     unitId: Int,
     retreating: Boolean,
+    inSlot: Boolean,
     distCentroidTiles: Double,
-    nearestMateTiles: Double): Boolean =
+    nearestMateTiles: Double,
+    localAdvantage: Double): Boolean =
     rejoinHold(
       unitId,
-      fires    = shouldRejoin(retreating, distCentroidTiles, nearestMateTiles),
+      fires    = shouldRejoin(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage),
       releases = distCentroidTiles < rejoinArriveTiles,
-      initial  = shouldRejoin(retreating, distCentroidTiles, nearestMateTiles))
+      initial  = shouldRejoin(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage))
 }

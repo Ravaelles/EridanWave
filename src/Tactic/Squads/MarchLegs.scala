@@ -43,10 +43,11 @@ object MarchLegs extends BehaviorContract {
   // |              | (spellIntent spot || shouldPush spearhead || centroid    | immobile; cast keeps its pixel)        |
   // |              | standoff anchor)                                          |                                        |
   // | recallLeg    | warriors only && !suicide && !verdictRetreat &&        | !entry (pack rejoined / retreat /       |
-  // |              | !overwhelm && !scout: PackCohesion table (small-army    | suicide)                       |
-  // |              | blade past 2, small-army gun past 8, lonely past 8)     |                                        |
-  // |              | walks the centroid instead of dueling alone - one      |                                        |
-  // |              | verdict, one latch, march and duel obey (rule 11)       |                                        |
+  // |              | !overwhelm && !scout: supreme cohesion (past five   | suicide)            
+  // |              | of the anchor, or mateless past one tile below a    |                     
+  // |              | fifty-hot local - in-slot hulls exempt) walks the   |                      
+  // |              | anchor instead of dueling alone - one latch,        |                     
+  // |              | march and duel obey (rule 11)                     |                     
   // | outlierLeg   | !flying && !DarkTemplar && !suicide && slotOpen &&        | !entry (pack rejoined / mobile        |
   // |              | fightConsensus && mayRally && outlierYields(outlierHold  | contact cleared / median contact)     |
   // |              | (outlierAhead), mobile ownContact, medianContact)        |                                        |
@@ -130,10 +131,11 @@ object MarchLegs extends BehaviorContract {
     val (finalMarch, rallying) = rallyLeg(squad, unit, finalTravel, suicide, slotOpen, overwhelm, attacking)
     // Pack cohesion (owner order, the squad never splits): the one
     // hard-recall verdict - a hull past five tiles of the anchor, or
-    // with no squadmate inside a tile and a half, walks the fighting
-    // front (median of cooling packmates, centroid when nobody fights)
-    // instead of dueling alone. Second only to survival and retreat,
-    // ahead of every slot, dress and attack. The march leg and the duel
+    // mateless past one tile with the local duel below fifty hot, walks
+    // the fighting front (median of cooling packmates, centroid when
+    // nobody fights) instead of dueling alone. A hull inside its
+    // formation station is in formation - no walk. Second only to
+    // survival and retreat, ahead of every slot, dress and attack. The march leg and the duel
     // behavior tick the same latch on the same anchor, so the phases
     // never disagree about who walks where (rule 11). Solo doctrines
     // keep today's feet, scouts keep their mission.
@@ -142,18 +144,24 @@ object MarchLegs extends BehaviorContract {
     val nearestMateTiles = squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior)
       .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
       .getOrElse(Double.PositiveInfinity)
+    val inSlot = unit.stationEngage.exists(station => unit.pixelDistanceCenter(station) * Maff.inv32 <= PackCohesion.slotExemptTiles)
+    val localAdvantage = Tactic.Squads.Decisions.RetreatHome.localAdvantage(unit) * 100.0
     val recalling = ! suicide && ! overwhelm && ! verdictRetreat &&
       unit.unitClass.isWarrior && unit.canMove && ! unit.agent.isScout &&
       ! Protoss.Reaver(unit) && ! Protoss.DarkTemplar(unit) &&
       PackCohesion.holdRejoin(
         unit.id,
         retreating = verdictRetreat,
+        inSlot,
         distCentroidTiles,
-        nearestMateTiles)
+        nearestMateTiles,
+        localAdvantage)
     val recallRow = PackCohesion.row(
       retreating = verdictRetreat,
+      inSlot,
       distCentroidTiles,
-      nearestMateTiles)
+      nearestMateTiles,
+      localAdvantage)
     val cohesionHome = if (recalling) Some(forcePack) else None
     val rallyingAll = rallying || recalling
     val overwhelmFoe = if ( ! overwhelm) None else Maff.minBy(

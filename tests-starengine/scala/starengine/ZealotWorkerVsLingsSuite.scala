@@ -80,7 +80,7 @@ class ZealotWorkerVsLingsSuite extends AnyFunSuite with StarEngineSuite {
         .filter(b => b.alive && b.kind.isWarrior && (b ne me))
         .map(b => Math.hypot(b.x - me.x, b.y - me.y) / 32.0)
         .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
-      if (PackCohesion.shouldRejoin(retreating = false, distTiles, nearestMateTiles)) {
+      if (PackCohesion.shouldRejoin(retreating = false, inSlot = false, distTiles, nearestMateTiles, localAdvantage = 100.0)) {
         stickFires += 1
         return MoveTo(cx, cy)
       }

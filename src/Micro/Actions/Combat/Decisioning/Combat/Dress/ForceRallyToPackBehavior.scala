@@ -11,13 +11,14 @@ import Tactic.Squads.MarchOrders
 
 /**
  * Force-rally to pack (owner order, the squad never splits): a hull
- * past five tiles of the fighting front, or with no squadmate inside
- * a tile and a half, walks the front - second only to survival and
- * retreat, ahead of every attack. No contact exemption: a lone blade
- * trading alone donates the ball while the pack fights without it.
- * Rally, never retreat. The front is the median of cooling packmates,
- * the centroid only when nobody fights - the same anchor the march
- * leg walks (rule 11), so the phases never disagree.
+ * past five tiles of the fighting front, or mateless past one tile
+ * with the local duel below fifty hot, walks the front - second only
+ * to survival and retreat, ahead of every attack. A hull inside its
+ * formation station is in formation - no walk. No contact exemption:
+ * a lone blade trading alone donates the ball while the pack fights
+ * without it. Rally, never retreat. The front is the median of cooling
+ * packmates, the centroid only when nobody fights - the same anchor
+ * the march leg walks (rule 11), so the phases never disagree.
  */
 object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
 
@@ -66,15 +67,21 @@ object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
     val nearestMateTiles = squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior)
       .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
       .getOrElse(Double.PositiveInfinity)
+    val inSlot = unit.stationEngage.exists(station => unit.pixelDistanceCenter(station) * Maff.inv32 <= PackCohesion.slotExemptTiles)
+    val localAdvantage = Tactic.Squads.Decisions.RetreatHome.localAdvantage(unit) * 100.0
     if (PackCohesion.holdRejoin(
       unit.id,
       retreating = combat.shouldRetreat,
+      inSlot,
       distTiles,
-      nearestMateTiles)) {
+      nearestMateTiles,
+      localAdvantage)) {
       PackCohesion.row(
         retreating = combat.shouldRetreat,
+        inSlot,
         distTiles,
-        nearestMateTiles)
+        nearestMateTiles,
+        localAdvantage)
       unit.agent.act("CoherePack")
       unit.agent.toAttack = None
       unit.agent.toAttackSource = ""

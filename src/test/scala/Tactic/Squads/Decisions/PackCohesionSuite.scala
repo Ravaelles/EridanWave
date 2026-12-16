@@ -21,33 +21,48 @@ class PackCohesionSuite extends AnyFunSuite {
   test("a hull past five tiles of the anchor walks it, company or not") {
     // Owner order (the squad never splits): past five tiles of the
     // fighting-front anchor any warrior walks it - a detached pair is
-    // still detached, so no company veto outranks this row.
+    // still detached, so no company veto outranks this row. The local
+    // odds never excuse distance: distance is physical truth.
     assert(PackCohesion.supremeCentroidTiles == 5.0)
-    assert(PackCohesion.row(retreating = false, 5.01, 0.0).contains("supreme-centroid"))
-    assert(PackCohesion.row(retreating = false, 30.0, 0.0).contains("supreme-centroid"))
-    assert(PackCohesion.row(retreating = false, 5.0, 0.0).isEmpty)
-    assert(PackCohesion.row(retreating = false, 0.0, 0.0).isEmpty)
-    assert(PackCohesion.row(retreating = true, 30.0, 9.0).isEmpty)
+    assert(PackCohesion.row(retreating = false, inSlot = false, 5.01, 0.0, 100.0).contains("supreme-centroid"))
+    assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 0.0, 300.0).contains("supreme-centroid"))
+    assert(PackCohesion.row(retreating = false, inSlot = false, 5.0, 0.0, 100.0).isEmpty)
+    assert(PackCohesion.row(retreating = false, inSlot = false, 0.0, 0.0, 100.0).isEmpty)
+    assert(PackCohesion.row(retreating = true, inSlot = false, 30.0, 9.0, 100.0).isEmpty)
   }
 
-  test("a hull with no squadmate inside a tile and a half walks the anchor") {
-    // Owner order (the squad never splits): with no mate inside a tile
-    // and a half the hull walks the anchor, however close to it - the
-    // duel there would be fought alone.
-    assert(PackCohesion.supremeMateTiles == 1.5)
-    assert(PackCohesion.row(retreating = false, 0.0, 1.51).contains("supreme-mate"))
-    assert(PackCohesion.row(retreating = false, 4.0, 9.0).contains("supreme-mate"))
-    assert(PackCohesion.row(retreating = false, 0.0, 1.5).isEmpty)
-    assert(PackCohesion.row(retreating = false, 5.0, 1.5).isEmpty)
-    assert(PackCohesion.row(retreating = true, 0.0, 9.0).isEmpty)
+  test("a mateless hull walks the anchor unless the local duel runs fifty hot") {
+    // Owner order (the squad never splits): with no mate inside one
+    // tile the hull walks the anchor - unless the local duel runs at
+    // least fifty percent hot, in which case the won fight owns the
+    // spread, the chase and the surround.
+    assert(PackCohesion.supremeMateTiles == 1.0)
+    assert(PackCohesion.supremeLocalAdvantage == 150.0)
+    assert(PackCohesion.row(retreating = false, inSlot = false, 0.0, 1.01, 100.0).contains("supreme-mate"))
+    assert(PackCohesion.row(retreating = false, inSlot = false, 4.0, 9.0, 149.9).contains("supreme-mate"))
+    assert(PackCohesion.row(retreating = false, inSlot = false, 0.0, 9.0, 150.0).isEmpty)
+    assert(PackCohesion.row(retreating = false, inSlot = false, 0.0, 1.0, 100.0).isEmpty)
+    assert(PackCohesion.row(retreating = false, inSlot = false, 5.0, 1.0, 100.0).isEmpty)
+    assert(PackCohesion.row(retreating = true, inSlot = false, 0.0, 9.0, 100.0).isEmpty)
+  }
+
+  test("a hull inside its formation station is in formation, no walk") {
+    // Owner order: inside seven tenths of its formation station the
+    // hull is in formation by definition - neither row fires, whatever
+    // the anchor, the mates and the local odds say. Hulls with no
+    // station never read as in slot.
+    assert(PackCohesion.slotExemptTiles == 0.7)
+    assert(PackCohesion.row(retreating = false, inSlot = true, 30.0, 9.0, 100.0).isEmpty)
+    assert(PackCohesion.row(retreating = false, inSlot = true, 0.0, 9.0, 100.0).isEmpty)
+    assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 9.0, 100.0).contains("supreme-centroid"))
   }
 
   test("rows read in table order, centroid first") {
     // A far lonely hull names the centroid row: one destination, the
     // name tells which rule owned the frame.
-    assert(PackCohesion.row(retreating = false, 30.0, 9.0).contains("supreme-centroid"))
-    assert(PackCohesion.shouldRejoin(retreating = false, 30.0, 9.0))
-    assert( ! PackCohesion.shouldRejoin(retreating = false, 1.0, 1.0))
+    assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 9.0, 100.0).contains("supreme-centroid"))
+    assert(PackCohesion.shouldRejoin(retreating = false, inSlot = false, 30.0, 9.0, 100.0))
+    assert( ! PackCohesion.shouldRejoin(retreating = false, inSlot = false, 1.0, 1.0, 100.0))
   }
 
   test("company counts read one loop with one convention") {
@@ -71,13 +86,13 @@ class PackCohesionSuite extends AnyFunSuite {
     // hysteresis shape (480 in, 600 out): no flicker on the boundary.
     assert(PackCohesion.rejoinArriveTiles == 1.5)
     val id = 77001
-    assert(PackCohesion.holdRejoin(id, retreating = false, 5.01, 0.0))
-    assert(PackCohesion.holdRejoin(id, retreating = false, 4.9, 0.0))
-    assert( ! PackCohesion.holdRejoin(id, retreating = false, 1.4, 0.0))
-    assert( ! PackCohesion.holdRejoin(id, retreating = false, 0.0, 0.0))
+    assert(PackCohesion.holdRejoin(id, retreating = false, inSlot = false, 5.01, 0.0, 100.0))
+    assert(PackCohesion.holdRejoin(id, retreating = false, inSlot = false, 4.9, 0.0, 100.0))
+    assert( ! PackCohesion.holdRejoin(id, retreating = false, inSlot = false, 1.4, 0.0, 100.0))
+    assert( ! PackCohesion.holdRejoin(id, retreating = false, inSlot = false, 0.0, 0.0, 100.0))
     val mated = 77002
-    assert(PackCohesion.holdRejoin(mated, retreating = false, 0.0, 1.51))
-    assert(PackCohesion.holdRejoin(mated, retreating = false, 0.0, 9.0))
-    assert( ! PackCohesion.holdRejoin(mated, retreating = false, 1.4, 0.0))
+    assert(PackCohesion.holdRejoin(mated, retreating = false, inSlot = false, 0.0, 1.01, 100.0))
+    assert(PackCohesion.holdRejoin(mated, retreating = false, inSlot = false, 0.0, 9.0, 100.0))
+    assert( ! PackCohesion.holdRejoin(mated, retreating = false, inSlot = false, 1.4, 0.0, 100.0))
   }
 }
