@@ -128,60 +128,32 @@ object MarchLegs extends BehaviorContract {
       squad.fightConsensus,
       squad.units.exists(u => u.alive && u.unitClass.isWarrior && u.matchups.targetsInRange.nonEmpty))
     val (finalMarch, rallying) = rallyLeg(squad, unit, finalTravel, suicide, slotOpen, overwhelm, attacking)
-    // ForceRallyToPack (owner order, Crona scatter): past eight tiles
-    // from the anchor with fewer than two warrior mates inside four
-    // tiles the hull walks the fight - second only to survival and
-    // retreat, ahead of every slot, dress and attack. No contact
-    // exemption: a lone blade trading alone donates the ball. Solo
-    // doctrines keep today's feet, scouts keep their mission.
-    // Pack cohesion (owner order, Crona scatter): the one hard-recall
-    // verdict - a scattered blade or gun walks the fighting front
-    // (median of cooling packmates, centroid when nobody fights)
-    // instead of dueling alone. The march leg and the duel behavior
-    // tick the same latch on the same anchor, so the phases never
-    // disagree about who walks where (rule 11). Solo doctrines keep
-    // today's feet, scouts keep their mission.
+    // Pack cohesion (owner order, the squad never splits): the one
+    // hard-recall verdict - a hull past five tiles of the anchor, or
+    // with no squadmate inside a tile and a half, walks the fighting
+    // front (median of cooling packmates, centroid when nobody fights)
+    // instead of dueling alone. Second only to survival and retreat,
+    // ahead of every slot, dress and attack. The march leg and the duel
+    // behavior tick the same latch on the same anchor, so the phases
+    // never disagree about who walks where (rule 11). Solo doctrines
+    // keep today's feet, scouts keep their mission.
     val forcePack = PackCohesion.rallyAnchor(squad, unit)
     val distCentroidTiles = unit.pixelDistanceCenter(forcePack) * Maff.inv32
-    val warriorsOut = With.units.ours.count(o => o.alive && o.unitClass.isWarrior)
-    val matesNear4 = PackCohesion.countNear(unit, squad.units.view.filterNot(_ == unit), PackCohesion.lonelyMateTiles)
-    val zealotBlades = squad.units.view.filter(o => o.alive && Protoss.Zealot(o)).toSeq
-    val distZealotMateTiles = zealotBlades.view.filterNot(_ == unit)
+    val nearestMateTiles = squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior)
       .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
       .getOrElse(Double.PositiveInfinity)
-    val friendNear5 = PackCohesion.countNear(unit, squad.units, PackCohesion.brawlTiles)
-    val foeNear5 = PackCohesion.countNear(unit, unit.matchups.enemies, PackCohesion.brawlTiles)
-    val matesNear15 = PackCohesion.countNear(unit, squad.units, PackCohesion.companyTiles)
     val recalling = ! suicide && ! overwhelm && ! verdictRetreat &&
       unit.unitClass.isWarrior && unit.canMove && ! unit.agent.isScout &&
       ! Protoss.Reaver(unit) && ! Protoss.DarkTemplar(unit) &&
       PackCohesion.holdRejoin(
         unit.id,
-        Protoss.Zealot(unit),
-        Protoss.Dragoon(unit),
-        warriorsOut,
-        distCentroidTiles,
-        matesNear4,
         retreating = verdictRetreat,
-        zealotBlades.size,
-        distZealotMateTiles,
-        ladderOnly = ! With.umsMode,
-        foeNear5,
-        friendNear5,
-        matesNear15)
+        distCentroidTiles,
+        nearestMateTiles)
     val recallRow = PackCohesion.row(
-      Protoss.Zealot(unit),
-      Protoss.Dragoon(unit),
-      warriorsOut,
-      distCentroidTiles,
-      matesNear4,
       retreating = verdictRetreat,
-      zealotBlades.size,
-      distZealotMateTiles,
-      ladderOnly = ! With.umsMode,
-      foeNear5,
-      friendNear5,
-      matesNear15)
+      distCentroidTiles,
+      nearestMateTiles)
     val cohesionHome = if (recalling) Some(forcePack) else None
     val rallyingAll = rallying || recalling
     val overwhelmFoe = if ( ! overwhelm) None else Maff.minBy(
@@ -265,7 +237,7 @@ object MarchLegs extends BehaviorContract {
     // while the terminus churns between them - the leg rides a separate
     // change-only key instead (the March note format stays untouched),
     // so a flap reads as an alternation, not an invisible stutter.
-    val leg = if (overwhelmFoe.isDefined) "overwhelm" else if (templarPixel.isDefined) "templar" else if (recalling) recallRow.getOrElse("recall") else if (drillSlot.isDefined) "drillSlot" else if (assembling) "assemble" else if (outliering) "outlier" else if (drillHold) "drillHold" else if (umsHolding) "umsHold" else if (farWait) "farWait" else if (rallying) "rally" else if (holding) "hold" else if (contactHold) "contact" else if (joinPixel.isDefined) "join" else if (homing) "home" else "march"
+    val leg = if (overwhelmFoe.isDefined) "overwhelm" else if (templarPixel.isDefined) "templar" else if (recalling) recallRow.getOrElse("cohere") else if (drillSlot.isDefined) "drillSlot" else if (assembling) "assemble" else if (outliering) "outlier" else if (drillHold) "drillHold" else if (umsHolding) "umsHold" else if (farWait) "farWait" else if (rallying) "rally" else if (holding) "hold" else if (contactHold) "contact" else if (joinPixel.isDefined) "join" else if (homing) "home" else "march"
     Debugging.Probe.note("MarchLeg", unit.id, leg)
     val label    = overwhelmFoe.map(_ => MarchLabel.OverwhelmingAttack).getOrElse(if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(drillSlot.isDefined || assembling || drillHold, MarchLabel.WaitingForPack, ?(rallyingAll, MarchLabel.RallyingToPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(homing, MarchLabel.RallyingToPack, ?(contactHold, MarchLabel.HoldingForDuel, ?(unit.flying, MarchLabel.FollowingArmy, MarchLabel.MarchingToSlot)))))))))
     (terminus, label, recalling)

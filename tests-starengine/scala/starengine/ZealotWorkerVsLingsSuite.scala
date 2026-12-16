@@ -6,13 +6,14 @@ import Tactic.Squads.Decisions.PackCohesion
 import org.scalatest.funsuite.AnyFunSuite
 
 /**
- * Early base defense (owner order, Crona scatter): three zealots and
- * supporting probes meet a ten-ling flood at the base. The zealot
- * pilot calls the shipped stick kernel (small army, two-tile leash,
- * above attack orders), the probe pilot calls the shipped support
- * kernels (join the anchored fight, yield past the line and alone,
- * flee hurt) - and the line wins instead of donating one hull at a
- * time. Speeds, reaches and damage are the real UnitType numbers.
+ * Early base defense (owner order, the squad never splits): three zealots
+ * and supporting probes meet a ten-ling flood at the base. The zealot
+ * pilot calls the shipped cohesion kernel (five-tile anchor, mate
+ * inside a tile and a half, above attack orders), the probe pilot calls
+ * the shipped support kernels (join the anchored fight, yield past the
+ * line and alone, flee hurt) - and the line wins instead of donating
+ * one hull at a time. Speeds, reaches and damage are the real UnitType
+ * numbers.
  */
 class ZealotWorkerVsLingsSuite extends AnyFunSuite with StarEngineSuite {
 
@@ -62,7 +63,7 @@ class ZealotWorkerVsLingsSuite extends AnyFunSuite with StarEngineSuite {
     }
   }
 
-  /** Zealot pilot, production order: stick above attack, one shared pick. */
+  /** Zealot pilot, production order: cohesion above attack, one shared pick. */
   private class StickPilot extends Pilot {
     var stickFires = 0
     var chaseFires = 0
@@ -73,10 +74,13 @@ class ZealotWorkerVsLingsSuite extends AnyFunSuite with StarEngineSuite {
     }
 
     override def direct(me: Body, world: World): Directive = {
-      val warriorsOut = world.ours.count(b => b.alive && b.kind.isWarrior)
       val (cx, cy) = centroid(world)
       val distTiles = Math.hypot(me.x - cx, me.y - cy) / 32.0
-      if (PackCohesion.shouldRejoin(isZealot = true, isDragoon = false, warriorsOut, distTiles, matesNear4 = 5, retreating = false, zealotsInSquad = 3, distZealotMateTiles = Double.PositiveInfinity, ladderOnly = true, foeNear5 = 0, friendNear5 = 5, matesNear15 = 1)) {
+      val nearestMateTiles = world.ours.view
+        .filter(b => b.alive && b.kind.isWarrior && (b ne me))
+        .map(b => Math.hypot(b.x - me.x, b.y - me.y) / 32.0)
+        .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+      if (PackCohesion.shouldRejoin(retreating = false, distTiles, nearestMateTiles)) {
         stickFires += 1
         return MoveTo(cx, cy)
       }
@@ -203,7 +207,7 @@ class ZealotWorkerVsLingsSuite extends AnyFunSuite with StarEngineSuite {
       s"chase=${sticks.values.map(_.chaseFires).sum} support=${miners.values.map(_.supportFires).sum} " +
       s"yield=${miners.values.map(_.yieldFires).sum} flee=${miners.values.map(_.fleeFires).sum} frames=$f " +
       s"deadBladeGaps=${zealots.filter(! _.alive).map(b => lastPackDist.get(b).map(_._1).getOrElse(-1.0))}")
-    assert(stickFires > 0, "stray blade never walked the leash")
+    assert(stickFires > 0, "stray blade never walked the anchor")
     assert(miners.values.map(_.supportFires).sum > 0, "probes never joined the anchored fight")
     assert(lings.forall(! _.alive), "flood survived the clump - the line lost")
     // The line holds if it breaks the flood with the pack together: a
@@ -213,14 +217,14 @@ class ZealotWorkerVsLingsSuite extends AnyFunSuite with StarEngineSuite {
     // out is what fails here, not a held line).
     assert(zealots.count(_.alive) >= 2, "the line broke instead of holding it")
     val deadGaps = zealots.filterNot(_.alive).flatMap(b => lastPackDist.get(b).map(_._1))
-    assert(deadGaps.forall(_ <= PackCohesion.lonelyMateTiles), s"a blade died alone instead of with the pack: $deadGaps")
+    assert(deadGaps.forall(_ <= PackCohesion.supremeCentroidTiles), s"a blade died alone instead of with the pack: $deadGaps")
     assert(probes.forall(_.alive), "a miner died leading instead of supporting")
     assert(buildings.forall(_.alive), "the flood reached the masonry past the line")
   }
 
-  test("a stray blade rejoins past two tiles even with a hittable ling") {
-    // Stick above attack: a ling inside the stray's reach never keeps
-    // it out - the blade walks the centroid first, duels with the pack.
+  test("a stray blade rejoins past five tiles even with a hittable ling") {
+    // Cohesion above attack: a ling inside the stray's reach never keeps
+    // it out - the blade walks the anchor first, duels with the pack.
     val pack = Seq(
       new Body(Protoss.Zealot, 0.0, 0.0, Protoss.Zealot.maxTotalHealth),
       new Body(Protoss.Zealot, 32.0, 0.0, Protoss.Zealot.maxTotalHealth))
@@ -239,7 +243,7 @@ class ZealotWorkerVsLingsSuite extends AnyFunSuite with StarEngineSuite {
     while (f < 30 && stray.alive) { world.step(); f += 1 }
     val endDist = Math.hypot(stray.x - cx, stray.y - cy)
     println(s"DIAG stray start=${startDist.toInt}px end=${endDist.toInt}px stick=${pilot.stickFires}")
-    assert(pilot.stickFires > 0, "stick never fired with a hittable ling in reach")
+    assert(pilot.stickFires > 0, "cohesion never fired with a hittable ling in reach")
     assert(endDist < startDist - 50.0, "stray blade held its duel instead of walking the pack")
   }
 }

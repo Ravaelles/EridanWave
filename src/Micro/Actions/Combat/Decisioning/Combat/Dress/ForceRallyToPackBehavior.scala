@@ -10,14 +10,14 @@ import Tactic.Squads.Decisions.{SquadRally, PackCohesion, SuicideMission}
 import Tactic.Squads.MarchOrders
 
 /**
- * Force-rally to pack (owner order, Crona scatter): a scattered hull
- * past eight tiles from the fighting front with fewer than two warrior
- * mates inside four tiles walks the front - second only to survival
- * and retreat, ahead of every attack. No contact exemption: a lone
- * blade trading alone donates the ball while the pack fights without
- * it. Rally, never retreat. The front is the median of cooling
- * packmates, the centroid only when nobody fights - the same anchor
- * the march leg walks (rule 11), so the phases never disagree.
+ * Force-rally to pack (owner order, the squad never splits): a hull
+ * past five tiles of the fighting front, or with no squadmate inside
+ * a tile and a half, walks the front - second only to survival and
+ * retreat, ahead of every attack. No contact exemption: a lone blade
+ * trading alone donates the ball while the pack fights without it.
+ * Rally, never retreat. The front is the median of cooling packmates,
+ * the centroid only when nobody fights - the same anchor the march
+ * leg walks (rule 11), so the phases never disagree.
  */
 object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
 
@@ -56,49 +56,26 @@ object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
 
     val anchor = PackCohesion.rallyAnchor(squad, unit)
     val distTiles = unit.pixelDistanceCenter(anchor) * Maff.inv32
-    // Pack cohesion (owner order, Crona scatter): the one hard-recall
-    // verdict, same latch the march leg ticks on the same anchor - a
-    // scattered blade or gun walks the fighting front instead of
-    // dueling alone, above attack orders, never above the survival and
-    // retreat frames above. The row names
+    // Pack cohesion (owner order, the squad never splits): the one
+    // hard-recall verdict, same latch the march leg ticks on the same
+    // anchor - a hull past five tiles of the anchor, or with no
+    // squadmate inside a tile and a half, walks the fighting front
+    // instead of dueling alone, above attack orders, never above the
+    // survival and retreat frames above. The row names
     // the walk for the trace; the latch owns the frame.
-    val warriorsOut = With.units.ours.count(o => o.alive && o.unitClass.isWarrior)
-    val matesNear4 = PackCohesion.countNear(unit, squad.units.view.filterNot(_ == unit), PackCohesion.lonelyMateTiles)
-    val zealotBlades = squad.units.view.filter(o => o.alive && Protoss.Zealot(o)).toSeq
-    val distZealotMateTiles = zealotBlades.view.filterNot(_ == unit)
+    val nearestMateTiles = squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior)
       .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
       .getOrElse(Double.PositiveInfinity)
-    val friendNear5 = PackCohesion.countNear(unit, squad.units, PackCohesion.brawlTiles)
-    val foeNear5 = PackCohesion.countNear(unit, unit.matchups.enemies, PackCohesion.brawlTiles)
-    val matesNear15 = PackCohesion.countNear(unit, squad.units, PackCohesion.companyTiles)
     if (PackCohesion.holdRejoin(
       unit.id,
-      Protoss.Zealot(unit),
-      Protoss.Dragoon(unit),
-      warriorsOut,
-      distTiles,
-      matesNear4,
       retreating = combat.shouldRetreat,
-      zealotBlades.size,
-      distZealotMateTiles,
-      ladderOnly = ! With.umsMode,
-      foeNear5,
-      friendNear5,
-      matesNear15)) {
-      val row = PackCohesion.row(
-        Protoss.Zealot(unit),
-        Protoss.Dragoon(unit),
-        warriorsOut,
-        distTiles,
-        matesNear4,
+      distTiles,
+      nearestMateTiles)) {
+      PackCohesion.row(
         retreating = combat.shouldRetreat,
-        zealotBlades.size,
-        distZealotMateTiles,
-        ladderOnly = ! With.umsMode,
-        foeNear5,
-        friendNear5,
-        matesNear15)
-      unit.agent.act(if (row.contains("stick")) "StickEarlyArmy" else if (row.contains("chain")) "ChainRecall" else if (row.contains("overmatched")) "OvermatchedRecall" else "ForceRallyToPack")
+        distTiles,
+        nearestMateTiles)
+      unit.agent.act("CoherePack")
       unit.agent.toAttack = None
       unit.agent.toAttackSource = ""
       unit.agent.forceTo(anchor)
