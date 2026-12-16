@@ -50,6 +50,27 @@ object DarkTemplarEvade {
   def remembersOverlord(visible: Boolean, framesSinceSeen: Int): Boolean =
     ! visible && framesSinceSeen <= overlordMemoryFrames
 
+  /** Unfinished-building bar, in build percent (owner order,
+    * BetaStar loss): below this a building is not yet a gun or an
+    * eye - a Photon Cannon under construction neither shoots nor
+    * detects, so the hunt attacks it instead of standoff-fleeing
+    * a shell that cannot fire. Blades fled a freshly started
+    * cannon as if it were live and threw the whole raid away. */
+  val unfinishedBelowPercent: Double = 97.0
+
+  /** Unfinished cannon snipe range, in tiles (owner order): inside
+    * this of a seen unfinished Photon Cannon the blade destroys
+    * it first - top attack priority, ahead of hunt and standoff. */
+  val cannonSnipeTiles: Double = 10.0
+
+  /** Unfinished (pure percent for the suite). */
+  def isUnfinished(buildPercent: Double): Boolean =
+    buildPercent < unfinishedBelowPercent
+
+  /** In cannon-snipe range (pure tiles for the suite). */
+  def inCannonSnipeRange(distTiles: Double): Boolean =
+    distTiles <= cannonSnipeTiles
+
   /**
    * Attacker-flee radius, in tiles: a visible enemy that can actually hit
    * the Templar this close outranks the detector - flee the guns, not

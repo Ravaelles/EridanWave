@@ -48,6 +48,14 @@ object BeDarkTemplar extends Action {
     // snipes or holds through detection.
     if (detectedRetreat(unit)) return UnitControl.claimedIf(! unit.ready)
 
+    // Unfinished cannons first (owner order, BetaStar loss): a
+    // Photon Cannon under ninety-seven percent is neither gun
+    // nor eye yet - inside ten tiles the blade destroys it
+    // outright instead of standoff-fleeing a shell that cannot
+    // fire. Top attack priority, below only the eye dodge and
+    // the detected retreat above.
+    if (snipeUnfinishedCannon(unit)) return UnitControl.claimedIf(! unit.ready)
+
     // Shot is seen: while a ranged threat's reach plus the hide band
     // touches the Templar, no re-attack - run first, hunt later.
     if (revealedHide(unit)) return UnitControl.claimedIf(! unit.ready)
@@ -118,6 +126,39 @@ object BeDarkTemplar extends Action {
     true
   }
 
+  /** Construction progress, in percent (thin game seam): frames
+    * remaining against the type's build time. Units without a
+    * build time (hatched, warped-in complete) read complete. */
+  private def constructionPercent(e: UnitInfo): Double = {
+    val total = e.bwapiUnit.getType.buildTime()
+    if (total <= 0) 100.0
+    else 100.0 * (1.0 - e.bwapiUnit.getRemainingBuildTime.toDouble / total)
+  }
+
+  /**
+   * Unfinished cannon snipe (owner order, BetaStar loss): the
+   * nearest enemy Photon Cannon under ninety-seven percent
+   * inside ten tiles dies first - it is neither gun nor eye
+   * yet, and letting it complete hands the raid's ground to
+   * live detection. Mirrors the expansion-Sunken issuance.
+   */
+  private def snipeUnfinishedCannon(unit: FriendlyUnitInfo): Boolean =
+    Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && Protoss.PhotonCannon(e) &&
+        DarkTemplarEvade.isUnfinished(constructionPercent(e)) &&
+        DarkTemplarEvade.inCannonSnipeRange(unit.pixelDistanceEdge(e) * Maff.inv32)))(
+      unit.pixelDistanceEdge(_)).exists(cannon => {
+      unit.agent.toAttack = Some(cannon)
+      unit.agent.act("DarkTemplarCannon")
+      if (unit.inRangeToAttack(cannon)) Commander.attack(unit)
+      else {
+        unit.agent.forceTo(cannon.pixel)
+        Commander.move(unit)
+      }
+
+      true
+    })
+
   /**
    * Live-eye check for the ghost push (thin game seam over the pure
    * evade band): any likely detector owning this ground - including a
@@ -127,6 +168,7 @@ object BeDarkTemplar extends Action {
   private def detectorNear(unit: FriendlyUnitInfo): Boolean =
     unit.matchups.groupVs.detectors.exists(d =>
       (d.likelyStillThere || (Zerg.Overlord(d) && ! d.busted && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen)))) && ! Terran.SpiderMine(d) &&
+        ! DarkTemplarEvade.isUnfinished(constructionPercent(d)) &&
         DarkTemplarEvade.shouldEvade(unit.pixelDistanceEdge(d), d.sightPixels))
 
   /**
@@ -172,8 +214,13 @@ object BeDarkTemplar extends Action {
    * dies; the hold only owns empty ground.
    */
   private def staticStandoff(unit: FriendlyUnitInfo): Boolean = {
+    // Unfinished guns own no standoff (owner order): a building
+    // under ninety-seven percent cannot fire yet - the snipe leg
+    // above owns cannons, everything else unfinished is prey
+    // ground, not keep-off ground.
     Maff.minBy(With.units.enemy.view.filter(e =>
-      e.likelyStillThere && (e.unitClass.isCombatBuilding || Terran.Bunker(e))))(
+      e.likelyStillThere && (e.unitClass.isCombatBuilding || Terran.Bunker(e)) &&
+        ! DarkTemplarEvade.isUnfinished(constructionPercent(e))))(
       unit.pixelDistanceEdge(_)).exists(gun => {
       val dist = unit.pixelDistanceEdge(gun) * Maff.inv32
       val approaching = gun.isOtherUnitFacingUs(unit)
@@ -248,7 +295,8 @@ object BeDarkTemplar extends Action {
     // a slow eye owns its ground past eyesight - faster detectors do
     // not, their ghosts lie.
     Maff.minBy(unit.matchups.groupVs.detectors.filter(d =>
-      (d.likelyStillThere || (Zerg.Overlord(d) && ! d.busted && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen)))) && ! Terran.SpiderMine(d)))(
+      (d.likelyStillThere || (Zerg.Overlord(d) && ! d.busted && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen)))) && ! Terran.SpiderMine(d) &&
+        ! DarkTemplarEvade.isUnfinished(constructionPercent(d))))(
       unit.pixelDistanceEdge(_)).exists(detector =>
       DarkTemplarEvade.evadeLatched(unit.id, unit.pixelDistanceEdge(detector), detector.sightPixels)
         && fleeAway(unit, detector.pixel, "DarkTemplarEvade"))

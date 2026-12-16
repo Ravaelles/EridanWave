@@ -137,4 +137,19 @@ class DarkTemplarEvadeSuite extends AnyFunSuite {
     assert( ! DarkTemplarEvade.shouldSnipeExpansionSunken(isZerg = true, fullHealth = true, enemyDetected = false, underAttack = true, overlordNear = false))
     assert( ! DarkTemplarEvade.shouldSnipeExpansionSunken(isZerg = false, fullHealth = true, enemyDetected = false, underAttack = false, overlordNear = false))
   }
+
+  test("unfinished buildings are neither guns nor eyes below ninety-seven percent") {
+    // Owner order (BetaStar loss): blades fled a freshly started
+    // Photon Cannon as if it were live - an unfinished cannon
+    // neither shoots nor detects, so below the bar it is prey,
+    // and inside ten tiles it is the first prey.
+    assert(DarkTemplarEvade.unfinishedBelowPercent == 97.0)
+    assert(DarkTemplarEvade.cannonSnipeTiles == 10.0)
+    assert(DarkTemplarEvade.isUnfinished(0.0))
+    assert(DarkTemplarEvade.isUnfinished(96.9))
+    assert( ! DarkTemplarEvade.isUnfinished(97.0))
+    assert( ! DarkTemplarEvade.isUnfinished(100.0))
+    assert(DarkTemplarEvade.inCannonSnipeRange(10.0))
+    assert( ! DarkTemplarEvade.inCannonSnipeRange(10.01))
+  }
 }
