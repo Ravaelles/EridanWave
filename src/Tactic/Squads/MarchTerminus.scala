@@ -457,6 +457,12 @@ object MarchTerminus {
           .filter(slot => ! SlotDiscipline.holdsNearSlot(
             unit.pixelDistanceCenter(slot) * Maff.inv32,
             unit.agent.toAttack.exists(_.alive))))
+      // Hold-at-anchor (owner order): a HoldLine cluster walks its
+      // named deploy ground, never the forward vicinity - holding
+      // where the mode points is how weak lines ended up
+      // mid-map (BetaStar 50/47 walk-out). Formation slots above
+      // still outrank it for slotted hulls.
+      .orElse(?(squad.battlePosture.contains(ClusterPosture.HoldLine), squad.holdAnchor, None))
       // Attack goal outranks consensus (owner order): an attack squad
       // committed to a forward objective walks there steadily instead
       // of milling home on a lost vote - the duel owns contact frames,

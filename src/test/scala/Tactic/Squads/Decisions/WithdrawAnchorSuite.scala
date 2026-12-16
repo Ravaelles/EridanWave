@@ -29,6 +29,17 @@ class WithdrawAnchorSuite extends AnyFunSuite {
     assert(WithdrawAnchor.deployPoint((50.0, 50.0), (50.0, 50.0)) == ((50.0, 50.0)))
   }
 
+  test("a drastically weaker line holds its natural choke, never the middle") {
+    // Owner order (BetaStar): both scores at or below 110 the
+    // army defends the natural choke mouth only - walking the
+    // middle while outmatched donates the game for nothing.
+    assert(WithdrawAnchor.weakHoldScore == 110.0)
+    assert(WithdrawAnchor.holdChokeIsNatural(unitsScore = 50.0, totalScore = 47.0))
+    assert(WithdrawAnchor.holdChokeIsNatural(unitsScore = 110.0, totalScore = 110.0))
+    assert( ! WithdrawAnchor.holdChokeIsNatural(unitsScore = 110.1, totalScore = 100.0))
+    assert( ! WithdrawAnchor.holdChokeIsNatural(unitsScore = 100.0, totalScore = 110.1))
+  }
+
   test("the tripwire band sits inside the deploy line") {
     // Paired band (6.5 tripwire / 7 deploy): a hull inside the
     // tripwire is a detected fault ordered back to the deploy

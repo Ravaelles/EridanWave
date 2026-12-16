@@ -35,6 +35,17 @@ object WithdrawAnchor {
   def insideTripwire(distTiles: Double): Boolean =
     distTiles < tripwireTiles
 
+  /** Drastically-weak bar, in combat-eval score (owner order):
+    * at or below this in both scores the line defends its
+    * natural choke only - walking the middle while outmatched
+    * donates the game for nothing (BetaStar 50/47 walk-out). */
+  val weakHoldScore: Double = 110.0
+
+  /** Natural-choke hold (pure scores for the suite): drastically
+    * weaker in both unit and total strength. */
+  def holdChokeIsNatural(unitsScore: Double, totalScore: Double): Boolean =
+    unitsScore <= weakHoldScore && totalScore <= weakHoldScore
+
   /** Deploy point (pure geometry for the suite): deployTiles
     * from the choke center toward home. Home on the choke
     * itself names no direction - the choke center stands. */

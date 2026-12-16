@@ -622,9 +622,15 @@ class SquadAttack extends Squad {
     // where the hulls happen to stand. Stored beside the posture
     // so the march executes it; a hull inside the tripwire walks
     // back out to the deploy ground (the fault ledgers below).
+    // Weak lines hold the natural choke (owner order, BetaStar
+    // walk-out): drastically weaker in both scores, the deploy
+    // anchor is our natural mouth, never the middle.
     holdChokePixel =
-      if (posture == ClusterPosture.HoldLine) Chokes.middleChoke.orElse(Chokes.naturalChoke).map(_.pixelCenter)
-      else None
+      if (posture == ClusterPosture.HoldLine) {
+        if (WithdrawAnchor.holdChokeIsNatural(unitsAdvantage, rawAdvantage * 100.0))
+          Chokes.naturalChoke.orElse(Chokes.middleChoke).map(_.pixelCenter)
+        else Chokes.middleChoke.orElse(Chokes.naturalChoke).map(_.pixelCenter)
+      } else None
     holdAnchorPixel = holdChokePixel.flatMap(choke => {
       val home = homeConsensus
       val (dx, dy) = WithdrawAnchor.deployPoint((choke.x.toDouble, choke.y.toDouble), (home.x.toDouble, home.y.toDouble))
