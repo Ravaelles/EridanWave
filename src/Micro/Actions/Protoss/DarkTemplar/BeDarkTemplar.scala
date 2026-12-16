@@ -14,8 +14,9 @@ import Utilities.Time.Seconds
 import Utilities.?
 
 /**
- * Dark Templar brain: detectors outrank everything (retreat, then
- * evade), then snipe lone mines, otherwise hunt visible hittable
+ * Dark Templar brain: detectors outrank everything (evade, then
+ * retreat - the retreat never pre-empts the eye dodge), then snipe
+ * lone mines, otherwise hunt visible hittable
  * enemies first and freshly remembered contacts second - never unseen
  * ground. March and
  * formations are bypassed elsewhere (no slots, no waiting, no rally), so
@@ -34,15 +35,18 @@ object BeDarkTemplar extends Action {
   override def allowed(unit: FriendlyUnitInfo): Boolean = Protoss.DarkTemplar(unit)
 
   override protected def perform(unit: FriendlyUnitInfo): UnitControl = {
-    // Revealed is revealed (owner order, Steamhammer f17746): a seen
-    // Templar is a dead Templar, so a blown hide runs for safety first
-    // and never hunts, snipes or holds through detection - the ghost
-    // walk below died walking into the army that owned the tile.
-    if (detectedRetreat(unit)) return UnitControl.claimedIf(! unit.ready)
-
-    // Detectors outrank everything: a seen Templar is a dead Templar, so
-    // evade first and never hunt, snipe or hold through detection.
+    // Detectors outrank everything (owner order): a seen Templar is
+    // a dead Templar, so the eye dodge runs first and never hunts,
+    // snipes or holds through detection - and the retreat below
+    // never pre-empts it: running for home through the eye and the
+    // army behind it died at Steamhammer f17746's tile.
     if (evadeDetector(unit)) return UnitControl.claimedIf(! unit.ready)
+
+    // Revealed is revealed: a blown hide runs directly away from
+    // the enemy army (never the homeward safety pixel, whose road
+    // leads through the guns that found it) and never hunts,
+    // snipes or holds through detection.
+    if (detectedRetreat(unit)) return UnitControl.claimedIf(! unit.ready)
 
     // Shot is seen: while a ranged threat's reach plus the hide band
     // touches the Templar, no re-attack - run first, hunt later.
@@ -87,10 +91,13 @@ object BeDarkTemplar extends Action {
 
   /**
    * Detected retreat (thin game seam over the pure kernel): a revealed
-   * or shot Templar whose cloak no longer protects it falls back to
-   * safety - the retreat equivalent, not a four-tile step that
-   * re-engages next frame. The lone-detector hold stays: full shields
-   * with no attacker near cost nothing yet, so the hunt holds.
+   * or shot Templar whose cloak no longer protects it runs directly
+   * away from the enemy army - never toward home, whose road leads
+   * through the guns that found it. The retreat equivalent, not a
+   * four-tile step that re-engages next frame. The lone-detector
+   * hold stays: full shields with no attacker near cost nothing
+   * yet, so the hunt holds. No army in sight (an unseen eye only):
+   * the old safety fallback stands.
    */
   private def detectedRetreat(unit: FriendlyUnitInfo): Boolean = {
     val shieldsDown = unit.unitClass.maxShields - unit.shieldPoints
@@ -98,6 +105,9 @@ object BeDarkTemplar extends Action {
       t.canAttack(unit) && unit.tileDistanceEdge(t) < DarkTemplarEvade.holdVsDetectorTiles)
     if ( ! DarkTemplarEvade.shouldRetreatDetected(
       unit.tile.enemyDetected, unit.underAttack, shieldsDown, attackerNear)) return false
+
+    val army = unit.matchups.threats.view.filter(t => t.alive && t.unitClass.isWarrior)
+    if (army.nonEmpty) return fleeAway(unit, Maff.centroid(army.map(_.pixel).toSeq), "DarkTemplarRetreat")
 
     unit.agent.toAttack = None
     unit.agent.act("DarkTemplarRetreat")
