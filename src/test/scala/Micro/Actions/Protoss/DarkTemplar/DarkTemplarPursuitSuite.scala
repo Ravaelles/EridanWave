@@ -12,6 +12,23 @@ class DarkTemplarPursuitSuite extends AnyFunSuite {
     assert( ! DarkTemplarPursuit.shouldDropGhost(distTilesToGhost = 0.0, ghostVisible = true))
   }
 
+  test("a moving hull inside three tiles of an unengageable memory re-picks, nothing else does") {
+    // Owner order: walking at a ghost that cannot be hit donates the
+    // walk - the hunt drops it for this frame and keeps going instead
+    // of standing the arrival out. A victim in range never yields (the
+    // volley is the point), visible victims never yield (closing the
+    // last tile is the kill), standing hulls keep today's hold, and
+    // far fixes keep walking.
+    assert(DarkTemplarPursuit.walkStopTiles == 3.0)
+    assert(DarkTemplarPursuit.shouldYieldStale(distTilesToGhost = 3.0, ghostVisible = false, moving = true, inRange = false))
+    assert(DarkTemplarPursuit.shouldYieldStale(distTilesToGhost = 0.0, ghostVisible = false, moving = true, inRange = false))
+    assert( ! DarkTemplarPursuit.shouldYieldStale(distTilesToGhost = 3.01, ghostVisible = false, moving = true, inRange = false))
+    assert( ! DarkTemplarPursuit.shouldYieldStale(distTilesToGhost = 3.0, ghostVisible = true, moving = true, inRange = false))
+    assert( ! DarkTemplarPursuit.shouldYieldStale(distTilesToGhost = 3.0, ghostVisible = false, moving = false, inRange = false))
+    assert( ! DarkTemplarPursuit.shouldYieldStale(distTilesToGhost = 3.0, ghostVisible = false, moving = true, inRange = true))
+    assert( ! DarkTemplarPursuit.shouldYieldStale(distTilesToGhost = 0.0, ghostVisible = true, moving = true, inRange = true))
+  }
+
   test("a contactless hunter past the band rejoins a fighting squad") {
     assert(DarkTemplarPursuit.shouldRejoinSquad(distTilesToSquad = 14.01, squadFighting = true, hasLocalContact = false))
     assert( ! DarkTemplarPursuit.shouldRejoinSquad(distTilesToSquad = 14.0, squadFighting = true, hasLocalContact = false))

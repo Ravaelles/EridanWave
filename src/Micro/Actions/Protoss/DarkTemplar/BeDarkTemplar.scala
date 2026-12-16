@@ -395,34 +395,51 @@ object BeDarkTemplar extends Action {
     target match {
       case Some(t) =>
         unit.agent.act("DarkTemplarHunt")
-        if (unit.inRangeToAttack(t)) Commander.attack(unit)
-        else {
-          unit.agent.forceTo(t.pixel)
-          Commander.move(unit)
+        // Walk-stop guard (owner order): already moving inside three tiles
+        // of a memory that cannot be engaged - the fix is stale, so drop
+        // it and re-pick instead of standing the arrival out. Visible
+        // victims never yield: closing the last tile is the kill.
+        if (DarkTemplarPursuit.shouldYieldStale(
+          unit.tileDistanceEdge(t), t.visible, unit.moving, unit.inRangeToAttack(t))) {
+          unit.agent.toAttack = rememberedContact(unit, Some(t))
         }
-      case None =>
-        // Lone raiders march on the enemy base instead of holding empty
-        // ground: standing still donates time while the hunt has nothing,
-        // and the squad's rejoin leg does not apply to hunters operating
-        // alone. Only when the base is known; an unscouted map sweeps
-        // the freshest live memory instead of holding for a base that
-        // may not exist - standing on an empty pixel while enemies live
-        // elsewhere is how raids rot. Truly nothing known keeps the old
-        // hold-and-rejoin.
-        With.scouting.enemyMain match {
-          case Some(base) =>
-            unit.agent.act("DarkTemplarMarch")
-            unit.agent.forceTo(base.heart.center)
+        unit.agent.toAttack match {
+          case Some(fresh) if unit.inRangeToAttack(fresh) => Commander.attack(unit)
+          case Some(fresh) =>
+            unit.agent.forceTo(fresh.pixel)
             Commander.move(unit)
           case None =>
-            unit.agent.act("DarkTemplarHold")
-            if ( ! rejoinSquad(unit)) {
-              Maff.minBy(With.units.enemy.view.filter(_.alive))(unit.pixelDistanceCenter(_)).foreach(foe => {
-                unit.agent.act("DarkTemplarMarch")
-                unit.agent.forceTo(foe.pixel)
-                Commander.move(unit)
-              })
-            }
+            huntHold(unit)
+        }
+      case None =>
+        huntHold(unit)
+    }
+  }
+
+  /**
+   * No fix to walk (thin split of the hunt above): lone raiders march
+   * on the enemy base instead of holding empty ground - standing still
+   * donates time while the hunt has nothing, and the squad's rejoin leg
+   * does not apply to hunters operating alone. Only when the base is
+   * known; an unscouted map sweeps the freshest live memory instead of
+   * holding for a base that may not exist - standing on an empty pixel
+   * while enemies live elsewhere is how raids rot. Truly nothing known
+   * keeps the old hold-and-rejoin.
+   */
+  private def huntHold(unit: FriendlyUnitInfo): Unit = {
+    With.scouting.enemyMain match {
+      case Some(base) =>
+        unit.agent.act("DarkTemplarMarch")
+        unit.agent.forceTo(base.heart.center)
+        Commander.move(unit)
+      case None =>
+        unit.agent.act("DarkTemplarHold")
+        if ( ! rejoinSquad(unit)) {
+          Maff.minBy(With.units.enemy.view.filter(_.alive))(unit.pixelDistanceCenter(_)).foreach(foe => {
+            unit.agent.act("DarkTemplarMarch")
+            unit.agent.forceTo(foe.pixel)
+            Commander.move(unit)
+          })
         }
     }
   }
@@ -541,13 +558,14 @@ object BeDarkTemplar extends Action {
         .filter(d => (d.likelyStillThere || (Zerg.Overlord(d) && ! d.busted && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen)))) && ! Terran.SpiderMine(d))
         .map(d => (d.pixel, d.sightPixels.toDouble)).toSeq)
 
-  private def rememberedContact(unit: FriendlyUnitInfo): Option[UnitInfo] =
+  private def rememberedContact(unit: FriendlyUnitInfo, skip: Option[UnitInfo] = None): Option[UnitInfo] =
     Maff.maxBy(With.units.enemy.filter(e =>
       ! e.visible
       && unit.canAttack(e)
       && DarkTemplarTargets.isPrey(e.unitClass)
       && ! coveredByDetector(unit, e)
       && ! raidLeashed(unit, e)
+      && skip.forall(s => s.id != e.id)
       && ! DarkTemplarPursuit.ghostDropped(
         unit.id, e.id,
         arrivedUnseen = DarkTemplarPursuit.shouldDropGhost(unit.tileDistanceEdge(e), e.visible),

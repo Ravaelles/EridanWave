@@ -54,6 +54,19 @@ object DarkTemplarPursuit {
     ! ghostVisible && distTilesToGhost <= arriveTiles
 
   /**
+   * Walk-stop release, in tiles (owner order): a hull already moving
+   * inside this of a memory it cannot engage holds a stale fix - the
+   * walk keeps going at a fresh fix instead of standing the arrival
+   * out. A victim in range never releases (the volley is the point),
+   * and visible victims never release either: closing the last tile
+   * is the kill, never a re-pick.
+   */
+  val walkStopTiles: Double = 3.0
+
+  def shouldYieldStale(distTilesToGhost: Double, ghostVisible: Boolean, moving: Boolean, inRange: Boolean): Boolean =
+    ! inRange && ! ghostVisible && moving && distTilesToGhost <= walkStopTiles
+
+  /**
    * Rejoin the fighting squad (pure flags for the suite): no local
    * contact, the squad fights without us, past the shared drift band
    * (the same fourteen tiles `ClusterCohesion` owns - one band, two
