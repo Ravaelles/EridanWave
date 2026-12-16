@@ -28,7 +28,11 @@ class PackCohesionSuite extends AnyFunSuite {
     assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 0.0, 300.0).contains("supreme-centroid"))
     assert(PackCohesion.row(retreating = false, inSlot = false, 5.0, 0.0, 100.0).isEmpty)
     assert(PackCohesion.row(retreating = false, inSlot = false, 0.0, 0.0, 100.0).isEmpty)
-    assert(PackCohesion.row(retreating = true, inSlot = false, 30.0, 9.0, 100.0).isEmpty)
+    // Retreating reinforcements rejoin the median first: past the
+    // band the centroid row walks even under a retreat verdict
+    // (Steamhammer f6423 - fresh hulls marched home past the army
+    // they were sent to join). Distance is physical truth.
+    assert(PackCohesion.row(retreating = true, inSlot = false, 30.0, 9.0, 100.0).contains("supreme-centroid"))
   }
 
   test("a mateless hull walks the anchor unless the local duel runs fifty hot") {

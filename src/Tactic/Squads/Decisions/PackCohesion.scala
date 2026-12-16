@@ -16,7 +16,10 @@ import Utilities.?
  * - supreme-mate: with no squadmate inside a tile and a half the hull
  *   walks the anchor, however close to it - the duel there would be
  *   fought alone.
- * Retreating hulls walk their own way out, never the anchor. The soft
+ * Retreating hulls keep the mate row's exemption - rallying into the
+ * guns just fled donates the hull - but the centroid row walks even
+ * under a retreat verdict: fresh reinforcements rejoin the median
+ * first (Steamhammer f6423), distance is physical truth. The soft
  * rally (clear ground only), the vanguard outlier, the battle drift and
  * the close-ranks join keep their own gates beside it - this owns the
  * unconditional walk home, never their frames.
@@ -72,16 +75,17 @@ object PackCohesion extends BehaviorContract {
 
   /**
    * Hard-recall verdict (pure flags for the suite, owner order: the squad
-   * never splits): which walk-home rule fires, if any. Retreating hulls
-   * walk their own way out, never the anchor - rallying into the line
-   * just left feeds the guns just fled. A hull inside its formation
-   * station is in formation by definition - no walk. Otherwise two rows,
-   * first wins: past five tiles of the fighting-front anchor the hull
-   * walks it, company or not (a detached pair is still detached); with
-   * no squadmate inside a tile the hull walks the anchor, however close
+   * never splits): which walk-home rule fires, if any. A hull inside its
+   * formation station is in formation by definition - no walk. Otherwise
+   * two rows, first wins: past five tiles of the fighting-front anchor
+   * the hull walks it, company or not (a detached pair is still
+   * detached) - even retreating, because fresh reinforcements rejoin
+   * the median before any homeward answer (Steamhammer f6423); with no
+   * squadmate inside a tile the hull walks the anchor, however close
    * to it - unless the local duel runs fifty percent hot, in which case
-   * the won fight owns the spread. Ladder and UMS alike: distance is
-   * physical truth, not matchup doctrine.
+   * the won fight owns the spread. The mate row keeps the retreat
+   * exemption: rallying into the guns just fled feeds them. Ladder and
+   * UMS alike: distance is physical truth, not matchup doctrine.
    */
   def row(
     retreating: Boolean,
@@ -89,9 +93,9 @@ object PackCohesion extends BehaviorContract {
     distCentroidTiles: Double,
     nearestMateTiles: Double,
     localAdvantage: Double): Option[String] =
-    if (retreating) None
-    else if (inSlot) None
+    if (inSlot) None
     else if (distCentroidTiles > supremeCentroidTiles) Some("supreme-centroid")
+    else if (retreating) None
     else if (nearestMateTiles > supremeMateTiles && localAdvantage < supremeLocalAdvantage) Some("supreme-mate")
     else None
 

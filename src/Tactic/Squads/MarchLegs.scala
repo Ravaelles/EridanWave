@@ -135,7 +135,10 @@ object MarchLegs extends BehaviorContract {
     // the fighting front (median of cooling packmates, centroid when
     // nobody fights) instead of dueling alone. A hull inside its
     // formation station is in formation - no walk. Second only to
-    // survival and retreat, ahead of every slot, dress and attack. The march leg and the duel
+    // survival, ahead of every slot, dress and attack; under a
+    // retreat verdict the centroid row still walks (owner order,
+    // Steamhammer f6423 - reinforcements rejoin the median first),
+    // the mate row keeps its exemption. The march leg and the duel
     // behavior tick the same latch on the same anchor, so the phases
     // never disagree about who walks where (rule 11). Solo doctrines
     // keep today's feet, scouts keep their mission.
@@ -146,7 +149,7 @@ object MarchLegs extends BehaviorContract {
       .getOrElse(Double.PositiveInfinity)
     val inSlot = unit.stationEngage.exists(station => unit.pixelDistanceCenter(station) * Maff.inv32 <= PackCohesion.slotExemptTiles)
     val localAdvantage = unit.combatEval() * 100.0
-    val recalling = ! suicide && ! overwhelm && ! verdictRetreat &&
+    val recalling = ! suicide && ! overwhelm &&
       unit.unitClass.isWarrior && unit.canMove && ! unit.agent.isScout &&
       ! Protoss.Reaver(unit) && ! Protoss.DarkTemplar(unit) &&
       PackCohesion.holdRejoin(

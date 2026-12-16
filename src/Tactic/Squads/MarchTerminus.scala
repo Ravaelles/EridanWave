@@ -10,7 +10,7 @@ import Micro.Agency.FarWalkContinue
 import ProxyBwapi.Orders
 import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{ClusterPosture, DistantRecall, MarchDress, SlotDiscipline, SquadState, MarchFacts, MarchGates, MarchLabel, MarchUnit, MotionVerdict, RetreatExtraPenalties, RetreatHome, RetreatVerdict, SuicideMission}
+import Tactic.Squads.Decisions.{ClusterPosture, DistantRecall, MarchDress, PackCohesion, SlotDiscipline, SquadState, MarchFacts, MarchGates, MarchLabel, MarchUnit, MotionVerdict, RetreatExtraPenalties, RetreatHome, RetreatVerdict, SuicideMission}
 import Utilities.?
 
 /**
@@ -283,6 +283,20 @@ object MarchTerminus {
     MotionVerdict.update(unit.id, wanted, With.frame)
     val verdictDuel = MotionVerdict.held(unit.id, With.frame) == MotionVerdict.Duel
     val latched = marchUnit.copy(verdictRetreat = verdictRetreat, verdictDuel = verdictDuel)
+    // Rejoin first (owner order, Steamhammer f6423): a fresh hull
+    // still past the cohesion band walks the median anchor before
+    // any homeward answer - reinforcements marching home on the
+    // retreat verdict split the army they were sent to join. One
+    // kernel row decides both this arm and the march legs below.
+    val rallyAnchor = PackCohesion.rallyAnchor(squad, unit)
+    val rejoinFirst = PackCohesion.shouldRejoin(
+      retreating = verdictRetreat,
+      inSlot = unit.stationEngage.exists(station => unit.pixelDistanceCenter(station) * Maff.inv32 <= PackCohesion.slotExemptTiles),
+      distCentroidTiles = unit.pixelDistanceCenter(rallyAnchor) * Maff.inv32,
+      nearestMateTiles = squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior)
+        .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
+        .getOrElse(Double.PositiveInfinity),
+      localAdvantage = unit.combatEval() * 100.0)
     // Distant recall (owner order, BetaStar drift): a small healthy force
     // far from home walks the main instead of milling out there. Dying
     // hulls keep their flee, scouts keep their mission, solo blades keep
@@ -311,7 +325,12 @@ object MarchTerminus {
         // falls through to the legs instead, so the line marches instead
         // of milling home. The token minted beside armyRetreat above:
         // this arm never re-reads the bus, so the label cannot throw.
-        (MarchHome.getReturn(unit, squad, defaultReturn), MarchLabel.Retreating(retreatToken.get), false)
+        // Rejoin first (owner order, Steamhammer f6423): past the
+        // cohesion band the hull walks the median anchor, not home -
+        // the retreat owns hulls that are with the army, never the
+        // reinforcements still walking to it.
+        if (rejoinFirst) (rallyAnchor, MarchLabel.RallyingToPack, false)
+        else (MarchHome.getReturn(unit, squad, defaultReturn), MarchLabel.Retreating(retreatToken.get), false)
       case None if verdictRetreat =>
         // Personal retreat holds (owner order, BetaStar split): the duel
         // walks its own way out while the army fights on - the march
@@ -319,7 +338,7 @@ object MarchTerminus {
         // Never a slot while fighting; dress owns the handback. No token
         // mints here: only the army verdict designates home.
         (unit.pixel, MarchLabel.WaitingForPack, false)
-      case None if farHome && mainHeart.isDefined =>
+      case None if farHome && mainHeart.isDefined && ! rejoinFirst =>
         // A lost healthy hull walks the main outright - no slots, no
         // dress, no advance while fifty-plus tiles out with a small
         // army. The duel still owns contact frames; the march owns the
