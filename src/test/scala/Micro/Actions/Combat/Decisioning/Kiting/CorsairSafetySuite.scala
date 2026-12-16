@@ -21,4 +21,14 @@ class CorsairSafetySuite extends AnyFunSuite {
     assert(CorsairSafety.avoidanceMarginTiles(-0.5) == 1.8)
     assert(CorsairSafety.avoidanceMarginTiles(2.0) == 6.8)
   }
+
+  test("the scourge trigger runs two tiles early") {
+    // Owner order: Scourge is the deadliest thing a Corsair can
+    // meet - deadlier than static guns - so the dodge fires two
+    // tiles sooner than the old range edge, whatever the hull's
+    // own air range is.
+    assert(CorsairSafety.scourgeEarlyTiles == 2.0)
+    assert(CorsairSafety.scourgeTriggerPixels(canAttackAirRangePixels = 192.0) == 288.0)
+    assert(CorsairSafety.scourgeTriggerPixels(canAttackAirRangePixels = 0.0) == 160.0)
+  }
 }

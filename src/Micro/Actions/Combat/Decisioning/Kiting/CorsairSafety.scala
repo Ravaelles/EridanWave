@@ -28,4 +28,16 @@ object CorsairSafety {
 
   def avoidanceMarginPixels(unit: FriendlyUnitInfo): Double =
     if (Protoss.Corsair(unit)) WoundMargin(baseMarginTiles, baseMarginTiles + woundBonusTiles).pixels(unit.woundPercent()) else 32.0
+
+  /** Scourge early warning, in tiles (owner order): the dodge
+    * fires this much sooner than the old range edge - Scourge
+    * is the deadliest thing a Corsair can meet, deadlier than
+    * static guns, so the run starts before the dive commits. */
+  val scourgeEarlyTiles: Double = 2.0
+
+  /** Scourge trigger, in pixels (pure numbers for the suite):
+    * past the hull's own air reach (three-tile floor), plus the
+    * early warning. */
+  def scourgeTriggerPixels(canAttackAirRangePixels: Double): Double =
+    Math.max(96.0, 32.0 + canAttackAirRangePixels) + scourgeEarlyTiles * 32.0
 }

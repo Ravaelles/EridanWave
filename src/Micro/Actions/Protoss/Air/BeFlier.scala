@@ -5,6 +5,7 @@ import Debugging.Visualizations.Forces
 import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.Action
+import Micro.Actions.Combat.Decisioning.Kiting.CorsairSafety
 import Micro.Actions.Combat.Maneuvering.{AirFlee, AirStaticStandoff}
 import Micro.Agency.Commander
 import Micro.Coordination.Pathing.MicroPathing
@@ -29,13 +30,12 @@ object BeFlier extends Action {
   override def allowed(unit: FriendlyUnitInfo): Boolean = unit.airborne && unit.canMove && ! unit.unitClass.isBuilding && ! unit.isTransport
 
   override protected def perform(unit: FriendlyUnitInfo): UnitControl = {
-    // Static guns first, always: no flyer ever trades inside a gun
-    // building's keep-off, and the jittered leg breaks shared-ray mills.
-    if (AirStaticStandoff.act(unit)) return UnitControl.claimedIf(! unit.ready)
-
+    // Scourge first, always (owner order): no other unit is
+    // deadlier to a flyer - not even static guns - so the dodge
+    // outranks the standoff below and fires two tiles early.
     val scourge = unit.matchups.threats
       .filter(Zerg.Scourge)
-      .filter(_.pixelDistanceEdge(unit) < Math.max(96, if (unit.canAttackAir) 32 + unit.pixelRangeAir else 9))
+      .filter(_.pixelDistanceEdge(unit) < CorsairSafety.scourgeTriggerPixels(if (unit.canAttackAir) unit.pixelRangeAir else 0.0))
       .toVector
 
     if (scourge.nonEmpty) {
@@ -54,7 +54,12 @@ object BeFlier extends Action {
         Commander.move(unit)
       }
     }
-    // Survival owns the frame: once the Scourge dodge above moved, the
+    // Static guns second: no flyer trades inside a gun building's
+    // keep-off, and the jittered leg breaks shared-ray mills - but
+    // never ahead of a Scourge dive.
+    if (AirStaticStandoff.act(unit)) return UnitControl.claimedIf(! unit.ready)
+
+    // Survival owns the frame: once a dodge above moved, the
     // ground leg below must not overwrite its destination with a
     // suppressed order.
     if (unit.unready) return UnitControl.claimedIf(! unit.ready)
