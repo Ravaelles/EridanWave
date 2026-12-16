@@ -201,6 +201,11 @@ implementation order once the owner gives the go:
    Regroup only when no enemy can reach any hull even with five tiles
    of extra reach; otherwise keep running. One latched regroup
    verdict, no per-unit vote.
+   Status 2026-12-16: shipped as the `FeedForward.clearOfReach`
+   guard on the Withdraw->Regroup exit in `ClusterPosture.next`
+   (Fight and contact HoldLine exits untouched), seam-fed from
+   `SquadAttack.updatePosture`; `RetreatRegroupGuardScenarioSuite`
+   pins both phases. Feed-forward waves (item 4) remain open.
 3. **Retreat modes.** Compute `hasSlowPrecious` (Reaver or High
    Templar aboard) once per squad per frame. Slow hulls aboard ->
    CAUTIOUS: anchor waits, pace capped to the escort, staged bands.

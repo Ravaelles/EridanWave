@@ -38,7 +38,7 @@ import Tactic.Squads.Decisions.RetreatAllowed
 import Tactic.Squads.ContainStatus
 import Utilities.?
 import Tactic.Squads.Decisions.VoteConfirmation
-import Tactic.Squads.Decisions.{RetreatModes, WithdrawAnchor}
+import Tactic.Squads.Decisions.{FeedForward, RetreatModes, WithdrawAnchor}
 import Tactic.Squads.Decisions.SuicideMission
 import Tactic.Squads.MarchOrders
 import Tactic.Squads.Squad
@@ -523,9 +523,20 @@ class SquadAttack extends Squad {
       e.alive && e.likelyStillThere && e.unitClass.attacksGround))(_.pixelDistanceCenter(centroidGround))
       .map(e => e.pixelDistanceCenter(centroidGround) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     val proxyRush = With.enemies.exists(_.isTerran) && With.fingerprints.proxyRax()
-    val next = ClusterPosture.next(posture, fighting, coverage, advantage, contact, With.frame - withdrawStartFrame, ! With.umsMode,
-      RetreatAllowed.forCluster(expeditionAdvantage, nearestArmed, proxyRush, MacroFacts.enemyHardCounterKnown),
-      forceFight = With.umsMode)
+    // Regroup guard (owner order): the calm Regroup exit needs
+    // the nearest foe clear of its reach plus five tiles -
+    // centroid proxy, same vintage nearestArmed reads below.
+    val regroupClear = {
+      val foes = battleEnemies.filter(_.alive)
+      if (foes.isEmpty) true
+      else FeedForward.clearOfReach(
+        foes.map(f => f.pixelDistanceCenter(centroidGround) * Maff.inv32).min,
+        foes.map(f => f.pixelRangeMax * Maff.inv32).max)
+    }
+    val next = ClusterPosture.next(posture, fighting, coverage, advantage, inContact = contact, framesSinceWithdraw = With.frame - withdrawStartFrame, canWithdraw = ! With.umsMode,
+      retreatAllowed = RetreatAllowed.forCluster(expeditionAdvantage, nearestArmed, proxyRush, MacroFacts.enemyHardCounterKnown),
+      forceFight = With.umsMode,
+      regroupClear = regroupClear)
     // Tankless force: Dragoons attack a Terran with no tanks instead of
     // posing for guns that are not there. This votes posture Fight - the
     // walk stays on the slots and the duel still releases through the

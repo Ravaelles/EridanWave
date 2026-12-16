@@ -82,7 +82,8 @@ object ClusterPosture {
     framesSinceWithdraw: Int,
     canWithdraw: Boolean = true,
     retreatAllowed: Boolean = true,
-    forceFight: Boolean = false): Posture = {
+    forceFight: Boolean = false,
+    regroupClear: Boolean = true): Posture = {
     if (forceFight) return Fight
     if ( ! retreatAllowed) return band(current, advantageRatio, inContact)
 
@@ -93,7 +94,15 @@ object ClusterPosture {
     if (current == Withdraw) {
       if (RetreatExtraPenalties.shouldHoldWithdraw(framesSinceWithdraw)) return Withdraw
 
-      if (fightingFraction > stopWithdrawAbove && advantageRatio >= withdrawBelowAdvantage) return band(current, advantageRatio, inContact)
+      if (fightingFraction > stopWithdrawAbove && advantageRatio >= withdrawBelowAdvantage) {
+        // Regroup guard (owner order): leaving for a calm Regroup
+        // needs the enemy clear of reach plus five - inside the
+        // band the run continues. Counterattack and contact
+        // holds are not regroups and keep their exits.
+        val target = band(current, advantageRatio, inContact)
+
+        return if (target == Regroup && ! regroupClear) Withdraw else target
+      }
 
       return Withdraw
     }

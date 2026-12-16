@@ -13,8 +13,9 @@ class ClusterPostureSuite extends AnyFunSuite {
     inContact: Boolean = true,
     sinceWithdraw: Int = 1000,
     retreatAllowed: Boolean = true,
-    forceFight: Boolean = false): Posture =
-    ClusterPosture.next(current, fighting, coverage, advantage, inContact, sinceWithdraw, retreatAllowed = retreatAllowed, forceFight = forceFight)
+    forceFight: Boolean = false,
+    regroupClear: Boolean = true): Posture =
+    ClusterPosture.next(current, fighting, coverage, advantage, inContact, sinceWithdraw, retreatAllowed = retreatAllowed, forceFight = forceFight, regroupClear = regroupClear)
 
   test("no forecast never flips anything") {
     assert(next(Fight, coverage = 0.4) == Fight)
@@ -41,6 +42,17 @@ class ClusterPostureSuite extends AnyFunSuite {
     assert(next(Withdraw, fighting = 0.9, advantage = 1.2, sinceWithdraw = 500) == HoldLine)
     assert(next(Withdraw, fighting = 0.9, advantage = 1.2, sinceWithdraw = 500, inContact = false) == Regroup)
     assert(next(Withdraw, fighting = 0.9, advantage = 2.0, sinceWithdraw = 500) == Fight)
+  }
+
+  test("regroup waits while a foe still reaches the line") {
+    // Owner order (regroup guard): leaving Withdraw for a calm
+    // Regroup needs the enemy clear of reach plus five - inside
+    // the band the run continues. Counterattack (Fight) and
+    // standing in contact (HoldLine) are not regroups.
+    assert(next(Withdraw, fighting = 0.9, advantage = 1.2, sinceWithdraw = 500, inContact = false, regroupClear = false) == Withdraw)
+    assert(next(Withdraw, fighting = 0.9, advantage = 1.2, sinceWithdraw = 500, inContact = false, regroupClear = true) == Regroup)
+    assert(next(Withdraw, fighting = 0.9, advantage = 2.0, sinceWithdraw = 500, regroupClear = false) == Fight)
+    assert(next(Withdraw, fighting = 0.9, advantage = 1.2, sinceWithdraw = 500, regroupClear = false) == HoldLine)
   }
 
   test("superiority fights, parity holds the line, calm regroups") {
