@@ -7,7 +7,7 @@ import Mathematics.Maff
 import Mathematics.Points.Pixel
 import Micro.Formation.{FormationStyleDisengage, FormationStyleGuard}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{NaturalChokeRetreat, WithdrawAnchor}
+import Tactic.Squads.Decisions.{NaturalChokeRetreat, RetreatModes, WithdrawAnchor}
 import Utilities.?
 
 
@@ -80,8 +80,13 @@ object MarchHome {
       point.exists(c => With.paths.groundPathExists(unit.tile, c.tile))
     def row(point: Option[Pixel]): (Option[(Double, Double)], Boolean) =
       (point.map(c => (c.x.toDouble, c.y.toDouble)), reaches(point))
+    // Retreat mode (owner order): FAST runs the full chain home
+    // at once; CAUTIOUS (slow precious aboard) waits at each
+    // anchor - the wait is the pace cap. Weak PvZ keeps its
+    // natural-first receive above both.
     val chain =
       if (weakPvZ) Seq(row(natural), row(middle))
+      else if (squad.retreatMode.contains(RetreatModes.Fast)) Seq(row(Some(home)), row(middle), row(natural))
       else Seq(row(middle), row(natural))
 
     val (ax, ay) = WithdrawAnchor.anchor((home.x.toDouble, home.y.toDouble), chain)

@@ -16,7 +16,7 @@ import Tactic.Tactics.Tactic
 import Utilities.?
 
 import scala.collection.mutable.ArrayBuffer
-import Tactic.Squads.Decisions.ClusterPosture
+import Tactic.Squads.Decisions.{ClusterPosture, RetreatModes}
 import Tactic.Squads.Decisions.VoteConfirmation
 import Tactic.Squads.Group.FriendlyUnitGroup
 
@@ -55,6 +55,15 @@ abstract class Squad extends Tactic with FriendlyUnitGroup with BehaviorContract
    * the march keeps today's hold-where-standing.
    */
   def holdAnchor: Option[Pixel] = None
+
+  /**
+   * Retreat mode (owner order): CAUTIOUS while slow precious
+   * hulls (Reaver, High Templar) ride this squad - the fallback
+   * anchors wait for them; FAST runs the full chain home.
+   * Squads without a roster verdict report None (anchor chain
+   * as today).
+   */
+  def retreatMode: Option[RetreatModes.Mode] = None
   /**
    * Drop-mission contract, defaulting to plain-squad behavior: no pickup
    * gate, no cargo accounting, no unload requests, no newborn claims.

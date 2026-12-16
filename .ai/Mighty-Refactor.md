@@ -206,6 +206,14 @@ implementation order once the owner gives the go:
    CAUTIOUS: anchor waits, pace capped to the escort, staged bands.
    Nobody precious -> FAST: full run. Fold today's per-unit
    exemptions into the mode, never beside it.
+   Status 2026-12-16: shipped as `RetreatModes` kernel + stored
+   squad mode beside the posture + chain-depth consumer in
+   `MarchHome` (FAST leads the chain with home; CAUTIOUS waits at
+   each anchor - the wait is the pace cap, there is no speed
+   governor). StarEngine `RetreatModeScenarioSuite` pins both
+   anchor choices. Feed-forward waves and the +5 regroup guard
+   (items 2/4) remain open design questions: wave ranking basis
+   and the regroup consumer are not settled yet.
 4. **FEED-FORWARD.** Rear hulls return to the front in waves as local
    eval improves (for example 80 -> 100 -> 120), safest first, each
    wave under the same five-tile guard. No piecemeal donations.

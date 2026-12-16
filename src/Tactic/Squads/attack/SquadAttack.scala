@@ -38,7 +38,7 @@ import Tactic.Squads.Decisions.RetreatAllowed
 import Tactic.Squads.ContainStatus
 import Utilities.?
 import Tactic.Squads.Decisions.VoteConfirmation
-import Tactic.Squads.Decisions.WithdrawAnchor
+import Tactic.Squads.Decisions.{RetreatModes, WithdrawAnchor}
 import Tactic.Squads.Decisions.SuicideMission
 import Tactic.Squads.MarchOrders
 import Tactic.Squads.Squad
@@ -83,6 +83,7 @@ class SquadAttack extends Squad {
   var posture: ClusterPosture.Posture = ClusterPosture.Fight
   private var holdAnchorPixel: Option[Pixel] = None
   private var holdChokePixel: Option[Pixel] = None
+  private var retreatModeValue: RetreatModes.Mode = RetreatModes.Fast
   var roles: Map[Int, ClusterRoles.Role] = Map.empty
   private var withdrawStartFrame: Int = 0
   // Contain-leave proposals need consecutive confirmation (the contain
@@ -106,6 +107,10 @@ class SquadAttack extends Squad {
   // Hold-at-anchor ground beside the posture (owner order): the
   // march holding leg walks here while HoldLine stands.
   override def holdAnchor: Option[Pixel] = holdAnchorPixel
+
+  // Retreat mode beside the posture (owner order): computed once
+  // per tick from the roster - slow precious hulls set the pace.
+  override def retreatMode: Option[RetreatModes.Mode] = Some(retreatModeValue)
 
   // Rearguard cover: the role table names the covering hulls while the
   // posture says Withdraw; everyone else walks the march.
@@ -590,6 +595,10 @@ class SquadAttack extends Squad {
     holdChokePixel.foreach(choke => units.foreach(u =>
       if (WithdrawAnchor.insideTripwire(u.pixelDistanceCenter(choke) * Maff.inv32))
         Debugging.Probe.note("HoldTripwire", u.id, "inside")))
+    // Retreat mode (owner order): Reaver or High Templar aboard
+    // sets the chain's pace - anchors wait for the escort.
+    retreatModeValue = RetreatModes.decide(units.exists(u =>
+      u.alive && (Protoss.Reaver(u) || Protoss.HighTemplar(u))))
     huntMarches = mode == AttackModes.HuntContact && advantage >= ClusterPosture.withdrawBelowAdvantage
     roles = assignRolesShadow()
     Probe.note("Sim", 0, f"$posture fighting=$fighting%.2f coverage=$coverage%.2f adv=$advantage%.2f")
