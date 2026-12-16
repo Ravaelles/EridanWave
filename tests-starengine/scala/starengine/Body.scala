@@ -1,6 +1,8 @@
 package starengine
 
+import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitClasses.UnitClass
+import bwapi.UpgradeType
 
 /**
  * A body in the StarEngine world: state only, never decisions. Speeds,
@@ -36,6 +38,57 @@ final class Body(val kind: UnitClass, var x: Double, var y: Double, var hp: Doub
   var passive: Boolean = false
 
   /**
+   * Completed upgrades (type -> level): the harness stand-in for
+   * the production per-player upgrade state. Empty by default,
+   * so every existing scenario keeps base numbers bit-for-bit.
+   * Range mirrors CombatUnit's per-player caches (Singularity
+   * Charge +64, U-238 +32, Charon air +96, Muscular +32);
+   * weapon levels add per hit, armor subtracts per hit (pooled
+   * hull+shield bar, so armor approximates hull-only reduction).
+   * Cooldown modifiers (stim) are not modeled.
+   */
+  var upgrades: Map[UpgradeType, Int] = Map.empty
+
+  def hasUpgrade(u: UpgradeType): Boolean = upgrades.getOrElse(u, 0) > 0
+
+  private def rangeBonusPx(air: Boolean): Double =
+    (if (kind == Protoss.Dragoon && hasUpgrade(UpgradeType.Singularity_Charge)) 64.0 else 0.0) +
+    (if ((kind == Terran.Marine || kind == Terran.Bunker) && hasUpgrade(UpgradeType.U_238_Shells)) 32.0 else 0.0) +
+    (if (kind == Terran.Goliath && air && hasUpgrade(UpgradeType.Charon_Boosters)) 96.0 else 0.0) +
+    (if (kind == Zerg.Hydralisk && hasUpgrade(UpgradeType.Muscular_Augments)) 32.0 else 0.0)
+
+  private def weaponLevel(air: Boolean): Int = {
+    val types = kind.race match {
+      case bwapi.Race.Protoss =>
+        if (air) Seq(UpgradeType.Protoss_Air_Weapons) else Seq(UpgradeType.Protoss_Ground_Weapons)
+      case bwapi.Race.Terran =>
+        Seq(UpgradeType.Terran_Infantry_Weapons, UpgradeType.Terran_Vehicle_Weapons, UpgradeType.Terran_Ship_Weapons)
+      case bwapi.Race.Zerg =>
+        if (air) Seq(UpgradeType.Zerg_Flyer_Attacks) else Seq(UpgradeType.Zerg_Melee_Attacks, UpgradeType.Zerg_Missile_Attacks)
+      case _ => Seq.empty
+    }
+    types.map(u => upgrades.getOrElse(u, 0)).reduceOption(_ max _).getOrElse(0)
+  }
+
+  private def armorLevel: Int = {
+    val types = kind.race match {
+      case bwapi.Race.Protoss =>
+        if (kind.isFlyer) Seq(UpgradeType.Protoss_Air_Armor) else Seq(UpgradeType.Protoss_Ground_Armor)
+      case bwapi.Race.Zerg =>
+        if (kind.isFlyer) Seq(UpgradeType.Zerg_Carapace, UpgradeType.Zerg_Flyer_Carapace)
+        else Seq(UpgradeType.Zerg_Carapace)
+      case bwapi.Race.Terran =>
+        val infantry = Set(Terran.Marine, Terran.Firebat, Terran.Medic, Terran.Ghost)
+        val ships = Set(Terran.Wraith, Terran.Battlecruiser, Terran.ScienceVessel, Terran.Dropship)
+        if (infantry.contains(kind)) Seq(UpgradeType.Terran_Infantry_Armor)
+        else if (ships.contains(kind)) Seq(UpgradeType.Terran_Ship_Plating)
+        else Seq(UpgradeType.Terran_Vehicle_Plating)
+      case _ => Seq.empty
+    }
+    types.map(u => upgrades.getOrElse(u, 0)).reduceOption(_ max _).getOrElse(0)
+  }
+
+  /**
    * Cloaked hulls cannot be shot without detection (mirrors cloak plus
    * detector coverage): guns skip them unless a live foe detector's
    * sight reaches them (see World's detectorsRevealing). Off by default,
@@ -61,11 +114,16 @@ final class Body(val kind: UnitClass, var x: Double, var y: Double, var hp: Doub
 
   def speed: Double = kind.topSpeed
 
-  def rangeAgainst(foe: Body): Double =
-    if (foe.kind.isFlyer) kind.pixelRangeAir else kind.pixelRangeGround
+  def rangeAgainst(foe: Body): Double = {
+    val air = foe.kind.isFlyer
+    (if (air) kind.pixelRangeAir else kind.pixelRangeGround) + rangeBonusPx(air)
+  }
 
-  def damageAgainst(foe: Body): Int =
-    if (foe.kind.isFlyer) kind.effectiveAirDamage else kind.effectiveGroundDamage
+  def damageAgainst(foe: Body): Int = {
+    val air = foe.kind.isFlyer
+    val base = if (air) kind.effectiveAirDamage else kind.effectiveGroundDamage
+    math.max(1, base + weaponLevel(air) - foe.armorLevel)
+  }
 
   def cooldownAgainst(foe: Body): Int =
     if (foe.kind.isFlyer) kind.airDamageCooldown else kind.groundDamageCooldown

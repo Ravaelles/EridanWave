@@ -2,6 +2,7 @@ package starengine
 
 import Micro.Targeting.ProtossWallIn
 import ProxyBwapi.Races.Protoss
+import bwapi.UpgradeType
 import org.scalatest.funsuite.AnyFunSuite
 
 /**
@@ -91,6 +92,11 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
   test("three dragoons grind the screen and both gateways outside cannon range") {
     val ours = Seq(330.0, 380.0, 430.0).map(y =>
       new Body(Protoss.Dragoon, 150.0, y, Protoss.Dragoon.maxTotalHealth))
+    // Singularity Charge researched (the wall-in case): our
+    // dragoons shoot at the upgraded 192px while the wall's
+    // defenders fight at base range - the BW timing this
+    // scenario exists to prove.
+    ours.foreach(_.upgrades = Map(UpgradeType.Singularity_Charge -> 1))
     val cannons = Seq(
       new Body(Protoss.PhotonCannon, 700.0, 300.0, Protoss.PhotonCannon.maxTotalHealth),
       new Body(Protoss.PhotonCannon, 700.0, 460.0, Protoss.PhotonCannon.maxTotalHealth))
