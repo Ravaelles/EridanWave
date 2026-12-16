@@ -5,6 +5,7 @@ import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.Action
 import Micro.Actions.UnitControl
+import Micro.Actions.Combat.Decisioning.Combat.Engage.AdvanceGate
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
 import Micro.Coordination.Pushing.TrafficPriorities
 import Tactic.Squads.Decisions.ClusterPosture
@@ -189,15 +190,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
       Information.Battles.ArmyStrength.score(
         With.battles.globalAttack.us.skimStrengthUnits,
         With.battles.globalAttack.enemy.skimStrengthUnits))
-    // Committed duelists advance while no retreat is held: the sim
-    // forecasts trades, but a losing trade the unit can kite is still a
-    // duel, and without advance the technique never runs - the march
-    // walks losing duels out of the map instead of kiting them. Same
-    // held verdict the march obeys, so both phases agree. One
-    // behavior on every map (conventions rule 31): the commit is
-    // the situation, baseless maps commit every warrior upstream.
-    val committedAdvance = unit.agent.commit &&
-      ! (RetreatVerdict.heldArmy(With.frame) && ! overruled)
+    // Committed duelists advance while no retreat is held (owner
+    // order): the sim forecasts trades, but a losing trade the unit
+    // can kite is still a duel, and without advance the technique
+    // never runs - the march walks losing duels out of the map
+    // instead of kiting them. One kernel reads it (AdvanceGate):
+    // the march phase and this technique read the same seam.
+    val committedAdvance = AdvanceGate.committedAdvance(unit)
     // The dressed line owns the approach: while the far-wait holds, the
     // duel waits with the march instead of charging through it - first
     // volley plus concave beats a meeting engagement. Releases on
