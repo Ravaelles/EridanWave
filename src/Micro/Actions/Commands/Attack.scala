@@ -59,11 +59,19 @@ object Attack extends Action {
    */
   def holdsWithoutConsensus(hasSquad: Boolean, consensus: Boolean): Boolean =
     hasSquad && ! consensus
+  /**
+   * Disowned fight holds the attack (pure flags for the suite, owner order):
+   * a hull whose own intent disowns fighting never attack-moves - scouts,
+   * builders and repairers walk their own feet instead of charging a
+   * designation the duel will not honor.
+   */
+  def holdsWithoutFight(canFight: Boolean): Boolean =
+    ! canFight
   def enterCondition(unit: FriendlyUnitInfo): Boolean =
-    unit.canAttack && unit.agent.toAttack.isDefined && survivesContact(unit) && ! KiteAwayBehavior.wantsKite(unit) && ! formingHoldsAttack(unit) && ! farFromPackHoldsAttack(unit) && ! consensusHoldsAttack(unit)
+    unit.squadIntent.canFight && unit.canAttack && unit.agent.toAttack.isDefined && survivesContact(unit) && ! KiteAwayBehavior.wantsKite(unit) && ! formingHoldsAttack(unit) && ! farFromPackHoldsAttack(unit) && ! consensusHoldsAttack(unit) && ! intentHoldsAttack(unit)
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def allowed(unit: FriendlyUnitInfo): Boolean =
-    unit.canAttack && unit.agent.toAttack.isDefined && survivesContact(unit) && ! KiteAwayBehavior.wantsKite(unit) && ! formingHoldsAttack(unit) && ! farFromPackHoldsAttack(unit) && ! consensusHoldsAttack(unit)
+    unit.squadIntent.canFight && unit.canAttack && unit.agent.toAttack.isDefined && survivesContact(unit) && ! KiteAwayBehavior.wantsKite(unit) && ! formingHoldsAttack(unit) && ! farFromPackHoldsAttack(unit) && ! consensusHoldsAttack(unit) && ! intentHoldsAttack(unit)
   private def formingHoldsAttack(unit: FriendlyUnitInfo): Boolean =
     holdsForForming(
       isForming = unit.squad.exists(squad => {
@@ -99,6 +107,15 @@ object Attack extends Action {
     holdsWithoutConsensus(
       hasSquad = unit.squad.isDefined,
       consensus = unit.squad.forall(_.fightConsensus))
+
+  /**
+   * Disowned-fight hold (thin game seam over the pure kernel): a hull
+   * whose own intent disowns fighting never attack-moves - the scout
+   * walks its mission instead of charging a designation the duel
+   * will not honor.
+   */
+  private def intentHoldsAttack(unit: FriendlyUnitInfo): Boolean =
+    holdsWithoutFight(unit.squadIntent.canFight)
 
   override def perform(unit: FriendlyUnitInfo): UnitControl = {
     // A/B decided (16Drag_v_16Drag): holding a loaded gun past its duel
