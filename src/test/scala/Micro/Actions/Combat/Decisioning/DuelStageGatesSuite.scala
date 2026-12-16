@@ -27,6 +27,14 @@ class DuelStageGatesSuite extends AnyFunSuite {
     // suite pins appliesToUnit for ground hulls in the row above).
   }
 
+  test("dark templars never form up: the brain owns their feet") {
+    // Owner order (BetaStar stop-start f8204/f9346): the dress
+    // claiming ready frames alternated with the hunt - raiders
+    // duel alone, like fliers, never pose in the line.
+    TestKit.seedWorld()
+    assert( ! FormationDuelStage.enterCondition(TestKit.friendly(UnitType.Protoss_Dark_Templar, 14)))
+  }
+
   test("volleys plant for non-dancers: Wraiths and Mutalisks dance instead") {
     TestKit.seedWorld()
     assert(VolleyDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))

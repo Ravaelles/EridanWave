@@ -8,7 +8,7 @@ import Micro.Actions.Combat.Decisioning.Combat.Combat
 import Micro.Actions.Combat.Decisioning.Combat.Shared.VolleyHold
 import Micro.Actions.Combat.Decisioning.Formation.CrescentLine
 import Micro.Agency.Commander
-import ProxyBwapi.Races.Terran
+import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo}
 
 /**
@@ -186,7 +186,10 @@ object ApproachEnemyFormation extends Micro.Actions.BehaviorContract {
     * enemy warrior to it - the one anchor the crescent dresses on
     * and the push walks at. None means lone or blind pack. */
   private def matesAnchor(unit: FriendlyUnitInfo): Option[(Seq[FriendlyUnitInfo], Pixel, Pixel)] = {
-    val mates = unit.squad.map(_.units.filter(u => u.alive && u.unitClass.isWarrior)).getOrElse(Seq.empty)
+    // Dark Templars never form up (owner order, BetaStar
+    // stop-start): excluded from the arc's mates entirely, so
+    // no slot is reserved for them and they never take one.
+    val mates = unit.squad.map(_.units.filter(u => u.alive && u.unitClass.isWarrior && ! Protoss.DarkTemplar(u))).getOrElse(Seq.empty)
     if (mates.size < 2) return None
 
     val centroid = Maff.centroid(mates.map(_.pixel))

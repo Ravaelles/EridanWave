@@ -50,6 +50,16 @@ private[Decisioning] object FormationDuelStage extends BehaviorStage("Formation"
       return false
     }
 
+    // No formation for Dark Templars (owner order): raiders duel
+    // alone - the dress claiming their ready frames alternated with
+    // the hunt and the blade went stop-start across the map
+    // (BetaStar f8204/f9346). The brain owns DT feet outright.
+    if (Protoss.DarkTemplar(unit)) {
+      Debugging.Probe.note("KiteGate", unit.id, "formation-dt")
+
+      return false
+    }
+
     // Yield receipt (owner order): a hull the verdict sends away never
     // steps back into its slot - change-only, one line per hull.
     if (appliesToUnit(unit) && KiteAwayBehavior.wantsKite(unit)) {
