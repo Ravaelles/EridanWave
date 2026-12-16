@@ -112,7 +112,14 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
       lazy val candidateFoundations = placementQuery.foundations
       var candidateIndex = 0
       do {
-        if (foundation.isEmpty || builder.isEmpty) {
+        // Foundation stability (owner order, BetaStar zero-cannon):
+        // a chosen site STICKS until the filters below invalidate
+        // it. Re-picking while no builder is assigned let the
+        // candidate order flip between neighbouring tiles as
+        // workers crossed them - the builder lock released on
+        // every flip and the building never started despite
+        // banked minerals (cannons denied for a whole game).
+        if (foundation.isEmpty) {
           if (candidateIndex >= candidateFoundations.length) return
 
           foundation = Some(candidateFoundations(candidateIndex))
@@ -166,7 +173,11 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
     if (desiredTile.isEmpty) return
     if (request.minStartFrame > 0 && request.minStartFrame > With.frame + Math.max(builderTravelFrames, incomeFrames)) return
 
-    if ( ! hasSpent) { currencyLock.acquire() }
+    // Urgent buildings jump the lock queue (owner order,
+    // BetaStar zero-cannon): an emergency Forge/cannon stamps
+    // the urgent floor, so the bank serves it ahead of every
+    // pump producer instead of starving behind their locks.
+    if ( ! hasSpent) { if (request.urgent) currencyLock.acquireUrgent() else currencyLock.acquire() }
     if ( ! needBuilder) {
       builderLock.release()
       // Wait-reason tripwire (owner order, Steamhammer zero-build): a

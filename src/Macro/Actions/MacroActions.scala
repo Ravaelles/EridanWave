@@ -63,6 +63,10 @@ trait MacroActions extends MacroCounting {
   def get(quantity: Int, unit: UnitClass, labels: PlaceLabel*)            : Unit = get(quantity, unit, new PlacementQuery(unit).requireLabelYes(labels: _*))
   def get(quantity: Int, unit: UnitClass, base: Base)                     : Unit = get(quantity, unit, new PlacementQuery(unit).requireBase(base))
   def get(quantity: Int, unit: UnitClass, base: Base, labels: PlaceLabel*): Unit = get(quantity, unit, new PlacementQuery(unit).requireBase(base).requireLabelYes(labels: _*))
+  /** Emergency order (owner order, BetaStar zero-cannon): the
+    * request jumps the sim queue - its minerals reserve ahead
+    * of the pump queue instead of sliding right every replan. */
+  def getUrgent(unit: UnitClass)                                          : Unit = get(RequestUnit(unit, 1, urgentArg = true))
   def get(upgrade: Upgrade)                                               : Unit = get(RequestUpgrade(upgrade))
   def get(upgrade: Upgrade, level: Int)                                   : Unit = get(Get(level, upgrade))
   def get(tech: Tech)                                                     : Unit = get(RequestTech(tech))

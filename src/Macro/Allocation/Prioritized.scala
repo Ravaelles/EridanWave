@@ -24,5 +24,19 @@ trait Prioritized {
     }
   }
 
+  /** Urgent floor (owner order, BetaStar zero-cannon): emergency
+    * producers stamp below every sequential priority in the
+    * reset window, so the bank serves them before the pump
+    * queue that starved the Forge for nine minutes. */
+  final val urgentPriority: Int = -1000000
+
+  final def prioritizeUrgent(): Int = {
+    if (isPrioritized && _priority <= urgentPriority) _priority else {
+      _lastPrioritizationFrame = With.frame
+      _priority = urgentPriority
+      _priority
+    }
+  }
+
   def units: Seq[FriendlyUnitInfo] = With.recruiter.lockedBy(this).toSeq
 }

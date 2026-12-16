@@ -79,12 +79,12 @@ object PvPIdeas extends MacroActions {
       have(Protoss.PhotonCannon))) {
       status("DTEmergencyForge")
 
-      if ( ! have(Protoss.Forge)) get(Protoss.Forge)
+      if ( ! have(Protoss.Forge)) getUrgent(Protoss.Forge)
 
       return
     }
 
-    if (AntiDTCannon.urgentForgeNow(enemyDarkTemplarLikely, have(Protoss.Forge))) get(Protoss.Forge)
+    if (AntiDTCannon.urgentForgeNow(enemyDarkTemplarLikely, have(Protoss.Forge))) getUrgent(Protoss.Forge)
     else if (AntiDTCannon.urgentCitadelNow(enemyDarkTemplarLikely, PvPDT(), have(Protoss.Forge), have(Protoss.CitadelOfAdun))) get(Protoss.CitadelOfAdun)
     else if (AntiDTCannon.urgentArchivesNow(enemyDarkTemplarLikely, PvPDT(), have(Protoss.Forge), have(Protoss.CitadelOfAdun), have(Protoss.TemplarArchives))) get(Protoss.TemplarArchives)
   }
@@ -111,7 +111,7 @@ object PvPIdeas extends MacroActions {
    * (fixed anchor), so the production matcher never sees it as a new
    * request.
    */
-  private def requestChokeCannon(quantity: Int, startFrame: Int = 0): Unit = {
+  private def requestChokeCannon(quantity: Int, startFrame: Int = 0, urgent: Boolean = false): Unit = {
     val query = new PlacementQuery(Protoss.PhotonCannon)
       .requireBase(With.geography.ourMain)
       .requireLabelYes(Defensive)
@@ -124,7 +124,7 @@ object PvPIdeas extends MacroActions {
     // the choke pylon below owns them (an unpowered ring slot reads as
     // empty to the builder, which retries instead of building elsewhere).
     if (query.foundations.isEmpty) status("ChokeCannonNoSlot")
-    get(RequestUnit(Protoss.PhotonCannon, quantity, minStartFrameArg = startFrame, placementQueryArg = Some(query)))
+    get(RequestUnit(Protoss.PhotonCannon, quantity, minStartFrameArg = startFrame, placementQueryArg = Some(query), urgentArg = urgent))
   }
 
   /**
@@ -134,12 +134,12 @@ object PvPIdeas extends MacroActions {
    * so the future-power window covers the cannon's placement. Same
    * anchor, same ban lift; the four-tile choke ring for pylons stays.
    */
-  private def requestChokePylon(startFrame: Int = 0): Unit = {
+  private def requestChokePylon(startFrame: Int = 0, urgent: Boolean = false): Unit = {
     val query = new PlacementQuery(Protoss.Pylon)
       .requireBase(With.geography.ourMain)
       .allowMainChoke()
     chokeCannonTile.foreach(query.preferTile(_))
-    get(RequestUnit(Protoss.Pylon, 1, minStartFrameArg = startFrame, placementQueryArg = Some(query)))
+    get(RequestUnit(Protoss.Pylon, 1, minStartFrameArg = startFrame, placementQueryArg = Some(query), urgentArg = urgent))
   }
 
   private def makeObservers(): Unit = {
@@ -250,17 +250,17 @@ object PvPIdeas extends MacroActions {
       dtBuildSigns = With.fingerprints.dtRush() || enemiesHave(Protoss.CitadelOfAdun, Protoss.TemplarArchives),
       dtContactSigns = dtContactSigns)) {
       status("DTEmergencyCannon")
-      get(Protoss.Forge)
+      getUrgent(Protoss.Forge)
 
       if (bases > 1) {
-        requestTower(Protoss.PhotonCannon, 4, With.geography.ourFoyer, DefendEntrance)
+        requestTower(Protoss.PhotonCannon, 4, With.geography.ourFoyer, DefendEntrance, urgent = true)
       } else {
         // Two choke cannons, never one at the hall (owner order, BetaStar
         // k0 shutout): a lone base-edge cannon lets blades walk around it
         // to the line - the pair sits at the choke mouth instead, and the
         // wallet funds the pair, not a hall gun plus a maybe.
-        requestChokePylon()
-        requestChokeCannon(2)
+        requestChokePylon(urgent = true)
+        requestChokeCannon(2, urgent = true)
       }
 
       val needMinerals =
@@ -424,9 +424,9 @@ object PvPIdeas extends MacroActions {
             // a paced pylon behind an immediate cannon stalls the cannon
             // on power instead of starting it.
             if (bases > 1) {
-              requestTower(Protoss.Pylon, 1, With.geography.ourFoyer, DefendHall, ?(immediate, 0, pylonMinStartFrame))
+              requestTower(Protoss.Pylon, 1, With.geography.ourFoyer, DefendHall, ?(immediate, 0, pylonMinStartFrame), urgent = immediate)
             } else {
-              requestChokePylon(?(immediate || dtTimingConfirmed, 0, pylonMinStartFrame))
+              requestChokePylon(?(immediate || dtTimingConfirmed, 0, pylonMinStartFrame), urgent = immediate || dtTimingConfirmed)
             }
           }
           val n = Maff.clamp(enemies(Protoss.DarkTemplar) + 1, 2, 4)
@@ -435,11 +435,11 @@ object PvPIdeas extends MacroActions {
           // paces it on the arrival. The hall cannon covers the minerals
           // from the front of the base, never from its back.
           if (bases > 1) {
-            requestTower(Protoss.PhotonCannon, n - 1, With.geography.ourFoyer, DefendEntrance, ?(immediate, 0, cannonMinStartFrame))
+            requestTower(Protoss.PhotonCannon, n - 1, With.geography.ourFoyer, DefendEntrance, ?(immediate, 0, cannonMinStartFrame), urgent = immediate)
           } else {
-            requestChokeCannon(n - 1, ?(immediate || dtTimingConfirmed, 0, cannonMinStartFrame))
+            requestChokeCannon(n - 1, ?(immediate || dtTimingConfirmed, 0, cannonMinStartFrame), urgent = immediate || dtTimingConfirmed)
           }
-          requestTower(Protoss.PhotonCannon, 1, With.geography.ourMain, DefendHall, ?(immediate, 0, cannonMinStartFrame), hallFrontTile)
+          requestTower(Protoss.PhotonCannon, 1, With.geography.ourMain, DefendHall, ?(immediate, 0, cannonMinStartFrame), hallFrontTile, urgent = immediate)
           // Short wallet cancels mineral sinks (same list as the emergency
           // set): the cannon never waits behind army pumps when the Forge
           // is already committed; a funded wallet cancels nothing.
@@ -467,7 +467,7 @@ object PvPIdeas extends MacroActions {
 
     goObserver
   }
-  private def requestTower(unitClass: UnitClass, quantity: Int, base: Base, label: PlaceLabel, startFrame: Int = 0, anchorTile: Option[Tile] = None): Unit = {
+  private def requestTower(unitClass: UnitClass, quantity: Int, base: Base, label: PlaceLabel, startFrame: Int = 0, anchorTile: Option[Tile] = None, urgent: Boolean = false): Unit = {
     val query = new PlacementQuery(unitClass)
       .requireBase(base)
       .requireLabelYes(Defensive)
@@ -477,7 +477,8 @@ object PvPIdeas extends MacroActions {
       unitClass,
       quantity,
       minStartFrameArg = startFrame,
-      placementQueryArg = Some(query)))
+      placementQueryArg = Some(query),
+      urgentArg = urgent))
   }
 
   /**

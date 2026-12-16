@@ -19,4 +19,14 @@ class LockCurrency(prioritized: Prioritized) {
     With.bank.request(this)
     satisfied
   }
+
+  /** Urgent acquire (owner order): the owner stamps the urgent
+    * floor before requesting, so this lock is served ahead of
+    * the whole pump queue in the bank's recount. */
+  def acquireUrgent(): Boolean = {
+    owner = prioritized
+    owner.prioritizeUrgent()
+    With.bank.request(this)
+    satisfied
+  }
 }

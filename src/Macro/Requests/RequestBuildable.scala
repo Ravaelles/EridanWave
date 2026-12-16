@@ -22,7 +22,12 @@ abstract class RequestBuildable(
     val quantity      : Int = 0,
     val minStartFrame : Int = 0,
     val placement     : Option[PlacementQuery] = None,
-    val specificTrainee  : Option[FriendlyUnitInfo] = None) {
+    val specificTrainee  : Option[FriendlyUnitInfo] = None,
+    /** Emergency queue jump (owner order, BetaStar zero-cannon):
+      * urgent requests reserve their minerals ahead of the pump
+      * queue in the sim instead of sliding right every replan
+      * behind it until the game is already lost. */
+    val urgent        : Boolean = false) {
   def tech      : Option[Tech]      = buildable match { case c: Tech      => Some(c) case _ => None }
   def upgrade   : Option[Upgrade]   = buildable match { case c: Upgrade   => Some(c) case _ => None }
   def unit      : Option[UnitClass] = buildable match { case c: UnitClass => Some(c) case _ => None }

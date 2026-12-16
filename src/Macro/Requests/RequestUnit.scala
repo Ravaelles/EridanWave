@@ -13,9 +13,11 @@ case class RequestUnit(
       placementQueryArg   : Option[PlacementQuery]    = None,
       specificTraineeArg  : Option[FriendlyUnitInfo]  = None,
       parentPreference    : Option[FriendlyUnitInfo => Double] = None,
-      parentRequirement   : Option[FriendlyUnitInfo => Boolean] = None) extends RequestBuildable(
+      parentRequirement   : Option[FriendlyUnitInfo => Boolean] = None,
+      urgentArg           : Boolean = false) extends RequestBuildable(
     unitClass,
     quantityArg,
     ?(minStartFrameArg <= With.frame, 0, minStartFrameArg), // Not strictly necessary but reduces bug surface area
     placementQueryArg,
-    specificTraineeArg)
+    specificTraineeArg,
+    urgentArg)

@@ -236,8 +236,13 @@ final class MacroSim {
         }
       })
 
-    // For each request, check if we've satisfied it by the end, and if not, insert it
-    requests.foreach(satisfyRequest)
+    // For each request, check if we've satisfied it by the end, and if not, insert it.
+    // Urgent first (owner order, BetaStar zero-cannon): emergency
+    // Forge/cannon orders reserve their minerals ahead of the pump
+    // queue instead of sliding right every replan behind it -
+    // with banked minerals the Forge still waited nine minutes
+    // because fourteen queued steps kept eating its slot.
+    requests.sortBy(r => if (r.urgent) 0 else 1).foreach(satisfyRequest)
   }
 
   private val maximumFramesAhead = GameTime(3, 30)() // The slowest thing in the game is
