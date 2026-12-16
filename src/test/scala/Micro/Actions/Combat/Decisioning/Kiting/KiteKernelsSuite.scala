@@ -142,12 +142,11 @@ class KiteKernelsSuite extends AnyFunSuite {
     // shield damage and died f219; the grind math only works when
     // blades re-engage loaded. UMS PvZ only; ladder keeps today's
     // holds.
-    assert(KitePress.kitesEarlyBlade(umsMode = true, foeLing = true, cooldownLeft = 10, shieldWound = 20))
-    assert(KitePress.kitesEarlyBlade(umsMode = true, foeLing = true, cooldownLeft = 30, shieldWound = 59))
-    assert( ! KitePress.kitesEarlyBlade(umsMode = true, foeLing = true, cooldownLeft = 9, shieldWound = 20))
-    assert( ! KitePress.kitesEarlyBlade(umsMode = true, foeLing = true, cooldownLeft = 10, shieldWound = 19))
-    assert( ! KitePress.kitesEarlyBlade(umsMode = true, foeLing = false, cooldownLeft = 30, shieldWound = 59))
-    assert( ! KitePress.kitesEarlyBlade(umsMode = false, foeLing = true, cooldownLeft = 30, shieldWound = 59))
+    assert(KitePress.kitesEarlyBlade(foeLing = true, cooldownLeft = 10, shieldWound = 20))
+    assert(KitePress.kitesEarlyBlade(foeLing = true, cooldownLeft = 30, shieldWound = 59))
+    assert( ! KitePress.kitesEarlyBlade(foeLing = true, cooldownLeft = 9, shieldWound = 20))
+    assert( ! KitePress.kitesEarlyBlade(foeLing = true, cooldownLeft = 10, shieldWound = 19))
+    assert( ! KitePress.kitesEarlyBlade(foeLing = false, cooldownLeft = 30, shieldWound = 59))
   }
 
   test("a cooling scratched blade dueling melee kites on ladder") {
@@ -157,14 +156,13 @@ class KiteKernelsSuite extends AnyFunSuite {
     // Ladder only: UMS keeps the early-blade bar, mirrors keep theirs.
     assert(KitePress.thinBladeKiteCooldownFrames == 6)
     assert(KitePress.thinBladeKiteWound == 13)
-    assert(KitePress.kitesThinBlade(umsMode = false, isZealot = true, pvzDuel = true, cooldownLeft = 6, shieldWound = 13, meleeVictim = true))
-    assert(KitePress.kitesThinBlade(umsMode = false, isZealot = true, pvzDuel = true, cooldownLeft = 30, shieldWound = 59, meleeVictim = true))
-    assert( ! KitePress.kitesThinBlade(umsMode = false, isZealot = true, pvzDuel = true, cooldownLeft = 5, shieldWound = 13, meleeVictim = true))
-    assert( ! KitePress.kitesThinBlade(umsMode = false, isZealot = true, pvzDuel = true, cooldownLeft = 6, shieldWound = 12, meleeVictim = true))
-    assert( ! KitePress.kitesThinBlade(umsMode = false, isZealot = true, pvzDuel = true, cooldownLeft = 6, shieldWound = 13, meleeVictim = false))
-    assert( ! KitePress.kitesThinBlade(umsMode = false, isZealot = true, pvzDuel = false, cooldownLeft = 30, shieldWound = 59, meleeVictim = true))
-    assert( ! KitePress.kitesThinBlade(umsMode = true, isZealot = true, pvzDuel = true, cooldownLeft = 30, shieldWound = 59, meleeVictim = true))
-    assert( ! KitePress.kitesThinBlade(umsMode = false, isZealot = false, pvzDuel = true, cooldownLeft = 30, shieldWound = 59, meleeVictim = true))
+    assert(KitePress.kitesThinBlade(isZealot = true, pvzDuel = true, cooldownLeft = 6, shieldWound = 13, meleeVictim = true))
+    assert(KitePress.kitesThinBlade(isZealot = true, pvzDuel = true, cooldownLeft = 30, shieldWound = 59, meleeVictim = true))
+    assert( ! KitePress.kitesThinBlade(isZealot = true, pvzDuel = true, cooldownLeft = 5, shieldWound = 13, meleeVictim = true))
+    assert( ! KitePress.kitesThinBlade(isZealot = true, pvzDuel = true, cooldownLeft = 6, shieldWound = 12, meleeVictim = true))
+    assert( ! KitePress.kitesThinBlade(isZealot = true, pvzDuel = true, cooldownLeft = 6, shieldWound = 13, meleeVictim = false))
+    assert( ! KitePress.kitesThinBlade(isZealot = true, pvzDuel = false, cooldownLeft = 30, shieldWound = 59, meleeVictim = true))
+    assert( ! KitePress.kitesThinBlade(isZealot = false, pvzDuel = true, cooldownLeft = 30, shieldWound = 59, meleeVictim = true))
   }
 
   test("a kite step landing closer than it starts never runs") {

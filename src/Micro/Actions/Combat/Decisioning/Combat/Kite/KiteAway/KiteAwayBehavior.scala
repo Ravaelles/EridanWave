@@ -81,7 +81,6 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
     // step-off yields even fresh and loaded - simultaneity is the
     // doctrine, and the unanimous release re-arms every gun as one.
     val earlyBladeKite = KitePress.kitesEarlyBlade(
-      With.umsMode,
       unit.matchups.threatsInPixels(zealot.enemyMarginTiles * 32.0).filter(_.likelyStillThere)
         .exists(t => Utilities.UnitFilters.IsSlowling(t) || Utilities.UnitFilters.IsSpeedling(t)),
       unit.cooldownLeft,
@@ -89,9 +88,8 @@ object KiteAwayBehavior extends Micro.Actions.BehaviorContract {
     // Thin blades kite cooling and scratched (owner order, Steamhammer
     // grind): a PvZ zealot dueling melee on an emptying gun yields even
     // with few frames left - standing donates the surround. Same seat
-    // as the early blade below, ladder only.
+    // as the early blade below, one bar on every map (rule 31).
     val thinBladeKite = KitePress.kitesThinBlade(
-      With.umsMode,
       Protoss.Zealot(unit),
       With.enemies.exists(_.isZerg),
       unit.cooldownLeft,

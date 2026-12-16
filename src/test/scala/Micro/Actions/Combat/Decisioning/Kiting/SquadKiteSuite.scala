@@ -12,16 +12,15 @@ import org.scalatest.funsuite.AnyFunSuite
  */
 class SquadKiteSuite extends AnyFunSuite {
 
-  test("the clock fires only in scope: UMS zealot packs facing lings, never mirrors") {
-    // Owner order: simultaneity is a UMS blade doctrine against the
-    // swarm - ladder and mirrors keep today's individual kite, so a
-    // protoss duelist in the mix vetoes the clock outright and the
-    // pack never yields its mirror line to chase ghosts with it.
-    assert(SquadKite.inScope(umsMode = true, allZealots = true, foeLings = true, noProtossFoes = true))
-    assert( ! SquadKite.inScope(umsMode = false, allZealots = true, foeLings = true, noProtossFoes = true))
-    assert( ! SquadKite.inScope(umsMode = true, allZealots = false, foeLings = true, noProtossFoes = true))
-    assert( ! SquadKite.inScope(umsMode = true, allZealots = true, foeLings = false, noProtossFoes = true))
-    assert( ! SquadKite.inScope(umsMode = true, allZealots = true, foeLings = true, noProtossFoes = false))
+  test("the clock fires only in scope: zealot packs facing lings, never mirrors") {
+    // Owner order: simultaneity is a blade doctrine against the
+    // swarm on every map (conventions rule 31) - a protoss duelist
+    // in the mix vetoes the clock outright and the pack never
+    // yields its mirror line to chase ghosts with it.
+    assert(SquadKite.inScope(allZealots = true, foeLings = true, noProtossFoes = true))
+    assert( ! SquadKite.inScope(allZealots = false, foeLings = true, noProtossFoes = true))
+    assert( ! SquadKite.inScope(allZealots = true, foeLings = false, noProtossFoes = true))
+    assert( ! SquadKite.inScope(allZealots = true, foeLings = true, noProtossFoes = false))
   }
 
   test("quorum of one: the first earned vote fires the whole pack") {

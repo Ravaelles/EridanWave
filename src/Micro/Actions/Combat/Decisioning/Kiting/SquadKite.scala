@@ -55,17 +55,16 @@ object SquadKite extends PerGame with Micro.Actions.BehaviorContract {
   val cleanTiles: Double = 12.0
 
   /**
-   * Sync-kite scope (pure flags for the suite): UMS blade packs facing
+   * Sync-kite scope (pure flags for the suite): blade packs facing
    * lings, never mirrors - a protoss duelist in the mix keeps today's
    * individual kite instead of yielding the mirror line to chase
-   * ghosts with it. Ladder never fires: the clock is a UMS doctrine.
+   * ghosts with it. One scope on every map (conventions rule 31).
    */
   def inScope(
-    umsMode: Boolean,
     allZealots: Boolean,
     foeLings: Boolean,
     noProtossFoes: Boolean): Boolean =
-    umsMode && allZealots && foeLings && noProtossFoes
+    allZealots && foeLings && noProtossFoes
 
   /**
    * Sync-kite quorum (pure count for the suite): the first blade that
@@ -107,7 +106,6 @@ object SquadKite extends PerGame with Micro.Actions.BehaviorContract {
   private def mateVotes(mates: Seq[FriendlyUnitInfo]): Int =
     mates.count(mate =>
       Protoss.Zealot(mate) && KitePress.kitesEarlyBlade(
-        With.umsMode,
         mate.matchups.threatsInPixels(KiteProfiles.forUnit(mate).enemyMarginTiles * 32.0).filter(_.likelyStillThere)
           .exists(t => IsSlowling(t) || IsSpeedling(t)),
         mate.cooldownLeft,
@@ -139,7 +137,6 @@ object SquadKite extends PerGame with Micro.Actions.BehaviorContract {
     val mates = blades(squad)
     val foes = With.units.enemy.view.filter(e => e.alive && e.unitClass.isWarrior).toSeq
     val scoped = inScope(
-      With.umsMode,
       mates.nonEmpty && mates.forall(Protoss.Zealot(_)),
       foes.exists(e => Zerg.Zergling(e) && (IsSlowling(e) || IsSpeedling(e))),
       ! foes.exists(e => e.unitClass.isProtoss && e.unitClass.isWarrior))
