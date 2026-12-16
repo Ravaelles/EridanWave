@@ -5,149 +5,145 @@ import ProxyBwapi.Races.Protoss
 import org.scalatest.funsuite.AnyFunSuite
 
 /**
- * Protoss wall-in, in the engine: dragoons meet Protoss masonry with an
- * enemy warrior behind it. The pilot mirrors the shipped check order -
- * outgunned stands the mission down (retreat owns the frame, the duel
- * kites), a hittable warrior in range outranks the masonry, otherwise
- * the nearest wall piece in reach gets chewed. Engine approximations,
- * all documented: the mission is always on (no choke geometry, the
- * scenario IS the wall); local skim reads whole-side pooled HP instead
- * of subjectiveValue (the scenario fits the twelve-tile push band, so
- * the whole side is the locality); hulls are fresh (the wound band is
- * pinned in the unit suite, this suite pins the two new kernels -
- * units-first and no-grind-without-edge).
+ * Acceptance: Protoss wall-in (owner order). Two Photon Cannons
+ * stand behind two Gateways screened by three Zealots and two
+ * Dragoons; our three Dragoons must grind the screen and both
+ * Gateways down from outside cannon range - cannons alive at
+ * the end, our hulls never inside their reach. The pilot
+ * replicates the shipped check() flow (dragoon-count pricing,
+ * 7.5-tile cannon floor, foe-close step-off) over engine
+ * reads; the engine owns firing.
  */
 class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
 
   override def tags: Map[String, Set[String]] =
-    super.tags.map { case (n, s) => n -> (s + StarEngineTags.Wall.name + StarEngineTags.Dragoon.name + StarEngineTags.PvP.name) }
+    super.tags.map { case (n, s) => n -> (s + StarEngineTags.Targeting.name + StarEngineTags.PvP.name) }
 
-  /**
-   * Wall pilot, production order: the shipped check, thin engine seam.
-   * Outgunned flees (the mission stands down for the retreat instead
-   * of planting into a losing grind); a hittable warrior in range is
-   * chased before any masonry; otherwise the nearest wall piece inside
-   * nine tiles is chewed. Maxed/banked brute force is scenario-fixed
-   * off (small wallets, small lines). Picks are recorded: designation
-   * is the doctrine, damage is its echo (a kill-frame overkill volley
-   * still spends on the nearest hittable - the gun, not the pick).
-   */
-  private class WallPilot extends Pilot {
-    val picks = new scala.collection.mutable.ArrayBuffer[String]()
+  private class WallInPilot extends Pilot {
+    var minCannonDist = Double.PositiveInfinity
 
     override def direct(me: Body, world: World): Directive = {
-      val us = world.ours.filter(_.alive).map(_.maxHp).sum
-      val foe = world.foes.filter(f => f.alive && f.kind.isWarrior).map(_.maxHp).sum
-      if (ProtossWallIn.outgunned(us, foe)) {
-        picks += "flee"
+      val foes = world.foes.filter(_.alive)
+      val cannons = foes.filter(f => f.kind == Protoss.PhotonCannon)
+      val nearestCannon = cannons.sortBy(me.dist).headOption
+      nearestCannon.foreach(c => minCannonDist = math.min(minCannonDist, me.dist(c)))
+      val cannonTiles = nearestCannon.map(c => me.dist(c) / 32.0).getOrElse(Double.PositiveInfinity)
 
-        return new Pilots.Flee(w => w.foes).direct(me, world)
+      def ringPoint(cannon: Body, tiles: Double): (Double, Double) = {
+        val dx = me.x - cannon.x
+        val dy = me.y - cannon.y
+        val d = math.max(1.0, math.sqrt(dx * dx + dy * dy))
+        (cannon.x + dx / d * tiles * 32.0, cannon.y + dy / d * tiles * 32.0)
       }
 
-      world.foes.filter(f =>
-        f.alive && f.kind.isWarrior && me.canHit(f) && me.dist(f) <= me.rangeAgainst(f))
-        .sortBy(me.dist).headOption match {
-          case Some(warrior) =>
-            picks += "warrior"
+      // Cannon floor: step back out to the ring, never inside it.
+      if (nearestCannon.isDefined && cannonTiles < ProtossWallIn.cannonStandTiles) {
+        val (x, y) = ringPoint(nearestCannon.get, ProtossWallIn.cannonStandTiles)
 
-            Chase(warrior)
-          case None =>
-            world.foes.filter(f =>
-              f.alive && f.kind.isBuilding && me.dist(f) <= ProtossWallIn.maxEngageTiles * 32.0)
-              .sortBy(me.dist).headOption match {
-                case Some(piece) =>
-                  picks += "piece"
+        return MoveTo(x, y)
+      }
 
-                  Chase(piece)
-                case None =>
-                  picks += "hold"
+      // Trigger and pricing: inside fifteen of a cannon, and only
+      // with strictly more dragoons than the enemy fields. Outside
+      // the band the march owns the approach - the pilot closes
+      // on the nearest non-cannon foe until the band is reached.
+      val ours = world.ours.count(o => o.alive && o.kind == Protoss.Dragoon)
+      val theirs = foes.count(f => f.kind == Protoss.Dragoon)
+      if (cannonTiles >= ProtossWallIn.cannonTriggerTiles ||
+        ! ProtossWallIn.dragoonAdvantage(ours, theirs))
+        return foes.filter(f => f.kind != Protoss.PhotonCannon).sortBy(me.dist).headOption.map(Chase).getOrElse(Hold)
 
-                  Hold
-              }
+      // Foe on top: step off before trading the volley. The pilot
+      // stands in for wall-in plus the duel kite behind it, so
+      // the step fires at mutual range - spacing is what keeps
+      // zealots off the chewers while they chew. Enemy dragoons
+      // are traded with at range instead (the +1 count decides,
+      // as the kernel gate promises).
+      val units = foes.filter(f => f.kind != Protoss.PhotonCannon && f.kind != Protoss.Gateway)
+      val nearestFoe = units.sortBy(me.dist).headOption
+      if (nearestFoe.exists(f => me.dist(f) <= me.rangeAgainst(f))) {
+        val foe = nearestFoe.get
+        val dx = me.x - foe.x
+        val dy = me.y - foe.y
+        val d = math.max(1.0, math.sqrt(dx * dx + dy * dy))
+        val stand = me.rangeAgainst(foe) + 64.0
+
+        return MoveTo(foe.x + dx / d * stand, foe.y + dy / d * stand)
+      }
+
+      // Designate the most wounded hittable foe (owner order):
+      // Chase commits the engine's pick to it, so the line's fire
+      // converges instead of splitting by nearest hull. The
+      // zealot-step above still owns close frames; out of range
+      // the pilot closes on masonry first (the wall itself),
+      // screen units only when no building stands.
+      val weakest = foes.filter(f => me.dist(f) <= me.rangeAgainst(f)).sortBy(_.hp).headOption
+      weakest match {
+        case Some(target) => Chase(target)
+        case None         =>
+          val gatewaysAlive = foes.filter(f => f.kind == Protoss.Gateway)
+          val approach = if (gatewaysAlive.nonEmpty) gatewaysAlive else foes.filter(f => f.kind != Protoss.PhotonCannon)
+          approach.sortBy(me.dist).headOption.map(Chase).getOrElse(Hold)
+      }
+    }
+  }
+
+  test("three dragoons grind the screen and both gateways outside cannon range") {
+    val ours = Seq(330.0, 380.0, 430.0).map(y =>
+      new Body(Protoss.Dragoon, 150.0, y, Protoss.Dragoon.maxTotalHealth))
+    val cannons = Seq(
+      new Body(Protoss.PhotonCannon, 700.0, 300.0, Protoss.PhotonCannon.maxTotalHealth),
+      new Body(Protoss.PhotonCannon, 700.0, 460.0, Protoss.PhotonCannon.maxTotalHealth))
+    val gateways = Seq(
+      new Body(Protoss.Gateway, 560.0, 320.0, Protoss.Gateway.maxTotalHealth),
+      new Body(Protoss.Gateway, 560.0, 440.0, Protoss.Gateway.maxTotalHealth))
+    gateways.foreach(_.passive = true)
+    val zealots = Seq(340.0, 390.0, 440.0).map(y =>
+      new Body(Protoss.Zealot, 620.0, y, Protoss.Zealot.maxTotalHealth))
+    val foeDragoons = Seq(360.0, 410.0).map(y =>
+      new Body(Protoss.Dragoon, 650.0, y, Protoss.Dragoon.maxTotalHealth))
+    val foes = cannons ++ gateways ++ zealots ++ foeDragoons
+
+    // Wall defense holds its ground: zealots only walk out inside
+    // a six-tile leash (the chew itself provokes them), dragoons
+    // hold their firing line behind the screen - the wall fight,
+    // not a suicide charge across the map.
+    def zealotDefense: Pilot = new Pilot {
+      override def direct(me: Body, world: World): Directive = {
+        val nearest = world.ours.filter(_.alive).sortBy(me.dist).headOption
+        nearest match {
+          case Some(n) if me.dist(n) <= 6.0 * 32.0 => Chase(n)
+          case _                                  => Hold
         }
+      }
     }
-  }
-
-  private def dragoon(x: Double, y: Double): Body =
-    new Body(Protoss.Dragoon, x, y, Protoss.Dragoon.maxTotalHealth)
-
-  test("a hittable warrior outranks the masonry") {
-    // Owner order: contact answers first - the line designates the
-    // nearest warrior in range instead of chewing past it. The guard
-    // must die with the wall untouched; the chew resumes after.
-    val ours = Seq(dragoon(130.0, 500.0), dragoon(160.0, 500.0))
-    val pylon = new Body(Protoss.Pylon, 210.0, 480.0, Protoss.Pylon.maxTotalHealth)
-    val gateway = new Body(Protoss.Gateway, 270.0, 520.0, Protoss.Gateway.maxTotalHealth)
-    val guard = dragoon(250.0, 500.0)
-    val wallPilots = ours.map(_ => new WallPilot)
-    val pilots: Map[Body, Pilot] = Map(
-      ours(0) -> wallPilots(0),
-      ours(1) -> wallPilots(1),
-      pylon -> new Pilots.Hold,
-      gateway -> new Pilots.Hold,
-      guard -> new Pilots.ZombieAttack(w => w.ours, (250.0, 500.0)))
-    val world = new World(ours, Seq(pylon, gateway, guard), pilots, Seq.empty)
-
-    while (world.frame < 8000 && guard.alive && ours.exists(_.alive)) {
-      world.step()
+    def dragoonDefense: Pilot = new Pilot {
+      override def direct(me: Body, world: World): Directive = {
+        val nearest = world.ours.filter(_.alive).sortBy(me.dist).headOption
+        val wallStanding = world.foes.exists(f => f.alive && f.kind == Protoss.Gateway)
+        nearest match {
+          case Some(n) if me.dist(n) <= me.rangeAgainst(n) => Hold
+          // The screen holds behind the wall while it stands;
+          // once the wall falls it sallies into the open field.
+          case Some(n) if ! wallStanding                   => Chase(n)
+          case _                                           => Hold
+        }
+      }
     }
+    // (dragoonDefense above is the sally-on-breach model; the
+    // spawn line below keeps them behind the wall until then.)
+    val pilots = ours.map(o => o -> new WallInPilot) ++
+      zealots.map(f => f -> zealotDefense) ++
+      foeDragoons.map(f => f -> dragoonDefense)
+    val world = new World(ours, foes, pilots.toMap, Seq.empty)
+    world.run(40000)
 
-    println(s"DIAG units-first frames=${world.frame} guard=${guard.hp.toInt} pylon=${pylon.hp.toInt} gateway=${gateway.hp.toInt}")
-    assert( ! guard.alive, "the line chewed past the guard instead of answering contact")
-    assert(wallPilots.forall(_.picks.forall(_ == "warrior")), "masonry was designated while a warrior stood in range - contact owns the pick")
-    assert( ! wallPilots.exists(_.picks.contains("piece")), "the chew owned a frame before contact cleared")
-
-    while (world.frame < 16000 && pylon.alive && ours.exists(_.alive)) {
-      world.step()
-    }
-
-    println(s"DIAG chew-resumes frames=${world.frame} pylon=${pylon.hp.toInt}")
-    assert( ! pylon.alive, "the line never chewed the wall after contact cleared")
-  }
-
-  test("without a local edge the mission stands down") {
-    // Owner order: one gun into two plus masonry is a donation - the
-    // mission stands the frame down and the retreat owns it outright.
-    // The wall must stay untouched and the hull alive: fleeing keeps
-    // the 400-pixel head start at equal speed forever.
-    val lone = dragoon(0.0, 500.0)
-    val pylon = new Body(Protoss.Pylon, 200.0, 500.0, Protoss.Pylon.maxTotalHealth)
-    val gateway = new Body(Protoss.Gateway, 260.0, 500.0, Protoss.Gateway.maxTotalHealth)
-    val guards = Seq(dragoon(400.0, 500.0), dragoon(440.0, 500.0))
-    val lonePilot = new WallPilot
-    val pilots: Map[Body, Pilot] = Map(lone -> lonePilot) ++
-      Seq(pylon, gateway).map(_ -> new Pilots.Hold) ++
-      guards.map(_ -> new Pilots.ZombieAttack(w => w.ours, (0.0, 500.0)))
-    val world = new World(Seq(lone), Seq(pylon, gateway) ++ guards, pilots.toMap, Seq.empty)
-
-    while (world.frame < 2000 && lone.alive) {
-      world.step()
-    }
-
-    println(s"DIAG outgunned frames=${world.frame} lone=${lone.hp.toInt} pylon=${pylon.hp.toInt} gateway=${gateway.hp.toInt}")
-    assert(lone.alive, "the hull planted into a losing grind instead of standing down")
-    assert(lonePilot.picks.forall(_ == "flee"), "the mission owned a frame without a local edge - retreat owns them all")
-    assert(pylon.hp == pylon.maxHp, "the mission chewed without a local edge")
-    assert(gateway.hp == gateway.maxHp, "the mission chewed without a local edge")
-  }
-
-  test("with the edge the wall gets chewed") {
-    // Three fresh guns over unguarded masonry: nobody to answer, edge
-    // everywhere - the nearest piece dies and the line lives.
-    val ours = Seq(dragoon(100.0, 500.0), dragoon(140.0, 500.0), dragoon(180.0, 500.0))
-    val pylon = new Body(Protoss.Pylon, 220.0, 500.0, Protoss.Pylon.maxTotalHealth)
-    val gateway = new Body(Protoss.Gateway, 280.0, 500.0, Protoss.Gateway.maxTotalHealth)
-    val forge = new Body(Protoss.Forge, 340.0, 500.0, Protoss.Forge.maxTotalHealth)
-    val pilots: Map[Body, Pilot] = ours.map(_ -> new WallPilot).toMap ++
-      Seq(pylon, gateway, forge).map(_ -> new Pilots.Hold)
-    val world = new World(ours, Seq(pylon, gateway, forge), pilots.toMap, Seq.empty)
-
-    while (world.frame < 8000 && pylon.alive && ours.exists(_.alive)) {
-      world.step()
-    }
-
-    println(s"DIAG edge-chew frames=${world.frame} pylon=${pylon.hp.toInt} ours=${ours.map(_.hp.toInt).mkString(",")}")
-    assert( ! pylon.alive, "the line never chewed the nearest wall piece with nobody to answer")
-    assert(ours.forall(_.alive), "the line donated hulls chewing unguarded masonry")
+    val wallPilots = pilots.map(_._2).collect { case p: WallInPilot => p }
+    val minCannon = wallPilots.map(_.minCannonDist).min
+    println(s"DIAG wall-in gatewaysAlive=${gateways.count(_.alive)} screenAlive=${(zealots ++ foeDragoons).count(_.alive)} cannonsAlive=${cannons.count(_.alive)} oursAlive=${ours.count(_.alive)} minCannonDist=$minCannon oursHp=${ours.map(_.hp).sum.toInt} foeHp=${foes.map(_.hp).sum.toInt} zealotHp=${zealots.map(_.hp).sum.toInt} foeDragHp=${foeDragoons.map(_.hp).sum.toInt} gatewayHp=${gateways.map(_.hp).sum.toInt} cannonHp=${cannons.map(_.hp).sum.toInt}")
+    assert(gateways.forall(g => ! g.alive), "both gateways are destroyed")
+    assert((zealots ++ foeDragoons).forall(f => ! f.alive), "the whole screen is destroyed")
+    assert(cannons.forall(_.alive), "both cannons survive untouched")
+    assert(minCannon >= 7.0 * 32.0 - 16.0, "our dragoons never enter cannon range")
   }
 }

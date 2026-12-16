@@ -343,8 +343,16 @@ object ProtossWallIn extends BehaviorContract {
     // so far masonry owns the walk in and nothing owns a vetoed gun.
     // No pick means no order: the duel owns a quiet frame outright
     // instead of holding a stale destination under the guns.
+    // Approach floor (review fix): a piece standing inside the
+    // cannon ring is never walked at - the walk-in crosses the
+    // floor, the floor steps back out, and the hull flaps on the
+    // ring edge forever. Chewable (already in range) is exempt:
+    // standing at the ring shooting inward costs no walk.
     val approachable = pieces.view.filter(p =>
       p.tile.groundTiles(home) < cannonGround &&
+        Maff.minBy(With.units.enemy.view.filter(e =>
+          e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(p.pixelDistanceEdge(_))
+          .forall(cannon => p.pixelDistanceEdge(cannon) * Maff.inv32 >= cannonStandTiles) &&
         CannonDiscipline.mayPickCannon(Protoss.PhotonCannon(p), advantaged, inOurRange = false)).toSeq
     val pick = NearestShot.weakestGun(hittableGuns)
       .orElse(Maff.minBy(chewable)(_.pixelDistanceCenter(centroid)))
