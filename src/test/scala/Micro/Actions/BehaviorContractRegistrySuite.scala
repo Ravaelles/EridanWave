@@ -79,6 +79,7 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
     "Micro.Actions.Combat.Maneuvering.WorkerThreatFlee",
     "Micro.Actions.Transportation.DropSafety",
     "Micro.Formation.FormationFlanking",
+    "Micro.Formation.MarchFormation",
     "Micro.Targeting.DarkTemplarHunt",
     "Micro.Targeting.DarkTemplarTargets",
     "Micro.Targeting.DemiseGate",

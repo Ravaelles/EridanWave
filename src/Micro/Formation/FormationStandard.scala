@@ -16,6 +16,7 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
 import Utilities.Time.Minutes
 import Utilities.{?, LightYear}
+import Tactic.Squads.Decisions.MarchDress
 import Tactic.Squads.Group.FriendlyUnitGroup
 
 //noinspection ComparingUnrelatedTypes
@@ -139,6 +140,13 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
       repulsors = Vector(PathfindRepulsor(Points.middle, -0.1, With.mapPixelHeight))).find
   }
 
+  private def nearestVisibleFoeTiles: Double =
+    Maff.minBy(group.groupFriendlyUnits.view.flatMap(unit =>
+      unit.matchups.enemies.view
+        .filter(e => e.alive && e.visible && e.unitClass.isWarrior)
+        .map(e => unit.pixelDistanceEdge(e) * Maff.inv32)))(identity)
+      .getOrElse(Double.PositiveInfinity)
+
   private def parameterize(): Unit = {
     if (style == FormationStyleGuard) {
       guardGeometry.foreach(geometry => {
@@ -150,7 +158,11 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
       // March:     Walk far enough to advance our army
       // Disengage: Walk far enough to be comfortable outside enemy range
       // Move all the way past any narrow choke except one that's in our goal
-      stepTilesPace   = Maff.clamp(group.meanTopSpeed * 24 * Maff.inv32 + 6 * Math.max(0.0, 1 - 2.0 * group.pace01), 1, 8).toInt
+      val noFoeNearby = style == FormationStyleMarch && ! With.umsMode && MarchDress.skipsFormation(nearestVisibleFoeTiles)
+      val marchCarrot = MarchFormation.carrotActive(style, noFoeNearby)
+      stepTilesPace   = MarchFormation.apexStepTiles(
+        Maff.clamp(group.meanTopSpeed * 24 * Maff.inv32 + 6 * Math.max(0.0, 1 - 2.0 * group.pace01), 1, 8).toInt,
+        marchCarrot)
       stepTilesCross  = ?(firstEdge.exists(_.diameterPixels < groupWidthPixels * 2.5), firstEdgeIndex.flatMap(i => goalPathTiles.indices.drop(i).find(j => ! firstEdge.exists(_.contains(goalPathTiles(j))))).getOrElse(0), 0)
       stepTilesEngage = Maff.min(goalPathTiles.indices.filter(goalPathTiles(_).enemyVulnerabilityGround >= With.grids.enemyVulnerabilityGround.margin)).getOrElse(LightYear())
       stepTilesEvade  = 1 + groupWidthTiles + vanguardCentroid.tile.enemyRangeGround
@@ -159,6 +171,9 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
         stepTiles = Math.max(stepTiles, stepTilesEvade) // Make sure we go far enough to evade
       } else if (goalTowardsTarget) {
         stepTiles = Math.min(stepTiles, Math.max(1, stepTilesEngage)) // Don't try to move past the enemy
+      }
+      if (marchCarrot) {
+        stepTiles = MarchFormation.apexStepTiles(stepTiles, noFoeNearby = true) // Keep every no-enemy march slot ahead of the centroid
       }
       def scoreApex(i: Int, tile: Tile): Double = {
         var output = stepTiles - i
