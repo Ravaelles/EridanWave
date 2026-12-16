@@ -70,7 +70,13 @@ object PvPIdeas extends MacroActions {
     // cannons now, never the Citadel/Archives behind it - the detection
     // below owns this frame's cannon order, this only keeps the race
     // from stealing the wallet ahead of it.
-    if (AntiDTCannon.emergencyCannonNow(enemyHasShown(Protoss.DarkTemplar), have(Protoss.PhotonCannon))) {
+    // Sighting is hard evidence this frame (owner order): the
+    // shown-tracker latches on its own cadence and can miss a
+    // one-glimpse blade - a Dark Templar visible right now reads
+    // true whatever the suspicion variables say.
+    if (AntiDTCannon.emergencyCannonNow(
+      enemyHasShown(Protoss.DarkTemplar) || With.units.enemy.exists(e => e.visible && Protoss.DarkTemplar(e)),
+      have(Protoss.PhotonCannon))) {
       status("DTEmergencyForge")
 
       if ( ! have(Protoss.Forge)) get(Protoss.Forge)
@@ -239,7 +245,7 @@ object PvPIdeas extends MacroActions {
         With.framesSince(u.lastFrameTakingDamage) <= Micro.Actions.Combat.Maneuvering.MineralLineHeat.damageWindowFrames &&
         ! u.matchups.threats.exists(_.visible))
     if ( ! auditing && AntiDTCannon.emergencyCannonNow(
-      enemyHasShown(Protoss.DarkTemplar),
+      enemyHasShown(Protoss.DarkTemplar) || With.units.enemy.exists(e => e.visible && Protoss.DarkTemplar(e)),
       have(Protoss.PhotonCannon),
       dtBuildSigns = With.fingerprints.dtRush() || enemiesHave(Protoss.CitadelOfAdun, Protoss.TemplarArchives),
       dtContactSigns = dtContactSigns)) {
