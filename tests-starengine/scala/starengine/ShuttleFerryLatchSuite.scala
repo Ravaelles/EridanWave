@@ -27,7 +27,7 @@ class ShuttleFerryLatchSuite extends AnyFunSuite with StarEngineSuite {
     override def direct(me: Body, world: World): Directive = {
       val foes = world.foes.filter(_.alive)
       val scored = foes.map(f =>
-        (f.kind.pixelRangeGround + 4.0 * 32.0 - me.dist(f), f))
+        (f.kind.pixelRangeGround + ReaverShuttleFlight.fleeTriggerBonusTiles(0.0) * 32.0 - me.dist(f), f))
       val worst = scored.reduceOption((a, b) => if (a._1 >= b._1) a else b)
       val fleeNow =
         if (latched) ReaverShuttleFlight.fleeLatched(id, worst.map(_._1).getOrElse(Double.NegativeInfinity))

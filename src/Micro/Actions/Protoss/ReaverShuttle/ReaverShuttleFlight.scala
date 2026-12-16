@@ -32,6 +32,22 @@ object ReaverShuttleFlight {
   /** Extra preemptive band at full wounds, in tiles (woundBonus(0, 9)). */
   val woundFleeBonusTiles: Double = 9.0
 
+  /**
+   * Supreme flee trigger bonus past a threat's own reach, in tiles
+   * (owner order): any attacker that can hit the hull from inside
+   * its reach plus this bonus latches the escape - 2 tiles fresh,
+   * wound-scaled to 8. While the latch (`fleeLatched`, exit margin
+   * below) holds, fleeing is the shuttle's supreme order: no
+   * mission, march or arbiter leg takes the hull meanwhile.
+   */
+  val fleeTriggerBaseTiles: Double = 2.0
+
+  /** Extra flee-trigger bonus at full wounds, in tiles (woundBonus(0, 6)). */
+  val fleeTriggerWoundTiles: Double = 6.0
+
+  def fleeTriggerBonusTiles(woundPercent: Double): Double =
+    fleeTriggerBaseTiles + WoundMargin(0.0, fleeTriggerWoundTiles).tiles(woundPercent)
+
   def woundBonusTiles(woundPercent: Double): Double =
     WoundMargin(0.0, woundFleeBonusTiles).tiles(woundPercent)
 

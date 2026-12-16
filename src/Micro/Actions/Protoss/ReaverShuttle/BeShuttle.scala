@@ -17,8 +17,10 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 /**
  * Shuttle half of the pair doctrine: the arbiter picks one order per
- * frame, this brain executes it. Hitchhiker ditch stays first (cargo
- * safety is orthogonal); every other leg below is an executor, never
+ * frame, this brain executes it. Lockdown dodge and the supreme
+ * latched flee stay ahead of everything (owner order - a fleeing
+ * ride takes no other order until the latch releases); hitchhiker
+ * ditch follows; every other leg below is an executor, never
  * a decider - fetch/guards no longer compete with await each frame,
  * which was the every-other-frame flap. Leg labels stay granular so
  * the probe log keeps its vocabulary; the order gated them here.
@@ -34,6 +36,22 @@ object BeShuttle extends Action {
   override def allowed(unit: FriendlyUnitInfo): Boolean = Protoss.Shuttle(unit)
 
   override protected def perform(shuttle: FriendlyUnitInfo): UnitControl = {
+    // Lockdown is instant death for a mechanical hull, loaded or not:
+    // a charged Ghost turns the ride before every order leg - a frozen
+    // Shuttle ferries nothing, so the hull never stands inside lockdown
+    // reach, whatever the arbiter ordered.
+    if (AvoidDangerousUnits.act(shuttle)) return UnitControl.claimedIf(! shuttle.ready)
+
+    // Supreme flee (owner order, trace f14521-f14581: PairFlee,
+    // Following army, PairFlee... dead): while any attacker sits
+    // inside its reach plus the wound bonus (2 + woundBonus(0, 6))
+    // the escape latch owns the hull outright - ahead of the
+    // mission intent, the march and the arbiter. A fleeing ride
+    // that took a Following-army step toward the guns between
+    // latch frames stopped dead in the pack's reach; now no other
+    // behavior class takes control until the latch releases.
+    if (flee(shuttle)) return UnitControl.claimedIf(! shuttle.ready)
+
     // One owner per frame: a mission squadIntent (ferry, drop) owns the frame
     // outright - the pair brain never outvotes it. Unclaimed hulls (Idle)
     // stay with the arbiter below, so the two never split a frame.
@@ -46,30 +64,16 @@ object BeShuttle extends Action {
     // every leg. Reorder an arm only with its order.
     if (ditch(shuttle)) return UnitControl.claimedIf(! shuttle.ready)
 
-    // Lockdown is instant death for a mechanical hull, loaded or not:
-    // a charged Ghost turns the ride before every order leg - a frozen
-    // Shuttle ferries nothing, so the hull never stands inside lockdown
-    // reach, whatever the arbiter ordered.
-    if (AvoidDangerousUnits.act(shuttle)) return UnitControl.claimedIf(! shuttle.ready)
-
     val order = PairArbiter.shuttleOrder(shuttle)
     shuttle.agent.act(order.label)
-    // A threatened hull flies first (owner order): fetch/await/guard
-    // legs that keep milling under guns trade the hull for nothing -
-    // the arbiter's Flee already owns pressured frames, this covers
-    // the ones it calls safe. Bait provokes on purpose, raids are
-    // ordered strikes, and Flee orders keep their own arms.
-    val yieldsToFlee = order match {
-      case PairArbiter.Flee | PairArbiter.FleeToMate | PairArbiter.Bait | PairArbiter.RaidCarry => false
-      case _ => true
-    }
-    if (yieldsToFlee && flee(shuttle)) return UnitControl.claimedIf(! shuttle.ready)
 
     order match {
-      case PairArbiter.Flee       => if ( ! flee(shuttle)) support(shuttle)
+      // The latch above already declined this frame: support, never
+      // a second flee evaluation (one latch call per frame).
+      case PairArbiter.Flee       => support(shuttle)
       // Glued retreat: hold the mate first (escort/rejoin fly it back
-      // into board reach); flee away only with no mate lock left.
-      case order @ PairArbiter.FleeToMate => shuttle.agent.act(order.label); if ( ! escort(shuttle) && ! rejoin(shuttle) && ! flee(shuttle)) support(shuttle)
+      // into board reach); support when no mate lock remains.
+      case order @ PairArbiter.FleeToMate => shuttle.agent.act(order.label); if ( ! escort(shuttle) && ! rejoin(shuttle)) support(shuttle)
       case order @ PairArbiter.FetchMate  => shuttle.agent.act(order.label); if ( ! adopt(shuttle) && ! rejoin(shuttle)) support(shuttle)
       case order @ PairArbiter.GuardMate  => shuttle.agent.act(order.label); if ( ! escort(shuttle) && ! rejoin(shuttle)) support(shuttle)
       case order @ PairArbiter.RaidCarry  => shuttle.agent.act(order.label); if ( ! raid(shuttle)) support(shuttle)
@@ -267,9 +271,11 @@ object BeShuttle extends Action {
     }
 
     // Bait rides flee shorter when hurt (they are the provocation, not the
-    // cargo): a wound-scaled 4-to-9 band instead of the pair's 4-to-13.
+    // cargo): a wound-scaled 4-to-9 band instead of the pair's trigger.
+    // Pair rides use the supreme-flee formula (owner order): reach
+    // plus 2 tiles, wound-scaled by up to 6 more.
     val preemptPixels = (if (ReaverShuttlePair.isBaitRide(shuttle)) WoundMargin(4.0, 9.0).tiles(shuttle.woundPercent())
-      else ReaverShuttleFlight.baseFleeMarginTiles + WoundMargin(0.0, ReaverShuttleFlight.woundFleeBonusTiles).tiles(shuttle.woundPercent())) * 32.0
+      else ReaverShuttleFlight.fleeTriggerBonusTiles(shuttle.woundPercent())) * 32.0
     // Latched on the worst penetration across every attacker: a sharp
     // per-threat edge flips each time the pack breathes, so the ferry
     // never delivers. Melee that cannot reach still counts nothing, and

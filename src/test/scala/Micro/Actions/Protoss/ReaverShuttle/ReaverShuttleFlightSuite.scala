@@ -16,6 +16,13 @@ class ReaverShuttleFlightSuite extends AnyFunSuite {
     assert(ReaverShuttleFlight.safetyMarginPixels(1.0, fasterFlyer = false) == 448)
   }
 
+  test("the supreme flee trigger is reach plus two, wound-scaled to eight") {
+    // Owner order: 2 + woundBonus(0, 6) past the attacker's own reach.
+    assert(ReaverShuttleFlight.fleeTriggerBonusTiles(0.0) == 2.0)
+    assert(ReaverShuttleFlight.fleeTriggerBonusTiles(0.5) == 5.0)
+    assert(ReaverShuttleFlight.fleeTriggerBonusTiles(1.0) == 8.0)
+  }
+
   test("penetration is how deep a threat sits inside its trigger") {
     assert(ReaverShuttleFlight.penetrationPixels(distPixels = 100.0, triggerPixels = 480.0) == 380.0)
     assert(ReaverShuttleFlight.penetrationPixels(distPixels = 500.0, triggerPixels = 480.0) == -20.0)

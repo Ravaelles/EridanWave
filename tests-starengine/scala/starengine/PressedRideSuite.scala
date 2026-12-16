@@ -54,8 +54,7 @@ class PressedRideSuite extends AnyFunSuite with StarEngineSuite {
 
     override def direct(me: Body, world: World): Directive = {
       val threats = world.foes.filter(f => f.alive && f.kind.canAttack(me.kind))
-      val preempt = (ReaverShuttleFlight.baseFleeMarginTiles +
-        ReaverShuttleFlight.woundBonusTiles(me.lossFraction)) * 32.0
+      val preempt = ReaverShuttleFlight.fleeTriggerBonusTiles(me.lossFraction) * 32.0
       val scored = threats.flatMap(t =>
         if (t.kind == Zerg.Scourge) {
           Some((ReaverShuttleFlight.penetrationPixels(
