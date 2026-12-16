@@ -82,4 +82,15 @@ class CorsairRangedFleeSuite extends AnyFunSuite {
     assert(CorsairRangedFlee.edgeEscapeLegPixels(3.0 * 32.0, 0.0) == 15.0 * 32.0)
     assert(CorsairRangedFlee.edgeEscapeLegPixels(20.0 * 32.0, 0.0) == 20.0 * 32.0)
   }
+
+  test("an escape shorter than five tiles falls back to the main base") {
+    // Owner order (Steamhammer edge mill): a destination the edge ate
+    // strands the hull to die for free - below five tiles the run owns
+    // no frame and the main base does instead.
+    assert(CorsairRangedFlee.minRunTiles == 5.0)
+    assert(CorsairRangedFlee.shouldFleeHome(distTiles = 4.99))
+    assert(CorsairRangedFlee.shouldFleeHome(distTiles = 0.0))
+    assert( ! CorsairRangedFlee.shouldFleeHome(distTiles = 5.0))
+    assert( ! CorsairRangedFlee.shouldFleeHome(distTiles = 20.0))
+  }
 }

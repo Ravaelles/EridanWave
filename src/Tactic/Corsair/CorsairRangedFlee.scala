@@ -61,6 +61,16 @@ object CorsairRangedFlee extends PerGame {
     * point the escape bends off, not a flight length. */
   val edgeEscapeTiles: Double = 15.0
 
+  /** Minimum escape run, in tiles (owner order, Steamhammer edge mill):
+    * a shorter run means the map edge ate the escape - the hull would
+    * stand at the edge and die for free, so it falls back to the main
+    * base instead. */
+  val minRunTiles: Double = 5.0
+
+  /** Too short to run (pure tiles for the suite): the escape lands
+    * inside the minimum run, so the main base owns the frame instead. */
+  def shouldFleeHome(distTiles: Double): Boolean = distTiles < minRunTiles
+
   /** Distance to the nearest map edge, in tiles (pure pixels for the suite). */
   def edgeDistTiles(own: Pixel, mapWpx: Int, mapHpx: Int): Double =
     Math.min(Math.min(own.x, mapWpx - own.x), Math.min(own.y, mapHpx - own.y)) * Maff.inv32
@@ -146,8 +156,12 @@ object CorsairRangedFlee extends PerGame {
           val edgeBlend = edgeBlendFocus(focused, edgeCorner)
           unit.pixel.project(edgeBlend, -edgeEscapeLegPixels(marginPixels, unit.pixel.pixelDistance(edgeBlend)))
         }
+        // Open field bends off both (owner order, Steamhammer edge mill):
+        // the run answers the guns and the nearest corner together, so a
+        // northward escape past the top edge bends off before the map
+        // ends instead of milling under it.
         else
-          unit.pixel.project(focused, -marginPixels)
+          CornerAntiStuckGuard.blendedEscape(unit.pixel, focused, corner, marginPixels)
       // Square-bound raw destinations teleport under the guard (a wounded
       // ten-tile leg reaches the square from deep in the trap) - the
       // corner blend owns every square-bound escape, never the slide.
@@ -162,7 +176,15 @@ object CorsairRangedFlee extends PerGame {
         With.mapPixelWidth,
         With.mapPixelHeight,
         CornerAntiStuckGuard.corsairTiles)
-      unit.squadIntend(squad).setTerminus(dest)
+      // Minimum run (owner order, Steamhammer edge mill): an escape that
+      // lands inside five tiles means the edge ate the run - standing to
+      // die for free is not an option, so the hull falls back to the
+      // main base instead. Flying hulls need no pathing: the base heart
+      // always takes a flyer.
+      val goal =
+        if (shouldFleeHome(unit.pixelDistanceCenter(dest) * Maff.inv32)) With.geography.ourMain.heart.center
+        else dest
+      unit.squadIntend(squad).setTerminus(goal)
       unit.agent.act("CorsairFleeRanged")
       true
     })
