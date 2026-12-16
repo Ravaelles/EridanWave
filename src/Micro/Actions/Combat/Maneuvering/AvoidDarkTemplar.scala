@@ -46,11 +46,11 @@ object AvoidDarkTemplar extends BehaviorContract {
    * Dragoon berth vs unseen blades (owner order, Goon_v_DT): the
    * observer arrives late, so dragoons outlive the wait by fleeing -
    * always, wounded or whole. A blade showing its back walks away, so
-   * two tiles suffice; a blade facing the hull owns the band 3.2 plus
-   * the wound bonus (whole 3.2, fully bleeding 4.7).
+   * three tiles suffice; a blade facing the hull owns the band 4.5 plus
+   * the wound bonus (whole 4.5, fully bleeding 6.0).
    */
-  val backShownTiles: Double = 2.0
-  val dragoonBaseTiles: Double = 3.2
+  val backShownTiles: Double = 3.0
+  val dragoonBaseTiles: Double = 4.5
 
   def avoidTilesDragoon(showingBack: Boolean, woundBonusTiles: Double): Double =
     if (showingBack) backShownTiles else dragoonBaseTiles + woundBonusTiles

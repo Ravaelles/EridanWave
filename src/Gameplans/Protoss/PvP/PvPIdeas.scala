@@ -249,14 +249,17 @@ object PvPIdeas extends MacroActions {
       if (bases > 1) {
         requestTower(Protoss.PhotonCannon, 4, With.geography.ourFoyer, DefendEntrance)
       } else {
+        // Two choke cannons, never one at the hall (owner order, BetaStar
+        // k0 shutout): a lone base-edge cannon lets blades walk around it
+        // to the line - the pair sits at the choke mouth instead, and the
+        // wallet funds the pair, not a hall gun plus a maybe.
         requestChokePylon()
-        requestChokeCannon(3)
-        requestTower(Protoss.PhotonCannon, 1, With.geography.ourMain, DefendHall, 0, hallFrontTile)
+        requestChokeCannon(2)
       }
 
       val needMinerals =
         ?(have(Protoss.Forge), 0, Protoss.Forge.mineralPrice) +
-          Protoss.Pylon.mineralPrice + Protoss.PhotonCannon.mineralPrice
+          Protoss.Pylon.mineralPrice + 2 * Protoss.PhotonCannon.mineralPrice
       if (With.self.minerals < needMinerals) {
         status("DTEmergencyCancel")
         // Eyes stay (owner order 2026-12-14): the kernel owns the set,

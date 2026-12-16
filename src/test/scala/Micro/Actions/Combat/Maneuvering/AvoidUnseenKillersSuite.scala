@@ -25,12 +25,12 @@ class AvoidUnseenKillersSuite extends AnyFunSuite {
     assert(AvoidDarkTemplar.avoidTilesFor(isWorker = false) == 4.0)
   }
 
-  test("dragoons grant a leaving blade two tiles, bleeding hulls up to 4.7") {
-    assert(AvoidDarkTemplar.avoidTilesDragoon(showingBack = true, woundBonusTiles = 1.5) == 2.0)
-    assert(AvoidDarkTemplar.avoidTilesDragoon(showingBack = true, woundBonusTiles = 0.0) == 2.0)
-    assert(AvoidDarkTemplar.avoidTilesDragoon(showingBack = false, woundBonusTiles = 0.0) == 3.2)
-    assert(AvoidDarkTemplar.avoidTilesDragoon(showingBack = false, woundBonusTiles = 0.75) == 3.95)
-    assert(AvoidDarkTemplar.avoidTilesDragoon(showingBack = false, woundBonusTiles = 1.5) == 4.7)
+  test("dragoons grant a leaving blade three tiles, bleeding hulls up to 6.0") {
+    assert(AvoidDarkTemplar.avoidTilesDragoon(showingBack = true, woundBonusTiles = 1.5) == 3.0)
+    assert(AvoidDarkTemplar.avoidTilesDragoon(showingBack = true, woundBonusTiles = 0.0) == 3.0)
+    assert(AvoidDarkTemplar.avoidTilesDragoon(showingBack = false, woundBonusTiles = 0.0) == 4.5)
+    assert(AvoidDarkTemplar.avoidTilesDragoon(showingBack = false, woundBonusTiles = 0.75) == 5.25)
+    assert(AvoidDarkTemplar.avoidTilesDragoon(showingBack = false, woundBonusTiles = 1.5) == 6.0)
   }
 
   test("detected blades move everyone but zealots: workers always, others when marked or cooling") {

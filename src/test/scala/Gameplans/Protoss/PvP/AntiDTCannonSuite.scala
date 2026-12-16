@@ -5,12 +5,12 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class AntiDTCannonSuite extends AnyFunSuite {
 
-  test("the choke cannon anchors five tiles off the choke toward the main") {
-    assert(AntiDTCannon.chokeCannonTiles == 5.0)
+  test("the choke cannons anchor two tiles off the choke toward the main") {
+    assert(AntiDTCannon.chokeCannonTiles == 2.0)
     val choke = Pixel(3200, 3200)
     val main  = Pixel(3200, 3200 + 32 * 40)
     val tile  = AntiDTCannon.frontAnchor(choke, main, AntiDTCannon.chokeCannonTiles).tile
-    assert(tile.tileDistanceChebyshev(Tile(100, 100)) == 5)
+    assert(tile.tileDistanceChebyshev(Tile(100, 100)) == 2)
   }
 
   test("the hall cannon sits at the front, two and a half tiles toward the choke") {
