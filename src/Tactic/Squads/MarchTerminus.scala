@@ -10,7 +10,8 @@ import Micro.Agency.FarWalkContinue
 import ProxyBwapi.Orders
 import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{ClusterPosture, DistantRecall, MarchDress, PackCohesion, SlotDiscipline, SquadState, MarchFacts, MarchGates, MarchLabel, MarchUnit, MotionVerdict, RetreatExtraPenalties, RetreatHome, RetreatVerdict, SuicideMission}
+import Tactic.Squads.Decisions.{ClusterPosture, DistantRecall, FixRetreat, MarchDress, PackCohesion, SlotDiscipline, SquadState, MarchFacts, MarchGates, MarchLabel, MarchUnit, MotionVerdict, RetreatExtraPenalties, RetreatHome, RetreatVerdict, SuicideMission}
+import Utilities.Latch
 import Utilities.?
 
 /**
@@ -20,6 +21,18 @@ import Utilities.?
  * walk; this owns the choice (DIP).
  */
 object MarchTerminus {
+
+  // FixRetreat latch (owner order): entry past three tiles from
+  // the nearest land friend, release inside one - one road back
+  // instead of trading destinations on the entry edge.
+  private val returnHold = new Latch
+
+  private def holdReturn(unitId: Int, distToNearestFriendTiles: Double): Boolean =
+    returnHold(
+      unitId,
+      fires    = FixRetreat.needsReturn(distToNearestFriendTiles),
+      releases = FixRetreat.arrived(distToNearestFriendTiles),
+      initial  = FixRetreat.needsReturn(distToNearestFriendTiles))
 
   private[Squads] def select(squad: Squad, unit: FriendlyUnitInfo, meanDistToGoalTiles: Double, defaultReturn: Option[Pixel], facts: MarchFacts): (Pixel, MarchLabel, Boolean) = {
     val suicide = SuicideMission.assign(unit)
@@ -297,6 +310,18 @@ object MarchTerminus {
         .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
         .getOrElse(Double.PositiveInfinity),
       localAdvantage = unit.combatEval() * 100.0)
+    // FixRetreat override (owner order): a land hull walking a
+    // retreat past three tiles from its nearest land friend is
+    // misrouted - its road leads through the enemy it fled (a
+    // High Templar died walking straight into the army that
+    // found it). Latched back to that friend until inside one
+    // tile. Fliers never read it: their roads pass over armies
+    // by right. Scoped to retreat walks: march goals keep theirs.
+    val nearestFriend = if (unit.flying) None else
+      Maff.minBy(squad.units.view.filter(o => o != unit && o.alive && ! o.flying))(
+        o => unit.pixelDistanceCenter(o.pixel))
+        .map(friend => (friend.pixel, unit.pixelDistanceCenter(friend.pixel) * Maff.inv32))
+    val fixReturn = nearestFriend.filter { case (_, dist) => holdReturn(unit.id, dist) }.map(_._1)
     // Distant recall (owner order, BetaStar drift): a small healthy force
     // far from home walks the main instead of milling out there. Dying
     // hulls keep their flee, scouts keep their mission, solo blades keep
@@ -325,11 +350,16 @@ object MarchTerminus {
         // falls through to the legs instead, so the line marches instead
         // of milling home. The token minted beside armyRetreat above:
         // this arm never re-reads the bus, so the label cannot throw.
+        // FixRetreat first (owner order): an isolated hull turns
+        // back to its nearest land friend before any homeward or
+        // median answer - nearest friend is the shortest road
+        // that does not cross the enemy.
+        if (fixReturn.isDefined) (fixReturn.get, MarchLabel.RallyingToPack, false)
         // Rejoin first (owner order, Steamhammer f6423): past the
         // cohesion band the hull walks the median anchor, not home -
         // the retreat owns hulls that are with the army, never the
         // reinforcements still walking to it.
-        if (rejoinFirst) (rallyAnchor, MarchLabel.RallyingToPack, false)
+        else if (rejoinFirst) (rallyAnchor, MarchLabel.RallyingToPack, false)
         else (MarchHome.getReturn(unit, squad, defaultReturn), MarchLabel.Retreating(retreatToken.get), false)
       case None if verdictRetreat =>
         // Personal retreat holds (owner order, BetaStar split): the duel
@@ -337,8 +367,14 @@ object MarchTerminus {
         // holds position instead of marching a slot through the fight.
         // Never a slot while fighting; dress owns the handback. No token
         // mints here: only the army verdict designates home.
-        (unit.pixel, MarchLabel.WaitingForPack, false)
-      case None if farHome && mainHeart.isDefined && ! rejoinFirst =>
+        // FixRetreat still overrides the hold (owner order): an
+        // isolated hull standing alone among enemies walks back to
+        // its nearest land friend instead of waiting in place.
+        fixReturn match {
+          case Some(friend) => (friend, MarchLabel.RallyingToPack, false)
+          case None         => (unit.pixel, MarchLabel.WaitingForPack, false)
+        }
+      case None if farHome && mainHeart.isDefined && ! rejoinFirst && fixReturn.isEmpty =>
         // A lost healthy hull walks the main outright - no slots, no
         // dress, no advance while fifty-plus tiles out with a small
         // army. The duel still owns contact frames; the march owns the
