@@ -80,17 +80,17 @@ object AttackModeVote {
    * a push into fortified Zerg donates itself - total at most 160 or
    * mobile at most 230 with supply at most 160 stages the middle choke
    * instead of attacking. Either strength bar releases; maxed lines
-   * push. Ladder only: UMS hunts own their maps, and an unknown middle
+   * push. Baseless maps only hunt their preset duels, and an unknown middle
    * holds nothing.
    */
   def shouldHoldWeakZerg(
     vsZerg: Boolean,
-    umsMode: Boolean,
+    baselessMap: Boolean,
     middleChokeKnown: Boolean,
     strengthTotal: Double,
     strengthUnits: Double,
     supplyUsed: Int): Boolean =
-    vsZerg && ! umsMode && middleChokeKnown &&
+    vsZerg && ! baselessMap && middleChokeKnown &&
       (strengthTotal <= weakZergTotal || strengthUnits <= weakZergUnits) &&
       supplyUsed <= weakZergSupply
 
@@ -110,19 +110,19 @@ object AttackModeVote {
    * priority above; pushes, crushes and clear-maps wait behind the
    * line. Never while an intruder beats the pack home (see
    * intruderPastUs): then the pack defends its bases instead.
-   * Ladder only: UMS hunts own their maps.
+   * Baseless maps never stage: their hunts own their maps.
    */
   def shouldHoldMid(
     vsProtoss: Boolean,
     vsZerg: Boolean,
-    umsMode: Boolean,
+    baselessMap: Boolean,
     middleChokeKnown: Boolean,
     armyUnits: Double,
     supplyUsed: Int,
     advantageScore: Double,
     defendHome: Boolean,
     attacking: Boolean): Boolean =
-    (vsProtoss || vsZerg) && ! umsMode && middleChokeKnown && attacking &&
+    (vsProtoss || vsZerg) && ! baselessMap && middleChokeKnown && attacking &&
       armyUnits <= holdMidArmyUnits && supplyUsed < holdMidSupply &&
       advantageScore < holdMidAdvantage && ! defendHome
 
@@ -151,16 +151,16 @@ object AttackModeVote {
    * Main-base turtle (owner order, PvZ): a tiny force - thin backbone,
    * a handful of warriors, at most one Dragoon - defends the main base
    * instead of staging mid-map or trickling out. A leaner backbone
-   * with a slightly bigger handful turtles too. Ladder only: baseless
-   * maps have no main to sit.
+   * with a slightly bigger handful turtles too. Macro maps only:
+   * baseless maps have no main to sit.
    */
   def shouldDefendMain(
     vsZerg: Boolean,
-    umsMode: Boolean,
+    baselessMap: Boolean,
     armyUnits: Double,
     warriors: Int,
     dragoons: Int): Boolean =
-    vsZerg && ! umsMode && (
+    vsZerg && ! baselessMap && (
       (armyUnits <= defendMainArmyUnits &&
         warriors <= defendMainWarriors &&
         dragoons <= defendMainDragoons) ||

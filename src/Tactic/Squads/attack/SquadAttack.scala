@@ -38,7 +38,7 @@ import Tactic.Squads.Decisions.RetreatAllowed
 import Tactic.Squads.ContainStatus
 import Utilities.?
 import Tactic.Squads.Decisions.VoteConfirmation
-import Tactic.Squads.Decisions.{FeedForward, RetreatModes, WithdrawAnchor}
+import Tactic.Squads.Decisions.{FeedForward, RetreatHome, RetreatModes, WithdrawAnchor}
 import Tactic.Squads.Decisions.SuicideMission
 import Tactic.Squads.MarchOrders
 import Tactic.Squads.Squad
@@ -182,7 +182,7 @@ class SquadAttack extends Squad {
     val wouldStage = posture != ClusterPosture.Fight && AttackModeVote.shouldHoldMid(
       vsProtoss = With.enemies.exists(_.isProtoss),
       vsZerg = With.enemies.exists(_.isZerg),
-      umsMode = With.umsMode,
+      baselessMap = RetreatHome.baselessMap,
       middleChokeKnown = Chokes.middleChoke.isDefined,
       armyUnits = With.battles.globalAttack.us.skimStrengthUnits,
       supplyUsed = With.self.supplyUsed200,
@@ -213,7 +213,7 @@ class SquadAttack extends Squad {
     val ourWarriors = With.units.ours.view.filter(u => u.alive && u.unitClass.isWarrior)
     val defendMain = AttackModeVote.shouldDefendMain(
       vsZerg = With.enemies.exists(_.isZerg),
-      umsMode = With.umsMode,
+      baselessMap = RetreatHome.baselessMap,
       armyUnits = With.battles.globalAttack.us.skimStrengthUnits,
       warriors = ourWarriors.size,
       dragoons = ourWarriors.count(u => Protoss.Dragoon(u)))
@@ -226,7 +226,7 @@ class SquadAttack extends Squad {
     // like the staging vote: a Fight line never holds beside itself.
     val weakZergHold = posture != ClusterPosture.Fight && AttackModeVote.shouldHoldWeakZerg(
       vsZerg = With.enemies.exists(_.isZerg),
-      umsMode = With.umsMode,
+      baselessMap = RetreatHome.baselessMap,
       middleChokeKnown = Chokes.middleChoke.isDefined,
       strengthTotal = ArmyStrength.score(
         With.battles.globalAttack.us.skimStrengthTotal,
