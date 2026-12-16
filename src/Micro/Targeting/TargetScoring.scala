@@ -92,19 +92,14 @@ object TargetScoring {
   /**
    * Injury weight, in tiles of reach: how many tiles of extra distance
    * a fully wounded target is worth over a fresh one beside the gun.
-   * Ladder holds at 4.0 (a moving ball picks nearest and spreads);
-   * UMS duels finish at 8.0 (a dying target anywhere in gun reach
-   * outranks a fresh adjacent one, so the line finishes instead of
-   * spreading over regenerating shields). Owner order, tuned against
-   * UMS flips, never by feel - the 1Drag_v_4Zeal grind donated three
-   * games spreading volleys across four zealots. Split per matchup:
-   * ladder keeps its caution, only micro duels finish.
+   * One weight on every map (conventions rule 31): eight tiles, so a
+   * dying target anywhere in gun reach outranks a fresh adjacent one
+   * and the line finishes instead of spreading over regenerating
+   * shields. Owner order, tuned against UMS flips, never by feel -
+   * the 1Drag_v_4Zeal grind donated three games spreading volleys
+   * across four zealots. UMS judged the number; ladder adopts it.
    */
-  val ladderInjuryWeightTiles: Double = 4.0
-  val umsInjuryWeightTiles: Double = 8.0
-
-  def injuryWeightTiles: Double =
-    if (With.umsMode) umsInjuryWeightTiles else ladderInjuryWeightTiles
+  val injuryWeightTiles: Double = 8.0
 
   @inline private[Targeting] def attackValue(targetValue: Double, injury: Double, pixelCost: Double, efficacy: Double, injuryWeight: Double = injuryWeightTiles): Double = {
     val value = targetValue + injuryWeight * injury
