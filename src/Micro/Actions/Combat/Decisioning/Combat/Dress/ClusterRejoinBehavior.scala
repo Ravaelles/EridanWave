@@ -5,7 +5,7 @@ import Mathematics.Maff
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{ClusterCohesion, MotionVerdict, SquadRally, SuicideMission}
+import Tactic.Squads.Decisions.{ClusterCohesion, MotionVerdict, RetreatHome, SquadRally, SuicideMission}
 import Utilities.Latch
 import Utilities.?
 import Micro.Actions.Combat.Decisioning.Combat.Combat
@@ -76,7 +76,7 @@ object ClusterRejoinBehavior extends Micro.Actions.BehaviorContract {
         retreating        = combat.shouldRetreat,
         coolingUnderFire  = unit.cooldownLeft > 0 && unit.matchups.threatsInRange.nonEmpty,
         inBattle          = unit.battle.isDefined,
-        macroGame         = ! With.umsMode,
+        macroGame         = ! RetreatHome.baselessMap,
         hasLocalContact   = hasLocalContact,
         verdictDuel       = verdictDuel,
         distTiles         = distTiles),

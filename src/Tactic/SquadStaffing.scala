@@ -11,6 +11,7 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Tactic.Defense.{DefenseDivision, GetDefenseBase}
 import Tactic.Squads._
 import Tactic.Squads.Decisions.OurBaseUnderAttack
+import Tactic.Squads.Decisions.RetreatHome
 import Tactic.Squads.attack.DarkTemplarSplit
 import Tactic.Squads.defense.BaseGuardPost
 import Tactic.Squads.defense.SquadBaseGuards
@@ -148,7 +149,7 @@ final class SquadStaffing(tactician: Tactician) {
       enemyIsTerran      = With.enemies.exists(_.isTerran),
       haveDarkTemplar    = MacroFacts.have(Protoss.DarkTemplar),
       enemyHasDetection  = With.units.enemy.exists(e => e.alive && e.isAny(Protoss.Observer, Terran.ScienceVessel)),
-      macroGame          = ! With.umsMode)) {
+      macroGame          = ! RetreatHome.baselessMap)) {
       With.blackboard.wantToAttack.set(true)
     }
   }

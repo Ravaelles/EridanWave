@@ -24,11 +24,12 @@ object RetreatHome extends PerGame {
   val localTiles: Double = MarchDress.pushLocalTiles
 
   /**
-   * Baseless map (situation read for the retreat limiter): no
-   * bases exist to rout to - UMS fallback geography, or a ladder
-   * game whose bases are all gone. Fallbacks there need the
-   * army-share floor (conventions rule 31 exception), read here
-   * as a situation, never as a map-type flag.
+   * Baseless map (situation read, conventions rule 31): no bases
+   * exist - UMS fallback geography, or a ladder game whose bases
+   * are all gone. Two readers: the retreat limiter (fallbacks
+   * there need the army-share floor - nowhere to rout to) and
+   * macroGame gates (cohesion drift, DT force) read its negation.
+   * Never a map-type flag where the situation is readable.
    */
   def baselessMap: Boolean = With.geography.ourBases.isEmpty
 

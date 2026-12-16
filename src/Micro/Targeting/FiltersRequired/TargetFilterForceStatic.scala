@@ -6,6 +6,7 @@ import Micro.Targeting.TargetFilter
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Tactic.ForceGlobalAttack
+import Tactic.Squads.Decisions.RetreatHome
 import Utilities.Latch
 
 /**
@@ -75,7 +76,7 @@ object TargetFilterForceStatic extends TargetFilter {
       enemyIsTerran      = With.enemies.exists(_.isTerran),
       haveDarkTemplar    = With.units.ours.exists(o => o.alive && Protoss.DarkTemplar(o)),
       enemyHasDetection  = With.units.enemy.exists(e => e.alive && e.isAny(Protoss.Observer, Terran.ScienceVessel)),
-      macroGame          = ! With.umsMode)
+      macroGame          = ! RetreatHome.baselessMap)
     advantaged = ArmyStrength.score(
       With.battles.globalAttack.us.skimStrengthUnits,
       With.battles.globalAttack.enemy.skimStrengthUnits) >= ForceGlobalAttack.staticAttackScore
