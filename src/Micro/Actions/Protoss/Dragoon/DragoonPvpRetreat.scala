@@ -21,8 +21,7 @@ object DragoonPvpRetreat {
     oursDragoons: Int,
     enemyHasDragoons: Boolean,
     usUnits: Double,
-    foeUnits: Double,
-    umsMode: Boolean = false): Boolean =
+    foeUnits: Double): Boolean =
     isDragoon &&
       enemyIsProtoss &&
       oursDragoons < maxDragoons &&
@@ -30,7 +29,7 @@ object DragoonPvpRetreat {
       foeUnits > 0 &&
       ArmyStrength.units(
         ApplyEarlyGamePressurePenalty.adjust(usUnits, usUnits.toInt, enemyIsProtoss, enemyHasDragoons),
-        foeUnits) < ArmyStrength.retreatBelowUnitsFor(umsMode)
+        foeUnits) < ArmyStrength.retreatBelowUnits
 
   /**
    * Slowlot press (pure flags for the suite, owner order, DragZeal):

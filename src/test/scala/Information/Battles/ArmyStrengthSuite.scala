@@ -35,14 +35,9 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert( ! ArmyStrength.shouldPunishExpo(isZerg = false, expoKnown = true, oursUnits = 500.0, foeUnits = 100.0))
   }
 
-  test("unit counts score like skim, with a one-forty floor of their own") {
+  test("unit counts score like skim, with a seventy floor of their own") {
     assert(ArmyStrength.units(100.0, 100.0) == 100.0)
     assert(ArmyStrength.units(70.0, 50.0) == 140.0)
-    assert(ArmyStrength.retreatBelowUnits == 140.0)
-  }
-
-  test("UMS doubles the fight margin: the unit floor halves, retreats fire at half the odds") {
-    assert(ArmyStrength.retreatBelowUnitsFor(umsMode = false) == 140.0)
-    assert(ArmyStrength.retreatBelowUnitsFor(umsMode = true) == 70.0)
+    assert(ArmyStrength.retreatBelowUnits == 70.0)
   }
 }

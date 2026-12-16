@@ -6,7 +6,7 @@ import Mathematics.Maff
 import Micro.Actions.Action
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.SquadState
+import Tactic.Squads.Decisions.{RetreatHome, SquadState}
 import Utilities.Time.Minutes
 
 import scala.language.postfixOps
@@ -52,7 +52,7 @@ object BeZealotVsZealot extends Action {
     unit.agent.toAttack = focusPick
     val target = focusPick.orElse(unit.matchups.targetNearest)
 
-    // Army share for the UMS fallback floor (owner order,
+    // Army share for the baseless fallback floor (owner order,
     // 4+3Zeal_v_4+3Zeal): the local grind's skim split - the same
     // vintage FightOrFlee reads, so the brain and the vote agree.
     // Duels without a local battle read the global grind instead.
@@ -61,16 +61,15 @@ object BeZealotVsZealot extends Action {
     val duelFoe = duelBattle.enemy.skimStrengthUnits
     DuelDecision.decide(DuelDecision.DuelFacts(
       outnumbered = DuelDecision.outnumberedBy(
-        unit.matchups.threatsInPixels(24).filter(Protoss.Zealot).count(_.presumptiveTarget.contains(unit)),
-        With.umsMode),
-      dying       = unit.totalHealth < DuelDecision.dyingBelowHp(With.umsMode) && unit.matchups.threatsInPixels(64).exists(t => t.totalHealth > 14 || t.cooldownLeft < unit.cooldownLeft),
+        unit.matchups.threatsInPixels(24).filter(Protoss.Zealot).count(_.presumptiveTarget.contains(unit))),
+      dying       = unit.totalHealth < DuelDecision.dyingBelowHp && unit.matchups.threatsInPixels(64).exists(t => t.totalHealth > 14 || t.cooldownLeft < unit.cooldownLeft),
       duelling    = target.exists(t => unit.matchups.threatsInPixels(unit.pixelsToGetInRange(t) + 32).forall(t==) && unit.totalHealth * (1 + unit.confidence11) > t.totalHealth),
       outnumbering = ! unit.matchups.threatsInPixels(64).exists(_.presumptiveTarget.contains(unit))
         && target.exists(enemy =>
         enemy.presumptiveTarget.exists(ally =>
           ally.friendly.exists(_.agent.shouldFight)
           || unit.totalHealth * (1 + unit.confidence11) > enemy.totalHealth)),
-      umsDuel = With.umsMode,
+      baselessDuel = RetreatHome.baselessMap,
       armyShare = Maff.nanToZero(duelUs / Math.max(1, duelUs + duelFoe)))) match {
       case DuelDecision.FallbackOutnumbered =>
         return UnitControl.Declined

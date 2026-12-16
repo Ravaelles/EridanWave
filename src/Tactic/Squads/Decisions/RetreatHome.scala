@@ -23,6 +23,15 @@ object RetreatHome extends PerGame {
    */
   val localTiles: Double = MarchDress.pushLocalTiles
 
+  /**
+   * Baseless map (situation read for the retreat limiter): no
+   * bases exist to rout to - UMS fallback geography, or a ladder
+   * game whose bases are all gone. Fallbacks there need the
+   * army-share floor (conventions rule 31 exception), read here
+   * as a situation, never as a map-type flag.
+   */
+  def baselessMap: Boolean = With.geography.ourBases.isEmpty
+
   private var memoFrame: Int = Int.MinValue
   private val memoLocal = new mutable.HashMap[Int, Double]()
   private val memoDist = new mutable.HashMap[Int, Double]()

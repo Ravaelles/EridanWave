@@ -12,6 +12,7 @@ import Micro.Actions.Protoss.Zealot.DuelDecision
 import Micro.Targeting.CarrierTankHuntSeam
 import Micro.Targeting.FiltersRequired.TargetFilterScout
 import Tactic.Squads.Decisions.ClusterPosture
+import Tactic.Squads.Decisions.RetreatHome
 import Tactic.Squads.Decisions.SquadState
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -85,7 +86,7 @@ object FightOrFlee extends Action {
     // doctrine change (designation range), never cleanup.
     val obviousTarget = Maff.minBy(u.matchups.targetsInPixels(16))(t => t.totalHealth / (1.0 + t.matchups.threatsInRange.count(u !=)))
     val target = obviousTarget.orElse(u.matchups.targetNearest)
-    // Army share for the UMS fallback floor (owner order,
+    // Army share for the baseless fallback floor (owner order,
     // 4+3Zeal_v_4+3Zeal): the local grind's skim split - on a duel map
     // the whole army shares one grind, so the local vintage reads like
     // the global one without drifting on multi-battle macro maps.
@@ -95,16 +96,15 @@ object FightOrFlee extends Action {
     val foeSkim = duelBattle.enemy.skimStrengthUnits
     DuelDecision.decide(DuelDecision.DuelFacts(
       outnumbered = DuelDecision.outnumberedBy(
-        u.matchups.threatsInPixels(24).filter(Protoss.Zealot).count(_.presumptiveTarget.contains(u)),
-        With.umsMode),
-      dying       = u.totalHealth < DuelDecision.dyingBelowHp(With.umsMode) && u.matchups.threatsInPixels(64).exists(t => t.totalHealth > 14 || t.cooldownLeft < u.cooldownLeft),
+        u.matchups.threatsInPixels(24).filter(Protoss.Zealot).count(_.presumptiveTarget.contains(u))),
+      dying       = u.totalHealth < DuelDecision.dyingBelowHp && u.matchups.threatsInPixels(64).exists(t => t.totalHealth > 14 || t.cooldownLeft < u.cooldownLeft),
       duelling    = target.exists(t => u.matchups.threatsInPixels(u.pixelsToGetInRange(t) + 32).forall(t ==) && u.totalHealth * (1 + u.confidence11) > t.totalHealth),
       outnumbering = ! u.matchups.threatsInPixels(64).exists(_.presumptiveTarget.contains(u))
         && target.exists(enemy =>
         enemy.presumptiveTarget.exists(ally =>
           ally.friendly.exists(_.agent.shouldFight)
             || u.totalHealth * (1 + u.confidence11) > enemy.totalHealth)),
-      umsDuel = With.umsMode,
+      baselessDuel = RetreatHome.baselessMap,
       armyShare = Maff.nanToZero(usSkim / Math.max(1, usSkim + foeSkim)))) match {
       case DuelDecision.FallbackOutnumbered => base.copy(zealotOutnumbered = true)
       case DuelDecision.FallbackDying      => base.copy(zealotDying = true)
@@ -131,8 +131,7 @@ object FightOrFlee extends Action {
         With.units.ours.count(o => o.alive && Protoss.Dragoon(o)),
         With.units.enemy.exists(e => e.alive && Protoss.Dragoon(e)),
         global.us.units.count(_.unitClass.isWarrior).toDouble,
-        global.enemy.units.count(_.unitClass.isWarrior).toDouble,
-        With.umsMode)
+        global.enemy.units.count(_.unitClass.isWarrior).toDouble)
     },
     tankHunt    = Protoss.Carrier(u) && CarrierTankHuntSeam.huntFor(u),
     carrierBrawl = Protoss.Carrier(u) && CarrierTankHuntSeam.brawlingFor(u),

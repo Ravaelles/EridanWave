@@ -28,16 +28,10 @@ object ArmyStrength {
    * Early-mirror parity floor, in percent: below this unit-count ratio
    * the attack breaks off, whatever the skim says. Skim blurs early
    * mirrors (upgrades unresearched, hulls identical), but hulls do not.
+   * One floor on every map (conventions rule 31): the tolerant margin
+   * tuned on baseless grinds, adopted by ladder.
    */
-  val retreatBelowUnits: Double = 140.0
-
-  /** UMS double fight margin (owner order): micro maps tolerate twice
-    * the disadvantage, so the unit floor halves - retreats still fire
-    * when truly outmatched, at half the odds. Ladder keeps 140. */
-  val retreatBelowUnitsUms: Double = 70.0
-
-  def retreatBelowUnitsFor(umsMode: Boolean): Double =
-    ?(umsMode, retreatBelowUnitsUms, retreatBelowUnits)
+  val retreatBelowUnits: Double = 70.0
 
   /** Unit-count parity (pure numbers): the same ratio as score, but on
    * raw hulls instead of skim strength. */

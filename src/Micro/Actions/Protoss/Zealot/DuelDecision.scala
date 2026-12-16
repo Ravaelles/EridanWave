@@ -1,7 +1,5 @@
 package Micro.Actions.Protoss.Zealot
 
-import Utilities.?
-
 /**
  * Zealot duel verdict: four branches that used to write fightReason and
  * shouldFight each on their own now flow through one decision. Pure
@@ -15,21 +13,24 @@ object DuelDecision {
    * mobbed or bleeding - a routing blade never escapes on a baseless
    * map (same speed, no cannons), it just donates swings walking
    * home. Past minus five percent the fallback resumes: feeding a
-   * lost grind donates the ball. Ladder keeps the old per-hull
-   * verdict - reinforcements and cannons can still save a rout.
+   * lost grind donates the ball. With bases the per-hull verdict
+   * stands - reinforcements and cannons can still save a rout.
    * Share is global skim (us over us-plus-foe), read like the local
    * grind on single-battle duel maps. The floor sits at 47.5% skim -
    * five percent relatively below parity - fights at the floor,
    * fallbacks below it. */
   val fightShareFloor: Double = 0.475
 
-  /** Fallback permission (pure flags for the suite): ladder blades
-   * always may, UMS blades only past the floor above. */
-  def fallbackAllowed(umsDuel: Boolean, armyShare: Double): Boolean =
-    ! umsDuel || armyShare < fightShareFloor
+  /** Fallback permission (pure flags for the suite): with bases a
+   * blade always may fall back; on baseless maps only past the
+   * floor above. The baseless limiter is the one sanctioned
+   * map-shape read (conventions rule 31) - the seam feeds it as
+   * a situation (no bases exist), never as a map-type flag. */
+  def fallbackAllowed(baselessDuel: Boolean, armyShare: Double): Boolean =
+    ! baselessDuel || armyShare < fightShareFloor
 
   /**
-   * Fallback reasons that stay per-hull on UMS (owner order, 4+3Zeal):
+   * Fallback reasons that stay per-hull on baseless maps (owner order, 4+3Zeal):
    * a mobbed or dying blade's mirror-duel verdict routes only itself -
    * the army OR never opens on these, or one hull's one-frame vote walks
    * six fighting hulls home (f316: six +Committed hulls withdrew on one
@@ -39,28 +40,20 @@ object DuelDecision {
    */
   val perHullFallbackReasons: Set[String] = Set("FallbackOutnumbered", "FallbackDying")
 
-  /** Attackers on one hull that rout it (ladder): two blades on you is a donation. */
-  val outnumberedLadder: Int = 1
+  /** Attackers on one hull that rout it (owner order): one limit
+   * on every map (conventions rule 31) - four blades to rout,
+   * never two. The margin was tuned on baseless grinds where a
+   * routing blade donates its swings walking home; ladder blades
+   * hold the same line now. */
+  val outnumberedLimit: Int = 3
 
-  /** UMS double fight margin (owner order): micro maps tolerate twice
-    * the press - four blades to rout, never two. Retreats still fire
-    * when truly mobbed, at double the count. */
-  val outnumberedUms: Int = 3
+  def outnumberedBy(attackers: Int): Boolean =
+    attackers > outnumberedLimit
 
-  def outnumberedLimit(umsMode: Boolean): Int =
-    ?(umsMode, outnumberedUms, outnumberedLadder)
-
-  def outnumberedBy(attackers: Int, umsMode: Boolean): Boolean =
-    attackers > outnumberedLimit(umsMode)
-
-  /** Hull hp that reads dying (ladder): below this a bleeding blade runs. */
-  val dyingHpLadder: Int = 14
-
-  /** UMS double fight margin (owner order): half the hp to call it dying. */
-  val dyingHpUms: Int = 7
-
-  def dyingBelowHp(umsMode: Boolean): Int =
-    ?(umsMode, dyingHpUms, dyingHpLadder)
+  /** Hull hp that reads dying (owner order): below this a bleeding
+   * blade runs - one bar on every map (rule 31), the tolerant
+   * baseless margin ladder adopts. */
+  val dyingBelowHp: Int = 7
 
   sealed trait DuelVerdict
 
@@ -79,13 +72,13 @@ object DuelDecision {
     dying       : Boolean,
     duelling    : Boolean,
     outnumbering: Boolean,
-    umsDuel     : Boolean = false,
+    baselessDuel: Boolean = false,
     armyShare   : Double = 0.0)
 
   /** First matching rule wins, in the historical priority order. */
   def decide(f: DuelFacts): DuelVerdict = {
-    if (f.outnumbered && fallbackAllowed(f.umsDuel, f.armyShare))        FallbackOutnumbered
-    else if (f.dying && fallbackAllowed(f.umsDuel, f.armyShare))         FallbackDying
+    if (f.outnumbered && fallbackAllowed(f.baselessDuel, f.armyShare))   FallbackOutnumbered
+    else if (f.dying && fallbackAllowed(f.baselessDuel, f.armyShare))    FallbackDying
     else if (f.duelling)      EngageEven
     else if (f.outnumbering)  EngageAsNumerous
     else                      Undecided
