@@ -5,8 +5,10 @@ import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 
 class DarkTemplarTargetsSuite extends AnyFunSuite {
 
-  private def mark(dist: Double, hp: Int, tank: Boolean = false, warrior: Boolean = true, unfinished: Boolean = false): DarkTemplarTargets.Mark =
-    DarkTemplarTargets.Mark(dist, hp, tank, warrior, unfinished)
+  private def mark(dist: Double, hp: Int, tank: Boolean = false, warrior: Boolean = true, unfinished: Boolean = false,
+      building: Boolean = false, detection: Boolean = false, pylon: Boolean = false): DarkTemplarTargets.Mark =
+    DarkTemplarTargets.Mark(dist, hp, tank, warrior, unfinished,
+      isBuilding = building, isDetectionBuilding = detection, isPylon = pylon)
 
   test("weak targets go first even when farther") {
     assert(DarkTemplarTargets.pick(Seq(mark(5.0, 100), mark(9.0, 39))).contains(1))
@@ -43,13 +45,54 @@ class DarkTemplarTargetsSuite extends AnyFunSuite {
     assert(DarkTemplarTargets.pickUnfinished(Seq.empty).isEmpty)
   }
 
-  test("prey is combat buildings, combat units and bases - never masonry or workers") {
+  test("detection buildings outrank pylons outrank buildings outrank units") {
+    // Owner order: Robotics/Observatory first (they enable seeing the
+    // Templar at all), then pylons (power), then any building in
+    // reach, and only then the old unit ladder.
+    val detection = mark(9.0, 850, warrior = false, building = true, detection = true)
+    val pylon = mark(1.0, 200, warrior = false, building = true, pylon = true)
+    val building = mark(1.0, 600, warrior = false, building = true)
+    val weak = mark(0.5, 20)
+    val tank = mark(0.5, 200, tank = true)
+    assert(DarkTemplarTargets.tier(detection) < DarkTemplarTargets.tier(pylon))
+    assert(DarkTemplarTargets.tier(pylon) < DarkTemplarTargets.tier(building))
+    assert(DarkTemplarTargets.tier(building) < DarkTemplarTargets.tier(weak))
+    assert(DarkTemplarTargets.tier(weak) < DarkTemplarTargets.tier(tank))
+    assert(DarkTemplarTargets.pick(Seq(pylon, detection)).contains(1))
+    assert(DarkTemplarTargets.pick(Seq(weak, building)).contains(1))
+    assert(DarkTemplarTargets.pick(Seq(building, pylon)).contains(1))
+    // Unfinished statics still outrank even detection buildings.
+    val unfinished = mark(12.0, 300, warrior = false, unfinished = true)
+    assert(DarkTemplarTargets.tier(unfinished) < DarkTemplarTargets.tier(detection))
+  }
+
+  test("targets inside a completed gun's reach are protected, outside the list they are not") {
+    assert(DarkTemplarTargets.protectedListTiles == 15.0)
+    // Cannon reach 7 tiles: a target at 5 from the gun is covered.
+    assert(DarkTemplarTargets.isProtected(distToTargetTiles = 3.0, targetToGunTiles = 5.0, gunRangeTiles = 7.0))
+    assert(DarkTemplarTargets.isProtected(distToTargetTiles = 15.0, targetToGunTiles = 7.0, gunRangeTiles = 7.0))
+    // Past the gun's reach the target is safe ground again.
+    assert( ! DarkTemplarTargets.isProtected(distToTargetTiles = 3.0, targetToGunTiles = 7.01, gunRangeTiles = 7.0))
+    // Beyond the fifteen-tile list the filter does not apply (the
+    // approach re-evaluates when the hull actually closes in).
+    assert( ! DarkTemplarTargets.isProtected(distToTargetTiles = 15.01, targetToGunTiles = 5.0, gunRangeTiles = 7.0))
+  }
+
+  test("prey is combat buildings, combat units, bases, detection buildings and pylons - never masonry or workers") {
     assert(DarkTemplarTargets.isPrey(Terran.SiegeTankSieged))
     assert(DarkTemplarTargets.isPrey(Terran.Marine))
     assert(DarkTemplarTargets.isPrey(Terran.MissileTurret))
     assert(DarkTemplarTargets.isPrey(Terran.Bunker))
     assert(DarkTemplarTargets.isPrey(Protoss.Nexus))
-    assert(DarkTemplarTargets.isPrey(Protoss.Pylon) == false)
+    assert(DarkTemplarTargets.isPrey(Protoss.Pylon))
+    assert(DarkTemplarTargets.isPrey(Protoss.RoboticsFacility))
+    assert(DarkTemplarTargets.isPrey(Protoss.Observatory))
+    assert(DarkTemplarTargets.isDetectionBuilding(Protoss.RoboticsFacility))
+    assert(DarkTemplarTargets.isDetectionBuilding(Protoss.Observatory))
+    assert( ! DarkTemplarTargets.isDetectionBuilding(Protoss.Pylon))
+    assert( ! DarkTemplarTargets.isDetectionBuilding(Protoss.Gateway))
+    assert(DarkTemplarTargets.isPylon(Protoss.Pylon))
+    assert( ! DarkTemplarTargets.isPylon(Protoss.Observatory))
     assert(DarkTemplarTargets.isPrey(Terran.SupplyDepot) == false)
     assert(DarkTemplarTargets.isPrey(Protoss.Probe) == false)
     assert(DarkTemplarTargets.isPrey(Zerg.Drone) == false)

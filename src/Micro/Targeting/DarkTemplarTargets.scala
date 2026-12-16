@@ -1,6 +1,6 @@
 package Micro.Targeting
 
-import ProxyBwapi.Races.Terran
+import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitClasses.UnitClass
 
 /**
@@ -18,6 +18,16 @@ import ProxyBwapi.UnitClasses.UnitClass
  * keep the old nearest-hittable hunt. An unfinished static (morphing
  * cannon, raising turret) outranks every tier at any distance: it cannot
  * shoot back, so the blade takes it before chewing the base past it.
+ *
+ * Buildings outrank units in reach (owner order, BetaStar): a building
+ * inside the blade's reach dies before the units around it, and the
+ * detection buildings - Robotics Facility, then Observatory - outrank
+ * every other building, because while both stand the enemy can still
+ * see the Templar; pylons rank next, since a dead pylon may power the
+ * guns down entirely. Targets standing inside a completed enemy
+ * cannon's reach are struck from the hunt list altogether (the
+ * caller feeds remembered cannons, fog included): walking to them
+ * re-arms the standoff/evade loop on arrival and donates the raid.
  * Distances in tiles.
  */
 object DarkTemplarTargets {
@@ -28,27 +38,79 @@ object DarkTemplarTargets {
   /** Only real units this close, in tiles, enter the tiered pick. */
   val closeTiles: Double = 0.9
 
+  /** Detection buildings (UnitClass-level): the pair that lets the
+    * enemy see the Templar at all - Robotics Facility makes the
+    * Observer, the Observatory makes it matter. While both stand,
+    * nothing else on the list matters as much (owner order). */
+  def isDetectionBuilding(unitClass: UnitClass): Boolean =
+    unitClass == Protoss.RoboticsFacility || unitClass == Protoss.Observatory
+
+  /** Pylon (UnitClass-level): killing the power source may switch the
+    * guns off entirely - the best building kill after the detection pair. */
+  def isPylon(unitClass: UnitClass): Boolean =
+    unitClass == Protoss.Pylon
+
   /**
    * Prey only (UnitClass-level, no game access): combat buildings,
-   * combat units and bases - never plain masonry or workers. A Templar
-   * chewing a depot next to a tank wastes the cloak where the tank
-   * answers for free. Bunkers count even though the concrete itself
-   * has no gun: the marines inside are the fight.
+   * combat units, bases - and, since the building-priority order,
+   * the detection buildings and pylons above. Still never plain
+   * masonry (a depot next to a tank wastes the cloak where the tank
+   * answers for free) or workers (the raid worker leg owns those).
+   * Bunkers count even though the concrete itself has no gun: the
+   * marines inside are the fight.
    */
   def isPrey(unitClass: UnitClass): Boolean =
     unitClass.isCombatBuilding ||
       unitClass.isTownHall ||
       unitClass.isWarrior ||
-      unitClass == Terran.Bunker
+      unitClass == Terran.Bunker ||
+      isDetectionBuilding(unitClass) ||
+      isPylon(unitClass)
 
-  final case class Mark(distTiles: Double, totalHealth: Int, isTank: Boolean, isWarrior: Boolean, isUnfinishedStatic: Boolean = false)
+  final case class Mark(
+      distTiles: Double,
+      totalHealth: Int,
+      isTank: Boolean,
+      isWarrior: Boolean,
+      isUnfinishedStatic: Boolean = false,
+      isBuilding: Boolean = false,
+      isDetectionBuilding: Boolean = false,
+      isPylon: Boolean = false)
 
   def tier(mark: Mark): Int =
     if (mark.isUnfinishedStatic) -1
-    else if (mark.totalHealth <= weakHp) 0
-    else if (mark.isTank) 1
-    else if (mark.isWarrior) 2
-    else 3
+    else if (mark.isDetectionBuilding) 0
+    else if (mark.isPylon) 1
+    else if (mark.isBuilding) 2
+    else if (mark.totalHealth <= weakHp) 3
+    else if (mark.isTank) 4
+    else if (mark.isWarrior) 5
+    else 6
+
+  /** Cannon-protected target list radius, in tiles (owner order):
+    * inside this of the hull, a target covered by a completed enemy
+    * cannon is struck from the list instead of walked to. */
+  val protectedListTiles: Double = 15.0
+
+  /**
+   * Protected target (pure tiles for the suite): the target stands
+   * inside the completed gun's own reach, so the blade would have
+   * to enter that reach to swing at it - the standoff then owns the
+   * arrival frame and the hunt re-picks, the oscillation the owner
+   * ordered struck from the list. Distances caller-fed, fogged guns
+   * included by the caller.
+   */
+  def isProtected(distToTargetTiles: Double, targetToGunTiles: Double, gunRangeTiles: Double): Boolean =
+    distToTargetTiles <= protectedListTiles && targetToGunTiles <= gunRangeTiles
+
+  /** Building flags for a mark (UnitClass-level, shared by every pick
+    * site so the tiers can never disagree between hunt and hold). */
+  def buildingMark(distTiles: Double, totalHealth: Int, isTank: Boolean, isWarrior: Boolean, unitClass: UnitClass): Mark =
+    Mark(
+      distTiles, totalHealth, isTank, isWarrior,
+      isBuilding = unitClass.isBuilding,
+      isDetectionBuilding = isDetectionBuilding(unitClass),
+      isPylon = isPylon(unitClass))
 
   /** Nearest inside the best non-empty tier; nothing when nobody qualifies. */
   def pick(marks: Seq[Mark]): Option[Int] =

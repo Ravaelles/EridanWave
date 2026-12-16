@@ -134,7 +134,8 @@ object BeDarkTemplar extends Action {
     Maff.minBy(With.units.enemy.view.filter(e =>
       e.alive && Protoss.PhotonCannon(e) &&
         DarkTemplarEvade.isUnfinished(constructionPercent(e)) &&
-        DarkTemplarEvade.inCannonSnipeRange(unit.pixelDistanceEdge(e) * Maff.inv32)))(
+        DarkTemplarEvade.inCannonSnipeRange(unit.pixelDistanceEdge(e) * Maff.inv32) &&
+        ! cannonProtected(unit, e)))(
       unit.pixelDistanceEdge(_)).exists(cannon => {
       unit.agent.toAttack = Some(cannon)
       unit.agent.act("DarkTemplarCannon")
@@ -174,7 +175,7 @@ object BeDarkTemplar extends Action {
       e.likelyStillThere && e.unitClass.isWarrior && ! e.unitClass.isBuilding && With.framesSince(e.lastSeen) > Seconds(20)()))(
       unit.pixelDistanceEdge(_)).exists(gun => {
       Maff.minBy(unit.matchups.targets.filter(t =>
-        t.visible && unit.canAttack(t) && DarkTemplarStaticPush.inPushRange(
+        t.visible && unit.canAttack(t) && ! cannonProtected(unit, t) && DarkTemplarStaticPush.inPushRange(
           unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t))))(_.totalHealth) match {
         case Some(prey) =>
           unit.agent.toAttack = Some(prey)
@@ -267,14 +268,29 @@ object BeDarkTemplar extends Action {
     * of the hold above): the nudge below asks here first, so a worker
     * or wounded hull at the blade's feet dies on the nudge frame too
     * instead of being stepped off. */
-  private def attackPreyInReach(unit: FriendlyUnitInfo): Boolean =
-    Maff.minBy(unit.matchups.targetsInRange.filter(t => DarkTemplarTargets.isPrey(t.unitClass)))(_.totalHealth).exists(prey => {
+  private def attackPreyInReach(unit: FriendlyUnitInfo): Boolean = {
+    // Same priority ladder as the hunt (owner order): a building in
+    // reach - detection buildings first, then pylons - dies before
+    // the units around it; cannon-covered prey is struck first.
+    val candidates = unit.matchups.targetsInRange.filter(t =>
+      DarkTemplarTargets.isPrey(t.unitClass) && ! cannonProtected(unit, t)).toVector
+    if (candidates.isEmpty) return false
+
+    val marks = candidates.map(t => DarkTemplarTargets.buildingMark(
+      unit.tileDistanceEdge(t),
+      t.totalHealth,
+      Terran.SiegeTankSieged(t) || Terran.SiegeTankUnsieged(t),
+      t.unitClass.isWarrior,
+      t.unitClass))
+    DarkTemplarTargets.pick(marks).map(candidates).orElse(
+      Maff.minBy(candidates)(_.totalHealth)).exists(prey => {
       unit.agent.toAttack = Some(prey)
       unit.agent.act("DarkTemplarStaticStop")
       Commander.attack(unit)
 
       true
     })
+  }
 
   /** Tangent step (owner order): slide along the approach circle
     * toward the goal side instead of backing off the diameter -
@@ -425,6 +441,7 @@ object BeDarkTemplar extends Action {
       e.alive && e.likelyStillThere && Zerg.SunkenColony(e) && unit.canAttack(e) &&
         targets.exists(b => e.tile.groundPixels(b.heart) <= DarkTemplarEvade.overlordClearTiles) &&
         ! coveredByDetector(unit, e) &&
+        ! cannonProtected(unit, e) &&
         ! With.units.enemy.exists(o =>
           o.alive && Zerg.Overlord(o) && o.tileDistanceEdge(e) <= DarkTemplarEvade.overlordClearTiles)))(
       unit.pixelDistanceEdge(_)).exists(sunken => {
@@ -546,7 +563,7 @@ object BeDarkTemplar extends Action {
     // outguns it dies unconnected, so each pick's local pack must lose
     // the power comparison first. An unseen Templar answers everything.
     val open = unit.matchups.targets.filter(t =>
-      t.visible && unit.canAttack(t) && DarkTemplarTargets.isPrey(t.unitClass) && ! coveredByDetector(unit, t) && ! raidLeashed(unit, t))
+      t.visible && unit.canAttack(t) && DarkTemplarTargets.isPrey(t.unitClass) && ! coveredByDetector(unit, t) && ! cannonProtected(unit, t) && ! raidLeashed(unit, t))
     val brave = open.filter(t => packDuelWorthIt(unit, t, open))
     // Unfinished static defense first: a morphing cannon or raising
     // turret never shoots back, so the blade walks it down from anywhere
@@ -566,11 +583,12 @@ object BeDarkTemplar extends Action {
     val close = brave.filter(t =>
       unit.tileDistanceEdge(t) <= DarkTemplarTargets.closeTiles).toVector
     if (unit.cooldownLeft <= 0 && close.nonEmpty) {
-      val marks = close.map(t => DarkTemplarTargets.Mark(
+      val marks = close.map(t => DarkTemplarTargets.buildingMark(
         unit.tileDistanceEdge(t),
         t.totalHealth,
         Terran.SiegeTankSieged(t) || Terran.SiegeTankUnsieged(t),
-        t.unitClass.isWarrior))
+        t.unitClass.isWarrior,
+        t.unitClass))
       DarkTemplarTargets.pick(marks).map(close)
     } else {
       Maff.minBy(brave)(_.pixelDistanceEdge(unit))
@@ -621,6 +639,24 @@ object BeDarkTemplar extends Action {
       unit.tileDistanceEdge(target))
   }
 
+  /**
+   * Cannon-protected target (thin game seam over the kernel): some
+   * completed enemy Photon Cannon - remembered behind fog of war
+   * counts exactly like a seen one - already covers this ground, so
+   * walking to the target here ends inside that cannon's reach and
+   * the standoff/hunt loop re-arms on arrival. Struck from every
+   * pick list instead (owner order): the blade chooses a target it
+   * can actually swing at from safe ground.
+   */
+  private def cannonProtected(unit: FriendlyUnitInfo, target: UnitInfo): Boolean =
+    With.units.enemy.exists(gun =>
+      gun.alive && gun.likelyStillThere && Protoss.PhotonCannon(gun) &&
+        ! DarkTemplarEvade.isUnfinished(constructionPercent(gun)) &&
+        DarkTemplarTargets.isProtected(
+          unit.tileDistanceEdge(target),
+          target.tileDistanceEdge(gun),
+          gun.pixelRangeAgainst(unit) * Maff.inv32))
+
   private def coveredByDetector(unit: FriendlyUnitInfo, target: UnitInfo): Boolean =
     DarkTemplarEvade.underDetection(
       target.pixel,
@@ -634,6 +670,7 @@ object BeDarkTemplar extends Action {
       && unit.canAttack(e)
       && DarkTemplarTargets.isPrey(e.unitClass)
       && ! coveredByDetector(unit, e)
+      && ! cannonProtected(unit, e)
       && ! raidLeashed(unit, e)
       && skip.forall(s => s.id != e.id)
       && ! DarkTemplarPursuit.ghostDropped(

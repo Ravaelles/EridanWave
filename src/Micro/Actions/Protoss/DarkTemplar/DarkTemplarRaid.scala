@@ -3,6 +3,7 @@ package Micro.Actions.Protoss.DarkTemplar
 import Mathematics.Maff
 import Micro.Actions.{Action, UnitControl}
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{NearestShot}
+import Micro.Targeting.DarkTemplarTargets
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
@@ -13,8 +14,10 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * same band frame after frame (owner order, BetaStar f13749-13848:
  * Stop, Avoid, Evade, Stop... dead), so the gun leg is gone and the
  * brain is the single decider at the cannon edge again. One job
- * remains: an enemy worker inside a tile and a twentieth always dies
- * first, better than the base and better than holding. Claiming
+ * remains: an enemy worker inside a tile and a twentieth dies
+ * before the base and before holding - unless a prey building
+ * already stands in reach, which outranks the worker (owner
+ * order). Claiming
  * makes the unit unready, so the brain never re-votes the same frame.
  */
 object DarkTemplarRaid extends Action {
@@ -42,6 +45,12 @@ object DarkTemplarRaid extends Action {
   }
 
   private def takeWorkers(unit: FriendlyUnitInfo): Boolean = {
+    // Building in reach outranks the worker (owner order): while a
+    // prey building stands inside the blade's reach the brain's
+    // building priority owns the swing - the worker waits its turn.
+    if (unit.matchups.targets.exists(t =>
+      t.alive && t.visible && t.unitClass.isBuilding && DarkTemplarTargets.isPrey(t.unitClass) && unit.inRangeToAttack(t))) return false
+
     val workers = unit.matchups.targets.view.filter(t =>
       t.alive && t.visible && unit.canAttack(t) && t.unitClass.isWorker &&
         shouldTakeWorker(unit.pixelDistanceEdge(t) * Maff.inv32)).toSeq
