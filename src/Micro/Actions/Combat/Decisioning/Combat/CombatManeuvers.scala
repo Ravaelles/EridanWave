@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Combat
 
 import Debugging.Visualizations.{ForceLabel, Forces}
+import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Physics.Force
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
@@ -191,7 +192,17 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
   }
 
   private def slidingInFormation: Boolean =    // If we have an attack formation
-    ! OverwhelminglyStronger.skipFormation(unit) && unit.formationEngage.isDefined && ! unit.flying && combat.shouldChase && combat.formationHelpsChase && FormationHold.shouldAdvanceInFormation(combat.formationReadiness)
+    ! OverwhelminglyStronger.skipFormation(unit) && unit.formationEngage.isDefined && ! unit.flying && combat.shouldChase && combat.formationHelpsChase && FormationHold.shouldAdvanceInFormation(combat.formationReadiness, localAdvantage) && FormationHold.advanceStepDue(With.frame, advanceCadence)
+
+  /** Local duel in ArmyStrength points, same vintage both phases read. */
+  private def localAdvantage: Double =
+    Tactic.Squads.Decisions.RetreatHome.localAdvantage(unit) * 100.0
+
+  /** Step cadence this frame: masonry crawls, odds set the rest. */
+  private def advanceCadence: Int = {
+    val vsStatic = combat.target.exists(t => t.alive && t.unitClass.isStaticDefense)
+    FormationHold.advanceCadenceFrames(FormationHold.advanceFactor(localAdvantage), vsStatic)
+  }
 
   private def dogfightingAir: Boolean =
     unit.isAny(Terran.Wraith, Protoss.Corsair, Protoss.Scout, Zerg.Mutalisk, Zerg.Scourge) && combat.target.exists(t =>

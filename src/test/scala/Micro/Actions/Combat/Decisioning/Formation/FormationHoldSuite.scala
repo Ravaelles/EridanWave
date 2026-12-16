@@ -183,9 +183,58 @@ class FormationHoldSuite extends AnyFunSuite {
   }
 
   test("advances only once every unit sits in its slot") {
-    assert(FormationHold.shouldAdvanceInFormation(1.0))
-    assert( ! FormationHold.shouldAdvanceInFormation(0.99))
-    assert( ! FormationHold.shouldAdvanceInFormation(0.0))
+    assert(FormationHold.shouldAdvanceInFormation(1.0, 100.0))
+    assert( ! FormationHold.shouldAdvanceInFormation(0.99, 100.0))
+    assert( ! FormationHold.shouldAdvanceInFormation(0.0, 100.0))
+  }
+
+  test("advance factor runs weak-even-strong through the orientational pins") {
+    // Owner order (mighty architecture): +150% local doubles the pace,
+    // even steps at three-fifths, weak crawls at one fifth - piecewise
+    // linear between the pins, clamped past them.
+    assert(FormationHold.strongAdvanceAdvantage == 250.0)
+    assert(FormationHold.evenAdvanceAdvantage == 100.0)
+    assert(FormationHold.weakAdvanceAdvantage == 50.0)
+    assert(FormationHold.advanceFactor(250.0) == 2.0)
+    assert(FormationHold.advanceFactor(50.0) == 0.2)
+    assert(FormationHold.advanceFactor(1000.0) == 2.0)
+    assert(FormationHold.advanceFactor(0.0) == 0.2)
+    // Piecewise-linear midpoints, floating-point tolerant by design.
+    assert(Math.abs(FormationHold.advanceFactor(100.0) - 0.6) < 1e-9)
+    assert(Math.abs(FormationHold.advanceFactor(75.0) - 0.4) < 1e-9)
+    assert(Math.abs(FormationHold.advanceFactor(175.0) - 1.3) < 1e-9)
+  }
+
+  test("advance cadence follows the reciprocal, monotone in the odds") {
+    // A hotter duel never steps less often: every frame crushing,
+    // every second even, every fifth weak.
+    assert(FormationHold.advanceCadenceFrames(2.0, vsStaticDefense = false) == 1)
+    assert(FormationHold.advanceCadenceFrames(1.3, vsStaticDefense = false) == 1)
+    assert(FormationHold.advanceCadenceFrames(0.6, vsStaticDefense = false) == 2)
+    assert(FormationHold.advanceCadenceFrames(0.2, vsStaticDefense = false) == 5)
+    assert(FormationHold.advanceStepDue(frame = 7, cadenceFrames = 1))
+    assert(FormationHold.advanceStepDue(frame = 8, cadenceFrames = 2))
+    assert( ! FormationHold.advanceStepDue(frame = 7, cadenceFrames = 2))
+    assert(FormationHold.advanceStepDue(frame = 10, cadenceFrames = 5))
+    assert( ! FormationHold.advanceStepDue(frame = 11, cadenceFrames = 5))
+  }
+
+  test("masonry always crawls, whatever the odds") {
+    // Cannons and Sunkens punish the eager: slowest pace even crushing.
+    assert(FormationHold.staticCrawlFrames == 8)
+    assert(FormationHold.advanceCadenceFrames(2.0, vsStaticDefense = true) == 8)
+    assert(FormationHold.advanceCadenceFrames(0.2, vsStaticDefense = true) == 8)
+  }
+
+  test("a crushing line may step half-formed, nothing else may") {
+    // The double pace is the missing wait: at +150% local the line
+    // does not stand for its stragglers, below it the full line owns
+    // every step.
+    assert(FormationHold.halfFormedAdvanceFraction == 0.5)
+    assert(FormationHold.shouldAdvanceInFormation(0.5, 250.0))
+    assert( ! FormationHold.shouldAdvanceInFormation(0.49, 250.0))
+    assert( ! FormationHold.shouldAdvanceInFormation(0.5, 249.9))
+    assert( ! FormationHold.shouldAdvanceInFormation(0.99, 100.0))
   }
 
   test("fraction in slot counts units inside one tile of their slot") {

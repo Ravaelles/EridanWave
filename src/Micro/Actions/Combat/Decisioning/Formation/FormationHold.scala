@@ -79,6 +79,72 @@ object FormationHold {
   }
 
   /**
+   * Advance pace from the local duel (owner order, mighty architecture):
+   * the line hurries a won fight and crawls a lost one - same slots,
+   * different feet. ArmyStrength points, 100 is even.
+   */
+  /** Local advantage at or above which the line doubles its pace. */
+  val strongAdvanceAdvantage: Double = 250.0
+
+  /** Local advantage of an even duel: the line steps at three-fifths. */
+  val evenAdvanceAdvantage: Double = 100.0
+
+  /** Local advantage at or below which the line crawls: one fifth. */
+  val weakAdvanceAdvantage: Double = 50.0
+
+  /** Pace factor at/above the strong line: twice today's step. */
+  val fastAdvanceFactor: Double = 2.0
+
+  /** Pace factor of an even duel: forty percent slower than today. */
+  val evenAdvanceFactor: Double = 0.6
+
+  /** Pace factor at/below the weak line: eighty percent slower. */
+  val slowAdvanceFactor: Double = 0.2
+
+  /** Step cadence against static defense, in frames: masonry is never
+    * rushed, whatever the odds - Cannons and Sunkens punish the eager. */
+  val staticCrawlFrames: Int = 8
+
+  /** Fraction of the line that may step while crushing: half-formed
+    * advances at double pace, the missing wait is the speedup. */
+  val halfFormedAdvanceFraction: Double = 0.5
+
+  /**
+   * Advance factor from the local duel (pure numbers for the suite):
+   * piecewise linear through weak (50 -> 0.2), even (100 -> 0.6) and
+   * strong (250 -> 2.0), clamped both ends. Orientational numbers -
+   * tune here, the cadence below follows.
+   */
+  def advanceFactor(localAdvantage: Double): Double = {
+    if (localAdvantage >= strongAdvanceAdvantage) fastAdvanceFactor
+    else if (localAdvantage <= weakAdvanceAdvantage) slowAdvanceFactor
+    else if (localAdvantage <= evenAdvanceAdvantage)
+      slowAdvanceFactor + (localAdvantage - weakAdvanceAdvantage) *
+        (evenAdvanceFactor - slowAdvanceFactor) / (evenAdvanceAdvantage - weakAdvanceAdvantage)
+    else
+      evenAdvanceFactor + (localAdvantage - evenAdvanceAdvantage) *
+        (fastAdvanceFactor - evenAdvanceFactor) / (strongAdvanceAdvantage - evenAdvanceAdvantage)
+  }
+
+  /**
+   * Step cadence from the factor (pure numbers for the suite): the
+   * rounded reciprocal, so the pace stays monotonic in the odds - a
+   * hotter duel never steps less often. Static defense always crawls.
+   */
+  def advanceCadenceFrames(factor: Double, vsStaticDefense: Boolean): Int =
+    if (vsStaticDefense) staticCrawlFrames
+    else Math.min(5, Math.max(1, Math.round(1.0 / factor).toInt))
+
+  /** Step due this frame: the whole line steps together, frame-synced,
+    * never staggered per hull - a staggered line is not a line. */
+  def advanceStepDue(frame: Int, cadenceFrames: Int): Boolean =
+    cadenceFrames <= 1 || frame % cadenceFrames == 0
+
+  /** Step the line forward once formed - or half-formed while crushing. */
+  def shouldAdvanceInFormation(fractionUnitsInSlot: Double, localAdvantage: Double): Boolean =
+    fractionUnitsInSlot >= (if (localAdvantage >= strongAdvanceAdvantage) halfFormedAdvanceFraction else 1.0)
+
+  /**
    * Pursuit horizon, in tiles beyond our range: past dragoon sight plus a
    * margin a standoff is either a retreat (handled by the chase) or a
    * dummy (marched down) - no living enemy holds still that far out while
