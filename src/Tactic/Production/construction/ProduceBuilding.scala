@@ -255,6 +255,24 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
         builderLock.release()
       }
       builderLock.setPreference(PreferAll(PreferIf(builder.contains), PreferClose(desiredTile.get.center))).acquire()
+
+      // Urgent builder override (owner order vs BetaStar DT): the
+      // recruiter pool starves under a bleeding mineral line -
+      // every probe gather-locked or fleeing - so acquire fails
+      // silently for thousands of frames (verification series:
+      // cannon builder dispatched 8000 frames late). An urgent
+      // producer takes the nearest matcher probe not already
+      // building for another urgent producer; lockTo strips the
+      // gather lock and mining resumes without it.
+      if (request.urgent && ! builderLock.satisfied) {
+        val heldByUrgent = With.recruiter.locks.view
+          .filter(l => l.owner.isInstanceOf[ProduceBuilding] && l.owner.asInstanceOf[ProduceBuilding].request.urgent)
+          .flatMap(_.units).toSet
+        val pick = Maff.minBy(With.units.ours.view.filter(u =>
+          u.alive && builderLock.matcher(u) && ! heldByUrgent.contains(u)))(
+          u => u.pixelDistanceCenter(desiredTile.get.center))
+        pick.foreach(p => With.recruiter.lockTo(builderLock, p))
+      }
     }
 
     if (intendAfter.isDefined) {
@@ -264,7 +282,7 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
       intendAfter = None
     }
     
-    if (recycledBuilder().isDefined || builderLock.satisfied) {
+    if (recycledBuilder().isDefined || builderLock.satisfied || builderLock.units.nonEmpty) {
       val squadIntent = recycledBuilder().map(_.squadIntent).filter(_.frameCreated >= With.frame).getOrElse(builder.get.squadIntend(this))
       if (trainee.isEmpty) {
         if (orderedTile.exists( ! desiredTile.contains(_))) {
