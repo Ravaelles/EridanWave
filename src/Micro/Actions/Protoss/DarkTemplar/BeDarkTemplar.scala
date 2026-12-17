@@ -377,7 +377,11 @@ object BeDarkTemplar extends Action {
   private def fleeAway(unit: FriendlyUnitInfo, threatPixel: Mathematics.Points.Pixel, label: String): Boolean = {
     unit.agent.toAttack = None
     unit.agent.act(label)
-    var away = unit.pixel.project(threatPixel, -5.0 * 32.0)
+    // Wound-scaled margin (owner order vs Sunken Colonies): the
+    // more wounded the blade, the farther the flee destination -
+    // same 5-tile base run, unreachable hulls get the full cap.
+    val woundMarginPx = DarkTemplarEvade.woundEscapeMarginTiles(unit.totalHealth, unit.unitClass.maxTotalHealth) * 32.0
+    var away = unit.pixel.project(threatPixel, -(5.0 * 32.0 + woundMarginPx))
     // Never flee onto another gun (review fix, BetaStar cluster):
     // if the destination lands inside any completed cannon's
     // keep-out ring, recompute it from the CLUSTER centroid -
@@ -393,7 +397,7 @@ object BeDarkTemplar extends Action {
         cannons.map(_.pixel.y).sum / cannons.size)
       val clusterRadiusPx = cannons.map(_.pixel.pixelDistance(centroid)).reduceOption(_ max _).getOrElse(0.0)
       val ringPx = DTAvoidCannon.keepOutTiles * 32.0 + clusterRadiusPx +
-        cannons.map(halfExtentPx).max + halfExtentPx(unit)
+        cannons.map(halfExtentPx).max + halfExtentPx(unit) + woundMarginPx
       if (away.pixelDistance(centroid) < ringPx) {
         val dx = unit.pixel.x - centroid.x
         val dy = unit.pixel.y - centroid.y

@@ -99,6 +99,19 @@ object DarkTemplarEvade extends BehaviorContract {
    */
   val attackerFleeTiles: Double = 13.0
 
+  /** Wound escape margin cap, in tiles (owner order vs Sunken
+    * Colonies): the more wounded the blade, the farther it flees
+    * attackers - a dying hull gets the full margin, a fresh one
+    * none. Repeatedly shot while skirting a Sunken until nearly
+    * dead (f15331 series) is the shape this kills. */
+  val woundEscapeTiles: Double = 3.0
+
+  /** Wound-scaled escape margin (pure numbers for the suite):
+    * loss fraction of total health times the cap, clamped. */
+  def woundEscapeMarginTiles(totalHp: Int, maxTotalHp: Int): Double =
+    if (maxTotalHp <= 0) 0.0
+    else Mathematics.Maff.clamp((1.0 - totalHp.toDouble / maxTotalHp) * woundEscapeTiles, 0.0, woundEscapeTiles)
+
   def shouldFleeAttacker(distTiles: Double): Boolean =
     distTiles <= attackerFleeTiles
 

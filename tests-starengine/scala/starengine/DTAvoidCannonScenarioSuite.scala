@@ -1,7 +1,7 @@
 package starengine
 
-import Micro.Actions.Protoss.DarkTemplar.DTAvoidCannon
-import ProxyBwapi.Races.Protoss
+import Micro.Actions.Protoss.DarkTemplar.{DTAvoidCannon, DarkTemplarEvade}
+import ProxyBwapi.Races.{Protoss, Zerg}
 import org.scalatest.funsuite.AnyFunSuite
 
 /**
@@ -211,5 +211,47 @@ class DTAvoidCannonScenarioSuite extends AnyFunSuite with StarEngineSuite {
     assert(treatedSettle > 0 && controlSettle > 0, "the blade never settled at the ring - the scenario does not discriminate")
     assert(treatedDist >= treatedSettle + 0.25 * 32.0, "the rooted blade never eased out from its hold point")
     assert(math.abs(controlDist - controlSettle) <= 4.0, "the control hold point drifted - the scenario does not discriminate")
+  }
+
+  test("the dying blade's flee order reaches farther than a fresh blade's") {
+    // Owner order vs Sunken Colonies: shot repeatedly while
+    // skirting the gun until nearly dead - the flee destination
+    // grows with the wound, full margin at the brink. The pilot
+    // mirrors fleeAway's destination arithmetic (5 tiles base +
+    // wound margin) with the shipped kernel.
+    class FleePilot(sunken: Body, withMargin: Boolean) extends Pilot {
+      var fleeDestDist: Double = -1.0
+
+      override def direct(me: Body, world: World): Directive = {
+        val marginPx =
+          if (withMargin) DarkTemplarEvade.woundEscapeMarginTiles(me.hp.toInt, Protoss.DarkTemplar.maxTotalHealth.toInt) * 32.0
+          else 0.0
+        val dx = me.x - sunken.x
+        val dy = me.y - sunken.y
+        val d = math.max(1.0, math.hypot(dx, dy))
+        val destX = me.x + dx / d * (5.0 * 32.0 + marginPx)
+        val destY = me.y + dy / d * (5.0 * 32.0 + marginPx)
+        if (fleeDestDist < 0) fleeDestDist = math.hypot(destX - sunken.x, destY - sunken.y)
+        MoveTo(destX, destY)
+      }
+    }
+
+    def runFlee(withMargin: Boolean, hp: Double): Double = {
+      val dt = new Body(Protoss.DarkTemplar, -150.0, 0.0, hp)
+      dt.cloaked = true
+      val sunken = new Body(Zerg.SunkenColony, 0.0, 0.0, Zerg.SunkenColony.maxTotalHealth)
+      val pilot = new FleePilot(sunken, withMargin)
+      val world = new World(Seq(dt), Seq(sunken), Map(dt -> pilot, sunken -> new Pilots.Hold), Seq.empty)
+      var f = 0
+      while (f < 60) { world.step(); f += 1 }
+      pilot.fleeDestDist
+    }
+
+    val treatedDest = runFlee(withMargin = true, hp = 40.0)
+    val freshDest = runFlee(withMargin = true, hp = Protoss.DarkTemplar.maxTotalHealth.toDouble)
+    val controlDest = runFlee(withMargin = false, hp = 40.0)
+    println(s"DIAG woundflee treatedDest=${treatedDest.toInt} freshDest=${freshDest.toInt} controlDest=${controlDest.toInt}")
+    assert(treatedDest >= controlDest + 1.5 * 32.0, "the dying blade's flee order reached no farther than the base run")
+    assert(freshDest == controlDest, "a fresh blade gained margin it should not have")
   }
 }

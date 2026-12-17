@@ -138,6 +138,19 @@ class DarkTemplarEvadeSuite extends AnyFunSuite {
     assert( ! DarkTemplarEvade.shouldSnipeExpansionSunken(isZerg = false, fullHealth = true, enemyDetected = false, underAttack = false, overlordNear = false))
   }
 
+  test("the escape margin grows with the wound, capped at three tiles") {
+    // Owner order vs Sunken Colonies: repeatedly shot while
+    // skirting a Sunken until nearly dead - the more wounded
+    // the blade, the farther it flees; a dying hull gets the
+    // full three tiles, a fresh one none.
+    assert(DarkTemplarEvade.woundEscapeTiles == 3.0)
+    assert(DarkTemplarEvade.woundEscapeMarginTiles(totalHp = 160, maxTotalHp = 160) == 0.0)
+    assert(math.abs(DarkTemplarEvade.woundEscapeMarginTiles(totalHp = 80, maxTotalHp = 160) - 1.5) < 1e-9)
+    assert(math.abs(DarkTemplarEvade.woundEscapeMarginTiles(totalHp = 8, maxTotalHp = 160) - 2.85) < 1e-9)
+    assert(DarkTemplarEvade.woundEscapeMarginTiles(totalHp = 0, maxTotalHp = 160) == 3.0)
+    assert(DarkTemplarEvade.woundEscapeMarginTiles(totalHp = 100, maxTotalHp = 0) == 0.0)
+  }
+
   test("unfinished buildings are neither guns nor eyes below ninety-seven percent") {
     // Owner order (BetaStar loss): blades fled a freshly started
     // Photon Cannon as if it were live - an unfinished cannon
