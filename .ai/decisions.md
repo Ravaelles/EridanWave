@@ -46,6 +46,9 @@ the map of the movement/cohesion decisions as of the P0-P3 unit.
   one exception: a dragoon at combatEval >= 2.0 on 80+ HP. The
   standing swing and the repel volley exclude completed cannons on
   the same bar; unfinished cannons stay hittable.
+- DT cannon avoidance: `DTAvoidCannon` owns completed Photon Cannon
+  ground alone (7.3-tile keep-out incl. fog memories, cluster-aware
+  step-out/slide; unfinished cannons stay snipe prey above it).
 - DT squad rejoin: `DarkTemplarPursuit.shouldRejoinSquad` (DT brain only).
 - FixRetreat: isolation override on retreat walks - one seam
   (`FixRetreat.holdReturn` latch + nearest warrior friend) read by

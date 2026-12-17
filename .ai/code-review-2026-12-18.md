@@ -80,3 +80,32 @@ than a hand-copy of it.
 - Kernel suites pin every changed edge (verdict rows, soft
   latch, cannon keep-out, worker line, expansion ledger,
   DT fight bar) against production functions, not copies.
+
+## Addendum (evening pass, after the morning review)
+
+Applied on review:
+
+- **Expansion ledger records only placed orders.** `get()` now
+  returns whether the request entered the queue; `expandNTimes`
+  notes the reason only then. A production-vetoed order no
+  longer mints a fake allowance on the board. Attribution
+  caveat remains for unconditional sites (e.g. the PvZ reactive
+  "building room" call every frame): the first recorded reason
+  wins, so an ungated site can still claim base 2's reason
+  before the gated allowance fires - visible on the board,
+  fix at the call site when next touched.
+- **Dragoon-mass clause respects commit.** The clause added
+  today bypassed `agent.commit`, which on baseless maps is the
+  blanket duel commitment: equal dragoon counts there would
+  have retreated forever. Committed hulls (assault orders,
+  baseless blanket) fight through; the +25% bar governs
+  everything uncommitted, exactly as the generic retreat leg
+  already did.
+
+Watch items confirmed in the evening S+B+C run (single games,
+no conclusions drawn): DT defense collapses in both PvP losses
+(observer fleeing, probes/zealots dying in pairs to blades)
+deserve their own trace pass; Steamhammer's early ling flood
+still wipes the first army on both openings tried (YoloDragoon
+and 2Gate4Gate) - composition vs fight execution is the owner's
+call from the question round, not yet implemented.

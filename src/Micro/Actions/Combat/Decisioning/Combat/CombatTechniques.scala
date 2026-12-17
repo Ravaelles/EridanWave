@@ -109,7 +109,7 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
     // +25% of the enemy dragoon count never trades - ordinary
     // retreat owns the hull (and the standing swing stands down
     // through shouldRetreat) regardless of commit or posture.
-    lazy val dragoonMassRetreat: Boolean = Protoss.Dragoon(unit) && unit.squadIntent.canFlee &&
+    lazy val dragoonMassRetreat: Boolean = Protoss.Dragoon(unit) && unit.squadIntent.canFlee && ! unit.agent.commit &&
       Tactic.Squads.Decisions.RetreatHome.dragoonMassRetreat(
         With.units.ours.count(o => o.alive && Protoss.Dragoon(o)),
         With.units.enemy.count(e => e.alive && e.likelyStillThere && Protoss.Dragoon(e)))

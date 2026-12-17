@@ -49,11 +49,12 @@ trait MacroActions extends MacroCounting {
   def gasLimitFloor   (value: Int): Unit = With.blackboard.gasLimitFloor    .set(value)
   def gasLimitCeiling (value: Int): Unit = With.blackboard.gasLimitCeiling  .set(value)
 
-  def get(item: RequestBuildable): Unit = {
-    if (item.unit.exists(_ == Protoss.Shuttle) && ! canProduceShuttle()) return
-    if (item.unit.exists(u => productionVetoed(u).isDefined)) return
+  def get(item: RequestBuildable): Boolean = {
+    if (item.unit.exists(_ == Protoss.Shuttle) && ! canProduceShuttle()) return false
+    if (item.unit.exists(u => productionVetoed(u).isDefined)) return false
 
     With.scheduler.request(this, item)
+    true
   }
   def get(units: UnitClass*)                                              : Unit = units.foreach(get(1, _))
   def get(unit: UnitClass, placementQuery: PlacementQuery)                : Unit = get(1, unit, placementQuery)
@@ -198,10 +199,12 @@ trait MacroActions extends MacroCounting {
 
   def expandNTimes        (times: Int, reason: String = "")    : Unit = if (times > 0) {
     // Expansion ledger (owner order): name the reason this allowance
-    // happened, at the seam - first reason per base number wins.
+    // happened, at the seam - first reason per base number wins, and
+    // only when the order actually enters the queue (review fix):
+    // a vetoed request never records an allowance that never happened.
     val existing = unitsComplete(With.self.townHallClass)
-    (1 to times).foreach(i => ExpansionReasons.note(existing + i, reason))
-    get(times + existing, With.self.townHallClass)
+    if (get(RequestUnit(With.self.townHallClass, times + existing)))
+      (1 to times).foreach(i => ExpansionReasons.note(existing + i, reason))
   }
   def expandOnce()                        : Unit = expandNTimes(1)
   def expandOnce(reason: String)          : Unit = expandNTimes(1, reason)
