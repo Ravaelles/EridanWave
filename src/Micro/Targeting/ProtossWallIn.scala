@@ -8,6 +8,7 @@ import Mathematics.Points.Pixel
 import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Combat.Shared.NearestShot
 import Micro.Agency.Commander
+import ProxyBwapi.Orders
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Tactic.Squads.Decisions.RetreatHome
@@ -160,6 +161,36 @@ object ProtossWallIn extends BehaviorContract {
     * instead of milling sideways at the wall. */
   def kitesHome(distToChokeTiles: Double, distMainTiles: Double): Boolean =
     distToChokeTiles < kiteHomeChokeTiles && distMainTiles > kiteHomeMainTiles
+
+  /** Attacked step-back, in tiles (owner order): a chewer taking
+    * fire inside the stand floor steps straight back at least
+    * this far per frame until out - planting at the ring point
+    * donated volleys (the floor destination used to be measured
+    * from the cannon center, landing hulls back inside range). */
+  val attackedStepBackTiles: Double = 0.25
+
+  /** Attacked inside the floor (pure tiles/flags for the suite). */
+  def stepBackWhenAttacked(underAttack: Boolean, edgeTilesToCannon: Double): Boolean =
+    underAttack && edgeTilesToCannon < cannonStandTiles
+
+  /** Creep quiet window, in frames (owner order): no attack
+    * started inside this window reads as a planted gun. */
+  val creepQuietFrames: Int = 35
+
+  /** Creep stillness window, in frames (owner order): the hull
+    * must not have changed position inside this window. */
+  val creepStillFrames: Int = 5
+
+  /** Creep step, in tiles (owner order): one small step toward
+    * the wall per quiet window instead of planting forever. */
+  val creepStepTiles: Double = 0.1
+
+  /** Creep forward (pure flags/numbers for the suite, owner
+    * order): shields up at the hold floor, gun quiet past the
+    * window, not attacking now, position unchanged across the
+    * stillness window - then a tenth-tile step at the wall. */
+  def creepReady(shieldPoints: Int, framesSinceAttack: Int, attackingNow: Boolean, movedTiles: Double): Boolean =
+    shieldsHold(shieldPoints) && framesSinceAttack > creepQuietFrames && ! attackingNow && movedTiles <= 0.0
 
   /** Holders need shields up: below this the hull retreats instead of
     * standing under the guns. */
@@ -317,16 +348,33 @@ object ProtossWallIn extends BehaviorContract {
         With.battles.globalAttack.enemy.skimStrengthUnits)),
       CannonDiscipline.advantaged(localScore),
       localScore)
+    // Attacked step-back (owner order): inside the floor and
+    // taking fire, the chewer steps straight back a quarter tile
+    // per frame until out - at or above the squad mean it used
+    // to plant and donate volleys at the ring point. The focus
+    // stays on non-cannon targets; survival walks out of range.
+    if (stepBackWhenAttacked(unit.underAttack, nearestCannonTiles)) {
+      val cannon = nearestCannon.get
+      unit.agent.act("ProtossWallKite")
+      Commander.move(unit, cannon.pixel.project(unit.pixel,
+        unit.pixelDistanceCenter(cannon.pixel) + attackedStepBackTiles * 32.0).walkablePixel)
+
+      return true
+    }
+
     // Cannon floor (owner order): never inside 7.5 tiles of a live
     // cannon - step off to the ring instead of returning the frame
     // to retreat over whose edge it is (the old keep-off return was
     // the BetaStar flap: mission designates, retreat walks home,
     // mission re-designates). Past the ring the cannon cannot
-    // answer and the near side is chewable.
+    // answer and the near side is chewable. The destination is
+    // measured edge-to-edge like the trigger (owner order): the
+    // old center-based point landed hulls back inside real range.
     if (nearestCannonTiles < cannonStandTiles) {
       val cannon = nearestCannon.get
       unit.agent.act("ProtossWallKite")
-      Commander.move(unit, cannon.pixel.project(unit.pixel, cannonStandTiles * 32.0).walkablePixel)
+      Commander.move(unit, cannon.pixel.project(unit.pixel,
+        unit.pixelDistanceCenter(cannon.pixel) + (cannonStandTiles - nearestCannonTiles) * 32.0).walkablePixel)
 
       return true
     }
@@ -424,6 +472,26 @@ object ProtossWallIn extends BehaviorContract {
         unit.agent.act("ProtossWallApproach")
         Commander.attack(unit, w)
       })
+
+      return true
+    }
+
+    // Creep forward (owner order): nothing hittable in reach,
+    // shields up, gun quiet past thirty-five frames, not
+    // attacking now, position unchanged for five - the chewer
+    // takes a tenth-tile step at the nearest non-cannon piece
+    // instead of planting at standoff while the wall stands.
+    // Cannons are never creep targets: the step-back and floor
+    // legs above own the guns' ground.
+    val creepPiece = Maff.minBy(pieces.view.filter(p => ! Protoss.PhotonCannon(p)))(unit.pixelDistanceEdge(_))
+    if (creepPiece.isDefined && creepReady(
+      unit.shieldPoints,
+      With.framesSince(unit.lastFrameStartingAttack),
+      unit.order == Orders.AttackUnit,
+      unit.pixelDistanceCenter(unit.previousPixel(creepStillFrames)) * Maff.inv32)) {
+      val piece = creepPiece.get
+      unit.agent.act("ProtossWallCreep")
+      Commander.move(unit, unit.pixel.project(piece.pixel, creepStepTiles * 32.0).walkablePixel)
 
       return true
     }

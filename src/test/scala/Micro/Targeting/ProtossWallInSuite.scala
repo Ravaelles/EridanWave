@@ -101,6 +101,28 @@ class ProtossWallInSuite extends AnyFunSuite {
     assert( ! ProtossWallIn.kitesHome(distToChokeTiles = 20.0, distMainTiles = 80.0))
   }
 
+  test("attacked chewers step back a quarter tile; quiet shielded hulls creep forward") {
+    // Owner order: inside the stand floor and taking fire, the
+    // chewer steps straight back at least 0.25 tiles until out -
+    // planting at the ring point donated volleys to the guns.
+    assert(ProtossWallIn.attackedStepBackTiles == 0.25)
+    assert(ProtossWallIn.stepBackWhenAttacked(underAttack = true, edgeTilesToCannon = 7.29))
+    assert( ! ProtossWallIn.stepBackWhenAttacked(underAttack = true, edgeTilesToCannon = 7.3))
+    assert( ! ProtossWallIn.stepBackWhenAttacked(underAttack = false, edgeTilesToCannon = 1.0))
+    // Creep (owner order): shields up at the 20 floor, gun quiet
+    // past 35 frames, not attacking now, position unchanged -
+    // one 0.1-tile step toward the wall per quiet window.
+    assert(ProtossWallIn.creepQuietFrames == 35)
+    assert(ProtossWallIn.creepStillFrames == 5)
+    assert(ProtossWallIn.creepStepTiles == 0.1)
+    assert(ProtossWallIn.creepReady(shieldPoints = 20, framesSinceAttack = 36, attackingNow = false, movedTiles = 0.0))
+    assert(ProtossWallIn.creepReady(shieldPoints = 80, framesSinceAttack = 1000, attackingNow = false, movedTiles = 0.0))
+    assert( ! ProtossWallIn.creepReady(shieldPoints = 19, framesSinceAttack = 36, attackingNow = false, movedTiles = 0.0))
+    assert( ! ProtossWallIn.creepReady(shieldPoints = 20, framesSinceAttack = 35, attackingNow = false, movedTiles = 0.0))
+    assert( ! ProtossWallIn.creepReady(shieldPoints = 20, framesSinceAttack = 36, attackingNow = true, movedTiles = 0.0))
+    assert( ! ProtossWallIn.creepReady(shieldPoints = 20, framesSinceAttack = 36, attackingNow = false, movedTiles = 0.01))
+  }
+
   test("weak chewers hold a tile and a half past their own reach") {
     // Owner order: below sixty HP the hull stands further out instead
     // of grinding inside cannon range - with Singularity it still

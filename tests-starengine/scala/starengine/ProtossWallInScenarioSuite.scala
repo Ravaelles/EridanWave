@@ -357,4 +357,117 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
     assert(control.alive, "the radial control died too - the scenario does not discriminate")
     assert(treated.x < control.x - 200.0, "the near-choke step-off never headed for the main base")
   }
+
+  test("an attacked chewer inside cannon range steps back out instead of planting at the ring") {
+    // Owner order: taking cannon fire inside the stand floor, the
+    // chewer steps straight back at least a quarter tile per
+    // frame until out (production kernel stepBackWhenAttacked,
+    // mirrored here on engine reads - StarEngine ranges are
+    // center-based, so center tiles play the edge-tiles role).
+    // Control stands and chews, donating volleys at the ring.
+    class StepBackPilot(cannon: Body, gateway: Body, withStepBack: Boolean) extends Pilot {
+      override def direct(me: Body, world: World): Directive = {
+        val cannonTiles = me.dist(cannon) / 32.0
+        if (withStepBack && world.underAttack(me) && ProtossWallIn.stepBackWhenAttacked(underAttack = true, edgeTilesToCannon = cannonTiles)) {
+          val dx = me.x - cannon.x
+          val dy = me.y - cannon.y
+          val d = math.max(1.0, math.hypot(dx, dy))
+          val out = d + ProtossWallIn.attackedStepBackTiles * 32.0
+          MoveTo(cannon.x + dx / d * out, cannon.y + dy / d * out)
+        } else Chase(gateway)
+      }
+    }
+
+    def runStepBack(withStepBack: Boolean): (Body, Double) = {
+      val dragoon = new Body(Protoss.Dragoon, 500.0, 300.0, 90.0)
+      dragoon.upgrades = Map(UpgradeType.Singularity_Charge -> 1)
+      val cannon = new Body(Protoss.PhotonCannon, 700.0, 300.0, Protoss.PhotonCannon.maxTotalHealth)
+      val gateway = new Body(Protoss.Gateway, 560.0, 320.0, Protoss.Gateway.maxTotalHealth)
+      gateway.passive = true
+      val pilots: Map[Body, Pilot] = Map[Body, Pilot](
+        dragoon -> new StepBackPilot(cannon, gateway, withStepBack),
+        cannon -> new Pilots.Hold)
+      val world = new World(Seq(dragoon), Seq(cannon, gateway), pilots, Seq.empty)
+      var f = 0
+      while (f < 2000 && dragoon.alive) { world.step(); f += 1 }
+      (dragoon, me1Dist(dragoon, cannon))
+    }
+
+    def me1Dist(a: Body, b: Body): Double = math.hypot(a.x - b.x, a.y - b.y)
+
+    val (treated, treatedDist) = runStepBack(withStepBack = true)
+    val (control, controlDist) = runStepBack(withStepBack = false)
+    println(s"DIAG stepback treated alive=${treated.alive} hp=${treated.hp.toInt} dist=${treatedDist.toInt}")
+    println(s"DIAG stepback control alive=${control.alive} hp=${control.hp.toInt} dist=${controlDist.toInt}")
+    assert(treated.alive, "the stepping chewer died inside cannon range anyway")
+    assert(treated.hp < 90.0, "the treated chewer was never actually shot at - the scenario does not discriminate")
+    assert(treatedDist >= ProtossWallIn.cannonStandTiles * 32.0, "the treated chewer never stepped out of the floor band")
+    assert(! control.alive || controlDist < ProtossWallIn.cannonStandTiles * 32.0, "the control chewer left the band without the step-back - the scenario does not discriminate")
+  }
+
+  test("a quiet shielded chewer creeps a tenth tile at a time until the wall is in reach") {
+    // Owner order: shields at the hold floor or better, no attack
+    // started in 35 frames, not attacking now, position unchanged
+    // for 5 frames - one 0.1-tile step toward the piece per quiet
+    // window. The pilot mirrors creepReady on engine reads
+    // (pooled hp stands in for shields; attack frames stamp when
+    // the target enters reach; position history is the pilot's
+    // own 5-frame lookback). Control holds forever; the low-
+    // shield arm must not creep at all.
+    class CreepPilot(target: Body, withCreep: Boolean) extends Pilot {
+      private val history = scala.collection.mutable.ArrayBuffer.empty[(Double, Double)]
+      private var lastAttackFrame: Int = -100000
+
+      override def direct(me: Body, world: World): Directive = {
+        history += ((me.x, me.y))
+        val frame = world.frame
+        if (me.dist(target) <= me.rangeAgainst(target)) {
+          lastAttackFrame = frame
+
+          return Chase(target)
+        }
+
+        val movedTiles =
+          if (frame >= ProtossWallIn.creepStillFrames) {
+            val (px, py) = history(frame - ProtossWallIn.creepStillFrames)
+            math.hypot(me.x - px, me.y - py) / 32.0
+          } else 0.0
+        if (withCreep && ProtossWallIn.creepReady(
+          shieldPoints = me.hp.toInt,
+          framesSinceAttack = frame - lastAttackFrame,
+          attackingNow = false,
+          movedTiles = movedTiles)) {
+          val dx = target.x - me.x
+          val dy = target.y - me.y
+          val d = math.max(1.0, math.hypot(dx, dy))
+          val step = ProtossWallIn.creepStepTiles * 32.0
+          MoveTo(me.x + dx / d * step, me.y + dy / d * step)
+        } else Hold
+      }
+    }
+
+    def runCreep(withCreep: Boolean, hp: Double): (Body, Double) = {
+      val dragoon = new Body(Protoss.Dragoon, 0.0, 0.0, hp)
+      val gateway = new Body(Protoss.Gateway, 600.0, 0.0, Protoss.Gateway.maxTotalHealth)
+      gateway.passive = true
+      val pilot = new CreepPilot(gateway, withCreep)
+      val world = new World(Seq(dragoon), Seq(gateway), Map(dragoon -> pilot), Seq.empty)
+      var f = 0
+      var minDist = dragoon.dist(gateway)
+      while (f < 4000) {
+        world.step(); f += 1
+        minDist = math.min(minDist, dragoon.dist(gateway))
+        if (dragoon.dist(gateway) <= dragoon.rangeAgainst(gateway)) f = 4000
+      }
+      (dragoon, minDist)
+    }
+
+    val (treated, treatedMin) = runCreep(withCreep = true, hp = Protoss.Dragoon.maxTotalHealth)
+    val (control, controlMin) = runCreep(withCreep = false, hp = Protoss.Dragoon.maxTotalHealth)
+    val (stripped, strippedMin) = runCreep(withCreep = true, hp = 15.0)
+    println(s"DIAG creep treated minDist=${treatedMin.toInt} control minDist=${controlMin.toInt} stripped minDist=${strippedMin.toInt}")
+    assert(treatedMin < 200.0, "the creeping chewer never closed to firing reach")
+    assert(controlMin >= 590.0, "the control hull moved without the creep - the scenario does not discriminate")
+    assert(strippedMin >= 590.0, "the stripped hull crept below the shield floor")
+  }
 }
