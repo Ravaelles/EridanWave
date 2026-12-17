@@ -114,8 +114,10 @@ object ProtossWallIn extends BehaviorContract {
 
   /** Cannon stand floor, in tiles (owner order): chewers never
     * close inside this of a live cannon - past the guns' reach
-    * (7) with a half-tile of grace to chew the near side. */
-  val cannonStandTiles: Double = 7.5
+    * (7) by the army keep-out margin (0.3) to chew the near side.
+    * Beyond the floor the line advances and hunts inside the
+    * trigger band; inside it the chewer steps straight back out. */
+  val cannonStandTiles: Double = 7.3
 
   /** Zealot cannon keep-off, in tiles (owner order): blades
     * escort at a distance and never chew - inside this of a
@@ -316,6 +318,22 @@ object ProtossWallIn extends BehaviorContract {
       return true
     }
 
+    // Workers first (owner order): a hittable worker in reach dies
+    // before warriors and masonry - the assault harvests the base
+    // economy instead of trading with its screen. Weakest first.
+    val softestWorker = Maff.minBy(unit.matchups.targetsInRange.view.filter(t =>
+      t.alive && t.unitClass.isWorker && unit.canAttack(t)))(_.totalHealth)
+    if (softestWorker.isDefined && unit.squadIntent.canFight) {
+      softestWorker.foreach(w => {
+        unit.agent.toAttack = Some(w)
+        unit.agent.toAttackSource = "wall-in"
+        unit.agent.act("ProtossWallWorkers")
+        Commander.attack(unit, w)
+      })
+
+      return true
+    }
+
     // Units first (owner order, Drag_v_LingsUpg): a hittable warrior in
     // range outranks the masonry - designate the most wounded one
     // instead of the wall piece, so the line answers contact
@@ -330,6 +348,26 @@ object ProtossWallIn extends BehaviorContract {
         unit.agent.toAttack = Some(w)
         unit.agent.toAttackSource = "wall-in"
         unit.agent.act("ProtossWallUnits")
+        Commander.attack(unit, w)
+      })
+
+      return true
+    }
+
+    // Advance preference (owner order): nothing hittable in reach
+    // yet - walk at the nearest worker or warrior standing outside
+    // the ring before walking at masonry. Foes inside the ring are
+    // never approached (reaching them crosses the floor), and the
+    // building pick below still owns pieces the line can chew.
+    val approachFoe = Maff.minBy(unit.matchups.targets.view.filter(t =>
+      t.alive && t.visible && ! t.unitClass.isBuilding && unit.canAttack(t) &&
+        t.pixelDistanceEdge(nearestCannon.get) * Maff.inv32 >= cannonStandTiles))(
+      unit.pixelDistanceEdge(_))
+    if (approachFoe.isDefined && unit.squadIntent.canFight) {
+      approachFoe.foreach(w => {
+        unit.agent.toAttack = Some(w)
+        unit.agent.toAttackSource = "wall-in"
+        unit.agent.act("ProtossWallApproach")
         Commander.attack(unit, w)
       })
 

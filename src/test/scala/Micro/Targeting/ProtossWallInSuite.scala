@@ -81,7 +81,7 @@ class ProtossWallInSuite extends AnyFunSuite {
     assert(ProtossWallIn.foeTooClose(distTiles = 3.0))
     assert( ! ProtossWallIn.foeTooClose(distTiles = 3.1))
     assert(ProtossWallIn.cannonTriggerTiles == 15.0)
-    assert(ProtossWallIn.cannonStandTiles == 7.5)
+    assert(ProtossWallIn.cannonStandTiles == 7.3)
   }
 
   test("weak chewers hold a tile and a half past their own reach") {
