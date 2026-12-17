@@ -57,8 +57,12 @@ under a new feature.
    (opt-in buffer; zero keeps every suite bit-for-bit). Orders
    land N frames after issue, first-shot stamps in duels move
    by the buffer (LatencyScenario).
-4. **Acceleration** - BWAPI exposes per-type acceleration;
-   instant top speed flatters retreat/dress timing scenarios.
+4. **Acceleration** - attempted and rejected: the test
+   environment's UnitTypeContainer reports acceleration256=1
+   for every kind probed (dragoon, zealot), so the table cannot
+   drive a ramp (1/256 px/f^2 would need ~1300 frames to top
+   speed). Revisit when the data table is fixed upstream;
+   instant top speed flatters retreat/dress timing until then.
 5. **Collision** - bodies pass through each other and walls;
    separation/cohesion geometry is pilot convention only.
    Pairwise push as a Constraint is the cheap form.
