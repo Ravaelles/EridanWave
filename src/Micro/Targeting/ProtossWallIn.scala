@@ -249,14 +249,20 @@ object ProtossWallIn extends BehaviorContract {
       return true
     }
 
-    // Dragoon count (owner order): combat evaluation at a wall is
-    // poisoned by the cannons themselves - it always reads the
-    // guns and orders the retreat this mission exists to refuse.
-    // The fight is priced in dragoons: strictly more than theirs
-    // walks in, parity stands down. Maxed and banked lines keep
-    // their brute force.
-    val oursDragoons = With.units.ours.count(u => u.alive && Protoss.Dragoon(u))
-    val foeDragoons = With.units.enemy.count(e => e.alive && Protoss.Dragoon(e))
+    // Dragoon count, LOCAL (owner order, BetaStar wall-in delay):
+    // combat evaluation at a wall is poisoned by the cannons
+    // themselves, and the GLOBAL dragoon count priced the wall
+    // fight by dragoons across the map - parity globally (4v4)
+    // stood the mission down for two thousand frames while the
+    // local fight at the wall was already ours to take. The
+    // fight is priced in dragoons near the gun: strictly more
+    // of ours than theirs inside the trigger ring walks in.
+    // Maxed and banked lines keep their brute force.
+    val cannon = nearestCannon.get
+    val oursDragoons = With.units.ours.count(u =>
+      u.alive && Protoss.Dragoon(u) && cannon.pixelDistanceEdge(u) <= cannonTriggerTiles * 32.0)
+    val foeDragoons = With.units.enemy.count(e =>
+      e.alive && Protoss.Dragoon(e) && cannon.pixelDistanceEdge(e) <= cannonTriggerTiles * 32.0)
     if ( ! dragoonAdvantage(oursDragoons, foeDragoons) && ! overrideNow(With.self.supplyUsed200, With.self.minerals)) return false
 
     // Near-side chew (owner order): whatever is in range and closer to

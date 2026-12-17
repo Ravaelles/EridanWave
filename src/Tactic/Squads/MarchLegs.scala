@@ -208,7 +208,11 @@ object MarchLegs extends BehaviorContract {
       unit.matchups.targetsInRange.nonEmpty,
       unit.matchups.threatsInRange.exists(_.canAttack(unit))) &&
       MarchDress.holdsContactVsZerg(Protoss.Dragoon(unit), With.enemies.exists(_.isZerg)) &&
-      unit.canAttack
+      unit.canAttack &&
+      // Wall-in owns its frames outright (owner order, BetaStar):
+      // while the wall mission is active the pose never alternates
+      // with the chew - hulls keep the march/wall-in derivatives.
+      ! Micro.Targeting.ProtossWallIn.active()
     val (holding, homing)      = dressLeg(squad, unit, meanDistToGoalTiles, suicide, dressOpen, overwhelm, attacking, mateFighting, foeClose)
     val (presetHolding, umsPixel) = presetHoldLeg(squad, unit, facts)
     val (assembling, assemblePixel, assembleStepped) = assembleFor(squad, unit, rallyingAll, mateFighting)
