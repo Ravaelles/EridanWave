@@ -303,7 +303,10 @@ object MarchTerminus {
     // kernel row decides both this arm and the march legs below.
     val recallVerdict = PackCohesion.verdict(
       unit, squad, verdictRetreat, unit.matchups.targetsInRange.nonEmpty)
-    val rejoinFirst = recallVerdict.isInstanceOf[PackCohesion.Verdict.WalkHome]
+    val rejoinFirst = recallVerdict match {
+      case PackCohesion.Verdict.WalkHome(_, _) => true
+      case PackCohesion.Verdict.StandDown      => false
+    }
     val rallyAnchor = recallVerdict match {
       case PackCohesion.Verdict.WalkHome(_, destination) => destination
       case _ => PackCohesion.recallDestination(squad, unit)

@@ -89,8 +89,10 @@ object BeRushingZealot extends Action {
     PackCohesion.verdict(
       unit, squad,
       retreating        = RetreatVerdict.heldArmy(With.frame),
-      hasTargetInRange  = unit.matchups.targetsInRange.nonEmpty)
-      .isInstanceOf[PackCohesion.Verdict.WalkHome]
+      hasTargetInRange  = unit.matchups.targetsInRange.nonEmpty) match {
+      case PackCohesion.Verdict.WalkHome(_, _) => true
+      case PackCohesion.Verdict.StandDown      => false
+    }
   }
 
   override protected def perform(zealot: FriendlyUnitInfo): UnitControl = {

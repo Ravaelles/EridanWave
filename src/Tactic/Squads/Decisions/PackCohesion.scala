@@ -1,5 +1,6 @@
 package Tactic.Squads.Decisions
 
+import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Points.Pixel
 import Micro.Actions.BehaviorContract
@@ -222,17 +223,36 @@ object PackCohesion extends BehaviorContract {
 
   /**
    * The verdict (thin game seam, owner order): destination, slot
-   * read, nearest mate and local odds computed here, once, from the
-   * hull and its squad - the five readers used to recompute all of
-   * them (and drift: different retreat vintages, different bases).
-   * Ticks the shared latch exactly once per call; readers that tick
-   * it again in the same frame with these same inputs agree by
-   * construction. `retreating` is the caller's vintage (army
-   * verdict on the march side, duel verdict in the duel) - the one
-   * input a reader legitimately owns. The standing swing passes
-   * hasTargetInRange = false to ask the would-be verdict.
+   * read, nearest mate and local odds computed here, from the hull
+   * and its squad - the five readers used to recompute all of them
+   * (and drift: different retreat vintages, different bases).
+   * Computed ONCE per hull per frame (owner order, predictability):
+   * the first caller of the frame - the tactic phase in practice -
+   * ticks the shared latch and stamps the answer; every later
+   * reader that frame (march legs, terminus, duel behavior, rush
+   * gate) reads the same verdict, so no reader can flip the latch
+   * mid-frame with its own input vintage. `retreating` is therefore
+   * the first caller's vintage (the army verdict on the march
+   * side); duel-side readers keep their own retreat gates ahead of
+   * this read, as ForceRally always did. Hypothetical reads that
+   * must not tick go through `wouldWalkHome` instead.
    */
   def verdict(
+    unit: FriendlyUnitInfo,
+    squad: Tactic.Squads.Squad,
+    retreating: Boolean,
+    hasTargetInRange: Boolean): Verdict = {
+    if (verdictFrame != With.frame) {
+      verdictFrame = With.frame
+      frameVerdicts.clear()
+    }
+    frameVerdicts.getOrElseUpdate(unit.id, computeVerdict(unit, squad, retreating, hasTargetInRange))
+  }
+
+  private var verdictFrame: Int = -1
+  private val frameVerdicts = new scala.collection.mutable.HashMap[Int, Verdict]()
+
+  private def computeVerdict(
     unit: FriendlyUnitInfo,
     squad: Tactic.Squads.Squad,
     retreating: Boolean,
@@ -250,5 +270,26 @@ object PackCohesion extends BehaviorContract {
     else Verdict.WalkHome(
       row(retreating, inSlot, distTiles, nearestMateTiles, localAdvantage, hasTargetInRange).getOrElse(Row.Latched),
       destination)
+  }
+
+  /**
+   * Would-be walk-home (pure read, owner order): would the recall
+   * own this hull if no victim stood in reach? Same inputs and
+   * latch semantics as a tick with hasTargetInRange = false, but
+   * reads the latch instead of ticking it - the standing swing
+   * asks this every frame it probes, and asking must never move
+   * the memory the real verdict depends on.
+   */
+  def wouldWalkHome(unit: FriendlyUnitInfo, squad: Tactic.Squads.Squad): Boolean = {
+    val destination = recallDestination(squad, unit)
+    val distTiles = unit.pixelDistanceCenter(destination) * Maff.inv32
+    val inSlot = unit.stationEngage.exists(station =>
+      unit.pixelDistanceCenter(station) * Maff.inv32 <= slotExemptTiles)
+    val nearestMateTiles = squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior)
+      .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
+      .getOrElse(Double.PositiveInfinity)
+    val fires = shouldRejoin(
+      retreating = false, inSlot, distTiles, nearestMateTiles, unit.combatEval() * 100.0, hasTargetInRange = false)
+    fires || (distTiles >= rejoinArriveTiles && rejoinHold.peek(unit.id))
   }
 }

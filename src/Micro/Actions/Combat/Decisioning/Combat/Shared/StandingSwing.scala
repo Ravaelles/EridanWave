@@ -42,14 +42,10 @@ object StandingSwing extends Micro.Actions.BehaviorContract {
     if (victims.isEmpty) return false
 
     val squad = unit.squad.getOrElse(return false)
-    // The would-be verdict (owner order): same typed door as every
-    // other reader, asked with the victim flag cleared - if recall
-    // would own the feet here, the swing takes the frame instead.
-    val recallWouldFire = PackCohesion.verdict(
-      unit, squad,
-      retreating = false,
-      hasTargetInRange = false).isInstanceOf[PackCohesion.Verdict.WalkHome]
-    if ( ! recallWouldFire) return false
+    // The would-be verdict (owner order): a pure read - if recall
+    // would own the feet here with no victim in reach, the swing
+    // takes the frame instead. Asking never ticks the latch.
+    if ( ! PackCohesion.wouldWalkHome(unit, squad)) return false
 
     NearestShot.take(unit, "StandingSwing", victims)
   }

@@ -153,14 +153,9 @@ object MarchLegs extends BehaviorContract {
       if (recallEligible) PackCohesion.verdict(
         unit, squad, verdictRetreat, unit.matchups.targetsInRange.nonEmpty)
       else PackCohesion.Verdict.StandDown
-    val recalling = recallVerdict.isInstanceOf[PackCohesion.Verdict.WalkHome]
-    val recallRow = recallVerdict match {
-      case PackCohesion.Verdict.WalkHome(row, _) => Some(row.label)
-      case _ => None
-    }
-    val cohesionHome = recallVerdict match {
-      case PackCohesion.Verdict.WalkHome(_, destination) => Some(destination)
-      case _ => None
+    val (recalling, recallRow, cohesionHome) = recallVerdict match {
+      case PackCohesion.Verdict.WalkHome(row, destination) => (true, Some(row.label), Some(destination))
+      case PackCohesion.Verdict.StandDown                  => (false, None, None)
     }
     val rallyingAll = rallying || recalling
     val overwhelmFoe = if ( ! overwhelm) None else Maff.minBy(

@@ -351,7 +351,8 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
     val root = repoRoot
     val files = roots.flatMap(r => collect(new java.io.File(root, r)))
       .filter(_.getName != "PackCohesion.scala")
-    val doors = Seq("PackCohesion.holdRejoin(", "PackCohesion.shouldRejoin(", "PackCohesion.row(")
+    val doors = Seq("PackCohesion.holdRejoin(", "PackCohesion.shouldRejoin(", "PackCohesion.row(",
+      "isInstanceOf[PackCohesion.Verdict")
     val offenders = files.flatMap(path => {
       val text = strip(read(path))
       doors.filter(text.contains).map(d => s"${path.getPath}: $d")
