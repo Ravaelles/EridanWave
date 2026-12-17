@@ -167,6 +167,19 @@ class PackCohesionSuite extends AnyFunSuite {
     assert( ! PackCohesion.inApproach(distEdgePx = 257.0, rangePx = 192.0))
   }
 
+  test("company and centroid proximity stand cohesion down") {
+    // Owner order (Crona scatter): three friendly warriors within
+    // three tiles is company enough - no recall walk; and within
+    // six tiles of the pack centroid the hull is already home.
+    assert(PackCohesion.localCompanyTiles == 3.0)
+    assert(PackCohesion.localCompanyUnits == 3)
+    assert( ! PackCohesion.companyEnough(2))
+    assert(PackCohesion.companyEnough(3))
+    assert(PackCohesion.centroidGroundTiles == 6.0)
+    assert(PackCohesion.nearCentroid(6.0))
+    assert( ! PackCohesion.nearCentroid(6.01))
+  }
+
   test("cohesion stands down inside six ground tiles of the main") {
     // Owner order (Steamhammer circle): near home the army poses
     // and defends where it stands; recall walks there only traded

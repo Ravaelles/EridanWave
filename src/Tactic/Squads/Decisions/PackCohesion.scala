@@ -271,11 +271,39 @@ object PackCohesion extends BehaviorContract {
   def insideMainGround(distMainTiles: Double): Boolean =
     distMainTiles <= mainGroundTiles
 
-  /** Cohesion applies (thin seam): a pack exists and the hull is
-    * past six ground tiles from the main. Baseless maps read
-    * infinitely far, so preset duels keep their cohesion. */
+  /** Local company radius, in tiles (owner order, Crona scatter):
+    * this many friendly warriors this close means the hull is
+    * already with somebody - cohesion walks never fire. */
+  val localCompanyTiles: Double = 3.0
+
+  /** Company bar, in warriors including self (owner order). */
+  val localCompanyUnits: Int = 3
+
+  /** Company enough (pure count for the suite). */
+  def companyEnough(combatUnitsNearby: Int): Boolean =
+    combatUnitsNearby >= localCompanyUnits
+
+  /** Centroid ground radius, in tiles (owner order): inside this
+    * of the pack centroid the hull is already home - recall
+    * walks only churn destinations with the dress legs. */
+  val centroidGroundTiles: Double = 6.0
+
+  /** Near the centroid (pure tiles for the suite). */
+  def nearCentroid(distTiles: Double): Boolean =
+    distTiles <= centroidGroundTiles
+
+  /** Cohesion applies (thin seam): a pack exists, the hull is past
+    * six ground tiles from the main, without local company, and
+    * past six tiles from the pack centroid. Baseless maps read
+    * infinitely far from main, so preset duels keep cohesion. */
   private def cohesionApplies(unit: FriendlyUnitInfo, squad: Tactic.Squads.Squad): Boolean =
-    packReady(squad) && ! insideMainGround(RetreatHome.distMainTiles(unit))
+    packReady(squad) &&
+      ! insideMainGround(RetreatHome.distMainTiles(unit)) &&
+      ! companyEnough(squad.units.count(u =>
+        u.alive && u.unitClass.isWarrior &&
+          unit.pixelDistanceCenter(u.pixel) <= localCompanyTiles * 32.0)) &&
+      ! nearCentroid(unit.pixelDistanceCenter(
+        ?(unit.flying, squad.centroidAir, squad.centroidGround)) * Maff.inv32)
 
   /**
    * The verdict (thin game seam, owner order): destination, slot
