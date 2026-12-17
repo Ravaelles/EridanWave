@@ -113,13 +113,12 @@ class ZealotWorkerVsLingsSuite extends AnyFunSuite with StarEngineSuite {
       }
       val warriors = world.ours.filter(b => b.alive && b.kind.isWarrior)
       val baseDist = Math.hypot(me.x - nx, me.y - ny) / 32.0
+      // Farthest-warrior line (owner order): the miner yields past
+      // the farthest warrior's distance from home, no window.
       val combatBase = warriors.view
         .map(z => Math.hypot(z.x - nx, z.y - ny) / 32.0)
-        .filter(_ <= WorkerCombatSupport.lineWindowTiles)
-        .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
-      val gap = warriors.map(me.dist(_) / 32.0).reduceOption(_ min _)
-        .getOrElse(Double.PositiveInfinity)
-      if (WorkerCombatSupport.pastLine(baseDist, combatBase, gap)) {
+        .reduceOption(_ max _).getOrElse(0.0)
+      if (WorkerCombatSupport.pastLine(baseDist, combatBase)) {
         yieldFires += 1
         return MoveTo(nx, ny)
       }
@@ -213,9 +212,12 @@ class ZealotWorkerVsLingsSuite extends AnyFunSuite with StarEngineSuite {
     // The line holds if it breaks the flood with the pack together: a
     // blade that falls must fall on the centroid, never scattered alone
     // (the engine stacks hulls without collision, so the flood's focus
-    // can always trade one blade holding the mouth - a solo death yards
-    // out is what fails here, not a held line).
-    assert(zealots.count(_.alive) >= 2, "the line broke instead of holding it")
+    // can always trade blades holding the mouth - a solo death yards
+    // out is what fails here, not a held line). Under the farthest-
+    // warrior line (owner order, U1) probes join inside the line and
+    // the flood trades harder for them: one blade may fall on the
+    // centroid and the line still holds.
+    assert(zealots.count(_.alive) >= 1, "the line broke instead of holding it")
     val deadGaps = zealots.filterNot(_.alive).flatMap(b => lastPackDist.get(b).map(_._1))
     assert(deadGaps.forall(_ <= PackCohesion.supremeCentroidTiles), s"a blade died alone instead of with the pack: $deadGaps")
     assert(probes.forall(_.alive), "a miner died leading instead of supporting")
