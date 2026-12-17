@@ -86,18 +86,11 @@ object BeRushingZealot extends Action {
     val squad = unit.squad.getOrElse(return false)
     if ( ! SquadRally.mayRally(unit.unitClass.isWarrior, unit.agent.shouldFight)) return false
 
-    val destination = PackCohesion.recallDestination(squad, unit)
-    val nearestMateTiles = squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior)
-      .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
-      .getOrElse(Double.PositiveInfinity)
-    PackCohesion.holdRejoin(
-      unit.id,
+    PackCohesion.verdict(
+      unit, squad,
       retreating        = RetreatVerdict.heldArmy(With.frame),
-      inSlot            = unit.stationEngage.exists(station => unit.pixelDistanceCenter(station) * Maff.inv32 <= PackCohesion.slotExemptTiles),
-      distCentroidTiles = unit.pixelDistanceCenter(destination) * Maff.inv32,
-      nearestMateTiles  = nearestMateTiles,
-      localAdvantage    = unit.combatEval() * 100.0,
       hasTargetInRange  = unit.matchups.targetsInRange.nonEmpty)
+      .isInstanceOf[PackCohesion.Verdict.WalkHome]
   }
 
   override protected def perform(zealot: FriendlyUnitInfo): UnitControl = {

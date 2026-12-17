@@ -24,15 +24,15 @@ class PackCohesionSuite extends AnyFunSuite {
     // still detached, so no company veto outranks this row. The local
     // odds never excuse distance: distance is physical truth.
     assert(PackCohesion.supremeCentroidTiles == 5.0)
-    assert(PackCohesion.row(retreating = false, inSlot = false, 5.01, 0.0, 100.0).contains("supreme-centroid"))
-    assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 0.0, 300.0).contains("supreme-centroid"))
+    assert(PackCohesion.row(retreating = false, inSlot = false, 5.01, 0.0, 100.0).contains(PackCohesion.Row.Centroid))
+    assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 0.0, 300.0).contains(PackCohesion.Row.Centroid))
     assert(PackCohesion.row(retreating = false, inSlot = false, 5.0, 0.0, 100.0).isEmpty)
     assert(PackCohesion.row(retreating = false, inSlot = false, 0.0, 0.0, 100.0).isEmpty)
     // Retreating reinforcements rejoin the median first: past the
     // band the centroid row walks even under a retreat verdict
     // (Steamhammer f6423 - fresh hulls marched home past the army
     // they were sent to join). Distance is physical truth.
-    assert(PackCohesion.row(retreating = true, inSlot = false, 30.0, 9.0, 100.0).contains("supreme-centroid"))
+    assert(PackCohesion.row(retreating = true, inSlot = false, 30.0, 9.0, 100.0).contains(PackCohesion.Row.Centroid))
   }
 
   test("a mateless hull walks the anchor unless the local duel runs fifty hot") {
@@ -42,8 +42,8 @@ class PackCohesionSuite extends AnyFunSuite {
     // spread, the chase and the surround.
     assert(PackCohesion.supremeMateTiles == 1.0)
     assert(PackCohesion.supremeLocalAdvantage == 150.0)
-    assert(PackCohesion.row(retreating = false, inSlot = false, 0.0, 1.01, 100.0).contains("supreme-mate"))
-    assert(PackCohesion.row(retreating = false, inSlot = false, 4.0, 9.0, 149.9).contains("supreme-mate"))
+    assert(PackCohesion.row(retreating = false, inSlot = false, 0.0, 1.01, 100.0).contains(PackCohesion.Row.Mate))
+    assert(PackCohesion.row(retreating = false, inSlot = false, 4.0, 9.0, 149.9).contains(PackCohesion.Row.Mate))
     assert(PackCohesion.row(retreating = false, inSlot = false, 0.0, 9.0, 150.0).isEmpty)
     assert(PackCohesion.row(retreating = false, inSlot = false, 0.0, 1.0, 100.0).isEmpty)
     assert(PackCohesion.row(retreating = false, inSlot = false, 5.0, 1.0, 100.0).isEmpty)
@@ -60,13 +60,13 @@ class PackCohesionSuite extends AnyFunSuite {
     assert(PackCohesion.slotExemptTiles == 2.0)
     assert(PackCohesion.row(retreating = false, inSlot = true, 30.0, 9.0, 100.0).isEmpty)
     assert(PackCohesion.row(retreating = false, inSlot = true, 0.0, 9.0, 100.0).isEmpty)
-    assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 9.0, 100.0).contains("supreme-centroid"))
+    assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 9.0, 100.0).contains(PackCohesion.Row.Centroid))
   }
 
   test("rows read in table order, centroid first") {
     // A far lonely hull names the centroid row: one destination, the
     // name tells which rule owned the frame.
-    assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 9.0, 100.0).contains("supreme-centroid"))
+    assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 9.0, 100.0).contains(PackCohesion.Row.Centroid))
     assert(PackCohesion.shouldRejoin(retreating = false, inSlot = false, 30.0, 9.0, 100.0))
     assert( ! PackCohesion.shouldRejoin(retreating = false, inSlot = false, 1.0, 1.0, 100.0))
   }
@@ -111,7 +111,7 @@ class PackCohesionSuite extends AnyFunSuite {
     assert(PackCohesion.row(retreating = true, inSlot = false, 30.0, 9.0, 100.0, hasTargetInRange = true).isEmpty)
     assert( ! PackCohesion.shouldRejoin(retreating = false, inSlot = false, 30.0, 9.0, 100.0, hasTargetInRange = true))
     // Without the flag the same reads still fire (default premise).
-    assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 9.0, 100.0).contains("supreme-centroid"))
+    assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 9.0, 100.0).contains(PackCohesion.Row.Centroid))
   }
 
   test("the latch releases on an in-range target and re-enters when the reach clears") {

@@ -342,6 +342,24 @@ class BehaviorContractRegistrySuite extends AnyFunSuite {
       "raw controllers without BehaviorContract:\n" + violations.distinct.sorted.mkString("\n"))
   }
 
+  test("the cohesion recall has one door: verdict, never the raw latch") {
+    // Owner order (BetaStar spread/ball): five readers used to
+    // recompute the recall inputs and tick the latch behind each
+    // other's backs. PackCohesion.verdict is the only door now -
+    // direct holdRejoin/shouldRejoin/row calls outside the kernel
+    // fail here until they move behind the typed verdict.
+    val root = repoRoot
+    val files = roots.flatMap(r => collect(new java.io.File(root, r)))
+      .filter(_.getName != "PackCohesion.scala")
+    val doors = Seq("PackCohesion.holdRejoin(", "PackCohesion.shouldRejoin(", "PackCohesion.row(")
+    val offenders = files.flatMap(path => {
+      val text = strip(read(path))
+      doors.filter(text.contains).map(d => s"${path.getPath}: $d")
+    })
+    assert(offenders.isEmpty,
+      "cohesion latch reached behind the verdict door:\n" + offenders.sorted.mkString("\n"))
+  }
+
   private def collect(dir: java.io.File): Seq[java.io.File] = {
     if ( ! dir.isDirectory) return Seq.empty
 

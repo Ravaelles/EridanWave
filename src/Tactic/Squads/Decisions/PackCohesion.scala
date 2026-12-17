@@ -1,5 +1,6 @@
 package Tactic.Squads.Decisions
 
+import Mathematics.Maff
 import Mathematics.Points.Pixel
 import Micro.Actions.BehaviorContract
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
@@ -9,7 +10,11 @@ import Utilities.?
 /**
  * Pack cohesion (owner order, the squad never splits): the one hard-recall
  * verdict for the whole line - a hull that must abandon its business
- * and walk the fighting-front anchor now, not when the ground is clear.
+ * and walk home now, not when the ground is clear. One door: every
+ * reader (march legs, terminus, duel behavior, standing swing, the
+ * rush gate) asks `verdict` below and matches the typed answer -
+ * nobody recomputes the inputs or ticks the latch behind its back
+ * (registry-pinned, BehaviorContractRegistrySuite).
  * Two rows, one destination, first row wins:
  * - supreme-centroid: past five tiles of the anchor the hull walks it,
  *   company or not - a detached pair is still detached;
@@ -96,18 +101,32 @@ object PackCohesion extends BehaviorContract {
    * exemption: rallying into the guns just fled feeds them. Ladder and
    * UMS alike: distance is physical truth, not matchup doctrine.
    */
+  /** Recall rows, typed (owner order): which table line owns a walk
+    * home - past the destination band, mateless inside it, or held
+    * by the latch between edges with no row firing this frame. The
+    * label keeps the trace vocabulary byte-for-byte. */
+  sealed trait Row { def label: String }
+  object Row {
+
+    case object Centroid extends Row { val label = "supreme-centroid" }
+
+    case object Mate extends Row { val label = "supreme-mate" }
+
+    case object Latched extends Row { val label = "latched" }
+  }
+
   def row(
     retreating: Boolean,
     inSlot: Boolean,
     distCentroidTiles: Double,
     nearestMateTiles: Double,
     localAdvantage: Double,
-    hasTargetInRange: Boolean = false): Option[String] =
+    hasTargetInRange: Boolean = false): Option[Row] =
     if (inSlot) None
     else if (hasTargetInRange) None
-    else if (distCentroidTiles > supremeCentroidTiles) Some("supreme-centroid")
+    else if (distCentroidTiles > supremeCentroidTiles) Some(Row.Centroid)
     else if (retreating) None
-    else if (nearestMateTiles > supremeMateTiles && localAdvantage < supremeLocalAdvantage) Some("supreme-mate")
+    else if (nearestMateTiles > supremeMateTiles && localAdvantage < supremeLocalAdvantage) Some(Row.Mate)
     else None
 
   /** Hard recall (pure flags over the rows): any row fires, the hull walks. */
@@ -189,4 +208,47 @@ object PackCohesion extends BehaviorContract {
       fires    = shouldRejoin(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage, hasTargetInRange),
       releases = distCentroidTiles < rejoinArriveTiles || hasTargetInRange,
       initial  = shouldRejoin(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage, hasTargetInRange))
+
+  /** Recall verdict, typed (owner order): the one answer every reader
+    * matches on - stand down (in slot, victim in reach, or no row)
+    * or walk home to this destination under this row. */
+  sealed trait Verdict
+  object Verdict {
+
+    case object StandDown extends Verdict
+
+    final case class WalkHome(row: Row, destination: Pixel) extends Verdict
+  }
+
+  /**
+   * The verdict (thin game seam, owner order): destination, slot
+   * read, nearest mate and local odds computed here, once, from the
+   * hull and its squad - the five readers used to recompute all of
+   * them (and drift: different retreat vintages, different bases).
+   * Ticks the shared latch exactly once per call; readers that tick
+   * it again in the same frame with these same inputs agree by
+   * construction. `retreating` is the caller's vintage (army
+   * verdict on the march side, duel verdict in the duel) - the one
+   * input a reader legitimately owns. The standing swing passes
+   * hasTargetInRange = false to ask the would-be verdict.
+   */
+  def verdict(
+    unit: FriendlyUnitInfo,
+    squad: Tactic.Squads.Squad,
+    retreating: Boolean,
+    hasTargetInRange: Boolean): Verdict = {
+    val destination = recallDestination(squad, unit)
+    val distTiles = unit.pixelDistanceCenter(destination) * Maff.inv32
+    val inSlot = unit.stationEngage.exists(station =>
+      unit.pixelDistanceCenter(station) * Maff.inv32 <= slotExemptTiles)
+    val nearestMateTiles = squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior)
+      .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
+      .getOrElse(Double.PositiveInfinity)
+    val localAdvantage = unit.combatEval() * 100.0
+    if ( ! holdRejoin(
+      unit.id, retreating, inSlot, distTiles, nearestMateTiles, localAdvantage, hasTargetInRange)) Verdict.StandDown
+    else Verdict.WalkHome(
+      row(retreating, inSlot, distTiles, nearestMateTiles, localAdvantage, hasTargetInRange).getOrElse(Row.Latched),
+      destination)
+  }
 }

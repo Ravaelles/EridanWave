@@ -301,16 +301,13 @@ object MarchTerminus {
     // any homeward answer - reinforcements marching home on the
     // retreat verdict split the army they were sent to join. One
     // kernel row decides both this arm and the march legs below.
-    val rallyAnchor = PackCohesion.recallDestination(squad, unit)
-    val rejoinFirst = PackCohesion.shouldRejoin(
-      retreating = verdictRetreat,
-      inSlot = unit.stationEngage.exists(station => unit.pixelDistanceCenter(station) * Maff.inv32 <= PackCohesion.slotExemptTiles),
-      distCentroidTiles = unit.pixelDistanceCenter(rallyAnchor) * Maff.inv32,
-      nearestMateTiles = squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior)
-        .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
-        .getOrElse(Double.PositiveInfinity),
-      localAdvantage = unit.combatEval() * 100.0,
-      hasTargetInRange = unit.matchups.targetsInRange.nonEmpty)
+    val recallVerdict = PackCohesion.verdict(
+      unit, squad, verdictRetreat, unit.matchups.targetsInRange.nonEmpty)
+    val rejoinFirst = recallVerdict.isInstanceOf[PackCohesion.Verdict.WalkHome]
+    val rallyAnchor = recallVerdict match {
+      case PackCohesion.Verdict.WalkHome(_, destination) => destination
+      case _ => PackCohesion.recallDestination(squad, unit)
+    }
     // FixRetreat override (owner order): a land hull walking a
     // retreat past three tiles from its nearest land friend is
     // misrouted - its road leads through the enemy it fled (a

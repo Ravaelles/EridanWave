@@ -57,51 +57,26 @@ object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
     // still owns bad duels, so hulls fall back instead of feeding.
     if (MarchOrders.overwhelmingAttack(unit)) return false
 
-    // Recall destination (owner order, BetaStar ball): own station
-    // when formed, the fighting-front anchor only when slotless -
-    // the walk home ends spread over the formation, never stacked
-    // on one pixel.
-    val anchor = PackCohesion.recallDestination(squad, unit)
-    val distTiles = unit.pixelDistanceCenter(anchor) * Maff.inv32
     // Pack cohesion (owner order, the squad never splits): the one
-    // hard-recall verdict, same latch the march leg ticks on the same
-    // anchor - a hull past five tiles of the anchor, or with no
-    // squadmate inside a tile and a half, walks the fighting front
-    // instead of dueling alone, above attack orders, never above the
-    // survival and retreat frames above. The row names
-    // the walk for the trace; the latch owns the frame.
-    val nearestMateTiles = squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior)
-      .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
-      .getOrElse(Double.PositiveInfinity)
-    val inSlot = unit.stationEngage.exists(station => unit.pixelDistanceCenter(station) * Maff.inv32 <= PackCohesion.slotExemptTiles)
-    val localAdvantage = unit.combatEval() * 100.0
-    // A hittable enemy already inside weapon reach owns the frame
-    // (owner order, BetaStar): standing hulls swing, never rally-walk
-    // with their backs turned - the kernel row stands down here and
-    // the duel stages (and the standing swing above them) take it.
-    val hasTargetInRange = unit.matchups.targetsInRange.nonEmpty
-    if (PackCohesion.holdRejoin(
-      unit.id,
+    // typed recall verdict - inputs computed inside PackCohesion,
+    // destination own station when formed, anchor when slotless. A
+    // hittable enemy already inside weapon reach stands it down
+    // (BetaStar): standing hulls swing, never rally-walk with their
+    // backs turned - the duel stages take those frames instead.
+    PackCohesion.verdict(
+      unit, squad,
       retreating = combat.shouldRetreat,
-      inSlot,
-      distTiles,
-      nearestMateTiles,
-      localAdvantage,
-      hasTargetInRange = hasTargetInRange)) {
-      PackCohesion.row(
-        retreating = combat.shouldRetreat,
-        inSlot,
-        distTiles,
-        nearestMateTiles,
-        localAdvantage,
-        hasTargetInRange = hasTargetInRange)
-      unit.agent.act("CoherePack")
-      unit.agent.toAttack = None
-      unit.agent.toAttackSource = ""
-      unit.agent.forceTo(anchor)
-      Commander.move(unit)
+      hasTargetInRange = unit.matchups.targetsInRange.nonEmpty) match {
+      case PackCohesion.Verdict.WalkHome(_, destination) =>
+        unit.agent.act("CoherePack")
+        unit.agent.toAttack = None
+        unit.agent.toAttackSource = ""
+        unit.agent.forceTo(destination)
+        Commander.move(unit)
 
-      return true
+        return true
+
+      case PackCohesion.Verdict.StandDown =>
     }
 
     false

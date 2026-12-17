@@ -142,34 +142,26 @@ object MarchLegs extends BehaviorContract {
     // behavior tick the same latch on the same anchor, so the phases
     // never disagree about who walks where (rule 11). Solo doctrines
     // keep today's feet, scouts keep their mission.
-    // Recall destination (owner order, BetaStar ball): own station
-    // when formed, anchor only when slotless - see PackCohesion.
-    val forcePack = PackCohesion.recallDestination(squad, unit)
-    val distCentroidTiles = unit.pixelDistanceCenter(forcePack) * Maff.inv32
-    val nearestMateTiles = squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior)
-      .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
-      .getOrElse(Double.PositiveInfinity)
-    val inSlot = unit.stationEngage.exists(station => unit.pixelDistanceCenter(station) * Maff.inv32 <= PackCohesion.slotExemptTiles)
-    val localAdvantage = unit.combatEval() * 100.0
-    val recalling = ! suicide && ! overwhelm &&
+    // The one typed verdict (owner order): destination, slot read,
+    // mate distance and local odds computed inside PackCohesion -
+    // this leg only adds its own eligibility gates (solo doctrines
+    // and scouts never recall, suicides and overwhelms march on).
+    val recallEligible = ! suicide && ! overwhelm &&
       unit.unitClass.isWarrior && unit.canMove && ! unit.agent.isScout &&
-      ! Protoss.Reaver(unit) && ! Protoss.DarkTemplar(unit) &&
-      PackCohesion.holdRejoin(
-        unit.id,
-        retreating = verdictRetreat,
-        inSlot,
-        distCentroidTiles,
-        nearestMateTiles,
-        localAdvantage,
-        hasTargetInRange = unit.matchups.targetsInRange.nonEmpty)
-    val recallRow = PackCohesion.row(
-      retreating = verdictRetreat,
-      inSlot,
-      distCentroidTiles,
-      nearestMateTiles,
-      localAdvantage,
-      hasTargetInRange = unit.matchups.targetsInRange.nonEmpty)
-    val cohesionHome = if (recalling) Some(forcePack) else None
+      ! Protoss.Reaver(unit) && ! Protoss.DarkTemplar(unit)
+    val recallVerdict =
+      if (recallEligible) PackCohesion.verdict(
+        unit, squad, verdictRetreat, unit.matchups.targetsInRange.nonEmpty)
+      else PackCohesion.Verdict.StandDown
+    val recalling = recallVerdict.isInstanceOf[PackCohesion.Verdict.WalkHome]
+    val recallRow = recallVerdict match {
+      case PackCohesion.Verdict.WalkHome(row, _) => Some(row.label)
+      case _ => None
+    }
+    val cohesionHome = recallVerdict match {
+      case PackCohesion.Verdict.WalkHome(_, destination) => Some(destination)
+      case _ => None
+    }
     val rallyingAll = rallying || recalling
     val overwhelmFoe = if ( ! overwhelm) None else Maff.minBy(
       With.units.enemy.view.filter(e => e.alive && e.visible && e.unitClass.isWarrior))(
@@ -301,7 +293,12 @@ object MarchLegs extends BehaviorContract {
     val rallying = ! overwhelm && ! suicide && unit.unitClass.isWarrior && slotOpen && ! (attacking && ! soloDoctrine) &&
       SquadRally.rallyClear(nearestFoeTiles) &&
       SquadRally.rallyHeld(unit.id, distCentroidTiles, matesNear, distSlotTiles, nearestFoeTiles, unit.matchups.targetsInRange.isEmpty)
-    (?(rallying, pack, finalTravel), rallying)
+    // One home for every walk-to-pack (owner order): the soft rally
+    // latch above still decides clear-ground stragglers on centroid
+    // distances, but it walks the same recall destination as the
+    // hard verdict - own station when formed, never the raw centroid
+    // pixel the whole pack stacks on.
+    (?(rallying, PackCohesion.recallDestination(squad, unit), finalTravel), rallying)
   }
 
   /**
