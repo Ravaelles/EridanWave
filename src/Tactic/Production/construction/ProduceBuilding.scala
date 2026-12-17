@@ -141,7 +141,6 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
         placementQuery.resetDefaults(buildingClass) // Reset placement preferences, in case eg. we no longer control some base
       }
       lazy val candidateFoundations = placementQuery.foundations
-      var candidateIndex = 0
       // Rejection telemetry (owner order, BetaStar no-site
       // series): when the scan exhausts, the no-site note below
       // names which filter killed every candidate instead of
@@ -151,41 +150,56 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
       var freeReject    = 0
       var acceptReject  = 0
       var spentReject   = 0
-      do {
-        // Foundation stability (owner order, BetaStar zero-cannon):
-        // a chosen site STICKS until the filters below invalidate
-        // it. Re-picking while no builder is assigned let the
-        // candidate order flip between neighbouring tiles as
-        // workers crossed them - the builder lock released on
-        // every flip and the building never started despite
-        // banked minerals (cannons denied for a whole game).
-        if (foundation.isEmpty && candidateIndex < candidateFoundations.length) {
-          foundation = Some(candidateFoundations(candidateIndex))
-          candidateIndex += 1
-        }
 
-        foundation.foreach { f =>
-          val assessment = With.architecture.assess(f.tile, buildingClass, expectedFrames)
-          val powerFrame = ?(buildingClass.tileHeight == 3,
-            With.architecture.powerFrame3Height.get(f.tile),
-            With.architecture.powerFrame2Height.get(f.tile))
-          if ( ! ProduceBuilding.foundationAcceptable(request.urgent, assessment, powerFrame, Forever())) {
-            assessReject += 1
-            val kind = assessment.toString
-            assessKinds(kind) = assessKinds.getOrElse(kind, 0) + 1
-            foundation = None
-          } else if ( ! With.groundskeeper.isFree(f.tile, buildingClass.tileWidthPlusAddon, buildingClass.tileHeight)) {
-            freeReject += 1
-            foundation = None
-          } else if ( ! placementQuery.accept(f)) {
-            acceptReject += 1
-            foundation = None
-          } else if (spentTiles.contains(f.tile)) {
-            spentReject += 1
-            foundation = None
+      // Foundation scan (stability: a chosen site STICKS until the
+      // filters invalidate it - BetaStar zero-cannon). Two passes
+      // for urgent psi buildings (owner order): powered tiles
+      // first (assess Accepted - the warp starts on arrival),
+      // then any acceptable tile (builder stages, warp waits for
+      // real power). Verification series: the first acceptable
+      // unpowered slot staged a builder for 11000 frames while a
+      // powered slot sat unused down the list.
+      def scan(poweredOnly: Boolean): Unit = {
+        assessReject = 0
+        assessKinds.clear()
+        freeReject = 0
+        acceptReject = 0
+        spentReject = 0
+        var candidateIndex = 0
+        do {
+          if (foundation.isEmpty && candidateIndex < candidateFoundations.length) {
+            foundation = Some(candidateFoundations(candidateIndex))
+            candidateIndex += 1
           }
-        }
-      } while (foundation.isEmpty && candidateIndex < candidateFoundations.length)
+
+          foundation.foreach { f =>
+            val assessment = With.architecture.assess(f.tile, buildingClass, expectedFrames)
+            val powerFrame = ?(buildingClass.tileHeight == 3,
+              With.architecture.powerFrame3Height.get(f.tile),
+              With.architecture.powerFrame2Height.get(f.tile))
+            val acceptable =
+              if (poweredOnly) assessment == ArchitecturalAssessment.Accepted
+              else ProduceBuilding.foundationAcceptable(request.urgent, assessment, powerFrame, Forever())
+            if ( ! acceptable) {
+              assessReject += 1
+              val kind = assessment.toString
+              assessKinds(kind) = assessKinds.getOrElse(kind, 0) + 1
+              foundation = None
+            } else if ( ! With.groundskeeper.isFree(f.tile, buildingClass.tileWidthPlusAddon, buildingClass.tileHeight)) {
+              freeReject += 1
+              foundation = None
+            } else if ( ! placementQuery.accept(f)) {
+              acceptReject += 1
+              foundation = None
+            } else if (spentTiles.contains(f.tile)) {
+              spentReject += 1
+              foundation = None
+            }
+          }
+        } while (foundation.isEmpty && candidateIndex < candidateFoundations.length)
+      }
+      if (request.urgent && buildingClass.requiresPsi) scan(poweredOnly = true)
+      if (foundation.isEmpty) scan(poweredOnly = false)
       // Exhausted candidates fall through to the no-site note
       // below (the old in-loop return made it unreachable).
       if (foundation.isEmpty) {
