@@ -37,6 +37,7 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
     * attempt into the same guns - spent tiles leave the pool. */
   private val spentTiles = scala.collection.mutable.HashSet.empty[Tile]
   private var traineeTile: Option[Tile] = None
+  private var stagedFrames: Int = 0
   /** En-route watchdog, in frames: a dispatched builder that never
     * produces a trainee. Past a full map cross the walk is stuck, not
     * traveling - counted below instead of idling silently. */
@@ -263,6 +264,38 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
       }
     }
 
+    // Unpowered staging expiry (owner order vs BetaStar SE
+    // games): an urgent psi producer staged on a tile no
+    // completed or in-flight pylon field covers waits forever
+    // (the game refuses the unpowered warp) - expire the
+    // foundation after ten seconds staged so the rescan can
+    // take a tile power has since reached. Paced producers
+    // never stage unpowered (assess Accepted requires power),
+    // so this only ever fires urgent.
+    def poweredNow(tile: Tile): Boolean = {
+      val completeSources = With.units.ours.view.filter(u =>
+        u.complete && u.transport.isEmpty &&
+          (ProxyBwapi.Races.Protoss.Pylon(u) || ProxyBwapi.Races.Protoss.Nexus(u))).map(_.tileTopLeft)
+      val assumedSources = With.tactics.produce.queue.view
+        .collect { case p: ProduceBuilding if p.buildingClass == ProxyBwapi.Races.Protoss.Pylon && p != this => p }
+        .flatMap(_.foundation).map(_.tile)
+      (completeSources ++ assumedSources)
+        .exists(src => Mathematics.Shapes.Pylons.tiles2(src).contains(tile))
+    }
+    if (request.urgent && buildingClass.requiresPsi && trainee.isEmpty && foundation.isDefined && builder.isDefined) {
+      if (poweredNow(foundation.get.tile)) stagedFrames = 0
+      else {
+        stagedFrames += 1
+        if (ProduceBuilding.stageExpired(stagedFrames)) {
+          spentTiles += foundation.get.tile
+          foundation = None
+          orderedTile = None
+          intendAfter = None
+          stagedFrames = 0
+        }
+      }
+    }
+
     // Expo deadlock: an invisible burrowed blocker passes every placement
     // filter, so the builder camps a dead tile forever. A stalled town hall
     // shifts to the nearest buildable footprint inside four tiles while we
@@ -469,6 +502,13 @@ object ProduceBuilding {
    * telemetry series); tier 2 takes anything acceptable
    * (builder stages and waits for real power).
    */
+  /** Unpowered staging expiry, in frames (owner order): ten
+    * seconds staged with no power field covering the tile and
+    * the foundation spends itself for a rescan. */
+  val unpoweredStageFrames: Int = 240
+
+  def stageExpired(stagedFrames: Int): Boolean = stagedFrames > unpoweredStageFrames
+
   def scanAcceptable(tier: Int, urgent: Boolean, assessment: ArchitecturalAssessment.ArchitecturalAssessment, powerFrame: Int, foreverFrames: Int, geometryPowered: Boolean = false): Boolean =
     if (tier <= 0) assessment == ArchitecturalAssessment.Accepted
     else if (tier == 1) urgent && (geometryPowered || (foundationAcceptable(urgent, assessment, powerFrame, foreverFrames) && powerFrame < foreverFrames))

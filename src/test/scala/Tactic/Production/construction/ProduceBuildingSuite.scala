@@ -61,4 +61,13 @@ class ProduceBuildingSuite extends AnyFunSuite {
     assert(ProduceBuilding.scanAcceptable(tier = 2, urgent = true, ArchitecturalAssessment.Unpowered, forever, forever))
     assert( ! ProduceBuilding.scanAcceptable(tier = 2, urgent = false, ArchitecturalAssessment.Unpowered, forever, forever))
   }
+
+  test("an unpowered staging expires after ten seconds") {
+    // Owner order vs BetaStar SE games: a staged urgent psi
+    // producer on a Forever tile waits forever unless the
+    // foundation spends itself for a rescan.
+    assert(ProduceBuilding.unpoweredStageFrames == 240)
+    assert( ! ProduceBuilding.stageExpired(240))
+    assert(ProduceBuilding.stageExpired(241))
+  }
 }
