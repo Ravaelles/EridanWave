@@ -2,6 +2,7 @@ package Tactic.Corsair
 
 import Lifecycle.With
 import Mathematics.Maff
+import Mathematics.Points.Pixel
 import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.support.SquadAcePilots
@@ -41,6 +42,23 @@ object CorsairScoutExpansions extends BehaviorContract {
     * inside this marks the base defended for ranking. */
   val defenseRingTiles: Double = 8.0
 
+  /** Arrival radius, in tiles (owner order, Steamhammer decision
+    * paralysis): the scouted base counts as checked only once the
+    * hull stands this close to its heart - a new target is picked
+    * only from a base actually reached, never mid-flight. */
+  val arrivalTiles: Double = 8.0
+
+  /** Retarget cooldown, in frames (owner order): even arrived, a
+    * new scout target waits at least ten seconds after the last
+    * pick - decisions change on arrivals, not on frame noise. */
+  val retargetFrames: Int = 10 * 24
+
+  // Sticky scout target per hull: (base index, heart pixel, pick
+  // frame). Re-picked only when arrived (within arrivalTiles of
+  // the heart) with the cooldown elapsed; flee frames above this
+  // leg simply pause the walk, they never re-pick mid-flight.
+  private val scouting = scala.collection.mutable.HashMap.empty[Int, (Int, Pixel, Int)]
+
   final case class Candidate(index: Int, distToMainTiles: Double, hasDefense: Boolean, framesSinceScouted: Int)
 
   /**
@@ -73,8 +91,24 @@ object CorsairScoutExpansions extends BehaviorContract {
             e.tileDistanceCenter(base.heart.center) < defenseRingTiles),
         framesSinceScouted = With.framesSince(base.lastFrameScoutedByUs))
     }
-    pickBase(candidates).exists(index => {
-      unit.squadIntend(squad).setTargets(Iterable.empty).setTerminus(bases(index).heart.center)
+    // Sticky target (owner order): keep the current base until
+    // arrived within the arrival radius AND the retarget cooldown
+    // has elapsed - mid-flight re-picks paralyzed the hull between
+    // bases every few frames (f7703-f7714).
+    val current = scouting.get(unit.id)
+    val arrived = current.exists { case (_, heart, _) =>
+      unit.tileDistanceCenter(heart) <= arrivalTiles }
+    val cooled = current.forall { case (_, _, stamp) =>
+      With.frame - stamp >= retargetFrames }
+    if (current.isDefined && !(arrived && cooled)) {
+      val (_, heart, _) = current.get
+      unit.squadIntend(squad).setTargets(Iterable.empty).setTerminus(heart)
+      unit.agent.act("CorsairScoutExpansions")
+      true
+    } else pickBase(candidates).exists(index => {
+      val heart = bases(index).heart.center
+      scouting(unit.id) = (index, heart, With.frame)
+      unit.squadIntend(squad).setTargets(Iterable.empty).setTerminus(heart)
       unit.agent.act("CorsairScoutExpansions")
       true
     })

@@ -76,7 +76,10 @@ private[Decisioning] object WalkStage extends BehaviorStage("Walk", DispatchBand
       // distant sighting blips (one holder with the Hunt roam above),
       // local contact releases it.
       val roamHeld = HuntBehavior.roamHeld(unit)
-      val hunted = HuntBehavior.run(unit, roamHeld, stuckMopUp)
+      // Corsairs keep their own brain (owner order, Steamhammer
+      // scout paralysis): the generic hunt/search roam must never
+      // steal the feet the ace-pilot scout chain already claimed.
+      val hunted = ! Protoss.Corsair(unit) && HuntBehavior.run(unit, roamHeld, stuckMopUp)
       // One owner walks out (owner order, BetaStar march-out): while the
       // posture says fight and no visible warrior stands inside fifteen
       // tiles, the roam stands down and the march gait below walks the
@@ -87,7 +90,7 @@ private[Decisioning] object WalkStage extends BehaviorStage("Walk", DispatchBand
         Maff.minBy(unit.matchups.enemies.view.filter(e =>
           e.alive && e.visible && e.unitClass.isWarrior))(
           unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity))
-      val searched = ! hunted && ! roamYields && SearchBehavior.run(unit, roamHeld, stuckMopUp)
+      val searched = ! hunted && ! roamYields && ! Protoss.Corsair(unit) && SearchBehavior.run(unit, roamHeld, stuckMopUp)
 
       return UnitControl.claimedIf(if (hunted || searched) true else combat.maneuvers.walk())
     }
@@ -109,8 +112,8 @@ private[Decisioning] object WalkStage extends BehaviorStage("Walk", DispatchBand
     // follow-up N1): the hunt and the search roam the same spot
     // through the same flicker instead of trading destinations.
     val roamHeld = HuntBehavior.roamHeld(unit)
-    if (HuntBehavior.run(unit, roamHeld, stuckMopUp)) return UnitControl.Claimed
+    if ( ! Protoss.Corsair(unit) && HuntBehavior.run(unit, roamHeld, stuckMopUp)) return UnitControl.Claimed
 
-    return UnitControl.claimedIf(SearchBehavior.run(unit, roamHeld, stuckMopUp))
+    return UnitControl.claimedIf(! Protoss.Corsair(unit) && SearchBehavior.run(unit, roamHeld, stuckMopUp))
   }
 }

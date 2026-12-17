@@ -29,6 +29,8 @@ class CorsairScoutFogScenarioSuite extends AnyFunSuite with StarEngineSuite {
       mainHeart: (Double, Double)) extends Pilot {
 
     private val lastScouted = mutable.Map.empty[Int, Int]
+    private var chosen: Option[Int] = None
+    private var chosenFrame: Int = -100000
 
     override def direct(me: Body, world: World): Directive = {
       bases.zipWithIndex.foreach { case ((x, y), i) =>
@@ -51,8 +53,23 @@ class CorsairScoutFogScenarioSuite extends AnyFunSuite with StarEngineSuite {
             math.hypot(s.x - x, s.y - y) / 32.0 < CorsairScoutExpansions.defenseRingTiles),
           framesSinceScouted = world.frame - lastScouted.getOrElse(i, -100000))
       }
+      // Sticky target (owner order): re-pick only after arrival
+      // within eight tiles and the ten-second cooldown elapsed.
+      val arrived = chosen.exists(i =>
+        math.hypot(me.x - bases(i)._1, me.y - bases(i)._2) <= CorsairScoutExpansions.arrivalTiles * 32.0)
+      val cooled = world.frame - chosenFrame >= CorsairScoutExpansions.retargetFrames
+      if (chosen.isDefined && !(arrived && cooled)) {
+        val i = chosen.get
+
+        return MoveTo(bases(i)._1, bases(i)._2)
+      }
+
+
       CorsairScoutExpansions.pickBase(candidates) match {
-        case Some(i) => MoveTo(bases(i)._1, bases(i)._2)
+        case Some(i) =>
+          chosen = Some(i)
+          chosenFrame = world.frame
+          MoveTo(bases(i)._1, bases(i)._2)
         case None    => Hold
       }
     }

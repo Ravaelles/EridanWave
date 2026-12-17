@@ -36,6 +36,15 @@ class CorsairScoutExpansionsSuite extends AnyFunSuite {
     assert(CorsairScoutExpansions.pickBase(Seq(cand(0, 0.0, false, 10))).isEmpty)
   }
 
+  test("retargeting needs arrival within eight tiles and a ten-second cooldown") {
+    // Owner order (Steamhammer scout paralysis f7703-f7714): the
+    // scout target changes only from a base actually reached, and
+    // never twice inside ten seconds - mid-flight re-picks between
+    // bases paralyzed the hull between two labels.
+    assert(CorsairScoutExpansions.arrivalTiles == 8.0)
+    assert(CorsairScoutExpansions.retargetFrames == 240)
+  }
+
   test("the longest-unseen undefended base wins, defended only when nothing open is stale") {
     val bases = Seq(
       cand(0, dist = 5.0, defense = false, stale = 600),
