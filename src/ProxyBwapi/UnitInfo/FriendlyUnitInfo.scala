@@ -141,8 +141,11 @@ final class FriendlyUnitInfo(base: bwapi.Unit, id: Int) extends BWAPICachedUnitP
   def enemiesSquad        : Iterable[UnitInfo]            = squad.map(s => s.targets.getOrElse(s.enemies)).getOrElse(Iterable.empty)
   def enemiesBattle       : Iterable[UnitInfo]            = battle.map(_.enemy.units.view).getOrElse(Iterable.empty)
 
-  /** Live suicide-mission read (no stored state): true inside the enemy base. */
-  def isSuicideMission: Boolean = SuicideMission.isActive(this)
+  /** Suicide-mission read: the latched verdict every gate reads
+    * (owner order) - never the live edge, which flickers on the
+    * assault line and hands targeting frames back to the ladder
+    * (and its buildings) mid-base. */
+  def isSuicideMission: Boolean = SuicideMission.held(this)
 
   /**
    * Relative local strength (owner order): 1.0 = parity, 1.5 = +50%.

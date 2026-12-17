@@ -53,7 +53,7 @@ object SuicideMission extends PerGame with BehaviorContract {
    * they cannot retreat on their own, so the vote is moot for them.
    */
   def assign(unit: FriendlyUnitInfo): Boolean = {
-    val active = isActive(unit)
+    val active = held(unit)
 
     if (active) {
       committed += unit.id

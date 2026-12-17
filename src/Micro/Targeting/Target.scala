@@ -107,21 +107,31 @@ object Target extends BehaviorContract {
         val suicidePick = firstInSources(attacker, assigned, matchups, allFilters, IsWorker, rankByScore = true, requireCombatPriority = false, requireInRange = true, requireAcceleratesDemise = false)
         if (suicidePick.isDefined) { mark("suicide"); return suicidePick }
         // Fight, not nearest (owner order, Beta base race): threats
-        // (warriors and guns, never harmless masonry) outrank the
-        // nearest building - the assault spends itself on the army and
+        // outrank masonry - the assault spends itself on the army and
         // the defenses instead of chewing the nearest Gateway past a
-        // firing Cannon while Dragoons answer for free. In range first
-        // (never abandon free damage), then the designation walk.
-        // Dark Templar keep their own doctrine below: a suicide blade
-        // that cannot brawl must not march at a Cannon.
+        // firing Cannon while Dragoons answer for free. Order inside
+        // the branch (owner order): workers in reach first (above),
+        // then enemy combat units in reach, then defensive buildings
+        // in reach, then the designation walk to combat units, then
+        // to defenses - never a plain building while any of those
+        // stands. Dark Templar keep their own doctrine below: a
+        // suicide blade that cannot brawl must not march at a Cannon.
         if ( ! Protoss.DarkTemplar(attacker)) {
-          def suicideThreat(target: UnitInfo): Boolean =
-            (target.unitClass.isWarrior && ! IsWorker(target)) || target.unitClass.isStaticDefense
-          val threatPick = firstInSources(attacker, assigned, matchups, allFilters, suicideThreat, rankByScore = true, requireCombatPriority = false, requireInRange = true, requireAcceleratesDemise = false)
-          if (threatPick.isDefined) { mark("suicide-threats"); return threatPick }
+          def suicideWarrior(target: UnitInfo): Boolean =
+            target.unitClass.isWarrior && ! IsWorker(target)
+          def suicideStatic(target: UnitInfo): Boolean =
+            target.unitClass.isStaticDefense
+          val warriorPick = firstInSources(attacker, assigned, matchups, allFilters, suicideWarrior, rankByScore = true, requireCombatPriority = false, requireInRange = true, requireAcceleratesDemise = false)
+          if (warriorPick.isDefined) { mark("suicide-threats"); return warriorPick }
 
-          val threatFarPick = firstInSources(attacker, assigned, matchups, allFilters, suicideThreat, rankByScore = true, requireCombatPriority = false, requireInRange = false, requireAcceleratesDemise = false)
-          if (threatFarPick.isDefined) { mark("suicide-threats"); return threatFarPick }
+          val staticPick = firstInSources(attacker, assigned, matchups, allFilters, suicideStatic, rankByScore = true, requireCombatPriority = false, requireInRange = true, requireAcceleratesDemise = false)
+          if (staticPick.isDefined) { mark("suicide-threats"); return staticPick }
+
+          val warriorFarPick = firstInSources(attacker, assigned, matchups, allFilters, suicideWarrior, rankByScore = true, requireCombatPriority = false, requireInRange = false, requireAcceleratesDemise = false)
+          if (warriorFarPick.isDefined) { mark("suicide-threats"); return warriorFarPick }
+
+          val staticFarPick = firstInSources(attacker, assigned, matchups, allFilters, suicideStatic, rankByScore = true, requireCombatPriority = false, requireInRange = false, requireAcceleratesDemise = false)
+          if (staticFarPick.isDefined) { mark("suicide-threats"); return staticFarPick }
         }
       }
 
