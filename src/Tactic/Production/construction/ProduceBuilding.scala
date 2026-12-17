@@ -152,14 +152,16 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
       var spentReject   = 0
 
       // Foundation scan (stability: a chosen site STICKS until the
-      // filters invalidate it - BetaStar zero-cannon). Two passes
-      // for urgent psi buildings (owner order): powered tiles
-      // first (assess Accepted - the warp starts on arrival),
-      // then any acceptable tile (builder stages, warp waits for
-      // real power). Verification series: the first acceptable
-      // unpowered slot staged a builder for 11000 frames while a
-      // powered slot sat unused down the list.
-      def scan(poweredOnly: Boolean): Unit = {
+      // filters invalidate it - BetaStar zero-cannon). Tiered for
+      // urgent psi producers (owner order): powered-now tiles
+      // first, then finite-assumed-power tiles (warp starts when
+      // the covering pylon lands), then any acceptable tile
+      // (builder stages, warp waits for real power). Telemetry:
+      // tier-0-only scans read 323/323 Unpowered because future
+      // power lands past the assess window, while a first-
+      // acceptable pick staged a builder on a Forever tile for
+      // 11000 frames. Paced producers run the last tier only.
+      def scan(tier: Int): Unit = {
         assessReject = 0
         assessKinds.clear()
         freeReject = 0
@@ -178,8 +180,7 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
               With.architecture.powerFrame3Height.get(f.tile),
               With.architecture.powerFrame2Height.get(f.tile))
             val acceptable =
-              if (poweredOnly) assessment == ArchitecturalAssessment.Accepted
-              else ProduceBuilding.foundationAcceptable(request.urgent, assessment, powerFrame, Forever())
+              ProduceBuilding.scanAcceptable(tier, request.urgent, assessment, powerFrame, Forever())
             if ( ! acceptable) {
               assessReject += 1
               val kind = assessment.toString
@@ -199,20 +200,21 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
         } while (foundation.isEmpty && candidateIndex < candidateFoundations.length)
       }
       if (request.urgent && buildingClass.requiresPsi) {
-        scan(poweredOnly = true)
+        scan(tier = 0)
         if (foundation.isEmpty) {
-          // Pass-1 telemetry (owner order, BetaStar series): a
-          // powered-only scan that found nothing names its
+          // Tier-0 telemetry (owner order, BetaStar series): a
+          // powered-now scan that found nothing names its
           // assess-kinds histogram here, so the next series
           // reads whether power grids or tile occupancy starved
-          // the first pass - the no-site note only sees pass 2.
+          // it - the no-site note only sees the binding pass.
           ErrorLedger.note(
             "buildPass1Empty.at." + buildingClass.toString,
             ErrorLedger.Priority.Low,
             f"frame ${With.frame} pass1 empty for $request kinds=${assessKinds.toSeq.sortBy(-_._2).take(3).map{ case (k, n) => s"$k:$n" }.mkString(",")}")
         }
+        if (foundation.isEmpty) scan(tier = 1)
       }
-      if (foundation.isEmpty) scan(poweredOnly = false)
+      if (foundation.isEmpty) scan(tier = 2)
       // Exhausted candidates fall through to the no-site note
       // below (the old in-loop return made it unreachable).
       if (foundation.isEmpty) {
@@ -429,6 +431,23 @@ object ProduceBuilding {
   def foundationAcceptable(urgent: Boolean, assessment: ArchitecturalAssessment.ArchitecturalAssessment, powerFrame: Int, foreverFrames: Int): Boolean =
     assessment == ArchitecturalAssessment.Accepted ||
       (urgent && assessment == ArchitecturalAssessment.Unpowered)
+
+  /**
+   * Foundation scan tier (pure flags/frames for the suite,
+   * owner order vs BetaStar SE deadlock): tier 0 takes tiles
+   * powered NOW (clean assess); tier 1 also takes tiles with
+   * finite assumed power (a pylon already en route covers
+   * them - the warp starts when it lands, no Forever wait);
+   * tier 2 takes anything acceptable (builder stages and
+   * waits for real power). Verification telemetry: tier-0-only
+   * scans read 323/323 Unpowered because future power lands
+   * past the assess window, while tier-2-first picks staged
+   * builders on Forever tiles for whole games.
+   */
+  def scanAcceptable(tier: Int, urgent: Boolean, assessment: ArchitecturalAssessment.ArchitecturalAssessment, powerFrame: Int, foreverFrames: Int): Boolean =
+    if (tier == 0) assessment == ArchitecturalAssessment.Accepted
+    else if (tier == 1) foundationAcceptable(urgent, assessment, powerFrame, foreverFrames) && powerFrame < foreverFrames
+    else foundationAcceptable(urgent, assessment, powerFrame, foreverFrames)
 
   /** Builder now (pure frames/flags for the suite): urgent
     * productions dispatch the builder at once - prerequisite

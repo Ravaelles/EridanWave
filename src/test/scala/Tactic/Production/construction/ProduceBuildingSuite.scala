@@ -42,4 +42,19 @@ class ProduceBuildingSuite extends AnyFunSuite {
     assert( ! ProduceBuilding.foundationAcceptable(urgent = true, ArchitecturalAssessment.Invalid, 5640, forever))
     assert( ! ProduceBuilding.foundationAcceptable(urgent = true, ArchitecturalAssessment.IsntBuildable, 5640, forever))
   }
+
+  test("scan tiers: powered now, then finite power, then any acceptable") {
+    // Owner order vs BetaStar SE deadlock: tier 0 takes
+    // assess-Accepted tiles only; tier 1 also lands tiles whose
+    // assumed power is finite (a pylon en route covers them -
+    // warp starts when it lands); tier 2 is today's semantics.
+    val forever = 345678
+    assert(ProduceBuilding.scanAcceptable(tier = 0, urgent = true, ArchitecturalAssessment.Accepted, forever, forever))
+    assert( ! ProduceBuilding.scanAcceptable(tier = 0, urgent = true, ArchitecturalAssessment.Unpowered, 5640, forever))
+    assert(ProduceBuilding.scanAcceptable(tier = 1, urgent = true, ArchitecturalAssessment.Unpowered, 5640, forever))
+    assert( ! ProduceBuilding.scanAcceptable(tier = 1, urgent = true, ArchitecturalAssessment.Unpowered, forever, forever))
+    assert( ! ProduceBuilding.scanAcceptable(tier = 1, urgent = false, ArchitecturalAssessment.Unpowered, 5640, forever))
+    assert(ProduceBuilding.scanAcceptable(tier = 2, urgent = true, ArchitecturalAssessment.Unpowered, forever, forever))
+    assert( ! ProduceBuilding.scanAcceptable(tier = 2, urgent = false, ArchitecturalAssessment.Unpowered, forever, forever))
+  }
 }
