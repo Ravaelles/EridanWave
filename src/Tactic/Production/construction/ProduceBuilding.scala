@@ -147,6 +147,7 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
       // names which filter killed every candidate instead of
       // the whole pool reading as one silent empty.
       var assessReject  = 0
+      val assessKinds   = scala.collection.mutable.Map.empty[String, Int]
       var freeReject    = 0
       var acceptReject  = 0
       var spentReject   = 0
@@ -170,6 +171,8 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
             With.architecture.powerFrame2Height.get(f.tile))
           if ( ! ProduceBuilding.foundationAcceptable(request.urgent, assessment, powerFrame, Forever())) {
             assessReject += 1
+            val kind = assessment.toString
+            assessKinds(kind) = assessKinds.getOrElse(kind, 0) + 1
             foundation = None
           } else if ( ! With.groundskeeper.isFree(f.tile, buildingClass.tileWidthPlusAddon, buildingClass.tileHeight)) {
             freeReject += 1
@@ -192,7 +195,7 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
         ErrorLedger.note(
           "buildNoSite.at." + buildingClass.toString,
           ErrorLedger.Priority.Low,
-          f"frame ${With.frame} no foundation for $request assess=$assessReject free=$freeReject accept=$acceptReject spent=$spentReject of ${candidateFoundations.length}")
+          f"frame ${With.frame} no foundation for $request assess=$assessReject free=$freeReject accept=$acceptReject spent=$spentReject of ${candidateFoundations.length} kinds=${assessKinds.toSeq.sortBy(-_._2).take(3).map{ case (k, n) => s"$k:$n" }.mkString(",")}")
 
         return
       }
