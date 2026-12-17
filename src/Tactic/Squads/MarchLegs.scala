@@ -5,7 +5,7 @@ import Mathematics.Maff
 import Mathematics.Points.Pixel
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{MarchDress, SquadState, MarchFacts, MarchLabel, SlotDiscipline, SquadRally, PackCohesion, RetreatHome, SuicideMission, TemplarStaticKeepOff, UmsHold}
+import Tactic.Squads.Decisions.{DTPressure, MarchDress, SquadState, MarchFacts, MarchLabel, SlotDiscipline, SquadRally, PackCohesion, RetreatHome, SuicideMission, TemplarStaticKeepOff, UmsHold}
 import Utilities.?
 import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation
@@ -115,6 +115,11 @@ object MarchLegs extends BehaviorContract {
       isMelee           = unit.unitClass.melee,
       nearEnemyTiles    = nearEnemyTiles)
     val templarPixel           = templarLeg(squad, unit, suicide)
+    // DT pressure follow (owner order vs BetaStar): blind enemy,
+    // our blade out - the army trails the Dark Templar nearest
+    // their main instead of marching its own road. Retreats keep
+    // their own feet (verdictRetreat suppresses the leg).
+    val dtFollowPixel          = if (verdictRetreat) None else dtFollowLeg(unit, suicide)
     // Overwhelming attack (owner order, Drag_v_LingsUpg): at crushing
     // global odds the pack walks straight at the enemy and attacks -
     // no rallying home, no advance-gate dance around a won fight.
@@ -265,15 +270,15 @@ object MarchLegs extends BehaviorContract {
     // and the enemy closes the distance. Fallbacks step back, stragglers
     // rally home, everyone else holds. Strides, creeps and marches wait
     // for a formed line. Warriors only: eyes keep their jobs.
-    val terminus = overwhelmFoe.map(_.pixel).getOrElse(templarPixel.getOrElse(cohesionHome.getOrElse(drillSlot.getOrElse(?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(presetHolding, umsPixel, ?(farWait, farCreep, ?(rallyingAll, pack, ?(holding, squad.holdAnchor.getOrElse(unit.pixel), ?(contactHold, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch))))))))))))))
+    val terminus = overwhelmFoe.map(_.pixel).getOrElse(templarPixel.getOrElse(dtFollowPixel.getOrElse(cohesionHome.getOrElse(drillSlot.getOrElse(?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(presetHolding, umsPixel, ?(farWait, farCreep, ?(rallyingAll, pack, ?(holding, squad.holdAnchor.getOrElse(unit.pixel), ?(contactHold, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch)))))))))))))))
     // Winning-leg census (owner order, drill-feet audit): every leg
     // above reports WaitingForPack, so the label never names the owner
     // while the terminus churns between them - the leg rides a separate
     // change-only key instead (the March note format stays untouched),
     // so a flap reads as an alternation, not an invisible stutter.
-    val leg = if (overwhelmFoe.isDefined) "overwhelm" else if (templarPixel.isDefined) "templar" else if (recalling) recallRow.getOrElse("cohere") else if (drillSlot.isDefined) "drillSlot" else if (assembling) "assemble" else if (outliering) "outlier" else if (drillHold) "drillHold" else if (presetHolding) "presetHold" else if (farWait) "farWait" else if (rallying) "rally" else if (holding) "hold" else if (contactHold) "contact" else if (joinPixel.isDefined) "join" else if (homing) "home" else "march"
+    val leg = if (overwhelmFoe.isDefined) "overwhelm" else if (templarPixel.isDefined) "templar" else if (dtFollowPixel.isDefined) "dtFollow" else if (recalling) recallRow.getOrElse("cohere") else if (drillSlot.isDefined) "drillSlot" else if (assembling) "assemble" else if (outliering) "outlier" else if (drillHold) "drillHold" else if (presetHolding) "presetHold" else if (farWait) "farWait" else if (rallying) "rally" else if (holding) "hold" else if (contactHold) "contact" else if (joinPixel.isDefined) "join" else if (homing) "home" else "march"
     Debugging.Probe.note("MarchLeg", unit.id, leg)
-    val label    = overwhelmFoe.map(_ => MarchLabel.OverwhelmingAttack).getOrElse(if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(drillSlot.isDefined || assembling || drillHold, MarchLabel.WaitingForPack, ?(rallyingAll, MarchLabel.RallyingToPack, ?(outliering, MarchLabel.RallyingToPack, ?(presetHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(homing, MarchLabel.RallyingToPack, ?(contactHold, MarchLabel.HoldingForDuel, ?(unit.flying, MarchLabel.FollowingArmy, MarchLabel.MarchingToSlot)))))))))
+    val label    = overwhelmFoe.map(_ => MarchLabel.OverwhelmingAttack).getOrElse(if (templarPixel.isDefined) MarchLabel.TemplarEscort else if (dtFollowPixel.isDefined) MarchLabel.DTFollow else ?(drillSlot.isDefined || assembling || drillHold, MarchLabel.WaitingForPack, ?(rallyingAll, MarchLabel.RallyingToPack, ?(outliering, MarchLabel.RallyingToPack, ?(presetHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(homing, MarchLabel.RallyingToPack, ?(contactHold, MarchLabel.HoldingForDuel, ?(unit.flying, MarchLabel.FollowingArmy, MarchLabel.MarchingToSlot)))))))))
     (terminus, label, recalling)
   }
 
@@ -365,6 +370,33 @@ object MarchLegs extends BehaviorContract {
           Some(keepOffStatic(unit, SquadRally.templarAnchor(centroid, foe.map(_.pixel))).walkablePixel)
         }
     }
+  }
+
+  /**
+   * DT pressure follow (owner order vs BetaStar): while the
+   * enemy fields no Observer, the army follows our Dark
+   * Templar nearest their main - terminus rides the blade, so
+   * the line applies maximum pressure at their blindest moment
+   * and never strays past the follow radius behind it. Ladder
+   * only, like the templar escort; the caller suppresses it
+   * under a retreat verdict and suicides keep their own feet.
+   * Dark Templars themselves never follow.
+   */
+  private def dtFollowLeg(unit: FriendlyUnitInfo, suicide: Boolean): Option[Pixel] = {
+    if (RetreatHome.baselessMap) return None
+    if (suicide || ! unit.unitClass.isWarrior || Protoss.DarkTemplar(unit) || unit.flying) return None
+    if ( ! With.enemies.exists(_.isProtoss)) return None
+
+    With.scouting.enemyMain.flatMap(main => {
+      val ourCompleteDTs = With.units.ours.count(u =>
+        u.alive && Protoss.DarkTemplar(u) && u.complete)
+      val enemyObservers = With.units.enemy.count(e =>
+        e.alive && Protoss.Observer(e) && e.complete)
+      if ( ! DTPressure.active(vsProtoss = true, enemyObservers, ourCompleteDTs)) None
+      else Maff.minBy(With.units.ours.view.filter(u =>
+        u.alive && Protoss.DarkTemplar(u) && u.complete))(
+        _.pixelDistanceCenter(main.heart.center)).map(_.pixel)
+    })
   }
 
   /**
