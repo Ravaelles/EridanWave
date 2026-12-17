@@ -116,8 +116,13 @@ object PvPIdeas extends MacroActions {
    * request.
    */
   private def requestChokeCannon(quantity: Int, startFrame: Int = 0, urgent: Boolean = false): Unit = {
+    // No base requirement (owner order vs BetaStar DT, SE spawns):
+    // on SE mains every Defensive slot near the choke anchor
+    // belongs to the neighbouring zone, so requireBase(main)
+    // filtered the candidate pool to empty - no-site for entire
+    // games while DTs carved the line (CannonWarpStallScenario).
+    // The anchor preference does the aiming instead.
     val query = new PlacementQuery(Protoss.PhotonCannon)
-      .requireBase(With.geography.ourMain)
       .requireLabelYes(Defensive)
       .allowMainChoke()
       .preferLabelYes(Defensive)
@@ -140,8 +145,13 @@ object PvPIdeas extends MacroActions {
    * anchor, same ban lift; the four-tile choke ring for pylons stays.
    */
   private def requestChokePylon(startFrame: Int = 0, urgent: Boolean = false): Unit = {
+    // No base requirement (owner order vs BetaStar DT, SE spawns):
+    // the anchor tile itself sits outside the main zone on SE
+    // mains, so the base filter placed the choke pylon inside
+    // the base - its power never reached the cannon slots and
+    // the emergency pair stalled on no-site all game
+    // (CannonWarpStallScenario). Anchor preference aims it.
     val query = new PlacementQuery(Protoss.Pylon)
-      .requireBase(With.geography.ourMain)
       .allowMainChoke()
     chokeCannonTile.foreach(query.preferTile(_))
     get(RequestUnit(Protoss.Pylon, 1, minStartFrameArg = startFrame, placementQueryArg = Some(query), urgentArg = urgent))
