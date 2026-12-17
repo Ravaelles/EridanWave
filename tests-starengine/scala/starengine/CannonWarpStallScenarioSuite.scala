@@ -28,10 +28,10 @@ import org.scalatest.funsuite.AnyFunSuite
  * places its pylon inside the base, so the cannon tile's power
  * frame stays Forever for the whole game: no foundation, no
  * builder dispatch, no warp (buildNoSite every frame). Arms:
- * old gate + SE (stall), shipped gate + SE (still stalls - the
- * remaining defect is pylon placement, not the gate), shipped
- * gate + pylon at the anchor (warps), old gate + west spawn
- * inside psi (control: west always worked).
+ * old gate + SE (stall), shipped gate + SE (placement unlocked,
+ * builder stages, warp waits for real psi), shipped gate +
+ * pylon at the anchor (warps), old gate + west spawn inside psi
+ * (control: west always worked).
  */
 class CannonWarpStallScenarioSuite extends AnyFunSuite with StarEngineSuite {
 
@@ -98,10 +98,13 @@ class CannonWarpStallScenarioSuite extends AnyFunSuite with StarEngineSuite {
     (pilot.dispatchedFrame, pilot.warpFrame)
   }
 
-  test("SE spawn: still no warp when the choke pylon never covers the cannon tile") {
+  test("SE spawn: the old gate stalls forever; the shipped gate stages the builder at the site") {
     // The series-1/4 symptom on SE geometry: requested, queued -
-    // and zero warps for thousands of frames, under both the old
-    // gate and the shipped one (power stays Forever at the site).
+    // and zero warps for thousands of frames under the old gate
+    // (power stays Forever at the site). The shipped gate
+    // (ProduceBuilding.foundationAcceptable) unlocks placement:
+    // the builder stages immediately and the warp still waits
+    // for real psi, exactly like the game's own refusal.
     val seSite = (-768.0, -768.0)
     val (oldDispatch, oldWarp) = runScenario(
       useProductionGate = false, psiAtSiteFromStart = false, assumedPowerCoversSite = false, seSite, maxFrames = 6000)
@@ -110,7 +113,7 @@ class CannonWarpStallScenarioSuite extends AnyFunSuite with StarEngineSuite {
     println(s"DIAG stall SE old dispatched=$oldDispatch warp=$oldWarp shipped dispatched=$newDispatch warp=$newWarp")
     assert(oldDispatch < 0, "the old gate dispatched on SE geometry - the scenario does not reproduce")
     assert(oldWarp < 0, "the old gate warped on SE geometry - the scenario does not reproduce")
-    assert(newDispatch < 0, "the shipped gate dispatched without assumed power - kernel contract broken")
+    assert(newDispatch >= 0 && newDispatch <= 5, "the shipped gate did not unlock placement on SE geometry")
     assert(newWarp < 0, "the shipped gate warped without psi - physics broken")
   }
 

@@ -391,17 +391,17 @@ object ProduceBuilding {
 
   /** Foundation acceptable (pure flags/frames for the suite):
     * paced productions need a clean assessment; urgent ones also
-    * accept Unpowered when an assumed pylon already covers the
-    * tile (finite power frame) - the builder stages at the site
-    * and the warp waits for real power, instead of the whole
-    * emergency cannon stalling on projection fiction (clamped
-    * sim steps put the pylon's assumed completion past the
-    * cannon's assess window by exactly the pylon build time -
-    * verification series: no-site for entire games on spawns
-    * whose choke slots start unpowered). */
+    * accept Unpowered outright (owner order vs BetaStar):
+    * telemetry showed assess rejecting 323/323 candidates with
+    * powerFrame Forever everywhere - no assumed pylon ever
+    * covered the choke slots, so gating urgent placement on
+    * assumed power deadlocked whole games. The builder stages
+    * at the site and the warp waits for real power (the game
+    * itself refuses an unpowered warp, so staging is free);
+    * unlocking placement beats projecting power. */
   def foundationAcceptable(urgent: Boolean, assessment: ArchitecturalAssessment.ArchitecturalAssessment, powerFrame: Int, foreverFrames: Int): Boolean =
     assessment == ArchitecturalAssessment.Accepted ||
-      (urgent && assessment == ArchitecturalAssessment.Unpowered && powerFrame < foreverFrames)
+      (urgent && assessment == ArchitecturalAssessment.Unpowered)
 
   /** Builder now (pure frames/flags for the suite): urgent
     * productions dispatch the builder at once - prerequisite

@@ -25,16 +25,20 @@ class ProduceBuildingSuite extends AnyFunSuite {
     assert( ! ProduceBuilding.builderNow(urgent = false, advanceFrames = 5000.0, currencyFrames = 1200.1, maxCurrencyFrames = 1200.0))
   }
 
-  test("urgent foundations accept assumed power, paced ones need a clean assessment") {
-    // Owner order vs BetaStar DT: clamped sim steps put the choke
-    // pylon's assumed completion past the cannon assess window;
-    // the urgent builder stages at the site on finite assumed
-    // power and the warp waits for the real thing.
+  test("urgent foundations accept unpowered tiles outright, paced ones need a clean assessment") {
+    // Owner order vs BetaStar DT: telemetry showed assess
+    // rejecting 323/323 candidates Unpowered with powerFrame
+    // Forever everywhere - no assumed pylon ever covered the
+    // choke slots, so gating urgent placement on assumed power
+    // deadlocked whole games. The builder stages at the site
+    // and the warp waits for real power (the game refuses an
+    // unpowered warp anyway); paced producers keep the window.
     val forever = 345678
     assert(ProduceBuilding.foundationAcceptable(urgent = false, ArchitecturalAssessment.Accepted, forever, forever))
     assert(ProduceBuilding.foundationAcceptable(urgent = true, ArchitecturalAssessment.Unpowered, 5640, forever))
-    assert( ! ProduceBuilding.foundationAcceptable(urgent = true, ArchitecturalAssessment.Unpowered, forever, forever))
+    assert(ProduceBuilding.foundationAcceptable(urgent = true, ArchitecturalAssessment.Unpowered, forever, forever))
     assert( ! ProduceBuilding.foundationAcceptable(urgent = false, ArchitecturalAssessment.Unpowered, 5640, forever))
+    assert( ! ProduceBuilding.foundationAcceptable(urgent = false, ArchitecturalAssessment.Unpowered, forever, forever))
     assert( ! ProduceBuilding.foundationAcceptable(urgent = true, ArchitecturalAssessment.Invalid, 5640, forever))
     assert( ! ProduceBuilding.foundationAcceptable(urgent = true, ArchitecturalAssessment.IsntBuildable, 5640, forever))
   }
