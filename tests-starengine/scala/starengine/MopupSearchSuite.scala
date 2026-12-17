@@ -53,7 +53,6 @@ class MopupSearchSuite extends AnyFunSuite with StarEngineSuite {
         foe.alive && HuntBehavior.isFresh(world.frame - frame, foe.kind.isBuilding)
       }
       if ( ! SearchBehavior.shouldSearch(
-        umsMode = true,
         isWarrior = true,
         isReaver = false,
         canMove = true,

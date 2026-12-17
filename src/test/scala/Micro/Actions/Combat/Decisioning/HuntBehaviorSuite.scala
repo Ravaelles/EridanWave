@@ -9,7 +9,6 @@ import Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior
 class HuntBehaviorSuite extends AnyFunSuite {
 
   private def hunt(
-    umsMode             : Boolean = true,
     hasVisibleEnemies   : Boolean = false,
     isWarrior           : Boolean = true,
     isReaver            : Boolean = false,
@@ -23,7 +22,6 @@ class HuntBehaviorSuite extends AnyFunSuite {
     roamHeld            : Boolean = false,
     stuck               : Boolean = false): Boolean =
     HuntBehavior.shouldHunt(
-      umsMode,
       hasVisibleEnemies,
       isWarrior,
       isReaver,
@@ -52,10 +50,6 @@ class HuntBehaviorSuite extends AnyFunSuite {
   test("any visible enemy warrior owns the frame: no ghost hunt beside it") {
     assert( ! hunt(hasVisibleEnemies = true))
     assert( ! hunt(hasVisibleEnemies = true, hasTarget = true, targetBeyondPursuit = true))
-  }
-
-  test("macro columns never chase remembered contacts") {
-    assert( ! hunt(umsMode = false))
   }
 
   test("reavers keep the pair doctrine") {

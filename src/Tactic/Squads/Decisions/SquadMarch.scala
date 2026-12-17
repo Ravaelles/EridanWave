@@ -14,13 +14,13 @@ object SquadMarch {
   }
 
   /**
-   * UMS opening formation: stand the line up from the first frame, even
+   * Opening formation: stand the line up from the first frame, even
    * with nothing known yet. Owner order from the ZealDrag mirror (the
    * line never formed before contact, so it attacked in a blob). No
    * frame bound: the march formation is the normal state once enemies
    * are known, so forming it early only extends the formed period
-   * instead of flapping at first contact. Ladder keeps the old gate.
+   * instead of flapping at first contact.
    */
-  def shouldFormOpening(umsMode: Boolean, hasEnemiesEnRoute: Boolean, fightConsensus: Boolean): Boolean =
-    umsMode && ! hasEnemiesEnRoute && ! fightConsensus
+  def shouldFormOpening(hasEnemiesEnRoute: Boolean, fightConsensus: Boolean): Boolean =
+    ! hasEnemiesEnRoute && ! fightConsensus
 }

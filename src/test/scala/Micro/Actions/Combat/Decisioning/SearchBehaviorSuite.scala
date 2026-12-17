@@ -6,7 +6,6 @@ import Micro.Actions.Combat.Decisioning.Combat.Search.SearchBehavior
 class SearchBehaviorSuite extends AnyFunSuite {
 
   private def search(
-    umsMode: Boolean = true,
     isWarrior: Boolean = true,
     isReaver: Boolean = false,
     canMove: Boolean = true,
@@ -16,7 +15,6 @@ class SearchBehaviorSuite extends AnyFunSuite {
     roamHeld: Boolean = false,
     stuck: Boolean = false): Boolean =
     SearchBehavior.shouldSearch(
-      umsMode,
       isWarrior,
       isReaver,
       canMove,
@@ -28,11 +26,6 @@ class SearchBehaviorSuite extends AnyFunSuite {
 
   test("a blind walker with history and no fresh trail mops up") {
     assert(search())
-  }
-
-  test("macro columns never chase remembered contacts") {
-    assert( ! search(umsMode = false))
-    assert( ! search(umsMode = false, hasHistory = true))
   }
 
   test("reavers keep the pair doctrine, the immobile stay") {
@@ -180,13 +173,12 @@ class SearchBehaviorSuite extends AnyFunSuite {
     assert(SearchBehavior.stuckToSearch(unchangedFrames = 10))
     assert(SearchBehavior.stuckToSearch(unchangedFrames = 400))
     assert( ! SearchBehavior.stuckToSearch(unchangedFrames = 9))
-    assert(SearchBehavior.stuckMopUp(umsMode = true, unchangedFrames = 10, retreatHeld = false, nearestEnemyTiles = 10.0, freshExists = false, hasTarget = false))
-    assert( ! SearchBehavior.stuckMopUp(umsMode = false, unchangedFrames = 400, retreatHeld = false, nearestEnemyTiles = 100.0, freshExists = false, hasTarget = false))
-    assert( ! SearchBehavior.stuckMopUp(umsMode = true, unchangedFrames = 9, retreatHeld = false, nearestEnemyTiles = 100.0, freshExists = false, hasTarget = false))
-    assert( ! SearchBehavior.stuckMopUp(umsMode = true, unchangedFrames = 400, retreatHeld = true, nearestEnemyTiles = 100.0, freshExists = false, hasTarget = false))
-    assert( ! SearchBehavior.stuckMopUp(umsMode = true, unchangedFrames = 400, retreatHeld = false, nearestEnemyTiles = 9.9, freshExists = false, hasTarget = false))
-    assert( ! SearchBehavior.stuckMopUp(umsMode = true, unchangedFrames = 400, retreatHeld = false, nearestEnemyTiles = 100.0, freshExists = true, hasTarget = false))
-    assert( ! SearchBehavior.stuckMopUp(umsMode = true, unchangedFrames = 400, retreatHeld = false, nearestEnemyTiles = 100.0, freshExists = false, hasTarget = true))
+    assert(SearchBehavior.stuckMopUp(unchangedFrames = 10, retreatHeld = false, nearestEnemyTiles = 10.0, freshExists = false, hasTarget = false))
+    assert( ! SearchBehavior.stuckMopUp(unchangedFrames = 9, retreatHeld = false, nearestEnemyTiles = 100.0, freshExists = false, hasTarget = false))
+    assert( ! SearchBehavior.stuckMopUp(unchangedFrames = 400, retreatHeld = true, nearestEnemyTiles = 100.0, freshExists = false, hasTarget = false))
+    assert( ! SearchBehavior.stuckMopUp(unchangedFrames = 400, retreatHeld = false, nearestEnemyTiles = 9.9, freshExists = false, hasTarget = false))
+    assert( ! SearchBehavior.stuckMopUp(unchangedFrames = 400, retreatHeld = false, nearestEnemyTiles = 100.0, freshExists = true, hasTarget = false))
+    assert( ! SearchBehavior.stuckMopUp(unchangedFrames = 400, retreatHeld = false, nearestEnemyTiles = 100.0, freshExists = false, hasTarget = true))
   }
 
   test("a stuck hull searches through distant blips, a held hull keeps today's gate") {

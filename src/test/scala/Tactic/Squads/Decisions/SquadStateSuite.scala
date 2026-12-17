@@ -180,11 +180,10 @@ class SquadStateSuite extends AnyFunSuite {
     // can already hit us ends the drill, the line fights instead of
     // posing through the first volley.
     assert(SquadState.forcedFormOpeningFrames == 72)
-    assert(SquadState.forcedForming(umsMode = true, frame = 0, pressured = false))
-    assert(SquadState.forcedForming(umsMode = true, frame = 71, pressured = false))
-    assert( ! SquadState.forcedForming(umsMode = true, frame = 72, pressured = false))
-    assert( ! SquadState.forcedForming(umsMode = false, frame = 0, pressured = false))
-    assert( ! SquadState.forcedForming(umsMode = true, frame = 0, pressured = true))
+    assert(SquadState.forcedForming(frame = 0, pressured = false))
+    assert(SquadState.forcedForming(frame = 71, pressured = false))
+    assert( ! SquadState.forcedForming(frame = 72, pressured = false))
+    assert( ! SquadState.forcedForming(frame = 0, pressured = true))
   }
 
   test("a pack that fired or bled inside the window fights, range flags or not") {

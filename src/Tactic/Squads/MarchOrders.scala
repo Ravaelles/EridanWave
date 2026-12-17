@@ -282,11 +282,11 @@ object MarchOrders extends BehaviorContract {
             // the real ling sat twelve tiles out, and the Motion latch
             // wedged on the two-frame Duel blips until timeout. A live
             // press this close is always visible, so unseen memories are
-            // never contact on UMS; ladder keeps today's reads.
-            unit.matchups.threatsInRange.exists(t => ! t.unitClass.isStaticDefense && (! With.umsMode || t.visible)) ||
+            // never contact.
+            unit.matchups.threatsInRange.exists(t => ! t.unitClass.isStaticDefense && t.visible) ||
             (chaseContact(unit, KiteProfiles.forUnit(unit)) &&
               ! unit.agent.toAttack.exists(_.unitClass.isStaticDefense) &&
-              (! With.umsMode || unit.agent.toAttack.exists(_.visible))),
+              unit.agent.toAttack.exists(_.visible)),
           SquadState.medianContact(squad, With.frame)))
 
   /** Arrival band, in tiles: inside this of the pack centroid the hull

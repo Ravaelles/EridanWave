@@ -5,7 +5,7 @@ import Mathematics.Maff
 import Mathematics.Points.Pixel
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{MarchDress, SquadState, MarchFacts, MarchLabel, SlotDiscipline, SquadRally, PackCohesion, SuicideMission, TemplarStaticKeepOff, UmsHold}
+import Tactic.Squads.Decisions.{MarchDress, SquadState, MarchFacts, MarchLabel, SlotDiscipline, SquadRally, PackCohesion, RetreatHome, SuicideMission, TemplarStaticKeepOff, UmsHold}
 import Utilities.?
 import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation
@@ -57,7 +57,7 @@ object MarchLegs extends BehaviorContract {
   // |              | enemyNear, !skipCompactStrong, staticNear/massed,       | firing; Reaver branch walks home)      |
   // |              | holdDress leash, !targetsInRange, !threatInReach);       |                                        |
   // |              | Reaver branch: Reaver && holdDress leash walks home      |                                        |
-  // | umsHoldLeg   | umsMode && warrior && (no known warriors -> hold; else  | !entry (non-UMS / non-warrior)         |
+  // | presetHoldLeg | baseless && warrior && (no known warriors -> hold; else | !entry (macro map / non-warrior)       |
   // |              | settled 4/5 still && strideNow throttles the stride)    |                                        |
   // | assembleFor  | warrior && canMove && !scout && !flying && !DT &&        | !entry (drill stood / contact arrived /|
   // |              | !holdsAny-retreat && !suicide && !flanking &&            | foe axis inside the rear band)         |
@@ -185,7 +185,7 @@ object MarchLegs extends BehaviorContract {
       MarchDress.holdsContactVsZerg(Protoss.Dragoon(unit), With.enemies.exists(_.isZerg)) &&
       unit.canAttack
     val (holding, homing)      = dressLeg(squad, unit, meanDistToGoalTiles, suicide, dressOpen, overwhelm, attacking, mateFighting, foeClose)
-    val (umsHolding, umsPixel) = umsHoldLeg(squad, unit, facts)
+    val (presetHolding, umsPixel) = presetHoldLeg(squad, unit, facts)
     val (assembling, assemblePixel, assembleStepped) = assembleFor(squad, unit, rallyingAll, mateFighting)
     // One definition of drilling for march and technique alike (see
     // isDrilling): eyes and lone templars never drill.
@@ -233,20 +233,21 @@ object MarchLegs extends BehaviorContract {
     // and the enemy closes the distance. Fallbacks step back, stragglers
     // rally home, everyone else holds. Strides, creeps and marches wait
     // for a formed line. Warriors only: eyes keep their jobs.
-    val terminus = overwhelmFoe.map(_.pixel).getOrElse(templarPixel.getOrElse(cohesionHome.getOrElse(drillSlot.getOrElse(?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(umsHolding, umsPixel, ?(farWait, farCreep, ?(rallyingAll, pack, ?(holding, squad.holdAnchor.getOrElse(unit.pixel), ?(contactHold, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch))))))))))))))
+    val terminus = overwhelmFoe.map(_.pixel).getOrElse(templarPixel.getOrElse(cohesionHome.getOrElse(drillSlot.getOrElse(?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(presetHolding, umsPixel, ?(farWait, farCreep, ?(rallyingAll, pack, ?(holding, squad.holdAnchor.getOrElse(unit.pixel), ?(contactHold, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch))))))))))))))
     // Winning-leg census (owner order, drill-feet audit): every leg
     // above reports WaitingForPack, so the label never names the owner
     // while the terminus churns between them - the leg rides a separate
     // change-only key instead (the March note format stays untouched),
     // so a flap reads as an alternation, not an invisible stutter.
-    val leg = if (overwhelmFoe.isDefined) "overwhelm" else if (templarPixel.isDefined) "templar" else if (recalling) recallRow.getOrElse("cohere") else if (drillSlot.isDefined) "drillSlot" else if (assembling) "assemble" else if (outliering) "outlier" else if (drillHold) "drillHold" else if (umsHolding) "umsHold" else if (farWait) "farWait" else if (rallying) "rally" else if (holding) "hold" else if (contactHold) "contact" else if (joinPixel.isDefined) "join" else if (homing) "home" else "march"
+    val leg = if (overwhelmFoe.isDefined) "overwhelm" else if (templarPixel.isDefined) "templar" else if (recalling) recallRow.getOrElse("cohere") else if (drillSlot.isDefined) "drillSlot" else if (assembling) "assemble" else if (outliering) "outlier" else if (drillHold) "drillHold" else if (presetHolding) "presetHold" else if (farWait) "farWait" else if (rallying) "rally" else if (holding) "hold" else if (contactHold) "contact" else if (joinPixel.isDefined) "join" else if (homing) "home" else "march"
     Debugging.Probe.note("MarchLeg", unit.id, leg)
-    val label    = overwhelmFoe.map(_ => MarchLabel.OverwhelmingAttack).getOrElse(if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(drillSlot.isDefined || assembling || drillHold, MarchLabel.WaitingForPack, ?(rallyingAll, MarchLabel.RallyingToPack, ?(outliering, MarchLabel.RallyingToPack, ?(umsHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(homing, MarchLabel.RallyingToPack, ?(contactHold, MarchLabel.HoldingForDuel, ?(unit.flying, MarchLabel.FollowingArmy, MarchLabel.MarchingToSlot)))))))))
+    val label    = overwhelmFoe.map(_ => MarchLabel.OverwhelmingAttack).getOrElse(if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(drillSlot.isDefined || assembling || drillHold, MarchLabel.WaitingForPack, ?(rallyingAll, MarchLabel.RallyingToPack, ?(outliering, MarchLabel.RallyingToPack, ?(presetHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(homing, MarchLabel.RallyingToPack, ?(contactHold, MarchLabel.HoldingForDuel, ?(unit.flying, MarchLabel.FollowingArmy, MarchLabel.MarchingToSlot)))))))))
     (terminus, label, recalling)
   }
 
   /**
-   * UmsHold (thin game seam over the pure pace): on UMS the line stands
+   * Preset hold (thin game seam over the pure pace): on baseless
+   * maps the line stands
    * in formation and shrinks the range instead of freezing or
    * trickling. The stride scales with the strength score and issues at
    * most every third frame, and only while four in five hulls stand
@@ -254,8 +255,8 @@ object MarchLegs extends BehaviorContract {
    * only, and only toward known warriors: eyes and guns never set the
    * pace. No known warriors, no stride - the line stands.
    */
-  private def umsHoldLeg(squad: Squad, unit: FriendlyUnitInfo, facts: MarchFacts): (Boolean, Pixel) = {
-    if ( ! With.umsMode || ! unit.unitClass.isWarrior) return (false, unit.pixel)
+  private def presetHoldLeg(squad: Squad, unit: FriendlyUnitInfo, facts: MarchFacts): (Boolean, Pixel) = {
+    if ( ! RetreatHome.baselessMap || ! unit.unitClass.isWarrior) return (false, unit.pixel)
 
     val foe = Maff.minBy(With.units.enemy.view.filter(e =>
       e.alive && e.likelyStillThere && e.unitClass.isWarrior))(_.pixelDistanceEdge(unit.pixel))
@@ -326,8 +327,8 @@ object MarchLegs extends BehaviorContract {
   }
 
   private def templarLeg(squad: Squad, unit: FriendlyUnitInfo, suicide: Boolean): Option[Pixel] = {
-    // Ladder only: UMS Templar play keeps today's legs.
-    if (With.umsMode || ! Protoss.HighTemplar(unit)) return None
+    // Macro maps only: baseless preset play keeps today's legs.
+    if (RetreatHome.baselessMap || ! Protoss.HighTemplar(unit)) return None
 
     if (suicide || ! unit.canMove) return None
 

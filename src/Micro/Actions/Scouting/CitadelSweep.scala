@@ -20,13 +20,12 @@ object CitadelSweep {
 
   def fires(
     pvp: Boolean,
-    umsMode: Boolean,
     isScoutProbe: Boolean,
     inEnemyMetro: Boolean,
     coreKnown: Boolean,
     answered: Boolean,
     unscoutedBases: Boolean): Boolean =
-    pvp && ! umsMode && isScoutProbe && inEnemyMetro && coreKnown && ! answered && unscoutedBases
+    pvp && isScoutProbe && inEnemyMetro && coreKnown && ! answered && unscoutedBases
 
   def releases(answered: Boolean, swept: Boolean, leftMetro: Boolean, isScout: Boolean): Boolean =
     answered || swept || leftMetro || ! isScout
@@ -50,7 +49,7 @@ object CitadelSweep {
       Protoss.Arbiter) > 0
     val unscouted = With.geography.enemyBases.exists(! _.scoutedByUs)
     mission(unit.id,
-      fires = fires(Enemy.protoss(), With.umsMode, isScoutProbe, inEnemyMetro, coreKnown, answered, unscouted),
+      fires = fires(Enemy.protoss(), isScoutProbe, inEnemyMetro, coreKnown, answered, unscouted),
       releases = releases(answered, ! unscouted, ! inEnemyMetro, isScoutProbe))
   }
 }

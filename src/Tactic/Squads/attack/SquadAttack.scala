@@ -202,7 +202,7 @@ class SquadAttack extends Squad {
     // Alpha is out attacking - no detachments exist to answer instead,
     // so the attack vote owns the return. Staging packs keep today's
     // intruder answer above; burrowed and fogged ghosts never recall.
-    val smallRecall = ! With.umsMode &&
+    val smallRecall = ! RetreatHome.baselessMap &&
       (With.enemies.exists(_.isProtoss) || With.enemies.exists(_.isZerg)) &&
       ClusterSplit.keepTogether(With.units.ours.count(_.unitClass.isWarrior)) &&
       OurBaseUnderAttack.atLeastSingleEnemy(
@@ -246,7 +246,7 @@ class SquadAttack extends Squad {
     // pack finishes what's on the board instead of marching at stale
     // muscle origins and dressing into a timeout. One scan; forward
     // marches with hidden enemies never pay it.
-    val allEnemiesVisible = With.umsMode && With.units.enemy.nonEmpty && With.units.enemy.forall(_.visible)
+    val allEnemiesVisible = With.units.enemy.nonEmpty && With.units.enemy.forall(_.visible)
 
     AttackModeVote.decide(
       containNow,
@@ -254,7 +254,7 @@ class SquadAttack extends Squad {
       With.yolo.active,
       enemyBasesOccupied.nonEmpty,
       proxies.nonEmpty,
-      With.umsMode && huntDestination.isDefined,
+      huntDestination.isDefined,
       defendBase.isDefined || recallBase.isDefined,
       defendMain,
       weakZergHold,
@@ -264,7 +264,7 @@ class SquadAttack extends Squad {
       With.scouting.enemyProximity > 0.4,
       unguardedBases.nonEmpty,
       faster,
-      With.umsMode && visibleEnemyChase.isDefined,
+      visibleEnemyChase.isDefined,
       allEnemiesVisible) match {
       case AttackModeVote.Contain =>
       // Never abandon contain: while the definition holds the cluster keeps
@@ -444,7 +444,7 @@ class SquadAttack extends Squad {
   }
 
   private def shouldHuntContact: Boolean =
-    With.umsMode &&
+    With.units.enemy.exists(e => e.alive && ! e.visible && e.likelyStillThere) &&
     With.units.enemy.forall(! _.visible)
 
   // Live-contact chase (UMS mop-up): the nearest visible enemy by the
@@ -664,13 +664,14 @@ class SquadAttack extends Squad {
     warriors.map(_.id).zip(ClusterRoles.assign(posture, seekers)).toMap
   }
 
-  // UMS maps have no economy: warriors exist only to fight, so the squad
-  // commits them and micro takes every engagement through the Committed
-  // rule. Without this the sim's patience (waiting to grow stronger) locks
-  // symmetric duels into retreat forever - nothing can ever grow. Pacifists
-  // (Observers) are unaffected: Pacifist outranks Committed in FightRules.
-  private def commitUmsDuelists(): Unit = {
-    if (With.umsMode) units.view.filter(_.unitClass.isWarrior).foreach(_.agent.commit = true)
+  // Baseless maps have no economy to grow into: warriors exist only to
+  // fight, so the squad commits them and micro takes every engagement
+  // through the Committed rule. Without this the sim's patience
+  // (waiting to grow stronger) locks symmetric duels into retreat
+  // forever - nothing can ever grow. Pacifists (Observers) are
+  // unaffected: Pacifist outranks Committed in FightRules.
+  private def commitBaselessDuelists(): Unit = {
+    if (RetreatHome.baselessMap) units.view.filter(_.unitClass.isWarrior).foreach(_.agent.commit = true)
   }
 
   override def run(): Unit = {
@@ -688,7 +689,7 @@ class SquadAttack extends Squad {
       Debugging.FormationAudit.noteMode(With.frame, mode.toString, vicinity.x, vicinity.y, With.units.enemy.count(_.visible))
     }
     updatePosture()
-    commitUmsDuelists()
+    commitBaselessDuelists()
 
     if (
       // Only a tiny force is the early rush this shortcut serves (it drops

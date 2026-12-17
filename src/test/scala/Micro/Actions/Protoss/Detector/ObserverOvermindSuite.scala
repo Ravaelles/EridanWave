@@ -9,22 +9,21 @@ class ObserverOvermindSuite extends AnyFunSuite {
     // Owner order: endgame eyes stop babysitting and go looking -
     // nobody visible and no live tracks means nobody to follow, even
     // if ghosts are still remembered somewhere.
-    assert(ObserverOvermind.oversees(umsMode = true, isObserver = true, hasKnownEnemies = false, supplyUsed = 20, hasBuildingPosition = false))
-    assert( ! ObserverOvermind.oversees(umsMode = true, isObserver = true, hasKnownEnemies = true, supplyUsed = 20, hasBuildingPosition = false))
+    assert(ObserverOvermind.oversees(isObserver = true, hasKnownEnemies = false, supplyUsed = 20, hasBuildingPosition = false))
+    assert( ! ObserverOvermind.oversees(isObserver = true, hasKnownEnemies = true, supplyUsed = 20, hasBuildingPosition = false))
   }
 
   test("a maxed army with no building position sends the eye anyway") {
     // Owner order: past 150 supply with no known enemy building the
     // eye goes looking even while bodies are still tracked - the
     // base is what wins the game, not the stragglers.
-    assert(ObserverOvermind.oversees(umsMode = true, isObserver = true, hasKnownEnemies = true, supplyUsed = 151, hasBuildingPosition = false))
-    assert( ! ObserverOvermind.oversees(umsMode = true, isObserver = true, hasKnownEnemies = true, supplyUsed = 150, hasBuildingPosition = false))
-    assert( ! ObserverOvermind.oversees(umsMode = true, isObserver = true, hasKnownEnemies = true, supplyUsed = 151, hasBuildingPosition = true))
+    assert(ObserverOvermind.oversees(isObserver = true, hasKnownEnemies = true, supplyUsed = 151, hasBuildingPosition = false))
+    assert( ! ObserverOvermind.oversees(isObserver = true, hasKnownEnemies = true, supplyUsed = 150, hasBuildingPosition = false))
+    assert( ! ObserverOvermind.oversees(isObserver = true, hasKnownEnemies = true, supplyUsed = 151, hasBuildingPosition = true))
   }
 
-  test("the overmind never flies off UMS or on non-eyes") {
-    assert( ! ObserverOvermind.oversees(umsMode = false, isObserver = true, hasKnownEnemies = false, supplyUsed = 20, hasBuildingPosition = false))
-    assert( ! ObserverOvermind.oversees(umsMode = true, isObserver = false, hasKnownEnemies = false, supplyUsed = 20, hasBuildingPosition = false))
+  test("the overmind never flies on non-eyes") {
+    assert( ! ObserverOvermind.oversees(isObserver = false, hasKnownEnemies = false, supplyUsed = 20, hasBuildingPosition = false))
   }
 
   test("the freshest trail leads, arrival releases the spot") {

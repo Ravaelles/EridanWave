@@ -174,7 +174,7 @@ object AttackModeVote {
     yolo: Boolean,
     basesOccupied: Boolean,
     proxiesFound: Boolean,
-    umsHunt: => Boolean,
+    huntContact: => Boolean,
     defendHome: Boolean,
     defendMain: Boolean,
     weakHold: Boolean,
@@ -184,7 +184,7 @@ object AttackModeVote {
     enemyProximityHigh: Boolean,
     unguardedExpos: Boolean,
     faster: Boolean,
-    umsVisibleChase: Boolean,
+    visibleChase: Boolean,
     allEnemiesVisible: Boolean): Call =
     // Never abandon contain... unless weak (owner order, Crona flap):
     // a weak army that holds the middle does not contain a stronger
@@ -197,18 +197,17 @@ object AttackModeVote {
     else if (yolo) Yolo
     else if (basesOccupied) RazeBase
     else if (proxiesFound) RazeProxy
-    // On UMS maps guessed locations do not exist physically, so a
-    // remembered contact outranks all speculation - read lazily, like
-    // the ladder did: the read ticks the hunt latch, so an eagerly
-    // evaluated flag would advance hunts on frames another leaf owns.
-    else if (umsHunt) HuntMemory
+    // A remembered contact outranks all speculation - read lazily:
+    // the read ticks the hunt latch, so an eagerly evaluated flag
+    // would advance hunts on frames another leaf owns.
+    else if (huntContact) HuntMemory
     // Endgame hunt (owner order, 2Drag_v_3Zeal): every remaining enemy
     // is live and visible - finish it instead of marching at guesses.
     // A dressed pack staring at a tracked foe eleven tiles out while
     // the forward leaves aim at stale muscle origins is how endgames
     // time out. Answers above keep their say; midgame pushes with
     // hidden enemies keep today's order below.
-    else if (umsVisibleChase && allEnemiesVisible) ChaseVisible
+    else if (visibleChase && allEnemiesVisible) ChaseVisible
     // Intruder past the staged line (owner order): a land warrior
     // already closer to home than the pack has walked past it - the
     // pack defends its bases instead of posing mid-map. Answers and
@@ -226,10 +225,10 @@ object AttackModeVote {
     // Leaving a contain still confirms through setMode, so no flap.
     else if (safePushing) Contain
     else if (faster && enemyProximityHigh) Backstab
-    // Mop-up chase (UMS): a live visible contact outranks the
+    // Mop-up chase: a live visible contact outranks the
     // geography speculation in ClearMap below. The endgame hunt above
     // owns the all-visible endgame; this stays for midgame contacts
     // with hidden enemies elsewhere.
-    else if (umsVisibleChase) ChaseVisible
+    else if (visibleChase) ChaseVisible
     else ClearMap
 }

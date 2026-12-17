@@ -97,7 +97,7 @@ object ClusterRejoinBehavior extends Micro.Actions.BehaviorContract {
       retreating        = combat.shouldRetreat,
       coolingUnderFire  = unit.cooldownLeft > 0 && unit.matchups.threatsInRange.nonEmpty,
       inBattle          = unit.battle.isDefined,
-      macroGame         = ! With.umsMode,
+      macroGame         = ! RetreatHome.baselessMap,
       hasLocalContact   = hasLocalContact,
       verdictDuel       = verdictDuel,
       distTiles         = distTiles)) return false

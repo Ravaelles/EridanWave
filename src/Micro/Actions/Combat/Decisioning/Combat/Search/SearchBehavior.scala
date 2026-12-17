@@ -21,9 +21,8 @@ import scala.collection.mutable
  * themselves. Checked-out, the halves sweep the stalest walkable
  * ground instead of milling. Reachability is a land path, never a
  * straight line: ground hulls skip spots no ground path reaches
- * (baseless UMS maps have no start locations to reason from), fliers
- * check everything. UMS only: ladder columns ride the march, and
- * macro games must not chase remembered contacts. Visible contact
+ * (baseless maps have no start locations to reason from), fliers
+ * check everything. Visible contact
  * owns the frame outright, fresh memories belong to the hunt -
  * this owns only the nothing-known case the Walk gait used to stand
  * through until the clock ran out.
@@ -132,7 +131,6 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
    * to the mop-up.
    */
   def shouldSearch(
-    umsMode: Boolean,
     isWarrior: Boolean,
     isReaver: Boolean,
     canMove: Boolean,
@@ -141,7 +139,7 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     hasHistory: Boolean,
     roamHeld: Boolean = false,
     stuck: Boolean = false): Boolean =
-    umsMode && isWarrior && ! isReaver && canMove && hasHistory &&
+    isWarrior && ! isReaver && canMove && hasHistory &&
       (roamHeld || stuck || (! freshExists && ! hasVisibleEnemies))
 
   /**
@@ -189,18 +187,17 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
    * under a held dress - the march mill owns feet that go nowhere. A
    * ghost designation never protects the mill: only a live target
    * does. Retreat, live contact, fresh trails and duels keep their
-   * frames; ladder never fires (the legs below gate on UMS anyway,
+   * frames;
    * so nothing to walk). Busted tracks never count as contact:
    * checked-empty is not a press.
    */
   def stuckMopUp(
-    umsMode: Boolean,
     unchangedFrames: Int,
     retreatHeld: Boolean,
     nearestEnemyTiles: Double,
     freshExists: Boolean,
     hasTarget: Boolean): Boolean =
-    umsMode && ! retreatHeld && ! hasTarget &&
+    ! retreatHeld && ! hasTarget &&
       stuckToSearch(unchangedFrames) &&
       nearestEnemyTiles >= searchNoContactTiles &&
       ! freshExists
@@ -219,17 +216,16 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
     // memory inside ten tiles is no press - it vetoed the walk-down
     // while nothing hunted it (stale past the 72f hunt hold), so the
     // endgame rotted on won games. A live press inside ten is always
-    // visible; ghosts never veto on UMS. Untouchables never veto
+    // visible; ghosts never veto. Untouchables never veto
     // either (owner order, stuck-visible endgame): a seen foe with no
     // land road cannot be dueled through the wall, so the roam walks
     // reachable ground instead of posing at it. Ladder keeps today's
     // reads.
     val vetoEnemies = unit.matchups.enemies.view.filter(_.alive)
-      .filter(e => ! With.umsMode || (e.visible && unit.hasLandPathTo(e)))
+      .filter(e => e.visible && unit.hasLandPathTo(e))
     if ( ! noEnemyNear(vetoEnemies.map(e => unit.pixelDistanceEdge(e)).toSeq)) return false
 
     val gate = shouldSearch(
-      With.umsMode,
       unit.unitClass.isWarrior,
       Protoss.Reaver(unit),
       unit.canMove && ! unit.loaded,

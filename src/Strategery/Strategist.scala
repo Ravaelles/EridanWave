@@ -7,6 +7,7 @@ import Planning.Plans.{NoPlan, Plan}
 import Strategery.Selection.Policies._
 import Strategery.Selection.Modeling._
 import Strategery.Strategies.{AllChoices, Strategy}
+import Tactic.Squads.Decisions.RetreatHome
 import bwapi.Race
 
 import scala.collection.mutable
@@ -24,9 +25,9 @@ class Strategist extends StrategyDatabase with RecentFingerprints with GameFeatu
 
   private var _lastEnemyRace  = With.enemy.raceInitial
   def update(): Unit = {
-    // No strategy selection on UMS micro maps: no bases, no macro game,
+    // No strategy selection on baseless maps: no bases, no macro game,
     // and legality evaluation assumes bases exist. The gameplan is NoPlan anyway.
-    if (With.umsMode) return
+    if (RetreatHome.baselessMap) return
 
     val enemyRaceNow = With.enemy.raceCurrent
     if (strategiesSelected.isEmpty) {
@@ -115,9 +116,9 @@ class Strategist extends StrategyDatabase with RecentFingerprints with GameFeatu
   private var _lastStrategyWithCustomGameplan: Option[Strategy] = None
   private var _lastCustomGameplan: Option[Plan] = None
   def gameplan: Plan = {
-    // UMS micro maps: no macro play. The standard gameplan would issue build
+    // Baseless maps: no macro play. The standard gameplan would issue build
     // orders with no workers and no bases, so it stays parked.
-    if (With.umsMode) return NoPlan()
+    if (RetreatHome.baselessMap) return NoPlan()
 
     val selectedStrategyWithCustomGameplan = strategiesSelected.find(_.gameplan.isDefined)
     if (selectedStrategyWithCustomGameplan.isDefined) {

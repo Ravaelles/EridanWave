@@ -64,11 +64,10 @@ object MarchUnit {
       // on unseen memories too - a hull stepping on a stale ghost
       // flipped the Motion want to Duel for two frames every ~28f, and
       // the latch wedged on the blips until timeout. A live press is
-      // always visible, so unseen memories never duel on UMS; ladder
-      // keeps today's reads.
+      // always visible, so unseen memories never duel.
       hasDuel             = unit.agent.toAttack.exists(t =>
         Micro.Targeting.Target.holdsDuelTarget(unit.unitClass.isWarrior, unit.canAttack(t, assumeDetection = true))) ||
-        (unit.matchups.engagedUpon && (! With.umsMode || unit.matchups.threatDeepest.exists(_.visible))),
+        (unit.matchups.engagedUpon && unit.matchups.threatDeepest.exists(_.visible)),
       nearestWarriorTiles = Maff.minBy(squad.units.view.filter(u => u != unit && u.unitClass.isWarrior))(_.pixelDistanceCenter(unit.pixel))
         .map(a => unit.pixelDistanceCenter(a.pixel) * Maff.inv32),
       distHomeTiles       = facts.home.map(h => unit.pixel.groundPixels(h) * Maff.inv32),
@@ -92,20 +91,18 @@ object MarchUnit {
       // means joining from behind. No anchor, no trail - negative
       // infinity never clears the margin.
       behindAlphaTiles = CatchUpMarch.behindAlphaTiles(unit, facts.catchUpAnchor, facts.alphaAnchorTiles),
-      // Far-pack pull (owner order, ladder stragglers): the centroid
+      // Far-pack pull (owner order, stragglers): the centroid
       // only walks while the anchor breathes with the fight, so a hull
       // past eight tiles from the pack joins at full speed even when
-      // the anchor band would flap it. Ladder only: UMS packs drill
-      // and rally instead of marching, and the tuned micro maps never
-      // see eight tiles of split.
-      catchUpFar = ! With.umsMode && CatchUpMarch.catchUpFar(
+      // the anchor band would flap it.
+      catchUpFar = CatchUpMarch.catchUpFar(
         unit.id,
         unit.pixelDistanceCenter(if (unit.flying) squad.centroidAir else squad.centroidGround) * Maff.inv32),
       // Teeth, not paperwork: a hittable target in reach or incoming fire
       // owns the frame even behind the alpha - a far assigned target with
       // clear skies is a march, never a duel. Unseen memories are no
-      // teeth on UMS (owner order, 4Drag_v_Lings endgame): a stale
+      // teeth (owner order, 4Drag_v_Lings endgame): a stale
       // ghost blocked the catch-up the same way it wedged the duel.
       hasContact = unit.matchups.targetsInRange.nonEmpty ||
-        (unit.matchups.engagedUpon && (! With.umsMode || unit.matchups.threatDeepest.exists(_.visible))))
+        (unit.matchups.engagedUpon && unit.matchups.threatDeepest.exists(_.visible)))
 }

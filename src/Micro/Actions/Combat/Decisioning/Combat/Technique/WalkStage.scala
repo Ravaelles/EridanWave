@@ -61,7 +61,6 @@ private[Decisioning] object WalkStage extends BehaviorStage("Walk", DispatchBand
     val nearestEnemyNow = Maff.minBy(With.units.enemy.view.filter(e => e.alive && ! e.busted))(unit.pixelDistanceEdge(_))
       .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     val stuckMopUp = SearchBehavior.stuckMopUp(
-      With.umsMode,
       unit.lastChangedPosition,
       retreatHeldNow,
       nearestEnemyNow,

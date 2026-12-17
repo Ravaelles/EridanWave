@@ -17,9 +17,8 @@ class SquadMarchSuite extends AnyFunSuite {
   }
 
   test("UMS opens in formation with nothing known yet") {
-    assert(SquadMarch.shouldFormOpening(umsMode = true, hasEnemiesEnRoute = false, fightConsensus = false))
-    assert( ! SquadMarch.shouldFormOpening(umsMode = true, hasEnemiesEnRoute = true, fightConsensus = false))
-    assert( ! SquadMarch.shouldFormOpening(umsMode = true, hasEnemiesEnRoute = false, fightConsensus = true))
-    assert( ! SquadMarch.shouldFormOpening(umsMode = false, hasEnemiesEnRoute = false, fightConsensus = false))
+    assert(SquadMarch.shouldFormOpening(hasEnemiesEnRoute = false, fightConsensus = false))
+    assert( ! SquadMarch.shouldFormOpening(hasEnemiesEnRoute = true, fightConsensus = false))
+    assert( ! SquadMarch.shouldFormOpening(hasEnemiesEnRoute = false, fightConsensus = true))
   }
 }

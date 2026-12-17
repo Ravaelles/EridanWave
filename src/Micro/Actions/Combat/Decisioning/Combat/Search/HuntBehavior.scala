@@ -81,7 +81,6 @@ object HuntBehavior extends PerGame with Micro.Actions.BehaviorContract {
   def run(unit: FriendlyUnitInfo, roamHeld: Boolean = false, stuck: Boolean = false): Boolean = {
     val target = unit.agent.toAttack
     if ( ! shouldHunt(
-      umsMode             = With.umsMode,
       hasVisibleEnemies   = With.units.enemy.exists(e => e.alive && e.visible && e.unitClass.isWarrior),
       isWarrior           = unit.unitClass.isWarrior,
       isReaver            = Protoss.Reaver(unit),
@@ -212,7 +211,7 @@ object HuntBehavior extends PerGame with Micro.Actions.BehaviorContract {
    * happens in latchedTarget beside the pick, never in a gate.
    */
   def huntLatched(unit: FriendlyUnitInfo): Boolean =
-    With.umsMode && unit.agent.huntTarget.exists(id =>
+    unit.agent.huntTarget.exists(id =>
       With.units.getId(id).exists(t =>
         isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding) &&
         huntables(unit).exists(_.id == id)))
@@ -258,7 +257,6 @@ object HuntBehavior extends PerGame with Micro.Actions.BehaviorContract {
    * beside it is the flap, not mop-up.
    */
   def shouldHunt(
-    umsMode             : Boolean,
     hasVisibleEnemies   : Boolean,
     isWarrior           : Boolean,
     isReaver            : Boolean,
@@ -276,6 +274,6 @@ object HuntBehavior extends PerGame with Micro.Actions.BehaviorContract {
     // the fresh trail owns the frame instead of the march mill
     // (1DragWounded f176-189: 13 blind frames milling while the volley
     // window rotted).
-    umsMode && (roamHeld || stuck || ! hasVisibleEnemies) && isWarrior && ! isReaver && canMove && ! (verdictDuel && hasTarget) && ! dressHeld && (
+    (roamHeld || stuck || ! hasVisibleEnemies) && isWarrior && ! isReaver && canMove && ! (verdictDuel && hasTarget) && ! dressHeld && (
       ! hasTarget || targetBeyondPursuit || ( ! targetVisible && targetBeyondSight))
 }

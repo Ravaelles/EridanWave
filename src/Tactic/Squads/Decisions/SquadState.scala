@@ -143,7 +143,7 @@ object SquadState extends PerGame {
    * out of the gate, the line owns every frame until it stands
    * shoulder-to-shoulder. Absolute game frames, not form-relative:
    * late reinforcements join a formed line instead of re-drilling it.
-   * UMS duels only; ladder keeps its scouting opening. */
+   * Opening only. */
   val forcedFormOpeningFrames: Int = 72
 
   /** Pressure bonus, in tiles (owner order, 4+3Zeal): a foe that can
@@ -155,8 +155,8 @@ object SquadState extends PerGame {
    * window the squad drills whatever the field says - sightings do
    * not rush a line that has not formed yet. Pressure releases it
    * early: a foe in hitting range owns the frame, never the drill. */
-  def forcedForming(umsMode: Boolean, frame: Int, pressured: Boolean): Boolean =
-    umsMode && frame < forcedFormOpeningFrames && ! pressured
+  def forcedForming(frame: Int, pressured: Boolean): Boolean =
+    frame < forcedFormOpeningFrames && ! pressured
 
   /** Safe drill, in frames (owner order): while no enemy can attack us
     * inside the safety margin the drill holds longer - there is no
@@ -457,8 +457,8 @@ object SquadState extends PerGame {
     // the enemy to the dress range - the drill freeze below replaces the
     // march, and the line forms where it stands instead of trickling in.
     // Sight caps the effect by construction (a seen foe is never farther
-    // than sight range); ladder keeps the twelve-tile dress edge.
-    val drillGap = if (With.umsMode && minGap < Double.PositiveInfinity) math.min(medianGap, foeNearTiles) else medianGap
+    // than sight range).
+    val drillGap = if (minGap < Double.PositiveInfinity) math.min(medianGap, foeNearTiles) else medianGap
     val anyFighting = warriors.exists(o =>
       SquadState.packFighting(o.matchups.engagedUpon, o.matchups.engagingOn, With.framesSince(o.lastFrameTakingDamage), With.framesSince(o.lastFrameStartingAttack))) ||
       Maff.minBy(With.units.ours.view.filter(o =>
@@ -471,9 +471,8 @@ object SquadState extends PerGame {
     // line fights instead of posing through the first volley. Heart,
     // never any hull (rule 11): a vanguard brushing the enemy never
     // dissolves the drill, only the pack meeting it commits everyone.
-    // Retreating still dissolves everything first. UMS only: ladder
-    // keeps the median handover below.
-    val pressured = With.umsMode && {
+    // Retreating still dissolves everything first.
+    val pressured = {
       val heart = median
       With.units.enemy.view.exists(e =>
         e.alive && e.visible && e.unitClass.isWarrior && e.canAttack(heart, pressureBonusTiles))
@@ -482,12 +481,12 @@ object SquadState extends PerGame {
     // belong to the forming line, whatever the field says - sightings
     // do not rush a pack that has not formed yet, but pressure does.
     // UMS duels only.
-    val advantagedEngage = ! With.umsMode && ! retreating && drillGap <= foeNearTiles &&
+    val advantagedEngage = ! retreating && drillGap <= foeNearTiles &&
       Information.Battles.ArmyStrength.score(
         With.battles.globalAttack.us.skimStrengthUnits,
         With.battles.globalAttack.enemy.skimStrengthUnits) / 100.0 >= engageAdvantage
     val grown =
-      if (forcedForming(With.umsMode, frame, pressured)) FormationPending
+      if (forcedForming(frame, pressured)) FormationPending
       else if (pressured && ! retreating) Fighting
       else next(state(squad), drillGap, spread, contactMedian, retreating, anyFighting, advantagedEngage)
     val prev = memory.get(squad).map(_.state).getOrElse(Chaotic)

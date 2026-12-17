@@ -52,7 +52,7 @@ final class SquadStaffing(tactician: Tactician) {
    * draft (baseless maps staff no home squads anyway).
    */
   private def smallDeathball: Boolean =
-    ! With.umsMode &&
+    ! RetreatHome.baselessMap &&
       (With.enemies.exists(_.isProtoss) || With.enemies.exists(_.isZerg)) &&
       ClusterSplit.keepTogether(armyWarriors)
 
@@ -407,7 +407,7 @@ final class SquadStaffing(tactician: Tactician) {
     // it never vetoed anything. The initial value it meant to compare
     // against was read before defense assignment and never kept; staff on
     // squadIntent alone until "enough remain" has a real measure.
-    (With.blackboard.wantToAttack() || With.umsMode) && (With.blackboard.yoloing() || freelancers.nonEmpty)
+    (With.blackboard.wantToAttack() || RetreatHome.baselessMap) && (With.blackboard.yoloing() || freelancers.nonEmpty)
   }
   /** Let's set the attack squad up for success against what the enemy has shown. */
   private def primeAttackSquadQualities(): Unit = {

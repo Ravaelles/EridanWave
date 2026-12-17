@@ -129,7 +129,6 @@ object FightSnapshot {
         freshExists = HuntBehavior.huntables(unit).exists(t =>
           HuntBehavior.isFresh(With.framesSince(t.lastSeen), t.unitClass.isBuilding))) &&
         ! SearchBehavior.stuckMopUp(
-          With.umsMode,
           unit.lastChangedPosition,
           retreatHeldArmy,
           Maff.minBy(With.units.enemy.view.filter(e => e.alive && ! e.busted))(unit.pixelDistanceEdge(_))
