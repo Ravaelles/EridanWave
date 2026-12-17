@@ -158,13 +158,15 @@ object MarchLegs extends BehaviorContract {
         inSlot,
         distCentroidTiles,
         nearestMateTiles,
-        localAdvantage)
+        localAdvantage,
+        hasTargetInRange = unit.matchups.targetsInRange.nonEmpty)
     val recallRow = PackCohesion.row(
       retreating = verdictRetreat,
       inSlot,
       distCentroidTiles,
       nearestMateTiles,
-      localAdvantage)
+      localAdvantage,
+      hasTargetInRange = unit.matchups.targetsInRange.nonEmpty)
     val cohesionHome = if (recalling) Some(forcePack) else None
     val rallyingAll = rallying || recalling
     val overwhelmFoe = if ( ! overwhelm) None else Maff.minBy(

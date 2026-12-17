@@ -70,19 +70,26 @@ object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
       .getOrElse(Double.PositiveInfinity)
     val inSlot = unit.stationEngage.exists(station => unit.pixelDistanceCenter(station) * Maff.inv32 <= PackCohesion.slotExemptTiles)
     val localAdvantage = unit.combatEval() * 100.0
+    // A hittable enemy already inside weapon reach owns the frame
+    // (owner order, BetaStar): standing hulls swing, never rally-walk
+    // with their backs turned - the kernel row stands down here and
+    // the duel stages (and the standing swing above them) take it.
+    val hasTargetInRange = unit.matchups.targetsInRange.nonEmpty
     if (PackCohesion.holdRejoin(
       unit.id,
       retreating = combat.shouldRetreat,
       inSlot,
       distTiles,
       nearestMateTiles,
-      localAdvantage)) {
+      localAdvantage,
+      hasTargetInRange = hasTargetInRange)) {
       PackCohesion.row(
         retreating = combat.shouldRetreat,
         inSlot,
         distTiles,
         nearestMateTiles,
-        localAdvantage)
+        localAdvantage,
+        hasTargetInRange = hasTargetInRange)
       unit.agent.act("CoherePack")
       unit.agent.toAttack = None
       unit.agent.toAttackSource = ""

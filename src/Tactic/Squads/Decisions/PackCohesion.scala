@@ -76,8 +76,12 @@ object PackCohesion extends BehaviorContract {
   /**
    * Hard-recall verdict (pure flags for the suite, owner order: the squad
    * never splits): which walk-home rule fires, if any. A hull inside its
-   * formation station is in formation by definition - no walk. Otherwise
-   * two rows, first wins: past five tiles of the fighting-front anchor
+   * formation station is in formation by definition - no walk. A hull
+   * with a hittable enemy already inside its own weapon reach never
+   * walks either (owner order, BetaStar): standing next to the enemy
+   * it swings - the rally walk turned its back and donated free shots
+   * while the duel stages never got the frame. Otherwise two rows,
+   * first wins: past five tiles of the fighting-front anchor
    * the hull walks it, company or not (a detached pair is still
    * detached) - even retreating, because fresh reinforcements rejoin
    * the median before any homeward answer (Steamhammer f6423); with no
@@ -92,8 +96,10 @@ object PackCohesion extends BehaviorContract {
     inSlot: Boolean,
     distCentroidTiles: Double,
     nearestMateTiles: Double,
-    localAdvantage: Double): Option[String] =
+    localAdvantage: Double,
+    hasTargetInRange: Boolean = false): Option[String] =
     if (inSlot) None
+    else if (hasTargetInRange) None
     else if (distCentroidTiles > supremeCentroidTiles) Some("supreme-centroid")
     else if (retreating) None
     else if (nearestMateTiles > supremeMateTiles && localAdvantage < supremeLocalAdvantage) Some("supreme-mate")
@@ -105,8 +111,9 @@ object PackCohesion extends BehaviorContract {
     inSlot: Boolean,
     distCentroidTiles: Double,
     nearestMateTiles: Double,
-    localAdvantage: Double): Boolean =
-    row(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage).isDefined
+    localAdvantage: Double,
+    hasTargetInRange: Boolean = false): Boolean =
+    row(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage, hasTargetInRange).isDefined
 
   private val rejoinHold = new Latch
 
@@ -147,7 +154,9 @@ object PackCohesion extends BehaviorContract {
    * duel behavior tick the same memory, so a hull breathing on an entry
    * edge or read across two phase vintages walks one road home instead
    * of trading the walk for a duel every other frame. Entry is the
-   * table above; release is the arrival alone.
+   * table above; release is the arrival alone - plus a hittable enemy
+   * stepping inside weapon reach (owner order): the standing swing
+   * owns those frames, and the walk re-enters once the reach is clear.
    */
   def holdRejoin(
     unitId: Int,
@@ -155,10 +164,11 @@ object PackCohesion extends BehaviorContract {
     inSlot: Boolean,
     distCentroidTiles: Double,
     nearestMateTiles: Double,
-    localAdvantage: Double): Boolean =
+    localAdvantage: Double,
+    hasTargetInRange: Boolean = false): Boolean =
     rejoinHold(
       unitId,
-      fires    = shouldRejoin(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage),
-      releases = distCentroidTiles < rejoinArriveTiles,
-      initial  = shouldRejoin(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage))
+      fires    = shouldRejoin(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage, hasTargetInRange),
+      releases = distCentroidTiles < rejoinArriveTiles || hasTargetInRange,
+      initial  = shouldRejoin(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage, hasTargetInRange))
 }

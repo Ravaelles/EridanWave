@@ -99,4 +99,27 @@ class PackCohesionSuite extends AnyFunSuite {
     assert(PackCohesion.holdRejoin(mated, retreating = false, inSlot = false, 0.0, 9.0, 100.0))
     assert( ! PackCohesion.holdRejoin(mated, retreating = false, inSlot = false, 1.4, 0.0, 100.0))
   }
+
+  test("a hittable enemy inside weapon reach stands every row down") {
+    // Owner order (BetaStar): a Zealot standing beside a Dragoon
+    // swings instead of rally-walking with its back turned - the
+    // recall verdict reads no-target as its premise, both rows.
+    assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 9.0, 100.0, hasTargetInRange = true).isEmpty)
+    assert(PackCohesion.row(retreating = false, inSlot = false, 0.0, 9.0, 100.0, hasTargetInRange = true).isEmpty)
+    assert(PackCohesion.row(retreating = true, inSlot = false, 30.0, 9.0, 100.0, hasTargetInRange = true).isEmpty)
+    assert( ! PackCohesion.shouldRejoin(retreating = false, inSlot = false, 30.0, 9.0, 100.0, hasTargetInRange = true))
+    // Without the flag the same reads still fire (default premise).
+    assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 9.0, 100.0).contains("supreme-centroid"))
+  }
+
+  test("the latch releases on an in-range target and re-enters when the reach clears") {
+    // The walk must not hold through a standing victim: release on
+    // the flag, then the same entry edges re-arm the walk once the
+    // reach is clear again - no arrival required.
+    val id = 77003
+    assert(PackCohesion.holdRejoin(id, retreating = false, inSlot = false, 5.01, 0.0, 100.0))
+    assert( ! PackCohesion.holdRejoin(id, retreating = false, inSlot = false, 5.01, 0.0, 100.0, hasTargetInRange = true))
+    assert( ! PackCohesion.holdRejoin(id, retreating = false, inSlot = false, 4.9, 0.0, 100.0, hasTargetInRange = true))
+    assert(PackCohesion.holdRejoin(id, retreating = false, inSlot = false, 5.01, 0.0, 100.0))
+  }
 }

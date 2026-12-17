@@ -309,7 +309,8 @@ object MarchTerminus {
       nearestMateTiles = squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior)
         .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
         .getOrElse(Double.PositiveInfinity),
-      localAdvantage = unit.combatEval() * 100.0)
+      localAdvantage = unit.combatEval() * 100.0,
+      hasTargetInRange = unit.matchups.targetsInRange.nonEmpty)
     // FixRetreat override (owner order): a land hull walking a
     // retreat past three tiles from its nearest land friend is
     // misrouted - its road leads through the enemy it fled (a
