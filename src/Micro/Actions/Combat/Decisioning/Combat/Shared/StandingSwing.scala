@@ -42,7 +42,7 @@ object StandingSwing extends Micro.Actions.BehaviorContract {
     if (victims.isEmpty) return false
 
     val squad = unit.squad.getOrElse(return false)
-    val anchor = PackCohesion.rallyAnchor(squad, unit)
+    val anchor = PackCohesion.recallDestination(squad, unit)
     val inSlot = unit.stationEngage.exists(station =>
       unit.pixelDistanceCenter(station) * Maff.inv32 <= PackCohesion.slotExemptTiles)
     val nearestMateTiles = squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior)

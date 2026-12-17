@@ -301,7 +301,7 @@ object MarchTerminus {
     // any homeward answer - reinforcements marching home on the
     // retreat verdict split the army they were sent to join. One
     // kernel row decides both this arm and the march legs below.
-    val rallyAnchor = PackCohesion.rallyAnchor(squad, unit)
+    val rallyAnchor = PackCohesion.recallDestination(squad, unit)
     val rejoinFirst = PackCohesion.shouldRejoin(
       retreating = verdictRetreat,
       inSlot = unit.stationEngage.exists(station => unit.pixelDistanceCenter(station) * Maff.inv32 <= PackCohesion.slotExemptTiles),

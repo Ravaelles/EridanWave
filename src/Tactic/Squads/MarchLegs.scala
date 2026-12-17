@@ -142,7 +142,9 @@ object MarchLegs extends BehaviorContract {
     // behavior tick the same latch on the same anchor, so the phases
     // never disagree about who walks where (rule 11). Solo doctrines
     // keep today's feet, scouts keep their mission.
-    val forcePack = PackCohesion.rallyAnchor(squad, unit)
+    // Recall destination (owner order, BetaStar ball): own station
+    // when formed, anchor only when slotless - see PackCohesion.
+    val forcePack = PackCohesion.recallDestination(squad, unit)
     val distCentroidTiles = unit.pixelDistanceCenter(forcePack) * Maff.inv32
     val nearestMateTiles = squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior)
       .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)

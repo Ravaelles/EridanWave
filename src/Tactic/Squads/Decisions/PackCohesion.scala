@@ -54,15 +54,20 @@ object PackCohesion extends BehaviorContract {
     * distance is physical truth, not odds. */
   val supremeLocalAdvantage: Double = 150.0
 
-  /** Slot exemption, in tiles: inside this of its formation station the
-    * hull is in formation by definition - no cohesion walk, whatever
-    * the anchor and the mates say. Hulls with no station never read as
-    * in slot. */
-  val slotExemptTiles: Double = 0.7
+  /** Slot exemption, in tiles (owner order, BetaStar ball): inside
+    * this of its formation station the hull is in formation by
+    * definition - no cohesion walk, whatever the anchor and the
+    * mates say. Two tiles, not a hair: a formed line poses at slot
+    * edges in natural spacing, and the old 0.7 exemption read every
+    * posed hull as lost, so the recall kept dragging the line into
+    * a ball on the anchor instead of letting it stand formed.
+    * Hulls with no station never read as in slot. */
+  val slotExemptTiles: Double = 2.0
 
-  /** Rejoin arrival, in tiles: inside this the hull is home - the walk
-    * releases past the entry edge, never on it, so a breathing anchor
-    * never trades the walk for a slot mid-stride. */
+  /** Rejoin arrival, in tiles: inside this of the recall destination
+    * the hull is home - the walk releases past the entry edge, never
+    * on it, so a breathing destination never trades the walk for a
+    * slot mid-stride. */
   val rejoinArriveTiles: Double = 1.5
 
   /**
@@ -135,6 +140,19 @@ object PackCohesion extends BehaviorContract {
     if (fighting.isEmpty) ?(unit.flying, squad.centroidAir, squad.centroidGround)
     else medianPixel(fighting)
   }
+
+  /**
+   * Recall destination (owner order, BetaStar ball): the hull's own
+   * formation station when it has one, the fighting-front anchor
+   * only when it does not. Every recalling hull used to walk the
+   * same anchor pixel and stack into a ball on it; walking to
+   * distinct stations spreads the same verdict over the formation
+   * the squad already owns. All three recall readers (march legs,
+   * terminus rejoin-first, duel behavior) measure and walk this
+   * one destination, so the phases never disagree about home.
+   */
+  def recallDestination(squad: Tactic.Squads.Squad, unit: FriendlyUnitInfo): Pixel =
+    unit.stationEngage.getOrElse(rallyAnchor(squad, unit))
 
   /**
    * Component-wise median (pure pixels for the suite): the middle x

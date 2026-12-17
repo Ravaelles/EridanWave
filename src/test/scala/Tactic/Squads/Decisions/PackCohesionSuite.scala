@@ -51,11 +51,13 @@ class PackCohesionSuite extends AnyFunSuite {
   }
 
   test("a hull inside its formation station is in formation, no walk") {
-    // Owner order: inside seven tenths of its formation station the
-    // hull is in formation by definition - neither row fires, whatever
-    // the anchor, the mates and the local odds say. Hulls with no
-    // station never read as in slot.
-    assert(PackCohesion.slotExemptTiles == 0.7)
+    // Owner order (BetaStar ball): inside two tiles of its formation
+    // station the hull is in formation by definition - neither row
+    // fires, whatever the anchor, the mates and the local odds say.
+    // Two tiles, not the old seven tenths: a posed line at slot
+    // edges in natural spacing must not read as lost and get dragged
+    // onto the anchor. Hulls with no station never read as in slot.
+    assert(PackCohesion.slotExemptTiles == 2.0)
     assert(PackCohesion.row(retreating = false, inSlot = true, 30.0, 9.0, 100.0).isEmpty)
     assert(PackCohesion.row(retreating = false, inSlot = true, 0.0, 9.0, 100.0).isEmpty)
     assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 9.0, 100.0).contains("supreme-centroid"))

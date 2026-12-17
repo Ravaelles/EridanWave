@@ -16,9 +16,10 @@ import Tactic.Squads.MarchOrders
  * to survival and retreat, ahead of every attack. A hull inside its
  * formation station is in formation - no walk. No contact exemption:
  * a lone blade trading alone donates the ball while the pack fights
- * without it. Rally, never retreat. The front is the median of cooling
- * packmates, the centroid only when nobody fights - the same anchor
- * the march leg walks (rule 11), so the phases never disagree.
+ * without it. Rally, never retreat. Home is the hull's own station
+ * when formed, else the front - the median of cooling packmates,
+ * the centroid only when nobody fights - the same destination the
+ * march leg walks (rule 11), so the phases never disagree.
  */
 object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
 
@@ -56,7 +57,11 @@ object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
     // still owns bad duels, so hulls fall back instead of feeding.
     if (MarchOrders.overwhelmingAttack(unit)) return false
 
-    val anchor = PackCohesion.rallyAnchor(squad, unit)
+    // Recall destination (owner order, BetaStar ball): own station
+    // when formed, the fighting-front anchor only when slotless -
+    // the walk home ends spread over the formation, never stacked
+    // on one pixel.
+    val anchor = PackCohesion.recallDestination(squad, unit)
     val distTiles = unit.pixelDistanceCenter(anchor) * Maff.inv32
     // Pack cohesion (owner order, the squad never splits): the one
     // hard-recall verdict, same latch the march leg ticks on the same
