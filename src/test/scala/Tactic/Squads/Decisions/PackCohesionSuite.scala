@@ -52,23 +52,41 @@ class PackCohesionSuite extends AnyFunSuite {
 
   test("a hull inside its formation station is in formation, no walk") {
     // Owner order (BetaStar ball): inside two tiles of its formation
-    // station the hull is in formation by definition - neither row
-    // fires, whatever the anchor, the mates and the local odds say.
-    // Two tiles, not the old seven tenths: a posed line at slot
-    // edges in natural spacing must not read as lost and get dragged
-    // onto the anchor. Hulls with no station never read as in slot.
+    // station the hull is in formation by definition - no row fires
+    // while a squadmate stands within a tile of it. Two tiles, not
+    // the old seven tenths: a posed line at slot edges in natural
+    // spacing must not read as lost and get dragged onto the anchor.
+    // Hulls with no station never read as in slot.
     assert(PackCohesion.slotExemptTiles == 2.0)
-    assert(PackCohesion.row(retreating = false, inSlot = true, 30.0, 9.0, 100.0).isEmpty)
-    assert(PackCohesion.row(retreating = false, inSlot = true, 0.0, 9.0, 100.0).isEmpty)
-    assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 9.0, 100.0).contains(PackCohesion.Row.Centroid))
+    assert(PackCohesion.row(retreating = false, inSlot = true, 30.0, 1.0, 100.0).isEmpty)
+    assert(PackCohesion.row(retreating = false, inSlot = true, 0.0, 0.5, 100.0).isEmpty)
+    assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 0.0, 300.0).contains(PackCohesion.Row.Centroid))
+    // Mateless beats the slot (owner order, Steamhammer trailing
+    // zealot): a hull posed alone on a rear slot, nine tiles from
+    // its nearest mate, walks to that mate - the slot never poses
+    // it alone behind the line.
+    assert(PackCohesion.row(retreating = false, inSlot = true, 30.0, 9.0, 100.0).contains(PackCohesion.Row.Mate))
   }
 
-  test("rows read in table order, centroid first") {
-    // A far lonely hull names the centroid row: one destination, the
-    // name tells which rule owned the frame.
-    assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 9.0, 100.0).contains(PackCohesion.Row.Centroid))
+  test("rows read in table order, mate before centroid") {
+    // A far lonely hull names the mate row: its destination is the
+    // nearest mate himself, so the mate rule owns the frame before
+    // the centroid band is even consulted.
+    assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 9.0, 100.0).contains(PackCohesion.Row.Mate))
     assert(PackCohesion.shouldRejoin(retreating = false, inSlot = false, 30.0, 9.0, 100.0))
     assert( ! PackCohesion.shouldRejoin(retreating = false, inSlot = false, 1.0, 1.0, 100.0))
+    // With company at hand the centroid band still owns far hulls.
+    assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 0.5, 100.0).contains(PackCohesion.Row.Centroid))
+  }
+
+  test("the rally anchor is a real hull: the medoid of all squad warriors") {
+    // Owner order (Steamhammer fresh dragoon): never a bare centroid
+    // pixel behind the base - the living warrior closest to the
+    // component-wise median of ALL squad warriors.
+    assert(PackCohesion.medoid(Seq(Pixel(0, 0), Pixel(160, 0), Pixel(320, 10))) == Pixel(160, 0))
+    assert(PackCohesion.medoid(Seq(Pixel(0, 0), Pixel(100, 0), Pixel(200, 0), Pixel(900, 0))) == Pixel(200, 0))
+    assert(PackCohesion.medoid(Seq(Pixel(50, 50))) == Pixel(50, 50))
+    assert(PackCohesion.medoidHoldFrames == 20)
   }
 
   test("company counts read one loop with one convention") {
@@ -110,8 +128,9 @@ class PackCohesionSuite extends AnyFunSuite {
     assert(PackCohesion.row(retreating = false, inSlot = false, 0.0, 9.0, 100.0, hasTargetInRange = true).isEmpty)
     assert(PackCohesion.row(retreating = true, inSlot = false, 30.0, 9.0, 100.0, hasTargetInRange = true).isEmpty)
     assert( ! PackCohesion.shouldRejoin(retreating = false, inSlot = false, 30.0, 9.0, 100.0, hasTargetInRange = true))
-    // Without the flag the same reads still fire (default premise).
-    assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 9.0, 100.0).contains(PackCohesion.Row.Centroid))
+    // Without the flag the same reads still fire (default premise) -
+    // the mate row now names first (owner order, trailing zealot).
+    assert(PackCohesion.row(retreating = false, inSlot = false, 30.0, 9.0, 100.0).contains(PackCohesion.Row.Mate))
   }
 
   test("the latch releases on an in-range target and re-enters when the reach clears") {

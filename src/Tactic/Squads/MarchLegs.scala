@@ -134,7 +134,10 @@ object MarchLegs extends BehaviorContract {
     // stay on centroid distances exactly as the old rally latch read
     // them; eligibility (slot open, pack not attacking, solo
     // doctrines, no foe inside the clear radius) gates the tick.
-    val packCentroid = ?(unit.flying, squad.centroidAir, squad.centroidGround)
+    // Soft distances read the medoid anchor (owner order): the
+    // same real hull the hard verdict walks to, never the mean
+    // centroid a fresh hull can sit behind while the line fights.
+    val packCentroid = PackCohesion.rallyAnchor(squad, unit)
     val matesNearSoft = squad.units.count(o => o != unit && o.alive && o.unitClass.isWarrior && unit.tileDistanceCenter(o.pixel) < SquadRally.rallyPackMateTiles)
     val nearestFoeTilesSoft = Maff.minBy(unit.matchups.enemies.view.filter(e =>
       e.alive && e.likelyStillThere && e.unitClass.isWarrior))(

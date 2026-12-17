@@ -87,20 +87,23 @@ object PackCohesion extends BehaviorContract {
   /**
    * Hard-recall verdict (pure flags for the suite, owner order: the squad
    * never splits): which walk-home rule fires, if any. A hull inside its
-   * formation station is in formation by definition - no walk. A hull
-   * with a hittable enemy already inside its own weapon reach never
-   * walks either (owner order, BetaStar): standing next to the enemy
-   * it swings - the rally walk turned its back and donated free shots
-   * while the duel stages never got the frame. Otherwise two rows,
-   * first wins: past five tiles of the fighting-front anchor
-   * the hull walks it, company or not (a detached pair is still
-   * detached) - even retreating, because fresh reinforcements rejoin
-   * the median before any homeward answer (Steamhammer f6423); with no
-   * squadmate inside a tile the hull walks the anchor, however close
-   * to it - unless the local duel runs fifty percent hot, in which case
-   * the won fight owns the spread. The mate row keeps the retreat
-   * exemption: rallying into the guns just fled feeds them. Ladder and
-   * UMS alike: distance is physical truth, not matchup doctrine.
+   * formation station is in formation by definition - no walk,
+   * unless no squadmate stands within a tile of it (owner order,
+   * Steamhammer trailing zealot): the mate row then owns the walk
+   * and its destination is that nearest mate himself, closing the
+   * hull to one tile of a living friendly instead of posing alone
+   * on a rear slot. A hull with a hittable enemy already inside
+   * its own weapon reach never walks either (owner order,
+   * BetaStar): standing next to the enemy it swings - the rally
+   * walk turned its back and donated free shots while the duel
+   * stages never got the frame. Otherwise the centroid row:
+   * past five tiles of the fighting-front anchor the hull walks
+   * it, company or not (a detached pair is still detached) -
+   * even retreating, because fresh reinforcements rejoin the
+   * median before any homeward answer (Steamhammer f6423). The
+   * mate row keeps the retreat exemption: rallying into the guns
+   * just fled feeds them. Ladder and UMS alike: distance is
+   * physical truth, not matchup doctrine.
    */
   /** Recall rows, typed (owner order): which table line owns a walk
     * home - past the destination band, mateless inside it, or held
@@ -129,11 +132,10 @@ object PackCohesion extends BehaviorContract {
     nearestMateTiles: Double,
     localAdvantage: Double,
     hasTargetInRange: Boolean = false): Option[Row] =
-    if (inSlot) None
-    else if (hasTargetInRange) None
+    if (hasTargetInRange) None
+    else if ( ! retreating && nearestMateTiles > supremeMateTiles && localAdvantage < supremeLocalAdvantage) Some(Row.Mate)
+    else if (inSlot) None
     else if (distCentroidTiles > supremeCentroidTiles) Some(Row.Centroid)
-    else if (retreating) None
-    else if (nearestMateTiles > supremeMateTiles && localAdvantage < supremeLocalAdvantage) Some(Row.Mate)
     else None
 
   /** Hard recall (pure flags over the rows): any row fires, the hull walks. */
@@ -149,22 +151,60 @@ object PackCohesion extends BehaviorContract {
   private val rejoinHold = new Latch
 
   /**
-   * Rally anchor (owner order): the median of fighting packmates - a
-   * hull with a cooling gun is at the fight, so the walk leads to the
-   * front instead of the centroid behind the line. Nobody else fighting
-   * cools to the centroid instead - the anchor never strands a lone
-   * hull on an empty pixel, and a hull never rallies to itself: a lone
-   * blade trading alone still walks the pack, exactly as before. One
-   * anchor for both phases (rule 11): the march leg and the duel
-   * behavior read this, never their own mates list. Air and ground
-   * packs keep their own skies and soil, like the centroids they
-   * fall back to.
+   * Rally anchor (owner order): the medoid of the squad - the
+   * living warrior closest to the component-wise median position
+   * of ALL squad warriors. A real hull at the army's mass center,
+   * never a bare centroid pixel behind the base: fresh
+   * reinforcements walk to a teammate standing with the line,
+   * not backward to an empty average. No mates falls back to the
+   * centroid as before, and a hull never rallies to itself: a
+   * lone blade trading alone still walks the pack. One anchor
+   * for both phases (rule 11): the march leg and the duel
+   * behavior read this, never their own mates list. Air and
+   * ground packs keep their own skies and soil, like the
+   * centroids they fall back to.
    */
+  /** Medoid stickiness, in frames (owner order): the chosen
+    * anchor hull stays the anchor for this long - the median
+    * pixel itself is stable, but the closest hull to it can
+    * flip frame to frame as the line mills, and a flipping
+    * anchor re-picks every walk-home destination with it. */
+  val medoidHoldFrames: Int = 20
+
+  private val medoidBySquad = scala.collection.mutable.HashMap.empty[Int, (Int, FriendlyUnitInfo)]
+
   def rallyAnchor(squad: Tactic.Squads.Squad, unit: FriendlyUnitInfo): Pixel = {
-    val fighting = squad.units.view.filter(o =>
-      o != unit && o.alive && o.unitClass.isWarrior && o.flying == unit.flying && o.cooldownLeft > 0).map(_.pixel).toSeq
-    if (fighting.isEmpty) ?(unit.flying, squad.centroidAir, squad.centroidGround)
-    else medianPixel(fighting)
+    // Medoid anchor (owner order, Steamhammer fresh-dragoon retreat):
+    // the living warrior closest to the component-wise median of
+    // ALL squad warriors - a real hull the army mass actually
+    // stands on, never a bare centroid pixel behind the base that
+    // fresh reinforcements walk backward to while the line fights
+    // ahead. The choice sticks for medoidHoldFrames (or until the
+    // hull dies): one anchor unit per squad, remembered, so the
+    // walk home leads at a teammate and not at a statistic.
+    // No mates: the centroid stands in as before.
+    val mates = squad.units.view.filter(o =>
+      o != unit && o.alive && o.unitClass.isWarrior && o.flying == unit.flying).toSeq
+    if (mates.isEmpty) ?(unit.flying, squad.centroidAir, squad.centroidGround)
+    else {
+      val key = System.identityHashCode(squad)
+      medoidBySquad.get(key) match {
+        case Some((stamp, anchorUnit)) if With.frame - stamp < medoidHoldFrames && mates.contains(anchorUnit) =>
+          anchorUnit.pixel
+        case _ =>
+          val median = medianPixel(mates.map(_.pixel))
+          val pick = mates.minBy(_.pixel.pixelDistanceSquared(median))
+          medoidBySquad(key) = (With.frame, pick)
+          pick.pixel
+      }
+    }
+  }
+
+  /** Medoid (pure pixels for the suite): the input pixel closest
+    * to the component-wise median of the inputs. */
+  def medoid(pixels: Seq[Pixel]): Pixel = {
+    val median = medianPixel(pixels)
+    pixels.minBy(_.pixelDistanceSquared(median))
   }
 
   /**
@@ -302,8 +342,7 @@ object PackCohesion extends BehaviorContract {
       ! companyEnough(squad.units.count(u =>
         u.alive && u.unitClass.isWarrior &&
           unit.pixelDistanceCenter(u.pixel) <= localCompanyTiles * 32.0)) &&
-      ! nearCentroid(unit.pixelDistanceCenter(
-        ?(unit.flying, squad.centroidAir, squad.centroidGround)) * Maff.inv32)
+      ! nearCentroid(unit.pixelDistanceCenter(rallyAnchor(squad, unit)) * Maff.inv32)
 
   /**
    * The verdict (thin game seam, owner order): destination, slot
@@ -343,14 +382,19 @@ object PackCohesion extends BehaviorContract {
     hasTargetInRange: Boolean): Verdict = {
     if ( ! cohesionApplies(unit, squad)) return Verdict.StandDown
 
-    val destination = recallDestination(squad, unit)
+    val localAdvantage = unit.combatEval() * 100.0
+    // Mate destination (owner order, Steamhammer trailing zealot):
+    // when the mate row owns the walk, home is the nearest living
+    // warrior himself - closing to one tile of him - not the slot
+    // or anchor the old destination posed hulls alone on.
+    val nearestMate = Maff.minBy(squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior))(
+      o => unit.pixelDistanceCenter(o.pixel))
+    val nearestMateTiles = nearestMate.map(o => unit.tileDistanceCenter(o.pixel)).getOrElse(Double.PositiveInfinity)
+    val mateRowFires = ! retreating && nearestMateTiles > supremeMateTiles && localAdvantage < supremeLocalAdvantage
+    val destination = if (mateRowFires) nearestMate.get.pixel else recallDestination(squad, unit)
     val distTiles = unit.pixelDistanceCenter(destination) * Maff.inv32
     val inSlot = unit.stationEngage.exists(station =>
       unit.pixelDistanceCenter(station) * Maff.inv32 <= slotExemptTiles)
-    val nearestMateTiles = squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior)
-      .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
-      .getOrElse(Double.PositiveInfinity)
-    val localAdvantage = unit.combatEval() * 100.0
     if ( ! holdRejoin(
       unit.id, retreating, inSlot, distTiles, nearestMateTiles, localAdvantage, hasTargetInRange)) Verdict.StandDown
     else Verdict.WalkHome(
@@ -369,15 +413,20 @@ object PackCohesion extends BehaviorContract {
   def wouldWalkHome(unit: FriendlyUnitInfo, squad: Tactic.Squads.Squad): Boolean = {
     if ( ! cohesionApplies(unit, squad)) return false
 
-    val destination = recallDestination(squad, unit)
+    val localAdvantage = unit.combatEval() * 100.0
+    val nearestMate = Maff.minBy(squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior))(
+      o => unit.pixelDistanceCenter(o.pixel))
+    val nearestMateTiles = nearestMate.map(o => unit.tileDistanceCenter(o.pixel)).getOrElse(Double.PositiveInfinity)
+    // Mate destination, same choice as the real verdict (owner order).
+    val destination =
+      if (nearestMateTiles > supremeMateTiles && localAdvantage < supremeLocalAdvantage)
+        nearestMate.get.pixel
+      else recallDestination(squad, unit)
     val distTiles = unit.pixelDistanceCenter(destination) * Maff.inv32
     val inSlot = unit.stationEngage.exists(station =>
       unit.pixelDistanceCenter(station) * Maff.inv32 <= slotExemptTiles)
-    val nearestMateTiles = squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior)
-      .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
-      .getOrElse(Double.PositiveInfinity)
     val fires = shouldRejoin(
-      retreating = false, inSlot, distTiles, nearestMateTiles, unit.combatEval() * 100.0, hasTargetInRange = false)
+      retreating = false, inSlot, distTiles, nearestMateTiles, localAdvantage, hasTargetInRange = false)
     fires || (distTiles >= rejoinArriveTiles && rejoinHold.peek(unit.id))
   }
 
