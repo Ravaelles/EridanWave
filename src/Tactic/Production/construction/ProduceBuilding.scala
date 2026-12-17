@@ -167,6 +167,16 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
         freeReject = 0
         acceptReject = 0
         spentReject = 0
+        // Complete own power sources' combined fields (tier-1
+        // geometry criterion; Nexus approximated by the pylon
+        // field - a preference tier only, the game still gates
+        // the warp itself).
+        val poweredTiles: Set[Tile] =
+          if (tier == 1) With.units.ours.view
+            .filter(u => u.complete && u.transport.isEmpty &&
+              (ProxyBwapi.Races.Protoss.Pylon(u) || ProxyBwapi.Races.Protoss.Nexus(u)))
+            .flatMap(p => Mathematics.Shapes.Pylons.tiles2(p.tileTopLeft)).toSet
+          else Set.empty
         var candidateIndex = 0
         do {
           if (foundation.isEmpty && candidateIndex < candidateFoundations.length) {
@@ -179,8 +189,15 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
             val powerFrame = ?(buildingClass.tileHeight == 3,
               With.architecture.powerFrame3Height.get(f.tile),
               With.architecture.powerFrame2Height.get(f.tile))
+            // Geometry tier (owner order): assess reads Forever
+            // even inside completed fields at scan time (telemetry
+            // series) - the tier-1 criterion therefore also trusts
+            // live geometry: complete own pylons/Nexuses whose
+            // tiles2 field covers this tile power it right now,
+            // grid freshness irrelevant.
+            val geometryPowered = poweredTiles.contains(f.tile)
             val acceptable =
-              ProduceBuilding.scanAcceptable(tier, request.urgent, assessment, powerFrame, Forever())
+              ProduceBuilding.scanAcceptable(tier, request.urgent, assessment, powerFrame, Forever(), geometryPowered)
             if ( ! acceptable) {
               assessReject += 1
               val kind = assessment.toString
@@ -437,16 +454,15 @@ object ProduceBuilding {
    * owner order vs BetaStar SE deadlock): tier 0 takes tiles
    * powered NOW (clean assess); tier 1 also takes tiles with
    * finite assumed power (a pylon already en route covers
-   * them - the warp starts when it lands, no Forever wait);
-   * tier 2 takes anything acceptable (builder stages and
-   * waits for real power). Verification telemetry: tier-0-only
-   * scans read 323/323 Unpowered because future power lands
-   * past the assess window, while tier-2-first picks staged
-   * builders on Forever tiles for whole games.
+   * them - the warp starts when it lands, no Forever wait) or
+   * inside a completed power source's field by live geometry
+   * (assess reads Forever even inside fields at scan time -
+   * telemetry series); tier 2 takes anything acceptable
+   * (builder stages and waits for real power).
    */
-  def scanAcceptable(tier: Int, urgent: Boolean, assessment: ArchitecturalAssessment.ArchitecturalAssessment, powerFrame: Int, foreverFrames: Int): Boolean =
-    if (tier == 0) assessment == ArchitecturalAssessment.Accepted
-    else if (tier == 1) foundationAcceptable(urgent, assessment, powerFrame, foreverFrames) && powerFrame < foreverFrames
+  def scanAcceptable(tier: Int, urgent: Boolean, assessment: ArchitecturalAssessment.ArchitecturalAssessment, powerFrame: Int, foreverFrames: Int, geometryPowered: Boolean = false): Boolean =
+    if (tier <= 0) assessment == ArchitecturalAssessment.Accepted
+    else if (tier == 1) urgent && (geometryPowered || (foundationAcceptable(urgent, assessment, powerFrame, foreverFrames) && powerFrame < foreverFrames))
     else foundationAcceptable(urgent, assessment, powerFrame, foreverFrames)
 
   /** Builder now (pure frames/flags for the suite): urgent

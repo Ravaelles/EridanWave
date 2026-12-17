@@ -53,6 +53,10 @@ class ProduceBuildingSuite extends AnyFunSuite {
     assert( ! ProduceBuilding.scanAcceptable(tier = 0, urgent = true, ArchitecturalAssessment.Unpowered, 5640, forever))
     assert(ProduceBuilding.scanAcceptable(tier = 1, urgent = true, ArchitecturalAssessment.Unpowered, 5640, forever))
     assert( ! ProduceBuilding.scanAcceptable(tier = 1, urgent = true, ArchitecturalAssessment.Unpowered, forever, forever))
+    // Live geometry powers the tile even when the grids read
+    // Forever (verification telemetry: assess blind at scan time).
+    assert(ProduceBuilding.scanAcceptable(tier = 1, urgent = true, ArchitecturalAssessment.Unpowered, forever, forever, geometryPowered = true))
+    assert( ! ProduceBuilding.scanAcceptable(tier = 1, urgent = false, ArchitecturalAssessment.Unpowered, forever, forever, geometryPowered = true))
     assert( ! ProduceBuilding.scanAcceptable(tier = 1, urgent = false, ArchitecturalAssessment.Unpowered, 5640, forever))
     assert(ProduceBuilding.scanAcceptable(tier = 2, urgent = true, ArchitecturalAssessment.Unpowered, forever, forever))
     assert( ! ProduceBuilding.scanAcceptable(tier = 2, urgent = false, ArchitecturalAssessment.Unpowered, forever, forever))
