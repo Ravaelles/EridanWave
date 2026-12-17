@@ -62,11 +62,11 @@ under a new feature.
 5. **Collision** - bodies pass through each other and walls;
    separation/cohesion geometry is pilot convention only.
    Pairwise push as a Constraint is the cheap form.
-6. **Fog expiry** - knownFoes memory is sticky forever;
-   production likelyStillThere expires. A TTL read is small.
-7. **Burrow** - lurker burrow (shoots, cannot move, hidden
-   without detection) has no flag; cloak covers targeting,
-   movement lock does not exist.
+6. **Fog expiry** - SHIPPED: World.knownFoeMemoryFrames
+   (opt-in TTL on knownFoes; unbounded by default).
+7. **Burrow** - SHIPPED: Body.burrowed roots ground hulls,
+   hides them from guns and fog stamps unless a detector
+   reveals them, and still shoots (BurrowScenario).
 8. **Foe casters** - storms are ours-only; foe storm/ht play
    cannot be modeled today.
 

@@ -59,6 +59,15 @@ final class World(
   private var shieldsInitialized: Boolean = false
 
   /**
+   * Fog memory TTL, in frames (opt-in, unbounded by default so
+   * knownFoes reads exactly as before): a sighting stays in
+   * knownFoes only this long past its last stamp - the
+   * production likelyStillThere expiry, which the sticky
+   * memory never modeled.
+   */
+  var knownFoeMemoryFrames: Int = Int.MaxValue
+
+  /**
    * Blocked rectangles, in pixels (x1, y1, x2, y2, any corner order):
    * unwalkable ground - seals, walls, map edges the scenario models.
    * Empty by default, so scenarios without terrain read exactly as before.
@@ -168,16 +177,17 @@ final class World(
    * their information read these instead.
    */
   def visibleFoes: Seq[Body] =
-    foes.filter(f => f.alive && ours.exists(o => o.alive && o.dist(f) <= o.kind.sightPixels.toDouble))
+    foes.filter(f => f.alive && ours.exists(o => o.alive && o.dist(f) <= o.kind.sightPixels.toDouble && (! f.burrowed || o.kind.isDetector)))
 
-  def knownFoes: Seq[Body] = foes.filter(f => f.alive && f.seenByOpponent)
+  def knownFoes: Seq[Body] =
+    foes.filter(f => f.alive && f.seenByOpponent && frame - f.lastSeenFrame <= knownFoeMemoryFrames)
 
   def visibleOurs: Seq[Body] =
-    ours.filter(o => o.alive && foes.exists(f => f.alive && f.dist(o) <= f.kind.sightPixels.toDouble))
+    ours.filter(o => o.alive && foes.exists(f => f.alive && f.dist(o) <= f.kind.sightPixels.toDouble && (! o.burrowed || f.kind.isDetector)))
 
   private def stampKnowledge(seers: Seq[Body], targets: Seq[Body]): Unit =
     targets.filter(_.alive).foreach(t =>
-      if (seers.exists(s => s.alive && s.dist(t) <= s.kind.sightPixels.toDouble)) {
+      if (seers.exists(s => s.alive && s.dist(t) <= s.kind.sightPixels.toDouble && (! t.burrowed || s.kind.isDetector))) {
         t.seenByOpponent = true
         t.lastSeenFrame = frame
         t.lastSeenX = t.x
@@ -235,7 +245,11 @@ final class World(
 
   private def moveSide(side: Seq[Body], orders: Map[Body, Directive]): Unit = {
     side.filter(_.alive).foreach(body => {
-      if (attackLock.getOrElse(body, 0) > 0) {
+      if (body.burrowed && ! body.kind.isFlyer) {
+        // Rooted underground: the order stands, the body stays -
+        // and the order memory freezes with it (unburrowing
+        // reads as a fresh order, reissue and all).
+      } else if (attackLock.getOrElse(body, 0) > 0) {
         // Rooted mid-swing: the order stands, the body does not move, and
         // resuming it later is no redirect.
         attackLock(body) = attackLock(body) - 1
@@ -406,6 +420,11 @@ final class World(
     }
   }
 
+  /** Targetable through concealment: uncloaked and unburrowed,
+    * or a live enemy detector's sight reaches the body. */
+  private def revealed(foe: Body): Boolean =
+    (! foe.cloaked && ! foe.burrowed) || detectorsRevealing(foe).nonEmpty
+
   private def shootSide(side: Seq[Body], victims: Seq[Body], orders: Map[Body, Directive]): Unit = {
     side.filter(b => b.alive && ! b.passive && ! b.underConstruction).foreach(body => {
       if (body.cooldownLeft > 0) {
@@ -423,9 +442,9 @@ final class World(
         // live foe detector's sight reaches them. Nothing is cloaked by
         // default, so scenarios without the concept read exactly as before.
         val committed = orders.get(body).collect {
-          case Chase(target) if target.alive && target.transport.isEmpty && body.canHit(target) && body.dist(target) <= body.rangeAgainst(target) && staticLaunchResolves(body, target, orders) && ( ! target.cloaked || detectorsRevealing(target).nonEmpty) => target
+          case Chase(target) if target.alive && target.transport.isEmpty && body.canHit(target) && body.dist(target) <= body.rangeAgainst(target) && staticLaunchResolves(body, target, orders) && revealed(target) => target
         }
-        val victim = committed.orElse(nearestFoeOf(body, victims, (me, foe) => me.canHit(foe) && me.dist(foe) <= me.rangeAgainst(foe) && staticLaunchResolves(me, foe, orders) && ( ! foe.cloaked || detectorsRevealing(foe).nonEmpty)))
+        val victim = committed.orElse(nearestFoeOf(body, victims, (me, foe) => me.canHit(foe) && me.dist(foe) <= me.rangeAgainst(foe) && staticLaunchResolves(me, foe, orders) && revealed(foe)))
         victim.foreach(v => {
           v.takeHit(body.damageVsShields(v), body.damageAgainst(v))
           v.lastDamageFrame = frame

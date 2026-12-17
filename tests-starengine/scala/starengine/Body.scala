@@ -171,6 +171,16 @@ final class Body(val kind: UnitClass, var x: Double, var y: Double, var hp: Doub
   var cloaked: Boolean = false
 
   /**
+   * Burrowed hulls (lurkers underground): rooted - orders stand
+   * but the body never moves while burrowed (flyers cannot
+   * burrow) - and hidden exactly like cloak: guns skip them
+   * unless a detector reveals them, fog stamps skip them
+   * likewise, while the hull itself still shoots (the lurker
+   * ambush). Off by default, like cloak.
+   */
+  var burrowed: Boolean = false
+
+  /**
    * Transport carrying this body (loaded cargo rides, never shoots and
    * cannot be hit - BW-faithful, like the engine's other documented
    * simplifications). Point bodies board by center distance; see
