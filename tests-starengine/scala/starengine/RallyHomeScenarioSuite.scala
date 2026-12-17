@@ -1,7 +1,7 @@
 package starengine
 
 import ProxyBwapi.Races.{Protoss, Zerg}
-import Tactic.Squads.Decisions.SquadRally
+import Tactic.Squads.Decisions.{PackCohesion, SquadRally}
 import org.scalatest.funsuite.AnyFunSuite
 
 /**
@@ -36,7 +36,7 @@ class RallyHomeScenarioSuite extends AnyFunSuite with StarEngineSuite {
       val nearestFoeTiles = world.foes.filter(_.alive).map(me.dist(_)).reduceOption(_ min _).map(_ / 32.0)
         .getOrElse(Double.PositiveInfinity)
       val arrived = distTiles < SquadRally.rallyArriveTiles
-      if ( ! arrived && SquadRally.rallyHeld(771001, distTiles, matesNear = 0,
+      if ( ! arrived && PackCohesion.softLatched(771001, distTiles, matesNear = 0,
         distSlotTiles = Double.PositiveInfinity, nearestFoeTiles, targetsInRangeEmpty = true)) {
         rallies += 1
         moves += 1

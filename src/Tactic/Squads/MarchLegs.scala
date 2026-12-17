@@ -33,12 +33,12 @@ object MarchLegs extends BehaviorContract {
   // start as !entry; widen per leg only with a game showing the flap).
   // | leg          | entry (claims)                                              | exit (releases)                        |
   // |--------------|-------------------------------------------------------------|----------------------------------------|
-  // | rallyLeg     | warriors only && !suicide && slotOpen (volley      | !entry (pack rejoined / mate nearby    |
+  // | softVerdict  | warriors only && !suicide && slotOpen (volley      | !entry (pack rejoined / mate nearby    |
   // |              | first) && no foe warrior inside 5 && (far past 6     | / foe closed in)                     |
   // |              | from centroid with <2 mates in 2 tiles, or past 8    |                                        |
   // |              | from centroid && past 4 from its station with        |                                        |
-  // |              | nothing hittable): RallyToPack instead of milling    |                                        |
-  // |              | or chasing                                           |                                        |
+  // |              | nothing hittable): soft-clear row of the cohesion    |                                        |
+  // |              | verdict instead of milling or chasing                |                                        |
   // | templarLeg   | ladder only && HighTemplar && canMove && !suicide &&      | !entry (UMS / non-templar / suicide /  |
   // |              | (spellIntent spot || shouldPush spearhead || centroid    | immobile; cast keeps its pixel)        |
   // |              | standoff anchor)                                          |                                        |
@@ -128,7 +128,32 @@ object MarchLegs extends BehaviorContract {
     val attacking = SquadRally.packAttacking(
       squad.fightConsensus,
       squad.units.exists(u => u.alive && u.unitClass.isWarrior && u.matchups.targetsInRange.nonEmpty))
-    val (finalMarch, rallying) = rallyLeg(squad, unit, finalTravel, suicide, slotOpen, overwhelm, attacking)
+    // Soft-clear row of the one cohesion verdict (owner order): the
+    // clear-ground straggler walk, latched inside PackCohesion and
+    // walking the same recall destination as the hard rows. Inputs
+    // stay on centroid distances exactly as the old rally latch read
+    // them; eligibility (slot open, pack not attacking, solo
+    // doctrines, no foe inside the clear radius) gates the tick.
+    val packCentroid = ?(unit.flying, squad.centroidAir, squad.centroidGround)
+    val matesNearSoft = squad.units.count(o => o != unit && o.alive && o.unitClass.isWarrior && unit.tileDistanceCenter(o.pixel) < SquadRally.rallyPackMateTiles)
+    val nearestFoeTilesSoft = Maff.minBy(unit.matchups.enemies.view.filter(e =>
+      e.alive && e.likelyStillThere && e.unitClass.isWarrior))(
+      unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    val soloDoctrine = Protoss.Reaver(unit) || Protoss.DarkTemplar(unit)
+    val (softRallying, softHome) = PackCohesion.softVerdict(
+      unit, squad,
+      eligible = ! overwhelm && ! suicide && unit.unitClass.isWarrior && slotOpen && ! (attacking && ! soloDoctrine) &&
+        SquadRally.rallyClear(nearestFoeTilesSoft),
+      distCentroidTiles = unit.pixelDistanceCenter(packCentroid) * Maff.inv32,
+      matesNear = matesNearSoft,
+      distSlotTiles = unit.stationEngage.map(station => unit.pixelDistanceCenter(station) * Maff.inv32).getOrElse(Double.PositiveInfinity),
+      nearestFoeTiles = nearestFoeTilesSoft,
+      targetsInRangeEmpty = unit.matchups.targetsInRange.isEmpty) match {
+      case PackCohesion.Verdict.WalkHome(_, destination) => (true, Some(destination))
+      case PackCohesion.Verdict.StandDown                => (false, None)
+    }
+    val rallying = softRallying
+    val finalMarch = finalTravel
     // Pack cohesion (owner order, the squad never splits): the one
     // hard-recall verdict - a hull past five tiles of the anchor, or
     // mateless past one tile with the local duel below fifty hot, walks
@@ -155,7 +180,7 @@ object MarchLegs extends BehaviorContract {
       else PackCohesion.Verdict.StandDown
     val (recalling, recallRow, cohesionHome) = recallVerdict match {
       case PackCohesion.Verdict.WalkHome(row, destination) => (true, Some(row.label), Some(destination))
-      case PackCohesion.Verdict.StandDown                  => (false, None, None)
+      case PackCohesion.Verdict.StandDown                  => (false, None, softHome)
     }
     val rallyingAll = rallying || recalling
     val overwhelmFoe = if ( ! overwhelm) None else Maff.minBy(
@@ -275,28 +300,6 @@ object MarchLegs extends BehaviorContract {
   // radius with no enemy warrior inside five tiles the hull marches
   // home instead of milling - inside six the rally is banned, inside
   // five of a foe the duel owns the frame. Volley always wins first.
-  private def rallyLeg(squad: Squad, unit: FriendlyUnitInfo, finalTravel: Pixel, suicide: Boolean, slotOpen: Boolean, overwhelm: Boolean, attacking: Boolean): (Pixel, Boolean) = {
-    val pack     = ?(unit.flying, squad.centroidAir, squad.centroidGround)
-    val matesNear = squad.units.count(o => o != unit && o.alive && o.unitClass.isWarrior && unit.tileDistanceCenter(o.pixel) < SquadRally.rallyPackMateTiles)
-    val distCentroidTiles = unit.pixelDistanceCenter(pack) * Maff.inv32
-    val distSlotTiles = unit.stationEngage.map(station => unit.pixelDistanceCenter(station) * Maff.inv32).getOrElse(Double.PositiveInfinity)
-    val nearestFoeTiles = Maff.minBy(unit.matchups.enemies.view.filter(e =>
-      e.alive && e.likelyStillThere && e.unitClass.isWarrior))(
-      unit.pixelDistanceEdge(_)).map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
-    // Solo doctrines keep today's feet: the Reaver ferry and lone blades
-    // never rally home on anyone's order.
-    val soloDoctrine = Protoss.Reaver(unit) || Protoss.DarkTemplar(unit)
-    val rallying = ! overwhelm && ! suicide && unit.unitClass.isWarrior && slotOpen && ! (attacking && ! soloDoctrine) &&
-      SquadRally.rallyClear(nearestFoeTiles) &&
-      SquadRally.rallyHeld(unit.id, distCentroidTiles, matesNear, distSlotTiles, nearestFoeTiles, unit.matchups.targetsInRange.isEmpty)
-    // One home for every walk-to-pack (owner order): the soft rally
-    // latch above still decides clear-ground stragglers on centroid
-    // distances, but it walks the same recall destination as the
-    // hard verdict - own station when formed, never the raw centroid
-    // pixel the whole pack stacks on.
-    (?(rallying, PackCohesion.recallDestination(squad, unit), finalTravel), rallying)
-  }
-
   /**
    * Templar escort (owner order): a High Templar walks with the pack
    * instead of milling through the march legs - catch-up sprints, dress

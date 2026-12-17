@@ -114,6 +114,12 @@ object PackCohesion extends BehaviorContract {
     case object Mate extends Row { val label = "supreme-mate" }
 
     case object Latched extends Row { val label = "latched" }
+
+    /** Soft clear-ground straggler walk (owner order): far past the
+      * centroid with no company, or far off its station with nothing
+      * hittable, on ground no enemy warrior closes on - same verdict
+      * enum, same destination, its own latch edges below. */
+    case object SoftClear extends Row { val label = "soft-clear" }
   }
 
   def row(
@@ -292,4 +298,55 @@ object PackCohesion extends BehaviorContract {
       retreating = false, inSlot, distTiles, nearestMateTiles, unit.combatEval() * 100.0, hasTargetInRange = false)
     fires || (distTiles >= rejoinArriveTiles && rejoinHold.peek(unit.id))
   }
+
+  private val softHold = new Latch
+
+  /**
+   * Soft-clear latch (pure flags over the moved SquadRally gates,
+   * owner order, walk-stop-walk march flap): once soft-rallying,
+   * the hull keeps walking home until an enemy warrior closes
+   * inside fifteen or it arrives inside six of the centroid - a
+   * breathing destination never trades the walk for a slot
+   * mid-stride. Entry mirrors the pure gates beside it; the hold
+   * is this latch. Ticked only by `softVerdict` below.
+   */
+  def softLatched(
+    unitId: Int,
+    distCentroidTiles: Double,
+    matesNear: Int,
+    distSlotTiles: Double,
+    nearestFoeTiles: Double,
+    targetsInRangeEmpty: Boolean): Boolean =
+    softHold(
+      unitId,
+      fires    = (SquadRally.shouldRallyPack(distCentroidTiles, matesNear) ||
+          (targetsInRangeEmpty && SquadRally.shouldRallyFar(distCentroidTiles, distSlotTiles))) &&
+        nearestFoeTiles >= SquadRally.rallyFoeReleaseTiles,
+      releases = nearestFoeTiles < SquadRally.rallyFoeReleaseTiles || distCentroidTiles < SquadRally.rallyArriveTiles,
+      initial  = (SquadRally.shouldRallyPack(distCentroidTiles, matesNear) ||
+          (targetsInRangeEmpty && SquadRally.shouldRallyFar(distCentroidTiles, distSlotTiles))) &&
+        nearestFoeTiles >= SquadRally.rallyFoeReleaseTiles)
+
+  /**
+   * Soft-clear verdict (thin game seam, owner order): the
+   * clear-ground row of the one cohesion verdict - WalkHome under
+   * Row.SoftClear to the same recall destination the hard rows
+   * walk, or StandDown. Eligibility (slot open, pack not attacking,
+   * solo doctrines, no foe inside the clear radius) is the march
+   * leg's gate and must pass before this is asked, exactly as the
+   * soft latch was ticked before: ineligible reads never tick.
+   */
+  def softVerdict(
+    unit: FriendlyUnitInfo,
+    squad: Tactic.Squads.Squad,
+    eligible: Boolean,
+    distCentroidTiles: Double,
+    matesNear: Int,
+    distSlotTiles: Double,
+    nearestFoeTiles: Double,
+    targetsInRangeEmpty: Boolean): Verdict =
+    if (eligible && softLatched(
+      unit.id, distCentroidTiles, matesNear, distSlotTiles, nearestFoeTiles, targetsInRangeEmpty))
+      Verdict.WalkHome(Row.SoftClear, recallDestination(squad, unit))
+    else Verdict.StandDown
 }

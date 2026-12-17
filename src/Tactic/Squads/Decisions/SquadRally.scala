@@ -184,32 +184,9 @@ object SquadRally {
    */
   val rallyFoeReleaseTiles: Double = 15.0
 
-  private val rallyHold = new Latch
-
-  /**
-   * Latched rally (per-unit state, owner order, walk-stop-walk march
-   * flap): once rallying, the hull keeps walking home until an enemy
-   * warrior closes inside fifteen or it arrives inside six of the
-   * centroid - a breathing destination never trades the walk for a
-   * slot mid-stride. Entry mirrors today's sharp gates; the hold is
-   * the latch. Fresh ids start wherever the gates say.
-   */
-  def rallyHeld(
-    unitId: Int,
-    distCentroidTiles: Double,
-    matesNear: Int,
-    distSlotTiles: Double,
-    nearestFoeTiles: Double,
-    targetsInRangeEmpty: Boolean): Boolean =
-    rallyHold(
-      unitId,
-      fires    = (shouldRallyPack(distCentroidTiles, matesNear) ||
-          (targetsInRangeEmpty && shouldRallyFar(distCentroidTiles, distSlotTiles))) &&
-        nearestFoeTiles >= rallyFoeReleaseTiles,
-      releases = nearestFoeTiles < rallyFoeReleaseTiles || distCentroidTiles < rallyArriveTiles,
-      initial  = (shouldRallyPack(distCentroidTiles, matesNear) ||
-          (targetsInRangeEmpty && shouldRallyFar(distCentroidTiles, distSlotTiles))) &&
-        nearestFoeTiles >= rallyFoeReleaseTiles)
+  // The soft rally latch itself moved to PackCohesion.softLatched
+  // (owner order, one verdict enum): this object keeps the pure
+  // gates and radii the latch reads.
 
   /**
    * Compact pack (owner order, outlier-rally retry): the rejoin commits
