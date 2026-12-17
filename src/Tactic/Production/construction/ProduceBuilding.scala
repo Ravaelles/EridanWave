@@ -206,14 +206,23 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
             // tiles2 field covers this tile power it right now,
             // grid freshness irrelevant.
             val geometryPowered = poweredTiles.contains(f.tile)
+            // Urgent reservation override (owner order vs BetaStar
+            // SE strand): assess reports IsntBuildable for tiles
+            // another producer has merely assumed, and isFree
+            // rejects the same tiles - for urgent producers both
+            // yield (tileLock below arbitrates the actual claim,
+            // and a lost claim spends the tile for a rescan);
+            // raw terrain buildability still gates, cliffs stay
+            // illegal.
             val acceptable =
-              ProduceBuilding.scanAcceptable(tier, request.urgent, assessment, powerFrame, Forever(), geometryPowered)
+              ProduceBuilding.scanAcceptable(tier, request.urgent, assessment, powerFrame, Forever(), geometryPowered) ||
+                (request.urgent && assessment == ArchitecturalAssessment.IsntBuildable && With.grids.buildable.get(f.tile))
             if ( ! acceptable) {
               assessReject += 1
               val kind = assessment.toString
               assessKinds(kind) = assessKinds.getOrElse(kind, 0) + 1
               foundation = None
-            } else if ( ! With.groundskeeper.isFree(f.tile, buildingClass.tileWidthPlusAddon, buildingClass.tileHeight)) {
+            } else if ( ! request.urgent && ! With.groundskeeper.isFree(f.tile, buildingClass.tileWidthPlusAddon, buildingClass.tileHeight)) {
               freeReject += 1
               foundation = None
             } else if ( ! placementQuery.accept(f)) {
@@ -259,6 +268,16 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
       With.architecture.assumePlacement(foundation.get.tile, buildingClass, expectedFrames) // Mainly needed so we know what will be powered in the future
       if ( ! tileLock.acquireTiles(new TileRectangle(foundation.get.tile, buildingClass.tileWidthPlusAddon, buildingClass.tileHeight).tiles)) {
         With.logger.warn(f"Failed to acquire tiles for $this at ${foundation.get.tile}")
+        // Urgent tile spend (owner order): a tile another producer
+        // holds is a dead foundation for an emergency - spend it
+        // and rescan next frame instead of retrying the claim
+        // forever against the holder.
+        if (request.urgent) {
+          spentTiles += foundation.get.tile
+          foundation = None
+          orderedTile = None
+          intendAfter = None
+        }
 
         return
       }
