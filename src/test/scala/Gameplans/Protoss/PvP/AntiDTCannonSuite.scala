@@ -85,6 +85,19 @@ class AntiDTCannonSuite extends AnyFunSuite {
     assert( ! AntiDTCannon.emergencyCannonNow(enemyDTShown = false, haveAnyCannon = false))
   }
 
+  test("suspicion alone orders the choke cannon; Robo money waits for confirmation") {
+    // Owner order (vs BetaStar verification series): suspected DT
+    // with no complete main cannon builds the emergency set
+    // ahead of any observer chain; Robotics/Observatory spend
+    // waits for a confirmed blade or a seen Archives.
+    assert(AntiDTCannon.suspicionCannonNow(dtLikely = true, haveMainCannon = false))
+    assert( ! AntiDTCannon.suspicionCannonNow(dtLikely = true, haveMainCannon = true))
+    assert( ! AntiDTCannon.suspicionCannonNow(dtLikely = false, haveMainCannon = false))
+    assert(AntiDTCannon.roboOkForDt(confirmedDarkTemplar = true, templarArchivesShown = false))
+    assert(AntiDTCannon.roboOkForDt(confirmedDarkTemplar = false, templarArchivesShown = true))
+    assert( ! AntiDTCannon.roboOkForDt(confirmedDarkTemplar = false, templarArchivesShown = false))
+  }
+
   test("cannons queue the moment the Forge is queued or standing, never on a paced estimate") {
     // Owner order (2026-12-10 vs MegaBot): a far expectedArrival held a
     // funded cannon out for twenty-five seconds - suspicion with a Forge

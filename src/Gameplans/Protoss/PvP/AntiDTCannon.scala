@@ -119,6 +119,29 @@ object AntiDTCannon {
     (enemyDTShown || dtBuildSigns || dtContactSigns) && ! haveAnyCannon
 
   /**
+   * Suspicion cannon (pure flags, owner order vs BetaStar):
+   * suspected DT with no complete cannon at the main orders the
+   * emergency Forge/pylon/choke-cannon set ahead of any Robo
+   * chain - one eye cannot cover the mineral line, and the
+   * Robo+Observatory+Observer chain (two specialist buildings
+   * plus a slow unit) finishes long after the first swipe.
+   * Hard evidence keeps the emergency branch above; mere
+   * suspicion still builds one gun at the main choke first.
+   */
+  def suspicionCannonNow(dtLikely: Boolean, haveMainCannon: Boolean): Boolean =
+    dtLikely && ! haveMainCannon
+
+  /**
+   * Robo spend gate (pure flags, owner order): Robotics and
+   * Observatory money waits for a confirmed Dark Templar or a
+   * seen Templar Archives - suspicion alone funds the cannon
+   * first (one building beside the main choke), never the
+   * two-building chain, unless the chain is already standing.
+   */
+  def roboOkForDt(confirmedDarkTemplar: Boolean, templarArchivesShown: Boolean): Boolean =
+    confirmedDarkTemplar || templarArchivesShown
+
+  /**
    * Emergency refund set (pure classes, owner order 2026-12-14, BetaStar
    * 2026-11-25 game): when the wallet is short the emergency cancels
    * these morphing sinks to fund the Forge and the first cannon - but

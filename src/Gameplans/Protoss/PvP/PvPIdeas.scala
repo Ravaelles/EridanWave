@@ -263,8 +263,13 @@ object PvPIdeas extends MacroActions {
       u.alive && u.unitClass.isWorker &&
         With.framesSince(u.lastFrameTakingDamage) <= Micro.Actions.Combat.Maneuvering.MineralLineHeat.damageWindowFrames &&
         ! u.matchups.threatsInRange.exists(_.visible))
+    // Confirmed evidence for Robo spend (owner order vs
+    // BetaStar): a seen blade, a seen Archives, or miners
+    // bleeding unseen - suspicion alone funds the cannon first.
+    val dtShownNow = enemyHasShown(Protoss.DarkTemplar) || With.units.enemy.exists(e => e.visible && Protoss.DarkTemplar(e))
+    val hardDtEvidence = AntiDTCannon.roboOkForDt(dtShownNow, enemiesHave(Protoss.TemplarArchives)) || dtContactSigns
     if ( ! auditing && AntiDTCannon.emergencyCannonNow(
-      enemyHasShown(Protoss.DarkTemplar) || With.units.enemy.exists(e => e.visible && Protoss.DarkTemplar(e)),
+      dtShownNow,
       have(Protoss.PhotonCannon),
       dtBuildSigns = With.fingerprints.dtRush() || enemiesHave(Protoss.CitadelOfAdun, Protoss.TemplarArchives),
       dtContactSigns = dtContactSigns)) {
@@ -297,12 +302,32 @@ object PvPIdeas extends MacroActions {
       // now, not after the opening completes - cannons detect, but only
       // where they stand; the first eye ends the massacre everywhere.
       // No base gate: this runs from the opening every frame.
-      if ( ! With.units.existsOurs(Protoss.Observer, Protoss.Observatory, Protoss.RoboticsFacility)) {
+      // Gated on confirmation (owner order): a fingerprint-only
+      // emergency funds cannons first, never the two-building chain.
+      if (hardDtEvidence && ! With.units.existsOurs(Protoss.Observer, Protoss.Observatory, Protoss.RoboticsFacility)) {
         status("DTEmergencyEye")
         get(Protoss.RoboticsFacility)
         get(Protoss.Observatory)
         makeObservers()
       }
+
+      return false
+    }
+
+    // Suspicion cannon (owner order vs BetaStar): suspected DT
+    // with no complete cannon at the main orders the emergency
+    // set ahead of the observer shortcut below - the shortcut
+    // buried Forge/cannon orders for ~3000 frames in verification
+    // games while suspicion stood (2056 minerals to Robo+Obs
+    // before the first gun). One choke cannon first; Robo money
+    // waits for confirmation further down.
+    val haveMainCannon = With.units.ours.exists(u =>
+      Protoss.PhotonCannon(u) && u.complete && u.tile.base.contains(With.geography.ourMain))
+    if ( ! auditing && AntiDTCannon.suspicionCannonNow(enemyDarkTemplarLikely, haveMainCannon)) {
+      status("DTSuspicionCannon")
+      getUrgent(Protoss.Forge)
+      requestChokePylon(urgent = true)
+      requestChokeCannon(1, urgent = true)
 
       return false
     }
@@ -355,7 +380,11 @@ object PvPIdeas extends MacroActions {
     status(enemyDarkTemplarLikely, f"ExpectDT@${Frames(expectedArrival)}")
 
     if (goObserver) {
-      if (enemyDarkTemplarLikely) {
+      // Robo spend waits for confirmation (owner order): no
+      // Robotics/Observatory orders on suspicion alone - the
+      // cannon set above owns suspicion frames; the chain is
+      // ordered only once a blade or the Archives is confirmed.
+      if (enemyDarkTemplarLikely && hardDtEvidence) {
         val observerMinStartFrame     = expectedArrival          - Protoss.Observer.buildFrames         - Seconds(10)() // Some margin for error/travel time
         val observatoryMinStartFrame  = observerMinStartFrame    - Protoss.Observatory.buildFramesFull
         val roboMinStartFrame         = observatoryMinStartFrame - Protoss.RoboticsFacility.buildFramesFull
