@@ -160,11 +160,11 @@ class PvZ1GateCoreExpand extends GameplanImperative {
     get(Protoss.ZealotSpeed)
     get(Protoss.TemplarArchives)
 
-    requireMiningBases(2)
+    requireMiningBases(2, "Planned natural (opener)")
     get(5, Protoss.Gateway)
     get(2, Protoss.Forge)
     get(7, Protoss.Gateway)
-    requireMiningBases(3)
+    requireMiningBases(3, "Planned third (opener)")
     get(Protoss.RoboticsFacility, Protoss.Observatory)
     get(18, Protoss.Gateway)
   }

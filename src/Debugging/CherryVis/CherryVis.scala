@@ -2,6 +2,7 @@ package Debugging.CherryVis
 
 import Lifecycle.With
 import Information.Battles.ArmyStrength
+import Macro.Actions.ExpansionReasons
 import ProxyBwapi.UnitInfo.UnitInfo
 import cherryvis.{GameSummary, GameTrace}
 
@@ -44,6 +45,7 @@ object CherryVis {
     knownUnits.clear()
     rearmedUnits.clear()
     lastStrategy = ""
+    ExpansionReasons.reset()
   }
 
   def update(): Unit = {
@@ -72,6 +74,9 @@ object CherryVis {
     // Change-only like every board row, so steady picks cost nothing.
     board("MiddleChoke", Information.Geography.Chokes.middleChoke.map(edge =>
       edge.pixelCenter.x + "," + edge.pixelCenter.y).getOrElse("none"))
+    // Expansion ledger (owner order): why each next base was allowed,
+    // e.g. "2(Enemy went FFE), 3(Enemy contained)" - change-only.
+    board("Expansions", ExpansionReasons.render)
   }
 
   /**

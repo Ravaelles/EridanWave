@@ -272,7 +272,7 @@ trait PvPOpeningTech { self: PvPOpening =>
     // Reactive second base only: the veto that would cancel a morphing
     // Nexus blocks the order instead, so the order/cancel saw cannot start.
     if ( ! With.scouting.enemyControls(With.geography.ourFoyer) && ! PvPIdeas.forbidSecondBase()) {
-      requireMiningBases(2)
+      requireMiningBases(2, "Reactive natural")
     }
   }
 }

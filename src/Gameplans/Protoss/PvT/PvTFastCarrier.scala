@@ -185,7 +185,7 @@ class PvTFastCarrier extends PvTOpeners {
         With.battles.globalAttack.us.skimStrengthUnits,
         With.battles.globalAttack.enemy.skimStrengthUnits))) {
       status("ContainExpand")
-      expandOnce()
+      expandOnce("Enemy contained")
     }
   }
 }

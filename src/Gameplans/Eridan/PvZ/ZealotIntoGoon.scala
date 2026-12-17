@@ -120,7 +120,7 @@ object ZealotIntoGoon extends MacroActions {
       Information.Battles.ArmyStrength.score(
         With.battles.globalAttack.us.skimStrengthUnits,
         With.battles.globalAttack.enemy.skimStrengthUnits))) {
-      requireMiningBases(2)
+      requireMiningBases(2, "Ahead at 75 supply")
       status(f"ZealotIntoGoonExpand at strength ${armyStrength.toInt}")
     }
   }

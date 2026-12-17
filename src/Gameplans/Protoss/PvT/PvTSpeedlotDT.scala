@@ -73,7 +73,7 @@ class PvTSpeedlotDT extends GameplanImperative {
         With.battles.globalAttack.us.skimStrengthUnits,
         With.battles.globalAttack.enemy.skimStrengthUnits))) {
       status("ContainExpand")
-      expandOnce()
+      expandOnce("Enemy contained")
     }
   }
 }

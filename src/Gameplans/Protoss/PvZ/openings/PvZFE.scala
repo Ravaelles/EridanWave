@@ -216,7 +216,7 @@ class PvZFE extends GameplanImperative {
       && upgradeComplete(Protoss.DragoonRange)
       && upgradeComplete(Protoss.ZealotSpeed)
       && haveComplete(Protoss.Observer)) {
-      requireMiningBases(3)
+      requireMiningBases(3, "Safe pushing, army ready")
     }
     val doTech = new DoQueue(getTech)
     if (unitsComplete(IsWarrior) >= ?(safeDefending, 20, 30)) {

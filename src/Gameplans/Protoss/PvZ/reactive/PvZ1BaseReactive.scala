@@ -157,7 +157,7 @@ class PvZ1BaseReactive extends PvZ1BaseReactiveUtilities
       Information.Battles.ArmyStrength.score(
         With.battles.globalAttack.us.skimStrengthUnits,
         With.battles.globalAttack.enemy.skimStrengthUnits))) {
-      requireMiningBases(2)
+      requireMiningBases(2, "Ahead of the bar (reactive)")
     }
   }
 
@@ -175,16 +175,16 @@ class PvZ1BaseReactive extends PvZ1BaseReactiveUtilities
         With.battles.globalAttack.us.skimStrengthUnits,
         With.battles.globalAttack.enemy.skimStrengthUnits))) {
       get(Math.max(2, 3 - units(Protoss.RoboticsFacility, Protoss.Stargate)), Protoss.Gateway)
-      requireMiningBases(2)
+      requireMiningBases(2, "Ahead of the bar (reactive)")
     }
     get(5 * miningBases - units(Protoss.RoboticsFacility, Protoss.Stargate), Protoss.Gateway)
-    requireMiningBases(2) // Unlikely to happen but maybe useful if we run out of building room at home
+    requireMiningBases(2, "Building room at home") // Unlikely to happen but maybe useful if we run out of building room at home
     // Weak-hand expansion (owner order, Crona grind): past 120 supply on
     // fewer than four mining bases with an army at 130 skim or less the
     // game is not won by attacking a fortified Zerg base - keep taking
     // bases up to four and hold the middle instead of grinding.
     if (PvZWeakExpand.shouldExpand(supplyUsed200, miningBases, With.battles.globalAttack.us.skimStrengthTotal))
-      requireMiningBases(PvZWeakExpand.weakMiningBases)
+      requireMiningBases(PvZWeakExpand.weakMiningBases, "Weak-hand grind")
   }
 
 }
