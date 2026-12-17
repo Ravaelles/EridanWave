@@ -22,6 +22,7 @@ class EnemyDTLogSuite extends AnyFunSuite {
       "Forge started",
       "Forge finished",
       "Cannon requested",
+      "Cannon queued",
       "Cannon builder dispatched",
       "Cannon started warping",
       "Cannon finished"))

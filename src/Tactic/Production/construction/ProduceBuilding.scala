@@ -32,6 +32,11 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
   var foundation      : Option[Foundation]  = None
   var intendAfter     : Option[Int]         = None
   var stallFrames     : Int                 = 0
+  /** Sites where a trainee died incomplete (owner order vs
+    * BetaStar DT): re-picking a camped foundation warps the next
+    * attempt into the same guns - spent tiles leave the pool. */
+  private val spentTiles = scala.collection.mutable.HashSet.empty[Tile]
+  private var traineeTile: Option[Tile] = None
   /** En-route watchdog, in frames: a dispatched builder that never
     * produces a trainee. Past a full map cross the walk is stuck, not
     * traveling - counted below instead of idling silently. */
@@ -103,6 +108,29 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
     trainee.foreach(_.friendly.foreach(_.setProducer(this)))
     orderedTile = trainee.map(_.tileTopLeft).orElse(orderedTile)
 
+    // Foundation invalidation (owner order vs BetaStar DT): a
+    // trainee destroyed incomplete at the chosen site spends the
+    // tile - the next attempt picks another foundation instead
+    // of warping into the same guns (verification series: ten
+    // cannon warps destroyed on two camped tiles).
+    trainee match {
+      case Some(t) => traineeTile = Some(t.tileTopLeft)
+      case None =>
+        traineeTile.foreach { tile =>
+          val completedThere = With.units.ours.exists(u =>
+            u.tileTopLeft == tile && buildingClass(u) && u.complete)
+          if ( ! completedThere) {
+            spentTiles += tile
+            if (foundation.exists(_.tile == tile)) {
+              foundation = None
+              orderedTile = None
+              intendAfter = None
+            }
+          }
+        }
+        traineeTile = None
+    }
+
     if (trainee.isEmpty) {
       // Urgent productions choose their site now (owner order vs
       // BetaStar DT): the builder walks while prerequisites warp -
@@ -122,9 +150,7 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
         // workers crossed them - the builder lock released on
         // every flip and the building never started despite
         // banked minerals (cannons denied for a whole game).
-        if (foundation.isEmpty) {
-          if (candidateIndex >= candidateFoundations.length) return
-
+        if (foundation.isEmpty && candidateIndex < candidateFoundations.length) {
           foundation = Some(candidateFoundations(candidateIndex))
           candidateIndex += 1
         }
@@ -132,7 +158,10 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
         foundation = foundation.filter(f => With.architecture.assess(f.tile, buildingClass, expectedFrames) == ArchitecturalAssessment.Accepted)
         foundation = foundation.filter(f => With.groundskeeper.isFree(f.tile, buildingClass.tileWidthPlusAddon, buildingClass.tileHeight))
         foundation = foundation.filter(placementQuery.accept)
-      } while (foundation.isEmpty)
+        foundation = foundation.filter(f => ! spentTiles.contains(f.tile))
+      } while (foundation.isEmpty && candidateIndex < candidateFoundations.length)
+      // Exhausted candidates fall through to the no-site note
+      // below (the old in-loop return made it unreachable).
       if (foundation.isEmpty) {
         // No-site tripwire (owner order, Steamhammer zero-build): a live
         // request with no placement at all used to die silently here -

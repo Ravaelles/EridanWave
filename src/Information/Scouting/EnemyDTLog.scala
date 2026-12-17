@@ -28,6 +28,7 @@ object EnemyDTLog {
   val forgeStartedEvent    = "Forge started"
   val forgeFinishedEvent   = "Forge finished"
   val cannonRequestedEvent = "Cannon requested"
+  val cannonQueuedEvent    = "Cannon queued"
   val cannonBuilderEvent   = "Cannon builder dispatched"
   val cannonWarpEvent      = "Cannon started warping"
   val cannonFinishedEvent  = "Cannon finished"
@@ -41,6 +42,7 @@ object EnemyDTLog {
     forgeStartedEvent,
     forgeFinishedEvent,
     cannonRequestedEvent,
+    cannonQueuedEvent,
     cannonBuilderEvent,
     cannonWarpEvent,
     cannonFinishedEvent)
@@ -54,6 +56,7 @@ object EnemyDTLog {
   private val forgeStarted    = new Latch
   private val forgeFinished   = new Latch
   private val cannonRequested = new Latch
+  private val cannonQueued    = new Latch
   private val cannonBuilder   = new Latch
   private val cannonWarping   = new Latch
   private val cannonFinished  = new Latch
@@ -82,6 +85,8 @@ object EnemyDTLog {
     if ( ! forgeBuilder.peek(0) && With.units.ours.exists(u =>
       u.squadIntent.toBuild.exists(_.unitClass == Protoss.Forge)))
       fire(forgeBuilder, forgeBuilderEvent)
+    if ( ! cannonQueued.peek(0) && With.macroSim.queue.exists(_._1.unit.contains(Protoss.PhotonCannon)))
+      fire(cannonQueued, cannonQueuedEvent)
     if ( ! cannonBuilder.peek(0) && With.units.ours.exists(u =>
       u.squadIntent.toBuild.exists(_.unitClass == Protoss.PhotonCannon)))
       fire(cannonBuilder, cannonBuilderEvent)
