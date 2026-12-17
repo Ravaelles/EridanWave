@@ -136,6 +136,15 @@ object ProtossWallIn extends BehaviorContract {
   def foeTooClose(distTiles: Double): Boolean =
     distTiles <= closeFoeTiles
 
+  /**
+   * Below the squad mean (pure numbers for the suite, owner
+   * order): this hull's health against the average of its own
+   * type in the squad. Attacked hulls below the mean kite off;
+   * at or above it they keep chewing with the line.
+   */
+  def belowSquadAverage(hp: Int, squadHp: Seq[Int]): Boolean =
+    squadHp.nonEmpty && hp.toDouble < squadHp.sum.toDouble / squadHp.size
+
   /** Holders need shields up: below this the hull retreats instead of
     * standing under the guns. */
   val minHoldShields: Int = 20
@@ -302,6 +311,22 @@ object ProtossWallIn extends BehaviorContract {
       val cannon = nearestCannon.get
       unit.agent.act("ProtossWallKite")
       Commander.move(unit, cannon.pixel.project(unit.pixel, cannonStandTiles * 32.0).walkablePixel)
+
+      return true
+    }
+
+    // Attacked and below the squad mean (owner order): a chewer
+    // taking fire on a below-average hull kites off to the ring
+    // instead of trading in place - the healthy line keeps the
+    // chew, the weakest hull stops donating volleys. At or above
+    // the mean it stands and spends, as before.
+    val squadDragoonHp = unit.squad.toSeq.flatMap(_.units.view
+      .filter(o => o.alive && Protoss.Dragoon(o)).map(_.totalHealth))
+    val attacker = Maff.minBy(unit.matchups.threatsInRange)(unit.pixelDistanceEdge(_))
+    if (unit.underAttack && belowSquadAverage(unit.totalHealth, squadDragoonHp) && attacker.isDefined) {
+      val foe = attacker.get
+      unit.agent.act("ProtossWallKite")
+      Commander.move(unit, foe.pixel.project(unit.pixel, unit.pixelRangeAgainst(foe) + 32.0).walkablePixel)
 
       return true
     }

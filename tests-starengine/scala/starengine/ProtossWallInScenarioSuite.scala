@@ -227,4 +227,64 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
     assert(cannonsAlive == 2, "both cannons survive untouched")
     assert(minCannon >= 7.0 * 32.0 - 16.0, "our dragoons never enter cannon range")
   }
+
+  test("an attacked below-average chewer kites off while healthy hulls keep chewing") {
+    // Owner order: shot and below the squad mean for its type, the
+    // chewer steps off instead of trading; at or above the mean it
+    // stands with the line. The damaged hull starts in the enemy
+    // dragoon's range but outside every step-off trigger (cannon
+    // floor and foe-too-close both clear), so only the average
+    // rule moves it. Control: plain wall-in pilot trades and dies.
+    class DamagedPilot(withKite: Boolean) extends Pilot {
+      override def direct(me: Body, world: World): Directive = {
+        val squadHp = world.ours.filter(o => o.alive && o.kind == Protoss.Dragoon).map(_.hp.toInt)
+        val attacker = world.foes.filter(f =>
+          f.alive && f.kind == Protoss.Dragoon && me.dist(f) <= f.rangeAgainst(me)).sortBy(me.dist).headOption
+        def kiteAway(foe: Body): Directive = {
+          val dx = me.x - foe.x
+          val dy = me.y - foe.y
+          val d = math.max(1.0, math.hypot(dx, dy))
+          val stand = me.rangeAgainst(foe) + 32.0
+          MoveTo(foe.x + dx / d * stand, foe.y + dy / d * stand)
+        }
+        if (withKite && world.underAttack(me) && ProtossWallIn.belowSquadAverage(me.hp.toInt, squadHp) && attacker.isDefined)
+          kiteAway(attacker.get)
+        else attacker match {
+          case Some(foe) if me.dist(foe) / 32.0 <= ProtossWallIn.closeFoeTiles + 1.5 => kiteAway(foe)
+          case Some(foe) => Chase(foe)
+          case None      => Hold
+        }
+      }
+    }
+
+    def runDamaged(withKite: Boolean): (Body, Body, Int) = {
+      val damaged = new Body(Protoss.Dragoon, 560.0, 380.0, 90.0)
+      damaged.upgrades = Map(UpgradeType.Singularity_Charge -> 1)
+      val healthy = Seq(330.0, 430.0).map(y =>
+        new Body(Protoss.Dragoon, 350.0, y, Protoss.Dragoon.maxTotalHealth))
+      healthy.foreach(_.upgrades = Map(UpgradeType.Singularity_Charge -> 1))
+      val cannon = new Body(Protoss.PhotonCannon, 700.0, 180.0, Protoss.PhotonCannon.maxTotalHealth)
+      val gateway = new Body(Protoss.Gateway, 560.0, 320.0, Protoss.Gateway.maxTotalHealth)
+      gateway.passive = true
+      val foeDrag = new Body(Protoss.Dragoon, 730.0, 380.0, Protoss.Dragoon.maxTotalHealth)
+      foeDrag.upgrades = Map(UpgradeType.Singularity_Charge -> 1)
+      val damagedPilot: Pilot = new DamagedPilot(withKite)
+      val pilots: Map[Body, Pilot] = Map[Body, Pilot](
+        damaged -> damagedPilot,
+        cannon -> new Pilots.Hold,
+        foeDrag -> new Pilots.Hold) ++ healthy.map(h => h -> new WallInPilot).toMap
+      val world = new World(healthy :+ damaged, Seq(cannon, gateway, foeDrag), pilots, Seq.empty)
+      var f = 0
+      while (f < 3000 && foeDrag.alive) { world.step(); f += 1 }
+      (damaged, foeDrag, f)
+    }
+
+    val (treated, treatedFoe, treatedFrames) = runDamaged(withKite = true)
+    val (control, controlFoe, controlFrames) = runDamaged(withKite = false)
+    println(s"DIAG kite-treated alive=${treated.alive} hp=${treated.hp.toInt} x=${treated.x.toInt} foeAlive=${treatedFoe.alive} frames=$treatedFrames")
+    println(s"DIAG kite-control alive=${control.alive} hp=${control.hp.toInt} x=${control.x.toInt} foeAlive=${controlFoe.alive} frames=$controlFrames")
+    assert(treated.alive, "the below-average chewer stayed in the trade and died")
+    assert(treated.hp < 90.0, "the treated chewer was never actually attacked - the scenario does not discriminate")
+    assert( ! control.alive, "the control chewer traded at the mean and lived - the scenario does not discriminate")
+  }
 }

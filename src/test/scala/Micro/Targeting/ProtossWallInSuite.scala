@@ -82,6 +82,13 @@ class ProtossWallInSuite extends AnyFunSuite {
     assert( ! ProtossWallIn.foeTooClose(distTiles = 3.1))
     assert(ProtossWallIn.cannonTriggerTiles == 15.0)
     assert(ProtossWallIn.cannonStandTiles == 7.3)
+    // Below the squad mean (owner order): strictly under the average
+    // of its own type in the squad - the lone hull never qualifies.
+    assert(ProtossWallIn.belowSquadAverage(60, Seq(160, 160, 60)))
+    assert( ! ProtossWallIn.belowSquadAverage(160, Seq(160, 160, 60)))
+    assert( ! ProtossWallIn.belowSquadAverage(80, Seq(80)))
+    assert( ! ProtossWallIn.belowSquadAverage(80, Seq.empty))
+    assert( ! ProtossWallIn.belowSquadAverage(100, Seq(100, 100)))
   }
 
   test("weak chewers hold a tile and a half past their own reach") {
