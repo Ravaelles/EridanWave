@@ -14,8 +14,10 @@ class ClusterPostureSuite extends AnyFunSuite {
     sinceWithdraw: Int = 1000,
     retreatAllowed: Boolean = true,
     forceFight: Boolean = false,
-    regroupClear: Boolean = true): Posture =
-    ClusterPosture.next(current, fighting, coverage, advantage, inContact, sinceWithdraw, retreatAllowed = retreatAllowed, forceFight = forceFight, regroupClear = regroupClear)
+    regroupClear: Boolean = true,
+    armyUnitsScore: Double = 0.0,
+    dtFightBar: Double = Double.PositiveInfinity): Posture =
+    ClusterPosture.next(current, fighting, coverage, advantage, inContact, sinceWithdraw, retreatAllowed = retreatAllowed, forceFight = forceFight, regroupClear = regroupClear, armyUnitsScore = armyUnitsScore, dtFightBar = dtFightBar)
 
   test("no forecast never flips anything") {
     assert(next(Fight, coverage = 0.4) == Fight)
@@ -98,6 +100,21 @@ class ClusterPostureSuite extends AnyFunSuite {
     assert(next(Regroup, fighting = 0.0, advantage = 1.2, inContact = false, retreatAllowed = false) == Regroup)
     assert(next(Withdraw, fighting = 0.0, advantage = 1.2, sinceWithdraw = 0, retreatAllowed = false) == HoldLine)
     assert(next(Withdraw, fighting = 1.0, advantage = 10.0, sinceWithdraw = 0, retreatAllowed = false) == Fight)
+  }
+
+  test("the DT-opening bar forbids Fight below 245 ArmyStrengthUnits, forced or held") {
+    // Owner order: in a Dark Templar opening with fewer than two DTs
+    // ever produced, Fight exists only at score >= 245 - band wins,
+    // deadband holds and forced fights all demote through the band.
+    assert(next(Fight, advantage = 3.0, armyUnitsScore = 244.9, dtFightBar = 245.0) == HoldLine)
+    assert(next(Fight, advantage = 3.0, armyUnitsScore = 245.0, dtFightBar = 245.0) == Fight)
+    assert(next(Fight, advantage = 1.4, armyUnitsScore = 100.0, dtFightBar = 245.0) == HoldLine)
+    assert(next(Regroup, advantage = 3.0, inContact = false, armyUnitsScore = 100.0, dtFightBar = 245.0) == Regroup)
+    assert(next(Fight, coverage = 0.4, armyUnitsScore = 100.0, dtFightBar = 245.0) == HoldLine)
+    assert(next(Withdraw, fighting = 0.0, coverage = 0.0, advantage = 0.1, inContact = false, sinceWithdraw = 0, forceFight = true, armyUnitsScore = 100.0, dtFightBar = 245.0) == Withdraw)
+    assert(next(Withdraw, fighting = 0.0, coverage = 0.0, advantage = 0.1, inContact = false, sinceWithdraw = 0, forceFight = true, armyUnitsScore = 245.0, dtFightBar = 245.0) == Fight)
+    // No bar passed: today's band exactly as before.
+    assert(next(Fight, advantage = 3.0, armyUnitsScore = 100.0) == Fight)
   }
 
   test("a forced fight fights from any posture, any forecast") {

@@ -72,6 +72,9 @@ object ClusterPosture {
    * A forced fight (UMS micro maps) skips everything too: the whole
    * point of the map is the duel, so the line promotes fighting and
    * leaves local withdrawals to the technique's own margins.
+   * The DT-opening bar (owner order) rides above all of it: when the
+   * caller passes a finite `dtFightBar`, Fight - forced, held or
+   * band-won - exists only at or past that ArmyStrengthUnits score.
    */
   def next(
     current: Posture,
@@ -83,13 +86,20 @@ object ClusterPosture {
     canWithdraw: Boolean = true,
     retreatAllowed: Boolean = true,
     forceFight: Boolean = false,
-    regroupClear: Boolean = true): Posture = {
-    if (forceFight) return Fight
-    if ( ! retreatAllowed) return band(current, advantageRatio, inContact)
+    regroupClear: Boolean = true,
+    armyUnitsScore: Double = 0.0,
+    dtFightBar: Double = Double.PositiveInfinity): Posture = {
+    // DT-opening fight bar (owner order): below the bar the Fight
+    // posture is forbidden outright - a forced fight and a held
+    // Fight both demote through the band instead of charging.
+    val fightAllowed = dtFightBar == Double.PositiveInfinity || armyUnitsScore >= dtFightBar
+    if (forceFight && fightAllowed) return Fight
+    if ( ! retreatAllowed) return band(current, advantageRatio, inContact, fightAllowed)
 
-    if (coverageFraction < minimumCoverage) return current
+    if (coverageFraction < minimumCoverage)
+      return if (current == Fight && ! fightAllowed) band(current, advantageRatio, inContact, fightAllowed) else current
 
-    if ( ! canWithdraw) return if (inContact) band(current, advantageRatio, inContact) else Regroup
+    if ( ! canWithdraw) return if (inContact) band(current, advantageRatio, inContact, fightAllowed) else Regroup
 
     if (current == Withdraw) {
       if (RetreatExtraPenalties.shouldHoldWithdraw(framesSinceWithdraw)) return Withdraw
@@ -99,7 +109,7 @@ object ClusterPosture {
         // needs the enemy clear of reach plus five - inside the
         // band the run continues. Counterattack and contact
         // holds are not regroups and keep their exits.
-        val target = band(current, advantageRatio, inContact)
+        val target = band(current, advantageRatio, inContact, fightAllowed)
 
         return if (target == Regroup && ! regroupClear) Withdraw else target
       }
@@ -109,13 +119,13 @@ object ClusterPosture {
 
     if (fightingFraction < startWithdrawBelow) return Withdraw
 
-    band(current, advantageRatio, inContact)
+    band(current, advantageRatio, inContact, fightAllowed)
   }
 
-  private def band(current: Posture, advantage: Double, inContact: Boolean): Posture = {
-    if (advantage >= fightAboveAdvantage) return Fight
+  private def band(current: Posture, advantage: Double, inContact: Boolean, fightAllowed: Boolean = true): Posture = {
+    if (fightAllowed && advantage >= fightAboveAdvantage) return Fight
 
-    if (current == Fight && advantage >= fightAboveAdvantage - fightHoldDeadband) return Fight
+    if (fightAllowed && current == Fight && advantage >= fightAboveAdvantage - fightHoldDeadband) return Fight
 
     if (inContact) HoldLine else Regroup
   }

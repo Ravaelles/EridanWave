@@ -12,6 +12,7 @@ import Mathematics.Shapes.Spiral
 import Performance.Cache
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import ProxyBwapi.Races.{Protoss, Terran}
+import Strategery.Strategies.Protoss.PvPDT
 import ProxyBwapi.UnitTracking.UnorderedBuffer
 import Tactic.Squads.Decisions.AttackModeVote
 import Tactic.Squads.Decisions.AttackModes._
@@ -547,10 +548,22 @@ class SquadAttack extends Squad {
     frontBandIds = bandRanked.zipWithIndex.collect {
       case ((hull, _), rank) if RetreatEligibility.isFront(rank, bandRanked.size) => hull.id
     }.toSet
+    // DT-opening fight bar (owner order): in an opening that builds
+    // Dark Templars, with fewer than two DTs ever produced (living
+    // or dead - the count is historical), the Fight posture exists
+    // only at ArmyStrengthUnits >= 245. The opening reads from the
+    // selected strategy, DTs on the field, or a DT in training.
+    val darkTemplarsEver = With.units.everOurs.count(u => Protoss.DarkTemplar(u))
+    val dtOpening = MacroFacts.employing(PvPDT) || darkTemplarsEver > 0 ||
+      With.units.ours.exists(u => u.training && Protoss.DarkTemplar(u))
     val next = ClusterPosture.next(posture, fighting, coverage, advantage, inContact = contact, framesSinceWithdraw = With.frame - withdrawStartFrame, canWithdraw = ! With.umsMode,
       retreatAllowed = RetreatAllowed.forCluster(expeditionAdvantage, nearestArmed, proxyRush, MacroFacts.enemyHardCounterKnown),
       forceFight = With.umsMode,
-      regroupClear = regroupClear)
+      regroupClear = regroupClear,
+      armyUnitsScore = ArmyStrength.score(
+        With.battles.globalAttack.us.skimStrengthUnits,
+        With.battles.globalAttack.enemy.skimStrengthUnits),
+      dtFightBar = if (dtOpening && darkTemplarsEver < 2) 245.0 else Double.PositiveInfinity)
     // Tankless force: Dragoons attack a Terran with no tanks instead of
     // posing for guns that are not there. This votes posture Fight - the
     // walk stays on the slots and the duel still releases through the
