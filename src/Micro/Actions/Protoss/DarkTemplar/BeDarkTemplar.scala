@@ -377,7 +377,40 @@ object BeDarkTemplar extends Action {
   private def fleeAway(unit: FriendlyUnitInfo, threatPixel: Mathematics.Points.Pixel, label: String): Boolean = {
     unit.agent.toAttack = None
     unit.agent.act(label)
-    val away = unit.pixel.project(threatPixel, -5.0 * 32.0)
+    var away = unit.pixel.project(threatPixel, -5.0 * 32.0)
+    // Never flee onto another gun (review fix, BetaStar cluster):
+    // if the destination lands inside any completed cannon's
+    // keep-out ring, recompute it from the CLUSTER centroid -
+    // one stable direction out of the whole nest, never a
+    // per-cannon bend that flips sign frame to frame as the
+    // nearest gun alternates.
+    val cannons = With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && DTAvoidCannon.isCompletedCannon(e) &&
+        unit.pixelDistanceEdge(e) <= 15.0 * 32.0).toSeq
+    if (cannons.nonEmpty) {
+      val centroid = Mathematics.Points.Pixel(
+        cannons.map(_.pixel.x).sum / cannons.size,
+        cannons.map(_.pixel.y).sum / cannons.size)
+      val clusterRadiusPx = cannons.map(_.pixel.pixelDistance(centroid)).reduceOption(_ max _).getOrElse(0.0)
+      val ringPx = DTAvoidCannon.keepOutTiles * 32.0 + clusterRadiusPx +
+        cannons.map(halfExtentPx).max + halfExtentPx(unit)
+      if (away.pixelDistance(centroid) < ringPx) {
+        val dx = unit.pixel.x - centroid.x
+        val dy = unit.pixel.y - centroid.y
+        val len = math.max(1.0, math.hypot(dx, dy))
+        val (dirX, dirY) =
+          if (len > 1.0) (dx / len, dy / len)
+          else {
+            val ax = away.x - centroid.x
+            val ay = away.y - centroid.y
+            val alen = math.max(1.0, math.hypot(ax, ay))
+            (ax / alen, ay / alen)
+          }
+        away = Mathematics.Points.Pixel(
+          (centroid.x + dirX * ringPx).toInt,
+          (centroid.y + dirY * ringPx).toInt)
+      }
+    }
     unit.agent.forceTo(?(away.walkable, away, away.walkablePixel))
     Commander.move(unit)
     true

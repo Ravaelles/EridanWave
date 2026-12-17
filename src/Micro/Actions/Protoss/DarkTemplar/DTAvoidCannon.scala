@@ -2,6 +2,7 @@ package Micro.Actions.Protoss.DarkTemplar
 
 import Lifecycle.With
 import Mathematics.Maff
+import Mathematics.Points.Pixel
 import Micro.Actions.BehaviorContract
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
@@ -82,16 +83,17 @@ object DTAvoidCannon extends BehaviorContract {
    * both boxes). Only while the straight road actually crosses
    * the ring; a clear segment declines and the caller holds.
    */
-  private def slideAlongRing(unit: FriendlyUnitInfo, cannon: UnitInfo): Boolean = {
+  private def slideAlongRing(unit: FriendlyUnitInfo, cannons: Seq[UnitInfo], centroid: Pixel, nearest: UnitInfo): Boolean = {
     val goal = unit.agent.toAttack.filter(_.alive).map(_.pixel)
       .orElse(unit.agent.destinationFinal.pixel)
-    val ringPx = DarkTemplarStaticStandoff.circleRadiusPx(keepOutTiles, halfExtentPx(cannon), halfExtentPx(unit))
+    val clusterRadiusPx = cannons.map(_.pixel.pixelDistance(centroid)).reduceOption(_ max _).getOrElse(0.0)
+    val ringPx = DarkTemplarStaticStandoff.circleRadiusPx(keepOutTiles, halfExtentPx(nearest), halfExtentPx(unit)) + clusterRadiusPx
     goal.exists(g =>
-      DarkTemplarStaticStandoff.beyondGun(cannon.pixelDistanceCenter(g) * Maff.inv32, keepOutTiles) &&
-      DarkTemplarStaticStandoff.segmentBlocked(unit.pixel, cannon.pixel, ringPx, g)) match {
+      centroid.pixelDistance(g) > ringPx &&
+      DarkTemplarStaticStandoff.segmentBlocked(unit.pixel, centroid, ringPx, g)) match {
       case false => false
       case true =>
-        val slide = DarkTemplarStaticStandoff.tangentPoint(unit.pixel, cannon.pixel, ringPx, goal.get)
+        val slide = DarkTemplarStaticStandoff.tangentPoint(unit.pixel, centroid, ringPx, goal.get)
         unit.agent.forceTo(?(slide.walkable, slide, slide.walkablePixel))
         Commander.move(unit)
 
@@ -106,11 +108,21 @@ object DTAvoidCannon extends BehaviorContract {
   def run(unit: FriendlyUnitInfo): Boolean = {
     if (unit.flying) return false
 
-    Maff.minBy(With.units.enemy.view.filter(e =>
-      e.alive && e.likelyStillThere && isCompletedCannon(e)))(
-      unit.pixelDistanceEdge(_)).filter(cannon =>
+    val cannons = With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && isCompletedCannon(e)).toSeq
+    val nearest = Maff.minBy(cannons)(unit.pixelDistanceEdge(_))
+    nearest.filter(cannon =>
       avoidLatched(unit.id, unit.pixelDistanceEdge(cannon) * Maff.inv32)).exists(cannon => {
-      val distTiles = unit.pixelDistanceEdge(cannon) * Maff.inv32
+      // Cluster-aware (review fix, BetaStar triple-cannon choke):
+      // stepping or sliding around the NEAREST gun alone trades
+      // one ring for its neighbor's - the step-out and the slide
+      // both read the nearby cluster's centroid instead.
+      val nearby = cannons.filter(c =>
+        unit.pixelDistanceEdge(c) <= (releaseTiles + 7.0) * 32.0)
+      val centroid = Pixel(
+        nearby.map(_.pixel.x).sum / nearby.size,
+        nearby.map(_.pixel.y).sum / nearby.size)
+      val minEdgeTiles = nearby.map(unit.pixelDistanceEdge(_) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
       // Prey at the feet dies from the ring too: a worker crossing
       // the blade's reach is a free kill the hull already owns.
       val prey = Maff.minBy(unit.matchups.targetsInRange.filter(t =>
@@ -125,11 +137,11 @@ object DTAvoidCannon extends BehaviorContract {
         case None =>
           unit.agent.toAttack = None
           unit.agent.act("DarkTemplarCannonAvoid")
-          if (insideKeepOut(distTiles)) {
-            val back = unit.pixel.project(cannon.pixel, -((keepOutTiles - distTiles) + 0.3) * 32.0)
+          if (insideKeepOut(minEdgeTiles)) {
+            val back = unit.pixel.project(centroid, -((keepOutTiles - minEdgeTiles) + 0.3) * 32.0)
             unit.agent.forceTo(?(back.walkable, back, back.walkablePixel))
             Commander.move(unit)
-          } else if (! slideAlongRing(unit, cannon)) {
+          } else if (! slideAlongRing(unit, nearby, centroid, cannon)) {
             Commander.hold(unit)
           }
 

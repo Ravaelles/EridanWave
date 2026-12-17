@@ -87,4 +87,65 @@ class DTAvoidCannonScenarioSuite extends AnyFunSuite with StarEngineSuite {
     assert(avoidDt.x < 0.0, "the avoiding blade passed the cannon it was ordered to keep")
     assert(marchDt.hp < Protoss.DarkTemplar.maxTotalHealth, "the control blade walked through untouched - the scenario does not discriminate")
   }
+
+  test("fleeing a cannon cluster bends out of every ring, not just the nearest gun") {
+    // Review fix (BetaStar triple-cannon choke, DT189/DT181): the
+    // blade starts between two cannons 120px apart, already inside
+    // both reaches. Plain flee-from-nearest trades one gun for the
+    // other forever; the shipped fleeAway bends its destination
+    // out of EVERY completed cannon's keep-out ring first.
+    class FleePilot(cannons: Seq[Body], adjust: Boolean) extends Pilot {
+      override def direct(me: Body, world: World): Directive = {
+        val aliveCannons = cannons.filter(_.alive)
+        val nearest = aliveCannons.sortBy(me.dist).head
+        val dx = me.x - nearest.x
+        val dy = me.y - nearest.y
+        val d = math.max(1.0, math.hypot(dx, dy))
+        var destX = me.x + dx / d * 160.0
+        var destY = me.y + dy / d * 160.0
+        if (adjust) {
+          val cx = aliveCannons.map(_.x).sum / aliveCannons.size
+          val cy = aliveCannons.map(_.y).sum / aliveCannons.size
+          val clusterRadius = aliveCannons.map(c => math.hypot(c.x - cx, c.y - cy)).max
+          val ringPx = DTAvoidCannon.keepOutTiles * 32.0 + clusterRadius + 48.0
+          if (math.hypot(destX - cx, destY - cy) < ringPx) {
+            val dx2 = me.x - cx
+            val dy2 = me.y - cy
+            val len = math.max(1.0, math.hypot(dx2, dy2))
+            val (dirX, dirY) =
+              if (len > 1.0) (dx2 / len, dy2 / len)
+              else {
+                val ax = destX - cx
+                val ay = destY - cy
+                val alen = math.max(1.0, math.hypot(ax, ay))
+                (ax / alen, ay / alen)
+              }
+            destX = cx + dirX * ringPx
+            destY = cy + dirY * ringPx
+          }
+        }
+        MoveTo(destX, destY)
+      }
+    }
+
+    def runCluster(adjust: Boolean): Body = {
+      val dt = new Body(Protoss.DarkTemplar, 0.0, 0.0, Protoss.DarkTemplar.maxTotalHealth)
+      dt.cloaked = true
+      val cannons = Seq(-60.0, 60.0).map(y =>
+        new Body(Protoss.PhotonCannon, 0.0, y, Protoss.PhotonCannon.maxTotalHealth))
+      val pilots: Map[Body, Pilot] = Map[Body, Pilot](dt -> new FleePilot(cannons, adjust)) ++
+        cannons.map(c => c -> new Pilots.Hold).toMap
+      val world = new World(Seq(dt), cannons, pilots, Seq.empty)
+      var f = 0
+      while (f < 900 && dt.alive) { world.step(); f += 1 }
+      dt
+    }
+
+    val treated = runCluster(adjust = true)
+    val control = runCluster(adjust = false)
+    println(s"DIAG cluster treated alive=${treated.alive} hp=${treated.hp.toInt} pos=(${treated.x.toInt},${treated.y.toInt})")
+    println(s"DIAG cluster control alive=${control.alive} hp=${control.hp.toInt} pos=(${control.x.toInt},${control.y.toInt})")
+    assert(treated.alive, "the cluster-aware flee still fed the blade between the guns")
+    assert( ! control.alive, "the plain flee survived between the guns - the scenario does not discriminate")
+  }
 }
