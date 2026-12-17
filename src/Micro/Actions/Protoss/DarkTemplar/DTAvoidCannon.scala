@@ -20,8 +20,10 @@ import Utilities.?
  * the nudge and the evade feed traded it to death in twelve
  * frames. One dedicated owner now: remembered completed
  * cannons (likelyStillThere, fog included) keep the blade
- * outside 7.3 tiles edge-to-edge - the same keep-out the army
- * holds - latched until clear past eight, stepping straight
+ * outside 7.5 tiles edge-to-edge - the army keep-out plus a
+ * fifth of a tile (owner order: blades kept breathing in and
+ * out of the 7.3 edge, trading March/Avoid/Evade frames inside
+ * real gun range) - latched until clear past eight, stepping straight
  * back out whenever momentum carries it deeper. Inside the
  * ring it may still swipe prey already at its feet; it never
  * circles, pushes or hunts past the gun. Unfinished cannons
@@ -39,8 +41,11 @@ object DTAvoidCannon extends BehaviorContract {
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /** Keep-out edge, in tiles (owner order): inside this of a
-    * completed cannon the blade is on the gun's ground. */
-  val keepOutTiles: Double = 7.3
+    * completed cannon the blade is on the gun's ground. The
+    * army floor plus 0.2 - blades kept re-entering at 7.3 on
+    * march momentum and trading avoid/evade frames inside
+    * real range (BetaStar f9805 series). */
+  val keepOutTiles: Double = 7.5
 
   /** Release edge, in tiles: past this the hunt owns the blade
     * again - latch entry at the keep-out, release a stride past. */

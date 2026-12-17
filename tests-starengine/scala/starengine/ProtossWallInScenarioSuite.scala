@@ -470,4 +470,103 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
     assert(controlMin >= 590.0, "the control hull moved without the creep - the scenario does not discriminate")
     assert(strippedMin >= 590.0, "the stripped hull crept below the shield floor")
   }
+
+  test("at dragoon parity the chewer shoots the passing zealot instead of flapping retreat") {
+    // Owner order (BetaStar f6906 flap): while the wall mission
+    // stands, engagement claims the frame above the parity gate -
+    // a zealot walking past point-blank gets shot, not a duel
+    // retreat alternating with formation dress standing still.
+    // Control mirrors the old decline: duel retreat owns the
+    // hull, the zealot crosses untouched.
+    class ParityPilot(zealot: Body, gateway: Body, hoisted: Boolean) extends Pilot {
+      override def direct(me: Body, world: World): Directive = {
+        val zealotInRange = zealot.alive && me.dist(zealot) <= me.rangeAgainst(zealot)
+        if (hoisted && zealotInRange) return Chase(zealot)
+
+        if ( ! hoisted) {
+          // Old flow declined at parity; the duel retreat mirror
+          // owns the hull from outside its own range.
+          if (zealot.alive && me.dist(zealot) <= 160.0) {
+            val dx = me.x - zealot.x
+            val dy = me.y - zealot.y
+            val d = math.max(1.0, math.hypot(dx, dy))
+
+            return MoveTo(me.x + dx / d * 256.0, me.y + dy / d * 256.0)
+          }
+
+          return Hold
+        }
+        // Parity creep (new flow): tenth-tile steps at the wall.
+        val dx = gateway.x - me.x
+        val dy = gateway.y - me.y
+        val d = math.max(1.0, math.hypot(dx, dy))
+        MoveTo(me.x + dx / d * (ProtossWallIn.creepStepTiles * 32.0), me.y + dy / d * (ProtossWallIn.creepStepTiles * 32.0))
+      }
+    }
+
+    def runParity(hoisted: Boolean): (Body, Body) = {
+      val dragoon = new Body(Protoss.Dragoon, 0.0, 0.0, Protoss.Dragoon.maxTotalHealth)
+      val second = new Body(Protoss.Dragoon, -1000.0, 0.0, Protoss.Dragoon.maxTotalHealth)
+      val zealot = new Body(Protoss.Zealot, -600.0, 100.0, Protoss.Zealot.maxTotalHealth)
+      val gateway = new Body(Protoss.Gateway, 900.0, 0.0, Protoss.Gateway.maxTotalHealth)
+      gateway.passive = true
+      val foeD1 = new Body(Protoss.Dragoon, 2000.0, 300.0, Protoss.Dragoon.maxTotalHealth)
+      val foeD2 = new Body(Protoss.Dragoon, 2000.0, -300.0, Protoss.Dragoon.maxTotalHealth)
+      val zealotPilot = new Pilot {
+        override def direct(me: Body, world: World): Directive = MoveTo(900.0, 100.0)
+      }
+      val pilots: Map[Body, Pilot] = Map[Body, Pilot](
+        dragoon -> new ParityPilot(zealot, gateway, hoisted),
+        second -> new Pilots.Hold,
+        zealot -> zealotPilot,
+        foeD1 -> new Pilots.Hold,
+        foeD2 -> new Pilots.Hold)
+      val world = new World(Seq(dragoon, second), Seq(zealot, gateway, foeD1, foeD2), pilots, Seq.empty)
+      var f = 0
+      while (f < 600) { world.step(); f += 1 }
+      (dragoon, zealot)
+    }
+
+    val (treated, treatedZealot) = runParity(hoisted = true)
+    val (control, controlZealot) = runParity(hoisted = false)
+    println(s"DIAG parity treated dragoonX=${treated.x.toInt} zealotHp=${treatedZealot.hp.toInt} control dragoonX=${control.x.toInt} zealotHp=${controlZealot.hp.toInt}")
+    assert(treatedZealot.hp <= 140.0, "the passing zealot crossed untouched under the hoisted engagement")
+    assert(controlZealot.hp == controlZealot.maxHp, "the control zealot was shot without the hoist - the scenario does not discriminate")
+  }
+
+  test("a wounded holder creeps at the wall instead of planting under ProtossWallHold") {
+    // Owner order (BetaStar f10440 flap): while the mission
+    // stands, the wounded branch creeps a tenth tile at the
+    // nearest building instead of holding in place alternating
+    // with formation dress. Control is the old hold.
+    class WoundPilot(target: Body, creeps: Boolean) extends Pilot {
+      override def direct(me: Body, world: World): Directive = {
+        val wounded = me.maxHp - me.hp >= ProtossWallIn.withdrawWound
+        if (wounded && creeps) {
+          val dx = target.x - me.x
+          val dy = target.y - me.y
+          val d = math.max(1.0, math.hypot(dx, dy))
+          MoveTo(me.x + dx / d * (ProtossWallIn.creepStepTiles * 32.0), me.y + dy / d * (ProtossWallIn.creepStepTiles * 32.0))
+        } else if (wounded) Hold
+        else Chase(target)
+      }
+    }
+
+    def runWound(creeps: Boolean): Body = {
+      val dragoon = new Body(Protoss.Dragoon, 0.0, 0.0, 100.0)
+      val gateway = new Body(Protoss.Gateway, 600.0, 0.0, Protoss.Gateway.maxTotalHealth)
+      gateway.passive = true
+      val pilot = new WoundPilot(gateway, creeps)
+      val world = new World(Seq(dragoon), Seq(gateway), Map(dragoon -> pilot), Seq.empty)
+      var f = 0
+      while (f < 600) { world.step(); f += 1 }
+      dragoon
+    }
+
+    val treated = runWound(creeps = true)
+    val control = runWound(creeps = false)
+    println(s"DIAG woundcreep treatedX=${treated.x.toInt} controlX=${control.x.toInt}")
+    assert(treated.x >= 32.0, "the wounded hull never crept off its hold point")
+    assert(control.x == 0.0, "the control hull moved under the old hold - the scenario does not discriminate")
+  }
 }

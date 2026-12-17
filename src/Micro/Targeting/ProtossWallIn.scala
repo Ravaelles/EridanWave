@@ -192,6 +192,76 @@ object ProtossWallIn extends BehaviorContract {
   def creepReady(shieldPoints: Int, framesSinceAttack: Int, attackingNow: Boolean, movedTiles: Double): Boolean =
     shieldsHold(shieldPoints) && framesSinceAttack > creepQuietFrames && ! attackingNow && movedTiles <= 0.0
 
+  /**
+   * Wall-in verdict (owner order, one decider): the situation of
+   * a dragoon in the wall fight, read top-first by check() - the
+   * leg used to be a chain of early returns whose accidental
+   * order let gates steal frames from engagement (holds and
+   * formation dress flapping while a zealot walked past).
+   *
+   * 1. inside the cannon floor: step back out - attacked a
+   *    quarter tile a frame, quiet to the ring edge;
+   * 2. a hittable target in reach: kite away when wounded,
+   *    cooling-low, below the squad mean under fire, or pressed
+   *    close - otherwise stand and shoot;
+   * 3. nothing hittable: creep a tenth tile at the wall while
+   *    the mission stands (parity, wounded, or quiet hulls) -
+   *    retreat and formation never own a mission dragoon;
+   * 4. otherwise advance on the pick (masonry walk-in).
+   * Only a stripped hull with nothing to shoot, a hull outside
+   * the trigger, or a pieceless choke declines.
+   */
+  sealed trait Verdict
+  object Verdict {
+
+    case object StepBackAttacked extends Verdict
+
+    case object StepOutOfCannon extends Verdict
+
+    case object KiteAway extends Verdict
+
+    case object Shoot extends Verdict
+
+    case object CreepForward extends Verdict
+
+    case object Advance extends Verdict
+
+    case object Decline extends Verdict
+  }
+
+  def decide(
+      underAttack: Boolean,
+      edgeTilesToCannon: Double,
+      shields: Int,
+      cooldownLeft: Int,
+      canFight: Boolean,
+      hittableWorker: Boolean,
+      hittableWarrior: Boolean,
+      pieceInRange: Boolean,
+      wounded: Boolean,
+      belowMeanAttacked: Boolean,
+      foeTooCloseNow: Boolean,
+      shieldsUpNow: Boolean,
+      insideTrigger: Boolean,
+      hasPieces: Boolean,
+      atParity: Boolean,
+      quietReady: Boolean): Verdict = {
+    if (stepBackWhenAttacked(underAttack, edgeTilesToCannon)) return Verdict.StepBackAttacked
+    if (edgeTilesToCannon < cannonStandTiles) return Verdict.StepOutOfCannon
+
+    val hittable = canFight && (hittableWorker || hittableWarrior || pieceInRange)
+    if (hittable) {
+      val kite = wounded || belowMeanAttacked || shouldKite(shields, cooldownLeft) || foeTooCloseNow
+
+      return if (kite) Verdict.KiteAway else Verdict.Shoot
+    }
+
+    if ( ! shieldsUpNow || ! insideTrigger || ! hasPieces) return Verdict.Decline
+    if (atParity || wounded || quietReady) return Verdict.CreepForward
+
+    Verdict.Advance
+  }
+
   /** Holders need shields up: below this the hull retreats instead of
     * standing under the guns. */
   val minHoldShields: Int = 20
@@ -275,38 +345,38 @@ object ProtossWallIn extends BehaviorContract {
     }
 
     if ( ! Protoss.Dragoon(unit)) return false
-    // Wall-in outranks retreat (owner order, BetaStar grind): this
-    // leg runs above the retreat verdicts in TopPriority, and the
-    // old held-verdict stand-down here was the flap - the mission
-    // designates, retreat walks home, designation re-issues.
-    // Stripped hulls never grind (owner order): below twenty shields
-    // pressing hard means donating - the hull stands down instead.
-    if ( ! shieldsUp(unit.shieldPoints)) return false
 
-    // Cannon trigger (owner order): the mission engages only
-    // inside fifteen tiles of a live cannon - farther out the
-    // march owns the walk in like any other objective.
-    if (nearestCannonTiles >= cannonTriggerTiles) return false
-
+    // Gather (one vintage): every read the verdict needs, once -
+    // the old chain recomputed each leg on its own vintage and
+    // drifted (owner order, one decider).
     val centroid = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
     val choke = Chokes.enemyNaturalChoke
     val pieces = choke.map(wallPiecesNear).getOrElse(Seq.empty)
-    if (pieces.isEmpty) return false
+    val home = With.geography.ourMain.heart
+    val cannonGround = Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(
+      _.tile.groundTiles(home)).map(_.tile.groundTiles(home).toDouble).getOrElse(Double.PositiveInfinity)
+    val localScore = unit.combatEval() * 100.0
+    val advantaged = Tactic.ForceGlobalAttack.staticAdvantaged(
+      Tactic.ForceGlobalAttack.globallyWeak(ArmyStrength.score(
+        With.battles.globalAttack.us.skimStrengthUnits,
+        With.battles.globalAttack.enemy.skimStrengthUnits)),
+      CannonDiscipline.advantaged(localScore),
+      localScore)
+    val softestWorkerNow = Maff.minBy(unit.matchups.targetsInRange.view.filter(t =>
+      t.alive && t.unitClass.isWorker && unit.canAttack(t)))(_.totalHealth)
+    val weakestFoeNow = Maff.minBy(unit.matchups.targetsInRange.view.filter(t =>
+      t.alive && t.unitClass.isWarrior && unit.canAttack(t)))(_.totalHealth)
 
+    // (Shields/trigger/pieces gates are verdict inputs now -
+    // see decide() below: stripped hulls decline there, holders
+    // inside the trigger with pieces to chew never stand down.
+    // Wall-in outranks retreat in TopPriority as before.)
     val withdrawing = woundLatched(unit.id, woundOf(unit))
-    if ( ! shouldFightWall(withdrawing, With.self.supplyUsed200, With.self.minerals)) {
-      // Holders stand only unpressured and shielded: mobile guns on top
-      // or collapsed shields lift the mission - the hull retreats
-      // instead of donating itself under the wall. Static fire alone
-      // never lifts it: grinding under it is the job.
-      val pressedByUnits = unit.matchups.threatsInRange.exists(t => ! t.unitClass.isBuilding)
-      if (pressedByUnits || ! shieldsHold(unit.shieldPoints)) return false
-
-      unit.agent.act("ProtossWallHold")
-      Commander.hold(unit)
-
-      return true
-    }
+    val wounded = ! shouldFightWall(withdrawing, With.self.supplyUsed200, With.self.minerals)
+    // (The old wound-hold branch retired into the verdict:
+    // wounded feeds KiteAway when a target is hittable and
+    // CreepForward when none is - decide() below owns it.)
 
     // Dragoon count, LOCAL (owner order, BetaStar wall-in delay):
     // combat evaluation at a wall is poisoned by the cannons
@@ -325,239 +395,196 @@ object ProtossWallIn extends BehaviorContract {
       u.alive && Protoss.Dragoon(u) && chokePx.pixelDistance(u.pixel) <= cannonTriggerTiles * 32.0)
     val foeDragoons = With.units.enemy.count(e =>
       e.alive && Protoss.Dragoon(e) && chokePx.pixelDistance(e.pixel) <= cannonTriggerTiles * 32.0)
-    if ( ! dragoonAdvantage(oursDragoons, foeDragoons) && ! overrideNow(With.self.supplyUsed200, With.self.minerals)) return false
+    // Parity flag (owner order): at dragoon parity the masonry
+    // chew stays gated below, but the hull still claims its
+    // frame with a creep step (after the floor/kite legs) -
+    // declining here handed the dragoon to duel retreat and
+    // formation flaps while the wall stood (f10440 series).
+    val atParity = ! dragoonAdvantage(oursDragoons, foeDragoons) && ! overrideNow(With.self.supplyUsed200, With.self.minerals)
 
-    // Near-side chew (owner order): whatever is in range and closer to
-    // our main, by ground, than the nearest cannon is the near side -
-    // the line chews toward home, never past the guns.
-    val home = With.geography.ourMain.heart
-    val cannonGround = Maff.minBy(With.units.enemy.view.filter(e =>
-      e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(
-      _.tile.groundTiles(home)).map(_.tile.groundTiles(home).toDouble).getOrElse(Double.PositiveInfinity)
-    // Local +50% (owner order): the cannon bar reads the wall fight,
-    // not the map - globally weak lines grind it only with a crushing
-    // +100% local edge. Guns answer on the foe side (the shared
-    // combatEval skim, same as the duel and the pick filters): an empty
-    // warrior window must never read as advantage in front of the gun
-    // it fears. (localSkim above stays warriors-only: it feeds the
-    // outgunned bar, which has its own suite-pinned meaning.)
-    val localScore = unit.combatEval() * 100.0
-    val advantaged = Tactic.ForceGlobalAttack.staticAdvantaged(
-      Tactic.ForceGlobalAttack.globallyWeak(ArmyStrength.score(
-        With.battles.globalAttack.us.skimStrengthUnits,
-        With.battles.globalAttack.enemy.skimStrengthUnits)),
-      CannonDiscipline.advantaged(localScore),
-      localScore)
-    // Attacked step-back (owner order): inside the floor and
-    // taking fire, the chewer steps straight back a quarter tile
-    // per frame until out - at or above the squad mean it used
-    // to plant and donate volleys at the ring point. The focus
-    // stays on non-cannon targets; survival walks out of range.
-    if (stepBackWhenAttacked(unit.underAttack, nearestCannonTiles)) {
-      val cannon = nearestCannon.get
-      unit.agent.act("ProtossWallKite")
-      Commander.move(unit, cannon.pixel.project(unit.pixel,
-        unit.pixelDistanceCenter(cannon.pixel) + attackedStepBackTiles * 32.0).walkablePixel)
-
-      return true
-    }
-
-    // Cannon floor (owner order): never inside 7.5 tiles of a live
-    // cannon - step off to the ring instead of returning the frame
-    // to retreat over whose edge it is (the old keep-off return was
-    // the BetaStar flap: mission designates, retreat walks home,
-    // mission re-designates). Past the ring the cannon cannot
-    // answer and the near side is chewable. The destination is
-    // measured edge-to-edge like the trigger (owner order): the
-    // old center-based point landed hulls back inside real range.
-    if (nearestCannonTiles < cannonStandTiles) {
-      val cannon = nearestCannon.get
-      unit.agent.act("ProtossWallKite")
-      Commander.move(unit, cannon.pixel.project(unit.pixel,
-        unit.pixelDistanceCenter(cannon.pixel) + (cannonStandTiles - nearestCannonTiles) * 32.0).walkablePixel)
-
-      return true
-    }
-
-    // Kite home (owner order): at the choke itself and far from
-    // our main, every step-off below heads for the main heart
-    // instead of sideways off the attacker - sideways mills ran
-    // chewers back into the wall fire they stepped off from.
-    // Already within fifteen ground tiles of main, the radial
-    // step-off stands as before.
-    val kiteHome = kitesHome(
-      unit.tileDistanceCenter(chokePx) * Maff.inv32,
-      RetreatHome.distMainTiles(unit))
-    def kiteDestination(foe: UnitInfo): Pixel =
-      if (kiteHome) home.center
-      else foe.pixel.project(unit.pixel, unit.pixelRangeAgainst(foe) + 32.0).walkablePixel
-
-    // Attacked and below the squad mean (owner order): a chewer
-    // taking fire on a below-average hull kites off instead of
-    // trading in place - the healthy line keeps the chew, the
-    // weakest hull stops donating volleys. At or above the mean
-    // it stands and spends, as before.
+    // (Near-side home/cannonGround and the local +50% cannon bar
+    // are gathered above with the rest of the verdict inputs.)
+    // Remaining gathers for the verdict (kite reference, quiet
+    // creep readiness, chewable pieces in reach).
     val squadDragoonHp = unit.squad.toSeq.flatMap(_.units.view
       .filter(o => o.alive && Protoss.Dragoon(o)).map(_.totalHealth))
     val attacker = Maff.minBy(unit.matchups.threatsInRange)(unit.pixelDistanceEdge(_))
-    if (unit.underAttack && belowSquadAverage(unit.totalHealth, squadDragoonHp) && attacker.isDefined) {
-      val foe = attacker.get
-      unit.agent.act("ProtossWallKite")
-      Commander.move(unit, kiteDestination(foe))
-
-      return true
-    }
-
-    // Foe on top (owner order): any warrior inside three tiles
-    // steps the chewer off before it trades the volley.
+    val belowMeanAttacked = unit.underAttack && belowSquadAverage(unit.totalHealth, squadDragoonHp) && attacker.isDefined
     val nearestFoe = Maff.minBy(unit.matchups.threats.view.filter(t =>
       t.alive && t.unitClass.isWarrior && ! t.unitClass.isBuilding))(unit.pixelDistanceEdge(_))
-    if (nearestFoe.exists(foe => foeTooClose(unit.pixelDistanceEdge(foe) * Maff.inv32))) {
-      val foe = nearestFoe.get
-      unit.agent.act("ProtossWallKite")
-      Commander.move(unit, kiteDestination(foe))
-
-      return true
-    }
-
-    // Workers first (owner order): a hittable worker in reach dies
-    // before warriors and masonry - the assault harvests the base
-    // economy instead of trading with its screen. Weakest first.
-    val softestWorker = Maff.minBy(unit.matchups.targetsInRange.view.filter(t =>
-      t.alive && t.unitClass.isWorker && unit.canAttack(t)))(_.totalHealth)
-    if (softestWorker.isDefined && unit.squadIntent.canFight) {
-      softestWorker.foreach(w => {
-        unit.agent.toAttack = Some(w)
-        unit.agent.toAttackSource = "wall-in"
-        unit.agent.act("ProtossWallWorkers")
-        Commander.attack(unit, w)
-      })
-
-      return true
-    }
-
-    // Units first (owner order, Drag_v_LingsUpg): a hittable warrior in
-    // range outranks the masonry - designate the most wounded one
-    // instead of the wall piece, so the line answers contact
-    // instead of chewing past it. No cover veto here: the warrior is
-    // already in range, so answering it costs no walk into cover -
-    // the open-field covered chase (FightRules) keeps its veto
-    // outside the mission.
-    val weakestFoe = Maff.minBy(unit.matchups.targetsInRange.view.filter(t =>
-      t.alive && t.unitClass.isWarrior && unit.canAttack(t)))(_.totalHealth)
-    if (weakestFoe.isDefined && unit.squadIntent.canFight) {
-      weakestFoe.foreach(w => {
-        unit.agent.toAttack = Some(w)
-        unit.agent.toAttackSource = "wall-in"
-        unit.agent.act("ProtossWallUnits")
-        Commander.attack(unit, w)
-      })
-
-      return true
-    }
-
-    // Advance preference (owner order): nothing hittable in reach
-    // yet - walk at the nearest worker or warrior standing outside
-    // the ring before walking at masonry. Foes inside the ring are
-    // never approached (reaching them crosses the floor), and the
-    // building pick below still owns pieces the line can chew.
-    val approachFoe = Maff.minBy(unit.matchups.targets.view.filter(t =>
-      t.alive && t.visible && ! t.unitClass.isBuilding && unit.canAttack(t) &&
-        t.pixelDistanceEdge(nearestCannon.get) * Maff.inv32 >= cannonStandTiles))(
-      unit.pixelDistanceEdge(_))
-    if (approachFoe.isDefined && unit.squadIntent.canFight) {
-      approachFoe.foreach(w => {
-        unit.agent.toAttack = Some(w)
-        unit.agent.toAttackSource = "wall-in"
-        unit.agent.act("ProtossWallApproach")
-        Commander.attack(unit, w)
-      })
-
-      return true
-    }
-
-    // Creep forward (owner order): nothing hittable in reach,
-    // shields up, gun quiet past thirty-five frames, not
-    // attacking now, position unchanged for five - the chewer
-    // takes a tenth-tile step at the nearest non-cannon piece
-    // instead of planting at standoff while the wall stands.
-    // Cannons are never creep targets: the step-back and floor
-    // legs above own the guns' ground.
-    val creepPiece = Maff.minBy(pieces.view.filter(p => ! Protoss.PhotonCannon(p)))(unit.pixelDistanceEdge(_))
-    if (creepPiece.isDefined && creepReady(
-      unit.shieldPoints,
-      With.framesSince(unit.lastFrameStartingAttack),
-      unit.order == Orders.AttackUnit,
-      unit.pixelDistanceCenter(unit.previousPixel(creepStillFrames)) * Maff.inv32)) {
-      val piece = creepPiece.get
-      unit.agent.act("ProtossWallCreep")
-      Commander.move(unit, unit.pixel.project(piece.pixel, creepStepTiles * 32.0).walkablePixel)
-
-      return true
-    }
-
-    // No shouldFight gate (owner order, BetaStar flap): the sim
-    // vote prices the cannons in and stands the duel down every
-    // frame the mission designates - the flap this leg exists to
-    // end. Called from TopPriority, this leg claims the frame
-    // outright and issues the attack itself.
-
+    val foeCloseNow = nearestFoe.exists(foe => foeTooClose(unit.pixelDistanceEdge(foe) * Maff.inv32))
     val chewable = pieces.view.filter(p =>
       unit.inRangeToAttack(p) &&
       p.tile.groundTiles(home) < cannonGround &&
       CannonDiscipline.mayPickCannon(Protoss.PhotonCannon(p), advantaged, inOurRange = true)).toSeq
-    val hittableGuns = chewable.filter(p =>
-      p.unitClass.isStaticDefense)
-    // The approach tier obeys the same pick rule: walking at a vetoed
-    // cannon to stand next to it is the same donation one frame later,
-    // so far masonry owns the walk in and nothing owns a vetoed gun.
-    // No pick means no order: the duel owns a quiet frame outright
-    // instead of holding a stale destination under the guns.
-    // Approach floor (review fix): a piece standing inside the
-    // cannon ring is never walked at - the walk-in crosses the
-    // floor, the floor steps back out, and the hull flaps on the
-    // ring edge forever. Chewable (already in range) is exempt:
-    // standing at the ring shooting inward costs no walk.
-    val approachable = pieces.view.filter(p =>
-      p.tile.groundTiles(home) < cannonGround &&
-        Maff.minBy(With.units.enemy.view.filter(e =>
-          e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(p.pixelDistanceEdge(_))
-          .forall(cannon => p.pixelDistanceEdge(cannon) * Maff.inv32 >= cannonStandTiles) &&
-        CannonDiscipline.mayPickCannon(Protoss.PhotonCannon(p), advantaged, inOurRange = false)).toSeq
-    val pick = NearestShot.weakestGun(hittableGuns)
-      .orElse(Maff.minBy(chewable)(_.pixelDistanceCenter(centroid)))
-      .orElse(Maff.minBy(approachable)(_.pixelDistanceCenter(centroid)))
-    pick.foreach(piece => {
-      unit.agent.toAttack = Some(piece)
-        unit.agent.toAttackSource = "wall-in"
-      // Kite while cooling (owner order): chewing with low shields and
-      // a cold gun plants volleys into the answer - step off to the
-      // standoff instead, the way KiteAway spends movement, never fire.
-      // Hot guns still spend; the weak standoff below owns the rest.
-      // Out of range the approach below still owns the walk in.
-      if (unit.inRangeToAttack(piece) && shouldKite(unit.shieldPoints, unit.cooldownLeft)) {
-        unit.agent.act("ProtossWallKite")
-        val standTiles = ProtossWallIn.weakStandTiles(unit.pixelRangeAgainst(piece) * Maff.inv32)
-        Commander.move(unit, piece.pixel.project(unit.pixel, standTiles * 32.0).walkablePixel)
-      }
-      // Weak chewers stand a tile and a half further out (owner order):
-      // below sixty HP the hull holds past its own reach instead of
-      // grinding inside cannon range. In range it still spends - with
-      // Singularity that outranges the cannons; out of range it backs
-      // off to the standoff or holds it instead of donating.
-      if (unit.totalHealth < ProtossWallIn.weakHp) {
-        unit.agent.act("ProtossWallWeak")
-        val standTiles = ProtossWallIn.weakStandTiles(unit.pixelRangeAgainst(piece) * Maff.inv32)
-        if (unit.inRangeToAttack(piece)) Commander.attack(unit, piece)
-        else if (unit.pixelDistanceEdge(piece) * Maff.inv32 < standTiles)
-          Commander.move(unit, piece.pixel.project(unit.pixel, standTiles * 32.0).walkablePixel)
-        else Commander.hold(unit)
-      } else {
-        unit.agent.act("ProtossWallIn")
-        Commander.attack(unit, piece)
-      }
-    })
+    val quietReady = creepReady(
+      unit.shieldPoints,
+      With.framesSince(unit.lastFrameStartingAttack),
+      unit.order == Orders.AttackUnit,
+      unit.pixelDistanceCenter(unit.previousPixel(creepStillFrames)) * Maff.inv32)
 
-    pick.isDefined
+    // One verdict (decide above); this match only executes it.
+    val verdict = decide(
+      underAttack = unit.underAttack,
+      edgeTilesToCannon = nearestCannonTiles,
+      shields = unit.shieldPoints,
+      cooldownLeft = unit.cooldownLeft,
+      canFight = unit.squadIntent.canFight,
+      hittableWorker = softestWorkerNow.isDefined,
+      hittableWarrior = weakestFoeNow.isDefined,
+      pieceInRange = chewable.nonEmpty,
+      wounded = wounded,
+      belowMeanAttacked = belowMeanAttacked,
+      foeTooCloseNow = foeCloseNow,
+      shieldsUpNow = shieldsUp(unit.shieldPoints),
+      insideTrigger = nearestCannonTiles < cannonTriggerTiles,
+      hasPieces = pieces.nonEmpty,
+      atParity = atParity,
+      quietReady = quietReady)
+
+    verdict match {
+      case Verdict.Decline => false
+      case Verdict.StepBackAttacked =>
+        // Attacked step-back (owner order): inside the floor and
+        // taking fire, the chewer steps straight back a quarter
+        // tile per frame until out. Focus stays on non-cannon
+        // targets; survival walks out of range.
+        val cannon = nearestCannon.get
+        unit.agent.act("ProtossWallKite")
+        Commander.move(unit, cannon.pixel.project(unit.pixel,
+          unit.pixelDistanceCenter(cannon.pixel) + attackedStepBackTiles * 32.0).walkablePixel)
+        true
+      case Verdict.StepOutOfCannon =>
+        // Cannon floor (owner order): never inside 7.3 tiles of a
+        // live cannon, measured edge-to-edge like the trigger -
+        // step off to the ring instead of returning the frame to
+        // retreat over whose edge it is (the BetaStar flap).
+        val cannon = nearestCannon.get
+        unit.agent.act("ProtossWallKite")
+        Commander.move(unit, cannon.pixel.project(unit.pixel,
+          unit.pixelDistanceCenter(cannon.pixel) + (cannonStandTiles - nearestCannonTiles) * 32.0).walkablePixel)
+        true
+      case Verdict.KiteAway =>
+
+        // Kite away (owner order): wounded / cooling-low /
+        // below-mean-under-fire / pressed-close hulls step off
+        // the volley instead of trading - toward home at the
+        // choke itself (kite home), else radial off the
+        // reference foe; piece references keep the weak
+        // standoff distance. One executor for every trigger.
+        val kiteHome = kitesHome(
+          unit.tileDistanceCenter(chokePx) * Maff.inv32,
+          RetreatHome.distMainTiles(unit))
+        val kiteRef = attacker.orElse(nearestFoe)
+          .orElse(Maff.minBy(chewable)(unit.pixelDistanceEdge(_)))
+        kiteRef.exists(foe => {
+          unit.agent.act("ProtossWallKite")
+          val dest =
+            if (kiteHome) home.center
+            else if (foe.unitClass.isBuilding)
+              foe.pixel.project(unit.pixel, weakStandTiles(unit.pixelRangeAgainst(foe) * Maff.inv32) * 32.0).walkablePixel
+            else foe.pixel.project(unit.pixel, unit.pixelRangeAgainst(foe) + 32.0).walkablePixel
+          Commander.move(unit, dest)
+          true
+        })
+
+      case Verdict.Shoot =>
+        // Stand and shoot (owner order): workers first, then
+        // the weakest warrior, then the nearest chewable piece -
+        // the healthy line's volley, no movement away.
+        val shot = softestWorkerNow.map(w => ("ProtossWallWorkers", w))
+          .orElse(weakestFoeNow.map(w => ("ProtossWallUnits", w)))
+          .orElse(Maff.minBy(chewable)(_.pixelDistanceCenter(centroid)).map(p => ("ProtossWallIn", p)))
+        shot.exists { case (label, target) =>
+          unit.agent.toAttack = Some(target)
+          unit.agent.toAttackSource = "wall-in"
+          unit.agent.act(label)
+          Commander.attack(unit, target)
+          true
+        }
+      case Verdict.CreepForward =>
+        // Creep (owner order): nothing hittable - a tenth-tile
+        // step at the nearest wall building instead of planting
+        // (parity, wounded and quiet hulls all land here; the
+        // floor legs above already guarded this frame's ground).
+        Maff.minBy(pieces)(unit.pixelDistanceEdge(_)).exists(piece => {
+          unit.agent.act("ProtossWallCreep")
+          Commander.move(unit, unit.pixel.project(piece.pixel, creepStepTiles * 32.0).walkablePixel)
+          true
+        })
+      case Verdict.Advance =>
+
+        // Advance preference (owner order): nothing hittable in
+        // reach yet - walk at the nearest worker or warrior
+        // standing outside the ring before walking at masonry.
+        // Foes inside the ring are never approached (reaching
+        // them crosses the floor), and the building pick below
+        // still owns pieces the line can chew.
+        val approachFoe = Maff.minBy(unit.matchups.targets.view.filter(t =>
+          t.alive && t.visible && ! t.unitClass.isBuilding && unit.canAttack(t) &&
+            t.pixelDistanceEdge(nearestCannon.get) * Maff.inv32 >= cannonStandTiles))(
+          unit.pixelDistanceEdge(_))
+        if (approachFoe.isDefined && unit.squadIntent.canFight) {
+          approachFoe.foreach(w => {
+            unit.agent.toAttack = Some(w)
+            unit.agent.toAttackSource = "wall-in"
+            unit.agent.act("ProtossWallApproach")
+            Commander.attack(unit, w)
+          })
+          true
+        } else {
+
+        // (Quiet creep retired into CreepForward via quietReady.)
+
+        // No shouldFight gate (owner order, BetaStar flap): the sim
+        // vote prices the cannons in and stands the duel down every
+        // frame the mission designates - the flap this leg exists to
+        // end. Called from TopPriority, this leg claims the frame
+        // outright and issues the attack itself.
+        val hittableGuns = chewable.filter(_.unitClass.isStaticDefense)
+        // The approach tier obeys the same pick rule: walking at a vetoed
+        // cannon to stand next to it is the same donation one frame later,
+        // so far masonry owns the walk in and nothing owns a vetoed gun.
+        // No pick means no order: the duel owns a quiet frame outright
+        // instead of holding a stale destination under the guns.
+        // Approach floor (review fix): a piece standing inside the
+        // cannon ring is never walked at - the walk-in crosses the
+        // floor, the floor steps back out, and the hull flaps on the
+        // ring edge forever. Chewable (already in range) is exempt:
+        // standing at the ring shooting inward costs no walk.
+        val approachable = pieces.view.filter(p =>
+          p.tile.groundTiles(home) < cannonGround &&
+            Maff.minBy(With.units.enemy.view.filter(e =>
+              e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(p.pixelDistanceEdge(_))
+              .forall(cannon => p.pixelDistanceEdge(cannon) * Maff.inv32 >= cannonStandTiles) &&
+            CannonDiscipline.mayPickCannon(Protoss.PhotonCannon(p), advantaged, inOurRange = false)).toSeq
+        val pick = NearestShot.weakestGun(hittableGuns)
+          .orElse(Maff.minBy(chewable)(_.pixelDistanceCenter(centroid)))
+          .orElse(Maff.minBy(approachable)(_.pixelDistanceCenter(centroid)))
+        pick.foreach(piece => {
+          unit.agent.toAttack = Some(piece)
+          unit.agent.toAttackSource = "wall-in"
+          // Weak chewers stand a tile and a half further out (owner
+          // order): below sixty HP the hull backs off to its
+          // standoff instead of grinding inside cannon range; past
+          // the standoff it creeps a tenth tile at the piece -
+          // never plants (owner order vs BetaStar hold flap). In
+          // range it still spends - with Singularity that outranges
+          // the cannons.
+          if (unit.totalHealth < ProtossWallIn.weakHp) {
+            unit.agent.act("ProtossWallWeak")
+            val standTiles = ProtossWallIn.weakStandTiles(unit.pixelRangeAgainst(piece) * Maff.inv32)
+            if (unit.inRangeToAttack(piece)) Commander.attack(unit, piece)
+            else if (unit.pixelDistanceEdge(piece) * Maff.inv32 < standTiles)
+              Commander.move(unit, piece.pixel.project(unit.pixel, standTiles * 32.0).walkablePixel)
+            else Commander.move(unit, unit.pixel.project(piece.pixel, creepStepTiles * 32.0).walkablePixel)
+          } else {
+            unit.agent.act("ProtossWallIn")
+            Commander.attack(unit, piece)
+          }
+        })
+        pick.isDefined
+        }
+    }
   }
 }

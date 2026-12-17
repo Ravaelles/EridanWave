@@ -123,6 +123,62 @@ class ProtossWallInSuite extends AnyFunSuite {
     assert( ! ProtossWallIn.creepReady(shieldPoints = 20, framesSinceAttack = 36, attackingNow = false, movedTiles = 0.01))
   }
 
+  test("one verdict owns the hull: survival, kite, shoot, creep, advance, decline") {
+    // Owner order (architectural): one decider reads the whole
+    // situation instead of a chain of early returns stealing
+    // frames from each other. Survival beats everything, a
+    // wounded hull with a target kites, a healthy one shoots,
+    // nothing hittable creeps while the mission stands, and
+    // only stripped/out-of-trigger/pieceless hulls decline.
+    def decide(
+        underAttack: Boolean = false,
+        edgeTiles: Double = 10.0,
+        shields: Int = 80,
+        cooldown: Int = 0,
+        canFight: Boolean = true,
+        worker: Boolean = false,
+        warrior: Boolean = false,
+        pieceInRange: Boolean = false,
+        wounded: Boolean = false,
+        belowMeanAttacked: Boolean = false,
+        foeClose: Boolean = false,
+        shieldsUpNow: Boolean = true,
+        insideTrigger: Boolean = true,
+        hasPieces: Boolean = true,
+        atParity: Boolean = false,
+        quietReady: Boolean = false): ProtossWallIn.Verdict =
+      ProtossWallIn.decide(underAttack, edgeTiles, shields, cooldown, canFight,
+        worker, warrior, pieceInRange, wounded, belowMeanAttacked, foeClose,
+        shieldsUpNow, insideTrigger, hasPieces, atParity, quietReady)
+
+    import ProtossWallIn.Verdict._
+    // Survival first, even with a victim in reach.
+    assert(decide(underAttack = true, edgeTiles = 5.0, warrior = true) == StepBackAttacked)
+    assert(decide(edgeTiles = 5.0, warrior = true) == StepOutOfCannon)
+    assert(decide(edgeTiles = 7.3, warrior = true) == Shoot)
+    // Wounded with a target kites away by every trigger.
+    assert(decide(warrior = true, wounded = true) == KiteAway)
+    assert(decide(warrior = true, belowMeanAttacked = true) == KiteAway)
+    assert(decide(pieceInRange = true, shields = 30, cooldown = 6) == KiteAway)
+    assert(decide(warrior = true, foeClose = true) == KiteAway)
+    assert(decide(pieceInRange = true, shields = 31, cooldown = 6) == Shoot)
+    // Healthy with a target stands and shoots - above every gate.
+    assert(decide(worker = true, shieldsUpNow = false) == Shoot)
+    assert(decide(warrior = true, insideTrigger = false) == Shoot)
+    // Nothing hittable: stripped, out of trigger, or pieceless declines.
+    assert(decide(shieldsUpNow = false) == Decline)
+    assert(decide(insideTrigger = false) == Decline)
+    assert(decide(hasPieces = false) == Decline)
+    // Nothing hittable inside the mission: creep claims the frame.
+    assert(decide(atParity = true) == CreepForward)
+    assert(decide(quietReady = true) == CreepForward)
+    assert(decide(wounded = true) == CreepForward)
+    // Advantage with nothing in reach advances on the pick.
+    assert(decide() == Advance)
+    // canFight false kills engagement but not the mission claim.
+    assert(decide(worker = true, canFight = false) == Advance)
+  }
+
   test("weak chewers hold a tile and a half past their own reach") {
     // Owner order: below sixty HP the hull stands further out instead
     // of grinding inside cannon range - with Singularity it still

@@ -4,15 +4,17 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class DTAvoidCannonSuite extends AnyFunSuite {
 
-  test("the keep-out edge is 7.3 tiles, release past eight") {
-    // Owner order (BetaStar double loss): remembered completed
-    // cannons keep the blade outside 7.3 edge-to-edge - the same
-    // keep-out the army holds - latched until past eight.
-    assert(DTAvoidCannon.keepOutTiles == 7.3)
+  test("the keep-out edge is 7.5 tiles, release past eight") {
+    // Owner order (BetaStar double loss, f9805 series): remembered
+    // completed cannons keep the blade outside the edge - the
+    // army 7.3 floor plus 0.2, after blades kept breathing in
+    // and out of the 7.3 edge on march momentum - latched until
+    // past eight.
+    assert(DTAvoidCannon.keepOutTiles == 7.5)
     assert(DTAvoidCannon.releaseTiles == 8.0)
-    assert(DTAvoidCannon.insideKeepOut(7.29))
+    assert(DTAvoidCannon.insideKeepOut(7.49))
     assert(DTAvoidCannon.insideKeepOut(0.0))
-    assert( ! DTAvoidCannon.insideKeepOut(7.3))
+    assert( ! DTAvoidCannon.insideKeepOut(7.5))
     assert( ! DTAvoidCannon.insideKeepOut(12.0))
   }
 
