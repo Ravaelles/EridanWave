@@ -227,6 +227,27 @@ object PackCohesion extends BehaviorContract {
     final case class WalkHome(row: Row, destination: Pixel) extends Verdict
   }
 
+  /** Approach margin past weapon reach, in tiles (owner order,
+    * Steamhammer Sunken oscillation): a hull this close to a
+    * hittable enemy is already engaging - recall standing down
+    * only inside weapon reach walked melee hulls away one step
+    * before the swing, forever trading walk-out/walk-in at the
+    * colony's edge. */
+  val approachTiles: Double = 2.0
+
+  /** In approach (pure pixels for the suite): edge distance within
+    * own reach plus the approach margin. */
+  def inApproach(distEdgePx: Double, rangePx: Double): Boolean =
+    distEdgePx <= rangePx + approachTiles * 32.0
+
+  /** Approach target (thin game seam): a hittable enemy in weapon
+    * reach or inside the approach margin - the read every
+    * cohesion caller passes as the victim flag, so no writer
+    * recalls a hull that is already walking onto its target. */
+  def hasApproachTarget(unit: FriendlyUnitInfo): Boolean =
+    unit.matchups.targetsInRange.nonEmpty ||
+      unit.matchups.targets.exists(t => unit.canAttackWithBonus(approachTiles, t))
+
   /** Cohesion needs a pack, in living warriors (owner order): below
     * two there is nobody to cohere with - a lone hull's anchor is
     * itself, and CoherePack rally-walking it to its own centroid is

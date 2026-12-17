@@ -89,7 +89,7 @@ object BeRushingZealot extends Action {
     PackCohesion.verdict(
       unit, squad,
       retreating        = RetreatVerdict.heldArmy(With.frame),
-      hasTargetInRange  = unit.matchups.targetsInRange.nonEmpty) match {
+      hasTargetInRange  = PackCohesion.hasApproachTarget(unit)) match {
       case PackCohesion.Verdict.WalkHome(_, _) => true
       case PackCohesion.Verdict.StandDown      => false
     }

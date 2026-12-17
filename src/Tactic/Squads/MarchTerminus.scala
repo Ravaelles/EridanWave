@@ -292,7 +292,7 @@ object MarchTerminus {
     // retreat verdict split the army they were sent to join. One
     // kernel row decides both this arm and the march legs below.
     val recallVerdict = PackCohesion.verdict(
-      unit, squad, verdictRetreat, unit.matchups.targetsInRange.nonEmpty)
+      unit, squad, verdictRetreat, PackCohesion.hasApproachTarget(unit))
     val rejoinFirst = recallVerdict match {
       case PackCohesion.Verdict.WalkHome(_, _) => true
       case PackCohesion.Verdict.StandDown      => false
@@ -362,7 +362,7 @@ object MarchTerminus {
           case Some(friend) => (friend, MarchLabel.RallyingToPack, false)
           case None         => (unit.pixel, MarchLabel.WaitingForPack, false)
         }
-      case None if farHome && mainHeart.isDefined && ! rejoinFirst && fixReturn.isEmpty =>
+      case None if farHome && mainHeart.isDefined && ! rejoinFirst && fixReturn.isEmpty && ! PackCohesion.hasApproachTarget(unit) =>
         // A lost healthy hull walks the main outright - no slots, no
         // dress, no advance while fifty-plus tiles out with a small
         // army. The duel still owns contact frames; the march owns the

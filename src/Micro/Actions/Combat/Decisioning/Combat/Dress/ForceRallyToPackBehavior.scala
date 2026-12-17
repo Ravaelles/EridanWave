@@ -66,7 +66,7 @@ object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
     PackCohesion.verdict(
       unit, squad,
       retreating = combat.shouldRetreat,
-      hasTargetInRange = unit.matchups.targetsInRange.nonEmpty) match {
+      hasTargetInRange = PackCohesion.hasApproachTarget(unit)) match {
       case PackCohesion.Verdict.WalkHome(_, destination) =>
         unit.agent.act("CoherePack")
         unit.agent.toAttack = None

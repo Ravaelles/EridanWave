@@ -155,6 +155,18 @@ class PackCohesionSuite extends AnyFunSuite {
     assert(PackCohesion.hasPack(9))
   }
 
+  test("approach margin: a target inside reach plus two tiles already owns the hull") {
+    // Owner order (Steamhammer Sunken oscillation): recall stood
+    // down only inside weapon reach, so a melee hull one step from
+    // its swing was walked away by cohesion, back, away, forever.
+    assert(PackCohesion.approachTiles == 2.0)
+    assert(PackCohesion.inApproach(distEdgePx = 15.0, rangePx = 15.0))
+    assert(PackCohesion.inApproach(distEdgePx = 79.0, rangePx = 15.0))
+    assert( ! PackCohesion.inApproach(distEdgePx = 80.0, rangePx = 15.0))
+    assert(PackCohesion.inApproach(distEdgePx = 256.0, rangePx = 192.0))
+    assert( ! PackCohesion.inApproach(distEdgePx = 257.0, rangePx = 192.0))
+  }
+
   test("cohesion stands down inside six ground tiles of the main") {
     // Owner order (Steamhammer circle): near home the army poses
     // and defends where it stands; recall walks there only traded

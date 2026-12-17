@@ -148,7 +148,7 @@ object MarchLegs extends BehaviorContract {
       matesNear = matesNearSoft,
       distSlotTiles = unit.stationEngage.map(station => unit.pixelDistanceCenter(station) * Maff.inv32).getOrElse(Double.PositiveInfinity),
       nearestFoeTiles = nearestFoeTilesSoft,
-      targetsInRangeEmpty = unit.matchups.targetsInRange.isEmpty) match {
+      targetsInRangeEmpty = ! PackCohesion.hasApproachTarget(unit)) match {
       case PackCohesion.Verdict.WalkHome(_, destination) => (true, Some(destination))
       case PackCohesion.Verdict.StandDown                => (false, None)
     }
@@ -176,7 +176,7 @@ object MarchLegs extends BehaviorContract {
       ! Protoss.Reaver(unit) && ! Protoss.DarkTemplar(unit)
     val recallVerdict =
       if (recallEligible) PackCohesion.verdict(
-        unit, squad, verdictRetreat, unit.matchups.targetsInRange.nonEmpty)
+        unit, squad, verdictRetreat, PackCohesion.hasApproachTarget(unit))
       else PackCohesion.Verdict.StandDown
     val (recalling, recallRow, cohesionHome) = recallVerdict match {
       case PackCohesion.Verdict.WalkHome(row, destination) => (true, Some(row.label), Some(destination))
@@ -205,7 +205,7 @@ object MarchLegs extends BehaviorContract {
     // it, so Shuttles, eyes and lone templars never plant.
     // Computed here so drill slots and dress holds below both read it.
     val contactHold = MarchDress.holdForContact(
-      unit.matchups.targetsInRange.nonEmpty,
+      PackCohesion.hasApproachTarget(unit),
       unit.matchups.threatsInRange.exists(_.canAttack(unit))) &&
       MarchDress.holdsContactVsZerg(Protoss.Dragoon(unit), With.enemies.exists(_.isZerg)) &&
       unit.canAttack &&
