@@ -1,0 +1,75 @@
+# StarEngine: modeled, approximated, missing
+
+StarEngine (tests-starengine/) models unit-vs-unit combat and
+movement faithfully enough to judge behavior locally: pilots
+decide (mirroring production seams/kernels), the engine owns
+physics. This file is the gap inventory - what the engine
+cannot say yet, learned from the BetaStar cannon series and
+the wall-in micro-step work. Additions ship opt-in
+(World flags / per-body state defaults): pooled behavior stays
+bit-for-bit identical, so the 100+ existing suites never move
+under a new feature.
+
+## Modeled faithfully
+
+- Real UnitType tables: speed, ranges, damage, cooldowns,
+  sight, splash radii, build frames.
+- Cooldowns, attack lock, order-change reissue cost, chase
+  stop-at-reach for statics.
+- Upgrades: range bonuses (Singularity/U-238/Charon/Muscular),
+  weapon levels, armor levels.
+- Fog of war: sight stamping, visible/known foes, last-seen
+  frame+pixel. Cloak + detector coverage for targeting.
+- Transports (slots, riding cargo, death with hull), PS storm
+  casts with cast delay (ours only), blocked-rect queries,
+  static leashes, opt-in bugged Reaver static launch.
+
+## Approximated (documented in Body/World)
+
+- Instant acceleration, instant damage (no projectiles/scarab
+  flight), radial splash full+half, storms instant flat in the
+  landing frame, point-body distances (center-based).
+- Shield split (World.splitShields opt-in): shields soak
+  unarmored before hull, regen after a quiet window
+  (ShieldRegenDelayFrames/FramesPerPoint in World - BW exposes
+  no regen numbers, corrections land in that one home).
+- Pylon psi radius center-to-center (World.PsiRadiusPx).
+
+## Missing, ranked by pain felt
+
+1. **Economy/macro pipeline** - no minerals/gas/supply, no
+   production queue, no placement/power grids. The whole
+   "cannon never warps" defect class lived there; scenarios
+   mirror the gate arithmetic by hand (CannonWarpStall) -
+   correct but only as faithful as the mirror. A macro-lite
+   harness (bank + income + queue calling the production
+   kernels) is the biggest remaining lift.
+2. **Construction was missing** - warp-in timers lived in
+   pilots. Now Body carries remainingBuildFrames/warpStarted
+   and World ticks warps only while powered, with a BuildAt
+   directive mirroring the shipped Build leg (Protoss scope:
+   builder starts, warp walks alone). Native cannon-warp
+   scenarios no longer need pilot timers.
+3. **Command latency** - orders execute the frame they are
+   issued. Production kernels assume 2-4f latency in places
+   (VolleyWaste, reaction agency); an opt-in order buffer
+   would make duel/kite timing exact.
+4. **Acceleration** - BWAPI exposes per-type acceleration;
+   instant top speed flatters retreat/dress timing scenarios.
+5. **Collision** - bodies pass through each other and walls;
+   separation/cohesion geometry is pilot convention only.
+   Pairwise push as a Constraint is the cheap form.
+6. **Fog expiry** - knownFoes memory is sticky forever;
+   production likelyStillThere expires. A TTL read is small.
+7. **Burrow** - lurker burrow (shoots, cannot move, hidden
+   without detection) has no flag; cloak covers targeting,
+   movement lock does not exist.
+8. **Foe casters** - storms are ours-only; foe storm/ht play
+   cannot be modeled today.
+
+## Rule for additions
+
+Opt-in or per-body default-off, one home for constants,
+scenario proof that discriminates (treatment vs control),
+full starengine run green before commit. Pilots mirror seams;
+the engine owns physics - never the reverse.

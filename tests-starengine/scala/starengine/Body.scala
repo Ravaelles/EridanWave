@@ -10,10 +10,12 @@ import bwapi.UpgradeType
  * (UnitType tables - no hardcoded movement numbers, the one rule of this
  * engine). Pixels everywhere, like the game reports them. Simplifications,
  * all documented here: constant top speed with instant stops (no
- * acceleration or braking), one pooled hit-point bar (no shield/hull
- * split), instant damage on the firing frame (no projectiles, no scarab
- * flight), radial splash as full-plus-half (no divisor ladder), storms as
- * instant flat damage in the cast frame (no lingering field).
+ * acceleration or braking), one pooled hit-point bar by default (the
+ * opt-in shield split in World.splitShields divides it when a scenario
+ * needs real shields), instant damage on the firing frame (no
+ * projectiles, no scarab flight), radial splash as full-plus-half (no
+ * divisor ladder), storms as instant flat damage in the cast frame (no
+ * lingering field).
  */
 final class Body(val kind: UnitClass, var x: Double, var y: Double, var hp: Double) {
 
@@ -45,6 +47,46 @@ final class Body(val kind: UnitClass, var x: Double, var y: Double, var hp: Doub
 
   /** Spell energy (High Templars start scenarios charged, everyone else at zero). */
   var energy: Int = 0
+
+  /**
+   * Shield portion of the pooled bar (split-shields opt-in, see
+   * World.splitShields): NaN reads pooled mode - the bar is one
+   * pool and hp is all there is, exactly as before. World
+   * initializes shields from the total on first step (shields
+   * first, hull is hp - shields); damage soaks shields at the
+   * unarmored value before spilling to hull at the armored
+   * value, and shields regen after quiet (constants in World).
+   * `hp` stays the TOTAL throughout, so lossFraction and every
+   * existing read hold bit-for-bit in pooled mode.
+   */
+  var shields: Double = Double.NaN
+
+  def shieldPoints: Double = if (shields.isNaN) 0.0 else shields
+
+  /** Unarmored hit value this attacker deals (shields ignore armor). */
+  def damageVsShields(victim: Body): Int = {
+    val air = victim.kind.isFlyer
+    math.max(1, (if (air) kind.effectiveAirDamage else kind.effectiveGroundDamage) + weaponLevel(air))
+  }
+
+  /**
+   * Apply one hit from raw numbers (the engine's damage seam):
+   * `full` is the unarmored value, `net` the armor-netted one.
+   * Pooled mode subtracts net from the bar, exactly as before.
+   * Split mode soaks shields at full first; any spill reaches
+   * hull at the net rate scaled to the spilled fraction.
+   */
+  def takeHit(full: Int, net: Int): Unit = {
+    if (shields.isNaN) {
+      hp = math.max(0, hp - net)
+    } else {
+      val soaked = math.min(shields, full.toDouble)
+      shields -= soaked
+      val spill = full - soaked
+      val hullHit = if (spill <= 0) 0 else math.max(1, math.ceil(net * spill / math.max(1, full)).toInt)
+      hp = math.max(0, hp - soaked - hullHit)
+    }
+  }
 
   /**
    * Passive hulls never shoot: decoys that draw fire for the Reaver to

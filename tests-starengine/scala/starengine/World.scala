@@ -35,6 +35,18 @@ final class World(
   val stormsCast = new scala.collection.mutable.HashMap[Body, Int]().withDefaultValue(0)
 
   /**
+   * Split shields (opt-in, off by default so every existing
+   * scenario reads bit-for-bit as before): when on, bodies carry
+   * a real shield portion carved from their pooled bar on first
+   * step (shields first), damage soaks shields unarmored before
+   * hull (Body.takeHit), and shields regen after quiet. The
+   * production kernels key on shieldPoints separately all over
+   * the tree - pooled scenarios could only proxy it with hp.
+   */
+  var splitShields: Boolean = false
+  private var shieldsInitialized: Boolean = false
+
+  /**
    * Blocked rectangles, in pixels (x1, y1, x2, y2, any corner order):
    * unwalkable ground - seals, walls, map edges the scenario models.
    * Empty by default, so scenarios without terrain read exactly as before.
@@ -172,6 +184,11 @@ final class World(
     (ours ++ foes).view.filter(b => b.alive && b.transport.contains(transport)).map(_.kind.spaceRequired).sum
 
   def step(): Unit = {
+    if (splitShields && ! shieldsInitialized) {
+      (ours ++ foes).foreach(b =>
+        if (b.shields.isNaN) b.shields = math.min(b.kind.maxShields.toDouble, b.hp))
+      shieldsInitialized = true
+    }
     stampKnowledge(ours, foes)
     stampKnowledge(foes, ours)
     val orders = (ours ++ foes).view.filter(_.alive)
@@ -180,6 +197,7 @@ final class World(
     moveSide(ours, orders)
     moveSide(foes, orders)
     syncCargo()
+    if (splitShields) regenShields()
     constraints.foreach(_.apply(this))
     castSide(ours, orders)
     shootSide(foes, ours, orders)
@@ -307,6 +325,23 @@ final class World(
       (me.dist(foe) <= World.ReaverStaticLaunchBandPx &&
         orders.get(me).exists(_ == Hold))
 
+  /** Shield regeneration (split mode only): after the quiet
+    * delay, shields recover one point per regen frames into the
+    * remaining bar (never past the type maxima). BW exposes no
+    * regen numbers through BWAPI - the constants in World are
+    * the documented approximations, in one home. */
+  private def regenShields(): Unit = {
+    (ours ++ foes).filter(b => b.alive && ! b.shields.isNaN && b.kind.maxShields > 0).foreach(b => {
+      if (frame - b.lastDamageFrame > World.ShieldRegenDelayFrames) {
+        val add = math.min(b.kind.maxShields - b.shields, math.min(b.maxHp - b.hp, 1.0 / World.ShieldRegenFramesPerPoint))
+        if (add > 0) {
+          b.shields += add
+          b.hp += add
+        }
+      }
+    })
+  }
+
   /** Storms due this frame land on post-move positions. Loaded cargo rides through: guns cannot hit it, storms neither. */
   private def landStorms(): Unit = {
     val due = pendingStorms.filter(_._1 <= frame)
@@ -314,7 +349,8 @@ final class World(
     due.foreach { case (_, x, y) =>
       (ours ++ foes).filter(b => b.alive && b.transport.isEmpty).foreach(victim => {
         if (Math.abs(victim.x - x) <= World.StormBoxHalfPx && Math.abs(victim.y - y) <= World.StormBoxHalfPx) {
-          victim.hp = Math.max(0, victim.hp - World.StormDamage)
+          victim.takeHit(World.StormDamage, World.StormDamage)
+          if (splitShields) victim.lastDamageFrame = frame
         }
       })
     }
@@ -341,7 +377,7 @@ final class World(
         }
         val victim = committed.orElse(nearestFoeOf(body, victims, (me, foe) => me.canHit(foe) && me.dist(foe) <= me.rangeAgainst(foe) && staticLaunchResolves(me, foe, orders) && ( ! foe.cloaked || detectorsRevealing(foe).nonEmpty)))
         victim.foreach(v => {
-          v.hp = Math.max(0, v.hp - body.damageAgainst(v))
+          v.takeHit(body.damageVsShields(v), body.damageAgainst(v))
           v.lastDamageFrame = frame
           // Radial splash approximation (no divisors, no scarab flight):
           // the primary takes the full shot, every other live enemy in
@@ -349,7 +385,7 @@ final class World(
           // our own bodies never catch it. Loaded cargo never catches it.
           if (body.splashOuterPx > 0) {
             victims.filter(o => o.alive && o.transport.isEmpty && (o ne v) && o.dist(v) <= body.splashOuterPx).foreach(o => {
-              o.hp = Math.max(0, o.hp - body.damageAgainst(o) / 2)
+              o.takeHit(body.damageVsShields(o) / 2, body.damageAgainst(o) / 2)
               o.lastDamageFrame = frame
             })
           }
@@ -400,4 +436,14 @@ object World {
    * volleys so incoming fire keeps the withdraw standing.
    */
   val UnderAttackWindowFrames: Int = 12
+
+  /**
+   * Shield regeneration (split mode): recovery starts after this
+   * many damage-quiet frames, one shield point per
+   * ShieldRegenFramesPerPoint frames. BW mechanics
+   * approximations (no regen numbers surface through BWAPI) -
+   * one home, correct them here once.
+   */
+  val ShieldRegenDelayFrames: Int = 168
+  val ShieldRegenFramesPerPoint: Double = 7.0
 }
