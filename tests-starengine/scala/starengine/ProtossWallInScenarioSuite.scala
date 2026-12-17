@@ -287,4 +287,74 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
     assert(treated.hp < 90.0, "the treated chewer was never actually attacked - the scenario does not discriminate")
     assert( ! control.alive, "the control chewer traded at the mean and lived - the scenario does not discriminate")
   }
+
+  test("near the choke and far from main, the kite step heads home instead of sideways") {
+    // Owner order: inside five tiles of the choke and past fifteen
+    // ground tiles from our main, every step-off walks the main
+    // road home - sideways mills at the wall ran chewers back
+    // into the fire they stepped off. The pilot mirrors the
+    // shipped step-off branches on engine reads (attacked, below
+    // the squad mean, attacker in range); the home walk is a
+    // committed BW move order - once issued it stands until the
+    // hull is inside the main exemption. Control: the radial
+    // step-off point alone. The cannon body is a passive choke
+    // marker (the step-off, not cannon fire, is on trial); the
+    // healthy hulls only set the squad mean.
+    class HomeKitePilot(choke: Body, mainHeart: (Double, Double), withHome: Boolean) extends Pilot {
+      private var headingHome = false
+
+      override def direct(me: Body, world: World): Directive = {
+        val distMain = math.hypot(me.x - mainHeart._1, me.y - mainHeart._2) / 32.0
+        if (headingHome && distMain <= ProtossWallIn.kiteHomeMainTiles) headingHome = false
+        if (headingHome) return MoveTo(mainHeart._1, mainHeart._2)
+
+        val squadHp = world.ours.filter(o => o.alive && o.kind == Protoss.Dragoon).map(_.hp.toInt)
+        val attacker = world.foes.filter(f =>
+          f.alive && f.kind == Protoss.Dragoon && me.dist(f) <= f.rangeAgainst(me)).sortBy(me.dist).headOption
+        if (world.underAttack(me) && ProtossWallIn.belowSquadAverage(me.hp.toInt, squadHp) && attacker.isDefined) {
+          val foe = attacker.get
+          val distToChoke = me.dist(choke) / 32.0
+          if (withHome && ProtossWallIn.kitesHome(distToChoke, distMain)) {
+            headingHome = true
+
+            return MoveTo(mainHeart._1, mainHeart._2)
+          }
+
+          val dx = me.x - foe.x
+          val dy = me.y - foe.y
+          val d = math.max(1.0, math.hypot(dx, dy))
+          val stand = me.rangeAgainst(foe) + 32.0
+
+          MoveTo(foe.x + dx / d * stand, foe.y + dy / d * stand)
+        } else Hold
+      }
+    }
+
+    def runHome(withHome: Boolean): Body = {
+      val damaged = new Body(Protoss.Dragoon, 580.0, 360.0, 90.0)
+      damaged.upgrades = Map(UpgradeType.Singularity_Charge -> 1)
+      val healthy = Seq(100.0, 140.0).map(y =>
+        new Body(Protoss.Dragoon, 350.0, y, Protoss.Dragoon.maxTotalHealth))
+      val choke = new Body(Protoss.PhotonCannon, 700.0, 300.0, Protoss.PhotonCannon.maxTotalHealth)
+      choke.passive = true
+      val foeDrag = new Body(Protoss.Dragoon, 730.0, 380.0, Protoss.Dragoon.maxTotalHealth)
+      foeDrag.upgrades = Map(UpgradeType.Singularity_Charge -> 1)
+      val mainHeart = (-2000.0, 0.0)
+      val pilots: Map[Body, Pilot] = Map[Body, Pilot](
+        damaged -> new HomeKitePilot(choke, mainHeart, withHome),
+        foeDrag -> new Pilots.Hold) ++ healthy.map(h => h -> new Pilots.Hold).toMap
+      val world = new World(healthy :+ damaged, Seq(choke, foeDrag), pilots, Seq.empty)
+      var f = 0
+      while (f < 3000 && damaged.alive) { world.step(); f += 1 }
+      damaged
+    }
+
+    val treated = runHome(withHome = true)
+    val control = runHome(withHome = false)
+    println(s"DIAG kitehome treated alive=${treated.alive} hp=${treated.hp.toInt} x=${treated.x.toInt}")
+    println(s"DIAG kitehome control alive=${control.alive} hp=${control.hp.toInt} x=${control.x.toInt}")
+    assert(treated.alive, "the homeward chewer died on the road home")
+    assert(control.alive, "the radial control died too - the scenario does not discriminate")
+    assert(treated.x < control.x - 200.0, "the near-choke step-off never headed for the main base")
+  }
 }

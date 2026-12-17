@@ -72,6 +72,17 @@ the map of the movement/cohesion decisions as of the P0-P3 unit.
   map-kind-free. Debugging overlays and history recording keeping
   umsMode gates are tooling, not behavior.
 
+## Wall-in kite (ProtossWallIn)
+
+- Escape step-offs (attacked below the squad mean, foe on top)
+  swap their radial destination for the main heart when the hull
+  stands inside five tiles of the wall choke and past fifteen
+  ground tiles from our main (`ProtossWallIn.kitesHome`, pinned in
+  `ProtossWallInSuite`, mirrored in `ProtossWallInScenarioSuite`).
+  The cannon-ring floor (7.3 tiles) and the chew standoffs are
+  positioning, not escape, and keep their ring points - the hull
+  stays on the wall there.
+
 ## Rules for the next decider
 
 1. New walk-home-ish rule = a new `Row` in the existing verdict with

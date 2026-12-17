@@ -89,6 +89,16 @@ class ProtossWallInSuite extends AnyFunSuite {
     assert( ! ProtossWallIn.belowSquadAverage(80, Seq(80)))
     assert( ! ProtossWallIn.belowSquadAverage(80, Seq.empty))
     assert( ! ProtossWallIn.belowSquadAverage(100, Seq(100, 100)))
+    // Kite home (owner order): inside five tiles of the choke and
+    // past fifteen ground tiles from main, step-offs head home;
+    // at the choke edge or near main the radial step stands.
+    assert(ProtossWallIn.kiteHomeChokeTiles == 5.0)
+    assert(ProtossWallIn.kiteHomeMainTiles == 15.0)
+    assert(ProtossWallIn.kitesHome(distToChokeTiles = 4.99, distMainTiles = 15.01))
+    assert(ProtossWallIn.kitesHome(distToChokeTiles = 0.0, distMainTiles = 80.0))
+    assert( ! ProtossWallIn.kitesHome(distToChokeTiles = 5.0, distMainTiles = 80.0))
+    assert( ! ProtossWallIn.kitesHome(distToChokeTiles = 4.99, distMainTiles = 15.0))
+    assert( ! ProtossWallIn.kitesHome(distToChokeTiles = 20.0, distMainTiles = 80.0))
   }
 
   test("weak chewers hold a tile and a half past their own reach") {

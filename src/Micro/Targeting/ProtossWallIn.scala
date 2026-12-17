@@ -4,11 +4,13 @@ import Information.Geography.Chokes
 import Information.Battles.ArmyStrength
 import Lifecycle.With
 import Mathematics.Maff
+import Mathematics.Points.Pixel
 import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Combat.Shared.NearestShot
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+import Tactic.Squads.Decisions.RetreatHome
 import Utilities.Latch
 import Utilities.Time.Minutes
 import Micro.Actions.BehaviorContract
@@ -144,6 +146,20 @@ object ProtossWallIn extends BehaviorContract {
    */
   def belowSquadAverage(hp: Int, squadHp: Seq[Int]): Boolean =
     squadHp.nonEmpty && hp.toDouble < squadHp.sum.toDouble / squadHp.size
+
+  /** Kite-home choke radius, in tiles (owner order): at the wall
+    * choke itself, a step-off heads for home, not sideways. */
+  val kiteHomeChokeTiles: Double = 5.0
+
+  /** Kite-home main exemption, in ground tiles from our main:
+    * already this close to home the radial step-off stands. */
+  val kiteHomeMainTiles: Double = 15.0
+
+  /** Kite home (pure tiles for the suite): inside the choke band
+    * and still far from main - the step-off walks the main road
+    * instead of milling sideways at the wall. */
+  def kitesHome(distToChokeTiles: Double, distMainTiles: Double): Boolean =
+    distToChokeTiles < kiteHomeChokeTiles && distMainTiles > kiteHomeMainTiles
 
   /** Holders need shields up: below this the hull retreats instead of
     * standing under the guns. */
@@ -315,18 +331,31 @@ object ProtossWallIn extends BehaviorContract {
       return true
     }
 
+    // Kite home (owner order): at the choke itself and far from
+    // our main, every step-off below heads for the main heart
+    // instead of sideways off the attacker - sideways mills ran
+    // chewers back into the wall fire they stepped off from.
+    // Already within fifteen ground tiles of main, the radial
+    // step-off stands as before.
+    val kiteHome = kitesHome(
+      unit.tileDistanceCenter(chokePx) * Maff.inv32,
+      RetreatHome.distMainTiles(unit))
+    def kiteDestination(foe: UnitInfo): Pixel =
+      if (kiteHome) home.center
+      else foe.pixel.project(unit.pixel, unit.pixelRangeAgainst(foe) + 32.0).walkablePixel
+
     // Attacked and below the squad mean (owner order): a chewer
-    // taking fire on a below-average hull kites off to the ring
-    // instead of trading in place - the healthy line keeps the
-    // chew, the weakest hull stops donating volleys. At or above
-    // the mean it stands and spends, as before.
+    // taking fire on a below-average hull kites off instead of
+    // trading in place - the healthy line keeps the chew, the
+    // weakest hull stops donating volleys. At or above the mean
+    // it stands and spends, as before.
     val squadDragoonHp = unit.squad.toSeq.flatMap(_.units.view
       .filter(o => o.alive && Protoss.Dragoon(o)).map(_.totalHealth))
     val attacker = Maff.minBy(unit.matchups.threatsInRange)(unit.pixelDistanceEdge(_))
     if (unit.underAttack && belowSquadAverage(unit.totalHealth, squadDragoonHp) && attacker.isDefined) {
       val foe = attacker.get
       unit.agent.act("ProtossWallKite")
-      Commander.move(unit, foe.pixel.project(unit.pixel, unit.pixelRangeAgainst(foe) + 32.0).walkablePixel)
+      Commander.move(unit, kiteDestination(foe))
 
       return true
     }
@@ -338,7 +367,7 @@ object ProtossWallIn extends BehaviorContract {
     if (nearestFoe.exists(foe => foeTooClose(unit.pixelDistanceEdge(foe) * Maff.inv32))) {
       val foe = nearestFoe.get
       unit.agent.act("ProtossWallKite")
-      Commander.move(unit, foe.pixel.project(unit.pixel, unit.pixelRangeAgainst(foe) + 32.0).walkablePixel)
+      Commander.move(unit, kiteDestination(foe))
 
       return true
     }
