@@ -198,7 +198,20 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
           }
         } while (foundation.isEmpty && candidateIndex < candidateFoundations.length)
       }
-      if (request.urgent && buildingClass.requiresPsi) scan(poweredOnly = true)
+      if (request.urgent && buildingClass.requiresPsi) {
+        scan(poweredOnly = true)
+        if (foundation.isEmpty) {
+          // Pass-1 telemetry (owner order, BetaStar series): a
+          // powered-only scan that found nothing names its
+          // assess-kinds histogram here, so the next series
+          // reads whether power grids or tile occupancy starved
+          // the first pass - the no-site note only sees pass 2.
+          ErrorLedger.note(
+            "buildPass1Empty.at." + buildingClass.toString,
+            ErrorLedger.Priority.Low,
+            f"frame ${With.frame} pass1 empty for $request kinds=${assessKinds.toSeq.sortBy(-_._2).take(3).map{ case (k, n) => s"$k:$n" }.mkString(",")}")
+        }
+      }
       if (foundation.isEmpty) scan(poweredOnly = false)
       // Exhausted candidates fall through to the no-site note
       // below (the old in-loop return made it unreachable).
