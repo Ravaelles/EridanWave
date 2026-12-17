@@ -24,9 +24,11 @@ object EnemyDTLog {
 
   val detectedEvent        = "Detected DT"
   val suspectedEvent       = "Suspected DT"
+  val forgeBuilderEvent    = "Forge builder dispatched"
   val forgeStartedEvent    = "Forge started"
   val forgeFinishedEvent   = "Forge finished"
   val cannonRequestedEvent = "Cannon requested"
+  val cannonBuilderEvent   = "Cannon builder dispatched"
   val cannonWarpEvent      = "Cannon started warping"
   val cannonFinishedEvent  = "Cannon finished"
 
@@ -35,9 +37,11 @@ object EnemyDTLog {
   val events: Seq[String] = Seq(
     detectedEvent,
     suspectedEvent,
+    forgeBuilderEvent,
     forgeStartedEvent,
     forgeFinishedEvent,
     cannonRequestedEvent,
+    cannonBuilderEvent,
     cannonWarpEvent,
     cannonFinishedEvent)
 
@@ -46,9 +50,11 @@ object EnemyDTLog {
 
   private val detected        = new Latch
   private val suspected       = new Latch
+  private val forgeBuilder    = new Latch
   private val forgeStarted    = new Latch
   private val forgeFinished   = new Latch
   private val cannonRequested = new Latch
+  private val cannonBuilder   = new Latch
   private val cannonWarping   = new Latch
   private val cannonFinished  = new Latch
 
@@ -70,6 +76,15 @@ object EnemyDTLog {
       fire(detected, detectedEvent)
     if ( ! suspected.peek(0) && MacroFacts.enemyDarkTemplarLikely)
       fire(suspected, suspectedEvent)
+    // Builder dispatch (owner order): the link between request
+    // and warp the first stamps could not see - a dispatched
+    // builder stamps here however the warp later fares.
+    if ( ! forgeBuilder.peek(0) && With.units.ours.exists(u =>
+      u.squadIntent.toBuild.exists(_.unitClass == Protoss.Forge)))
+      fire(forgeBuilder, forgeBuilderEvent)
+    if ( ! cannonBuilder.peek(0) && With.units.ours.exists(u =>
+      u.squadIntent.toBuild.exists(_.unitClass == Protoss.PhotonCannon)))
+      fire(cannonBuilder, cannonBuilderEvent)
     if ( ! forgeStarted.peek(0) && With.units.ours.exists(u => Protoss.Forge(u) && ! u.complete))
       fire(forgeStarted, forgeStartedEvent)
     if ( ! forgeFinished.peek(0) && With.units.ours.exists(u => Protoss.Forge(u) && u.complete))

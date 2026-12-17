@@ -274,8 +274,13 @@ final class MacroSim {
       val index = findInsertionIndex(request).getOrElse(return)
       val stepBefore  = steps(index)
       val framesAfter = framesUntilAffordable(request, stepBefore)
-      if (framesAfter < maximumFramesAhead) {
-        val (stepStart, stepFinish, stepsExtra) = constructStepsForRequest(request, framesAfter)
+      // Urgent requests insert regardless of the affordability
+      // horizon (owner order vs BetaStar DT): the step must exist
+      // so the producer - and its builder dispatch - start now;
+      // the currency lock still gates the actual spend. Clamped
+      // to the horizon so step times stay in the simulated window.
+      MacroSim.insertAt(request.urgent, framesAfter, maximumFramesAhead).foreach(framesToInsert => {
+        val (stepStart, stepFinish, stepsExtra) = constructStepsForRequest(request, framesToInsert)
         if (_autosupply && allowSupplyInjection && supplyWouldRunOut(stepStart, stepBefore)) {
           val farm = With.self.supplyClass
           tryInsertRequest(RequestUnit(farm, stepBefore.state.unitsExtant(farm) + 1, With.frame + stepBefore.event.dFrames - With.self.supplyClass.buildFrames))
@@ -288,7 +293,7 @@ final class MacroSim {
           updateStatesFrom(iStart)
           allowSupplyInjection = true
         }
-      }
+      })
     }
   }
 
@@ -565,6 +570,20 @@ final class MacroSim {
       i += 1
     }
   }
+}
+
+object MacroSim {
+
+  /** Insertion frame (pure frames/flags for the suite): paced
+    * requests insert only inside the affordability horizon;
+    * urgent ones always insert, clamped to the horizon so the
+    * step time stays in the simulated window (owner order vs
+    * BetaStar DT - an urgent cannon with no step has no producer,
+    * no builder, no warp, however long the wallet stays poor). */
+  def insertAt(urgent: Boolean, framesAfter: Int, horizon: Int): Option[Int] =
+    if (urgent) Some(Math.min(framesAfter, horizon))
+    else if (framesAfter < horizon) Some(framesAfter)
+    else None
 }
 
 

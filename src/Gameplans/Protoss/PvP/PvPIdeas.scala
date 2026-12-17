@@ -363,7 +363,10 @@ object PvPIdeas extends MacroActions {
     } else if (dtArePossibility && (PvPDT() || PvPCoreExpand() || PvP3GateGoon() || PvP4GateGoon())) {
       // If DTs are already here, spam cannons and pray one sticks
       if (enemyDarkTemplarLikely && (framesUntilArrival < 120 || (With.geography.ourBases :+ With.geography.ourNatural).exists(_.enemies.exists(Protoss.DarkTemplar)))) {
-        get(Protoss.Forge)
+        // Urgent (owner order vs BetaStar): DTs here - the Forge
+        // jumps the bank queue like the emergency branch, never
+        // paced behind army pumps.
+        getUrgent(Protoss.Forge)
         val bestBase    = Some(With.geography.ourFoyer).filter(_.ourUnits.exists(u => Protoss.PhotonCannon(u) && u.complete)).getOrElse(With.geography.ourMain)
         val holdNatural = bestBase.naturalOf.isDefined && ! With.strategy.isMoneyMap
         // Scrambling at the main holds the front, never the back
@@ -378,24 +381,25 @@ object PvPIdeas extends MacroActions {
             .allowMainChoke()
             .preferBase(bestBase)
             .preferTile(bestTile)
-            .preferLabelYes(Defensive, DefendGround, label))))
+            .preferLabelYes(Defensive, DefendGround, label)),
+          urgentArg = true))
 
       // If DTs will arrive before cannons, spam to maximize survival
       } else if (enemyDarkTemplarLikely && dtPrecedesCannon) {
         status("DTPrecedesCannon")
-        get(Protoss.Forge)
+        getUrgent(Protoss.Forge)
 
         if (bases > 1) {
-          requestTower(Protoss.PhotonCannon, 4, With.geography.ourFoyer,  DefendEntrance)
+          requestTower(Protoss.PhotonCannon, 4, With.geography.ourFoyer,  DefendEntrance, urgent = true)
         } else {
           // One base scrambles at home, never at the unheld natural: power
           // at the choke first, then three cannons toward it (as close as
           // the available slots allow) and one over the minerals from the
           // front - a DT that walks around a forward cluster kills the
           // line free.
-          requestChokePylon()
-          requestChokeCannon(3)
-          requestTower(Protoss.PhotonCannon, 1, With.geography.ourMain,   DefendHall, 0, hallFrontTile)
+          requestChokePylon(urgent = true)
+          requestChokeCannon(3, urgent = true)
+          requestTower(Protoss.PhotonCannon, 1, With.geography.ourMain,   DefendHall, 0, hallFrontTile, urgent = true)
         }
 
       // Take reasonable precautions
@@ -421,7 +425,11 @@ object PvPIdeas extends MacroActions {
 
         if (doForgeCannon) {
           status("DoForgeCannon")
-          get(RequestUnit(Protoss.Forge,                                 minStartFrameArg = ?(immediate, 0, forgeMinStartFrame)))
+          // Immediate Forge is urgent too (owner order vs
+          // BetaStar): a non-urgent lock lost the bank recount to
+          // army pumps for a hundred seconds while its builder
+          // stood at the site issuing into an empty wallet.
+          get(RequestUnit(Protoss.Forge,                                 minStartFrameArg = ?(immediate, 0, forgeMinStartFrame), urgentArg = immediate))
           if (injectPylon) {
             // Power where the cannons need it: the choke pylon on one
             // base (it unlocks the choke slots above), the foyer split

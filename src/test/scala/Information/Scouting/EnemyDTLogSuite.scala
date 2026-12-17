@@ -18,9 +18,11 @@ class EnemyDTLogSuite extends AnyFunSuite {
     assert(EnemyDTLog.events == Seq(
       "Detected DT",
       "Suspected DT",
+      "Forge builder dispatched",
       "Forge started",
       "Forge finished",
       "Cannon requested",
+      "Cannon builder dispatched",
       "Cannon started warping",
       "Cannon finished"))
     assert(EnemyDTLog.events.forall(e => EnemyDTLog.line(e, 0).startsWith("ENEMY_DT:")))
