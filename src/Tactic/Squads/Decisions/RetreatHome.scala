@@ -83,6 +83,17 @@ object RetreatHome extends PerGame {
   def distMainTiles(unit: FriendlyUnitInfo): Double =
     memoized(unit)._2
 
+  /** Worker-return radius, in ground tiles from the main (owner
+    * order, Steamhammer scatter): a miner further out than this
+    * on a one-base game never flees through the planner - it
+    * simply walks home and mines again. */
+  val workerReturnTiles: Double = 8.0
+
+  /** Worker return (pure flags for the suite): a worker on a
+    * one-base game past eight ground tiles from the main. */
+  def workerReturnsHome(isWorker: Boolean, ourBases: Int, distMainTiles: Double): Boolean =
+    isWorker && ourBases == 1 && distMainTiles > workerReturnTiles
+
   private def computeDist(unit: FriendlyUnitInfo): Double =
     Information.Geography.Bases.main
       .map(m => unit.tile.groundTiles(m.heart).toDouble)

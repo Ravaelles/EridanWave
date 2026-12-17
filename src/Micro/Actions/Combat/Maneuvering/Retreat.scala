@@ -119,6 +119,14 @@ object Retreat extends Action {
       return RetreatPlan(unit, unit.agent.ride.map(_.pixel).getOrElse(unit.pixel), "Hail", preciseArrival = true)
     }
 
+    // Worker return (owner order, Steamhammer scatter): a miner
+    // past eight ground tiles from the main on a one-base game
+    // never flees through the planner - sideways waypoints run it
+    // into the enemy it fled. It simply walks home and mines.
+    if (Tactic.Squads.Decisions.RetreatHome.workerReturnsHome(
+      unit.unitClass.isWorker, With.geography.ourBases.size, Tactic.Squads.Decisions.RetreatHome.distMainTiles(unit)))
+      return RetreatPlan(unit, With.geography.ourMain.heart.center, "Return", preciseArrival = true)
+
     // Rejoin first (owner order, Steamhammer two-Zealot scatter): an
     // isolated fleeing hull runs to its nearest warrior friend, not
     // home - the march terminus reads the same FixRetreat latch and

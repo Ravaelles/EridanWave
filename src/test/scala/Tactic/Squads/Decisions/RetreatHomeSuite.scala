@@ -34,4 +34,18 @@ class RetreatHomeSuite extends AnyFunSuite {
     assert(RetreatHome.combatEval(200.0, 100.0) * 100.0 == SunkenDiscipline.attackAdvantageScore)
     assert(RetreatHome.combatEval(160.0, 100.0) * 100.0 == ForceGlobalAttack.zergStaticEnterScore)
   }
+
+  test("a worker past eight tiles from the only base returns home instead of fleeing") {
+    // Owner order (Steamhammer scatter): one base, past eight
+    // ground tiles - walk home and mine, never planner-flee
+    // sideways into the enemy. Warriors and multi-base games
+    // keep the planner.
+    assert(RetreatHome.workerReturnTiles == 8.0)
+    assert(RetreatHome.workerReturnsHome(isWorker = true, ourBases = 1, distMainTiles = 8.01))
+    assert(RetreatHome.workerReturnsHome(isWorker = true, ourBases = 1, distMainTiles = 30.0))
+    assert( ! RetreatHome.workerReturnsHome(isWorker = true, ourBases = 1, distMainTiles = 8.0))
+    assert( ! RetreatHome.workerReturnsHome(isWorker = false, ourBases = 1, distMainTiles = 30.0))
+    assert( ! RetreatHome.workerReturnsHome(isWorker = true, ourBases = 2, distMainTiles = 30.0))
+    assert( ! RetreatHome.workerReturnsHome(isWorker = true, ourBases = 0, distMainTiles = 30.0))
+  }
 }
