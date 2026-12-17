@@ -1,7 +1,9 @@
 package Micro.Actions.Protoss.DarkTemplar
 
 import Mathematics.Points.Pixel
+import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Maneuvering.RangedReach
+import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.Latch
 import Utilities.Time.Seconds
 
@@ -12,7 +14,15 @@ import Utilities.Time.Seconds
  * band the Templar breaks off everything - sniping, hunting, holding -
  * and runs; the caller steers directly away. Distances in pixels.
  */
-object DarkTemplarEvade {
+object DarkTemplarEvade extends BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
   /** Avoidance band outside the detector's sight that still evades, in tiles. */
   val avoidBandTiles: Double = 2.0
@@ -66,6 +76,16 @@ object DarkTemplarEvade {
   /** Unfinished (pure percent for the suite). */
   def isUnfinished(buildPercent: Double): Boolean =
     buildPercent < unfinishedBelowPercent
+
+  /** Construction progress, in percent (thin game seam shared by
+    * every DT leg that prices unfinished buildings): frames
+    * remaining against the type's build time; no build time
+    * reads complete. */
+  def constructionPercent(e: UnitInfo): Double = {
+    val total = e.bwapiUnit.getType.buildTime()
+    if (total <= 0) 100.0
+    else 100.0 * (1.0 - e.bwapiUnit.getRemainingBuildTime.toDouble / total)
+  }
 
   /** In cannon-snipe range (pure tiles for the suite). */
   def inCannonSnipeRange(distTiles: Double): Boolean =

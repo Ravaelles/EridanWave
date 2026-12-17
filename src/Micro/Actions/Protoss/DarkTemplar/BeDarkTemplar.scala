@@ -56,6 +56,12 @@ object BeDarkTemplar extends Action {
     // the detected retreat above.
     if (snipeUnfinishedCannon(unit)) return UnitControl.claimedIf(! unit.ready)
 
+    // Completed cannons are absolute keep-out ground (owner order,
+    // BetaStar double loss): DTAvoidCannon owns every frame inside
+    // its latched ring before the push, the hunt or the march can
+    // walk the blade back onto a gun it already knows.
+    if (DTAvoidCannon.run(unit)) return UnitControl.claimedIf(! unit.ready)
+
     // Unseen is unanswered: with no burn on the tile and no shots landed
     // the cloak is absolute, so the hunt pushes straight at the gun and
     // swipes anything in reach - the standoff below only owns live eyes.
@@ -117,11 +123,8 @@ object BeDarkTemplar extends Action {
   /** Construction progress, in percent (thin game seam): frames
     * remaining against the type's build time. Units without a
     * build time (hatched, warped-in complete) read complete. */
-  private def constructionPercent(e: UnitInfo): Double = {
-    val total = e.bwapiUnit.getType.buildTime()
-    if (total <= 0) 100.0
-    else 100.0 * (1.0 - e.bwapiUnit.getRemainingBuildTime.toDouble / total)
-  }
+  private def constructionPercent(e: UnitInfo): Double =
+    DarkTemplarEvade.constructionPercent(e)
 
   /**
    * Unfinished cannon snipe (owner order, BetaStar loss): the
@@ -211,9 +214,11 @@ object BeDarkTemplar extends Action {
     // Unfinished guns own no standoff (owner order): a building
     // under ninety-seven percent cannot fire yet - the snipe leg
     // above owns cannons, everything else unfinished is prey
-    // ground, not keep-off ground.
+    // ground, not keep-off ground. Completed Photon Cannons are
+    // excluded entirely: DTAvoidCannon owns their ground alone.
     Maff.minBy(With.units.enemy.view.filter(e =>
       e.likelyStillThere && (e.unitClass.isCombatBuilding || Terran.Bunker(e)) &&
+        ! Protoss.PhotonCannon(e) &&
         ! DarkTemplarEvade.isUnfinished(constructionPercent(e))))(
       unit.pixelDistanceEdge(_)).exists(gun => {
       val dist = unit.pixelDistanceEdge(gun) * Maff.inv32
@@ -470,6 +475,7 @@ object BeDarkTemplar extends Action {
           cloaked           = mine.effectivelyCloaked)
         if (SpiderMineSniping.shouldSnipe(sighting)) {
           unit.agent.toAttack = Some(mine)
+          unit.agent.act("DarkTemplarMineSnipe")
           Commander.attack(unit)
         }
       }

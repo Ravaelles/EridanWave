@@ -74,6 +74,11 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
     // but a unit walking home from contact keeps its disengage formation
     // instead of being re-armed by the march it just left.
     unit.agent.fightReason = "Walking"
+    // Log every walk (owner order, silent DT home-walk f9907):
+    // the sneak and push-priority branches below move without an
+    // act of their own, so a hull could travel a thousand frames
+    // under a stale label. Hunt re-names itself when it fires.
+    unit.agent.act(UnitDecision.March)
 
     unit.agent.perch.clear() // We're not picking a fight just yet
     if (unit.squadIntent.canSneak) {
@@ -87,10 +92,6 @@ class CombatManeuvers(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorCo
       // frame, never a ghost hunt. A consensus walk with a useless
       // target and nothing live in sight is a parking lot otherwise.
     } else {
-      // Name the issuer (owner order): Hunt and Search act their own
-      // names above, so a bare Walk stage claim never says who walked -
-      // the march gait signs here instead of hiding behind the stage.
-      unit.agent.act(UnitDecision.March)
       move()
     }
     unit.unready
