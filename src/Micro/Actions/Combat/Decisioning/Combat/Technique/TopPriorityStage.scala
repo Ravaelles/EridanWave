@@ -27,6 +27,12 @@ import Utilities.DispatchBand
  * in their old order, storm keeps its seat.
  */
 private[Decisioning] object TopPriorityStage extends BehaviorStage("TopPriority", DispatchBand.High, UnitIntentionReason.Dodge) {
+  // Never reported as a behavior (owner order, Steamhammer phantom
+  // TopPriority): every leg below names its concrete class - the
+  // dodges credit their own names, the shots go through
+  // NearestShot's label - so this stage's name never stamps a trace.
+  override protected def reportStageName: Boolean = false
+
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
   // Any hull may need saving: the legs gate who and how below.
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true

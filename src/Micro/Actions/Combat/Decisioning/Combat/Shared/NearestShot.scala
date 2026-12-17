@@ -28,8 +28,11 @@ object NearestShot extends BehaviorContract {
 
   def take(unit: FriendlyUnitInfo, label: String, candidates: Iterable[UnitInfo], rankBy: UnitInfo => Double): Boolean = {
     pick(candidates, rankBy).map(target => {
+      // Always name the issuer (owner order, Steamhammer phantom
+      // TopPriority): a leg that already holds its target still
+      // reports its concrete class, never a bare stage stamp.
+      unit.agent.act(label)
       if ( ! unit.orderTarget.contains(target)) {
-        unit.agent.act(label)
         Commander.attack(unit, target)
       }
 

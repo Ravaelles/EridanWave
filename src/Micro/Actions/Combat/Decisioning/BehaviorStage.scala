@@ -50,6 +50,15 @@ abstract class BehaviorStage(val name: String, val band: DispatchBand, val reaso
 
   protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl
 
+  /**
+   * Stage-name reporting (owner order, Steamhammer phantom
+   * TopPriority): claiming normally stamps this stage's name so a
+   * silent leg still shows an issuer. A stage whose legs always
+   * name themselves concretely opts out - its name must never
+   * appear in a trace as if it were a behavior.
+   */
+  protected def reportStageName: Boolean = true
+
   /** Per-stage contract latch: enter to start, exit to release. */
   private val contractLatches = mutable.HashMap[String, Latch]()
 
@@ -65,7 +74,7 @@ abstract class BehaviorStage(val name: String, val band: DispatchBand, val reaso
     unit.agent.lastDecision = None
     val verdict = execute(unit, combat, advance)
     if (verdict.claimed) {
-      unit.agent.act(name)
+      if (reportStageName) unit.agent.act(name)
       // Typed decision stamp (owner order): a leg that named its
       // decision through act(UnitDecision) during execute has its
       // verdict upgraded here - one seam, every stage.
