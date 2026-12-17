@@ -157,6 +157,29 @@ class PlacementQuery {
       requirements.dropFarAnchor(choke.pixelCenter.walkableTile, PylonPlacement.minimumChokeTiles))
     this
   }
+
+  /**
+   * Clear the supply-case filters (owner order vs BetaStar SE
+   * spawns): PylonPlacement's cases hard-scope every default
+   * Pylon query (main zone, near-hall radius, natural hug) -
+   * the anti-DT choke pylon serves the cannon anchor, so those
+   * filters priced the anchor tile out of its own candidate
+   * pool and the field never covered the cannon slots
+   * (telemetry: assess Unpowered 323/323 whole games). Defense
+   * queries scope themselves, per PylonPlacement's own note.
+   * The caller aims with preferTile(anchor).
+   */
+  def clearPylonCaseFilters(): PlacementQuery = {
+    requirements.zone = Seq.empty
+    requirements.nearAdjacent = Seq.empty
+    requirements.nearTile = None
+    preferences.labelYes = Seq.empty
+    Option(With.geography).filter(_.ourBases.nonEmpty).foreach { geography =>
+      val naturalHall = geography.ourNatural.townHallTile
+      requirements.farTiles = requirements.farTiles.filterNot(_._1 == naturalHall)
+    }
+    this
+  }
   def preferHeight        (value: Int)          : PlacementQuery = { preferences.height     = Some(value);  this }
   def preferBuilding      (value: UnitClass)    : PlacementQuery = { preferences.building   = Some(value);  this }
   def preferLabelYes      (value: PlaceLabel*)  : PlacementQuery = { preferences.labelYes   = value;        this }

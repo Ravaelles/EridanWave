@@ -25,6 +25,27 @@ class PlacementQuerySuite extends AnyFunSuite {
     assert(PlacementQuery.mainChokeClearTiles == 6)
   }
 
+  test("clearing pylon case filters drops zone, near hall and hug, keeps other far bans") {
+    // Owner order (SE-spawn choke deadlock): the supply cases
+    // hard-scope default Pylon queries; the defense query
+    // clears exactly those, nothing else.
+    val query = new PlacementQuery()
+    val anchor = Tile(10, 10)
+    val other = Tile(20, 20)
+    query.requireFar(anchor, 4)
+    query.requireFar(other, 6)
+    query.requirements.zone = Seq.empty
+    query.requirements.nearTile = Some((anchor, 8))
+    query.requirements.nearAdjacent = Seq(NearAdjacent(anchor, 4, 3, 10))
+    query.preferences.labelYes = Seq(PlaceLabels.Supply)
+    query.clearPylonCaseFilters()
+    assert(query.requirements.zone.isEmpty)
+    assert(query.requirements.nearTile.isEmpty)
+    assert(query.requirements.nearAdjacent.isEmpty)
+    assert(query.preferences.labelYes.isEmpty)
+    assert(query.requirements.farTiles == Seq((anchor, 4), (other, 6)))
+  }
+
   test("dropping one anchor keeps the same anchor at other radii") {
     val query = new PlacementQuery()
     val anchor = Tile(10, 10)

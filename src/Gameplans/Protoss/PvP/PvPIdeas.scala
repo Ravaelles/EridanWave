@@ -167,6 +167,7 @@ object PvPIdeas extends MacroActions {
     val query = new PlacementQuery(Protoss.Pylon)
       .allowMainChoke()
       .allowMainChokePylon()
+      .clearPylonCaseFilters()
     chokeCannonTile.foreach(query.preferTile(_))
     get(RequestUnit(Protoss.Pylon, 1, minStartFrameArg = startFrame, placementQueryArg = Some(query), urgentArg = urgent))
   }
