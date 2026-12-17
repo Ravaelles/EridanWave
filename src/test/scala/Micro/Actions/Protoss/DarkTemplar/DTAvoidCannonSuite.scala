@@ -18,6 +18,16 @@ class DTAvoidCannonSuite extends AnyFunSuite {
     assert( ! DTAvoidCannon.insideKeepOut(12.0))
   }
 
+  test("rooted at the ring, the blade eases a tenth tile out") {
+    // Owner order: latched and unchanged for two frames, the
+    // blade steps back 0.1 tiles instead of breathing on the
+    // edge while the hunt recommits it inward.
+    assert(DTAvoidCannon.stillStepTiles == 0.1)
+    assert(DTAvoidCannon.stillFrames == 2)
+    assert(DTAvoidCannon.stillEnough(0.0))
+    assert( ! DTAvoidCannon.stillEnough(0.01))
+  }
+
   test("the latch enters sharp at the edge and releases past eight") {
     DTAvoidCannon.reset()
     assert(DTAvoidCannon.avoidLatched(1, 7.29))

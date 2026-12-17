@@ -148,4 +148,68 @@ class DTAvoidCannonScenarioSuite extends AnyFunSuite with StarEngineSuite {
     assert(treated.alive, "the cluster-aware flee still fed the blade between the guns")
     assert( ! control.alive, "the plain flee survived between the guns - the scenario does not discriminate")
   }
+
+  test("rooted at the ring, the blade eases a tenth tile out instead of breathing on the edge") {
+    // Owner order: latched at the ring and unchanged for two
+    // frames, the blade steps back 0.1 tiles - the hold branch
+    // of the shipped leg. Control holds at the first edge point.
+    class StillPilot(cannon: Body, withStillStep: Boolean) extends Pilot {
+      private val history = scala.collection.mutable.ArrayBuffer.empty[(Double, Double)]
+      var settleDist: Double = -1.0
+
+      override def direct(me: Body, world: World): Directive = {
+        history += ((me.x, me.y))
+        val dist = me.dist(cannon)
+        val distTiles = dist / 32.0
+        if (DTAvoidCannon.avoidLatched(99003, distTiles)) {
+          if (DTAvoidCannon.insideKeepOut(distTiles)) {
+            val dx = me.x - cannon.x
+            val dy = me.y - cannon.y
+            val d = math.max(1.0, math.hypot(dx, dy))
+            val step = ((DTAvoidCannon.keepOutTiles - distTiles) + 0.3) * 32.0
+
+            return MoveTo(me.x + dx / d * step, me.y + dy / d * step)
+          }
+
+          if (settleDist < 0) settleDist = dist
+          val movedTiles =
+            if (world.frame >= DTAvoidCannon.stillFrames) {
+              val (px, py) = history(world.frame - DTAvoidCannon.stillFrames)
+              math.hypot(me.x - px, me.y - py) / 32.0
+            } else 1.0
+          if (withStillStep && DTAvoidCannon.stillEnough(movedTiles)) {
+            val dx = me.x - cannon.x
+            val dy = me.y - cannon.y
+            val d = math.max(1.0, math.hypot(dx, dy))
+            val step = DTAvoidCannon.stillStepTiles * 32.0
+
+            return MoveTo(me.x + dx / d * step, me.y + dy / d * step)
+          }
+
+          return Hold
+        }
+
+        Hold
+      }
+    }
+
+    def runStill(withStillStep: Boolean): (Body, Double, Double) = {
+      DTAvoidCannon.reset()
+      val dt = new Body(Protoss.DarkTemplar, -236.8, 0.0, Protoss.DarkTemplar.maxTotalHealth)
+      dt.cloaked = true
+      val cannon = new Body(Protoss.PhotonCannon, 0.0, 0.0, Protoss.PhotonCannon.maxTotalHealth)
+      val pilot = new StillPilot(cannon, withStillStep)
+      val world = new World(Seq(dt), Seq(cannon), Map(dt -> pilot, cannon -> new Pilots.Hold), Seq.empty)
+      var f = 0
+      while (f < 600) { world.step(); f += 1 }
+      (dt, pilot.settleDist, dt.dist(cannon))
+    }
+
+    val (treated, treatedSettle, treatedDist) = runStill(withStillStep = true)
+    val (control, controlSettle, controlDist) = runStill(withStillStep = false)
+    println(s"DIAG stillstep treated settle=${treatedSettle.toInt} final=${treatedDist.toInt} control settle=${controlSettle.toInt} final=${controlDist.toInt}")
+    assert(treatedSettle > 0 && controlSettle > 0, "the blade never settled at the ring - the scenario does not discriminate")
+    assert(treatedDist >= treatedSettle + 0.25 * 32.0, "the rooted blade never eased out from its hold point")
+    assert(math.abs(controlDist - controlSettle) <= 4.0, "the control hold point drifted - the scenario does not discriminate")
+  }
 }

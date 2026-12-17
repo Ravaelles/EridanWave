@@ -51,6 +51,19 @@ object DTAvoidCannon extends BehaviorContract {
     * again - latch entry at the keep-out, release a stride past. */
   val releaseTiles: Double = 8.0
 
+  /** Stillness step-back, in tiles (owner order): latched at the
+    * ring and rooted two frames running, the blade eases this
+    * far further out instead of breathing on the edge while the
+    * hunt recommits it inward every few frames. */
+  val stillStepTiles: Double = 0.1
+
+  /** Stillness window, in frames (owner order): the position must
+    * not change across this window for the ease-out to fire. */
+  val stillFrames: Int = 2
+
+  /** Still for the window (pure tiles for the suite). */
+  def stillEnough(movedTiles: Double): Boolean = movedTiles <= 0.0
+
   /** Inside the keep-out (pure tiles for the suite). */
   def insideKeepOut(distTiles: Double): Boolean =
     distTiles < keepOutTiles
@@ -147,7 +160,14 @@ object DTAvoidCannon extends BehaviorContract {
             unit.agent.forceTo(?(back.walkable, back, back.walkablePixel))
             Commander.move(unit)
           } else if (! slideAlongRing(unit, nearby, centroid, cannon)) {
-            Commander.hold(unit)
+            // Stillness step-back (owner order): rooted at the
+            // ring for two frames, ease a tenth tile further out
+            // instead of breathing on the edge.
+            if (stillEnough(unit.pixelDistanceCenter(unit.previousPixel(stillFrames)) * Maff.inv32)) {
+              val back = unit.pixel.project(centroid, -stillStepTiles * 32.0)
+              unit.agent.forceTo(?(back.walkable, back, back.walkablePixel))
+              Commander.move(unit)
+            } else Commander.hold(unit)
           }
 
           true
