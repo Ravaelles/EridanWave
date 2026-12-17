@@ -15,9 +15,22 @@ import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitClasses.UnitClass
 import Strategery.Strategies.Protoss._
 import Utilities.?
+import Utilities.Latch
 import Utilities.Time.{Frames, GameTime, Minutes, Seconds}
 
 object PvPIdeas extends MacroActions {
+
+  // Suspicion latch (owner order vs BetaStar): the dtLikely
+  // clauses flicker on the skim threshold as armies trade -
+  // once suspected, the cannon order stands until a complete
+  // cannon stands at the main instead of re-deciding per frame.
+  private val dtSuspicionLatch = new Latch
+
+  private def haveMainCannonNow: Boolean = With.units.ours.exists(u =>
+    Protoss.PhotonCannon(u) && u.complete && u.tile.base.contains(With.geography.ourMain))
+
+  private def suspectedDtLatched: Boolean =
+    dtSuspicionLatch(0, fires = enemyDarkTemplarLikely, releases = haveMainCannonNow)
 
   def attackFirstZealot: Boolean = trackRecordLacks(With.fingerprints.twoGate, With.fingerprints.proxyGateway)
 
@@ -88,7 +101,7 @@ object PvPIdeas extends MacroActions {
       return
     }
 
-    if (AntiDTCannon.urgentForgeNow(enemyDarkTemplarLikely, have(Protoss.Forge))) getUrgent(Protoss.Forge)
+    if (AntiDTCannon.urgentForgeNow(suspectedDtLatched, have(Protoss.Forge))) getUrgent(Protoss.Forge)
     else if (AntiDTCannon.urgentCitadelNow(enemyDarkTemplarLikely, PvPDT(), have(Protoss.Forge), have(Protoss.CitadelOfAdun))) get(Protoss.CitadelOfAdun)
     else if (AntiDTCannon.urgentArchivesNow(enemyDarkTemplarLikely, PvPDT(), have(Protoss.Forge), have(Protoss.CitadelOfAdun), have(Protoss.TemplarArchives))) get(Protoss.TemplarArchives)
   }
@@ -321,9 +334,8 @@ object PvPIdeas extends MacroActions {
     // games while suspicion stood (2056 minerals to Robo+Obs
     // before the first gun). One choke cannon first; Robo money
     // waits for confirmation further down.
-    val haveMainCannon = With.units.ours.exists(u =>
-      Protoss.PhotonCannon(u) && u.complete && u.tile.base.contains(With.geography.ourMain))
-    if ( ! auditing && AntiDTCannon.suspicionCannonNow(enemyDarkTemplarLikely, haveMainCannon)) {
+    val haveMainCannon = haveMainCannonNow
+    if ( ! auditing && AntiDTCannon.suspicionCannonNow(suspectedDtLatched, haveMainCannon)) {
       status("DTSuspicionCannon")
       getUrgent(Protoss.Forge)
       requestChokePylon(urgent = true)

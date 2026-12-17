@@ -142,6 +142,14 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
       }
       lazy val candidateFoundations = placementQuery.foundations
       var candidateIndex = 0
+      // Rejection telemetry (owner order, BetaStar no-site
+      // series): when the scan exhausts, the no-site note below
+      // names which filter killed every candidate instead of
+      // the whole pool reading as one silent empty.
+      var assessReject  = 0
+      var freeReject    = 0
+      var acceptReject  = 0
+      var spentReject   = 0
       do {
         // Foundation stability (owner order, BetaStar zero-cannon):
         // a chosen site STICKS until the filters below invalidate
@@ -155,17 +163,25 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
           candidateIndex += 1
         }
 
-        foundation = foundation.filter(f =>
-          ProduceBuilding.foundationAcceptable(
-            request.urgent,
-            With.architecture.assess(f.tile, buildingClass, expectedFrames),
-            ?(buildingClass.tileHeight == 3,
-              With.architecture.powerFrame3Height.get(f.tile),
-              With.architecture.powerFrame2Height.get(f.tile)),
-            Forever()))
-        foundation = foundation.filter(f => With.groundskeeper.isFree(f.tile, buildingClass.tileWidthPlusAddon, buildingClass.tileHeight))
-        foundation = foundation.filter(placementQuery.accept)
-        foundation = foundation.filter(f => ! spentTiles.contains(f.tile))
+        foundation.foreach { f =>
+          val assessment = With.architecture.assess(f.tile, buildingClass, expectedFrames)
+          val powerFrame = ?(buildingClass.tileHeight == 3,
+            With.architecture.powerFrame3Height.get(f.tile),
+            With.architecture.powerFrame2Height.get(f.tile))
+          if ( ! ProduceBuilding.foundationAcceptable(request.urgent, assessment, powerFrame, Forever())) {
+            assessReject += 1
+            foundation = None
+          } else if ( ! With.groundskeeper.isFree(f.tile, buildingClass.tileWidthPlusAddon, buildingClass.tileHeight)) {
+            freeReject += 1
+            foundation = None
+          } else if ( ! placementQuery.accept(f)) {
+            acceptReject += 1
+            foundation = None
+          } else if (spentTiles.contains(f.tile)) {
+            spentReject += 1
+            foundation = None
+          }
+        }
       } while (foundation.isEmpty && candidateIndex < candidateFoundations.length)
       // Exhausted candidates fall through to the no-site note
       // below (the old in-loop return made it unreachable).
@@ -176,7 +192,7 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
         ErrorLedger.note(
           "buildNoSite.at." + buildingClass.toString,
           ErrorLedger.Priority.Low,
-          f"frame ${With.frame} no foundation for $request")
+          f"frame ${With.frame} no foundation for $request assess=$assessReject free=$freeReject accept=$acceptReject spent=$spentReject of ${candidateFoundations.length}")
 
         return
       }
