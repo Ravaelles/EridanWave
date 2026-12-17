@@ -121,7 +121,7 @@ whole - these are pinned here instead)
 - Force-victim tail (disabled 2026-12-12, tail file live): I2 - unclaimed frames stay unclaimed (explicit hold + probe label).
 - Corsair ceiling (PvZArmyWeights.corsairCap): I9, pure kernel, red-first suite.
 - Zerg static discipline (mayHitZergStatic + latched 160/110 push): I3 permission with the pick; I2 free shots stay legal; I4 in-range static stays hittable.
-- Mine/DT-hunt legs restored to tree, dormant (2026-12-13, owner order: keep, fix manually): DarkTemplarHunt/DragoonCarrier/DragoonMineDefuse stages + behaviors compile but dispatch nothing (CooldownToSlot pattern) - manual fix owns them, no games yet.
+- Mine/DT-hunt legs restored to tree, dormant (2026-12-13, owner order: keep, fix manually): DarkTemplarHunt/DragoonCarrier/DragoonMineDefuse stages + behaviors compile but dispatch nothing - manual fix owns them, no games yet. (Unlike CooldownToSlot, deleted entirely 2026-12-18 - no dormant stages kept.)
 - Worker discipline (TargetFilterWorkerDiscipline): I2 far workers illegal vs P/Z, in-range cleanup stays legal; I9 pure kernel.
 - Contact hold (holdForContact + marchLegs fallthrough): I1/I7 duel owns in-range feet; I9 pure kernel.
 - Join discipline (mayJoin): I7 flying support never rejoins; I9.

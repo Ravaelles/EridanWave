@@ -63,9 +63,6 @@ object SquadState extends PerGame {
    */
   val SurvivalPack: Set[String] = Set(
     "TopPriority", "Aim", "ForceRally")
-  // CooldownToSlot unlisted while disabled (owner order): no dispatched
-  // stage needs an allow-list entry, and the permission suite requires
-  // every allowed name to map to a real dispatched stage.
   val FormationPack: Set[String] = Set(
     "Formation", "ForceAttack")
   val MarchPack: Set[String] = Set(

@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning
 import bwapi.UnitType
 import org.scalatest.funsuite.AnyFunSuite
 import testkit.TestKit
-import Micro.Actions.Combat.Decisioning.Combat.Engage.{ClusterRejoinStage, ContainFireStage, CooldownToSlotDuelStage}
+import Micro.Actions.Combat.Decisioning.Combat.Engage.{ClusterRejoinStage, ContainFireStage}
 
 /**
  * Engage-pipeline gate tests: every stage states up front which units
@@ -23,11 +23,5 @@ class EngageStageGatesSuite extends AnyFunSuite {
     TestKit.seedWorld()
     assert(ClusterRejoinStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Zealot, 1)))
     assert( ! ClusterRejoinStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
-  }
-
-  test("only mobile dragoons rejoin their slot on cooldown") {
-    TestKit.seedWorld()
-    assert(CooldownToSlotDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
-    assert( ! CooldownToSlotDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
   }
 }
