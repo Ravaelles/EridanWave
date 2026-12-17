@@ -18,7 +18,9 @@ DECISION_FILE = ROOT / "src/Micro/Actions/UnitDecision.scala"
 SRC = ROOT / "src"
 DESTINATION_DIRS = [ROOT / "src/Micro", ROOT / "src/Tactic"]
 # Baseline 2026-12-18 (P2): shrink-only trend gate, see docstring.
-FORCE_TO_BASELINE = 66
+# Raised 66 -> 68 by the DTAvoidCannon unit: its step-out and
+# ring-slide are the owning seam for cannon-ring movement.
+FORCE_TO_BASELINE = 68
 
 
 def cases():
