@@ -140,6 +140,23 @@ class PlacementQuery {
     })
     this
   }
+
+  /**
+   * Choke-pylon exemption (owner order vs BetaStar SE spawns):
+   * drop PylonPlacement's four-tile choke ban at the MAIN choke
+   * only - the anti-DT choke pylon must sit at the cannon
+   * anchor two tiles inside, or its power field never covers
+   * the cannon slots and the emergency pair deadlocks on
+   * Forever power frames (telemetry series: assess rejecting
+   * 323/323 candidates Unpowered). Every other choke keeps
+   * its ban; the six-tile main ban stays dropped by
+   * allowMainChoke above.
+   */
+  def allowMainChokePylon(): PlacementQuery = {
+    Chokes.mainChoke.foreach(choke =>
+      requirements.dropFarAnchor(choke.pixelCenter.walkableTile, PylonPlacement.minimumChokeTiles))
+    this
+  }
   def preferHeight        (value: Int)          : PlacementQuery = { preferences.height     = Some(value);  this }
   def preferBuilding      (value: UnitClass)    : PlacementQuery = { preferences.building   = Some(value);  this }
   def preferLabelYes      (value: PlaceLabel*)  : PlacementQuery = { preferences.labelYes   = value;        this }

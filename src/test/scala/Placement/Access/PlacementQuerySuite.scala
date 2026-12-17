@@ -17,6 +17,14 @@ class PlacementQuerySuite extends AnyFunSuite {
     assert(query.requirements.farTiles == Seq((anchor, 4), (anchor, 5)))
   }
 
+  test("the choke-pylon ban radius the exemption drops is four tiles") {
+    // allowMainChokePylon drops exactly this (anchor, radius)
+    // pair at the main choke - pin the radius here so the two
+    // can never drift (SE-spawn cannon deadlock series).
+    assert(Placement.Pylons.PylonPlacement.minimumChokeTiles == 4)
+    assert(PlacementQuery.mainChokeClearTiles == 6)
+  }
+
   test("dropping one anchor keeps the same anchor at other radii") {
     val query = new PlacementQuery()
     val anchor = Tile(10, 10)

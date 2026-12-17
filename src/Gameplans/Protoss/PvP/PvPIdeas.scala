@@ -166,6 +166,7 @@ object PvPIdeas extends MacroActions {
     // (CannonWarpStallScenario). Anchor preference aims it.
     val query = new PlacementQuery(Protoss.Pylon)
       .allowMainChoke()
+      .allowMainChokePylon()
     chokeCannonTile.foreach(query.preferTile(_))
     get(RequestUnit(Protoss.Pylon, 1, minStartFrameArg = startFrame, placementQueryArg = Some(query), urgentArg = urgent))
   }
