@@ -95,6 +95,9 @@ object EnemyDTLog {
 
   /** Poll the chain links (read-only; safe from any cadence). */
   def tick(): Unit = {
+    // PvP only (owner order): enemy Dark Templars exist only in
+    // the mirror - other matchups never mint the timeline.
+    if ( ! With.enemies.exists(_.isProtoss)) return
     if ( ! detected.peek(0) && With.units.enemy.exists(e => e.visible && Protoss.DarkTemplar(e)))
       fire(detected, detectedEvent)
     if ( ! suspected.peek(0) && MacroFacts.enemyDarkTemplarLikely)
