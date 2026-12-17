@@ -6,6 +6,7 @@ import Mathematics.Maff
 import Micro.Actions.Action
 import Micro.Actions.Combat.Decisioning.Kiting.ClusterSafety
 import Micro.Agency.Commander
+import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.?
 
@@ -26,15 +27,32 @@ object StaticDefenseRepel extends Action {
   override def unitSubset: Micro.Actions.UnitSubset = Micro.Actions.UnitSubsets.AllUnits
   override def appliesToUnit(unit: FriendlyUnitInfo): Boolean = unit.canMove && ! unit.flying && ! unit.loaded
   def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
-  def enterCondition(unit: FriendlyUnitInfo): Boolean = (
-    unit.canMove
-    && ! unit.flying
-    && ! unit.loaded
-    && ! unit.agent.commit
-    && unit.squad.exists(! _.fightConsensus)
-    && repeller(unit).isDefined
-    && ! locallyAhead(unit))
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = repelApplies(unit)
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
+  /** Cannon keep-out (owner order, BetaStar): never attack a
+    * completed Photon Cannon nor stand inside 7.3 tiles of one -
+    * its reach is seven, and trading inside it donates hulls for
+    * masonry. One exception bar: a dragoon at double odds on a
+    * healthy hull (>=80 total HP) may walk in. Unfinished cannons
+    * are neither guns nor eyes and stay hittable. */
+  val cannonKeepOutTiles: Double = 7.3
+
+  /** Engage bar (pure flags for the suite). */
+  def canEngageCannon(isDragoon: Boolean, combatEval: Double, totalHp: Int): Boolean =
+    isDragoon && combatEval >= 2.0 && totalHp >= 80
+
+  /** Inside the keep-out (pure tiles for the suite). */
+  def insideCannonKeepOut(distTiles: Double, canEngage: Boolean): Boolean =
+    ! canEngage && distTiles < cannonKeepOutTiles
+
+  /** Completed cannon (UnitInfo-level): unfinished shells excluded. */
+  def isCompletedCannon(u: UnitInfo): Boolean =
+    Protoss.PhotonCannon(u) && u.complete
+
+  /** Seam: this hull may engage completed cannons (dragoon bar). */
+  def canEngageCannon(unit: FriendlyUnitInfo): Boolean =
+    canEngageCannon(Protoss.Dragoon(unit), unit.combatEval(), unit.totalHealth)
 
   /** Inside this edge distance, in tiles, the static owns the ground. */
   val repelRadiusTiles: Double = 9.0
@@ -54,14 +72,20 @@ object StaticDefenseRepel extends Action {
   def locallyAhead(oursNear: Int, foesNearStatic: Int): Boolean =
     oursNear >= overwhelmOursCount && foesNearStatic <= overwhelmFoeMax
 
-  override def allowed(unit: FriendlyUnitInfo): Boolean = (
-    unit.canMove
-    && ! unit.flying
-    && ! unit.loaded
-    && ! unit.agent.commit
-    && unit.squad.exists(! _.fightConsensus)
-    && repeller(unit).isDefined
-    && ! locallyAhead(unit))
+  override def allowed(unit: FriendlyUnitInfo): Boolean = repelApplies(unit)
+
+  /** Repel applies (one gate for template and executor): the
+    * standing statics rule (uncommitted, no fight consensus, not
+    * locally ahead), or the cannon keep-out - which outranks
+    * consensus and commit alike, since no vote makes trading
+    * inside a completed cannon's reach sane. */
+  private def repelApplies(unit: FriendlyUnitInfo): Boolean =
+    unit.canMove && ! unit.flying && ! unit.loaded && (
+      (! unit.agent.commit
+        && unit.squad.exists(! _.fightConsensus)
+        && repeller(unit).isDefined
+        && ! locallyAhead(unit))
+      || cannonThreat(unit).isDefined)
 
   override protected def perform(unit: FriendlyUnitInfo): UnitControl = {
     if (underFire(unit)) {
@@ -84,7 +108,7 @@ object StaticDefenseRepel extends Action {
       return UnitControl.Claimed
     })
 
-    repeller(unit).foreach(building => {
+    cannonThreat(unit).orElse(repeller(unit)).foreach(building => {
       // Radially off the building, past the radius: holding the line at
       // nine tiles beats trading inside seven.
       val away = building.pixel.project(unit.pixel, (repelRadiusTiles + 0.5) * 32.0)
@@ -99,9 +123,22 @@ object StaticDefenseRepel extends Action {
   private def underFire(unit: FriendlyUnitInfo): Boolean =
     ClusterSafety.recentlyAttacked(With.framesSince(unit.lastFrameTakingDamage))
 
-  /** Weakest hittable enemy in our range: lowest remaining health goes first. */
+  /** Weakest hittable enemy in our range: lowest remaining health goes
+    * first - completed cannons excluded unless this hull clears the
+    * engage bar (owner order): repelling never means shooting the
+    * gun that owns the ground. */
   private def weakestInRange(unit: FriendlyUnitInfo): Option[UnitInfo] =
-    Maff.minBy(unit.matchups.targetsInRange)(_.totalHealth)
+    Maff.minBy(unit.matchups.targetsInRange.filter(t =>
+      ! isCompletedCannon(t) || canEngageCannon(unit)))(_.totalHealth)
+
+  /** Nearest completed cannon inside the keep-out this hull may not
+    * enter (thin game seam): none when the engage bar clears. */
+  private def cannonThreat(unit: FriendlyUnitInfo): Option[UnitInfo] =
+    if (canEngageCannon(unit)) None
+    else Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && isCompletedCannon(e) &&
+        insideCannonKeepOut(unit.pixelDistanceEdge(e) * Maff.inv32, canEngage = false)))(
+      unit.pixelDistanceEdge(_))
 
   /** Twelve of ours around us against a lone static defender means push, not repel. */
   private def locallyAhead(unit: FriendlyUnitInfo): Boolean =

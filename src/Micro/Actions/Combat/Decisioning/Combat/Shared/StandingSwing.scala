@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Combat.Shared
 
 import Mathematics.Maff
+import Micro.Actions.Combat.Maneuvering.StaticDefenseRepel
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.PackCohesion
@@ -38,7 +39,14 @@ object StandingSwing extends Micro.Actions.BehaviorContract {
     if (Protoss.Reaver(unit) || Protoss.DarkTemplar(unit)) return false
     if (unit.agent.spellIntent.isDefined) return false
 
-    val victims = unit.matchups.targetsInRange.view.filter(unit.canAttack(_)).toVector
+    // Completed cannons are never standing-swing victims (owner
+    // order, BetaStar): swinging at one means standing inside its
+    // reach - the StaticDefenseRepel keep-out owns those frames
+    // unless this hull clears the dragoon engage bar.
+    val victims = unit.matchups.targetsInRange.view
+      .filter(unit.canAttack(_))
+      .filter(t => ! StaticDefenseRepel.isCompletedCannon(t) || StaticDefenseRepel.canEngageCannon(unit))
+      .toVector
     if (victims.isEmpty) return false
 
     val squad = unit.squad.getOrElse(return false)

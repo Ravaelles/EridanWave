@@ -38,6 +38,12 @@ the map of the movement/cohesion decisions as of the P0-P3 unit.
   debt, not an option).
 - Cooling slide: DELETED 2026-12-18 after UMS A/B inconclusive;
   `CoolingSlideDuelStage` remains as outlier-rally + Suicide/Idle tail.
+- Photon cannon keep-out: completed enemy cannons are never attacked
+  and never approached inside 7.3 tiles (`StaticDefenseRepel`
+  cannon rule, outranks consensus/commit; under fire it retreats) -
+  one exception: a dragoon at combatEval >= 2.0 on 80+ HP. The
+  standing swing and the repel volley exclude completed cannons on
+  the same bar; unfinished cannons stay hittable.
 - DT squad rejoin: `DarkTemplarPursuit.shouldRejoinSquad` (DT brain only).
 - FixRetreat: isolation override on retreat walks - one seam
   (`FixRetreat.holdReturn` latch + nearest warrior friend) read by
