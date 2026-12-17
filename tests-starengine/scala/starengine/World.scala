@@ -135,6 +135,31 @@ final class World(
   }
 
   /**
+   * Fog-of-war knowledge (owner order): bodies inside some living
+   * opponent's sight right now (ground truth, recomputed on read),
+   * and bodies ever sighted (the sticky memory pilots steer on,
+   * mirroring likelyStillThere). The raw `foes`/`ours` lists stay
+   * omniscient for the engine's own physics; pilots that must earn
+   * their information read these instead.
+   */
+  def visibleFoes: Seq[Body] =
+    foes.filter(f => f.alive && ours.exists(o => o.alive && o.dist(f) <= o.kind.sightPixels.toDouble))
+
+  def knownFoes: Seq[Body] = foes.filter(f => f.alive && f.seenByOpponent)
+
+  def visibleOurs: Seq[Body] =
+    ours.filter(o => o.alive && foes.exists(f => f.alive && f.dist(o) <= f.kind.sightPixels.toDouble))
+
+  private def stampKnowledge(seers: Seq[Body], targets: Seq[Body]): Unit =
+    targets.filter(_.alive).foreach(t =>
+      if (seers.exists(s => s.alive && s.dist(t) <= s.kind.sightPixels.toDouble)) {
+        t.seenByOpponent = true
+        t.lastSeenFrame = frame
+        t.lastSeenX = t.x
+        t.lastSeenY = t.y
+      })
+
+  /**
    * Under-attack flag (mirrors isUnderAttack, windowed): true while
    * damage landed within the sticky window - BWAPI's flag outlives the
    * exact damage frame too, so a single pooled window stands in for it.
@@ -147,6 +172,8 @@ final class World(
     (ours ++ foes).view.filter(b => b.alive && b.transport.contains(transport)).map(_.kind.spaceRequired).sum
 
   def step(): Unit = {
+    stampKnowledge(ours, foes)
+    stampKnowledge(foes, ours)
     val orders = (ours ++ foes).view.filter(_.alive)
       .map(b => b -> pilots.get(b).map(_.direct(b, this)).getOrElse(Hold)).toMap
     landStorms()

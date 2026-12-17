@@ -27,6 +27,22 @@ final class Body(val kind: UnitClass, var x: Double, var y: Double, var hp: Doub
    */
   var lastDamageFrame: Int = -1
 
+  /**
+   * Fog-of-war knowledge (engine-owned, owner order): the
+   * opponent has had this body inside some living unit's sight
+   * at least once (`seenByOpponent`, sticky memory), with the
+   * frame and pixel of the last sighting. World stamps it at
+   * the top of every step from real sight ranges; pilots that
+   * must not be omniscient read `knownFoes`/`visibleFoes`
+   * instead of the raw body lists, exactly like production
+   * matchups read likelyStillThere memories. Unseen bodies
+   * read lastSeenFrame -1 until first sighted.
+   */
+  var seenByOpponent: Boolean = false
+  var lastSeenFrame: Int = -1
+  var lastSeenX: Double = 0.0
+  var lastSeenY: Double = 0.0
+
   /** Spell energy (High Templars start scenarios charged, everyone else at zero). */
   var energy: Int = 0
 
