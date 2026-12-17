@@ -169,11 +169,26 @@ class PlacementQuery {
    * queries scope themselves, per PylonPlacement's own note.
    * The caller aims with preferTile(anchor).
    */
+  /**
+   * Clear the base preference (owner order vs BetaStar SE
+   * spawns): resetDefaults aims every query at our bases with
+   * weight 9 against the anchor tile's weight 1 - base-core
+   * tiles outscore the choke anchor every time, so defense
+   * placements land inside the base instead of at the choke
+   * they exist to cover. Clearing it makes scoreBase neutral
+   * (1.0 for all) and lets the anchor preference decide.
+   */
+  def clearBasePreference(): PlacementQuery = {
+    preferences.base = Seq.empty
+    this
+  }
+
   def clearPylonCaseFilters(): PlacementQuery = {
     requirements.zone = Seq.empty
     requirements.nearAdjacent = Seq.empty
     requirements.nearTile = None
     preferences.labelYes = Seq.empty
+    clearBasePreference()
     Option(With.geography).filter(_.ourBases.nonEmpty).foreach { geography =>
       val naturalHall = geography.ourNatural.townHallTile
       requirements.farTiles = requirements.farTiles.filterNot(_._1 == naturalHall)

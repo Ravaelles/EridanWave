@@ -138,6 +138,7 @@ object PvPIdeas extends MacroActions {
     val query = new PlacementQuery(Protoss.PhotonCannon)
       .requireLabelYes(Defensive)
       .allowMainChoke()
+      .clearBasePreference()
       .preferLabelYes(Defensive)
     chokeCannonTile.foreach(query.preferTile(_))
     // Placement tripwire: no Defensive slot at all means this map has

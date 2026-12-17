@@ -38,11 +38,13 @@ class PlacementQuerySuite extends AnyFunSuite {
     query.requirements.nearTile = Some((anchor, 8))
     query.requirements.nearAdjacent = Seq(NearAdjacent(anchor, 4, 3, 10))
     query.preferences.labelYes = Seq(PlaceLabels.Supply)
+    query.preferences.base = Seq(null.asInstanceOf[Information.Geography.Types.Base])
     query.clearPylonCaseFilters()
     assert(query.requirements.zone.isEmpty)
     assert(query.requirements.nearTile.isEmpty)
     assert(query.requirements.nearAdjacent.isEmpty)
     assert(query.preferences.labelYes.isEmpty)
+    assert(query.preferences.base.isEmpty)
     assert(query.requirements.farTiles == Seq((anchor, 4), (other, 6)))
   }
 
