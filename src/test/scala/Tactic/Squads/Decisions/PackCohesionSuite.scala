@@ -144,4 +144,14 @@ class PackCohesionSuite extends AnyFunSuite {
     assert( ! PackCohesion.softLatched(v, distCentroidTiles = 40.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = 14.9, targetsInRangeEmpty = true))
     assert( ! PackCohesion.softLatched(v, distCentroidTiles = 40.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = 14.9, targetsInRangeEmpty = true))
   }
+
+  test("cohesion needs a pack: below two living warriors every verdict stands down") {
+    // Owner order: CoherePack only from two combat units up - a lone
+    // hull has no pack to cohere with, and its anchor is itself.
+    assert(PackCohesion.minCombatUnits == 2)
+    assert( ! PackCohesion.hasPack(0))
+    assert( ! PackCohesion.hasPack(1))
+    assert(PackCohesion.hasPack(2))
+    assert(PackCohesion.hasPack(9))
+  }
 }

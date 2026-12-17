@@ -11,7 +11,8 @@ the map of the movement/cohesion decisions as of the P0-P3 unit.
   `Row` is sealed too: `Centroid` / `Mate` / `Latched` (hysteresis-held)
   / `SoftClear`. Latch `rejoinHold` lives here; destination =
   `recallDestination` (own formation station when formed, fighting-front
-  anchor when slotless).
+  anchor when slotless). Below two living warriors in the squad every
+  cohesion read stands down (`hasPack`): no pack, no CoherePack.
 - Computed once per hull per frame (frame-stamped cache): the tactic
   phase ticks, micro readers (ForceRally, rush gate) read the same
   answer. StandingSwing asks the would-be question through

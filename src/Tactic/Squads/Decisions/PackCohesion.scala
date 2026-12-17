@@ -227,6 +227,18 @@ object PackCohesion extends BehaviorContract {
     final case class WalkHome(row: Row, destination: Pixel) extends Verdict
   }
 
+  /** Cohesion needs a pack, in living warriors (owner order): below
+    * two there is nobody to cohere with - a lone hull's anchor is
+    * itself, and CoherePack rally-walking it to its own centroid is
+    * pure jitter. Every cohesion read stands down under this. */
+  val minCombatUnits: Int = 2
+
+  /** Pack present (pure count for the suite). */
+  def hasPack(combatUnits: Int): Boolean = combatUnits >= minCombatUnits
+
+  private def packReady(squad: Tactic.Squads.Squad): Boolean =
+    hasPack(squad.units.count(u => u.alive && u.unitClass.isWarrior))
+
   /**
    * The verdict (thin game seam, owner order): destination, slot
    * read, nearest mate and local odds computed here, from the hull
@@ -263,6 +275,8 @@ object PackCohesion extends BehaviorContract {
     squad: Tactic.Squads.Squad,
     retreating: Boolean,
     hasTargetInRange: Boolean): Verdict = {
+    if ( ! packReady(squad)) return Verdict.StandDown
+
     val destination = recallDestination(squad, unit)
     val distTiles = unit.pixelDistanceCenter(destination) * Maff.inv32
     val inSlot = unit.stationEngage.exists(station =>
@@ -287,6 +301,8 @@ object PackCohesion extends BehaviorContract {
    * the memory the real verdict depends on.
    */
   def wouldWalkHome(unit: FriendlyUnitInfo, squad: Tactic.Squads.Squad): Boolean = {
+    if ( ! packReady(squad)) return false
+
     val destination = recallDestination(squad, unit)
     val distTiles = unit.pixelDistanceCenter(destination) * Maff.inv32
     val inSlot = unit.stationEngage.exists(station =>
@@ -345,7 +361,7 @@ object PackCohesion extends BehaviorContract {
     distSlotTiles: Double,
     nearestFoeTiles: Double,
     targetsInRangeEmpty: Boolean): Verdict =
-    if (eligible && softLatched(
+    if (eligible && packReady(squad) && softLatched(
       unit.id, distCentroidTiles, matesNear, distSlotTiles, nearestFoeTiles, targetsInRangeEmpty))
       Verdict.WalkHome(Row.SoftClear, recallDestination(squad, unit))
     else Verdict.StandDown
