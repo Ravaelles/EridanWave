@@ -53,10 +53,10 @@ under a new feature.
    cannon-warp scenarios (CannonWarpNative) no longer need
    pilot timers. Still missing inside construction: Terran/
    Zerg builder-rides-the-building, placement validity grids.
-3. **Command latency** - orders execute the frame they are
-   issued. Production kernels assume 2-4f latency in places
-   (VolleyWaste, reaction agency); an opt-in order buffer
-   would make duel/kite timing exact.
+3. **Command latency** - SHIPPED: World.orderLatencyFrames
+   (opt-in buffer; zero keeps every suite bit-for-bit). Orders
+   land N frames after issue, first-shot stamps in duels move
+   by the buffer (LatencyScenario).
 4. **Acceleration** - BWAPI exposes per-type acceleration;
    instant top speed flatters retreat/dress timing scenarios.
 5. **Collision** - bodies pass through each other and walls;

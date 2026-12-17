@@ -35,6 +35,18 @@ final class World(
   val stormsCast = new scala.collection.mutable.HashMap[Body, Int]().withDefaultValue(0)
 
   /**
+   * Command latency, in frames (opt-in, zero by default so
+   * every existing scenario reads bit-for-bit as before):
+   * pilot orders issued this frame take effect this many
+   * frames later, mirroring the game's order delay the
+   * production kernels assume in several places (VolleyWaste
+   * latencyFrames, reaction agency). Until the first order
+   * lands, bodies hold.
+   */
+  var orderLatencyFrames: Int = 0
+  private val pendingOrders = new scala.collection.mutable.ListBuffer[(Int, Map[Body, Directive])]()
+
+  /**
    * Split shields (opt-in, off by default so every existing
    * scenario reads bit-for-bit as before): when on, bodies carry
    * a real shield portion carved from their pooled bar on first
@@ -192,8 +204,13 @@ final class World(
     }
     stampKnowledge(ours, foes)
     stampKnowledge(foes, ours)
-    val orders = (ours ++ foes).view.filter(_.alive)
+    val issued = (ours ++ foes).view.filter(_.alive)
       .map(b => b -> pilots.get(b).map(_.direct(b, this)).getOrElse(Hold)).toMap
+    pendingOrders.append((frame + orderLatencyFrames, issued))
+    val orders = pendingOrders.filter(_._1 <= frame).lastOption.map(_._2).getOrElse(Map.empty[Body, Directive])
+    val stillPending = pendingOrders.filter(_._1 > frame)
+    pendingOrders.clear()
+    pendingOrders ++= stillPending
     landStorms()
     moveSide(ours, orders)
     moveSide(foes, orders)
