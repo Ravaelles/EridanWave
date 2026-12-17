@@ -146,10 +146,11 @@ class ProtossWallInSuite extends AnyFunSuite {
         insideTrigger: Boolean = true,
         hasPieces: Boolean = true,
         atParity: Boolean = false,
-        quietReady: Boolean = false): ProtossWallIn.Verdict =
+        quietReady: Boolean = false,
+        weakNearStatic: Boolean = false): ProtossWallIn.Verdict =
       ProtossWallIn.decide(underAttack, edgeTiles, shields, cooldown, canFight,
         worker, warrior, pieceInRange, wounded, belowMeanAttacked, foeClose,
-        shieldsUpNow, insideTrigger, hasPieces, atParity, quietReady)
+        shieldsUpNow, insideTrigger, hasPieces, atParity, quietReady, weakNearStatic)
 
     import ProtossWallIn.Verdict._
     // Survival first, even with a victim in reach.
@@ -175,6 +176,16 @@ class ProtossWallInSuite extends AnyFunSuite {
     assert(decide(wounded = true) == CreepForward)
     // Advantage with nothing in reach advances on the pick.
     assert(decide() == Advance)
+    // Weak vs static defense (owner order): at or below 60 total
+    // HP the hull never trades with defensive buildings and
+    // keeps past 7.5 edge tiles - survival outranks even a
+    // hittable warrior in reach.
+    assert(ProtossWallIn.weakStaticStandTiles == 7.5)
+    assert(ProtossWallIn.weakStaticStands(60))
+    assert( ! ProtossWallIn.weakStaticStands(61))
+    assert(ProtossWallIn.weakStaticTooClose(7.49))
+    assert( ! ProtossWallIn.weakStaticTooClose(7.5))
+    assert(decide(warrior = true, weakNearStatic = true) == StepOutOfCannon)
     // canFight false kills engagement but not the mission claim.
     assert(decide(worker = true, canFight = false) == Advance)
   }

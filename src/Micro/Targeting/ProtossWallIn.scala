@@ -192,6 +192,19 @@ object ProtossWallIn extends BehaviorContract {
   def creepReady(shieldPoints: Int, framesSinceAttack: Int, attackingNow: Boolean, movedTiles: Double): Boolean =
     shieldsHold(shieldPoints) && framesSinceAttack > creepQuietFrames && ! attackingNow && movedTiles <= 0.0
 
+  /** Weak static-defense standoff, in tiles (owner order): at or
+    * below the weak threshold the hull never trades with
+    * defensive buildings and keeps past this edge distance -
+    * the cannon floor plus a fifth of a tile, same margin the
+    * Dark Templar ring grew by. */
+  val weakStaticStandTiles: Double = 7.5
+
+  /** Weak vs static defense (pure numbers for the suite). */
+  def weakStaticStands(totalHealth: Int): Boolean = totalHealth <= weakHp
+
+  /** Inside the weak standoff (pure tiles for the suite). */
+  def weakStaticTooClose(edgeTiles: Double): Boolean = edgeTiles < weakStaticStandTiles
+
   /**
    * Wall-in verdict (owner order, one decider): the situation of
    * a dragoon in the wall fight, read top-first by check() - the
@@ -245,9 +258,11 @@ object ProtossWallIn extends BehaviorContract {
       insideTrigger: Boolean,
       hasPieces: Boolean,
       atParity: Boolean,
-      quietReady: Boolean): Verdict = {
+      quietReady: Boolean,
+      weakNearStatic: Boolean = false): Verdict = {
     if (stepBackWhenAttacked(underAttack, edgeTilesToCannon)) return Verdict.StepBackAttacked
     if (edgeTilesToCannon < cannonStandTiles) return Verdict.StepOutOfCannon
+    if (weakNearStatic) return Verdict.StepOutOfCannon
 
     val hittable = canFight && (hittableWorker || hittableWarrior || pieceInRange)
     if (hittable) {
@@ -417,6 +432,14 @@ object ProtossWallIn extends BehaviorContract {
       unit.inRangeToAttack(p) &&
       p.tile.groundTiles(home) < cannonGround &&
       CannonDiscipline.mayPickCannon(Protoss.PhotonCannon(p), advantaged, inOurRange = true)).toSeq
+    // Weak static standoff (owner order): at the weak threshold
+    // the hull never trades with defensive buildings and keeps
+    // past 7.5 edge tiles of the nearest one.
+    val weakVsStatic = weakStaticStands(unit.totalHealth)
+    val nearestStatic = Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && e.unitClass.isStaticDefense))(unit.pixelDistanceEdge(_))
+    val weakNearStatic = weakVsStatic && nearestStatic.exists(s =>
+      weakStaticTooClose(unit.pixelDistanceEdge(s) * Maff.inv32))
     val quietReady = creepReady(
       unit.shieldPoints,
       With.framesSince(unit.lastFrameStartingAttack),
@@ -432,7 +455,7 @@ object ProtossWallIn extends BehaviorContract {
       canFight = unit.squadIntent.canFight,
       hittableWorker = softestWorkerNow.isDefined,
       hittableWarrior = weakestFoeNow.isDefined,
-      pieceInRange = chewable.nonEmpty,
+      pieceInRange = chewable.exists(p => ! weakVsStatic || ! p.unitClass.isStaticDefense),
       wounded = wounded,
       belowMeanAttacked = belowMeanAttacked,
       foeTooCloseNow = foeCloseNow,
@@ -440,7 +463,8 @@ object ProtossWallIn extends BehaviorContract {
       insideTrigger = nearestCannonTiles < cannonTriggerTiles,
       hasPieces = pieces.nonEmpty,
       atParity = atParity,
-      quietReady = quietReady)
+      quietReady = quietReady,
+      weakNearStatic = weakNearStatic)
 
     verdict match {
       case Verdict.Decline => false
@@ -455,14 +479,19 @@ object ProtossWallIn extends BehaviorContract {
           unit.pixelDistanceCenter(cannon.pixel) + attackedStepBackTiles * 32.0).walkablePixel)
         true
       case Verdict.StepOutOfCannon =>
-        // Cannon floor (owner order): never inside 7.3 tiles of a
-        // live cannon, measured edge-to-edge like the trigger -
-        // step off to the ring instead of returning the frame to
-        // retreat over whose edge it is (the BetaStar flap).
-        val cannon = nearestCannon.get
+        // Cannon floor / weak static standoff (owner order):
+        // never inside 7.3 tiles of a live cannon (edge-to-edge,
+        // like the trigger) - and a hull at the weak threshold
+        // keeps past 7.5 of any static defense and never trades
+        // with it. Step off to the ring instead of returning
+        // the frame to retreat over whose edge it is.
+        val (ref, targetEdge) =
+          if (weakNearStatic) (nearestStatic.get, weakStaticStandTiles)
+          else (nearestCannon.get, cannonStandTiles)
+        val edgeNow = unit.pixelDistanceEdge(ref) * Maff.inv32
         unit.agent.act("ProtossWallKite")
-        Commander.move(unit, cannon.pixel.project(unit.pixel,
-          unit.pixelDistanceCenter(cannon.pixel) + (cannonStandTiles - nearestCannonTiles) * 32.0).walkablePixel)
+        Commander.move(unit, ref.pixel.project(unit.pixel,
+          unit.pixelDistanceCenter(ref.pixel) + (targetEdge - edgeNow) * 32.0).walkablePixel)
         true
       case Verdict.KiteAway =>
 
@@ -494,7 +523,7 @@ object ProtossWallIn extends BehaviorContract {
         // the healthy line's volley, no movement away.
         val shot = softestWorkerNow.map(w => ("ProtossWallWorkers", w))
           .orElse(weakestFoeNow.map(w => ("ProtossWallUnits", w)))
-          .orElse(Maff.minBy(chewable)(_.pixelDistanceCenter(centroid)).map(p => ("ProtossWallIn", p)))
+          .orElse(Maff.minBy(chewable.view.filter(p => ! weakVsStatic || ! p.unitClass.isStaticDefense))(_.pixelDistanceCenter(centroid)).map(p => ("ProtossWallIn", p)))
         shot.exists { case (label, target) =>
           unit.agent.toAttack = Some(target)
           unit.agent.toAttackSource = "wall-in"
@@ -541,7 +570,7 @@ object ProtossWallIn extends BehaviorContract {
         // frame the mission designates - the flap this leg exists to
         // end. Called from TopPriority, this leg claims the frame
         // outright and issues the attack itself.
-        val hittableGuns = chewable.filter(_.unitClass.isStaticDefense)
+        val hittableGuns = if (weakVsStatic) Seq.empty else chewable.filter(_.unitClass.isStaticDefense)
         // The approach tier obeys the same pick rule: walking at a vetoed
         // cannon to stand next to it is the same donation one frame later,
         // so far masonry owns the walk in and nothing owns a vetoed gun.
@@ -553,6 +582,7 @@ object ProtossWallIn extends BehaviorContract {
         // ring edge forever. Chewable (already in range) is exempt:
         // standing at the ring shooting inward costs no walk.
         val approachable = pieces.view.filter(p =>
+          (! weakVsStatic || ! p.unitClass.isStaticDefense) &&
           p.tile.groundTiles(home) < cannonGround &&
             Maff.minBy(With.units.enemy.view.filter(e =>
               e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(p.pixelDistanceEdge(_))

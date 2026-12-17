@@ -569,4 +569,60 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
     assert(treated.x >= 32.0, "the wounded hull never crept off its hold point")
     assert(control.x == 0.0, "the control hull moved under the old hold - the scenario does not discriminate")
   }
+
+  test("a weak dragoon never trades with the cannon and keeps past seven and a half tiles") {
+    // Owner order: at or below 60 total HP the chewer does not
+    // attack defensive buildings and stays farther than 7.5
+    // tiles from them. The pilot mirrors the verdict order
+    // (step-out above shooting) on engine reads; the control
+    // is the old pick: nearest piece, cannon included.
+    class WeakStaticPilot(cannon: Body, gateway: Body, weakRule: Boolean) extends Pilot {
+      override def direct(me: Body, world: World): Directive = {
+        val cannonTiles = me.dist(cannon) / 32.0
+        val weak = ProtossWallIn.weakStaticStands(me.hp.toInt)
+        if (weakRule && weak && ProtossWallIn.weakStaticTooClose(cannonTiles)) {
+          val dx = me.x - cannon.x
+          val dy = me.y - cannon.y
+          val d = math.max(1.0, math.hypot(dx, dy))
+          val out = ProtossWallIn.weakStaticStandTiles * 32.0
+
+          return MoveTo(cannon.x + dx / d * out, cannon.y + dy / d * out)
+        }
+
+        if (me.dist(gateway) <= me.rangeAgainst(gateway)) return Chase(gateway)
+
+        if (weakRule && weak) {
+          val dx = gateway.x - me.x
+          val dy = gateway.y - me.y
+          val d = math.max(1.0, math.hypot(dx, dy))
+
+          return MoveTo(me.x + dx / d * (ProtossWallIn.creepStepTiles * 32.0), me.y + dy / d * (ProtossWallIn.creepStepTiles * 32.0))
+        }
+
+        Chase(cannon)
+      }
+    }
+
+    def runWeak(weakRule: Boolean): (Body, Body) = {
+      val dragoon = new Body(Protoss.Dragoon, 500.0, 0.0, 60.0)
+      val cannon = new Body(Protoss.PhotonCannon, 700.0, 0.0, Protoss.PhotonCannon.maxTotalHealth)
+      val gateway = new Body(Protoss.Gateway, 1100.0, 0.0, Protoss.Gateway.maxTotalHealth)
+      gateway.passive = true
+      val pilot = new WeakStaticPilot(cannon, gateway, weakRule)
+      val world = new World(Seq(dragoon), Seq(cannon, gateway),
+        Map(dragoon -> pilot, cannon -> new Pilots.Hold), Seq.empty)
+      var f = 0
+      while (f < 600 && dragoon.alive) { world.step(); f += 1 }
+      (dragoon, cannon)
+    }
+
+    val (treated, treatedCannon) = runWeak(weakRule = true)
+    val (control, controlCannon) = runWeak(weakRule = false)
+    val treatedDist = treated.dist(treatedCannon)
+    println(s"DIAG weakstatic treated alive=${treated.alive} dist=${treatedDist.toInt} cannonHp=${treatedCannon.hp.toInt} control alive=${control.alive} cannonHp=${controlCannon.hp.toInt}")
+    assert(treated.alive, "the weak chewer died pressing the cannon ground")
+    assert(treatedCannon.hp == treatedCannon.maxHp, "the weak chewer traded with the defensive building")
+    assert(treatedDist >= ProtossWallIn.weakStaticStandTiles * 32.0 - 8.0, "the weak chewer ended inside the standoff")
+    assert(controlCannon.hp < controlCannon.maxHp, "the control never engaged the cannon - the scenario does not discriminate")
+  }
 }
