@@ -12,8 +12,7 @@ import Micro.Agency.Commander
 import ProxyBwapi.Orders
 import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
-import Tactic.Squads.Decisions.{RetreatVerdict, SquadRally}
-import Utilities.Latch
+import Tactic.Squads.Decisions.{PackCohesion, RetreatVerdict, SquadRally}
 import Utilities.Time.Minutes
 import Utilities.UnitFilters.{IsWarrior, IsWorker}
 
@@ -45,10 +44,10 @@ object BeRushingZealot extends Action {
     && unit.agent.destinationFinal.pixel.exists(p => ! p.metro.exists(_.isOurs) && p.proximity < 0.5)
     && unit.team.forall(u => u.warriorsCasters.forall(u => u.isAny(Protoss.Probe, Protoss.Zealot, Protoss.ShieldBattery) || u.pixelDistanceCenter(unit) > 320))
     // A trailing hull belongs to the march, never to the rush: the
-    // rally latch already owns these frames on the march side, so the
-    // brain stands down instead of trading move orders with it every
-    // frame (stop-start crawl, never full speed). Same latch, same
-    // inputs - gate and leg agree by construction.
+    // cohesion latch already owns these frames on the march side, so
+    // the brain stands down instead of trading move orders with it
+    // every frame (stop-start crawl, never full speed). Same latch,
+    // same destination - gate and leg agree by construction.
     && ! rallying(unit)
     // A cruising hull belongs to its standing order, never to the rush:
     // with no visible land warrior in fifteen and a far Move already
@@ -68,28 +67,38 @@ object BeRushingZealot extends Action {
   )
 
   /**
-   * Trailing the pack (local latch over the rally band): while the
-   * hull trails past the rally radius the march owns the feet at full
-   * speed and the rush stands down instead of trading move orders
-   * with it every frame (stop-start crawl, never full speed). Own
-   * latch, same band the pack rally used to read: Rally into Pack is
-   * off, so the march walks the slot instead of the centroid - but
-   * the stand-down still holds, the feet are still the march's.
+   * Trailing the pack (owner order, BetaStar spread): while the
+   * cohesion recall owns the hull - past five tiles of its recall
+   * destination, or mateless inside the band - the march owns the
+   * feet and the rush stands down instead of trading move orders
+   * with it every frame. One latch for every writer now (owner
+   * order): this gate ticks the same PackCohesion memory the march
+   * legs and the duel behavior tick, same destination (own station
+   * when formed, anchor when slotless), same in-range release - so
+   * a rushing blade ahead of the pack yields exactly when the pack
+   * recalls it, consensus or not. The old private trailing latch
+   * read the raw centroid under a fight-consensus condition the
+   * other writers never shared: without consensus the rush never
+   * stood down at all, which is how the front ended up twenty
+   * tiles from the rear (f9550).
    */
-  private val trailing = new Latch
+  private def rallying(unit: FriendlyUnitInfo): Boolean = {
+    val squad = unit.squad.getOrElse(return false)
+    if ( ! SquadRally.mayRally(unit.unitClass.isWarrior, unit.agent.shouldFight)) return false
 
-  private def rallying(unit: FriendlyUnitInfo): Boolean =
-    unit.squad.exists(squad =>
-      squad.fightConsensus &&
-        SquadRally.mayRally(unit.unitClass.isWarrior, unit.agent.shouldFight) &&
-        trailing(
-          unit.id,
-          fires    = unit.pixelDistanceCenter(squad.centroidGround) * Maff.inv32 >
-            SquadRally.rallyRadiusFor(false) * Maff.inv32 + SquadRally.rallyBandTiles / 2,
-          releases = unit.pixelDistanceCenter(squad.centroidGround) * Maff.inv32 <
-            SquadRally.rallyRadiusFor(false) * Maff.inv32 - SquadRally.rallyBandTiles / 2,
-          initial  = unit.pixelDistanceCenter(squad.centroidGround) >
-            SquadRally.rallyRadiusFor(false)))
+    val destination = PackCohesion.recallDestination(squad, unit)
+    val nearestMateTiles = squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior)
+      .map(o => unit.tileDistanceCenter(o.pixel)).reduceOption(_ min _)
+      .getOrElse(Double.PositiveInfinity)
+    PackCohesion.holdRejoin(
+      unit.id,
+      retreating        = RetreatVerdict.heldArmy(With.frame),
+      inSlot            = unit.stationEngage.exists(station => unit.pixelDistanceCenter(station) * Maff.inv32 <= PackCohesion.slotExemptTiles),
+      distCentroidTiles = unit.pixelDistanceCenter(destination) * Maff.inv32,
+      nearestMateTiles  = nearestMateTiles,
+      localAdvantage    = unit.combatEval() * 100.0,
+      hasTargetInRange  = unit.matchups.targetsInRange.nonEmpty)
+  }
 
   override protected def perform(zealot: FriendlyUnitInfo): UnitControl = {
     val fieldScore            = ZealotRushScoring.fieldScore(zealot)
