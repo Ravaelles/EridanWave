@@ -231,7 +231,8 @@ object ProtossWallIn extends BehaviorContract {
     if (nearestCannonTiles >= cannonTriggerTiles) return false
 
     val centroid = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
-    val pieces = Chokes.enemyNaturalChoke.map(wallPiecesNear).getOrElse(Seq.empty)
+    val choke = Chokes.enemyNaturalChoke
+    val pieces = choke.map(wallPiecesNear).getOrElse(Seq.empty)
     if (pieces.isEmpty) return false
 
     val withdrawing = woundLatched(unit.id, woundOf(unit))
@@ -255,14 +256,17 @@ object ProtossWallIn extends BehaviorContract {
     // fight by dragoons across the map - parity globally (4v4)
     // stood the mission down for two thousand frames while the
     // local fight at the wall was already ours to take. The
-    // fight is priced in dragoons near the gun: strictly more
-    // of ours than theirs inside the trigger ring walks in.
-    // Maxed and banked lines keep their brute force.
-    val cannon = nearestCannon.get
+    // fight is priced in dragoons near the WALL: strictly more
+    // of ours than theirs inside the trigger ring of the choke
+    // walks in - one shared ring center for every hull, so the
+    // whole line reads one verdict instead of per-unit rings
+    // disagreeing at the edge. Maxed and banked lines keep
+    // their brute force.
+    val chokePx = choke.map(_.pixelCenter).getOrElse(unit.pixel)
     val oursDragoons = With.units.ours.count(u =>
-      u.alive && Protoss.Dragoon(u) && cannon.pixelDistanceEdge(u) <= cannonTriggerTiles * 32.0)
+      u.alive && Protoss.Dragoon(u) && chokePx.pixelDistance(u.pixel) <= cannonTriggerTiles * 32.0)
     val foeDragoons = With.units.enemy.count(e =>
-      e.alive && Protoss.Dragoon(e) && cannon.pixelDistanceEdge(e) <= cannonTriggerTiles * 32.0)
+      e.alive && Protoss.Dragoon(e) && chokePx.pixelDistance(e.pixel) <= cannonTriggerTiles * 32.0)
     if ( ! dragoonAdvantage(oursDragoons, foeDragoons) && ! overrideNow(With.self.supplyUsed200, With.self.minerals)) return false
 
     // Near-side chew (owner order): whatever is in range and closer to

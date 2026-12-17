@@ -48,8 +48,18 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
       // with strictly more dragoons than the enemy fields. Outside
       // the band the march owns the approach - the pilot closes
       // on the nearest non-cannon foe until the band is reached.
-      val ours = world.ours.count(o => o.alive && o.kind == Protoss.Dragoon)
-      val theirs = foes.count(f => f.kind == Protoss.Dragoon)
+      // Local pricing (owner order): dragoons inside the trigger ring
+      // of the wall (choke approximated by the cannon midpoint, one
+      // shared center for the whole line) - the global count priced
+      // map-wide strength and stood the mission down for two
+      // thousand frames while the local fight was already ours.
+      val ringCannons = foes.filter(_.kind == Protoss.PhotonCannon)
+      val ringX = ringCannons.map(_.x).sum / ringCannons.size
+      val ringY = ringCannons.map(_.y).sum / ringCannons.size
+      def inRing(b: Body): Boolean =
+        math.hypot(b.x - ringX, b.y - ringY) <= ProtossWallIn.cannonTriggerTiles * 32.0
+      val ours = world.ours.count(o => o.alive && o.kind == Protoss.Dragoon && inRing(o))
+      val theirs = foes.count(f => f.kind == Protoss.Dragoon && inRing(f))
       if (cannonTiles >= ProtossWallIn.cannonTriggerTiles ||
         ! ProtossWallIn.dragoonAdvantage(ours, theirs))
         return foes.filter(f => f.kind != Protoss.PhotonCannon).sortBy(me.dist).headOption.map(Chase).getOrElse(Hold)
@@ -89,7 +99,7 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
     }
   }
 
-  test("three dragoons grind the screen and both gateways outside cannon range") {
+  private def runWall(extraFoeDragoons: Seq[Body]): (Boolean, Boolean, Int, Int, Double) = {
     val ours = Seq(330.0, 380.0, 430.0).map(y =>
       new Body(Protoss.Dragoon, 150.0, y, Protoss.Dragoon.maxTotalHealth))
     // Singularity Charge researched (the wall-in case): our
@@ -108,7 +118,7 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
       new Body(Protoss.Zealot, 620.0, y, Protoss.Zealot.maxTotalHealth))
     val foeDragoons = Seq(360.0, 410.0).map(y =>
       new Body(Protoss.Dragoon, 650.0, y, Protoss.Dragoon.maxTotalHealth))
-    val foes = cannons ++ gateways ++ zealots ++ foeDragoons
+    val foes = cannons ++ gateways ++ zealots ++ foeDragoons ++ extraFoeDragoons
 
     // Wall defense holds its ground: zealots only walk out inside
     // a six-tile leash (the chew itself provokes them), dragoons
@@ -147,9 +157,33 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
     val wallPilots = pilots.map(_._2).collect { case p: WallInPilot => p }
     val minCannon = wallPilots.map(_.minCannonDist).min
     println(s"DIAG wall-in gatewaysAlive=${gateways.count(_.alive)} screenAlive=${(zealots ++ foeDragoons).count(_.alive)} cannonsAlive=${cannons.count(_.alive)} oursAlive=${ours.count(_.alive)} minCannonDist=$minCannon oursHp=${ours.map(_.hp).sum.toInt} foeHp=${foes.map(_.hp).sum.toInt} zealotHp=${zealots.map(_.hp).sum.toInt} foeDragHp=${foeDragoons.map(_.hp).sum.toInt} gatewayHp=${gateways.map(_.hp).sum.toInt} cannonHp=${cannons.map(_.hp).sum.toInt}")
-    assert(gateways.forall(g => ! g.alive), "both gateways are destroyed")
-    assert((zealots ++ foeDragoons).forall(f => ! f.alive), "the whole screen is destroyed")
-    assert(cannons.forall(_.alive), "both cannons survive untouched")
+    (gateways.forall(g => ! g.alive),
+      (zealots ++ foeDragoons).forall(f => ! f.alive),
+      cannons.count(_.alive),
+      ours.count(_.alive),
+      minCannon)
+  }
+
+  test("three dragoons grind the screen and both gateways outside cannon range") {
+    val (gatewaysDead, screenDead, cannonsAlive, _, minCannon) = runWall(Seq.empty)
+    assert(gatewaysDead, "both gateways are destroyed")
+    assert(screenDead, "the whole screen is destroyed")
+    assert(cannonsAlive == 2, "both cannons survive untouched")
+    assert(minCannon >= 7.0 * 32.0 - 16.0, "our dragoons never enter cannon range")
+  }
+
+  test("local advantage chews the wall even when the global count is behind") {
+    // Owner order (BetaStar wall-in delay): three extra enemy
+    // dragoons a map away make the GLOBAL count ours 3v5 - the old
+    // pricing stood the mission down for two thousand frames. The
+    // fight at the wall is 3v2 locally, and local pricing takes it.
+    val reserves = Seq(3800.0, 3850.0, 3900.0).map(y =>
+      new Body(Protoss.Dragoon, 3900.0, y, Protoss.Dragoon.maxTotalHealth))
+    val (gatewaysDead, screenDead, cannonsAlive, oursAlive, minCannon) = runWall(reserves)
+    assert(gatewaysDead, "both gateways are destroyed on local pricing")
+    assert(screenDead, "the whole screen is destroyed on local pricing")
+    assert(cannonsAlive == 2, "both cannons survive untouched on local pricing")
+    assert(oursAlive >= 2, "the line holds the local-priced chew with at least two hulls")
     assert(minCannon >= 7.0 * 32.0 - 16.0, "our dragoons never enter cannon range")
   }
 }
