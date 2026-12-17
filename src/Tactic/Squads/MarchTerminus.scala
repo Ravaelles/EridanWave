@@ -11,7 +11,6 @@ import ProxyBwapi.Orders
 import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Decisions.{ClusterPosture, DistantRecall, FixRetreat, MarchDress, PackCohesion, SlotDiscipline, SquadState, MarchFacts, MarchGates, MarchLabel, MarchUnit, MotionVerdict, RetreatExtraPenalties, RetreatHome, RetreatVerdict, SuicideMission}
-import Utilities.Latch
 import Utilities.?
 
 /**
@@ -22,17 +21,8 @@ import Utilities.?
  */
 object MarchTerminus {
 
-  // FixRetreat latch (owner order): entry past three tiles from
-  // the nearest land friend, release inside one - one road back
-  // instead of trading destinations on the entry edge.
-  private val returnHold = new Latch
-
-  private def holdReturn(unitId: Int, distToNearestFriendTiles: Double): Boolean =
-    returnHold(
-      unitId,
-      fires    = FixRetreat.needsReturn(distToNearestFriendTiles),
-      releases = FixRetreat.arrived(distToNearestFriendTiles),
-      initial  = FixRetreat.needsReturn(distToNearestFriendTiles))
+  // FixRetreat latch lives in FixRetreat.holdReturn (one seam for
+  // the march terminus and the micro retreat planner alike).
 
   private[Squads] def select(squad: Squad, unit: FriendlyUnitInfo, meanDistToGoalTiles: Double, defaultReturn: Option[Pixel], facts: MarchFacts): (Pixel, MarchLabel, Boolean) = {
     val suicide = SuicideMission.assign(unit)
@@ -318,11 +308,8 @@ object MarchTerminus {
     // found it). Latched back to that friend until inside one
     // tile. Fliers never read it: their roads pass over armies
     // by right. Scoped to retreat walks: march goals keep theirs.
-    val nearestFriend = if (unit.flying) None else
-      Maff.minBy(squad.units.view.filter(o => o != unit && o.alive && ! o.flying))(
-        o => unit.pixelDistanceCenter(o.pixel))
-        .map(friend => (friend.pixel, unit.pixelDistanceCenter(friend.pixel) * Maff.inv32))
-    val fixReturn = nearestFriend.filter { case (_, dist) => holdReturn(unit.id, dist) }.map(_._1)
+    val fixReturn = FixRetreat.nearestFriend(unit, squad)
+      .filter { case (_, dist) => FixRetreat.holdReturn(unit.id, dist) }.map(_._1)
     // Distant recall (owner order, BetaStar drift): a small healthy force
     // far from home walks the main instead of milling out there. Dying
     // hulls keep their flee, scouts keep their mission, solo blades keep

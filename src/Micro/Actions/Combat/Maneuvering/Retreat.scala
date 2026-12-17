@@ -11,6 +11,7 @@ import Micro.Agency.Commander
 import Micro.Coordination.Pathing.MicroPathing
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+import Tactic.Squads.Decisions.FixRetreat
 import Utilities.?
 import Utilities.Time.Minutes
 import Utilities.UnitFilters.{IsTank, IsWorker}
@@ -117,6 +118,16 @@ object Retreat extends Action {
 
       return RetreatPlan(unit, unit.agent.ride.map(_.pixel).getOrElse(unit.pixel), "Hail", preciseArrival = true)
     }
+
+    // Rejoin first (owner order, Steamhammer two-Zealot scatter): an
+    // isolated fleeing hull runs to its nearest warrior friend, not
+    // home - the march terminus reads the same FixRetreat latch and
+    // the same friend, so the duel and the march stop trading
+    // destinations every few frames while the pack splits apart.
+    val rejoin = if (unit.flying) None else unit.squad.flatMap(squad =>
+      FixRetreat.nearestFriend(unit, squad))
+      .filter { case (_, dist) => FixRetreat.holdReturn(unit.id, dist) }
+    if (rejoin.isDefined) return RetreatPlan(unit, rejoin.get._1, "Rejoin", preciseArrival = true)
 
     // Against melee rush: Retreat directly to heart so workers can help.
     // Baseless maps (UMS duels) have no heart and no workers: ourMetro

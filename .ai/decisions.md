@@ -39,8 +39,11 @@ the map of the movement/cohesion decisions as of the P0-P3 unit.
 - Cooling slide: DELETED 2026-12-18 after UMS A/B inconclusive;
   `CoolingSlideDuelStage` remains as outlier-rally + Suicide/Idle tail.
 - DT squad rejoin: `DarkTemplarPursuit.shouldRejoinSquad` (DT brain only).
-- FixRetreat: isolation override on retreat walks (MarchTerminus) -
-  a safety latch on the retreat road, not a cohesion verdict.
+- FixRetreat: isolation override on retreat walks - one seam
+  (`FixRetreat.holdReturn` latch + nearest warrior friend) read by
+  both the march terminus and the micro retreat planner, so a
+  fleeing hull runs to its nearest combat unit before any
+  homeward answer and the two writers never trade destinations.
 
 ## March arbitration (one destination writer in tactic phase)
 
