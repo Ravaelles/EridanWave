@@ -504,7 +504,7 @@ object ProtossWallIn extends BehaviorContract {
         val kiteHome = kitesHome(
           unit.tileDistanceCenter(chokePx) * Maff.inv32,
           RetreatHome.distMainTiles(unit))
-        val kiteRef = attacker.orElse(nearestFoe)
+        val kiteRef = attacker.orElse(nearestFoe).orElse(softestWorkerNow).orElse(weakestFoeNow)
           .orElse(Maff.minBy(chewable)(unit.pixelDistanceEdge(_)))
         kiteRef.exists(foe => {
           unit.agent.act("ProtossWallKite")

@@ -71,15 +71,13 @@ object EnemyDTLog {
   private val chokePylonPower = new Latch
 
   // Choke cannon anchor tile (mirrors PvPIdeas.chokeCannonTile):
-  // main choke pushed 2 tiles toward the main heart. Cached -
-  // geography is static within a game.
-  private var anchorTileCache: Option[Tile] = None
-  private def chokeAnchorTile: Option[Tile] = {
-    if (anchorTileCache.isEmpty)
-      anchorTileCache = Chokes.mainChoke.map(choke =>
-        choke.pixelCenter.project(With.geography.ourMain.heart.center, 64.0).walkableTile)
-    anchorTileCache
-  }
+  // main choke pushed 2 tiles toward the main heart. Computed
+  // per tick inside the latch guard (review fix: a cached tile
+  // would leak across games in one JVM - latches reset per
+  // game, plain vars do not).
+  private def chokeAnchorTile: Option[Tile] =
+    Chokes.mainChoke.map(choke =>
+      choke.pixelCenter.project(With.geography.ourMain.heart.center, 64.0).walkableTile)
 
   private def fire(latch: Latch, event: String): Unit = {
     if ( ! latch.peek(0)) {
@@ -98,6 +96,7 @@ object EnemyDTLog {
     // PvP only (owner order): enemy Dark Templars exist only in
     // the mirror - other matchups never mint the timeline.
     if ( ! With.enemies.exists(_.isProtoss)) return
+
     if ( ! detected.peek(0) && With.units.enemy.exists(e => e.visible && Protoss.DarkTemplar(e)))
       fire(detected, detectedEvent)
     if ( ! suspected.peek(0) && MacroFacts.enemyDarkTemplarLikely)

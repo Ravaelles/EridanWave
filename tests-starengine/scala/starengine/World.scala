@@ -317,7 +317,7 @@ final class World(
    */
   def powered(target: Body): Boolean =
     target.kind == Protoss.Pylon ||
-      (ours ++ foes).exists(p => p.alive && p.complete && p.transport.isEmpty &&
+      (if (ours.contains(target)) ours else foes).exists(p => p.alive && p.complete && p.transport.isEmpty &&
         (p.kind == Protoss.Pylon || p.kind == Protoss.Nexus) && p.dist(target) <= World.PsiRadiusPx)
 
   /**
