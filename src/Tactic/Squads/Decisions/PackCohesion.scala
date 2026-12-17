@@ -239,6 +239,23 @@ object PackCohesion extends BehaviorContract {
   private def packReady(squad: Tactic.Squads.Squad): Boolean =
     hasPack(squad.units.count(u => u.alive && u.unitClass.isWarrior))
 
+  /** Main ground radius, in ground tiles from the main heart
+    * (owner order, Steamhammer circle): inside this the army
+    * poses and defends where it stands - recall walks near home
+    * only traded destinations with the dress legs while the
+    * mineral line fought alone. */
+  val mainGroundTiles: Double = 6.0
+
+  /** Inside the main ground (pure tiles for the suite). */
+  def insideMainGround(distMainTiles: Double): Boolean =
+    distMainTiles <= mainGroundTiles
+
+  /** Cohesion applies (thin seam): a pack exists and the hull is
+    * past six ground tiles from the main. Baseless maps read
+    * infinitely far, so preset duels keep their cohesion. */
+  private def cohesionApplies(unit: FriendlyUnitInfo, squad: Tactic.Squads.Squad): Boolean =
+    packReady(squad) && ! insideMainGround(RetreatHome.distMainTiles(unit))
+
   /**
    * The verdict (thin game seam, owner order): destination, slot
    * read, nearest mate and local odds computed here, from the hull
@@ -275,7 +292,7 @@ object PackCohesion extends BehaviorContract {
     squad: Tactic.Squads.Squad,
     retreating: Boolean,
     hasTargetInRange: Boolean): Verdict = {
-    if ( ! packReady(squad)) return Verdict.StandDown
+    if ( ! cohesionApplies(unit, squad)) return Verdict.StandDown
 
     val destination = recallDestination(squad, unit)
     val distTiles = unit.pixelDistanceCenter(destination) * Maff.inv32
@@ -301,7 +318,7 @@ object PackCohesion extends BehaviorContract {
    * the memory the real verdict depends on.
    */
   def wouldWalkHome(unit: FriendlyUnitInfo, squad: Tactic.Squads.Squad): Boolean = {
-    if ( ! packReady(squad)) return false
+    if ( ! cohesionApplies(unit, squad)) return false
 
     val destination = recallDestination(squad, unit)
     val distTiles = unit.pixelDistanceCenter(destination) * Maff.inv32
@@ -361,7 +378,7 @@ object PackCohesion extends BehaviorContract {
     distSlotTiles: Double,
     nearestFoeTiles: Double,
     targetsInRangeEmpty: Boolean): Verdict =
-    if (eligible && packReady(squad) && softLatched(
+    if (eligible && cohesionApplies(unit, squad) && softLatched(
       unit.id, distCentroidTiles, matesNear, distSlotTiles, nearestFoeTiles, targetsInRangeEmpty))
       Verdict.WalkHome(Row.SoftClear, recallDestination(squad, unit))
     else Verdict.StandDown

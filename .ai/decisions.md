@@ -12,7 +12,9 @@ the map of the movement/cohesion decisions as of the P0-P3 unit.
   / `SoftClear`. Latch `rejoinHold` lives here; destination =
   `recallDestination` (own formation station when formed, fighting-front
   anchor when slotless). Below two living warriors in the squad every
-  cohesion read stands down (`hasPack`): no pack, no CoherePack.
+  cohesion read stands down (`hasPack`): no pack, no CoherePack. Inside
+  six ground tiles of the main every read stands down too - near home
+  the army poses/defends instead of recall-walking in circles.
 - Computed once per hull per frame (frame-stamped cache): the tactic
   phase ticks, micro readers (ForceRally, rush gate) read the same
   answer. StandingSwing asks the would-be question through

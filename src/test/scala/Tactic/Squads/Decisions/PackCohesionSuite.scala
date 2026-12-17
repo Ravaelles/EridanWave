@@ -154,4 +154,16 @@ class PackCohesionSuite extends AnyFunSuite {
     assert(PackCohesion.hasPack(2))
     assert(PackCohesion.hasPack(9))
   }
+
+  test("cohesion stands down inside six ground tiles of the main") {
+    // Owner order (Steamhammer circle): near home the army poses
+    // and defends where it stands; recall walks there only traded
+    // destinations with the dress legs while miners fought alone.
+    // Baseless maps read infinitely far and keep cohesion.
+    assert(PackCohesion.mainGroundTiles == 6.0)
+    assert(PackCohesion.insideMainGround(6.0))
+    assert(PackCohesion.insideMainGround(0.0))
+    assert( ! PackCohesion.insideMainGround(6.01))
+    assert( ! PackCohesion.insideMainGround(Double.PositiveInfinity))
+  }
 }
