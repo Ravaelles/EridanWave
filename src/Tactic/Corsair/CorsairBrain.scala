@@ -23,6 +23,7 @@ object CorsairBrain {
         || CorsairDanceToOverlord.act(squad, unit)
         || CorsairHunt.act(squad, unit)
         || CorsairHuntKnownOverlords.act(squad, unit)
+        || CorsairScoutExpansions.act(squad, unit)
         || CorsairExploreEnemyMain.act(squad, unit)) {
         claimed = true
       }

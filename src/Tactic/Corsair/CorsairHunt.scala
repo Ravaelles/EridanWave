@@ -16,7 +16,11 @@ object CorsairHunt {
   def huntTarget(unit: FriendlyUnitInfo): Option[UnitInfo] = {
     if ( ! With.enemies.exists(_.isZerg)) return None
 
-    val overlords = With.units.enemy.filter(o => Zerg.Overlord(o) && o.likelyStillThere).toSeq
+    // Spore-clear only (owner order): an Overlord hugged by a
+    // Spore Colony is covered ground - hunting it donates the
+    // hull, and the scout leg below owns the idle frames instead.
+    val overlords = With.units.enemy.filter(o => Zerg.Overlord(o) && o.likelyStillThere &&
+      CorsairHuntKnownOverlords.sporeClear(o)).toSeq
     val close = overlords.filter(_.pixelDistanceSquared(unit.pixel) <= 6 * 6 * 32 * 32)
     if (close.nonEmpty) {
       Maff.minBy(close)(o => (-o.woundPercent(), o.pixelDistanceSquared(unit.pixel)))

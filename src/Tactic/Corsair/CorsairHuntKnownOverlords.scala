@@ -17,6 +17,24 @@ object CorsairHuntKnownOverlords {
 
   val AaCoverTiles = 7.1
 
+  /** Spore clearance, in tiles (owner order, Steamhammer corsair
+    * hunt): an Overlord closer than this to a Spore Colony is
+    * covered ground - the hunt stands down and scouting owns
+    * the idle hull instead. */
+  val sporeClearTiles: Double = 4.0
+
+  /** Spore-clear (pure tiles for the suite): this far or farther
+    * from the nearest spore the Overlord is attackable. */
+  def sporeClear(distToNearestSporeTiles: Double): Boolean =
+    distToNearestSporeTiles >= sporeClearTiles
+
+  /** Spore-clear read (thin game seam): no live remembered Spore
+    * Colony inside the clearance of this Overlord. */
+  def sporeClear(overlord: UnitInfo): Boolean =
+    ! With.units.enemy.exists(e =>
+      e.likelyStillThere && Zerg.SporeColony(e) &&
+        e.tileDistanceCenter(overlord.pixel) < sporeClearTiles)
+
   def overlord(unit: FriendlyUnitInfo): Option[UnitInfo] = {
     if ( ! With.enemies.exists(_.isZerg)) return None
 
