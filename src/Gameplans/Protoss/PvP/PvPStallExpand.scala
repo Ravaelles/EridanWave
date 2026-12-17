@@ -21,6 +21,23 @@ object PvPStallExpand {
     maxBases      = 3,
     fortifications = 2)
 
+  /** Weak-ratio bars (owner order, Steamhammer board ArmyStrength
+    * 71 / ArmyStrengthUnits 502): total strength at or under
+    * this score (not crushing) with mobile strength at or past
+    * the mobile bar (real mobile mass) outgrows to the fourth
+    * base - board quantities, both ArmyStrength.score ratios. */
+  val weakMaxAdvantage: Double = 160.0
+  val weakMinMobileScore: Double = 200.0
+  val weakMaxBases: Int = 4
+
+  /** Weak-ratio expansion (pure numbers for the suite, mirror read):
+    * one base at a time from the first expansion to the fourth,
+    * never while a hall morphs. No fortification bar - mobile
+    * mass against an even total is the whole case. */
+  def weakExpandOk(miningBases: Int, advantageScore: Double, mobileScore: Double, baseMorphing: Boolean): Boolean =
+    ! baseMorphing && miningBases >= 1 && miningBases < weakMaxBases &&
+      advantageScore <= weakMaxAdvantage && mobileScore >= weakMinMobileScore
+
   /** Expand instead of grinding (pure numbers for the suite, mirror read):
     * two Photon Cannons fortify the enemy; the profile owns every other bar. */
   def shouldExpand(

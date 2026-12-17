@@ -30,4 +30,21 @@ class PvPStallExpandSuite extends AnyFunSuite {
     assert( ! PvPStallExpand.shouldExpand(vsProtoss = true, miningBases = 2, armyUnits = 210.0, warriors = 18, advantageScore = 90.0, cannons = 1, baseMorphing = false))
     assert( ! PvPStallExpand.shouldExpand(vsProtoss = true, miningBases = 2, armyUnits = 210.0, warriors = 18, advantageScore = 90.0, cannons = 3, baseMorphing = true))
   }
+
+  test("weak total with mobile mass outgrows to the fourth base") {
+    // Owner order (Steamhammer board 71 / 502): ArmyStrength at
+    // or under 160 with ArmyStrengthUnits at or past 200 takes
+    // the next base from the first expansion to the fourth.
+    assert(PvPStallExpand.weakMaxAdvantage == 160.0)
+    assert(PvPStallExpand.weakMinMobileScore == 200.0)
+    assert(PvPStallExpand.weakMaxBases == 4)
+    assert(PvPStallExpand.weakExpandOk(miningBases = 1, advantageScore = 71.0, mobileScore = 502.0, baseMorphing = false))
+    assert(PvPStallExpand.weakExpandOk(miningBases = 2, advantageScore = 160.0, mobileScore = 200.0, baseMorphing = false))
+    assert(PvPStallExpand.weakExpandOk(miningBases = 3, advantageScore = 100.0, mobileScore = 300.0, baseMorphing = false))
+    assert( ! PvPStallExpand.weakExpandOk(miningBases = 4, advantageScore = 71.0, mobileScore = 502.0, baseMorphing = false))
+    assert( ! PvPStallExpand.weakExpandOk(miningBases = 0, advantageScore = 71.0, mobileScore = 502.0, baseMorphing = false))
+    assert( ! PvPStallExpand.weakExpandOk(miningBases = 2, advantageScore = 160.1, mobileScore = 502.0, baseMorphing = false))
+    assert( ! PvPStallExpand.weakExpandOk(miningBases = 2, advantageScore = 71.0, mobileScore = 199.9, baseMorphing = false))
+    assert( ! PvPStallExpand.weakExpandOk(miningBases = 2, advantageScore = 71.0, mobileScore = 502.0, baseMorphing = true))
+  }
 }
