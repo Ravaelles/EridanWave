@@ -117,6 +117,24 @@ class ClusterPostureSuite extends AnyFunSuite {
     assert(next(Fight, advantage = 3.0, armyUnitsScore = 100.0) == Fight)
   }
 
+  test("the DT-hold bar reads 400 until the first blade completes, then the opening tail") {
+    // Owner order (vs standard openings): on our DT plan with no
+    // Dark Templar complete, Fight needs 400 ArmyStrengthUnits;
+    // after the first completion the <2-ever opening bar (245)
+    // rules the tail; from two ever produced the bar is gone.
+    assert(ClusterPosture.dtHoldArmyUnits == 400.0)
+    assert(ClusterPosture.dtOpeningArmyUnits == 245.0)
+    assert(ClusterPosture.dtFightBar(onDtPlan = true, completeDarkTemplars = 0, dtOpening = true, darkTemplarsEver = 0) == 400.0)
+    assert(ClusterPosture.dtFightBar(onDtPlan = true, completeDarkTemplars = 0, dtOpening = true, darkTemplarsEver = 1) == 400.0)
+    assert(ClusterPosture.dtFightBar(onDtPlan = true, completeDarkTemplars = 1, dtOpening = true, darkTemplarsEver = 1) == 245.0)
+    assert(ClusterPosture.dtFightBar(onDtPlan = true, completeDarkTemplars = 2, dtOpening = true, darkTemplarsEver = 2) == Double.PositiveInfinity)
+    assert(ClusterPosture.dtFightBar(onDtPlan = false, completeDarkTemplars = 0, dtOpening = true, darkTemplarsEver = 0) == 245.0)
+    assert(ClusterPosture.dtFightBar(onDtPlan = false, completeDarkTemplars = 0, dtOpening = false, darkTemplarsEver = 0) == Double.PositiveInfinity)
+    // Through the kernel: below 400 no Fight even band-won, at 400 it frees.
+    assert(next(Regroup, advantage = 3.0, inContact = false, armyUnitsScore = 399.9, dtFightBar = 400.0) == Regroup)
+    assert(next(Regroup, advantage = 3.0, inContact = false, armyUnitsScore = 400.0, dtFightBar = 400.0) == Fight)
+  }
+
   test("a forced fight fights from any posture, any forecast") {
     assert(next(Withdraw, fighting = 0.0, coverage = 0.0, advantage = 0.1, inContact = false, sinceWithdraw = 0, forceFight = true) == Fight)
     assert(next(Regroup, fighting = 0.2, coverage = 0.4, advantage = 0.5, inContact = true, forceFight = true) == Fight)

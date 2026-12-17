@@ -556,14 +556,24 @@ class SquadAttack extends Squad {
     val darkTemplarsEver = With.units.everOurs.count(u => Protoss.DarkTemplar(u))
     val dtOpening = MacroFacts.employing(PvPDT) || darkTemplarsEver > 0 ||
       With.units.ours.exists(u => u.training && Protoss.DarkTemplar(u))
+    // DT-hold bar (owner order vs standard openings): on our DT
+    // plan with no Dark Templar complete yet the bar is 400
+    // ArmyStrengthUnits - below it the cluster holds the main
+    // choke (pinned below) instead of walking out and dying
+    // before the first blade exists. The 245 opening bar keeps
+    // the <2-ever-produced tail after the first completion.
+    val dtHoldBar = ClusterPosture.dtFightBar(
+      onDtPlan            = MacroFacts.employing(PvPDT),
+      completeDarkTemplars = With.units.ours.count(u => u.alive && Protoss.DarkTemplar(u) && u.complete),
+      dtOpening           = dtOpening,
+      darkTemplarsEver    = darkTemplarsEver)
+    val dtBarred = dtHoldBar != Double.PositiveInfinity && unitsAdvantage < dtHoldBar
     val next = ClusterPosture.next(posture, fighting, coverage, advantage, inContact = contact, framesSinceWithdraw = With.frame - withdrawStartFrame, canWithdraw = ! With.umsMode,
       retreatAllowed = RetreatAllowed.forCluster(expeditionAdvantage, nearestArmed, proxyRush, MacroFacts.enemyHardCounterKnown),
       forceFight = With.umsMode,
       regroupClear = regroupClear,
-      armyUnitsScore = ArmyStrength.score(
-        With.battles.globalAttack.us.skimStrengthUnits,
-        With.battles.globalAttack.enemy.skimStrengthUnits),
-      dtFightBar = if (dtOpening && darkTemplarsEver < 2) 245.0 else Double.PositiveInfinity)
+      armyUnitsScore = unitsAdvantage,
+      dtFightBar = dtHoldBar)
     // Tankless force: Dragoons attack a Terran with no tanks instead of
     // posing for guns that are not there. This votes posture Fight - the
     // walk stays on the slots and the duel still releases through the
@@ -618,7 +628,10 @@ class SquadAttack extends Squad {
       u.alive && frontBandIds.contains(u.id) && u.agent.combat.techniqueRetreating)
     val forced =
       if (forceWithdraw) ClusterPosture.Withdraw
-      else if (forceFight) ClusterPosture.Fight
+      // DT-hold bar gates the vote too (owner order): no forced
+      // fight walks out under the bar - 400 ArmyStrengthUnits is
+      // the only exception, whatever the banks and statics say.
+      else if (forceFight && ! dtBarred) ClusterPosture.Fight
       else if (forceRegroup) ClusterPosture.Regroup
       else next
     // Sacred-ground floor: any hull that must not retreat vetoes a
@@ -629,7 +642,13 @@ class SquadAttack extends Squad {
       if (forced == ClusterPosture.Withdraw && units.exists(u => NoRetreat.holdsAny(u))) ClusterPosture.HoldLine
       else forced
     if (floored == ClusterPosture.Withdraw && posture != ClusterPosture.Withdraw) withdrawStartFrame = With.frame
-    posture = floored
+    // DT-hold pin (owner order): barred and not withdrawing, the
+    // cluster holds - HoldLine pins it to the main-choke deploy
+    // anchor below until the first Dark Templar completes or the
+    // army reaches the bar (recomputed every frame). Withdraw
+    // keeps its own anchor chain: survival outranks the pin.
+    val dtPinned = dtBarred && floored != ClusterPosture.Withdraw
+    posture = if (dtPinned) ClusterPosture.HoldLine else floored
     // Hold-at-anchor (owner order): HoldLine names its ground -
     // seven tiles off the middle choke center toward home, never
     // where the hulls happen to stand. Stored beside the posture
@@ -640,7 +659,8 @@ class SquadAttack extends Squad {
     // anchor is our natural mouth, never the middle.
     holdChokePixel =
       if (posture == ClusterPosture.HoldLine) {
-        if (WithdrawAnchor.holdChokeIsNatural(unitsAdvantage, rawAdvantage * 100.0))
+        if (dtPinned) Chokes.mainChoke.orElse(Chokes.naturalChoke).orElse(Chokes.middleChoke).map(_.pixelCenter)
+        else if (WithdrawAnchor.holdChokeIsNatural(unitsAdvantage, rawAdvantage * 100.0))
           Chokes.naturalChoke.orElse(Chokes.middleChoke).map(_.pixelCenter)
         else Chokes.middleChoke.orElse(Chokes.naturalChoke).map(_.pixelCenter)
       } else None

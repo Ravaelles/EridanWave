@@ -49,6 +49,26 @@ object ClusterPosture {
   /** Leaving Fight takes a clear drop, not the edge itself. */
   val fightHoldDeadband: Double = 0.2
 
+  /** DT-hold bar, in ArmyStrengthUnits (owner order): on our own
+    * DT plan with no Dark Templar complete yet, Fight exists only
+    * at or past this score - below it the cluster holds the main
+    * choke instead of walking into a standard opening and dying
+    * there. */
+  val dtHoldArmyUnits: Double = 400.0
+
+  /** DT-opening bar, in ArmyStrengthUnits (owner order): in an
+    * opening that builds Dark Templars, with fewer than two ever
+    * produced, Fight exists only at or past this score. */
+  val dtOpeningArmyUnits: Double = 245.0
+
+  /** DT fight bar (pure flags/counts for the suite): the hold bar
+    * while the plan's first blade is still missing, the opening
+    * bar until two DTs were ever produced, none after. */
+  def dtFightBar(onDtPlan: Boolean, completeDarkTemplars: Int, dtOpening: Boolean, darkTemplarsEver: Int): Double =
+    if (onDtPlan && completeDarkTemplars == 0) dtHoldArmyUnits
+    else if (dtOpening && darkTemplarsEver < 2) dtOpeningArmyUnits
+    else Double.PositiveInfinity
+
   /** Sim agreement, asymmetric: flee below, rejoin above. */
   val startWithdrawBelow: Double = 0.35
 
