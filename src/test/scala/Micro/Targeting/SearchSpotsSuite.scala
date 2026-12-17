@@ -44,6 +44,13 @@ class SearchSpotsSuite extends AnyFunSuite {
   test("one spot takes the whole pack, no spots assign nothing") {
     assert(SearchSpots.assign(Seq(1, 2), Seq((9, 9))) == Map(1 -> (9, 9), 2 -> (9, 9)))
     assert(SearchSpots.assign(Seq(1, 2), Seq.empty).isEmpty)
+    // Filtered views misreport size: the reachable-spots view the
+    // production caller passes can survive with fewer spots than its
+    // size claims - assignment materializes before it counts.
+    val all = Seq((1, 1), (2, 2), (3, 3))
+    assert(SearchSpots.assign(Seq(1, 2), all.filter(_._1 > 2)) == Map(1 -> (3, 3), 2 -> (3, 3)))
+    assert(SearchSpots.assign(Seq(1, 2), all.filter(_._1 > 9)).isEmpty)
+    assert(SearchSpots.assign(Seq(1, 2, 3, 4), all.filter(_._1 > 1)) == Map(1 -> (2, 2), 2 -> (2, 2), 3 -> (3, 3), 4 -> (3, 3)))
   }
 
   test("roam sweeps stalest ground first, clustered") {

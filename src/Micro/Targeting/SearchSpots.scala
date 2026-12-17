@@ -51,12 +51,17 @@ object SearchSpots {
    * pack; no spots leaves every hull unassigned (roam below decides).
    */
   def assign(unitIds: Seq[Int], spots: Seq[(Int, Int)]): Map[Int, (Int, Int)] = {
-    if (spots.isEmpty || unitIds.isEmpty) return Map.empty
-    if (spots.size == 1) return unitIds.map(_ -> spots.head).toMap
+    // Materialize first (owner order, BetaStar high-priority): callers
+    // pass filtered views whose size misreports the surviving count,
+    // so the size checks and indexing below threw on ladders the
+    // mop-up now roams - same spots, counted honestly.
+    val spotsV = spots.toVector
+    if (spotsV.isEmpty || unitIds.isEmpty) return Map.empty
+    if (spotsV.size == 1) return unitIds.map(_ -> spotsV.head).toMap
 
     val sorted = unitIds.sorted
     val half = sorted.size / 2
-    sorted.zipWithIndex.map { case (id, i) => id -> spots(if (i < half) 0 else 1) }.toMap
+    sorted.zipWithIndex.map { case (id, i) => id -> spotsV(if (i < half) 0 else 1) }.toMap
   }
 
   /**
