@@ -1,5 +1,6 @@
 package Tactic.Production.construction
 
+import Placement.Architecture.ArchitecturalAssessment
 import org.scalatest.funsuite.AnyFunSuite
 
 class ProduceBuildingSuite extends AnyFunSuite {
@@ -22,5 +23,19 @@ class ProduceBuildingSuite extends AnyFunSuite {
     assert(ProduceBuilding.builderNow(urgent = false, advanceFrames = 900.0, currencyFrames = 900.0, maxCurrencyFrames = 1200.0))
     assert( ! ProduceBuilding.builderNow(urgent = false, advanceFrames = 899.9, currencyFrames = 900.0, maxCurrencyFrames = 1200.0))
     assert( ! ProduceBuilding.builderNow(urgent = false, advanceFrames = 5000.0, currencyFrames = 1200.1, maxCurrencyFrames = 1200.0))
+  }
+
+  test("urgent foundations accept assumed power, paced ones need a clean assessment") {
+    // Owner order vs BetaStar DT: clamped sim steps put the choke
+    // pylon's assumed completion past the cannon assess window;
+    // the urgent builder stages at the site on finite assumed
+    // power and the warp waits for the real thing.
+    val forever = 345678
+    assert(ProduceBuilding.foundationAcceptable(urgent = false, ArchitecturalAssessment.Accepted, forever, forever))
+    assert(ProduceBuilding.foundationAcceptable(urgent = true, ArchitecturalAssessment.Unpowered, 5640, forever))
+    assert( ! ProduceBuilding.foundationAcceptable(urgent = true, ArchitecturalAssessment.Unpowered, forever, forever))
+    assert( ! ProduceBuilding.foundationAcceptable(urgent = false, ArchitecturalAssessment.Unpowered, 5640, forever))
+    assert( ! ProduceBuilding.foundationAcceptable(urgent = true, ArchitecturalAssessment.Invalid, 5640, forever))
+    assert( ! ProduceBuilding.foundationAcceptable(urgent = true, ArchitecturalAssessment.IsntBuildable, 5640, forever))
   }
 }
