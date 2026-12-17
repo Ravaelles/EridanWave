@@ -221,13 +221,15 @@ object MarchLegs extends BehaviorContract {
       // while the wall mission is active the pose never alternates
       // with the chew - hulls keep the march/wall-in derivatives.
       ! Micro.Targeting.ProtossWallIn.active()
-    val (holding, homing)      = dressLeg(squad, unit, meanDistToGoalTiles, suicide, dressOpen, overwhelm, attacking, mateFighting, foeClose)
+    val (_, homing)            = dressLeg(squad, unit, meanDistToGoalTiles, suicide, dressOpen, overwhelm, attacking, mateFighting, foeClose)
     val (presetHolding, umsPixel) = presetHoldLeg(squad, unit, facts)
     val (assembling, assemblePixel, assembleStepped) = assembleFor(squad, unit, rallyingAll, mateFighting)
     // One definition of drilling for march and technique alike (see
     // isDrilling): eyes and lone templars never drill.
     val drilling = MarchOrders.isDrilling(unit)
-    val drillHold = drilling && ! foeClose && ! assembling && ! outliering && ! rallyingAll && ! homing && ! mateFighting && ! staticDefenseNear && ! skipFormation
+    // (Drill freeze retired (owner order): the in-place hold leg
+    // is gone - drilling hulls fall through to rally/homing/march
+    // and keep moving; CoherePack owns gathering, nobody waits.)
     // Drill slot (owner order, 15Drag_v_16Drag): while the squad drills,
     // every warrior walks its own crescent slot instead of the leg
     // outputs above - one slot, one owner, no march/duel foot flap. The
@@ -262,23 +264,23 @@ object MarchLegs extends BehaviorContract {
     // dozen frames so a waiting enemy still gets met. Warriors only -
     // eyes keep their own march. Contact still duels first (above), and
     // a retreating hull never waits - it walks its way out.
-    val farWait = ! verdictRetreat && MarchOrders.farWaitHolding(unit)
-    val farCreep = farCreepPixel(unit)
+    // (Far dress-and-wait retired with the drill freeze (owner
+    // order): no leg waits for the pack any more - CoherePack
+    // gathering owns stragglers, marches own everyone else.)
     val pack                   = ?(unit.flying, squad.centroidAir, squad.centroidGround)
-    // Drill freeze (owner order, extraordinary formation): while the
-    // squad drills, nobody walks at the enemy - the line forms in place
-    // and the enemy closes the distance. Fallbacks step back, stragglers
-    // rally home, everyone else holds. Strides, creeps and marches wait
-    // for a formed line. Warriors only: eyes keep their jobs.
-    val terminus = overwhelmFoe.map(_.pixel).getOrElse(templarPixel.getOrElse(dtFollowPixel.getOrElse(cohesionHome.getOrElse(drillSlot.getOrElse(?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(drillHold, unit.pixel, ?(presetHolding, umsPixel, ?(farWait, farCreep, ?(rallyingAll, pack, ?(holding, squad.holdAnchor.getOrElse(unit.pixel), ?(contactHold, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch)))))))))))))))
-    // Winning-leg census (owner order, drill-feet audit): every leg
-    // above reports WaitingForPack, so the label never names the owner
-    // while the terminus churns between them - the leg rides a separate
-    // change-only key instead (the March note format stays untouched),
-    // so a flap reads as an alternation, not an invisible stutter.
-    val leg = if (overwhelmFoe.isDefined) "overwhelm" else if (templarPixel.isDefined) "templar" else if (dtFollowPixel.isDefined) "dtFollow" else if (recalling) recallRow.getOrElse("cohere") else if (drillSlot.isDefined) "drillSlot" else if (assembling) "assemble" else if (outliering) "outlier" else if (drillHold) "drillHold" else if (presetHolding) "presetHold" else if (farWait) "farWait" else if (rallying) "rally" else if (holding) "hold" else if (contactHold) "contact" else if (joinPixel.isDefined) "join" else if (homing) "home" else "march"
+    // No freeze legs (owner order): while the squad drills, hulls
+    // walk their crescent slots (drillSlot above) or rally/march -
+    // the in-place drill-hold and far dress-and-wait legs are gone,
+    // CoherePack owns gathering. Warriors only on the slot leg:
+    // eyes keep their jobs.
+    val terminus = overwhelmFoe.map(_.pixel).getOrElse(templarPixel.getOrElse(dtFollowPixel.getOrElse(cohesionHome.getOrElse(drillSlot.getOrElse(?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(presetHolding, umsPixel, ?(rallyingAll, pack, ?(contactHold, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch))))))))))))
+    // Winning-leg census (owner order, drill-feet audit): the leg
+    // rides a separate change-only key (the March note format stays
+    // untouched), so a terminus churn reads as an alternation, not
+    // an invisible stutter.
+    val leg = if (overwhelmFoe.isDefined) "overwhelm" else if (templarPixel.isDefined) "templar" else if (dtFollowPixel.isDefined) "dtFollow" else if (recalling) recallRow.getOrElse("cohere") else if (drillSlot.isDefined) "drillSlot" else if (assembling) "assemble" else if (outliering) "outlier" else if (presetHolding) "presetHold" else if (rallying) "rally" else if (contactHold) "contact" else if (joinPixel.isDefined) "join" else if (homing) "home" else "march"
     Debugging.Probe.note("MarchLeg", unit.id, leg)
-    val label    = overwhelmFoe.map(_ => MarchLabel.OverwhelmingAttack).getOrElse(if (templarPixel.isDefined) MarchLabel.TemplarEscort else if (dtFollowPixel.isDefined) MarchLabel.DTFollow else ?(drillSlot.isDefined || assembling || drillHold, MarchLabel.WaitingForPack, ?(rallyingAll, MarchLabel.RallyingToPack, ?(outliering, MarchLabel.RallyingToPack, ?(presetHolding, MarchLabel.UmsHold, ?(farWait || holding, MarchLabel.WaitingForPack, ?(homing, MarchLabel.RallyingToPack, ?(contactHold, MarchLabel.HoldingForDuel, ?(unit.flying, MarchLabel.FollowingArmy, MarchLabel.MarchingToSlot)))))))))
+    val label    = overwhelmFoe.map(_ => MarchLabel.OverwhelmingAttack).getOrElse(if (templarPixel.isDefined) MarchLabel.TemplarEscort else if (dtFollowPixel.isDefined) MarchLabel.DTFollow else ?(drillSlot.isDefined, MarchLabel.MarchingToSlot, ?(assembling, MarchLabel.RallyingToPack, ?(rallyingAll, MarchLabel.RallyingToPack, ?(outliering, MarchLabel.RallyingToPack, ?(presetHolding, MarchLabel.UmsHold, ?(homing, MarchLabel.RallyingToPack, ?(contactHold, MarchLabel.HoldingForDuel, ?(unit.flying, MarchLabel.FollowingArmy, MarchLabel.MarchingToSlot)))))))))
     (terminus, label, recalling)
   }
 
@@ -531,21 +533,13 @@ object MarchLegs extends BehaviorContract {
     (waiting && ! reaverToArmy, reaverToArmy)
   }
 
-  /** Creep step toward the nearest enemy, every couple dozen frames. */
-  private[Squads] def farCreepPixel(unit: FriendlyUnitInfo): Pixel =
-    if (MarchDress.creepNow(With.frame))
-      Maff.minBy(With.units.enemy.view.filter(_.alive))(_.pixelDistanceEdge(unit))
-        .map(foe => unit.pixel.project(foe.pixel, MarchDress.creepTiles * 32.0).walkablePixel)
-        .getOrElse(unit.pixel)
-    else unit.pixel
-
   private[Squads] def assembleFor(squad: Squad, unit: FriendlyUnitInfo, rallying: Boolean = false, mateFighting: Boolean = false): (Boolean, Pixel, Boolean) = {
     if ( ! unit.unitClass.isWarrior || ! unit.canMove || unit.agent.isScout || unit.flying) return (false, unit.pixel, false)
 
     // No posing while the pack fights (owner order, BetaStar retreat):
-    // a rear-rank hold while mates duel is a Waiting for pack pose in
-    // contact - the hull rallies, closes or marches instead. Same kernel
-    // as the drill and dress legs above, one verdict for all poses.
+    // a rear-rank hold while mates duel is a pose in contact - the
+    // hull rallies, closes or marches instead. Same kernel as the
+    // drill and dress legs above, one verdict for all poses.
     if (mateFighting) return (false, unit.pixel, false)
 
     // No forming at nothing (owner order, BetaStar march-out): same

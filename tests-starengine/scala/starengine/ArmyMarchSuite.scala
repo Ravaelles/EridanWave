@@ -126,29 +126,8 @@ class ArmyMarchSuite extends AnyFunSuite with StarEngineSuite {
       // own orders instead of pinning feet to the ground. Ghosts and
       // unhittable watchers never pinned it and still do not.
 
-      // Far dress-and-wait, with the shipped latch: dress five out and
-      // creep instead of trickling in. Releases on contact by itself.
-      if (foeSet.nonEmpty && MarchDress.holdFarWait(
-        System.identityHashCode(me),
-        isWarrior = true,
-        baselessMap = true,
-        enemyProtoss = true,
-        enemyReaverKnown = false,
-        gapTiles,
-        rangeTiles)) {
-        farWaits += 1
-        // Creep at the enemy, like the shipped leg: holding the goal
-        // would stall against a defender that never advances.
-        if (MarchDress.creepNow(world.frame)) {
-          val f = nearestFoe.get
-          val dx = f.x - me.x
-          val dy = f.y - me.y
-          val d = Math.sqrt(dx * dx + dy * dy)
-          if (d > 0) return MoveTo(me.x + dx / d * 4.0 * 2, me.y + dy / d * 4.0 * 2)
-        }
-
-        return Hold
-      }
+      // (Far dress-and-wait retired (owner order): no leg waits
+      // for the pack - the mirror dropped its far-wait block too.)
 
       // Duel what is hittable in reach or inside the recall horizon,
       // march at the goal past it - the horizon, not the fog, owns ghosts.

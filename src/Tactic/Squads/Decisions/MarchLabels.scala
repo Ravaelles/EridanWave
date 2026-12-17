@@ -41,7 +41,8 @@ object MarchLabel {
 
   case object LoneMarch extends MarchLabel("LoneMarch")
 
-  case object WaitingForPack extends MarchLabel("Waiting for pack")
+  // (WaitingForPack retired (owner order): no leg waits for the
+  // pack any more - CoherePack owns gathering.)
 
   /**
    * Holding for the duel (owner order, BetaStar f18729): a hull whose

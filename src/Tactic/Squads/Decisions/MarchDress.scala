@@ -35,7 +35,7 @@ object MarchDress {
 
   private val dressing = new Latch
 
-  def reset(): Unit = { dressing.reset(); outlier.reset(); farWaiting.reset() }
+  def reset(): Unit = { dressing.reset(); outlier.reset() }
 
   def holdDress(unitId: Int, aheadTiles: Double): Boolean =
     dressing(
@@ -176,28 +176,8 @@ object MarchDress {
   def staticNear(distTiles: Double): Boolean =
     distTiles <= staticDressTiles
 
-  /** Far dress-and-wait (UMS duels): stop this far outside gun reach and dress instead of marching in piecemeal. */
-  val waitFarTiles: Double = 5.0
-
-  /** The wait releases once the gap reopens past this: the 5/6 band never flaps. */
-  val resumeFarTiles: Double = 6.0
-
-  /** Creep forward this far per step while waiting, in tiles. */
-  val creepTiles: Double = 0.2
-
-  /** One creep step every this many frames: mostly waiting, barely walking. */
-  val creepEveryFrames: Int = 24
-
-  /**
-   * Creep cadence (pure frames for the suite): a window of consecutive
-   * move frames every cycle. A single creep frame after holds never
-   * moves - the order-change skips movement (Stardust one-order rule),
-   * so the window re-issues until the hull actually steps.
-   */
-  val creepFrames: Int = 2
-
-  def creepNow(frame: Int): Boolean =
-    frame % creepEveryFrames < creepFrames
+  // (Far dress-and-wait + creep cadence retired (owner order):
+  // no leg waits for the pack - CoherePack owns gathering.)
 
   /**
    * Contact hold (owner order, Steamhammer grind): a hull with something
@@ -233,32 +213,8 @@ object MarchDress {
   def yieldsNearFoe(nearestFoeTiles: Double): Boolean =
     nearestFoeTiles <= duelEngageTiles
 
-  private val farWaiting = new Latch
-
-  /**
-   * Far wait latch (holdDress shape): on baseless mirrors with no
-   * reavers the line dresses five tiles outside gun reach and waits
-   * for the enemy ball instead of trickling into it - first volley
-   * plus concave beats a meeting engagement. Fires arriving (gap at
-   * or inside five out), holds through the creep, releases on
-   * contact (the duel takes over) or once the gap reopens past six.
-   * Per-unit state, reset per game with the latch family. PvP-only:
-   * reavers punish a waiting line. The baseless flag is the
-   * situation read (conventions rule 31): nowhere to advance to.
-   */
-  def holdFarWait(
-    unitId: Int,
-    isWarrior: Boolean,
-    baselessMap: Boolean,
-    enemyProtoss: Boolean,
-    enemyReaverKnown: Boolean,
-    gapTiles: Double,
-    rangeTiles: Double): Boolean =
-    farWaiting(
-      unitId,
-      fires    = isWarrior && baselessMap && enemyProtoss && ! enemyReaverKnown && gapTiles > rangeTiles && gapTiles <= rangeTiles + waitFarTiles,
-      releases = gapTiles <= rangeTiles || gapTiles > rangeTiles + resumeFarTiles || ! baselessMap || ! enemyProtoss || enemyReaverKnown,
-      initial  = false)
+  // (Far dress-and-wait latch retired (owner order): no leg waits
+  // for the pack - CoherePack owns gathering.)
 
   /** Never rally or slot under static guns, in tiles: a pack milling in their reach trades the line for nothing. */
   val staticPushTiles: Double = 10.0

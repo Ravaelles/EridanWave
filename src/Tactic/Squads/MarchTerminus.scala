@@ -282,7 +282,7 @@ object MarchTerminus {
     // home and back.
     val foeNearContact = unit.matchups.enemies.exists(e =>
       e.alive && e.visible && e.unitClass.isWarrior && unit.canAttack(e, EngageAdvance.contactDuelTiles))
-    val wanted = MotionVerdict.desired(verdictRetreat, marchUnit.hasDuel && ! catchUpFullSpeed, MarchOrders.farWaitHolding(unit) || MarchOrders.assemblyHolding(unit) || drilling, foeNearContact)
+    val wanted = MotionVerdict.desired(verdictRetreat, marchUnit.hasDuel && ! catchUpFullSpeed, MarchOrders.assemblyHolding(unit) || drilling, foeNearContact)
     MotionVerdict.update(unit.id, wanted, With.frame)
     val verdictDuel = MotionVerdict.held(unit.id, With.frame) == MotionVerdict.Duel
     val latched = marchUnit.copy(verdictRetreat = verdictRetreat, verdictDuel = verdictDuel)
@@ -324,11 +324,6 @@ object MarchTerminus {
         unit.tile.groundTiles(mainHeart.get).toDouble,
         unit.totalHealth)
     val (terminus, marchLabel, recalling) = MarchGates.select(facts, latched) match {
-      // A lone hull kites better from a set line than from a march: at
-      // five tiles outside gun reach it dresses and waits instead of
-      // walking into the enemy corner, where there is nowhere left to
-      // kite to. Same gate as the dressed far-wait, same creep.
-      case Some(MarchLabel.LoneMarch) if MarchOrders.farWaitHolding(unit) => (MarchLegs.farCreepPixel(unit), MarchLabel.WaitingForPack, false)
       case Some(label) => (squad.vicinity, label, false)
       case None if verdictRetreat && armyRetreat && retreatToken.isDefined =>
         // Retreat outranks every formation rule below: the verdict already
@@ -349,19 +344,15 @@ object MarchTerminus {
         // reinforcements still walking to it.
         else if (rejoinFirst) (rallyAnchor, MarchLabel.RallyingToPack, false)
         else (MarchHome.getReturn(unit, squad, defaultReturn), MarchLabel.Retreating(retreatToken.get), false)
-      case None if verdictRetreat =>
-        // Personal retreat holds (owner order, BetaStar split): the duel
-        // walks its own way out while the army fights on - the march
-        // holds position instead of marching a slot through the fight.
-        // Never a slot while fighting; dress owns the handback. No token
-        // mints here: only the army verdict designates home.
-        // FixRetreat still overrides the hold (owner order): an
-        // isolated hull standing alone among enemies walks back to
-        // its nearest land friend instead of waiting in place.
-        fixReturn match {
-          case Some(friend) => (friend, MarchLabel.RallyingToPack, false)
-          case None         => (unit.pixel, MarchLabel.WaitingForPack, false)
-        }
+      case None if verdictRetreat && fixReturn.isDefined =>
+        // Personal retreat walks to its nearest land friend
+        // (FixRetreat, owner order): an isolated hull turns back
+        // instead of standing among enemies. No token mints here:
+        // only the army verdict designates home. Without a friend
+        // the hull falls through to the legs below - no leg waits
+        // for the pack any more (owner order: CoherePack owns
+        // gathering, retreats included).
+        (fixReturn.get, MarchLabel.RallyingToPack, false)
       case None if farHome && mainHeart.isDefined && ! rejoinFirst && fixReturn.isEmpty && ! PackCohesion.hasApproachTarget(unit) =>
         // A lost healthy hull walks the main outright - no slots, no
         // dress, no advance while fifty-plus tiles out with a small
@@ -404,7 +395,6 @@ object MarchTerminus {
     // the healthy split, not a flap.
     val actual = marchLabel match {
       case _: MarchLabel.Retreating => MotionVerdict.Withdraw
-      case MarchLabel.WaitingForPack => MotionVerdict.Dress
       case _                        => MotionVerdict.Advance
     }
     // L1 rivalry tripwire: the march retreats a held duel - the line walks

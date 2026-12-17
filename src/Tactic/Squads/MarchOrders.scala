@@ -167,42 +167,8 @@ object MarchOrders extends BehaviorContract {
   // MarchFacts + MarchUnit, first claim wins); the order table suite
   // pins the sequence row by row.
 
-  /**
-   * Far dress-and-wait probe (baseless mirrors, no reavers): arriving
-   * at five tiles outside gun reach the line dresses and waits for
-   * the enemy ball instead of trickling into it. Cheap gates first
-   * so macro games pay nothing: the scans run only while a baseless
-   * Protoss mirror stands (situation read, conventions rule 31).
-   */
-  /**
-   * Far dress-and-wait read, shared with the technique: the dispatch
-   * pauses the duel (advance) while the march dresses the line, so the
-   * legs and the technique never split the frame between waiting and
-   * charging. Same latch the march ticks - stateless per tick, so a
-   * second read in the unit phase agrees by construction.
-   */
-  def farWaitHolding(unit: FriendlyUnitInfo): Boolean = {
-    // Player records stay empty on UMS (nothing ever assigns them), so
-    // read the race off seen units instead: blind at spawn, exact later.
-    // Eyes and guns never dress the line: the gap reads warriors only,
-    // so an observer (or a cannon) never holds a column that should
-    // march past it.
-    if ( ! RetreatHome.baselessMap) return false
-    if ( ! With.units.enemy.exists(_.unitClass.isProtoss)) return false
-    if (With.units.enemy.exists(e => e.alive && Protoss.Reaver(e))) return false
-
-    val gapTiles = Maff.minBy(With.units.enemy.view.filter(e => e.alive && e.unitClass.isWarrior))(_.pixelDistanceEdge(unit))
-      .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
-
-    MarchDress.holdFarWait(
-      unit.id,
-      unit.unitClass.isWarrior,
-      baselessMap = true,
-      enemyProtoss = true,
-      enemyReaverKnown = false,
-      gapTiles,
-      unit.pixelRangeMax * Maff.inv32)
-  }
+  // (Far dress-and-wait retired (owner order): no leg waits for
+  // the pack any more - CoherePack gathering owns stragglers.)
 
 
   /**

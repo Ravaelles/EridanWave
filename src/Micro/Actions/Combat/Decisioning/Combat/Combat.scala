@@ -197,7 +197,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
     // instead of kiting them. One kernel reads it (AdvanceGate):
     // the march phase and this technique read the same seam.
     val committedAdvance = AdvanceGate.committedAdvance(unit)
-    // The dressed line owns the approach: while the far-wait holds, the
+    // The dressed line owns the approach: while assembly holds, the
     // duel waits with the march instead of charging through it - first
     // volley plus concave beats a meeting engagement. Releases on
     // contact (the wait itself releases), so the duel loses nothing.
@@ -205,9 +205,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
     // The held Dress covers the pack dress too: a unit the march holds
     // for its pack does not duel past the line through its own orders.
     // The hold lags the release by the bus window; contact answers on
-    // the next ticks, never on the old line.
+    // the next ticks, never on the old line. (Far dress-and-wait
+    // retired (owner order): only assembly/drilling dress remains.)
     val advance = ((posture.forall(ClusterPosture.advances) && (! RetreatVerdict.heldArmy(With.frame) || overruled)) ||
-      committedAdvance) && ! MarchOrders.farWaitHolding(unit) &&
+      committedAdvance) &&
       ! MarchOrders.assemblyHolding(unit) &&
       MotionVerdict.held(unit.id, With.frame) != MotionVerdict.Dress
 

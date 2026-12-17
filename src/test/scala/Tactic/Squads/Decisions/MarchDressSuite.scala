@@ -124,32 +124,8 @@ class MarchDressSuite extends AnyFunSuite {
     assert( ! MarchDress.shouldHoldForPack(true, true, false, true, false, holdDress = true, targetsInRange = false, threatInReach = true))
   }
 
-  test("far dress-and-wait holds five out on baseless mirrors, never elsewhere") {
-    def hold(id: Int, gap: Double, range: Double = 4.0, warrior: Boolean = true, baseless: Boolean = true, protoss: Boolean = true, reaver: Boolean = false): Boolean =
-      MarchDress.holdFarWait(id, warrior, baseless, protoss, reaver, gap, range)
-    // Dragoon range 4: march past 10, wait at 9, hold to contact, resume past 10.
-    assert( ! hold(701, gap = 30.0))
-    assert(hold(701, gap = 9.0))
-    assert(hold(701, gap = 8.0))
-    assert(hold(701, gap = 4.5))
-    assert( ! hold(701, gap = 4.0))
-    assert( ! hold(701, gap = 30.0))
-    // Warriors only, baseless mirrors only, never under reavers.
-    assert( ! hold(702, gap = 9.0, warrior = false))
-    assert( ! hold(703, gap = 9.0, baseless = false))
-    assert( ! hold(704, gap = 9.0, protoss = false))
-    assert( ! hold(705, gap = 9.0, reaver = true))
-  }
-
-  test("the creep walks in two-frame windows, never single steps") {
-    assert(MarchDress.creepNow(0))
-    assert(MarchDress.creepNow(1))
-    assert( ! MarchDress.creepNow(2))
-    assert( ! MarchDress.creepNow(23))
-    assert(MarchDress.creepNow(24))
-    assert(MarchDress.creepNow(25))
-    assert( ! MarchDress.creepNow(26))
-  }
+  // (Far dress-and-wait + creep cadence retired (owner order):
+  // no leg waits for the pack - their tests retired with them.)
 
   test("contact holds the march: the duel owns in-range feet") {
     // Owner order, Steamhammer grind: a hull with something hittable or
