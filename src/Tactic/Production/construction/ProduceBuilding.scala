@@ -190,7 +190,7 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
       val waitReason =
         if (trainee.isDefined) "trainee-done"
         else if (desiredTile.isEmpty) "no-site"
-        else if (currencyLock.expectedFrames > builderTravelFramesMax) "no-currency"
+        else if (currencyLock.expectedFrames > builderTravelFramesMax && ! request.urgent) "no-currency"
         else if (proposedBuilder().isEmpty) "no-builder"
         else "advance-veto"
       val probes = With.units.ours.count(u => u.alive && u.unitClass.isWorker)
@@ -297,13 +297,13 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
   def needBuilder: Boolean = {
     if (trainee.isDefined)                                    return buildingClass.isTerran
     if (desiredTile.isEmpty)                                  return false
-    if (currencyLock.expectedFrames > builderTravelFramesMax) return false
     if (proposedBuilder().isEmpty)                            return false
 
-    // Urgent dispatches now (owner order): travel overlaps the
-    // prerequisite warp (the Forge) instead of starting when the
-    // income math says the walk becomes necessary.
-    ProduceBuilding.builderNow(request.urgent, builderAdvanceFrames, currencyLock.expectedFrames)
+    // Urgent dispatches now (owner order): travel overlaps both
+    // the prerequisite warp (the Forge) and the wait for
+    // currency - the builder stages at the site while the
+    // currency lock still gates the spend via startNow.
+    ProduceBuilding.builderNow(request.urgent, builderAdvanceFrames, currencyLock.expectedFrames, builderTravelFramesMax)
   }
 }
 
@@ -317,11 +317,12 @@ object ProduceBuilding {
     urgent || expectedFrames <= maxTravelFrames
 
   /** Builder now (pure frames/flags for the suite): urgent
-    * productions dispatch the builder at once; paced ones
-    * dispatch when the advance window covers the wait for
-    * currency. */
-  def builderNow(urgent: Boolean, advanceFrames: Double, currencyFrames: Double): Boolean =
-    urgent || advanceFrames >= currencyFrames
+    * productions dispatch the builder at once - prerequisite
+    * warps and currency waits overlap the walk; paced ones
+    * dispatch when the wait for currency sits inside the travel
+    * window and the advance window covers it. */
+  def builderNow(urgent: Boolean, advanceFrames: Double, currencyFrames: Double, maxCurrencyFrames: Double): Boolean =
+    urgent || (currencyFrames <= maxCurrencyFrames && advanceFrames >= currencyFrames)
 }
 
 

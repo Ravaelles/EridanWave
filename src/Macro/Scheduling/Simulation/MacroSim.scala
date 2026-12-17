@@ -271,7 +271,14 @@ final class MacroSim {
     var iDiff = 0
     while (iDiff < diff) {
       iDiff += 1
-      val index = findInsertionIndex(request).getOrElse(return)
+      // Urgent fallback (owner order vs BetaStar DT): no legal
+      // insertion point must never mean no step at all - the
+      // clamped step at the tail keeps the producer (and its
+      // builder dispatch) alive frame after frame while the
+      // prerequisites and wallet catch up in the real game.
+      val index = findInsertionIndex(request).getOrElse(
+        if (request.urgent) steps.length - 1 else return)
+
       val stepBefore  = steps(index)
       val framesAfter = framesUntilAffordable(request, stepBefore)
       // Urgent requests insert regardless of the affordability

@@ -242,13 +242,17 @@ object PvPIdeas extends MacroActions {
     // it. Auditing only reads the preference, never orders, so the
     // emergency stays out of its way.
     // Unseen contact, computed once for the branch below: a bleeding
-    // miner with no visible threat near is the heat the worker flee
-    // leg reads - visible raids veto it, so only cloaked killers trip
-    // it; other matchups keep their own answers (lurkers want eyes).
+    // miner with no visible threat IN RANGE is the heat the worker
+    // flee leg reads - visible fire vetoes it (the damage is
+    // explained), visible presence at a distance does not (owner
+    // order vs BetaStar: a seen zealot standing by while an unseen
+    // blade did the killing muted the tripwire for a whole game -
+    // attribution follows firing range, not eyesight radius);
+    // other matchups keep their own answers (lurkers want eyes).
     val dtContactSigns = With.enemies.exists(_.isProtoss) && With.units.ours.exists(u =>
       u.alive && u.unitClass.isWorker &&
         With.framesSince(u.lastFrameTakingDamage) <= Micro.Actions.Combat.Maneuvering.MineralLineHeat.damageWindowFrames &&
-        ! u.matchups.threats.exists(_.visible))
+        ! u.matchups.threatsInRange.exists(_.visible))
     if ( ! auditing && AntiDTCannon.emergencyCannonNow(
       enemyHasShown(Protoss.DarkTemplar) || With.units.enemy.exists(e => e.visible && Protoss.DarkTemplar(e)),
       have(Protoss.PhotonCannon),
