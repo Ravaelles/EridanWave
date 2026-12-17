@@ -18,9 +18,9 @@ import Utilities.Time.Minutes
  * (11/1 at 4820 frames). Gated on zero visible enemy warriors: any live
  * contact belongs to the duel and the formation, never to a ghost hunt -
  * hunting with visible enemies present walked the vanguard out of the
- * line from frame zero. UMS duels only: no economy and static
- * vicinities, so mop-up is always right; macro columns ride the march
- * and must not chase remembered contacts. Assigns the target and
+ * line from frame zero. The gates beside the suite keep it to blind
+ * walkers with no live duel and no held dress beside them.
+ * Assigns the target and
  * yields - the pipeline below owns the move through the break
  * conditions, so the advance stays slot-bound and confidence-gated.
  * Reavers keep their pair doctrine (BeReaver owns their movement).
@@ -161,9 +161,7 @@ object HuntBehavior extends PerGame with Micro.Actions.BehaviorContract {
    * memory gone stale (unseen ghosts never die, so death alone cannot
    * release - staleness is the release), or a visible contact (the
    * duel owns live contacts outright - the run below assigns the pick
-   * and yields, exactly like an unlatched frame). UMS duels only,
-   * like the hunt itself: macro columns must never chase remembered
-   * contacts.
+   * and yields, exactly like an unlatched frame).
    */
   def latchedTarget(unit: FriendlyUnitInfo): Option[UnitInfo] = {
     val held = resolveHeld(unit, huntables(unit), unit.agent.huntTarget)

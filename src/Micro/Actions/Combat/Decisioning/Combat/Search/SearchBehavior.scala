@@ -50,9 +50,8 @@ object SearchBehavior extends PerGame with Micro.Actions.BehaviorContract {
   val spotPoolLimit: Int = 6
 
   /** Latched search hold, in frames: a committed spot is walked down
-    * this long before the line re-picks - long enough to arrive
-    * anywhere on a UMS map, short enough to never roam a ghost
-    * until the clock runs out. */
+    * this long before the line re-picks - long enough to arrive,
+    * short enough to never roam a ghost until the clock runs out. */
   val searchHoldFrames: Int = 480
 
   /** Latched search arrival, in tiles: this close to the spot counts
