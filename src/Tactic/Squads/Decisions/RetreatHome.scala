@@ -83,6 +83,17 @@ object RetreatHome extends PerGame {
   def distMainTiles(unit: FriendlyUnitInfo): Double =
     memoized(unit)._2
 
+  /** Dragoon-mass bar (owner order, BetaStar): a dragoon fights
+    * only with a quarter more dragoons than the enemy has -
+    * below that the enemy mass is dangerous and the hull takes
+    * the ordinary retreat instead of trading into it. */
+  val dragoonMassBar: Double = 1.25
+
+  /** Dragoon-mass retreat (pure counts for the suite): ours below
+    * the bar against a live enemy dragoon count. */
+  def dragoonMassRetreat(oursDragoons: Int, enemyDragoons: Int): Boolean =
+    enemyDragoons > 0 && oursDragoons.toDouble < enemyDragoons * dragoonMassBar
+
   /** Worker-return radius, in ground tiles from the main (owner
     * order, Steamhammer scatter): a miner further out than this
     * on a one-base game never flees through the planner - it

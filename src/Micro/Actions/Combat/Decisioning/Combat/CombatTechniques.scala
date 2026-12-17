@@ -105,11 +105,19 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
     // address changed - the frames stay bit-identical. Front band
     // only (owner order): a rear hull never starts a retreat - its
     // personal fallback is suppressed and the dress/march owns it.
-    lazy val latchRetreat: Boolean = unit.squadIntent.canFlee && ! unit.agent.commit && unit.squad.forall(_.retreatEligible(unit.id)) && ! standGroundNow && ! overwhelmingLine && ! Tactic.Squads.Decisions.RetreatVerdict.suppressUmsOpening(With.umsMode, With.frame) && ReengageLatch.shouldHoldRetreat(
+    // Dragoon-mass clause (owner order, BetaStar): a dragoon below
+    // +25% of the enemy dragoon count never trades - ordinary
+    // retreat owns the hull (and the standing swing stands down
+    // through shouldRetreat) regardless of commit or posture.
+    lazy val dragoonMassRetreat: Boolean = Protoss.Dragoon(unit) && unit.squadIntent.canFlee &&
+      Tactic.Squads.Decisions.RetreatHome.dragoonMassRetreat(
+        With.units.ours.count(o => o.alive && Protoss.Dragoon(o)),
+        With.units.enemy.count(e => e.alive && e.likelyStillThere && Protoss.Dragoon(e)))
+    lazy val latchRetreat: Boolean = dragoonMassRetreat || (unit.squadIntent.canFlee && ! unit.agent.commit && unit.squad.forall(_.retreatEligible(unit.id)) && ! standGroundNow && ! overwhelmingLine && ! Tactic.Squads.Decisions.RetreatVerdict.suppressUmsOpening(With.umsMode, With.frame) && ReengageLatch.shouldHoldRetreat(
       combat.techniqueIs(Fallback, Flee, Excuse),
       unit.matchups.pixelsEntangled * Maff.inv32,
       ! Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame),
-      unit.confidence11)
+      unit.confidence11))
     val verdictRetreat = Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame) && ! overwhelmingLine &&
       // Corsairs never read the verdict (owner order, Steamhammer flap):
       // only their own flee owns their feet. Their own latch below keeps

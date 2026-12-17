@@ -48,4 +48,18 @@ class RetreatHomeSuite extends AnyFunSuite {
     assert( ! RetreatHome.workerReturnsHome(isWorker = true, ourBases = 2, distMainTiles = 30.0))
     assert( ! RetreatHome.workerReturnsHome(isWorker = true, ourBases = 0, distMainTiles = 30.0))
   }
+
+  test("dragoons below plus twenty-five percent retreat instead of trading") {
+    // Owner order (BetaStar): a dangerous enemy dragoon mass is
+    // never traded into - below 1.25x the hull takes the ordinary
+    // retreat; exactly at the bar it may fight.
+    assert(RetreatHome.dragoonMassBar == 1.25)
+    assert(RetreatHome.dragoonMassRetreat(oursDragoons = 4, enemyDragoons = 4))
+    assert(RetreatHome.dragoonMassRetreat(oursDragoons = 1, enemyDragoons = 1))
+    assert(RetreatHome.dragoonMassRetreat(oursDragoons = 0, enemyDragoons = 3))
+    assert( ! RetreatHome.dragoonMassRetreat(oursDragoons = 5, enemyDragoons = 4))
+    assert( ! RetreatHome.dragoonMassRetreat(oursDragoons = 10, enemyDragoons = 8))
+    assert(RetreatHome.dragoonMassRetreat(oursDragoons = 9, enemyDragoons = 8))
+    assert( ! RetreatHome.dragoonMassRetreat(oursDragoons = 0, enemyDragoons = 0))
+  }
 }
