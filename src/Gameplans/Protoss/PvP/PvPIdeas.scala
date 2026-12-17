@@ -2,6 +2,7 @@ package Gameplans.Protoss.PvP
 
 import Information.Battles.ArmyStrength
 import Information.Geography.Chokes
+import Information.Scouting.EnemyDTLog
 import Information.Geography.Types.Base
 import Lifecycle.With
 import Macro.Actions.{ExpandForbidden, MacroActions}
@@ -65,6 +66,9 @@ object PvPIdeas extends MacroActions {
    * follow in the same order - race kept, defense first.
    */
   def urgentForgeVsDT(): Unit = {
+    // ENEMY_DT timeline (owner order vs BetaStar): the per-frame
+    // macro cadence stamps the chain links at their true frames.
+    EnemyDTLog.tick()
     // Emergency cannon jumps our own race (owner order 2026-12-09 vs
     // MegaBot): a seen blade with no cannon extant wants Forge and
     // cannons now, never the Citadel/Archives behind it - the detection
@@ -124,6 +128,7 @@ object PvPIdeas extends MacroActions {
     // the choke pylon below owns them (an unpowered ring slot reads as
     // empty to the builder, which retries instead of building elsewhere).
     if (query.foundations.isEmpty) status("ChokeCannonNoSlot")
+    if (urgent) EnemyDTLog.noteCannonRequested()
     get(RequestUnit(Protoss.PhotonCannon, quantity, minStartFrameArg = startFrame, placementQueryArg = Some(query), urgentArg = urgent))
   }
 
@@ -468,6 +473,7 @@ object PvPIdeas extends MacroActions {
     goObserver
   }
   private def requestTower(unitClass: UnitClass, quantity: Int, base: Base, label: PlaceLabel, startFrame: Int = 0, anchorTile: Option[Tile] = None, urgent: Boolean = false): Unit = {
+    if (urgent && unitClass == Protoss.PhotonCannon) EnemyDTLog.noteCannonRequested()
     val query = new PlacementQuery(unitClass)
       .requireBase(base)
       .requireLabelYes(Defensive)

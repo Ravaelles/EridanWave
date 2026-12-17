@@ -30,6 +30,9 @@ trait SneakyWatch {
           CherryVis.log("WeDetected: " + label)
         }
       }))
+    // ENEMY_DT timeline (owner order): the same scouting cadence
+    // stamps the detection-to-cannon chain beside WeDetected.
+    EnemyDTLog.tick()
   }
 }
 

@@ -104,7 +104,10 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
     orderedTile = trainee.map(_.tileTopLeft).orElse(orderedTile)
 
     if (trainee.isEmpty) {
-      if (expectedFrames > With.blackboard.maxBuilderTravelFrames()) return
+      // Urgent productions choose their site now (owner order vs
+      // BetaStar DT): the builder walks while prerequisites warp -
+      // the paced deferral below is for far-future queue entries.
+      if ( ! ProduceBuilding.foundationNow(request.urgent, expectedFrames, With.blackboard.maxBuilderTravelFrames())) return
 
       if (request.placement.isEmpty) {
         placementQuery.resetDefaults(buildingClass) // Reset placement preferences, in case eg. we no longer control some base
@@ -297,8 +300,28 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
     if (currencyLock.expectedFrames > builderTravelFramesMax) return false
     if (proposedBuilder().isEmpty)                            return false
 
-    builderAdvanceFrames >= currencyLock.expectedFrames
+    // Urgent dispatches now (owner order): travel overlaps the
+    // prerequisite warp (the Forge) instead of starting when the
+    // income math says the walk becomes necessary.
+    ProduceBuilding.builderNow(request.urgent, builderAdvanceFrames, currencyLock.expectedFrames)
   }
+}
+
+object ProduceBuilding {
+
+  /** Site now (pure frames/flags for the suite): urgent
+    * productions pick their foundation immediately; paced ones
+    * wait until the expected completion sits inside the builder
+    * travel window. */
+  def foundationNow(urgent: Boolean, expectedFrames: Int, maxTravelFrames: Int): Boolean =
+    urgent || expectedFrames <= maxTravelFrames
+
+  /** Builder now (pure frames/flags for the suite): urgent
+    * productions dispatch the builder at once; paced ones
+    * dispatch when the advance window covers the wait for
+    * currency. */
+  def builderNow(urgent: Boolean, advanceFrames: Double, currencyFrames: Double): Boolean =
+    urgent || advanceFrames >= currencyFrames
 }
 
 
