@@ -167,16 +167,25 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
         freeReject = 0
         acceptReject = 0
         spentReject = 0
-        // Complete own power sources' combined fields (tier-1
+        // Complete own power sources' combined fields plus the
+        // in-flight pylon producers' chosen foundations (tier-1
         // geometry criterion; Nexus approximated by the pylon
         // field - a preference tier only, the game still gates
-        // the warp itself).
+        // the warp itself). Verification telemetry: complete-
+        // field geometry alone left the emergency cannon staged
+        // on piles no pylon ever covered, while the choke
+        // pylon's own foundation field sat unused down-list.
         val poweredTiles: Set[Tile] =
-          if (tier == 1) With.units.ours.view
-            .filter(u => u.complete && u.transport.isEmpty &&
-              (ProxyBwapi.Races.Protoss.Pylon(u) || ProxyBwapi.Races.Protoss.Nexus(u)))
-            .flatMap(p => Mathematics.Shapes.Pylons.tiles2(p.tileTopLeft)).toSet
-          else Set.empty
+          if (tier == 1) {
+            val completeFields = With.units.ours.view
+              .filter(u => u.complete && u.transport.isEmpty &&
+                (ProxyBwapi.Races.Protoss.Pylon(u) || ProxyBwapi.Races.Protoss.Nexus(u)))
+              .flatMap(p => Mathematics.Shapes.Pylons.tiles2(p.tileTopLeft))
+            val assumedFields = With.tactics.produce.queue.view
+              .collect { case p: ProduceBuilding if p.buildingClass == ProxyBwapi.Races.Protoss.Pylon => p }
+              .flatMap(_.foundation).flatMap(f => Mathematics.Shapes.Pylons.tiles2(f.tile))
+            (completeFields ++ assumedFields).toSet
+          } else Set.empty
         var candidateIndex = 0
         do {
           if (foundation.isEmpty && candidateIndex < candidateFoundations.length) {
