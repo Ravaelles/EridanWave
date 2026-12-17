@@ -63,6 +63,22 @@ final class Body(val kind: UnitClass, var x: Double, var y: Double, var hp: Doub
 
   def shieldPoints: Double = if (shields.isNaN) 0.0 else shields
 
+  /**
+   * Construction state (opt-in per body, zero default = complete,
+   * so existing suites read exactly as before): a body with
+   * remainingBuildFrames > 0 is warping in - it cannot shoot,
+   * and its warp ticks only once a builder has started it
+   * (warpStarted, via the BuildAt directive beside the site)
+   * and a completed pylon or Nexus powers its tile
+   * (World.powered). Protoss warp-in needs the builder only to
+   * start; then the field walks alone, like the game.
+   */
+  var remainingBuildFrames: Int = 0
+  var warpStarted: Boolean = false
+
+  def underConstruction: Boolean = remainingBuildFrames > 0
+  def complete: Boolean = ! underConstruction
+
   /** Unarmored hit value this attacker deals (shields ignore armor). */
   def damageVsShields(victim: Body): Int = {
     val air = victim.kind.isFlyer

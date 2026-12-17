@@ -44,12 +44,15 @@ under a new feature.
    correct but only as faithful as the mirror. A macro-lite
    harness (bank + income + queue calling the production
    kernels) is the biggest remaining lift.
-2. **Construction was missing** - warp-in timers lived in
-   pilots. Now Body carries remainingBuildFrames/warpStarted
-   and World ticks warps only while powered, with a BuildAt
-   directive mirroring the shipped Build leg (Protoss scope:
-   builder starts, warp walks alone). Native cannon-warp
-   scenarios no longer need pilot timers.
+2. **Construction** - SHIPPED: Body carries
+   remainingBuildFrames/warpStarted and World ticks warps only
+   while powered (completed pylon/Nexus within PsiRadiusPx,
+   pylons warp unpowered), with a BuildAt directive mirroring
+   the shipped Build leg (Protoss scope: builder starts, warp
+   walks alone; warping buildings cannot shoot). Native
+   cannon-warp scenarios (CannonWarpNative) no longer need
+   pilot timers. Still missing inside construction: Terran/
+   Zerg builder-rides-the-building, placement validity grids.
 3. **Command latency** - orders execute the frame they are
    issued. Production kernels assume 2-4f latency in places
    (VolleyWaste, reaction agency); an opt-in order buffer

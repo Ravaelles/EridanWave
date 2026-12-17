@@ -116,6 +116,7 @@ final class World(
     case (Some(Hold), Hold) => true
     case (Some(Chase(a)), Chase(c)) => (a eq c) || a.dist(c) <= 32.0
     case (Some(Board(a)), Board(b)) => a eq b
+    case (Some(BuildAt(a)), BuildAt(b)) => a eq b
     case (Some(Unload), Unload) => true
     case (Some(CastStorm(x1, y1)), CastStorm(x2, y2)) =>
       val dx = x1 - x2
@@ -197,6 +198,7 @@ final class World(
     moveSide(ours, orders)
     moveSide(foes, orders)
     syncCargo()
+    constructionPhase(orders)
     if (splitShields) regenShields()
     constraints.foreach(_.apply(this))
     castSide(ours, orders)
@@ -256,6 +258,8 @@ final class World(
             body.stepToward(t.x, t.y)
           }
         case Hold => ()
+        case BuildAt(target) =>
+          if (target.alive && body.dist(target) > World.BuildRangePx) body.stepToward(target.x, target.y)
         case MoveTo(x, y) => body.stepToward(x, y)
         case Chase(target) =>
           if (target.alive) {
@@ -273,6 +277,35 @@ final class World(
             }
           }
       }
+  }
+
+  /**
+   * Psi coverage (mirrors the game's power field, approximated
+   * center-to-center): a completed pylon or Nexus within range,
+   * or a pylon itself (pylons warp unpowered).
+   */
+  def powered(target: Body): Boolean =
+    target.kind == Protoss.Pylon ||
+      (ours ++ foes).exists(p => p.alive && p.complete && p.transport.isEmpty &&
+        (p.kind == Protoss.Pylon || p.kind == Protoss.Nexus) && p.dist(target) <= World.PsiRadiusPx)
+
+  /**
+   * Warp-in ticks: a builder holding BuildAt beside the site
+   * starts the warp (once); the warp then ticks only while a
+   * completed pylon or Nexus powers the tile. Under-construction
+   * bodies cannot shoot (shootSide skips them) but can be shot -
+   * warping cannons die at the site exactly like the game.
+   */
+  private def constructionPhase(orders: Map[Body, Directive]): Unit = {
+    (ours ++ foes).filter(b => b.alive && b.underConstruction).foreach(target => {
+      if ( ! target.warpStarted) {
+        val builderBeside = (ours ++ foes).exists(b => b.alive && b.transport.isEmpty &&
+          orders.get(b).exists { case BuildAt(t) => t eq target; case _ => false } &&
+          b.dist(target) <= World.BuildRangePx)
+        if (builderBeside) target.warpStarted = true
+      }
+      if (target.warpStarted && powered(target)) target.remainingBuildFrames -= 1
+    })
   }
 
   /**
@@ -357,7 +390,7 @@ final class World(
   }
 
   private def shootSide(side: Seq[Body], victims: Seq[Body], orders: Map[Body, Directive]): Unit = {
-    side.filter(b => b.alive && ! b.passive).foreach(body => {
+    side.filter(b => b.alive && ! b.passive && ! b.underConstruction).foreach(body => {
       if (body.cooldownLeft > 0) {
         body.cooldownLeft -= 1
       } else if (body.transport.isDefined) {
@@ -446,4 +479,18 @@ object World {
    */
   val ShieldRegenDelayFrames: Int = 168
   val ShieldRegenFramesPerPoint: Double = 7.0
+
+  /**
+   * Psi radius, in pixels (center-to-center approximation of the
+   * game's power field: completed pylons and Nexuses power
+   * buildings inside it; pylons warp unpowered).
+   */
+  val PsiRadiusPx: Double = 160.0
+
+  /**
+   * Build range, in pixels: a builder stages the warp-in inside
+   * this of the site - mirrors the shipped Build leg's gate
+   * (executor issues inside 112px of the staging point).
+   */
+  val BuildRangePx: Double = 112.0
 }

@@ -36,6 +36,14 @@ case object Unload extends Directive
 /** Storm cast at a point: resolves in the cast phase, never moves the caster that frame. */
 final case class CastStorm(x: Double, y: Double) extends Directive
 
+/**
+ * Construct a warping building: walk to its hull and start the
+ * warp-in there (the shipped Build leg's staging, mirrored).
+ * The warp ticks in World's construction phase while powered;
+ * the builder may leave once the warp has started.
+ */
+final case class BuildAt(target: Body) extends Directive
+
 object Pilots {
 
   /** Hold position, always. Rides, observers, artillery that sits. */
