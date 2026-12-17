@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning.Combat.Engage
 import Lifecycle.With
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Actions.Combat.Decisioning.Combat.{Combat}
-import Micro.Actions.Combat.Decisioning.Combat.Close.{CoolingSlideBehavior, IdleEngageBehavior, SuicideEngageBehavior}
+import Micro.Actions.Combat.Decisioning.Combat.Close.{IdleEngageBehavior, SuicideEngageBehavior}
 import Micro.Actions.UnitControl
 import Micro.Agency.UnitIntentionReason
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
@@ -60,7 +60,7 @@ private[Decisioning] object CoolingSlideDuelStage extends BehaviorStage("Cooling
       return UnitControl.Claimed
     }
 
-    if (SuicideEngageBehavior.run(unit) || IdleEngageBehavior.run(unit) || CoolingSlideBehavior.run(unit, combat)) UnitControl.Claimed
+    if (SuicideEngageBehavior.run(unit) || IdleEngageBehavior.run(unit)) UnitControl.Claimed
     else UnitControl.Declined
   }
 }
