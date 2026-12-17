@@ -1,8 +1,11 @@
 package Information.Scouting
 
 import Debugging.CherryVis.CherryVis
+import Information.Geography.Chokes
 import Lifecycle.With
 import Macro.Facts.MacroFacts
+import Mathematics.Points.Tile
+import Mathematics.Shapes.Pylons
 import ProxyBwapi.Races.Protoss
 import Utilities.Latch
 
@@ -32,6 +35,8 @@ object EnemyDTLog {
   val cannonBuilderEvent   = "Cannon builder dispatched"
   val cannonWarpEvent      = "Cannon started warping"
   val cannonFinishedEvent  = "Cannon finished"
+  val chokePylonWarpEvent  = "Choke pylon warping"
+  val chokePylonPowerEvent = "Choke pylon powered"
 
   /** Every timeline event, in chain order (the suite pins the
     * spellings - they are the grep contract). */
@@ -45,7 +50,9 @@ object EnemyDTLog {
     cannonQueuedEvent,
     cannonBuilderEvent,
     cannonWarpEvent,
-    cannonFinishedEvent)
+    cannonFinishedEvent,
+    chokePylonWarpEvent,
+    chokePylonPowerEvent)
 
   /** One timeline line (pure for the suite). */
   def line(event: String, frame: Int): String = s"ENEMY_DT:$event at $frame"
@@ -60,6 +67,19 @@ object EnemyDTLog {
   private val cannonBuilder   = new Latch
   private val cannonWarping   = new Latch
   private val cannonFinished  = new Latch
+  private val chokePylonWarp  = new Latch
+  private val chokePylonPower = new Latch
+
+  // Choke cannon anchor tile (mirrors PvPIdeas.chokeCannonTile):
+  // main choke pushed 2 tiles toward the main heart. Cached -
+  // geography is static within a game.
+  private var anchorTileCache: Option[Tile] = None
+  private def chokeAnchorTile: Option[Tile] = {
+    if (anchorTileCache.isEmpty)
+      anchorTileCache = Chokes.mainChoke.map(choke =>
+        choke.pixelCenter.project(With.geography.ourMain.heart.center, 64.0).walkableTile)
+    anchorTileCache
+  }
 
   private def fire(latch: Latch, event: String): Unit = {
     if ( ! latch.peek(0)) {
@@ -98,5 +118,18 @@ object EnemyDTLog {
       fire(cannonWarping, cannonWarpEvent)
     if ( ! cannonFinished.peek(0) && With.units.ours.exists(u => Protoss.PhotonCannon(u) && u.complete))
       fire(cannonFinished, cannonFinishedEvent)
+    // Choke pylon coverage (diagnostic for the no-site series):
+    // is any pylon warping / complete inside the anchor's psi
+    // field (exact production points2 grid) at all?
+    if ( ! chokePylonWarp.peek(0) || ! chokePylonPower.peek(0)) {
+      chokeAnchorTile.foreach { anchor =>
+        val covering = With.units.ours.filter(u => Protoss.Pylon(u) &&
+          Pylons.tiles2(u.tileTopLeft).contains(anchor))
+        if ( ! chokePylonWarp.peek(0) && covering.exists(u => ! u.complete))
+          fire(chokePylonWarp, chokePylonWarpEvent)
+        if ( ! chokePylonPower.peek(0) && covering.exists(u => u.complete))
+          fire(chokePylonPower, chokePylonPowerEvent)
+      }
+    }
   }
 }

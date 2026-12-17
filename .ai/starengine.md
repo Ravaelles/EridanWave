@@ -59,8 +59,9 @@ under a new feature.
    by the buffer (LatencyScenario).
 4. **Acceleration** - attempted and rejected: the test
    environment's UnitTypeContainer reports acceleration256=1
-   for every kind probed (dragoon, zealot), so the table cannot
-   drive a ramp (1/256 px/f^2 would need ~1300 frames to top
+   for every combat kind probed (dragoon, zealot, marine,
+   zergling; probe reads a sane 67), so the table cannot drive
+   a combat ramp (1/256 px/f^2 would need ~1300 frames to top
    speed). Revisit when the data table is fixed upstream;
    instant top speed flatters retreat/dress timing until then.
 5. **Collision** - bodies pass through each other and walls;

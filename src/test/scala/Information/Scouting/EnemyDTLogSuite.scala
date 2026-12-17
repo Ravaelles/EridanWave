@@ -25,7 +25,9 @@ class EnemyDTLogSuite extends AnyFunSuite {
       "Cannon queued",
       "Cannon builder dispatched",
       "Cannon started warping",
-      "Cannon finished"))
+      "Cannon finished",
+      "Choke pylon warping",
+      "Choke pylon powered"))
     assert(EnemyDTLog.events.forall(e => EnemyDTLog.line(e, 0).startsWith("ENEMY_DT:")))
   }
 }
