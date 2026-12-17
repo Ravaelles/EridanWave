@@ -68,6 +68,37 @@ object DTAvoidCannon extends BehaviorContract {
   def isCompletedCannon(u: UnitInfo): Boolean =
     Protoss.PhotonCannon(u) && ! DarkTemplarEvade.isUnfinished(DarkTemplarEvade.constructionPercent(u))
 
+  /** Mean half-extent of a unit's box, in pixels (thin game seam,
+    * same read as the standoff circle seam). */
+  private def halfExtentPx(u: UnitInfo): Double =
+    (u.unitClass.dimensionLeft + u.unitClass.dimensionRightExclusive +
+      u.unitClass.dimensionUp + u.unitClass.dimensionDownExclusive) / 4.0
+
+  /**
+   * Ring slide (review fix): a blade whose goal stands past the
+   * cannon walks ALONG the keep-out ring instead of holding face
+   * to the gun forever - the tangent kernel from the standoff,
+   * re-radiused to the keep-out edge (center distance carries
+   * both boxes). Only while the straight road actually crosses
+   * the ring; a clear segment declines and the caller holds.
+   */
+  private def slideAlongRing(unit: FriendlyUnitInfo, cannon: UnitInfo): Boolean = {
+    val goal = unit.agent.toAttack.filter(_.alive).map(_.pixel)
+      .orElse(unit.agent.destinationFinal.pixel)
+    val ringPx = DarkTemplarStaticStandoff.circleRadiusPx(keepOutTiles, halfExtentPx(cannon), halfExtentPx(unit))
+    goal.exists(g =>
+      DarkTemplarStaticStandoff.beyondGun(cannon.pixelDistanceCenter(g) * Maff.inv32, keepOutTiles) &&
+      DarkTemplarStaticStandoff.segmentBlocked(unit.pixel, cannon.pixel, ringPx, g)) match {
+      case false => false
+      case true =>
+        val slide = DarkTemplarStaticStandoff.tangentPoint(unit.pixel, cannon.pixel, ringPx, goal.get)
+        unit.agent.forceTo(?(slide.walkable, slide, slide.walkablePixel))
+        Commander.move(unit)
+
+        true
+    }
+  }
+
   /** Run (thin game seam): the nearest completed remembered cannon
     * within the latched ring owns the frame - prey at the blade's
     * feet dies first, deeper than the edge steps straight back
@@ -98,7 +129,7 @@ object DTAvoidCannon extends BehaviorContract {
             val back = unit.pixel.project(cannon.pixel, -((keepOutTiles - distTiles) + 0.3) * 32.0)
             unit.agent.forceTo(?(back.walkable, back, back.walkablePixel))
             Commander.move(unit)
-          } else {
+          } else if (! slideAlongRing(unit, cannon)) {
             Commander.hold(unit)
           }
 

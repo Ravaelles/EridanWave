@@ -118,8 +118,17 @@ object SuicideMission extends PerGame with BehaviorContract {
    */
   private val mission = new Latch
 
-  def held(unit: FriendlyUnitInfo): Boolean =
-    mission(unit.id, fires = isActive(unit), releases = released(unit) || overmatched(unit))
+  // Frame-memoized like the skim reads: targeting filters ask per
+  // row, gates per frame - one tick per hull per frame, never a
+  // latch re-read per candidate (review fix).
+  private var heldFrame: Int = Int.MinValue
+  private val heldCache = new scala.collection.mutable.HashMap[Int, Boolean]()
+
+  def held(unit: FriendlyUnitInfo): Boolean = {
+    if (With.frame != heldFrame) { heldFrame = With.frame; heldCache.clear() }
+    heldCache.getOrElseUpdate(unit.id,
+      mission(unit.id, fires = isActive(unit), releases = released(unit) || overmatched(unit)))
+  }
 
   private def released(unit: FriendlyUnitInfo): Boolean =
     unit.flying || ! unit.unitClass.isWarrior || mainHeart.forall(heart =>
