@@ -129,15 +129,21 @@ class AntiDTCannonSuite extends AnyFunSuite {
     assert( ! set.contains(ProxyBwapi.Races.Protoss.TemplarArchives))
   }
 
-  test("funding cancels stop at 150 banked: churn never refunds a funded wallet") {
-    // Owner order (BetaStar cancel churn): at or past 150
+  test("funding cancels stop at 250 banked: churn never refunds a funded wallet") {
+    // Owner order (BetaStar cancel churn): at or past 250
     // minerals the Forge/cannon funding cancels never fire -
     // workers, DTs and army pumps are not cancelled to fund a
     // cannon the wallet already affords, infinitely.
-    assert(AntiDTCannon.cannonCancelMinerals == 150.0)
-    assert(AntiDTCannon.cannonCancelAllowed(minerals = 149.0, needMinerals = 400.0))
-    assert( ! AntiDTCannon.cannonCancelAllowed(minerals = 150.0, needMinerals = 400.0))
+    assert(AntiDTCannon.cannonCancelMinerals == 250.0)
+    assert(AntiDTCannon.cannonCancelAllowed(minerals = 249.0, needMinerals = 400.0))
+    assert( ! AntiDTCannon.cannonCancelAllowed(minerals = 250.0, needMinerals = 400.0))
     assert( ! AntiDTCannon.cannonCancelAllowed(minerals = 600.0, needMinerals = 550.0))
     assert( ! AntiDTCannon.cannonCancelAllowed(minerals = 100.0, needMinerals = 100.0))
+    // Cannon-intent block (owner order): over the bar with a
+    // Photon Cannon pending, NO cancel orders land at all.
+    assert(AntiDTCannon.cannonIntentBlocksCancel(minerals = 251.0, cannonPending = true))
+    assert(AntiDTCannon.cannonIntentBlocksCancel(minerals = 250.0, cannonPending = true))
+    assert( ! AntiDTCannon.cannonIntentBlocksCancel(minerals = 249.0, cannonPending = true))
+    assert( ! AntiDTCannon.cannonIntentBlocksCancel(minerals = 600.0, cannonPending = false))
   }
 }

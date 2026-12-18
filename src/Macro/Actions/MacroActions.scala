@@ -2,6 +2,7 @@ package Macro.Actions
 
 import Debugging.{ErrorLedger, Probe}
 import Debugging.CherryVis.CherryVis
+import Gameplans.Protoss.PvP.AntiDTCannon
 import Information.Battles.ArmyStrength
 import Information.Geography.Types.Base
 import Lifecycle.With
@@ -173,9 +174,32 @@ trait MacroActions extends MacroCounting {
   // buildable per ten seconds - per-frame branches re-issuing the
   // same cancel cannot spam the logs tab, loops still show.
   private val cancelLoggedAt = scala.collection.mutable.HashMap.empty[Buildable, Int]
+  private val cancelBlockedAt = scala.collection.mutable.HashMap.empty[Buildable, Int]
   private var lastCancelLogFrame: Int = -1
 
   def cancel(buildables: Buildable*): Unit = {
+    // Cannon-intent block (owner order, BetaStar churn): banked
+    // over the cannon bar with a Photon Cannon pending - no
+    // cancel orders land at all, whatever the branch.
+    val cannonPending = With.tactics.produce.queue.exists(p => p.request.unit.contains(Protoss.PhotonCannon))
+    if (AntiDTCannon.cannonIntentBlocksCancel(With.self.minerals, cannonPending)) {
+      buildables.foreach(b => {
+        if (With.frame < lastCancelLogFrame) { cancelLoggedAt.clear(); cancelBlockedAt.clear() }
+        lastCancelLogFrame = With.frame
+        if (With.frame - cancelBlockedAt.getOrElse(b, -100000) >= 240) {
+          cancelBlockedAt(b) = With.frame
+          val line = f"CANCEL BLOCKED order $b at ${With.frame} banked=${With.self.minerals.toInt} cannon-pending"
+          CherryVis.log(line)
+          ErrorLedger.note(
+            "CancelBlocked.at." + b.toString,
+            ErrorLedger.Priority.Low,
+            line)
+        }
+      })
+
+      return
+    }
+
     buildables.foreach(b => {
       if (With.frame < lastCancelLogFrame) cancelLoggedAt.clear()
       lastCancelLogFrame = With.frame

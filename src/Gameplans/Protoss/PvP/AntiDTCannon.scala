@@ -165,11 +165,17 @@ object AntiDTCannon {
     * Forge/cannon funding cancels never fire - a cannon costs
     * 150, so a funded wallet refunds nothing while the
     * cancel/restart loop wastes the production line. */
-  val cannonCancelMinerals: Double = 150.0
+  val cannonCancelMinerals: Double = 250.0
 
   /** Cannon funding cancel (pure minerals for the suite):
     * cancel army sinks to fund Forge/cannons only below BOTH
-    * the 150 bar and the bundle need. */
+    * the 250 bar and the bundle need. */
   def cannonCancelAllowed(minerals: Double, needMinerals: Double): Boolean =
     minerals < cannonCancelMinerals && minerals < needMinerals
+
+  /** Cannon-intent cancel block (pure minerals/flag for the
+    * suite, owner order): banked over the cannon bar with a
+    * Photon Cannon pending - no cancel orders land at all. */
+  def cannonIntentBlocksCancel(minerals: Double, cannonPending: Boolean): Boolean =
+    minerals >= cannonCancelMinerals && cannonPending
 }
