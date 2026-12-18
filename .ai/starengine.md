@@ -69,9 +69,14 @@ under a new feature.
    a combat ramp (1/256 px/f^2 would need ~1300 frames to top
    speed). Revisit when the data table is fixed upstream;
    instant top speed flatters retreat/dress timing until then.
-5. **Collision** - bodies pass through each other and walls;
-   separation/cohesion geometry is pilot convention only.
-   Pairwise push as a Constraint is the cheap form.
+5. **Collision** - SHIPPED (opt-in): `Constraints.PushApart`
+   separates overlapping hulls to the sum of their real radii
+   (UnitClass dimension edges) after movement, statics never
+   move, air passes over ground (CollisionScenario: stack,
+   crossing and building-face arms discriminate treatment
+   from control). Walls remain pilot convention - blocked
+   rects are query-only, and sliding along them is not
+   modeled.
 6. **Fog expiry** - SHIPPED: World.knownFoeMemoryFrames
    (opt-in TTL on knownFoes; unbounded by default).
 7. **Burrow** - SHIPPED: Body.burrowed roots ground hulls,
