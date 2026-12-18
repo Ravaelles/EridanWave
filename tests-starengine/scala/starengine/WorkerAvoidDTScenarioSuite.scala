@@ -1,8 +1,8 @@
 package starengine
 
 import Mathematics.Points.Pixel
-import Micro.Actions.Combat.Maneuvering.{AvoidDarkTemplar, AvoidUnseenKillers, DefendBaseFromDT, WorkerAvoidDT}
-import ProxyBwapi.Races.Protoss
+import Micro.Actions.Combat.Maneuvering.{AvoidDarkTemplar, AvoidUnseenKillers, DefendBaseFromDT, WorkerAvoidDT, WorkerDefendBuildings}
+import ProxyBwapi.Races.{Protoss, Zerg}
 import org.scalatest.funsuite.AnyFunSuite
 
 /**
@@ -144,5 +144,52 @@ class WorkerAvoidDTScenarioSuite extends AnyFunSuite with StarEngineSuite {
 
     println(s"DIAG worker-avoid avoidHp=$avoidHp cornerHp=$cornerHp")
     assert(avoidHp > cornerHp, "the worker dodge must outlive the generic corner flee")
+  }
+
+  test("weak-army workers swarm the ling chewing the gateway instead of gathering through it") {
+    // Owner order (early defense vs ordinary units): at zero
+    // combat units the line itself drives off the attacker at
+    // the buildings. Pilot mirrors WorkerDefendBuildings
+    // (shared pick: the attacker closest to our buildings);
+    // control gathers in place while the ling works.
+    class DefendPilot(gateway: Body, withDefend: Boolean) extends Pilot {
+      override def direct(me: Body, world: World): Directive = {
+        if ( ! withDefend) return Hold
+
+        val ling = world.foes.view.filter(f => f.alive && f.kind == Zerg.Zergling).sortBy(f =>
+          f.dist(gateway) - Constraints.PushApart.radiusOf(f) - Constraints.PushApart.radiusOf(gateway)).headOption.getOrElse(return Hold)
+        val edge = (ling.dist(gateway) - Constraints.PushApart.radiusOf(ling) -
+          Constraints.PushApart.radiusOf(gateway)) / 32.0
+        val combatUnits = world.ours.count(u => u.alive && u.kind.isWarrior)
+        if (WorkerDefendBuildings.shouldDefend(combatUnits, edge, targetIsDarkTemplar = false) && me.canHit(ling)) Chase(ling) else Hold
+      }
+    }
+
+    def runDefend(withDefend: Boolean): (Double, Double) = {
+      val gateway = new Body(Protoss.Gateway, 0.0, 0.0, Protoss.Gateway.maxTotalHealth)
+      gateway.passive = true
+      val probes = Seq(
+        new Body(Protoss.Probe, 160.0, 0.0, Protoss.Probe.maxTotalHealth),
+        new Body(Protoss.Probe, 200.0, 20.0, Protoss.Probe.maxTotalHealth),
+        new Body(Protoss.Probe, 160.0, 40.0, Protoss.Probe.maxTotalHealth))
+      val ling = new Body(Zerg.Zergling, 300.0, 0.0, Zerg.Zergling.maxTotalHealth)
+      val pilots = scala.collection.mutable.Map[Body, Pilot](
+        gateway -> new Pilots.Hold,
+        ling -> new Pilots.AttackMove(w => w.ours, (_, _) => true, (0.0, 0.0)))
+      // Control stand-in for gather/retreat ownership: the line
+      // never shoots back (passive), it just runs for the corner.
+      if ( ! withDefend) probes.foreach(_.passive = true)
+      probes.foreach(p => pilots(p) = if (withDefend) new DefendPilot(gateway, withDefend = true) else new HomeCornerPilot)
+      val world = new World(gateway +: probes, Seq(ling), pilots.toMap, Seq.empty)
+      world.run(1500)
+      (gateway.hp, ling.hp)
+    }
+
+    val (treatedGateway, treatedLing) = runDefend(withDefend = true)
+    val (controlGateway, _) = runDefend(withDefend = false)
+    println(s"DIAG worker-defend treatedGateway=$treatedGateway treatedLing=$treatedLing controlGateway=$controlGateway")
+    assert(treatedLing <= 0.0, "the swarming workers never killed the ling at the gateway")
+    assert(treatedGateway == Protoss.Gateway.maxTotalHealth, "the gateway took damage while the swarm answered - interception broken")
+    assert(controlGateway < Protoss.Gateway.maxTotalHealth, "the gathering control lost no hull - the scenario does not discriminate")
   }
 }

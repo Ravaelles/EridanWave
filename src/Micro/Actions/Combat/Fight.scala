@@ -6,7 +6,7 @@ import Micro.Actions.Action
 import Micro.Actions.Basic.WorkerCombatSupport
 import Micro.Agency.Commander
 import Micro.Actions.Combat.Maneuvering.Retreat
-import Micro.Actions.Combat.Maneuvering.{WorkerAvoidDT, WorkerDarkTemplarFlee}
+import Micro.Actions.Combat.Maneuvering.{WorkerAvoidDT, WorkerDarkTemplarFlee, WorkerDefendBuildings}
 import Micro.Actions.Combat.Maneuvering.StaticDefenseRepel
 import Micro.Actions.Combat.Maneuvering.Stealth
 import Micro.Actions.Combat.Decisioning.Actions.{Cast, Follow, Root}
@@ -42,6 +42,8 @@ object Fight extends Action {
     // frame through the dedicated move-away manager, never through
     // Retreat - the shortest line out, supported or not.
     if (unit.unitClass.isWorker && WorkerAvoidDT.run(unit)) return UnitControl.Claimed
+
+    if (unit.unitClass.isWorker && WorkerDefendBuildings.run(unit)) return UnitControl.Claimed
 
     if (unit.unitClass.isWorker && WorkerDarkTemplarFlee.run(unit)) return UnitControl.Claimed
 

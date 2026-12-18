@@ -84,6 +84,20 @@ class WorkerThreatFleeSuite extends AnyFunSuite {
     assert(WorkerAvoidDT.released(distTiles = 4.51))
   }
 
+  test("weak-army workers swarm ordinary attackers at our buildings, never DTs") {
+    // Owner order (early defense vs ordinary units): at two
+    // combat units or fewer, workers drive off the enemy melee
+    // working our buildings instead of fleeing past them. DTs
+    // keep WorkerAvoidDT - this leg never touches them.
+    assert(WorkerDefendBuildings.buildingTiles == 6.0)
+    assert(WorkerDefendBuildings.weakArmyMaxCombatUnits == 2)
+    assert(WorkerDefendBuildings.shouldDefend(combatUnits = 2, enemyTilesToBuilding = 6.0, targetIsDarkTemplar = false))
+    assert(WorkerDefendBuildings.shouldDefend(combatUnits = 0, enemyTilesToBuilding = 0.0, targetIsDarkTemplar = false))
+    assert( ! WorkerDefendBuildings.shouldDefend(combatUnits = 3, enemyTilesToBuilding = 6.0, targetIsDarkTemplar = false))
+    assert( ! WorkerDefendBuildings.shouldDefend(combatUnits = 2, enemyTilesToBuilding = 6.01, targetIsDarkTemplar = false))
+    assert( ! WorkerDefendBuildings.shouldDefend(combatUnits = 2, enemyTilesToBuilding = 3.0, targetIsDarkTemplar = true))
+  }
+
   test("a visible foe anywhere on the line spoils the evacuation") {
     // Owner order (PvZ ling raid): per-worker sight evacuates the far
     // side of the line while lings chew the near side - the line sees
