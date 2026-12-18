@@ -593,65 +593,19 @@ class SquadAttack extends Squad {
       dtFightBar = dtHoldBar,
       armyStrengthScore = armyStrengthTotal,
       armyStrengthGate = armyStrengthGate)
-    // Tankless force: Dragoons attack a Terran with no tanks instead of
-    // posing for guns that are not there. This votes posture Fight - the
-    // walk stays on the slots and the duel still releases through the
-    // break conditions; siege lines keep the careful approach because
-    // the force only fires while no tank shows.
-    // Strong, toothless and static-covered forces vote the same way:
-    // a banked or maxed army attacks instead of dancing, there is
-    // nothing to dress against when the Terran fields neither Tanks
-    // nor Vultures, and a pack already inside static reach pushes
-    // through instead of milling under the guns. One Dragoon roaming
-    // a mirror with no enemy Dragoon seen votes Regroup: march dressed
-    // to the goal, never pose, never duel.
-    val enemyIsTerran = With.enemies.exists(_.isTerran)
-    val enemyTanks = With.units.enemy.exists(t =>
-      t.alive && (Terran.SiegeTankSieged(t) || Terran.SiegeTankUnsieged(t)))
-    val forceFight =
-      NoTankAttack.shouldForceAttack(
-        units.exists(u => Protoss.Dragoon(u)),
-        enemyIsTerran,
-        enemyTanks) ||
-      StrongMarch.shouldForceAttack(
-        With.self.minerals,
-        ArmyStrength.score(
-          With.battles.globalAttack.us.skimStrengthTotal,
-          With.battles.globalAttack.enemy.skimStrengthTotal),
-        With.self.supplyUsed200) ||
-      ToothlessMarch.shouldForceAttack(
-        units.exists(_.unitClass.isWarrior),
-        enemyIsTerran,
-        enemyTanks,
-        With.units.enemy.exists(Terran.Vulture(_))) ||
-      units.exists(u =>
-        u.unitClass.isWarrior && u.agent.shouldFight &&
-          MarchDress.shouldPushPastStatics(nearestHittableStaticTiles(u))) ||
-      // PvZ pressure (owner order): a real army votes Fight
-      // outright - below the front-band retreat escalation and
-      // the sacred-ground floor, above every posing vote.
-      PvZPressure.shouldForceFight(
-        vsZerg = With.enemies.exists(_.isZerg),
-        armyUnits = With.battles.globalAttack.us.skimStrengthUnits,
-        combatUnits = With.units.ours.count(u => u.alive && u.unitClass.isWarrior))
-    val forceRegroup =
-      DragoonRoaming.mayRoam(
-        units.exists(u => Protoss.Dragoon(u)),
-        With.enemies.exists(_.isProtoss),
-        MacroFacts.enemyHasShown(Protoss.Dragoon))
     // Squad-forced retreat (owner order): any front-band hull in
     // a personal retreat escalates the whole cluster this tick -
     // the squad retreats together or not at all. The sacred-ground
-    // floor below still vetoes home soil.
+    // floor below still vetoes home soil. (Minimal-core phase 4:
+    // the force-vote zoo is deleted - tankless/strong/toothless/
+    // static-push/PvZ-pressure Fight votes and the roaming
+    // Regroup vote no longer write posture; the gate and sim
+    // band inside next() are the only Fight writers left, the
+    // DT pin and PvZ main hold below still override both.)
     val forceWithdraw = units.exists(u =>
       u.alive && frontBandIds.contains(u.id) && u.agent.combat.techniqueRetreating)
     val forced =
       if (forceWithdraw) ClusterPosture.Withdraw
-      // DT-hold bar gates the vote too (owner order): no forced
-      // fight walks out under the bar - 400 ArmyStrengthUnits is
-      // the only exception, whatever the banks and statics say.
-      else if (forceFight && ! dtBarred) ClusterPosture.Fight
-      else if (forceRegroup) ClusterPosture.Regroup
       else next
     // Sacred-ground floor: any hull that must not retreat vetoes a
     // Withdraw for the whole cluster - home soil, tanks on the natural,

@@ -70,12 +70,16 @@ and `PackCohesion` verdicts stay as the last resort when no
 other leg executes. `ClusterRejoinBehavior`/`ZealotLeashBehavior`
 judged per-phase against that fallback role.
 
-Phase 4 (posture): force-vote zoo in SquadAttack
-(StrongMarch/ToothlessMarch/PvZPressure/NoTankAttack/
-DragoonRoaming votes), `Decisions/MotionVerdict`,
-`EngageAdvance` postures, the sim-band body of `ClusterPosture.next`
-(below the gate), `RetreatAllowed/RetreatExtraPenalties` layers
-if the simplified withdraw covers them.
+Phase 4 (posture, executed scope): force-vote zoo in
+SquadAttack deleted (NoTankAttack/StrongMarch/ToothlessMarch/
+static-push/PvZPressure Fight votes + DragoonRoaming Regroup
+vote - the gate and sim band in `next()` are the only Fight
+writers left; forced withdraw + DT/PvZ pins compose above).
+The sim-band body of `ClusterPosture.next` below the gate is
+KEPT: it is the whole posture stack for gate-off matchups
+(PvT per owner exemption, UMS, baseless). `MotionVerdict`/
+`EngageAdvance` layers stay until their readers collapse in
+phase 5 cleanup.
 
 Phase 5 (top-priority trim + zoo delete): `AvoidLurkers` fold
 into EngageCore dodge step, `WallIn`/`ProtossWallIn` leg (wall
