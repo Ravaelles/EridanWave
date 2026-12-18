@@ -81,13 +81,20 @@ KEPT: it is the whole posture stack for gate-off matchups
 `EngageAdvance` layers stay until their readers collapse in
 phase 5 cleanup.
 
-Phase 5 (top-priority trim + zoo delete): `AvoidLurkers` fold
-into EngageCore dodge step, `WallIn`/`ProtossWallIn` leg (wall
-chew falls to generic Engage statics rule; verdict/creep/zealot
-ring deleted - recoverable from git), remaining Decisioning
-files (135 today: Combat 77, Kiting 31, Skirmish 12, Formation 8,
-Pack 3, Actions 3), obsolete suites deleted or rewritten for
-survivors only.
+Phase 5 (executed scope): WallIn CLAIM removed from
+TopPriorityStage (the verdict object and its `active()`
+consultations in FightOrFlee/RetreatVote/march stay for a
+possible graft-back; wall chew falls to EngageCore). The
+seven unwired stage files (Aim/DragoonStand/Volley/KiteDuel/
+Close/ForcedAttack/ContainFire) moved to `src-unused/`
+(core-cut precedent) with their gate tests trimmed to the
+survivors. KEPT against the first draft, deliberately:
+`AlwaysAttackInRange` + `StandingSwing` (cross-phase in-range
+shooters - EngageCore is phase-bound by the state-exclusive
+dispatch and cannot cover Advancing/Idle frames) and
+`AvoidLurkers` (no dodge step exists in EngageCore to fold
+into). Remaining Decisioning files beyond the spine are
+phase-6 cleanup, gated on the S+B+H validation series.
 
 ## Decision points flagged (defaults chosen, revisit at phase gate)
 

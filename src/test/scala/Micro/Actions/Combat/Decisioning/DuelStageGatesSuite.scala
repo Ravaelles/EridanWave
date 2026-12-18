@@ -4,7 +4,7 @@ import bwapi.UnitType
 import org.scalatest.funsuite.AnyFunSuite
 import testkit.TestKit
 import Micro.Actions.Combat.Decisioning.Combat.Engage.DuelGate
-import Micro.Actions.Combat.Decisioning.Combat.Engage.{CloseDuelStage, CoolingSlideDuelStage, ForcedAttackDuelStage, FormationDuelStage, KiteDuelStage, VolleyDuelStage}
+import Micro.Actions.Combat.Decisioning.Combat.Engage.{CoolingSlideDuelStage, FormationDuelStage}
 
 class DuelStageGatesSuite extends AnyFunSuite {
 
@@ -33,27 +33,6 @@ class DuelStageGatesSuite extends AnyFunSuite {
     // duel alone, like fliers, never pose in the line.
     TestKit.seedWorld()
     assert( ! FormationDuelStage.enterCondition(TestKit.friendly(UnitType.Protoss_Dark_Templar, 14)))
-  }
-
-  test("volleys plant for non-dancers: Wraiths and Mutalisks dance instead") {
-    TestKit.seedWorld()
-    assert(VolleyDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
-    assert(VolleyDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
-    assert( ! VolleyDuelStage.appliesToUnit(TestKit.friendly(UnitType.Zerg_Mutalisk, 3)))
-  }
-
-  test("kites and closes are owned by the duel, never by unit kind") {
-    TestKit.seedWorld()
-    assert(KiteDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
-    assert(KiteDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
-    assert(CloseDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 3)))
-    assert(CloseDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 4)))
-  }
-
-  test("the forced attack is a fight leg: any hull may force, the window gates the how") {
-    TestKit.seedWorld()
-    assert(ForcedAttackDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
-    assert(ForcedAttackDuelStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
   }
 
   test("the kite stage owns the frame the verdict orders, permission or not") {

@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning
 import bwapi.UnitType
 import org.scalatest.funsuite.AnyFunSuite
 import testkit.TestKit
-import Micro.Actions.Combat.Decisioning.Combat.Technique.{AimStage, DragoonStandStage, ForceRallyToPackStage, RetreatStage, TopPriorityStage, WalkStage}
+import Micro.Actions.Combat.Decisioning.Combat.Technique.{ForceRallyToPackStage, RetreatStage, TopPriorityStage, WalkStage}
 
 class TechniqueStageGatesSuite extends AnyFunSuite {
 
@@ -13,18 +13,10 @@ class TechniqueStageGatesSuite extends AnyFunSuite {
     assert(TopPriorityStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
   }
 
-  test("walking needs legs, aiming needs their absence") {
+  test("walking needs legs") {
     TestKit.seedWorld()
     assert(WalkStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
     assert( ! WalkStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Pylon, 2)))
-    assert(AimStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Pylon, 3)))
-    assert( ! AimStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 4)))
-  }
-
-  test("dragoon doctrines answer dragoons") {
-    TestKit.seedWorld()
-    assert(DragoonStandStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
-    assert( ! DragoonStandStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Zealot, 2)))
   }
 
   test("retreats walk out on legs") {

@@ -9,7 +9,7 @@ import Micro.Actions.Combat.Decisioning.Combat.Shared.{VolleyHold}
 import Micro.Actions.Combat.Decisioning.Combat.Search.HuntBehavior
 import Micro.Actions.Combat.Decisioning.Combat.Search.SearchBehavior
 import Micro.Actions.Combat.Decisioning.Combat.Technique.WalkStage
-import Micro.Actions.Combat.Decisioning.Combat.Engage.CloseDuelStage
+import Micro.Actions.Combat.Decisioning.Combat.Engage.EngageCoreStage
 import Micro.Actions.Combat.Decisioning.Kiting.{DuelScope, KiteDecision, KiteProfiles, KiteSituation, KiteVolley, KiteWounds, StandDown}
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques
 import Micro.Actions.Combat.Decisioning.Combat.Kernels.Techniques._
@@ -87,7 +87,7 @@ object FightSnapshot {
       tilesBeyondRange = forcedVictim.map(v => unit.pixelsToGetInRange(v) * Maff.inv32).getOrElse(Double.PositiveInfinity),
       totalHealth = unit.totalHealth,
       contactDuel = EngageAdvance.duelOwnsContact(foeNearContact),
-      closeVetoed = ! Tactic.Squads.Decisions.SquadState.allows(unit, CloseDuelStage.name))
+      closeVetoed = ! Tactic.Squads.Decisions.SquadState.allows(unit, EngageCoreStage.name))
     // Margin-blocked volley (owner order, unit-state follow-up N4): a
     // loaded designated volley dies to the slowlot margin - the kite
     // below owns the frame instead of spending it. Change-only, so the

@@ -5,7 +5,6 @@ import Micro.Actions.Combat.Decisioning.Combat.{Combat}
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{AlwaysAttackInRange, StandingSwing}
 import Micro.Actions.Combat.Decisioning.Skirmish.DragoonMineDefuseBehavior
 import Micro.Actions.Combat.Maneuvering.{AvoidDarkTemplar, DefendBaseFromDT}
-import Micro.Targeting.WallIn
 import Micro.Actions.Combat.Maneuvering.AvoidLurkers
 import Micro.Actions.Combat.Maneuvering.AvoidStorm
 import Micro.Actions.UnitControl
@@ -55,12 +54,12 @@ private[Decisioning] object TopPriorityStage extends BehaviorStage("TopPriority"
 
     if (AvoidLurkers.act(unit)) return UnitControl.Claimed
 
-    // Wall-in above retreat (owner order, BetaStar grind): breaking
-    // a walled natural is its own fight - the cannons poison every
-    // evaluation below this leg, so the mission owns the frame
-    // outright inside its band instead of trading designations
-    // with the retreat verdict every ninth frame.
-    if (WallIn.act(unit).claimed) return UnitControl.Claimed
+    // Wall-in claim retired (minimal-core phase 5, owner plan):
+    // the wall mission no longer owns frames at top priority -
+    // wall chew falls to the generic EngageCore statics rule.
+    // ProtossWallIn.active() consultations (FightOrFlee,
+    // RetreatVote, march contact hold) stay; the verdict object
+    // remains for a possible graft-back.
 
     if (DragoonMineDefuseBehavior.run(unit)) return UnitControl.Claimed
 

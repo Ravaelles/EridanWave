@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning
 import bwapi.UnitType
 import org.scalatest.funsuite.AnyFunSuite
 import testkit.TestKit
-import Micro.Actions.Combat.Decisioning.Combat.Engage.{ClusterRejoinStage, ContainFireStage}
+import Micro.Actions.Combat.Decisioning.Combat.Engage.ClusterRejoinStage
 
 /**
  * Engage-pipeline gate tests: every stage states up front which units
@@ -12,12 +12,6 @@ import Micro.Actions.Combat.Decisioning.Combat.Engage.{ClusterRejoinStage, Conta
  * reviewed contract the dispatch obeys.
  */
 class EngageStageGatesSuite extends AnyFunSuite {
-
-  test("contain fire is ungated by unit: the vote and the target gate the shot") {
-    TestKit.seedWorld()
-    assert(ContainFireStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Dragoon, 1)))
-    assert(ContainFireStage.appliesToUnit(TestKit.friendly(UnitType.Protoss_Probe, 2)))
-  }
 
   test("only warriors rejoin the cluster") {
     TestKit.seedWorld()

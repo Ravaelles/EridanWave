@@ -1,6 +1,6 @@
 package Micro.Actions.Combat.Decisioning.Combat
 
-import Micro.Actions.Combat.Decisioning.Combat.Engage.{CloseDuelStage, ClusterRejoinStage, FormationDuelStage, VolleyDuelStage}
+import Micro.Actions.Combat.Decisioning.Combat.Engage.{ClusterRejoinStage, EngageCoreStage, FormationDuelStage}
 import Micro.Actions.Combat.Decisioning.Combat.Technique.{ForceRallyToPackStage, RetreatStage, WalkStage}
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -60,8 +60,8 @@ class FightDispatcherSuite extends AnyFunSuite {
     assert(FightDispatcher.farAllowed(FightPhase.March, WalkStage))
     assert(FightDispatcher.farAllowed(FightPhase.Dress, FormationDuelStage))
     assert(FightDispatcher.farAllowed(FightPhase.Dress, ClusterRejoinStage))
-    assert( ! FightDispatcher.farAllowed(FightPhase.Shoot, VolleyDuelStage))
-    assert( ! FightDispatcher.farAllowed(FightPhase.Close, CloseDuelStage))
+    assert( ! FightDispatcher.farAllowed(FightPhase.Shoot, EngageCoreStage))
+    assert( ! FightDispatcher.farAllowed(FightPhase.Close, EngageCoreStage))
   }
 
   test("the march backstops far closes, never contact declines") {
