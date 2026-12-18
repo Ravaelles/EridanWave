@@ -123,6 +123,12 @@ object PackCohesion extends BehaviorContract {
       * hittable, on ground no enemy warrior closes on - same verdict
       * enum, same destination, its own latch edges below. */
     case object SoftClear extends Row { val label = "soft-clear" }
+
+    /** Far-medoid return (owner order): past fifteen tiles of
+      * the anchor a ready hull walks straight back to the
+      * medoid, whatever company or station says - see
+      * farReturn below. */
+    case object Far extends Row { val label = "far-medoid" }
   }
 
   def row(
@@ -332,6 +338,27 @@ object PackCohesion extends BehaviorContract {
   def nearCentroid(distTiles: Double): Boolean =
     distTiles <= centroidGroundTiles
 
+  /** Far-medoid radius, in tiles (owner order): past this from
+    * the rally anchor (the medoid) a ready hull always returns
+    * - company, slot and main-ground stand-downs do not apply
+    * that far out. */
+  val farMedoidTiles: Double = 15.0
+
+  /** Far from the medoid (pure tiles for the suite). */
+  def farEnough(distTiles: Double): Boolean =
+    distTiles > farMedoidTiles
+
+  /** Gun ready (pure cooldown for the suite). */
+  def gunReady(cooldownLeft: Int): Boolean =
+    cooldownLeft == 0
+
+  /** Far return (pure flags for the suite, owner order): past
+    * fifteen of the medoid, not retreating, gun ready - the
+    * unconditional walk home. Retreat and a cooling gun are
+    * the only exemptions. */
+  def farReturn(distTiles: Double, retreating: Boolean, cooldownLeft: Int): Boolean =
+    farEnough(distTiles) && ! retreating && gunReady(cooldownLeft)
+
   /** Cohesion applies (thin seam): a pack exists, the hull is past
     * six ground tiles from the main, without local company, and
     * past six tiles from the pack centroid. Baseless maps read
@@ -380,6 +407,16 @@ object PackCohesion extends BehaviorContract {
     squad: Tactic.Squads.Squad,
     retreating: Boolean,
     hasTargetInRange: Boolean): Verdict = {
+    // Far-medoid return (owner order): past fifteen tiles of
+    // the anchor a ready hull walks straight back to the
+    // medoid - ahead of every stand-down below (company,
+    // slot, main ground); retreat and a cooling gun exempt.
+    // A pack must exist to return to (hasPack), as everywhere.
+    val anchor = rallyAnchor(squad, unit)
+    val anchorDistTiles = unit.pixelDistanceCenter(anchor) * Maff.inv32
+    if (packReady(squad) && farReturn(anchorDistTiles, retreating, unit.cooldownLeft))
+      return Verdict.WalkHome(Row.Far, anchor)
+
     if ( ! cohesionApplies(unit, squad)) return Verdict.StandDown
 
     val localAdvantage = unit.combatEval() * 100.0
@@ -411,6 +448,13 @@ object PackCohesion extends BehaviorContract {
    * the memory the real verdict depends on.
    */
   def wouldWalkHome(unit: FriendlyUnitInfo, squad: Tactic.Squads.Squad): Boolean = {
+    // Far-medoid return (owner order), same read as the verdict:
+    // past fifteen of the anchor with a ready gun the walk owns
+    // the hull even where the gates below would stand it down.
+    val anchor = rallyAnchor(squad, unit)
+    if (packReady(squad) && farReturn(unit.pixelDistanceCenter(anchor) * Maff.inv32, retreating = false, unit.cooldownLeft))
+      return true
+
     if ( ! cohesionApplies(unit, squad)) return false
 
     val localAdvantage = unit.combatEval() * 100.0

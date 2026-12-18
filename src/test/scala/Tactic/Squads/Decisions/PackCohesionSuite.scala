@@ -164,6 +164,24 @@ class PackCohesionSuite extends AnyFunSuite {
     assert( ! PackCohesion.softLatched(v, distCentroidTiles = 40.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = 14.9, targetsInRangeEmpty = true))
   }
 
+  test("past fifteen tiles of the medoid a ready hull always walks home") {
+    // Owner order: farther than fifteen tiles from the rally
+    // anchor (the medoid) the hull returns unconditionally -
+    // company, slot and main-ground stand-downs do not apply
+    // that far out. Retreat and a cooling gun are the only
+    // exemptions.
+    assert(PackCohesion.farMedoidTiles == 15.0)
+    assert(PackCohesion.farEnough(15.01))
+    assert( ! PackCohesion.farEnough(15.0))
+    assert(PackCohesion.gunReady(0))
+    assert( ! PackCohesion.gunReady(1))
+    assert(PackCohesion.farReturn(distTiles = 20.0, retreating = false, cooldownLeft = 0))
+    assert( ! PackCohesion.farReturn(distTiles = 20.0, retreating = true, cooldownLeft = 0))
+    assert( ! PackCohesion.farReturn(distTiles = 20.0, retreating = false, cooldownLeft = 1))
+    assert( ! PackCohesion.farReturn(distTiles = 15.0, retreating = false, cooldownLeft = 0))
+    assert(PackCohesion.Row.Far.label == "far-medoid")
+  }
+
   test("cohesion needs a pack: below two living warriors every verdict stands down") {
     // Owner order: CoherePack only from two combat units up - a lone
     // hull has no pack to cohere with, and its anchor is itself.
