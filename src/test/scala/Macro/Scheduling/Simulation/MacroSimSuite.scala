@@ -46,9 +46,14 @@ class MacroSimSuite extends AnyFunSuite {
     assert( ! BuildLatency.starved(Protoss.Stargate, frame = 1719))
     assert(BuildLatency.starved(Protoss.Stargate, frame = 1720))
     assert(BuildLatency.deniedSince(Protoss.Stargate, frame = 1720).contains(1000))
+    // Commissioning does NOT clear the episode (review fix): a
+    // producer created-then-cancelled must not reset the clock -
+    // only the warp itself (noteCommissioned) ends the episode.
     BuildLatency.commissioned(Protoss.Stargate, producerFrame = 1800)
-    assert( ! BuildLatency.starved(Protoss.Stargate, frame = 1900))
-    assert(BuildLatency.deniedSince(Protoss.Stargate, frame = 1900).isEmpty)
+    assert(BuildLatency.starved(Protoss.Stargate, frame = 1900))
+    BuildLatency.noteCommissioned(Protoss.Stargate, wantFrame = 1000, foundationFrame = 1800, dispatchedFrame = 1850, warpFrame = 1900, urgent = false)
+    assert( ! BuildLatency.starved(Protoss.Stargate, frame = 1950))
+    assert(BuildLatency.deniedSince(Protoss.Stargate, frame = 1950).isEmpty)
   }
 
   test("build latency reads seconds and latches the sim want per class") {

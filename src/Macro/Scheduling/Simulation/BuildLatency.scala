@@ -70,8 +70,13 @@ object BuildLatency {
     deniedSince(buildingClass, frame).exists(since => frame - since >= starvedThresholdFrames)
 
   /** Forced-insert stamp: the starved building entered the
-    * queue at the tail anyway, blocker named for the log. */
+    * queue at the tail anyway, blocker named for the log.
+    * The episode clock restarts at the force (review fix):
+    * a producer created-then-cancelled must not re-arm the
+    * force every frame, only after another full window. */
   def noteForced(buildingClass: UnitClass, frame: Int, blocker: String): Unit = {
+    guard(frame)
+    simWant(buildingClass) = frame
     val line = f"BUILDFORCED $buildingClass starved insert at $frame blocker=$blocker"
     CherryVis.log(line)
     ErrorLedger.note(
@@ -84,11 +89,12 @@ object BuildLatency {
     * creation frame (the sim-denial latch only marks episodes -
     * the seeded template queue denies every class at frame 0,
     * which would poison early latencies with queue archaeology).
-    * Consumes this class's episode latch so the next denial
-    * re-marks BUILDWANT. */
+    * The episode latch SURVIVES commissioning (review fix): a
+    * producer created-then-cancelled must not reset the starved
+    * clock - only the warp itself (noteCommissioned) ends the
+    * episode, so tech churn cannot starve forever in cycles. */
   def commissioned(buildingClass: UnitClass, producerFrame: Int): Int = {
     guard(producerFrame)
-    simWant.remove(buildingClass)
     producerFrame
   }
 
@@ -97,6 +103,7 @@ object BuildLatency {
     * as the warp frame - the trainee arrived unannounced). */
   def noteCommissioned(buildingClass: UnitClass, wantFrame: Int, foundationFrame: Int, dispatchedFrame: Int, warpFrame: Int, urgent: Boolean): Unit = {
     guard(warpFrame)
+    simWant.remove(buildingClass)
     val foundation = if (foundationFrame < 0) warpFrame else foundationFrame
     val dispatched = if (dispatchedFrame < 0) warpFrame else dispatchedFrame
     val line = f"BUILDLATENCY $buildingClass want@$wantFrame foundation@$foundation dispatched@$dispatched warp@$warpFrame total=${seconds(wantFrame, warpFrame)}%.1fs toFoundation=${seconds(wantFrame, foundation)}%.1fs toDispatch=${seconds(foundation, dispatched)}%.1fs toWarp=${seconds(dispatched, warpFrame)}%.1fs urgent=$urgent"
