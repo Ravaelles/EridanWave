@@ -15,8 +15,9 @@ import Utilities.Latch
  * remembered blades included while likely still there. Sits
  * FIRST in Gather.perform and ahead of WorkerDarkTemplarFlee
  * in Fight, so the generic retreat planner never owns the
- * frame the blade is already swinging through. Latched to
- * the 4.5 release so the boundary cannot yo-yo the line.
+ * frame the blade is already swinging through. Latched
+ * until the blade is gone, so no retreat frames interleave
+ * while a chasing Templar still owns the worker.
  * The older WorkerDarkTemplarFlee (visible-or-fresh 3.0 entry
  * plus hot-line evacuation) stays for the bands this leg
  * does not claim.
@@ -55,11 +56,15 @@ object WorkerAvoidDT extends BehaviorContract {
 
   private val fleeing = new Latch
 
-  def fleeLatched(workerId: Int, distTiles: Double): Boolean =
+  /** Latched flee (pure latch for the suite): fires inside
+    * the avoid radius and holds until the blade is GONE -
+    * past the old release band a chasing Templar still owns
+    * the worker, so no generic-retreat frames interleave. */
+  def fleeLatched(workerId: Int, distTiles: Double, templarGone: Boolean): Boolean =
     fleeing(
       workerId,
       fires    = inAvoidRange(distTiles),
-      releases = released(distTiles),
+      releases = templarGone,
       initial  = inAvoidRange(distTiles))
 
   private def nearestTemplar(unit: FriendlyUnitInfo): Option[UnitInfo] =
@@ -73,7 +78,7 @@ object WorkerAvoidDT extends BehaviorContract {
     val distTiles = templar
       .map(unit.pixelDistanceEdge(_) * Maff.inv32)
       .getOrElse(Double.PositiveInfinity)
-    if ( ! fleeLatched(unit.id, distTiles)) return false
+    if ( ! fleeLatched(unit.id, distTiles, templarGone = templar.isEmpty)) return false
 
     templar.exists(dt => {
       val away = unit.pixel.project(dt.pixel, -fleeTiles * 32.0).walkablePixel

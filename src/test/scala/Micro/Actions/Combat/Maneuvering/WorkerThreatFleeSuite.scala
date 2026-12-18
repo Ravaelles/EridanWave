@@ -82,6 +82,15 @@ class WorkerThreatFleeSuite extends AnyFunSuite {
     assert(WorkerAvoidDT.releaseTiles == 4.5)
     assert( ! WorkerAvoidDT.released(distTiles = 4.5))
     assert(WorkerAvoidDT.released(distTiles = 4.51))
+    // Latch holds until the blade is GONE (owner order): past
+    // the old 4.5 release the flee still owns the worker while
+    // the Templar lives - no generic-retreat frames interleave.
+    val u = 902101
+    assert(WorkerAvoidDT.fleeLatched(u, distTiles = 3.0, templarGone = false))
+    assert(WorkerAvoidDT.fleeLatched(u, distTiles = 6.0, templarGone = false))
+    assert(WorkerAvoidDT.fleeLatched(u, distTiles = 20.0, templarGone = false))
+    assert( ! WorkerAvoidDT.fleeLatched(u, distTiles = Double.PositiveInfinity, templarGone = true))
+    assert( ! WorkerAvoidDT.fleeLatched(u, distTiles = 6.0, templarGone = false))
   }
 
   test("weak-army workers swarm ordinary attackers at our buildings, never DTs") {
