@@ -37,13 +37,18 @@ under a new feature.
 
 ## Missing, ranked by pain felt
 
-1. **Economy/macro pipeline** - no minerals/gas/supply, no
-   production queue, no placement/power grids. The whole
-   "cannon never warps" defect class lived there; scenarios
-   mirror the gate arithmetic by hand (CannonWarpStall) -
-   correct but only as faithful as the mirror. A macro-lite
-   harness (bank + income + queue calling the production
-   kernels) is the biggest remaining lift.
+1. **Economy/macro pipeline** - SHIPPED (macro-lite): no
+   supply or placement grids, but `MacroLite` owns the wallet,
+   the clock and the probe pool while every gate decision
+   calls the shipped kernels (`MacroSim.insertAt`,
+   `ProduceBuilding.scanAcceptable`, `builderNow`) on engine
+   time - scenarios no longer hand-mirror the arithmetic
+   (CannonWarpStall predates it and stays as the hand-built
+   record). Warps stay engine-native; payment lands in the
+   harness when the builder stands adjacent and the wallet
+   covers the price, and pilots hold `BuildAt` until paid.
+   Supply blocking is documented out of scope for v1.
+   Placement/power grids remain future work.
 2. **Construction** - SHIPPED: Body carries
    remainingBuildFrames/warpStarted and World ticks warps only
    while powered (completed pylon/Nexus within PsiRadiusPx,
