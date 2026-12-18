@@ -5,7 +5,7 @@ import Mathematics.Maff
 import Mathematics.Points.Pixel
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{DTPressure, MarchDress, SquadState, MarchFacts, MarchLabel, SlotDiscipline, SquadRally, PackCohesion, RetreatHome, SuicideMission, TemplarStaticKeepOff, UmsHold}
+import Tactic.Squads.Decisions.{MarchDress, SquadState, MarchFacts, MarchLabel, SlotDiscipline, SquadRally, PackCohesion, RetreatHome, SuicideMission, UmsHold}
 import Utilities.?
 import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Combat.Dress.ApproachEnemyFormation
@@ -39,20 +39,12 @@ object MarchLegs extends BehaviorContract {
   // |              | from centroid && past 4 from its station with        |                                        |
   // |              | nothing hittable): soft-clear row of the cohesion    |                                        |
   // |              | verdict instead of milling or chasing                |                                        |
-  // | templarLeg   | ladder only && HighTemplar && canMove && !suicide &&      | !entry (UMS / non-templar / suicide /  |
-  // |              | (spellIntent spot || shouldPush spearhead || centroid    | immobile; cast keeps its pixel)        |
-  // |              | standoff anchor)                                          |                                        |
   // | recallLeg    | warriors only && !suicide && !verdictRetreat &&        | !entry (pack rejoined / retreat /       |
   // |              | !overwhelm && !scout: supreme cohesion (past five   | suicide)            
   // |              | of the anchor, or mateless past one tile below a    |                     
   // |              | fifty-hot local - in-slot hulls exempt) walks the   |                      
   // |              | anchor instead of dueling alone - one latch,        |                     
   // |              | march and duel obey (rule 11)                     |                     
-  // | outlierLeg   | !flying && !DarkTemplar && !suicide && slotOpen &&        | !entry (pack rejoined / mobile        |
-  // |              | fightConsensus && mayRally && outlierYields(outlierHold  | contact cleared / median contact)     |
-  // |              | (outlierAhead), mobile ownContact, medianContact)        |                                        |
-  // | joinLeg      | !suicide && slotOpen && fightConsensus && mayJoin &&    | !entry (nearest ally inside the join  |
-  // |              | shouldJoinAlly(nearest ally past the join band)          | band)                                  |
   // | dressLeg     | !suicide && slotOpen && shouldHoldForPack(consensus,    | !entry (pack formed / enemy in reach /|
   // |              | enemyNear, !skipCompactStrong, staticNear/massed,       | firing; Reaver branch walks home)      |
   // |              | holdDress leash, !targetsInRange, !threatInReach);       |                                        |
@@ -114,17 +106,12 @@ object MarchLegs extends BehaviorContract {
       nearEnemyBuildingTiles = nearEnemyBuildingTiles,
       isMelee           = unit.unitClass.melee,
       nearEnemyTiles    = nearEnemyTiles)
-    val templarPixel           = templarLeg(squad, unit, suicide)
-    // DT pressure follow (owner order vs BetaStar): blind enemy,
-    // our blade out - the army trails the Dark Templar nearest
-    // their main instead of marching its own road. Retreats keep
-    // their own feet (verdictRetreat suppresses the leg).
-    val dtFollowPixel          = if (verdictRetreat) None else dtFollowLeg(unit, suicide)
-    // Overwhelming attack (owner order, Drag_v_LingsUpg): at crushing
-    // global odds the pack walks straight at the enemy and attacks -
-    // no rallying home, no advance-gate dance around a won fight.
-    // Casters keep their escort, retreats and suicides keep theirs.
-    val overwhelm = ! suicide && ! verdictRetreat && templarPixel.isEmpty && MarchOrders.overwhelmingAttack(unit)
+    // Committed casts keep their pixel (minimal-core phase 3):
+    // the templar escort leg is deleted - the spot is the
+    // terminus while a cast is committed, everything else
+    // marches with the pack through the legs below.
+    val templarPixel           = if (suicide || ! unit.canMove || RetreatHome.baselessMap) None
+      else unit.agent.spellIntent.map(_._2.walkablePixel)
     // Pack attack (owner order): consensus plus a live hittable duel in
     // the pack means the line joins the bite - rally-home and hot
     // posing stand down so half the pack never mills while the other
@@ -150,7 +137,7 @@ object MarchLegs extends BehaviorContract {
     val soloDoctrine = Protoss.Reaver(unit) || Protoss.DarkTemplar(unit)
     val (softRallying, softHome) = PackCohesion.softVerdict(
       unit, squad,
-      eligible = ! overwhelm && ! suicide && unit.unitClass.isWarrior && slotOpen && ! (attacking && ! soloDoctrine) &&
+      eligible = ! suicide && unit.unitClass.isWarrior && slotOpen && ! (attacking && ! soloDoctrine) &&
         SquadRally.rallyClear(nearestFoeTilesSoft),
       distCentroidTiles = unit.pixelDistanceCenter(packCentroid) * Maff.inv32,
       matesNear = matesNearSoft,
@@ -179,7 +166,7 @@ object MarchLegs extends BehaviorContract {
     // mate distance and local odds computed inside PackCohesion -
     // this leg only adds its own eligibility gates (solo doctrines
     // and scouts never recall, suicides and overwhelms march on).
-    val recallEligible = ! suicide && ! overwhelm &&
+    val recallEligible = ! suicide &&
       unit.unitClass.isWarrior && unit.canMove && ! unit.agent.isScout &&
       ! Protoss.Reaver(unit) && ! Protoss.DarkTemplar(unit)
     val recallVerdict =
@@ -191,11 +178,6 @@ object MarchLegs extends BehaviorContract {
       case PackCohesion.Verdict.StandDown                  => (false, None, softHome)
     }
     val rallyingAll = rallying || recalling
-    val overwhelmFoe = if ( ! overwhelm) None else Maff.minBy(
-      With.units.enemy.view.filter(e => e.alive && e.visible && e.unitClass.isWarrior))(
-      unit.pixelDistanceEdge(_)).filter(foe => unit.hasLivePathTo(foe.pixel))
-    val (outliering, outlierPixel) = outlierLeg(squad, unit, suicide, slotOpen, overwhelm)
-    val joinPixel              = joinLeg(squad, unit, suicide, slotOpen)
     val mateFighting = matesFighting(squad, unit)
     // No posing under static guns (owner order, Steamhammer): a Waiting
     // for pack pose inside eight tiles of an enemy defensive building
@@ -221,7 +203,7 @@ object MarchLegs extends BehaviorContract {
       // while the wall mission is active the pose never alternates
       // with the chew - hulls keep the march/wall-in derivatives.
       ! Micro.Targeting.ProtossWallIn.active()
-    val (_, homing)            = dressLeg(squad, unit, meanDistToGoalTiles, suicide, dressOpen, overwhelm, attacking, mateFighting, foeClose)
+    val (_, homing)            = dressLeg(squad, unit, meanDistToGoalTiles, suicide, dressOpen, attacking, mateFighting, foeClose)
     val (presetHolding, umsPixel) = presetHoldLeg(squad, unit, facts)
     val (assembling, assemblePixel, assembleStepped) = assembleFor(squad, unit, rallyingAll, mateFighting)
     // One definition of drilling for march and technique alike (see
@@ -245,7 +227,7 @@ object MarchLegs extends BehaviorContract {
     // No slots walked through contact (owner order, BetaStar grind):
     // a hull the enemy can already hit, or that can already hit back,
     // holds instead of walking its slot - the duel owns those feet.
-    val drillSlot = if ( ! suicide && ! verdictRetreat && templarPixel.isEmpty && ! overwhelm && ! mateFighting && ! outliering && ! contactHold && ! rallyingAll && ! foeClose && ! staticDefenseNear && ! skipFormation &&
+    val drillSlot = if ( ! suicide && ! verdictRetreat && templarPixel.isEmpty && ! mateFighting && ! contactHold && ! rallyingAll && ! foeClose && ! staticDefenseNear && ! skipFormation &&
       unit.unitClass.isWarrior && unit.canMove && ! unit.agent.isScout && ! unit.flying && ! Protoss.DarkTemplar(unit) &&
       ! unit.formationEngage.exists(_.flanking) && drilling)
       ApproachEnemyFormation.crescentSlotFor(unit) else None
@@ -273,14 +255,14 @@ object MarchLegs extends BehaviorContract {
     // the in-place drill-hold and far dress-and-wait legs are gone,
     // CoherePack owns gathering. Warriors only on the slot leg:
     // eyes keep their jobs.
-    val terminus = overwhelmFoe.map(_.pixel).getOrElse(templarPixel.getOrElse(dtFollowPixel.getOrElse(cohesionHome.getOrElse(drillSlot.getOrElse(?(assembling, assemblePixel, ?(outliering, outlierPixel, ?(presetHolding, umsPixel, ?(rallyingAll, pack, ?(contactHold, unit.pixel, joinPixel.getOrElse(?(homing, pack, finalMarch))))))))))))
+    val terminus = templarPixel.getOrElse(cohesionHome.getOrElse(drillSlot.getOrElse(?(assembling, assemblePixel, ?(presetHolding, umsPixel, ?(rallyingAll, pack, ?(contactHold, unit.pixel, ?(homing, pack, finalMarch))))))))
     // Winning-leg census (owner order, drill-feet audit): the leg
     // rides a separate change-only key (the March note format stays
     // untouched), so a terminus churn reads as an alternation, not
     // an invisible stutter.
-    val leg = if (overwhelmFoe.isDefined) "overwhelm" else if (templarPixel.isDefined) "templar" else if (dtFollowPixel.isDefined) "dtFollow" else if (recalling) s"${recallRow.getOrElse("cohere")}(${(unit.pixelDistanceCenter(packCentroid) * Maff.inv32).toInt})" else if (drillSlot.isDefined) "drillSlot" else if (assembling) "assemble" else if (outliering) "outlier" else if (presetHolding) "presetHold" else if (rallying) "rally" else if (contactHold) "contact" else if (joinPixel.isDefined) "join" else if (homing) "home" else "march"
+    val leg = if (templarPixel.isDefined) "templar" else if (recalling) s"${recallRow.getOrElse("cohere")}(${(unit.pixelDistanceCenter(packCentroid) * Maff.inv32).toInt})" else if (drillSlot.isDefined) "drillSlot" else if (assembling) "assemble" else if (presetHolding) "presetHold" else if (rallying) "rally" else if (contactHold) "contact" else if (homing) "home" else "march"
     Debugging.Probe.note("MarchLeg", unit.id, leg)
-    val label    = overwhelmFoe.map(_ => MarchLabel.OverwhelmingAttack).getOrElse(if (templarPixel.isDefined) MarchLabel.TemplarEscort else if (dtFollowPixel.isDefined) MarchLabel.DTFollow else ?(drillSlot.isDefined, MarchLabel.MarchingToSlot, ?(assembling, MarchLabel.RallyingToPack, ?(rallyingAll, MarchLabel.RallyingToPack, ?(outliering, MarchLabel.RallyingToPack, ?(presetHolding, MarchLabel.UmsHold, ?(homing, MarchLabel.RallyingToPack, ?(contactHold, MarchLabel.HoldingForDuel, ?(unit.flying, MarchLabel.FollowingArmy, MarchLabel.MarchingToSlot)))))))))
+    val label    = if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(drillSlot.isDefined, MarchLabel.MarchingToSlot, ?(assembling, MarchLabel.RallyingToPack, ?(rallyingAll, MarchLabel.RallyingToPack, ?(presetHolding, MarchLabel.UmsHold, ?(homing, MarchLabel.RallyingToPack, ?(contactHold, MarchLabel.HoldingForDuel, ?(unit.flying, MarchLabel.FollowingArmy, MarchLabel.MarchingToSlot)))))))
     (terminus, label, recalling)
   }
 
@@ -310,165 +292,6 @@ object MarchLegs extends BehaviorContract {
     } else (true, unit.pixel)
   }
 
-  // Rally owns stragglers absolutely (owner order): past the centroid
-  // radius with no enemy warrior inside five tiles the hull marches
-  // home instead of milling - inside six the rally is banned, inside
-  // five of a foe the duel owns the frame. Volley always wins first.
-  /**
-   * Templar escort (owner order): a High Templar walks with the pack
-   * instead of milling through the march legs - catch-up sprints, dress
-   * slots, far waits and outlier rallies all assume guns the caster does
-   * not have, so they strand it alone ahead or park it under fire. The
-   * escort owns every non-retreating ladder frame: hold the standoff
-   * behind the centroid away from the nearest threat (a spot the
-   * friendly-fire veto never mutes), walk there otherwise - and a
-   * committed cast keeps its own pixel, so the escort marches the
-   * walk instead of dragging the hull home mid-cast. Casters never
-   * drill, never dress, never rally home.
-   */
-  /**
-   * Static keep-off (owner order): no Templar walks inside a
-   * ground-hitting static defense - the escort anchor and the spearhead
-   * push both bend past the 7.5-tile keep-out to the 8.5 release band.
-   * Committed casts keep their pixel: the cast owns that frame.
-   */
-  private def keepOffStatic(unit: FriendlyUnitInfo, dest: Pixel): Pixel = {
-    Maff.minBy(unit.matchups.enemies.view.filter(e =>
-      e.alive && e.unitClass.isStaticDefense && e.canAttackGround))(
-      unit.pixelDistanceEdge(_)).filter(gun =>
-      TemplarStaticKeepOff.insideKeepOut(unit.tileDistanceEdge(gun))).map(gun => {
-      val pushed = TemplarStaticKeepOff.pushOut(
-        dest.x / 32.0, dest.y / 32.0, gun.pixel.x / 32.0, gun.pixel.y / 32.0)
-      Pixel((pushed._1 * 32).toInt, (pushed._2 * 32).toInt)
-    }).getOrElse(dest)
-  }
-
-  private def templarLeg(squad: Squad, unit: FriendlyUnitInfo, suicide: Boolean): Option[Pixel] = {
-    // Macro maps only: baseless preset play keeps today's legs.
-    if (RetreatHome.baselessMap || ! Protoss.HighTemplar(unit)) return None
-
-    if (suicide || ! unit.canMove) return None
-
-    val centroid = squad.centroidGround
-    // A committed cast walks its own pixel: the escort holds the frame
-    // around it instead of dragging the hull home mid-cast.
-    unit.agent.spellIntent match {
-      case Some((_, spot, _)) => Some(spot.walkablePixel)
-      case None =>
-        if (SquadRally.shouldPush(unit.energy)) {
-          // Loaded casters walk with the spearhead (owner order): a
-          // Templar that can nearly double-cast glues to the foremost
-          // fighter instead of dressing three tiles behind the pack -
-          // the escort owns empty batteries; loaded ones hunt storms at
-          // the front. Ladder only, like the escort itself. Nobody to
-          // follow reads as nobody to dress away from: keep the old anchor.
-          val fighters = squad.units.view.filter(u => u.alive && u.unitClass.isWarrior && u != unit)
-          val front = Maff.minBy(fighters)(u =>
-            Maff.minBy(u.matchups.threats.view.filter(t => t.likelyStillThere && t.unitClass.isWarrior))(
-              _.pixelDistanceEdge(u)).map(u.pixelDistanceEdge(_)).getOrElse(Double.PositiveInfinity))
-          Some(keepOffStatic(unit, front.map(_.pixel).getOrElse(SquadRally.templarAnchor(centroid, None))).walkablePixel)
-        } else {
-          val foe = Maff.minBy(unit.matchups.threats.view.filter(_.likelyStillThere))(_.pixelDistanceEdge(unit))
-          Some(keepOffStatic(unit, SquadRally.templarAnchor(centroid, foe.map(_.pixel))).walkablePixel)
-        }
-    }
-  }
-
-  /**
-   * DT pressure follow (owner order vs BetaStar): while the
-   * enemy fields no Observer, the army follows our Dark
-   * Templar nearest their main - terminus rides the blade, so
-   * the line applies maximum pressure at their blindest moment
-   * and never strays past the follow radius behind it. Ladder
-   * only, like the templar escort; the caller suppresses it
-   * under a retreat verdict and suicides keep their own feet.
-   * Dark Templars themselves never follow.
-   */
-  private def dtFollowLeg(unit: FriendlyUnitInfo, suicide: Boolean): Option[Pixel] = {
-    if (RetreatHome.baselessMap) return None
-    if (suicide || ! unit.unitClass.isWarrior || Protoss.DarkTemplar(unit) || unit.flying) return None
-    if ( ! With.enemies.exists(_.isProtoss)) return None
-
-    With.scouting.enemyMain.flatMap(main => {
-      val ourCompleteDTs = With.units.ours.count(u =>
-        u.alive && Protoss.DarkTemplar(u) && u.complete)
-      val enemyObservers = With.units.enemy.count(e =>
-        e.alive && Protoss.Observer(e) && e.complete)
-      if ( ! DTPressure.active(vsProtoss = true, enemyObservers, ourCompleteDTs)) None
-      else Maff.minBy(With.units.ours.view.filter(u =>
-        u.alive && Protoss.DarkTemplar(u) && u.complete))(
-        _.pixelDistanceCenter(main.heart.center)).map(_.pixel)
-    })
-  }
-
-  /**
-   * Outlier rally (owner order): a hull far ahead of the pack and
-   * locally outnumbered rejoins the centroid instead of dueling alone.
-   * Ground blades and guns only: fliers dance their own dance, Dark
-   * Templar duel alone by doctrine. Rally, never retreat.
-   */
-  private def outlierLeg(squad: Squad, unit: FriendlyUnitInfo, suicide: Boolean, slotOpen: Boolean, overwhelm: Boolean): (Boolean, Pixel) = {
-    // Outlier rally, compact packs only (owner order, retry): a hull far
-    // ahead of the pack that is already fighting while the pack's heart
-    // is still clean rejoins the centroid instead of dueling alone -
-    // but only inside a packed pack, or the walk home is the v2
-    // donation (long walks veto the kite/duel while the hull mills
-    // across the map). Ground blades and guns only; fliers dance their
-    // own dance, Dark Templar duel alone by doctrine. Rally, never retreat.
-    if (unit.flying || Protoss.DarkTemplar(unit)) return (false, unit.pixel)
-
-    val pack = squad.centroidGround
-    val spread = squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior)
-      .map(_.pixelDistanceCenter(pack) * Maff.inv32).foldLeft(0.0)(_ max _)
-    // Mobile contact only: a hull dueling a lone static rejoins nothing -
-    // the verdict owns lone masonry (walk home under cover, chew it when
-    // abandoned), so the outlier leg stands down instead of rallying the
-    // chew home every other frame against the brain that owns it.
-    val ownContact = unit.matchups.targetsInRange.exists(t => ! t.unitClass.isStaticDefense) ||
-      unit.matchups.threatsInRange.exists(t => ! t.unitClass.isStaticDefense)
-    val outlier = ! overwhelm && ! suicide && slotOpen && SquadRally.packCompact(spread) && squad.fightConsensus && SquadRally.mayRally(unit.unitClass.isWarrior, unit.agent.shouldFight) &&
-      SquadState.outlierYields(
-        MarchDress.outlierHold(unit.id, MarchOrders.outlierAhead(squad, unit)),
-        ownContact,
-        SquadState.medianContact(squad, With.frame))
-    (outlier, ?(outlier, pack, unit.pixel))
-  }
-
-  // Close ranks on the march: a unit adrift from its nearest ally
-  // rejoins instead of milling alone. Consensus-only, so guards and
-  // defenders keep their posts instead of bunching up.
-  // Flying support never rejoins (owner order): a Shuttle or Observer
-  // pulled back to its nearest ally ping-pongs against its own flee
-  // and dies standing - support hulls hold while their brains work.
-  private def joinLeg(squad: Squad, unit: FriendlyUnitInfo, suicide: Boolean, slotOpen: Boolean): Option[Pixel] = {
-    val nearestAlly  = Maff.minBy(squad.units.view.filter(_ != unit))(_.pixelDistanceCenter(unit.pixel))
-    val joiningAlly  = ! suicide && slotOpen && squad.fightConsensus && SquadRally.mayJoin(unit.unitClass.isWarrior, unit.flying, unit.agent.shouldFight) && nearestAlly.exists(a => SquadRally.shouldJoinAlly(unit.tileDistanceCenter(a.pixel)))
-    // Blade rejoin (owner order, Steamhammer scatter): a zealot chasing
-    // a melee victim with no enemy inside three tiles walks its nearest
-    // blade instead of trickling alone across the map - the victim can
-    // wait, the surround cannot. Consensus-gated like the close ranks
-    // above (a milling pack goes home instead), but never slot-gated:
-    // a cooling chaser is exactly who must turn back.
-    val nearestBlade = Maff.minBy(squad.units.view.filter(o => o != unit && o.alive && Protoss.Zealot(o)))(_.pixelDistanceCenter(unit.pixel))
-    val noFoeNear = ! unit.matchups.enemies.exists(e => e.alive && unit.tileDistanceCenter(e.pixel) <= SquadRally.bladeClearTiles)
-    val chasingMelee = unit.agent.toAttack.exists(t => t.alive && t.unitClass.melee)
-    val joiningBlade = ! suicide && squad.fightConsensus && Protoss.Zealot(unit) && noFoeNear && chasingMelee &&
-      nearestBlade.exists(b => SquadRally.shouldJoinBlade(unit.tileDistanceCenter(b.pixel)))
-    if (joiningBlade) nearestBlade.map(_.pixel)
-    else if (joiningAlly) nearestAlly.map(_.pixel)
-    else None
-  }
-
-  // March dressing: a leader running ahead of the pack holds position so
-  // the line arrives together instead of trickling in. Waiting zeroes the
-  // stuck counter (tryingToMove is false), so Unstick stays out of it.
-  // Reavers never hold: a slow hull waiting ahead of a stalled pack
-  // freezes next to the enemy, so it walks back to the pack instead.
-  // Fresh eyes only (owner order, UMS 0-0 standoffs): the line dresses
-  // for live pressers and fresh blips, never for a 72f-stale ghost -
-  // a pack that never revalidates its intel marches instead of posing
-  // at home until the timeout. Same isFresh the hunt reads, so the
-  // march and the mop-up never disagree about what counts as seen.
   /**
    * Mates fighting (one shared read for the pose legs and the assembly
    * verdict): a mate dueling, recently hit, or a hurt worker nearby means
@@ -484,7 +307,7 @@ object MarchLegs extends BehaviorContract {
         o => unit.pixelDistanceEdge(o)).map(o => unit.pixelDistanceEdge(o) * Maff.inv32).exists(d =>
         SquadState.workersNeedHelp(workerDamagedRecently = true, workerDistTiles = d))
 
-  private def dressLeg(squad: Squad, unit: FriendlyUnitInfo, meanDistToGoalTiles: Double, suicide: Boolean, slotOpen: Boolean, overwhelm: Boolean, attacking: Boolean, mateFighting: Boolean, foeClose: Boolean): (Boolean, Boolean) = {
+  private def dressLeg(squad: Squad, unit: FriendlyUnitInfo, meanDistToGoalTiles: Double, suicide: Boolean, slotOpen: Boolean, attacking: Boolean, mateFighting: Boolean, foeClose: Boolean): (Boolean, Boolean) = {
     // Fresh reinforcements never dress on an empty battlefield: with no
     // enemy inside twenty tiles there is nothing to dress for, so the
     // line marches instead of posing at the spawn. A strong compact pack
@@ -520,7 +343,7 @@ object MarchLegs extends BehaviorContract {
     // or duels instead of waiting out the fight. Cooling guns keep
     // today's hold - the volley cycle walks them through slots, never
     // through the guns.
-    val waiting      = ! overwhelm && ! suicide && ! foeClose && slotOpen && MarchDress.noDressWhilePackFights(mateFighting) && (! squadFighting || unit.cooldownLeft >= MarchDress.fightingCooldownFrames) && ! (attacking && unit.cooldownLeft < MarchDress.fightingCooldownFrames) && MarchDress.shouldHoldForPack(
+    val waiting      = ! suicide && ! foeClose && slotOpen && MarchDress.noDressWhilePackFights(mateFighting) && (! squadFighting || unit.cooldownLeft >= MarchDress.fightingCooldownFrames) && ! (attacking && unit.cooldownLeft < MarchDress.fightingCooldownFrames) && MarchDress.shouldHoldForPack(
       squad.fightConsensus,
       enemyNear,
       skipCompactStrong,
