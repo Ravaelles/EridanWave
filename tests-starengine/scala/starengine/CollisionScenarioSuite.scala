@@ -70,6 +70,31 @@ class CollisionScenarioSuite extends AnyFunSuite with StarEngineSuite {
     assert(pushed.aHome && pushed.bHome, "pushed hulls never reached their goals")
   }
 
+  test("a pack ordered onto one point stacks without push and spreads with it") {
+    // Formation semantics (owner order: collision for formation
+    // and melee tests): six zealots share one goal - the push
+    // constraint settles them at real separations around it,
+    // the control stacks every center on the goal pixel.
+    def runPack(withPush: Boolean): (Double, Double) = {
+      val pack = (0 until 6).map(i => zealot(i * 17.0, (i % 2) * 23.0))
+      val pilots: Map[Body, Pilot] = pack.map(z => z -> new Goto(0.0, 0.0)).toMap
+      val constraints: Seq[Constraint] = if (withPush) Seq(Constraints.PushApart()) else Seq.empty
+      val world = new World(pack, Seq.empty, pilots, constraints)
+      world.run(900)
+      val alive = pack.filter(_.alive)
+      val minPair = alive.indices.flatMap(i => alive.indices.filter(_ > i).map(j => alive(i).dist(alive(j)))).min
+      val maxGoal = alive.map(z => z.dist(new Body(Protoss.Zealot, 0.0, 0.0, 1.0))).max
+      (minPair, maxGoal)
+    }
+
+    val (treatedMin, treatedGoal) = runPack(withPush = true)
+    val (controlMin, _) = runPack(withPush = false)
+    println(s"DIAG collision pack treatedMin=$treatedMin treatedGoal=$treatedGoal controlMin=$controlMin")
+    assert(controlMin < 2.0, "the control pack never stacked - the scenario does not discriminate")
+    assert(treatedMin > controlMin + 10.0, "the pushed pack did not spread past the stack")
+    assert(treatedGoal < 96.0, "the pushed pack settled nowhere near the shared goal")
+  }
+
   test("a mobile hull stops at a building face instead of entering it") {
     val cannon = new Body(Protoss.PhotonCannon, 500.0, 0.0, Protoss.PhotonCannon.maxTotalHealth)
     val walker = zealot(0.0, 0.0)

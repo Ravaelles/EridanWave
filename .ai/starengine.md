@@ -85,6 +85,23 @@ under a new feature.
 8. **Foe casters** - storms are ours-only; foe storm/ht play
    cannot be modeled today.
 
+## Build-order harness limits (BuildOrderDTSuite)
+
+One-second ticks over MacroLite + native warps; orders are
+scripted (the PvPIdeas branch shape, not its per-frame reads),
+candidate tiles are supplied by the scenario (placement
+candidate GENERATION is not exercised - only the gate kernels
+and power geometry are), mining is a flat per-probe rate (no
+patch travel/variance, no gas unless a scenario adds it), no
+supply blocking (MacroLite v1), straight-line builder travel
+(no pathing/blockers), `World.powered` is the 160px
+center-to-center approximation (real fields are `tiles2`
+shapes), no cancel churn model (MacroLite orders never cancel;
+the ladder loop needs the cancel seams), no builder death or
+enemy pressure on builders, one spawn's geometry per scenario.
+What it does prove: order of completion, prerequisite and
+power gating, and stall reproduction by segment.
+
 ## Rule for additions
 
 Opt-in or per-body default-off, one home for constants,
