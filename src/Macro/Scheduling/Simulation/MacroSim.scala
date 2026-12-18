@@ -289,8 +289,22 @@ final class MacroSim {
       // clamped step at the tail keeps the producer (and its
       // builder dispatch) alive frame after frame while the
       // prerequisites and wallet catch up in the real game.
-      val index = findInsertionIndex(request).getOrElse(
-        if (request.urgent) steps.length - 1 else return)
+      // Starvation escape (owner order, Steamhammer zero-build):
+      // a building the sim has denied on Steals* for thirty-plus
+      // seconds inserts at the tail anyway - seeded projections
+      // below early costs otherwise starve producer creation
+      // forever while the real wallet could pay. The currency
+      // lock still gates the spend in the real game.
+      val starvedClass = request.unit.filter(_.isBuilding)
+        .filter(cls => BuildLatency.starved(cls, With.frame))
+      val foundIndex = findInsertionIndex(request)
+      val index = foundIndex.getOrElse(
+        if (request.urgent || starvedClass.isDefined) steps.length - 1 else return)
+
+      if (foundIndex.isEmpty && starvedClass.isDefined && ! request.urgent) {
+        val blocker = denied.view.filter(_._1 == request).map(_._2.toString).lastOption.getOrElse("?")
+        BuildLatency.noteForced(starvedClass.get, With.frame, blocker)
+      }
 
       val stepBefore  = steps(index)
       val framesAfter = framesUntilAffordable(request, stepBefore)
@@ -299,7 +313,7 @@ final class MacroSim {
       // so the producer - and its builder dispatch - start now;
       // the currency lock still gates the actual spend. Clamped
       // to the horizon so step times stay in the simulated window.
-      MacroSim.insertAt(request.urgent, framesAfter, maximumFramesAhead).foreach(framesToInsert => {
+      MacroSim.insertAt(request.urgent || starvedClass.isDefined, framesAfter, maximumFramesAhead).foreach(framesToInsert => {
         val (stepStart, stepFinish, stepsExtra) = constructStepsForRequest(request, framesToInsert)
         if (_autosupply && allowSupplyInjection && supplyWouldRunOut(stepStart, stepBefore)) {
           val farm = With.self.supplyClass

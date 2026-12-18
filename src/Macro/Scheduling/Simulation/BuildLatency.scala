@@ -51,6 +51,35 @@ object BuildLatency {
     }
   }
 
+  /** Starvation threshold, in frames (owner order): thirty
+    * seconds of continuous sim denial for one class counts as
+    * starved - seeded projections below early building costs
+    * otherwise deny insertion forever (Steamhammer zero-build:
+    * zero producers for a whole game at banked 600). */
+  val starvedThresholdFrames: Int = 720
+
+  /** Denied-since frame for this class's standing episode. */
+  def deniedSince(buildingClass: UnitClass, frame: Int): Option[Int] = {
+    guard(frame)
+    simWant.get(buildingClass)
+  }
+
+  /** Starved (pure frame arithmetic for the suite): the sim
+    * has refused this class for at least the threshold. */
+  def starved(buildingClass: UnitClass, frame: Int): Boolean =
+    deniedSince(buildingClass, frame).exists(since => frame - since >= starvedThresholdFrames)
+
+  /** Forced-insert stamp: the starved building entered the
+    * queue at the tail anyway, blocker named for the log. */
+  def noteForced(buildingClass: UnitClass, frame: Int, blocker: String): Unit = {
+    val line = f"BUILDFORCED $buildingClass starved insert at $frame blocker=$blocker"
+    CherryVis.log(line)
+    ErrorLedger.note(
+      "BuildForced.at." + buildingClass.toString,
+      ErrorLedger.Priority.Low,
+      line)
+  }
+
   /** Producer commissioning: the want frame IS the producer's
     * creation frame (the sim-denial latch only marks episodes -
     * the seeded template queue denies every class at frame 0,

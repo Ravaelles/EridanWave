@@ -36,6 +36,21 @@ class MacroSimSuite extends AnyFunSuite {
     assert(gas.toString.contains("Buildable 1 Dragoon"))
   }
 
+  test("a building denied for thirty seconds counts as starved") {
+    // Owner order (Steamhammer zero-build): seeded queue
+    // projections below early building costs deny insertion
+    // forever - after thirty seconds starved, the sim inserts
+    // at the tail anyway and the real wallet gates the spend.
+    assert(BuildLatency.starvedThresholdFrames == 720)
+    BuildLatency.noteDenied(Protoss.Stargate, frame = 1000)
+    assert( ! BuildLatency.starved(Protoss.Stargate, frame = 1719))
+    assert(BuildLatency.starved(Protoss.Stargate, frame = 1720))
+    assert(BuildLatency.deniedSince(Protoss.Stargate, frame = 1720).contains(1000))
+    BuildLatency.commissioned(Protoss.Stargate, producerFrame = 1800)
+    assert( ! BuildLatency.starved(Protoss.Stargate, frame = 1900))
+    assert(BuildLatency.deniedSince(Protoss.Stargate, frame = 1900).isEmpty)
+  }
+
   test("build latency reads seconds and latches the sim want per class") {
     // Owner order (Steamhammer zero-build, BetaStar cannon
     // strand): every building stamps how long it took from the
