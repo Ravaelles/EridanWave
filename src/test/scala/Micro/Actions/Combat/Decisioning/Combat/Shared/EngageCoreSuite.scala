@@ -13,8 +13,9 @@ class EngageCoreSuite extends AnyFunSuite {
       isZealot: Boolean = false,
       wounded: Boolean = false,
       vsZerg: Boolean = false,
-      targetMelee: Boolean = false): EngageCore.Move =
-    EngageCore.decide(hasTarget, inReach, cooldownLeft, targetFleeing, rangedGround, isZealot, wounded, vsZerg, targetMelee)
+      targetMelee: Boolean = false,
+      volleyBlocked: Boolean = false): EngageCore.Move =
+    EngageCore.decide(hasTarget, inReach, cooldownLeft, targetFleeing, rangedGround, isZealot, wounded, vsZerg, targetMelee, volleyBlocked)
 
   test("the minimal engage reads shoot, chase, kite or pass off five reads") {
     // Minimal-core phase 1 (owner order): one decision for the
@@ -30,6 +31,17 @@ class EngageCoreSuite extends AnyFunSuite {
     assert(decide(cooldownLeft = 20, rangedGround = false) == Chase)
     assert(decide(inReach = false, cooldownLeft = 0) == Chase)
     assert(decide(inReach = false, cooldownLeft = 20, rangedGround = false) == Chase)
+  }
+
+  test("a margin-blocked volley yields to the kite instead of spending") {
+    // Review fix (PvT trade collapse after phase 2): a loaded
+    // gun whose volley the margin veto blocks does not shoot -
+    // the cooling-ranged read takes the frame (kite) instead,
+    // restoring the pre-zoo volley discipline inside the core.
+    import EngageCore.Move._
+    assert(decide(cooldownLeft = 0, volleyBlocked = true) == Kite)
+    assert(decide(cooldownLeft = 0, volleyBlocked = false) == Shoot)
+    assert(decide(cooldownLeft = 0, volleyBlocked = true, rangedGround = false) == Chase)
   }
 
   test("a wounded PvZ zealot on a cooling gun kites melee instead of trading") {

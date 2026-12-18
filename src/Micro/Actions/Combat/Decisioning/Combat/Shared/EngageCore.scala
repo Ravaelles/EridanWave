@@ -84,9 +84,10 @@ object EngageCore extends BehaviorContract {
       isZealot: Boolean = false,
       wounded: Boolean = false,
       vsZerg: Boolean = false,
-      targetMelee: Boolean = false): Move =
+      targetMelee: Boolean = false,
+      volleyBlocked: Boolean = false): Move =
     if ( ! hasTarget) Move.Pass
-    else if (inReach && cooldownLeft == 0) Move.Shoot
+    else if (inReach && cooldownLeft == 0 && ! volleyBlocked) Move.Shoot
     else if (targetFleeing) Move.Chase
     else if (woundedZealotKites(isZealot, vsZerg, wounded, cooldownLeft, targetMelee)) Move.KiteBlade
     else if (rangedGround && inReach) Move.Kite
@@ -112,7 +113,8 @@ object EngageCore extends BehaviorContract {
         isZealot = Protoss.Zealot(unit),
         wounded = unit.totalHealth < unit.unitClass.maxTotalHealth,
         vsZerg = With.enemies.exists(_.isZerg),
-        targetMelee = t.unitClass.melee)
+        targetMelee = t.unitClass.melee,
+        volleyBlocked = combat.marginHold)
       move match {
         case Move.Shoot =>
           NearestShot.take(unit, "EngageCore", Seq(t))
