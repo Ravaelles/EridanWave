@@ -306,7 +306,7 @@ object PvPIdeas extends MacroActions {
       val needMinerals =
         ?(have(Protoss.Forge), 0, Protoss.Forge.mineralPrice) +
           Protoss.Pylon.mineralPrice + 2 * Protoss.PhotonCannon.mineralPrice
-      if (With.self.minerals < needMinerals) {
+      if (AntiDTCannon.cannonCancelAllowed(With.self.minerals, needMinerals)) {
         status("DTEmergencyCancel")
         // Eyes stay (owner order 2026-12-14): the kernel owns the set,
         // the Observatory and Observers never fund the refund.
@@ -518,7 +518,7 @@ object PvPIdeas extends MacroActions {
             val needMinerals =
               ?(have(Protoss.Forge), 0, Protoss.Forge.mineralPrice) +
                 Protoss.Pylon.mineralPrice + Protoss.PhotonCannon.mineralPrice
-            if (With.self.minerals < needMinerals) {
+            if (AntiDTCannon.cannonCancelAllowed(With.self.minerals, needMinerals)) {
               status("DTCannonCancel")
               cancel(
                 Protoss.Probe,

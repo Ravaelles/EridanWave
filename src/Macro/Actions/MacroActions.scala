@@ -1,6 +1,7 @@
 package Macro.Actions
 
-import Debugging.Probe
+import Debugging.{ErrorLedger, Probe}
+import Debugging.CherryVis.CherryVis
 import Information.Battles.ArmyStrength
 import Information.Geography.Types.Base
 import Lifecycle.With
@@ -168,7 +169,26 @@ trait MacroActions extends MacroCounting {
   def upgradeContinuously(upgrade: Upgrade, maxLevel: Int = 3): Boolean = {
     UpgradeContinuously(upgrade, maxLevel)
   }
+  // Cancel-order log dedup (owner order): one CherryVis line per
+  // buildable per ten seconds - per-frame branches re-issuing the
+  // same cancel cannot spam the logs tab, loops still show.
+  private val cancelLoggedAt = scala.collection.mutable.HashMap.empty[Buildable, Int]
+  private var lastCancelLogFrame: Int = -1
+
   def cancel(buildables: Buildable*): Unit = {
+    buildables.foreach(b => {
+      if (With.frame < lastCancelLogFrame) cancelLoggedAt.clear()
+      lastCancelLogFrame = With.frame
+      if (With.frame - cancelLoggedAt.getOrElse(b, -100000) >= 240) {
+        cancelLoggedAt(b) = With.frame
+        val line = f"CANCELLED order $b at ${With.frame} banked=${With.self.minerals.toInt}"
+        CherryVis.log(line)
+        ErrorLedger.note(
+          "CancelOrders.at." + b.toString,
+          ErrorLedger.Priority.Low,
+          line)
+      }
+    })
     With.blackboard.toCancel.set(With.blackboard.toCancel() ++ buildables)
   }
   def pumpGasPumps(quantity: Int = 400): Unit = {

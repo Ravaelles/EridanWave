@@ -128,4 +128,16 @@ class AntiDTCannonSuite extends AnyFunSuite {
     assert( ! set.contains(ProxyBwapi.Races.Protoss.CitadelOfAdun))
     assert( ! set.contains(ProxyBwapi.Races.Protoss.TemplarArchives))
   }
+
+  test("funding cancels stop at 150 banked: churn never refunds a funded wallet") {
+    // Owner order (BetaStar cancel churn): at or past 150
+    // minerals the Forge/cannon funding cancels never fire -
+    // workers, DTs and army pumps are not cancelled to fund a
+    // cannon the wallet already affords, infinitely.
+    assert(AntiDTCannon.cannonCancelMinerals == 150.0)
+    assert(AntiDTCannon.cannonCancelAllowed(minerals = 149.0, needMinerals = 400.0))
+    assert( ! AntiDTCannon.cannonCancelAllowed(minerals = 150.0, needMinerals = 400.0))
+    assert( ! AntiDTCannon.cannonCancelAllowed(minerals = 600.0, needMinerals = 550.0))
+    assert( ! AntiDTCannon.cannonCancelAllowed(minerals = 100.0, needMinerals = 100.0))
+  }
 }

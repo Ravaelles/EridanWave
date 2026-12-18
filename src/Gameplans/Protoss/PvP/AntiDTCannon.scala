@@ -159,4 +159,17 @@ object AntiDTCannon {
     ProxyBwapi.Races.Protoss.Gateway,
     ProxyBwapi.Races.Protoss.Zealot,
     ProxyBwapi.Races.Protoss.Dragoon)
+
+  /** Cannon funding cancel bar, in minerals (owner order,
+    * BetaStar cancel churn): at or past this bank the
+    * Forge/cannon funding cancels never fire - a cannon costs
+    * 150, so a funded wallet refunds nothing while the
+    * cancel/restart loop wastes the production line. */
+  val cannonCancelMinerals: Double = 150.0
+
+  /** Cannon funding cancel (pure minerals for the suite):
+    * cancel army sinks to fund Forge/cannons only below BOTH
+    * the 150 bar and the bundle need. */
+  def cannonCancelAllowed(minerals: Double, needMinerals: Double): Boolean =
+    minerals < cannonCancelMinerals && minerals < needMinerals
 }

@@ -1,5 +1,6 @@
 package Micro.Actions.Basic
 
+import Debugging.CherryVis.CherryVis
 import Micro.Actions.UnitControl
 import Lifecycle.With
 import Mathematics.Maff
@@ -151,6 +152,16 @@ object Cancel extends Action {
   }
   
   override def perform(unit: FriendlyUnitInfo): UnitControl = {
+    // Every executed cancel lands in the CherryVis logs tab with
+    // what was cancelled and the bank behind it (owner order) -
+    // the intent seam logs orders, this seam logs executions.
+    val what =
+      if ( ! unit.complete && unit.isAny(_.unitClass.isBuilding)) unit.unitClass.toString
+      else if (unit.trainee.isDefined) "trainee " + unit.trainee.get.unitClass.toString
+      else if (unit.upgradeProducing.isDefined) "upgrade " + unit.upgradeProducing.get.toString
+      else if (unit.techProducing.isDefined) "tech " + unit.techProducing.get.toString
+      else unit.unitClass.toString
+    CherryVis.log(f"CANCELLED $what unit=${unit.unitClass}#${unit.id} at ${With.frame} banked=${With.self.minerals.toInt}")
     // Every actual cancel lands in the log with its progress: repeated
     // cancels of the same morphing base are the order/cancel saw, and
     // the count per game answers whether the veto holds the line.
