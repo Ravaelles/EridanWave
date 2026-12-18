@@ -12,13 +12,14 @@ import Mathematics.Points.Pixel
  */
 object AntiDTCannon {
 
-  /** Choke cannon anchor, in tiles off the main choke toward the main.
-   * The placer takes the closest powered Defensive slot to this point -
-   * on maps with a near-choke slot that lands at the anchor, elsewhere
-   * at the closest the base offers (never nothing). Sits at the choke
-   * mouth, not back toward the minerals: blades must walk through the
-   * guns to reach the line, never around a base-edge cannon. */
-  val chokeCannonTiles: Double = 2.0
+  /** Choke cannon anchor, in tiles off the main choke toward the main
+   * (owner order 2026-12-17: seven, not two - the cannon's own range
+   * reaches the choke center exactly from here, deeper in the
+   * mineral cover and harder to snipe from the mouth). The placer
+   * takes the closest powered Defensive slot to this point - on
+   * maps with a near-choke slot that lands at the anchor, elsewhere
+   * at the closest the base offers (never nothing). */
+  val chokeCannonTiles: Double = 7.0
 
   /** Hall cannon offset, in tiles from the main hall toward the choke:
    * between the minerals and the choke, at the front of the base -
