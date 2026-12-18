@@ -24,8 +24,10 @@ import Micro.Actions.BehaviorContract
  * one piece instead of each hull re-picking. A chewed hull steps off at
  * fifteen wound and comes back at thirteen (or with the bank behind it),
  * so the line grinds the wall down instead of donating dragoons one at
- * a time. Zealots never chew: inside ten tiles of a cannon they step
- * back out to the ring. Dark Templars keep their own brain.
+ * a time. Zealots never chew: they hold fifteen tiles off the cannons,
+ * flee straight back out to fifteen if they cross inside eight, and
+ * close inside fifteen only shielded, defending dragoons from enemy
+ * melee. Dark Templars keep their own brain.
  * The leg runs above retreat (TopPriority via WallIn): combat
  * evaluation at a wall prices the cannons in and orders the
  * retreat this mission exists to refuse, so the fight is priced
@@ -122,14 +124,42 @@ object ProtossWallIn extends BehaviorContract {
     * trigger band; inside it the chewer steps straight back out. */
   val cannonStandTiles: Double = 7.3
 
-  /** Zealot cannon keep-off, in tiles (owner order): blades
-    * escort at a distance and never chew - inside this of a
-    * live cannon a zealot steps back out to the ring. */
-  val zealotCannonMinTiles: Double = 10.0
+  /** Zealot cannon hold ring, in tiles (owner order): blades
+    * escort at the trigger ring and never chew - inside this
+    * of a live cannon a zealot steps back out to the ring,
+    * unless the approach exception below applies. */
+  val zealotHoldTiles: Double = cannonTriggerTiles
 
-  /** Zealot too close to a cannon (pure tiles for the suite). */
-  def zealotTooClose(distTiles: Double): Boolean =
-    distTiles < zealotCannonMinTiles
+  /** Zealot hard floor, in tiles (owner order): never inside
+    * this of a live cannon (the guns reach seven) - crossing
+    * it latches a flee straight back out to the hold ring
+    * (the 8 -> 15 latch). */
+  val zealotFloorTiles: Double = 8.0
+
+  /** Zealot approach shields (owner order): below this shield
+    * floor a blade never closes inside the hold ring either. */
+  val zealotApproachShields: Int = 30
+
+  /** Enemy melee guard radius, in tiles (owner order): an
+    * enemy melee warrior this close to one of our dragoons is
+    * the second approach condition - blades close to defend
+    * the dragoons, never to chew. */
+  val zealotMeleeGuardTiles: Double = 3.0
+
+  /** Zealot inside the hold ring (pure tiles for the suite). */
+  def zealotInsideHold(distTiles: Double): Boolean =
+    distTiles < zealotHoldTiles
+
+  /** Zealot inside the hard floor (pure tiles for the suite). */
+  def zealotInsideFloor(distTiles: Double): Boolean =
+    distTiles < zealotFloorTiles
+
+  /** Zealot approach exception (pure numbers/flags for the
+    * suite, owner order): shields up AND enemy melee hard on
+    * a friendly dragoon - only then may a blade close inside
+    * the hold ring (the floor latch still guards eight). */
+  def zealotMayApproach(shieldPoints: Int, meleeNearDragoon: Boolean): Boolean =
+    shieldPoints >= zealotApproachShields && meleeNearDragoon
 
   /** Foe-close step-off, in tiles (owner order): any enemy this
     * close steps the chewer off instead of trading the volley. */
@@ -311,6 +341,7 @@ object ProtossWallIn extends BehaviorContract {
 
   private val missionLatch = new Latch
   private val woundLatch = new Latch
+  private val zealotFleeLatch = new Latch
 
   def missionLatched(buildingCount: Int, frame: Int): Boolean =
     missionLatch(
@@ -357,17 +388,38 @@ object ProtossWallIn extends BehaviorContract {
       e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(unit.pixelDistanceEdge(_))
     val nearestCannonTiles = nearestCannon.map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
 
-    // Zealot ring (owner order): blades escort at ten-plus tiles
-    // from cannons and never chew - inside the ring the blade
-    // steps back out to it instead of walking the guns down.
+    // Zealot ring (owner order): hold at fifteen tiles off
+    // the nearest live cannon and never inside eight -
+    // crossing the floor latches a flee straight back out to
+    // fifteen (8 -> 15). Inside the ring the blade may close
+    // only with shields up and an enemy melee warrior hard on
+    // one of our dragoons (inside three tiles): then this leg
+    // stands down and the fight legs own the approach, the
+    // latch still guarding the floor.
     if (Protoss.Zealot(unit)) {
-      if ( ! nearestCannon.exists(cannon => zealotTooClose(nearestCannonTiles))) return false
+      if (nearestCannon.isEmpty) return false
 
-      unit.agent.act("ProtossWallZealot")
       val cannon = nearestCannon.get
-      Commander.move(unit, cannon.pixel.project(unit.pixel, zealotCannonMinTiles * 32.0).walkablePixel)
+      val distTiles = nearestCannonTiles
+      val fleeing = zealotFleeLatch(unit.id,
+        fires    = zealotInsideFloor(distTiles),
+        releases = ! zealotInsideHold(distTiles),
+        initial  = false)
+      if (fleeing || zealotInsideHold(distTiles)) {
+        val meleeNearDragoon = With.units.ours.exists(o =>
+          o.alive && Protoss.Dragoon(o) && With.units.enemy.exists(e =>
+            e.alive && e.unitClass.melee && e.unitClass.isWarrior &&
+              e.pixelDistanceEdge(o) * Maff.inv32 < zealotMeleeGuardTiles))
+        if ( ! fleeing && zealotMayApproach(unit.shieldPoints, meleeNearDragoon)) return false
 
-      return true
+        unit.agent.act("ProtossWallZealot")
+        Commander.move(unit, cannon.pixel.project(unit.pixel,
+          unit.pixelDistanceCenter(cannon.pixel) + (zealotHoldTiles - distTiles) * 32.0).walkablePixel)
+
+        return true
+      }
+
+      return false
     }
 
     if ( ! Protoss.Dragoon(unit)) return false

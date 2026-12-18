@@ -478,6 +478,87 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
     assert(strippedMin >= 590.0, "the stripped hull crept below the shield floor")
   }
 
+  test("zealots hold fifteen tiles, flee the floor latch, and close only for melee on dragoons") {
+    // Owner order: blades hold at fifteen tiles off the cannon,
+    // hard floor eight with an 8 -> 15 flee latch, and close
+    // inside fifteen only with shields at thirty plus an enemy
+    // melee warrior within three tiles of a friendly dragoon.
+    // The pilot mirrors check()'s zealot branch on engine reads
+    // (edge tiles from the real radii, pooled hp for shields);
+    // the cannon and bystanders are passive so geometry speaks.
+    // Control mirrors no ring at all: the same goal walks in.
+    class ZealotRingPilot(cannon: Body, goal: (Double, Double), dragoon: Body, foeMelee: Body, withRing: Boolean) extends Pilot {
+      private val flee = new Utilities.Latch
+
+      override def direct(me: Body, world: World): Directive = {
+        if ( ! withRing) return MoveTo(goal._1, goal._2)
+
+        val edgeTiles = (me.dist(cannon) -
+          Constraints.PushApart.radiusOf(cannon) - Constraints.PushApart.radiusOf(me)) / 32.0
+        val fleeing = flee(1,
+          fires    = ProtossWallIn.zealotInsideFloor(edgeTiles),
+          releases = ! ProtossWallIn.zealotInsideHold(edgeTiles),
+          initial  = false)
+        val meleeNear = foeMelee.alive &&
+          (foeMelee.dist(dragoon) - Constraints.PushApart.radiusOf(foeMelee) -
+            Constraints.PushApart.radiusOf(dragoon)) / 32.0 < ProtossWallIn.zealotMeleeGuardTiles
+        if ( ! fleeing && ProtossWallIn.zealotInsideHold(edgeTiles) &&
+          ProtossWallIn.zealotMayApproach(me.hp.toInt, meleeNear)) {
+          MoveTo(goal._1, goal._2)
+        } else if (fleeing || ProtossWallIn.zealotInsideHold(edgeTiles)) {
+          val dx = me.x - cannon.x
+          val dy = me.y - cannon.y
+          val d = math.max(1.0, math.hypot(dx, dy))
+          val ringCenter = Constraints.PushApart.radiusOf(cannon) +
+            Constraints.PushApart.radiusOf(me) + ProtossWallIn.zealotHoldTiles * 32.0
+          MoveTo(cannon.x + dx / d * ringCenter, cannon.y + dy / d * ringCenter)
+        } else MoveTo(goal._1, goal._2)
+      }
+    }
+
+    def runRing(withRing: Boolean, hp: Double, startEdgeTiles: Double, meleeOnDragoon: Boolean): (Double, Double) = {
+      val cannon = new Body(Protoss.PhotonCannon, 0.0, 0.0, Protoss.PhotonCannon.maxTotalHealth)
+      cannon.passive = true
+      val zealot = new Body(Protoss.Zealot, 0.0, 0.0, hp)
+      val radii = Constraints.PushApart.radiusOf(cannon) + Constraints.PushApart.radiusOf(zealot)
+      zealot.x = radii + startEdgeTiles * 32.0
+      val dragoon = new Body(Protoss.Dragoon, 900.0, 400.0, Protoss.Dragoon.maxTotalHealth)
+      dragoon.passive = true
+      val foeMelee = new Body(Protoss.Zealot, if (meleeOnDragoon) 964.0 else 900.0,
+        if (meleeOnDragoon) 400.0 else -2000.0, Protoss.Zealot.maxTotalHealth)
+      foeMelee.passive = true
+      val pilots: Map[Body, Pilot] = Map[Body, Pilot](
+        zealot -> new ZealotRingPilot(cannon, (0.0, 0.0), dragoon, foeMelee, withRing),
+        dragoon -> new Pilots.Hold,
+        foeMelee -> new Pilots.Hold)
+      val world = new World(Seq(zealot, dragoon), Seq(cannon, foeMelee), pilots, Seq.empty)
+      var minEdge = Double.PositiveInfinity
+      var f = 0
+      while (f < 800) {
+        world.step(); f += 1
+        val edge = (zealot.dist(cannon) - Constraints.PushApart.radiusOf(cannon) -
+          Constraints.PushApart.radiusOf(zealot)) / 32.0
+        minEdge = math.min(minEdge, edge)
+      }
+      val finalEdge = (zealot.dist(cannon) - Constraints.PushApart.radiusOf(cannon) -
+        Constraints.PushApart.radiusOf(zealot)) / 32.0
+      (minEdge, finalEdge)
+    }
+
+    val (holdMin, holdFinal) = runRing(withRing = true, hp = Protoss.Zealot.maxTotalHealth, startEdgeTiles = 20.0, meleeOnDragoon = false)
+    val (chargeMin, _) = runRing(withRing = false, hp = Protoss.Zealot.maxTotalHealth, startEdgeTiles = 20.0, meleeOnDragoon = false)
+    val (_, fleeFinal) = runRing(withRing = true, hp = Protoss.Zealot.maxTotalHealth, startEdgeTiles = 7.0, meleeOnDragoon = false)
+    val (closeMin, _) = runRing(withRing = true, hp = Protoss.Zealot.maxTotalHealth, startEdgeTiles = 20.0, meleeOnDragoon = true)
+    val (richMin, _) = runRing(withRing = true, hp = 25.0, startEdgeTiles = 20.0, meleeOnDragoon = true)
+    println(s"DIAG zealotring holdMin=${holdMin} holdFinal=${holdFinal} chargeMin=${chargeMin} fleeFinal=${fleeFinal} closeMin=${closeMin} poorMin=${richMin}")
+    assert(holdMin >= 14.0, "the ringed zealot closed inside the hold ring without the exception")
+    assert(holdFinal >= 14.5, "the ringed zealot did not settle at the hold ring")
+    assert(chargeMin < 1.0, "the control never walked in - the scenario does not discriminate")
+    assert(fleeFinal >= 14.5, "the floor-crossing zealot did not flee back out to fifteen")
+    assert(closeMin < 10.0, "the exception zealot never closed inside the hold ring for the melee")
+    assert(richMin >= 14.0, "the under-shielded zealot closed inside fifteen on melee alone")
+  }
+
   test("at dragoon parity the chewer shoots the passing zealot instead of flapping retreat") {
     // Owner order (BetaStar f6906 flap): while the wall mission
     // stands, engagement claims the frame above the parity gate -

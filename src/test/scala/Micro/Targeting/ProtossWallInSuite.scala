@@ -70,13 +70,25 @@ class ProtossWallInSuite extends AnyFunSuite {
     assert( ! ProtossWallIn.dragoonAdvantage(oursDragoons = 3, foeDragoons = 9))
   }
 
-  test("zealots keep ten tiles off cannons, foes at three force the step") {
-    // Owner order: blades escort at a distance and never chew
-    // into cannon range; any foe inside three tiles steps the
-    // chewer off instead of trading the volley.
-    assert(ProtossWallIn.zealotCannonMinTiles == 10.0)
-    assert(ProtossWallIn.zealotTooClose(distTiles = 9.9))
-    assert( ! ProtossWallIn.zealotTooClose(distTiles = 10.0))
+  test("zealots hold fifteen tiles off cannons, foes at three force the step") {
+    // Owner order: blades hold at fifteen tiles - the cannon
+    // trigger ring - never chew into cannon range, and never
+    // cross inside eight (past the guns' reach): crossing the
+    // floor latches a flee back out to fifteen. Approaching
+    // inside fifteen at all needs shields at thirty plus an
+    // enemy melee unit hard on one of our dragoons.
+    assert(ProtossWallIn.zealotHoldTiles == 15.0)
+    assert(ProtossWallIn.zealotHoldTiles == ProtossWallIn.cannonTriggerTiles)
+    assert(ProtossWallIn.zealotInsideHold(distTiles = 14.9))
+    assert( ! ProtossWallIn.zealotInsideHold(distTiles = 15.0))
+    assert(ProtossWallIn.zealotFloorTiles == 8.0)
+    assert(ProtossWallIn.zealotInsideFloor(distTiles = 7.9))
+    assert( ! ProtossWallIn.zealotInsideFloor(distTiles = 8.0))
+    assert(ProtossWallIn.zealotApproachShields == 30)
+    assert(ProtossWallIn.zealotMeleeGuardTiles == 3.0)
+    assert(ProtossWallIn.zealotMayApproach(shieldPoints = 30, meleeNearDragoon = true))
+    assert( ! ProtossWallIn.zealotMayApproach(shieldPoints = 29, meleeNearDragoon = true))
+    assert( ! ProtossWallIn.zealotMayApproach(shieldPoints = 80, meleeNearDragoon = false))
     assert(ProtossWallIn.closeFoeTiles == 3.0)
     assert(ProtossWallIn.foeTooClose(distTiles = 3.0))
     assert( ! ProtossWallIn.foeTooClose(distTiles = 3.1))
