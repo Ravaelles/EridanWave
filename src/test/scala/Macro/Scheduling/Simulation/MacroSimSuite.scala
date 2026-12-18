@@ -21,6 +21,21 @@ class MacroSimSuite extends AnyFunSuite {
     assert(MacroSim.insertAt(urgent = true, framesAfter = 345678, horizon = 5040).contains(5040))
   }
 
+  test("steals denials name the blocking future step") {
+    // Owner order (Steamhammer zero-build): a denial that only
+    // says StealsMinerals cannot name its culprit - the future
+    // step whose projected bank starves the insertion. The
+    // result carries that step so denied samples read
+    // StealsMinerals(<blocker>) instead of a bare reason.
+    val sim = new MacroSim
+    val minerals = new sim.StealsMinerals("Buildable 1 Gateway minerals=42")
+    assert(minerals.toString.contains("StealsMinerals"))
+    assert(minerals.toString.contains("Buildable 1 Gateway"))
+    assert(minerals.toString.contains("minerals=42"))
+    val gas = new sim.StealsGas("Buildable 1 Dragoon gas=10")
+    assert(gas.toString.contains("Buildable 1 Dragoon"))
+  }
+
   test("build latency reads seconds and latches the sim want per class") {
     // Owner order (Steamhammer zero-build, BetaStar cannon
     // strand): every building stamps how long it took from the

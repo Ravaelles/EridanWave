@@ -29,10 +29,22 @@ final class MacroSim {
   object MissingTech            extends InsertionResult
   object MissingProducer        extends InsertionResult
   object MissingUnitRequirement extends InsertionResult
-  object StealsAddon            extends InsertionResult
-  object StealsProducer         extends InsertionResult
-  object StealsMinerals         extends InsertionResult
-  object StealsGas              extends InsertionResult
+  // Steals denials name the blocking future step (owner order,
+  // Steamhammer zero-build): the bare reason could not say WHICH
+  // queued step's projection starved the insertion - the denied
+  // samples now read StealsMinerals(<step> <projected bank>).
+  final case class StealsAddon(blocker: String) extends InsertionResult {
+    override def toString: String = s"StealsAddon($blocker)"
+  }
+  final case class StealsProducer(blocker: String) extends InsertionResult {
+    override def toString: String = s"StealsProducer($blocker)"
+  }
+  final case class StealsMinerals(blocker: String) extends InsertionResult {
+    override def toString: String = s"StealsMinerals($blocker)"
+  }
+  final case class StealsGas(blocker: String) extends InsertionResult {
+    override def toString: String = s"StealsGas($blocker)"
+  }
   object StealsSupply           extends InsertionResult
   object TooFarInTheFuture      extends InsertionResult
 
@@ -425,14 +437,15 @@ final class MacroSim {
     while (j < steps.length) {
       val futureStep = steps(j)
       val state = futureStep.state
+      lazy val blocker = futureStep.request.map(_.toString).getOrElse("<seed step>")
       if (request.producerRequired != UnitClasses.None && state.producers(request.producerRequired) < request.producersRequired && futureStep.event.dFrames < atFrame + request.buildFrames) {
-        return StealsProducer
+        return StealsProducer(s"$blocker producers=${state.producers(request.producerRequired)}")
       } else if (request.mineralCost > Math.max(0, state.minerals) && ! (justInTimeSupply && futureStep.request.exists(_.unit.exists(_.supplyRequired400 > 0)))) {
-        return StealsMinerals
+        return StealsMinerals(s"$blocker minerals=${state.minerals.toInt}")
       } else if (request.gasCost > Math.max(0, state.gas)) {
-        return StealsGas
+        return StealsGas(s"$blocker gas=${state.gas.toInt}")
       } else if (request.addonRequired.exists(addon => step.state.producers(AddonSubstitution.fromReal(addon)) <= 0)) {
-        return StealsAddon
+        return StealsAddon(s"$blocker addon=${request.addonRequired}")
       }
 
       j += 1
