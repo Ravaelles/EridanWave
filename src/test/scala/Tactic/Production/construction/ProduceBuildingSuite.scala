@@ -16,6 +16,21 @@ class ProduceBuildingSuite extends AnyFunSuite {
     assert(ProduceBuilding.poweredFirst(Seq.empty[String], powered.contains).isEmpty)
   }
 
+  test("powered fallback tiles sort by anchor distance, skipping listed and spent") {
+    // Owner order (BetaStar cannon stall): when no listed
+    // candidate sits in a pylon field, powered placement slots
+    // from the wider universe join the scan - nearest the
+    // anchor first, spent and already-listed tiles excluded.
+    import Mathematics.Points.Tile
+    val anchor = Tile(50, 50)
+    val listed = Set(Tile(52, 50))
+    val spent = Set(Tile(46, 50))
+    val powered = Set(Tile(48, 50), Tile(60, 50), Tile(46, 50), Tile(52, 50))
+    val universe = Seq(Tile(60, 50), Tile(51, 50), Tile(48, 50), Tile(46, 50), Tile(52, 50))
+    assert(ProduceBuilding.poweredFallbackTiles(universe, powered, anchor, listed, spent) ==
+      Seq(Tile(48, 50), Tile(60, 50)))
+  }
+
   test("urgent productions pick their site now, paced ones wait out the travel window") {
     // Owner order (vs BetaStar DT): an urgent cannon chooses its
     // foundation and sends the builder while the Forge still

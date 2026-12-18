@@ -208,10 +208,31 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
         // stall): same fields as the tier-1 criterion, now also
         // ordering the tier-2 fallback - a powered tile deeper
         // in the list beats the anchor-nearest unpowered one.
+        // Fallback expansion: powered placement slots the query
+        // list missed (label/source filtering) join between the
+        // powered listed prefix and the unpowered rest, so a
+        // powered slot anywhere in a field beats staging on an
+        // unpowered anchor tile forever. Synthetic slots skip
+        // only the query accept() check below - assess, tile
+        // lock and spent tiles still gate them.
+        val urgentPsi = tier >= 1 && request.urgent && buildingClass.requiresPsi
+        val syntheticFoundations =
+          if (urgentPsi) {
+            val universe = With.placement.foundations
+            val byTile = universe.map(f => f.tile -> f).toMap
+            val anchorTile = candidateFoundations.headOption.map(_.tile).getOrElse(With.geography.ourMain.heart.center.tile)
+            ProduceBuilding.poweredFallbackTiles(
+              universe.map(_.tile), poweredTiles, anchorTile,
+              candidateFoundations.map(_.tile).toSet, spentTiles.toSet)
+              .flatMap(t => byTile.get(t))
+          } else Seq.empty
+        val syntheticTiles = syntheticFoundations.map(_.tile).toSet
         val orderedCandidates =
-          if (tier >= 1 && request.urgent && buildingClass.requiresPsi)
-            ProduceBuilding.poweredFirst[Foundation](candidateFoundations, (f: Foundation) => poweredTiles.contains(f.tile))
-          else candidateFoundations
+          if (urgentPsi) {
+            val orderedListed = ProduceBuilding.poweredFirst[Foundation](candidateFoundations, (f: Foundation) => poweredTiles.contains(f.tile))
+            val prefix = orderedListed.takeWhile(f => poweredTiles.contains(f.tile))
+            prefix ++ syntheticFoundations ++ orderedListed.drop(prefix.size)
+          } else candidateFoundations
         var candidateIndex = 0
         do {
           if (foundation.isEmpty && candidateIndex < orderedCandidates.length) {
@@ -250,7 +271,7 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
             } else if ( ! request.urgent && ! With.groundskeeper.isFree(f.tile, buildingClass.tileWidthPlusAddon, buildingClass.tileHeight)) {
               freeReject += 1
               foundation = None
-            } else if ( ! placementQuery.accept(f)) {
+            } else if ( ! placementQuery.accept(f) && ! syntheticTiles.contains(f.tile)) {
               acceptReject += 1
               foundation = None
             } else if (spentTiles.contains(f.tile)) {
@@ -563,6 +584,24 @@ object ProduceBuilding {
     * Stable: relative order inside each side is preserved. */
   def poweredFirst[T](candidates: Seq[T], powered: T => Boolean): Seq[T] =
     candidates.sortBy(c => ! powered(c))
+
+  /** Powered fallback tiles (pure tiles for the suite, owner
+    * order vs BetaStar cannon stall): placement-universe tiles
+    * inside a complete/assumed pylon field that the query's own
+    * candidate list missed (label/source filtering), nearest
+    * the anchor first, spent and already-listed excluded. The
+    * scan appends these between its powered and unpowered
+    * listed candidates so a powered slot always beats staging
+    * on an unpowered anchor tile forever. */
+  def poweredFallbackTiles(
+      universe: Seq[Tile],
+      poweredTiles: Set[Tile],
+      anchor: Tile,
+      listedTiles: Set[Tile],
+      spentTiles: Set[Tile]): Seq[Tile] =
+    universe.view
+      .filter(t => poweredTiles.contains(t) && ! listedTiles.contains(t) && ! spentTiles.contains(t))
+      .sortBy(t => t.tileDistanceChebyshev(anchor)).toSeq
 
   def scanAcceptable(tier: Int, urgent: Boolean, assessment: ArchitecturalAssessment.ArchitecturalAssessment, powerFrame: Int, foreverFrames: Int, geometryPowered: Boolean = false): Boolean =
     if (tier <= 0) assessment == ArchitecturalAssessment.Accepted
