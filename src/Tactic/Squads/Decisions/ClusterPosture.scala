@@ -113,6 +113,21 @@ object ClusterPosture {
   def mainChokeHold(armed: Boolean, armyStrengthScore: Double, combatUnits: Int): Boolean =
     armed && ! (armyStrengthScore >= pvzLeaveArmyStrength && combatUnits >= pvzLeaveCombatUnits)
 
+  /** Early zealot hold distance, in tiles (owner order): while
+    * the zealot count below stands unmet, the line forms this
+    * far off the main heart toward the main choke - worker
+    * support in reach, never a lone blade on the choke mouth. */
+  val earlyZealotHoldTiles: Double = 6.0
+
+  /** Early zealot count bar (owner order): fewer zealots than
+    * this, the early hold stands. */
+  val earlyZealotCount: Int = 4
+
+  /** Early zealot hold (pure count for the suite): armed
+    * (ladder Protoss, caller-decided) below the zealot bar. */
+  def earlyZealotHold(armed: Boolean, zealotCount: Int): Boolean =
+    armed && zealotCount < earlyZealotCount
+
   /** Sim agreement, asymmetric: flee below, rejoin above. */
   val startWithdrawBelow: Double = 0.35
 

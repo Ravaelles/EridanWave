@@ -585,6 +585,14 @@ class SquadAttack extends Squad {
       With.enemies.exists(_.isZerg)
     val pvzHold = ClusterPosture.mainChokeHold(pvzChokeArmed, armyStrengthTotal,
       units.count(u => u.alive && u.unitClass.isWarrior))
+    // Early zealot hold (owner order, Steamhammer early rush):
+    // under four zealots the HoldLine ground is six tiles off
+    // the main heart toward the main choke (anchor below) - a
+    // formed line in worker-support reach, never a lone blade
+    // posing on the choke mouth while lings chew the pylon.
+    val earlyZealotHoldNow = ClusterPosture.earlyZealotHold(
+      armed = ! With.umsMode && With.self.isProtoss,
+      zealotCount = With.units.ours.count(u => u.alive && Protoss.Zealot(u)))
     val next = ClusterPosture.next(posture, fighting, coverage, advantage, inContact = contact, framesSinceWithdraw = With.frame - withdrawStartFrame, canWithdraw = ! With.umsMode,
       retreatAllowed = RetreatAllowed.forCluster(expeditionAdvantage, nearestArmed, proxyRush, MacroFacts.enemyHardCounterKnown),
       forceFight = With.umsMode,
@@ -641,12 +649,24 @@ class SquadAttack extends Squad {
           Chokes.naturalChoke.orElse(Chokes.middleChoke).map(_.pixelCenter)
         else Chokes.middleChoke.orElse(Chokes.naturalChoke).map(_.pixelCenter)
       } else None
-    holdAnchorPixel = holdChokePixel.flatMap(choke => {
-      val home = homeConsensus
-      val (dx, dy) = WithdrawAnchor.deployPoint((choke.x.toDouble, choke.y.toDouble), (home.x.toDouble, home.y.toDouble))
-      val deploy = new Pixel(dx.toInt, dy.toInt).walkablePixel
-      if (With.paths.groundPathExists(centroidGround.tile, deploy.tile)) Some(deploy) else None
-    })
+    // Early zealot ground (owner order): six tiles off the main
+    // heart toward the main choke, directly - no deploy-point
+    // offset on top. Unreachable ground falls through to the
+    // chain below like every other anchor.
+    val earlyAnchor =
+      if (earlyZealotHoldNow && posture == ClusterPosture.HoldLine)
+        Chokes.mainChoke.map(choke =>
+          With.geography.ourMain.heart.center.project(choke.pixelCenter, ClusterPosture.earlyZealotHoldTiles * 32.0).walkablePixel)
+      else None
+    holdAnchorPixel =
+      if (earlyAnchor.isDefined)
+        earlyAnchor.filter(p => With.paths.groundPathExists(centroidGround.tile, p.tile))
+      else holdChokePixel.flatMap(choke => {
+        val home = homeConsensus
+        val (dx, dy) = WithdrawAnchor.deployPoint((choke.x.toDouble, choke.y.toDouble), (home.x.toDouble, home.y.toDouble))
+        val deploy = new Pixel(dx.toInt, dy.toInt).walkablePixel
+        if (With.paths.groundPathExists(centroidGround.tile, deploy.tile)) Some(deploy) else None
+      })
     holdChokePixel.foreach(choke => units.foreach(u =>
       if (WithdrawAnchor.insideTripwire(u.pixelDistanceCenter(choke) * Maff.inv32))
         Debugging.Probe.note("HoldTripwire", u.id, "inside")))

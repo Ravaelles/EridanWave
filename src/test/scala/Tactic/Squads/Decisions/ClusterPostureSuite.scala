@@ -179,6 +179,19 @@ class ClusterPostureSuite extends AnyFunSuite {
     assert(ClusterPosture.mainChokeHold(armed = false, armyStrengthScore = 0.0, combatUnits = 0) == false)
   }
 
+  test("fewer than four zealots hold six tiles off the main toward the choke") {
+    // Owner order (Steamhammer early ling attack): while the
+    // zealot count is under four the line forms close to the
+    // main (six tiles toward the main choke, worker support in
+    // reach) instead of a lone blade posing on the choke mouth.
+    assert(ClusterPosture.earlyZealotHoldTiles == 6.0)
+    assert(ClusterPosture.earlyZealotCount == 4)
+    assert(ClusterPosture.earlyZealotHold(armed = true, zealotCount = 0))
+    assert(ClusterPosture.earlyZealotHold(armed = true, zealotCount = 3))
+    assert( ! ClusterPosture.earlyZealotHold(armed = true, zealotCount = 4))
+    assert( ! ClusterPosture.earlyZealotHold(armed = false, zealotCount = 1))
+  }
+
   test("a forced fight fights from any posture, any forecast") {
     assert(next(Withdraw, fighting = 0.0, coverage = 0.0, advantage = 0.1, inContact = false, sinceWithdraw = 0, forceFight = true) == Fight)
     assert(next(Regroup, fighting = 0.2, coverage = 0.4, advantage = 0.5, inContact = true, forceFight = true) == Fight)
