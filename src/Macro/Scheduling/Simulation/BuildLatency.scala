@@ -1,0 +1,74 @@
+package Macro.Scheduling.Simulation
+
+import Debugging.CherryVis.CherryVis
+import Debugging.ErrorLedger
+import ProxyBwapi.UnitClasses.UnitClass
+
+import scala.collection.mutable
+
+/**
+ * Build latency stamps (owner order, Steamhammer zero-build +
+ * BetaStar cannon strand): one greppable line per link of the
+ * want-to-warp chain - the sim first refuses a building
+ * (BUILDWANT), a producer takes the want (the earlier of the
+ * sim latch and its own creation frame), a foundation sticks,
+ * the warp starts (BUILDLATENCY with elapsed seconds per
+ * segment). Buildings the sim never lets through die as
+ * BUILDWANT episodes beside the denied histograms; buildings
+ * that warp stamp their full split so the next stall names
+ * its segment instead of the whole chain. Lines ride the
+ * CherryVis log channel (uncapped) and the error ledger
+ * (aggregated counts per class).
+ */
+object BuildLatency {
+
+  private val simWant = mutable.HashMap.empty[UnitClass, Int]
+  private var lastFrame: Int = -1
+
+  private def guard(frame: Int): Unit = {
+    // Frames restart per game: a backwards frame clears stale
+    // episode latches from the previous game in this JVM.
+    if (frame < lastFrame) simWant.clear()
+    lastFrame = frame
+  }
+
+  /** Seconds between two frames (24 fps, the game's own rate). */
+  def seconds(fromFrame: Int, toFrame: Int): Double =
+    math.max(0, toFrame - fromFrame) / 24.0
+
+  /** First sim denial of this class this episode (MacroSim
+    * calls per denied frame; only the first latches). */
+  def noteDenied(buildingClass: UnitClass, frame: Int): Unit = {
+    guard(frame)
+    if ( ! simWant.contains(buildingClass)) {
+      simWant(buildingClass) = frame
+      val line = f"BUILDWANT $buildingClass denied-in-sim at $frame"
+      CherryVis.log(line)
+      ErrorLedger.note(
+        "BuildWant.at." + buildingClass.toString,
+        ErrorLedger.Priority.Low,
+        line)
+    }
+  }
+
+  /** The producer's want frame: the sim-denial latch when one
+    * stands for this class (consumed), else producer creation. */
+  def takeWanted(buildingClass: UnitClass, producerFrame: Int): Int = {
+    guard(producerFrame)
+    simWant.remove(buildingClass).map(want => math.min(want, producerFrame)).getOrElse(producerFrame)
+  }
+
+  /** Warp-start stamp: total want-to-warp seconds with the
+    * foundation split named (a missing foundation frame reads
+    * as the warp frame - the trainee arrived unannounced). */
+  def noteCommissioned(buildingClass: UnitClass, wantFrame: Int, foundationFrame: Int, warpFrame: Int, urgent: Boolean): Unit = {
+    guard(warpFrame)
+    val foundation = if (foundationFrame < 0) warpFrame else foundationFrame
+    val line = f"BUILDLATENCY $buildingClass want@$wantFrame foundation@$foundation warp@$warpFrame total=${seconds(wantFrame, warpFrame)}%.1fs toFoundation=${seconds(wantFrame, foundation)}%.1fs toWarp=${seconds(foundation, warpFrame)}%.1fs urgent=$urgent"
+    CherryVis.log(line)
+    ErrorLedger.note(
+      "BuildLatency.at." + buildingClass.toString,
+      ErrorLedger.Priority.Low,
+      line)
+  }
+}

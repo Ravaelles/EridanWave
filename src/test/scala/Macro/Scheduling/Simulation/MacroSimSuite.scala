@@ -1,5 +1,6 @@
 package Macro.Scheduling.Simulation
 
+import ProxyBwapi.Races.Protoss
 import org.scalatest.funsuite.AnyFunSuite
 
 class MacroSimSuite extends AnyFunSuite {
@@ -18,5 +19,23 @@ class MacroSimSuite extends AnyFunSuite {
     assert(MacroSim.insertAt(urgent = true, framesAfter = 100, horizon = 5040).contains(100))
     assert(MacroSim.insertAt(urgent = true, framesAfter = 5040, horizon = 5040).contains(5040))
     assert(MacroSim.insertAt(urgent = true, framesAfter = 345678, horizon = 5040).contains(5040))
+  }
+
+  test("build latency reads seconds and latches the sim want per class") {
+    // Owner order (Steamhammer zero-build, BetaStar cannon
+    // strand): every building stamps how long it took from the
+    // bot wanting it (first sim denial, else producer creation)
+    // to the warp starting - in seconds, frames at 24 fps.
+    assert(BuildLatency.seconds(fromFrame = 0, toFrame = 240) == 10.0)
+    assert(BuildLatency.seconds(fromFrame = 100, toFrame = 100) == 0.0)
+    assert(BuildLatency.seconds(fromFrame = 200, toFrame = 100) == 0.0)
+    BuildLatency.noteDenied(Protoss.Pylon, frame = 500)
+    assert(BuildLatency.takeWanted(Protoss.Pylon, producerFrame = 620) == 500)
+    assert(BuildLatency.takeWanted(Protoss.Pylon, producerFrame = 620) == 620)
+    // Frames restart per game: a backwards frame clears stale
+    // wants and re-latches the new episode.
+    BuildLatency.noteDenied(Protoss.Gateway, frame = 700)
+    BuildLatency.noteDenied(Protoss.Gateway, frame = 50)
+    assert(BuildLatency.takeWanted(Protoss.Gateway, producerFrame = 90) == 50)
   }
 }

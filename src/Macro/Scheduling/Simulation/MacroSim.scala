@@ -80,6 +80,7 @@ final class MacroSim {
     // banked minerals, income and queue depth apart: a denial with a
     // full bank and an empty queue is a broken estimate, not poverty.
     denied.view.filter(_._1.unit.exists(_.isBuilding)).foreach { case (request, result) =>
+      request.unit.foreach(buildingClass => BuildLatency.noteDenied(buildingClass, With.frame))
       Debugging.ErrorLedger.note(
         "buildDenied.at." + request.unit.map(_.toString).getOrElse("?"),
         Debugging.ErrorLedger.Priority.Low,

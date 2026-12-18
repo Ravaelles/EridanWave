@@ -4,6 +4,7 @@ import Information.Counting.MacroCounter
 import Debugging.ErrorLedger
 import Lifecycle.With
 import Macro.Requests.RequestBuildable
+import Macro.Scheduling.Simulation.BuildLatency
 import Mathematics.Maff
 import Mathematics.Points.{Tile, TileRectangle}
 import Micro.Agency.BuildIntent
@@ -45,6 +46,13 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
   /** En-route timeout, in frames: a cross-map walk finishes inside
     * this; past it the builder is recalled-looping, blocked, or lost. */
   val enRouteTimeoutFrames: Int = 600
+  /** Build-latency stamps (owner order): the want frame is the
+    * sim-denial latch when one stands for this class, else this
+    * producer's creation frame; foundation and warp frames split
+    * the wait when the warp finally starts (-1 = not yet). */
+  val wantedFrame: Int = BuildLatency.takeWanted(buildingClass, With.frame)
+  private var foundationFrame: Int = -1
+  private var latencyStamped: Boolean = false
 
   private var _trainee: Option[FriendlyUnitInfo] = None
   private val recycledBuilder = new Cache(() => ?(
@@ -107,6 +115,13 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
       .orElse(candidates.find(candidate => desiredTile.contains(candidate.tileTopLeft)))
       .orElse(Maff.minBy(candidates)(_.frameDiscovered))
     trainee.foreach(_.friendly.foreach(_.setProducer(this)))
+    // Build latency (owner order): the first trainee is the
+    // commissioned moment - stamp the want/foundation/warp split.
+    if (trainee.isDefined && foundationFrame < 0) foundationFrame = With.frame
+    if (trainee.isDefined && ! latencyStamped) {
+      latencyStamped = true
+      BuildLatency.noteCommissioned(buildingClass, wantedFrame, foundationFrame, With.frame, request.urgent)
+    }
     orderedTile = trainee.map(_.tileTopLeft).orElse(orderedTile)
 
     // Foundation invalidation (owner order vs BetaStar DT): a
@@ -265,6 +280,7 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
         return
       }
 
+      if (foundationFrame < 0) foundationFrame = With.frame
       With.architecture.assumePlacement(foundation.get.tile, buildingClass, expectedFrames) // Mainly needed so we know what will be powered in the future
       if ( ! tileLock.acquireTiles(new TileRectangle(foundation.get.tile, buildingClass.tileWidthPlusAddon, buildingClass.tileHeight).tiles)) {
         With.logger.warn(f"Failed to acquire tiles for $this at ${foundation.get.tile}")
