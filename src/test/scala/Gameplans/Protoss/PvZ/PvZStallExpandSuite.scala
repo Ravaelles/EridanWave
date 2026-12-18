@@ -29,4 +29,15 @@ class PvZStallExpandSuite extends AnyFunSuite {
     assert( ! PvZStallExpand.shouldExpand(vsZerg = true, miningBases = 2, armyUnits = 254.0, warriors = 20, advantageScore = 86.0, sunkens = 1, baseMorphing = false))
     assert( ! PvZStallExpand.shouldExpand(vsZerg = true, miningBases = 2, armyUnits = 254.0, warriors = 20, advantageScore = 86.0, sunkens = 2, baseMorphing = true))
   }
+
+  test("weak total with mobile mass outgrows to the fourth base (Zerg copy)") {
+    // Owner order: same rule as the mirror, recorded separately
+    // with Zerg-owned numbers so either side tunes alone.
+    assert(PvZStallExpand.expandBecauseArmyStrongButNotStrongEnoughToBreakDefences(miningBases = 1, advantageScore = 71.0, mobileScore = 502.0, baseMorphing = false))
+    assert(PvZStallExpand.expandBecauseArmyStrongButNotStrongEnoughToBreakDefences(miningBases = 3, advantageScore = 160.0, mobileScore = 200.0, baseMorphing = false))
+    assert( ! PvZStallExpand.expandBecauseArmyStrongButNotStrongEnoughToBreakDefences(miningBases = 4, advantageScore = 71.0, mobileScore = 502.0, baseMorphing = false))
+    assert( ! PvZStallExpand.expandBecauseArmyStrongButNotStrongEnoughToBreakDefences(miningBases = 2, advantageScore = 160.1, mobileScore = 502.0, baseMorphing = false))
+    assert( ! PvZStallExpand.expandBecauseArmyStrongButNotStrongEnoughToBreakDefences(miningBases = 2, advantageScore = 71.0, mobileScore = 199.9, baseMorphing = false))
+    assert( ! PvZStallExpand.expandBecauseArmyStrongButNotStrongEnoughToBreakDefences(miningBases = 2, advantageScore = 71.0, mobileScore = 502.0, baseMorphing = true))
+  }
 }

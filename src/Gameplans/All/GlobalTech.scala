@@ -87,16 +87,21 @@ object GlobalTech extends MacroActions {
     if ( ! With.enemies.exists(_.isZerg)) return
 
     val morphing = With.units.ours.exists(u => u.alive && u.unitClass.isTownHall && ! u.complete)
+    val mobileScore = ArmyStrength.score(
+      With.battles.globalAttack.us.skimStrengthUnits,
+      With.battles.globalAttack.enemy.skimStrengthUnits)
+    val totalScore = ArmyStrength.score(
+      With.battles.globalAttack.us.skimStrengthTotal,
+      With.battles.globalAttack.enemy.skimStrengthTotal)
     if (PvZStallExpand.shouldExpand(
       vsZerg = true,
       miningBases,
       With.battles.globalAttack.us.skimStrengthUnits,
       With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
-      ArmyStrength.score(
-        With.battles.globalAttack.us.skimStrengthUnits,
-        With.battles.globalAttack.enemy.skimStrengthUnits),
+      mobileScore,
       enemies(Zerg.SunkenColony),
-      morphing)) {
+      morphing) ||
+      PvZStallExpand.expandBecauseArmyStrongButNotStrongEnoughToBreakDefences(miningBases, totalScore, mobileScore, morphing)) {
       requireMiningBases(miningBases + 1)
     }
   }
@@ -124,7 +129,7 @@ object GlobalTech extends MacroActions {
       mobileScore,
       enemies(Protoss.PhotonCannon),
       morphing) ||
-      PvPStallExpand.weakExpandOk(miningBases, totalScore, mobileScore, morphing)) {
+      PvPStallExpand.expandBecauseArmyStrongButNotStrongEnoughToBreakDefences(miningBases, totalScore, mobileScore, morphing)) {
       requireMiningBases(miningBases + 1)
     }
   }

@@ -30,11 +30,16 @@ object PvPStallExpand {
   val weakMinMobileScore: Double = 200.0
   val weakMaxBases: Int = 4
 
-  /** Weak-ratio expansion (pure numbers for the suite, mirror read):
-    * one base at a time from the first expansion to the fourth,
-    * never while a hall morphs. No fortification bar - mobile
-    * mass against an even total is the whole case. */
-  def weakExpandOk(miningBases: Int, advantageScore: Double, mobileScore: Double, baseMorphing: Boolean): Boolean =
+  /** Expand because the army is strong but not strong enough to
+    * break defences (pure numbers for the suite, mirror read -
+    * owner order): total strength at or under the weak bar (not
+    * crushing) with mobile strength at or past the mobile bar
+    * (real mobile mass) outgrows one base at a time from the
+    * first expansion to the fourth, never while a hall morphs.
+    * No fortification bar - mobile mass against an even total
+    * is the whole case. The Zerg mirror owns its own copy of
+    * this method and its own numbers. */
+  def expandBecauseArmyStrongButNotStrongEnoughToBreakDefences(miningBases: Int, advantageScore: Double, mobileScore: Double, baseMorphing: Boolean): Boolean =
     ! baseMorphing && miningBases >= 1 && miningBases < weakMaxBases &&
       advantageScore <= weakMaxAdvantage && mobileScore >= weakMinMobileScore
 
