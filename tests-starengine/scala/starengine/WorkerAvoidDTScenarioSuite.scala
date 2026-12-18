@@ -192,4 +192,52 @@ class WorkerAvoidDTScenarioSuite extends AnyFunSuite with StarEngineSuite {
     assert(treatedGateway == Protoss.Gateway.maxTotalHealth, "the gateway took damage while the swarm answered - interception broken")
     assert(controlGateway < Protoss.Gateway.maxTotalHealth, "the gathering control lost no hull - the scenario does not discriminate")
   }
+
+  test("a damaged worker flees a remembered blade from eight tiles out, not three") {
+    // Owner order (BetaStar natural farm): damage plus a
+    // remembered blade inside eight tiles owns the frame long
+    // before the blade reaches swing range. Pilot mirrors
+    // WorkersAvoidDT fires/latch on engine reads (current
+    // damage stands in for the recent-hit read); control
+    // gathers in place through the approach.
+    class DamagedPilot extends Pilot {
+      private var fleeing: Boolean = false
+
+      override def direct(me: Body, world: World): Directive = {
+        val dt = world.foes.view.filter(f => f.alive && f.kind == Protoss.DarkTemplar).sortBy(me.dist).headOption
+        dt match {
+          case None =>
+            fleeing = false
+            Hold
+          case Some(blade) =>
+            val edge = (me.dist(blade) - Constraints.PushApart.radiusOf(me) - Constraints.PushApart.radiusOf(blade)) / 32.0
+            val damaged = me.hp < me.maxHp
+            if (WorkerAvoidDT.inAvoidRange(edge) || WorkerAvoidDT.damageFleeRange(edge, damaged)) fleeing = true
+            if (fleeing) {
+              val away = AvoidUnseenKillers.awayFrom(
+                Pixel(me.x.toInt, me.y.toInt), Pixel(blade.x.toInt, blade.y.toInt), WorkerAvoidDT.fleeTiles)
+              MoveTo(away.x.toDouble, away.y.toDouble)
+            } else Hold
+        }
+      }
+    }
+
+    def runDamagePilot(pilot: Pilot): Int = {
+      val probe = new Body(Protoss.Probe, 240.0, 600.0, 30.0)
+      val dt = new Body(Protoss.DarkTemplar, 240.0, 240.0, Protoss.DarkTemplar.maxTotalHealth)
+      dt.cloaked = true
+      val pilots: Map[Body, Pilot] = Map[Body, Pilot](
+        probe -> pilot,
+        dt -> new Pilots.AttackMove(w => w.ours, (_, _) => true, (240.0, 600.0)))
+      val world = new World(Seq(probe), Seq(dt), pilots, Seq.empty)
+      var f = 0
+      while (f < 1200 && probe.alive) { world.step(); f += 1 }
+      if (probe.alive) 1200 else f
+    }
+
+    val treatedFrames = runDamagePilot(new DamagedPilot)
+    val controlFrames = runDamagePilot(new Pilots.Hold)
+    println(s"DIAG worker-damage-flee treatedFrames=$treatedFrames controlFrames=$controlFrames")
+    assert(treatedFrames > controlFrames, "the damaged flee bought no ground over gathering through the approach")
+  }
 }

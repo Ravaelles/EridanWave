@@ -1,5 +1,6 @@
 package Micro.Actions.Combat.Maneuvering
 
+import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.BehaviorContract
 import Micro.Agency.Commander
@@ -46,18 +47,39 @@ object WorkerAvoidDT extends BehaviorContract {
   def inAvoidRange(distTiles: Double): Boolean =
     distTiles <= avoidTiles
 
+  /** Damage-flee radius, in edge tiles (owner order, BetaStar
+    * natural farm): a REMEMBERED blade this close to a freshly
+    * damaged miner already owns the frame - the 3.5 close-range
+    * trigger alone let unseen blades farm the line between
+    * sightings. */
+  val damageFleeTiles: Double = 8.0
+
+  /** Damage-triggered flee (pure tiles/flags for the suite):
+    * damaged within the memory window and the blade inside
+    * the damage radius. */
+  def damageFleeRange(distTiles: Double, damagedRecently: Boolean): Boolean =
+    damagedRecently && distTiles <= damageFleeTiles
+
+  /** Unseen-killer flee (pure flags for the suite): damaged
+    * recently with nothing visible near - the killer is unseen,
+    * so the worker runs for the hall ground instead of
+    * gathering back into the swings. */
+  def unseenDamageFlee(damagedRecently: Boolean, visibleFoeNear: Boolean): Boolean =
+    damagedRecently && ! visibleFoeNear
+
   private val fleeing = new Latch
 
-  /** Latched flee (pure latch for the suite): fires inside
-    * the avoid radius and holds until the blade is GONE -
-    * past the old release band a chasing Templar still owns
-    * the worker, so no generic-retreat frames interleave. */
-  def fleeLatched(workerId: Int, distTiles: Double, templarGone: Boolean): Boolean =
+  /** Latched flee (pure latch for the suite): caller computes
+    * fires (avoid radius, damage radius, or unseen damage) and
+    * releases (blade gone and quiet) - holds in between, so
+    * no generic-retreat frames interleave while it owns the
+    * worker. */
+  def fleeLatched(workerId: Int, fires: Boolean, releases: Boolean): Boolean =
     fleeing(
       workerId,
-      fires    = inAvoidRange(distTiles),
-      releases = templarGone,
-      initial  = inAvoidRange(distTiles))
+      fires    = fires,
+      releases = releases,
+      initial  = fires)
 
   private def nearestTemplar(unit: FriendlyUnitInfo): Option[UnitInfo] =
     Maff.minBy(unit.matchups.enemies.filter(e =>
@@ -70,16 +92,27 @@ object WorkerAvoidDT extends BehaviorContract {
     val distTiles = templar
       .map(unit.pixelDistanceEdge(_) * Maff.inv32)
       .getOrElse(Double.PositiveInfinity)
-    if ( ! fleeLatched(unit.id, distTiles, templarGone = templar.isEmpty)) return false
+    val damagedRecently =
+      With.framesSince(unit.lastFrameTakingDamage) <= WorkerThreatFlee.templarMemoryFrames
+    val visibleFoeNear = unit.matchups.threats.exists(t =>
+      t.visible && unit.tileDistanceEdge(t) <= WorkerThreatFlee.visibleEnemyTiles)
+    val fires = inAvoidRange(distTiles) ||
+      damageFleeRange(distTiles, damagedRecently) ||
+      (templar.isEmpty && unseenDamageFlee(damagedRecently, visibleFoeNear))
+    val releases = templar.isEmpty && ! damagedRecently
+    if ( ! fleeLatched(unit.id, fires, releases)) return false
 
-    templar.exists(dt => {
-      val away = unit.pixel.project(dt.pixel, -fleeTiles * 32.0).walkablePixel
-      unit.agent.forceTo(away)
-      unit.agent.escalatePriority(TrafficPriorities.Dodge)
-      Commander.move(unit)
-      unit.agent.act("WorkerAvoidDT")
+    val dest = templar match {
+      case Some(dt) => unit.pixel.project(dt.pixel, -fleeTiles * 32.0).walkablePixel
+      // Unseen killer: rally to the hall ground under the army
+      // instead of gathering back into the swings.
+      case None => With.geography.ourMain.heart.center
+    }
+    unit.agent.forceTo(dest)
+    unit.agent.escalatePriority(TrafficPriorities.Dodge)
+    Commander.move(unit)
+    unit.agent.act("WorkerAvoidDT")
 
-      true
-    })
+    true
   }
 }

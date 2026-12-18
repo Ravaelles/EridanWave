@@ -83,11 +83,31 @@ class WorkerThreatFleeSuite extends AnyFunSuite {
     // the old 4.5 release the flee still owns the worker while
     // the Templar lives - no generic-retreat frames interleave.
     val u = 902101
-    assert(WorkerAvoidDT.fleeLatched(u, distTiles = 3.0, templarGone = false))
-    assert(WorkerAvoidDT.fleeLatched(u, distTiles = 6.0, templarGone = false))
-    assert(WorkerAvoidDT.fleeLatched(u, distTiles = 20.0, templarGone = false))
-    assert( ! WorkerAvoidDT.fleeLatched(u, distTiles = Double.PositiveInfinity, templarGone = true))
-    assert( ! WorkerAvoidDT.fleeLatched(u, distTiles = 6.0, templarGone = false))
+    assert(WorkerAvoidDT.fleeLatched(u, fires = WorkerAvoidDT.inAvoidRange(3.0), releases = false))
+    assert(WorkerAvoidDT.fleeLatched(u, fires = false, releases = false))
+    assert(WorkerAvoidDT.fleeLatched(u, fires = false, releases = false))
+    assert( ! WorkerAvoidDT.fleeLatched(u, fires = false, releases = true))
+    assert( ! WorkerAvoidDT.fleeLatched(u, fires = false, releases = false))
+  }
+
+  test("damaged workers flee a remembered blade from eight tiles, and unseen damage to safety") {
+    // Owner order (BetaStar natural farm): the flee triggers on
+    // recent damage too - a remembered blade inside eight tiles
+    // or an unseen killer (damage, nothing visible near) runs
+    // the worker out instead of gathering through the swings.
+    assert(WorkerAvoidDT.damageFleeTiles == 8.0)
+    assert(WorkerAvoidDT.damageFleeRange(distTiles = 8.0, damagedRecently = true))
+    assert( ! WorkerAvoidDT.damageFleeRange(distTiles = 8.01, damagedRecently = true))
+    assert( ! WorkerAvoidDT.damageFleeRange(distTiles = 3.0, damagedRecently = false))
+    assert(WorkerAvoidDT.unseenDamageFlee(damagedRecently = true, visibleFoeNear = false))
+    assert( ! WorkerAvoidDT.unseenDamageFlee(damagedRecently = true, visibleFoeNear = true))
+    assert( ! WorkerAvoidDT.unseenDamageFlee(damagedRecently = false, visibleFoeNear = false))
+    // Latch with the damage read: fired by damage at eight,
+    // held while the blade lives, released only when gone+quiet.
+    val u = 902201
+    assert(WorkerAvoidDT.fleeLatched(u, fires = WorkerAvoidDT.damageFleeRange(8.0, damagedRecently = true), releases = false))
+    assert(WorkerAvoidDT.fleeLatched(u, fires = false, releases = false))
+    assert( ! WorkerAvoidDT.fleeLatched(u, fires = false, releases = true))
   }
 
   test("weak-army workers swarm ordinary attackers at our buildings, never DTs") {
