@@ -5,6 +5,17 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class ProduceBuildingSuite extends AnyFunSuite {
 
+  test("powered tiles sort first, stable within each side") {
+    // Owner order (cannon placement): among urgent-psi
+    // candidates a tile already inside a pylon field beats the
+    // anchor-nearest unpowered one - the seven-tile anchor is
+    // orientational, real power wins; relative order otherwise
+    // stands (stable sort).
+    val powered = Set("c", "e")
+    assert(ProduceBuilding.poweredFirst(Seq("a", "b", "c", "d", "e"), powered.contains) == Seq("c", "e", "a", "b", "d"))
+    assert(ProduceBuilding.poweredFirst(Seq.empty[String], powered.contains).isEmpty)
+  }
+
   test("urgent productions pick their site now, paced ones wait out the travel window") {
     // Owner order (vs BetaStar DT): an urgent cannon chooses its
     // foundation and sends the builder while the Forge still

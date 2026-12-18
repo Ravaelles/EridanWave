@@ -194,7 +194,7 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
         // on piles no pylon ever covered, while the choke
         // pylon's own foundation field sat unused down-list.
         val poweredTiles: Set[Tile] =
-          if (tier == 1) {
+          if (tier == 1 || (tier == 2 && request.urgent && buildingClass.requiresPsi)) {
             val completeFields = With.units.ours.view
               .filter(u => u.complete && u.transport.isEmpty &&
                 (ProxyBwapi.Races.Protoss.Pylon(u) || ProxyBwapi.Races.Protoss.Nexus(u)))
@@ -204,10 +204,18 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
               .flatMap(_.foundation).flatMap(f => Mathematics.Shapes.Pylons.tiles2(f.tile))
             (completeFields ++ assumedFields).toSet
           } else Set.empty
+        // Powered-first order (owner order vs BetaStar cannon
+        // stall): same fields as the tier-1 criterion, now also
+        // ordering the tier-2 fallback - a powered tile deeper
+        // in the list beats the anchor-nearest unpowered one.
+        val orderedCandidates =
+          if (tier >= 1 && request.urgent && buildingClass.requiresPsi)
+            ProduceBuilding.poweredFirst[Foundation](candidateFoundations, (f: Foundation) => poweredTiles.contains(f.tile))
+          else candidateFoundations
         var candidateIndex = 0
         do {
-          if (foundation.isEmpty && candidateIndex < candidateFoundations.length) {
-            foundation = Some(candidateFoundations(candidateIndex))
+          if (foundation.isEmpty && candidateIndex < orderedCandidates.length) {
+            foundation = Some(orderedCandidates(candidateIndex))
             candidateIndex += 1
           }
 
@@ -250,7 +258,7 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
               foundation = None
             }
           }
-        } while (foundation.isEmpty && candidateIndex < candidateFoundations.length)
+        } while (foundation.isEmpty && candidateIndex < orderedCandidates.length)
       }
       if (request.urgent && buildingClass.requiresPsi) {
         scan(tier = 0)
@@ -546,6 +554,15 @@ object ProduceBuilding {
   val unpoweredStageFrames: Int = 240
 
   def stageExpired(stagedFrames: Int): Boolean = stagedFrames > unpoweredStageFrames
+
+  /** Powered-first candidate order (pure for the suite, owner
+    * order vs BetaStar cannon stall): among urgent-psi
+    * candidates a tile already inside a complete or assumed
+    * pylon field beats the anchor-nearest unpowered one - the
+    * anchor distance is orientational, real power wins.
+    * Stable: relative order inside each side is preserved. */
+  def poweredFirst[T](candidates: Seq[T], powered: T => Boolean): Seq[T] =
+    candidates.sortBy(c => ! powered(c))
 
   def scanAcceptable(tier: Int, urgent: Boolean, assessment: ArchitecturalAssessment.ArchitecturalAssessment, powerFrame: Int, foreverFrames: Int, geometryPowered: Boolean = false): Boolean =
     if (tier <= 0) assessment == ArchitecturalAssessment.Accepted
