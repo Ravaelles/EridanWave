@@ -6,7 +6,7 @@ import Micro.Actions.Action
 import Micro.Actions.Basic.WorkerCombatSupport
 import Micro.Agency.Commander
 import Micro.Actions.Combat.Maneuvering.Retreat
-import Micro.Actions.Combat.Maneuvering.WorkerDarkTemplarFlee
+import Micro.Actions.Combat.Maneuvering.{WorkerAvoidDT, WorkerDarkTemplarFlee}
 import Micro.Actions.Combat.Maneuvering.StaticDefenseRepel
 import Micro.Actions.Combat.Maneuvering.Stealth
 import Micro.Actions.Combat.Decisioning.Actions.{Cast, Follow, Root}
@@ -41,6 +41,8 @@ object Fight extends Action {
     // Templar on the line first: a visible blade near a worker owns the
     // frame through the dedicated move-away manager, never through
     // Retreat - the shortest line out, supported or not.
+    if (unit.unitClass.isWorker && WorkerAvoidDT.run(unit)) return UnitControl.Claimed
+
     if (unit.unitClass.isWorker && WorkerDarkTemplarFlee.run(unit)) return UnitControl.Claimed
 
     // Miners are not a combat squad. Without a fighting warrior nearby to

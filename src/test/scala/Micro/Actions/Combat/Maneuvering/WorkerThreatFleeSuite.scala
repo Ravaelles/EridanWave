@@ -69,6 +69,21 @@ class WorkerThreatFleeSuite extends AnyFunSuite {
     assert(WorkerThreatFlee.visibleEnemyTiles == 5.0)
   }
 
+  test("worker avoid DT triggers inside three and a half tiles, holds to four and a half") {
+    // Owner order (BetaStar mineral-line massacre): workers
+    // flee an enemy Templar inside 3.5 tiles at max priority -
+    // remembered blades count while likely still there, not
+    // only fresh sightings, so the generic retreat never owns
+    // the frame the blade is already swinging through.
+    assert(WorkerAvoidDT.avoidTiles == 3.5)
+    assert(WorkerAvoidDT.inAvoidRange(distTiles = 3.5))
+    assert(WorkerAvoidDT.inAvoidRange(distTiles = 0.0))
+    assert( ! WorkerAvoidDT.inAvoidRange(distTiles = 3.51))
+    assert(WorkerAvoidDT.releaseTiles == 4.5)
+    assert( ! WorkerAvoidDT.released(distTiles = 4.5))
+    assert(WorkerAvoidDT.released(distTiles = 4.51))
+  }
+
   test("a visible foe anywhere on the line spoils the evacuation") {
     // Owner order (PvZ ling raid): per-worker sight evacuates the far
     // side of the line while lings chew the near side - the line sees

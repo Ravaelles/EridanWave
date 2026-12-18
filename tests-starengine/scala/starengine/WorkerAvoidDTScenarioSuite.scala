@@ -1,7 +1,7 @@
 package starengine
 
 import Mathematics.Points.Pixel
-import Micro.Actions.Combat.Maneuvering.{AvoidDarkTemplar, AvoidUnseenKillers, DefendBaseFromDT}
+import Micro.Actions.Combat.Maneuvering.{AvoidDarkTemplar, AvoidUnseenKillers, DefendBaseFromDT, WorkerAvoidDT}
 import ProxyBwapi.Races.Protoss
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -98,6 +98,44 @@ class WorkerAvoidDTScenarioSuite extends AnyFunSuite with StarEngineSuite {
     println(s"DIAG defend-dt treatedHp=$treatedHp controlHp=$controlHp")
     assert(treatedHp < Protoss.DarkTemplar.maxTotalHealth, "the cooling dragoon never engaged the blade at the buildings")
     assert(controlHp == Protoss.DarkTemplar.maxTotalHealth, "the formation control shot the blade without the leg - the scenario does not discriminate")
+  }
+
+  test("the dedicated avoid runs straight out where the generic retreat dies sooner") {
+    // Owner order (BetaStar mineral-line massacre): inside
+    // 3.5 tiles the dedicated avoid owns the frame - straight
+    // away from the blade, remembered or seen. Control mirrors
+    // the generic retreat: run for the home corner and stop.
+    // Death frame decides (the blade is faster than the probe;
+    // straight-line flight buys the most ground).
+    class AvoidPilot extends Pilot {
+      override def direct(me: Body, world: World): Directive = {
+        val dt = world.foes.view.filter(f => f.alive && f.kind == Protoss.DarkTemplar).sortBy(me.dist).headOption.getOrElse(return Hold)
+        val edge = (me.dist(dt) - Constraints.PushApart.radiusOf(me) - Constraints.PushApart.radiusOf(dt)) / 32.0
+        if (WorkerAvoidDT.inAvoidRange(edge)) {
+          val away = AvoidUnseenKillers.awayFrom(
+            Pixel(me.x.toInt, me.y.toInt), Pixel(dt.x.toInt, dt.y.toInt), WorkerAvoidDT.fleeTiles)
+          MoveTo(away.x.toDouble, away.y.toDouble)
+        } else Hold
+      }
+    }
+
+    def runAvoidPilot(pilot: Pilot): Int = {
+      val probe = new Body(Protoss.Probe, 240.0, 600.0, Protoss.Probe.maxTotalHealth)
+      val dt = new Body(Protoss.DarkTemplar, 240.0, 240.0, Protoss.DarkTemplar.maxTotalHealth)
+      dt.cloaked = true
+      val pilots: Map[Body, Pilot] = Map[Body, Pilot](
+        probe -> pilot,
+        dt -> new Pilots.AttackMove(w => w.ours, (_, _) => true, (240.0, 600.0)))
+      val world = new World(Seq(probe), Seq(dt), pilots, Seq.empty)
+      var f = 0
+      while (f < 1200 && probe.alive) { world.step(); f += 1 }
+      if (probe.alive) 1200 else f
+    }
+
+    val treatedFrames = runAvoidPilot(new AvoidPilot)
+    val controlFrames = runAvoidPilot(new HomeCornerPilot)
+    println(s"DIAG worker-avoid-dt treatedFrames=$treatedFrames controlFrames=$controlFrames")
+    assert(treatedFrames > controlFrames, "the dedicated avoid died no later than the generic corner retreat - the scenario does not discriminate")
   }
 
   test("dodging the blades keeps the probes alive where the corner run dies") {

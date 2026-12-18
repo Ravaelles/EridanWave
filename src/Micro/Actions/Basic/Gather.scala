@@ -5,7 +5,7 @@ import Lifecycle.With
 import Mathematics.{Maff, WoundMargin}
 import Micro.Actions.Action
 import Micro.Actions.Combat.Maneuvering.Retreat
-import Micro.Actions.Combat.Maneuvering.WorkerThreatFlee
+import Micro.Actions.Combat.Maneuvering.{WorkerAvoidDT, WorkerThreatFlee}
 import Micro.Actions.Combat.Tactics.Potshots.Potshot
 import Micro.Actions.Scouting.CitadelSweep
 import Micro.Targeting.Target
@@ -44,6 +44,11 @@ object Gather extends Action {
       && e.pixelsToGetInRange(miner, resource.pixel) < defenseRadiusPixels)))
   
   override def perform(unit: FriendlyUnitInfo): UnitControl = {
+
+    // Worker avoid DT first (owner order, BetaStar mineral-line
+    // massacre): a blade inside 3.5 tiles owns the frame before
+    // any mining logic - straight out, never the generic retreat.
+    if (WorkerAvoidDT.run(unit)) return UnitControl.Claimed
 
     def resource = unit.agent.toGather.get
 
