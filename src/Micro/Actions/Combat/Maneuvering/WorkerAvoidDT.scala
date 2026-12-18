@@ -39,20 +39,12 @@ object WorkerAvoidDT extends BehaviorContract {
     * close to the miner owns the frame outright. */
   val avoidTiles: Double = 3.5
 
-  /** Release radius, in edge tiles (owner order band): the
-    * straight run holds past the entry edge by a full tile. */
-  val releaseTiles: Double = 4.5
-
   /** Escape stride straight away from the blade, in tiles. */
   val fleeTiles: Double = 10.0
 
   /** Inside the avoid radius (pure tiles for the suite). */
   def inAvoidRange(distTiles: Double): Boolean =
     distTiles <= avoidTiles
-
-  /** Past the release radius (pure tiles for the suite). */
-  def released(distTiles: Double): Boolean =
-    distTiles > releaseTiles
 
   private val fleeing = new Latch
 

@@ -94,6 +94,10 @@ object EngageCore extends BehaviorContract {
 
   def run(unit: FriendlyUnitInfo, combat: Combat): Boolean = {
     if ( ! appliesToUnit(unit)) return false
+    // Intent gate (review fix): a hull whose squad intent forbids
+    // fighting (morphing, held retreat vintages) is never pulled
+    // into a chase by the core - posture owns that frame.
+    if ( ! unit.squadIntent.canFight) return false
 
     val target = Maff.minBy(unit.matchups.targets.view.filter(t =>
       t.alive && t.visible && unit.canAttack(t)))(unit.pixelDistanceEdge(_))
