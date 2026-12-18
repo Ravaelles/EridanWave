@@ -10,15 +10,15 @@ import scala.collection.mutable
  * Build latency stamps (owner order, Steamhammer zero-build +
  * BetaStar cannon strand): one greppable line per link of the
  * want-to-warp chain - the sim first refuses a building
- * (BUILDWANT), a producer takes the want (the earlier of the
- * sim latch and its own creation frame), a foundation sticks,
- * the warp starts (BUILDLATENCY with elapsed seconds per
- * segment). Buildings the sim never lets through die as
- * BUILDWANT episodes beside the denied histograms; buildings
- * that warp stamp their full split so the next stall names
- * its segment instead of the whole chain. Lines ride the
- * CherryVis log channel (uncapped) and the error ledger
- * (aggregated counts per class).
+ * (BUILDWANT episode per class), a producer commissions at
+ * its creation frame (consuming the episode latch), a
+ * foundation sticks, a builder dispatches, the warp starts
+ * (BUILDLATENCY with elapsed seconds per segment). Buildings
+ * the sim never lets through die as BUILDWANT episodes beside
+ * the denied histograms; buildings that warp stamp their full
+ * split so the next stall names its segment instead of the
+ * whole chain. Lines ride the CherryVis log channel
+ * (uncapped) and the error ledger (aggregated per class).
  */
 object BuildLatency {
 
@@ -51,20 +51,26 @@ object BuildLatency {
     }
   }
 
-  /** The producer's want frame: the sim-denial latch when one
-    * stands for this class (consumed), else producer creation. */
-  def takeWanted(buildingClass: UnitClass, producerFrame: Int): Int = {
+  /** Producer commissioning: the want frame IS the producer's
+    * creation frame (the sim-denial latch only marks episodes -
+    * the seeded template queue denies every class at frame 0,
+    * which would poison early latencies with queue archaeology).
+    * Consumes this class's episode latch so the next denial
+    * re-marks BUILDWANT. */
+  def commissioned(buildingClass: UnitClass, producerFrame: Int): Int = {
     guard(producerFrame)
-    simWant.remove(buildingClass).map(want => math.min(want, producerFrame)).getOrElse(producerFrame)
+    simWant.remove(buildingClass)
+    producerFrame
   }
 
   /** Warp-start stamp: total want-to-warp seconds with the
-    * foundation split named (a missing foundation frame reads
+    * foundation and dispatch splits named (missing frames read
     * as the warp frame - the trainee arrived unannounced). */
-  def noteCommissioned(buildingClass: UnitClass, wantFrame: Int, foundationFrame: Int, warpFrame: Int, urgent: Boolean): Unit = {
+  def noteCommissioned(buildingClass: UnitClass, wantFrame: Int, foundationFrame: Int, dispatchedFrame: Int, warpFrame: Int, urgent: Boolean): Unit = {
     guard(warpFrame)
     val foundation = if (foundationFrame < 0) warpFrame else foundationFrame
-    val line = f"BUILDLATENCY $buildingClass want@$wantFrame foundation@$foundation warp@$warpFrame total=${seconds(wantFrame, warpFrame)}%.1fs toFoundation=${seconds(wantFrame, foundation)}%.1fs toWarp=${seconds(foundation, warpFrame)}%.1fs urgent=$urgent"
+    val dispatched = if (dispatchedFrame < 0) warpFrame else dispatchedFrame
+    val line = f"BUILDLATENCY $buildingClass want@$wantFrame foundation@$foundation dispatched@$dispatched warp@$warpFrame total=${seconds(wantFrame, warpFrame)}%.1fs toFoundation=${seconds(wantFrame, foundation)}%.1fs toDispatch=${seconds(foundation, dispatched)}%.1fs toWarp=${seconds(dispatched, warpFrame)}%.1fs urgent=$urgent"
     CherryVis.log(line)
     ErrorLedger.note(
       "BuildLatency.at." + buildingClass.toString,

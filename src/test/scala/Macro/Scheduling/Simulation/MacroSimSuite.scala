@@ -29,13 +29,17 @@ class MacroSimSuite extends AnyFunSuite {
     assert(BuildLatency.seconds(fromFrame = 0, toFrame = 240) == 10.0)
     assert(BuildLatency.seconds(fromFrame = 100, toFrame = 100) == 0.0)
     assert(BuildLatency.seconds(fromFrame = 200, toFrame = 100) == 0.0)
+    // The producer's want is its own creation frame (the sim
+    // denial latch only marks the episode; the seeded template
+    // queue denies everything at frame 0, which would poison
+    // every early latency). Commissioning consumes the latch.
     BuildLatency.noteDenied(Protoss.Pylon, frame = 500)
-    assert(BuildLatency.takeWanted(Protoss.Pylon, producerFrame = 620) == 500)
-    assert(BuildLatency.takeWanted(Protoss.Pylon, producerFrame = 620) == 620)
+    assert(BuildLatency.commissioned(Protoss.Pylon, producerFrame = 620) == 620)
+    assert(BuildLatency.commissioned(Protoss.Pylon, producerFrame = 620) == 620)
     // Frames restart per game: a backwards frame clears stale
     // wants and re-latches the new episode.
     BuildLatency.noteDenied(Protoss.Gateway, frame = 700)
     BuildLatency.noteDenied(Protoss.Gateway, frame = 50)
-    assert(BuildLatency.takeWanted(Protoss.Gateway, producerFrame = 90) == 50)
+    assert(BuildLatency.commissioned(Protoss.Gateway, producerFrame = 90) == 90)
   }
 }
