@@ -17,19 +17,13 @@ class BehaviorCoverageSuite extends AnyFunSuite {
   private val fight: Map[String, Seq[String]] = Map(
     "TopPriority" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
     "Walk" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
-    "Aim" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
-    "DragoonStand" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
     "Retreat" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
     "ForceRally" -> Seq("Micro.Actions.Combat.Decisioning.TechniqueStageGatesSuite"),
-    "ContainFire" -> Seq("Micro.Actions.Combat.Decisioning.EngageStageGatesSuite"),
+    "EngageCore" -> Seq("Micro.Actions.Combat.Decisioning.Combat.Shared.EngageCoreSuite"),
     "ClusterRejoin" -> Seq(
       "Micro.Actions.Combat.Decisioning.EngageStageGatesSuite",
       "Tactic.Squads.Decisions.ClusterCohesionSuite"),
     "Formation" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
-    "Volley" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
-    "Kite" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
-    "Close" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
-    "ForceAttack" -> Seq("Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"),
     "CoolingSlide" -> Seq(
       "Micro.Actions.Combat.Decisioning.DuelStageGatesSuite"))
 

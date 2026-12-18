@@ -53,7 +53,7 @@ class FightFlowOrderSuite extends AnyFunSuite {
 
   test("kite yields, then dances") {
     val stages = FightFlow.order.toMap.apply(FightPhase.Kite)
-    assert(stages.map(_._1.name) == Vector("Kite"))
+    assert(stages.map(_._1.name) == Vector("EngageCore"))
   }
 
   test("retreat walks, then force-rallies") {
@@ -64,8 +64,9 @@ class FightFlowOrderSuite extends AnyFunSuite {
   }
 
   test("shoot aims, stands, contains and volleys") {
+    // Minimal-core phase 2: one core stage owns the shoot slot.
     val stages = FightFlow.order.toMap.apply(FightPhase.Shoot)
-    assert(stages.map(_._1.name) == Vector("Aim", "DragoonStand", "ContainFire", "Volley"))
+    assert(stages.map(_._1.name) == Vector("EngageCore"))
   }
 
   test("dress forms and rejoins before any close") {
@@ -74,9 +75,10 @@ class FightFlowOrderSuite extends AnyFunSuite {
   }
 
   test("close charges, then forces") {
+    // Minimal-core phase 2: the core stage owns the close slot too.
     val stages = FightFlow.order.toMap.apply(FightPhase.Close)
-    assert(stages.map(_._1.name) == Vector("Close", "ForceAttack"))
-    assert(stages.map(_._2) == Vector(true, true))
+    assert(stages.map(_._1.name) == Vector("EngageCore"))
+    assert(stages.map(_._2) == Vector(true))
   }
 
   test("the march walks") {

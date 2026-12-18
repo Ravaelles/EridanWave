@@ -137,25 +137,24 @@ class SquadStateSuite extends AnyFunSuite {
   test("each state owns its behavior list, nothing more") {
     assert(Chaotic.allowed == Set(
       "ClusterRejoin", "Walk", "CoolingSlide",
-      "TopPriority", "Aim", "ForceRally"))
+      "TopPriority", "EngageCore", "ForceRally"))
     assert(FormationPending.allowed == Set(
-      "Formation", "ForceAttack", "Kite",
+      "Formation",
       "ClusterRejoin", "Walk", "CoolingSlide",
-      "TopPriority", "Aim", "ForceRally"))
+      "TopPriority", "EngageCore", "ForceRally"))
     assert(FormationReady.allowed == Set(
-      "Formation", "ForceAttack",
+      "Formation",
       "ClusterRejoin", "Walk", "CoolingSlide",
-      "ContainFire",
-      "TopPriority", "Aim", "ForceRally"))
+      "EngageCore",
+      "TopPriority", "ForceRally"))
     assert(Fighting.allowed == Set(
-      "Volley", "Kite", "Close", "ForceAttack", "ContainFire", "CoolingSlide",
-      "DragoonStand",
+      "EngageCore", "CoolingSlide",
       "ClusterRejoin", "Walk",
-      "TopPriority", "Aim", "ForceRally",
+      "TopPriority", "ForceRally",
       "Retreat"))
     assert(Withdrawing.allowed == Set(
       "Retreat",
-      "TopPriority", "Aim", "ForceRally",
+      "TopPriority", "EngageCore", "ForceRally",
       "ClusterRejoin", "Walk", "CoolingSlide"))
   }
 

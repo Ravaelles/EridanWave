@@ -62,9 +62,9 @@ object SquadState extends PerGame {
    * real stage, so neither side drifts silently.
    */
   val SurvivalPack: Set[String] = Set(
-    "TopPriority", "Aim", "ForceRally")
+    "TopPriority", "EngageCore", "ForceRally")
   val FormationPack: Set[String] = Set(
-    "Formation", "ForceAttack")
+    "Formation")
   val MarchPack: Set[String] = Set(
     "ClusterRejoin", "Walk", "CoolingSlide")
   // HuntPack parked with its stages in src-unused/ (core-cut): no
@@ -72,10 +72,9 @@ object SquadState extends PerGame {
   // git mv back plus re-adding the name here.
   val HuntPack: Set[String] = Set()
   val ArcFirePack: Set[String] = Set(
-    "ContainFire")
+    "EngageCore")
   val DuelPack: Set[String] = Set(
-    "Volley", "Kite", "Close", "ForceAttack", "ContainFire",
-    "CoolingSlide", "DragoonStand")
+    "EngageCore", "CoolingSlide")
   /** Wounded-duel kite (owner order, 1DragWounded): a hull below the
    * contact-survival floor kites even while its squad still drills -
    * the line forms for the living, the dying hull runs through the
@@ -83,7 +82,7 @@ object SquadState extends PerGame {
    * duel close below would donate it the same); healthy hulls keep
    * today's drill discipline. */
   val KitePack: Set[String] = Set(
-    "Kite")
+    "EngageCore")
   val RetreatPack: Set[String] = Set(
     "Retreat")
 

@@ -1,7 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Combat
 
-import Micro.Actions.Combat.Decisioning.Combat.Engage.{CloseDuelStage, ClusterRejoinStage, ContainFireStage, CoolingSlideDuelStage, ForcedAttackDuelStage, FormationDuelStage, KiteDuelStage, VolleyDuelStage}
-import Micro.Actions.Combat.Decisioning.Combat.Technique.{AimStage, DragoonStandStage, ForceRallyToPackStage, RetreatStage, TopPriorityStage, WalkStage}
+import Micro.Actions.Combat.Decisioning.Combat.Engage.{ClusterRejoinStage, CoolingSlideDuelStage, EngageCoreStage, FormationDuelStage}
+import Micro.Actions.Combat.Decisioning.Combat.Technique.{ForceRallyToPackStage, RetreatStage, TopPriorityStage, WalkStage}
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 
 import Micro.Actions.BehaviorContract
@@ -36,23 +36,24 @@ object FightFlow extends BehaviorContract {
     FightPhase.Retreat -> Vector(
       (RetreatStage, false),
       (ForceRallyToPackStage, false)),
+    // Engage core (minimal-core phase 2, owner order): one
+    // stage owns Shoot, Kite and Close - shoot loaded in reach,
+    // chase distant/fleeing, kite cooling ranged (delegated).
+    // Aim/DragoonStand/ContainFire/Volley/KiteDuel/Close/
+    // ForcedAttack left the table (files deleted in phase 5).
     FightPhase.Shoot -> Vector(
-      (AimStage, false),
-      (DragoonStandStage, false),
-      (ContainFireStage, true),
-      (VolleyDuelStage, true)),
+      (EngageCoreStage, true)),
     FightPhase.Kite -> Vector(
-      (KiteDuelStage, true)),
+      (EngageCoreStage, true)),
     FightPhase.Dress -> Vector(
       (FormationDuelStage, true),
       (ClusterRejoinStage, true)),
     FightPhase.Close -> Vector(
-      (CloseDuelStage, true),
-      (ForcedAttackDuelStage, true)),
+      (EngageCoreStage, true)),
     FightPhase.March -> Vector(
       (WalkStage, false)))
 
   /** Every dispatched stage, for the registry and permission suites. */
   val allStages: Vector[BehaviorStage] =
-    order.flatMap(_._2.map(_._1)) :+ CoolingSlideDuelStage
+    (order.flatMap(_._2.map(_._1)) :+ CoolingSlideDuelStage).distinct
 }
