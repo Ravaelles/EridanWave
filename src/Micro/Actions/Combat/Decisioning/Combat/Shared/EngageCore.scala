@@ -127,18 +127,47 @@ object EngageCore extends BehaviorContract {
         case Move.Kite =>
           KiteAwayBehavior.run(unit, combat)
         case Move.KiteBlade =>
-          // Wounded-blade step (owner order): straight back out
-          // of the swipe, two tiles past the victim's edge -
-          // the ling follows into the loaded swing instead of
-          // trading through the cooldown.
-          val away = unit.pixel.project(t.pixel, -(unit.pixelDistanceEdge(t) + 64.0)).walkablePixel
-          unit.agent.act("EngageCore")
-          unit.agent.forceTo(away)
-          Commander.move(unit)
-          true
+          kiteBladeStep(unit, t)
         case Move.Pass =>
           false
       }
     })
+  }
+
+  /** Wounded-blade step (owner order): straight back out of
+    * the swipe, two tiles past the victim's edge - the ling
+    * follows into the loaded swing instead of trading
+    * through the cooldown. */
+  private def kiteBladeStep(unit: FriendlyUnitInfo, t: ProxyBwapi.UnitInfo.UnitInfo): Boolean = {
+    val away = unit.pixel.project(t.pixel, -(unit.pixelDistanceEdge(t) + 64.0)).walkablePixel
+    unit.agent.act("EngageCore")
+    unit.agent.forceTo(away)
+    Commander.move(unit)
+    true
+  }
+
+  /** Blade-kite as a pre-rush claim (owner order, Steamhammer
+    * lings): Fight calls this before BeRushingZealot - the
+    * rush brain otherwise owns every early zealot frame and
+    * the blade trades through its cooldown standing, and in
+    * base-defense states the state-exclusive dispatch never
+    * consults the duel phases this core sits in. Only the
+    * KiteBlade verdict executes; everything else passes. */
+  def runBladeKite(unit: FriendlyUnitInfo): Boolean = {
+    if ( ! appliesToUnit(unit)) return false
+    if ( ! unit.squadIntent.canFight) return false
+
+    val target = Maff.minBy(unit.matchups.targets.view.filter(t =>
+      t.alive && t.visible && unit.canAttack(t)))(unit.pixelDistanceEdge(_))
+
+    target.exists(t =>
+      woundedZealotKites(
+        isZealot = Protoss.Zealot(unit),
+        vsZerg = With.enemies.exists(_.isZerg),
+        wounded = unit.totalHealth < unit.unitClass.maxTotalHealth,
+        cooldownLeft = unit.cooldownLeft,
+        targetMelee = t.unitClass.melee) &&
+      ! (t.canMove && Maff.isTowards(unit.pixel, t.pixel, t.angleRadians)) &&
+      kiteBladeStep(unit, t))
   }
 }
