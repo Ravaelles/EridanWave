@@ -53,7 +53,7 @@ Rule for this file: decided items leave (git log keeps them); only live question
 
 ## Open decisions (2026-12-17 evening, owner call needed)
 
-1. **DT-hold ladder proof - GRIND RUNNING** (owner ordered gry do skutku 2026-12-17): `/tmp/opencode/grind.sh` plays BetaStar games back-to-back (cap 12) until our plan rolls PvPDT (Strategy board), then the pin (bar 400 + HoldLine at main choke until first complete DT) gets verified in that game's trace. Started 18 Dec 10:29 local on top of jar `08e7609fd` (anchor-7 + expansion units in; engine commits do not touch the jar). Kernel-pinned already; ladder pin still unexercised until a PvPDT game lands.
+1. **DT-hold ladder proof - GRIND EXHAUSTED, NO PvPDT** (owner ordered gry do skutku 2026-12-17): 12 BetaStar games 18 Dec (jar `08e7609fd`), all defeats; Strategy board read every trace: PvPGateCore x6, empty x6 (short games, dead by ~8 min before any strategy stamp), PvPDT substring count = 1 per trace (legend key only). Combined with ~15 earlier verification games: ~27 straight games without our plan ever narrowing to PvPDT - PvPDT is one `addChoice` under PvPGateCore (`PvPStrategies.scala:27`), blacklisted vs a robo fingerprint, and BetaStar games here never leave GateCore. Kernel-pinned (ClusterPosture rows); ladder pin still unexercised. Owner call pending: more grinding vs accept kernel-only vs touch plan selection.
 
 ## Session discoveries worth keeping (2026-12-17, BetaStar cannon saga + wall-in verdict + engine round)
 
