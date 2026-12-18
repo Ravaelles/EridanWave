@@ -408,7 +408,7 @@ object ProtossWallIn extends BehaviorContract {
       if (fleeing || zealotInsideHold(distTiles)) {
         val meleeNearDragoon = With.units.ours.exists(o =>
           o.alive && Protoss.Dragoon(o) && With.units.enemy.exists(e =>
-            e.alive && e.unitClass.melee && e.unitClass.isWarrior &&
+            e.alive && e.visible && e.unitClass.melee && e.unitClass.isWarrior &&
               e.pixelDistanceEdge(o) * Maff.inv32 < zealotMeleeGuardTiles))
         if ( ! fleeing && zealotMayApproach(unit.shieldPoints, meleeNearDragoon)) return false
 

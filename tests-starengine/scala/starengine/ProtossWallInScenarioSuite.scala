@@ -499,7 +499,7 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
           fires    = ProtossWallIn.zealotInsideFloor(edgeTiles),
           releases = ! ProtossWallIn.zealotInsideHold(edgeTiles),
           initial  = false)
-        val meleeNear = foeMelee.alive &&
+        val meleeNear = foeMelee.alive && foeMelee.seenByOpponent &&
           (foeMelee.dist(dragoon) - Constraints.PushApart.radiusOf(foeMelee) -
             Constraints.PushApart.radiusOf(dragoon)) / 32.0 < ProtossWallIn.zealotMeleeGuardTiles
         if ( ! fleeing && ProtossWallIn.zealotInsideHold(edgeTiles) &&
