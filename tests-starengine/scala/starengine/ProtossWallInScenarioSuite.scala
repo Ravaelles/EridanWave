@@ -409,7 +409,9 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
     // Owner order: shields at the hold floor or better, no attack
     // started in 35 frames, not attacking now, position unchanged
     // for 5 frames - one 0.1-tile step toward the piece per quiet
-    // window. The pilot mirrors creepReady on engine reads
+    // window; a loaded gun at the shield floor steps the same way
+    // without waiting for the quiet window (BetaStar creep flap).
+    // The pilot mirrors creepReady + gunLoaded on engine reads
     // (pooled hp stands in for shields; attack frames stamp when
     // the target enters reach; position history is the pilot's
     // own 5-frame lookback). Control holds forever; the low-
@@ -432,11 +434,16 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
             val (px, py) = history(frame - ProtossWallIn.creepStillFrames)
             math.hypot(me.x - px, me.y - py) / 32.0
           } else 0.0
-        if (withCreep && ProtossWallIn.creepReady(
+        // Mirror of the shipped verdict inputs: the quiet creep
+        // window, or a loaded gun at the shield floor (owner
+        // order vs the BetaStar creep flap) - the stripped arm
+        // below the floor still never creeps.
+        if (withCreep && (ProtossWallIn.creepReady(
           shieldPoints = me.hp.toInt,
           framesSinceAttack = frame - lastAttackFrame,
           attackingNow = false,
-          movedTiles = movedTiles)) {
+          movedTiles = movedTiles) ||
+          (ProtossWallIn.gunLoaded(me.cooldownLeft) && ProtossWallIn.shieldsHold(me.hp.toInt)))) {
           val dx = target.x - me.x
           val dy = target.y - me.y
           val d = math.max(1.0, math.hypot(dx, dy))

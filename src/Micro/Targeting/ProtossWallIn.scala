@@ -192,6 +192,13 @@ object ProtossWallIn extends BehaviorContract {
   def creepReady(shieldPoints: Int, framesSinceAttack: Int, attackingNow: Boolean, movedTiles: Double): Boolean =
     shieldsHold(shieldPoints) && framesSinceAttack > creepQuietFrames && ! attackingNow && movedTiles <= 0.0
 
+  /** Loaded gun (pure cooldown for the suite, owner order vs
+    * the BetaStar creep flap): a chewer standing with nothing
+    * hittable and a ready gun steps forward instead of
+    * planting - the tenth-tile creep no longer waits on
+    * parity, wounds or the quiet window. */
+  def gunLoaded(cooldownLeft: Int): Boolean = cooldownLeft == 0
+
   /** Weak static-defense standoff, in tiles (owner order): at or
     * below the weak threshold the hull never trades with
     * defensive buildings and keeps past this edge distance -
@@ -218,8 +225,11 @@ object ProtossWallIn extends BehaviorContract {
    *    cooling-low, below the squad mean under fire, or pressed
    *    close - otherwise stand and shoot;
    * 3. nothing hittable: creep a tenth tile at the wall while
-   *    the mission stands (parity, wounded, or quiet hulls) -
-   *    retreat and formation never own a mission dragoon;
+   *    the mission stands (parity, wounded, quiet, a loaded
+   *    gun, or no advance pick - standing dragoons with
+   *    cooldown zero step forward every ready frame, never
+   *    plant) - retreat and
+   *    formation never own a mission dragoon;
    * 4. otherwise advance on the pick (masonry walk-in).
    * Only a stripped hull with nothing to shoot, a hull outside
    * the trigger, or a pieceless choke declines.
@@ -259,7 +269,8 @@ object ProtossWallIn extends BehaviorContract {
       hasPieces: Boolean,
       atParity: Boolean,
       quietReady: Boolean,
-      weakNearStatic: Boolean = false): Verdict = {
+      weakNearStatic: Boolean = false,
+      hasAdvancePick: Boolean = true): Verdict = {
     if (stepBackWhenAttacked(underAttack, edgeTilesToCannon)) return Verdict.StepBackAttacked
     if (edgeTilesToCannon < cannonStandTiles) return Verdict.StepOutOfCannon
     if (weakNearStatic) return Verdict.StepOutOfCannon
@@ -272,7 +283,7 @@ object ProtossWallIn extends BehaviorContract {
     }
 
     if ( ! shieldsUpNow || ! insideTrigger || ! hasPieces) return Verdict.Decline
-    if (atParity || wounded || quietReady) return Verdict.CreepForward
+    if (atParity || wounded || quietReady || gunLoaded(cooldownLeft) || ! hasAdvancePick) return Verdict.CreepForward
 
     Verdict.Advance
   }
@@ -445,6 +456,31 @@ object ProtossWallIn extends BehaviorContract {
       With.framesSince(unit.lastFrameStartingAttack),
       unit.order == Orders.AttackUnit,
       unit.pixelDistanceCenter(unit.previousPixel(creepStillFrames)) * Maff.inv32)
+    // Advance pick (one vintage, gathered for the verdict):
+    // the masonry the Advance leg would attack - guns in reach
+    // first, then the nearest chewable piece, then approachable
+    // far masonry. The approach tier obeys the same pick rule:
+    // walking at a vetoed cannon to stand next to it is the same
+    // donation one frame later, so far masonry owns the walk in
+    // and nothing owns a vetoed gun. Approach floor: a piece
+    // inside the cannon ring is never walked at - the walk-in
+    // crosses the floor, the floor steps back out, and the hull
+    // flaps on the ring edge (chewable, already in range, is
+    // exempt: standing at the ring shooting inward costs no
+    // walk). No pick at all: decide() reads CreepForward -
+    // Advance declining handed the frame to formation dress
+    // and the hull planted (BetaStar f7803 flap).
+    val hittableGuns = if (weakVsStatic) Seq.empty else chewable.filter(_.unitClass.isStaticDefense)
+    val approachable = pieces.view.filter(p =>
+      (! weakVsStatic || ! p.unitClass.isStaticDefense) &&
+      p.tile.groundTiles(home) < cannonGround &&
+        Maff.minBy(With.units.enemy.view.filter(e =>
+          e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(p.pixelDistanceEdge(_))
+          .forall(cannon => p.pixelDistanceEdge(cannon) * Maff.inv32 >= cannonStandTiles) &&
+        CannonDiscipline.mayPickCannon(Protoss.PhotonCannon(p), advantaged, inOurRange = false)).toSeq
+    val advancePick = NearestShot.weakestGun(hittableGuns)
+      .orElse(Maff.minBy(chewable)(_.pixelDistanceCenter(centroid)))
+      .orElse(Maff.minBy(approachable)(_.pixelDistanceCenter(centroid)))
 
     // One verdict (decide above); this match only executes it.
     val verdict = decide(
@@ -464,7 +500,8 @@ object ProtossWallIn extends BehaviorContract {
       hasPieces = pieces.nonEmpty,
       atParity = atParity,
       quietReady = quietReady,
-      weakNearStatic = weakNearStatic)
+      weakNearStatic = weakNearStatic,
+      hasAdvancePick = advancePick.isDefined)
 
     verdict match {
       case Verdict.Decline => false
@@ -534,8 +571,9 @@ object ProtossWallIn extends BehaviorContract {
       case Verdict.CreepForward =>
         // Creep (owner order): nothing hittable - a tenth-tile
         // step at the nearest wall building instead of planting
-        // (parity, wounded and quiet hulls all land here; the
-        // floor legs above already guarded this frame's ground).
+        // (parity, wounded, quiet, loaded-gun and no-pick hulls
+        // all land here; the floor legs above already guarded
+        // this frame's ground).
         Maff.minBy(pieces)(unit.pixelDistanceEdge(_)).exists(piece => {
           unit.agent.act("ProtossWallCreep")
           Commander.move(unit, unit.pixel.project(piece.pixel, creepStepTiles * 32.0).walkablePixel)
@@ -570,28 +608,11 @@ object ProtossWallIn extends BehaviorContract {
         // frame the mission designates - the flap this leg exists to
         // end. Called from TopPriority, this leg claims the frame
         // outright and issues the attack itself.
-        val hittableGuns = if (weakVsStatic) Seq.empty else chewable.filter(_.unitClass.isStaticDefense)
-        // The approach tier obeys the same pick rule: walking at a vetoed
-        // cannon to stand next to it is the same donation one frame later,
-        // so far masonry owns the walk in and nothing owns a vetoed gun.
-        // No pick means no order: the duel owns a quiet frame outright
-        // instead of holding a stale destination under the guns.
-        // Approach floor (review fix): a piece standing inside the
-        // cannon ring is never walked at - the walk-in crosses the
-        // floor, the floor steps back out, and the hull flaps on the
-        // ring edge forever. Chewable (already in range) is exempt:
-        // standing at the ring shooting inward costs no walk.
-        val approachable = pieces.view.filter(p =>
-          (! weakVsStatic || ! p.unitClass.isStaticDefense) &&
-          p.tile.groundTiles(home) < cannonGround &&
-            Maff.minBy(With.units.enemy.view.filter(e =>
-              e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(p.pixelDistanceEdge(_))
-              .forall(cannon => p.pixelDistanceEdge(cannon) * Maff.inv32 >= cannonStandTiles) &&
-            CannonDiscipline.mayPickCannon(Protoss.PhotonCannon(p), advantaged, inOurRange = false)).toSeq
-        val pick = NearestShot.weakestGun(hittableGuns)
-          .orElse(Maff.minBy(chewable)(_.pixelDistanceCenter(centroid)))
-          .orElse(Maff.minBy(approachable)(_.pixelDistanceCenter(centroid)))
-        pick.foreach(piece => {
+        // The pick was gathered above for the verdict (advancePick):
+        // reaching this branch with no pick cannot happen - decide()
+        // reads a missing pick as CreepForward, so the frame is
+        // never declined back to formation dress from here.
+        advancePick.foreach(piece => {
           unit.agent.toAttack = Some(piece)
           unit.agent.toAttackSource = "wall-in"
           // Weak chewers stand a tile and a half further out (owner
@@ -613,7 +634,7 @@ object ProtossWallIn extends BehaviorContract {
             Commander.attack(unit, piece)
           }
         })
-        pick.isDefined
+        advancePick.isDefined
         }
     }
   }

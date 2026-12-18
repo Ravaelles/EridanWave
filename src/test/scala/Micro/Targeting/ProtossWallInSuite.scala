@@ -121,6 +121,8 @@ class ProtossWallInSuite extends AnyFunSuite {
     assert( ! ProtossWallIn.creepReady(shieldPoints = 20, framesSinceAttack = 35, attackingNow = false, movedTiles = 0.0))
     assert( ! ProtossWallIn.creepReady(shieldPoints = 20, framesSinceAttack = 36, attackingNow = true, movedTiles = 0.0))
     assert( ! ProtossWallIn.creepReady(shieldPoints = 20, framesSinceAttack = 36, attackingNow = false, movedTiles = 0.01))
+    assert(ProtossWallIn.gunLoaded(0))
+    assert( ! ProtossWallIn.gunLoaded(1))
   }
 
   test("one verdict owns the hull: survival, kite, shoot, creep, advance, decline") {
@@ -147,10 +149,11 @@ class ProtossWallInSuite extends AnyFunSuite {
         hasPieces: Boolean = true,
         atParity: Boolean = false,
         quietReady: Boolean = false,
-        weakNearStatic: Boolean = false): ProtossWallIn.Verdict =
+        weakNearStatic: Boolean = false,
+        hasAdvancePick: Boolean = true): ProtossWallIn.Verdict =
       ProtossWallIn.decide(underAttack, edgeTiles, shields, cooldown, canFight,
         worker, warrior, pieceInRange, wounded, belowMeanAttacked, foeClose,
-        shieldsUpNow, insideTrigger, hasPieces, atParity, quietReady, weakNearStatic)
+        shieldsUpNow, insideTrigger, hasPieces, atParity, quietReady, weakNearStatic, hasAdvancePick)
 
     import ProtossWallIn.Verdict._
     // Survival first, even with a victim in reach.
@@ -174,8 +177,21 @@ class ProtossWallInSuite extends AnyFunSuite {
     assert(decide(atParity = true) == CreepForward)
     assert(decide(quietReady = true) == CreepForward)
     assert(decide(wounded = true) == CreepForward)
-    // Advantage with nothing in reach advances on the pick.
-    assert(decide() == Advance)
+    // Loaded gun (owner order vs BetaStar creep flap, f7803
+    // series): standing with cooldown zero steps forward a
+    // tenth tile instead of planting - parity, wounds and the
+    // quiet window no longer gate the step. The flap it ends:
+    // creep claimed one frame, Advance-with-no-pick declined
+    // the next, and formation dress walked the hull back.
+    assert(decide() == CreepForward)
+    assert(decide(cooldown = 1) == Advance)
+    // No advance pick (owner order, same flap): every piece
+    // vetoed or inside the ring meant Advance declined and
+    // formation dress stole the frame - the hull creeps its
+    // tenth tile and claims the frame instead.
+    assert(decide(cooldown = 1, hasAdvancePick = false) == CreepForward)
+    // Advantage with a cooling gun advances on the pick.
+    assert(decide(cooldown = 40) == Advance)
     // Weak vs static defense (owner order): at or below 60 total
     // HP the hull never trades with defensive buildings and
     // keeps past 7.5 edge tiles - survival outranks even a
@@ -186,8 +202,11 @@ class ProtossWallInSuite extends AnyFunSuite {
     assert(ProtossWallIn.weakStaticTooClose(7.49))
     assert( ! ProtossWallIn.weakStaticTooClose(7.5))
     assert(decide(warrior = true, weakNearStatic = true) == StepOutOfCannon)
-    // canFight false kills engagement but not the mission claim.
-    assert(decide(worker = true, canFight = false) == Advance)
+    // canFight false kills engagement but not the mission claim:
+    // a loaded gun still creeps its tenth tile, a cooling one
+    // advances on the pick.
+    assert(decide(worker = true, canFight = false) == CreepForward)
+    assert(decide(worker = true, canFight = false, cooldown = 1) == Advance)
   }
 
   test("weak chewers hold a tile and a half past their own reach") {
