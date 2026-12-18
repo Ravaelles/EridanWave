@@ -4,19 +4,52 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class EngageCoreSuite extends AnyFunSuite {
 
+  private def decide(
+      hasTarget: Boolean = true,
+      inReach: Boolean = true,
+      cooldownLeft: Int = 0,
+      targetFleeing: Boolean = false,
+      rangedGround: Boolean = true,
+      isZealot: Boolean = false,
+      wounded: Boolean = false,
+      vsZerg: Boolean = false,
+      targetMelee: Boolean = false): EngageCore.Move =
+    EngageCore.decide(hasTarget, inReach, cooldownLeft, targetFleeing, rangedGround, isZealot, wounded, vsZerg, targetMelee)
+
   test("the minimal engage reads shoot, chase, kite or pass off five reads") {
     // Minimal-core phase 1 (owner order): one decision for the
     // basic attack - loaded gun in reach shoots, a fleeing or
     // distant victim is chased, a cooling ranged hull in reach
     // delegates to KiteAway, no victim passes.
     import EngageCore.Move._
-    assert(EngageCore.decide(hasTarget = false, inReach = false, gunLoaded = false, targetFleeing = false, rangedGround = true) == Pass)
-    assert(EngageCore.decide(hasTarget = true, inReach = true, gunLoaded = true, targetFleeing = false, rangedGround = true) == Shoot)
-    assert(EngageCore.decide(hasTarget = true, inReach = true, gunLoaded = true, targetFleeing = true, rangedGround = true) == Shoot)
-    assert(EngageCore.decide(hasTarget = true, inReach = true, gunLoaded = false, targetFleeing = true, rangedGround = true) == Chase)
-    assert(EngageCore.decide(hasTarget = true, inReach = true, gunLoaded = false, targetFleeing = false, rangedGround = true) == Kite)
-    assert(EngageCore.decide(hasTarget = true, inReach = true, gunLoaded = false, targetFleeing = false, rangedGround = false) == Chase)
-    assert(EngageCore.decide(hasTarget = true, inReach = false, gunLoaded = true, targetFleeing = false, rangedGround = true) == Chase)
-    assert(EngageCore.decide(hasTarget = true, inReach = false, gunLoaded = false, targetFleeing = false, rangedGround = false) == Chase)
+    assert(decide(hasTarget = false, inReach = false) == Pass)
+    assert(decide(cooldownLeft = 0) == Shoot)
+    assert(decide(cooldownLeft = 0, targetFleeing = true) == Shoot)
+    assert(decide(cooldownLeft = 20, targetFleeing = true) == Chase)
+    assert(decide(cooldownLeft = 20) == Kite)
+    assert(decide(cooldownLeft = 20, rangedGround = false) == Chase)
+    assert(decide(inReach = false, cooldownLeft = 0) == Chase)
+    assert(decide(inReach = false, cooldownLeft = 20, rangedGround = false) == Chase)
+  }
+
+  test("a wounded PvZ zealot on a cooling gun kites melee instead of trading") {
+    // Owner order (Steamhammer lings): a wounded zealot facing
+    // Zerg melee always kite-aways while its gun cools seven-plus
+    // frames - healthy blades brawl, loaded blades swing first.
+    import EngageCore.Move._
+    assert(EngageCore.woundedBladeCooldownFrames == 7)
+    assert(EngageCore.woundedZealotKites(isZealot = true, vsZerg = true, wounded = true, cooldownLeft = 7, targetMelee = true))
+    assert(decide(cooldownLeft = 7, rangedGround = false, isZealot = true, wounded = true, vsZerg = true, targetMelee = true) == KiteBlade)
+    assert(decide(cooldownLeft = 40, rangedGround = false, isZealot = true, wounded = true, vsZerg = true, targetMelee = true) == KiteBlade)
+    // Loaded swing still spends first.
+    assert(decide(cooldownLeft = 0, rangedGround = false, isZealot = true, wounded = true, vsZerg = true, targetMelee = true) == Shoot)
+    // Nearly-ready gun (<7) holds the trade.
+    assert(decide(cooldownLeft = 6, rangedGround = false, isZealot = true, wounded = true, vsZerg = true, targetMelee = true) == Chase)
+    // Healthy blade brawls.
+    assert(decide(cooldownLeft = 20, rangedGround = false, isZealot = true, wounded = false, vsZerg = true, targetMelee = true) == Chase)
+    // Other matchups and ranged victims keep today's reads.
+    assert(decide(cooldownLeft = 20, rangedGround = false, isZealot = true, wounded = true, vsZerg = false, targetMelee = true) == Chase)
+    assert(decide(cooldownLeft = 20, rangedGround = false, isZealot = true, wounded = true, vsZerg = true, targetMelee = false) == Chase)
+    assert(decide(cooldownLeft = 20, rangedGround = false, isZealot = false, wounded = true, vsZerg = true, targetMelee = true) == Chase)
   }
 }

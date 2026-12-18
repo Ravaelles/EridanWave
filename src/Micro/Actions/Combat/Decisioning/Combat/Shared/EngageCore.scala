@@ -1,5 +1,6 @@
 package Micro.Actions.Combat.Decisioning.Combat.Shared
 
+import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.BehaviorContract
 import Micro.Actions.Combat.Decisioning.Combat.Combat
@@ -44,24 +45,50 @@ object EngageCore extends BehaviorContract {
     /** Cooling ranged hull, victim in reach: KiteAway maneuvers. */
     case object Kite extends Move
 
+    /** Wounded PvZ zealot on a cooling gun vs melee: step back
+      * out of the swipe instead of trading (owner order). */
+    case object KiteBlade extends Move
+
     /** No victim: this leg wants nothing. */
     case object Pass extends Move
   }
 
+  /** Wounded-blade kite cooldown, in frames (owner order vs
+    * Steamhammer lings): at or past this many cooldown frames
+    * left, a wounded zealot yields ground instead of trading. */
+  val woundedBladeCooldownFrames: Int = 7
+
+  /** Wounded zealot kite (pure flags for the suite, owner
+    * order): our zealot, Zerg across, any wound taken, gun
+    * cooling seven-plus, victim melee - always kite away. */
+  def woundedZealotKites(
+      isZealot: Boolean,
+      vsZerg: Boolean,
+      wounded: Boolean,
+      cooldownLeft: Int,
+      targetMelee: Boolean): Boolean =
+    isZealot && vsZerg && wounded && cooldownLeft >= woundedBladeCooldownFrames && targetMelee
+
   /** Engage read (pure flags for the suite): loaded in reach
     * shoots (even a fleeing victim - the shot is free), a
-    * fleeing victim is chased before any kite, a cooling
-    * grounded ranged hull in reach kites, everything else
-    * with a victim chases (melee between swings included). */
+    * fleeing victim is chased before any kite, a wounded PvZ
+    * zealot on a cooling gun kites melee, a cooling grounded
+    * ranged hull in reach kites, everything else with a
+    * victim chases (melee between swings included). */
   def decide(
       hasTarget: Boolean,
       inReach: Boolean,
-      gunLoaded: Boolean,
+      cooldownLeft: Int,
       targetFleeing: Boolean,
-      rangedGround: Boolean): Move =
+      rangedGround: Boolean,
+      isZealot: Boolean = false,
+      wounded: Boolean = false,
+      vsZerg: Boolean = false,
+      targetMelee: Boolean = false): Move =
     if ( ! hasTarget) Move.Pass
-    else if (inReach && gunLoaded) Move.Shoot
+    else if (inReach && cooldownLeft == 0) Move.Shoot
     else if (targetFleeing) Move.Chase
+    else if (woundedZealotKites(isZealot, vsZerg, wounded, cooldownLeft, targetMelee)) Move.KiteBlade
     else if (rangedGround && inReach) Move.Kite
     else Move.Chase
 
@@ -75,9 +102,13 @@ object EngageCore extends BehaviorContract {
       val move = decide(
         hasTarget   = true,
         inReach     = unit.inRangeToAttack(t),
-        gunLoaded   = unit.cooldownLeft == 0,
+        cooldownLeft = unit.cooldownLeft,
         targetFleeing = t.canMove && Maff.isTowards(unit.pixel, t.pixel, t.angleRadians),
-        rangedGround  = ! unit.unitClass.melee && ! unit.flying)
+        rangedGround  = ! unit.unitClass.melee && ! unit.flying,
+        isZealot = Protoss.Zealot(unit),
+        wounded = unit.totalHealth < unit.unitClass.maxTotalHealth,
+        vsZerg = With.enemies.exists(_.isZerg),
+        targetMelee = t.unitClass.melee)
       move match {
         case Move.Shoot =>
           NearestShot.take(unit, "EngageCore", Seq(t))
@@ -89,6 +120,16 @@ object EngageCore extends BehaviorContract {
           true
         case Move.Kite =>
           KiteAwayBehavior.run(unit, combat)
+        case Move.KiteBlade =>
+          // Wounded-blade step (owner order): straight back out
+          // of the swipe, two tiles past the victim's edge -
+          // the ling follows into the loaded swing instead of
+          // trading through the cooldown.
+          val away = unit.pixel.project(t.pixel, -(unit.pixelDistanceEdge(t) + 64.0)).walkablePixel
+          unit.agent.act("EngageCore")
+          unit.agent.forceTo(away)
+          Commander.move(unit)
+          true
         case Move.Pass =>
           false
       }
