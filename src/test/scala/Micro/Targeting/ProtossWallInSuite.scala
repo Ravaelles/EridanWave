@@ -126,7 +126,7 @@ class ProtossWallInSuite extends AnyFunSuite {
     // one 0.1-tile step toward the wall per quiet window.
     assert(ProtossWallIn.creepQuietFrames == 35)
     assert(ProtossWallIn.creepStillFrames == 5)
-    assert(ProtossWallIn.creepStepTiles == 0.1)
+    assert(ProtossWallIn.creepStepTiles == 0.2)
     assert(ProtossWallIn.creepReady(shieldPoints = 20, framesSinceAttack = 36, attackingNow = false, movedTiles = 0.0))
     assert(ProtossWallIn.creepReady(shieldPoints = 80, framesSinceAttack = 1000, attackingNow = false, movedTiles = 0.0))
     assert( ! ProtossWallIn.creepReady(shieldPoints = 19, framesSinceAttack = 36, attackingNow = false, movedTiles = 0.0))

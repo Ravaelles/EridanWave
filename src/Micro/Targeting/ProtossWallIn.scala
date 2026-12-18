@@ -212,20 +212,22 @@ object ProtossWallIn extends BehaviorContract {
   val creepStillFrames: Int = 5
 
   /** Creep step, in tiles (owner order): one small step toward
-    * the wall per quiet window instead of planting forever. */
-  val creepStepTiles: Double = 0.1
+    * the nearest ground enemy per ready frame instead of
+    * planting forever (0.2 since the BetaStar wall stall -
+    * dragoons stood at the wall doing nothing at 0.1). */
+  val creepStepTiles: Double = 0.2
 
   /** Creep forward (pure flags/numbers for the suite, owner
     * order): shields up at the hold floor, gun quiet past the
     * window, not attacking now, position unchanged across the
-    * stillness window - then a tenth-tile step at the wall. */
+    * stillness window - then a creep-step (0.2 tiles) at the foe. */
   def creepReady(shieldPoints: Int, framesSinceAttack: Int, attackingNow: Boolean, movedTiles: Double): Boolean =
     shieldsHold(shieldPoints) && framesSinceAttack > creepQuietFrames && ! attackingNow && movedTiles <= 0.0
 
   /** Loaded gun (pure cooldown for the suite, owner order vs
     * the BetaStar creep flap): a chewer standing with nothing
     * hittable and a ready gun steps forward instead of
-    * planting - the tenth-tile creep no longer waits on
+    * planting - the creep step no longer waits on
     * parity, wounds or the quiet window. */
   def gunLoaded(cooldownLeft: Int): Boolean = cooldownLeft == 0
 
@@ -254,7 +256,7 @@ object ProtossWallIn extends BehaviorContract {
    * 2. a hittable target in reach: kite away when wounded,
    *    cooling-low, below the squad mean under fire, or pressed
    *    close - otherwise stand and shoot;
-   * 3. nothing hittable: creep a tenth tile at the wall while
+   * 3. nothing hittable: creep a fifth-tile at the nearest ground foe while
    *    the mission stands (parity, wounded, quiet, a loaded
    *    gun, or no advance pick - standing dragoons with
    *    cooldown zero step forward every ready frame, never
@@ -621,14 +623,19 @@ object ProtossWallIn extends BehaviorContract {
           true
         }
       case Verdict.CreepForward =>
-        // Creep (owner order): nothing hittable - a tenth-tile
-        // step at the nearest wall building instead of planting
+        // Creep (owner order): nothing hittable - a creep step
+        // (0.2 tiles, reissued every ready frame) at the nearest
+        // GROUND enemy, building or warrior, instead of planting
         // (parity, wounded, quiet, loaded-gun and no-pick hulls
         // all land here; the floor legs above already guarded
-        // this frame's ground).
-        Maff.minBy(pieces)(unit.pixelDistanceEdge(_)).exists(piece => {
+        // this frame's ground). Far hulls walk themselves in a
+        // fifth-tile at a time; near ones close on the piece they
+        // came to chew.
+        val groundFoes = pieces.view ++ With.units.enemy.view.filter(e =>
+          e.alive && e.visible && ! e.flying && e.unitClass.isWarrior)
+        Maff.minBy(groundFoes)(unit.pixelDistanceEdge(_)).exists(foe => {
           unit.agent.act("ProtossWallCreep")
-          Commander.move(unit, unit.pixel.project(piece.pixel, creepStepTiles * 32.0).walkablePixel)
+          Commander.move(unit, unit.pixel.project(foe.pixel, creepStepTiles * 32.0).walkablePixel)
           true
         })
       case Verdict.Advance =>
@@ -670,7 +677,7 @@ object ProtossWallIn extends BehaviorContract {
           // Weak chewers stand a tile and a half further out (owner
           // order): below sixty HP the hull backs off to its
           // standoff instead of grinding inside cannon range; past
-          // the standoff it creeps a tenth tile at the piece -
+          // the standoff it creeps a fifth-tile at the piece -
           // never plants (owner order vs BetaStar hold flap). In
           // range it still spends - with Singularity that outranges
           // the cannons.
