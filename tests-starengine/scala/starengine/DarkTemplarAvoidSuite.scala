@@ -132,6 +132,66 @@ class DarkTemplarAvoidSuite extends AnyFunSuite with StarEngineSuite {
     assert(guarded.hpEnd == Protoss.DarkTemplar.maxTotalHealth, "the Templar took fire it should never have met")
   }
 
+  test("an exposed morphing cannon is rushed down instead of ring-held") {
+    // Owner order: an unfinished Photon Cannon with no completed
+    // cannon covering it (nearest completed over eight tiles
+    // away) is rushed from any range - it cannot fire yet. The
+    // rush pilot mirrors snipeUnfinishedCannon on engine reads;
+    // the control holds the avoid ring and lets it complete.
+    class RushPilot extends Pilot {
+      override def direct(me: Body, world: World): Directive = {
+        val completed = world.foes.view.filter(f => f.alive && f.kind == Protoss.PhotonCannon && f.complete)
+        def nearestCompleted(e: Body): Double =
+          completed.view.map(g => (e.dist(g) - Constraints.PushApart.radiusOf(e) - Constraints.PushApart.radiusOf(g)) / 32.0)
+            .foldLeft(Double.PositiveInfinity)((a, d) => math.min(a, d))
+        val exposed = world.foes.view.filter(f =>
+          f.alive && f.kind == Protoss.PhotonCannon && ! f.complete &&
+            DarkTemplarEvade.cannonExposed(nearestCompleted(f))).sortBy(me.dist).headOption
+        exposed match {
+          case Some(cannon) => Chase(cannon)
+          case None         => Hold
+        }
+      }
+    }
+
+    class RingHoldPilot extends Pilot {
+      override def direct(me: Body, world: World): Directive = {
+        val cannon = world.foes.view.filter(f => f.alive && f.kind == Protoss.PhotonCannon).sortBy(me.dist).headOption.getOrElse(return Hold)
+        val want = Constraints.PushApart.radiusOf(cannon) + Constraints.PushApart.radiusOf(me) + 7.5 * 32.0
+        if (me.dist(cannon) < want) {
+          val dx = me.x - cannon.x
+          val dy = me.y - cannon.y
+          val d = math.max(1.0, math.hypot(dx, dy))
+          MoveTo(cannon.x + dx / d * want, cannon.y + dy / d * want)
+        } else Hold
+      }
+    }
+
+    def runRush(rush: Boolean): (Double, Boolean) = {
+      val cannon = new Body(Protoss.PhotonCannon, 0.0, 0.0, Protoss.PhotonCannon.maxTotalHealth)
+      cannon.remainingBuildFrames = Protoss.PhotonCannon.buildFramesFull
+      val pylon = new Body(Protoss.Pylon, 120.0, 0.0, Protoss.Pylon.maxTotalHealth)
+      val dt = new Body(Protoss.DarkTemplar, 0.0, -448.0, Protoss.DarkTemplar.maxTotalHealth)
+      dt.cloaked = true
+      val pilot: Pilot = if (rush) new RushPilot else new RingHoldPilot
+      val pilots: Map[Body, Pilot] = Map[Body, Pilot](
+        dt -> pilot,
+        cannon -> new Pilots.Hold,
+        pylon -> new Pilots.Hold)
+      val world = new World(Seq(dt), Seq(cannon, pylon), pilots, Seq.empty)
+      var f = 0
+      while (f < 2000 && cannon.alive) { world.step(); f += 1 }
+      (cannon.hp, dt.alive)
+    }
+
+    val (treatedCannon, treatedAlive) = runRush(rush = true)
+    val (controlCannon, _) = runRush(rush = false)
+    println(s"DIAG cannon-rush treatedCannonHp=$treatedCannon treatedAlive=$treatedAlive controlCannonHp=$controlCannon")
+    assert(treatedCannon <= 0.0, "the exposed morphing cannon was never destroyed")
+    assert(treatedAlive, "the rushing blade died on a cannon that cannot fire")
+    assert(controlCannon == Protoss.PhotonCannon.maxTotalHealth, "the ring-held cannon took damage without the rush - the scenario does not discriminate")
+  }
+
   test("a lone blind gun is still chewed, never held at edge") {
     val free = runRaid(dtStart = (0.0, -448.0), guards = false, observer = false, gunKind = Terran.Bunker)
     println(s"DIAG free alive=${free.alive} hp=${free.hpEnd.toInt} hold=${free.holdFires} push=${free.pushMoves}")
