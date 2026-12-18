@@ -164,5 +164,12 @@ class DarkTemplarEvadeSuite extends AnyFunSuite {
     assert( ! DarkTemplarEvade.isUnfinished(100.0))
     assert(DarkTemplarEvade.inCannonSnipeRange(10.0))
     assert( ! DarkTemplarEvade.inCannonSnipeRange(10.01))
+    // Exposed unfinished cannons (owner order): nearest completed
+    // cannon more than eight tiles from the unfinished one means
+    // no live gun covers its warp - rush it from any range.
+    assert(DarkTemplarEvade.cannonCoverTiles == 8.0)
+    assert(DarkTemplarEvade.cannonExposed(8.01))
+    assert( ! DarkTemplarEvade.cannonExposed(8.0))
+    assert(DarkTemplarEvade.cannonExposed(Double.PositiveInfinity))
   }
 }

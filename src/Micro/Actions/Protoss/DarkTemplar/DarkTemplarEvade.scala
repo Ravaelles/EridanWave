@@ -91,6 +91,19 @@ object DarkTemplarEvade extends BehaviorContract {
   def inCannonSnipeRange(distTiles: Double): Boolean =
     distTiles <= cannonSnipeTiles
 
+  /** Cannon cover radius, in tiles (owner order): an unfinished
+    * cannon whose nearest COMPLETED cannon stands farther than
+    * this (edge-to-edge) is exposed prey - no live gun covers
+    * its warp, so the blade rushes it from any range instead
+    * of walking past a shell that cannot fire yet. */
+  val cannonCoverTiles: Double = 8.0
+
+  /** Exposed unfinished cannon (pure tiles for the suite):
+    * nearest completed cannon beyond the cover radius (or none
+    * at all - infinity reads exposed). */
+  def cannonExposed(nearestCompletedCannonTiles: Double): Boolean =
+    nearestCompletedCannonTiles > cannonCoverTiles
+
   /**
    * Attacker-flee radius, in tiles: a visible enemy that can actually hit
    * the Templar this close outranks the detector - flee the guns, not

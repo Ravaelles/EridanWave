@@ -50,10 +50,10 @@ object BeDarkTemplar extends Action {
 
     // Unfinished cannons first (owner order, BetaStar loss): a
     // Photon Cannon under ninety-seven percent is neither gun
-    // nor eye yet - inside ten tiles the blade destroys it
-    // outright instead of standoff-fleeing a shell that cannot
-    // fire. Top attack priority, below only the eye dodge and
-    // the detected retreat above.
+    // nor eye yet - exposed ones (nearest completed cannon over
+    // eight tiles away) die first from any range instead of the
+    // blade walking past a shell that cannot fire. Top attack
+    // priority, below only the eye dodge and detected retreat.
     if (snipeUnfinishedCannon(unit)) return UnitControl.claimedIf(! unit.ready)
 
     // Completed cannons are absolute keep-out ground (owner order,
@@ -128,17 +128,24 @@ object BeDarkTemplar extends Action {
 
   /**
    * Unfinished cannon snipe (owner order, BetaStar loss): the
-   * nearest enemy Photon Cannon under ninety-seven percent
-   * inside ten tiles dies first - it is neither gun nor eye
-   * yet, and letting it complete hands the raid's ground to
-   * live detection. Mirrors the expansion-Sunken issuance.
+   * nearest EXPOSED enemy Photon Cannon under ninety-seven
+   * percent dies first - exposed means the nearest COMPLETED
+   * cannon stands over eight tiles from it (no live gun covers
+   * its warp), at any range from this hull. A morphing shell
+   * is neither gun nor eye yet, and letting it complete hands
+   * the raid's ground to live detection.
    */
-  private def snipeUnfinishedCannon(unit: FriendlyUnitInfo): Boolean =
+  private def snipeUnfinishedCannon(unit: FriendlyUnitInfo): Boolean = {
+    val completedCannons = With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && Protoss.PhotonCannon(e) &&
+        ! DarkTemplarEvade.isUnfinished(constructionPercent(e)))
+    def nearestCompletedEdge(cannon: UnitInfo): Double =
+      completedCannons.view.map(g => cannon.tileDistanceEdge(g))
+        .foldLeft(Double.PositiveInfinity)((a, d) => math.min(a, d))
     Maff.minBy(With.units.enemy.view.filter(e =>
       e.alive && Protoss.PhotonCannon(e) &&
         DarkTemplarEvade.isUnfinished(constructionPercent(e)) &&
-        DarkTemplarEvade.inCannonSnipeRange(unit.pixelDistanceEdge(e) * Maff.inv32) &&
-        ! cannonProtected(unit, e)))(
+        DarkTemplarEvade.cannonExposed(nearestCompletedEdge(e))))(
       unit.pixelDistanceEdge(_)).exists(cannon => {
       unit.agent.toAttack = Some(cannon)
       unit.agent.act("DarkTemplarCannon")
@@ -150,6 +157,7 @@ object BeDarkTemplar extends Action {
 
       true
     })
+  }
 
   /**
    * Live-eye check for the ghost push (thin game seam over the pure
