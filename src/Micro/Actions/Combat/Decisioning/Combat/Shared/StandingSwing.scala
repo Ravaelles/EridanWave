@@ -13,7 +13,7 @@ import Tactic.Squads.Decisions.PackCohesion
  * not walk: it swings. The trace showed a Zealot standing beside a
  * Dragoon, back turned to the rally centroid, taking free shots
  * frame after frame (ForceRally/CoherePack alternating with the
- * march's Rallying to pack centroid): both rally writers now stand
+ * march's Rallying to pack medoid): both rally writers now stand
  * down on the in-range flag (the PackCohesion kernel row), and this
  * leg - running in the Dodge pre-gate, ahead of every gait - issues
  * the actual attack so no phase table can starve it. Retreating

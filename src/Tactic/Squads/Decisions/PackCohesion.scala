@@ -17,7 +17,7 @@ import Utilities.?
  * nobody recomputes the inputs or ticks the latch behind its back
  * (registry-pinned, BehaviorContractRegistrySuite).
  * Two rows, one destination, first row wins:
- * - supreme-centroid: past five tiles of the anchor the hull walks it,
+ * - supreme-medoid: past five tiles of the destination the hull walks it,
  *   company or not - a detached pair is still detached;
  * - supreme-mate: with no squadmate inside a tile and a half the hull
  *   walks the anchor, however close to it - the duel there would be
@@ -112,7 +112,7 @@ object PackCohesion extends BehaviorContract {
   sealed trait Row { def label: String }
   object Row {
 
-    case object Centroid extends Row { val label = "supreme-centroid" }
+    case object Centroid extends Row { val label = "supreme-medoid" }
 
     case object Mate extends Row { val label = "supreme-mate" }
 
@@ -487,19 +487,19 @@ object PackCohesion extends BehaviorContract {
    */
   def softLatched(
     unitId: Int,
-    distCentroidTiles: Double,
+    distMedoidTiles: Double,
     matesNear: Int,
     distSlotTiles: Double,
     nearestFoeTiles: Double,
     targetsInRangeEmpty: Boolean): Boolean =
     softHold(
       unitId,
-      fires    = (SquadRally.shouldRallyPack(distCentroidTiles, matesNear) ||
-          (targetsInRangeEmpty && SquadRally.shouldRallyFar(distCentroidTiles, distSlotTiles))) &&
+      fires    = (SquadRally.shouldRallyPack(distMedoidTiles, matesNear) ||
+          (targetsInRangeEmpty && SquadRally.shouldRallyFar(distMedoidTiles, distSlotTiles))) &&
         nearestFoeTiles >= SquadRally.rallyFoeReleaseTiles,
-      releases = nearestFoeTiles < SquadRally.rallyFoeReleaseTiles || distCentroidTiles < SquadRally.rallyArriveTiles,
-      initial  = (SquadRally.shouldRallyPack(distCentroidTiles, matesNear) ||
-          (targetsInRangeEmpty && SquadRally.shouldRallyFar(distCentroidTiles, distSlotTiles))) &&
+      releases = nearestFoeTiles < SquadRally.rallyFoeReleaseTiles || distMedoidTiles < SquadRally.rallyArriveTiles,
+      initial  = (SquadRally.shouldRallyPack(distMedoidTiles, matesNear) ||
+          (targetsInRangeEmpty && SquadRally.shouldRallyFar(distMedoidTiles, distSlotTiles))) &&
         nearestFoeTiles >= SquadRally.rallyFoeReleaseTiles)
 
   /**
@@ -515,13 +515,13 @@ object PackCohesion extends BehaviorContract {
     unit: FriendlyUnitInfo,
     squad: Tactic.Squads.Squad,
     eligible: Boolean,
-    distCentroidTiles: Double,
+    distMedoidTiles: Double,
     matesNear: Int,
     distSlotTiles: Double,
     nearestFoeTiles: Double,
     targetsInRangeEmpty: Boolean): Verdict =
     if (eligible && cohesionApplies(unit, squad) && softLatched(
-      unit.id, distCentroidTiles, matesNear, distSlotTiles, nearestFoeTiles, targetsInRangeEmpty))
+      unit.id, distMedoidTiles, matesNear, distSlotTiles, nearestFoeTiles, targetsInRangeEmpty))
       Verdict.WalkHome(Row.SoftClear, recallDestination(squad, unit))
     else Verdict.StandDown
 }

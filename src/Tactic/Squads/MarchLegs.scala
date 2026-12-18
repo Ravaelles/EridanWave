@@ -129,7 +129,7 @@ object MarchLegs extends BehaviorContract {
     // Soft distances read the medoid anchor (owner order): the
     // same real hull the hard verdict walks to, never the mean
     // centroid a fresh hull can sit behind while the line fights.
-    val packCentroid = PackCohesion.rallyAnchor(squad, unit)
+    val packMedoid = PackCohesion.rallyAnchor(squad, unit)
     val matesNearSoft = squad.units.count(o => o != unit && o.alive && o.unitClass.isWarrior && unit.tileDistanceCenter(o.pixel) < SquadRally.rallyPackMateTiles)
     val nearestFoeTilesSoft = Maff.minBy(unit.matchups.enemies.view.filter(e =>
       e.alive && e.likelyStillThere && e.unitClass.isWarrior))(
@@ -139,7 +139,7 @@ object MarchLegs extends BehaviorContract {
       unit, squad,
       eligible = ! suicide && unit.unitClass.isWarrior && slotOpen && ! (attacking && ! soloDoctrine) &&
         SquadRally.rallyClear(nearestFoeTilesSoft),
-      distCentroidTiles = unit.pixelDistanceCenter(packCentroid) * Maff.inv32,
+      distMedoidTiles = unit.pixelDistanceCenter(packMedoid) * Maff.inv32,
       matesNear = matesNearSoft,
       distSlotTiles = unit.stationEngage.map(station => unit.pixelDistanceCenter(station) * Maff.inv32).getOrElse(Double.PositiveInfinity),
       nearestFoeTiles = nearestFoeTilesSoft,
@@ -260,7 +260,7 @@ object MarchLegs extends BehaviorContract {
     // rides a separate change-only key (the March note format stays
     // untouched), so a terminus churn reads as an alternation, not
     // an invisible stutter.
-    val leg = if (templarPixel.isDefined) "templar" else if (recalling) s"${recallRow.getOrElse("cohere")}(${(unit.pixelDistanceCenter(packCentroid) * Maff.inv32).toInt})" else if (drillSlot.isDefined) "drillSlot" else if (assembling) "assemble" else if (presetHolding) "presetHold" else if (rallying) "rally" else if (contactHold) "contact" else if (homing) "home" else "march"
+    val leg = if (templarPixel.isDefined) "templar" else if (recalling) s"${recallRow.getOrElse("cohere")}(${(unit.pixelDistanceCenter(packMedoid) * Maff.inv32).toInt})" else if (drillSlot.isDefined) "drillSlot" else if (assembling) "assemble" else if (presetHolding) "presetHold" else if (rallying) "rally" else if (contactHold) "contact" else if (homing) "home" else "march"
     Debugging.Probe.note("MarchLeg", unit.id, leg)
     val label    = if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(drillSlot.isDefined, MarchLabel.MarchingToSlot, ?(assembling, MarchLabel.RallyingToPack, ?(rallyingAll, MarchLabel.RallyingToPack, ?(presetHolding, MarchLabel.UmsHold, ?(homing, MarchLabel.RallyingToPack, ?(contactHold, MarchLabel.HoldingForDuel, ?(unit.flying, MarchLabel.FollowingArmy, MarchLabel.MarchingToSlot)))))))
     (terminus, label, recalling)

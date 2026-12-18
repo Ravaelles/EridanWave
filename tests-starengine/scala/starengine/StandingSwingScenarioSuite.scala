@@ -7,7 +7,7 @@ import org.scalatest.funsuite.AnyFunSuite
  * Standing swing (owner order, BetaStar): a Zealot parked beside an
  * enemy Dragoon while the pack anchor sits far east used to rally-
  * walk with its back turned - ForceRally/CoherePack alternating
- * with the march's Rallying to pack centroid - taking free shots
+ * with the march's Rallying to pack medoid - taking free shots
  * without ever swinging. The shipped verdict now stands down when
  * a hittable enemy is inside weapon reach, and the standing swing
  * leg issues the attack in every gait. The pilot mirrors that seam

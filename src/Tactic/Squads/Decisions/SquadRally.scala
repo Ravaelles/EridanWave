@@ -99,7 +99,7 @@ object SquadRally {
     distTiles > rallyPackTiles && matesNear < rallyPackMates
 
   /** Far-off rally radius, in tiles (owner order): past this from the
-    * pack centroid the hull is out of the line, company or not - half
+    * pack medoid the hull is out of the line, company or not - half
     * the army chasing lings across the map never rallies on mates
     * alone, so the chase must also lose its slot. */
   val rallyFarTiles: Double = 8.0
@@ -110,13 +110,13 @@ object SquadRally {
   val rallySlotTiles: Double = 4.0
 
   /** Far and off-slot (pure tiles for the suite): past the far radius
-    * from the centroid and past the slot radius from its station the
+    * from the medoid and past the slot radius from its station the
     * hull rallies the pack instead of chasing - no station reads as
-    * no slot, so formation-less hulls rally on the centroid alone.
+    * no slot, so formation-less hulls rally on the medoid alone.
     * Contact still duels and firing guns still spend: the caller keeps
     * hittable targets out, this kernel only reads distances. */
-  def shouldRallyFar(distCentroidTiles: Double, distSlotTiles: Double): Boolean =
-    distCentroidTiles > rallyFarTiles && distSlotTiles > rallySlotTiles
+  def shouldRallyFar(distMedoidTiles: Double, distSlotTiles: Double): Boolean =
+    distMedoidTiles > rallyFarTiles && distSlotTiles > rallySlotTiles
 
   /** Far-pack clamp (pure flags for the suite): past eight tiles from
     * the pack centroid the dispatch keeps only survival, retreat, the

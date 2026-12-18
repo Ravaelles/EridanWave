@@ -31,12 +31,12 @@ class SquadRallySuite extends AnyFunSuite {
     // only reads distances.
     assert(SquadRally.rallyFarTiles == 8.0)
     assert(SquadRally.rallySlotTiles == 4.0)
-    assert(SquadRally.shouldRallyFar(distCentroidTiles = 8.01, distSlotTiles = 4.01))
-    assert(SquadRally.shouldRallyFar(distCentroidTiles = 20.0, distSlotTiles = 20.0))
-    assert( ! SquadRally.shouldRallyFar(distCentroidTiles = 8.0, distSlotTiles = 4.01))
-    assert( ! SquadRally.shouldRallyFar(distCentroidTiles = 8.01, distSlotTiles = 4.0))
-    assert( ! SquadRally.shouldRallyFar(distCentroidTiles = 0.0, distSlotTiles = 20.0))
-    assert( ! SquadRally.shouldRallyFar(distCentroidTiles = 20.0, distSlotTiles = 0.0))
+    assert(SquadRally.shouldRallyFar(distMedoidTiles = 8.01, distSlotTiles = 4.01))
+    assert(SquadRally.shouldRallyFar(distMedoidTiles = 20.0, distSlotTiles = 20.0))
+    assert( ! SquadRally.shouldRallyFar(distMedoidTiles = 8.0, distSlotTiles = 4.01))
+    assert( ! SquadRally.shouldRallyFar(distMedoidTiles = 8.01, distSlotTiles = 4.0))
+    assert( ! SquadRally.shouldRallyFar(distMedoidTiles = 0.0, distSlotTiles = 20.0))
+    assert( ! SquadRally.shouldRallyFar(distMedoidTiles = 20.0, distSlotTiles = 0.0))
   }
 
   test("stragglers never rally home anymore, they walk their terminus") {

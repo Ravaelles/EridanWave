@@ -31,7 +31,7 @@ FLIGHT = {
 }
 HOLD = {
     "Waiting for pack", "Holding for duel", "Marching to formation slot",
-    "Rallying to pack centroid", "Hold", "Move", "Slide", "Dress",
+    "Rallying to pack medoid", "Hold", "Move", "Slide", "Dress",
     "LoneMarch", "MainMarch", "PairRide", "StaticPush", "PackRegroup",
     "StrongMarch", "NoTankMarch", "ToothlessMarch", "MarchDress",
 }

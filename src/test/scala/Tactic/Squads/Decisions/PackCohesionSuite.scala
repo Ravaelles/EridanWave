@@ -144,6 +144,15 @@ class PackCohesionSuite extends AnyFunSuite {
     assert(PackCohesion.holdRejoin(id, retreating = false, inSlot = false, 5.01, 0.0, 100.0))
   }
 
+  test("rally labels name the medoid, not a centroid") {
+    // Owner order (trace honesty): both rally writers walk the
+    // medoid anchor - the labels say so, no centroid anywhere
+    // in the rally vocabulary. True centroid reads (reinforcement,
+    // alone-far-from-pack) keep their own names elsewhere.
+    assert(MarchLabel.RallyingToPack.toString == "Rallying to pack medoid")
+    assert(PackCohesion.Row.Centroid.label == "supreme-medoid")
+  }
+
   test("the soft-clear row holds its side: release on contact or arrival, never on breathing") {
     // Owner order (walk-stop-walk march flap): once soft-rallying,
     // the hull keeps walking home until an enemy warrior closes
@@ -154,14 +163,14 @@ class PackCohesionSuite extends AnyFunSuite {
     assert(SquadRally.rallyArriveTiles == 6.0)
     assert(SquadRally.rallyFoeReleaseTiles == 15.0)
     val u = 901001
-    assert(PackCohesion.softLatched(u, distCentroidTiles = 40.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = Double.PositiveInfinity, targetsInRangeEmpty = true))
-    assert(PackCohesion.softLatched(u, distCentroidTiles = 7.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = Double.PositiveInfinity, targetsInRangeEmpty = true))
-    assert( ! PackCohesion.softLatched(u, distCentroidTiles = 5.9, matesNear = 0, distSlotTiles = 0.0, nearestFoeTiles = Double.PositiveInfinity, targetsInRangeEmpty = true))
+    assert(PackCohesion.softLatched(u, distMedoidTiles = 40.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = Double.PositiveInfinity, targetsInRangeEmpty = true))
+    assert(PackCohesion.softLatched(u, distMedoidTiles = 7.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = Double.PositiveInfinity, targetsInRangeEmpty = true))
+    assert( ! PackCohesion.softLatched(u, distMedoidTiles = 5.9, matesNear = 0, distSlotTiles = 0.0, nearestFoeTiles = Double.PositiveInfinity, targetsInRangeEmpty = true))
     val v = 901002
-    assert( ! PackCohesion.softLatched(v, distCentroidTiles = 6.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = Double.PositiveInfinity, targetsInRangeEmpty = true))
-    assert(PackCohesion.softLatched(v, distCentroidTiles = 40.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = 15.1, targetsInRangeEmpty = true))
-    assert( ! PackCohesion.softLatched(v, distCentroidTiles = 40.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = 14.9, targetsInRangeEmpty = true))
-    assert( ! PackCohesion.softLatched(v, distCentroidTiles = 40.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = 14.9, targetsInRangeEmpty = true))
+    assert( ! PackCohesion.softLatched(v, distMedoidTiles = 6.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = Double.PositiveInfinity, targetsInRangeEmpty = true))
+    assert(PackCohesion.softLatched(v, distMedoidTiles = 40.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = 15.1, targetsInRangeEmpty = true))
+    assert( ! PackCohesion.softLatched(v, distMedoidTiles = 40.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = 14.9, targetsInRangeEmpty = true))
+    assert( ! PackCohesion.softLatched(v, distMedoidTiles = 40.0, matesNear = 0, distSlotTiles = 40.0, nearestFoeTiles = 14.9, targetsInRangeEmpty = true))
   }
 
   test("past fifteen tiles of the medoid a ready hull always walks home") {

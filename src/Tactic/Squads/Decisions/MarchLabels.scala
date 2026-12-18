@@ -60,7 +60,7 @@ object MarchLabel {
    */
   case object HoldingForDuel extends MarchLabel("Holding for duel")
 
-  case object RallyingToPack extends MarchLabel("Rallying to pack centroid")
+  case object RallyingToPack extends MarchLabel("Rallying to pack medoid")
 
   case object TemplarEscort extends MarchLabel("Templar escort")
 
