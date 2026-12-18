@@ -190,6 +190,16 @@ class ClusterPostureSuite extends AnyFunSuite {
     assert(ClusterPosture.earlyZealotHold(armed = true, zealotCount = 3))
     assert( ! ClusterPosture.earlyZealotHold(armed = true, zealotCount = 4))
     assert( ! ClusterPosture.earlyZealotHold(armed = false, zealotCount = 1))
+    // Release (owner order, Atlantis-style): any of our buildings
+    // attacked within the last 120 frames opens the forward
+    // fight - the line leaves the six-tile ground to defend the
+    // pylon instead of posing while lings chew it down.
+    assert(ClusterPosture.buildingAttackWindowFrames == 120)
+    assert(ClusterPosture.buildingAttackedRecently(lastAttackFrame = 1000, frame = 1120))
+    assert( ! ClusterPosture.buildingAttackedRecently(lastAttackFrame = 1000, frame = 1121))
+    assert( ! ClusterPosture.buildingAttackedRecently(lastAttackFrame = -1, frame = 100))
+    assert( ! ClusterPosture.earlyZealotHold(armed = true, zealotCount = 2, buildingAttackedRecently = true))
+    assert(ClusterPosture.earlyZealotHold(armed = true, zealotCount = 2, buildingAttackedRecently = false))
   }
 
   test("a forced fight fights from any posture, any forecast") {

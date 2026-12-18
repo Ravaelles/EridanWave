@@ -88,6 +88,10 @@ class SquadAttack extends Squad {
   private var frontBandIds: Set[Int] = Set.empty
   var roles: Map[Int, ClusterRoles.Role] = Map.empty
   private var withdrawStartFrame: Int = 0
+  // Building-attack latch (owner order, Atlantis-style): last
+  // frame any of our buildings stood under attack - releases
+  // the early zealot hold forward inside the 120f window.
+  private var lastBuildingAttackFrame: Int = -1
   // Contain-leave proposals need consecutive confirmation (the contain
   // verdict flickers on its static-count boundary); re-entering passes
   // through. Yolo/UMS never contain, so the filter idles off the path.
@@ -590,9 +594,12 @@ class SquadAttack extends Squad {
     // the main heart toward the main choke (anchor below) - a
     // formed line in worker-support reach, never a lone blade
     // posing on the choke mouth while lings chew the pylon.
+    if (With.units.ours.exists(u => u.alive && u.unitClass.isBuilding && u.underAttack))
+      lastBuildingAttackFrame = With.frame
     val earlyZealotHoldNow = ClusterPosture.earlyZealotHold(
       armed = ! With.umsMode && With.self.isProtoss,
-      zealotCount = With.units.ours.count(u => u.alive && Protoss.Zealot(u)))
+      zealotCount = With.units.ours.count(u => u.alive && Protoss.Zealot(u)),
+      buildingAttackedRecently = ClusterPosture.buildingAttackedRecently(lastBuildingAttackFrame, With.frame))
     val next = ClusterPosture.next(posture, fighting, coverage, advantage, inContact = contact, framesSinceWithdraw = With.frame - withdrawStartFrame, canWithdraw = ! With.umsMode,
       retreatAllowed = RetreatAllowed.forCluster(expeditionAdvantage, nearestArmed, proxyRush, MacroFacts.enemyHardCounterKnown),
       forceFight = With.umsMode,

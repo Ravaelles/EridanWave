@@ -123,10 +123,24 @@ object ClusterPosture {
     * this, the early hold stands. */
   val earlyZealotCount: Int = 4
 
+  /** Building-attack window, in frames (owner order,
+    * Atlantis-style): any of our buildings attacked inside
+    * this window releases the early hold forward - the line
+    * leaves the six-tile ground to defend the pylon being
+    * chewed instead of posing while it burns the economy. */
+  val buildingAttackWindowFrames: Int = 120
+
+  /** Building attacked recently (pure frames for the suite):
+    * the last under-attack frame of any of our buildings sits
+    * inside the window (-1 = never). */
+  def buildingAttackedRecently(lastAttackFrame: Int, frame: Int): Boolean =
+    lastAttackFrame >= 0 && frame - lastAttackFrame <= buildingAttackWindowFrames
+
   /** Early zealot hold (pure count for the suite): armed
-    * (ladder Protoss, caller-decided) below the zealot bar. */
-  def earlyZealotHold(armed: Boolean, zealotCount: Int): Boolean =
-    armed && zealotCount < earlyZealotCount
+    * (ladder Protoss, caller-decided) below the zealot bar,
+    * released forward while any building attack is fresh. */
+  def earlyZealotHold(armed: Boolean, zealotCount: Int, buildingAttackedRecently: Boolean = false): Boolean =
+    armed && zealotCount < earlyZealotCount && ! buildingAttackedRecently
 
   /** Sim agreement, asymmetric: flee below, rejoin above. */
   val startWithdrawBelow: Double = 0.35
