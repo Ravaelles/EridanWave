@@ -164,6 +164,21 @@ class ClusterPostureSuite extends AnyFunSuite {
     assert(next(Regroup, fighting = 0.0, coverage = 0.0, advantage = 0.1, inContact = false, armyStrengthScore = 350.0) == Regroup)
   }
 
+  test("the PvZ main-choke hold releases only at 215 strength with four combat units") {
+    // Owner order: in PvZ the army does not leave the main
+    // choke until ArmyStrength (total) reaches 215 AND at
+    // least four combat units stand - either leg missing
+    // keeps the hold.
+    assert(ClusterPosture.pvzLeaveArmyStrength == 215.0)
+    assert(ClusterPosture.pvzLeaveCombatUnits == 4)
+    assert(ClusterPosture.mainChokeHold(armed = true, armyStrengthScore = 215.0, combatUnits = 4) == false)
+    assert(ClusterPosture.mainChokeHold(armed = true, armyStrengthScore = 214.9, combatUnits = 4))
+    assert(ClusterPosture.mainChokeHold(armed = true, armyStrengthScore = 215.0, combatUnits = 3))
+    assert(ClusterPosture.mainChokeHold(armed = true, armyStrengthScore = 1000.0, combatUnits = 3))
+    assert(ClusterPosture.mainChokeHold(armed = true, armyStrengthScore = 0.0, combatUnits = 0))
+    assert(ClusterPosture.mainChokeHold(armed = false, armyStrengthScore = 0.0, combatUnits = 0) == false)
+  }
+
   test("a forced fight fights from any posture, any forecast") {
     assert(next(Withdraw, fighting = 0.0, coverage = 0.0, advantage = 0.1, inContact = false, sinceWithdraw = 0, forceFight = true) == Fight)
     assert(next(Regroup, fighting = 0.2, coverage = 0.4, advantage = 0.5, inContact = true, forceFight = true) == Fight)

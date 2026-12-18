@@ -578,6 +578,13 @@ class SquadAttack extends Squad {
     val armyStrengthTotal = ArmyStrength.score(
       With.battles.globalAttack.us.skimStrengthTotal,
       With.battles.globalAttack.enemy.skimStrengthTotal)
+    // PvZ main-choke hold (owner order): until total strength
+    // 215 with four combat units standing, the cluster stays
+    // inside the main choke (pin below, beside the DT pin).
+    val pvzChokeArmed = ! With.umsMode && With.self.isProtoss &&
+      With.enemies.exists(_.isZerg)
+    val pvzHold = ClusterPosture.mainChokeHold(pvzChokeArmed, armyStrengthTotal,
+      units.count(u => u.alive && u.unitClass.isWarrior))
     val next = ClusterPosture.next(posture, fighting, coverage, advantage, inContact = contact, framesSinceWithdraw = With.frame - withdrawStartFrame, canWithdraw = ! With.umsMode,
       retreatAllowed = RetreatAllowed.forCluster(expeditionAdvantage, nearestArmed, proxyRush, MacroFacts.enemyHardCounterKnown),
       forceFight = With.umsMode,
@@ -659,8 +666,12 @@ class SquadAttack extends Squad {
     // anchor below until the first Dark Templar completes or the
     // army reaches the bar (recomputed every frame). Withdraw
     // keeps its own anchor chain: survival outranks the pin.
+    // PvZ main-choke hold (owner order) rides the same pin: in
+    // PvZ the cluster stays inside the main choke until total
+    // strength 215 with four combat units (mainChokeHold).
     val dtPinned = dtBarred && floored != ClusterPosture.Withdraw
-    posture = if (dtPinned) ClusterPosture.HoldLine else floored
+    val mainPinned = dtPinned || (pvzHold && floored != ClusterPosture.Withdraw)
+    posture = if (mainPinned) ClusterPosture.HoldLine else floored
     // Hold-at-anchor (owner order): HoldLine names its ground -
     // eight tiles off the middle choke center toward home, never
     // where the hulls happen to stand. Stored beside the posture
@@ -671,7 +682,7 @@ class SquadAttack extends Squad {
     // anchor is our natural mouth, never the middle.
     holdChokePixel =
       if (posture == ClusterPosture.HoldLine) {
-        if (dtPinned) Chokes.mainChoke.orElse(Chokes.naturalChoke).orElse(Chokes.middleChoke).map(_.pixelCenter)
+        if (mainPinned) Chokes.mainChoke.orElse(Chokes.naturalChoke).orElse(Chokes.middleChoke).map(_.pixelCenter)
         else if (WithdrawAnchor.holdChokeIsNatural(unitsAdvantage, rawAdvantage * 100.0))
           Chokes.naturalChoke.orElse(Chokes.middleChoke).map(_.pixelCenter)
         else Chokes.middleChoke.orElse(Chokes.naturalChoke).map(_.pixelCenter)

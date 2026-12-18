@@ -94,6 +94,25 @@ object ClusterPosture {
     else if (armyStrengthScore <= armyReturnScore) Some(HoldLine)
     else Some(if (current == Fight) Fight else HoldLine)
 
+  /** PvZ leave bar, in ArmyStrength (owner order): the army
+    * does not step past the main choke until total strength
+    * reaches this score AND the combat-unit floor below
+    * stands - either leg missing keeps the hold. */
+  val pvzLeaveArmyStrength: Double = 215.0
+
+  /** PvZ leave floor, in combat units (owner order): warriors
+    * standing, ours, alive (the count the PvZ pressure vote
+    * already reads). */
+  val pvzLeaveCombatUnits: Int = 4
+
+  /** Main-choke hold (pure score/count for the suite): armed
+    * (PvZ ladder, caller-decided) with either leave leg
+    * missing means the cluster stays pinned to the main choke
+    * anchor - recomputed per frame, so a rebuilt army resumes
+    * leaving the moment both legs stand again. */
+  def mainChokeHold(armed: Boolean, armyStrengthScore: Double, combatUnits: Int): Boolean =
+    armed && ! (armyStrengthScore >= pvzLeaveArmyStrength && combatUnits >= pvzLeaveCombatUnits)
+
   /** Sim agreement, asymmetric: flee below, rejoin above. */
   val startWithdrawBelow: Double = 0.35
 
