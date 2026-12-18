@@ -19,6 +19,19 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert(ArmyStrength.score(50.0, 100.0) == 50.0)
   }
 
+  test("noise-level scouted enemy counts as even, never hundreds") {
+    // Owner order (BetaStar f7641: ArmyStrength 899 against one
+    // scouted cannon): below roughly two dragoon-equivalents of
+    // scouted enemy skim the ratio is fog noise - unknown reads
+    // even, and real ratios clamp instead of exploding.
+    assert(ArmyStrength.reliableFoeSkim == 2.0)
+    assert(ArmyStrength.score(9.0, 1.0) == 100.0)
+    assert(ArmyStrength.score(9.0, 1.99) == 100.0)
+    assert(ArmyStrength.score(9.0, 2.0) == 450.0)
+    assert(ArmyStrength.maximumScore == 1000.0)
+    assert(ArmyStrength.score(100000.0, 2.0) == 1000.0)
+  }
+
   test("below one-thirty the attack squad breaks off") {
     assert(ArmyStrength.retreating(ours = 124.0, foe = 100.0))
     assert(ArmyStrength.retreating(ours = 50.0, foe = 100.0))

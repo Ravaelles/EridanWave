@@ -10,8 +10,21 @@ import Utilities.?
  */
 object ArmyStrength {
 
+  /** Reliability floor, in skim points (owner order, BetaStar
+    * f7641 ArmyStrength 899-vs-100): below roughly two
+    * dragoon-equivalents of SCOUTED enemy skim the ratio is fog
+    * noise (one scouted cannon read as a nine-fold advantage
+    * over an unscouted army) - unknown counts as even. */
+  val reliableFoeSkim: Double = 2.0
+
+  /** Score ceiling (owner order): real ratios saturate here
+    * instead of exploding to five digits against a nearly
+    * unscouted enemy - every decision threshold sits below. */
+  val maximumScore: Double = 1000.0
+
   def score(ours: Double, foe: Double): Double =
-    if (foe <= 0.0) 100.0 else 100.0 * ours / foe
+    if (foe < reliableFoeSkim) 100.0
+    else math.min(100.0 * ours / foe, maximumScore)
 
   /** Below this global score the attack squad breaks off, whatever the
     * local sims say: reinforcing a losing side feeds it piecemeal, and
