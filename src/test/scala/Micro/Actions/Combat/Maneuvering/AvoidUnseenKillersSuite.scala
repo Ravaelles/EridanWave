@@ -44,4 +44,24 @@ class AvoidUnseenKillersSuite extends AnyFunSuite {
     assert( ! AvoidDarkTemplar.answersDetected(isWorker = false, isZealot = false, totalHp = 101, cooldownLeft = 0))
     assert( ! AvoidDarkTemplar.answersDetected(isWorker = false, isZealot = false, totalHp = 180, cooldownLeft = 6))
   }
+
+  test("base defense attacks a visible blade by the buildings on a cooling gun") {
+    // Owner order (DefendBaseFromDT, BetaStar f8219 flap): a
+    // visible enemy Templar inside four tiles of our buildings
+    // is attacked by every warrior whose gun is cooling six-plus
+    // frames - the same band the dodge used to flee on - instead
+    // of formation dress trading frames while the blade works.
+    assert(DefendBaseFromDT.buildingTiles == 4.0)
+    assert(DefendBaseFromDT.cooldownFrames == 6)
+    assert(DefendBaseFromDT.nearBuilding(edgeTiles = 3.99))
+    assert( ! DefendBaseFromDT.nearBuilding(edgeTiles = 4.0))
+    assert(DefendBaseFromDT.gunCooling(cooldownLeft = 6))
+    assert(DefendBaseFromDT.gunCooling(cooldownLeft = 40))
+    assert( ! DefendBaseFromDT.gunCooling(cooldownLeft = 5))
+    assert(DefendBaseFromDT.shouldAttack(isWarrior = true, dtVisible = true, cooldownLeft = 6, edgeTilesToBuilding = 3.0))
+    assert( ! DefendBaseFromDT.shouldAttack(isWarrior = false, dtVisible = true, cooldownLeft = 6, edgeTilesToBuilding = 3.0))
+    assert( ! DefendBaseFromDT.shouldAttack(isWarrior = true, dtVisible = false, cooldownLeft = 6, edgeTilesToBuilding = 3.0))
+    assert( ! DefendBaseFromDT.shouldAttack(isWarrior = true, dtVisible = true, cooldownLeft = 5, edgeTilesToBuilding = 3.0))
+    assert( ! DefendBaseFromDT.shouldAttack(isWarrior = true, dtVisible = true, cooldownLeft = 6, edgeTilesToBuilding = 4.0))
+  }
 }

@@ -4,7 +4,7 @@ import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Actions.Combat.Decisioning.Combat.{Combat}
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{AlwaysAttackInRange, StandingSwing}
 import Micro.Actions.Combat.Decisioning.Skirmish.DragoonMineDefuseBehavior
-import Micro.Actions.Combat.Maneuvering.AvoidDarkTemplar
+import Micro.Actions.Combat.Maneuvering.{AvoidDarkTemplar, DefendBaseFromDT}
 import Micro.Targeting.WallIn
 import Micro.Actions.Combat.Maneuvering.AvoidLurkers
 import Micro.Actions.Combat.Maneuvering.AvoidStorm
@@ -43,6 +43,13 @@ private[Decisioning] object TopPriorityStage extends BehaviorStage("TopPriority"
 
   protected def execute(unit: FriendlyUnitInfo, combat: Combat, advance: Boolean): UnitControl = {
     if (AvoidStorm.act(unit)) return UnitControl.Claimed
+
+    // Base defense vs DT (owner order, BetaStar f8219 flap): a
+    // visible enemy Templar this close to our buildings is
+    // attacked by every cooling warrior outright - above the
+    // dodge below, so home buildings never trade frames with
+    // formation dress while the blade works the mineral line.
+    if (DefendBaseFromDT.act(unit)) return UnitControl.Claimed
 
     if (AvoidDarkTemplar.act(unit)) return UnitControl.Claimed
 

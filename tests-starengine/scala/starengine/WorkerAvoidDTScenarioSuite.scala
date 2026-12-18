@@ -1,7 +1,7 @@
 package starengine
 
 import Mathematics.Points.Pixel
-import Micro.Actions.Combat.Maneuvering.{AvoidDarkTemplar, AvoidUnseenKillers}
+import Micro.Actions.Combat.Maneuvering.{AvoidDarkTemplar, AvoidUnseenKillers, DefendBaseFromDT}
 import ProxyBwapi.Races.Protoss
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -50,6 +50,54 @@ class WorkerAvoidDTScenarioSuite extends AnyFunSuite with StarEngineSuite {
     val world = new World(probes, dts, pilots, Seq.empty)
     world.run(frames)
     probes.map(_.hp).sum
+  }
+
+  test("a cooling dragoon attacks the visible blade at the buildings instead of holding formation") {
+    // Owner order (DefendBaseFromDT, BetaStar f8219 flap): the
+    // shipped leg claims cooling warriors onto a visible enemy
+    // Templar inside four tiles of our buildings; the ready-gun
+    // duel leg (AlwaysAttackInRange's DT terms) owns the hull
+    // once in reach. The pilot mirrors both reads on engine
+    // state (seenByOpponent stands in for visible, edge tiles
+    // from the real radii); control holds formation forever.
+    class DefendPilot(building: Body, withLeg: Boolean) extends Pilot {
+      override def direct(me: Body, world: World): Directive = {
+        if ( ! withLeg) return Hold
+
+        val blades = world.foes.filter(f => f.alive && f.kind == Protoss.DarkTemplar && f.seenByOpponent)
+        val dt = blades.sortBy(me.dist).headOption.getOrElse(return Hold)
+        val edge = (dt.dist(building) - Constraints.PushApart.radiusOf(dt) -
+          Constraints.PushApart.radiusOf(building)) / 32.0
+        val cooling = DefendBaseFromDT.gunCooling(me.cooldownLeft)
+        val inReach = me.dist(dt) <= me.rangeAgainst(dt)
+        if (DefendBaseFromDT.nearBuilding(edge) && (cooling || inReach) && me.canHit(dt)) Chase(dt) else Hold
+      }
+    }
+
+    def runDefense(withLeg: Boolean): Double = {
+      val gateway = new Body(Protoss.Gateway, 0.0, 0.0, Protoss.Gateway.maxTotalHealth)
+      gateway.passive = true
+      val dragoon = new Body(Protoss.Dragoon, 460.0, 0.0, Protoss.Dragoon.maxTotalHealth)
+      dragoon.cooldownLeft = 40
+      val observer = new Body(Protoss.Observer, 160.0, -200.0, Protoss.Observer.maxTotalHealth)
+      val dt = new Body(Protoss.DarkTemplar, 160.0, 0.0, Protoss.DarkTemplar.maxTotalHealth)
+      dt.cloaked = true
+      dt.passive = true
+      val pilots: Map[Body, Pilot] = Map[Body, Pilot](
+        dragoon -> new DefendPilot(gateway, withLeg),
+        gateway -> new Pilots.Hold,
+        observer -> new Pilots.Hold,
+        dt -> new Pilots.Hold)
+      val world = new World(Seq(gateway, dragoon, observer), Seq(dt), pilots, Seq.empty)
+      world.run(1500)
+      dt.hp
+    }
+
+    val treatedHp = runDefense(withLeg = true)
+    val controlHp = runDefense(withLeg = false)
+    println(s"DIAG defend-dt treatedHp=$treatedHp controlHp=$controlHp")
+    assert(treatedHp < Protoss.DarkTemplar.maxTotalHealth, "the cooling dragoon never engaged the blade at the buildings")
+    assert(controlHp == Protoss.DarkTemplar.maxTotalHealth, "the formation control shot the blade without the leg - the scenario does not discriminate")
   }
 
   test("dodging the blades keeps the probes alive where the corner run dies") {
