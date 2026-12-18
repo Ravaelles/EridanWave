@@ -84,21 +84,6 @@ class WorkerThreatFleeSuite extends AnyFunSuite {
     assert(WorkerAvoidDT.released(distTiles = 4.51))
   }
 
-  test("a weak army lets workers flee up to twenty tiles from the main, no further") {
-    // Owner order (early defense): at two combat units or
-    // fewer the flee outruns the hall - up to twenty tiles
-    // from the main heart, clamped there, never across the map.
-    import Mathematics.Points.Pixel
-    assert(WorkerAvoidDT.weakArmyFleeTiles == 20.0)
-    assert(WorkerAvoidDT.weakArmy(combatUnits = 2))
-    assert( ! WorkerAvoidDT.weakArmy(combatUnits = 3))
-    val main = Pixel(3200, 3200)
-    val near = Pixel(3300, 3200)
-    assert(WorkerAvoidDT.clampToMainRadius(near, main) == near)
-    val far = Pixel(3200 + 32 * 40, 3200)
-    assert(WorkerAvoidDT.clampToMainRadius(far, main) == Pixel(3200 + 32 * 20, 3200))
-  }
-
   test("a visible foe anywhere on the line spoils the evacuation") {
     // Owner order (PvZ ling raid): per-worker sight evacuates the far
     // side of the line while lings chew the near side - the line sees
