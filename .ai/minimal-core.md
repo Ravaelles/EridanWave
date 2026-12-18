@@ -27,6 +27,7 @@ a transplant rewrites the whole micro test pyramid).
 | KiteAway | `Combat/Kite/KiteAway/*` (`KiteAwayBehavior`, `AsDragoon`, `Place`) | Untouched; EngageCore delegates cooling ranged hulls here. |
 | Retreat | `Combat/Maneuvering/Retreat.scala`, `Withdraw.scala`, `RetreatHome` anchors | Personal flee + squad withdraw chain (home anchor). |
 | Movement | `Tactic/Squads/MarchTerminus` (fallback walk to focus/anchor/home) | The only locomotion left after phase 3: walk the terminus. |
+| Formation/Dress fallback | `Decisioning/Combat/Dress/*` gaits + march `dressLeg`/`drillSlot` (crescent slots via `ApproachEnemyFormation`), `ForceRallyToPackBehavior` (CoherePack) | KEPT as the final fallback (owner order 2026-12-18): when nothing else executes - no EngageCore victim, no march order, no retreat - the hull dresses to its formation slot instead of standing idle. Below EngageCore/KiteAway/Retreat in every phase; phase 3 deletes the OTHER march legs around it, never this layer. |
 | TopPriority minimum | `AvoidStorm`, `DefendBaseFromDT` | Survival/home-defense reflexes above EngageCore. |
 
 ## Keep - dedicated brains (untouched, all races' unit gods)
@@ -58,13 +59,16 @@ BreakFormation, EngagementAudit, EngagementTail}` stock logic;
 `Shared/{AlwaysAttackInRange, StandingSwing}` covered by
 EngageCore Shoot/Chase.
 
-Phase 3 (movement): `Tactic/Squads/MarchLegs` (616 lines, ~15
-legs incl. DT-follow, templar escort, drill, assemble, outlier,
-join, homing), `MarchLabels` leg census, `Decisions/MarchDress`
-+ drill kernels, `Dress/{ForceRallyToPackBehavior,
-ClusterRejoinBehavior, ZealotLeashBehavior, ApproachEnemyFormation,
-DressSnapshot}`, `Decisions/PackCohesion` (medoid/far-return/
-soft-clear - army walks as terminus blob; BW collision separates).
+Phase 3 (movement): `Tactic/Squads/MarchLegs` other legs (616
+lines, ~15 legs incl. DT-follow, templar escort, assemble,
+outlier, join, homing), `MarchLabels` leg census for deleted
+legs, `Decisions/MarchDress` drill kernels beyond the dress
+fallback itself. NOT deleted (owner order 2026-12-18): the
+Formation/Dress fallback layer - `Dress/*` gaits, march
+`dressLeg`/`drillSlot`, `ForceRallyToPackBehavior` (CoherePack)
+and `PackCohesion` verdicts stay as the last resort when no
+other leg executes. `ClusterRejoinBehavior`/`ZealotLeashBehavior`
+judged per-phase against that fallback role.
 
 Phase 4 (posture): force-vote zoo in SquadAttack
 (StrongMarch/ToothlessMarch/PvZPressure/NoTankAttack/
@@ -85,7 +89,10 @@ survivors only.
 
 - WallIn: DELETE (phase 5 default). Re-add later only if ladder
   shows wall chew regressing - git history holds the verdict.
-- Cohesion (CoherePack/medoid): DELETE (phase 3 default).
+- Cohesion (CoherePack/medoid): KEEP as part of the
+  Formation/Dress fallback (owner order 2026-12-18: when
+  nothing else executes, the hull dresses/ralies instead of
+  standing idle). Revisit only with ladder evidence.
 - DT-follow/templar escort march legs: DELETE (dedicated DT
   brain stays; escort was posture polish).
 - AvoidLurkers: fold, don't keep as own leg.
