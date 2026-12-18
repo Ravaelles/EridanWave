@@ -192,16 +192,28 @@ object ProtossWallIn extends BehaviorContract {
   def kitesHome(distToChokeTiles: Double, distMainTiles: Double): Boolean =
     distToChokeTiles < kiteHomeChokeTiles && distMainTiles > kiteHomeMainTiles
 
+  /** Kite step-back, in tiles (owner order): every
+    * ProtossWallKite step-off gives ground a full tile - the
+    * attacked step-back and the step-out floor both honour it
+    * as their minimum instead of quarter-tile shuffles. */
+  val kiteStepTiles: Double = 1.0
+
   /** Attacked step-back, in tiles (owner order): a chewer taking
-    * fire inside the stand floor steps straight back at least
-    * this far per frame until out - planting at the ring point
-    * donated volleys (the floor destination used to be measured
-    * from the cannon center, landing hulls back inside range). */
-  val attackedStepBackTiles: Double = 0.25
+    * fire inside the stand floor steps straight back a full
+    * tile until out - planting at the ring point donated
+    * volleys (the floor destination used to be measured from
+    * the cannon center, landing hulls back inside range). */
+  val attackedStepBackTiles: Double = kiteStepTiles
 
   /** Attacked inside the floor (pure tiles/flags for the suite). */
   def stepBackWhenAttacked(underAttack: Boolean, edgeTilesToCannon: Double): Boolean =
     underAttack && edgeTilesToCannon < cannonStandTiles
+
+  /** Step-out distance, in tiles (pure tiles for the suite):
+    * back to the ring edge, but never less than the full kite
+    * tile - a shuffled toe over the line re-enters next frame. */
+  def stepOutDelta(edgeTilesToCannon: Double, targetEdgeTiles: Double): Double =
+    math.max(targetEdgeTiles - edgeTilesToCannon, kiteStepTiles)
 
   /** Creep quiet window, in frames (owner order): no attack
     * started inside this window reads as a planted gun. */
@@ -216,6 +228,13 @@ object ProtossWallIn extends BehaviorContract {
     * planting forever (0.2 since the BetaStar wall stall -
     * dragoons stood at the wall doing nothing at 0.1). */
   val creepStepTiles: Double = 0.2
+
+  /** Creep zone, in tiles to the nearest enemy Photon Cannon
+    * (owner order): inside this the fifth-tile creep owns the
+    * approach; past it the hull just advances on its pick at
+    * full walk. No advance pick at all still creeps anywhere
+    * (the frame stays claimed instead of handing to dress). */
+  val creepCannonTiles: Double = 8.0
 
   /** Creep forward (pure flags/numbers for the suite, owner
     * order): shields up at the hold floor, gun quiet past the
@@ -315,7 +334,12 @@ object ProtossWallIn extends BehaviorContract {
     }
 
     if ( ! shieldsUpNow || ! insideTrigger || ! hasPieces) return Verdict.Decline
-    if (atParity || wounded || quietReady || gunLoaded(cooldownLeft) || ! hasAdvancePick) return Verdict.CreepForward
+    // Creep zone (owner order): fifth-tile steps are the
+    // near-guns gait (<=8 tiles off the nearest cannon); past
+    // eight the hull just advances on its pick - except with
+    // no pick at all, where creep still claims the frame.
+    val creepNow = atParity || wounded || quietReady || gunLoaded(cooldownLeft) || ! hasAdvancePick
+    if (creepNow && (edgeTilesToCannon <= creepCannonTiles || ! hasAdvancePick)) return Verdict.CreepForward
 
     Verdict.Advance
   }
@@ -561,9 +585,9 @@ object ProtossWallIn extends BehaviorContract {
       case Verdict.Decline => false
       case Verdict.StepBackAttacked =>
         // Attacked step-back (owner order): inside the floor and
-        // taking fire, the chewer steps straight back a quarter
-        // tile per frame until out. Focus stays on non-cannon
-        // targets; survival walks out of range.
+        // taking fire, the chewer steps straight back a full
+        // tile until out. Focus stays on non-cannon targets;
+        // survival walks out of range.
         val cannon = nearestCannon.get
         unit.agent.act("ProtossWallKite")
         Commander.move(unit, cannon.pixel.project(unit.pixel,
@@ -582,7 +606,7 @@ object ProtossWallIn extends BehaviorContract {
         val edgeNow = unit.pixelDistanceEdge(ref) * Maff.inv32
         unit.agent.act("ProtossWallKite")
         Commander.move(unit, ref.pixel.project(unit.pixel,
-          unit.pixelDistanceCenter(ref.pixel) + (targetEdge - edgeNow) * 32.0).walkablePixel)
+          unit.pixelDistanceCenter(ref.pixel) + stepOutDelta(edgeNow, targetEdge) * 32.0).walkablePixel)
         true
       case Verdict.KiteAway =>
 

@@ -113,11 +113,15 @@ class ProtossWallInSuite extends AnyFunSuite {
     assert( ! ProtossWallIn.kitesHome(distToChokeTiles = 20.0, distMainTiles = 80.0))
   }
 
-  test("attacked chewers step back a quarter tile; quiet shielded hulls creep forward") {
+  test("attacked chewers step back a full tile; quiet shielded hulls creep forward") {
     // Owner order: inside the stand floor and taking fire, the
-    // chewer steps straight back at least 0.25 tiles until out -
+    // chewer steps straight back a full tile until out -
     // planting at the ring point donated volleys to the guns.
-    assert(ProtossWallIn.attackedStepBackTiles == 0.25)
+    assert(ProtossWallIn.attackedStepBackTiles == 1.0)
+    assert(ProtossWallIn.kiteStepTiles == 1.0)
+    assert(ProtossWallIn.stepOutDelta(edgeTilesToCannon = 7.2, targetEdgeTiles = 7.3) == 1.0)
+    assert(ProtossWallIn.stepOutDelta(edgeTilesToCannon = 5.0, targetEdgeTiles = 7.3) == 2.3)
+    assert(ProtossWallIn.creepCannonTiles == 8.0)
     assert(ProtossWallIn.stepBackWhenAttacked(underAttack = true, edgeTilesToCannon = 7.29))
     assert( ! ProtossWallIn.stepBackWhenAttacked(underAttack = true, edgeTilesToCannon = 7.3))
     assert( ! ProtossWallIn.stepBackWhenAttacked(underAttack = false, edgeTilesToCannon = 1.0))
@@ -146,7 +150,7 @@ class ProtossWallInSuite extends AnyFunSuite {
     // only stripped/out-of-trigger/pieceless hulls decline.
     def decide(
         underAttack: Boolean = false,
-        edgeTiles: Double = 10.0,
+        edgeTiles: Double = 8.0,
         shields: Int = 80,
         cooldown: Int = 0,
         canFight: Boolean = true,
@@ -202,6 +206,15 @@ class ProtossWallInSuite extends AnyFunSuite {
     // formation dress stole the frame - the hull creeps its
     // tenth tile and claims the frame instead.
     assert(decide(cooldown = 1, hasAdvancePick = false) == CreepForward)
+    // Creep zone (owner order): fifth-tile steps are the
+    // near-guns gait (<=8 tiles off the nearest cannon); past
+    // eight the hull just advances on the pick at full walk -
+    // except with no pick at all, where creep still claims the
+    // frame instead of handing it to formation dress.
+    assert(decide(atParity = true, edgeTiles = 10.0) == Advance)
+    assert(decide(quietReady = true, edgeTiles = 10.0) == Advance)
+    assert(decide(atParity = true, edgeTiles = 8.0) == CreepForward)
+    assert(decide(cooldown = 1, hasAdvancePick = false, edgeTiles = 10.0) == CreepForward)
     // Advantage with a cooling gun advances on the pick.
     assert(decide(cooldown = 40) == Advance)
     // Weak vs static defense (owner order): at or below 60 total
