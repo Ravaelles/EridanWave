@@ -12,7 +12,7 @@ import Micro.Actions.Combat.Maneuvering.CornerAntiStuckGuard
 import Micro.Actions.Combat.Tactics.{Recharge, Spot}
 import Micro.Agency.Commander
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
-import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Tactic.Tactics.Scouting.Monitor.MonitorEscort
 
 import scala.collection.mutable
@@ -64,6 +64,13 @@ object BeDetector extends Action with PerGame {
     // blown it holds four tiles off their centroid instead of donating
     // the hull for nothing.
     if (fleeDetected(unit)) return UnitControl.claimedIf(! unit.ready)
+    // Templar watch (owner order, BetaStar natural farm): the senior
+    // eye sticks to the enemy blade nearest ANY of our bases while one
+    // works inside twenty ground tiles of it - above escort and scout,
+    // so a blade on the natural line outranks sightseeing entirely.
+    // Survival above already claimed guns, so this step only steers a
+    // safe eye.
+    if (followTemplar(unit)) return UnitControl.claimedIf(! unit.ready)
     // Army escort (owner order): with lurkers known and the attack squad
     // out, the monitor's pick glues to the centroid instead of spreading
     // or scouting - one eye overhead beats two eyes elsewhere while
@@ -79,10 +86,6 @@ object BeDetector extends Action with PerGame {
     // ones, like the scout below owns its own. If the mission must also
     // preempt fleeing, move this above the flee legs - one line.
     if (overmind(unit)) return UnitControl.claimedIf(! unit.ready)
-    // Templar watch: the senior eye sticks to the enemy blade nearest
-    // our main while one works inside fifty ground tiles of it. Survival
-    // above already claimed guns, so this step only steers a safe eye.
-    if (followTemplar(unit)) return UnitControl.claimedIf(! unit.ready)
     // Science Vessels see eleven out: the generic six-tile ring would
     // skim inside the sight ring while the escort still pulls the eye
     // in, so the wider Vessel ring claims before the spread below.
@@ -356,11 +359,11 @@ object BeDetector extends Action with PerGame {
   }
 
   /**
-   * Templar watch (senior eye only): while an enemy blade - seen or
-   * remembered - works inside fifty ground tiles of our main, the first
-   * observer sticks to the one nearest the main so the army's hunt walks
-   * under coverage. Junior eyes keep their spread; baseless maps anchor
-   * on the start tile like the hunt does.
+   * Templar watch (senior eye only, owner order): while an enemy blade
+   * - seen or remembered - works inside twenty ground tiles of ANY of
+   * our bases, the first observer sticks to the blade nearest a base
+   * so the army's hunt walks under coverage. Junior eyes keep their
+   * spread; baseless maps anchor on the start tile like the hunt does.
    */
   private def followTemplar(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Observer(unit)) return false
@@ -373,14 +376,15 @@ object BeDetector extends Action with PerGame {
       u.alive && Protoss.Observer(u) && u.canMove))(_.id)
     if ( ! senior.exists(_.id == unit.id)) return false
 
-    val main =
-      if (With.geography.ourBases.nonEmpty) With.geography.ourMain.heart.center
-      else With.geography.home.center
+    val hearts = With.geography.ourBases.map(_.heart.center)
+    def distToNearestBase(t: UnitInfo): Double =
+      hearts.view.map(h => t.tile.groundPixels(h) * Maff.inv32)
+        .foldLeft(Double.PositiveInfinity)((a, d) => math.min(a, d))
     val nearest = Maff.minBy(With.units.enemy.view.filter(e =>
       e.alive && e.likelyStillThere && Protoss.DarkTemplar(e)))(
-      _.tile.groundPixels(main))
+      distToNearestBase)
     val distTiles = nearest
-      .map(_.tile.groundPixels(main) * Maff.inv32)
+      .map(distToNearestBase)
       .getOrElse(Double.PositiveInfinity)
     if ( ! ObserverTemplarFollow.followLatched(unit.id, distTiles)) return false
 

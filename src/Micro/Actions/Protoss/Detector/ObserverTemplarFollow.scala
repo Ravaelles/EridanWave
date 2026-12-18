@@ -4,20 +4,20 @@ import Utilities.Latch
 
 /**
  * Observer Templar follow (no game access): the senior eye sticks to the
- * enemy Dark Templar nearest our main instead of spreading or sightseeing
- * while a blade works the mineral line. Entry at fifty ground tiles from
- * the main - the same reach the small-army hunt walks - release six
- * tiles further out, per eye, so the edge cannot flap the coverage.
- * Survival still outranks the follow: the flee steps run first and claim
- * guns before this step is even asked.
+ * enemy Dark Templar nearest ANY of our bases instead of spreading or
+ * scouting while a blade works a mineral line. Entry at twenty ground
+ * tiles from the nearest base, release six tiles further out, per eye,
+ * so the edge cannot flap the coverage. Survival still outranks the
+ * follow: the flee steps run first and claim guns before this step is
+ * even asked.
  */
 object ObserverTemplarFollow {
 
-  /** Follow a Templar this close to our main, in ground tiles. */
-  val followTiles: Double = 50.0
+  /** Follow a Templar this close to any of our bases, ground tiles. */
+  val followTiles: Double = 20.0
 
   /** Release the follow past this distance, in ground tiles. */
-  val releaseTiles: Double = 56.0
+  val releaseTiles: Double = 26.0
 
   def inFollowRange(distTiles: Double): Boolean =
     distTiles <= followTiles
