@@ -46,7 +46,7 @@ class MacroLiteScenarioSuite extends AnyFunSuite with StarEngineSuite {
     * at the cannon tile for the whole run (the grid-Forever
     * telemetry), the choke pylon warps in beside it, and only
     * real psi from the completed pylon lets the cannon tick. */
-  private case class ChainResult(cannonDispatch: Int, pylonDone: Int, cannonDone: Int, cannonPaid: Boolean, minerals: Double)
+  private case class ChainResult(cannonDispatch: Int, pylonDone: Int, cannonDone: Int, cannonPaid: Boolean, minerals: Double, buildersFree: Boolean)
 
   private def runChain(legacy: Boolean): ChainResult = {
     val nexus = new Body(Protoss.Nexus, 0.0, 0.0, Protoss.Nexus.maxTotalHealth)
@@ -78,7 +78,11 @@ class MacroLiteScenarioSuite extends AnyFunSuite with StarEngineSuite {
       if (pylonDone < 0 && pylon.complete) pylonDone = world.frame
       if (cannon.complete) cannonDone = world.frame
     }
-    ChainResult(cannonOrder.dispatchedFrame, pylonDone, cannonDone, cannonOrder.paid, harness.minerals)
+    // One more planning tick: completion releases the builders
+    // on the next step, not mid-frame.
+    harness.step(world)
+    ChainResult(cannonOrder.dispatchedFrame, pylonDone, cannonDone, cannonOrder.paid, harness.minerals,
+      harness.orders.forall(_.builder.isEmpty))
   }
 
   test("the shipped gates dispatch, pay and warp the cannon once the pylon lands") {
@@ -89,6 +93,7 @@ class MacroLiteScenarioSuite extends AnyFunSuite with StarEngineSuite {
     assert(r.cannonDone >= r.pylonDone + Protoss.PhotonCannon.buildFramesFull - 2, "the cannon ticked before its pylon powered it")
     assert(r.cannonDone <= r.pylonDone + Protoss.PhotonCannon.buildFramesFull + 400, "the powered cannon trailed its warp too long")
     assert(r.cannonPaid, "the cannon warp ran unpaid")
+    assert(r.buildersFree, "builders stayed reserved after completion - the probe pool drains")
     assert(r.minerals == 750.0, s"wallet reads ${r.minerals}, expected both prices spent exactly once")
   }
 

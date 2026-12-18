@@ -92,6 +92,10 @@ final class MacroLite(
     val sorted = orders.toSeq.sortBy(o => if (o.urgent) 0 else 1)
     sorted.foreach { order =>
       val building = order.building
+      // Done (or destroyed): the builder rejoins the pool -
+      // holding the reservation past completion drained it.
+      if (building.complete || ! building.alive) order.builder = None
+
       if (building.alive && ! building.complete) {
         // Warp start: builder beside the site, wallet covers it.
         if (! order.paid && order.builder.isDefined &&
