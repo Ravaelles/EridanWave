@@ -69,6 +69,31 @@ object ClusterPosture {
     else if (dtOpening && darkTemplarsEver < 2) dtOpeningArmyUnits
     else Double.PositiveInfinity
 
+  /** Army-strength attack bar (owner order, PvP/PvZ ladder): at
+    * or past this ArmyStrength score (total skim ratio, 100 at
+    * parity) the cluster attacks - numerical advantage is the
+    * whole go-signal, no sim band consulted. */
+  val armyAttackScore: Double = 300.0
+
+  /** Army-strength return bar (owner order): at or under this
+    * score the cluster holds the deploy anchor. The gap to the
+    * attack bar is the latch: between the bars the previous
+    * side stands, so one number crossing never flaps the army
+    * forward and back. */
+  val armyReturnScore: Double = 260.0
+
+  /** Army-strength posture (pure score/posture for the suite):
+    * the simplified two-state read - Fight at the attack bar,
+    * HoldLine at the return bar, the previous side inside the
+    * band (Fight keeps attacking; anything else holds). None
+    * when the gate is off (PvT and baseless/UMS play keep the
+    * sim-band stack below untouched). */
+  def armyStrengthPosture(current: Posture, armyStrengthScore: Double, gateOn: Boolean): Option[Posture] =
+    if ( ! gateOn) None
+    else if (armyStrengthScore >= armyAttackScore) Some(Fight)
+    else if (armyStrengthScore <= armyReturnScore) Some(HoldLine)
+    else Some(if (current == Fight) Fight else HoldLine)
+
   /** Sim agreement, asymmetric: flee below, rejoin above. */
   val startWithdrawBelow: Double = 0.35
 
@@ -95,6 +120,10 @@ object ClusterPosture {
    * The DT-opening bar (owner order) rides above all of it: when the
    * caller passes a finite `dtFightBar`, Fight - forced, held or
    * band-won - exists only at or past that ArmyStrengthUnits score.
+   * The army-strength gate (owner order, PvP/PvZ ladder) reads
+   * above the band the same way: attack at 300 ArmyStrength,
+   * hold at 260, latch between - the sim stack below still owns
+   * every matchup where the caller leaves the gate off.
    */
   def next(
     current: Posture,
@@ -108,11 +137,24 @@ object ClusterPosture {
     forceFight: Boolean = false,
     regroupClear: Boolean = true,
     armyUnitsScore: Double = 0.0,
-    dtFightBar: Double = Double.PositiveInfinity): Posture = {
+    dtFightBar: Double = Double.PositiveInfinity,
+    armyStrengthScore: Double = 0.0,
+    armyStrengthGate: Boolean = false): Posture = {
     // DT-opening fight bar (owner order): below the bar the Fight
     // posture is forbidden outright - a forced fight and a held
     // Fight both demote through the band instead of charging.
     val fightAllowed = dtFightBar == Double.PositiveInfinity || armyUnitsScore >= dtFightBar
+    // Army-strength gate (owner order, PvP/PvZ ladder): the
+    // simplified posture read rides above the sim band - attack
+    // at 300, hold the anchor at 260, latch between. A gated
+    // Fight the DT bar forbids demotes through the band like
+    // any other forbidden Fight; the caller's DT pin and forced
+    // withdraw still compose above this kernel.
+    armyStrengthPosture(current, armyStrengthScore, armyStrengthGate) match {
+      case Some(Fight) => return if (fightAllowed) Fight else band(current, advantageRatio, inContact, fightAllowed)
+      case Some(posture) => return posture
+      case None => ()
+    }
     if (forceFight && fightAllowed) return Fight
     if ( ! retreatAllowed) return band(current, advantageRatio, inContact, fightAllowed)
 
@@ -121,25 +163,36 @@ object ClusterPosture {
 
     if ( ! canWithdraw) return if (inContact) band(current, advantageRatio, inContact, fightAllowed) else Regroup
 
-    if (current == Withdraw) {
-      if (RetreatExtraPenalties.shouldHoldWithdraw(framesSinceWithdraw)) return Withdraw
-
-      if (fightingFraction > stopWithdrawAbove && advantageRatio >= withdrawBelowAdvantage) {
-        // Regroup guard (owner order): leaving for a calm Regroup
-        // needs the enemy clear of reach plus five - inside the
-        // band the run continues. Counterattack and contact
-        // holds are not regroups and keep their exits.
-        val target = band(current, advantageRatio, inContact, fightAllowed)
-
-        return if (target == Regroup && ! regroupClear) Withdraw else target
-      }
-
-      return Withdraw
-    }
+    if (current == Withdraw)
+      return withdrawPosture(current, fightingFraction, advantageRatio, inContact, framesSinceWithdraw, regroupClear, fightAllowed)
 
     if (fightingFraction < startWithdrawBelow) return Withdraw
 
     band(current, advantageRatio, inContact, fightAllowed)
+  }
+
+  /** Withdrawal stage (pure numbers for the suite): the floor
+    * holds the run, sim agreement plus parity frees it through
+    * the band - leaving for a calm Regroup additionally needs
+    * the enemy clear of reach plus five (the regroup guard);
+    * counterattacks and contact holds keep their exits. */
+  private def withdrawPosture(
+      current: Posture,
+      fightingFraction: Double,
+      advantageRatio: Double,
+      inContact: Boolean,
+      framesSinceWithdraw: Int,
+      regroupClear: Boolean,
+      fightAllowed: Boolean): Posture = {
+    if (RetreatExtraPenalties.shouldHoldWithdraw(framesSinceWithdraw)) return Withdraw
+
+    if (fightingFraction > stopWithdrawAbove && advantageRatio >= withdrawBelowAdvantage) {
+      val target = band(current, advantageRatio, inContact, fightAllowed)
+
+      return if (target == Regroup && ! regroupClear) Withdraw else target
+    }
+
+    Withdraw
   }
 
   private def band(current: Posture, advantage: Double, inContact: Boolean, fightAllowed: Boolean = true): Posture = {

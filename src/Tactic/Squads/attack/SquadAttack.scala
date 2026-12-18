@@ -568,12 +568,24 @@ class SquadAttack extends Squad {
       dtOpening           = dtOpening,
       darkTemplarsEver    = darkTemplarsEver)
     val dtBarred = dtHoldBar != Double.PositiveInfinity && unitsAdvantage < dtHoldBar
+    // Army-strength gate (owner order): PvP/PvZ ladder only
+    // (our Protoss against Protoss or Zerg) - TvP keeps the
+    // sim-band posture stack. The score is the board's total
+    // ArmyStrength ratio (100 even); the kernel latches
+    // attack/hold between 300 and 260.
+    val armyStrengthGate = ! With.umsMode && With.self.isProtoss &&
+      With.enemies.exists(e => e.isProtoss || e.isZerg)
+    val armyStrengthTotal = ArmyStrength.score(
+      With.battles.globalAttack.us.skimStrengthTotal,
+      With.battles.globalAttack.enemy.skimStrengthTotal)
     val next = ClusterPosture.next(posture, fighting, coverage, advantage, inContact = contact, framesSinceWithdraw = With.frame - withdrawStartFrame, canWithdraw = ! With.umsMode,
       retreatAllowed = RetreatAllowed.forCluster(expeditionAdvantage, nearestArmed, proxyRush, MacroFacts.enemyHardCounterKnown),
       forceFight = With.umsMode,
       regroupClear = regroupClear,
       armyUnitsScore = unitsAdvantage,
-      dtFightBar = dtHoldBar)
+      dtFightBar = dtHoldBar,
+      armyStrengthScore = armyStrengthTotal,
+      armyStrengthGate = armyStrengthGate)
     // Tankless force: Dragoons attack a Terran with no tanks instead of
     // posing for guns that are not there. This votes posture Fight - the
     // walk stays on the slots and the duel still releases through the
@@ -650,7 +662,7 @@ class SquadAttack extends Squad {
     val dtPinned = dtBarred && floored != ClusterPosture.Withdraw
     posture = if (dtPinned) ClusterPosture.HoldLine else floored
     // Hold-at-anchor (owner order): HoldLine names its ground -
-    // seven tiles off the middle choke center toward home, never
+    // eight tiles off the middle choke center toward home, never
     // where the hulls happen to stand. Stored beside the posture
     // so the march executes it; a hull inside the tripwire walks
     // back out to the deploy ground (the fault ledgers below).

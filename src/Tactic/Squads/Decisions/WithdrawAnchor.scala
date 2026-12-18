@@ -20,16 +20,16 @@ object WithdrawAnchor {
     chain.collectFirst { case (Some(point), true) => point }.getOrElse(home)
 
   /** Hold deploy distance, in tiles (owner order): the line
-    * stands in formation seven tiles off the choke center -
+    * stands in formation eight tiles off the choke center -
     * never on it, where the first attacker through owns the
     * narrow ground. */
-  val deployTiles: Double = 7.0
+  val deployTiles: Double = 8.0
 
   /** Choke tripwire, in tiles (owner order): a hull closer than
     * this to the choke center is a detected fault and walks
     * back to the deploy ground. The half-tile gap to the deploy
     * line keeps the boundary flicker-free. */
-  val tripwireTiles: Double = 6.5
+  val tripwireTiles: Double = 7.5
 
   /** Inside the tripwire (pure tiles for the suite). */
   def insideTripwire(distTiles: Double): Boolean =

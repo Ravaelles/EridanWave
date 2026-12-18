@@ -16,8 +16,10 @@ class ClusterPostureSuite extends AnyFunSuite {
     forceFight: Boolean = false,
     regroupClear: Boolean = true,
     armyUnitsScore: Double = 0.0,
-    dtFightBar: Double = Double.PositiveInfinity): Posture =
-    ClusterPosture.next(current, fighting, coverage, advantage, inContact, sinceWithdraw, retreatAllowed = retreatAllowed, forceFight = forceFight, regroupClear = regroupClear, armyUnitsScore = armyUnitsScore, dtFightBar = dtFightBar)
+    dtFightBar: Double = Double.PositiveInfinity,
+    armyStrengthScore: Double = 0.0,
+    armyStrengthGate: Boolean = false): Posture =
+    ClusterPosture.next(current, fighting, coverage, advantage, inContact, sinceWithdraw, retreatAllowed = retreatAllowed, forceFight = forceFight, regroupClear = regroupClear, armyUnitsScore = armyUnitsScore, dtFightBar = dtFightBar, armyStrengthScore = armyStrengthScore, armyStrengthGate = armyStrengthGate)
 
   test("no forecast never flips anything") {
     assert(next(Fight, coverage = 0.4) == Fight)
@@ -133,6 +135,33 @@ class ClusterPostureSuite extends AnyFunSuite {
     // Through the kernel: below 400 no Fight even band-won, at 400 it frees.
     assert(next(Regroup, advantage = 3.0, inContact = false, armyUnitsScore = 399.9, dtFightBar = 400.0) == Regroup)
     assert(next(Regroup, advantage = 3.0, inContact = false, armyUnitsScore = 400.0, dtFightBar = 400.0) == Fight)
+  }
+
+  test("the army-strength gate attacks at 300, holds at 260, latches between") {
+    // Owner order (PvP/PvZ ladder simplification): at or past
+    // 300 ArmyStrength the cluster attacks whatever the sim
+    // band says; at or under 260 it holds; between the bars
+    // the previous side stands - Fight keeps attacking, every
+    // other posture holds. Gate off: today's stack exactly.
+    assert(ClusterPosture.armyAttackScore == 300.0)
+    assert(ClusterPosture.armyReturnScore == 260.0)
+    assert(ClusterPosture.armyStrengthPosture(Regroup, 300.0, gateOn = true).contains(Fight))
+    assert(ClusterPosture.armyStrengthPosture(Fight, 260.0, gateOn = true).contains(HoldLine))
+    assert(ClusterPosture.armyStrengthPosture(Fight, 280.0, gateOn = true).contains(Fight))
+    assert(ClusterPosture.armyStrengthPosture(Regroup, 280.0, gateOn = true).contains(HoldLine))
+    assert(ClusterPosture.armyStrengthPosture(Withdraw, 280.0, gateOn = true).contains(HoldLine))
+    assert(ClusterPosture.armyStrengthPosture(Fight, 500.0, gateOn = false).isEmpty)
+    // Through the kernel: the gate rides above band, coverage
+    // and collapsing sims - crushing strength attacks, weakness
+    // holds the deploy anchor instead of charging or routing.
+    assert(next(Regroup, fighting = 0.0, coverage = 0.0, advantage = 0.1, inContact = false, armyStrengthScore = 300.0, armyStrengthGate = true) == Fight)
+    assert(next(Fight, fighting = 1.0, advantage = 3.0, armyStrengthScore = 260.0, armyStrengthGate = true) == HoldLine)
+    assert(next(Fight, fighting = 0.0, advantage = 0.1, armyStrengthScore = 280.0, armyStrengthGate = true) == Fight)
+    assert(next(Regroup, fighting = 1.0, advantage = 3.0, inContact = false, armyStrengthScore = 280.0, armyStrengthGate = true) == HoldLine)
+    // The DT bar still demotes a gated Fight through the band.
+    assert(next(Fight, advantage = 0.5, inContact = false, armyUnitsScore = 100.0, dtFightBar = 400.0, armyStrengthScore = 350.0, armyStrengthGate = true) == Regroup)
+    // Gate off: the sim band alone decides, as before.
+    assert(next(Regroup, fighting = 0.0, coverage = 0.0, advantage = 0.1, inContact = false, armyStrengthScore = 350.0) == Regroup)
   }
 
   test("a forced fight fights from any posture, any forecast") {

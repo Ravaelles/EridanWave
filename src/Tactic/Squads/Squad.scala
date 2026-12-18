@@ -49,7 +49,7 @@ abstract class Squad extends Tactic with FriendlyUnitGroup with BehaviorContract
 
   /**
    * Hold-at-anchor ground (owner order): where a HoldLine cluster
-   * deploys - seven tiles off the choke center toward home,
+   * deploys - eight tiles off the choke center toward home,
    * stored beside the posture so frames execute the state
    * instead of re-deriving ground. None means no named ground:
    * the march keeps today's hold-where-standing.
