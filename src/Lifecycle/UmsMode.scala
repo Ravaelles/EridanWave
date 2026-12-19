@@ -40,9 +40,6 @@ object UmsMode {
     if (workers > 3 && bases > 0) return
 
     With.umsMode = true
-    val message = f"### UMS mode detected: $workers workers, $bases bases ###"
-    System.out.println(message)
-    With.logger.debug(message)
 
     // Persist the correction for the next game; no-op when already correct.
     val ini = BwapiIni.defaultLiveIni()

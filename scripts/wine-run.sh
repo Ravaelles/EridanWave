@@ -40,7 +40,7 @@ set -u
 say() { echo "[wine-run] $*"; }
 
 close_lock_fd() { eval "exec ${WINE_GAME_LOCK_FD:-9}>&-" 2>/dev/null || true; }
-bgs() { ( close_lock_fd; exec setsid "$@" ) & }
+bgs() { ( close_lock_fd; exec setsid "$@" ) & disown; }
 
 REPO="${REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
 WINE_ROOT="${WINEPREFIX:-$HOME/.wine}"
@@ -444,7 +444,6 @@ fi
 # match is over, so a client still alive past the grace gets torn down with
 # the rest instead of wedging the box. No fresh replay yet means the game
 # may still be running: keep waiting.
-say "###############################################"
 CLIENT_END_GRACE="${CLIENT_END_GRACE:-60}"
 END_REPLAY_SEEN_AT=0
 while kill -0 "$CLIENT_PID" 2>/dev/null; do
@@ -471,7 +470,6 @@ for _ in $(seq 1 20); do
   if ! kill -0 "${SC_PID:-x}" 2>/dev/null && ! kill -0 "${CHAOS_PID:-x}" 2>/dev/null; then
     REPLAY_DEAD_COUNT=$((REPLAY_DEAD_COUNT + 1))
     if [ "$REPLAY_DEAD_COUNT" -ge "$REPLAY_WAIT_GRACE" ]; then
-      say "  game processes gone, no new replay after ${REPLAY_DEAD_COUNT}s - skipping the wait"
       break
     fi
   else

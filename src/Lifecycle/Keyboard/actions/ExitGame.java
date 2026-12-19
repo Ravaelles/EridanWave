@@ -15,7 +15,6 @@ public final class ExitGame implements KeyAction {
     @Override
     public void execute() {
         Keyboard.beginExit();
-        System.out.println("[keyboard] Exit was requested manually.");
         if (Keyboard.isSupervisor()) {
             // Supervisor: kill the client JVM first, while it is still reading.
             // Killing StarCraft first would drop the BWAPI server mid-frame and
