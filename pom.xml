@@ -495,7 +495,7 @@
                                         <productName>PurpleSimViz</productName>
                                         <productVersion>${project.version}.0.0</productVersion>
                                         <txtProductVersion>${project.version}</txtProductVersion>
-                                        <copyright>© PurpleWave</copyright>
+                                        <copyright>© EridanWave</copyright>
                                         <internalName>PurpleSimViz</internalName>
                                         <originalFilename>PurpleSimViz.exe</originalFilename>
                                     </versionInfo>

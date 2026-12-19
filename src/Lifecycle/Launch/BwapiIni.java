@@ -23,36 +23,27 @@ public final class BwapiIni {
         return defaultLiveIni(null, null);
     }
 
-    /**
-     * Explicit path wins (the Wine supervisor passes it as
-     * {@code -Dpurplewave.bwapiIni=...} because user.home guesses are
-     * unreliable under Wine).
-     */
-    private static String explicitIniPath() {
-        String path = System.getProperty("purplewave.bwapiIni");
-        if (path != null && !path.trim().isEmpty()) {
-            return path.trim();
-        }
-        return null;
-    }
-
     /** Live game root with explicit Wine layout overrides (null = default). */
     public static String defaultGameRoot(String winePrefix, String gameRoot) {
         if (gameRoot != null && !gameRoot.trim().isEmpty()) {
             return gameRoot.trim();
         }
+
         if (winePrefix == null || winePrefix.trim().isEmpty()) {
             winePrefix = defaultWinePrefix();
         }
         return winePrefix + "/drive_c/sc";
     }
 
-    /** Live bwapi.ini with explicit Wine layout overrides (null = default). */
+    /**
+     * Live bwapi.ini with explicit Wine layout overrides (null = default).
+     * No system-property override, deliberately: honored on the client,
+     * it makes WineClientGameLauncher rewrite the live ini from its own
+     * empty config mid-launch and the game table never appears
+     * (measured). The supervisor owns the file through the layout
+     * overrides above.
+     */
     public static File defaultLiveIni(String winePrefix, String gameRoot) {
-        String explicit = explicitIniPath();
-        if (explicit != null) {
-            return new File(explicit);
-        }
         return new File(defaultGameRoot(winePrefix, gameRoot) + "/bwapi-data/bwapi.ini");
     }
 

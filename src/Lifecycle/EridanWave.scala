@@ -6,7 +6,7 @@ import Utilities.?
 import bwapi.{DefaultBWListener, Player}
 import jbweb.Walls
 
-class PurpleWave extends DefaultBWListener {
+class EridanWave extends DefaultBWListener {
 
   private def timeFrameZero(todo: () => Unit): Unit = {
     val msBefore = System.nanoTime / 1000000

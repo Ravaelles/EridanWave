@@ -28,7 +28,7 @@ object Main {
     .withDebugConnection(true)
 
   def main(args: Array[String]): Unit = {
-    System.out.println(f"PurpleWave Main.main() invoked ${System.currentTimeMillis() - ManagementFactory.getRuntimeMXBean.getStartTime}ms after VM start.")
+    System.out.println(f"EridanWave Main.main() invoked ${System.currentTimeMillis() - ManagementFactory.getRuntimeMXBean.getStartTime}ms after VM start.")
     val launch = LaunchConfig.parse(args)
     if (launch.isHelpRequested) {
       LaunchConfig.printHelp()
@@ -36,13 +36,13 @@ object Main {
     }
     // Explicit --cherryvis/--no-cherryvis wins over the config file and the
     // environment. A system property is the in-process channel (same JVM);
-    // the Wine path travels separately via wine-run.sh -> PURPLEWAVE_CHERRYVIS.
+    // the Wine path travels separately via wine-run.sh -> ERIDANWAVE_CHERRYVIS.
     if (launch.isCherryVisExplicit) {
-      System.setProperty("purplewave.cherryvis", launch.isCherryVis.toString)
+      System.setProperty("eridanwave.cherryvis", launch.isCherryVis.toString)
     }
     GameLauncherFactory.forConfig(launch).launch(launch)
     try {
-      PurpleBWClient.startGame(jbwapiConfiguration)
+      EridanBWClient.startGame(jbwapiConfiguration)
     } catch {
       // Killing the game mid-frame (Esc, supervisor cleanup) drops the BWAPI
       // server while the client is blocked reading it. That is an operator

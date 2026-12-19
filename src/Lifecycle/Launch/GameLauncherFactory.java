@@ -43,13 +43,17 @@ public final class GameLauncherFactory {
 
     /**
      * True when this JVM was started as the Wine game client by
-     * {@code scripts/wine-run.sh} (explicit {@code -Dpurplewave.wineClient},
+     * {@code scripts/wine-run.sh} (explicit {@code -Deridanwave.wineClient},
      * immune to Wine stripping its own env vars before the Windows process
      * sees them). The client gets no CLI args, so the flag alone can never
-     * route it - this marker is the routing signal.
+     * route it - this marker is the routing signal. The legacy
+     * {@code purplewave.wineClient} spelling is still accepted (external
+     * launchers may set either).
      */
     public static boolean isWineClientJvm() {
-        return "true".equals(System.getProperty("purplewave.wineClient"));
+        return "true".equals(System.getProperty("eridanwave.wineClient"))
+            || "true".equals(System.getProperty("purplewave.wineClient"));
+
     }
 
     /**

@@ -2,7 +2,7 @@
 """Static single-writer audit: every frame a unit obeys one destination.
 March slots own the walk; anything else that writes a destination must
 be a known exception (survival, duel chase, pair logistics, slotless
-doctrine) or it breaks the line PurpleWave holds.
+doctrine) or it breaks the line EridanWave holds.
 
 Usage: python3 scripts/decision-writers.py [--update]
   Scans forceTo(/decision.set(/Commander.(move|attackMove|attack)(
