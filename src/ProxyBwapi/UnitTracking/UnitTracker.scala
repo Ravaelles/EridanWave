@@ -65,6 +65,7 @@ final class UnitTracker {
   }
   def onStart(): Unit = {
     Information.Battles.KillLedger.reset()
+    Lifecycle.HitCounter.reset()
     birthAll()
   }
   def onFrame(): Unit = {

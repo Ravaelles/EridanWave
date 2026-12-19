@@ -44,6 +44,7 @@ class EridanWave extends DefaultBWListener {
         unpauseIfPaused()
         With.latency.onFrame()
         With.units.onFrame()
+        Lifecycle.HitCounter.onFrame(With.units.ours)
         // Parked while paused: the engine is frozen by togglePause, but
         // onFrame keeps arriving, so tracking, chat commands, camera and
         // visualization keep running and the overlay never vanishes.
@@ -118,6 +119,26 @@ class EridanWave extends DefaultBWListener {
       // Cross-bot ledgers, reported once (same format as EridanWave).
       With.logger.debug(Debugging.VolleyWaste.summary())
       With.logger.debug(Debugging.HitsTaken.summary())
+      // Atlantis GameSummary parity (ported from f/step-a): the run ends
+      // with a score box on stdout (the client log tees it), so log
+      // readers (ums-smoke) see the result without the debug log.
+      System.out.println(GameSummary.box(
+        isWinner,
+        Information.Battles.KillLedger.killed,
+        Information.Battles.KillLedger.lost))
+      System.out.println(GameSummary.details(
+        With.frame,
+        Information.Battles.KillLedger.killed,
+        Information.Battles.KillLedger.lost,
+        Information.Battles.KillLedger.killedResources,
+        Information.Battles.KillLedger.lostResources,
+        HitCounter.total))
+      val now = java.time.LocalTime.now()
+      System.out.println(GameSummary.matchOver(
+        isWinner,
+        ?(With.enemies.nonEmpty, With.enemies.map(_.name).mkString("+"), With.history.currentEnemyName),
+        now.getHour,
+        now.getMinute))
       Debugging.CherryVis.CherryVis.finish(isWinner)
       // Terminate the combat visualizer if we launched it at start
       try { if (With.configuration != null && With.configuration.debugging && With.configuration.simviz) Debugging.CombatVisIO.terminateVisualizer() } catch { case exception: Exception => With.logger.quietlyOnException(exception) }
