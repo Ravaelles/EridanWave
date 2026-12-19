@@ -47,6 +47,11 @@ final class MacroLite(
     var dispatchedFrame: Int = -1
     var builder: Option[Body] = None
     var paid: Boolean = false
+    /** Starved flip (BuildLatency.starved mirror): the script sets
+      * it once the denial episode ages past thirty seconds - the
+      * shipped insertAt then inserts at frame zero. */
+    var starved: Boolean = false
+    var inserted: Boolean = false
   }
 
   val orders = scala.collection.mutable.ArrayBuffer.empty[Order]
@@ -111,7 +116,8 @@ final class MacroLite(
           val framesAfter = math.max(mineralFrames, gasFrames)
           val inserted =
             if (legacyGates) framesAfter < horizonFrames
-            else MacroSim.insertAt(order.urgent, framesAfter, horizonFrames).isDefined
+            else MacroSim.insertAt(order.urgent, framesAfter, horizonFrames, starved = order.starved).isDefined
+          if (inserted) order.inserted = true
           if (inserted) {
             val (assessment, powerFrame, geometryPowered) = order.assessNow()
             val foundationOk =

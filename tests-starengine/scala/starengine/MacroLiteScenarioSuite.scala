@@ -152,6 +152,43 @@ class MacroLiteScenarioSuite extends AnyFunSuite with StarEngineSuite {
     assert(legacy.probeX == 400.0, "the legacy builder walked without a dispatch")
   }
 
+  /** Starved insertion (owner order, Steamhammer expansion):
+    * a paced Nexus whose projected affordability sits past the
+    * horizon never inserts - until the starved flip lands the
+    * step at frame zero and the producer exists (spend still
+    * gated by the real wallet). */
+  private case class StarvedResult(insertedAt: Int, paid: Boolean)
+
+  private def runStarved(flipAt: Option[Int]): StarvedResult = {
+    val target = warping(Protoss.Nexus, 100.0, 0.0)
+    val probe = new Body(Protoss.Probe, 3000.0, 0.0, Protoss.Probe.maxTotalHealth)
+    val harness = new MacroLite(minerals = 0.0, gas = 0.0, incomeMineralsPerFrame = 0.05, incomeGasPerFrame = 0.0)
+    val world = new World(Seq(target, probe), Seq.empty,
+      Map(probe -> new ProbePilot(harness)), Seq.empty)
+    val order = harness.request(Protoss.Nexus, urgent = false, target,
+      () => (ArchitecturalAssessment.Accepted, 0, true))
+    var insertedAt = -1
+    var f = 0
+    while (f < 1500) {
+      if (flipAt.contains(f)) order.starved = true
+      harness.step(world)
+      world.step()
+      f += 1
+      if (insertedAt < 0 && order.inserted) insertedAt = f
+    }
+    StarvedResult(insertedAt, order.paid)
+  }
+
+  test("a starved request inserts at zero instead of the horizon clamp") {
+    val treated = runStarved(flipAt = Some(720))
+    val control = runStarved(flipAt = None)
+    println(s"DIAG macrolite starved treated=${treated.insertedAt} control=${control.insertedAt}")
+    assert(treated.insertedAt >= 720 && treated.insertedAt <= 730,
+      "the starved step never landed at frame zero - the producer would not exist")
+    assert( ! treated.paid, "the starved warp paid from an empty wallet - currency lock leaked")
+    assert(control.insertedAt < 0, "the paced request inserted past the horizon - the scenario does not discriminate")
+  }
+
   test("a foe Forge never satisfies our prerequisite") {
     val r = runInsert(legacy = false, foeForge = true)
     println(s"DIAG macrolite foe-forge dispatch=${r.dispatch}")
