@@ -10,6 +10,7 @@ import Micro.Actions.Combat.Maneuvering.{WorkerAvoidDT, WorkerDarkTemplarFlee, W
 import Micro.Actions.Combat.Maneuvering.StaticDefenseRepel
 import Micro.Actions.Combat.Maneuvering.Stealth
 import Micro.Actions.Combat.Decisioning.Actions.{Cast, Follow, Root}
+import Micro.Actions.Combat.Decisioning.Combat.Dress.ForceRallyToPackBehavior
 import Micro.Actions.Combat.Decisioning.Combat.Shared.EngageCore
 import Micro.Actions.Combat.Spells.Terran.Stim
 import Micro.Actions.Combat.Tactics._
@@ -83,6 +84,11 @@ object Fight extends Action {
     // owned every early zealot frame and the duel phases never
     // consulted the core in base-defense states).
     if (EngageCore.runBladeKite(unit)) return UnitControl.Claimed
+    // Cohesion outranks the rush (owner order, BetaStar spread):
+    // a recall verdict claims the blade before the rush brain can
+    // sprint it a dozen-plus tiles ahead of the dragoon core -
+    // ForceRally first, rush second, never the reverse.
+    if (Protoss.Zealot(unit) && ForceRallyToPackBehavior.run(unit, unit.agent.combat)) return UnitControl.Claimed
     if (BeRushingZealot(unit)) return UnitControl.Claimed
     if (BeZealotVsZealot(unit)) return UnitControl.Claimed
     if (BeDarkTemplar(unit)) return UnitControl.Claimed

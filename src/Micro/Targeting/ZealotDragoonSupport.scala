@@ -5,6 +5,7 @@ import Mathematics.Maff
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Micro.Actions.BehaviorContract
+import Tactic.Squads.Decisions.RetreatVerdict
 
 /**
  * Zealot dragoon support (pre-`Target` doctrine, not a second ladder,
@@ -46,6 +47,13 @@ object ZealotDragoonSupport extends BehaviorContract {
   def defersToContact(hasHittableInRange: Boolean): Boolean =
     hasHittableInRange
 
+  /** Retreat yield (pure flag, owner order, BetaStar f14137): while
+    * the line retreats, no support pick executes - a blade chasing
+    * the dragoon's fight instead of running gets the fleeing hulls
+    * killed around it. */
+  def maySupport(retreating: Boolean): Boolean =
+    ! retreating
+
   /**
    * Doctrine override (game-coupled seam, pure pick inside): a supported
    * blade with nothing hittable takes the dragoon's fight, otherwise
@@ -55,6 +63,13 @@ object ZealotDragoonSupport extends BehaviorContract {
    */
   def check(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Zealot(unit)) return false
+
+    // Retreat yield (owner order, BetaStar f14137): the support
+    // pick never executes under a held retreat - army bus or the
+    // hull's own verdict - ZealotSupport/Retreat alternation was
+    // the blade fighting instead of running.
+    if ( ! maySupport(
+      RetreatVerdict.heldArmy(With.frame) || RetreatVerdict.held(unit.id, With.frame))) return false
 
     if (defersToContact(unit.matchups.targetsInRange.nonEmpty)) return false
 

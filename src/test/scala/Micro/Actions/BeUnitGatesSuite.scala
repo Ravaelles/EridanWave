@@ -34,6 +34,21 @@ class BeUnitGatesSuite extends AnyFunSuite {
     assert( ! BeRushingZealot.isContainer)
   }
 
+  test("the rush yields to pack distance and the cohesion verdict") {
+    // Owner order (BetaStar spread): zealots must never sprint a
+    // dozen-plus tiles ahead of the dragoon core - the rush brain
+    // stands down past the supreme-medoid band from the pack
+    // anchor even when zealot company would stand cohesion down,
+    // and whenever the recall verdict already owns the hull.
+    assert(Tactic.Squads.Decisions.PackCohesion.supremeCentroidTiles == 5.0)
+    assert(BeRushingZealot.yieldsToPack(distToAnchorTiles = 20.0, walkHome = false))
+    assert(BeRushingZealot.yieldsToPack(distToAnchorTiles = 5.01, walkHome = false))
+    assert( ! BeRushingZealot.yieldsToPack(distToAnchorTiles = 5.0, walkHome = false))
+    assert( ! BeRushingZealot.yieldsToPack(distToAnchorTiles = 0.0, walkHome = false))
+    assert(BeRushingZealot.yieldsToPack(distToAnchorTiles = 0.0, walkHome = true))
+    assert(BeRushingZealot.yieldsToPack(distToAnchorTiles = 20.0, walkHome = true))
+  }
+
   test("zealot duel brain: zealots only, votes without claiming") {
     TestKit.seedWorld()
     assert(BeZealotVsZealot.appliesToUnit(TestKit.friendly(UnitType.Protoss_Zealot, 1)))

@@ -40,4 +40,12 @@ class ZealotDragoonSupportSuite extends AnyFunSuite {
     assert(ZealotDragoonSupport.defersToContact(hasHittableInRange = true))
     assert( ! ZealotDragoonSupport.defersToContact(hasHittableInRange = false))
   }
+
+  test("no support while the line retreats") {
+    // Owner order (BetaStar f14137): during a retreat the support
+    // pick never executes - a blade chasing the dragoon's fight
+    // instead of running kills the hulls trying to get out.
+    assert( ! ZealotDragoonSupport.maySupport(retreating = true))
+    assert(ZealotDragoonSupport.maySupport(retreating = false))
+  }
 }

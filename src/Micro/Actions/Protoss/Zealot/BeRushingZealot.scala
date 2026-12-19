@@ -12,7 +12,7 @@ import Micro.Agency.Commander
 import ProxyBwapi.Orders
 import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
-import Tactic.Squads.Decisions.{PackCohesion, RetreatVerdict, SquadRally}
+import Tactic.Squads.Decisions.{PackCohesion, RetreatVerdict}
 import Utilities.Time.Minutes
 import Utilities.UnitFilters.{IsWarrior, IsWorker}
 
@@ -67,6 +67,17 @@ object BeRushingZealot extends Action {
   )
 
   /**
+   * Rush yield (pure tiles/flag for the suite, owner order,
+   * BetaStar spread): the rush stands down when the cohesion
+   * verdict owns the hull OR the blade is past the supreme-
+   * medoid band from the pack anchor - zealot company among
+   * themselves cannot keep the rush alive twenty tiles ahead of
+   * the dragoon core; the army shape is never traded for a sprint.
+   */
+  def yieldsToPack(distToAnchorTiles: Double, walkHome: Boolean): Boolean =
+    walkHome || distToAnchorTiles > PackCohesion.supremeCentroidTiles
+
+  /**
    * Trailing the pack (owner order, BetaStar spread): while the
    * cohesion recall owns the hull - past five tiles of its recall
    * destination, or mateless inside the band - the march owns the
@@ -76,23 +87,28 @@ object BeRushingZealot extends Action {
    * legs and the duel behavior tick, same destination (own station
    * when formed, anchor when slotless), same in-range release - so
    * a rushing blade ahead of the pack yields exactly when the pack
-   * recalls it, consensus or not. The old private trailing latch
-   * read the raw centroid under a fight-consensus condition the
-   * other writers never shared: without consensus the rush never
-   * stood down at all, which is how the front ended up twenty
-   * tiles from the rear (f9550).
+   * recalls it, consensus or not. The pack-distance row (owner
+   * order): past the medoid band the rush yields even when zealot
+   * company stands the verdict down - dragoons twenty tiles
+   * behind zealots never happens again (f9550 shape, BetaStar
+   * spread series). The old shouldFight veto on the verdict read
+   * is gone: the verdict's own gates (approach target, advantage)
+   * already encode when a winning blade may spread.
    */
   private def rallying(unit: FriendlyUnitInfo): Boolean = {
     val squad = unit.squad.getOrElse(return false)
-    if ( ! SquadRally.mayRally(unit.unitClass.isWarrior, unit.agent.shouldFight)) return false
 
-    PackCohesion.verdict(
+    val walkHome = PackCohesion.verdict(
       unit, squad,
       retreating        = RetreatVerdict.heldArmy(With.frame),
       hasTargetInRange  = PackCohesion.hasApproachTarget(unit)) match {
       case PackCohesion.Verdict.WalkHome(_, _) => true
       case PackCohesion.Verdict.StandDown      => false
     }
+    val distToAnchorTiles =
+      unit.pixelDistanceCenter(PackCohesion.rallyAnchor(squad, unit)) * Maff.inv32
+
+    yieldsToPack(distToAnchorTiles, walkHome)
   }
 
   override protected def perform(zealot: FriendlyUnitInfo): UnitControl = {
