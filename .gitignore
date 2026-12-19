@@ -25,3 +25,5 @@
 /target/
 dependency-reduced-pom.xml
 
+
+__pycache__/
