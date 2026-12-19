@@ -95,6 +95,19 @@ object Cancel extends Action {
     if (isTownHall) ! (progressPct < baseCancelProgressPct || totalHp <= baseCancelHp)
     else progressPct > protectedProgressPct
 
+  /** Re-cancel guard window, in frames (owner order, Steamhammer
+    * f722 churn): one executed cancel per unit inside the window
+    * - the same morphing Gateway logged thousands of executions
+    * while its builder restarted the warp under it. */
+  val recancelGuardFrames: Int = 48
+
+  /** Re-cancel allowed (pure frames for the suite). */
+  def recancelAllowed(framesSinceLastExec: Int): Boolean =
+    framesSinceLastExec >= recancelGuardFrames
+
+  private val lastExecByUnit = new scala.collection.mutable.HashMap[Int, Int]()
+  private var lastExecFrame: Int = -1
+
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
   override def isContainer: Boolean = true
   
@@ -152,6 +165,16 @@ object Cancel extends Action {
   }
   
   override def perform(unit: FriendlyUnitInfo): UnitControl = {
+    // Re-cancel guard (owner order, Steamhammer f722 churn): one
+    // execution per unit inside the window - the frame is still
+    // claimed (the order already spent), nothing re-issues.
+    if (With.frame < lastExecFrame) { lastExecByUnit.clear(); lastExecFrame = With.frame }
+    lastExecFrame = With.frame
+    if ( ! recancelAllowed(With.frame - lastExecByUnit.getOrElse(unit.id, -100000)))
+      return UnitControl.Claimed
+
+    lastExecByUnit(unit.id) = With.frame
+
     // Every executed cancel lands in the CherryVis logs tab with
     // what was cancelled and the bank behind it (owner order) -
     // the intent seam logs orders, this seam logs executions.

@@ -176,6 +176,20 @@ trait MacroActions extends MacroCounting {
   private val cancelLoggedAt = scala.collection.mutable.HashMap.empty[Buildable, Int]
   private val cancelBlockedAt = scala.collection.mutable.HashMap.empty[Buildable, Int]
   private var lastCancelLogFrame: Int = -1
+  private var cancelSetFrame: Int = -1
+
+  /** Cancel warranted (thin seam): something matching is actually
+    * morphing, training, upgrading or researching right now.
+    * Per-tick callers (plan swap-outs) stop refreshing the set
+    * the moment nothing morphs - the accumulated set used to
+    * cancel the same Gateway thousands of times (Steamhammer
+    * f722 churn). */
+  private def cancelWarranted(b: Buildable): Boolean =
+    With.units.ours.exists(u =>
+      (! u.complete && u.unitClass == b) ||
+        u.trainee.exists(_.unitClass == b) ||
+        u.upgradeProducing.contains(b) ||
+        u.techProducing.contains(b))
 
   def cancel(buildables: Buildable*): Unit = {
     // Cannon-intent block (owner order, BetaStar f4674 churn):
@@ -203,7 +217,12 @@ trait MacroActions extends MacroCounting {
       return
     }
 
-    buildables.foreach(b => {
+    // Warranted only (owner order, Steamhammer churn): orders
+    // with nothing morphing land nowhere, and the set REPLACES
+    // per frame instead of accumulating forever - a class once
+    // cancelled used to stay cancellable for the whole game.
+    val warranted = buildables.filter(cancelWarranted)
+    warranted.foreach(b => {
       if (With.frame < lastCancelLogFrame) cancelLoggedAt.clear()
       lastCancelLogFrame = With.frame
       if (With.frame - cancelLoggedAt.getOrElse(b, -100000) >= 240) {
@@ -216,7 +235,12 @@ trait MacroActions extends MacroCounting {
           line)
       }
     })
-    With.blackboard.toCancel.set(With.blackboard.toCancel() ++ buildables)
+    if (With.frame != cancelSetFrame) {
+      With.blackboard.toCancel.set(warranted.toVector)
+      cancelSetFrame = With.frame
+    } else {
+      With.blackboard.toCancel.set(With.blackboard.toCancel() ++ warranted.filterNot(With.blackboard.toCancel().contains))
+    }
   }
   def pumpGasPumps(quantity: Int = 400): Unit = {
     val pumpType            = With.self.gasClass
@@ -267,7 +291,19 @@ trait MacroActions extends MacroCounting {
         .requireBase(base)
         .requireLabelYes(PlaceLabels.Defensive)
         .preferLabelYes(labels: _*)
-      BuildDefense(count, defenseClass, query)
+      // Wide fallback (owner order, BetaStar series): a base whose
+      // Defensive pool is empty (Tau Cross natural: zero pylon
+      // slots) still gets its defense - the labels aim as
+      // preferences, the requirement must not starve the request
+      // to no-site for whole games.
+      def wideQuery(unitClass: UnitClass) = new PlacementQuery(unitClass)
+        .requireBase(base)
+        .preferLabelYes(PlaceLabels.Defensive +: labels: _*)
+      def effectiveQuery(unitClass: UnitClass) = {
+        val strict = query(unitClass)
+        if (strict.foundations.isEmpty) wideQuery(unitClass) else strict
+      }
+      BuildDefense(count, defenseClass, effectiveQuery)
     }
   }
 

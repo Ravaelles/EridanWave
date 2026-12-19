@@ -20,4 +20,16 @@ class CancelSuite extends AnyFunSuite {
     assert(Cancel.keepMorphing(isTownHall = true, progressPct = 80.0, totalHp = 750))
     assert(Cancel.keepMorphing(isTownHall = true, progressPct = 100.0, totalHp = 151))
   }
+
+  test("one cancel execution per unit inside the guard window") {
+    // Owner order (Steamhammer f722 churn): the same morphing
+    // Gateway logged thousands of executions while its builder
+    // restarted the warp - one execution per unit per guard
+    // window, the order itself already spends the frame.
+    assert(Cancel.recancelGuardFrames == 48)
+    assert(Cancel.recancelAllowed(framesSinceLastExec = 48))
+    assert(Cancel.recancelAllowed(framesSinceLastExec = 1000))
+    assert( ! Cancel.recancelAllowed(framesSinceLastExec = 47))
+    assert( ! Cancel.recancelAllowed(framesSinceLastExec = 0))
+  }
 }
