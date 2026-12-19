@@ -241,9 +241,10 @@ object With {
     // Skip the doomed analysis outright instead of flooding the log with stacks.
     if (mapFileName != null && Lifecycle.Launch.BwapiIni.isUmsMap(mapFileName)) {
       With.logger.debug("Skipping terrain analysis (UMS map).")
-      System.out.println("[launcher] Skipping terrain analysis (UMS map).")
+
       return
     }
+
     try {
       BWTA.readMap(game)
       BWTA.analyze()

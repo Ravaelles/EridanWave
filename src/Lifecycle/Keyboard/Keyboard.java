@@ -221,7 +221,6 @@ public final class Keyboard implements NativeKeyListener {
             }
         } else if (keyCode != lastUnknownKeyCode) {
             lastUnknownKeyCode = keyCode;
-            System.out.println("[keyboard] No action for key code " + keyCode + " (location " + keyLocation + ").");
         }
     }
 
