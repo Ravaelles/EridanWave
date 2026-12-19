@@ -33,6 +33,16 @@ class MacroSimSuite extends AnyFunSuite {
     assert(MacroSim.insertAt(urgent = true, framesAfter = 345678, horizon = 5040).contains(5040))
   }
 
+  test("a known enemy cannon in PvP suppresses zealot production entirely") {
+    // Owner order: once the enemy Protoss shows a Photon Cannon,
+    // zealot requests never enter the sim - dragoons only. Other
+    // matchups and cannonless mirrors keep today's production.
+    assert(MacroSim.suppressZealots(vsProtoss = true, enemyCannonKnown = true))
+    assert( ! MacroSim.suppressZealots(vsProtoss = true, enemyCannonKnown = false))
+    assert( ! MacroSim.suppressZealots(vsProtoss = false, enemyCannonKnown = true))
+    assert( ! MacroSim.suppressZealots(vsProtoss = false, enemyCannonKnown = false))
+  }
+
   test("steals denials name the blocking future step") {
     // Owner order (Steamhammer zero-build): a denial that only
     // says StealsMinerals cannot name its culprit - the future

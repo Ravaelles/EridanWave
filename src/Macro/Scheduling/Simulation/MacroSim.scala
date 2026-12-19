@@ -238,6 +238,13 @@ final class MacroSim {
     With.scheduler.requests.view
       .map(_.request)
       .filterNot(r => With.blackboard.toCancel().contains(r.buildable))
+      // Dragoon-only production (owner order): a known enemy
+      // Photon Cannon in PvP ends zealot production entirely -
+      // no zealot step ever enters the sim again.
+      .filterNot(r => With.self.isProtoss && r.buildable == Protoss.Zealot &&
+        MacroSim.suppressZealots(
+          vsProtoss = With.enemies.exists(_.isProtoss),
+          enemyCannonKnown = With.unitsShown.allEnemies(Protoss.PhotonCannon) > 0))
       .foreach(request => {
         var include: Boolean = false
         include ||= request.upgrade.exists(u => steps.last.state.upgrades(u) < request.quantity)
@@ -618,6 +625,14 @@ object MacroSim {
     * Starved ones insert at zero: thirty seconds denied already
     * spent the wait - the producer exists now, the real wallet
     * gates the spend (owner order, Steamhammer expansion). */
+  /** Zealot suppression (pure flags for the suite, owner order):
+    * in PvP, once an enemy Photon Cannon is known, zealot
+    * requests never enter the sim - dragoons only. The cannon
+    * turns the mirror into a dragoon game; blades walking into
+    * cannon ground feed it. */
+  def suppressZealots(vsProtoss: Boolean, enemyCannonKnown: Boolean): Boolean =
+    vsProtoss && enemyCannonKnown
+
   def insertAt(urgent: Boolean, framesAfter: Int, horizon: Int, starved: Boolean = false): Option[Int] =
     // Starved inserts NOW (owner order, Steamhammer expansion):
     // clamped to the horizon, the forced step sat 3.5 minutes
