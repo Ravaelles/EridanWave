@@ -11,6 +11,18 @@ class MacroSimSuite extends AnyFunSuite {
     assert(MacroSim.insertAt(urgent = false, framesAfter = 345678, horizon = 5040).isEmpty)
   }
 
+  test("starved requests insert now, not at the horizon clamp") {
+    // Owner order (Steamhammer expansion starved whole games):
+    // a request denied thirty seconds inserts at frame zero -
+    // the clamp to the horizon scheduled the step 3.5 minutes
+    // out and the producer (and its foundation) never existed
+    // while the episode re-forced every 720 frames.
+    assert(MacroSim.insertAt(urgent = false, framesAfter = 345678, horizon = 5040, starved = true).contains(0))
+    assert(MacroSim.insertAt(urgent = false, framesAfter = 100, horizon = 5040, starved = true).contains(0))
+    assert(MacroSim.insertAt(urgent = true, framesAfter = 345678, horizon = 5040, starved = true).contains(0))
+    assert(MacroSim.insertAt(urgent = true, framesAfter = 345678, horizon = 5040).contains(5040))
+  }
+
   test("urgent requests always insert, clamped to the horizon") {
     // Owner order vs BetaStar DT: an urgent cannon whose projected
     // affordability sits past the horizon must still get its step

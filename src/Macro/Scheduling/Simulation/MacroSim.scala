@@ -313,7 +313,7 @@ final class MacroSim {
       // so the producer - and its builder dispatch - start now;
       // the currency lock still gates the actual spend. Clamped
       // to the horizon so step times stay in the simulated window.
-      MacroSim.insertAt(request.urgent || starvedClass.isDefined, framesAfter, maximumFramesAhead).foreach(framesToInsert => {
+      MacroSim.insertAt(request.urgent, framesAfter, maximumFramesAhead, starved = starvedClass.isDefined).foreach(framesToInsert => {
         val (stepStart, stepFinish, stepsExtra) = constructStepsForRequest(request, framesToInsert)
         if (_autosupply && allowSupplyInjection && supplyWouldRunOut(stepStart, stepBefore)) {
           val farm = With.self.supplyClass
@@ -614,9 +614,18 @@ object MacroSim {
     * urgent ones always insert, clamped to the horizon so the
     * step time stays in the simulated window (owner order vs
     * BetaStar DT - an urgent cannon with no step has no producer,
-    * no builder, no warp, however long the wallet stays poor). */
-  def insertAt(urgent: Boolean, framesAfter: Int, horizon: Int): Option[Int] =
-    if (urgent) Some(Math.min(framesAfter, horizon))
+    * no builder, no warp, however long the wallet stays poor).
+    * Starved ones insert at zero: thirty seconds denied already
+    * spent the wait - the producer exists now, the real wallet
+    * gates the spend (owner order, Steamhammer expansion). */
+  def insertAt(urgent: Boolean, framesAfter: Int, horizon: Int, starved: Boolean = false): Option[Int] =
+    // Starved inserts NOW (owner order, Steamhammer expansion):
+    // clamped to the horizon, the forced step sat 3.5 minutes
+    // out and the producer never existed while the real wallet
+    // could pay - the currency lock gates the spend, the step
+    // itself starts at frame zero.
+    if (starved) Some(0)
+    else if (urgent) Some(Math.min(framesAfter, horizon))
     else if (framesAfter < horizon) Some(framesAfter)
     else None
 }
