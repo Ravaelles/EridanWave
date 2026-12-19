@@ -117,6 +117,19 @@ object ProtossWallIn extends BehaviorContract {
     * the march owns the walk in like any other objective. */
   val cannonTriggerTiles: Double = 15.0
 
+  /** Kite-zone main distance, in ground tiles (owner order,
+    * BetaStar): ProtossWallKite only ever fires deep - past
+    * fifty ground tiles from our main. Nearer home the generic
+    * fighter owns the ground (StaticDefenseRepel, duel), never
+    * the wall label. */
+  val kiteZoneMainTiles: Double = 50.0
+
+  /** Kite zone (pure tiles for the suite): an enemy Photon Cannon
+    * inside the trigger ring AND the hull past fifty ground
+    * tiles from our main - both, or no kite executes. */
+  def kiteZone(edgeTilesToCannon: Double, groundTilesFromMain: Double): Boolean =
+    edgeTilesToCannon < cannonTriggerTiles && groundTilesFromMain > kiteZoneMainTiles
+
   /** Cannon stand floor, in tiles (owner order): chewers never
     * close inside this of a live cannon - past the guns' reach
     * (7) by the army keep-out margin (0.3) to chew the near side.
@@ -323,14 +336,20 @@ object ProtossWallIn extends BehaviorContract {
       atParity: Boolean,
       quietReady: Boolean,
       weakNearStatic: Boolean = false,
-      hasAdvancePick: Boolean = true): Verdict = {
-    if (stepBackWhenAttacked(underAttack, edgeTilesToCannon)) return Verdict.StepBackAttacked
-    if (edgeTilesToCannon < cannonStandTiles) return Verdict.StepOutOfCannon
-    if (weakNearStatic) return Verdict.StepOutOfCannon
+      hasAdvancePick: Boolean = true,
+      distMainGroundTiles: Double = Double.PositiveInfinity): Verdict = {
+    // Kite zone (owner order, BetaStar): every ProtossWallKite
+    // verdict needs the cannon inside the trigger ring AND the
+    // hull past fifty ground tiles from our main - outside the
+    // zone the generic fighter owns the ground instead.
+    val inKiteZone = kiteZone(edgeTilesToCannon, distMainGroundTiles)
+    if (stepBackWhenAttacked(underAttack, edgeTilesToCannon) && inKiteZone) return Verdict.StepBackAttacked
+    if (edgeTilesToCannon < cannonStandTiles && inKiteZone) return Verdict.StepOutOfCannon
+    if (weakNearStatic && inKiteZone) return Verdict.StepOutOfCannon
 
     val hittable = canFight && (hittableWorker || hittableWarrior || pieceInRange)
     if (hittable) {
-      val kite = wounded || belowMeanAttacked || shouldKite(shields, cooldownLeft) || foeTooCloseNow
+      val kite = (wounded || belowMeanAttacked || shouldKite(shields, cooldownLeft) || foeTooCloseNow) && inKiteZone
 
       return if (kite) Verdict.KiteAway else Verdict.Shoot
     }
@@ -428,6 +447,15 @@ object ProtossWallIn extends BehaviorContract {
   def check(unit: FriendlyUnitInfo): Boolean = {
     if ( ! unit.unitClass.isWarrior || unit.flying) return false
     if ( ! active()) return false
+
+    // Kite-zone main distance (owner order, BetaStar): the wall
+    // mission only ever fights deep - inside fifty ground tiles
+    // of our main the generic fighter owns the ground (static
+    // repel, duel), never a ProtossWall* leg.
+    val groundFromMainTiles =
+      Information.Geography.Bases.main.map(m => unit.tile.groundTiles(m.heart).toDouble)
+        .getOrElse(Double.PositiveInfinity)
+    if (groundFromMainTiles <= kiteZoneMainTiles) return false
 
     val nearestCannon = Maff.minBy(With.units.enemy.view.filter(e =>
       e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(unit.pixelDistanceEdge(_))
@@ -604,7 +632,8 @@ object ProtossWallIn extends BehaviorContract {
       atParity = atParity,
       quietReady = quietReady,
       weakNearStatic = weakNearStatic,
-      hasAdvancePick = advancePick.isDefined)
+      hasAdvancePick = advancePick.isDefined,
+      distMainGroundTiles = groundFromMainTiles)
 
     // Idle fallback (owner order, BetaStar f10830): end of the
     // wall-in sequence - a declined verdict or an executor that

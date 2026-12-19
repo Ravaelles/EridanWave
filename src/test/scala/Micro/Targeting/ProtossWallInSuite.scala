@@ -166,10 +166,11 @@ class ProtossWallInSuite extends AnyFunSuite {
         atParity: Boolean = false,
         quietReady: Boolean = false,
         weakNearStatic: Boolean = false,
-        hasAdvancePick: Boolean = true): ProtossWallIn.Verdict =
+        hasAdvancePick: Boolean = true,
+        groundTiles: Double = Double.PositiveInfinity): ProtossWallIn.Verdict =
       ProtossWallIn.decide(underAttack, edgeTiles, shields, cooldown, canFight,
         worker, warrior, pieceInRange, wounded, belowMeanAttacked, foeClose,
-        shieldsUpNow, insideTrigger, hasPieces, atParity, quietReady, weakNearStatic, hasAdvancePick)
+        shieldsUpNow, insideTrigger, hasPieces, atParity, quietReady, weakNearStatic, hasAdvancePick, groundTiles)
 
     import ProtossWallIn.Verdict._
     // Survival first, even with a victim in reach.
@@ -182,6 +183,19 @@ class ProtossWallInSuite extends AnyFunSuite {
     assert(decide(pieceInRange = true, shields = 30, cooldown = 6) == KiteAway)
     assert(decide(warrior = true, foeClose = true) == KiteAway)
     assert(decide(pieceInRange = true, shields = 31, cooldown = 6) == Shoot)
+    // Kite zone (owner order, BetaStar): ProtossWallKite only ever
+    // fires deep - enemy cannon inside fifteen edge tiles AND
+    // past fifty ground tiles from our main. Outside the zone the
+    // same reads stand and shoot; inside the floor near home the
+    // generic legs own the step-out, never the wall label.
+    assert(ProtossWallIn.kiteZoneMainTiles == 50.0)
+    assert(ProtossWallIn.kiteZone(edgeTilesToCannon = 14.9, groundTilesFromMain = 50.01))
+    assert( ! ProtossWallIn.kiteZone(edgeTilesToCannon = 15.0, groundTilesFromMain = 60.0))
+    assert( ! ProtossWallIn.kiteZone(edgeTilesToCannon = 10.0, groundTilesFromMain = 50.0))
+    assert(decide(warrior = true, wounded = true, edgeTiles = 20.0) == Shoot)
+    assert(decide(warrior = true, wounded = true, edgeTiles = 14.9) == KiteAway)
+    assert(decide(warrior = true, wounded = true, groundTiles = 30.0) == Shoot)
+    assert(decide(underAttack = true, edgeTiles = 5.0, warrior = true, groundTiles = 30.0) == Shoot)
     // Healthy with a target stands and shoots - above every gate.
     assert(decide(worker = true, shieldsUpNow = false) == Shoot)
     assert(decide(warrior = true, insideTrigger = false) == Shoot)
