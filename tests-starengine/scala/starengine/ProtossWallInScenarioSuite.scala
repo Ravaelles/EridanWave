@@ -23,25 +23,50 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
   private class WallInPilot extends Pilot {
     var minCannonDist = Double.PositiveInfinity
 
+    // Stall tally (owner order): consecutive Hold directives while
+    // chewable work (anything but the cannons) still stands - the
+    // frozen-for-lack-of-a-decision failure the acceptance run
+    // must never pass silently.
+    var maxHoldStall: Int = 0
+    private var holdStall: Int = 0
+
     override def direct(me: Body, world: World): Directive = {
+      val directive = decideDirective(me, world)
+      val workRemains = world.foes.exists(f => f.alive && f.kind != Protoss.PhotonCannon)
+      if (directive == Hold && workRemains) {
+        holdStall += 1
+        if (holdStall > maxHoldStall) maxHoldStall = holdStall
+      } else holdStall = 0
+
+      directive
+    }
+
+    private def decideDirective(me: Body, world: World): Directive = {
       val foes = world.foes.filter(_.alive)
       val cannons = foes.filter(f => f.kind == Protoss.PhotonCannon)
       val nearestCannon = cannons.sortBy(me.dist).headOption
       nearestCannon.foreach(c => minCannonDist = math.min(minCannonDist, me.dist(c)))
-      val cannonTiles = nearestCannon.map(c => me.dist(c) / 32.0).getOrElse(Double.PositiveInfinity)
+      // Edge tiles, like production: the stand floor and the
+      // trigger read edge-to-edge, never center distance - a
+      // center-based ring let hulls graze inside cannon ground
+      // the shipped step-out would never allow.
+      def edgeTilesTo(b: Body): Double =
+        (me.dist(b) - Constraints.PushApart.radiusOf(b) -
+          Constraints.PushApart.radiusOf(me)) / 32.0
 
-      def ringPoint(cannon: Body, tiles: Double): (Double, Double) = {
+      val cannonTiles = nearestCannon.map(edgeTilesTo).getOrElse(Double.PositiveInfinity)
+
+      // Cannon floor: step back out to the ring edge (production
+      // StepOutOfCannon: center distance plus stepOutDelta), never
+      // inside it.
+      if (nearestCannon.isDefined && cannonTiles < ProtossWallIn.cannonStandTiles) {
+        val cannon = nearestCannon.get
         val dx = me.x - cannon.x
         val dy = me.y - cannon.y
-        val d = math.max(1.0, math.sqrt(dx * dx + dy * dy))
-        (cannon.x + dx / d * tiles * 32.0, cannon.y + dy / d * tiles * 32.0)
-      }
+        val d = math.max(1.0, math.hypot(dx, dy))
+        val out = me.dist(cannon) + ProtossWallIn.stepOutDelta(cannonTiles, ProtossWallIn.cannonStandTiles) * 32.0
 
-      // Cannon floor: step back out to the ring, never inside it.
-      if (nearestCannon.isDefined && cannonTiles < ProtossWallIn.cannonStandTiles) {
-        val (x, y) = ringPoint(nearestCannon.get, ProtossWallIn.cannonStandTiles)
-
-        return MoveTo(x, y)
+        return MoveTo(cannon.x + dx / d * out, cannon.y + dy / d * out)
       }
 
       // Trigger and pricing: inside fifteen of a cannon, and only
@@ -65,9 +90,16 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
         return foes.filter(f => f.kind != Protoss.PhotonCannon).sortBy(me.dist).headOption.map(Chase).getOrElse(Hold)
 
       // Workers first (owner order): a hittable worker in reach dies
-      // before warriors and masonry. Weakest first.
+      // before warriors and masonry. Weakest first. Hittable reads
+      // edge distance, like production targetsInRange - a
+      // center-based check strands chewers a pixel outside gun
+      // reach of a wide building they outrange in the game.
+      def hittable(f: Body): Boolean =
+        me.canHit(f) && (me.dist(f) - Constraints.PushApart.radiusOf(f) -
+          Constraints.PushApart.radiusOf(me)) <= me.rangeAgainst(f)
+
       val softestWorker = foes.filter(f =>
-        f.kind == Protoss.Probe && me.canHit(f) && me.dist(f) <= me.rangeAgainst(f)).sortBy(_.hp).headOption
+        f.kind == Protoss.Probe && hittable(f)).sortBy(_.hp).headOption
       if (softestWorker.isDefined) return Chase(softestWorker.get)
 
       // Foe on top: step off before trading the volley. The pilot
@@ -78,6 +110,31 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
       // as the kernel gate promises).
       val units = foes.filter(f => f.kind != Protoss.PhotonCannon && f.kind != Protoss.Gateway)
       val nearestFoe = units.sortBy(me.dist).headOption
+      // Wounded / below-mean kite (decide KiteAway, owner order):
+      // pooled SE hp never regens shields, so the pure
+      // wounded-vs-masonry row - production releases it on shield
+      // regen - mirrors as its pressure rows: wounded (past the
+      // withdraw wound) or below the squad dragoon mean under
+      // fire, with a live attacker and something hittable, steps
+      // off the volley to range plus one tile instead of trading.
+      val woundedNow = (me.maxHp - me.hp).toInt >= ProtossWallIn.withdrawWound
+      val squadHp = world.ours.filter(o => o.alive && o.kind == Protoss.Dragoon).map(_.hp.toInt)
+      val attacker = foes.filter(f =>
+        f.kind == Protoss.Dragoon && (me.dist(f) - Constraints.PushApart.radiusOf(f) -
+          Constraints.PushApart.radiusOf(me)) <= f.rangeAgainst(me)).sortBy(me.dist).headOption
+      val belowMean = world.underAttack(me) &&
+        ProtossWallIn.belowSquadAverage(me.hp.toInt, squadHp) && attacker.isDefined
+      val hittableAny = foes.exists(hittable)
+      if (hittableAny && ((woundedNow && attacker.isDefined) || belowMean)) {
+        val foe = attacker.get
+        val dx = me.x - foe.x
+        val dy = me.y - foe.y
+        val d = math.max(1.0, math.hypot(dx, dy))
+        val stand = me.rangeAgainst(foe) + 32.0
+
+        return MoveTo(foe.x + dx / d * stand, foe.y + dy / d * stand)
+      }
+
       if (nearestFoe.exists(f => me.dist(f) <= me.rangeAgainst(f))) {
         val foe = nearestFoe.get
         val dx = me.x - foe.x
@@ -94,7 +151,12 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
       // zealot-step above still owns close frames; out of range
       // the pilot closes on masonry first (the wall itself),
       // screen units only when no building stands.
-      val weakest = foes.filter(f => me.dist(f) <= me.rangeAgainst(f)).sortBy(_.hp).headOption
+      // Cannons never take the volley here (production chewable
+      // reads near-side strict <, so a cannon is never its own
+      // near piece) - the grind is for the screen and the masonry
+      // in front of the guns.
+      val weakest = foes.filter(f =>
+        f.kind != Protoss.PhotonCannon && hittable(f)).sortBy(_.hp).headOption
       weakest match {
         case Some(target) => Chase(target)
         case None         =>
@@ -103,7 +165,9 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
           val standTiles = ProtossWallIn.cannonStandTiles
           val approachFoe = foes.filter(f =>
             ! f.kind.isBuilding && me.canHit(f) && me.dist(f) <= me.kind.sightPixels.toDouble &&
-            cannons.forall(c => f.dist(c) / 32.0 >= standTiles)).sortBy(me.dist).headOption
+            cannons.forall(c =>
+              (f.dist(c) - Constraints.PushApart.radiusOf(c) -
+                Constraints.PushApart.radiusOf(f)) / 32.0 >= standTiles)).sortBy(me.dist).headOption
           approachFoe match {
             case Some(foe) => Chase(foe)
             case None      =>
@@ -115,7 +179,7 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
     }
   }
 
-  private def runWall(extraFoes: Seq[Body]): (Boolean, Boolean, Int, Int, Double, Boolean) = {
+  private def runWall(extraFoes: Seq[Body]): (Boolean, Boolean, Int, Int, Double, Boolean, Int, Int) = {
     val ours = Seq(330.0, 380.0, 430.0).map(y =>
       new Body(Protoss.Dragoon, 150.0, y, Protoss.Dragoon.maxTotalHealth))
     // Singularity Charge researched (the wall-in case): our
@@ -169,33 +233,50 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
       foeDragoons.map(f => f -> dragoonDefense)
     val world = new World(ours, foes, pilots.toMap, Seq.empty)
     val deathFrame = scala.collection.mutable.Map.empty[Body, Int]
+    val oursDeathFrame = scala.collection.mutable.Map.empty[Body, Int]
     var f = 0
-    while (f < 40000) {
+    // The run ends with the wall fight: gateways and the local
+    // screen down (production releases the mission there - what
+    // marches after that is the duel's mop-up, not this pilot's
+    // scope, and far reserves must not drag it across the map).
+    while (f < 40000 && (gateways.exists(_.alive) || (zealots ++ foeDragoons).exists(_.alive))) {
       world.step()
       f += 1
       foes.foreach(b => if ( ! b.alive && ! deathFrame.contains(b)) deathFrame(b) = f)
+      ours.foreach(b => if ( ! b.alive && ! oursDeathFrame.contains(b)) oursDeathFrame(b) = f)
     }
 
     val wallPilots = pilots.map(_._2).collect { case p: WallInPilot => p }
     val minCannon = wallPilots.map(_.minCannonDist).min
-    println(s"DIAG wall-in gatewaysAlive=${gateways.count(_.alive)} screenAlive=${(zealots ++ foeDragoons).count(_.alive)} cannonsAlive=${cannons.count(_.alive)} oursAlive=${ours.count(_.alive)} minCannonDist=$minCannon oursHp=${ours.map(_.hp).sum.toInt} foeHp=${foes.map(_.hp).sum.toInt} zealotHp=${zealots.map(_.hp).sum.toInt} foeDragHp=${foeDragoons.map(_.hp).sum.toInt} gatewayHp=${gateways.map(_.hp).sum.toInt} cannonHp=${cannons.map(_.hp).sum.toInt} probeDeaths=${foes.filter(_.kind == Protoss.Probe).map(b => deathFrame.get(b)).mkString("[", ",", "]")} gatewayDeaths=${gateways.map(b => deathFrame.get(b)).mkString("[", ",", "]")}")
+    val maxStall = wallPilots.map(_.maxHoldStall).reduceOption(_ max _).getOrElse(0)
+    println(s"DIAG wall-in gatewaysAlive=${gateways.count(_.alive)} screenAlive=${(zealots ++ foeDragoons).count(_.alive)} cannonsAlive=${cannons.count(_.alive)} oursAlive=${ours.count(_.alive)} minCannonDist=$minCannon oursHp=${ours.map(_.hp).sum.toInt} foeHp=${foes.map(_.hp).sum.toInt} zealotHp=${zealots.map(_.hp).sum.toInt} foeDragHp=${foeDragoons.map(_.hp).sum.toInt} gatewayHp=${gateways.map(_.hp).sum.toInt} cannonHp=${cannons.map(_.hp).sum.toInt} probeDeaths=${foes.filter(_.kind == Protoss.Probe).map(b => deathFrame.get(b)).mkString("[", ",", "]")} gatewayDeaths=${gateways.map(b => deathFrame.get(b)).mkString("[", ",", "]")} screenDeaths=${(zealots ++ foeDragoons).map(b => deathFrame.get(b)).mkString("[", ",", "]")} oursDeaths=${ours.map(b => oursDeathFrame.get(b)).mkString("[", ",", "]")} maxStall=$maxStall oursPos=${ours.map(b => s"${b.x.toInt},${b.y.toInt}@${b.hp.toInt}${if (b.alive) "" else "DEAD"}").mkString("[", ";", "]")} foePos=${(zealots ++ foeDragoons).map(b => s"${b.x.toInt},${b.y.toInt}@${b.hp.toInt}${if (b.alive) "" else "DEAD"}").mkString("[", ";", "]")} frames=$f")
     val probes = foes.filter(_.kind == Protoss.Probe)
     val firstGatewayDeath = gateways.flatMap(g => deathFrame.get(g)).reduceOption(_ min _).getOrElse(Int.MaxValue)
+    val lastGatewayDeath = gateways.flatMap(g => deathFrame.get(g)).reduceOption(_ max _).getOrElse(Int.MaxValue)
     val probesFirst = probes.forall(pr => deathFrame.get(pr).exists(_ < firstGatewayDeath))
     (gateways.forall(g => ! g.alive),
       (zealots ++ foeDragoons).forall(f => ! f.alive),
       cannons.count(_.alive),
       ours.count(_.alive),
       minCannon,
-      probesFirst)
+      probesFirst,
+      lastGatewayDeath,
+      maxStall)
   }
 
   test("three dragoons grind the screen and both gateways outside cannon range") {
-    val (gatewaysDead, screenDead, cannonsAlive, _, minCannon, _) = runWall(Seq.empty)
+    val (gatewaysDead, screenDead, cannonsAlive, oursAlive, minCannon, _, lastGatewayDeath, maxStall) = runWall(Seq.empty)
     assert(gatewaysDead, "both gateways are destroyed")
     assert(screenDead, "the whole screen is destroyed")
     assert(cannonsAlive == 2, "both cannons survive untouched")
     assert(minCannon >= 7.0 * 32.0 - 16.0, "our dragoons never enter cannon range")
+    // Owner order: every chewer comes home alive, the wall falls
+    // promptly, and no hull ever stands undecided while work
+    // remains - a forty-thousand-frame end-state alone would pass
+    // a hull frozen for half of it.
+    assert(oursAlive == 3, "every chewer survives the grind")
+    assert(lastGatewayDeath <= 4000, "the gateways fell late - the line stalled at the wall")
+    assert(maxStall == 0, "a chewer held position undecided while chewable work remained")
   }
 
   test("local advantage chews the wall even when the global count is behind") {
@@ -205,11 +286,15 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
     // fight at the wall is 3v2 locally, and local pricing takes it.
     val reserves = Seq(3800.0, 3850.0, 3900.0).map(y =>
       new Body(Protoss.Dragoon, 3900.0, y, Protoss.Dragoon.maxTotalHealth))
-    val (gatewaysDead, screenDead, cannonsAlive, oursAlive, minCannon, _) = runWall(reserves)
+    val (gatewaysDead, screenDead, cannonsAlive, oursAlive, minCannon, _, lastGatewayDeath, maxStall) = runWall(reserves)
     assert(gatewaysDead, "both gateways are destroyed on local pricing")
     assert(screenDead, "the whole screen is destroyed on local pricing")
     assert(cannonsAlive == 2, "both cannons survive untouched on local pricing")
-    assert(oursAlive >= 2, "the line holds the local-priced chew with at least two hulls")
+    // Owner order: local pricing must not cost a hull either -
+    // the wounded/below-mean kite rows keep every chewer alive.
+    assert(oursAlive == 3, "every chewer survives the local-priced chew")
+    assert(lastGatewayDeath <= 4000, "the gateways fell late on local pricing - the line stalled")
+    assert(maxStall == 0, "a chewer held position undecided on local pricing")
     assert(minCannon >= 7.0 * 32.0 - 16.0, "our dragoons never enter cannon range")
   }
 
@@ -220,12 +305,15 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
     // ever closes inside the cannon floor while doing it.
     val probes = Seq(380.0, 420.0).map(y =>
       new Body(Protoss.Probe, 480.0, y, Protoss.Probe.maxTotalHealth))
-    val (gatewaysDead, screenDead, cannonsAlive, _, minCannon, probesFirst) = runWall(probes)
+    val (gatewaysDead, screenDead, cannonsAlive, oursAlive, minCannon, probesFirst, lastGatewayDeath, maxStall) = runWall(probes)
     assert(probesFirst, "workers in reach die before any gateway falls")
     assert(gatewaysDead, "both gateways are destroyed after the workers")
     assert(screenDead, "the whole screen is destroyed")
     assert(cannonsAlive == 2, "both cannons survive untouched")
     assert(minCannon >= 7.0 * 32.0 - 16.0, "our dragoons never enter cannon range")
+    assert(oursAlive == 3, "every chewer survives the band harvest")
+    assert(lastGatewayDeath <= 4000, "the gateways fell late after the workers - the line stalled")
+    assert(maxStall == 0, "a chewer held position undecided during the band harvest")
   }
 
   test("an attacked below-average chewer kites off while healthy hulls keep chewing") {
