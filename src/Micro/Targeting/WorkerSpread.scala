@@ -18,4 +18,14 @@ object WorkerSpread {
    */
   def pickSlot(attackerId: Int, workers: Int): Int =
     if (workers <= 0) 0 else Math.abs(attackerId) % Math.min(spreadDraw, workers)
+
+  /**
+   * Spread gate (pure flags for the suite, owner order, HaoPan
+   * f8059): never spread under senior fire or while retreating -
+   * dragoons beside siege tanks kept re-pointing between SCVs
+   * while the retreat owned their feet (SpreadWorkers/Retreat
+   * trading every tick). The ladder pick keeps the frame then.
+   */
+  def spreadAllowed(seniorThreatNear: Boolean, retreating: Boolean): Boolean =
+    ! seniorThreatNear && ! retreating
 }

@@ -2,7 +2,9 @@ package Micro.Actions.Combat.Decisioning.Combat
 
 import Mathematics.Maff
 import Micro.Actions.BehaviorContract
+import Micro.Actions.Combat.Maneuvering.ArtilleryKeepOff
 import Micro.Agency.Commander
+import Tactic.Squads.Decisions.RetreatVerdict
 import Micro.Targeting.{EnemyWallInDetected, FocusMemory, ReaverTargets, Target, TargetChaff, WallBreachTarget, WallIn, WorkerSpread, ZealotDragoonSupport}
 import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -100,6 +102,14 @@ object TargetAcquisition extends BehaviorContract {
    * keep the ladder's word untouched, and a lone worker keeps its duel.
    */
   private def spreadWorkers(unit: FriendlyUnitInfo): Unit = {
+    // Spread gate (owner order, HaoPan f8059): never re-point
+    // under senior fire (siege tanks own the ground) or while
+    // retreating - the ladder pick / the flee keeps the frame.
+    val seniorThreatNear = unit.matchups.threatsInRange.exists(ArtilleryKeepOff.isArtillery)
+    val retreating = RetreatVerdict.heldArmy(Lifecycle.With.frame) ||
+      RetreatVerdict.held(unit.id, Lifecycle.With.frame) || unit.agent.combat.techniqueFleeing
+    if ( ! WorkerSpread.spreadAllowed(seniorThreatNear, retreating)) return
+
     if ( ! unit.agent.toAttack.exists(_.unitClass.isWorker)) return
 
     val hittable = unit.matchups.targetsInRange.filter(_.unitClass.isWorker).sortBy(_.id).toVector
