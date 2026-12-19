@@ -194,10 +194,19 @@ object MarchLegs extends BehaviorContract {
     // no duel - holding its pixel under fire instead of fleeing donates
     // it, so Shuttles, eyes and lone templars never plant.
     // Computed here so drill slots and dress holds below both read it.
+    // Static-only contact (owner order, BetaStar Sunken mill): every
+    // threat and hittable target in reach is a defensive building -
+    // the colony cannot close, so the PvZ dragoon carve-out lifts
+    // and the hold keeps the duel's volley cadence (no slot walk
+    // between shots).
+    val staticOnlyContact =
+      unit.matchups.threatsInRange.nonEmpty &&
+        unit.matchups.threatsInRange.forall(_.unitClass.isStaticDefense) &&
+        unit.matchups.targetsInRange.forall(_.unitClass.isStaticDefense)
     val contactHold = MarchDress.holdForContact(
       PackCohesion.hasApproachTarget(unit),
       unit.matchups.threatsInRange.exists(_.canAttack(unit))) &&
-      MarchDress.holdsContactVsZerg(Protoss.Dragoon(unit), With.enemies.exists(_.isZerg)) &&
+      MarchDress.holdsContactVsZerg(Protoss.Dragoon(unit), With.enemies.exists(_.isZerg), staticOnlyContact) &&
       unit.canAttack &&
       // Wall-in owns its frames outright (owner order, BetaStar):
       // while the wall mission is active the pose never alternates

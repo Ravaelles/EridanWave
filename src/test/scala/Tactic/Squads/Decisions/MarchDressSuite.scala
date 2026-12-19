@@ -143,6 +143,11 @@ class MarchDressSuite extends AnyFunSuite {
     assert(MarchDress.holdsContactVsZerg(isDragoon = true, vsZerg = false))
     assert(MarchDress.holdsContactVsZerg(isDragoon = false, vsZerg = true))
     assert( ! MarchDress.holdsContactVsZerg(isDragoon = true, vsZerg = true))
+    // Static-only contact (owner order, BetaStar Sunken mill): a
+    // colony cannot close - holding the pixel lets the duel spend
+    // its volleys instead of slot-walking between them.
+    assert(MarchDress.holdsContactVsZerg(isDragoon = true, vsZerg = true, onlyStaticContact = true))
+    assert( ! MarchDress.holdsContactVsZerg(isDragoon = true, vsZerg = true, onlyStaticContact = false))
   }
 
   test("contact breaks the wait: a foe inside six tiles is a duel, never patience") {

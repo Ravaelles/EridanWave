@@ -192,12 +192,16 @@ object MarchDress {
 
   /**
    * PvZ Dragoon carve-out (owner order): Dragoons in PvZ never take the
-   * contact hold - a planted gun under closing lings donates the hull
-   * instead of kiting it. Every other matchup and unit keeps the hold.
-   * Pure flags for the suite; the leg feeds live race and class reads.
+   * contact hold against mobile contact - a planted gun under closing
+   * lings donates the hull instead of kiting it. Static-only contact
+   * (owner order, BetaStar Sunken mill) keeps the hold: a colony
+   * cannot close, so holding the pixel lets the duel spend its
+   * volleys instead of slot-walking between them. Every other
+   * matchup and unit keeps the hold. Pure flags for the suite; the
+   * leg feeds live race and class reads.
    */
-  def holdsContactVsZerg(isDragoon: Boolean, vsZerg: Boolean): Boolean =
-    ! (isDragoon && vsZerg)
+  def holdsContactVsZerg(isDragoon: Boolean, vsZerg: Boolean, onlyStaticContact: Boolean = false): Boolean =
+    ! (isDragoon && vsZerg) || onlyStaticContact
 
   /**
    * Near-foe release (owner order): an armed enemy inside six tiles is
