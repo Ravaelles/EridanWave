@@ -69,6 +69,18 @@ object EngageCore extends BehaviorContract {
       targetMelee: Boolean): Boolean =
     isZealot && vsZerg && wounded && cooldownLeft >= woundedBladeCooldownFrames && targetMelee
 
+  /**
+   * Designated victim (pure ids for the suite, owner order):
+   * an existing designation from the target ladder beats the
+   * core's own nearest pick - one writer chooses the victim
+   * (Target/ZealotSupport ran before this core this frame), the
+   * core only executes the cadence on it. Re-choosing nearest
+   * every frame fought both writers and milled hulls at static
+   * guns (BetaStar sunken mill). No designation: nearest stands.
+   */
+  def effectiveTarget(designatedId: Option[Int], nearestId: Option[Int]): Option[Int] =
+    designatedId.orElse(nearestId)
+
   /** Engage read (pure flags for the suite): loaded in reach
     * shoots (even a fleeing victim - the shot is free), a
     * fleeing victim is chased before any kite, a wounded PvZ
@@ -100,8 +112,15 @@ object EngageCore extends BehaviorContract {
     // into a chase by the core - posture owns that frame.
     if ( ! unit.squadIntent.canFight) return false
 
-    val target = Maff.minBy(unit.matchups.targets.view.filter(t =>
+    // Designated victim owns the pick (owner order): the ladder
+    // already named this frame's victim - execute on it instead
+    // of re-choosing nearest and fighting the designator.
+    val designated = unit.agent.toAttack.filter(t =>
+      t.alive && t.visible && unit.canAttack(t))
+    val nearest = Maff.minBy(unit.matchups.targets.view.filter(t =>
       t.alive && t.visible && unit.canAttack(t)))(unit.pixelDistanceEdge(_))
+    val target = effectiveTarget(designated.map(_.id), nearest.map(_.id))
+      .flatMap(id => designated.find(_.id == id).orElse(nearest))
 
     target.exists(t => {
       val move = decide(
@@ -157,8 +176,15 @@ object EngageCore extends BehaviorContract {
     if ( ! appliesToUnit(unit)) return false
     if ( ! unit.squadIntent.canFight) return false
 
-    val target = Maff.minBy(unit.matchups.targets.view.filter(t =>
+    // Same designation rule as the core (owner order): a ladder
+    // pick owns the victim - the blade-kite judges that victim,
+    // never a nearer stranger the ladder already passed over.
+    val designated = unit.agent.toAttack.filter(t =>
+      t.alive && t.visible && unit.canAttack(t))
+    val nearest = Maff.minBy(unit.matchups.targets.view.filter(t =>
       t.alive && t.visible && unit.canAttack(t)))(unit.pixelDistanceEdge(_))
+    val target = effectiveTarget(designated.map(_.id), nearest.map(_.id))
+      .flatMap(id => designated.find(_.id == id).orElse(nearest))
 
     target.exists(t =>
       woundedZealotKites(

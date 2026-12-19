@@ -44,6 +44,17 @@ class EngageCoreSuite extends AnyFunSuite {
     assert(decide(cooldownLeft = 0, volleyBlocked = true, rangedGround = false) == Chase)
   }
 
+  test("an existing designation owns the pick over the nearest victim") {
+    // Owner order (last EngageCore attempt, BetaStar sunken
+    // mill): the target ladder and ZealotSupport already named
+    // the victim this frame - the core executes on THAT pick
+    // instead of re-choosing nearest every frame and fighting
+    // both writers over the feet. No designation: nearest stands.
+    assert(EngageCore.effectiveTarget(designatedId = Some(5), nearestId = Some(9)).contains(5))
+    assert(EngageCore.effectiveTarget(designatedId = None, nearestId = Some(9)).contains(9))
+    assert(EngageCore.effectiveTarget(designatedId = None, nearestId = None).isEmpty)
+  }
+
   test("a wounded PvZ zealot on a cooling gun kites melee instead of trading") {
     // Owner order (Steamhammer lings): a wounded zealot facing
     // Zerg melee always kite-aways while its gun cools seven-plus
