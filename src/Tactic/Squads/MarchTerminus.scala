@@ -355,6 +355,13 @@ object MarchTerminus {
       // the keep-off step and the medoid walk without firing.
       case None if Protoss.Reaver(unit) && BeReaver.staticKeepOffNow(unit) =>
         (unit.pixel, MarchLabel.StaticKeepOff, false)
+      // Scourge band holds the pair ride (owner order, BetaStar
+      // f24970): with the PairRide gate stood down, the legs
+      // must not pull the loaded ride goal-ward either - the
+      // march issues no destination until the band clears and
+      // the shuttle brain owns the feet outright.
+      case None if latched.isLoadedShuttle && latched.scourgeNear =>
+        (unit.pixel, MarchLabel.PairRide, false)
       case None if verdictRetreat && armyRetreat && retreatToken.isDefined =>
         // Retreat outranks every formation rule below: the verdict already
         // sent this hull home, so no gate and no leg gets asked - the line

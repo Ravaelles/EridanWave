@@ -203,8 +203,9 @@ object MarchLegs extends BehaviorContract {
       unit.matchups.threatsInRange.nonEmpty &&
         unit.matchups.threatsInRange.forall(_.unitClass.isStaticDefense) &&
         unit.matchups.targetsInRange.forall(_.unitClass.isStaticDefense)
+    val approachNow = PackCohesion.hasApproachTarget(unit)
     val contactHold = MarchDress.holdForContact(
-      PackCohesion.hasApproachTarget(unit),
+      approachNow,
       unit.matchups.threatsInRange.exists(_.canAttack(unit))) &&
       MarchDress.holdsContactVsZerg(Protoss.Dragoon(unit), With.enemies.exists(_.isZerg), staticOnlyContact) &&
       unit.canAttack &&
@@ -264,15 +265,20 @@ object MarchLegs extends BehaviorContract {
     // the in-place drill-hold and far dress-and-wait legs are gone,
     // CoherePack owns gathering. Warriors only on the slot leg:
     // eyes keep their jobs.
-    val terminus = templarPixel.getOrElse(cohesionHome.getOrElse(drillSlot.getOrElse(?(assembling, assemblePixel, ?(presetHolding, umsPixel, ?(rallyingAll, pack, ?(contactHold, unit.pixel, ?(homing, pack, finalMarch))))))))
+    // Slot fallthrough ban (owner order, review): retreating or
+    // with a victim in approach reach, the deepest fallthrough
+    // holds the pixel - no slot walk between volleys, no dress
+    // destination overwriting a flee (BetaStar f16582/f30526).
+    val holdFallthroughNow = MarchDress.holdFallthrough(verdictRetreat, approachNow)
+    val terminus = templarPixel.getOrElse(cohesionHome.getOrElse(drillSlot.getOrElse(?(assembling, assemblePixel, ?(presetHolding, umsPixel, ?(rallyingAll, pack, ?(contactHold, unit.pixel, ?(homing, pack, ?(holdFallthroughNow, unit.pixel, finalMarch)))))))))
     // Winning-leg census (owner order, drill-feet audit): the leg
     // rides a separate change-only key (the March note format stays
     // untouched), so a terminus churn reads as an alternation, not
     // an invisible stutter.
-    val leg = if (templarPixel.isDefined) "templar" else if (recalling) s"${recallRow.getOrElse("cohere")}(${(unit.pixelDistanceCenter(packMedoid) * Maff.inv32).toInt})" else if (drillSlot.isDefined) "drillSlot" else if (assembling) "assemble" else if (presetHolding) "presetHold" else if (rallying) "rally" else if (contactHold) "contact" else if (homing) "home" else "march"
+    val leg = if (templarPixel.isDefined) "templar" else if (recalling) s"${recallRow.getOrElse("cohere")}(${(unit.pixelDistanceCenter(packMedoid) * Maff.inv32).toInt})" else if (drillSlot.isDefined) "drillSlot" else if (assembling) "assemble" else if (presetHolding) "presetHold" else if (rallying) "rally" else if (contactHold) "contact" else if (homing) "home" else if (holdFallthroughNow) "holdFallthrough" else "march"
     Debugging.Probe.note("MarchLeg", unit.id, leg)
     val rallyLabel = MarchLabel.RallyingToPack((unit.pixelDistanceCenter(terminus) * Maff.inv32).toInt)
-    val label    = if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(drillSlot.isDefined, MarchLabel.MarchingToSlot, ?(assembling, rallyLabel, ?(rallyingAll, rallyLabel, ?(presetHolding, MarchLabel.UmsHold, ?(homing, rallyLabel, ?(contactHold, MarchLabel.HoldingForDuel, ?(unit.flying, MarchLabel.FollowingArmy, MarchLabel.MarchingToSlot)))))))
+    val label    = if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(drillSlot.isDefined, MarchLabel.MarchingToSlot, ?(assembling, rallyLabel, ?(rallyingAll, rallyLabel, ?(presetHolding, MarchLabel.UmsHold, ?(homing, rallyLabel, ?(contactHold, MarchLabel.HoldingForDuel, ?(holdFallthroughNow, MarchLabel.HoldingForDuel, ?(unit.flying, MarchLabel.FollowingArmy, MarchLabel.MarchingToSlot))))))))
     (terminus, label, recalling)
   }
 

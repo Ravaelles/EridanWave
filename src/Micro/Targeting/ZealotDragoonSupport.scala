@@ -69,7 +69,8 @@ object ZealotDragoonSupport extends BehaviorContract {
     // hull's own verdict - ZealotSupport/Retreat alternation was
     // the blade fighting instead of running.
     if ( ! maySupport(
-      RetreatVerdict.heldArmy(With.frame) || RetreatVerdict.held(unit.id, With.frame))) return false
+      RetreatVerdict.heldArmy(With.frame) || RetreatVerdict.held(unit.id, With.frame) ||
+        unit.agent.combat.techniqueFleeing)) return false
 
     if (defersToContact(unit.matchups.targetsInRange.nonEmpty)) return false
 

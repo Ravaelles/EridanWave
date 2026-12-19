@@ -191,6 +191,17 @@ object MarchDress {
     hasHittable || threatInRange
 
   /**
+   * Fallthrough hold (pure flags for the suite, owner order,
+   * BetaStar review): the legs' deepest fallthrough - the slot
+   * walk - never executes while retreating or with a hittable
+   * victim in approach reach. The duel owns those feet (volley
+   * cadence, kite steps); a slot destination between shots is
+   * the mill at static guns and the flee overwritten by dress.
+   */
+  def holdFallthrough(verdictRetreat: Boolean, hasApproachTarget: Boolean): Boolean =
+    verdictRetreat || hasApproachTarget
+
+  /**
    * PvZ Dragoon carve-out (owner order): Dragoons in PvZ never take the
    * contact hold against mobile contact - a planted gun under closing
    * lings donates the hull instead of kiting it. Static-only contact

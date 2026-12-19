@@ -127,6 +127,18 @@ class MarchDressSuite extends AnyFunSuite {
   // (Far dress-and-wait + creep cadence retired (owner order):
   // no leg waits for the pack - their tests retired with them.)
 
+  test("the slot fallthrough holds under retreat or approach contact") {
+    // Owner order (review, BetaStar f16582/f30526): the deepest
+    // legs fallthrough walked formation slots while fleeing or
+    // while a victim stood in approach reach - mill between
+    // volleys and an overwritten flee. Both stand the slot walk
+    // down; only clear ground marches the fallthrough.
+    assert(MarchDress.holdFallthrough(verdictRetreat = true, hasApproachTarget = false))
+    assert(MarchDress.holdFallthrough(verdictRetreat = false, hasApproachTarget = true))
+    assert(MarchDress.holdFallthrough(verdictRetreat = true, hasApproachTarget = true))
+    assert( ! MarchDress.holdFallthrough(verdictRetreat = false, hasApproachTarget = false))
+  }
+
   test("contact holds the march: the duel owns in-range feet") {
     // Owner order, Steamhammer grind: a hull with something hittable or
     // something shooting it never walks a slot or the squad goal through
