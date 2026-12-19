@@ -9,6 +9,9 @@ object TargetFilterFocus extends TargetFilter {
 
   override def appliesTo(actor: FriendlyUnitInfo): Boolean = actor.targetsAssigned.isDefined
 
+  def allowsBuilding(isBuilding: Boolean, isStaticDefense: Boolean, isSuicideMission: Boolean): Boolean =
+    ! isBuilding || isStaticDefense || isSuicideMission
+
   def legal(actor: FriendlyUnitInfo, target: UnitInfo): Boolean = {
     var output = false
     output ||= actor.agent.commit

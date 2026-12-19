@@ -10,6 +10,7 @@ cd "$(dirname "$0")/.."
 export MAVEN_OPTS="--add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.text=ALL-UNNAMED --add-opens java.desktop/java.awt.font=ALL-UNNAMED -Xms2g -Xmx4g"
 
 if [ "$#" -eq 0 ]; then
+  python3 scripts/test_behavior_audit.py
   exec mvn -o -Ptests test
 fi
 
