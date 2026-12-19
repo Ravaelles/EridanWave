@@ -247,17 +247,28 @@ class PackCohesionSuite extends AnyFunSuite {
     assert( ! PackCohesion.inApproach(distEdgePx = 257.0, rangePx = 192.0))
   }
 
-  test("company and centroid proximity stand cohesion down") {
-    // Owner order (Crona scatter): three friendly warriors within
-    // three tiles is company enough - no recall walk; and within
-    // six tiles of the pack centroid the hull is already home.
-    assert(PackCohesion.localCompanyTiles == 3.0)
-    assert(PackCohesion.localCompanyUnits == 3)
-    assert( ! PackCohesion.companyEnough(2))
-    assert(PackCohesion.companyEnough(3))
-    assert(PackCohesion.centroidGroundTiles == 6.0)
-    assert(PackCohesion.nearCentroid(6.0))
-    assert( ! PackCohesion.nearCentroid(6.01))
+  test("the cohesion radius scales with pack size; company no longer stands it down") {
+    // Owner order (Steamhammer split-snake): a five-hull line fits
+    // a 3x3 patch - no hull stands past two tiles of the medoid,
+    // and a front trio cohering among itself nine tiles out is
+    // the split snake, not cohesion. The radius grows with the
+    // pack (sqrt shape); near the medoid by that radius is home.
+    assert(PackCohesion.cohesionRadiusTiles(0) == 2.0)
+    assert(PackCohesion.cohesionRadiusTiles(1) == 2.0)
+    assert(math.abs(PackCohesion.cohesionRadiusTiles(5) - 2.012) < 0.01)
+    assert(PackCohesion.cohesionRadiusTiles(100) == 9.0)
+    assert(PackCohesion.nearCentroid(distTiles = 2.0, warriors = 5))
+    assert( ! PackCohesion.nearCentroid(distTiles = 2.1, warriors = 5))
+    assert(PackCohesion.nearCentroid(distTiles = 9.0, warriors = 100))
+    assert( ! PackCohesion.nearCentroid(distTiles = 9.1, warriors = 100))
+    // The centroid row reads the same scaled band: a small pack
+    // walks home past two tiles of its destination, not five.
+    assert(PackCohesion.row(retreating = false, inSlot = false, 2.1, 0.0, 100.0,
+      cohesionTiles = PackCohesion.cohesionRadiusTiles(5)).contains(PackCohesion.Row.Centroid))
+    assert(PackCohesion.row(retreating = false, inSlot = false, 2.0, 0.0, 100.0,
+      cohesionTiles = PackCohesion.cohesionRadiusTiles(5)).isEmpty)
+    assert(PackCohesion.row(retreating = false, inSlot = false, 5.01, 0.0, 100.0,
+      cohesionTiles = PackCohesion.cohesionRadiusTiles(100)).isEmpty)
   }
 
   test("cohesion stands down inside six ground tiles of the main") {

@@ -18,8 +18,10 @@ import Utilities.?
  * nobody recomputes the inputs or ticks the latch behind its back
  * (registry-pinned, BehaviorContractRegistrySuite).
  * Two rows, one destination, first row wins:
- * - supreme-medoid: past five tiles of the destination the hull walks it,
- *   company or not - a detached pair is still detached;
+ * - supreme-medoid: past the pack-size cohesion radius of the
+ *   destination the hull walks it, company or not - a detached
+ *   pair (or trio) is still detached, the split snake never
+ *   coheres by itself;
  * - supreme-mate: with no squadmate inside a tile and a half the hull
  *   walks the anchor, however close to it - the duel there would be
  *   fought alone.
@@ -151,11 +153,12 @@ object PackCohesion extends BehaviorContract {
     distCentroidTiles: Double,
     nearestMateTiles: Double,
     localAdvantage: Double,
-    hasTargetInRange: Boolean = false): Option[Row] =
+    hasTargetInRange: Boolean = false,
+    cohesionTiles: Double = supremeCentroidTiles): Option[Row] =
     if (hasTargetInRange) None
     else if ( ! retreating && nearestMateTiles > supremeMateTiles && localAdvantage < supremeLocalAdvantage) Some(Row.Mate)
     else if (inSlot) None
-    else if (distCentroidTiles > supremeCentroidTiles) Some(Row.Centroid)
+    else if (distCentroidTiles > cohesionTiles) Some(Row.Centroid)
     else None
 
   /** Hard recall (pure flags over the rows): any row fires, the hull walks. */
@@ -165,8 +168,9 @@ object PackCohesion extends BehaviorContract {
     distCentroidTiles: Double,
     nearestMateTiles: Double,
     localAdvantage: Double,
-    hasTargetInRange: Boolean = false): Boolean =
-    row(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage, hasTargetInRange).isDefined
+    hasTargetInRange: Boolean = false,
+    cohesionTiles: Double = supremeCentroidTiles): Boolean =
+    row(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage, hasTargetInRange, cohesionTiles).isDefined
 
   private val rejoinHold = new Latch
 
@@ -269,16 +273,17 @@ object PackCohesion extends BehaviorContract {
     distCentroidTiles: Double,
     nearestMateTiles: Double,
     localAdvantage: Double,
-    hasTargetInRange: Boolean = false): Boolean =
+    hasTargetInRange: Boolean = false,
+    cohesionTiles: Double = supremeCentroidTiles): Boolean =
     rejoinHold(
       unitId,
       // Arrived gate (owner order): inside the arrival band no row
       // entry fires - the latch's fires edge otherwise beats its
       // release edge and rally orders chase a mate already there.
-      fires    = shouldRejoin(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage, hasTargetInRange) &&
+      fires    = shouldRejoin(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage, hasTargetInRange, cohesionTiles) &&
         ! arrived(distCentroidTiles),
       releases = distCentroidTiles < rejoinArriveTiles || hasTargetInRange,
-      initial  = shouldRejoin(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage, hasTargetInRange) &&
+      initial  = shouldRejoin(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage, hasTargetInRange, cohesionTiles) &&
         ! arrived(distCentroidTiles))
 
   /** Recall verdict, typed (owner order): the one answer every reader
@@ -351,31 +356,29 @@ object PackCohesion extends BehaviorContract {
   def insideMainGround(distMainTiles: Double): Boolean =
     distMainTiles <= mainGroundTiles
 
-  /** Local company radius, in tiles (owner order, Crona scatter):
-    * this many friendly warriors this close means the hull is
-    * already with somebody - cohesion walks never fire. */
-  val localCompanyTiles: Double = 3.0
+  /**
+   * Cohesion radius by pack size, in tiles (owner order,
+   * Steamhammer split-snake): hulls pack ~1 tile each, so the
+   * allowed spread from the medoid scales with the square root
+   * of the pack - five hulls fit a 3x3 patch (radius two, no
+   * hull past it), a hundred spread to nine. The old fixed
+   * six-tile stand-down plus the company stand-down let a front
+   * trio cohere among itself nine tiles out while the rear
+   * trailed - the split snake with the smallest clash chance.
+   * Fighting hulls still stand down on the approach target;
+   * merely marching near mates no longer exempts a straggler.
+   */
+  def cohesionRadiusTiles(warriors: Int): Double =
+    math.max(2.0, 0.9 * math.sqrt(math.max(1, warriors).toDouble))
 
-  /** Company bar, in warriors including self (owner order). */
-  val localCompanyUnits: Int = 3
-
-  /** Company enough (pure count for the suite). */
-  def companyEnough(combatUnitsNearby: Int): Boolean =
-    combatUnitsNearby >= localCompanyUnits
-
-  /** Centroid ground radius, in tiles (owner order): inside this
-    * of the pack centroid the hull is already home - recall
-    * walks only churn destinations with the dress legs. */
-  val centroidGroundTiles: Double = 6.0
-
-  /** Near the centroid (pure tiles for the suite). */
-  def nearCentroid(distTiles: Double): Boolean =
-    distTiles <= centroidGroundTiles
+  /** Near the medoid (pure tiles/count for the suite): inside
+    * the size-scaled radius the hull is already home. */
+  def nearCentroid(distTiles: Double, warriors: Int): Boolean =
+    distTiles <= cohesionRadiusTiles(warriors)
 
   /** Far-medoid radius, in tiles (owner order): past this from
     * the rally anchor (the medoid) a ready hull always returns
-    * - company, slot and main-ground stand-downs do not apply
-    * that far out. */
+    * - slot and main-ground stand-downs do not apply that far out. */
   val farMedoidTiles: Double = 15.0
 
   /** Far from the medoid (pure tiles for the suite). */
@@ -407,17 +410,20 @@ object PackCohesion extends BehaviorContract {
     retreating && distToMedoidTiles >= retreatRegroupTiles
 
   /** Cohesion applies (thin seam): a pack exists, the hull is past
-    * six ground tiles from the main, without local company, and
-    * past six tiles from the pack centroid. Baseless maps read
-    * infinitely far from main, so preset duels keep cohesion. */
-  private def cohesionApplies(unit: FriendlyUnitInfo, squad: Tactic.Squads.Squad): Boolean =
+    * six ground tiles from the main, and outside the pack-size
+    * radius of the medoid (cohesionRadiusTiles) - or inside its
+    * own formation slot (the row reads that itself). Local
+    * company no longer stands cohesion down (owner order,
+    * Steamhammer split-snake): a front trio nine tiles out is
+    * the split, not cohesion. Baseless maps read infinitely far
+    * from main, so preset duels keep cohesion. */
+  private def cohesionApplies(unit: FriendlyUnitInfo, squad: Tactic.Squads.Squad): Boolean = {
+    val packSize = squad.units.count(u => u.alive && u.unitClass.isWarrior)
     ! rallyExempt(unit) &&
-    packReady(squad) &&
+    hasPack(packSize) &&
       ! insideMainGround(RetreatHome.distMainTiles(unit)) &&
-      ! companyEnough(squad.units.count(u =>
-        u.alive && u.unitClass.isWarrior &&
-          unit.pixelDistanceCenter(u.pixel) <= localCompanyTiles * 32.0)) &&
-      ! nearCentroid(unit.pixelDistanceCenter(rallyAnchor(squad, unit)) * Maff.inv32)
+      ! nearCentroid(unit.pixelDistanceCenter(rallyAnchor(squad, unit)) * Maff.inv32, packSize)
+  }
 
   /**
    * The verdict (thin game seam, owner order): destination, slot
@@ -462,8 +468,8 @@ object PackCohesion extends BehaviorContract {
 
     // Far-medoid return (owner order): past fifteen tiles of
     // the anchor a ready hull walks straight back to the
-    // medoid - ahead of every stand-down below (company,
-    // slot, main ground); retreat and a cooling gun exempt.
+    // medoid - ahead of every stand-down below (slot, main
+    // ground); retreat and a cooling gun exempt.
     // A pack must exist to return to (hasPack), as everywhere.
     val anchor = rallyAnchor(squad, unit)
     val anchorDistTiles = unit.pixelDistanceCenter(anchor) * Maff.inv32
@@ -485,10 +491,15 @@ object PackCohesion extends BehaviorContract {
     val distTiles = unit.pixelDistanceCenter(destination) * Maff.inv32
     val inSlot = unit.stationEngage.exists(station =>
       unit.pixelDistanceCenter(station) * Maff.inv32 <= slotExemptTiles)
+    // Size-scaled band (owner order, Steamhammer split-snake):
+    // the centroid row fires past the pack's own radius, not a
+    // fixed five - small packs stay tight, big packs spread.
+    val cohesionTiles = cohesionRadiusTiles(
+      squad.units.count(u => u.alive && u.unitClass.isWarrior))
     if ( ! holdRejoin(
-      unit.id, retreating, inSlot, distTiles, nearestMateTiles, localAdvantage, hasTargetInRange)) Verdict.StandDown
+      unit.id, retreating, inSlot, distTiles, nearestMateTiles, localAdvantage, hasTargetInRange, cohesionTiles)) Verdict.StandDown
     else Verdict.WalkHome(
-      row(retreating, inSlot, distTiles, nearestMateTiles, localAdvantage, hasTargetInRange).getOrElse(Row.Latched),
+      row(retreating, inSlot, distTiles, nearestMateTiles, localAdvantage, hasTargetInRange, cohesionTiles).getOrElse(Row.Latched),
       destination)
   }
 
@@ -530,7 +541,8 @@ object PackCohesion extends BehaviorContract {
     val inSlot = unit.stationEngage.exists(station =>
       unit.pixelDistanceCenter(station) * Maff.inv32 <= slotExemptTiles)
     val fires = shouldRejoin(
-      retreating = false, inSlot, distTiles, nearestMateTiles, localAdvantage, hasTargetInRange = false)
+      retreating = false, inSlot, distTiles, nearestMateTiles, localAdvantage, hasTargetInRange = false,
+      cohesionTiles = cohesionRadiusTiles(squad.units.count(u => u.alive && u.unitClass.isWarrior)))
     fires || (distTiles >= rejoinArriveTiles && rejoinHold.peek(unit.id))
   }
 
