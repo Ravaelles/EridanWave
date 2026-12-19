@@ -61,7 +61,10 @@ if [ -z "$CLEAN" ]; then
   fi
 fi
 # shellcheck disable=SC2086
-mvn -o $PROFILE $CLEAN package "${EXE[@]}"
+# -DskipTests: a jar build never runs suites (scripts/tests.sh owns tests);
+# stale test-classes from legacy standalone Apps (System.exit in static
+# init) otherwise kill the surefire fork during packaging.
+mvn -o $PROFILE $CLEAN package -DskipTests "${EXE[@]}"
 sync_slot
 if [ -z "$CLEAN" ]; then
   echo "$FINGERPRINT" > "$FINGERPRINT_FILE"
