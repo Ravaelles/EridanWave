@@ -60,7 +60,11 @@ object MarchLabel {
    */
   case object HoldingForDuel extends MarchLabel("Holding for duel")
 
-  case object RallyingToPack extends MarchLabel("Rallying to pack medoid")
+  /** Rallying to the pack medoid (owner order): the label carries
+    * the whole-tile distance to the destination, so a trace reads
+    * how far the walk still has to go - Rallying to pack medoid (7).
+    * Distance only: the destination itself rides the terminus. */
+  final case class RallyingToPack(distTiles: Int) extends MarchLabel(s"Rallying to pack medoid ($distTiles)")
 
   case object TemplarEscort extends MarchLabel("Templar escort")
 

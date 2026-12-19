@@ -68,10 +68,12 @@ object ForceRallyToPackBehavior extends Micro.Actions.BehaviorContract {
       retreating = combat.shouldRetreat,
       hasTargetInRange = PackCohesion.hasApproachTarget(unit)) match {
       case PackCohesion.Verdict.WalkHome(_, destination) =>
-        // Owner order: the trace names the medoid distance in
-        // whole tiles - CoherePack(19) reads straight off the log.
-        val anchorDistTiles = unit.pixelDistanceCenter(PackCohesion.rallyAnchor(squad, unit)) * Maff.inv32
-        unit.agent.act(f"CoherePack(${anchorDistTiles.toInt})")
+        // Owner order: the trace names the distance to the goal in
+        // whole tiles - ForceRally(19) reads straight off the log.
+        // The goal is the verdict destination itself (station,
+        // mate or anchor), not the anchor when they differ.
+        val destDistTiles = unit.pixelDistanceCenter(destination) * Maff.inv32
+        unit.agent.act(f"ForceRally(${destDistTiles.toInt})")
         unit.agent.toAttack = None
         unit.agent.toAttackSource = ""
         unit.agent.forceTo(destination)

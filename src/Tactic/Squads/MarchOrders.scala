@@ -123,7 +123,7 @@ object MarchOrders extends BehaviorContract {
     val returning = ! marching && ! holdShuttle && unit.matchups.enemies.exists(e =>
       e.alive && e.likelyStillThere && HuntBehavior.isFresh(With.framesSince(e.lastSeen), e.unitClass.isBuilding) &&
       MarchDress.enemyNear(unit.pixelDistanceEdge(e) * Maff.inv32))
-    val marchHome = ?(marching || holdShuttle, marchLabel, ?(recalling, MarchLabel.RallyingToPack, ?(returning, MarchLabel.ReturningToSlot, MarchLabel.MarchingHome)))
+    val marchHome = ?(marching || holdShuttle, marchLabel, ?(recalling, MarchLabel.RallyingToPack((unit.pixelDistanceCenter(terminus) * Maff.inv32).toInt), ?(returning, MarchLabel.ReturningToSlot, MarchLabel.MarchingHome)))
     // Retreats carry their reason in parens on the visible march label:
     // a stronger army routing with no enemy in front reads what it
     // voted and at what odds, instead of a bare Retreating.

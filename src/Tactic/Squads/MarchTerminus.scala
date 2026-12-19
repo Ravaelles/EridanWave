@@ -342,13 +342,23 @@ object MarchTerminus {
         // back to its nearest land friend before any homeward or
         // median answer - nearest friend is the shortest road
         // that does not cross the enemy.
-        if (fixReturn.isDefined) (fixReturn.get, MarchLabel.RallyingToPack, false)
+        if (fixReturn.isDefined) (fixReturn.get, MarchLabel.RallyingToPack((unit.pixelDistanceCenter(fixReturn.get) * Maff.inv32).toInt), false)
         // Rejoin first (owner order, Steamhammer f6423): past the
         // cohesion band the hull walks the median anchor, not home -
         // the retreat owns hulls that are with the army, never the
         // reinforcements still walking to it.
-        else if (rejoinFirst) (rallyAnchor, MarchLabel.RallyingToPack, false)
-        else (MarchHome.getReturn(unit, squad, defaultReturn), MarchLabel.Retreating(retreatToken.get), false)
+        else if (rejoinFirst) (rallyAnchor, MarchLabel.RallyingToPack((unit.pixelDistanceCenter(rallyAnchor) * Maff.inv32).toInt), false)
+        else {
+          val retreatDest = MarchHome.getReturn(unit, squad, defaultReturn)
+          // Arrived at the retreat goal (owner order, BetaStar
+          // f8722): inside the arrival band the retreat executes
+          // NOTHING - the legs own the frame instead of re-issuing
+          // a home walk the hull already finished.
+          if (PackCohesion.arrived(unit.pixelDistanceCenter(retreatDest) * Maff.inv32)) {
+            val finalTravel = getTravel(unit, squad, defaultReturn)
+            MarchLegs.marchLegs(squad, unit, facts, meanDistToGoalTiles, finalTravel, suicide, verdictRetreat)
+          } else (retreatDest, MarchLabel.Retreating(retreatToken.get), false)
+        }
       case None if verdictRetreat && fixReturn.isDefined =>
         // Personal retreat walks to its nearest land friend
         // (FixRetreat, owner order): an isolated hull turns back
@@ -357,7 +367,7 @@ object MarchTerminus {
         // the hull falls through to the legs below - no leg waits
         // for the pack any more (owner order: CoherePack owns
         // gathering, retreats included).
-        (fixReturn.get, MarchLabel.RallyingToPack, false)
+        (fixReturn.get, MarchLabel.RallyingToPack((unit.pixelDistanceCenter(fixReturn.get) * Maff.inv32).toInt), false)
       case None if farHome && mainHeart.isDefined && ! rejoinFirst && fixReturn.isEmpty && ! PackCohesion.hasApproachTarget(unit) =>
         // A lost healthy hull walks the main outright - no slots, no
         // dress, no advance while fifty-plus tiles out with a small

@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Decisioning.Combat.Engage
 
 import Lifecycle.With
+import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Actions.Combat.Decisioning.Combat.{Combat}
 import Micro.Actions.Combat.Decisioning.Combat.Close.{IdleEngageBehavior, SuicideEngageBehavior}
@@ -50,8 +51,10 @@ private[Decisioning] object CoolingSlideDuelStage extends BehaviorStage("Cooling
     // rally: the escort owns their feet (march side), so the duel
     // stands down instead of yo-yoing home against it.
     if ( ! Protoss.HighTemplar(unit) && Tactic.Squads.MarchOrders.outlierNeedsRally(unit)) {
-      unit.agent.act("RallyingToPack")
       val home = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
+      // Owner order: the rally label carries the whole-tile
+      // distance to the goal, same reading as the march label.
+      unit.agent.act(f"RallyingToPack(${(unit.pixelDistanceCenter(home) * Maff.inv32).toInt})")
       // The outer arrival guard owns the handover: a leg that runs
       // always walks - the hold below only stood arrived hulls down.
       unit.agent.forceTo(home)

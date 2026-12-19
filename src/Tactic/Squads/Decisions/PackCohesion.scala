@@ -77,6 +77,19 @@ object PackCohesion extends BehaviorContract {
   val rejoinArriveTiles: Double = 1.5
 
   /**
+   * Arrived home (pure tiles for the suite, owner order, BetaStar
+   * f8718): inside the arrival band of the destination the walk
+   * executes NOTHING - packed hulls sit ~1-1.5 tiles center-to-
+   * center, and the mate row kept firing rally orders at a mate
+   * already there (the latch's fires edge beat its release edge),
+   * trading Rallying against the retreat duel every planning
+   * tick. The band is a hard gate now: entry needs distance at
+   * or past it, whatever row fires.
+   */
+  def arrived(distTiles: Double): Boolean =
+    distTiles < rejoinArriveTiles
+
+  /**
    * Near warriors (shared counter): live warriors within tiles of the
    * hull - one loop so no caller drifts into its own radius or
    * membership. Self counts: the hull is its own closest company.
@@ -258,9 +271,14 @@ object PackCohesion extends BehaviorContract {
     hasTargetInRange: Boolean = false): Boolean =
     rejoinHold(
       unitId,
-      fires    = shouldRejoin(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage, hasTargetInRange),
+      // Arrived gate (owner order): inside the arrival band no row
+      // entry fires - the latch's fires edge otherwise beats its
+      // release edge and rally orders chase a mate already there.
+      fires    = shouldRejoin(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage, hasTargetInRange) &&
+        ! arrived(distCentroidTiles),
       releases = distCentroidTiles < rejoinArriveTiles || hasTargetInRange,
-      initial  = shouldRejoin(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage, hasTargetInRange))
+      initial  = shouldRejoin(retreating, inSlot, distCentroidTiles, nearestMateTiles, localAdvantage, hasTargetInRange) &&
+        ! arrived(distCentroidTiles))
 
   /** Recall verdict, typed (owner order): the one answer every reader
     * matches on - stand down (in slot, victim in reach, or no row)
@@ -467,6 +485,10 @@ object PackCohesion extends BehaviorContract {
         nearestMate.get.pixel
       else recallDestination(squad, unit)
     val distTiles = unit.pixelDistanceCenter(destination) * Maff.inv32
+    // Arrived gate (owner order): inside the band, nothing walks -
+    // same read as the real verdict's latch entry above.
+    if (arrived(distTiles)) return false
+
     val inSlot = unit.stationEngage.exists(station =>
       unit.pixelDistanceCenter(station) * Maff.inv32 <= slotExemptTiles)
     val fires = shouldRejoin(
@@ -521,7 +543,11 @@ object PackCohesion extends BehaviorContract {
     nearestFoeTiles: Double,
     targetsInRangeEmpty: Boolean): Verdict =
     if (eligible && cohesionApplies(unit, squad) && softLatched(
-      unit.id, distMedoidTiles, matesNear, distSlotTiles, nearestFoeTiles, targetsInRangeEmpty))
-      Verdict.WalkHome(Row.SoftClear, recallDestination(squad, unit))
-    else Verdict.StandDown
+      unit.id, distMedoidTiles, matesNear, distSlotTiles, nearestFoeTiles, targetsInRangeEmpty)) {
+      val destination = recallDestination(squad, unit)
+      // Arrived gate (owner order): already at the destination -
+      // the soft walk executes nothing, same band as the hard rows.
+      if (arrived(unit.pixelDistanceCenter(destination) * Maff.inv32)) Verdict.StandDown
+      else Verdict.WalkHome(Row.SoftClear, destination)
+    } else Verdict.StandDown
 }

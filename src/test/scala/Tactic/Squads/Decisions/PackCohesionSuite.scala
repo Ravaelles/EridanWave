@@ -115,9 +115,18 @@ class PackCohesionSuite extends AnyFunSuite {
     assert( ! PackCohesion.holdRejoin(id, retreating = false, inSlot = false, 1.4, 0.0, 100.0))
     assert( ! PackCohesion.holdRejoin(id, retreating = false, inSlot = false, 0.0, 0.0, 100.0))
     val mated = 77002
-    assert(PackCohesion.holdRejoin(mated, retreating = false, inSlot = false, 0.0, 1.01, 100.0))
-    assert(PackCohesion.holdRejoin(mated, retreating = false, inSlot = false, 0.0, 9.0, 100.0))
-    assert( ! PackCohesion.holdRejoin(mated, retreating = false, inSlot = false, 1.4, 0.0, 100.0))
+    assert(PackCohesion.holdRejoin(mated, retreating = false, inSlot = false, 2.0, 1.01, 100.0))
+    // Arrived (owner order, BetaStar f8718): inside the arrival
+    // band of the destination (packed hulls sit ~1-1.5 tiles
+    // center-to-center) the walk executes NOTHING - even when the
+    // mate row would fire at 1.01 tiles of mate distance, the old
+    // rally label kept replacing the retreat duel every tick.
+    assert(PackCohesion.arrived(1.49))
+    assert( ! PackCohesion.arrived(1.5))
+    assert(PackCohesion.arrived(0.0))
+    assert( ! PackCohesion.holdRejoin(mated, retreating = false, inSlot = false, 1.4, 1.01, 100.0))
+    assert( ! PackCohesion.holdRejoin(mated, retreating = false, inSlot = false, 1.4, 9.0, 100.0))
+    assert( ! PackCohesion.holdRejoin(mated, retreating = false, inSlot = false, 0.0, 9.0, 100.0))
   }
 
   test("a hittable enemy inside weapon reach stands every row down") {
@@ -149,7 +158,8 @@ class PackCohesionSuite extends AnyFunSuite {
     // medoid anchor - the labels say so, no centroid anywhere
     // in the rally vocabulary. True centroid reads (reinforcement,
     // alone-far-from-pack) keep their own names elsewhere.
-    assert(MarchLabel.RallyingToPack.toString == "Rallying to pack medoid")
+    assert(MarchLabel.RallyingToPack(7).toString == "Rallying to pack medoid (7)")
+    assert(MarchLabel.RallyingToPack(0).toString == "Rallying to pack medoid (0)")
     assert(PackCohesion.Row.Centroid.label == "supreme-medoid")
   }
 

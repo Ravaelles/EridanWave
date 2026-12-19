@@ -83,6 +83,11 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
     // tiles, no flee - the ladder below stands every latch down and
     // the march owns the frame. Same read the bus tick below votes.
     val visibleContactNow = Tactic.Squads.Decisions.RetreatHome.visibleContact(unit)
+    // Retreat-goal arrival (owner order, BetaStar f8722): already
+    // inside the arrival band of the safety destination - every
+    // flee leg stands down and the march owns the frame.
+    val atRetreatGoalNow = Tactic.Squads.Decisions.PackCohesion.arrived(
+      unit.pixelDistanceCenter(unit.agent.safety) * Maff.inv32)
     TankVote.tick(unit)
     val retreatPermitted = Tactic.Squads.Decisions.RetreatAllowed.forUnit(
       unit.totalHealth,
@@ -160,7 +165,8 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
       stormHold = stormHold,
       canFlee = unit.squadIntent.canFlee,
       retreatPermitted = retreatPermitted,
-      visibleContact = visibleContactNow)
+      visibleContact = visibleContactNow,
+      atRetreatGoal = atRetreatGoalNow)
     // Split tripwire (observability only, never doctrine): a Flee the
     // held verdict would not order belongs to the latch or to the bare
     // permission - the kernel names exactly that leg, or nothing, so the

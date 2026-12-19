@@ -262,7 +262,8 @@ object MarchLegs extends BehaviorContract {
     // an invisible stutter.
     val leg = if (templarPixel.isDefined) "templar" else if (recalling) s"${recallRow.getOrElse("cohere")}(${(unit.pixelDistanceCenter(packMedoid) * Maff.inv32).toInt})" else if (drillSlot.isDefined) "drillSlot" else if (assembling) "assemble" else if (presetHolding) "presetHold" else if (rallying) "rally" else if (contactHold) "contact" else if (homing) "home" else "march"
     Debugging.Probe.note("MarchLeg", unit.id, leg)
-    val label    = if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(drillSlot.isDefined, MarchLabel.MarchingToSlot, ?(assembling, MarchLabel.RallyingToPack, ?(rallyingAll, MarchLabel.RallyingToPack, ?(presetHolding, MarchLabel.UmsHold, ?(homing, MarchLabel.RallyingToPack, ?(contactHold, MarchLabel.HoldingForDuel, ?(unit.flying, MarchLabel.FollowingArmy, MarchLabel.MarchingToSlot)))))))
+    val rallyLabel = MarchLabel.RallyingToPack((unit.pixelDistanceCenter(terminus) * Maff.inv32).toInt)
+    val label    = if (templarPixel.isDefined) MarchLabel.TemplarEscort else ?(drillSlot.isDefined, MarchLabel.MarchingToSlot, ?(assembling, rallyLabel, ?(rallyingAll, rallyLabel, ?(presetHolding, MarchLabel.UmsHold, ?(homing, rallyLabel, ?(contactHold, MarchLabel.HoldingForDuel, ?(unit.flying, MarchLabel.FollowingArmy, MarchLabel.MarchingToSlot)))))))
     (terminus, label, recalling)
   }
 

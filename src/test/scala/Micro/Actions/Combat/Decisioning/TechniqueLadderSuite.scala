@@ -19,10 +19,11 @@ class TechniqueLadderSuite extends AnyFunSuite {
     var canFlee = true
     var retreatPermitted = false
     var visibleContact = true
+    var atRetreatGoal = false
     def decide: Techniques.Technique = TechniqueLadder.decide(
       canMove, latchRetreat, verdictRetreat, standGroundNow, tankLeave,
       shouldFight, hasTarget, safePassage, targetInRange, stormHold,
-      canFlee, retreatPermitted, visibleContact)
+      canFlee, retreatPermitted, visibleContact, atRetreatGoal)
   }
 
   test("an immobile hull fights in place") {
@@ -78,6 +79,21 @@ class TechniqueLadderSuite extends AnyFunSuite {
     assert(permitted.decide == Techniques.Walk)
     val seen = base; seen.latchRetreat = true; seen.visibleContact = true
     assert(seen.decide == Techniques.Flee)
+  }
+
+  test("already at the retreat goal: no flee executes") {
+    // Owner order (BetaStar f8722): when the distance to the
+    // retreat destination is inside the arrival band, the flee
+    // legs execute NOTHING - latched, held-verdict and permitted
+    // retreats all stand down and the march owns the frame.
+    val latched = base; latched.latchRetreat = true; latched.atRetreatGoal = true
+    assert(latched.decide == Techniques.Walk)
+    val held = base; held.verdictRetreat = true; held.atRetreatGoal = true
+    assert(held.decide == Techniques.Walk)
+    val permitted = base; permitted.retreatPermitted = true; permitted.atRetreatGoal = true
+    assert(permitted.decide == Techniques.Walk)
+    val fleeing = base; fleeing.latchRetreat = true; fleeing.atRetreatGoal = false
+    assert(fleeing.decide == Techniques.Flee)
   }
 
   test("nothing claimed means walk") {
