@@ -121,7 +121,7 @@ object DrawMap {
     val height = 11
     val radius = 1 + Math.max(width, height) / 2
     circle(position, radius, backgroundColor, solid = true)
-    With.game.drawTextMap(position.x - width / 2, position.y - height / 2, Asciify(text))
+    With.game.drawTextMap(position.x - width / 2, position.y - height / 2, Asciify(text).replace("%", "%%"))
   }
   
   def labelBox(
@@ -162,18 +162,15 @@ object DrawMap {
         borderColor,
         false)
     }
+    // BWAPI drawTextMap runs String.format: a literal % must be doubled
+    // or it throws UnknownFormatConversionException per frame (the
+    // CombatEval percent label was the first % text ever drawn here).
+    val escaped = textLines.map(Asciify.apply).map(_.replace("%", "%%")).mkString("\n")
     textColor match {
       case Some(color) =>
-        With.game.drawTextMap(
-          textX,
-          textY,
-          textLines.map(Asciify.apply).mkString("\n"),
-          color)
+        With.game.drawTextMap(textX, textY, escaped, color)
       case None =>
-        With.game.drawTextMap(
-          textX,
-          textY,
-          textLines.map(Asciify.apply).mkString("\n"))
+        With.game.drawTextMap(textX, textY, escaped)
     }
   }
   

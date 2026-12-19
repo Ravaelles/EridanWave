@@ -68,14 +68,16 @@ for MAP in "${MAPS[@]}"; do
   else
     echo "FAIL no game result (never fought to a conclusion)"; FAIL=1
   fi
-  FRAME="$(grep -ao "Exiting after game end at frame [0-9]*" out/wine/WINE_DEBUG 2>/dev/null | grep -ao "[0-9]*$" | tail -1)"
+  # Logger lines land in the bot log file on this tree (not WINE_DEBUG),
+  # and the frame table rides WINE_LOG: search all three homes.
+  FRAME="$(grep -hao "Exiting after game end at frame [0-9]*" out/wine/WINE_DEBUG out/wine/WINE_LOG bwapi-data/write/*.normal.log.txt 2>/dev/null | grep -ao "[0-9]*$" | tail -1)"
   FRAME_SRC="exit line"
   if [ -z "${FRAME:-}" ]; then
     # Short games never log the exit line: SessionExit.afterGame only
     # exits (and logs) past frame 120, so a fought duel ending earlier
     # (1DragWounded ends ~65f: attach + Defeat, three runs 2026-12-13)
     # falls back to the last debug frame.
-    FRAME="$(tr -d '\0' < out/wine/WINE_DEBUG 2>/dev/null | grep -aoE "^[0-9]+ \|" | grep -aoE "[0-9]+" | tail -1)"
+    FRAME="$(tr -d '\0' < out/wine/WINE_LOG 2>/dev/null | grep -aoE "^[0-9]+ \|" | grep -aoE "[0-9]+" | tail -1)"
     FRAME_SRC="last debug frame (no exit line: game ended before the 120f SessionExit gate)"
   fi
   # Floor 30 is the stillborn net only: a stale-screen onEnd fires at
