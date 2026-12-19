@@ -326,7 +326,7 @@ object PvPIdeas extends MacroActions {
       }
 
       if (bases > 1) {
-        requestTower(Protoss.PhotonCannon, 4, With.geography.ourFoyer, DefendEntrance, urgent = true)
+        requestTower(Protoss.PhotonCannon, 1, With.geography.ourFoyer, DefendEntrance, urgent = true)
       } else {
         // One choke cannon (owner order, BetaStar f4674): the
         // emergency pair built two guns in one tick and funded
@@ -364,9 +364,23 @@ object PvPIdeas extends MacroActions {
     val haveMainCannon = haveMainCannonNow
     if ( ! auditing && AntiDTCannon.suspicionCannonNow(suspectedDtLatched, haveMainCannon)) {
       status("DTSuspicionCannon")
-      getUrgent(Protoss.Forge)
-      requestChokePylon(urgent = true)
-      requestChokeCannon(1, urgent = true)
+      // Late ladder (owner order, BetaStar f4809): suspicion alone
+      // never spams - the ONE Forge enters paced at its order
+      // frame and the ONE cannon at cannon start (ready by
+      // four-thirty). Before the frame the branch simply holds
+      // the observer shortcut down; Robo money still waits for
+      // confirmation below.
+      val forgeOrder = AntiDTCannon.forgeOrderFrame(
+        AntiDTCannon.dtCannonReadyByFrames,
+        Protoss.Forge.buildFrames,
+        Protoss.PhotonCannon.buildFrames,
+        AntiDTCannon.dtTravelBufferFrames)
+      if (AntiDTCannon.ladderActive(
+        hardEvidence = false, suspected = true, frame = With.frame, orderFrame = forgeOrder)) {
+        get(Protoss.Forge)
+        requestChokePylon(forgeOrder)
+        requestChokeCannon(1, AntiDTCannon.cannonStartFrame(forgeOrder, Protoss.Forge.buildFrames))
+      }
 
       return false
     }
@@ -458,7 +472,7 @@ object PvPIdeas extends MacroActions {
         val bestTile    = ?(holdNatural, bestBase.zone.exitNowOrHeart, ?(cannonsAreReady, bestBase.zone.exitNowOrHeart, ?(bestBase.isOurMain, hallFrontTile.getOrElse(bestBase.heart), bestBase.heart)))
         val label       = ?(holdNatural || cannonsAreReady, DefendEntrance, DefendHall)
         status(f"DTHere-Hold${?(holdNatural, "Nat", "Main")}-${?(cannonsAreReady, "Prepared", "Scrambling")}")
-        get(RequestUnit(Protoss.PhotonCannon, ?(enemiesHaveComplete(Protoss.DarkTemplar, Protoss.TemplarArchives), ?(cannonsAreReady, 3, 4), 1),
+        get(RequestUnit(Protoss.PhotonCannon, 1,
           placementQueryArg = Some(new PlacementQuery(Protoss.PhotonCannon)
             .allowMainChoke()
             .preferBase(bestBase)
@@ -548,17 +562,17 @@ object PvPIdeas extends MacroActions {
               Protoss.TemplarArchives,
               Protoss.DarkTemplar)
           }
-          val n = Maff.clamp(enemies(Protoss.DarkTemplar) + 1, 2, 4)
-          // Choke first, hall second (owner order): the first cannon built
-          // is the choke cannon; confirmed timing builds it now, suspicion
-          // paces it on the arrival. The hall cannon covers the minerals
-          // from the front of the base, never from its back.
+          // One late cannon (owner order, BetaStar f4809): the
+          // timed program builds exactly ONE Photon Cannon for
+          // the DT answer - choke (one base) or foyer (multi-base)
+          // - paced on the arrival unless timing is confirmed.
+          // No hall gun, no count scaling: the aggression was the
+          // queue flooding that starved Robo and expansions.
           if (bases > 1) {
-            requestTower(Protoss.PhotonCannon, n - 1, With.geography.ourFoyer, DefendEntrance, ?(immediate, 0, cannonMinStartFrame), urgent = immediate)
+            requestTower(Protoss.PhotonCannon, 1, With.geography.ourFoyer, DefendEntrance, ?(immediate, 0, cannonMinStartFrame), urgent = immediate)
           } else {
-            requestChokeCannon(n - 1, ?(immediate || dtTimingConfirmed, 0, cannonMinStartFrame), urgent = immediate || dtTimingConfirmed)
+            requestChokeCannon(1, ?(immediate || dtTimingConfirmed, 0, cannonMinStartFrame), urgent = immediate || dtTimingConfirmed)
           }
-          requestTower(Protoss.PhotonCannon, 1, With.geography.ourMain, DefendHall, ?(immediate, 0, cannonMinStartFrame), hallFrontTile, urgent = immediate)
         } else if (injectPylon) {
           requestTower(Protoss.Pylon,         1, With.geography.ourFoyer,   DefendHall,     ?(immediate || naturalPylonNow, 0, pylonMinStartFrame))
         }

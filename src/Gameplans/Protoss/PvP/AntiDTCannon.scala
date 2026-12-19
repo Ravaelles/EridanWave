@@ -56,6 +56,42 @@ object AntiDTCannon {
     doForgeCannon && (haveForge || dtLikely)
 
   /**
+   * DT cannon ready-by time, in frames (owner order, BetaStar
+   * f4809): the single late Photon Cannon stands by four-thirty
+   * game time (4*60*24 + 30*24). Everything DT-cannon orders
+   * walk back from here - no early urgent spam.
+   */
+  val dtCannonReadyByFrames: Int = 6480
+
+  /** Travel buffer inside the ladder arithmetic, in frames:
+    * ten seconds for probe travel and pylon power to land. */
+  val dtTravelBufferFrames: Int = 240
+
+  /**
+   * Forge order frame (pure frames for the suite, owner order):
+   * ready-by minus Forge build, minus cannon build, minus the
+   * travel buffer - clamped at zero. The ONE late Forge of the
+   * DT ladder starts here, never on first suspicion.
+   */
+  def forgeOrderFrame(readyByFrame: Int, forgeBuildFrames: Int, cannonBuildFrames: Int, travelBufferFrames: Int): Int =
+    math.max(0, readyByFrame - forgeBuildFrames - cannonBuildFrames - travelBufferFrames)
+
+  /** Cannon start frame (pure frames): the Forge completes,
+    * the single cannon warps - ready-by minus its own build. */
+  def cannonStartFrame(forgeOrderFrame: Int, forgeBuildFrames: Int): Int =
+    forgeOrderFrame + forgeBuildFrames
+
+  /**
+   * DT ladder open (pure flags/frames for the suite): hard
+   * evidence or suspicion, at or past the Forge order frame.
+   * Before the frame the ladder orders nothing - the observer
+   * shortcut stays suppressed by the branch return, the Robo
+   * money waits for confirmation further down.
+   */
+  def ladderActive(hardEvidence: Boolean, suspected: Boolean, frame: Int, orderFrame: Int): Boolean =
+    (hardEvidence || suspected) && frame >= orderFrame
+
+  /**
    * DT suspicion from memory (pure flags, owner order 2026-12-08 vs
    * BetaStar): a recent DT rush fingerprint against this enemy means
    * the next game opens suspected - scouting a hidden Archives is

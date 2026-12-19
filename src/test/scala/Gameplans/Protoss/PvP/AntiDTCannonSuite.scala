@@ -156,6 +156,35 @@ class AntiDTCannonSuite extends AnyFunSuite {
     assert( ! AntiDTCannon.cannonIntentBlocksCancel(vsProtoss = false, cannonPending = false))
   }
 
+  test("the DT ladder is one late Forge plus one late cannon, ready by four-thirty") {
+    // Owner order (BetaStar f4809): stop the aggressive early
+    // cannon spam - vs Dark Templar, ONE late Forge and ONE late
+    // Photon Cannon only, with the cannon standing by 4:30 game
+    // time (frame 6480). The Forge order frame walks back from
+    // ready-by over both build times plus travel buffer.
+    assert(AntiDTCannon.dtCannonReadyByFrames == 6480)
+    assert(AntiDTCannon.dtTravelBufferFrames == 240)
+    assert(AntiDTCannon.forgeOrderFrame(
+      readyByFrame = 6480, forgeBuildFrames = 2400, cannonBuildFrames = 2400,
+      travelBufferFrames = 240) == 1440)
+    assert(AntiDTCannon.forgeOrderFrame(
+      readyByFrame = 6480, forgeBuildFrames = 2400, cannonBuildFrames = 1200,
+      travelBufferFrames = 240) == 2640)
+    assert(AntiDTCannon.forgeOrderFrame(
+      readyByFrame = 100, forgeBuildFrames = 2400, cannonBuildFrames = 2400,
+      travelBufferFrames = 240) == 0)
+    assert(AntiDTCannon.cannonStartFrame(forgeOrderFrame = 1440, forgeBuildFrames = 2400) == 3840)
+    // The ladder opens on evidence, never before its frame.
+    assert( ! AntiDTCannon.ladderActive(
+      hardEvidence = true, suspected = false, frame = 1439, orderFrame = 1440))
+    assert(AntiDTCannon.ladderActive(
+      hardEvidence = true, suspected = false, frame = 1440, orderFrame = 1440))
+    assert(AntiDTCannon.ladderActive(
+      hardEvidence = false, suspected = true, frame = 2000, orderFrame = 1440))
+    assert( ! AntiDTCannon.ladderActive(
+      hardEvidence = false, suspected = false, frame = 5000, orderFrame = 1440))
+  }
+
   test("the choke cannon sits inside a tight disc around its seven-tile anchor") {
     // Owner order (BetaStar): cannons landed deep inside the base
     // where a blade walks past them to the mineral line - the
