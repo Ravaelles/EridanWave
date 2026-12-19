@@ -253,7 +253,7 @@ object BeShuttle extends Action {
   /** Run from Scourge to the rear, or from anything that can hit the hull. */
   private def flee(shuttle: FriendlyUnitInfo): Boolean = {
     val scourgeRear = shuttle.matchups.threats.exists(t =>
-      Zerg.Scourge(t) && t.alive && t.pixelDistanceEdge(shuttle) < ReaverShuttleFlight.scourgeDistTiles * 32.0)
+      Zerg.Scourge(t) && t.alive && ReaverShuttleFlight.scourgeNear(t.pixelDistanceEdge(shuttle)))
     if (scourgeRear) {
       val members = shuttle.matchups.allies.view.filter(a => a.flying && a != shuttle && a.pixelDistanceCenter(shuttle) < 20 * 32).map(_.pixel).toSeq :+ shuttle.pixel
       // Baseless maps (UMS duels) have no main: fall back to map home.

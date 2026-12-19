@@ -15,8 +15,18 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
  */
 object ReaverShuttleFlight {
 
-  /** Scourge this close, in tiles, send a loaded Shuttle running. */
-  val scourgeDistTiles: Double = 12.0
+  /** Scourge this close, in tiles, send a loaded Shuttle running
+    * (owner order, BetaStar f24970): twenty, not twelve - scourge
+    * outrun the hull, so the flee opens with a wide margin and
+    * the march PairRide stands down inside the band instead of
+    * pulling the ride goal-ward between flee ticks. */
+  val scourgeDistTiles: Double = 20.0
+
+  /** Scourge inside the flee band (pure pixels for the suite):
+    * edge distance inside the trigger - the one read every
+    * flee gate agrees on (shuttle brain, march PairRide). */
+  def scourgeNear(distEdgePx: Double): Boolean =
+    distEdgePx < scourgeDistTiles * 32.0
 
   /**
    * Air trigger floor, in tiles (owner order): the ferry flees air

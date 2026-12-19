@@ -55,6 +55,17 @@ class ReaverShuttleFlightSuite extends AnyFunSuite {
     assert( ! ReaverShuttleFlight.fleeLatched(1, -1.0))
   }
 
+  test("scourge gets a wide margin: twenty tiles") {
+    // Owner order (BetaStar f24970): the shuttle flew straight
+    // into scourge that outrun it - the flee band opens twenty
+    // tiles out, edge distance, sharp at the boundary.
+    assert(ReaverShuttleFlight.scourgeDistTiles == 20.0)
+    assert(ReaverShuttleFlight.scourgeNear(distEdgePx = 20.0 * 32.0 - 1.0))
+    assert(ReaverShuttleFlight.scourgeNear(distEdgePx = 0.0))
+    assert( ! ReaverShuttleFlight.scourgeNear(distEdgePx = 20.0 * 32.0))
+    assert( ! ReaverShuttleFlight.scourgeNear(distEdgePx = 40.0 * 32.0))
+  }
+
   test("a fresh hull only flees past a live trigger") {
     ReaverShuttleFlight.reset()
     assert(ReaverShuttleFlight.fleeLatched(7, 1.0))

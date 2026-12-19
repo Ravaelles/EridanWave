@@ -52,7 +52,7 @@ object MarchGates {
     // routing cargo to a rally slot or a formation slot strands it while
     // the park/raid brains wait for a march that never comes. Empty hulls
     // still march the legs (they await the next ride, nothing to strand).
-    MarchGate(MarchLabel.PairRide, (_, unit) => unit.isLoadedShuttle)
+    MarchGate(MarchLabel.PairRide, (_, unit) => unit.isLoadedShuttle && ! unit.scourgeNear)
     // LoneMarch DISABLED (owner order: nothing but RallyingToPack - a lone
     // hull rejoins the pack centroid through the rally leg instead of
     // marching at the goal past everything). Re-enable by uncommenting.

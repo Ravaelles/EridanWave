@@ -52,11 +52,12 @@ class MarchGateOrderSuite extends AnyFunSuite {
     nearestVisibleArmedTiles : Double = Double.PositiveInfinity,
     behindAlphaTiles    : Double = Double.NegativeInfinity,
     hasContact          : Boolean = false,
-    catchUpFar          : Boolean = false): MarchUnit = {
+    catchUpFar          : Boolean = false,
+    scourgeNear         : Boolean = false): MarchUnit = {
     nextId += 1
     MarchUnit(
       nextId, isDarkTemplar, isCorsair, isDragoon, isHighTemplar, isWarrior, isLoadedShuttle,
-      isSuicide, shouldFight, verdictRetreat, verdictDuel, hasDuel, nearestWarriorTiles, distHomeTiles, nearestArmedTiles, nearestStaticTiles, nearestVisibleArmedTiles, behindAlphaTiles, hasContact, catchUpFar)
+      isSuicide, shouldFight, verdictRetreat, verdictDuel, hasDuel, nearestWarriorTiles, distHomeTiles, nearestArmedTiles, nearestStaticTiles, nearestVisibleArmedTiles, behindAlphaTiles, hasContact, catchUpFar, scourgeNear)
   }
 
   private def check(name: String, f: MarchFacts, u: MarchUnit, want: Option[MarchLabel]): Unit =
@@ -100,6 +101,15 @@ class MarchGateOrderSuite extends AnyFunSuite {
     facts(bankedMinerals = 5000, armyStrength = 300.0, supplyUsed = 200),
     unit(isLoadedShuttle = true, shouldFight = true),
     Some(MarchLabel.PairRide))
+
+  check("a loaded Shuttle under scourge never takes the pair ride",
+    // Owner order (BetaStar f24926): PairRide pulled the shuttle
+    // goal-ward between FleeScourge ticks until the scourge
+    // caught it - inside the flee band the march gate stands
+    // down and the flee owns the hull outright.
+    facts(),
+    unit(isLoadedShuttle = true, shouldFight = true, scourgeNear = true),
+    None)
 
   check("a lone hunter without catch-up marches the legs",
     facts(enemyIsProtoss = true, enemyDragoonSeen = true),

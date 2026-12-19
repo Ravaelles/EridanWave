@@ -2,7 +2,8 @@ package Tactic.Squads.Decisions
 
 import Lifecycle.With
 import Mathematics.Maff
-import ProxyBwapi.Races.Protoss
+import Micro.Actions.Protoss.ReaverShuttle.ReaverShuttleFlight
+import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Tactic.Squads.Squad
 
@@ -39,7 +40,13 @@ final case class MarchUnit(
    * anchor says - computed beside behindAlphaTiles so the gate and
    * the verdict read one vintage like it. Defaults off so suites pin
    * the old rows unchanged; the reader always writes it. */
-  catchUpFar          : Boolean = false)
+  catchUpFar          : Boolean = false,
+  /** Scourge inside the shuttle flee band (owner order, BetaStar
+   * f24970): the PairRide gate stands down on it - the march must
+   * never pull a loaded ride goal-ward between flee ticks.
+   * Defaults off so suites pin the old rows unchanged; the reader
+   * always writes it. */
+  scourgeNear         : Boolean = false)
 
 object MarchUnit {
 
@@ -104,5 +111,11 @@ object MarchUnit {
       // teeth (owner order, 4Drag_v_Lings endgame): a stale
       // ghost blocked the catch-up the same way it wedged the duel.
       hasContact = unit.matchups.targetsInRange.nonEmpty ||
-        (unit.matchups.engagedUpon && unit.matchups.threatDeepest.exists(_.visible)))
+        (unit.matchups.engagedUpon && unit.matchups.threatDeepest.exists(_.visible)),
+      // Scourge band (owner order, BetaStar f24970): the same read
+      // the shuttle brain flees on - nearest enemy scourge edge
+      // distance inside the flee trigger. Only loaded shuttles
+      // spend the scan; everyone else reads false.
+      scourgeNear = Protoss.Shuttle(unit) && With.units.enemy.exists(e =>
+        e.alive && Zerg.Scourge(e) && ReaverShuttleFlight.scourgeNear(unit.pixelDistanceEdge(e))))
 }
