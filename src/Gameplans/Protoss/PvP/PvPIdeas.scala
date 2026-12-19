@@ -119,12 +119,11 @@ object PvPIdeas extends MacroActions {
 
   /**
    * Choke cannon order (owner order): the cannon goes as close to the
-   * main choke as possible, out of the places that exist. The six-tile
-   * main-choke ban is lifted for this query only, and the five-tile
-   * anchor scores the choice - with every candidate a Defensive slot the
-   * nearest one to the anchor wins by construction, so on maps without a
-   * near-choke slot the cannon still lands at the closest powered
-   * alternative instead of stalling silently. The query is frame-stable
+   * main choke anchor as possible, inside a tight disc around it -
+   * powered slots deep in the base no longer win over the mouth the
+   * gun covers. The six-tile main-choke ban is lifted for this query
+   * only. A map with no slot in the disc falls back to the widest
+   * query instead of stalling silently. The query is frame-stable
    * (fixed anchor), so the production matcher never sees it as a new
    * request.
    */
@@ -135,12 +134,30 @@ object PvPIdeas extends MacroActions {
     // filtered the candidate pool to empty - no-site for entire
     // games while DTs carved the line (CannonWarpStallScenario).
     // The anchor preference does the aiming instead.
-    val query = new PlacementQuery(Protoss.PhotonCannon)
+    def aimedQuery(): PlacementQuery = new PlacementQuery(Protoss.PhotonCannon)
       .requireLabelYes(Defensive)
       .allowMainChoke()
       .clearBasePreference()
       .preferLabelYes(Defensive)
-    chokeCannonTile.foreach(query.preferTile(_))
+
+    // Anchor disc (owner order, BetaStar): candidates stay inside
+    // a tight Chebyshev disc around the seven-tile anchor, so a
+    // powered slot deep inside the base can no longer win over
+    // the choke mouth the gun exists to cover - a blade walked
+    // past base cannons straight to the other buildings. An
+    // empty disc (map offers no slot near the anchor) falls back
+    // to the unconstrained query: closest slot wins, never
+    // nothing (the no-site stall this fallback replaced).
+    val anchor = chokeCannonTile
+    val discQuery = aimedQuery()
+    anchor.foreach(a => discQuery.requireNear(a, AntiDTCannon.chokeCannonNearTiles).preferTile(a))
+    val query =
+      if (anchor.isDefined && discQuery.foundations.nonEmpty) discQuery
+      else {
+        val wide = aimedQuery()
+        anchor.foreach(wide.preferTile(_))
+        wide
+      }
     // Placement tripwire: no Defensive slot at all means this map has
     // nothing to place - lands on the board instead of stalling silently
     // while the Hall cannon covers alone. Power gaps do NOT trip here;
@@ -292,25 +309,32 @@ object PvPIdeas extends MacroActions {
       status("DTEmergencyCannon")
       getUrgent(Protoss.Forge)
 
+      // Funding cancels FIRST (owner order, BetaStar f4674
+      // churn): the narrow emergency only - a physically seen
+      // blade, no cannon of ours, none in production - and
+      // evaluated before the cannon queues, so the window closes
+      // the same tick the gun enters production. Eyes stay (the
+      // kernel owns the set; Observatory/Observers never pay).
+      val cannonQueued = With.tactics.produce.queue.exists(p =>
+        p.request.unit.contains(Protoss.PhotonCannon))
+      if (AntiDTCannon.fundingCancelAllowed(
+        dtPhysicallySeen = dtShownNow,
+        haveAnyCannon = have(Protoss.PhotonCannon),
+        cannonInProduction = cannonQueued)) {
+        status("DTEmergencyCancel")
+        cancel(AntiDTCannon.emergencyCancelSet: _*)
+      }
+
       if (bases > 1) {
         requestTower(Protoss.PhotonCannon, 4, With.geography.ourFoyer, DefendEntrance, urgent = true)
       } else {
-        // Two choke cannons, never one at the hall (owner order, BetaStar
-        // k0 shutout): a lone base-edge cannon lets blades walk around it
-        // to the line - the pair sits at the choke mouth instead, and the
-        // wallet funds the pair, not a hall gun plus a maybe.
+        // One choke cannon (owner order, BetaStar f4674): the
+        // emergency pair built two guns in one tick and funded
+        // them by cancelling the line behind them - one gun at
+        // the anchor covers the choke mouth, the second waits
+        // for the timed program below if blades keep coming.
         requestChokePylon(urgent = true)
-        requestChokeCannon(2, urgent = true)
-      }
-
-      val needMinerals =
-        ?(have(Protoss.Forge), 0, Protoss.Forge.mineralPrice) +
-          Protoss.Pylon.mineralPrice + 2 * Protoss.PhotonCannon.mineralPrice
-      if (AntiDTCannon.cannonCancelAllowed(With.self.minerals, needMinerals)) {
-        status("DTEmergencyCancel")
-        // Eyes stay (owner order 2026-12-14): the kernel owns the set,
-        // the Observatory and Observers never fund the refund.
-        cancel(AntiDTCannon.emergencyCancelSet: _*)
+        requestChokeCannon(1, urgent = true)
       }
 
       // No-detection backstop (owner order, BetaStar grind): a shown or
@@ -500,6 +524,30 @@ object PvPIdeas extends MacroActions {
               requestChokePylon(?(immediate || dtTimingConfirmed, 0, pylonMinStartFrame), urgent = immediate || dtTimingConfirmed)
             }
           }
+          // Funding cancels FIRST (owner order, BetaStar f4730
+          // churn): the narrow emergency only - physically seen
+          // blade, no cannon of ours, none in production -
+          // evaluated before the cannon requests below queue, so
+          // the Citadel line and the trainees stop dying to a
+          // wallet recount the moment the gun is pending.
+          val cannonQueued = With.tactics.produce.queue.exists(p =>
+            p.request.unit.contains(Protoss.PhotonCannon))
+          val dtSeenNow = enemyHasShown(Protoss.DarkTemplar) ||
+            With.units.enemy.exists(e => e.visible && Protoss.DarkTemplar(e))
+          if (immediate && AntiDTCannon.fundingCancelAllowed(
+            dtPhysicallySeen = dtSeenNow,
+            haveAnyCannon = have(Protoss.PhotonCannon),
+            cannonInProduction = cannonQueued)) {
+            status("DTCannonCancel")
+            cancel(
+              Protoss.Probe,
+              Protoss.Gateway,
+              Protoss.Zealot,
+              Protoss.Dragoon,
+              Protoss.CitadelOfAdun,
+              Protoss.TemplarArchives,
+              Protoss.DarkTemplar)
+          }
           val n = Maff.clamp(enemies(Protoss.DarkTemplar) + 1, 2, 4)
           // Choke first, hall second (owner order): the first cannon built
           // is the choke cannon; confirmed timing builds it now, suspicion
@@ -511,25 +559,6 @@ object PvPIdeas extends MacroActions {
             requestChokeCannon(n - 1, ?(immediate || dtTimingConfirmed, 0, cannonMinStartFrame), urgent = immediate || dtTimingConfirmed)
           }
           requestTower(Protoss.PhotonCannon, 1, With.geography.ourMain, DefendHall, ?(immediate, 0, cannonMinStartFrame), hallFrontTile, urgent = immediate)
-          // Short wallet cancels mineral sinks (same list as the emergency
-          // set): the cannon never waits behind army pumps when the Forge
-          // is already committed; a funded wallet cancels nothing.
-          if (immediate) {
-            val needMinerals =
-              ?(have(Protoss.Forge), 0, Protoss.Forge.mineralPrice) +
-                Protoss.Pylon.mineralPrice + Protoss.PhotonCannon.mineralPrice
-            if (AntiDTCannon.cannonCancelAllowed(With.self.minerals, needMinerals)) {
-              status("DTCannonCancel")
-              cancel(
-                Protoss.Probe,
-                Protoss.Gateway,
-                Protoss.Zealot,
-                Protoss.Dragoon,
-                Protoss.CitadelOfAdun,
-                Protoss.TemplarArchives,
-                Protoss.DarkTemplar)
-            }
-          }
         } else if (injectPylon) {
           requestTower(Protoss.Pylon,         1, With.geography.ourFoyer,   DefendHall,     ?(immediate || naturalPylonNow, 0, pylonMinStartFrame))
         }

@@ -15,10 +15,10 @@ object AntiDTCannon {
   /** Choke cannon anchor, in tiles off the main choke toward the main
    * (owner order 2026-12-17: seven, not two - the cannon's own range
    * reaches the choke center exactly from here, deeper in the
-   * mineral cover and harder to snipe from the mouth). The placer
-   * takes the closest powered Defensive slot to this point - on
-   * maps with a near-choke slot that lands at the anchor, elsewhere
-   * at the closest the base offers (never nothing). */
+   * mineral cover and harder to snipe from the mouth). Placement
+   * stays inside the anchor disc below (chokeCannonNearTiles);
+   * only a map with no slot in the disc falls back to the closest
+   * slot the base offers (never nothing). */
   val chokeCannonTiles: Double = 7.0
 
   /** Hall cannon offset, in tiles from the main hall toward the choke:
@@ -108,10 +108,11 @@ object AntiDTCannon {
    * a seen Citadel or Archives) - with no cannon extant at all orders
    * the whole set now - Forge, pylon and cannons with minStartFrame
    * zero, ahead of our own Citadel/Archives/Templar (defense first,
-   * race second), cancelling mineral sinks when the wallet is short.
-   * Mere suspicion never fires this: clock/history opens the Forge
-   * through the normal paced branches, only hard evidence jumps the
-   * queue and eats builds. Unseen mineral-line contact counts as hard
+   * race second); funding cancels stay narrow
+   * (fundingCancelAllowed below). Mere suspicion never fires
+   * this: clock/history opens the Forge through the normal paced
+   * branches, only hard evidence jumps the queue. Unseen
+   * mineral-line contact counts as hard
    * evidence (owner order, BetaStar k0 shutout): miners bleeding with
    * no visible enemy near is a cloaked killer - in a mirror, Dark
    * Templar never sighted because nothing reveals it.
@@ -160,22 +161,40 @@ object AntiDTCannon {
     ProxyBwapi.Races.Protoss.Zealot,
     ProxyBwapi.Races.Protoss.Dragoon)
 
-  /** Cannon funding cancel bar, in minerals (owner order,
-    * BetaStar cancel churn): at or past this bank the
-    * Forge/cannon funding cancels never fire - a cannon costs
-    * 150, so a funded wallet refunds nothing while the
-    * cancel/restart loop wastes the production line. */
-  val cannonCancelMinerals: Double = 250.0
+  /** Choke cannon placement disc, in Chebyshev tiles around the
+    * anchor (owner order, BetaStar): the gun sits as close to the
+    * seven-tile anchor as the map allows - powered slots deep
+    * inside the base must not win over the anchor disc, because a
+    * blade walks past a base cannon to the mineral line and the
+    * other buildings. The caller falls back to the unconstrained
+    * query when the disc holds no slot at all (never nothing). */
+  val chokeCannonNearTiles: Int = 4
 
-  /** Cannon funding cancel (pure minerals for the suite):
-    * cancel army sinks to fund Forge/cannons only below BOTH
-    * the 250 bar and the bundle need. */
-  def cannonCancelAllowed(minerals: Double, needMinerals: Double): Boolean =
-    minerals < cannonCancelMinerals && minerals < needMinerals
+  /**
+   * Emergency funding cancel (pure flags for the suite, owner
+   * order, BetaStar f4674 churn): cancel army/tech sinks to fund
+   * the Forge and the first cannon ONLY in the narrow emergency -
+   * a Dark Templar physically seen (shown or visible; suspicion,
+   * fingerprints and build signs never fund cancels), no Photon
+   * Cannon of ours at all, and no Photon Cannon in production
+   * (queued or morphing). Every other cancel in the DT window -
+   * trainees, upgrades, the Citadel line - was churn: the wallet
+   * refilled, the sim restarted the same orders, and the line
+   * paid production time for nothing while the blade worked.
+   * Callers evaluate this BEFORE queueing the cannon request, so
+   * the window closes the same tick the cannon enters the queue.
+   */
+  def fundingCancelAllowed(dtPhysicallySeen: Boolean, haveAnyCannon: Boolean, cannonInProduction: Boolean): Boolean =
+    dtPhysicallySeen && ! haveAnyCannon && ! cannonInProduction
 
-  /** Cannon-intent cancel block (pure minerals/flag for the
-    * suite, owner order): banked over the cannon bar with a
-    * Photon Cannon pending - no cancel orders land at all. */
-  def cannonIntentBlocksCancel(minerals: Double, cannonPending: Boolean): Boolean =
-    minerals >= cannonCancelMinerals && cannonPending
+  /**
+   * Cannon-intent cancel block (pure flags for the suite, owner
+   * order): in a Protoss mirror with a Photon Cannon pending in
+   * the producer queue, NO cancel orders land at all - whatever
+   * the branch, whatever the bank. The funding cancels above run
+   * before the cannon queues, so they still pass this seam; once
+   * the gun is pending the queue is untouchable until it leaves.
+   */
+  def cannonIntentBlocksCancel(vsProtoss: Boolean, cannonPending: Boolean): Boolean =
+    vsProtoss && cannonPending
 }

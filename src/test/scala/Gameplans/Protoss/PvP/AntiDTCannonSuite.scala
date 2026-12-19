@@ -129,21 +129,39 @@ class AntiDTCannonSuite extends AnyFunSuite {
     assert( ! set.contains(ProxyBwapi.Races.Protoss.TemplarArchives))
   }
 
-  test("funding cancels stop at 250 banked: churn never refunds a funded wallet") {
-    // Owner order (BetaStar cancel churn): at or past 250
-    // minerals the Forge/cannon funding cancels never fire -
-    // workers, DTs and army pumps are not cancelled to fund a
-    // cannon the wallet already affords, infinitely.
-    assert(AntiDTCannon.cannonCancelMinerals == 250.0)
-    assert(AntiDTCannon.cannonCancelAllowed(minerals = 249.0, needMinerals = 400.0))
-    assert( ! AntiDTCannon.cannonCancelAllowed(minerals = 250.0, needMinerals = 400.0))
-    assert( ! AntiDTCannon.cannonCancelAllowed(minerals = 600.0, needMinerals = 550.0))
-    assert( ! AntiDTCannon.cannonCancelAllowed(minerals = 100.0, needMinerals = 100.0))
-    // Cannon-intent block (owner order): over the bar with a
-    // Photon Cannon pending, NO cancel orders land at all.
-    assert(AntiDTCannon.cannonIntentBlocksCancel(minerals = 251.0, cannonPending = true))
-    assert(AntiDTCannon.cannonIntentBlocksCancel(minerals = 250.0, cannonPending = true))
-    assert( ! AntiDTCannon.cannonIntentBlocksCancel(minerals = 249.0, cannonPending = true))
-    assert( ! AntiDTCannon.cannonIntentBlocksCancel(minerals = 600.0, cannonPending = false))
+  test("funding cancels fire only on a physically seen DT with no cannon anywhere") {
+    // Owner order (BetaStar f4674 churn): cancel NOTHING unless
+    // all three hold - a Dark Templar physically seen (shown or
+    // visible, never mere suspicion, fingerprints or build
+    // signs), no Photon Cannon of ours at all, and no Photon
+    // Cannon in production (queued or morphing). The f4674
+    // trainees, upgrades and Citadel line died to funding
+    // cancels evaluated after the cannon was already queued.
+    assert(AntiDTCannon.fundingCancelAllowed(
+      dtPhysicallySeen = true, haveAnyCannon = false, cannonInProduction = false))
+    assert( ! AntiDTCannon.fundingCancelAllowed(
+      dtPhysicallySeen = false, haveAnyCannon = false, cannonInProduction = false))
+    assert( ! AntiDTCannon.fundingCancelAllowed(
+      dtPhysicallySeen = true, haveAnyCannon = true, cannonInProduction = false))
+    assert( ! AntiDTCannon.fundingCancelAllowed(
+      dtPhysicallySeen = true, haveAnyCannon = false, cannonInProduction = true))
+    assert( ! AntiDTCannon.fundingCancelAllowed(
+      dtPhysicallySeen = false, haveAnyCannon = true, cannonInProduction = true))
+    // Cannon-intent block (owner order): in a Protoss mirror with
+    // a Photon Cannon pending in the producer queue, NO cancel
+    // orders land at all - whatever the branch, whatever the bank.
+    assert(AntiDTCannon.cannonIntentBlocksCancel(vsProtoss = true, cannonPending = true))
+    assert( ! AntiDTCannon.cannonIntentBlocksCancel(vsProtoss = true, cannonPending = false))
+    assert( ! AntiDTCannon.cannonIntentBlocksCancel(vsProtoss = false, cannonPending = true))
+    assert( ! AntiDTCannon.cannonIntentBlocksCancel(vsProtoss = false, cannonPending = false))
+  }
+
+  test("the choke cannon sits inside a tight disc around its seven-tile anchor") {
+    // Owner order (BetaStar): cannons landed deep inside the base
+    // where a blade walks past them to the mineral line - the
+    // placement disc keeps the gun as close to the anchor (seven
+    // tiles off the main choke toward main) as the map allows.
+    assert(AntiDTCannon.chokeCannonTiles == 7.0)
+    assert(AntiDTCannon.chokeCannonNearTiles == 4)
   }
 }

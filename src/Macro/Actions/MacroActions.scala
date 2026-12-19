@@ -178,11 +178,14 @@ trait MacroActions extends MacroCounting {
   private var lastCancelLogFrame: Int = -1
 
   def cancel(buildables: Buildable*): Unit = {
-    // Cannon-intent block (owner order, BetaStar churn): banked
-    // over the cannon bar with a Photon Cannon pending - no
-    // cancel orders land at all, whatever the branch.
+    // Cannon-intent block (owner order, BetaStar f4674 churn):
+    // in a Protoss mirror with a Photon Cannon pending, no cancel
+    // orders land at all, whatever the branch - the narrow
+    // funding emergency runs before the cannon queues (see
+    // AntiDTCannon.fundingCancelAllowed), everything after that
+    // was the queue thrashing trainees, upgrades and tech.
     val cannonPending = With.tactics.produce.queue.exists(p => p.request.unit.contains(Protoss.PhotonCannon))
-    if (AntiDTCannon.cannonIntentBlocksCancel(With.self.minerals, cannonPending)) {
+    if (AntiDTCannon.cannonIntentBlocksCancel(With.enemies.exists(_.isProtoss), cannonPending)) {
       buildables.foreach(b => {
         if (With.frame < lastCancelLogFrame) { cancelLoggedAt.clear(); cancelBlockedAt.clear() }
         lastCancelLogFrame = With.frame
