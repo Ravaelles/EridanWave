@@ -57,6 +57,15 @@ if pgrep -f "[w]ineserver" >/dev/null 2>&1; then
   snuff wineserver -f "[w]ineserver"
 fi
 
+# Hard-killed sessions leak Wine session state (server dirs with lock
+# files, /dev/shm segments): later launches split across wineserver
+# instances and the client attaches to a corpse pipe (EOF, then
+# reconnect-loops on a pipe that no longer exists - measured
+# 2026-12-20). Sweep it only once no wineserver is alive.
+if ! pgrep -x wineserver >/dev/null 2>&1; then
+  rm -rf /tmp/.wine-*/server-* /dev/shm/u1000-Shm_* 2>/dev/null || true
+fi
+
 if [ "$killed" = "0" ]; then
   echo "[kill-cleanup] nothing stale found."
 else

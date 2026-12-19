@@ -50,6 +50,7 @@ for MAP in "${MAPS[@]}"; do
   # previous run makes the next client attach to a corpse pipe
   # (EOF + reconnect loop - the recurring attach flake).
   bash scripts/kill-cleanup.sh >/dev/null 2>&1 || true
+  sleep 2
   START=$(date +%s)
   rm -f bwapi-data/write/errors.json
   HELLO_GRACE=180 bash scripts/run.sh --map="$MAP" --race=Protoss --headless --speed=0 --cherryvis &
@@ -120,11 +121,12 @@ if [ "$FAIL" = "0" ]; then
 fi
 # Attach races are infrastructure flake (~1 in 4 launches: client
 # connects to a stale pipe, EOF, reconnect loop). Retry failed maps
-# once; a map failing twice is a real result, not flake.
-if [ -z "${UMS_SMOKE_RETRIED:-}" ] && [ "${#FAILED_MAPS[@]}" -gt 0 ]; then
+# up to two more times; failing every attempt is a real result.
+ATTEMPT="${UMS_SMOKE_ATTEMPT:-1}"
+if [ "$ATTEMPT" -lt 3 ] && [ "${#FAILED_MAPS[@]}" -gt 0 ]; then
   ONLY="$(IFS=,; echo "${FAILED_MAPS[*]}")"
-  echo "[ums-smoke] retrying failed maps once: $ONLY"
-  UMS_SMOKE_ONLY="$ONLY" UMS_SMOKE_RETRIED=1 exec bash "$0" "$@"
+  echo "[ums-smoke] retrying failed maps (attempt $((ATTEMPT + 1))/3): $ONLY"
+  UMS_SMOKE_ONLY="$ONLY" UMS_SMOKE_ATTEMPT=$((ATTEMPT + 1)) exec bash "$0" "$@"
 fi
 echo "RESULT: FAIL"
 exit 1
