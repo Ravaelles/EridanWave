@@ -537,7 +537,17 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
     // the prerequisite warp (the Forge) and the wait for
     // currency - the builder stages at the site while the
     // currency lock still gates the spend via startNow.
-    ProduceBuilding.builderNow(request.urgent, builderAdvanceFrames, currencyLock.expectedFrames, builderTravelFramesMax)
+    // Paced psi waits for live power (owner order, Steamhammer
+    // natural cannons): three probes stood staging at unpowered
+    // tiles with no pylon anywhere - dispatch needs the tile
+    // inside a COMPLETE field, grid optimism never dispatches.
+    val livePowered = With.units.ours.view
+      .filter(u => u.complete && u.transport.isEmpty &&
+        (ProxyBwapi.Races.Protoss.Pylon(u) || ProxyBwapi.Races.Protoss.Nexus(u)))
+      .exists(p => Mathematics.Shapes.Pylons.tiles2(p.tileTopLeft).contains(desiredTile.get))
+    val powerOk = ! buildingClass.requiresPsi ||
+      ProduceBuilding.dispatchPowered(request.urgent, livePowered)
+    powerOk && ProduceBuilding.builderNow(request.urgent, builderAdvanceFrames, currencyLock.expectedFrames, builderTravelFramesMax)
   }
 }
 
@@ -626,6 +636,16 @@ object ProduceBuilding {
     * window and the advance window covers it. */
   def builderNow(urgent: Boolean, advanceFrames: Double, currencyFrames: Double, maxCurrencyFrames: Double): Boolean =
     urgent || (currencyFrames <= maxCurrencyFrames && advanceFrames >= currencyFrames)
+
+  /** Paced power gate (pure flags for the suite, owner order,
+    * Steamhammer natural cannons): a paced psi producer
+    * dispatches its builder only onto live power (a complete
+    * field covering the tile now) - grid optimism and assumed
+    * fields never dispatch a probe to stand at an unpowered
+    * site. Urgent producers stage immediately (the builder
+    * waits at the site, the warp waits for real power). */
+  def dispatchPowered(urgent: Boolean, geometryPoweredNow: Boolean): Boolean =
+    urgent || geometryPoweredNow
 }
 
 

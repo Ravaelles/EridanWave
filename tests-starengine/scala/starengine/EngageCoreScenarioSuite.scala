@@ -80,7 +80,6 @@ class EngageCoreScenarioSuite extends AnyFunSuite with StarEngineSuite {
           targetFleeing = false,
           rangedGround = false,
           isZealot = true,
-          wounded = me.hp < me.maxHp,
           vsZerg = true,
           targetMelee = ling.kind.melee)
         move match {

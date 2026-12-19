@@ -137,7 +137,14 @@ final class MacroLite(
                 // (builderTravelFramesMax for an own-base tile).
                 val travelFrames = probe.dist(building) / math.max(0.1, probe.speed)
                 val advanceFrames = 24.0 + 1.2 * travelFrames
-                if (ProduceBuilding.builderNow(order.urgent, advanceFrames, framesAfter.toDouble, MacroLite.MaxCurrencyFrames)) {
+                // Paced power gate (owner order, harness mirror of
+                // ProduceBuilding.needBuilder): a paced psi order
+                // dispatches only onto live power - the closure's
+                // geometry read - never on grid optimism alone.
+                // Legacy arms keep the pre-fix dispatch.
+                val poweredOk = legacyGates || ! order.kind.requiresPsi ||
+                  ProduceBuilding.dispatchPowered(order.urgent, geometryPowered)
+                if (poweredOk && ProduceBuilding.builderNow(order.urgent, advanceFrames, framesAfter.toDouble, MacroLite.MaxCurrencyFrames)) {
                   order.builder = Some(probe)
                   order.dispatchedFrame = world.frame
                 }

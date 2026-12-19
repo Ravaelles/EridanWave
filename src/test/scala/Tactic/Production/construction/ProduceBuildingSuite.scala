@@ -96,6 +96,19 @@ class ProduceBuildingSuite extends AnyFunSuite {
     assert( ! ProduceBuilding.scanAcceptable(tier = 2, urgent = false, ArchitecturalAssessment.Unpowered, forever, forever))
   }
 
+  test("paced psi builders wait for live power; urgent ones stage now") {
+    // Owner order (Steamhammer natural cannons): three probes
+    // stood staging three cannons with no pylon anywhere -
+    // paced dispatch needs the tile inside a COMPLETE power
+    // field; grid optimism and assumed fields never dispatch.
+    // Urgent producers keep immediate dispatch (stage, warp
+    // waits for power - the DT emergency shape).
+    assert( ! ProduceBuilding.dispatchPowered(urgent = false, geometryPoweredNow = false))
+    assert(ProduceBuilding.dispatchPowered(urgent = false, geometryPoweredNow = true))
+    assert(ProduceBuilding.dispatchPowered(urgent = true, geometryPoweredNow = false))
+    assert(ProduceBuilding.dispatchPowered(urgent = true, geometryPoweredNow = true))
+  }
+
   test("an unpowered staging expires after ten seconds") {
     // Owner order vs BetaStar SE games: a staged urgent psi
     // producer on a Forever tile waits forever unless the

@@ -189,6 +189,57 @@ class MacroLiteScenarioSuite extends AnyFunSuite with StarEngineSuite {
     assert(control.insertedAt < 0, "the paced request inserted past the horizon - the scenario does not discriminate")
   }
 
+  /** Paced power gate (owner order, Steamhammer natural
+    * cannons): the grid reads Accepted at the cannon tile the
+    * whole run, but no complete field covers it until the pylon
+    * lands - the shipped dispatch waits for live power, the
+    * legacy gate stages the probe at the unpowered site. */
+  private case class PowerGateResult(dispatch: Int, pylonDone: Int, cannonDone: Int)
+
+  private def runPowerGate(legacy: Boolean): PowerGateResult = {
+    val nexus = new Body(Protoss.Nexus, 0.0, 0.0, Protoss.Nexus.maxTotalHealth)
+    val forge = new Body(Protoss.Forge, 0.0, 200.0, Protoss.Forge.maxTotalHealth)
+    val pylon = warping(Protoss.Pylon, 400.0, 0.0)
+    val cannon = warping(Protoss.PhotonCannon, 500.0, 0.0)
+    val probePylon = new Body(Protoss.Probe, 340.0, 120.0, Protoss.Probe.maxTotalHealth)
+    val probeCannon = new Body(Protoss.Probe, 460.0, -120.0, Protoss.Probe.maxTotalHealth)
+    val harness = new MacroLite(minerals = 1000.0, gas = 0.0, incomeMineralsPerFrame = 0.0, incomeGasPerFrame = 0.0)
+    harness.legacyGates = legacy
+    val pilots: Map[Body, Pilot] = Map[Body, Pilot](
+      nexus -> new Pilots.Hold,
+      forge -> new Pilots.Hold,
+      probePylon -> new ProbePilot(harness),
+      probeCannon -> new ProbePilot(harness))
+    val world = new World(Seq(nexus, forge, pylon, cannon, probePylon, probeCannon), Seq.empty, pilots, Seq.empty)
+    harness.request(Protoss.Pylon, urgent = false, pylon,
+      () => (ArchitecturalAssessment.Accepted, 0, false))
+    val cannonOrder = harness.request(Protoss.PhotonCannon, urgent = false, cannon,
+      () => (ArchitecturalAssessment.Accepted, 0,
+        pylon.complete && pylon.dist(cannon) <= World.PsiRadiusPx))
+    var pylonDone = -1
+    var cannonDone = -1
+    var f = 0
+    while (f < 4000 && cannonDone < 0) {
+      harness.step(world)
+      world.step()
+      f += 1
+      if (pylonDone < 0 && pylon.complete) pylonDone = world.frame
+      if (cannon.complete) cannonDone = world.frame
+    }
+    PowerGateResult(cannonOrder.dispatchedFrame, pylonDone, cannonDone)
+  }
+
+  test("a paced cannon builder waits for live power, legacy stages unpowered") {
+    val shipped = runPowerGate(legacy = false)
+    val legacy = runPowerGate(legacy = true)
+    println(s"DIAG macrolite powergate shipped dispatch=${shipped.dispatch} pylonDone=${shipped.pylonDone} cannonDone=${shipped.cannonDone} legacyDispatch=${legacy.dispatch}")
+    assert(shipped.pylonDone > 0, "the shipped pylon never warped in")
+    assert(shipped.dispatch >= shipped.pylonDone, "the paced builder dispatched before live power covered the tile")
+    assert(shipped.cannonDone >= shipped.pylonDone, "the shipped cannon never completed after power")
+    assert(legacy.dispatch >= 0 && legacy.dispatch < legacy.pylonDone,
+      "the legacy gate never staged early - the scenario does not discriminate")
+  }
+
   test("a foe Forge never satisfies our prerequisite") {
     val r = runInsert(legacy = false, foeForge = true)
     println(s"DIAG macrolite foe-forge dispatch=${r.dispatch}")
