@@ -130,7 +130,7 @@ class ProtossWallInSuite extends AnyFunSuite {
     // one 0.1-tile step toward the wall per quiet window.
     assert(ProtossWallIn.creepQuietFrames == 35)
     assert(ProtossWallIn.creepStillFrames == 5)
-    assert(ProtossWallIn.creepStepTiles == 0.35)
+    assert(ProtossWallIn.creepStepTiles == 0.6)
     assert(ProtossWallIn.creepReady(shieldPoints = 20, framesSinceAttack = 36, attackingNow = false, movedTiles = 0.0))
     assert(ProtossWallIn.creepReady(shieldPoints = 80, framesSinceAttack = 1000, attackingNow = false, movedTiles = 0.0))
     assert( ! ProtossWallIn.creepReady(shieldPoints = 19, framesSinceAttack = 36, attackingNow = false, movedTiles = 0.0))
@@ -201,10 +201,12 @@ class ProtossWallInSuite extends AnyFunSuite {
     assert(decide(underAttack = true, edgeTiles = 5.0, warrior = true) == StepBackAttacked)
     assert(decide(edgeTiles = 5.0, warrior = true) == StepOutOfCannon)
     assert(decide(edgeTiles = 7.3, warrior = true) == Shoot)
-    // Wounded with a target kites away by every trigger.
-    assert(decide(warrior = true, wounded = true) == KiteAway)
-    assert(decide(warrior = true, belowMeanAttacked = true) == KiteAway)
-    assert(decide(pieceInRange = true, shields = 30, cooldown = 6) == KiteAway)
+    // Kite-away only vs melee inside three tiles (owner order):
+    // wounded / below-mean / cooling-low reads alone stand and
+    // shoot - ranged victims are skipped, never kited from.
+    assert(decide(warrior = true, wounded = true) == Shoot)
+    assert(decide(warrior = true, belowMeanAttacked = true) == Shoot)
+    assert(decide(pieceInRange = true, shields = 30, cooldown = 6) == Shoot)
     assert(decide(warrior = true, foeClose = true) == KiteAway)
     assert(decide(pieceInRange = true, shields = 31, cooldown = 6) == Shoot)
     // Kite zone (owner order, BetaStar): ProtossWallKite only ever
@@ -217,8 +219,8 @@ class ProtossWallInSuite extends AnyFunSuite {
     assert( ! ProtossWallIn.kiteZone(edgeTilesToCannon = 15.0, groundTilesFromMain = 60.0))
     assert( ! ProtossWallIn.kiteZone(edgeTilesToCannon = 10.0, groundTilesFromMain = 50.0))
     assert(decide(warrior = true, wounded = true, edgeTiles = 20.0) == Shoot)
-    assert(decide(warrior = true, wounded = true, edgeTiles = 14.9) == KiteAway)
-    assert(decide(warrior = true, wounded = true, groundTiles = 30.0) == Shoot)
+    assert(decide(warrior = true, foeClose = true, edgeTiles = 14.9) == KiteAway)
+    assert(decide(warrior = true, foeClose = true, groundTiles = 30.0) == Shoot)
     assert(decide(underAttack = true, edgeTiles = 5.0, warrior = true, groundTiles = 30.0) == Shoot)
     // Healthy with a target stands and shoots - above every gate.
     assert(decide(worker = true, shieldsUpNow = false) == Shoot)

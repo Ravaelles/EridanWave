@@ -61,7 +61,7 @@ private[Decisioning] object TopPriorityStage extends BehaviorStage("TopPriority"
     // phase-bound (state-exclusive dispatch never consults it in
     // Advancing/Dress states, where wall dragoons posed on slots
     // and stood doing nothing). The verdict owns the frame
-    // outright inside its band again; creep steps 0.35 tiles at
+    // outright inside its band again; creep steps 0.6 tiles at
     // the nearest ground enemy every ready frame, and the
     // terminal ProtossWallInIdle claims whatever the verdict
     // declined inside the mission zone.

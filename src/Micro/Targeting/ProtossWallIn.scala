@@ -254,13 +254,13 @@ object ProtossWallIn extends BehaviorContract {
     * must not have changed position inside this window. */
   val creepStillFrames: Int = 5
 
-  /** Creep step, in tiles (owner order): one small step toward
+  /** Creep step, in tiles (owner order): one step toward
     * the nearest ground enemy per ready frame instead of
     * planting forever (0.2 since the BetaStar wall stall -
     * dragoons stood at the wall doing nothing at 0.1; 0.35 since
-    * the f10830 formation/creep trade - a fifth-tile step died
-    * between the march slot order and the next wall tick). */
-  val creepStepTiles: Double = 0.35
+    * the f10830 formation/creep trade; 0.6 now - a real stride
+    * forward instead of shuffling at the wall). */
+  val creepStepTiles: Double = 0.6
 
   /** Creep zone, in tiles to the nearest enemy Photon Cannon
     * (owner order): inside this the fifth-tile creep owns the
@@ -305,9 +305,9 @@ object ProtossWallIn extends BehaviorContract {
    *
    * 1. inside the cannon floor: step back out - attacked a
    *    quarter tile a frame, quiet to the ring edge;
-   * 2. a hittable target in reach: kite away when wounded,
-   *    cooling-low, below the squad mean under fire, or pressed
-   *    close - otherwise stand and shoot;
+   * 2. a hittable target in reach: kite away ONLY against a
+   *    melee foe inside three tiles (owner order - ranged units
+   *    are skipped, wounded/cooling reads stand and shoot);
    * 3. nothing hittable: creep a fifth-tile at the nearest ground foe while
    *    the mission stands (parity, wounded, quiet, a loaded
    *    gun, or no advance pick - standing dragoons with
@@ -367,7 +367,10 @@ object ProtossWallIn extends BehaviorContract {
 
     val hittable = canFight && (hittableWorker || hittableWarrior || pieceInRange)
     if (hittable) {
-      val kite = (wounded || belowMeanAttacked || shouldKite(shields, cooldownLeft) || foeTooCloseNow) && inKiteZone
+      // Kite-away only vs melee inside three tiles (owner order):
+      // the seam feeds foeTooCloseNow melee-only - ranged victims
+      // are skipped entirely, wounded/cooling reads stand and shoot.
+      val kite = foeTooCloseNow && inKiteZone
 
       return if (kite) Verdict.KiteAway else Verdict.Shoot
     }
@@ -595,7 +598,10 @@ object ProtossWallIn extends BehaviorContract {
     val belowMeanAttacked = unit.underAttack && belowSquadAverage(unit.totalHealth, squadDragoonHp) && attacker.isDefined
     val nearestFoe = Maff.minBy(unit.matchups.threats.view.filter(t =>
       t.alive && t.unitClass.isWarrior && ! t.unitClass.isBuilding))(unit.pixelDistanceEdge(_))
-    val foeCloseNow = nearestFoe.exists(foe => foeTooClose(unit.pixelDistanceEdge(foe) * Maff.inv32))
+    // Melee-close only (owner order): the kite-away trigger reads
+    // MELEE foes inside the three-tile band - ranged warriors at
+    // the same distance never kite the line off its volley.
+    val foeCloseNow = nearestFoe.exists(foe => foe.unitClass.melee && foeTooClose(unit.pixelDistanceEdge(foe) * Maff.inv32))
     val chewable = pieces.view.filter(p =>
       unit.inRangeToAttack(p) &&
       p.tile.groundTiles(home) < cannonGround &&
@@ -746,7 +752,7 @@ object ProtossWallIn extends BehaviorContract {
         }
       case Verdict.CreepForward =>
         // Creep (owner order): nothing hittable - a creep step
-        // (0.35 tiles, reissued every ready frame) at the nearest
+        // (0.6 tiles, reissued every ready frame) at the nearest
         // GROUND enemy, building or warrior, instead of planting
         // (parity, wounded, quiet, loaded-gun and no-pick hulls
         // all land here; the floor legs above already guarded
