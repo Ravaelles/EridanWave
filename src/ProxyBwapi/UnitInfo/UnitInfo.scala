@@ -329,6 +329,23 @@ abstract class UnitInfo(val bwapiUnit: bwapi.Unit, val id: Int) extends UnitProx
   def confidence11: Double = _confidence()
   private val _confidence = new Cache(() => if (matchups.threats.isEmpty) 1.0 else combatJudgment.map(j => if (flying) j.confidence11Air else j.confidence11Ground).getOrElse(1.0))
 
+  /**
+   * Relative local strength (owner order, ported from f/step-a where
+   * retreat/march gates consume it): 1.0 at parity, 1.5 at +50%. The
+   * hull plus nearby warriors (self included) weighed against nearby
+   * warriors and shooting statics inside twelve tiles, subjective
+   * values. Memoized per frame like confidence11. Display-only on
+   * this branch - no decision reads it yet.
+   */
+  def combatEval(): Double = _combatEval()
+  private val _combatEval = new Cache(() => {
+    val localUs = matchups.alliesInclSelf.view.filter(o =>
+      o.alive && o.unitClass.isWarrior && pixelDistanceEdge(o) <= 384.0).map(_.subjectiveValue).sum
+    val localFoe = matchups.enemies.view.filter(e =>
+      e.alive && (e.unitClass.isWarrior || e.unitClass.isStaticDefense) && pixelDistanceEdge(e) <= 384.0).map(_.subjectiveValue).sum
+    Information.Battles.ArmyStrength.score(localUs, localFoe) / 100.0
+  })
+
   // Frame X:     Unit's cooldown is 0.   Unit starts attacking.
   // Frame X-1:   Unit's cooldown is 1.   Unit receives attack order.
   // Frame X-1-L: Unit's cooldown is L+1. Send attack order.

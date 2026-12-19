@@ -2,7 +2,7 @@ package Debugging.Visualizations.Views.Micro
 
 import Debugging.Visualizations.Rendering.DrawMap
 import Debugging.Visualizations.Views.DebugView
-import Debugging.Visualizations.{Colors, Forces}
+import Debugging.Visualizations.{Colors, CombatEvalLabel, Forces}
 import Lifecycle.With
 import Mathematics.Maff
 import Micro.Agency.AgentActionLog
@@ -18,7 +18,7 @@ object ShowUnitsFriendly extends DebugView {
   def showPaths       : Boolean = ShowUnitPaths.inUse
   var showDesire      : Boolean = true
   var showDistance    : Boolean = false
-  var showFightReason : Boolean = true
+  var showCombatEval  : Boolean = true
   var showForces      : Boolean = true
   var showLeaders     : Boolean = true
   var showCharge      : Boolean = true
@@ -101,17 +101,22 @@ object ShowUnitsFriendly extends DebugView {
         }
     }
 
-    if (showFightReason)  drawNextLabel(if (unit.battle.isDefined) unit.agent.fightReason else "")
     if (showClient)       drawNextLabel(unit.friendly.map(_.client.toString).getOrElse(""))
     // Action history (owner order, Atlantis style, ported from
-    // f/step-a): newest entry yellow, older entries gray, so a
+    // f/step-a): newest entry white, older entries gray, so a
     // one-frame behavior stays readable above the hull.
     if (showAction) {
       val logged = agent.actionLog.filter { case (_, action) => ! agent.isFeetOnly(action) }.takeRight(AgentActionLog.historySize).reverse
-      logged.headOption.foreach { case (frame, action) => drawNextLabel(AgentActionLog.label(frame, action), Some(bwapi.Text.Yellow)) }
+      logged.headOption.foreach { case (frame, action) => drawNextLabel(AgentActionLog.label(frame, action), Some(bwapi.Text.White)) }
       logged.drop(1).foreach { case (frame, action) => drawNextLabel(AgentActionLog.label(frame, action), Some(bwapi.Text.Grey)) }
     }
     if (showOrder)        drawNextLabel(unit.order.toString)
+    // Local strength at the bottom of the stack (owner order, ported
+    // from f/step-a): signed percent over parity from combatEval().
+    if (showCombatEval) {
+      val hasFoe = unit.matchups.threats.nonEmpty
+      drawNextLabel(CombatEvalLabel.text(unit.combatEval(), hasFoe), Some(CombatEvalLabel.color(unit.combatEval(), hasFoe)))
+    }
 
     if (showDistance) {
       DrawMap.arrow(origin, agent.destinationFinal(), Color.Black)
