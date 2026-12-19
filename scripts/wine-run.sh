@@ -284,8 +284,14 @@ LIVE_OUTPUT="${LIVE_OUTPUT:-1}"
 # Client first: it loops on "Game table mapping not found" until the game is
 # up, which is its normal idle state. -Dos.name="Windows 10" is what makes
 # JBWAPI pick the W32 shared-memory backend under Wine.
-# An explicit --speed= travels as ERIDANWAVE_SPEED (see GameCommands.initialSpeed).
-# --cherryvis= travels as ERIDANWAVE_CHERRYVIS=1/0 (see ConfigurationLoader).
+# An explicit --speed= travels as PURPLEWAVE_SPEED (see GameCommands.initialSpeed).
+# --cherryvis= travels as PURPLEWAVE_CHERRYVIS=1/0 (see ConfigurationLoader).
+# Property/env names are the bot's (purplewave.*): the -D flags below must
+# match GameLauncherFactory/BwapiIni/KeyRelay readers exactly, or the
+# wine-client gate (exit on game end) silently stays off. One deliberate
+# exception: bwapiIni below keeps the eridanwave.* spelling the bot does
+# NOT read - honored, it makes the client rewrite the live ini from its
+# own empty config mid-launch and the game table never appears.
 # --formation-audit= travels as ERIDANWAVE_FORMATION_AUDIT=1/0 (same channel).
 # Explicit tuning travels as -D flags on the client JVM (same channel as
 # --speed/--cherryvis; no scattered env files - one flag per override).
@@ -293,9 +299,9 @@ TUNE_DEFS=()
 [ -n "${TUNE_STRATEGY:-}" ] && TUNE_DEFS+=("-Deridanwave.tuningStrategy=$TUNE_STRATEGY")
 for kv in ${TUNE_PARAMS[@]+"${TUNE_PARAMS[@]}"}; do TUNE_DEFS+=("-Deridanwave.tune.$kv"); done
 SPEED_ENV=()
-[ -n "${SPEED:-}" ] && SPEED_ENV=(ERIDANWAVE_SPEED="$SPEED")
+[ -n "${SPEED:-}" ] && SPEED_ENV=(PURPLEWAVE_SPEED="$SPEED")
 CVIS_ENV=()
-if [ "$CHERRYVIS" = "true" ]; then CVIS_ENV=(ERIDANWAVE_CHERRYVIS=1); else CVIS_ENV=(ERIDANWAVE_CHERRYVIS=0); fi
+if [ "$CHERRYVIS" = "true" ]; then CVIS_ENV=(PURPLEWAVE_CHERRYVIS=1); else CVIS_ENV=(PURPLEWAVE_CHERRYVIS=0); fi
 FAUDIT_ENV=()
 if [ "$FAUDIT" = "true" ]; then FAUDIT_ENV=(ERIDANWAVE_FORMATION_AUDIT=1); else FAUDIT_ENV=(ERIDANWAVE_FORMATION_AUDIT=0); fi
 # Headless runs ignore the keyboard entirely (see GameLauncherFactory):
@@ -306,8 +312,8 @@ if [ "$LIVE_OUTPUT" = "1" ]; then
     wine "$JAVA_EXE" "-Dos.name=Windows 10" \
       -XX:MaxGCPauseMillis=15 -Xms1536m -Xmx2048m \
       "-Deridanwave.bwapiIni=$WIN_INI" \
-      "-Deridanwave.keyRelay=$KEYS_WIN" \
-      "-Deridanwave.wineClient=true" \
+      "-Dpurplewave.keyRelay=$KEYS_WIN" \
+      "-Dpurplewave.wineClient=true" \
       ${TUNE_DEFS[@]+"${TUNE_DEFS[@]}"} \
       -jar "$WIN_JAR" \
       > >(close_lock_fd; exec tee "$CLIENT_LOG") 2> >(close_lock_fd; exec tee "$LOG_DIR/WINE_DEBUG" >&2) < /dev/null
@@ -317,8 +323,8 @@ else
     wine "$JAVA_EXE" "-Dos.name=Windows 10" \
       -XX:MaxGCPauseMillis=15 -Xms1536m -Xmx2048m \
       "-Deridanwave.bwapiIni=$WIN_INI" \
-      "-Deridanwave.keyRelay=$KEYS_WIN" \
-      "-Deridanwave.wineClient=true" \
+      "-Dpurplewave.keyRelay=$KEYS_WIN" \
+      "-Dpurplewave.wineClient=true" \
       ${TUNE_DEFS[@]+"${TUNE_DEFS[@]}"} \
       -jar "$WIN_JAR" \
       > >(close_lock_fd; exec tee "$CLIENT_LOG" > /dev/null) 2> >(close_lock_fd; exec tee "$LOG_DIR/WINE_DEBUG" > /dev/null) < /dev/null
