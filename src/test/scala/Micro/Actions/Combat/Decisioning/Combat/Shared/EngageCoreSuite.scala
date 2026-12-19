@@ -11,11 +11,10 @@ class EngageCoreSuite extends AnyFunSuite {
       targetFleeing: Boolean = false,
       rangedGround: Boolean = true,
       isZealot: Boolean = false,
-      wounded: Boolean = false,
       vsZerg: Boolean = false,
       targetMelee: Boolean = false,
       volleyBlocked: Boolean = false): EngageCore.Move =
-    EngageCore.decide(hasTarget, inReach, cooldownLeft, targetFleeing, rangedGround, isZealot, wounded, vsZerg, targetMelee, volleyBlocked)
+    EngageCore.decide(hasTarget, inReach, cooldownLeft, targetFleeing, rangedGround, isZealot, vsZerg, targetMelee, volleyBlocked)
 
   test("the minimal engage reads shoot, chase, kite or pass off five reads") {
     // Minimal-core phase 1 (owner order): one decision for the
@@ -55,24 +54,25 @@ class EngageCoreSuite extends AnyFunSuite {
     assert(EngageCore.effectiveTarget(designatedId = None, nearestId = None).isEmpty)
   }
 
-  test("a wounded PvZ zealot on a cooling gun kites melee instead of trading") {
-    // Owner order (Steamhammer lings): a wounded zealot facing
-    // Zerg melee always kite-aways while its gun cools seven-plus
-    // frames - healthy blades brawl, loaded blades swing first.
+  test("a PvZ zealot kites melee on every cooling gun past seven frames") {
+    // Owner order (Steamhammer lings, repeated): literally every
+    // time the blade's cooldown sits past seven frames against
+    // Zerg melee it kite-aways - wounded or healthy (the wounded
+    // gate muted the order for shield-regened blades wave after
+    // wave; loaded blades still swing first).
     import EngageCore.Move._
     assert(EngageCore.woundedBladeCooldownFrames == 7)
-    assert(EngageCore.woundedZealotKites(isZealot = true, vsZerg = true, wounded = true, cooldownLeft = 7, targetMelee = true))
-    assert(decide(cooldownLeft = 7, rangedGround = false, isZealot = true, wounded = true, vsZerg = true, targetMelee = true) == KiteBlade)
-    assert(decide(cooldownLeft = 40, rangedGround = false, isZealot = true, wounded = true, vsZerg = true, targetMelee = true) == KiteBlade)
+    assert(EngageCore.woundedZealotKites(isZealot = true, vsZerg = true, cooldownLeft = 7, targetMelee = true))
+    assert(decide(cooldownLeft = 7, rangedGround = false, isZealot = true, vsZerg = true, targetMelee = true) == KiteBlade)
+    assert(decide(cooldownLeft = 40, rangedGround = false, isZealot = true, vsZerg = true, targetMelee = true) == KiteBlade)
+    assert(decide(cooldownLeft = 20, rangedGround = false, isZealot = true, vsZerg = true, targetMelee = true) == KiteBlade)
     // Loaded swing still spends first.
-    assert(decide(cooldownLeft = 0, rangedGround = false, isZealot = true, wounded = true, vsZerg = true, targetMelee = true) == Shoot)
+    assert(decide(cooldownLeft = 0, rangedGround = false, isZealot = true, vsZerg = true, targetMelee = true) == Shoot)
     // Nearly-ready gun (<7) holds the trade.
-    assert(decide(cooldownLeft = 6, rangedGround = false, isZealot = true, wounded = true, vsZerg = true, targetMelee = true) == Chase)
-    // Healthy blade brawls.
-    assert(decide(cooldownLeft = 20, rangedGround = false, isZealot = true, wounded = false, vsZerg = true, targetMelee = true) == Chase)
+    assert(decide(cooldownLeft = 6, rangedGround = false, isZealot = true, vsZerg = true, targetMelee = true) == Chase)
     // Other matchups and ranged victims keep today's reads.
-    assert(decide(cooldownLeft = 20, rangedGround = false, isZealot = true, wounded = true, vsZerg = false, targetMelee = true) == Chase)
-    assert(decide(cooldownLeft = 20, rangedGround = false, isZealot = true, wounded = true, vsZerg = true, targetMelee = false) == Chase)
-    assert(decide(cooldownLeft = 20, rangedGround = false, isZealot = false, wounded = true, vsZerg = true, targetMelee = true) == Chase)
+    assert(decide(cooldownLeft = 20, rangedGround = false, isZealot = true, vsZerg = false, targetMelee = true) == Chase)
+    assert(decide(cooldownLeft = 20, rangedGround = false, isZealot = true, vsZerg = true, targetMelee = false) == Chase)
+    assert(decide(cooldownLeft = 20, rangedGround = false, isZealot = false, vsZerg = true, targetMelee = true) == Chase)
   }
 }

@@ -45,7 +45,7 @@ object EngageCore extends BehaviorContract {
     /** Cooling ranged hull, victim in reach: KiteAway maneuvers. */
     case object Kite extends Move
 
-    /** Wounded PvZ zealot on a cooling gun vs melee: step back
+    /** PvZ zealot on a cooling gun vs melee: step back
       * out of the swipe instead of trading (owner order). */
     case object KiteBlade extends Move
 
@@ -53,21 +53,22 @@ object EngageCore extends BehaviorContract {
     case object Pass extends Move
   }
 
-  /** Wounded-blade kite cooldown, in frames (owner order vs
+  /** Blade-kite cooldown, in frames (owner order vs
     * Steamhammer lings): at or past this many cooldown frames
-    * left, a wounded zealot yields ground instead of trading. */
+    * left, a zealot yields ground instead of trading. */
   val woundedBladeCooldownFrames: Int = 7
 
-  /** Wounded zealot kite (pure flags for the suite, owner
-    * order): our zealot, Zerg across, any wound taken, gun
-    * cooling seven-plus, victim melee - always kite away. */
+  /** Blade kite (pure flags for the suite, owner order): our
+    * zealot, Zerg across, gun cooling seven-plus, victim melee -
+    * kite away EVERY such frame, wounded or healthy (the wounded
+    * gate muted the order wave after wave as shields regened
+    * between contacts - Steamhammer replays showed no kite). */
   def woundedZealotKites(
       isZealot: Boolean,
       vsZerg: Boolean,
-      wounded: Boolean,
       cooldownLeft: Int,
       targetMelee: Boolean): Boolean =
-    isZealot && vsZerg && wounded && cooldownLeft >= woundedBladeCooldownFrames && targetMelee
+    isZealot && vsZerg && cooldownLeft >= woundedBladeCooldownFrames && targetMelee
 
   /**
    * Designated victim (pure ids for the suite, owner order):
@@ -83,10 +84,11 @@ object EngageCore extends BehaviorContract {
 
   /** Engage read (pure flags for the suite): loaded in reach
     * shoots (even a fleeing victim - the shot is free), a
-    * fleeing victim is chased before any kite, a wounded PvZ
-    * zealot on a cooling gun kites melee, a cooling grounded
-    * ranged hull in reach kites, everything else with a
-    * victim chases (melee between swings included). */
+    * fleeing victim is chased before any kite, a PvZ zealot on
+    * a cooling gun (seven-plus frames) kites melee every such
+    * frame, a cooling grounded ranged hull in reach kites,
+    * everything else with a victim chases (melee between
+    * swings included). */
   def decide(
       hasTarget: Boolean,
       inReach: Boolean,
@@ -94,14 +96,13 @@ object EngageCore extends BehaviorContract {
       targetFleeing: Boolean,
       rangedGround: Boolean,
       isZealot: Boolean = false,
-      wounded: Boolean = false,
       vsZerg: Boolean = false,
       targetMelee: Boolean = false,
       volleyBlocked: Boolean = false): Move =
     if ( ! hasTarget) Move.Pass
     else if (inReach && cooldownLeft == 0 && ! volleyBlocked) Move.Shoot
     else if (targetFleeing) Move.Chase
-    else if (woundedZealotKites(isZealot, vsZerg, wounded, cooldownLeft, targetMelee)) Move.KiteBlade
+    else if (woundedZealotKites(isZealot, vsZerg, cooldownLeft, targetMelee)) Move.KiteBlade
     else if (rangedGround && inReach) Move.Kite
     else Move.Chase
 
@@ -130,7 +131,6 @@ object EngageCore extends BehaviorContract {
         targetFleeing = t.canMove && Maff.isTowards(unit.pixel, t.pixel, t.angleRadians),
         rangedGround  = ! unit.unitClass.melee && ! unit.flying,
         isZealot = Protoss.Zealot(unit),
-        wounded = unit.totalHealth < unit.unitClass.maxTotalHealth,
         vsZerg = With.enemies.exists(_.isZerg),
         targetMelee = t.unitClass.melee,
         volleyBlocked = combat.marginHold)
@@ -159,7 +159,10 @@ object EngageCore extends BehaviorContract {
     * through the cooldown. */
   private def kiteBladeStep(unit: FriendlyUnitInfo, t: ProxyBwapi.UnitInfo.UnitInfo): Boolean = {
     val away = unit.pixel.project(t.pixel, -(unit.pixelDistanceEdge(t) + 64.0)).walkablePixel
-    unit.agent.act("EngageCore")
+    // Own label (owner order): the step must read as itself in
+    // the trace - under the shared EngageCore name the kite was
+    // invisible in every replay audit for three days.
+    unit.agent.act("KiteBlade")
     unit.agent.forceTo(away)
     Commander.move(unit)
     true
@@ -190,7 +193,6 @@ object EngageCore extends BehaviorContract {
       woundedZealotKites(
         isZealot = Protoss.Zealot(unit),
         vsZerg = With.enemies.exists(_.isZerg),
-        wounded = unit.totalHealth < unit.unitClass.maxTotalHealth,
         cooldownLeft = unit.cooldownLeft,
         targetMelee = t.unitClass.melee) &&
       ! (t.canMove && Maff.isTowards(unit.pixel, t.pixel, t.angleRadians)) &&
