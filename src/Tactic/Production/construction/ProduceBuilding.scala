@@ -297,6 +297,12 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
         if (foundation.isEmpty) scan(tier = 1)
       }
       if (foundation.isEmpty) scan(tier = 2)
+      // Paced geometry fallback (owner order, BetaStar cannon
+      // floor): tier 2 reads the power grid alone - slots inside
+      // real fields the grid still calls Forever starved paced
+      // producers for whole games. Tier 1 consults live geometry
+      // before the no-site note, terrain verdicts still gating.
+      if (foundation.isEmpty && ! request.urgent && buildingClass.requiresPsi) scan(tier = 1)
       // Exhausted candidates fall through to the no-site note
       // below (the old in-loop return made it unreachable).
       if (foundation.isEmpty) {
@@ -605,7 +611,12 @@ object ProduceBuilding {
 
   def scanAcceptable(tier: Int, urgent: Boolean, assessment: ArchitecturalAssessment.ArchitecturalAssessment, powerFrame: Int, foreverFrames: Int, geometryPowered: Boolean = false): Boolean =
     if (tier <= 0) assessment == ArchitecturalAssessment.Accepted
-    else if (tier == 1) urgent && (geometryPowered || (foundationAcceptable(urgent, assessment, powerFrame, foreverFrames) && powerFrame < foreverFrames))
+    // Live geometry powers paced producers too (owner order,
+    // BetaStar cannon floor starved on stale-grid Unpowered
+    // reads inside real fields) - terrain verdicts still gate
+    // paced tiles; urgent keeps its reservation override.
+    else if (tier == 1) (geometryPowered && (urgent || assessment != ArchitecturalAssessment.IsntBuildable)) ||
+      (urgent && foundationAcceptable(urgent, assessment, powerFrame, foreverFrames) && powerFrame < foreverFrames)
     else foundationAcceptable(urgent, assessment, powerFrame, foreverFrames)
 
   /** Builder now (pure frames/flags for the suite): urgent

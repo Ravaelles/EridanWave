@@ -82,7 +82,15 @@ class ProduceBuildingSuite extends AnyFunSuite {
     // Live geometry powers the tile even when the grids read
     // Forever (verification telemetry: assess blind at scan time).
     assert(ProduceBuilding.scanAcceptable(tier = 1, urgent = true, ArchitecturalAssessment.Unpowered, forever, forever, geometryPowered = true))
-    assert( ! ProduceBuilding.scanAcceptable(tier = 1, urgent = false, ArchitecturalAssessment.Unpowered, forever, forever, geometryPowered = true))
+    // Paced producers read live geometry too (owner order,
+    // BetaStar cannon floor starved: every Defensive slot read
+    // Unpowered on the stale grid while sitting inside real
+    // fields - paced tier 1 never consulted geometry at all):
+    // geometry-covered passes unless the tile is flat-out
+    // unbuildable; assumed finite power stays urgent-only.
+    assert(ProduceBuilding.scanAcceptable(tier = 1, urgent = false, ArchitecturalAssessment.Unpowered, forever, forever, geometryPowered = true))
+    assert( ! ProduceBuilding.scanAcceptable(tier = 1, urgent = false, ArchitecturalAssessment.IsntBuildable, forever, forever, geometryPowered = true))
+    assert( ! ProduceBuilding.scanAcceptable(tier = 1, urgent = false, ArchitecturalAssessment.Unpowered, forever, forever))
     assert( ! ProduceBuilding.scanAcceptable(tier = 1, urgent = false, ArchitecturalAssessment.Unpowered, 5640, forever))
     assert(ProduceBuilding.scanAcceptable(tier = 2, urgent = true, ArchitecturalAssessment.Unpowered, forever, forever))
     assert( ! ProduceBuilding.scanAcceptable(tier = 2, urgent = false, ArchitecturalAssessment.Unpowered, forever, forever))
