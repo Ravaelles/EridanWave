@@ -2,7 +2,7 @@ package Micro.Actions.Combat.Decisioning.Combat.Technique
 
 import Micro.Actions.Combat.Decisioning.BehaviorStage
 import Micro.Actions.Combat.Decisioning.Combat.{Combat}
-import Micro.Actions.Combat.Decisioning.Combat.Shared.{AlwaysAttackInRange, StandingSwing}
+import Micro.Actions.Combat.Decisioning.Combat.Shared.AlwaysAttackInRange
 import Micro.Actions.Combat.Decisioning.Skirmish.DragoonMineDefuseBehavior
 import Micro.Actions.Combat.Maneuvering.{AvoidDarkTemplar, DefendBaseFromDT}
 import Micro.Targeting.WallIn
@@ -70,12 +70,6 @@ private[Decisioning] object TopPriorityStage extends BehaviorStage("TopPriority"
     if (DragoonMineDefuseBehavior.run(unit)) return UnitControl.Claimed
 
     if (AlwaysAttackInRange.run(unit, combat.shouldRetreat, advance)) return UnitControl.Claimed
-
-    // Standing swing (owner order, BetaStar): a hull the cohesion
-    // recall would walk home with a hittable enemy already inside
-    // its weapon reach attacks that enemy instead of presenting
-    // its back to the centroid - in every gait, march included.
-    if (StandingSwing.run(unit, combat.shouldRetreat)) return UnitControl.Claimed
 
     UnitControl.Declined
   }
