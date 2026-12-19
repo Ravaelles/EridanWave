@@ -57,6 +57,30 @@ Deferred / deliberately skipped:
   deaths): port per call site only where the holding code exists
   here in the same shape; Agent.execute chain feed is the base.
 
+## Open doubts (owner to confirm when convenient)
+
+- ArmyStrengthUnits board row: f/step-a reads `skimStrengthUnits`
+  (mobile skim). This tree's teams expose only `skimStrengthTotal`,
+  so the row counts battle hulls instead (`ArmyStrength.units`).
+  Divergence is display-only; swap the input if skim units ever land.
+- Expansions board row NOT ported: needs `ExpansionReasons`, which
+  is f/step-a expansion doctrine and does not exist here. Port the
+  ledger first or drop the row permanently - owner call.
+- decision() extra callers (march reasons, monitor escort, tracker
+  deaths, setClient): only the Agent chain feed exists here. Port
+  per call site where the holding code matches in shape; march
+  architecture differs (intent vs squadIntent), so march-reason
+  feeding needs a design pass, not a copy.
+- Frameskip ordering: ERIDANWAVE_FRAMESKIP applies once at frame <= 1
+  after initialSpeed; nearestIndex collapses speedIndex back to the
+  ladder, so any later setSpeedOnly (keyboard preset) re-applies a
+  ladder skip. Intended (explicit user action wins), but a headless
+  run that later calls setSpeedOnly programmatically would lose the
+  1000 - none does today (map branches run before the apply).
+- Trace flushes only at finish: a killed/crashed game loses the
+  whole trace (both branches, by design). If traces ever need to
+  survive kills, periodic flush is a format change - owner call.
+
 ## Verification ritual per stage
 
 Blank-lines on touched files -> build-jar -> tests.sh -> one traced

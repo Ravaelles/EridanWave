@@ -58,6 +58,17 @@ object CherryVis {
       lastStrategy = strategy
       trace.logState(With.frame, "Strategy", strategy)
     }
+    // Global strength (ported from f/step-a; display only). The Units
+    // row counts hulls here - skimStrengthUnits does not exist on this
+    // tree's teams (see .ai/cherryvis-port.md doubts).
+    board("ArmyStrength", Information.Battles.ArmyStrength.score(
+      With.battles.globalAttack.us.skimStrengthTotal,
+      With.battles.globalAttack.enemy.skimStrengthTotal).toInt.toString)
+    board("ArmyStrengthUnits", Information.Battles.ArmyStrength.units(
+      With.battles.globalAttack.us.units.size.toDouble,
+      With.battles.globalAttack.enemy.units.size.toDouble).toInt.toString)
+    board("MiddleChoke", Information.Geography.Chokes.middleChoke.map(edge =>
+      edge.pixelCenter.x + "," + edge.pixelCenter.y).getOrElse("none"))
   }
 
   /**
