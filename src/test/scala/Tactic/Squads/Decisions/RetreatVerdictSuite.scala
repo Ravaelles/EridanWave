@@ -311,4 +311,13 @@ class RetreatVerdictSuite extends AnyFunSuite {
       enemyIsProtoss = false, dragoons = 1, frame = 0,
       enemyCannonKnown = true, maxDragoonShieldWound = 0, wallInActive = false))
   }
+
+  test("formation never executes while retreating") {
+    // Owner order (BetaStar f16582): Returning to slot overwrote
+    // the flee every planning tick and the hull died - while
+    // retreating, no slot return and no Guard-slot destination:
+    // the retreat walks the choke chain or the medoid only.
+    assert(RetreatVerdict.blocksFormation(retreating = true))
+    assert( ! RetreatVerdict.blocksFormation(retreating = false))
+  }
 }

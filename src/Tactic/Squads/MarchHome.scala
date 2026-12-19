@@ -7,7 +7,7 @@ import Mathematics.Maff
 import Mathematics.Points.Pixel
 import Micro.Formation.{FormationStyleDisengage, FormationStyleGuard}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
-import Tactic.Squads.Decisions.{NaturalChokeRetreat, RetreatModes, WithdrawAnchor}
+import Tactic.Squads.Decisions.{NaturalChokeRetreat, RetreatModes, RetreatVerdict, WithdrawAnchor}
 import Utilities.?
 
 
@@ -20,11 +20,22 @@ import Utilities.?
  */
 object MarchHome {
 
-  private[Squads] def getReturn(unit: FriendlyUnitInfo, squad: Squad, defaultReturn: Option[Pixel] = None): Pixel = squad
-    .formations
-    .find(f => f.style == FormationStyleGuard || f.style == FormationStyleDisengage)
-    .filter(_.placements.contains(unit))
-    .map(_.placements(unit))
+  private[Squads] def getReturn(unit: FriendlyUnitInfo, squad: Squad, defaultReturn: Option[Pixel] = None): Pixel = {
+    // Formation ban under retreat (owner order, BetaStar
+    // f16582): the Guard/Disengage slot serves as the return
+    // destination only off-retreat - while retreating, the walk
+    // goes to the choke chain or the medoid, never a slot the
+    // flee already overwrote.
+    val retreatingNow = RetreatVerdict.heldArmy(With.frame) ||
+      RetreatVerdict.held(unit.id, With.frame) || unit.agent.combat.techniqueRetreating
+    val slotReturn =
+      if (RetreatVerdict.blocksFormation(retreatingNow)) None
+      else squad.formations
+        .find(f => f.style == FormationStyleGuard || f.style == FormationStyleDisengage)
+        .filter(_.placements.contains(unit))
+        .map(_.placements(unit))
+
+    slotReturn
     // Retreat continuation home (owner order, BetaStar flap): far from
     // home and locally outgunned the hull walks the main, never a
     // forward slot or the fight it just left - the turn re-contacts and
@@ -37,6 +48,7 @@ object MarchHome {
     // what can chase, and the march back out is short. Home when the
     // choke is unknown or the ground path there does not exist.
     .getOrElse(withdrawAnchor(unit, squad))
+  }
 
   private def continuationMain(unit: FriendlyUnitInfo): Option[Pixel] =
     if (Tactic.Squads.Decisions.RetreatVerdict.heldArmy(With.frame) &&

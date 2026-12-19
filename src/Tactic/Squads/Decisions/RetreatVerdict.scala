@@ -79,6 +79,17 @@ object RetreatVerdict extends PerGame with BehaviorContract {
     nearestVisibleEnemyTiles <= visibleContactTiles
 
   /**
+   * Formation ban under retreat (pure flag for the suite, owner
+   * order, BetaStar f16582): while retreating, NO formation leg
+   * executes - Returning to slot overwrote the flee every
+   * planning tick and the hull died between the two orders. Slot
+   * returns and Guard-slot destinations stand down together; the
+   * retreat walks the choke chain or the medoid only.
+   */
+  def blocksFormation(retreating: Boolean): Boolean =
+    retreating
+
+  /**
    * No-contact bar, in tiles (owner order): with no enemy unit inside
    * fifteen ground tiles of the hull there is nothing to retreat from -
    * back-line dragoons never route while the army fights ahead of them.

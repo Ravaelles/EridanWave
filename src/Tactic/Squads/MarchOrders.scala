@@ -120,10 +120,18 @@ object MarchOrders extends BehaviorContract {
     // trail (at-home packs never go Missing), but nobody marches home
     // for a blip unseen for 72f. Buildings are always fresh (they do
     // not move), so static lines dress exactly as before.
-    val returning = ! marching && ! holdShuttle && unit.matchups.enemies.exists(e =>
-      e.alive && e.likelyStillThere && HuntBehavior.isFresh(With.framesSince(e.lastSeen), e.unitClass.isBuilding) &&
-      MarchDress.enemyNear(unit.pixelDistanceEdge(e) * Maff.inv32))
-    val marchHome = ?(marching || holdShuttle, marchLabel, ?(recalling, MarchLabel.RallyingToPack((unit.pixelDistanceCenter(terminus) * Maff.inv32).toInt), ?(returning, MarchLabel.ReturningToSlot, MarchLabel.MarchingHome)))
+    // Formation ban under retreat (owner order, BetaStar f16582):
+    // hulls on the army bus, on their own verdict, or mid-flee by
+    // technique never return to a slot - Returning to slot
+    // overwrote the flee every planning tick and the hull died.
+    val retreatingNow = MarchLabel.isRetreating(marchLabel) ||
+      RetreatVerdict.heldArmy(With.frame) || unit.agent.combat.techniqueRetreating
+    val returning = ! marching && ! holdShuttle && ! RetreatVerdict.blocksFormation(retreatingNow) &&
+      unit.matchups.enemies.exists(e =>
+        e.alive && e.likelyStillThere && HuntBehavior.isFresh(With.framesSince(e.lastSeen), e.unitClass.isBuilding) &&
+        MarchDress.enemyNear(unit.pixelDistanceEdge(e) * Maff.inv32))
+    val keepLabel = marching || holdShuttle || MarchLabel.isRetreating(marchLabel)
+    val marchHome = ?(keepLabel, marchLabel, ?(recalling, MarchLabel.RallyingToPack((unit.pixelDistanceCenter(terminus) * Maff.inv32).toInt), ?(returning, MarchLabel.ReturningToSlot, MarchLabel.MarchingHome)))
     // Retreats carry their reason in parens on the visible march label:
     // a stronger army routing with no enemy in front reads what it
     // voted and at what odds, instead of a bare Retreating.
@@ -138,7 +146,7 @@ object MarchOrders extends BehaviorContract {
     Debugging.Probe.note("March", unit.id,
       f"$marchHome terminus=${terminus.tx},${terminus.ty}")
     unit.squadIntend(squad)
-      .setTerminus(?(marching || holdShuttle || recalling, terminus, finalReturn))
+      .setTerminus(?(keepLabel || recalling, terminus, finalReturn))
       .setRedoubt(finalReturn)
       // The march-home verdict rides the frame-fresh intention: a unit the
       // march sent home must not re-engage in the unit phase. Consensus
