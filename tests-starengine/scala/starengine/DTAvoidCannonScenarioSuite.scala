@@ -1,5 +1,6 @@
 package starengine
 
+import Mathematics.Maff
 import Micro.Actions.Protoss.DarkTemplar.{DTAvoidCannon, DarkTemplarEvade}
 import ProxyBwapi.Races.{Protoss, Zerg}
 import org.scalatest.funsuite.AnyFunSuite
@@ -30,7 +31,8 @@ class DTAvoidCannonScenarioSuite extends AnyFunSuite with StarEngineSuite {
       val dist = me.dist(cannon)
       minCannonDist = math.min(minCannonDist, dist)
       val distTiles = dist / 32.0
-      if (DTAvoidCannon.avoidLatched(99001, distTiles)) {
+      val woundBonus = Maff.woundBonus(1.0 - me.hp / me.maxHp, 0.0, DTAvoidCannon.woundBonusMaxTiles)
+      if (DTAvoidCannon.avoidLatched(99001, distTiles, woundBonus)) {
         latchedFrames += 1
         val prey = world.foes.filter(f =>
           f.alive && f.kind != Protoss.PhotonCannon && me.canHit(f) && me.dist(f) <= me.rangeAgainst(f))
@@ -39,11 +41,11 @@ class DTAvoidCannonScenarioSuite extends AnyFunSuite with StarEngineSuite {
           case Some(victim) => return Chase(victim)
           case None         =>
         }
-        if (DTAvoidCannon.insideKeepOut(distTiles)) {
+        if (DTAvoidCannon.insideKeepOut(distTiles, woundBonus)) {
           val dx = me.x - cannon.x
           val dy = me.y - cannon.y
           val d = math.max(1.0, math.hypot(dx, dy))
-          val step = ((DTAvoidCannon.keepOutTiles - distTiles) + 0.3) * 32.0
+          val step = ((DTAvoidCannon.effectiveKeepOut(woundBonus) - distTiles) + 0.3) * 32.0
           MoveTo(me.x + dx / d * step, me.y + dy / d * step)
         } else Hold
       } else MoveTo(goal._1, goal._2)
@@ -161,12 +163,13 @@ class DTAvoidCannonScenarioSuite extends AnyFunSuite with StarEngineSuite {
         history += ((me.x, me.y))
         val dist = me.dist(cannon)
         val distTiles = dist / 32.0
-        if (DTAvoidCannon.avoidLatched(99003, distTiles)) {
-          if (DTAvoidCannon.insideKeepOut(distTiles)) {
+        val woundBonus = Maff.woundBonus(1.0 - me.hp / me.maxHp, 0.0, DTAvoidCannon.woundBonusMaxTiles)
+        if (DTAvoidCannon.avoidLatched(99003, distTiles, woundBonus)) {
+          if (DTAvoidCannon.insideKeepOut(distTiles, woundBonus)) {
             val dx = me.x - cannon.x
             val dy = me.y - cannon.y
             val d = math.max(1.0, math.hypot(dx, dy))
-            val step = ((DTAvoidCannon.keepOutTiles - distTiles) + 0.3) * 32.0
+            val step = ((DTAvoidCannon.effectiveKeepOut(woundBonus) - distTiles) + 0.3) * 32.0
 
             return MoveTo(me.x + dx / d * step, me.y + dy / d * step)
           }

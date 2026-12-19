@@ -45,11 +45,27 @@ object DTAvoidCannon extends BehaviorContract {
     * army floor plus 0.2 - blades kept re-entering at 7.3 on
     * march momentum and trading avoid/evade frames inside
     * real range (BetaStar f9805 series). */
-  val keepOutTiles: Double = 7.5
+  val keepOutTiles: Double = 7.65
 
   /** Release edge, in tiles: past this the hunt owns the blade
     * again - latch entry at the keep-out, release a stride past. */
   val releaseTiles: Double = 8.0
+
+  /** Wound bonus cap, in tiles (owner order): the keep-out grows
+    * by woundPercentBonus(0, 2.5) - a whole blade keeps the base
+    * edge, a bleeding one backs out up to two and a half tiles
+    * further. One kernel reads it (effectiveKeepOut below). */
+  val woundBonusMaxTiles: Double = 2.5
+
+  /** Effective keep-out (pure tiles for the suite): base edge
+    * plus the wound-scaled bonus. */
+  def effectiveKeepOut(woundBonusTiles: Double): Double =
+    keepOutTiles + woundBonusTiles
+
+  /** Effective release (pure tiles for the suite): the release
+    * edge rides the same bonus, so the latch band never inverts. */
+  def effectiveRelease(woundBonusTiles: Double): Double =
+    releaseTiles + woundBonusTiles
 
   /** Stillness step-back, in tiles (owner order): latched at the
     * ring and rooted two frames running, the blade eases this
@@ -65,20 +81,21 @@ object DTAvoidCannon extends BehaviorContract {
   def stillEnough(movedTiles: Double): Boolean = movedTiles <= 0.0
 
   /** Inside the keep-out (pure tiles for the suite). */
-  def insideKeepOut(distTiles: Double): Boolean =
-    distTiles < keepOutTiles
+  def insideKeepOut(distTiles: Double, woundBonusTiles: Double): Boolean =
+    distTiles < effectiveKeepOut(woundBonusTiles)
 
   private val avoiding = new Latch
 
-  /** Latched avoid (per-unit state): enter sharp at the keep-out,
-    * hold until clear past the release edge, so boundary
-    * breathing never trades hold/step-out frames with the hunt. */
-  def avoidLatched(unitId: Int, distTiles: Double): Boolean =
+  /** Latched avoid (per-unit state): enter sharp at the effective
+    * keep-out, hold until clear past the effective release edge,
+    * so boundary breathing never trades hold/step-out frames
+    * with the hunt. */
+  def avoidLatched(unitId: Int, distTiles: Double, woundBonusTiles: Double): Boolean =
     avoiding(
       unitId,
-      fires    = insideKeepOut(distTiles),
-      releases = distTiles > releaseTiles,
-      initial  = insideKeepOut(distTiles))
+      fires    = insideKeepOut(distTiles, woundBonusTiles),
+      releases = distTiles > effectiveRelease(woundBonusTiles),
+      initial  = insideKeepOut(distTiles, woundBonusTiles))
 
   def reset(): Unit = avoiding.reset()
 
@@ -101,11 +118,11 @@ object DTAvoidCannon extends BehaviorContract {
    * both boxes). Only while the straight road actually crosses
    * the ring; a clear segment declines and the caller holds.
    */
-  private def slideAlongRing(unit: FriendlyUnitInfo, cannons: Seq[UnitInfo], centroid: Pixel, nearest: UnitInfo): Boolean = {
+  private def slideAlongRing(unit: FriendlyUnitInfo, cannons: Seq[UnitInfo], centroid: Pixel, nearest: UnitInfo, keepOutEdgeTiles: Double): Boolean = {
     val goal = unit.agent.toAttack.filter(_.alive).map(_.pixel)
       .orElse(unit.agent.destinationFinal.pixel)
     val clusterRadiusPx = cannons.map(_.pixel.pixelDistance(centroid)).reduceOption(_ max _).getOrElse(0.0)
-    val ringPx = DarkTemplarStaticStandoff.circleRadiusPx(keepOutTiles, halfExtentPx(nearest), halfExtentPx(unit)) + clusterRadiusPx
+    val ringPx = DarkTemplarStaticStandoff.circleRadiusPx(keepOutEdgeTiles, halfExtentPx(nearest), halfExtentPx(unit)) + clusterRadiusPx
     goal.exists(g =>
       centroid.pixelDistance(g) > ringPx &&
       DarkTemplarStaticStandoff.segmentBlocked(unit.pixel, centroid, ringPx, g)) match {
@@ -126,11 +143,16 @@ object DTAvoidCannon extends BehaviorContract {
   def run(unit: FriendlyUnitInfo): Boolean = {
     if (unit.flying) return false
 
+    // Wound-scaled berth (owner order): the keep-out grows with
+    // wounds - a bleeding blade gives the gun up to 2.5 more
+    // tiles than a whole one (woundPercentBonus(0, 2.5)).
+    val woundBonusTiles = unit.woundPercentBonus(0.0, woundBonusMaxTiles)
+    val effKeepOut = effectiveKeepOut(woundBonusTiles)
     val cannons = With.units.enemy.view.filter(e =>
       e.alive && e.likelyStillThere && isCompletedCannon(e)).toSeq
     val nearest = Maff.minBy(cannons)(unit.pixelDistanceEdge(_))
     nearest.filter(cannon =>
-      avoidLatched(unit.id, unit.pixelDistanceEdge(cannon) * Maff.inv32)).exists(cannon => {
+      avoidLatched(unit.id, unit.pixelDistanceEdge(cannon) * Maff.inv32, woundBonusTiles)).exists(cannon => {
       // Cluster-aware (review fix, BetaStar triple-cannon choke):
       // stepping or sliding around the NEAREST gun alone trades
       // one ring for its neighbor's - the step-out and the slide
@@ -155,11 +177,11 @@ object DTAvoidCannon extends BehaviorContract {
         case None =>
           unit.agent.toAttack = None
           unit.agent.act("DarkTemplarCannonAvoid")
-          if (insideKeepOut(minEdgeTiles)) {
-            val back = unit.pixel.project(centroid, -((keepOutTiles - minEdgeTiles) + 0.3) * 32.0)
+          if (insideKeepOut(minEdgeTiles, woundBonusTiles)) {
+            val back = unit.pixel.project(centroid, -((effKeepOut - minEdgeTiles) + 0.3) * 32.0)
             unit.agent.forceTo(?(back.walkable, back, back.walkablePixel))
             Commander.move(unit)
-          } else if (! slideAlongRing(unit, nearby, centroid, cannon)) {
+          } else if (! slideAlongRing(unit, nearby, centroid, cannon, effKeepOut)) {
             // Stillness step-back (owner order): rooted at the
             // ring for two frames, ease a tenth tile further out
             // instead of breathing on the edge.
