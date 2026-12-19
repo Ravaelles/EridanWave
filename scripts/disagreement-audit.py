@@ -21,7 +21,7 @@ from collections import defaultdict
 FIGHT = {
     "Engage", "Approach", "Chase", "Abuse", "Brawl", "Attack", "Fight",
     "Charge", "ContainFire", "KiteAway", "Push", "StaticDefenseRepel",
-    "Reposition", "CrucialAirSnipe", "TankHug", "Scavenge", "SuicideEngage",
+    "CoolingSlide", "CrucialAirSnipe", "TankHug", "Scavenge", "SuicideEngage",
     "IdleEngage", "Hunt", "Snipe", "StandShoot", "HoldToShoot", "Lurk",
     "Potshot",
 }
@@ -30,8 +30,8 @@ FLIGHT = {
     "Dodge", "AirFlee", "ObserverFlee", "StaticRepel",
 }
 HOLD = {
-    "Waiting for pack", "Marching to formation slot",
-    "Rallying to pack centroid", "Hold", "Move", "Slide", "Dress",
+    "Waiting for pack", "Holding for duel", "Marching to formation slot",
+    "Rallying to pack medoid", "Hold", "Move", "Slide", "Dress",
     "LoneMarch", "MainMarch", "PairRide", "StaticPush", "PackRegroup",
     "StrongMarch", "NoTankMarch", "ToothlessMarch", "MarchDress",
 }

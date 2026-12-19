@@ -88,8 +88,9 @@ qualify() {
 }
 
 # Suites declaring any of the requested tags (union, like ScalaTest's
-# -n with a comma list). Declaration form is fixed by convention:
-# StarEngineTags.<Name> inside a test(...) call. Narrows discovery so
+# -n with a comma list). Two declaration forms, both honored: the
+# historical StarEngineTags.<Name> inside a test(...) call, and the
+# `override def tags` map suites use now. Narrows discovery so
 # the runner does not load all 213 suites; -DtagsToInclude below still
 # decides which tests inside them run.
 suites_for_tags() {
