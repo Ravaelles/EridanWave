@@ -372,6 +372,12 @@ abstract class UnitInfo(val bwapiUnit: bwapi.Unit, val id: Int) extends UnitProx
   // Match BW's native region-path measurement rather than our tile-distance estimate.
   final def hasScarabPathTo(enemy: UnitInfo, from: Pixel): Boolean = With.paths.broodWarGroundDistance.pixels(from, enemy.pixel) < 2 * pixelRangeAgainst(enemy)
 
+  // Ground reachability (owner order, UMS endgame): a land route exists
+  // between the hulls when the region-path measurement resolves inside
+  // the unreachable sentinel - same measurement as hasScarabPathTo.
+  final def hasGroundPathTo(enemy: UnitInfo): Boolean =
+    With.paths.broodWarGroundDistance.pixels(pixel, enemy.pixel) < Information.Geography.Pathfinding.BroodWarGroundDistance.unreachable
+
   final def pixelToFireAtSimple(enemy: UnitInfo)      : Pixel = pixelToFireAt(enemy, exhaustive = false)
   final def pixelToFireAtExhaustive(enemy: UnitInfo)  : Pixel = pixelToFireAt(enemy, exhaustive = true)
   private final def pixelToFireAt(enemy: UnitInfo, exhaustive: Boolean): Pixel = {

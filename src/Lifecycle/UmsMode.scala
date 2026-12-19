@@ -72,8 +72,12 @@ object UmsMode {
   }
 
   private def destinationFor(unit: FriendlyUnitInfo, enemies: Vector[ForeignUnitInfo]): Option[Pixel] = {
-    if (enemies.nonEmpty) {
-      Maff.minBy(enemies)((e: ForeignUnitInfo) => unit.pixelDistanceCenter(e.pixel)).map(_.pixel)
+    // Reachable enemies only (owner order, UMS endgame): a sealed or
+    // lava-ringed pocket must not pin the terminus at the barrier
+    // while reachable foes still live.
+    val reachable = enemies.filter(unit.hasGroundPathTo)
+    if (reachable.nonEmpty) {
+      Maff.minBy(reachable)((e: ForeignUnitInfo) => unit.pixelDistanceCenter(e.pixel)).map(_.pixel)
     } else {
       lazyEnemyStart().orElse(Some(Pixel(With.mapPixelWidth / 2, With.mapPixelHeight / 2)))
     }
