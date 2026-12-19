@@ -37,6 +37,20 @@ object ZealotIntoGoon extends MacroActions {
   def shouldTechUp(zealots: Int, target: Int, hasCore: Boolean): Boolean =
     ! hasCore && zealots >= target
 
+  /** Dragoon-only army bar, in army-units skim (owner order):
+    * at or past this the blend drops Zealots entirely - unless
+    * fewer than two stand, the minimum ling wall stays queued. */
+  val dragoonOnlyArmyUnits: Double = 120.0
+
+  /** Zealots still wanted (pure numbers for the suite). */
+  def zealotsWanted(armyUnits: Double, zealots: Int): Boolean =
+    armyUnits < dragoonOnlyArmyUnits || zealots < 2
+
+  /** Live read for the gate above: our skim-units strength
+    * against the standing zealot count. */
+  private def zealotsStillWanted: Boolean =
+    zealotsWanted(With.battles.globalAttack.us.skimStrengthUnits, units(Protoss.Zealot))
+
   def produce(): Unit = {
     compositor.reset()
     queueZealots()
@@ -62,6 +76,10 @@ object ZealotIntoGoon extends MacroActions {
   // takes the smaller need; past 190 supply it stands down entirely.
   private def queueZealots(): Unit = {
     if (supplyCapped) return
+    // Dragoon-only past the bar (owner order): at 120+ skim the
+    // line queues no Zealots - dragoons only, unless fewer than
+    // two blades stand.
+    if ( ! zealotsStillWanted) return
 
     compositor.setNeed(Protoss.Zealot, 2.0)
     compositor.setGoal(Protoss.Zealot, zealotTarget)
@@ -102,6 +120,7 @@ object ZealotIntoGoon extends MacroActions {
   // bank: past the bank with two free Gates, queue Zealots uncapped.
   private def pumpBankedZealotsWhenAllowed(): Unit = {
     if (supplyCapped) return
+    if ( ! zealotsStillWanted) return
     if ( ! ZealotBank.allowsExtraZealots(minerals, freeGateways)) return
 
     pump(Protoss.Zealot)
