@@ -72,7 +72,7 @@ class SquadAttack extends Squad {
   // Forward modes march at the objective (owner order): an attack squad
   // committed to go somewhere walks there steadily instead of milling
   // on consensus - the duel owns contact frames, the march owns the
-  // road. Contain, HoldMid and DefendBase keep today's feet.
+  // road. Contain and DefendBase keep today's feet.
   override def advancesToGoal: Boolean = AttackModes.advances(mode)
 
   // HuntContact marches to contact: act as if the squad agreed to fight.
@@ -181,43 +181,22 @@ class SquadAttack extends Squad {
     lazy val unseenTile           = Maff.minBy(tilesSparse)(t => attackKeyDistanceTo(t.center))
     lazy val unguardedBases       = With.geography.enemyBases.filter(b => attackKeyDistanceTo(b.heart.center) < b.groundPixels(With.scouting.enemyThreatOrigin)).sortBy(b => attackKeyDistanceTo(b.heart.center))
 
-    // Staging reads (owner order): while a small PvP or PvZ pack is
-    // attacking it stages instead of marching out - unless an enemy
-    // land warrior already beats it home, in which case the pack
-    // defends its bases instead. The intruder scan runs only when the
-    // pack would otherwise stage, so forward marches in every matchup
-    // never pay it. Under the stored posture (owner order): a Fight
-    // line never stages beside its own verdict - the posture latch
-    // (enter 1.5, release 1.3) owns the staging release band.
-    val wouldStage = posture != ClusterPosture.Fight && AttackModeVote.shouldHoldMid(
-      vsProtoss = With.enemies.exists(_.isProtoss),
-      vsZerg = With.enemies.exists(_.isZerg),
-      baselessMap = RetreatHome.baselessMap,
-      middleChokeKnown = Chokes.middleChoke.isDefined,
-      armyUnits = With.battles.globalAttack.us.skimStrengthUnits,
-      supplyUsed = With.self.supplyUsed200,
-      advantageScore = ArmyStrength.score(
-        With.battles.globalAttack.us.skimStrengthUnits,
-        With.battles.globalAttack.enemy.skimStrengthUnits),
-      defendHome = false,
-      attacking = With.blackboard.wantToAttack())
-    val defendBase = if ( ! wouldStage) None else threatenedBase
     // Small deathball recalls (owner order, PvP/PvZ): below twenty
     // warriors a threatened main pulls the whole squad home even when
     // Alpha is out attacking - no detachments exist to answer instead,
-    // so the attack vote owns the return. Staging packs keep today's
-    // intruder answer above; burrowed and fogged ghosts never recall.
+    // so the attack vote owns the return. Burrowed and fogged
+    // ghosts never recall.
     val smallRecall = ! RetreatHome.baselessMap &&
       (With.enemies.exists(_.isProtoss) || With.enemies.exists(_.isZerg)) &&
       ClusterSplit.keepTogether(With.units.ours.count(_.unitClass.isWarrior)) &&
       OurBaseUnderAttack.atLeastSingleEnemy(
         With.geography.ourMain.heart.center,
         With.units.enemy.view.filter(e => e.alive && e.visible && e.unitClass.isWarrior).map(_.pixel).toSeq)
-    val recallBase = if (smallRecall) Some(With.geography.ourMain) else defendBase
+    val recallBase = if (smallRecall) Some(With.geography.ourMain) else None
 
     // Weak PvZ turtle (owner order): a tiny force - thin backbone, a
     // handful of warriors, at most one Dragoon - sits the main base
-    // instead of staging or trickling out. Global counts: the gate is
+    // instead of trickling out. Global counts: the gate is
     // about the whole line, never the squad slice. Warriors first, so
     // the Dragoon scan walks the handful, never the army.
     val ourWarriors = With.units.ours.view.filter(u => u.alive && u.unitClass.isWarrior)
@@ -227,24 +206,6 @@ class SquadAttack extends Squad {
       armyUnits = With.battles.globalAttack.us.skimStrengthUnits,
       warriors = ourWarriors.size,
       dragoons = ourWarriors.count(u => Protoss.Dragoon(u)))
-
-    // Weak-Zerg middle hold (owner order, PvZ): without clear superiority
-    // the pack stages the middle choke instead of donating into
-    // fortified Zerg - same HoldMid leaf as the staging vote above,
-    // wider bars below it. Total and mobile read the same vintages the
-    // boards show; maxed lines push through. Under the stored posture
-    // like the staging vote: a Fight line never holds beside itself.
-    val weakZergHold = posture != ClusterPosture.Fight && AttackModeVote.shouldHoldWeakZerg(
-      vsZerg = With.enemies.exists(_.isZerg),
-      baselessMap = RetreatHome.baselessMap,
-      middleChokeKnown = Chokes.middleChoke.isDefined,
-      strengthTotal = ArmyStrength.score(
-        With.battles.globalAttack.us.skimStrengthTotal,
-        With.battles.globalAttack.enemy.skimStrengthTotal),
-      strengthUnits = ArmyStrength.score(
-        With.battles.globalAttack.us.skimStrengthUnits,
-        With.battles.globalAttack.enemy.skimStrengthUnits),
-      supplyUsed = With.self.supplyUsed200)
 
     // Endgame hunt (owner order, 2Drag_v_3Zeal): when every remaining
     // enemy is live and visible there is nothing to guess at - the
@@ -260,10 +221,8 @@ class SquadAttack extends Squad {
       enemyBasesOccupied.nonEmpty,
       proxies.nonEmpty,
       huntDestination.isDefined,
-      defendBase.isDefined || recallBase.isDefined,
+      recallBase.isDefined,
       defendMain,
-      weakZergHold,
-      (wouldStage && defendBase.isEmpty) || weakZergHold,
       MacroFacts.killPotential,
       MacroFacts.safePushing,
       With.scouting.enemyProximity > 0.4,
@@ -334,34 +293,19 @@ class SquadAttack extends Squad {
           huntDestination.get,
           SquadTargeting.rankedAround(this))
 
-      case AttackModeVote.HoldMid =>
-        // PvP staging (owner order): below the backbone and supply
-        // ceilings the attack squad forms at the middle choke instead
-        // of marching out - meet the enemy on staged ground, never
-        // trickle. Targets stay around the pack; the push-out can wait
-        // for a bigger line.
-        setMode(
-          HoldMid,
-          Chokes.middleChoke.map(_.pixelCenter).getOrElse(With.scouting.enemyThreatOrigin.center),
-          SquadTargeting.rankedAround(this))
-
       case AttackModeVote.DefendHome =>
-        // Intruder past the staged line (owner order): a land warrior
-        // already closer to home than the pack has walked past it - or a
-        // small deathball recalled outright - the pack defends the
-        // threatened base instead of posing mid-map.
-        // Targets stay around the pack; the staging can wait for a
-        // clear road home.
+        // Small deathball recall (owner order): a threatened main
+        // with a small line pulls the pack home outright - targets
+        // stay around the pack on the road back.
         setMode(
           DefendBase,
-          recallBase.orElse(defendBase).map(_.heart.center).getOrElse(With.geography.ourMain.heart.center),
+          recallBase.map(_.heart.center).getOrElse(With.geography.ourMain.heart.center),
           SquadTargeting.rankedAround(this))
 
       case AttackModeVote.DefendMain =>
         // Weak PvZ turtle (owner order): vicinity pins the main heart -
-        // the pack sits home ground instead of staging mid-map or
-        // trickling out. Targets stay around the pack like the
-        // intruder answer above.
+        // the pack sits home ground instead of trickling out.
+        // Targets stay around the pack like the recall answer above.
         setMode(
           DefendBase,
           With.geography.ourMain.heart.center,
@@ -460,24 +404,6 @@ class SquadAttack extends Squad {
 
   private def freshestFoggedContact: Option[UnitInfo] =
     Maff.maxBy(With.units.enemy.filter(e => ! e.visible && ! e.busted && With.framesSince(e.lastSeen) < Minutes(3)()))(_.lastSeen)
-
-  // Intruder past the staged line (owner order, PvP): the owned base an
-  // enemy land warrior already beats the pack home to, if any. Ground
-  // legs on both sides - the runby and the recall both walk. None when
-  // no land warrior is closer to any of our bases than the pack is.
-  private def threatenedBase: Option[Base] = {
-    val landWarriors = With.units.enemy.view.filter(e =>
-      e.alive && e.likelyStillThere && e.unitClass.isWarrior && ! e.flying)
-    if (landWarriors.isEmpty) return None
-
-    val home = centroidGround
-    Maff.minBy(With.geography.ourBases.view.flatMap(base => {
-      val ourLeg = base.heart.groundPixels(home)
-      landWarriors
-        .map(e => (base, base.heart.groundPixels(e.pixel)))
-        .filter(p => AttackModeVote.intruderPastUs(p._2, ourLeg))
-    }).toVector)(_._2).map(_._1)
-  }
 
   private def huntReached: Boolean =
     huntPixel.exists(p => units.exists(_.pixelDistanceCenter(p) < 32 * 6))

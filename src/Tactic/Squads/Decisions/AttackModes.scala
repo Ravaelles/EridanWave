@@ -9,7 +9,6 @@ object AttackModes {
   object PushExpo     extends AttackMode { override val toString = "PushExpo" }
   object CrushArmy    extends AttackMode { override val toString = "Crush"    }
   object ContainArmy  extends AttackMode { override val toString = "Contain"  }
-  object HoldMid      extends AttackMode { override val toString = "HoldMid"  }
   object DefendBase   extends AttackMode { override val toString = "Defend"   }
   object Backstab     extends AttackMode { override val toString = "Backstab" }
   object ClearMap     extends AttackMode { override val toString = "Clear"    }
@@ -18,7 +17,7 @@ object AttackModes {
   /**
    * Forward modes (pure flags for the suite, owner order): these march
    * at the objective steadily instead of milling on consensus - the
-   * duel owns contact frames, the march owns the road. Contain, HoldMid
+   * duel owns contact frames, the march owns the road. Contain
    * and DefendBase hold their ground instead: containing or defending
    * is the mission, never the walk-in.
    */
