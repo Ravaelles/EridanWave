@@ -69,8 +69,11 @@ for MAP in "${MAPS[@]}"; do
     echo "FAIL no game result (never fought to a conclusion)"; FAIL=1
   fi
   # Logger lines land in the bot log file on this tree (not WINE_DEBUG),
-  # and the frame table rides WINE_LOG: search all three homes.
-  FRAME="$(grep -hao "Exiting after game end at frame [0-9]*" out/wine/WINE_DEBUG out/wine/WINE_LOG bwapi-data/write/*.normal.log.txt 2>/dev/null | grep -ao "[0-9]*$" | tail -1)"
+  # and the frame table rides WINE_LOG: search all three homes, but only
+  # the NEWEST bot log (older ones are previous games - a stale exit
+  # line would fake the frame count for a stillborn run).
+  BOTLOG="$(ls -t bwapi-data/write/*.normal.log.txt 2>/dev/null | head -1)"
+  FRAME="$(grep -hao "Exiting after game end at frame [0-9]*" out/wine/WINE_DEBUG out/wine/WINE_LOG ${BOTLOG:-/dev/null} 2>/dev/null | grep -ao "[0-9]*$" | tail -1)"
   FRAME_SRC="exit line"
   if [ -z "${FRAME:-}" ]; then
     # Short games never log the exit line: SessionExit.afterGame only
