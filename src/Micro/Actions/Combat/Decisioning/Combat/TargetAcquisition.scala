@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning.Combat
 import Mathematics.Maff
 import Micro.Actions.BehaviorContract
 import Micro.Agency.Commander
-import Micro.Targeting.{BreakTerranWallIn, EnemyWallInDetected, FocusMemory, ProtossWallIn, ReaverTargets, Target, TargetChaff, WallBreachTarget, WorkerSpread, ZealotDragoonSupport}
+import Micro.Targeting.{EnemyWallInDetected, FocusMemory, ReaverTargets, Target, TargetChaff, WallBreachTarget, WallIn, WorkerSpread, ZealotDragoonSupport}
 import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
@@ -56,11 +56,10 @@ object TargetAcquisition extends BehaviorContract {
     // Detected wall-in fight first: blades and fresh guns chew the depot
     // nearest the cluster instead of posing before it - spent hulls
     // yield the frame to the retreat instead.
-    // A Protoss wall gets the same treatment one step down: dragoons
-    // chew the building nearest the cluster, wounded hulls hold off.
-    // The old breach logic below stays as the fallback for everything
-    // neither doctrine claims.
-    if ( ! EnemyWallInDetected.check(unit) && ! ProtossWallIn.check(unit)) BreakTerranWallIn.run(unit)
+    // Every wall behavior enters through the ONE WallIn wrapper
+    // (owner order): the Protoss mission inside its zone gate, the
+    // Terran breach as its fallback - no direct ProtossWallIn calls.
+    if ( ! EnemyWallInDetected.check(unit)) WallIn.act(unit)
     spreadWorkers(unit)
     unit.agent.choosePerch()
     Commander.defaultEscalation(unit)

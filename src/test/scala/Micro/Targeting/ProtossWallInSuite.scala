@@ -141,6 +141,30 @@ class ProtossWallInSuite extends AnyFunSuite {
     assert( ! ProtossWallIn.gunLoaded(1))
   }
 
+  test("the wall wrapper only opens in the deep cannon zone") {
+    // Owner order: ONE wrapper for all Protoss Wall-In behavior,
+    // firing only when the enemy is Protoss, at least one
+    // completed enemy cannon is known, the hull stands past
+    // fifty ground tiles from our main AND inside fifteen edge
+    // tiles of an enemy cannon. Any condition failing: no wall
+    // leg executes at all, generic doctrines own the frame.
+    assert(ProtossWallIn.zoneOpen(
+      enemyIsProtoss = true, knownCompletedCannon = true,
+      groundTilesFromMain = 60.0, edgeToCannonTiles = 14.9))
+    assert( ! ProtossWallIn.zoneOpen(
+      enemyIsProtoss = false, knownCompletedCannon = true,
+      groundTilesFromMain = 60.0, edgeToCannonTiles = 10.0))
+    assert( ! ProtossWallIn.zoneOpen(
+      enemyIsProtoss = true, knownCompletedCannon = false,
+      groundTilesFromMain = 60.0, edgeToCannonTiles = 10.0))
+    assert( ! ProtossWallIn.zoneOpen(
+      enemyIsProtoss = true, knownCompletedCannon = true,
+      groundTilesFromMain = 50.0, edgeToCannonTiles = 10.0))
+    assert( ! ProtossWallIn.zoneOpen(
+      enemyIsProtoss = true, knownCompletedCannon = true,
+      groundTilesFromMain = 60.0, edgeToCannonTiles = 15.0))
+  }
+
   test("one verdict owns the hull: survival, kite, shoot, creep, advance, decline") {
     // Owner order (architectural): one decider reads the whole
     // situation instead of a chain of early returns stealing

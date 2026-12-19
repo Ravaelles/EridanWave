@@ -4,10 +4,15 @@ import Micro.Actions.{BehaviorContract, UnitControl}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 /**
- * Wall-in wrapper (owner order): one entry for breaking a
- * walled natural, delegating per race. Protoss walls chew via
- * ProtossWallIn - a claimed frame there is a hard claim, run
- * from TopPriority above every retreat. Terran walls keep
+ * Wall-in wrapper (owner order): THE one entry for breaking a
+ * walled natural, delegating per race - every caller (the
+ * TopPriority claim, target acquisition) enters here, never
+ * ProtossWallIn directly. The Protoss mission's zone gate lives
+ * inside ProtossWallIn.check (zoneOpen: enemy Protoss, a known
+ * completed cannon, past fifty ground tiles from our main,
+ * inside fifteen edge tiles of a cannon) - outside it no wall
+ * leg executes at all. A claimed frame there is a hard claim,
+ * run from TopPriority above every retreat. Terran walls keep
  * their designation-layer breach (BreakTerranWallIn issues
  * its own orders and claims nothing here yet), so the
  * delegation runs it without claiming the frame.

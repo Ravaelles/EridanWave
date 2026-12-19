@@ -130,6 +130,24 @@ object ProtossWallIn extends BehaviorContract {
   def kiteZone(edgeTilesToCannon: Double, groundTilesFromMain: Double): Boolean =
     edgeTilesToCannon < cannonTriggerTiles && groundTilesFromMain > kiteZoneMainTiles
 
+  /**
+   * Wall wrapper zone (pure flags/tiles for the suite, owner
+   * order): the ONE door for every Protoss Wall-In behavior -
+   * through `WallIn.act` only, and only when the enemy is
+   * Protoss, at least one completed enemy cannon is known, the
+   * hull stands past fifty ground tiles from our main, and
+   * inside fifteen edge tiles of an enemy cannon. Any condition
+   * failing: no wall leg executes at all.
+   */
+  def zoneOpen(
+      enemyIsProtoss: Boolean,
+      knownCompletedCannon: Boolean,
+      groundTilesFromMain: Double,
+      edgeToCannonTiles: Double): Boolean =
+    enemyIsProtoss && knownCompletedCannon &&
+      groundTilesFromMain > kiteZoneMainTiles &&
+      edgeToCannonTiles < cannonTriggerTiles
+
   /** Cannon stand floor, in tiles (owner order): chewers never
     * close inside this of a live cannon - past the guns' reach
     * (7) by the army keep-out margin (0.3) to chew the near side.
@@ -446,20 +464,28 @@ object ProtossWallIn extends BehaviorContract {
 
   def check(unit: FriendlyUnitInfo): Boolean = {
     if ( ! unit.unitClass.isWarrior || unit.flying) return false
+
+    // Wrapper zone (owner order): ONE door for every wall leg -
+    // reached only through WallIn.act. First condition: the
+    // enemy is Protoss. Then the mission latch, a known completed
+    // cannon, past fifty ground tiles from our main, and inside
+    // fifteen edge tiles of an enemy cannon. Any failing: no
+    // wall behavior executes at all this frame.
+    val enemyIsProtoss = With.enemies.exists(_.isProtoss)
+    if ( ! enemyIsProtoss) return false
     if ( ! active()) return false
 
-    // Kite-zone main distance (owner order, BetaStar): the wall
-    // mission only ever fights deep - inside fifty ground tiles
-    // of our main the generic fighter owns the ground (static
-    // repel, duel), never a ProtossWall* leg.
+    val knownCompletedCannon = With.units.enemy.exists(e =>
+      e.alive && e.likelyStillThere && e.complete && Protoss.PhotonCannon(e))
     val groundFromMainTiles =
       Information.Geography.Bases.main.map(m => unit.tile.groundTiles(m.heart).toDouble)
         .getOrElse(Double.PositiveInfinity)
-    if (groundFromMainTiles <= kiteZoneMainTiles) return false
 
     val nearestCannon = Maff.minBy(With.units.enemy.view.filter(e =>
       e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(unit.pixelDistanceEdge(_))
     val nearestCannonTiles = nearestCannon.map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+
+    if ( ! zoneOpen(enemyIsProtoss, knownCompletedCannon, groundFromMainTiles, nearestCannonTiles)) return false
 
     // Zealot ring (owner order): hold at fifteen tiles off
     // the nearest live cannon and never inside eight -
