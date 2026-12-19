@@ -51,7 +51,7 @@ LOG_DIR="${LOG_DIR:-$REPO/out/wine}"
 WINE_RUNS_DIR="$REPO/out/wine_runs"
 REPLAYS_DIR="${REPLAYS_DIR:-/sc-ai/REPLAYS}"
 
-MAP=""; RACE=""; ENEMY_RACE=""; GAME_TYPE=""; SPEED=""; BUILD=1; CHERRYVIS="true"; FAUDIT="false"
+MAP=""; RACE=""; ENEMY_RACE=""; GAME_TYPE=""; SPEED=""; FRAMESKIP=""; BUILD=1; CHERRYVIS="true"; FAUDIT="false"
 TUNE_STRATEGY=""; TUNE_PARAMS=()
 parse_bool() {
   case "$(echo "$1" | tr '[:upper:]' '[:lower:]')" in
@@ -67,6 +67,7 @@ for arg in "$@"; do
     --enemy-race=*) ENEMY_RACE="${arg#--enemy-race=}" ;;
     --game-type=*) GAME_TYPE="${arg#--game-type=}" ;;
     --speed=*) SPEED="${arg#--speed=}" ;;
+    --frameskip=*) FRAMESKIP="${arg#--frameskip=}" ;;
     --cherryvis) CHERRYVIS="true" ;;
     --no-cherryvis) CHERRYVIS="false" ;;
     --cherryvis=*) CHERRYVIS="$(parse_bool "${arg#--cherryvis=}" "--cherryvis" "$CHERRYVIS")" ;;
@@ -301,6 +302,11 @@ TUNE_DEFS=()
 for kv in ${TUNE_PARAMS[@]+"${TUNE_PARAMS[@]}"}; do TUNE_DEFS+=("-Deridanwave.tune.$kv"); done
 SPEED_ENV=()
 [ -n "${SPEED:-}" ] && SPEED_ENV=(ERIDANWAVE_SPEED="$SPEED")
+# Headless default frameskip 1000 (owner order): logic rate unchanged,
+# rendering skipped. --visible runs keep skip 0 unless --frameskip= given.
+FRAMESKIP_ENV=()
+if [ -n "${FRAMESKIP:-}" ]; then FRAMESKIP_ENV=(ERIDANWAVE_FRAMESKIP="$FRAMESKIP")
+elif [ "$HIDDEN" = "1" ] && [ -z "${ERIDANWAVE_FRAMESKIP:-}" ]; then FRAMESKIP_ENV=(ERIDANWAVE_FRAMESKIP=1000); fi
 CVIS_ENV=()
 if [ "$CHERRYVIS" = "true" ]; then CVIS_ENV=(ERIDANWAVE_CHERRYVIS=1); else CVIS_ENV=(ERIDANWAVE_CHERRYVIS=0); fi
 FAUDIT_ENV=()
@@ -309,7 +315,7 @@ if [ "$FAUDIT" = "true" ]; then FAUDIT_ENV=(ERIDANWAVE_FORMATION_AUDIT=1); else 
 # no hook, no relay drain, so typing space anywhere never pauses the bot.
 HEADLESS_ENV=(ERIDANWAVE_HEADLESS="$HIDDEN")
 if [ "$LIVE_OUTPUT" = "1" ]; then
-  bgs env WINEDEBUG=-all DISPLAY="${DISPLAY:-:0}" "${SPEED_ENV[@]}" "${CVIS_ENV[@]}" "${FAUDIT_ENV[@]}" "${HEADLESS_ENV[@]}" \
+  bgs env WINEDEBUG=-all DISPLAY="${DISPLAY:-:0}" "${SPEED_ENV[@]}" "${FRAMESKIP_ENV[@]}" "${CVIS_ENV[@]}" "${FAUDIT_ENV[@]}" "${HEADLESS_ENV[@]}" \
     wine "$JAVA_EXE" "-Dos.name=Windows 10" \
       -XX:MaxGCPauseMillis=15 -Xms1536m -Xmx2048m \
       "-Deridanwave.keyRelay=$KEYS_WIN" \
@@ -319,7 +325,7 @@ if [ "$LIVE_OUTPUT" = "1" ]; then
       > >(close_lock_fd; exec tee "$CLIENT_LOG") 2> >(close_lock_fd; exec tee "$LOG_DIR/WINE_DEBUG" >&2) < /dev/null
   CLIENT_PID=$!
 else
-  bgs env WINEDEBUG=-all DISPLAY="${DISPLAY:-:0}" "${SPEED_ENV[@]}" "${CVIS_ENV[@]}" "${FAUDIT_ENV[@]}" "${HEADLESS_ENV[@]}" \
+  bgs env WINEDEBUG=-all DISPLAY="${DISPLAY:-:0}" "${SPEED_ENV[@]}" "${FRAMESKIP_ENV[@]}" "${CVIS_ENV[@]}" "${FAUDIT_ENV[@]}" "${HEADLESS_ENV[@]}" \
     wine "$JAVA_EXE" "-Dos.name=Windows 10" \
       -XX:MaxGCPauseMillis=15 -Xms1536m -Xmx2048m \
       "-Deridanwave.keyRelay=$KEYS_WIN" \

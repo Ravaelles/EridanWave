@@ -26,6 +26,19 @@ object GameCommands {
       try { Some(s.trim.toInt) } catch { case _: NumberFormatException => None })
       .filter(n => n >= 0 && n <= 1000)
 
+  /**
+   * Explicit initial frame skip from --frameskip= (via ERIDANWAVE_FRAMESKIP
+   * env; legacy PURPLEWAVE_FRAMESKIP still accepted). Headless runs pass
+   * 1000 by default (owner order): the engine logic rate stays, only
+   * rendering is skipped. Applied once at game start by
+   * MapSpecificCommander, right after the speed, so later keyboard
+   * presets still take effect.
+   */
+  lazy val initialFrameSkip: Option[Int] =
+    scala.sys.env.get("ERIDANWAVE_FRAMESKIP").orElse(scala.sys.env.get("PURPLEWAVE_FRAMESKIP")).flatMap(s =>
+      try { Some(s.trim.toInt) } catch { case _: NumberFormatException => None })
+      .filter(n => n >= 0)
+
   private def gameAvailable: Boolean = With.game != null
 
   /**
