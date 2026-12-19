@@ -151,17 +151,17 @@ class DarkTemplarEvadeSuite extends AnyFunSuite {
     assert(DarkTemplarEvade.woundEscapeMarginTiles(totalHp = 100, maxTotalHp = 0) == 0.0)
   }
 
-  test("unfinished buildings are neither guns nor eyes below ninety-seven percent") {
-    // Owner order (BetaStar loss): blades fled a freshly started
-    // Photon Cannon as if it were live - an unfinished cannon
-    // neither shoots nor detects, so below the bar it is prey,
-    // and inside ten tiles it is the first prey.
-    assert(DarkTemplarEvade.unfinishedBelowPercent == 97.0)
+  test("unfinished buildings are neither guns nor eyes until completed") {
+    // Owner order (BetaStar loss, fourth attempt): blades fled a
+    // freshly started Photon Cannon as if it were live - percent
+    // arithmetic on raw BWAPI remaining-build-time read warp-ins
+    // and fogged morphs as completed, so every avoid gate kept
+    // the ring and the snipe never fired. Completion is the
+    // BWAPI isCompleted flag and nothing else: not complete is
+    // prey, complete is gun-and-eye.
     assert(DarkTemplarEvade.cannonSnipeTiles == 10.0)
-    assert(DarkTemplarEvade.isUnfinished(0.0))
-    assert(DarkTemplarEvade.isUnfinished(96.9))
-    assert( ! DarkTemplarEvade.isUnfinished(97.0))
-    assert( ! DarkTemplarEvade.isUnfinished(100.0))
+    assert(DarkTemplarEvade.isUnfinished(complete = false))
+    assert( ! DarkTemplarEvade.isUnfinished(complete = true))
     assert(DarkTemplarEvade.inCannonSnipeRange(10.0))
     assert( ! DarkTemplarEvade.inCannonSnipeRange(10.01))
     // Exposed unfinished cannons (owner order): nearest completed

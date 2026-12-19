@@ -49,7 +49,7 @@ object BeDarkTemplar extends Action {
     if (detectedRetreat(unit)) return UnitControl.claimedIf(! unit.ready)
 
     // Unfinished cannons first (owner order, BetaStar loss): a
-    // Photon Cannon under ninety-seven percent is neither gun
+    // Photon Cannon not yet complete is neither gun
     // nor eye yet - exposed ones (nearest completed cannon over
     // eight tiles away) die first from any range instead of the
     // blade walking past a shell that cannot fire. Top attack
@@ -120,31 +120,28 @@ object BeDarkTemplar extends Action {
     true
   }
 
-  /** Construction progress, in percent (thin game seam): frames
-    * remaining against the type's build time. Units without a
-    * build time (hatched, warped-in complete) read complete. */
-  private def constructionPercent(e: UnitInfo): Double =
-    DarkTemplarEvade.constructionPercent(e)
-
   /**
    * Unfinished cannon snipe (owner order, BetaStar loss): the
-   * nearest EXPOSED enemy Photon Cannon under ninety-seven
-   * percent dies first - exposed means the nearest COMPLETED
-   * cannon stands over eight tiles from it (no live gun covers
-   * its warp), at any range from this hull. A morphing shell
-   * is neither gun nor eye yet, and letting it complete hands
-   * the raid's ground to live detection.
+   * nearest EXPOSED enemy Photon Cannon not yet complete dies
+   * first - exposed means the nearest COMPLETED cannon stands
+   * over eight tiles from it (no live gun covers its warp), at
+   * any range from this hull. A morphing shell is neither gun
+   * nor eye yet, and letting it complete hands the raid's
+   * ground to live detection. Completion is the BWAPI
+   * isCompleted flag (`complete`) - percent arithmetic on raw
+   * remaining-build-time misread warp-ins as completed guns
+   * (three prior fix attempts, owner order #4).
    */
   private def snipeUnfinishedCannon(unit: FriendlyUnitInfo): Boolean = {
     val completedCannons = With.units.enemy.view.filter(e =>
       e.alive && e.likelyStillThere && Protoss.PhotonCannon(e) &&
-        ! DarkTemplarEvade.isUnfinished(constructionPercent(e)))
+        ! DarkTemplarEvade.isUnfinished(e.complete))
     def nearestCompletedEdge(cannon: UnitInfo): Double =
       completedCannons.view.map(g => cannon.tileDistanceEdge(g))
         .foldLeft(Double.PositiveInfinity)((a, d) => math.min(a, d))
     Maff.minBy(With.units.enemy.view.filter(e =>
       e.alive && DarkTemplarTargets.isLiving(e.totalHealth) && Protoss.PhotonCannon(e) &&
-        DarkTemplarEvade.isUnfinished(constructionPercent(e)) &&
+        DarkTemplarEvade.isUnfinished(e.complete) &&
         DarkTemplarEvade.cannonExposed(nearestCompletedEdge(e))))(
       unit.pixelDistanceEdge(_)).exists(cannon => {
       unit.agent.toAttack = Some(cannon)
@@ -168,7 +165,7 @@ object BeDarkTemplar extends Action {
   private def detectorNear(unit: FriendlyUnitInfo): Boolean =
     unit.matchups.groupVs.detectors.exists(d =>
       (d.likelyStillThere || (Zerg.Overlord(d) && ! d.busted && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen)))) && ! Terran.SpiderMine(d) &&
-        ! DarkTemplarEvade.isUnfinished(constructionPercent(d)) &&
+        ! DarkTemplarEvade.isUnfinished(d.complete) &&
         DarkTemplarEvade.shouldEvade(unit.pixelDistanceEdge(d), d.sightPixels))
 
   /**
@@ -220,14 +217,14 @@ object BeDarkTemplar extends Action {
    */
   private def staticStandoff(unit: FriendlyUnitInfo): Boolean = {
     // Unfinished guns own no standoff (owner order): a building
-    // under ninety-seven percent cannot fire yet - the snipe leg
+    // not yet complete cannot fire yet - the snipe leg
     // above owns cannons, everything else unfinished is prey
     // ground, not keep-off ground. Completed Photon Cannons are
     // excluded entirely: DTAvoidCannon owns their ground alone.
     Maff.minBy(With.units.enemy.view.filter(e =>
       e.likelyStillThere && (e.unitClass.isCombatBuilding || Terran.Bunker(e)) &&
         ! Protoss.PhotonCannon(e) &&
-        ! DarkTemplarEvade.isUnfinished(constructionPercent(e))))(
+        ! DarkTemplarEvade.isUnfinished(e.complete)))(
       unit.pixelDistanceEdge(_)).exists(gun => {
       val dist = unit.pixelDistanceEdge(gun) * Maff.inv32
       // Gun-relative band (owner order): the gun's current reach plus
@@ -369,7 +366,7 @@ object BeDarkTemplar extends Action {
     // not, their ghosts lie.
     Maff.minBy(unit.matchups.groupVs.detectors.filter(d =>
       (d.likelyStillThere || (Zerg.Overlord(d) && ! d.busted && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen)))) && ! Terran.SpiderMine(d) &&
-        ! DarkTemplarEvade.isUnfinished(constructionPercent(d))))(
+        ! DarkTemplarEvade.isUnfinished(d.complete)))(
       unit.pixelDistanceEdge(_)).exists(detector =>
       DarkTemplarEvade.evadeLatched(unit.id, unit.pixelDistanceEdge(detector), detector.sightPixels)
         && fleeAway(unit, detector.pixel, "DarkTemplarEvade"))
@@ -704,7 +701,7 @@ object BeDarkTemplar extends Action {
   private def cannonProtected(unit: FriendlyUnitInfo, target: UnitInfo): Boolean =
     With.units.enemy.exists(gun =>
       gun.alive && gun.likelyStillThere && Protoss.PhotonCannon(gun) &&
-        ! DarkTemplarEvade.isUnfinished(constructionPercent(gun)) &&
+        ! DarkTemplarEvade.isUnfinished(gun.complete) &&
         DarkTemplarTargets.isProtected(
           unit.tileDistanceEdge(target),
           target.tileDistanceEdge(gun),

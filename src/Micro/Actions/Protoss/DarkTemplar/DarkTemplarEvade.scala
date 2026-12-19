@@ -60,32 +60,25 @@ object DarkTemplarEvade extends BehaviorContract {
   def remembersOverlord(visible: Boolean, framesSinceSeen: Int): Boolean =
     ! visible && framesSinceSeen <= overlordMemoryFrames
 
-  /** Unfinished-building bar, in build percent (owner order,
-    * BetaStar loss): below this a building is not yet a gun or an
-    * eye - a Photon Cannon under construction neither shoots nor
-    * detects, so the hunt attacks it instead of standoff-fleeing
-    * a shell that cannot fire. Blades fled a freshly started
-    * cannon as if it were live and threw the whole raid away. */
-  val unfinishedBelowPercent: Double = 97.0
-
   /** Unfinished cannon snipe range, in tiles (owner order): inside
     * this of a seen unfinished Photon Cannon the blade destroys
     * it first - top attack priority, ahead of hunt and standoff. */
   val cannonSnipeTiles: Double = 10.0
 
-  /** Unfinished (pure percent for the suite). */
-  def isUnfinished(buildPercent: Double): Boolean =
-    buildPercent < unfinishedBelowPercent
-
-  /** Construction progress, in percent (thin game seam shared by
-    * every DT leg that prices unfinished buildings): frames
-    * remaining against the type's build time; no build time
-    * reads complete. */
-  def constructionPercent(e: UnitInfo): Double = {
-    val total = e.bwapiUnit.getType.buildTime()
-    if (total <= 0) 100.0
-    else 100.0 * (1.0 - e.bwapiUnit.getRemainingBuildTime.toDouble / total)
-  }
+  /**
+   * Unfinished (pure completion flag for the suite, owner order,
+   * fourth attempt): a building under construction neither
+   * shoots nor detects, so the hunt ATTACKS it - morphing enemy
+   * cannons are prey, never keep-out ground. Completion is the
+   * BWAPI isCompleted flag (`complete`) and nothing else: the
+   * percent arithmetic on raw remaining-build-time read warp-ins
+   * and fogged morphs as completed, so three prior fixes left
+   * the avoid ring claiming shells that could not fire while
+   * the snipe never saw them. Completion or not is the whole
+   * gun-or-prey question, one flag, one home.
+   */
+  def isUnfinished(complete: Boolean): Boolean =
+    ! complete
 
   /** In cannon-snipe range (pure tiles for the suite). */
   def inCannonSnipeRange(distTiles: Double): Boolean =

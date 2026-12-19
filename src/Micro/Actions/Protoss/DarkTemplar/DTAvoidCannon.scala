@@ -85,7 +85,7 @@ object DTAvoidCannon extends BehaviorContract {
   /** Completed remembered cannon (UnitInfo-level): unfinished
     * shells are prey ground, never keep-out ground. */
   def isCompletedCannon(u: UnitInfo): Boolean =
-    Protoss.PhotonCannon(u) && ! DarkTemplarEvade.isUnfinished(DarkTemplarEvade.constructionPercent(u))
+    Protoss.PhotonCannon(u) && u.complete
 
   /** Mean half-extent of a unit's box, in pixels (thin game seam,
     * same read as the standoff circle seam). */
