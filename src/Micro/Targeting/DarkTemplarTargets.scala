@@ -67,6 +67,17 @@ object DarkTemplarTargets {
       isDetectionBuilding(unitClass) ||
       isPylon(unitClass)
 
+  /**
+   * Living target (pure hp for the suite, owner order, BetaStar
+   * f19129): a Dark Templar pick names ONLY units holding at
+   * least one hit point. Zero-health husks (dying this frame) and
+   * stale memories of the dead are ghosts the blade cannot swing
+   * at - naming one walked the raid into empty ground while the
+   * hunt label claimed a victim. Every DT pick site reads this.
+   */
+  def isLiving(totalHealth: Int): Boolean =
+    totalHealth >= 1
+
   final case class Mark(
       distTiles: Double,
       totalHealth: Int,

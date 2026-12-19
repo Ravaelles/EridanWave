@@ -143,7 +143,7 @@ object BeDarkTemplar extends Action {
       completedCannons.view.map(g => cannon.tileDistanceEdge(g))
         .foldLeft(Double.PositiveInfinity)((a, d) => math.min(a, d))
     Maff.minBy(With.units.enemy.view.filter(e =>
-      e.alive && Protoss.PhotonCannon(e) &&
+      e.alive && DarkTemplarTargets.isLiving(e.totalHealth) && Protoss.PhotonCannon(e) &&
         DarkTemplarEvade.isUnfinished(constructionPercent(e)) &&
         DarkTemplarEvade.cannonExposed(nearestCompletedEdge(e))))(
       unit.pixelDistanceEdge(_)).exists(cannon => {
@@ -183,10 +183,10 @@ object BeDarkTemplar extends Action {
     if ( ! DarkTemplarEvade.shouldGhostPush(unit.tile.enemyDetected, unit.underAttack, detectorNear(unit))) return false
 
     Maff.minBy(With.units.enemy.view.filter(e =>
-      e.likelyStillThere && e.unitClass.isWarrior && ! e.unitClass.isBuilding && With.framesSince(e.lastSeen) > Seconds(20)()))(
+      e.likelyStillThere && DarkTemplarTargets.isLiving(e.totalHealth) && e.unitClass.isWarrior && ! e.unitClass.isBuilding && With.framesSince(e.lastSeen) > Seconds(20)()))(
       unit.pixelDistanceEdge(_)).exists(gun => {
       Maff.minBy(unit.matchups.targets.filter(t =>
-        t.visible && unit.canAttack(t) && ! cannonProtected(unit, t) && DarkTemplarStaticPush.inPushRange(
+        t.visible && DarkTemplarTargets.isLiving(t.totalHealth) && unit.canAttack(t) && ! cannonProtected(unit, t) && DarkTemplarStaticPush.inPushRange(
           unit.pixelDistanceEdge(t), unit.pixelRangeAgainst(t))))(_.totalHealth) match {
         case Some(prey) =>
           unit.agent.toAttack = Some(prey)
@@ -286,7 +286,8 @@ object BeDarkTemplar extends Action {
     // reach - detection buildings first, then pylons - dies before
     // the units around it; cannon-covered prey is struck first.
     val candidates = unit.matchups.targetsInRange.filter(t =>
-      DarkTemplarTargets.isPrey(t.unitClass) && ! cannonProtected(unit, t)).toVector
+      DarkTemplarTargets.isLiving(t.totalHealth) &&
+        DarkTemplarTargets.isPrey(t.unitClass) && ! cannonProtected(unit, t)).toVector
     if (candidates.isEmpty) return false
 
     val marks = candidates.map(t => DarkTemplarTargets.buildingMark(
@@ -488,7 +489,7 @@ object BeDarkTemplar extends Action {
     }
     val targets = ?(expansions.nonEmpty, expansions, bases)
     Maff.minBy(With.units.enemy.view.filter(e =>
-      e.alive && e.likelyStillThere && Zerg.SunkenColony(e) && unit.canAttack(e) &&
+      e.alive && DarkTemplarTargets.isLiving(e.totalHealth) && e.likelyStillThere && Zerg.SunkenColony(e) && unit.canAttack(e) &&
         targets.exists(b => e.tile.groundPixels(b.heart) <= DarkTemplarEvade.overlordClearTiles) &&
         ! coveredByDetector(unit, e) &&
         ! cannonProtected(unit, e) &&
@@ -509,7 +510,8 @@ object BeDarkTemplar extends Action {
 
   private def snipeSpiders(unit: FriendlyUnitInfo): Unit = {
     if (unit.readyForAttackOrder && With.enemies.exists(_.isTerran)) {
-      val mines = unit.matchups.threats.filter(Terran.SpiderMine)
+      val mines = unit.matchups.threats.filter(m =>
+        Terran.SpiderMine(m) && DarkTemplarTargets.isLiving(m.totalHealth))
       if (mines.nonEmpty) {
         val mine = mines.minBy(_.pixelDistanceEdge(unit))
         val sighting = SpiderMineSniping.MineSighting(
@@ -614,7 +616,7 @@ object BeDarkTemplar extends Action {
     // outguns it dies unconnected, so each pick's local pack must lose
     // the power comparison first. An unseen Templar answers everything.
     val open = unit.matchups.targets.filter(t =>
-      t.visible && unit.canAttack(t) && DarkTemplarTargets.isPrey(t.unitClass) && ! coveredByDetector(unit, t) && ! cannonProtected(unit, t) && ! raidLeashed(unit, t))
+      t.visible && DarkTemplarTargets.isLiving(t.totalHealth) && unit.canAttack(t) && DarkTemplarTargets.isPrey(t.unitClass) && ! coveredByDetector(unit, t) && ! cannonProtected(unit, t) && ! raidLeashed(unit, t))
     val brave = open.filter(t => packDuelWorthIt(unit, t, open))
     // Unfinished static defense first: a morphing cannon or raising
     // turret never shoots back, so the blade walks it down from anywhere
@@ -718,6 +720,7 @@ object BeDarkTemplar extends Action {
   private def rememberedContact(unit: FriendlyUnitInfo, skip: Option[UnitInfo] = None): Option[UnitInfo] =
     Maff.maxBy(With.units.enemy.filter(e =>
       ! e.visible
+      && DarkTemplarTargets.isLiving(e.totalHealth)
       && unit.canAttack(e)
       && DarkTemplarTargets.isPrey(e.unitClass)
       && ! coveredByDetector(unit, e)

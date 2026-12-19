@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisioning.Combat.Search
 import Lifecycle.{PerGame, With}
 import Mathematics.Maff
 import Micro.Actions.Combat.Decisioning.Kiting.{KiteProfiles}
-import Micro.Targeting.DarkTemplarHunt
+import Micro.Targeting.{DarkTemplarHunt, DarkTemplarTargets}
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Micro.Actions.Combat.Decisioning.Combat.Shared.{NearestShot}
@@ -70,7 +70,7 @@ object DarkTemplarHuntBehavior extends PerGame with Micro.Actions.BehaviorContra
     // tiles out instead of forty. Large armies hold the old line.
     val warriors = With.units.ours.view.count(u => u.alive && u.unitClass.isWarrior)
     val candidates = unit.matchups.targets.view.filter(t =>
-      t.alive && t.visible && t.detected && Protoss.DarkTemplar(t) &&
+      t.alive && DarkTemplarTargets.isLiving(t.totalHealth) && t.visible && t.detected && Protoss.DarkTemplar(t) &&
         DarkTemplarHunt.inHuntRange(t.tile.groundPixels(main) * Maff.inv32, warriors)).toVector
     if (candidates.nonEmpty) {
       val marks = candidates.map(t =>
@@ -91,6 +91,7 @@ object DarkTemplarHuntBehavior extends PerGame with Micro.Actions.BehaviorContra
     // worker templar memory.
     val kept = latched.get(unit.id).exists(dtId =>
       With.units.getId(dtId).filter(dt =>
+        DarkTemplarTargets.isLiving(dt.totalHealth) &&
         DarkTemplarHunt.keepMark(dt.alive, With.framesSince(dt.lastSeen)) &&
           DarkTemplarHunt.inHuntRange(dt.tile.groundPixels(main) * Maff.inv32, warriors)
       ).exists(dt => NearestShot.take(unit, "HuntEnemyTemplar", Seq(dt))))

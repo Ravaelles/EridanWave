@@ -98,4 +98,15 @@ class DarkTemplarTargetsSuite extends AnyFunSuite {
     assert(DarkTemplarTargets.isPrey(Zerg.Drone) == false)
     assert(DarkTemplarTargets.isPrey(Terran.SCV) == false)
   }
+
+  test("picks name only living units: totalHp at least one") {
+    // Owner order (BetaStar f19129): a Dark Templar target must
+    // hold at least one hit point - zero-health husks and stale
+    // memories of the dead are ghosts the blade cannot swing at,
+    // and naming one walked the raid into empty ground.
+    assert(DarkTemplarTargets.isLiving(totalHealth = 1))
+    assert(DarkTemplarTargets.isLiving(totalHealth = 80))
+    assert( ! DarkTemplarTargets.isLiving(totalHealth = 0))
+    assert( ! DarkTemplarTargets.isLiving(totalHealth = -5))
+  }
 }
