@@ -24,6 +24,7 @@ object GlobalTech extends MacroActions {
     if (With.umsMode) return
 
     stormForTemplars()
+    baseCannonFloor()
     cannonsVsMutalisks()
     batteriesForCarriers()
     stallExpandVsZerg()
@@ -42,6 +43,17 @@ object GlobalTech extends MacroActions {
       gas)) {
       get(Protoss.PsionicStorm)
     }
+  }
+
+  // Cannon floor at every base (owner order): two Photon Cannons
+  // per base always, three once the bank passes a thousand -
+  // expansions stood cannonless at six thousand banked while the
+  // floor rules below never fired without a specific threat.
+  // Count is the per-base total; production dedups standing guns.
+  private def baseCannonFloor(): Unit = {
+    if ( ! With.self.isProtoss) return
+
+    buildCannonsAtBases(BaseCannonFloor.wanted(With.self.minerals), PlaceLabels.DefendEntrance)
   }
 
   // Shown Mutalisks kill unguarded naturals: Forge plus two-to-five
