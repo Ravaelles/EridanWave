@@ -408,8 +408,9 @@ else say "  WARNING: StarCraft not running within 45 s (see $LOG_DIR/chaoslaunch
 SC_PID=$(pgrep -x StarCraft.exe --newest 2>/dev/null || true)
 record_pids
 
-say "Step 3/3: watching for HELLO_ERIDANWAVE (grace 60s)..."
-END=$(( $(date +%s) + 60 )); ATTACHED=0; KEYS=0; LASTKEY=0
+HELLO_GRACE="${HELLO_GRACE:-60}"
+say "Step 3/3: watching for HELLO_ERIDANWAVE (grace ${HELLO_GRACE}s)..."
+END=$(( $(date +%s) + HELLO_GRACE )); ATTACHED=0; KEYS=0; LASTKEY=0
 while [ "$(date +%s)" -lt "$END" ]; do
   if grep -qE "HELLO_(ERIDAN|PURPLE)WAVE" "$CLIENT_LOG" 2>/dev/null; then
     say "SUCCESS: BWAPI attached, EridanWave is playing!"; ATTACHED=1; break
