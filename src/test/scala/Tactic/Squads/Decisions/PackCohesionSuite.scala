@@ -103,6 +103,19 @@ class PackCohesionSuite extends AnyFunSuite {
     assert(PackCohesion.countNear(a, Seq(c), 1.0) == 0)
   }
 
+  test("two or more dragoons own the medoid pool exclusively") {
+    // Owner order (Steamhammer split-snake): with 2+ dragoons in
+    // the squad the medoid is computed from dragoon positions
+    // only - zealots rally to the dragoon core, never to a
+    // median their own vanguard dragged forward. Below two the
+    // whole warrior pool stands.
+    assert(PackCohesion.useDragoonPool(squadDragoons = 2, dragoonMates = 1))
+    assert(PackCohesion.useDragoonPool(squadDragoons = 5, dragoonMates = 4))
+    assert( ! PackCohesion.useDragoonPool(squadDragoons = 1, dragoonMates = 0))
+    assert( ! PackCohesion.useDragoonPool(squadDragoons = 2, dragoonMates = 0))
+    assert( ! PackCohesion.useDragoonPool(squadDragoons = 0, dragoonMates = 0))
+  }
+
   test("special hulls never rally: reavers, observers, flyers") {
     // Owner order: no Rallying to pack medoid AT ALL for Reavers,
     // Observers or any flying hull - ground warriors only.

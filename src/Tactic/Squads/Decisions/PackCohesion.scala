@@ -239,15 +239,23 @@ object PackCohesion extends BehaviorContract {
     // No mates: the centroid stands in as before.
     val mates = squad.units.view.filter(o =>
       o != unit && o.alive && o.unitClass.isWarrior && o.flying == unit.flying).toSeq
-    if (mates.isEmpty) ?(unit.flying, squad.centroidAir, squad.centroidGround)
+    // Dragoon pool (owner order, Steamhammer split-snake): with
+    // 2+ dragoons in the squad the median reads dragoon
+    // positions only - everyone rallies to the dragoon core,
+    // never to a median the zealot vanguard dragged forward.
+    val dragoonMates = mates.filter(Protoss.Dragoon(_))
+    val pool =
+      if (useDragoonPool(dragoonMates.size + (if (Protoss.Dragoon(unit)) 1 else 0), dragoonMates.size)) dragoonMates
+      else mates
+    if (pool.isEmpty) ?(unit.flying, squad.centroidAir, squad.centroidGround)
     else {
       val key = System.identityHashCode(squad)
       medoidBySquad.get(key) match {
-        case Some((stamp, anchorUnit)) if With.frame - stamp < medoidHoldFrames && mates.contains(anchorUnit) =>
+        case Some((stamp, anchorUnit)) if With.frame - stamp < medoidHoldFrames && pool.contains(anchorUnit) =>
           anchorUnit.pixel
         case _ =>
-          val median = medianPixel(mates.map(_.pixel))
-          val pick = mates.minBy(_.pixel.pixelDistanceSquared(median))
+          val median = medianPixel(pool.map(_.pixel))
+          val pick = pool.minBy(_.pixel.pixelDistanceSquared(median))
           medoidBySquad(key) = (With.frame, pick)
           pick.pixel
       }
@@ -368,6 +376,18 @@ object PackCohesion extends BehaviorContract {
   /** Rally exemption (thin seam): the unit reads for the kernel above. */
   def rallyExempt(unit: FriendlyUnitInfo): Boolean =
     rallyExempt(Protoss.Reaver(unit), Protoss.Observer(unit), unit.flying)
+
+  /**
+   * Dragoon medoid pool (pure counts for the suite, owner order):
+   * with two or more dragoons in the squad the medoid is computed
+   * from dragoon positions exclusively - zealots and others
+   * rally to the dragoon core, never to a median their own
+   * vanguard dragged forward (the split snake). Below two
+   * dragoons, or none beside this hull, the whole warrior pool
+   * stands.
+   */
+  def useDragoonPool(squadDragoons: Int, dragoonMates: Int): Boolean =
+    squadDragoons >= 2 && dragoonMates > 0
 
   /** Pack present (pure count for the suite). */
   def hasPack(combatUnits: Int): Boolean = combatUnits >= minCombatUnits
