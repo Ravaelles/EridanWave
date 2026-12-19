@@ -63,9 +63,14 @@ Deferred / deliberately skipped:
   (mobile skim). This tree's teams expose only `skimStrengthTotal`,
   so the row counts battle hulls instead (`ArmyStrength.units`).
   Divergence is display-only; swap the input if skim units ever land.
-- Expansions board row NOT ported: needs `ExpansionReasons`, which
-  is f/step-a expansion doctrine and does not exist here. Port the
-  ledger first or drop the row permanently - owner call.
+- Expansions board row PORTED (owner order): `ExpansionReasons`
+  ledger verbatim + seam in `MacroActions.expandNTimes`. Divergence:
+  this tree's `get()` returns Unit, so the note fires on request
+  issue, not on sim-queue entry as in f/step-a. Almost all
+  allowances here currently record fallback labels ("Natural
+  expansion"/"Expansion") - real reasons arrive only when call
+  sites pass them (only site in f/step-a with a reason is
+  Eridan/PvZ "Ahead at 75 supply", a gameplan absent here).
 - decision() extra callers (march reasons, monitor escort, tracker
   deaths, setClient): only the Agent chain feed exists here. Port
   per call site where the holding code matches in shape; march

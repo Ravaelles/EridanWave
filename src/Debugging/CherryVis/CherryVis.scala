@@ -44,6 +44,7 @@ object CherryVis {
     lastOrders.clear()
     knownUnits.clear()
     rearmedUnits.clear()
+    Macro.Actions.ExpansionReasons.reset()
     Debugging.Probe.reset()
     lastStrategy = ""
   }
@@ -69,6 +70,11 @@ object CherryVis {
       With.battles.globalAttack.enemy.units.size.toDouble).toInt.toString)
     board("MiddleChoke", Information.Geography.Chokes.middleChoke.map(edge =>
       edge.pixelCenter.x + "," + edge.pixelCenter.y).getOrElse("none"))
+    // Expansion ledger (ported from f/step-a): why each next base was
+    // allowed, e.g. "2(Natural expansion), 3(Expansion)" - change-only.
+    // Most allowances here carry no reason yet and render the fallback
+    // label (visible debt, by design - see .ai/cherryvis-port.md).
+    board("Expansions", Macro.Actions.ExpansionReasons.render)
   }
 
   /**

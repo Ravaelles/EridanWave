@@ -137,13 +137,23 @@ trait MacroActions extends MacroCounting {
   private def completeBases       : Int = ourBaseTownHalls.count(b => b.complete)
   private def completeMiningBases : Int = ourBaseTownHalls.count(b => b.complete && b.base.exists(isMiningBase))
 
-  def expandNTimes        (times: Int)    : Unit = if (times > 0) get(times + unitsComplete(With.self.townHallClass), With.self.townHallClass)
+  def expandNTimes        (times: Int, reason: String = "")    : Unit = if (times > 0) {
+    // Expansion ledger (ported from f/step-a): name the reason this
+    // allowance happened, at the seam - first reason per base number
+    // wins. Divergence: this tree's get() returns Unit (no queue-entry
+    // verdict), so the note fires on request issue; f/step-a gates it
+    // on the request entering the sim queue.
+    val existing = unitsComplete(With.self.townHallClass)
+    get(times + existing, With.self.townHallClass)
+    (1 to times).foreach(i => ExpansionReasons.note(existing + i, reason))
+  }
   def expandOnce()                        : Unit = expandNTimes(1)
-  def requireBases        (count: Int)    : Unit = expandNTimes(count - completeBases)
-  def requireMiningBases  (count: Int)    : Unit = expandNTimes(count - completeMiningBases)
-  def approachBases       (count: Int)    : Unit = if (completeBases        < count) expandOnce()
-  def approachMiningBases (count: Int)    : Unit = if (completeMiningBases  < count) expandOnce()
-  def maintainMiningBases (max: Int = 10) : Unit = approachMiningBases(Math.min(max, With.geography.maxMiningBasesOurs))
+  def expandOnce(reason: String)          : Unit = expandNTimes(1, reason)
+  def requireBases        (count: Int, reason: String = "")    : Unit = expandNTimes(count - completeBases, reason)
+  def requireMiningBases  (count: Int, reason: String = "")    : Unit = expandNTimes(count - completeMiningBases, reason)
+  def approachBases       (count: Int, reason: String = "")    : Unit = if (completeBases        < count) expandNTimes(1, reason)
+  def approachMiningBases (count: Int, reason: String = "")    : Unit = if (completeMiningBases  < count) expandNTimes(1, reason)
+  def maintainMiningBases (max: Int = 10, reason: String = "") : Unit = approachMiningBases(Math.min(max, With.geography.maxMiningBasesOurs), reason)
 
   def buildDefensesAtBase(count: Int, defenseClass: UnitClass, labels: Seq[PlaceLabel], base: Base): Unit = {
     if (count > 0) {
