@@ -25,7 +25,8 @@ object TechniqueLadder {
     canFlee: Boolean,
     retreatPermitted: Boolean,
     visibleContact: Boolean = true,
-    atRetreatGoal: Boolean = false): Technique =
+    atRetreatGoal: Boolean = false,
+    regroupToMedoid: Boolean = false): Technique =
     if ( ! canMove)                                     Fight
     // Latched retreat: once falling back, hold Flee until clear of the
     // deepest threat with margin and the army verdict says fight (or the
@@ -34,9 +35,13 @@ object TechniqueLadder {
     // a latch remembering a fog foe never routes a hull alone. Already
     // at the retreat destination (owner order, BetaStar f8722): the
     // flee executes NOTHING - every flee leg stands down together.
-    else if (latchRetreat && visibleContact && ! atRetreatGoal) Flee
+    // Regrouping to the medoid (owner order, BetaStar f16561):
+    // retreating past eight tiles of the squad center, the hull
+    // walks the center (rear hulls forward, front hulls in) -
+    // the march owns the feet, the flee never fires backward.
+    else if (latchRetreat && visibleContact && ! atRetreatGoal && ! regroupToMedoid) Flee
     // Held verdict owns the duel above the fresh skirmish vote.
-    else if (verdictRetreat && visibleContact && ! atRetreatGoal) Flee
+    else if (verdictRetreat && visibleContact && ! atRetreatGoal && ! regroupToMedoid) Flee
     // Single tank verdict: LEAVE walks out through Fallback.
     // FIGHT falls through to the normal duel below.
     else if ( ! standGroundNow && tankLeave)            Fallback
@@ -53,6 +58,6 @@ object TechniqueLadder {
     // Dying hulls and known hard counters keep the old Flee - under
     // visible contact only, like every flee above, and never from
     // the destination itself.
-    else if (retreatPermitted && visibleContact && ! atRetreatGoal) Flee
+    else if (retreatPermitted && visibleContact && ! atRetreatGoal && ! regroupToMedoid) Flee
     else                                                Walk
 }

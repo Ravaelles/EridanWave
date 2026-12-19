@@ -4,6 +4,7 @@ import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Points.Pixel
 import Micro.Actions.BehaviorContract
+import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.Latch
 import Utilities.?
@@ -318,6 +319,21 @@ object PackCohesion extends BehaviorContract {
     * pure jitter. Every cohesion read stands down under this. */
   val minCombatUnits: Int = 2
 
+  /**
+   * Rally exemption (pure flags for the suite, owner order): no
+   * rally to the medoid AT ALL for special hulls - Reavers (their
+   * brain owns the feet against statics), Observers (eyes keep
+   * their posts), and every flying hull (air packs keep their own
+   * skies; the medoid walk is a ground shape). Every cohesion
+   * read stands down under this, far return included.
+   */
+  def rallyExempt(isReaver: Boolean, isObserver: Boolean, flying: Boolean): Boolean =
+    isReaver || isObserver || flying
+
+  /** Rally exemption (thin seam): the unit reads for the kernel above. */
+  def rallyExempt(unit: FriendlyUnitInfo): Boolean =
+    rallyExempt(Protoss.Reaver(unit), Protoss.Observer(unit), unit.flying)
+
   /** Pack present (pure count for the suite). */
   def hasPack(combatUnits: Int): Boolean = combatUnits >= minCombatUnits
 
@@ -377,11 +393,25 @@ object PackCohesion extends BehaviorContract {
   def farReturn(distTiles: Double, retreating: Boolean, cooldownLeft: Int): Boolean =
     farEnough(distTiles) && ! retreating && gunReady(cooldownLeft)
 
+  /** Retreat-regroup radius, in tiles from the medoid (owner
+    * order, BetaStar f16561): while retreating past this from the
+    * squad center, hulls walk the medoid first - rear hulls
+    * forward, front hulls back in - and only inside the band may
+    * the retreat continue toward the base. */
+  val retreatRegroupTiles: Double = 8.0
+
+  /** Retreat regroup (pure tiles for the suite): retreating and
+    * still outside the regroup band - the medoid owns the feet,
+    * never the homeward road. */
+  def retreatRegroups(retreating: Boolean, distToMedoidTiles: Double): Boolean =
+    retreating && distToMedoidTiles >= retreatRegroupTiles
+
   /** Cohesion applies (thin seam): a pack exists, the hull is past
     * six ground tiles from the main, without local company, and
     * past six tiles from the pack centroid. Baseless maps read
     * infinitely far from main, so preset duels keep cohesion. */
   private def cohesionApplies(unit: FriendlyUnitInfo, squad: Tactic.Squads.Squad): Boolean =
+    ! rallyExempt(unit) &&
     packReady(squad) &&
       ! insideMainGround(RetreatHome.distMainTiles(unit)) &&
       ! companyEnough(squad.units.count(u =>
@@ -425,6 +455,11 @@ object PackCohesion extends BehaviorContract {
     squad: Tactic.Squads.Squad,
     retreating: Boolean,
     hasTargetInRange: Boolean): Verdict = {
+    // Rally exemption (owner order): Reavers, Observers and every
+    // flying hull never rally to the medoid - ahead of even the
+    // far return below.
+    if (rallyExempt(unit)) return Verdict.StandDown
+
     // Far-medoid return (owner order): past fifteen tiles of
     // the anchor a ready hull walks straight back to the
     // medoid - ahead of every stand-down below (company,
@@ -466,6 +501,9 @@ object PackCohesion extends BehaviorContract {
    * the memory the real verdict depends on.
    */
   def wouldWalkHome(unit: FriendlyUnitInfo, squad: Tactic.Squads.Squad): Boolean = {
+    // Rally exemption (owner order): special hulls never walk home.
+    if (rallyExempt(unit)) return false
+
     // Far-medoid return (owner order), same read as the verdict:
     // past fifteen of the anchor with a ready gun the walk owns
     // the hull even where the gates below would stand it down.

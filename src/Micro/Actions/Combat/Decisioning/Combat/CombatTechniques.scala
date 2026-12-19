@@ -136,6 +136,20 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
       // sees the army retreat - same kernel the march arm reads, so
       // both arms release the hull together.
       ! NoRetreat.dragoonPressesSlowlot(unit)
+    // Retreat regroup (owner order, BetaStar f16561): retreating
+    // past eight tiles of the squad medoid, the hull walks the
+    // center first (rear hulls forward, front hulls in) - the
+    // ladder stands every flee down and the march owns the feet
+    // until inside the band. A pack must exist to regroup to.
+    val regroupNow = {
+      val retreating = verdictRetreat || latchRetreat
+      val packSize = unit.squad.map(s => s.units.count(u => u.alive && u.unitClass.isWarrior)).getOrElse(0)
+      val medoidDistTiles = unit.squad.map(s =>
+        unit.pixelDistanceCenter(Tactic.Squads.Decisions.PackCohesion.rallyAnchor(s, unit)) * Maff.inv32)
+        .getOrElse(0.0)
+      Tactic.Squads.Decisions.PackCohesion.hasPack(packSize) &&
+        Tactic.Squads.Decisions.PackCohesion.retreatRegroups(retreating, medoidDistTiles)
+    }
     // Templar storm stand: a loaded hull walks into cast range instead
     // of retreating out of it - the cast itself already fired first in
     // the chain, so holding here only keeps it in reach for the next
@@ -166,7 +180,8 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
       canFlee = unit.squadIntent.canFlee,
       retreatPermitted = retreatPermitted,
       visibleContact = visibleContactNow,
-      atRetreatGoal = atRetreatGoalNow)
+      atRetreatGoal = atRetreatGoalNow,
+      regroupToMedoid = regroupNow)
     // Split tripwire (observability only, never doctrine): a Flee the
     // held verdict would not order belongs to the latch or to the bare
     // permission - the kernel names exactly that leg, or nothing, so the

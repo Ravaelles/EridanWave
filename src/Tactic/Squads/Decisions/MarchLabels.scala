@@ -68,6 +68,11 @@ object MarchLabel {
 
   case object TemplarEscort extends MarchLabel("Templar escort")
 
+  /** Reaver static keep-off holds the terminus (owner order,
+    * BetaStar f25576): the brain owns the feet inside the static
+    * floor - the march issues no destination until it releases. */
+  case object StaticKeepOff extends MarchLabel("StaticKeepOff")
+
   case object MarchingToSlot extends MarchLabel("Marching to formation slot")
 
   case object UmsHold extends MarchLabel("UmsHold")

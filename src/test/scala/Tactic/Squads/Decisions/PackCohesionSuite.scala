@@ -103,6 +103,30 @@ class PackCohesionSuite extends AnyFunSuite {
     assert(PackCohesion.countNear(a, Seq(c), 1.0) == 0)
   }
 
+  test("special hulls never rally: reavers, observers, flyers") {
+    // Owner order: no Rallying to pack medoid AT ALL for Reavers,
+    // Observers or any flying hull - ground warriors only.
+    assert(PackCohesion.rallyExempt(isReaver = true, isObserver = false, flying = false))
+    assert(PackCohesion.rallyExempt(isReaver = false, isObserver = true, flying = false))
+    assert(PackCohesion.rallyExempt(isReaver = false, isObserver = false, flying = true))
+    assert(PackCohesion.rallyExempt(isReaver = true, isObserver = true, flying = true))
+    assert( ! PackCohesion.rallyExempt(isReaver = false, isObserver = false, flying = false))
+  }
+
+  test("a retreat regroups to the medoid until inside eight tiles") {
+    // Owner order (BetaStar f16561): while retreating, hulls walk
+    // the squad center first - rear hulls forward, front hulls
+    // back in - and only inside eight tiles of the medoid may the
+    // retreat continue toward the base. One retreating hull
+    // regroups the whole pack through the army bus.
+    assert(PackCohesion.retreatRegroupTiles == 8.0)
+    assert(PackCohesion.retreatRegroups(retreating = true, distToMedoidTiles = 20.0))
+    assert(PackCohesion.retreatRegroups(retreating = true, distToMedoidTiles = 8.0))
+    assert( ! PackCohesion.retreatRegroups(retreating = true, distToMedoidTiles = 7.99))
+    assert( ! PackCohesion.retreatRegroups(retreating = true, distToMedoidTiles = 0.0))
+    assert( ! PackCohesion.retreatRegroups(retreating = false, distToMedoidTiles = 20.0))
+  }
+
   test("the walk holds past the entry edge and releases at home") {
     // Rule 11: one latch for both phases - a hull breathing on an entry
     // edge walks through instead of trading the walk every other frame.

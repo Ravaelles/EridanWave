@@ -116,6 +116,12 @@ final class Combat(unit: FriendlyUnitInfo) extends Action with CombatSituation {
    * Fallback/Flee/Excuse the duel answers, never a re-derivation.
    */
   def techniqueRetreating: Boolean = techniqueIs(Fallback, Flee, Excuse)
+
+  /** Public flee read (owner order): the hull's technique is
+    * running away right now - Flee/Excuse only, never the fighting
+    * Fallback. The march vote reads it to rout the whole squad
+    * behind one hull's retreat; the shooting fallback never does. */
+  def techniqueFleeing: Boolean = techniqueIs(Flee, Excuse)
   private[Decisioning] def canAbuse(t: UnitInfo) : Boolean = unit.canAttack(t) && unit.squadIntent.canFight && ( ! t.canAttack(unit) || (unit.topSpeed > t.topSpeed && unit.pixelRangeAgainst(t) > t.pixelRangeAgainst(unit)))
 
   override def allowed(unit: FriendlyUnitInfo): Boolean = (unit.canMove || unit.canAttack) && unit.squadIntent.canFight

@@ -6,6 +6,7 @@ import Mathematics.Maff
 import Mathematics.Points.Pixel
 import Micro.Actions.Combat.Decisioning.Combat.EngageAdvance
 import Micro.Actions.Combat.Spells.Protoss.PsionicStorm
+import Micro.Actions.Protoss.ReaverShuttle.BeReaver
 import Micro.Agency.FarWalkContinue
 import ProxyBwapi.Orders
 import ProxyBwapi.Races.{Protoss, Zerg}
@@ -94,8 +95,10 @@ object MarchTerminus {
         (e.unitClass.isWarrior || (e.unitClass.isStaticDefense && e.unitClass.canAttack)) &&
         unit.pixelDistanceEdge(e) * Maff.inv32 <= RetreatVerdict.evalClearTiles)
     // Quiet front (owner order, Crona scatter): against Zerg a hull with
-    // nothing armed near neither votes nor obeys a retreat - computed
-    // once here so the vote and the verdict below read the same ban.
+    // nothing armed near never VOTES a retreat - computed once here so
+    // the vote reads the ban. Obeying changed (owner order, BetaStar
+    // f16561): one hull's retreat routes the whole pack, quiet or not;
+    // the regroup arms below walk stragglers to the medoid first.
     val quietFront = RetreatVerdict.quietFront(With.enemies.exists(_.isZerg), noArmedFoeNear)
     RetreatVerdict.update(
       unit.id,
@@ -195,7 +198,13 @@ object MarchTerminus {
             With.enemies.exists(_.isProtoss),
             With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
             facts.armyUnitsScore,
-            pastMidChoke))) &&
+            pastMidChoke)) ||
+          // One hull fleeing routes the squad (owner order,
+          // BetaStar f16561): a personal Flee/Excuse technique
+          // votes the shared bus like every other retreat read -
+          // the fighting Fallback never does. Same read on the
+          // technique arm, or the arms disagree about who runs.
+          unit.agent.combat.techniqueFleeing) &&
         // PvP proxy defense owns both verdict arms: with few hulls home
         // and an enemy ground army already inside, neither phase walks
         // the line home - the march and the technique read the same gate.
@@ -246,10 +255,6 @@ object MarchTerminus {
     val retreatToken = RetreatVerdict.token(With.frame)
     val exemptRetreat = Protoss.Corsair(unit) ||
       ClusterPosture.overrulesRetreat(squad.battlePosture, facts.armyUnitsScore) ||
-      // Quiet front obeys nothing (owner order, Crona scatter): a hull
-      // with nothing armed near owns its feet - the army bus may route
-      // the hulls in contact, never the stragglers far from the grind.
-      quietFront ||
       // Slowlot press (owner order, DragZeal): a pressing dragoon never
       // sees the army retreat - the squad may walk home without it.
       pressSlowlot
@@ -306,6 +311,17 @@ object MarchTerminus {
       case PackCohesion.Verdict.WalkHome(_, destination) => destination
       case _ => PackCohesion.recallDestination(squad, unit)
     }
+    // Retreat regroup (owner order, BetaStar f16561): while
+    // retreating past eight tiles of the medoid, every hull walks
+    // the squad center first - rear hulls forward, front hulls
+    // in - and only inside the band does the homeward retreat
+    // begin. One hull's retreat routes the whole pack here: the
+    // bus tick above folds personal flees into the army verdict.
+    val medoidPixel = PackCohesion.rallyAnchor(squad, unit)
+    val medoidDistTiles = unit.pixelDistanceCenter(medoidPixel) * Maff.inv32
+    val regrouping = PackCohesion.hasPack(
+      squad.units.count(u => u.alive && u.unitClass.isWarrior)) &&
+      PackCohesion.retreatRegroups(verdictRetreat, medoidDistTiles)
     // FixRetreat override (owner order): a land hull walking a
     // retreat past three tiles from its nearest land friend is
     // misrouted - its road leads through the enemy it fled (a
@@ -330,6 +346,15 @@ object MarchTerminus {
         unit.totalHealth)
     val (terminus, marchLabel, recalling) = MarchGates.select(facts, latched) match {
       case Some(label) => (squad.vicinity, label, false)
+      // Reaver brain before Rallying (owner order, BetaStar
+      // f25576): inside the static floor the march issues NO
+      // destination - every Reaver behavior (keep-off step-out,
+      // volley, stand) executes before any rally order can walk
+      // the hull deeper into the guns. The brain owns the feet
+      // until the floor releases; the hull died shuffling between
+      // the keep-off step and the medoid walk without firing.
+      case None if Protoss.Reaver(unit) && BeReaver.staticKeepOffNow(unit) =>
+        (unit.pixel, MarchLabel.StaticKeepOff, false)
       case None if verdictRetreat && armyRetreat && retreatToken.isDefined =>
         // Retreat outranks every formation rule below: the verdict already
         // sent this hull home, so no gate and no leg gets asked - the line
@@ -348,6 +373,12 @@ object MarchTerminus {
         // the retreat owns hulls that are with the army, never the
         // reinforcements still walking to it.
         else if (rejoinFirst) (rallyAnchor, MarchLabel.RallyingToPack((unit.pixelDistanceCenter(rallyAnchor) * Maff.inv32).toInt), false)
+        // Regroup before home (owner order, BetaStar f16561):
+        // past eight tiles of the medoid the retreat walks the
+        // squad center, not the base - rear hulls go forward,
+        // front hulls come in; the homeward road opens inside
+        // the band only (arrived gate below).
+        else if (regrouping) (medoidPixel, MarchLabel.RallyingToPack(medoidDistTiles.toInt), false)
         else {
           val retreatDest = MarchHome.getReturn(unit, squad, defaultReturn)
           // Arrived at the retreat goal (owner order, BetaStar
@@ -368,6 +399,11 @@ object MarchTerminus {
         // for the pack any more (owner order: CoherePack owns
         // gathering, retreats included).
         (fixReturn.get, MarchLabel.RallyingToPack((unit.pixelDistanceCenter(fixReturn.get) * Maff.inv32).toInt), false)
+      case None if verdictRetreat && regrouping =>
+        // Personal retreat regroups the same way (owner order):
+        // past eight tiles of the medoid the hull walks the
+        // center, never backward past its own pack.
+        (medoidPixel, MarchLabel.RallyingToPack(medoidDistTiles.toInt), false)
       case None if farHome && mainHeart.isDefined && ! rejoinFirst && fixReturn.isEmpty && ! PackCohesion.hasApproachTarget(unit) =>
         // A lost healthy hull walks the main outright - no slots, no
         // dress, no advance while fifty-plus tiles out with a small

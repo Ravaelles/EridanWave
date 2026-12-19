@@ -20,10 +20,11 @@ class TechniqueLadderSuite extends AnyFunSuite {
     var retreatPermitted = false
     var visibleContact = true
     var atRetreatGoal = false
+    var regroupToMedoid = false
     def decide: Techniques.Technique = TechniqueLadder.decide(
       canMove, latchRetreat, verdictRetreat, standGroundNow, tankLeave,
       shouldFight, hasTarget, safePassage, targetInRange, stormHold,
-      canFlee, retreatPermitted, visibleContact, atRetreatGoal)
+      canFlee, retreatPermitted, visibleContact, atRetreatGoal, regroupToMedoid)
   }
 
   test("an immobile hull fights in place") {
@@ -93,6 +94,22 @@ class TechniqueLadderSuite extends AnyFunSuite {
     val permitted = base; permitted.retreatPermitted = true; permitted.atRetreatGoal = true
     assert(permitted.decide == Techniques.Walk)
     val fleeing = base; fleeing.latchRetreat = true; fleeing.atRetreatGoal = false
+    assert(fleeing.decide == Techniques.Flee)
+  }
+
+  test("regrouping to the medoid stands every flee down") {
+    // Owner order (BetaStar f16561): while retreating far from
+    // the squad center, the hull walks the medoid (rear hulls
+    // forward, front hulls in) - the technique walks, never flees
+    // backward past its own pack. Inside eight tiles the flee
+    // legs resume toward the base.
+    val latched = base; latched.latchRetreat = true; latched.regroupToMedoid = true
+    assert(latched.decide == Techniques.Walk)
+    val held = base; held.verdictRetreat = true; held.regroupToMedoid = true
+    assert(held.decide == Techniques.Walk)
+    val permitted = base; permitted.retreatPermitted = true; permitted.regroupToMedoid = true
+    assert(permitted.decide == Techniques.Walk)
+    val fleeing = base; fleeing.verdictRetreat = true; fleeing.regroupToMedoid = false
     assert(fleeing.decide == Techniques.Flee)
   }
 

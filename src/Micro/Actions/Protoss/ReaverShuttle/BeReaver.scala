@@ -192,23 +192,38 @@ object BeReaver extends Action {
    * shoots, and withdraws after - a hull that yields before firing
    * never fires.
    */
-  private def staticKeepOff(unit: FriendlyUnitInfo): Boolean = {
-    if (ReaverStaticStand.mayStand(unit.shieldWound, unit.scarabs, With.framesSince(unit.lastFrameStartingAttack))) return false
-
-    // The floor breathes with the shields: fresh hulls hold 7.05, holed
+  /** Keep-off threat (thin seam): the nearest defensive static that
+    * can hit the hull inside the wound-scaled floor. The march
+    * terminus reads the same threat (staticKeepOffNow below), so
+    * brain and march never disagree about the band. */
+  private def staticThreat(unit: FriendlyUnitInfo): Option[UnitInfo] = {
     // The floor breathes with the shields: fresh hulls hold 7.05, holed
     // ones back out up to 0.8 tiles earlier.
     val floorTiles = ReaverShuttleStaticAttack.keepOffTiles + unit.shieldWoundBonus(0.0, 0.8)
     Maff.minBy(unit.matchups.enemies.view.filter(e =>
       e.unitClass.isStaticDefense && e.likelyStillThere && e.canAttack(unit)))(unit.pixelDistanceEdge(_))
       .filter(t => ReaverShuttleStaticAttack.shouldStepOut(unit.tileDistanceEdge(t), floorTiles))
-      .exists(t => {
-        unit.agent.act("StaticKeepOff")
-        unit.agent.forceTo(unit.pixel.project(t.pixel, -32.0 * ReaverShuttleStaticAttack.stepTiles).walkablePixel)
-        Commander.move(unit)
+  }
 
-        true
-      })
+  /** Keep-off owns the hull right now (thin seam, owner order,
+    * BetaStar f25576): survival leg would fire this frame - the
+    * march terminus stands down on the same read (all Reaver
+    * behaviors before the Rallying order), so no march destination
+    * walks the hull deeper into the guns between brain ticks. */
+  def staticKeepOffNow(unit: FriendlyUnitInfo): Boolean =
+    ! ReaverStaticStand.mayStand(unit.shieldWound, unit.scarabs, With.framesSince(unit.lastFrameStartingAttack)) &&
+      staticThreat(unit).isDefined
+
+  private def staticKeepOff(unit: FriendlyUnitInfo): Boolean = {
+    if (ReaverStaticStand.mayStand(unit.shieldWound, unit.scarabs, With.framesSince(unit.lastFrameStartingAttack))) return false
+
+    staticThreat(unit).exists(t => {
+      unit.agent.act("StaticKeepOff")
+      unit.agent.forceTo(unit.pixel.project(t.pixel, -32.0 * ReaverShuttleStaticAttack.stepTiles).walkablePixel)
+      Commander.move(unit)
+
+      true
+    })
   }
 
   /** Pressured mid-shot with the ride at hand: the flying Scarab lands on its own, the hull does not need to tank for it. */

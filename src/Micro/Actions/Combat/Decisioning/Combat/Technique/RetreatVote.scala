@@ -173,7 +173,11 @@ object RetreatVote {
               With.enemies.exists(_.isProtoss),
               With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
               unitsScore,
-              pastMidChoke))) &&
+              pastMidChoke)) ||
+            // One hull fleeing routes the squad (owner order): a
+            // personal Flee/Excuse votes the shared bus like every
+            // other retreat read - same read as the march arm.
+            unit.agent.combat.techniqueFleeing) &&
           // PvP proxy defense owns both verdict arms: with few hulls home
           // and an enemy ground army already inside, neither phase walks
           // the line home - the march and the technique read the same gate.
