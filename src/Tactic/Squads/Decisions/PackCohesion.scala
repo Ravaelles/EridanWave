@@ -25,10 +25,11 @@ import Utilities.?
  * - supreme-mate: with no squadmate inside a tile and a half the hull
  *   walks the anchor, however close to it - the duel there would be
  *   fought alone.
- * Retreating hulls keep the mate row's exemption - rallying into the
- * guns just fled donates the hull - but the centroid row walks even
- * under a retreat verdict: fresh reinforcements rejoin the median
- * first (Steamhammer f6423), distance is physical truth. The soft
+ * While retreating this verdict never fires at all (owner order,
+ * BetaStar f15604): centering during a retreat lives only in the
+ * march terminus regroup arm (past eight tiles of the medoid) -
+ * cohesion rally orders trading against the flee was the flap.
+ * The soft
  * rally (clear ground only), the vanguard outlier, the battle drift and
  * the close-ranks join keep their own gates beside it - this owns the
  * unconditional walk home, never their frames.
@@ -91,6 +92,26 @@ object PackCohesion extends BehaviorContract {
    */
   def arrived(distTiles: Double): Boolean =
     distTiles < rejoinArriveTiles
+
+  /** Minimum rally walk, in tiles (owner order, BetaStar f15604):
+    * a rally order only ever fires when the destination stands
+    * at least this far - sub-1.2-tile walks are pure order churn
+    * between Rallying and Retreat labels. Applies to every rally
+    * writer (verdict rows and the FixRetreat friend walk). */
+  val minWalkTiles: Double = 1.2
+
+  /** Worth walking (pure tiles for the suite). */
+  def worthWalking(distTiles: Double): Boolean =
+    distTiles >= minWalkTiles
+
+  /** Nearest-neighbour suppression, in edge tiles (owner order):
+    * a combat unit this close (edge-to-edge) means the hull is
+    * already packed against somebody - no rally order fires. */
+  val neighbourTiles: Double = 0.3
+
+  /** Neighbour within suppression (pure tiles for the suite). */
+  def neighbourWithin(edgeTiles: Double): Boolean =
+    edgeTiles < neighbourTiles
 
   /**
    * Near warriors (shared counter): live warriors within tiles of the
@@ -466,6 +487,14 @@ object PackCohesion extends BehaviorContract {
     // far return below.
     if (rallyExempt(unit)) return Verdict.StandDown
 
+    // Retreat owns the feet (owner order, BetaStar f15604):
+    // while retreating the cohesion verdict never fires - the
+    // centering behavior is OFF, Rallying trading against
+    // Retreat every tick was the flap. Centering during a
+    // retreat lives only in the terminus regroup arm (past
+    // eight tiles of the medoid), never in this verdict.
+    if (retreating) return Verdict.StandDown
+
     // Far-medoid return (owner order): past fifteen tiles of
     // the anchor a ready hull walks straight back to the
     // medoid - ahead of every stand-down below (slot, main
@@ -486,9 +515,19 @@ object PackCohesion extends BehaviorContract {
     val nearestMate = Maff.minBy(squad.units.view.filter(o => o != unit && o.alive && o.unitClass.isWarrior))(
       o => unit.pixelDistanceCenter(o.pixel))
     val nearestMateTiles = nearestMate.map(o => unit.tileDistanceCenter(o.pixel)).getOrElse(Double.PositiveInfinity)
+    // Neighbour suppression (owner order, BetaStar f15604): a
+    // combat unit already packed against this hull (edge under
+    // 0.3 tiles) - no rally order fires at all.
+    if (nearestMate.exists(m => neighbourWithin(unit.pixelDistanceEdge(m) * Maff.inv32)))
+      return Verdict.StandDown
+
     val mateRowFires = ! retreating && nearestMateTiles > supremeMateTiles && localAdvantage < supremeLocalAdvantage
     val destination = if (mateRowFires) nearestMate.get.pixel else recallDestination(squad, unit)
     val distTiles = unit.pixelDistanceCenter(destination) * Maff.inv32
+    // Minimum walk (owner order): under 1.2 tiles to the
+    // destination the order is ignored - no rally churn.
+    if ( ! worthWalking(distTiles)) return Verdict.StandDown
+
     val inSlot = unit.stationEngage.exists(station =>
       unit.pixelDistanceCenter(station) * Maff.inv32 <= slotExemptTiles)
     // Size-scaled band (owner order, Steamhammer split-snake):

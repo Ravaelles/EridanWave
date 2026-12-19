@@ -150,15 +150,15 @@ object MarchLegs extends BehaviorContract {
     val rallying = softRallying
     val finalMarch = finalTravel
     // Pack cohesion (owner order, the squad never splits): the one
-    // hard-recall verdict - a hull past five tiles of the anchor, or
-    // mateless past one tile with the local duel below fifty hot, walks
-    // the fighting front (median of cooling packmates, centroid when
-    // nobody fights) instead of dueling alone. A hull inside its
-    // formation station is in formation - no walk. Second only to
-    // survival, ahead of every slot, dress and attack; under a
-    // retreat verdict the centroid row still walks (owner order,
-    // Steamhammer f6423 - reinforcements rejoin the median first),
-    // the mate row keeps its exemption. The march leg and the duel
+    // hard-recall verdict - a hull past the pack-size radius of
+    // the anchor, or mateless past one tile with the local duel
+    // below fifty hot, walks the fighting front (median of cooling
+    // packmates, centroid when nobody fights) instead of dueling
+    // alone. A hull inside its formation station is in formation -
+    // no walk. Second only to survival, ahead of every slot, dress
+    // and attack; under a retreat verdict the verdict stands down
+    // entirely (owner order, BetaStar f15604) - centering during a
+    // retreat lives in the terminus regroup arm only. The march leg and the duel
     // behavior tick the same latch on the same anchor, so the phases
     // never disagree about who walks where (rule 11). Solo doctrines
     // keep today's feet, scouts keep their mission.

@@ -330,7 +330,10 @@ object MarchTerminus {
     // tile. Fliers never read it: their roads pass over armies
     // by right. Scoped to retreat walks: march goals keep theirs.
     val fixReturn = FixRetreat.nearestFriend(unit, squad)
-      .filter { case (_, dist) => FixRetreat.holdReturn(unit.id, dist) }.map(_._1)
+      // Minimum walk (owner order, BetaStar f15604): a friend
+      // inside 1.2 tiles is already reached - the latch still
+      // ticks (both retreat writers share it), the arm ignores.
+      .filter { case (_, dist) => FixRetreat.holdReturn(unit.id, dist) && PackCohesion.worthWalking(dist) }.map(_._1)
     // Distant recall (owner order, BetaStar drift): a small healthy force
     // far from home walks the main instead of milling out there. Dying
     // hulls keep their flee, scouts keep their mission, solo blades keep

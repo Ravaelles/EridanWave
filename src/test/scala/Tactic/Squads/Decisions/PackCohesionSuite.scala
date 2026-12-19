@@ -247,6 +247,22 @@ class PackCohesionSuite extends AnyFunSuite {
     assert( ! PackCohesion.inApproach(distEdgePx = 257.0, rangePx = 192.0))
   }
 
+  test("rally walks need distance: past 1.2 tiles, cleared only past 0.3 from a neighbour") {
+    // Owner order (BetaStar f15604): Rallying (1) trading against
+    // Retreat every tick - a rally fires only when the walk is
+    // worth it (>= 1.2 tiles to the destination) and never while
+    // a combat unit already packs against the hull (< 0.3 edge).
+    assert(PackCohesion.minWalkTiles == 1.2)
+    assert( ! PackCohesion.worthWalking(1.19))
+    assert(PackCohesion.worthWalking(1.2))
+    assert(PackCohesion.worthWalking(9.0))
+    assert(PackCohesion.neighbourTiles == 0.3)
+    assert(PackCohesion.neighbourWithin(0.29))
+    assert(PackCohesion.neighbourWithin(0.0))
+    assert( ! PackCohesion.neighbourWithin(0.3))
+    assert( ! PackCohesion.neighbourWithin(2.0))
+  }
+
   test("the cohesion radius scales with pack size; company no longer stands it down") {
     // Owner order (Steamhammer split-snake): a five-hull line fits
     // a 3x3 patch - no hull stands past two tiles of the medoid,
