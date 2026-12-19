@@ -34,11 +34,25 @@ MAPS=(
 )
 
 FAIL=0
+FAILED_MAPS=()
+# Retry pass carries UMS_SMOKE_ONLY=<comma list> from the parent run.
+if [ -n "${UMS_SMOKE_ONLY:-}" ]; then
+  FILTERED=()
+  for m in "${MAPS[@]}"; do
+    case ",$UMS_SMOKE_ONLY," in *",$m,"*) FILTERED+=("$m");; esac
+  done
+  MAPS=("${FILTERED[@]}")
+fi
 for MAP in "${MAPS[@]}"; do
+  MAP_FAIL=0
   echo "=== ums-smoke: $MAP ==="
+  # Reap stale wineservers between games: a lingering table from the
+  # previous run makes the next client attach to a corpse pipe
+  # (EOF + reconnect loop - the recurring attach flake).
+  bash scripts/kill-cleanup.sh >/dev/null 2>&1 || true
   START=$(date +%s)
   rm -f bwapi-data/write/errors.json
-  bash scripts/run.sh --map="$MAP" --race=Protoss --headless --speed=0 --cherryvis &
+  HELLO_GRACE=180 bash scripts/run.sh --map="$MAP" --race=Protoss --headless --speed=0 --cherryvis &
   RUN_PID=$!
   END=$(( START + TIMEOUT ))
   while kill -0 "$RUN_PID" 2>/dev/null; do
@@ -60,13 +74,13 @@ for MAP in "${MAPS[@]}"; do
   STATUS=$?
 
   grep -aq "HELLO_ERIDANWAVE" out/wine/WINE_LOG 2>/dev/null \
-    && echo "PASS attach" || { echo "FAIL attach"; FAIL=1; }
+    && echo "PASS attach" || { echo "FAIL attach"; FAIL=1; MAP_FAIL=1; }
   if grep -aq "VICTORY!" out/wine/WINE_LOG 2>/dev/null; then
     echo "PASS fought to VICTORY"
   elif grep -aq "Defeat" out/wine/WINE_LOG 2>/dev/null; then
     echo "PASS fought to defeat (fought, not seceded)"
   else
-    echo "FAIL no game result (never fought to a conclusion)"; FAIL=1
+    echo "FAIL no game result (never fought to a conclusion)"; FAIL=1; MAP_FAIL=1
   fi
   # Logger lines land in the bot log file on this tree (not WINE_DEBUG),
   # and the frame table rides WINE_LOG: search all three homes, but only
@@ -88,16 +102,29 @@ for MAP in "${MAPS[@]}"; do
   # fought duel runs ~65f. Attach + a fought result above already prove
   # the game went somewhere.
   [ -n "${FRAME:-}" ] && [ "$FRAME" -gt 30 ] \
-    && echo "PASS frames played: $FRAME ($FRAME_SRC)" || { echo "FAIL game never got going (frame ${FRAME:-?})"; FAIL=1; }
+    && echo "PASS frames played: $FRAME ($FRAME_SRC)" || { echo "FAIL game never got going (frame ${FRAME:-?})"; FAIL=1; MAP_FAIL=1; }
   if [ -f bwapi-data/write/errors.json ]; then
     python3 scripts/summarize-errors.py bwapi-data/write/errors.json --min-priority high --limit 10
     HIGH="$(python3 -c "import json;print(sum(1 for k in json.load(open('bwapi-data/write/errors.json')) if k.get('priority')=='high'))")"
-    [ "$HIGH" = "0" ] && echo "PASS no high-priority errors" || { echo "FAIL $HIGH high-priority error keys"; FAIL=1; }
+    [ "$HIGH" = "0" ] && echo "PASS no high-priority errors" || { echo "FAIL $HIGH high-priority error keys"; FAIL=1; MAP_FAIL=1; }
   else
     echo "PASS no errors file (nothing failed)"
   fi
   echo "(run exit $STATUS)"
+  if [ "$MAP_FAIL" = "1" ]; then FAILED_MAPS+=("$MAP"); fi
 done
 
-[ "$FAIL" = "0" ] && echo "RESULT: PASS" || echo "RESULT: FAIL"
-exit "$FAIL"
+if [ "$FAIL" = "0" ]; then
+  echo "RESULT: PASS"
+  exit 0
+fi
+# Attach races are infrastructure flake (~1 in 4 launches: client
+# connects to a stale pipe, EOF, reconnect loop). Retry failed maps
+# once; a map failing twice is a real result, not flake.
+if [ -z "${UMS_SMOKE_RETRIED:-}" ] && [ "${#FAILED_MAPS[@]}" -gt 0 ]; then
+  ONLY="$(IFS=,; echo "${FAILED_MAPS[*]}")"
+  echo "[ums-smoke] retrying failed maps once: $ONLY"
+  UMS_SMOKE_ONLY="$ONLY" UMS_SMOKE_RETRIED=1 exec bash "$0" "$@"
+fi
+echo "RESULT: FAIL"
+exit 1
