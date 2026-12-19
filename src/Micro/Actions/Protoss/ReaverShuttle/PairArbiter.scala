@@ -114,9 +114,20 @@ object PairArbiter {
     threatTiles: Double = Double.PositiveInfinity,
     longTrip: Boolean = false,
     wound01: Double = 0.0,
-    stalledStaticDuel: Boolean = false): PairDirective = {
+    stalledStaticDuel: Boolean = false,
+    airPressured: Boolean = false): PairDirective = {
 
     if (shuttlePressured && loaded) {
+      // Air pressure keeps a ready hull aboard - the ride itself
+      // is the target. Ground pressure must not: a ground foe
+      // cannot touch the flying ride, and its gun band (the
+      // landing spot) sits deep inside the flee band, so pressure
+      // alone vetoed every mobile landing forever. The spot's own
+      // margin and berth gates still guard the doors.
+      if ((unloadOrdered || unloadSpotReady) && ! airPressured) {
+        return PairDirective(if (raid) RaidCarry else FollowArmy, UnloadHere)
+      }
+
       return PairDirective(Flee, RideAlong)
     }
 
@@ -215,7 +226,7 @@ object PairArbiter {
    */
   final case class FoeView(distTiles: Double, foeGunTiles: Double, reaverGunTiles: Double, isStatic: Boolean)
 
-  final case class ThreatView(distTiles: Double, rangeTiles: Double)
+  final case class ThreatView(distTiles: Double, rangeTiles: Double, isFlying: Boolean = false)
 
   final case class ShuttleView(
     posTiles: (Double, Double),
@@ -260,11 +271,28 @@ object PairArbiter {
    * hull, no threat inside the wound margin - and past the transport
    * berth, which vetoes the unload itself. The berth reaches further
    * than the gun, so the window is land-outside plus one step in.
+   *
+   * Mobile twin (owner order, the never-unload bug): a ground foe
+   * already inside the hull's gun reach of the drop point is a
+   * landing too - scarabs aboard, the same wound margin and berth
+   * veto. The band used to know statics only, so a loaded hull
+   * facing mobiles rode forever (the Reave verdict needs a closing
+   * faster foe and a confident forecast - standing defenders fire
+   * neither), and the mission path rejected the same ground on
+   * approach. One spot, both prey kinds; the executor re-checks
+   * this through landingReady before the doors open.
    */
-  private def spotReady(view: ReaverView): Boolean =
-    view.nearestStaticTiles.exists(s =>
+  private def spotReady(view: ReaverView): Boolean = {
+    val staticReady = view.nearestStaticTiles.exists(s =>
       ReaverShuttleStaticAttack.shouldLand(s, view.attackedRecently, view.threatTiles, view.wound01)
         && ! DropSafety.vetoLanding(Some(s)))
+    val mobileReady = view.scarabs > 0 &&
+      view.foes.exists(f =>
+        ! f.isStatic && f.distTiles <= f.reaverGunTiles &&
+          ReaverShuttleStaticAttack.shouldLand(f.distTiles, view.attackedRecently, view.threatTiles, view.wound01)) &&
+      ! view.nearestStaticTiles.exists(s => DropSafety.vetoLanding(Some(s)))
+    staticReady || mobileReady
+  }
 
   private def shotReady(scarabs: Int, activeScarab: Boolean, cooldownLeft: Int): Boolean =
     scarabs > 0 && ! activeScarab && cooldownLeft <= 0
@@ -274,6 +302,12 @@ object PairArbiter {
 
   private def pressured(threats: Seq[ThreatView]): Boolean =
     threats.exists(t => t.distTiles <= t.rangeTiles + fleeBandTiles)
+
+  /** Air pressure only (pure): a threat that can actually hit the
+    * flying ride inside the flee band - ground guns never count,
+    * however close their band edge reads. */
+  private def pressuredByAir(threats: Seq[ThreatView]): Boolean =
+    threats.exists(t => t.isFlying && t.distTiles <= t.rangeTiles + fleeBandTiles)
 
   /**
    * Bond resolution, Shuttle side (pure): the mate is the nearest
@@ -295,6 +329,12 @@ object PairArbiter {
 
   def resolveShuttle(shuttle: ShuttleView, reavers: Seq[ReaverView], raid: Boolean, baitRide: Boolean, baseless: Boolean = false): PairDirective = {
     val mate = nearestMate(shuttle, reavers, baseless)
+    // The loaded side of the landing (owner order): the shuttle
+    // resolves on the same spot facts the hull does, or the ride
+    // flees a landing its own cargo is executing.
+    val loadedMate = Maff.minBy(reavers.view.filter(r =>
+      r.loaded && ReaverShuttlePair.sameSquadOrUnstaffed(shuttle.squadKey, r.squadKey, baseless)))(
+      r => distTiles(shuttle.posTiles, r.posTiles))
     val foe = mate.flatMap(m => nearestFoe(m.foes))
     // One verdict per pair: the Shuttle reads the same stalled-trip
     // facts the Reaver resolves on, or the two disagree mid-duel - the
@@ -316,7 +356,9 @@ object PairArbiter {
       threatTiles       = mate.flatMap(m => Maff.minBy(m.foes)(_.distTiles)).map(_.distTiles).getOrElse(Double.PositiveInfinity),
       longTrip          = mate.exists(_.longTrip),
       wound01           = mate.map(_.wound01).getOrElse(0.0),
-      stalledStaticDuel = stalledMate(mate))
+      stalledStaticDuel = stalledMate(mate),
+      unloadSpotReady   = loadedMate.exists(spotReady),
+      airPressured      = pressuredByAir(shuttle.threats))
   }
 
   /**
@@ -339,7 +381,8 @@ object PairArbiter {
         raid              = raid,
         baitRide          = false,
         unloadOrdered     = reaver.unloadOrdered,
-        unloadSpotReady   = spotReady(reaver))
+        unloadSpotReady   = spotReady(reaver),
+        airPressured      = reaver.bond.exists(b => pressuredByAir(b.threats)))
 
       return out
     }
@@ -415,7 +458,8 @@ object PairArbiter {
       shuttle.matchups.threats.view.filter(t => t.likelyStillThere && t.canAttack(shuttle)).map(t =>
         ThreatView(
           shuttle.pixelDistanceEdge(t) * Maff.inv32,
-          t.pixelRangeAgainst(shuttle) * Maff.inv32)).toSeq)
+          t.pixelRangeAgainst(shuttle) * Maff.inv32,
+          t.flying)).toSeq)
 
   private def reaverView(reaver: FriendlyUnitInfo, bond: Option[ShuttleView] = None): ReaverView =
     ReaverView(

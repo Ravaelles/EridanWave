@@ -20,7 +20,8 @@ class PairArbiterSuite extends AnyFunSuite {
     boardLocked: Boolean = false,
     threatTiles: Double = Double.PositiveInfinity,
     longTrip: Boolean = false,
-    wound01: Double = 0.0): PairArbiter.PairDirective =
+    wound01: Double = 0.0,
+    airPressured: Boolean = false): PairArbiter.PairDirective =
     PairArbiter.decide(
       loaded,
       mateOnFoot,
@@ -37,7 +38,8 @@ class PairArbiterSuite extends AnyFunSuite {
       boardLocked,
       threatTiles,
       longTrip,
-      wound01)
+      wound01,
+      airPressured = airPressured)
 
   test("a pressured loaded pair flees with the hull aboard") {
     val out = decide(loaded = true, shuttlePressured = true, raid = true)
@@ -131,10 +133,19 @@ class PairArbiterSuite extends AnyFunSuite {
     assert(decide(loaded = true, unloadOrdered = true).shuttle == PairArbiter.FollowArmy)
   }
 
-  test("pressure keeps a ready hull aboard") {
-    val out = decide(loaded = true, shuttlePressured = true, unloadSpotReady = true)
+  test("air pressure keeps a ready hull aboard") {
+    val out = decide(loaded = true, shuttlePressured = true, unloadSpotReady = true, airPressured = true)
     assert(out.shuttle == PairArbiter.Flee)
     assert(out.reaver == PairArbiter.RideAlong)
+  }
+
+  test("ground pressure does not pin a ready landing") {
+    // A ground foe sits inside the flee band at gun reach by
+    // construction; pinning the landing on that pressure is what
+    // kept loaded hulls aboard against mobiles for months.
+    val out = decide(loaded = true, shuttlePressured = true, unloadSpotReady = true)
+    assert(out.reaver == PairArbiter.UnloadHere)
+    assert(out.shuttle == PairArbiter.FollowArmy)
   }
 
   test("landing flags mean nothing on foot") {
@@ -160,14 +171,15 @@ class PairArbiterSuite extends AnyFunSuite {
     threats: Seq[PairArbiter.ThreatView] = Seq.empty): PairArbiter.ShuttleView =
     PairArbiter.ShuttleView(pos, squad, aboard, threats)
 
-  private def threat(dist: Double, range: Double = 5.0): PairArbiter.ThreatView =
-    PairArbiter.ThreatView(dist, range)
+  private def threat(dist: Double, range: Double = 5.0, flying: Boolean = false): PairArbiter.ThreatView =
+    PairArbiter.ThreatView(dist, range, flying)
 
   private def reaverView(
     pos: (Double, Double) = (30.0, 0.0),
     squad: Option[Int] = Some(1),
     loaded: Boolean = false,
     bond: Option[PairArbiter.ShuttleView] = None,
+    scarabs: Int = 1,
     wound01: Double = 0.0,
     unloadOrdered: Boolean = false,
     nearestStaticTiles: Option[Double] = None,
@@ -177,7 +189,7 @@ class PairArbiterSuite extends AnyFunSuite {
     longTrip: Boolean = false,
     stalledShot: Boolean = false,
     foes: Seq[PairArbiter.FoeView] = Seq.empty): PairArbiter.ReaverView =
-    PairArbiter.ReaverView(pos, squad, loaded, bond, 1, activeScarab = false, 0, wound01, unloadOrdered, nearestStaticTiles, attackedRecently, boardLocked, threatTiles, longTrip, stalledShot, foes)
+    PairArbiter.ReaverView(pos, squad, loaded, bond, scarabs, activeScarab = false, 0, wound01, unloadOrdered, nearestStaticTiles, attackedRecently, boardLocked, threatTiles, longTrip, stalledShot, foes)
 
   test("resolve: an unbonded hull sees the free same-squad ride") {
     val ride = shuttleView()
@@ -250,6 +262,81 @@ class PairArbiterSuite extends AnyFunSuite {
   test("resolve: past the kill band there is no landing") {
     val out = PairArbiter.resolveReaver(
       reaverView(loaded = true, nearestStaticTiles = Some(20.0)),
+      Seq(shuttleView()),
+      raid = false)
+    assert(out.reaver == PairArbiter.RideAlong)
+  }
+
+  test("resolve: a loaded hull unloads to fight a mobile foe inside its gun") {
+    // Owner order (months-long never-unload bug): the landing band
+    // knew only statics, so a loaded Reaver facing mobiles rode
+    // forever. A ground foe inside gun reach of the drop point,
+    // scarabs aboard, no static berth violated: the hull gets out.
+    val foe = PairArbiter.FoeView(distTiles = 7.0, foeGunTiles = 4.0, reaverGunTiles = 8.0, isStatic = false)
+    val out = PairArbiter.resolveReaver(
+      reaverView(loaded = true, threatTiles = 7.0, foes = Seq(foe)),
+      Seq(shuttleView()),
+      raid = false)
+    assert(out.reaver == PairArbiter.UnloadHere)
+  }
+
+  test("resolve: a mobile foe past gun reach keeps the hull aboard") {
+    val foe = PairArbiter.FoeView(distTiles = 9.0, foeGunTiles = 4.0, reaverGunTiles = 8.0, isStatic = false)
+    val out = PairArbiter.resolveReaver(
+      reaverView(loaded = true, threatTiles = 9.0, foes = Seq(foe)),
+      Seq(shuttleView()),
+      raid = false)
+    assert(out.reaver == PairArbiter.RideAlong)
+  }
+
+  test("resolve: a scarabless loaded hull stays aboard against mobiles") {
+    val foe = PairArbiter.FoeView(distTiles = 7.0, foeGunTiles = 4.0, reaverGunTiles = 8.0, isStatic = false)
+    val out = PairArbiter.resolveReaver(
+      reaverView(loaded = true, scarabs = 0, threatTiles = 7.0, foes = Seq(foe)),
+      Seq(shuttleView()),
+      raid = false)
+    assert(out.reaver == PairArbiter.RideAlong)
+  }
+
+  test("resolve: a static berth vetoes the mobile landing too") {
+    val foe = PairArbiter.FoeView(distTiles = 7.0, foeGunTiles = 4.0, reaverGunTiles = 8.0, isStatic = false)
+    val out = PairArbiter.resolveReaver(
+      reaverView(loaded = true, nearestStaticTiles = Some(5.0), threatTiles = 7.0, foes = Seq(foe)),
+      Seq(shuttleView()),
+      raid = false)
+    assert(out.reaver == PairArbiter.RideAlong)
+  }
+
+  test("resolve: ground pressure on the ride does not veto the mobile landing") {
+    // The SE shape: hydras that can hit air stand inside the flee
+    // band at gun reach of the drop point - the hull still gets out.
+    val foe = PairArbiter.FoeView(distTiles = 7.0, foeGunTiles = 4.0, reaverGunTiles = 8.0, isStatic = false)
+    val ride = shuttleView(threats = Seq(threat(dist = 7.0, range = 4.0)))
+    val out = PairArbiter.resolveReaver(
+      reaverView(loaded = true, bond = Some(ride), threatTiles = 7.0, foes = Seq(foe)),
+      Seq(ride),
+      raid = false)
+    assert(out.reaver == PairArbiter.UnloadHere)
+  }
+
+  test("resolve: air pressure on the ride vetoes the mobile landing") {
+    val foe = PairArbiter.FoeView(distTiles = 7.0, foeGunTiles = 4.0, reaverGunTiles = 8.0, isStatic = false)
+    val ride = shuttleView(threats = Seq(threat(dist = 7.0, range = 4.0, flying = true)))
+    val out = PairArbiter.resolveReaver(
+      reaverView(loaded = true, bond = Some(ride), threatTiles = 7.0, foes = Seq(foe)),
+      Seq(ride),
+      raid = false)
+    assert(out.reaver == PairArbiter.RideAlong)
+    assert(out.shuttle == PairArbiter.Flee)
+  }
+
+  test("resolve: the wound margin holds a hurt hull aboard against close mobiles") {
+    // Same landing band as the static arm: a fully wounded hull
+    // needs the nearest threat past the widened margin, or the
+    // drop donates it before the first scarab leaves.
+    val foe = PairArbiter.FoeView(distTiles = 7.0, foeGunTiles = 4.0, reaverGunTiles = 8.0, isStatic = false)
+    val out = PairArbiter.resolveReaver(
+      reaverView(loaded = true, wound01 = 1.0, threatTiles = 7.0, foes = Seq(foe)),
       Seq(shuttleView()),
       raid = false)
     assert(out.reaver == PairArbiter.RideAlong)
