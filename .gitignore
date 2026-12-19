@@ -26,3 +26,4 @@
 dependency-reduced-pom.xml
 
 __pycache__/
+/dashboard/data/
