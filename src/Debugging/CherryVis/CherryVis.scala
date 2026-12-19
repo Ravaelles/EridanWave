@@ -28,6 +28,7 @@ object CherryVis {
   private val lastDecision  = new mutable.HashMap[Int, String]
   private val lastOrders    = new mutable.HashMap[Int, String]
   private val knownUnits    = new mutable.HashSet[Int]
+  private val rearmedUnits  = new mutable.HashSet[Int]
   private var lastStrategy  = ""
 
   def enabled: Boolean = With.configuration != null && With.configuration.cherryVis && ! With.umsMode
@@ -42,6 +43,8 @@ object CherryVis {
     lastDecision.clear()
     lastOrders.clear()
     knownUnits.clear()
+    rearmedUnits.clear()
+    Debugging.Probe.reset()
     lastStrategy = ""
   }
 
@@ -63,7 +66,12 @@ object CherryVis {
    * (same client object short-circuits before any string is built).
    */
   def noteOwner(unitId: Int, owner: Any): Unit = {
+    // Manager changes ride the probe too: UMS games emit no trace, so
+    // the active intent-client would otherwise be invisible there.
+    // Change-only like the trace channel below (the probe dedups).
+    Debugging.Probe.note("Owner", unitId, shortName(owner))
     if ( ! enabled) return
+
     val ref = owner.asInstanceOf[AnyRef]
     if (lastOwnerRef.getOrElse(unitId, null) eq ref) return
     lastOwnerRef(unitId) = ref
@@ -71,6 +79,11 @@ object CherryVis {
     if (lastOwner.getOrElse(unitId, "") != name) {
       lastOwner(unitId) = name
       trace.logManager(With.frame, unitId, name)
+      // The viewer Task tab reads this: one id per managing class, shared
+      // by its whole crew, so the tab lists managers instead of reasons.
+      // Reasons ride the unit log (decision) instead - the tab answers
+      // "who controls the unit", the log answers "why this behavior".
+      trace.logTask(With.frame, unitId, name, name)
     }
   }
 
@@ -79,7 +92,11 @@ object CherryVis {
    * Change-only like the owner above.
    */
   def noteBehavior(unitId: Int, behavior: Any): Unit = {
+    // Actions ride the probe too: UMS games emit no trace, so the top-level
+    // intent action would otherwise be invisible there (same as owners).
+    Debugging.Probe.note("Action", unitId, shortName(behavior))
     if ( ! enabled) return
+
     val ref = behavior.asInstanceOf[AnyRef]
     if (lastBehaviorRef.getOrElse(unitId, null) eq ref) return
     lastBehaviorRef(unitId) = ref
@@ -144,13 +161,38 @@ object CherryVis {
     } catch { case exception: Exception => With.logger.onException(exception) }
   }
 
+  /**
+   * First-seen records feed the viewer match (same type within 25px at
+   * the recorded frame, no retry). A mobile unit at completion still
+   * reports its producer position - a crowd the viewer matches nothing
+   * in, so every late unit reads "i???" while frame-0 seeds match.
+   * Statics record at once (position never changes); mobiles defer
+   * seven frames past completion until walked out with a position of
+   * their own. Dead or gone by then drop silently. Capability is read
+   * off the class, never the state: canMove needs aliveAndComplete,
+   * so a training unit would take the immediate branch at its
+   * producer. (Ported from f/step-a with the CherryVis parity pass.)
+   */
   private def noteFirstSeen(units: Iterable[UnitInfo]): Unit = {
     units.foreach(unit => {
       if (knownUnits.add(unit.id)) {
-        trace.firstSeen.record(With.frame, unit.id, unit.unitClass.id, unit.pixel.x, unit.pixel.y)
-        trace.firstSeen.noteEngineId(unit.id, unit.id)
+        if ( ! unit.unitClass.canMove) recordFirstSeen(unit)
+        else trace.firstSeen.defer(unit.id, With.frame)
+      } else if (unit.complete && unit.unitClass.canMove && rearmedUnits.add(unit.id)) {
+        // Completion re-arms the deferral: a unit training past the first
+        // window would otherwise drop out of pending and never record.
+        trace.firstSeen.defer(unit.id, With.frame)
       }
     })
+    import scala.collection.JavaConverters._
+    trace.firstSeen.pollDue(With.frame).asScala.foreach(id => {
+      With.units.getId(id).filter(u => u.alive && u.complete).foreach(recordFirstSeen)
+    })
+  }
+
+  private def recordFirstSeen(unit: UnitInfo): Unit = {
+    trace.firstSeen.record(With.frame, unit.id, unit.unitClass.id, unit.pixel.x, unit.pixel.y)
+    trace.firstSeen.noteEngineId(unit.id, unit.id)
   }
 
   /**
