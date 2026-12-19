@@ -105,6 +105,17 @@ final case class UnitClass(base: UnitType) extends UnitClassProxy(base) with Uni
     Zerg.InfestedTerran)
     .contains(this)
 
+  /**
+   * Outer splash radius of the ground weapon, in pixels (the Scarab's for
+   * the Reaver, like its damage); 0 without ground radial splash.
+   * Air-only splashers read 0 here - the engine models ground splash only.
+   * (Ported from EridanWave with the StarEngine harness.)
+   */
+  lazy val splashOuterPx: Double =
+    if (this == Protoss.Reaver) Protoss.Scarab.groundSplashRadius25
+    else if (dealsRadialSplashDamage) groundSplashRadius25
+    else 0.0
+
   lazy val maxTotalHealth: Int = maxHitPoints + maxShields
   
   lazy val hitPointsHealthRatio : Double = {
