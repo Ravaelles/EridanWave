@@ -5,7 +5,7 @@ import Debugging.Visualizations.Colors
 import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Points.{Pixel, Tile, TileRectangle}
-import bwapi.Color
+import bwapi.{Color, Text}
 
 object DrawMap {
   
@@ -106,9 +106,10 @@ object DrawMap {
     drawBackground  : Boolean = false,
     backgroundColor : Color = Colors.DefaultGray,
     drawBorder      : Boolean = false,
-    borderColor     : Color = Colors.DefaultGray): Unit = {
+    borderColor     : Color = Colors.DefaultGray,
+    textColor       : Option[Text] = None): Unit = {
     if (irrelevant(position)) return
-    labelBox(Vector(text), position, drawBackground, backgroundColor, drawBorder, borderColor)
+    labelBox(Vector(text), position, drawBackground, backgroundColor, drawBorder, borderColor, textColor)
   }
 
   def labelDot(
@@ -129,7 +130,8 @@ object DrawMap {
     drawBackground  : Boolean = false,
     backgroundColor : Color = Colors.DefaultGray,
     drawBorder      : Boolean = false,
-    borderColor     : Color = Colors.DefaultGray): Unit = {
+    borderColor     : Color = Colors.DefaultGray,
+    textColor       : Option[Text] = None): Unit = {
 
     if (irrelevant(position)) return
     
@@ -160,10 +162,19 @@ object DrawMap {
         borderColor,
         false)
     }
-    With.game.drawTextMap(
-      textX,
-      textY,
-      textLines.map(Asciify.apply).mkString("\n"))
+    textColor match {
+      case Some(color) =>
+        With.game.drawTextMap(
+          textX,
+          textY,
+          textLines.map(Asciify.apply).mkString("\n"),
+          color)
+      case None =>
+        With.game.drawTextMap(
+          textX,
+          textY,
+          textLines.map(Asciify.apply).mkString("\n"))
+    }
   }
   
   def tileRectangle(rectangle: TileRectangle, color: Color, margin: Int = 0): Unit = {

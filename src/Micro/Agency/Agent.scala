@@ -52,8 +52,21 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
   var lastAction  : Option[String]   = None
   val actions     : ArrayBuffer[String] = new ArrayBuffer[String]()
 
+  /**
+   * Feet-only acts: execution that never owns a frame - the HUD and the
+   * chains read behaviors, not movement.
+   */
+  private val feetOnly: Set[String] = Set("Travel")
+
+  def isFeetOnly(value: String): Boolean = feetOnly.contains(value)
+
+  /** Recent action history, newest last: entries carry their frame
+    * (89-Walk, 90-Volley); change-only and capped (AgentActionLog). */
+  var actionLog: Vector[(Int, String)] = Vector.empty
+
   def act(value: String): Unit = {
     actions += value
+    actionLog = AgentActionLog.record(actionLog, With.frame, value)
     lastAction = Some(value)
   }
 
@@ -90,6 +103,8 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
     toNuke    = unit.intent.toNuke
     if ( ! combat.tryDodge()) unit.intent.action(unit)
     Debugging.CherryVis.CherryVis.noteBehavior(unit.id, unit.intent.action)
+    val chain = actions.distinct.filterNot(isFeetOnly)
+    if (chain.nonEmpty) Debugging.CherryVis.CherryVis.decision(unit.id, chain.mkString("/"))
   }
 
   /////////////

@@ -5,6 +5,7 @@ import Debugging.Visualizations.Views.DebugView
 import Debugging.Visualizations.{Colors, Forces}
 import Lifecycle.With
 import Mathematics.Maff
+import Micro.Agency.AgentActionLog
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import bwapi.Color
 
@@ -46,12 +47,12 @@ object ShowUnitsFriendly extends DebugView {
 
     var labelY = -28
     
-    def drawNextLabel(value: String): Unit = {
-      DrawMap.label(value, origin.add(0, labelY), drawBackground = false)
+    def drawNextLabel(value: String, textColor: Option[bwapi.Text] = None): Unit = {
+      DrawMap.label(value, origin.add(0, labelY), drawBackground = false, textColor = textColor)
       labelY += 7
     }
 
-    marker.foreach(drawNextLabel)
+    marker.foreach(m => drawNextLabel(m))
 
     if (showLeaders) {
       if (agent.leader().contains(unit)) {
@@ -102,7 +103,14 @@ object ShowUnitsFriendly extends DebugView {
 
     if (showFightReason)  drawNextLabel(if (unit.battle.isDefined) unit.agent.fightReason else "")
     if (showClient)       drawNextLabel(unit.friendly.map(_.client.toString).getOrElse(""))
-    if (showAction)       drawNextLabel(agent.lastAction.getOrElse(""))
+    // Action history (owner order, Atlantis style, ported from
+    // f/step-a): newest entry yellow, older entries gray, so a
+    // one-frame behavior stays readable above the hull.
+    if (showAction) {
+      val logged = agent.actionLog.filter { case (_, action) => ! agent.isFeetOnly(action) }.takeRight(AgentActionLog.historySize).reverse
+      logged.headOption.foreach { case (frame, action) => drawNextLabel(AgentActionLog.label(frame, action), Some(bwapi.Text.Yellow)) }
+      logged.drop(1).foreach { case (frame, action) => drawNextLabel(AgentActionLog.label(frame, action), Some(bwapi.Text.Grey)) }
+    }
     if (showOrder)        drawNextLabel(unit.order.toString)
 
     if (showDistance) {
