@@ -32,11 +32,22 @@ object ZealotRushTargets {
     chasers.size > helpNear
   }
 
+  /**
+   * Fightable target (pure flags for the suite, owner order,
+   * Steamhammer f10619): a Dark Templar is a rush target only
+   * while detected - in sight but undetected it is unseen kill
+   * ground (AvoidDarkTemplar owns it), and the rush walks at
+   * the destination instead of swinging at air.
+   */
+  def isFightableTarget(isDarkTemplar: Boolean, detected: Boolean): Boolean =
+    ! isDarkTemplar || detected
+
   /** The chaser worth killing: cheapest health, adjusted for the walk in. */
   def best(zealot: FriendlyUnitInfo): Option[UnitInfo] = {
     val targets = zealot.matchups.targets
       .filter(_.canAttack(zealot))
       .filter(_.visible)
+      .filter(t => isFightableTarget(Protoss.DarkTemplar(t), t.detected))
       .filter(worthWalkingTo(zealot, _))
     val rows = targets.map(t => RushPick(
       id = t.id,

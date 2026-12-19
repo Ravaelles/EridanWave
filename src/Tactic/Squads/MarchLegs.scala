@@ -206,7 +206,11 @@ object MarchLegs extends BehaviorContract {
     val approachNow = PackCohesion.hasApproachTarget(unit)
     val contactHold = MarchDress.holdForContact(
       approachNow,
-      unit.matchups.threatsInRange.exists(_.canAttack(unit))) &&
+      // Undetected blades never hold the march (owner order,
+      // Steamhammer f10619): a threat we cannot hit must not pin
+      // the hull in place - AvoidDarkTemplar owns that ground.
+      unit.matchups.threatsInRange.exists(t =>
+        t.canAttack(unit) && (! Protoss.DarkTemplar(t) || t.detected))) &&
       MarchDress.holdsContactVsZerg(Protoss.Dragoon(unit), With.enemies.exists(_.isZerg), staticOnlyContact) &&
       unit.canAttack &&
       // Wall-in owns its frames outright (owner order, BetaStar):

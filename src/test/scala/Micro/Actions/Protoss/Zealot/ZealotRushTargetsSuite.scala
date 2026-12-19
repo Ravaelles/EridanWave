@@ -17,4 +17,15 @@ class ZealotRushTargetsSuite extends AnyFunSuite {
     assert(ZealotRushTargets.rankStaticFirst(Seq(drone, farSunken)) == Some(1))
     assert(ZealotRushTargets.rankStaticFirst(Seq.empty) == None)
   }
+
+  test("the rush never walks at an undetected blade") {
+    // Owner order (Steamhammer f10619): a Dark Templar is a rush
+    // target only while detected - in sight but undetected it
+    // is unseen kill ground (AvoidDarkTemplar owns it), and the
+    // rush walks past the memory instead of swinging at air.
+    assert(ZealotRushTargets.isFightableTarget(isDarkTemplar = true, detected = true))
+    assert( ! ZealotRushTargets.isFightableTarget(isDarkTemplar = true, detected = false))
+    assert(ZealotRushTargets.isFightableTarget(isDarkTemplar = false, detected = false))
+    assert(ZealotRushTargets.isFightableTarget(isDarkTemplar = false, detected = true))
+  }
 }
