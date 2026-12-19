@@ -62,6 +62,23 @@ object RetreatVerdict extends PerGame with BehaviorContract {
     nearestEnemyWarriorTiles > lonelyTiles
 
   /**
+   * Visible-contact bar, in tiles (owner order, BetaStar f7825 flap):
+   * with no VISIBLE enemy inside twenty tiles of the hull there is
+   * nothing to retreat from, so retreat is not considered at all - the
+   * bus neither enters nor sustains a verdict on fog memories, however
+   * the release hysteresis reads the last fight. The pack stood dozens
+   * of tiles from the nearest enemy while Rallying to pack medoid and
+   * Retreat traded every planning tick, cohesion never closing,
+   * because a remembered foe inside the eval window kept the advantage
+   * under the release bar forever. One bar for every reader: entry,
+   * sustain and the technique flee all read it.
+   */
+  val visibleContactTiles: Double = 20.0
+
+  def visibleContact(nearestVisibleEnemyTiles: Double): Boolean =
+    nearestVisibleEnemyTiles <= visibleContactTiles
+
+  /**
    * No-contact bar, in tiles (owner order): with no enemy unit inside
    * fifteen ground tiles of the hull there is nothing to retreat from -
    * back-line dragoons never route while the army fights ahead of them.
@@ -222,9 +239,16 @@ object RetreatVerdict extends PerGame with BehaviorContract {
    * sim verdict flickering Yes/No on noise at parity cannot re-arm the
    * whole army every dozen frames. Same advantage read on both arms.
    */
-  def update(id: Int, rawHold: Boolean, frame: Int, toArmy: Boolean = true, advantageRatio: Double = Double.PositiveInfinity, distMainTiles: Double = Double.PositiveInfinity): Unit = {
+  def update(id: Int, rawHold: Boolean, frame: Int, toArmy: Boolean = true, advantageRatio: Double = Double.PositiveInfinity, distMainTiles: Double = Double.PositiveInfinity, nearestVisibleEnemyTiles: Double = 0.0): Unit = {
     val wasHolding = lastRaw.getOrElse(id, rawHold)
-    val effectiveHold = RetreatRelease.keepHolding(wasHolding, rawHold, advantageRatio, distMainTiles)
+    // Visible-contact gate (owner order): no visible enemy inside
+    // twenty tiles means no retreat at all - neither a fresh vote nor
+    // a hysteresis-sustained one. Fog memories never hold the bus.
+    // The zero default reads as contact, same convention as the
+    // shouldHold distance defaults; both production arms pass the
+    // live read every tick.
+    val effectiveHold = visibleContact(nearestVisibleEnemyTiles) &&
+      RetreatRelease.keepHolding(wasHolding, rawHold, advantageRatio, distMainTiles)
     if (frame != armyFrame) {
       if (armyFrame != Int.MinValue && armyRaw != closedRaw) {
         if ( ! armyRaw) armyEdgeFrame = armyFrame

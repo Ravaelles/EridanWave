@@ -205,6 +205,11 @@ object RetreatVote {
         advantageRatio = RetreatVerdict.advantageOrMax(
           unit.combatEval(),
           noArmedFoeNear),
-        distMainTiles = RetreatHome.distMainTiles(unit))
+        distMainTiles = RetreatHome.distMainTiles(unit),
+        // Visible-contact gate (owner order): no live enemy inside
+        // twenty tiles, this tick neither enters nor sustains a
+        // retreat - fog memories cannot hold the bus. Same read as
+        // the march arm below, or the arms disagree about contact.
+        nearestVisibleEnemyTiles = RetreatHome.nearestVisibleEnemyTiles(unit))
   }
 }

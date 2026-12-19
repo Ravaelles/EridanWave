@@ -253,6 +253,33 @@ class RetreatVerdictSuite extends AnyFunSuite {
     assert(hold(nearestEnemyGroundTiles = 14.9, nearestArmedTiles = 3.0))
   }
 
+  test("no visible enemy inside twenty tiles: the bus neither enters nor sustains a retreat") {
+    // Owner order (BetaStar f7825 flap): the pack stood dozens of tiles
+    // from the nearest enemy and still spiralled Rallying to pack medoid
+    // / Retreat every planning tick - the release hysteresis sustained
+    // the verdict on fog-memory readings alone, so cohesion never
+    // closed. No VISIBLE enemy inside twenty tiles means retreat is
+    // not considered at all: entry blocked, held verdict released.
+    assert(RetreatVerdict.visibleContactTiles == 20.0)
+    assert(RetreatVerdict.visibleContact(20.0))
+    assert( ! RetreatVerdict.visibleContact(20.01))
+    assert( ! RetreatVerdict.visibleContact(Double.PositiveInfinity))
+    RetreatVerdict.reset()
+    RetreatVerdict.update(id = 7, rawHold = true, frame = 100, nearestVisibleEnemyTiles = 25.0)
+    RetreatVerdict.update(id = 8, rawHold = false, frame = 101, nearestVisibleEnemyTiles = 25.0)
+    assert( ! RetreatVerdict.heldArmy(frame = 101))
+    // Sustained at parity while contact lasts, released the same tick
+    // the visible enemy leaves twenty tiles - fog advantage cannot
+    // keep the army walking home after that.
+    RetreatVerdict.reset()
+    RetreatVerdict.update(id = 7, rawHold = true, frame = 100, advantageRatio = 1.0, nearestVisibleEnemyTiles = 5.0)
+    for (f <- 101 to 150) RetreatVerdict.update(id = 7, rawHold = false, frame = f, advantageRatio = 1.0, nearestVisibleEnemyTiles = 5.0)
+    assert(RetreatVerdict.heldArmy(frame = 150))
+    RetreatVerdict.update(id = 7, rawHold = false, frame = 151, advantageRatio = 1.0, nearestVisibleEnemyTiles = 25.0)
+    RetreatVerdict.update(id = 8, rawHold = false, frame = 152, nearestVisibleEnemyTiles = 25.0)
+    assert( ! RetreatVerdict.heldArmy(frame = 152 + RetreatVerdict.holdFrames + 1))
+  }
+
   test("early cannons hold fresh dragoons, holed ones route unless the wall is on") {
     // Owner order (PvP): before nine minutes with Dragoons out and a
     // known Cannon the line holds - fresh hulls chew, only holed ones

@@ -18,10 +18,11 @@ class TechniqueLadderSuite extends AnyFunSuite {
     var stormHold = false
     var canFlee = true
     var retreatPermitted = false
+    var visibleContact = true
     def decide: Techniques.Technique = TechniqueLadder.decide(
       canMove, latchRetreat, verdictRetreat, standGroundNow, tankLeave,
       shouldFight, hasTarget, safePassage, targetInRange, stormHold,
-      canFlee, retreatPermitted)
+      canFlee, retreatPermitted, visibleContact)
   }
 
   test("an immobile hull fights in place") {
@@ -63,6 +64,20 @@ class TechniqueLadderSuite extends AnyFunSuite {
     assert(walk.decide == Techniques.Walk)
     val flee = base; flee.retreatPermitted = true
     assert(flee.decide == Techniques.Flee)
+  }
+
+  test("no visible enemy near means no flee, whatever the latch remembers") {
+    // Owner order (BetaStar f7825 flap): with no VISIBLE enemy inside
+    // twenty tiles the hull does not flee - a latched, held or merely
+    // permitted retreat all stand down and the march owns the frame.
+    val latched = base; latched.latchRetreat = true; latched.visibleContact = false
+    assert(latched.decide == Techniques.Walk)
+    val held = base; held.verdictRetreat = true; held.visibleContact = false
+    assert(held.decide == Techniques.Walk)
+    val permitted = base; permitted.retreatPermitted = true; permitted.visibleContact = false
+    assert(permitted.decide == Techniques.Walk)
+    val seen = base; seen.latchRetreat = true; seen.visibleContact = true
+    assert(seen.decide == Techniques.Flee)
   }
 
   test("nothing claimed means walk") {

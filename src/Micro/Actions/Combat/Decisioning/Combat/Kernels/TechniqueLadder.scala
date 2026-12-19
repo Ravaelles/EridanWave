@@ -23,14 +23,17 @@ object TechniqueLadder {
     targetInRange: Boolean,
     stormHold: Boolean,
     canFlee: Boolean,
-    retreatPermitted: Boolean): Technique =
+    retreatPermitted: Boolean,
+    visibleContact: Boolean = true): Technique =
     if ( ! canMove)                                     Fight
     // Latched retreat: once falling back, hold Flee until clear of the
     // deepest threat with margin and the army verdict says fight (or the
-    // duel is confident enough to turn inside contact).
-    else if (latchRetreat)                              Flee
+    // duel is confident enough to turn inside contact). No visible
+    // enemy inside twenty tiles stands every flee down (owner order):
+    // a latch remembering a fog foe never routes a hull alone.
+    else if (latchRetreat && visibleContact)            Flee
     // Held verdict owns the duel above the fresh skirmish vote.
-    else if (verdictRetreat)                            Flee
+    else if (verdictRetreat && visibleContact)          Flee
     // Single tank verdict: LEAVE walks out through Fallback.
     // FIGHT falls through to the normal duel below.
     else if ( ! standGroundNow && tankLeave)            Fallback
@@ -44,7 +47,8 @@ object TechniqueLadder {
     // pick the duel up.
     else if (standGroundNow)                            Fight
     // No permission, no retreat: the frame belongs to the march.
-    // Dying hulls and known hard counters keep the old Flee.
-    else if (retreatPermitted)                          Flee
+    // Dying hulls and known hard counters keep the old Flee - under
+    // visible contact only, like every flee above.
+    else if (retreatPermitted && visibleContact)        Flee
     else                                                Walk
 }

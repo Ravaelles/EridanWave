@@ -2,6 +2,7 @@ package Tactic.Squads.Decisions
 
 import Information.Battles.ArmyStrength
 import Lifecycle.{PerGame, With}
+import Mathematics.Maff
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 import scala.collection.mutable
@@ -36,16 +37,26 @@ object RetreatHome extends PerGame {
   private var memoFrame: Int = Int.MinValue
   private val memoLocal = new mutable.HashMap[Int, Double]()
   private val memoDist = new mutable.HashMap[Int, Double]()
+  private val memoVisible = new mutable.HashMap[Int, Double]()
 
   private def memoized(unit: FriendlyUnitInfo): (Double, Double) = {
     if (With.frame != memoFrame) {
       memoFrame = With.frame
       memoLocal.clear()
       memoDist.clear()
+      memoVisible.clear()
     }
     val id = unit.id
     (memoLocal.getOrElseUpdate(id, computeLocal(unit)),
       memoDist.getOrElseUpdate(id, computeDist(unit)))
+  }
+
+  private def memoizedVisible(unit: FriendlyUnitInfo): Double = {
+    // Same vintage as the other two reads: one frame memo, cleared
+    // with them, so both verdict arms and the technique read the
+    // same visible-contact number for a hull in a frame.
+    memoized(unit)
+    memoVisible.getOrElseUpdate(unit.id, computeVisible(unit))
   }
 
   /**
@@ -82,6 +93,26 @@ object RetreatHome extends PerGame {
    */
   def distMainTiles(unit: FriendlyUnitInfo): Double =
     memoized(unit)._2
+
+  /**
+   * Nearest VISIBLE enemy, in edge tiles (owner order): live eyes
+   * only - fog memories never count, so a remembered foe cannot
+   * sustain a retreat the eyes left behind. Non-buildings only:
+   * masonry keeps its own game, as every other contact read here.
+   * Memoized per hull per frame beside the reads above.
+   */
+  def nearestVisibleEnemyTiles(unit: FriendlyUnitInfo): Double =
+    memoizedVisible(unit)
+
+  /** Visible contact (owner order): a live enemy inside the bar. */
+  def visibleContact(unit: FriendlyUnitInfo): Boolean =
+    RetreatVerdict.visibleContact(nearestVisibleEnemyTiles(unit))
+
+  private def computeVisible(unit: FriendlyUnitInfo): Double =
+    Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.visible && ! e.unitClass.isBuilding))(
+      unit.pixelDistanceEdge(_))
+      .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
 
   /** Dragoon-mass bar (owner order, BetaStar): a dragoon fights
     * only with a quarter more dragoons than the enemy has -
@@ -124,5 +155,6 @@ object RetreatHome extends PerGame {
     memoFrame = Int.MinValue
     memoLocal.clear()
     memoDist.clear()
+    memoVisible.clear()
   }
 }

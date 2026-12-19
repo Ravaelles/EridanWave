@@ -79,6 +79,10 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
       .map(e => unit.pixelDistanceCenter(e.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     val proxyRush = With.enemies.exists(_.isTerran) && With.fingerprints.proxyRax()
     val hardCounterKnown = MacroFacts.enemyHardCounterKnown
+    // Visible-contact bar (owner order): no live enemy inside twenty
+    // tiles, no flee - the ladder below stands every latch down and
+    // the march owns the frame. Same read the bus tick below votes.
+    val visibleContactNow = Tactic.Squads.Decisions.RetreatHome.visibleContact(unit)
     TankVote.tick(unit)
     val retreatPermitted = Tactic.Squads.Decisions.RetreatAllowed.forUnit(
       unit.totalHealth,
@@ -155,7 +159,8 @@ class CombatTechniques(combat: Combat, unit: FriendlyUnitInfo) extends BehaviorC
       targetInRange = combat.target.exists(unit.inRangeToAttack),
       stormHold = stormHold,
       canFlee = unit.squadIntent.canFlee,
-      retreatPermitted = retreatPermitted)
+      retreatPermitted = retreatPermitted,
+      visibleContact = visibleContactNow)
     // Split tripwire (observability only, never doctrine): a Flee the
     // held verdict would not order belongs to the latch or to the bare
     // permission - the kernel names exactly that leg, or nothing, so the
