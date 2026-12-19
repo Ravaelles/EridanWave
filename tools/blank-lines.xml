@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<!-- Blank-line rules around `return`, ported from Atlantis tools/checkstyle.xml.
+  Atlantis deliberately enforces ONLY these micro-rules and rejects
+  Indentation / EmptyLineSeparator gates (998 + 1489 hits of blame-burying
+  churn): new code follows its neighbors, these three rules are the gate.
+
+  The guard-style rule below was adopted 2026-11-09 on owner request
+  (614 existing hits): single-line `if (...) return ...` guards read as
+  early exits and get the same separation as line-start returns.
+  Consecutive guards stay glued, like upstream.
+
+  Patterns are Python `re` with re.MULTILINE, one match = one violation.
+  \n below matches the universal-newline text the checker feeds it. -->
+<blank-lines>
+  <rule name="ReturnFollowedByBlank">
+    <property name="format" value="^[ \t]*return\b[^\n]*\n(?![ \t]*(?:\n|\}|//|/\*|\*))"/>
+    <property name="message" value="Return must be followed by a blank line."/>
+  </rule>
+  <rule name="ReturnFollowedByBlankGuard">
+    <property name="format" value="^[ \t]*(?:else[ \t]+)?if\b[^\n]*\breturn\b[^\n]*\n(?![ \t]*(?:\n|\}|//|/\*|\*|(?:else[ \t]+)?if\b[^\n]*\breturn\b))"/>
+    <property name="message" value="Return must be followed by a blank line (guard style)."/>
+  </rule>
+  <rule name="FinalReturnPrecededByBlank">
+    <property name="format" value="^[ \t]*(?![}/\*]|else\b|case\b)(?:[^\n]*[^=&gt;\s{:}])[ \t]*\n[ \t]*return\b[^\n]*\n[ \t]*\}"/>
+    <property name="message" value="Return must be preceded by a blank line (final return)."/>
+  </rule>
+  <rule name="IfWithReturnFollowedByBlank" type="structural">
+    <property name="message" value="If block with return must be followed by a blank line."/>
+  </rule>
+  <rule name="CaseClassSeparatedByBlank">
+    <property name="format" value="^[ \t]*\}[ \t]*\n[ \t]*case[ \t]+(?:class|object)\b"/>
+    <property name="message" value="Case class definitions must be separated by a blank line."/>
+  </rule>
+  <rule name="CaseClassPrecededByBlank" type="structural">
+    <property name="message" value="Case class definitions must be preceded by a blank line."/>
+  </rule>
+</blank-lines>
