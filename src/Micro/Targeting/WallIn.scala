@@ -30,6 +30,12 @@ object WallIn extends BehaviorContract {
   def act(unit: FriendlyUnitInfo): UnitControl = {
     if (ProtossWallIn.check(unit)) return UnitControl.Claimed
 
+    // Terran wall mirror (owner order): the verdict-model breach
+    // claims the frame like the Protoss mission - the
+    // designation-layer breach below stays the fallback outside
+    // its zone.
+    if (TerranWallBreak.check(unit)) return UnitControl.Claimed
+
     BreakTerranWallIn.run(unit)
 
     UnitControl.Declined
