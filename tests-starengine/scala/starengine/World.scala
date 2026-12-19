@@ -128,6 +128,32 @@ final class World(
    */
   var buggedStaticLaunch: Boolean = false
 
+  /**
+   * Scarab flight (scenario opt-in, off by default - owner order):
+   * a Reaver shot launches a scarab that flies to its victim and
+   * detonates on contact (full damage on the primary, half inside
+   * the outer splash radius, like the instant approximation it
+   * replaces for the flagged scenario). The scarab homes on a live
+   * target and explodes at its last ground point when the target
+   * dies or boards mid-flight; it cannot be shot down and does not
+   * appear in either foe list. Speed is the real game scarab
+   * topSpeed. Scenarios without the flag resolve instantly exactly
+   * as before.
+   */
+  var scarabFlight: Boolean = false
+
+  private final case class ScarabFlight(
+      var x: Double, var y: Double, target: Body, var lastX: Double, var lastY: Double, shooter: Body)
+
+  private val scarabFlights = scala.collection.mutable.ArrayBuffer.empty[ScarabFlight]
+
+  var scarabsLaunched: Int = 0
+
+  def scarabsInFlight: Int = scarabFlights.size
+
+  def scarabInFlightFrom(shooter: Body): Boolean =
+    scarabFlights.exists(_.shooter eq shooter)
+
   /** Committed storms waiting to land: (landing frame, x, y). */
   private val pendingStorms = new scala.collection.mutable.ListBuffer[(Int, Double, Double)]()
 
@@ -231,6 +257,7 @@ final class World(
     castSide(ours, orders)
     shootSide(foes, ours, orders)
     shootSide(ours, foes, orders)
+    scarabPhase()
     frame += 1
     Visualizer.frame(this)
   }
@@ -446,22 +473,84 @@ final class World(
         }
         val victim = committed.orElse(nearestFoeOf(body, victims, (me, foe) => me.canHit(foe) && me.dist(foe) <= me.rangeAgainst(foe) && staticLaunchResolves(me, foe, orders) && revealed(foe)))
         victim.foreach(v => {
-          v.takeHit(body.damageVsShields(v), body.damageAgainst(v))
-          v.lastDamageFrame = frame
-          // Radial splash approximation (no divisors, no scarab flight):
-          // the primary takes the full shot, every other live enemy in
-          // the outer radius takes half. Scarabs are enemy-splash, so
-          // our own bodies never catch it. Loaded cargo never catches it.
-          if (body.splashOuterPx > 0) {
-            victims.filter(o => o.alive && o.transport.isEmpty && (o ne v) && o.dist(v) <= body.splashOuterPx).foreach(o => {
-              o.takeHit(body.damageVsShields(o) / 2, body.damageAgainst(o) / 2)
-              o.lastDamageFrame = frame
-            })
+          if (scarabFlight && body.kind == Protoss.Reaver) {
+            // Launch, damage on contact (see scarabPhase): the gun
+            // cools now, the scarab carries the shot itself.
+            scarabFlights += ScarabFlight(body.x, body.y, v, v.x, v.y, body)
+            scarabsLaunched += 1
+          } else {
+            v.takeHit(body.damageVsShields(v), body.damageAgainst(v))
+            v.lastDamageFrame = frame
+            // Radial splash approximation (no divisors): the primary
+            // takes the full shot, every other live enemy in the
+            // outer radius takes half. Scarabs are enemy-splash, so
+            // our own bodies never catch it. Loaded cargo never catches it.
+            if (body.splashOuterPx > 0) {
+              victims.filter(o => o.alive && o.transport.isEmpty && (o ne v) && o.dist(v) <= body.splashOuterPx).foreach(o => {
+                o.takeHit(body.damageVsShields(o) / 2, body.damageAgainst(o) / 2)
+                o.lastDamageFrame = frame
+              })
+            }
           }
           body.cooldownLeft = body.cooldownAgainst(v)
         })
       }
     })
+  }
+
+  /**
+   * Scarab flight phase: each airborne scarab steps toward its
+   * victim's current ground point (its last one when the victim is
+   * gone or aboard) at the game scarab speed, and detonates on
+   * contact - full damage on the primed victim, half damage to
+   * every other live enemy inside the outer splash radius of the
+   * impact, loaded cargo exempt like every shot here. A scarab
+   * whose victim died en route splashes the ground it died on.
+   */
+  private def scarabPhase(): Unit = {
+    if (scarabFlights.isEmpty) return
+
+    var i = scarabFlights.size - 1
+    while (i >= 0) {
+      val flight = scarabFlights(i)
+      val targetLive = flight.target.alive && flight.target.transport.isEmpty
+      if (targetLive) {
+        flight.lastX = flight.target.x
+        flight.lastY = flight.target.y
+      }
+      val dx = flight.lastX - flight.x
+      val dy = flight.lastY - flight.y
+      val dist = Math.sqrt(dx * dx + dy * dy)
+      val contactPx = (if (targetLive) Constraints.PushApart.radiusOf(flight.target) else 0.0) + 8.0
+      val step = math.min(dist, Protoss.Scarab.topSpeed)
+      if (dist > 0) {
+        flight.x += dx / dist * step
+        flight.y += dy / dist * step
+      }
+      if (dist - step <= contactPx) {
+        val victims = if (ours.contains(flight.shooter)) foes else ours
+        val shooter = flight.shooter
+        def splashAt(b: Body, primary: Boolean): Unit = {
+          val scale = if (primary) 1 else 2
+          b.takeHit(shooter.damageVsShields(b) / scale, shooter.damageAgainst(b) / scale)
+          b.lastDamageFrame = frame
+        }
+        if (targetLive) {
+          splashAt(flight.target, primary = true)
+          victims.filter(o => o.alive && o.transport.isEmpty && (o ne flight.target) &&
+            Math.hypot(o.x - flight.x, o.y - flight.y) <= shooter.splashOuterPx).foreach(o => splashAt(o, primary = false))
+        } else {
+          val inRadius = victims.filter(o => o.alive && o.transport.isEmpty &&
+            Math.hypot(o.x - flight.x, o.y - flight.y) <= shooter.splashOuterPx)
+          inRadius.sortBy(o => Math.hypot(o.x - flight.x, o.y - flight.y)).zipWithIndex.foreach {
+            case (b, 0) => splashAt(b, primary = true)
+            case (b, _) => splashAt(b, primary = false)
+          }
+        }
+        scarabFlights.remove(i)
+      }
+      i -= 1
+    }
   }
 }
 

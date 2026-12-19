@@ -217,8 +217,9 @@ final class Body(val kind: UnitClass, var x: Double, var y: Double, var hp: Doub
 
   /**
    * Outer splash radius, in pixels (real BWAPI weapon data, Scarab for the
-   * Reaver); 0 without ground radial splash. No scarab flight is modeled -
-   * the shot lands instantly, per the approximation contract.
+   * Reaver); 0 without ground radial splash. Flight is opt-in per
+   * scenario (World.scarabFlight); unflagged shots land instantly,
+   * per the approximation contract.
    */
   def splashOuterPx: Double = kind.splashOuterPx
 
