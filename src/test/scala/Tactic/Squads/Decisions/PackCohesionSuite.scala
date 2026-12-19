@@ -247,6 +247,18 @@ class PackCohesionSuite extends AnyFunSuite {
     assert( ! PackCohesion.inApproach(distEdgePx = 257.0, rangePx = 192.0))
   }
 
+  test("no armed enemy within twenty tiles: no rally to the medoid") {
+    // Owner order: rallying to the pack medoid only ever fires
+    // with an armed enemy inside twenty tiles of the hull -
+    // stragglers on empty ground march the legs instead of
+    // trading rally orders nobody is threatening.
+    assert(PackCohesion.armedFoeTiles == 20.0)
+    assert(PackCohesion.armedFoeNear(distTiles = 20.0))
+    assert(PackCohesion.armedFoeNear(distTiles = 0.0))
+    assert( ! PackCohesion.armedFoeNear(distTiles = 20.01))
+    assert( ! PackCohesion.armedFoeNear(distTiles = Double.PositiveInfinity))
+  }
+
   test("rally walks need distance: past 1.2 tiles, cleared only past 0.3 from a neighbour") {
     // Owner order (BetaStar f15604): Rallying (1) trading against
     // Retreat every tick - a rally fires only when the walk is

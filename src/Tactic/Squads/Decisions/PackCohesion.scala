@@ -104,6 +104,15 @@ object PackCohesion extends BehaviorContract {
   def worthWalking(distTiles: Double): Boolean =
     distTiles >= minWalkTiles
 
+  /** Armed-foe rally radius, in tiles (owner order): with no
+    * armed enemy inside this of the hull, no rally to the medoid
+    * fires at all - empty ground marches the legs instead. */
+  val armedFoeTiles: Double = 20.0
+
+  /** Armed foe near (pure tiles for the suite). */
+  def armedFoeNear(distTiles: Double): Boolean =
+    distTiles <= armedFoeTiles
+
   /** Nearest-neighbour suppression, in edge tiles (owner order):
     * a combat unit this close (edge-to-edge) means the hull is
     * already packed against somebody - no rally order fires. */
@@ -430,17 +439,33 @@ object PackCohesion extends BehaviorContract {
   def retreatRegroups(retreating: Boolean, distToMedoidTiles: Double): Boolean =
     retreating && distToMedoidTiles >= retreatRegroupTiles
 
+  /** Armed foe near (thin seam): nearest live armed enemy -
+    * warriors and shooting statics, fog memories included - in
+    * edge tiles. The rally gate below reads it (owner order):
+    * no armed enemy inside twenty tiles, no rally at all. */
+  private def armedFoeNear(unit: FriendlyUnitInfo): Boolean = {
+    val distTiles = Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere &&
+        (e.unitClass.isWarrior || (e.unitClass.isStaticDefense && e.unitClass.canAttack))))(
+      unit.pixelDistanceEdge(_))
+      .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    armedFoeNear(distTiles)
+  }
+
   /** Cohesion applies (thin seam): a pack exists, the hull is past
-    * six ground tiles from the main, and outside the pack-size
+    * six ground tiles from the main, outside the pack-size
     * radius of the medoid (cohesionRadiusTiles) - or inside its
-    * own formation slot (the row reads that itself). Local
-    * company no longer stands cohesion down (owner order,
-    * Steamhammer split-snake): a front trio nine tiles out is
-    * the split, not cohesion. Baseless maps read infinitely far
-    * from main, so preset duels keep cohesion. */
+    * own formation slot (the row reads that itself) - and an
+    * armed enemy stands inside twenty tiles (owner order: no
+    * armed foe, no rally). Local company no longer stands
+    * cohesion down (owner order, Steamhammer split-snake): a
+    * front trio nine tiles out is the split, not cohesion.
+    * Baseless maps read infinitely far from main, so preset
+    * duels keep cohesion. */
   private def cohesionApplies(unit: FriendlyUnitInfo, squad: Tactic.Squads.Squad): Boolean = {
     val packSize = squad.units.count(u => u.alive && u.unitClass.isWarrior)
     ! rallyExempt(unit) &&
+    armedFoeNear(unit) &&
     hasPack(packSize) &&
       ! insideMainGround(RetreatHome.distMainTiles(unit)) &&
       ! nearCentroid(unit.pixelDistanceCenter(rallyAnchor(squad, unit)) * Maff.inv32, packSize)
@@ -494,6 +519,10 @@ object PackCohesion extends BehaviorContract {
     // retreat lives only in the terminus regroup arm (past
     // eight tiles of the medoid), never in this verdict.
     if (retreating) return Verdict.StandDown
+
+    // Armed-foe gate (owner order): no armed enemy within twenty
+    // tiles - no rally at all, far return included.
+    if ( ! armedFoeNear(unit)) return Verdict.StandDown
 
     // Far-medoid return (owner order): past fifteen tiles of
     // the anchor a ready hull walks straight back to the
@@ -553,6 +582,9 @@ object PackCohesion extends BehaviorContract {
   def wouldWalkHome(unit: FriendlyUnitInfo, squad: Tactic.Squads.Squad): Boolean = {
     // Rally exemption (owner order): special hulls never walk home.
     if (rallyExempt(unit)) return false
+
+    // Armed-foe gate (owner order): same read as the verdict.
+    if ( ! armedFoeNear(unit)) return false
 
     // Far-medoid return (owner order), same read as the verdict:
     // past fifteen of the anchor with a ready gun the walk owns
