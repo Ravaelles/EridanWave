@@ -259,15 +259,15 @@ class SquadAttack extends Squad {
           SquadTargeting.rankForArmy(this, legalTargets.filter(e => IsBuilding(e) || e.matchups.pixelsToThreatRange.exists(_ <= 0)).toVector))
 
       case AttackModeVote.RazeBase =>
-        // Third-first raze (owner order, PvZ): the line chews the third
-        // and the expansions, never the fortified natural - nearest
-        // occupied grinds into Sunkens at the choke. Falls back to
-        // nearest occupied when no third stands (endgames, UMS).
+        // Third-first raze (owner order, all matchups): the line
+        // chews the third and the expansions, never the fortified
+        // natural - nearest occupied grinds into the choke guns.
+        // Falls back to nearest occupied when no third stands
+        // (endgames, UMS).
         val razePool = ?(
-          With.enemies.exists(_.isZerg) &&
-            enemyBasesOccupied.exists(b =>
-              With.scouting.enemyMain.forall(_ != b) &&
-                With.scouting.enemyNatural.forall(_ != b)),
+          enemyBasesOccupied.exists(b =>
+            With.scouting.enemyMain.forall(_ != b) &&
+              With.scouting.enemyNatural.forall(_ != b)),
           enemyBasesOccupied.filter(b =>
             With.scouting.enemyMain.forall(_ != b) &&
               With.scouting.enemyNatural.forall(_ != b)),
@@ -312,9 +312,19 @@ class SquadAttack extends Squad {
           SquadTargeting.rankedAround(this))
 
       case AttackModeVote.PushMain =>
+        // Known-expansion first (owner order, all matchups): when
+        // an enemy expansion beyond the natural is known, the push
+        // aims at it (nearest such heart by attack-key) instead of
+        // the natural's buildings - the fortified choke is the
+        // last place the line should spend its walk.
+        val knownExpansion = With.geography.enemyBases.filter(b =>
+          ! With.scouting.enemyMain.contains(b) && ! With.scouting.enemyNatural.contains(b))
+        val pushGoal = Maff.minBy(knownExpansion.map(_.heart.center))(attackKeyDistanceTo)
+          .orElse(nearestEnemyBuilding)
+          .getOrElse(With.scouting.enemyHome.center)
         setMode(
           PushMain,
-          nearestEnemyBuilding.getOrElse(With.scouting.enemyHome.center),
+          pushGoal,
           SquadTargeting.rankedEnRoute(this))
 
       case AttackModeVote.CrushArmy =>
