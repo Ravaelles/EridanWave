@@ -130,7 +130,7 @@ class ProtossWallInSuite extends AnyFunSuite {
     // one 0.1-tile step toward the wall per quiet window.
     assert(ProtossWallIn.creepQuietFrames == 35)
     assert(ProtossWallIn.creepStillFrames == 5)
-    assert(ProtossWallIn.creepStepTiles == 0.2)
+    assert(ProtossWallIn.creepStepTiles == 0.35)
     assert(ProtossWallIn.creepReady(shieldPoints = 20, framesSinceAttack = 36, attackingNow = false, movedTiles = 0.0))
     assert(ProtossWallIn.creepReady(shieldPoints = 80, framesSinceAttack = 1000, attackingNow = false, movedTiles = 0.0))
     assert( ! ProtossWallIn.creepReady(shieldPoints = 19, framesSinceAttack = 36, attackingNow = false, movedTiles = 0.0))
@@ -233,6 +233,36 @@ class ProtossWallInSuite extends AnyFunSuite {
     assert(decide(worker = true, canFight = false) == CreepForward)
     assert(decide(worker = true, canFight = false, cooldown = 1) == Advance)
   }
+
+  test("the idle fallback claims the frame inside the mission zone only") {
+    // Owner order (BetaStar f10830): Marching to formation slot traded
+    // with ProtossWallCreep every planning tick - a hull the verdict
+    // declined handed its frame to formation dress. Reaching the end
+    // of the wall-in sequence inside the mission zone now claims the
+    // frame outright (ProtossWallInIdle): force a walk at the nearest
+    // enemy building instead of standing. The cannon floor legs in
+    // decide() run before this fallback every frame, so the push
+    // stops at the stand floor and the step-out owns the crossing.
+    assert(ProtossWallIn.cannonTriggerTiles == 15.0)
+    assert(ProtossWallIn.idleClaims(hasPieces = true, nearMissionTiles = 14.9))
+    assert(ProtossWallIn.idleClaims(hasPieces = true, nearMissionTiles = 7.4))
+    assert( ! ProtossWallIn.idleClaims(hasPieces = true, nearMissionTiles = 15.0))
+    assert( ! ProtossWallIn.idleClaims(hasPieces = true, nearMissionTiles = 40.0))
+    assert( ! ProtossWallIn.idleClaims(hasPieces = false, nearMissionTiles = 5.0))
+    // Floor precedence over the push: inside the stand floor the
+    // verdict is survival, never a creep/idle frame.
+    assert(decideIdle(edgeTiles = 5.0) == ProtossWallIn.Verdict.StepOutOfCannon)
+    assert(decideIdle(edgeTiles = 7.2, underAttack = true) == ProtossWallIn.Verdict.StepBackAttacked)
+  }
+
+  private def decideIdle(edgeTiles: Double, underAttack: Boolean = false): ProtossWallIn.Verdict =
+    ProtossWallIn.decide(
+      underAttack = underAttack, edgeTilesToCannon = edgeTiles, shields = 10,
+      cooldownLeft = 0, canFight = true, hittableWorker = false,
+      hittableWarrior = false, pieceInRange = false, wounded = false,
+      belowMeanAttacked = false, foeTooCloseNow = false, shieldsUpNow = false,
+      insideTrigger = true, hasPieces = true, atParity = false,
+      quietReady = false)
 
   test("weak chewers hold a tile and a half past their own reach") {
     // Owner order: below sixty HP the hull stands further out instead

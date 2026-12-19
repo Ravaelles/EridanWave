@@ -713,4 +713,80 @@ class ProtossWallInScenarioSuite extends AnyFunSuite with StarEngineSuite {
     assert(treatedDist >= ProtossWallIn.weakStaticStandTiles * 32.0 - 8.0, "the weak chewer ended inside the standoff")
     assert(controlCannon.hp < controlCannon.maxHp, "the control never engaged the cannon - the scenario does not discriminate")
   }
+
+  test("the idle fallback pushes at the nearest building but the cannon floor stops it") {
+    // Owner order (BetaStar f10830): a hull the verdict declines
+    // inside the mission zone claims ProtossWallInIdle - a forced
+    // walk at the nearest enemy building instead of formation
+    // dress. The owner gate: the push must never enter cannon
+    // ground - decide()'s floor legs run before the fallback
+    // every frame, so the step-out owns the crossing. The pilot
+    // mirrors that order on shipped kernels (weak static floor,
+    // cannon stand floor, idleClaims); the cannon is passive so
+    // geometry speaks. Control mirrors the old decline: Hold.
+    class IdlePilot(cannon: Body, gateway: Body, withIdle: Boolean) extends Pilot {
+      override def direct(me: Body, world: World): Directive = {
+        def edgeTo(b: Body): Double =
+          (me.dist(b) - Constraints.PushApart.radiusOf(b) -
+            Constraints.PushApart.radiusOf(me)) / 32.0
+
+        def stepOut(b: Body, edge: Double, targetEdge: Double): Directive = {
+          val dx = me.x - b.x
+          val dy = me.y - b.y
+          val d = math.max(1.0, math.hypot(dx, dy))
+          val out = me.dist(b) + ProtossWallIn.stepOutDelta(edge, targetEdge) * 32.0
+          MoveTo(b.x + dx / d * out, b.y + dy / d * out)
+        }
+
+        val edgeCannon = edgeTo(cannon)
+        // Floor legs first, exactly as decide() orders them.
+        if (edgeCannon < ProtossWallIn.cannonStandTiles) {
+          stepOut(cannon, edgeCannon, ProtossWallIn.cannonStandTiles)
+        } else if (ProtossWallIn.weakStaticStands(me.hp.toInt) &&
+          ProtossWallIn.weakStaticTooClose(edgeCannon)) {
+          stepOut(cannon, edgeCannon, ProtossWallIn.weakStaticStandTiles)
+        } else {
+          // Stripped hull: the verdict declines (shields under the
+          // floor) - the idle fallback is the only claim left.
+          val nearMission = math.min(edgeCannon, edgeTo(gateway))
+          if (withIdle && ProtossWallIn.idleClaims(hasPieces = true, nearMission)) {
+            val building = Seq(cannon, gateway).minBy(edgeTo)
+            MoveTo(building.x, building.y)
+          } else Hold
+        }
+      }
+    }
+
+    def runIdle(withIdle: Boolean): (Double, Double, Double) = {
+      val cannon = new Body(Protoss.PhotonCannon, 0.0, 0.0, Protoss.PhotonCannon.maxTotalHealth)
+      val dragoon = new Body(Protoss.Dragoon, 0.0, 0.0, 15.0)
+      val radii = Constraints.PushApart.radiusOf(cannon) +
+        Constraints.PushApart.radiusOf(dragoon)
+      cannon.x = radii + 14.0 * 32.0
+      cannon.passive = true
+      val gateway = new Body(Protoss.Gateway, radii + 14.0 * 32.0 + 400.0, 300.0, Protoss.Gateway.maxTotalHealth)
+      gateway.passive = true
+      val pilot = new IdlePilot(cannon, gateway, withIdle)
+      val world = new World(Seq(dragoon), Seq(cannon, gateway),
+        Map(dragoon -> pilot, cannon -> new Pilots.Hold), Seq.empty)
+      def edgeNow: Double =
+        (dragoon.dist(cannon) - Constraints.PushApart.radiusOf(cannon) -
+          Constraints.PushApart.radiusOf(dragoon)) / 32.0
+      var minEdge = edgeNow
+      var f = 0
+      while (f < 1200) {
+        world.step(); f += 1
+        minEdge = math.min(minEdge, edgeNow)
+      }
+      (minEdge, edgeNow, dragoon.x)
+    }
+
+    val (treatedMin, treatedFinal, treatedX) = runIdle(withIdle = true)
+    val (controlMin, controlFinal, controlX) = runIdle(withIdle = false)
+    println(s"DIAG idlepush treatedMin=${treatedMin} treatedFinal=${treatedFinal} treatedX=${treatedX.toInt} controlMin=${controlMin} controlFinal=${controlFinal} controlX=${controlX.toInt}")
+    assert(treatedFinal <= 8.5, "the idle push never closed on the building")
+    assert(treatedMin >= ProtossWallIn.cannonStandTiles - 0.5, "the idle push entered cannon ground - the floor legs did not stop it")
+    assert(controlFinal >= 13.5, "the control moved without the idle fallback - the scenario does not discriminate")
+    assert(controlX <= 1.0, "the control hull walked without the idle fallback")
+  }
 }

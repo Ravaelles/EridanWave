@@ -226,8 +226,10 @@ object ProtossWallIn extends BehaviorContract {
   /** Creep step, in tiles (owner order): one small step toward
     * the nearest ground enemy per ready frame instead of
     * planting forever (0.2 since the BetaStar wall stall -
-    * dragoons stood at the wall doing nothing at 0.1). */
-  val creepStepTiles: Double = 0.2
+    * dragoons stood at the wall doing nothing at 0.1; 0.35 since
+    * the f10830 formation/creep trade - a fifth-tile step died
+    * between the march slot order and the next wall tick). */
+  val creepStepTiles: Double = 0.35
 
   /** Creep zone, in tiles to the nearest enemy Photon Cannon
     * (owner order): inside this the fifth-tile creep owns the
@@ -344,6 +346,23 @@ object ProtossWallIn extends BehaviorContract {
     Verdict.Advance
   }
 
+  /**
+   * Idle fallback zone (pure tiles/flags for the suite, owner
+   * order, BetaStar f10830): reaching the end of the wall-in
+   * sequence inside the mission zone claims the frame outright
+   * (ProtossWallInIdle) instead of declining to formation dress -
+   * the creep/formation trade stood hulls at the wall doing
+   * nothing. The fallback pushes at the nearest enemy building;
+   * the floor verdicts in decide() run before it every frame, so
+   * a push at a cannon stops at the stand floor and the step-out
+   * owns the crossing - the idle leg can never walk a hull inside
+   * cannon range on its own. Outside the zone (no pieces, or
+   * neither cannon nor piece inside the trigger) the march owns
+   * the walk-in as before.
+   */
+  def idleClaims(hasPieces: Boolean, nearMissionTiles: Double): Boolean =
+    hasPieces && nearMissionTiles < cannonTriggerTiles
+
   /** Holders need shields up: below this the hull retreats instead of
     * standing under the guns. */
   val minHoldShields: Int = 20
@@ -456,6 +475,12 @@ object ProtossWallIn extends BehaviorContract {
     val centroid = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
     val choke = Chokes.enemyNaturalChoke
     val pieces = choke.map(wallPiecesNear).getOrElse(Seq.empty)
+    // Idle-fallback zone (owner order): nearest cannon or piece,
+    // edge tiles - one vintage for the terminal leg below.
+    val nearMissionTiles = math.min(
+      nearestCannonTiles,
+      Maff.minBy(pieces)(unit.pixelDistanceEdge(_))
+        .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity))
     val home = With.geography.ourMain.heart
     val cannonGround = Maff.minBy(With.units.enemy.view.filter(e =>
       e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(
@@ -581,7 +606,25 @@ object ProtossWallIn extends BehaviorContract {
       weakNearStatic = weakNearStatic,
       hasAdvancePick = advancePick.isDefined)
 
-    verdict match {
+    // Idle fallback (owner order, BetaStar f10830): end of the
+    // wall-in sequence - a declined verdict or an executor that
+    // produced no order inside the mission zone claims the frame
+    // here instead of handing the hull to formation dress. Force
+    // a walk at the nearest enemy building to break the stall.
+    // Decide()'s floor legs already ran this frame above: pushed
+    // at a cannon, the hull stops where the step-out takes over,
+    // never inside the guns on the idle leg's own order.
+    def idleTowardBuilding(): Boolean =
+      idleClaims(pieces.nonEmpty, nearMissionTiles) &&
+        Maff.minBy(With.units.enemy.view.filter(e =>
+          e.alive && e.likelyStillThere && e.unitClass.isBuilding))(
+          unit.pixelDistanceEdge(_)).exists(building => {
+            unit.agent.act("ProtossWallInIdle")
+            Commander.move(unit, building.pixel.walkablePixel)
+            true
+          })
+
+    val claimed = verdict match {
       case Verdict.Decline => false
       case Verdict.StepBackAttacked =>
         // Attacked step-back (owner order): inside the floor and
@@ -648,7 +691,7 @@ object ProtossWallIn extends BehaviorContract {
         }
       case Verdict.CreepForward =>
         // Creep (owner order): nothing hittable - a creep step
-        // (0.2 tiles, reissued every ready frame) at the nearest
+        // (0.35 tiles, reissued every ready frame) at the nearest
         // GROUND enemy, building or warrior, instead of planting
         // (parity, wounded, quiet, loaded-gun and no-pick hulls
         // all land here; the floor legs above already guarded
@@ -720,5 +763,6 @@ object ProtossWallIn extends BehaviorContract {
         advancePick.isDefined
         }
     }
+    claimed || idleTowardBuilding()
   }
 }
