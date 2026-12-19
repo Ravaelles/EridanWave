@@ -1,0 +1,76 @@
+{
+  "generatedAt": "2026-12-19T22:39:46+01:00",
+  "branch": "f/b",
+  "head": "ecdf7a0f10739267f4ffc585a25a3fb2cc523181",
+  "gate": "scripts/ums-smoke.sh",
+  "gateExitCode": 1,
+  "summary": "All six maps attach and produce no high-priority errors; every map FAILs the result/frame checks because this tree does not print the VICTORY!/Defeat banner or the frame line the gate greps for in WINE_LOG (Lifecycle/GameSummary from f/step-a was never ported here). Replays were written for 5 of 6 games, so the games themselves ran and ended; win/loss per map is not recoverable from retained logs (bot logs overwrite per run).",
+  "notes": [
+    "Result-line FAIL is instrumentation mismatch, not observed bot failure: attach PASS on all six, replays present on five.",
+    "Drag_v_LingsUpg has no replay in its run dir - the only game whose conclusion is doubtful.",
+    "Dashboard history was wiped at owner request mid-batch (between map 2 and 3); rows for the first two maps are gone, the remaining four were recorded by the recorder as UNKNOWN with null stats.",
+    "Smoke ran on the jar built from HEAD ecdf7a0f1 (2026-12-19 evening, CET)."
+  ],
+  "maps": [
+    {
+      "map": "15Drag_v_16Drag.scm",
+      "attach": "PASS",
+      "resultLine": "FAIL no game result",
+      "frames": "?",
+      "errors": "PASS no errors file",
+      "replayPresent": true,
+      "runDir": "out/wine_runs/20261219_223659_15Drag_v_16Drag.scm_",
+      "dashboardRecorded": false
+    },
+    {
+      "map": "1DragWounded_v_1Zeal.scm",
+      "attach": "PASS",
+      "resultLine": "FAIL no game result",
+      "frames": "?",
+      "errors": "PASS no errors file",
+      "replayPresent": true,
+      "runDir": "out/wine_runs/20261219_223723_1DragWounded_v_1Zeal.scm_",
+      "dashboardRecorded": false
+    },
+    {
+      "map": "maps/ums/rav/protoss/Drag_v_LingsUpg.scm",
+      "attach": "PASS",
+      "resultLine": "FAIL no game result",
+      "frames": "?",
+      "errors": "PASS no errors file",
+      "replayPresent": false,
+      "runDir": "out/wine_runs/20261219_223815_Drag_v_LingsUpg.scm_",
+      "dashboardRecorded": true
+    },
+    {
+      "map": "1Drag_v_1Drag.scm",
+      "attach": "PASS",
+      "resultLine": "FAIL no game result",
+      "frames": "?",
+      "errors": "PASS no errors file",
+      "replayPresent": true,
+      "runDir": "out/wine_runs/20261219_223831_1Drag_v_1Drag.scm_",
+      "dashboardRecorded": true
+    },
+    {
+      "map": "ZealDrag_v_ZealDrag.scm",
+      "attach": "PASS",
+      "resultLine": "FAIL no game result",
+      "frames": "?",
+      "errors": "PASS no errors file",
+      "replayPresent": true,
+      "runDir": "out/wine_runs/20261219_223855_ZealDrag_v_ZealDrag.scm_",
+      "dashboardRecorded": true
+    },
+    {
+      "map": "ZealDrag_v_LingsHydra.scm",
+      "attach": "PASS",
+      "resultLine": "FAIL no game result",
+      "frames": "?",
+      "errors": "PASS no errors file",
+      "replayPresent": true,
+      "runDir": "out/wine_runs/20261219_223919_ZealDrag_v_LingsHydra.scm_",
+      "dashboardRecorded": true
+    }
+  ]
+}
