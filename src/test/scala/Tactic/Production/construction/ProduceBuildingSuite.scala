@@ -109,6 +109,18 @@ class ProduceBuildingSuite extends AnyFunSuite {
     assert(ProduceBuilding.dispatchPowered(urgent = true, geometryPoweredNow = true))
   }
 
+  test("paced producers wait for prerequisites; urgent ones stage through them") {
+    // Owner order (BetaStar f5488): a probe looped issueBuild on
+    // a Citadel with no Cybernetics Core for a hundred seconds
+    // while the economy starved - paced producers scan and
+    // dispatch only once required buildings complete. Urgent
+    // producers keep staging (builder walks during the Forge warp).
+    assert( ! ProduceBuilding.prerequisitesMet(urgent = false, requiredComplete = false))
+    assert(ProduceBuilding.prerequisitesMet(urgent = false, requiredComplete = true))
+    assert(ProduceBuilding.prerequisitesMet(urgent = true, requiredComplete = false))
+    assert(ProduceBuilding.prerequisitesMet(urgent = true, requiredComplete = true))
+  }
+
   test("an unpowered staging expires after ten seconds") {
     // Owner order vs BetaStar SE games: a staged urgent psi
     // producer on a Forever tile waits forever unless the

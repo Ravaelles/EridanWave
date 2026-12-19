@@ -150,6 +150,18 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
     }
 
     if (trainee.isEmpty) {
+      // Prerequisite gate (owner order, BetaStar f5488): paced
+      // producers never scan or dispatch before their required
+      // buildings complete - the sim used to mask this purely by
+      // scheduling, and starved insertions at frame zero exposed
+      // it (a probe looping issueBuild on a Citadel with no Core
+      // for a hundred seconds while the economy starved). Urgent
+      // producers keep staging (the builder walks while the Forge
+      // warps - DT emergency shape).
+      val prerequisitesComplete = buildingClass.requiredUnits.forall(req =>
+        With.units.ours.exists(u => u.alive && u.complete && u.unitClass == req))
+      if ( ! ProduceBuilding.prerequisitesMet(request.urgent, prerequisitesComplete)) return
+
       // Urgent productions choose their site now (owner order vs
       // BetaStar DT): the builder walks while prerequisites warp -
       // the paced deferral below is for far-future queue entries.
@@ -628,6 +640,16 @@ object ProduceBuilding {
     else if (tier == 1) (geometryPowered && (urgent || assessment != ArchitecturalAssessment.IsntBuildable)) ||
       (urgent && foundationAcceptable(urgent, assessment, powerFrame, foreverFrames) && powerFrame < foreverFrames)
     else foundationAcceptable(urgent, assessment, powerFrame, foreverFrames)
+
+  /** Prerequisite gate (pure flags for the suite, owner order,
+    * BetaStar f5488): paced producers wait for their required
+    * buildings to complete before scanning or dispatching -
+    * the game itself rejects build orders without them, and a
+    * probe looping issueBuild at an unbuildable site starves
+    * the economy. Urgent producers keep staging through the
+    * prerequisite warp (DT emergency shape). */
+  def prerequisitesMet(urgent: Boolean, requiredComplete: Boolean): Boolean =
+    urgent || requiredComplete
 
   /** Builder now (pure frames/flags for the suite): urgent
     * productions dispatch the builder at once - prerequisite
