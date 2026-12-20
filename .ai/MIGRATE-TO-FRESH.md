@@ -75,6 +75,45 @@ Recommendation recorded for the decision: ancestor idiom first;
 per-race splits only with a repeating, measured failure the
 idiom cannot express.
 
+## 6. Architecture difference: execution funnel vs decision objects
+
+PurpleWave (here): decisions are many but execution is funneled.
+Per hull per frame: `Agent.execute` runs ONE intent action (after
+the tryDodge pre-gate); inside the duel ONE technique executes and
+returns (`Combat` technique machine, transitions restricted by the
+Techniques graph - hysteresis by construction); movement leaves
+through ONE summation point (`MicroPathing.moveForcefully` over the
+summed forces, traffic pushes mediated by priority). Cohesion is
+emergent (spacing/regroup/target forces + squad terminus). Failure
+mode is local: a wrong technique for a few frames, never two
+writers issuing contradictory orders in the same frame.
+
+f/step-a (old branch): decisions were centralized as stored data
+(`ClusterPosture` latch, `RetreatVerdict`/`MotionVerdict` buses,
+`PackCohesion` sealed verdict cached per frame, `MarchTerminus`
+single destination writer) - but execution stayed split across the
+tactic phase (terminus/intent) and the micro phase (duel phases,
+dress, technique ladder) at different vintages. Each decider was
+internally consistent; interactions oscillated (queue evidence:
+Move>Attack flaps traced to marchHome re-derivation, drill feet
+with three owners, three rejoin radii bands; the CoherePack
+collapse shipped because multi-row cohesion paralyzed). The
+paradox: "one decider per question" centralized answers, not
+writes - and paralysis lives in the writes.
+
+Watch-outs for this tree (owner order, from the failure above):
+- Never add a second movement writer; new behavior takes an
+  existing execution slot (intent action / technique / force) and
+  names what it demotes.
+- A new decider must name its execution slot AND its vintage
+  (computed when, read when) before it may exist.
+- Cohesion via forces/terminus first; an explicit walk-home
+  verdict only if it owns the terminus slot exclusively.
+- Stored state (latches) only where flicker is measured, not as
+  the default architecture.
+- Arbitration changes are verified by flap counts (focus log /
+  probe / detect-cycles), never by single games.
+
 ## 5. One writer per movement (rule 9) - does PurpleWave break it?
 
 PurpleWave approximates it differently: many contributors, one
