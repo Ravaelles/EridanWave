@@ -4,6 +4,18 @@ Overriding principle (owner order): one question, one decider. New
 doctrine ships as a pure decider beside its kernels with a red-first
 suite; legs only execute the verdict and never branch on game reads.
 
+Second overriding principle (owner order, 2026-12-20): skepticism
+toward the owner's own directions. The agent always holds its own
+view of the correct solution, evaluates every requested step
+against the code and the evidence BEFORE executing it, and keeps
+in mind that the owner may be wrong - and often will be. When the
+requested direction looks wrong, say so plainly, with the better
+alternative and its evidence (rules 1, 20, 29), before spending
+work on it; silent compliance is a failure mode, not obedience.
+Boundary: on strategic questions the owner's call stands after the
+verdict is stated (rules 29-30); on factual and kernel questions
+the evidence wins and the agent must defend it.
+
 **Where we work:** this project (EridanWave, current branch). The
 previous solution we worked on for months and then abandoned lives
 in the EriWave2 folder (/sc-ai/EriWave2) on branch
@@ -19,7 +31,7 @@ current knowledge base; the full old base stays on that branch.
 
 Ordered most to least important. Each is one rule; keep them short.
 
-1. **Skepticism first, context always.** Question every proposal from one level up: what is it FOR, which units does it touch? A rule right for Dragoons can be wrong for Zealots, a fix proven on UMS can break ladder. State the unit context before the change, validate it after.
+1. **Skepticism first, context always.** Question every proposal from one level up: what is it FOR, which units does it touch? A rule right for Dragoons can be wrong for Zealots, a fix proven on UMS can break ladder. State the unit context before the change, validate it after. This applies to the owner's proposals too (second overriding principle above) - the agent's own correctness verdict comes before execution, never after.
 2. **TDD, no exceptions.** Complex rules ship test-first: a failing suite, then code that greens it. Pure kernels beside their callers (`*Suite` mirrors `src/`); game-coupled reads behind thin seams. Keepers live in `tests-starengine/` (tagged slow); the legacy `tests/` folder is grandfathered.
 3. **Episodic behaviors declare enter/exit.** A behavior that owns a unit's frames across frames (mission, scouting task, latch-holding) declares two named pure predicates - enter and exit - beside it, pinned by a suite (rule 40), plus a header line naming unit kind and race. Stateless per-frame brains (the Fight chain) are exempt by design: their contract is `allowed()` plus chain position, never duplicated into a second source of truth. No abstract trait, no registry (MIGRATE-TO-FRESH §1 decision, 2026-12-20). Pure movers and pure kernels are exempt as before.
 4. **Reproduce before fixing.** Every behavior change starts from a live game or a StarEngine repro - StarEngine first. Never fix blind.
