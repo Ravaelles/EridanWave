@@ -5,13 +5,29 @@
 For months (most of 2026) the bot was built on branch
 `f/dropped-messy-2026` in the EriWave2 folder (`/sc-ai/EriWave2`,
 sources under `/sc-ai/EriWave2/src`). That solution was abandoned
-by owner decision (execution split across vintages oscillated;
-see MIGRATE-TO-FRESH.md §5) and this tree was rebuilt fresh on
+by owner decision, for an architectural reason: it kept bypassing
+concepts PurpleWave already had (its execution funnel, technique
+machine, force summation) and built parallel decision machinery
+on top - execution split across vintages oscillated, and the
+accumulated computational complexity overwhelmed the project
+until it could no longer be steered (full post-mortem:
+MIGRATE-TO-FRESH.md §5). This tree was therefore rebuilt fresh on
 the original PurpleWave ancestor (dgant/PurpleWave upstream is
-verified an ancestor of HEAD). The old code stays available in
-/sc-ai/EriWave2 as a reference for how the previous solution
-looked - consult it, never port from it blindly; this tree's
-`.ai/` is the current knowledge base (see conventions.md header).
+verified an ancestor of HEAD), keeping only infrastructure.
+
+Critical lesson, binding for all future work: before implementing
+anything new, establish whether a similar concept already exists
+in this project (upstream PurpleWave included) and grow that
+concept instead of adding a parallel one (conventions rule 23).
+The owner has practically negligible knowledge of the PurpleWave
+codebase, which makes this diligence doubly important: new
+concepts must be explained in plain terms and landed in
+`.ai/glossary.md`, never assumed known.
+
+The old code stays available in /sc-ai/EriWave2 as a reference
+for how the previous solution looked - consult it, never port
+from it blindly; this tree's `.ai/` is the current knowledge base
+(see conventions.md header).
 
 ## Vendored libs
 

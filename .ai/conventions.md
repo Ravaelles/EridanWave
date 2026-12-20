@@ -8,7 +8,13 @@ suite; legs only execute the verdict and never branch on game reads.
 previous solution we worked on for months and then abandoned lives
 in the EriWave2 folder (/sc-ai/EriWave2) on branch
 `f/dropped-messy-2026` - consult it for how the old solution looked,
-never port from it blindly. This tree's `.ai/` is the pruned,
+never port from it blindly. It died of architecture: it bypassed
+concepts PurpleWave already had and piled parallel machinery on
+top until complexity overwhelmed steering (MIGRATE-TO-FRESH §5;
+knowledge.md "Project history"). Before any new concept, prove no
+similar one exists here first (rule 23). The owner knows the
+PurpleWave codebase negligibly - explain new concepts plainly and
+record them in `.ai/glossary.md`. This tree's `.ai/` is the pruned,
 current knowledge base; the full old base stays on that branch.
 
 Ordered most to least important. Each is one rule; keep them short.
