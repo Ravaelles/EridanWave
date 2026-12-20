@@ -15,16 +15,19 @@ object Fight extends Action {
   override def allowed(unit: FriendlyUnitInfo): Boolean = (unit.canAttack || unit.canMove) && ! unit.agent.isScout
 
   override def perform(unit: FriendlyUnitInfo): Unit = {
+    // Generic frame entry (all races)
     Follow(unit)
-    StrategicNuke(unit)
+    StrategicNuke(unit) // Terran: nuclear strike
     Cast(unit)
     Spot(unit)
-    Stim(unit)
-    EmergencyBunk(unit)
+    Stim(unit) // Terran: stim pack
+    EmergencyBunk(unit) // Terran: emergency bunker
     Root(unit)
-    BeFlier(unit)
+    BeFlier(unit) // generic air (lives in the Protoss.Air package)
+    // Terran brains
     BeCombatSCV(unit)
     BeVulture(unit)
+    // Protoss brains
     BeRushingZealot(unit)
     BeZealotVsZealot(unit)
     BeDragoonVsSlowlot(unit)
@@ -32,11 +35,13 @@ object Fight extends Action {
     BeCarrier(unit)
     BeArbiter(unit)
     BeReaver(unit)
+    // Zerg brains
     BeMutalisk(unit)
+    // Generic tail
     Recharge(unit)
     Bust(unit)
     Stealth(unit)
     unit.agent.combat.perform(unit)
-    OccupyBunker(unit)
+    OccupyBunker(unit) // Terran: bunker occupation
   }
 }
