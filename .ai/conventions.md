@@ -44,3 +44,38 @@ Ordered most to least important. Each is one rule; keep them short.
 29. **Doctrine gate: no behavior change without a verdict.** Before implementing, state: (1) the frame - which unit, what happens today per trace/log, what should happen instead; (2) the invariant(s) at stake from `.ai/architecture.md`; (3) the verdict: PROCEED, REDIRECT (with the concrete alternative), or REFUSE (with the reason). A new veto must name its fallback owner; a new decider merges into the existing vote-holder; a threshold tweak needs a game first. Green tests are necessary, never sufficient. An explicit owner override after a REFUSE is always allowed, but the commit message marks it as such and opens a watch item.
 30. **Mechanical causes are fair game; strategic verdicts are the owner's.** Occurrence and mechanism questions get answered from traces/logs, including root-cause conclusions backed by a reproducible signature (attach flake = stale Wine session state; %-format crash = unescaped label). What stays with the owner: strategic loss verdicts (why a game was lost strategically) and speculative fixes from single traces - there, report counts and mechanism, propose the instrument or fix, let the owner call the strategy.
 31. **No UMS/ladder behavior splits.** One behavior reads one set of values on every map; a branch on `umsMode` in combat, movement or targeting code is refused unless it names the absent input it replaces (no bases, no economy, no BWTA geography). Sanctioned exception, named at the seam: the baseless-map retreat limiter - fallbacks need the army-share floor where there is nowhere to rout to - read as a situation (no bases on the map), never as a map-type flag where the situation is readable.
+
+## Architecture guardrails (this tree, 2026-12-20)
+
+Learned from the abandoned branch (see `MIGRATE-TO-FRESH.md` §6):
+its deciders were each internally consistent, yet orders flapped
+for months because execution stayed split across tactic/micro
+vintages. PurpleWave avoids that structurally - one execution slot
+per hull per frame, one technique return, force summation at a
+single point. These rules protect that property; they add no new
+machinery and fix nothing retroactively.
+
+32. **One execution slot per movement.** New behavior runs inside an
+    existing slot (`intent.action`, a combat technique, a force
+    contribution) and names what it demotes. A second movement
+    writer is refused unless it replaces the first.
+33. **New decider = slot + vintage + override.** Any new decider
+    object declares which execution slot it writes through, when it
+    is computed vs read (its vintage), and which existing decision
+    it overrides or demotes. No slot/vintage named, no decider.
+34. **Cohesion through forces and terminus first.** An explicit
+    cohesion verdict is allowed only when it owns the terminus slot
+    exclusively; spacing/regroup forces are the default mechanism.
+35. **Stored state is earned by measured flicker.** Latches, buses
+    and posture objects require a measured oscillation on this tree
+    (flap counts, see rule 37); per-frame recompute inside the
+    existing machine is the default.
+36. **Split by victim class inside existing seams.** Matchup-
+    specific behavior goes into filters, techniques and brains
+    keyed on the victim class (the PurpleWave idiom), not into
+    per-race trees; a per-race split needs a repeating measured
+    failure that idiom cannot express (see MIGRATE-TO-FRESH §4).
+37. **Arbitration changes prove themselves by flap counts.** Any
+    change touching who writes movement is verified with
+    probe/focus/cycle counts before-and-after on the same maps;
+    a single game never verdicts arbitration (rule 27 applies).
