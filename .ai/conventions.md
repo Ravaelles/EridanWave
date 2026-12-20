@@ -90,3 +90,11 @@ machinery and fix nothing retroactively.
     chain like `BeDragoonVsSlowlot`, a force contribution, or an
     intent field a squad already writes); micro code never writes
     `terminus`. Before inventing vocabulary, read `.ai/glossary.md`.
+39. **Branch on the situation, not on the map kind.** An
+    `if (umsMode)` is allowed only for logic absolutely typical of
+    UMS maps (no macro game at all) and must say so in its comment.
+    Everything else names the absent input instead: a missing main
+    is a situation (baseless map, or main destroyed mid-game while
+    the game is still winnable), read through total accessors like
+    `mainBaseOrBuilding` - never a fresh `ourBases.isEmpty` special
+    case scattered per call site (rule 31 applies).

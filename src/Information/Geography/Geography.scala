@@ -28,6 +28,14 @@ final class Geography extends TimedTask with GeographyCache with Expansions {
   def ourMetros               : Vector[Metro] = ourMetrosCache()
   def ourMiningBases          : Vector[Base]  = ourBases.filter(MacroFacts.isMiningBase)
   def ourBasesAndSettlements  : Vector[Base]  = (ourBases ++ ourSettlementsCache()).distinct
+
+  /**
+   * Our main base if we hold one, else any base we hold (owner order):
+   * the total version of ourMain for consumers that must not throw
+   * when the main is gone - destroyed mid-game on a normal map, or
+   * never existed on a baseless map. None only when we hold nothing.
+   */
+  def mainBaseOrBuilding      : Option[Base]  = ourBases.find(_.isMain).orElse(ourBases.headOption)
   def enemyBases              : Vector[Base]  = enemyBasesCache()
   def enemyMiningBases        : Vector[Base]  = enemyBases.filter(MacroFacts.isMiningBase)
   def neutralBases            : Vector[Base]  = bases.filter(_.owner.isNeutral)
