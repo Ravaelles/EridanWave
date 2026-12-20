@@ -1,0 +1,73 @@
+# Glossary (this tree)
+
+One-line meanings for PurpleWave vocabulary a new reader (or model)
+cannot guess. File pointers are to this tree.
+
+- **intent (`Intention`)** — per-frame contract squad→unit
+  (`src/Micro/Agency/Intention.scala`): terminus, station, redoubt,
+  action, targets, canFight/canFlee. Written by squads via
+  `unit.intend(client).set*` each tactic tick; read by the unit in
+  the same frame's micro. A fresh object replaces a stale one.
+- **client / owner** — identity that wrote the current intent
+  (the squad or mission). Logged on the CherryVis manager channel.
+- **terminus** — squad-assigned destination pixel (fallback inside
+  the destination stack). **station** — formation slot pixel.
+  **redoubt** — safe fallback pixel (squad's return point).
+- **destination stack / destinationNext** — prioritized destinations
+  (forced/duel destinations by level) with terminus as fallback;
+  `Travel` moves to `destinationNext()`.
+- **execution slot** — the ONE code point allowed to issue movement
+  for a hull in a frame: `intent.action` execution in
+  `Agent.execute`, then first-claims inside it (one technique, one
+  `moveForcefully`). Not a formation slot (station) - same word,
+  different thing; conventions rules 32-33 mean execution slot.
+- **technique** — duel state in the Combat machine
+  (`Decisionmaking/Techniques.scala`); transitions restricted by an
+  explicit graph (`canTransition`), hysteresis by construction.
+  - **Aim** — immobile only (`!canMove`): hold and shoot in-range
+    targets; never moves.
+  - **Walk** — march to destinationNext (or sneaky path); clears
+    perch; forward formation.
+  - **Dodge** — emergency sidestep along active pushes (storm,
+    explosions); set by `tryDodge` pre-gate, bypassing the graph;
+    does not fight (`shouldFight=false`).
+  - **Excuse** — yield right-of-way: let others shove through;
+    executes via the retreat path (soft).
+  - **Abuse** — pick fights from range advantage: spacing buffer
+    vs deepest threat; retreats inside the buffer, charges beyond.
+  - **SuperKite** — air harassers only (Wraith/Mutalisk):
+    hit-and-run, never stops to shoot.
+  - **Scavenge** — target outlives us: potshots while lurking at
+    the edge of safety ("Snipe"/"Lurk").
+  - **Fallback** — potshot technique: opportunistic shots between
+    movements while cooling/retreating through.
+  - **Flee** — decision state: withdraw now (executes through the
+    Retreat behavior, below).
+  - **Fight** — engage ASAP; hub technique (most transitions in).
+- **Retreat (behavior)** — `Maneuvering/Retreat.scala`: picks a
+  concrete plan (safety pixel, base heart vs melee rush, hail to
+  shuttle, race specials) and moves. Flee is WHEN, Retreat is
+  WHERE/HOW. `shouldRetreat` = technique in {Fallback, Flee,
+  Excuse}.
+- **potshot** — single opportunistic shot at a legal target when
+  ready (`Combat.potshot`), no movement of its own.
+- **charge / engage / reposition** — sub-behaviors inside the
+  Fight family: charge = attack-if-ready else close in; engage =
+  formation-aware approach (push/assemble branches); reposition =
+  cooldown-scaled drift between target and safety while cooling.
+- **forces / Potential** — per-frame movement votes as vectors
+  (`agent.forces` map: threat, regrouping, target, travel,
+  spacing, pushing, leaving...), summed at one point by
+  `MicroPathing.moveForcefully`. Pushes (traffic) can override
+  the summed direction for a frame.
+- **traffic priority** — right-of-way rank (Pardon < Nudge <
+  Bump < Shove < Dodge...); higher priority pushes yield less.
+- **perch** — chosen firing spot for the current target (cleared
+  when not engaging yet).
+- **duel** — the per-frame combat execution inside intent.action
+  (Fight chain + Combat machine). **march** — Travel toward
+  destinationNext when no duel claims the frame.
+- **tactic tick vs micro frame** — squads rewrite intents on their
+  tick; units execute every frame. Same-frame vintage matters:
+  a decider read at tactic tick can be stale by micro time
+  (the old branch's flap factory).

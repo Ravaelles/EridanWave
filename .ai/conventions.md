@@ -58,7 +58,9 @@ machinery and fix nothing retroactively.
 32. **One execution slot per movement.** New behavior runs inside an
     existing slot (`intent.action`, a combat technique, a force
     contribution) and names what it demotes. A second movement
-    writer is refused unless it replaces the first.
+    writer is refused unless it replaces the first. ("Slot" means
+    execution slot - the one code point allowed to issue movement
+    this frame - not a formation station; see `.ai/glossary.md`.)
 33. **New decider = slot + vintage + override.** Any new decider
     object declares which execution slot it writes through, when it
     is computed vs read (its vintage), and which existing decision
@@ -79,3 +81,12 @@ machinery and fix nothing retroactively.
     change touching who writes movement is verified with
     probe/focus/cycle counts before-and-after on the same maps;
     a single game never verdicts arbitration (rule 27 applies).
+38. **Intent is the only squad→unit command channel.** Squads write
+    intent (`terminus`/`station`/`redoubt`/`action`/`targets`/
+    `canFight`) via `unit.intend(this).set*` — never direct move
+    orders — and units execute it in `Agent.execute`'s single slot.
+    New unit-controlling functionality plugs into an existing
+    execution slot (a technique condition, a brain in the Fight
+    chain like `BeDragoonVsSlowlot`, a force contribution, or an
+    intent field a squad already writes); micro code never writes
+    `terminus`. Before inventing vocabulary, read `.ai/glossary.md`.
