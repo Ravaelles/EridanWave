@@ -9,7 +9,6 @@ import Micro.Targeting.TargetScoring
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import ProxyBwapi.UnitTracking.UnorderedBuffer
-import Utilities.Time.Minutes
 import Utilities.UnitCounters.CountEverything
 import Utilities.UnitFilters.{IsMobileDetector, IsWorker}
 import Utilities.{?, LightYear}
@@ -69,16 +68,24 @@ class SquadDarkTemplar extends Squad {
   private[Squads] def detectorGuardsEntrance(base: Base): Boolean = With.units.enemy.exists(u =>
     u.complete
     && u.unitClass.isDetector
-    && base.zone.edges.exists(_.sidePixels.exists(u.pixelDistanceCenter(_) <= u.sightPixels + 64)))
+    && base.zone.edges.exists(_.sidePixels.exists(p => SquadDarkTemplar.detectorSeesEntrance(u.pixelDistanceCenter(p), u.sightPixels))))
 
   /** Frontline divisions a cloaked DT can harvest: ground enemies present,
     * no mobile detector guarding them, pushed reasonably deep, and not
     * standing on an enemy base (those are handled by intendDTToBase). */
-  private def vulnerableDivisions: Vector[Division] = With.battles.divisions.filter(d => d.enemies.exists( ! _.flying) && d.mobileDetectors.isEmpty && d.centroidGround.proximity > 0.3 && ! d.centroidGround.base.exists(_.isEnemy))
+  private def vulnerableDivisions: Vector[Division] = With.battles.divisions.filter(d =>
+    SquadDarkTemplar.isVulnerableDivision(
+      hasGroundEnemies  = d.enemies.exists( ! _.flying),
+      hasMobileDetector = d.mobileDetectors.nonEmpty,
+      proximity         = d.centroidGround.proximity,
+      onEnemyBase       = d.centroidGround.base.exists(_.isEnemy)))
 
   /** Early PvP only: DTs wait for a backstab moment while no enemy mobile
     * detector is near our scouting front (before minute 9). */
-  private def waitForBackstab: Boolean = With.enemy.isProtoss && With.frame < Minutes(9)() && With.units.enemy.filter(IsMobileDetector).forall(o => With.scouting.proximity(o.pixel) < 0.5)
+  private def waitForBackstab: Boolean = SquadDarkTemplar.inBackstabWindow(
+    enemyIsProtoss        = With.enemy.isProtoss,
+    minute                = With.frame / (24.0 * 60),
+    detectorProximities   = With.units.enemy.filter(IsMobileDetector).map(o => With.scouting.proximity(o.pixel)))
 
   private def intendDTToBase(dt: FriendlyUnitInfo, base: Base): Unit = {
     val raidBases = (Seq(base) ++ dt.base.filter(_.owner.isEnemy)).distinct
@@ -97,20 +104,21 @@ class SquadDarkTemplar extends Squad {
     val engagedDetectors  = raidBases.flatMap(_.enemies.filter(u => u.unitClass.isDetector && u.matchups.threatsInRange.nonEmpty))
     val killableDetectors = raidBases.flatMap(_.enemies.filter(u => u.unitClass.isDetector && ( ! u.complete || ! u.canAttack(dt))))
     val detectionMakers   = raidBases.flatMap(_.enemies.filter(TargetScoring.aidsDetection))
-    val townHalls         = raidBases.flatMap(_.townHall.toVector)
+    val townHalls          = raidBases.flatMap(_.townHall.toVector)
     val hasMobileDetectors = With.units.existsEnemy(IsMobileDetector)
-    Maff.orElse(
-      Seq(
-        ?(hasMobileDetectors, workers, Seq.empty), // If they already have mobile detection, we just want worker kills
-        engagedDetectors,
-        killableDetectors,
-        detectionMakers,
-        workers,
-        townHalls)
-      .map(_.filter(dt.canAttack)): _*).toVector
-        .sortBy(_.totalHealth)
-        .sortBy(_.pixelDistanceEdge(dt))
-        .sortBy(_.remainingCompletionFrames)
+    val tierTargets: Vector[ProxyBwapi.UnitInfo.UnitInfo] = SquadDarkTemplar.pickTargetTier(
+      hasMobileDetectors = hasMobileDetectors,
+      workers            = workers,
+      engagedDetectors   = engagedDetectors,
+      killableDetectors  = killableDetectors,
+      detectionMakers    = detectionMakers,
+      townHalls          = townHalls,
+      canAttack          = dt.canAttack)
+    SquadDarkTemplar.rankTargets(
+      tierTargets,
+      remainingCompletionFrames = (t: ProxyBwapi.UnitInfo.UnitInfo) => t.remainingCompletionFrames,
+      distancePx                = (t: ProxyBwapi.UnitInfo.UnitInfo) => dt.pixelDistanceEdge(t),
+      health                    = (t: ProxyBwapi.UnitInfo.UnitInfo) => t.totalHealth)
   }
 
   /** Go berserk (stop fleeing) when workers are safely reachable: a miner
@@ -123,8 +131,12 @@ class SquadDarkTemplar extends Squad {
     val nearestMiner    = Maff.min(workers
       .filter(w => w.base.exists(b => w.pixelDistanceCenter(b.townHallArea.center) < 256))
       .map(w => dt.pixelDistanceTravelling(w.pixel))).getOrElse(LightYear().toDouble)
-    (nearestMiner < 256 || nearestMiner < nearestDetector + 64 || nearestMiner < nearestThreat + 64) &&
-      ( ! dt.intent.canFlee || MacroFacts.enemiesComplete(Terran.MissileTurret, Protoss.PhotonCannon) == 0)
+    SquadDarkTemplar.berserkVerdict(
+      nearestMinerPx            = nearestMiner,
+      nearestDetectorPx         = nearestDetector,
+      nearestThreatPx           = nearestThreat,
+      canFlee                   = dt.intent.canFlee,
+      completedStaticDetectors  = MacroFacts.enemiesComplete(Terran.MissileTurret, Protoss.PhotonCannon))
   }
 
   private def intendDTToDivision(dt: FriendlyUnitInfo, divisions: Vector[Division]): Unit = {
@@ -171,12 +183,80 @@ class SquadDarkTemplar extends Squad {
   /** The unassigned DT closest to this base by travelling distance,
     * discounted 25% when already ordered toward that base. */
   private def nearestDT(dts: UnorderedBuffer[FriendlyUnitInfo], base: Base): FriendlyUnitInfo =
-    dts.minBy(dt => dt.pixelDistanceTravelling(base.heart) * ?(dt.orderTargetPixel.orElse(dt.orderTarget.map(_.pixel)).exists(_.base.contains(base)), 0.75, 1.0))
+    dts.minBy(dt => SquadDarkTemplar.travelCost(
+      dt.pixelDistanceTravelling(base.heart),
+      dt.orderTargetPixel.orElse(dt.orderTarget.map(_.pixel)).exists(_.base.contains(base))))
 
   /** The i-th preferred enemy expansion that is neither the enemy natural
     * nor main - where the i-th waiting DT hides for its backstab. */
-  private def backstabExpansion(iDt: Int): Option[Base] = With.geography.preferredExpansionsEnemy.view
-    .filterNot(With.scouting.enemyNatural.contains)
-    .filterNot(With.scouting.enemyMain.contains)
-    .drop(iDt).headOption
+  private def backstabExpansion(iDt: Int): Option[Base] =
+    SquadDarkTemplar.pickBackstabExpansion(iDt, With.geography.preferredExpansionsEnemy.view
+      .filterNot(With.scouting.enemyNatural.contains)
+      .filterNot(With.scouting.enemyMain.contains))
+}
+
+/**
+ * Pure kernels behind the seams above (pinned by SquadDarkTemplarSuite):
+ * every threshold and tier rule of the squad, game-free.
+ */
+object SquadDarkTemplar {
+
+  /** True when a detector this far from an entrance pixel (its sight
+    * range plus a 64px margin) reveals a DT walking in. */
+  def detectorSeesEntrance(distancePx: Double, sightPx: Int): Boolean =
+    distancePx <= sightPx + 64
+
+  /** A division a cloaked DT can harvest: ground enemies present, no
+    * mobile detector guarding them, pushed past proximity 0.3, and not
+    * standing on an enemy base. */
+  def isVulnerableDivision(hasGroundEnemies: Boolean, hasMobileDetector: Boolean, proximity: Double, onEnemyBase: Boolean): Boolean =
+    hasGroundEnemies && ! hasMobileDetector && proximity > 0.3 && ! onEnemyBase
+
+  /** Early PvP backstab window: enemy is Protoss, before minute 9, and
+    * no enemy mobile detector is near our scouting front (proximity
+    * 0.5 or more would see the hidden DTs). */
+  def inBackstabWindow(enemyIsProtoss: Boolean, minute: Double, detectorProximities: Iterable[Double]): Boolean =
+    enemyIsProtoss && minute < 9 && detectorProximities.forall(_ < 0.5)
+
+  /** Go berserk (stop fleeing) when workers are safely reachable: a miner
+    * within 256px, or closer than the nearest detector/threat by 64px -
+    * and either fleeing is already off, or no completed static detector
+    * (turret/cannon) exists anywhere to punish the raid. */
+  def berserkVerdict(nearestMinerPx: Double, nearestDetectorPx: Double, nearestThreatPx: Double, canFlee: Boolean, completedStaticDetectors: Int): Boolean =
+    (nearestMinerPx < 256 || nearestMinerPx < nearestDetectorPx + 64 || nearestMinerPx < nearestThreatPx + 64) &&
+      ( ! canFlee || completedStaticDetectors == 0)
+
+  /** Travelling distance to a base, discounted 25% when the DT is
+    * already ordered toward that base (no re-route cost). */
+  def travelCost(distancePx: Double, alreadyOrderedToBase: Boolean): Double =
+    distancePx * ?(alreadyOrderedToBase, 0.75, 1.0)
+
+  /** The i-th candidate expansion (0-based), if any remains. */
+  def pickBackstabExpansion[T](iDt: Int, candidates: Seq[T]): Option[T] =
+    candidates.drop(iDt).headOption
+
+  /** First non-empty target tier wins, after dropping what this DT cannot
+    * attack: workers-only once the enemy has mobile detection, then
+    * engaged detectors, killable detectors, detection makers, workers,
+    * town halls. */
+  def pickTargetTier[T](hasMobileDetectors: Boolean, workers: Seq[T], engagedDetectors: Seq[T],
+                        killableDetectors: Seq[T], detectionMakers: Seq[T], townHalls: Seq[T],
+                        canAttack: T => Boolean): Vector[T] =
+    Maff.orElse(
+      Seq(
+        ?(hasMobileDetectors, workers, Seq.empty[T]), // If they already have mobile detection, we just want worker kills
+        engagedDetectors,
+        killableDetectors,
+        detectionMakers,
+        workers,
+        townHalls)
+      .map(_.filter(canAttack)): _*).toVector
+
+  /** Within a tier: least complete first, then nearest, then weakest
+    * (stable sorts applied weakest-key first). */
+  def rankTargets[T](targets: Seq[T], remainingCompletionFrames: T => Int, distancePx: T => Double, health: T => Int): Vector[T] =
+    targets.toVector
+      .sortBy(health)
+      .sortBy(distancePx)
+      .sortBy(remainingCompletionFrames)
 }
