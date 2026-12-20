@@ -5,7 +5,7 @@ import Lifecycle.With
 import Macro.Facts.MacroFacts
 import Mathematics.Maff
 import Micro.Actions.Action
-import Micro.Agency.Commander
+import Micro.Agency.{Commander, UnitBehavior}
 import Micro.Coordination.Pathing.MicroPathing
 import Micro.Coordination.Pushing.TrafficPriorities
 import Micro.Heuristics.Potential
@@ -15,7 +15,7 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.?
 import Utilities.Time.Minutes
 
-object BeDragoonVsSlowlot extends Action {
+object BeDragoonVsSlowlot extends Action with UnitBehavior {
 
   override def allowed(unit: FriendlyUnitInfo): Boolean = (
     Protoss.Dragoon(unit)
@@ -46,14 +46,17 @@ object BeDragoonVsSlowlot extends Action {
       Target.choose(unit)
       if (unit.agent.toAttack.isDefined) {
         if (unit.readyForAttackOrder(unit.agent.toAttack.get)) {
+          unit.agent.act(this)
           Commander.attack(unit)
         } else if (marginDelta > 32 && ! unit.matchups.threatsInPixels(160).exists(_.presumptiveTarget.contains(unit))) {
           unit.agent.forces.put(Forces.target, Potential.towards(unit, unit.pixelToFireAtExhaustive(unit.agent.toAttack.get)))
           unit.agent.forced.set(MicroPathing.getWaypointInDirection(unit, unit.agent.forces.sum.radians).orElse(unit.agent.destinationNext.pixel))
+          unit.agent.act(this)
           Commander.move(unit)
         } else if (unit.pixelsToGetInRange(unit.agent.toAttack.get) < -32) {
           retreat(unit)
         } else {
+          unit.agent.act(this)
           Commander.attack(unit)
         }
       }
@@ -75,6 +78,7 @@ object BeDragoonVsSlowlot extends Action {
 
     waypoint.foreach(p => {
       unit.agent.decision.set(p)
+      unit.agent.act(this)
       Commander.move(unit)
     })
   }

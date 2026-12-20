@@ -5,14 +5,14 @@ import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.Action
 import Micro.Actions.Combat.Tactics.Recharge
-import Micro.Agency.Commander
+import Micro.Agency.{Commander, UnitBehavior}
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.?
 import Utilities.Time.Minutes
 import Utilities.UnitFilters.{IsWarrior, IsWorker}
 
-object BeRushingZealot extends Action {
+object BeRushingZealot extends Action with UnitBehavior {
 
   override def allowed(unit: FriendlyUnitInfo): Boolean = (
     Protoss.Zealot(unit)
@@ -89,6 +89,7 @@ object BeRushingZealot extends Action {
     if (zealot.matchups.targetsInRange.forall( ! _.unitClass.attacksGround)
       && zealot.matchups.threatsInRange.isEmpty
       && battery.isDefined) {
+      zealot.agent.act(this)
       Commander.rightClick(zealot, battery.get)
     } else if (shouldFight) {
       if (canPotshot) {
@@ -96,6 +97,7 @@ object BeRushingZealot extends Action {
       } else {
         val targets = With.units.enemy.filter(t => t.unitClass.attacksGround && t.visible)
         if (targets.isEmpty) {
+          zealot.agent.act(this)
           Commander.move(zealot)
         } else {
           val trappedDragoons = targets.filter(t =>
@@ -118,6 +120,7 @@ object BeRushingZealot extends Action {
                 retreat(zealot)
               } else if (target.speedApproaching(zealot) < 0) {
                 zealot.agent.destinationNext.set(target.projectFrames(zealot.cooldownLeft))
+                zealot.agent.act(this)
                 Commander.move(zealot)
               } else {
                 attack(zealot, target)
@@ -134,6 +137,7 @@ object BeRushingZealot extends Action {
 
   def attack(zealot: FriendlyUnitInfo, target: UnitInfo): Unit = {
     zealot.agent.toAttack = Some(target)
+    zealot.agent.act(this)
     Commander.attack(zealot)
   }
 
@@ -148,6 +152,7 @@ object BeRushingZealot extends Action {
       .getOrElse(With.geography.home.center)
 
     zealot.agent.destinationNext.set(home)
+    zealot.agent.act(this)
     Commander.move(zealot)
   }
 }

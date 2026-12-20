@@ -6,7 +6,7 @@ import Mathematics.Points.Pixel
 import Mathematics.{Maff, Shapes}
 import Micro.Actions.Action
 import Micro.Actions.Protoss.Shuttle.Shuttling
-import Micro.Agency.Commander
+import Micro.Agency.{Commander, UnitBehavior}
 import Micro.Coordination.Pathing.MicroPathing
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
@@ -14,7 +14,7 @@ import Utilities.?
 import Utilities.Time.Minutes
 import Utilities.UnitFilters.{IsTank, IsWorker}
 
-object Retreat extends Action {
+object Retreat extends Action with UnitBehavior {
   
   override def allowed(unit: FriendlyUnitInfo): Boolean = unit.canMove && unit.matchups.threats.nonEmpty
 
