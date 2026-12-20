@@ -109,6 +109,11 @@ object CherryVis {
    * Change-only like the owner above.
    */
   def noteBehavior(unitId: Int, behavior: Any): Unit = {
+    // Only order-issuing behaviors are logged (owner order): container
+    // actions (Idle chain, mission wrappers) hold no orders of their
+    // own and never appear as unit behavior here.
+    if ( ! behavior.isInstanceOf[Micro.Agency.UnitBehavior]) return
+
     // Actions ride the probe too: UMS games emit no trace, so the top-level
     // intent action would otherwise be invisible there (same as owners).
     Debugging.Probe.note("Action", unitId, shortName(behavior))

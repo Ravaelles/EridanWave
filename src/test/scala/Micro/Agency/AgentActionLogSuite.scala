@@ -29,4 +29,10 @@ class AgentActionLogSuite extends AnyFunSuite {
     assert(log == (3 to 10).map(i => (80 + i, s"A$i")).toVector)
     assert(AgentActionLog.label(89, "Walk") == "89-Walk")
   }
+
+  test("marker behaviors label by class simple name, trailing $ stripped") {
+    assert(AgentActionLog.labelFor(DummyBehavior) == "DummyBehavior")
+  }
 }
+
+private object DummyBehavior extends UnitBehavior

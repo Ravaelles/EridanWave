@@ -21,4 +21,9 @@ object AgentActionLog {
   /** HUD label (owner order): frame-prefixed like the Atlantis unit log. */
   def label(frame: Int, action: String): String =
     s"$frame-$action"
+
+  /** Display label for a marker behavior: its class simple name
+    * (Scala objects carry a trailing $, stripped here). */
+  def labelFor(behavior: AnyRef): String =
+    behavior.getClass.getSimpleName.stripSuffix("$")
 }

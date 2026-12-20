@@ -64,7 +64,14 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
     * (89-Walk, 90-Volley); change-only and capped (AgentActionLog). */
   var actionLog: Vector[(Int, String)] = Vector.empty
 
-  def act(value: String): Unit = {
+  def act(value: String): Unit = recordAct(value)
+
+  /** Marker-behavior act (owner order): order-issuing behaviors log
+    * themselves by class label; wrappers without the marker stay
+    * invisible in the history (see UnitBehavior). */
+  def act(behavior: UnitBehavior): Unit = recordAct(AgentActionLog.labelFor(behavior))
+
+  private def recordAct(value: String): Unit = {
     actions += value
     actionLog = AgentActionLog.record(actionLog, With.frame, value)
     lastAction = Some(value)
