@@ -1,0 +1,50 @@
+# Test migration from f/dropped-messy-2026 (class by class)
+
+Owner direction (2026-12-20): before any refactoring, migrate the
+old branch's suites here class by class, so behavior is pinned by
+tests before we touch it. No extraction justified by the old
+branch's habits until the suite is green here.
+
+## Why care is needed
+
+Suites that pass on the old branch may pass because they encode
+that branch's (possibly wrong) logic. Porting blindly would import
+the mistakes with the tests. For every suite, before trusting it:
+
+1. Does the production class exist here with the same semantics?
+   (compile is the first filter - import analysis undercounts:
+   same-package references are invisible to it.)
+2. Do the assertions describe behavior this tree INTENDS
+   (PurpleWave ancestor semantics + explicit owner orders), or
+   old-branch doctrine this tree deliberately dropped? Adapt the
+   suite to the intended behavior and say so in the commit, or
+   drop the suite with the reason recorded here.
+3. Trivial suites (pure arithmetic/formatting) still get the
+   read-through: a wrong constant or an off-by-one copied
+   verbatim is a wrong specification, not a test.
+
+## Inventory (2026-12-20)
+
+- There: 386 suites not yet here. 304 show zero missing imports
+  (upper bound only - same-package references hide missing classes;
+  compilation after copying is the real verdict).
+- Landed: AgentActionLogSuite, GameSummarySuite, ChokesSuite,
+  CombatEvalLabelSuite, ExpansionReasonsSuite +
+  batch 1: HitCounterSuite, ArmyStrengthSuite, WoundMarginSuite
+  (all green; full base suite 82 tests).
+
+## Queue (production class first, then its suite)
+
+- DeathWatch, ErrorLedger (Debugging ledgers absent here)
+- MacroSim (scheduling sim; bigger port, check its seams first)
+- Separation (Mathematics.Separation absent here)
+- UnitBehaviorLog, BehaviorLog (file forensics loggers; also
+  unblocks the focus-log ritual removed from tools.md)
+- Then the long tail by ascending missing-import count, one
+  class at a time, compile-verdict before and after each batch.
+
+## Per-batch ritual
+
+Copy suite -> targeted run -> triage failures (missing class /
+semantic drift / wrong assertion) -> commit batch with the
+triage outcome per suite in the message. Never bulk-copy.
