@@ -31,7 +31,10 @@ the mistakes with the tests. For every suite, before trusting it:
 - Landed: AgentActionLogSuite, GameSummarySuite, ChokesSuite,
   CombatEvalLabelSuite, ExpansionReasonsSuite +
   batch 1: HitCounterSuite, ArmyStrengthSuite, WoundMarginSuite
-  (all green; full base suite 82 tests).
+  (all green).
+- Also landed: SquadDarkTemplarSuite (new pure kernels beside
+  SquadDarkTemplar, pinned after the fact - see conventions
+  rule 40). Full base suite: 93 tests green (2026-12-20).
 
 ## Queue (production class first, then its suite)
 

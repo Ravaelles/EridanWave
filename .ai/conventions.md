@@ -98,3 +98,13 @@ machinery and fix nothing retroactively.
     the game is still winnable), read through total accessors like
     `mainBaseOrBuilding` - never a fresh `ourBases.isEmpty` special
     case scattered per call site (rule 31 applies).
+40. **Tests before refactoring.** No refactor (extract, move, rename,
+    split) lands without a green suite pinning the touched unit's
+    current behavior first - port the old branch's suite or write a
+    new one (pure kernels beside the caller where the unit is
+    game-coupled). The refactor commit then changes structure only:
+    the pinning suite passes unchanged, or its edits are listed in
+    the commit as seam moves only. A refactor that discovers
+    untested behavior stops and tests first (owner order
+    2026-12-20, after the SquadDarkTemplar refactor landed without
+    a pinning suite).
