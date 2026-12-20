@@ -30,9 +30,9 @@ class GameSummarySuite extends AnyFunSuite {
       "### Units killed/lost: 8/2 ########\n" +
       "### Resource killed/lost: +800 #####\n" +
       "### Times hit: 17 ########\n" +
-      "### Produced: Dragoon:4 Dark Templar:2\n" +
-      "### Killed by class: Zealot:5\n" +
-      "### Lost by class: Dragoon:2\n" +
+      "### Produced : Dragoon:4 Dark Templar:2\n" +
+      "###   Killed : Zealot:5\n" +
+      "###     Lost : Dragoon:2\n" +
       "##########################################")
     assert(GameSummary.details(frames = 24, killed = 0, lost = 1, killedResources = 0, lostResources = 50, timesHit = 0,
         produced = "none", killedByClass = "none", lostByClass = "Probe:1").contains(
