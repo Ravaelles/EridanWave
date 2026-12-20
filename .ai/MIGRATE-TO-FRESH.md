@@ -28,21 +28,19 @@ queue, in dependency order. No extraction justified by the old
 branch's SRP habits until its suite is green here.
 
 Batch 1 landed (2026-12-20): HitCounterSuite, ArmyStrengthSuite,
-WoundMarginSuite - all green against classes already present here
-(full base suite 82 tests). Deferred from batch 1 (production
-class absent here, port class first): DeathWatch, ErrorLedger,
-MacroSim, Separation. Import-based tiering undercounts missing
-classes (same-package references are invisible to it) - compile
-verdicts rule, so treat the inventory as a lower bound.
+WoundMarginSuite - all green against classes already present here.
+Deferred from batch 1 (production class absent here, port class
+first): DeathWatch, ErrorLedger, MacroSim, Separation.
+Import-based tiering undercounts missing classes (same-package
+references are invisible to it) - compile verdicts rule, so treat
+the inventory as a lower bound. (An earlier draft of this section
+also listed Separation among the landed batch-1 suites; it is
+deferred - the queue in next/test-migration.md is the record.)
 
-Inventory (2026-12-20): 386 suites there not yet here (14 exist).
-Import-based tiering undercounts (same-package references are
-invisible), so compile verdicts rule. Batch 1 (suites for classes
-already present here): HitCounter, ArmyStrength, WoundMargin,
-Separation. Deferred from batch 1 because the production class
-does not exist here yet - port class first, then suite:
-DeathWatch, ErrorLedger, MacroSim (scheduling sim), plus
-UnitBehaviorLog/BehaviorLog (file forensics loggers).
+Inventory (2026-12-20): 386 suites there not yet here at count
+time; this tree has since grown past 14 suites - 93 base tests
+green including the new SquadDarkTemplarSuite (conventions rule
+40). The live queue and counts are in next/test-migration.md.
 
 ## 3. Doctrine gate (rule 29)
 
@@ -75,7 +73,7 @@ Recommendation recorded for the decision: ancestor idiom first;
 per-race splits only with a repeating, measured failure the
 idiom cannot express.
 
-## 6. Architecture difference: execution funnel vs decision objects
+## 5. Architecture difference: execution funnel vs decision objects
 
 PurpleWave (here): decisions are many but execution is funneled.
 Per hull per frame: `Agent.execute` runs ONE intent action (after
@@ -114,7 +112,7 @@ Watch-outs for this tree (owner order, from the failure above):
 - Arbitration changes are verified by flap counts (focus log /
   probe / detect-cycles), never by single games.
 
-## 5. One writer per movement (rule 9) - does PurpleWave break it?
+## 6. One writer per movement (rule 9) - does PurpleWave break it?
 
 PurpleWave approximates it differently: many contributors, one
 summation. Combat techniques return on first claim per frame;

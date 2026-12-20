@@ -1,5 +1,15 @@
 # EridanWave review — structure, cooperation, and split candidates
 
+> **Historical snapshot (banner added 2026-12-20).** Written in the
+> pre-rename session on the PurpleWave name: `PurpleWave.scala` is now
+> `Lifecycle/EridanWave.scala`, the "CRLF standard" P3 item is superseded
+> (conventions rule 22: line endings are not a concern), "tests outside
+> Maven" is outdated (scripts/tests.sh runs 93 base tests), and the
+> `JBWEBWrapper` dead-weight item was resolved by deletion (2026-12-20).
+> P0#3 was addressed situationally (`mainBaseOrBuilding` total accessor),
+> not by the recommended Option[Base] rewrite. Kept as the record of what
+> bit us - re-verify against current code before acting on any item.
+
 Prioritized by payoff. Every P0/P1 item below bit us during real runs in this
 session (UMS micro maps, Wine/JDK 17); file:line pointers are included.
 

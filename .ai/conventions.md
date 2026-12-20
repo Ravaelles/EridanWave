@@ -14,8 +14,8 @@ current knowledge base; the full old base stays on that branch.
 Ordered most to least important. Each is one rule; keep them short.
 
 1. **Skepticism first, context always.** Question every proposal from one level up: what is it FOR, which units does it touch? A rule right for Dragoons can be wrong for Zealots, a fix proven on UMS can break ladder. State the unit context before the change, validate it after.
-2. **TDD, no exceptions.** Complex rules ship test-first: a failing suite, then code that greens it. Pure kernels beside their callers (`*Suite` mirrors `src/`); game-coupled reads behind thin seams (`TestKit` seeds game-free geometry). Keepers live in `tests-starengine/` (tagged slow); the legacy `tests/` folder is grandfathered.
-3. **Every unit behavior inherits its contract.** Every stage, action and behavior declares `appliesToUnit`, `appliesToRaces`, `enterCondition`, `exitCondition` - all four abstract, no defaults. Every unit-controlling dispatch answers in `UnitControl`, never a bare boolean. Pure movers and pure kernels are exempt by design.
+2. **TDD, no exceptions.** Complex rules ship test-first: a failing suite, then code that greens it. Pure kernels beside their callers (`*Suite` mirrors `src/`); game-coupled reads behind thin seams. Keepers live in `tests-starengine/` (tagged slow); the legacy `tests/` folder is grandfathered.
+3. **Every unit behavior inherits its contract.** Every stage, action and behavior declares `appliesToUnit`, `appliesToRaces`, `enterCondition`, `exitCondition` - all four abstract, no defaults. Every unit-controlling dispatch answers in `UnitControl`, never a bare boolean. Pure movers and pure kernels are exempt by design. (Deferred tree-wide: see MIGRATE-TO-FRESH §1 - no BehaviorContract exists here yet; new behaviors follow this shape where a contract seam exists.)
 4. **Reproduce before fixing.** Every behavior change starts from a live game or a StarEngine repro - StarEngine first. Never fix blind.
 5. **Verify by execution.** Run the code, run the tests, read the evidence. Distrust any claim the last run did not confirm.
 6. **Green commits per unit, never push unsolicited.** A finished unit (green build, tests, style gate) commits at once with an English message. Docs ride along, never alone. Never red, never pushed unless asked.
@@ -25,16 +25,16 @@ Ordered most to least important. Each is one rule; keep them short.
 10. **Hysteresis lives in `Latch`; every edge ships entry and release.** Unit-keyed holds go through `Latch` (reset per game), never a fresh map. A threshold naming one side only is incomplete.
 11. **One verdict per question.** Retreat, motion, production: a single object owns it and every reader obeys. A new vote-holder merges into the existing one instead.
 12. **Every fix gets an architecture review.** One paragraph per solved problem - third instance of the shape? Shared gate, pure kernel, deleted special case? Log it in the fixing commit message; git log is the record.
-13. **Rebuild the bot jar when done.** Run `scripts/build-jar.sh` before the final message so the owner never waits on a cold build.
+13. **Rebuild the bot jar when done.** Run `./build-jar.sh` before the final message so the owner never waits on a cold build.
 14. **The owner's tree changes are theirs.** A dirty working tree is the owner's hand: pre-analyze, adopt, split unrelated hunks, commit separately. Never drop, absorb, or leave past the session.
-15. **Diagnostics through the ledger; stdout is the launcher's.** Per-frame noise goes to `ErrorLedger` with a greppable key, never raw spam. `System.out` is for launchers only (DeathWatch death reports excepted).
+15. **Diagnostics through the ledger; stdout is the launcher's.** Per-frame noise goes through the diagnostics logger with a greppable key (`With.logger` today; the `ErrorLedger` port is queued in next/test-migration.md), never raw spam. `System.out` is for launchers only.
 16. **Tiles unless pixels.** New thresholds in tiles; convert once at the seam. Existing `pixel*` engine APIs stay.
 17. **Blank lines around `return`, nothing else.** Gate only your own new violations; never reformat untouched legacy code.
 18. **Protoss unit packages import races explicitly.** The package name shadows matchers - import `{Protoss, Terran, ...}` by name, never wildcard.
 19. **Doctrine outranks `Target` and says so.** A pre-`Target` override is one target, fixed priority, documented in its header. No second scoring ladder for the same question.
 20. **Disagree with a better idea; investigate cheapest-first.** Say so and propose it instead of executing blindly; pause for confirmation when the direction is materially different.
 21. **UMS and StarEngine judge behavior; ladder validates.** Maps and suites are the source of truth, ladder games only confirm.
-22. **Line endings are LF, locked by `.gitattributes`.** Except `*.bat` (CRLF for cmd.exe). No whitespace-only or line-ending-only edits.
+22. **Line endings are not a concern (owner order 2026-12-20).** Preserve each file's existing endings; never convert files on purpose and never make line-ending-only edits. No LF/CRLF mandate either way - do not think about it.
 23. **No new edge cases; grow the existing logic.** Before adding a concept, name the closest existing object and prove the need cannot be a parameter, branch, or range of it. A second kiter, holder, approacher, or target picker is rejected in review; extend the first one instead.
 24. **No status pings while games run in the background.** Stay silent until every background game finished and the verdict is written; the resume after the batch result is the next message, never the launch.
 25. **Scope behavior by matchup, prove it on a matrix.** Split by race and enemy wherever the logic genuinely differs; suite pins every split. One map per matchup family green before the verdict counts.
@@ -47,7 +47,7 @@ Ordered most to least important. Each is one rule; keep them short.
 
 ## Architecture guardrails (this tree, 2026-12-20)
 
-Learned from the abandoned branch (see `MIGRATE-TO-FRESH.md` §6):
+Learned from the abandoned branch (see `MIGRATE-TO-FRESH.md` §5):
 its deciders were each internally consistent, yet orders flapped
 for months because execution stayed split across tactic/micro
 vintages. PurpleWave avoids that structurally - one execution slot

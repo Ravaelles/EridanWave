@@ -1,9 +1,27 @@
 # Knowledge base - vendored libs, build, and game numbers
 
+## Project history (read this after a context reset)
+
+For months (most of 2026) the bot was built on branch
+`f/dropped-messy-2026` in the EriWave2 folder (`/sc-ai/EriWave2`,
+sources under `/sc-ai/EriWave2/src`). That solution was abandoned
+by owner decision (execution split across vintages oscillated;
+see MIGRATE-TO-FRESH.md §5) and this tree was rebuilt fresh on
+the original PurpleWave ancestor (dgant/PurpleWave upstream is
+verified an ancestor of HEAD). The old code stays available in
+/sc-ai/EriWave2 as a reference for how the previous solution
+looked - consult it, never port from it blindly; this tree's
+`.ai/` is the current knowledge base (see conventions.md header).
+
+## Vendored libs
+
 Third-party code under `3rdparty/` is vendored as plain files, no
-submodules: jbwapi + mjson kept, javajps/jbweb deleted with
-`JBWEBWrapper` and its call sites. Vendor policy: `src/main`
-(+`src/java`) + LICENSE/README only.
+submodules: jbwapi + mjson + cherryvis kept, javajps and jbweb
+deleted. jbweb peaked as a hardcoded-disabled `JBWEBWrapper`
+(every entry point a no-op); this tree's wall system is its own
+`Placement.Walls`, so jbweb was removed 2026-12-20 with the
+wrapper, the ShowBWEB view and all call sites. Vendor policy:
+`src/main` (+`src/java`) + LICENSE/README only.
 
 ## Patches we carry (do not lose on vendor refresh)
 

@@ -31,10 +31,11 @@ the unit never touches destination at all.
 ## 4. Testability
 
 Branch with 2+ thresholds -> pure function with a suite. Game-coupled
-reads go through thin seams; plain-data views (PairArbiter views,
-MacroLite) let pilots call shipped kernels directly. StarEngine
-suites mirror seams - when a seam moves, its pilot moves in the same
-commit, or the scenario is deleted with the behavior.
+reads go through thin seams. (Plain-data views like PairArbiter and
+MacroLite are old-branch Tier 1/2 - not in this tree; here kernels
+live beside their callers, e.g. the SquadDarkTemplar object.)
+StarEngine suites mirror seams - when a seam moves, its pilot moves
+in the same commit, or the scenario is deleted with the behavior.
 
 ## 5. Layer guide
 
@@ -44,9 +45,11 @@ Gameplan (tech/army) -> squad activity (where) -> unit behavior
 
 ## 6. New behavior = verdict first, then object + dispatch line
 
-One `*Behavior` object per decision (when it fires, what it yields
-to). Every addition passes the doctrine gate first (conventions
-rule 29): frame, invariants, PROCEED/REDIRECT/REFUSE.
+Ancestor idiom on this tree: one brain/technique per decision inside
+an existing execution slot (Fight chain keyed by victim class), the
+`UnitBehavior` marker where it issues orders. Every addition passes
+the doctrine gate first (conventions rule 29): frame, invariants,
+PROCEED/REDIRECT/REFUSE.
 
 ## Load-bearing invariants (owner order: the rules PurpleWave never
 wrote down, so refactors preserved the parts and broke the whole)

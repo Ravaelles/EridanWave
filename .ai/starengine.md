@@ -7,8 +7,9 @@ physics. This file is the gap inventory - what the engine
 cannot say yet, learned from the BetaStar cannon series and
 the wall-in micro-step work. Additions ship opt-in
 (World flags / per-body state defaults): pooled behavior stays
-bit-for-bit identical, so the 100+ existing suites never move
-under a new feature.
+bit-for-bit identical, so the Tier-0 suites in this tree never
+move under a new feature. (This tree carries Tier 0 only - 28
+suites; Tier 1/2 items below stayed on f/dropped-messy-2026.)
 
 ## Modeled faithfully
 
@@ -93,6 +94,10 @@ under a new feature.
    cannot be modeled today.
 
 ## Build-order harness limits (BuildOrderDTSuite)
+
+NOT in this tree: BuildOrderDTSuite and MacroLite stayed on
+f/dropped-messy-2026 (Tier 2). Kept below as the record of the
+harness limits if it is ever ported.
 
 One-second ticks over MacroLite + native warps; orders are
 scripted (the PvPIdeas branch shape, not its per-frame reads),

@@ -1,5 +1,9 @@
 # CherryVis port plan (from f/step-a to this tree)
 
+Status (2026-12-20): stages 1-2 and all board rows landed; remaining
+open items are the extra decision() callers and the trace-flush
+question, both in Open doubts below.
+
 Goal (owner order): bring the working CherryVis trace system from the
 f/step-a tree (EriWave2 folder) into this ancestor tree, reusing the
 occasion to clean up the logging approach instead of copying habits
@@ -44,18 +48,18 @@ Ported in stage 1-2 (this commit series):
   gate, UMS-visible), trace.logTask in noteOwner, first-seen deferral
   with rearmedUnits re-arm.
 
-Deferred / deliberately skipped:
-- Board rows ArmyStrength/ArmyStrengthUnits: f/step-a reads skim
-  fields this tree's battles do not have. Adapt only with available
-  strength sums, documented as divergent - or skip.
-- Board row Expansions: needs ExpansionReasons (f/step-a doctrine,
-  absent here). Skip until/unless expansion ledger is ported.
-- Board row MiddleChoke: needs Chokes.middleChoke over the
-  Bases/BaseLocations geography layer this tree lacks (its Chokes
-  accessors differ). Port geography first or skip.
+Deferred / deliberately skipped (updated 2026-12-20):
+- Board rows ArmyStrength/ArmyStrengthUnits/MiddleChoke/Expansions:
+  all PORTED since the inventory above (skim-total adaptation for
+  ArmyStrengthUnits, ExpansionReasons seam, Bases/Chokes geography
+  ported). Divergences live in the Open doubts below - this section
+  no longer lists them as missing.
 - Extra decision() callers (march reasons, monitor escort, tracker
-  deaths): port per call site only where the holding code exists
-  here in the same shape; Agent.execute chain feed is the base.
+  deaths): still deferred - port per call site only where the
+  holding code exists here in the same shape; Agent.execute chain
+  feed is the base.
+- Trace flush-on-finish: by design on both branches (see doubts);
+  periodic flush is an owner call, not a silent fix.
 
 ## Open doubts (owner to confirm when convenient)
 
@@ -74,8 +78,8 @@ Deferred / deliberately skipped:
 - decision() extra callers (march reasons, monitor escort, tracker
   deaths, setClient): only the Agent chain feed exists here. Port
   per call site where the holding code matches in shape; march
-  architecture differs (intent vs squadIntent), so march-reason
-  feeding needs a design pass, not a copy.
+  architecture differs (this tree's Intention vs the old squadIntent
+  shape), so march-reason feeding needs a design pass, not a copy.
 - Frameskip ordering: ERIDANWAVE_FRAMESKIP applies once at frame <= 1
   after initialSpeed; nearestIndex collapses speedIndex back to the
   ladder, so any later setSpeedOnly (keyboard preset) re-applies a
