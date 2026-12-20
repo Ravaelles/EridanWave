@@ -38,6 +38,20 @@ class KillLedgerSuite extends AnyFunSuite {
     assert(KillLedger.balance == 200)
   }
 
+  test("deaths tally per class and render busiest first") {
+    fresh()
+    KillLedger.record(friendly = false, building = false, cost = 125, unitClassName = "Zealot")
+    KillLedger.record(friendly = false, building = false, cost = 125, unitClassName = "Zealot")
+    KillLedger.record(friendly = false, building = false, cost = 250, unitClassName = "Dragoon")
+    KillLedger.record(friendly = true, building = false, cost = 100, unitClassName = "Probe")
+    assert(KillLedger.killedByClass == Map("Zealot" -> 2, "Dragoon" -> 1))
+    assert(KillLedger.lostByClass == Map("Probe" -> 1))
+    assert(KillLedger.renderByClass(KillLedger.killedByClass) == "Zealot:2 Dragoon:1")
+    assert(KillLedger.renderByClass(Map.empty) == "none")
+    assert(KillLedger.shortClassName(ProxyBwapi.Races.Protoss.Dragoon) == "Dragoon")
+    assert(KillLedger.shortClassName(ProxyBwapi.Races.Protoss.DarkTemplar) == "Dark Templar")
+  }
+
   test("a losing trade shows a negative balance") {
     fresh()
     KillLedger.record(friendly = true, building = true, cost = 400)

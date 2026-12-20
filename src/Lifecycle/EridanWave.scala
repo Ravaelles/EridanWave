@@ -126,13 +126,21 @@ class EridanWave extends DefaultBWListener {
         isWinner,
         Information.Battles.KillLedger.killed,
         Information.Battles.KillLedger.lost))
+      val producedByClass = Information.Battles.KillLedger.renderByClass(
+        ProxyBwapi.UnitClasses.UnitClasses.all.flatMap(unitClass => {
+          val n = Macro.Facts.MacroFacts.unitsEverComplete(unitClass)
+          if (n > 0) Some(Information.Battles.KillLedger.shortClassName(unitClass) -> n) else None
+        }).toMap)
       System.out.println(GameSummary.details(
         With.frame,
         Information.Battles.KillLedger.killed,
         Information.Battles.KillLedger.lost,
         Information.Battles.KillLedger.killedResources,
         Information.Battles.KillLedger.lostResources,
-        HitCounter.total))
+        HitCounter.total,
+        producedByClass,
+        Information.Battles.KillLedger.renderByClass(Information.Battles.KillLedger.killedByClass),
+        Information.Battles.KillLedger.renderByClass(Information.Battles.KillLedger.lostByClass)))
       val now = java.time.LocalTime.now()
       System.out.println(GameSummary.matchOver(
         isWinner,

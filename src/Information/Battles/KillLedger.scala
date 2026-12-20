@@ -1,5 +1,6 @@
 package Information.Battles
 
+import ProxyBwapi.UnitClasses.UnitClass
 import ProxyBwapi.UnitInfo.UnitInfo
 
 /**
@@ -18,6 +19,11 @@ object KillLedger {
   var killedResources   : Int = 0
   var lostResources     : Int = 0
 
+  /** Per-class tallies (owner order): what exactly died, by unit class
+    * short name - the end-of-game breakdown next to the totals. */
+  var killedByClass     : Map[String, Int] = Map.empty
+  var lostByClass       : Map[String, Int] = Map.empty
+
   def balance: Int = killedResources - lostResources
 
   def reset(): Unit = {
@@ -27,6 +33,8 @@ object KillLedger {
     lostBuildings     = 0
     killedResources   = 0
     lostResources     = 0
+    killedByClass     = Map.empty
+    lostByClass       = Map.empty
   }
 
   def noteDeath(unit: UnitInfo): Unit = {
@@ -36,19 +44,41 @@ object KillLedger {
     record(
       friendly  = friendly,
       building  = unit.unitClass.isBuilding,
-      cost      = unit.unitClass.mineralPrice + unit.unitClass.gasPrice)
+      cost      = unit.unitClass.mineralPrice + unit.unitClass.gasPrice,
+      unitClassName = shortClassName(unit.unitClass))
   }
 
   /** Pure counting core (no game access) so the ledger rules are unit-testable. */
-  def record(friendly: Boolean, building: Boolean, cost: Int): Unit = {
+  def record(friendly: Boolean, building: Boolean, cost: Int, unitClassName: String = ""): Unit = {
     if (friendly) {
       lost += 1
       if (building) lostBuildings += 1
       lostResources += cost
+      if (unitClassName.nonEmpty) lostByClass = lostByClass.updated(unitClassName, lostByClass.getOrElse(unitClassName, 0) + 1)
     } else {
       killed += 1
       if (building) killedBuildings += 1
       killedResources += cost
+      if (unitClassName.nonEmpty) killedByClass = killedByClass.updated(unitClassName, killedByClass.getOrElse(unitClassName, 0) + 1)
     }
   }
+
+  /** Display name for a class: race prefix dropped, underscores spaced
+    * (`Protoss_Dark_Templar` -> `Dark Templar`). Pure text so the
+    * ledger/score composition stays unit-testable. */
+  def shortClassName(unitClass: UnitClass): String = {
+    val raw = unitClass.asString
+    val short = raw.indexOf('_') match {
+      case i if i >= 0 => raw.substring(i + 1)
+      case _ => raw
+    }
+    short.replace('_', ' ')
+  }
+
+  /** Breakdown rendering (owner order): busiest classes first, then
+    * name; `Dragoon:12 Zealot:30`, or `none` when nothing died. */
+  def renderByClass(counts: Map[String, Int]): String =
+    if (counts.isEmpty) "none"
+    else counts.toSeq.sortBy { case (name, count) => (-count, name) }
+      .map { case (name, count) => s"$name:$count" }.mkString(" ")
 }
