@@ -25,9 +25,9 @@ object GameSummary {
     "### Units killed/lost: " + killed + "/" + lost + " ########\n" +
     "### Resource killed/lost: " + (if (balance > 0) "+" + balance else balance.toString) + " #####\n" +
     "### Times hit: " + timesHit + " ########\n" +
-    "### Produced: " + produced + "\n" +
-    "### Killed by class: " + killedByClass + "\n" +
-    "### Lost by class: " + lostByClass + "\n" +
+    "### Produced : " + produced + "\n" +
+    "###   Killed : " + killedByClass + "\n" +
+    "###     Lost : " + lostByClass + "\n" +
     "##########################################"
   }
 
