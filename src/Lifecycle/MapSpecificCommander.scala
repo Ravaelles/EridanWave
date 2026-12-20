@@ -168,6 +168,16 @@ object MapSpecificCommander {
 
     // =========================================================
 
+    else if (isMap("DT_v_")) {
+      if (With.frame <= 1) {
+        GameCommands.setPainting(true)
+        GameCommands.setSpeedOnly(20)
+        // TODO(EridanWave painter): CameraCommander.focusCameraOnInterestingCombatUnit()
+      }
+    }
+
+    // =========================================================
+
     else if (isMap("Wraith_v_Wraith")) {
       if (With.frame <= 1) GameCommands.setSpeedOnly(20)
       // TODO(EridanWave painter): camera on first combat unit for the first 3 seconds
