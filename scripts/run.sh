@@ -18,7 +18,7 @@
 #                       BWAPI would otherwise silently replay the previous map.
 # Optional parameters (sane defaults apply, see --help for the full list):
 #   --race, --enemy-race, --game-type, --speed, --headless, --visible,
-#   --cherryvis / --no-cherryvis,
+#   --cherryvis / --no-cherryvis, --override-box-lock,
 #   --jar, --wine-prefix, --game-root, --java-exe, --bwapi-ini, --no-build
 set -u
 
@@ -38,6 +38,7 @@ for arg in "$@"; do
     --map=*) MAP="${arg#--map=}" ;;
     --game-root=*) GAME_ROOT_ARG="${arg#--game-root=}" ;;
     --wine-prefix=*) WINEPREFIX_ARG="${arg#--wine-prefix=}" ;;
+    --override-box-lock) export ERIDANWAVE_OVERRIDE_BOX_LOCK=1 ;;
     -h|--help) usage; echo ""; bash scripts/wine-run.sh --help | tail -n +2; exit 0 ;;
     *) PASSTHROUGH+=("$arg") ;;
   esac

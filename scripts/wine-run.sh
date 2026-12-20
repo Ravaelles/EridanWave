@@ -18,6 +18,7 @@
 #   --game-type=<type>  MELEE|USE_MAP_SETTINGS (default: scenario content maps
 #                         get USE_MAP_SETTINGS, everything else MELEE)
 #   --speed=<0-1000>    default game speed (20 if absent; keyboard presets still work)
+#   --override-box-lock kill stale lock holders and take the box
 #   --cherryvis[=bool] write the CherryVis viewer trace, 1/true/yes or
 #                       0/false/no (default: enabled). --no-cherryvis disables.
 #   --formation-audit[=bool] write the behavior tally and formation-break
@@ -79,6 +80,7 @@ for arg in "$@"; do
     --jar=*) JAR="${arg#--jar=}" ;;
     --headless) HIDDEN=1 ;;
     --visible) HIDDEN=0 ;;
+    --override-box-lock) OVERRIDE_BOX_LOCK=1 ;;
     --no-build) BUILD=0 ;;
     -h|--help) sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "[wine-run] ignoring extra arg: $arg" >&2 ;;
@@ -118,11 +120,29 @@ fi
 # :99 + visible on the real display): teardown still kills by process name,
 # so whichever run ends first takes the other one down with it.
 WINE_GAME_LOCK="/tmp/eridanwave-wine-game.lock"
+OVERRIDE_BOX_LOCK="${OVERRIDE_BOX_LOCK:-${ERIDANWAVE_OVERRIDE_BOX_LOCK:-0}}"
 if [ "${WINE_BOX_SHARED:-0}" != "1" ]; then
 exec {WINE_GAME_LOCK_FD}>"$WINE_GAME_LOCK" || { echo "[wine-run] cannot open lock $WINE_GAME_LOCK" >&2; exit 2; }
 if ! flock -n "$WINE_GAME_LOCK_FD" 2>/dev/null; then
-  echo "[wine-run] REFUSED: another Wine game holds the box lock; one game at a time" >&2
-  exit 2
+  if [ "$OVERRIDE_BOX_LOCK" = "1" ]; then
+    say "  WARNING: --override-box-lock: killing stale lock holders and taking the box"
+    for fd in /proc/[0-9]*/fd/*; do
+      if [ "$(readlink "$fd" 2>/dev/null)" = "$WINE_GAME_LOCK" ]; then
+        holder="$(echo "$fd" | cut -d/ -f3)"
+        [ "$holder" != "$$" ] && kill -9 "$holder" 2>/dev/null || true
+      fi
+    done
+    sleep 1
+    if ! flock -n "$WINE_GAME_LOCK_FD" 2>/dev/null; then
+      rm -f "$WINE_GAME_LOCK"
+      exec {WINE_GAME_LOCK_FD}>"$WINE_GAME_LOCK"
+      flock -n "$WINE_GAME_LOCK_FD" 2>/dev/null || true
+    fi
+  else
+    echo "[wine-run] REFUSED: another Wine game holds the box lock; one game at a time" >&2
+    echo "[wine-run] (re-run with --override-box-lock if that game is gone)" >&2
+    exit 2
+  fi
 fi
 else
   say "  WARNING: box lock skipped (WINE_BOX_SHARED=1); teardowns will cross-kill"
