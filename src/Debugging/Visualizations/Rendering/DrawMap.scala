@@ -121,7 +121,7 @@ object DrawMap {
     val height = 11
     val radius = 1 + Math.max(width, height) / 2
     circle(position, radius, backgroundColor, solid = true)
-    With.game.drawTextMap(position.x - width / 2, position.y - height / 2, Asciify(text).replace("%", "%%"))
+    With.game.drawTextMap(position.x - width / 2, position.y - height / 2, Asciify(text))
   }
   
   def labelBox(
@@ -162,16 +162,19 @@ object DrawMap {
         borderColor,
         false)
     }
-    // BWAPI drawTextMap runs String.format: a literal % must be doubled
-    // or it throws UnknownFormatConversionException per frame (the
-    // CombatEval percent label was the first % text ever drawn here).
-    val escaped = textLines.map(Asciify.apply).map(_.replace("%", "%%")).mkString("\n")
-    textColor match {
-      case Some(color) =>
-        With.game.drawTextMap(textX, textY, escaped, color)
-      case None =>
-        With.game.drawTextMap(textX, textY, escaped)
-    }
+    // jbwapi colors fonts through embedded %c markers (the color arg
+    // fills the marker, it does not paint the label): prefix one in
+    // the colored branch or every entry renders default white.
+    // Colored text goes through String.format, so literal percents
+    // there are doubled; uncolored text passes through untouched.
+    With.game.drawTextMap(
+      textX,
+      textY,
+      textColor match {
+        case Some(_) => "%c" + textLines.map(Asciify.apply).mkString("\n").replace("%", "%%")
+        case None    => textLines.map(Asciify.apply).mkString("\n")
+      },
+      textColor.toSeq: _*)
   }
   
   def tileRectangle(rectangle: TileRectangle, color: Color, margin: Int = 0): Unit = {

@@ -103,11 +103,11 @@ object ShowUnitsFriendly extends DebugView {
 
     if (showClient)       drawNextLabel(unit.friendly.map(_.client.toString).getOrElse(""))
     // Action history (owner order, Atlantis style, ported from
-    // f/step-a): newest entry white, older entries gray, so a
+    // f/step-a): newest entry yellow, older entries gray, so a
     // one-frame behavior stays readable above the hull.
     if (showAction) {
       val logged = agent.actionLog.filter { case (_, action) => ! agent.isFeetOnly(action) }.takeRight(AgentActionLog.historySize).reverse
-      logged.headOption.foreach { case (frame, action) => drawNextLabel(AgentActionLog.label(frame, action), Some(bwapi.Text.White)) }
+      logged.headOption.foreach { case (frame, action) => drawNextLabel(AgentActionLog.label(frame, action), Some(bwapi.Text.Yellow)) }
       logged.drop(1).foreach { case (frame, action) => drawNextLabel(AgentActionLog.label(frame, action), Some(bwapi.Text.Grey)) }
     }
     if (showOrder)        drawNextLabel(unit.order.toString)
