@@ -54,7 +54,6 @@ class Visualization extends TimedTask {
     ShowBattles,
     ShowBlackScreen,
     ShowBulletsAsHearts,
-    ShowBWEB,
     ShowClustering,
     ShowDivisions,
     ShowDoom,
