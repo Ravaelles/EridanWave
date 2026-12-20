@@ -6,16 +6,30 @@ folder (/sc-ai/EriWave2) on branch `f/dropped-messy-2026`. This file
 collects the conventions questions that need a careful decision
 before any porting - consult the old branch for how things looked,
 never port blindly. Rule 30 was relaxed immediately (mechanical
-causes allowed); everything else below is deliberately undecided.
+causes allowed). Sections 1-2 were DECIDED 2026-12-20 (below);
+sections 3-6 remain deliberately undecided.
 
-## 1. BehaviorContract system (conventions rule 3)
+## 1. BehaviorContract system (conventions rule 3) - DECIDED
 
-The old branch made every behavior declare appliesToUnit/Races/
-enter/exit under a registry guard. This tree has no BehaviorContract
-at all. Open question: port the contract system (and its registry
-suite), declare it aspirational for new code only, or drop the rule?
-Porting touches every Action subclass - evaluate against the
-test-migration batches below first; do not decide on faith.
+DECISION (owner, 2026-12-20): the full contract system is NOT
+ported. No abstract trait, no registry, no tree-wide declarations
+(the old branch's 39-line trait needed a 494-line registry suite
+and touched every behavior - 81 Action files here - for behavior
+the ancestor already gets from `allowed()` per action, the
+technique transition graph's built-in hysteresis, and rule 10's
+entry/release pairs). Adopted instead, the light contract for
+EPISODIC/STATEFUL behaviors only (missions, scouting tasks,
+latch-holding behaviors - anything that owns a unit's frames
+across frames): two named pure predicates, enter and exit, beside
+the behavior, pinned by a suite per rule 40, plus a header line
+naming unit kind and race. Stateless per-frame brains (the Fight
+chain) are exempt by design: their contract already lives in
+`allowed()` plus their position in the chain, and duplicating it
+would create two sources of truth. Full port is revisited only if
+dispatch misfires become a measured, recurring failure on this
+tree. Conventions rule 3 is narrowed to this scope.
+
+## 2. Fragmentation vs TDD (rules 2 + 8 + 23, and the header principle) - DECIDED
 
 ## 2. Fragmentation vs TDD (rules 2 + 8 + 23, and the header principle)
 
@@ -26,6 +40,19 @@ verification the class survived the fork) or fails and names the
 missing/changed production piece - that failure list is the port
 queue, in dependency order. No extraction justified by the old
 branch's SRP habits until its suite is green here.
+
+DECISION (owner, 2026-12-20): this strategy is confirmed as
+settled policy, not an open question - after the SquadDarkTemplar
+readability refactor landed without a pinning suite and had to be
+retroactively pinned with pure kernels + suite (which is exactly
+how the missing-coverage problem surfaced). It is codified twice:
+conventions rule 2 (TDD, pure kernels beside callers) and rule 40
+(tests before refactoring: no extract/move/rename/split without a
+green pinning suite first; the refactor commit changes structure
+only). Rules 8/23 (extend, never rewrite / grow existing logic)
+stand as written. The remaining work is execution only: the
+migration queue, batch ritual and per-suite review discipline
+live in next/test-migration.md.
 
 Batch 1 landed (2026-12-20): HitCounterSuite, ArmyStrengthSuite,
 WoundMarginSuite - all green against classes already present here.
