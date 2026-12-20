@@ -1,0 +1,56 @@
+package Information.Battles
+
+import org.scalatest.funsuite.AnyFunSuite
+
+class ArmyStrengthSuite extends AnyFunSuite {
+
+  test("even strength scores a hundred") {
+    assert(ArmyStrength.score(100.0, 100.0) == 100.0)
+    assert(ArmyStrength.score(0.0, 0.0) == 100.0)
+  }
+
+  test("no scouted enemy counts as even") {
+    assert(ArmyStrength.score(50.0, 0.0) == 100.0)
+    assert(ArmyStrength.score(50.0, -10.0) == 100.0)
+  }
+
+  test("double and half scale linearly") {
+    assert(ArmyStrength.score(200.0, 100.0) == 200.0)
+    assert(ArmyStrength.score(50.0, 100.0) == 50.0)
+  }
+
+  test("noise-level scouted enemy counts as even, never hundreds") {
+    // Owner order (BetaStar f7641: ArmyStrength 899 against one
+    // scouted cannon): below roughly two dragoon-equivalents of
+    // scouted enemy skim the ratio is fog noise - unknown reads
+    // even, and real ratios clamp instead of exploding.
+    assert(ArmyStrength.reliableFoeSkim == 2.0)
+    assert(ArmyStrength.score(9.0, 1.0) == 100.0)
+    assert(ArmyStrength.score(9.0, 1.99) == 100.0)
+    assert(ArmyStrength.score(9.0, 2.0) == 450.0)
+    assert(ArmyStrength.maximumScore == 1000.0)
+    assert(ArmyStrength.score(100000.0, 2.0) == 1000.0)
+  }
+
+  test("below one-thirty the attack squad breaks off") {
+    assert(ArmyStrength.retreating(ours = 124.0, foe = 100.0))
+    assert(ArmyStrength.retreating(ours = 50.0, foe = 100.0))
+    assert( ! ArmyStrength.retreating(ours = 130.0, foe = 100.0))
+    assert( ! ArmyStrength.retreating(ours = 200.0, foe = 100.0))
+    assert( ! ArmyStrength.retreating(ours = 50.0, foe = 0.0))
+  }
+
+  test("a known Zerg expo dies to the main force at one-forty mobile") {
+    assert(ArmyStrength.shouldPunishExpo(isZerg = true, expoKnown = true, oursUnits = 140.0, foeUnits = 100.0))
+    assert(ArmyStrength.shouldPunishExpo(isZerg = true, expoKnown = true, oursUnits = 280.0, foeUnits = 100.0))
+    assert( ! ArmyStrength.shouldPunishExpo(isZerg = true, expoKnown = true, oursUnits = 139.0, foeUnits = 100.0))
+    assert( ! ArmyStrength.shouldPunishExpo(isZerg = true, expoKnown = false, oursUnits = 500.0, foeUnits = 100.0))
+    assert( ! ArmyStrength.shouldPunishExpo(isZerg = false, expoKnown = true, oursUnits = 500.0, foeUnits = 100.0))
+  }
+
+  test("unit counts score like skim, with a seventy floor of their own") {
+    assert(ArmyStrength.units(100.0, 100.0) == 100.0)
+    assert(ArmyStrength.units(70.0, 50.0) == 140.0)
+    assert(ArmyStrength.retreatBelowUnits == 70.0)
+  }
+}
