@@ -1,9 +1,46 @@
 # Working conventions
 
-1. **English for code, user's language for communication.** 100% of code and code comments is written in English: identifiers, comments, commit messages, and documentation diagrams. Communication with the user happens in the language the user uses in their prompt.
-2. **Pragmatic understanding, not perfectionist understanding.** We always aim to understand the source of a problem before fixing it, but we never chase exhaustive understanding. Prefer the smallest investigation that unblocks a confident fix and minimizes long-term maintenance cost.
-3. **Speak up with a better idea.** If you believe there is a better solution than what was asked for, say so and propose it. Never blindly execute a sequence of steps; recommend the best solution and wait for confirmation when the direction is materially different.
-4. **Follow SOLID.** In particular, take Single Responsibility Principle (SRP) and Open/Closed Principle (OCP) seriously: one reason to change per unit, and extend behavior through new code rather than by modifying existing code.
-5. **Rebuild the bot jar at the end of the work.** When you send the final message for a task, run `scripts/build-jar.sh` first (incremental, skips when nothing changed) so the owner never waits on a cold rebuild for the next game start.
-6. **Commit each finished feature as a coherent whole.** After completing a functionality that forms a consistent unit, commit it. A commit must never contain documentation or text-only changes by themselves; docs and comments ride along as part of the feature they describe. You may freely commit changes you did not author as long as they belong to the committed whole.
-7. **Test through the build tool, next to the code by convention.** Unit tests live in `src/test/scala`, mirroring the `src/` tree one `*Suite` per unit (ScalaTest FunSuite), and run with `mvn -Ptests test`. Do not co-locate test files with production files: the build owns the layout, and it keeps test code out of the shipped fat jar. Prefer testing pure decision logic behind a thin game-aware seam (see `HuntLogic`/`KillLedger.record`); follow TDD for complex rules. The legacy `tests/` folder (standalone Apps run by hand) is grandfathered - leave it alone.
+Overriding principle (owner order): one question, one decider. New
+doctrine ships as a pure decider beside its kernels with a red-first
+suite; legs only execute the verdict and never branch on game reads.
+
+**Where we work:** this project (EridanWave, current branch). The
+previous solution we worked on for months and then abandoned lives
+in the EriWave2 folder (/sc-ai/EriWave2) on branch
+`f/dropped-messy-2026` - consult it for how the old solution looked,
+never port from it blindly. This tree's `.ai/` is the pruned,
+current knowledge base; the full old base stays on that branch.
+
+Ordered most to least important. Each is one rule; keep them short.
+
+1. **Skepticism first, context always.** Question every proposal from one level up: what is it FOR, which units does it touch? A rule right for Dragoons can be wrong for Zealots, a fix proven on UMS can break ladder. State the unit context before the change, validate it after.
+2. **TDD, no exceptions.** Complex rules ship test-first: a failing suite, then code that greens it. Pure kernels beside their callers (`*Suite` mirrors `src/`); game-coupled reads behind thin seams (`TestKit` seeds game-free geometry). Keepers live in `tests-starengine/` (tagged slow); the legacy `tests/` folder is grandfathered.
+3. **Every unit behavior inherits its contract.** Every stage, action and behavior declares `appliesToUnit`, `appliesToRaces`, `enterCondition`, `exitCondition` - all four abstract, no defaults. Every unit-controlling dispatch answers in `UnitControl`, never a bare boolean. Pure movers and pure kernels are exempt by design.
+4. **Reproduce before fixing.** Every behavior change starts from a live game or a StarEngine repro - StarEngine first. Never fix blind.
+5. **Verify by execution.** Run the code, run the tests, read the evidence. Distrust any claim the last run did not confirm.
+6. **Green commits per unit, never push unsolicited.** A finished unit (green build, tests, style gate) commits at once with an English message. Docs ride along, never alone. Never red, never pushed unless asked.
+7. **English code, user's language out.** 100% of code, comments and commits in English; talk to the user in their language.
+8. **One reason to change; extend, never rewrite.** New behavior arrives as a new object plus one dispatch line, never as a rewrite of untouched code.
+9. **One writer per movement.** A behavior votes a posture OR moves a unit to its slot - never both, never a free map point. Unlisted writers fail the `decision-writers` gate until they answer: which posture, do slots stay, where is the hysteresis. Exceptions: survival, boarding, pair logistics, slotless doctrines.
+10. **Hysteresis lives in `Latch`; every edge ships entry and release.** Unit-keyed holds go through `Latch` (reset per game), never a fresh map. A threshold naming one side only is incomplete.
+11. **One verdict per question.** Retreat, motion, production: a single object owns it and every reader obeys. A new vote-holder merges into the existing one instead.
+12. **Every fix gets an architecture review.** One paragraph per solved problem - third instance of the shape? Shared gate, pure kernel, deleted special case? Log it in the fixing commit message; git log is the record.
+13. **Rebuild the bot jar when done.** Run `scripts/build-jar.sh` before the final message so the owner never waits on a cold build.
+14. **The owner's tree changes are theirs.** A dirty working tree is the owner's hand: pre-analyze, adopt, split unrelated hunks, commit separately. Never drop, absorb, or leave past the session.
+15. **Diagnostics through the ledger; stdout is the launcher's.** Per-frame noise goes to `ErrorLedger` with a greppable key, never raw spam. `System.out` is for launchers only (DeathWatch death reports excepted).
+16. **Tiles unless pixels.** New thresholds in tiles; convert once at the seam. Existing `pixel*` engine APIs stay.
+17. **Blank lines around `return`, nothing else.** Gate only your own new violations; never reformat untouched legacy code.
+18. **Protoss unit packages import races explicitly.** The package name shadows matchers - import `{Protoss, Terran, ...}` by name, never wildcard.
+19. **Doctrine outranks `Target` and says so.** A pre-`Target` override is one target, fixed priority, documented in its header. No second scoring ladder for the same question.
+20. **Disagree with a better idea; investigate cheapest-first.** Say so and propose it instead of executing blindly; pause for confirmation when the direction is materially different.
+21. **UMS and StarEngine judge behavior; ladder validates.** Maps and suites are the source of truth, ladder games only confirm.
+22. **Line endings are LF, locked by `.gitattributes`.** Except `*.bat` (CRLF for cmd.exe). No whitespace-only or line-ending-only edits.
+23. **No new edge cases; grow the existing logic.** Before adding a concept, name the closest existing object and prove the need cannot be a parameter, branch, or range of it. A second kiter, holder, approacher, or target picker is rejected in review; extend the first one instead.
+24. **No status pings while games run in the background.** Stay silent until every background game finished and the verdict is written; the resume after the batch result is the next message, never the launch.
+25. **Scope behavior by matchup, prove it on a matrix.** Split by race and enemy wherever the logic genuinely differs; suite pins every split. One map per matchup family green before the verdict counts.
+26. **Organize duels by enemy race, then by enemy.** PvP()/PvZ()/PvT() dispatch to per-enemy methods and classes - never one branchy body switching on race inline. A fix for one enemy never touches another's path.
+27. **Survey once, verdict twice.** Check batches run every map once (`--times=1`); repeats are reserved for A/B verdicts. A single rep never decides keep/revert. Owner-named maps run alone, once.
+28. **Match the evidence to the question.** Mechanism questions get ONE instrumented game plus log forensics (including historical logs in `out/`); integration questions get the suites plus one smoke game; W-L verdicts get batches only where variance allows one (down-weight NOATTACH/REFUSED/k0/l0). A batch that cannot decide is not run twice.
+29. **Doctrine gate: no behavior change without a verdict.** Before implementing, state: (1) the frame - which unit, what happens today per trace/log, what should happen instead; (2) the invariant(s) at stake from `.ai/architecture.md`; (3) the verdict: PROCEED, REDIRECT (with the concrete alternative), or REFUSE (with the reason). A new veto must name its fallback owner; a new decider merges into the existing vote-holder; a threshold tweak needs a game first. Green tests are necessary, never sufficient. An explicit owner override after a REFUSE is always allowed, but the commit message marks it as such and opens a watch item.
+30. **Match forensics split: counts are mine, causes are the owner's.** Occurrence questions get answered from traces/logs (how many times a behavior fired, whether a building was built, when a label first appeared). Complicated loss-cause analysis stays with the owner: no root-cause verdicts from rep traces and no speculative fixes from them - report the counts, propose the instrument, stop there.
+31. **No UMS/ladder behavior splits.** One behavior reads one set of values on every map; a branch on `umsMode` in combat, movement or targeting code is refused unless it names the absent input it replaces (no bases, no economy, no BWTA geography). Sanctioned exception, named at the seam: the baseless-map retreat limiter - fallbacks need the army-share floor where there is nowhere to rout to - read as a situation (no bases on the map), never as a map-type flag where the situation is readable.

@@ -1,0 +1,72 @@
+# Tools (read me after context reset)
+
+## Run games - only these two ways, never bare StarCraft
+
+- `bash build-jar.sh && bash scripts/run.sh --map=<path> [--headless ...]`:
+  THE way, always chained in one command - the foreground build
+  guarantees the game plays the current tree. run.sh also rebuilds in
+  the background, which is exactly how stale-jar confusion starts, so
+  never run a game without the chained build first. No `HELLO` in the
+  log means the build or the launch failed, not the bot.
+  Headless+Xvfb is default; builds the jar if missing. Map via
+  `bash scripts/list-maps.sh [filter]`.
+- scbw path: `/sc-ai/BOTS/__PlayAsEridan/_<Enemy>.sh` (all route
+  through `__GENERIC-RUN-ERIDAN.sh`). No seeds on the Wine path.
+- UMS micro maps self-start headless; UMS writes no CherryVis trace
+  (`!umsMode`) - use `probe.py`, never traces.
+- `bash scripts/ums-batch.sh --maps=3Drag_v_3Drag,4Drag_v_4Drag,8Drag_v_8Drag --times=3 [--timeout SECS] [--log-dir DIR]`:
+  duel batches with verdicts. Each item is a unique-substring map match
+  (ambiguity aborts with candidates); `--times` repeats every map.
+  Every game lands in one folder (`out/ums-vs-<timestamp>/` by default):
+  `<slug>--<i>.run.log` (transcript: result, kills/lost, flap, waste),
+  `<slug>--<i>.game.log` (the debug trace), `<slug>--<i>.errors.json`.
+  Prints a per-map rollup (W-L-T, kills, lost, hits) and writes
+  `summary.tsv` (one row per game). Duel mode defaults to 600 s per
+  game (full games); survey mode (`--only SUB`, no `--maps`) keeps
+  100 s. Conclusions only from batches, never single games.
+- `bash scripts/starengine.sh --watch [Suite...]` / `[--filter tag]`: StarEngine
+  scenarios with the live Swing viewer (building sprites centered on
+  their buildings, order arrows, labels, frame counter). No suites plus
+  a TTY opens a checklist picker, then scenarios run one after another
+  in one JVM with the window retitling to the active game. Keys: space
+  pauses, +/- steps the frame delay, 0 full speed, q quits the window,
+  Esc or the window X quits the whole app. Needs an X display (the Wine
+  Xvfb on :99 works); without one the suites run headless as usual.
+
+## Read a game (cheapest first)
+
+- `python3 scripts/summarize-cherryvis.py <trace.json|dir> [--unit ID] [--acts]`
+- `python3 scripts/summarize-errors.py <errors.json> [--min-priority ...]`
+- Dashboard: `dashboard/index.html` opens from disk (rows recorded
+  per game; hide rows with the trash button, file untouched).
+- `python3 scripts/probe.py <normal.log> [--unit ID] [--key KEY]`
+  (per-unit chains on traceless UMS: `Act`, `Move`, `Sim`, `Form`,
+  `Hold`, `Target`; `probe.txt` arm keys).
+- `bash scripts/run.sh --map=... --formation-audit` +
+  `python3 scripts/formation-audit.py` (flag-gated pack/slot tally).
+- After moving a class across packages: `mvn -o clean` (stale zinc
+  kills the 2.12 backend).
+- Traces: wine `bwapi-data/write/cherryvis_dir.rep.cvis/`; scbw
+  `~/.scbw/games/GAME_*/write_0/...` (checker depth 3, not 2).
+- Per-game logs: `out/wine/WINE_LOG`, `WINE_DEBUG`,
+  `bwapi-data/write/*.normal.log.txt`, `errors.json` (absent = clean).
+
+## Verify ritual (every change)
+
+`python3 scripts/check-blank-lines.py <touched>` +
+`scripts/tests.sh` (base; StarEngine excluded by tag) +
+`./build-jar.sh` (auto-syncs the slot jar). Then commit per unit.
+StarEngine alone: `scripts/starengine.sh [<Suite>...]`
+(sources in `tests-starengine/`, pilots decide, engine advances).
+
+## Gotchas
+
+- Never edit `scripts/wine-run.sh` mid-run (bash reparses, kills teardown).
+- New files are LF, like everything else (`.gitattributes` locks it;
+  only `*.bat` stays CRLF for cmd.exe). Blank line after `return`.
+- Human-only UMS maps idle headless: `list-maps.sh` hides them,
+  `run.sh` refuses them - do not force-launch.
+- Box stuck in NOATTACH: kill leftovers, `wineserver -k`, retry;
+  still dead, prove game vs table side once by hand, then resume.
+- Distances are tiles unless the name says pixels (rule 16).
+- Full docs: `.ai/conventions.md`, `.ai/architecture.md`.
