@@ -57,6 +57,19 @@ public final class GameLauncherFactory {
     }
 
     /**
+     * True for any single-session Wine launch (local wine-run or the
+     * scbw Docker harness): the property marker above, or this JVM
+     * itself running under Wine. The scbw play_bot launcher does not
+     * set the property on every image, and a missing marker left the
+     * host JVM parked in the victory screen forever after a won game
+     * (measured 2026-12-20: VICTORY at T+5m, host still up at T+29m).
+     * Native-Windows ladder/tournament processes see neither signal.
+     */
+    public static boolean isWineSession() {
+        return isWineClientJvm() || runningUnderWine();
+    }
+
+    /**
      * True when this JVM itself is a Windows process running under Wine -
      * detected via the env markers Wine sets for its child processes.
      */
