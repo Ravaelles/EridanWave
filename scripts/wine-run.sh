@@ -18,6 +18,7 @@
 #   --game-type=<type>  MELEE|USE_MAP_SETTINGS (default: scenario content maps
 #                         get USE_MAP_SETTINGS, everything else MELEE)
 #   --speed=<0-1000>    default game speed (20 if absent; keyboard presets still work)
+#   --frameskip=<N>     initial frame skip (headless default 1000; --visible keeps 0 unless given)
 #   --override-box-lock kill stale lock holders and take the box
 #   --cherryvis[=bool] write the CherryVis viewer trace, 1/true/yes or
 #                       0/false/no (default: enabled). --no-cherryvis disables.
@@ -82,7 +83,7 @@ for arg in "$@"; do
     --visible) HIDDEN=0 ;;
     --override-box-lock) OVERRIDE_BOX_LOCK=1 ;;
     --no-build) BUILD=0 ;;
-    -h|--help) sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,38p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "[wine-run] ignoring extra arg: $arg" >&2 ;;
   esac
 done
@@ -313,7 +314,8 @@ LIVE_OUTPUT="${LIVE_OUTPUT:-1}"
 # wine-client gate (exit on game end) silently stays off. bwapiIni
 # IS passed ($WIN_INI above) but only as path resolution for
 # post-launch readers (UmsMode's next-game patch): the supervisor
-# owns the live ini and patches it before the client starts - a
+# owns the live ini and patches it after the client starts but
+# before StarCraft launches - a
 # client-side launch patch from its empty config would clobber the
 # supervisor's map/race mid-launch (measured), so the client never
 # patches (WineClientGameLauncher).
@@ -338,7 +340,7 @@ if [ "$FAUDIT" = "true" ]; then FAUDIT_ENV=(ERIDANWAVE_FORMATION_AUDIT=1); else 
 # no hook, no relay drain, so typing space anywhere never pauses the bot.
 HEADLESS_ENV=(ERIDANWAVE_HEADLESS="$HIDDEN")
 if [ "$LIVE_OUTPUT" = "1" ]; then
-  bgs env WINEDEBUG=-all DISPLAY="${DISPLAY:-:0}" "${SPEED_ENV[@]}" "${FRAMESKIP_ENV[@]}" "${CVIS_ENV[@]}" "${FAUDIT_ENV[@]}" "${HEADLESS_ENV[@]}" \
+  bgs env WINEDEBUG=-all DISPLAY="${DISPLAY:-:0}" ${SPEED_ENV[@]+"${SPEED_ENV[@]}"} ${FRAMESKIP_ENV[@]+"${FRAMESKIP_ENV[@]}"} "${CVIS_ENV[@]}" "${FAUDIT_ENV[@]}" "${HEADLESS_ENV[@]}" \
     wine "$JAVA_EXE" "-Dos.name=Windows 10" \
       -XX:MaxGCPauseMillis=15 -Xms1536m -Xmx2048m \
       "-Deridanwave.keyRelay=$KEYS_WIN" \
@@ -349,7 +351,7 @@ if [ "$LIVE_OUTPUT" = "1" ]; then
       > >(close_lock_fd; exec tee "$CLIENT_LOG") 2> >(close_lock_fd; exec tee "$LOG_DIR/WINE_DEBUG" >&2) < /dev/null
   CLIENT_PID=$!
 else
-  bgs env WINEDEBUG=-all DISPLAY="${DISPLAY:-:0}" "${SPEED_ENV[@]}" "${FRAMESKIP_ENV[@]}" "${CVIS_ENV[@]}" "${FAUDIT_ENV[@]}" "${HEADLESS_ENV[@]}" \
+  bgs env WINEDEBUG=-all DISPLAY="${DISPLAY:-:0}" ${SPEED_ENV[@]+"${SPEED_ENV[@]}"} ${FRAMESKIP_ENV[@]+"${FRAMESKIP_ENV[@]}"} "${CVIS_ENV[@]}" "${FAUDIT_ENV[@]}" "${HEADLESS_ENV[@]}" \
     wine "$JAVA_EXE" "-Dos.name=Windows 10" \
       -XX:MaxGCPauseMillis=15 -Xms1536m -Xmx2048m \
       "-Deridanwave.keyRelay=$KEYS_WIN" \

@@ -52,8 +52,13 @@ cd "$REPO"
 AB_NAME=""
 for arg in "$@"; do case "$arg" in --ab=*) AB_NAME="${arg#--ab=}" ;; esac; done
 if [ -n "$AB_NAME" ] && [ -z "${ERIDANWAVE_AB_CHILD:-}" ]; then
+  if ! [[ "$AB_NAME" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+    echo "ums-batch: --ab needs a valid env name, got '$AB_NAME'" >&2; exit 2
+  fi
+  # Names wine-run overwrites per launch would make both arms identical.
   case "$AB_NAME" in
-    [A-Za-z_]*[!A-Za-z0-9_]*|"") echo "ums-batch: --ab needs a valid env name, got '$AB_NAME'" >&2; exit 2 ;;
+    ERIDANWAVE_SPEED|ERIDANWAVE_FRAMESKIP|ERIDANWAVE_CHERRYVIS|ERIDANWAVE_FORMATION_AUDIT|ERIDANWAVE_HEADLESS|ERIDANWAVE_AB_CHILD|PATH|HOME|DISPLAY|WINEDEBUG|WINEPREFIX)
+      echo "ums-batch: --ab=$AB_NAME is overwritten by wine-run per launch; pick another name" >&2; exit 2 ;;
   esac
   CHILD_ARGS=()
   AB_BASE=""
@@ -66,13 +71,14 @@ if [ -n "$AB_NAME" ] && [ -z "${ERIDANWAVE_AB_CHILD:-}" ]; then
   done
   [ -n "$AB_BASE" ] || AB_BASE="out/ab-$(date +%Y%m%d-%H%M%S)"
   echo "ums-batch --ab=$AB_NAME: arm A ($AB_NAME unset) -> $AB_BASE/A"
-  env -u "$AB_NAME" ERIDANWAVE_AB_CHILD=1 bash scripts/ums-batch.sh "${CHILD_ARGS[@]}" --log-dir="$AB_BASE/A"
+  env -u "$AB_NAME" ERIDANWAVE_AB_CHILD=1 bash scripts/ums-batch.sh ${CHILD_ARGS[@]+"${CHILD_ARGS[@]}"} --log-dir="$AB_BASE/A"
   ARM_A_EXIT=$?
   echo "ums-batch --ab=$AB_NAME: arm B ($AB_NAME=1) -> $AB_BASE/B"
-  env "$AB_NAME=1" ERIDANWAVE_AB_CHILD=1 bash scripts/ums-batch.sh "${CHILD_ARGS[@]}" --log-dir="$AB_BASE/B"
+  env "$AB_NAME=1" ERIDANWAVE_AB_CHILD=1 bash scripts/ums-batch.sh ${CHILD_ARGS[@]+"${CHILD_ARGS[@]}"} --log-dir="$AB_BASE/B"
   ARM_B_EXIT=$?
   python3 scripts/compare-ab.py "$AB_BASE/A/summary.tsv" "$AB_BASE/B/summary.tsv" "$AB_NAME"
-  if [ "$ARM_A_EXIT" -ne 0 ] || [ "$ARM_B_EXIT" -ne 0 ]; then exit 1; fi
+  COMPARE_EXIT=$?
+  if [ "$ARM_A_EXIT" -ne 0 ] || [ "$ARM_B_EXIT" -ne 0 ] || [ "$COMPARE_EXIT" -ne 0 ]; then exit 1; fi
   exit 0
 fi
 

@@ -11,27 +11,29 @@ in the summary files alongside these averages.
 """
 
 import csv
+import math
 import re
 import sys
 from collections import defaultdict
 
 
 def load(path):
-    rows = []
+    # A missing/unreadable summary is a hard error (exit 2), never a
+    # silently nan-averaged arm - the caller checks the exit code.
     try:
         with open(path, newline="") as fh:
-            for row in csv.DictReader(fh, delimiter="\t"):
-                rows.append(row)
-    except FileNotFoundError:
-        print(f"compare-ab: missing summary {path}", file=sys.stderr)
-    return rows
+            return list(csv.DictReader(fh, delimiter="\t"))
+    except OSError as exc:
+        print(f"compare-ab: cannot read {path}: {exc}", file=sys.stderr)
+        sys.exit(2)
 
 
 def num(value):
     try:
-        return float(value)
+        result = float(value)
     except (TypeError, ValueError):
         return None
+    return result if math.isfinite(result) else None
 
 
 def aggregate(rows):
@@ -42,15 +44,18 @@ def aggregate(rows):
     for row in rows:
         bucket = per_map[row.get("map", "?")]
         result = row.get("result", "")
+        infra = result in ("TIMEOUT", "NOATTACH")
         for dest in (bucket, total):
             if result == "VICTORY":
                 dest["W"] += 1
             elif result == "DEFEAT":
                 dest["L"] += 1
-            elif result in ("TIMEOUT", "NOATTACH"):
+            elif infra:
                 dest["infra"] += 1
             else:
                 dest["T"] += 1
+            if infra:
+                continue
             for key in ("killed", "lost", "hits", "waste"):
                 value = num(row.get(key))
                 if value is None and key == "waste":
@@ -66,12 +71,22 @@ def avg(values):
     return sum(values) / len(values) if values else float("nan")
 
 
+def avg_text(values):
+    return f"{avg(values):.1f}" if values else "-"
+
+
 def fmt(bucket):
-    return ("{W}W-{L}L-{T}T{infra} k{ak:.1f} l{al:.1f} h{ah:.1f} w{aw:.1f}".format(
+    return ("{W}W-{L}L-{T}T{infra} k{ak} l{al} h{ah} w{aw}".format(
         W=bucket["W"], L=bucket["L"], T=bucket["T"],
         infra=(f"/{bucket['infra']}x" if bucket["infra"] else ""),
-        ak=avg(bucket["killed"]), al=avg(bucket["lost"]),
-        ah=avg(bucket["hits"]), aw=avg(bucket["waste"])))
+        ak=avg_text(bucket["killed"]), al=avg_text(bucket["lost"]),
+        ah=avg_text(bucket["hits"]), aw=avg_text(bucket["waste"])))
+
+
+def delta_text(bucket_a, bucket_b, key):
+    if bucket_a[key] and bucket_b[key]:
+        return f"{avg(bucket_b[key]) - avg(bucket_a[key]):+.1f}"
+    return "-"
 
 
 def main():
@@ -86,18 +101,18 @@ def main():
     print(f"{'map':<44} {'A':<34} {'B':<34} delta B-A (k/l/w)")
     for name in sorted(set(maps_a) | set(maps_b)):
         a, b = maps_a.get(name), maps_b.get(name)
-        if a is None or b is None:
-            print(f"{name:<44} {'(one arm only)':<34} {fmt(b or a)}")
+        if a is None:
+            print(f"{name:<44} {'-':<34} {fmt(b)}")
             continue
-        delta = (avg(b["killed"]) - avg(a["killed"]),
-                 avg(b["lost"]) - avg(a["lost"]),
-                 avg(b["waste"]) - avg(a["waste"]))
+        if b is None:
+            print(f"{name:<44} {fmt(a):<34} -")
+            continue
         print(f"{name:<44} {fmt(a):<34} {fmt(b):<34} "
-              f"{delta[0]:+.1f} / {delta[1]:+.1f} / {delta[2]:+.1f}")
+              f"{delta_text(a, b, 'killed')} / {delta_text(a, b, 'lost')} / {delta_text(a, b, 'waste')}")
     print(f"{'TOTAL':<44} {fmt(total_a):<34} {fmt(total_b):<34} "
-          f"{avg(total_b['killed']) - avg(total_a['killed']):+.1f} / "
-          f"{avg(total_b['lost']) - avg(total_a['lost']):+.1f} / "
-          f"{avg(total_b['waste']) - avg(total_a['waste']):+.1f}")
+          f"{delta_text(total_a, total_b, 'killed')} / "
+          f"{delta_text(total_a, total_b, 'lost')} / "
+          f"{delta_text(total_a, total_b, 'waste')}")
     return 0
 
 
