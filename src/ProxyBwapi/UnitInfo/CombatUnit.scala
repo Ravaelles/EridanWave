@@ -112,6 +112,10 @@ trait CombatUnit {
   @inline final def pixelRangeMax: Double = Math.max(pixelRangeAir, pixelRangeGround)
 
   @inline final def totalHealth         : Int = hitPoints + shieldPoints + matrixPoints
+
+  /** Hull + shields only (owner order): the flat vitality number the
+    * wounded-dragoon thresholds read - matrix points excluded. */
+  @inline final def totalHp             : Int = hitPoints + shieldPoints
   @inline final def cooldownMaxAir      : Int = (2 + unitClass.airDamageCooldown)     / stimAttackSpeedBonus // +2 is the RNG
   @inline final def cooldownMaxGround   : Int = (2 + unitClass.groundDamageCooldown)  / stimAttackSpeedBonus // +2 is the RNG
   @inline final def cooldownMaxAirGround: Int = Math.max(?(unitClass.attacksAir, cooldownMaxAir, 0), ?(unitClass.attacksGround, cooldownMaxGround, 0))

@@ -57,6 +57,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   // dead Assemble leg. Contact (squadEngagedUpon) releases the hold
   // absolutely - after first shots the duel machine owns the hull.
   protected def settleBeforeContact   : Boolean = Combat.shouldSettleFormation(unit.combatEval(), squadEngagedUpon)
+
+  // Wounded-dragoon kite (owner order 2026-12-21, A/B-gated experiment):
+  // shields spent -> take the Reposition kite cycle (shoot, step back
+  // through the cooldown) instead of charging. Env-gated so
+  // ums-batch --ab measures it from one jar; default off until verdict.
+  protected def woundedKite           : Boolean =
+    Protoss.Dragoon(unit) && Combat.woundedDragoonKites(unit.shields(), Combat.woundedKiteEnabled)
   protected def pushThrough           : Boolean = shouldEngage && unit.formationEngage.isDefined && ! unit.flying &&
     ((nudged && nudgedTowards) || settleBeforeContact)
   protected def ground10              : Double  = ?(unit.flying, 0, 1)
@@ -488,7 +495,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
             moveForcefully()
           }
         }
-      } else if (readyToApproachTarget || ! unit.matchups.wantsToVolley.contains(true) || shouldChase) {
+      } else if ((readyToApproachTarget || ! unit.matchups.wantsToVolley.contains(true) || shouldChase) && ! woundedKite) {
         unit.agent.act("Engage")
         charge()
       } else {
@@ -522,6 +529,20 @@ object Combat {
     * owns the hulls from the first shots on. */
   def shouldSettleFormation(combatEval: Double, squadEngagedUpon: Boolean): Boolean =
     ! squadEngagedUpon && combatEval < formationSettleCombatEvalMax
+
+  /** Shields at/below which a dragoon swaps charging for the kite
+    * cycle (owner order 2026-12-21): shields essentially gone, hull
+    * damage next - stop volunteering volleys at close range. */
+  val woundedKiteMaxShields: Int = 5
+
+  /** A/B gate for the wounded-dragoon kite (ums-batch --ab): env set
+    * by the batch arm, read once. Unset/0 = current behavior. */
+  lazy val woundedKiteEnabled: Boolean =
+    scala.sys.env.get("ERIDANWAVE_WOUNDED_KITE").contains("1")
+
+  /** Wounded-kite predicate (pure numbers for the suite). */
+  def woundedDragoonKites(shields: Int, enabled: Boolean): Boolean =
+    enabled && shields <= woundedKiteMaxShields
 
   // Pack-fought flag for the VolleyWaste idle channel: any warrior has
   // started an attack inside the idle window. Frame-memoized - the
