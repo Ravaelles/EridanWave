@@ -10,8 +10,8 @@ concepts PurpleWave already had (its execution funnel, technique
 machine, force summation) and built parallel decision machinery
 on top - execution split across vintages oscillated, and the
 accumulated computational complexity overwhelmed the project
-until it could no longer be steered (full post-mortem:
-MIGRATE-TO-FRESH.md §5). This tree was therefore rebuilt fresh on
+until it could no longer be steered (full post-mortem in git
+history, was MIGRATE-TO-FRESH.md §5). This tree was therefore rebuilt fresh on
 the original PurpleWave ancestor (dgant/PurpleWave upstream is
 verified an ancestor of HEAD), keeping only infrastructure.
 

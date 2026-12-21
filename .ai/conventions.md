@@ -22,8 +22,8 @@ in the EriWave2 folder (/sc-ai/EriWave2) on branch
 `f/dropped-messy-2026` - consult it for how the old solution looked,
 never port from it blindly. It died of architecture: it bypassed
 concepts PurpleWave already had and piled parallel machinery on
-top until complexity overwhelmed steering (MIGRATE-TO-FRESH §5;
-knowledge.md "Project history"). Before any new concept, prove no
+top until complexity overwhelmed steering (knowledge.md
+"Project history"; guardrails 32-38 below). Before any new concept, prove no
 similar one exists here first (rule 23). The owner knows the
 PurpleWave codebase negligibly - explain new concepts plainly and
 record them in `.ai/glossary.md`. This tree's `.ai/` is the pruned,
@@ -33,7 +33,7 @@ Ordered most to least important. Each is one rule; keep them short.
 
 1. **Skepticism first, context always.** Question every proposal from one level up: what is it FOR, which units does it touch? A rule right for Dragoons can be wrong for Zealots, a fix proven on UMS can break ladder. State the unit context before the change, validate it after. This applies to the owner's proposals too (second overriding principle above) - the agent's own correctness verdict comes before execution, never after.
 2. **TDD, no exceptions.** Complex rules ship test-first: a failing suite, then code that greens it. Pure kernels beside their callers (`*Suite` mirrors `src/`); game-coupled reads behind thin seams. Keepers live in `tests-starengine/` (tagged slow); the legacy `tests/` folder is grandfathered.
-3. **Episodic behaviors declare enter/exit.** A behavior that owns a unit's frames across frames (mission, scouting task, latch-holding) declares two named pure predicates - enter and exit - beside it, pinned by a suite (rule 40), plus a header line naming unit kind and race. Stateless per-frame brains (the Fight chain) are exempt by design: their contract is `allowed()` plus chain position, never duplicated into a second source of truth. No abstract trait, no registry (MIGRATE-TO-FRESH §1 decision, 2026-12-20). Pure movers and pure kernels are exempt as before.
+3. **Episodic behaviors declare enter/exit.** A behavior that owns a unit's frames across frames (mission, scouting task, latch-holding) declares two named pure predicates - enter and exit - beside it, pinned by a suite (rule 40), plus a header line naming unit kind and race. Stateless per-frame brains (the Fight chain) are exempt by design: their contract is `allowed()` plus chain position, never duplicated into a second source of truth. No abstract trait, no registry (decision 2026-12-20, was MIGRATE-TO-FRESH §1). Pure movers and pure kernels are exempt as before.
 4. **Reproduce before fixing.** Every behavior change starts from a live game or a StarEngine repro - StarEngine first. Never fix blind.
 5. **Verify by execution.** Run the code, run the tests, read the evidence. Distrust any claim the last run did not confirm.
 6. **Green commits per unit, never push unsolicited.** A finished unit (green build, tests, style gate) commits at once with an English message. Docs ride along, never alone. Never red, never pushed unless asked.
@@ -59,13 +59,13 @@ Ordered most to least important. Each is one rule; keep them short.
 26. **Organize macro by matchup, duels by victim.** PvP()/PvZ()/PvT() dispatch belongs to gameplans/strategies (Playbook profiles) - never one branchy body switching on race inline. Duel micro splits by our-unit brain + victim class inside shared seams (rules 25, 36): BeDragoonVsSlowlot, VsTank filters - a fix for one victim never touches another's path, and per-race duel trees need a repeating measured failure that idiom cannot express.
 27. **Survey once, verdict twice.** Check batches run every map once (`--times=1`); repeats are reserved for A/B verdicts. A single rep never decides keep/revert. Owner-named maps run alone, once.
 28. **Match the evidence to the question.** Mechanism questions get ONE instrumented game plus log forensics (including historical logs in `out/`); integration questions get the suites plus one smoke game; W-L verdicts get batches only where variance allows one (down-weight NOATTACH/REFUSED/k0/l0). A batch that cannot decide is not run twice.
-29. **Doctrine gate, light.** The verdict discipline lives in rule 20's one line (frame + invariant + PROCEED/REDIRECT/REFUSE); the full pre-implementation ceremony is dropped (MIGRATE-TO-FRESH §3 decision). Green tests are necessary, never sufficient; an explicit owner override after REFUSE stays allowed and is marked in the commit.
+29. **Doctrine gate, light.** The verdict discipline lives in rule 20's one line (frame + invariant + PROCEED/REDIRECT/REFUSE); the full pre-implementation ceremony is dropped (decision 2026-12-21, was MIGRATE-TO-FRESH §3). Green tests are necessary, never sufficient; an explicit owner override after REFUSE stays allowed and is marked in the commit.
 30. **Mechanical causes are fair game; strategic verdicts are the owner's.** Occurrence and mechanism questions get answered from traces/logs, including root-cause conclusions backed by a reproducible signature (attach flake = stale Wine session state; %-format crash = unescaped label). What stays with the owner: strategic loss verdicts (why a game was lost strategically) and speculative fixes from single traces - there, report counts and mechanism, propose the instrument or fix, let the owner call the strategy.
 31. **No UMS/ladder behavior splits.** One behavior reads one set of values on every map; a branch on `umsMode` in combat, movement or targeting code is refused unless it names the absent input it replaces (no bases, no economy, no BWTA geography). Sanctioned exception, named at the seam: the baseless-map retreat limiter - fallbacks need the army-share floor where there is nowhere to rout to - read as a situation (no bases on the map), never as a map-type flag where the situation is readable.
 
 ## Architecture guardrails (this tree, 2026-12-20)
 
-Learned from the abandoned branch (see `MIGRATE-TO-FRESH.md` §5):
+Learned from the abandoned branch (full post-mortem in git history, was MIGRATE-TO-FRESH §5):
 its deciders were each internally consistent, yet orders flapped
 for months because execution stayed split across tactic/micro
 vintages. PurpleWave avoids that structurally - one execution slot
@@ -94,7 +94,7 @@ machinery and fix nothing retroactively.
     specific behavior goes into filters, techniques and brains
     keyed on the victim class (the PurpleWave idiom), not into
     per-race trees; a per-race split needs a repeating measured
-    failure that idiom cannot express (see MIGRATE-TO-FRESH §4).
+    failure that idiom cannot express (decision 2026-12-21, was MIGRATE-TO-FRESH §4).
     Duel splits key on (our unit, victim class) pairs inside the
     Fight chain - BeDragoonVsSlowlot, BeDarkTemplar-vs-mines -
     never race trees (rule 26 carries macro only).
