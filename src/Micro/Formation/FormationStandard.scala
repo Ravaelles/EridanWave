@@ -39,42 +39,10 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
   val targetNear          : Option[UnitInfo]      = Maff.minBy(targetsNear)(_.pixelDistanceTravelling(group.centroidGround))
   val targetTowards       : Option[UnitInfo]      = Maff.minBy(targetsTowards)(_.pixelDistanceTravelling(group.centroidGround))
   val target              : Pixel                 = targetTowards.orElse(targetNear).map(_.pixel).getOrElse(goal)
-  val primaryAttackerPixels: Seq[Pixel]           = group.consensusPrimaryFoes.attackers.map(_.pixel)
-  val threatOrigin        : Pixel                 = FormationStandard.threatCentroid(group.centroidKey, primaryAttackerPixels)
-    .getOrElse(Maff.minBy(primaryAttackerPixels)(_.pixelDistanceSquared(group.centroidKey)).getOrElse(With.scouting.enemyMuscleOrigin.center))
+  val threatOrigin        : Pixel                 = Maff.minBy(group.consensusPrimaryFoes.attackers.map(_.pixel))(_.pixelDistanceSquared(group.centroidKey)).getOrElse(With.scouting.enemyMuscleOrigin.center)
   val vanguardOrigin      : Pixel                 = if (style == FormationStyleEngage || style == FormationStyleDisengage) threatOrigin else goal
-  // Def, not val: only the legacy empty-group fallback reads it.
-  private def vanguardUnits: Seq[FriendlyUnitInfo] = Maff.takePercentile(0.5, keyUnits)(Ordering.by(_.pixelDistanceTravelling(vanguardOrigin)))
-
-  /**
-   * Original PurpleWave anchoring - NO LONGER USED to build formations
-   * (owner order 2026-12-21): the front-half weighted exemplar. It
-   * rooted the goal path, apex and slot arc at the leading edge, so
-   * the formation was always built already inside enemy reach while
-   * the rear was still walking - no time to dress before contact.
-   * Kept as the documented reference (and empty-group fallback);
-   * the anchor below replaces it.
-   */
-  private def legacyPurpleWaveVanguardCentroid: Pixel =
-    Maff.weightedExemplar(vanguardUnits.view.map(u => (u.pixel, u.subjectiveValue))).walkablePixel
-
-  /**
-   * Formation anchor (owner order 2026-12-21): the medoid of the WHOLE
-   * group - the actual unit nearest the pack's median position.
-   * Robust where a mean is not (one straggler or one hero drags a
-   * mean; a medoid sits in the body of the pack), and it puts the
-   * formation where the pack already is instead of ahead of it, so
-   * the line dresses at its own depth and walks down formed.
-   */
-  // Warriors only for the anchor: medoid over ALL ground units sits
-  // on a worker at a mineral line in ladder games (the majority
-  // members), skewing the formation bearing sideways toward home.
-  private def warriorUnits: Seq[FriendlyUnitInfo] = keyUnits.filter(_.unitClass.isWarrior).toSeq
-
-  val anchorCentroid      : Pixel                 =
-    (if (warriorUnits.nonEmpty) FormationStandard.medoid(warriorUnits.map(_.pixel)) else None)
-      .orElse(FormationStandard.medoid(keyUnits.map(_.pixel)))
-      .map(_.walkablePixel).getOrElse(legacyPurpleWaveVanguardCentroid)
+  val vanguardUnits       : Seq[FriendlyUnitInfo] = Maff.takePercentile(0.5, keyUnits)(Ordering.by(_.pixelDistanceTravelling(vanguardOrigin)))
+  val vanguardCentroid    : Pixel                 = Maff.weightedExemplar(vanguardUnits.view.map(u => (u.pixel, u.subjectiveValue))).walkablePixel
   private val goalRoute = findGoalRoute
   override val flanking: Boolean = goalRoute.flanking
   val goalPath            : TilePath              = findGoalPath
@@ -91,7 +59,7 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
   val groupWidthTiles     : Int                   = Math.max(1, (16 + groupWidthPixels) / 32)
   val firstEdgeIndex      : Option[Int]           = goalPathTiles.indices.find(i => goalPathTiles(i).zone.edges.exists(_.contains(goalPathTiles(i))))
   val firstEdge           : Option[Edge]          = firstEdgeIndex.flatMap(i => goalPathTiles(i).zone.edges.find(_.contains(goalPathTiles(i))))
-  val zone                : Zone                  = argZone.getOrElse(anchorCentroid.zone)
+  val zone                : Zone                  = argZone.getOrElse(vanguardCentroid.zone)
   val edge                : Option[Edge]          = Maff.minBy(zone.edges)(_.pixelCenter.groundPixels(goal))
   val altitudeInside      : Int                   = zone.centroid.altitude
   val altitudeOutside     : Int                   = edge.map(_.otherSideof(zone).centroid.altitude).getOrElse(altitudeInside)
@@ -113,11 +81,11 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
   val unassigned  : UnassignedFormation           = UnassignedFormation(style, slots, group)
   val placements  : Map[FriendlyUnitInfo, Pixel]  = unassigned.outwardFromCentroid
   if (With.configuration.auditFormationPaths) {
-    Debugging.FormationPathAudit.logPlacements(group, style.name, anchorCentroid, apex, face, placements.size, group.groupFriendlyUnits.size)
+    Debugging.FormationPathAudit.logPlacements(group, style.name, vanguardCentroid, apex, face, placements.size, group.groupFriendlyUnits.size)
   }
 
   private def findGoalRoute: FormationFlanking.Route = {
-    val zonePathStart   = anchorCentroid.zone
+    val zonePathStart   = vanguardCentroid.zone
     val zonePathEnd     = goal.zone
     val zonePathToGoal  = With.paths.zonePath(zonePathStart, zonePathEnd)
 
@@ -133,7 +101,7 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
       zonePathEnd.edges.flatMap(e => With.paths.zonePath(zonePathStart, zonePathEnd, Seq(e))),
       approachCost)
     if (With.configuration.auditFormationPaths && style == FormationStyleMarch) {
-      Debugging.FormationPathAudit.log(group, anchorCentroid, goal, threatOrigin, zonePathToGoal, route)
+      Debugging.FormationPathAudit.log(group, vanguardCentroid, goal, threatOrigin, zonePathToGoal, route)
     }
     route
   }
@@ -148,11 +116,11 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
     def beyondEdge(zpn: ZonePathNode): Pixel = zpn.edge.pixelCenter.project(zpn.to.centroid.center, Math.min(32 * 12, zpn.edge.radiusPixels) + waypointDistance).walkablePixel
     if (zonePathToMarch.isDefined) {
       val zp = zonePathToMarch.get
-      zp.steps.view.map(beyondEdge).find(_.groundPixels(anchorCentroid) > waypointDistance).map(_.tile).foreach(waypoint = _)
+      zp.steps.view.map(beyondEdge).find(_.groundPixels(vanguardCentroid) > waypointDistance).map(_.tile).foreach(waypoint = _)
     }
 
     new PathfindProfile(
-      anchorCentroid.walkableTile,
+      vanguardCentroid.walkableTile,
       Some(waypoint),
       lengthMaximum = Some(20),
       employGroundDist = true,
@@ -164,7 +132,7 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
   private def findTargetPath: TilePath = {
     if (goal == threatOrigin) return goalPath
     new PathfindProfile(
-      anchorCentroid.walkableTile,
+      vanguardCentroid.walkableTile,
       Some(threatOrigin.walkableTile),
       lengthMaximum = Some(0),
       employGroundDist = true,
@@ -186,7 +154,7 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
       stepTilesPace   = Maff.clamp(group.meanTopSpeed * 24 / 32 + 6 * Math.max(0.0, 1 - 2.0 * group.pace01), 1, 8).toInt
       stepTilesCross  = ?(firstEdge.exists(_.diameterPixels < groupWidthPixels * 2.5), firstEdgeIndex.flatMap(i => goalPathTiles.indices.drop(i).find(j => ! firstEdge.exists(_.contains(goalPathTiles(j))))).getOrElse(0), 0)
       stepTilesEngage = Maff.min(goalPathTiles.indices.filter(goalPathTiles(_).enemyVulnerabilityGround >= With.grids.enemyVulnerabilityGround.margin)).getOrElse(LightYear())
-      stepTilesEvade  = 1 + groupWidthTiles + anchorCentroid.tile.enemyRangeGround
+      stepTilesEvade  = 1 + groupWidthTiles + vanguardCentroid.tile.enemyRangeGround
       stepTiles       = Math.max(stepTilesPace, stepTilesCross)
       if (style == FormationStyleDisengage) {
         stepTiles = Math.max(stepTiles, stepTilesEvade) // Make sure we go far enough to evade
@@ -200,67 +168,15 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
         if (tile.zone.edges.exists(e => e.radiusPixels < groupWidthPixels / 4 && e.contains(tile.center))) output *= 100
         output
       }
-      val faceCandidate = FormationStandard.threatCentroid(group.centroidGround, targetsNear.map(_.pixel))
-        .orElse(targetNear.map(_.pixel))
-      // Siege standoff is local: only sieged tanks near this pack move
-      // its radius - a siege line across the map must not re-root here.
-      val terranSieged = With.enemies.exists(_.isTerran) && With.units.enemy.exists(e =>
-        e.alive && Terran.SiegeTankSieged(e) && e.pixel.pixelDistance(group.centroidGround) <= 20.0 * 32)
-      // Pack anchor: medoid of the four nearest tracked enemy warriors
-      // to the pack centroid (owner order 2026-12-21): a single flank
-      // warrior as anchor rotated the whole arc sideways; the enemy
-      // medoid is the mass the formation actually faces. Scoped to
-      // formation range (the closing apex dresses from the moment the
-      // nearest enemy mass stands inside it - long before targetsNear).
-      val packAnchorPx = FormationStandard.enemyMedoid(group.centroidGround,
-        With.units.enemy.view.filter(e => e.likelyStillThere && e.unitClass.isWarrior).map(_.pixel).toSeq)
-      val packAnchorInRange = packAnchorPx.filter(p =>
-        group.centroidGround.pixelDistance(p) <= CrescentLine.formationRangeTiles(terranSieged) * 32)
-      // One floor for both apex deciders: ranged groups dress at their
-      // kernel floor, melee groups at CrescentLine.meleeFloorTiles (10).
-      val floorTiles = if (keyUnits.exists(u => ! u.unitClass.melee)) CrescentLine.rangedFloorTiles else CrescentLine.meleeFloorTiles
-      val packPixels = (if (warriorUnits.nonEmpty) warriorUnits else keyUnits).map(u => (u.pixel.x.toDouble, u.pixel.y.toDouble)).toSeq
-      val closingApex: Option[Pixel] =
-        if (style == FormationStyleDisengage) None
-        else packAnchorInRange.map { anchorPx =>
-          // Closing-rank apex (owner order 2026-12-21): the arc dresses
-          // at the pack's CURRENT average gap to the enemy anchor
-          // (minus the closing margin), floored at ten tiles from that
-          // anchor - never closer - so the line has time to dress
-          // before contact instead of chasing a pace-step apex into
-          // the enemy's reach. Built directly at the radius, not taken
-          // from the goal path: when the pack is already inside the
-          // floor, the path has no tile at the radius to pick.
-          val avgGap = CrescentLine.packGapToAnchor(packPixels, (anchorPx.x.toDouble, anchorPx.y.toDouble))
-          val targetRadiusPx = CrescentLine.closingRadius(avgGap, CrescentLine.rankRadius(terranSieged), floorTiles = floorTiles) * 32
-          FormationStandard.apexPointAtRadius(anchorPx, anchorCentroid, targetRadiusPx)
-        }
-      val apexI = closingApex match {
-        case Some(_) => None
-        case None => faceCandidate match {
-          // Disengage keeps the ancestor pace/evade apex: the radius
-          // branch is a dressing geometry, not an evade geometry.
-          case Some(facePx) if style != FormationStyleDisengage =>
-            val avgGap = CrescentLine.packGapToAnchor(packPixels, (facePx.x.toDouble, facePx.y.toDouble))
-            val targetRadiusPx = CrescentLine.closingRadius(avgGap, CrescentLine.rankRadius(terranSieged), floorTiles = floorTiles) * 32
-            FormationStandard.apexIndexForRadius(goalPathTiles.map(_.center.pixelDistance(facePx)), targetRadiusPx)
-          case _ =>
-            Maff.minBy(goalPathTiles.indices)(i => scoreApex(i, goalPathTiles(i)))
-        }
-      }
-      apex      = closingApex.map(_.walkablePixel).orElse(apexI.map(goalPathTiles(_).center)).getOrElse(goal)
-      // Face is the point the arc is built around: when the closing
-      // apex exists it is measured from the anchor, so the arc center
-      // is the anchor itself (radius holds by construction); otherwise
-      // the threat-centroid candidate, then path fallbacks.
-      face      = if (closingApex.isDefined) packAnchorInRange.get
-        else faceCandidate.getOrElse(?(
-          style == FormationStyleDisengage,
-          anchorCentroid,
-          apexI
-            .map(_ + 1 + Maff.div32(group.meanAttackerRange.toInt))
-            .flatMap(goalPathTiles.drop(_).lastOption).map(_.center)
-            .getOrElse(?(style == FormationStyleDisengage, anchorCentroid, goal))))
+      val apexI = Maff.minBy(goalPathTiles.indices)(i => scoreApex(i, goalPathTiles(i)))
+      apex      = apexI.map(goalPathTiles(_).center).getOrElse(goal)
+      face      = targetNear.map(_.pixel).getOrElse(?(
+        style == FormationStyleDisengage,
+        vanguardCentroid,
+        apexI
+          .map(_ + 1 + Maff.div32(group.meanAttackerRange.toInt))
+          .flatMap(goalPathTiles.drop(_).lastOption).map(_.center)
+          .getOrElse(?(style == FormationStyleDisengage, vanguardCentroid, goal))))
     }
   }
 
@@ -271,7 +187,7 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
     With.groundskeeper.reserved.foreach(With.grids.formationSlots.block)
     With.coordinator.pushes.all.view.filter(_.priority >= TrafficPriorities.Shove).foreach(_.tiles.foreach(With.grids.formationSlots.block))
     if (style == FormationStyleGuard && groundUnits.exists(Protoss.Reaver)) {
-      Shapes.Ray(face, anchorCentroid).map(_.tile).foreach(With.grids.formationSlots.block) // Clear path for Scarabs
+      Shapes.Ray(face, vanguardCentroid).map(_.tile).foreach(With.grids.formationSlots.block) // Clear path for Scarabs
     }
     val classCount = groundUnits
       .groupBy(_.unitClass.baseClass)
@@ -409,7 +325,7 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
     goalPath.renderMap(Colors.brighten(style.color), customOffset = Point(-3, -3))
     targetPath.renderMap(Colors.darken(style.color), customOffset = Point(3, 3))
     DrawMap.polygon(Maff.convexHull(keyUnits.flatMap(_.cornersInclusive).toSeq), Colors.DarkGray)
-    Seq(("Goal", goal), ("Target", threatOrigin), ("Face", face), ("Apex", apex), ("Centroid", anchorCentroid))
+    Seq(("Goal", goal), ("Target", threatOrigin), ("Face", face), ("Apex", apex), ("Centroid", vanguardCentroid))
       .groupBy(_._2)
       .foreach(p => DrawMap.label(p._2.map(_._1).mkString(" & "), p._1, drawBackground = true, style.color))
     if (placements.nonEmpty) {
@@ -417,72 +333,6 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
     }
   }
 
-  override def toString: String = f"$group $style from $anchorCentroid to $goal"
+  override def toString: String = f"$group $style from $vanguardCentroid to $goal"
 }
 
-object FormationStandard {
-
-  /** Threat-centroid radius, in tiles (owner order 2026-12-21, from the
-    * 16Drag_v_16Drag skew observation): attackers this far past our
-    * centroid still count toward where the enemy mass is. 8 tiles -
-    * wide enough to average a front line, narrow enough to exclude
-    * the back line and unrelated fights. */
-  val threatCentroidRadiusTiles: Double = 8.0
-
-  /**
-   * Where the enemy mass is, relative to our centroid (pure pixels for
-   * the suite): the mean of enemy pixels within the radius. Replaces
-   * the single-nearest-enemy anchor, which let one skewed enemy
-   * rotate the whole arc and flipped identity frame-to-frame - the
-   * mean is stable and outlier-diluted. None when nobody is inside
-   * the radius, or the mean degenerates onto our own centroid
-   * (surrounded): callers fall back to the nearest enemy, then to
-   * their previous defaults, preserving old behavior outside combat.
-   */
-  def threatCentroid(origin: Pixel, enemyPixels: Seq[Pixel]): Option[Pixel] = {
-    val radiusPx = threatCentroidRadiusTiles * 32
-    val near = enemyPixels.filter(p => p.pixelDistance(origin) <= radiusPx)
-    if (near.isEmpty) None
-    else {
-      val mean = near.foldLeft(Pixel(0, 0))(_ + _) / near.size
-      if (mean.pixelDistanceSquared(origin) < 32 * 32) None else Some(mean)
-    }
-  }
-
-  /**
-   * Medoid of a pack (pure pixels for the suite): the actual point
-   * minimizing total distance to all others - the median unit, not a
-   * computed mean. Outliers (one straggler, one hero) cannot drag it
-   * the way they drag a centroid. Ties keep the first point. O(n^2)
-   * distances per formation build; groups are squad-sized.
-   */
-  def medoid(pixels: Iterable[Pixel]): Option[Pixel] = {
-    val points = pixels.toSeq
-    Maff.minBy(points)(candidate => points.view.map(candidate.pixelDistance).sum)
-  }
-
-  /** Enemy anchor (owner order 2026-12-21): medoid of the four enemy
-    * pixels nearest our pack centroid - the mass we actually face,
-    * robust to one skewed flank warrior rotating the whole arc. */
-  def enemyMedoid(centroid: Pixel, enemyPixels: Seq[Pixel]): Option[Pixel] =
-    medoid(enemyPixels.sortBy(_.pixelDistance(centroid)).take(4))
-
-  /**
-   * Apex index for a target arc radius (pure pixels for the suite):
-   * the path tile whose distance to the face point is closest to the
-   * closing radius. None on an empty path.
-   */
-  def apexIndexForRadius(distancesToFacePx: Seq[Double], targetRadiusPx: Double): Option[Int] =
-    Maff.minBy(distancesToFacePx.indices)(i => math.abs(distancesToFacePx(i) - targetRadiusPx))
-
-  /**
-   * Apex point at an exact radius from the enemy anchor (pure pixels
-   * for the suite): the point on the anchor->pack bearing at
-   * `radiusPx` from the anchor. Built directly instead of taken from
-   * the goal path, so the closing radius holds even when the whole
-   * pack is already inside it (the arc cannot start closer than the
-   * floor - the line falls back to its dressing distance first).
-   */
-  def apexPointAtRadius(anchor: Pixel, from: Pixel, radiusPx: Double): Pixel =
-    anchor.radiateRadians(anchor.radiansTo(from), radiusPx)
-}
