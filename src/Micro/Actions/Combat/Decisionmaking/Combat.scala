@@ -75,7 +75,12 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       standingStill = unit.speed < 1.0,
       framesSinceAttack = With.framesSince(unit.lastFrameStartingAttack),
       periodFrames = unit.cooldownMaxAirGround,
-      latencyFrames = With.latency.latencyFrames)
+      latencyFrames = With.latency.latencyFrames,
+      isMelee = unit.unitClass.melee,
+      squadFought = With.units.ours.exists(o =>
+        o.alive && o.unitClass.isWarrior && With.framesSince(o.lastFrameStartingAttack) <= Debugging.VolleyWaste.meleeIdleWindowFrames),
+      movedTilesLookback = unit.pixelDistanceCenter(unit.previousPixel(Debugging.VolleyWaste.idleLookbackFrames)) * Mathematics.Maff.inv32,
+      totalHealth = unit.totalHealth)
     if (unit.unitClass.isWarrior) Debugging.HitsTaken.bump(unit.id, unit.unitClass.toString, unit.totalHealth)
   }
   def innerPerform(): Unit = {

@@ -107,9 +107,6 @@ class EridanWave extends DefaultBWListener {
       With.storyteller.onEnd()
       With.simulation.onEnd()
       With.manners.onEnd(isWinner)
-      // Cross-bot ledgers, reported once (same format as EridanWave).
-      With.logger.debug(Debugging.VolleyWaste.summary())
-      With.logger.debug(Debugging.HitsTaken.summary())
       // Atlantis GameSummary parity (ported from f/step-a): the run ends
       // with a score box on stdout (the client log tees it), so log
       // readers (ums-smoke) see the result without the debug log.
@@ -132,6 +129,10 @@ class EridanWave extends DefaultBWListener {
         producedByClass,
         Information.Battles.KillLedger.renderByClass(Information.Battles.KillLedger.killedByClass),
         Information.Battles.KillLedger.renderByClass(Information.Battles.KillLedger.lostByClass)))
+      // Cross-bot ledgers on stdout beside the score box (old branch
+      // EndOfGame parity): wasted volleys and hits taken, once per game.
+      System.out.println(Debugging.VolleyWaste.summary())
+      System.out.println(Debugging.HitsTaken.summary())
       val now = java.time.LocalTime.now()
       System.out.println(GameSummary.matchOver(
         isWinner,
