@@ -321,7 +321,7 @@ object MapSpecificCommander {
     // keyboard presets pressed later still take effect).
     if (With.frame <= 1) {
       GameCommands.initialSpeed.foreach(GameCommands.setSpeedOnly)
-      GameCommands.initialFrameSkip.foreach(skip => GameCommands.setSpeed(GameCommands.speedMs, skip))
+      GameCommands.initialFrameSkip.foreach(GameCommands.setFrameSkipOnly)
     }
   }
 }

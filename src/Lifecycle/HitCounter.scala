@@ -2,8 +2,6 @@ package Lifecycle
 
 import ProxyBwapi.UnitInfo.UnitInfo
 
-import scala.collection.mutable
-
 /**
  * Counts how many times our units take damage, Atlantis parity: a hit is a
  * frame in which a unit's hit points plus shields drop versus the previous
@@ -19,20 +17,19 @@ import scala.collection.mutable
  */
 object HitCounter {
 
-  private val lastHp = new mutable.HashMap[Int, Int]
+  private var lastHp: Map[Int, Int] = Map.empty
   var total: Int = 0
 
   def reset(): Unit = {
-    lastHp.clear()
+    lastHp = Map.empty
     total = 0
   }
 
   def onFrame(units: Iterable[UnitInfo]): Unit = {
     val current = units.view.filter(_.alive).map(u => (u.id, u.hitPoints + u.shieldPoints)).toSeq
-    val (hits, next) = countHits(lastHp.toMap, current)
+    val (hits, next) = countHits(lastHp, current)
     total += hits
-    lastHp.clear()
-    lastHp ++= next
+    lastHp = next
   }
 
   /** Pure kernel: frames with a hit-point drop count once each; newcomers

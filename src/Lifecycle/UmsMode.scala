@@ -72,15 +72,16 @@ object UmsMode {
   }
 
   private def destinationFor(unit: FriendlyUnitInfo, enemies: Vector[ForeignUnitInfo]): Option[Pixel] = {
-    // Reachable enemies only (owner order, UMS endgame): a sealed or
+    // Nearest reachable enemy (owner order, UMS endgame): a sealed or
     // lava-ringed pocket must not pin the terminus at the barrier
-    // while reachable foes still live.
-    val reachable = enemies.filter(unit.hasGroundPathTo)
-    if (reachable.nonEmpty) {
-      Maff.minBy(reachable)((e: ForeignUnitInfo) => unit.pixelDistanceCenter(e.pixel)).map(_.pixel)
-    } else {
-      lazyEnemyStart().orElse(Some(Pixel(With.mapPixelWidth / 2, With.mapPixelHeight / 2)))
-    }
+    // while reachable foes still live. Flyers/loaded cargo are exempt
+    // (air ignores barriers, mirroring TargetFilterGroundPath), and the
+    // distance-sorted find stops at the first reachable enemy instead
+    // of path-searching against every foe every frame.
+    val byDistance = enemies.sortBy(e => unit.pixelDistanceCenter(e.pixel))
+    val target = if (unit.flying || unit.loaded) byDistance.headOption else byDistance.find(unit.hasGroundPathTo)
+    target.map(_.pixel).orElse(
+      lazyEnemyStart().orElse(Some(Pixel(With.mapPixelWidth / 2, With.mapPixelHeight / 2))))
   }
 
   private var cachedEnemyStart: Option[Pixel] = None
