@@ -38,6 +38,9 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert( ! ArmyStrength.retreating(ours = 130.0, foe = 100.0))
     assert( ! ArmyStrength.retreating(ours = 200.0, foe = 100.0))
     assert( ! ArmyStrength.retreating(ours = 50.0, foe = 0.0))
+    // Unscouted enemy counts as even (reliability floor), never a retreat
+    assert( ! ArmyStrength.retreating(ours = 50.0, foe = 1.0))
+    assert(ArmyStrength.retreating(ours = 1.0, foe = 2.0))
   }
 
   test("a known Zerg expo dies to the main force at one-forty mobile") {

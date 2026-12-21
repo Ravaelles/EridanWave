@@ -115,7 +115,8 @@ object ShowUnitsFriendly extends DebugView {
     // from f/step-a): signed percent over parity from combatEval().
     if (showCombatEval) {
       val hasFoe = unit.matchups.threats.nonEmpty
-      drawNextLabel(CombatEvalLabel.text(unit.combatEval(), hasFoe), Some(CombatEvalLabel.color(unit.combatEval(), hasFoe)))
+      val eval = unit.combatEval()
+      drawNextLabel(CombatEvalLabel.text(eval, hasFoe), Some(CombatEvalLabel.color(eval, hasFoe)))
     }
 
     if (showDistance) {

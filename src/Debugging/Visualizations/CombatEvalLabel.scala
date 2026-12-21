@@ -7,13 +7,14 @@ import bwapi.Text
  * the label reads confidence11): here it renders the local strength
  * ratio `unit.combatEval()` (1.0 parity, 1.5 at +50%) as a signed
  * percent - green ahead, red behind, yellow even, gray "--" with no
- * enemy to read. Display only on this branch: no decision reads the
- * ratio yet (on f/step-a retreat/march gates consume it). No
- * background box.
+ * enemy to read. The ratio itself drives Combat's formation settle;
+ * this object is only its rendering. No background box.
  */
 object CombatEvalLabel {
 
-  /** Signed percent advantage over parity, rounded to an integer. */
+  /** Signed percent advantage over parity (unrounded; text() rounds it
+    * for display and color() reads the rounded value, so text and
+    * color never disagree at the edges: +0% is always yellow). */
   def percent(combatEval: Double): Double =
     (combatEval - 1.0) * 100.0
 
@@ -22,7 +23,9 @@ object CombatEvalLabel {
 
   def color(combatEval: Double, hasFoe: Boolean): Text =
     if ( ! hasFoe) Text.Grey
-    else if (combatEval > 1.0) Text.Green
-    else if (combatEval < 1.0) Text.Red
-    else Text.Yellow
+    else percent(combatEval).round match {
+      case p if p > 0 => Text.Green
+      case p if p < 0 => Text.Red
+      case _ => Text.Yellow
+    }
 }

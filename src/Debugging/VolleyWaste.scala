@@ -162,9 +162,11 @@ object VolleyWaste {
     if (streak < 2) return
 
     wastedFrames(unitId) = wastedFrames.getOrElse(unitId, 0) + 1
+    // Buckets partition the frame (move > stuck > idle priority): the
+    // channels overlap in the raw predicates, and the summary must sum.
     if (forgone) wastedMoveFrames(unitId) = wastedMoveFrames.getOrElse(unitId, 0) + 1
-    if (stuck) wastedStuckFrames(unitId) = wastedStuckFrames.getOrElse(unitId, 0) + 1
-    if (idle) wastedIdleFrames(unitId) = wastedIdleFrames.getOrElse(unitId, 0) + 1
+    else if (stuck) wastedStuckFrames(unitId) = wastedStuckFrames.getOrElse(unitId, 0) + 1
+    else if (idle) wastedIdleFrames(unitId) = wastedIdleFrames.getOrElse(unitId, 0) + 1
     classById(unitId) = unitClass
   }
 

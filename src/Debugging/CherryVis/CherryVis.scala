@@ -74,7 +74,8 @@ object CherryVis {
     // allowed, e.g. "2(Natural expansion), 3(Expansion)" - change-only.
     // Most allowances here carry no reason yet and render the fallback
     // label (visible debt, by design - see .ai/cherryvis-port.md).
-    board("Expansions", Macro.Actions.ExpansionReasons.render)
+    board("Expansions", Macro.Actions.ExpansionReasons.render(
+      Macro.Facts.MacroFacts.unitsComplete(With.self.townHallClass)))
   }
 
   /**
