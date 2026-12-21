@@ -23,11 +23,18 @@ Formation geometry is the ANCESTOR geometry plus two measured changes:
   mean, NOT the vanguard exemplar pixel, whose identity flips moved the
   bearing by tens of degrees between rebuilds). Otherwise ancestor
   pace-scored apex.
-- There is NO settle behavior and NO dress leg in the current tree
-  (both were rolled back 2026-12-21, commit 7a2ec94d2 and the
-  simplification before it). Movement to slots is the ancestor way:
-  march terminus = formation slot (`SquadAutomation.getTravel`),
-  pushThrough only when nudged. `ERIDANWAVE_FORMATION_ORIGINAL` env
+- Formation hold (2026-12-21, after the rollback): inside engage(),
+  `settleBeforeContact` widens pushThrough so the pack travels to its
+  station (act "Settle", Shove escalation) until the squad is engaged
+  upon; no combatEval term (measured ~1.0 parity at spawn, gated
+  nothing - owner ordered it dropped). The engage slot is FROZEN in
+  `DestinationStack` at first assignment and released on contact
+  (`DestinationStack.nextFrozenStation` kernel + suite): tactic-tick
+  rebuilds otherwise jump the slots exactly at the break (pack mean
+  distance jumped 72px -> 336px at the frame-52 rebuild on 16Drag).
+  The old dress leg / walk settle remain deleted. Movement to slots
+  is otherwise the ancestor way: march terminus = formation slot
+  (`SquadAutomation.getTravel`). `ERIDANWAVE_FORMATION_ORIGINAL` env
   switch was deleted with the rollback.
 
 Kept from the whole campaign (separate tasks, do not re-litigate):
@@ -47,10 +54,24 @@ Early phase (<300f), distance of each dragoon to its station pixel:
 - Rolled-back stack (medoid anchor + closing apex + settle/dress):
   median 201-292px, arrivals ~0 in selected-unit sampling, jumps 31%.
 
+Break metrics (owner order 2026-12-21; per-unit first duel act after
+holding, 16Drag ALL temp-log): distance to the held slot on the last
+Settle sample before the break, and the break frame itself.
+- Contact-only settle, no freeze: break median f53, last-Settle
+  distance mean 176.8px / median 78px (slots jumped at the f52 rebuild).
+- + frozen slot (current): break median f87, mean 28.7px / median
+  12.5px, min held distance median 4px. Two back-rank hulls remain
+  ~116-120px out (assigned slots ~300px ahead, contact at ~87f).
+- Pre-formation hold experiment (hold frames 0-25 before the first
+  tactic tick): measured WORSE (mean 51.1px / median 41px) - reverted.
+- First duel act overall is still frame 0 (Chase/Approach before any
+  formation exists at ~f26); the hold governs the post-station phase.
+
 Batch series lost/game on 16Drag x5 (speed 0 + frameskip 1000):
 14.2 (early stack) -> 9.8 -> 8.5 (dress A/B arm) -> 9.4 (creep) ->
-7.0 (ancestor rollback) -> 11.8 (current HEAD, wins avg 10.75).
-Mirror variance at n=5 is large; treat single series as indicative only.
+7.0 (ancestor rollback) -> 11.8 (current HEAD, wins avg 10.75) ->
+12.6 (hold + freeze, 3W-2L). Mirror variance at n=5 is large;
+treat single series as indicative only.
 
 ## Root causes found (in order of proof)
 
@@ -79,14 +100,15 @@ Mirror variance at n=5 is large; treat single series as indicative only.
 1. **Approach dominance from frame 0.** On close-spawn maps (16Drag)
    armies spawn in sight: Fight technique triggers immediately,
    charge()/Reposition own the frames, and units attack-move before
-   any dressing can complete. Ancestor geometry improved arrivals but
-   early acts are still dominated by Approach/Reposition. The known
-   candidate fix is a frame-owning Dress leg (old branch
-   ApproachEnemyFormation shape: snapshot slots, hold on arrival,
-   creep when dressed, release on contact) - NOT yet ported in this
-   form. Acceptance criterion, measured by TempUnitLog: early median
-   distance-to-station falling toward <=48px arrivals being the norm,
-   not the exception. A/B via ums-batch --ab (harness exists).
+   any dressing can complete. Partially addressed 2026-12-21 by the
+   engage()-slot settle + frozen slot (see Evidence): post-station
+   breaks now happen at 28.7px mean held distance, but units still
+   charge during frames 0-25 before the first formation exists, and
+   back-rank slots ~300px ahead cannot be reached before contact on
+   close-spawn maps. The pre-formation-hold variant measured worse
+   and was reverted. Remaining candidates: earlier slot assignment
+   and slot-assignment churn (problem 2). A/B via ums-batch --ab
+   (harness exists).
 2. **Slot assignment churn.** OutwardFromCentroid greedy assignment can
    swap slots between rebuilds (station jumps still 13%). Tangent-order
    assignment (old CrescentLine) is the candidate stabilizer.

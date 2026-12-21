@@ -335,8 +335,9 @@ abstract class UnitInfo(val bwapiUnit: bwapi.Unit, val id: Int) extends UnitProx
    * hull plus nearby warriors (self included) weighed against nearby
    * warriors and shooting statics inside twelve tiles, subjective
    * values. Memoized per frame like confidence11. Display-only in
-   * this tree (friendly-units overlay label); no decision reads it
-   * since the settle gate was simplified to contact state alone.
+   * this tree (friendly-units overlay label); a combatEval term in
+   * the formation-hold gate was measured and dropped 2026-12-21
+   * (it reads ~1.0 parity at spawn and gated nothing).
    */
   def combatEval(): Double = _combatEval()
   private val _combatEval = new Cache(() => {

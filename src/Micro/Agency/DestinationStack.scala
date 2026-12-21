@@ -34,6 +34,18 @@ trait DestinationStack {
   def destinationFinal    : Destination       = Maff.minBy(destinationsDefined)(d => ?(d.level < 0, 100, 0) + d.level).getOrElse(terminus)
   def destinationNext     : Destination       = Maff.minBy(destinationsDefined)(d => ?(d.level < 0, 100, 0) - d.level).getOrElse(terminus)
 
+  // Frozen engage slot (owner order 2026-12-21, measured): formations
+  // rebuild every tactic tick and the engage slots jump with each
+  // rebuild (pack mean distance-to-slot jumped 72px -> 336px at the
+  // frame-52 rebuild on 16Drag, exactly when contact broke the hold).
+  // Freeze the first assigned slot per hull until the squad is
+  // engaged upon, so arriving at the slot is possible before the
+  // break; release is contact, entry is first assignment (the
+  // hysteresis pair, rule 10). Plain var on this per-unit object
+  // like Agent's other per-frame state, not a fresh map.
+  private var frozenStationEngage: Option[Pixel] = None
+  private var frozenFromSquad    : Option[AnyRef] = None
+
   def resetDestinations(): Unit = {
     destinations.foreach(_.clear())
     path = None
@@ -51,7 +63,14 @@ trait DestinationStack {
     unit.intent.toScoutTiles.headOption                 .foreach(terminus.set)
     unit.intent.terminus                                .foreach(terminus.set) // Explicit intent supersedes implicit intent
     unit.intent.station                                 .foreach(station.set)
-    unit.stationEngage                                  .foreach(station.set) // Formation supersedes intent; intent is used to provide a default value
+    // Formation supersedes intent; intent is used to provide a default value.
+    // Frozen until contact: see frozenStationEngage above.
+    val (stationToSet, frozenNext) = DestinationStack.nextFrozenStation(
+      unit.stationEngage, frozenStationEngage, unit.squad.exists(_.engagedUpon),
+      sameSquad = frozenStationEngage.isEmpty || frozenFromSquad.contains(unit.squad.orNull))
+    frozenStationEngage = frozenNext
+    frozenFromSquad = if (frozenNext.isDefined) unit.squad else None
+    stationToSet.foreach(station.set)
   }
 
   def safety: Pixel = unit.agent
@@ -72,4 +91,20 @@ trait DestinationStack {
       .getOrElse(With.geography.home.center))
 
   override def toString: String = destinations.filter(_.pixel.isDefined).reverseIterator.mkString("; ")
+}
+
+object DestinationStack {
+
+  /**
+   * Pure freeze kernel (suite-pinned): returns (slot to set, frozen
+   * state for next frame). Entry: first live assignment while not
+   * engaged upon. Release: squad engaged upon (live slot wins, state
+   * cleared) or no live slot (state cleared).
+   */
+  def nextFrozenStation(live: Option[Pixel], frozen: Option[Pixel], squadEngagedUpon: Boolean, sameSquad: Boolean = true): (Option[Pixel], Option[Pixel]) =
+    if (squadEngagedUpon || live.isEmpty) (live, None)
+    else {
+      val held = if (sameSquad) frozen.orElse(live) else live
+      (held, held)
+    }
 }

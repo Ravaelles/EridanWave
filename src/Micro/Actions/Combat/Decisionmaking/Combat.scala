@@ -58,7 +58,19 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   // ums-batch --ab measures it from one jar; default off until verdict.
   protected def woundedKite           : Boolean =
     Protoss.Dragoon(unit) && Combat.woundedDragoonKites(unit.shields(), unit.cooldownLeft, Combat.woundedKiteEnabled)
-  protected def pushThrough           : Boolean = shouldEngage && unit.formationEngage.isDefined && nudged && nudgedTowards && ! unit.flying
+  // Formation hold until contact (owner order 2026-12-21): inside
+  // engage(), the pushThrough slot travels to the station pixel
+  // instead of charge() attack-moving straight at the enemy. The
+  // hold releases only when the squad is actually engaged upon
+  // (some hull of ours is in enemy range). combatEval was measured
+  // and dropped 2026-12-21: it reads ~1.0 (parity) at spawn, so it
+  // never gated anything, and the owner ordered the hold
+  // unconditional on it. Walk/march already travels to the march
+  // slot via terminus, so no walk settle is needed.
+  protected def settleBeforeContact   : Boolean =
+    Combat.shouldSettleFormation(squadEngagedUpon)
+  protected def pushThrough           : Boolean = shouldEngage && unit.formationEngage.isDefined && ! unit.flying &&
+    ((nudged && nudgedTowards) || settleBeforeContact)
   protected def ground10              : Double  = ?(unit.flying, 0, 1)
   protected def shouldRetreat         : Boolean = techniqueIs(Fallback, Flee, Excuse)
   protected def shouldEngage          : Boolean = techniqueIs(Fight, Abuse, Scavenge)
@@ -462,9 +474,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         unit.agent.perch.clear()
       }
       if (pushThrough) {
-        unit.agent.act("Push")
+        unit.agent.act(if (settleBeforeContact && ! (nudged && nudgedTowards)) "Settle" else "Push")
         applySeparationForces()
         if (unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attackIfReady()) {
+          if (settleBeforeContact) unit.agent.escalatePriority(TrafficPriorities.Shove)
           applyForce(Forces.travel, Potential.towards(unit, unit.agent.station.pixel.orElse(unit.agent.perch.pixel).getOrElse(unit.agent.destinationNext())))
           applyForce(Forces.target, Potential.towards(unit,                                 unit.agent.perch.pixel .getOrElse(unit.agent.destinationNext())))
           applyForce(Forces.threat, Potential.softAvoidThreatRange(unit) * 1.5)
@@ -513,6 +526,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
 }
 
 object Combat {
+
+  /** Formation-hold predicate (pure for the suite): hold until
+    * actual contact (some squad hull in enemy range). No strength
+    * term: combatEval was measured at ~1.0 parity at spawn and
+    * never gated anything (owner order 2026-12-21). */
+  def shouldSettleFormation(squadEngagedUpon: Boolean): Boolean =
+    ! squadEngagedUpon
 
   /** Shields at/below which a dragoon swaps charging for the kite
     * cycle (owner order 2026-12-21): shields essentially gone, hull
