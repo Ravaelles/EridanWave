@@ -6,8 +6,9 @@ folder (/sc-ai/EriWave2) on branch `f/dropped-messy-2026`. This file
 collects the conventions questions that need a careful decision
 before any porting - consult the old branch for how things looked,
 never port blindly. Rule 30 was relaxed immediately (mechanical
-causes allowed). Sections 1-2 were DECIDED 2026-12-20 (below);
-sections 3-6 remain deliberately undecided.
+causes allowed). Sections 1-2 were DECIDED 2026-12-20 and sections
+3, 4, 6 on 2026-12-21 (below); section 5 is the encoded record
+(rules 32-38), not an open decision. No section remains open.
 
 ## 1. BehaviorContract system (conventions rule 3) - DECIDED
 
@@ -69,17 +70,22 @@ time; this tree has since grown past 14 suites - 93 base tests
 green including the new SquadDarkTemplarSuite (conventions rule
 40). The live queue and counts are in next/test-migration.md.
 
-## 3. Doctrine gate (rule 29)
+## 3. Doctrine gate (rule 29) - DECIDED (light)
 
-PROCEED/REDIRECT/REFUSE before every behavior change fit the old
-branch's decider architecture; on this ancestor tree it mostly
-duplicates rule 1 (skepticism) and rule 20 (disagree + pause).
-Candidate: light version (frame + invariants named in the commit
-message only, no REFUSE). Decide with §2's evidence: if test-first
-migration makes behavior changes rarer and sharper, the light
-version is enough.
+DECISION (owner, 2026-12-21): light version adopted, in the
+smallest possible form - ONE sentence appended to rule 20 (the
+verdict rides along for behavior changes: frame, invariant,
+PROCEED/REDIRECT/REFUSE; veto names its fallback owner; threshold
+tweak needs a game first; owner override after REFUSE marked in
+the commit). Rule 29 slimmed to a pointer at that sentence; the
+full pre-implementation ceremony is dropped. Rationale: §2's
+evidence landed (test-first is settled policy, behavior changes
+in this session already ran on frame+verdict informally), and
+rules 1/20 plus the second overriding principle already carry the
+skepticism half - the gate's only non-duplicated kernel was the
+verdict line, so that is all that survives.
 
-## 4. Duel organization (rule 26) - how PurpleWave actually copes
+## 4. Duel organization (rule 26) - DECIDED (ancestor idiom)
 
 Owner question: is advanced play impossible without splitting
 behaviors by enemy race and specific enemy unit? Evidence from
@@ -93,14 +99,21 @@ Wraith/Mutalisk), (e) the FightOrFlee sim verdict per hull, and
 (f) per-matchup STRATEGIES for macro only (Playbook profiles).
 Matchup-specific micro exists, but keyed on victim class inside
 shared seams - never on race trees with duplicated posture/
-production logic (that was the old branch's over-split). Open
-decision: keep the ancestor idiom (split by victim class where
-behavior truly differs, rule 25) vs reintroduce per-race trees.
-Recommendation recorded for the decision: ancestor idiom first;
-per-race splits only with a repeating, measured failure the
-idiom cannot express.
+production logic (that was the old branch's over-split).
+
+DECISION (owner, 2026-12-21): ancestor idiom adopted. Duel micro
+splits by (our unit, victim class) inside shared seams - brains
+in the Fight chain, victim-class filters, threat conditions in
+techniques (rules 25, 36; one sentence appended to rule 36 names
+this explicitly). Rule 26 narrowed to macro only: PvP()/PvZ()/
+PvT() dispatch lives in gameplans/Playbook profiles where it
+already exists. Per-race duel trees only on a repeating, measured
+failure the idiom cannot express - none observed on this tree.
 
 ## 5. Architecture difference: execution funnel vs decision objects
+
+Status: record, not an open decision - the watch-outs below are
+encoded as conventions rules 32-38.
 
 PurpleWave (here): decisions are many but execution is funneled.
 Per hull per frame: `Agent.execute` runs ONE intent action (after
@@ -139,7 +152,7 @@ Watch-outs for this tree (owner order, from the failure above):
 - Arbitration changes are verified by flap counts (focus log /
   probe / detect-cycles), never by single games.
 
-## 6. One writer per movement (rule 9) - does PurpleWave break it?
+## 6. One writer per movement (rule 9) - DECIDED (funnel vocabulary + gate)
 
 PurpleWave approximates it differently: many contributors, one
 summation. Combat techniques return on first claim per frame;
@@ -149,7 +162,19 @@ pushes (Commander pushThrough/pushAway) and force summation
 multi-writer points, mediated rather than exclusive. So the
 letter of rule 9 is violated in spirit (pushes overlay movement
 decisions), the discipline is different (first-claim + summation
-+ sleep/unready), and it demonstrably works. Open decision: keep
-principle without the blocking gate (current leaning), keep gate
-with a fresh allowlist, or drop both. Decide after §2's batches
-show where movement bugs actually recur on this tree.
++ sleep/unready), and it demonstrably works.
+
+DECISION (owner, 2026-12-21): keep the principle, rewritten in
+funnel vocabulary (rule 9: contributors vote forces/technique/
+intent; one execution slot issues the move; second direct writer
+refused unless it replaces the first), AND keep the gate with a
+fresh allowlist. Evidence at decision time: the gate enumerated
+26 unlisted writers, every one a legitimate ancestor writer
+inside an existing slot (duel machine safety/chase, Retreat
+survival, shuttle/drop pair logistics, scouting construction
+tasks, squad defense, Fight-chain brains) - no rogue parallel
+writer exists on this tree. All 26 were reviewed and pinned
+(2026-12-21, gate now exits 0), and the gate joined the verify
+ritual in tools.md: a NEW unlisted writer is the tripwire for
+exactly the failure that killed the old branch. Revisit only if
+movement bugs recur outside the slots.

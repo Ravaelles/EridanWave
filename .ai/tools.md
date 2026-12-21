@@ -55,7 +55,10 @@
 
 `python3 scripts/check-blank-lines.py <touched>` +
 `scripts/tests.sh` (base; StarEngine excluded by tag) +
-`./build-jar.sh` (auto-syncs the slot jar). Then commit per unit.
+`./build-jar.sh` (auto-syncs the slot jar) +
+`python3 scripts/decision-writers.py` (movement-writer inventory;
+a NEW unlisted writer means review-then-pin, rule 9). Then commit
+per unit.
 StarEngine alone: `scripts/starengine.sh [<Suite>...]`
 (sources in `tests-starengine/`, pilots decide, engine advances).
 
