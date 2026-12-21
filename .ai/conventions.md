@@ -129,3 +129,18 @@ machinery and fix nothing retroactively.
     untested behavior stops and tests first (owner order
     2026-12-20, after the SquadDarkTemplar refactor landed without
     a pinning suite).
+41. **Temp-log the unit before theorizing further.** If a UMS-map
+    problem survives two fix attempts, behavior-sequence logging
+    of the most-related unit is MANDATORY before the next change:
+    use Combat.perform's TEMP-LOG hook
+    (`TempUnitLog.shouldTempLogThisUnitToFile` /
+    `logToTempFile`, env `ERIDANWAVE_TEMP_UNIT_LOG=1`, change-only
+    lines in `bwapi-data/write/temp-unit.log`, same chain format
+    as CherryVis decisions) on the unit closest to the problem
+    (e.g. the dragoon nearest the enemy), run one game, and READ
+    the sequence before proposing the fix. Apply it much earlier
+    whenever actual behavior is opaque - the sequence, not the
+    theory, decides. The hook stays in code permanently (disable
+    via env, comment out rather than delete). Owner order
+    2026-12-21, after three rounds of formation fixes that
+    theorized past the unit's actual behavior.

@@ -4,6 +4,7 @@ import Debugging.Visualizations.{ForceLabel, Forces}
 import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Physics.Force
+import Mathematics.Points.Pixel
 import Micro.Actions.Action
 import Micro.Actions.Combat.Decisionmaking.Techniques._
 import Micro.Actions.Combat.Maneuvering.Retreat
@@ -51,12 +52,96 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   protected def allThreatsAbusable    : Boolean = unit.matchups.threats.forall(t => canAbuse(t) || t.pixelsToGetInRange(unit) > 24 * 5)
   protected def nudged                : Boolean = unit.agent.receivedPushPriority() > TrafficPriorities.Nudge
   protected def nudgedTowards         : Boolean = nudged && Maff.isTowards(unit.pixel, unit.agent.destinationNext(), unit.agent.receivedPushForce().radians)
-  // Settle into formation before contact unless locally overwhelming
-  // (owner order 2026-12-21): the pushThrough slot already travels to
-  // the station pixel, so settling reuses it instead of reviving the
-  // dead Assemble leg. Contact (squadEngagedUpon) releases the hold
-  // absolutely - after first shots the duel machine owns the hull.
-  protected def settleBeforeContact   : Boolean = Combat.shouldSettleFormation(unit.combatEval(), squadEngagedUpon)
+  // Settle into formation before contact (owner order 2026-12-21,
+  // simplified same day): the pushThrough slot already travels to
+  // the station pixel, so settling reuses it instead of reviving
+  // the dead Assemble leg. No superiority bars - distance holding
+  // lives in the formation geometry (closing radius floored at
+  // 10 tiles from the enemy anchor). Contact (squadEngagedUpon)
+  // releases the hold absolutely.
+  protected def settleBeforeContact   : Boolean = ! squadEngagedUpon
+
+  // Dress leg (owner order 2026-12-21, from the temp-log evidence):
+  // the settle nudges never owned a frame - charge()/attackIfReady
+  // issue direct orders that bypass the force sum, so pre-contact
+  // units attack-moved straight at the enemy ("Approach" dominated
+  // every early sample). Dress claims the frame instead while
+  // nothing is hittable: travel to the formation slot, hold once
+  // arrived (<=16px). Env-gated for ums-batch --ab measurement.
+  protected def dressLeg              : Boolean =
+    Combat.dressLegEnabled && ! unit.flying && ! squadEngagedUpon && ! shouldRetreat &&
+      unit.formationEngage.isDefined && dressSlot.isDefined && nearestVisibleFoePx.isDefined &&
+      unit.matchups.targetsInRange.isEmpty && unit.matchups.threatsInRange.isEmpty
+
+  // Walk-phase settle: same verdict as engage(), plus a defined
+  // station. The slot is simply the standing travel force here -
+  // no enemy-distance gate and no latch: the closing-radius apex
+  // already puts slots at the pack's own depth (floored 10 tiles
+  // from the enemy anchor), so settling can start the moment a
+  // station exists. (The latch+gate versions flickered or never
+  // engaged; measured by TempUnitLog, 2026-12-21.)
+  // Frozen dress slot (owner order 2026-12-21): snapshot the station
+  // pixel when dressing starts and hold it until the settle verdict
+  // releases (contact). Formations rebuild every tick and live
+  // stations drift with the pack, so travelling to the live station
+  // chases a moving target and never arrives (TempUnitLog evidence:
+  // station coordinates moved ~300px under settling hulls).
+  private var frozenSlot: Option[Pixel] = None
+
+  protected def dressSlot             : Option[Pixel] = {
+    if ( ! settleBeforeContact) frozenSlot = None
+    if (frozenSlot.isEmpty) frozenSlot = unit.agent.station.pixel
+    frozenSlot
+  }
+
+  protected def nearestVisibleFoePx   : Option[Pixel] =
+    Maff.minBy(unit.matchups.enemies.view.filter(e =>
+      e.visible && e.unitClass.isWarrior))(e => unit.pixelDistanceEdge(e.pixel)).map(_.pixel)
+
+  private var dressHoldFrames: Int = 0
+
+  /** Creep step: after holding the frozen slot long enough, walk it
+    * one step toward the nearest visible enemy warrior - the dressed
+    * line advances formed instead of standing forever (contact still
+    * belongs to the duel: targetsInRange releases Dress). No visible
+    * foe: release the claim so the march owns the walk again. */
+  protected def creepFrozenSlot(): Unit = {
+    dressHoldFrames = 0
+    nearestVisibleFoePx match {
+      case Some(foePx) =>
+        frozenSlot = frozenSlot.map(slot => Combat.creepSlotToward(slot, foePx, Combat.dressCreepStepPx))
+      case None =>
+        frozenSlot = None
+    }
+  }
+
+  /** Dress/settle attendance for one frame: travel to the frozen slot
+    * at Shove priority (ordinary pushes cannot override the travel
+    * force - temp-log evidence), hold once arrived, creep after a
+    * long hold. */
+  protected def attendFrozenSlot(): Unit = {
+    val slot = dressSlot.get
+    if (unit.pixelDistanceCenter(slot) <= 16) {
+      dressHoldFrames += 1
+      if (dressHoldFrames >= Combat.dressCreepHoldFrames) creepFrozenSlot()
+      Commander.hold(unit)
+    } else {
+      dressHoldFrames = 0
+      unit.agent.decision.set(slot)
+      unit.agent.escalatePriority(TrafficPriorities.Shove)
+      applyForce(Forces.travel, Potential.towards(unit, slot))
+      moveForcefully()
+    }
+  }
+
+  protected def settleInWalk          : Boolean = {
+    if (nearestVisibleFoePx.isEmpty) {
+      frozenSlot = None
+      return false
+    }
+
+    settleBeforeContact && dressSlot.isDefined
+  }
 
   // Wounded-dragoon kite (owner order 2026-12-21, A/B-gated experiment):
   // shields spent -> take the Reposition kite cycle (shoot, step back
@@ -95,6 +180,12 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       movedTilesLookback = unit.pixelDistanceCenter(unit.previousPixel(Debugging.VolleyWaste.idleLookbackFrames)) * Mathematics.Maff.inv32,
       totalHealth = unit.totalHealth)
     if (unit.unitClass.isWarrior) Debugging.HitsTaken.bump(unit.id, unit.unitClass.toString, unit.totalHealth)
+    // TEMP-LOG (owner order 2026-12-21): traces the selected unit's
+    // behavior sequence to bwapi-data/write/temp-unit.log when
+    // ERIDANWAVE_TEMP_UNIT_LOG=1. Do NOT delete this line when done
+    // diagnosing - leave the env unset instead (conventions rule 41).
+    if (Debugging.TempUnitLog.shouldTempLogThisUnitToFile(unit)) Debugging.TempUnitLog.logToTempFile(unit)
+    if (Debugging.TempUnitLog.logAll && Protoss.Dragoon(unit)) Debugging.TempUnitLog.logSample(unit)
   }
   def innerPerform(): Unit = {
     if (unit.agent.toAttack.isEmpty) {
@@ -276,6 +367,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     unit.agent.perch.clear() // We're not picking a fight just yet
     if (unit.intent.canSneak) {
       MicroPathing.tryMovingAlongTilePath(unit, MicroPathing.getSneakyPath(unit))
+    } else if (settleInWalk) {
+      // Settle during the approach (owner order 2026-12-21): the
+      // engage() settle gate never ran while walking, so units
+      // marched terminus-first into contact unformed. Same kernel
+      // verdict as engage - only the drastic-superiority bars skip it.
+      unit.agent.act("Settle")
+      attendFrozenSlot()
     } else if (unit.agent.receivedPushPriority() > unit.agent.priority) {
       applyForce(Forces.travel, Potential.towards(unit, unit.agent.destinationNext()))
       moveForcefully()
@@ -462,10 +560,14 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       if ( ! breakFormationToAttack) {
         unit.agent.perch.clear()
       }
-      if (pushThrough) {
+      if (dressLeg) {
+        unit.agent.act("Dress")
+        attendFrozenSlot()
+      } else if (pushThrough) {
         unit.agent.act(if (settleBeforeContact && ! (nudged && nudgedTowards)) "Settle" else "Push")
         applySeparationForces()
         if (unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attackIfReady()) {
+          if (settleBeforeContact) unit.agent.escalatePriority(TrafficPriorities.Shove)
           applyForce(Forces.travel, Potential.towards(unit, unit.agent.station.pixel.orElse(unit.agent.perch.pixel).getOrElse(unit.agent.destinationNext())))
           applyForce(Forces.target, Potential.towards(unit,                                 unit.agent.perch.pixel .getOrElse(unit.agent.destinationNext())))
           applyForce(Forces.threat, Potential.softAvoidThreatRange(unit) * 1.5)
@@ -528,20 +630,26 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
 
 object Combat {
 
-  /** Local superiority at/above which settling into formation before
-    * contact is skipped (owner order 2026-12-21, raised same day):
-    * 280% of the enemy's local value. Below that, slots first -
-    * charging at a picket screen with merely double force arrived
-    * at the main fight unformed. Only an overwhelming local
-    * advantage charges straight in. */
-  val formationSettleCombatEvalMax: Double = 2.8
+  /** Dress leg default (owner order 2026-12-21): ON unless
+    * ERIDANWAVE_DRESS_LEG=0. The A/B verdict (16Drag x3: lost
+    * 12.3 -> 8.5/game at equal kills, temp-log held-in-place
+    * samples 4508/4904) made the frame-owning dress the default;
+    * env 0 restores settle-only behavior for measurements. */
+  lazy val dressLegEnabled: Boolean =
+    ! scala.sys.env.get("ERIDANWAVE_DRESS_LEG").contains("0")
 
-  /** Settle-into-formation predicate (pure numbers for the suite):
-    * below 280% local superiority AND no contact yet. Once the squad
-    * is engaged upon, settling is never forced - the duel machine
-    * owns the hulls from the first shots on. */
-  def shouldSettleFormation(combatEval: Double, squadEngagedUpon: Boolean): Boolean =
-    ! squadEngagedUpon && combatEval < formationSettleCombatEvalMax
+  /** Frames held on a frozen slot before it creeps one step toward
+    * the enemy (owner order 2026-12-21): long enough to actually
+    * dress, short enough that the line keeps closing. */
+  val dressCreepHoldFrames: Int = 48
+
+  /** Creep step, in pixels: one tile per hold cycle. */
+  val dressCreepStepPx: Double = 32.0
+
+  /** Slot creep step (pure pixels for the suite): move the slot one
+    * step toward the anchor, capped at the anchor itself. */
+  def creepSlotToward(slot: Pixel, anchor: Pixel, stepPx: Double): Pixel =
+    slot.projectUpTo(anchor, stepPx)
 
   /** Shields at/below which a dragoon swaps charging for the kite
     * cycle (owner order 2026-12-21): shields essentially gone, hull

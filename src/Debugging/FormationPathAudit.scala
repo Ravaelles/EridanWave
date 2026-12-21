@@ -18,4 +18,16 @@ object FormationPathAudit {
       f"${p.length.toInt}:" + p.steps.map(s => f"${s.edge.pixelCenter.x},${s.edge.pixelCenter.y},${s.edge.diameterPixels.toInt}").mkString(";")).getOrElse("none")
     With.logger.debug(s"FormationPath group=$group origin=$origin goal=$goal threat=$threat flanking=${route.flanking} direct=${describe(direct)} chosen=${describe(route.path)} units=${group.groupFriendlyUnits.map(_.id).mkString(",")}")
   }
+
+  private val lastPlacementsFrame = new mutable.WeakHashMap[FriendlyUnitGroup, Int]
+
+  /** Slot production per formation build (throttled like log()): how
+    * many of the group's units actually received a placement - the
+    * numerator that decides whether march terminus is a slot or the
+    * raw vicinity point. */
+  def logPlacements(group: FriendlyUnitGroup, style: String, anchor: Pixel, apex: Pixel, face: Pixel, placed: Int, total: Int): Unit = {
+    if (With.frame - lastPlacementsFrame.getOrElse(group, -240) < 240) return
+    lastPlacementsFrame(group) = With.frame
+    With.logger.debug(s"FormationPlacements group=$group style=$style anchor=$anchor apex=$apex face=$face placed=$placed/$total")
+  }
 }

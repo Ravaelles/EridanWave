@@ -1,4 +1,5 @@
 src/Micro/Actions/Basic/Build.scala :: .decision.set(movePixel)
+src/Micro/Actions/Combat/Decisionmaking/Combat.scala :: .decision.set(slot)
 src/Micro/Actions/Combat/Decisionmaking/Combat.scala :: .decision.set(unit.agent.safety)
 src/Micro/Actions/Combat/Decisionmaking/Combat.scala :: .decision.set(unit.pixel.project(chaseGoal, idealDistanceForward + extraChaseDistance))
 src/Micro/Actions/Combat/Decisionmaking/Follow.scala :: .decision.set(maybeLeader.map(_.pixel))

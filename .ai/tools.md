@@ -2,7 +2,9 @@
 
 ## Run games - only these two ways, never bare StarCraft
 
-- Agent verification games ALWAYS run headless (no `--visible`);
+- Agent verification games ALWAYS run headless (no `--visible`)
+  at maximum speed (`--speed=0`; headless frameskip 1000 is the
+  wine-run default) - `ums-batch.sh` already defaults to speed 0.
   `--visible` is the owner's mode only, never the agent's (owner
   order 2026-12-20 after an agent-launched visible game). Verify
   visible-only features by the no-crash headless path plus unit

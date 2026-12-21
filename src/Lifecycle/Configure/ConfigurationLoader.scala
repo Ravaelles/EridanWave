@@ -36,6 +36,10 @@ object ConfigurationLoader {
   }
 
   def load(): Unit = {
+    // Env override first: the early returns below (no AI dir / no
+    // matching config - the UMS case) must not skip it.
+    scala.sys.env.get("ERIDANWAVE_FORMATION_AUDIT").foreach(v =>
+      With.configuration.auditFormationPaths = v.trim == "1")
     val aiDir = new File(With.bwapiData.ai)
     if ( ! aiDir.isDirectory) {
       With.logger.debug(f"No bwapi-data/AI directory at ${aiDir.getPath}; using default configuration")
@@ -86,6 +90,11 @@ object ConfigurationLoader {
       With.configuration.cherryVis = cherryVis
       With.configuration.cherryVis = cherryVisFlagOverride().getOrElse(With.configuration.cherryVis)
       With.configuration.auditFormationPaths = getOrDefault(config, "auditFormationPaths", false)
+      // Env override (wine-run --formation-audit travels as
+      // ERIDANWAVE_FORMATION_AUDIT=1; the channel existed but nothing
+      // read it - wired for the formation audits).
+      scala.sys.env.get("ERIDANWAVE_FORMATION_AUDIT").foreach(v =>
+        With.configuration.auditFormationPaths = v.trim == "1")
       With.configuration.logCombatForecasts = getOrDefault(config, "logCombatForecasts", false)
 
       if (tournament    && ladder)      With.logger.warn("Both tournament and ladder modes are enabled")

@@ -27,6 +27,34 @@ class FormationStandardSuite extends AnyFunSuite {
     assert(centroid != skewed)
   }
 
+  test("the medoid is the median unit of the pack, immune to outliers") {
+    // five hulls in a line: the middle one is the medoid
+    val line = Seq(Pixel(0, 0), Pixel(32, 0), Pixel(64, 0), Pixel(96, 0), Pixel(128, 0))
+    assert(FormationStandard.medoid(line).contains(Pixel(64, 0)))
+    // a far straggler drags a mean but not the medoid
+    val withStraggler = line :+ Pixel(1280, 0)
+    assert(FormationStandard.medoid(withStraggler).contains(Pixel(64, 0)))
+    assert(FormationStandard.medoid(Seq(Pixel(7, 7))).contains(Pixel(7, 7)))
+    assert(FormationStandard.medoid(Seq.empty).isEmpty)
+  }
+
+  test("the apex sits at the closing radius from the enemy, not a pace step ahead") {
+    // path tiles at 100/200/300px from the face; the rank wants 210px
+    assert(FormationStandard.apexIndexForRadius(Seq(100.0, 200.0, 300.0), targetRadiusPx = 210.0).contains(1))
+    assert(FormationStandard.apexIndexForRadius(Seq(100.0, 200.0, 300.0), targetRadiusPx = 50.0).contains(0))
+    assert(FormationStandard.apexIndexForRadius(Seq(100.0, 200.0, 300.0), targetRadiusPx = 999.0).contains(2))
+    assert(FormationStandard.apexIndexForRadius(Seq.empty, targetRadiusPx = 100.0).isEmpty)
+  }
+
+  test("the closing apex sits at the exact radius on the anchor-to-pack bearing") {
+    // due east, and the 3-4-5 diagonal, both land at the asked radius
+    assert(FormationStandard.apexPointAtRadius(Pixel(0, 0), Pixel(320, 0), radiusPx = 320.0) == Pixel(320, 0))
+    val diagonal = FormationStandard.apexPointAtRadius(Pixel(0, 0), Pixel(300, 400), radiusPx = 500.0)
+    // fastAtan2 is approximate: allow a few percent of radius
+    assert(math.abs(diagonal.pixelDistance(Pixel(0, 0)) - 500.0) < 25.0)
+    assert(diagonal.x > 0 && diagonal.y > 0)
+  }
+
   test("nobody inside the radius, or a degenerate mean on our own centroid, yields no anchor") {
     assert(FormationStandard.threatCentroid(origin, Seq.empty).isEmpty)
     assert(FormationStandard.threatCentroid(origin, Seq(Pixel(620, 320))).isEmpty)

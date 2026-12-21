@@ -1,0 +1,101 @@
+package Debugging
+
+import Lifecycle.With
+import ProxyBwapi.Races.Protoss
+import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+
+import java.nio.charset.StandardCharsets
+import java.nio.file.{Files, Paths, StandardOpenOption}
+import scala.collection.mutable
+
+/**
+ * Temporary per-unit behavior-sequence log (owner order
+ * 2026-12-21): when a problem survives two fix attempts (or the
+ * behavior is opaque earlier), log the most-related unit's act
+ * sequence - here the dragoon nearest the enemy, recomputed per
+ * frame - to bwapi-data/write/temp-unit.log, in the same chain
+ * format CherryVis decisions use, and READ the sequence before
+ * theorizing the next fix. Gated by ERIDANWAVE_TEMP_UNIT_LOG=1.
+ *
+ * The call site in Combat.perform stays in the code permanently:
+ * when not needed, leave the env unset (do not delete the line).
+ */
+object TempUnitLog {
+
+  lazy val enabled: Boolean =
+    scala.sys.env.get("ERIDANWAVE_TEMP_UNIT_LOG").contains("1")
+
+  /** Log EVERY dragoon every frame (no dedup) - for population
+    * distance-to-slot distributions across a whole approach. */
+  lazy val logAll: Boolean =
+    scala.sys.env.get("ERIDANWAVE_TEMP_UNIT_LOG_ALL").contains("1")
+
+  private var selectedFrame: Int = Int.MinValue
+  private var selected: Option[FriendlyUnitInfo] = None
+  private val lastByUnit = mutable.HashMap.empty[Int, String]
+
+  /** Change-only dedup (pure for the suite). */
+  def shouldLog(previous: String, chain: String): Boolean = chain != previous
+
+  /** The unit to trace this frame: the dragoon closest to any enemy
+    * (ties by id), cached per frame. None when no dragoon lives. */
+  def selectedUnit(): Option[FriendlyUnitInfo] = {
+    if (selectedFrame != With.frame) {
+      selectedFrame = With.frame
+      selected = With.units.ours.view
+        .filter(u => u.alive && Protoss.Dragoon(u)).toSeq
+        .sortBy(u => (nearestEnemyEdgePx(u), u.id))
+        .headOption
+    }
+    selected
+  }
+
+  private def nearestEnemyEdgePx(unit: FriendlyUnitInfo): Double =
+    Mathematics.Maff.minBy(unit.matchups.enemies)(e => unit.pixelDistanceEdge(e.pixel))
+      .map(e => unit.pixelDistanceEdge(e.pixel)).getOrElse(Double.PositiveInfinity)
+
+  /** Owner-order hook shape: `if (shouldTempLogThisUnitToFile(u)) logToTempFile(u)`. */
+  def shouldTempLogThisUnitToFile(unit: FriendlyUnitInfo): Boolean =
+    enabled && selectedUnit().contains(unit)
+
+  def logToTempFile(unit: FriendlyUnitInfo): Unit = {
+    val chain = unit.agent.actionLog.map { case (frame, action) => s"$frame-$action" }.mkString("/")
+    synchronized {
+      if (shouldLog(lastByUnit.getOrElse(unit.id, ""), chain)) {
+        lastByUnit(unit.id) = chain
+        try {
+          val station = unit.agent.station.pixel
+          val stationText = station.map(p => s"$p d=${unit.pixelDistanceCenter(p).toInt}").getOrElse("-")
+          Files.write(
+            Paths.get(With.bwapiData.write + "/temp-unit.log"),
+            s"${With.frame} ${unit.id} @${unit.pixel} -> $stationText $chain\n".getBytes(StandardCharsets.UTF_8),
+            StandardOpenOption.CREATE, StandardOpenOption.APPEND)
+        } catch { case _: Exception => }
+      }
+    }
+  }
+
+  /** Per-frame sample for logAll mode: frame, id, position, station
+    * distance and last act - no dedup, callers gate by logAll. */
+  def logSample(unit: FriendlyUnitInfo): Unit = synchronized {
+    val station = unit.agent.station.pixel
+    val stationText = station.map(p => s"$p d=${unit.pixelDistanceCenter(p).toInt}").getOrElse("-")
+    val lastAct = unit.agent.actionLog.lastOption.map(_._2).getOrElse("-")
+    try {
+      Files.write(
+        Paths.get(With.bwapiData.write + "/temp-unit.log"),
+        s"${With.frame} ${unit.id} @${unit.pixel} -> $stationText $lastAct\n".getBytes(StandardCharsets.UTF_8),
+        StandardOpenOption.CREATE, StandardOpenOption.APPEND)
+    } catch { case _: Exception => }
+  }
+
+  def reset(): Unit = synchronized {
+    selectedFrame = Int.MinValue
+    selected = None
+    lastByUnit.clear()
+    if (enabled || logAll) {
+      try Files.deleteIfExists(Paths.get(With.bwapiData.write + "/temp-unit.log"))
+      catch { case _: Exception => }
+    }
+  }
+}

@@ -1,17 +1,19 @@
 package Micro.Actions.Combat.Decisionmaking
 
+import Mathematics.Points.Pixel
 import org.scalatest.funsuite.AnyFunSuite
 
 class CombatFormationSettleSuite extends AnyFunSuite {
 
-  test("weaker than 280 percent locally settles before contact") {
-    assert(Combat.formationSettleCombatEvalMax == 2.8)
-    assert(Combat.shouldSettleFormation(combatEval = 0.5, squadEngagedUpon = false))
-    assert(Combat.shouldSettleFormation(combatEval = 1.0, squadEngagedUpon = false))
-    assert(Combat.shouldSettleFormation(combatEval = 2.0, squadEngagedUpon = false))
-    assert(Combat.shouldSettleFormation(combatEval = 2.79, squadEngagedUpon = false))
-    assert( ! Combat.shouldSettleFormation(combatEval = 2.8, squadEngagedUpon = false))
-    assert( ! Combat.shouldSettleFormation(combatEval = 3.5, squadEngagedUpon = false))
+  test("a held dress slot creeps one tile toward the enemy per hold cycle") {
+    assert(Combat.dressCreepHoldFrames == 48)
+    assert(Combat.dressCreepStepPx == 32.0)
+    assert(Combat.creepSlotToward(Pixel(0, 0), Pixel(320, 0), stepPx = 32.0) == Pixel(32, 0))
+    // capped at the anchor: a step past it lands on it, never beyond
+    assert(Combat.creepSlotToward(Pixel(300, 0), Pixel(320, 0), stepPx = 32.0) == Pixel(320, 0))
+    assert(Combat.creepSlotToward(Pixel(320, 0), Pixel(320, 0), stepPx = 32.0) == Pixel(320, 0))
+    val diagonal = Combat.creepSlotToward(Pixel(0, 0), Pixel(300, 400), stepPx = 50.0)
+    assert(math.abs(diagonal.pixelDistance(Pixel(0, 0)) - 50.0) < 3.0)
   }
 
   test("a shields-spent dragoon kites only when enabled and unable to fire yet") {
@@ -26,9 +28,4 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! Combat.woundedDragoonKites(shields = 0, cooldownLeft = 40, enabled = false))
   }
 
-  test("contact releases the hold absolutely, whatever the local ratio") {
-    assert( ! Combat.shouldSettleFormation(combatEval = 0.2, squadEngagedUpon = true))
-    assert( ! Combat.shouldSettleFormation(combatEval = 1.0, squadEngagedUpon = true))
-    assert( ! Combat.shouldSettleFormation(combatEval = 2.5, squadEngagedUpon = true))
-  }
 }
