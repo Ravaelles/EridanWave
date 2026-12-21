@@ -45,11 +45,12 @@ object CrescentLine {
     * eleven-tile line yields the grind without buying anything. */
   val rangedFloorTiles: Double = 11.0
 
-  /** Rank floor for blades, in tiles (owner order, 15Drag_v_16Drag):
-    * the arc never collapses its blades onto the anchor - a rank
-    * smaller than this balls up instead of lining out. Contact itself
-    * still belongs to the duel, never to the dress. */
-  val meleeFloorTiles: Double = 4.0
+  /** Rank floor for blades, in tiles (owner order, raised 2026-12-21
+    * from the old branch's four): the arc never dresses closer than
+    * the universal ten-tile minimum from the enemy anchor, melee
+    * included - blades dress at range and let contact belong to
+    * the duel, exactly like guns. */
+  val meleeFloorTiles: Double = 10.0
 
   /**
    * Pack gap to the anchor (pure pixels for the suite): the average

@@ -26,21 +26,17 @@ object Bases {
   }
 
   /** Our existing natural base, if we hold one. Total version of ourNatural. */
-  def natural: Option[Base] = {
+  def natural: Option[Base] =
     main.flatMap(_.natural.filter(_.naturalOf.exists(_.isOurs)))
       .orElse(With.geography.bases.find(_.naturalOf.exists(_.isOurs)))
-      .orElse(main.flatMap(m =>
-        Maff.minBy(With.geography.bases.filterNot(_ == m))(_.townHallTile.groundPixels(m.townHallTile))))
-  }
+      // Held naturals only: the nearest-base-to-main fallback reported
+      // unheld bases as our natural (staging anchor corruption).
 }
 
 object BaseLocations {
 
   /** The base sitting on our start location, whoever holds it now. */
   def main: Option[Base] = With.self.startTile.base
-
-  /** Our start location's natural, if the map has one. */
-  def natural: Option[Base] = main.flatMap(_.natural)
 
   /** The enemy's inferred main base, if we have a read on it. */
   def enemyMain: Option[Base] = With.scouting.enemyMain

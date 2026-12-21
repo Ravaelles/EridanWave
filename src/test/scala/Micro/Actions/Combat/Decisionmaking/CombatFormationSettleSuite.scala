@@ -16,6 +16,14 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(math.abs(diagonal.pixelDistance(Pixel(0, 0)) - 50.0) < 3.0)
   }
 
+  test("the walk settle gate is the 12/15-tile formation range") {
+    assert(Combat.dressTravelMaxFrames == 240)
+    assert(Combat.enemyWithinFormationRange(nearestFoeEdgePx = 12.0 * 32, terranSieged = false))
+    assert( ! Combat.enemyWithinFormationRange(nearestFoeEdgePx = 12.0 * 32 + 1, terranSieged = false))
+    assert(Combat.enemyWithinFormationRange(nearestFoeEdgePx = 15.0 * 32, terranSieged = true))
+    assert( ! Combat.enemyWithinFormationRange(nearestFoeEdgePx = Double.PositiveInfinity, terranSieged = false))
+  }
+
   test("a shields-spent dragoon kites only when enabled and unable to fire yet") {
     assert(Combat.woundedKiteMaxShields == 5)
     assert(Combat.woundedKiteMinCooldown == 7)

@@ -28,9 +28,6 @@ abstract class Action {
     if (( ! requiresReadiness || unit.ready) && allowed(unit)) {
       val previousCredit = unit.agent.lastAction
       if (giveCredit) unit.agent.act(name)
-      if (With.configuration.debugging) {
-        unit.agent.actions += toString
-      }
       perform(unit)
       if (unit.ready) {
         previousCredit.foreach(unit.agent.restoreAction)

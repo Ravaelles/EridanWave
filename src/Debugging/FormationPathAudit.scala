@@ -30,4 +30,11 @@ object FormationPathAudit {
     lastPlacementsFrame(group) = With.frame
     With.logger.debug(s"FormationPlacements group=$group style=$style anchor=$anchor apex=$apex face=$face placed=$placed/$total")
   }
+
+  /** Per-game reset (called from CherryVis.initialize): throttle
+    * state must not leak across games in one JVM. */
+  def reset(): Unit = {
+    lastFrame.clear()
+    lastPlacementsFrame.clear()
+  }
 }

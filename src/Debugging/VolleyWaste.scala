@@ -136,13 +136,18 @@ object VolleyWaste {
     framesSinceAttack: Int = 0, periodFrames: Int = Int.MaxValue, latencyFrames: Int = 0,
     isMelee: Boolean = false, squadFought: Boolean = false, movedTilesLookback: Double = Double.PositiveInfinity,
     totalHealth: Int = Int.MaxValue): Unit = {
-    // Fleeing hulls bill nothing (owner order): nearly dead means
-    // running, not dueling - the gun it carries home counts nowhere.
-    if (totalHealth <= fleeingHp) return
-
     orderSince.get(unitId) match {
       case Some((lastOrder, _)) if lastOrder == order =>
       case _ => orderSince(unitId) = (order, frame)
+    }
+
+    // Fleeing hulls bill nothing (owner order): nearly dead means
+    // running, not dueling - the gun it carries home counts nowhere.
+    // Order/streak state still advances above, so healing back over
+    // the floor resumes neither a stale order clock nor an old streak.
+    if (totalHealth <= fleeingHp) {
+      wasteStreak.remove(unitId)
+      return
     }
     val sinceFrame = orderSince(unitId)._2
     val stale = isStaleOrder(sinceFrame, frame, staleFrames)

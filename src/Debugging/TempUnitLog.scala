@@ -42,10 +42,14 @@ object TempUnitLog {
   def selectedUnit(): Option[FriendlyUnitInfo] = {
     if (selectedFrame != With.frame) {
       selectedFrame = With.frame
-      selected = With.units.ours.view
-        .filter(u => u.alive && Protoss.Dragoon(u)).toSeq
-        .sortBy(u => (nearestEnemyEdgePx(u), u.id))
-        .headOption
+      // Diagnostics must never throw into gameplay: any failure in
+      // selection reads as "no unit selected this frame".
+      selected = try {
+        With.units.ours.view
+          .filter(u => u.alive && Protoss.Dragoon(u)).toSeq
+          .sortBy(u => (nearestEnemyEdgePx(u), u.id))
+          .headOption
+      } catch { case _: Exception => None }
     }
     selected
   }
@@ -59,33 +63,39 @@ object TempUnitLog {
     enabled && selectedUnit().contains(unit)
 
   def logToTempFile(unit: FriendlyUnitInfo): Unit = {
-    val chain = unit.agent.actionLog.map { case (frame, action) => s"$frame-$action" }.mkString("/")
-    synchronized {
-      if (shouldLog(lastByUnit.getOrElse(unit.id, ""), chain)) {
-        lastByUnit(unit.id) = chain
-        try {
+    // All computation inside the try: diagnostics never throw into
+    // gameplay, and the dedup state advances only after a write
+    // actually landed (a failed write is retried next change).
+    try {
+      val chain = unit.agent.actionLog.map { case (frame, action) => s"$frame-$action" }.mkString("/")
+      synchronized {
+        if (shouldLog(lastByUnit.getOrElse(unit.id, ""), chain)) {
           val station = unit.agent.station.pixel
           val stationText = station.map(p => s"$p d=${unit.pixelDistanceCenter(p).toInt}").getOrElse("-")
           Files.write(
             Paths.get(With.bwapiData.write + "/temp-unit.log"),
             s"${With.frame} ${unit.id} @${unit.pixel} -> $stationText $chain\n".getBytes(StandardCharsets.UTF_8),
             StandardOpenOption.CREATE, StandardOpenOption.APPEND)
-        } catch { case _: Exception => }
+          lastByUnit(unit.id) = chain
+        }
       }
-    }
+    } catch { case _: Exception => }
   }
 
   /** Per-frame sample for logAll mode: frame, id, position, station
     * distance and last act - no dedup, callers gate by logAll. */
-  def logSample(unit: FriendlyUnitInfo): Unit = synchronized {
-    val station = unit.agent.station.pixel
-    val stationText = station.map(p => s"$p d=${unit.pixelDistanceCenter(p).toInt}").getOrElse("-")
-    val lastAct = unit.agent.actionLog.lastOption.map(_._2).getOrElse("-")
+  def logSample(unit: FriendlyUnitInfo): Unit = {
+    if ( ! logAll) return
     try {
-      Files.write(
-        Paths.get(With.bwapiData.write + "/temp-unit.log"),
-        s"${With.frame} ${unit.id} @${unit.pixel} -> $stationText $lastAct\n".getBytes(StandardCharsets.UTF_8),
-        StandardOpenOption.CREATE, StandardOpenOption.APPEND)
+      val station = unit.agent.station.pixel
+      val stationText = station.map(p => s"$p d=${unit.pixelDistanceCenter(p).toInt}").getOrElse("-")
+      val lastAct = unit.agent.actionLog.lastOption.map(_._2).getOrElse("-")
+      synchronized {
+        Files.write(
+          Paths.get(With.bwapiData.write + "/temp-unit.log"),
+          s"${With.frame} ${unit.id} @${unit.pixel} -> $stationText $lastAct\n".getBytes(StandardCharsets.UTF_8),
+          StandardOpenOption.CREATE, StandardOpenOption.APPEND)
+      }
     } catch { case _: Exception => }
   }
 

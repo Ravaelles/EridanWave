@@ -7,8 +7,8 @@ import bwapi.Text
  * the label reads confidence11): here it renders the local strength
  * ratio `unit.combatEval()` (1.0 parity, 1.5 at +50%) as a signed
  * percent - green ahead, red behind, yellow even, gray "--" with no
- * enemy to read. The ratio itself drives Combat's formation settle;
- * this object is only its rendering. No background box.
+ * enemy to read. Display only in this tree: no decision reads the
+ * ratio (settle uses contact state and skim globals). No background box.
  */
 object CombatEvalLabel {
 

@@ -51,7 +51,10 @@ object BeDarkTemplar extends Action with UnitBehavior {
     // generic Combat keeps the hull out through its own flee verdict,
     // unchanged. Skipped when the mine snipe above already claimed
     // this frame's target.
-    if (unit.readyForAttackOrder && unit.agent.toAttack.isEmpty) {
+    // Detector gate: a detector that can already see the DT ends the
+    // outing - engage only while cloaked-or-unseen.
+    if (unit.readyForAttackOrder && unit.agent.toAttack.isEmpty
+      && unit.matchups.enemyDetectorDeepest.forall(_.pixelsToGetInRange(unit) > 0)) {
       val statics = unit.matchups.enemies.view.filter(e =>
         e.alive && e.complete && e.isAny(Protoss.PhotonCannon, Zerg.SunkenColony))
       def nearestStaticTilesTo(p: ProxyBwapi.UnitInfo.UnitInfo): Double =

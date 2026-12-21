@@ -35,7 +35,7 @@ final class Geography extends TimedTask with GeographyCache with Expansions {
    * when the main is gone - destroyed mid-game on a normal map, or
    * never existed on a baseless map. None only when we hold nothing.
    */
-  def mainBaseOrBuilding      : Option[Base]  = ourBases.find(_.isMain).orElse(ourBases.headOption)
+  def mainBaseOrBuilding      : Option[Base]  = Bases.main
   def enemyBases              : Vector[Base]  = enemyBasesCache()
   def enemyMiningBases        : Vector[Base]  = enemyBases.filter(MacroFacts.isMiningBase)
   def neutralBases            : Vector[Base]  = bases.filter(_.owner.isNeutral)

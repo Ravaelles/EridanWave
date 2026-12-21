@@ -37,15 +37,15 @@ object Chokes {
    * home distance. Wide-open passages stage no line; unknown enemy base
    * falls back to nearest home past our exit.
    */
-  // Per-frame memo: the board row reads middleChoke every frame, and
-  // the pick re-walks every narrow edge with path distances. Keyed by
-  // frame (a new game's frame 0 differs from the last cached frame,
-  // so stale picks never leak across games in one JVM).
+  // Memoized pick: the board row reads middleChoke every frame, but
+  // the pick re-walks every narrow edge with path distances - bases
+  // change slowly, so recompute at most every 24 frames (and always
+  // when the frame clock goes backwards, i.e. a new game in one JVM).
   private var cachedFrame: Int = Int.MinValue
   private var cachedMiddleChoke: Option[Edge] = None
 
   def middleChoke: Option[Edge] = {
-    if (cachedFrame != With.frame) {
+    if (cachedFrame == Int.MinValue || With.frame - cachedFrame >= 24 || With.frame < cachedFrame) {
       cachedFrame = With.frame
       cachedMiddleChoke = computeMiddleChoke()
     }
@@ -62,7 +62,7 @@ object Chokes {
     val beyond = (ours, naturalChoke) match {
       case (Some(home), Some(natural)) =>
         val naturalLeg = home.groundPixels(natural.pixelCenter)
-        narrow.filter(edge => home.groundPixels(edge.pixelCenter) > naturalLeg)
+        narrow.filter(edge => beyondNatural(home.groundPixels(edge.pixelCenter).toDouble, naturalLeg.toDouble))
       case _ => narrow
     }
     val anchor = Bases.natural.map(_.heart).orElse(ours)
@@ -74,7 +74,7 @@ object Chokes {
       case (Some(a), Some(e)) =>
         Maff.minBy(laneCandidates)(edge => towardEnemy(a.groundPixels(edge.pixelCenter), edge.pixelCenter.groundPixels(e)))
       case _ =>
-        ours.flatMap(home => Maff.minBy(beyond)(edge => home.groundPixels(edge.pixelCenter)))
+        ours.flatMap(home => Maff.minBy(laneCandidates)(edge => home.groundPixels(edge.pixelCenter)))
     }
   }
 

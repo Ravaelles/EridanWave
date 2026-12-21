@@ -334,9 +334,9 @@ abstract class UnitInfo(val bwapiUnit: bwapi.Unit, val id: Int) extends UnitProx
    * retreat/march gates consume it): 1.0 at parity, 1.5 at +50%. The
    * hull plus nearby warriors (self included) weighed against nearby
    * warriors and shooting statics inside twelve tiles, subjective
-   * values. Memoized per frame like confidence11. Read by Combat's
-   * formation settle (below 2.8x local superiority, dress slots
-   * before contact) and the friendly-units overlay label.
+   * values. Memoized per frame like confidence11. Display-only in
+   * this tree (friendly-units overlay label); no decision reads it
+   * since the settle gate was simplified to contact state alone.
    */
   def combatEval(): Double = _combatEval()
   private val _combatEval = new Cache(() => {

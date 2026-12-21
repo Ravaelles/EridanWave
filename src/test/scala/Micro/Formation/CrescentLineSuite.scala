@@ -33,11 +33,11 @@ class CrescentLineSuite extends AnyFunSuite {
     // lining out. Contact itself still belongs to the duel, never to
     // the dress. Watch: ZealDrag verdict kept nine (ten donated).
     assert(CrescentLine.rangedFloorTiles == 11.0)
-    assert(CrescentLine.meleeFloorTiles == 4.0)
+    assert(CrescentLine.meleeFloorTiles == 10.0)
     assert(CrescentLine.closingRadius(avgGapTiles = 11.0, floorTiles = CrescentLine.rangedFloorTiles) == 11.0)
     assert(CrescentLine.closingRadius(avgGapTiles = 7.0, floorTiles = CrescentLine.rangedFloorTiles) == 11.0)
-    assert(CrescentLine.closingRadius(avgGapTiles = 5.0, floorTiles = CrescentLine.meleeFloorTiles) == 4.0)
-    assert(CrescentLine.closingRadius(avgGapTiles = 2.5, floorTiles = CrescentLine.meleeFloorTiles) == 4.0)
+    assert(CrescentLine.closingRadius(avgGapTiles = 5.0, floorTiles = CrescentLine.meleeFloorTiles) == 10.0)
+    assert(CrescentLine.closingRadius(avgGapTiles = 2.5, floorTiles = CrescentLine.meleeFloorTiles) == 10.0)
     assert(CrescentLine.closingRadius(avgGapTiles = 9.0) == 11.0)
   }
 

@@ -78,8 +78,10 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
   }
 
   /** Walk-back credit after a nested act: restores `lastAction` without
-    * recording, so the history shows frame-to-frame ownership instead
-    * of child/parent alternation inside one frame. */
+    * recording a new entry. The nested act's own entry stays in
+    * `actionLog` (newest may be the child while `lastAction` is the
+    * parent) - frame ownership reads from `lastAction`, the log
+    * shows the nested sequence as it happened. */
   def restoreAction(value: String): Unit = {
     lastAction = Some(value)
   }
@@ -117,8 +119,10 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
     toNuke    = unit.intent.toNuke
     if ( ! combat.tryDodge()) unit.intent.action(unit)
     Debugging.CherryVis.CherryVis.noteBehavior(unit.id, unit.intent.action)
-    val chain = actions.distinct.filterNot(isFeetOnly)
-    if (chain.nonEmpty) Debugging.CherryVis.CherryVis.decision(unit.id, chain.mkString("/"))
+    if (Debugging.CherryVis.CherryVis.enabled) {
+      val chain = actions.distinct.filterNot(isFeetOnly)
+      if (chain.nonEmpty) Debugging.CherryVis.CherryVis.decision(unit.id, chain.mkString("/"))
+    }
   }
 
   /////////////

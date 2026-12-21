@@ -64,10 +64,6 @@ trait CombatUnit {
   /** Shield wound in points: how much of the shield is gone. */
   def shieldWound: Int = unitClass.maxShields - shieldPoints
 
-  /** Shield wound fraction, 0..1: shieldless units read zero, never NaN. */
-  def shieldWoundPercent: Double =
-    if (unitClass.maxShields > 0) shieldWound.toDouble / unitClass.maxShields else 0.0
-
   /** Wound-scaled bonus in the caller's units (tiles at call sites):
     * a whole hull adds lo, a fully wounded hull adds hi, linearly. */
   def woundPercentBonus(low: Double, high: Double): Double =
@@ -113,8 +109,9 @@ trait CombatUnit {
 
   @inline final def totalHealth         : Int = hitPoints + shieldPoints + matrixPoints
 
-  /** Hull + shields only (owner order): the flat vitality number the
-    * wounded-dragoon thresholds read - matrix points excluded. */
+  /** Hull + shields only (owner order): the flat vitality number -
+    * matrix points excluded. (Thresholds currently read shields()/
+    * shieldWound; this accessor is for flat-vitality reads.) */
   @inline final def totalHp             : Int = hitPoints + shieldPoints
   @inline final def cooldownMaxAir      : Int = (2 + unitClass.airDamageCooldown)     / stimAttackSpeedBonus // +2 is the RNG
   @inline final def cooldownMaxGround   : Int = (2 + unitClass.groundDamageCooldown)  / stimAttackSpeedBonus // +2 is the RNG

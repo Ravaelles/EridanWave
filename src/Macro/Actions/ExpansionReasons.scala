@@ -7,34 +7,44 @@ import scala.collection.mutable
  * build the next base names its reason at the seam
  * (`MacroActions.expand*`), and the ledger renders on the
  * CherryVis board as `Expansions: 2(Enemy went FFE),
- * 3(Enemy contained), 4(Minerals allows)`. The first reason
- * recorded for a base number wins - allowances re-issue every
- * frame, and the moment that first let the base happen is the
- * reason worth keeping. Sites that pass no reason render the
- * index fallback (natural for the second base, expansion past
- * it), so an unwired allowance is visible debt on the board,
- * never a silent gap.
+ * 3(Enemy contained), 4(Minerals allows)`. Allowances stay
+ * PENDING (latest note wins - they re-issue every frame, so the
+ * operative reason is the last one standing) and are promoted
+ * into the ledger only when their base actually completes: a
+ * never-built allowance never renders, and a superseded reason
+ * cannot lock in ahead of the allowance that really built it.
+ * Sites that pass no reason render the index fallback (natural
+ * for the second base, expansion past it), so an unwired
+ * allowance is visible debt on the board, never a silent gap.
  */
 object ExpansionReasons {
 
   private val reasons = mutable.LinkedHashMap.empty[Int, String]
+  private val pending = mutable.HashMap.empty[Int, String]
 
   /** Fallback label for allowances that name no reason yet. */
   def fallback(baseNumber: Int): String =
     if (baseNumber <= 2) "Natural expansion" else "Expansion"
 
   /** Record the allowance of base `baseNumber` under `reason`
-    * (first reason wins; empty reasons take the fallback). */
+    * (pending, latest wins; empty reasons take the fallback). */
   def note(baseNumber: Int, reason: String): Unit =
     if ( ! reasons.contains(baseNumber))
-      reasons(baseNumber) = if (reason.nonEmpty) reason else fallback(baseNumber)
+      pending(baseNumber) = if (reason.nonEmpty) reason else fallback(baseNumber)
 
-  /** Board rendering: `2(Enemy went FFE), 3(Enemy contained)`. Only
-    * allowances whose base number is already confirmed built render -
-    * a noted allowance whose town hall never materialized stays
-    * invisible instead of locking in a phantom reason. */
-  def render(confirmedBases: Int): String =
-    reasons.toSeq.filter(_._1 <= confirmedBases).sortBy(_._1).map { case (n, r) => s"$n($r)" }.mkString(", ")
+  /** Board rendering: `2(Enemy went FFE), 3(Enemy contained)`. First
+    * promotes every pending allowance whose base number is already
+    * confirmed built; unbuilt allowances stay invisible. */
+  def render(confirmedBases: Int): String = {
+    pending.keys.filter(_ <= confirmedBases).toSeq.sorted.foreach { n =>
+      if ( ! reasons.contains(n)) reasons(n) = pending(n)
+      pending.remove(n)
+    }
+    reasons.toSeq.sortBy(_._1).map { case (n, r) => s"$n($r)" }.mkString(", ")
+  }
 
-  def reset(): Unit = reasons.clear()
+  def reset(): Unit = {
+    reasons.clear()
+    pending.clear()
+  }
 }

@@ -13,8 +13,9 @@ import scala.collection.mutable
  * The format and the in-memory accumulation live in the dependency-free
  * `cherryvis` library (3rdparty/cherryvis); this object is the only bot-side
  * layer. It translates game objects to primitives (ids, names, frames) and
- * owns the output directory. When disabled, every entry point returns after
- * one flag read, so an untraced game pays nothing.
+ * owns the output directory. When disabled, entry points return after a
+ * flag read plus, for owner/behavior notes, one throttled probe check -
+ * an untraced game pays that small constant, never trace work.
  */
 object CherryVis {
   private val directoryName = "cherryvis_dir.rep.cvis"
@@ -47,6 +48,7 @@ object CherryVis {
     Macro.Actions.ExpansionReasons.reset()
     Debugging.Probe.reset()
     Debugging.TempUnitLog.reset()
+    Debugging.FormationPathAudit.reset()
     lastStrategy = ""
   }
 
@@ -60,9 +62,9 @@ object CherryVis {
       lastStrategy = strategy
       trace.logState(With.frame, "Strategy", strategy)
     }
-    // Global strength (ported from f/step-a; display only). The Units
-    // row counts hulls here - skimStrengthUnits does not exist on this
-    // tree's teams (see .ai/cherryvis-port.md doubts).
+    // Global strength (ported from f/step-a; display only): ArmyStrength
+    // is the all-units skim ratio, ArmyStrengthUnits the mobile-only
+    // skim ratio (see Information.Battles.Army).
     board("ArmyStrength", Information.Battles.Army.strength.toInt.toString)
     board("ArmyStrengthUnits", Information.Battles.Army.strengthUnits.toInt.toString)
     board("MiddleChoke", Information.Geography.Chokes.middleChoke.map(edge =>
@@ -112,8 +114,9 @@ object CherryVis {
     // own and never appear as unit behavior here.
     if ( ! behavior.isInstanceOf[Micro.Agency.UnitBehavior]) return
 
-    // Actions ride the probe too: UMS games emit no trace, so the top-level
-    // intent action would otherwise be invisible there (same as owners).
+    // Marker behaviors also ride the probe (UMS emits no trace); plain
+    // intent actions (the Idle chain) are not probed here - they appear
+    // only as decision chains in traced games.
     Debugging.Probe.note("Action", unitId, shortName(behavior))
     if ( ! enabled) return
 

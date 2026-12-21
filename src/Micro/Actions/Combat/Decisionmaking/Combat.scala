@@ -13,6 +13,7 @@ import Micro.Actions.Protoss.BeReaver
 import Micro.Agency.Commander
 import Micro.Coordination.Pathing.MicroPathing
 import Micro.Coordination.Pushing.TrafficPriorities
+import Micro.Formation.CrescentLine
 import Micro.Heuristics.Potential
 import Micro.Targeting.FiltersSituational.{TargetFilterPotshot, TargetFilterVisibleInRange}
 import Micro.Targeting.Target
@@ -67,32 +68,36 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   // units attack-moved straight at the enemy ("Approach" dominated
   // every early sample). Dress claims the frame instead while
   // nothing is hittable: travel to the formation slot, hold once
-  // arrived (<=16px). Env-gated for ums-batch --ab measurement.
+  // arrived (<=16px). Default-on (ERIDANWAVE_DRESS_LEG=0 disables).
   protected def dressLeg              : Boolean =
     Combat.dressLegEnabled && ! unit.flying && ! squadEngagedUpon && ! shouldRetreat &&
-      unit.formationEngage.isDefined && dressSlot.isDefined && nearestVisibleFoePx.isDefined &&
-      unit.matchups.targetsInRange.isEmpty && unit.matchups.threatsInRange.isEmpty
+      unit.formationEngage.isDefined && nearestVisibleFoePx.isDefined &&
+      unit.matchups.targetsInRange.isEmpty && unit.matchups.threatsInRange.isEmpty &&
+      dressSlot.isDefined
 
-  // Walk-phase settle: same verdict as engage(), plus a defined
-  // station. The slot is simply the standing travel force here -
-  // no enemy-distance gate and no latch: the closing-radius apex
-  // already puts slots at the pack's own depth (floored 10 tiles
-  // from the enemy anchor), so settling can start the moment a
-  // station exists. (The latch+gate versions flickered or never
-  // engaged; measured by TempUnitLog, 2026-12-21.)
+  // Walk-phase settle: same guards as the Dress leg (ground unit,
+  // engage formation placed, nothing hittable, foe inside formation
+  // range) - the slot is the standing travel force here, so settling
+  // starts the moment a station exists and a foe is seen in range.
+  protected def terranSiegedNow       : Boolean =
+    unit.matchups.threats.exists(t => t.likelyStillThere && Terran.SiegeTankSieged(t))
+  protected def nearestFoeEdgePx      : Double =
+    Maff.minBy(unit.matchups.enemies.view.filter(e =>
+      e.visible && e.unitClass.isWarrior))(e => unit.pixelDistanceEdge(e.pixel))
+      .map(unit.pixelDistanceEdge(_)).getOrElse(Double.PositiveInfinity)
+
   // Frozen dress slot (owner order 2026-12-21): snapshot the station
-  // pixel when dressing starts and hold it until the settle verdict
-  // releases (contact). Formations rebuild every tick and live
-  // stations drift with the pack, so travelling to the live station
-  // chases a moving target and never arrives (TempUnitLog evidence:
-  // station coordinates moved ~300px under settling hulls).
+  // pixel when dressing starts and hold it until contact/retreat
+  // releases (cleared in perform). Formations rebuild every tick and
+  // live stations drift with the pack, so travelling to the live
+  // station chases a moving target and never arrives (TempUnitLog
+  // evidence: station coordinates moved ~300px under settling hulls).
+  // dressSlot itself is a pure read; the snapshot happens only in
+  // attendFrozenSlot, when a branch actually claims the frame.
   private var frozenSlot: Option[Pixel] = None
 
-  protected def dressSlot             : Option[Pixel] = {
-    if ( ! settleBeforeContact) frozenSlot = None
-    if (frozenSlot.isEmpty) frozenSlot = unit.agent.station.pixel
-    frozenSlot
-  }
+  protected def dressSlot             : Option[Pixel] =
+    frozenSlot.orElse(unit.agent.station.pixel)
 
   protected def nearestVisibleFoePx   : Option[Pixel] =
     Maff.minBy(unit.matchups.enemies.view.filter(e =>
@@ -119,14 +124,26 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     * at Shove priority (ordinary pushes cannot override the travel
     * force - temp-log evidence), hold once arrived, creep after a
     * long hold. */
+  private var dressTravelFrames: Int = 0
+
   protected def attendFrozenSlot(): Unit = {
-    val slot = dressSlot.get
+    if (frozenSlot.isEmpty) frozenSlot = unit.agent.station.pixel
+    val slot = frozenSlot.get
     if (unit.pixelDistanceCenter(slot) <= 16) {
+      dressTravelFrames = 0
       dressHoldFrames += 1
       if (dressHoldFrames >= Combat.dressCreepHoldFrames) creepFrozenSlot()
       Commander.hold(unit)
     } else {
       dressHoldFrames = 0
+      dressTravelFrames += 1
+      if (dressTravelFrames >= Combat.dressTravelMaxFrames) {
+        // Unreachable slot (occupied/blocked): release the claim so
+        // the duel/march owns the hull instead of pushing forever.
+        frozenSlot = None
+        dressTravelFrames = 0
+        return
+      }
       unit.agent.decision.set(slot)
       unit.agent.escalatePriority(TrafficPriorities.Shove)
       applyForce(Forces.travel, Potential.towards(unit, slot))
@@ -140,7 +157,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       return false
     }
 
-    settleBeforeContact && dressSlot.isDefined
+    settleBeforeContact && ! unit.flying && unit.formationEngage.isDefined &&
+      unit.matchups.targetsInRange.isEmpty &&
+      Combat.enemyWithinFormationRange(nearestFoeEdgePx, terranSiegedNow) &&
+      dressSlot.isDefined
   }
 
   // Wounded-dragoon kite (owner order 2026-12-21, A/B-gated experiment):
@@ -180,6 +200,11 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       movedTilesLookback = unit.pixelDistanceCenter(unit.previousPixel(Debugging.VolleyWaste.idleLookbackFrames)) * Mathematics.Maff.inv32,
       totalHealth = unit.totalHealth)
     if (unit.unitClass.isWarrior) Debugging.HitsTaken.bump(unit.id, unit.unitClass.toString, unit.totalHealth)
+    if (squadEngagedUpon || shouldRetreat) {
+      frozenSlot = None
+      dressHoldFrames = 0
+      dressTravelFrames = 0
+    }
     // TEMP-LOG (owner order 2026-12-21): traces the selected unit's
     // behavior sequence to bwapi-data/write/temp-unit.log when
     // ERIDANWAVE_TEMP_UNIT_LOG=1. Do NOT delete this line when done
@@ -371,7 +396,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // Settle during the approach (owner order 2026-12-21): the
       // engage() settle gate never ran while walking, so units
       // marched terminus-first into contact unformed. Same kernel
-      // verdict as engage - only the drastic-superiority bars skip it.
+      // verdict as engage().
       unit.agent.act("Settle")
       attendFrozenSlot()
     } else if (unit.agent.receivedPushPriority() > unit.agent.priority) {
@@ -563,12 +588,27 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       if (dressLeg) {
         unit.agent.act("Dress")
         attendFrozenSlot()
+      } else if (woundedKite) {
+        // KiteWounded (v2): during the cooldown window only, step back
+        // to the absolute edge of our own range vs the target (exact
+        // edge distance) instead of standing closer or charging on.
+        // Cooldown < 7 falls through to charge() below and shoots with
+        // no volley lost. Above pushThrough so settle/nudge travel
+        // cannot shadow the step-back.
+        unit.agent.act("KiteWounded")
+        val edgePoint = target.map(t => {
+          val stepBackPx = math.max(0.0, unit.pixelRangeAgainst(t) - unit.pixelDistanceEdge(t))
+          unit.pixel.radiateRadians(t.pixel.radiansTo(unit.pixel), stepBackPx)
+        }).getOrElse(unit.agent.destinationNext())
+        applyForce(Forces.target, Potential.towards(unit, edgePoint))
+        applyForce(Forces.threat, Potential.softAvoidThreatRange(unit))
+        moveForcefully()
       } else if (pushThrough) {
         unit.agent.act(if (settleBeforeContact && ! (nudged && nudgedTowards)) "Settle" else "Push")
         applySeparationForces()
-        if (unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attackIfReady()) {
+        if (! attackIfReady() || unit.agent.forces(Forces.spacing).lengthFast > 0) {
           if (settleBeforeContact) unit.agent.escalatePriority(TrafficPriorities.Shove)
-          applyForce(Forces.travel, Potential.towards(unit, unit.agent.station.pixel.orElse(unit.agent.perch.pixel).getOrElse(unit.agent.destinationNext())))
+          applyForce(Forces.travel, Potential.towards(unit, dressSlot.orElse(unit.agent.perch.pixel).getOrElse(unit.agent.destinationNext())))
           applyForce(Forces.target, Potential.towards(unit,                                 unit.agent.perch.pixel .getOrElse(unit.agent.destinationNext())))
           applyForce(Forces.threat, Potential.softAvoidThreatRange(unit) * 1.5)
           moveForcefully()
@@ -597,19 +637,6 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
             moveForcefully()
           }
         }
-      } else if (woundedKite) {
-        // KiteWounded (v2): during the cooldown window only, hold the
-        // absolute edge of our own range vs the target (range - 16px
-        // from its center toward us) instead of standing closer or
-        // charging on. Cooldown < 7 falls through to charge() below
-        // and shoots with no volley lost. v1 routed through
-        // Reposition's leaving-force toward safety and lost fights.
-        unit.agent.act("KiteWounded")
-        val edgePoint = target.map(t => t.pixel.project(unit.pixel, Math.max(0.0, unit.pixelRangeAgainst(t) - 16)))
-          .getOrElse(unit.agent.destinationNext())
-        applyForce(Forces.target, Potential.towards(unit, edgePoint))
-        applyForce(Forces.threat, Potential.softAvoidThreatRange(unit))
-        moveForcefully()
       } else if (readyToApproachTarget || ! unit.matchups.wantsToVolley.contains(true) || shouldChase) {
         unit.agent.act("Engage")
         charge()
@@ -637,6 +664,14 @@ object Combat {
     * env 0 restores settle-only behavior for measurements. */
   lazy val dressLegEnabled: Boolean =
     ! scala.sys.env.get("ERIDANWAVE_DRESS_LEG").contains("0")
+
+  /** Max frames travelling to a frozen slot before the claim is
+    * released (unreachable/occupied slot must not pin the hull). */
+  val dressTravelMaxFrames: Int = 240
+
+  /** Visible enemy inside formation range (pure pixels for the suite). */
+  def enemyWithinFormationRange(nearestFoeEdgePx: Double, terranSieged: Boolean): Boolean =
+    nearestFoeEdgePx <= CrescentLine.formationRangeTiles(terranSieged) * 32
 
   /** Frames held on a frozen slot before it creeps one step toward
     * the enemy (owner order 2026-12-21): long enough to actually

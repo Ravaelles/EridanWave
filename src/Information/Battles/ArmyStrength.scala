@@ -1,7 +1,5 @@
 package Information.Battles
 
-import Utilities.?
-
 /**
  * Pure global army strength (no game access): 100 means even, higher
  * means stronger. No scouted enemy counts as even. Displayed on the
