@@ -37,13 +37,23 @@ public final class BwapiIni {
 
     /**
      * Live bwapi.ini with explicit Wine layout overrides (null = default).
-     * No system-property override, deliberately: honored on the client,
-     * it makes WineClientGameLauncher rewrite the live ini from its own
-     * empty config mid-launch and the game table never appears
-     * (measured). The supervisor owns the file through the layout
-     * overrides above.
+     * The {@code eridanwave.bwapiIni} system property (legacy
+     * {@code purplewave.bwapiIni} accepted) wins when set: wine-run.sh
+     * passes the supervisor-resolved Windows path so post-launch
+     * readers (UmsMode's next-game patch) find the real file instead
+     * of guessing Wine home layouts from inside the client JVM.
+     * The property is path resolution only - the client never patches
+     * at launch (the supervisor owns the file; a client patch from an
+     * empty config clobbers map/race mid-launch, measured).
      */
     public static File defaultLiveIni(String winePrefix, String gameRoot) {
+        String property = System.getProperty("eridanwave.bwapiIni");
+        if (property == null || property.trim().isEmpty()) {
+            property = System.getProperty("purplewave.bwapiIni");
+        }
+        if (property != null && !property.trim().isEmpty()) {
+            return new File(property.trim());
+        }
         return new File(defaultGameRoot(winePrefix, gameRoot) + "/bwapi-data/bwapi.ini");
     }
 
