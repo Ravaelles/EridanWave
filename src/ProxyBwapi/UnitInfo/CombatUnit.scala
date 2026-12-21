@@ -54,6 +54,25 @@ trait CombatUnit {
   def targetValue               : Double
   def injury                    : Double
 
+  // Wound reads (ported from f/step-a CombatUnit; owner order for the
+  // wounded-shuttle survival gate): Atlantis-parity wound fraction
+  // over hit points + shields, plus the shield-specific cuts.
+  def woundPercent(): Double = injury
+
+  def shields(): Int = shieldPoints
+
+  /** Shield wound in points: how much of the shield is gone. */
+  def shieldWound: Int = unitClass.maxShields - shieldPoints
+
+  /** Shield wound fraction, 0..1: shieldless units read zero, never NaN. */
+  def shieldWoundPercent: Double =
+    if (unitClass.maxShields > 0) shieldWound.toDouble / unitClass.maxShields else 0.0
+
+  /** Wound-scaled bonus in the caller's units (tiles at call sites):
+    * a whole hull adds lo, a fully wounded hull adds hi, linearly. */
+  def woundPercentBonus(low: Double, high: Double): Double =
+    Maff.woundBonus(woundPercent(), low, high)
+
   def canMove: Boolean
   def canAttack(other: CombatUnit): Boolean
 
@@ -297,4 +316,20 @@ trait CombatUnit {
   }
 
   protected def _calculateInjury: Double = Maff.nanToZero((unitClass.maxTotalHealth - totalHealth).toDouble / unitClass.maxTotalHealth)
+}
+
+object CombatUnit {
+
+  /** Critically wounded hull (owner order, wounded-shuttle survival):
+    * shields nearly gone by both measures - at most 30 shield points
+    * left AND at least 40 points of shield wound. Pure numbers for
+    * the suite; the seam reads shields()/shieldWound off the unit. */
+  def criticallyWounded(shields: Int, shieldWound: Int): Boolean =
+    shields <= 30 && shieldWound >= 40
+
+  /** Can this enemy already hit us, counting `extraTiles` of bonus
+    * reach past its gun (pure pixels for the suite): the enemy's
+    * distance-to-get-in-range fits inside the bonus band. */
+  def canHitWithin(pixelsToGetInRange: Double, extraTiles: Double): Boolean =
+    pixelsToGetInRange <= extraTiles * 32
 }

@@ -379,6 +379,17 @@ abstract class UnitInfo(val bwapiUnit: bwapi.Unit, val id: Int) extends UnitProx
   final def hasGroundPathTo(enemy: UnitInfo): Boolean =
     With.paths.broodWarGroundDistance.reachable(pixel, enemy.pixel)
 
+  /**
+   * Any enemy already able to hit us, counting `extraTiles` of bonus
+   * reach past its gun (owner order, wounded-shuttle survival): the
+   * enemy's weapon kind against us is in pixelsToGetInRange (LightYear
+   * when it cannot attack us at all), so this is "some foe can hurt us
+   * from where it stands, with this much extra slack" - pass a
+   * woundPercentBonus band to retreat wider as we hurt more.
+   */
+  final def enemiesThatCanAttackUs(extraTiles: Double): Boolean =
+    matchups.enemies.exists(e => CombatUnit.canHitWithin(e.pixelsToGetInRange(this), extraTiles))
+
   final def pixelToFireAtSimple(enemy: UnitInfo)      : Pixel = pixelToFireAt(enemy, exhaustive = false)
   final def pixelToFireAtExhaustive(enemy: UnitInfo)  : Pixel = pixelToFireAt(enemy, exhaustive = true)
   private final def pixelToFireAt(enemy: UnitInfo, exhaustive: Boolean): Pixel = {

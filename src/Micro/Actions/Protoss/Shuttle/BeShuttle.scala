@@ -8,7 +8,7 @@ import Micro.Actions.Combat.Maneuvering.Retreat
 import Micro.Agency.Commander
 import Micro.Coordination.Pathing.MicroPathing
 import ProxyBwapi.Races.Protoss
-import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import ProxyBwapi.UnitInfo.{CombatUnit, FriendlyUnitInfo}
 import Utilities.?
 
 import scala.collection.mutable.ArrayBuffer
@@ -31,6 +31,19 @@ object BeShuttle extends Action {
   }
 
   protected def perform(shuttle: FriendlyUnitInfo): Unit = {
+    // Survival first (owner order, Crona shuttle loss): a critically
+    // wounded shuttle with foes able to hit it within the wound-scaled
+    // bonus band breaks off and retreats out of range - delivering
+    // the passenger into a whole army on a dying hull is never worth
+    // the pair. Healthy shuttles keep the full quest logic below.
+    if (CombatUnit.criticallyWounded(shuttle.shields(), shuttle.shieldWound)
+      && shuttle.enemiesThatCanAttackUs(shuttle.woundPercentBonus(0.0, 5.0))) {
+      shuttle.agent.act("Evacuate")
+      Retreat.delegate(shuttle)
+
+      return
+    }
+
     if (ShuttleDitchPassengers(shuttle)) return
     if (ShuttleAdoptPassenger(shuttle)) return
 
