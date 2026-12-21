@@ -168,9 +168,22 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
         if (tile.zone.edges.exists(e => e.radiusPixels < groupWidthPixels / 4 && e.contains(tile.center))) output *= 100
         output
       }
+      // Enemy-mean anchor (owner order 2026-12-21): mean position of the
+      // five nearest enemy warriors inside eleven tiles of our centroid.
+      // A single nearest hull as face flipped identity frame-to-frame
+      // and rotated the whole arc; the mean of five moves smoothly, and
+      // the apex is built from that same point at the pack's current
+      // gap (minus one tile), so the arc dresses where the pack is.
+      val enemyMean = FormationStandard.meanOfNearest(group.centroidGround,
+        With.units.enemy.view.filter(e => e.likelyStillThere && e.unitClass.isWarrior).map(_.pixel).toSeq)
       val apexI = Maff.minBy(goalPathTiles.indices)(i => scoreApex(i, goalPathTiles(i)))
-      apex      = apexI.map(goalPathTiles(_).center).getOrElse(goal)
-      face      = targetNear.map(_.pixel).getOrElse(?(
+      apex      = enemyMean match {
+        case Some(meanPx) if style != FormationStyleDisengage =>
+          val gapPx = vanguardCentroid.pixelDistance(meanPx)
+          FormationStandard.apexPointAtRadius(meanPx, vanguardCentroid, math.max(gapPx - 32.0, 96.0)).walkablePixel
+        case _ => apexI.map(goalPathTiles(_).center).getOrElse(goal)
+      }
+      face      = enemyMean.orElse(targetNear.map(_.pixel)).getOrElse(?(
         style == FormationStyleDisengage,
         vanguardCentroid,
         apexI
@@ -334,5 +347,27 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
   }
 
   override def toString: String = f"$group $style from $vanguardCentroid to $goal"
+}
+
+object FormationStandard {
+
+  /**
+   * Mean position of the nearest enemy pixels (pure pixels for the
+   * suite): up to `count` nearest inside `radiusPx` of our centroid,
+   * averaged. None when nobody is inside the radius.
+   */
+  def meanOfNearest(origin: Pixel, enemyPixels: Seq[Pixel], count: Int = 5, radiusPx: Double = 11.0 * 32): Option[Pixel] = {
+    val near = enemyPixels.filter(p => p.pixelDistance(origin) <= radiusPx)
+      .sortBy(_.pixelDistance(origin)).take(count)
+    if (near.isEmpty) None else Some(near.foldLeft(Pixel(0, 0))(_ + _) / near.size)
+  }
+
+  /**
+   * Apex point at an exact radius from the enemy anchor (pure pixels
+   * for the suite): the point on the anchor->pack bearing at
+   * `radiusPx` from the anchor.
+   */
+  def apexPointAtRadius(anchor: Pixel, from: Pixel, radiusPx: Double): Pixel =
+    anchor.radiateRadians(anchor.radiansTo(from), radiusPx)
 }
 
