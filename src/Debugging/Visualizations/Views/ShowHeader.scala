@@ -23,5 +23,9 @@ object ShowHeader extends DebugView {
     DrawScreen.text(5,   2 * h, MapIdentifier(With.game.mapFileName))
     DrawScreen.text(125, 2 * h, f"${With.strategy.strategiesSelected.map(_.toString).mkString(" ")} ${if (With.fingerprints.status.nonEmpty) " | " else ""} ${With.fingerprints.status.map(Tags.cleanFingerprintTag).mkString(" ")}")
     DrawScreen.text(5,   3 * h, With.blackboard.lastStatus.mkString(", "))
+    // Army globals, top-right (owner order 2026-12-21): AS = all-units
+    // skim ratio, ASU = mobile-only skim ratio (see Information.Battles.Army).
+    DrawScreen.text(560, 1 * h, f"AS ${Information.Battles.Army.strength.toInt}")
+    DrawScreen.text(560, 2 * h, f"ASU ${Information.Battles.Army.strengthUnits.toInt}")
   }
 }

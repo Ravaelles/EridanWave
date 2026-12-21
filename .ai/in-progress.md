@@ -1,0 +1,213 @@
+# In progress: formation holding (written 2026-12-21, end of context)
+
+## Mission context
+
+Branch `f/e` on the PurpleWave ancestor base. Owner direction for the
+formation work: we want the pack to actually dress into its formation
+slots BEFORE contact (close to its own depth, facing the enemy mass),
+instead of attack-moving straight at the enemy. Owner repeatedly
+observed: units perform `Approach` from the first frames and never
+visibly form up. This file records what was tried, what the logs proved,
+and what remains open, so work can resume after a context refresh.
+
+## Current state (HEAD)
+
+Formation geometry is the ANCESTOR geometry plus two measured changes:
+- Anchor: vanguard centroid (ancestor weighted exemplar), NOT medoid.
+- Enemy anchor/face: mean position of the five nearest enemy warriors
+  inside 11 tiles of our pack centroid (`FormationStandard.meanOfNearest`),
+  falling back to nearest target / ancestor path face.
+- Apex: when that mean exists, apex is built directly at the pack's
+  current gap (minus 1 tile) from the mean along the mean->pack-centroid
+  bearing (`apexPointAtRadius` from `group.centroidGround` - a smooth
+  mean, NOT the vanguard exemplar pixel, whose identity flips moved the
+  bearing by tens of degrees between rebuilds). Otherwise ancestor
+  pace-scored apex.
+- There is NO settle behavior and NO dress leg in the current tree
+  (both were rolled back 2026-12-21, commit 7a2ec94d2 and the
+  simplification before it). Movement to slots is the ancestor way:
+  march terminus = formation slot (`SquadAutomation.getTravel`),
+  pushThrough only when nudged. `ERIDANWAVE_FORMATION_ORIGINAL` env
+  switch was deleted with the rollback.
+
+Kept from the whole campaign (separate tasks, do not re-litigate):
+Army.strength/strengthUnits reads, skimStrengthUnits accumulator,
+TempUnitLog + rule 41, ums-batch --ab harness + compare-ab.py,
+wounded-dragoon kite (env-gated, default OFF), shuttle survival,
+all final-review fixes, ShowStations debug view, placements audit
+(FormationPathAudit.logPlacements, gated by auditFormationPaths /
+ERIDANWAVE_FORMATION_AUDIT), HUD AS/ASU (ShowHeader top-right).
+
+## Evidence (temp-unit logs, population ALL mode, 16Drag_v_16Drag)
+
+Early phase (<300f), distance of each dragoon to its station pixel:
+- Current HEAD (ancestor geometry + enemy-mean anchor + centroid bearing):
+  median 118px, arrivals <=48px: 325 samples, station jumps 13% of pairs.
+- ORIGINAL env mode (pure ancestor): median 180px, arrivals 65, jumps 12%.
+- Rolled-back stack (medoid anchor + closing apex + settle/dress):
+  median 201-292px, arrivals ~0 in selected-unit sampling, jumps 31%.
+
+Batch series lost/game on 16Drag x5 (speed 0 + frameskip 1000):
+14.2 (early stack) -> 9.8 -> 8.5 (dress A/B arm) -> 9.4 (creep) ->
+7.0 (ancestor rollback) -> 11.8 (current HEAD, wins avg 10.75).
+Mirror variance at n=5 is large; treat single series as indicative only.
+
+## Root causes found (in order of proof)
+
+1. **Flicker**: memoryless settle gate at the 12-tile edge flipped
+   Settling<->NoEnemyNear every few frames (break-log sequences).
+   Fixed by latch, then removed with the gate itself in simplification.
+2. **Push override**: moveForcefully follows the strongest traffic
+   push's radians instead of the force sum; settling hulls drifted
+   away from stations. Mitigated by Shove escalation (still in dress
+   code paths that remain? dress was rolled back - escalation only
+   survives inside removed code; pushThrough is ancestor nudged-only).
+3. **Dress shadowed**: dressLeg sat behind pushThrough and never fired
+   (0 samples) until reordered. Now deleted with the rollback.
+4. **Moving-target slots**: closing-radius apex tied slots to the
+   pack's current average gap, so slots advanced at pack speed and
+   arrivals stayed ~0 while stations jumped ~300px between samples.
+   Ancestor apex (enemy-vulnerability edge along the vanguard path) is
+   static once reached, so arrivals happen (above).
+5. **Vanguard exemplar bearing flips**: apex bearing measured from an
+   actual unit pixel whose identity flips between front hulls swung
+   the bearing by tens of degrees per rebuild (station jumps 31%).
+   Centroid bearing (current HEAD) removes the identity flip.
+
+## Open problems (ranked)
+
+1. **Approach dominance from frame 0.** On close-spawn maps (16Drag)
+   armies spawn in sight: Fight technique triggers immediately,
+   charge()/Reposition own the frames, and units attack-move before
+   any dressing can complete. Ancestor geometry improved arrivals but
+   early acts are still dominated by Approach/Reposition. The known
+   candidate fix is a frame-owning Dress leg (old branch
+   ApproachEnemyFormation shape: snapshot slots, hold on arrival,
+   creep when dressed, release on contact) - NOT yet ported in this
+   form. Acceptance criterion, measured by TempUnitLog: early median
+   distance-to-station falling toward <=48px arrivals being the norm,
+   not the exception. A/B via ums-batch --ab (harness exists).
+2. **Slot assignment churn.** OutwardFromCentroid greedy assignment can
+   swap slots between rebuilds (station jumps still 13%). Tangent-order
+   assignment (old CrescentLine) is the candidate stabilizer.
+3. **Wounded-dragoon kite verdict.** Env-gated (ERIDANWAVE_WOUNDED_KITE=1),
+   default OFF. A/B vs Protoss: harmful (v1) / waste-down but W-L noisy
+   (v2). Zerg A/B not yet run - outrange conditions differ there.
+4. **Attach flake.** BWAPI pipe attach intermittently dies/loops
+   (~10-30% of launches, worse in clusters after many runs).
+   Mitigations in place: kill-cleanup sweep, --override-box-lock,
+   HELLO_GRACE=180, smoke retry x3. Root cause (JBWAPI/ChaosLauncher
+   timing vs stale Wine session state) undiagnosed.
+5. **Owner visual verification pending.** Owner watches visible games;
+   our metrics are headless logs. Formation angle looked correct in
+   audits after the enemy-mean anchor, but the owner's last visible
+   check was before the rollback - recheck on ancestor geometry.
+
+## Measurement recipes
+
+- Selected unit behavior sequence:
+  `ERIDANWAVE_TEMP_UNIT_LOG=1 bash scripts/run.sh --map=... --speed=0`
+  then read `bwapi-data/write/temp-unit.log`
+  (dragoon nearest the enemy, change-only, with station distance).
+- Whole-population distances: `ERIDANWAVE_TEMP_UNIT_LOG_ALL=1` same path
+  (per-dragoon per-perform samples; file resets per game).
+- Formation geometry audit: direct wine-run with `--formation-audit`
+  (run.sh --formation-audit is rejected by LaunchConfig unknown-arg;
+  env ERIDANWAVE_FORMATION_AUDIT=1 is overwritten to 0 by wine-run
+  unless the flag is passed to wine-run directly).
+- A/B: `bash scripts/ums-batch.sh --ab=<ENVNAME> --maps=... --times=N`
+  (arm A env unset, arm B env=1, same jar; compare-ab.py prints table).
+- Verification ritual: build-jar.sh, scripts/tests.sh, decision-writers
+  gate, check-blank-lines on touched files. Agent runs: headless only,
+  --speed=0 (tools.md).
+
+## Branch composition (f/a..HEAD, oldest first)
+
+```
+fe7286d65 Rename PurpleWave references to EridanWave
+740a16c24 Delete the legacy PurpleWaveSCHNAIL native launcher source
+52c376396 Trim vendored dependencies to sources we compile
+38046a628 pom: drop dead commons-lang3 and javajps source, filter natives
+83bc89883 Ignore dashboard run history (regenerated per game)
+71ceb4dfc Per-unit behavior history above units (port from f/step-a)
+da241f57c CombatEval readout at the bottom of the unit stack
+616486d39 UMS ground-path gate on target acquisition
+ecdf7a0f1 Restore dashboard static files
+1c9b19dd6 Record UMS smoke baseline (pretty JSON)
+bc463e779 Port GameSummary score board from f/step-a
+7ba6542ea Escape % in map labels; smoke frame check reads real log homes
+2889b30df ums-smoke: frame check reads only the newest bot log
+1b67320c1 CherryVis parity stage 1-2: tasks, probe notes, first-seen deferral
+8a953ab9a Headless frameskip 1000 by default
+e7eb16500 Port Bases/BaseLocations/Chokes geography concepts
+c72b4cd49 CherryVis board rows: ArmyStrength and MiddleChoke
+e993be4f1 ExpansionReasons ledger + board row
+7950649ff ums-smoke: per-map fail flag for the retry pass
+392ff9aac Sweep stale Wine session state; smoke retries up to 3 attempts
+20570fbb5 wine-run: HELLO_GRACE env instead of hard-coded 60s
+f5adec448 Color the action history: %c marker, newest yellow
+c9b61f98e Transfer knowledge base from f/dropped-messy-2026, pruned
+2f13d8668 Exit on game end in any Wine session, not only marked ones
+260ea21c2 Port test batch 1: HitCounter, ArmyStrength, WoundMargin suites
+f75ae9802 Record deferred conventions decisions; relax rule 30
+63b04eb2e Queue test migration in .ai/next with review discipline
+b09b0f6f6 Record architecture-difference analysis in MIGRATE-TO-FRESH
+c3a4f9a51 Conventions: architecture guardrails (rules 32-37)
+494a28923 Conventions: intent contract rule + glossary of PurpleWave terms
+e6a846e81 Baseless maps: guard scout zones against empty ourBases
+014f58c46 UnitBehavior marker: only order-issuers log as unit behavior
+0b9508e23 Adopt UnitBehavior marker in dragoon/zealot brains + Retreat
+81007101d mainBaseOrBuilding: total main accessor + situation rule 39
+6bf651812 Commited generic files
+20f079b2c Per-class breakdown in the end-of-game score box
+610e3cf76 Group Fight chain by race with section comments
+6ff6e8b71 Clean up
+2154632af --override-box-lock: kill stale lock holders and take the box
+5dca75afd DT_v_ maps: painting on, speed clamped to 20
+0169e261f Enemy/We race helpers delegating to exists/self semantics
+edf3c09f2 DT engages past the 7.5-tile static floor
+4fc41017b SquadDarkTemplar: extract named methods, drop dead hideyhole code
+ed7195fb0 Conventions rule 40: tests before refactoring
+7d8a57628 Pin SquadDarkTemplar behavior with pure kernels + suite
+a6e0ed60a Delete disabled jbweb / JBWEBWrapper
+e05d86754 .ai cleanup: outdated facts, line-ending rule retired, history recorded
+b94de4591 Record why the old branch died and the check-first lesson
+da95eaadf Decide MIGRATE sections 1-2: light contract, tests-first settled
+18592f8c7 Second overriding principle: skepticism toward owner directions
+81de4ca9f Decide MIGRATE sections 3, 4, 6; refresh decision-writers gate
+d5560b398 Delete MIGRATE-TO-FRESH.md: every section decided or encoded
+f2196c861 ShowStations: grey slot circle + line per warrior, visible-local only
+5f5db6b52 Tools: agent verification games are always headless
+de63288fd VolleyWaste: idle-blade channel + stdout score lines
+a73ae466d Formation settle: threat-centroid face and slot travel before contact
+aaf11cbde Review A: exact-speed frameskip, env shadowing, UmsMode path gate
+2ca596344 Review B: bwapi.ini path resolution for post-launch readers
+a9cd0c184 Review C+E: DT berserk latch, choke pick/cache, ledger hygiene
+015afea2c Review D: DT static-target filter, O(1) reachability, act logging
+cca2966b8 Wounded shuttle survival: evacuate instead of delivering into fire
+c66b1898e ums-batch --ab: two-arm A/B comparison from one jar
+1aa2b2a93 Wounded-dragoon kite behind env flag (A/B-ready)
+56287e87a Wounded-dragoon kite v2: edge hold during cooldown only
+21dda1291 Formation hold stack: medoid anchor, closing apex, frozen dress slots
+96772094f Final review fixes S1+S3: settle guards, slot lifetime, dead code/docs
+24a10bf79 Final review fixes S2: compare-ab correctness, --ab validation, guards
+059f23a6d Final review fixes S1 (FormationStandard): scoped siege/anchor
+056da6827 Pack anchor is the enemy medoid of the four nearest warriors
+86df0c2d9 Anchor and creep on warrior medoids, not worker-inclusive means
+7a2ec94d2 Revert formation stack to ancestor geometry
+b54739fda Formation anchor: mean of five nearest enemies within 11 tiles
+04a1bbef1 Apex bearing from pack centroid, not vanguard exemplar
+```
+
+## Key files
+
+- `src/Micro/Formation/FormationStandard.scala` - formation geometry
+  (vanguard anchor, enemyMean face/apex, arcSlots, placements audit call).
+- `src/Micro/Actions/Combat/Decisionmaking/Combat.scala` - duel dispatch
+  (techniques, pushThrough, kite env gate, TempUnitLog hook at perform end).
+- `src/Tactic/Squads/SquadAutomation.scala` - send(): march terminus =
+  formation slot (the ancestor movement mechanism).
+- `src/Debugging/TempUnitLog.scala` - rule-41 diagnostic helper (keep the
+  call site; disable via env, do not delete).
+- `src/Information/Battles/Army.scala` - global strength reads (AS/ASU).
+- `scripts/ums-batch.sh` + `scripts/compare-ab.py` - A/B harness.
