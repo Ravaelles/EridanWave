@@ -11,6 +11,7 @@ in the summary files alongside these averages.
 """
 
 import csv
+import re
 import sys
 from collections import defaultdict
 
@@ -52,6 +53,10 @@ def aggregate(rows):
                 dest["T"] += 1
             for key in ("killed", "lost", "hits", "waste"):
                 value = num(row.get(key))
+                if value is None and key == "waste":
+                    # duel rows carry the whole VolleyWaste summary line
+                    match = re.search(r"(\d+)f total", row.get(key) or "")
+                    value = float(match.group(1)) if match else None
                 if value is not None:
                     dest[key].append(value)
     return per_map, total

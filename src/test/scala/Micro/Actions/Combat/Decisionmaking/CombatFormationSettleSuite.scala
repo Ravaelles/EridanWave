@@ -14,13 +14,16 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! Combat.shouldSettleFormation(combatEval = 3.5, squadEngagedUpon = false))
   }
 
-  test("a shields-spent dragoon kites only when the experiment is enabled") {
+  test("a shields-spent dragoon kites only when enabled and unable to fire yet") {
     assert(Combat.woundedKiteMaxShields == 5)
-    assert(Combat.woundedDragoonKites(shields = 5, enabled = true))
-    assert(Combat.woundedDragoonKites(shields = 0, enabled = true))
-    assert( ! Combat.woundedDragoonKites(shields = 6, enabled = true))
-    assert( ! Combat.woundedDragoonKites(shields = 80, enabled = true))
-    assert( ! Combat.woundedDragoonKites(shields = 0, enabled = false))
+    assert(Combat.woundedKiteMinCooldown == 7)
+    assert(Combat.woundedDragoonKites(shields = 5, cooldownLeft = 7, enabled = true))
+    assert(Combat.woundedDragoonKites(shields = 0, cooldownLeft = 40, enabled = true))
+    assert( ! Combat.woundedDragoonKites(shields = 6, cooldownLeft = 40, enabled = true))
+    assert( ! Combat.woundedDragoonKites(shields = 80, cooldownLeft = 40, enabled = true))
+    assert( ! Combat.woundedDragoonKites(shields = 5, cooldownLeft = 6, enabled = true))
+    assert( ! Combat.woundedDragoonKites(shields = 0, cooldownLeft = 0, enabled = true))
+    assert( ! Combat.woundedDragoonKites(shields = 0, cooldownLeft = 40, enabled = false))
   }
 
   test("contact releases the hold absolutely, whatever the local ratio") {
