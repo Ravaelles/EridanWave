@@ -2,6 +2,11 @@
 
 ## Run games - only these two ways, never bare StarCraft
 
+- Agent verification games ALWAYS run headless (no `--visible`);
+  `--visible` is the owner's mode only, never the agent's (owner
+  order 2026-12-20 after an agent-launched visible game). Verify
+  visible-only features by the no-crash headless path plus unit
+  suites; the owner eyeballs the pixels.
 - `bash build-jar.sh && bash scripts/run.sh --map=<path> [--headless ...]`:
   THE way, always chained in one command - the foreground build
   guarantees the game plays the current tree. run.sh also rebuilds in
