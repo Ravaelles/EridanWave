@@ -38,6 +38,16 @@ class FormationStandardSuite extends AnyFunSuite {
     assert(FormationStandard.medoid(Seq.empty).isEmpty)
   }
 
+  test("the enemy anchor is the medoid of the four nearest warriors") {
+    val centroid = Pixel(0, 0)
+    // four near enemies in a clump + one far flank outlier: the far
+    // one never enters the average, the medoid sits in the clump
+    val foes = Seq(Pixel(3200, 0), Pixel(320, 0), Pixel(352, 0), Pixel(320, 32), Pixel(288, 0))
+    assert(FormationStandard.enemyMedoid(centroid, foes).contains(Pixel(320, 0)))
+    assert(FormationStandard.enemyMedoid(centroid, Seq.empty).isEmpty)
+    assert(FormationStandard.enemyMedoid(centroid, Seq(Pixel(100, 0))).contains(Pixel(100, 0)))
+  }
+
   test("the apex sits at the closing radius from the enemy, not a pace step ahead") {
     // path tiles at 100/200/300px from the face; the rank wants 210px
     assert(FormationStandard.apexIndexForRadius(Seq(100.0, 200.0, 300.0), targetRadiusPx = 210.0).contains(1))

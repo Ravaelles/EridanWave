@@ -199,20 +199,23 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
       // its radius - a siege line across the map must not re-root here.
       val terranSieged = With.enemies.exists(_.isTerran) && With.units.enemy.exists(e =>
         e.alive && Terran.SiegeTankSieged(e) && e.pixel.pixelDistance(group.centroidGround) <= 20.0 * 32)
-      // Pack anchor: nearest tracked enemy warrior to the pack centroid,
-      // scoped to formation range (the closing apex dresses from the
-      // moment he stands inside it - long before targetsNear exists).
-      val packAnchor = Maff.minBy(With.units.enemy.view.filter(e =>
-        e.likelyStillThere && e.unitClass.isWarrior))(e => e.pixel.pixelDistance(group.centroidGround))
-      val packAnchorInRange = packAnchor.filter(a =>
-        group.centroidGround.pixelDistance(a.pixel) <= CrescentLine.formationRangeTiles(terranSieged) * 32)
+      // Pack anchor: medoid of the four nearest tracked enemy warriors
+      // to the pack centroid (owner order 2026-12-21): a single flank
+      // warrior as anchor rotated the whole arc sideways; the enemy
+      // medoid is the mass the formation actually faces. Scoped to
+      // formation range (the closing apex dresses from the moment the
+      // nearest enemy mass stands inside it - long before targetsNear).
+      val packAnchorPx = FormationStandard.enemyMedoid(group.centroidGround,
+        With.units.enemy.view.filter(e => e.likelyStillThere && e.unitClass.isWarrior).map(_.pixel).toSeq)
+      val packAnchorInRange = packAnchorPx.filter(p =>
+        group.centroidGround.pixelDistance(p) <= CrescentLine.formationRangeTiles(terranSieged) * 32)
       // One floor for both apex deciders: ranged groups dress at their
       // kernel floor, melee groups at CrescentLine.meleeFloorTiles (10).
       val floorTiles = if (keyUnits.exists(u => ! u.unitClass.melee)) CrescentLine.rangedFloorTiles else CrescentLine.meleeFloorTiles
       val packPixels = keyUnits.map(u => (u.pixel.x.toDouble, u.pixel.y.toDouble)).toSeq
       val closingApex: Option[Pixel] =
         if (style == FormationStyleDisengage) None
-        else packAnchorInRange.map { anchorUnit =>
+        else packAnchorInRange.map { anchorPx =>
           // Closing-rank apex (owner order 2026-12-21): the arc dresses
           // at the pack's CURRENT average gap to the enemy anchor
           // (minus the closing margin), floored at ten tiles from that
@@ -221,9 +224,9 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
           // the enemy's reach. Built directly at the radius, not taken
           // from the goal path: when the pack is already inside the
           // floor, the path has no tile at the radius to pick.
-          val avgGap = CrescentLine.packGapToAnchor(packPixels, (anchorUnit.pixel.x.toDouble, anchorUnit.pixel.y.toDouble))
+          val avgGap = CrescentLine.packGapToAnchor(packPixels, (anchorPx.x.toDouble, anchorPx.y.toDouble))
           val targetRadiusPx = CrescentLine.closingRadius(avgGap, CrescentLine.rankRadius(terranSieged), floorTiles = floorTiles) * 32
-          FormationStandard.apexPointAtRadius(anchorUnit.pixel, anchorCentroid, targetRadiusPx)
+          FormationStandard.apexPointAtRadius(anchorPx, anchorCentroid, targetRadiusPx)
         }
       val apexI = closingApex match {
         case Some(_) => None
@@ -243,7 +246,7 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
       // apex exists it is measured from the anchor, so the arc center
       // is the anchor itself (radius holds by construction); otherwise
       // the threat-centroid candidate, then path fallbacks.
-      face      = if (closingApex.isDefined) packAnchorInRange.get.pixel
+      face      = if (closingApex.isDefined) packAnchorInRange.get
         else faceCandidate.getOrElse(?(
           style == FormationStyleDisengage,
           anchorCentroid,
@@ -450,6 +453,12 @@ object FormationStandard {
     val points = pixels.toSeq
     Maff.minBy(points)(candidate => points.view.map(candidate.pixelDistance).sum)
   }
+
+  /** Enemy anchor (owner order 2026-12-21): medoid of the four enemy
+    * pixels nearest our pack centroid - the mass we actually face,
+    * robust to one skewed flank warrior rotating the whole arc. */
+  def enemyMedoid(centroid: Pixel, enemyPixels: Seq[Pixel]): Option[Pixel] =
+    medoid(enemyPixels.sortBy(_.pixelDistance(centroid)).take(4))
 
   /**
    * Apex index for a target arc radius (pure pixels for the suite):
