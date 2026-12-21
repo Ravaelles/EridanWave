@@ -33,7 +33,7 @@ abstract class Action {
       }
       perform(unit)
       if (unit.ready) {
-        previousCredit.foreach(unit.agent.act)
+        previousCredit.foreach(unit.agent.restoreAction)
       }
     }
     val performance = actionPerformance

@@ -45,15 +45,21 @@ object BeDarkTemplar extends Action with UnitBehavior {
 
     // Cannon-safe engagement (see cannonSafeTiles): take the clear
     // shot while every completed cannon/sunken is at least the safe
-    // floor away; inside the ring, generic Combat keeps the hull
-    // out through its own flee verdict, unchanged.
-    if (unit.readyForAttackOrder) {
+    // floor away - from BOTH the hull now and the target it would
+    // close on (a target near a cannon drags the DT into its range
+    // even when the DT itself starts outside). Inside the ring,
+    // generic Combat keeps the hull out through its own flee verdict,
+    // unchanged. Skipped when the mine snipe above already claimed
+    // this frame's target.
+    if (unit.readyForAttackOrder && unit.agent.toAttack.isEmpty) {
       val statics = unit.matchups.enemies.view.filter(e =>
         e.alive && e.complete && e.isAny(Protoss.PhotonCannon, Zerg.SunkenColony))
-      val nearestStaticTiles = Maff.minBy(statics)(unit.pixelDistanceEdge(_))
-        .map(unit.pixelDistanceEdge(_).toDouble / 32.0).getOrElse(Double.PositiveInfinity)
-      if (mayEngagePastStatic(nearestStaticTiles)) {
-        Maff.minBy(unit.matchups.targetsInRange.view.filter(t => ! t.unitClass.isBuilding))(_.totalHealth)
+      def nearestStaticTilesTo(p: ProxyBwapi.UnitInfo.UnitInfo): Double =
+        Maff.minBy(statics)(p.pixelDistanceEdge(_))
+          .map(p.pixelDistanceEdge(_).toDouble / 32.0).getOrElse(Double.PositiveInfinity)
+      if (mayEngagePastStatic(nearestStaticTilesTo(unit))) {
+        Maff.minBy(unit.matchups.targetsInRange.view.filter(t =>
+          ! t.unitClass.isBuilding && mayEngagePastStatic(nearestStaticTilesTo(t))))(_.totalHealth)
           .foreach(target => {
             unit.agent.toAttack = Some(target)
             unit.agent.act(this)

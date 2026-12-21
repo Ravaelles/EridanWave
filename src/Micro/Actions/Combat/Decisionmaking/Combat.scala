@@ -84,8 +84,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       periodFrames = unit.cooldownMaxAirGround,
       latencyFrames = With.latency.latencyFrames,
       isMelee = unit.unitClass.melee,
-      squadFought = With.units.ours.exists(o =>
-        o.alive && o.unitClass.isWarrior && With.framesSince(o.lastFrameStartingAttack) <= Debugging.VolleyWaste.meleeIdleWindowFrames),
+      squadFought = Combat.squadFoughtRecently,
       movedTilesLookback = unit.pixelDistanceCenter(unit.previousPixel(Debugging.VolleyWaste.idleLookbackFrames)) * Mathematics.Maff.inv32,
       totalHealth = unit.totalHealth)
     if (unit.unitClass.isWarrior) Debugging.HitsTaken.bump(unit.id, unit.unitClass.toString, unit.totalHealth)
@@ -457,7 +456,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         unit.agent.perch.clear()
       }
       if (pushThrough) {
-        unit.agent.act(if (settleBeforeContact && ! nudged) "Settle" else "Push")
+        unit.agent.act(if (settleBeforeContact && ! (nudged && nudgedTowards)) "Settle" else "Push")
         applySeparationForces()
         if (unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attackIfReady()) {
           applyForce(Forces.travel, Potential.towards(unit, unit.agent.station.pixel.orElse(unit.agent.perch.pixel).getOrElse(unit.agent.destinationNext())))
@@ -518,9 +517,26 @@ object Combat {
   val formationSettleCombatEvalMax: Double = 2.8
 
   /** Settle-into-formation predicate (pure numbers for the suite):
-    * weaker than double locally AND no contact yet. Once the squad is
-    * engaged upon, settling is never forced - the duel machine owns
-    * the hulls from the first shots on. */
+    * below 280% local superiority AND no contact yet. Once the squad
+    * is engaged upon, settling is never forced - the duel machine
+    * owns the hulls from the first shots on. */
   def shouldSettleFormation(combatEval: Double, squadEngagedUpon: Boolean): Boolean =
     ! squadEngagedUpon && combatEval < formationSettleCombatEvalMax
+
+  // Pack-fought flag for the VolleyWaste idle channel: any warrior has
+  // started an attack inside the idle window. Frame-memoized - the
+  // per-unit Combat.perform feed used to rescan the whole army per
+  // hull per frame. (Global, not squad-scoped: the pack is the army
+  // on duel maps; name kept from the ledger.)
+  private var squadFoughtFrame: Int = Int.MinValue
+  private var squadFoughtValue: Boolean = false
+
+  def squadFoughtRecently: Boolean = {
+    if (squadFoughtFrame != With.frame) {
+      squadFoughtFrame = With.frame
+      squadFoughtValue = With.units.ours.exists(o =>
+        o.alive && o.unitClass.isWarrior && With.framesSince(o.lastFrameStartingAttack) <= Debugging.VolleyWaste.meleeIdleWindowFrames)
+    }
+    squadFoughtValue
+  }
 }
