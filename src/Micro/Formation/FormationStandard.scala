@@ -168,14 +168,19 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
         if (tile.zone.edges.exists(e => e.radiusPixels < groupWidthPixels / 4 && e.contains(tile.center))) output *= 100
         output
       }
-      // Enemy-mean anchor (owner order 2026-12-21): mean position of the
-      // five nearest enemy warriors inside eleven tiles of our centroid.
-      // A single nearest hull as face flipped identity frame-to-frame
-      // and rotated the whole arc; the mean of five moves smoothly, and
-      // the apex is built from that same point at the pack's current
-      // gap (minus one tile), so the arc dresses where the pack is.
-      val enemyMean = FormationStandard.meanOfNearest(group.centroidGround,
-        With.units.enemy.view.filter(e => e.likelyStillThere && e.unitClass.isWarrior).map(_.pixel).toSeq)
+      // Enemy-mass anchor (owner order 2026-12-21): mean position of ALL
+      // enemy warriors inside twenty tiles of our centroid - the local
+      // enemy centroid, so face/apex always agree with where the enemy
+      // mass actually is. The previous five-nearest-inside-11-tiles mean
+      // measured empty at the first formation on 16Drag (one enemy
+      // inside twenty tiles at f25), leaving the ancestor goal-path
+      // face in charge 78 degrees off the enemy centroid - and the
+      // frozen slot then held that wrong angle until contact. The apex
+      // is built from that same mean point at the pack's current gap
+      // (minus one tile), so the arc dresses where the pack is.
+      val enemyMean = FormationStandard.meanWithin(group.centroidGround,
+        With.units.enemy.view.filter(e => e.likelyStillThere && e.unitClass.isWarrior).map(_.pixel).toSeq,
+        radiusPx = FormationStandard.enemyAnchorRadiusPx)
       val apexI = Maff.minBy(goalPathTiles.indices)(i => scoreApex(i, goalPathTiles(i)))
       apex      = enemyMean match {
         case Some(meanPx) if style != FormationStyleDisengage =>
@@ -356,14 +361,18 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
 
 object FormationStandard {
 
+  /** Enemy-anchor search radius (owner order 2026-12-21): twenty
+    * tiles around our centroid - wide enough that the local enemy
+    * centroid exists from the first formation on close-spawn maps. */
+  val enemyAnchorRadiusPx: Double = 20.0 * 32
+
   /**
-   * Mean position of the nearest enemy pixels (pure pixels for the
-   * suite): up to `count` nearest inside `radiusPx` of our centroid,
-   * averaged. None when nobody is inside the radius.
+   * Mean position of ALL enemy pixels inside `radiusPx` of our
+   * centroid (pure pixels for the suite): the local enemy centroid.
+   * None when nobody is inside the radius.
    */
-  def meanOfNearest(origin: Pixel, enemyPixels: Seq[Pixel], count: Int = 5, radiusPx: Double = 11.0 * 32): Option[Pixel] = {
+  def meanWithin(origin: Pixel, enemyPixels: Seq[Pixel], radiusPx: Double): Option[Pixel] = {
     val near = enemyPixels.filter(p => p.pixelDistance(origin) <= radiusPx)
-      .sortBy(_.pixelDistance(origin)).take(count)
     if (near.isEmpty) None else Some(near.foldLeft(Pixel(0, 0))(_ + _) / near.size)
   }
 

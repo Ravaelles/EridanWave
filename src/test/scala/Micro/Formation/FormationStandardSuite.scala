@@ -5,18 +5,20 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class FormationStandardSuite extends AnyFunSuite {
 
-  test("the enemy anchor is the mean of the five nearest warriors inside eleven tiles") {
+  test("the enemy anchor is the mean of all warriors inside twenty tiles") {
+    assert(FormationStandard.enemyAnchorRadiusPx == 20.0 * 32)
     val centroid = Pixel(0, 0)
-    val foes = Seq(Pixel(3200, 0), Pixel(320, 0), Pixel(352, 0), Pixel(320, 32), Pixel(288, 0), Pixel(352, 32))
-    // five nearest inside 11 tiles (352px): 320,352,288,320x32,352x32 -> mean x=320 (3200 ignored, 352x32 is 5th/6th by distance)
-    val mean = FormationStandard.meanOfNearest(centroid, foes).get
-    assert(math.abs(mean.x - 320) <= 32)
-    assert(mean.y >= 0 && mean.y <= 32)
-    // beyond eleven tiles nobody counts
-    assert(FormationStandard.meanOfNearest(centroid, Seq(Pixel(400, 0))).isEmpty)
-    assert(FormationStandard.meanOfNearest(centroid, Seq.empty).isEmpty)
-    // fewer than five: mean of what exists
-    assert(FormationStandard.meanOfNearest(centroid, Seq(Pixel(100, 0), Pixel(300, 0))).contains(Pixel(200, 0)))
+    val radius = FormationStandard.enemyAnchorRadiusPx
+    // beyond twenty tiles nobody counts
+    assert(FormationStandard.meanWithin(centroid, Seq(Pixel(650, 0)), radiusPx = radius).isEmpty)
+    assert(FormationStandard.meanWithin(centroid, Seq.empty, radiusPx = radius).isEmpty)
+    // inside: mean of ALL of them, not just the five nearest -
+    // seven hulls must average to the pack centroid, not a flank subset
+    val foes = Seq(Pixel(100, 0), Pixel(200, 0), Pixel(300, 0), Pixel(400, 0), Pixel(500, 0), Pixel(600, 0), Pixel(0, 600))
+    val mean = FormationStandard.meanWithin(centroid, foes, radiusPx = radius).get
+    assert(mean == Pixel(300, 85)) // x: 2100/7, y: 600/7 truncated by Pixel division
+    // a single hull inside the radius is its own centroid (first-formation case)
+    assert(FormationStandard.meanWithin(centroid, Seq(Pixel(320, 160)), radiusPx = radius).contains(Pixel(320, 160)))
   }
 
   test("the apex sits at the exact radius on the anchor-to-pack bearing") {

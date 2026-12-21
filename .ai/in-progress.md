@@ -14,9 +14,13 @@ and what remains open, so work can resume after a context refresh.
 
 Formation geometry is the ANCESTOR geometry plus two measured changes:
 - Anchor: vanguard centroid (ancestor weighted exemplar), NOT medoid.
-- Enemy anchor/face: mean position of the five nearest enemy warriors
-  inside 11 tiles of our pack centroid (`FormationStandard.meanOfNearest`),
-  falling back to nearest target / ancestor path face.
+- Enemy anchor/face: mean position of ALL enemy warriors inside
+  20 tiles of our pack centroid (`FormationStandard.meanWithin`,
+  owner order 2026-12-21 evening), falling back to nearest target /
+  ancestor path face. The earlier five-nearest-inside-11-tiles mean
+  measured empty at the first formation on 16Drag (f25: one enemy
+  inside 20 tiles), leaving the ancestor goal-path face 78 degrees
+  off the enemy centroid - the "standing sideways" reports.
 - Apex: when that mean exists, apex is built directly at the pack's
   current gap (minus 1 tile) from the mean along the mean->pack-centroid
   bearing (`apexPointAtRadius` from `group.centroidGround` - a smooth
@@ -59,9 +63,20 @@ holding, 16Drag ALL temp-log): distance to the held slot on the last
 Settle sample before the break, and the break frame itself.
 - Contact-only settle, no freeze: break median f53, last-Settle
   distance mean 176.8px / median 78px (slots jumped at the f52 rebuild).
-- + frozen slot (current): break median f87, mean 28.7px / median
-  12.5px, min held distance median 4px. Two back-rank hulls remain
-  ~116-120px out (assigned slots ~300px ahead, contact at ~87f).
+- + frozen slot, ancestor-facing slots (previous commit): break
+  median f87, mean 28.7px / median 12.5px, min held median 4px.
+- Face-angle audit (FormationPathAudit, unthrottled, enemy20/enemyAll
+  logged; early <300f): 5-nearest/11t face vs enemy-all centroid
+  median 13deg / mean 16deg / max 78deg (f25 first formation).
+  MEAN20 (current): median 0deg / mean 1deg / max 9deg; first
+  formation f25 already Engage with face = enemy centroid.
+  Cost on 16Drag: correct-angle arc slots sit ~180-450px from spawn
+  positions, contact at ~f72 arrives before dressing finishes
+  (last-Settle mean 183px) - physics of the close-spawn map, not a
+  gate problem. Two variants measured worse and reverted: centroid
+  gap for the apex radius (216px) and ancestor apex with MEAN20 face
+  (228px, break f54). Batch x5 MEAN20: 1W-3L + 1 NOATTACH (kills
+  57:53) - weak but inside mirror variance at this n; not verdicted.
 - Pre-formation hold experiment (hold frames 0-25 before the first
   tactic tick): measured WORSE (mean 51.1px / median 41px) - reverted.
 - First duel act overall is still frame 0 (Chase/Approach before any

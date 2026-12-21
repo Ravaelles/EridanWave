@@ -26,9 +26,20 @@ object FormationPathAudit {
     * numerator that decides whether march terminus is a slot or the
     * raw vicinity point. */
   def logPlacements(group: FriendlyUnitGroup, style: String, anchor: Pixel, apex: Pixel, face: Pixel, placed: Int, total: Int): Unit = {
-    if (With.frame - lastPlacementsFrame.getOrElse(group, -240) < 240) return
+    // No throttle in audit mode (2026-12-21): the 240-frame throttle
+    // hid the whole approach phase (frames 26-87), which is exactly
+    // where the dress geometry is decided. Audit runs are opt-in.
     lastPlacementsFrame(group) = With.frame
-    With.logger.debug(s"FormationPlacements group=$group style=$style anchor=$anchor apex=$apex face=$face placed=$placed/$total")
+    // Enemy-mass reference points (audit only, 2026-12-21): the mean of
+    // ALL enemy warriors and of those inside twenty tiles of our
+    // centroid, so face/apex deviation from the real enemy mass can be
+    // measured from logs instead of eyeballed.
+    val enemyPixels = With.units.enemy.view.filter(e => e.likelyStillThere && e.unitClass.isWarrior).map(_.pixel).toSeq
+    def meanOf(ps: Seq[Pixel]): Pixel = if (ps.isEmpty) face else ps.foldLeft(Pixel(0, 0))(_ + _) / ps.size
+    val enemyAll = meanOf(enemyPixels)
+    val within20 = enemyPixels.filter(_.pixelDistance(group.centroidGround) <= 20.0 * 32)
+    val enemy20  = meanOf(within20)
+    With.logger.debug(s"FormationPlacements group=$group style=$style anchor=$anchor apex=$apex face=$face enemy20=$enemy20 enemy20N=${within20.size} enemyAll=$enemyAll placed=$placed/$total")
   }
 
   /** Per-game reset (called from CherryVis.initialize): throttle
