@@ -51,7 +51,14 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   protected def allThreatsAbusable    : Boolean = unit.matchups.threats.forall(t => canAbuse(t) || t.pixelsToGetInRange(unit) > 24 * 5)
   protected def nudged                : Boolean = unit.agent.receivedPushPriority() > TrafficPriorities.Nudge
   protected def nudgedTowards         : Boolean = nudged && Maff.isTowards(unit.pixel, unit.agent.destinationNext(), unit.agent.receivedPushForce().radians)
-  protected def pushThrough           : Boolean = shouldEngage && unit.formationEngage.isDefined && nudged && nudgedTowards && ! unit.flying
+  // Settle into formation before contact unless locally overwhelming
+  // (owner order 2026-12-21): the pushThrough slot already travels to
+  // the station pixel, so settling reuses it instead of reviving the
+  // dead Assemble leg. Contact (squadEngagedUpon) releases the hold
+  // absolutely - after first shots the duel machine owns the hull.
+  protected def settleBeforeContact   : Boolean = Combat.shouldSettleFormation(unit.combatEval(), squadEngagedUpon)
+  protected def pushThrough           : Boolean = shouldEngage && unit.formationEngage.isDefined && ! unit.flying &&
+    ((nudged && nudgedTowards) || settleBeforeContact)
   protected def ground10              : Double  = ?(unit.flying, 0, 1)
   protected def shouldRetreat         : Boolean = techniqueIs(Fallback, Flee, Excuse)
   protected def shouldEngage          : Boolean = techniqueIs(Fight, Abuse, Scavenge)
@@ -450,7 +457,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         unit.agent.perch.clear()
       }
       if (pushThrough) {
-        unit.agent.act("Push")
+        unit.agent.act(if (settleBeforeContact && ! nudged) "Settle" else "Push")
         applySeparationForces()
         if (unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attackIfReady()) {
           applyForce(Forces.travel, Potential.towards(unit, unit.agent.station.pixel.orElse(unit.agent.perch.pixel).getOrElse(unit.agent.destinationNext())))
@@ -498,4 +505,22 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     }
     unit.unready
   }
+}
+
+object Combat {
+
+  /** Local superiority at/above which settling into formation before
+    * contact is skipped (owner order 2026-12-21, raised same day):
+    * 280% of the enemy's local value. Below that, slots first -
+    * charging at a picket screen with merely double force arrived
+    * at the main fight unformed. Only an overwhelming local
+    * advantage charges straight in. */
+  val formationSettleCombatEvalMax: Double = 2.8
+
+  /** Settle-into-formation predicate (pure numbers for the suite):
+    * weaker than double locally AND no contact yet. Once the squad is
+    * engaged upon, settling is never forced - the duel machine owns
+    * the hulls from the first shots on. */
+  def shouldSettleFormation(combatEval: Double, squadEngagedUpon: Boolean): Boolean =
+    ! squadEngagedUpon && combatEval < formationSettleCombatEvalMax
 }
