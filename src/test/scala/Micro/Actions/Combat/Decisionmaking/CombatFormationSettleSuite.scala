@@ -4,12 +4,13 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class CombatFormationSettleSuite extends AnyFunSuite {
 
-  test("weaker than double locally settles before contact") {
-    assert(Combat.formationSettleCombatEvalMax == 2.0)
+  test("weaker than 280 percent locally settles before contact") {
+    assert(Combat.formationSettleCombatEvalMax == 2.8)
     assert(Combat.shouldSettleFormation(combatEval = 0.5, squadEngagedUpon = false))
     assert(Combat.shouldSettleFormation(combatEval = 1.0, squadEngagedUpon = false))
-    assert(Combat.shouldSettleFormation(combatEval = 1.99, squadEngagedUpon = false))
-    assert( ! Combat.shouldSettleFormation(combatEval = 2.0, squadEngagedUpon = false))
+    assert(Combat.shouldSettleFormation(combatEval = 2.0, squadEngagedUpon = false))
+    assert(Combat.shouldSettleFormation(combatEval = 2.79, squadEngagedUpon = false))
+    assert( ! Combat.shouldSettleFormation(combatEval = 2.8, squadEngagedUpon = false))
     assert( ! Combat.shouldSettleFormation(combatEval = 3.5, squadEngagedUpon = false))
   }
 

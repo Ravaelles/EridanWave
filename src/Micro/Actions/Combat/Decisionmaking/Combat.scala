@@ -510,10 +510,12 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
 object Combat {
 
   /** Local superiority at/above which settling into formation before
-    * contact is skipped (owner order 2026-12-21): 200% of the enemy's
-    * local value - only an overwhelming local advantage charges
-    * straight in; anything less dresses its slots first. */
-  val formationSettleCombatEvalMax: Double = 2.0
+    * contact is skipped (owner order 2026-12-21, raised same day):
+    * 280% of the enemy's local value. Below that, slots first -
+    * charging at a picket screen with merely double force arrived
+    * at the main fight unformed. Only an overwhelming local
+    * advantage charges straight in. */
+  val formationSettleCombatEvalMax: Double = 2.8
 
   /** Settle-into-formation predicate (pure numbers for the suite):
     * weaker than double locally AND no contact yet. Once the squad is
