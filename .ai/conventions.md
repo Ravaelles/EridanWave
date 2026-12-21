@@ -144,3 +144,25 @@ machinery and fix nothing retroactively.
     via env, comment out rather than delete). Owner order
     2026-12-21, after three rounds of formation fixes that
     theorized past the unit's actual behavior.
+42. **Prove before you fix; one variable at a time.** Before any
+    behavior change, name the metric that decides success (e.g.
+    median distance-to-station in the first 300 frames, arrivals
+    at <=48px, station jump rate) and baseline it from logs
+    BEFORE touching code. Change exactly one mechanism per
+    attempt (anchor OR apex OR gate OR assignment - never a
+    stack), re-measure the same metric, and revert the change
+    if it does not move; do not layer the next hypothesis on
+    top of an unproven one. Distinguish proven defects (log
+    evidence) from hypotheses in commits and reports; a
+    hypothesis is labeled as such and earns implementation only
+    through a discriminating experiment (A/B, frozen-variable
+    run, audit line). After two failed attempts on the same
+    symptom, ONLY measurement instrumentation may land until
+    the mechanism is evidenced (rule 41 is the instrument).
+    Owner order 2026-12-21, after the formation saga: six
+    rounds of stacked gates and geometry changes, each
+    individually plausible, none measured against a predefined
+    criterion - convergence took longer than the mechanism
+    itself warranted. W-L at small n and visual impressions
+    are never the metric; the metric is chosen from the logs
+    first, then the game is run.

@@ -211,3 +211,54 @@ b54739fda Formation anchor: mean of five nearest enemies within 11 tiles
   call site; disable via env, do not delete).
 - `src/Information/Battles/Army.scala` - global strength reads (AS/ASU).
 - `scripts/ums-batch.sh` + `scripts/compare-ab.py` - A/B harness.
+
+## Why this took six rounds (post-mortem, owner order 2026-12-21)
+
+The formation saga consumed many turns and several commits without
+converging, while smaller tasks around it landed cleanly. Causes,
+in order of damage:
+
+1. **Gates instead of measurements.** Each "units don't form up"
+   report was answered with a new gate/branch (settle verdicts,
+   thresholds, latch, dress leg) instead of first measuring the
+   movement orders themselves. The temp-unit log - added only at
+   round three - immediately showed the real early behavior
+   (Approach/Reposition dominating from frame 0, stations moving
+   under settling hulls). Rule 41 now mandates this, but the
+   deeper error was treating every symptom as a missing condition
+   rather than as missing evidence.
+2. **Stacked variables.** Anchor, apex geometry, face selection,
+   settle gates, slot freezing and creep were changed in
+   overlapping combinations, so no outcome could be attributed to
+   any one change. Several changes also cancelled each other
+   (settle travel vs push override vs charge preemption).
+3. **Root-cause claims ahead of causal proof.** "Moving slots"
+   and "push override" were stated as causes from correlational
+   logs; the push-override reading had an equally consistent
+   alternative (the target force in the same branch), and the
+   moving-slot theory was never tested with a frozen-slot
+   experiment before being built upon. Proven defects (flicker,
+   dress shadowing) were real but secondary.
+4. **No acceptance metric defined upfront.** "Looks better" and
+   W-L at n=3-5 (mirror variance larger than any effect) were
+   used as verdicts for several rounds. The arrival-based
+   criteria (median distance-to-station early, arrivals <=48px,
+   station jump rate) existed only from the temp-log work on.
+5. **Environment noise treated as signal.** Attach flakes
+   (dead clients, UNKNOWN rows, stale temp logs) repeatedly
+   masqueraded as behavior changes and poisoned measurements;
+   two "regressions" during the saga were attach flakes.
+6. **Geometry treated as one blob.** Anchor (medoid vs vanguard),
+   apex selection, face selection, slot arc generation, slot
+   assignment and movement dispatch are separate decisions with
+   separate failure modes; changing them together made the
+   90-degree reports undiagnosable until each was measured
+   separately (audit lines for geometry, temp log for movement).
+
+Process fix (conventions rule 42, same commit): define the
+metric before the change, baseline it, change ONE variable,
+re-measure, and revert the change if the metric does not move.
+After two failed attempts on the same symptom, code changes
+stop and only measurement instrumentation lands until the
+mechanism is evidenced - the temp log is that instrument, and
+it should have been the first step, not the third.
