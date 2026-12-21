@@ -23,6 +23,9 @@
 #     family sweeps ("do all dragoon maps pass?"), --maps for A/B duels.
 #   --times: how many games per map (default 1 - survey once; pass 2+
 #     only for A/B verdicts on the tuned map, never for a pass check).
+#   --ab=<ENVNAME>: A/B comparison - run the batch twice from one jar,
+#     arm A with ENVNAME unset and arm B with ENVNAME=1, then print the
+#     side-by-side rollup (see the AB block below + compare-ab.py).
 #   --log-dir: where per-game logs land (default out/ums-vs-<timestamp>):
 #     <slug>--<i>.run.log (run.sh stdout: result, kills/lost, flap, waste),
 #     <slug>--<i>.game.log (the debug trace), <slug>--<i>.errors.json.
@@ -38,6 +41,40 @@ set -u
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
+
+# --ab=<ENVNAME>: two-arm A/B comparison from ONE jar (owner order):
+# arm A runs with ENVNAME unset, arm B with ENVNAME=1, same maps/times;
+# the bot reads the env at startup, so arms differ only by the flag,
+# never by a rebuild between them. Logs land in <base>/A and <base>/B
+# (base = --log-dir or out/ab-<timestamp>); the side-by-side rollup
+# prints at the end (scripts/compare-ab.py). Children recurse into
+# this same script with the --ab arg stripped (ERIDANWAVE_AB_CHILD).
+AB_NAME=""
+for arg in "$@"; do case "$arg" in --ab=*) AB_NAME="${arg#--ab=}" ;; esac; done
+if [ -n "$AB_NAME" ] && [ -z "${ERIDANWAVE_AB_CHILD:-}" ]; then
+  case "$AB_NAME" in
+    [A-Za-z_]*[!A-Za-z0-9_]*|"") echo "ums-batch: --ab needs a valid env name, got '$AB_NAME'" >&2; exit 2 ;;
+  esac
+  CHILD_ARGS=()
+  AB_BASE=""
+  for arg in "$@"; do
+    case "$arg" in
+      --ab=*) ;;
+      --log-dir=*) AB_BASE="${arg#--log-dir=}" ;;
+      *) CHILD_ARGS+=("$arg") ;;
+    esac
+  done
+  [ -n "$AB_BASE" ] || AB_BASE="out/ab-$(date +%Y%m%d-%H%M%S)"
+  echo "ums-batch --ab=$AB_NAME: arm A ($AB_NAME unset) -> $AB_BASE/A"
+  env -u "$AB_NAME" ERIDANWAVE_AB_CHILD=1 bash scripts/ums-batch.sh "${CHILD_ARGS[@]}" --log-dir="$AB_BASE/A"
+  ARM_A_EXIT=$?
+  echo "ums-batch --ab=$AB_NAME: arm B ($AB_NAME=1) -> $AB_BASE/B"
+  env "$AB_NAME=1" ERIDANWAVE_AB_CHILD=1 bash scripts/ums-batch.sh "${CHILD_ARGS[@]}" --log-dir="$AB_BASE/B"
+  ARM_B_EXIT=$?
+  python3 scripts/compare-ab.py "$AB_BASE/A/summary.tsv" "$AB_BASE/B/summary.tsv" "$AB_NAME"
+  if [ "$ARM_A_EXIT" -ne 0 ] || [ "$ARM_B_EXIT" -ne 0 ]; then exit 1; fi
+  exit 0
+fi
 
 TIMEOUT=""
 TIMEOUT_GIVEN=0
