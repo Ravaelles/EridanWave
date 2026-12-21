@@ -8,9 +8,10 @@ package Lifecycle
  */
 object We {
 
-  def protoss(): Boolean = With.self.isProtoss
+  // Null-guarded: With.self is unset until onStart.
+  def protoss(): Boolean = With.self != null && With.self.isProtoss
 
-  def terran(): Boolean = With.self.isTerran
+  def terran(): Boolean = With.self != null && With.self.isTerran
 
-  def zerg(): Boolean = With.self.isZerg
+  def zerg(): Boolean = With.self != null && With.self.isZerg
 }

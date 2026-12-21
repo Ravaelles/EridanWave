@@ -148,20 +148,21 @@ object ConfigurationLoader {
    */
   private def cherryVisFlagOverride(): Option[Boolean] = {
     // Canonical eridanwave.* names; legacy purplewave.* still accepted
-    // (external launchers may set either spelling).
-    val fromProperty  = Option(System.getProperty("eridanwave.cherryvis"))
-                          .orElse(Option(System.getProperty("purplewave.cherryvis")))
-    val fromEnv       = scala.sys.env.get("ERIDANWAVE_CHERRYVIS")
-                          .orElse(scala.sys.env.get("PURPLEWAVE_CHERRYVIS"))
-    fromProperty.orElse(fromEnv).flatMap(raw => {
-      raw.trim.toLowerCase match {
-        case "1" | "true" | "yes" => Some(true)
-        case "0" | "false" | "no" => Some(false)
-        case _ =>
-          With.logger.warn(f"Ignoring invalid CherryVis flag value: $raw (want 1/true/yes or 0/false/no)")
-          None
-      }
-    })
+    // (external launchers may set either spelling). First valid value
+    // in precedence order wins - a present-but-garbage canonical name
+    // must not shadow a valid legacy spelling behind it.
+    val candidates = Seq(
+      Option(System.getProperty("eridanwave.cherryvis")),
+      Option(System.getProperty("purplewave.cherryvis")),
+      scala.sys.env.get("ERIDANWAVE_CHERRYVIS"),
+      scala.sys.env.get("PURPLEWAVE_CHERRYVIS")).flatten
+    candidates.view.flatMap(raw => raw.trim.toLowerCase match {
+      case "1" | "true" | "yes" => Some(true)
+      case "0" | "false" | "no" => Some(false)
+      case _ =>
+        With.logger.warn(f"Ignoring invalid CherryVis flag value: $raw (want 1/true/yes or 0/false/no)")
+        None
+    }).headOption
   }
 
   private def setEliminationMode(): Unit = {

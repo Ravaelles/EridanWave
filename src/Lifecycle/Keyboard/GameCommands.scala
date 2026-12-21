@@ -12,6 +12,9 @@ object GameCommands {
     (20, 0), (0, 0), (0, 10), (0, 20), (0, 40), (0, 80), (0, 150), (0, 250), (0, 500))
 
   @volatile private var speedIndex  : Int     = 0
+  // Exact speed last applied (the ladder only remembers its nearest rung):
+  // re-applying frame skip must restore this, not the snapped speedMs.
+  @volatile private var lastSpeedMs : Int     = 20
   private var guiEnabled  : Boolean = true
   @volatile private var botPaused   : Boolean = false
 
@@ -22,9 +25,7 @@ object GameCommands {
    * choice wins over per-map defaults but later keyboard presets still work.
    */
   lazy val initialSpeed: Option[Int] =
-    scala.sys.env.get("ERIDANWAVE_SPEED").orElse(scala.sys.env.get("PURPLEWAVE_SPEED")).flatMap(s =>
-      try { Some(s.trim.toInt) } catch { case _: NumberFormatException => None })
-      .filter(n => n >= 0 && n <= 1000)
+    envIntInRange(n => n >= 0 && n <= 1000)("ERIDANWAVE_SPEED", "PURPLEWAVE_SPEED")
 
   /**
    * Explicit initial frame skip from --frameskip= (via ERIDANWAVE_FRAMESKIP
@@ -35,9 +36,15 @@ object GameCommands {
    * presets still take effect.
    */
   lazy val initialFrameSkip: Option[Int] =
-    scala.sys.env.get("ERIDANWAVE_FRAMESKIP").orElse(scala.sys.env.get("PURPLEWAVE_FRAMESKIP")).flatMap(s =>
-      try { Some(s.trim.toInt) } catch { case _: NumberFormatException => None })
-      .filter(n => n >= 0)
+    envIntInRange(n => n >= 0)("ERIDANWAVE_FRAMESKIP", "PURPLEWAVE_FRAMESKIP")
+
+  /** First present-and-valid env value wins, in precedence order: a
+    * present-but-garbage canonical name must not shadow a valid
+    * legacy spelling behind it. */
+  private def envIntInRange(inRange: Int => Boolean)(names: String*): Option[Int] =
+    names.flatMap(scala.sys.env.get)
+      .map(s => try Some(s.trim.toInt) catch { case _: NumberFormatException => None })
+      .collectFirst { case Some(n) if inRange(n) => n }
 
   private def gameAvailable: Boolean = With.game != null
 
@@ -52,6 +59,7 @@ object GameCommands {
     if ( ! gameAvailable) return
     try { Thread.sleep(SpeedDelayMs) } catch { case _: InterruptedException => }
     With.game.setLocalSpeed(speedMs)
+    lastSpeedMs = speedMs
     With.game.setFrameSkip(skip)
     With.game.setFrameSkip(skip) // Twice, like Atlantis: a single call is unreliable
     With.game.setGUI(skip <= 150) // Huge skips turn the GUI off, like Atlantis
@@ -68,10 +76,9 @@ object GameCommands {
     setSpeed(speed, frameSkip)
   }
 
-  /** Change frame skip, keep the current speed. */
+  /** Change frame skip, keep the current (exact) speed. */
   def setFrameSkipOnly(frameSkip: Int): Unit = {
-    val (speed, _) = speedLadder(speedIndex)
-    setSpeed(speed, frameSkip)
+    setSpeed(lastSpeedMs, frameSkip)
   }
 
   def frameSkip: Int = speedLadder(speedIndex)._2

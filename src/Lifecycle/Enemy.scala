@@ -10,11 +10,13 @@ import bwapi.Race
  */
 object Enemy {
 
-  def terran(): Boolean = With.enemies.exists(_.isTerran)
+  // Null-guarded: With.enemies is unset until onStart, and race reads
+  // must answer false (not throw) in pre-game probes.
+  def terran(): Boolean = With.enemies != null && With.enemies.exists(_.isTerran)
 
-  def protoss(): Boolean = With.enemies.exists(_.isProtoss)
+  def protoss(): Boolean = With.enemies != null && With.enemies.exists(_.isProtoss)
 
-  def zerg(): Boolean = With.enemies.exists(_.isZerg)
+  def zerg(): Boolean = With.enemies != null && With.enemies.exists(_.isZerg)
 
-  def random(): Boolean = With.enemies.exists(_.raceInitial == Race.Unknown)
+  def random(): Boolean = With.enemies != null && With.enemies.exists(_.raceInitial == Race.Unknown)
 }
