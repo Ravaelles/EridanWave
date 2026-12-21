@@ -13,7 +13,7 @@ import Micro.Actions.Protoss.BeReaver
 import Micro.Agency.Commander
 import Micro.Coordination.Pathing.MicroPathing
 import Micro.Coordination.Pushing.TrafficPriorities
-import Micro.Formation.CrescentLine
+import Micro.Formation.{CrescentLine, FormationStandard}
 import Micro.Heuristics.Potential
 import Micro.Targeting.FiltersSituational.{TargetFilterPotshot, TargetFilterVisibleInRange}
 import Micro.Targeting.Target
@@ -112,7 +112,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     * foe: release the claim so the march owns the walk again. */
   protected def creepFrozenSlot(): Unit = {
     dressHoldFrames = 0
-    nearestVisibleFoePx match {
+    // Creep toward the enemy MEDOID (four nearest warriors to our
+    // squad centroid), the same anchor the formation dresses on -
+    // per-unit nearest foes shear the line sideways as it creeps.
+    val foeCentroid = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
+    val foeMedoid = FormationStandard.enemyMedoid(foeCentroid,
+      unit.matchups.enemies.view.filter(e => e.visible && e.unitClass.isWarrior).map(_.pixel).toSeq)
+    foeMedoid match {
       case Some(foePx) =>
         frozenSlot = frozenSlot.map(slot => Combat.creepSlotToward(slot, foePx, Combat.dressCreepStepPx))
       case None =>

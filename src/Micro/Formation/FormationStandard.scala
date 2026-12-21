@@ -66,8 +66,15 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
    * formation where the pack already is instead of ahead of it, so
    * the line dresses at its own depth and walks down formed.
    */
-  val anchorCentroid      : Pixel                 = FormationStandard.medoid(keyUnits.map(_.pixel))
-    .map(_.walkablePixel).getOrElse(legacyPurpleWaveVanguardCentroid)
+  // Warriors only for the anchor: medoid over ALL ground units sits
+  // on a worker at a mineral line in ladder games (the majority
+  // members), skewing the formation bearing sideways toward home.
+  private def warriorUnits: Seq[FriendlyUnitInfo] = keyUnits.filter(_.unitClass.isWarrior).toSeq
+
+  val anchorCentroid      : Pixel                 =
+    (if (warriorUnits.nonEmpty) FormationStandard.medoid(warriorUnits.map(_.pixel)) else None)
+      .orElse(FormationStandard.medoid(keyUnits.map(_.pixel)))
+      .map(_.walkablePixel).getOrElse(legacyPurpleWaveVanguardCentroid)
   private val goalRoute = findGoalRoute
   override val flanking: Boolean = goalRoute.flanking
   val goalPath            : TilePath              = findGoalPath
@@ -212,7 +219,7 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
       // One floor for both apex deciders: ranged groups dress at their
       // kernel floor, melee groups at CrescentLine.meleeFloorTiles (10).
       val floorTiles = if (keyUnits.exists(u => ! u.unitClass.melee)) CrescentLine.rangedFloorTiles else CrescentLine.meleeFloorTiles
-      val packPixels = keyUnits.map(u => (u.pixel.x.toDouble, u.pixel.y.toDouble)).toSeq
+      val packPixels = (if (warriorUnits.nonEmpty) warriorUnits else keyUnits).map(u => (u.pixel.x.toDouble, u.pixel.y.toDouble)).toSeq
       val closingApex: Option[Pixel] =
         if (style == FormationStyleDisengage) None
         else packAnchorInRange.map { anchorPx =>
