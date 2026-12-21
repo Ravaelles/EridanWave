@@ -39,7 +39,9 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
   val targetNear          : Option[UnitInfo]      = Maff.minBy(targetsNear)(_.pixelDistanceTravelling(group.centroidGround))
   val targetTowards       : Option[UnitInfo]      = Maff.minBy(targetsTowards)(_.pixelDistanceTravelling(group.centroidGround))
   val target              : Pixel                 = targetTowards.orElse(targetNear).map(_.pixel).getOrElse(goal)
-  val threatOrigin        : Pixel                 = Maff.minBy(group.consensusPrimaryFoes.attackers.map(_.pixel))(_.pixelDistanceSquared(group.centroidKey)).getOrElse(With.scouting.enemyMuscleOrigin.center)
+  val primaryAttackerPixels: Seq[Pixel]           = group.consensusPrimaryFoes.attackers.map(_.pixel)
+  val threatOrigin        : Pixel                 = FormationStandard.threatCentroid(group.centroidKey, primaryAttackerPixels)
+    .getOrElse(Maff.minBy(primaryAttackerPixels)(_.pixelDistanceSquared(group.centroidKey)).getOrElse(With.scouting.enemyMuscleOrigin.center))
   val vanguardOrigin      : Pixel                 = if (style == FormationStyleEngage || style == FormationStyleDisengage) threatOrigin else goal
   val vanguardUnits       : Seq[FriendlyUnitInfo] = Maff.takePercentile(0.5, keyUnits)(Ordering.by(_.pixelDistanceTravelling(vanguardOrigin)))
   val vanguardCentroid    : Pixel                 = Maff.weightedExemplar(vanguardUnits.view.map(u => (u.pixel, u.subjectiveValue))).walkablePixel
@@ -167,13 +169,15 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
       }
       val apexI = Maff.minBy(goalPathTiles.indices)(i => scoreApex(i, goalPathTiles(i)))
       apex      = apexI.map(goalPathTiles(_).center).getOrElse(goal)
-      face      = targetNear.map(_.pixel).getOrElse(?(
-        style == FormationStyleDisengage,
-        vanguardCentroid,
-        apexI
-          .map(_ + 1 + Maff.div32(group.meanAttackerRange.toInt))
-          .flatMap(goalPathTiles.drop(_).lastOption).map(_.center)
-          .getOrElse(?(style == FormationStyleDisengage, vanguardCentroid, goal))))
+      face      = FormationStandard.threatCentroid(group.centroidGround, targetsNear.map(_.pixel))
+        .orElse(targetNear.map(_.pixel))
+        .getOrElse(?(
+          style == FormationStyleDisengage,
+          vanguardCentroid,
+          apexI
+            .map(_ + 1 + Maff.div32(group.meanAttackerRange.toInt))
+            .flatMap(goalPathTiles.drop(_).lastOption).map(_.center)
+            .getOrElse(?(style == FormationStyleDisengage, vanguardCentroid, goal))))
     }
   }
 
@@ -331,4 +335,34 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
   }
 
   override def toString: String = f"$group $style from $vanguardCentroid to $goal"
+}
+
+object FormationStandard {
+
+  /** Threat-centroid radius, in tiles (owner order 2026-12-21, from the
+    * 16Drag_v_16Drag skew observation): attackers this far past our
+    * centroid still count toward where the enemy mass is. 8 tiles -
+    * wide enough to average a front line, narrow enough to exclude
+    * the back line and unrelated fights. */
+  val threatCentroidRadiusTiles: Double = 8.0
+
+  /**
+   * Where the enemy mass is, relative to our centroid (pure pixels for
+   * the suite): the mean of enemy pixels within the radius. Replaces
+   * the single-nearest-enemy anchor, which let one skewed enemy
+   * rotate the whole arc and flipped identity frame-to-frame - the
+   * mean is stable and outlier-diluted. None when nobody is inside
+   * the radius, or the mean degenerates onto our own centroid
+   * (surrounded): callers fall back to the nearest enemy, then to
+   * their previous defaults, preserving old behavior outside combat.
+   */
+  def threatCentroid(origin: Pixel, enemyPixels: Seq[Pixel]): Option[Pixel] = {
+    val radiusPx = threatCentroidRadiusTiles * 32
+    val near = enemyPixels.filter(p => p.pixelDistance(origin) <= radiusPx)
+    if (near.isEmpty) None
+    else {
+      val mean = near.foldLeft(Pixel(0, 0))(_ + _) / near.size
+      if (mean.pixelDistanceSquared(origin) < 32 * 32) None else Some(mean)
+    }
+  }
 }
