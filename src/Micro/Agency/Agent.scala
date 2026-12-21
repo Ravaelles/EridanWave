@@ -77,6 +77,13 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
     lastAction = Some(value)
   }
 
+  /** Walk-back credit after a nested act: restores `lastAction` without
+    * recording, so the history shows frame-to-frame ownership instead
+    * of child/parent alternation inside one frame. */
+  def restoreAction(value: String): Unit = {
+    lastAction = Some(value)
+  }
+
   ///////////////
   // Execution //
   ///////////////

@@ -334,8 +334,9 @@ abstract class UnitInfo(val bwapiUnit: bwapi.Unit, val id: Int) extends UnitProx
    * retreat/march gates consume it): 1.0 at parity, 1.5 at +50%. The
    * hull plus nearby warriors (self included) weighed against nearby
    * warriors and shooting statics inside twelve tiles, subjective
-   * values. Memoized per frame like confidence11. Display-only on
-   * this branch - no decision reads it yet.
+   * values. Memoized per frame like confidence11. Read by Combat's
+   * formation settle (below 2.8x local superiority, dress slots
+   * before contact) and the friendly-units overlay label.
    */
   def combatEval(): Double = _combatEval()
   private val _combatEval = new Cache(() => {
@@ -376,7 +377,7 @@ abstract class UnitInfo(val bwapiUnit: bwapi.Unit, val id: Int) extends UnitProx
   // between the hulls when the region-path measurement resolves inside
   // the unreachable sentinel - same measurement as hasScarabPathTo.
   final def hasGroundPathTo(enemy: UnitInfo): Boolean =
-    With.paths.broodWarGroundDistance.pixels(pixel, enemy.pixel) < Information.Geography.Pathfinding.BroodWarGroundDistance.unreachable
+    With.paths.broodWarGroundDistance.reachable(pixel, enemy.pixel)
 
   final def pixelToFireAtSimple(enemy: UnitInfo)      : Pixel = pixelToFireAt(enemy, exhaustive = false)
   final def pixelToFireAtExhaustive(enemy: UnitInfo)  : Pixel = pixelToFireAt(enemy, exhaustive = true)

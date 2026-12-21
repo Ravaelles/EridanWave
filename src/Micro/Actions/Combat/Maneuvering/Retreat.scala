@@ -23,6 +23,7 @@ object Retreat extends Action with UnitBehavior {
       if (unit.ready) {
         unit.agent.toAttack = None // Affects traffic prioritization
         unit.agent.decision.set(to)
+        unit.agent.act(Retreat)
         if (With.configuration.debugging) {
           unit.agent.act(f"Retreat$name")
         }
@@ -65,6 +66,7 @@ object Retreat extends Action with UnitBehavior {
     lazy val force = forceVector.radians
 
     if ( ! unit.agent.shouldFight && unit.agent.ride.exists(_.pixelDistanceEdge(unit) <= Shuttling.pickupRadiusEdge + 32) && unit.matchups.targetsInRange.isEmpty) {
+      unit.agent.act(Retreat)
       Commander.rightClick(unit, unit.agent.ride.get)
       return RetreatPlan(unit, unit.agent.ride.map(_.pixel).getOrElse(unit.pixel), "Hail")
     }

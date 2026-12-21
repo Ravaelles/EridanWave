@@ -50,6 +50,21 @@ final class BroodWarGroundDistance(graph: Array[BroodWarGroundDistance.Region], 
     cache.getOrElseUpdate(key, search(from, to, regionAt(from), regionAt(to)))
   }
 
+  // Reachability only (no distance): search() returns `unreachable`
+  // exactly when an endpoint is invalid/out of bounds or the two
+  // regions sit in different accessibility groups - every other case
+  // yields a finite distance. O(1) group equality replaces the search
+  // for callers that only ask "can I walk there" (ground-path gates).
+  def reachable(from: Pixel, to: Pixel): Boolean = synchronized {
+    if (from.x < 0 || from.y < 0 || to.x < 0 || to.y < 0 || (from.x | from.y | to.x | to.y) > 65535) false
+    else {
+      val source = regionAt(from)
+      val target = regionAt(to)
+      def valid(id: Int): Boolean = id >= 0 && id < graph.length && graph(id) != null
+      valid(source) && valid(target) && graph(source).group == graph(target).group
+    }
+  }
+
   private def search(from: Pixel, to: Pixel, source: Int, target: Int): Int = {
     def valid(id: Int): Boolean = id >= 0 && id < graph.length && graph(id) != null
     if (!valid(source) || !valid(target) || graph(source).group != graph(target).group) return unreachable
