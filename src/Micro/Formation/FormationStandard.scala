@@ -43,7 +43,8 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
   val threatOrigin        : Pixel                 = FormationStandard.threatCentroid(group.centroidKey, primaryAttackerPixels)
     .getOrElse(Maff.minBy(primaryAttackerPixels)(_.pixelDistanceSquared(group.centroidKey)).getOrElse(With.scouting.enemyMuscleOrigin.center))
   val vanguardOrigin      : Pixel                 = if (style == FormationStyleEngage || style == FormationStyleDisengage) threatOrigin else goal
-  val vanguardUnits       : Seq[FriendlyUnitInfo] = Maff.takePercentile(0.5, keyUnits)(Ordering.by(_.pixelDistanceTravelling(vanguardOrigin)))
+  // Def, not val: only the legacy empty-group fallback reads it.
+  private def vanguardUnits: Seq[FriendlyUnitInfo] = Maff.takePercentile(0.5, keyUnits)(Ordering.by(_.pixelDistanceTravelling(vanguardOrigin)))
 
   /**
    * Original PurpleWave anchoring - NO LONGER USED to build formations
@@ -194,16 +195,24 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
       }
       val faceCandidate = FormationStandard.threatCentroid(group.centroidGround, targetsNear.map(_.pixel))
         .orElse(targetNear.map(_.pixel))
-      val terranSieged = With.enemies.exists(_.isTerran) && With.units.enemy.exists(e => e.alive && Terran.SiegeTankSieged(e))
-      // Pack anchor: nearest enemy warrior to the pack centroid. The
-      // closing apex dresses from the moment he stands inside formation
-      // range - long before targetsNear (<5 tiles get-in-range) exists.
+      // Siege standoff is local: only sieged tanks near this pack move
+      // its radius - a siege line across the map must not re-root here.
+      val terranSieged = With.enemies.exists(_.isTerran) && With.units.enemy.exists(e =>
+        e.alive && Terran.SiegeTankSieged(e) && e.pixel.pixelDistance(group.centroidGround) <= 20.0 * 32)
+      // Pack anchor: nearest tracked enemy warrior to the pack centroid,
+      // scoped to formation range (the closing apex dresses from the
+      // moment he stands inside it - long before targetsNear exists).
       val packAnchor = Maff.minBy(With.units.enemy.view.filter(e =>
         e.likelyStillThere && e.unitClass.isWarrior))(e => e.pixel.pixelDistance(group.centroidGround))
+      val packAnchorInRange = packAnchor.filter(a =>
+        group.centroidGround.pixelDistance(a.pixel) <= CrescentLine.formationRangeTiles(terranSieged) * 32)
+      // One floor for both apex deciders: ranged groups dress at their
+      // kernel floor, melee groups at CrescentLine.meleeFloorTiles (10).
+      val floorTiles = if (keyUnits.exists(u => ! u.unitClass.melee)) CrescentLine.rangedFloorTiles else CrescentLine.meleeFloorTiles
+      val packPixels = keyUnits.map(u => (u.pixel.x.toDouble, u.pixel.y.toDouble)).toSeq
       val closingApex: Option[Pixel] =
         if (style == FormationStyleDisengage) None
-        else packAnchor.filter(a =>
-          group.centroidGround.pixelDistance(a.pixel) <= CrescentLine.formationRangeTiles(terranSieged) * 32).map { anchorUnit =>
+        else packAnchorInRange.map { anchorUnit =>
           // Closing-rank apex (owner order 2026-12-21): the arc dresses
           // at the pack's CURRENT average gap to the enemy anchor
           // (minus the closing margin), floored at ten tiles from that
@@ -212,31 +221,30 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
           // the enemy's reach. Built directly at the radius, not taken
           // from the goal path: when the pack is already inside the
           // floor, the path has no tile at the radius to pick.
-          val floorTiles = math.max(
-            if (keyUnits.exists(u => ! u.unitClass.melee)) CrescentLine.rangedFloorTiles else CrescentLine.meleeFloorTiles,
-            10.0)
-          val avgGap = CrescentLine.packGapToAnchor(
-            keyUnits.map(u => (u.pixel.x.toDouble, u.pixel.y.toDouble)).toSeq,
-            (anchorUnit.pixel.x.toDouble, anchorUnit.pixel.y.toDouble))
+          val avgGap = CrescentLine.packGapToAnchor(packPixels, (anchorUnit.pixel.x.toDouble, anchorUnit.pixel.y.toDouble))
           val targetRadiusPx = CrescentLine.closingRadius(avgGap, CrescentLine.rankRadius(terranSieged), floorTiles = floorTiles) * 32
           FormationStandard.apexPointAtRadius(anchorUnit.pixel, anchorCentroid, targetRadiusPx)
         }
       val apexI = closingApex match {
         case Some(_) => None
         case None => faceCandidate match {
-          case Some(facePx) =>
-            val floorTiles = math.max(
-              if (keyUnits.exists(u => ! u.unitClass.melee)) CrescentLine.rangedFloorTiles else CrescentLine.meleeFloorTiles,
-              10.0)
-            val avgGap = CrescentLine.packGapToAnchor(keyUnits.map(u => (u.pixel.x.toDouble, u.pixel.y.toDouble)).toSeq, (facePx.x.toDouble, facePx.y.toDouble))
+          // Disengage keeps the ancestor pace/evade apex: the radius
+          // branch is a dressing geometry, not an evade geometry.
+          case Some(facePx) if style != FormationStyleDisengage =>
+            val avgGap = CrescentLine.packGapToAnchor(packPixels, (facePx.x.toDouble, facePx.y.toDouble))
             val targetRadiusPx = CrescentLine.closingRadius(avgGap, CrescentLine.rankRadius(terranSieged), floorTiles = floorTiles) * 32
             FormationStandard.apexIndexForRadius(goalPathTiles.map(_.center.pixelDistance(facePx)), targetRadiusPx)
-          case None =>
+          case _ =>
             Maff.minBy(goalPathTiles.indices)(i => scoreApex(i, goalPathTiles(i)))
         }
       }
       apex      = closingApex.map(_.walkablePixel).orElse(apexI.map(goalPathTiles(_).center)).getOrElse(goal)
-      face      = faceCandidate.orElse(packAnchor.map(_.pixel)).getOrElse(?(
+      // Face is the point the arc is built around: when the closing
+      // apex exists it is measured from the anchor, so the arc center
+      // is the anchor itself (radius holds by construction); otherwise
+      // the threat-centroid candidate, then path fallbacks.
+      face      = if (closingApex.isDefined) packAnchorInRange.get.pixel
+        else faceCandidate.getOrElse(?(
           style == FormationStyleDisengage,
           anchorCentroid,
           apexI

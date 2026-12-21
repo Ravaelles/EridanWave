@@ -1,7 +1,6 @@
 package Lifecycle
 
 import Lifecycle.Launch.BwapiIni
-import Mathematics.Maff
 import Mathematics.Points.Pixel
 import ProxyBwapi.UnitInfo.{ForeignUnitInfo, FriendlyUnitInfo}
 
