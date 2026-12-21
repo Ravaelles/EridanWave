@@ -9,9 +9,11 @@ import scala.io.Source
  * Dynamic per-unit decision probe for games without a CherryVis trace
  * (UMS micro maps): the change-only decision channel rides the debug log
  * instead, one PROBE line per change, so micro duels stay readable
- * post-game without log spam. Zero cost and zero output unless a key is
- * armed: drop key names (one per line) into bwapi-data/write/probe.txt
- * mid-game and the next refresh picks them up, no restart needed.
+ * post-game without log spam. Near-zero cost and zero output unless a key
+ * is armed (an unarmed call pays a throttled refresh check plus one set
+ * lookup; by-name messages never interpolate): drop key names (one per
+ * line) into bwapi-data/write/probe.txt mid-game and the next refresh
+ * picks them up, no restart needed.
  *
  * One line to add a probe point: Probe.note("Act", unit.id, message).
  * Read them back with scripts/probe.py against the debug log.
@@ -55,7 +57,11 @@ object Probe {
     lastRefreshFrame = With.frame
     try {
       val file = new java.io.File(probeFile)
-      enabledKeys = if (file.isFile) Source.fromFile(file).getLines().map(_.trim).filter(_.nonEmpty).toSet else Set.empty
+      if (file.isFile) {
+        val source = Source.fromFile(file)
+        try enabledKeys = source.getLines().map(_.trim).filter(_.nonEmpty).toSet
+        finally source.close()
+      } else enabledKeys = Set.empty
     } catch { case _: Exception => enabledKeys = Set.empty }
   }
 }

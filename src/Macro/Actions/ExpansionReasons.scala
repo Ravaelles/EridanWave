@@ -29,9 +29,12 @@ object ExpansionReasons {
     if ( ! reasons.contains(baseNumber))
       reasons(baseNumber) = if (reason.nonEmpty) reason else fallback(baseNumber)
 
-  /** Board rendering: `2(Enemy went FFE), 3(Enemy contained)`. */
-  def render: String =
-    reasons.toSeq.sortBy(_._1).map { case (n, r) => s"$n($r)" }.mkString(", ")
+  /** Board rendering: `2(Enemy went FFE), 3(Enemy contained)`. Only
+    * allowances whose base number is already confirmed built render -
+    * a noted allowance whose town hall never materialized stays
+    * invisible instead of locking in a phantom reason. */
+  def render(confirmedBases: Int): String =
+    reasons.toSeq.filter(_._1 <= confirmedBases).sortBy(_._1).map { case (n, r) => s"$n($r)" }.mkString(", ")
 
   def reset(): Unit = reasons.clear()
 }

@@ -27,5 +27,8 @@ class CombatEvalLabelSuite extends AnyFunSuite {
     assert(CombatEvalLabel.color(combatEval = 1.5, hasFoe = true) == Text.Green)
     assert(CombatEvalLabel.color(combatEval = 0.5, hasFoe = true) == Text.Red)
     assert(CombatEvalLabel.color(combatEval = 1.0, hasFoe = true) == Text.Yellow)
+    // color follows the rounded text: +0%/-0% near parity read yellow
+    assert(CombatEvalLabel.color(combatEval = 1.004, hasFoe = true) == Text.Yellow)
+    assert(CombatEvalLabel.color(combatEval = 0.996, hasFoe = true) == Text.Yellow)
   }
 }

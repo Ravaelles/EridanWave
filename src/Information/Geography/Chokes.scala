@@ -10,10 +10,9 @@ import Mathematics.Maff
  *
  * middleChoke is the odd one out on purpose: the nearest lane past our
  * natural that is none of the base chokes, narrow enough to set up in
- * formation and wait for the enemy. That is neither a flee (disengage
- * home) nor a fight (engage the enemy) - the middle-focus stance
- * marches here and holds (BaseGuardPost past thirteen warriors),
- * letting DressLine/FormationHold govern the wait.
+ * formation and wait for the enemy. Display/board only today (the
+ * CherryVis MiddleChoke row): no stance consumer marches here yet -
+ * the middle-focus hold from the old branch is not ported.
  */
 object Chokes {
 
@@ -38,7 +37,22 @@ object Chokes {
    * home distance. Wide-open passages stage no line; unknown enemy base
    * falls back to nearest home past our exit.
    */
+  // Per-frame memo: the board row reads middleChoke every frame, and
+  // the pick re-walks every narrow edge with path distances. Keyed by
+  // frame (a new game's frame 0 differs from the last cached frame,
+  // so stale picks never leak across games in one JVM).
+  private var cachedFrame: Int = Int.MinValue
+  private var cachedMiddleChoke: Option[Edge] = None
+
   def middleChoke: Option[Edge] = {
+    if (cachedFrame != With.frame) {
+      cachedFrame = With.frame
+      cachedMiddleChoke = computeMiddleChoke()
+    }
+    cachedMiddleChoke
+  }
+
+  private def computeMiddleChoke(): Option[Edge] = {
     val taken = Set(mainChoke, naturalChoke, enemyMainChoke, enemyNaturalChoke).flatten.map(_.pixelCenter)
     val ours = Bases.main.orElse(BaseLocations.main).map(_.heart)
     val narrow = With.geography.edges.view
@@ -53,9 +67,12 @@ object Chokes {
     }
     val anchor = Bases.natural.map(_.heart).orElse(ours)
     val foe = BaseLocations.enemyMain.map(_.heart)
+    // Primary pick stays past our natural exit (the class doc's lane);
+    // only when no lane lies beyond do we fall back to all narrow lanes.
+    val laneCandidates = if (beyond.nonEmpty) beyond else narrow
     (anchor, foe) match {
       case (Some(a), Some(e)) =>
-        Maff.minBy(narrow)(edge => towardEnemy(a.groundPixels(edge.pixelCenter), edge.pixelCenter.groundPixels(e)))
+        Maff.minBy(laneCandidates)(edge => towardEnemy(a.groundPixels(edge.pixelCenter), edge.pixelCenter.groundPixels(e)))
       case _ =>
         ours.flatMap(home => Maff.minBy(beyond)(edge => home.groundPixels(edge.pixelCenter)))
     }
@@ -66,8 +83,8 @@ object Chokes {
    * troop path our-natural-exit -> lane -> enemy-main, minimized - the
    * lane on the way out, never the nearer pocket off the route.
    */
-  def towardEnemy(naturalToLaneTiles: Double, laneToFoeTiles: Double): Double =
-    naturalToLaneTiles + laneToFoeTiles
+  def towardEnemy(naturalToLanePixels: Double, laneToFoePixels: Double): Double =
+    naturalToLanePixels + laneToFoePixels
 
   /** Staging lanes stay narrow, in tiles: a wider pocket is no choke
     * to form up in - the line would hold open ground instead. */
@@ -79,6 +96,6 @@ object Chokes {
 
   /** Past our natural (pure tiles for the suite): the staging lane
     * lies further out than our own exit, never inside it. */
-  def beyondNatural(ourDistTiles: Double, naturalDistTiles: Double): Boolean =
-    ourDistTiles > naturalDistTiles
+  def beyondNatural(ourDistPixels: Double, naturalDistPixels: Double): Boolean =
+    ourDistPixels > naturalDistPixels
 }

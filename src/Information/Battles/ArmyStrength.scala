@@ -5,8 +5,8 @@ import Utilities.?
 /**
  * Pure global army strength (no game access): 100 means even, higher
  * means stronger. No scouted enemy counts as even. Displayed on the
- * CherryVis board - and below the retreat threshold it breaks off the
- * attack squad, whatever the local sims say.
+ * CherryVis board (score/units). The retreat and expo-punish kernels
+ * below are suite-pinned pure rules with no production consumer yet.
  */
 object ArmyStrength {
 
@@ -35,7 +35,9 @@ object ArmyStrength {
   val retreatMinWarriors: Int = 6
 
   def retreating(ours: Double, foe: Double): Boolean =
-    foe > 0.0 && score(ours, foe) < retreatBelowStrength
+    // Reliability floor applies here too: an unscouted enemy reads even
+    // (score 100), never as a retreat trigger.
+    foe >= reliableFoeSkim && score(ours, foe) < retreatBelowStrength
 
   /**
    * Early-mirror parity floor, in percent: below this unit-count ratio

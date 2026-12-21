@@ -142,7 +142,8 @@ trait MacroActions extends MacroCounting {
     // allowance happened, at the seam - first reason per base number
     // wins. Divergence: this tree's get() returns Unit (no queue-entry
     // verdict), so the note fires on request issue; f/step-a gates it
-    // on the request entering the sim queue.
+    // on the request entering the sim queue. Phantom notes (allowance
+    // never built) stay invisible: render filters to completed bases.
     val existing = unitsComplete(With.self.townHallClass)
     get(times + existing, With.self.townHallClass)
     (1 to times).foreach(i => ExpansionReasons.note(existing + i, reason))

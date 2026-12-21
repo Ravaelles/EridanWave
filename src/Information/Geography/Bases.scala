@@ -15,10 +15,13 @@ import Mathematics.Maff
  */
 object Bases {
 
-  /** Our existing main base, if we hold one. Total version of ourMain. */
+  /** Our existing main base, if we hold one. Total version of ourMain.
+    * Held bases only - the start-slot base ([[BaseLocations.main]])
+    * is a different question and lives there; falling back to it here
+    * reported enemy-held chokes as ours. */
   def main: Option[Base] = {
     val ours = With.geography.ourBases
-    Maff.minBy(Maff.orElse(ours.filter(_.isMain), ours, With.geography.mains))(b =>
+    Maff.minBy(Maff.orElse(ours.filter(_.isMain), ours))(b =>
       b.heart.groundTiles(With.self.startTile) + b.heart.tileDistanceFast(With.self.startTile) / 1000.0)
   }
 

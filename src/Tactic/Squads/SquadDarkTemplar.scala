@@ -50,6 +50,9 @@ class SquadDarkTemplar extends Squad {
     * and - while waiting for a backstab window - not the enemy natural. */
   private def refreshTargetBases(): Unit = {
     bases.clear()
+    // Hoisted: the sort key used to re-scan every mobile detector (with
+    // grid proximity math) once per base for one frame-invariant boolean.
+    val backstabWait = waitForBackstab && With.scouting.enemyProximity > 0.5
     bases ++= With.geography.bases
       .filterNot(_.zone.island)
       .filterNot(_.owner.isUs)
@@ -58,7 +61,7 @@ class SquadDarkTemplar extends Squad {
       .sortBy(_.heart.center.groundPixels(centroidGround))
       .sortBy(base => - With.scouting.baseIntrigue.getOrElse(base, 0.0))
       .sortBy( ! _.owner.isEnemy)
-      .sortBy(waitForBackstab && With.scouting.enemyProximity > 0.5 && ! _.naturalOf.exists(_.isEnemy))
+      .sortBy(backstabWait && ! _.naturalOf.exists(_.isEnemy))
   }
 
   private val bases = new ArrayBuffer[Base]
@@ -79,6 +82,9 @@ class SquadDarkTemplar extends Squad {
       hasMobileDetector = d.mobileDetectors.nonEmpty,
       proximity         = d.centroidGround.proximity,
       onEnemyBase       = d.centroidGround.base.exists(_.isEnemy)))
+  // Kernel args are by-name: the && chain inside short-circuits the
+  // expensive reads (proximity/base lookups) the way the original
+  // inline predicate did.
 
   /** Early PvP only: DTs wait for a backstab moment while no enemy mobile
     * detector is near our scouting front (before minute 9). */
@@ -90,8 +96,13 @@ class SquadDarkTemplar extends Squad {
   private def intendDTToBase(dt: FriendlyUnitInfo, base: Base): Unit = {
     val raidBases = (Seq(base) ++ dt.base.filter(_.owner.isEnemy)).distinct
     val workers   = raidBases.flatMap(_.enemies.filter(IsWorker))
+    // Berserk verdict reads the PREVIOUS intent before intend() swaps
+    // in a fresh one: !canFlee there is the cross-frame latch that
+    // keeps a berserk DT berserk (review HIGH: computing it after
+    // intend() read the fresh default and silently unlatched it).
+    val berserk = shouldGoBerserk(dt, workers)
     dt.intend(this)
-      .setCanFlee( ! shouldGoBerserk(dt, workers))
+      .setCanFlee( ! berserk)
       .setTerminus(base.heart.center)
       .setTargets(rankedTargetsAtBase(dt, raidBases, workers))
   }
@@ -209,13 +220,13 @@ object SquadDarkTemplar {
   /** A division a cloaked DT can harvest: ground enemies present, no
     * mobile detector guarding them, pushed past proximity 0.3, and not
     * standing on an enemy base. */
-  def isVulnerableDivision(hasGroundEnemies: Boolean, hasMobileDetector: Boolean, proximity: Double, onEnemyBase: Boolean): Boolean =
+  def isVulnerableDivision(hasGroundEnemies: => Boolean, hasMobileDetector: => Boolean, proximity: => Double, onEnemyBase: => Boolean): Boolean =
     hasGroundEnemies && ! hasMobileDetector && proximity > 0.3 && ! onEnemyBase
 
   /** Early PvP backstab window: enemy is Protoss, before minute 9, and
     * no enemy mobile detector is near our scouting front (proximity
     * 0.5 or more would see the hidden DTs). */
-  def inBackstabWindow(enemyIsProtoss: Boolean, minute: Double, detectorProximities: Iterable[Double]): Boolean =
+  def inBackstabWindow(enemyIsProtoss: Boolean, minute: Double, detectorProximities: => Iterable[Double]): Boolean =
     enemyIsProtoss && minute < 9 && detectorProximities.forall(_ < 0.5)
 
   /** Go berserk (stop fleeing) when workers are safely reachable: a miner

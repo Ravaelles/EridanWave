@@ -29,7 +29,8 @@ object ShowStations extends DebugView {
   def visibleLocal: Boolean = sys.env.get("ERIDANWAVE_HEADLESS").contains("0")
 
   override def renderMap(): Unit = {
-    if ( ! visibleLocal) return
+    val local = visibleLocal
+    if ( ! local) return
 
     With.units.ours.view.foreach(unit => {
       val slot = unit.agent.station.pixel
@@ -37,7 +38,7 @@ object ShowStations extends DebugView {
           isWarrior     = unit.alive && unit.unitClass.isWarrior,
           flying        = unit.flying,
           hasStation    = slot.isDefined,
-          visibleLocal  = visibleLocal)) {
+          visibleLocal  = local)) {
         DrawMap.line(unit.pixel, slot.get, Color.Grey)
         DrawMap.circle(slot.get, slotRingPixels, Color.Grey)
       }
