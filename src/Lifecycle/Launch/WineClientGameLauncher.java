@@ -7,8 +7,10 @@ package Lifecycle.Launch;
  * start or kill anything: the game is brought up by
  * {@code scripts/wine-run.sh} (or a previous Linux-side bot start), the
  * JVM here is already a Windows process, and pkill/wmctrl/wine do not exist
- * for it. It only patches bwapi.ini and waits for
- * {@code EridanBWClient.startGame()} to attach.
+ * for it. It does not patch bwapi.ini at launch (the supervisor owns the
+ * file; a client patch from this empty config clobbers map/race
+ * mid-launch and the game table never appears - measured). It only
+ * waits for {@code EridanBWClient.startGame()} to attach.
  *
  * <p>Selected automatically: {@code --launcher=wine} on a Linux JVM routes to
  * the supervisor; a JVM that itself runs under Wine routes here.</p>
@@ -25,8 +27,9 @@ public final class WineClientGameLauncher implements GameLauncher {
 
         Lifecycle.Keyboard.Keyboard.listen(Lifecycle.Keyboard.Keyboard.Mode.BOT);
 
-        BwapiIni.patch(UnixChaosGameLauncher.defaultWineIni(config),
-            config.getMap(), config.getRace(), config.getEnemyRace(),
-            config.getGameType(), true);
+        // Deliberately no BwapiIni.patch here: wine-run.sh already
+        // patched the live ini from the supervisor config before this
+        // JVM started. The -Deridanwave.bwapiIni property still
+        // resolves the path for post-launch readers (UmsMode).
     }
 }

@@ -22,7 +22,7 @@ public final class GameLauncherFactory {
     }
 
     public static GameLauncher forConfig(LaunchConfig config) {
-        if (isWineClientJvm() || runningUnderWine()) {
+        if (isWineSession()) {
             return new WineClientGameLauncher();
         }
         switch (config.getLauncher()) {

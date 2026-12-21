@@ -310,10 +310,13 @@ LIVE_OUTPUT="${LIVE_OUTPUT:-1}"
 # Property/env names are the bot's canonical eridanwave.* (legacy
 # purplewave.* still accepted as fallback by the readers): the -D flags
 # below must match GameLauncherFactory/KeyRelay exactly, or the
-# wine-client gate (exit on game end) silently stays off. bwapiIni is
-# deliberately NOT passed: the supervisor owns the live ini - a
-# client-side patch from its empty config clobbers the supervisor's
-# map/race mid-launch and the game table never appears (measured).
+# wine-client gate (exit on game end) silently stays off. bwapiIni
+# IS passed ($WIN_INI above) but only as path resolution for
+# post-launch readers (UmsMode's next-game patch): the supervisor
+# owns the live ini and patches it before the client starts - a
+# client-side launch patch from its empty config would clobber the
+# supervisor's map/race mid-launch (measured), so the client never
+# patches (WineClientGameLauncher).
 # --formation-audit= travels as ERIDANWAVE_FORMATION_AUDIT=1/0 (same channel).
 # Explicit tuning travels as -D flags on the client JVM (same channel as
 # --speed/--cherryvis; no scattered env files - one flag per override).
@@ -340,6 +343,7 @@ if [ "$LIVE_OUTPUT" = "1" ]; then
       -XX:MaxGCPauseMillis=15 -Xms1536m -Xmx2048m \
       "-Deridanwave.keyRelay=$KEYS_WIN" \
       "-Deridanwave.wineClient=true" \
+      "-Deridanwave.bwapiIni=$WIN_INI" \
       ${TUNE_DEFS[@]+"${TUNE_DEFS[@]}"} \
       -jar "$WIN_JAR" \
       > >(close_lock_fd; exec tee "$CLIENT_LOG") 2> >(close_lock_fd; exec tee "$LOG_DIR/WINE_DEBUG" >&2) < /dev/null
@@ -350,6 +354,7 @@ else
       -XX:MaxGCPauseMillis=15 -Xms1536m -Xmx2048m \
       "-Deridanwave.keyRelay=$KEYS_WIN" \
       "-Deridanwave.wineClient=true" \
+      "-Deridanwave.bwapiIni=$WIN_INI" \
       ${TUNE_DEFS[@]+"${TUNE_DEFS[@]}"} \
       -jar "$WIN_JAR" \
       > >(close_lock_fd; exec tee "$CLIENT_LOG" > /dev/null) 2> >(close_lock_fd; exec tee "$LOG_DIR/WINE_DEBUG" > /dev/null) < /dev/null
