@@ -180,7 +180,12 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
       apex      = enemyMean match {
         case Some(meanPx) if style != FormationStyleDisengage =>
           val gapPx = vanguardCentroid.pixelDistance(meanPx)
-          FormationStandard.apexPointAtRadius(meanPx, vanguardCentroid, math.max(gapPx - 32.0, 96.0)).walkablePixel
+          // Bearing from the pack CENTROID (smooth mean), not the
+          // vanguard exemplar pixel: the exemplar flips identity
+          // between front units as they shuffle, swinging the apex
+          // bearing by tens of degrees between rebuilds and rotating
+          // the whole arc (temp-log station jumps 31% of samples).
+          FormationStandard.apexPointAtRadius(meanPx, group.centroidGround, math.max(gapPx - 32.0, 96.0)).walkablePixel
         case _ => apexI.map(goalPathTiles(_).center).getOrElse(goal)
       }
       face      = enemyMean.orElse(targetNear.map(_.pixel)).getOrElse(?(
