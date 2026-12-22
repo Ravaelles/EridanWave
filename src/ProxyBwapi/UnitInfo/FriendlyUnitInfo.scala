@@ -106,7 +106,20 @@ final class FriendlyUnitInfo(base: bwapi.Unit, id: Int) extends BWAPICachedUnitP
   // squad hull has no slot to travel to.
   def formationEngage     : Option[Formation]             = squad.flatMap(_.formationEngage)
   def formationDisengage  : Option[Formation]             = squad.flatMap(_.formationDisengage)           .filter(_(this).isDefined)
+  /** Slot error flag (owner order 2026-12-22 evening): an engage
+    * formation exists for my squad but the current build has no
+    * placement for me (arc found no walkable slot, my class
+    * produced none, or I joined after the last rebuild). Such
+    * hulls glue to their nearest mate (see stationEngage) instead
+    * of dressing onto a duplicated foreign slot, and must stay
+    * within a whisker of that mate. Derived, stateless. */
+  def slotError           : Boolean                       = squad.flatMap(_.formationEngage).exists(_.apply(this).isEmpty)
+
+  private def nearestMatePixel: Option[Pixel] =
+    if (alliesSquad.isEmpty) None else Some(alliesSquad.minBy(_.pixelDistanceSquared(this.pixel)).pixel)
+
   def stationEngage       : Option[Pixel]                 = formationEngage.flatMap(_(this))
+    .orElse(nearestMatePixel)
     .orElse(Micro.Formation.UnassignedFormation.nearestPlacement(this.pixel, squad.flatMap(_.formationEngage).map(_.placements.values).getOrElse(Seq.empty)))
     .orElse(Micro.Formation.UnassignedFormation.nearestPlacement(this.pixel, squad.flatMap(_.formationDisengage).map(_.placements.values).getOrElse(Seq.empty)))
   def stationDisengage    : Option[Pixel]                 = formationDisengage.flatMap(_(this))

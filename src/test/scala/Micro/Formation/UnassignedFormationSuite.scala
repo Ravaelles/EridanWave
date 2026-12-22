@@ -35,15 +35,16 @@ class UnassignedFormationSuite extends AnyFunSuite {
     assert(UnassignedFormation.nearestPlacement(Pixel(5, 5), Seq.empty).isEmpty)
   }
 
-  test("when slots run out, leftover units anchor to the produced slot nearest them") {
+  test("when slots run out, leftover units stay unplaced at build time") {
     val units = Seq(Pixel(0, 0), Pixel(32, 0), Pixel(5000, 0))
     val slots = Seq(Pixel(0, 32), Pixel(32, 32))
     val assigned = UnassignedFormation.assign(units, slots)
-    // nobody is left slotless (the tearing-away failure mode)
-    assert(assigned.keySet == Set(0, 1, 2))
+    // build-time assignments cover only what the arc produced;
+    // the leftover far unit is flagged read-side (slotError) and
+    // glues to its nearest mate there - never a duplicated slot
+    assert(assigned.keySet == Set(0, 1))
     assert(assigned.values.toSet == slots.toSet)
-    // the far leftover unit shares its nearest mate's slot pixel
-    assert(assigned(2) == assigned(1))
+    assert( ! assigned.contains(2))
   }
 
   test("no slots produced assigns nobody; no units assigns nothing") {

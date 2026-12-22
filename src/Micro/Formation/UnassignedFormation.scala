@@ -23,18 +23,12 @@ case class UnassignedFormation(style: FormationStyle, slots: Map[UnitClass, Iter
   def outwardFromCentroid: Map[FriendlyUnitInfo, Pixel] = {
     if (slots.isEmpty) return Map.empty
 
-    val assigned = slots.keys.map(unitClass => assignOutwardFromCentroid(unitClass)).reduce(_ ++ _)
-    // Guarantee (owner order 2026-12-22): every orderable unit ends
-    // with a placement anchor. A unit the arc could not seat (no
-    // walkable slot found, or its class produced none) previously
-    // got formationEngage = None and charged straight at the enemy
-    // - the visible one-hull-tearing-away report. Leftover units
-    // now anchor to the nearest assigned mate's slot: they travel
-    // to their mate, stay within half a tile of it, and the line
-    // keeps its spread instead of shedding a loner.
-    val leftovers = group.groupFriendlyOrderable.filterNot(assigned.contains)
-    if (assigned.isEmpty || leftovers.isEmpty) assigned
-    else assigned ++ leftovers.map(u => u -> UnassignedFormation.nearestPlacement(u.pixel, assigned.values).getOrElse(u.pixel))
+    // No build-time guarantee pass (owner order 2026-12-22
+    // evening): units the arc could not seat stay unplaced HERE
+    // and are flagged at read time instead (FriendlyUnitInfo
+    // .slotError + nearest-mate glue in stationEngage) - a
+    // duplicated foreign slot made the failure invisible.
+    slots.keys.map(unitClass => assignOutwardFromCentroid(unitClass)).reduce(_ ++ _)
   }
 }
 
@@ -43,10 +37,10 @@ object UnassignedFormation {
   /**
    * Pure slot assignment kernel (suite-pinned): greedy
    * outermost-slot-first nearest-unit assignment (the ancestor
-   * algorithm), then a guarantee pass - units left over when
-   * slots run out receive the produced slot nearest to them,
-   * shared with its owner. Empty slots assign nobody (nothing
-   * to anchor to at build time; read-time fallback still applies).
+   * algorithm). Units left over when slots run out stay
+   * unassigned here; FriendlyUnitInfo flags them (slotError)
+   * and glues them to their nearest mate at read time. Empty
+   * slots assign nobody.
    */
   /** Nearest produced placement to a pixel (pure kernel for the
     * suite): the guarantee-anchor picker shared by the assignment
@@ -68,13 +62,10 @@ object UnassignedFormation {
         remaining -= pick
       }
     }
-    remaining.foreach { i =>
-      // Nearest produced slot to this unit, shared with its owner
-      // if need be (owner order 2026-12-22): a duplicate anchor
-      // beats no anchor - the hull dresses onto its mate's spot
-      // instead of charging.
-      assigned(i) = nearestPlacement(unitPixels(i), slotPixels).getOrElse(unitPixels(i))
-    }
+    // Leftovers stay unassigned at build time (owner order
+    // 2026-12-22 evening): FriendlyUnitInfo.slotError flags them
+    // and stationEngage glues them to their nearest mate instead
+    // of dressing onto a duplicated foreign slot.
     assigned.toMap
   }
 }

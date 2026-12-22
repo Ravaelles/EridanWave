@@ -55,7 +55,7 @@ object DetachedUnitAudit {
       synchronized {
         Files.write(
           Paths.get(With.bwapiData.write + "/detached-unit.log"),
-          s"${With.frame} ${unit.id} @${unit.pixel} -> $slotText allyEdge=${fmt(allyEdgePx)} enemyEdge=${fmt(enemyEdgePx)} holding=$holding detached=$detached chain=$chain\n".getBytes(StandardCharsets.UTF_8),
+          s"${With.frame} ${unit.id} @${unit.pixel} -> $slotText allyEdge=${fmt(allyEdgePx)} enemyEdge=${fmt(enemyEdgePx)} holding=$holding slotError=${unit.slotError} detached=$detached chain=$chain\n".getBytes(StandardCharsets.UTF_8),
           StandardOpenOption.CREATE, StandardOpenOption.APPEND)
       }
     } catch { case _: Exception => }
