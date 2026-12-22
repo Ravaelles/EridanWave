@@ -11,6 +11,8 @@ export MAVEN_OPTS="--add-opens java.base/java.util=ALL-UNNAMED --add-opens java.
 
 if [ "$#" -eq 0 ]; then
   python3 scripts/test_behavior_audit.py
+  python3 scripts/test-ums-smoke.py
+  python3 scripts/test-compare-ab.py
   exec mvn -o -Ptests test
 fi
 

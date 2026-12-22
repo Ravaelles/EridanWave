@@ -28,7 +28,15 @@ only the work queue.
   churns between rebuilds (station jumps); a loyalty pass
   (prefer previous assignment) is the candidate stabilizer -
   measure station-jump rate before/after.
-- Acceptance-test coverage: scripts/test-ums-smoke.py covers
-  the smoke gate's terminal behavior; batch/smoke game-path
-  acceptance remains live-run verified only (attach flake
-  makes CI-style runs flaky by nature).
+- Acceptance-test coverage: scripts/test-ums-smoke.py (terminal
+  behavior) and scripts/test-compare-ab.py (rollup math) now run
+  inside scripts/tests.sh; batch/smoke game-path acceptance
+  remains live-run verified only (attach flake makes CI-style
+  runs flaky by nature).
+- Push override measured NOT the detachment mechanism at sample
+  times (detached samples sat at Freedom push priority);
+  sampling-timing caveat noted - revisit only with force-vector
+  logging on the detached hull itself.
+- AliveEnemyTargets.get() currently has no production caller
+  (funnel + pools use isValidTarget); keep as the registry API
+  or prune when a caller actually needs the list.
