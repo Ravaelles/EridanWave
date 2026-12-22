@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Tactics
 
 import Lifecycle.With
+import Mathematics.Maff
 import Micro.Actions.Action
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
@@ -11,12 +12,28 @@ object Recharge extends Action {
   // Note: Recharge Shields range is 2
 
   lazy val priorityClasses = Seq(Protoss.Reaver, Protoss.Shuttle, Protoss.Carrier, Protoss.Arbiter, Protoss.Scout, Protoss.Corsair)
-  
+
+  /** Minimum shield wound worth a recharge trip (shield points). */
+  val minShieldWound: Int = 15
+
+  /** Farthest Shield Battery worth walking to (edge tiles). */
+  val maxBatteryTiles: Double = 15.0
+
+  /** Worth-recharging predicate (pure kernel for the suite):
+    * real damage only, and a battery actually worth the walk.
+    * Without both, dragoons oscillated battery-ward command by
+    * command (BetaStar log at f20838: Recharge #Move alternating
+    * with Unstick #Stop every ~26 frames, going nowhere). */
+  def worthRecharging(shieldWound: Int, nearestBatteryTiles: Double): Boolean =
+    shieldWound > minShieldWound && nearestBatteryTiles <= maxBatteryTiles
+
   override def allowed(unit: FriendlyUnitInfo): Boolean = (
     With.self.isProtoss
     && unit.canMove
     && unit.shieldPoints < unit.unitClass.maxShields
-    && With.units.existsOurs(Protoss.ShieldBattery)
+    && With.units.ours.view.filter(validBattery)
+      .map(unit.pixelDistanceEdge).reduceOption((a: Double, b: Double) => Math.min(a, b))
+      .exists(d => worthRecharging(unit.shieldWound, d * Maff.inv32))
     && unit.pixel.metro.exists(m => unit.agent.destinationFinal.pixel.forall(_.metro.contains(m)))
     && (unit.isAny(priorityClasses: _*) || ! priorityClasses.exists(c => With.units.existsOurs(c))))
   
