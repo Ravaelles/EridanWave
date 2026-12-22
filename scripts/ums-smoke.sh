@@ -37,6 +37,15 @@ done
 # of a map is preserved side by side instead of overwritten.
 OUTDIR="${UMS_SMOKE_OUTDIR:-$REPO/out/ums-smoke-$(date +%Y%m%d-%H%M%S)}"
 mkdir -p "$OUTDIR"
+# Compact end-of-run rollup (owner order 2026-12-22): one line per
+# map appended as each attempt finishes; the final print keeps the
+# LAST line per map slug (retry attempts overwrite earlier flakes).
+RESULTS_FILE="$OUTDIR/results.txt"
+print_summary() {
+  [ -s "$RESULTS_FILE" ] || return 0
+  echo "[ums-smoke] summary:"
+  awk '{slug=$2; if (!(slug in seen)) { seen[slug]=1; order[++n]=slug } val[slug]=$0 } END { for (i=1; i<=n; i++) print val[order[i]] }' "$RESULTS_FILE"
+}
 ATTEMPT="${UMS_SMOKE_ATTEMPT:-1}"
 echo "[ums-smoke] full logs: $OUTDIR$([ "$VERBOSE" = "1" ] && echo ' (verbose: also streaming to stdout)')"
 
@@ -101,6 +110,7 @@ for MAP in "${MAPS[@]}"; do
     wait "$RUN_PID" 2>/dev/null
     cp out/wine/WINE_LOG "$OUTDIR/$SLUG--a$ATTEMPT.wine.log" 2>/dev/null || true
     echo "FAIL timeout (see $FULL_LOG)"
+    echo "- $SLUG - FAIL - K:? L:?" >> "$RESULTS_FILE"
     FAIL=1
     FAILED_MAPS+=("$MAP")
     continue
@@ -153,10 +163,18 @@ for MAP in "${MAPS[@]}"; do
   # the GameSummary block); everything else is in $FULL_LOG.
   grep -aE "^#{3,}|^###" out/wine/WINE_LOG 2>/dev/null | head -25 || true
   echo "(run exit $STATUS)"
+  # Rollup line for the end-of-run list (K/L from the box banners).
+  if grep -aq "VICTORY!" out/wine/WINE_LOG 2>/dev/null; then WORD=WIN
+  elif grep -aq "Defeat" out/wine/WINE_LOG 2>/dev/null; then WORD=LOSS
+  else WORD=FAIL; fi
+  K="$(grep -aoE "Killed: [0-9]+" out/wine/WINE_LOG 2>/dev/null | grep -aoE "[0-9]+" | tail -1)"
+  L="$(grep -aoE "Lost: [0-9]+" out/wine/WINE_LOG 2>/dev/null | grep -aoE "[0-9]+" | tail -1)"
+  echo "- $SLUG - $WORD - K:${K:-?} L:${L:-?}" >> "$RESULTS_FILE"
   if [ "$MAP_FAIL" = "1" ]; then FAILED_MAPS+=("$MAP"); fi
 done
 
 if [ "$FAIL" = "0" ]; then
+  print_summary
   echo "RESULT: PASS"
   exit 0
 fi
@@ -168,5 +186,6 @@ if [ "$ATTEMPT" -lt 3 ] && [ "${#FAILED_MAPS[@]}" -gt 0 ]; then
   echo "[ums-smoke] retrying failed maps (attempt $((ATTEMPT + 1))/3): $ONLY"
   UMS_SMOKE_ONLY="$ONLY" UMS_SMOKE_ATTEMPT=$((ATTEMPT + 1)) UMS_SMOKE_OUTDIR="$OUTDIR" exec bash "$0" "$@"
 fi
+print_summary
 echo "RESULT: FAIL"
 exit 1

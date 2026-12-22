@@ -6,6 +6,10 @@ import bwapi.{DefaultBWListener, Player}
 
 class EridanWave extends DefaultBWListener {
 
+  // Wall-clock match start (GameSummary "Real seconds", owner order
+  // 2026-12-22); reset per game in onStart.
+  private var startMillis: Long = 0L
+
   private def timeFrameZero(todo: () => Unit): Unit = {
     val msBefore = System.nanoTime / 1000000
     todo()
@@ -15,6 +19,7 @@ class EridanWave extends DefaultBWListener {
   }
 
   override def onStart(): Unit = {
+    startMillis = System.currentTimeMillis()
     With.frame0ms = 0
     timeFrameZero(() => {
       tryCatch(() => {
@@ -113,7 +118,8 @@ class EridanWave extends DefaultBWListener {
       System.out.println(GameSummary.box(
         isWinner,
         Information.Battles.KillLedger.killed,
-        Information.Battles.KillLedger.lost))
+        Information.Battles.KillLedger.lost,
+        umsMapName = if (With.umsMode && With.mapFileName != null) Some(GameSummary.umsMapBannerName(With.mapFileName)) else None))
       val producedByClass = Information.Battles.KillLedger.renderByClass(
         ProxyBwapi.UnitClasses.UnitClasses.all.flatMap(unitClass => {
           val n = Macro.Facts.MacroFacts.unitsEverComplete(unitClass)
@@ -128,11 +134,12 @@ class EridanWave extends DefaultBWListener {
         HitCounter.total,
         producedByClass,
         Information.Battles.KillLedger.renderByClass(Information.Battles.KillLedger.killedByClass),
-        Information.Battles.KillLedger.renderByClass(Information.Battles.KillLedger.lostByClass)))
+        Information.Battles.KillLedger.renderByClass(Information.Battles.KillLedger.lostByClass),
+        realSeconds = if (startMillis > 0) (System.currentTimeMillis() - startMillis) / 1000 else 0L))
       // Cross-bot ledgers on stdout beside the score box (old branch
       // EndOfGame parity): wasted volleys and hits taken, once per game.
       System.out.println(Debugging.VolleyWaste.summary())
-      System.out.println(Debugging.HitsTaken.summary())
+//      System.out.println(Debugging.HitsTaken.summary())
       val now = java.time.LocalTime.now()
       System.out.println(GameSummary.matchOver(
         isWinner,

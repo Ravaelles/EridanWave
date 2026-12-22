@@ -66,6 +66,11 @@ def number(pattern, text, cast=int):
     return cast(found.group(1)) if found else None
 
 
+# GameSummary clock: "Game time: 6m 14s" (owner order 2026-12-22);
+# the legacy "Total time: N seconds" line is the fallback for old logs.
+_gt = re.search(r"Game time:\s*(\d+)m\s*(\d+)s", log)
+duration_s = (int(_gt.group(1)) * 60 + int(_gt.group(2))) if _gt else number(r"Total time:\s*(\d+) seconds", log)
+
 kind = "ums" if re.search(r"(^|/)ums/", map_name.lower().replace("\\", "/")) else "melee"
 if enemy in ("", "?"):
     enemy = "UMS" if kind == "ums" else "?"
@@ -80,7 +85,7 @@ row = {
     "killed": number(r"Killed:\s*(\d+)", log),
     "lost": number(r"Lost:\s*(\d+)", log),
     "times_hit": number(r"Times hit:\s*(\d+)", log),
-    "duration_s": number(r"Total time:\s*(\d+) seconds", log),
+    "duration_s": duration_s,
     "errors": "?",
 }
 
