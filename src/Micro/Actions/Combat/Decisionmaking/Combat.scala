@@ -58,23 +58,8 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   // ums-batch --ab measures it from one jar; default off until verdict.
   protected def woundedKite           : Boolean =
     Protoss.Dragoon(unit) && Combat.woundedDragoonKites(unit.shields(), unit.cooldownLeft, Combat.woundedKiteEnabled)
-  // Formation hold until pack contact (owner order 2026-12-21/22):
-  // inside engage(), the pushThrough slot travels to the station
-  // pixel instead of charge() attack-moving straight at the enemy.
-  // Release needs LATCHED pack contact (DestinationStack tracks
-  // consecutive engaged frames; 12f = 0.5s): the old any-hull
-  // trigger broke the hold at the very first formation on 8Drag
-  // (one front hull in enemy range after the mutual opening
-  // charge, temp-log Approach f26-29, then contact flickered off
-  // through the visibility edge and settle re-engaged) - the
-  // visible "some units lunge forward" report. A quarter-pack
-  // fraction threshold was measured and rejected (15Drag batch
-  // 1W-4L vs 5W-0L baseline: held under fire too long), as was a
-  // dressed-mean gate past contact (0W-5L same day): once contact
-  // is sustained we break together and fight. combatEval was
-  // measured and dropped 2026-12-21 (parity ~1.0 at spawn; gated
-  // nothing). Walk/march already travels to the march slot via
-  // terminus, so no walk settle is needed.
+  // Formation hold until latched pack contact: pushThrough travels to the
+  // station instead of charge() moving straight at the enemy (history: commits).
   protected def settleBeforeContact   : Boolean =
     Combat.shouldSettleFormation(unit.agent.packEngagedLatched)
   protected def pushThrough           : Boolean = shouldEngage && unit.formationEngage.isDefined && ! unit.flying &&
@@ -359,15 +344,8 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     unit.unready
   }
 
-  // Shared station-travel body (engage()'s pushThrough slot): act
-  // Settle/Push, travel toward the station pixel, threat-softened.
-  // charge()/chase() deliberately do NOT gate through this: measured
-  // 2026-12-22, gating abuse()'s charge starved the latch of
-  // sustained contact (pack held at slots, never engaged, DEFEAT
-  // diagnostic) - abuse's closing poke is how contact sustains.
-  // Mean nearest-enemy edge distance over the pack (owner order
-  // 2026-12-22): the front-outlier pull compares a hull against
-  // this average, not against the enemy centroid.
+  // pushThrough body, shared. charge() must not gate through here (measured: starves contact).
+  // Pack-mean nearest-enemy edge distance (front-outlier baseline).
   protected def squadAverageEnemyDistancePx: Double =
     Combat.meanDistancePx(group.groupFriendlyUnits.view.flatMap(u =>
       Maff.minBy(u.matchups.enemies)(e => u.pixelDistanceEdge(e.pixel))
@@ -378,13 +356,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     applySeparationForces()
     if (unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attackIfReady()) {
       if (settleBeforeContact) unit.agent.escalatePriority(TrafficPriorities.Shove)
-      // Slot pull (owner order 2026-12-22): while dressing, the travel
-      // force toward the station outweighs spacing/target/threat by a
-      // distance-scaled factor (kernel in the companion) - the plain
-      // unit vector let spacing-from-packing-behind hold the front
-      // hull hundreds of pixels from its slot for 80+ frames (8Drag
-      // detached audit). Not applied outside settle (nudged travel
-      // during a fight keeps ancestor weights).
+      // Slot pull scales travel while settling only; ancestor weights otherwise.
       val slotWeight =
         if (settleBeforeContact) {
           val enemyPx = Maff.minBy(unit.matchups.enemies)(e => unit.pixelDistanceEdge(e.pixel))

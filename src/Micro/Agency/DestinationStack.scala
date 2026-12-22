@@ -46,14 +46,8 @@ trait DestinationStack {
   private var lastEngagedEvalFrame: Int = -1
   private var engagedStreakSquad: Option[AnyRef] = None
 
-  /** Latched pack contact: the squad has been engaged upon for at
-    * least formationBreakStreakFrames consecutive frames. Updated
-    * in resetDestinations (once per frame per unit, frame-delta
-    * weighted like Combat.restrainedFrames). The any-hull trigger
-    * flickered at first formation on 8Drag (Approach f26-29, then
-    * settle re-engaged at f31 through the visibility edge); the
-    * latch requires sustained contact, so the break is pack-wide
-    * and happens once. */
+  /** Pack contact sustained at least formationBreakStreakFrames
+    * consecutive frames (streak tracked in resetDestinations). */
   def packEngagedLatched: Boolean = engagedStreakFrames >= DestinationStack.formationBreakStreakFrames
 
   private def updateEngagedStreak(): Unit = {
