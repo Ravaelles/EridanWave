@@ -34,6 +34,12 @@ object TacticianBoards {
       if (count == 0) None else Some((byAge.indexOf(base) + 1, count))
     }.sortBy(_._1)
     Debugging.CherryVis.CherryVis.board("SquadsBase", guarding.map { case (number, count) => f"$number($count)" }.mkString(", "))
+    // Attack posture of the main squad (ported from f/step-a
+    // SquadAttack): this tree's posture analog is the attack
+    // squad's mode; logged to the Logs tab on change too.
+    val posture = tactician.attackSquad.mode.toString
+    if (Debugging.CherryVis.CherryVis.board("AttackPosture", posture))
+      Debugging.CherryVis.CherryVis.logStrategic("AttackPosture: " + posture)
   }
 
   // Matchup-specific picture for the trace: only the threats that can
@@ -43,7 +49,9 @@ object TacticianBoards {
     if (!due) return
 
     val strategy = With.fingerprints.status.mkString(" ")
-    Debugging.CherryVis.CherryVis.board("EnemyStrategy", if (strategy.isEmpty) "Unknown" else strategy)
+    val strategyValue = if (strategy.isEmpty) "Unknown" else strategy
+    if (Debugging.CherryVis.CherryVis.board("EnemyStrategy", strategyValue))
+      Debugging.CherryVis.CherryVis.logStrategic("EnemyStrategy: " + strategyValue)
 
     val vsProtoss = With.enemies.exists(_.isProtoss)
     val vsZerg    = With.enemies.exists(_.isZerg)

@@ -50,6 +50,8 @@ object CherryVis {
     rearmedUnits.clear()
     pendingFirstSeenPixel.clear()
     pendingFirstSeenFrame.clear()
+    lastStrategicMessage = ""
+    lastExpansionsLogged = ""
     Macro.Actions.ExpansionReasons.reset()
     Debugging.Probe.reset()
     Debugging.TempUnitLog.reset()
@@ -68,6 +70,7 @@ object CherryVis {
     if (strategy != lastStrategy) {
       lastStrategy = strategy
       trace.logState(With.frame, "Strategy", strategy)
+      logStrategic("Strategy: " + strategy)
     }
     // Global strength (ported from f/step-a; display only): ArmyStrength
     // is the all-units skim ratio, ArmyStrengthUnits the mobile-only
@@ -80,8 +83,13 @@ object CherryVis {
     // allowed, e.g. "2(Natural expansion), 3(Expansion)" - change-only.
     // Most allowances here carry no reason yet and render the fallback
     // label (visible debt, by design - see .ai/cherryvis-port.md).
-    board("Expansions", Macro.Actions.ExpansionReasons.render(
-      Macro.Facts.MacroFacts.unitsComplete(With.self.townHallClass)))
+    val expansionsRendered = Macro.Actions.ExpansionReasons.render(
+      Macro.Facts.MacroFacts.unitsComplete(With.self.townHallClass))
+    board("Expansions", expansionsRendered)
+    if (expansionsRendered != lastExpansionsLogged) {
+      lastExpansionsLogged = expansionsRendered
+      logStrategic("Expansions: " + expansionsRendered)
+    }
   }
 
   /**
@@ -137,11 +145,29 @@ object CherryVis {
     }
   }
 
-  def board(key: String, value: String): Unit = {
-    if ( ! enabled) return
+  def board(key: String, value: String): Boolean = {
+    if ( ! enabled) return false
     if (lastBoard.getOrElse(key, "") != value) {
       lastBoard(key) = value
       trace.logState(With.frame, key, value)
+      true
+    } else false
+  }
+
+  private var lastStrategicMessage: String = ""
+  private var lastExpansionsLogged: String = ""
+
+  /**
+   * Strategic-decision line for the viewer Logs tab (owner order
+   * 2026-12-22): single global lines for decisions worth reading
+   * back - strategy selection, attack posture, expansion ledger -
+   * change-only like every other channel, so steady state is free.
+   */
+  def logStrategic(message: String): Unit = {
+    if ( ! enabled) return
+    if (lastStrategicMessage != message) {
+      lastStrategicMessage = message
+      trace.logGlobal(With.frame, message, "Strategic")
     }
   }
 

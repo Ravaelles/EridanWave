@@ -52,6 +52,26 @@ object PvPIdeas extends MacroActions {
   val twoBaseDTFrame      : Int = GameTime(15, 30)()
   val cannonSafetyFrames  : Int = Seconds(10)()
 
+  /** Expected DT arrival frame (pure kernel for the suite):
+    * confirmed timing (Citadel/Archives/DT actually shown) or an
+    * early-expectation read uses the scouting estimate; only a
+    * fully blind read falls back to the late defaults. Without
+    * the confirmed branch, expectedArrival reverted to the
+    * 15:30 two-base default whenever the momentary likely-flag
+    * flickered off, scheduling Robotics at ~14:00 in the
+    * BetaStar game while DTs were already in our base. */
+  def expectedArrivalFrame(expectEarliest: Boolean, dtConfirmed: Boolean, containedOrProxy: Boolean,
+                           earliest: Int, lateOneBase: Int, twoBase: Int): Int =
+    if (expectEarliest || dtConfirmed) earliest
+    else if (containedOrProxy) lateOneBase
+    else twoBase
+
+  /** Robotics start clamp (pure kernel for the suite): a Dark
+    * Templar shown right now means the observer chain starts
+    * this frame, whatever the schedule computed. */
+  def roboStartFrame(dtShownNow: Boolean, scheduled: Int, frame: Int): Int =
+    if (dtShownNow) frame else scheduled
+
   private def makeObservers(): Unit = {
     pump(Protoss.Observer, ?(enemyHasShown(Protoss.DarkTemplar), 2, 1))
     // If we got caught with our pants down -- DT at our base and no Observer at home -- make another one
@@ -83,10 +103,13 @@ object PvPIdeas extends MacroActions {
     }
     lazy val dtArePossibility    = enemyDarkTemplarPossible
     lazy val earliestArrival     = With.scouting.earliestArrival(Protoss.DarkTemplar)
-    lazy val expectedArrival     = if (expectEarliestArrival) earliestArrival else if (enemyContained || With.fingerprints.proxyGateway()) lateOneBaseDTFrame else twoBaseDTFrame
+    lazy val dtTimingConfirmed   = enemiesHave(Protoss.CitadelOfAdun, Protoss.TemplarArchives, Protoss.DarkTemplar)
+    lazy val expectedArrival     = expectedArrivalFrame(
+      expectEarliestArrival, dtTimingConfirmed,
+      enemyContained || With.fingerprints.proxyGateway(),
+      earliestArrival, lateOneBaseDTFrame, twoBaseDTFrame)
     lazy val framesUntilArrival  = expectedArrival - With.frame
     lazy val framesUntilObserver = framesUntilUnit(Protoss.Observer)
-    lazy val dtTimingConfirmed   = enemiesHave(Protoss.CitadelOfAdun, Protoss.TemplarArchives, Protoss.DarkTemplar)
     lazy val dtPrecedesCannon    = framesUntilArrival - cannonSafetyFrames  < framesUntilUnit(Protoss.PhotonCannon) && dtTimingConfirmed
     lazy val dtPrecedesObserver  = framesUntilArrival                       < framesUntilObserver                   && dtTimingConfirmed
     lazy val cannonsAreReady = (
@@ -113,7 +136,10 @@ object PvPIdeas extends MacroActions {
       if (enemyDarkTemplarLikely) {
         val observerMinStartFrame     = expectedArrival          - Protoss.Observer.buildFrames         - Seconds(10)() // Some margin for error/travel time
         val observatoryMinStartFrame  = observerMinStartFrame    - Protoss.Observatory.buildFramesFull
-        val roboMinStartFrame         = observatoryMinStartFrame - Protoss.RoboticsFacility.buildFramesFull
+        val roboMinStartFrame         = roboStartFrame(
+          dtShownNow = enemiesHave(Protoss.DarkTemplar),
+          scheduled = observatoryMinStartFrame - Protoss.RoboticsFacility.buildFramesFull,
+          frame = With.frame)
         status(f"Obs4DT@${Frames(roboMinStartFrame)}-${Frames(observatoryMinStartFrame)}-${Frames(observerMinStartFrame)}")
         get(RequestUnit(Protoss.RoboticsFacility, 1, minStartFrameArg = roboMinStartFrame))
         get(RequestUnit(Protoss.Observatory,      1, minStartFrameArg = observatoryMinStartFrame))
