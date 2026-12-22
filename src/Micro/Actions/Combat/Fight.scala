@@ -2,7 +2,7 @@ package Micro.Actions.Combat
 
 import Micro.Actions.Action
 import Micro.Actions.Combat.Decisionmaking.{Cast, Follow, Root}
-import Micro.Actions.Combat.Maneuvering.{AvoidDarkTemplar, AvoidLurkers, Stealth, WorkerAvoidDT}
+import Micro.Actions.Combat.Maneuvering.{AlwaysAttackInRange, AvoidDarkTemplar, AvoidLurkers, Stealth, WorkerAvoidDT}
 import Micro.Actions.Combat.Spells.Stim
 import Micro.Actions.Combat.Tactics._
 import Micro.Actions.Protoss._
@@ -20,6 +20,7 @@ object Fight extends Action {
 
     AvoidDarkTemplar.act(unit)
     AvoidLurkers.act(unit)
+    if (AlwaysAttackInRange.run(unit)) return
 
     Follow(unit)
     StrategicNuke(unit)
