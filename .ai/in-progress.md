@@ -147,6 +147,25 @@ inside this map's observed swing (57-80 kills across series);
 owner visual check at normal speed remains the arbiter for the
 original visible-mode report, since headless latency differs.
 
+Detached-unit audit (owner order 2026-12-22 evening;
+Debugging.DetachedUnitAudit, env ERIDANWAVE_DETACHED_AUDIT=1,
+every 5f for the dragoon nearest the enemy: allyEdge/enemyEdge/
+slot distances + behavior chain; DETACHED = holding AND ally
+edge >1 tile AND slot >1 tile): on 8Drag the selected hull
+flags detached in short episodes (f30-45 unit115 ahead of its
+slot line after the opening charge, ally edge 122px; f75-80
+after a break->re-form flicker with the enemy already in
+range). Two true-latch variants were measured and REVERTED
+uncommitted: entry12/release12 (oscillation reduced but
+approach re-form f50 -> detached f50-165) and entry12/release48
+(8Drag batch 1W-4L - entry fires on spawn-proximity contact,
+whole approach undressed). The shipped streak semantics stay.
+Open next experiment (not landed): entry on fraction>=0.25 AND
+exit on sustained disengagement - fraction entry alone broke
+15Drag (1W-4L), so this needs its own A/B. StarEngine scenario
+DetachedUnitScenarioSuite pins the kernel in engine physics;
+force-summation detachment itself is only observable live.
+
 Batch series lost/game on 16Drag x5 (speed 0 + frameskip 1000):
 14.2 (early stack) -> 9.8 -> 8.5 (dress A/B arm) -> 9.4 (creep) ->
 7.0 (ancestor rollback) -> 11.8 (current HEAD, wins avg 10.75) ->

@@ -114,6 +114,12 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // diagnosing - leave the env unset instead (conventions rule 41).
     if (Debugging.TempUnitLog.shouldTempLogThisUnitToFile(unit)) Debugging.TempUnitLog.logToTempFile(unit)
     if (Debugging.TempUnitLog.logAll && Protoss.Dragoon(unit)) Debugging.TempUnitLog.logSample(unit)
+    // DETACHED-AUDIT (owner order 2026-12-22): every 5 frames, the
+    // dragoon nearest the enemy logs ally/enemy/slot distances and
+    // flags stretches where it is >1 tile from both ally and slot
+    // while the formation hold forbids breaking. Diagnostic only;
+    // env-gated inside (ERIDANWAVE_DETACHED_AUDIT=1). Keep the call.
+    if (Debugging.DetachedUnitAudit.enabled) Debugging.DetachedUnitAudit.audit(unit)
   }
   def innerPerform(): Unit = {
     if (unit.agent.toAttack.isEmpty) {

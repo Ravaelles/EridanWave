@@ -48,6 +48,7 @@ object CherryVis {
     Macro.Actions.ExpansionReasons.reset()
     Debugging.Probe.reset()
     Debugging.TempUnitLog.reset()
+    Debugging.DetachedUnitAudit.reset()
     Debugging.FormationPathAudit.reset()
     lastStrategy = ""
   }
