@@ -3,10 +3,16 @@
 # actually fought them. Catches micro secession breakage (armies that march
 # but never engage) without reading a single log by hand.
 #
-# Usage: bash scripts/ums-smoke.sh [--timeout SECS]
+# Usage: bash scripts/ums-smoke.sh [--timeout SECS] [--verbose]
 #   defaults: 6 micro maps (15Drag/1DragWounded/LingsUpg/1Drag/
 #   ZealDrag/ZealDrag_v_LingsHydra), 600 s per map
-#   (INCONCLUSIVE on expiry, like smoke.sh)
+#   (a timed-out map fails and retries like any other failure -
+#   it no longer aborts the whole gate)
+# Output: quiet by default - stdout carries only per-map verdicts
+# and the GameSummary block; the full run output per map lands in
+# out/ums-smoke-<timestamp>/<slug>--a<attempt>.full.log (plus
+# .wine.log/.bot.log snapshots in the same folder). --verbose
+# streams the raw game output to stdout as before.
 #
 # Pass per map: attached, game ended with a VICTORY!/Defeat line,
 # frames played, errors.json free of high-priority keys. A defeat still
@@ -17,12 +23,22 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 
 TIMEOUT=600
+VERBOSE=0
 for arg in "$@"; do
   case "$arg" in
     --timeout=*) TIMEOUT="${arg#--timeout=}" ;;
+    --verbose) VERBOSE=1 ;;
     *) echo "unknown arg: $arg" >&2; exit 2 ;;
   esac
 done
+
+# Full-output home (owner order 2026-12-22): one folder per smoke
+# invocation; retries reuse it via UMS_SMOKE_OUTDIR so every attempt
+# of a map is preserved side by side instead of overwritten.
+OUTDIR="${UMS_SMOKE_OUTDIR:-$REPO/out/ums-smoke-$(date +%Y%m%d-%H%M%S)}"
+mkdir -p "$OUTDIR"
+ATTEMPT="${UMS_SMOKE_ATTEMPT:-1}"
+echo "[ums-smoke] full logs: $OUTDIR$([ "$VERBOSE" = "1" ] && echo ' (verbose: also streaming to stdout)')"
 
 MAPS=(
   "15Drag_v_16Drag.scm"
@@ -48,12 +64,25 @@ for MAP in "${MAPS[@]}"; do
   echo "=== ums-smoke: $MAP ==="
   # Reap stale wineservers between games: a lingering table from the
   # previous run makes the next client attach to a corpse pipe
-  # (EOF + reconnect loop - the recurring attach flake).
-  bash scripts/kill-cleanup.sh >/dev/null 2>&1 || true
-  sleep 2
+  # (EOF + reconnect loop - the recurring attach flake). The previous
+  # run already finished (we waited for it), so --force is safe here;
+  # then WAIT until the game processes are actually gone (max ~30s)
+  # instead of racing a dying wineserver with a fixed sleep.
+  bash scripts/kill-cleanup.sh --force >/dev/null 2>&1 || true
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    pgrep -x StarCraft.exe >/dev/null 2>&1 && { sleep 2; continue; }
+    pgrep -f "[C]haoslauncher.exe" >/dev/null 2>&1 && { sleep 2; continue; }
+    break
+  done
+  SLUG="$(basename "$MAP" .scm | tr -d '\n' | tr -c 'A-Za-z0-9_.-' '_')"
+  FULL_LOG="$OUTDIR/$SLUG--a$ATTEMPT.full.log"
   START=$(date +%s)
   rm -f bwapi-data/write/errors.json
-  HELLO_GRACE=180 bash scripts/run.sh --map="$MAP" --race=Protoss --headless --speed=0 --cherryvis &
+  if [ "$VERBOSE" = "1" ]; then
+    HELLO_GRACE=180 bash scripts/run.sh --map="$MAP" --race=Protoss --headless --speed=0 --cherryvis &
+  else
+    HELLO_GRACE=180 bash scripts/run.sh --map="$MAP" --race=Protoss --headless --speed=0 --cherryvis >"$FULL_LOG" 2>&1 &
+  fi
   RUN_PID=$!
   END=$(( START + TIMEOUT ))
   while kill -0 "$RUN_PID" 2>/dev/null; do
@@ -61,18 +90,26 @@ for MAP in "${MAPS[@]}"; do
     sleep 5
   done
   if kill -0 "$RUN_PID" 2>/dev/null; then
-    echo "[ums-smoke] TIMEOUT after ${TIMEOUT}s - killing the run (INCONCLUSIVE)"
+    # A timeout fails THIS map only (retry pass reruns it like any
+    # other failure); it must not abort the remaining maps.
+    echo "[ums-smoke] TIMEOUT after ${TIMEOUT}s on $MAP - killing the run, continuing"
     kill "$RUN_PID" 2>/dev/null
     sleep 2
     pkill -9 -x StarCraft.exe 2>/dev/null
     pkill -9 -f "[C]haoslauncher.exe" 2>/dev/null
     pkill -9 -x java.exe 2>/dev/null
     wait "$RUN_PID" 2>/dev/null
-    echo "RESULT: INCONCLUSIVE (timeout)"
-    exit 2
+    cp out/wine/WINE_LOG "$OUTDIR/$SLUG--a$ATTEMPT.wine.log" 2>/dev/null || true
+    echo "FAIL timeout (see $FULL_LOG)"
+    FAIL=1
+    FAILED_MAPS+=("$MAP")
+    continue
   fi
   wait "$RUN_PID" 2>/dev/null
   STATUS=$?
+  # Snapshot this attempt's logs into the smoke folder before the
+  # next game overwrites the shared homes.
+  cp out/wine/WINE_LOG "$OUTDIR/$SLUG--a$ATTEMPT.wine.log" 2>/dev/null || true
 
   grep -aq "HELLO_ERIDANWAVE" out/wine/WINE_LOG 2>/dev/null \
     && echo "PASS attach" || { echo "FAIL attach"; FAIL=1; MAP_FAIL=1; }
@@ -88,6 +125,7 @@ for MAP in "${MAPS[@]}"; do
   # the NEWEST bot log (older ones are previous games - a stale exit
   # line would fake the frame count for a stillborn run).
   BOTLOG="$(ls -t bwapi-data/write/*.normal.log.txt 2>/dev/null | head -1)"
+  [ -n "${BOTLOG:-}" ] && cp "$BOTLOG" "$OUTDIR/$SLUG--a$ATTEMPT.bot.log" 2>/dev/null || true
   FRAME="$(grep -hao "Exiting after game end at frame [0-9]*" out/wine/WINE_DEBUG out/wine/WINE_LOG ${BOTLOG:-/dev/null} 2>/dev/null | grep -ao "[0-9]*$" | tail -1)"
   FRAME_SRC="exit line"
   if [ -z "${FRAME:-}" ]; then
@@ -111,6 +149,9 @@ for MAP in "${MAPS[@]}"; do
   else
     echo "PASS no errors file (nothing failed)"
   fi
+  # By default stdout carries ONLY this (per-map verdicts above plus
+  # the GameSummary block); everything else is in $FULL_LOG.
+  grep -aE "^#{3,}|^###" out/wine/WINE_LOG 2>/dev/null | head -25 || true
   echo "(run exit $STATUS)"
   if [ "$MAP_FAIL" = "1" ]; then FAILED_MAPS+=("$MAP"); fi
 done
@@ -122,11 +163,10 @@ fi
 # Attach races are infrastructure flake (~1 in 4 launches: client
 # connects to a stale pipe, EOF, reconnect loop). Retry failed maps
 # up to two more times; failing every attempt is a real result.
-ATTEMPT="${UMS_SMOKE_ATTEMPT:-1}"
 if [ "$ATTEMPT" -lt 3 ] && [ "${#FAILED_MAPS[@]}" -gt 0 ]; then
   ONLY="$(IFS=,; echo "${FAILED_MAPS[*]}")"
   echo "[ums-smoke] retrying failed maps (attempt $((ATTEMPT + 1))/3): $ONLY"
-  UMS_SMOKE_ONLY="$ONLY" UMS_SMOKE_ATTEMPT=$((ATTEMPT + 1)) exec bash "$0" "$@"
+  UMS_SMOKE_ONLY="$ONLY" UMS_SMOKE_ATTEMPT=$((ATTEMPT + 1)) UMS_SMOKE_OUTDIR="$OUTDIR" exec bash "$0" "$@"
 fi
 echo "RESULT: FAIL"
 exit 1
