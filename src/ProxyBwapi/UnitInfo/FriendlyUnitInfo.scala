@@ -55,6 +55,10 @@ final class FriendlyUnitInfo(base: bwapi.Unit, id: Int) extends BWAPICachedUnitP
   }
 
   def seeminglyStuck: Boolean = _framesFailingToMove > 24 || _framesFailingToAttack > Math.max(24, cooldownMaxAirGround + 2)
+  // Diagnostic readouts for TempUnitLog: which stuck counter is
+  // actually accumulating (move vs attack) when Unstick fires.
+  def framesFailingToMove: Int = _framesFailingToMove
+  def framesFailingToAttack: Int = _framesFailingToAttack
   def resetSticking(): Unit = {
     _framesFailingToMove    = 0
     _framesFailingToAttack  = 0

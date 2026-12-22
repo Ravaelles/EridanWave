@@ -120,6 +120,26 @@ long on the bigger pack) and gating charge()/chase() through
 travelToStation (abuse's closing poke starved the latch of
 sustained contact; diagnostic DEFEAT, break f791).
 
+Unstick diagnosis (owner order 2026-12-22, Idle->Unstick seen in
+visible games): seeminglyStuck has two counters - failing-to-move
+(>24f pixel-identical while tryingToMove) and failing-to-attack
+(>42f in range, cooldown 0, no volley). Temp-unit counters on
+8Drag: attack counter max 8 (never fires headless), move counter
+climbs to exactly 24 on slot-settling hulls (stationary at their
+slot, force-sum destination >32px away, blocked by neighbors) and
+Commander.stop() resets it - Unstick fires mid-Idle-chain and is
+invisible in last-act logs. Essence fix landed: Unstick.allowed
+also requires nine still frames (pixel != pixel(9) blocks it), so
+the stop only fires on genuinely wedged hulls; maneuvering units
+flagged by the attack counter are left alone (the move counter
+already implies 24 still frames, so true wedges are unaffected).
+Selected-unit chains still show Unstick on hulls stationary for
+30f+ (mop-up), as intended. Batches: 8Drag 4W-1L (39:28, third
+consistent latch-era series); 15Drag 2W-3L (59:56) this series -
+inside this map's observed swing (57-80 kills across series);
+owner visual check at normal speed remains the arbiter for the
+original visible-mode report, since headless latency differs.
+
 Batch series lost/game on 16Drag x5 (speed 0 + frameskip 1000):
 14.2 (early stack) -> 9.8 -> 8.5 (dress A/B arm) -> 9.4 (creep) ->
 7.0 (ancestor rollback) -> 11.8 (current HEAD, wins avg 10.75) ->

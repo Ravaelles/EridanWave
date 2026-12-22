@@ -93,7 +93,7 @@ object TempUnitLog {
       synchronized {
         Files.write(
           Paths.get(With.bwapiData.write + "/temp-unit.log"),
-          s"${With.frame} ${unit.id} @${unit.pixel} -> $stationText $lastAct\n".getBytes(StandardCharsets.UTF_8),
+          s"${With.frame} ${unit.id} @${unit.pixel} -> $stationText $lastAct stuck=${unit.framesFailingToMove}/${unit.framesFailingToAttack}\n".getBytes(StandardCharsets.UTF_8),
           StandardOpenOption.CREATE, StandardOpenOption.APPEND)
       }
     } catch { case _: Exception => }
