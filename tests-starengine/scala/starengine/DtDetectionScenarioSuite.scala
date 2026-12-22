@@ -1,7 +1,7 @@
 package starengine
 
 import ProxyBwapi.Races.Protoss
-import ProxyBwapi.UnitTracking.AliveEnemies
+import ProxyBwapi.UnitTracking.AliveEnemyTargets
 import org.scalatest.funsuite.AnyFunSuite
 
 /**
@@ -9,7 +9,7 @@ import org.scalatest.funsuite.AnyFunSuite
  * case): a cloaked enemy Templar with no detection coverage must
  * never be attack-commanded - the dragoon holds its ground
  * instead of chasing air - and the moment an Observer's sight
- * reveals it, the same production AliveEnemies kernel admits it
+ * reveals it, the same production AliveEnemyTargets kernel admits it
  * and the dragoon engages. The pilot mirrors the Commander
  * funnel: engage only foes the shipped registry kernel admits,
  * with visibility fed from engine revelation (detector sight
@@ -26,10 +26,10 @@ class DtDetectionScenarioSuite extends AnyFunSuite with StarEngineSuite {
   private class GatedDragoon extends Pilot {
     override def direct(me: Body, world: World): Directive =
       world.foes
-        .filter(foe => AliveEnemies.isValidTargetFlags(
+        .filter(foe => AliveEnemyTargets.isValidTargetFlags(
           alive = foe.alive,
           visible = revealed(world, foe) && world.visibleFoes.contains(foe),
-          chaff = AliveEnemies.isChaff(foe.kind),
+          chaff = AliveEnemyTargets.isChaff(foe.kind),
           doomFramePassed = false))
         .sortBy(me.dist)
         .headOption.map(foe => Chase(foe): Directive)

@@ -8,7 +8,7 @@ import Micro.Coordination.Pushing._
 import ProxyBwapi.Orders
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.Techs.Tech
-import ProxyBwapi.UnitTracking.AliveEnemies
+import ProxyBwapi.UnitTracking.AliveEnemyTargets
 import ProxyBwapi.UnitClasses.UnitClass
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import ProxyBwapi.Upgrades.Upgrade
@@ -139,11 +139,11 @@ object Commander {
     useAttackCommand      ||= unit.flying && unit.readyForAttackOrder(target) // Flying units can attack directly but if repositioning between shots need a move command
     useAttackCommand      ||= unit.framesToGetInRange(target) <= With.latency.latencyFrames + Math.max(unit.cooldownLeft, With.reaction.agencyAverage)
     useAttackCommand      &&= target.visible
-    // AliveEnemies funnel (owner order 2026-12-22): an attack order
+    // AliveEnemyTargets funnel (owner order 2026-12-22): an attack order
     // is issued only on the attackable-enemy registry - alive,
     // visible, non-chaff, not past doom - whatever brain picked
     // the target (the BetaStar DT attacked an undetected DT).
-    useAttackCommand      &&= AliveEnemies.isValidTarget(target)
+    useAttackCommand      &&= AliveEnemyTargets.isValidTarget(target)
     if (useAttackCommand) {
       lazy val moving           = unit.moving
       lazy val alreadyInRange   = unit.inRangeToAttack(target)

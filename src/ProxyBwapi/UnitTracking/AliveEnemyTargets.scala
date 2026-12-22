@@ -18,7 +18,7 @@ import ProxyBwapi.UnitInfo.UnitInfo
  * attack order issued on an invisible Dark Templar) cannot be
  * attack-commanded by any brain.
  */
-object AliveEnemies {
+object AliveEnemyTargets {
 
   private var frame: Int = -1
   private var cache: Vector[UnitInfo] = Vector.empty

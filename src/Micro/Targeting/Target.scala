@@ -5,6 +5,7 @@ import Mathematics.Maff
 import Micro.Targeting.FiltersRequired.{TargetFilterAntiAir, TargetFilterCanAttack, TargetFilterEnemy, TargetFilterFocus, TargetFilterGroundPath, TargetFilterMissing, TargetFilterReaver, TargetFilterRush, TargetFilterScourge, TargetFilterStayCloaked, TargetFilterType, TargetFilterVsTank, TargetFilterVulture}
 import Micro.Targeting.FiltersSituational.TargetFilterWhitelist
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+import ProxyBwapi.UnitTracking.AliveEnemyTargets
 import Utilities.?
 
 object Target {
@@ -39,8 +40,8 @@ object Target {
   }
 
   def defaultTargets(attacker: FriendlyUnitInfo, filters: TargetFilter*): (Boolean, Seq[UnitInfo]) = {
-    val assigned      = attacker.targetsAssigned.getOrElse(Seq.empty)
-    val matchups      = attacker.matchups.targets
+    val assigned      = attacker.targetsAssigned.getOrElse(Seq.empty).filter(AliveEnemyTargets.isValidTarget)
+    val matchups      = attacker.matchups.targets.filter(AliveEnemyTargets.isValidTarget)
     val engaged       = attacker.team.exists(_.engagedUpon)
     val targetInRange = attacker.matchups.targetsInRange.exists(hasCombatPriority)
     val allFilters    = filtersRequired(attacker) ++ filters
@@ -67,8 +68,9 @@ object Target {
   }
 
   def best(attacker: FriendlyUnitInfo, filters: TargetFilter*): Option[UnitInfo] = {
-    val assigned      = attacker.targetsAssigned.getOrElse(Seq.empty)
-    val matchups      = attacker.matchups.targets
+    // Attackable pools only (AliveEnemyTargets); Commander.attack enforces the same registry.
+    val assigned      = attacker.targetsAssigned.getOrElse(Seq.empty).filter(AliveEnemyTargets.isValidTarget)
+    val matchups      = attacker.matchups.targets.filter(AliveEnemyTargets.isValidTarget)
     val engaged       = attacker.team.exists(_.engagedUpon)
     val allFilters    = (filtersRequired(attacker) ++ filters).toVector
     val targetInRange = attacker.matchups.targetsInRange.exists(hasCombatPriority)
