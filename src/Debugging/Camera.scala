@@ -1,7 +1,6 @@
 package Debugging
 
 import Lifecycle.With
-import Mathematics.Maff
 import Mathematics.Points.{Pixel, Points, Tile, TileRectangle}
 import Performance.Tasks.TimedTask
 import ProxyBwapi.Races.{Protoss, Terran}
@@ -58,12 +57,13 @@ class Camera extends TimedTask {
       }).toMap
     
     val eligibleUnits       = With.units.ours.filter(_.isNone(Protoss.Interceptor, Protoss.Scarab, Terran.SpiderMine))
-    val unitInterests       = eligibleUnits.map(unit => (unit, totalInterest(unit)))
-    val mostInterestingUnit = Maff.maxBy(unitInterests)(_._2)
-    
-    if (mostInterestingUnit.isDefined) {
-      focusOn(mostInterestingUnit.get._1)
-    }
+    // Camera focus (owner order 2026-12-22): the medoid dragoon -
+    // the hull closest to all dragoons - or, without dragoons, the
+    // medoid of all weapon-capable units. Stable and pack-centered,
+    // unlike the old interest-score target that jumped between
+    // battles and scouts. (totalInterest/obscurity remain for the
+    // visible-units bookkeeping below.)
+    Camera.medoidUnit(eligibleUnits).foreach(u => focusOn(u))
   
     if (focusUnit != null && focusUnit.battle.isDefined) {
       setCameraSpeed(With.configuration.cameraDynamicSpeedSlowest)
@@ -99,5 +99,25 @@ class Camera extends TimedTask {
       val tweenPoint    = tweenFrom.project(focus, tweenFrom.pixelDistance(focus) * tweenFraction)
       With.viewport.centerOn(tweenPoint)
     }
+  }
+}
+
+object Camera {
+
+  /** Medoid index over pixels (pure kernel for the suite): the
+    * point minimizing the sum of distances to all points; ties
+    * keep the first index. None on empty input. */
+  def medoidIndex(pixels: Seq[Pixel]): Option[Int] =
+    if (pixels.isEmpty) None
+    else Some(pixels.indices.minBy(i => pixels.indices.map(j => pixels(i).pixelDistance(pixels(j))).sum))
+
+  /** Camera focus unit (owner order 2026-12-22): medoid of all
+    * dragoons; without dragoons, medoid of all weapon-capable
+    * units; without either, nobody. */
+  def medoidUnit(units: Iterable[UnitInfo]): Option[UnitInfo] = {
+    val all = units.toSeq
+    val dragoons = all.filter(Protoss.Dragoon(_))
+    val pool = if (dragoons.nonEmpty) dragoons else all.filter(_.canAttack)
+    medoidIndex(pool.map(_.pixel)).map(pool(_))
   }
 }
