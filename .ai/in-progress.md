@@ -33,8 +33,15 @@ Formation geometry is the ANCESTOR geometry plus two measured changes:
   (12 sustained engaged frames, `DestinationStack.formationBreakStreakFrames`
   - owner order 2026-12-22, replacing the any-hull trigger that broke
   at first formation on 8Drag); no combatEval term (measured ~1.0
-  parity at spawn, gated nothing - owner ordered it dropped). The engage slot is FROZEN in
-  `DestinationStack` at first assignment and released on the same latched contact
+  parity at spawn, gated nothing - owner ordered it dropped). Engage slots are LIVE
+  placements again (owner order 2026-12-22 evening): the frozen-slot
+  experiment was removed as a measured mutant - stations constant
+  f26->f1770 on 8Drag while live formations rebuilt elsewhere, then
+  a wholesale jump at release; units visually ignored the moving
+  formation. Live slots creep with the pack (median station jump
+  39px per rebuild on 8Drag), break stays simultaneous via the latch
+  (spread 4f), last-Settle distance 63px mean at the break. Batches
+  x5: 8Drag 3W-2L (35:30), 15Drag 4W-1L (74:50), 16Drag 4W-1L (77:49)
   (`DestinationStack.nextFrozenStation` kernel + suite): tactic-tick
   rebuilds otherwise jump the slots exactly at the break (pack mean
   distance jumped 72px -> 336px at the frame-52 rebuild on 16Drag).
