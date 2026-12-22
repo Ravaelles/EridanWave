@@ -61,12 +61,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   // Formation hold until contact (owner order 2026-12-21): inside
   // engage(), the pushThrough slot travels to the station pixel
   // instead of charge() attack-moving straight at the enemy. The
-  // hold releases only when the squad is actually engaged upon
-  // (some hull of ours is in enemy range). combatEval was measured
-  // and dropped 2026-12-21: it reads ~1.0 (parity) at spawn, so it
-  // never gated anything, and the owner ordered the hold
-  // unconditional on it. Walk/march already travels to the march
-  // slot via terminus, so no walk settle is needed.
+  // hold releases at contact (some hull in enemy range) - a
+  // dressed-mean gate past contact was measured 2026-12-22
+  // (15Drag batch 0W-5L vs 5W-0L baseline) and reverted same day:
+  // after contact we break and fight. combatEval was measured and
+  // dropped 2026-12-21 (parity ~1.0 at spawn; gated nothing).
+  // Walk/march already travels to the march slot via terminus, so
+  // no walk settle is needed.
   protected def settleBeforeContact   : Boolean =
     Combat.shouldSettleFormation(squadEngagedUpon)
   protected def pushThrough           : Boolean = shouldEngage && unit.formationEngage.isDefined && ! unit.flying &&

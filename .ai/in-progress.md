@@ -82,6 +82,23 @@ Settle sample before the break, and the break frame itself.
 - First duel act overall is still frame 0 (Chase/Approach before any
   formation exists at ~f26); the hold governs the post-station phase.
 
+15Drag_v_16Drag experiments (owner order 2026-12-22; baseline =
+MEAN20 + settle-to-contact + frozen slots):
+- Baseline: batch 5W-0L, kills 80:48; break median f197,
+  last-Settle mean 41.5px; pre-contact duel acts only f0-24
+  (30x Chase, no station yet), zero from f26 to contact.
+- Dressed-mean gate (release only at contact AND mean distance
+  <=1.5 tiles): batch 0W-5L, kills 45:69. Owner corrected the
+  premise himself (after contact we MUST break and fight) -
+  reverted uncommitted the same day; never landed.
+- Pre-formation hold (suppress charge()/chase() until the first
+  engage formation exists; f0-24 shows Forming, zero Chase):
+  batch 2W-3L, kills 57:56; break f105 at 121px mean (contact
+  arrives before dressing finishes). The f0-25 charge actually
+  pre-positions the pack into the slot arc - same lesson as the
+  16Drag E2. Reverted uncommitted; verdict stands unless the
+  owner overrides knowing the batch cost.
+
 Batch series lost/game on 16Drag x5 (speed 0 + frameskip 1000):
 14.2 (early stack) -> 9.8 -> 8.5 (dress A/B arm) -> 9.4 (creep) ->
 7.0 (ancestor rollback) -> 11.8 (current HEAD, wins avg 10.75) ->
