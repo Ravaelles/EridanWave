@@ -24,6 +24,13 @@ object Build extends Action {
     val building    = intent.unitClass
     val tile        = intent.tile
 
+    // Worker decision reason (owner order 2026-12-22): what is being
+    // built and where - change-only in the facade, so steady builds
+    // cost one enabled-check per perform in untraced games.
+    if (Debugging.CherryVis.CherryVis.enabled)
+      Debugging.CherryVis.CherryVis.decision(unit.id,
+        "Build " + Information.Battles.KillLedger.shortClassName(building) + " @" + tile.x + "," + tile.y)
+
     // If building already started, get a head start on mining
     if (unit.unitClass.isWorker && tile.units.exists(u => u.isOurs && u.unitClass.isBuilding && (u.complete || u.unitClass.isProtoss))) {
       if (unit.intent.toScoutTiles.isEmpty) {

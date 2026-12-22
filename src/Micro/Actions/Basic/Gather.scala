@@ -37,6 +37,12 @@ object Gather extends Action {
 
     def resource = unit.agent.toGather.get
 
+    // Worker decision reason (owner order 2026-12-22): what is being
+    // gathered - mineral vs gas vs return leg, change-only facade.
+    if (Debugging.CherryVis.CherryVis.enabled)
+      Debugging.CherryVis.CherryVis.decision(unit.id,
+        "Gather " + Information.Battles.KillLedger.shortClassName(resource.unitClass))
+
     // Gatherer combat micro
     if (unit.battle.nonEmpty) {
 

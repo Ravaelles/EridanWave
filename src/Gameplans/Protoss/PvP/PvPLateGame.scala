@@ -189,7 +189,7 @@ class PvPLateGame extends GameplanImperative {
     get(Protoss.DragoonRange)
 
     if (shouldExpand) {
-      expandOnce()
+      expandOnce("Production capacity reached")
     }
     if (With.scouting.enemyProximity < 0.65) {
       maintainMiningBases()
@@ -220,7 +220,7 @@ class PvPLateGame extends GameplanImperative {
     addProduction()
     pumpGasPumps()
     pump(Protoss.Zealot)
-    expandOnce()
+    expandOnce("Late-game base count")
   }
 
   private def doTrainArmyHigh(): Unit = {

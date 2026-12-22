@@ -91,6 +91,10 @@ final class Tactician extends TimedTask {
     runCoreTactics()
     backgroundTactics.foreach(_.launch())
     With.squads.run(budgetMs)
+    // Board census + enemy picture for CherryVis (ported from
+    // f/step-a TacticianBoards; change-only, throttled inside).
+    TacticianBoards.publishSquads(this)
+    TacticianBoards.publishEnemy()
   }
 
   private def runCoreTactics(): Unit = {

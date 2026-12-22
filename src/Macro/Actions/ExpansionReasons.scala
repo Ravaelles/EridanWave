@@ -21,16 +21,26 @@ object ExpansionReasons {
 
   private val reasons = mutable.LinkedHashMap.empty[Int, String]
   private val pending = mutable.HashMap.empty[Int, String]
+  private var nextRefusal: String = ""
 
   /** Fallback label for allowances that name no reason yet. */
   def fallback(baseNumber: Int): String =
     if (baseNumber <= 2) "Natural expansion" else "Expansion"
 
   /** Record the allowance of base `baseNumber` under `reason`
-    * (pending, latest wins; empty reasons take the fallback). */
-  def note(baseNumber: Int, reason: String): Unit =
+    * (pending, latest wins; empty reasons take the fallback).
+    * An allowance supersedes any recorded refusal. */
+  def note(baseNumber: Int, reason: String): Unit = {
+    nextRefusal = ""
     if ( ! reasons.contains(baseNumber))
       pending(baseNumber) = if (reason.nonEmpty) reason else fallback(baseNumber)
+  }
+
+  /** Record why the next base is currently refused (owner order
+    * 2026-12-22): latest wins, rendered after the completed bases
+    * as `next(<reason>)`; an empty reason clears it. The board row
+    * is change-only, so a steady refusal renders once. */
+  def refuse(reason: String): Unit = nextRefusal = reason
 
   /** Board rendering: `2(Enemy went FFE), 3(Enemy contained)`. First
     * promotes every pending allowance whose base number is already
@@ -40,11 +50,15 @@ object ExpansionReasons {
       if ( ! reasons.contains(n)) reasons(n) = pending(n)
       pending.remove(n)
     }
-    reasons.toSeq.sortBy(_._1).map { case (n, r) => s"$n($r)" }.mkString(", ")
+    val done = reasons.toSeq.sortBy(_._1).map { case (n, r) => s"$n($r)" }.mkString(", ")
+    if (nextRefusal.isEmpty) done
+    else if (done.isEmpty) s"next($nextRefusal)"
+    else s"$done, next($nextRefusal)"
   }
 
   def reset(): Unit = {
     reasons.clear()
     pending.clear()
+    nextRefusal = ""
   }
 }

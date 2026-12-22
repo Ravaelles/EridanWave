@@ -32,7 +32,7 @@ class PvTFastCarrier extends PvTOpeners {
     // Two Base //
     //////////////
 
-    maintainMiningBases(3)
+    maintainMiningBases(3, "Carrier transition")
     requireMiningBases(2)
     requireMiningBases(enemyMiningBases)
     requireMiningBases(supplyTotal200 / 40)

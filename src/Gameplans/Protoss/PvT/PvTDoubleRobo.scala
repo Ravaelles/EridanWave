@@ -35,7 +35,7 @@ class PvTDoubleRobo extends PvTOpeners {
     // Two Base //
     //////////////
 
-    maintainMiningBases(3)
+    maintainMiningBases(3, "Double-robo transition")
     requireMiningBases(2)
     requireMiningBases(enemyMiningBases)
     requireMiningBases(supplyTotal200 / 40)

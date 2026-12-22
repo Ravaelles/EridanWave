@@ -154,7 +154,17 @@ trait MacroActions extends MacroCounting {
   def requireMiningBases  (count: Int, reason: String = "")    : Unit = expandNTimes(count - completeMiningBases, reason)
   def approachBases       (count: Int, reason: String = "")    : Unit = if (completeBases        < count) expandNTimes(1, reason)
   def approachMiningBases (count: Int, reason: String = "")    : Unit = if (completeMiningBases  < count) expandNTimes(1, reason)
-  def maintainMiningBases (max: Int = 10, reason: String = "") : Unit = approachMiningBases(Math.min(max, With.geography.maxMiningBasesOurs), reason)
+  def maintainMiningBases (max: Int = 10, reason: String = "") : Unit = {
+    val cap = Math.min(max, With.geography.maxMiningBasesOurs)
+    // Refusal ledger (owner order 2026-12-22): when the geography
+    // cap itself is the binding constraint, name it on the board
+    // instead of silently not expanding.
+    if (completeMiningBases >= cap)
+      ExpansionReasons.refuse(
+        if (reason.nonEmpty) reason + " - mining-base cap " + cap + " reached"
+        else "Mining-base cap " + cap + " reached")
+    approachMiningBases(cap, reason)
+  }
 
   def buildDefensesAtBase(count: Int, defenseClass: UnitClass, labels: Seq[PlaceLabel], base: Base): Unit = {
     if (count > 0) {

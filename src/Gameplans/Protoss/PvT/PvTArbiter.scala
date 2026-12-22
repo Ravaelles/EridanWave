@@ -30,7 +30,7 @@ class PvTArbiter extends PvTOpeners {
     // Two Base //
     //////////////
 
-    maintainMiningBases(3)
+    maintainMiningBases(3, "Arbiter transition")
     requireMiningBases(2)
     requireMiningBases(enemyMiningBases)
     requireMiningBases(armySupply200 / 30)

@@ -1,6 +1,7 @@
 package Debugging.CherryVis
 
 import Lifecycle.With
+import Mathematics.Points.Pixel
 import ProxyBwapi.UnitInfo.UnitInfo
 import cherryvis.{GameSummary, GameTrace}
 
@@ -30,6 +31,8 @@ object CherryVis {
   private val lastOrders    = new mutable.HashMap[Int, String]
   private val knownUnits    = new mutable.HashSet[Int]
   private val rearmedUnits  = new mutable.HashSet[Int]
+  private val pendingFirstSeenPixel = mutable.HashMap.empty[Int, Pixel]
+  private val pendingFirstSeenFrame = mutable.HashMap.empty[Int, Int]
   private var lastStrategy  = ""
 
   def enabled: Boolean = With.configuration != null && With.configuration.cherryVis && ! With.umsMode
@@ -45,6 +48,8 @@ object CherryVis {
     lastOrders.clear()
     knownUnits.clear()
     rearmedUnits.clear()
+    pendingFirstSeenPixel.clear()
+    pendingFirstSeenFrame.clear()
     Macro.Actions.ExpansionReasons.reset()
     Debugging.Probe.reset()
     Debugging.TempUnitLog.reset()
@@ -197,20 +202,54 @@ object CherryVis {
    * so a training unit would take the immediate branch at its
    * producer. (Ported from f/step-a with the CherryVis parity pass.)
    */
+  private def deferFirstSeen(unit: UnitInfo): Unit = {
+    trace.firstSeen.defer(unit.id, With.frame)
+    if ( ! pendingFirstSeenPixel.contains(unit.id)) {
+      pendingFirstSeenPixel(unit.id) = unit.pixel
+      pendingFirstSeenFrame(unit.id) = With.frame
+    }
+  }
+
   private def noteFirstSeen(units: Iterable[UnitInfo]): Unit = {
     units.foreach(unit => {
-      if (knownUnits.add(unit.id)) {
-        if ( ! unit.unitClass.canMove) recordFirstSeen(unit)
-        else trace.firstSeen.defer(unit.id, With.frame)
-      } else if (unit.complete && unit.unitClass.canMove && rearmedUnits.add(unit.id)) {
-        // Completion re-arms the deferral: a unit training past the first
-        // window would otherwise drop out of pending and never record.
-        trace.firstSeen.defer(unit.id, With.frame)
+      // Buildings never record (owner order 2026-12-22): the viewer
+      // needs no first-seen anchor for statics, and mineral/building
+      // rows only crowded the match.
+      if (CherryVis.shouldRecordFirstSeen(unit.unitClass.isBuilding)) {
+        if (knownUnits.add(unit.id)) {
+          if ( ! unit.unitClass.canMove) recordFirstSeen(unit)
+          else deferFirstSeen(unit)
+        } else if (unit.complete && unit.unitClass.canMove && rearmedUnits.add(unit.id)) {
+          // Completion re-arms the deferral: a unit training past the first
+          // window would otherwise drop out of pending and never record.
+          // The reference pixel resets to the completion position.
+          pendingFirstSeenPixel.remove(unit.id)
+          pendingFirstSeenFrame.remove(unit.id)
+          deferFirstSeen(unit)
+        }
       }
     })
     import scala.collection.JavaConverters._
     trace.firstSeen.pollDue(With.frame).asScala.foreach(id => {
-      With.units.getId(id).filter(u => u.alive && u.complete).foreach(recordFirstSeen)
+      With.units.getId(id).filter(u => u.alive && u.complete).foreach { unit =>
+        val refPixel = pendingFirstSeenPixel.getOrElse(id, unit.pixel)
+        val since = pendingFirstSeenFrame.getOrElse(id, With.frame)
+        if (CherryVis.shouldRedefer(unit.pixelDistanceSquared(refPixel), With.frame - since)) {
+          // Still inside the producer's crowd (the BetaStar worker
+          // case: 46 probes recorded at the exact Nexus pixel, each
+          // reading "i???" in the viewer): wait for a walked-out
+          // position of its own instead of recording the crowd point.
+          trace.firstSeen.defer(id, With.frame)
+        } else {
+          recordFirstSeen(unit)
+          pendingFirstSeenPixel.remove(id)
+          pendingFirstSeenFrame.remove(id)
+        }
+      }
+      if ( ! With.units.getId(id).exists(_.alive)) {
+        pendingFirstSeenPixel.remove(id)
+        pendingFirstSeenFrame.remove(id)
+      }
     })
   }
 
@@ -241,6 +280,25 @@ object CherryVis {
     val seconds = frame / 24
     f"${seconds / 60}:${seconds % 60}%02d"
   }
+
+  /** First-seen recording gate (pure kernel for the suite):
+    * buildings never record (owner order 2026-12-22). */
+  def shouldRecordFirstSeen(isBuilding: Boolean): Boolean = ! isBuilding
+
+  /** Walk-out radius for a deferred first-seen record: the viewer
+    * matches same-type units within 25px at the recorded frame
+    * (FirstSeen policy), so a record only counts once the unit has
+    * walked its own 25px away from the deferral point. */
+  val firstSeenWalkoutPx: Int = 25
+
+  /** Hard cap on re-deferrals (frames): a hull that never walks out
+    * records anyway after this long instead of vanishing. */
+  val firstSeenMaxDeferFrames: Int = 240
+
+  /** Pure re-deferral predicate (suite-pinned): still inside the
+    * walk-out radius and under the deferral cap. */
+  def shouldRedefer(distanceSquaredFromDeferPx: Double, framesSinceDefer: Int): Boolean =
+    distanceSquaredFromDeferPx < firstSeenWalkoutPx.toDouble * firstSeenWalkoutPx && framesSinceDefer < firstSeenMaxDeferFrames
 
   private def shortName(value: Any): String = {
     if (value == null) return ""

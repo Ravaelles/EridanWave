@@ -204,7 +204,7 @@ class PvZFE extends GameplanImperative {
     }
 
 
-    maintainMiningBases(3)
+    maintainMiningBases(3, "Forge-FE third base")
     buildCannonsAtExpansions(4)
     if (unitsComplete(IsWarrior) >= 16
       && unitsComplete(Protoss.Gateway) >= 6
