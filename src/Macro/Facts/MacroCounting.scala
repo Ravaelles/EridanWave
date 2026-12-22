@@ -229,11 +229,19 @@ trait MacroCounting {
       Zerg.LurkerEgg,
       Zerg.Lurker))
 
-  def enemyDarkTemplarLikely: Boolean = (
-    With.fingerprints.dtRush()
-    || enemyHasUpgrade(Protoss.ZealotSpeed)
-    || enemiesShown(Protoss.DarkTemplar, Protoss.HighTemplar, Protoss.Archon, Protoss.DarkArchon, Protoss.TemplarArchives, Protoss.ArbiterTribunal, Protoss.Arbiter) > 0
-  )
+  /** Dark-Templar-likelihood kernel (pure flags for the suite):
+    * a dtRush-shaped opening, shown Zealot Speed, or any shown
+    * Templar-archive-side unit makes enemy DTs likely enough to
+    * plan detection around. The BetaStar delay traced to the
+    * timing read built on this flag flickering off - the flag
+    * itself is deliberately narrow (early indicators only). */
+  def darkTemplarLikely(dtRush: Boolean, zealotSpeedShown: Boolean, shownIndicators: Int): Boolean =
+    dtRush || zealotSpeedShown || shownIndicators > 0
+
+  def enemyDarkTemplarLikely: Boolean = darkTemplarLikely(
+    With.fingerprints.dtRush(),
+    enemyHasUpgrade(Protoss.ZealotSpeed),
+    enemiesShown(Protoss.DarkTemplar, Protoss.HighTemplar, Protoss.Archon, Protoss.DarkArchon, Protoss.TemplarArchives, Protoss.ArbiterTribunal, Protoss.Arbiter))
 
   def enemyRobo: Boolean = {
     enemyHasShown(Protoss.RoboticsFacility, Protoss.RoboticsSupportBay, Protoss.Observatory, Protoss.Shuttle, Protoss.Reaver, Protoss.Observer)

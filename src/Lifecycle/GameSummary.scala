@@ -23,8 +23,8 @@ object GameSummary {
     * -> "16Drag_v_16Drag". */
   def umsMapBannerName(mapFileName: String): String = {
     val file = mapFileName.replace('\\', '/').split("/").lastOption.getOrElse(mapFileName)
-    val dot = file.lastIndexOf('.')
-    if (dot > 0) file.substring(0, dot) else file
+    val lower = file.toLowerCase
+    Seq(".scm", ".scx", ".chk").find(lower.endsWith).map(ext => file.dropRight(ext.length)).getOrElse(file)
   }
 
   /** In-game clock (pure): frames at 24fps rendered m:ss-ish as

@@ -23,6 +23,8 @@ class GameSummarySuite extends AnyFunSuite {
     assert(GameSummary.umsMapBannerName("maps/ums/rav/protoss/16Drag_v_16Drag.scm") == "16Drag_v_16Drag")
     assert(GameSummary.umsMapBannerName("maps\\ums\\rav\\ZealDrag_v_ZealDrag.scm") == "ZealDrag_v_ZealDrag")
     assert(GameSummary.umsMapBannerName("1Drag_v_1Drag") == "1Drag_v_1Drag")
+    // dots inside the stem survive; only a map extension is stripped
+    assert(GameSummary.umsMapBannerName("maps/BroodWar/ICCup Andromeda1.0.scx") == "ICCup Andromeda1.0")
     // melee boxes carry no banner by default
     assert( ! GameSummary.box(isWinner = true, killed = 1, lost = 0).contains("#### 1"))
   }

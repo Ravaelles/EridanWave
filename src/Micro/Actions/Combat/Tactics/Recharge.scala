@@ -27,12 +27,24 @@ object Recharge extends Action {
   def worthRecharging(shieldWound: Int, nearestBatteryTiles: Double): Boolean =
     shieldWound > minShieldWound && nearestBatteryTiles <= maxBatteryTiles
 
+  // Valid batteries are re-scanned at most once per frame for the
+  // whole army (allowed() runs per unit per frame in the Idle chain).
+  private var cachedFrame: Int = -1
+  private var cachedBatteries: Seq[UnitInfo] = Seq.empty
+
+  private def validBatteries: Seq[UnitInfo] = {
+    if (cachedFrame != With.frame) {
+      cachedFrame = With.frame
+      cachedBatteries = With.units.ours.view.filter(validBattery).toSeq
+    }
+    cachedBatteries
+  }
+
   override def allowed(unit: FriendlyUnitInfo): Boolean = (
     With.self.isProtoss
     && unit.canMove
     && unit.shieldPoints < unit.unitClass.maxShields
-    && With.units.ours.view.filter(validBattery)
-      .map(unit.pixelDistanceEdge).reduceOption((a: Double, b: Double) => Math.min(a, b))
+    && validBatteries.map(unit.pixelDistanceEdge).reduceOption((a: Double, b: Double) => Math.min(a, b))
       .exists(d => worthRecharging(unit.shieldWound, d * Maff.inv32))
     && unit.pixel.metro.exists(m => unit.agent.destinationFinal.pixel.forall(_.metro.contains(m)))
     && (unit.isAny(priorityClasses: _*) || ! priorityClasses.exists(c => With.units.existsOurs(c))))
