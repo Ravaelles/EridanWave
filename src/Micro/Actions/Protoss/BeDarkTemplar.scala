@@ -6,6 +6,7 @@ import Micro.Actions.Action
 import Micro.Agency.{Commander, UnitBehavior}
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import ProxyBwapi.UnitTracking.AliveEnemies
 
 object BeDarkTemplar extends Action with UnitBehavior {
 
@@ -35,6 +36,7 @@ object BeDarkTemplar extends Action with UnitBehavior {
         snipe       ||= mine.pixelDistanceEdge(unit) < radius && mines.count(_.pixelDistanceEdge(mine) < radius) == 1
         snipe       &&= mine.visible
         snipe       &&= ! mine.effectivelyCloaked
+        snipe       &&= AliveEnemies.isValidTarget(mine)
         if (snipe) {
           unit.agent.toAttack = Some(mine)
           unit.agent.act(this)
@@ -62,7 +64,8 @@ object BeDarkTemplar extends Action with UnitBehavior {
           .map(p.pixelDistanceEdge(_).toDouble / 32.0).getOrElse(Double.PositiveInfinity)
       if (mayEngagePastStatic(nearestStaticTilesTo(unit))) {
         Maff.minBy(unit.matchups.targetsInRange.view.filter(t =>
-          ! t.unitClass.isBuilding && mayEngagePastStatic(nearestStaticTilesTo(t))))(_.totalHealth)
+          AliveEnemies.isValidTarget(t) && unit.canAttack(t)
+            && ! t.unitClass.isBuilding && mayEngagePastStatic(nearestStaticTilesTo(t))))(_.totalHealth)
           .foreach(target => {
             unit.agent.toAttack = Some(target)
             unit.agent.act(this)
