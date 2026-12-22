@@ -69,6 +69,20 @@ class UnassignedFormationSuite extends AnyFunSuite {
     assert(UnassignedFormation.assign(Seq.empty, Seq.empty).isEmpty)
   }
 
+  test("loyalty keeps a previous nearby slot instead of churning to a marginally closer one") {
+    // two units, two slots: greedy alone swaps when units cross;
+    // with previous slots recorded, each keeps its nearby slot
+    val units = Seq(Pixel(0, 0), Pixel(100, 0))
+    val slots = Seq(Pixel(0, 50), Pixel(100, 50))
+    val previous = Seq(Some(Pixel(0, 40)), Some(Pixel(100, 40)))
+    val assigned = UnassignedFormation.assign(units, slots, previous)
+    assert(assigned(0) == Pixel(0, 50))
+    assert(assigned(1) == Pixel(100, 50))
+    // without loyalty the same geometry still assigns sanely
+    val plain = UnassignedFormation.assign(units, slots)
+    assert(plain(0) == Pixel(0, 50) && plain(1) == Pixel(100, 50))
+  }
+
   test("a single unit takes a single slot") {
     assert(UnassignedFormation.assign(Seq(Pixel(10, 10)), Seq(Pixel(20, 20))).get(0).contains(Pixel(20, 20)))
   }

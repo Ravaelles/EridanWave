@@ -282,6 +282,8 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   protected def walk(): Boolean = {
     unit.agent.shouldFight = true // This encourages the unit to use its forward formation rather than its retreat formation
     unit.agent.fightReason = "Walking"
+    if (Debugging.CherryVis.CherryVis.enabled)
+      Debugging.CherryVis.CherryVis.decision(unit.id, "Walk -> " + unit.agent.destinationNext())
 
     unit.agent.perch.clear() // We're not picking a fight just yet
     if (unit.intent.canSneak) {
