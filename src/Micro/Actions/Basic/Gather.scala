@@ -35,6 +35,14 @@ object Gather extends Action {
   
   override def perform(unit: FriendlyUnitInfo): Unit = {
 
+    // Worker avoid-DT first (owner order, BetaStar mineral-line
+    // massacre; ported from f/step-a): a blade inside the avoid
+    // band owns the frame outright - latched until gone - so the
+    // generic gather/threat logic below never trades frames with
+    // a swinging Templar. Storm-style push dodging needs no leg
+    // here: workers gather via Combat's threat forces.
+    if (Micro.Actions.Combat.Maneuvering.WorkerAvoidDT.run(unit)) return
+
     def resource = unit.agent.toGather.get
 
     // Worker decision reason (owner order 2026-12-22): what is being

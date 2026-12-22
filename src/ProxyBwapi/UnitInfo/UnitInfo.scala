@@ -361,6 +361,9 @@ abstract class UnitInfo(val bwapiUnit: bwapi.Unit, val id: Int) extends UnitProx
   @inline final def framesToFace(target: Pixel): Int = framesToFace(pixel.radiansTo(target))
   @inline final def framesToFace(faceRadians: Double): Int = unitClass.framesToTurn(Maff.radiansTo(angleRadians, faceRadians))
   @inline final def dot(target: Pixel): Double = Maff.dot(pixel, target, angleRadians)
+  /** Whether we show our back to the other unit (facing away from it, not at it). */
+  @inline final def showingBackTo(other: UnitInfo): Boolean =
+    Micro.Actions.Combat.Maneuvering.FacingAway.showingBack(angleRadians, pixel.radiansTo(other.pixel))
   @inline final def pixelsOfEntanglement(threat: UnitInfo): Double = {
     val speedTowardsThreat    = speedApproaching(threat)
     val framesToStopMe        = ?(speedTowardsThreat <= 0, 0.0, framesToStopRightNow)

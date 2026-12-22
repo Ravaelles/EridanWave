@@ -2,7 +2,7 @@ package Micro.Actions.Combat
 
 import Micro.Actions.Action
 import Micro.Actions.Combat.Decisionmaking.{Cast, Follow, Root}
-import Micro.Actions.Combat.Maneuvering.Stealth
+import Micro.Actions.Combat.Maneuvering.{AvoidDarkTemplar, AvoidLurkers, Stealth, WorkerAvoidDT}
 import Micro.Actions.Combat.Spells.Stim
 import Micro.Actions.Combat.Tactics._
 import Micro.Actions.Protoss._
@@ -15,6 +15,17 @@ object Fight extends Action {
   override def allowed(unit: FriendlyUnitInfo): Boolean = (unit.canAttack || unit.canMove) && ! unit.agent.isScout
 
   override def perform(unit: FriendlyUnitInfo): Unit = {
+    // Unseen-killer dodges first (ported from f/step-a
+    // TopPriorityStage): a remembered blade/lurker memory owns
+    // the frame only inside its narrow band (act returns false
+    // outside it - no standing override). Storm dodging stays
+    // Combat.tryDodge's pre-gate in Agent.execute, ahead of this
+    // whole chain, exactly as AvoidStorm sat above these legs.
+    if (unit.unitClass.isWorker && WorkerAvoidDT.run(unit)) return
+
+    AvoidDarkTemplar.act(unit)
+    AvoidLurkers.act(unit)
+
     Follow(unit)
     StrategicNuke(unit)
     Cast(unit)
