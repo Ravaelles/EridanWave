@@ -6,25 +6,38 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class CombatFormationSettleSuite extends AnyFunSuite {
 
-  test("formation holds until actual contact, with no strength term") {
-    assert(Combat.shouldSettleFormation(squadEngagedUpon = false))
-    assert( ! Combat.shouldSettleFormation(squadEngagedUpon = true))
+  test("formation holds until latched pack contact, with no strength term") {
+    assert(DestinationStack.formationBreakStreakFrames == 12.0)
+    assert(Combat.shouldSettleFormation(packEngagedLatched = false))
+    assert( ! Combat.shouldSettleFormation(packEngagedLatched = true))
+  }
+
+  test("engaged streak accumulates sustained contact and resets on flicker") {
+    // first contact frame seeds the streak at 0 (latched at >= 12)
+    assert(DestinationStack.nextEngagedStreak(streak = 0.0, lastEvalFrame = -1, frame = 26, engagedNow = true) == ((0.0, 26)))
+    // sustained contact accumulates frame deltas
+    assert(DestinationStack.nextEngagedStreak(streak = 0.0, lastEvalFrame = 26, frame = 31, engagedNow = true) == ((5.0, 31)))
+    assert(DestinationStack.nextEngagedStreak(streak = 5.0, lastEvalFrame = 31, frame = 43, engagedNow = true) == ((17.0, 43)))
+    // same-frame re-evaluation never double-counts
+    assert(DestinationStack.nextEngagedStreak(streak = 5.0, lastEvalFrame = 31, frame = 31, engagedNow = true) == ((5.0, 31)))
+    // contact flicker (the 8Drag f26-29 lunge window) resets the streak
+    assert(DestinationStack.nextEngagedStreak(streak = 5.0, lastEvalFrame = 31, frame = 32, engagedNow = false) == ((0.0, -1)))
   }
 
   test("the engage slot freezes at first assignment and releases on contact") {
     val first = Pixel(320, 320)
     val moved = Pixel(640, 320)
     // entry: first live assignment freezes
-    assert(DestinationStack.nextFrozenStation(Some(first), None, squadEngagedUpon = false) == (Some(first), Some(first)))
+    assert(DestinationStack.nextFrozenStation(Some(first), None, packEngaged = false) == (Some(first), Some(first)))
     // rebuild jumps do not move a frozen slot
-    assert(DestinationStack.nextFrozenStation(Some(moved), Some(first), squadEngagedUpon = false) == (Some(first), Some(first)))
+    assert(DestinationStack.nextFrozenStation(Some(moved), Some(first), packEngaged = false) == (Some(first), Some(first)))
     // release: contact clears the freeze, live slot wins
-    assert(DestinationStack.nextFrozenStation(Some(moved), Some(first), squadEngagedUpon = true) == (Some(moved), None))
+    assert(DestinationStack.nextFrozenStation(Some(moved), Some(first), packEngaged = true) == (Some(moved), None))
     // a squad change drops the stale frozen slot
-    assert(DestinationStack.nextFrozenStation(Some(moved), Some(first), squadEngagedUpon = false, sameSquad = false) == (Some(moved), Some(moved)))
+    assert(DestinationStack.nextFrozenStation(Some(moved), Some(first), packEngaged = false, sameSquad = false) == (Some(moved), Some(moved)))
     // no live slot clears the state
-    assert(DestinationStack.nextFrozenStation(None, Some(first), squadEngagedUpon = false) == (None, None))
-    assert(DestinationStack.nextFrozenStation(None, None, squadEngagedUpon = false) == (None, None))
+    assert(DestinationStack.nextFrozenStation(None, Some(first), packEngaged = false) == (None, None))
+    assert(DestinationStack.nextFrozenStation(None, None, packEngaged = false) == (None, None))
   }
 
   test("a shields-spent dragoon kites only when enabled and unable to fire yet") {

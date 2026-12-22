@@ -58,18 +58,25 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   // ums-batch --ab measures it from one jar; default off until verdict.
   protected def woundedKite           : Boolean =
     Protoss.Dragoon(unit) && Combat.woundedDragoonKites(unit.shields(), unit.cooldownLeft, Combat.woundedKiteEnabled)
-  // Formation hold until contact (owner order 2026-12-21): inside
-  // engage(), the pushThrough slot travels to the station pixel
-  // instead of charge() attack-moving straight at the enemy. The
-  // hold releases at contact (some hull in enemy range) - a
-  // dressed-mean gate past contact was measured 2026-12-22
-  // (15Drag batch 0W-5L vs 5W-0L baseline) and reverted same day:
-  // after contact we break and fight. combatEval was measured and
-  // dropped 2026-12-21 (parity ~1.0 at spawn; gated nothing).
-  // Walk/march already travels to the march slot via terminus, so
-  // no walk settle is needed.
+  // Formation hold until pack contact (owner order 2026-12-21/22):
+  // inside engage(), the pushThrough slot travels to the station
+  // pixel instead of charge() attack-moving straight at the enemy.
+  // Release needs LATCHED pack contact (DestinationStack tracks
+  // consecutive engaged frames; 12f = 0.5s): the old any-hull
+  // trigger broke the hold at the very first formation on 8Drag
+  // (one front hull in enemy range after the mutual opening
+  // charge, temp-log Approach f26-29, then contact flickered off
+  // through the visibility edge and settle re-engaged) - the
+  // visible "some units lunge forward" report. A quarter-pack
+  // fraction threshold was measured and rejected (15Drag batch
+  // 1W-4L vs 5W-0L baseline: held under fire too long), as was a
+  // dressed-mean gate past contact (0W-5L same day): once contact
+  // is sustained we break together and fight. combatEval was
+  // measured and dropped 2026-12-21 (parity ~1.0 at spawn; gated
+  // nothing). Walk/march already travels to the march slot via
+  // terminus, so no walk settle is needed.
   protected def settleBeforeContact   : Boolean =
-    Combat.shouldSettleFormation(squadEngagedUpon)
+    Combat.shouldSettleFormation(unit.agent.packEngagedLatched)
   protected def pushThrough           : Boolean = shouldEngage && unit.formationEngage.isDefined && ! unit.flying &&
     ((nudged && nudgedTowards) || settleBeforeContact)
   protected def ground10              : Double  = ?(unit.flying, 0, 1)
@@ -346,6 +353,25 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     unit.unready
   }
 
+  // Shared station-travel body (engage()'s pushThrough slot): act
+  // Settle/Push, travel toward the station pixel, threat-softened.
+  // charge()/chase() deliberately do NOT gate through this: measured
+  // 2026-12-22, gating abuse()'s charge starved the latch of
+  // sustained contact (pack held at slots, never engaged, DEFEAT
+  // diagnostic) - abuse's closing poke is how contact sustains.
+  protected def travelToStation(): Boolean = {
+    unit.agent.act(if (settleBeforeContact && ! (nudged && nudgedTowards)) "Settle" else "Push")
+    applySeparationForces()
+    if (unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attackIfReady()) {
+      if (settleBeforeContact) unit.agent.escalatePriority(TrafficPriorities.Shove)
+      applyForce(Forces.travel, Potential.towards(unit, unit.agent.station.pixel.orElse(unit.agent.perch.pixel).getOrElse(unit.agent.destinationNext())))
+      applyForce(Forces.target, Potential.towards(unit,                                 unit.agent.perch.pixel .getOrElse(unit.agent.destinationNext())))
+      applyForce(Forces.threat, Potential.softAvoidThreatRange(unit) * 1.5)
+      moveForcefully()
+    }
+    unit.unready
+  }
+
   protected def charge(): Boolean = {
     if (unit.ready && ( ! target.exists(unit.inRangeToAttack) || ! attackIfReady())) {
       // If we have an attack formation
@@ -475,15 +501,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         unit.agent.perch.clear()
       }
       if (pushThrough) {
-        unit.agent.act(if (settleBeforeContact && ! (nudged && nudgedTowards)) "Settle" else "Push")
-        applySeparationForces()
-        if (unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attackIfReady()) {
-          if (settleBeforeContact) unit.agent.escalatePriority(TrafficPriorities.Shove)
-          applyForce(Forces.travel, Potential.towards(unit, unit.agent.station.pixel.orElse(unit.agent.perch.pixel).getOrElse(unit.agent.destinationNext())))
-          applyForce(Forces.target, Potential.towards(unit,                                 unit.agent.perch.pixel .getOrElse(unit.agent.destinationNext())))
-          applyForce(Forces.threat, Potential.softAvoidThreatRange(unit) * 1.5)
-          moveForcefully()
-        }
+        travelToStation()
       } else if (assembling && group.groupUnits.size > 1) {
         unit.agent.act("Assemble")
         val targetRangeDelta  = unit.matchups.pixelsToTargetRange.getOrElse(unit.sightPixels.toDouble) - group.meanAttackerTargetDistance
@@ -529,11 +547,14 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
 object Combat {
 
   /** Formation-hold predicate (pure for the suite): hold until
-    * actual contact (some squad hull in enemy range). No strength
-    * term: combatEval was measured at ~1.0 parity at spawn and
-    * never gated anything (owner order 2026-12-21). */
-  def shouldSettleFormation(squadEngagedUpon: Boolean): Boolean =
-    ! squadEngagedUpon
+    * latched pack contact (owner order 2026-12-22 - the any-hull
+    * trigger broke formation at first sight on close spawns; the
+    * latch lives in DestinationStack, threshold
+    * formationBreakStreakFrames). No strength term: combatEval was
+    * measured at ~1.0 parity at spawn and never gated anything
+    * (2026-12-21). */
+  def shouldSettleFormation(packEngagedLatched: Boolean): Boolean =
+    ! packEngagedLatched
 
   /** Shields at/below which a dragoon swaps charging for the kite
     * cycle (owner order 2026-12-21): shields essentially gone, hull

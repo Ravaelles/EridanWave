@@ -38,11 +38,37 @@ trait DestinationStack {
   // rebuild every tactic tick and the engage slots jump with each
   // rebuild (pack mean distance-to-slot jumped 72px -> 336px at the
   // frame-52 rebuild on 16Drag, exactly when contact broke the hold).
-  // Freeze the first assigned slot per hull until the squad is
-  // engaged upon, so arriving at the slot is possible before the
-  // break; release is contact, entry is first assignment (the
-  // hysteresis pair, rule 10). Plain var on this per-unit object
-  // like Agent's other per-frame state, not a fresh map.
+  // Freeze the first assigned slot per hull until the pack is
+  // engaged (latched contact, see the companion), so arriving at
+  // the slot is possible before the break; entry is first
+  // assignment (the hysteresis pair, rule 10). Plain vars on this
+  // per-unit object like Agent's other per-frame state.
+  private var engagedStreakFrames: Double = 0.0
+  private var lastEngagedEvalFrame: Int = -1
+  private var engagedStreakSquad: Option[AnyRef] = None
+
+  /** Latched pack contact: the squad has been engaged upon for at
+    * least formationBreakStreakFrames consecutive frames. Updated
+    * in resetDestinations (once per frame per unit, frame-delta
+    * weighted like Combat.restrainedFrames). The any-hull trigger
+    * flickered at first formation on 8Drag (Approach f26-29, then
+    * settle re-engaged at f31 through the visibility edge); the
+    * latch requires sustained contact, so the break is pack-wide
+    * and happens once. */
+  def packEngagedLatched: Boolean = engagedStreakFrames >= DestinationStack.formationBreakStreakFrames
+
+  private def updateEngagedStreak(): Unit = {
+    val squadNow: Option[AnyRef] = unit.squad
+    if (!engagedStreakSquad.contains(squadNow.orNull) && engagedStreakSquad.isDefined) {
+      engagedStreakFrames = 0.0
+      lastEngagedEvalFrame = -1
+    }
+    engagedStreakSquad = squadNow
+    val (streakNext, lastNext) = DestinationStack.nextEngagedStreak(
+      engagedStreakFrames, lastEngagedEvalFrame, With.frame, unit.squad.exists(_.engagedUpon))
+    engagedStreakFrames = streakNext
+    lastEngagedEvalFrame = lastNext
+  }
   private var frozenStationEngage: Option[Pixel] = None
   private var frozenFromSquad    : Option[AnyRef] = None
 
@@ -64,9 +90,10 @@ trait DestinationStack {
     unit.intent.terminus                                .foreach(terminus.set) // Explicit intent supersedes implicit intent
     unit.intent.station                                 .foreach(station.set)
     // Formation supersedes intent; intent is used to provide a default value.
-    // Frozen until contact: see frozenStationEngage above.
+    // Frozen until the pack is engaged (see frozenStationEngage above).
+    updateEngagedStreak()
     val (stationToSet, frozenNext) = DestinationStack.nextFrozenStation(
-      unit.stationEngage, frozenStationEngage, unit.squad.exists(_.engagedUpon),
+      unit.stationEngage, frozenStationEngage, packEngagedLatched,
       sameSquad = frozenStationEngage.isEmpty || frozenFromSquad.contains(unit.squad.orNull))
     frozenStationEngage = frozenNext
     frozenFromSquad = if (frozenNext.isDefined) unit.squad else None
@@ -95,14 +122,38 @@ trait DestinationStack {
 
 object DestinationStack {
 
+  /** Consecutive engaged frames before the pack may break
+    * formation (owner order 2026-12-22, measured on 8Drag): the old
+    * any-hull trigger released the whole hold at first formation
+    * because one front hull sat in enemy range after the mutual
+    * opening charge (temp-log Approach at f26-29, then settle
+    * re-engaged at f31 as contact flickered through the visibility
+    * edge) - the visible "some units lunge forward" report. Twelve
+    * frames (0.5s) of sustained contact is a pack-level fact both
+    * Combat's hold and this freeze release read. A quarter-pack
+    * fraction threshold was measured first and rejected: it held
+    * formation under fire too long on 15Drag (batch 1W-4L vs 5W-0L
+    * baseline) while helping on 8Drag. One home: Combat's hold
+    * gate uses the same constant via Agent.packEngagedLatched. */
+  val formationBreakStreakFrames: Double = 12.0
+
+  /** Pure engaged-streak transition (suite-pinned): returns
+    * (streak, lastEvalFrame). Contact loss resets both; sustained
+    * contact accumulates frame deltas (same-frame re-evaluation
+    * never double-counts). */
+  def nextEngagedStreak(streak: Double, lastEvalFrame: Int, frame: Int, engagedNow: Boolean): (Double, Int) =
+    if (!engagedNow) (0.0, -1)
+    else if (lastEvalFrame >= 0 && frame > lastEvalFrame) (streak + (frame - lastEvalFrame).toDouble, frame)
+    else (streak, frame)
+
   /**
    * Pure freeze kernel (suite-pinned): returns (slot to set, frozen
-   * state for next frame). Entry: first live assignment while not
-   * engaged upon. Release: squad engaged upon (live slot wins, state
-   * cleared) or no live slot (state cleared).
+   * state for next frame). Entry: first live assignment. Release:
+   * latched pack contact (live slot wins, state cleared) or no
+   * live slot (state cleared).
    */
-  def nextFrozenStation(live: Option[Pixel], frozen: Option[Pixel], squadEngagedUpon: Boolean, sameSquad: Boolean = true): (Option[Pixel], Option[Pixel]) =
-    if (squadEngagedUpon || live.isEmpty) (live, None)
+  def nextFrozenStation(live: Option[Pixel], frozen: Option[Pixel], packEngaged: Boolean, sameSquad: Boolean = true): (Option[Pixel], Option[Pixel]) =
+    if (packEngaged || live.isEmpty) (live, None)
     else {
       val held = if (sameSquad) frozen.orElse(live) else live
       (held, held)

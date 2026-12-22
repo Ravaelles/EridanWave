@@ -39,7 +39,7 @@ object FormationPathAudit {
     val enemyAll = meanOf(enemyPixels)
     val within20 = enemyPixels.filter(_.pixelDistance(group.centroidGround) <= 20.0 * 32)
     val enemy20  = meanOf(within20)
-    With.logger.debug(s"FormationPlacements group=$group style=$style anchor=$anchor apex=$apex face=$face enemy20=$enemy20 enemy20N=${within20.size} enemyAll=$enemyAll placed=$placed/$total")
+    With.logger.debug(s"FormationPlacements group=$group style=$style anchor=$anchor apex=$apex face=$face enemy20=$enemy20 enemy20N=${within20.size} enemyAll=$enemyAll engaged01=${group.engagedUpon01} placed=$placed/$total")
   }
 
   /** Per-game reset (called from CherryVis.initialize): throttle

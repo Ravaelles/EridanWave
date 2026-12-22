@@ -29,10 +29,12 @@ Formation geometry is the ANCESTOR geometry plus two measured changes:
   pace-scored apex.
 - Formation hold (2026-12-21, after the rollback): inside engage(),
   `settleBeforeContact` widens pushThrough so the pack travels to its
-  station (act "Settle", Shove escalation) until the squad is engaged
-  upon; no combatEval term (measured ~1.0 parity at spawn, gated
-  nothing - owner ordered it dropped). The engage slot is FROZEN in
-  `DestinationStack` at first assignment and released on contact
+  station (act "Settle", Shove escalation) until LATCHED pack contact
+  (12 sustained engaged frames, `DestinationStack.formationBreakStreakFrames`
+  - owner order 2026-12-22, replacing the any-hull trigger that broke
+  at first formation on 8Drag); no combatEval term (measured ~1.0
+  parity at spawn, gated nothing - owner ordered it dropped). The engage slot is FROZEN in
+  `DestinationStack` at first assignment and released on the same latched contact
   (`DestinationStack.nextFrozenStation` kernel + suite): tactic-tick
   rebuilds otherwise jump the slots exactly at the break (pack mean
   distance jumped 72px -> 336px at the frame-52 rebuild on 16Drag).
@@ -98,6 +100,25 @@ MEAN20 + settle-to-contact + frozen slots):
   pre-positions the pack into the slot arc - same lesson as the
   16Drag E2. Reverted uncommitted; verdict stands unless the
   owner overrides knowing the batch cost.
+
+8Drag_v_8Drag diagnosis (owner order 2026-12-22, "some units lunge
+forward"): act discipline in the hold window is clean (zero duel
+acts f32-166, pack break spread 2f at f167-169) - the visible
+lunge is the f26-29 window: at first formation the any-hull
+squadEngagedUpon trigger is already true (front hull in enemy
+range after the mutual f0-25 charge) so settle releases into
+Approach, then contact flickers off through the visibility edge
+and settle re-engages at f31. Fix landed: latched pack contact
+(DestinationStack streak, 12 frames sustained) gates BOTH the
+Combat hold and the frozen-slot release - one decider, pack-wide
+simultaneous break by construction. Measured: 8Drag batch
+3W-2L (33:25) -> 4W-1L (39:16) and 4W-1L (39:23) on two runs;
+15Drag batch stays 4W-1L (79:37) vs 5W-0L baseline (80:48).
+Rejected variants, measured and reverted: quarter-pack fraction
+threshold (8Drag 5W-0L but 15Drag 1W-4L - held under fire too
+long on the bigger pack) and gating charge()/chase() through
+travelToStation (abuse's closing poke starved the latch of
+sustained contact; diagnostic DEFEAT, break f791).
 
 Batch series lost/game on 16Drag x5 (speed 0 + frameskip 1000):
 14.2 (early stack) -> 9.8 -> 8.5 (dress A/B arm) -> 9.4 (creep) ->
