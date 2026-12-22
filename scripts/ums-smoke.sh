@@ -13,6 +13,11 @@
 # out/ums-smoke-<timestamp>/<slug>--a<attempt>.full.log (plus
 # .wine.log/.bot.log snapshots in the same folder). --verbose
 # streams the raw game output to stdout as before.
+# At a real interactive terminal the script waits for any keypress
+# before exiting, so the console window stays open to read the
+# result. Non-interactive runs (pipes, redirects, agent/tool
+# execution - no tty on stdin/stdout) NEVER pause; set
+# UMS_SMOKE_NO_PAUSE=1 to disable the pause even on a tty.
 #
 # Pass per map: attached, game ended with a VICTORY!/Defeat line,
 # frames played, errors.json free of high-priority keys. A defeat still
@@ -22,13 +27,27 @@ set -u
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 
+# End pause for a human at a real terminal (owner order 2026-12-22):
+# keeps the console window open after RESULT so the summary can be
+# read. Never pauses non-interactive runs - stdin/stdout ttys are
+# required, and UMS_SMOKE_NO_PAUSE=1 opts out even then. Agent/tool
+# execution (pipes, /dev/null, capture) therefore never waits for a
+# keypress that cannot come.
+pause_at_end() {
+  [ -z "${UMS_SMOKE_NO_PAUSE:-}" ] || return 0
+  [ -t 0 ] && [ -t 1 ] || return 0
+  printf '\n[ums-smoke] Press any key to close...'
+  IFS= read -r -n 1 -s _pause_key || true
+  printf '\n'
+}
+
 TIMEOUT=600
 VERBOSE=0
 for arg in "$@"; do
   case "$arg" in
     --timeout=*) TIMEOUT="${arg#--timeout=}" ;;
     --verbose) VERBOSE=1 ;;
-    *) echo "unknown arg: $arg" >&2; exit 2 ;;
+    *) echo "unknown arg: $arg" >&2; pause_at_end; exit 2 ;;
   esac
 done
 
@@ -176,6 +195,7 @@ done
 if [ "$FAIL" = "0" ]; then
   print_summary
   echo "RESULT: PASS"
+  pause_at_end
   exit 0
 fi
 # Attach races are infrastructure flake (~1 in 4 launches: client
@@ -188,4 +208,5 @@ if [ "$ATTEMPT" -lt 3 ] && [ "${#FAILED_MAPS[@]}" -gt 0 ]; then
 fi
 print_summary
 echo "RESULT: FAIL"
+pause_at_end
 exit 1
