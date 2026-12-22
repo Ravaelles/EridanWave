@@ -16,7 +16,7 @@ object Stealth extends Action {
     && ! With.yolo.active
     && ! unit.presumptiveTarget.exists(_.base.exists(_.owner.isUs))
     && ! unit.alliesBattle.exists(Protoss.Arbiter)
-    && unit.matchups.enemies.exists(e => e.complete && ! e.unitClass.isWorker && e.attacksAgainst(unit) > 0))
+    && unit.matchups.enemies.exists(e => e.complete && ! e.isWorker && e.attacksAgainst(unit) > 0))
   
   override protected def perform(unit: FriendlyUnitInfo): Unit = {
     lazy val impendingTurret = unit.matchups.enemies.exists(e =>

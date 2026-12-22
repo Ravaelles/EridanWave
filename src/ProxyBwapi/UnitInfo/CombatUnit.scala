@@ -59,6 +59,10 @@ trait CombatUnit {
   // over hit points + shields, plus the shield-specific cuts.
   def woundPercent(): Double = injury
 
+  /** Worker read (owner order 2026-12-22): the unit-side spelling of
+    * unitClass.isWorker, so call sites read unit.isWorker. */
+  @inline final def isWorker: Boolean = unitClass.isWorker
+
   def shields(): Int = shieldPoints
 
   /** Shield wound in points: how much of the shield is gone. */

@@ -112,7 +112,7 @@ trait EconomicModel {
   private def isWar(unit: UnitInfo): Boolean = (
     unit.unitClass.supplyProvided400 == 0
       && unit.unitClass.attacksOrCastsOrDetectsOrTransports
-      && ! unit.unitClass.isWorker
+      && ! unit.isWorker
       && ( ! unit.unitClass.isBuilding || unit.proxied))
 
   private var lastUpdate: Int = 0

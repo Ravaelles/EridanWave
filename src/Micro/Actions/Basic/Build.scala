@@ -32,7 +32,7 @@ object Build extends Action {
         "Build " + Information.Battles.KillLedger.shortClassName(building) + " @" + tile.x + "," + tile.y)
 
     // If building already started, get a head start on mining
-    if (unit.unitClass.isWorker && tile.units.exists(u => u.isOurs && u.unitClass.isBuilding && (u.complete || u.unitClass.isProtoss))) {
+    if (unit.isWorker && tile.units.exists(u => u.isOurs && u.unitClass.isBuilding && (u.complete || u.unitClass.isProtoss))) {
       if (unit.intent.toScoutTiles.isEmpty) {
         unit.agent.toGather = Maff.minBy(With.geography.ourBases.flatMap(_.minerals))(_.pixelDistanceCenter(unit.pixel))
         Gather(unit)
@@ -61,7 +61,7 @@ object Build extends Action {
       Gather.delegate(unit)
     } else if(unit.intent.canFight && blockersToKill.nonEmpty) {
       lazy val noThreats  = unit.matchups.threats.isEmpty
-      lazy val allWorkers = unit.matchups.threats.size == 1 && unit.matchups.threats.head.unitClass.isWorker
+      lazy val allWorkers = unit.matchups.threats.size == 1 && unit.matchups.threats.head.isWorker
       lazy val healthy    = unit.totalHealth > 10 || unit.totalHealth >= unit.matchups.threats.head.totalHealth
       if (noThreats || (allWorkers && healthy) && unit.cooldownLeft < With.reaction.agencyMax) {
         Target.choose(unit)

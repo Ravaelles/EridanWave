@@ -16,7 +16,7 @@ object Fight extends Action {
 
   override def perform(unit: FriendlyUnitInfo): Unit = {
     // Unseen-killer dodges claim their frames first; storm dodge stays in Combat.tryDodge above.
-    if (unit.unitClass.isWorker && WorkerAvoidDT.run(unit)) return
+    if (unit.isWorker && WorkerAvoidDT.run(unit)) return
 
     AvoidDarkTemplar.act(unit)
     AvoidLurkers.act(unit)

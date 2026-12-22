@@ -26,10 +26,10 @@ import Utilities.Latch
 object WorkerAvoidDT {
 
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
-    unit.unitClass.isWorker
+    unit.isWorker
 
   def enterCondition(unit: FriendlyUnitInfo): Boolean =
-    unit.unitClass.isWorker &&
+    unit.isWorker &&
       nearestTemplar(unit).exists(dt => inAvoidRange(unit.pixelDistanceEdge(dt) * Maff.inv32))
 
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
@@ -90,7 +90,7 @@ object WorkerAvoidDT {
       e.alive && e.likelyStillThere && Protoss.DarkTemplar(e)))(unit.pixelDistanceEdge(_))
 
   def run(unit: FriendlyUnitInfo): Boolean = {
-    if ( ! unit.unitClass.isWorker) return false
+    if ( ! unit.isWorker) return false
 
     val templar = nearestTemplar(unit)
     val distTiles = templar

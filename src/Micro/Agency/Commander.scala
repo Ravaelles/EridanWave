@@ -332,7 +332,7 @@ object Commander {
       attackMove(unit, to)
     } else if (unit.pixelDistanceCenter(to) > 3) {
       // When bot is sluggish, use attack-move
-      if (  ! unit.unitClass.isWorker
+      if (  ! unit.isWorker
         && unit.agent.shouldFight
         && With.reaction.sluggishness >= 3
         && unit.canAttack) {

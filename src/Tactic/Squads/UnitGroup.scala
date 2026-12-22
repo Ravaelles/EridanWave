@@ -91,7 +91,7 @@ trait UnitGroup {
   private val _paceAge = 24
   private def _mobileUnits()              = groupOrderable.view.filter(_.canMove)
   private def _attackers()                = groupOrderable.view.filter(isAttacker)
-  private def _attackersNonWorker()       = attackers.filterNot(_.unitClass.isWorker)
+  private def _attackersNonWorker()       = attackers.filterNot(_.isWorker)
   private val _detectors                  = new Cache(() => groupOrderable.filter(u => u.aliveAndComplete && u.unitClass.isDetector).toVector)
   private val _mobileDetectors            = new Cache(() => detectors.filter(_.canMove))
   private val _arbiters                   = new Cache(() => groupOrderable.filter(u => u.aliveAndComplete && Protoss.Arbiter(u)).toVector)
@@ -151,7 +151,7 @@ trait UnitGroup {
   private val _airToAirStrength           = new Cache(() => attackers.filterNot(Protoss.Interceptor).filterNot(Zerg.Guardian).map(u => u.friendly.filter(Protoss.Carrier).map(_.interceptorCount).getOrElse(u.unitClass.supplyRequired400)).sum)
   private val _consensusPrimaryFoes       = new WeakCache(() => Maff.modeOpt(groupUnits.map(u => u.team.map(_.opponent).filter(_.warriorsCastersCount * 4 >= With.units.groupVs(u).warriorsCastersCount).getOrElse(With.units.groupVs(u)))).getOrElse(?(isInstanceOf[TFriendlyUnitGroup], With.units.enemyGroup, With.units.ourGroup)))
 
-  protected def isAttacker(unit: UnitInfo): Boolean = unit.unitClass.canAttack && ! unit.unitClass.isWorker
+  protected def isAttacker(unit: UnitInfo): Boolean = unit.unitClass.canAttack && ! unit.isWorker
   protected def centroidUnits(units: Iterable[UnitInfo]): Iterable[UnitInfo] = Maff.orElse(
     units.view.filter(_.likelyStillThere),
     units.view,

@@ -13,7 +13,7 @@ class DefendAgainstWorkerRush extends Tactic {
   def launch(): Unit = {
     val attackingWorkers = With.geography.ourBases
       .flatMap(_.enemies.filter(u =>
-        u.unitClass.isWorker
+        u.isWorker
         && u.matchups.targets.exists(ally =>
           (ally.unitClass.isBuilding || ally.friendly.exists(_.intent.toBuild.nonEmpty))
           && u.framesToGetInRange(ally) < 24 * 3)))

@@ -13,7 +13,7 @@ import Utilities.UnitPreferences.PreferClose
 
 class TacticScoutForCannonRush extends Tactic {
 
-  val scouts: LockUnits = new LockUnits(this, (u:  UnitInfo) => u.unitClass.isWorker && ! u.carrying, CountOne, interruptable = false)
+  val scouts: LockUnits = new LockUnits(this, (u:  UnitInfo) => u.isWorker && ! u.carrying, CountOne, interruptable = false)
 
   lazy val previouslyCannonRushed: Boolean = With.strategy.enemyFingerprints(5).contains(With.fingerprints.cannonRush)
 

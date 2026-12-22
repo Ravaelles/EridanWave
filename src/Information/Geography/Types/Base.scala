@@ -16,7 +16,7 @@ final class Base(val name: String, val townHallTile: Tile, val tiles: Set[Tile])
   val zone                    : Zone              = With.geography.zoneByTile(townHallTile)
   val bases                   : Vector[Base]      = Vector(this)
   val zones                   : Vector[Zone]      = Vector(zone)
-  val economicValue           : Cache[Double]     = new Cache(() => units.view.filter(u => u.unitClass.isBuilding || u.unitClass.isWorker).map(_.subjectiveValue).sum)
+  val economicValue           : Cache[Double]     = new Cache(() => units.view.filter(u => u.unitClass.isBuilding || u.isWorker).map(_.subjectiveValue).sum)
   var natural                 : Option[Base]      = None
   var naturalOf               : Option[Base]      = None
   var townHall                : Option[UnitInfo]  = None

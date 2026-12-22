@@ -17,18 +17,18 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 object AvoidDarkTemplar {
 
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
-    ! unit.flying && (unit.unitClass.isWarrior || unit.unitClass.isWorker)
+    ! unit.flying && (unit.unitClass.isWarrior || unit.isWorker)
 
   def enterCondition(unit: FriendlyUnitInfo): Boolean =
-    ! unit.flying && (unit.unitClass.isWarrior || unit.unitClass.isWorker) &&
+    ! unit.flying && (unit.unitClass.isWarrior || unit.isWorker) &&
       AvoidUnseenKillers.nearestKillerSeen(unit, Protoss.DarkTemplar(_)).exists(killer =>
         if (fightableBlade(killer.detected))
-          answersDetected(unit.unitClass.isWorker, Protoss.Zealot(unit), unit.totalHealth, unit.cooldownLeft) &&
+          answersDetected(unit.isWorker, Protoss.Zealot(unit), unit.totalHealth, unit.cooldownLeft) &&
             unit.tileDistanceEdge(killer) < (if (Protoss.Dragoon(unit)) avoidTilesDragoon(killer.showingBackTo(unit), unit.woundPercentBonus(0.0, 1.5)) else avoidTiles)
         else if (Protoss.Dragoon(unit))
           unit.tileDistanceEdge(killer) < avoidTilesDragoon(killer.showingBackTo(unit), unit.woundPercentBonus(0.0, 1.5)) + unseenBonusTiles
         else
-          unit.tileDistanceEdge(killer) < avoidTilesFor(unit.unitClass.isWorker) + unseenBonusTiles)
+          unit.tileDistanceEdge(killer) < avoidTilesFor(unit.isWorker) + unseenBonusTiles)
 
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
@@ -98,12 +98,12 @@ object AvoidDarkTemplar {
 
   private def fleeUnseen(unit: FriendlyUnitInfo, killer: ProxyBwapi.UnitInfo.UnitInfo): Boolean =
     if (Protoss.Dragoon(unit)) fleeDragoon(unit, killer, unseenBonusTiles)
-    else AvoidUnseenKillers.avoid(unit, Protoss.DarkTemplar(_), avoidTilesFor(unit.unitClass.isWorker) + unseenBonusTiles, fleeTiles, "AvoidDarkTemplar")
+    else AvoidUnseenKillers.avoid(unit, Protoss.DarkTemplar(_), avoidTilesFor(unit.isWorker) + unseenBonusTiles, fleeTiles, "AvoidDarkTemplar")
 
   private def fleeSeen(unit: FriendlyUnitInfo, killer: ProxyBwapi.UnitInfo.UnitInfo): Boolean =
-    if ( ! answersDetected(unit.unitClass.isWorker, Protoss.Zealot(unit), unit.totalHealth, unit.cooldownLeft)) false
+    if ( ! answersDetected(unit.isWorker, Protoss.Zealot(unit), unit.totalHealth, unit.cooldownLeft)) false
     else if (Protoss.Dragoon(unit)) fleeDragoon(unit, killer)
-    else AvoidUnseenKillers.fleeFrom(unit, killer, avoidTilesFor(unit.unitClass.isWorker), fleeTiles, "AvoidDarkTemplar")
+    else AvoidUnseenKillers.fleeFrom(unit, killer, avoidTilesFor(unit.isWorker), fleeTiles, "AvoidDarkTemplar")
 
   private def fleeDragoon(unit: FriendlyUnitInfo, killer: ProxyBwapi.UnitInfo.UnitInfo, extraTiles: Double = 0.0): Boolean =
     AvoidUnseenKillers.fleeFrom(

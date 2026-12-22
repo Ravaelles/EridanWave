@@ -69,7 +69,7 @@ class DefendAgainstProxy extends Tactic {
       val defendersViable     = defendersAvailable
         .toVector
         .filter(defender =>
-          ! defender.unitClass.isWorker
+          ! defender.isWorker
           || mustPull
           || (
             isEmergency
@@ -81,8 +81,8 @@ class DefendAgainstProxy extends Tactic {
         .sortBy(-_.dpfOnNextHitAgainst(proxy))
       val defendersRequested = defendersViable.take(defendersRequired)
       defendersRequested.foreach(defender => {
-        var canAdd = ! defender.unitClass.isWorker
-        if (defender.unitClass.isWorker && additionalWorkersAllowed > 0) {
+        var canAdd = ! defender.isWorker
+        if (defender.isWorker && additionalWorkersAllowed > 0) {
           additionalWorkersAllowed -= 1
           canAdd = true
         }

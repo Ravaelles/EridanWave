@@ -125,7 +125,7 @@ class MaximumCannonRush extends Tactic {
       new TileRectangle(tile, 2, 2).tiles.forall(t =>
         ! builtUpon.contains(t)
         && t.buildable
-        && t.units.forall(u => u.flying || (u.isOurs && u.unitClass.isWorker))
+        && t.units.forall(u => u.flying || (u.isOurs && u.isWorker))
         && ! t.enemiesAttackingGround.exists(_.unitClass.isBuilding))
       && ( ! building.requiresPsi || With.grids.psi2Height.isSet(tile) || ourPylons.exists(p => Pylons.powers2(p.tileTopLeft, tile))))
 

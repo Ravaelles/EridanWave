@@ -63,7 +63,7 @@ trait Zippers {
   def updateAccelerantPixels(): Unit = {
     if (With.frame == 0) { onStart() }
     val arrivingWorkers = With.units.ours.filter(u =>
-      u.unitClass.isWorker
+      u.isWorker
       && u.orderTarget.exists(t =>
         t.mineralsLeft > 0
         && u.pixelDistanceEdge(t) < 1

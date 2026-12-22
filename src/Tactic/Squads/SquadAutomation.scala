@@ -23,16 +23,16 @@ object SquadAutomation {
   def targetRaid(squad: Squad): Unit = targetRaid(squad, squad.vicinity)
   def targetRaid(squad: Squad, to: Pixel): Unit = {
     val unrankedTargets   = unrankedAround(squad, to)
-    lazy val targetCombat = unrankedTargets.filter(t => t.unitClass.isWorker || squad.canBeAttackedBy(t) || (t.unitClass.isStaticDefense && squad.units.exists(t.inRangeToAttack)))
+    lazy val targetCombat = unrankedTargets.filter(t => t.isWorker || squad.canBeAttackedBy(t) || (t.unitClass.isStaticDefense && squad.units.exists(t.inRangeToAttack)))
     lazy val targetHall   = unrankedTargets.filter(_.unitClass.isTownHall)
-    squad.setTargets(SquadAutomation.rankForArmy(squad, Maff.orElse(targetCombat, targetHall, unrankedTargets).toVector).sortBy( ! _.unitClass.isWorker))
+    squad.setTargets(SquadAutomation.rankForArmy(squad, Maff.orElse(targetCombat, targetHall, unrankedTargets).toVector).sortBy( ! _.isWorker))
   }
 
   def rankForArmy(squad: Squad, targets: Vector[UnitInfo]): Vector[UnitInfo] = {
     targets.sortBy(t =>
         ?(t.visible,                                  0, 32 * 5)
       + ?(t.pixel == t.pixelObserved,                 0, 32 * 5)
-      + ?(t.unitClass.isWorker || squad.engagedUpon,  0, 32 * 5)
+      + ?(t.isWorker || squad.engagedUpon,  0, 32 * 5)
       + t.pixelDistanceCenter(squad.centroidKey)
       + t.pixelDistanceCenter(squad.vicinity))
   }

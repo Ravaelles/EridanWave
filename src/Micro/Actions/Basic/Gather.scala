@@ -87,7 +87,7 @@ object Gather extends Action {
         && unit.base.exists(base =>
           base.isOurs
           && base.enemies.exists(target =>
-            ! target.unitClass.isWorker
+            ! target.isWorker
             && ! target.unitClass.isFlyer
             && ! target.effectivelyCloaked
             && ! target.isAny(Protoss.Reaver, Protoss.DarkTemplar, Zerg.Lurker, Zerg.InfestedTerran)

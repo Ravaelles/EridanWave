@@ -53,7 +53,7 @@ object Qualities {
     def apply(u: UnitInfo): Boolean = IsCombatSpellcaster(u) || u.canAttackAir
   }
   object AntiGround extends Quality {
-    def apply(u: UnitInfo): Boolean = IsCombatSpellcaster(u) || (u.canAttackGround && ! u.unitClass.isWorker)
+    def apply(u: UnitInfo): Boolean = IsCombatSpellcaster(u) || (u.canAttackGround && ! u.isWorker)
   }
   object AntiAirCombat extends Quality {
     def apply(u: UnitInfo): Boolean = u.canAttackAir && u.isNone(Terran.Ghost, Protoss.Arbiter)
@@ -62,7 +62,7 @@ object Qualities {
     def apply(u: UnitInfo): Boolean = u.canAttackGround && u.isNone(Terran.Ghost, Protoss.Arbiter, IsWorker)
   }
   object Combat extends Quality {
-    def apply(u: UnitInfo): Boolean = (u.canAttack && ! u.unitClass.isWorker)
+    def apply(u: UnitInfo): Boolean = (u.canAttack && ! u.isWorker)
     override val counteredBy: Array[Quality] = Array(Combat)
   }
   object Detector extends Quality {

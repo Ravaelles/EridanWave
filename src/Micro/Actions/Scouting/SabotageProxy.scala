@@ -15,10 +15,10 @@ object SabotageProxy extends Action {
     && unit.matchups.targets.exists(_.proxied))
 
   override protected def perform(unit: FriendlyUnitInfo): Unit = {
-    unit.agent.toAttack = Maff.minBy(unit.matchups.targets.view.filter(u => u.unitClass.isBuilding || (u.unitClass.isWorker && u.visible)))(_.unitClass.maxTotalHealth)
+    unit.agent.toAttack = Maff.minBy(unit.matchups.targets.view.filter(u => u.unitClass.isBuilding || (u.isWorker && u.visible)))(_.unitClass.maxTotalHealth)
     if (unit.matchups.threats.forall(threat =>
       threat.framesToGetInRange(unit) > 12
-      || (threat.unitClass.isWorker
+      || (threat.isWorker
         && (threat.totalHealth <= unit.totalHealth
           || unit.agent.toAttack.exists(b =>
             Math.max(15 + threat.pixelRangeAgainst(unit), b.pixelDistanceEdge(unit)) < threat.pixelsToGetInRange(unit)))))) {

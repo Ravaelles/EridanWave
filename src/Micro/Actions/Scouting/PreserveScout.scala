@@ -8,7 +8,7 @@ object PreserveScout extends Action {
   
   override def allowed(unit: FriendlyUnitInfo): Boolean = (
     (unit.matchups.framesOfSafety <= 24
-      && unit.matchups.threats.exists( ! _.unitClass.isWorker))
+      && unit.matchups.threats.exists( ! _.isWorker))
       || unit.totalHealth < 6
   )
   

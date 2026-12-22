@@ -129,7 +129,7 @@ abstract class MissionDrop extends Mission {
     if (isScoutingTarget(base)) return false
     if (!base.isEnemy && base.heart.tileDistanceFast(Points.tileMiddle) < 32 && ! base.zone.island) return true
     if (targetCleared(base)) return true
-    if ( ! base.owner.isEnemy && base.units.exists(u => u.likelyStillThere && u.isEnemy && u.canAttack && u.canMove && ! u.unitClass.isWorker)) return true
+    if ( ! base.owner.isEnemy && base.units.exists(u => u.likelyStillThere && u.isEnemy && u.canAttack && u.canMove && ! u.isWorker)) return true
     if ( ! additionalItineraryConditions(base)) return true
     With.framesSince(base.lastFrameScoutedByUs) < Seconds(90)() && ! base.owner.isEnemy
   }

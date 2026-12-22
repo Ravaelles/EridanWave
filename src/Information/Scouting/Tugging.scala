@@ -80,6 +80,6 @@ trait Tugging {
   })
 
   @inline private def countMuscle(u: UnitInfo): Boolean = {
-    u.likelyStillThere && u.attacksAgainstGround > 0 && ! u.unitClass.isWorker && ! u.unitClass.isBuilding
+    u.likelyStillThere && u.attacksAgainstGround > 0 && ! u.isWorker && ! u.unitClass.isBuilding
   }
 }

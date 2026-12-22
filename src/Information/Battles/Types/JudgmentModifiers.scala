@@ -71,7 +71,7 @@ object JudgmentModifiers {
   //    and if they die we will probably lose the game
   def gatherers(battle: Battle): Option[JudgmentModifier] = {
     val workersImperiled = battle.us.units.count(ally =>
-      ally.unitClass.isWorker
+      ally.isWorker
       && ally.visibleToOpponents
       && ally.friendly.exists(_.agent.toGather.exists(g =>
         g.base.exists(_.owner.isUs) // Don't assist distance miners

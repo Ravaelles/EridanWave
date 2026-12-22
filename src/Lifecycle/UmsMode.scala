@@ -34,7 +34,7 @@ object UmsMode {
     if (With.game == null || With.units == null) return
     if (MapSpecificCommander.shouldTreatAsNormalMap()) return
 
-    val workers = With.units.ours.count(_.unitClass.isWorker)
+    val workers = With.units.ours.count(_.isWorker)
     val bases   = With.units.ours.count(_.unitClass.isTownHall)
     if (workers > 3 && bases > 0) return
 
@@ -63,7 +63,7 @@ object UmsMode {
     With.units.ours.foreach(unit => {
       if (unit.canAttack
         && unit.canMove
-        && ! unit.unitClass.isWorker
+        && ! unit.isWorker
         && unit.squad.isEmpty) {
         destinationFor(unit, enemies).foreach(unit.intent.setTerminus)
       }

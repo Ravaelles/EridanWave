@@ -13,7 +13,7 @@ object KnockKnock extends Action {
     && unit.matchups.threats.size == 1
     && unit.matchups.threats.forall(threat =>
       unit.canAttack(threat)
-      && threat.unitClass.isWorker
+      && threat.isWorker
       && unit.agent.destinationFinal().zone.edges.exists(_.contains(threat.pixel))
       && unit.totalHealth >= Math.min(11, threat.totalHealth)))
 
