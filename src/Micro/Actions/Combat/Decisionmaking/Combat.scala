@@ -365,12 +365,39 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   // 2026-12-22, gating abuse()'s charge starved the latch of
   // sustained contact (pack held at slots, never engaged, DEFEAT
   // diagnostic) - abuse's closing poke is how contact sustains.
+  // Mean nearest-enemy edge distance over the pack (owner order
+  // 2026-12-22): the front-outlier pull compares a hull against
+  // this average, not against the enemy centroid.
+  protected def squadAverageEnemyDistancePx: Double = {
+    val dists = group.groupFriendlyUnits.view.flatMap(u =>
+      Maff.minBy(u.matchups.enemies)(e => u.pixelDistanceEdge(e.pixel))
+        .map(e => u.pixelDistanceEdge(e.pixel)))
+    if (dists.isEmpty) Double.PositiveInfinity else dists.sum / dists.size
+  }
+
   protected def travelToStation(): Boolean = {
     unit.agent.act(if (settleBeforeContact && ! (nudged && nudgedTowards)) "Settle" else "Push")
     applySeparationForces()
     if (unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attackIfReady()) {
       if (settleBeforeContact) unit.agent.escalatePriority(TrafficPriorities.Shove)
-      applyForce(Forces.travel, Potential.towards(unit, unit.agent.station.pixel.orElse(unit.agent.perch.pixel).getOrElse(unit.agent.destinationNext())))
+      // Slot pull (owner order 2026-12-22): while dressing, the travel
+      // force toward the station outweighs spacing/target/threat by a
+      // distance-scaled factor (kernel in the companion) - the plain
+      // unit vector let spacing-from-packing-behind hold the front
+      // hull hundreds of pixels from its slot for 80+ frames (8Drag
+      // detached audit). Not applied outside settle (nudged travel
+      // during a fight keeps ancestor weights).
+      val slotWeight =
+        if (settleBeforeContact) {
+          val enemyPx = Maff.minBy(unit.matchups.enemies)(e => unit.pixelDistanceEdge(e.pixel))
+            .map(e => unit.pixelDistanceEdge(e.pixel)).getOrElse(Double.PositiveInfinity)
+          Combat.slotPullWeight(
+            slotDistancePx = unit.agent.station.pixel.map(unit.pixelDistanceCenter).getOrElse(0.0),
+            enemyDistancePx = enemyPx,
+            squadAverageEnemyDistancePx = squadAverageEnemyDistancePx,
+            combatEval = unit.combatEval())
+        } else 1.0
+      applyForce(Forces.travel, Potential.towards(unit, unit.agent.station.pixel.orElse(unit.agent.perch.pixel).getOrElse(unit.agent.destinationNext())) * slotWeight)
       applyForce(Forces.target, Potential.towards(unit,                                 unit.agent.perch.pixel .getOrElse(unit.agent.destinationNext())))
       applyForce(Forces.threat, Potential.softAvoidThreatRange(unit) * 1.5)
       moveForcefully()
@@ -561,6 +588,32 @@ object Combat {
     * (2026-12-21). */
   def shouldSettleFormation(packEngagedLatched: Boolean): Boolean =
     ! packEngagedLatched
+
+  /** Base slot-pull weight while dressing (owner order 2026-12-22):
+    * the ancestor unit-vector travel force lost to spacing/target/
+    * threat sums, leaving front hulls hundreds of pixels from their
+    * slots for 80+ frames (8Drag detached audit). */
+  val slotPullBaseWeight: Double = 4.0
+
+  /** Local superiority at/above which the extra slot pull stands
+    * down (owner order 2026-12-22): combatEval 9.5 = 950 points on
+    * the ArmyStrength scale (cap 10.0) - below it there is NO
+    * combatEval exception to dressing. */
+  val slotPullBreakCombatEval: Double = 9.5
+
+  /** Slot-pull weight kernel (pure numbers for the suite): base
+    * weight grows exponentially with slot distance in tiles
+    * (capped at eight tiles), doubles for a front outlier more
+    * than twice as close to its nearest enemy as the pack average,
+    * and stands down to 1.0 at combatEval >= 9.5. */
+  def slotPullWeight(slotDistancePx: Double, enemyDistancePx: Double, squadAverageEnemyDistancePx: Double, combatEval: Double): Double =
+    if (combatEval >= slotPullBreakCombatEval) 1.0
+    else {
+      val slotTiles = slotDistancePx / 32.0
+      val distanceFactor = Math.exp(Math.min(slotTiles, 8.0) * 0.35)
+      val frontFactor = if (squadAverageEnemyDistancePx > 0 && enemyDistancePx * 2.0 < squadAverageEnemyDistancePx) 2.0 else 1.0
+      slotPullBaseWeight * distanceFactor * frontFactor
+    }
 
   /** Shields at/below which a dragoon swaps charging for the kite
     * cycle (owner order 2026-12-21): shields essentially gone, hull

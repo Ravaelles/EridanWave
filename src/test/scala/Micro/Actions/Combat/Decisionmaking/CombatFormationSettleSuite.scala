@@ -11,6 +11,29 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! Combat.shouldSettleFormation(packEngagedLatched = true))
   }
 
+  test("slot pull grows with distance, doubles for front outliers, stands down only at combatEval 9.5") {
+    assert(Combat.slotPullBaseWeight == 4.0)
+    assert(Combat.slotPullBreakCombatEval == 9.5)
+    // at the slot: base weight, no growth, no bonus
+    assert(Combat.slotPullWeight(slotDistancePx = 0.0, enemyDistancePx = 1000.0, squadAverageEnemyDistancePx = 1000.0, combatEval = 1.0) == 4.0)
+    // growth with distance (tiles), capped at eight tiles
+    val w1 = Combat.slotPullWeight(slotDistancePx = 32.0, enemyDistancePx = 1000.0, squadAverageEnemyDistancePx = 1000.0, combatEval = 1.0)
+    val w4 = Combat.slotPullWeight(slotDistancePx = 128.0, enemyDistancePx = 1000.0, squadAverageEnemyDistancePx = 1000.0, combatEval = 1.0)
+    val w8 = Combat.slotPullWeight(slotDistancePx = 256.0, enemyDistancePx = 1000.0, squadAverageEnemyDistancePx = 1000.0, combatEval = 1.0)
+    val w20 = Combat.slotPullWeight(slotDistancePx = 640.0, enemyDistancePx = 1000.0, squadAverageEnemyDistancePx = 1000.0, combatEval = 1.0)
+    assert(w4 > w1 && w1 > 4.0)
+    assert(w20 == w8, "growth caps at eight tiles")
+    // front outlier: more than twice as close to the enemy as the pack average
+    val plain = Combat.slotPullWeight(slotDistancePx = 128.0, enemyDistancePx = 400.0, squadAverageEnemyDistancePx = 500.0, combatEval = 1.0)
+    val front = Combat.slotPullWeight(slotDistancePx = 128.0, enemyDistancePx = 249.0, squadAverageEnemyDistancePx = 500.0, combatEval = 1.0)
+    assert(front == plain * 2.0)
+    // no combatEval exception below 9.5; full stand-down at 9.5
+    assert(Combat.slotPullWeight(slotDistancePx = 256.0, enemyDistancePx = 100.0, squadAverageEnemyDistancePx = 1000.0, combatEval = 9.49) > 4.0)
+    assert(Combat.slotPullWeight(slotDistancePx = 256.0, enemyDistancePx = 100.0, squadAverageEnemyDistancePx = 1000.0, combatEval = 9.5) == 1.0)
+    // unknown enemy distance (infinity) never triggers the front bonus
+    assert(Combat.slotPullWeight(slotDistancePx = 0.0, enemyDistancePx = Double.PositiveInfinity, squadAverageEnemyDistancePx = Double.PositiveInfinity, combatEval = 1.0) == 4.0)
+  }
+
   test("engaged streak accumulates sustained contact and resets on flicker") {
     // first contact frame seeds the streak at 0 (latched at >= 12)
     assert(DestinationStack.nextEngagedStreak(streak = 0.0, lastEvalFrame = -1, frame = 26, engagedNow = true) == ((0.0, 26)))

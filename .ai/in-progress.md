@@ -166,6 +166,21 @@ exit on sustained disengagement - fraction entry alone broke
 DetachedUnitScenarioSuite pins the kernel in engine physics;
 force-summation detachment itself is only observable live.
 
+Slot-pull weight (owner order 2026-12-22 evening, landed):
+while settling, Forces.travel toward the station is scaled by
+Combat.slotPullWeight - base 4x, exponential in slot tiles
+(capped 8), x2 for a front outlier (>2x closer to its nearest
+enemy than the pack average), and NO combatEval exception
+below 9.5 (stand-down only at >=9.5). Measured on 8Drag:
+slot distance at f110 for the front hull 52px vs 154px
+baseline, detached samples 8 vs 9 - early episodes persist
+because MicroPathing.moveForcefully follows the strongest
+push radians over the force sum whenever a push touches the
+hull (push override), which no weight can beat. Batches:
+8Drag 4W-1L (37:23), 15Drag 2W-3L (71:72, inside this map's
+swing). The push override is the next root cause to attack
+if detachment still reads wrong visually.
+
 Batch series lost/game on 16Drag x5 (speed 0 + frameskip 1000):
 14.2 (early stack) -> 9.8 -> 8.5 (dress A/B arm) -> 9.4 (creep) ->
 7.0 (ancestor rollback) -> 11.8 (current HEAD, wins avg 10.75) ->
