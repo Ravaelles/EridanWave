@@ -17,6 +17,9 @@ class PlacementQueryParameters {
   var zone      : Seq[Zone]         = Seq.empty
   var base      : Seq[Base]         = Seq.empty
   var tile      : Seq[Tile]         = Seq.empty
+  // Keep-off anchors (choke centers): every entry bans the
+  // Chebyshev disc below its radius, same cheap metric as nearTile.
+  var farTiles  : Seq[(Tile, Int)]  = Seq.empty
 
   private def repr[T](name: String, values: Iterable[T]): String = if (values.isEmpty) "" else f"$name(${values.mkString(" ")})"
   override def toString: String = f"PQP: ${repr("Width", width)} ${repr("Height", height)} ${repr("Bldg", building)} ${repr("Yes", labelYes)} ${repr("No", labelNo)} ${repr("Zone", zone)} ${repr("Base", base)} ${repr("Tile", tile)}".replaceAll("  ", " ")
@@ -38,6 +41,7 @@ class PlacementQueryParameters {
     if ( ! otherParameters.base.forall(base.contains))          return false
     if ( ! tile.forall(otherParameters.tile.contains))          return false
     if ( ! otherParameters.tile.forall(tile.contains))          return false
+    if (farTiles != otherParameters.farTiles)                   return false
     true
   }
 
@@ -167,6 +171,12 @@ class PlacementQueryParameters {
     + 1   * scoreTile(foundation)
   )
 
+  // Hard radius around an anchor tile. Chebyshev keeps it cheap: no path
+  // queries and no pathfinding cost in the per-frame placement sweep.
+  protected def acceptFar(foundation: Foundation): Boolean = farTiles.forall {
+    case (anchor, tiles) => PlacementQueryParameters.farEnough(foundation.tile.tileDistanceChebyshev(anchor), tiles)
+  }
+
   def accept(foundation: Foundation): Boolean = (
     acceptWidth(foundation)
     && acceptHeight(foundation)
@@ -175,7 +185,8 @@ class PlacementQueryParameters {
     && acceptZone(foundation)
     && acceptBase(foundation)
     && acceptBuilding(foundation)
-    && acceptTile(foundation))
+    && acceptTile(foundation)
+    && acceptFar(foundation))
 
   def audit(foundation: Foundation): (Foundation, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double) = (
     foundation,
@@ -189,4 +200,12 @@ class PlacementQueryParameters {
     scoreBase(foundation),
     scoreBuilding(foundation),
     scoreTile(foundation))
+}
+
+object PlacementQueryParameters {
+
+  /** Keep-off boundary (pure kernel for the suite): a foundation
+    * at least minimumTiles (Chebyshev) from the anchor is far enough. */
+  def farEnough(distanceTiles: Int, minimumTiles: Int): Boolean =
+    distanceTiles >= minimumTiles
 }

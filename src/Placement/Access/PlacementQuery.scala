@@ -1,5 +1,6 @@
 package Placement.Access
 
+import Information.Geography.Chokes
 import Information.Geography.Types.{Base, Zone}
 import Lifecycle.With
 import Mathematics.Maff
@@ -66,6 +67,10 @@ class PlacementQuery {
     if (Seq(Terran.SupplyDepot, Protoss.Pylon).contains(building)) {
       preferences.labelYes = preferences.labelYes :+ PlaceLabels.Supply
     }
+    if (building == Protoss.Pylon) {
+      Placement.Pylons.PylonPlacement.keepOffChokes(this)
+    }
+    keepOffMainChoke(this)
     if (building.isGas) {
       foundationSource = FoundationSources.Gas
       lazy val basesOpening       = preferences.base.filter(_.townHall.exists(th => th.openForBusiness || th.remainingCompletionFrames < building.buildFrames))
@@ -85,6 +90,21 @@ class PlacementQuery {
     }
   }
 
+  /**
+   * Main choke clearance (ported from f/step-a): nothing builds
+   * within six tiles of our main choke center - a lone building
+   * halfway down the ramp only gives the enemy something to shoot
+   * while our army babysits supply and cannot walk out past it.
+   * Wall-ins are exempt: by definition they live on the choke.
+   */
+  private def keepOffMainChoke(query: PlacementQuery): PlacementQuery = {
+    if (query.preferences.labelYes.contains(PlaceLabels.Wall)) return query
+
+    Chokes.mainChoke.foreach(choke =>
+      query.requireFar(choke.pixelCenter.walkableTile, PlacementQuery.mainChokeClearTiles))
+    query
+  }
+
   def requireWidth        (value: Int)          : PlacementQuery = { requirements.width     = Some(value);  this }
   def requireHeight       (value: Int)          : PlacementQuery = { requirements.height    = Some(value);  this }
   def requireBuilding     (value: UnitClass)    : PlacementQuery = { requirements.building  = Some(value);  this }
@@ -93,6 +113,7 @@ class PlacementQuery {
   def requireZone         (value: Zone*)        : PlacementQuery = { requirements.zone      = value;        this }
   def requireBase         (value: Base*)        : PlacementQuery = { requirements.base      = value;        this }
   def requireTile         (value: Tile*)        : PlacementQuery = { requirements.tile      = value;        this }
+  def requireFar          (value: Tile, tiles: Int): PlacementQuery = { requirements.farTiles = requirements.farTiles :+ (value, tiles); this }
   def preferWidth         (value: Int)          : PlacementQuery = { preferences.width      = Some(value);  this }
   def preferHeight        (value: Int)          : PlacementQuery = { preferences.height     = Some(value);  this }
   def preferBuilding      (value: UnitClass)    : PlacementQuery = { preferences.building   = Some(value);  this }
@@ -193,4 +214,10 @@ class PlacementQuery {
   }
 
   override def toString: String = f"PlacementQuery Req$requirements) Pref$preferences)".replace("PQP", "")
+}
+
+object PlacementQuery {
+
+  /** Main-choke clearance radius in tiles (see keepOffMainChoke). */
+  val mainChokeClearTiles: Int = 6
 }
