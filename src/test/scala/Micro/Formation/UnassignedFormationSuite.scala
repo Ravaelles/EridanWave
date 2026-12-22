@@ -28,6 +28,22 @@ class UnassignedFormationSuite extends AnyFunSuite {
     assert(assigned(1).y == 100 && assigned(1).x > 500)
   }
 
+  test("station fallback chain: own placement, then mate glue, then produced placements") {
+    val own = Pixel(0, 0)
+    val mate = Pixel(16, 0)
+    val engage = Seq(Pixel(200, 0), Pixel(300, 0))
+    val disengage = Seq(Pixel(400, 0))
+    val at = Pixel(10, 0)
+    // own placement always wins
+    assert(UnassignedFormation.stationFallback(Some(own), Some(mate), engage, disengage, at).contains(own))
+    // slotless: nearest mate pixel (glue) beats any produced slot
+    assert(UnassignedFormation.stationFallback(None, Some(mate), engage, disengage, at).contains(mate))
+    // no mates: nearest engage placement, then disengage
+    assert(UnassignedFormation.stationFallback(None, None, engage, disengage, at).contains(Pixel(200, 0)))
+    assert(UnassignedFormation.stationFallback(None, None, Seq.empty, disengage, at).contains(Pixel(400, 0)))
+    assert(UnassignedFormation.stationFallback(None, None, Seq.empty, Seq.empty, at).isEmpty)
+  }
+
   test("nearestPlacement picks the closest produced slot, duplicate allowed") {
     val placements = Seq(Pixel(0, 0), Pixel(100, 0), Pixel(0, 100))
     assert(UnassignedFormation.nearestPlacement(Pixel(90, 10), placements).contains(Pixel(100, 0)))

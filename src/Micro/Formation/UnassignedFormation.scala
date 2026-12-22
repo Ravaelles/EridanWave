@@ -48,6 +48,16 @@ object UnassignedFormation {
   def nearestPlacement(pixel: Pixel, placements: Iterable[Pixel]): Option[Pixel] =
     if (placements.isEmpty) None else Some(placements.minBy(_.pixelDistanceSquared(pixel)))
 
+  /** Station fallback chain (pure kernel for the suite): own
+    * placement, else nearest mate, else nearest produced
+    * placement of the engage formation, else of the disengage
+    * formation. Mate glue outranks a duplicated foreign slot. */
+  def stationFallback(own: Option[Pixel], mate: Option[Pixel], engagePlacements: Iterable[Pixel],
+                      disengagePlacements: Iterable[Pixel], ownPixel: Pixel): Option[Pixel] =
+    own.orElse(mate)
+      .orElse(nearestPlacement(ownPixel, engagePlacements))
+      .orElse(nearestPlacement(ownPixel, disengagePlacements))
+
   def assign(unitPixels: Seq[Pixel], slotPixels: Seq[Pixel]): Map[Int, Pixel] = {
     if (unitPixels.isEmpty || slotPixels.isEmpty) return Map.empty
 

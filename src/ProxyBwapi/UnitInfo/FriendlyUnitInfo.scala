@@ -118,10 +118,12 @@ final class FriendlyUnitInfo(base: bwapi.Unit, id: Int) extends BWAPICachedUnitP
   private def nearestMatePixel: Option[Pixel] =
     if (alliesSquad.isEmpty) None else Some(alliesSquad.minBy(_.pixelDistanceSquared(this.pixel)).pixel)
 
-  def stationEngage       : Option[Pixel]                 = formationEngage.flatMap(_(this))
-    .orElse(nearestMatePixel)
-    .orElse(Micro.Formation.UnassignedFormation.nearestPlacement(this.pixel, squad.flatMap(_.formationEngage).map(_.placements.values).getOrElse(Seq.empty)))
-    .orElse(Micro.Formation.UnassignedFormation.nearestPlacement(this.pixel, squad.flatMap(_.formationDisengage).map(_.placements.values).getOrElse(Seq.empty)))
+  def stationEngage       : Option[Pixel]                 = Micro.Formation.UnassignedFormation.stationFallback(
+    own = formationEngage.flatMap(_(this)),
+    mate = nearestMatePixel,
+    engagePlacements = squad.flatMap(_.formationEngage).map(_.placements.values).getOrElse(Seq.empty),
+    disengagePlacements = squad.flatMap(_.formationDisengage).map(_.placements.values).getOrElse(Seq.empty),
+    ownPixel = this.pixel)
   def stationDisengage    : Option[Pixel]                 = formationDisengage.flatMap(_(this))
     .orElse(Micro.Formation.UnassignedFormation.nearestPlacement(this.pixel, squad.flatMap(_.formationDisengage).map(_.placements.values).getOrElse(Seq.empty)))
   def formation           : Option[Formation]             = ?(agent.shouldFight, formationEngage.orElse(formationDisengage), formationDisengage)

@@ -15,3 +15,20 @@ only the work queue.
   kill-cleanup.sh (UMS smoke gate tolerates it via retry x3;
   root cause is JBWAPI/ChaosLauncher timing, not yet diagnosed
   beyond "stale wineserver session state").
+- Formation detachment residue (2026-12-22): the front hull
+  still overshoots its slot line after the opening charge and
+  crawls back against spacing/push forces; slot pull and the
+  slot guarantee bound it, but MicroPathing's push override
+  (strongest push radians replace the force sum) is the next
+  root cause to attack - measure with detached-unit.log
+  (ERIDANWAVE_DETACHED_AUDIT=1) before changing it. The
+  fraction-entry + sustained-exit latch combination is the
+  recorded unlanded experiment (see ../in-progress.md).
+- Assignment stability: greedy outermost-first slot assignment
+  churns between rebuilds (station jumps); a loyalty pass
+  (prefer previous assignment) is the candidate stabilizer -
+  measure station-jump rate before/after.
+- Acceptance-test coverage: scripts/test-ums-smoke.py covers
+  the smoke gate's terminal behavior; batch/smoke game-path
+  acceptance remains live-run verified only (attach flake
+  makes CI-style runs flaky by nature).

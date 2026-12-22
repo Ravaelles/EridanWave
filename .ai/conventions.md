@@ -183,3 +183,14 @@ machinery and fix nothing retroactively.
     stored). Owner order 2026-12-22, after the formation
     cycle: most "impossible" behaviors traced back to a copy
     outliving its source, not to the source logic itself.
+44. **Acceptance tests lead; kernels are the floor.** Every bug
+    fix and every non-trivial behavior ships the highest-level
+    test that can express it: a StarEngine scenario, a live-game
+    audit metric, or a script acceptance test for system
+    behavior (force sums, targeting funnels, gate scripts);
+    pure-kernel suites only where the decision truly is pure.
+    A kernel suite alone never closes a bug whose mechanism
+    lives in integration. Every bug found gets a regression
+    test at that highest level before its fix lands. Owner
+    order 2026-12-22: we care that the system works, not that
+    individual classes are exercised.
