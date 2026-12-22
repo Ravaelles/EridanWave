@@ -166,3 +166,20 @@ machinery and fix nothing retroactively.
     itself warranted. W-L at small n and visual impressions
     are never the metric; the metric is chosen from the logs
     first, then the game is run.
+43. **Read live concepts live.** A value another subsystem
+    recomputes on its own cadence (formation placements each
+    tactic tick, engaged state each frame, a mate's pixel)
+    must be read from that source at use time. Cached copies
+    diverge silently - the copy keeps answering after the
+    source moved on, and the divergence presents as
+    mysterious behavior everywhere else (frozen slots standing
+    still while live placements rebuilt elsewhere, then a
+    wholesale jump at release; a streak read as a latch while
+    contact flickered off each frame). If state must be
+    stored, its invalidation names the source's rebuild
+    cadence and a measured oscillation justifies it (rules
+    10, 35); otherwise derive the answer at read time, however
+    derived it is (slotError and mate-glue are derived, not
+    stored). Owner order 2026-12-22, after the formation
+    cycle: most "impossible" behaviors traced back to a copy
+    outliving its source, not to the source logic itself.

@@ -373,7 +373,7 @@ object FormationStandard {
    */
   def meanWithin(origin: Pixel, enemyPixels: Seq[Pixel], radiusPx: Double): Option[Pixel] = {
     val near = enemyPixels.filter(p => p.pixelDistance(origin) <= radiusPx)
-    if (near.isEmpty) None else Some(near.foldLeft(Pixel(0, 0))(_ + _) / near.size)
+    if (near.isEmpty) None else Some(Maff.centroid(near))
   }
 
   /**

@@ -368,12 +368,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   // Mean nearest-enemy edge distance over the pack (owner order
   // 2026-12-22): the front-outlier pull compares a hull against
   // this average, not against the enemy centroid.
-  protected def squadAverageEnemyDistancePx: Double = {
-    val dists = group.groupFriendlyUnits.view.flatMap(u =>
+  protected def squadAverageEnemyDistancePx: Double =
+    Combat.meanDistancePx(group.groupFriendlyUnits.view.flatMap(u =>
       Maff.minBy(u.matchups.enemies)(e => u.pixelDistanceEdge(e.pixel))
-        .map(e => u.pixelDistanceEdge(e.pixel)))
-    if (dists.isEmpty) Double.PositiveInfinity else dists.sum / dists.size
-  }
+        .map(e => u.pixelDistanceEdge(e.pixel))).toSeq)
 
   protected def travelToStation(): Boolean = {
     unit.agent.act(if (settleBeforeContact && ! (nudged && nudgedTowards)) "Settle" else "Push")
@@ -588,6 +586,11 @@ object Combat {
     * (2026-12-21). */
   def shouldSettleFormation(packEngagedLatched: Boolean): Boolean =
     ! packEngagedLatched
+
+  /** Mean of per-hull distances (pure kernel for the suite):
+    * empty input reads as infinitely far (no enemy known). */
+  def meanDistancePx(distances: Seq[Double]): Double =
+    if (distances.isEmpty) Double.PositiveInfinity else distances.sum / distances.size
 
   /** Base slot-pull weight while dressing (owner order 2026-12-22):
     * the ancestor unit-vector travel force lost to spacing/target/

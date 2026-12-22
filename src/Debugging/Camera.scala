@@ -137,10 +137,16 @@ object Camera {
   def shouldCenterAtStart(umsMode: Boolean, alreadyCentered: Boolean, hasMedoid: Boolean): Boolean =
     umsMode && ! alreadyCentered && hasMedoid
 
+  /** Focus-pool indices (pure kernel for the suite): dragoons if
+    * any exist, else weapon-capable units, else nobody. */
+  def medoidPoolIndex(isDragoon: Seq[Boolean], canAttack: Seq[Boolean]): Seq[Int] = {
+    val dragoons = isDragoon.indices.filter(i => isDragoon(i))
+    if (dragoons.nonEmpty) dragoons else canAttack.indices.filter(i => canAttack(i))
+  }
+
   def medoidUnit(units: Iterable[UnitInfo]): Option[UnitInfo] = {
     val all = units.toSeq
-    val dragoons = all.filter(Protoss.Dragoon(_))
-    val pool = if (dragoons.nonEmpty) dragoons else all.filter(_.canAttack)
+    val pool = medoidPoolIndex(all.map(Protoss.Dragoon(_)), all.map(_.canAttack)).map(all(_))
     medoidIndex(pool.map(_.pixel)).map(pool(_))
   }
 }

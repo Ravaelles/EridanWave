@@ -11,6 +11,12 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! Combat.shouldSettleFormation(packEngagedLatched = true))
   }
 
+  test("mean distance over the pack is empty-as-infinity") {
+    assert(Combat.meanDistancePx(Seq.empty) == Double.PositiveInfinity)
+    assert(Combat.meanDistancePx(Seq(100.0)) == 100.0)
+    assert(Combat.meanDistancePx(Seq(100.0, 200.0, 300.0)) == 200.0)
+  }
+
   test("slot pull grows with distance, doubles for front outliers, stands down only at combatEval 9.5") {
     assert(Combat.slotPullBaseWeight == 4.0)
     assert(Combat.slotPullBreakCombatEval == 9.5)

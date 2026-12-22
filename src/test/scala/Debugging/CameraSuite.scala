@@ -20,6 +20,22 @@ class CameraSuite extends AnyFunSuite {
     assert(Camera.medoidIndex(Seq.empty).isEmpty)
   }
 
+  test("focus pool prefers dragoons, falls back to armed units, else nobody") {
+    // dragoons present: only dragoon indices, even if an armed non-dragoon sits central
+    assert(Camera.medoidPoolIndex(
+      isDragoon = Seq(false, true, false, true),
+      canAttack = Seq(true, true, true, true)) == Seq(1, 3))
+    // no dragoons: armed units only (workers excluded)
+    assert(Camera.medoidPoolIndex(
+      isDragoon = Seq(false, false, false),
+      canAttack = Seq(true, false, true)) == Seq(0, 2))
+    // neither: empty pool
+    assert(Camera.medoidPoolIndex(
+      isDragoon = Seq(false, false),
+      canAttack = Seq(false, false)).isEmpty)
+    assert(Camera.medoidPoolIndex(Seq.empty, Seq.empty).isEmpty)
+  }
+
   test("start centering fires once per UMS game and only with a medoid") {
     assert(Camera.shouldCenterAtStart(umsMode = true, alreadyCentered = false, hasMedoid = true))
     assert( ! Camera.shouldCenterAtStart(umsMode = true, alreadyCentered = true, hasMedoid = true))
