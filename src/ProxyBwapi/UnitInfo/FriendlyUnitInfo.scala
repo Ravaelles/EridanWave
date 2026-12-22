@@ -96,10 +96,21 @@ final class FriendlyUnitInfo(base: bwapi.Unit, id: Int) extends BWAPICachedUnitP
   }
   def targetsAssigned     : Option[IndexedSet[UnitInfo]]  = intent.targets.orElse(squad.flatMap(_.targets))
   def formations          : Iterable[Formation]           = squad.map(_.formations).getOrElse(Seq.empty)  .filter(_(this).isDefined)
-  def formationEngage     : Option[Formation]             = squad.flatMap(_.formationEngage)              .filter(_(this).isDefined)
+  // formationEngage is NOT placement-filtered (owner order
+  // 2026-12-22): a hull that joined the squad after the last
+  // rebuild (or lost the assignment lottery) previously read as
+  // formationless - no station line on the HUD, no settle hold,
+  // straight to charge(). The station fallback below guarantees
+  // an anchor anyway: the nearest produced placement, shared
+  // with its owner if need be. There is no situation where a
+  // squad hull has no slot to travel to.
+  def formationEngage     : Option[Formation]             = squad.flatMap(_.formationEngage)
   def formationDisengage  : Option[Formation]             = squad.flatMap(_.formationDisengage)           .filter(_(this).isDefined)
   def stationEngage       : Option[Pixel]                 = formationEngage.flatMap(_(this))
+    .orElse(Micro.Formation.UnassignedFormation.nearestPlacement(this.pixel, squad.flatMap(_.formationEngage).map(_.placements.values).getOrElse(Seq.empty)))
+    .orElse(Micro.Formation.UnassignedFormation.nearestPlacement(this.pixel, squad.flatMap(_.formationDisengage).map(_.placements.values).getOrElse(Seq.empty)))
   def stationDisengage    : Option[Pixel]                 = formationDisengage.flatMap(_(this))
+    .orElse(Micro.Formation.UnassignedFormation.nearestPlacement(this.pixel, squad.flatMap(_.formationDisengage).map(_.placements.values).getOrElse(Seq.empty)))
   def formation           : Option[Formation]             = ?(agent.shouldFight, formationEngage.orElse(formationDisengage), formationDisengage)
   def alliesSquad         : Iterable[FriendlyUnitInfo]    = squad.map(_.units.view).map(_.filter(_ != this)).getOrElse(Iterable.empty)
   def alliesBattle        : Iterable[FriendlyUnitInfo]    = team.map(_.units.view.map(_.friendly).filter(_.nonEmpty).map(_.get)).getOrElse(Iterable.empty).filter(_ != this)

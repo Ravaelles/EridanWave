@@ -28,7 +28,14 @@ class UnassignedFormationSuite extends AnyFunSuite {
     assert(assigned(1).y == 100 && assigned(1).x > 500)
   }
 
-  test("when slots run out, leftover units anchor to their nearest mate's slot") {
+  test("nearestPlacement picks the closest produced slot, duplicate allowed") {
+    val placements = Seq(Pixel(0, 0), Pixel(100, 0), Pixel(0, 100))
+    assert(UnassignedFormation.nearestPlacement(Pixel(90, 10), placements).contains(Pixel(100, 0)))
+    assert(UnassignedFormation.nearestPlacement(Pixel(0, 90), placements).contains(Pixel(0, 100)))
+    assert(UnassignedFormation.nearestPlacement(Pixel(5, 5), Seq.empty).isEmpty)
+  }
+
+  test("when slots run out, leftover units anchor to the produced slot nearest them") {
     val units = Seq(Pixel(0, 0), Pixel(32, 0), Pixel(5000, 0))
     val slots = Seq(Pixel(0, 32), Pixel(32, 32))
     val assigned = UnassignedFormation.assign(units, slots)

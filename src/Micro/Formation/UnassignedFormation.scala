@@ -34,7 +34,7 @@ case class UnassignedFormation(style: FormationStyle, slots: Map[UnitClass, Iter
     // keeps its spread instead of shedding a loner.
     val leftovers = group.groupFriendlyOrderable.filterNot(assigned.contains)
     if (assigned.isEmpty || leftovers.isEmpty) assigned
-    else assigned ++ leftovers.map(u => u -> assigned.minBy { case (mate, _) => u.pixelDistanceSquared(mate.pixel) }._2)
+    else assigned ++ leftovers.map(u => u -> UnassignedFormation.nearestPlacement(u.pixel, assigned.values).getOrElse(u.pixel))
   }
 }
 
@@ -44,9 +44,16 @@ object UnassignedFormation {
    * Pure slot assignment kernel (suite-pinned): greedy
    * outermost-slot-first nearest-unit assignment (the ancestor
    * algorithm), then a guarantee pass - units left over when
-   * slots run out receive the slot of their nearest assigned
-   * mate. Empty slots assign nobody (nothing to anchor to).
+   * slots run out receive the produced slot nearest to them,
+   * shared with its owner. Empty slots assign nobody (nothing
+   * to anchor to at build time; read-time fallback still applies).
    */
+  /** Nearest produced placement to a pixel (pure kernel for the
+    * suite): the guarantee-anchor picker shared by the assignment
+    * kernel and FriendlyUnitInfo.stationEngage fallback. */
+  def nearestPlacement(pixel: Pixel, placements: Iterable[Pixel]): Option[Pixel] =
+    if (placements.isEmpty) None else Some(placements.minBy(_.pixelDistanceSquared(pixel)))
+
   def assign(unitPixels: Seq[Pixel], slotPixels: Seq[Pixel]): Map[Int, Pixel] = {
     if (unitPixels.isEmpty || slotPixels.isEmpty) return Map.empty
 
@@ -62,8 +69,11 @@ object UnassignedFormation {
       }
     }
     remaining.foreach { i =>
-      val mate = assigned.keys.minBy(k => unitPixels(k).pixelDistanceSquared(unitPixels(i)))
-      assigned(i) = assigned(mate)
+      // Nearest produced slot to this unit, shared with its owner
+      // if need be (owner order 2026-12-22): a duplicate anchor
+      // beats no anchor - the hull dresses onto its mate's spot
+      // instead of charging.
+      assigned(i) = nearestPlacement(unitPixels(i), slotPixels).getOrElse(unitPixels(i))
     }
     assigned.toMap
   }

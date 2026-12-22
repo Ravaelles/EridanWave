@@ -166,6 +166,19 @@ exit on sustained disengagement - fraction entry alone broke
 DetachedUnitScenarioSuite pins the kernel in engine physics;
 force-summation detachment itself is only observable live.
 
+Slot guarantee (owner order 2026-12-22 evening, landed):
+no orderable unit may lack an anchor. Kernel fallback now
+picks the produced slot nearest the leftover unit (duplicate
+allowed), the cross-class leftover pass does the same, and
+FriendlyUnitInfo.formationEngage no longer filters by
+placement: stationEngage falls back to the nearest produced
+placement (engage formation, then disengage) - the read-time
+guarantee for hulls that join after a rebuild. Mean pack
+slot distance on 8Drag f26-160: 124px (base) -> 109px (slot
+pull) -> 96px (guarantee); early detached episodes for the
+front hull remain (opening-charge overshoot past the slot
+line, push override), batch 4W-1L (35:27).
+
 Slot-pull weight (owner order 2026-12-22 evening, landed):
 while settling, Forces.travel toward the station is scaled by
 Combat.slotPullWeight - base 4x, exponential in slot tiles
