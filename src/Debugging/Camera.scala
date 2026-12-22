@@ -19,6 +19,7 @@ class Camera extends TimedTask {
   
   private val refocusLimit      = 96
   private var focusFrame        = -240
+  private var centeredAtStart   = false
   private val tweenFrames       = 24
   private var impatienceFrames  = 24 * 10
   
@@ -43,6 +44,24 @@ class Camera extends TimedTask {
       With.configuration.camera = With.configuration.camera && ! With.game.getMouseState(MouseButton.M_RIGHT)
     }
 
+    // One-time absolute centering at UMS match start (owner order
+    // 2026-12-22): the viewport jumps straight to the medoid unit,
+    // regardless of the autocamera toggle below; a fresh Camera per
+    // game (With.onStart) resets the flag.
+    val eligibleUnits = With.units.ours.filter(_.isNone(Protoss.Interceptor, Protoss.Scarab, Terran.SpiderMine))
+    if (With.umsMode && ! centeredAtStart) {
+      Camera.medoidUnit(eligibleUnits).foreach { medoid =>
+        if (Camera.shouldCenterAtStart(umsMode = true, alreadyCentered = centeredAtStart, hasMedoid = true)) {
+          With.viewport.centerOn(medoid.pixel)
+          focus = medoid.pixel
+          tweenFrom = medoid.pixel
+          focusUnit = medoid
+          focusFrame = With.frame
+          centeredAtStart = true
+        }
+      }
+    }
+
     if ( ! With.configuration.camera) { return }
 
     val interestGain  = 1.0 / impatienceFrames
@@ -56,7 +75,6 @@ class Camera extends TimedTask {
         (unit, interest)
       }).toMap
     
-    val eligibleUnits       = With.units.ours.filter(_.isNone(Protoss.Interceptor, Protoss.Scarab, Terran.SpiderMine))
     // Camera focus (owner order 2026-12-22): the medoid dragoon -
     // the hull closest to all dragoons - or, without dragoons, the
     // medoid of all weapon-capable units. Stable and pack-centered,
@@ -114,6 +132,11 @@ object Camera {
   /** Camera focus unit (owner order 2026-12-22): medoid of all
     * dragoons; without dragoons, medoid of all weapon-capable
     * units; without either, nobody. */
+  /** Start-centering predicate (pure kernel for the suite): UMS
+    * only, once per game, only when a medoid exists. */
+  def shouldCenterAtStart(umsMode: Boolean, alreadyCentered: Boolean, hasMedoid: Boolean): Boolean =
+    umsMode && ! alreadyCentered && hasMedoid
+
   def medoidUnit(units: Iterable[UnitInfo]): Option[UnitInfo] = {
     val all = units.toSeq
     val dragoons = all.filter(Protoss.Dragoon(_))

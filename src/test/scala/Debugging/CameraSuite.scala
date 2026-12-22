@@ -19,4 +19,11 @@ class CameraSuite extends AnyFunSuite {
     assert(Camera.medoidIndex(Seq(Pixel(10, 10))).contains(0))
     assert(Camera.medoidIndex(Seq.empty).isEmpty)
   }
+
+  test("start centering fires once per UMS game and only with a medoid") {
+    assert(Camera.shouldCenterAtStart(umsMode = true, alreadyCentered = false, hasMedoid = true))
+    assert( ! Camera.shouldCenterAtStart(umsMode = true, alreadyCentered = true, hasMedoid = true))
+    assert( ! Camera.shouldCenterAtStart(umsMode = true, alreadyCentered = false, hasMedoid = false))
+    assert( ! Camera.shouldCenterAtStart(umsMode = false, alreadyCentered = false, hasMedoid = true))
+  }
 }
