@@ -31,6 +31,20 @@ from behind stop overriding slot travel; Dodge-class pushes still
 win). Re-measure detached episodes + batches 8Drag/15Drag before
 keeping. Do not ship the gate on theory alone.
 
+VERDICT 2026-12-23 (measured, gate REFUSED): force-vector
+instrumentation landed in DetachedUnitAudit + TempUnitLog ALL;
+8Drag_v_8Drag headless run: detached samples 17/164 (episodes
+f0-30, f55-80, f100-130), pushPri=Freedom on 17/17 detached
+samples, override=true on 0, pushingLen=0 on all detached
+samples (10 of them act=Settle). Per-frame ALL log for the
+detached hull inside the episode windows: 31/33 Freedom, zero
+divergence >30deg. Code agrees: settle walks Combat.moveForcefully
+(force sum), never MicroPathing.setWaypointForcefully (push
+radians). Push override is not the detachment mechanism; the
+remaining suspects are the opening-charge Approach window and
+slot creep under target/threat forces. Do not reopen without a
+new detached sample showing an active divergent push.
+
 ## 2. Observer + Corsair dedicated behaviors (independent dispatch)
 
 Owner direction: these units get solutions independent of every

@@ -1,6 +1,7 @@
 package Debugging
 
 import Lifecycle.With
+import Micro.Coordination.Pathing.MicroPathing
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
@@ -90,10 +91,16 @@ object TempUnitLog {
       val station = unit.agent.station.pixel
       val stationText = station.map(p => s"$p d=${unit.pixelDistanceCenter(p).toInt}").getOrElse("-")
       val lastAct = unit.agent.actionLog.lastOption.map(_._2).getOrElse("-")
+      // Push snapshot per frame (follow-up plan point 1): priority and
+      // strongest-push vs force-sum divergence, beside the act.
+      val pushRad = MicroPathing.getPushRadians(unit)
+      val sumForce = unit.agent.forces.sum
+      val divDeg = if (pushRad.isDefined && sumForce.lengthSquared > 0)
+        DetachedUnitAudit.angleDivergenceDeg(pushRad.get, sumForce.radians).toInt else -1
       synchronized {
         Files.write(
           Paths.get(With.bwapiData.write + "/temp-unit.log"),
-          s"${With.frame} ${unit.id} @${unit.pixel} -> $stationText $lastAct stuck=${unit.framesFailingToMove}/${unit.framesFailingToAttack}\n".getBytes(StandardCharsets.UTF_8),
+          s"${With.frame} ${unit.id} @${unit.pixel} -> $stationText $lastAct stuck=${unit.framesFailingToMove}/${unit.framesFailingToAttack} pushPri=${unit.agent.receivedPushPriority()} agentPri=${unit.agent.priority} pushDiv=$divDeg\n".getBytes(StandardCharsets.UTF_8),
           StandardOpenOption.CREATE, StandardOpenOption.APPEND)
       }
     } catch { case _: Exception => }

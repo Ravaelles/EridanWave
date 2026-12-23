@@ -39,10 +39,10 @@ only the work queue.
   inside scripts/tests.sh; batch/smoke game-path acceptance
   remains live-run verified only (attach flake makes CI-style
   runs flaky by nature).
-- Push override measured NOT the detachment mechanism at sample
-  times (detached samples sat at Freedom push priority);
-  sampling-timing caveat noted - revisit only with force-vector
-  logging on the detached hull itself.
+- Push override: force-vector logging done 2026-12-23
+  (followup-plan point 1 verdict) - detached hull shows no
+  active divergent push per-frame; gate refused. Closed unless
+  a detached sample with an active divergent push appears.
 - AliveEnemyTargets.get() currently has no production caller
   (funnel + pools use isValidTarget); keep as the registry API
   or prune when a caller actually needs the list.

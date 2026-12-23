@@ -1,6 +1,8 @@
 package Debugging
 
+import Debugging.Visualizations.Forces
 import Lifecycle.With
+import Micro.Coordination.Pathing.MicroPathing
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 import java.nio.charset.StandardCharsets
@@ -35,6 +37,24 @@ object DetachedUnitAudit {
   def isDetached(nearestAllyEdgePx: Double, slotDistancePx: Double, holdingFormation: Boolean): Boolean =
     holdingFormation && nearestAllyEdgePx > allyEdgeTiles * 32.0 && slotDistancePx > slotTiles * 32.0
 
+  /** Push-vs-force-sum divergence beyond which a live push counts as
+    * overriding the unit's own movement sum (follow-up plan point 1). */
+  val divergenceThresholdDeg: Double = 30.0
+
+  /** Absolute angular divergence in degrees, wrapped to 0..180 (pure). */
+  def angleDivergenceDeg(aRadians: Double, bRadians: Double): Double = {
+    val twoPi = 2.0 * Math.PI
+    var diff = (aRadians - bRadians) % twoPi
+    if (diff > Math.PI) diff -= twoPi
+    if (diff < -Math.PI) diff += twoPi
+    Math.abs(diff) * 180.0 / Math.PI
+  }
+
+  /** A push overrides when one is live this frame and aims more than
+    * the threshold away from the force sum (pure). */
+  def pushOverrides(pushActive: Boolean, divergenceDeg: Double): Boolean =
+    pushActive && divergenceDeg > divergenceThresholdDeg
+
   def audit(unit: FriendlyUnitInfo): Unit = {
     if (!enabled || With.frame % sampleEveryFrames != 0) return
 
@@ -52,10 +72,24 @@ object DetachedUnitAudit {
       val chain = unit.agent.actionLog.map { case (frame, action) => s"$frame-$action" }.mkString("/")
       val slotText = slot.map(p => s"$p d=${slotPx.toInt}").getOrElse("-")
       val fmt = (v: Double) => if (v.isInfinity) "inf" else v.toInt.toString
+      // Force-vector snapshot at perform time (follow-up plan point 1):
+      // strongest-push radians vs the force sum Combat actually walks,
+      // plus the travel/pushing components of that sum.
+      val pushRad = MicroPathing.getPushRadians(unit)
+      val sumForce = unit.agent.forces.sum
+      val travelForce = unit.agent.forces(Forces.travel)
+      val pushingForce = unit.agent.forces(Forces.pushing)
+      val degOf = (rad: Double) => (rad * 180.0 / Math.PI).toInt.toString
+      val pushDeg = pushRad.map(degOf).getOrElse("-")
+      val sumDeg = if (sumForce.lengthSquared > 0) degOf(sumForce.radians) else "-"
+      val divDeg = if (pushRad.isDefined && sumForce.lengthSquared > 0)
+        angleDivergenceDeg(pushRad.get, sumForce.radians).toInt else -1
+      val overrides = pushOverrides(pushRad.isDefined, divDeg.toDouble)
+      val lenOf = (f: Mathematics.Physics.Force) => f"${f.lengthFast}%.2f"
       synchronized {
         Files.write(
           Paths.get(With.bwapiData.write + "/detached-unit.log"),
-          s"${With.frame} ${unit.id} @${unit.pixel} -> $slotText allyEdge=${fmt(allyEdgePx)} enemyEdge=${fmt(enemyEdgePx)} holding=$holding slotError=${unit.slotError} pushPri=${unit.agent.receivedPushPriority()} detached=$detached chain=$chain\n".getBytes(StandardCharsets.UTF_8),
+          s"${With.frame} ${unit.id} @${unit.pixel} -> $slotText allyEdge=${fmt(allyEdgePx)} enemyEdge=${fmt(enemyEdgePx)} holding=$holding slotError=${unit.slotError} pushPri=${unit.agent.receivedPushPriority()} agentPri=${unit.agent.priority} pushDeg=$pushDeg sumDeg=$sumDeg divDeg=$divDeg override=$overrides travelLen=${lenOf(travelForce)} travelDeg=${if (travelForce.lengthSquared > 0) degOf(travelForce.radians) else "-"} pushingLen=${lenOf(pushingForce)} pushingDeg=${if (pushingForce.lengthSquared > 0) degOf(pushingForce.radians) else "-"} detached=$detached chain=$chain\n".getBytes(StandardCharsets.UTF_8),
           StandardOpenOption.CREATE, StandardOpenOption.APPEND)
       }
     } catch { case _: Exception => }

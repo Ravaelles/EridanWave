@@ -19,4 +19,19 @@ class DetachedUnitAuditSuite extends AnyFunSuite {
     // after a legal break (hold released) the same geometry is combat, not detachment
     assert( ! DetachedUnitAudit.isDetached(nearestAllyEdgePx = 160.0, slotDistancePx = 320.0, holdingFormation = false))
   }
+
+  test("push divergence wraps to 0..180 and flags only active divergent pushes") {
+    assert(DetachedUnitAudit.divergenceThresholdDeg == 30.0)
+    assert(DetachedUnitAudit.angleDivergenceDeg(0.0, 0.0) == 0.0)
+    assert(Math.abs(DetachedUnitAudit.angleDivergenceDeg(0.0, Math.PI) - 180.0) < 0.001)
+    // wrap: -170deg vs +170deg are twenty degrees apart, not 340
+    val neg = -170.0 * Math.PI / 180.0
+    val pos = 170.0 * Math.PI / 180.0
+    assert(Math.abs(DetachedUnitAudit.angleDivergenceDeg(neg, pos) - 20.0) < 0.001)
+    assert(Math.abs(DetachedUnitAudit.angleDivergenceDeg(0.0, Math.PI / 6.0) - 30.0) < 0.001)
+    // an override needs a live push AND divergence beyond the threshold
+    assert( ! DetachedUnitAudit.pushOverrides(pushActive = false, divergenceDeg = 179.0))
+    assert( ! DetachedUnitAudit.pushOverrides(pushActive = true, divergenceDeg = 30.0))
+    assert(DetachedUnitAudit.pushOverrides(pushActive = true, divergenceDeg = 30.1))
+  }
 }
