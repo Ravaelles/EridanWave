@@ -67,6 +67,29 @@ class BeDetectorSuite extends AnyFunSuite {
     assert(BeDetector.spreadMinTiles == 15.0)
   }
 
+  test("overmind trigger: no known enemies, or maxed with no building position") {
+    assert(BeDetector.overmindSupply == 150)
+    assert(BeDetector.oversees(isObserver = true, hasKnownEnemies = false, supplyUsed200 = 0, hasBuildingPosition = false))
+    assert(BeDetector.oversees(isObserver = true, hasKnownEnemies = false, supplyUsed200 = 200, hasBuildingPosition = true))
+    assert(BeDetector.oversees(isObserver = true, hasKnownEnemies = true, supplyUsed200 = 151, hasBuildingPosition = false))
+    assert( ! BeDetector.oversees(isObserver = true, hasKnownEnemies = true, supplyUsed200 = 150, hasBuildingPosition = false))
+    assert( ! BeDetector.oversees(isObserver = true, hasKnownEnemies = true, supplyUsed200 = 200, hasBuildingPosition = true))
+    assert( ! BeDetector.oversees(isObserver = false, hasKnownEnemies = false, supplyUsed200 = 0, hasBuildingPosition = false))
+  }
+
+  test("overmind arrival releases the spot so the next frame re-picks") {
+    assert(BeDetector.arriveTiles == 3.0)
+    assert(BeDetector.arrived(distTiles = 3.0))
+    assert( ! BeDetector.arrived(distTiles = 3.1))
+  }
+
+  test("overmind picks the freshest trail, else a roam tile in bounds") {
+    assert(BeDetector.lastSeenSpot(Seq((10, 10, 100), (20, 20, 500), (30, 30, 300))).contains((20, 20)))
+    assert(BeDetector.lastSeenSpot(Seq.empty).isEmpty)
+    assert(BeDetector.roamTile(randX = 0.5, randY = 0.25, mapTilesW = 128, mapTilesH = 96) == Mathematics.Points.Tile(64, 24))
+    assert(BeDetector.roamTile(randX = 1.0, randY = 1.0, mapTilesW = 128, mapTilesH = 96) == Mathematics.Points.Tile(127, 95))
+  }
+
   test("the eye holds post inside two tiles instead of re-issuing") {
     assert(BeDetector.postHoldTiles == 2.0)
     assert(BeDetector.holdsPost(distTiles = 2.0))

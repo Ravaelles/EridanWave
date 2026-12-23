@@ -2,7 +2,8 @@ package Micro.Actions.Protoss.Detector
 
 import Lifecycle.With
 import Mathematics.{Maff, Separation}
-import Mathematics.Points.Pixel
+import Mathematics.Points.{Pixel, Tile}
+import Micro.Actions.Combat.Tactics.{Recharge, Spot}
 import Micro.Agency.Commander
 import Micro.Targeting.Target
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
@@ -60,6 +61,32 @@ object BeDetector {
 
   def holdsPost(distTiles: Double): Boolean = distTiles <= postHoldTiles
 
+  /** Overmind supply bar (200-scale): past this with no building
+    * position the eye goes looking even while bodies are tracked. */
+  val overmindSupply: Int = 150
+
+  /** Overmind arrival band, in tiles: this close the spot counts checked. */
+  val arriveTiles: Double = 3.0
+
+  /** Overmind trigger (pure flags for the suite): no known enemies -
+    * nobody visible and no live tracks - or maxed with no building
+    * position. Remembered-but-unseen bodies do not count. */
+  def oversees(isObserver: Boolean, hasKnownEnemies: Boolean, supplyUsed200: Int, hasBuildingPosition: Boolean): Boolean =
+    isObserver && (! hasKnownEnemies || (supplyUsed200 > overmindSupply && ! hasBuildingPosition))
+
+  /** Arrived (pure tiles for the suite): close enough to look. */
+  def arrived(distTiles: Double): Boolean = distTiles <= arriveTiles
+
+  /** Last-seen pick (pure tiles for the suite): the freshest trail. */
+  def lastSeenSpot(spots: Seq[(Int, Int, Int)]): Option[(Int, Int)] =
+    spots.sortBy(-_._3).headOption.map(s => (s._1, s._2))
+
+  /** Roam pick (pure tiles for the suite): any map tile, fliers welcome. */
+  def roamTile(randX: Double, randY: Double, mapTilesW: Int, mapTilesH: Int): Tile =
+    Tile(
+      Math.min(mapTilesW - 1, Math.max(0, (randX * mapTilesW).toInt)),
+      Math.min(mapTilesH - 1, Math.max(0, (randY * mapTilesH).toInt)))
+
   /** Same-type eye spacing, in edge tiles (DetectorSpread). */
   val spreadMinTiles: Double = 15.0
 
@@ -100,6 +127,13 @@ object BeDetector {
   private val hunterLatch = new Latch
   private val detectorLatch = new Latch
   private val templarLatch = new Latch
+
+  // Latched overmind spots by unit (reset per game from
+  // CherryVis.initialize, the diagnostics reset seam).
+  private val overmindSpots = scala.collection.mutable.HashMap[Int, Pixel]()
+  private val roamRng = new scala.util.Random()
+
+  def reset(): Unit = overmindSpots.clear()
 
   def run(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Observer(unit) || ! unit.canMove || ! unit.ready) return false
@@ -163,6 +197,15 @@ object BeDetector {
       return claimPost(unit, post)
     }
 
+    // Overmind roam (UMS endgames): no live enemies tracked - go
+    // looking at last-seen trails, then roam tiles (latched spot).
+    overmindSpot(unit).foreach(dest => {
+      unit.agent.act("ObserverOvermind")
+      unit.agent.decision.set(dest)
+      Commander.move(unit)
+    })
+    if (overmindSpots.contains(unit.id)) return true
+
     // Spread: only older neighbors count; the newer eye slides out
     // along the ray while the older holds its watch.
     val partners = friendlyEyes(unit).view.filter(_.id != unit.id)
@@ -203,7 +246,37 @@ object BeDetector {
       return claimPost(unit, post)
     }
 
+    // Duties the Fight chain used to cover, tail position like the old
+    // driver: Spot positions the eye, Recharge walks wounded eyes to
+    // a battery. Action.apply's readiness gate prevents double
+    // execution when the chain below runs them again.
+    Spot(unit)
+    Recharge(unit)
+
     false
+  }
+
+  /** Latched overmind destination, if the trigger holds this frame. */
+  private def overmindSpot(unit: FriendlyUnitInfo): Option[Pixel] = {
+    val active = oversees(
+      isObserver = true,
+      hasKnownEnemies = With.units.enemy.exists(e => e.unitClass.isWarrior && e.likelyStillThere),
+      supplyUsed200 = With.self.supplyUsed200,
+      hasBuildingPosition = With.units.enemy.exists(e => e.alive && e.unitClass.isBuilding))
+    if ( ! active) {
+      overmindSpots.remove(unit.id)
+
+      None
+    } else {
+      overmindSpots.get(unit.id).foreach(spot => {
+        if (arrived(unit.pixelDistanceCenter(spot) * Maff.inv32)) overmindSpots.remove(unit.id)
+      })
+      Some(overmindSpots.getOrElseUpdate(unit.id, {
+        val trails = With.units.everEnemy.view.filter(_.lastSeen > 0).map(e => (e.tile.x, e.tile.y, e.lastSeen)).toSeq
+        lastSeenSpot(trails).map { case (tx, ty) => Tile(tx, ty).center }
+          .getOrElse(roamTile(roamRng.nextDouble(), roamRng.nextDouble(), With.mapTileWidth, With.mapTileHeight).center)
+      }))
+    }
   }
 
   private def friendlyWarriors(unit: FriendlyUnitInfo): Seq[FriendlyUnitInfo] =
