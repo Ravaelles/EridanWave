@@ -66,7 +66,10 @@ object BehaviorLog {
     lastRefreshFrame = With.frame
     try {
       val file = new java.io.File(armFile)
-      armedUnits = if (file.isFile) parseArmed(Source.fromFile(file).getLines().toSeq) else Set.empty
+      armedUnits = if (file.isFile) {
+        val source = Source.fromFile(file)
+        try parseArmed(source.getLines().toSeq) finally source.close()
+      } else Set.empty
     } catch { case _: Exception => armedUnits = Set.empty }
   }
 
