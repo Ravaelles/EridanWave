@@ -108,10 +108,15 @@ class EridanWave extends DefaultBWListener {
   override def onEnd(isWinner: Boolean): Unit = {
     // Watchdog backstop: any hang in the summary/trace/flush writes
     // below still ends this Wine session (supervisor waits for JVM death).
+    // 120s (was 45s): the trace render legitimately scales with game
+    // length - in long scbw games it overran 45s and the watchdog killed
+    // the JVM mid-render, losing trace and log alike (2026-12-23). The
+    // flush below now precedes the render, so even a watchdog kill keeps
+    // the normal log and errors.json; this budget is for the trace alone.
     val shouldExit = try { Lifecycle.Launch.GameLauncherFactory.isWineSession() && With.frame > 120 } catch { case _: Throwable => false }
     if (shouldExit) {
       val watchdog = new Thread(() => {
-        try { Thread.sleep(45000); System.exit(0) } catch { case _: Throwable => }
+        try { Thread.sleep(120000); System.exit(0) } catch { case _: Throwable => }
       })
       watchdog.setDaemon(true)
       watchdog.start()
@@ -158,11 +163,17 @@ class EridanWave extends DefaultBWListener {
         ?(With.enemies.nonEmpty, With.enemies.map(_.name).mkString("+"), With.history.currentEnemyName),
         now.getHour,
         now.getMinute))
-      Debugging.CherryVis.CherryVis.finish(isWinner)
+      // Flush BEFORE the trace render (2026-12-23): the render scales
+      // with game length, and a watchdog kill mid-render must not take
+      // the normal log (and errors.json) down with the trace. Flush is
+      // idempotent (buffers are not cleared), so the post-render flush
+      // below only adds lines logged during the render itself.
+      With.logger.flush()
       Debugging.ErrorLedger.finish()
+      Debugging.CherryVis.CherryVis.finish(isWinner)
+      With.logger.flush()
       // Terminate the combat visualizer if we launched it at start
       try { if (With.configuration != null && With.configuration.debugging && With.configuration.simviz) Debugging.CombatVisIO.terminateVisualizer() } catch { case exception: Exception => With.logger.quietlyOnException(exception) }
-      With.logger.flush()
       bodyCompleted = true
     })
     // Flush only when the body threw mid-way: non-Wine sessions have

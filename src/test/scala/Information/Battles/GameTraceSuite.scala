@@ -18,6 +18,19 @@ class GameTraceSuite extends AnyFunSuite {
     ).foreach(section => assert(json.contains("\"" + section + "\""), section))
   }
 
+  test("streaming render is byte-identical to the string render") {
+    val trace = new GameTrace()
+    trace.logManager(10, 1, "IdleWorker")
+    trace.logTooltip(10, 1, "ClusterForm")
+    trace.logTooltip(20, 1, "IdleWorker")
+    trace.logUnitLine(15, 1, "Say \"hi\"")
+    trace.logState(5, "Strategy", "PvZ")
+    trace.firstSeen.record(1, 1, 65, 100, 200)
+    val streamed = new java.io.StringWriter
+    trace.writeTraceJson(streamed, true)
+    assert(streamed.toString == trace.toTraceJson(true))
+  }
+
   test("legend follows runtime first-logged order") {
     val trace = new GameTrace()
     trace.logManager(10, 1, "IdleWorker")

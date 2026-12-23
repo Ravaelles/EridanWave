@@ -1,5 +1,9 @@
 package cherryvis;
 
+import java.io.IOException;
+import java.io.StringWriter;
+import java.io.UncheckedIOException;
+import java.io.Writer;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -246,11 +250,28 @@ public class GameTrace {
 
     public String buildUnitLogs() {
         StringBuilder result = new StringBuilder();
+        try {
+            appendUnitLogs(result);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return result.toString();
+    }
+
+    /**
+     * Streaming core of {@link #buildUnitLogs}: this section carries the
+     * per-frame decision lines (millions in a long macro game), so it must
+     * never materialize as one string - the finish render streams it
+     * straight to the file writer instead (2026-12-23: whole-string
+     * rendering exceeded the onEnd watchdog in long scbw games and the
+     * trace was lost entirely).
+     */
+    private void appendUnitLogs(Appendable result) throws IOException {
         boolean firstUnit = true;
         for (Map.Entry<Integer, List<UnitLine>> unit : linesByUnit.entrySet()) {
             if (!firstUnit) result.append(",");
             firstUnit = false;
-            result.append("\"").append(unit.getKey()).append("\":[");
+            result.append("\"").append(String.valueOf(unit.getKey())).append("\":[");
             boolean firstEntry = true;
             for (UnitLine entry : unit.getValue()) {
                 if (!firstEntry) result.append(",");
@@ -259,7 +280,6 @@ public class GameTrace {
             }
             result.append("]");
         }
-        return result.toString();
     }
 
     public String buildBoardUpdates() {
@@ -435,11 +455,28 @@ public class GameTrace {
      * tooltips), because first-logged order defines the legend ids.
      */
     public String toTraceJson(boolean withTooltips) {
+        StringWriter result = new StringWriter();
+        try {
+            writeTraceJson(result, withTooltips);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return result.toString();
+    }
+
+    /**
+     * Streaming render: identical document to {@link #toTraceJson}, but the
+     * units_logs section (the volume driver - per-frame decision lines)
+     * appends straight to the writer instead of building one giant string
+     * and concatenating copies of it. The string table is still completed
+     * first (updates, then tooltips) so legend ids keep first-logged order.
+     */
+    public void writeTraceJson(Writer out, boolean withTooltips) throws IOException {
         StringTable strings = new StringTable();
         String unitsUpdates = buildUnitsUpdates(strings, withTooltips);
         String unitsTooltips = buildTooltips(strings);
 
-        return "{"
+        out.write("{"
             + "\"_version\": 0,"
             + "\"board_updates\": {" + buildBoardUpdates() + "},"
             + "\"custom_names\": {" + customNames(strings) + "},"
@@ -453,9 +490,11 @@ public class GameTrace {
             + "\"types_names\": " + typesToString(strings) + ","
             + "\"units_first_seen\": {" + firstSeen.toJson() + "},"
             + "\"unit_ids\": [" + firstSeen.engineIdsJson() + "],"
-            + "\"units_logs\": {" + buildUnitLogs() + "},"
+            + "\"units_logs\": {");
+        appendUnitLogs(out);
+        out.write("},"
             + "\"units_updates\": {" + unitsUpdates + "},"
             + "\"units_tooltips\": {" + unitsTooltips + "}"
-            + "}";
+            + "}");
     }
 }

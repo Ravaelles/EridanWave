@@ -213,11 +213,22 @@ object CherryVis {
 
       new java.io.File(With.bwapiData.write + "/" + directoryName).mkdirs()
       val prefix = directoryName + "/"
-      val content = trace.toTraceJson(true)
-      With.bwapiData.writeToFile(prefix + "trace.json", content)
-      With.bwapiData.writeToFile(prefix + "trace_raw.json", content)
+      // Streamed render (2026-12-23): long macro games carry millions of
+      // decision lines; building one giant string for trace.json and
+      // printing it twice exceeded the onEnd watchdog under Wine and the
+      // trace was lost. trace_raw.json is a byte copy of trace.json.
+      val traceFile = java.nio.file.Paths.get(With.bwapiData.write, prefix + "trace.json")
+      val writer = java.nio.file.Files.newBufferedWriter(traceFile, java.nio.charset.StandardCharsets.UTF_8)
+      try { trace.writeTraceJson(writer, true) } finally { writer.close() }
+      java.nio.file.Files.copy(traceFile, java.nio.file.Paths.get(With.bwapiData.write, prefix + "trace_raw.json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
       With.bwapiData.writeToFile(prefix + "game_summary.json", summary.toJson)
-    } catch { case exception: Exception => With.logger.onException(exception) }
+    } catch {
+      case exception: Exception => With.logger.onException(exception)
+      // Render failures (OOM on giant traces) must not escape onEnd.
+      case error: Throwable =>
+        System.err.println("[cherryvis] finish failed: " + error)
+        error.printStackTrace()
+    }
   }
 
   /**
