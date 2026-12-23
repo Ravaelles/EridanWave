@@ -24,16 +24,19 @@ only the work queue.
 - Formation detachment residue (2026-12-22): the front hull
   still overshoots its slot line after the opening charge and
   crawls back against spacing/push forces; slot pull and the
-  slot guarantee bound it, but MicroPathing's push override
-  (strongest push radians replace the force sum) is the next
-  root cause to attack - measure with detached-unit.log
-  (ERIDANWAVE_DETACHED_AUDIT=1) before changing it. The
-  fraction-entry + sustained-exit latch combination is the
-  recorded unlanded experiment (see ../in-progress.md).
-- Assignment stability: greedy outermost-first slot assignment
-  churns between rebuilds (station jumps); a loyalty pass
-  (prefer previous assignment) is the candidate stabilizer -
-  measure station-jump rate before/after.
+  slot guarantee bound it. Push override measured NOT the
+  mechanism (followup-plan point 1 verdict) - remaining
+  suspects are the opening-charge Approach window and slot
+  creep under target/threat forces; measure with
+  detached-unit.log (ERIDANWAVE_DETACHED_AUDIT=1) before
+  changing movement. The fraction-latch combination was
+  measured and reverted (followup-plan point 3 verdict).
+- Assignment stability: tangent assignment measured, not
+  promoted, stays env-gated ERIDANWAVE_TANGENT_ASSIGN
+  (followup-plan point 4 verdict). The loyalty wiring was
+  found dead in the f/i review and fixed (bounded bonus,
+  Squad snapshot) - station-jump stats should be re-measured
+  with loyalty actually live before any promotion decision.
 - Acceptance-test coverage: scripts/test-ums-smoke.py (terminal
   behavior) and scripts/test-compare-ab.py (rollup math) now run
   inside scripts/tests.sh; batch/smoke game-path acceptance

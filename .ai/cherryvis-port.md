@@ -63,10 +63,10 @@ Deferred / deliberately skipped (updated 2026-12-20):
 
 ## Open doubts (owner to confirm when convenient)
 
-- ArmyStrengthUnits board row: f/step-a reads `skimStrengthUnits`
-  (mobile skim). This tree's teams expose only `skimStrengthTotal`,
-  so the row counts battle hulls instead (`ArmyStrength.units`).
-  Divergence is display-only; swap the input if skim units ever land.
+- ArmyStrengthUnits board row: RESOLVED - skim units landed
+  (`Army.strengthUnits` reads the global attack battle's
+  `skimStrengthUnits`); the row reads the mobile skim as
+  designed, beside `ArmyStrength` (all-units skim total).
 - Expansions board row PORTED (owner order): `ExpansionReasons`
   ledger verbatim + seam in `MacroActions.expandNTimes`. Divergence:
   this tree's `get()` returns Unit, so the note fires on request
