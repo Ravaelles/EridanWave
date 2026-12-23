@@ -211,6 +211,17 @@ trait MacroActions extends MacroCounting {
       }
     }
   }
+
+  /** Banked-minerals expansion fallback (owner order 2026-12-23):
+    * minerals past the bank line with fewer bases than the cap
+    * take the next base. Called from GameplanImperative basics;
+    * plan-driven expansion still runs on top of it. */
+  def expandWhenBanked(): Unit = {
+    if ( ! With.umsMode
+      && expansionFallbackApplies(With.self.minerals, With.geography.ourBases.size)) {
+      expandOnce("Banked minerals")
+    }
+  }
   def buildCannonsAtMain          (count: Int, labels: PlaceLabel*): Unit = buildDefenseAtMain        (count, Protoss.PhotonCannon,   labels)
   def buildCannonsAtNatural       (count: Int, labels: PlaceLabel*): Unit = buildDefenseAtNatural     (count, Protoss.PhotonCannon,   labels)
   def buildCannonsAtFoyer         (count: Int, labels: PlaceLabel*): Unit = buildDefenseAtFoyer       (count, Protoss.PhotonCannon,   labels)

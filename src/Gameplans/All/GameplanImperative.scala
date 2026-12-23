@@ -35,6 +35,7 @@ abstract class GameplanImperative extends Plan with Modal with MacroActions  {
     if (doBasics) {
       doWorkers()
       ensureBaseDefenseMinimums()
+      expandWhenBanked()
     }
     executeMain()
   }

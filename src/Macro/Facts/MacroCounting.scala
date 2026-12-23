@@ -287,6 +287,18 @@ trait MacroCounting {
     else if (enemyMutalisks >= mutaliskTierOneCount) 1
     else 0
 
+  /** Banked-minerals expansion fallback lines (owner order
+    * 2026-12-23, Crona game: 200 supply, 2000 minerals, three
+    * bases with one mined out). */
+  val expansionMineralBank: Int = 650
+  val expansionBaseCap: Int = 5
+
+  /** Expansion fallback kernel (pure numbers for the suite):
+    * minerals banked past the line while under the base cap means
+    * take the next base - idle minerals are a missed expansion. */
+  def expansionFallbackApplies(minerals: Int, bases: Int): Boolean =
+    minerals > expansionMineralBank && bases < expansionBaseCap
+
   def enemyCarriersLikely: Boolean = {
     enemyHasShown(Protoss.Carrier, Protoss.Interceptor, Protoss.FleetBeacon) || enemyHasUpgrade(Protoss.CarrierCapacity)
   }

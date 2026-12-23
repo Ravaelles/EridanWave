@@ -42,4 +42,19 @@ class MacroCountingSuite extends AnyFunSuite {
     assert(MacroFacts.minimumCannonsPerBase(enemyMutalisks = 5) == 2)
     assert(MacroFacts.minimumCannonsPerBase(enemyMutalisks = 12) == 2)
   }
+
+  test("banked minerals force expansion below five bases (owner order 2026-12-23)") {
+    assert(MacroFacts.expansionMineralBank == 650)
+    assert(MacroFacts.expansionBaseCap == 5)
+    // over the bank line with fewer than five bases: expand
+    assert(MacroFacts.expansionFallbackApplies(minerals = 651, bases = 3))
+    assert(MacroFacts.expansionFallbackApplies(minerals = 2000, bases = 4))
+    assert(MacroFacts.expansionFallbackApplies(minerals = 900, bases = 1))
+    // at/under the bank line: spending stays the plans' business
+    assert( ! MacroFacts.expansionFallbackApplies(minerals = 650, bases = 3))
+    assert( ! MacroFacts.expansionFallbackApplies(minerals = 400, bases = 2))
+    // already at the base cap: no forced expansion
+    assert( ! MacroFacts.expansionFallbackApplies(minerals = 2000, bases = 5))
+    assert( ! MacroFacts.expansionFallbackApplies(minerals = 2000, bases = 8))
+  }
 }
