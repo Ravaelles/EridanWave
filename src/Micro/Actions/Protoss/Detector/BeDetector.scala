@@ -1,12 +1,12 @@
 package Micro.Actions.Protoss.Detector
 
 import Lifecycle.With
-import Mathematics.Maff
+import Mathematics.{Maff, Separation}
 import Mathematics.Points.Pixel
 import Micro.Agency.Commander
 import Micro.Targeting.Target
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
-import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.Latch
 
 /**
@@ -60,6 +60,33 @@ object BeDetector {
 
   def holdsPost(distTiles: Double): Boolean = distTiles <= postHoldTiles
 
+  /** Same-type eye spacing, in edge tiles (DetectorSpread). */
+  val spreadMinTiles: Double = 15.0
+
+  /** Margin past a mobile detector's own sight, in tiles. */
+  val detectorSightMarginTiles: Double = 2.0
+
+  /** Standoff release past sight+margin, in tiles (latch band). */
+  val detectorReleaseTiles: Double = 2.0
+
+  /** Inside sight plus margin the eye backs away. */
+  def shouldYieldToDetector(distTiles: Double, detectorSightTiles: Double): Boolean =
+    distTiles < detectorSightTiles + detectorSightMarginTiles
+
+  /** Past sight plus both margins the eye resumes. */
+  def standOffReleaseTiles(detectorSightTiles: Double): Double =
+    detectorSightTiles + detectorSightMarginTiles + detectorReleaseTiles
+
+  /** Templar-watch entry, in ground tiles from the nearest base. */
+  val templarFollowTiles: Double = 20.0
+
+  /** Templar-watch release, in ground tiles. */
+  val templarReleaseTiles: Double = 26.0
+
+  def templarInRange(distTiles: Double): Boolean = distTiles <= templarFollowTiles
+
+  def templarReleased(distTiles: Double): Boolean = distTiles > templarReleaseTiles
+
   /** Scout post (pure pixels for the suite): ten past the foremost
     * hull toward the foe centroid, leashed vs Zerg. */
   def scoutPost(foremost: Pixel, foeCentroid: Pixel, packCentroid: Pixel, vsZerg: Boolean): Pixel = {
@@ -71,6 +98,8 @@ object BeDetector {
 
   private val gunLatch = new Latch
   private val hunterLatch = new Latch
+  private val detectorLatch = new Latch
+  private val templarLatch = new Latch
 
   def run(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Observer(unit) || ! unit.canMove || ! unit.ready) return false
@@ -105,14 +134,59 @@ object BeDetector {
       return claimMove(unit, Maff.centroid(pack.view.map(_.pixel)))
     }
 
+    // Templar watch: the senior eye sticks to the DT nearest any of
+    // our bases while one works inside twenty ground tiles of it.
+    if (isSeniorEye(unit) && With.geography.ourBases.nonEmpty) {
+      val hearts = With.geography.ourBases.map(_.heart.center)
+      def distToNearestBase(t: UnitInfo): Double =
+        hearts.view.map(h => t.tile.groundPixels(h) * Maff.inv32)
+          .reduceOption((a: Double, b: Double) => Math.min(a, b)).getOrElse(Double.PositiveInfinity)
+      val blade = Maff.minBy(With.units.enemy.view.filter(e =>
+        e.alive && e.likelyStillThere && Protoss.DarkTemplar(e)))(distToNearestBase)
+      val bladeTiles = blade.map(distToNearestBase).getOrElse(Double.PositiveInfinity)
+      val follow = templarLatch(unit.id, templarInRange(bladeTiles), templarReleased(bladeTiles))
+      if (follow && blade.isDefined) {
+
+        return claimMove(unit, blade.get.pixel)
+      }
+    }
+
     // Army escort: glue to the pack centroid while warriors are near.
+    // Senior pick only (nearest eye to the centroid) - junior eyes
+    // spread/scout instead of stacking on the same point.
     val nearestWarriorTiles = pack.view
       .map(u => unit.pixelDistanceEdge(u) * Maff.inv32)
       .reduceOption((a: Double, b: Double) => Math.min(a, b)).getOrElse(Double.PositiveInfinity)
-    if (escortApplies(nearestWarriorTiles)) {
+    if (escortApplies(nearestWarriorTiles) && isEscortPick(unit, pack)) {
       val post = Maff.centroid(pack.view.map(_.pixel))
 
       return claimPost(unit, post)
+    }
+
+    // Spread: only older neighbors count; the newer eye slides out
+    // along the ray while the older holds its watch.
+    val partners = friendlyEyes(unit).view.filter(_.id != unit.id)
+      .map(u => Separation.Neighbor(u.id, u.pixel, unit.pixelDistanceEdge(u) * Maff.inv32)).toSeq
+    Separation.partner(unit.id, partners).foreach(older => {
+      if (Separation.shouldSpread(unit.id, older.id, older.distTiles, spreadMinTiles)) {
+        return claimMove(unit, Separation.awayFrom(unit.pixel, older.pixel, spreadMinTiles).clamp(32))
+      }
+    })
+
+    // Mobile-detector standoff: hold outside what can see the eye
+    // (sight-relative latch); static detectors stay with the gun leg.
+    val nearestDetector = Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.visible && e.unitClass.isDetector && ! e.unitClass.isBuilding))(e => unit.pixelDistanceEdge(e))
+    val detDistTiles = nearestDetector.map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    val detSightTiles = nearestDetector.map(_.sightPixels * Maff.inv32).getOrElse(0.0)
+    val detVisible = nearestDetector.isDefined
+    val standOff = detectorLatch(unit.id,
+      fires = detVisible && shouldYieldToDetector(detDistTiles, detSightTiles),
+      releases = ! detVisible || detDistTiles > standOffReleaseTiles(detSightTiles))
+    if (standOff && nearestDetector.isDefined) {
+      val foe = nearestDetector.get
+
+      return claimMove(unit, foe.pixel.project(unit.pixel, (detSightTiles + detectorSightMarginTiles) * 32.0).clamp(32))
     }
 
     // Forward scout: safe eye, known foes - hold ten past the front.
@@ -136,6 +210,23 @@ object BeDetector {
     unit.squad
       .map(_.units.view.filter(u => u.alive && u.unitClass.isWarrior).toSeq)
       .getOrElse(With.units.ours.view.filter(u => u.alive && u.unitClass.isWarrior).toSeq)
+
+  private def friendlyEyes(unit: FriendlyUnitInfo): Seq[FriendlyUnitInfo] =
+    With.units.ours.view.filter(u => u.alive && Protoss.Observer(u) && u.canMove).toSeq
+
+  /** Senior eye: lowest-id living observer (templar watch follows it). */
+  private def isSeniorEye(unit: FriendlyUnitInfo): Boolean =
+    friendlyEyes(unit).view.map(_.id)
+      .reduceOption((a: Int, b: Int) => Math.min(a, b)).contains(unit.id)
+
+  /** Escort pick: the eye nearest the pack centroid (MonitorEscort). */
+  private def isEscortPick(unit: FriendlyUnitInfo, pack: Seq[FriendlyUnitInfo]): Boolean = {
+    if (pack.isEmpty) false
+    else {
+      val anchor = Maff.centroid(pack.view.map(_.pixel))
+      Maff.minBy(friendlyEyes(unit))(_.pixelDistanceSquared(anchor)).exists(_.id == unit.id)
+    }
+  }
 
   private def claimMove(unit: FriendlyUnitInfo, dest: Pixel): Boolean = {
     unit.agent.act("BeDetector")

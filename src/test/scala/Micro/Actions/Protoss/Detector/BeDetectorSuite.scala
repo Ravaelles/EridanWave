@@ -47,6 +47,26 @@ class BeDetectorSuite extends AnyFunSuite {
     assert(BeDetector.scoutPost(foremost, foeCentroid, Pixel(300, 0), vsZerg = true) == Pixel(320, 0))
   }
 
+  test("detector standoff yields inside sight plus margin, releases past both") {
+    assert(BeDetector.detectorSightMarginTiles == 2.0)
+    assert(BeDetector.shouldYieldToDetector(distTiles = 8.9, detectorSightTiles = 7.0))
+    assert( ! BeDetector.shouldYieldToDetector(distTiles = 9.0, detectorSightTiles = 7.0))
+    assert(BeDetector.standOffReleaseTiles(detectorSightTiles = 7.0) == 11.0)
+  }
+
+  test("templar watch follows inside twenty ground tiles, releases past twenty-six") {
+    assert(BeDetector.templarFollowTiles == 20.0)
+    assert(BeDetector.templarReleaseTiles == 26.0)
+    assert(BeDetector.templarInRange(distTiles = 20.0))
+    assert( ! BeDetector.templarInRange(distTiles = 20.1))
+    assert(BeDetector.templarReleased(distTiles = 26.1))
+    assert( ! BeDetector.templarReleased(distTiles = 26.0))
+  }
+
+  test("eyes spread at fifteen tiles - stacked eyes die together") {
+    assert(BeDetector.spreadMinTiles == 15.0)
+  }
+
   test("the eye holds post inside two tiles instead of re-issuing") {
     assert(BeDetector.postHoldTiles == 2.0)
     assert(BeDetector.holdsPost(distTiles = 2.0))
