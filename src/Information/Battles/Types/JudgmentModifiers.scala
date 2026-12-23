@@ -99,6 +99,19 @@ object JudgmentModifiers {
     multiplySpeed(1 - score)
   }
 
+  /** Linear interpolation between returnWhenMin (at min) and
+    * returnWhenMax (at max), clamped outside - pure numbers. */
+  def linearBonus(min: Double, value: Double, max: Double, returnWhenMin: Double, returnWhenMax: Double): Double =
+    if (value <= min) returnWhenMin
+    else if (value >= max) returnWhenMax
+    else returnWhenMin + (returnWhenMax - returnWhenMin) * (value - min) / (max - min)
+
+  /** Choke-crossing penalty (pure tiles for the suite, owner order
+    * 2026-12-23): base quarter plus narrowness-scaled extra -
+    * 0.50 at three tiles wide, 0.25 at five or wider. */
+  def chokePenalty(widthTiles: Double): Double =
+    0.25 + linearBonus(min = 3.0, value = widthTiles, max = 5.0, returnWhenMin = 0.25, returnWhenMax = 0.0)
+
   // Avoid fighting across chokes/bridges
   def choke(battle: Battle): Option[JudgmentModifier] = {
     if (With.simulation.collisionEnabled) return None
@@ -113,7 +126,7 @@ object JudgmentModifiers {
     if (badness <= 1)                                                                                     return None
 
     val speedMultiplier = 1 - battle.us.combatGroundFraction + battle.us.combatGroundFraction * Maff.nanToOne(1.0 / badness)
-    val targetDelta     = battle.us.combatGroundFraction * Maff.clamp((badness - 1) * 0.0175, 0.0, 0.3)
+    val targetDelta     = battle.us.combatGroundFraction * (Maff.clamp((badness - 1) * 0.0175, 0.0, 0.3) + chokePenalty(edge.get.diameterPixels * Maff.inv32))
     Some(JudgmentModifier(speedMultiplier = speedMultiplier, targetDelta = targetDelta))
   }
 
