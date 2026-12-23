@@ -36,10 +36,13 @@ object AvoidDarkTemplar {
   val avoidTiles: Double = 4.0
 
   /**
-   * Workers give the blade extra room: they cannot answer back, so the
-   * dodge starts wider instead of trading a probe for a late step out.
+   * Workers dodge at the dedicated leg's berth (owner order
+   * 2026-12-23, cut by a third from 5.5): miners scattered at ~6
+   * tiles effective, as if before a nuclear strike, while the
+   * blade still had to walk in - at 3.5 (+0.5 unseen bonus) the
+   * blade actually closes on the line before workers step out.
    */
-  val workerAvoidTiles: Double = 5.5
+  val workerAvoidTiles: Double = 3.5
 
   def avoidTilesFor(isWorker: Boolean): Double =
     if (isWorker) workerAvoidTiles else avoidTiles
@@ -98,12 +101,12 @@ object AvoidDarkTemplar {
 
   private def fleeUnseen(unit: FriendlyUnitInfo, killer: ProxyBwapi.UnitInfo.UnitInfo): Boolean =
     if (Protoss.Dragoon(unit)) fleeDragoon(unit, killer, unseenBonusTiles)
-    else AvoidUnseenKillers.avoid(unit, Protoss.DarkTemplar(_), avoidTilesFor(unit.isWorker) + unseenBonusTiles, fleeTiles, "AvoidDarkTemplar")
+    else AvoidUnseenKillers.avoid(unit, Protoss.DarkTemplar(_), avoidTilesFor(unit.isWorker) + unseenBonusTiles, fleeTiles, "AvoidDT")
 
   private def fleeSeen(unit: FriendlyUnitInfo, killer: ProxyBwapi.UnitInfo.UnitInfo): Boolean =
     if ( ! answersDetected(unit.isWorker, Protoss.Zealot(unit), unit.totalHealth, unit.cooldownLeft)) false
     else if (Protoss.Dragoon(unit)) fleeDragoon(unit, killer)
-    else AvoidUnseenKillers.fleeFrom(unit, killer, avoidTilesFor(unit.isWorker), fleeTiles, "AvoidDarkTemplar")
+    else AvoidUnseenKillers.fleeFrom(unit, killer, avoidTilesFor(unit.isWorker), fleeTiles, "AvoidDT")
 
   private def fleeDragoon(unit: FriendlyUnitInfo, killer: ProxyBwapi.UnitInfo.UnitInfo, extraTiles: Double = 0.0): Boolean =
     AvoidUnseenKillers.fleeFrom(
@@ -111,5 +114,5 @@ object AvoidDarkTemplar {
       killer,
       avoidTilesDragoon(killer.showingBackTo(unit), unit.woundPercentBonus(0.0, 1.5)) + extraTiles,
       fleeTiles,
-      "AvoidDarkTemplar")
+      "AvoidDT")
 }

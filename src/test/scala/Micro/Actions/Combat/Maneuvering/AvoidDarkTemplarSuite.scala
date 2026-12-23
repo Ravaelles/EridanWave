@@ -4,11 +4,16 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class AvoidDarkTemplarSuite extends AnyFunSuite {
 
-  test("workers dodge wider than warriors") {
-    assert(AvoidDarkTemplar.avoidTilesFor(isWorker = true) == 5.5)
+  test("workers dodge at the dedicated leg's berth, not a tile wider than the pack") {
+    // Owner order 2026-12-23: the worker berth drops by a third
+    // (5.5 -> 3.5, matching WorkerAvoidDT's own radius, so the
+    // unseen-blade effective radius falls 6.0 -> 4.0): a blade must
+    // actually close on the line before miners scatter.
+    assert(AvoidDarkTemplar.avoidTilesFor(isWorker = true) == 3.5)
     assert(AvoidDarkTemplar.avoidTilesFor(isWorker = false) == 4.0)
     assert(AvoidDarkTemplar.avoidTiles == 4.0)
-    assert(AvoidDarkTemplar.workerAvoidTiles == 5.5)
+    assert(AvoidDarkTemplar.workerAvoidTiles == 3.5)
+    assert(AvoidDarkTemplar.avoidTilesFor(isWorker = true) + AvoidDarkTemplar.unseenBonusTiles == 4.0)
   }
 
   test("dragoon berth is narrow against a turned back, wide plus wound bonus against a facing blade") {

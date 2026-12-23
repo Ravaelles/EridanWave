@@ -116,7 +116,7 @@ object WorkerAvoidDT {
     unit.agent.decision.set(dest)
     unit.agent.escalatePriority(TrafficPriorities.Dodge)
     Commander.move(unit)
-    unit.agent.act("WorkerAvoidDT")
+    unit.agent.act("AvoidDT")
 
     true
   }
