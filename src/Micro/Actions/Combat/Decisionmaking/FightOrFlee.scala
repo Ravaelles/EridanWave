@@ -71,6 +71,8 @@ object FightOrFlee extends Action {
         && ally.energy > 20
         && ally.pixelDistanceEdge(u, u.presumptiveTarget.map(u.pixelToFireAtSimple).getOrElse(u.pixel)) < 72))
 
+    decide(false, "PvZGate", () => PvZFightGate.forbidsFight)
+
     if (decision.isDefined) {
       u.agent.shouldFight = decision.get
     } else {
