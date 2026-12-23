@@ -1,8 +1,12 @@
 package Micro.Targeting.FiltersRequired
 
+import Lifecycle.With
 import Micro.Targeting.{OverlordSnipe, TargetFilter}
 import ProxyBwapi.Races.Zerg
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+import ProxyBwapi.UnitTracking.AliveEnemyTargets
+
+import scala.collection.mutable
 
 /**
  * Required Overlord filter: everything else shoots first. An Overlord is
@@ -14,17 +18,32 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
  */
 object TargetFilterOverlord extends TargetFilter {
 
+  // Suppressor verdicts memoized per attacker per frame: Target.best
+  // re-runs filters per stratum, and the scan is the priciest legal().
+  private var scanFrame: Int = -1
+  private val combatNearByAttacker = mutable.HashMap[Int, Boolean]()
+
   override def legal(attacker: FriendlyUnitInfo, target: UnitInfo): Boolean = {
     if ( ! Zerg.Overlord(target)) return true
 
-    val combatNear = attacker.matchups.enemies.exists(e =>
-      e.id != target.id
-        && ! Zerg.Overlord(e)
-        && e.unitClass.attacksOrCastsOrDetectsOrTransports
-        && attacker.canAttack(e)
-        && attacker.pixelDistanceEdge(e.pixel) <= OverlordSnipe.combatNearTiles * 32.0)
     OverlordSnipe.allowed(
       overlordInRange = attacker.inRangeToAttack(target),
-      combatNear = combatNear)
+      combatNear = combatNear(attacker, target.id))
+  }
+
+  private def combatNear(attacker: FriendlyUnitInfo, overlordId: Int): Boolean = {
+    if (scanFrame != With.frame) {
+      scanFrame = With.frame
+      combatNearByAttacker.clear()
+    }
+    combatNearByAttacker.getOrElseUpdate(attacker.id,
+      attacker.matchups.enemies.exists(e =>
+        e.id != overlordId
+          && ! Zerg.Overlord(e)
+          && AliveEnemyTargets.isValidTargetFor(attacker, e)
+          && e.unitClass.attacksOrCastsOrDetectsOrTransports
+          && OverlordSnipe.withinSuppressorTiles(attacker.pixelDistanceEdge(e))
+          && attacker.canAttack(e)
+          && TargetFilterFocus.legal(attacker, e)))
   }
 }

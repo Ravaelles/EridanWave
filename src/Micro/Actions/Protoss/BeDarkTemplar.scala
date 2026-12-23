@@ -34,7 +34,6 @@ object BeDarkTemplar extends Action with UnitBehavior {
         val radius    = 96
         var snipe     = mine.orderTarget.contains(unit)
         snipe       ||= mine.pixelDistanceEdge(unit) < radius && mines.count(_.pixelDistanceEdge(mine) < radius) == 1
-        snipe       &&= mine.visible
         snipe       &&= ! mine.effectivelyCloaked
         snipe       &&= AliveEnemyTargets.isValidTarget(mine)
         if (snipe) {

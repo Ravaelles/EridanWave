@@ -49,15 +49,16 @@ object Target {
   }
 
   def defaultTargets(attacker: FriendlyUnitInfo, filters: TargetFilter*): (Boolean, Seq[UnitInfo]) = {
-    val assigned      = attacker.targetsAssigned.getOrElse(Seq.empty).filter(AliveEnemyTargets.isValidTarget)
-    val matchups      = attacker.matchups.targets.filter(AliveEnemyTargets.isValidTarget)
+    val assigned      = attacker.targetsAssigned.getOrElse(Seq.empty).filter(t => AliveEnemyTargets.isValidTargetFor(attacker, t))
+    val matchups      = attacker.matchups.targets.filter(t => AliveEnemyTargets.isValidTargetFor(attacker, t))
     val engaged       = attacker.team.exists(_.engagedUpon)
     val targetInRange = attacker.matchups.targetsInRange.exists(hasCombatPriority)
     val allFilters    = filtersRequired(attacker) ++ filters
     val strataUnfilteredInRange = ?(
       targetInRange,
       Seq(
-        (true, matchups.view.filter(t => pointBlankDefense(attacker.pixelDistanceEdge(t.pixel).toDouble, t.unitClass.isStaticDefense))),
+        // Mirrors best(): box-edge distance, combat priority, in range, accelerates demise.
+        (true, matchups.view.filter(t => pointBlankDefense(attacker.pixelDistanceEdge(t).toDouble, t.unitClass.isStaticDefense)).filter(hasCombatPriority).filter(attacker.inRangeToAttack).filter(acceleratesDemise(attacker, _))),
         (true, assigned.view.filter(hasCombatPriority).filter(attacker.inRangeToAttack).filter(acceleratesDemise(attacker, _))),
         (true, matchups.view.filter(hasCombatPriority).filter(attacker.inRangeToAttack).filter(acceleratesDemise(attacker, _))),
         (true, assigned.view.filter(hasCombatPriority).filter(attacker.inRangeToAttack)),
@@ -79,8 +80,8 @@ object Target {
 
   def best(attacker: FriendlyUnitInfo, filters: TargetFilter*): Option[UnitInfo] = {
     // Attackable pools only (AliveEnemyTargets); Commander.attack enforces the same registry.
-    val assigned      = attacker.targetsAssigned.getOrElse(Seq.empty).filter(AliveEnemyTargets.isValidTarget)
-    val matchups      = attacker.matchups.targets.filter(AliveEnemyTargets.isValidTarget)
+    val assigned      = attacker.targetsAssigned.getOrElse(Seq.empty).filter(t => AliveEnemyTargets.isValidTargetFor(attacker, t))
+    val matchups      = attacker.matchups.targets.filter(t => AliveEnemyTargets.isValidTargetFor(attacker, t))
     val engaged       = attacker.team.exists(_.engagedUpon)
     val allFilters    = (filtersRequired(attacker) ++ filters).toVector
     val targetInRange = attacker.matchups.targetsInRange.exists(hasCombatPriority)
@@ -89,9 +90,12 @@ object Target {
       // Point-blank static defense first (owner order 2026-12-22):
       // a cannon/sunken/turret inside two tiles is the most dangerous
       // single structure beside us - it dies before any worker.
-      val closeDefense = matchups.filter(t => pointBlankDefense(attacker.pixelDistanceEdge(t.pixel).toDouble, t.unitClass.isStaticDefense))
+      val closeDefense = matchups.filter(t => pointBlankDefense(attacker.pixelDistanceEdge(t).toDouble, t.unitClass.isStaticDefense))
       if (closeDefense.nonEmpty) {
-        output = bestInStratum(attacker, closeDefense, allFilters, rankByScore = true, requireCombatPriority = true, requireInRange = true, requireAcceleratesDemise = false)
+        // Accelerates-demise required here too: a doomed cannon must not
+        // steal volleys from undoomed combat; the accel=false strata
+        // below still pick it before any worker.
+        output = bestInStratum(attacker, closeDefense, allFilters, rankByScore = true, requireCombatPriority = true, requireInRange = true, requireAcceleratesDemise = true)
         if (output.isDefined) return output
       }
 

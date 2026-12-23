@@ -15,6 +15,12 @@ class TargetSuite extends AnyFunSuite {
     assert( ! OverlordSnipe.allowed(overlordInRange = true, combatNear = true))
   }
 
+  test("overlord suppressor range is eight edge tiles, inclusive") {
+    assert(OverlordSnipe.withinSuppressorTiles(distPx = OverlordSnipe.combatNearTiles * 32.0))
+    assert(OverlordSnipe.withinSuppressorTiles(distPx = 0.0))
+    assert( ! OverlordSnipe.withinSuppressorTiles(distPx = OverlordSnipe.combatNearTiles * 32.0 + 1.0))
+  }
+
   test("point-blank static defense outranks workers only inside two tiles") {
     assert(Target.pointBlankDefenseTiles == 2.0)
     assert(Target.pointBlankDefense(distPx = 63.0, isStaticDefense = true))

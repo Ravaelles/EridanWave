@@ -16,4 +16,9 @@ object OverlordSnipe {
 
   def allowed(overlordInRange: Boolean, combatNear: Boolean): Boolean =
     overlordInRange && ! combatNear
+
+  /** Suppressor range check (pure kernel for the suite): box-edge
+    * distance inside the suppressor radius, boundary inclusive. */
+  def withinSuppressorTiles(distPx: Double): Boolean =
+    distPx <= combatNearTiles * 32.0
 }

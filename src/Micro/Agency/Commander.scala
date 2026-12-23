@@ -138,12 +138,14 @@ object Commander {
     useAttackCommand      ||= ! unit.canMove
     useAttackCommand      ||= unit.flying && unit.readyForAttackOrder(target) // Flying units can attack directly but if repositioning between shots need a move command
     useAttackCommand      ||= unit.framesToGetInRange(target) <= With.latency.latencyFrames + Math.max(unit.cooldownLeft, With.reaction.agencyAverage)
-    useAttackCommand      &&= target.visible
     // AliveEnemyTargets funnel (owner order 2026-12-22): an attack order
     // is issued only on the attackable-enemy registry - alive,
     // visible, non-chaff, not past doom - whatever brain picked
     // the target (the BetaStar DT attacked an undetected DT).
-    useAttackCommand      &&= AliveEnemyTargets.isValidTarget(target)
+    useAttackCommand      &&= AliveEnemyTargets.isValidTargetFor(unit, target)
+    // Attacker-side validity: never attack-order what this hull cannot
+    // hit (melee vs air, cloaked/stasised targets); friendly warmup exempt.
+    if (target.isEnemy) useAttackCommand &&= unit.canAttack(target)
     if (useAttackCommand) {
       lazy val moving           = unit.moving
       lazy val alreadyInRange   = unit.inRangeToAttack(target)
