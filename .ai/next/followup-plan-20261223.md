@@ -91,6 +91,47 @@ fall through), Corsair dance/spread/relocate/scout-expansions
 legs. Live maps named above not yet run for these units (no
 local map name matches Corsair/Observer; macro smoke only).
 
+STATUS2 2026-12-23 (comparison vs old BeDetector, migration plan):
+Old leg order: AirStaticStandoff (static guns, latch 8/12 - ours
+matches) -> fleeAttackers (scored AirFlee, wound margin 6-12
+reach-aware vs longest gun) -> fleeFastHunters (dual: enemy
+detector <=11t AND hunter <=20t) -> fleeDetected (seen eye steps
+out of attacker centroid) -> followTemplar (senior eye only, DT
+within 20 ground tiles of any our base, latched) -> escortCentroid
+(MonitorEscort senior pick, lurkers-shown gated) -> overmind (UMS
+endgame roam) -> keepOffVessels (11t) -> spread (Separation,
+older holds, 15t) -> keepOffDetectors (mobile detector
+sight+2 latch) -> scoutForward (ours copied post+leash) ->
+Spot/Recharge/Combat fall-through.
+Ours better: no PerGame/UnitControl/Separation/AirFlee/
+CornerAntiStuckGuard/MonitorEscort dependencies; house Latch +
+single Commander writer; fall-through preserves existing duties.
+Ours worse/missing: (1) no fleeAttackers - escort can pull the
+eye inside mobile-gun reach (goliaths); (2) no followTemplar -
+PvP DT base cover is the observer's core job and ours escorts
+the pack instead; (3) no spread/seniority - all eyes stack on
+the centroid and die together; (4) no keepOffDetectors - eye
+drifts into overlord sight; (5) escort claims far more broadly
+than the old lurker-gated senior pick (less forward vision,
+Spot/Recharge starved whenever escort/scout claims).
+Migration phases (kernels red-first, one leg per commit):
+P1 survival completeness: fleeAttackers-lite (reach-aware
+margin vs longest gun, wound-scaled 6-12) + keepOffDetectors
+(sight+2 latch, mobile detectors only).
+P2 seniority+spread: pure Separation kernels (partner/
+shouldSpread) + DetectorSpread 15t older-holds + escort
+senior-only pick; decide escort gating (lurker/DT-shown only
+vs current broad claim) from Goon_v_DT / DT_v_Protoss runs.
+P3 templar watch: senior eye sticks to blade nearest any base
+within 20 ground tiles (Latch), junior eyes keep spread/scout.
+P4 duties: Spot/Recharge claim order vs escort (check double-run
+semantics in this tree first), overmind UMS roam for observers
+via SearchSpots rank/roam like UmsSearch.
+P5 corsair rest: dance (range-edge steering vs muta flock),
+spread reuse from P2; relocate/scout legs only if a map demands.
+Live checks per phase on the named UMS maps; macro Destination
+is regression-only for observer legs (no DT/lurker pressure).
+
 ## 3. Fraction-entry latch experiment (recorded, not landed)
 
 Entry on engaged fraction >= 0.25 + exit after 48f sustained
