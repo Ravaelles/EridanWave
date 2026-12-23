@@ -2,7 +2,7 @@ package Micro.Targeting
 
 import Lifecycle.With
 import Mathematics.Maff
-import Micro.Targeting.FiltersRequired.{TargetFilterAntiAir, TargetFilterCanAttack, TargetFilterEnemy, TargetFilterFocus, TargetFilterGroundPath, TargetFilterMissing, TargetFilterReaver, TargetFilterRush, TargetFilterScourge, TargetFilterStayCloaked, TargetFilterType, TargetFilterVsTank, TargetFilterVulture}
+import Micro.Targeting.FiltersRequired.{TargetFilterAntiAir, TargetFilterCanAttack, TargetFilterEnemy, TargetFilterFocus, TargetFilterGroundPath, TargetFilterMissing, TargetFilterOverlord, TargetFilterReaver, TargetFilterRush, TargetFilterScourge, TargetFilterStayCloaked, TargetFilterType, TargetFilterVsTank, TargetFilterVulture}
 import Micro.Targeting.FiltersSituational.TargetFilterWhitelist
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import ProxyBwapi.UnitTracking.AliveEnemyTargets
@@ -14,6 +14,7 @@ object Target {
     TargetFilterEnemy,
     TargetFilterCanAttack,
     TargetFilterMissing,
+    TargetFilterOverlord,
     TargetFilterType,
     TargetFilterFocus,
     TargetFilterStayCloaked,
@@ -32,6 +33,14 @@ object Target {
     attacker.agent.toAttack
   }
 
+  /** Point-blank static-defense radius, in tiles (owner order
+    * 2026-12-22): a defensive building this close outranks workers. */
+  val pointBlankDefenseTiles: Double = 2.0
+
+  /** Point-blank defense kernel (pure numbers for the suite). */
+  def pointBlankDefense(distPx: Double, isStaticDefense: Boolean): Boolean =
+    isStaticDefense && distPx < pointBlankDefenseTiles * 32.0
+
   private def hasCombatPriority(unit: UnitInfo): Boolean = {
     unit.unitClass.attacksOrCastsOrDetectsOrTransports
   }
@@ -48,6 +57,7 @@ object Target {
     val strataUnfilteredInRange = ?(
       targetInRange,
       Seq(
+        (true, matchups.view.filter(t => pointBlankDefense(attacker.pixelDistanceEdge(t.pixel).toDouble, t.unitClass.isStaticDefense))),
         (true, assigned.view.filter(hasCombatPriority).filter(attacker.inRangeToAttack).filter(acceleratesDemise(attacker, _))),
         (true, matchups.view.filter(hasCombatPriority).filter(attacker.inRangeToAttack).filter(acceleratesDemise(attacker, _))),
         (true, assigned.view.filter(hasCombatPriority).filter(attacker.inRangeToAttack)),
@@ -76,6 +86,15 @@ object Target {
     val targetInRange = attacker.matchups.targetsInRange.exists(hasCombatPriority)
     var output: Option[UnitInfo] = None
     if (targetInRange) {
+      // Point-blank static defense first (owner order 2026-12-22):
+      // a cannon/sunken/turret inside two tiles is the most dangerous
+      // single structure beside us - it dies before any worker.
+      val closeDefense = matchups.filter(t => pointBlankDefense(attacker.pixelDistanceEdge(t.pixel).toDouble, t.unitClass.isStaticDefense))
+      if (closeDefense.nonEmpty) {
+        output = bestInStratum(attacker, closeDefense, allFilters, rankByScore = true, requireCombatPriority = true, requireInRange = true, requireAcceleratesDemise = false)
+        if (output.isDefined) return output
+      }
+
       output = bestInStratum(attacker, assigned, allFilters, rankByScore = true,  requireCombatPriority = true,  requireInRange = true,  requireAcceleratesDemise = true)
       if (output.isDefined) return output
       output = bestInStratum(attacker, matchups, allFilters, rankByScore = true,  requireCombatPriority = true,  requireInRange = true,  requireAcceleratesDemise = true)
