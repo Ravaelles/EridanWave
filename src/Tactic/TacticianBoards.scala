@@ -18,6 +18,15 @@ import scala.collection.mutable.ArrayBuffer
  */
 object TacticianBoards {
 
+  /** Posture mapping (pure kernel for the suite): ContainArmy
+    * holds the line; a non-fighting squad in contact withdraws;
+    * no contact yet regroups; everything else fights. */
+  def postureOf(modeName: String, fightConsensus: Boolean, engaged01: Double): String =
+    if (modeName == "Contain") "HoldLine"
+    else if (!fightConsensus && engaged01 > 0.0) "Withdraw"
+    else if (!fightConsensus) "Regroup"
+    else "Fight"
+
   private def due: Boolean = With.frame % 24 == 0
 
   def publishSquads(tactician: Tactician): Unit = {
@@ -35,9 +44,14 @@ object TacticianBoards {
     }.sortBy(_._1)
     Debugging.CherryVis.CherryVis.board("SquadsBase", guarding.map { case (number, count) => f"$number($count)" }.mkString(", "))
     // Attack posture of the main squad (ported from f/step-a
-    // SquadAttack): this tree's posture analog is the attack
-    // squad's mode; logged to the Logs tab on change too.
-    val posture = tactician.attackSquad.mode.toString
+    // SquadAttack board row): this tree has no ClusterPosture
+    // sim-band machine, so the old vocabulary (Fight / Withdraw /
+    // HoldLine / Regroup) is mapped from the signals we do have -
+    // squad mode, fight consensus and contact fraction.
+    val posture = postureOf(
+      modeName = tactician.attackSquad.mode.toString,
+      fightConsensus = tactician.attackSquad.fightConsensus,
+      engaged01 = tactician.attackSquad.engagedUpon01)
     if (Debugging.CherryVis.CherryVis.board("AttackPosture", posture))
       Debugging.CherryVis.CherryVis.logStrategic("AttackPosture: " + posture)
   }

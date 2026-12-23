@@ -29,7 +29,7 @@ object Build extends Action {
     // cost one enabled-check per perform in untraced games.
     if (Debugging.CherryVis.CherryVis.enabled)
       Debugging.CherryVis.CherryVis.decision(unit.id,
-        "Build " + Information.Battles.KillLedger.shortClassName(building) + " @" + tile.x + "," + tile.y)
+        "Build " + Information.Battles.KillLedger.shortClassName(building))
 
     // If building already started, get a head start on mining
     if (unit.isWorker && tile.units.exists(u => u.isOurs && u.unitClass.isBuilding && (u.complete || u.unitClass.isProtoss))) {
