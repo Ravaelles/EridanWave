@@ -55,6 +55,7 @@ object CherryVis {
     Debugging.TempUnitLog.reset()
     Debugging.DetachedUnitAudit.reset()
     Micro.Actions.Scouting.UmsSearch.reset()
+    Micro.Actions.Combat.Decisionmaking.PvZFightGate.resetMemo()
     Utilities.Latches.resetAll()
     Debugging.FormationPathAudit.reset()
     lastStrategy = ""

@@ -24,9 +24,10 @@ import Utilities.Latch
  * before any arbitration change): the gate writes hull-level
  * shouldFight only; squad fightConsensus may stay true from the
  * combat forecast, so the squad terminus can still advance
- * while hulls refuse forecast fights. The per-frame memo only
- * advances when some hull reaches the undecided estimation path
- * (FightOrFlee decide short-circuits) - benign one-frame lag.
+ * while hulls refuse forecast fights. The latch is only evaluated
+ * when some hull reaches the undecided estimation path (decide
+ * short-circuits): an all-decided stretch can skip a release
+ * excursion entirely - history loss, accepted with the call above.
  */
 object PvZFightGate {
 
@@ -56,6 +57,12 @@ object PvZFightGate {
   private var memoFires: Boolean = false
   private var memoReleases: Boolean = false
   private var lastVerdict: Boolean = false
+
+  /** Per-game memo reset (the Latch itself resets via resetAll). */
+  def resetMemo(): Unit = {
+    memoFrame = Int.MinValue
+    lastVerdict = false
+  }
 
   /** Live verdict, memoized inputs per frame (army-wide reads are
     * O(ours)); the Latch itself resets via Latches.resetAll.
