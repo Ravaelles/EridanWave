@@ -21,14 +21,6 @@ import ProxyBwapi.UnitTracking.AliveEnemyTargets
  */
 object AlwaysAttackInRange {
 
-  def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
-    ! unit.flying && unit.unitClass.isWarrior
-
-  def enterCondition(unit: FriendlyUnitInfo): Boolean =
-    ! unit.flying && unit.unitClass.isWarrior
-
-  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
-
   private final case class Prey(matches: UnitInfo => Boolean, kind: CrucialAirSnipe.VictimKind)
 
   private val zergAir: Seq[Prey] = Seq(
@@ -48,11 +40,17 @@ object AlwaysAttackInRange {
     Prey(Protoss.DarkTemplar, CrucialAirSnipe.DarkTemplar),
     Prey(Protoss.HighTemplar, CrucialAirSnipe.HighTemplar))
 
+  private val allPrey: Seq[Prey] = zergAir ++ terranAir ++ protossAir ++ protossGround
+
   def run(unit: FriendlyUnitInfo): Boolean = {
     if (unit.flying) return false
     if ( ! unit.unitClass.isWarrior) return false
 
-    val hits = unit.matchups.targets.view.filter(AliveEnemyTargets.isValidTarget).toSeq
+    // Cheap species gate first: matchups.targets rebuilds per access,
+    // so only pay it when a prey kind exists anywhere relevant.
+    if ( ! unit.matchups.enemies.exists(e => e.alive && allPrey.exists(_.matches(e)))) return false
+
+    val hits = unit.matchups.targets.view.filter(t => AliveEnemyTargets.isValidTargetFor(unit, t)).toSeq
     if (hits.isEmpty) return false
 
     val zergShown    = hits.exists(_.unitClass.isZerg)
@@ -83,13 +81,14 @@ object AlwaysAttackInRange {
       kind = kind,
       totalHealth = t.totalHealth) }
     val pick = CrucialAirSnipe.pick(marks.toSeq)
-    pick.foreach(i => unit.agent.toAttack = Some(victims(i)))
 
-    val technique = unit.agent.combat.technique
-    val willRetreat = technique == Techniques.Fallback || technique == Techniques.Flee || technique == Techniques.Excuse
-    val advance = technique == Techniques.Fight
-    if (willRetreat || ! advance) {
-      pick.foreach(i => NearestShot.take(unit, "AlwaysAttack", Seq(victims(i))))
+    // technique is last frame's verdict (Combat.perform runs after
+    // this leg); the duel owns Fight frames, every other technique fires.
+    if (unit.agent.combat.technique != Techniques.Fight) {
+      pick.foreach(i => {
+        unit.agent.toAttack = Some(victims(i))
+        NearestShot.take(unit, "AlwaysAttack", Seq(victims(i)))
+      })
       true
     } else false
   }

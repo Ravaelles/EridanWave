@@ -14,10 +14,7 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 object NearestShot {
 
   def take(unit: FriendlyUnitInfo, label: String, candidates: Iterable[UnitInfo]): Boolean =
-    take(unit, label, candidates, unit.pixelDistanceEdge(_))
-
-  def take(unit: FriendlyUnitInfo, label: String, candidates: Iterable[UnitInfo], rankBy: UnitInfo => Double): Boolean =
-    pick(candidates, rankBy).map(target => {
+    pick(candidates, (t: UnitInfo) => unit.pixelDistanceEdge(t)).map(target => {
       unit.agent.act(label)
       if ( ! unit.orderTarget.contains(target)) {
         unit.agent.toAttack = Some(target)
