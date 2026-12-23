@@ -24,10 +24,36 @@ object BeDarkTemplar extends Action with UnitBehavior {
   def mayEngagePastStatic(nearestStaticTiles: Double): Boolean =
     nearestStaticTiles >= cannonSafeTiles
 
+  /**
+   * Worker-swing cooldown line (owner order): at or below this many
+   * frames of weapon cooldown, a worker in weapon range is the
+   * DT's overriding target - ahead of mines, statics and every
+   * other pick, with no detector or cannon-distance gate: the
+   * swing is ready now, take the worker kill.
+   */
+  val workerSwingCooldown: Int = 5
+
+  def workerSwingReady(cooldownLeft: Int): Boolean =
+    cooldownLeft <= workerSwingCooldown
+
   override def allowed(unit: FriendlyUnitInfo): Boolean = Protoss.DarkTemplar(unit)
 
   override protected def perform(unit: FriendlyUnitInfo): Unit = {
-    if (unit.readyForAttackOrder && With.enemies.exists(_.isTerran)) {
+    // Worker priority first (owner order): weakest worker already in
+    // weapon reach while the swing is nearly ready. Claiming here
+    // also holds the mine snipe and cannon-safe legs below off this
+    // frame (both check agent.toAttack).
+    if (workerSwingReady(unit.cooldownLeft)) {
+      Maff.minBy(unit.matchups.targetsInRange.view.filter(t =>
+        t.isWorker && AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t)))(_.totalHealth)
+        .foreach(target => {
+          unit.agent.toAttack = Some(target)
+          unit.agent.act(this)
+          Commander.attack(unit)
+        })
+    }
+
+    if (unit.agent.toAttack.isEmpty && unit.readyForAttackOrder && With.enemies.exists(_.isTerran)) {
       val mines = unit.matchups.threats.filter(Terran.SpiderMine)
       if (mines.nonEmpty) {
         val mine      = mines.minBy(_.pixelDistanceEdge(unit))

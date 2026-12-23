@@ -16,4 +16,14 @@ class BeDarkTemplarSuite extends AnyFunSuite {
     assert( ! BeDarkTemplar.mayEngagePastStatic(3.0))
     assert( ! BeDarkTemplar.mayEngagePastStatic(0.0))
   }
+
+  test("worker swing priority opens at five frames of cooldown") {
+    // Owner order: a worker in range outranks every other pick once
+    // the swing is nearly ready.
+    assert(BeDarkTemplar.workerSwingCooldown == 5)
+    assert(BeDarkTemplar.workerSwingReady(cooldownLeft = 0))
+    assert(BeDarkTemplar.workerSwingReady(cooldownLeft = 5))
+    assert( ! BeDarkTemplar.workerSwingReady(cooldownLeft = 6))
+    assert( ! BeDarkTemplar.workerSwingReady(cooldownLeft = 24))
+  }
 }
