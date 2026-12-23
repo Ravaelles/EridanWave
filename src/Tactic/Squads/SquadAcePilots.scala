@@ -44,7 +44,11 @@ class SquadAcePilots extends Squad {
   // Per-hull hunt intents (STATUS4 C1): Combat executes its own
   // Dogfight/Reposition micro on these targets - this leg only
   // chooses targets and termini per hull, after squad tasking.
+  // AceChill still shelters the wing when the enemy fleet outmatches
+  // ours: hunt legs never override that verdict (owner decision).
   private def huntIntentLegs(): Unit = {
+    if ( ! SquadAcePilots.huntAllowed(activity)) return
+
     units.foreach(unit => {
       if (Protoss.Corsair(unit)) {
         huntTargetFor(unit).foreach(prey => {
@@ -109,7 +113,7 @@ class SquadAcePilots extends Squad {
     // seek shelter with the ground army
 
     if (requireFleet && ! hasFleet) {
-      activity = "AceChill"
+      activity = SquadAcePilots.chillActivity
       chill()
       return
     }
@@ -209,7 +213,7 @@ class SquadAcePilots extends Squad {
   }
 
   private def chill(): Unit = {
-    activity = "AceChill"
+    activity = SquadAcePilots.chillActivity
     val groundToAir = Maff.exemplarOpt(With.units.ours.filter(u => u.canAttackAir && ! u.flying).map(_.pixel))
     vicinity = groundToAir.getOrElse(homeConsensus)
     SquadAutomation.target(this)
@@ -226,4 +230,15 @@ class SquadAcePilots extends Squad {
     setTargets(targetsUnsorted.toVector.sortBy(_.pixelDistanceSquared(base.map(_.heart.center).getOrElse(vicinity))))
     SquadAutomation.send(this)
   }
+}
+
+object SquadAcePilots {
+
+  /** AceChill: shelter with the ground army while the enemy fleet
+    * outmatches ours - hunt legs stand down for it (pure flags
+    * for the suite). */
+  val chillActivity: String = "AceChill"
+
+  def huntAllowed(activity: String): Boolean =
+    activity != chillActivity
 }
