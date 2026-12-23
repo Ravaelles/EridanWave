@@ -52,6 +52,30 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(DestinationStack.nextEngagedStreak(streak = 5.0, lastEvalFrame = 31, frame = 32, engagedNow = false) == ((0.0, -1)))
   }
 
+  test("fraction latch enters at a quarter of the pack engaged") {
+    assert(DestinationStack.fractionLatchEntryFraction == 0.25)
+    assert(DestinationStack.fractionLatchExitFrames == 48.0)
+    // below a quarter engaged the hold stands (front hull alone does not break it)
+    assert(DestinationStack.fractionLatchStep(latched = false, disengagedStreak = 0.0, lastEvalFrame = 10, frame = 20, engagedFraction = 0.24) == ((false, 0.0, 20)))
+    assert(DestinationStack.fractionLatchStep(latched = false, disengagedStreak = 0.0, lastEvalFrame = 10, frame = 20, engagedFraction = 0.0) == ((false, 0.0, 20)))
+    // at exactly a quarter the pack breaks formation
+    assert(DestinationStack.fractionLatchStep(latched = false, disengagedStreak = 0.0, lastEvalFrame = 10, frame = 20, engagedFraction = 0.25) == ((true, 0.0, 20)))
+    assert(DestinationStack.fractionLatchStep(latched = false, disengagedStreak = 0.0, lastEvalFrame = 10, frame = 20, engagedFraction = 1.0) == ((true, 0.0, 20)))
+  }
+
+  test("fraction latch exits only after 48 sustained disengaged frames") {
+    // re-engagement while latched resets the disengagement streak
+    assert(DestinationStack.fractionLatchStep(latched = true, disengagedStreak = 30.0, lastEvalFrame = 100, frame = 110, engagedFraction = 0.5) == ((true, 0.0, 110)))
+    // sustained disengagement accumulates frame deltas
+    assert(DestinationStack.fractionLatchStep(latched = true, disengagedStreak = 30.0, lastEvalFrame = 100, frame = 110, engagedFraction = 0.1) == ((true, 40.0, 110)))
+    // same-frame re-evaluation never double-counts
+    assert(DestinationStack.fractionLatchStep(latched = true, disengagedStreak = 47.0, lastEvalFrame = 110, frame = 110, engagedFraction = 0.0) == ((true, 47.0, 110)))
+    // 47 frames disengaged: still latched (the flicker window)
+    assert(DestinationStack.fractionLatchStep(latched = true, disengagedStreak = 40.0, lastEvalFrame = 100, frame = 107, engagedFraction = 0.0) == ((true, 47.0, 107)))
+    // 48 frames disengaged: released, formation may re-form
+    assert(DestinationStack.fractionLatchStep(latched = true, disengagedStreak = 47.0, lastEvalFrame = 107, frame = 108, engagedFraction = 0.0) == ((false, 0.0, 108)))
+  }
+
   test("a shields-spent dragoon kites only when enabled and unable to fire yet") {
     assert(Combat.woundedKiteMaxShields == 5)
     assert(Combat.woundedKiteMinCooldown == 7)

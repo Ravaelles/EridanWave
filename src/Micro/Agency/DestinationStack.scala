@@ -45,22 +45,41 @@ trait DestinationStack {
   private var engagedStreakFrames: Double = 0.0
   private var lastEngagedEvalFrame: Int = -1
   private var engagedStreakSquad: Option[AnyRef] = None
+  // Fraction-latch experiment state (env-gated A/B, plan point 3):
+  // entry at a quarter of the pack engaged, exit after 48f below it.
+  private var fractionLatched: Boolean = false
+  private var fractionDisengagedStreak: Double = 0.0
+  private var fractionLastEvalFrame: Int = -1
 
   /** Pack contact sustained at least formationBreakStreakFrames
     * consecutive frames (streak tracked in resetDestinations). */
-  def packEngagedLatched: Boolean = engagedStreakFrames >= DestinationStack.formationBreakStreakFrames
+  def packEngagedLatched: Boolean =
+    if (DestinationStack.fractionLatchEnabled) fractionLatched
+    else engagedStreakFrames >= DestinationStack.formationBreakStreakFrames
 
   private def updateEngagedStreak(): Unit = {
     val squadNow: Option[AnyRef] = unit.squad
     if (!engagedStreakSquad.contains(squadNow.orNull) && engagedStreakSquad.isDefined) {
       engagedStreakFrames = 0.0
       lastEngagedEvalFrame = -1
+      fractionLatched = false
+      fractionDisengagedStreak = 0.0
+      fractionLastEvalFrame = -1
     }
     engagedStreakSquad = squadNow
-    val (streakNext, lastNext) = DestinationStack.nextEngagedStreak(
-      engagedStreakFrames, lastEngagedEvalFrame, With.frame, unit.squad.exists(_.engagedUpon))
-    engagedStreakFrames = streakNext
-    lastEngagedEvalFrame = lastNext
+    if (DestinationStack.fractionLatchEnabled) {
+      val fraction = unit.squad.map(_.engagedUpon01).getOrElse(if (unit.matchups.engagedUpon) 1.0 else 0.0)
+      val (latchedNext, streakNext, lastNext) = DestinationStack.fractionLatchStep(
+        fractionLatched, fractionDisengagedStreak, fractionLastEvalFrame, With.frame, fraction)
+      fractionLatched = latchedNext
+      fractionDisengagedStreak = streakNext
+      fractionLastEvalFrame = lastNext
+    } else {
+      val (streakNext, lastNext) = DestinationStack.nextEngagedStreak(
+        engagedStreakFrames, lastEngagedEvalFrame, With.frame, unit.squad.exists(_.engagedUpon))
+      engagedStreakFrames = streakNext
+      lastEngagedEvalFrame = lastNext
+    }
   }
   def resetDestinations(): Unit = {
     destinations.foreach(_.clear())
@@ -128,5 +147,33 @@ object DestinationStack {
     if (!engagedNow) (0.0, -1)
     else if (lastEvalFrame >= 0 && frame > lastEvalFrame) (streak + (frame - lastEvalFrame).toDouble, frame)
     else (streak, frame)
+
+  /** Fraction-latch entry: this share of the pack engaged breaks
+    * formation (plan point 3 experiment, see in-progress.md for the
+    * rejected fraction-only and release-48-only variants). */
+  val fractionLatchEntryFraction: Double = 0.25
+
+  /** Fraction-latch exit: sustained frames below the entry share
+    * before the pack may re-form (rides out visibility flicker). */
+  val fractionLatchExitFrames: Double = 48.0
+
+  /** A/B gate for the fraction latch (ums-batch --ab): env set by
+    * the batch arm, read once. Unset/0 = shipped streak latch. */
+  lazy val fractionLatchEnabled: Boolean =
+    scala.sys.env.get("ERIDANWAVE_FRACTION_LATCH").contains("1")
+
+  /** Pure fraction-latch transition (suite-pinned): returns
+    * (latched, disengagedStreak, lastEvalFrame). Entry at the
+    * quarter share; while latched, frames below it accumulate and
+    * release at fractionLatchExitFrames; re-engagement resets. */
+  def fractionLatchStep(latched: Boolean, disengagedStreak: Double, lastEvalFrame: Int, frame: Int, engagedFraction: Double): (Boolean, Double, Int) = {
+    if (engagedFraction >= fractionLatchEntryFraction) (true, 0.0, frame)
+    else if (!latched) (false, 0.0, frame)
+    else {
+      val delta = if (lastEvalFrame >= 0 && frame > lastEvalFrame) (frame - lastEvalFrame).toDouble else 0.0
+      val streak = disengagedStreak + delta
+      if (streak >= fractionLatchExitFrames) (false, 0.0, frame) else (true, streak, frame)
+    }
+  }
 
 }
