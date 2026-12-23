@@ -13,6 +13,20 @@ class CombatUnitSuite extends AnyFunSuite {
     assert( ! CombatUnit.criticallyWounded(shields = 60, shieldWound = 0))
   }
 
+  test("a whole pair, unattacked lately, skips reaver pickup (owner order 2026-12-23)") {
+    assert(CombatUnit.pickupSkipMaxShieldWound == 9)
+    assert(CombatUnit.pickupSkipRecentFrames == 60)
+    // both shield wounds within nine, neither attacked within sixty frames
+    assert(CombatUnit.skipsReaverPickup(reaverShieldWound = 9, shuttleShieldWound = 9, reaverAttackedRecently = false, shuttleAttackedRecently = false))
+    assert(CombatUnit.skipsReaverPickup(reaverShieldWound = 0, shuttleShieldWound = 0, reaverAttackedRecently = false, shuttleAttackedRecently = false))
+    // either hull wounded past nine shields: load as before
+    assert( ! CombatUnit.skipsReaverPickup(reaverShieldWound = 10, shuttleShieldWound = 0, reaverAttackedRecently = false, shuttleAttackedRecently = false))
+    assert( ! CombatUnit.skipsReaverPickup(reaverShieldWound = 0, shuttleShieldWound = 10, reaverAttackedRecently = false, shuttleAttackedRecently = false))
+    // either hull attacked within sixty frames: load as before
+    assert( ! CombatUnit.skipsReaverPickup(reaverShieldWound = 0, shuttleShieldWound = 0, reaverAttackedRecently = true, shuttleAttackedRecently = false))
+    assert( ! CombatUnit.skipsReaverPickup(reaverShieldWound = 0, shuttleShieldWound = 0, reaverAttackedRecently = false, shuttleAttackedRecently = true))
+  }
+
   test("an enemy hits within the bonus band only when its gap fits") {
     // pixelsToGetInRange <= 0: already in range; 160px = 5 tiles of slack
     assert(CombatUnit.canHitWithin(pixelsToGetInRange = -64.0, extraTiles = 0.0))

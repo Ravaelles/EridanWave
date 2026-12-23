@@ -335,6 +335,27 @@ object CombatUnit {
   def criticallyWounded(shields: Int, shieldWound: Int): Boolean =
     shields <= 30 && shieldWound >= 40
 
+  /** Skip-pickup ceiling (owner order 2026-12-23): both hulls at
+    * most this many shield points wounded. */
+  val pickupSkipMaxShieldWound: Int = 9
+
+  /** Skip-pickup recency window, in frames: neither hull attacked
+    * within this span counts as safe. */
+  val pickupSkipRecentFrames: Int = 60
+
+  /** Whole pair, unattacked lately: skip loading the Reaver
+    * (pure numbers for the suite; the seam reads shieldWound and
+    * lastUnderAttackLessThanAgo off both units). */
+  def skipsReaverPickup(
+    reaverShieldWound: Int,
+    shuttleShieldWound: Int,
+    reaverAttackedRecently: Boolean,
+    shuttleAttackedRecently: Boolean): Boolean =
+    reaverShieldWound <= pickupSkipMaxShieldWound &&
+    shuttleShieldWound <= pickupSkipMaxShieldWound &&
+    ! reaverAttackedRecently &&
+    ! shuttleAttackedRecently
+
   /** Can this enemy already hit us, counting `extraTiles` of bonus
     * reach past its gun (pure pixels for the suite): the enemy's
     * distance-to-get-in-range fits inside the bonus band. */

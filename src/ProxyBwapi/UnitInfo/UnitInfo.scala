@@ -640,6 +640,11 @@ abstract class UnitInfo(val bwapiUnit: bwapi.Unit, val id: Int) extends UnitProx
     visibility == Visibility.Visible
     || visibility == Visibility.InvisibleNearby
     || visibility == Visibility.InvisibleBurrowed))
+  /** Attacked within the last `frames` frames (owner order
+    * 2026-12-23): last damage taken is that recent. */
+  @inline final def lastUnderAttackLessThanAgo(frames: Int): Boolean =
+    With.framesSince(lastFrameTakingDamage) <= frames
+
   @inline final def cloakedOrBurrowed: Boolean = cloaked || burrowed
   @inline final def effectivelyCloaked: Boolean = _effectivelyCloaked()
   private val _effectivelyCloaked = new Cache(() =>

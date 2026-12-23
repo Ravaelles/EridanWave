@@ -5,7 +5,7 @@ import Macro.Facts.MacroFacts
 import Mathematics.Maff
 import Micro.Actions.Action
 import ProxyBwapi.Races.Protoss
-import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import ProxyBwapi.UnitInfo.{CombatUnit, FriendlyUnitInfo}
 import Tactic.Squads.{SquadAttack, SquadDefendBase}
 
 object ShuttleAdoptPassenger extends Action {
@@ -24,7 +24,7 @@ object ShuttleAdoptPassenger extends Action {
     // If we're not doing something fancy, pick up new Reavers as they're born
     if (shuttle.squad.exists(s => s.isInstanceOf[SquadAttack] || s.isInstanceOf[SquadDefendBase])) {
       val newborns = With.units.ours
-        .filter(u => ! u.complete && Protoss.Reaver(u) && u.remainingCompletionFrames < shuttle.framesToTravelTo(u.pixel))
+        .filter(u => ! u.complete && Protoss.Reaver(u) && ! wholePairSkipsPickup(shuttle, u) && u.remainingCompletionFrames < shuttle.framesToTravelTo(u.pixel))
         .toVector
 
       Maff.minBy(newborns)(_.remainingCompletionFrames).foreach(shuttle.agent.addPassenger)
@@ -43,8 +43,18 @@ object ShuttleAdoptPassenger extends Action {
       && passenger.unitClass.spaceRequired + shuttle.agent.passengerSize <= shuttle.unitClass.spaceProvided
       // Do we want to adopt this passenger?
       && (passenger.matchups.targetedByScarab || Protoss.Reaver(passenger) || (Protoss.HighTemplar(passenger) && MacroFacts.techStarted(Protoss.PsionicStorm)))
+      && ! (Protoss.Reaver(passenger) && wholePairSkipsPickup(shuttle, passenger))
       && (shuttle.agent.passengers.isEmpty || shuttle.agent.passengers.headOption.map(_.squad).getOrElse(shuttle.squad).forall(passenger.squad.contains))
     )
+
+  /** Whole pair, unattacked lately: loading churns Hover/Pickup/
+    * Deliver for nothing (owner order 2026-12-23). */
+  private def wholePairSkipsPickup(shuttle: FriendlyUnitInfo, reaver: FriendlyUnitInfo): Boolean =
+    CombatUnit.skipsReaverPickup(
+      reaverShieldWound = reaver.shieldWound,
+      shuttleShieldWound = shuttle.shieldWound,
+      reaverAttackedRecently = reaver.lastUnderAttackLessThanAgo(CombatUnit.pickupSkipRecentFrames),
+      shuttleAttackedRecently = shuttle.lastUnderAttackLessThanAgo(CombatUnit.pickupSkipRecentFrames))
 
   protected def pickupNeed(shuttle: FriendlyUnitInfo, hailer: FriendlyUnitInfo): Double = {
     val endangered = hailer.matchups.framesOfSafety < shuttle.framesToTravelTo(hailer.pixel) + 2 * shuttle.unitClass.framesToTurn180
