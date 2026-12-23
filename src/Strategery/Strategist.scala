@@ -30,6 +30,7 @@ class Strategist extends StrategyDatabase with RecentFingerprints with GameFeatu
         setFixedBuild(With.configuration.fixedBuilds)
       }
       strategiesSelected ++= selectedInitially
+      logOpening("initial")
     } else if (_lastEnemyRace != enemyRaceNow) {
       strategiesSelected
         .filter(_.enemyRaces.forall(r => r != Race.Unknown && r != enemyRaceNow))
@@ -67,6 +68,7 @@ class Strategist extends StrategyDatabase with RecentFingerprints with GameFeatu
   def swapIn(strategy: Strategy): Unit = {
     if ( ! strategiesSelected.contains(strategy)) {
       With.logger.debug(f"Swapping in strategy $strategy")
+      System.out.println(f"OPENING (swap in): $strategy")
       strategiesSelected += strategy
       strategiesDeselected -= strategy
     }
@@ -74,10 +76,32 @@ class Strategist extends StrategyDatabase with RecentFingerprints with GameFeatu
   def swapOut(strategy: Strategy): Unit = {
     if (strategiesSelected.contains(strategy)) {
       With.logger.debug(f"Swapping out strategy $strategy")
+      System.out.println(f"OPENING (swap out): $strategy")
       strategiesSelected -= strategy
       strategiesDeselected += strategy
     }
     deactivate(strategy)
+  }
+
+  // Opening report on stdout (owner order 2026-12-23, old-branch
+  // parity): the bot.log shows what was picked at game start -
+  // opening strategies, gameplan, and bare tech strategies -
+  // without opening the trace. Also mirrored to the debug log.
+  private def logOpening(context: String): Unit = {
+    val selected  = strategiesSelected.toVector.sortBy(_.toString)
+    val openings  = selected.filter(_.choices.nonEmpty)
+    val techs     = selected.filter(s => s.choices.isEmpty && s.gameplan.isEmpty)
+    val plans     = selected.flatMap(_.gameplan).map(_.getClass.getSimpleName).distinct.sorted
+    val gameplanName = if (plans.nonEmpty) plans.mkString(" + ") else _standardGameplan.getClass.getSimpleName
+    def names(strategies: Seq[Strategy]): String =
+      if (strategies.isEmpty) "-" else strategies.map(_.toString).mkString(" + ")
+    val line =
+      f"OPENING ($context, vs ${With.enemy.raceCurrent})" +
+      f"\n\tOpening  : ${names(openings)}" +
+      f"\n\tGameplan : $gameplanName" +
+      f"\n\tTech     : ${names(techs)}"
+    System.out.println(line)
+    With.logger.debug(line)
   }
   def swapEverything(whitelisted: Seq[Strategy], blacklisted: Seq[Strategy] = Seq.empty): Unit = {
     val matchedBranches = Maff.orElse(
