@@ -116,6 +116,31 @@ object BeDetector {
 
   /** Scout post (pure pixels for the suite): ten past the foremost
     * hull toward the foe centroid, leashed vs Zerg. */
+  /** Forward-push dragoon proximity, in edge tiles: the eye glued
+    * this close behind the dragoons pushes instead of sitting. */
+  val forwardPushMaxDragoonTiles: Double = 2.0
+
+  /** Forward-push quiet window, in frames since last damage taken. */
+  val forwardPushQuietFrames: Int = 300
+
+  /** Forward-push stop line: a friendly combat unit this close to
+    * the enemy (edge tiles) means the front is engaged - resume escort. */
+  val forwardPushEngagedTiles: Double = 4.0
+
+  /** Forward-push kernel (pure flags for the suite, owner order
+    * 2026-12-23): glued behind dragoons, shield-whole, long
+    * unattacked, and no friendly combat unit yet within four
+    * tiles of the enemy. Survival legs above always outrank it. */
+  def forwardPushApplies(
+    nearestDragoonTiles: Double,
+    shieldHealthy: Boolean,
+    framesSinceDamaged: Int,
+    nearestFriendlyToEnemyTiles: Double): Boolean =
+    nearestDragoonTiles < forwardPushMaxDragoonTiles &&
+    shieldHealthy &&
+    framesSinceDamaged > forwardPushQuietFrames &&
+    nearestFriendlyToEnemyTiles > forwardPushEngagedTiles
+
   def scoutPost(foremost: Pixel, foeCentroid: Pixel, packCentroid: Pixel, vsZerg: Boolean): Pixel = {
     val anchor = foremost.project(foeCentroid, scoutForwardTiles * 32.0)
     if (vsZerg && anchor.pixelDistance(packCentroid) > scoutLeashTiles * 32.0)
@@ -133,7 +158,28 @@ object BeDetector {
   private val overmindSpots = scala.collection.mutable.HashMap[Int, Pixel]()
   private val roamRng = new scala.util.Random()
 
-  def reset(): Unit = overmindSpots.clear()
+  def reset(): Unit = {
+    overmindSpots.clear()
+    friendlyNearFrame = Int.MinValue
+  }
+
+  // Nearest friendly-warrior-to-enemy distance, memoized per frame:
+  // the forward-push stop line is army-wide, eyes are few.
+  private var friendlyNearFrame: Int = Int.MinValue
+  private var friendlyNearCache: Double = Double.PositiveInfinity
+
+  private def nearestFriendlyToEnemyTiles: Double = {
+    if (friendlyNearFrame != With.frame) {
+      friendlyNearFrame = With.frame
+      val warriors = With.units.ours.view.filter(u => u.alive && u.unitClass.isWarrior).toSeq
+      val foes = With.units.enemy.view.filter(e => e.alive && e.likelyStillThere).toSeq
+      friendlyNearCache =
+        if (warriors.isEmpty || foes.isEmpty) Double.PositiveInfinity
+        else warriors.view.flatMap(w => foes.view.map(e => w.pixelDistanceEdge(e) * Maff.inv32))
+          .reduceOption((a: Double, b: Double) => Math.min(a, b)).getOrElse(Double.PositiveInfinity)
+    }
+    friendlyNearCache
+  }
 
   def run(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Observer(unit) || ! unit.canMove || ! unit.ready) return false
@@ -193,6 +239,27 @@ object BeDetector {
       .reduceOption((a: Double, b: Double) => Math.min(a, b)).getOrElse(Double.PositiveInfinity)
     if (escortApplies(nearestWarriorTiles) && isEscortPick(unit, pack)) {
       val post = Maff.centroid(pack.view.map(_.pixel))
+
+      // Forward push: glued behind the dragoons, shield-whole and
+      // long unattacked, the eye flies at the enemy centroid for
+      // extra vision until a friendly combat unit closes to four
+      // tiles of the enemy - then escort resumes. Survival legs
+      // above already claimed threatened frames.
+      val nearestDragoonTiles = pack.view
+        .filter(u => Protoss.Dragoon(u))
+        .map(u => unit.pixelDistanceEdge(u) * Maff.inv32)
+        .reduceOption((a: Double, b: Double) => Math.min(a, b)).getOrElse(Double.PositiveInfinity)
+      val foePixels = With.units.enemy.view.filter(e =>
+        e.alive && e.likelyStillThere
+          && (e.unitClass.attacksOrCastsOrDetectsOrTransports || e.unitClass.isBuilding)).map(_.pixel).toSeq
+      if (forwardPushApplies(
+          nearestDragoonTiles = nearestDragoonTiles,
+          shieldHealthy = unit.shieldHealthy,
+          framesSinceDamaged = With.framesSince(unit.lastFrameTakingDamage),
+          nearestFriendlyToEnemyTiles = nearestFriendlyToEnemyTiles) && foePixels.nonEmpty) {
+
+        return claimMove(unit, Maff.centroid(foePixels))
+      }
 
       return claimPost(unit, post)
     }

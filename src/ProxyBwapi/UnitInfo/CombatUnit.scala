@@ -68,6 +68,9 @@ trait CombatUnit {
   /** Shield wound in points: how much of the shield is gone. */
   def shieldWound: Int = unitClass.maxShields - shieldPoints
 
+  /** Shields whole (owner order 2026-12-23, observer forward push). */
+  @inline final def shieldHealthy: Boolean = shieldPoints >= unitClass.maxShields
+
   /** Wound-scaled bonus in the caller's units (tiles at call sites):
     * a whole hull adds lo, a fully wounded hull adds hi, linearly. */
   def woundPercentBonus(low: Double, high: Double): Double =

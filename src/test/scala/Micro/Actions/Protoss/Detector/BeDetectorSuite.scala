@@ -47,6 +47,20 @@ class BeDetectorSuite extends AnyFunSuite {
     assert(BeDetector.scoutPost(foremost, foeCentroid, Pixel(300, 0), vsZerg = true) == Pixel(320, 0))
   }
 
+  test("forward push: glued behind dragoons, shield-whole, long unattacked, front not yet engaged") {
+    assert(BeDetector.forwardPushMaxDragoonTiles == 2.0)
+    assert(BeDetector.forwardPushQuietFrames == 300)
+    assert(BeDetector.forwardPushEngagedTiles == 4.0)
+    assert(BeDetector.forwardPushApplies(nearestDragoonTiles = 1.9, shieldHealthy = true, framesSinceDamaged = 301, nearestFriendlyToEnemyTiles = 4.1))
+    // observer already out ahead of the dragoons: not the glued-behind case
+    assert( ! BeDetector.forwardPushApplies(nearestDragoonTiles = 2.0, shieldHealthy = true, framesSinceDamaged = 301, nearestFriendlyToEnemyTiles = 9.0))
+    // shields dented or recently shot at: stay with the pack
+    assert( ! BeDetector.forwardPushApplies(nearestDragoonTiles = 1.0, shieldHealthy = false, framesSinceDamaged = 301, nearestFriendlyToEnemyTiles = 9.0))
+    assert( ! BeDetector.forwardPushApplies(nearestDragoonTiles = 1.0, shieldHealthy = true, framesSinceDamaged = 300, nearestFriendlyToEnemyTiles = 9.0))
+    // front already engaged: escort resumes, no push
+    assert( ! BeDetector.forwardPushApplies(nearestDragoonTiles = 1.0, shieldHealthy = true, framesSinceDamaged = 301, nearestFriendlyToEnemyTiles = 4.0))
+  }
+
   test("detector standoff yields inside sight plus margin, releases past both") {
     assert(BeDetector.detectorSightMarginTiles == 2.0)
     assert(BeDetector.shouldYieldToDetector(distTiles = 8.9, detectorSightTiles = 7.0))
