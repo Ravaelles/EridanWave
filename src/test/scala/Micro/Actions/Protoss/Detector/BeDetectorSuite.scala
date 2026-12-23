@@ -22,6 +22,12 @@ class BeDetectorSuite extends AnyFunSuite {
     assert( ! BeDetector.hunterFleeApplies(distTiles = 11.1))
   }
 
+  test("hunter flee latch releases at sixteen tiles (band, not edge)") {
+    assert(BeDetector.hunterReleaseTiles == 16.0)
+    assert(BeDetector.hunterReleases(distTiles = 16.0))
+    assert( ! BeDetector.hunterReleases(distTiles = 15.9))
+  }
+
   test("escort claims only with a friendly warrior within twelve tiles") {
     assert(BeDetector.escortTiles == 12.0)
     assert(BeDetector.escortApplies(nearestWarriorTiles = 12.0))
