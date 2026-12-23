@@ -31,6 +31,7 @@ def run_pty(env_extra, send_key, timeout=10):
     os.close(slave)
     out = b""
     sent = False
+    waiting = False
     deadline = time.time() + timeout
     while time.time() < deadline:
         if p.poll() is not None:
@@ -53,13 +54,16 @@ def run_pty(env_extra, send_key, timeout=10):
             except OSError:
                 pass
         if send_key and not sent and b"Press any key" in out:
+            # The pause must actually be waiting, not already exited:
+            # a printed prompt nobody reads must not pass as a pause.
+            waiting = p.poll() is None
             os.write(master, b"x")
             sent = True
     else:
         p.kill()
     rc = p.wait(timeout=5)
     os.close(master)
-    return rc, out.decode(errors="replace"), sent
+    return rc, out.decode(errors="replace"), sent, waiting
 
 
 def main():
@@ -72,12 +76,12 @@ def main():
         failures.append(f"non-tty: rc={r.returncode} out={r.stdout + r.stderr!r}")
 
     # real PTY: prompts, waits for the key, then exits 2
-    rc, out, sent = run_pty({}, send_key=True)
-    if rc != 2 or not sent or "Press any key" not in out:
-        failures.append(f"pty pause: rc={rc} sent={sent} out={out!r}")
+    rc, out, sent, waiting = run_pty({}, send_key=True)
+    if rc != 2 or not sent or not waiting or "Press any key" not in out:
+        failures.append(f"pty pause: rc={rc} sent={sent} waiting={waiting} out={out!r}")
 
     # PTY + opt-out: immediate exit 2, no prompt
-    rc, out, sent = run_pty({"UMS_SMOKE_NO_PAUSE": "1"}, send_key=False)
+    rc, out, sent, waiting = run_pty({"UMS_SMOKE_NO_PAUSE": "1"}, send_key=False)
     if rc != 2 or "Press any key" in out:
         failures.append(f"pty opt-out: rc={rc} out={out!r}")
 

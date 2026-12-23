@@ -5,7 +5,8 @@ Usage: python3 scripts/compare-ab.py <A/summary.tsv> <B/summary.tsv> <ENVNAME>
 
 Prints, per map and in total: W-L-T, average killed/lost/hits/waste for
 arm A (flag unset) vs arm B (flag =1), plus deltas (B - A). Infra rows
-(TIMEOUT/NOATTACH) count separately and never enter the averages.
+(TIMEOUT/NOATTACH/UNKNOWN and any unrecognized result - attached but
+never decided games) count separately and never enter the averages.
 Single reps never decide (conventions rule 27): read the per-game rows
 in the summary files alongside these averages.
 """
@@ -44,16 +45,18 @@ def aggregate(rows):
     for row in rows:
         bucket = per_map[row.get("map", "?")]
         result = row.get("result", "")
-        infra = result in ("TIMEOUT", "NOATTACH")
+        # Only decided games (and explicit ties) carry stats; anything
+        # else - TIMEOUT/NOATTACH/UNKNOWN/unrecognized - is infra.
+        infra = result not in ("VICTORY", "DEFEAT", "TIE", "DRAW")
         for dest in (bucket, total):
             if result == "VICTORY":
                 dest["W"] += 1
             elif result == "DEFEAT":
                 dest["L"] += 1
-            elif infra:
-                dest["infra"] += 1
-            else:
+            elif result in ("TIE", "DRAW"):
                 dest["T"] += 1
+            else:
+                dest["infra"] += 1
             if infra:
                 continue
             for key in ("killed", "lost", "hits", "waste"):
