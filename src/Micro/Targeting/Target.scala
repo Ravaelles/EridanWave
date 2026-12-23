@@ -39,8 +39,15 @@ object Target {
   val pointBlankDefenseTiles: Double = 2.0
 
   /** Point-blank defense kernel (pure numbers for the suite). */
-  def pointBlankDefense(distPx: Double, isAntiGroundDefense: Boolean): Boolean =
-    isAntiGroundDefense && distPx <= pointBlankDefenseTiles * 32.0
+  def pointBlankDefense(distPx: Double, isPointBlankDefense: Boolean): Boolean =
+    isPointBlankDefense && distPx <= pointBlankDefenseTiles * 32.0
+
+  /** Point-blank candidate classes (seam): anti-ground defense
+    * buildings plus anti-air buildings - the stratum's canAttack
+    * filter then makes it threat-relative per attacker (flyers
+    * skip ground-only buildings, ground hulls skip air-only ones). */
+  private def isPointBlankThreat(unit: UnitInfo): Boolean =
+    unit.unitClass.isAntiGroundDefense || (unit.unitClass.isBuilding && unit.unitClass.attacksAir)
 
   private def hasCombatPriority(unit: UnitInfo): Boolean = {
     unit.unitClass.attacksOrCastsOrDetectsOrTransports
@@ -51,28 +58,35 @@ object Target {
   val buildingStickinessTiles: Double = 15.0
 
   /** Stickiness kernel (pure flags for the suite): a previous enemy
-    * building target that is still valid and hittable stands while
-    * no enemy combat unit or anti-ground defense is near. */
+    * building target that is still valid, hittable and within the
+    * stickiness radius stands while no enemy combat unit or
+    * anti-ground defense is near. Seam arguments are by-name so
+    * scans run only while cheaper terms keep passing. */
   def buildingStickinessApplies(
     isBuilding: Boolean,
     isEnemy: Boolean,
-    valid: Boolean,
-    canAttack: Boolean,
-    combatNear: Boolean): Boolean =
-    isBuilding && isEnemy && valid && canAttack && ! combatNear
+    valid: => Boolean,
+    canAttack: => Boolean,
+    targetWithinRadius: => Boolean,
+    combatNear: => Boolean): Boolean =
+    isBuilding && isEnemy && valid && canAttack && targetWithinRadius && ! combatNear
 
   /** Previous building target to keep (seam): last frame's building
     * stands over fresh re-picks while nothing combat-capable is
     * within fifteen tiles - stop flip-flopping between two
-    * buildings (base vs extractor) and just kill one. */
+    * buildings (base vs extractor) and just kill one. The sticky
+    * target itself never releases the stick, and enemy workers do
+    * not count as combat near (owner calls 2026-12-23). */
   def stickyBuilding(attacker: FriendlyUnitInfo, previous: Option[UnitInfo]): Option[UnitInfo] =
     previous.filter(p => buildingStickinessApplies(
       isBuilding = p.unitClass.isBuilding,
       isEnemy = p.isEnemy,
       valid = AliveEnemyTargets.isValidTargetFor(attacker, p),
       canAttack = attacker.canAttack(p),
+      targetWithinRadius = attacker.pixelDistanceEdge(p) <= buildingStickinessTiles * 32.0,
       combatNear = attacker.matchups.enemies.exists(e =>
-        e.alive && (hasCombatPriority(e) || e.unitClass.isAntiGroundDefense)
+        e.id != p.id && e.alive && ! e.isWorker
+          && (hasCombatPriority(e) || e.unitClass.isAntiGroundDefense)
           && attacker.pixelDistanceEdge(e) <= buildingStickinessTiles * 32.0)))
   private def acceleratesDemise(attacker: UnitInfo, target: UnitInfo): Boolean = {
     target.doomFrameAbsolute > With.frame + attacker.framesToConnectDamage(target) + 24
@@ -88,7 +102,7 @@ object Target {
       targetInRange,
       Seq(
         // Mirrors best(): box-edge distance, in range, accelerates demise.
-        (true, matchups.view.filter(t => pointBlankDefense(attacker.pixelDistanceEdge(t).toDouble, t.unitClass.isAntiGroundDefense)).filter(attacker.inRangeToAttack).filter(acceleratesDemise(attacker, _))),
+        (true, matchups.view.filter(t => pointBlankDefense(attacker.pixelDistanceEdge(t).toDouble, isPointBlankThreat(t))).filter(attacker.inRangeToAttack).filter(acceleratesDemise(attacker, _))),
         (true, assigned.view.filter(hasCombatPriority).filter(attacker.inRangeToAttack).filter(acceleratesDemise(attacker, _))),
         (true, matchups.view.filter(hasCombatPriority).filter(attacker.inRangeToAttack).filter(acceleratesDemise(attacker, _))),
         (true, assigned.view.filter(hasCombatPriority).filter(attacker.inRangeToAttack)),
@@ -119,7 +133,7 @@ object Target {
     if (targetInRange) {
       // Point-blank anti-ground defense first: prefiltered by class+distance
       // (Creep Colonies included), so no combat-priority term is needed.
-      val closeDefense = matchups.filter(t => pointBlankDefense(attacker.pixelDistanceEdge(t).toDouble, t.unitClass.isAntiGroundDefense))
+      val closeDefense = matchups.filter(t => pointBlankDefense(attacker.pixelDistanceEdge(t).toDouble, isPointBlankThreat(t)))
       if (closeDefense.nonEmpty) {
         // Accelerates-demise required here too: a doomed cannon must not
         // steal volleys from undoomed combat; the accel=false strata

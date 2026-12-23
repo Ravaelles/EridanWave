@@ -22,7 +22,13 @@ object TargetFilterFocus extends TargetFilter {
     output ||= actor.squad.exists(canTargetAsRoadblock(_, target))
     output ||= (actor.inRangeToAttack(target)
       && actor.readyForAttackOrder(target)
-      && ( ! target.unitClass.isBuilding || target.unitClass.isStaticDefense))
+      && allowsBuilding(
+        isBuilding = target.unitClass.isBuilding,
+        // Static defense or anti-ground defense (Creep Colonies included):
+        // the point-blank class set, so assigned squads may be ordered
+        // onto the building beside them instead of only past it.
+        isStaticDefense = target.unitClass.isStaticDefense || target.unitClass.isAntiGroundDefense,
+        isSuicideMission = false))
     output
   }
 

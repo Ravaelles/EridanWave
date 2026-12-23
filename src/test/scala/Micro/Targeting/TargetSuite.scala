@@ -23,23 +23,25 @@ class TargetSuite extends AnyFunSuite {
 
   test("point-blank anti-ground defense outranks workers within two edge tiles, inclusive") {
     assert(Target.pointBlankDefenseTiles == 2.0)
-    assert(Target.pointBlankDefense(distPx = 64.0, isAntiGroundDefense = true))
-    assert(Target.pointBlankDefense(distPx = 63.0, isAntiGroundDefense = true))
-    assert(Target.pointBlankDefense(distPx = 0.0, isAntiGroundDefense = true))
-    assert( ! Target.pointBlankDefense(distPx = 65.0, isAntiGroundDefense = true))
-    assert( ! Target.pointBlankDefense(distPx = 10.0, isAntiGroundDefense = false))
+    assert(Target.pointBlankDefense(distPx = 64.0, isPointBlankDefense = true))
+    assert(Target.pointBlankDefense(distPx = 63.0, isPointBlankDefense = true))
+    assert(Target.pointBlankDefense(distPx = 0.0, isPointBlankDefense = true))
+    assert( ! Target.pointBlankDefense(distPx = 65.0, isPointBlankDefense = true))
+    assert( ! Target.pointBlankDefense(distPx = 10.0, isPointBlankDefense = false))
   }
 
   test("building stickiness holds only for a valid hittable building with no combat near") {
     assert(Target.buildingStickinessTiles == 15.0)
-    assert(Target.buildingStickinessApplies(isBuilding = true, isEnemy = true, valid = true, canAttack = true, combatNear = false))
+    assert(Target.buildingStickinessApplies(isBuilding = true, isEnemy = true, valid = true, canAttack = true, targetWithinRadius = true, combatNear = false))
     // combat or defense buildings inside fifteen tiles: duel owns it, no stick
-    assert( ! Target.buildingStickinessApplies(isBuilding = true, isEnemy = true, valid = true, canAttack = true, combatNear = true))
+    assert( ! Target.buildingStickinessApplies(isBuilding = true, isEnemy = true, valid = true, canAttack = true, targetWithinRadius = true, combatNear = true))
     // only enemy buildings stick, and the previous target must still be valid and hittable
-    assert( ! Target.buildingStickinessApplies(isBuilding = false, isEnemy = true, valid = true, canAttack = true, combatNear = false))
-    assert( ! Target.buildingStickinessApplies(isBuilding = true, isEnemy = false, valid = true, canAttack = true, combatNear = false))
-    assert( ! Target.buildingStickinessApplies(isBuilding = true, isEnemy = true, valid = false, canAttack = true, combatNear = false))
-    assert( ! Target.buildingStickinessApplies(isBuilding = true, isEnemy = true, valid = true, canAttack = false, combatNear = false))
+    assert( ! Target.buildingStickinessApplies(isBuilding = false, isEnemy = true, valid = true, canAttack = true, targetWithinRadius = true, combatNear = false))
+    assert( ! Target.buildingStickinessApplies(isBuilding = true, isEnemy = false, valid = true, canAttack = true, targetWithinRadius = true, combatNear = false))
+    assert( ! Target.buildingStickinessApplies(isBuilding = true, isEnemy = true, valid = false, canAttack = true, targetWithinRadius = true, combatNear = false))
+    assert( ! Target.buildingStickinessApplies(isBuilding = true, isEnemy = true, valid = true, canAttack = false, targetWithinRadius = true, combatNear = false))
+    // a previous building left far behind does not stick across the map
+    assert( ! Target.buildingStickinessApplies(isBuilding = true, isEnemy = true, valid = true, canAttack = true, targetWithinRadius = false, combatNear = false))
   }
 
   test("anti-ground defense classes include creep colonies, exclude air-only and support buildings") {

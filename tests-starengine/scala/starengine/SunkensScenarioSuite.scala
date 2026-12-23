@@ -22,7 +22,7 @@ class SunkensScenarioSuite extends AnyFunSuite with StarEngineSuite {
   private def vetoed(f: Body): Boolean =
     f.kind.isBuilding && ! TargetFilterFocus.allowsBuilding(
       isBuilding = f.kind.isBuilding,
-      isStaticDefense = f.kind.isStaticDefense,
+      isStaticDefense = f.kind.isStaticDefense || f.kind.isAntiGroundDefense,
       isSuicideMission = false)
 
   test("a reaver clears its ling escort before the sunken", StarEngineTags.Reaver, StarEngineTags.Shuttle) {

@@ -21,7 +21,7 @@ class SuicideRazeSuite extends AnyFunSuite with StarEngineSuite {
   private def vetoed(f: Body): Boolean =
     f.kind.isBuilding && ! TargetFilterFocus.allowsBuilding(
       isBuilding = f.kind.isBuilding,
-      isStaticDefense = f.kind.isStaticDefense,
+      isStaticDefense = f.kind.isStaticDefense || f.kind.isAntiGroundDefense,
       isSuicideMission = true)
 
   test("a suicide squad razes the base after the workers") {

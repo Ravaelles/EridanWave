@@ -20,7 +20,7 @@ class ReaverZombieSuite extends AnyFunSuite with StarEngineSuite {
   private def vetoed(f: Body): Boolean =
     f.kind.isBuilding && ! TargetFilterFocus.allowsBuilding(
       isBuilding = f.kind.isBuilding,
-      isStaticDefense = f.kind.isStaticDefense,
+      isStaticDefense = f.kind.isStaticDefense || f.kind.isAntiGroundDefense,
       isSuicideMission = false)
 
   private def lings(n: Int, cx: Double, cy: Double, gap: Double = 32.0): Seq[Body] =
