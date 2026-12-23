@@ -75,6 +75,31 @@ class ErrorLedgerSuite extends AnyFunSuite {
     assert(ErrorLedger.exceptionKey(exception) == "exception.RuntimeException.at.SquadAttack:42")
   }
 
+  test("concurrent notes from the sim worker and the main thread all land") {
+    ErrorLedger.reset()
+    val threads = 8
+    val perThread = 250
+    val barrier = new java.util.concurrent.CyclicBarrier(threads)
+    val workers = (0 until threads).map { t =>
+      new Thread(() => {
+        barrier.await()
+        (0 until perThread).foreach { _ =>
+          ErrorLedger.note("shared", ErrorLedger.Priority.High, "boom")
+          ErrorLedger.note(s"thread-$t", ErrorLedger.Priority.Low, "own")
+        }
+      })
+    }
+    workers.foreach(_.start())
+    workers.foreach(_.join())
+    val notes = ErrorLedger.notes
+    val shared = notes.find(_.key == "shared").getOrElse(fail("shared key missing"))
+    assert(shared.count == threads * perThread)
+    assert(shared.samples.size <= ErrorLedger.maxSamples)
+    assert(notes.size == threads + 1)
+    assert(notes.filter(_.key.startsWith("thread-")).forall(_.count == perThread))
+    ErrorLedger.reset()
+  }
+
   test("exceptions outside our packages key on unknown") {
     val exception = new RuntimeException("bang")
     exception.setStackTrace(Array(

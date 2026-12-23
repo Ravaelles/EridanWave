@@ -169,8 +169,11 @@ class EridanWave extends DefaultBWListener {
       // idempotent (buffers are not cleared), so the post-render flush
       // below only adds lines logged during the render itself.
       With.logger.flush()
-      Debugging.ErrorLedger.finish()
       Debugging.CherryVis.CherryVis.finish(isWinner)
+      // Ledger finish after the render: CherryVis.finish routes its own
+      // failures through onException -> ErrorLedger.note, and those notes
+      // must land before errors.json is rendered.
+      Debugging.ErrorLedger.finish()
       With.logger.flush()
       // Terminate the combat visualizer if we launched it at start
       try { if (With.configuration != null && With.configuration.debugging && With.configuration.simviz) Debugging.CombatVisIO.terminateVisualizer() } catch { case exception: Exception => With.logger.quietlyOnException(exception) }

@@ -34,9 +34,14 @@ object ErrorLedger {
 
   private val entries = new mutable.LinkedHashMap[String, Entry]
 
+  // The sim worker thread notes exceptions concurrently with the main
+  // thread (Logger.quietlyOnException from Simulation catches, the same
+  // race Logger's lock guards): every map touch goes through this lock.
+  private val lock = new Object
+
   val maxSamples: Int = 3
 
-  def note(key: String, priority: String, message: => String): Int = {
+  def note(key: String, priority: String, message: => String): Int = lock.synchronized {
     entries.get(key) match {
       case Some(entry) =>
         entry.count += 1
@@ -64,10 +69,12 @@ object ErrorLedger {
     "exception." + exception.getClass.getSimpleName + ".at." + top
   }
 
-  def reset(): Unit = entries.clear()
+  def reset(): Unit = lock.synchronized { entries.clear() }
 
-  def notes: Seq[Note] = entries.toSeq.map { case (key, entry) =>
-    Note(key, entry.priority, entry.count, entry.firstFrame, entry.lastFrame, entry.samples.toVector)
+  def notes: Seq[Note] = lock.synchronized {
+    entries.toSeq.map { case (key, entry) =>
+      Note(key, entry.priority, entry.count, entry.firstFrame, entry.lastFrame, entry.samples.toVector)
+    }
   }
 
   /** Notes at or above a priority, worst first (priority, then count). */
@@ -87,12 +94,18 @@ object ErrorLedger {
   }
 
   def finish(): Unit = {
-    if (entries.isEmpty) return
-
-    try {
-      Lifecycle.With.bwapiData.writeToFile("errors.json", toJson)
-      System.out.println(f"[errors] ${entries.size} distinct keys, ${entries.values.map(_.count).sum} total notes -> errors.json")
-    } catch { case exception: Exception => Lifecycle.With.logger.onException(exception) }
+    // Snapshot under lock first: the render reads stable copies while
+    // late notes (still landing during onEnd) cannot iterate the map.
+    val snapshot = lock.synchronized {
+      if (entries.isEmpty) None
+      else Some((entries.size, entries.values.map(_.count).sum, toJson))
+    }
+    snapshot.foreach { case (keys, total, json) =>
+      try {
+        Lifecycle.With.bwapiData.writeToFile("errors.json", json)
+        System.out.println(f"[errors] $keys distinct keys, $total total notes -> errors.json")
+      } catch { case exception: Exception => Lifecycle.With.logger.onException(exception) }
+    }
   }
 
   private def priorityRank(priority: String): Int = priority match {
