@@ -81,9 +81,13 @@ object Gather extends Action {
         Commander.burrow(unit)
       }
 
-      // Help with fights when appropriate
+      // Help with fights when appropriate - only while supported:
+      // a fighting warrior nearby, the fight already at our blades,
+      // the miner at/behind the pack line and never past the
+      // farthest warrior (WorkerCombatSupport, ported 2026-12-23).
       lazy val beckonedToFight = (
         unit.battle.isDefined
+        && WorkerCombatSupport.supported(unit)
         && unit.base.exists(base =>
           base.isOurs
           && base.enemies.exists(target =>

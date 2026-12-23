@@ -1,8 +1,10 @@
 package Micro.Actions.Combat
 
+import Lifecycle.With
 import Micro.Actions.Action
+import Micro.Actions.Basic.WorkerCombatSupport
 import Micro.Actions.Combat.Decisionmaking.{Cast, Follow, Root}
-import Micro.Actions.Combat.Maneuvering.{AlwaysAttackInRange, AvoidDarkTemplar, AvoidLurkers, Stealth, WorkerAvoidDT}
+import Micro.Actions.Combat.Maneuvering.{AlwaysAttackInRange, AvoidDarkTemplar, AvoidLurkers, Retreat, Stealth, WorkerAvoidDT}
 import Micro.Actions.Combat.Spells.Stim
 import Micro.Actions.Combat.Tactics._
 import Micro.Actions.Protoss._
@@ -17,6 +19,15 @@ object Fight extends Action {
   override def perform(unit: FriendlyUnitInfo): Unit = {
     // Unseen-killer dodges claim their frames first; storm dodge stays in Combat.tryDodge above.
     if (unit.isWorker && WorkerAvoidDT.run(unit)) return
+
+    // Miners are not a combat squad: unsupported workers withdraw
+    // instead of trading alone after the army disengages (worker
+    // rushes opt out explicitly).
+    if (unit.isWorker && With.blackboard.workerRushers() == 0 && ! WorkerCombatSupport.supported(unit)) {
+      Retreat(unit)
+
+      return
+    }
 
     AvoidDarkTemplar.act(unit)
     AvoidLurkers.act(unit)

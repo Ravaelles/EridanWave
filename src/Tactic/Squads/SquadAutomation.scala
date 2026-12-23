@@ -92,7 +92,7 @@ object SquadAutomation {
       lazy val finalTravel = getTravel(unit, squad, defaultReturn)
       lazy val finalReturn = getReturn(unit, squad, defaultReturn)
       unit.intend(squad)
-        .setTerminus(?(squad.fightConsensus, finalTravel, finalReturn))
+        .setTerminus(?(squad.fightConsensus && ! Micro.Actions.Combat.Decisionmaking.BaseHug.active, finalTravel, finalReturn))
         .setRedoubt(finalReturn)
     })
   }
@@ -113,7 +113,7 @@ object SquadAutomation {
           .headOption
           .find(_.placements.contains(unit))
           .map(_.placements(unit)))
-      .getOrElse(?(squad.fightConsensus, squad.vicinity, getReturn(unit, squad, defaultReturn)))
+      .getOrElse(?(squad.fightConsensus && ! Micro.Actions.Combat.Decisionmaking.BaseHug.active, squad.vicinity, getReturn(unit, squad, defaultReturn)))
 
   //////////////////////
   // Full automation! //
