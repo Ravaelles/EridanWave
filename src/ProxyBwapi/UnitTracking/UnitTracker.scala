@@ -110,6 +110,7 @@ final class UnitTracker {
   }
   def onUnitDestroy(bwapiUnit: bwapi.Unit): Unit = {
     get(bwapiUnit).foreach(_.asInstanceOf[BWAPICachedUnitProxy].changeVisibility(Visibility.Dead))
+    get(bwapiUnit).filter(_.isOurs).foreach(Debugging.DeathWatch.reportIfWatched)
     kill(bwapiUnit.getID)
   }
 

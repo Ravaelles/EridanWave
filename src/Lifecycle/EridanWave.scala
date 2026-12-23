@@ -45,6 +45,7 @@ class EridanWave extends DefaultBWListener {
         unpauseIfPaused()
         With.latency.onFrame()
         With.units.onFrame()
+        Debugging.DeathWatch.update()
         Lifecycle.HitCounter.onFrame(With.units.ours)
         // Parked while paused: the engine is frozen by togglePause, but
         // onFrame keeps arriving, so tracking, chat commands, camera and

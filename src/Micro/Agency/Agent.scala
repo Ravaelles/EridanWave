@@ -79,6 +79,7 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
     actions += value
     actionLog = AgentActionLog.record(actionLog, With.frame, value)
     lastAction = Some(value)
+    Debugging.DeathWatch.recordBehavior(unit, value)
   }
 
   /** Walk-back credit after a nested act: restores `lastAction` without
