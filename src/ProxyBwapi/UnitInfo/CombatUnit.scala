@@ -360,6 +360,12 @@ object CombatUnit {
     ! shuttleAttackedRecently &&
     ! reaverTargetedByScarab
 
+  /** Reservation lapse (pure flags for the suite): a held pickup
+    * reservation releases only off-mission - explicit drop-mission
+    * assignments are orders and keep their passenger. */
+  def lapsesReservation(skipsPickup: Boolean, missionAssigned: Boolean): Boolean =
+    skipsPickup && ! missionAssigned
+
   /** Can this enemy already hit us, counting `extraTiles` of bonus
     * reach past its gun (pure pixels for the suite): the enemy's
     * distance-to-get-in-range fits inside the bonus band. */

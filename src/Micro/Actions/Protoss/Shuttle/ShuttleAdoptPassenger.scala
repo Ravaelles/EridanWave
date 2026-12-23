@@ -14,9 +14,12 @@ object ShuttleAdoptPassenger extends Action {
 
   override protected def perform(shuttle: FriendlyUnitInfo): Unit = {
     // Reservations made before the pair became shield-whole+safe
-    // lapse: unloaded reaver passengers the skip now covers release.
+    // lapse off-mission: mission-assigned passengers keep their ride
+    // (removing it would also break assignedTransport's ride read and
+    // re-add/lapse churn every mission tick).
     shuttle.agent.passengers
-      .filter(p => Protoss.Reaver(p) && ! p.loaded && wholePairSkipsPickup(shuttle, p))
+      .filter(p => Protoss.Reaver(p) && ! p.loaded
+        && CombatUnit.lapsesReservation(wholePairSkipsPickup(shuttle, p), missionAssigned(shuttle, p)))
       .foreach(p => shuttle.agent.removePassenger(p))
 
     val pickupCandidates =
@@ -37,11 +40,14 @@ object ShuttleAdoptPassenger extends Action {
     }
   }
 
-  protected def shouldAdopt(shuttle: FriendlyUnitInfo, passenger: FriendlyUnitInfo): Boolean = {
-    val missionAssigned = shuttle.squad.exists {
+  private def missionAssigned(shuttle: FriendlyUnitInfo, passenger: FriendlyUnitInfo): Boolean =
+    shuttle.squad.exists {
       case drop: Tactic.Missions.MissionDrop => drop.assignedTransport(passenger).contains(shuttle)
       case _ => false
     }
+
+  protected def shouldAdopt(shuttle: FriendlyUnitInfo, passenger: FriendlyUnitInfo): Boolean = {
+    val assignedToMission = missionAssigned(shuttle, passenger)
     (
     // Can we adopt this passenger?
     shuttle.canTransport(passenger)
@@ -55,7 +61,7 @@ object ShuttleAdoptPassenger extends Action {
       // Do we want to adopt this passenger? Explicit drop missions are
       // orders, not opportunistic adoption - the skip yields to them.
       && (passenger.matchups.targetedByScarab || Protoss.Reaver(passenger) || (Protoss.HighTemplar(passenger) && MacroFacts.techStarted(Protoss.PsionicStorm)))
-      && ! (Protoss.Reaver(passenger) && ! missionAssigned && wholePairSkipsPickup(shuttle, passenger))
+      && ! (Protoss.Reaver(passenger) && ! assignedToMission && wholePairSkipsPickup(shuttle, passenger))
       && (shuttle.agent.passengers.isEmpty || shuttle.agent.passengers.headOption.map(_.squad).getOrElse(shuttle.squad).forall(passenger.squad.contains))
     )
   }

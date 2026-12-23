@@ -29,6 +29,13 @@ class CombatUnitSuite extends AnyFunSuite {
     assert( ! CombatUnit.skipsReaverPickup(reaverShieldWound = 0, shuttleShieldWound = 0, reaverAttackedRecently = false, shuttleAttackedRecently = false, reaverTargetedByScarab = true))
   }
 
+  test("a reservation lapses only off-mission (mission assignments are orders)") {
+    assert(CombatUnit.lapsesReservation(skipsPickup = true, missionAssigned = false))
+    assert( ! CombatUnit.lapsesReservation(skipsPickup = true, missionAssigned = true))
+    assert( ! CombatUnit.lapsesReservation(skipsPickup = false, missionAssigned = false))
+    assert( ! CombatUnit.lapsesReservation(skipsPickup = false, missionAssigned = true))
+  }
+
   test("an enemy hits within the bonus band only when its gap fits") {
     // pixelsToGetInRange <= 0: already in range; 160px = 5 tiles of slack
     assert(CombatUnit.canHitWithin(pixelsToGetInRange = -64.0, extraTiles = 0.0))
