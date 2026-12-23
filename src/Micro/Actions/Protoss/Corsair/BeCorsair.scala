@@ -1,21 +1,24 @@
 package Micro.Actions.Protoss.Corsair
 
+import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Points.Pixel
 import Micro.Agency.Commander
 import ProxyBwapi.Races.{Protoss, Zerg}
-import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import ProxyBwapi.UnitTracking.AliveEnemyTargets
+import Utilities.Latch
 
 /**
- * Corsair driver (slice port of the old branch's CorsairBrain
- * chain): runs in Agent.execute below Combat.tryDodge and above
- * intent/Fight - ranged-threat flee first (survival outranks
- * hunting), then hunt mutalisks/scourge, then overlords, when
- * the hull is at least half whole. No prey known: unclaimed,
- * the squad chain below relocates it as before. Dance geometry
- * and spread/scout-expansions legs stay with the old branch for
- * now (noted residual, see commit).
+ * Corsair survival driver (hybrid per STATUS4): the Agent-level
+ * claims that must outrank Combat - ranged-threat flee and the
+ * overlord dance standoff - live here below Combat.tryDodge.
+ * Hunting moved to intent legs in SquadAcePilots.run so Combat
+ * executes its own Dogfight/Reposition micro on the chosen prey
+ * instead of a bypassing attackMove (the slice that shipped
+ * before STATUS4 did exactly that wrong thing; F3 in the f/i
+ * review caught it). Dance/spread relocation legs beyond these
+ * two stay with the old branch for now (see followup-plan C2+).
  */
 object BeCorsair {
 
@@ -43,48 +46,90 @@ object BeCorsair {
     if (near.isEmpty) None else Some(Maff.centroid(near))
   }
 
-  /** Hunt gate (pure flags for the suite): prey known and at
-    * least half a hull. */
-  def huntApplies(healthFraction: Double, preyPresent: Boolean): Boolean =
-    preyPresent && healthFraction >= 0.5
+  /** Dance cooldown line: at most this many frames left on the gun,
+    * the corsair goes for the kill instead of holding standoff. */
+  val danceCooldown: Int = 11
+
+  /** Static AA cover radius around an overlord, in center tiles. */
+  val sporeCoverTiles: Double = 9.0
+
+  /** Spore clearance for hunting (pure tiles for the suite): an
+    * overlord at least this far from the nearest spore is attackable. */
+  val sporeClearTiles: Double = 4.0
+
+  def sporeClear(distToNearestSporeTiles: Double): Boolean =
+    distToNearestSporeTiles >= sporeClearTiles
+
+  /** Dance predicate (pure flags for the suite): cooling long
+    * enough, far enough out, spore-covered overlord. */
+  def shouldDance(cooldownLeft: Int, distTiles: Double, wound01: Double, sporeCover: Boolean): Boolean =
+    sporeCover && cooldownLeft >= danceCooldown && distTiles >= 3.0 + wound01 * 2.0
+
+  /** A duel is on while cooling or within three seconds of a shot. */
+  def dueling(cooldownLeft: Int, framesSinceAttack: Int): Boolean =
+    cooldownLeft > 0 || framesSinceAttack <= 3 * 24
+
+  private val dancing = new Latch
 
   def run(unit: FriendlyUnitInfo): Boolean = {
-    if ( ! Protoss.Corsair(unit) || ! unit.ready) return false
+    if ( ! Protoss.Corsair(unit) || ! unit.ready || ! unit.intent.canFight) return false
 
     val healthFraction = unit.totalHealth.toDouble / Math.max(1, unit.unitClass.maxTotalHealth)
 
-    // Ranged-threat flee first: break off inside gun reach.
+    // Ranged-threat flee first: break off inside gun reach. The
+    // claim fires only with a focus to run from - never claim
+    // without issuing an order.
     val threats = unit.matchups.enemies.view.filter(e =>
       e.alive && AliveEnemyTargets.isValidTargetFor(unit, e) && e.canAttack(unit)).toSeq
     val nearestThreatTiles = threats.view
       .map(e => unit.pixelDistanceEdge(e) * Maff.inv32)
       .reduceOption((a: Double, b: Double) => Math.min(a, b)).getOrElse(Double.PositiveInfinity)
-    if (fleeApplies(healthFraction, nearestThreatTiles)) {
-      fleeFocus(unit.pixel, threats.map(_.pixel)).foreach(focus => {
-        val dest = focus.project(unit.pixel, focus.pixelDistance(unit.pixel) + 10 * 32.0).clamp(32)
-        unit.agent.act("BeCorsair")
-        unit.agent.decision.set(dest)
-        Commander.move(unit)
-      })
-
-      return true
-    }
-
-    // Hunt: mutalisks/scourge first, then overlords.
-    val prey =
-      Maff.minBy(unit.matchups.enemies.view.filter(e =>
-        e.alive && AliveEnemyTargets.isValidTargetFor(unit, e)
-          && e.isAny(Zerg.Mutalisk, Zerg.Scourge)))(e => unit.pixelDistanceEdge(e))
-        .orElse(Maff.minBy(unit.matchups.enemies.view.filter(e =>
-          e.alive && AliveEnemyTargets.isValidTargetFor(unit, e) && Zerg.Overlord(e)))(e => unit.pixelDistanceEdge(e)))
-    if (huntApplies(healthFraction, prey.isDefined)) {
+    val focus = fleeFocus(unit.pixel, threats.map(_.pixel))
+    if (fleeApplies(healthFraction, nearestThreatTiles) && focus.isDefined) {
+      val dest = focus.get.project(unit.pixel, focus.get.pixelDistance(unit.pixel) + 10 * 32.0).clamp(32)
       unit.agent.act("BeCorsair")
-      unit.agent.decision.set(prey.get.pixel)
-      Commander.attackMove(unit)
+      unit.agent.decision.set(dest)
+      Commander.move(unit)
 
       return true
     }
+
+    // Overlord dance: cooling corsair holds standoff instead of
+    // closing into the static AA covering its duel overlord.
+    var claimed = false
+    duelOverlord(unit).foreach(overlord => {
+      val distTiles = unit.pixelDistanceCenter(overlord.pixel) * Maff.inv32
+      val sporeCover = unit.matchups.enemies.exists(e =>
+        e.alive && e.unitClass.isStaticDefense && e.canAttackAir
+          && e.pixelDistanceCenter(overlord.pixel) <= sporeCoverTiles * 32.0)
+      val duelingNow = dueling(unit.cooldownLeft, With.framesSince(unit.lastFrameStartingAttack))
+      val dance = dancing(
+        unit.id,
+        fires = duelingNow && shouldDance(unit.cooldownLeft, distTiles, unit.woundPercent(), sporeCover),
+        releases = unit.cooldownLeft == 0 || ! duelingNow)
+      if (dance) {
+        claimed = true
+        unit.agent.act("BeCorsair")
+        val minTiles = 3.0 + unit.woundPercent() * 2.0
+        if (distTiles < minTiles) {
+          val dest = overlord.pixel.project(unit.pixel,
+            overlord.pixel.pixelDistance(unit.pixel) + (minTiles - distTiles) * 32.0).clamp(32)
+          unit.agent.decision.set(dest)
+          Commander.move(unit)
+        } else {
+          Commander.hold(unit)
+        }
+      }
+    })
+    if (claimed) return true
 
     false
   }
+
+  /** Duel overlord (seam): committed intent target first, else the
+    * nearest valid overlord in matchups. */
+  private def duelOverlord(unit: FriendlyUnitInfo): Option[UnitInfo] =
+    unit.intent.toAttack.filter(Zerg.Overlord(_))
+      .orElse(Maff.minBy(unit.matchups.enemies.view.filter(e =>
+        e.alive && AliveEnemyTargets.isValidTargetFor(unit, e) && Zerg.Overlord(e)))(e => unit.pixelDistanceEdge(e)))
 }

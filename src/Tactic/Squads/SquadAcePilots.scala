@@ -4,8 +4,10 @@ import Information.Geography.Types.Base
 import Lifecycle.With
 import Macro.Facts.MacroFacts
 import Mathematics.Maff
+import Micro.Actions.Protoss.Corsair.BeCorsair
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitClasses.UnitClass
+import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Tactic.Missions.MissionDrop
 import Utilities.?
 import Utilities.Time.Seconds
@@ -33,9 +35,55 @@ class SquadAcePilots extends Squad {
   override def run(): Unit = {
     val lastActivity = activity
     chooseActivity()
+    huntIntentLegs()
     if (activity != lastActivity) {
       With.logger.debug(f"Pilots switch from $lastActivity to $activity")
     }
+  }
+
+  // Per-hull hunt intents (STATUS4 C1): Combat executes its own
+  // Dogfight/Reposition micro on these targets - this leg only
+  // chooses targets and termini per hull, after squad tasking.
+  private def huntIntentLegs(): Unit = {
+    units.foreach(unit => {
+      if (Protoss.Corsair(unit)) {
+        huntTargetFor(unit).foreach(prey => {
+          unit.intend(this).setTargets(Seq(prey)).setTerminus(prey.pixel)
+          unit.agent.act("BeCorsair")
+        })
+      }
+    })
+  }
+
+  private def huntTargetFor(unit: FriendlyUnitInfo): Option[UnitInfo] = {
+    // Mutas first: hulls over 42 HP only - close ones most-wounded
+    // first, otherwise the pack nearest our main, otherwise nearest.
+    val mutaPick =
+      if (unit.totalHealth > 42 && With.enemies.exists(_.isZerg)) {
+        val mutas = With.units.enemy.view.filter(m => Zerg.Mutalisk(m) && m.likelyStillThere).toSeq
+        val close = mutas.filter(_.pixelDistanceSquared(unit.pixel) <= 6 * 6 * 32 * 32)
+        if (close.nonEmpty) Maff.minBy(close)(m => (-m.woundPercent(), m.pixelDistanceSquared(unit.pixel)))
+        else Maff.minBy(mutas)(_.pixelDistanceSquared(With.geography.ourMain.heart.center))
+          .orElse(Maff.minBy(mutas)(_.pixelDistanceSquared(unit.pixel)))
+      } else None
+    mutaPick.orElse {
+      // Overlords: spore-clear only, and cold hulls only (just-damaged
+      // corsairs keep flying - they do not chase).
+      if (With.framesSince(unit.lastFrameTakingDamage) <= 3 * 24) None
+      else {
+        val overlords = With.units.enemy.view.filter(o =>
+          Zerg.Overlord(o) && o.likelyStillThere && BeCorsair.sporeClear(nearestSporeTiles(o))).toSeq
+        val close = overlords.filter(_.pixelDistanceSquared(unit.pixel) <= 6 * 6 * 32 * 32)
+        if (close.nonEmpty) Maff.minBy(close)(o => (-o.woundPercent(), o.pixelDistanceSquared(unit.pixel)))
+        else Maff.minBy(overlords)(_.pixelDistanceSquared(unit.pixel))
+      }
+    }
+  }
+
+  private def nearestSporeTiles(overlord: UnitInfo): Double = {
+    val spores = With.units.enemy.view.filter(e => e.likelyStillThere && Zerg.SporeColony(e))
+    spores.map(e => e.pixelDistanceCenter(overlord.pixel) * Maff.inv32)
+      .reduceOption((a: Double, b: Double) => Math.min(a, b)).getOrElse(Double.PositiveInfinity)
   }
 
   private def chooseActivity(): Unit = {

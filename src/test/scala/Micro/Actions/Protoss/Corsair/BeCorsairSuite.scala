@@ -25,10 +25,29 @@ class BeCorsairSuite extends AnyFunSuite {
     assert(BeCorsair.fleeFocus(own, Seq.empty).isEmpty)
   }
 
-  test("hunting needs prey and at least half a hull") {
-    assert(BeCorsair.huntApplies(healthFraction = 0.5, preyPresent = true))
-    assert(BeCorsair.huntApplies(healthFraction = 1.0, preyPresent = true))
-    assert( ! BeCorsair.huntApplies(healthFraction = 0.49, preyPresent = true))
-    assert( ! BeCorsair.huntApplies(healthFraction = 1.0, preyPresent = false))
+  test("the overlord dance holds standoff only on long cooldown under spore cover") {
+    assert(BeCorsair.danceCooldown == 11)
+    // cooling long enough, far enough out, covered by a spore: dance
+    assert(BeCorsair.shouldDance(cooldownLeft = 11, distTiles = 5.0, wound01 = 0.0, sporeCover = true))
+    assert(BeCorsair.shouldDance(cooldownLeft = 30, distTiles = 4.0, wound01 = 0.5, sporeCover = true))
+    // shot nearly ready: go kill instead of holding
+    assert( ! BeCorsair.shouldDance(cooldownLeft = 10, distTiles = 5.0, wound01 = 0.0, sporeCover = true))
+    // inside the dance ring: close, do not hold
+    assert( ! BeCorsair.shouldDance(cooldownLeft = 30, distTiles = 2.9, wound01 = 0.0, sporeCover = true))
+    // no spore cover: nothing to hold against, hunt runs it down
+    assert( ! BeCorsair.shouldDance(cooldownLeft = 30, distTiles = 5.0, wound01 = 0.0, sporeCover = false))
+  }
+
+  test("a duel is on while cooling or within three seconds of the last shot") {
+    assert(BeCorsair.dueling(cooldownLeft = 5, framesSinceAttack = 1000))
+    assert(BeCorsair.dueling(cooldownLeft = 0, framesSinceAttack = 72))
+    assert( ! BeCorsair.dueling(cooldownLeft = 0, framesSinceAttack = 73))
+  }
+
+  test("spore clearance: overlords hugged by a spore colony are covered ground") {
+    assert(BeCorsair.sporeClearTiles == 4.0)
+    assert(BeCorsair.sporeClear(distToNearestSporeTiles = 4.0))
+    assert(BeCorsair.sporeClear(distToNearestSporeTiles = 40.0))
+    assert( ! BeCorsair.sporeClear(distToNearestSporeTiles = 3.9))
   }
 }
