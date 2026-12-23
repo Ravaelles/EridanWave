@@ -1,0 +1,103 @@
+# Follow-up plan (written 2026-12-23, context reset point)
+
+Resume order: read `.ai/conventions.md` (esp. rules 40/41/42/43/44),
+`.ai/in-progress.md`, then this file. Work on the current branch
+(`f/g` at writing time, HEAD `58841593d`). Verification ritual per
+change: blank-lines on touched files -> `scripts/tests.sh` ->
+relevant StarEngine suites -> live games headless `--speed=0` only.
+One variable per experiment (rule 42); every bug gets a regression
+test at the highest feasible level (rule 44).
+
+## 1. Push override: measure before touching (detachment root cause?)
+
+Context: `MicroPathing.setWaypointForcefully` replaces the whole
+force-sum direction with the highest-priority traffic push's
+radians whenever any push touches the unit - slot pull, spacing,
+threat and target forces are ignored in that moment. That is the
+prime suspect for residual detachment (front hull shoved forward
+by packmates behind, unable to settle back), but detached-audit
+samples so far sat at pushPri=Freedom, with a sampling-timing
+caveat (priority resets between perform and audit).
+
+Step 1 (instrument only): extend DetachedUnitAudit (or TempUnitLog
+ALL) to log, for the selected hull, at perform time: received push
+priority, push radians vs force-sum radians divergence, agent
+priority. Run 8Drag_v_8Drag, quantify: % of detached samples where
+a push was active AND its direction diverged >30deg from the sum.
+Step 2 (only if measured): gate push-following by priority in
+`getPushRadians(unit)` - follow pushes only above the unit's own
+agent priority (settle escalates to Shove, so Bump/Nudge pushes
+from behind stop overriding slot travel; Dodge-class pushes still
+win). Re-measure detached episodes + batches 8Drag/15Drag before
+keeping. Do not ship the gate on theory alone.
+
+## 2. Observer + Corsair dedicated behaviors (independent dispatch)
+
+Owner direction: these units get solutions independent of every
+other behavior except spell-effect avoidance, and ABOVE retreat
+behaviors. Target hierarchy in `Agent.execute` / Fight entry:
+
+1. `Combat.tryDodge` (storm/spell push pre-gate) - stays highest.
+2. NEW: dedicated Observer/Corsair dispatch (replaces generic
+   Fight/Combat ownership for these subsets, like old BeDetector
+   "eyes never belonged in Fight").
+3. Avoid unseen killers (AvoidLurkers/AvoidDarkTemplar/WorkerAvoidDT).
+4. AlwaysAttackInRange, brains, Combat (incl. Retreat/Flee).
+
+Before porting, do the careful comparison the owner asked for:
+current generic paths (Observer via Scout intent + generic Fight;
+Corsair via Combat anti-air + Target filters + AlwaysAttack prey
+ladder) vs old dedicated packages (`Micro.Actions.Protoss.Detector`:
+BeDetector duties = scourge dodge, Spot, Recharge, spread,
+squad-intent execution; `Tactic/Corsair`: hunt overlords/mutas,
+dance, ranged flee, relocate, scout expansions). Keep the best
+parts of BOTH: e.g. current anti-air targeting purity vs old
+dance/flee geometry. All logic lives in one home per unit kind
+(`Micro/Actions/Protoss/Detector/` and `Micro/Actions/Protoss/Corsair/`
+or `Tactic/Corsair/` missions) - no scattering into Combat.
+Dependencies of old BeDetector that do not exist here (PerGame,
+UnitControl/UnitSubset, Separation, AirFlee, CornerAntiStuckGuard,
+MonitorEscort) must be adapted to current equivalents or dropped
+with a note, never stubbed silently. Kernels first (red suites),
+then wiring, then live maps: Goon_v_DT, DT_v_Protoss, plus any
+corsair-first map found via `scripts/list-maps.sh Corsair`.
+
+## 3. Fraction-entry latch experiment (recorded, not landed)
+
+Entry on engaged fraction >= 0.25 + exit after 48f sustained
+disengagement (true latch). Entry alone broke 15Drag (1W-4L:
+held under fire too long); exit alone (12/48) broke 8Drag
+approach dressing. Combined form is untested. Gate behind an
+env flag for ums-batch --ab, measure detached episodes + batches
+on 8Drag and 15Drag_v_16Drag. See ../in-progress.md for the
+variant history (streak 12f shipped; dressed-mean and
+pre-formation holds measured and reverted).
+
+## 4. Assignment stability (only if still visible)
+
+Loyalty pass landed (station jumps 897->482 changes, big jumps
+38%->30% on 8Drag). If churn still reads wrong visually, the
+next candidate is angle-order (tangent) assignment from the old
+CrescentLine - measure station-jump stats from TEMP_UNIT_LOG_ALL
+before/after; do not stack it with the latch experiment.
+
+## 5. CherryVis decision() extra callers (low priority)
+
+March reasons now ride the chain feed (Walk act). Remaining from
+cherryvis-port.md deferred list: monitor escort, tracker deaths,
+setClient - port per call site only where the holding code exists
+in the same shape here.
+
+## 6. Test migration (background queue)
+
+Continue class-by-class per test-migration.md (production class
+first, then suite; review every ported assertion). Prefer
+acceptance-level tests per rule 44 where a seam exists.
+
+## Explicitly not next
+
+- Broad Target.best score retuning beyond the measured
+  point-blank/overlord rules without a named failing map.
+- Reintroducing frozen slots, dress legs, or walk-phase settle
+  (all measured dead ends; see ../in-progress.md post-mortem).
+- Trace flush-on-finish periodic writes (owner call, format change).

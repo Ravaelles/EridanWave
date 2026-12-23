@@ -4,6 +4,12 @@ Things deliberately queued for later, with the care they need.
 Decisions already taken live in ../conventions.md; this folder is
 only the work queue.
 
+- followup-plan-20261223.md - ordered next steps written at the
+  2026-12-23 context reset: push-override measurement first,
+  then independent Observer/Corsair dispatch (below storm-dodge,
+  above retreat/avoid legs), fraction-latch A/B, assignment
+  stability, CherryVis decision callers, test migration.
+
 - test-migration.md - porting suites class-by-class from the old
   branch (f/dropped-messy-2026 in /sc-ai/EriWave2). Tests first,
   no refactoring without a green suite pinning the behavior.
