@@ -132,6 +132,61 @@ spread reuse from P2; relocate/scout legs only if a map demands.
 Live checks per phase on the named UMS maps; macro Destination
 is regression-only for observer legs (no DT/lurker pressure).
 
+STATUS3 2026-12-23 (Corsair comparison + hybrid decision):
+Old CorsairBrain chain (squad-level, intent-writing):
+RangedFlee -> spreadOut -> RelocateWhenIdle -> HuntMutas ->
+DanceToOverlord -> Hunt -> HuntKnownOverlords ->
+ScoutExpansions -> ExploreEnemyMain. Ours (BeCorsair slice):
+ranged flee (simplified steer, turn 10t dying/3t fresh) ->
+hunt muta/scourge -> hunt overlord, claimed in Agent.execute
+with direct attackMove. Ours is better in: house Latch-free
+simplicity, AliveEnemyTargets validity, no PerGame state.
+Old is better in: (1) legs write INTENT (setTargets/setTerminus)
+so Combat still executes its own micro (Dogfight/chase/reposition)
+- our attackMove claim bypasses Dogfight geometry entirely;
+(2) spore/AA-cover awareness: hunt stands down vs covered
+overlords (sporeClear 4t, AaCover 7.1t), dance holds standoff
+while cooling under spore cover (Latch, cooldown>=11,
+dist>=3+wound*2); ours hunts the nearest overlord into spore
+range and dies; (3) ranged flee has corner/edge blends, latched
+trap corners, min-run->main fallback (ours: clamp(32) only -
+edge milling measured on old branch); (4) overlord-keep veto:
+flee stands down for an uncovered overlord within 18t so the
+kill is not stranded; (5) anti-idle relocation (deterministic
+per id/6s bucket) and expansion scouting - ours falls through
+to squad terminus which can park corsairs idle.
+Hybrid decision: YES, intent-writing legs in SquadAcePilots.run
+(this tree's ace squad already exists and canFight-marches via
+Combat) replace the Agent-level attackMove claim; the flee leg
+clears targets + sets away-terminus so Combat walks the escape.
+Overlord/muta hunting targets feed Combat's own micro instead
+of bypassing it. Detector keeps the Agent-claim shape (no
+weapon micro to preserve; decision+move is equivalent there).
+Shared extractions to introduce (pure kernels first, suites):
+- Mathematics.Separation (partner/shouldSpread/awayFrom/
+  holdForAttack) - used by detector spread AND corsair spread.
+- AirFlee margins only (marginTiles wound-scaled,
+  reachMarginTiles vs longest gun) - shared by detector
+  fleeAttackers and corsair flee; scored fleeScored search NOT
+  ported (centroid steer suffices until measured failure).
+- CornerAntiStuckGuard pure parts (nearestCorner/zone/blend) +
+  latched trap corner via Utilities.Latch - prevents edge-mill
+  deaths measured on old branch (Steamhammer edge mill, f414).
+- MonitorEscort pick/anchor pure kernels (senior-eye escort).
+Missing notations - verdicts: PerGame NO (CherryVis.initialize
+resets + Latches.resetAll are the house seams); UnitControl/
+claimedIf NO (Action Boolean + Agent pre-gate return is the
+idiom); agent.forceTo/forceAway NO (decision.set is ours);
+squadIntend YES usage (Intention.setTargets/setTerminus exist
+here); Separation YES (above); AirFlee margins YES partial;
+FleeRelocation/corners-guard transit NO until P1 measures need.
+Corsair phases: C1 intent legs flee+hunt (spore/AA cover checks,
+hp>42 muta gate, recent-damage veto on hunt) replacing the
+attackMove claim, in SquadAcePilots.run; C2 dance latch;
+C3 spread; C4 relocate/scout-expansions only if traces show
+idle corsairs. Detector phases P1-P4 as STATUS2, sharing the
+extractions above (both migrations land the shared kernels first).
+
 ## 3. Fraction-entry latch experiment (recorded, not landed)
 
 Entry on engaged fraction >= 0.25 + exit after 48f sustained
