@@ -17,4 +17,18 @@ class FightOrFleeSuite extends AnyFunSuite {
     // Terran enemy: no floor from this rule
     assert( ! FightOrFlee.tooHurtToFight(isWarrior = true, totalHealth = 1, enemyIsProtoss = false, enemyIsZerg = false))
   }
+
+  test("a healthy reaver beside our warriors holds against statics-only opposition") {
+    // Owner order 2026-12-23: reaver within 4 tiles of a friendly
+    // combat unit, no enemy ground unit (buildings excluded)
+    // within 15 tiles, shields whole - it does not retreat.
+    assert(FightOrFlee.reaverHoldFriendlyTiles == 4.0)
+    assert(FightOrFlee.reaverHoldEnemyTiles == 15.0)
+    assert(FightOrFlee.reaverHoldApplies(shieldsHealthy = true, nearestFriendlyCombatTiles = 4.0, nearestEnemyGroundTiles = 15.1))
+    assert(FightOrFlee.reaverHoldApplies(shieldsHealthy = true, nearestFriendlyCombatTiles = 0.0, nearestEnemyGroundTiles = Double.PositiveInfinity))
+    // each condition failing releases the hold
+    assert( ! FightOrFlee.reaverHoldApplies(shieldsHealthy = true, nearestFriendlyCombatTiles = 4.1, nearestEnemyGroundTiles = Double.PositiveInfinity))
+    assert( ! FightOrFlee.reaverHoldApplies(shieldsHealthy = true, nearestFriendlyCombatTiles = 0.0, nearestEnemyGroundTiles = 15.0))
+    assert( ! FightOrFlee.reaverHoldApplies(shieldsHealthy = false, nearestFriendlyCombatTiles = 0.0, nearestEnemyGroundTiles = Double.PositiveInfinity))
+  }
 }

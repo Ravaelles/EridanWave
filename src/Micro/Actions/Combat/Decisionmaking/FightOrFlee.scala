@@ -71,6 +71,16 @@ object FightOrFlee extends Action {
         && ally.energy > 20
         && ally.pixelDistanceEdge(u, u.presumptiveTarget.map(u.pixelToFireAtSimple).getOrElse(u.pixel)) < 72))
 
+    // Reaver hold (owner order 2026-12-23): a healthy-shield Reaver
+    // beside our warriors with no enemy ground unit (statics aside)
+    // within fifteen tiles stands and shells instead of chaining
+    // retreats home. Scarabless reavers already decided false
+    // above and still go reload.
+    decide(true,  "ReaverHold", () => Protoss.Reaver(u) && reaverHoldApplies(
+      shieldsHealthy = u.shieldHealthy,
+      nearestFriendlyCombatTiles = nearestFriendlyCombatTiles(u),
+      nearestEnemyGroundTiles = nearestEnemyGroundTiles(u)))
+
     // Rich-army hold (owner order 2026-12-23): at the no-retreat
     // resource lines the army stands and fights (scale 0 in
     // JudgmentModifiers; this decide takes the hull-level half).
@@ -105,6 +115,29 @@ object FightOrFlee extends Action {
   /** Too-hurt kernel (pure flags for the suite). */
   def tooHurtToFight(isWarrior: Boolean, totalHealth: Int, enemyIsProtoss: Boolean, enemyIsZerg: Boolean): Boolean =
     isWarrior && ((enemyIsProtoss && totalHealth < fightHpVsProtoss) || (enemyIsZerg && totalHealth < fightHpVsZerg))
+
+  /** Friendly-combat proximity line for the reaver hold, in edge tiles. */
+  val reaverHoldFriendlyTiles: Double = 4.0
+
+  /** Enemy-ground exclusion radius for the reaver hold, in edge tiles. */
+  val reaverHoldEnemyTiles: Double = 15.0
+
+  /** Reaver-hold kernel (pure flags for the suite; the seam guards
+    * with Protoss.Reaver first so non-reavers never pay the scans):
+    * shields whole, a friendly warrior within four tiles, and no
+    * enemy ground unit (buildings excluded) within fifteen. */
+  def reaverHoldApplies(shieldsHealthy: Boolean, nearestFriendlyCombatTiles: Double, nearestEnemyGroundTiles: Double): Boolean =
+    shieldsHealthy && nearestFriendlyCombatTiles <= reaverHoldFriendlyTiles && nearestEnemyGroundTiles > reaverHoldEnemyTiles
+
+  private def nearestFriendlyCombatTiles(unit: FriendlyUnitInfo): Double =
+    unit.matchups.allies.view
+      .filter(a => a.alive && a.unitClass.isWarrior && ! a.unitClass.isWorker)
+      .map(unit.pixelDistanceEdge(_) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+
+  private def nearestEnemyGroundTiles(unit: FriendlyUnitInfo): Double =
+    unit.matchups.enemies.view
+      .filter(e => e.alive && ! e.unitClass.isFlyer && ! e.unitClass.isBuilding)
+      .map(unit.pixelDistanceEdge(_) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
 
   private def applyEstimation(unit: FriendlyUnitInfo): Unit = {
     if (unit.combatForecast.isEmpty) {
