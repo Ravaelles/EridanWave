@@ -268,6 +268,20 @@ trait MacroCounting {
   def stopsZealotProduction(isZealot: Boolean, mutalisksLikely: Boolean, gas: Int): Boolean =
     isZealot && mutalisksLikely && gas > mutaliskZealotStopGas
 
+  /** Mutalisk-count tiers for base cannon minimums (owner order
+    * 2026-12-23): at/above tier one every base holds a cannon. */
+  val mutaliskTierOneCount: Int = 2
+  val mutaliskTierTwoCount: Int = 5
+
+  /** Minimum photon cannons per base (pure kernel for the suite):
+    * the floor anti-air defense requests build up to. Future
+    * criteria (harass history, supply used) enter here as more
+    * inputs - the minimum is the max over criteria. */
+  def minimumCannonsPerBase(enemyMutalisks: Int): Int =
+    if (enemyMutalisks >= mutaliskTierTwoCount) 2
+    else if (enemyMutalisks >= mutaliskTierOneCount) 1
+    else 0
+
   def enemyCarriersLikely: Boolean = {
     enemyHasShown(Protoss.Carrier, Protoss.Interceptor, Protoss.FleetBeacon) || enemyHasUpgrade(Protoss.CarrierCapacity)
   }

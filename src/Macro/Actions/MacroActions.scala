@@ -192,6 +192,20 @@ trait MacroActions extends MacroCounting {
   def buildDefenseAtOpenings      (count: Int, defenseClass: UnitClass, labels: Seq[PlaceLabel]): Unit = buildDefensesAt(count, defenseClass, labels, With.geography.ourMetros.flatMap(m => m.exits.flatMap(_.zones.flatMap(_.bases)).filter(m.bases.contains)))
 
   def buildCannonsAtBases         (count: Int, labels: PlaceLabel*): Unit = buildDefenseAtBases       (count, Protoss.PhotonCannon,   labels)
+
+  /** Base cannon floor (owner order 2026-12-23): every base -
+    * main, natural, expansions, ones still building (all in
+    * ourBases once construction starts) - holds the mutalisk-tier
+    * minimum of photon cannons. Called for every plan from
+    * GameplanImperative.onUpdate; Protoss-only by construction. */
+  def ensureBaseDefenseMinimums(): Unit = {
+    if (With.self.isProtoss) {
+      val minimum = minimumCannonsPerBase(enemies(Zerg.Mutalisk))
+      if (minimum > 0) {
+        buildCannonsAtBases(minimum, PlaceLabels.DefendAir)
+      }
+    }
+  }
   def buildCannonsAtMain          (count: Int, labels: PlaceLabel*): Unit = buildDefenseAtMain        (count, Protoss.PhotonCannon,   labels)
   def buildCannonsAtNatural       (count: Int, labels: PlaceLabel*): Unit = buildDefenseAtNatural     (count, Protoss.PhotonCannon,   labels)
   def buildCannonsAtFoyer         (count: Int, labels: PlaceLabel*): Unit = buildDefenseAtFoyer       (count, Protoss.PhotonCannon,   labels)

@@ -26,4 +26,18 @@ class MacroCountingSuite extends AnyFunSuite {
     // other units are never gated by this rule
     assert( ! MacroFacts.stopsZealotProduction(isZealot = false, mutalisksLikely = true, gas = 600))
   }
+
+  test("base cannon minimums step up at two and five mutalisks (owner order 2026-12-23)") {
+    assert(MacroFacts.mutaliskTierOneCount == 2)
+    assert(MacroFacts.mutaliskTierTwoCount == 5)
+    // below the transition: no minimum - an uncovered base is fine
+    assert(MacroFacts.minimumCannonsPerBase(enemyMutalisks = 0) == 0)
+    assert(MacroFacts.minimumCannonsPerBase(enemyMutalisks = 1) == 0)
+    // first tier: every base holds at least one cannon
+    assert(MacroFacts.minimumCannonsPerBase(enemyMutalisks = 2) == 1)
+    assert(MacroFacts.minimumCannonsPerBase(enemyMutalisks = 4) == 1)
+    // second tier: at least two per base
+    assert(MacroFacts.minimumCannonsPerBase(enemyMutalisks = 5) == 2)
+    assert(MacroFacts.minimumCannonsPerBase(enemyMutalisks = 12) == 2)
+  }
 }
