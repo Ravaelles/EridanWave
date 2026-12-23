@@ -115,6 +115,7 @@ class EridanWave extends DefaultBWListener {
       watchdog.setDaemon(true)
       watchdog.start()
     }
+    var bodyCompleted = false
     tryCatch(() => {
       With.logger.debug(f"Game ended in ${?(isWinner, "victory", "defeat")}")
       With.history.onEnd(isWinner)
@@ -160,10 +161,11 @@ class EridanWave extends DefaultBWListener {
       // Terminate the combat visualizer if we launched it at start
       try { if (With.configuration != null && With.configuration.debugging && With.configuration.simviz) Debugging.CombatVisIO.terminateVisualizer() } catch { case exception: Exception => With.logger.quietlyOnException(exception) }
       With.logger.flush()
+      bodyCompleted = true
     })
-    // Flush even when the summary body threw: non-Wine sessions have
+    // Flush only when the body threw mid-way: non-Wine sessions have
     // no second flush, and With.onStart replaces the Logger next game.
-    try { With.logger.flush() } catch { case _: Throwable => }
+    if ( ! bodyCompleted) try { With.logger.flush() } catch { case _: Throwable => }
     // Single-session Wine runs: the end of the match is the end of the
     // process tree (Atlantis parity). The supervisor waits for this JVM to
     // die and then tears the session down; without it the script sits in

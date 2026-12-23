@@ -223,7 +223,11 @@ reap_leftovers() {
     # instances and the client attaches to a corpse pipe (EOF loop,
     # measured 2026-12-20). Direct run.sh launches had no sweep at all.
     (WINEPREFIX="${WINEPREFIX:-$HOME/.wine}" wineserver -k 2>/dev/null) || true
-    sleep 1
+    sleep 2
+    if pgrep -f "[w]ineserver" >/dev/null 2>&1; then
+      pkill -9 -f "[w]ineserver" 2>/dev/null || true
+      sleep 1
+    fi
     if ! pgrep -f "[w]ineserver" >/dev/null 2>&1; then
       rm -rf /tmp/.wine-*/server-* "/dev/shm/u$(id -u)-Shm_"* 2>/dev/null || true
     fi

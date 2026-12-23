@@ -17,9 +17,8 @@ class Logger {
   private val lock = new Object
 
   def flush(): Unit = {
-    // Diagnostics never throw into gameplay: content is built under
-    // lock before the file opens, the writer always closes, and
-    // failures surface on stderr instead of eating onEnd's exit.
+    // Diagnostics never throw into gameplay: content built under lock,
+    // written to a temp file and renamed over the log; failures on stderr.
     try {
       var opponents: String = ""
       try {
@@ -33,12 +32,19 @@ class Logger {
       val filename = f"${With.bwapiData.write}$safeOpponents${?(failed, ".error", ".normal")}.log.txt"
       val file = new File(filename)
       file.getParentFile.mkdirs()
-      val printWriter = new PrintWriter(file)
+      val tmp = new File(filename + ".tmp")
+      val printWriter = new PrintWriter(tmp)
       try {
         printWriter.write(messages)
         printWriter.write(performance)
       } finally {
         printWriter.close()
+      }
+      try {
+        java.nio.file.Files.move(tmp.toPath, file.toPath,
+          java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+      } catch {
+        case _: Exception => java.nio.file.Files.move(tmp.toPath, file.toPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
       }
     } catch {
       case exception: Exception => System.err.println(f"Logger flush failed: $exception")
@@ -76,7 +82,7 @@ class Logger {
     log(f"SPEED | $message", chat = false, logstd = false, target = performanceMessages)
   }
 
-  private def canRelog(message: String, sleepFrames: Int): Boolean = {
+  private def canRelog(message: String, sleepFrames: Int): Boolean = lock.synchronized {
     val output = lastInstance.getOrElse(message, -Forever()) < With.frame - sleepFrames
     lastInstance(message) = With.frame
     output
