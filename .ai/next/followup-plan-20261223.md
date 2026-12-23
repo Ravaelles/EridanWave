@@ -187,6 +187,25 @@ C3 spread; C4 relocate/scout-expansions only if traces show
 idle corsairs. Detector phases P1-P4 as STATUS2, sharing the
 extractions above (both migrations land the shared kernels first).
 
+STATUS4 2026-12-23 (terminus/intent value audit, owner question):
+What the intent channel actually buys corsairs in THIS tree:
+Combat micro on intent targets (Dogfight intercept for flying
+targets, Reposition range-hold during cooldown - the overlord
+dance for free), required-filter safety on every pick, and
+squad coherence (stations/terminus tasks from ace pilots).
+What it does NOT buy: flee reliability - Combat re-acquires
+targets via Target.choose and forecast shouldFight can override
+a flee terminus (the F5 split shape), so flee/dance legs keep
+the Agent-claim direct movement (guaranteed precedence, like
+tryDodge/UmsSearch). Observers: terminus buys nothing measurable
+(no weapon micro past Walk; decision+move is equivalent) - port
+old legs into the existing BeDetector claim, phase by phase.
+Refined hybrid: fled/dance = claimed direct movement; hunts =
+intent-writing in SquadAcePilots.run (Combat executes); no pure
+attackMove hunt claim. This is a leg-by-leg migration of the
+old behavior with suites+live maps per leg, not a rewrite -
+the working old logic ports over, only the plumbing differs.
+
 ## 3. Fraction-entry latch experiment (recorded, not landed)
 
 Entry on engaged fraction >= 0.25 + exit after 48f sustained
