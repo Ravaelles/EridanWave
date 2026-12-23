@@ -13,6 +13,7 @@ if [ "$#" -eq 0 ]; then
   python3 scripts/test_behavior_audit.py
   python3 scripts/test-ums-smoke.py
   python3 scripts/test-compare-ab.py
+  python3 scripts/test-ums-batch.py
   exec mvn -o -Ptests test
 fi
 

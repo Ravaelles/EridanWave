@@ -37,10 +37,11 @@ only the work queue.
   found dead in the f/i review and fixed (bounded bonus,
   Squad snapshot) - station-jump stats should be re-measured
   with loyalty actually live before any promotion decision.
-- Acceptance-test coverage: scripts/test-ums-smoke.py (terminal
-  behavior) and scripts/test-compare-ab.py (rollup math) now run
-  inside scripts/tests.sh; batch/smoke game-path acceptance
-  remains live-run verified only (attach flake makes CI-style
+- Acceptance-test coverage: script terminal behavior, rollup
+  math and batch pre-flight (arg/ab/map-resolution aborts) are
+  pinned in scripts/tests.sh (test-ums-smoke.py,
+  test-compare-ab.py, test-ums-batch.py); actual game launches
+  remain live-run verified only (attach flake makes CI-style
   runs flaky by nature).
 - Push override: force-vector logging done 2026-12-23
   (followup-plan point 1 verdict) - detached hull shows no
