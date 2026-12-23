@@ -343,18 +343,22 @@ object CombatUnit {
     * within this span counts as safe. */
   val pickupSkipRecentFrames: Int = 60
 
-  /** Whole pair, unattacked lately: skip loading the Reaver
-    * (pure numbers for the suite; the seam reads shieldWound and
-    * lastUnderAttackLessThanAgo off both units). */
+  /** Shield-whole pair, unattacked lately: skip loading the
+    * Reaver (pure numbers for the suite; the seam reads
+    * shieldWound and lastUnderAttackLessThanAgo off both units).
+    * A scarab already in flight at the reaver still loads - the
+    * hop-dodge needs the ride before impact damage registers. */
   def skipsReaverPickup(
     reaverShieldWound: Int,
     shuttleShieldWound: Int,
     reaverAttackedRecently: Boolean,
-    shuttleAttackedRecently: Boolean): Boolean =
+    shuttleAttackedRecently: Boolean,
+    reaverTargetedByScarab: Boolean): Boolean =
     reaverShieldWound <= pickupSkipMaxShieldWound &&
     shuttleShieldWound <= pickupSkipMaxShieldWound &&
     ! reaverAttackedRecently &&
-    ! shuttleAttackedRecently
+    ! shuttleAttackedRecently &&
+    ! reaverTargetedByScarab
 
   /** Can this enemy already hit us, counting `extraTiles` of bonus
     * reach past its gun (pure pixels for the suite): the enemy's

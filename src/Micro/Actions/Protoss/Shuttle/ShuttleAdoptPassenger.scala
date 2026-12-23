@@ -13,6 +13,12 @@ object ShuttleAdoptPassenger extends Action {
   override def allowed(shuttle: FriendlyUnitInfo): Boolean = BeShuttle.allowed(shuttle)
 
   override protected def perform(shuttle: FriendlyUnitInfo): Unit = {
+    // Reservations made before the pair became shield-whole+safe
+    // lapse: unloaded reaver passengers the skip now covers release.
+    shuttle.agent.passengers
+      .filter(p => Protoss.Reaver(p) && ! p.loaded && wholePairSkipsPickup(shuttle, p))
+      .foreach(p => shuttle.agent.removePassenger(p))
+
     val pickupCandidates =
       Maff.orElse(
         shuttle.alliesSquad.view.filter(shouldAdopt(shuttle, _)),
@@ -31,7 +37,12 @@ object ShuttleAdoptPassenger extends Action {
     }
   }
 
-  protected def shouldAdopt(shuttle: FriendlyUnitInfo, passenger: FriendlyUnitInfo): Boolean = (
+  protected def shouldAdopt(shuttle: FriendlyUnitInfo, passenger: FriendlyUnitInfo): Boolean = {
+    val missionAssigned = shuttle.squad.exists {
+      case drop: Tactic.Missions.MissionDrop => drop.assignedTransport(passenger).contains(shuttle)
+      case _ => false
+    }
+    (
     // Can we adopt this passenger?
     shuttle.canTransport(passenger)
       && shuttle.squad.forall {
@@ -41,20 +52,23 @@ object ShuttleAdoptPassenger extends Action {
       && passenger.transport.isEmpty
       && passenger.agent.ride.forall(shuttle==)
       && passenger.unitClass.spaceRequired + shuttle.agent.passengerSize <= shuttle.unitClass.spaceProvided
-      // Do we want to adopt this passenger?
+      // Do we want to adopt this passenger? Explicit drop missions are
+      // orders, not opportunistic adoption - the skip yields to them.
       && (passenger.matchups.targetedByScarab || Protoss.Reaver(passenger) || (Protoss.HighTemplar(passenger) && MacroFacts.techStarted(Protoss.PsionicStorm)))
-      && ! (Protoss.Reaver(passenger) && wholePairSkipsPickup(shuttle, passenger))
+      && ! (Protoss.Reaver(passenger) && ! missionAssigned && wholePairSkipsPickup(shuttle, passenger))
       && (shuttle.agent.passengers.isEmpty || shuttle.agent.passengers.headOption.map(_.squad).getOrElse(shuttle.squad).forall(passenger.squad.contains))
     )
+  }
 
-  /** Whole pair, unattacked lately: loading churns Hover/Pickup/
-    * Deliver for nothing (owner order 2026-12-23). */
+  /** Shield-whole pair, unattacked lately: loading churns
+    * Hover/Pickup/Deliver for nothing (owner order 2026-12-23). */
   private def wholePairSkipsPickup(shuttle: FriendlyUnitInfo, reaver: FriendlyUnitInfo): Boolean =
     CombatUnit.skipsReaverPickup(
       reaverShieldWound = reaver.shieldWound,
       shuttleShieldWound = shuttle.shieldWound,
       reaverAttackedRecently = reaver.lastUnderAttackLessThanAgo(CombatUnit.pickupSkipRecentFrames),
-      shuttleAttackedRecently = shuttle.lastUnderAttackLessThanAgo(CombatUnit.pickupSkipRecentFrames))
+      shuttleAttackedRecently = shuttle.lastUnderAttackLessThanAgo(CombatUnit.pickupSkipRecentFrames),
+      reaverTargetedByScarab = reaver.matchups.targetedByScarab)
 
   protected def pickupNeed(shuttle: FriendlyUnitInfo, hailer: FriendlyUnitInfo): Double = {
     val endangered = hailer.matchups.framesOfSafety < shuttle.framesToTravelTo(hailer.pixel) + 2 * shuttle.unitClass.framesToTurn180

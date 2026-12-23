@@ -17,14 +17,16 @@ class CombatUnitSuite extends AnyFunSuite {
     assert(CombatUnit.pickupSkipMaxShieldWound == 9)
     assert(CombatUnit.pickupSkipRecentFrames == 60)
     // both shield wounds within nine, neither attacked within sixty frames
-    assert(CombatUnit.skipsReaverPickup(reaverShieldWound = 9, shuttleShieldWound = 9, reaverAttackedRecently = false, shuttleAttackedRecently = false))
-    assert(CombatUnit.skipsReaverPickup(reaverShieldWound = 0, shuttleShieldWound = 0, reaverAttackedRecently = false, shuttleAttackedRecently = false))
+    assert(CombatUnit.skipsReaverPickup(reaverShieldWound = 9, shuttleShieldWound = 9, reaverAttackedRecently = false, shuttleAttackedRecently = false, reaverTargetedByScarab = false))
+    assert(CombatUnit.skipsReaverPickup(reaverShieldWound = 0, shuttleShieldWound = 0, reaverAttackedRecently = false, shuttleAttackedRecently = false, reaverTargetedByScarab = false))
     // either hull wounded past nine shields: load as before
-    assert( ! CombatUnit.skipsReaverPickup(reaverShieldWound = 10, shuttleShieldWound = 0, reaverAttackedRecently = false, shuttleAttackedRecently = false))
-    assert( ! CombatUnit.skipsReaverPickup(reaverShieldWound = 0, shuttleShieldWound = 10, reaverAttackedRecently = false, shuttleAttackedRecently = false))
+    assert( ! CombatUnit.skipsReaverPickup(reaverShieldWound = 10, shuttleShieldWound = 0, reaverAttackedRecently = false, shuttleAttackedRecently = false, reaverTargetedByScarab = false))
+    assert( ! CombatUnit.skipsReaverPickup(reaverShieldWound = 0, shuttleShieldWound = 10, reaverAttackedRecently = false, shuttleAttackedRecently = false, reaverTargetedByScarab = false))
     // either hull attacked within sixty frames: load as before
-    assert( ! CombatUnit.skipsReaverPickup(reaverShieldWound = 0, shuttleShieldWound = 0, reaverAttackedRecently = true, shuttleAttackedRecently = false))
-    assert( ! CombatUnit.skipsReaverPickup(reaverShieldWound = 0, shuttleShieldWound = 0, reaverAttackedRecently = false, shuttleAttackedRecently = true))
+    assert( ! CombatUnit.skipsReaverPickup(reaverShieldWound = 0, shuttleShieldWound = 0, reaverAttackedRecently = true, shuttleAttackedRecently = false, reaverTargetedByScarab = false))
+    assert( ! CombatUnit.skipsReaverPickup(reaverShieldWound = 0, shuttleShieldWound = 0, reaverAttackedRecently = false, shuttleAttackedRecently = true, reaverTargetedByScarab = false))
+    // a scarab already in flight at the reaver: load for the hop-dodge
+    assert( ! CombatUnit.skipsReaverPickup(reaverShieldWound = 0, shuttleShieldWound = 0, reaverAttackedRecently = false, shuttleAttackedRecently = false, reaverTargetedByScarab = true))
   }
 
   test("an enemy hits within the bonus band only when its gap fits") {
