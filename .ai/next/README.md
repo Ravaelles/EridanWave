@@ -31,6 +31,9 @@ only the work queue.
   detached-unit.log (ERIDANWAVE_DETACHED_AUDIT=1) before
   changing movement. The fraction-latch combination was
   measured and reverted (followup-plan point 3 verdict).
+  Settle target-force dampening measured and refused
+  2026-12-23 (followup-plan point 1 addendum); next suspect
+  is the charge()/Approach leg at the opening.
 - Assignment stability: tangent assignment measured, not
   promoted, stays env-gated ERIDANWAVE_TANGENT_ASSIGN
   (followup-plan point 4 verdict + addendum: re-run jumps

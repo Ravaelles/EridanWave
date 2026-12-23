@@ -45,6 +45,24 @@ remaining suspects are the opening-charge Approach window and
 slot creep under target/threat forces. Do not reopen without a
 new detached sample showing an active divergent push.
 
+ADDENDUM 2026-12-23 (f/k, 8Drag_v_8Drag detached-audit +
+TEMP_LOG_ALL, 2 runs/arm): the dominant residual is the
+opening episode (selected hull detached f0-110 in every arm,
+act=Settle, slot distance growing 99->221px while enemy edge
+closes 504->237px - the hull charges past its slot line).
+Experiment (one variable): scale Forces.target down by the
+slot pull while settling (settleTargetWeight kernel) - REFUSED
+on measurement: detached episodes 5-6 vs 4-6 for loyalty96
+alone, rates interleaved (20-21% vs 18-25%), one defeat in the
+dampener arm; the opening overshoot persists with Approach
+acts in the chain. Next suspect: the charge()/Approach leg
+(Commander.attack out of travelToStation's slot pull when
+breakFormationToAttack) - measure Approach-act share during
+the opening episode before touching it. Baseline references:
+loyalty32 detached 29+54 samples/13+13 episodes, loyalty96
+15+15/6+4, dampener 13+15/5+6 (mirror variance is large;
+single runs decide nothing - rule 27).
+
 ## 2. Observer + Corsair dedicated behaviors (independent dispatch)
 
 Owner direction: these units get solutions independent of every
