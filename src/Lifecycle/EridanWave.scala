@@ -158,6 +158,7 @@ class EridanWave extends DefaultBWListener {
         now.getHour,
         now.getMinute))
       Debugging.CherryVis.CherryVis.finish(isWinner)
+      Debugging.ErrorLedger.finish()
       // Terminate the combat visualizer if we launched it at start
       try { if (With.configuration != null && With.configuration.debugging && With.configuration.simviz) Debugging.CombatVisIO.terminateVisualizer() } catch { case exception: Exception => With.logger.quietlyOnException(exception) }
       With.logger.flush()

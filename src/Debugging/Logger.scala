@@ -57,6 +57,7 @@ class Logger {
     * Looks the same as the next method, except I set a debugging breakpoint in that one but not this one
     */
   def quietlyOnException(exception: Exception): Unit = {
+    ErrorLedger.note(ErrorLedger.exceptionKey(exception), ErrorLedger.Priority.High, formatException(exception))
     error("An exception was thrown on frame " + With.frame)
     error(formatException(exception))
   }
