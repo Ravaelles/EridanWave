@@ -100,7 +100,8 @@ class Strategist extends StrategyDatabase with RecentFingerprints with GameFeatu
       f"\n\tOpening  : ${names(openings)}" +
       f"\n\tGameplan : $gameplanName" +
       f"\n\tTech     : ${names(techs)}"
-    System.out.println(line)
+    // Stdout gets one line (rule 15 policy); the full block rides the debug log.
+    System.out.println(f"OPENING ($context, vs ${With.enemy.raceCurrent}): ${names(openings)} | $gameplanName | tech ${names(techs)}")
     With.logger.debug(line)
   }
   def swapEverything(whitelisted: Seq[Strategy], blacklisted: Seq[Strategy] = Seq.empty): Unit = {
