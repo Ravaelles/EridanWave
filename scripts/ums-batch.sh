@@ -277,7 +277,7 @@ run_one() {
   before_mtime="$(stat -c %Y "$before_trace" 2>/dev/null || echo none)"
   # This script records its own richer dashboard rows below; keep wine-run
   # from adding a second row for the same game.
-  ERIDAN_SKIP_DASHBOARD_RECORD=1 \
+  ERIDAN_SKIP_DASHBOARD_RECORD=1 setsid \
     bash scripts/run.sh --map="$map" --race=Protoss --headless --speed="$SPEED" --cherryvis >"$runlog" 2>&1 &
   RUN_PID=$!
   END=$(( START + TIMEOUT ))
@@ -287,8 +287,11 @@ run_one() {
   done
   if kill -0 "$RUN_PID" 2>/dev/null; then
     echo "[ums-batch] TIMEOUT after ${TIMEOUT}s, killing (INCONCLUSIVE)"
-    kill "$RUN_PID" 2>/dev/null
+    # Kill the whole session group (setsid above): TERM to the run.sh
+    # shell alone leaves wine-run/StarCraft playing and wait() below hangs.
+    kill -TERM -- "-$RUN_PID" 2>/dev/null || kill "$RUN_PID" 2>/dev/null
     sleep 2
+    kill -KILL -- "-$RUN_PID" 2>/dev/null || true
     pkill -9 -x StarCraft.exe 2>/dev/null
     pkill -9 -f "[C]haoslauncher.exe" 2>/dev/null
     pkill -9 -x java.exe 2>/dev/null
