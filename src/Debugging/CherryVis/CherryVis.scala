@@ -28,7 +28,6 @@ object CherryVis {
   private val lastBehaviorRef = new mutable.HashMap[Int, AnyRef]
   private val lastBoard     = new mutable.HashMap[String, String]
   private val lastDecision  = new mutable.HashMap[Int, String]
-  private val lastOrders    = new mutable.HashMap[Int, String]
   private val knownUnits    = new mutable.HashSet[Int]
   private val rearmedUnits  = new mutable.HashSet[Int]
   private val pendingFirstSeenPixel = mutable.HashMap.empty[Int, Pixel]
@@ -45,7 +44,6 @@ object CherryVis {
     lastBehaviorRef.clear()
     lastBoard.clear()
     lastDecision.clear()
-    lastOrders.clear()
     knownUnits.clear()
     rearmedUnits.clear()
     pendingFirstSeenPixel.clear()
@@ -66,7 +64,6 @@ object CherryVis {
     if ( ! enabled) return
     noteFirstSeen(With.units.ours)
     noteFirstSeen(With.units.neutral)
-    noteOrders(With.units.ours)
     val strategy = With.strategy.strategiesSelected.toSeq.map(_.toString).sorted.mkString("+")
     if (strategy != lastStrategy) {
       lastStrategy = strategy
@@ -284,29 +281,6 @@ object CherryVis {
   private def recordFirstSeen(unit: UnitInfo): Unit = {
     trace.firstSeen.record(With.frame, unit.id, unit.unitClass.id, unit.pixel.x, unit.pixel.y)
     trace.firstSeen.noteEngineId(unit.id, unit.id)
-  }
-
-  /**
-   * Engine-order narrative, one row per change: `#Move@0:12`.
-   * Observes only (like the Atlantis OrderWatcher): it never issues orders,
-   * so it cannot perturb the behavior it reports. Change-only keeps a traced
-   * game at a handful of rows per unit per game.
-   */
-  private def noteOrders(units: Iterable[UnitInfo]): Unit = {
-    units.foreach(unit => {
-      if ( ! unit.unitClass.isBuilding) {
-        val order = Option(unit.bwapiUnit.getLastCommand).map(_.getType.name).getOrElse("NO_COMMAND")
-        if (lastOrders.getOrElse(unit.id, "") != order) {
-          lastOrders(unit.id) = order
-          trace.logUnitLine(With.frame, unit.id, f"#$order@${minSec(With.frame)}")
-        }
-      }
-    })
-  }
-
-  private def minSec(frame: Int): String = {
-    val seconds = frame / 24
-    f"${seconds / 60}:${seconds % 60}%02d"
   }
 
   /** First-seen recording gate (pure kernel for the suite):
