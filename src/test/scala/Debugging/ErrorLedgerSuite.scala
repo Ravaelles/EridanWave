@@ -100,6 +100,16 @@ class ErrorLedgerSuite extends AnyFunSuite {
     ErrorLedger.reset()
   }
 
+  test("a failing flush leaves a counted ledger record instead of vanishing") {
+    ErrorLedger.reset()
+    new Logger().flush()
+    val notes = ErrorLedger.notes
+    assert(notes.size == 1)
+    assert(notes.head.key.startsWith("exception."))
+    assert(notes.head.priority == ErrorLedger.Priority.High)
+    ErrorLedger.reset()
+  }
+
   test("exceptions outside our packages key on unknown") {
     val exception = new RuntimeException("bang")
     exception.setStackTrace(Array(

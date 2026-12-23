@@ -47,7 +47,9 @@ class Logger {
         case _: Exception => java.nio.file.Files.move(tmp.toPath, file.toPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
       }
     } catch {
-      case exception: Exception => System.err.println(f"Logger flush failed: $exception")
+      case exception: Exception =>
+        ErrorLedger.note(ErrorLedger.exceptionKey(exception), ErrorLedger.Priority.High, exception.toString)
+        System.err.println(f"Logger flush failed: $exception")
     }
   }
 

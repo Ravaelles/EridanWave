@@ -227,6 +227,10 @@ object CherryVis {
       case exception: Exception => With.logger.onException(exception)
       // Render failures (OOM on giant traces) must not escape onEnd.
       case error: Throwable =>
+        Debugging.ErrorLedger.note(
+          "exception." + error.getClass.getSimpleName + ".at.unknown",
+          Debugging.ErrorLedger.Priority.High,
+          error.toString)
         System.err.println("[cherryvis] finish failed: " + error)
         error.printStackTrace()
     }
