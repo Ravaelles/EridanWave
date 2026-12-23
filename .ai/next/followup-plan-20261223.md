@@ -76,6 +76,21 @@ with a note, never stubbed silently. Kernels first (red suites),
 then wiring, then live maps: Goon_v_DT, DT_v_Protoss, plus any
 corsair-first map found via `scripts/list-maps.sh Corsair`.
 
+STATUS 2026-12-23 (first slice landed on f/i, rest open):
+dedicated dispatch wired in Agent.execute (tryDodge ->
+BeDetector/BeCorsair -> UmsSearch -> intent). BeDetector legs:
+static-gun keep-off (Latch 8in/12out), fast-hunter flee to the
+pack, army escort centroid, forward scout post (10 past foremost,
+Zerg leash 7). BeCorsair legs: ranged-threat flee (turn 10t
+dying / 3t fresh, focus = centroid of 3 nearest threats), then
+hunt mutalisk/scourge, then overlords, at >=50% hull. Suites
+pin every kernel. Deliberately NOT ported yet: Detector spread,
+Spot/Recharge claims (stay in the Fight chain fall-through for
+now), overmind UMS roam (UmsSearch covers warriors; observers
+fall through), Corsair dance/spread/relocate/scout-expansions
+legs. Live maps named above not yet run for these units (no
+local map name matches Corsair/Observer; macro smoke only).
+
 ## 3. Fraction-entry latch experiment (recorded, not landed)
 
 Entry on engaged fraction >= 0.25 + exit after 48f sustained

@@ -6,6 +6,8 @@ import Mathematics.Maff
 import Mathematics.Physics.{ForceMap, ForceMath}
 import Mathematics.Points.Pixel
 import Micro.Actions.Combat.Decisionmaking.Combat
+import Micro.Actions.Protoss.Corsair.BeCorsair
+import Micro.Actions.Protoss.Detector.BeDetector
 import Micro.Actions.Scouting.UmsSearch
 import Micro.Targeting.Target
 import Micro.Coordination.Pushing.{TrafficPriorities, TrafficPriority}
@@ -122,8 +124,9 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
     // Building stickiness: keep last frame's building target while
     // no combat threatens (Target decider), over squad reassignments.
     Target.stickyBuilding(unit, toAttackLast).foreach(t => toAttack = Some(t))
-    // UMS mop-up pre-gate: below the storm dodge, above intent/Fight.
-    if ( ! combat.tryDodge() && ! UmsSearch.run(unit)) unit.intent.action(unit)
+    // Dedicated drivers (detector/corsair) below the storm dodge,
+    // above the UMS mop-up and the intent/Fight chain.
+    if ( ! combat.tryDodge() && ! BeDetector.run(unit) && ! BeCorsair.run(unit) && ! UmsSearch.run(unit)) unit.intent.action(unit)
     Debugging.CherryVis.CherryVis.noteBehavior(unit.id, unit.intent.action)
     if (Debugging.CherryVis.CherryVis.enabled) {
       val chain = actions.distinct.filterNot(isFeetOnly)
