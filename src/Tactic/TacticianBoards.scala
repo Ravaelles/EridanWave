@@ -18,15 +18,6 @@ import scala.collection.mutable.ArrayBuffer
  */
 object TacticianBoards {
 
-  /** Posture mapping (pure kernel for the suite): ContainArmy
-    * holds the line; a non-fighting squad in contact withdraws;
-    * no contact yet regroups; everything else fights. */
-  def postureOf(modeName: String, fightConsensus: Boolean, engaged01: Double): String =
-    if (modeName == "Contain") "HoldLine"
-    else if (!fightConsensus && engaged01 > 0.0) "Withdraw"
-    else if (!fightConsensus) "Regroup"
-    else "Fight"
-
   private def due: Boolean = With.frame % 24 == 0
 
   def publishSquads(tactician: Tactician): Unit = {
@@ -50,8 +41,8 @@ object TacticianBoards {
     // squad mode, fight consensus and contact fraction.
     val posture =
       if (tactician.attackSquad.units.isEmpty) "Regroup"
-      else postureOf(
-        modeName = tactician.attackSquad.mode.toString,
+      else AttackPosture.of(
+        mode = tactician.attackSquad.mode,
         fightConsensus = tactician.attackSquad.fightConsensus,
         engaged01 = tactician.attackSquad.engagedUpon01)
     if (Debugging.CherryVis.CherryVis.board("AttackPosture", posture))
