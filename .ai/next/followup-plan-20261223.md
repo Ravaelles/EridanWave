@@ -106,6 +106,21 @@ next candidate is angle-order (tangent) assignment from the old
 CrescentLine - measure station-jump stats from TEMP_UNIT_LOG_ALL
 before/after; do not stack it with the latch experiment.
 
+VERDICT 2026-12-23 (measured, NOT promoted - stays env-gated
+ERIDANWAVE_TANGENT_ASSIGN, default off): tangent kernel landed
+30908199e; single-game ALL-log A/B on 8Drag, early <300f pairs:
+control changes 22.6% / big 9.4% / median slot distance 104px /
+arrivals<=48px 103, tangent 19.2% / 7.6% / 58px / 370 - dressing
+clearly better, jumps modestly better (an earlier control run
+read 17.0% changes, so jump delta is inside inter-game
+variance; detached episodes read worse in the tangent game,
+18 vs 7 samples). Batch --ab x5 both maps
+(out/ab-tangent-20261223): decided 6W-2L both arms; B kills
+90 lost 43 vs A kills 102 lost 56; waste higher under B but
+driven by a few outlier games. No clean promotion case under
+the predefined criteria and no disaster either - revisit only
+if slot churn reads wrong visually or with a larger n.
+
 ## 5. CherryVis decision() extra callers (low priority)
 
 March reasons now ride the chain feed (Walk act). Remaining from
