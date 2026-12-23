@@ -7,20 +7,18 @@ import Tactic.Squads.FriendlyUnitGroup
 import Utilities.UnitFilters.IsTank
 import Utilities.?
 
-case class UnassignedFormation(style: FormationStyle, slots: Map[UnitClass, Iterable[Pixel]], group: FriendlyUnitGroup) {
+case class UnassignedFormation(slots: Map[UnitClass, Iterable[Pixel]], group: FriendlyUnitGroup) {
 
   private def assignOutwardFromCentroid(unitClass: UnitClass): Map[FriendlyUnitInfo, Pixel] = {
     val classUnits = group.groupFriendlyOrderable.view.filter(?(unitClass.isTank, IsTank, unitClass)).toSeq
 
     if (classUnits.isEmpty) return Map.empty
 
-    // A class the arc produced no slots for assigns nobody here;
-    // the read-time mate glue (FriendlyUnitInfo.stationEngage)
-    // still anchors such hulls. Previous assignments loyalty:
-    // squad's current engage formation placements, read before
-    // SquadAutomation replaces the formations list.
+    // Classes the arc produced no slots for assign nobody here;
+    // mate glue anchors them at read time. Loyalty reads the
+    // squad's previous-tick engage snapshot (Squad.prepareToRun).
     val previous = group match {
-      case squad: Tactic.Squads.Squad => squad.formationEngage.map(_.placements).getOrElse(Map.empty)
+      case squad: Tactic.Squads.Squad => squad.previousEngagePlacements
       case _ => Map.empty[FriendlyUnitInfo, Pixel]
     }
     UnassignedFormation.assign(
@@ -62,18 +60,24 @@ object UnassignedFormation {
   /** Station fallback chain (pure kernel for the suite): own
     * placement, else nearest mate, else nearest produced
     * placement of the engage formation, else of the disengage
-    * formation. Mate glue outranks a duplicated foreign slot. */
-  def stationFallback(own: Option[Pixel], mate: Option[Pixel], engagePlacements: Iterable[Pixel],
-                      disengagePlacements: Iterable[Pixel], ownPixel: Pixel): Option[Pixel] =
+    * formation. Mate glue outranks a duplicated foreign slot.
+    * Arguments are by-name: the mate scan and placement scans run
+    * only when every earlier link missed (the dressed case). */
+  def stationFallback(own: => Option[Pixel], mate: => Option[Pixel], engagePlacements: => Iterable[Pixel],
+                      disengagePlacements: => Iterable[Pixel], ownPixel: Pixel): Option[Pixel] =
     own.orElse(mate)
       .orElse(nearestPlacement(ownPixel, engagePlacements))
       .orElse(nearestPlacement(ownPixel, disengagePlacements))
 
   /** Loyalty radius: a candidate slot within this distance of a
-    * unit's previous slot counts as the same slot for assignment
-    * (cost zero), so rebuild churn cannot swap assignments when
-    * the geometry itself barely moved. */
+    * unit's previous slot counts as the same slot for assignment. */
   val loyaltyRadiusPx: Int = 32
+
+  /** Loyalty bonus (squared px): a bounded discount off a loyal
+    * unit's distance cost - enough to keep a marginally-stolen
+    * slot, never enough for a distant unit to steal at zero cost
+    * or to win ties against a closer loyal rival. */
+  val loyaltyBonusSq: Long = loyaltyRadiusPx.toLong * loyaltyRadiusPx
 
   /** A/B gate for tangent-order assignment (ums-batch --ab):
     * env set by the batch arm, read once. Unset/0 = greedy+loyalty. */
@@ -84,7 +88,7 @@ object UnassignedFormation {
     if (unitPixels.isEmpty || slotPixels.isEmpty) return Map.empty
 
     if (tangent) {
-      assignTangent(unitPixels, slotPixels) match {
+      assignTangent(unitPixels, slotPixels, previousSlots) match {
         case Some(result) => return result
         case None => // pack among its slots: axis undefined, greedy below
       }
@@ -94,10 +98,11 @@ object UnassignedFormation {
     val orderedSlots = slotPixels.sortBy(p => -p.pixelDistanceSquared(centroid))
     val remaining = scala.collection.mutable.ArrayBuffer(unitPixels.indices: _*)
     val assigned = scala.collection.mutable.Map.empty[Int, Pixel]
-    def cost(i: Int, slot: Pixel): Int = {
+    def cost(i: Int, slot: Pixel): Long = {
+      val dist = unitPixels(i).pixelDistanceSquared(slot).toLong
       val prev = if (i < previousSlots.length) previousSlots(i) else None
-      if (prev.exists(p => p.pixelDistanceSquared(slot) <= loyaltyRadiusPx * loyaltyRadiusPx)) 0
-      else unitPixels(i).pixelDistanceSquared(slot)
+      if (prev.exists(p => p.pixelDistanceSquared(slot) <= loyaltyRadiusPx * loyaltyRadiusPx)) dist - loyaltyBonusSq
+      else dist
     }
     orderedSlots.foreach { slot =>
       if (remaining.nonEmpty) {
@@ -113,35 +118,57 @@ object UnassignedFormation {
     assigned.toMap
   }
 
+  /** Minimum unit-to-slot centroid axis, in px, for tangent order
+    * to have a defined tangent at all. */
+  val tangentAxisMinPx: Double = 32.0
+
   /** Tangent-order assignment (the old CrescentLine pairing, plan
     * point 4): hulls and slots sorted by projection on the pack
-    * tangent (perpendicular to slot-centroid minus unit-centroid),
-    * paired in that order through the cheapest contiguous window,
-    * so neighbours keep neighbours and rebuilds cannot swap ranks.
+    * tangent (perpendicular to slot-centroid minus unit-centroid;
+    * depth along the axis breaks lateral ties), paired in that
+    * order through the cheapest contiguous window. Window cost is
+    * placed pairs (with the same bounded loyalty bonus as greedy)
+    * plus each unplaced hull's distance to its nearest slot, so
+    * windows compete on total travel including glue distances.
     * None when the centroids coincide (pack among its slots). */
-  private def assignTangent(unitPixels: Seq[Pixel], slotPixels: Seq[Pixel]): Option[Map[Int, Pixel]] = {
+  private def assignTangent(unitPixels: Seq[Pixel], slotPixels: Seq[Pixel], previousSlots: Seq[Option[Pixel]]): Option[Map[Int, Pixel]] = {
     val unitCentroid = unitPixels.foldLeft(Pixel(0, 0))(_ + _) / unitPixels.size
     val slotCentroid = slotPixels.foldLeft(Pixel(0, 0))(_ + _) / slotPixels.size
     val axisX = (slotCentroid.x - unitCentroid.x).toDouble
     val axisY = (slotCentroid.y - unitCentroid.y).toDouble
-    if (axisX * axisX + axisY * axisY < 32.0 * 32.0) return None
+    if (axisX * axisX + axisY * axisY < tangentAxisMinPx * tangentAxisMinPx) return None
 
     val tangentX = -axisY
     val tangentY = axisX
-    val unitsOrdered = unitPixels.indices.sortBy(i => unitPixels(i).x * tangentX + unitPixels(i).y * tangentY)
-    val slotsOrdered = slotPixels.sortBy(p => p.x * tangentX + p.y * tangentY)
-    def pairCost(units: Seq[Int], slots: Seq[Pixel]): Int =
-      units.zip(slots).map { case (i, slot) => unitPixels(i).pixelDistanceSquared(slot) }.sum
+    def tangentProj(p: Pixel): Double = p.x * tangentX + p.y * tangentY
+    def axisProj(p: Pixel): Double = p.x * axisX + p.y * axisY
+    val unitsOrdered = unitPixels.indices.sortBy(i => (tangentProj(unitPixels(i)), axisProj(unitPixels(i))))
+    val slotsOrdered = slotPixels.sortBy(p => (tangentProj(p), axisProj(p)))
+    def pairCostOne(i: Int, slot: Pixel): Long = {
+      val dist = unitPixels(i).pixelDistanceSquared(slot).toLong
+      val prev = if (i < previousSlots.length) previousSlots(i) else None
+      if (prev.exists(p => p.pixelDistanceSquared(slot) <= loyaltyRadiusPx * loyaltyRadiusPx)) dist - loyaltyBonusSq
+      else dist
+    }
+    def windowCost(units: Seq[Int], slots: Seq[Pixel]): Long = {
+      val placed = units.zip(slots).map { case (i, slot) => pairCostOne(i, slot) }.sum
+      val placedIdx = units.toSet
+      val unplaced = unitPixels.indices.filterNot(placedIdx.contains)
+        .map(i => slotPixels.map(s => pairCostOneRaw(i, s)).min).sum
+      placed + unplaced
+    }
+    def pairCostOneRaw(i: Int, slot: Pixel): Long =
+      unitPixels(i).pixelDistanceSquared(slot).toLong
 
     if (slotsOrdered.size >= unitsOrdered.size) {
       val window = (0 to slotsOrdered.size - unitsOrdered.size)
         .map(offset => slotsOrdered.slice(offset, offset + unitsOrdered.size))
-        .minBy(pairCost(unitsOrdered, _))
+        .minBy(windowCost(unitsOrdered, _))
       Some(unitsOrdered.zip(window).toMap)
     } else {
       val window = (0 to unitsOrdered.size - slotsOrdered.size)
         .map(offset => unitsOrdered.slice(offset, offset + slotsOrdered.size))
-        .minBy(pairCost(_, slotsOrdered))
+        .minBy(windowCost(_, slotsOrdered))
       Some(window.zip(slotsOrdered).toMap)
     }
   }

@@ -83,6 +83,42 @@ class UnassignedFormationSuite extends AnyFunSuite {
     assert(plain(0) == Pixel(0, 50) && plain(1) == Pixel(100, 50))
   }
 
+  test("loyalty is a bounded bonus: a distant unit cannot steal a slot at zero cost") {
+    // unit 1's previous slot is the outer slot, but unit 1 stands
+    // 112px away while unit 0 stands on it - unit 0 must keep it
+    val units = Seq(Pixel(0, 0), Pixel(50, 0))
+    val slots = Seq(Pixel(0, 100), Pixel(50, 10))
+    val previous = Seq(Some(Pixel(500, 500)), Some(Pixel(0, 100)))
+    val assigned = UnassignedFormation.assign(units, slots, previous)
+    assert(assigned(0) == Pixel(0, 100))
+    assert(assigned(1) == Pixel(50, 10))
+  }
+
+  test("loyalty ties break by proximity to the candidate, not by index") {
+    // both previous slots sit within the loyalty radius of the
+    // candidate: the hull actually closer to it (index 1) wins
+    val units = Seq(Pixel(5, 0), Pixel(0, 0))
+    val slots = Seq(Pixel(0, 100), Pixel(5, 90))
+    val previous = Seq(Some(Pixel(0, 100)), Some(Pixel(0, 131)))
+    val assigned = UnassignedFormation.assign(units, slots, previous)
+    assert(assigned(1) == Pixel(0, 100))
+    assert(assigned(0) == Pixel(5, 90))
+  }
+
+  test("loyalty flips a marginal greedy steal back to the previous owner") {
+    // the outer slot (claimed first) is unit 0's previous slot;
+    // plain greedy gives it to the marginally closer unit 1,
+    // bounded loyalty returns it to unit 0
+    val units = Seq(Pixel(40, 0), Pixel(62, 0))
+    val slots = Seq(Pixel(60, 100), Pixel(40, 10))
+    val previous = Seq(Some(Pixel(60, 100)), Some(Pixel(500, 500)))
+    val assigned = UnassignedFormation.assign(units, slots, previous)
+    assert(assigned(0) == Pixel(60, 100))
+    assert(assigned(1) == Pixel(40, 10))
+    val plain = UnassignedFormation.assign(units, slots)
+    assert(plain(1) == Pixel(60, 100))
+  }
+
   test("a single unit takes a single slot") {
     assert(UnassignedFormation.assign(Seq(Pixel(10, 10)), Seq(Pixel(20, 20))).get(0).contains(Pixel(20, 20)))
   }
@@ -126,9 +162,30 @@ class UnassignedFormationSuite extends AnyFunSuite {
   }
 
   test("tangent assignment falls back to greedy when the pack stands among its slots") {
+    // coincident centroids: greedy claims the input-first slot for
+    // the nearer hull; zero-projection tangent pairing would cross
     val units = Seq(Pixel(0, 0), Pixel(100, 0))
-    val slots = Seq(Pixel(50, -50), Pixel(50, 50))
-    assert(UnassignedFormation.assign(units, slots, Seq.empty, tangent = true) == UnassignedFormation.assign(units, slots))
+    val slots = Seq(Pixel(100, 50), Pixel(0, -50))
+    val greedy = UnassignedFormation.assign(units, slots)
+    assert(greedy == Map(0 -> Pixel(0, -50), 1 -> Pixel(100, 50)))
+    assert(UnassignedFormation.assign(units, slots, Seq.empty, tangent = true) == greedy)
+  }
+
+  test("tangent windows break plain-cost ties by previous-slot loyalty") {
+    // one hull, two equidistant slots: without previous the first
+    // window wins the tie; with previous the loyal slot wins
+    val units = Seq(Pixel(0, 0))
+    val slots = Seq(Pixel(-100, 100), Pixel(100, 100))
+    assert(UnassignedFormation.assign(units, slots, Seq.empty, tangent = true)(0) == Pixel(100, 100))
+    assert(UnassignedFormation.assign(units, slots, Seq(Some(Pixel(-100, 100))), tangent = true)(0) == Pixel(-100, 100))
+  }
+
+  test("tangent ties on lateral projection pair by depth, not input order") {
+    val units = Seq(Pixel(0, 0), Pixel(100, 100))
+    val slots = Seq(Pixel(160, 160), Pixel(140, 140))
+    val assigned = UnassignedFormation.assign(units, slots, Seq.empty, tangent = true)
+    assert(assigned(0) == Pixel(140, 140))
+    assert(assigned(1) == Pixel(160, 160))
   }
 
   test("tangent assignment assigns nobody without hulls or slots") {

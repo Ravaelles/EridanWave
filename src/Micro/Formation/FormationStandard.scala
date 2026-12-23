@@ -78,7 +78,7 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
   private val guardGeometry: Option[GuardGeometry] = if (style == FormationStyleGuard) edge.map(e => new GuardGeometry(e.pixelCenter, e.pixelTowards(zone), e.radiusPixels, With.units.ours)) else None
 
   val slots       : Map[UnitClass, Seq[Pixel]]    = slotsByClass()
-  val unassigned  : UnassignedFormation           = UnassignedFormation(style, slots, group)
+  val unassigned  : UnassignedFormation           = UnassignedFormation(slots, group)
   val placements  : Map[FriendlyUnitInfo, Pixel]  = unassigned.outwardFromCentroid
   if (With.configuration.auditFormationPaths) {
     Debugging.FormationPathAudit.logPlacements(group, style.name, vanguardCentroid, apex, face, placements.size, group.groupFriendlyUnits.size)

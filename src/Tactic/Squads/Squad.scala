@@ -2,6 +2,7 @@ package Tactic.Squads
 
 import Debugging.ToString
 import Lifecycle.With
+import Mathematics.Points.Pixel
 import Micro.Formation.Formation
 import Performance.Cache
 import Planning.ResourceLocks.LockUnits
@@ -20,6 +21,10 @@ abstract class Squad extends Tactic with FriendlyUnitGroup {
   var batchId           : Int                           = Int.MinValue
   var targets           : Option[IndexedSet[UnitInfo]]  = None
   var formations        : ArrayBuffer[Formation]        = ArrayBuffer.empty
+  // Previous tick's engage placements, snapshotted in
+  // prepareToRun before the clear; rebuilds read it as their
+  // previous assignments. Replaced every tactic tick.
+  var previousEngagePlacements : Map[FriendlyUnitInfo, Pixel] = Map.empty
   val qualityCounter    : QualityCounter                = new QualityCounter
   val scvLock           : LockUnits                     = new LockUnits(this).setMatcher(Terran.SCV)
 
@@ -74,6 +79,7 @@ abstract class Squad extends Tactic with FriendlyUnitGroup {
     _enemiesNow.clear()
   }
   final def prepareToRun(): Unit = {
+    previousEngagePlacements = formationEngage.map(_.placements).getOrElse(Map.empty)
     formations.clear()
     val swapUnits = _unitsNow
     _unitsNow = _unitsNext
