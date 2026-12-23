@@ -1,7 +1,7 @@
 package Micro.Actions.Protoss.Corsair
 
 import Lifecycle.With
-import Mathematics.Maff
+import Mathematics.{Maff, Separation}
 import Mathematics.Points.Pixel
 import Micro.Agency.Commander
 import ProxyBwapi.Races.{Protoss, Zerg}
@@ -11,14 +11,13 @@ import Utilities.Latch
 
 /**
  * Corsair survival driver (hybrid per STATUS4): the Agent-level
- * claims that must outrank Combat - ranged-threat flee and the
- * overlord dance standoff - live here below Combat.tryDodge.
- * Hunting moved to intent legs in SquadAcePilots.run so Combat
- * executes its own Dogfight/Reposition micro on the chosen prey
- * instead of a bypassing attackMove (the slice that shipped
- * before STATUS4 did exactly that wrong thing; F3 in the f/i
- * review caught it). Dance/spread relocation legs beyond these
- * two stay with the old branch for now (see followup-plan C2+).
+ * claims that must outrank Combat - ranged-threat flee, wing
+ * spread, the overlord dance standoff, anti-idle relocation -
+ * live here below Combat.tryDodge. Hunting moved to intent legs
+ * in SquadAcePilots.run so Combat executes its own Dogfight/
+ * Reposition micro on the chosen prey instead of a bypassing
+ * attackMove (the slice that shipped before STATUS4 did exactly
+ * that wrong thing; F3 in the f/i review caught it).
  */
 object BeCorsair {
 
@@ -60,6 +59,19 @@ object BeCorsair {
   def sporeClear(distToNearestSporeTiles: Double): Boolean =
     distToNearestSporeTiles >= sporeClearTiles
 
+  /** Wing spacing, in edge tiles: closer wings turn as one wide target. */
+  val spreadMinTiles: Double = 5.0
+
+  /** Deterministic relocate offset (pure ints for the suite):
+    * smooth within a six-second bucket, re-rolled across buckets,
+    * no cross-game state to reset. */
+  def relocateOffset(id: Int, bucket: Int, delta: Int): (Int, Int) = {
+    val span = 2 * delta + 1
+    val dx = -delta + ((id * 31 + bucket * 17) % span + span) % span
+    val dy = -delta + ((id * 57 + bucket * 29) % span + span) % span
+    (dx, dy)
+  }
+
   /** Dance predicate (pure flags for the suite): cooling long
     * enough, far enough out, spore-covered overlord. */
   def shouldDance(cooldownLeft: Int, distTiles: Double, wound01: Double, sporeCover: Boolean): Boolean =
@@ -94,6 +106,26 @@ object BeCorsair {
       return true
     }
 
+    // Spread: the newer wing slides off the older neighbor's ray;
+    // a wing already dueling holds its firing line instead.
+    val spreadDest =
+      if (Separation.holdForAttack(unit.agent.toAttack.isDefined, unit.cooldownLeft > 0)) None
+      else {
+        val partners = With.units.ours.view
+          .filter(u => u.alive && Protoss.Corsair(u) && u.id != unit.id)
+          .map(u => Separation.Neighbor(u.id, u.pixel, unit.pixelDistanceEdge(u) * Maff.inv32)).toSeq
+        Separation.partner(unit.id, partners)
+          .filter(older => Separation.shouldSpread(unit.id, older.id, older.distTiles, spreadMinTiles))
+          .map(older => Separation.awayFrom(unit.pixel, older.pixel, spreadMinTiles).clamp(32))
+      }
+    if (spreadDest.isDefined) {
+      unit.agent.act("BeCorsair")
+      unit.agent.decision.set(spreadDest.get)
+      Commander.move(unit)
+
+      return true
+    }
+
     // Overlord dance: cooling corsair holds standoff instead of
     // closing into the static AA covering its duel overlord.
     var claimed = false
@@ -123,7 +155,30 @@ object BeCorsair {
     })
     if (claimed) return true
 
+    // Anti-idle relocation: a corsair that fired nothing for a while
+    // goes elsewhere instead of holding its pose. Never abandons an
+    // uncovered overlord within eighteen tiles (the hunt owns it).
+    if (relocateApplies(unit)) {
+      val delta = 12 + unit.id % 7
+      val (dx, dy) = relocateOffset(unit.id, With.frame / (24 * 6), delta)
+      unit.agent.act("BeCorsair")
+      unit.agent.decision.set(unit.pixel.add(dx * 32, dy * 32).clamp(32))
+      Commander.move(unit)
+
+      return true
+    }
+
     false
+  }
+
+  private def relocateApplies(unit: FriendlyUnitInfo): Boolean = {
+    if (unit.agent.toAttack.isDefined) return false
+    if (With.framesSince(unit.lastFrameStartingAttack) <= 7 * 24) return false
+
+    val near = With.units.enemy.view.filter(e => e.alive && e.likelyStillThere)
+    val airNear = near.exists(e => e.flying && unit.pixelDistanceCenter(e.pixel) <= 14 * 32.0)
+    val overlordNear = near.exists(e => Zerg.Overlord(e) && unit.pixelDistanceCenter(e.pixel) <= 18 * 32.0)
+    ! airNear && ! overlordNear
   }
 
   /** Duel overlord (seam): committed intent target first, else the

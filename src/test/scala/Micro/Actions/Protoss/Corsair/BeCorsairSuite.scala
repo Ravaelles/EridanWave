@@ -44,6 +44,19 @@ class BeCorsairSuite extends AnyFunSuite {
     assert( ! BeCorsair.dueling(cooldownLeft = 0, framesSinceAttack = 73))
   }
 
+  test("corsair spread keeps wings five tiles apart") {
+    assert(BeCorsair.spreadMinTiles == 5.0)
+  }
+
+  test("relocate offset is deterministic per unit and six-second bucket") {
+    // id 1, bucket 0, delta 12: dx=-12+(31%25)=-6, dy=-12+(57%25)=-5
+    assert(BeCorsair.relocateOffset(id = 1, bucket = 0, delta = 12) == ((-6, -5)))
+    // same unit, next bucket: smooth re-roll, still inside the delta box
+    val (dx, dy) = BeCorsair.relocateOffset(id = 1, bucket = 1, delta = 12)
+    assert(dx >= -12 && dx <= 12 && dy >= -12 && dy <= 12)
+    assert(BeCorsair.relocateOffset(id = 1, bucket = 1, delta = 12) == ((dx, dy)))
+  }
+
   test("spore clearance: overlords hugged by a spore colony are covered ground") {
     assert(BeCorsair.sporeClearTiles == 4.0)
     assert(BeCorsair.sporeClear(distToNearestSporeTiles = 4.0))
