@@ -71,8 +71,9 @@ trait MacroActions extends MacroCounting {
   }
   def pump(unitClass: UnitClass, maximumTotal: Int = 400, maximumConcurrently : Int = 400): Unit = {
     // Mutalisk transition (owner order 2026-12-23): with gas banked
-    // past 150, zealot pumps stop - dragoons take the gates instead.
-    if ( ! stopsZealotProduction(unitClass == Protoss.Zealot, enemyMutalisksLikely, gas)) {
+    // past 150 and live mutalisks at tier one, zealot pumps stop -
+    // dragoons take the gates instead.
+    if ( ! stopsZealotProduction(unitClass == Protoss.Zealot, enemies(Zerg.Mutalisk), gas)) {
       Pump(unitClass, maximumTotal, maximumConcurrently)
     }
   }
@@ -197,7 +198,11 @@ trait MacroActions extends MacroCounting {
     * main, natural, expansions, ones still building (all in
     * ourBases once construction starts) - holds the mutalisk-tier
     * minimum of photon cannons. Called for every plan from
-    * GameplanImperative.onUpdate; Protoss-only by construction. */
+    * GameplanImperative.onUpdate; Protoss-only by construction.
+    * Note: placement-request diffs count physical units only
+    * (MacroSim), so a plan muta-branch requesting the same base in
+    * the same tick adds on top of this floor (bounded by the
+    * minimum, <=2/base; FE/GateCore formulas already exceed it). */
   def ensureBaseDefenseMinimums(): Unit = {
     if (With.self.isProtoss) {
       val minimum = minimumCannonsPerBase(enemies(Zerg.Mutalisk))

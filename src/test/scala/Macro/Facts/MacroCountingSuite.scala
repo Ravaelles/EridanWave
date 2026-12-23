@@ -13,18 +13,20 @@ class MacroCountingSuite extends AnyFunSuite {
     assert( ! MacroFacts.darkTemplarLikely(dtRush = false, zealotSpeedShown = false, shownIndicators = 0))
   }
 
-  test("zealot production stops on mutalisk transition only with gas banked past 150") {
+  test("zealot production stops on live mutalisks only with gas banked past 150") {
     assert(MacroFacts.mutaliskZealotStopGas == 150)
-    // mutalisks likely + gas banked: zealot pumps stop (dragoons take the gates)
-    assert(MacroFacts.stopsZealotProduction(isZealot = true, mutalisksLikely = true, gas = 151))
-    assert(MacroFacts.stopsZealotProduction(isZealot = true, mutalisksLikely = true, gas = 600))
+    // live muta count at/above tier one + gas banked: zealot pumps stop
+    assert(MacroFacts.stopsZealotProduction(isZealot = true, enemyMutaliskCount = 2, gas = 151))
+    assert(MacroFacts.stopsZealotProduction(isZealot = true, enemyMutaliskCount = 9, gas = 600))
+    // a lone scouted mutalisk does not stop zealots (tier-one threshold)
+    assert( ! MacroFacts.stopsZealotProduction(isZealot = true, enemyMutaliskCount = 1, gas = 600))
     // at or below the gas line zealots keep coming (opening shape)
-    assert( ! MacroFacts.stopsZealotProduction(isZealot = true, mutalisksLikely = true, gas = 150))
-    assert( ! MacroFacts.stopsZealotProduction(isZealot = true, mutalisksLikely = true, gas = 100))
-    // no mutalisk transition: production untouched, whatever the bank
-    assert( ! MacroFacts.stopsZealotProduction(isZealot = true, mutalisksLikely = false, gas = 600))
+    assert( ! MacroFacts.stopsZealotProduction(isZealot = true, enemyMutaliskCount = 5, gas = 150))
+    assert( ! MacroFacts.stopsZealotProduction(isZealot = true, enemyMutaliskCount = 5, gas = 100))
+    // no live mutalisks (e.g. transitioned away): production untouched
+    assert( ! MacroFacts.stopsZealotProduction(isZealot = true, enemyMutaliskCount = 0, gas = 600))
     // other units are never gated by this rule
-    assert( ! MacroFacts.stopsZealotProduction(isZealot = false, mutalisksLikely = true, gas = 600))
+    assert( ! MacroFacts.stopsZealotProduction(isZealot = false, enemyMutaliskCount = 9, gas = 600))
   }
 
   test("base cannon minimums step up at two and five mutalisks (owner order 2026-12-23)") {

@@ -264,9 +264,14 @@ trait MacroCounting {
     * mutalisk transition - dragoons/corsairs take the gates. */
   val mutaliskZealotStopGas: Int = 150
 
-  /** Zealot-stop kernel (pure flags for the suite). */
-  def stopsZealotProduction(isZealot: Boolean, mutalisksLikely: Boolean, gas: Int): Boolean =
-    isZealot && mutalisksLikely && gas > mutaliskZealotStopGas
+  /** Zealot-stop kernel (pure flags for the suite): keyed on the
+    * LIVE mutalisk count at the cannon-floor tier-one threshold -
+    * the same "enemy is on mutalisks" definition as the cannon
+    * floor, so the two muta defenses cannot drift apart (the
+    * ever-shown likely-flag would gate zealots forever after one
+    * scouted spire, whatever the Zerg actually built). */
+  def stopsZealotProduction(isZealot: Boolean, enemyMutaliskCount: Int, gas: Int): Boolean =
+    isZealot && enemyMutaliskCount >= mutaliskTierOneCount && gas > mutaliskZealotStopGas
 
   /** Mutalisk-count tiers for base cannon minimums (owner order
     * 2026-12-23): at/above tier one every base holds a cannon. */
