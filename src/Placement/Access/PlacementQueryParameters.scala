@@ -42,6 +42,7 @@ class PlacementQueryParameters {
     if ( ! tile.forall(otherParameters.tile.contains))          return false
     if ( ! otherParameters.tile.forall(tile.contains))          return false
     if (farTiles != otherParameters.farTiles)                   return false
+
     true
   }
 
@@ -173,9 +174,11 @@ class PlacementQueryParameters {
 
   // Hard radius around an anchor tile. Chebyshev keeps it cheap: no path
   // queries and no pathfinding cost in the per-frame placement sweep.
-  protected def acceptFar(foundation: Foundation): Boolean = farTiles.forall {
-    case (anchor, tiles) => PlacementQueryParameters.farEnough(foundation.tile.tileDistanceChebyshev(anchor), tiles)
-  }
+  // Wall-ins, town halls and gas are exempt (see farBanApplies).
+  protected def acceptFar(foundation: Foundation): Boolean =
+    ! PlacementQueryParameters.farBanApplies(labelYes, building) || farTiles.forall {
+      case (anchor, tiles) => PlacementQueryParameters.farEnough(foundation.tile.tileDistanceChebyshev(anchor), tiles)
+    }
 
   def accept(foundation: Foundation): Boolean = (
     acceptWidth(foundation)
@@ -208,4 +211,14 @@ object PlacementQueryParameters {
     * at least minimumTiles (Chebyshev) from the anchor is far enough. */
   def farEnough(distanceTiles: Int, minimumTiles: Int): Boolean =
     distanceTiles >= minimumTiles
+
+  /** Whether the choke keep-off binds this query at all (pure kernel
+    * for the suite): wall-ins live on the choke, town halls anchor
+    * expansions, and gas sits on its geyser - all three dodge. Read
+    * at accept time because callers set the Wall label only after
+    * construction (resetDefaults cannot see it). */
+  def farBanApplies(labelYes: Seq[PlaceLabels.PlaceLabel], building: Option[UnitClass]): Boolean =
+    ! labelYes.contains(PlaceLabels.Wall) &&
+    ! labelYes.contains(PlaceLabels.TownHall) &&
+    ! building.exists(_.isGas)
 }

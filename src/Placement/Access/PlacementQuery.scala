@@ -43,6 +43,7 @@ class PlacementQuery {
     requirements.zone     = Seq.empty
     requirements.base     = Seq.empty
     requirements.tile     = Seq.empty
+    requirements.farTiles = Seq.empty
     preferences.width     = requirements.width
     preferences.height    = requirements.height
     preferences.building  = Some(building)
@@ -51,6 +52,7 @@ class PlacementQuery {
     preferences.zone      = Seq.empty
     preferences.base      = With.geography.ourBases
     preferences.tile      = Seq.empty
+    preferences.farTiles  = Seq.empty
 
     if (Seq(Terran.Barracks, Terran.Factory, Protoss.Gateway, Protoss.RoboticsFacility).contains(building)) {
       preferences.labelYes = preferences.labelYes :+ PlaceLabels.GroundProduction
@@ -95,11 +97,11 @@ class PlacementQuery {
    * within six tiles of our main choke center - a lone building
    * halfway down the ramp only gives the enemy something to shoot
    * while our army babysits supply and cannot walk out past it.
-   * Wall-ins are exempt: by definition they live on the choke.
+   * Wall-ins, town halls and gas are exempt at accept time
+   * (PlacementQueryParameters.farBanApplies): their labels are set
+   * by callers after construction, so no check here can see them.
    */
   private def keepOffMainChoke(query: PlacementQuery): PlacementQuery = {
-    if (query.preferences.labelYes.contains(PlaceLabels.Wall)) return query
-
     Chokes.mainChoke.foreach(choke =>
       query.requireFar(choke.pixelCenter.walkableTile, PlacementQuery.mainChokeClearTiles))
     query

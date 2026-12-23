@@ -8,9 +8,10 @@ import Placement.Access.{PlacementQuery, PlacementQueryParameters}
  * choke part only): every choke center on the map bans its
  * four-tile Chebyshev disc for base Pylons, so a Supply Pylon
  * never sits in the pass where Zealots must defend it and our
- * own army cannot walk out past it. Walls and cannon rushes
- * place their own Pylons and are unaffected (they do not flow
- * through this default). The First/Second/Supply case system
+ * own army cannot walk out past it. Plain default Pylon queries
+ * inherit this ban (including proxy/cannon-rush pylons built as
+ * plain PlacementQuery(Pylon)); Wall-labeled queries dodge it at
+ * accept time. The First/Second/Supply case system
  * and natural-hug rules from f/step-a are deliberately not
  * ported here - choke clearance is the reported failure.
  */
