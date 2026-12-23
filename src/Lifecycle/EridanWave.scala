@@ -160,8 +160,10 @@ class EridanWave extends DefaultBWListener {
     // (stale score screen on attach) must not kill a fresh session.
     if (Lifecycle.Launch.GameLauncherFactory.isWineSession() && With.frame > 120) {
       System.out.println(f"Exiting after game end at frame ${With.frame}")
-      With.logger.debug(f"Exiting after game end at frame ${With.frame}")
-      With.logger.flush()
+      try {
+        With.logger.debug(f"Exiting after game end at frame ${With.frame}")
+        With.logger.flush()
+      } catch { case exception: Exception => }
       System.exit(0)
     }
   }

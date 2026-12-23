@@ -15,17 +15,23 @@ class Logger {
   private var errorOcurred = false
   
   def flush(): Unit = {
-    var opponents: String = ""
+    // Diagnostics never throw into gameplay: a missing/unwritable
+    // write directory (scbw container layouts) must not propagate -
+    // onEnd's exit-after-game path flushes right before System.exit.
     try {
-      opponents = With.enemies.map(_.name).mkString("-")
+      var opponents: String = ""
+      try {
+        opponents = With.enemies.map(_.name).mkString("-")
+      } catch { case exception: Exception => }
+
+      val filename = f"${With.bwapiData.write}$opponents${?(errorOcurred, ".error", ".normal")}.log.txt"
+      val file = new File(filename)
+      file.getParentFile.mkdirs()
+      val printWriter = new PrintWriter(file)
+      printWriter.write(logMessages.mkString("\r\n"))
+      printWriter.write(performanceMessages.mkString("\r\n"))
+      printWriter.close()
     } catch { case exception: Exception => }
-    
-    val filename = f"${With.bwapiData.write}$opponents${?(errorOcurred, ".error", ".normal")}.log.txt"
-    val file = new File(filename)
-    val printWriter = new PrintWriter(file)
-    printWriter.write(logMessages.mkString("\r\n"))
-    printWriter.write(performanceMessages.mkString("\r\n"))
-    printWriter.close()
   }
 
   private val lastInstance = new mutable.HashMap[String, Int]
