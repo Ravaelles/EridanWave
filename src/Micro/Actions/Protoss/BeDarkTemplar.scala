@@ -5,7 +5,7 @@ import Mathematics.Maff
 import Micro.Actions.Action
 import Micro.Agency.{Commander, UnitBehavior}
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
-import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import ProxyBwapi.UnitTracking.AliveEnemyTargets
 
 object BeDarkTemplar extends Action with UnitBehavior {
@@ -36,6 +36,24 @@ object BeDarkTemplar extends Action with UnitBehavior {
   def workerSwingReady(cooldownLeft: Int): Boolean =
     cooldownLeft <= workerSwingCooldown
 
+  /** Deconflicted pick (pure for the suite): the weakest candidate
+    * no mate has already claimed wins; when every candidate is
+    * claimed, the weakest claimed one still wins. Two DTs picking
+    * the same weakest worker in lockstep body-block each other at
+    * its pixel and neither lands a swing (BetaStar trace: chains
+    * identical frame-for-frame, then ~1400 frames of nothing). */
+  def pickByHealthSkippingMateTargets[T](candidates: Seq[T], mateTargeted: T => Boolean, health: T => Int): Option[T] =
+    Maff.minBy(candidates)(c => (mateTargeted(c), health(c)))
+
+  /** Target pick seam: candidates minus mate claims (other DTs'
+    * presumptive targets), weakest first. */
+  private def pickTarget(unit: FriendlyUnitInfo, candidates: Seq[UnitInfo]): Option[UnitInfo] = {
+    val mateTargets = With.units.ours.view
+      .filter(u => u.alive && Protoss.DarkTemplar(u) && u.id != unit.id)
+      .flatMap(_.presumptiveTarget).map(_.id).toSet
+    pickByHealthSkippingMateTargets(candidates, (c: UnitInfo) => mateTargets.contains(c.id), (c: UnitInfo) => c.totalHealth)
+  }
+
   override def allowed(unit: FriendlyUnitInfo): Boolean = Protoss.DarkTemplar(unit)
 
   override protected def perform(unit: FriendlyUnitInfo): Unit = {
@@ -44,8 +62,8 @@ object BeDarkTemplar extends Action with UnitBehavior {
     // also holds the mine snipe and cannon-safe legs below off this
     // frame (both check agent.toAttack).
     if (workerSwingReady(unit.cooldownLeft)) {
-      Maff.minBy(unit.matchups.targetsInRange.view.filter(t =>
-        t.isWorker && AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t)))(_.totalHealth)
+      pickTarget(unit, unit.matchups.targetsInRange.view.filter(t =>
+        t.isWorker && AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t)).toSeq)
         .foreach(target => {
           unit.agent.toAttack = Some(target)
           unit.agent.act(this)
@@ -88,9 +106,9 @@ object BeDarkTemplar extends Action with UnitBehavior {
         Maff.minBy(statics)(p.pixelDistanceEdge(_))
           .map(p.pixelDistanceEdge(_).toDouble / 32.0).getOrElse(Double.PositiveInfinity)
       if (mayEngagePastStatic(nearestStaticTilesTo(unit))) {
-        Maff.minBy(unit.matchups.targetsInRange.view.filter(t =>
+        pickTarget(unit, unit.matchups.targetsInRange.view.filter(t =>
           AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t)
-            && ! t.unitClass.isBuilding && mayEngagePastStatic(nearestStaticTilesTo(t))))(_.totalHealth)
+            && ! t.unitClass.isBuilding && mayEngagePastStatic(nearestStaticTilesTo(t))).toSeq)
           .foreach(target => {
             unit.agent.toAttack = Some(target)
             unit.agent.act(this)

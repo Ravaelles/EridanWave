@@ -5,6 +5,7 @@ import Information.Geography.Types.Base
 import Lifecycle.With
 import Macro.Facts.MacroFacts
 import Mathematics.Maff
+import Mathematics.Points.Pixel
 import Micro.Targeting.TargetScoring
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -93,7 +94,7 @@ class SquadDarkTemplar extends Squad {
     minute                = With.frame / (24.0 * 60),
     detectorProximities   = With.units.enemy.filter(IsMobileDetector).map(o => With.scouting.proximity(o.pixel)))
 
-  private def intendDTToBase(dt: FriendlyUnitInfo, base: Base): Unit = {
+  private def intendDTToBase(dt: FriendlyUnitInfo, base: Base, ordinal: Int): Unit = {
     val raidBases = (Seq(base) ++ dt.base.filter(_.owner.isEnemy)).distinct
     val workers   = raidBases.flatMap(_.enemies.filter(IsWorker))
     // Berserk verdict reads the PREVIOUS intent before intend() swaps
@@ -101,11 +102,19 @@ class SquadDarkTemplar extends Squad {
     // keeps a berserk DT berserk (review HIGH: computing it after
     // intend() read the fresh default and silently unlatched it).
     val berserk = shouldGoBerserk(dt, workers)
+    // Per-DT terminus along the mineral line + rotated target
+    // ranking: siblings at one base take different ground and
+    // different first workers instead of stacking in lockstep on
+    // the heart pixel and the same weakest target.
     dt.intend(this)
       .setCanFlee( ! berserk)
-      .setTerminus(base.heart.center)
-      .setTargets(rankedTargetsAtBase(dt, raidBases, workers))
+      .setTerminus(SquadDarkTemplar.raidTerminus(base.heart.center, mineralCentroid(base), ordinal))
+      .setTargets(SquadDarkTemplar.rotateTargets(rankedTargetsAtBase(dt, raidBases, workers), ordinal))
   }
+
+  /** Mineral-line centroid for the raid terminus seam. */
+  private def mineralCentroid(base: Base): Option[Pixel] =
+    if (base.minerals.isEmpty) None else Some(Maff.centroid(base.minerals.view.map(_.pixel)))
 
   /** What the DT should attack at this base, first non-empty tier wins:
     * workers only (once the enemy has mobile detection), detectors already
@@ -170,16 +179,22 @@ class SquadDarkTemplar extends Squad {
     unassignedDTs.addAll(units)
     val firstBase = bases.head
     var iDt = 0
+    val assignedPerBase = scala.collection.mutable.Map.empty[Base, Int]
+    def nextOrdinal(b: Base): Int = {
+      val n = assignedPerBase.getOrElse(b, 0)
+      assignedPerBase(b) = n + 1
+      n
+    }
     while (unassignedDTs.nonEmpty) {
       var base = bases.headOption.getOrElse(firstBase)
       val dt   = nearestDT(unassignedDTs, base)
       if (base.isEnemy && ! base.owner.isZerg) {
-        intendDTToBase(dt, base)
+        intendDTToBase(dt, base, nextOrdinal(base))
       } else {
         bases -= base
         if (divisions.isEmpty) {
           if (waitForBackstab) base = backstabExpansion(iDt).getOrElse(base)
-          intendDTToBase(dt, base)
+          intendDTToBase(dt, base, nextOrdinal(base))
         } else {
           intendDTToDivision(dt, divisions)
         }
@@ -270,4 +285,34 @@ object SquadDarkTemplar {
       .sortBy(health)
       .sortBy(distancePx)
       .sortBy(remainingCompletionFrames)
+
+  /** Per-DT raid terminus spacing along the mineral line, in px. */
+  val raidSpacingPx: Int = 96
+
+  /** Raid terminus (pure pixels for the suite): the mineral-line
+    * centroid stepped sideways per sibling ordinal (perpendicular
+    * to the heart-to-minerals axis), so DTs raiding one base spread
+    * along the line instead of converging on the heart pixel.
+    * No minerals scouted: heart fallback, still spread per ordinal. */
+  def raidTerminus(heart: Pixel, mineralCentroid: Option[Pixel], ordinal: Int): Pixel = {
+    val center = mineralCentroid.getOrElse(heart)
+    val axisX = center.x - heart.x
+    val axisY = center.y - heart.y
+    val len = math.sqrt(axisX * axisX + axisY * axisY)
+    val (perpX, perpY) = if (len < 1.0) (0.0, 1.0) else (-axisY / len, axisX / len)
+    center.add(Pixel(
+      (perpX * raidSpacingPx * ordinal).round.toInt,
+      (perpY * raidSpacingPx * ordinal).round.toInt))
+  }
+
+  /** Rotate ranked raid targets per sibling (pure for the suite):
+    * sibling k leads with the (k+1)-th ranked target, so DTs at one
+    * base do not stack on the same first worker in lockstep. */
+  def rotateTargets[T](targets: Seq[T], by: Int): Seq[T] = {
+    if (targets.isEmpty) targets
+    else {
+      val k = ((by % targets.size) + targets.size) % targets.size
+      targets.drop(k) ++ targets.take(k)
+    }
+  }
 }

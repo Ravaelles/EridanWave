@@ -109,4 +109,24 @@ class SquadDarkTemplarSuite extends AnyFunSuite {
     assert(rank(tied) == Seq("first", "second"))
     assert(rank(Seq.empty).isEmpty)
   }
+
+  test("raid terminus spreads sibling DTs along the mineral line instead of one shared pixel") {
+    import Mathematics.Points.Pixel
+    val heart = Pixel(0, 0)
+    // mineral centroid due east of the heart: siblings step north along the line
+    assert(SquadDarkTemplar.raidTerminus(heart, Some(Pixel(300, 0)), ordinal = 0) == Pixel(300, 0))
+    assert(SquadDarkTemplar.raidTerminus(heart, Some(Pixel(300, 0)), ordinal = 1) == Pixel(300, 96))
+    assert(SquadDarkTemplar.raidTerminus(heart, Some(Pixel(300, 0)), ordinal = 2) == Pixel(300, 192))
+    // no minerals scouted: fall back to the heart, still spread per ordinal
+    assert(SquadDarkTemplar.raidTerminus(heart, None, ordinal = 0) == Pixel(0, 0))
+    assert(SquadDarkTemplar.raidTerminus(heart, None, ordinal = 2) == Pixel(0, 192))
+  }
+
+  test("ranked raid targets rotate per sibling so two DTs do not stack on one worker") {
+    val targets = Seq("w1", "w2", "w3")
+    assert(SquadDarkTemplar.rotateTargets(targets, by = 0) == targets)
+    assert(SquadDarkTemplar.rotateTargets(targets, by = 1).head == "w2")
+    assert(SquadDarkTemplar.rotateTargets(targets, by = 3) == targets)
+    assert(SquadDarkTemplar.rotateTargets(Seq.empty[String], by = 2).isEmpty)
+  }
 }

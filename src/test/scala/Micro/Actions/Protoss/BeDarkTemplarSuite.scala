@@ -26,4 +26,14 @@ class BeDarkTemplarSuite extends AnyFunSuite {
     assert( ! BeDarkTemplar.workerSwingReady(cooldownLeft = 6))
     assert( ! BeDarkTemplar.workerSwingReady(cooldownLeft = 24))
   }
+
+  test("target pick prefers an untargeted worker over a mate's weaker one") {
+    // (health, mateTargeted): the untargeted 60hp worker beats the
+    // mate-claimed 40hp one; with every candidate claimed, weakest wins.
+    val candidates = Seq((60, false), (40, true))
+    assert(BeDarkTemplar.pickByHealthSkippingMateTargets(candidates, (c: (Int, Boolean)) => c._2, (c: (Int, Boolean)) => c._1).contains((60, false)))
+    val allClaimed = Seq((60, true), (40, true))
+    assert(BeDarkTemplar.pickByHealthSkippingMateTargets(allClaimed, (c: (Int, Boolean)) => c._2, (c: (Int, Boolean)) => c._1).contains((40, true)))
+    assert(BeDarkTemplar.pickByHealthSkippingMateTargets(Seq.empty[(Int, Boolean)], (c: (Int, Boolean)) => c._2, (c: (Int, Boolean)) => c._1).isEmpty)
+  }
 }
