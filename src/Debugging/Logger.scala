@@ -14,24 +14,35 @@ class Logger {
   private val performanceMessages = new ListBuffer[String]
   private var errorOcurred = false
   
+  private val lock = new Object
+
   def flush(): Unit = {
-    // Diagnostics never throw into gameplay: a missing/unwritable
-    // write directory (scbw container layouts) must not propagate -
-    // onEnd's exit-after-game path flushes right before System.exit.
+    // Diagnostics never throw into gameplay: content is built under
+    // lock before the file opens, the writer always closes, and
+    // failures surface on stderr instead of eating onEnd's exit.
     try {
       var opponents: String = ""
       try {
         opponents = With.enemies.map(_.name).mkString("-")
       } catch { case exception: Exception => }
 
-      val filename = f"${With.bwapiData.write}$opponents${?(errorOcurred, ".error", ".normal")}.log.txt"
+      val safeOpponents = opponents.replaceAll("[^A-Za-z0-9._-]", "_")
+      val (messages, performance, failed) = lock.synchronized {
+        (logMessages.mkString("\r\n"), performanceMessages.mkString("\r\n"), errorOcurred)
+      }
+      val filename = f"${With.bwapiData.write}$safeOpponents${?(failed, ".error", ".normal")}.log.txt"
       val file = new File(filename)
       file.getParentFile.mkdirs()
       val printWriter = new PrintWriter(file)
-      printWriter.write(logMessages.mkString("\r\n"))
-      printWriter.write(performanceMessages.mkString("\r\n"))
-      printWriter.close()
-    } catch { case exception: Exception => }
+      try {
+        printWriter.write(messages)
+        printWriter.write(performance)
+      } finally {
+        printWriter.close()
+      }
+    } catch {
+      case exception: Exception => System.err.println(f"Logger flush failed: $exception")
+    }
   }
 
   private val lastInstance = new mutable.HashMap[String, Int]
@@ -57,7 +68,7 @@ class Logger {
   }
   
   def error(message: String): Unit = {
-    errorOcurred = true
+    lock.synchronized { errorOcurred = true }
     log(f"ERROR | $message")
   }
 
@@ -88,7 +99,7 @@ class Logger {
   
   private def log(message: String, chat: Boolean = true, logstd: Boolean = true, target: mutable.Buffer[String] = logMessages): Unit = {
     val logMessage = f"${With.frame} | ${Frames(With.frame)} | $message"
-    target.append(logMessage)
+    lock.synchronized { target.append(logMessage) }
     if (With.configuration.logstd && logstd) {
       System.err.println(logMessage)
     }

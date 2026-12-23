@@ -21,7 +21,7 @@ to bot projects; the rules below are learned from those failures.
 - Channels (change-only everywhere, so per-frame callers are free):
   manager (who drives), task (viewer Task tab = manager class),
   tooltip (top-level behavior), unit-line (decision reasons - the
-  "why"), orders (#Move@time legacy narrative), board state rows.
+  "why"; engine-order rows removed 2026-12-23), board state rows.
 - `enabled = cherryVis config && !umsMode`: UMS games emit NO trace.
   Owner/behavior probe notes (Probe "Owner"/"Action") exist precisely
   so UMS still shows who/where in probe logs. Keep that split.

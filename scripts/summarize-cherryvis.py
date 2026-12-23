@@ -57,7 +57,7 @@ def main(argv):
             game.get("map", "?"), game.get("game_duration_frames", 0),
             secs // 60, secs % 60, game.get("p0_win", "?")))
 
-    moves, holds, acts, engine, kills = Counter(), Counter(), Counter(), Counter(), []
+    moves, holds, acts, kills = Counter(), Counter(), Counter(), []
     for uid, rows in logs.items():
         for r in rows:
             m = r.get("message", "")
@@ -68,7 +68,9 @@ def main(argv):
             elif m.startswith("Killed") or m.startswith("Died"):
                 kills.append((r.get("frame", 0), uid, m))
             elif m.startswith("#"):
-                engine[m.split("@")[0]] += 1
+                # Legacy engine-order rows: counted nowhere since the
+                # channel was removed; ignore rather than mislabel as acts.
+                pass
             else:
                 acts[m] += 1
 
@@ -84,10 +86,6 @@ def main(argv):
         print("--- acts ---")
         for m, n in acts.most_common(limit):
             print("%5dx %s" % (n, m[:100]))
-    if engine:
-        print("--- engine orders ---")
-        for m, n in engine.most_common(8):
-            print("%5dx %s" % (n, m[:80]))
     if kills:
         print("--- kills ---")
         for frame, uid, m in sorted(kills)[:limit]:

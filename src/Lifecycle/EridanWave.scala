@@ -105,6 +105,16 @@ class EridanWave extends DefaultBWListener {
   }
 
   override def onEnd(isWinner: Boolean): Unit = {
+    // Watchdog backstop: any hang in the summary/trace/flush writes
+    // below still ends this Wine session (supervisor waits for JVM death).
+    val shouldExit = try { Lifecycle.Launch.GameLauncherFactory.isWineSession() && With.frame > 120 } catch { case _: Throwable => false }
+    if (shouldExit) {
+      val watchdog = new Thread(() => {
+        try { Thread.sleep(45000); System.exit(0) } catch { case _: Throwable => }
+      })
+      watchdog.setDaemon(true)
+      watchdog.start()
+    }
     tryCatch(() => {
       With.logger.debug(f"Game ended in ${?(isWinner, "victory", "defeat")}")
       With.history.onEnd(isWinner)
@@ -151,6 +161,9 @@ class EridanWave extends DefaultBWListener {
       try { if (With.configuration != null && With.configuration.debugging && With.configuration.simviz) Debugging.CombatVisIO.terminateVisualizer() } catch { case exception: Exception => With.logger.quietlyOnException(exception) }
       With.logger.flush()
     })
+    // Flush even when the summary body threw: non-Wine sessions have
+    // no second flush, and With.onStart replaces the Logger next game.
+    try { With.logger.flush() } catch { case _: Throwable => }
     // Single-session Wine runs: the end of the match is the end of the
     // process tree (Atlantis parity). The supervisor waits for this JVM to
     // die and then tears the session down; without it the script sits in
@@ -158,12 +171,12 @@ class EridanWave extends DefaultBWListener {
     // running: the next match reuses this process.
     // Guarded by frame count: an onEnd delivered without a game ever running
     // (stale score screen on attach) must not kill a fresh session.
-    if (Lifecycle.Launch.GameLauncherFactory.isWineSession() && With.frame > 120) {
-      System.out.println(f"Exiting after game end at frame ${With.frame}")
+    if (shouldExit) {
       try {
+        System.out.println(f"Exiting after game end at frame ${With.frame}")
         With.logger.debug(f"Exiting after game end at frame ${With.frame}")
         With.logger.flush()
-      } catch { case exception: Exception => }
+      } catch { case _: Throwable => }
       System.exit(0)
     }
   }
