@@ -44,8 +44,11 @@ the mistakes with the tests. For every suite, before trusting it:
   finish, DeathWatch into Agent.recordAct/onFrame/onUnitDestroy.
 - Separation: LANDED 2026-12-23 pure (Mathematics/Separation).
 - MacroSim (scheduling sim; bigger port, check its seams first)
-- UnitBehaviorLog, BehaviorLog (file forensics loggers; also
-  unblocks the focus-log ritual removed from tools.md)
+- UnitBehaviorLog, BehaviorLog: LANDED 2026-12-23 (f/k) with
+  suites adapted at the reset seam (CherryVis.initialize);
+  wired into Agent.execute's chain flush (by-name chain, zero
+  cost unarmed / on ladder). Focus-log ritual restored in
+  tools.md.
 - Then the long tail by ascending missing-import count, one
   class at a time, compile-verdict before and after each batch.
 

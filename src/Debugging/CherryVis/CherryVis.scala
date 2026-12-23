@@ -61,6 +61,8 @@ object CherryVis {
     Micro.Actions.Protoss.Detector.BeDetector.reset()
     Debugging.ErrorLedger.reset()
     Debugging.DeathWatch.reset()
+    Debugging.BehaviorLog.reset()
+    Debugging.UnitBehaviorLog.reset()
     Utilities.Latches.resetAll()
     Debugging.FormationPathAudit.reset()
     lastStrategy = ""

@@ -49,6 +49,10 @@
 - `python3 scripts/probe.py <normal.log> [--unit ID] [--key KEY]`
   (per-unit chains on traceless UMS: `Act`, `Move`, `Sim`, `Form`,
   `Hold`, `Target`; `probe.txt` arm keys).
+- Focus-flap forensics on UMS: `bwapi-data/write/unit-focus.log`
+  (auto-picked oldest dragoon/warrior hull, change-only) and `behavior.log`
+  (every frame for units armed via `behavior.txt` ids or `*`, read
+  back with `python3 scripts/detect-cycles.py`).
 - `bash scripts/run.sh --map=... --formation-audit` +
   `python3 scripts/formation-audit.py` (flag-gated pack/slot tally).
 - After moving a class across packages: `mvn -o clean` (stale zinc
