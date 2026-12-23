@@ -21,11 +21,24 @@ class TargetSuite extends AnyFunSuite {
     assert( ! OverlordSnipe.withinSuppressorTiles(distPx = OverlordSnipe.combatNearTiles * 32.0 + 1.0))
   }
 
-  test("point-blank static defense outranks workers only inside two tiles") {
+  test("point-blank anti-ground defense outranks workers within two edge tiles, inclusive") {
     assert(Target.pointBlankDefenseTiles == 2.0)
-    assert(Target.pointBlankDefense(distPx = 63.0, isStaticDefense = true))
-    assert(Target.pointBlankDefense(distPx = 0.0, isStaticDefense = true))
-    assert( ! Target.pointBlankDefense(distPx = 64.0, isStaticDefense = true))
-    assert( ! Target.pointBlankDefense(distPx = 10.0, isStaticDefense = false))
+    assert(Target.pointBlankDefense(distPx = 64.0, isAntiGroundDefense = true))
+    assert(Target.pointBlankDefense(distPx = 63.0, isAntiGroundDefense = true))
+    assert(Target.pointBlankDefense(distPx = 0.0, isAntiGroundDefense = true))
+    assert( ! Target.pointBlankDefense(distPx = 65.0, isAntiGroundDefense = true))
+    assert( ! Target.pointBlankDefense(distPx = 10.0, isAntiGroundDefense = false))
+  }
+
+  test("anti-ground defense classes include creep colonies, exclude air-only and support buildings") {
+    assert(ProxyBwapi.Races.Zerg.CreepColony.isAntiGroundDefense)
+    assert(ProxyBwapi.Races.Zerg.SunkenColony.isAntiGroundDefense)
+    assert(ProxyBwapi.Races.Protoss.PhotonCannon.isAntiGroundDefense)
+    assert(ProxyBwapi.Races.Terran.Bunker.isAntiGroundDefense)
+    // Missile Turret is air-only in the BWAPI data model (no ground damage)
+    assert( ! ProxyBwapi.Races.Terran.MissileTurret.isAntiGroundDefense)
+    assert( ! ProxyBwapi.Races.Zerg.SporeColony.isAntiGroundDefense)
+    assert( ! ProxyBwapi.Races.Protoss.ShieldBattery.isAntiGroundDefense)
+    assert( ! ProxyBwapi.Races.Protoss.Pylon.isAntiGroundDefense)
   }
 }

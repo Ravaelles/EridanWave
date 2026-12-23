@@ -33,13 +33,14 @@ object Target {
     attacker.agent.toAttack
   }
 
-  /** Point-blank static-defense radius, in tiles (owner order
-    * 2026-12-22): a defensive building this close outranks workers. */
+  /** Point-blank anti-ground defense radius, in edge tiles (owner
+    * order 2026-12-22, widened 2026-12-23): an enemy anti-ground
+    * building this close outranks workers and distant combat. */
   val pointBlankDefenseTiles: Double = 2.0
 
   /** Point-blank defense kernel (pure numbers for the suite). */
-  def pointBlankDefense(distPx: Double, isStaticDefense: Boolean): Boolean =
-    isStaticDefense && distPx < pointBlankDefenseTiles * 32.0
+  def pointBlankDefense(distPx: Double, isAntiGroundDefense: Boolean): Boolean =
+    isAntiGroundDefense && distPx <= pointBlankDefenseTiles * 32.0
 
   private def hasCombatPriority(unit: UnitInfo): Boolean = {
     unit.unitClass.attacksOrCastsOrDetectsOrTransports
@@ -57,8 +58,8 @@ object Target {
     val strataUnfilteredInRange = ?(
       targetInRange,
       Seq(
-        // Mirrors best(): box-edge distance, combat priority, in range, accelerates demise.
-        (true, matchups.view.filter(t => pointBlankDefense(attacker.pixelDistanceEdge(t).toDouble, t.unitClass.isStaticDefense)).filter(hasCombatPriority).filter(attacker.inRangeToAttack).filter(acceleratesDemise(attacker, _))),
+        // Mirrors best(): box-edge distance, in range, accelerates demise.
+        (true, matchups.view.filter(t => pointBlankDefense(attacker.pixelDistanceEdge(t).toDouble, t.unitClass.isAntiGroundDefense)).filter(attacker.inRangeToAttack).filter(acceleratesDemise(attacker, _))),
         (true, assigned.view.filter(hasCombatPriority).filter(attacker.inRangeToAttack).filter(acceleratesDemise(attacker, _))),
         (true, matchups.view.filter(hasCombatPriority).filter(attacker.inRangeToAttack).filter(acceleratesDemise(attacker, _))),
         (true, assigned.view.filter(hasCombatPriority).filter(attacker.inRangeToAttack)),
@@ -87,15 +88,14 @@ object Target {
     val targetInRange = attacker.matchups.targetsInRange.exists(hasCombatPriority)
     var output: Option[UnitInfo] = None
     if (targetInRange) {
-      // Point-blank static defense first (owner order 2026-12-22):
-      // a cannon/sunken/turret inside two tiles is the most dangerous
-      // single structure beside us - it dies before any worker.
-      val closeDefense = matchups.filter(t => pointBlankDefense(attacker.pixelDistanceEdge(t).toDouble, t.unitClass.isStaticDefense))
+      // Point-blank anti-ground defense first: prefiltered by class+distance
+      // (Creep Colonies included), so no combat-priority term is needed.
+      val closeDefense = matchups.filter(t => pointBlankDefense(attacker.pixelDistanceEdge(t).toDouble, t.unitClass.isAntiGroundDefense))
       if (closeDefense.nonEmpty) {
         // Accelerates-demise required here too: a doomed cannon must not
         // steal volleys from undoomed combat; the accel=false strata
         // below still pick it before any worker.
-        output = bestInStratum(attacker, closeDefense, allFilters, rankByScore = true, requireCombatPriority = true, requireInRange = true, requireAcceleratesDemise = true)
+        output = bestInStratum(attacker, closeDefense, allFilters, rankByScore = true, requireCombatPriority = false, requireInRange = true, requireAcceleratesDemise = true)
         if (output.isDefined) return output
       }
 

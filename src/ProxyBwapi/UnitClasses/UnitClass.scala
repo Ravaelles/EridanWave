@@ -200,6 +200,11 @@ final case class UnitClass(base: UnitType) extends UnitClassProxy(base) with Uni
   lazy val isFarm               : Boolean = this == Terran.SupplyDepot || this == Protoss.Pylon || this == Zerg.Overlord
   lazy val isTownHall           : Boolean = isResourceDepot
   lazy val isStaticDefense      : Boolean = isBuilding && (canAttack || this == Terran.Bunker || this == Protoss.ShieldBattery)
+  // Anti-ground defense buildings (owner order 2026-12-23): static
+  // buildings that threaten ground units, Creep Colonies included
+  // (they attack nothing yet but are the Sunken-to-be), class-level -
+  // a building still under construction qualifies by its class.
+  lazy val isAntiGroundDefense  : Boolean = isBuilding && (attacksGround || this == Terran.Bunker || this == Zerg.CreepColony)
   lazy val isTransport          : Boolean = spaceProvided > 0 && isFlyer && this != Protoss.Carrier
   lazy val powers               : Boolean = this == Protoss.Pylon
   lazy val affectedByDarkSwarm  : Boolean = ! Vector(
