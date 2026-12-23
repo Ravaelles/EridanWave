@@ -71,6 +71,18 @@ object FightOrFlee extends Action {
         && ally.energy > 20
         && ally.pixelDistanceEdge(u, u.presumptiveTarget.map(u.pixelToFireAtSimple).getOrElse(u.pixel)) < 72))
 
+    // Too hurt to trade (owner order 2026-12-23): below the race
+    // floor the warrior stands down instead of feeding the fight.
+    decide(false, "TooHurtToFight", () => tooHurtToFight(
+      isWarrior = u.unitClass.isWarrior,
+      totalHealth = u.totalHealth,
+      enemyIsProtoss = With.enemies.exists(_.isProtoss),
+      enemyIsZerg = With.enemies.exists(_.isZerg)))
+
+    // Base anchor: far from the main base with a small weak army,
+    // walk home instead of fighting at the choke.
+    decide(false, "BaseHug", () => BaseHug.active && BaseHug.farFromAnchor(BaseHug.anchorDistanceTiles(u)))
+
     if (decision.isDefined) {
       u.agent.shouldFight = decision.get
     } else {
@@ -79,6 +91,16 @@ object FightOrFlee extends Action {
     if (With.configuration.debugging && With.configuration.logCombatForecasts) Debugging.CombatForecastDiagnostics.decision(u)
   }
   
+  /** Fight HP floors (owner order 2026-12-23): below these total
+    * health points a warrior stands down - 33 against Protoss,
+    * 22 against Zerg. Non-warriors are Gather's supported() gate. */
+  val fightHpVsProtoss: Int = 33
+  val fightHpVsZerg: Int = 22
+
+  /** Too-hurt kernel (pure flags for the suite). */
+  def tooHurtToFight(isWarrior: Boolean, totalHealth: Int, enemyIsProtoss: Boolean, enemyIsZerg: Boolean): Boolean =
+    isWarrior && ((enemyIsProtoss && totalHealth < fightHpVsProtoss) || (enemyIsZerg && totalHealth < fightHpVsZerg))
+
   private def applyEstimation(unit: FriendlyUnitInfo): Unit = {
     if (unit.combatForecast.isEmpty) {
       // Important for things which care about unit willingness to trot around
