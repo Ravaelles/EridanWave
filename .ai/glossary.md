@@ -71,3 +71,17 @@ cannot guess. File pointers are to this tree.
   tick; units execute every frame. Same-frame vintage matters:
   a decider read at tactic tick can be stale by micro time
   (the old branch's flap factory).
+- **AttackPosture** — diagnostic label (Fight/Withdraw/HoldLine/
+  Regroup) derived by `Tactic/AttackPosture.of` from squad mode,
+  fight consensus and engaged fraction; steers nothing itself.
+- **PvZ fight gate** — macro-PvZ latch (`PvZFightGate`): under 7
+  combat units at ASU ≤135 the army refuses forecast fights until
+  ASU ≥145. Hull-level `shouldFight` only (see its header).
+- **building stickiness** — last frame's building target stands
+  over re-picks while valid, hittable, within 15 tiles and no
+  enemy combat/defense within 15 tiles (`Target.stickyBuilding`).
+- **point-blank defense** — enemy defense building within 2 edge
+  tiles outranks workers/combat in `Target.best`
+  (`isPointBlankThreat`: anti-ground buildings incl. Creep
+  Colonies, plus anti-air buildings; `canAttack` makes it
+  attacker-relative downstream).

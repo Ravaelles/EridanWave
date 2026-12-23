@@ -19,11 +19,13 @@ import Tactic.Squads.AttackModes.AttackMode
  */
 object AttackPosture {
 
-  /** Posture mapping (pure kernel for the suite): ContainArmy
-    * holds the line; a non-fighting squad in contact withdraws;
-    * no contact yet regroups; everything else fights. */
-  def of(mode: AttackMode, fightConsensus: Boolean, engaged01: Double): String =
-    if (mode == AttackModes.ContainArmy) "HoldLine"
+  /** Posture mapping (pure kernel for the suite): no squad at
+    * all regroups; ContainArmy holds the line; a non-fighting
+    * squad in contact withdraws; no contact yet regroups;
+    * everything else fights. */
+  def of(mode: Option[AttackMode], fightConsensus: Boolean, engaged01: Double): String =
+    if (mode.isEmpty) "Regroup"
+    else if (mode.contains(AttackModes.ContainArmy)) "HoldLine"
     else if ( ! fightConsensus && engaged01 > 0.0) "Withdraw"
     else if ( ! fightConsensus) "Regroup"
     else "Fight"

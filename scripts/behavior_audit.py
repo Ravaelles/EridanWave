@@ -37,6 +37,8 @@ CYCLE_MIN_TRANSITIONS = 3
 # Attack action and #AttackUnit order are one event under two names.
 # ForceAttack stays distinct: it is a different leg answering a
 # different question, and merging it would hide the forced-window flap.
+# Order rows are legacy: current traces carry behavior classes only
+# (noteOrders removed 2026-12-23), this alias still parses old traces.
 ATTACK_ALIASES = {"attack", "attackunit"}
 
 # Melee blades hold ground instead of kiting; workers are not army.

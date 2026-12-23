@@ -37,8 +37,8 @@ to bot projects; the rules below are learned from those failures.
 ## Inventory: this tree vs f/step-a (2026-12-19)
 
 Already here: trace init/finish, noteOwner (manager), noteBehavior
-(tooltip), board, decision (unit-line), noteOrders (legacy orders
-channel f/step-a dropped in favor of decision+task), managerRows,
+(tooltip), board, decision (unit-line; engine-order rows removed
+2026-12-23, behavior classes only), managerRows,
 GameSummary score box, first-seen immediate record.
 
 Ported in stage 1-2 (this commit series):

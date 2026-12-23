@@ -7,8 +7,9 @@ Usage:
 
 Reads units_logs rows ({frame, message}) plus the sibling game_summary.json.
 Sections: game header, move-order counts per unit (the scout-smoothness
-signal: orders per minute + dedup holds), acts (FleeScourge, Hop, ...),
-engine orders (#...), kill rows with running balances. --unit restricts to
+signal: orders per minute + dedup holds; legacy traces only - current
+traces carry behavior classes, no engine-order rows), acts (FleeScourge,
+Hop, ...), kill rows with running balances. --unit restricts to
 one unit id; --acts prints the act histogram only.
 """
 import json
