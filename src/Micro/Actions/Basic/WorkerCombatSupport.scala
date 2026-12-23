@@ -1,19 +1,22 @@
 package Micro.Actions.Basic
 
+import Information.Geography.Types.Base
 import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Points.Pixel
-import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+
+import scala.collection.mutable
 
 /**
  * Pure worker-support rule with one game-aware seam: a miner joins a fight
  * only while a friendly warrior is actually fighting nearby. When the army
  * disengages no warrior is left fighting, so the miner withdraws too
  * instead of trading alone after the cluster has gone home. Joining
- * additionally needs the fight to already sit on our Zealots (miners
- * help blades, never duel alone past them) and the miner to hold at or
- * behind the alpha centroid's distance from home (never further out).
+ * additionally needs the fight to already sit on our warriors (any race -
+ * zealot, marine or zergling anchors; miners help the frontline, never
+ * duel alone past it) and the miner to hold at or behind the alpha
+ * centroid's distance from home (never further out).
  * (Ported from f/step-a; Steamhammer scatter fix.)
  */
 object WorkerCombatSupport {
@@ -30,17 +33,23 @@ object WorkerCombatSupport {
    */
   val fightHp: Int = 20
 
-  /** Enemies this close to any of our Zealots mean a fight worth joining, in tiles. */
-  val zealotAnchorTiles: Double = 3.0
+  /** Enemies this close to any of our warriors mean a fight worth joining, in tiles. */
+  val warriorAnchorTiles: Double = 3.0
+
+  /** Anchor-warrior read (pure flags for the suite): any race's fighting
+    * class anchors - the seam must never hard-code one race's melee unit,
+    * or other races' workers are permanently unsupported. */
+  def isAnchorWarrior(isWarrior: Boolean, isWorker: Boolean): Boolean =
+    isWarrior && ! isWorker
 
   def mayFight(fightingWarriorsNearby: Int, totalHealth: Int): Boolean =
     fightingWarriorsNearby > 0 && totalHealth > fightHp
 
-  /** An enemy this close to any of our Zealots (pure tiles for the suite):
-    * the blades already hold the fight, so the miner may join it. Anything
+  /** An enemy this close to any of our warriors (pure tiles for the suite):
+    * the frontline already holds the fight, so the miner may join it. Anything
     * further out is a solo duel the miner must not start. */
   def anchoredFight(enemyGapTiles: Double): Boolean =
-    enemyGapTiles <= zealotAnchorTiles
+    enemyGapTiles <= warriorAnchorTiles
 
   /** Not past the pack (pure tiles for the suite): the miner must stay at
     * or behind the alpha centroid's ground distance from home - walking
@@ -61,14 +70,51 @@ object WorkerCombatSupport {
   def pastLine(workerBaseTiles: Double, combatBaseTiles: Double): Boolean =
     workerBaseTiles > combatBaseTiles
 
-  /** Nearest live ground enemy to any of our Zealots, in tiles. */
-  private def nearestEnemyToZealots(): Double = {
-    val zealots = With.units.ours.view.filter(u => u.alive && Protoss.Zealot(u)).toSeq
-    if (zealots.isEmpty) return Double.PositiveInfinity
+  // Army-wide anchors are identical for every worker in a frame: memoize
+  // per frame (PvZFightGate/BaseHug pattern) instead of rescanning per
+  // worker call - supported() runs for every miner in Gather/Fight.
+  private var memoFrame: Int = Int.MinValue
+  private var memoNearestEnemyTiles: Double = Double.PositiveInfinity
+  private val memoFarthestByBase = mutable.HashMap.empty[Base, Double]
+
+  /** Per-game memo reset (frame numbers restart every game). */
+  def resetMemo(): Unit = {
+    memoFrame = Int.MinValue
+    memoNearestEnemyTiles = Double.PositiveInfinity
+    memoFarthestByBase.clear()
+  }
+
+  private def rollMemo(): Unit = {
+    if (memoFrame != With.frame) {
+      memoFrame = With.frame
+      memoNearestEnemyTiles = computeNearestEnemyToWarriors()
+      memoFarthestByBase.clear()
+    }
+  }
+
+  /** Nearest live ground enemy to any of our warriors, in tiles (memoized per frame). */
+  private def nearestEnemyToWarriors(): Double = {
+    rollMemo()
+    memoNearestEnemyTiles
+  }
+
+  private def computeNearestEnemyToWarriors(): Double = {
+    val warriors = With.units.ours.view.filter(u => u.alive && isAnchorWarrior(u.unitClass.isWarrior, u.unitClass.isWorker)).toSeq
+    if (warriors.isEmpty) return Double.PositiveInfinity
 
     With.units.enemy.view.filter(e => e.alive && ! e.unitClass.isFlyer).flatMap(e =>
-      zealots.map(z => e.pixelDistanceCenter(z.pixel) * Maff.inv32)).reduceOption(_ min _)
+      warriors.map(w => e.pixelDistanceCenter(w.pixel) * Maff.inv32)).reduceOption(_ min _)
       .getOrElse(Double.PositiveInfinity)
+  }
+
+  /** Farthest warrior's ground tiles from a base (memoized per frame per base). */
+  private def farthestWarriorTiles(base: Base): Double = {
+    rollMemo()
+    memoFarthestByBase.getOrElseUpdate(base,
+      With.units.ours.view
+        .filter(o => o.alive && isAnchorWarrior(o.unitClass.isWarrior, o.unitClass.isWorker))
+        .map(_.tile.groundTiles(base.heart).toDouble).reduceOption(_ max _)
+        .getOrElse(Double.NegativeInfinity))
   }
 
   /** Ground tiles from home: the miner's, then the alpha centroid's. */
@@ -78,12 +124,11 @@ object WorkerCombatSupport {
 
   def supported(worker: FriendlyUnitInfo): Boolean = mayFight(
     worker.matchups.allies.count(_.friendly.exists(ally =>
-      ally.unitClass.isWarrior
-      && ! ally.unitClass.isWorker
+      isAnchorWarrior(ally.unitClass.isWarrior, ally.unitClass.isWorker)
       && ally.agent.shouldFight
       && ally.pixelDistanceEdge(worker) <= supportPixels)),
     worker.totalHealth) &&
-    anchoredFight(nearestEnemyToZealots()) &&
+    anchoredFight(nearestEnemyToWarriors()) &&
     holdsLine(
       groundTilesFromHome(worker.pixel),
       groundTilesFromHome(With.tactics.attackSquad.centroidGround)) &&
@@ -102,11 +147,11 @@ object WorkerCombatSupport {
   private def pastFarthestWarrior(worker: FriendlyUnitInfo): Boolean = {
     val base = Maff.minBy(With.geography.ourBases)(b =>
       worker.tile.groundTiles(b.heart)).getOrElse(return false)
+
     val workerBaseTiles = worker.tile.groundTiles(base.heart).toDouble
-    val combatBaseTiles = With.units.ours.view.filter(o =>
-      o.alive && o.unitClass.isWarrior)
-      .map(_.tile.groundTiles(base.heart).toDouble).reduceOption(_ max _)
-      .getOrElse(return false)
+    val combatBaseTiles = farthestWarriorTiles(base)
+    if (combatBaseTiles == Double.NegativeInfinity) return false
+
     pastLine(workerBaseTiles, combatBaseTiles)
   }
 }

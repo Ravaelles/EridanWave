@@ -128,4 +128,7 @@ object StarEngineTags {
 
   /** Production: free gateway, power and resources in, hulls out. */
   object Production extends Tag("starengine.production")
+
+  /** Worker combat support: miners join anchored fights or withdraw. */
+  object Worker extends Tag("starengine.worker")
 }

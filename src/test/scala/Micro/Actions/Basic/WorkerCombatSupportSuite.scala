@@ -24,12 +24,19 @@ class WorkerCombatSupportSuite extends AnyFunSuite {
     assert(WorkerCombatSupport.supportPixels == 320.0)
   }
 
-  test("miners join a fight already at the blades, never a duel of their own") {
-    assert(WorkerCombatSupport.zealotAnchorTiles == 3.0)
+  test("miners join a fight already at our warriors, never a duel of their own") {
+    assert(WorkerCombatSupport.warriorAnchorTiles == 3.0)
     assert(WorkerCombatSupport.anchoredFight(3.0))
     assert(WorkerCombatSupport.anchoredFight(0.0))
     assert( ! WorkerCombatSupport.anchoredFight(3.1))
     assert( ! WorkerCombatSupport.anchoredFight(Double.PositiveInfinity))
+  }
+
+  test("any warrior anchors, whichever race: zealot, marine, zergling - never a worker or a non-warrior") {
+    assert(WorkerCombatSupport.isAnchorWarrior(isWarrior = true, isWorker = false))
+    assert( ! WorkerCombatSupport.isAnchorWarrior(isWarrior = true, isWorker = true))
+    assert( ! WorkerCombatSupport.isAnchorWarrior(isWarrior = false, isWorker = false))
+    assert( ! WorkerCombatSupport.isAnchorWarrior(isWarrior = false, isWorker = true))
   }
 
   test("miners never walk past the pack") {
