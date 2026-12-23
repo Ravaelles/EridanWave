@@ -259,6 +259,15 @@ trait MacroCounting {
     enemyHasShown(Zerg.Mutalisk, Zerg.Spire) || (enemyHasShown(Zerg.Lair) && ! enemyHasShown(Zerg.Hydralisk, Zerg.HydraliskDen, Zerg.Lurker, Zerg.LurkerEgg))
   }
 
+  /** Gas line for the mutalisk zealot stop (owner order
+    * 2026-12-23): above this banked gas, zealot pumps stop on a
+    * mutalisk transition - dragoons/corsairs take the gates. */
+  val mutaliskZealotStopGas: Int = 150
+
+  /** Zealot-stop kernel (pure flags for the suite). */
+  def stopsZealotProduction(isZealot: Boolean, mutalisksLikely: Boolean, gas: Int): Boolean =
+    isZealot && mutalisksLikely && gas > mutaliskZealotStopGas
+
   def enemyCarriersLikely: Boolean = {
     enemyHasShown(Protoss.Carrier, Protoss.Interceptor, Protoss.FleetBeacon) || enemyHasUpgrade(Protoss.CarrierCapacity)
   }

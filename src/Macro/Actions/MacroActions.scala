@@ -70,7 +70,11 @@ trait MacroActions extends MacroCounting {
     With.scheduler.request(this, RequestAutosupply)
   }
   def pump(unitClass: UnitClass, maximumTotal: Int = 400, maximumConcurrently : Int = 400): Unit = {
-    Pump(unitClass, maximumTotal, maximumConcurrently)
+    // Mutalisk transition (owner order 2026-12-23): with gas banked
+    // past 150, zealot pumps stop - dragoons take the gates instead.
+    if ( ! stopsZealotProduction(unitClass == Protoss.Zealot, enemyMutalisksLikely, gas)) {
+      Pump(unitClass, maximumTotal, maximumConcurrently)
+    }
   }
   def pumpWorkers(oversaturate: Boolean = false, maximumTotal: Int = 75, maximumConcurrently: Int = 2): Unit = {
     val builderCount = ?(With.self.isTerran, 3, ?(With.self.isZerg, 2, 0))
