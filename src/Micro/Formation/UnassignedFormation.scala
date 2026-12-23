@@ -26,7 +26,8 @@ case class UnassignedFormation(style: FormationStyle, slots: Map[UnitClass, Iter
     UnassignedFormation.assign(
       classUnits.map(_.pixel),
       slots.getOrElse(unitClass, Seq.empty).toSeq,
-      classUnits.map(u => previous.get(u)))
+      classUnits.map(u => previous.get(u)),
+      UnassignedFormation.tangentEnabled)
       .map { case (i, pixel) => classUnits(i) -> pixel }
   }
 
@@ -74,8 +75,20 @@ object UnassignedFormation {
     * the geometry itself barely moved. */
   val loyaltyRadiusPx: Int = 32
 
-  def assign(unitPixels: Seq[Pixel], slotPixels: Seq[Pixel], previousSlots: Seq[Option[Pixel]] = Seq.empty): Map[Int, Pixel] = {
+  /** A/B gate for tangent-order assignment (ums-batch --ab):
+    * env set by the batch arm, read once. Unset/0 = greedy+loyalty. */
+  lazy val tangentEnabled: Boolean =
+    scala.sys.env.get("ERIDANWAVE_TANGENT_ASSIGN").contains("1")
+
+  def assign(unitPixels: Seq[Pixel], slotPixels: Seq[Pixel], previousSlots: Seq[Option[Pixel]] = Seq.empty, tangent: Boolean = false): Map[Int, Pixel] = {
     if (unitPixels.isEmpty || slotPixels.isEmpty) return Map.empty
+
+    if (tangent) {
+      assignTangent(unitPixels, slotPixels) match {
+        case Some(result) => return result
+        case None => // pack among its slots: axis undefined, greedy below
+      }
+    }
 
     val centroid = unitPixels.foldLeft(Pixel(0, 0))(_ + _) / unitPixels.size
     val orderedSlots = slotPixels.sortBy(p => -p.pixelDistanceSquared(centroid))
@@ -98,5 +111,38 @@ object UnassignedFormation {
     // and stationEngage glues them to their nearest mate instead
     // of dressing onto a duplicated foreign slot.
     assigned.toMap
+  }
+
+  /** Tangent-order assignment (the old CrescentLine pairing, plan
+    * point 4): hulls and slots sorted by projection on the pack
+    * tangent (perpendicular to slot-centroid minus unit-centroid),
+    * paired in that order through the cheapest contiguous window,
+    * so neighbours keep neighbours and rebuilds cannot swap ranks.
+    * None when the centroids coincide (pack among its slots). */
+  private def assignTangent(unitPixels: Seq[Pixel], slotPixels: Seq[Pixel]): Option[Map[Int, Pixel]] = {
+    val unitCentroid = unitPixels.foldLeft(Pixel(0, 0))(_ + _) / unitPixels.size
+    val slotCentroid = slotPixels.foldLeft(Pixel(0, 0))(_ + _) / slotPixels.size
+    val axisX = (slotCentroid.x - unitCentroid.x).toDouble
+    val axisY = (slotCentroid.y - unitCentroid.y).toDouble
+    if (axisX * axisX + axisY * axisY < 32.0 * 32.0) return None
+
+    val tangentX = -axisY
+    val tangentY = axisX
+    val unitsOrdered = unitPixels.indices.sortBy(i => unitPixels(i).x * tangentX + unitPixels(i).y * tangentY)
+    val slotsOrdered = slotPixels.sortBy(p => p.x * tangentX + p.y * tangentY)
+    def pairCost(units: Seq[Int], slots: Seq[Pixel]): Int =
+      units.zip(slots).map { case (i, slot) => unitPixels(i).pixelDistanceSquared(slot) }.sum
+
+    if (slotsOrdered.size >= unitsOrdered.size) {
+      val window = (0 to slotsOrdered.size - unitsOrdered.size)
+        .map(offset => slotsOrdered.slice(offset, offset + unitsOrdered.size))
+        .minBy(pairCost(unitsOrdered, _))
+      Some(unitsOrdered.zip(window).toMap)
+    } else {
+      val window = (0 to unitsOrdered.size - slotsOrdered.size)
+        .map(offset => unitsOrdered.slice(offset, offset + slotsOrdered.size))
+        .minBy(pairCost(_, slotsOrdered))
+      Some(window.zip(slotsOrdered).toMap)
+    }
   }
 }

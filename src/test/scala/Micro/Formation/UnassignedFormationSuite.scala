@@ -86,4 +86,53 @@ class UnassignedFormationSuite extends AnyFunSuite {
   test("a single unit takes a single slot") {
     assert(UnassignedFormation.assign(Seq(Pixel(10, 10)), Seq(Pixel(20, 20))).get(0).contains(Pixel(20, 20)))
   }
+
+  test("tangent assignment pairs hulls and slots in the same tangent order (no crossing)") {
+    // slots shifted one step right of the hulls: left-to-right
+    // order is preserved, never crossed pairings
+    val units = Seq(Pixel(0, 0), Pixel(100, 0), Pixel(200, 0))
+    val slots = Seq(Pixel(150, 100), Pixel(250, 100), Pixel(350, 100))
+    val assigned = UnassignedFormation.assign(units, slots, Seq.empty, tangent = true)
+    assert(assigned(0) == Pixel(150, 100))
+    assert(assigned(1) == Pixel(250, 100))
+    assert(assigned(2) == Pixel(350, 100))
+  }
+
+  test("tangent order follows the rank when the whole arc slides a little") {
+    val units = Seq(Pixel(0, 0), Pixel(100, 0), Pixel(200, 0))
+    val before = UnassignedFormation.assign(units, Seq(Pixel(0, 100), Pixel(100, 100), Pixel(200, 100)), Seq.empty, tangent = true)
+    val after = UnassignedFormation.assign(units, Seq(Pixel(30, 100), Pixel(110, 100), Pixel(190, 100)), Seq.empty, tangent = true)
+    // every hull keeps its rank neighbour slot under the slide
+    assert(before.keySet == after.keySet)
+    assert(after(0).x < after(1).x && after(1).x < after(2).x)
+    assert(after(0) == Pixel(30, 100) && after(1) == Pixel(110, 100) && after(2) == Pixel(190, 100))
+  }
+
+  test("tangent assignment picks the cheapest contiguous window when slots outnumber hulls") {
+    val units = Seq(Pixel(0, 0), Pixel(100, 0))
+    val slots = Seq(Pixel(-100, 100), Pixel(0, 100), Pixel(100, 100), Pixel(200, 100))
+    val assigned = UnassignedFormation.assign(units, slots, Seq.empty, tangent = true)
+    assert(assigned(0) == Pixel(0, 100))
+    assert(assigned(1) == Pixel(100, 100))
+  }
+
+  test("tangent assignment leaves extreme hulls unplaced when hulls outnumber slots") {
+    val units = Seq(Pixel(-100, 0), Pixel(0, 0), Pixel(100, 0), Pixel(200, 0))
+    val slots = Seq(Pixel(0, 100), Pixel(100, 100))
+    val assigned = UnassignedFormation.assign(units, slots, Seq.empty, tangent = true)
+    assert(assigned.keySet == Set(1, 2))
+    assert(assigned(1) == Pixel(0, 100))
+    assert(assigned(2) == Pixel(100, 100))
+  }
+
+  test("tangent assignment falls back to greedy when the pack stands among its slots") {
+    val units = Seq(Pixel(0, 0), Pixel(100, 0))
+    val slots = Seq(Pixel(50, -50), Pixel(50, 50))
+    assert(UnassignedFormation.assign(units, slots, Seq.empty, tangent = true) == UnassignedFormation.assign(units, slots))
+  }
+
+  test("tangent assignment assigns nobody without hulls or slots") {
+    assert(UnassignedFormation.assign(Seq(Pixel(0, 0)), Seq.empty, Seq.empty, tangent = true).isEmpty)
+    assert(UnassignedFormation.assign(Seq.empty, Seq(Pixel(0, 0)), Seq.empty, tangent = true).isEmpty)
+  }
 }
