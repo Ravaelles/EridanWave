@@ -312,14 +312,32 @@ trait MacroCounting {
   val mutaliskTierOneCount: Int = 2
   val mutaliskTierTwoCount: Int = 5
 
+  /** Air-harass tiers for base cannon minimums (owner order
+    * 2026-12-23): one to three anti-ground air units -> one cannon
+    * per base, four to six -> two, seven or more -> three. The
+    * mutalisk tiers above stay as the zealot-stop's own lines. */
+  val airHarassTierOneCount: Int = 1
+  val airHarassTierTwoCount: Int = 4
+  val airHarassTierThreeCount: Int = 7
+
   /** Minimum photon cannons per base (pure kernel for the suite):
-    * the floor anti-air defense requests build up to. Future
-    * criteria (harass history, supply used) enter here as more
-    * inputs - the minimum is the max over criteria. */
-  def minimumCannonsPerBase(enemyMutalisks: Int): Int =
-    if (enemyMutalisks >= mutaliskTierTwoCount) 2
-    else if (enemyMutalisks >= mutaliskTierOneCount) 1
+    * the floor anti-air defense requests build up to, keyed on the
+    * live count of enemy air units that can shoot ground workers
+    * (mutalisks, wraiths, corsairs, scouts, carriers - not air-only
+    * or weaponless fliers). Future criteria (harass history,
+    * supply used) enter here as more inputs - the minimum is the
+    * max over criteria. */
+  def minimumCannonsPerBase(enemyAirAntiGround: Int): Int =
+    if (enemyAirAntiGround >= airHarassTierThreeCount) 3
+    else if (enemyAirAntiGround >= airHarassTierTwoCount) 2
+    else if (enemyAirAntiGround >= airHarassTierOneCount) 1
     else 0
+
+  /** Live enemy air units that can shoot ground workers (count seam):
+    * tracked pool, presence-based like enemies(Mutalisk) - the floor
+    * starts building on first sighting, before workers take damage. */
+  def enemyAirAntiGroundCount: Int =
+    With.units.enemy.count(e => e.alive && e.unitClass.isFlyer && e.unitClass.attacksGround)
 
   /** Banked-minerals expansion fallback lines (owner order
     * 2026-12-23, Crona game: 200 supply, 2000 minerals, three

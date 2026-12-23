@@ -194,18 +194,23 @@ trait MacroActions extends MacroCounting {
 
   def buildCannonsAtBases         (count: Int, labels: PlaceLabel*): Unit = buildDefenseAtBases       (count, Protoss.PhotonCannon,   labels)
 
-  /** Base cannon floor (owner order 2026-12-23): every base -
-    * main, natural, expansions, ones still building (all in
-    * ourBases once construction starts) - holds the mutalisk-tier
-    * minimum of photon cannons. Called for every plan from
-    * GameplanImperative.onUpdate; Protoss-only by construction.
+  /** Base cannon floor (owner order 2026-12-23, generalized same
+    * day): every base - main, natural, expansions, ones still
+    * building (all in ourBases once construction starts) - holds
+    * the air-harass minimum of photon cannons, keyed on the live
+    * count of enemy air units that can shoot ground workers
+    * (mutalisks vs Zerg, wraiths vs Terran, corsairs/scouts vs
+    * Protoss). Placement rides the existing DefendAir template
+    * points (hall-adjacent cannon spots, near the mineral line).
+    * Called for every plan from GameplanImperative.onUpdate;
+    * Protoss-only by construction.
     * Note: placement-request diffs count physical units only
-    * (MacroSim), so a plan muta-branch requesting the same base in
-    * the same tick adds on top of this floor (bounded by the
-    * minimum, <=2/base; FE/GateCore formulas already exceed it). */
+    * (MacroSim), so a plan air-branch requesting the same base in
+    * the same tick adds on top of this floor (FE/GateCore formulas
+    * already exceed it). */
   def ensureBaseDefenseMinimums(): Unit = {
     if (With.self.isProtoss) {
-      val minimum = minimumCannonsPerBase(enemies(Zerg.Mutalisk))
+      val minimum = minimumCannonsPerBase(enemyAirAntiGroundCount)
       if (minimum > 0) {
         buildCannonsAtBases(minimum, PlaceLabels.DefendAir)
       }

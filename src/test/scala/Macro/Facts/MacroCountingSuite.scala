@@ -29,18 +29,23 @@ class MacroCountingSuite extends AnyFunSuite {
     assert( ! MacroFacts.stopsZealotProduction(isZealot = false, enemyMutaliskCount = 9, gas = 600))
   }
 
-  test("base cannon minimums step up at two and five mutalisks (owner order 2026-12-23)") {
-    assert(MacroFacts.mutaliskTierOneCount == 2)
-    assert(MacroFacts.mutaliskTierTwoCount == 5)
-    // below the transition: no minimum - an uncovered base is fine
-    assert(MacroFacts.minimumCannonsPerBase(enemyMutalisks = 0) == 0)
-    assert(MacroFacts.minimumCannonsPerBase(enemyMutalisks = 1) == 0)
-    // first tier: every base holds at least one cannon
-    assert(MacroFacts.minimumCannonsPerBase(enemyMutalisks = 2) == 1)
-    assert(MacroFacts.minimumCannonsPerBase(enemyMutalisks = 4) == 1)
-    // second tier: at least two per base
-    assert(MacroFacts.minimumCannonsPerBase(enemyMutalisks = 5) == 2)
-    assert(MacroFacts.minimumCannonsPerBase(enemyMutalisks = 12) == 2)
+  test("base cannon minimums step up at one, four and seven anti-ground air units (owner order 2026-12-23)") {
+    assert(MacroFacts.airHarassTierOneCount == 1)
+    assert(MacroFacts.airHarassTierTwoCount == 4)
+    assert(MacroFacts.airHarassTierThreeCount == 7)
+    // no anti-ground air to punish workers: no minimum
+    assert(MacroFacts.minimumCannonsPerBase(enemyAirAntiGround = 0) == 0)
+    // first tier (1-3): every base holds at least one cannon near its minerals
+    assert(MacroFacts.minimumCannonsPerBase(enemyAirAntiGround = 1) == 1)
+    assert(MacroFacts.minimumCannonsPerBase(enemyAirAntiGround = 2) == 1)
+    assert(MacroFacts.minimumCannonsPerBase(enemyAirAntiGround = 3) == 1)
+    // second tier (4-6): at least two per base
+    assert(MacroFacts.minimumCannonsPerBase(enemyAirAntiGround = 4) == 2)
+    assert(MacroFacts.minimumCannonsPerBase(enemyAirAntiGround = 5) == 2)
+    assert(MacroFacts.minimumCannonsPerBase(enemyAirAntiGround = 6) == 2)
+    // third tier (7+): at least three per base
+    assert(MacroFacts.minimumCannonsPerBase(enemyAirAntiGround = 7) == 3)
+    assert(MacroFacts.minimumCannonsPerBase(enemyAirAntiGround = 12) == 3)
   }
 
   test("dt by silence: a near-empty enemy army at 4:00-4:30 means DTs (owner order 2026-12-23)") {
