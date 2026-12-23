@@ -140,7 +140,15 @@ P4 LANDED 2026-12-23 (f/j): overmind roam leg (kernels oversees/
 arrived/lastSeenSpot/roamTile pinned, latched spot reset via
 CherryVis.initialize) + Spot/Recharge tail duties in BeDetector
 run() fall-through (readiness gate prevents double-run).
-Remaining: P5/C3-C4 corsair spread+relocate/scout legs.
+C3/C4 LANDED 2026-12-23 (f/j): corsair spread (Separation partner
+rule, holdForAttack guard) + anti-idle relocate (deterministic
+bucket offset, overlord-keep veto) as claimed legs in
+BeCorsair.run after flee/dance. ScoutExpansions/ExploreEnemyMain
+NOT ported: SquadAcePilots already covers stale-base monitoring
+at squad level (AceMonitor/AceExplore) - revisit only if traces
+show idle corsairs. Remaining from point 2: nothing coded;
+live named-map evidence beyond conclude-only (Goon_v_DT,
+DT_v_Protoss both conclude; no Hurrahennen-style metric yet).
 
 STATUS3 2026-12-23 (Corsair comparison + hybrid decision):
 Old CorsairBrain chain (squad-level, intent-writing):

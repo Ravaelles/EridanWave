@@ -239,9 +239,12 @@ treat single series as indicative only.
 2. **Slot assignment churn.** OutwardFromCentroid greedy assignment can
    swap slots between rebuilds (station jumps still 13%). Tangent-order
    assignment (old CrescentLine) is the candidate stabilizer.
-3. **Wounded-dragoon kite verdict.** Env-gated (ERIDANWAVE_WOUNDED_KITE=1),
-   default OFF. A/B vs Protoss: harmful (v1) / waste-down but W-L noisy
-   (v2). Zerg A/B not yet run - outrange conditions differ there.
+3. **Wounded-dragoon kite verdict. CLOSED 2026-12-23.** Env-gated
+   (ERIDANWAVE_WOUNDED_KITE=1), default OFF. A/B vs Protoss:
+   harmful (v1) / waste-down but W-L noisy (v2). Zerg A/B run
+   2026-12-23 (Drag_v_LingsUpg x5/arm, out/ab-woundedkite-zerg2):
+   A 5W-0L k40.0 l2.0 vs B 4W-1L k39.6 l5.6 - harmful there too.
+   Stays off permanently; reopen only with a different trigger.
 4. **Attach flake.** BWAPI pipe attach intermittently dies/loops
    (~10-30% of launches, worse in clusters after many runs).
    Mitigations in place: kill-cleanup sweep, --override-box-lock,
