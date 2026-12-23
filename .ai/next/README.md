@@ -46,6 +46,5 @@ only the work queue.
   (followup-plan point 1 verdict) - detached hull shows no
   active divergent push per-frame; gate refused. Closed unless
   a detached sample with an active divergent push appears.
-- AliveEnemyTargets.get() currently has no production caller
-  (funnel + pools use isValidTarget); keep as the registry API
-  or prune when a caller actually needs the list.
+- AliveEnemyTargets.get(): pruned 2026-12-23 (zero callers in
+  src/tests/scripts; pools and funnel use the predicates). Closed.

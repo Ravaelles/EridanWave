@@ -17,13 +17,8 @@ import scala.collection.mutable
  * doom-passed hulls are never re-attacked. Cloaked-but-visible
  * hulls pass this registry and are refused downstream by
  * canAttack (Target filters and the funnel's attacker term).
- * get() returns the per-frame cached list for callers that need
- * the whole registry at once.
  */
 object AliveEnemyTargets {
-
-  private var frame: Int = -1
-  private var cache: Vector[UnitInfo] = Vector.empty
 
   // Doom verdicts memoized per frame: doomFrameAbsolute rescans
   // the damage queue per call, and targeting asks per candidate.
@@ -61,12 +56,4 @@ object AliveEnemyTargets {
     * chaff (the TargetFilterType exception), everyone else may not. */
   def isValidTargetFor(attacker: FriendlyUnitInfo, unit: UnitInfo): Boolean =
     validWithChaff(unit, isChaff(unit.unitClass) && ! Protoss.Reaver(attacker))
-
-  def get(): Vector[UnitInfo] = {
-    if (frame != With.frame) {
-      frame = With.frame
-      cache = With.units.enemy.filter(isValidTarget).toVector
-    }
-    cache
-  }
 }
