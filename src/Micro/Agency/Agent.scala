@@ -7,6 +7,7 @@ import Mathematics.Physics.{ForceMap, ForceMath}
 import Mathematics.Points.Pixel
 import Micro.Actions.Combat.Decisionmaking.Combat
 import Micro.Actions.Scouting.UmsSearch
+import Micro.Targeting.Target
 import Micro.Coordination.Pushing.{TrafficPriorities, TrafficPriority}
 import Performance.{Cache, KeyedCache}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
@@ -118,6 +119,9 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
     toGather  = unit.intent.toGather
     toBoard   = unit.intent.toBoard.orElse(toBoard)
     toNuke    = unit.intent.toNuke
+    // Building stickiness: keep last frame's building target while
+    // no combat threatens (Target decider), over squad reassignments.
+    Target.stickyBuilding(unit, toAttackLast).foreach(t => toAttack = Some(t))
     // UMS mop-up pre-gate: below the storm dodge, above intent/Fight.
     if ( ! combat.tryDodge() && ! UmsSearch.run(unit)) unit.intent.action(unit)
     Debugging.CherryVis.CherryVis.noteBehavior(unit.id, unit.intent.action)

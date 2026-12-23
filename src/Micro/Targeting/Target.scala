@@ -45,6 +45,35 @@ object Target {
   private def hasCombatPriority(unit: UnitInfo): Boolean = {
     unit.unitClass.attacksOrCastsOrDetectsOrTransports
   }
+
+  /** Building stickiness radius, in edge tiles (owner order
+    * 2026-12-23): inside it, a building target stands. */
+  val buildingStickinessTiles: Double = 15.0
+
+  /** Stickiness kernel (pure flags for the suite): a previous enemy
+    * building target that is still valid and hittable stands while
+    * no enemy combat unit or anti-ground defense is near. */
+  def buildingStickinessApplies(
+    isBuilding: Boolean,
+    isEnemy: Boolean,
+    valid: Boolean,
+    canAttack: Boolean,
+    combatNear: Boolean): Boolean =
+    isBuilding && isEnemy && valid && canAttack && ! combatNear
+
+  /** Previous building target to keep (seam): last frame's building
+    * stands over fresh re-picks while nothing combat-capable is
+    * within fifteen tiles - stop flip-flopping between two
+    * buildings (base vs extractor) and just kill one. */
+  def stickyBuilding(attacker: FriendlyUnitInfo, previous: Option[UnitInfo]): Option[UnitInfo] =
+    previous.filter(p => buildingStickinessApplies(
+      isBuilding = p.unitClass.isBuilding,
+      isEnemy = p.isEnemy,
+      valid = AliveEnemyTargets.isValidTargetFor(attacker, p),
+      canAttack = attacker.canAttack(p),
+      combatNear = attacker.matchups.enemies.exists(e =>
+        e.alive && (hasCombatPriority(e) || e.unitClass.isAntiGroundDefense)
+          && attacker.pixelDistanceEdge(e) <= buildingStickinessTiles * 32.0)))
   private def acceleratesDemise(attacker: UnitInfo, target: UnitInfo): Boolean = {
     target.doomFrameAbsolute > With.frame + attacker.framesToConnectDamage(target) + 24
   }

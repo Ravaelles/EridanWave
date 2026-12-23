@@ -30,6 +30,18 @@ class TargetSuite extends AnyFunSuite {
     assert( ! Target.pointBlankDefense(distPx = 10.0, isAntiGroundDefense = false))
   }
 
+  test("building stickiness holds only for a valid hittable building with no combat near") {
+    assert(Target.buildingStickinessTiles == 15.0)
+    assert(Target.buildingStickinessApplies(isBuilding = true, isEnemy = true, valid = true, canAttack = true, combatNear = false))
+    // combat or defense buildings inside fifteen tiles: duel owns it, no stick
+    assert( ! Target.buildingStickinessApplies(isBuilding = true, isEnemy = true, valid = true, canAttack = true, combatNear = true))
+    // only enemy buildings stick, and the previous target must still be valid and hittable
+    assert( ! Target.buildingStickinessApplies(isBuilding = false, isEnemy = true, valid = true, canAttack = true, combatNear = false))
+    assert( ! Target.buildingStickinessApplies(isBuilding = true, isEnemy = false, valid = true, canAttack = true, combatNear = false))
+    assert( ! Target.buildingStickinessApplies(isBuilding = true, isEnemy = true, valid = false, canAttack = true, combatNear = false))
+    assert( ! Target.buildingStickinessApplies(isBuilding = true, isEnemy = true, valid = true, canAttack = false, combatNear = false))
+  }
+
   test("anti-ground defense classes include creep colonies, exclude air-only and support buildings") {
     assert(ProxyBwapi.Races.Zerg.CreepColony.isAntiGroundDefense)
     assert(ProxyBwapi.Races.Zerg.SunkenColony.isAntiGroundDefense)
