@@ -3,39 +3,43 @@ package Micro.Targeting
 import org.scalatest.funsuite.AnyFunSuite
 
 // Ported from f/step-a (SearchSpotsSuite), trimmed to the kernels
-// the UmsSearch port actually uses: rank/assign/tabu/preference/
-// sweep/bust. The old roam/region/scout kernels stay behind.
+// UmsSearch uses: rank/assign/tabu/preference/sweep/bust.
 class SearchSpotsSuite extends AnyFunSuite {
 
   test("most recent enemy sighting leads, nearby sightings collapse") {
     val spots = SearchSpots.rank(
       Seq((10, 10, 100), (11, 11, 200), (60, 60, 150)),
-      Map.empty,
-      nowFrame = 1000)
+      Map.empty)
     assert(spots == Seq((11, 11), (60, 60)))
   }
 
   test("a spot we looked at after the enemy sighting counts as checked") {
     val spots = SearchSpots.rank(
       Seq((10, 10, 100), (60, 60, 150)),
-      Map((10, 10) -> 500),
-      nowFrame = 1000)
+      Map((10, 10) -> 500))
     assert(spots == Seq((60, 60)))
   }
 
   test("a spot whose enemy sighting postdates our look re-arms itself") {
     val spots = SearchSpots.rank(
       Seq((10, 10, 900)),
-      Map((10, 10) -> 500),
-      nowFrame = 1000)
+      Map((10, 10) -> 500))
+    assert(spots == Seq((10, 10)))
+  }
+
+  test("the sighting frame itself does not check the spot - a later look must") {
+    // our vision of the tile at the sighting frame is the sighting
+    // itself, not an empty check after it
+    val spots = SearchSpots.rank(
+      Seq((10, 10, 100)),
+      Map((10, 10) -> 100))
     assert(spots == Seq((10, 10)))
   }
 
   test("the rank caps at two spots for the halves") {
     val spots = SearchSpots.rank(
       Seq((10, 10, 100), (40, 40, 200), (70, 70, 300)),
-      Map.empty,
-      nowFrame = 1000)
+      Map.empty)
     assert(spots == Seq((70, 70), (40, 40)))
   }
 
@@ -53,7 +57,11 @@ class SearchSpotsSuite extends AnyFunSuite {
     assert(SearchSpots.assign(Seq(1, 2, 3, 4), all.filter(_._1 > 1)) == Map(1 -> (2, 2), 2 -> (2, 2), 3 -> (3, 3), 4 -> (3, 3)))
   }
 
-  test("checked tiles stay out until the window lapses") {
+  test("a lone hull takes the freshest spot, not the second half") {
+    assert(SearchSpots.assign(Seq(7), Seq((1, 1), (2, 2))) == Map(7 -> (1, 1)))
+  }
+
+  test("tabu filters blocked tiles out of picks") {
     assert(SearchSpots.tabu(Seq((1, 1), (2, 2)), Set((1, 1))) == Seq((2, 2)))
     assert(SearchSpots.tabu(Seq((1, 1), (2, 2)), Set.empty) == Seq((1, 1), (2, 2)))
     assert(SearchSpots.tabu(Seq((1, 1)), Set((1, 1))).isEmpty)

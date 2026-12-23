@@ -20,14 +20,15 @@ object SearchSpots {
   def rank(
     spots: Seq[(Int, Int, Int)],
     seenByUs: Map[(Int, Int), Int],
-    nowFrame: Int,
     limit: Int = 2): Seq[(Int, Int)] = {
     val ordered = spots.sortBy(-_._3)
     val accepted = new scala.collection.mutable.ArrayBuffer[(Int, Int, Int)]()
     for (s <- ordered if accepted.size < limit) {
       val dominated = accepted.exists(a =>
         math.hypot(a._1 - s._1, a._2 - s._2) <= clusterTiles)
-      val checked = seenByUs.get((s._1, s._2)).exists(ourFrame => ourFrame >= s._3)
+      // Strictly later: our frame at the sighting itself is the
+      // sighting, not an empty check after it.
+      val checked = seenByUs.get((s._1, s._2)).exists(ourFrame => ourFrame > s._3)
       if ( ! dominated && ! checked) accepted += s
     }
 
@@ -45,7 +46,7 @@ object SearchSpots {
     if (spotsV.size == 1) return unitIds.map(_ -> spotsV.head).toMap
 
     val sorted = unitIds.sorted
-    val half = sorted.size / 2
+    val half = (sorted.size + 1) / 2
     sorted.zipWithIndex.map { case (id, i) => id -> spotsV(if (i < half) 0 else 1) }.toMap
   }
 
