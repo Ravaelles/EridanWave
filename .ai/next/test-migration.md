@@ -38,9 +38,12 @@ the mistakes with the tests. For every suite, before trusting it:
 
 ## Queue (production class first, then its suite)
 
-- DeathWatch, ErrorLedger (Debugging ledgers absent here)
+- DeathWatch, ErrorLedger: LANDED 2026-12-23 (f/i-f/j) with
+  suites adapted at the reset seam (CherryVis.initialize);
+  ErrorLedger wired into Logger.quietlyOnException + onEnd
+  finish, DeathWatch into Agent.recordAct/onFrame/onUnitDestroy.
+- Separation: LANDED 2026-12-23 pure (Mathematics/Separation).
 - MacroSim (scheduling sim; bigger port, check its seams first)
-- Separation (Mathematics.Separation absent here)
 - UnitBehaviorLog, BehaviorLog (file forensics loggers; also
   unblocks the focus-log ritual removed from tools.md)
 - Then the long tail by ascending missing-import count, one
