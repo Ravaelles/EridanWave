@@ -104,6 +104,26 @@ class BeDetectorSuite extends AnyFunSuite {
     assert(BeDetector.roamTile(randX = 1.0, randY = 1.0, mapTilesW = 128, mapTilesH = 96) == Mathematics.Points.Tile(127, 95))
   }
 
+  test("flee margin scales with the wound and never parks inside the longest gun's reach") {
+    assert(BeDetector.fleeMarginLowTiles == 6.0)
+    assert(BeDetector.fleeMarginHighTiles == 12.0)
+    // fresh eye, no gun answers: the low band edge
+    assert(BeDetector.fleeMarginTiles(wound01 = 0.0, worstReachTiles = 0.0) == 6.0)
+    // dying eye: the high band edge
+    assert(BeDetector.fleeMarginTiles(wound01 = 1.0, worstReachTiles = 0.0) == 12.0)
+    // a seven-tile cannon reach beats the fresh band: 7 + 2 buffer
+    assert(BeDetector.fleeMarginTiles(wound01 = 0.0, worstReachTiles = 7.0) == 9.0)
+    // mid wound lerps inside the band when reach is short
+    val mid = BeDetector.fleeMarginTiles(wound01 = 0.5, worstReachTiles = 0.0)
+    assert(mid > 6.0 && mid < 12.0)
+  }
+
+  test("scout tail picks the nearest scout tile center, none when the squad wrote none") {
+    val tiles = Seq(Mathematics.Points.Tile(30, 40), Mathematics.Points.Tile(2, 3), Mathematics.Points.Tile(20, 20))
+    assert(BeDetector.nearestScoutPixel(Mathematics.Points.Pixel(0, 0), tiles).contains(Mathematics.Points.Tile(2, 3).center))
+    assert(BeDetector.nearestScoutPixel(Mathematics.Points.Pixel(0, 0), Seq.empty).isEmpty)
+  }
+
   test("the eye holds post inside two tiles instead of re-issuing") {
     assert(BeDetector.postHoldTiles == 2.0)
     assert(BeDetector.holdsPost(distTiles = 2.0))

@@ -1,7 +1,7 @@
 package Micro.Actions.Protoss.Detector
 
 import Lifecycle.With
-import Mathematics.{Maff, Separation}
+import Mathematics.{Maff, Separation, WoundMargin}
 import Mathematics.Points.{Pixel, Tile}
 import Micro.Actions.Combat.Tactics.{Recharge, Spot}
 import Micro.Agency.Commander
@@ -11,16 +11,23 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.Latch
 
 /**
- * Detector driver (slice port of the old branch's BeDetector):
+ * Detector driver (port of the old branch's BeDetector):
  * eyes never belonged in Fight - they cannot shoot, so a combat
  * chain dispatching on them is a category error. This runs in
- * Agent.execute below Combat.tryDodge and above intent/Fight:
- * static-gun keep-off first (latched 8 in / 12 out, owner order
- * from BetaStar), then fast-hunter flee, then army escort, then
- * the forward scout post (10 past the foremost hull, Zerg leash
- * 7 off the pack centroid). Unclaimed frames fall through to the
- * existing chain (Spot/Recharge/Combat duties stay there for now);
- * UMS endgame roam stays with UmsSearch (warriors only).
+ * Agent.execute below Combat.tryDodge and above intent/Fight,
+ * and it owns every Observer frame it can move in: static-gun
+ * keep-off first (latched 8 in / 12 out, owner order from
+ * BetaStar), then mobile-gun flee, fast-hunter flee, templar
+ * watch, army escort, the UMS overmind roam, spread, detector
+ * standoff, the forward scout post (10 past the foremost hull,
+ * Zerg leash 7 off the pack centroid), then the Spot/Recharge
+ * duties and an own movement tail (squad scout tiles, else the
+ * intent destination stack, else hold). The standard
+ * Idle/Fight chain never executes for an Observer: unready or
+ * immobile frames return false, and every standard Action gates
+ * on readiness, so nothing standard runs in those frames either
+ * (a loaded eye rides its shuttle). UMS endgame roam here is
+ * overmind; UmsSearch covers warriors only.
  */
 object BeDetector {
 
@@ -60,6 +67,27 @@ object BeDetector {
   def escortApplies(nearestWarriorTiles: Double): Boolean = nearestWarriorTiles <= escortTiles
 
   def holdsPost(distTiles: Double): Boolean = distTiles <= postHoldTiles
+
+  /** Mobile-gun flee margin band (old-branch eye values): a fresh
+    * eye skates at six tiles, a dying one turns at twelve. */
+  val fleeMarginLowTiles: Double = 6.0
+  val fleeMarginHighTiles: Double = 12.0
+
+  /** Reach buffer past the longest answering gun, in tiles. */
+  val fleeReachBufferTiles: Double = 2.0
+
+  /** Flee margin (pure numbers for the suite): the wound band, but
+    * never inside the worst gun's reach plus the buffer - a fresh
+    * eye fleeing a seven-tile cannon to six tiles would sit inside
+    * its reach and die standing. */
+  def fleeMarginTiles(wound01: Double, worstReachTiles: Double): Double =
+    math.max(WoundMargin(fleeMarginLowTiles, fleeMarginHighTiles).tiles(wound01), worstReachTiles + fleeReachBufferTiles)
+
+  /** Nearest squad scout tile center (pure pixels for the suite):
+    * the movement tail's first destination when the squad wrote
+    * scout tiles (expansion checks), None when it wrote none. */
+  def nearestScoutPixel(own: Pixel, tiles: Seq[Tile]): Option[Pixel] =
+    tiles.map(_.center).reduceOption((a, b) => if (own.pixelDistance(a) <= own.pixelDistance(b)) a else b)
 
   /** Overmind supply bar (200-scale): past this with no building
     * position the eye goes looking even while bodies are tracked. */
@@ -200,6 +228,23 @@ object BeDetector {
       return claimMove(unit, gun.project(unit.pixel, gun.pixelDistance(unit.pixel) + 4 * 32.0).clamp(32))
     }
 
+    // Mobile guns (old-branch fleeAttackers-lite): any enemy whose
+    // class can hit a flyer inside the reach-aware margin steers the
+    // eye off their centroid - the escort and scout legs below must
+    // never pull a defenseless eye inside gun reach to sit there.
+    // Class-pooled like the gun leg (canAttack on the cloaked eye
+    // would only read detection range).
+    val attackers = unit.matchups.enemies.view.filter(e =>
+      e.alive && e.unitClass.canAttack(unit.unitClass)).toSeq
+    val worstReachTiles = attackers.map(_.pixelRangeAgainst(unit) * Maff.inv32).reduceOption(_ max _).getOrElse(0.0)
+    val marginTiles = fleeMarginTiles(unit.woundPercent(), worstReachTiles)
+    val nearAttackers = attackers.filter(unit.pixelDistanceCenter(_) <= marginTiles * 32.0)
+    if (nearAttackers.nonEmpty) {
+      val focus = Maff.centroid(nearAttackers.view.map(_.pixel))
+
+      return claimMove(unit, unit.pixel.project(focus, -marginTiles * 32.0).clamp(32))
+    }
+
     // Fast hunters: class-pooled (no canAttack gate - same cloaked-eye
     // reasoning as the guns above), latched 11-in/16-out so the eye
     // does not flap between pack centroid and scout post at the edge.
@@ -313,15 +358,34 @@ object BeDetector {
       return claimPost(unit, post)
     }
 
-    // Duties the Fight chain used to cover, tail position like the old
-    // driver: Spot positions the eye, Recharge walks wounded eyes to
-    // a battery. Action.apply's readiness gate prevents double
-    // execution when the chain below runs them again.
-    Spot(unit)
-    Recharge(unit)
+    // Duties the Fight chain used to cover, owned here at the tail
+    // like the old driver: Spot positions the eye, Recharge walks
+    // wounded eyes to a battery. A duty that issued an order owns
+    // the frame (Action.apply returns true once the hull slept on
+    // the order) - the standard chain below never runs for eyes.
+    if (Spot(unit)) return true
 
-    false
+    if (Recharge(unit)) return true
+
+    // Own movement tail: squad scout tiles first (an expansion
+    // check reveals the mine or burrowed defender squatting on the
+    // site before a probe walks in), else the intent destination
+    // stack; nowhere to go is a hold. Always claimed: no frame of
+    // an able Observer falls through to Idle/Fight.
+    scoutTileDest(unit).orElse(unit.agent.destinationNext.pixel) match {
+      case Some(dest) => claimPost(unit, dest)
+      case None =>
+        unit.agent.act("BeDetector")
+        Commander.hold(unit)
+
+        true
+    }
   }
+
+  /** Squad scout-tile destination (seam): nearest written scout
+    * tile center, if the owning squad wrote any this tick. */
+  private def scoutTileDest(unit: FriendlyUnitInfo): Option[Pixel] =
+    nearestScoutPixel(unit.pixel, unit.intent.toScoutTiles)
 
   /** Latched overmind destination, if the trigger holds this frame. */
   private def overmindSpot(unit: FriendlyUnitInfo): Option[Pixel] = {
