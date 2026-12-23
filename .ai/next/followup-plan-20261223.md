@@ -136,8 +136,11 @@ senior-only escort pick, templar watch (senior eye, 20/26 latch),
 mobile-detector standoff (sight+2 latch). Named maps DT_v_Protoss
 and Goon_v_DT conclude normally with the new legs (defeats are
 those maps' baselines - conclude/no-crash evidence only).
-Remaining: P4 (Spot/Recharge claim order, overmind roam), P5/C3-C4
-corsair spread+relocate/scout legs.
+P4 LANDED 2026-12-23 (f/j): overmind roam leg (kernels oversees/
+arrived/lastSeenSpot/roamTile pinned, latched spot reset via
+CherryVis.initialize) + Spot/Recharge tail duties in BeDetector
+run() fall-through (readiness gate prevents double-run).
+Remaining: P5/C3-C4 corsair spread+relocate/scout legs.
 
 STATUS3 2026-12-23 (Corsair comparison + hybrid decision):
 Old CorsairBrain chain (squad-level, intent-writing):
