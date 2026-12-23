@@ -21,18 +21,17 @@ import Utilities.Latch
  * only if traces show the army needs a forward hold instead).
  * Thresholds deliberately differ from ArmyStrength.retreating
  * (130 / 6, total-skim breakoff): mobile-only ratio here, and an
- * unscouted foe reads infinity (9876) so the gate never latches
- * on an unseen army. The latch is only evaluated when some hull
- * reaches the undecided estimation path (decide short-circuits):
- * an all-decided stretch can skip a release excursion entirely -
- * history loss, accepted with the call above.
+ * army unseen at all (zero foe skim) reads infinity (9876) so the
+ * gate never latches before first contact. Evaluated on the
+ * first fightConsensus read each frame (SquadAttack override),
+ * memoized inputs - later readers share the frame's verdict.
  */
 object PvZFightGate {
 
   /** Combat-unit ceiling for entering the gate. */
   val combatUnitsLimit: Int = 7
 
-  /** ASU at/below which a small PvZ army stops seeking fights. */
+  /** ASU at/below which a small PvZ army stops advancing. */
   val latchEnterArmyStrengthUnits: Double = 135.0
 
   /** ASU at/above which a latched gate reopens. */

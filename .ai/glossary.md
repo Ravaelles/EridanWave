@@ -75,13 +75,24 @@ cannot guess. File pointers are to this tree.
   Regroup) derived by `Tactic/AttackPosture.of` from squad mode,
   fight consensus and engaged fraction; steers nothing itself.
 - **PvZ fight gate** — macro-PvZ latch (`PvZFightGate`): under 7
-  combat units at ASU ≤135 the army refuses forecast fights until
-  ASU ≥145. Hull-level `shouldFight` only (see its header).
+  combat units at ASU ≤135 it forces squad `fightConsensus` off
+  (no advance; terminus falls back to return) until ASU ≥145.
+  Local forecast fights per hull are untouched (see its header).
 - **building stickiness** — last frame's building target stands
-  over re-picks while valid, hittable, within 15 tiles and no
-  enemy combat/defense within 15 tiles (`Target.stickyBuilding`).
+  over re-picks while valid, hittable, within 15 tiles, and
+  nothing that can hit this attacker is within 15 tiles
+  (workers and the sticky target itself don't count;
+  `Target.stickyBuilding`).
 - **point-blank defense** — enemy defense building within 2 edge
   tiles outranks workers/combat in `Target.best`
-  (`isPointBlankThreat`: anti-ground buildings incl. Creep
-  Colonies, plus anti-air buildings; `canAttack` makes it
-  attacker-relative downstream).
+  (`isPointBlankThreat` is altitude-relative: ground attackers
+  fear anti-ground buildings incl. Creep Colonies, air attackers
+  anti-air ones; Focus admits colonies only inside the same
+  2 tiles).
+- **BeDetector / BeCorsair** — dedicated drivers claimed in
+  `Agent.execute` below `tryDodge`: detector survival/escort/scout
+  legs (`Micro/Actions/Protoss/Detector/BeDetector`); corsair
+  flee + overlord dance claims, with hunts as intent legs in
+  `SquadAcePilots` (`Micro/Actions/Protoss/Corsair/BeCorsair`).
+- **SquadAcePilots** — ace-pilot squads (corsairs): fleet/scout
+  tasks at squad level plus per-hull hunt intents (C1 legs).

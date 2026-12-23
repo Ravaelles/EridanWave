@@ -94,24 +94,15 @@ object Target {
       combatNear = threatNearWithin(attacker, p)))
   }
 
-  // Threat-near verdicts memoized per (attacker, sticky target) per
-  // frame: the scan is the priciest part of the seam (overlord-filter
-  // precedent) and runs per execute while a building target stands.
-  private var threatFrame: Int = -1
-  private val threatNearByKey = scala.collection.mutable.HashMap[(Int, Int), Boolean]()
-
-  private def threatNearWithin(attacker: FriendlyUnitInfo, stickyTarget: UnitInfo): Boolean = {
-    if (threatFrame != With.frame) {
-      threatFrame = With.frame
-      threatNearByKey.clear()
-    }
-    threatNearByKey.getOrElseUpdate((attacker.id, stickyTarget.id),
-      attacker.matchups.enemies.exists(e =>
-        e.id != stickyTarget.id && e.alive && ! e.isWorker
-          && AliveEnemyTargets.isValidTargetFor(attacker, e)
-          && e.canAttack(attacker)
-          && attacker.pixelDistanceEdge(e) <= buildingStickinessTiles * 32.0))
-  }
+  // Threat-near scan: one caller per hull per frame (Agent.execute),
+  // so no memoization - the by-name kernel short-circuits behind the
+  // cheap flags first.
+  private def threatNearWithin(attacker: FriendlyUnitInfo, stickyTarget: UnitInfo): Boolean =
+    attacker.matchups.enemies.exists(e =>
+      e.id != stickyTarget.id && e.alive && ! e.isWorker
+        && AliveEnemyTargets.isValidTargetFor(attacker, e)
+        && e.canAttack(attacker)
+        && attacker.pixelDistanceEdge(e) <= buildingStickinessTiles * 32.0)
   private def acceleratesDemise(attacker: UnitInfo, target: UnitInfo): Boolean = {
     target.doomFrameAbsolute > With.frame + attacker.framesToConnectDamage(target) + 24
   }
