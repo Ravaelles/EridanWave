@@ -43,7 +43,20 @@ the mistakes with the tests. For every suite, before trusting it:
   ErrorLedger wired into Logger.quietlyOnException + onEnd
   finish, DeathWatch into Agent.recordAct/onFrame/onUnitDestroy.
 - Separation: LANDED 2026-12-23 pure (Mathematics/Separation).
-- MacroSim (scheduling sim; bigger port, check its seams first)
+- MacroSim: ASSESSED 2026-12-23, not a suite port. The old
+  branch's MacroSimSuite pins its own fork's kernels -
+  `insertAt` pacing/starved insertion, `suppressZealots`,
+  `Steals*($blocker)` denial payloads, and a `BuildLatency`
+  denial-episode latch - none of which exist in this tree's
+  PurpleWave MacroSim (different insertion architecture;
+  only minInsert behavior is pinned, by the legacy
+  MacroMinInsertTest). Porting the suite means adopting the
+  old 648-line sim fork wholesale plus BuildLatency wiring:
+  a scheduler-core replacement needing an owner decision and
+  macro A/B batches (PvP/PvT/PvZ) before adoption, not a
+  test migration. The standalone kernels (starved-after-720f,
+  suppress-zealots-vs-known-cannon) are the cheap separable
+  candidates if wanted individually.
 - UnitBehaviorLog, BehaviorLog: LANDED 2026-12-23 (f/k) with
   suites adapted at the reset seam (CherryVis.initialize);
   wired into Agent.execute's chain flush (by-name chain, zero
