@@ -37,10 +37,12 @@ object JudgmentModifiers {
     //add("TankLock",     Colors.MediumRed,     tankLock(battle))
     add("Caught",       Colors.BrightGreen,   caught(battle))
     add("Hysteresis",   Colors.MediumViolet,  hysteresis(battle))
-    // Rich-army retreat scale: positive bars (retreat drivers) scale
-    // down with banked resources; negative bars (fight encouragements)
-    // and speed multipliers are untouched.
-    val scale = retreatScale(With.self.supplyUsed200, With.self.minerals)
+    // Retreat-bar scales: rich-army banked resources, and the vulture
+    // hold (below). Positive bars (retreat drivers) scale down;
+    // negative bars (fight encouragements) and speed multipliers are
+    // untouched.
+    val scale = retreatScale(With.self.supplyUsed200, With.self.minerals) *
+      (if (vultureHoldApplies(battle)) vultureHoldScale else 1.0)
     if (scale >= 1.0) output
     else output.map(m => if (m.targetDelta > 0) m.copy(targetDelta = m.targetDelta * scale) else m).toSeq
   }
@@ -53,6 +55,54 @@ object JudgmentModifiers {
     if (minerals >= 1500 || (minerals >= 1000 && supplyUsed200 >= 150)) 0.0
     else if (supplyUsed200 >= 195 && minerals >= 400) 0.5
     else 1.0
+
+  /** Vulture-hold retreat scale (owner order 2026-12-23, Hao Pan
+    * trace): against Vultures with no sieged-tank support nearby,
+    * a ranged hull that outranges them should hold its ground and
+    * trade volleys instead of chaining Fight/Retreat homeward -
+    * fight side up forty percent, i.e. retreat bars scaled by this. */
+  val vultureHoldScale: Double = 0.6
+
+  /** Swing-ready line for the hold, in weapon-cooldown frames. */
+  val vultureHoldCooldown: Int = 8
+
+  /** Health line for the hold: shield wound (or hull damage taken
+    * on shieldless hulls) at or below this still holds. */
+  val vultureHoldWound: Int = 35
+
+  /** Sieged tanks must stand farther than this (ground tiles) from
+    * the holding hull for the hold to apply. */
+  val vultureHoldTankGroundTiles: Double = 14.0
+
+  /** A Vulture within this many (edge) tiles makes the hold live. */
+  val vultureHoldRangeTiles: Double = 10.0
+
+  /** Vulture-hold predicate (pure numbers for the suite): the
+    * swing is nearly ready - at most half the weapon cycle out,
+    * floored at the dragoon's eight frames so long-cycle guns
+    * (reaver scarabs) hold for the same fraction of their cycle. */
+  def vultureHoldApplies(cooldownLeft: Int, cooldownMax: Int, wound: Int, nearestSiegedTankGroundTiles: Double, nearestVultureTiles: Double): Boolean =
+    cooldownLeft <= math.max(vultureHoldCooldown, cooldownMax / 2) &&
+      wound <= vultureHoldWound &&
+      nearestSiegedTankGroundTiles > vultureHoldTankGroundTiles &&
+      nearestVultureTiles <= vultureHoldRangeTiles
+
+  /** Battle seam: any ranged warrior of ours in this battle meets
+    * the hold conditions (swing nearly ready, healthy, Vulture
+    * near, no sieged tank close behind it). */
+  private def vultureHoldApplies(battle: Battle): Boolean = {
+    val siegedTanks = With.units.enemy.view.filter(e => e.alive && Terran.SiegeTankSieged(e)).toSeq
+    val vultures = With.units.enemy.view.filter(e => e.alive && Terran.Vulture(e)).toSeq
+    if (vultures.isEmpty) return false
+
+    battle.us.units.view.flatMap(_.friendly).exists(holder =>
+      holder.unitClass.ranged && ! holder.unitClass.isBuilding && vultureHoldApplies(
+        cooldownLeft = holder.cooldownLeft,
+        cooldownMax = holder.cooldownMaxAirGround,
+        wound = if (holder.unitClass.maxShields > 0) holder.shieldWound else holder.unitClass.maxTotalHealth - holder.totalHealth,
+        nearestSiegedTankGroundTiles = siegedTanks.map(t => t.tile.groundTiles(holder.pixel).toDouble).reduceOption(_ min _).getOrElse(Double.PositiveInfinity),
+        nearestVultureTiles = vultures.map(v => holder.pixelDistanceEdge(v) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)))
+  }
 
   private def modifyTarget  (value: Double): Option[JudgmentModifier] = Some(JudgmentModifier(targetDelta     = value))
   private def multiplySpeed (value: Double): Option[JudgmentModifier] = Some(JudgmentModifier(speedMultiplier = value))

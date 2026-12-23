@@ -32,6 +32,24 @@ class JudgmentModifiersSuite extends AnyFunSuite {
     assert(JudgmentModifiers.retreatScale(supplyUsed200 = 195, minerals = 1000) == 0.0)
   }
 
+  test("vulture hold: ready swing, healthy, no sieged tank close, vulture near") {
+    // Owner order: unsupported Vultures within ten tiles, no sieged
+    // tank within fourteen ground tiles, swing nearly ready and
+    // shields mostly whole - hold the range advantage instead of
+    // retreating (retreat bars scale down by the hold scale).
+    assert(JudgmentModifiers.vultureHoldScale == 0.6)
+    assert(JudgmentModifiers.vultureHoldApplies(cooldownLeft = 8, cooldownMax = 15, wound = 35, nearestSiegedTankGroundTiles = 14.1, nearestVultureTiles = 10.0))
+    assert(JudgmentModifiers.vultureHoldApplies(cooldownLeft = 0, cooldownMax = 15, wound = 0, nearestSiegedTankGroundTiles = Double.PositiveInfinity, nearestVultureTiles = 0.0))
+    // long-cycle guns hold for the same fraction: reaver cycle 60 -> ready at 30
+    assert(JudgmentModifiers.vultureHoldApplies(cooldownLeft = 30, cooldownMax = 60, wound = 35, nearestSiegedTankGroundTiles = Double.PositiveInfinity, nearestVultureTiles = 5.0))
+    assert( ! JudgmentModifiers.vultureHoldApplies(cooldownLeft = 31, cooldownMax = 60, wound = 35, nearestSiegedTankGroundTiles = Double.PositiveInfinity, nearestVultureTiles = 5.0))
+    // each condition failing flips the hold off
+    assert( ! JudgmentModifiers.vultureHoldApplies(cooldownLeft = 9, cooldownMax = 15, wound = 35, nearestSiegedTankGroundTiles = Double.PositiveInfinity, nearestVultureTiles = 5.0))
+    assert( ! JudgmentModifiers.vultureHoldApplies(cooldownLeft = 8, cooldownMax = 15, wound = 36, nearestSiegedTankGroundTiles = Double.PositiveInfinity, nearestVultureTiles = 5.0))
+    assert( ! JudgmentModifiers.vultureHoldApplies(cooldownLeft = 8, cooldownMax = 15, wound = 35, nearestSiegedTankGroundTiles = 14.0, nearestVultureTiles = 5.0))
+    assert( ! JudgmentModifiers.vultureHoldApplies(cooldownLeft = 8, cooldownMax = 15, wound = 35, nearestSiegedTankGroundTiles = Double.PositiveInfinity, nearestVultureTiles = 10.1))
+  }
+
   test("choke penalty: base 0.15 plus narrowness-scaled 0.15, clamped at five tiles") {
     // owner order 2026-12-23: 0.25+0.25 was too strong - now 0.15 base
     // plus at most 0.15 extra for narrow passages
