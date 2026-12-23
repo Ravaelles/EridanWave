@@ -32,6 +32,16 @@ class PvPIdeasSuite extends AnyFunSuite {
     assert( ! PvPIdeas.forgeCannonPrecaution(dtPossible = true, ownDtPlan = false, shownCitadel = false, suspected = false))
   }
 
+  test("defensive forge is skipped when a confirmed DT is early and the observer lands in time") {
+    // Owner order 2026-12-23: detected DT + observer in time -> no
+    // forge at all (no cannons come later either); suspicion alone
+    // or a late observer keeps the forge+cannon precaution.
+    assert(PvPIdeas.skipDefensiveForge(dtConfirmed = true, observerInTime = true))
+    assert( ! PvPIdeas.skipDefensiveForge(dtConfirmed = true, observerInTime = false))
+    assert( ! PvPIdeas.skipDefensiveForge(dtConfirmed = false, observerInTime = true))
+    assert( ! PvPIdeas.skipDefensiveForge(dtConfirmed = false, observerInTime = false))
+  }
+
   test("a shown Dark Templar starts Robotics now, whatever the schedule says") {
     assert(PvPIdeas.roboStartFrame(dtShownNow = true, scheduled = 20396, frame = 9000) == 9000)
     assert(PvPIdeas.roboStartFrame(dtShownNow = false, scheduled = 20396, frame = 9000) == 20396)

@@ -23,8 +23,17 @@ class SquadCatchDTs extends Squad {
     if ( ! With.blackboard.wantToAttack())    return
     if (bases.isEmpty)                        return
     if (With.units.existsOurs(u => u.isAny(Protoss.RoboticsFacility, Protoss.Gateway) && u.proxied)) return
-    if (With.scouting.earliestArrival(Protoss.DarkTemplar) > With.frame + Seconds(15)()) return
-    if (MacroFacts.haveComplete(Protoss.PhotonCannon)) return
+
+    // Blade already at the main base (owner order): the catch
+    // launches now, arrival window and cannon veto notwithstanding,
+    // with a main-body detachment instead of two warriors.
+    val mainHeart = With.geography.ourMain.heart.center
+    val nearestDtMainTiles = With.units.enemy.view.filter(Protoss.DarkTemplar)
+      .map(dt => dt.tile.groundPixels(mainHeart) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+    val nearMain = SquadCatchDTs.dtNearMain(nearestDtMainTiles)
+
+    if ( ! nearMain && With.scouting.earliestArrival(Protoss.DarkTemplar) > With.frame + Seconds(15)()) return
+    if ( ! nearMain && MacroFacts.haveComplete(Protoss.PhotonCannon)) return
 
     setEnemies(With.units.enemy.view.filter(Protoss.DarkTemplar))
     setTargets(enemies)
@@ -43,6 +52,7 @@ class SquadCatchDTs extends Squad {
       .acquire()
 
     if (tower.isEmpty) {
+      lockWarriors.setCounter(CountUpTo(if (nearMain) SquadCatchDTs.mainWarriorCount else 2))
       lockWarriors.setPreference(PreferClose(vicinity)).acquire()
     }
   }
@@ -52,4 +62,19 @@ class SquadCatchDTs extends Squad {
     vicinity = Maff.minBy(darkTemplar.map(_.pixel))(_.groundPixels(vicinity)).getOrElse(vicinity)
     units.foreach(_.intend(this).setTerminus(vicinity))
   }
+}
+
+object SquadCatchDTs {
+
+  /** Main-base catch radius, in ground tiles (owner order
+    * 2026-12-23): a blade inside this of the main hall pulls the
+    * catch home at main-body strength. */
+  val mainRadiusTiles: Double = 40.0
+
+  /** Ground warriors locked for a near-main catch. */
+  val mainWarriorCount: Int = 6
+
+  /** Near-main read (pure tiles for the suite). */
+  def dtNearMain(distTiles: Double): Boolean =
+    distTiles <= mainRadiusTiles
 }

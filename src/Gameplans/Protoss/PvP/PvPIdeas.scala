@@ -79,6 +79,13 @@ object PvPIdeas extends MacroActions {
   def forgeCannonPrecaution(dtPossible: Boolean, ownDtPlan: Boolean, shownCitadel: Boolean, suspected: Boolean): Boolean =
     dtPossible && (ownDtPlan || shownCitadel || suspected)
 
+  /** Defensive-forge skip (pure flags for the suite, owner order
+    * 2026-12-23): DT timing confirmed early and the observer lands
+    * in time - detection rides on the observer, so the defensive
+    * forge (and later cannons) never happens at all. */
+  def skipDefensiveForge(dtConfirmed: Boolean, observerInTime: Boolean): Boolean =
+    dtConfirmed && observerInTime
+
   private def makeObservers(): Unit = {
     pump(Protoss.Observer, ?(enemyHasShown(Protoss.DarkTemplar), 2, 1))
     // If we got caught with our pants down -- DT at our base and no Observer at home -- make another one
@@ -148,9 +155,13 @@ object PvPIdeas extends MacroActions {
     val suspectedSilence = enemyDarkTemplarSuspected
     if (suspectedSilence) {
       status("DTSuspectedSilence")
-      get(Protoss.Forge)
-      if (goObserver && haveComplete(Protoss.Forge)) {
-        requestTower(Protoss.PhotonCannon, 1, With.geography.ourFoyer, DefendEntrance)
+      // Confirmed-early DT with the observer landing in time: skip
+      // the defensive forge (and its backstop cannon) entirely.
+      if ( ! skipDefensiveForge(dtConfirmed = dtTimingConfirmed, observerInTime = goObserver && ! dtPrecedesObserver)) {
+        get(Protoss.Forge)
+        if (goObserver && haveComplete(Protoss.Forge)) {
+          requestTower(Protoss.PhotonCannon, 1, With.geography.ourFoyer, DefendEntrance)
+        }
       }
     }
 
