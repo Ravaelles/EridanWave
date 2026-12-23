@@ -56,6 +56,7 @@ object CherryVis {
     Debugging.Probe.reset()
     Debugging.TempUnitLog.reset()
     Debugging.DetachedUnitAudit.reset()
+    Micro.Actions.Scouting.UmsSearch.reset()
     Utilities.Latches.resetAll()
     Debugging.FormationPathAudit.reset()
     lastStrategy = ""

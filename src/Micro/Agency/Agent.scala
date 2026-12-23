@@ -6,6 +6,7 @@ import Mathematics.Maff
 import Mathematics.Physics.{ForceMap, ForceMath}
 import Mathematics.Points.Pixel
 import Micro.Actions.Combat.Decisionmaking.Combat
+import Micro.Actions.Scouting.UmsSearch
 import Micro.Coordination.Pushing.{TrafficPriorities, TrafficPriority}
 import Performance.{Cache, KeyedCache}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
@@ -117,7 +118,8 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
     toGather  = unit.intent.toGather
     toBoard   = unit.intent.toBoard.orElse(toBoard)
     toNuke    = unit.intent.toNuke
-    if ( ! combat.tryDodge()) unit.intent.action(unit)
+    // UMS mop-up pre-gate: below the storm dodge, above intent/Fight.
+    if ( ! combat.tryDodge() && ! UmsSearch.run(unit)) unit.intent.action(unit)
     Debugging.CherryVis.CherryVis.noteBehavior(unit.id, unit.intent.action)
     if (Debugging.CherryVis.CherryVis.enabled) {
       val chain = actions.distinct.filterNot(isFeetOnly)
