@@ -71,6 +71,11 @@ object FightOrFlee extends Action {
         && ally.energy > 20
         && ally.pixelDistanceEdge(u, u.presumptiveTarget.map(u.pixelToFireAtSimple).getOrElse(u.pixel)) < 72))
 
+    // Rich-army hold (owner order 2026-12-23): at the no-retreat
+    // resource lines the army stands and fights (scale 0 in
+    // JudgmentModifiers; this decide takes the hull-level half).
+    decide(true,  "RichHold",   () => Information.Battles.Types.JudgmentModifiers.retreatScale(With.self.supplyUsed200, With.self.minerals) == 0.0)
+
     // Too hurt to trade (owner order 2026-12-23): below the race
     // floor the warrior stands down instead of feeding the fight.
     decide(false, "TooHurtToFight", () => tooHurtToFight(

@@ -37,8 +37,22 @@ object JudgmentModifiers {
     //add("TankLock",     Colors.MediumRed,     tankLock(battle))
     add("Caught",       Colors.BrightGreen,   caught(battle))
     add("Hysteresis",   Colors.MediumViolet,  hysteresis(battle))
-    output
+    // Rich-army retreat scale: positive bars (retreat drivers) scale
+    // down with banked resources; negative bars (fight encouragements)
+    // and speed multipliers are untouched.
+    val scale = retreatScale(With.self.supplyUsed200, With.self.minerals)
+    if (scale >= 1.0) output
+    else output.map(m => if (m.targetDelta > 0) m.copy(targetDelta = m.targetDelta * scale) else m).toSeq
   }
+
+  /** Rich-army retreat scale (owner order 2026-12-23): how much
+    * positive targetDelta (the retreat-driving bar) survives.
+    * 195+ supply with 400+ minerals halves it; 1500+ minerals, or
+    * 1000+ with 150+ supply, zeroes it (no retreat at all). */
+  def retreatScale(supplyUsed200: Int, minerals: Int): Double =
+    if (minerals >= 1500 || (minerals >= 1000 && supplyUsed200 >= 150)) 0.0
+    else if (supplyUsed200 >= 195 && minerals >= 400) 0.5
+    else 1.0
 
   private def modifyTarget  (value: Double): Option[JudgmentModifier] = Some(JudgmentModifier(targetDelta     = value))
   private def multiplySpeed (value: Double): Option[JudgmentModifier] = Some(JudgmentModifier(speedMultiplier = value))
