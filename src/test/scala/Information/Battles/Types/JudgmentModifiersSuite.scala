@@ -32,12 +32,21 @@ class JudgmentModifiersSuite extends AnyFunSuite {
     assert(JudgmentModifiers.retreatScale(supplyUsed200 = 195, minerals = 1000) == 0.0)
   }
 
-  test("choke penalty: base quarter plus narrowness-scaled extra, clamped at five tiles") {
-    // owner formula direction: narrower passage, bigger penalty
-    assert(JudgmentModifiers.chokePenalty(widthTiles = 3.0) == 0.5)
-    assert(JudgmentModifiers.chokePenalty(widthTiles = 2.0) == 0.5)
-    assert(JudgmentModifiers.chokePenalty(widthTiles = 4.0) == 0.375)
-    assert(JudgmentModifiers.chokePenalty(widthTiles = 5.0) == 0.25)
-    assert(JudgmentModifiers.chokePenalty(widthTiles = 9.0) == 0.25)
+  test("choke penalty: base 0.15 plus narrowness-scaled 0.15, clamped at five tiles") {
+    // owner order 2026-12-23: 0.25+0.25 was too strong - now 0.15 base
+    // plus at most 0.15 extra for narrow passages
+    assert(JudgmentModifiers.chokePenalty(widthTiles = 3.0, enemyMutalisks = 0) == 0.3)
+    assert(JudgmentModifiers.chokePenalty(widthTiles = 2.0, enemyMutalisks = 0) == 0.3)
+    assert(Math.abs(JudgmentModifiers.chokePenalty(widthTiles = 4.0, enemyMutalisks = 0) - 0.225) < 1e-9)
+    assert(JudgmentModifiers.chokePenalty(widthTiles = 5.0, enemyMutalisks = 0) == 0.15)
+    assert(JudgmentModifiers.chokePenalty(widthTiles = 9.0, enemyMutalisks = 0) == 0.15)
+  }
+
+  test("choke penalty drops entirely against three or more enemy Mutalisks") {
+    // owner order 2026-12-23: vs Zerg air harassment the march must
+    // not slow for chokes - no penalty at all at 3+ Mutalisks
+    assert(JudgmentModifiers.chokePenalty(widthTiles = 3.0, enemyMutalisks = 3) == 0.0)
+    assert(JudgmentModifiers.chokePenalty(widthTiles = 9.0, enemyMutalisks = 12) == 0.0)
+    assert(JudgmentModifiers.chokePenalty(widthTiles = 3.0, enemyMutalisks = 2) == 0.3)
   }
 }

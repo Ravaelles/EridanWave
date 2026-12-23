@@ -120,11 +120,14 @@ object JudgmentModifiers {
     else if (value >= max) returnWhenMax
     else returnWhenMin + (returnWhenMax - returnWhenMin) * (value - min) / (max - min)
 
-  /** Choke-crossing penalty (pure tiles for the suite, owner order
-    * 2026-12-23): base quarter plus narrowness-scaled extra -
-    * 0.50 at three tiles wide, 0.25 at five or wider. */
-  def chokePenalty(widthTiles: Double): Double =
-    0.25 + linearBonus(min = 3.0, value = widthTiles, max = 5.0, returnWhenMin = 0.25, returnWhenMax = 0.0)
+  /** Choke-crossing penalty (pure numbers for the suite, owner
+    * order 2026-12-23): 0.15 base plus narrowness-scaled extra -
+    * 0.30 at three tiles wide, 0.15 at five or wider. Against
+    * three or more enemy Mutalisks the penalty drops entirely:
+    * the march must not slow to choke speed under air harassment. */
+  def chokePenalty(widthTiles: Double, enemyMutalisks: Int): Double =
+    if (enemyMutalisks >= 3) 0.0
+    else 0.15 + linearBonus(min = 3.0, value = widthTiles, max = 5.0, returnWhenMin = 0.15, returnWhenMax = 0.0)
 
   // Avoid fighting across chokes/bridges
   def choke(battle: Battle): Option[JudgmentModifier] = {
@@ -140,7 +143,7 @@ object JudgmentModifiers {
     if (badness <= 1)                                                                                     return None
 
     val speedMultiplier = 1 - battle.us.combatGroundFraction + battle.us.combatGroundFraction * Maff.nanToOne(1.0 / badness)
-    val targetDelta     = battle.us.combatGroundFraction * (Maff.clamp((badness - 1) * 0.0175, 0.0, 0.3) + chokePenalty(edge.get.diameterPixels * Maff.inv32))
+    val targetDelta     = battle.us.combatGroundFraction * (Maff.clamp((badness - 1) * 0.0175, 0.0, 0.3) + chokePenalty(edge.get.diameterPixels * Maff.inv32, With.units.countEnemy(Zerg.Mutalisk)))
     Some(JudgmentModifier(speedMultiplier = speedMultiplier, targetDelta = targetDelta))
   }
 
