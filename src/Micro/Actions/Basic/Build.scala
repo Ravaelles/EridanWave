@@ -24,9 +24,8 @@ object Build extends Action {
     val building    = intent.unitClass
     val tile        = intent.tile
 
-    // Worker decision reason (owner order 2026-12-22): what is being
-    // built and where - change-only in the facade, so steady builds
-    // cost one enabled-check per perform in untraced games.
+    // Worker decision reason (owner order 2026-12-22): the building
+    // class only - change-only facade, one enabled-check per perform.
     if (Debugging.CherryVis.CherryVis.enabled)
       Debugging.CherryVis.CherryVis.decision(unit.id,
         "Build " + Information.Battles.KillLedger.shortClassName(building))

@@ -48,10 +48,12 @@ object TacticianBoards {
     // sim-band machine, so the old vocabulary (Fight / Withdraw /
     // HoldLine / Regroup) is mapped from the signals we do have -
     // squad mode, fight consensus and contact fraction.
-    val posture = postureOf(
-      modeName = tactician.attackSquad.mode.toString,
-      fightConsensus = tactician.attackSquad.fightConsensus,
-      engaged01 = tactician.attackSquad.engagedUpon01)
+    val posture =
+      if (tactician.attackSquad.units.isEmpty) "Regroup"
+      else postureOf(
+        modeName = tactician.attackSquad.mode.toString,
+        fightConsensus = tactician.attackSquad.fightConsensus,
+        engaged01 = tactician.attackSquad.engagedUpon01)
     if (Debugging.CherryVis.CherryVis.board("AttackPosture", posture))
       Debugging.CherryVis.CherryVis.logStrategic("AttackPosture: " + posture)
   }

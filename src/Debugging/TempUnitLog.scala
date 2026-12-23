@@ -92,8 +92,8 @@ object TempUnitLog {
       val stationText = station.map(p => s"$p d=${unit.pixelDistanceCenter(p).toInt}").getOrElse("-")
       val lastAct = unit.agent.actionLog.lastOption.map(_._2).getOrElse("-")
       // Push snapshot per frame (follow-up plan point 1): priority and
-      // strongest-push vs force-sum divergence, beside the act.
-      val pushRad = MicroPathing.getPushRadians(unit)
+      // followed-push vs force-sum divergence, beside the act.
+      val pushRad = if (unit.agent.receivedPushPriority() >= unit.agent.priority) MicroPathing.getPushRadians(unit) else None
       val sumForce = unit.agent.forces.sum
       val divDeg = if (pushRad.isDefined && sumForce.lengthSquared > 0)
         DetachedUnitAudit.angleDivergenceDeg(pushRad.get, sumForce.radians).toInt else -1

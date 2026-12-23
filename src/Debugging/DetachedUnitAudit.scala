@@ -72,10 +72,9 @@ object DetachedUnitAudit {
       val chain = unit.agent.actionLog.map { case (frame, action) => s"$frame-$action" }.mkString("/")
       val slotText = slot.map(p => s"$p d=${slotPx.toInt}").getOrElse("-")
       val fmt = (v: Double) => if (v.isInfinity) "inf" else v.toInt.toString
-      // Force-vector snapshot at perform time (follow-up plan point 1):
-      // strongest-push radians vs the force sum Combat actually walks,
-      // plus the travel/pushing components of that sum.
-      val pushRad = MicroPathing.getPushRadians(unit)
+      // Followed-push radians vs force sum at perform time (plan point 1);
+      // pushes below own priority are not followed, so they read as none.
+      val pushRad = if (unit.agent.receivedPushPriority() >= unit.agent.priority) MicroPathing.getPushRadians(unit) else None
       val sumForce = unit.agent.forces.sum
       val travelForce = unit.agent.forces(Forces.travel)
       val pushingForce = unit.agent.forces(Forces.pushing)
