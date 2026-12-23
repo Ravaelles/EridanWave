@@ -12,6 +12,7 @@ import ProxyBwapi.Upgrades.Upgrade
 import Strategery.StarCraftMap
 import Strategery.Strategies.Strategy
 import Utilities.?
+import Utilities.Latch
 import Utilities.Time.FrameCount
 import Utilities.UnitFilters._
 import bwapi.Race
@@ -266,16 +267,39 @@ trait MacroCounting {
       enemyBasesSeen > 0 &&
       enemyZealots <= 1 && enemyDragoons <= 2 && enemyCombatUnits <= 3
 
-  /** Live suspicion read (momentary; PvPIdeas latches its own
-    * precaution off this edge): Protoss enemy only - nobody else
+  /** Silence-hold release line, in game seconds (8:00): after this
+    * the inference is stale whatever else stands. */
+  val dtSilenceReleaseSeconds: Double = 480.0
+
+  /** Silence-hold release (pure flags for the suite): a shown DT
+    * (indicators take over), a completed cannon (the backstop
+    * stands), or the 8:00 expiry. */
+  def dtSilenceReleases(dtShown: Boolean, cannonComplete: Boolean, gameSeconds: Double): Boolean =
+    dtShown || cannonComplete || gameSeconds >= dtSilenceReleaseSeconds
+
+  /** Momentary silence read: Protoss enemy only - nobody else
     * makes Dark Templars. */
-  def enemyDarkTemplarSuspected: Boolean =
+  private def dtSilenceMomentary: Boolean =
     With.enemies.exists(_.isProtoss) && darkTemplarBySilence(
       gameSeconds = With.frame / 24.0,
       enemyBasesSeen = With.geography.enemyBases.size,
       enemyZealots = enemies(Protoss.Zealot),
       enemyDragoons = enemies(Protoss.Dragoon),
       enemyCombatUnits = With.units.countEnemy(IsWarrior))
+
+  /** Live suspicion verdict, latched at the seam (one shared latch
+    * in the companion, reset via Latches.resetAll): fires on the
+    * momentary silence read inside the window, releases per
+    * dtSilenceReleases - so every reader (likely-fold, boards,
+    * PvPIdeas precaution) shares the same hold instead of the
+    * suspicion expiring unread at 4:30. */
+  def enemyDarkTemplarSuspected: Boolean =
+    MacroCounting.dtSilenceLatch(0,
+      fires = dtSilenceMomentary,
+      releases = dtSilenceReleases(
+        dtShown = enemiesShown(Protoss.DarkTemplar) > 0,
+        cannonComplete = With.units.ours.exists(u => u.complete && Protoss.PhotonCannon(u)),
+        gameSeconds = With.frame / 24.0))
 
   def enemyRobo: Boolean = {
     enemyHasShown(Protoss.RoboticsFacility, Protoss.RoboticsSupportBay, Protoss.Observatory, Protoss.Shuttle, Protoss.Reaver, Protoss.Observer)
@@ -389,4 +413,12 @@ trait MacroCounting {
   }
 
   def gamesAgainst: Int = With.history.gamesVsEnemies.size
+}
+
+/** Shared macro-counting state: one latch for every trait instance
+  * (MacroFacts singleton and each plan object), reset per game via
+  * Latches.resetAll (CherryVis.initialize). */
+object MacroCounting {
+
+  val dtSilenceLatch = new Latch
 }

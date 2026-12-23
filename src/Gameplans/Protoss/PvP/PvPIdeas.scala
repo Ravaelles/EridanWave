@@ -11,7 +11,6 @@ import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitClasses.UnitClass
 import Strategery.Strategies.Protoss._
 import Utilities.?
-import Utilities.Latch
 import Utilities.Time.{Frames, GameTime, Minutes, Seconds}
 
 object PvPIdeas extends MacroActions {
@@ -98,10 +97,6 @@ object PvPIdeas extends MacroActions {
 
   def enemyDarkTemplarPossible: Boolean = enemyDarkTemplarLikely || ( ! enemyRobo && ! With.fingerprints.fourGateGoon())
 
-  // Silence-suspicion hold for the forge/cannon precaution below;
-  // resets with every game via Latches.resetAll (CherryVis.initialize).
-  private val dtSilenceLatch = new Latch
-
   private def detectWithObserverOrCannon(auditing: Boolean): Boolean = {
     // Performance shortcut
     if (With.units.existsOurs(Protoss.Observer, Protoss.Observatory)) {
@@ -145,14 +140,12 @@ object PvPIdeas extends MacroActions {
     status(enemyDarkTemplarLikely, f"ExpectDT@${Frames(expectedArrival)}")
 
     // Silence-suspicion precaution (owner order 2026-12-23): the
-    // 4:00-4:30 silent-army read latches until a cannon completes
-    // (or 8:00), so the forge started inside the window still gets
-    // its cannon after the window closes. The observer path above
-    // covers detection timing; on that path the cannon is the
-    // static backstop, requested once the forge stands.
-    val suspectedSilence = dtSilenceLatch(0,
-      fires = enemyDarkTemplarSuspected,
-      releases = haveComplete(Protoss.PhotonCannon) || With.frame >= GameTime(8, 0)())
+    // seam latch holds the 4:00-4:30 silent-army read until a cannon
+    // completes (or 8:00), so the forge started inside the window
+    // still gets its cannon after the window closes. The observer
+    // path above covers detection timing; on that path the cannon
+    // is the static backstop, requested once the forge stands.
+    val suspectedSilence = enemyDarkTemplarSuspected
     if (suspectedSilence) {
       status("DTSuspectedSilence")
       get(Protoss.Forge)

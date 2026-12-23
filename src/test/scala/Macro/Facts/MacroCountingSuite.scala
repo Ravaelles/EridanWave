@@ -75,6 +75,15 @@ class MacroCountingSuite extends AnyFunSuite {
       gameSeconds = 255.0, enemyBasesSeen = 0, enemyZealots = 0, enemyDragoons = 0, enemyCombatUnits = 0))
   }
 
+  test("dt silence hold releases on a shown DT, a completed cannon, or 8:00") {
+    assert(MacroFacts.dtSilenceReleaseSeconds == 480.0)
+    assert(MacroFacts.dtSilenceReleases(dtShown = true, cannonComplete = false, gameSeconds = 300.0))
+    assert(MacroFacts.dtSilenceReleases(dtShown = false, cannonComplete = true, gameSeconds = 300.0))
+    assert(MacroFacts.dtSilenceReleases(dtShown = false, cannonComplete = false, gameSeconds = 480.0))
+    assert( ! MacroFacts.dtSilenceReleases(dtShown = false, cannonComplete = false, gameSeconds = 479.9))
+    assert( ! MacroFacts.dtSilenceReleases(dtShown = false, cannonComplete = false, gameSeconds = 270.0))
+  }
+
   test("banked minerals force expansion below five bases (owner order 2026-12-23)") {
     assert(MacroFacts.expansionMineralBank == 650)
     assert(MacroFacts.expansionBaseCap == 5)
