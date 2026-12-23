@@ -6,6 +6,7 @@ import Mathematics.Maff
 import Mathematics.Physics.{ForceMap, ForceMath}
 import Mathematics.Points.Pixel
 import Micro.Actions.Combat.Decisionmaking.Combat
+import Micro.Actions.Protoss.BeScout
 import Micro.Actions.Protoss.Corsair.BeCorsair
 import Micro.Actions.Protoss.Detector.BeDetector
 import Micro.Actions.Scouting.UmsSearch
@@ -127,7 +128,7 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
     Target.stickyBuilding(unit, toAttackLast).foreach(t => toAttack = Some(t))
     // Dedicated drivers (detector/corsair) below the storm dodge,
     // above the UMS mop-up and the intent/Fight chain.
-    if ( ! combat.tryDodge() && ! BeDetector.run(unit) && ! BeCorsair.run(unit) && ! UmsSearch.run(unit)) unit.intent.action(unit)
+    if ( ! combat.tryDodge() && ! BeDetector.run(unit) && ! BeCorsair.run(unit) && ! BeScout.run(unit) && ! UmsSearch.run(unit)) unit.intent.action(unit)
     Debugging.CherryVis.CherryVis.noteBehavior(unit.id, unit.intent.action)
     lazy val chainString = actions.distinct.filterNot(isFeetOnly).mkString("/")
     if (Debugging.CherryVis.CherryVis.enabled && chainString.nonEmpty) {
