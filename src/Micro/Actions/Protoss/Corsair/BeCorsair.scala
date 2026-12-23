@@ -62,15 +62,18 @@ object BeCorsair {
   /** Wing spacing, in edge tiles: closer wings turn as one wide target. */
   val spreadMinTiles: Double = 5.0
 
-  /** Deterministic relocate offset (pure ints for the suite):
-    * smooth within a six-second bucket, re-rolled across buckets,
-    * no cross-game state to reset. */
-  def relocateOffset(id: Int, bucket: Int, delta: Int): (Int, Int) = {
-    val span = 2 * delta + 1
-    val dx = -delta + ((id * 31 + bucket * 17) % span + span) % span
-    val dy = -delta + ((id * 57 + bucket * 29) % span + span) % span
-    (dx, dy)
-  }
+  /** Relocate base pick (pure ints for the suite): stable per hull -
+    * the same enemy base every frame, so a prey-less Corsair commits
+    * to one base and stays to harass instead of re-rolling a random
+    * offset every six seconds and circling the map (owner order). */
+  def relocateBaseIndex(unitId: Int, baseCount: Int): Int =
+    if (baseCount <= 0) -1
+    else ((unitId * 31) % baseCount + baseCount) % baseCount
+
+  /** Relocate destination (pure pixels for the suite): the picked
+    * enemy base, or None when no enemy base is known at all. */
+  def relocateDest(unitId: Int, basePixels: Seq[Pixel]): Option[Pixel] =
+    basePixels.lift(relocateBaseIndex(unitId, basePixels.size))
 
   /** Dance predicate (pure flags for the suite): cooling long
     * enough, far enough out, spore-covered overlord. */
@@ -107,9 +110,13 @@ object BeCorsair {
     }
 
     // Spread: the newer wing slides off the older neighbor's ray;
-    // a wing already dueling holds its firing line instead.
+    // a wing already dueling holds its firing line instead. The
+    // duel read is presumptiveTarget, not agent.toAttack: at this
+    // pre-gate vintage agent.toAttack is only the intent copy,
+    // while hunt intent targets live in intent.targets (and last
+    // frame's Combat pick survives in toAttackLast).
     val spreadDest =
-      if (Separation.holdForAttack(unit.agent.toAttack.isDefined, unit.cooldownLeft > 0)) None
+      if (Separation.holdForAttack(unit.presumptiveTarget.isDefined, unit.cooldownLeft > 0)) None
       else {
         val partners = With.units.ours.view
           .filter(u => u.alive && Protoss.Corsair(u) && u.id != unit.id)
@@ -155,24 +162,42 @@ object BeCorsair {
     })
     if (claimed) return true
 
-    // Anti-idle relocation: a corsair that fired nothing for a while
-    // goes elsewhere instead of holding its pose. Never abandons an
-    // uncovered overlord within eighteen tiles (the hunt owns it).
+    // Anti-idle relocation: a corsair with no hunt target that fired
+    // nothing for a while flies to its picked enemy base and harasses
+    // there instead of holding its pose or milling around a random
+    // offset (owner order). Never abandons an uncovered overlord
+    // within eighteen tiles (the hunt owns it).
     if (relocateApplies(unit)) {
-      val delta = 12 + unit.id % 7
-      val (dx, dy) = relocateOffset(unit.id, With.frame / (24 * 6), delta)
-      unit.agent.act("BeCorsair")
-      unit.agent.decision.set(unit.pixel.add(dx * 32, dy * 32).clamp(32))
-      Commander.move(unit)
+      relocateDest(unit.id, enemyBasePixels).foreach(dest => {
+        unit.agent.act("BeCorsair")
+        unit.agent.decision.set(dest)
+        Commander.move(unit)
 
-      return true
+        return true
+      })
     }
 
     false
   }
 
+  /** Hunt prey on the presumptive target (seam): hunt intent legs
+    * write intent.targets, never intent.toAttack, so the pre-gate
+    * reads go through presumptiveTarget (which falls through to
+    * the assigned head). */
+  private def hasHuntTarget(unit: FriendlyUnitInfo): Boolean =
+    unit.presumptiveTarget.exists(t => t.isAny(Zerg.Mutalisk, Zerg.Scourge, Zerg.Overlord))
+
+  /** Enemy base pixels for relocation (seam): scouted enemy bases
+    * first, else enemy start mains - a fresh Corsair with nothing
+    * scouted still has somewhere to go. */
+  private def enemyBasePixels: Seq[Pixel] = {
+    val scouted = With.geography.enemyBases.map(_.heart.center)
+    if (scouted.nonEmpty) scouted
+    else With.geography.mains.filter(_.isEnemy).map(_.heart.center)
+  }
+
   private def relocateApplies(unit: FriendlyUnitInfo): Boolean = {
-    if (unit.agent.toAttack.isDefined) return false
+    if (hasHuntTarget(unit)) return false
     if (With.framesSince(unit.lastFrameStartingAttack) <= 7 * 24) return false
 
     val near = With.units.enemy.view.filter(e => e.alive && e.likelyStillThere)
@@ -181,10 +206,10 @@ object BeCorsair {
     ! airNear && ! overlordNear
   }
 
-  /** Duel overlord (seam): committed intent target first, else the
-    * nearest valid overlord in matchups. */
+  /** Duel overlord (seam): presumptive target first (hunt intent
+    * prey), else the nearest valid overlord in matchups. */
   private def duelOverlord(unit: FriendlyUnitInfo): Option[UnitInfo] =
-    unit.intent.toAttack.filter(Zerg.Overlord(_))
+    unit.presumptiveTarget.filter(Zerg.Overlord(_))
       .orElse(Maff.minBy(unit.matchups.enemies.view.filter(e =>
         e.alive && AliveEnemyTargets.isValidTargetFor(unit, e) && Zerg.Overlord(e)))(e => unit.pixelDistanceEdge(e)))
 }

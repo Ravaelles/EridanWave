@@ -48,13 +48,18 @@ class BeCorsairSuite extends AnyFunSuite {
     assert(BeCorsair.spreadMinTiles == 5.0)
   }
 
-  test("relocate offset is deterministic per unit and six-second bucket") {
-    // id 1, bucket 0, delta 12: dx=-12+(31%25)=-6, dy=-12+(57%25)=-5
-    assert(BeCorsair.relocateOffset(id = 1, bucket = 0, delta = 12) == ((-6, -5)))
-    // same unit, next bucket: smooth re-roll, still inside the delta box
-    val (dx, dy) = BeCorsair.relocateOffset(id = 1, bucket = 1, delta = 12)
-    assert(dx >= -12 && dx <= 12 && dy >= -12 && dy <= 12)
-    assert(BeCorsair.relocateOffset(id = 1, bucket = 1, delta = 12) == ((dx, dy)))
+  test("relocate base pick is stable per unit: the same enemy base every frame, never a random walk") {
+    val bases = Seq(Pixel(2000, 0), Pixel(600, 800), Pixel(900, 300))
+    // id 1 -> index 1 of three; the pick does not depend on the frame (no bucket re-roll)
+    assert(BeCorsair.relocateBaseIndex(unitId = 1, baseCount = 3) == 1)
+    assert(BeCorsair.relocateDest(1, bases).contains(Pixel(600, 800)))
+    // different hulls spread over the bases; every pick stays in range
+    val picks = (0 until 12).map(id => BeCorsair.relocateDest(id, bases))
+    assert(picks.forall(_.isDefined))
+    assert(picks.distinct.size > 1)
+    // no known enemy base: no relocation destination (squad machinery owns the hull)
+    assert(BeCorsair.relocateDest(7, Seq.empty).isEmpty)
+    assert(BeCorsair.relocateBaseIndex(unitId = 7, baseCount = 0) == -1)
   }
 
   test("spore clearance: overlords hugged by a spore colony are covered ground") {
