@@ -20,6 +20,11 @@ object ArmyStrength {
     * unscouted enemy - every decision threshold sits below. */
   val maximumScore: Double = 1000.0
 
+  /** Infinity marker (owner order 2026-12-23): an unscouted foe
+    * reads as this instead of even, so weakness gates never
+    * latch on an army they have not seen. */
+  val infinityScore: Double = 9876.0
+
   def score(ours: Double, foe: Double): Double =
     if (foe < reliableFoeSkim) 100.0
     else math.min(100.0 * ours / foe, maximumScore)

@@ -1,7 +1,9 @@
 package Micro.Actions.Combat.Decisionmaking
 
+import Debugging.Probe
 import Information.Battles.Army
 import Lifecycle.With
+import Utilities.Latch
 
 /**
  * PvZ army-size fight gate (owner order 2026-12-23): in macro PvZ
@@ -9,10 +11,22 @@ import Lifecycle.With
  * (ArmyStrengthUnits) at or below 135, the army must not seek
  * fights - FightOrFlee consults this verdict and sets
  * shouldFight=false, so hulls march/regroup instead of engaging.
- * Latched with hysteresis: once closed, only ASU >= 145 reopens,
- * so the gate cannot flap around the entry threshold. Safety
- * decides in FightOrFlee (CantFlee, Static, Committed, ...) are
- * consulted first and still win over this gate.
+ * Latched with hysteresis via the shared Utilities.Latch state
+ * machine: once closed, only ASU >= 145 reopens. Safety decides
+ * in FightOrFlee (CantFlee, Static, Committed, ...) are consulted
+ * first and still win over this gate.
+ *
+ * Thresholds deliberately differ from ArmyStrength.retreating
+ * (130 / 6 warriors, total-skim squad breakoff): this gate reads
+ * the mobile-only ratio with its own hysteresis band, and an
+ * unscouted foe reads infinity (9876) so the gate never latches
+ * on an unseen army. Known split (owner call 2026-12-23, measure
+ * before any arbitration change): the gate writes hull-level
+ * shouldFight only; squad fightConsensus may stay true from the
+ * combat forecast, so the squad terminus can still advance
+ * while hulls refuse forecast fights. The per-frame memo only
+ * advances when some hull reaches the undecided estimation path
+ * (FightOrFlee decide short-circuits) - benign one-frame lag.
  */
 object PvZFightGate {
 
@@ -25,37 +39,43 @@ object PvZFightGate {
   /** ASU at/above which a latched gate reopens. */
   val latchExitArmyStrengthUnits: Double = 145.0
 
-  /** Latch transition (pure kernel for the suite): entry needs
-    * macro PvZ, a small army and weak mobile strength; exit is
-    * ASU alone. */
-  def nextLatched(
-    latchet: Boolean,
+  /** (fires, releases) for the shared Latch (pure kernel for the
+    * suite): fires needs macro PvZ, a small army and weak mobile
+    * strength; releases is ASU alone. Inside the 135-145 band
+    * neither holds and the latch keeps its side. */
+  def firesAndReleases(
     enemyZerg: Boolean,
     macroGame: Boolean,
     combatUnits: Int,
-    armyStrengthUnits: Double): Boolean =
-    if (latchet) armyStrengthUnits < latchExitArmyStrengthUnits
-    else macroGame && enemyZerg && combatUnits < combatUnitsLimit && armyStrengthUnits <= latchEnterArmyStrengthUnits
+    armyStrengthUnits: Double): (Boolean, Boolean) =
+    (macroGame && enemyZerg && combatUnits < combatUnitsLimit && armyStrengthUnits <= latchEnterArmyStrengthUnits,
+      armyStrengthUnits >= latchExitArmyStrengthUnits)
 
-  private var latched: Boolean = false
+  private val latch = new Latch
   private var memoFrame: Int = Int.MinValue
+  private var memoFires: Boolean = false
+  private var memoReleases: Boolean = false
+  private var lastVerdict: Boolean = false
 
-  def reset(): Unit = {
-    latched = false
-    memoFrame = Int.MinValue
-  }
-
-  /** Live verdict, memoized per frame (army-wide reads are O(ours)). */
+  /** Live verdict, memoized inputs per frame (army-wide reads are
+    * O(ours)); the Latch itself resets via Latches.resetAll.
+    * Transitions probe-note (key "PvZGate") for trace measurement. */
   def forbidsFight: Boolean = {
     if (memoFrame != With.frame) {
       memoFrame = With.frame
-      latched = nextLatched(
-        latchet = latched,
+      val (fires, releases) = firesAndReleases(
         enemyZerg = With.enemies.exists(_.isZerg),
         macroGame = ! With.umsMode,
         combatUnits = With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
-        armyStrengthUnits = Army.strengthUnits)
+        armyStrengthUnits = Army.strengthUnitsOrInfinity)
+      memoFires = fires
+      memoReleases = releases
     }
-    latched
+    val verdict = latch(0, memoFires, memoReleases)
+    if (verdict != lastVerdict) {
+      lastVerdict = verdict
+      Probe.note("PvZGate", 0, s"latched=$verdict asu=${Army.strengthUnitsOrInfinity.toInt}")
+    }
+    verdict
   }
 }

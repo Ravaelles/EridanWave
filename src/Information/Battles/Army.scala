@@ -28,4 +28,15 @@ object Army {
     else ArmyStrength.score(
       With.battles.globalAttack.us.skimStrengthUnits,
       With.battles.globalAttack.enemy.skimStrengthUnits)
+
+  /** Mobile-only strength with an unscouted foe as infinity
+    * (9876) instead of even: weakness gates must not latch on
+    * an army they have not seen. */
+  def strengthUnitsOrInfinity: Double =
+    if (With.battles == null) ArmyStrength.infinityScore
+    else {
+      val foe = With.battles.globalAttack.enemy.skimStrengthUnits
+      if (foe < ArmyStrength.reliableFoeSkim) ArmyStrength.infinityScore
+      else ArmyStrength.score(With.battles.globalAttack.us.skimStrengthUnits, foe)
+    }
 }
