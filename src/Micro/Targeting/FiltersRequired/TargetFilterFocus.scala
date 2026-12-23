@@ -24,10 +24,11 @@ object TargetFilterFocus extends TargetFilter {
       && actor.readyForAttackOrder(target)
       && allowsBuilding(
         isBuilding = target.unitClass.isBuilding,
-        // Static defense or anti-ground defense (Creep Colonies included):
-        // the point-blank class set, so assigned squads may be ordered
-        // onto the building beside them instead of only past it.
-        isStaticDefense = target.unitClass.isStaticDefense || target.unitClass.isAntiGroundDefense,
+        // Static defense always; anti-ground-only buildings (Creep
+        // Colonies) only inside the point-blank radius - legality at
+        // weapon range for colonies would outrun the 2-tile rule.
+        isStaticDefense = target.unitClass.isStaticDefense
+          || (target.unitClass.isAntiGroundDefense && actor.pixelDistanceEdge(target) <= Micro.Targeting.Target.pointBlankDefenseTiles * 32.0),
         isSuicideMission = false))
     output
   }

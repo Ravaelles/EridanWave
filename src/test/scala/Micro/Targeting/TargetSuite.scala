@@ -44,6 +44,24 @@ class TargetSuite extends AnyFunSuite {
     assert( ! Target.buildingStickinessApplies(isBuilding = true, isEnemy = true, valid = true, canAttack = true, targetWithinRadius = false, combatNear = false))
   }
 
+  test("point-blank threat is attacker-relative: buildings that threaten this altitude") {
+    // ground attacker: anti-ground buildings only (colonies included)
+    assert(Target.isPointBlankThreat(ProxyBwapi.Races.Zerg.CreepColony, attackerFlying = false))
+    assert(Target.isPointBlankThreat(ProxyBwapi.Races.Zerg.SunkenColony, attackerFlying = false))
+    assert(Target.isPointBlankThreat(ProxyBwapi.Races.Protoss.PhotonCannon, attackerFlying = false))
+    assert( ! Target.isPointBlankThreat(ProxyBwapi.Races.Terran.MissileTurret, attackerFlying = false))
+    assert( ! Target.isPointBlankThreat(ProxyBwapi.Races.Zerg.SporeColony, attackerFlying = false))
+    // air attacker: anti-air buildings only (photon cannons attack both)
+    assert(Target.isPointBlankThreat(ProxyBwapi.Races.Terran.MissileTurret, attackerFlying = true))
+    assert(Target.isPointBlankThreat(ProxyBwapi.Races.Zerg.SporeColony, attackerFlying = true))
+    assert(Target.isPointBlankThreat(ProxyBwapi.Races.Protoss.PhotonCannon, attackerFlying = true))
+    assert( ! Target.isPointBlankThreat(ProxyBwapi.Races.Zerg.SunkenColony, attackerFlying = true))
+    assert( ! Target.isPointBlankThreat(ProxyBwapi.Races.Zerg.CreepColony, attackerFlying = true))
+    // shield batteries threaten nobody at point blank
+    assert( ! Target.isPointBlankThreat(ProxyBwapi.Races.Protoss.ShieldBattery, attackerFlying = false))
+    assert( ! Target.isPointBlankThreat(ProxyBwapi.Races.Protoss.ShieldBattery, attackerFlying = true))
+  }
+
   test("anti-ground defense classes include creep colonies, exclude air-only and support buildings") {
     assert(ProxyBwapi.Races.Zerg.CreepColony.isAntiGroundDefense)
     assert(ProxyBwapi.Races.Zerg.SunkenColony.isAntiGroundDefense)

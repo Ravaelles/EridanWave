@@ -204,7 +204,7 @@ final case class UnitClass(base: UnitType) extends UnitClassProxy(base) with Uni
   // buildings that threaten ground units, Creep Colonies included
   // (they attack nothing yet but are the Sunken-to-be), class-level -
   // a building still under construction qualifies by its class.
-  lazy val isAntiGroundDefense  : Boolean = isBuilding && (attacksGround || this == Terran.Bunker || this == Zerg.CreepColony)
+  lazy val isAntiGroundDefense  : Boolean = isBuilding && (attacksGround || this == Zerg.CreepColony)
   lazy val isTransport          : Boolean = spaceProvided > 0 && isFlyer && this != Protoss.Carrier
   lazy val powers               : Boolean = this == Protoss.Pylon
   lazy val affectedByDarkSwarm  : Boolean = ! Vector(
