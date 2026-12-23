@@ -220,7 +220,9 @@ trait MacroActions extends MacroCounting {
   /** Banked-minerals expansion fallback (owner order 2026-12-23):
     * minerals past the bank line with fewer bases than the cap
     * take the next base. Called from GameplanImperative basics;
-    * plan-driven expansion still runs on top of it. */
+    * plan-driven expansion still runs on top of it. The umsMode
+    * guard names the absent input: UMS duel maps have no macro
+    * economy to bank from (rule 39). */
   def expandWhenBanked(): Unit = {
     if ( ! With.umsMode
       && expansionFallbackApplies(With.self.minerals, With.geography.ourBases.size)) {

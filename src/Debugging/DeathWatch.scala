@@ -76,6 +76,7 @@ object DeathWatch {
     orderRings.remove(unit.id)
     behavedRings.remove(unit.id)
     posRings.remove(unit.id)
+    lastHp.remove(unit.id)
   }
 
   /**
