@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Maneuvering
 
 import Debugging.Visualizations.Forces
+import Information.Geography.Chokes
 import Lifecycle.With
 import Mathematics.Points.Pixel
 import Mathematics.{Maff, Shapes}
@@ -15,7 +16,20 @@ import Utilities.Time.Minutes
 import Utilities.UnitFilters.{IsTank, IsWorker}
 
 object Retreat extends Action with UnitBehavior {
-  
+
+  /** Retreat rally radius around the main choke center, in tiles
+    * (owner order 2026-12-23): retreats rally at the choke line
+    * instead of running past it toward corners where the army
+    * wedges and dies piecemeal. */
+  val retreatChokeRadiusTiles: Double = 15.0
+
+  /** Choke clamp (pure pixels for the suite): destinations inside
+    * the radius stand; farther ones pull onto the ring toward
+    * the destination. */
+  def clampToChoke(dest: Pixel, chokeCenter: Pixel): Pixel =
+    if (dest.pixelDistance(chokeCenter) <= retreatChokeRadiusTiles * 32.0) dest
+    else chokeCenter.project(dest, retreatChokeRadiusTiles * 32.0)
+
   override def allowed(unit: FriendlyUnitInfo): Boolean = unit.canMove && unit.matchups.threats.nonEmpty
 
   case class RetreatPlan(unit: FriendlyUnitInfo, to: Pixel, name: String) {
@@ -91,6 +105,7 @@ object Retreat extends Action with UnitBehavior {
     lazy val waypointOrigin   = (unit.agent.safety, "Origin")
     lazy val tilePath         = MicroPathing.getThreatAwarePath(unit, preferHome = goalOrigin)
     val waypoint              = waypointSimple.orElse(waypointPath).orElse(waypointForces).getOrElse(waypointOrigin)
-    RetreatPlan(unit, waypoint._1, waypoint._2)
+    val clamped               = Chokes.mainChoke.map(c => clampToChoke(waypoint._1, c.pixelCenter)).getOrElse(waypoint._1)
+    RetreatPlan(unit, clamped, waypoint._2)
   }
 }
