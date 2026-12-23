@@ -43,6 +43,33 @@ class MacroCountingSuite extends AnyFunSuite {
     assert(MacroFacts.minimumCannonsPerBase(enemyMutalisks = 12) == 2)
   }
 
+  test("dt by silence: a near-empty enemy army at 4:00-4:30 means DTs (owner order 2026-12-23)") {
+    assert(MacroFacts.dtSilenceStartSeconds == 240.0)
+    assert(MacroFacts.dtSilenceEndSeconds == 270.0)
+    // inside the window, inside every cap: suspect DTs
+    assert(MacroFacts.darkTemplarBySilence(
+      gameSeconds = 255.0, enemyBasesSeen = 1, enemyZealots = 1, enemyDragoons = 1, enemyCombatUnits = 2))
+    assert(MacroFacts.darkTemplarBySilence(
+      gameSeconds = 240.0, enemyBasesSeen = 1, enemyZealots = 0, enemyDragoons = 0, enemyCombatUnits = 0))
+    assert(MacroFacts.darkTemplarBySilence(
+      gameSeconds = 270.0, enemyBasesSeen = 2, enemyZealots = 1, enemyDragoons = 2, enemyCombatUnits = 3))
+    // outside the window: no inference, whatever the army looks like
+    assert( ! MacroFacts.darkTemplarBySilence(
+      gameSeconds = 239.9, enemyBasesSeen = 1, enemyZealots = 1, enemyDragoons = 1, enemyCombatUnits = 2))
+    assert( ! MacroFacts.darkTemplarBySilence(
+      gameSeconds = 270.1, enemyBasesSeen = 1, enemyZealots = 1, enemyDragoons = 1, enemyCombatUnits = 2))
+    // over any cap: a normal army, not a silent one
+    assert( ! MacroFacts.darkTemplarBySilence(
+      gameSeconds = 255.0, enemyBasesSeen = 1, enemyZealots = 2, enemyDragoons = 1, enemyCombatUnits = 3))
+    assert( ! MacroFacts.darkTemplarBySilence(
+      gameSeconds = 255.0, enemyBasesSeen = 1, enemyZealots = 1, enemyDragoons = 3, enemyCombatUnits = 4))
+    assert( ! MacroFacts.darkTemplarBySilence(
+      gameSeconds = 255.0, enemyBasesSeen = 1, enemyZealots = 1, enemyDragoons = 2, enemyCombatUnits = 4))
+    // never scouted the enemy: silence is ignorance, not evidence
+    assert( ! MacroFacts.darkTemplarBySilence(
+      gameSeconds = 255.0, enemyBasesSeen = 0, enemyZealots = 0, enemyDragoons = 0, enemyCombatUnits = 0))
+  }
+
   test("banked minerals force expansion below five bases (owner order 2026-12-23)") {
     assert(MacroFacts.expansionMineralBank == 650)
     assert(MacroFacts.expansionBaseCap == 5)

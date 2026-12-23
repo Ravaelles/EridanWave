@@ -11,6 +11,7 @@ import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitClasses.UnitClass
 import Strategery.Strategies.Protoss._
 import Utilities.?
+import Utilities.Latch
 import Utilities.Time.{Frames, GameTime, Minutes, Seconds}
 
 object PvPIdeas extends MacroActions {
@@ -72,6 +73,13 @@ object PvPIdeas extends MacroActions {
   def roboStartFrame(dtShownNow: Boolean, scheduled: Int, frame: Int): Int =
     if (dtShownNow) frame else scheduled
 
+  /** Forge-cannon precaution decider (pure flags for the suite):
+    * the scheduled forge+cannon pair fires when DTs are possible
+    * and any trigger holds - our own DT plan, a shown Citadel, or
+    * the silence suspicion (owner order 2026-12-23). */
+  def forgeCannonPrecaution(dtPossible: Boolean, ownDtPlan: Boolean, shownCitadel: Boolean, suspected: Boolean): Boolean =
+    dtPossible && (ownDtPlan || shownCitadel || suspected)
+
   private def makeObservers(): Unit = {
     pump(Protoss.Observer, ?(enemyHasShown(Protoss.DarkTemplar), 2, 1))
     // If we got caught with our pants down -- DT at our base and no Observer at home -- make another one
@@ -89,6 +97,10 @@ object PvPIdeas extends MacroActions {
   def requireTimelyDetection()    : Boolean = detectWithObserverOrCannon(auditing = false)
 
   def enemyDarkTemplarPossible: Boolean = enemyDarkTemplarLikely || ( ! enemyRobo && ! With.fingerprints.fourGateGoon())
+
+  // Silence-suspicion hold for the forge/cannon precaution below;
+  // resets with every game via Latches.resetAll (CherryVis.initialize).
+  private val dtSilenceLatch = new Latch
 
   private def detectWithObserverOrCannon(auditing: Boolean): Boolean = {
     // Performance shortcut
@@ -131,6 +143,23 @@ object PvPIdeas extends MacroActions {
     if (auditing) return goObserver
     status(enemyContained,          "Containing")
     status(enemyDarkTemplarLikely, f"ExpectDT@${Frames(expectedArrival)}")
+
+    // Silence-suspicion precaution (owner order 2026-12-23): the
+    // 4:00-4:30 silent-army read latches until a cannon completes
+    // (or 8:00), so the forge started inside the window still gets
+    // its cannon after the window closes. The observer path above
+    // covers detection timing; on that path the cannon is the
+    // static backstop, requested once the forge stands.
+    val suspectedSilence = dtSilenceLatch(0,
+      fires = enemyDarkTemplarSuspected,
+      releases = haveComplete(Protoss.PhotonCannon) || With.frame >= GameTime(8, 0)())
+    if (suspectedSilence) {
+      status("DTSuspectedSilence")
+      get(Protoss.Forge)
+      if (goObserver && haveComplete(Protoss.Forge)) {
+        requestTower(Protoss.PhotonCannon, 1, With.geography.ourFoyer, DefendEntrance)
+      }
+    }
 
     if (goObserver) {
       if (enemyDarkTemplarLikely) {
@@ -190,7 +219,9 @@ object PvPIdeas extends MacroActions {
         val pylonMinStartFrame  = cannonMinStartFrame - Protoss.Pylon.buildFramesFull
         val naturalPylonNow     = With.units.ours.filter(Protoss.Pylon).forall(_.complete) && With.scouting.weControlOurFoyer && With.units.ours.count(Protoss.Pylon) > 3
         val injectPylon         = ! With.strategy.isMoneyMap
-        val doForgeCannon       = dtArePossibility && (PvPDT() || enemyHasShown(Protoss.CitadelOfAdun))
+        val doForgeCannon       = forgeCannonPrecaution(
+          dtPossible = dtArePossibility, ownDtPlan = PvPDT(),
+          shownCitadel = enemyHasShown(Protoss.CitadelOfAdun), suspected = suspectedSilence)
 
         status(f"DTAfterCannon@${Frames(forgeMinStartFrame)}-${Frames(pylonMinStartFrame)}-${Frames(cannonMinStartFrame)}")
         if (naturalPylonNow) status("NaturalPylon")

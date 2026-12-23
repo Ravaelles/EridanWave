@@ -21,6 +21,17 @@ class PvPIdeasSuite extends AnyFunSuite {
       earliest = 5000, lateOneBase = 10800, twoBase = 22200) == 5000)
   }
 
+  test("forge-cannon precaution fires on DT suspicion, not only on a shown Citadel") {
+    // owner order 2026-12-23: suspected DTs (silent opening) get the
+    // same forge+cannon precaution as a shown Citadel or our own DT plan
+    assert(PvPIdeas.forgeCannonPrecaution(dtPossible = true, ownDtPlan = false, shownCitadel = false, suspected = true))
+    assert(PvPIdeas.forgeCannonPrecaution(dtPossible = true, ownDtPlan = false, shownCitadel = true, suspected = false))
+    assert(PvPIdeas.forgeCannonPrecaution(dtPossible = true, ownDtPlan = true, shownCitadel = false, suspected = false))
+    // no possibility, or no trigger at all: no precaution
+    assert( ! PvPIdeas.forgeCannonPrecaution(dtPossible = false, ownDtPlan = false, shownCitadel = false, suspected = true))
+    assert( ! PvPIdeas.forgeCannonPrecaution(dtPossible = true, ownDtPlan = false, shownCitadel = false, suspected = false))
+  }
+
   test("a shown Dark Templar starts Robotics now, whatever the schedule says") {
     assert(PvPIdeas.roboStartFrame(dtShownNow = true, scheduled = 20396, frame = 9000) == 9000)
     assert(PvPIdeas.roboStartFrame(dtShownNow = false, scheduled = 20396, frame = 9000) == 20396)

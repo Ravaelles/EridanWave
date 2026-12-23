@@ -62,7 +62,13 @@ object TacticianBoards {
     val vsZerg    = With.enemies.exists(_.isZerg)
     val vsTerran  = With.enemies.exists(_.isTerran)
     val parts = new ArrayBuffer[String]()
-    if (vsProtoss) parts += f"dt=${MacroFacts.enemyDarkTemplarLikely}"
+    if (vsProtoss) {
+      parts += f"dt=${MacroFacts.enemyDarkTemplarLikely}"
+      // Suspected-but-unconfirmed DTs (owner order 2026-12-23): the
+      // silence read says so on the board, distinct from dt= (which
+      // also folds the suspicion in) and from a shown Citadel/DT.
+      if (MacroFacts.enemyDarkTemplarSuspected) parts += "dtSuspect=true"
+    }
     if (vsZerg)    parts += f"lurkers=${MacroFacts.enemyLurkersLikely}"
     if (vsTerran) {
       parts += f"mines=${MacroFacts.enemyHasShown(Terran.MachineShop, Terran.Vulture, Terran.SpiderMine)}"
@@ -73,6 +79,8 @@ object TacticianBoards {
       parts += f"lurkers=${MacroFacts.enemyLurkersLikely}"
     }
     parts += f"bases=${With.geography.enemyBases.size}"
-    Debugging.CherryVis.CherryVis.board("EnemyIntel", parts.mkString(" "))
+    val intel = parts.mkString(" ")
+    if (Debugging.CherryVis.CherryVis.board("EnemyIntel", intel))
+      Debugging.CherryVis.CherryVis.logStrategic("EnemyIntel: " + intel)
   }
 }
