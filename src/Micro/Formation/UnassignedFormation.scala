@@ -69,15 +69,21 @@ object UnassignedFormation {
       .orElse(nearestPlacement(ownPixel, engagePlacements))
       .orElse(nearestPlacement(ownPixel, disengagePlacements))
 
-  /** Loyalty radius: a candidate slot within this distance of a
-    * unit's previous slot counts as the same slot for assignment. */
-  val loyaltyRadiusPx: Int = 32
+  /** Loyalty eligibility radius: a candidate slot within this
+    * distance of a unit's previous slot counts as the same slot
+    * for assignment. Sized to a formation rebuild's anchor drift
+    * (live-measured 2026-12-23: the pack advances ~72px between
+    * rebuilds on 8Drag, so the old one-tile radius almost never
+    * fired during marches - station jumps sat at ~10/100f). */
+  val loyaltyRadiusPx: Int = 96
 
   /** Loyalty bonus (squared px): a bounded discount off a loyal
     * unit's distance cost - enough to keep a marginally-stolen
     * slot, never enough for a distant unit to steal at zero cost
-    * or to win ties against a closer loyal rival. */
-  val loyaltyBonusSq: Long = loyaltyRadiusPx.toLong * loyaltyRadiusPx
+    * or to win ties against a closer loyal rival. Deliberately
+    * smaller than the eligibility radius squared: eligibility is
+    * about slot identity, the bonus stays one tile's worth. */
+  val loyaltyBonusSq: Long = 32L * 32L
 
   /** A/B gate for tangent-order assignment (ums-batch --ab):
     * env set by the batch arm, read once. Unset/0 = greedy+loyalty. */

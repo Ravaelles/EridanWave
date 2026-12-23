@@ -33,10 +33,12 @@ only the work queue.
   measured and reverted (followup-plan point 3 verdict).
 - Assignment stability: tangent assignment measured, not
   promoted, stays env-gated ERIDANWAVE_TANGENT_ASSIGN
-  (followup-plan point 4 verdict). The loyalty wiring was
-  found dead in the f/i review and fixed (bounded bonus,
-  Squad snapshot) - station-jump stats should be re-measured
-  with loyalty actually live before any promotion decision.
+  (followup-plan point 4 verdict + addendum: re-run jumps
+  19.4 vs 10.0/100f greedy). Loyalty eligibility widened to
+  the measured anchor drift (96px; bonus magnitude unchanged)
+  after the f/i dead-wiring fix - detached-sample rate
+  directionally down over 2 runs/arm, W-L inside mirror
+  variance; revisit at batch n>=5.
 - Acceptance-test coverage: script terminal behavior, rollup
   math and batch pre-flight (arg/ab/map-resolution aborts) are
   pinned in scripts/tests.sh (test-ums-smoke.py,

@@ -119,6 +119,20 @@ class UnassignedFormationSuite extends AnyFunSuite {
     assert(plain(1) == Pixel(60, 100))
   }
 
+  test("loyalty reaches a slot the moving pack carried past the old radius") {
+    // Live-measured 2026-12-23 (8Drag audit): the pack advances ~72px
+    // between formation rebuilds, so the previous slot pixel sits
+    // farther than the old 32px radius from its new position and the
+    // bonus never fired during marches. Same marginal-steal geometry
+    // as the flip test, but unit 0's previous slot is shifted 72px.
+    val units = Seq(Pixel(40, 0), Pixel(62, 0))
+    val slots = Seq(Pixel(60, 100), Pixel(40, 10))
+    val previous = Seq(Some(Pixel(60, 28)), Some(Pixel(500, 500)))
+    val assigned = UnassignedFormation.assign(units, slots, previous)
+    assert(assigned(0) == Pixel(60, 100))
+    assert(assigned(1) == Pixel(40, 10))
+  }
+
   test("a single unit takes a single slot") {
     assert(UnassignedFormation.assign(Seq(Pixel(10, 10)), Seq(Pixel(20, 20))).get(0).contains(Pixel(20, 20)))
   }

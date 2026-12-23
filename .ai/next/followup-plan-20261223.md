@@ -269,6 +269,22 @@ driven by a few outlier games. No clean promotion case under
 the predefined criteria and no disaster either - revisit only
 if slot churn reads wrong visually or with a larger n.
 
+ADDENDUM 2026-12-23 (f/k session, detached-audit + TEMP_LOG_ALL
+on 8Drag_v_8Drag): tangent re-run reads jumps 19.4/100f vs
+greedy+loyalty 10.0 same-session baseline and detached samples
+16/7episodes vs 29/13 - no promotion, consistent with the batch
+verdict above. Loyalty itself was measured mis-sized: squad
+previous-slot snapshots age one rebuild (~72px of pack advance
+per tick on 8Drag; median station jump measured 42px), so the
+old 32px eligibility radius almost never fired during marches.
+Eligibility widened to 96px with the bonus magnitude unchanged
+(32^2, bounded-steal suite rows still pin it). Two live runs
+per arm: detached-sample rate 21% (96px) vs 40% (32px), losses
+inside mirror variance (96px: 3,2; 32px: 1,8 - reruns of the
+same arm swing station jumps 10->33/100f, so W-L at this n
+decides nothing). Kept on the mechanism + directional
+detachment; revisit with batch n>=5 if churn reads wrong.
+
 ## 5. CherryVis decision() extra callers (low priority)
 
 March reasons now ride the chain feed (Walk act). Remaining from
