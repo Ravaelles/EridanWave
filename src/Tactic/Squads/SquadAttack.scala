@@ -2,6 +2,7 @@ package Tactic.Squads
 
 import Lifecycle.With
 import Macro.Facts.MacroFacts
+import Micro.Actions.Combat.Decisionmaking.PvZFightGate
 import Mathematics.Maff
 import Mathematics.Points.{Pixel, Points, Tile}
 import Mathematics.Shapes.Spiral
@@ -19,10 +20,10 @@ class SquadAttack extends Squad {
 
   var mode: AttackMode = PushMain
 
-  // HuntContact marches to contact: act as if the squad agreed to fight.
-  // Without this, movement (terminus, formations, targets) falls back to
-  // retreat while the mode says advance - and the squad shudders in place.
-  override def fightConsensus: Boolean = super.fightConsensus || mode == HuntContact
+  // HuntContact marches to contact (consensus on); the PvZ army gate
+  // forces consensus off while latched - no advance, local fights stay.
+  override def fightConsensus: Boolean =
+    (super.fightConsensus && ! PvZFightGate.forbidsFight) || mode == HuntContact
 
   // Hunt latch (UMS contact loss): a steady destination instead of a target
   // recomputed every frame. Without it the squad - observers first - darts
