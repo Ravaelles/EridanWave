@@ -87,6 +87,17 @@ on 8Drag and 15Drag_v_16Drag. See ../in-progress.md for the
 variant history (streak 12f shipped; dressed-mean and
 pre-formation holds measured and reverted).
 
+VERDICT 2026-12-23 (measured, experiment reverted): combined
+form built env-gated (92e632ef4), A/B x5 on 8Drag +
+15Drag_v_16Drag (out/ab-fraclatch-20261223). Decided games:
+8Drag A 2W-1L (k22 l9) vs B 1W-3L (k21 l27) - the approach
+disaster pattern, entry fires on spawn-proximity contact;
+15Drag A 2W-1L (k40 l24) vs B 3W-1L (k62 l42) - inside mirror
+variance at n=3-4 decided. Detached samples dropped under B
+only because holding stayed false (formation abandoned), not
+cohesion gained. Reverted; do not retry fraction entry without
+an approach-phase guard the data can distinguish.
+
 ## 4. Assignment stability (only if still visible)
 
 Loyalty pass landed (station jumps 897->482 changes, big jumps
