@@ -31,6 +31,16 @@ class GameTraceSuite extends AnyFunSuite {
     assert(streamed.toString == trace.toTraceJson(true))
   }
 
+  test("board updates group same-frame keys under one frame entry") {
+    val trace = new GameTrace()
+    trace.logState(4248, "AttackPosture", "Fight")
+    trace.logState(4248, "ArmyStrengthUnits", "508")
+    trace.logState(4300, "AttackPosture", "HoldLine")
+    val json = trace.buildBoardUpdates()
+    assert(json.contains("\"4248\":{\"AttackPosture\":\"Fight\",\"ArmyStrengthUnits\":\"508\"}"), json)
+    assert(json.contains("\"4300\":{\"AttackPosture\":\"HoldLine\"}"), json)
+  }
+
   test("legend follows runtime first-logged order") {
     val trace = new GameTrace()
     trace.logManager(10, 1, "IdleWorker")

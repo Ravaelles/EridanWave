@@ -283,10 +283,33 @@ public class GameTrace {
     }
 
     public String buildBoardUpdates() {
+        // Group by frame first: emitting one JSON entry per row repeats
+        // the frame key, and JSON parsers keep only the last duplicate -
+        // same-frame board changes (AttackPosture beside the constant
+        // ArmyStrengthUnits churn) silently vanished from the trace.
+        LinkedHashMap<Integer, LinkedHashMap<String, String>> byFrame = new LinkedHashMap<>();
+        for (StateRow row : boardStates) {
+            LinkedHashMap<String, String> rows = byFrame.get(row.frame);
+            if (rows == null) {
+                rows = new LinkedHashMap<>();
+                byFrame.put(row.frame, rows);
+            }
+            rows.put(row.key, row.value);
+        }
         StringBuilder result = new StringBuilder();
-        for (int i = 0; i < boardStates.size(); i++) {
-            result.append(boardStates.get(i).toJson());
-            if (i < boardStates.size() - 1) result.append(",");
+        boolean firstFrame = true;
+        for (Map.Entry<Integer, LinkedHashMap<String, String>> frame : byFrame.entrySet()) {
+            if (!firstFrame) result.append(",");
+            firstFrame = false;
+            result.append("\"").append(frame.getKey()).append("\":{");
+            boolean firstKey = true;
+            for (Map.Entry<String, String> row : frame.getValue().entrySet()) {
+                if (!firstKey) result.append(",");
+                firstKey = false;
+                result.append("\"").append(Json.escape(row.getKey())).append("\":\"")
+                      .append(Json.escape(row.getValue())).append("\"");
+            }
+            result.append("}");
         }
         return result.toString();
     }
