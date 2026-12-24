@@ -1,0 +1,75 @@
+package Tactic.Missions.evaluation
+
+import ProxyBwapi.UnitClasses.UnitClass
+import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+
+import scala.collection.mutable
+
+/**
+ * Running resource balance per our unit: the build cost as debt at birth,
+ * bounties as credit on confirmed kills. Fed from UnitTracker birth/kill
+ * hooks; read by the CherryVis kill rows and, later, mission evaluation.
+ */
+object KillCredits {
+
+  private val balances = new mutable.HashMap[Int, Double]
+  private val order    = new mutable.HashMap[UnitClass, Vector[Int]]
+
+  def noteBirth(unit: FriendlyUnitInfo): Unit = {
+    if ( ! unit.isOurs) return
+
+    noteBirthDebt(unit.id, unit.unitClass)
+  }
+
+  /**
+   * Birth debt, once per hull per game: a re-sighted hull re-tracks
+   * the same id, so it keeps its earned bounties and counts once in
+   * the class averages instead of resetting the book and weighing
+   * twice. Ids never repeat inside a game, so one key covers both.
+   */
+  def noteBirthDebt(unitId: Int, unitClass: UnitClass): Unit = {
+    if ( ! balances.contains(unitId)) balances(unitId) = -UnitBounty.weightedOf(unitClass)
+    val ids = order.getOrElse(unitClass, Vector.empty)
+    if ( ! ids.contains(unitId)) order(unitClass) = ids :+ unitId
+  }
+
+  def noteKill(killerId: Int, victimClass: UnitClass): Double = {
+    val total = balances.getOrElse(killerId, 0.0) + UnitBounty.weightedOf(victimClass)
+    balances(killerId) = total
+    total
+  }
+
+  def balanceOf(unitId: Int): Double =
+    balances.getOrElse(unitId, 0.0)
+
+  /** Mean lifetime balance over every unit of the class, live and dead. */
+  def classAverageOf(unitClass: UnitClass): Double = {
+    val ids = order.getOrElse(unitClass, Vector.empty)
+    if (ids.isEmpty) return 0.0
+
+    ids.map(balanceOf).sum / ids.size
+  }
+
+  /** Mean balance over the last n produced, fewer when young. */
+  def recentAverageOf(unitClass: UnitClass, lastN: Int): Double = {
+    val ids = order.getOrElse(unitClass, Vector.empty).takeRight(Math.max(1, lastN))
+    if (ids.isEmpty) return 0.0
+
+    ids.map(balanceOf).sum / ids.size
+  }
+
+  def reset(): Unit = {
+    balances.clear()
+    order.clear()
+  }
+
+  /** End-of-game per-class average balances (display): produced
+    * classes only, sorted by class name - one line per class. */
+  def summaryLines: Seq[String] =
+    order.toSeq.sortBy(_._1.toString).map { case (cls, ids) =>
+      f"balance ${shortName(cls)} avg=${Math.round(classAverageOf(cls))} n=${ids.size}"
+    }
+
+  def shortName(unitClass: UnitClass): String =
+    unitClass.toString.replaceFirst("^(Protoss|Terran|Zerg|Neutral)_", "")
+}

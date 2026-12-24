@@ -153,6 +153,12 @@ class EridanWave extends DefaultBWListener {
         Information.Battles.KillLedger.renderByClass(Information.Battles.KillLedger.killedByClass),
         Information.Battles.KillLedger.renderByClass(Information.Battles.KillLedger.lostByClass),
         realSeconds = if (startMillis > 0) (System.currentTimeMillis() - startMillis) / 1000 else 0L))
+      // Per-class resource balance (KillCredits ledger): production
+      // debt vs kill bounties, average per produced hull.
+      Tactic.Missions.evaluation.KillCredits.summaryLines.foreach(line => {
+        System.out.println(line)
+        With.logger.debug(line)
+      })
       // Cross-bot ledgers on stdout beside the score box (old branch
       // EndOfGame parity): wasted volleys and hits taken, once per game.
       System.out.println(Debugging.VolleyWaste.summary())

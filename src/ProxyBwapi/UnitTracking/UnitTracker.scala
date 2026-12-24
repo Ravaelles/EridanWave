@@ -43,6 +43,8 @@ final class UnitTracker {
         else                                                              bufferNeutral   .add(new ForeignUnitInfo(bwapiUnit, id))
       units(id) = Some(newUnit)
       newUnit.readProxy()
+      // KillCredits after the proxy read: isOurs needs the player image.
+      newUnit.friendly.foreach(Tactic.Missions.evaluation.KillCredits.noteBirth)
       newUnit.friendly.filter(Protoss.Scarab).foreach(newScarabs += _)
       With.scouting.onUnitBirthTimings(newUnit)
     }
@@ -50,7 +52,14 @@ final class UnitTracker {
   private def kill(id: Int, countDeath: Boolean = true): Unit = {
     getId(id).foreach(unit => {
       bufferHistoric.add(new HistoricalUnitInfo(unit))
-      if (countDeath) Information.Battles.KillLedger.noteDeath(unit)
+      // Counted deaths are BWAPI-verified destroys only (onUnitDestroy):
+      // a track dropped for disappearance never died, so it books
+      // nothing and credits no killer either.
+      if (countDeath) {
+        Information.Battles.KillLedger.noteDeath(unit)
+        if (unit.isEnemy) creditKiller(unit)
+      }
+      if (unit.isOurs) noteDeathBalance(unit)
       unit.friendly.foreach(bufferFriendly.remove)
       unit.foreign.filter(_.isEnemy).foreach(bufferEnemy.remove)
       unit.foreign.filter(_.isNeutral).foreach(bufferNeutral.remove)
@@ -60,12 +69,32 @@ final class UnitTracker {
     })
     units(id) = None
   }
+  private def creditKiller(victim: ProxyBwapi.UnitInfo.UnitInfo): Unit = {
+    // Damage sources are the live unit objects: resolve the latest ours.
+    // Committed blows first - the queue also holds uncommitted sim
+    // predictions with future frames, which would shadow the killing blow.
+    val ours = victim.damageQueueSnapshot.filter(_.source.isOurs)
+    val killer = Mathematics.Maff.orElse(ours.filter(_.committed), ours).toVector.sortBy(-_.onFrame)
+      .flatMap(d => With.units.ours.find(_ == d.source)).headOption
+    killer.foreach(k => {
+      val total = Tactic.Missions.evaluation.KillCredits.noteKill(k.id, victim.unitClass)
+      Debugging.CherryVis.CherryVis.decision(k.id,
+        f"Killed ${Tactic.Missions.evaluation.KillCredits.shortName(victim.unitClass)} (${Math.round(total)} resources)")
+    })
+  }
+
+  private def noteDeathBalance(unit: ProxyBwapi.UnitInfo.UnitInfo): Unit = {
+    Debugging.CherryVis.CherryVis.decision(unit.id,
+      f"Died (${Math.round(Tactic.Missions.evaluation.KillCredits.balanceOf(unit.id))} resources)")
+  }
+
   private def birthAll(): Unit = {
     With.game.getAllUnits.asScala.foreach(u => if (units(u.getID).isEmpty) { birth(u) })
   }
   def onStart(): Unit = {
     Information.Battles.KillLedger.reset()
     Lifecycle.HitCounter.reset()
+    Tactic.Missions.evaluation.KillCredits.reset()
     birthAll()
   }
   def onFrame(): Unit = {
