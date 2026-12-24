@@ -162,6 +162,19 @@ object FightOrFlee extends Action {
   def committedToStatic(unit: FriendlyUnitInfo): Boolean =
     staticCommitApplies(unit.unitClass.isWarrior && unit.unitClass.melee, nearestStaticTiles(unit))
 
+  /** Retreat latch floor, in frames (owner order 2026-12-24). */
+  val retreatLatchFrames: Int = 50
+
+  /** Retreat-latch kernel (pure flags for the suite): inside the
+    * floor the Flee technique holds regardless of the per-frame
+    * judgment - early zealots jittered Fight/Retreat every 2-8
+    * frames at a marine range edge (MadMixT trace f5652-5680),
+    * never escaping, never closing. The latch releases early only
+    * when no threat remains in range terms or a static commit
+    * overrides the retreat entirely. */
+  def retreatLatched(framesSinceFleeStart: Int, threatsRemain: Boolean, committed: Boolean): Boolean =
+    framesSinceFleeStart < retreatLatchFrames && threatsRemain && ! committed
+
   private def nearestStaticTiles(unit: FriendlyUnitInfo): Double =
     unit.matchups.enemies.view
       .filter(e => e.alive && e.complete && e.isEnemyOf(unit) && e.unitClass.isStaticDefense && e.unitClass.attacksGround)

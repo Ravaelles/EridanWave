@@ -48,4 +48,20 @@ class FightOrFleeSuite extends AnyFunSuite {
     // ranged hulls keep their judgment: kiting is their job
     assert( ! FightOrFlee.staticCommitApplies(isMeleeWarrior = false, nearestStaticTiles = 1.0))
   }
+
+  test("a retreat cannot end inside fifty frames while threats remain and no static commit holds") {
+    // Owner order 2026-12-24 (MadMixT trace): early zealots jittered
+    // Fight/Retreat every 2-8 frames against a few marines at the
+    // range edge, eating free damage without ever escaping or
+    // closing. The Flee technique now latches for a 50-frame floor:
+    // judgment may flip freely, the hull keeps retreating until the
+    // floor elapses - unless the threat dies first or a static
+    // commit (inside 2.5 tiles) overrides the retreat entirely.
+    assert(FightOrFlee.retreatLatchFrames == 50)
+    assert(FightOrFlee.retreatLatched(framesSinceFleeStart = 0, threatsRemain = true, committed = false))
+    assert(FightOrFlee.retreatLatched(framesSinceFleeStart = 49, threatsRemain = true, committed = false))
+    assert( ! FightOrFlee.retreatLatched(framesSinceFleeStart = 50, threatsRemain = true, committed = false))
+    assert( ! FightOrFlee.retreatLatched(framesSinceFleeStart = 10, threatsRemain = false, committed = false))
+    assert( ! FightOrFlee.retreatLatched(framesSinceFleeStart = 10, threatsRemain = true, committed = true))
+  }
 }

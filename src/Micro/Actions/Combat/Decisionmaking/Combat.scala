@@ -34,6 +34,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   var hasSpacetimeToPoke    : Boolean = _
   var breakFormationToAttack: Boolean = _
   var trapped               : Boolean = _
+  private var fleeStartFrame: Int = Int.MinValue
 
   protected def group                 : UnitGroup with TFriendlyUnitGroup = unit.squad.orElse(unit.friendlyTeam).getOrElse(new GenericFriendlyUnitGroup(unit))
   protected def target                : Option[UnitInfo]  = unit.agent.toAttack
@@ -127,6 +128,24 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       else  if (safePassage)                                        Walk
       else  if ( ! unit.intent.canFlee)                             Walk
       else                                                          Flee
+
+    // Retreat latch (owner order 2026-12-24): once Flee starts it
+    // holds for the latch floor while threats remain - judgment
+    // flipping at the range edge no longer jitters Fight/Retreat
+    // every few frames (MadMixT trace f5652-5680). A static commit
+    // overrides the latch outright (fight to the death inside
+    // 2.5 tiles beats completing a retreat); storm Dodge still
+    // preempts via transition below.
+    if (technique == Flee) {
+      if (fleeStartFrame == Int.MinValue) fleeStartFrame = With.frame
+    } else {
+      val latched = fleeStartFrame != Int.MinValue && FightOrFlee.retreatLatched(
+        framesSinceFleeStart = With.frame - fleeStartFrame,
+        threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
+        committed = FightOrFlee.committedToStatic(unit))
+      if (latched) technique = Flee
+      else fleeStartFrame = Int.MinValue
+    }
 
     transition(Aim,       ! unit.canMove)
     transition(Dodge,     unit.agent.receivedPushPriority() >= TrafficPriorities.Dodge)
