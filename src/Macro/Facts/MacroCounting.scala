@@ -278,14 +278,20 @@ trait MacroCounting {
     dtShown || cannonComplete || gameSeconds >= dtSilenceReleaseSeconds
 
   /** Momentary silence read: Protoss enemy only - nobody else
-    * makes Dark Templars. */
-  private def dtSilenceMomentary: Boolean =
-    With.enemies.exists(_.isProtoss) && darkTemplarBySilence(
-      gameSeconds = With.frame / 24.0,
-      enemyBasesSeen = With.geography.enemyBases.size,
-      enemyZealots = enemies(Protoss.Zealot),
-      enemyDragoons = enemies(Protoss.Dragoon),
-      enemyCombatUnits = With.units.countEnemy(IsWarrior))
+    * makes Dark Templars. The window guard runs first (review
+    * polish): the kernel's count arguments are eager, so without
+    * it every frame outside 4:00-4:30 paid three full-pool counts
+    * for a verdict the window had already decided. */
+  private def dtSilenceMomentary: Boolean = {
+    val gameSeconds = With.frame / 24.0
+    gameSeconds >= dtSilenceStartSeconds && gameSeconds <= dtSilenceEndSeconds &&
+      With.enemies.exists(_.isProtoss) && darkTemplarBySilence(
+        gameSeconds = gameSeconds,
+        enemyBasesSeen = With.geography.enemyBases.size,
+        enemyZealots = enemies(Protoss.Zealot),
+        enemyDragoons = enemies(Protoss.Dragoon),
+        enemyCombatUnits = With.units.countEnemy(IsWarrior))
+  }
 
   /** Live suspicion verdict, latched at the seam (one shared latch
     * in the companion, reset via Latches.resetAll): fires on the
