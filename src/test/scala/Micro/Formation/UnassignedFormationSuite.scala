@@ -44,6 +44,21 @@ class UnassignedFormationSuite extends AnyFunSuite {
     assert(UnassignedFormation.stationFallback(None, None, Seq.empty, Seq.empty, at).isEmpty)
   }
 
+  test("dark templars station on their intent terminus, never on a mate or a slot") {
+    // DaQin incident (trace f8183-9011): both blades glued their
+    // station to the nearest mate - each other - and walked into
+    // each other for thousands of frames (Unstick loops, no shelling).
+    // DTs raid on intent termini and are exempt from formations/slots:
+    // the fallback chain (mate glue included) is not even consulted.
+    val terminus = Pixel(500, 0)
+    val mate = Pixel(16, 0)
+    assert(UnassignedFormation.stationFor(isDarkTemplar = true, intentTerminus = Some(terminus), fallback = Some(mate)).contains(terminus))
+    assert(UnassignedFormation.stationFor(isDarkTemplar = true, intentTerminus = None, fallback = Some(mate)).isEmpty)
+    assert(UnassignedFormation.stationFor(isDarkTemplar = false, intentTerminus = Some(terminus), fallback = Some(mate)).contains(mate))
+    assert(UnassignedFormation.stationFor(isDarkTemplar = true, intentTerminus = Some(terminus),
+      fallback = throw new RuntimeException("fallback must not be consulted for DTs")).contains(terminus))
+  }
+
   test("nearestPlacement picks the closest produced slot, duplicate allowed") {
     val placements = Seq(Pixel(0, 0), Pixel(100, 0), Pixel(0, 100))
     assert(UnassignedFormation.nearestPlacement(Pixel(90, 10), placements).contains(Pixel(100, 0)))

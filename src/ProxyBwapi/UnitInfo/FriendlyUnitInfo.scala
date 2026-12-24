@@ -104,8 +104,20 @@ final class FriendlyUnitInfo(base: bwapi.Unit, id: Int) extends BWAPICachedUnitP
   // an anchor anyway: the nearest produced placement, shared
   // with its owner if need be. There is no situation where a
   // squad hull has no slot to travel to.
-  def formationEngage     : Option[Formation]             = squad.flatMap(_.formationEngage)
-  def formationDisengage  : Option[Formation]             = squad.flatMap(_.formationDisengage)           .filter(_(this).isDefined)
+  // Dark Templars are exempt from formations/slots (owner order
+  // 2026-12-24): they raid on intent termini (SquadDarkTemplar
+  // per-hull termini, BeDarkTemplar legs) and must never dress on
+  // arc slots or glue to a mate - two DTs stationing on each other
+  // walk into each other for thousands of frames (DaQin rematch
+  // trace f8183-9011). The squad-level formation still exists and
+  // still counts the hull for arc sizing; this hull just never
+  // reads a placement from it.
+  private def exemptFromFormations: Boolean = Protoss.DarkTemplar(this)
+
+  def formationEngage     : Option[Formation]             =
+    if (exemptFromFormations) None else squad.flatMap(_.formationEngage)
+  def formationDisengage  : Option[Formation]             =
+    if (exemptFromFormations) None else squad.flatMap(_.formationDisengage).filter(_(this).isDefined)
   /** Slot error flag (owner order 2026-12-22 evening): an engage
     * formation exists for my squad but the current build has no
     * placement for me (arc found no walkable slot, my class
@@ -118,14 +130,19 @@ final class FriendlyUnitInfo(base: bwapi.Unit, id: Int) extends BWAPICachedUnitP
   private def nearestMatePixel: Option[Pixel] =
     if (alliesSquad.isEmpty) None else Some(alliesSquad.minBy(_.pixelDistanceSquared(this.pixel)).pixel)
 
-  def stationEngage       : Option[Pixel]                 = Micro.Formation.UnassignedFormation.stationFallback(
-    own = formationEngage.flatMap(_(this)),
-    mate = nearestMatePixel,
-    engagePlacements = squad.flatMap(_.formationEngage).map(_.placements.values).getOrElse(Seq.empty),
-    disengagePlacements = squad.flatMap(_.formationDisengage).map(_.placements.values).getOrElse(Seq.empty),
-    ownPixel = this.pixel)
-  def stationDisengage    : Option[Pixel]                 = formationDisengage.flatMap(_(this))
-    .orElse(Micro.Formation.UnassignedFormation.nearestPlacement(this.pixel, squad.flatMap(_.formationDisengage).map(_.placements.values).getOrElse(Seq.empty)))
+  def stationEngage       : Option[Pixel]                 = Micro.Formation.UnassignedFormation.stationFor(
+    isDarkTemplar = exemptFromFormations,
+    intentTerminus = intent.terminus,
+    fallback = Micro.Formation.UnassignedFormation.stationFallback(
+      own = formationEngage.flatMap(_(this)),
+      mate = nearestMatePixel,
+      engagePlacements = squad.flatMap(_.formationEngage).map(_.placements.values).getOrElse(Seq.empty),
+      disengagePlacements = squad.flatMap(_.formationDisengage).map(_.placements.values).getOrElse(Seq.empty),
+      ownPixel = this.pixel))
+  def stationDisengage    : Option[Pixel]                 =
+    if (exemptFromFormations) None
+    else formationDisengage.flatMap(_(this))
+      .orElse(Micro.Formation.UnassignedFormation.nearestPlacement(this.pixel, squad.flatMap(_.formationDisengage).map(_.placements.values).getOrElse(Seq.empty)))
   def formation           : Option[Formation]             = ?(agent.shouldFight, formationEngage.orElse(formationDisengage), formationDisengage)
   def alliesSquad         : Iterable[FriendlyUnitInfo]    = squad.map(_.units.view).map(_.filter(_ != this)).getOrElse(Iterable.empty)
   def alliesBattle        : Iterable[FriendlyUnitInfo]    = team.map(_.units.view.map(_.friendly).filter(_.nonEmpty).map(_.get)).getOrElse(Iterable.empty).filter(_ != this)

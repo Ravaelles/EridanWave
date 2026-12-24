@@ -57,6 +57,17 @@ object UnassignedFormation {
   def nearestPlacement(pixel: Pixel, placements: Iterable[Pixel]): Option[Pixel] =
     if (placements.isEmpty) None else Some(placements.minBy(_.pixelDistanceSquared(pixel)))
 
+  /** Dark Templar station read (pure pixels for the suite): blades
+    * raid on intent termini and are exempt from formations/slots -
+    * the fallback chain (mate glue included) is not consulted for
+    * them. Without the exemption, a slotless DT stations on its
+    * nearest mate's pixel: two sibling blades each chase the other
+    * and walk into each other for thousands of frames (DaQin rematch
+    * trace f8183-9011, Unstick loops, no shelling). By-name fallback:
+    * mate/placement scans never run for DTs. */
+  def stationFor(isDarkTemplar: Boolean, intentTerminus: => Option[Pixel], fallback: => Option[Pixel]): Option[Pixel] =
+    if (isDarkTemplar) intentTerminus else fallback
+
   /** Station fallback chain (pure kernel for the suite): own
     * placement, else nearest mate, else nearest produced
     * placement of the engage formation, else of the disengage
