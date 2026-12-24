@@ -108,7 +108,12 @@ class SquadDarkTemplar extends Squad {
     // the heart pixel and the same weakest target.
     dt.intend(this)
       .setCanFlee( ! berserk)
-      .setTerminus(SquadDarkTemplar.raidTerminus(base.heart.center, mineralCentroid(base), ordinal))
+      // Snapped to traversable ground and clamped (review fix): a
+      // raw centroid/offset can land inside a mineral footprint,
+      // where no ground hull center gets within ~1.25 tiles - well
+      // outside the 0.4-tile arrival tolerance, so the dressing
+      // oscillation the arrival latch exists to kill persisted.
+      .setTerminus(SquadDarkTemplar.raidTerminus(base.heart.center, mineralCentroid(base), ordinal).traversiblePixel(dt).clamp(32))
       .setTargets(SquadDarkTemplar.rotateTargets(rankedTargetsAtBase(dt, raidBases, workers), ordinal))
   }
 
@@ -179,31 +184,39 @@ class SquadDarkTemplar extends Squad {
     unassignedDTs.addAll(units)
     val firstBase = bases.head
     var iDt = 0
-    val assignedPerBase = scala.collection.mutable.Map.empty[Base, Int]
-    def nextOrdinal(b: Base): Int = {
-      val n = assignedPerBase.getOrElse(b, 0)
-      assignedPerBase(b) = n + 1
-      n
-    }
+    // Two-pass assignment (review fix): record (dt, base) picks
+    // first, intend second - sibling ordinals then rank by unit id
+    // within each base (stableOrdinals), so two DTs crossing in
+    // distance-to-heart no longer swap termini, rotated targets
+    // and arrival latches mid-raid. None base = division leg.
+    val assignments = scala.collection.mutable.ArrayBuffer.empty[(FriendlyUnitInfo, Option[Base])]
     while (unassignedDTs.nonEmpty) {
       var base = bases.headOption.getOrElse(firstBase)
       val dt   = nearestDT(unassignedDTs, base)
       if (base.isEnemy && ! base.owner.isZerg) {
-        intendDTToBase(dt, base, nextOrdinal(base))
+        assignments += ((dt, Some(base)))
       } else {
         bases -= base
         if (divisions.isEmpty) {
           if (waitForBackstab) base = backstabExpansion(iDt).getOrElse(base)
-          intendDTToBase(dt, base, nextOrdinal(base))
+          assignments += ((dt, Some(base)))
         } else {
-          intendDTToDivision(dt, divisions)
+          assignments += ((dt, None))
         }
       }
 
-      if (iDt == 0) vicinity = dt.intent.terminus.get
       iDt += 1
       unassignedDTs.remove(dt)
     }
+    val ordinalsByBase = assignments.flatMap(_._2).distinct.map(b =>
+      b -> SquadDarkTemplar.stableOrdinals(assignments.filter(_._2.contains(b)).map(_._1.id).toSeq)).toMap
+    assignments.foreach { case (dt, baseOpt) =>
+      baseOpt match {
+        case Some(base) => intendDTToBase(dt, base, ordinalsByBase.getOrElse(base, Map.empty).getOrElse(dt.id, 0))
+        case None       => intendDTToDivision(dt, divisions)
+      }
+    }
+    assignments.headOption.flatMap(a => a._1.intent.terminus).foreach(vicinity = _)
   }
 
   /** The unassigned DT closest to this base by travelling distance,
@@ -285,6 +298,13 @@ object SquadDarkTemplar {
       .sortBy(health)
       .sortBy(distancePx)
       .sortBy(remainingCompletionFrames)
+
+  /** Stable sibling ordinals (pure ids for the suite): rank by
+    * unit id, so each hull keeps its terminus slot and rotation
+    * however assignment order shuffles frame to frame (the
+    * BeCorsair stable-per-hull pattern). */
+  def stableOrdinals(unitIds: Seq[Int]): Map[Int, Int] =
+    unitIds.sorted.zipWithIndex.toMap
 
   /** Per-DT raid terminus spacing along the mineral line, in px. */
   val raidSpacingPx: Int = 96

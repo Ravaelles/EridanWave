@@ -27,21 +27,29 @@ class ObserverDriverSuite extends AnyFunSuite with StarEngineSuite {
   private class DriverPilot(dest: (Double, Double), fleeEnabled: Boolean, scoutTiles: Seq[Tile]) extends Pilot {
     override def direct(me: Body, world: World): Directive = {
       if (fleeEnabled) {
-        val guns = world.foes.view.filter(f => f.alive && f.kind.canAttack(me.kind)).toSeq
-        val worstReachTiles = guns.map(_.rangeAgainst(me) / 32.0).reduceOption(_ max _).getOrElse(0.0)
-        val marginPx = BeDetector.fleeMarginTiles(me.lossFraction, worstReachTiles) * 32.0
-        val near = guns.filter(f => me.dist(f) <= marginPx)
-        if (near.nonEmpty) {
-          val cx = near.map(_.x).sum / near.size
-          val cy = near.map(_.y).sum / near.size
-          val dx = me.x - cx
-          val dy = me.y - cy
-          val dist = math.sqrt(dx * dx + dy * dy)
-          if (dist > 0) return MoveTo(cx + dx / dist * marginPx, cy + dy / dist * marginPx)
+        // Shipped shape (review fix): per-attacker margins, deepest
+        // violator steers, dest on THAT attacker's margin ring.
+        val violators = world.foes.view
+          .filter(f => f.alive && f.kind.canAttack(me.kind))
+          .flatMap(attacker => {
+            val marginTiles = BeDetector.fleeMarginTiles(me.lossFraction, attacker.rangeAgainst(me) / 32.0)
+            val distTiles = me.dist(attacker) / 32.0
+            if (distTiles <= marginTiles) Some((attacker, marginTiles, distTiles)) else None
+          })
+        violators.reduceOption((a, b) => if (a._3 - a._2 <= b._3 - b._2) a else b).foreach { case (attacker, marginTiles, distTiles) =>
+          val d = BeDetector.mobileGunDest(
+            attacker = Pixel(attacker.x.toInt, attacker.y.toInt),
+            own = Pixel(me.x.toInt, me.y.toInt),
+            marginTiles = marginTiles, distTiles = distTiles)
+
+          return MoveTo(d.x.toDouble, d.y.toDouble)
         }
       }
 
-      BeDetector.nearestScoutPixel(Pixel(me.x.toInt, me.y.toInt), scoutTiles) match {
+      // Scenario scout tiles are unexplored by construction (the
+      // engine has no BWAPI explored grid; production passes the
+      // live flag from the seam).
+      BeDetector.nearestScoutPixel(Pixel(me.x.toInt, me.y.toInt), scoutTiles.map(t => (t.center, false))) match {
         case Some(pixel) => MoveTo(pixel.x.toDouble, pixel.y.toDouble)
         case None        => MoveTo(dest._1, dest._2)
       }

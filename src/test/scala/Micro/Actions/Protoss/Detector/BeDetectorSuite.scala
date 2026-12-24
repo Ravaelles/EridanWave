@@ -118,10 +118,32 @@ class BeDetectorSuite extends AnyFunSuite {
     assert(mid > 6.0 && mid < 12.0)
   }
 
-  test("scout tail picks the nearest scout tile center, none when the squad wrote none") {
-    val tiles = Seq(Mathematics.Points.Tile(30, 40), Mathematics.Points.Tile(2, 3), Mathematics.Points.Tile(20, 20))
-    assert(BeDetector.nearestScoutPixel(Mathematics.Points.Pixel(0, 0), tiles).contains(Mathematics.Points.Tile(2, 3).center))
+  test("scout tail picks the nearest UNEXPLORED scout tile, none when the squad wrote none") {
+    // Review fix: the tail used to pick the nearest tile regardless
+    // of explored state - the eye arrived, the tile under it turned
+    // explored, and it parked there forever instead of sweeping.
+    // (Pixel, explored) pairs feed the pure kernel; all-explored
+    // falls back to nearest overall.
+    val near = Mathematics.Points.Pixel(64, 96)
+    val mid = Mathematics.Points.Pixel(640, 640)
+    val far = Mathematics.Points.Pixel(960, 1280)
+    assert(BeDetector.nearestScoutPixel(Mathematics.Points.Pixel(0, 0), Seq((far, false), (near, true), (mid, false))).contains(mid))
+    assert(BeDetector.nearestScoutPixel(Mathematics.Points.Pixel(0, 0), Seq((far, true), (near, true))).contains(near))
     assert(BeDetector.nearestScoutPixel(Mathematics.Points.Pixel(0, 0), Seq.empty).isEmpty)
+  }
+
+  test("mobile-gun flee dest sits on the attacker's own margin ring, away from it") {
+    // Review fix: the dest used to be a fixed stride from the eye's
+    // current pixel away from the attacker centroid (margins
+    // inflated by the farthest gun in the battle). Now absolute
+    // like the static-gun leg: attacker at origin, eye ten tiles
+    // east, margin twelve - dest lands two tiles past the eye, on
+    // the twelve-tile ring around the attacker.
+    val dest = BeDetector.mobileGunDest(
+      attacker = Mathematics.Points.Pixel(0, 0),
+      own = Mathematics.Points.Pixel(320, 0),
+      marginTiles = 12.0, distTiles = 10.0)
+    assert(dest == Mathematics.Points.Pixel(384, 0))
   }
 
   test("the eye holds post inside two tiles instead of re-issuing") {

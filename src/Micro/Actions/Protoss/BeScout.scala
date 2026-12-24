@@ -1,6 +1,7 @@
 package Micro.Actions.Protoss
 
 import Mathematics.Maff
+import Mathematics.Points.Pixel
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -29,6 +30,14 @@ object BeScout {
   def shieldCritical(shieldPoints: Int): Boolean =
     shieldPoints < criticalShields
 
+  /** Flee destination (pure pixels for the suite): on the ray FROM
+    * the nearest foe THROUGH the hull, far enough that the edge gap
+    * reaches the flee ring. The nearest foe alone sets the ray -
+    * the old all-foes centroid could sit behind the Scout and
+    * throw the flee straight into the nearest gun (review fix). */
+  def fleeDest(nearestFoe: Pixel, own: Pixel, nearestTiles: Double): Pixel =
+    nearestFoe.project(own, nearestFoe.pixelDistance(own) + (fleeRangeTiles - nearestTiles) * 32.0)
+
   def run(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Scout(unit) || ! unit.ready) return false
 
@@ -47,9 +56,7 @@ object BeScout {
       return true
     }
 
-    val focus = Maff.centroid(foes.view.map(_.pixel))
-    val dest = focus.project(unit.pixel,
-      focus.pixelDistance(unit.pixel) + (fleeRangeTiles - nearestTiles) * 32.0).clamp(32)
+    val dest = fleeDest(nearest.pixel, unit.pixel, nearestTiles).clamp(32)
     unit.agent.decision.set(dest)
     Commander.move(unit)
 

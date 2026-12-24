@@ -47,6 +47,18 @@ object BeDarkTemplar extends Action with UnitBehavior {
   def arrivedAtTerminus(distTiles: Double): Boolean =
     distTiles <= terminusArriveTiles
 
+  /** Latch release band, in center tiles (review fix): the latched
+    * arrival holds while the blade works the base around its
+    * terminus, but past this distance the latch drops - a DT that
+    * arrived, got recalled or fled home, and is re-sent to the same
+    * base (identical terminus pixel) must walk in again instead of
+    * counting as arrived anywhere on the map. */
+  val terminusReleaseTiles: Double = 12.0
+
+  /** Latch-release read (pure tiles for the suite). */
+  def terminusLatchReleases(distTiles: Double): Boolean =
+    distTiles > terminusReleaseTiles
+
   /** Deconflicted pick (pure for the suite): the weakest candidate
     * no mate has already claimed wins; when every candidate is
     * claimed, the weakest claimed one still wins. Two DTs picking
@@ -133,11 +145,14 @@ object BeDarkTemplar extends Action with UnitBehavior {
     // terminus pixel, so chasing the building outward does not
     // re-open the dressing walk back to the exact pixel (the
     // MegaBot oscillation). From here the blade shells the base
-    // itself (weakest enemy building in matchups, town hall
-    // included) instead of standing on the terminus.
+    // itself instead of standing on the terminus: the NEAREST
+    // completed enemy building in matchups (town hall included;
+    // review fix - the old weakest-building pick chased a low-HP
+    // pylon under construction anywhere in the zone, and
+    // under-construction shells are not the base).
     if (unit.agent.toAttack.isEmpty && arrivedAtRaidTerminus(unit)) {
-      pickTarget(unit, unit.matchups.enemies.view.filter(t =>
-        t.alive && t.unitClass.isBuilding && AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t)).toSeq)
+      Maff.minBy(unit.matchups.enemies.view.filter(t =>
+        t.alive && t.complete && t.unitClass.isBuilding && AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t)))(t => unit.pixelDistanceEdge(t))
         .foreach(target => {
           unit.agent.toAttack = Some(target)
           unit.agent.act(this)
@@ -154,12 +169,19 @@ object BeDarkTemplar extends Action with UnitBehavior {
 
   /** Terminus-arrival seam: intent terminus within tolerance,
     * latched per terminus pixel so the chase outward past the
-    * tolerance ring does not re-open the dressing walk. */
+    * tolerance ring does not re-open the dressing walk. The latch
+    * releases once the blade is far from that terminus again
+    * (terminusLatchReleases), so a re-sent blade to the same base
+    * walks in instead of shelling whatever stands near its spawn. */
   private def arrivedAtRaidTerminus(unit: FriendlyUnitInfo): Boolean =
-    unit.intent.terminus.exists(terminus =>
+    unit.intent.terminus.exists(terminus => {
+      val distTiles = unit.pixelDistanceCenter(terminus) * Maff.inv32
+      if (arrivedTermini.get(unit.id).contains(terminus) && terminusLatchReleases(distTiles))
+        arrivedTermini.remove(unit.id)
       arrivedTermini.get(unit.id).contains(terminus) ||
-        arrivedAtTerminus(unit.pixelDistanceCenter(terminus) * Maff.inv32) && {
+        arrivedAtTerminus(distTiles) && {
           arrivedTermini(unit.id) = terminus
           true
-        })
+        }
+    })
 }

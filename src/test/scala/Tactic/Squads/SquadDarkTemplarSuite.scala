@@ -122,6 +122,17 @@ class SquadDarkTemplarSuite extends AnyFunSuite {
     assert(SquadDarkTemplar.raidTerminus(heart, None, ordinal = 2) == Pixel(0, 192))
   }
 
+  test("sibling ordinals rank by unit id, stable however assignment order shuffles") {
+    // Review fix: ordinals used to come from assignment order, so
+    // two DTs crossing in distance-to-heart swapped termini,
+    // rotated targets and arrival latches mid-raid. Rank by id
+    // (the BeCorsair stable-pick pattern) keeps each hull's ground.
+    assert(SquadDarkTemplar.stableOrdinals(Seq(30, 10, 20)) == Map(10 -> 0, 20 -> 1, 30 -> 2))
+    assert(SquadDarkTemplar.stableOrdinals(Seq(20, 30, 10)) == Map(10 -> 0, 20 -> 1, 30 -> 2))
+    assert(SquadDarkTemplar.stableOrdinals(Seq(7)) == Map(7 -> 0))
+    assert(SquadDarkTemplar.stableOrdinals(Seq.empty).isEmpty)
+  }
+
   test("ranked raid targets rotate per sibling so two DTs do not stack on one worker") {
     val targets = Seq("w1", "w2", "w3")
     assert(SquadDarkTemplar.rotateTargets(targets, by = 0) == targets)

@@ -7,6 +7,7 @@ import Micro.Agency.Commander
 import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import ProxyBwapi.UnitTracking.AliveEnemyTargets
+import Tactic.Squads.SquadAcePilots
 import Utilities.Latch
 
 /**
@@ -111,12 +112,12 @@ object BeCorsair {
 
     // Spread: the newer wing slides off the older neighbor's ray;
     // a wing already dueling holds its firing line instead. The
-    // duel read is presumptiveTarget, not agent.toAttack: at this
+    // duel read is orderedTarget, not agent.toAttack: at this
     // pre-gate vintage agent.toAttack is only the intent copy,
     // while hunt intent targets live in intent.targets (and last
     // frame's Combat pick survives in toAttackLast).
     val spreadDest =
-      if (Separation.holdForAttack(unit.presumptiveTarget.isDefined, unit.cooldownLeft > 0)) None
+      if (Separation.holdForAttack(orderedTarget(unit).isDefined, unit.cooldownLeft > 0)) None
       else {
         val partners = With.units.ours.view
           .filter(u => u.alive && Protoss.Corsair(u) && u.id != unit.id)
@@ -180,12 +181,27 @@ object BeCorsair {
     false
   }
 
-  /** Hunt prey on the presumptive target (seam): hunt intent legs
-    * write intent.targets, never intent.toAttack, so the pre-gate
-    * reads go through presumptiveTarget (which falls through to
-    * the assigned head). */
+  /** Ordered target (seam): the presumptiveTarget chain WITHOUT
+    * its matchups.targetNearest fallthrough (review fix). Hunt
+    * intent legs write intent.targets, never intent.toAttack, so
+    * the pre-gate reads go through the assigned head - but the
+    * fallthrough also surfaced prey SquadAcePilots deliberately
+    * refused (spore-covered overlord, cold hull, hp<=42 vs mutas):
+    * such a hull counted as "hunting" here, suppressing spread
+    * and relocation and engaging the overlord dance over a target
+    * the squad had vetoed. Only actual orders and assignments
+    * count now. */
+  private def orderedTarget(unit: FriendlyUnitInfo): Option[UnitInfo] =
+    unit.agent.toAttack
+      .orElse(unit.agent.toAttackLast)
+      .orElse(unit.intent.toAttack)
+      .orElse(unit.target)
+      .orElse(unit.orderTarget)
+      .orElse(unit.targetsAssigned.flatMap(_.headOption))
+
+  /** Hunt prey on the ordered target (seam). */
   private def hasHuntTarget(unit: FriendlyUnitInfo): Boolean =
-    unit.presumptiveTarget.exists(t => t.isAny(Zerg.Mutalisk, Zerg.Scourge, Zerg.Overlord))
+    orderedTarget(unit).exists(t => t.alive && t.isAny(Zerg.Mutalisk, Zerg.Scourge, Zerg.Overlord))
 
   /** Enemy base pixels for relocation (seam): scouted enemy bases
     * first, else enemy start mains - a fresh Corsair with nothing
@@ -196,7 +212,19 @@ object BeCorsair {
     else With.geography.mains.filter(_.isEnemy).map(_.heart.center)
   }
 
+  /** AceChill read (seam): the owning pilots squad has shelled
+    * this hull with the ground army while the enemy fleet
+    * outmatches ours - hunt legs stand down, and relocation must
+    * stand down with them (review fix): this leg flies cross-map
+    * to a picked enemy base, exactly the solo abandonment AceChill
+    * exists to prevent. Flee, spread and dance stay live. */
+  private def aceChilled(unit: FriendlyUnitInfo): Boolean =
+    unit.squad.exists(squad =>
+      squad.isInstanceOf[SquadAcePilots]
+        && ! SquadAcePilots.huntAllowed(squad.asInstanceOf[SquadAcePilots].activity))
+
   private def relocateApplies(unit: FriendlyUnitInfo): Boolean = {
+    if (aceChilled(unit)) return false
     if (hasHuntTarget(unit)) return false
     if (With.framesSince(unit.lastFrameStartingAttack) <= 7 * 24) return false
 
@@ -206,10 +234,10 @@ object BeCorsair {
     ! airNear && ! overlordNear
   }
 
-  /** Duel overlord (seam): presumptive target first (hunt intent
+  /** Duel overlord (seam): ordered target first (hunt intent
     * prey), else the nearest valid overlord in matchups. */
   private def duelOverlord(unit: FriendlyUnitInfo): Option[UnitInfo] =
-    unit.presumptiveTarget.filter(Zerg.Overlord(_))
+    orderedTarget(unit).filter(t => t.alive && Zerg.Overlord(t))
       .orElse(Maff.minBy(unit.matchups.enemies.view.filter(e =>
         e.alive && AliveEnemyTargets.isValidTargetFor(unit, e) && Zerg.Overlord(e)))(e => unit.pixelDistanceEdge(e)))
 }

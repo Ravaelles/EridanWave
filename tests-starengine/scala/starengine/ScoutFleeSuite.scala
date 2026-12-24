@@ -27,14 +27,16 @@ class ScoutFleeSuite extends AnyFunSuite with StarEngineSuite {
 
       val nearest = foes.minBy(me.dist)
       if (fleeEnabled && BeScout.shieldCritical(me.shieldPoints.toInt)) {
-        val focusX = foes.map(_.x).sum / foes.size
-        val focusY = foes.map(_.y).sum / foes.size
-        val centerDist = math.hypot(me.x - focusX, me.y - focusY)
         val edgeTiles = (me.dist(nearest) - nearest.kind.dimensionMax) / 32.0
         if (edgeTiles >= BeScout.fleeRangeTiles) return Hold
 
-        val dest = Pixel(focusX.toInt, focusY.toInt).project(Pixel(me.x.toInt, me.y.toInt),
-          centerDist + (BeScout.fleeRangeTiles - edgeTiles) * 32.0)
+        // Shipped kernel: ray from the NEAREST foe through the hull
+        // (the pre-fix centroid ray could throw the flee into the
+        // nearest gun - see BeScout.fleeDest).
+        val dest = BeScout.fleeDest(
+          nearestFoe = Pixel(nearest.x.toInt, nearest.y.toInt),
+          own = Pixel(me.x.toInt, me.y.toInt),
+          nearestTiles = edgeTiles)
 
         return MoveTo(dest.x.toDouble, dest.y.toDouble)
       }

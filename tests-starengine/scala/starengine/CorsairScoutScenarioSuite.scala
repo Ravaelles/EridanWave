@@ -3,6 +3,7 @@ package starengine
 import Mathematics.Points.Pixel
 import Micro.Actions.Protoss.Corsair.BeCorsair
 import ProxyBwapi.Races.{Protoss, Zerg}
+import Tactic.Squads.SquadAcePilots
 import org.scalatest.funsuite.AnyFunSuite
 
 /**
@@ -26,7 +27,7 @@ class CorsairScoutScenarioSuite extends AnyFunSuite with StarEngineSuite {
   override def tags: Map[String, Set[String]] =
     super.tags.map { case (n, s) => n -> (s + StarEngineTags.Corsair.name + StarEngineTags.Scout.name) }
 
-  private class RelocatePilot(id: Int, bases: Seq[Pixel], control: Boolean) extends Pilot {
+  private class RelocatePilot(id: Int, bases: Seq[Pixel], control: Boolean, chilled: Boolean = false) extends Pilot {
     var switches = 0
     var relocates = 0
     private var lastDest: Option[Pixel] = None
@@ -65,11 +66,15 @@ class CorsairScoutScenarioSuite extends AnyFunSuite with StarEngineSuite {
       }
 
       // Relocate leg mirror: idle (no shot for seven seconds), no air
-      // threat inside fourteen tiles, no Overlord inside eighteen.
+      // threat inside fourteen tiles, no Overlord inside eighteen -
+      // and never under AceChill (shipped huntAllowed kernel): a
+      // sheltering wing does not abandon the army for a solo flight
+      // to an enemy base.
       val idle = world.frame - lastShotFrame > 7 * 24
       val airNear = world.knownFoes.exists(e => e.alive && e.kind.isFlyer && e.dist(me) <= 14 * 32.0)
       val overlordNear = world.knownFoes.exists(e => e.alive && e.kind == Zerg.Overlord && e.dist(me) <= 18 * 32.0)
-      if (idle && ! airNear && ! overlordNear) {
+      val chillBlocked = ! SquadAcePilots.huntAllowed(if (chilled) SquadAcePilots.chillActivity else "Hunt")
+      if (idle && ! airNear && ! overlordNear && ! chillBlocked) {
         val dest = if (control) {
           val (x, y) = oldOffsetDest(me, world.frame)
           Some(Pixel(x.toInt, y.toInt))
@@ -89,7 +94,7 @@ class CorsairScoutScenarioSuite extends AnyFunSuite with StarEngineSuite {
     }
   }
 
-  private def run(control: Boolean): (Body, Body, Int, Int) = {
+  private def run(control: Boolean, chilled: Boolean = false): (Body, Body, Int, Int) = {
     val corsair = new Body(Protoss.Corsair, 0.0, 0.0, Protoss.Corsair.maxTotalHealth)
     def seeded(b: Body): Body = { b.seenByOpponent = true; b }
     def passive(b: Body): Body = { b.passive = true; b }
@@ -101,7 +106,7 @@ class CorsairScoutScenarioSuite extends AnyFunSuite with StarEngineSuite {
     val hiddenOverlord = passive(new Body(Zerg.Overlord, 600.0, 800.0, Zerg.Overlord.maxTotalHealth))
     // id 1 over three bases picks index 1 (the expansion) under relocateBaseIndex.
     val bases = Seq(mainHeart, Pixel(600, 800), Pixel(900, 300))
-    val pilot = new RelocatePilot(id = 1, bases, control)
+    val pilot = new RelocatePilot(id = 1, bases, control, chilled)
     val foes = Seq(hatch, mainSpore, coveredOverlord, exp2Spore, hiddenOverlord)
     val pilots: Map[Body, Pilot] = Map(corsair -> pilot) ++ foes.map(_ -> new Pilots.Hold).toMap
     val world = new World(Seq(corsair), foes, pilots, Seq.empty)
@@ -118,5 +123,17 @@ class CorsairScoutScenarioSuite extends AnyFunSuite with StarEngineSuite {
     assert(switches <= 1, "the Corsair retargeted its base pick mid-flight (circling)")
     assert(corsair.alive, "the Corsair died flying to an undefended expansion")
     assert(controlSwitches > 3, "the old random-offset relocation did not wander - the scenario does not discriminate")
+  }
+
+  test("a chilled Corsair never relocates solo to an enemy base") {
+    // AceChill shelters the wing with the ground army while the
+    // enemy fleet outmatches ours; relocation flying cross-map to
+    // a picked enemy base is exactly the abandonment it exists to
+    // prevent (review fix - the leg gated only on intent.canFight).
+    val (corsair, hidden, _, relocates) = run(control = false, chilled = true)
+    println(s"DIAG chilled relocates=$relocates corsairX=${corsair.x.toInt} hiddenHp=${hidden.hp.toInt}")
+    assert(relocates == 0, "the chilled Corsair relocated solo to an enemy base")
+    assert(corsair.x < 320.0, "the chilled Corsair abandoned its post")
+    assert(hidden.hp == Zerg.Overlord.maxTotalHealth, "the chilled Corsair harassed the expansion Overlord anyway")
   }
 }

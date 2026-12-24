@@ -85,9 +85,23 @@ object BeDetector {
 
   /** Nearest squad scout tile center (pure pixels for the suite):
     * the movement tail's first destination when the squad wrote
-    * scout tiles (expansion checks), None when it wrote none. */
-  def nearestScoutPixel(own: Pixel, tiles: Seq[Tile]): Option[Pixel] =
-    tiles.map(_.center).reduceOption((a, b) => if (own.pixelDistance(a) <= own.pixelDistance(b)) a else b)
+    * scout tiles (expansion checks), None when it wrote none.
+    * Unexplored tiles win (review fix): the nearest tile overall
+    * becomes explored the moment the eye reaches it, and picking
+    * it again parked the eye there forever instead of sweeping
+    * the remaining tiles. All-explored falls back to nearest. */
+  def nearestScoutPixel(own: Pixel, tiles: Seq[(Pixel, Boolean)]): Option[Pixel] = {
+    val unexplored = tiles.filter(! _._2)
+    val pool = if (unexplored.nonEmpty) unexplored else tiles
+    pool.map(_._1).reduceOption((a, b) => if (own.pixelDistance(a) <= own.pixelDistance(b)) a else b)
+  }
+
+  /** Mobile-gun flee destination (pure pixels for the suite): on
+    * the away-from-attacker ray at the attacker's OWN margin ring
+    * (absolute, like the static-gun leg), never a fixed stride
+    * from the eye's current pixel (review fix). */
+  def mobileGunDest(attacker: Pixel, own: Pixel, marginTiles: Double, distTiles: Double): Pixel =
+    attacker.project(own, attacker.pixelDistance(own) + (marginTiles - distTiles) * 32.0)
 
   /** Overmind supply bar (200-scale): past this with no building
     * position the eye goes looking even while bodies are tracked. */
@@ -229,20 +243,26 @@ object BeDetector {
     }
 
     // Mobile guns (old-branch fleeAttackers-lite): any enemy whose
-    // class can hit a flyer inside the reach-aware margin steers the
-    // eye off their centroid - the escort and scout legs below must
-    // never pull a defenseless eye inside gun reach to sit there.
+    // class can hit a flyer inside ITS OWN reach-aware margin
+    // steers the eye off that attacker - the escort and scout legs
+    // below must never pull a defenseless eye inside gun reach to
+    // sit there. Per-attacker margins (review fix): the old leg
+    // maxed reach over every attacker in the battle, so a distant
+    // Carrier inflated the margin against a nearby Marine into
+    // false flees, and the dest was a relative stride from the
+    // eye's current pixel instead of the attacker's margin ring.
     // Class-pooled like the gun leg (canAttack on the cloaked eye
     // would only read detection range).
-    val attackers = unit.matchups.enemies.view.filter(e =>
-      e.alive && e.unitClass.canAttack(unit.unitClass)).toSeq
-    val worstReachTiles = attackers.map(_.pixelRangeAgainst(unit) * Maff.inv32).reduceOption(_ max _).getOrElse(0.0)
-    val marginTiles = fleeMarginTiles(unit.woundPercent(), worstReachTiles)
-    val nearAttackers = attackers.filter(unit.pixelDistanceCenter(_) <= marginTiles * 32.0)
-    if (nearAttackers.nonEmpty) {
-      val focus = Maff.centroid(nearAttackers.view.map(_.pixel))
-
-      return claimMove(unit, unit.pixel.project(focus, -marginTiles * 32.0).clamp(32))
+    val wound01 = unit.woundPercent()
+    val violators = unit.matchups.enemies.view
+      .filter(e => e.alive && e.unitClass.canAttack(unit.unitClass))
+      .flatMap(attacker => {
+        val marginTiles = fleeMarginTiles(wound01, attacker.pixelRangeAgainst(unit) * Maff.inv32)
+        val distTiles = unit.pixelDistanceCenter(attacker) * Maff.inv32
+        if (distTiles <= marginTiles) Some((attacker, marginTiles, distTiles)) else None
+      })
+    violators.reduceOption((a, b) => if (a._3 - a._2 <= b._3 - b._2) a else b).foreach { case (attacker, marginTiles, distTiles) =>
+      return claimMove(unit, mobileGunDest(attacker.pixel, unit.pixel, marginTiles, distTiles).clamp(32))
     }
 
     // Fast hunters: class-pooled (no canAttack gate - same cloaked-eye
@@ -372,20 +392,18 @@ object BeDetector {
     // site before a probe walks in), else the intent destination
     // stack; nowhere to go is a hold. Always claimed: no frame of
     // an able Observer falls through to Idle/Fight.
-    scoutTileDest(unit).orElse(unit.agent.destinationNext.pixel) match {
-      case Some(dest) => claimPost(unit, dest)
-      case None =>
-        unit.agent.act("BeDetector")
-        Commander.hold(unit)
-
-        true
-    }
+    // destinationNext always resolves (resetDestinations seeds the
+    // terminus at the hull's own pixel), so the tail always has a
+    // post - claimPost holds there inside the hold band.
+    claimPost(unit, scoutTileDest(unit)
+      .orElse(unit.agent.destinationNext.pixel)
+      .getOrElse(unit.pixel))
   }
 
-  /** Squad scout-tile destination (seam): nearest written scout
-    * tile center, if the owning squad wrote any this tick. */
+  /** Squad scout-tile destination (seam): nearest unexplored
+    * written scout tile center, if the owning squad wrote any. */
   private def scoutTileDest(unit: FriendlyUnitInfo): Option[Pixel] =
-    nearestScoutPixel(unit.pixel, unit.intent.toScoutTiles)
+    nearestScoutPixel(unit.pixel, unit.intent.toScoutTiles.map(t => (t.center, t.explored)))
 
   /** Latched overmind destination, if the trigger holds this frame. */
   private def overmindSpot(unit: FriendlyUnitInfo): Option[Pixel] = {

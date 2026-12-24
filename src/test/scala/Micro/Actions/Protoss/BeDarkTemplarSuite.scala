@@ -49,4 +49,18 @@ class BeDarkTemplarSuite extends AnyFunSuite {
     assert( ! BeDarkTemplar.arrivedAtTerminus(distTiles = 0.41))
     assert( ! BeDarkTemplar.arrivedAtTerminus(distTiles = 3.0))
   }
+
+  test("the arrival latch releases only when the blade is far from its terminus again") {
+    // Review fix: the latch never released, so a DT that arrived,
+    // got recalled or fled home, and was re-sent to the same base
+    // (same terminus pixel) counted as arrived anywhere on the map.
+    // Inside the release band the chase-outward tolerance holds;
+    // past it the latch drops and the blade walks in again.
+    assert(BeDarkTemplar.terminusReleaseTiles == 12.0)
+    assert(BeDarkTemplar.arrivedAtTerminus(distTiles = 0.4))
+    assert( ! BeDarkTemplar.terminusLatchReleases(distTiles = 12.0))
+    assert( ! BeDarkTemplar.terminusLatchReleases(distTiles = 5.0))
+    assert(BeDarkTemplar.terminusLatchReleases(distTiles = 12.1))
+    assert(BeDarkTemplar.terminusLatchReleases(distTiles = 40.0))
+  }
 }
