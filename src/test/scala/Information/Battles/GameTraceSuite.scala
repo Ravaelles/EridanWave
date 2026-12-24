@@ -41,6 +41,14 @@ class GameTraceSuite extends AnyFunSuite {
     assert(json.contains("\"4300\":{\"AttackPosture\":\"HoldLine\"}"), json)
   }
 
+  test("board updates keep the last value when one key changes twice in a frame") {
+    val trace = new GameTrace()
+    trace.logState(4248, "AttackPosture", "Fight")
+    trace.logState(4248, "AttackPosture", "Withdraw")
+    val json = trace.buildBoardUpdates()
+    assert(json.contains("\"4248\":{\"AttackPosture\":\"Withdraw\"}"), json)
+  }
+
   test("legend follows runtime first-logged order") {
     val trace = new GameTrace()
     trace.logManager(10, 1, "IdleWorker")

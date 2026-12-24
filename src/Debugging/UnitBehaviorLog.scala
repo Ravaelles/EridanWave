@@ -33,14 +33,28 @@ object UnitBehaviorLog {
   private var focusId: Option[Int] = None
   private var lastChain: String = ""
   private var writer: Option[BufferedWriter] = None
+  private var memoFrame: Int = Int.MinValue
+  private var memoManualFocus: Option[Int] = None
 
   private def logFile: String = With.bwapiData.write + "/unit-focus.log"
 
-  def reset(): Unit = {
+  /** Close the writer without touching the file (game-end flush-out;
+    * the per-game reset deletes the stale file instead). */
+  def close(): Unit = {
     try writer.foreach(_.close()) catch { case _: Exception => }
     writer = None
+  }
+
+  def reset(): Unit = {
+    close()
+    // Delete last game's file now, not lazily on first write: a game
+    // with no focus rows must not leave a stale unit-focus.log for
+    // the batch to copy and attribute to this game.
+    try java.nio.file.Files.deleteIfExists(new java.io.File(logFile).toPath) catch { case _: Exception => }
     focusId = None
     lastChain = ""
+    memoFrame = Int.MinValue
+    memoManualFocus = None
   }
 
   /**
@@ -53,6 +67,17 @@ object UnitBehaviorLog {
   def pickFocus(units: Seq[(Int, Boolean)]): Option[Int] =
     Maff.minBy(units.view.filter(_._2))(_._1).map(_._1)
       .orElse(Maff.minBy(units)(_._1).map(_._1))
+
+  /**
+   * Manual focus pick (pure kernel for the suite): the smallest
+   * eligible hull whose id behavior.txt arms explicitly. The "*"
+   * wildcard arms every hull for BehaviorLog but pins no single
+   * focus hull, and armed ids that are not eligible pick nothing.
+   */
+  def pickManualFocus(eligibleIds: Seq[Int], armedIds: Set[String]): Option[Int] = {
+    val manual = eligibleIds.filter(id => armedIds.contains(id.toString))
+    if (manual.isEmpty) None else Some(manual.min)
+  }
 
   /** Focus row (pure strings for the suite): frame, unit, chain. */
   def format(frame: Int, unitId: Int, chain: String): String =
@@ -70,14 +95,32 @@ object UnitBehaviorLog {
    * frame for frame. The chain is by-name: built only for the focus
    * hull on UMS maps, never on ladder.
    */
+  /** Manual behavior.txt focus, memoized per frame (note() runs per
+    * unit per frame; the eligible scan is army-wide): the arm file
+    * refresh itself stays throttled inside BehaviorLog. */
+  private def manualFocus(): Option[Int] = {
+    if (memoFrame != With.frame) {
+      memoFrame = With.frame
+      memoManualFocus = pickManualFocus(eligibleUnits().map(_._1), BehaviorLog.armedUnitIds)
+    }
+    memoManualFocus
+  }
+
   def note(unit: FriendlyUnitInfo, chain: => String): Unit = {
     if ( ! With.umsMode) return
 
+    // Manual control wins over the latch (the documented contract):
+    // a hull armed in behavior.txt mid-game, or focusOverride, takes
+    // the log over from the auto-pick; arming nothing keeps the latch.
+    val manual = manualFocus().orElse(focusOverride)
+    if (manual.isDefined && ! focusId.contains(manual.get)) {
+      focusId = manual
+      lastChain = ""
+    }
     if (focusId.isEmpty)
-      focusId = focusOverride.orElse(pickFocus(eligibleUnits()))
+      focusId = pickFocus(eligibleUnits())
     if ( ! focusId.contains(unit.id) || chain == lastChain) return
 
-    lastChain = chain
     try {
       val out = writer.getOrElse {
         val fresh = new BufferedWriter(new FileWriter(logFile, false))
@@ -86,6 +129,14 @@ object UnitBehaviorLog {
       }
       out.write(format(With.frame, unit.id, chain) + "\n")
       if (With.frame % 24 == 0) out.flush()
-    } catch { case _: Exception => }
+      // Only a landed row may suppress retries: marking the chain
+      // before the write lost it forever after one transient failure.
+      lastChain = chain
+    } catch {
+      case _: Exception =>
+        // Drop the broken writer so the next focus note reopens the
+        // file instead of throwing-and-swallowing all game.
+        close()
+    }
   }
 }

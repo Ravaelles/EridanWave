@@ -69,7 +69,15 @@ object ErrorLedger {
     "exception." + exception.getClass.getSimpleName + ".at." + top
   }
 
-  def reset(): Unit = lock.synchronized { entries.clear() }
+  // Last errors.json render handed to disk: finish() is safely
+  // re-runnable (the game-end fixpoint flushes and re-finishes) -
+  // an unchanged snapshot is neither rewritten nor re-announced.
+  private var lastRenderedJson: String = ""
+
+  def reset(): Unit = lock.synchronized {
+    entries.clear()
+    lastRenderedJson = ""
+  }
 
   def notes: Seq[Note] = lock.synchronized {
     entries.toSeq.map { case (key, entry) =>
@@ -98,12 +106,19 @@ object ErrorLedger {
     // late notes (still landing during onEnd) cannot iterate the map.
     val snapshot = lock.synchronized {
       if (entries.isEmpty) None
-      else Some((entries.size, entries.values.map(_.count).sum, toJson))
+      else {
+        val json = toJson
+        if (json == lastRenderedJson) None
+        else {
+          lastRenderedJson = json
+          Some((entries.size, entries.values.map(_.count).sum, json))
+        }
+      }
     }
     snapshot.foreach { case (keys, total, json) =>
       try {
-        Lifecycle.With.bwapiData.writeToFile("errors.json", json)
-        System.out.println(f"[errors] $keys distinct keys, $total total notes -> errors.json")
+        if (Lifecycle.With.bwapiData.writeToFile("errors.json", json))
+          System.out.println(f"[errors] $keys distinct keys, $total total notes -> errors.json")
       } catch { case exception: Exception => Lifecycle.With.logger.onException(exception) }
     }
   }

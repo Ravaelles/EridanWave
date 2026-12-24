@@ -175,13 +175,29 @@ class EridanWave extends DefaultBWListener {
       // must land before errors.json is rendered.
       Debugging.ErrorLedger.finish()
       With.logger.flush()
+      // Bounded fixpoint: a failure of the flush above notes itself
+      // into the ledger (Logger.flush catch), after errors.json was
+      // already rendered - finish once more so that note lands in the
+      // file, then flush its log line. finish() skips the rewrite and
+      // the announce when the snapshot is unchanged.
+      Debugging.ErrorLedger.finish()
+      With.logger.flush()
+      // Behavior writers flush every 24 frames into an 8KiB buffer:
+      // close them now or the tail rows (the death-relevant chain
+      // changes) die with the process at the System.exit below.
+      Debugging.BehaviorLog.close()
+      Debugging.UnitBehaviorLog.close()
       // Terminate the combat visualizer if we launched it at start
       try { if (With.configuration != null && With.configuration.debugging && With.configuration.simviz) Debugging.CombatVisIO.terminateVisualizer() } catch { case exception: Exception => With.logger.quietlyOnException(exception) }
       bodyCompleted = true
     })
     // Flush only when the body threw mid-way: non-Wine sessions have
     // no second flush, and With.onStart replaces the Logger next game.
-    if ( ! bodyCompleted) try { With.logger.flush() } catch { case _: Throwable => }
+    if ( ! bodyCompleted) try {
+      With.logger.flush()
+      Debugging.BehaviorLog.close()
+      Debugging.UnitBehaviorLog.close()
+    } catch { case _: Throwable => }
     // Single-session Wine runs: the end of the match is the end of the
     // process tree (Atlantis parity). The supervisor waits for this JVM to
     // die and then tears the session down; without it the script sits in

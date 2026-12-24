@@ -239,8 +239,16 @@ final class Simulation(val collisionEnabled: Boolean = true) {
     simulatingAsynchronously = true
     wakeup.notifyAll()
   }
-  def onEnd(): Unit = wakeup.synchronized {
-    terminateThread = true
-    wakeup.notifyAll()
+  def onEnd(): Unit = {
+    wakeup.synchronized {
+      terminateThread = true
+      wakeup.notifyAll()
+    }
+    // Bounded join outside the lock: a worker exception landing after
+    // the main thread's ErrorLedger finish would note into the void
+    // (memory-safe under the ledger lock, but unpersisted). Joining
+    // here lets those late notes land before the game-end snapshot;
+    // the bound keeps a wedged step() from hanging onEnd.
+    try if (thread != null) thread.join(2000) catch { case _: InterruptedException => () }
   }
 }

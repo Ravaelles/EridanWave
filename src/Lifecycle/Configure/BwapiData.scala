@@ -39,13 +39,20 @@ class BwapiData {
     }
   }
 
-  def writeToFile(filename: String, text: String): Unit = {
+  /** True only when the bytes landed: callers that announce success
+    * (ErrorLedger.finish) must not print it over a swallowed failure. */
+  def writeToFile(filename: String, text: String): Boolean = {
     try {
       val file = Paths.get(With.bwapiData.write, filename).toFile
       val writer = new PrintWriter(file)
       writer.print(text)
       writer.close()
-    } catch { case exception: Exception => With.logger.onException(exception) }
+      true
+    } catch {
+      case exception: Exception =>
+        With.logger.onException(exception)
+        false
+    }
   }
 
   def readFromARW(filename: String): Option[File] = {

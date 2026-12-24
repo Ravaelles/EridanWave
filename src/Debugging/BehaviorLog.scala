@@ -52,7 +52,26 @@ object BehaviorLog {
       }
       out.write(f"${With.frame} $unitId $chain\n")
       if (With.frame % 24 == 0) out.flush()
-    } catch { case _: Exception => }
+    } catch {
+      case _: Exception =>
+        // A broken writer must not keep swallowing rows all game:
+        // drop it so the next armed note reopens the file fresh.
+        close()
+    }
+  }
+
+  /** Armed ids as of the last arm-file refresh (the UnitBehaviorLog
+    * manual-focus read shares this one 24-frame-throttled refresh). */
+  def armedUnitIds: Set[String] = {
+    refresh()
+    armedUnits
+  }
+
+  /** Close the writer without touching the file (game-end flush-out;
+    * the per-game reset deletes the stale file instead). */
+  def close(): Unit = {
+    try writer.foreach(_.close()) catch { case _: Exception => }
+    writer = None
   }
 
   private def isArmed(unitId: Int): Boolean = {
@@ -74,8 +93,11 @@ object BehaviorLog {
   }
 
   def reset(): Unit = {
-    try { writer.foreach(_.close()) } catch { case _: Exception => }
-    writer = None
+    close()
+    // Delete last game's file now, not lazily on first write: an
+    // unarmed game must not leave a stale behavior.log for the batch
+    // to copy and attribute to this game.
+    try java.nio.file.Files.deleteIfExists(new java.io.File(logFile).toPath) catch { case _: Exception => }
     armedUnits = Set.empty
     lastRefreshFrame = Int.MinValue
   }

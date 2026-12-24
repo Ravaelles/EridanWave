@@ -74,12 +74,6 @@ public class GameTrace {
             this.key = key;
             this.value = value;
         }
-
-        String toJson() {
-            return "\"" + frame + "\": {"
-                + "\"" + Json.escape(key) + "\":\"" + Json.escape(value) + "\""
-                + "}";
-        }
     }
 
     private final FirstSeen firstSeen = new FirstSeen();
