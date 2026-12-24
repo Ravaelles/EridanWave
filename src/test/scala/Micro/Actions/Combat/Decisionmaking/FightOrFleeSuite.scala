@@ -64,4 +64,32 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! FightOrFlee.retreatLatched(framesSinceFleeStart = 10, threatsRemain = false, committed = false))
     assert( ! FightOrFlee.retreatLatched(framesSinceFleeStart = 10, threatsRemain = true, committed = true))
   }
+
+  test("melee warriors stand at local parity instead of judgment-retreating into a loss") {
+    // UMS 2Zeal_v_LingUp (owner order 2026-12-24): judgment fled
+    // 2v3 upgraded lings frame after frame - each zealot alone in
+    // retreat, never trading. Melee-vs-melee at near parity is a
+    // straight fight the zealots win together; only a real swarm
+    // (more than one extra) keeps the judgment retreat.
+    assert(FightOrFlee.meleeStandApplies(isMeleeWarrior = true, friendlyMelee = 2, enemyMelee = 3))
+    assert(FightOrFlee.meleeStandApplies(isMeleeWarrior = true, friendlyMelee = 1, enemyMelee = 2))
+    assert(FightOrFlee.meleeStandApplies(isMeleeWarrior = true, friendlyMelee = 2, enemyMelee = 2))
+    assert( ! FightOrFlee.meleeStandApplies(isMeleeWarrior = true, friendlyMelee = 2, enemyMelee = 4))
+    assert( ! FightOrFlee.meleeStandApplies(isMeleeWarrior = true, friendlyMelee = 1, enemyMelee = 3))
+    assert( ! FightOrFlee.meleeStandApplies(isMeleeWarrior = true, friendlyMelee = 2, enemyMelee = 0))
+    assert( ! FightOrFlee.meleeStandApplies(isMeleeWarrior = false, friendlyMelee = 2, enemyMelee = 2))
+  }
+
+  test("a dragoon outranging its deepest threat kites instead of judgment-fleeing") {
+    // UMS 3Drag_v_HydraUpg: dragoon range 6 beats hydra 5, but the
+    // judgment verdict fled whenever hydras closed in - and hydras
+    // are faster, so fleeing dragoons died caught. One full tile of
+    // range advantage is the kite line (Reaver-hold shape): Combat's
+    // Reposition cycle owns the hull from there.
+    assert(FightOrFlee.dragoonKiteApplies(isDragoon = true, rangeAdvantageTiles = 1.0))
+    assert(FightOrFlee.dragoonKiteApplies(isDragoon = true, rangeAdvantageTiles = 2.5))
+    assert( ! FightOrFlee.dragoonKiteApplies(isDragoon = true, rangeAdvantageTiles = 0.99))
+    assert( ! FightOrFlee.dragoonKiteApplies(isDragoon = true, rangeAdvantageTiles = -1.0))
+    assert( ! FightOrFlee.dragoonKiteApplies(isDragoon = false, rangeAdvantageTiles = 3.0))
+  }
 }

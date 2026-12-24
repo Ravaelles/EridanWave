@@ -95,6 +95,22 @@ object FightOrFlee extends Action {
       enemyIsProtoss = With.enemies.exists(_.isProtoss),
       enemyIsZerg = With.enemies.exists(_.isZerg)))
 
+    // Melee parity stand (owner order 2026-12-24): a melee warrior
+    // whose local enemies are melee at near parity (at most one
+    // extra) fights the straight trade instead of judgment-
+    // retreating into a split loss (UMS 2Zeal_v_LingUp: 2v3
+    // upgraded lings, both zealots drained alone in retreat).
+    decide(true,  "MeleeParity", () => u.unitClass.isWarrior && u.unitClass.melee
+      && meleeStandApplies(isMeleeWarrior = true, friendlyMelee = friendlyMeleeCount(u), enemyMelee = enemyMeleeCount(u)))
+
+    // Dragoon kite (owner order 2026-12-24): a dragoon outranging
+    // its deepest threat by a full tile keeps the Reposition kite
+    // cycle instead of judgment-fleeing into a faster army
+    // (UMS 3Drag_v_HydraUpg: fleeing dragoons get caught).
+    decide(true,  "DragoonKite", () => Protoss.Dragoon(u)
+      && u.matchups.threatDeepest.exists(threat => dragoonKiteApplies(isDragoon = true,
+        rangeAdvantageTiles = (u.pixelRangeAgainst(threat) - threat.pixelRangeAgainst(u)) * Maff.inv32)))
+
     // Base anchor: far from the main base with a small weak army,
     // walk home instead of fighting at the choke.
     decide(false, "BaseHug", () => BaseHug.active && BaseHug.farFromAnchor(BaseHug.anchorDistanceTiles(u)))
@@ -174,6 +190,25 @@ object FightOrFlee extends Action {
     * overrides the retreat entirely. */
   def retreatLatched(framesSinceFleeStart: Int, threatsRemain: Boolean, committed: Boolean): Boolean =
     framesSinceFleeStart < retreatLatchFrames && threatsRemain && ! committed
+
+  /** Melee-parity stand kernel (pure counts for the suite): a melee
+    * warrior stands when local enemy melee outnumbers friendly
+    * melee by at most one - the straight trade is winnable together,
+    * judgment retreat splits the hulls into losing duels. */
+  def meleeStandApplies(isMeleeWarrior: Boolean, friendlyMelee: Int, enemyMelee: Int): Boolean =
+    isMeleeWarrior && friendlyMelee >= 1 && enemyMelee >= 1 && enemyMelee <= friendlyMelee + 1
+
+  /** Dragoon-kite kernel (pure tiles for the suite): a full tile of
+    * range advantage over the deepest threat keeps the hull in the
+    * Reposition kite cycle; less than that, judgment owns the call. */
+  def dragoonKiteApplies(isDragoon: Boolean, rangeAdvantageTiles: Double): Boolean =
+    isDragoon && rangeAdvantageTiles >= 1.0
+
+  private def friendlyMeleeCount(unit: FriendlyUnitInfo): Int =
+    1 + unit.matchups.allies.count(a => a.alive && a.unitClass.isWarrior && a.unitClass.melee)
+
+  private def enemyMeleeCount(unit: FriendlyUnitInfo): Int =
+    unit.matchups.enemies.count(e => e.alive && e.isEnemyOf(unit) && ! e.unitClass.isFlyer && e.unitClass.melee)
 
   private def nearestStaticTiles(unit: FriendlyUnitInfo): Double =
     unit.matchups.enemies.view
