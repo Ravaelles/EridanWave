@@ -192,7 +192,7 @@ object BeDetector {
     if (gunHold && nearestGun.isDefined) {
       val gun = nearestGun.get.pixel
 
-      return claimMove(unit, gun.project(unit.pixel, gun.pixelDistance(unit.pixel) + 4 * 32.0).clamp(32))
+      return claimMove(unit, gun.project(unit.pixel, gun.pixelDistance(unit.pixel) + 4 * 32.0).clamp(32), "AirStaticStandoff")
     }
 
     // Mobile guns (old-branch fleeAttackers-lite): any enemy whose
@@ -215,7 +215,7 @@ object BeDetector {
         if (distTiles <= marginTiles) Some((attacker, marginTiles, distTiles)) else None
       })
     violators.reduceOption((a, b) => if (a._3 - a._2 <= b._3 - b._2) a else b).foreach { case (attacker, marginTiles, distTiles) =>
-      return claimMove(unit, mobileGunDest(attacker.pixel, unit.pixel, marginTiles, distTiles).clamp(32))
+      return claimMove(unit, mobileGunDest(attacker.pixel, unit.pixel, marginTiles, distTiles).clamp(32), "ObserverFlee")
     }
 
     // Fast hunters: class-pooled (no canAttack gate - same cloaked-eye
@@ -229,7 +229,7 @@ object BeDetector {
     val hunterHold = hunterLatch(unit.id, hunterFleeApplies(nearestHunterTiles), hunterReleases(nearestHunterTiles))
     if (hunterHold && pack.nonEmpty) {
 
-      return claimMove(unit, Maff.centroid(pack.view.map(_.pixel)))
+      return claimMove(unit, Maff.centroid(pack.view.map(_.pixel)), "ObserverFleeHunters")
     }
 
     // Templar watch: the senior eye sticks to the DT nearest any of
@@ -245,7 +245,7 @@ object BeDetector {
       val follow = templarLatch(unit.id, templarInRange(bladeTiles), templarReleased(bladeTiles))
       if (follow && blade.isDefined) {
 
-        return claimMove(unit, blade.get.pixel)
+        return claimMove(unit, blade.get.pixel, "ObserverTemplarFollow")
       }
     }
 
@@ -263,7 +263,7 @@ object BeDetector {
       lurkersKnown = MacroFacts.enemyHasShown(Zerg.Lurker, Zerg.LurkerEgg))
       && MonitorEscort.pick(friendlyEyes(unit)).exists(_.id == unit.id)) {
 
-      return claimPost(unit, MonitorEscort.anchor())
+      return claimPost(unit, MonitorEscort.anchor(), "ObserverEscortCentroid")
     }
 
     // Overmind roam (UMS endgames): no live enemies tracked - go
@@ -281,7 +281,7 @@ object BeDetector {
       .map(u => Separation.Neighbor(u.id, u.pixel, unit.pixelDistanceEdge(u) * Maff.inv32)).toSeq
     Separation.partner(unit.id, partners).foreach(older => {
       if (Separation.shouldSpread(unit.id, older.id, older.distTiles, spreadMinTiles)) {
-        return claimMove(unit, Separation.awayFrom(unit.pixel, older.pixel, spreadMinTiles).clamp(32))
+        return claimMove(unit, Separation.awayFrom(unit.pixel, older.pixel, spreadMinTiles).clamp(32), "DetectorSpread")
       }
     })
 
@@ -298,7 +298,7 @@ object BeDetector {
     if (standOff && nearestDetector.isDefined) {
       val foe = nearestDetector.get
 
-      return claimMove(unit, foe.pixel.project(unit.pixel, (detSightTiles + detectorSightMarginTiles) * 32.0).clamp(32))
+      return claimMove(unit, foe.pixel.project(unit.pixel, (detSightTiles + detectorSightMarginTiles) * 32.0).clamp(32), "ObserverStandOff")
     }
 
     // Forward scout: safe eye, known foes - hold ten past the front.
@@ -312,7 +312,7 @@ object BeDetector {
       val foremost = Maff.minBy(pack)(_.pixelDistanceEdge(foeCentroid)).get
       val post = scoutPost(foremost.pixel, foeCentroid, Maff.centroid(pack.view.map(_.pixel)), With.enemies.exists(_.isZerg))
 
-      return claimPost(unit, post)
+      return claimPost(unit, post, "ObserverScout")
     }
 
     // Duties the Fight chain used to cover, owned here at the tail
@@ -334,7 +334,7 @@ object BeDetector {
     // post - claimPost holds there inside the hold band.
     claimPost(unit, scoutTileDest(unit)
       .orElse(unit.agent.destinationNext.pixel)
-      .getOrElse(unit.pixel))
+      .getOrElse(unit.pixel), "ObserverPost")
   }
 
   /** Squad scout-tile destination (seam): nearest unexplored
@@ -378,16 +378,19 @@ object BeDetector {
     friendlyEyes(unit).view.map(_.id)
       .reduceOption((a: Int, b: Int) => Math.min(a, b)).contains(unit.id)
 
-  private def claimMove(unit: FriendlyUnitInfo, dest: Pixel): Boolean = {
-    unit.agent.act("BeDetector")
+  // Behavior names ride the act stack (old-branch leg names):
+  // chains read BeDetector/ObserverFlee, BeDetector/ObserverScout
+  // etc. instead of one flat BeDetector leaf for every duty.
+  private def claimMove(unit: FriendlyUnitInfo, dest: Pixel, behavior: String): Boolean = {
+    unit.agent.act(behavior)
     unit.agent.decision.set(dest)
     Commander.move(unit)
 
     true
   }
 
-  private def claimPost(unit: FriendlyUnitInfo, post: Pixel): Boolean = {
-    unit.agent.act("BeDetector")
+  private def claimPost(unit: FriendlyUnitInfo, post: Pixel, behavior: String): Boolean = {
+    unit.agent.act(behavior)
     if (holdsPost(unit.pixelDistanceCenter(post) * Maff.inv32)) {
       Commander.hold(unit)
     } else {
