@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+# ladder.sh — sequential matches vs random bots from the launcher directory.
+#
+# Usage: bash scripts/ladder.sh [--times N] [--rematch]
+#   Plays N matches (default 1), each against a uniformly random opponent
+#   drawn from the single-match launchers in PLAYAS_DIR (default
+#   ~/.scbw/bots/__PlayAsEridan): *.sh files that do not start with "_"
+#   and do not contain "+", and that exec the shared
+#   __GENERIC-RUN-ERIDAN.sh runner (multi-launchers such as
+#   RUN_MULTIPLE.sh are not single matches and stay out). Matches run
+#   sequentially, one at a time.
+#
+# Every defeat is appended to the defeats file (default
+# local-ladder-defeats.log in PLAYAS_DIR; LOCAL_LADDER_DEFEATS
+# overrides), kept to the last 50 entries, display-name per line in
+# match order (repeats kept). With --rematch the opponent is drawn
+# from that file instead of the full list - previously lost matchups
+# only; an empty/absent defeats file is an error (exit 2).
+#
+# Stdout carries ONLY, per match:
+#   Victory vs <name>, game: <game duration>, real: <wall duration>
+#                                               (or Defeat vs ...)
+#   WINS: <n>, LOSSES: <m>
+#   Defeats: (<name>, ...)
+#   Victories: (<name>, ...)
+# i.e. after every match its result line plus the running tally, names
+# in match order (repeats included). A crash or timeout counts as a
+# defeat. Wall/game noise from the runners goes to the detail log
+# (local-ladder-detail.log in PLAYAS_DIR; LOCAL_LADDER_DETAIL
+# overrides the path). PLAYAS_DIR overrides the launcher directory.
+set -u
+
+PLAYAS_DIR="${PLAYAS_DIR:-$HOME/.scbw/bots/__PlayAsEridan}"
+DETAIL_LOG="${LOCAL_LADDER_DETAIL:-$PLAYAS_DIR/local-ladder-detail.log}"
+
+usage() {
+  echo "Usage: bash scripts/ladder.sh [--times N] [--rematch]" >&2
+}
+
+TIMES=1
+REMATCH=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --times)   TIMES="${2:?--times needs a value}"; shift 2 ;;
+    --times=*) TIMES="${1#--times=}"; shift ;;
+    --rematch|--rematches) REMATCH=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "ladder: unknown argument: $1" >&2; usage; exit 2 ;;
+  esac
+done
+case "$TIMES" in
+  ''|*[!0-9]*) echo "ladder: --times must be a positive integer" >&2; exit 2 ;;
+esac
+if [ "$TIMES" -lt 1 ]; then
+  echo "ladder: --times must be at least 1" >&2
+  exit 2
+fi
+
+# Opponent discovery: single-match launchers (see header), display name
+# read from the runner exec line ("Hao Pan" from HaoPan.sh).
+SCRIPTS=()
+NAMES=()
+for script in "$PLAYAS_DIR"/*.sh; do
+  [ -f "$script" ] || continue
+  base="$(basename "$script")"
+  case "$base" in
+    _*|*+*) continue ;;
+  esac
+  grep -q '__GENERIC-RUN-ERIDAN.sh"' "$script" || continue
+  name="$(sed -n 's/.*__GENERIC-RUN-ERIDAN\.sh" "\([^"]*\)".*/\1/p' "$script" | head -n 1)"
+  [ -n "$name" ] || continue
+  SCRIPTS+=("$script")
+  NAMES+=("$name")
+done
+
+if [ "${#SCRIPTS[@]}" -eq 0 ]; then
+  echo "ladder: no opponent launchers found in $PLAYAS_DIR" >&2
+  exit 2
+fi
+
+DEFEATS_FILE="${LOCAL_LADDER_DEFEATS:-$PLAYAS_DIR/local-ladder-defeats.log}"
+DEFEATS_KEEP=50
+
+# --rematch pool: indices into SCRIPTS/NAMES for bots named in the
+# defeats file (unknown names - bot removed from the directory - are
+# skipped with their entries; repeats keep their weight).
+POOL=()
+if [ "$REMATCH" -eq 1 ]; then
+  if [ -s "$DEFEATS_FILE" ]; then
+    while IFS= read -r lost_name; do
+      [ -n "$lost_name" ] || continue
+      for idx in "${!NAMES[@]}"; do
+        if [ "${NAMES[$idx]}" = "$lost_name" ]; then
+          POOL+=("$idx")
+          break
+        fi
+      done
+    done <"$DEFEATS_FILE"
+  fi
+  if [ "${#POOL[@]}" -eq 0 ]; then
+    echo "ladder: --rematch but no recorded defeats in $DEFEATS_FILE" >&2
+    exit 2
+  fi
+fi
+
+join_names() {
+  local out="" name
+  for name in "$@"; do
+    [ -n "$out" ] && out+=", "
+    out+="$name"
+  done
+  printf '%s' "$out"
+}
+
+WINS=0
+LOSSES=0
+VICTORY_NAMES=()
+DEFEAT_NAMES=()
+
+for ((i = 1; i <= TIMES; i++)); do
+  if [ "$REMATCH" -eq 1 ]; then
+    idx="${POOL[$((RANDOM % ${#POOL[@]}))]}"
+  else
+    idx=$((RANDOM % ${#SCRIPTS[@]}))
+  fi
+  script="${SCRIPTS[$idx]}"
+  enemy="${NAMES[$idx]}"
+
+  out="$(mktemp)"
+  real_start=$(date +%s)
+  {
+    echo "===== ladder match $i/$TIMES vs $enemy ($(date '+%Y-%m-%d %H:%M:%S')) ====="
+    bash "$script"
+    echo "----- exit: $? -----"
+  } >"$out" 2>&1
+  real_secs=$(( $(date +%s) - real_start ))
+  cat "$out" >>"$DETAIL_LOG"
+
+  if grep -q 'Match over: VICTORY' "$out"; then
+    verdict="Victory"
+    WINS=$((WINS + 1))
+    VICTORY_NAMES+=("$enemy")
+  else
+    verdict="Defeat"
+    LOSSES=$((LOSSES + 1))
+    DEFEAT_NAMES+=("$enemy")
+    # Record for --rematch: append, then keep only the last DEFEATS_KEEP.
+    echo "$enemy" >>"$DEFEATS_FILE"
+    tail -n "$DEFEATS_KEEP" "$DEFEATS_FILE" >"$DEFEATS_FILE.tmp"
+    mv "$DEFEATS_FILE.tmp" "$DEFEATS_FILE"
+  fi
+
+  frames="$(grep -oE '\(frame [0-9]+\)' "$out" | tail -n 1 | grep -oE '[0-9]+')"
+  if [ -n "$frames" ]; then
+    secs=$((frames / 24))
+    duration="$((secs / 60))m $((secs % 60))s"
+  else
+    duration="$(grep -oE 'Game time: [0-9]+m [0-9]+s' "$out" | tail -n 1 | sed 's/Game time: //')"
+    [ -n "$duration" ] || duration="0m 0s"
+  fi
+
+  echo "$verdict vs $enemy, game: $duration, real: $((real_secs / 60))m $((real_secs % 60))s"
+  echo "WINS: $WINS, LOSSES: $LOSSES"
+  echo "Defeats: ($(join_names "${DEFEAT_NAMES[@]}"))"
+  echo "Victories: ($(join_names "${VICTORY_NAMES[@]}"))"
+
+  rm -f "$out"
+done
