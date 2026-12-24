@@ -204,11 +204,21 @@ object FightOrFlee extends Action {
   def dragoonKiteApplies(isDragoon: Boolean, rangeAdvantageTiles: Double): Boolean =
     isDragoon && rangeAdvantageTiles >= 1.0
 
+  // Parity counts are squad-scoped (review fix): battle membership
+  // flickers at zone edges frame-to-frame, which flipped the parity
+  // verdict on/off in 2-frame Engage windows (UMS 2Zeal focus log
+  // after the first parity cut). Squad rosters are stable between
+  // staffing rounds, so the stand verdict holds while the duel does.
   private def friendlyMeleeCount(unit: FriendlyUnitInfo): Int =
-    1 + unit.matchups.allies.count(a => a.alive && a.unitClass.isWarrior && a.unitClass.melee)
+    unit.squad.map(_.units.count(u2 => u2.alive && u2.unitClass.isWarrior && u2.unitClass.melee && ! u2.unitClass.isWorker))
+      .filter(_ > 0)
+      .getOrElse(1 + unit.matchups.allies.count(a => a.alive && a.unitClass.isWarrior && a.unitClass.melee))
 
-  private def enemyMeleeCount(unit: FriendlyUnitInfo): Int =
-    unit.matchups.enemies.count(e => e.alive && e.isEnemyOf(unit) && ! e.unitClass.isFlyer && e.unitClass.melee)
+  private def enemyMeleeCount(unit: FriendlyUnitInfo): Int = {
+    val fromSquad = unit.squad.map(_.enemies.count(e => e.alive && ! e.unitClass.isFlyer && e.unitClass.melee)).getOrElse(0)
+    if (fromSquad > 0) fromSquad
+    else unit.matchups.enemies.count(e => e.alive && e.isEnemyOf(unit) && ! e.unitClass.isFlyer && e.unitClass.melee)
+  }
 
   private def nearestStaticTiles(unit: FriendlyUnitInfo): Double =
     unit.matchups.enemies.view
