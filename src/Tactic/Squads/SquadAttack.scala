@@ -22,8 +22,10 @@ class SquadAttack extends Squad {
 
   // HuntContact marches to contact (consensus on); the PvZ army gate
   // forces consensus off while latched - no advance, local fights stay.
+  // Overwhelming advantage (15+ combat units at ASU 500+) forces
+  // consensus on against every race - close the game out.
   override def fightConsensus: Boolean =
-    (super.fightConsensus && ! PvZFightGate.forbidsFight) || mode == HuntContact
+    (super.fightConsensus && ! PvZFightGate.forbidsFight) || mode == HuntContact || PvZFightGate.overwhelmingAdvantage
 
   // Hunt latch (UMS contact loss): a steady destination instead of a target
   // recomputed every frame. Without it the squad - observers first - darts

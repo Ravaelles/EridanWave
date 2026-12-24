@@ -54,29 +54,50 @@ object PvZFightGate {
   private var memoFrame: Int = Int.MinValue
   private var memoFires: Boolean = false
   private var memoReleases: Boolean = false
+  private var memoCombatUnits: Int = 0
+  private var memoArmyStrengthUnits: Double = 100.0
   private var lastVerdict: Boolean = false
 
   /** Per-game memo reset (the Latch itself resets via resetAll). */
   def resetMemo(): Unit = {
     memoFrame = Int.MinValue
+    memoCombatUnits = 0
+    memoArmyStrengthUnits = 100.0
     lastVerdict = false
   }
 
-  /** Live verdict, memoized inputs per frame (army-wide reads are
-    * O(ours)); the Latch itself resets via Latches.resetAll.
-    * Transitions probe-note (key "PvZGate") for trace measurement. */
-  def forbidsFight: Boolean = {
+  /** Per-frame input roll shared by the gate verdict and the
+    * overwhelming-advantage read (army-wide reads are O(ours)). */
+  private def rollMemo(): Unit = {
     if (memoFrame != With.frame) {
       memoFrame = With.frame
+      memoCombatUnits = With.units.ours.count(u => u.alive && u.unitClass.isWarrior)
+      memoArmyStrengthUnits = Army.strengthUnitsOrInfinity
       val (fires, releases) = firesAndReleases(
         enemyZerg = With.enemies.exists(_.isZerg),
         ourProtoss = With.self.isProtoss,
         macroGame = ! With.umsMode,
-        combatUnits = With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
-        armyStrengthUnits = Army.strengthUnitsOrInfinity)
+        combatUnits = memoCombatUnits,
+        armyStrengthUnits = memoArmyStrengthUnits)
       memoFires = fires
       memoReleases = releases
     }
+  }
+
+  /** Overwhelming advantage (owner order 2026-12-23): fifteen or
+    * more combat units at mobile score five hundred plus always
+    * fights, against every race - SquadAttack consults this to
+    * force consensus on, the posture board reads it as Fight. */
+  def overwhelmingAdvantage: Boolean = {
+    rollMemo()
+    Information.Battles.ArmyStrength.overwhelmingAdvantage(memoCombatUnits, memoArmyStrengthUnits)
+  }
+
+  /** Live verdict, memoized inputs per frame; the Latch itself
+    * resets via Latches.resetAll. Transitions probe-note
+    * (key "PvZGate") for trace measurement. */
+  def forbidsFight: Boolean = {
+    rollMemo()
     val verdict = latch(0, memoFires, memoReleases)
     if (verdict != lastVerdict) {
       lastVerdict = verdict

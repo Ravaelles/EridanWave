@@ -65,4 +65,14 @@ object ArmyStrength {
 
   def shouldPunishExpo(isZerg: Boolean, expoKnown: Boolean, oursUnits: Double, foeUnits: Double): Boolean =
     isZerg && expoKnown && score(oursUnits, foeUnits) >= expoPunishScore
+
+  /** Overwhelming advantage (owner order 2026-12-23): at fifteen or
+    * more combat units and mobile score at least five hundred the
+    * army always fights, against every race - no containment, no
+    * withdrawal, close the game out. */
+  val overwhelmingMinCombatUnits: Int = 15
+  val overwhelmingMinArmyStrengthUnits: Double = 500.0
+
+  def overwhelmingAdvantage(combatUnits: Int, armyStrengthUnits: Double): Boolean =
+    combatUnits >= overwhelmingMinCombatUnits && armyStrengthUnits >= overwhelmingMinArmyStrengthUnits
 }

@@ -54,6 +54,16 @@ class AttackPostureSuite extends AnyFunSuite {
     }
   }
 
+  test("overwhelming advantage fights over every other signal, contain included") {
+    // Owner order 2026-12-23: 15+ combat units at ASU >= 500 always
+    // fights - even Contain holds no line against a crushed enemy.
+    assert(AttackPosture.of(mode = Some(AttackModes.ContainArmy), fightConsensus = false, engaged01 = 0.9, overwhelming = true) == "Fight")
+    assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = false, engaged01 = 0.5, overwhelming = true) == "Fight")
+    assert(AttackPosture.of(mode = None, fightConsensus = false, engaged01 = 0.0, overwhelming = true) == "Fight")
+    // without the advantage the base vocabulary is untouched
+    assert(AttackPosture.of(mode = Some(AttackModes.ContainArmy), fightConsensus = false, engaged01 = 0.9, overwhelming = false) == "HoldLine")
+  }
+
   test("ContainArmy is identified by identity, not by its published name") {
     // the typed seam: ContainArmy.toString is "Contain", and only
     // the ContainArmy object itself holds the line

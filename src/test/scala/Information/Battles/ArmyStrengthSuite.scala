@@ -51,6 +51,18 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert( ! ArmyStrength.shouldPunishExpo(isZerg = false, expoKnown = true, oursUnits = 500.0, foeUnits = 100.0))
   }
 
+  test("overwhelming advantage: fifteen combat units at five hundred mobile always fights") {
+    // Owner order 2026-12-23: crush the game out at a huge lead,
+    // against every race - no containment, no withdrawal.
+    assert(ArmyStrength.overwhelmingMinCombatUnits == 15)
+    assert(ArmyStrength.overwhelmingMinArmyStrengthUnits == 500.0)
+    assert(ArmyStrength.overwhelmingAdvantage(combatUnits = 15, armyStrengthUnits = 500.0))
+    assert(ArmyStrength.overwhelmingAdvantage(combatUnits = 40, armyStrengthUnits = 9876.0))
+    assert( ! ArmyStrength.overwhelmingAdvantage(combatUnits = 15, armyStrengthUnits = 499.9))
+    assert( ! ArmyStrength.overwhelmingAdvantage(combatUnits = 14, armyStrengthUnits = 9876.0))
+    assert( ! ArmyStrength.overwhelmingAdvantage(combatUnits = 0, armyStrengthUnits = 0.0))
+  }
+
   test("unit counts score like skim, with a seventy floor of their own") {
     assert(ArmyStrength.units(100.0, 100.0) == 100.0)
     assert(ArmyStrength.units(70.0, 50.0) == 140.0)

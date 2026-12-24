@@ -2,6 +2,7 @@ package Tactic
 
 import Lifecycle.With
 import Macro.Facts.MacroFacts
+import Micro.Actions.Combat.Decisionmaking.PvZFightGate
 import ProxyBwapi.Races.Terran
 
 import scala.collection.mutable.ArrayBuffer
@@ -13,36 +14,43 @@ import scala.collection.mutable.ArrayBuffer
  * Reads the squads Tactician owns; writes no orders. The old
  * branch's Contain/DefenseWhy rows are NOT ported: this tree has
  * no ContainStatus verdict object and no defense-reason strings
- * at the staffing seam to publish. Change-only via board(), and
- * throttled to one publish per second of game frames.
+ * at the staffing seam to publish. Change-only via board(); the
+ * census rows publish once per second of game frames, the
+ * attack posture is evaluated every call so no change - even a
+ * sub-second one - is sampled away.
  */
 object TacticianBoards {
 
   private def due: Boolean = With.frame % 24 == 0
 
   def publishSquads(tactician: Tactician): Unit = {
-    if (!due) return
+    if (due) {
+      val striking = Seq(("A", tactician.attackSquad))
+        .filter(_._2.units.nonEmpty)
+        .map { case (name, squad) => f"$name(${squad.units.size})" }
+      Debugging.CherryVis.CherryVis.board("Squads", striking.mkString(", "))
 
-    val striking = Seq(("A", tactician.attackSquad))
-      .filter(_._2.units.nonEmpty)
-      .map { case (name, squad) => f"$name(${squad.units.size})" }
-    Debugging.CherryVis.CherryVis.board("Squads", striking.mkString(", "))
+      val byAge = With.geography.ourBases.sortBy(_.townHall.map(_.id).getOrElse(Int.MaxValue)).toVector
+      val guarding = tactician.defenseSquads.toVector.flatMap { case (base, squad) =>
+        val count = squad.units.size
+        if (count == 0) None else Some((byAge.indexOf(base) + 1, count))
+      }.sortBy(_._1)
+      Debugging.CherryVis.CherryVis.board("SquadsBase", guarding.map { case (number, count) => f"$number($count)" }.mkString(", "))
+    }
 
-    val byAge = With.geography.ourBases.sortBy(_.townHall.map(_.id).getOrElse(Int.MaxValue)).toVector
-    val guarding = tactician.defenseSquads.toVector.flatMap { case (base, squad) =>
-      val count = squad.units.size
-      if (count == 0) None else Some((byAge.indexOf(base) + 1, count))
-    }.sortBy(_._1)
-    Debugging.CherryVis.CherryVis.board("SquadsBase", guarding.map { case (number, count) => f"$number($count)" }.mkString(", "))
     // Attack posture of the main squad (ported from f/step-a
     // SquadAttack board row): this tree has no ClusterPosture
     // sim-band machine, so the old vocabulary (Fight / Withdraw /
     // HoldLine / Regroup) is mapped from the signals we do have -
-    // squad mode, fight consensus and contact fraction.
+    // squad mode, fight consensus and contact fraction. Evaluated
+    // every call (owner order): board() is change-only, so steady
+    // state costs one compare while every posture change -
+    // Withdraw and HoldLine included - is logged when it happens.
     val posture = AttackPosture.of(
       mode = if (tactician.attackSquad.units.isEmpty) None else Some(tactician.attackSquad.mode),
       fightConsensus = tactician.attackSquad.fightConsensus,
-      engaged01 = tactician.attackSquad.engagedUpon01)
+      engaged01 = tactician.attackSquad.engagedUpon01,
+      overwhelming = PvZFightGate.overwhelmingAdvantage)
     if (Debugging.CherryVis.CherryVis.board("AttackPosture", posture))
       Debugging.CherryVis.CherryVis.logStrategic("AttackPosture: " + posture)
   }
