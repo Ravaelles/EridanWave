@@ -98,4 +98,22 @@ class MacroCountingSuite extends AnyFunSuite {
     assert( ! MacroFacts.expansionFallbackApplies(minerals = 2000, bases = 5))
     assert( ! MacroFacts.expansionFallbackApplies(minerals = 2000, bases = 8))
   }
+
+  test("banked resources force gateway production: zealots past 600 minerals, dragoons too past 200 gas") {
+    // Owner order 2026-12-24 (MadMixT incident: 142 supply, ~2000
+    // minerals banked, idle gateways): composition ratio caps are
+    // targets, not production stops. Past the mineral line zealots
+    // always flow; with gas banked too dragoons flow alongside
+    // (dragoon preferred, ~50/50 emerges from the pair of pumps).
+    assert(MacroFacts.bankFloorMinerals == 600)
+    assert(MacroFacts.bankFloorGas == 200)
+    assert(MacroFacts.bankFloorZealots(minerals = 601))
+    assert(MacroFacts.bankFloorZealots(minerals = 2000))
+    assert( ! MacroFacts.bankFloorZealots(minerals = 600))
+    assert( ! MacroFacts.bankFloorZealots(minerals = 0))
+    assert(MacroFacts.bankFloorDragoons(minerals = 601, gas = 200))
+    assert(MacroFacts.bankFloorDragoons(minerals = 2000, gas = 512))
+    assert( ! MacroFacts.bankFloorDragoons(minerals = 601, gas = 199))
+    assert( ! MacroFacts.bankFloorDragoons(minerals = 600, gas = 200))
+  }
 }

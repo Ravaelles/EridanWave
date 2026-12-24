@@ -390,6 +390,24 @@ trait MacroCounting {
   def expansionFallbackApplies(minerals: Int, bases: Int): Boolean =
     minerals > expansionMineralBank && bases < expansionBaseCap
 
+  /** Bank-floor production lines (owner order 2026-12-24): past
+    * these banks the gateways never idle, whatever the plan's
+    * composition caps say - ratio targets are not production
+    * stops (MadMixT incident: 142 supply, ~2000 minerals banked,
+    * idle gateways while Carrier requests starved the sim). */
+  val bankFloorMinerals: Int = 600
+  val bankFloorGas: Int = 200
+
+  /** Zealot floor kernel (pure minerals for the suite). */
+  def bankFloorZealots(minerals: Int): Boolean =
+    minerals > bankFloorMinerals
+
+  /** Dragoon floor kernel (pure resources for the suite): dragoons
+    * also flow once gas banks past its line - dragoon preferred,
+    * the pair of pumps drifts toward a 50/50 mix. */
+  def bankFloorDragoons(minerals: Int, gas: Int): Boolean =
+    minerals > bankFloorMinerals && gas >= bankFloorGas
+
   def enemyCarriersLikely: Boolean = {
     enemyHasShown(Protoss.Carrier, Protoss.Interceptor, Protoss.FleetBeacon) || enemyHasUpgrade(Protoss.CarrierCapacity)
   }
