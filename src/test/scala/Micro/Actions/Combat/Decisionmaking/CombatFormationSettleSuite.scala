@@ -76,9 +76,11 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // combatEval >= 1.0, exactly one melee enemy within 3 tiles
     // (and it within 2), weaker than us - attack that enemy
     // instead of judgment-cycling around it.
-    def duel(melee: Boolean = true, hp: Int = 100, cooldown: Int = 2, eval: Double = 1.0, within3: Int = 1, within2: Int = 1, enemyHp: Int = 35) =
-      Combat.duelCommitApplies(isMeleeWarrior = melee, totalHp = hp, cooldownLeft = cooldown, combatEval = eval,
-        meleeEnemiesWithin3 = within3, meleeEnemiesWithin2 = within2, weakestEnemyHp = enemyHp)
+    def duel(melee: Boolean = true, hp: Int = 100, cooldown: Int = 2, eval: Double = 1.0, within3: Int = 1, within2: Int = 1, enemyHp: Int = 35,
+             shieldWound: Int = 99, strongestEnemyHp: Int = -1) =
+      Combat.duelCommitApplies(isMeleeWarrior = melee, totalHp = hp, shieldWound = shieldWound, cooldownLeft = cooldown, combatEval = eval,
+        meleeEnemiesWithin3 = within3, meleeEnemiesWithin2 = within2, weakestEnemyHp = enemyHp,
+        strongestEnemyHp = if (strongestEnemyHp < 0) enemyHp else strongestEnemyHp)
     assert(duel())
     assert(duel(cooldown = 0, eval = 9.5, within3 = 1, within2 = 1, enemyHp = 99))
     assert( ! duel(melee = false))
@@ -90,6 +92,18 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! duel(within3 = 0, within2 = 0))
     assert( ! duel(enemyHp = 100))
     assert( ! duel(enemyHp = 150))
+    // Shielded variant (owner order 2026-12-24): shields essentially
+    // whole (wound <= 2) plus a ready swing and combatEval strictly
+    // past 1.0 extends the duel to TWO weaker melee enemies inside
+    // 2 tiles - our totalHp above every one of them.
+    assert(duel(hp = 160, shieldWound = 2, cooldown = 2, eval = 1.5, within3 = 2, within2 = 2, enemyHp = 35, strongestEnemyHp = 35))
+    assert(duel(hp = 160, shieldWound = 0, cooldown = 0, eval = 10.0, within3 = 2, within2 = 2, enemyHp = 20, strongestEnemyHp = 159))
+    assert( ! duel(hp = 160, shieldWound = 3, cooldown = 2, eval = 1.5, within3 = 2, within2 = 2))
+    assert( ! duel(hp = 160, shieldWound = 2, cooldown = 2, eval = 1.0, within3 = 2, within2 = 2))
+    assert( ! duel(hp = 160, shieldWound = 2, cooldown = 3, eval = 1.5, within3 = 2, within2 = 2))
+    assert( ! duel(hp = 160, shieldWound = 2, cooldown = 2, eval = 1.5, within3 = 3, within2 = 3))
+    assert( ! duel(hp = 160, shieldWound = 2, cooldown = 2, eval = 1.5, within3 = 2, within2 = 2, strongestEnemyHp = 160))
+    assert( ! duel(melee = false, hp = 160, shieldWound = 2, cooldown = 2, eval = 1.5, within3 = 2, within2 = 2))
   }
 
   test("a shields-spent dragoon kites only when enabled and unable to fire yet") {

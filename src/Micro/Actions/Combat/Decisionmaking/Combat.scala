@@ -583,11 +583,23 @@ object Combat {
   val duelCommitMaxCooldown: Int = 2
   val duelCommitMinCombatEval: Double = 1.0
 
-  def duelCommitApplies(isMeleeWarrior: Boolean, totalHp: Int, cooldownLeft: Int, combatEval: Double,
-                        meleeEnemiesWithin3: Int, meleeEnemiesWithin2: Int, weakestEnemyHp: Int): Boolean =
-    isMeleeWarrior && totalHp > duelCommitMinHp && cooldownLeft <= duelCommitMaxCooldown &&
+  /** Shielded-duel wound line (owner order 2026-12-24): shields
+    * essentially whole (maxShields - shieldPoints <= 2). */
+  val duelShieldWoundMax: Int = 2
+
+  def duelCommitApplies(isMeleeWarrior: Boolean, totalHp: Int, shieldWound: Int, cooldownLeft: Int, combatEval: Double,
+                        meleeEnemiesWithin3: Int, meleeEnemiesWithin2: Int, weakestEnemyHp: Int, strongestEnemyHp: Int): Boolean = {
+    val classic = isMeleeWarrior && totalHp > duelCommitMinHp && cooldownLeft <= duelCommitMaxCooldown &&
       combatEval >= duelCommitMinCombatEval &&
       meleeEnemiesWithin3 == 1 && meleeEnemiesWithin2 == 1 && weakestEnemyHp < totalHp
+    // Shielded variant: full shields extend the duel to two weaker
+    // melee enemies inside 2 tiles (our totalHp above every one of
+    // them), but only on a strictly favorable evaluation (> 1.0).
+    val shielded = isMeleeWarrior && shieldWound <= duelShieldWoundMax && totalHp > duelCommitMinHp &&
+      cooldownLeft <= duelCommitMaxCooldown && combatEval > duelCommitMinCombatEval &&
+      meleeEnemiesWithin2 >= 1 && meleeEnemiesWithin2 <= 2 && strongestEnemyHp < totalHp
+    classic || shielded
+  }
 
   /** Zealot-vs-speedling fallback numbers (pure counts for the
     * suite): the step-back potshot cycle is anti-surround behavior

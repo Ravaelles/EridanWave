@@ -31,16 +31,20 @@ object DuelCommit extends Action with UnitBehavior {
     if (Combat.duelCommitApplies(
       isMeleeWarrior = true,
       totalHp = unit.totalHp,
+      shieldWound = unit.shieldWound,
       cooldownLeft = unit.cooldownLeft,
       combatEval = unit.combatEval(),
       meleeEnemiesWithin3 = within3.size,
       meleeEnemiesWithin2 = within2.size,
-      weakestEnemyHp = within2.headOption.map(_.totalHealth).getOrElse(Int.MaxValue))) {
-      within2.headOption.foreach(target => {
-        unit.agent.toAttack = Some(target)
-        unit.agent.act(this)
-        Commander.attack(unit)
-      })
+      weakestEnemyHp = within2.map(_.totalHealth).reduceOption(_ min _).getOrElse(Int.MaxValue),
+      strongestEnemyHp = within2.map(_.totalHealth).reduceOption(_ max _).getOrElse(Int.MaxValue))) {
+      // Weakest foe inside 2 tiles takes the swing (classic case:
+      // the single enemy; shielded case: faster kill, less return dps).
+      // Nonempty here: the kernel only holds with an enemy inside 2.
+      val target = within2.minBy(t => (t.totalHealth, unit.pixelDistanceEdge(t)))
+      unit.agent.toAttack = Some(target)
+      unit.agent.act(this)
+      Commander.attack(unit)
     }
   }
 }
