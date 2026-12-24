@@ -163,10 +163,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       && unit.agent.receivedPushPriority() < TrafficPriorities.Shove
       && unit.matchups.targetNearest.exists(unit.inRangeToAttack)
       && unit.matchups.threatsInFrames(unit.unitClass.framesToPotshot + 9).forall(_.isAny(Terran.Vulture, IsSpeedlot, Zerg.Zergling)))
-    transition(Fallback,  ! FightOrFlee.committedToStatic(unit) && unit.isAny(Protoss.Archon, Protoss.Zealot)
+    transition(Fallback,  ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.meleeOutrunStand(unit) && unit.isAny(Protoss.Archon, Protoss.Zealot)
       && Combat.zealotFallbackApplies(
         speedlingsInRange = unit.matchups.targetsInRange.count(IsSpeedling),
-        friendlyMelee = 1 + unit.matchups.allies.count(a => a.alive && a.unitClass.isWarrior && a.unitClass.melee)))
+        friendlyMelee = FightOrFlee.friendlyMeleeCount(unit)))
 
     if (shouldEngage && ! unit.agent.shouldFight) {
       unit.agent.shouldFight = true

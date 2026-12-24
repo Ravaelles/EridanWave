@@ -115,8 +115,7 @@ object FightOrFlee extends Action {
     // fighting, and deals none. Stand and trade (wave maps like
     // 2Zeal_v_LingUp at 2v6, where parity never holds). Ladder
     // keeps its retreats: gates on umsMode at the seam.
-    decide(true,  "MeleeOutrunStand", () => With.umsMode && u.unitClass.isWarrior && u.unitClass.melee
-      && meleeOutrunApplies(isMeleeWarrior = true, enemyMelee = enemyMeleeCount(u), threatsFaster = threatsAllFaster(u)))
+    decide(true,  "MeleeOutrunStand", () => meleeOutrunStand(u))
 
     // Dragoon kite (owner order 2026-12-24): a dragoon outranging
     // its deepest threat by a full tile keeps the Reposition kite
@@ -224,7 +223,13 @@ object FightOrFlee extends Action {
   // verdict on/off in 2-frame Engage windows (UMS 2Zeal focus log
   // after the first parity cut). Squad rosters are stable between
   // staffing rounds, so the stand verdict holds while the duel does.
-  private def friendlyMeleeCount(unit: FriendlyUnitInfo): Int =
+  /** Outrun-stand seam (shared with Combat's Fallback guard): UMS
+    * melee hull whose every local melee threat is faster. */
+  def meleeOutrunStand(unit: FriendlyUnitInfo): Boolean =
+    With.umsMode && unit.unitClass.isWarrior && unit.unitClass.melee &&
+      meleeOutrunApplies(isMeleeWarrior = true, enemyMelee = enemyMeleeCount(unit), threatsFaster = threatsAllFaster(unit))
+
+  def friendlyMeleeCount(unit: FriendlyUnitInfo): Int =
     unit.squad.map(_.units.count(u2 => u2.alive && u2.unitClass.isWarrior && u2.unitClass.melee && ! u2.unitClass.isWorker))
       .filter(_ > 0)
       .getOrElse(1 + unit.matchups.allies.count(a => a.alive && a.unitClass.isWarrior && a.unitClass.melee))
@@ -240,7 +245,7 @@ object FightOrFlee extends Action {
     melee.nonEmpty && melee.forall(_.topSpeed > unit.topSpeed)
   }
 
-  private def enemyMeleeCount(unit: FriendlyUnitInfo): Int = {
+  def enemyMeleeCount(unit: FriendlyUnitInfo): Int = {
     // Squad TARGETS (ranked around the vicinity), not the raw enemy
     // set: attack squads carry their fight in targets, and battle
     // membership flickers at zone edges (the 3-frame Engage windows
