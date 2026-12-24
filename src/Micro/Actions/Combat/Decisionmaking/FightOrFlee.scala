@@ -215,7 +215,12 @@ object FightOrFlee extends Action {
       .getOrElse(1 + unit.matchups.allies.count(a => a.alive && a.unitClass.isWarrior && a.unitClass.melee))
 
   private def enemyMeleeCount(unit: FriendlyUnitInfo): Int = {
-    val fromSquad = unit.squad.map(_.enemies.count(e => e.alive && ! e.unitClass.isFlyer && e.unitClass.melee)).getOrElse(0)
+    // Squad TARGETS (ranked around the vicinity), not the raw enemy
+    // set: attack squads carry their fight in targets, and battle
+    // membership flickers at zone edges (the 3-frame Engage windows
+    // in the UMS rerun). Targets are stable while the vicinity is.
+    val fromSquad = unit.squad.map(squad => squad.targets.getOrElse(squad.enemies)
+      .count(e => e.alive && ! e.unitClass.isFlyer && e.unitClass.melee)).getOrElse(0)
     if (fromSquad > 0) fromSquad
     else unit.matchups.enemies.count(e => e.alive && e.isEnemyOf(unit) && ! e.unitClass.isFlyer && e.unitClass.melee)
   }
