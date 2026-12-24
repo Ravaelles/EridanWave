@@ -165,6 +165,7 @@ class EridanWave extends DefaultBWListener {
         System.out.println(line)
         With.logger.debug(line)
       })
+      Debugging.CherryVis.CherryVis.writeTrendFiles(With.bwapiData.write)
       // Cross-bot ledgers on stdout beside the score box (old branch
       // EndOfGame parity): wasted volleys and hits taken, once per game.
       System.out.println(Debugging.VolleyWaste.summary())

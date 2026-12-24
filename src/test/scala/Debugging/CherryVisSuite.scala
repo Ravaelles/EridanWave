@@ -22,6 +22,17 @@ class CherryVisSuite extends AnyFunSuite {
     assert(cliffSpark.startsWith("@") && cliffSpark.endsWith("."))
   }
 
+  test("trend files carry the sampled series verbatim") {
+    val frames = Seq(0, 24, 48)
+    val supply = Seq(4, 12, 91)
+    val army = Seq(100, 140, 358)
+    val minerals = Seq(50, 112, 417)
+    assert(Debugging.CherryVis.CherryVis.trendCsv(frames, supply, army, minerals) ==
+      "frame,supplyUsed200,armyStrengthUnits,minerals\n0,4,100,50\n24,12,140,112\n48,91,358,417\n")
+    assert(Debugging.CherryVis.CherryVis.trendJson(frames, supply, army, minerals) ==
+      """{"frames":[0,24,48],"supplyUsed200":[4,12,91],"armyStrengthUnits":[100,140,358],"minerals":[50,112,417]}""")
+  }
+
   test("buildings never record a first-seen (owner order)") {
     assert( ! Debugging.CherryVis.CherryVis.shouldRecordFirstSeen(isBuilding = true))
     assert(Debugging.CherryVis.CherryVis.shouldRecordFirstSeen(isBuilding = false))

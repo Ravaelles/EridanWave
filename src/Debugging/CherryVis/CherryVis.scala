@@ -38,6 +38,8 @@ object CherryVis {
   // 24 frames while the trace runs): backing store for trendLines.
   private val supplySeries = scala.collection.mutable.ArrayBuffer.empty[Int]
   private val armySeries   = scala.collection.mutable.ArrayBuffer.empty[Int]
+  private val mineralSeries = scala.collection.mutable.ArrayBuffer.empty[Int]
+  private val sampledFrames = scala.collection.mutable.ArrayBuffer.empty[Int]
 
   /** Trend sparkline (pure ints for the suite): downsample to width
     * by bucket means, scale min..max onto eight block levels. */
@@ -70,6 +72,105 @@ object CherryVis {
     else Seq(line("trend-army  ", armySeries), line("trend-supply", supplySeries))
   }
 
+  /** Trend CSV (pure rows for the suite): header + one row per sample. */
+  def trendCsv(frames: Seq[Int], supply: Seq[Int], army: Seq[Int], minerals: Seq[Int]): String = {
+    val rows = frames.indices.map(i => s"${frames(i)},${supply(i)},${army(i)},${minerals(i)}")
+    ("frame,supplyUsed200,armyStrengthUnits,minerals" +: rows).mkString("\n") + "\n"
+  }
+
+  /** Trend JSON (pure arrays for the suite): one object, UTF-8 on disk. */
+  def trendJson(frames: Seq[Int], supply: Seq[Int], army: Seq[Int], minerals: Seq[Int]): String =
+    "{\"frames\":[" + frames.mkString(",") +
+      "],\"supplyUsed200\":[" + supply.mkString(",") +
+      "],\"armyStrengthUnits\":[" + army.mkString(",") +
+      "],\"minerals\":[" + minerals.mkString(",") + "]}"
+
+  /** End-of-game trend files (owner order): trend.csv / trend.json
+    * (UTF-8 - block glyphs and labels survive, unlike Wine stdout)
+    * plus trend.png, a normalized 3-line chart drawn with JDK
+    * Graphics2D (no new dependency). Never throws into onEnd. */
+  def writeTrendFiles(directory: String): Unit = {
+    if (supplySeries.isEmpty || armySeries.isEmpty) return
+
+    try {
+      val dir = new java.io.File(directory)
+      dir.mkdirs()
+      val utf8 = java.nio.charset.StandardCharsets.UTF_8
+      java.nio.file.Files.write(new java.io.File(dir, "trend.csv").toPath,
+        trendCsv(sampledFrames.toSeq, supplySeries.toSeq, armySeries.toSeq, mineralSeries.toSeq).getBytes(utf8))
+      java.nio.file.Files.write(new java.io.File(dir, "trend.json").toPath,
+        trendJson(sampledFrames.toSeq, supplySeries.toSeq, armySeries.toSeq, mineralSeries.toSeq).getBytes(utf8))
+      java.nio.file.Files.write(new java.io.File(dir, "trend.png").toPath,
+        trendPngBytes(supplySeries.toSeq, armySeries.toSeq, mineralSeries.toSeq))
+    } catch {
+      case exception: Exception =>
+        Debugging.ErrorLedger.note(
+          Debugging.ErrorLedger.exceptionKey(exception), Debugging.ErrorLedger.Priority.Medium, exception.toString)
+    }
+  }
+
+  private def trendPngBytes(supply: Seq[Int], army: Seq[Int], minerals: Seq[Int]): Array[Byte] = {
+    val width = 1200
+    val height = 480
+    val left = 60
+    val top = 36
+    val plotW = width - left - 20
+    val plotH = height - top - 44
+    val image = new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB)
+    val g = image.createGraphics()
+    try {
+      g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
+      g.setColor(java.awt.Color.WHITE)
+      g.fillRect(0, 0, width, height)
+      g.setColor(java.awt.Color.LIGHT_GRAY)
+      for (i <- 0 to 4) {
+        val y = top + plotH * i / 4
+        g.drawLine(left, y, left + plotW, y)
+      }
+      g.setColor(java.awt.Color.BLACK)
+      g.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 12))
+      val stampSeconds = sampledFrames.lastOption.getOrElse(0) / 24
+      for (i <- 0 to 6) {
+        val seconds = stampSeconds * i / 6
+        val label = f"${seconds / 60}:${seconds % 60}%02d"
+        g.drawString(label, left + plotW * i / 6 - 14, top + plotH + 18)
+      }
+      def drawSeries(series: Seq[Int], color: java.awt.Color, dashed: Boolean): Unit = {
+        if (series.isEmpty) return
+        val maxValue = math.max(1, series.max)
+        g.setColor(color)
+        g.setStroke(new java.awt.BasicStroke(2.0f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND, 1.0f,
+          if (dashed) Array[Float](8.0f, 5.0f) else null, 0.0f))
+        series.indices.foreach { i =>
+          if (i > 0) {
+            val x1 = left + (i - 1) * plotW / (series.size - 1)
+            val x2 = left + i * plotW / (series.size - 1)
+            val y1 = top + plotH - (series(i - 1).toDouble / maxValue * plotH).toInt
+            val y2 = top + plotH - (series(i).toDouble / maxValue * plotH).toInt
+            g.drawLine(x1, y1, x2, y2)
+          }
+        }
+      }
+      drawSeries(supply, new java.awt.Color(37, 99, 235), dashed = false)
+      drawSeries(army, new java.awt.Color(220, 38, 38), dashed = false)
+      drawSeries(minerals, new java.awt.Color(22, 163, 74), dashed = true)
+      g.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 13))
+      g.setColor(new java.awt.Color(37, 99, 235))
+      g.drawString(s"supplyUsed200 (max ${supply.max})", left, 18)
+      g.setColor(new java.awt.Color(220, 38, 38))
+      g.drawString(s"armyStrengthUnits (max ${army.max})", left + 240, 18)
+      g.setColor(new java.awt.Color(22, 163, 74))
+      g.drawString(s"minerals (max ${minerals.max})", left + 500, 18)
+      g.setColor(java.awt.Color.BLACK)
+      g.drawString("each line normalized to its own max", left, height - 8)
+    } finally {
+      g.dispose()
+    }
+    val bytes = new java.io.ByteArrayOutputStream()
+    javax.imageio.ImageIO.write(image, "png", bytes)
+    bytes.toByteArray
+  }
+
   def enabled: Boolean = With.configuration != null && With.configuration.cherryVis && ! With.umsMode
 
   def initialize(): Unit = {
@@ -88,6 +189,8 @@ object CherryVis {
     lastExpansionsLogged = ""
     supplySeries.clear()
     armySeries.clear()
+    mineralSeries.clear()
+    sampledFrames.clear()
     Macro.Actions.ExpansionReasons.reset()
     Debugging.Probe.reset()
     Debugging.TempUnitLog.reset()
@@ -137,6 +240,8 @@ object CherryVis {
       trace.sampleValue(With.frame, "Minerals", With.self.minerals)
       supplySeries += supply
       armySeries += armyUnits
+      mineralSeries += With.self.minerals
+      sampledFrames += With.frame
     }
     board("MiddleChoke", Information.Geography.Chokes.middleChoke.map(edge =>
       edge.pixelCenter.x + "," + edge.pixelCenter.y).getOrElse("none"))
