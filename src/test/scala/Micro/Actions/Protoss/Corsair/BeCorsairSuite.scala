@@ -77,12 +77,26 @@ class BeCorsairSuite extends AnyFunSuite {
     assert(BeCorsair.nextStillFrames(previousStillFrames = 7, moved = true) == 0)
     assert(BeCorsair.stallApplies(stillFrames = 2))
     assert( ! BeCorsair.stallApplies(stillFrames = 1))
-    assert(BeCorsair.stallLegApplies(stillFrames = 2, hasHuntTarget = false, targetsInRangeEmpty = true, chilled = false, terminusEnemyWard = true))
-    assert( ! BeCorsair.stallLegApplies(stillFrames = 1, hasHuntTarget = false, targetsInRangeEmpty = true, chilled = false, terminusEnemyWard = true))
-    assert( ! BeCorsair.stallLegApplies(stillFrames = 2, hasHuntTarget = true, targetsInRangeEmpty = true, chilled = false, terminusEnemyWard = true))
-    assert( ! BeCorsair.stallLegApplies(stillFrames = 2, hasHuntTarget = false, targetsInRangeEmpty = false, chilled = false, terminusEnemyWard = true))
-    assert( ! BeCorsair.stallLegApplies(stillFrames = 2, hasHuntTarget = false, targetsInRangeEmpty = true, chilled = true, terminusEnemyWard = true))
-    assert( ! BeCorsair.stallLegApplies(stillFrames = 2, hasHuntTarget = false, targetsInRangeEmpty = true, chilled = false, terminusEnemyWard = false))
+    assert(BeCorsair.stallLegApplies(stillFrames = 2, hasHuntTarget = false, targetsInRangeEmpty = true, chilled = false, outsideOwnMetro = true))
+    assert( ! BeCorsair.stallLegApplies(stillFrames = 1, hasHuntTarget = false, targetsInRangeEmpty = true, chilled = false, outsideOwnMetro = true))
+    assert( ! BeCorsair.stallLegApplies(stillFrames = 2, hasHuntTarget = true, targetsInRangeEmpty = true, chilled = false, outsideOwnMetro = true))
+    assert( ! BeCorsair.stallLegApplies(stillFrames = 2, hasHuntTarget = false, targetsInRangeEmpty = false, chilled = false, outsideOwnMetro = true))
+    assert( ! BeCorsair.stallLegApplies(stillFrames = 2, hasHuntTarget = false, targetsInRangeEmpty = true, chilled = true, outsideOwnMetro = true))
+    assert( ! BeCorsair.stallLegApplies(stillFrames = 2, hasHuntTarget = false, targetsInRangeEmpty = true, chilled = false, outsideOwnMetro = false))
+  }
+
+  test("a stalled corsair hunts real prey first and only relocates when the sky is empty") {
+    // Owner order 2026-12-24: the bare relocation flight was only an
+    // example of breaking idle - at idle the corsair executes the
+    // full hunt behavior (pick prey like the squad hunt legs do,
+    // fly it down); searching toward the picked enemy base is the
+    // fallback when no prey is known anywhere.
+    val prey = Some(Mathematics.Points.Pixel(300, 300))
+    val base = Some(Mathematics.Points.Pixel(600, 800))
+    assert(BeCorsair.stallDestination(preyPixel = prey, relocatePixel = base) == prey)
+    assert(BeCorsair.stallDestination(preyPixel = None, relocatePixel = base) == base)
+    assert(BeCorsair.stallDestination(preyPixel = prey, relocatePixel = None) == prey)
+    assert(BeCorsair.stallDestination(preyPixel = None, relocatePixel = None).isEmpty)
   }
 
   test("spore clearance: overlords hugged by a spore colony are covered ground") {

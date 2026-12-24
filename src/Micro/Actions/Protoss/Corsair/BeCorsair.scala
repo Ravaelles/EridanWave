@@ -99,11 +99,50 @@ object BeCorsair {
 
   /** Anti-stall leg gate (pure flags for the suite): stalled,
     * nothing hunted, nothing in range to fight, not sheltering
-    * under AceChill, and squad intent pointing enemy-ward. The
-    * terminus read keeps dressed home guards (terminus at our own
-    * base) out - they are holding a slot, not stalled. */
-  def stallLegApplies(stillFrames: Int, hasHuntTarget: Boolean, targetsInRangeEmpty: Boolean, chilled: Boolean, terminusEnemyWard: Boolean): Boolean =
-    stallApplies(stillFrames) && ! hasHuntTarget && targetsInRangeEmpty && ! chilled && terminusEnemyWard
+    * under AceChill, and standing outside our own metro. The
+    * metro read keeps dressed home guards (holding a slot inside
+    * our base area) out - they are on station, not stalled; a
+    * corsair parked at a monitor slot in enemy territory, or
+    * stranded mid-map, is outside it. */
+  def stallLegApplies(stillFrames: Int, hasHuntTarget: Boolean, targetsInRangeEmpty: Boolean, chilled: Boolean, outsideOwnMetro: Boolean): Boolean =
+    stallApplies(stillFrames) && ! hasHuntTarget && targetsInRangeEmpty && ! chilled && outsideOwnMetro
+
+  /** Stall destination (pure pixels for the suite): hunt real prey
+    * when the sky has any; search toward the picked enemy base
+    * only when it does not. */
+  def stallDestination(preyPixel: Option[Pixel], relocatePixel: Option[Pixel]): Option[Pixel] =
+    preyPixel.orElse(relocatePixel)
+
+  /** Hunt prey pick (seam, shared with SquadAcePilots hunt legs):
+    * mutas first (healthy hulls only - close ones most-wounded
+    * first, otherwise the pack nearest our main, otherwise
+    * nearest), then spore-clear overlords for cold hulls. */
+  def huntPreyFor(unit: FriendlyUnitInfo): Option[UnitInfo] = {
+    val mutaPick =
+      if (unit.totalHealth > 42 && With.enemies.exists(_.isZerg)) {
+        val mutas = With.units.enemy.view.filter(m => Zerg.Mutalisk(m) && m.likelyStillThere).toSeq
+        val close = mutas.filter(_.pixelDistanceSquared(unit.pixel) <= 6 * 6 * 32 * 32)
+        if (close.nonEmpty) Maff.minBy(close)(m => (-m.woundPercent(), m.pixelDistanceSquared(unit.pixel)))
+        else Maff.minBy(mutas)(_.pixelDistanceSquared(With.geography.ourMain.heart.center))
+          .orElse(Maff.minBy(mutas)(_.pixelDistanceSquared(unit.pixel)))
+      } else None
+    mutaPick.orElse {
+      if (With.framesSince(unit.lastFrameTakingDamage) <= 3 * 24) None
+      else {
+        val overlords = With.units.enemy.view.filter(o =>
+          Zerg.Overlord(o) && o.likelyStillThere && sporeClear(nearestSporeTiles(o))).toSeq
+        val close = overlords.filter(_.pixelDistanceSquared(unit.pixel) <= 6 * 6 * 32 * 32)
+        if (close.nonEmpty) Maff.minBy(close)(o => (-o.woundPercent(), o.pixelDistanceSquared(unit.pixel)))
+        else Maff.minBy(overlords)(_.pixelDistanceSquared(unit.pixel))
+      }
+    }
+  }
+
+  private def nearestSporeTiles(overlord: UnitInfo): Double = {
+    val spores = With.units.enemy.view.filter(e => e.likelyStillThere && Zerg.SporeColony(e))
+    spores.map(e => e.pixelDistanceCenter(overlord.pixel) * Maff.inv32)
+      .reduceOption((a: Double, b: Double) => Math.min(a, b)).getOrElse(Double.PositiveInfinity)
+  }
 
   private val stillByUnit = scala.collection.mutable.HashMap.empty[Int, Int]
   private val lastPixelByUnit = scala.collection.mutable.HashMap.empty[Int, Pixel]
@@ -200,23 +239,38 @@ object BeCorsair {
 
     // Anti-stall watchdog (owner order 2026-12-24): hull standing
     // still for two frames with nothing hunted, nothing in range,
-    // no chill shelter and enemy-ward squad intent flies to its
-    // picked enemy base instead of idling - the post-overlord-kill
-    // Engage/Approach flicker (chain leaf BeFlier, no movement)
-    // fired nothing for minutes while the 7-second relocate gate
-    // below stayed shut. Dance claims above take precedence (a
-    // dancing hull is working, not stalled); AceChill stands the
-    // leg down with relocation.
+    // no chill shelter and outside our own metro executes the FULL
+    // hunt behavior instead of idling - pick prey with the squad
+    // hunt pick and fly it (intent write when squad-owned so Combat
+    // Dogfight owns the chase from next frame, direct attack claim
+    // when squadless); only with an empty sky does it search toward
+    // its picked enemy base. The post-overlord-kill flicker (chain
+    // leaf BeFlier dressed at the monitor slot for ~90s) fired
+    // nothing while the 7-second relocate gate below stayed shut.
+    // Dance claims above take precedence (a dancing hull is
+    // working, not stalled); AceChill stands the leg down with
+    // relocation. Firing once also breaks the stall: the hull
+    // moves, stillness resets, generic hunt micro owns the chase.
     if (stallLegApplies(
       stillFrames = stillFrames,
       hasHuntTarget = hasHuntTarget(unit),
       targetsInRangeEmpty = unit.matchups.targetsInRange.isEmpty,
       chilled = aceChilled(unit),
-      terminusEnemyWard = unit.agent.destinationFinal.pixel.exists(p => ! p.metro.exists(_.isOurs) && p.proximity < 0.5))) {
-      relocateDest(unit.id, enemyBasePixels).foreach(dest => {
+      outsideOwnMetro = ! unit.metro.exists(_.isOurs))) {
+      val prey = huntPreyFor(unit)
+      stallDestination(prey.map(_.pixel), relocateDest(unit.id, enemyBasePixels)).foreach(dest => {
         unit.agent.act("BeCorsair")
         unit.agent.decision.set(dest)
-        Commander.move(unit)
+        prey match {
+          case Some(target) if unit.squad.isDefined =>
+            unit.intend(unit.squad.get).setTargets(Seq(target)).setTerminus(target.pixel)
+            Commander.move(unit)
+          case Some(target) =>
+            unit.agent.toAttack = Some(target)
+            Commander.attack(unit)
+          case None =>
+            Commander.move(unit)
+        }
 
         return true
       })
