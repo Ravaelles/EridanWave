@@ -39,6 +39,7 @@ object FightOrFlee extends Action {
     decide(true,  "CantFlee",   () => ! u.intent.canFlee)
     decide(true,  "Static",     () => ! u.canMove)
     decide(true,  "Committed",  () => u.agent.commit)
+    decide(true,  "StaticCommit", () => committedToStatic(u))
     decide(true,  "YOLO",       () => With.yolo.active && IsWarrior(u))
     decide(true,  "Irradiated", () => u.painfullyIrradiated)
     decide(true,  "Safe",       () => u.battle.exists( ! _.enemy.canAttackIfVisible(u)))
@@ -140,6 +141,30 @@ object FightOrFlee extends Action {
   private def nearestEnemyGroundTiles(unit: FriendlyUnitInfo): Double =
     unit.matchups.enemies.view
       .filter(e => e.alive && ! e.unitClass.isFlyer && ! e.unitClass.isBuilding)
+      .map(unit.pixelDistanceEdge(_) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+
+  /** Static-commit radius, in edge tiles (owner order 2026-12-24). */
+  val staticCommitTiles: Double = 2.5
+
+  /** Static-commit kernel (pure flags for the suite): a melee
+    * warrior this close to enemy static defense fights to the
+    * death - no approach/retreat oscillation at the static's range
+    * edge. Stateless per frame: the bond holds exactly while the
+    * distance does (building falls or hull falls first). */
+  def staticCommitApplies(isMeleeWarrior: Boolean, nearestStaticTiles: Double): Boolean =
+    isMeleeWarrior && nearestStaticTiles < staticCommitTiles
+
+  /** Static-commit seam: melee warrior with a completed enemy
+    * static defense that can shoot ground inside the commit radius.
+    * Read by Combat as well (same package): committed hulls keep
+    * the Fight technique and skip the Fallback/Scavenge transitions
+    * that would otherwise walk them out mid-commit. */
+  def committedToStatic(unit: FriendlyUnitInfo): Boolean =
+    staticCommitApplies(unit.unitClass.isWarrior && unit.unitClass.melee, nearestStaticTiles(unit))
+
+  private def nearestStaticTiles(unit: FriendlyUnitInfo): Double =
+    unit.matchups.enemies.view
+      .filter(e => e.alive && e.complete && e.isEnemyOf(unit) && e.unitClass.isStaticDefense && e.unitClass.attacksGround)
       .map(unit.pixelDistanceEdge(_) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
 
   private def applyEstimation(unit: FriendlyUnitInfo): Unit = {

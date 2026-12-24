@@ -31,4 +31,21 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! FightOrFlee.reaverHoldApplies(shieldsHealthy = true, nearestFriendlyCombatTiles = 0.0, nearestEnemyGroundTiles = 15.0))
     assert( ! FightOrFlee.reaverHoldApplies(shieldsHealthy = false, nearestFriendlyCombatTiles = 0.0, nearestEnemyGroundTiles = Double.PositiveInfinity))
   }
+
+  test("a melee warrior inside two and a half tiles of enemy static defense is committed") {
+    // Owner order 2026-12-24: melee hulls at the enemy defensive
+    // buildings fight to the death instead of approach/retreat
+    // oscillation at the static's range edge (trace f13898-13956:
+    // Engage/Approach <-> Retreat every few frames). The commit is
+    // stateless per frame: inside 2.5 edge tiles of a completed
+    // enemy static the hull stays in - judgment and retreat legs
+    // stand down until the building falls or the hull does.
+    assert(FightOrFlee.staticCommitTiles == 2.5)
+    assert(FightOrFlee.staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles = 2.49))
+    assert(FightOrFlee.staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles = 0.0))
+    assert( ! FightOrFlee.staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles = 2.5))
+    assert( ! FightOrFlee.staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles = Double.PositiveInfinity))
+    // ranged hulls keep their judgment: kiting is their job
+    assert( ! FightOrFlee.staticCommitApplies(isMeleeWarrior = false, nearestStaticTiles = 1.0))
+  }
 }
