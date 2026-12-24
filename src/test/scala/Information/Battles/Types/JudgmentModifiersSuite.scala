@@ -60,6 +60,29 @@ class JudgmentModifiersSuite extends AnyFunSuite {
     assert(JudgmentModifiers.chokePenalty(widthTiles = 9.0, enemyMutalisks = 0) == 0.15)
   }
 
+  test("the vulture hold only applies to hulls that actually outrange Vultures") {
+    // Review fix: `ranged` alone (range over 64px) admitted marines
+    // and mutalisks, whose shorter reach lets Vultures kite them -
+    // the hold is written for hulls that trade from outside Vulture
+    // range. The seam feeds the holder's upgrade-aware range: an
+    // upgraded dragoon reaches 192px against the vulture's 160,
+    // while class-raw dragoon/marine read 128 and mutalisks 96.
+    assert(ProxyBwapi.Races.Terran.Vulture.pixelRangeGround == 160.0)
+    assert(ProxyBwapi.Races.Protoss.Dragoon.pixelRangeGround == 128.0)
+    assert(JudgmentModifiers.outrangesVulture(rangePx = 128.0 + 64.0))
+    assert( ! JudgmentModifiers.outrangesVulture(rangePx = ProxyBwapi.Races.Protoss.Dragoon.pixelRangeGround))
+    assert( ! JudgmentModifiers.outrangesVulture(rangePx = ProxyBwapi.Races.Terran.Marine.pixelRangeGround))
+    assert( ! JudgmentModifiers.outrangesVulture(rangePx = ProxyBwapi.Races.Terran.Vulture.pixelRangeGround))
+    assert( ! JudgmentModifiers.outrangesVulture(rangePx = ProxyBwapi.Races.Zerg.Mutalisk.pixelRangeGround))
+  }
+
+  test("the whole choke modifier drops at three or more Mutalisks, speed slow included") {
+    assert(JudgmentModifiers.chokeDroppedUnderMutalisks(enemyMutalisks = 3))
+    assert(JudgmentModifiers.chokeDroppedUnderMutalisks(enemyMutalisks = 12))
+    assert( ! JudgmentModifiers.chokeDroppedUnderMutalisks(enemyMutalisks = 2))
+    assert( ! JudgmentModifiers.chokeDroppedUnderMutalisks(enemyMutalisks = 0))
+  }
+
   test("choke penalty drops entirely against three or more enemy Mutalisks") {
     // owner order 2026-12-23: vs Zerg air harassment the march must
     // not slow for chokes - no penalty at all at 3+ Mutalisks

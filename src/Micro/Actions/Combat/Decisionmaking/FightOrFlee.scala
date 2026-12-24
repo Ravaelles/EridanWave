@@ -126,7 +126,10 @@ object FightOrFlee extends Action {
     * with Protoss.Reaver first so non-reavers never pay the scans):
     * shields whole, a friendly warrior within four tiles, and no
     * enemy ground unit (buildings excluded) within fifteen. */
-  def reaverHoldApplies(shieldsHealthy: Boolean, nearestFriendlyCombatTiles: Double, nearestEnemyGroundTiles: Double): Boolean =
+  // By-name distances (review fix): the seam passes matchup scans
+  // that must not run at all once an earlier conjunct has failed -
+  // a wounded Reaver skipped both scans, a lonely one the enemy scan.
+  def reaverHoldApplies(shieldsHealthy: Boolean, nearestFriendlyCombatTiles: => Double, nearestEnemyGroundTiles: => Double): Boolean =
     shieldsHealthy && nearestFriendlyCombatTiles <= reaverHoldFriendlyTiles && nearestEnemyGroundTiles > reaverHoldEnemyTiles
 
   private def nearestFriendlyCombatTiles(unit: FriendlyUnitInfo): Double =

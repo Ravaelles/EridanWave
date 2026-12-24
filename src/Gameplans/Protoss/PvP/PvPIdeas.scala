@@ -52,6 +52,15 @@ object PvPIdeas extends MacroActions {
   val twoBaseDTFrame      : Int = GameTime(15, 30)()
   val cannonSafetyFrames  : Int = Seconds(10)()
 
+  /** DT-before-observer read (pure frames for the suite): the eye
+    * only counts as in time once it is ON STATION - build
+    * projection plus travel from the robo (or the eye itself) to
+    * the main heart. Build completion alone let a distant or
+    * proxy robo skip the defensive forge while the blade arrived
+    * before the eye did (review fix). */
+  def dtPrecedesObserver(framesUntilArrival: Int, framesUntilObserverBuilt: Int, observerTravelFrames: Int, dtConfirmed: Boolean): Boolean =
+    dtConfirmed && framesUntilArrival < framesUntilObserverBuilt + observerTravelFrames
+
   /** Expected DT arrival frame (pure kernel for the suite):
     * confirmed timing (Citadel/Archives/DT actually shown) or an
     * early-expectation read uses the scouting estimate; only a
@@ -124,8 +133,21 @@ object PvPIdeas extends MacroActions {
       earliestArrival, lateOneBaseDTFrame, twoBaseDTFrame)
     lazy val framesUntilArrival  = expectedArrival - With.frame
     lazy val framesUntilObserver = framesUntilUnit(Protoss.Observer)
+    // Travel from wherever the eye will hatch (the observer itself
+    // when one stands, else the robo) to the main heart: the
+    // on-station read the forge skip keys on.
+    lazy val observerTravelFrames = {
+      val heart = With.geography.ourMain.heart.center
+      With.units.ours.filter(Protoss.Observer).headOption
+        .orElse(With.units.ours.filter(Protoss.RoboticsFacility).headOption)
+        .map(_.framesToTravelTo(heart)).getOrElse(0)
+    }
     lazy val dtPrecedesCannon    = framesUntilArrival - cannonSafetyFrames  < framesUntilUnit(Protoss.PhotonCannon) && dtTimingConfirmed
-    lazy val dtPrecedesObserver  = framesUntilArrival                       < framesUntilObserver                   && dtTimingConfirmed
+    lazy val dtPrecedesObserver  = PvPIdeas.dtPrecedesObserver(
+      framesUntilArrival = framesUntilArrival,
+      framesUntilObserverBuilt = framesUntilObserver,
+      observerTravelFrames = observerTravelFrames,
+      dtConfirmed = dtTimingConfirmed)
     lazy val cannonsAreReady = (
       haveComplete(Protoss.PhotonCannon)
       && With.units.ours.filter(Protoss.PhotonCannon).forall(_.complete)

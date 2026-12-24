@@ -28,14 +28,19 @@ class SquadCatchDTs extends Squad {
     // launches now, arrival window and cannon veto notwithstanding,
     // with a main-body detachment instead of two warriors.
     val mainHeart = With.geography.ourMain.heart.center
-    val nearestDtMainTiles = With.units.enemy.view.filter(Protoss.DarkTemplar)
+    // Live blades only (review fix): the enemy pool holds fogged
+    // memories, and a remembered tile kept nearMain true - six
+    // warriors chasing a ghost, arrival and cannon vetoes bypassed.
+    val liveBlades = With.units.enemy.view.filter(dt =>
+      Protoss.DarkTemplar(dt) && SquadCatchDTs.catchableBlade(dt.alive, dt.likelyStillThere))
+    val nearestDtMainTiles = liveBlades
       .map(dt => dt.tile.groundPixels(mainHeart) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
     val nearMain = SquadCatchDTs.dtNearMain(nearestDtMainTiles)
 
     if ( ! nearMain && With.scouting.earliestArrival(Protoss.DarkTemplar) > With.frame + Seconds(15)()) return
     if ( ! nearMain && MacroFacts.haveComplete(Protoss.PhotonCannon)) return
 
-    setEnemies(With.units.enemy.view.filter(Protoss.DarkTemplar))
+    setEnemies(liveBlades)
     setTargets(enemies)
 
     vicinity = bases.map(_.heart.center).minBy(heart =>
@@ -77,4 +82,10 @@ object SquadCatchDTs {
   /** Near-main read (pure tiles for the suite). */
   def dtNearMain(distTiles: Double): Boolean =
     distTiles <= mainRadiusTiles
+
+  /** Catchable blade read (pure flags for the suite): the enemy
+    * pool holds fogged memories, so only a blade alive and likely
+    * still there may pull the catch (mirrors WorkerAvoidDT). */
+  def catchableBlade(alive: Boolean, likelyStillThere: Boolean): Boolean =
+    alive && likelyStillThere
 }

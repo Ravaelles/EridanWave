@@ -293,13 +293,22 @@ trait MacroCounting {
     * dtSilenceReleases - so every reader (likely-fold, boards,
     * PvPIdeas precaution) shares the same hold instead of the
     * suspicion expiring unread at 4:30. */
-  def enemyDarkTemplarSuspected: Boolean =
-    MacroCounting.dtSilenceLatch(0,
-      fires = dtSilenceMomentary,
-      releases = dtSilenceReleases(
-        dtShown = enemiesShown(Protoss.DarkTemplar) > 0,
-        cannonComplete = With.units.ours.exists(u => u.complete && Protoss.PhotonCannon(u)),
-        gameSeconds = With.frame / 24.0))
+  def enemyDarkTemplarSuspected: Boolean = {
+    // Per-frame memo (review fix): this folds into
+    // enemyDarkTemplarLikely at dozens of per-frame call sites, and
+    // the momentary read is three full-pool counts plus a cannon
+    // scan - rolled once per frame in the companion instead.
+    if (MacroCounting.suspectedFrame != With.frame) {
+      MacroCounting.suspectedFrame = With.frame
+      MacroCounting.suspectedVerdict = MacroCounting.dtSilenceLatch(0,
+        fires = dtSilenceMomentary,
+        releases = dtSilenceReleases(
+          dtShown = enemiesShown(Protoss.DarkTemplar) > 0,
+          cannonComplete = With.units.ours.exists(u => u.complete && Protoss.PhotonCannon(u)),
+          gameSeconds = With.frame / 24.0))
+    }
+    MacroCounting.suspectedVerdict
+  }
 
   def enemyRobo: Boolean = {
     enemyHasShown(Protoss.RoboticsFacility, Protoss.RoboticsSupportBay, Protoss.Observatory, Protoss.Shuttle, Protoss.Reaver, Protoss.Observer)
@@ -323,18 +332,18 @@ trait MacroCounting {
   val mutaliskZealotStopGas: Int = 150
 
   /** Zealot-stop kernel (pure flags for the suite): keyed on the
-    * LIVE mutalisk count at the cannon-floor tier-one threshold -
-    * the same "enemy is on mutalisks" definition as the cannon
-    * floor, so the two muta defenses cannot drift apart (the
-    * ever-shown likely-flag would gate zealots forever after one
-    * scouted spire, whatever the Zerg actually built). */
+    * LIVE mutalisk count at the mutalisk-tier-one line below -
+    * deliberately NOT the cannon floor's air-harass tiers (which
+    * start at a single anti-ground flier): zealots stop only when
+    * the enemy is actually massing mutalisks, while the
+    * ever-shown likely-flag would gate them forever after one
+    * scouted spire, whatever the Zerg actually built. */
   def stopsZealotProduction(isZealot: Boolean, enemyMutaliskCount: Int, gas: Int): Boolean =
     isZealot && enemyMutaliskCount >= mutaliskTierOneCount && gas > mutaliskZealotStopGas
 
   /** Mutalisk-count tiers for base cannon minimums (owner order
     * 2026-12-23): at/above tier one every base holds a cannon. */
   val mutaliskTierOneCount: Int = 2
-  val mutaliskTierTwoCount: Int = 5
 
   /** Air-harass tiers for base cannon minimums (owner order
     * 2026-12-23): one to three anti-ground air units -> one cannon
@@ -421,4 +430,15 @@ trait MacroCounting {
 object MacroCounting {
 
   val dtSilenceLatch = new Latch
+
+  // Per-frame memo roll for enemyDarkTemplarSuspected (trait
+  // instances share it; reset per game from CherryVis.initialize
+  // because frame numbers restart).
+  var suspectedFrame: Int = Int.MinValue
+  var suspectedVerdict: Boolean = false
+
+  def resetMemo(): Unit = {
+    suspectedFrame = Int.MinValue
+    suspectedVerdict = false
+  }
 }

@@ -58,6 +58,7 @@ object CherryVis {
     Micro.Actions.Combat.Decisionmaking.PvZFightGate.resetMemo()
     Micro.Actions.Combat.Decisionmaking.BaseHug.resetMemo()
     Micro.Actions.Basic.WorkerCombatSupport.resetMemo()
+    Macro.Facts.MacroCounting.resetMemo()
     Micro.Actions.Protoss.Detector.BeDetector.reset()
     Micro.Actions.Protoss.BeDarkTemplar.reset()
     Debugging.ErrorLedger.reset()

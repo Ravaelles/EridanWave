@@ -41,8 +41,11 @@ object JudgmentModifiers {
     // hold (below). Positive bars (retreat drivers) scale down;
     // negative bars (fight encouragements) and speed multipliers are
     // untouched.
-    val scale = retreatScale(With.self.supplyUsed200, With.self.minerals) *
-      (if (vultureHoldApplies(battle)) vultureHoldScale else 1.0)
+    val richScale = retreatScale(With.self.supplyUsed200, With.self.minerals)
+    // A zeroed rich scale stays zero whatever the vulture seam says:
+    // skip its enemy scans entirely in that regime.
+    val scale = richScale *
+      (if (richScale == 0.0) 1.0 else if (vultureHoldApplies(battle)) vultureHoldScale else 1.0)
     if (scale >= 1.0) output
     else output.map(m => if (m.targetDelta > 0) m.copy(targetDelta = m.targetDelta * scale) else m).toSeq
   }
@@ -87,16 +90,30 @@ object JudgmentModifiers {
       nearestSiegedTankGroundTiles > vultureHoldTankGroundTiles &&
       nearestVultureTiles <= vultureHoldRangeTiles
 
+  /** Outrange read for the hold (pure pixels for the suite): the
+    * holding hull must actually shoot from beyond Vulture range -
+    * `ranged` alone (over 64px) admitted marines and mutalisks,
+    * whom Vultures kite, suppressing the very withdrawal they need.
+    * The seam feeds the holder's upgrade-aware range (an upgraded
+    * dragoon reaches 192px past the Vulture's 160; class-raw reads
+    * 128 and would gate out the very hulls the hold was built for). */
+  def outrangesVulture(rangePx: Double): Boolean =
+    rangePx > Terran.Vulture.pixelRangeGround
+
   /** Battle seam: any ranged warrior of ours in this battle meets
     * the hold conditions (swing nearly ready, healthy, Vulture
-    * near, no sieged tank close behind it). */
+    * near, no sieged tank close behind it). Guarded on a Terran
+    * enemy first so non-TvX battles pay no scans. */
   private def vultureHoldApplies(battle: Battle): Boolean = {
-    val siegedTanks = With.units.enemy.view.filter(e => e.alive && Terran.SiegeTankSieged(e)).toSeq
-    val vultures = With.units.enemy.view.filter(e => e.alive && Terran.Vulture(e)).toSeq
+    if ( ! With.enemies.exists(_.isTerran)) return false
+
+    val siegedTanks = With.units.enemy.view.filter(e => e.alive && Terran.SiegeTankSieged(e))
+    val vultures = With.units.enemy.view.filter(e => e.alive && Terran.Vulture(e))
     if (vultures.isEmpty) return false
 
     battle.us.units.view.flatMap(_.friendly).exists(holder =>
-      holder.unitClass.ranged && ! holder.unitClass.isBuilding && vultureHoldApplies(
+      holder.unitClass.ranged && ! holder.unitClass.isBuilding
+        && outrangesVulture(holder.pixelRangeGround) && vultureHoldApplies(
         cooldownLeft = holder.cooldownLeft,
         cooldownMax = holder.cooldownMaxAirGround,
         wound = if (holder.unitClass.maxShields > 0) holder.shieldWound else holder.unitClass.maxTotalHealth - holder.totalHealth,
@@ -179,6 +196,14 @@ object JudgmentModifiers {
     if (enemyMutalisks >= 3) 0.0
     else 0.15 + linearBonus(min = 3.0, value = widthTiles, max = 5.0, returnWhenMin = 0.15, returnWhenMax = 0.0)
 
+  /** Muta-harass choke drop (pure count for the suite): at three or
+    * more enemy Mutalisks the whole choke modifier - penalty term,
+    * badness slow and clamp alike - drops; the march must not slow
+    * to choke speed under air harassment (review fix: previously
+    * only the penalty term dropped while the slow remained). */
+  def chokeDroppedUnderMutalisks(enemyMutalisks: Int): Boolean =
+    enemyMutalisks >= 3
+
   // Avoid fighting across chokes/bridges
   def choke(battle: Battle): Option[JudgmentModifier] = {
     if (With.simulation.collisionEnabled) return None
@@ -189,11 +214,14 @@ object JudgmentModifiers {
     if (pixelFoe.zone.bases.exists(With.geography.ourBasesAndSettlements.contains))                       return None
     if (pixelFoe.pixelDistance(edge.get.pixelCenter) + edge.get.radiusPixels < battle.us.maxRangeGround)  return None
 
+    val enemyMutalisks = With.units.countEnemy(Zerg.Mutalisk)
+    if (chokeDroppedUnderMutalisks(enemyMutalisks))                                                           return None
+
     val badness   = edge.get.badness(battle.us, pixelUs.zone)
     if (badness <= 1)                                                                                     return None
 
     val speedMultiplier = 1 - battle.us.combatGroundFraction + battle.us.combatGroundFraction * Maff.nanToOne(1.0 / badness)
-    val targetDelta     = battle.us.combatGroundFraction * (Maff.clamp((badness - 1) * 0.0175, 0.0, 0.3) + chokePenalty(edge.get.diameterPixels * Maff.inv32, With.units.countEnemy(Zerg.Mutalisk)))
+    val targetDelta     = battle.us.combatGroundFraction * (Maff.clamp((badness - 1) * 0.0175, 0.0, 0.3) + chokePenalty(edge.get.diameterPixels * Maff.inv32, enemyMutalisks))
     Some(JudgmentModifier(speedMultiplier = speedMultiplier, targetDelta = targetDelta))
   }
 

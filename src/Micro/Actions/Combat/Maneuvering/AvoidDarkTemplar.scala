@@ -24,7 +24,10 @@ object AvoidDarkTemplar {
       AvoidUnseenKillers.nearestKillerSeen(unit, Protoss.DarkTemplar(_)).exists(killer =>
         if (fightableBlade(killer.detected))
           answersDetected(unit.isWorker, Protoss.Zealot(unit), unit.totalHealth, unit.cooldownLeft) &&
-            unit.tileDistanceEdge(killer) < (if (Protoss.Dragoon(unit)) avoidTilesDragoon(killer.showingBackTo(unit), unit.woundPercentBonus(0.0, 1.5)) else avoidTiles)
+            // Detected berth = flee berth (avoidTilesFor): the plain
+            // avoidTiles here left workers a 3.5-4.0 tile dead band
+            // that entered the dodge leg and fell through unfled.
+            unit.tileDistanceEdge(killer) < (if (Protoss.Dragoon(unit)) avoidTilesDragoon(killer.showingBackTo(unit), unit.woundPercentBonus(0.0, 1.5)) else avoidTilesFor(unit.isWorker))
         else if (Protoss.Dragoon(unit))
           unit.tileDistanceEdge(killer) < avoidTilesDragoon(killer.showingBackTo(unit), unit.woundPercentBonus(0.0, 1.5)) + unseenBonusTiles
         else

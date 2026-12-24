@@ -42,6 +42,24 @@ class PvPIdeasSuite extends AnyFunSuite {
     assert( ! PvPIdeas.skipDefensiveForge(dtConfirmed = false, observerInTime = false))
   }
 
+  test("the observer only counts as in time once it is on station, travel included") {
+    // Review fix: build completion alone let a distant/proxy robo
+    // skip the defensive forge while the DT arrived before the eye
+    // reached the base - travel frames join the build projection.
+    assert(PvPIdeas.dtPrecedesObserver(
+      framesUntilArrival = 100, framesUntilObserverBuilt = 50, observerTravelFrames = 60,
+      dtConfirmed = true))
+    assert( ! PvPIdeas.dtPrecedesObserver(
+      framesUntilArrival = 200, framesUntilObserverBuilt = 50, observerTravelFrames = 60,
+      dtConfirmed = true))
+    assert( ! PvPIdeas.dtPrecedesObserver(
+      framesUntilArrival = 110, framesUntilObserverBuilt = 50, observerTravelFrames = 60,
+      dtConfirmed = true))
+    assert( ! PvPIdeas.dtPrecedesObserver(
+      framesUntilArrival = 100, framesUntilObserverBuilt = 50, observerTravelFrames = 60,
+      dtConfirmed = false))
+  }
+
   test("a shown Dark Templar starts Robotics now, whatever the schedule says") {
     assert(PvPIdeas.roboStartFrame(dtShownNow = true, scheduled = 20396, frame = 9000) == 9000)
     assert(PvPIdeas.roboStartFrame(dtShownNow = false, scheduled = 20396, frame = 9000) == 20396)

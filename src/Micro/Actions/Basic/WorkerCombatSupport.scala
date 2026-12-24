@@ -92,7 +92,14 @@ object WorkerCombatSupport {
     }
   }
 
-  /** Nearest live ground enemy to any of our warriors, in tiles (memoized per frame). */
+  /** Nearest live ground enemy to any of our warriors, in tiles (memoized per frame).
+    * Deliberately army-global (review disposition): supported()
+    * conjuncts mayFight (a fighting warrior beside THIS worker),
+    * holdsLine and pastFarthestWarrior localize the worker, so this
+    * gate only answers "is anyone fighting near a warrior at all" -
+    * a worker with no enemy in its own matchups has nothing to hit
+    * regardless. Per-worker anchoring was considered and refused:
+    * it would reintroduce the per-worker army scan the memo removed. */
   private def nearestEnemyToWarriors(): Double = {
     rollMemo()
     memoNearestEnemyTiles
