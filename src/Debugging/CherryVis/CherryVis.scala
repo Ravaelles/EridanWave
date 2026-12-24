@@ -53,8 +53,10 @@ object CherryVis {
       }
     val lo = bucketed.min
     val hi = bucketed.max
-    val levels = "▁▂▃▄▅▆▇█"
-    if (hi <= lo) "▄" * bucketed.size
+    // ASCII levels only: Wine stdout is not UTF-8 (block glyphs
+    // render as '?' in bot.log - measured on the Crona verification).
+    val levels = ".:-=+*#@"
+    if (hi <= lo) "=" * bucketed.size
     else bucketed.map(v => levels(math.round((v - lo) / (hi - lo) * 7).toInt)).mkString
   }
 
