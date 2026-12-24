@@ -80,6 +80,20 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! FightOrFlee.meleeStandApplies(isMeleeWarrior = false, friendlyMelee = 2, enemyMelee = 2))
   }
 
+  test("a melee hull that cannot outrun slower... faster melee stands and trades instead of fleeing in place") {
+    // UMS 2Zeal_v_LingUp waves (owner order 2026-12-24): at 2v6 the
+    // parity stand never holds, and judgment retreat vs faster
+    // lings is pure attrition - the hull takes every hit anyway
+    // while dealing none. When every local melee threat is faster
+    // than us, fleeing gains nothing: stand and swing (UMS-gated
+    // at the seam; ladder judgment keeps its retreats).
+    assert(FightOrFlee.meleeOutrunApplies(isMeleeWarrior = true, enemyMelee = 6, threatsFaster = true))
+    assert(FightOrFlee.meleeOutrunApplies(isMeleeWarrior = true, enemyMelee = 1, threatsFaster = true))
+    assert( ! FightOrFlee.meleeOutrunApplies(isMeleeWarrior = true, enemyMelee = 6, threatsFaster = false))
+    assert( ! FightOrFlee.meleeOutrunApplies(isMeleeWarrior = true, enemyMelee = 0, threatsFaster = true))
+    assert( ! FightOrFlee.meleeOutrunApplies(isMeleeWarrior = false, enemyMelee = 6, threatsFaster = true))
+  }
+
   test("a dragoon outranging its deepest threat kites instead of judgment-fleeing") {
     // UMS 3Drag_v_HydraUpg: dragoon range 6 beats hydra 5, but the
     // judgment verdict fled whenever hydras closed in - and hydras

@@ -100,8 +100,23 @@ object FightOrFlee extends Action {
     // extra) fights the straight trade instead of judgment-
     // retreating into a split loss (UMS 2Zeal_v_LingUp: 2v3
     // upgraded lings, both zealots drained alone in retreat).
+    if (u.unitClass.isWarrior && u.unitClass.melee && Debugging.Probe.on("MeleeParity")) {
+      val friendly = friendlyMeleeCount(u)
+      val enemy = enemyMeleeCount(u)
+      Debugging.Probe.note("MeleeParity", u.id,
+        s"squad=${u.squad.map(s => s.toString + " units=" + s.units.size + " targets=" + s.targets.map(_.size).getOrElse(-1)).getOrElse("none")} f=$friendly e=$enemy applies=${meleeStandApplies(isMeleeWarrior = true, friendly, enemy)}")
+    }
     decide(true,  "MeleeParity", () => u.unitClass.isWarrior && u.unitClass.melee
       && meleeStandApplies(isMeleeWarrior = true, friendlyMelee = friendlyMeleeCount(u), enemyMelee = enemyMeleeCount(u)))
+
+    // Outrun stand (UMS only, owner order 2026-12-24): every local
+    // melee threat is faster than this hull, so a judgment retreat
+    // gains nothing - the hull takes the same hits fleeing as
+    // fighting, and deals none. Stand and trade (wave maps like
+    // 2Zeal_v_LingUp at 2v6, where parity never holds). Ladder
+    // keeps its retreats: gates on umsMode at the seam.
+    decide(true,  "MeleeOutrunStand", () => With.umsMode && u.unitClass.isWarrior && u.unitClass.melee
+      && meleeOutrunApplies(isMeleeWarrior = true, enemyMelee = enemyMeleeCount(u), threatsFaster = threatsAllFaster(u)))
 
     // Dragoon kite (owner order 2026-12-24): a dragoon outranging
     // its deepest threat by a full tile keeps the Reposition kite
@@ -213,6 +228,17 @@ object FightOrFlee extends Action {
     unit.squad.map(_.units.count(u2 => u2.alive && u2.unitClass.isWarrior && u2.unitClass.melee && ! u2.unitClass.isWorker))
       .filter(_ > 0)
       .getOrElse(1 + unit.matchups.allies.count(a => a.alive && a.unitClass.isWarrior && a.unitClass.melee))
+
+  /** Outrun-stand kernel (pure counts for the suite): melee hull,
+    * melee threats present, and every one of them faster - fleeing
+    * trades zero damage for the same incoming hits. */
+  def meleeOutrunApplies(isMeleeWarrior: Boolean, enemyMelee: Int, threatsFaster: Boolean): Boolean =
+    isMeleeWarrior && enemyMelee >= 1 && threatsFaster
+
+  private def threatsAllFaster(unit: FriendlyUnitInfo): Boolean = {
+    val melee = unit.matchups.enemies.view.filter(e => e.alive && e.isEnemyOf(unit) && ! e.unitClass.isFlyer && e.unitClass.melee)
+    melee.nonEmpty && melee.forall(_.topSpeed > unit.topSpeed)
+  }
 
   private def enemyMeleeCount(unit: FriendlyUnitInfo): Int = {
     // Squad TARGETS (ranked around the vicinity), not the raw enemy
