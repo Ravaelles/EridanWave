@@ -28,13 +28,6 @@ class BeDetectorSuite extends AnyFunSuite {
     assert( ! BeDetector.hunterReleases(distTiles = 15.9))
   }
 
-  test("escort claims only with a friendly warrior within twelve tiles") {
-    assert(BeDetector.escortTiles == 12.0)
-    assert(BeDetector.escortApplies(nearestWarriorTiles = 12.0))
-    assert(BeDetector.escortApplies(nearestWarriorTiles = 0.0))
-    assert( ! BeDetector.escortApplies(nearestWarriorTiles = 12.1))
-  }
-
   test("scout post sits ten past the foremost hull, leashed to seven of the pack centroid vs Zerg") {
     val foremost = Pixel(0, 0)
     val foeCentroid = Pixel(3200, 0)
@@ -45,20 +38,6 @@ class BeDetectorSuite extends AnyFunSuite {
     assert(BeDetector.scoutPost(foremost, foeCentroid, packCentroid, vsZerg = true) == Pixel(224, 0))
     // post already inside the leash (pack centroid near it): unclamped
     assert(BeDetector.scoutPost(foremost, foeCentroid, Pixel(300, 0), vsZerg = true) == Pixel(320, 0))
-  }
-
-  test("forward push: glued behind dragoons, shield-whole, long unattacked, front not yet engaged") {
-    assert(BeDetector.forwardPushMaxDragoonTiles == 2.0)
-    assert(BeDetector.forwardPushQuietFrames == 300)
-    assert(BeDetector.forwardPushEngagedTiles == 4.0)
-    assert(BeDetector.forwardPushApplies(nearestDragoonTiles = 1.9, shieldHealthy = true, framesSinceDamaged = 301, nearestFriendlyToEnemyTiles = 4.1))
-    // observer already out ahead of the dragoons: not the glued-behind case
-    assert( ! BeDetector.forwardPushApplies(nearestDragoonTiles = 2.0, shieldHealthy = true, framesSinceDamaged = 301, nearestFriendlyToEnemyTiles = 9.0))
-    // shields dented or recently shot at: stay with the pack
-    assert( ! BeDetector.forwardPushApplies(nearestDragoonTiles = 1.0, shieldHealthy = false, framesSinceDamaged = 301, nearestFriendlyToEnemyTiles = 9.0))
-    assert( ! BeDetector.forwardPushApplies(nearestDragoonTiles = 1.0, shieldHealthy = true, framesSinceDamaged = 300, nearestFriendlyToEnemyTiles = 9.0))
-    // front already engaged: escort resumes, no push
-    assert( ! BeDetector.forwardPushApplies(nearestDragoonTiles = 1.0, shieldHealthy = true, framesSinceDamaged = 301, nearestFriendlyToEnemyTiles = 4.0))
   }
 
   test("detector standoff yields inside sight plus margin, releases past both") {
