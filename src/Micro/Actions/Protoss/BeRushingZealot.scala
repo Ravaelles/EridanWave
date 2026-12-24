@@ -17,9 +17,31 @@ object BeRushingZealot extends Action with UnitBehavior {
   override def allowed(unit: FriendlyUnitInfo): Boolean = (
     Protoss.Zealot(unit)
     && With.frame < Minutes(8)()
+    && rushMayClaim(unit.squad.map(_.fightConsensus))
     && unit.agent.destinationFinal.pixel.exists(p => ! p.metro.exists(_.isOurs) && p.proximity < 0.5)
     && unit.team.forall(u => u.warriorsCasters.forall(u => u.isAny(Protoss.Probe, Protoss.Zealot, Protoss.ShieldBattery) || u.pixelDistanceCenter(unit) > 320))
   )
+
+  /** Rush claim gate (pure flag for the suite): the leg is an
+    * early zealot micro UNDER squad intent, never a replacement for
+    * it. It may only claim while its squad's fight consensus is on;
+    * consensus off (disengaging/reassembling) or no squad at all
+    * (detached hull past halfway, whose own pixel reads as enemy
+    * territory) leaves the hull to generic squad travel. Without
+    * the gate, pure-zealot islands kept rushing enemy-ward dozens
+    * of tiles from the enemy base through a Regroup disengage and
+    * held a split formation for ~100 seconds (CherryPi incident,
+    * trace f8010-11000: 33 rush claims inside Regroup windows). */
+  def rushMayClaim(squadConsensus: Option[Boolean]): Boolean =
+    squadConsensus.contains(true)
+
+  /** Rush destination (pure pixels for the suite): the enemy heart
+    * spread per hull on a bounded 5x5, 48px-step grid, stable per
+    * unit id. Every rusher used to aim at the exact heart pixel -
+    * the pack body-blocked there (incident trace: Unstick loops).
+    * The seam snaps the pick to traversable ground and clamps it. */
+  def rushDestination(heart: Mathematics.Points.Pixel, unitId: Int): Mathematics.Points.Pixel =
+    heart.add(Mathematics.Points.Pixel(((unitId % 5) - 2) * 48, (((unitId / 5) % 5) - 2) * 48))
 
   private val typeStrength = Map(
     (Terran.SCV,            0.3),
@@ -83,7 +105,17 @@ object BeRushingZealot extends Action with UnitBehavior {
       .toVector
     val battery               = Maff.minBy(batteries)(_.pixelDistanceEdge(zealot))
     zealot.agent.shouldFight  = shouldFight
-    zealot.agent.destinationNext.set(With.scouting.enemyMain.map(_.heart.center).getOrElse(With.scouting.enemyHome.center))
+    // Per-hull rush destination (review fix): the old unconditional
+    // destinationNext write of the exact enemy-heart pixel mutated
+    // whichever Destination the stack resolved to - the Station
+    // slot when defined, the squad Terminus otherwise - poisoning
+    // generic travel and, for slotless hulls, latching allowed()
+    // onto its own write. The claiming branches below write the
+    // Decision level (this leg's own slot) instead; a perform that
+    // claims nothing leaves Terminus/Station honest for the tail.
+    val rushDest              = rushDestination(
+      With.scouting.enemyMain.map(_.heart.center).getOrElse(With.scouting.enemyHome.center), zealot.id)
+      .traversiblePixel(zealot).clamp(32)
     DrawMap.label(f"$score%.2f", zealot.pixel.add(0, 24))
 
     if (zealot.matchups.targetsInRange.forall( ! _.unitClass.attacksGround)
@@ -92,6 +124,7 @@ object BeRushingZealot extends Action with UnitBehavior {
       zealot.agent.act(this)
       Commander.rightClick(zealot, battery.get)
     } else if (shouldFight) {
+      zealot.agent.decision.set(rushDest)
       if (canPotshot) {
         attack(zealot, zealot.matchups.targetsInRange.minBy(_.totalHealth))
       } else {
@@ -119,7 +152,7 @@ object BeRushingZealot extends Action with UnitBehavior {
               } else if (target.isAny(Protoss.Zealot, Zerg.Zergling, IsWorker) && target.presumptiveTarget.contains(zealot) && target.inRangeToAttack(zealot)) {
                 retreat(zealot)
               } else if (target.speedApproaching(zealot) < 0) {
-                zealot.agent.destinationNext.set(target.projectFrames(zealot.cooldownLeft))
+                zealot.agent.decision.set(target.projectFrames(zealot.cooldownLeft))
                 zealot.agent.act(this)
                 Commander.move(zealot)
               } else {
@@ -151,7 +184,7 @@ object BeRushingZealot extends Action with UnitBehavior {
       .map(_.pixel)
       .getOrElse(With.geography.home.center)
 
-    zealot.agent.destinationNext.set(home)
+    zealot.agent.decision.set(home)
     zealot.agent.act(this)
     Commander.move(zealot)
   }
