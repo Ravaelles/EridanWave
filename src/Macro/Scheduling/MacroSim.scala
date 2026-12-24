@@ -183,6 +183,16 @@ final class MacroSim {
 
     // For each request, check if we've satisfied it by the end, and if not, insert it
     requests.foreach(satisfyRequest)
+
+    // Denial census (diagnostic): which insertion results actually
+    // blocked production this frame, with the bank/supply context -
+    // a minutes-long bank with idle producers shows up here as one
+    // repeated reason. Probe-deduped (logs on change only).
+    if (denied.nonEmpty) {
+      val byReason = denied.groupBy(_._2).map { case (reason, rs) => s"$reason=${rs.size}" }.mkString(",")
+      Debugging.Probe.note("MacroDenied", 0,
+        s"m=${With.self.minerals} g=${With.self.gas} sup=${With.self.supplyUsed200}/${With.self.supplyTotal200} $byReason first=${denied.head._1}")
+    }
   }
 
   private val maximumFramesAhead = GameTime(3, 30)() // The slowest thing in the game is
