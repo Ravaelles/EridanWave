@@ -52,6 +52,24 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(DestinationStack.nextEngagedStreak(streak = 5.0, lastEvalFrame = 31, frame = 32, engagedNow = false) == ((0.0, -1)))
   }
 
+  test("zealots only fall back against speedlings at two-to-one local superiority") {
+    // UMS 2Zeal_v_LingUp (owner order 2026-12-24): at parity the
+    // zealot-vs-speedling Fallback transition fired on ANY adjacent
+    // ling - one potshot per ~28f cycle, retreat through every
+    // cooldown, dead alone while its mate fell back elsewhere. The
+    // step-back potshot cycle is anti-surround behavior for swarms;
+    // at parity the zealot should simply fight.
+    assert(Combat.zealotFallbackApplies(speedlingsInRange = 1, friendlyMelee = 1) == false)
+    assert(Combat.zealotFallbackApplies(speedlingsInRange = 2, friendlyMelee = 2) == false)
+    assert(Combat.zealotFallbackApplies(speedlingsInRange = 3, friendlyMelee = 2) == false)
+    assert(Combat.zealotFallbackApplies(speedlingsInRange = 4, friendlyMelee = 2))
+    // a lone zealot vs two lings still wins the straight trade -
+    // the step-back cycle is anti-swarm behavior, needs a real swarm
+    assert(Combat.zealotFallbackApplies(speedlingsInRange = 2, friendlyMelee = 1) == false)
+    assert(Combat.zealotFallbackApplies(speedlingsInRange = 8, friendlyMelee = 3))
+    assert(Combat.zealotFallbackApplies(speedlingsInRange = 1, friendlyMelee = 0) == false)
+  }
+
   test("a shields-spent dragoon kites only when enabled and unable to fire yet") {
     assert(Combat.woundedKiteMaxShields == 5)
     assert(Combat.woundedKiteMinCooldown == 7)

@@ -163,7 +163,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       && unit.agent.receivedPushPriority() < TrafficPriorities.Shove
       && unit.matchups.targetNearest.exists(unit.inRangeToAttack)
       && unit.matchups.threatsInFrames(unit.unitClass.framesToPotshot + 9).forall(_.isAny(Terran.Vulture, IsSpeedlot, Zerg.Zergling)))
-    transition(Fallback,  ! FightOrFlee.committedToStatic(unit) && unit.isAny(Protoss.Archon, Protoss.Zealot) && unit.matchups.targetsInRange.exists(IsSpeedling))
+    transition(Fallback,  ! FightOrFlee.committedToStatic(unit) && unit.isAny(Protoss.Archon, Protoss.Zealot)
+      && Combat.zealotFallbackApplies(
+        speedlingsInRange = unit.matchups.targetsInRange.count(IsSpeedling),
+        friendlyMelee = 1 + unit.matchups.allies.count(a => a.alive && a.unitClass.isWarrior && a.unitClass.melee)))
 
     if (shouldEngage && ! unit.agent.shouldFight) {
       unit.agent.shouldFight = true
@@ -569,6 +572,17 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
 }
 
 object Combat {
+
+  /** Zealot-vs-speedling fallback numbers (pure counts for the
+    * suite): the step-back potshot cycle is anti-surround behavior
+    * for swarms only. At parity (or a lone zealot against two
+    * lings, a fight it wins straight) the transition must not fire
+    * - one potshot per cooldown cycle while faster lings keep
+    * contact is a losing trade by construction (owner order
+    * 2026-12-24, UMS 2Zeal_v_LingUp focus log: Fallback/Potshot
+    * <-> Retreat every ~28 frames until the hull drained). */
+  def zealotFallbackApplies(speedlingsInRange: Int, friendlyMelee: Int): Boolean =
+    friendlyMelee >= 1 && speedlingsInRange >= 3 && speedlingsInRange >= 2 * friendlyMelee
 
   /** Formation-hold predicate (pure for the suite): hold until
     * latched pack contact (owner order 2026-12-22 - the any-hull
