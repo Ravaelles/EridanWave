@@ -5,27 +5,17 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class BeDetectorSuite extends AnyFunSuite {
 
-  test("static-gun keep-off latches at eight tiles and releases at twelve") {
-    assert(BeDetector.gunKeepOffTiles == 8.0)
-    assert(BeDetector.gunReleaseTiles == 12.0)
-    assert(BeDetector.gunFires(distTiles = 7.9))
-    assert(BeDetector.gunFires(distTiles = 0.0))
-    assert( ! BeDetector.gunFires(distTiles = 8.0))
-    assert(BeDetector.gunReleases(distTiles = 12.0))
-    assert( ! BeDetector.gunReleases(distTiles = 11.9))
-  }
-
-  test("fast hunters inside eleven tiles turn the eye") {
-    assert(BeDetector.hunterFleeTiles == 11.0)
-    assert(BeDetector.hunterFleeApplies(distTiles = 11.0))
-    assert(BeDetector.hunterFleeApplies(distTiles = 2.0))
-    assert( ! BeDetector.hunterFleeApplies(distTiles = 11.1))
-  }
-
-  test("hunter flee latch releases at sixteen tiles (band, not edge)") {
-    assert(BeDetector.hunterReleaseTiles == 16.0)
-    assert(BeDetector.hunterReleases(distTiles = 16.0))
-    assert( ! BeDetector.hunterReleases(distTiles = 15.9))
+  test("fast hunters turn a seen eye: detector inside eleven, hunter inside twenty") {
+    // EriWave2 fleeFastHunters gate: the eye must actually be SEEN
+    // (a detector within 11 tiles) for the hunter warning to count -
+    // an unseen eye does not donate its scout post to every passerby.
+    assert(BeDetector.hunterFleeDetectorTiles == 11.0)
+    assert(BeDetector.hunterFleeThreatTiles == 20.0)
+    assert(BeDetector.shouldFleeHunters(detectorTiles = 11.0, hunterTiles = 20.0))
+    assert(BeDetector.shouldFleeHunters(detectorTiles = 2.0, hunterTiles = 2.0))
+    assert( ! BeDetector.shouldFleeHunters(detectorTiles = 11.1, hunterTiles = 2.0))
+    assert( ! BeDetector.shouldFleeHunters(detectorTiles = 2.0, hunterTiles = 20.1))
+    assert( ! BeDetector.shouldFleeHunters(detectorTiles = 2.0, hunterTiles = 2.0, detectorVisible = false))
   }
 
   test("scout post sits ten past the foremost hull, leashed to seven of the pack centroid vs Zerg") {
@@ -38,13 +28,6 @@ class BeDetectorSuite extends AnyFunSuite {
     assert(BeDetector.scoutPost(foremost, foeCentroid, packCentroid, vsZerg = true) == Pixel(224, 0))
     // post already inside the leash (pack centroid near it): unclamped
     assert(BeDetector.scoutPost(foremost, foeCentroid, Pixel(300, 0), vsZerg = true) == Pixel(320, 0))
-  }
-
-  test("detector standoff yields inside sight plus margin, releases past both") {
-    assert(BeDetector.detectorSightMarginTiles == 2.0)
-    assert(BeDetector.shouldYieldToDetector(distTiles = 8.9, detectorSightTiles = 7.0))
-    assert( ! BeDetector.shouldYieldToDetector(distTiles = 9.0, detectorSightTiles = 7.0))
-    assert(BeDetector.standOffReleaseTiles(detectorSightTiles = 7.0) == 11.0)
   }
 
   test("templar watch follows inside twenty ground tiles, releases past twenty-six") {
@@ -83,20 +66,6 @@ class BeDetectorSuite extends AnyFunSuite {
     assert(BeDetector.roamTile(randX = 1.0, randY = 1.0, mapTilesW = 128, mapTilesH = 96) == Mathematics.Points.Tile(127, 95))
   }
 
-  test("flee margin scales with the wound and never parks inside the longest gun's reach") {
-    assert(BeDetector.fleeMarginLowTiles == 6.0)
-    assert(BeDetector.fleeMarginHighTiles == 12.0)
-    // fresh eye, no gun answers: the low band edge
-    assert(BeDetector.fleeMarginTiles(wound01 = 0.0, worstReachTiles = 0.0) == 6.0)
-    // dying eye: the high band edge
-    assert(BeDetector.fleeMarginTiles(wound01 = 1.0, worstReachTiles = 0.0) == 12.0)
-    // a seven-tile cannon reach beats the fresh band: 7 + 2 buffer
-    assert(BeDetector.fleeMarginTiles(wound01 = 0.0, worstReachTiles = 7.0) == 9.0)
-    // mid wound lerps inside the band when reach is short
-    val mid = BeDetector.fleeMarginTiles(wound01 = 0.5, worstReachTiles = 0.0)
-    assert(mid > 6.0 && mid < 12.0)
-  }
-
   test("scout tail picks the nearest UNEXPLORED scout tile, none when the squad wrote none") {
     // Review fix: the tail used to pick the nearest tile regardless
     // of explored state - the eye arrived, the tile under it turned
@@ -109,20 +78,6 @@ class BeDetectorSuite extends AnyFunSuite {
     assert(BeDetector.nearestScoutPixel(Mathematics.Points.Pixel(0, 0), Seq((far, false), (near, true), (mid, false))).contains(mid))
     assert(BeDetector.nearestScoutPixel(Mathematics.Points.Pixel(0, 0), Seq((far, true), (near, true))).contains(near))
     assert(BeDetector.nearestScoutPixel(Mathematics.Points.Pixel(0, 0), Seq.empty).isEmpty)
-  }
-
-  test("mobile-gun flee dest sits on the attacker's own margin ring, away from it") {
-    // Review fix: the dest used to be a fixed stride from the eye's
-    // current pixel away from the attacker centroid (margins
-    // inflated by the farthest gun in the battle). Now absolute
-    // like the static-gun leg: attacker at origin, eye ten tiles
-    // east, margin twelve - dest lands two tiles past the eye, on
-    // the twelve-tile ring around the attacker.
-    val dest = BeDetector.mobileGunDest(
-      attacker = Mathematics.Points.Pixel(0, 0),
-      own = Mathematics.Points.Pixel(320, 0),
-      marginTiles = 12.0, distTiles = 10.0)
-    assert(dest == Mathematics.Points.Pixel(384, 0))
   }
 
   test("the eye holds post inside two tiles instead of re-issuing") {

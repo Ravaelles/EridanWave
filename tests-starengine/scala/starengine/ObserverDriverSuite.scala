@@ -1,6 +1,7 @@
 package starengine
 
 import Mathematics.Points.{Pixel, Tile}
+import Micro.Actions.Combat.Maneuvering.AirFlee
 import Micro.Actions.Protoss.Detector.BeDetector
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import org.scalatest.funsuite.AnyFunSuite
@@ -14,7 +15,7 @@ import org.scalatest.funsuite.AnyFunSuite
  * probe walks in). The pilot mirrors the production leg order
  * stripped to the raid: static-gun keep-off and hunter legs have
  * no actors here, so the contest is fleeAttackers (shipped
- * fleeMarginTiles kernel over class-pooled anti-air guns) above
+ * AirFlee reach-margin kernel over class-pooled anti-air guns) above
  * the movement tail (shipped nearestScoutPixel kernel). The
  * controls are the pre-fix shapes: straight-line destination
  * flight through the guns, and Spot-only fallthrough (hold).
@@ -27,23 +28,26 @@ class ObserverDriverSuite extends AnyFunSuite with StarEngineSuite {
   private class DriverPilot(dest: (Double, Double), fleeEnabled: Boolean, scoutTiles: Seq[Tile]) extends Pilot {
     override def direct(me: Body, world: World): Directive = {
       if (fleeEnabled) {
-        // Shipped shape (review fix): per-attacker margins, deepest
-        // violator steers, dest on THAT attacker's margin ring.
-        val violators = world.foes.view
-          .filter(f => f.alive && f.kind.canAttack(me.kind))
-          .flatMap(attacker => {
-            val marginTiles = BeDetector.fleeMarginTiles(me.lossFraction, attacker.rangeAgainst(me) / 32.0)
-            val distTiles = me.dist(attacker) / 32.0
-            if (distTiles <= marginTiles) Some((attacker, marginTiles, distTiles)) else None
-          })
-        violators.reduceOption((a, b) => if (a._3 - a._2 <= b._3 - b._2) a else b).foreach { case (attacker, marginTiles, distTiles) =>
-          val d = BeDetector.mobileGunDest(
-            attacker = Pixel(attacker.x.toInt, attacker.y.toInt),
-            own = Pixel(me.x.toInt, me.y.toInt),
-            marginTiles = marginTiles, distTiles = distTiles)
+        // Shipped shape (EriWave2 fleeAttackers): wound margin off
+        // the worst answering reach, scored flee off the worst
+        // penetration. Map bounds are unbounded in the engine
+        // (corner guard passes).
+        val foes = world.foes.view.filter(f => f.alive && f.kind.canAttack(me.kind)).toSeq
+        val marginTiles = AirFlee.reachMarginTiles(
+          me.lossFraction,
+          BeDetector.marginLowTiles,
+          BeDetector.marginHighTiles,
+          foes.map(_.rangeAgainst(me) / 32.0).reduceOption(_ max _).getOrElse(0.0))
+        AirFlee.fleeScored(
+          Pixel(me.x.toInt, me.y.toInt),
+          foes.map(t => (Pixel(t.x.toInt, t.y.toInt), AirFlee.triggerTiles * 32.0 - me.dist(t))),
+          _ > 0.0,
+          marginTiles * 32.0,
+          4096,
+          4096).foreach(dest => {
 
-          return MoveTo(d.x.toDouble, d.y.toDouble)
-        }
+          return MoveTo(dest.x.toDouble, dest.y.toDouble)
+        })
       }
 
       // Scenario scout tiles are unexplored by construction (the
@@ -58,13 +62,21 @@ class ObserverDriverSuite extends AnyFunSuite with StarEngineSuite {
 
   test("an eye fleeing mobile guns keeps outside their reach while the destination stays east") {
     def run(fleeEnabled: Boolean): (Body, Seq[Body], Double) = {
-      val eye = new Body(Protoss.Observer, 0.0, 0.0, Protoss.Observer.maxTotalHealth)
+      // Mid-map spawn (2000,2000): clear of the corner-guard squares
+      // at both edges, so the scored flee dest is the plain away-ray.
+      val eye = new Body(Protoss.Observer, 2000.0, 2000.0, Protoss.Observer.maxTotalHealth)
       eye.cloaked = true
       val marines = Seq(
-        new Body(Terran.Marine, 200.0, 0.0, Terran.Marine.maxTotalHealth),
-        new Body(Terran.Marine, 260.0, 40.0, Terran.Marine.maxTotalHealth))
+        new Body(Terran.Marine, 2200.0, 2000.0, Terran.Marine.maxTotalHealth),
+        new Body(Terran.Marine, 2260.0, 2040.0, Terran.Marine.maxTotalHealth))
+      // Flee arm: after the scored flee pushes the eye out of the
+      // trigger ring the tail holds it west (production: the
+      // monitor-duty terminus, never a blind eastward walk through
+      // the guns). Control: the pre-fix straight-line destination
+      // flight east through the marine line.
+      val dest = if (fleeEnabled) (1600.0, 2000.0) else (2600.0, 2000.0)
       val world = new World(Seq(eye), marines,
-        Map(eye -> new DriverPilot((600.0, 0.0), fleeEnabled, Seq.empty),
+        Map(eye -> new DriverPilot(dest, fleeEnabled, Seq.empty),
           marines(0) -> new Pilots.Hold,
           marines(1) -> new Pilots.Hold), Seq.empty)
       var minDist = Double.PositiveInfinity

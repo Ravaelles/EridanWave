@@ -4,6 +4,7 @@ import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Points.Pixel
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Tactic.Tactics.TacticMonitor
 
 /** Army escort duty (ported from the old branch): one eye overhead
   * once burrowed threats are known. The monitor's pick - nearest
@@ -17,6 +18,13 @@ object MonitorEscort {
 
   def pick(eyes: Seq[FriendlyUnitInfo]): Option[FriendlyUnitInfo] =
     Maff.minBy(eyes)(_.pixelDistanceSquared(anchor()))
+
+  def act(monitor: TacticMonitor, eye: FriendlyUnitInfo): Unit = {
+    Debugging.CherryVis.CherryVis.decision(eye.id, "Escorting attack squad")
+    eye.intend(monitor)
+      .setTerminus(anchor())
+      .setRedoubt(With.geography.home.center)
+  }
 
   /** Army anchor: the attack squad centroid, home when it sits. */
   def anchor(): Pixel = {
