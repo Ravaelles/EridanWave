@@ -70,6 +70,28 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(Combat.zealotFallbackApplies(speedlingsInRange = 1, friendlyMelee = 0) == false)
   }
 
+  test("an isolated winning duel commits the melee hull to the swing") {
+    // Owner order 2026-12-24: a melee warrior with more than 20
+    // total HP, weapon essentially ready (cooldown <= 2),
+    // combatEval >= 1.0, exactly one melee enemy within 3 tiles
+    // (and it within 2), weaker than us - attack that enemy
+    // instead of judgment-cycling around it.
+    def duel(melee: Boolean = true, hp: Int = 100, cooldown: Int = 2, eval: Double = 1.0, within3: Int = 1, within2: Int = 1, enemyHp: Int = 35) =
+      Combat.duelCommitApplies(isMeleeWarrior = melee, totalHp = hp, cooldownLeft = cooldown, combatEval = eval,
+        meleeEnemiesWithin3 = within3, meleeEnemiesWithin2 = within2, weakestEnemyHp = enemyHp)
+    assert(duel())
+    assert(duel(cooldown = 0, eval = 9.5, within3 = 1, within2 = 1, enemyHp = 99))
+    assert( ! duel(melee = false))
+    assert( ! duel(hp = 20))
+    assert( ! duel(cooldown = 3))
+    assert( ! duel(eval = 0.99))
+    assert( ! duel(within3 = 2))
+    assert( ! duel(within2 = 0))
+    assert( ! duel(within3 = 0, within2 = 0))
+    assert( ! duel(enemyHp = 100))
+    assert( ! duel(enemyHp = 150))
+  }
+
   test("a shields-spent dragoon kites only when enabled and unable to fire yet") {
     assert(Combat.woundedKiteMaxShields == 5)
     assert(Combat.woundedKiteMinCooldown == 7)

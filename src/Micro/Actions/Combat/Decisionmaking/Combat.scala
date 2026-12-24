@@ -573,6 +573,22 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
 
 object Combat {
 
+  /** Winning-duel commit lines (owner order 2026-12-24): a melee
+    * warrior past 20 total HP with the swing essentially ready
+    * (cooldown <= 2), a favorable local combat evaluation
+    * (>= 1.0), exactly one melee enemy inside 3 tiles - the same
+    * one inside 2 - and that enemy weaker than us, takes the
+    * swing instead of cycling around it. */
+  val duelCommitMinHp: Int = 20
+  val duelCommitMaxCooldown: Int = 2
+  val duelCommitMinCombatEval: Double = 1.0
+
+  def duelCommitApplies(isMeleeWarrior: Boolean, totalHp: Int, cooldownLeft: Int, combatEval: Double,
+                        meleeEnemiesWithin3: Int, meleeEnemiesWithin2: Int, weakestEnemyHp: Int): Boolean =
+    isMeleeWarrior && totalHp > duelCommitMinHp && cooldownLeft <= duelCommitMaxCooldown &&
+      combatEval >= duelCommitMinCombatEval &&
+      meleeEnemiesWithin3 == 1 && meleeEnemiesWithin2 == 1 && weakestEnemyHp < totalHp
+
   /** Zealot-vs-speedling fallback numbers (pure counts for the
     * suite): the step-back potshot cycle is anti-surround behavior
     * for swarms only. At parity (or a lone zealot against two

@@ -55,6 +55,7 @@ object Fight extends Action {
     BeArbiter(unit)
     BeReaver(unit)
     Recharge(unit)
+    DuelCommit(unit)
 
     // Zerg brains
     BeMutalisk(unit)

@@ -1,0 +1,46 @@
+package Micro.Actions.Combat.Tactics
+
+import Micro.Actions.Action
+import Micro.Actions.Combat.Decisionmaking.Combat
+import Micro.Agency.{Commander, UnitBehavior}
+import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+
+/**
+ * Winning-duel commit (owner order 2026-12-24): a healthy melee
+ * warrior with the swing essentially ready, favorable local
+ * combat evaluation, and exactly one weaker melee enemy on its
+ * doorstep (inside 2 tiles, none other within 3) attacks that
+ * enemy outright instead of cycling around it. Cheap gates
+ * (hp/cooldown/eval) run before any scan; the claim issues one
+ * attack order and generic Combat owns the follow-through.
+ */
+object DuelCommit extends Action with UnitBehavior {
+
+  override def allowed(unit: FriendlyUnitInfo): Boolean =
+    unit.unitClass.isWarrior && unit.unitClass.melee && unit.canAttack
+
+  override protected def perform(unit: FriendlyUnitInfo): Unit = {
+    if (unit.totalHp <= Combat.duelCommitMinHp) return
+    if (unit.cooldownLeft > Combat.duelCommitMaxCooldown) return
+    if (unit.combatEval() < Combat.duelCommitMinCombatEval) return
+
+    val meleeEnemies = unit.matchups.enemies.view.filter(e =>
+      e.alive && e.isEnemyOf(unit) && ! e.unitClass.isFlyer && e.unitClass.melee)
+    val within3 = meleeEnemies.filter(unit.pixelDistanceEdge(_) <= 3 * 32).toSeq
+    val within2 = within3.filter(unit.pixelDistanceEdge(_) <= 2 * 32).toSeq
+    if (Combat.duelCommitApplies(
+      isMeleeWarrior = true,
+      totalHp = unit.totalHp,
+      cooldownLeft = unit.cooldownLeft,
+      combatEval = unit.combatEval(),
+      meleeEnemiesWithin3 = within3.size,
+      meleeEnemiesWithin2 = within2.size,
+      weakestEnemyHp = within2.headOption.map(_.totalHealth).getOrElse(Int.MaxValue))) {
+      within2.headOption.foreach(target => {
+        unit.agent.toAttack = Some(target)
+        unit.agent.act(this)
+        Commander.attack(unit)
+      })
+    }
+  }
+}
