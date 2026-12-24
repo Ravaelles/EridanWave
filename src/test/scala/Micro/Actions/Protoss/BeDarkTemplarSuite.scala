@@ -36,4 +36,17 @@ class BeDarkTemplarSuite extends AnyFunSuite {
     assert(BeDarkTemplar.pickByHealthSkippingMateTargets(allClaimed, (c: (Int, Boolean)) => c._2, (c: (Int, Boolean)) => c._1).contains((40, true)))
     assert(BeDarkTemplar.pickByHealthSkippingMateTargets(Seq.empty[(Int, Boolean)], (c: (Int, Boolean)) => c._2, (c: (Int, Boolean)) => c._1).isEmpty)
   }
+
+  test("within four tenths of a tile of the terminus counts as arrived") {
+    // Owner order 2026-12-23 (MegaBot trace): blades that reached
+    // the raid terminus stood there chaining Approach/Chase for
+    // thousands of frames instead of shelling the base - inside
+    // 0.4 tiles the terminus counts as occupied and the structure
+    // leg takes over.
+    assert(BeDarkTemplar.terminusArriveTiles == 0.4)
+    assert(BeDarkTemplar.arrivedAtTerminus(distTiles = 0.4))
+    assert(BeDarkTemplar.arrivedAtTerminus(distTiles = 0.0))
+    assert( ! BeDarkTemplar.arrivedAtTerminus(distTiles = 0.41))
+    assert( ! BeDarkTemplar.arrivedAtTerminus(distTiles = 3.0))
+  }
 }

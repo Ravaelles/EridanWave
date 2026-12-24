@@ -59,6 +59,7 @@ object CherryVis {
     Micro.Actions.Combat.Decisionmaking.BaseHug.resetMemo()
     Micro.Actions.Basic.WorkerCombatSupport.resetMemo()
     Micro.Actions.Protoss.Detector.BeDetector.reset()
+    Micro.Actions.Protoss.BeDarkTemplar.reset()
     Debugging.ErrorLedger.reset()
     Debugging.DeathWatch.reset()
     Debugging.BehaviorLog.reset()

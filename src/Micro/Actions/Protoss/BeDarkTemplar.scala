@@ -2,6 +2,7 @@ package Micro.Actions.Protoss
 
 import Lifecycle.With
 import Mathematics.Maff
+import Mathematics.Points.Pixel
 import Micro.Actions.Action
 import Micro.Agency.{Commander, UnitBehavior}
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
@@ -35,6 +36,16 @@ object BeDarkTemplar extends Action with UnitBehavior {
 
   def workerSwingReady(cooldownLeft: Int): Boolean =
     cooldownLeft <= workerSwingCooldown
+
+  /** Terminus-arrival tolerance, in center tiles (owner order
+    * 2026-12-23, MegaBot trace): inside this of the raid terminus
+    * the blade counts as arrived instead of dressing on the exact
+    * pixel forever. */
+  val terminusArriveTiles: Double = 0.4
+
+  /** Arrived-at-terminus read (pure tiles for the suite). */
+  def arrivedAtTerminus(distTiles: Double): Boolean =
+    distTiles <= terminusArriveTiles
 
   /** Deconflicted pick (pure for the suite): the weakest candidate
     * no mate has already claimed wins; when every candidate is
@@ -116,5 +127,39 @@ object BeDarkTemplar extends Action with UnitBehavior {
           })
       }
     }
+
+    // Arrived at the raid terminus (owner order): within 0.4 tiles
+    // of the intent terminus counts as arrived - latched per
+    // terminus pixel, so chasing the building outward does not
+    // re-open the dressing walk back to the exact pixel (the
+    // MegaBot oscillation). From here the blade shells the base
+    // itself (weakest enemy building in matchups, town hall
+    // included) instead of standing on the terminus.
+    if (unit.agent.toAttack.isEmpty && arrivedAtRaidTerminus(unit)) {
+      pickTarget(unit, unit.matchups.enemies.view.filter(t =>
+        t.alive && t.unitClass.isBuilding && AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t)).toSeq)
+        .foreach(target => {
+          unit.agent.toAttack = Some(target)
+          unit.agent.act(this)
+          Commander.attack(unit)
+        })
+    }
   }
+
+  // Latched arrival termini by unit (reset per game from
+  // CherryVis.initialize, the diagnostics reset seam).
+  private val arrivedTermini = scala.collection.mutable.HashMap.empty[Int, Pixel]
+
+  def reset(): Unit = arrivedTermini.clear()
+
+  /** Terminus-arrival seam: intent terminus within tolerance,
+    * latched per terminus pixel so the chase outward past the
+    * tolerance ring does not re-open the dressing walk. */
+  private def arrivedAtRaidTerminus(unit: FriendlyUnitInfo): Boolean =
+    unit.intent.terminus.exists(terminus =>
+      arrivedTermini.get(unit.id).contains(terminus) ||
+        arrivedAtTerminus(unit.pixelDistanceCenter(terminus) * Maff.inv32) && {
+          arrivedTermini(unit.id) = terminus
+          true
+        })
 }
