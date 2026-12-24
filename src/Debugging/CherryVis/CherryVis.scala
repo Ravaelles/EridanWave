@@ -34,6 +34,40 @@ object CherryVis {
   private val pendingFirstSeenFrame = mutable.HashMap.empty[Int, Int]
   private var lastStrategy  = ""
 
+  // Sampled trend series (supply used + mobile army strength, every
+  // 24 frames while the trace runs): backing store for trendLines.
+  private val supplySeries = scala.collection.mutable.ArrayBuffer.empty[Int]
+  private val armySeries   = scala.collection.mutable.ArrayBuffer.empty[Int]
+
+  /** Trend sparkline (pure ints for the suite): downsample to width
+    * by bucket means, scale min..max onto eight block levels. */
+  def sparkline(values: Seq[Int], width: Int = 60): String = {
+    if (values.isEmpty) return ""
+
+    val bucketed: Seq[Double] =
+      if (values.size <= width) values.map(_.toDouble)
+      else (0 until width).map { i =>
+        val from = i * values.size / width
+        val until = math.max(from + 1, (i + 1) * values.size / width)
+        values.slice(from, until).map(_.toDouble).sum / (until - from)
+      }
+    val lo = bucketed.min
+    val hi = bucketed.max
+    val levels = "▁▂▃▄▅▆▇█"
+    if (hi <= lo) "▄" * bucketed.size
+    else bucketed.map(v => levels(math.round((v - lo) / (hi - lo) * 7).toInt)).mkString
+  }
+
+  /** End-of-game trend lines (display): army strength and supply
+    * sparklines with their extremes - empty when nothing sampled. */
+  def trendLines: Seq[String] = {
+    def line(label: String, series: Seq[Int]): String =
+      f"$label ${sparkline(series)} min=${series.min} max=${series.max}"
+
+    if (supplySeries.isEmpty || armySeries.isEmpty) Seq.empty
+    else Seq(line("trend-army  ", armySeries), line("trend-supply", supplySeries))
+  }
+
   def enabled: Boolean = With.configuration != null && With.configuration.cherryVis && ! With.umsMode
 
   def initialize(): Unit = {
@@ -50,6 +84,8 @@ object CherryVis {
     pendingFirstSeenFrame.clear()
     lastStrategicMessage = ""
     lastExpansionsLogged = ""
+    supplySeries.clear()
+    armySeries.clear()
     Macro.Actions.ExpansionReasons.reset()
     Debugging.Probe.reset()
     Debugging.TempUnitLog.reset()
@@ -86,6 +122,20 @@ object CherryVis {
     // skim ratio (see Information.Battles.Army).
     board("ArmyStrength", Information.Battles.Army.strength.toInt.toString)
     board("ArmyStrengthUnits", Information.Battles.Army.strengthUnits.toInt.toString)
+    board("SupplyUsed200", With.self.supplyUsed200.toString)
+    // Sampled trend series (owner order 2026-12-24): fixed 24-frame
+    // cadence into game_values plus the in-memory series behind the
+    // end-of-game sparklines - the collapse moment reads off the
+    // cliffs (army + supply falling together = lost battle).
+    if (With.frame % 24 == 0) {
+      val supply = With.self.supplyUsed200
+      val armyUnits = Information.Battles.Army.strengthUnits.toInt
+      trace.sampleValue(With.frame, "SupplyUsed200", supply)
+      trace.sampleValue(With.frame, "ArmyStrengthUnits", armyUnits)
+      trace.sampleValue(With.frame, "Minerals", With.self.minerals)
+      supplySeries += supply
+      armySeries += armyUnits
+    }
     board("MiddleChoke", Information.Geography.Chokes.middleChoke.map(edge =>
       edge.pixelCenter.x + "," + edge.pixelCenter.y).getOrElse("none"))
     // Expansion ledger (ported from f/step-a): why each next base was

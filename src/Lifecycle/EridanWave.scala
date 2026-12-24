@@ -159,6 +159,12 @@ class EridanWave extends DefaultBWListener {
         System.out.println(line)
         With.logger.debug(line)
       })
+      // Army/supply trend sparklines (sampled every 24 frames): the
+      // collapse moment reads off the cliffs in a plain log.
+      Debugging.CherryVis.CherryVis.trendLines.foreach(line => {
+        System.out.println(line)
+        With.logger.debug(line)
+      })
       // Cross-bot ledgers on stdout beside the score box (old branch
       // EndOfGame parity): wasted volleys and hits taken, once per game.
       System.out.println(Debugging.VolleyWaste.summary())
