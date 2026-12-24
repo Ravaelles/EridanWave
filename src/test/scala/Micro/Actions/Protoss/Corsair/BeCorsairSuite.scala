@@ -62,6 +62,29 @@ class BeCorsairSuite extends AnyFunSuite {
     assert(BeCorsair.relocateBaseIndex(unitId = 7, baseCount = 0) == -1)
   }
 
+  test("anti-stall watchdog: two still frames with nothing to do breaks for the enemy base") {
+    // Owner order 2026-12-24 (live incident): corsairs killed their
+    // overlord, then idled through Engage/Approach flicker with no
+    // movement (trace f10221-10264). Two frames without a pixel
+    // change - while nothing is hunted, nothing is in range, the hull
+    // is not sheltering under AceChill, and squad intent points
+    // enemy-ward - the watchdog flies the hull to its picked enemy
+    // base. A home guard hull holding its slot is dressed, not
+    // stalled: the terminus read keeps it out.
+    assert(BeCorsair.stallFramesRequired == 2)
+    assert(BeCorsair.nextStillFrames(previousStillFrames = 0, moved = false) == 1)
+    assert(BeCorsair.nextStillFrames(previousStillFrames = 1, moved = false) == 2)
+    assert(BeCorsair.nextStillFrames(previousStillFrames = 7, moved = true) == 0)
+    assert(BeCorsair.stallApplies(stillFrames = 2))
+    assert( ! BeCorsair.stallApplies(stillFrames = 1))
+    assert(BeCorsair.stallLegApplies(stillFrames = 2, hasHuntTarget = false, targetsInRangeEmpty = true, chilled = false, terminusEnemyWard = true))
+    assert( ! BeCorsair.stallLegApplies(stillFrames = 1, hasHuntTarget = false, targetsInRangeEmpty = true, chilled = false, terminusEnemyWard = true))
+    assert( ! BeCorsair.stallLegApplies(stillFrames = 2, hasHuntTarget = true, targetsInRangeEmpty = true, chilled = false, terminusEnemyWard = true))
+    assert( ! BeCorsair.stallLegApplies(stillFrames = 2, hasHuntTarget = false, targetsInRangeEmpty = false, chilled = false, terminusEnemyWard = true))
+    assert( ! BeCorsair.stallLegApplies(stillFrames = 2, hasHuntTarget = false, targetsInRangeEmpty = true, chilled = true, terminusEnemyWard = true))
+    assert( ! BeCorsair.stallLegApplies(stillFrames = 2, hasHuntTarget = false, targetsInRangeEmpty = true, chilled = false, terminusEnemyWard = false))
+  }
+
   test("spore clearance: overlords hugged by a spore colony are covered ground") {
     assert(BeCorsair.sporeClearTiles == 4.0)
     assert(BeCorsair.sporeClear(distToNearestSporeTiles = 4.0))

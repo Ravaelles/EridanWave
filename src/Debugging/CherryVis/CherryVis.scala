@@ -61,6 +61,7 @@ object CherryVis {
     Macro.Facts.MacroCounting.resetMemo()
     Micro.Actions.Protoss.Detector.BeDetector.reset()
     Micro.Actions.Protoss.BeDarkTemplar.reset()
+    Micro.Actions.Protoss.Corsair.BeCorsair.reset()
     Debugging.ErrorLedger.reset()
     Debugging.DeathWatch.reset()
     Debugging.BehaviorLog.reset()

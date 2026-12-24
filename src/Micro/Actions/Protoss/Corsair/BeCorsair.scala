@@ -87,8 +87,43 @@ object BeCorsair {
 
   private val dancing = new Latch
 
+  /** Anti-stall watchdog (owner order 2026-12-24): consecutive
+    * frames with the hull pixel unchanged. */
+  val stallFramesRequired: Int = 2
+
+  def nextStillFrames(previousStillFrames: Int, moved: Boolean): Int =
+    if (moved) 0 else previousStillFrames + 1
+
+  def stallApplies(stillFrames: Int): Boolean =
+    stillFrames >= stallFramesRequired
+
+  /** Anti-stall leg gate (pure flags for the suite): stalled,
+    * nothing hunted, nothing in range to fight, not sheltering
+    * under AceChill, and squad intent pointing enemy-ward. The
+    * terminus read keeps dressed home guards (terminus at our own
+    * base) out - they are holding a slot, not stalled. */
+  def stallLegApplies(stillFrames: Int, hasHuntTarget: Boolean, targetsInRangeEmpty: Boolean, chilled: Boolean, terminusEnemyWard: Boolean): Boolean =
+    stallApplies(stillFrames) && ! hasHuntTarget && targetsInRangeEmpty && ! chilled && terminusEnemyWard
+
+  private val stillByUnit = scala.collection.mutable.HashMap.empty[Int, Int]
+  private val lastPixelByUnit = scala.collection.mutable.HashMap.empty[Int, Pixel]
+
+  /** Per-game watchdog reset (CherryVis.initialize seam). */
+  def reset(): Unit = {
+    stillByUnit.clear()
+    lastPixelByUnit.clear()
+  }
+
   def run(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Corsair(unit) || ! unit.ready || ! unit.intent.canFight) return false
+
+    // Anti-stall bookkeeping: consecutive frames at the same pixel.
+    val stillFrames = lastPixelByUnit.get(unit.id) match {
+      case Some(previousPixel) => nextStillFrames(stillByUnit.getOrElse(unit.id, 0), moved = previousPixel != unit.pixel)
+      case None => 0
+    }
+    stillByUnit(unit.id) = stillFrames
+    lastPixelByUnit(unit.id) = unit.pixel
 
     val healthFraction = unit.totalHealth.toDouble / Math.max(1, unit.unitClass.maxTotalHealth)
 
@@ -162,6 +197,30 @@ object BeCorsair {
       }
     })
     if (claimed) return true
+
+    // Anti-stall watchdog (owner order 2026-12-24): hull standing
+    // still for two frames with nothing hunted, nothing in range,
+    // no chill shelter and enemy-ward squad intent flies to its
+    // picked enemy base instead of idling - the post-overlord-kill
+    // Engage/Approach flicker (chain leaf BeFlier, no movement)
+    // fired nothing for minutes while the 7-second relocate gate
+    // below stayed shut. Dance claims above take precedence (a
+    // dancing hull is working, not stalled); AceChill stands the
+    // leg down with relocation.
+    if (stallLegApplies(
+      stillFrames = stillFrames,
+      hasHuntTarget = hasHuntTarget(unit),
+      targetsInRangeEmpty = unit.matchups.targetsInRange.isEmpty,
+      chilled = aceChilled(unit),
+      terminusEnemyWard = unit.agent.destinationFinal.pixel.exists(p => ! p.metro.exists(_.isOurs) && p.proximity < 0.5))) {
+      relocateDest(unit.id, enemyBasePixels).foreach(dest => {
+        unit.agent.act("BeCorsair")
+        unit.agent.decision.set(dest)
+        Commander.move(unit)
+
+        return true
+      })
+    }
 
     // Anti-idle relocation: a corsair with no hunt target that fired
     // nothing for a while flies to its picked enemy base and harasses
