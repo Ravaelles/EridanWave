@@ -245,15 +245,19 @@ trait MacroCounting {
     enemiesShown(Protoss.DarkTemplar, Protoss.HighTemplar, Protoss.Archon, Protoss.DarkArchon, Protoss.TemplarArchives, Protoss.ArbiterTribunal, Protoss.Arbiter)) ||
     enemyDarkTemplarSuspected
 
-  /** Silence window (owner order 2026-12-23, BetaStar case): at
-    * 4:00-4:30 in-game, a scouted enemy base whose whole army is
-    * at most one Zealot, two Dragoons and three combat units in
-    * total is spending its gateway turns on something else -
-    * in PvP that something is Dark Templars (Citadel unseen
-    * because the scout got blocked at the ramp). The narrow
-    * indicator read above stays narrow; this is the separate,
-    * time-boxed inference for when no indicator can be seen. */
-  val dtSilenceStartSeconds: Double = 240.0
+  /** Silence window (owner order 2026-12-23, BetaStar case; revised
+    * 2026-12-24): at 4:20-4:30 in-game, a scouted enemy base whose
+    * whole army is at most one Zealot, one Dragoon and three combat
+    * units in total is spending its gateway turns on something else -
+    * in PvP that something is Dark Templars (Citadel unseen because
+    * the scout got blocked at the ramp). The 4:00 start and the
+    * two-dragoon cap both fired on a normal early army (Andrew Smith
+    * trace: dtSuspect from f5760 on a 1-base enemy, forge beside
+    * robotics, army ruined) - earliest suspicion is now 4:20 and
+    * only with at most one dragoon shown. The narrow indicator read
+    * above stays narrow; this is the separate, time-boxed inference
+    * for when no indicator can be seen. */
+  val dtSilenceStartSeconds: Double = 260.0
   val dtSilenceEndSeconds: Double = 270.0
 
   /** DT-by-silence kernel (pure numbers for the suite). */
@@ -265,7 +269,7 @@ trait MacroCounting {
     enemyCombatUnits: Int): Boolean =
     gameSeconds >= dtSilenceStartSeconds && gameSeconds <= dtSilenceEndSeconds &&
       enemyBasesSeen > 0 &&
-      enemyZealots <= 1 && enemyDragoons <= 2 && enemyCombatUnits <= 3
+      enemyZealots <= 1 && enemyDragoons <= 1 && enemyCombatUnits <= 3
 
   /** Silence-hold release line, in game seconds (8:00): after this
     * the inference is stale whatever else stands. */

@@ -40,6 +40,14 @@ class PvPIdeasSuite extends AnyFunSuite {
     assert( ! PvPIdeas.skipDefensiveForge(dtConfirmed = true, observerInTime = false))
     assert( ! PvPIdeas.skipDefensiveForge(dtConfirmed = false, observerInTime = true))
     assert( ! PvPIdeas.skipDefensiveForge(dtConfirmed = false, observerInTime = false))
+    // Robotics already underway covers suspicion-only cases (owner
+    // order 2026-12-24): forge beside robotics wasted the army in
+    // the Andrew Smith game. Critical exception: a confirmed DT
+    // that lands before the observer still gets its cannon.
+    assert(PvPIdeas.skipDefensiveForge(dtConfirmed = false, observerInTime = false, roboticsStarted = true, dtPrecedesObserver = false))
+    assert(PvPIdeas.skipDefensiveForge(dtConfirmed = true, observerInTime = false, roboticsStarted = true, dtPrecedesObserver = false))
+    assert( ! PvPIdeas.skipDefensiveForge(dtConfirmed = true, observerInTime = false, roboticsStarted = true, dtPrecedesObserver = true))
+    assert( ! PvPIdeas.skipDefensiveForge(dtConfirmed = false, observerInTime = false, roboticsStarted = false, dtPrecedesObserver = false))
   }
 
   test("the observer only counts as in time once it is on station, travel included") {

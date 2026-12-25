@@ -89,11 +89,17 @@ object PvPIdeas extends MacroActions {
     dtPossible && (ownDtPlan || shownCitadel || suspected)
 
   /** Defensive-forge skip (pure flags for the suite, owner order
-    * 2026-12-23): DT timing confirmed early and the observer lands
-    * in time - detection rides on the observer, so the defensive
-    * forge (and later cannons) never happens at all. */
-  def skipDefensiveForge(dtConfirmed: Boolean, observerInTime: Boolean): Boolean =
-    dtConfirmed && observerInTime
+    * 2026-12-23; robotics clause owner order 2026-12-24):
+    * confirmed-early DT with the observer landing in time skips the
+    * forge entirely, and so does suspicion-only coverage once the
+    * robotics path has started - a forge beside an underway
+    * robotics facility buys nothing detection-wise and taxes the
+    * army (Andrew Smith trace). The critical exception stays: a
+    * confirmed DT that lands before the observer still gets its
+    * forge (and cannon) even with robotics underway. */
+  def skipDefensiveForge(dtConfirmed: Boolean, observerInTime: Boolean,
+                         roboticsStarted: Boolean = false, dtPrecedesObserver: Boolean = false): Boolean =
+    (dtConfirmed && observerInTime) || (roboticsStarted && ! dtPrecedesObserver)
 
   private def makeObservers(): Unit = {
     pump(Protoss.Observer, ?(enemyHasShown(Protoss.DarkTemplar), 2, 1))
@@ -169,7 +175,7 @@ object PvPIdeas extends MacroActions {
     status(enemyDarkTemplarLikely, f"ExpectDT@${Frames(expectedArrival)}")
 
     // Silence-suspicion precaution (owner order 2026-12-23): the
-    // seam latch holds the 4:00-4:30 silent-army read until a cannon
+    // seam latch holds the 4:20-4:30 silent-army read until a cannon
     // completes (or 8:00), so the forge started inside the window
     // still gets its cannon after the window closes. The observer
     // path above covers detection timing; on that path the cannon
@@ -177,9 +183,14 @@ object PvPIdeas extends MacroActions {
     val suspectedSilence = enemyDarkTemplarSuspected
     if (suspectedSilence) {
       status("DTSuspectedSilence")
-      // Confirmed-early DT with the observer landing in time: skip
-      // the defensive forge (and its backstop cannon) entirely.
-      if ( ! skipDefensiveForge(dtConfirmed = dtTimingConfirmed, observerInTime = goObserver && ! dtPrecedesObserver)) {
+      // Confirmed-early DT with the observer landing in time, or a
+      // robotics path already underway (owner order 2026-12-24):
+      // skip the defensive forge (and its backstop cannon) entirely.
+      if ( ! skipDefensiveForge(
+        dtConfirmed = dtTimingConfirmed,
+        observerInTime = goObserver && ! dtPrecedesObserver,
+        roboticsStarted = With.units.existsOurs(Protoss.RoboticsFacility),
+        dtPrecedesObserver = dtPrecedesObserver)) {
         get(Protoss.Forge)
         if (goObserver && haveComplete(Protoss.Forge)) {
           requestTower(Protoss.PhotonCannon, 1, With.geography.ourFoyer, DefendEntrance)

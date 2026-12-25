@@ -48,31 +48,40 @@ class MacroCountingSuite extends AnyFunSuite {
     assert(MacroFacts.minimumCannonsPerBase(enemyAirAntiGround = 12) == 3)
   }
 
-  test("dt by silence: a near-empty enemy army at 4:00-4:30 means DTs (owner order 2026-12-23)") {
-    assert(MacroFacts.dtSilenceStartSeconds == 240.0)
+  test("dt by silence: a near-empty enemy army at 4:20-4:30 means DTs (owner order 2026-12-24 revision)") {
+    // Revision: the 4:00 window fired on a normal-looking early
+    // game (Andrew Smith trace: dtSuspect from f5760 on a 1-base
+    // enemy with dragoons coming, forge built beside robotics,
+    // army ruined). Earliest suspicion is now 4:20, and the
+    // dragoon cap drops to one - two dragoons is a normal army.
+    assert(MacroFacts.dtSilenceStartSeconds == 260.0)
     assert(MacroFacts.dtSilenceEndSeconds == 270.0)
     // inside the window, inside every cap: suspect DTs
     assert(MacroFacts.darkTemplarBySilence(
-      gameSeconds = 255.0, enemyBasesSeen = 1, enemyZealots = 1, enemyDragoons = 1, enemyCombatUnits = 2))
+      gameSeconds = 265.0, enemyBasesSeen = 1, enemyZealots = 1, enemyDragoons = 1, enemyCombatUnits = 2))
     assert(MacroFacts.darkTemplarBySilence(
-      gameSeconds = 240.0, enemyBasesSeen = 1, enemyZealots = 0, enemyDragoons = 0, enemyCombatUnits = 0))
+      gameSeconds = 260.0, enemyBasesSeen = 1, enemyZealots = 0, enemyDragoons = 0, enemyCombatUnits = 0))
     assert(MacroFacts.darkTemplarBySilence(
-      gameSeconds = 270.0, enemyBasesSeen = 2, enemyZealots = 1, enemyDragoons = 2, enemyCombatUnits = 3))
+      gameSeconds = 270.0, enemyBasesSeen = 2, enemyZealots = 1, enemyDragoons = 1, enemyCombatUnits = 3))
     // outside the window: no inference, whatever the army looks like
     assert( ! MacroFacts.darkTemplarBySilence(
-      gameSeconds = 239.9, enemyBasesSeen = 1, enemyZealots = 1, enemyDragoons = 1, enemyCombatUnits = 2))
+      gameSeconds = 259.9, enemyBasesSeen = 1, enemyZealots = 1, enemyDragoons = 1, enemyCombatUnits = 2))
+    assert( ! MacroFacts.darkTemplarBySilence(
+      gameSeconds = 255.0, enemyBasesSeen = 1, enemyZealots = 1, enemyDragoons = 1, enemyCombatUnits = 2))
     assert( ! MacroFacts.darkTemplarBySilence(
       gameSeconds = 270.1, enemyBasesSeen = 1, enemyZealots = 1, enemyDragoons = 1, enemyCombatUnits = 2))
     // over any cap: a normal army, not a silent one
     assert( ! MacroFacts.darkTemplarBySilence(
-      gameSeconds = 255.0, enemyBasesSeen = 1, enemyZealots = 2, enemyDragoons = 1, enemyCombatUnits = 3))
+      gameSeconds = 265.0, enemyBasesSeen = 1, enemyZealots = 2, enemyDragoons = 1, enemyCombatUnits = 3))
     assert( ! MacroFacts.darkTemplarBySilence(
-      gameSeconds = 255.0, enemyBasesSeen = 1, enemyZealots = 1, enemyDragoons = 3, enemyCombatUnits = 4))
+      gameSeconds = 265.0, enemyBasesSeen = 1, enemyZealots = 1, enemyDragoons = 3, enemyCombatUnits = 4))
     assert( ! MacroFacts.darkTemplarBySilence(
-      gameSeconds = 255.0, enemyBasesSeen = 1, enemyZealots = 1, enemyDragoons = 2, enemyCombatUnits = 4))
+      gameSeconds = 265.0, enemyBasesSeen = 1, enemyZealots = 1, enemyDragoons = 2, enemyCombatUnits = 3))
+    assert( ! MacroFacts.darkTemplarBySilence(
+      gameSeconds = 265.0, enemyBasesSeen = 1, enemyZealots = 1, enemyDragoons = 1, enemyCombatUnits = 4))
     // never scouted the enemy: silence is ignorance, not evidence
     assert( ! MacroFacts.darkTemplarBySilence(
-      gameSeconds = 255.0, enemyBasesSeen = 0, enemyZealots = 0, enemyDragoons = 0, enemyCombatUnits = 0))
+      gameSeconds = 265.0, enemyBasesSeen = 0, enemyZealots = 0, enemyDragoons = 0, enemyCombatUnits = 0))
   }
 
   test("dt silence hold releases on a shown DT, a completed cannon, or 8:00") {
