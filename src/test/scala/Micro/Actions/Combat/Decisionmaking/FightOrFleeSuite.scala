@@ -92,4 +92,40 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! FightOrFlee.dragoonKiteApplies(isDragoon = true, rangeAdvantageTiles = -1.0))
     assert( ! FightOrFlee.dragoonKiteApplies(isDragoon = false, rangeAdvantageTiles = 3.0))
   }
+
+  test("a healthy reaver behind the centroid does not retreat from a fight it is not in") {
+    // Owner order 2026-12-24: shieldWound <= 17, scarab cooldown
+    // essentially ready (<= 5), and the reaver farther (ground
+    // distance) from the enemy main than the squad centroid is -
+    // the backline hull keeps shelling instead of taking the
+    // retreat order and dragging the pack backward with it.
+    assert(FightOrFlee.reaverBacklineApplies(isReaver = true, shieldWound = 17, cooldownLeft = 5,
+      reaverDistToEnemyBase = 50.0, centroidDistToEnemyBase = 40.0))
+    assert(FightOrFlee.reaverBacklineApplies(isReaver = true, shieldWound = 0, cooldownLeft = 0,
+      reaverDistToEnemyBase = 40.1, centroidDistToEnemyBase = 40.0))
+    assert( ! FightOrFlee.reaverBacklineApplies(isReaver = true, shieldWound = 18, cooldownLeft = 5,
+      reaverDistToEnemyBase = 50.0, centroidDistToEnemyBase = 40.0))
+    assert( ! FightOrFlee.reaverBacklineApplies(isReaver = true, shieldWound = 17, cooldownLeft = 6,
+      reaverDistToEnemyBase = 50.0, centroidDistToEnemyBase = 40.0))
+    assert( ! FightOrFlee.reaverBacklineApplies(isReaver = true, shieldWound = 17, cooldownLeft = 5,
+      reaverDistToEnemyBase = 40.0, centroidDistToEnemyBase = 40.0))
+    assert( ! FightOrFlee.reaverBacklineApplies(isReaver = true, shieldWound = 17, cooldownLeft = 5,
+      reaverDistToEnemyBase = 30.0, centroidDistToEnemyBase = 40.0))
+    assert( ! FightOrFlee.reaverBacklineApplies(isReaver = false, shieldWound = 0, cooldownLeft = 0,
+      reaverDistToEnemyBase = 50.0, centroidDistToEnemyBase = 40.0))
+  }
+
+  test("a squad with a reaver five to twenty tiles behind its centroid waits for it") {
+    // Owner order 2026-12-24: centroid-to-nearest-reaver beyond
+    // five tiles but inside twenty - the pack pulls back onto its
+    // own splash support (and covers it) instead of fighting on
+    // without it. Inside five it is already covered; past twenty
+    // it is a separate fight, not a cohesion problem.
+    assert(FightOrFlee.reaverCohesionApplies(hasReaver = true, centroidToReaverTiles = 5.1))
+    assert(FightOrFlee.reaverCohesionApplies(hasReaver = true, centroidToReaverTiles = 19.9))
+    assert( ! FightOrFlee.reaverCohesionApplies(hasReaver = true, centroidToReaverTiles = 5.0))
+    assert( ! FightOrFlee.reaverCohesionApplies(hasReaver = true, centroidToReaverTiles = 20.0))
+    assert( ! FightOrFlee.reaverCohesionApplies(hasReaver = true, centroidToReaverTiles = 0.0))
+    assert( ! FightOrFlee.reaverCohesionApplies(hasReaver = false, centroidToReaverTiles = 10.0))
+  }
 }

@@ -82,6 +82,14 @@ object FightOrFlee extends Action {
       nearestFriendlyCombatTiles = nearestFriendlyCombatTiles(u),
       nearestEnemyGroundTiles = nearestEnemyGroundTiles(u)))
 
+    // Reaver backline (owner order 2026-12-24): a healthy, loaded
+    // Reaver sitting BEHIND the squad centroid (farther from the
+    // enemy main than the centroid is) is out of the fight - taking
+    // the retreat order there only drags the pack backward. It
+    // keeps shelling instead. Combat's Fallback transition reads
+    // the same seam (reaverBackline) so no side door pulls it out.
+    decide(true,  "ReaverBackline", () => reaverBackline(u))
+
     // Rich-army hold (owner order 2026-12-23): at the no-retreat
     // resource lines the army stands and fights (scale 0 in
     // JudgmentModifiers; this decide takes the hull-level half).
@@ -156,6 +164,43 @@ object FightOrFlee extends Action {
   // a wounded Reaver skipped both scans, a lonely one the enemy scan.
   def reaverHoldApplies(shieldsHealthy: Boolean, nearestFriendlyCombatTiles: => Double, nearestEnemyGroundTiles: => Double): Boolean =
     shieldsHealthy && nearestFriendlyCombatTiles <= reaverHoldFriendlyTiles && nearestEnemyGroundTiles > reaverHoldEnemyTiles
+
+  /** Reaver-backline lines (owner order 2026-12-24). */
+  val reaverBacklineMaxShieldWound: Int = 17
+  val reaverBacklineMaxCooldown: Int = 5
+
+  /** Reaver-backline kernel (pure numbers for the suite): healthy
+    * shields, scarab essentially ready, and strictly behind the
+    * squad centroid relative to the enemy main. */
+  def reaverBacklineApplies(isReaver: Boolean, shieldWound: Int, cooldownLeft: Int,
+                            reaverDistToEnemyBase: Double, centroidDistToEnemyBase: Double): Boolean =
+    isReaver && shieldWound <= reaverBacklineMaxShieldWound && cooldownLeft <= reaverBacklineMaxCooldown &&
+      reaverDistToEnemyBase > centroidDistToEnemyBase
+
+  /** Reaver-backline seam (shared with Combat's Fallback guard). */
+  def reaverBackline(unit: FriendlyUnitInfo): Boolean = {
+    if ( ! Protoss.Reaver(unit)) return false
+    unit.squad.exists(squad =>
+      reaverBacklineApplies(
+        isReaver = true,
+        shieldWound = unit.shieldWound,
+        cooldownLeft = unit.cooldownLeft,
+        reaverDistToEnemyBase = unit.tile.groundTiles(enemyMainPixel(unit)).toDouble,
+        centroidDistToEnemyBase = squad.centroidGround.tile.groundTiles(enemyMainPixel(unit)).toDouble))
+  }
+
+  private def enemyMainPixel(unit: FriendlyUnitInfo): Mathematics.Points.Pixel =
+    With.scouting.enemyMain.map(_.heart.center).getOrElse(With.scouting.enemyHome.center)
+
+  /** Reaver-cohesion band, in ground tiles (owner order 2026-12-24). */
+  val reaverCohesionMinTiles: Double = 5.0
+  val reaverCohesionMaxTiles: Double = 20.0
+
+  /** Reaver-cohesion kernel (pure tiles for the suite): the squad
+    * has a reaver and its centroid sits strictly inside the band
+    * behind it - pull the vicinity onto the reaver. */
+  def reaverCohesionApplies(hasReaver: Boolean, centroidToReaverTiles: Double): Boolean =
+    hasReaver && centroidToReaverTiles > reaverCohesionMinTiles && centroidToReaverTiles < reaverCohesionMaxTiles
 
   private def nearestFriendlyCombatTiles(unit: FriendlyUnitInfo): Double =
     unit.matchups.allies.view

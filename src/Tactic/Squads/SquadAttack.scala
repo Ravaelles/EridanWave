@@ -2,11 +2,12 @@ package Tactic.Squads
 
 import Lifecycle.With
 import Macro.Facts.MacroFacts
-import Micro.Actions.Combat.Decisionmaking.PvZFightGate
+import Micro.Actions.Combat.Decisionmaking.{FightOrFlee, PvZFightGate}
 import Mathematics.Maff
 import Mathematics.Points.{Pixel, Points, Tile}
 import Mathematics.Shapes.Spiral
 import Performance.Cache
+import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import ProxyBwapi.UnitTracking.UnorderedBuffer
 import Tactic.Squads.AttackModes._
@@ -211,6 +212,22 @@ class SquadAttack extends Squad {
     if (units.isEmpty) return
 
     chooseMode()
+
+    // Reaver cohesion (owner order 2026-12-24): our reaver lagging
+    // 5-20 ground tiles behind the centroid pulls the vicinity
+    // onto itself - the pack waits on its splash support (and
+    // covers it) instead of fighting on without it. HuntContact
+    // keeps its latched destination.
+    if (mode != HuntContact) {
+      val reavers = units.view.filter(Protoss.Reaver)
+      if (reavers.nonEmpty) {
+        val nearestReaver = reavers.minBy(_.pixelDistanceSquared(centroidGround))
+        val distTiles = centroidGround.tile.groundTiles(nearestReaver.tile).toDouble
+        if (FightOrFlee.reaverCohesionApplies(hasReaver = true, centroidToReaverTiles = distTiles)) {
+          vicinity = nearestReaver.pixel
+        }
+      }
+    }
 
     if (
       With.frame < Minutes(5)()
