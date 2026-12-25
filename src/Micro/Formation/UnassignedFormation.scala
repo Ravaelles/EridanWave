@@ -71,6 +71,22 @@ object UnassignedFormation {
   def stationFor(isDarkTemplar: Boolean, intentTerminus: => Option[Pixel], fallback: => Option[Pixel]): Option[Pixel] =
     if (isDarkTemplar) intentTerminus else fallback
 
+  /** Whisker gap, in edge tiles (owner order 2026-12-24): a
+    * slotless hull follows its nearest mate but stops this far
+    * short of his hull - cohesion without the push fight. */
+  val whiskerGapTiles: Double = 0.7
+
+  /** Whisker station (pure pixels for the suite): the point on the
+    * own-mate ray at edge-gap whiskerGapTiles from the mate -
+    * approached from afar, backed off to when already closer.
+    * Targeting the mate's exact pixel instead (the old glue) made
+    * two slotless hulls chase each other into a mutual wedge,
+    * and a slotless follower pushed its seated mate off-station. */
+  def whiskerStation(own: Pixel, mate: Pixel, ownDimMax: Int, mateDimMax: Int): Pixel = {
+    val gapCenterPx = (ownDimMax + mateDimMax) / 2.0 + whiskerGapTiles * 32.0
+    mate.project(own, gapCenterPx)
+  }
+
   /** Loyalty eligibility radius: a candidate slot within this
     * distance of a unit's previous slot counts as the same slot
     * for assignment. Sized to a formation rebuild's anchor drift

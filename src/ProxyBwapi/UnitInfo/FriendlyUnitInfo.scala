@@ -130,10 +130,22 @@ final class FriendlyUnitInfo(base: bwapi.Unit, id: Int) extends BWAPICachedUnitP
     * Unstick metronome in main base). */
   def slotError           : Boolean                       = squad.flatMap(_.formationEngage).exists(_.apply(this).isEmpty)
 
+  // Slotless cohesion (owner order 2026-12-24): follow the nearest
+  // squadmate's whisker point (0.7 edge tiles short of his hull) -
+  // the hull keeps station with the pack without pushing into the
+  // mate's body. No mate at all: no station, travel falls to intent.
+  private def nearestMateStation: Option[Pixel] =
+    if (alliesSquad.isEmpty) None
+    else {
+      val mate = alliesSquad.minBy(_.pixelDistanceSquared(this.pixel))
+      Some(Micro.Formation.UnassignedFormation.whiskerStation(
+        this.pixel, mate.pixel, this.unitClass.dimensionMax, mate.unitClass.dimensionMax))
+    }
+
   def stationEngage       : Option[Pixel]                 = Micro.Formation.UnassignedFormation.stationFor(
     isDarkTemplar = exemptFromFormations,
     intentTerminus = intent.terminus,
-    fallback = formationEngage.flatMap(_(this)))
+    fallback = formationEngage.flatMap(_(this)).orElse(nearestMateStation))
   def stationDisengage    : Option[Pixel]                 =
     if (exemptFromFormations) None
     else formationDisengage.flatMap(_(this))

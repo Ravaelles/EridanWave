@@ -28,6 +28,30 @@ class UnassignedFormationSuite extends AnyFunSuite {
     assert(assigned(1).y == 100 && assigned(1).x > 500)
   }
 
+  test("slotless whisker station holds a 0.7-tile gap from the mate, never his pixel") {
+    // Owner order 2026-12-24: a slotless hull follows its nearest
+    // mate but stations on the point 0.7 edge-tiles from him -
+    // approach to cohesion distance, then stop. The old glue
+    // targeted the mate's exact pixel (gap 0): two slotless hulls
+    // chased each other into a mutual wedge (Stardust dragoons),
+    // and a slotless follower pushed its seated mate off-station.
+    assert(UnassignedFormation.whiskerGapTiles == 0.7)
+    // mate 100px east, both hulls 32px wide: gap point sits
+    // 32 (half-widths) + 22.4 (0.7 tiles) = 54.4px west of him,
+    // slightly toward us on the own-mate line
+    val station = UnassignedFormation.whiskerStation(own = Pixel(0, 0), mate = Pixel(100, 0),
+      ownDimMax = 32, mateDimMax = 32)
+    assert(math.abs(station.x - 45.6) < 1.0 && station.y == 0)
+    // already closer than the gap: the station backs off to the gap point
+    val backed = UnassignedFormation.whiskerStation(own = Pixel(90, 0), mate = Pixel(100, 0),
+      ownDimMax = 32, mateDimMax = 32)
+    assert(math.abs(backed.x - 100.0 + 54.4) < 1.0)
+    // diagonal mate: station stays on the own-mate ray at gap distance
+    val diag = UnassignedFormation.whiskerStation(own = Pixel(0, 0), mate = Pixel(60, 80),
+      ownDimMax = 32, mateDimMax = 32)
+    assert(math.abs(diag.pixelDistance(Pixel(60, 80)) - 54.4) < 1.0)
+  }
+
   test("dark templars station on their intent terminus, never on a mate or a slot") {
     // DaQin incident (trace f8183-9011): both blades glued their
     // station to the nearest mate - each other - and walked into
