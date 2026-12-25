@@ -32,6 +32,20 @@ class JudgmentModifiersSuite extends AnyFunSuite {
     assert(JudgmentModifiers.retreatScale(supplyUsed200 = 195, minerals = 1000) == 0.0)
   }
 
+  test("rich army hold: 190 supply and 1200 minerals means no retreat at all") {
+    // Owner order 2026-12-25 (HaoPan trace: 199 supply, 2000+
+    // minerals, still retreating - the scale-zero RichHold sat
+    // BELOW the false decides that sent hulls home).
+    assert(JudgmentModifiers.richArmyHoldSupply == 190)
+    assert(JudgmentModifiers.richArmyHoldMinerals == 1200)
+    assert(JudgmentModifiers.richArmyHoldApplies(supplyUsed200 = 199, minerals = 2000))
+    assert(JudgmentModifiers.richArmyHoldApplies(supplyUsed200 = 190, minerals = 1200))
+    assert(JudgmentModifiers.richArmyHoldApplies(supplyUsed200 = 200, minerals = 1200))
+    assert( ! JudgmentModifiers.richArmyHoldApplies(supplyUsed200 = 189, minerals = 5000))
+    assert( ! JudgmentModifiers.richArmyHoldApplies(supplyUsed200 = 200, minerals = 1199))
+    assert( ! JudgmentModifiers.richArmyHoldApplies(supplyUsed200 = 0, minerals = 0))
+  }
+
   test("retreat bar scale composes rich, vulture and matchup penalty") {
     // Review fix (seam pin): the PvP early-far penalty (0.85) must
     // AMPLIFY positive retreat bars by 1/0.85 - including when the

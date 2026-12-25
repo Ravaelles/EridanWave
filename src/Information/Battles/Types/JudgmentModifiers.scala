@@ -79,6 +79,19 @@ object JudgmentModifiers {
     else if (supplyUsed200 >= 195 && minerals >= 400) 0.5
     else 1.0
 
+  /** Rich-army no-retreat lines (owner order 2026-12-25, HaoPan
+    * trace: 199 supply and 2000+ minerals, still retreating): at
+    * this bank the army outscales the position - NO unit retreats,
+    * whatever local verdicts say. Stricter than the scale-zero
+    * region above in supply, absolute in effect (seam in
+    * FightOrFlee sits above every false decide). */
+  val richArmyHoldSupply: Int = 190
+  val richArmyHoldMinerals: Int = 1200
+
+  /** Rich-army no-retreat kernel (pure numbers for the suite). */
+  def richArmyHoldApplies(supplyUsed200: Int, minerals: Int): Boolean =
+    supplyUsed200 >= richArmyHoldSupply && minerals >= richArmyHoldMinerals
+
   /** Vulture-hold retreat scale (owner order 2026-12-23, Hao Pan
     * trace): against Vultures with no sieged-tank support nearby,
     * a ranged hull that outranges them should hold its ground and

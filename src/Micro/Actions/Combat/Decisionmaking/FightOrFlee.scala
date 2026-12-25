@@ -40,6 +40,15 @@ object FightOrFlee extends Action {
     decide(true,  "CantFlee",   () => ! u.intent.canFlee)
     decide(true,  "Static",     () => ! u.canMove)
     decide(true,  "Committed",  () => u.agent.commit)
+    // Rich-army no-retreat (owner order 2026-12-25, HaoPan trace:
+    // 199 supply / 2000+ minerals and the army still retreated):
+    // at 190+ supply and 1200+ minerals no unit retreats, for any
+    // reason - this decide sits above every false decide below
+    // (Scarabless/Birdless/Disrupted/CarrierVuln/Scourge), which
+    // is where the old RichHold (scale == 0, further down) lost.
+    // Combat's technique layer reads the same seam: no Flee
+    // selection, no retreat latch, no Fallback stepping.
+    decide(true,  "RichArmyHold", () => richArmyHold(u))
     decide(true,  "StaticCommit", () => committedToStatic(u))
     decide(true,  "SuicideVsBuilding", () => suicideVsBuilding(u))
     decide(true,  "YOLO",       () => With.yolo.active && IsWarrior(u))
@@ -192,6 +201,14 @@ object FightOrFlee extends Action {
   /** Too-hurt kernel (pure flags for the suite). */
   def tooHurtToFight(isWarrior: Boolean, totalHealth: Int, enemyIsProtoss: Boolean, enemyIsZerg: Boolean): Boolean =
     isWarrior && ((enemyIsProtoss && totalHealth < fightHpVsProtoss) || (enemyIsZerg && totalHealth < fightHpVsZerg))
+
+  /** Rich-army no-retreat seam (owner order 2026-12-25; kernel in
+    * JudgmentModifiers beside the retreat scale it hardens).
+    * Shared with Combat's technique selection, retreat latch and
+    * Fallback transitions, and Stealth's delegate gate. */
+  def richArmyHold(unit: FriendlyUnitInfo): Boolean =
+    Information.Battles.Types.JudgmentModifiers.richArmyHoldApplies(
+      With.self.supplyUsed200, With.self.minerals)
 
   /** Home-last-line lines (owner order 2026-12-25): combat-unit
     * ceiling, main-base radius in ground tiles, hull HP floor. */

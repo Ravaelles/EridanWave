@@ -127,6 +127,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       else  if (FightOrFlee.suicideVsBuilding(unit))               Fight
       else  if (safePassage && target.exists(unit.inRangeToAttack)) Fight
       else  if (safePassage)                                        Walk
+      else  if (FightOrFlee.richArmyHold(unit))                     Walk
       else  if ( ! unit.intent.canFlee)                             Walk
       else                                                          Flee
 
@@ -139,14 +140,16 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // preempts via transition below. The home last line overrides
     // it the same way (owner order 2026-12-25, Crona trace): the
     // last defenders at main do not complete a retreat through
-    // the base they guard.
+    // the base they guard. The rich-army hold overrides it too:
+    // at 190+ supply / 1200+ minerals nothing completes a retreat
+    // it started before the bank filled (owner order 2026-12-25).
     if (technique == Flee) {
       if (fleeStartFrame == Int.MinValue) fleeStartFrame = With.frame
     } else {
       val latched = fleeStartFrame != Int.MinValue && FightOrFlee.retreatLatched(
         framesSinceFleeStart = With.frame - fleeStartFrame,
         threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
-        committed = FightOrFlee.committedToStatic(unit) || FightOrFlee.homeLastLine(unit))
+        committed = FightOrFlee.committedToStatic(unit) || FightOrFlee.homeLastLine(unit) || FightOrFlee.richArmyHold(unit))
       if (latched) technique = Flee
       else fleeStartFrame = Int.MinValue
     }
@@ -161,13 +164,15 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       && unit.matchups.threatDeepest.exists(t => unit.canAttack(t) && unit.pixelRangeAgainst(t) >= t.pixelRangeAgainst(unit))
       && unit.totalHealth * 2.0 <= group.meanAttackerHealth
       && unit.totalHealth * 3.0 <= unit.matchups.threatsInPixels(96).map(_.damageOnNextHitAgainst(unit)).sum)
-    transition(Fallback,  ! FightOrFlee.reaverBackline(unit) && unit.isAny(Terran.SiegeTankUnsieged, Terran.Goliath, Protoss.Reaver) && ! unit.airborne)
+    // Fallback potshot steps are retreats by another name: the
+    // rich-army hold forbids them outright (owner order 2026-12-25).
+    transition(Fallback,  ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.reaverBackline(unit) && unit.isAny(Terran.SiegeTankUnsieged, Terran.Goliath, Protoss.Reaver) && ! unit.airborne)
     transition(Fallback,
-      Protoss.Dragoon(unit)
+      Protoss.Dragoon(unit) && ! FightOrFlee.richArmyHold(unit)
       && unit.agent.receivedPushPriority() < TrafficPriorities.Shove
       && unit.matchups.targetNearest.exists(unit.inRangeToAttack)
       && unit.matchups.threatsInFrames(unit.unitClass.framesToPotshot + 9).forall(_.isAny(Terran.Vulture, IsSpeedlot, Zerg.Zergling)))
-    transition(Fallback,  unit.isAny(Protoss.Archon, Protoss.Zealot) && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
+    transition(Fallback,  unit.isAny(Protoss.Archon, Protoss.Zealot) && ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
       && Combat.zealotFallbackApplies(
         speedlingsInRange = unit.matchups.targetsInRange.count(IsSpeedling),
         friendlyMelee = FightOrFlee.friendlyMeleeCount(unit)))

@@ -2,6 +2,7 @@ package Micro.Actions.Combat.Maneuvering
 
 import Lifecycle.With
 import Micro.Actions.Action
+import Micro.Actions.Combat.Decisionmaking.FightOrFlee
 import Micro.Actions.Combat.Tactics.Potshot
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -19,6 +20,12 @@ object Stealth extends Action {
     && unit.matchups.enemies.exists(e => e.complete && ! e.isWorker && e.attacksAgainst(unit) > 0))
   
   override protected def perform(unit: FriendlyUnitInfo): Unit = {
+    // Rich-army no-retreat (owner order 2026-12-25): at 190+ supply
+    // and 1200+ banked minerals a cloaked hull holds too - this
+    // delegate bypasses the FightOrFlee verdict entirely, so the
+    // gate lives here as well as in the decider.
+    if (FightOrFlee.richArmyHold(unit)) return
+
     lazy val impendingTurret = unit.matchups.enemies.exists(e =>
       Protoss.PhotonCannon(e)
       && unit.pixelDistanceEdge(e) + unit.topSpeed * e.remainingCompletionFrames < e.unitClass.sightPixels + 48
