@@ -121,24 +121,19 @@ final class FriendlyUnitInfo(base: bwapi.Unit, id: Int) extends BWAPICachedUnitP
   /** Slot error flag (owner order 2026-12-22 evening): an engage
     * formation exists for my squad but the current build has no
     * placement for me (arc found no walkable slot, my class
-    * produced none, or I joined after the last rebuild). Such
-    * hulls glue to their nearest mate (see stationEngage) instead
-    * of dressing onto a duplicated foreign slot, and must stay
-    * within a whisker of that mate. Derived, stateless. */
+    * produced none, or I joined after the last rebuild). Derived,
+    * stateless; diagnostic only (DetachedUnitAudit reads it).
+    * Slotless hulls station on None and travel falls to the intent
+    * destination (EriWave2 semantics, restored 2026-12-24): the old
+    * nearest-mate glue made two slotless hulls chase each other's
+    * pixels into a mutual wedge (Stardust dragoons f8715+, 28-frame
+    * Unstick metronome in main base). */
   def slotError           : Boolean                       = squad.flatMap(_.formationEngage).exists(_.apply(this).isEmpty)
-
-  private def nearestMatePixel: Option[Pixel] =
-    if (alliesSquad.isEmpty) None else Some(alliesSquad.minBy(_.pixelDistanceSquared(this.pixel)).pixel)
 
   def stationEngage       : Option[Pixel]                 = Micro.Formation.UnassignedFormation.stationFor(
     isDarkTemplar = exemptFromFormations,
     intentTerminus = intent.terminus,
-    fallback = Micro.Formation.UnassignedFormation.stationFallback(
-      own = formationEngage.flatMap(_(this)),
-      mate = nearestMatePixel,
-      engagePlacements = squad.flatMap(_.formationEngage).map(_.placements.values).getOrElse(Seq.empty),
-      disengagePlacements = squad.flatMap(_.formationDisengage).map(_.placements.values).getOrElse(Seq.empty),
-      ownPixel = this.pixel))
+    fallback = formationEngage.flatMap(_(this)))
   def stationDisengage    : Option[Pixel]                 =
     if (exemptFromFormations) None
     else formationDisengage.flatMap(_(this))

@@ -15,8 +15,9 @@ case class UnassignedFormation(slots: Map[UnitClass, Iterable[Pixel]], group: Fr
     if (classUnits.isEmpty) return Map.empty
 
     // Classes the arc produced no slots for assign nobody here;
-    // mate glue anchors them at read time. Loyalty reads the
-    // squad's previous-tick engage snapshot (Squad.prepareToRun).
+    // their station reads None at read time (slotError flag).
+    // Loyalty reads the squad's previous-tick engage snapshot
+    // (Squad.prepareToRun).
     val previous = group match {
       case squad: Tactic.Squads.Squad => squad.previousEngagePlacements
       case _ => Map.empty[FriendlyUnitInfo, Pixel]
@@ -35,8 +36,9 @@ case class UnassignedFormation(slots: Map[UnitClass, Iterable[Pixel]], group: Fr
     // No build-time guarantee pass (owner order 2026-12-22
     // evening): units the arc could not seat stay unplaced HERE
     // and are flagged at read time instead (FriendlyUnitInfo
-    // .slotError + nearest-mate glue in stationEngage) - a
-    // duplicated foreign slot made the failure invisible.
+    // .slotError; stationEngage then reads None and travel falls
+    // to the intent destination - EriWave2 semantics restored
+    // 2026-12-24).
     slots.keys.map(unitClass => assignOutwardFromCentroid(unitClass)).reduce(_ ++ _)
   }
 }
@@ -48,37 +50,26 @@ object UnassignedFormation {
    * outermost-slot-first nearest-unit assignment (the ancestor
    * algorithm). Units left over when slots run out stay
    * unassigned here; FriendlyUnitInfo flags them (slotError)
-   * and glues them to their nearest mate at read time. Empty
+   * and their station reads None, so travel falls to the intent
+   * destination (EriWave2 semantics - no mate pursuit). Empty
    * slots assign nobody.
    */
   /** Nearest produced placement to a pixel (pure kernel for the
     * suite): the guarantee-anchor picker shared by the assignment
-    * kernel and FriendlyUnitInfo.stationEngage fallback. */
+    * kernel and FriendlyUnitInfo.stationDisengage fallback. */
   def nearestPlacement(pixel: Pixel, placements: Iterable[Pixel]): Option[Pixel] =
     if (placements.isEmpty) None else Some(placements.minBy(_.pixelDistanceSquared(pixel)))
 
   /** Dark Templar station read (pure pixels for the suite): blades
     * raid on intent termini and are exempt from formations/slots -
-    * the fallback chain (mate glue included) is not consulted for
-    * them. Without the exemption, a slotless DT stations on its
-    * nearest mate's pixel: two sibling blades each chase the other
-    * and walk into each other for thousands of frames (DaQin rematch
-    * trace f8183-9011, Unstick loops, no shelling). By-name fallback:
-    * mate/placement scans never run for DTs. */
+    * the slot read is not consulted for them. The fallback (own
+    * placement only, EriWave2 semantics) is by-name: it never runs
+    * for DTs. The old mate-glue chain that lived here was removed
+    * 2026-12-24: two slotless hulls stationing on each other's
+    * pixels walk into each other for thousands of frames
+    * (DaQin DTs f8183-9011; Stardust dragoons f8715+). */
   def stationFor(isDarkTemplar: Boolean, intentTerminus: => Option[Pixel], fallback: => Option[Pixel]): Option[Pixel] =
     if (isDarkTemplar) intentTerminus else fallback
-
-  /** Station fallback chain (pure kernel for the suite): own
-    * placement, else nearest mate, else nearest produced
-    * placement of the engage formation, else of the disengage
-    * formation. Mate glue outranks a duplicated foreign slot.
-    * Arguments are by-name: the mate scan and placement scans run
-    * only when every earlier link missed (the dressed case). */
-  def stationFallback(own: => Option[Pixel], mate: => Option[Pixel], engagePlacements: => Iterable[Pixel],
-                      disengagePlacements: => Iterable[Pixel], ownPixel: Pixel): Option[Pixel] =
-    own.orElse(mate)
-      .orElse(nearestPlacement(ownPixel, engagePlacements))
-      .orElse(nearestPlacement(ownPixel, disengagePlacements))
 
   /** Loyalty eligibility radius: a candidate slot within this
     * distance of a unit's previous slot counts as the same slot
@@ -129,9 +120,9 @@ object UnassignedFormation {
       }
     }
     // Leftovers stay unassigned at build time (owner order
-    // 2026-12-22 evening): FriendlyUnitInfo.slotError flags them
-    // and stationEngage glues them to their nearest mate instead
-    // of dressing onto a duplicated foreign slot.
+    // 2026-12-22 evening): FriendlyUnitInfo.slotError flags them;
+    // their station reads None (no mate pursuit, no duplicated
+    // foreign slot).
     assigned.toMap
   }
 
@@ -146,7 +137,7 @@ object UnassignedFormation {
     * order through the cheapest contiguous window. Window cost is
     * placed pairs (with the same bounded loyalty bonus as greedy)
     * plus each unplaced hull's distance to its nearest slot, so
-    * windows compete on total travel including glue distances.
+    * windows compete on total travel including unplaced distances.
     * None when the centroids coincide (pack among its slots). */
   private def assignTangent(unitPixels: Seq[Pixel], slotPixels: Seq[Pixel], previousSlots: Seq[Option[Pixel]]): Option[Map[Int, Pixel]] = {
     val unitCentroid = unitPixels.foldLeft(Pixel(0, 0))(_ + _) / unitPixels.size
