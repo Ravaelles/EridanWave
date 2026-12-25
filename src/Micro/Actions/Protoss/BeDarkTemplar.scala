@@ -4,10 +4,13 @@ import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Points.Pixel
 import Micro.Actions.Action
+import Micro.Actions.Protoss.DarkTemplar.{DTAvoidCannon, DarkTemplarEvade}
 import Micro.Agency.{Commander, UnitBehavior}
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import ProxyBwapi.UnitTracking.AliveEnemyTargets
+import Utilities.Time.Seconds
+import Utilities.?
 
 object BeDarkTemplar extends Action with UnitBehavior {
 
@@ -94,6 +97,23 @@ object BeDarkTemplar extends Action with UnitBehavior {
         })
     }
 
+    // Detectors outrank the hunt (owner order 2026-12-24, EriWave2
+    // port): a seen Templar is a dead Templar. The evade runs first
+    // (latched band past detector sight, Overlord memories included),
+    // then the detected retreat runs directly away from the army -
+    // never homeward through the guns that found it - then exposed
+    // unfinished cannons die, then completed cannons own their ring
+    // (slide along it, never into reach). Skipped when the worker
+    // swing above already claimed this frame's attack: the order is
+    // issued, the flee owns the next frame. The lone-detector hold
+    // inside DarkTemplarEvade keeps the hunt under a harmless eye.
+    if (unit.agent.toAttack.isEmpty) {
+      if (evadeDetector(unit)) return
+      if (detectedRetreat(unit)) return
+      if (snipeUnfinishedCannon(unit)) return
+      if (DTAvoidCannon.run(unit)) return
+    }
+
     if (unit.agent.toAttack.isEmpty && unit.readyForAttackOrder && With.enemies.exists(_.isTerran)) {
       val mines = unit.matchups.threats.filter(Terran.SpiderMine)
       if (mines.nonEmpty) {
@@ -149,10 +169,17 @@ object BeDarkTemplar extends Action with UnitBehavior {
     // completed enemy building in matchups (town hall included;
     // review fix - the old weakest-building pick chased a low-HP
     // pylon under construction anywhere in the zone, and
-    // under-construction shells are not the base).
+    // under-construction shells are not the base). Buildings a
+    // completed cannon already covers (or a likely detector sees)
+    // are struck from the list (owner order 2026-12-24, EriWave2):
+    // walking to them enters the gun's reach, the ring/evade owns
+    // the arrival frame, and the blade trades Approach/Retreat
+    // forever - it shells the buildings outside cannon coverage
+    // instead, sliding along the ring to reach them.
     if (unit.agent.toAttack.isEmpty && arrivedAtRaidTerminus(unit)) {
       Maff.minBy(unit.matchups.enemies.view.filter(t =>
-        t.alive && t.complete && t.unitClass.isBuilding && AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t)))(t => unit.pixelDistanceEdge(t))
+        t.alive && t.complete && t.unitClass.isBuilding && AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t)
+          && !cannonProtected(unit, t) && !coveredByDetector(unit, t)))(t => unit.pixelDistanceEdge(t))
         .foreach(target => {
           unit.agent.toAttack = Some(target)
           unit.agent.act(this)
@@ -160,6 +187,185 @@ object BeDarkTemplar extends Action with UnitBehavior {
         })
     }
   }
+
+  // ---- Detector evade / detected retreat / unfinished-cannon snipe
+  // (owner order 2026-12-24, EriWave2 port; pure kernels in
+  // DarkTemplarEvade, thin game seams here). ----
+
+  private def shieldsDown(unit: FriendlyUnitInfo): Int =
+    unit.unitClass.maxShields - unit.shieldPoints
+
+  private def attackerNear(unit: FriendlyUnitInfo): Boolean =
+    unit.matchups.threats.exists(t =>
+      t.canAttack(unit) && unit.tileDistanceEdge(t) < DarkTemplarEvade.holdVsDetectorTiles)
+
+  /** Shots landed (recent damage) - this tree has no BWAPI
+    * isUnderAttack read; two seconds matches visibleToOpponents. */
+  private def underAttackRecent(unit: FriendlyUnitInfo): Boolean =
+    unit.lastUnderAttackLessThanAgo(Seconds(2)())
+
+  /** Likely detectors owning ground: seen, or a non-visible
+    * Overlord inside its fifteen-second memory. Mines are not
+    * eyes; unfinished buildings do not detect yet. */
+  private def detectorPool(unit: FriendlyUnitInfo): Seq[UnitInfo] =
+    unit.matchups.groupVs.detectors.filter(d =>
+      (d.likelyStillThere || (Zerg.Overlord(d) && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen)))) &&
+        !Terran.SpiderMine(d) && !DarkTemplarEvade.isUnfinished(d.complete)).toSeq
+
+  private def evadeDetector(unit: FriendlyUnitInfo): Boolean = {
+    // Lone detector, full shields, nothing that can punish: hold the
+    // hunt instead of running - the reveal costs nothing yet.
+    if (DarkTemplarEvade.shouldHoldVsDetector(shieldsDown(unit), attackerNear(unit))) return false
+
+    // Retreat only on ground truth: proximity to a remembered eye never
+    // runs the hull off - only a burning tile or shots landed mean the
+    // hide is blown.
+    if (!unit.tile.enemyDetected && !underAttackRecent(unit)) return false
+
+    // Attackers outrank detectors: a visible enemy that can actually hit
+    // us inside thirteen tiles is the run trigger, not the Overlord
+    // watching it happen - flee the guns, then the eyes.
+    if (Maff.minBy(unit.matchups.threats.filter(t =>
+      t.visible && t.canAttack(unit) &&
+        DarkTemplarEvade.shouldFleeAttacker(unit.pixelDistanceEdge(t) * Maff.inv32)))(
+      unit.pixelDistanceEdge(_)).exists(attacker => fleeAway(unit, attacker.pixel, "DarkTemplarEvade"))) return true
+
+    // Latched, nearest detector only: the latch is per-unit state, so one
+    // call per frame keeps it consistent. Fleeing the nearest is the
+    // right move in the common single-Overlord case anyway.
+    Maff.minBy(detectorPool(unit))(unit.pixelDistanceEdge(_)).exists(detector =>
+      DarkTemplarEvade.evadeLatched(unit.id, unit.pixelDistanceEdge(detector), detector.sightPixels.toDouble) &&
+        fleeAway(unit, detector.pixel, "DarkTemplarEvade"))
+  }
+
+  /**
+   * Detected retreat: a revealed or shot Templar whose cloak no longer
+   * protects it runs directly away from the enemy army - never toward
+   * home, whose road leads through the guns that found it. The
+   * lone-detector hold stays; no army in sight (an unseen eye only):
+   * the safety fallback stands.
+   */
+  private def detectedRetreat(unit: FriendlyUnitInfo): Boolean = {
+    if (!DarkTemplarEvade.shouldRetreatDetected(
+      unit.tile.enemyDetected, underAttackRecent(unit), shieldsDown(unit), attackerNear(unit))) return false
+
+    val army = unit.matchups.threats.view.filter(t => t.alive && t.unitClass.isWarrior)
+    if (army.nonEmpty) return fleeAway(unit, Maff.centroid(army.map(_.pixel).toSeq), "DarkTemplarRetreat")
+
+    unit.agent.toAttack = None
+    unit.agent.act("DarkTemplarRetreat")
+    val dest = ?(unit.agent.safety.walkable, unit.agent.safety, unit.agent.safety.walkablePixel)
+    unit.agent.decision.set(dest)
+    Commander.move(unit)
+
+    true
+  }
+
+  /**
+   * Unfinished cannon snipe (owner order, BetaStar loss): the
+   * nearest EXPOSED enemy Photon Cannon not yet complete dies
+   * first - exposed means the nearest COMPLETED cannon stands
+   * over eight tiles from it (no live gun covers its warp), at
+   * any range from this hull. A morphing shell is neither gun
+   * nor eye yet, and letting it complete hands the raid's
+   * ground to live detection. Completion is the BWAPI
+   * isCompleted flag (`complete`) - percent arithmetic on raw
+   * remaining-build-time misread warp-ins as completed guns.
+   */
+  private def snipeUnfinishedCannon(unit: FriendlyUnitInfo): Boolean = {
+    val completedCannons = With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && Protoss.PhotonCannon(e) && e.complete)
+    def nearestCompletedEdge(cannon: UnitInfo): Double =
+      completedCannons.view.map(g => cannon.tileDistanceEdge(g))
+        .foldLeft(Double.PositiveInfinity)((a, d) => math.min(a, d))
+    Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.totalHealth >= 1 && Protoss.PhotonCannon(e) &&
+        DarkTemplarEvade.isUnfinished(e.complete) &&
+        DarkTemplarEvade.cannonExposed(nearestCompletedEdge(e))))(
+      unit.pixelDistanceEdge(_)).exists(cannon => {
+      unit.agent.toAttack = Some(cannon)
+      unit.agent.act("DarkTemplarCannon")
+      if (unit.inRangeToAttack(cannon)) Commander.attack(unit)
+      else {
+        val dest = cannon.pixel
+        unit.agent.decision.set(dest)
+        Commander.move(unit)
+      }
+
+      true
+    })
+  }
+
+  /**
+   * Run straight off a threat, dropping the target first: a stale target
+   * would drag the hunt (and Combat) straight back under the guns next
+   * frame. Five tiles minimum (owner order), wound-scaled up to three
+   * more - a real retreat, never a step to the next re-engagement.
+   */
+  private def fleeAway(unit: FriendlyUnitInfo, threatPixel: Pixel, label: String): Boolean = {
+    unit.agent.toAttack = None
+    unit.agent.act(label)
+    val woundMarginPx = DarkTemplarEvade.woundEscapeMarginTiles(unit.totalHealth, unit.unitClass.maxTotalHealth) * 32.0
+    var away = unit.pixel.project(threatPixel, -(5.0 * 32.0 + woundMarginPx))
+    // Never flee onto another gun: if the destination lands inside any
+    // completed cannon's keep-out ring, recompute it from the CLUSTER
+    // centroid - one stable direction out of the whole nest, never a
+    // per-cannon bend that flips sign frame to frame as the nearest
+    // gun alternates.
+    val cannons = With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && DTAvoidCannon.isCompletedCannon(e) &&
+        unit.pixelDistanceEdge(e) <= 15.0 * 32.0).toSeq
+    if (cannons.nonEmpty) {
+      val centroid = Pixel(
+        cannons.map(_.pixel.x).sum / cannons.size,
+        cannons.map(_.pixel.y).sum / cannons.size)
+      val clusterRadiusPx = cannons.map(_.pixel.pixelDistance(centroid)).reduceOption(_ max _).getOrElse(0.0)
+      val ringPx = DTAvoidCannon.keepOutTiles * 32.0 + clusterRadiusPx +
+        cannons.map(DTAvoidCannon.halfExtentPx).max + DTAvoidCannon.halfExtentPx(unit) + woundMarginPx
+      if (away.pixelDistance(centroid) < ringPx) {
+        val dx = unit.pixel.x - centroid.x
+        val dy = unit.pixel.y - centroid.y
+        val len = math.max(1.0, math.hypot(dx, dy))
+        val (dirX, dirY) =
+          if (len > 1.0) (dx / len, dy / len)
+          else {
+            val ax = away.x - centroid.x
+            val ay = away.y - centroid.y
+            val alen = math.max(1.0, math.hypot(ax, ay))
+            (ax / alen, ay / alen)
+          }
+        away = Pixel(
+          (centroid.x + dirX * ringPx).toInt,
+          (centroid.y + dirY * ringPx).toInt)
+      }
+    }
+    val dest = ?(away.walkable, away, away.walkablePixel)
+    unit.agent.decision.set(dest)
+    Commander.move(unit)
+
+    true
+  }
+
+  /**
+   * Cannon-protected target (thin game seam over the kernel): some
+   * completed enemy Photon Cannon - remembered behind fog of war
+   * counts exactly like a seen one - already covers this ground, so
+   * walking to the target here ends inside that cannon's reach and
+   * the ring/evade loop re-arms on arrival. Struck from the pick:
+   * the blade chooses a target it can swing at from safe ground.
+   */
+  private def cannonProtected(unit: FriendlyUnitInfo, target: UnitInfo): Boolean =
+    With.units.enemy.exists(gun =>
+      gun.alive && gun.likelyStillThere && DTAvoidCannon.isCompletedCannon(gun) &&
+        DarkTemplarEvade.isProtected(
+          unit.tileDistanceEdge(target),
+          target.tileDistanceEdge(gun),
+          gun.pixelRangeAgainst(unit) * Maff.inv32))
+
+  private def coveredByDetector(unit: FriendlyUnitInfo, target: UnitInfo): Boolean =
+    DarkTemplarEvade.underDetection(
+      target.pixel,
+      detectorPool(unit).map(d => (d.pixel, d.sightPixels.toDouble)))
 
   // Latched arrival termini by unit (reset per game from
   // CherryVis.initialize, the diagnostics reset seam).
