@@ -3,7 +3,7 @@ package Micro.Actions.Combat
 import Lifecycle.With
 import Micro.Actions.Action
 import Micro.Actions.Basic.WorkerCombatSupport
-import Micro.Actions.Combat.Decisionmaking.{Cast, Follow, Root}
+import Micro.Actions.Combat.Decisionmaking.{Cast, FightOrFlee, Follow, Root}
 import Micro.Actions.Combat.Maneuvering.{AlwaysAttackInRange, AvoidDarkTemplar, AvoidLurkers, Retreat, Stealth, WorkerAvoidDT}
 import Micro.Actions.Combat.Spells.Stim
 import Micro.Actions.Combat.Tactics._
@@ -22,8 +22,12 @@ object Fight extends Action {
 
     // Miners are not a combat squad: unsupported workers withdraw
     // instead of trading alone after the army disengages (worker
-    // rushes opt out explicitly).
-    if (unit.isWorker && With.blackboard.workerRushers() == 0 && ! WorkerCombatSupport.supported(unit)) {
+    // rushes opt out explicitly). At a rich bank (190+ supply,
+    // 1200+ minerals) even workers hold - the rich-army no-retreat
+    // order covers every hull in this chain (owner order
+    // 2026-12-25); Agent-level survival drivers (shuttle/corsair)
+    // keep their own doctrines above this chain.
+    if (unit.isWorker && With.blackboard.workerRushers() == 0 && ! WorkerCombatSupport.supported(unit) && ! FightOrFlee.richArmyHold(unit)) {
       Retreat(unit)
 
       return

@@ -156,10 +156,14 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
 
     transition(Aim,       ! unit.canMove)
     transition(Dodge,     unit.agent.receivedPushPriority() >= TrafficPriorities.Dodge)
-    transition(Abuse,     unit.unitClass.abuseAllowed && unit.agent.receivedPushPriority() == TrafficPriorities.Freedom && unit.matchups.targetNearest.exists(canAbuse) && (hasSpacetimeToPoke || allThreatsAbusable) && (shouldRetreat || framesUntilShot < unit.cooldownMaxAirGround))
+    // Abuse/Scavenge step back by design (abuse() delegates Retreat
+    // to keep the range edge): forbidden under the rich-army hold
+    // like Fallback above (owner order 2026-12-25, HaoPan rematch
+    // audit: Abuse/Retreat leaves inside rich windows).
+    transition(Abuse,     ! FightOrFlee.richArmyHold(unit) && unit.unitClass.abuseAllowed && unit.agent.receivedPushPriority() == TrafficPriorities.Freedom && unit.matchups.targetNearest.exists(canAbuse) && (hasSpacetimeToPoke || allThreatsAbusable) && (shouldRetreat || framesUntilShot < unit.cooldownMaxAirGround))
     transition(SuperKite, unit.isAny(Terran.Wraith, Zerg.Mutalisk))
     transition(Scavenge,
-      ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
+      ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
       && target.exists(_.matchups.framesToLive > unit.matchups.framesToLive)
       && unit.matchups.threatDeepest.exists(t => unit.canAttack(t) && unit.pixelRangeAgainst(t) >= t.pixelRangeAgainst(unit))
       && unit.totalHealth * 2.0 <= group.meanAttackerHealth
