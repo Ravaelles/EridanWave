@@ -124,6 +124,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
             if ( ! unit.canMove)                                    Fight
       else  if (unit.agent.shouldFight && target.isDefined)         Fight
       else  if (FightOrFlee.committedToStatic(unit))               Fight
+      else  if (FightOrFlee.suicideVsBuilding(unit))               Fight
       else  if (safePassage && target.exists(unit.inRangeToAttack)) Fight
       else  if (safePassage)                                        Walk
       else  if ( ! unit.intent.canFlee)                             Walk
@@ -152,7 +153,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     transition(Abuse,     unit.unitClass.abuseAllowed && unit.agent.receivedPushPriority() == TrafficPriorities.Freedom && unit.matchups.targetNearest.exists(canAbuse) && (hasSpacetimeToPoke || allThreatsAbusable) && (shouldRetreat || framesUntilShot < unit.cooldownMaxAirGround))
     transition(SuperKite, unit.isAny(Terran.Wraith, Zerg.Mutalisk))
     transition(Scavenge,
-      ! FightOrFlee.committedToStatic(unit)
+      ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
       && target.exists(_.matchups.framesToLive > unit.matchups.framesToLive)
       && unit.matchups.threatDeepest.exists(t => unit.canAttack(t) && unit.pixelRangeAgainst(t) >= t.pixelRangeAgainst(unit))
       && unit.totalHealth * 2.0 <= group.meanAttackerHealth
@@ -163,7 +164,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       && unit.agent.receivedPushPriority() < TrafficPriorities.Shove
       && unit.matchups.targetNearest.exists(unit.inRangeToAttack)
       && unit.matchups.threatsInFrames(unit.unitClass.framesToPotshot + 9).forall(_.isAny(Terran.Vulture, IsSpeedlot, Zerg.Zergling)))
-    transition(Fallback,  ! FightOrFlee.committedToStatic(unit) && unit.isAny(Protoss.Archon, Protoss.Zealot)
+    transition(Fallback,  ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit) && unit.isAny(Protoss.Archon, Protoss.Zealot)
       && Combat.zealotFallbackApplies(
         speedlingsInRange = unit.matchups.targetsInRange.count(IsSpeedling),
         friendlyMelee = FightOrFlee.friendlyMeleeCount(unit)))

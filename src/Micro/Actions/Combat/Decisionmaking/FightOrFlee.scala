@@ -40,6 +40,7 @@ object FightOrFlee extends Action {
     decide(true,  "Static",     () => ! u.canMove)
     decide(true,  "Committed",  () => u.agent.commit)
     decide(true,  "StaticCommit", () => committedToStatic(u))
+    decide(true,  "SuicideVsBuilding", () => suicideVsBuilding(u))
     decide(true,  "YOLO",       () => With.yolo.active && IsWarrior(u))
     decide(true,  "Irradiated", () => u.painfullyIrradiated)
     decide(true,  "Safe",       () => u.battle.exists( ! _.enemy.canAttackIfVisible(u)))
@@ -124,6 +125,15 @@ object FightOrFlee extends Action {
     decide(true,  "DragoonKite", () => Protoss.Dragoon(u)
       && u.matchups.threatDeepest.exists(threat => dragoonKiteApplies(isDragoon = true,
         rangeAdvantageTiles = (u.pixelRangeAgainst(threat) - threat.pixelRangeAgainst(u)) * Maff.inv32)))
+
+    // Squad retreat follow (owner order 2026-12-24): when every
+    // ranged warrior in this squad is already in the Flee
+    // technique, the melee followers leave with them instead of
+    // fighting on stranded (zealot DuelCommit/Engage flicker
+    // while its dragoons withdrew). Fallback potshot steps are
+    // not retreats - only the Flee technique counts, so a kiting
+    // dragoon does not drag its zealots around.
+    decide(false, "SquadRetreatFollow", () => squadRetreatFollow(u))
 
     // Base anchor: far from the main base with a small weak army,
     // walk home instead of fighting at the choke.
@@ -277,6 +287,42 @@ object FightOrFlee extends Action {
     if (fromSquad > 0) fromSquad
     else unit.matchups.enemies.count(e => e.alive && e.isEnemyOf(unit) && ! e.unitClass.isFlyer && e.unitClass.melee)
   }
+
+  /** Squad-retreat-follow kernel (pure counts for the suite):
+    * melee warrior whose ranged squadmates are ALL already in the
+    * Flee technique - unanimity is the gate, so one kiting or
+    * potshotting dragoon never drags the zealots. */
+  def squadRetreatFollowApplies(isMeleeWarrior: Boolean, rangedSquadmates: Int, rangedRetreating: Int): Boolean =
+    isMeleeWarrior && rangedSquadmates >= 1 && rangedRetreating == rangedSquadmates
+
+  /** Squad-retreat-follow seam: melee hull in a squad whose ranged
+    * warriors are unanimously fleeing. */
+  def squadRetreatFollow(unit: FriendlyUnitInfo): Boolean = {
+    if ( ! unit.unitClass.isWarrior || ! unit.unitClass.melee) return false
+    val ranged = unit.squad.map(_.units.view
+      .filter(u2 => u2.alive && u2.unitClass.isWarrior && u2.unitClass.ranged && u2.id != unit.id)).getOrElse(Seq.empty)
+    val retreating = ranged.count(_.agent.combat.technique == Techniques.Flee)
+    squadRetreatFollowApplies(isMeleeWarrior = true, rangedSquadmates = ranged.size, rangedRetreating = retreating)
+  }
+
+  /** Suicide-vs-building radius, in edge tiles (owner order
+    * 2026-12-24): touching distance to any enemy building. */
+  val suicideVsBuildingTiles: Double = 0.5
+
+  /** SuicideVsBuilding kernel (pure tiles for the suite): a melee
+    * warrior already at an enemy building's wall finishes it -
+    * no retreat verdict flickers it off the face. */
+  def suicideVsBuildingApplies(isMeleeWarrior: Boolean, nearestEnemyBuildingTiles: Double): Boolean =
+    isMeleeWarrior && nearestEnemyBuildingTiles <= suicideVsBuildingTiles
+
+  /** SuicideVsBuilding seam (shared with Combat's guards). */
+  def suicideVsBuilding(unit: FriendlyUnitInfo): Boolean =
+    suicideVsBuildingApplies(unit.unitClass.isWarrior && unit.unitClass.melee, nearestEnemyBuildingTiles(unit))
+
+  private def nearestEnemyBuildingTiles(unit: FriendlyUnitInfo): Double =
+    unit.matchups.enemies.view
+      .filter(e => e.alive && e.isEnemyOf(unit) && e.unitClass.isBuilding)
+      .map(unit.pixelDistanceEdge(_) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
 
   private def nearestStaticTiles(unit: FriendlyUnitInfo): Double =
     unit.matchups.enemies.view

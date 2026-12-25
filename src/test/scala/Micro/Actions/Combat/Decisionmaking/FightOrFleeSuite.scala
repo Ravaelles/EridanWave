@@ -93,6 +93,32 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! FightOrFlee.dragoonKiteApplies(isDragoon = false, rangeAdvantageTiles = 3.0))
   }
 
+  test("melee followers retreat when every ranged squadmate is already fleeing") {
+    // Owner order 2026-12-24: dragoons leaving the fight must not
+    // strand the zealots mid-field without support - and zealots
+    // must not chase potshot-steps (Fallback) frame by frame.
+    // The gate is unanimity: every ranged warrior in the squad in
+    // the Flee technique (kernel counts only arrive already-gated).
+    assert(FightOrFlee.squadRetreatFollowApplies(isMeleeWarrior = true, rangedSquadmates = 2, rangedRetreating = 2))
+    assert(FightOrFlee.squadRetreatFollowApplies(isMeleeWarrior = true, rangedSquadmates = 1, rangedRetreating = 1))
+    assert( ! FightOrFlee.squadRetreatFollowApplies(isMeleeWarrior = true, rangedSquadmates = 2, rangedRetreating = 1))
+    assert( ! FightOrFlee.squadRetreatFollowApplies(isMeleeWarrior = true, rangedSquadmates = 0, rangedRetreating = 0))
+    assert( ! FightOrFlee.squadRetreatFollowApplies(isMeleeWarrior = false, rangedSquadmates = 2, rangedRetreating = 2))
+  }
+
+  test("a melee hull touching an enemy building finishes it instead of judgment-fleeing") {
+    // Owner order 2026-12-24 (SuicideVsBuilding): inside half a
+    // tile of any enemy building the hull is already spending
+    // swings on it - retreat verdicts flicker it off the wall
+    // face for free damage. The wider static-commit (2.5 tiles
+    // vs defenses) stays the outer ring; this is the inner one.
+    assert(FightOrFlee.suicideVsBuildingApplies(isMeleeWarrior = true, nearestEnemyBuildingTiles = 0.5))
+    assert(FightOrFlee.suicideVsBuildingApplies(isMeleeWarrior = true, nearestEnemyBuildingTiles = 0.0))
+    assert( ! FightOrFlee.suicideVsBuildingApplies(isMeleeWarrior = true, nearestEnemyBuildingTiles = 0.51))
+    assert( ! FightOrFlee.suicideVsBuildingApplies(isMeleeWarrior = true, nearestEnemyBuildingTiles = Double.PositiveInfinity))
+    assert( ! FightOrFlee.suicideVsBuildingApplies(isMeleeWarrior = false, nearestEnemyBuildingTiles = 0.0))
+  }
+
   test("a healthy reaver behind the centroid does not retreat from a fight it is not in") {
     // Owner order 2026-12-24: shieldWound <= 17, scarab cooldown
     // essentially ready (<= 5), and the reaver farther (ground
