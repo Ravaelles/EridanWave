@@ -42,6 +42,21 @@ object DuelCommit extends Action with UnitBehavior {
       // the single enemy; shielded case: faster kill, less return dps).
       // Nonempty here: the kernel only holds with an enemy inside 2.
       val target = within2.minBy(t => (t.totalHealth, unit.pixelDistanceEdge(t)))
+      // Already committed to this exact foe (review fix 2026-12-25,
+      // Crona trace: zealots hung at DuelCommit-only chains for
+      // 1000+ frames): register the target for Combat follow-through
+      // and do NOT re-claim the frame - reissuing the attack order
+      // every ready cycle starved Combat's force movement, so a
+      // kiting ling around the mineral line pinned the zealot in
+      // place shuffling against the minerals. Combat owns the chase
+      // (separation/pathing forces) from here; DuelCommit re-fires
+      // only for a NEW pick once the hull is free again.
+      if (unit.orderTarget.contains(target)) {
+        unit.agent.toAttack = Some(target)
+
+        return
+      }
+
       unit.agent.toAttack = Some(target)
       unit.agent.act(this)
       Commander.attack(unit)

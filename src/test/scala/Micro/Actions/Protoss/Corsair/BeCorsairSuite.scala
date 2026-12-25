@@ -5,14 +5,26 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class BeCorsairSuite extends AnyFunSuite {
 
-  test("a dying corsair turns at ten tiles, a fresh one skates at three") {
-    assert(BeCorsair.fleeTurnTiles(healthFraction = 0.2) == 10.0)
-    assert(BeCorsair.fleeTurnTiles(healthFraction = 0.34) == 10.0)
-    assert(BeCorsair.fleeTurnTiles(healthFraction = 0.35) == 3.0)
-    assert(BeCorsair.fleeTurnTiles(healthFraction = 0.9) == 3.0)
-    assert(BeCorsair.fleeApplies(healthFraction = 0.2, nearestThreatTiles = 9.0))
-    assert( ! BeCorsair.fleeApplies(healthFraction = 0.9, nearestThreatTiles = 9.0))
-    assert(BeCorsair.fleeApplies(healthFraction = 0.9, nearestThreatTiles = 3.0))
+  test("flee trigger is the gun reach plus the wound margin, latched until clear") {
+    // Owner order 2026-12-25: flee from enemy ground units much
+    // earlier - at their reach plus woundPercentBonus(0, 10) -
+    // instead of the old range-blind 3t-fresh turn line that let
+    // a fresh Corsair skate inside hydralisk reach before turning.
+    assert(BeCorsair.fleeTriggerTiles(worstThreatRangeTiles = 4.0, woundMarginTiles = 0.0) == 4.0)
+    assert(BeCorsair.fleeTriggerTiles(worstThreatRangeTiles = 4.0, woundMarginTiles = 10.0) == 14.0)
+    assert(BeCorsair.fleeTriggerTiles(worstThreatRangeTiles = 7.0, woundMarginTiles = 2.5) == 9.5)
+    assert(BeCorsair.fleeApplies(nearestThreatTiles = 4.0, triggerTiles = 4.0))
+    assert( ! BeCorsair.fleeApplies(nearestThreatTiles = 4.1, triggerTiles = 4.0))
+    assert(BeCorsair.fleeApplies(nearestThreatTiles = 13.9, triggerTiles = 14.0))
+    // Latch: enters at the trigger, holds inside the band, releases
+    // two tiles past it; a fresh hull past the trigger never flees.
+    BeCorsair.reset()
+    assert(BeCorsair.fleeLatched(unitId = 771, nearestThreatTiles = 4.0, triggerTiles = 4.0))
+    assert(BeCorsair.fleeLatched(unitId = 771, nearestThreatTiles = 5.9, triggerTiles = 4.0))
+    assert( ! BeCorsair.fleeLatched(unitId = 771, nearestThreatTiles = 6.1, triggerTiles = 4.0))
+    assert( ! BeCorsair.fleeLatched(unitId = 771, nearestThreatTiles = 5.0, triggerTiles = 4.0))
+    assert( ! BeCorsair.fleeLatched(unitId = 772, nearestThreatTiles = 5.0, triggerTiles = 4.0))
+    BeCorsair.reset()
   }
 
   test("flee focus is the centroid of the three nearest threats inside ten tiles") {

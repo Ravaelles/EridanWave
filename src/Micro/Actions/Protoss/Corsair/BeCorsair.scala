@@ -28,13 +28,36 @@ object BeCorsair {
   /** Flee focus hull count: the three nearest guns set the run. */
   val fleeFocusFoes: Int = 3
 
-  /** Turn distance by hull state: dying hulls turn at ten tiles,
-    * fresh ones skate at three. */
-  def fleeTurnTiles(healthFraction: Double): Double =
-    if (healthFraction < 0.35) 10.0 else 3.0
+  /**
+   * Flee trigger (pure tiles for the suite, owner order 2026-12-25):
+   * the worst answering gun's reach plus a wound-scaled margin
+   * (unit.woundPercentBonus(0, 10) at the seam). The old hull-state
+   * turn lines (3t fresh / 10t dying, range-blind) let a fresh
+   * Corsair skate INSIDE a hydralisk's four-tile reach before
+   * turning - and it turned back in the moment the turn line
+   * released. Fleeing starts at the gun's edge now, earlier the
+   * more wounded the hull, and the latch below holds the run
+   * until clear past the trigger.
+   */
+  def fleeTriggerTiles(worstThreatRangeTiles: Double, woundMarginTiles: Double): Double =
+    worstThreatRangeTiles + woundMarginTiles
 
-  def fleeApplies(healthFraction: Double, nearestThreatTiles: Double): Boolean =
-    nearestThreatTiles <= fleeTurnTiles(healthFraction)
+  def fleeApplies(nearestThreatTiles: Double, triggerTiles: Double): Boolean =
+    nearestThreatTiles <= triggerTiles
+
+  /** Flee latch release margin past the trigger, in tiles. */
+  val fleeReleaseMarginTiles: Double = 2.0
+
+  private val fleeingLatch = new Latch
+
+  /** Latched flee (per-unit state): enters at the trigger, holds
+    * until clear past trigger + margin - no two-frame alternation
+    * between the flee claim and the Fight chain walking back in. */
+  def fleeLatched(unitId: Int, nearestThreatTiles: Double, triggerTiles: Double): Boolean =
+    fleeingLatch(unitId,
+      fires = fleeApplies(nearestThreatTiles, triggerTiles),
+      releases = nearestThreatTiles > triggerTiles + fleeReleaseMarginTiles,
+      initial = fleeApplies(nearestThreatTiles, triggerTiles))
 
   /** Flee focus (pure pixels for the suite): centroid of the
     * three nearest foes inside ten tiles; none in range, no flee. */
@@ -160,6 +183,7 @@ object BeCorsair {
   def reset(): Unit = {
     stillByUnit.clear()
     lastPixelByUnit.clear()
+    fleeingLatch.reset()
   }
 
   def run(unit: FriendlyUnitInfo): Boolean = {
@@ -173,20 +197,23 @@ object BeCorsair {
     stillByUnit(unit.id) = stillFrames
     lastPixelByUnit(unit.id) = unit.pixel
 
-    val healthFraction = unit.totalHealth.toDouble / Math.max(1, unit.unitClass.maxTotalHealth)
-
-    // Ranged-threat flee first: break off inside gun reach. The
-    // claim fires only with a focus to run from - never claim
-    // without issuing an order.
+    // Ranged-threat flee first: break off at the gun's reach plus
+    // the wound-scaled margin (owner order 2026-12-25), latched
+    // until clear past it. The claim fires only with a focus to
+    // run from - never claim without issuing an order.
     val threats = unit.matchups.enemies.view.filter(e =>
       e.alive && AliveEnemyTargets.isValidTargetFor(unit, e) && e.canAttack(unit)).toSeq
     val nearestThreatTiles = threats.view
       .map(e => unit.pixelDistanceEdge(e) * Maff.inv32)
       .reduceOption((a: Double, b: Double) => Math.min(a, b)).getOrElse(Double.PositiveInfinity)
+    val worstThreatRangeTiles = threats.view
+      .map(e => e.pixelRangeAgainst(unit) * Maff.inv32)
+      .reduceOption(_ max _).getOrElse(0.0)
+    val triggerTiles = fleeTriggerTiles(worstThreatRangeTiles, unit.woundPercentBonus(0.0, 10.0))
     val focus = fleeFocus(unit.pixel, threats.map(_.pixel))
-    if (fleeApplies(healthFraction, nearestThreatTiles) && focus.isDefined) {
+    if (fleeLatched(unit.id, nearestThreatTiles, triggerTiles) && focus.isDefined) {
       val dest = focus.get.project(unit.pixel, focus.get.pixelDistance(unit.pixel) + 10 * 32.0).clamp(32)
-      unit.agent.act("BeCorsair")
+      unit.agent.act("CorsairFlee")
       unit.agent.decision.set(dest)
       Commander.move(unit)
 
@@ -210,7 +237,7 @@ object BeCorsair {
           .map(older => Separation.awayFrom(unit.pixel, older.pixel, spreadMinTiles).clamp(32))
       }
     if (spreadDest.isDefined) {
-      unit.agent.act("BeCorsair")
+      unit.agent.act("CorsairSpread")
       unit.agent.decision.set(spreadDest.get)
       Commander.move(unit)
 
@@ -232,7 +259,7 @@ object BeCorsair {
         releases = unit.cooldownLeft == 0 || ! duelingNow)
       if (dance) {
         claimed = true
-        unit.agent.act("BeCorsair")
+        unit.agent.act("CorsairDance")
         val minTiles = 3.0 + unit.woundPercent() * 2.0
         if (distTiles < minTiles) {
           val dest = overlord.pixel.project(unit.pixel,
@@ -270,7 +297,7 @@ object BeCorsair {
       stallDestination(prey.map(_.pixel), relocateDest(unit.id, enemyBasePixels))
         .filter(dest => stallDestinationFarEnough(unit.pixelDistanceCenter(dest) * Maff.inv32))
         .foreach(dest => {
-          unit.agent.act("BeCorsair")
+          unit.agent.act("CorsairStall")
           unit.agent.decision.set(dest)
           prey match {
             // Squad-owned: fly the destination this frame; the squad
@@ -296,7 +323,7 @@ object BeCorsair {
     // within eighteen tiles (the hunt owns it).
     if (relocateApplies(unit)) {
       relocateDest(unit.id, enemyBasePixels).foreach(dest => {
-        unit.agent.act("BeCorsair")
+        unit.agent.act("CorsairRelocate")
         unit.agent.decision.set(dest)
         Commander.move(unit)
 
