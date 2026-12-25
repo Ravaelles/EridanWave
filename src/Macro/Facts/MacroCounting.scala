@@ -13,7 +13,7 @@ import Strategery.StarCraftMap
 import Strategery.Strategies.Strategy
 import Utilities.?
 import Utilities.Latch
-import Utilities.Time.FrameCount
+import Utilities.Time.{FrameCount, Minutes}
 import Utilities.UnitFilters._
 import bwapi.Race
 
@@ -260,7 +260,15 @@ trait MacroCounting {
   val dtSilenceStartSeconds: Double = 260.0
   val dtSilenceEndSeconds: Double = 270.0
 
-  /** DT-by-silence kernel (pure numbers for the suite). */
+  /** Scout-recency window for the silence read, in frames (review
+    * fix): a base scouted two-plus minutes ago says nothing about
+    * current production - the scout that died at 2:00 must not
+    * convict the enemy at 4:20 on stale counts. */
+  val dtSilenceScoutWindowFrames: Int = Minutes(2)()
+
+  /** DT-by-silence kernel (pure numbers for the suite).
+    * enemyBasesSeen counts bases scouted inside the recency window;
+    * army counts are live (likelyStillThere) at the seam. */
   def darkTemplarBySilence(
     gameSeconds: Double,
     enemyBasesSeen: Int,
@@ -291,10 +299,11 @@ trait MacroCounting {
     gameSeconds >= dtSilenceStartSeconds && gameSeconds <= dtSilenceEndSeconds &&
       With.enemies.exists(_.isProtoss) && darkTemplarBySilence(
         gameSeconds = gameSeconds,
-        enemyBasesSeen = With.geography.enemyBases.size,
-        enemyZealots = enemies(Protoss.Zealot),
-        enemyDragoons = enemies(Protoss.Dragoon),
-        enemyCombatUnits = With.units.countEnemy(IsWarrior))
+        enemyBasesSeen = With.geography.enemyBases.count(b =>
+          With.framesSince(b.lastFrameScoutedByUs) <= dtSilenceScoutWindowFrames),
+        enemyZealots = With.units.countEnemyP(e => e.isAny(Protoss.Zealot) && e.likelyStillThere),
+        enemyDragoons = With.units.countEnemyP(e => e.isAny(Protoss.Dragoon) && e.likelyStillThere),
+        enemyCombatUnits = With.units.countEnemyP(e => IsWarrior(e) && e.likelyStillThere))
   }
 
   /** Live suspicion verdict, latched at the seam (one shared latch
@@ -310,12 +319,20 @@ trait MacroCounting {
     // scan - rolled once per frame in the companion instead.
     if (MacroCounting.suspectedFrame != With.frame) {
       MacroCounting.suspectedFrame = With.frame
-      MacroCounting.suspectedVerdict = MacroCounting.dtSilenceLatch(0,
-        fires = dtSilenceMomentary,
-        releases = dtSilenceReleases(
-          dtShown = enemiesShown(Protoss.DarkTemplar) > 0,
-          cannonComplete = With.units.ours.exists(u => u.complete && Protoss.PhotonCannon(u)),
-          gameSeconds = With.frame / 24.0))
+      // Release scans run only while the latch actually holds
+      // (review fix): an unheld latch with no momentary fire is
+      // already false, and evaluating dtShown/cannonComplete every
+      // frame bought nothing.
+      val momentary = dtSilenceMomentary
+      MacroCounting.suspectedVerdict =
+        if (momentary) MacroCounting.dtSilenceLatch(0, fires = true, releases = false)
+        else if (MacroCounting.dtSilenceLatch.peek(0)) MacroCounting.dtSilenceLatch(0,
+          fires = false,
+          releases = dtSilenceReleases(
+            dtShown = enemiesShown(Protoss.DarkTemplar) > 0,
+            cannonComplete = With.units.ours.exists(u => u.complete && Protoss.PhotonCannon(u)),
+            gameSeconds = With.frame / 24.0))
+        else false
     }
     MacroCounting.suspectedVerdict
   }

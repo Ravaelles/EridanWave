@@ -223,6 +223,22 @@ object FightOrFlee extends Action {
   def reaverCohesionApplies(hasReaver: Boolean, centroidToReaverTiles: Double): Boolean =
     hasReaver && centroidToReaverTiles > reaverCohesionMinTiles && centroidToReaverTiles < reaverCohesionMaxTiles
 
+  /** Lagging-reaver pick (pure tiles for the suite, review fix):
+    * the FARTHEST reaver distance inside the cohesion band - the
+    * nearest-reaver read hid a lagging second reaver behind a
+    * punctual first one. None when nobody lags inside the band. */
+  def laggingReaverDistance(centroidToReaverTiles: Seq[Double]): Option[Double] =
+    centroidToReaverTiles
+      .filter(d => reaverCohesionApplies(hasReaver = true, d))
+      .reduceOption(_ max _)
+
+  /** Cohesion release band (pure tiles for the suite): the latched
+    * pull holds until the lagger closes to four tiles or falls
+    * beyond twenty-one - one tile of hysteresis past the entry
+    * band, so the vicinity never flips on the boundary. */
+  def reaverCohesionReleases(farthestReaverTiles: Double): Boolean =
+    farthestReaverTiles <= reaverCohesionMinTiles - 1.0 || farthestReaverTiles >= reaverCohesionMaxTiles + 1.0
+
   private def nearestFriendlyCombatTiles(unit: FriendlyUnitInfo): Double =
     unit.matchups.allies.view
       .filter(a => a.alive && a.unitClass.isWarrior && ! a.unitClass.isWorker)

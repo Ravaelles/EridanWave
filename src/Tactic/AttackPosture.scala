@@ -19,17 +19,19 @@ import Tactic.Squads.AttackModes.AttackMode
  */
 object AttackPosture {
 
-  /** Posture mapping (pure kernel for the suite): overwhelming
-    * advantage fights over every other signal, contain included;
-    * a forced far withdraw (PvP, ASU <= 110, >= 40 tiles from
-    * main - RetreatPenalties) reads Withdraw even with no contact
-    * yet; no squad at all regroups; ContainArmy holds the line;
+  /** Posture mapping (pure kernel for the suite): no squad at all
+    * regroups, whatever the army-wide signals say (review fix - an
+    * empty attack squad publishing "Fight" misled every trace read);
+    * overwhelming advantage fights over every other signal once a
+    * squad exists, contain included; a forced far withdraw (PvP,
+    * ASU <= 110, >= 40 tiles from main - RetreatPenalties) reads
+    * Withdraw even with no contact yet; ContainArmy holds the line;
     * a non-fighting squad in contact withdraws; no contact yet
     * regroups; everything else fights. */
   def of(mode: Option[AttackMode], fightConsensus: Boolean, engaged01: Double, overwhelming: Boolean = false, farWithdraw: Boolean = false): String =
-    if (overwhelming) "Fight"
+    if (mode.isEmpty) "Regroup"
+    else if (overwhelming) "Fight"
     else if (farWithdraw) "Withdraw"
-    else if (mode.isEmpty) "Regroup"
     else if (mode.contains(AttackModes.ContainArmy)) "HoldLine"
     else if ( ! fightConsensus && engaged01 > 0.0) "Withdraw"
     else if ( ! fightConsensus) "Regroup"

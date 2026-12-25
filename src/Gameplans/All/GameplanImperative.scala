@@ -52,9 +52,13 @@ abstract class GameplanImperative extends Plan with Modal with MacroActions  {
     * starve ground production behind StealsMinerals denials
     * while the real bank sits idle (MadMixT incident, MacroSim
     * denial census in the trace log). Protoss only; other races
-    * keep their plans' own fueling. */
+    * keep their plans' own fueling. UMS-exempt like expandWhenBanked
+    * (review fix): no macro economy is an absent input there, so a
+    * banked UMS resource pool must not spam gateway pumps. */
   def bankFloor(): Unit = {
     if ( ! With.self.isProtoss) return
+    if (With.umsMode) return
+
     if (bankFloorDragoons(minerals, gas)) pump(Protoss.Dragoon)
     if (bankFloorZealots(minerals)) pump(Protoss.Zealot)
   }

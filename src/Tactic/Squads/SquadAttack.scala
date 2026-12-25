@@ -12,6 +12,7 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import ProxyBwapi.UnitTracking.UnorderedBuffer
 import Tactic.Squads.AttackModes._
 import Utilities.In
+import Utilities.Latch
 import Utilities.Time.Minutes
 import Utilities.UnitFilters.{IsBuilding, IsWorker}
 
@@ -33,6 +34,11 @@ class SquadAttack extends Squad {
   // between places nobody ever reaches.
   private var huntPixel   : Option[Pixel] = None
   private var huntSetFrame: Int           = 0
+
+  // Reaver-cohesion latch (review fix): the vicinity pull holds
+  // through a one-tile hysteresis band instead of flipping on the
+  // 5/20-tile boundary. Auto-registered, reset per game.
+  private val reaverCohesionLatch = new Latch
 
   override def launch(): Unit = {} // This squad receives its units from Tactician
   override def toString: String = f"$mode ${vicinity.base.map(_.name).getOrElse(vicinity.zone.name).take(4)}"
@@ -220,12 +226,18 @@ class SquadAttack extends Squad {
     // keeps its latched destination.
     if (mode != HuntContact) {
       val reavers = units.view.filter(Protoss.Reaver)
+        .map(r => (r, centroidGround.tile.groundTiles(r.tile).toDouble)).toSeq
       if (reavers.nonEmpty) {
-        val nearestReaver = reavers.minBy(_.pixelDistanceSquared(centroidGround))
-        val distTiles = centroidGround.tile.groundTiles(nearestReaver.tile).toDouble
-        if (FightOrFlee.reaverCohesionApplies(hasReaver = true, centroidToReaverTiles = distTiles)) {
-          vicinity = nearestReaver.pixel
-        }
+        // Farthest reaver INSIDE the band (review fix): the nearest
+        // reaver hid a lagging second hull behind a punctual first.
+        val lagger = FightOrFlee.laggingReaverDistance(reavers.map(_._2))
+          .flatMap(d => reavers.collectFirst { case (r, rd) if rd == d => r })
+        val farthest = reavers.maxBy(_._2)
+        val held = reaverCohesionLatch(0,
+          fires = lagger.isDefined,
+          releases = FightOrFlee.reaverCohesionReleases(farthest._2),
+          initial = lagger.isDefined)
+        if (held) vicinity = lagger.getOrElse(farthest._1).pixel
       }
     }
 

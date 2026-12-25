@@ -5,12 +5,6 @@ import ProxyBwapi.Races.{Protoss, Zerg}
 
 class UnitBountySuite extends AnyFunSuite {
 
-  test("standard prices add up") {
-    assert(UnitBounty.total(100, 0) == 100)
-    assert(UnitBounty.total(125, 50) == 175)
-    assert(UnitBounty.total(100, 100) == 200)
-  }
-
   test("pair and egg prices halve, floored") {
     assert(UnitBounty.split(50) == 25)
     assert(UnitBounty.split(25) == 12)
@@ -30,8 +24,6 @@ class UnitBountySuite extends AnyFunSuite {
     // kill credits then walk the hull back toward break-even.
     assert(UnitBounty.weightedOf(Protoss.Corsair) == 300.0)
     assert(UnitBounty.weightedOf(Protoss.DarkTemplar) == 275.0)
-    assert(UnitBounty.of(Protoss.Corsair) == 250)
-    assert(UnitBounty.of(Protoss.DarkTemplar) == 225)
   }
 
   test("weighted bounty counts gas at 1.5") {

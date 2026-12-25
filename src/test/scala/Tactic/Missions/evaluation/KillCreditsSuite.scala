@@ -23,13 +23,45 @@ class KillCreditsSuite extends AnyFunSuite {
     KillCredits.reset()
     assert(KillCredits.balanceOf(4242) == 0.0)
     assert(KillCredits.classAverageOf(Protoss.DarkTemplar) == 0.0)
-    assert(KillCredits.recentAverageOf(Protoss.DarkTemplar, 2) == 0.0)
   }
 
-  test("reset clears balances and averages") {
+  test("reset clears balances, averages and summary lines") {
+    KillCredits.noteBirthDebt(unitId = 7, Protoss.DarkTemplar)
     KillCredits.noteKill(killerId = 7, Zerg.Zergling)
     KillCredits.reset()
     assert(KillCredits.balanceOf(7) == 0.0)
+    assert(KillCredits.classAverageOf(Protoss.DarkTemplar) == 0.0)
+    assert(KillCredits.summaryLines.isEmpty)
+  }
+
+  test("a kill credited before the birth hook still books the debt once") {
+    // Review fix: balances.contains doubled as the born flag, so a
+    // pre-birth kill (in-flight projectile) skipped the debt and the
+    // class average read bounty-only.
+    KillCredits.reset()
+    KillCredits.noteKill(killerId = 7, Zerg.Zergling)
+    KillCredits.noteBirthDebt(unitId = 7, Protoss.DarkTemplar)
+    val expected = UnitBounty.weightedOf(Zerg.Zergling) - UnitBounty.weightedOf(Protoss.DarkTemplar)
+    assert(KillCredits.balanceOf(7) == expected)
+    assert(KillCredits.classAverageOf(Protoss.DarkTemplar) == expected)
+    // and a re-sight does not book it twice
+    KillCredits.noteBirthDebt(unitId = 7, Protoss.DarkTemplar)
+    assert(KillCredits.balanceOf(7) == expected)
+  }
+
+  test("summary lines carry per-class averages with produced counts, sorted") {
+    KillCredits.reset()
+    assert(KillCredits.summaryLines.isEmpty)
+    KillCredits.noteBirthDebt(unitId = 1, Protoss.DarkTemplar)
+    KillCredits.noteBirthDebt(unitId = 2, Protoss.DarkTemplar)
+    KillCredits.noteKill(killerId = 1, Protoss.Zealot)
+    KillCredits.noteBirthDebt(unitId = 3, Protoss.Zealot)
+    val lines = KillCredits.summaryLines
+    assert(lines.size == 2)
+    // DT: (-275 + 100) and -275 -> avg -225 over n=2; Zealot: -100 n=1
+    assert(lines.exists(_.contains("balance Dark Templar avg=-225 n=2")), lines.toString())
+    assert(lines.exists(_.contains("balance Zealot avg=-100 n=1")), lines.toString())
+    assert(lines == lines.sortBy(_.split(' ')(1)), "summary lines sorted by class name")
   }
 
   test("short names strip the race prefix") {
@@ -54,7 +86,6 @@ class KillCreditsSuite extends AnyFunSuite {
     KillCredits.noteBirthDebt(unitId = 1, Protoss.Dragoon)
     assert(KillCredits.balanceOf(1) == earned)
     assert(KillCredits.classAverageOf(Protoss.Dragoon) == earned)
-    assert(KillCredits.recentAverageOf(Protoss.Dragoon, 10) == earned)
   }
 
   test("kills credit the killer on top of the debt") {

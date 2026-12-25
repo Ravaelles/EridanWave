@@ -120,6 +120,13 @@ class SquadDarkTemplarSuite extends AnyFunSuite {
     // no minerals scouted: fall back to the heart, still spread per ordinal
     assert(SquadDarkTemplar.raidTerminus(heart, None, ordinal = 0) == Pixel(0, 0))
     assert(SquadDarkTemplar.raidTerminus(heart, None, ordinal = 2) == Pixel(0, 192))
+    // centered offsets (review fix): four siblings sit symmetrically
+    // around the centroid instead of marching one side off the line
+    val centered = (0 until 4).map(k =>
+      SquadDarkTemplar.raidTerminus(heart, Some(Pixel(300, 0)), ordinal = k, siblingCount = 4))
+    assert(centered == Seq(Pixel(300, -144), Pixel(300, -48), Pixel(300, 48), Pixel(300, 144)))
+    // a lone raider keeps the centroid pixel
+    assert(SquadDarkTemplar.raidTerminus(heart, Some(Pixel(300, 0)), ordinal = 0, siblingCount = 1) == Pixel(300, 0))
   }
 
   test("sibling ordinals rank by unit id, stable however assignment order shuffles") {

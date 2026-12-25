@@ -139,19 +139,35 @@ object PvPIdeas extends MacroActions {
       earliestArrival, lateOneBaseDTFrame, twoBaseDTFrame)
     lazy val framesUntilArrival  = expectedArrival - With.frame
     lazy val framesUntilObserver = framesUntilUnit(Protoss.Observer)
-    // Travel from wherever the eye will hatch (the observer itself
-    // when one stands, else the robo) to the main heart: the
-    // on-station read the forge skip keys on.
+    // Travel from the robo that will hatch the eye to the main heart:
+    // the on-station read the forge skip keys on. Nearest robo, not
+    // an arbitrary tracked one (review fix), and no Observer-first
+    // alternative: an existing Observer already returned above.
+    // No robo yet reads 0 - placement puts it at our bases and the
+    // schedule margin below reserves the travel instead.
     lazy val observerTravelFrames = {
       val heart = With.geography.ourMain.heart.center
-      With.units.ours.filter(Protoss.Observer).headOption
-        .orElse(With.units.ours.filter(Protoss.RoboticsFacility).headOption)
+      Maff.minBy(With.units.ours.filter(Protoss.RoboticsFacility))(_.framesToTravelTo(heart))
         .map(_.framesToTravelTo(heart)).getOrElse(0)
     }
+    // The just-in-time schedule below (shared lazy vals): travel rides
+    // the margin, so scheduled completion + travel lands by arrival.
+    lazy val observerMinStartFrame    = expectedArrival - Protoss.Observer.buildFrames - Seconds(10)() - observerTravelFrames
+    lazy val observatoryMinStartFrame = observerMinStartFrame - Protoss.Observatory.buildFramesFull
+    lazy val roboMinStartFrame        = roboStartFrame(
+      dtShownNow = enemiesHave(Protoss.DarkTemplar),
+      scheduled = observatoryMinStartFrame - Protoss.RoboticsFacility.buildFramesFull,
+      frame = With.frame)
+    // Scheduled chain remaining (review fix): the ASAP projection
+    // ignores the min-start schedule, so it could declare the eye in
+    // time while the scheduled chain lands after the blade. Stage
+    // remainings read live; a stage not started waits for its slot.
+    lazy val scheduledObserverRemainingFrames =
+      math.max(0, observerMinStartFrame + Protoss.Observer.buildFrames - With.frame)
     lazy val dtPrecedesCannon    = framesUntilArrival - cannonSafetyFrames  < framesUntilUnit(Protoss.PhotonCannon) && dtTimingConfirmed
     lazy val dtPrecedesObserver  = PvPIdeas.dtPrecedesObserver(
       framesUntilArrival = framesUntilArrival,
-      framesUntilObserverBuilt = framesUntilObserver,
+      framesUntilObserverBuilt = math.max(framesUntilObserver, scheduledObserverRemainingFrames),
       observerTravelFrames = observerTravelFrames,
       dtConfirmed = dtTimingConfirmed)
     lazy val cannonsAreReady = (
@@ -200,12 +216,6 @@ object PvPIdeas extends MacroActions {
 
     if (goObserver) {
       if (enemyDarkTemplarLikely) {
-        val observerMinStartFrame     = expectedArrival          - Protoss.Observer.buildFrames         - Seconds(10)() // Some margin for error/travel time
-        val observatoryMinStartFrame  = observerMinStartFrame    - Protoss.Observatory.buildFramesFull
-        val roboMinStartFrame         = roboStartFrame(
-          dtShownNow = enemiesHave(Protoss.DarkTemplar),
-          scheduled = observatoryMinStartFrame - Protoss.RoboticsFacility.buildFramesFull,
-          frame = With.frame)
         status(f"Obs4DT@${Frames(roboMinStartFrame)}-${Frames(observatoryMinStartFrame)}-${Frames(observerMinStartFrame)}")
         get(RequestUnit(Protoss.RoboticsFacility, 1, minStartFrameArg = roboMinStartFrame))
         get(RequestUnit(Protoss.Observatory,      1, minStartFrameArg = observatoryMinStartFrame))

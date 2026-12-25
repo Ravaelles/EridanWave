@@ -154,4 +154,19 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! FightOrFlee.reaverCohesionApplies(hasReaver = true, centroidToReaverTiles = 0.0))
     assert( ! FightOrFlee.reaverCohesionApplies(hasReaver = false, centroidToReaverTiles = 10.0))
   }
+
+  test("the lagging reaver, not the nearest, carries the cohesion pull") {
+    // Review fix: reavers at 2 and 12 tiles - the nearest read saw
+    // nobody lagging and the 12-tile hull fought on alone.
+    assert(FightOrFlee.laggingReaverDistance(Seq(2.0, 12.0)).contains(12.0))
+    assert(FightOrFlee.laggingReaverDistance(Seq(6.0, 12.0, 18.0)).contains(18.0))
+    assert(FightOrFlee.laggingReaverDistance(Seq(2.0, 25.0)).isEmpty)
+    assert(FightOrFlee.laggingReaverDistance(Seq.empty).isEmpty)
+    // hysteresis: release only a full tile past the entry band
+    assert(FightOrFlee.reaverCohesionReleases(4.0))
+    assert(FightOrFlee.reaverCohesionReleases(21.0))
+    assert( ! FightOrFlee.reaverCohesionReleases(5.0))
+    assert( ! FightOrFlee.reaverCohesionReleases(20.0))
+    assert( ! FightOrFlee.reaverCohesionReleases(12.0))
+  }
 }

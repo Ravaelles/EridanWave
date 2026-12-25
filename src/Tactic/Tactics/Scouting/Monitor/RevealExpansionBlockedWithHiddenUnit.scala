@@ -25,14 +25,17 @@ object RevealExpansionBlockedWithHiddenUnit {
   def siteBlocked(distTiles: Double): Boolean =
     distTiles < blockerTiles
 
-  /** Planned base with enemy presence, if any. */
+  /** Planned base with enemy presence, if any. Live blockers only
+    * (review fix): a fogged memory of a departed unit must not keep
+    * summoning an eye to an empty site. */
   def siteToReveal(): Option[Base] =
     With.geography.bases.find(b =>
       b.plannedExpoRecently && With.units.enemy.exists(e =>
-        ! e.flying && siteBlocked(e.pixelDistanceCenter(b.heart.center) * Maff.inv32)))
+        e.alive && e.likelyStillThere && ! e.flying &&
+          siteBlocked(e.pixelDistanceCenter(b.heart.center) * Maff.inv32)))
 
   /** The first eye may go even when it's the only one. */
   def mayUseFirstEye: Boolean =
-    ! With.units.enemy.exists(e => Zerg.Lurker(e) &&
+    ! With.units.enemy.exists(e => e.alive && e.likelyStillThere && Zerg.Lurker(e) &&
       lurkerThreatensMain(e.pixelDistanceCenter(With.geography.ourMain.heart.center) * Maff.inv32))
 }

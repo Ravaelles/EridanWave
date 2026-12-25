@@ -1,5 +1,6 @@
 package Tactic.Missions.evaluation
 
+import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitClasses.UnitClass
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
@@ -14,9 +15,16 @@ object KillCredits {
 
   private val balances = new mutable.HashMap[Int, Double]
   private val order    = new mutable.HashMap[UnitClass, Vector[Int]]
+  // Hulls whose birth debt is booked: separate from balances so a
+  // kill credited before the birth hook lands (in-flight projectile
+  // from a hull not yet tracked) cannot skip the debt (review fix).
+  private val born     = new mutable.HashSet[Int]
 
   def noteBirth(unit: FriendlyUnitInfo): Unit = {
     if ( ! unit.isOurs) return
+    // Munitions carry no debt line of their own: a Scarab/Interceptor
+    // is its parent's ammunition, not a produced hull (review fix).
+    if (unit.isAny(Protoss.Scarab, Protoss.Interceptor)) return
 
     noteBirthDebt(unit.id, unit.unitClass)
   }
@@ -28,7 +36,10 @@ object KillCredits {
    * twice. Ids never repeat inside a game, so one key covers both.
    */
   def noteBirthDebt(unitId: Int, unitClass: UnitClass): Unit = {
-    if ( ! balances.contains(unitId)) balances(unitId) = -UnitBounty.weightedOf(unitClass)
+    if ( ! born.contains(unitId)) {
+      born += unitId
+      balances(unitId) = balances.getOrElse(unitId, 0.0) - UnitBounty.weightedOf(unitClass)
+    }
     val ids = order.getOrElse(unitClass, Vector.empty)
     if ( ! ids.contains(unitId)) order(unitClass) = ids :+ unitId
   }
@@ -50,17 +61,10 @@ object KillCredits {
     ids.map(balanceOf).sum / ids.size
   }
 
-  /** Mean balance over the last n produced, fewer when young. */
-  def recentAverageOf(unitClass: UnitClass, lastN: Int): Double = {
-    val ids = order.getOrElse(unitClass, Vector.empty).takeRight(Math.max(1, lastN))
-    if (ids.isEmpty) return 0.0
-
-    ids.map(balanceOf).sum / ids.size
-  }
-
   def reset(): Unit = {
     balances.clear()
     order.clear()
+    born.clear()
   }
 
   /** End-of-game per-class average balances (display): produced

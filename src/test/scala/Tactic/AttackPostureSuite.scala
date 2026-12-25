@@ -59,7 +59,10 @@ class AttackPostureSuite extends AnyFunSuite {
     // fights - even Contain holds no line against a crushed enemy.
     assert(AttackPosture.of(mode = Some(AttackModes.ContainArmy), fightConsensus = false, engaged01 = 0.9, overwhelming = true) == "Fight")
     assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = false, engaged01 = 0.5, overwhelming = true) == "Fight")
-    assert(AttackPosture.of(mode = None, fightConsensus = false, engaged01 = 0.0, overwhelming = true) == "Fight")
+    // ...but no squad at all always regroups (review fix): army-wide
+    // signals must not dress an empty attack squad up as fighting.
+    assert(AttackPosture.of(mode = None, fightConsensus = false, engaged01 = 0.0, overwhelming = true) == "Regroup")
+    assert(AttackPosture.of(mode = None, fightConsensus = true, engaged01 = 1.0, overwhelming = true, farWithdraw = true) == "Regroup")
     // without the advantage the base vocabulary is untouched
     assert(AttackPosture.of(mode = Some(AttackModes.ContainArmy), fightConsensus = false, engaged01 = 0.9, overwhelming = false) == "HoldLine")
   }

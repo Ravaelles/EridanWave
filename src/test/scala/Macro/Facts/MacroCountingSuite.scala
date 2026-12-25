@@ -84,6 +84,17 @@ class MacroCountingSuite extends AnyFunSuite {
       gameSeconds = 265.0, enemyBasesSeen = 0, enemyZealots = 0, enemyDragoons = 0, enemyCombatUnits = 0))
   }
 
+  test("dt by silence needs a base scouted inside two minutes (review fix)") {
+    // A scout that died at 2:00 leaves stale counts by 4:20: the seam
+    // passes only recently-scouted bases to the kernel, so the same
+    // near-empty army convicts only with fresh eyes on it.
+    assert(MacroFacts.dtSilenceScoutWindowFrames == 2 * 24 * 60)
+    assert(MacroFacts.darkTemplarBySilence(
+      gameSeconds = 265.0, enemyBasesSeen = 1, enemyZealots = 1, enemyDragoons = 1, enemyCombatUnits = 2))
+    assert( ! MacroFacts.darkTemplarBySilence(
+      gameSeconds = 265.0, enemyBasesSeen = 0, enemyZealots = 1, enemyDragoons = 1, enemyCombatUnits = 2))
+  }
+
   test("dt silence hold releases on a shown DT, a completed cannon, or 8:00") {
     assert(MacroFacts.dtSilenceReleaseSeconds == 480.0)
     assert(MacroFacts.dtSilenceReleases(dtShown = true, cannonComplete = false, gameSeconds = 300.0))

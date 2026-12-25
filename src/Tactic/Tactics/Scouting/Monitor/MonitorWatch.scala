@@ -31,7 +31,13 @@ object MonitorWatch {
     alive         : Int => Boolean,
     observerCount : Int): (WatchMemory, Boolean) = {
     val base = if (now < memory.lastFrame) WatchMemory(now) else memory.copy(lastFrame = now)
-    val death = if (base.lastIds.exists(id => ! alive(id))) now else base.deathFrame
+    // Recovery clears the death memory (review fix): back at three
+    // Observers the grounding lifts for good - a later dip below
+    // three must not re-ground on a death from before the recovery.
+    val death =
+      if (observerCount >= 3) -1
+      else if (base.lastIds.exists(id => ! alive(id))) now
+      else base.deathFrame
 
     (base.copy(deathFrame = death), death >= 0 && observerCount < 3)
   }

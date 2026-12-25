@@ -154,21 +154,23 @@ class EridanWave extends DefaultBWListener {
         Information.Battles.KillLedger.renderByClass(Information.Battles.KillLedger.lostByClass),
         realSeconds = if (startMillis > 0) (System.currentTimeMillis() - startMillis) / 1000 else 0L))
       // Per-class resource balance (KillCredits ledger): production
-      // debt vs kill bounties, average per produced hull.
-      Tactic.Missions.evaluation.KillCredits.summaryLines.foreach(line => {
+      // debt vs kill bounties, average per produced hull. Each display
+      // block carries its own guard (review fix): a throw here must
+      // never skip the flush/finish tail below.
+      tryCatch(() => Tactic.Missions.evaluation.KillCredits.summaryLines.foreach(line => {
         System.out.println(line)
         With.logger.debug(line)
-      })
+      }))
       // Army/supply trend sparklines (sampled every 24 frames): the
       // collapse moment reads off the cliffs in a plain log.
-      Debugging.CherryVis.CherryVis.trendLines.foreach(line => {
+      tryCatch(() => Debugging.CherryVis.CherryVis.trendLines.foreach(line => {
         System.out.println(line)
         With.logger.debug(line)
-      })
-      Debugging.CherryVis.CherryVis.writeTrendFiles(With.bwapiData.write)
+      }))
+      tryCatch(() => Debugging.CherryVis.CherryVis.writeTrendFiles(With.bwapiData.write))
       // Cross-bot ledgers on stdout beside the score box (old branch
       // EndOfGame parity): wasted volleys and hits taken, once per game.
-      System.out.println(Debugging.VolleyWaste.summary())
+      tryCatch(() => System.out.println(Debugging.VolleyWaste.summary()))
 //      System.out.println(Debugging.HitsTaken.summary())
       val now = java.time.LocalTime.now()
       System.out.println(GameSummary.matchOver(

@@ -68,6 +68,22 @@ class PvPIdeasSuite extends AnyFunSuite {
       dtConfirmed = false))
   }
 
+  test("the scheduled chain, not the ASAP projection, decides the forge skip") {
+    // Review fix: framesUntilUnit is an ASAP projection, but the actual
+    // robo/observatory requests are just-in-time. The seam passes
+    // max(ASAP, scheduledRemaining); with the scheduled chain landing
+    // after the blade the forge must NOT be skipped even though the
+    // ASAP build would make it.
+    val asap = 100
+    val scheduled = 950
+    assert(PvPIdeas.dtPrecedesObserver(
+      framesUntilArrival = 1000, framesUntilObserverBuilt = math.max(asap, scheduled),
+      observerTravelFrames = 60, dtConfirmed = true))
+    assert(!PvPIdeas.dtPrecedesObserver(
+      framesUntilArrival = 1000, framesUntilObserverBuilt = asap,
+      observerTravelFrames = 60, dtConfirmed = true))
+  }
+
   test("a shown Dark Templar starts Robotics now, whatever the schedule says") {
     assert(PvPIdeas.roboStartFrame(dtShownNow = true, scheduled = 20396, frame = 9000) == 9000)
     assert(PvPIdeas.roboStartFrame(dtShownNow = false, scheduled = 20396, frame = 9000) == 20396)

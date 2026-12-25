@@ -43,18 +43,22 @@ object TacticianBoards {
     // sim-band machine, so the old vocabulary (Fight / Withdraw /
     // HoldLine / Regroup) is mapped from the signals we do have -
     // squad mode, fight consensus and contact fraction. Evaluated
-    // every call (owner order): board() is change-only, so steady
-    // state costs one compare while every posture change -
-    // Withdraw and HoldLine included - is logged when it happens.
-    val posture = AttackPosture.of(
-      mode = if (tactician.attackSquad.units.isEmpty) None else Some(tactician.attackSquad.mode),
-      fightConsensus = tactician.attackSquad.fightConsensus,
-      engaged01 = tactician.attackSquad.engagedUpon01,
-      overwhelming = PvZFightGate.overwhelmingAdvantage,
-      farWithdraw = tactician.attackSquad.units.nonEmpty &&
-        Information.Battles.Types.RetreatPenalties.farWithdrawLive(tactician.attackSquad.centroidGround))
-    if (Debugging.CherryVis.CherryVis.board("AttackPosture", posture))
-      Debugging.CherryVis.CherryVis.logStrategic("AttackPosture: " + posture)
+    // every call while the trace runs (owner order): board() is
+    // change-only, so steady state costs one compare while every
+    // posture change - Withdraw and HoldLine included - is logged
+    // when it happens. Skipped wholesale when CherryVis is off
+    // (review fix): the signal reads below cost ground lookups.
+    if (Debugging.CherryVis.CherryVis.enabled) {
+      val posture = AttackPosture.of(
+        mode = if (tactician.attackSquad.units.isEmpty) None else Some(tactician.attackSquad.mode),
+        fightConsensus = tactician.attackSquad.fightConsensus,
+        engaged01 = tactician.attackSquad.engagedUpon01,
+        overwhelming = PvZFightGate.overwhelmingAdvantage,
+        farWithdraw = tactician.attackSquad.units.nonEmpty &&
+          Information.Battles.Types.RetreatPenalties.farWithdrawLive(tactician.attackSquad.centroidGround))
+      if (Debugging.CherryVis.CherryVis.board("AttackPosture", posture))
+        Debugging.CherryVis.CherryVis.logStrategic("AttackPosture: " + posture)
+    }
   }
 
   // Matchup-specific picture for the trace: only the threats that can

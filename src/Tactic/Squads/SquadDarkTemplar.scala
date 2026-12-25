@@ -94,7 +94,7 @@ class SquadDarkTemplar extends Squad {
     minute                = With.frame / (24.0 * 60),
     detectorProximities   = With.units.enemy.filter(IsMobileDetector).map(o => With.scouting.proximity(o.pixel)))
 
-  private def intendDTToBase(dt: FriendlyUnitInfo, base: Base, ordinal: Int): Unit = {
+  private def intendDTToBase(dt: FriendlyUnitInfo, base: Base, ordinal: Int, siblingCount: Int = 1): Unit = {
     val raidBases = (Seq(base) ++ dt.base.filter(_.owner.isEnemy)).distinct
     val workers   = raidBases.flatMap(_.enemies.filter(IsWorker))
     // Berserk verdict reads the PREVIOUS intent before intend() swaps
@@ -113,7 +113,7 @@ class SquadDarkTemplar extends Squad {
       // where no ground hull center gets within ~1.25 tiles - well
       // outside the 0.4-tile arrival tolerance, so the dressing
       // oscillation the arrival latch exists to kill persisted.
-      .setTerminus(SquadDarkTemplar.raidTerminus(base.heart.center, mineralCentroid(base), ordinal).traversiblePixel(dt).clamp(32))
+      .setTerminus(SquadDarkTemplar.raidTerminus(base.heart.center, mineralCentroid(base), ordinal, siblingCount).traversiblePixel(dt).clamp(32))
       .setTargets(SquadDarkTemplar.rotateTargets(rankedTargetsAtBase(dt, raidBases, workers), ordinal))
   }
 
@@ -212,7 +212,9 @@ class SquadDarkTemplar extends Squad {
       b -> SquadDarkTemplar.stableOrdinals(assignments.filter(_._2.contains(b)).map(_._1.id).toSeq)).toMap
     assignments.foreach { case (dt, baseOpt) =>
       baseOpt match {
-        case Some(base) => intendDTToBase(dt, base, ordinalsByBase.getOrElse(base, Map.empty).getOrElse(dt.id, 0))
+        case Some(base) =>
+          val ordinals = ordinalsByBase.getOrElse(base, Map.empty)
+          intendDTToBase(dt, base, ordinals.getOrElse(dt.id, 0), ordinals.size)
         case None       => intendDTToDivision(dt, divisions)
       }
     }
@@ -313,16 +315,21 @@ object SquadDarkTemplar {
     * centroid stepped sideways per sibling ordinal (perpendicular
     * to the heart-to-minerals axis), so DTs raiding one base spread
     * along the line instead of converging on the heart pixel.
-    * No minerals scouted: heart fallback, still spread per ordinal. */
-  def raidTerminus(heart: Pixel, mineralCentroid: Option[Pixel], ordinal: Int): Pixel = {
+    * Offsets center on the line (review fix): sibling k of n sits
+    * at (k - (n-1)/2) spacings, so the spread stays symmetric
+    * however many blades raid together instead of marching one
+    * side unboundedly off the line. No minerals scouted: heart
+    * fallback, still spread per ordinal. */
+  def raidTerminus(heart: Pixel, mineralCentroid: Option[Pixel], ordinal: Int, siblingCount: Int = 1): Pixel = {
     val center = mineralCentroid.getOrElse(heart)
     val axisX = center.x - heart.x
     val axisY = center.y - heart.y
     val len = math.sqrt(axisX * axisX + axisY * axisY)
     val (perpX, perpY) = if (len < 1.0) (0.0, 1.0) else (-axisY / len, axisX / len)
+    val offset = ordinal - (math.max(1, siblingCount) - 1) / 2.0
     center.add(Pixel(
-      (perpX * raidSpacingPx * ordinal).round.toInt,
-      (perpY * raidSpacingPx * ordinal).round.toInt))
+      (perpX * raidSpacingPx * offset).round.toInt,
+      (perpY * raidSpacingPx * offset).round.toInt))
   }
 
   /** Rotate ranked raid targets per sibling (pure for the suite):
