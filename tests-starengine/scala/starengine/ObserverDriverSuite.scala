@@ -61,6 +61,9 @@ class ObserverDriverSuite extends AnyFunSuite with StarEngineSuite {
   }
 
   test("an eye fleeing mobile guns keeps outside their reach while the destination stays east") {
+    // Both arms walk the same east tail destination: treatment eye
+    // must survive on the flee leg alone (review fix - the pre-fix
+    // scenario confounded flee-leg-off with a westward tail).
     def run(fleeEnabled: Boolean): (Body, Seq[Body], Double) = {
       // Mid-map spawn (2000,2000): clear of the corner-guard squares
       // at both edges, so the scored flee dest is the plain away-ray.
@@ -69,12 +72,13 @@ class ObserverDriverSuite extends AnyFunSuite with StarEngineSuite {
       val marines = Seq(
         new Body(Terran.Marine, 2200.0, 2000.0, Terran.Marine.maxTotalHealth),
         new Body(Terran.Marine, 2260.0, 2040.0, Terran.Marine.maxTotalHealth))
-      // Flee arm: after the scored flee pushes the eye out of the
-      // trigger ring the tail holds it west (production: the
-      // monitor-duty terminus, never a blind eastward walk through
-      // the guns). Control: the pre-fix straight-line destination
-      // flight east through the marine line.
-      val dest = if (fleeEnabled) (1600.0, 2000.0) else (2600.0, 2000.0)
+      // SAME east destination in both arms (review fix): the old
+      // scenario sent the flee arm west, so it passed even if the
+      // flee leg never fired. Now the tail walks east through the
+      // marine line in both arms; only the scored flee leg keeps
+      // the treatment eye out of reach (it shuttles around the
+      // trigger ring instead of crossing the guns).
+      val dest = (2600.0, 2000.0)
       val world = new World(Seq(eye), marines,
         Map(eye -> new DriverPilot(dest, fleeEnabled, Seq.empty),
           marines(0) -> new Pilots.Hold,

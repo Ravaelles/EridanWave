@@ -16,14 +16,18 @@ import org.scalatest.funsuite.AnyFunSuite
  * and Unstick stops cycled them in place. Placed hulls were
  * never the problem; the moving target was.
  *
- * Pilots mirror the shipped station reads: treatment stations
- * via UnassignedFormation.stationFor (own placement only - None
- * when slotless - so travel falls to the intent terminus, the
- * destination-stack fallback in Combat.travelToStation); the
- * control is the pre-fix mate-glue shape (station = mate's
- * current pixel). Point bodies cannot body-block, so the pinned
- * defect is the station itself: glued hulls orbit the midpoint
- * and never reach their termini; intent-stationed hulls arrive.
+ * Pilots mirror the shipped station reads: a slotless hull with a
+ * mate present stations on the whisker point short of him
+ * (UnassignedFormation.whiskerStation - the fallback chain in
+ * FriendlyUnitInfo.stationEngage); the controls are the pre-fix
+ * mate-glue shape (station = mate's current pixel). Point bodies
+ * cannot body-block, so the pinned defect is the station itself:
+ * glued hulls orbit/close onto the mate, whisker hulls settle at
+ * the cohesion gap. (An earlier intent-terminus variant of this
+ * suite pinned a pre-whisker read and was removed in review -
+ * with a mate present the shipped fallback is the whisker, never
+ * the raw terminus; the no-mate intent fallthrough is pinned by
+ * the stationFor kernel suite instead.)
  */
 class SlotlessStationSuite extends AnyFunSuite with StarEngineSuite {
 
@@ -31,7 +35,6 @@ class SlotlessStationSuite extends AnyFunSuite with StarEngineSuite {
     super.tags.map { case (n, s) => n -> (s + StarEngineTags.Dragoon.name + StarEngineTags.Formation.name) }
 
   private val terminusA = (1000.0, 0.0)
-  private val terminusB = (1000.0, 80.0)
 
   private class StationPilot(mate: => Body, ownTerminus: (Double, Double), glued: Boolean) extends Pilot {
     override def direct(me: Body, world: World): Directive = {
@@ -55,30 +58,6 @@ class SlotlessStationSuite extends AnyFunSuite with StarEngineSuite {
         me.kind.dimensionMax, mate.kind.dimensionMax)
       MoveTo(station.x.toDouble, station.y.toDouble)
     }
-  }
-
-  private def run(glued: Boolean): (Body, Body) = {
-    val dragoonA = new Body(Protoss.Dragoon, 0.0, 0.0, Protoss.Dragoon.maxTotalHealth)
-    val dragoonB = new Body(Protoss.Dragoon, 150.0, 0.0, Protoss.Dragoon.maxTotalHealth)
-    def pilotA = new StationPilot(dragoonB, terminusA, glued)
-    def pilotB = new StationPilot(dragoonA, terminusB, glued)
-    val world = new World(Seq(dragoonA, dragoonB), Seq.empty,
-      Map(dragoonA -> pilotA, dragoonB -> pilotB), Seq.empty)
-    while (world.frame < 1500) world.step()
-    (dragoonA, dragoonB)
-  }
-
-  private def distTo(b: Body, t: (Double, Double)): Double = math.hypot(b.x - t._1, b.y - t._2)
-
-  test("slotless hulls travel to their intent termini instead of chasing each other") {
-    val (treatedA, treatedB) = run(glued = false)
-    val (controlA, controlB) = run(glued = true)
-    println(s"DIAG treatment distA=${distTo(treatedA, terminusA).toInt}px distB=${distTo(treatedB, terminusB).toInt}px " +
-      s"control distA=${distTo(controlA, terminusA).toInt}px distB=${distTo(controlB, terminusB).toInt}px pairDist=${treatedA.dist(treatedB).toInt}px")
-    assert(distTo(treatedA, terminusA) < 32.0, "intent-stationed hull A never reached its terminus")
-    assert(distTo(treatedB, terminusB) < 32.0, "intent-stationed hull B never reached its terminus")
-    assert(distTo(controlA, terminusA) > 300.0, "mate-glued hull A reached its terminus anyway - the scenario does not discriminate")
-    assert(distTo(controlB, terminusB) > 300.0, "mate-glued hull B reached its terminus anyway - the scenario does not discriminate")
   }
 
   test("mutual whisker stations hold the cohesion gap instead of orbiting the midpoint") {
