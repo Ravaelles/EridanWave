@@ -44,9 +44,21 @@ object JudgmentModifiers {
     val richScale = retreatScale(With.self.supplyUsed200, With.self.minerals)
     // A zeroed rich scale stays zero whatever the vulture seam says:
     // skip its enemy scans entirely in that regime.
-    val scale = richScale *
-      (if (richScale == 0.0) 1.0 else if (vultureHoldApplies(battle)) vultureHoldScale else 1.0)
-    if (scale >= 1.0) output
+    val vultureScale =
+      if (richScale == 0.0) 1.0 else if (vultureHoldApplies(battle)) vultureHoldScale else 1.0
+    // Matchup retreat penalties (RetreatPenalties, one home): the
+    // fight evaluation gives up a fraction, which reads back as
+    // amplified positive (retreat-driving) bars - PvP early and far
+    // from main currently (owner order 2026-12-24).
+    val penalty = RetreatPenalties.calculate(
+      enemyIsProtoss = With.enemies.exists(_.isProtoss),
+      enemyIsZerg = With.enemies.exists(_.isZerg),
+      enemyIsTerran = With.enemies.exists(_.isTerran),
+      combatUnits = With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
+      distToMainTiles = battle.us.attackCentroidGround.tile
+        .groundTiles(With.geography.ourMain.heart.center).toDouble)
+    val scale = richScale * vultureScale * (if (penalty < 1.0) 1.0 / penalty else 1.0)
+    if (scale == 1.0) output
     else output.map(m => if (m.targetDelta > 0) m.copy(targetDelta = m.targetDelta * scale) else m).toSeq
   }
 
