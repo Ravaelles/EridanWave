@@ -15,15 +15,12 @@
   <code>cd dashboard &amp;&amp; python3 -m http.server</code>. The trash button
   hides a run in this browser; the recorded file is left untouched.
 </p>
+<p class="mode-toggle" role="group" aria-label="Dashboard mode">
+  <button id="mode-ums" type="button">UMS maps</button>
+  <button id="mode-ladder" type="button">Ladder bots</button>
+</p>
 <p>
-  <label>Filter map: <input id="filter" type="text" placeholder="substring…"></label>
-  <label>Kind:
-    <select id="kind">
-      <option value="all">all</option>
-      <option value="ums">ums</option>
-      <option value="melee">melee</option>
-    </select>
-  </label>
+  <label>Filter: <input id="filter" type="text" placeholder="substring…"></label>
   <button id="reload">Reload</button>
   <button id="restore" style="display:none">Restore removed</button>
   <span id="counts"></span>
@@ -35,11 +32,11 @@
   <code>data/history.jsonl</code> by hand:
   <input id="filepicker" type="file" accept=".jsonl,.json,.txt">
 </p>
-<h2>Per-map summary</h2>
+<h2 id="summary-title">Per-map summary</h2>
 <table id="summary">
   <thead><tr>
-    <th>Map</th><th>Kind</th><th>Runs</th><th>W</th><th>L</th>
-    <th>Win&nbsp;%</th><th>Last&nbsp;5</th><th>Avg frames</th><th>Last result</th><th>Last run</th>
+    <th id="summary-first-col">Map</th><th>Kind</th><th>Runs</th><th>W</th><th>L</th>
+    <th>Win&nbsp;%</th><th>Last&nbsp;5</th><th>Last&nbsp;5&nbsp;%</th><th>Avg frames</th><th>Last result</th><th>Last run</th>
   </tr></thead>
   <tbody></tbody>
 </table>

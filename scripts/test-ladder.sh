@@ -34,6 +34,7 @@ fail() { echo "test-ladder: FAIL: $1" >&2; exit 1; }
 export PLAYAS_DIR="$PLAYAS"
 export LOCAL_LADDER_DETAIL="$TMP/detail.log"
 export LOCAL_LADDER_DEFEATS="$TMP/defeats.log"
+export DASHBOARD_DATA_DIR="$TMP/dashboard-data"
 
 # --times=08: eight instant stub matches, exact stdout contract.
 out="$(bash "$ROOT/scripts/ladder.sh" --times=08 2>"$TMP/stderr.log")" \
@@ -60,5 +61,15 @@ printf '%s\n' "$out" | grep -q '^Defeat vs Alpha Bot,' \
 : >"$TMP/defeats.log"
 bash "$ROOT/scripts/ladder.sh" --rematch >/dev/null 2>&1
 [ $? -eq 2 ] || fail "empty-defeats --rematch must exit 2"
+
+# Dashboard rows: one kind=ladder row per finished match (8 + 1 = 9),
+# enemy named in both map and enemy, snapshot written for file:// use.
+hist="$TMP/dashboard-data/history.jsonl"
+[ -f "$hist" ] || fail "dashboard history.jsonl was not written"
+rows="$(wc -l <"$hist")"
+[ "$rows" -eq 9 ] || fail "expected 9 dashboard rows (8 + rematch), got $rows"
+grep -q '"kind": "ladder"' "$hist" || fail "dashboard rows are not kind=ladder"
+grep -q '"enemy": "Alpha Bot"' "$hist" || fail "dashboard row missing the matched enemy"
+grep -q 'window.HISTORY_DATA' "$TMP/dashboard-data/history.js" || fail "history.js snapshot missing"
 
 echo "test-ladder: all assertions passed"

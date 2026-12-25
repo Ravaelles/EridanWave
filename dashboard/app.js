@@ -2,10 +2,16 @@
  *
  * Sections (keep them separate as this file grows into the research base):
  *   LOAD    - fetch data/history.jsonl, parse one JSON object per line.
- *   MODEL   - group rows per map, win rates, averages.
- *   TABLE   - render the per-map summary and the full run list.
+ *   MODEL   - group rows per map (per bot in ladder mode), win rates.
+ *   TABLE   - render the summary and the full run list.
+ *   MODE    - big UMS-maps / Ladder-bots toggle: ums mode shows the
+ *             run.sh rows (kind ums|melee), ladder mode shows the
+ *             kind=ladder rows scripts/ladder.sh records (map and
+ *             enemy both the bot display name, so the per-map summary
+ *             IS the per-bot win rate, overall and last-5).
  *
- * Row schema (written by scripts/ums-batch.sh; melee rows later reuse it):
+ * Row schema (written by scripts/ums-batch.sh, dashboard-record.sh,
+ * and ladder.sh):
  *   {date, kind, map, enemy, result, frames, killed, lost, times_hit,
  *    duration_s, errors}
  * result is VICTORY | DEFEAT | TIMEOUT | NOATTACH | UNKNOWN.
@@ -117,6 +123,7 @@ function renderSummary(rows) {
       `<td class="num">${s.losses}</td>` +
       `<td class="winrate">${winBar(s.winPct)}</td>` +
       `<td class="form">${formHtml(s.last5)}</td>` +
+      `<td class="winrate">${winBar(s.last5Pct)}</td>` +
       `<td class="num">${fmt(s.avgFrames)}</td>` +
       `<td class="result">${s.last}</td><td>${s.lastDate}</td>`;
     tb.appendChild(tr);
@@ -203,13 +210,37 @@ function restoreRemovedRuns() {
   applyFilter();
 }
 
+/* ---------- MODE (UMS maps vs ladder bots) ---------- */
+
+const MODE_KEY = "eridanwave.dashboard.mode";
+let MODE = "ums";
+
+function storedMode() {
+  try {
+    return localStorage.getItem(MODE_KEY) === "ladder" ? "ladder" : "ums";
+  } catch (e) {
+    return "ums";
+  }
+}
+
+function setMode(mode) {
+  MODE = mode === "ladder" ? "ladder" : "ums";
+  try { localStorage.setItem(MODE_KEY, MODE); } catch (e) { /* private mode: the toggle still works for the session */ }
+  document.querySelector("#mode-ums").classList.toggle("active", MODE === "ums");
+  document.querySelector("#mode-ladder").classList.toggle("active", MODE === "ladder");
+  document.querySelector("#summary-title").textContent =
+    MODE === "ladder" ? "Per-bot summary (ladder)" : "Per-map summary";
+  document.querySelector("#summary-first-col").textContent =
+    MODE === "ladder" ? "Bot" : "Map";
+  applyFilter();
+}
+
 function applyFilter() {
   const q = document.querySelector("#filter").value.toLowerCase();
-  const kind = document.querySelector("#kind").value;
   const hidden = hiddenRunKeys();
   const rows = ALL_ROWS.filter((r) =>
     !hidden.has(runKey(r)) &&
-    (kind === "all" || r.kind === kind) &&
+    (MODE === "ladder" ? r.kind === "ladder" : r.kind !== "ladder") &&
     (q === "" || r.map.toLowerCase().includes(q)));
   renderSummary(rows);
   renderRuns(rows);
@@ -260,5 +291,13 @@ document.querySelector("#restore").addEventListener("click", restoreRemovedRuns)
 
 document.querySelector("#reload").addEventListener("click", refresh);
 document.querySelector("#filter").addEventListener("input", applyFilter);
-document.querySelector("#kind").addEventListener("change", applyFilter);
+document.querySelector("#mode-ums").addEventListener("click", () => setMode("ums"));
+document.querySelector("#mode-ladder").addEventListener("click", () => setMode("ladder"));
+MODE = storedMode();
+document.querySelector("#mode-ums").classList.toggle("active", MODE === "ums");
+document.querySelector("#mode-ladder").classList.toggle("active", MODE === "ladder");
+document.querySelector("#summary-title").textContent =
+  MODE === "ladder" ? "Per-bot summary (ladder)" : "Per-map summary";
+document.querySelector("#summary-first-col").textContent =
+  MODE === "ladder" ? "Bot" : "Map";
 refresh();

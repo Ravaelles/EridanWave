@@ -14,7 +14,10 @@
 # Every defeat is appended to the defeats file (default
 # local-ladder-defeats.log in PLAYAS_DIR; LOCAL_LADDER_DEFEATS
 # overrides), kept to the last 50 entries, display-name per line in
-# match order (repeats kept). With --rematch the opponent is drawn
+# match order (repeats kept). Every finished match also appends one
+# kind=ladder row to dashboard/data/history.jsonl (DASHBOARD_DATA_DIR
+# overrides) and refreshes the history.js snapshot, so the dashboard's
+# ladder view tracks per-bot win rates. With --rematch the opponent is drawn
 # from that file instead of the full list - previously lost matchups
 # only; an empty/absent defeats file is an error (exit 2).
 #
@@ -33,6 +36,56 @@ set -u
 
 PLAYAS_DIR="${PLAYAS_DIR:-$HOME/.scbw/bots/__PlayAsEridan}"
 DETAIL_LOG="${LOCAL_LADDER_DETAIL:-$PLAYAS_DIR/local-ladder-detail.log}"
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+# Dashboard rows (kind=ladder) land here; DASHBOARD_DATA_DIR overrides
+# (tests point it at a temp dir so acceptance runs never pollute data).
+DASHBOARD_DATA_DIR="${DASHBOARD_DATA_DIR:-$REPO/dashboard/data}"
+
+# One finished ladder match -> one dashboard row (kind=ladder, map and
+# enemy both the bot display name, so the per-map summary reads as the
+# per-bot win rate). Never fatal: a dashboard IO failure warns on
+# stderr and the tally contract on stdout is untouched.
+record_dashboard_row() {
+  local result="$1" killed="$2" lost="$3" frames_v="$4" duration_s="$5"
+  DASH_ENEMY="$enemy" DASH_RESULT="$result" DASH_KILLED="$killed" DASH_LOST="$lost" \
+  DASH_FRAMES="$frames_v" DASH_DURATION_S="$duration_s" DASHBOARD_DATA_DIR="$DASHBOARD_DATA_DIR" \
+  python3 - <<'PY' || echo "ladder: dashboard row not recorded for $enemy" >&2
+import datetime, json, os
+data_dir = os.environ["DASHBOARD_DATA_DIR"]
+os.makedirs(data_dir, exist_ok=True)
+def num(name):
+    v = os.environ.get(name, "")
+    return int(v) if v.isdigit() else None
+row = {
+    "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "kind": "ladder",
+    "map": os.environ["DASH_ENEMY"],
+    "enemy": os.environ["DASH_ENEMY"],
+    "result": os.environ["DASH_RESULT"],
+    "frames": num("DASH_FRAMES"),
+    "killed": num("DASH_KILLED"),
+    "lost": num("DASH_LOST"),
+    "times_hit": None,
+    "duration_s": num("DASH_DURATION_S"),
+    "errors": "?",
+}
+history = os.path.join(data_dir, "history.jsonl")
+rows = []
+try:
+    with open(history, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                rows.append(json.loads(line))
+except FileNotFoundError:
+    pass
+rows.append(row)
+with open(history, "a", encoding="utf-8") as f:
+    f.write(json.dumps(row) + "\n")
+with open(os.path.join(data_dir, "history.js"), "w", encoding="utf-8") as f:
+    f.write("window.HISTORY_DATA = " + json.dumps(rows) + ";\n")
+PY
+}
 
 usage() {
   echo "Usage: bash scripts/ladder.sh [--times N] [--rematch]" >&2
@@ -172,10 +225,17 @@ for ((i = 1; i <= TIMES; i++)); do
   if [ -n "$frames" ]; then
     secs=$((frames / 24))
     duration="$((secs / 60))m $((secs % 60))s"
+    duration_s=$secs
   else
     duration="$(grep -aoE 'Game time: [0-9]+m [0-9]+s' "$out" | tail -n 1 | sed 's/Game time: //')"
     [ -n "$duration" ] || duration="0m 0s"
+    duration_s=$real_secs
   fi
+
+  killed="$(grep -aoE 'Killed: [0-9]+' "$out" | tail -n 1 | grep -oE '[0-9]+')"
+  lost="$(grep -aoE 'Lost: [0-9]+' "$out" | tail -n 1 | grep -oE '[0-9]+')"
+  if [ "$verdict" = "Victory" ]; then dash_result="VICTORY"; else dash_result="DEFEAT"; fi
+  record_dashboard_row "$dash_result" "$killed" "$lost" "$frames" "$duration_s"
 
   echo "$verdict vs $enemy, game: $duration, real: $((real_secs / 60))m $((real_secs % 60))s"
   echo "WINS: $WINS, LOSSES: $LOSSES"
