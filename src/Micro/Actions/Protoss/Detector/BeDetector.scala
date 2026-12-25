@@ -351,7 +351,11 @@ object BeDetector {
 
   /** Detected eye (EriWave2 fleeDetected): with the watch already
     * blown it holds four tiles off the centroid of everything that
-    * can hit it instead of donating the hull. */
+    * can hit it instead of donating the hull. Fallback role (review
+    * note): fleeAttackers above claims first whenever its scored
+    * pool is non-empty, so this leg answers the cases that pool
+    * misses (instance-level attackers outside the class pool) -
+    * kept deliberately, in EriWave2 order. */
   private def fleeDetected(unit: FriendlyUnitInfo): Boolean = {
     if ( ! unit.visibleToOpponents) return false
 
@@ -360,7 +364,11 @@ object BeDetector {
     if (attackers.isEmpty) return false
 
     val centroid = Maff.centroid(attackers)
-    if (DetectorSpread.shouldYieldToCentroid(unit.pixelDistanceCenter(centroid) * Maff.inv32)) {
+    val distPx = unit.pixelDistanceCenter(centroid)
+    // Exactly on the centroid the step-out ray is undefined
+    // (project returns the eye's own pixel): never claim a
+    // move-to-self.
+    if (distPx > 0.0 && DetectorSpread.shouldYieldToCentroid(distPx * Maff.inv32)) {
       claimMove(unit,
         CornerAntiStuckGuard.guard(
           DetectorSpread.stepOutFromCentroid(unit.pixel, centroid),

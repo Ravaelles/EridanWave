@@ -57,10 +57,18 @@ object JudgmentModifiers {
       combatUnits = With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
       distToMainTiles = battle.us.attackCentroidGround.tile
         .groundTiles(With.geography.ourMain.heart.center).toDouble)
-    val scale = richScale * vultureScale * (if (penalty < 1.0) 1.0 / penalty else 1.0)
+    val scale = retreatBarScale(richScale, vultureScale, penalty)
     if (scale == 1.0) output
     else output.map(m => if (m.targetDelta > 0) m.copy(targetDelta = m.targetDelta * scale) else m).toSeq
   }
+
+  /** Retreat-bar scale composition (pure numbers for the suite):
+    * rich-army dampening times vulture-hold dampening times the
+    * matchup-penalty amplification (a penalty below 1.0 - the fight
+    * evaluation gives up a fraction - amplifies positive retreat
+    * bars by its reciprocal; penalties at or above 1.0 do nothing). */
+  def retreatBarScale(richScale: Double, vultureScale: Double, penalty: Double): Double =
+    richScale * vultureScale * (if (penalty < 1.0) 1.0 / penalty else 1.0)
 
   /** Rich-army retreat scale (owner order 2026-12-23): how much
     * positive targetDelta (the retreat-driving bar) survives.
@@ -119,8 +127,10 @@ object JudgmentModifiers {
   private def vultureHoldApplies(battle: Battle): Boolean = {
     if ( ! With.enemies.exists(_.isTerran)) return false
 
-    val siegedTanks = With.units.enemy.view.filter(e => e.alive && Terran.SiegeTankSieged(e))
-    val vultures = With.units.enemy.view.filter(e => e.alive && Terran.Vulture(e))
+    // Materialized once (review fix): as views, both pools re-filtered
+    // the whole enemy buffer per holder inside the exists below.
+    val siegedTanks = With.units.enemy.view.filter(e => e.alive && Terran.SiegeTankSieged(e)).toSeq
+    val vultures = With.units.enemy.view.filter(e => e.alive && Terran.Vulture(e)).toSeq
     if (vultures.isEmpty) return false
 
     battle.us.units.view.flatMap(_.friendly).exists(holder =>

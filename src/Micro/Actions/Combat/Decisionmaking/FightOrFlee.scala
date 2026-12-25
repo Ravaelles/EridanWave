@@ -148,6 +148,18 @@ object FightOrFlee extends Action {
       && u.matchups.threatDeepest.exists(threat => dragoonKiteApplies(isDragoon = true,
         rangeAdvantageTiles = (u.pixelRangeAgainst(threat) - threat.pixelRangeAgainst(u)) * Maff.inv32)))
 
+    // Squad choke retreat (owner order 2026-12-25, PvP choke deaths:
+    // back units kept fighting while front units blocked and died
+    // in the lane): in PvP, with the squad centroid inside ten
+    // tiles of a choke center, ONE warrior already fleeing takes
+    // the whole squad out - a stacked lane cannot shoot past its
+    // own retreating front. The Excuse technique was considered
+    // and rejected here: it has no execution branch of its own in
+    // this tree (shouldRetreat routes it to Retreat), so a squad
+    // verdict is the same behavior through one decider (rule 23).
+    // HomeLastLine above is PvZ-only and still wins at home.
+    decide(false, "SquadChokeRetreat", () => squadChokeRetreat(u))
+
     // Squad retreat follow (owner order 2026-12-24): when every
     // ranged warrior in this squad is already in the Flee
     // technique, the melee followers leave with them instead of
@@ -299,8 +311,14 @@ object FightOrFlee extends Action {
     * Read by Combat as well (same package): committed hulls keep
     * the Fight technique and skip the Fallback/Scavenge transitions
     * that would otherwise walk them out mid-commit. */
-  def committedToStatic(unit: FriendlyUnitInfo): Boolean =
-    staticCommitApplies(unit.unitClass.isWarrior && unit.unitClass.melee, nearestStaticTiles(unit))
+  def committedToStatic(unit: FriendlyUnitInfo): Boolean = {
+    // Early return (review fix): the nearest-static scan is a full
+    // enemy sweep - non-melee hulls never pay it (the kernel's first
+    // conjunct already excluded them, the eager argument did not).
+    if ( ! unit.unitClass.isWarrior || ! unit.unitClass.melee) return false
+
+    staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles(unit))
+  }
 
   /** Retreat latch floor, in frames (owner order 2026-12-24). */
   val retreatLatchFrames: Int = 50
@@ -356,6 +374,41 @@ object FightOrFlee extends Action {
   def squadRetreatFollowApplies(isMeleeWarrior: Boolean, rangedSquadmates: Int, rangedRetreating: Int): Boolean =
     isMeleeWarrior && rangedSquadmates >= 1 && rangedRetreating == rangedSquadmates
 
+  /** Squad-choke-retreat radius, in ground tiles from the choke
+    * center (owner order 2026-12-25). */
+  val squadChokeRetreatTiles: Double = 10.0
+
+  /** Squad-choke-retreat kernel (pure flags for the suite): PvP,
+    * squad centroid inside the choke radius, at least one warrior
+    * of the squad already in the Flee technique. */
+  def squadChokeRetreatApplies(enemyIsProtoss: Boolean, centroidToChokeTiles: Double, retreatingWarriors: Int): Boolean =
+    enemyIsProtoss && centroidToChokeTiles < squadChokeRetreatTiles && retreatingWarriors >= 1
+
+  /** Squad-choke-retreat seam: nearest named choke center to the
+    * squad centroid (main/natural/middle/enemy chokes), warriors
+    * only - an observer's privacy trip never drags the army. */
+  def squadChokeRetreat(unit: FriendlyUnitInfo): Boolean = {
+    if ( ! unit.unitClass.isWarrior || ! With.enemies.exists(_.isProtoss)) return false
+
+    val squad = unit.squad.getOrElse(return false)
+
+    val retreating = squad.units.count(u2 =>
+      u2.alive && u2.unitClass.isWarrior && u2.agent.combat.technique == Techniques.Flee)
+    if (retreating < 1) return false
+
+    val centroid = squad.centroidGround
+    val chokes = Seq(
+      Information.Geography.Chokes.mainChoke,
+      Information.Geography.Chokes.naturalChoke,
+      Information.Geography.Chokes.middleChoke,
+      Information.Geography.Chokes.enemyMainChoke,
+      Information.Geography.Chokes.enemyNaturalChoke).flatten.distinct
+    val nearestTiles = chokes.view
+      .map(_.pixelCenter.pixelDistance(centroid) * Maff.inv32)
+      .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+    squadChokeRetreatApplies(enemyIsProtoss = true, centroidToChokeTiles = nearestTiles, retreatingWarriors = retreating)
+  }
+
   /** Squad-retreat-follow seam: melee hull in a squad whose ranged
     * warriors are unanimously fleeing. */
   def squadRetreatFollow(unit: FriendlyUnitInfo): Boolean = {
@@ -377,8 +430,13 @@ object FightOrFlee extends Action {
     isMeleeWarrior && nearestEnemyBuildingTiles <= suicideVsBuildingTiles
 
   /** SuicideVsBuilding seam (shared with Combat's guards). */
-  def suicideVsBuilding(unit: FriendlyUnitInfo): Boolean =
-    suicideVsBuildingApplies(unit.unitClass.isWarrior && unit.unitClass.melee, nearestEnemyBuildingTiles(unit))
+  def suicideVsBuilding(unit: FriendlyUnitInfo): Boolean = {
+    // Early return (review fix): same eager-scan shape as the static
+    // commit above - ranged/non-warrior hulls skip the building sweep.
+    if ( ! unit.unitClass.isWarrior || ! unit.unitClass.melee) return false
+
+    suicideVsBuildingApplies(isMeleeWarrior = true, nearestEnemyBuildingTiles(unit))
+  }
 
   private def nearestEnemyBuildingTiles(unit: FriendlyUnitInfo): Double =
     unit.matchups.enemies.view

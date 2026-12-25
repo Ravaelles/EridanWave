@@ -88,6 +88,22 @@ class KillCreditsSuite extends AnyFunSuite {
     assert(KillCredits.classAverageOf(Protoss.Dragoon) == earned)
   }
 
+  test("the earliest committed blow kills, not the furthest-future bullet") {
+    // Review fix (UnitTracker attribution): a zealot swing connecting
+    // at frame 100 beats a dragoon bullet landing at 105; the old
+    // sortBy(-onFrame) credited the bullet.
+    val killingSwing = (1, 100, true, false)   // zealot, committed now
+    val lateBullet   = (2, 105, true, false)   // dragoon, in flight
+    val prediction   = (3, 90, false, false)   // uncommitted sim future
+    assert(KillCredits.killingSourceId(Seq(lateBullet, killingSwing)).contains(1))
+    assert(KillCredits.killingSourceId(Seq(prediction, lateBullet, killingSwing)).contains(1))
+    // guaranteed counts with committed even when not marked committed
+    assert(KillCredits.killingSourceId(Seq((2, 105, false, true), (1, 110, false, true))).contains(2))
+    // nothing committed: earliest landing wins
+    assert(KillCredits.killingSourceId(Seq((2, 105, false, false), (1, 108, false, false))).contains(2))
+    assert(KillCredits.killingSourceId(Seq.empty).isEmpty)
+  }
+
   test("kills credit the killer on top of the debt") {
     KillCredits.reset()
     KillCredits.noteBirthDebt(unitId = 7, Protoss.DarkTemplar)

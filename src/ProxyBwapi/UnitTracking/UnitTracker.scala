@@ -58,8 +58,8 @@ final class UnitTracker {
       if (countDeath) {
         Information.Battles.KillLedger.noteDeath(unit)
         if (unit.isEnemy) creditKiller(unit)
+        if (unit.isOurs) noteDeathBalance(unit)
       }
-      if (unit.isOurs) noteDeathBalance(unit)
       unit.friendly.foreach(bufferFriendly.remove)
       unit.foreign.filter(_.isEnemy).foreach(bufferEnemy.remove)
       unit.foreign.filter(_.isNeutral).foreach(bufferNeutral.remove)
@@ -70,17 +70,20 @@ final class UnitTracker {
     units(id) = None
   }
   private def creditKiller(victim: ProxyBwapi.UnitInfo.UnitInfo): Unit = {
-    // Damage sources are the live unit objects: resolve the latest ours.
-    // Committed blows first - the queue also holds uncommitted sim
-    // predictions with future frames, which would shadow the killing blow.
+    // Earliest landing committed blow wins (KillCredits.killingSourceId):
+    // the queue is last frame's snapshot - in-flight bullets carry
+    // future onFrames and must not steal the melee killing blow, and
+    // a killer that died with its bullet in flight still credits by
+    // id (the old live-ours lookup dropped it and fell through to an
+    // older source).
     val ours = victim.damageQueueSnapshot.filter(_.source.isOurs)
-    val killer = Mathematics.Maff.orElse(ours.filter(_.committed), ours).toVector.sortBy(-_.onFrame)
-      .flatMap(d => With.units.ours.find(_ == d.source)).headOption
-    killer.foreach(k => {
-      val total = Tactic.Missions.evaluation.KillCredits.noteKill(k.id, victim.unitClass)
-      Debugging.CherryVis.CherryVis.decision(k.id,
-        f"Killed ${Tactic.Missions.evaluation.KillCredits.shortName(victim.unitClass)} (${Math.round(total)} resources)")
-    })
+    Tactic.Missions.evaluation.KillCredits.killingSourceId(
+      ours.flatMap(d => d.source.unitInfo.map(info => (info.id, d.onFrame, d.committed, d.guaranteed))))
+      .foreach(killerId => {
+        val total = Tactic.Missions.evaluation.KillCredits.noteKill(killerId, victim.unitClass)
+        Debugging.CherryVis.CherryVis.decision(killerId,
+          f"Killed ${Tactic.Missions.evaluation.KillCredits.shortName(victim.unitClass)} (${Math.round(total)} resources)")
+      })
   }
 
   private def noteDeathBalance(unit: ProxyBwapi.UnitInfo.UnitInfo): Unit = {

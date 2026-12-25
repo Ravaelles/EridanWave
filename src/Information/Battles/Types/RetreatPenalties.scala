@@ -33,12 +33,6 @@ object RetreatPenalties {
     if (combatUnits < pvpEarlyMaxCombatUnits && distToMainTiles >= pvpFarFromMainTiles) 1.0 - pvpEarlyFarPenalty
     else 1.0
 
-  /** PvZ kernel: no early-far penalty yet (room for matchup cases). */
-  def pvz(combatUnits: Int, distToMainTiles: Double): Double = 1.0
-
-  /** PvT kernel: no early-far penalty yet (room for matchup cases). */
-  def pvt(combatUnits: Int, distToMainTiles: Double): Double = 1.0
-
   /** PvP forced-withdraw strength ceiling, in ArmyStrengthUnits
     * (owner order 2026-12-24). */
   val pvpFarWithdrawMaxArmyStrengthUnits: Double = 110.0
@@ -60,10 +54,11 @@ object RetreatPenalties {
       distToMainTiles = centroid.tile.groundTiles(With.geography.ourMain.heart.center).toDouble)
 
   /** All retreat penalties composed (pure flags for the suite):
-    * the fight-evaluation multiplier after every matchup penalty. */
+    * the fight-evaluation multiplier after every matchup penalty.
+    * PvZ/PvT penalties land here when a measured case earns one -
+    * constant-1.0 per-race placeholders were deleted in review
+    * (dead doctrine), the race flags stay for the call sites. */
   def calculate(enemyIsProtoss: Boolean, enemyIsZerg: Boolean, enemyIsTerran: Boolean,
                 combatUnits: Int, distToMainTiles: Double): Double =
-    (if (enemyIsProtoss) pvp(combatUnits, distToMainTiles) else 1.0) *
-      (if (enemyIsZerg) pvz(combatUnits, distToMainTiles) else 1.0) *
-      (if (enemyIsTerran) pvt(combatUnits, distToMainTiles) else 1.0)
+    if (enemyIsProtoss) pvp(combatUnits, distToMainTiles) else 1.0
 }

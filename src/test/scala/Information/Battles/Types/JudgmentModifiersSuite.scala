@@ -32,6 +32,19 @@ class JudgmentModifiersSuite extends AnyFunSuite {
     assert(JudgmentModifiers.retreatScale(supplyUsed200 = 195, minerals = 1000) == 0.0)
   }
 
+  test("retreat bar scale composes rich, vulture and matchup penalty") {
+    // Review fix (seam pin): the PvP early-far penalty (0.85) must
+    // AMPLIFY positive retreat bars by 1/0.85 - including when the
+    // product would otherwise sit at 1.0 and short-circuit. A zeroed
+    // rich scale stays zero; penalties at/above 1.0 never amplify.
+    assert(math.abs(JudgmentModifiers.retreatBarScale(1.0, 1.0, 0.85) - 1.0 / 0.85) < 1e-9)
+    assert(math.abs(JudgmentModifiers.retreatBarScale(0.5, 0.6, 0.85) - 0.3 / 0.85) < 1e-9)
+    assert(JudgmentModifiers.retreatBarScale(0.0, 0.6, 0.85) == 0.0)
+    assert(JudgmentModifiers.retreatBarScale(1.0, 1.0, 1.0) == 1.0)
+    assert(JudgmentModifiers.retreatBarScale(1.0, 1.0, 1.2) == 1.0)
+    assert(JudgmentModifiers.retreatBarScale(0.5, 1.0, 1.0) == 0.5)
+  }
+
   test("vulture hold: ready swing, healthy, no sieged tank close, vulture near") {
     // Owner order: unsupported Vultures within ten tiles, no sieged
     // tank within fourteen ground tiles, swing nearly ready and

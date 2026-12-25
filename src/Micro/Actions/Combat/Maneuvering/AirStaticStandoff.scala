@@ -8,17 +8,23 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.Latch
 
 /**
- * Static-AA standoff, one supreme rule for every air unit (owner
- * order, Beta Star observer): no flyer ever closes inside 8 tiles
- * of an enemy gun building it is not deliberately engaging - the
- * latch engages at eight, holds through the band, and releases
- * past twelve, so no leg flaps the hull on the line. A hull whose
- * designated victim IS the gun stays free to spend it. The escape
- * walks the centroid of every gun in the release band out at
- * once (never the nearest gun of the frame), six tiles straight
- * out with a two-tile random square on top.
+ * Static-AA standoff for Observers (owner order, Beta Star
+ * observer): no eye ever closes inside 8 tiles of an enemy gun
+ * building it is not deliberately engaging - the latch engages
+ * at eight, holds through the band, and releases past twelve, so
+ * no leg flaps the hull on the line. A hull whose designated
+ * victim IS the gun stays free to spend it. The escape walks the
+ * centroid of every gun in the release band out at once (never
+ * the nearest gun of the frame), six tiles straight out with a
+ * two-tile random square on top.
+ * Scope (review fix): the sole production caller is BeDetector.
+ * Other flyers keep their own statics doctrine (Corsair spore
+ * dance holds 3-5 tiles from a covered overlord by design;
+ * wiring this 8-tile rule over them would break the dance), so
+ * the old "every air unit" claim is retired until a caller with
+ * defined precedence lands.
  * (Ported from EriWave2; BehaviorContract registration is this
- * tree's BeDetector/Fight call sites instead.)
+ * tree's BeDetector call site instead.)
  */
 object AirStaticStandoff {
 

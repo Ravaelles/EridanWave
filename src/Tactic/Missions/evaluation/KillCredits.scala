@@ -50,6 +50,21 @@ object KillCredits {
     total
   }
 
+  /**
+   * Killing-blow pick (pure ids/frames for the suite, review fix):
+   * the EARLIEST landing committed-or-guaranteed source wins - the
+   * melee swing connecting now beats the dragoon bullet arriving
+   * in five frames, where the old furthest-future sort credited
+   * the bullet. Uncommitted predictions never outrank a committed
+   * blow; with none committed, the earliest landing source wins.
+   * Sources are (unit id, landing frame, committed, guaranteed).
+   */
+  def killingSourceId(sources: Seq[(Int, Int, Boolean, Boolean)]): Option[Int] = {
+    val committed = sources.filter(s => s._3 || s._4)
+    val pool = if (committed.nonEmpty) committed else sources
+    pool.sortBy(_._2).headOption.map(_._1)
+  }
+
   def balanceOf(unitId: Int): Double =
     balances.getOrElse(unitId, 0.0)
 

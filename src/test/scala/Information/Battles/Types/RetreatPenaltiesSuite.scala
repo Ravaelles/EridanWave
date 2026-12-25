@@ -30,8 +30,11 @@ class RetreatPenaltiesSuite extends AnyFunSuite {
     assert(RetreatPenalties.calculate(enemyIsProtoss = false, enemyIsZerg = false, enemyIsTerran = false,
       combatUnits = 2, distToMainTiles = 60.0) == 1.0)
     // future per-race penalties compose multiplicatively
-    assert(RetreatPenalties.pvz(combatUnits = 2, distToMainTiles = 60.0) == 1.0)
-    assert(RetreatPenalties.pvt(combatUnits = 2, distToMainTiles = 60.0) == 1.0)
+    // PvZ/PvT compose to no penalty today (calculate reads race flags)
+    assert(RetreatPenalties.calculate(enemyIsProtoss = false, enemyIsZerg = true, enemyIsTerran = false,
+      combatUnits = 2, distToMainTiles = 60.0) == 1.0)
+    assert(RetreatPenalties.calculate(enemyIsProtoss = false, enemyIsZerg = false, enemyIsTerran = true,
+      combatUnits = 2, distToMainTiles = 60.0) == 1.0)
   }
 
   test("PvP at ASU at most 110 beyond forty tiles from main is forced withdraw") {

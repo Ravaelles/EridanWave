@@ -177,9 +177,13 @@ object BeDarkTemplar extends Action with UnitBehavior {
     // forever - it shells the buildings outside cannon coverage
     // instead, sliding along the ring to reach them.
     if (unit.agent.toAttack.isEmpty && arrivedAtRaidTerminus(unit)) {
+      // Pools hoisted (review fix): cannon/detector scans run once,
+      // not per building candidate.
+      val cannons = completedCannonsNear(unit)
+      val detectors = detectorPool(unit)
       Maff.minBy(unit.matchups.enemies.view.filter(t =>
         t.alive && t.complete && t.unitClass.isBuilding && AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t)
-          && !cannonProtected(unit, t) && !coveredByDetector(unit, t)))(t => unit.pixelDistanceEdge(t))
+          && !cannonProtected(unit, t, cannons) && !coveredByDetector(unit, t, detectors)))(t => unit.pixelDistanceEdge(t))
         .foreach(target => {
           unit.agent.toAttack = Some(target)
           unit.agent.act(this)
@@ -354,18 +358,25 @@ object BeDarkTemplar extends Action with UnitBehavior {
    * the ring/evade loop re-arms on arrival. Struck from the pick:
    * the blade chooses a target it can swing at from safe ground.
    */
-  private def cannonProtected(unit: FriendlyUnitInfo, target: UnitInfo): Boolean =
-    With.units.enemy.exists(gun =>
+  /** Completed remembered cannons (pool seam for the pick filters):
+    * prefilter radius covers the triangle - a gun can protect a
+    * target 15 tiles from us only within range+15 of us. */
+  private def completedCannonsNear(unit: FriendlyUnitInfo): Seq[UnitInfo] =
+    With.units.enemy.view.filter(gun =>
       gun.alive && gun.likelyStillThere && DTAvoidCannon.isCompletedCannon(gun) &&
-        DarkTemplarEvade.isProtected(
-          unit.tileDistanceEdge(target),
-          target.tileDistanceEdge(gun),
-          gun.pixelRangeAgainst(unit) * Maff.inv32))
+        unit.tileDistanceEdge(gun) <= DarkTemplarEvade.protectedListTiles + 8.0).toSeq
 
-  private def coveredByDetector(unit: FriendlyUnitInfo, target: UnitInfo): Boolean =
+  private def cannonProtected(unit: FriendlyUnitInfo, target: UnitInfo, cannons: Seq[UnitInfo]): Boolean =
+    cannons.exists(gun =>
+      DarkTemplarEvade.isProtected(
+        unit.tileDistanceEdge(target),
+        target.tileDistanceEdge(gun),
+        gun.pixelRangeAgainst(unit) * Maff.inv32))
+
+  private def coveredByDetector(unit: FriendlyUnitInfo, target: UnitInfo, detectors: Seq[UnitInfo]): Boolean =
     DarkTemplarEvade.underDetection(
       target.pixel,
-      detectorPool(unit).map(d => (d.pixel, d.sightPixels.toDouble)))
+      detectors.map(d => (d.pixel, d.sightPixels.toDouble)))
 
   // Latched arrival termini by unit (reset per game from
   // CherryVis.initialize, the diagnostics reset seam).
