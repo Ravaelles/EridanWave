@@ -177,6 +177,21 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! holds(isWarrior = false))
   }
 
+  test("one fleeing warrior pulls the whole squad out of a PvP choke") {
+    // Owner order 2026-12-25: centroid inside ten tiles of the choke
+    // center in PvP, at least one squad warrior already in Flee -
+    // back units stop pushing into the blocked lane and leave too.
+    def holds(enemyIsProtoss: Boolean = true, centroidToChokeTiles: Double = 9.9, retreatingWarriors: Int = 1): Boolean =
+      FightOrFlee.squadChokeRetreatApplies(enemyIsProtoss, centroidToChokeTiles, retreatingWarriors)
+    assert(FightOrFlee.squadChokeRetreatTiles == 10.0)
+    assert(holds())
+    assert(holds(centroidToChokeTiles = 0.0, retreatingWarriors = 4))
+    assert( ! holds(centroidToChokeTiles = 10.0))
+    assert( ! holds(centroidToChokeTiles = 25.0))
+    assert( ! holds(retreatingWarriors = 0))
+    assert( ! holds(enemyIsProtoss = false))
+  }
+
   test("the lagging reaver, not the nearest, carries the cohesion pull") {
     // Review fix: reavers at 2 and 12 tiles - the nearest read saw
     // nobody lagging and the 12-tile hull fought on alone.
