@@ -57,10 +57,16 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert(ArmyStrength.overwhelmingMinCombatUnits == 15)
     assert(ArmyStrength.overwhelmingMinArmyStrengthUnits == 500.0)
     assert(ArmyStrength.overwhelmingAdvantage(combatUnits = 15, armyStrengthUnits = 500.0))
-    assert(ArmyStrength.overwhelmingAdvantage(combatUnits = 40, armyStrengthUnits = 9876.0))
+    assert(ArmyStrength.overwhelmingAdvantage(combatUnits = 40, armyStrengthUnits = 1000.0))
     assert( ! ArmyStrength.overwhelmingAdvantage(combatUnits = 15, armyStrengthUnits = 499.9))
-    assert( ! ArmyStrength.overwhelmingAdvantage(combatUnits = 14, armyStrengthUnits = 9876.0))
+    assert( ! ArmyStrength.overwhelmingAdvantage(combatUnits = 14, armyStrengthUnits = 1000.0))
     assert( ! ArmyStrength.overwhelmingAdvantage(combatUnits = 0, armyStrengthUnits = 0.0))
+    // Review fix: an unscouted foe (skim 0) scores the reliability
+    // floor 100 - never overwhelming, whatever our hull count. The
+    // 9876 infinity sentinel is a weakness-gate read only.
+    val unscoutedScore = ArmyStrength.score(ours = 800.0, foe = 0.0)
+    assert(unscoutedScore == 100.0)
+    assert( ! ArmyStrength.overwhelmingAdvantage(combatUnits = 40, armyStrengthUnits = unscoutedScore))
   }
 
   test("unit counts score like skim, with a seventy floor of their own") {

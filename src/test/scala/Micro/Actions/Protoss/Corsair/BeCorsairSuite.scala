@@ -97,6 +97,13 @@ class BeCorsairSuite extends AnyFunSuite {
     assert(BeCorsair.stallDestination(preyPixel = None, relocatePixel = base) == base)
     assert(BeCorsair.stallDestination(preyPixel = prey, relocatePixel = None) == prey)
     assert(BeCorsair.stallDestination(preyPixel = None, relocatePixel = None).isEmpty)
+    // Review fix: parked AT the destination is arrived, not stalled -
+    // the leg must not refire its hunt scan + move-to-self forever.
+    assert(BeCorsair.stallDestinationMinTiles == 2.0)
+    assert( ! BeCorsair.stallDestinationFarEnough(0.0))
+    assert( ! BeCorsair.stallDestinationFarEnough(2.0))
+    assert(BeCorsair.stallDestinationFarEnough(2.01))
+    assert(BeCorsair.stallDestinationFarEnough(40.0))
   }
 
   test("spore clearance: overlords hugged by a spore colony are covered ground") {

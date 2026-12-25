@@ -155,6 +155,28 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! FightOrFlee.reaverCohesionApplies(hasReaver = false, centroidToReaverTiles = 10.0))
   }
 
+  test("the home last line fights in PvZ: small army, at main, healthy hulls stand") {
+    // Owner order 2026-12-25 (Crona trace f7227+: zealots in our own
+    // base trading DuelCommit <-> Retreat while lings walked in):
+    // PvZ with fewer than 8 combat units, <= 15 ground tiles from
+    // main, totalHp >= 30 - no retreat through the guarded base.
+    def holds(isWarrior: Boolean = true, enemyIsZerg: Boolean = true, combatUnits: Int = 5,
+              distToMainTiles: Double = 10.0, totalHp: Int = 100): Boolean =
+      FightOrFlee.homeLastLineApplies(isWarrior, enemyIsZerg, combatUnits, distToMainTiles, totalHp)
+    assert(FightOrFlee.homeLastLineMaxCombatUnits == 8)
+    assert(FightOrFlee.homeLastLineMaxDistTiles == 15.0)
+    assert(FightOrFlee.homeLastLineMinTotalHp == 30)
+    assert(holds())
+    assert(holds(combatUnits = 7))
+    assert(holds(distToMainTiles = 15.0))
+    assert(holds(totalHp = 30))
+    assert( ! holds(combatUnits = 8))
+    assert( ! holds(distToMainTiles = 15.01))
+    assert( ! holds(totalHp = 29))
+    assert( ! holds(enemyIsZerg = false))
+    assert( ! holds(isWarrior = false))
+  }
+
   test("the lagging reaver, not the nearest, carries the cohesion pull") {
     // Review fix: reavers at 2 and 12 tiles - the nearest read saw
     // nobody lagging and the 12-tile hull fought on alone.

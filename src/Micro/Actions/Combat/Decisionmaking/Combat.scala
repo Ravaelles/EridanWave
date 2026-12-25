@@ -136,14 +136,17 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // every few frames (MadMixT trace f5652-5680). A static commit
     // overrides the latch outright (fight to the death inside
     // 2.5 tiles beats completing a retreat); storm Dodge still
-    // preempts via transition below.
+    // preempts via transition below. The home last line overrides
+    // it the same way (owner order 2026-12-25, Crona trace): the
+    // last defenders at main do not complete a retreat through
+    // the base they guard.
     if (technique == Flee) {
       if (fleeStartFrame == Int.MinValue) fleeStartFrame = With.frame
     } else {
       val latched = fleeStartFrame != Int.MinValue && FightOrFlee.retreatLatched(
         framesSinceFleeStart = With.frame - fleeStartFrame,
         threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
-        committed = FightOrFlee.committedToStatic(unit))
+        committed = FightOrFlee.committedToStatic(unit) || FightOrFlee.homeLastLine(unit))
       if (latched) technique = Flee
       else fleeStartFrame = Int.MinValue
     }
@@ -595,9 +598,13 @@ object Combat {
       meleeEnemiesWithin3 == 1 && meleeEnemiesWithin2 == 1 && weakestEnemyHp < totalHp
     // Shielded variant: full shields extend the duel to two weaker
     // melee enemies inside 2 tiles (our totalHp above every one of
-    // them), but only on a strictly favorable evaluation (> 1.0).
+    // them), but only on a strictly favorable evaluation (> 1.0) -
+    // and only when nobody else stands inside 3 tiles (review fix):
+    // the wider ring counts the reinforcements the pack would meet
+    // mid-swing, exactly as the classic branch's isolation demands.
     val shielded = isMeleeWarrior && shieldWound <= duelShieldWoundMax && totalHp > duelCommitMinHp &&
       cooldownLeft <= duelCommitMaxCooldown && combatEval > duelCommitMinCombatEval &&
+      meleeEnemiesWithin3 == meleeEnemiesWithin2 &&
       meleeEnemiesWithin2 >= 1 && meleeEnemiesWithin2 <= 2 && strongestEnemyHp < totalHp
     classic || shielded
   }

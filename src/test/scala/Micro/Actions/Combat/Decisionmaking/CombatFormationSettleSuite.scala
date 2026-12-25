@@ -104,6 +104,11 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! duel(hp = 160, shieldWound = 2, cooldown = 2, eval = 1.5, within3 = 3, within2 = 3))
     assert( ! duel(hp = 160, shieldWound = 2, cooldown = 2, eval = 1.5, within3 = 2, within2 = 2, strongestEnemyHp = 160))
     assert( ! duel(melee = false, hp = 160, shieldWound = 2, cooldown = 2, eval = 1.5, within3 = 2, within2 = 2))
+    // Review fix: reinforcements inside the 3-tile ring veto the
+    // shielded duel too - two inside 2 plus two more at 2-3 tiles is
+    // a pack fight, not a duel (the within-3 count was never read).
+    assert( ! duel(hp = 160, shieldWound = 0, cooldown = 2, eval = 1.5, within3 = 4, within2 = 2, enemyHp = 35, strongestEnemyHp = 35))
+    assert( ! duel(hp = 160, shieldWound = 0, cooldown = 2, eval = 1.5, within3 = 3, within2 = 1, enemyHp = 35, strongestEnemyHp = 35))
   }
 
   test("a shields-spent dragoon kites only when enabled and unable to fire yet") {

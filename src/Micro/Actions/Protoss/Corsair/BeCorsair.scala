@@ -113,6 +113,16 @@ object BeCorsair {
   def stallDestination(preyPixel: Option[Pixel], relocatePixel: Option[Pixel]): Option[Pixel] =
     preyPixel.orElse(relocatePixel)
 
+  /** Stall destination distance floor, in tiles (pure tiles for
+    * the suite, review fix): a hull already parked AT its stall
+    * destination has arrived, not stalled - refiring the full
+    * hunt scan + move order to its own pixel every sleep cycle
+    * only churned claimants. The leg fires en route only. */
+  val stallDestinationMinTiles: Double = 2.0
+
+  def stallDestinationFarEnough(distTiles: Double): Boolean =
+    distTiles > stallDestinationMinTiles
+
   /** Hunt prey pick (seam, shared with SquadAcePilots hunt legs):
     * mutas first (healthy hulls only - close ones most-wounded
     * first, otherwise the pack nearest our main, otherwise
@@ -124,7 +134,6 @@ object BeCorsair {
         val close = mutas.filter(_.pixelDistanceSquared(unit.pixel) <= 6 * 6 * 32 * 32)
         if (close.nonEmpty) Maff.minBy(close)(m => (-m.woundPercent(), m.pixelDistanceSquared(unit.pixel)))
         else Maff.minBy(mutas)(_.pixelDistanceSquared(With.geography.ourMain.heart.center))
-          .orElse(Maff.minBy(mutas)(_.pixelDistanceSquared(unit.pixel)))
       } else None
     mutaPick.orElse {
       if (With.framesSince(unit.lastFrameTakingDamage) <= 3 * 24) None
@@ -241,8 +250,8 @@ object BeCorsair {
     // still for two frames with nothing hunted, nothing in range,
     // no chill shelter and outside our own metro executes the FULL
     // hunt behavior instead of idling - pick prey with the squad
-    // hunt pick and fly it (intent write when squad-owned so Combat
-    // Dogfight owns the chase from next frame, direct attack claim
+    // hunt pick and fly it (squad-owned hulls fly this frame and the
+    // squad hunt leg writes intent next tick; direct attack claim
     // when squadless); only with an empty sky does it search toward
     // its picked enemy base. The post-overlord-kill flicker (chain
     // leaf BeFlier dressed at the monitor slot for ~90s) fired
@@ -258,22 +267,26 @@ object BeCorsair {
       chilled = aceChilled(unit),
       outsideOwnMetro = ! unit.metro.exists(_.isOurs))) {
       val prey = huntPreyFor(unit)
-      stallDestination(prey.map(_.pixel), relocateDest(unit.id, enemyBasePixels)).foreach(dest => {
-        unit.agent.act("BeCorsair")
-        unit.agent.decision.set(dest)
-        prey match {
-          case Some(target) if unit.squad.isDefined =>
-            unit.intend(unit.squad.get).setTargets(Seq(target)).setTerminus(target.pixel)
-            Commander.move(unit)
-          case Some(target) =>
-            unit.agent.toAttack = Some(target)
-            Commander.attack(unit)
-          case None =>
-            Commander.move(unit)
-        }
+      stallDestination(prey.map(_.pixel), relocateDest(unit.id, enemyBasePixels))
+        .filter(dest => stallDestinationFarEnough(unit.pixelDistanceCenter(dest) * Maff.inv32))
+        .foreach(dest => {
+          unit.agent.act("BeCorsair")
+          unit.agent.decision.set(dest)
+          prey match {
+            // Squad-owned: fly the destination this frame; the squad
+            // hunt leg owns the intent write next tick (micro never
+            // writes terminus - conventions rule 38, review fix).
+            case Some(_) if unit.squad.isDefined =>
+              Commander.move(unit)
+            case Some(target) =>
+              unit.agent.toAttack = Some(target)
+              Commander.attack(unit)
+            case None =>
+              Commander.move(unit)
+          }
 
-        return true
-      })
+          return true
+        })
     }
 
     // Anti-idle relocation: a corsair with no hunt target that fired

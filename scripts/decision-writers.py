@@ -28,6 +28,10 @@ ALLOW = ROOT + "scripts/decision-writers.allowlist"
 
 CALL = re.compile(r"\.(forceTo|decision\.set)\(\s*\S")
 CMDR = re.compile(r"Commander\.(move|attackMove|attack)\(\s*\w+\s*,")
+# Intent writes from micro (conventions rule 38: squads write intent,
+# micro executes it) - a .setTerminus( under src/Micro is a finding,
+# pinned here so it cannot slip past the destination scan again.
+TERM = re.compile(r"\.(setTerminus)\(\s*\S")
 
 RULES = [
     ("SLOT", re.compile(
@@ -77,7 +81,10 @@ def writers():
         except OSError:
             continue
         blob = "".join(lines)
-        for m in list(CALL.finditer(blob)) + list(CMDR.finditer(blob)):
+        matches = list(CALL.finditer(blob)) + list(CMDR.finditer(blob))
+        if rel.startswith("src/Micro/"):
+            matches += list(TERM.finditer(blob))
+        for m in matches:
             paren = blob.index("(", m.start())
             arg = balanced(blob, paren)[1:-1].strip()
             arg = re.sub(r"\s+", " ", arg)

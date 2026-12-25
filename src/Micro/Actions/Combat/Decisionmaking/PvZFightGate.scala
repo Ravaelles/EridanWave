@@ -56,6 +56,10 @@ object PvZFightGate {
   private var memoReleases: Boolean = false
   private var memoCombatUnits: Int = 0
   private var memoArmyStrengthUnits: Double = 100.0
+  // Reliability-floored read for the overwhelming gate (review fix):
+  // the OrInfinity sentinel (9876 = unscouted foe) must never feed a
+  // STRENGTH predicate - it exists only so weakness gates hold off.
+  private var memoStrengthUnitsFloored: Double = 100.0
   private var lastVerdict: Boolean = false
 
   /** Per-game memo reset (the Latch itself resets via resetAll). */
@@ -63,6 +67,7 @@ object PvZFightGate {
     memoFrame = Int.MinValue
     memoCombatUnits = 0
     memoArmyStrengthUnits = 100.0
+    memoStrengthUnitsFloored = 100.0
     lastVerdict = false
   }
 
@@ -73,6 +78,7 @@ object PvZFightGate {
       memoFrame = With.frame
       memoCombatUnits = With.units.ours.count(u => u.alive && u.unitClass.isWarrior)
       memoArmyStrengthUnits = Army.strengthUnitsOrInfinity
+      memoStrengthUnitsFloored = Army.strengthUnits
       val (fires, releases) = firesAndReleases(
         enemyZerg = With.enemies.exists(_.isZerg),
         ourProtoss = With.self.isProtoss,
@@ -90,7 +96,7 @@ object PvZFightGate {
     * force consensus on, the posture board reads it as Fight. */
   def overwhelmingAdvantage: Boolean = {
     rollMemo()
-    Information.Battles.ArmyStrength.overwhelmingAdvantage(memoCombatUnits, memoArmyStrengthUnits)
+    Information.Battles.ArmyStrength.overwhelmingAdvantage(memoCombatUnits, memoStrengthUnitsFloored)
   }
 
   /** Live verdict, memoized inputs per frame; the Latch itself

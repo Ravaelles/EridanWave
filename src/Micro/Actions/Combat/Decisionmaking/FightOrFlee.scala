@@ -97,6 +97,17 @@ object FightOrFlee extends Action {
     // JudgmentModifiers; this decide takes the hull-level half).
     decide(true,  "RichHold",   () => Information.Battles.Types.JudgmentModifiers.retreatScale(With.self.supplyUsed200, With.self.minerals) == 0.0)
 
+    // Home last line (owner order 2026-12-25, Crona trace f7227+:
+    // zealots in our own base trading DuelCommit <-> Retreat while
+    // the lings walked in): in PvZ with fewer than eight combat
+    // units the army AT home is the only line of defense - a hull
+    // at 30+ HP within fifteen ground tiles of main stands and
+    // fights instead of retreating through the base it guards.
+    // Sits before SquadRetreatFollow/BaseHug below (the follow-our-
+    // dragoons-out reads lose at home) and overrides the Combat
+    // retreat latch like the static commit (homeLastLine seam).
+    decide(true,  "HomeLastLine", () => homeLastLine(u))
+
     // Too hurt to trade (owner order 2026-12-23): below the race
     // floor the warrior stands down instead of feeding the fight.
     decide(false, "TooHurtToFight", () => tooHurtToFight(
@@ -169,6 +180,29 @@ object FightOrFlee extends Action {
   /** Too-hurt kernel (pure flags for the suite). */
   def tooHurtToFight(isWarrior: Boolean, totalHealth: Int, enemyIsProtoss: Boolean, enemyIsZerg: Boolean): Boolean =
     isWarrior && ((enemyIsProtoss && totalHealth < fightHpVsProtoss) || (enemyIsZerg && totalHealth < fightHpVsZerg))
+
+  /** Home-last-line lines (owner order 2026-12-25): combat-unit
+    * ceiling, main-base radius in ground tiles, hull HP floor. */
+  val homeLastLineMaxCombatUnits: Int = 8
+  val homeLastLineMaxDistTiles: Double = 15.0
+  val homeLastLineMinTotalHp: Int = 30
+
+  /** Home-last-line kernel (pure flags for the suite): PvZ, a small
+    * army (fewer than eight combat units - these hulls ARE the
+    * defense), this close to main, healthy enough to trade. */
+  def homeLastLineApplies(isWarrior: Boolean, enemyIsZerg: Boolean, combatUnits: Int, distToMainTiles: Double, totalHp: Int): Boolean =
+    isWarrior && enemyIsZerg && combatUnits < homeLastLineMaxCombatUnits &&
+      distToMainTiles <= homeLastLineMaxDistTiles && totalHp >= homeLastLineMinTotalHp
+
+  /** Home-last-line seam (shared with Combat's retreat latch,
+    * which it overrides like the static commit). */
+  def homeLastLine(unit: FriendlyUnitInfo): Boolean =
+    homeLastLineApplies(
+      isWarrior = unit.unitClass.isWarrior,
+      enemyIsZerg = With.enemies.exists(_.isZerg),
+      combatUnits = With.units.countOurs(IsWarrior),
+      distToMainTiles = unit.tile.groundTiles(With.geography.ourMain.heart.center).toDouble,
+      totalHp = unit.totalHealth)
 
   /** Friendly-combat proximity line for the reaver hold, in edge tiles. */
   val reaverHoldFriendlyTiles: Double = 4.0
