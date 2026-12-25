@@ -6,6 +6,7 @@ import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import ProxyBwapi.UnitTracking.AliveEnemyTargets
+import Utilities.Latch
 
 /**
  * Scout shield-critical flee (owner order 2026-12-23): Scouts are
@@ -17,11 +18,22 @@ import ProxyBwapi.UnitTracking.AliveEnemyTargets
  * Combat.tryDodge, beside the BeDetector/BeCorsair drivers;
  * healthy Scouts fall through to the intent/Fight chain (their
  * Dogfight micro against carriers is unchanged).
+ *
+ * The critical read is LATCHED (review fix 2026-12-25): shields
+ * regenerate past six within seconds of breaking contact, and
+ * the stateless gate handed the hull straight back to Dogfight
+ * at a whisper of shields - wounded Scouts visibly kept trading
+ * volleys with carriers. Entry stays under six; release needs
+ * thirty shields. Legs log their own names (ScoutFlee /
+ * ScoutHoldRegen) so the vlog distinguishes running from holding.
  */
 object BeScout {
 
   /** Shield points below which the Scout stops attacking. */
   val criticalShields: Int = 6
+
+  /** Shield points at which a latched critical Scout rejoins. */
+  val recoverShields: Int = 30
 
   /** Separation the flee restores, in edge tiles. */
   val fleeRangeTiles: Double = 10.0
@@ -29,6 +41,22 @@ object BeScout {
   /** Shield-critical read (pure points for the suite). */
   def shieldCritical(shieldPoints: Int): Boolean =
     shieldPoints < criticalShields
+
+  /** Recovery read (pure points for the suite): the latch release. */
+  def shieldRecovered(shieldPoints: Int): Boolean =
+    shieldPoints >= recoverShields
+
+  private val criticalLatch = new Latch
+
+  /** Critical latch (per-unit state): enters under six shields,
+    * holds through partial regeneration, releases at thirty. */
+  def criticalLatched(unitId: Int, shieldPoints: Int): Boolean =
+    criticalLatch(unitId,
+      fires = shieldCritical(shieldPoints),
+      releases = shieldRecovered(shieldPoints),
+      initial = shieldCritical(shieldPoints))
+
+  def reset(): Unit = criticalLatch.reset()
 
   /** Flee destination (pure pixels for the suite): on the ray FROM
     * the nearest foe THROUGH the hull, far enough that the edge gap
@@ -41,7 +69,10 @@ object BeScout {
   def run(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Scout(unit) || ! unit.ready) return false
 
-    if ( ! shieldCritical(unit.shieldPoints)) return false
+    // Latch first (review fix): the critical state must track shield
+    // regeneration even on foe-less frames, or partial regen would
+    // release it the moment contact resumes.
+    if ( ! criticalLatched(unit.id, unit.shieldPoints)) return false
 
     val foes = unit.matchups.enemies.view.filter(e =>
       e.alive && AliveEnemyTargets.isValidTargetFor(unit, e) && e.unitClass.canAttack(unit.unitClass)).toSeq
@@ -49,13 +80,14 @@ object BeScout {
 
     val nearest = foes.reduceOption((a, b) => if (unit.pixelDistanceEdge(a) <= unit.pixelDistanceEdge(b)) a else b).get
     val nearestTiles = unit.pixelDistanceEdge(nearest) * Maff.inv32
-    unit.agent.act("BeScout")
     if (nearestTiles >= fleeRangeTiles) {
+      unit.agent.act("ScoutHoldRegen")
       Commander.hold(unit)
 
       return true
     }
 
+    unit.agent.act("ScoutFlee")
     val dest = fleeDest(nearest.pixel, unit.pixel, nearestTiles).clamp(32)
     unit.agent.decision.set(dest)
     Commander.move(unit)

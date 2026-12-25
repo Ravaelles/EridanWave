@@ -15,6 +15,28 @@ class BeScoutSuite extends AnyFunSuite {
     assert(BeScout.fleeRangeTiles == 10.0)
   }
 
+  test("critical is latched: partial regen past six does not rejoin the fight") {
+    // Review fix 2026-12-25: the stateless gate released at >= 6
+    // shields - seconds after breaking contact - and Dogfight sent
+    // the wounded hull straight back at the carrier. Entry stays
+    // under six; release needs thirty shields (rule 10 hysteresis).
+    assert(BeScout.recoverShields == 30)
+    assert(BeScout.shieldRecovered(shieldPoints = 30))
+    assert(BeScout.shieldRecovered(shieldPoints = 60))
+    assert( ! BeScout.shieldRecovered(shieldPoints = 29))
+    assert( ! BeScout.shieldRecovered(shieldPoints = 6))
+    BeScout.reset()
+    assert(BeScout.criticalLatched(unitId = 901, shieldPoints = 5))
+    assert(BeScout.criticalLatched(unitId = 901, shieldPoints = 6))
+    assert(BeScout.criticalLatched(unitId = 901, shieldPoints = 20))
+    assert(BeScout.criticalLatched(unitId = 901, shieldPoints = 29))
+    assert( ! BeScout.criticalLatched(unitId = 901, shieldPoints = 30))
+    assert( ! BeScout.criticalLatched(unitId = 901, shieldPoints = 20))
+    // a fresh hull at partial shields was never critical
+    assert( ! BeScout.criticalLatched(unitId = 902, shieldPoints = 20))
+    BeScout.reset()
+  }
+
   test("the flee destination runs from the NEAREST foe, never the foe centroid") {
     // Review fix: direction used to come from the centroid of every
     // foe in matchups - a carrier north with marines south put the
