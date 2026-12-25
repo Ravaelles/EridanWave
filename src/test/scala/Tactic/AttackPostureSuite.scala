@@ -64,6 +64,18 @@ class AttackPostureSuite extends AnyFunSuite {
     assert(AttackPosture.of(mode = Some(AttackModes.ContainArmy), fightConsensus = false, engaged01 = 0.9, overwhelming = false) == "HoldLine")
   }
 
+  test("forced far withdraw outranks regroup, contain and a fighting consensus") {
+    // Owner order 2026-12-24: PvP at ASU <= 110 beyond 40 tiles
+    // from main reads Withdraw even with no contact yet (the
+    // Stardust trace sat in Regroup at ASU 77-99 while the army
+    // died in dribs far from home). Overwhelming still wins.
+    assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = true, engaged01 = 0.0, farWithdraw = true) == "Withdraw")
+    assert(AttackPosture.of(mode = Some(AttackModes.ContainArmy), fightConsensus = false, engaged01 = 0.0, farWithdraw = true) == "Withdraw")
+    assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = false, engaged01 = 0.0, farWithdraw = true) == "Withdraw")
+    assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = true, engaged01 = 0.5, overwhelming = true, farWithdraw = true) == "Fight")
+    assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = true, engaged01 = 0.0, farWithdraw = false) == "Fight")
+  }
+
   test("ContainArmy is identified by identity, not by its published name") {
     // the typed seam: ContainArmy.toString is "Contain", and only
     // the ContainArmy object itself holds the line

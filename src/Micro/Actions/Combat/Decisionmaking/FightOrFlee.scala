@@ -1,6 +1,7 @@
 
 package Micro.Actions.Combat.Decisionmaking
 
+import Information.Battles.Types.RetreatPenalties
 import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.Action
@@ -103,6 +104,16 @@ object FightOrFlee extends Action {
       totalHealth = u.totalHealth,
       enemyIsProtoss = With.enemies.exists(_.isProtoss),
       enemyIsZerg = With.enemies.exists(_.isZerg)))
+
+    // PvP far withdraw (owner order 2026-12-24, RetreatPenalties):
+    // weak army (ASU <= 110) this far from main does not trade -
+    // it leaves. Sits after the hard gates (static commit,
+    // suicide-vs-building, reaver holds above still win) and
+    // before the parity/kite stands below.
+    decide(false, "PvpFarWithdraw", () => u.unitClass.isWarrior && RetreatPenalties.pvpFarWithdrawApplies(
+      enemyIsProtoss = With.enemies.exists(_.isProtoss),
+      armyStrengthUnits = Information.Battles.Army.strengthUnits,
+      distToMainTiles = u.tile.groundTiles(With.geography.ourMain.heart.center).toDouble))
 
     // Melee parity stand (owner order 2026-12-24): a melee warrior
     // whose local enemies are melee at near parity (at most one

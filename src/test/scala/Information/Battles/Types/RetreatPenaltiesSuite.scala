@@ -33,4 +33,17 @@ class RetreatPenaltiesSuite extends AnyFunSuite {
     assert(RetreatPenalties.pvz(combatUnits = 2, distToMainTiles = 60.0) == 1.0)
     assert(RetreatPenalties.pvt(combatUnits = 2, distToMainTiles = 60.0) == 1.0)
   }
+
+  test("PvP at ASU at most 110 beyond forty tiles from main is forced withdraw") {
+    // Owner order 2026-12-24 (Stardust trace: ASU 99/77 with posture
+    // Regroup, then Fight at ASU 31 - the army died in dribs far
+    // from home): the forced-withdraw gate reads the army-wide
+    // strength, not the unit count of the early-far penalty.
+    assert(RetreatPenalties.pvpFarWithdrawMaxArmyStrengthUnits == 110.0)
+    assert(RetreatPenalties.pvpFarWithdrawApplies(enemyIsProtoss = true, armyStrengthUnits = 110.0, distToMainTiles = 40.0))
+    assert(RetreatPenalties.pvpFarWithdrawApplies(enemyIsProtoss = true, armyStrengthUnits = 70.0, distToMainTiles = 80.0))
+    assert( ! RetreatPenalties.pvpFarWithdrawApplies(enemyIsProtoss = true, armyStrengthUnits = 110.1, distToMainTiles = 40.0))
+    assert( ! RetreatPenalties.pvpFarWithdrawApplies(enemyIsProtoss = true, armyStrengthUnits = 70.0, distToMainTiles = 39.9))
+    assert( ! RetreatPenalties.pvpFarWithdrawApplies(enemyIsProtoss = false, armyStrengthUnits = 70.0, distToMainTiles = 80.0))
+  }
 }

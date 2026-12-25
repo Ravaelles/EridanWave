@@ -50,7 +50,9 @@ object TacticianBoards {
       mode = if (tactician.attackSquad.units.isEmpty) None else Some(tactician.attackSquad.mode),
       fightConsensus = tactician.attackSquad.fightConsensus,
       engaged01 = tactician.attackSquad.engagedUpon01,
-      overwhelming = PvZFightGate.overwhelmingAdvantage)
+      overwhelming = PvZFightGate.overwhelmingAdvantage,
+      farWithdraw = tactician.attackSquad.units.nonEmpty &&
+        Information.Battles.Types.RetreatPenalties.farWithdrawLive(tactician.attackSquad.centroidGround))
     if (Debugging.CherryVis.CherryVis.board("AttackPosture", posture))
       Debugging.CherryVis.CherryVis.logStrategic("AttackPosture: " + posture)
   }

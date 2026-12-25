@@ -1,5 +1,8 @@
 package Information.Battles.Types
 
+import Lifecycle.With
+import Mathematics.Points.Pixel
+
 /**
  * Retreat penalties, one home (owner order 2026-12-24): every
  * matchup-specific give-up applied to the fight evaluation that
@@ -35,6 +38,26 @@ object RetreatPenalties {
 
   /** PvT kernel: no early-far penalty yet (room for matchup cases). */
   def pvt(combatUnits: Int, distToMainTiles: Double): Double = 1.0
+
+  /** PvP forced-withdraw strength ceiling, in ArmyStrengthUnits
+    * (owner order 2026-12-24). */
+  val pvpFarWithdrawMaxArmyStrengthUnits: Double = 110.0
+
+  /** PvP forced-withdraw kernel (pure numbers for the suite): a
+    * weak army (ASU at most 110) at least forty ground tiles from
+    * main does not trade - it withdraws. Stronger than the
+    * early-far penalty above: a gate, not a discount. */
+  def pvpFarWithdrawApplies(enemyIsProtoss: Boolean, armyStrengthUnits: Double, distToMainTiles: Double): Boolean =
+    enemyIsProtoss && armyStrengthUnits <= pvpFarWithdrawMaxArmyStrengthUnits &&
+      distToMainTiles >= pvpFarFromMainTiles
+
+  /** Forced-withdraw seam for a ground centroid (posture board):
+    * PvP, live army strength, ground distance to our main heart. */
+  def farWithdrawLive(centroid: Pixel): Boolean =
+    pvpFarWithdrawApplies(
+      enemyIsProtoss = With.enemies.exists(_.isProtoss),
+      armyStrengthUnits = Information.Battles.Army.strengthUnits,
+      distToMainTiles = centroid.tile.groundTiles(With.geography.ourMain.heart.center).toDouble)
 
   /** All retreat penalties composed (pure flags for the suite):
     * the fight-evaluation multiplier after every matchup penalty. */
