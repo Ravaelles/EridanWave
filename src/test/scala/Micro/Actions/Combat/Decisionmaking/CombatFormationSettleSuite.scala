@@ -11,6 +11,18 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! Combat.shouldSettleFormation(packEngagedLatched = true))
   }
 
+  test("an undefended building in weapon reach breaks formation; anything shooting back does not") {
+    // Review fix 2026-12-25 (HaoPan trace f25424+): dragoons cycled
+    // Push/Settle around enemy buildings forever - pack contact
+    // never latches against masonry that cannot shoot, so the
+    // settle hold never released and slots kept shuffling.
+    assert(Combat.breakFormationForBuilding(isBuilding = true, attacksGround = false, pixelsToGetInRange = 0.0))
+    assert(Combat.breakFormationForBuilding(isBuilding = true, attacksGround = false, pixelsToGetInRange = -40.0))
+    assert( ! Combat.breakFormationForBuilding(isBuilding = true, attacksGround = false, pixelsToGetInRange = 1.0))
+    assert( ! Combat.breakFormationForBuilding(isBuilding = true, attacksGround = true, pixelsToGetInRange = -40.0))
+    assert( ! Combat.breakFormationForBuilding(isBuilding = false, attacksGround = false, pixelsToGetInRange = -40.0))
+  }
+
   test("mean distance over the pack is empty-as-infinity") {
     assert(Combat.meanDistancePx(Seq.empty) == Double.PositiveInfinity)
     assert(Combat.meanDistancePx(Seq(100.0)) == 100.0)

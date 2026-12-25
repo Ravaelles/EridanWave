@@ -387,7 +387,17 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   protected def travelToStation(): Boolean = {
     unit.agent.act(if (settleBeforeContact && ! (nudged && nudgedTowards)) "Settle" else "Push")
     applySeparationForces()
-    if (unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attackIfReady()) {
+    // Attack evaluation FIRST (review fix 2026-12-25, HaoPan trace
+    // f25424+: dragoons in the enemy base cycled Push/Settle for
+    // thousands of frames without firing). The old spacing-first
+    // short-circuit skipped attackIfReady() whenever separation
+    // forces were nonzero - in a crowded base, always - so a ready
+    // gun with its target in range never got its volley off while
+    // dressing on live slots. Firing while settling does not lunge
+    // (movement still goes through the slot pull below once the
+    // attack order sleeps the hull).
+    val attacked = attackIfReady()
+    if (unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attacked) {
       if (settleBeforeContact) unit.agent.escalatePriority(TrafficPriorities.Shove)
       // Slot pull scales travel while settling only; ancestor weights otherwise.
       val slotWeight =
@@ -531,6 +541,18 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         // Maintain formation until battle breaks out
         && ( ! formationHelpsEngage || squadEngagedUpon))
       breakFormationToAttack ||= ! unit.formationEngage.exists(_.flanking) && target.exists(unit.pixelsToGetInRange(_) < Math.max(0, 128 * unit.confidence11))
+      // Undefended buildings end the settle (review fix 2026-12-25):
+      // pack contact never latches against masonry that cannot
+      // shoot back, so formation-hold cycled Push/Settle around
+      // the enemy base forever instead of shelling it. A target
+      // building that cannot attack ground, already inside our
+      // weapon reach, breaks formation outright - charge() owns
+      // the kill, slot dressing resumes for anything that shoots.
+      breakFormationToAttack ||= target.exists(t =>
+        Combat.breakFormationForBuilding(
+          isBuilding = t.unitClass.isBuilding,
+          attacksGround = t.unitClass.attacksGround,
+          pixelsToGetInRange = unit.pixelsToGetInRange(t)))
       breakFormationToAttack ||= With.yolo.active
 
       if ( ! breakFormationToAttack) {
@@ -634,6 +656,15 @@ object Combat {
     * (2026-12-21). */
   def shouldSettleFormation(packEngagedLatched: Boolean): Boolean =
     ! packEngagedLatched
+
+  /** Formation-break vs undefended buildings (pure flags for the
+    * suite, review fix 2026-12-25): a target building that cannot
+    * attack ground, already inside weapon reach, ends the settle
+    * outright - pack contact never latches against masonry, so
+    * without this the hold cycles slot travel forever. Anything
+    * that shoots back keeps the formation doctrines. */
+  def breakFormationForBuilding(isBuilding: Boolean, attacksGround: Boolean, pixelsToGetInRange: Double): Boolean =
+    isBuilding && ! attacksGround && pixelsToGetInRange <= 0.0
 
   /** Mean of per-hull distances (pure kernel for the suite):
     * empty input reads as infinitely far (no enemy known). */
