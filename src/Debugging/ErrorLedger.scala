@@ -77,6 +77,15 @@ object ErrorLedger {
   def reset(): Unit = lock.synchronized {
     entries.clear()
     lastRenderedJson = ""
+    // A clean game must not leave the previous game's errors.json
+    // behind to be attributed to it (same stale-file class as the
+    // behavior logs' reset deletes). Guarded: reset also runs in
+    // suites where bwapiData was never installed.
+    try {
+      if (Lifecycle.With.bwapiData != null)
+        java.nio.file.Files.deleteIfExists(
+          java.nio.file.Paths.get(Lifecycle.With.bwapiData.write, "errors.json"))
+    } catch { case _: Exception => }
   }
 
   def notes: Seq[Note] = lock.synchronized {
@@ -101,7 +110,14 @@ object ErrorLedger {
       ",\"samples\":[" + note.samples.map(quote).mkString(",") + "]}").mkString("[", ",", "]")
   }
 
-  def finish(): Unit = {
+  def finish(): Unit =
+    writeSnapshot((filename, text) => Lifecycle.With.bwapiData.writeToFile(filename, text))
+
+  /** Snapshot write seam (writer injected for the suite): renders
+    * under lock, writes outside it, and only then marks the snapshot
+    * rendered - a failed write keeps the fixpoint retryable instead
+    * of announcing success over bytes that never landed. */
+  private[Debugging] def writeSnapshot(write: (String, String) => Boolean): Unit = {
     // Snapshot under lock first: the render reads stable copies while
     // late notes (still landing during onEnd) cannot iterate the map.
     val snapshot = lock.synchronized {
@@ -109,16 +125,15 @@ object ErrorLedger {
       else {
         val json = toJson
         if (json == lastRenderedJson) None
-        else {
-          lastRenderedJson = json
-          Some((entries.size, entries.values.map(_.count).sum, json))
-        }
+        else Some((entries.size, entries.values.map(_.count).sum, json))
       }
     }
     snapshot.foreach { case (keys, total, json) =>
       try {
-        if (Lifecycle.With.bwapiData.writeToFile("errors.json", json))
+        if (write("errors.json", json)) {
+          lock.synchronized { lastRenderedJson = json }
           System.out.println(f"[errors] $keys distinct keys, $total total notes -> errors.json")
+        }
       } catch { case exception: Exception => Lifecycle.With.logger.onException(exception) }
     }
   }

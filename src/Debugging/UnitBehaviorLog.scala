@@ -5,8 +5,8 @@ import Mathematics.Maff
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
-import java.io.BufferedWriter
-import java.io.FileWriter
+import java.io.{BufferedWriter, FileOutputStream, OutputStreamWriter}
+import java.nio.charset.StandardCharsets
 
 /**
  * UMS focus-unit behavior log (owner order: the flap lives in the
@@ -35,6 +35,9 @@ object UnitBehaviorLog {
   private var writer: Option[BufferedWriter] = None
   private var memoFrame: Int = Int.MinValue
   private var memoManualFocus: Option[Int] = None
+  // First open of the game truncates (reset deleted the stale file);
+  // a reopen after a transient IO failure appends (see BehaviorLog).
+  private var openedThisGame = false
 
   private def logFile: String = With.bwapiData.write + "/unit-focus.log"
 
@@ -55,6 +58,7 @@ object UnitBehaviorLog {
     lastChain = ""
     memoFrame = Int.MinValue
     memoManualFocus = None
+    openedThisGame = false
   }
 
   /**
@@ -123,7 +127,9 @@ object UnitBehaviorLog {
 
     try {
       val out = writer.getOrElse {
-        val fresh = new BufferedWriter(new FileWriter(logFile, false))
+        val fresh = new BufferedWriter(new OutputStreamWriter(
+          new FileOutputStream(logFile, openedThisGame), StandardCharsets.UTF_8))
+        openedThisGame = true
         writer = Some(fresh)
         fresh
       }

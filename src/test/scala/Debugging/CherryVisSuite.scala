@@ -33,6 +33,30 @@ class CherryVisSuite extends AnyFunSuite {
       """{"frames":[0,24,48],"supplyUsed200":[4,12,91],"armyStrengthUnits":[100,140,358],"minerals":[50,112,417]}""")
   }
 
+  test("sparkline survives a non-positive width instead of crashing on empty buckets") {
+    // Review fix: width 0 left bucketed empty and .min threw.
+    assert(Debugging.CherryVis.CherryVis.sparkline(Seq(0, 10), width = 0) == "=")
+    assert(Debugging.CherryVis.CherryVis.sparkline(Seq(0, 10), width = -3) == "=")
+    assert(Debugging.CherryVis.CherryVis.sparkline(Seq(7, 7, 7), width = 0).length == 1)
+  }
+
+  test("sampling is due every 24 frames but never twice for one frame number") {
+    // Paused onFrame repeats the frame: the second read must not sample.
+    assert(Debugging.CherryVis.CherryVis.samplingDue(0, None))
+    assert(Debugging.CherryVis.CherryVis.samplingDue(48, Some(24)))
+    assert( ! Debugging.CherryVis.CherryVis.samplingDue(48, Some(48)))
+    assert( ! Debugging.CherryVis.CherryVis.samplingDue(49, Some(48)))
+    assert( ! Debugging.CherryVis.CherryVis.samplingDue(47, None))
+  }
+
+  test("trend PNG bytes are a real PNG for one-sample and multi-sample series") {
+    def isPng(bytes: Array[Byte]): Boolean =
+      bytes.length > 8 && bytes(0) == 0x89.toByte && bytes(1) == 'P'.toByte && bytes(2) == 'N'.toByte && bytes(3) == 'G'.toByte
+    assert(isPng(Debugging.CherryVis.CherryVis.trendPngBytes(Seq(10), Seq(100), Seq(50))))
+    assert(isPng(Debugging.CherryVis.CherryVis.trendPngBytes(Seq(0, 50, 10), Seq(100, 200, 30), Seq(5, 9, 2))))
+    assert(isPng(Debugging.CherryVis.CherryVis.trendPngBytes(Seq.empty, Seq.empty, Seq.empty)))
+  }
+
   test("buildings never record a first-seen (owner order)") {
     assert( ! Debugging.CherryVis.CherryVis.shouldRecordFirstSeen(isBuilding = true))
     assert(Debugging.CherryVis.CherryVis.shouldRecordFirstSeen(isBuilding = false))

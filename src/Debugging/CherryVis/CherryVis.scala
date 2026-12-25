@@ -46,11 +46,14 @@ object CherryVis {
   def sparkline(values: Seq[Int], width: Int = 60): String = {
     if (values.isEmpty) return ""
 
+    // A non-positive width still renders one bucket instead of
+    // crashing on an empty bucketed/c.min (review fix).
+    val w = math.max(1, width)
     val bucketed: Seq[Double] =
-      if (values.size <= width) values.map(_.toDouble)
-      else (0 until width).map { i =>
-        val from = i * values.size / width
-        val until = math.max(from + 1, (i + 1) * values.size / width)
+      if (values.size <= w) values.map(_.toDouble)
+      else (0 until w).map { i =>
+        val from = i * values.size / w
+        val until = math.max(from + 1, (i + 1) * values.size / w)
         values.slice(from, until).map(_.toDouble).sum / (until - from)
       }
     val lo = bucketed.min
@@ -61,6 +64,12 @@ object CherryVis {
     if (hi <= lo) "=" * bucketed.size
     else bucketed.map(v => levels(math.round((v - lo) / (hi - lo) * 7).toInt)).mkString
   }
+
+  /** Sampling cadence (pure frames for the suite): every 24th frame,
+    * at most once per frame number (paused onFrame repeats the same
+    * frame and would otherwise duplicate rows unboundedly). */
+  def samplingDue(frame: Int, lastSampledFrame: Option[Int]): Boolean =
+    frame % 24 == 0 && !lastSampledFrame.contains(frame)
 
   /** End-of-game trend lines (display): army strength and supply
     * sparklines with their extremes - empty when nothing sampled. */
@@ -90,18 +99,28 @@ object CherryVis {
     * plus trend.png, a normalized 3-line chart drawn with JDK
     * Graphics2D (no new dependency). Never throws into onEnd. */
   def writeTrendFiles(directory: String): Unit = {
-    if (supplySeries.isEmpty || armySeries.isEmpty) return
+    val dir = new java.io.File(directory)
+    if (supplySeries.isEmpty || armySeries.isEmpty) {
+      // No samples this game: do not leave the previous game's trend
+      // files to be attributed to this one (same stale-file class as
+      // the behavior-log resets).
+      Seq("trend.csv", "trend.json", "trend.png").foreach(name =>
+        try java.nio.file.Files.deleteIfExists(new java.io.File(dir, name).toPath) catch { case _: Exception => })
+
+      return
+    }
 
     try {
-      val dir = new java.io.File(directory)
       dir.mkdirs()
       val utf8 = java.nio.charset.StandardCharsets.UTF_8
+      // Render the PNG before any file lands: a render failure writes
+      // nothing instead of leaving fresh CSV/JSON beside a stale PNG.
+      val png = trendPngBytes(supplySeries.toSeq, armySeries.toSeq, mineralSeries.toSeq)
       java.nio.file.Files.write(new java.io.File(dir, "trend.csv").toPath,
         trendCsv(sampledFrames.toSeq, supplySeries.toSeq, armySeries.toSeq, mineralSeries.toSeq).getBytes(utf8))
       java.nio.file.Files.write(new java.io.File(dir, "trend.json").toPath,
         trendJson(sampledFrames.toSeq, supplySeries.toSeq, armySeries.toSeq, mineralSeries.toSeq).getBytes(utf8))
-      java.nio.file.Files.write(new java.io.File(dir, "trend.png").toPath,
-        trendPngBytes(supplySeries.toSeq, armySeries.toSeq, mineralSeries.toSeq))
+      java.nio.file.Files.write(new java.io.File(dir, "trend.png").toPath, png)
     } catch {
       case exception: Exception =>
         Debugging.ErrorLedger.note(
@@ -109,7 +128,7 @@ object CherryVis {
     }
   }
 
-  private def trendPngBytes(supply: Seq[Int], army: Seq[Int], minerals: Seq[Int]): Array[Byte] = {
+  private[Debugging] def trendPngBytes(supply: Seq[Int], army: Seq[Int], minerals: Seq[Int]): Array[Byte] = {
     val width = 1200
     val height = 480
     val left = 60
@@ -141,6 +160,11 @@ object CherryVis {
         g.setColor(color)
         g.setStroke(new java.awt.BasicStroke(2.0f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND, 1.0f,
           if (dashed) Array[Float](8.0f, 5.0f) else null, 0.0f))
+        if (series.size == 1) {
+          // One sample draws no segment: plot the point itself.
+          val y = top + plotH - (series.head.toDouble / maxValue * plotH).toInt
+          g.fillOval(left - 3, y - 3, 6, 6)
+        }
         series.indices.foreach { i =>
           if (i > 0) {
             val x1 = left + (i - 1) * plotW / (series.size - 1)
@@ -156,18 +180,23 @@ object CherryVis {
       drawSeries(minerals, new java.awt.Color(22, 163, 74), dashed = true)
       g.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 13))
       g.setColor(new java.awt.Color(37, 99, 235))
-      g.drawString(s"supplyUsed200 (max ${supply.max})", left, 18)
+      def safeMax(series: Seq[Int]): Int = if (series.isEmpty) 0 else series.max
+      g.drawString(s"supplyUsed200 (max ${safeMax(supply)})", left, 18)
       g.setColor(new java.awt.Color(220, 38, 38))
-      g.drawString(s"armyStrengthUnits (max ${army.max})", left + 240, 18)
+      g.drawString(s"armyStrengthUnits (max ${safeMax(army)})", left + 240, 18)
       g.setColor(new java.awt.Color(22, 163, 74))
-      g.drawString(s"minerals (max ${minerals.max})", left + 500, 18)
+      g.drawString(s"minerals (max ${safeMax(minerals)})", left + 500, 18)
       g.setColor(java.awt.Color.BLACK)
       g.drawString("each line normalized to its own max", left, height - 8)
     } finally {
       g.dispose()
     }
     val bytes = new java.io.ByteArrayOutputStream()
-    javax.imageio.ImageIO.write(image, "png", bytes)
+    // No PNG encoder (returns false) must fail loudly into the
+    // caller's catch instead of writing a zero-byte trend.png.
+    if (!javax.imageio.ImageIO.write(image, "png", bytes))
+      throw new IllegalStateException("no PNG ImageWriter available")
+
     bytes.toByteArray
   }
 
@@ -232,7 +261,9 @@ object CherryVis {
     // cadence into game_values plus the in-memory series behind the
     // end-of-game sparklines - the collapse moment reads off the
     // cliffs (army + supply falling together = lost battle).
-    if (With.frame % 24 == 0) {
+    // Paused frames repeat onFrame at the same frame number: sample
+    // each frame at most once or a pause duplicates rows unboundedly.
+    if (samplingDue(With.frame, sampledFrames.lastOption)) {
       val supply = With.self.supplyUsed200
       val armyUnits = Information.Battles.Army.strengthUnits.toInt
       trace.sampleValue(With.frame, "SupplyUsed200", supply)

@@ -2,8 +2,8 @@ package Debugging
 
 import Lifecycle.With
 
-import java.io.BufferedWriter
-import java.io.FileWriter
+import java.io.{BufferedWriter, FileOutputStream, OutputStreamWriter}
+import java.nio.charset.StandardCharsets
 
 import scala.io.Source
 
@@ -32,6 +32,10 @@ object BehaviorLog {
   private var armedUnits = Set.empty[String]
   private var lastRefreshFrame = Int.MinValue
   private var writer: Option[BufferedWriter] = None
+  // First open of the game truncates (the reset already deleted the
+  // stale file); a reopen after a transient IO failure APPENDS, so
+  // one hiccup cannot destroy the game's earlier evidence rows.
+  private var openedThisGame = false
 
   private def logFile: String = With.bwapiData.write + "/behavior.log"
 
@@ -46,7 +50,9 @@ object BehaviorLog {
 
     try {
       val out = writer.getOrElse {
-        val fresh = new BufferedWriter(new FileWriter(logFile, false))
+        val fresh = new BufferedWriter(new OutputStreamWriter(
+          new FileOutputStream(logFile, openedThisGame), StandardCharsets.UTF_8))
+        openedThisGame = true
         writer = Some(fresh)
         fresh
       }
@@ -100,5 +106,6 @@ object BehaviorLog {
     try java.nio.file.Files.deleteIfExists(new java.io.File(logFile).toPath) catch { case _: Exception => }
     armedUnits = Set.empty
     lastRefreshFrame = Int.MinValue
+    openedThisGame = false
   }
 }

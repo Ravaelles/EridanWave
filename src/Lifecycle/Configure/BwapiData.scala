@@ -2,7 +2,7 @@ package Lifecycle.Configure
 
 import Lifecycle.With
 
-import java.io.{File, PrintWriter}
+import java.io.File
 import java.nio.file.Paths
 import scala.reflect.io.Path
 
@@ -40,13 +40,14 @@ class BwapiData {
   }
 
   /** True only when the bytes landed: callers that announce success
-    * (ErrorLedger.finish) must not print it over a swallowed failure. */
+    * (ErrorLedger.finish) must not print it over a swallowed failure.
+    * Files.write throws on failure (a PrintWriter silently swallows
+    * them) and the bytes are UTF-8 regardless of the platform default
+    * charset (Wine JRE default is windows-1252; consumers read UTF-8). */
   def writeToFile(filename: String, text: String): Boolean = {
     try {
-      val file = Paths.get(With.bwapiData.write, filename).toFile
-      val writer = new PrintWriter(file)
-      writer.print(text)
-      writer.close()
+      val file = Paths.get(With.bwapiData.write, filename)
+      java.nio.file.Files.write(file, text.getBytes(java.nio.charset.StandardCharsets.UTF_8))
       true
     } catch {
       case exception: Exception =>

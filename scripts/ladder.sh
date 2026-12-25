@@ -4,8 +4,9 @@
 # Usage: bash scripts/ladder.sh [--times N] [--rematch]
 #   Plays N matches (default 1), each against a uniformly random opponent
 #   drawn from the single-match launchers in PLAYAS_DIR (default
-#   ~/.scbw/bots/__PlayAsEridan): *.sh files that do not start with "_"
-#   and do not contain "+", and that exec the shared
+#   ~/.scbw/bots/__PlayAsEridan): *.sh files that do not start with "__"
+#   (single-underscore _<Bot>.sh launchers ARE single matches) and do
+#   not contain "+", and that exec the shared
 #   __GENERIC-RUN-ERIDAN.sh runner (multi-launchers such as
 #   RUN_MULTIPLE.sh are not single matches and stay out). Matches run
 #   sequentially, one at a time.
@@ -41,7 +42,9 @@ TIMES=1
 REMATCH=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --times)   TIMES="${2:?--times needs a value}"; shift 2 ;;
+    --times)
+      if [ $# -lt 2 ]; then echo "ladder: --times needs a value" >&2; usage; exit 2; fi
+      TIMES="$2"; shift 2 ;;
     --times=*) TIMES="${1#--times=}"; shift ;;
     --rematch|--rematches) REMATCH=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -51,6 +54,8 @@ done
 case "$TIMES" in
   ''|*[!0-9]*) echo "ladder: --times must be a positive integer" >&2; exit 2 ;;
 esac
+# 10# forces decimal: bare $((08)) is an octal error in the loop below.
+TIMES=$((10#$TIMES))
 if [ "$TIMES" -lt 1 ]; then
   echo "ladder: --times must be at least 1" >&2
   exit 2
@@ -64,7 +69,7 @@ for script in "$PLAYAS_DIR"/*.sh; do
   [ -f "$script" ] || continue
   base="$(basename "$script")"
   case "$base" in
-    _*|*+*) continue ;;
+    __*|*+*) continue ;;
   esac
   grep -q '__GENERIC-RUN-ERIDAN.sh"' "$script" || continue
   name="$(sed -n 's/.*__GENERIC-RUN-ERIDAN\.sh" "\([^"]*\)".*/\1/p' "$script" | head -n 1)"
@@ -87,7 +92,7 @@ DEFEATS_KEEP=50
 POOL=()
 if [ "$REMATCH" -eq 1 ]; then
   if [ -s "$DEFEATS_FILE" ]; then
-    while IFS= read -r lost_name; do
+    while IFS= read -r lost_name || [ -n "$lost_name" ]; do
       [ -n "$lost_name" ] || continue
       for idx in "${!NAMES[@]}"; do
         if [ "${NAMES[$idx]}" = "$lost_name" ]; then
@@ -117,6 +122,11 @@ LOSSES=0
 VICTORY_NAMES=()
 DEFEAT_NAMES=()
 
+# The per-match temp file must not leak on SIGINT mid-match.
+out=""
+cleanup_out() { [ -n "$out" ] && rm -f "$out"; }
+trap cleanup_out EXIT
+
 for ((i = 1; i <= TIMES; i++)); do
   if [ "$REMATCH" -eq 1 ]; then
     idx="${POOL[$((RANDOM % ${#POOL[@]}))]}"
@@ -136,7 +146,7 @@ for ((i = 1; i <= TIMES; i++)); do
   real_secs=$(( $(date +%s) - real_start ))
   cat "$out" >>"$DETAIL_LOG"
 
-  if grep -q 'Match over: VICTORY' "$out"; then
+  if grep -aq 'Match over: VICTORY' "$out"; then
     verdict="Victory"
     WINS=$((WINS + 1))
     VICTORY_NAMES+=("$enemy")
@@ -145,17 +155,25 @@ for ((i = 1; i <= TIMES; i++)); do
     LOSSES=$((LOSSES + 1))
     DEFEAT_NAMES+=("$enemy")
     # Record for --rematch: append, then keep only the last DEFEATS_KEEP.
-    echo "$enemy" >>"$DEFEATS_FILE"
-    tail -n "$DEFEATS_KEEP" "$DEFEATS_FILE" >"$DEFEATS_FILE.tmp"
-    mv "$DEFEATS_FILE.tmp" "$DEFEATS_FILE"
+    # A failed append is loud on stderr (stdout stays the tally contract)
+    # and must not trim an untouched history either.
+    if echo "$enemy" >>"$DEFEATS_FILE"; then
+      trim_tmp="$(mktemp "$DEFEATS_FILE.XXXXXX" 2>/dev/null)" || trim_tmp=""
+      if [ -n "$trim_tmp" ]; then
+        tail -n "$DEFEATS_KEEP" "$DEFEATS_FILE" >"$trim_tmp" && mv "$trim_tmp" "$DEFEATS_FILE"
+        rm -f "$trim_tmp"
+      fi
+    else
+      echo "ladder: cannot record defeat in $DEFEATS_FILE" >&2
+    fi
   fi
 
-  frames="$(grep -oE '\(frame [0-9]+\)' "$out" | tail -n 1 | grep -oE '[0-9]+')"
+  frames="$(grep -aoE '\(frame [0-9]+\)' "$out" | tail -n 1 | grep -oE '[0-9]+')"
   if [ -n "$frames" ]; then
     secs=$((frames / 24))
     duration="$((secs / 60))m $((secs % 60))s"
   else
-    duration="$(grep -oE 'Game time: [0-9]+m [0-9]+s' "$out" | tail -n 1 | sed 's/Game time: //')"
+    duration="$(grep -aoE 'Game time: [0-9]+m [0-9]+s' "$out" | tail -n 1 | sed 's/Game time: //')"
     [ -n "$duration" ] || duration="0m 0s"
   fi
 

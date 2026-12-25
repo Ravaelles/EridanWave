@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Acceptance test for ladder.sh (review fix batch): fake single-match
+# launchers in a temp PLAYAS_DIR, no real games. Asserts:
+#  - single-underscore _<Bot>.sh launchers enter the pool (__ excluded)
+#  - --times=08 parses as decimal eight, not an octal crash
+#  - stdout is exactly the per-match result + tally lines
+#  - --rematch reads a defeats file whose last line has no newline
+#  - --rematch with an empty defeats file exits 2
+set -u
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+PLAYAS="$TMP/bots"
+mkdir -p "$PLAYAS"
+
+make_launcher() { # file name display-name verdict
+  cat >"$PLAYAS/$1" <<EOF
+#!/usr/bin/env bash
+# __GENERIC-RUN-ERIDAN.sh" "$2"
+echo "noise that must stay off stdout"
+echo "### Match over: $3 vs $2 (1:00)"
+echo "### Game time: 1m 0s (frame 1440)"
+EOF
+  chmod +x "$PLAYAS/$1"
+}
+make_launcher _Alpha.sh "Alpha Bot" DEFEAT
+make_launcher _Beta.sh "Beta Bot" VICTORY
+# Double-underscore helper must stay excluded even though it execs the runner.
+make_launcher __Helper.sh "Helper Bot" VICTORY
+
+fail() { echo "test-ladder: FAIL: $1" >&2; exit 1; }
+
+export PLAYAS_DIR="$PLAYAS"
+export LOCAL_LADDER_DETAIL="$TMP/detail.log"
+export LOCAL_LADDER_DEFEATS="$TMP/defeats.log"
+
+# --times=08: eight instant stub matches, exact stdout contract.
+out="$(bash "$ROOT/scripts/ladder.sh" --times=08 2>"$TMP/stderr.log")" \
+  || fail "--times=08 run failed: $(cat "$TMP/stderr.log")"
+lines="$(printf '%s\n' "$out" | wc -l)"
+[ "$lines" -eq 32 ] || fail "expected 32 stdout lines for 8 matches, got $lines: $out"
+printf '%s\n' "$out" | grep -q '^WINS: [0-9]*, LOSSES: [0-9]*$' || fail "tally line missing: $out"
+last_tally="$(printf '%s\n' "$out" | grep '^WINS:' | tail -n 1)"
+wins="${last_tally#WINS: }"; wins="${wins%%,*}"
+losses="${last_tally##*LOSSES: }"
+[ $((wins + losses)) -eq 8 ] || fail "tally does not sum to 8: $last_tally"
+printf '%s\n' "$out" | grep -q 'Helper Bot' && fail "double-underscore helper entered the pool"
+printf '%s\n' "$out" | grep -Eq '^(Victory|Defeat) vs (Alpha|Beta) Bot, game: 1m 0s, real: 0m [0-9]+s$' \
+  || fail "result lines malformed: $out"
+
+# --rematch: defeats file without trailing newline still pools Alpha.
+printf 'Alpha Bot' >"$TMP/defeats.log"
+out="$(bash "$ROOT/scripts/ladder.sh" --times=1 --rematch 2>"$TMP/stderr2.log")" \
+  || fail "--rematch run failed: $(cat "$TMP/stderr2.log")"
+printf '%s\n' "$out" | grep -q '^Defeat vs Alpha Bot,' \
+  || fail "rematch did not draw the newline-less defeat: $out"
+
+# --rematch with empty defeats file is an error (exit 2).
+: >"$TMP/defeats.log"
+bash "$ROOT/scripts/ladder.sh" --rematch >/dev/null 2>&1
+[ $? -eq 2 ] || fail "empty-defeats --rematch must exit 2"
+
+echo "test-ladder: all assertions passed"

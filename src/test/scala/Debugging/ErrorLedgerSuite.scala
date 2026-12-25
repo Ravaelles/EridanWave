@@ -110,6 +110,43 @@ class ErrorLedgerSuite extends AnyFunSuite {
     ErrorLedger.reset()
   }
 
+  test("a failed snapshot write stays retryable, a landed one is not rewritten") {
+    // Review fix: lastRenderedJson was marked before the write, so a
+    // failed write was announced-and-forgotten by the fixpoint.
+    ErrorLedger.reset()
+    ErrorLedger.note("k", ErrorLedger.Priority.High, "boom")
+    var attempts = 0
+    var failWrites = true
+    val writer: (String, String) => Boolean = (_, _) => { attempts += 1; !failWrites }
+    ErrorLedger.writeSnapshot(writer)
+    assert(attempts == 1)
+    ErrorLedger.writeSnapshot(writer)
+    assert(attempts == 2, "failed write must be retried by the next finish()")
+    failWrites = false
+    ErrorLedger.writeSnapshot(writer)
+    assert(attempts == 3)
+    ErrorLedger.writeSnapshot(writer)
+    assert(attempts == 3, "landed snapshot must not rewrite on the fixpoint pass")
+    ErrorLedger.reset()
+  }
+
+  test("reset deletes a stale errors.json from the previous game") {
+    val dir = java.nio.file.Files.createTempDirectory("error-ledger-test")
+    try {
+      val file = dir.resolve("errors.json")
+      java.nio.file.Files.write(file, "stale".getBytes(java.nio.charset.StandardCharsets.UTF_8))
+      val previous = Lifecycle.With.bwapiData
+      Lifecycle.With.bwapiData = new Lifecycle.Configure.BwapiData {
+        override lazy val write: String = dir.toString + "/"
+      }
+      try ErrorLedger.reset()
+      finally Lifecycle.With.bwapiData = previous
+      assert( ! java.nio.file.Files.exists(file), "reset() must delete the stale errors.json")
+    } finally {
+      java.nio.file.Files.deleteIfExists(dir)
+    }
+  }
+
   test("exceptions outside our packages key on unknown") {
     val exception = new RuntimeException("bang")
     exception.setStackTrace(Array(
