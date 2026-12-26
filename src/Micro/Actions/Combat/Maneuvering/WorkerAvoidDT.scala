@@ -2,6 +2,7 @@ package Micro.Actions.Combat.Maneuvering
 
 import Lifecycle.With
 import Mathematics.Maff
+import Mathematics.Points.Pixel
 import Micro.Agency.Commander
 import Micro.Coordination.Pushing.TrafficPriorities
 import ProxyBwapi.Races.Protoss
@@ -22,6 +23,14 @@ import Utilities.Latch
  * carry over from its WorkerThreatFlee, which has no
  * counterpart in this tree - Gather's own threatened-mineral
  * logic stays as the wider safety net behind this leg.)
+ *
+ * Hard gate + rally destination (owner order 2026-12-26, DaQin
+ * trace: workers fled the main-base region straight under the
+ * enemy army): AvoidDT never fires without a remembered blade
+ * inside seven edge tiles, and the run goes to the nearest own
+ * base heart - inside the base, behind the army - never along
+ * the raw away-ray from the blade, which pointed out of the
+ * base whenever the blade came from the home side.
  */
 object WorkerAvoidDT {
 
@@ -30,7 +39,7 @@ object WorkerAvoidDT {
 
   def enterCondition(unit: FriendlyUnitInfo): Boolean =
     unit.isWorker &&
-      nearestTemplar(unit).exists(dt => inAvoidRange(unit.pixelDistanceEdge(dt) * Maff.inv32))
+      nearestTemplar(unit).exists(dt => avoidGateApplies(unit.pixelDistanceEdge(dt) * Maff.inv32))
 
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
@@ -38,8 +47,26 @@ object WorkerAvoidDT {
     * close to the miner owns the frame outright. */
   val avoidTiles: Double = 3.5
 
-  /** Escape stride straight away from the blade, in tiles. */
+  /** Hard gate radius, in edge tiles (owner order 2026-12-26):
+    * no remembered blade inside seven tiles, no AvoidDT at all -
+    * the old unseen-damage branch ran workers across the map on
+    * damage alone, into the enemy army. */
+  val avoidGateTiles: Double = 7.0
+
+  /** Hard gate read (pure tiles for the suite). */
+  def avoidGateApplies(distTiles: Double): Boolean =
+    distTiles <= avoidGateTiles
+
+  /** Escape stride straight away from the blade, in tiles
+    * (fallback when no own base exists to rally to). */
   val fleeTiles: Double = 10.0
+
+  /** Flee destination (pure pixels for the suite): the nearest own
+    * base heart - rally inside the base instead of along the raw
+    * away-ray from the blade. No base known: the away-ray stands. */
+  def fleeDest(own: Pixel, dtPixel: Pixel, baseHearts: Seq[Pixel]): Pixel =
+    baseHearts.reduceOption((a, b) => if (own.pixelDistance(a) <= own.pixelDistance(b)) a else b)
+      .getOrElse(own.project(dtPixel, -fleeTiles * 32.0))
 
   /** Inside the avoid radius (pure tiles for the suite). */
   def inAvoidRange(distTiles: Double): Boolean =
@@ -58,18 +85,8 @@ object WorkerAvoidDT {
   def damageFleeRange(distTiles: Double, damagedRecently: Boolean): Boolean =
     damagedRecently && distTiles <= damageFleeTiles
 
-  /** Unseen-killer flee (pure flags for the suite): damaged
-    * recently with nothing visible near - the killer is unseen,
-    * so the worker runs for the hall ground instead of
-    * gathering back into the swings. */
-  def unseenDamageFlee(damagedRecently: Boolean, visibleFoeNear: Boolean): Boolean =
-    damagedRecently && ! visibleFoeNear
-
   /** Damage memory window (from f/step-a WorkerThreatFlee). */
   val templarMemoryFrames: Int = 48
-
-  /** Visible-foe near window for the unseen-damage read (tiles). */
-  val visibleEnemyTiles: Double = 5.0
 
   private val fleeing = new Latch
 
@@ -98,21 +115,24 @@ object WorkerAvoidDT {
       .getOrElse(Double.PositiveInfinity)
     val damagedRecently =
       With.framesSince(unit.lastFrameTakingDamage) <= templarMemoryFrames
-    val visibleFoeNear = unit.matchups.threats.exists(t =>
-      t.visible && unit.tileDistanceEdge(t) <= visibleEnemyTiles)
-    val fires = inAvoidRange(distTiles) ||
-      damageFleeRange(distTiles, damagedRecently) ||
-      (templar.isEmpty && unseenDamageFlee(damagedRecently, visibleFoeNear))
-    val releases = templar.isEmpty && ! damagedRecently
+    // Hard gate first (owner order 2026-12-26): without a remembered
+    // blade inside seven edge tiles this leg never fires - no
+    // unseen-damage branch, no far remembered blade dragging the
+    // line off the minerals. Gather's own threatened logic behind
+    // it keeps the wider safety net.
+    val fires = avoidGateApplies(distTiles) &&
+      (inAvoidRange(distTiles) || damageFleeRange(distTiles, damagedRecently))
+    val releases = (templar.isEmpty || distTiles > avoidGateTiles) && ! damagedRecently
     if ( ! fleeLatched(unit.id, fires, releases)) return false
 
-    val dest = templar match {
-      case Some(dt) => unit.pixel.project(dt.pixel, -fleeTiles * 32.0).walkablePixel
-      // Unseen killer: rally to the hall ground instead of
-      // gathering back into the swings. Baseless maps (UMS)
-      // have no hall - stay put rather than dereference one.
-      case None => With.geography.ourBases.headOption.map(_.heart.center).getOrElse(unit.pixel)
-    }
+    // Rally to the nearest own base heart, inside the base behind
+    // the army - never along the raw away-ray, which pointed out
+    // of the base whenever the blade raided from the home side
+    // (DaQin trace: workers driven straight under the enemy army).
+    // Baseless maps (UMS) keep the away-ray fallback in fleeDest.
+    val dest = fleeDest(unit.pixel,
+      templar.map(_.pixel).getOrElse(unit.pixel),
+      With.geography.ourBases.map(_.heart.center)).walkablePixel
     unit.agent.decision.set(dest)
     unit.agent.escalatePriority(TrafficPriorities.Dodge)
     Commander.move(unit)

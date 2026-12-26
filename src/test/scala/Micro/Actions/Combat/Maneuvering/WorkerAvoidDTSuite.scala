@@ -25,12 +25,32 @@ class WorkerAvoidDTSuite extends AnyFunSuite {
     assert(WorkerAvoidDT.damageFleeRange(distTiles = 8.0, damagedRecently = true))
     assert( ! WorkerAvoidDT.damageFleeRange(distTiles = 8.01, damagedRecently = true))
     assert( ! WorkerAvoidDT.damageFleeRange(distTiles = 3.0, damagedRecently = false))
-    assert(WorkerAvoidDT.unseenDamageFlee(damagedRecently = true, visibleFoeNear = false))
-    assert( ! WorkerAvoidDT.unseenDamageFlee(damagedRecently = true, visibleFoeNear = true))
-    assert( ! WorkerAvoidDT.unseenDamageFlee(damagedRecently = false, visibleFoeNear = false))
     val u = 902201
     assert(WorkerAvoidDT.fleeLatched(u, fires = WorkerAvoidDT.damageFleeRange(8.0, damagedRecently = true), releases = false))
     assert(WorkerAvoidDT.fleeLatched(u, fires = false, releases = false))
     assert( ! WorkerAvoidDT.fleeLatched(u, fires = false, releases = true))
+  }
+
+  test("no blade inside seven tiles means no AvoidDT at all (owner order)") {
+    // DaQin trace: workers fled the main region on damage alone and
+    // drove straight under the enemy army. The hard gate caps every
+    // branch: the damage range (8) only ever applies inside 7.
+    assert(WorkerAvoidDT.avoidGateTiles == 7.0)
+    assert(WorkerAvoidDT.avoidGateApplies(distTiles = 7.0))
+    assert(WorkerAvoidDT.avoidGateApplies(distTiles = 0.0))
+    assert( ! WorkerAvoidDT.avoidGateApplies(distTiles = 7.01))
+    assert( ! WorkerAvoidDT.avoidGateApplies(distTiles = Double.PositiveInfinity))
+  }
+
+  test("the flee rallies to the nearest base heart, never along the raw away-ray") {
+    val own = Mathematics.Points.Pixel(1000, 1000)
+    val blade = Mathematics.Points.Pixel(900, 1000)
+    val nearHeart = Mathematics.Points.Pixel(1100, 1100)
+    val farHeart = Mathematics.Points.Pixel(3000, 1000)
+    // blade west of the worker: the old away-ray ran EAST, out of
+    // the base toward the enemy; the rally dest is the near heart
+    assert(WorkerAvoidDT.fleeDest(own, blade, Seq(farHeart, nearHeart)) == nearHeart)
+    // no base known (baseless maps): away-ray fallback stands
+    assert(WorkerAvoidDT.fleeDest(own, blade, Seq.empty) == Mathematics.Points.Pixel(1320, 1000))
   }
 }
