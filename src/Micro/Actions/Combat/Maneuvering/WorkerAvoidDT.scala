@@ -47,6 +47,22 @@ object WorkerAvoidDT {
     * close to the miner owns the frame outright. */
   val avoidTiles: Double = 3.5
 
+  /** Builder avoid radius, in edge tiles (owner order
+    * 2026-12-26): a probe travelling to a build site turns a full
+    * tile earlier than a miner - it walks a fixed road past
+    * wherever the blade waits, and dying en route to a forbidden
+    * site was the DaQin trace shape. */
+  val builderAvoidTiles: Double = 4.5
+
+  /** Avoid read by duty (pure tiles for the suite). */
+  def inAvoidRangeFor(distTiles: Double, isBuilder: Boolean): Boolean =
+    distTiles <= (if (isBuilder) builderAvoidTiles else avoidTiles)
+
+  /** Builder read: assigned to build (or already constructing) -
+    * the site-bound road gets the wider berth above. */
+  def isBuilder(unit: FriendlyUnitInfo): Boolean =
+    ! unit.intent.toBuild.isEmpty || unit.constructing
+
   /** Hard gate radius, in edge tiles (owner order 2026-12-26):
     * no remembered blade inside seven tiles, no AvoidDT at all -
     * the old unseen-damage branch ran workers across the map on
@@ -121,7 +137,7 @@ object WorkerAvoidDT {
     // line off the minerals. Gather's own threatened logic behind
     // it keeps the wider safety net.
     val fires = avoidGateApplies(distTiles) &&
-      (inAvoidRange(distTiles) || damageFleeRange(distTiles, damagedRecently))
+      (inAvoidRangeFor(distTiles, isBuilder(unit)) || damageFleeRange(distTiles, damagedRecently))
     val releases = (templar.isEmpty || distTiles > avoidGateTiles) && ! damagedRecently
     if ( ! fleeLatched(unit.id, fires, releases)) return false
 

@@ -6,6 +6,7 @@ import Mathematics.Points.Tile
 import Micro.Actions.Action
 import Micro.Actions.Combat.Decisionmaking.FightOrFlee
 import Micro.Actions.Combat.Fight
+import Micro.Actions.Combat.Maneuvering.WorkerAvoidDT
 import Micro.Agency.Commander
 import Micro.Coordination.Pathing.MicroPathing
 import Micro.Coordination.Pushing.{CircularPush, TrafficPriorities}
@@ -20,6 +21,12 @@ object Build extends Action {
   override def allowed(unit: FriendlyUnitInfo): Boolean = unit.intent.toBuild.nonEmpty
   
   override def perform(unit: FriendlyUnitInfo): Unit = {
+    // Builder DT guard (owner order 2026-12-26): a probe travelling
+    // to its site must not walk under a waiting blade - AvoidDT
+    // owns the frame (wider 4.5-tile berth for builders, rally to
+    // the base heart) before any construction movement is issued.
+    if (WorkerAvoidDT.run(unit)) return
+
     val intent      = unit.intent.toBuildActive.get
     val building    = intent.unitClass
     val tile        = intent.tile

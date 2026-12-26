@@ -91,4 +91,50 @@ class WorkerAvoidDTSuite extends AnyFunSuite with StarEngineSuite {
     assert(treatedY > 150.0, "treated miner did not rally toward the base heart")
     assert(controlY < 100.0, "away-ray control rallied to the heart anyway - the scenario does not discriminate")
   }
+
+  private class BuilderPilot(siteX: Double, builderRadius: Boolean) extends Pilot {
+    override def direct(me: Body, world: World): Directive = {
+      val dt = world.foes.view.filter(f => f.alive && f.kind == Protoss.DarkTemplar).reduceOption((a, b) => if (me.dist(a) <= me.dist(b)) a else b)
+      dt match {
+        case Some(blade) =>
+          val edge = edgeTiles(me, blade)
+          val fires = if (builderRadius) WorkerAvoidDT.inAvoidRangeFor(edge, isBuilder = true)
+                      else WorkerAvoidDT.inAvoidRangeFor(edge, isBuilder = false)
+          val latched = WorkerAvoidDT.fleeLatched(3, fires, releases = edge > WorkerAvoidDT.avoidGateTiles && me.hp == me.kind.maxTotalHealth)
+          if (latched) {
+            val dest = WorkerAvoidDT.fleeDest(Pixel(me.x.toInt, me.y.toInt),
+              Pixel(blade.x.toInt, blade.y.toInt), Seq(Pixel(heart._1.toInt, heart._2.toInt)))
+            MoveTo(dest.x.toDouble, dest.y.toDouble)
+          } else MoveTo(siteX, me.y)
+        case None => MoveTo(siteX, me.y)
+      }
+    }
+  }
+
+  test("a builder turns for the heart a full tile before a miner would") {
+    // Owner order 2026-12-26: the site road passes a waiting blade;
+    // the builder (4.5 tiles) turns earlier than a miner (3.5).
+    def runBuilder(builderRadius: Boolean): Double = {
+      // returns the closest edge distance the probe ever closed to
+      val probe = new Body(Protoss.Probe, 0.0, 0.0, Protoss.Probe.maxTotalHealth)
+      val dt = new Body(Protoss.DarkTemplar, 450.0, 0.0, Protoss.DarkTemplar.maxTotalHealth)
+      dt.cloaked = true
+      def pilot = new BuilderPilot(siteX = 600.0, builderRadius)
+      val world = new World(Seq(probe), Seq(dt),
+        Map(probe -> pilot, dt -> new Pilots.Hold), Seq.empty)
+      var minEdge = Double.PositiveInfinity
+      var i = 0
+      while (i < 900) {
+        world.step()
+        minEdge = math.min(minEdge, edgeTiles(probe, dt))
+        i += 1
+      }
+      minEdge
+    }
+    val builderMinEdge = runBuilder(builderRadius = true)
+    val minerMinEdge = runBuilder(builderRadius = false)
+    println(s"DIAG builder minEdge=${builderMinEdge} minerRadius minEdge=${minerMinEdge}")
+    assert(builderMinEdge > 4.0, "builder-radius probe closed inside the miner berth before turning")
+    assert(minerMinEdge < 3.6, "miner-radius control never closed to its trigger - the scenario does not discriminate")
+  }
 }

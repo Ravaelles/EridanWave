@@ -31,6 +31,18 @@ class WorkerAvoidDTSuite extends AnyFunSuite {
     assert( ! WorkerAvoidDT.fleeLatched(u, fires = false, releases = true))
   }
 
+  test("builders turn a tile earlier than miners (4.5 tiles)") {
+    // Owner order 2026-12-26: a probe travelling to a build site
+    // walks a fixed road past wherever the blade waits - it turns
+    // at 4.5 edge tiles; miners keep the 3.5 line.
+    assert(WorkerAvoidDT.builderAvoidTiles == 4.5)
+    assert(WorkerAvoidDT.inAvoidRangeFor(distTiles = 4.5, isBuilder = true))
+    assert( ! WorkerAvoidDT.inAvoidRangeFor(distTiles = 4.51, isBuilder = true))
+    assert( ! WorkerAvoidDT.inAvoidRangeFor(distTiles = 4.5, isBuilder = false))
+    assert(WorkerAvoidDT.inAvoidRangeFor(distTiles = 3.5, isBuilder = false))
+    assert( ! WorkerAvoidDT.inAvoidRangeFor(distTiles = 3.51, isBuilder = false))
+  }
+
   test("no blade inside seven tiles means no AvoidDT at all (owner order)") {
     // DaQin trace: workers fled the main region on damage alone and
     // drove straight under the enemy army. The hard gate caps every
