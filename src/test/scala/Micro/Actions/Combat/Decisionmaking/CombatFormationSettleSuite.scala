@@ -89,13 +89,19 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // (and it within 2), weaker than us - attack that enemy
     // instead of judgment-cycling around it.
     def duel(melee: Boolean = true, hp: Int = 100, cooldown: Int = 2, eval: Double = 1.0, within3: Int = 1, within2: Int = 1, enemyHp: Int = 35,
-             shieldWound: Int = 99, strongestEnemyHp: Int = -1) =
+             shieldWound: Int = 99, strongestEnemyHp: Int = -1, isDarkTemplar: Boolean = false) =
       Combat.duelCommitApplies(isMeleeWarrior = melee, totalHp = hp, shieldWound = shieldWound, cooldownLeft = cooldown, combatEval = eval,
         meleeEnemiesWithin3 = within3, meleeEnemiesWithin2 = within2, weakestEnemyHp = enemyHp,
-        strongestEnemyHp = if (strongestEnemyHp < 0) enemyHp else strongestEnemyHp)
+        strongestEnemyHp = if (strongestEnemyHp < 0) enemyHp else strongestEnemyHp,
+        isDarkTemplar = isDarkTemplar)
     assert(duel())
     assert(duel(cooldown = 0, eval = 9.5, within3 = 1, within2 = 1, enemyHp = 99))
     assert( ! duel(melee = false))
+    // Dark Templars exempt (owner order 2026-12-26): their own
+    // brain gates every engagement; the generic duel produced
+    // walk/retreat/Unstick oscillation around defenders.
+    assert( ! duel(isDarkTemplar = true))
+    assert( ! duel(hp = 160, shieldWound = 0, cooldown = 0, eval = 5.0, within3 = 2, within2 = 2, enemyHp = 20, strongestEnemyHp = 20, isDarkTemplar = true))
     assert( ! duel(hp = 20))
     assert( ! duel(cooldown = 3))
     assert( ! duel(eval = 0.99))

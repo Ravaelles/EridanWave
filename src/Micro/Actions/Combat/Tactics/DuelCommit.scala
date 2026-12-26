@@ -3,6 +3,7 @@ package Micro.Actions.Combat.Tactics
 import Micro.Actions.Action
 import Micro.Actions.Combat.Decisionmaking.Combat
 import Micro.Agency.{Commander, UnitBehavior}
+import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 /**
@@ -13,13 +14,21 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * enemy outright instead of cycling around it. Cheap gates
  * (hp/cooldown/eval) run before any scan; the claim issues one
  * attack order and generic Combat owns the follow-through.
+ *
+ * Dark Templars are EXEMPT (owner order 2026-12-26): the generic
+ * duel bypasses the DT brain's own gates (worker-swing priority,
+ * detector evade, cannon ring, covered-target filter) and
+ * produced walk/retreat/Unstick oscillation around defenders.
+ * BeDarkTemplar's cannon-safe leg still takes the same fights
+ * when they are safe - through the DT's own reads, not this one.
  */
 object DuelCommit extends Action with UnitBehavior {
 
   override def allowed(unit: FriendlyUnitInfo): Boolean =
-    unit.unitClass.isWarrior && unit.unitClass.melee && unit.canAttack
+    unit.unitClass.isWarrior && unit.unitClass.melee && unit.canAttack && ! Protoss.DarkTemplar(unit)
 
   override protected def perform(unit: FriendlyUnitInfo): Unit = {
+    if (Protoss.DarkTemplar(unit)) return
     if (unit.totalHp <= Combat.duelCommitMinHp) return
     if (unit.cooldownLeft > Combat.duelCommitMaxCooldown) return
     if (unit.combatEval() < Combat.duelCommitMinCombatEval) return
@@ -37,7 +46,8 @@ object DuelCommit extends Action with UnitBehavior {
       meleeEnemiesWithin3 = within3.size,
       meleeEnemiesWithin2 = within2.size,
       weakestEnemyHp = within2.map(_.totalHealth).reduceOption(_ min _).getOrElse(Int.MaxValue),
-      strongestEnemyHp = within2.map(_.totalHealth).reduceOption(_ max _).getOrElse(Int.MaxValue))) {
+      strongestEnemyHp = within2.map(_.totalHealth).reduceOption(_ max _).getOrElse(Int.MaxValue),
+      isDarkTemplar = Protoss.DarkTemplar(unit))) {
       // Weakest foe inside 2 tiles takes the swing (classic case:
       // the single enemy; shielded case: faster kill, less return dps).
       // Nonempty here: the kernel only holds with an enemy inside 2.

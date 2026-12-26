@@ -634,8 +634,11 @@ object Combat {
   val duelShieldWoundMax: Int = 2
 
   def duelCommitApplies(isMeleeWarrior: Boolean, totalHp: Int, shieldWound: Int, cooldownLeft: Int, combatEval: Double,
-                        meleeEnemiesWithin3: Int, meleeEnemiesWithin2: Int, weakestEnemyHp: Int, strongestEnemyHp: Int): Boolean = {
-    val classic = isMeleeWarrior && totalHp > duelCommitMinHp && cooldownLeft <= duelCommitMaxCooldown &&
+                        meleeEnemiesWithin3: Int, meleeEnemiesWithin2: Int, weakestEnemyHp: Int, strongestEnemyHp: Int,
+                        isDarkTemplar: Boolean = false): Boolean = {
+    // DTs exempt (owner order 2026-12-26): their own brain gates
+    // every engagement; the generic duel bypassed those gates.
+    val classic = isMeleeWarrior && ! isDarkTemplar && totalHp > duelCommitMinHp && cooldownLeft <= duelCommitMaxCooldown &&
       combatEval >= duelCommitMinCombatEval &&
       meleeEnemiesWithin3 == 1 && meleeEnemiesWithin2 == 1 && weakestEnemyHp < totalHp
     // Shielded variant: full shields extend the duel to two weaker
@@ -644,7 +647,7 @@ object Combat {
     // and only when nobody else stands inside 3 tiles (review fix):
     // the wider ring counts the reinforcements the pack would meet
     // mid-swing, exactly as the classic branch's isolation demands.
-    val shielded = isMeleeWarrior && shieldWound <= duelShieldWoundMax && totalHp > duelCommitMinHp &&
+    val shielded = isMeleeWarrior && ! isDarkTemplar && shieldWound <= duelShieldWoundMax && totalHp > duelCommitMinHp &&
       cooldownLeft <= duelCommitMaxCooldown && combatEval > duelCommitMinCombatEval &&
       meleeEnemiesWithin3 == meleeEnemiesWithin2 &&
       meleeEnemiesWithin2 >= 1 && meleeEnemiesWithin2 <= 2 && strongestEnemyHp < totalHp
