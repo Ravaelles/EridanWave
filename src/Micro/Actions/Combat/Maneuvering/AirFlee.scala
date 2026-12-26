@@ -59,6 +59,11 @@ object AirFlee {
    * distance score with a sharp edge keeps the old unlatched behavior.
    * `snap` adapts the projected leg (the Shuttle snaps it walkable);
    * suites pass identity and pin exact pixels.
+   *
+   * `anchors` blend the run direction (owner order 2026-12-26,
+   * observer fleeing through its own army): weights are caller-owned
+   * doctrine (BeDetector passes squad 3 / natural choke 1 against
+   * away-weight 3). Empty anchors keep the pure away-ray.
    */
   def fleeScored(
     own: Pixel,
@@ -68,10 +73,40 @@ object AirFlee {
     mapWpx: Int,
     mapHpx: Int,
     cornerTiles: Double = CornerAntiStuckGuard.defaultTiles,
-    snap: Pixel => Pixel = identity): Option[Pixel] = {
+    snap: Pixel => Pixel = identity,
+    awayWeight: Double = 1.0,
+    anchors: Seq[(Pixel, Double)] = Seq.empty): Option[Pixel] = {
     val worst = scored.view.map(_._2).reduceOption(_ max _).getOrElse(Double.NegativeInfinity)
     if ( ! fires(worst)) None
     else scored.reduceOption((a, b) => if (a._2 >= b._2) a else b)
-      .map(focus => CornerAntiStuckGuard.guard(snap(own.project(focus._1, -marginPixels)), mapWpx, mapHpx, cornerTiles))
+      .map(focus => CornerAntiStuckGuard.guard(snap(blendDest(own, focus._1, marginPixels, awayWeight, anchors)), mapWpx, mapHpx, cornerTiles))
+  }
+
+  /**
+   * Blended flee destination (pure pixels for the suite): unit
+   * away-vector from the focus at `awayWeight`, plus unit vectors
+   * toward each anchor at its weight; the destination sits the
+   * margin along the normalized sum. A perfectly opposed blend
+   * (enemy exactly between hull and squad at equal weights) falls
+   * back to the pure away-ray - never a stand-still claim. No
+   * anchors: exactly the old away projection.
+   */
+  def blendDest(own: Pixel, focus: Pixel, marginPixels: Double, awayWeight: Double, anchors: Seq[(Pixel, Double)]): Pixel = {
+    def unitTo(from: Pixel, to: Pixel): (Double, Double) = {
+      val dx = (to.x - from.x).toDouble
+      val dy = (to.y - from.y).toDouble
+      val len = math.hypot(dx, dy)
+      if (len <= 0.0) (0.0, 0.0) else (dx / len, dy / len)
+    }
+    val away = unitTo(focus, own)
+    val (sx, sy) = anchors.foldLeft((away._1 * awayWeight, away._2 * awayWeight)) { case ((ax, ay), (anchor, weight)) =>
+      val u = unitTo(own, anchor)
+      (ax + u._1 * weight, ay + u._2 * weight)
+    }
+    val len = math.hypot(sx, sy)
+    if (len <= 1e-9) own.project(focus, -marginPixels)
+    else Pixel(
+      (own.x + sx / len * marginPixels).toInt,
+      (own.y + sy / len * marginPixels).toInt)
   }
 }

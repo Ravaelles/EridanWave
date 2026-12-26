@@ -25,13 +25,14 @@ class ObserverDriverSuite extends AnyFunSuite with StarEngineSuite {
   override def tags: Map[String, Set[String]] =
     super.tags.map { case (n, s) => n -> (s + StarEngineTags.Observer.name + StarEngineTags.Detector.name) }
 
-  private class DriverPilot(dest: (Double, Double), fleeEnabled: Boolean, scoutTiles: Seq[Tile]) extends Pilot {
+  private class DriverPilot(dest: (Double, Double), fleeEnabled: Boolean, scoutTiles: Seq[Tile],
+                            squadAnchor: Option[Pixel] = None) extends Pilot {
     override def direct(me: Body, world: World): Directive = {
       if (fleeEnabled) {
-        // Shipped shape (EriWave2 fleeAttackers): wound margin off
-        // the worst answering reach, scored flee off the worst
-        // penetration. Map bounds are unbounded in the engine
-        // (corner guard passes).
+        // Shipped shape (fleeAttackers): wound margin off the worst
+        // answering reach, scored flee off the worst penetration,
+        // blended toward the squad anchor (3 away : 3 squad).
+        // Map bounds are unbounded in the engine (corner guard passes).
         val foes = world.foes.view.filter(f => f.alive && f.kind.canAttack(me.kind)).toSeq
         val marginTiles = AirFlee.reachMarginTiles(
           me.lossFraction,
@@ -44,7 +45,9 @@ class ObserverDriverSuite extends AnyFunSuite with StarEngineSuite {
           _ > 0.0,
           marginTiles * 32.0,
           4096,
-          4096).foreach(dest => {
+          4096,
+          awayWeight = BeDetector.fleeAwayWeight,
+          anchors = squadAnchor.map(a => (a, BeDetector.fleeSquadWeight)).toSeq).foreach(dest => {
 
           return MoveTo(dest.x.toDouble, dest.y.toDouble)
         })
@@ -99,6 +102,46 @@ class ObserverDriverSuite extends AnyFunSuite with StarEngineSuite {
     assert(eye.alive && eye.hp == Protoss.Observer.maxTotalHealth, "the fleeing eye took fire inside the gun margin")
     assert(minDist > marineRange, "the fleeing eye closed inside marine reach")
     assert(controlMin <= marineRange, "the straight-line control never entered marine reach - the scenario does not discriminate")
+  }
+
+  test("an eye with the enemy between it and its squad flees back around the flank to the squad") {
+    // Owner order 2026-12-26 (DaQin trace: ObserverSpot <->
+    // ObserverFlee yo-yo while enemy DTs killed the squad unseen):
+    // the eye sits EAST of the enemy guns, its squad WEST beyond
+    // them. Pure away-flee runs it further east (no detection for
+    // the squad); the blended run (3 away : 3 squad) slides it
+    // around the marine flank squad-ward, inside detection of the
+    // squad front, with the army between eye and guns.
+    def run(blended: Boolean): (Body, Double, Double) = {
+      val eye = new Body(Protoss.Observer, 2600.0, 2000.0, Protoss.Observer.maxTotalHealth)
+      eye.cloaked = true
+      val marines = Seq(
+        new Body(Terran.Marine, 2400.0, 2000.0, Terran.Marine.maxTotalHealth),
+        new Body(Terran.Marine, 2460.0, 2040.0, Terran.Marine.maxTotalHealth))
+      val squadAnchor = Pixel(1200, 2200)
+      val pilot = new DriverPilot((3400.0, 2000.0), fleeEnabled = true, Seq.empty,
+        squadAnchor = if (blended) Some(squadAnchor) else None)
+      val world = new World(Seq(eye), marines,
+        Map(eye -> pilot,
+          marines(0) -> new Pilots.Hold,
+          marines(1) -> new Pilots.Hold), Seq.empty)
+      var minSquadDist = Double.PositiveInfinity
+      var i = 0
+      while (i < 600 && eye.alive) {
+        world.step()
+        minSquadDist = math.min(minSquadDist, math.hypot(eye.x - squadAnchor.x, eye.y - squadAnchor.y))
+        i += 1
+      }
+      (eye, minSquadDist, math.hypot(eye.x - squadAnchor.x, eye.y - squadAnchor.y))
+    }
+    val startDist = math.hypot(2600.0 - 1200.0, 2000.0 - 2200.0)
+    val (treated, treatedMin, treatedEnd) = run(blended = true)
+    val (control, controlMin, _) = run(blended = false)
+    println(s"DIAG flank treated x=${treated.x.toInt} hp=${treated.hp.toInt} minSquadDist=${treatedMin.toInt} endDist=${treatedEnd.toInt}; " +
+      s"control x=${control.x.toInt} hp=${control.hp.toInt} minSquadDist=${controlMin.toInt} startDist=${startDist.toInt}")
+    assert(treated.hp == Protoss.Observer.maxTotalHealth, "blended eye took marine fire on the flank run")
+    assert(treatedMin < startDist - 100.0, "blended eye never moved squad-ward around the flank")
+    assert(controlMin >= startDist - 10.0, "pure-away control approached the squad anyway - the scenario does not discriminate")
   }
 
   test("the movement tail scouts the expansion tile and reveals the burrowed defenders") {

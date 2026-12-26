@@ -308,8 +308,22 @@ object BeDetector {
     }
   }
 
+  /** Flee blend weights (owner order 2026-12-26, DaQin trace:
+    * ObserverSpot <-> ObserverFlee yo-yo while enemy DTs killed
+    * the squad unseen - the eye fled straight away from the guns,
+    * often AWAY from its own army, whenever the enemy stood
+    * between eye and squad). The run direction blends away-from-
+    * foes 3 : toward squad centroid 3 : toward the natural choke
+    * 1, so the eye slides around the enemy flank back behind the
+    * army - protected by its own guns, still inside detection
+    * sight of the squad's front line. */
+  val fleeAwayWeight: Double = 3.0
+  val fleeSquadWeight: Double = 3.0
+  val fleeNaturalWeight: Double = 1.0
+
   /** Flee guns (EriWave2 fleeAttackers): a defenseless eye outruns
-    * any enemy that can hit it, on the reach-aware wound margin. */
+    * any enemy that can hit it, on the reach-aware wound margin -
+    * blended squad-ward per the weights above. */
   private def fleeAttackers(unit: FriendlyUnitInfo): Boolean = {
     val foes = With.units.enemy.view.filter(e =>
       e.alive && e.likelyStillThere && e.unitClass.canAttack(unit.unitClass)).toSeq
@@ -324,7 +338,22 @@ object BeDetector {
       _ > 0.0,
       marginTiles * 32.0,
       With.mapPixelWidth,
-      With.mapPixelHeight).exists(dest => claimMove(unit, dest, "ObserverFlee"))
+      With.mapPixelHeight,
+      awayWeight = fleeAwayWeight,
+      anchors = fleeAnchors(unit)).exists(dest => claimMove(unit, dest, "ObserverFlee"))
+  }
+
+  /** Blend anchors for the flee run: squad centroid (warriors of
+    * this eye's squad, else all our warriors) and the natural
+    * choke (fallback: our natural heart). */
+  private def fleeAnchors(unit: FriendlyUnitInfo): Seq[(Pixel, Double)] = {
+    val pack = friendlyWarriors(unit)
+    val squadAnchor = if (pack.isEmpty) None else Some(Maff.centroid(pack.view.map(_.pixel).toSeq))
+    val naturalAnchor =
+      Information.Geography.Chokes.naturalChoke.map(_.pixelCenter)
+        .orElse(Information.Geography.Bases.natural.map(_.heart.center))
+    squadAnchor.map(a => (a, fleeSquadWeight)).toSeq ++
+      naturalAnchor.map(a => (a, fleeNaturalWeight)).toSeq
   }
 
   /** Flee fast hunters on early warning (EriWave2): a detector

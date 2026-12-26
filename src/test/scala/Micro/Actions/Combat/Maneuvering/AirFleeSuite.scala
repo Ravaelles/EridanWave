@@ -32,6 +32,24 @@ class AirFleeSuite extends AnyFunSuite {
     assert(away.contains(Pixel(2000, 2000 - 128)))
   }
 
+  test("blended flee dest: no anchors is the pure away-ray, anchors bend the run") {
+    // Owner order 2026-12-26: observer flee blend 3 away : 3 squad : 1 natural.
+    val own = Pixel(1000, 1000)
+    val foe = Pixel(800, 1000)
+    // no anchors: exactly the old projection, margin east
+    assert(AirFlee.blendDest(own, foe, 320.0, awayWeight = 3.0, Seq.empty) == Pixel(1320, 1000))
+    // squad anchor due west at equal weight: opposed blend falls
+    // back to the pure away-ray, never a stand-still claim
+    assert(AirFlee.blendDest(own, foe, 320.0, awayWeight = 3.0, Seq((Pixel(0, 1000), 3.0))) == Pixel(1320, 1000))
+    // squad anchor south-west: dest bends squad-ward (far less east
+    // than the pure 1320 ray, pulled south) while keeping clear of the foe
+    val bent = AirFlee.blendDest(own, foe, 320.0, awayWeight = 3.0, Seq((Pixel(200, 1400), 3.0)))
+    assert(bent.x < 1320 && bent.y > own.y && bent.x > foe.x, s"blend did not bend squad-ward: $bent")
+    // natural anchor due south at weight 1 tilts the run south-east
+    val tilted = AirFlee.blendDest(own, foe, 320.0, awayWeight = 3.0, Seq((Pixel(1000, 2000), 1.0)))
+    assert(tilted.x > own.x && tilted.y > own.y, s"natural weight did not tilt the run: $tilted")
+  }
+
   test("focus and flee point are the shipped centroid reads") {
     assert(AirFlee.focus(Seq.empty).isEmpty)
     assert(AirFlee.focus(Seq(Pixel(100, 100), Pixel(300, 100))).contains(Pixel(200, 100)))
