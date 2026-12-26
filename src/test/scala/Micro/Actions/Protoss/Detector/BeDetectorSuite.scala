@@ -18,6 +18,16 @@ class BeDetectorSuite extends AnyFunSuite {
     assert( ! BeDetector.shouldFleeHunters(detectorTiles = 2.0, hunterTiles = 2.0, detectorVisible = false))
   }
 
+  test("observer standoff needs an anti-air gun inside ten tiles") {
+    // Owner order 2026-12-26: with no enemy anti-air weapon within
+    // ten tiles the mobile-detector standoff never claims the eye.
+    assert(BeDetector.standoffAntiAirTiles == 10.0)
+    assert(BeDetector.antiAirNearApplies(nearestAntiAirTiles = 10.0))
+    assert(BeDetector.antiAirNearApplies(nearestAntiAirTiles = 0.0))
+    assert( ! BeDetector.antiAirNearApplies(nearestAntiAirTiles = 10.1))
+    assert( ! BeDetector.antiAirNearApplies(nearestAntiAirTiles = Double.PositiveInfinity))
+  }
+
   test("scout post sits ten past the foremost hull, leashed to seven of the pack centroid vs Zerg") {
     val foremost = Pixel(0, 0)
     val foeCentroid = Pixel(3200, 0)

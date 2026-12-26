@@ -232,13 +232,20 @@ object BeDetector {
 
     // Mobile-detector standoff (DetectorSpread, old branch): hold
     // outside what can see the eye (sight-relative latch); static
-    // detectors stay with the gun leg.
+    // detectors stay with the gun leg. Gated on a real anti-air
+    // threat nearby (owner order 2026-12-26): no enemy gun that
+    // can hit the eye within ten tiles, no standoff claim at all.
     val nearestDetector = Maff.minBy(With.units.enemy.view.filter(e =>
       e.alive && e.visible && e.unitClass.isDetector && ! e.unitClass.isBuilding))(e => unit.pixelDistanceEdge(e))
     val detDistTiles = nearestDetector.map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     val detSightTiles = nearestDetector.map(_.sightPixels * Maff.inv32).getOrElse(0.0)
     val detVisible = nearestDetector.isDefined
-    if (nearestDetector.isDefined && DetectorSpread.standOffLatched(unit.id, detDistTiles, detSightTiles, detVisible)) {
+    val nearestAntiAirTiles = With.units.enemy.view
+      .filter(e => e.alive && e.likelyStillThere && e.unitClass.canAttack(unit.unitClass))
+      .map(e => unit.pixelDistanceCenter(e.pixel) * Maff.inv32)
+      .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+    if (nearestDetector.isDefined && antiAirNearApplies(nearestAntiAirTiles) &&
+      DetectorSpread.standOffLatched(unit.id, detDistTiles, detSightTiles, detVisible)) {
       val foe = nearestDetector.get
 
       return claimMove(unit, DetectorSpread.standOff(unit.pixel, foe.pixel, detSightTiles + DetectorSpread.detectorSightMarginTiles).clamp(32), "ObserverStandOff")
@@ -320,6 +327,17 @@ object BeDetector {
   val fleeAwayWeight: Double = 3.0
   val fleeSquadWeight: Double = 3.0
   val fleeNaturalWeight: Double = 1.0
+
+  /** Standoff anti-air radius, in center tiles (owner order
+    * 2026-12-26): with no enemy anti-air gun inside ten tiles the
+    * mobile-detector standoff never claims the eye - a detector
+    * that cannot be punished reveals nothing by holding the eye
+    * off the squad's detection work. */
+  val standoffAntiAirTiles: Double = 10.0
+
+  /** Standoff gate read (pure tiles for the suite). */
+  def antiAirNearApplies(nearestAntiAirTiles: Double): Boolean =
+    nearestAntiAirTiles <= standoffAntiAirTiles
 
   /** Flee guns (EriWave2 fleeAttackers): a defenseless eye outruns
     * any enemy that can hit it, on the reach-aware wound margin -
