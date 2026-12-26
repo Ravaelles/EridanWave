@@ -52,9 +52,30 @@ class CherryVisSuite extends AnyFunSuite {
   test("trend PNG bytes are a real PNG for one-sample and multi-sample series") {
     def isPng(bytes: Array[Byte]): Boolean =
       bytes.length > 8 && bytes(0) == 0x89.toByte && bytes(1) == 'P'.toByte && bytes(2) == 'N'.toByte && bytes(3) == 'G'.toByte
-    assert(isPng(Debugging.CherryVis.CherryVis.trendPngBytes(Seq(10), Seq(100), Seq(50))))
-    assert(isPng(Debugging.CherryVis.CherryVis.trendPngBytes(Seq(0, 50, 10), Seq(100, 200, 30), Seq(5, 9, 2))))
-    assert(isPng(Debugging.CherryVis.CherryVis.trendPngBytes(Seq.empty, Seq.empty, Seq.empty)))
+    assert(isPng(Debugging.CherryVis.CherryVis.trendPngBytes(Seq(10), Seq(100))))
+    assert(isPng(Debugging.CherryVis.CherryVis.trendPngBytes(Seq(0, 50, 10), Seq(100, 200, 30))))
+    assert(isPng(Debugging.CherryVis.CherryVis.trendPngBytes(Seq.empty, Seq.empty)))
+  }
+
+  test("the tall supply chart renders ten readable rows, area-filled") {
+    // Owner order 2026-12-26: supply only, ten text rows tall.
+    val chart = Debugging.CherryVis.CherryVis.sparklineTall(Seq(0, 100), rows = 10, width = 60)
+    assert(chart.size == 10)
+    assert(chart.forall(_.length == 2))
+    // rising series: bottom row full, top row only at the right edge
+    assert(chart.last == "##")
+    assert(chart.head == ".#")
+    // flat series: level rows/2, area-filled below it (bottom six rows)
+    val flat = Debugging.CherryVis.CherryVis.sparklineTall(Seq(50, 50, 50), rows = 10)
+    assert(flat.last == "###")
+    assert(flat.head == "...")
+    assert(flat.count(_.contains('#')) == 6)
+    // empty / degenerate reads stay empty
+    assert(Debugging.CherryVis.CherryVis.sparklineTall(Seq.empty).isEmpty)
+    assert(Debugging.CherryVis.CherryVis.sparklineTall(Seq(1, 2), rows = 0).isEmpty)
+    // long series downsamples to the requested width per row
+    val long = Debugging.CherryVis.CherryVis.sparklineTall((0 until 240).map(i => i % 97), rows = 10, width = 60)
+    assert(long.size == 10 && long.forall(_.length == 60))
   }
 
   test("buildings never record a first-seen (owner order)") {

@@ -17,7 +17,8 @@
 # match order (repeats kept). Every finished match also appends one
 # kind=ladder row to dashboard/data/history.jsonl (DASHBOARD_DATA_DIR
 # overrides) and refreshes the history.js snapshot, so the dashboard's
-# ladder view tracks per-bot win rates. With --rematch the opponent is drawn
+# ladder view tracks per-bot win rates; the game's trend.png is copied
+# next to its paired replay/log as E_<time> <enemy>.png. With --rematch the opponent is drawn
 # from that file instead of the full list - previously lost matchups
 # only; an empty/absent defeats file is an error (exit 2).
 #
@@ -40,6 +41,9 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 # Dashboard rows (kind=ladder) land here; DASHBOARD_DATA_DIR overrides
 # (tests point it at a temp dir so acceptance runs never pollute data).
 DASHBOARD_DATA_DIR="${DASHBOARD_DATA_DIR:-$REPO/dashboard/data}"
+# scbw games archive (paired E_<time> <enemy>.rep/.log live here;
+# /sc-ai/REPLAYS is a symlink to it). SCBW_GAMES_DIR overrides (tests).
+SCBW_GAMES_DIR="${SCBW_GAMES_DIR:-$HOME/.scbw/games}"
 
 # One finished ladder match -> one dashboard row (kind=ladder, map and
 # enemy both the bot display name, so the per-map summary reads as the
@@ -236,6 +240,19 @@ for ((i = 1; i <= TIMES; i++)); do
   lost="$(grep -aoE 'Lost: [0-9]+' "$out" | tail -n 1 | grep -oE '[0-9]+')"
   if [ "$verdict" = "Victory" ]; then dash_result="VICTORY"; else dash_result="DEFEAT"; fi
   record_dashboard_row "$dash_result" "$killed" "$lost" "$frames" "$duration_s"
+
+  # Trend PNG beside the paired replay/log (owner order 2026-12-26):
+  # the runner copies E_<time> <enemy>.log into the games dir; put
+  # trend.png next to it as E_<time> <enemy>.png. Best-effort only.
+  game_id="$(grep -aoE 'GAME_[A-F0-9]+' "$out" | tail -n 1)"
+  paired_log="$(grep -a "File copied to" "$out" | grep -aoE "'[^']+\.log'" | head -n 1 | tr -d "'")"
+  if [ -n "$game_id" ] && [ -n "$paired_log" ]; then
+    png_src="$SCBW_GAMES_DIR/$game_id/write_0/trend.png"
+    if [ -f "$png_src" ]; then
+      cp "$png_src" "${paired_log%.log}.png" 2>/dev/null \
+        || echo "ladder: trend.png copy failed for $enemy" >&2
+    fi
+  fi
 
   echo "$verdict vs $enemy, game: $duration, real: $((real_secs / 60))m $((real_secs % 60))s"
   echo "WINS: $WINS, LOSSES: $LOSSES"

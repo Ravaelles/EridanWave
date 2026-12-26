@@ -43,19 +43,22 @@ object CherryVis {
 
   /** Trend sparkline (pure ints for the suite): downsample to width
     * by bucket means, scale min..max onto eight block levels. */
-  def sparkline(values: Seq[Int], width: Int = 60): String = {
-    if (values.isEmpty) return ""
-
+  private def bucketedMeans(values: Seq[Int], width: Int): Seq[Double] = {
     // A non-positive width still renders one bucket instead of
     // crashing on an empty bucketed/c.min (review fix).
     val w = math.max(1, width)
-    val bucketed: Seq[Double] =
-      if (values.size <= w) values.map(_.toDouble)
-      else (0 until w).map { i =>
-        val from = i * values.size / w
-        val until = math.max(from + 1, (i + 1) * values.size / w)
-        values.slice(from, until).map(_.toDouble).sum / (until - from)
-      }
+    if (values.size <= w) values.map(_.toDouble)
+    else (0 until w).map { i =>
+      val from = i * values.size / w
+      val until = math.max(from + 1, (i + 1) * values.size / w)
+      values.slice(from, until).map(_.toDouble).sum / (until - from)
+    }
+  }
+
+  def sparkline(values: Seq[Int], width: Int = 60): String = {
+    if (values.isEmpty) return ""
+
+    val bucketed = bucketedMeans(values, width)
     val lo = bucketed.min
     val hi = bucketed.max
     // ASCII levels only: Wine stdout is not UTF-8 (block glyphs
@@ -65,21 +68,40 @@ object CherryVis {
     else bucketed.map(v => levels(math.round((v - lo) / (hi - lo) * 7).toInt)).mkString
   }
 
+  /** Tall trend chart (pure ints for the suite, owner order
+    * 2026-12-26): the supply series as an area chart `rows` text
+    * lines high, top row first, '#' filled below the curve, '.'
+    * above. ASCII only (Wine stdout, same constraint as sparkline).
+    * A flat series draws its line on the middle row. */
+  def sparklineTall(values: Seq[Int], rows: Int = 10, width: Int = 60): Seq[String] = {
+    if (values.isEmpty || rows <= 0) return Seq.empty
+
+    val bucketed = bucketedMeans(values, width)
+    val lo = bucketed.min
+    val hi = bucketed.max
+    def level(v: Double): Int =
+      if (hi <= lo) rows / 2
+      else math.round((v - lo) / (hi - lo) * (rows - 1)).toInt
+    (0 until rows).map { r =>
+      val threshold = rows - 1 - r
+      bucketed.map(v => if (level(v) >= threshold) '#' else '.').mkString
+    }
+  }
+
   /** Sampling cadence (pure frames for the suite): every 24th frame,
     * at most once per frame number (paused onFrame repeats the same
     * frame and would otherwise duplicate rows unboundedly). */
   def samplingDue(frame: Int, lastSampledFrame: Option[Int]): Boolean =
     frame % 24 == 0 && !lastSampledFrame.contains(frame)
 
-  /** End-of-game trend lines (display): army strength and supply
-    * sparklines with their extremes - empty when nothing sampled. */
-  def trendLines: Seq[String] = {
-    def line(label: String, series: Seq[Int]): String =
-      f"$label ${sparkline(series)} min=${series.min} max=${series.max}"
-
-    if (supplySeries.isEmpty || armySeries.isEmpty) Seq.empty
-    else Seq(line("trend-army  ", armySeries), line("trend-supply", supplySeries))
-  }
+  /** End-of-game trend lines (display, owner order 2026-12-26):
+    * the supply chart only, ten text rows tall (the army series
+    * lives in trend.png beside the other trend files, two lines
+    * on one chart). Empty when nothing sampled. */
+  def trendLines: Seq[String] =
+    if (supplySeries.isEmpty) Seq.empty
+    else Seq(f"trend-supply min=${supplySeries.min} max=${supplySeries.max} (supply only; army strength is in trend.png)") ++
+      sparklineTall(supplySeries)
 
   /** Trend CSV (pure rows for the suite): header + one row per sample. */
   def trendCsv(frames: Seq[Int], supply: Seq[Int], army: Seq[Int], minerals: Seq[Int]): String = {
@@ -96,8 +118,10 @@ object CherryVis {
 
   /** End-of-game trend files (owner order): trend.csv / trend.json
     * (UTF-8 - block glyphs and labels survive, unlike Wine stdout)
-    * plus trend.png, a normalized 3-line chart drawn with JDK
-    * Graphics2D (no new dependency). Never throws into onEnd. */
+    * plus trend.png, a two-line chart (supplyUsed200 blue,
+    * ArmyStrengthUnits red, each normalized to its own max) drawn
+    * with JDK Graphics2D - no chart library, zero plugin weight.
+    * Never throws into onEnd. */
   def writeTrendFiles(directory: String): Unit = {
     val dir = new java.io.File(directory)
     if (supplySeries.isEmpty || armySeries.isEmpty) {
@@ -115,7 +139,7 @@ object CherryVis {
       val utf8 = java.nio.charset.StandardCharsets.UTF_8
       // Render the PNG before any file lands: a render failure writes
       // nothing instead of leaving fresh CSV/JSON beside a stale PNG.
-      val png = trendPngBytes(supplySeries.toSeq, armySeries.toSeq, mineralSeries.toSeq)
+      val png = trendPngBytes(supplySeries.toSeq, armySeries.toSeq)
       java.nio.file.Files.write(new java.io.File(dir, "trend.csv").toPath,
         trendCsv(sampledFrames.toSeq, supplySeries.toSeq, armySeries.toSeq, mineralSeries.toSeq).getBytes(utf8))
       java.nio.file.Files.write(new java.io.File(dir, "trend.json").toPath,
@@ -128,7 +152,7 @@ object CherryVis {
     }
   }
 
-  private[Debugging] def trendPngBytes(supply: Seq[Int], army: Seq[Int], minerals: Seq[Int]): Array[Byte] = {
+  private[Debugging] def trendPngBytes(supply: Seq[Int], army: Seq[Int]): Array[Byte] = {
     val width = 1200
     val height = 480
     val left = 60
@@ -154,12 +178,11 @@ object CherryVis {
         val label = f"${seconds / 60}:${seconds % 60}%02d"
         g.drawString(label, left + plotW * i / 6 - 14, top + plotH + 18)
       }
-      def drawSeries(series: Seq[Int], color: java.awt.Color, dashed: Boolean): Unit = {
+      def drawSeries(series: Seq[Int], color: java.awt.Color): Unit = {
         if (series.isEmpty) return
         val maxValue = math.max(1, series.max)
         g.setColor(color)
-        g.setStroke(new java.awt.BasicStroke(2.0f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND, 1.0f,
-          if (dashed) Array[Float](8.0f, 5.0f) else null, 0.0f))
+        g.setStroke(new java.awt.BasicStroke(2.0f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND))
         if (series.size == 1) {
           // One sample draws no segment: plot the point itself.
           val y = top + plotH - (series.head.toDouble / maxValue * plotH).toInt
@@ -175,17 +198,14 @@ object CherryVis {
           }
         }
       }
-      drawSeries(supply, new java.awt.Color(37, 99, 235), dashed = false)
-      drawSeries(army, new java.awt.Color(220, 38, 38), dashed = false)
-      drawSeries(minerals, new java.awt.Color(22, 163, 74), dashed = true)
+      drawSeries(supply, new java.awt.Color(37, 99, 235))
+      drawSeries(army, new java.awt.Color(220, 38, 38))
       g.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 13))
       g.setColor(new java.awt.Color(37, 99, 235))
       def safeMax(series: Seq[Int]): Int = if (series.isEmpty) 0 else series.max
       g.drawString(s"supplyUsed200 (max ${safeMax(supply)})", left, 18)
       g.setColor(new java.awt.Color(220, 38, 38))
       g.drawString(s"armyStrengthUnits (max ${safeMax(army)})", left + 240, 18)
-      g.setColor(new java.awt.Color(22, 163, 74))
-      g.drawString(s"minerals (max ${safeMax(minerals)})", left + 500, 18)
       g.setColor(java.awt.Color.BLACK)
       g.drawString("each line normalized to its own max", left, height - 8)
     } finally {

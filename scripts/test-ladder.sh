@@ -19,6 +19,11 @@ make_launcher() { # file name display-name verdict
 #!/usr/bin/env bash
 # __GENERIC-RUN-ERIDAN.sh" "$2"
 echo "noise that must stay off stdout"
+mkdir -p "\$SCBW_GAMES_DIR/GAME_ABC123/write_0"
+printf 'PNGSTUB' > "\$SCBW_GAMES_DIR/GAME_ABC123/write_0/trend.png"
+echo "INFO File copied to '\$SCBW_GAMES_DIR/E_stub.rep'"
+echo "INFO File copied to '\$SCBW_GAMES_DIR/E_stub.log'"
+echo "INFO game GAME_ABC123 recorded"
 echo "### Match over: $3 vs $2 (1:00)"
 echo "### Game time: 1m 0s (frame 1440)"
 EOF
@@ -35,6 +40,8 @@ export PLAYAS_DIR="$PLAYAS"
 export LOCAL_LADDER_DETAIL="$TMP/detail.log"
 export LOCAL_LADDER_DEFEATS="$TMP/defeats.log"
 export DASHBOARD_DATA_DIR="$TMP/dashboard-data"
+export SCBW_GAMES_DIR="$TMP/games"
+mkdir -p "$SCBW_GAMES_DIR"
 
 # --times=08: eight instant stub matches, exact stdout contract.
 out="$(bash "$ROOT/scripts/ladder.sh" --times=08 2>"$TMP/stderr.log")" \
@@ -71,5 +78,9 @@ rows="$(wc -l <"$hist")"
 grep -q '"kind": "ladder"' "$hist" || fail "dashboard rows are not kind=ladder"
 grep -q '"enemy": "Alpha Bot"' "$hist" || fail "dashboard row missing the matched enemy"
 grep -q 'window.HISTORY_DATA' "$TMP/dashboard-data/history.js" || fail "history.js snapshot missing"
+
+# Trend PNG copied beside the paired log (E_stub.png next to E_stub.log).
+[ -f "$TMP/games/E_stub.png" ] || fail "trend.png was not copied beside the paired log"
+[ "$(cat "$TMP/games/E_stub.png")" = "PNGSTUB" ] || fail "copied trend.png content mismatch"
 
 echo "test-ladder: all assertions passed"
