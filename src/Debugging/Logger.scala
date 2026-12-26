@@ -112,9 +112,9 @@ class Logger {
     if (With.configuration.logstd && logstd) {
       System.err.println(logMessage)
     }
-    if (chat && With.configuration.debugging && With.manners != null) {
+    if (chat && With.configuration.debugging && With.gg != null) {
       // Only send ASCII characters. No idea if this is necessary but seems like a good idea.
-      With.manners.chat(Asciify(message))
+      With.gg.chat(Asciify(message))
     }
   }
   

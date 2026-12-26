@@ -128,7 +128,7 @@ class EridanWave extends DefaultBWListener {
       With.gathering.onEnd()
       With.storyteller.onEnd()
       With.simulation.onEnd()
-      With.manners.onEnd(isWinner)
+      With.gg.onEnd(isWinner)
       // Atlantis GameSummary parity (ported from f/step-a): the run ends
       // with a score box on stdout (the client log tees it), so log
       // readers (ums-smoke) see the result without the debug log.

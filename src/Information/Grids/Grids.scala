@@ -75,7 +75,7 @@ class Grids extends TimedTask {
   def parseCommand(code: String): Boolean = {
     _selected = all.find("g" + _.code == code).orElse(With.geography.zones.find("g" + _.name.toLowerCase == code.toLowerCase).map(_.distanceGrid))
     if (_selected.isDefined) {
-      With.manners.chat(f"Selected ${_selected.get.getClass.getSimpleName.replace("Grid", "")}")
+      With.gg.chat(f"Selected ${_selected.get.getClass.getSimpleName.replace("Grid", "")}")
     } else if (code == "gm") {
       _selected = Some(With.geography.ourMain.zone.distanceGrid)
     } else if (code == "gn") {

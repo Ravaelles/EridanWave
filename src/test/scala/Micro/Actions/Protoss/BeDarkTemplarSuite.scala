@@ -17,6 +17,17 @@ class BeDarkTemplarSuite extends AnyFunSuite {
     assert( ! BeDarkTemplar.mayEngagePastStatic(0.0))
   }
 
+  test("melee reach is center-based: a worker across a mineral tile is not swingable") {
+    // Review fix 2026-12-26 (BetaStar trace): the blade swung at a
+    // worker separated by a mineral tile for ~1400 frames - edge
+    // math said in-range, BW center-distance reach said whiff.
+    // DT range 15px + radii (26+20)/2 = 38px center threshold.
+    assert(BeDarkTemplar.meleeReachable(centerDistPx = 38.0, rangePx = 15.0, ownDimMax = 26, targetDimMax = 20))
+    assert(BeDarkTemplar.meleeReachable(centerDistPx = 20.0, rangePx = 15.0, ownDimMax = 26, targetDimMax = 20))
+    assert( ! BeDarkTemplar.meleeReachable(centerDistPx = 39.0, rangePx = 15.0, ownDimMax = 26, targetDimMax = 20))
+    assert( ! BeDarkTemplar.meleeReachable(centerDistPx = 74.0, rangePx = 15.0, ownDimMax = 26, targetDimMax = 20))
+  }
+
   test("worker swing priority opens at five frames of cooldown") {
     // Owner order: a worker in range outranks every other pick once
     // the swing is nearly ready.

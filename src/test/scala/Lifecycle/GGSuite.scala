@@ -3,17 +3,17 @@ package Lifecycle
 import Utilities.Time.Seconds
 import org.scalatest.funsuite.AnyFunSuite
 
-class MannersSuite extends AnyFunSuite {
+class GGSuite extends AnyFunSuite {
 
   test("GG fires only when crushed: time, strength, ratio and mass all hold") {
     // Owner order 2026-12-26 (from Atlantis' GG commander): leave
     // a lost game immediately instead of computing the mop-up.
     def gg(frame: Int = Seconds(400)(), strength: Double = 8.0, workers: Int = 20,
            enemyCombat: Int = 15, ourCombat: Int = 1): Boolean =
-      Manners.ggApplies(frame, strength, workers, enemyCombat, ourCombat)
-    assert(Manners.ggMinFrameSeconds == 400)
-    assert(Manners.ggMaxArmyStrength == 8.0)
-    assert(Manners.ggMinEnemyCombatUnits == 15)
+      GG.ggApplies(frame, strength, workers, enemyCombat, ourCombat)
+    assert(GG.ggMinFrameSeconds == 400)
+    assert(GG.ggMaxArmyStrength == 8.0)
+    assert(GG.ggMinEnemyCombatUnits == 15)
     assert(gg())
     // workers alone crushed (no workers left) also qualifies
     assert(gg(strength = 50.0, workers = 10))

@@ -88,7 +88,7 @@ object With {
   var logger            : Logger              = _
   var macroCounts       : MacroCounts         = _
   var macroSim          : MacroSim            = _
-  var manners           : Manners             = _
+  var gg                : GG                  = _
   var matchups          : MatchupGraph        = _
   var microSlush        : MicroSlush          = _
   var paths             : Paths               = _
@@ -205,7 +205,7 @@ object With {
     latency           = new Latency
     macroCounts       = new MacroCounts
     macroSim          = new MacroSim
-    manners           = new Manners
+    gg                = new GG
     matchups          = new MatchupGraph
     microSlush        = new MicroSlush
     paths             = new Paths

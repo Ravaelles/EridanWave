@@ -40,6 +40,39 @@ object BeDarkTemplar extends Action with UnitBehavior {
   def workerSwingReady(cooldownLeft: Int): Boolean =
     cooldownLeft <= workerSwingCooldown
 
+  /**
+   * BW-reachable melee read (pure pixels for the suite, review fix
+   * 2026-12-26, BetaStar trace: a blade at the third base swung at
+   * a worker across a mineral tile for ~1400 frames): our edge-range
+   * math says "in range" through the mineral, but Brood War melee
+   * connects on CENTER distance against radii plus weapon reach -
+   * through-mineral targets whiff forever while the claim loop
+   * re-fires every ready cycle. Swing legs require center reach.
+   */
+  def meleeReachable(centerDistPx: Double, rangePx: Double, ownDimMax: Int, targetDimMax: Int): Boolean =
+    centerDistPx <= rangePx + (ownDimMax + targetDimMax) / 2.0
+
+  /** Swingable seam: target actually connectable this frame. */
+  private def swingable(unit: FriendlyUnitInfo, target: UnitInfo): Boolean =
+    meleeReachable(
+      centerDistPx = unit.pixelDistanceCenter(target.pixel),
+      rangePx = unit.pixelRangeAgainst(target),
+      ownDimMax = unit.unitClass.dimensionMax,
+      targetDimMax = target.unitClass.dimensionMax)
+
+  /**
+   * Claim helper (legs only): register the target, log the leg's
+   * own name, and issue the attack order only when the hull is not
+   * already ordered onto it. Re-claiming every ready cycle starved
+   * Combat's tile-path movement (the mineral-pocket shuffle above);
+   * Combat owns the follow-through chase from the first claim.
+   */
+  private def claimAttack(unit: FriendlyUnitInfo, target: UnitInfo, label: String): Unit = {
+    unit.agent.toAttack = Some(target)
+    unit.agent.act(label)
+    if ( ! unit.orderTarget.contains(target)) Commander.attack(unit)
+  }
+
   /** Terminus-arrival tolerance, in center tiles (owner order
     * 2026-12-23, MegaBot trace): inside this of the raid terminus
     * the blade counts as arrived instead of dressing on the exact
@@ -89,12 +122,8 @@ object BeDarkTemplar extends Action with UnitBehavior {
     // frame (both check agent.toAttack).
     if (workerSwingReady(unit.cooldownLeft)) {
       pickTarget(unit, unit.matchups.targetsInRange.view.filter(t =>
-        t.isWorker && AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t)).toSeq)
-        .foreach(target => {
-          unit.agent.toAttack = Some(target)
-          unit.agent.act(this)
-          Commander.attack(unit)
-        })
+        t.isWorker && AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t) && swingable(unit, t)).toSeq)
+        .foreach(target => claimAttack(unit, target, "DTWorkerSwing"))
     }
 
     // Detectors outrank the hunt (owner order 2026-12-24, EriWave2
@@ -123,11 +152,7 @@ object BeDarkTemplar extends Action with UnitBehavior {
         snipe       ||= mine.pixelDistanceEdge(unit) < radius && mines.count(_.pixelDistanceEdge(mine) < radius) == 1
         snipe       &&= ! mine.effectivelyCloaked
         snipe       &&= AliveEnemyTargets.isValidTarget(mine)
-        if (snipe) {
-          unit.agent.toAttack = Some(mine)
-          unit.agent.act(this)
-          Commander.attack(unit)
-        }
+        if (snipe) claimAttack(unit, mine, "DTMineSnipe")
       }
     }
 
@@ -150,13 +175,9 @@ object BeDarkTemplar extends Action with UnitBehavior {
           .map(p.pixelDistanceEdge(_).toDouble / 32.0).getOrElse(Double.PositiveInfinity)
       if (mayEngagePastStatic(nearestStaticTilesTo(unit))) {
         pickTarget(unit, unit.matchups.targetsInRange.view.filter(t =>
-          AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t)
+          AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t) && swingable(unit, t)
             && ! t.unitClass.isBuilding && mayEngagePastStatic(nearestStaticTilesTo(t))).toSeq)
-          .foreach(target => {
-            unit.agent.toAttack = Some(target)
-            unit.agent.act(this)
-            Commander.attack(unit)
-          })
+          .foreach(target => claimAttack(unit, target, "DTCannonSafe"))
       }
     }
 
@@ -184,11 +205,7 @@ object BeDarkTemplar extends Action with UnitBehavior {
       Maff.minBy(unit.matchups.enemies.view.filter(t =>
         t.alive && t.complete && t.unitClass.isBuilding && AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t)
           && !cannonProtected(unit, t, cannons) && !coveredByDetector(unit, t, detectors)))(t => unit.pixelDistanceEdge(t))
-        .foreach(target => {
-          unit.agent.toAttack = Some(target)
-          unit.agent.act(this)
-          Commander.attack(unit)
-        })
+        .foreach(target => claimAttack(unit, target, "DTBuildingShell"))
     }
   }
 

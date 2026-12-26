@@ -45,7 +45,7 @@ object KeyboardCommands {
       case "pm"         => With.logger.debug(EridanBWClient.getPerformanceMetrics.toString)
       case "t"          => With.configuration.trackUnit = ! With.configuration.trackUnit
       case "rewall"     => With.lambdas.add(() => if (With.placement.wall.isDefined) FindWall(With.geography.ourFoyer.zone) else With.placement.fitWall(With.geography.ourFoyer.zone))
-      case "perform"    => { With.configuration.enablePerformancePauses = ! With.configuration.enablePerformancePauses; With.manners.chat("Performance stops? " + With.configuration.enablePerformancePauses) }
+      case "perform"    => { With.configuration.enablePerformancePauses = ! With.configuration.enablePerformancePauses; With.gg.chat("Performance stops? " + With.configuration.enablePerformancePauses) }
       case "pause"      => Lifecycle.Keyboard.GameCommands.togglePause()
       case s if s.startsWith("speed") => setSpeedChat(s)
 

@@ -4,7 +4,7 @@ import Performance.Tasks.TimedTask
 import Utilities.UnitFilters.{IsWarrior, IsWorker}
 import Utilities.Time.Seconds
 
-class Manners extends TimedTask {
+class GG extends TimedTask {
 
   def enabled: Boolean = With.configuration.enableChat
 
@@ -15,7 +15,7 @@ class Manners extends TimedTask {
     // game as a defeat immediately instead of spending minutes
     // of local compute waiting for the mop-up. Not gated on
     // enableSurrenders: it is a competition shortcut, everywhere.
-    val gg = With.frame >= Seconds(400)() && Manners.ggApplies(
+    val gg = With.frame >= Seconds(400)() && GG.ggApplies(
       frame = With.frame,
       armyStrengthReliable = Information.Battles.Army.strengthReliable,
       workers = With.units.countOurs(IsWorker),
@@ -66,7 +66,7 @@ class Manners extends TimedTask {
   }
 }
 
-object Manners {
+object GG {
 
   /** GG lines (owner order 2026-12-26, from Atlantis' GG commander):
     * time floor, crushed-strength ceiling, worker alternative,
