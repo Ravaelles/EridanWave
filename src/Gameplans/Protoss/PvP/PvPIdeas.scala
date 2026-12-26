@@ -98,7 +98,7 @@ object PvPIdeas extends MacroActions {
     * confirmed DT that lands before the observer still gets its
     * forge (and cannon) even with robotics underway. */
   def skipDefensiveForge(dtConfirmed: Boolean, observerInTime: Boolean,
-                         roboticsStarted: Boolean = false, dtPrecedesObserver: Boolean = false): Boolean =
+                         roboticsStarted: Boolean, dtPrecedesObserver: Boolean): Boolean =
     (dtConfirmed && observerInTime) || (roboticsStarted && ! dtPrecedesObserver)
 
   private def makeObservers(): Unit = {
@@ -165,11 +165,17 @@ object PvPIdeas extends MacroActions {
     lazy val scheduledObserverRemainingFrames =
       math.max(0, observerMinStartFrame + Protoss.Observer.buildFrames - With.frame)
     lazy val dtPrecedesCannon    = framesUntilArrival - cannonSafetyFrames  < framesUntilUnit(Protoss.PhotonCannon) && dtTimingConfirmed
+    // Suspicion counts as timing evidence here (review fix M9):
+    // expectedArrival already resolves to the EARLIEST estimate
+    // under suspicion, so the precedes read must measure the
+    // observer chain against it - gating on dtConfirmed alone let
+    // the robotics-started forge-skip fire on suspicion-only cases
+    // whose observer landed after the earliest possible blade.
     lazy val dtPrecedesObserver  = PvPIdeas.dtPrecedesObserver(
       framesUntilArrival = framesUntilArrival,
       framesUntilObserverBuilt = math.max(framesUntilObserver, scheduledObserverRemainingFrames),
       observerTravelFrames = observerTravelFrames,
-      dtConfirmed = dtTimingConfirmed)
+      dtConfirmed = dtTimingConfirmed || enemyDarkTemplarSuspected)
     lazy val cannonsAreReady = (
       haveComplete(Protoss.PhotonCannon)
       && With.units.ours.filter(Protoss.PhotonCannon).forall(_.complete)

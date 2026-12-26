@@ -36,10 +36,10 @@ class PvPIdeasSuite extends AnyFunSuite {
     // Owner order 2026-12-23: detected DT + observer in time -> no
     // forge at all (no cannons come later either); suspicion alone
     // or a late observer keeps the forge+cannon precaution.
-    assert(PvPIdeas.skipDefensiveForge(dtConfirmed = true, observerInTime = true))
-    assert( ! PvPIdeas.skipDefensiveForge(dtConfirmed = true, observerInTime = false))
-    assert( ! PvPIdeas.skipDefensiveForge(dtConfirmed = false, observerInTime = true))
-    assert( ! PvPIdeas.skipDefensiveForge(dtConfirmed = false, observerInTime = false))
+    assert(PvPIdeas.skipDefensiveForge(dtConfirmed = true, observerInTime = true, roboticsStarted = false, dtPrecedesObserver = false))
+    assert( ! PvPIdeas.skipDefensiveForge(dtConfirmed = true, observerInTime = false, roboticsStarted = false, dtPrecedesObserver = false))
+    assert( ! PvPIdeas.skipDefensiveForge(dtConfirmed = false, observerInTime = true, roboticsStarted = false, dtPrecedesObserver = false))
+    assert( ! PvPIdeas.skipDefensiveForge(dtConfirmed = false, observerInTime = false, roboticsStarted = false, dtPrecedesObserver = false))
     // Robotics already underway covers suspicion-only cases (owner
     // order 2026-12-24): forge beside robotics wasted the army in
     // the Andrew Smith game. Critical exception: a confirmed DT

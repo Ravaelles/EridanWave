@@ -46,8 +46,9 @@ object EmergencyCannonExtender extends MacroActions {
   val cannonRingMinTiles: Double = 4.0
   val cannonRingMaxTiles: Double = 5.5
 
-  /** Cannon price step for the affordability gate. */
-  val cannonMineralPrice: Int = 150
+  /** Cannon price step for the affordability gate: the class price,
+    * single-homed (review fix A7 - was a hardcoded 150). */
+  val cannonMineralPrice: Int = Protoss.PhotonCannon.mineralPrice
 
   /** Threat read (pure tiles for the suite): a remembered blade
     * inside fifteen ground tiles of a base is a camper, not a

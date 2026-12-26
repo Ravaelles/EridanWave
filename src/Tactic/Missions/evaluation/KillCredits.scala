@@ -9,7 +9,8 @@ import scala.collection.mutable
 /**
  * Running resource balance per our unit: the build cost as debt at birth,
  * bounties as credit on confirmed kills. Fed from UnitTracker birth/kill
- * hooks; read by the CherryVis kill rows and, later, mission evaluation.
+ * hooks; read by the CherryVis kill rows and the end-of-game balance
+ * summary (display only - no mission-evaluation consumer exists).
  */
 object KillCredits {
 
