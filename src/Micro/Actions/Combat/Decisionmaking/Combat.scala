@@ -636,6 +636,15 @@ object Combat {
     * essentially whole (maxShields - shieldPoints <= 2). */
   val duelShieldWoundMax: Int = 2
 
+  /** BW-reachable melee read (pure pixels for the suite, review
+    * fix 2026-12-26): Brood War melee connects on CENTER distance
+    * against radii plus weapon reach - edge-range math reads
+    * "in range" through a mineral tile while the swing whiffs
+    * forever (DT and zealot traces). Shared by BeDarkTemplar's
+    * swing legs and DuelCommit's melee scan. */
+  def meleeReachable(centerDistPx: Double, rangePx: Double, ownDimMax: Int, targetDimMax: Int): Boolean =
+    centerDistPx <= rangePx + (ownDimMax + targetDimMax) / 2.0
+
   def duelCommitApplies(isMeleeWarrior: Boolean, totalHp: Int, shieldWound: Int, cooldownLeft: Int, combatEval: Double,
                         meleeEnemiesWithin3: Int, meleeEnemiesWithin2: Int, weakestEnemyHp: Int, strongestEnemyHp: Int,
                         isDarkTemplar: Boolean = false): Boolean = {

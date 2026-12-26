@@ -4,6 +4,7 @@ import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Points.Pixel
 import Micro.Actions.Action
+import Micro.Actions.Combat.Decisionmaking.Combat
 import Micro.Actions.Protoss.DarkTemplar.{DTAvoidCannon, DarkTemplarEvade}
 import Micro.Agency.{Commander, UnitBehavior}
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
@@ -50,7 +51,7 @@ object BeDarkTemplar extends Action with UnitBehavior {
    * re-fires every ready cycle. Swing legs require center reach.
    */
   def meleeReachable(centerDistPx: Double, rangePx: Double, ownDimMax: Int, targetDimMax: Int): Boolean =
-    centerDistPx <= rangePx + (ownDimMax + targetDimMax) / 2.0
+    Combat.meleeReachable(centerDistPx, rangePx, ownDimMax, targetDimMax)
 
   /** Swingable seam: target actually connectable this frame. */
   private def swingable(unit: FriendlyUnitInfo, target: UnitInfo): Boolean =

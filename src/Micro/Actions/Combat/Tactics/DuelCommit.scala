@@ -33,8 +33,19 @@ object DuelCommit extends Action with UnitBehavior {
     if (unit.cooldownLeft > Combat.duelCommitMaxCooldown) return
     if (unit.combatEval() < Combat.duelCommitMinCombatEval) return
 
+    // Reachable, actually-attackable melee only (review fix
+    // 2026-12-26, PvZ trace: zealot claimed DuelCommit for ~1000
+    // frames against a drone separated by a mineral tile - edge
+    // range said in reach, BW center reach whiffed forever; and
+    // cloaked targets the hull cannot attack must not count).
     val meleeEnemies = unit.matchups.enemies.view.filter(e =>
-      e.alive && e.isEnemyOf(unit) && ! e.unitClass.isFlyer && e.unitClass.melee)
+      e.alive && e.isEnemyOf(unit) && ! e.unitClass.isFlyer && e.unitClass.melee &&
+        unit.canAttack(e) &&
+        Combat.meleeReachable(
+          centerDistPx = unit.pixelDistanceCenter(e.pixel),
+          rangePx = unit.pixelRangeAgainst(e),
+          ownDimMax = unit.unitClass.dimensionMax,
+          targetDimMax = e.unitClass.dimensionMax))
     val within3 = meleeEnemies.filter(unit.pixelDistanceEdge(_) <= 3 * 32).toSeq
     val within2 = within3.filter(unit.pixelDistanceEdge(_) <= 2 * 32).toSeq
     if (Combat.duelCommitApplies(
