@@ -51,7 +51,8 @@ class PvZFE extends GameplanImperative {
         pump(Protoss.Probe)
         pump(Protoss.Zealot)
         get(1, Protoss.Pylon,         new PlacementQuery(Protoss.Pylon)       .requireBase(With.geography.ourMain).requireLabelYes(PlaceLabels.DefendHall))
-        get(3, Protoss.PhotonCannon,  new PlacementQuery(Protoss.PhotonCannon).requireBase(With.geography.ourMain).preferLabelYes(PlaceLabels.DefendHall, PlaceLabels.DefendAir))
+        val earlyCannonQuery = new PlacementQuery(Protoss.PhotonCannon).requireBase(With.geography.ourMain).preferLabelYes(PlaceLabels.DefendHall, PlaceLabels.DefendAir)
+        get(cannonQuantityForQuery(3, Protoss.PhotonCannon, earlyCannonQuery), Protoss.PhotonCannon, earlyCannonQuery)
         get(1, Protoss.Forge,         new PlacementQuery(Protoss.Forge)       .requireBase(With.geography.ourMain))
         get(2, Protoss.Gateway,       new PlacementQuery(Protoss.Gateway)     .requireBase(With.geography.ourMain).preferTile(With.geography.home).preferLabelYes())
         get(1, Protoss.Pylon,         new PlacementQuery(Protoss.Pylon)       .requireBase(With.geography.ourMain).preferTile(With.geography.home).preferLabelYes(PlaceLabels.GroundProduction))
@@ -180,7 +181,10 @@ class PvZFE extends GameplanImperative {
       With.geography.ourBases.foreach(base => {
         tryBuildInWall(1, Protoss.Forge)
         get(RequestUnit(Protoss.Pylon,        1,                pylonTime,  Some(new PlacementQuery(Protoss.Pylon)       .requireBase(base).requireLabelYes(DefendAir))))
-        get(RequestUnit(Protoss.PhotonCannon, mutaliskCannons,  cannonTime, Some(new PlacementQuery(Protoss.PhotonCannon).requireBase(base).requireLabelYes(DefendAir))))
+        // Desired-total cap at this seam too (review fix B2: this
+        // direct request bypassed buildDefensesAtBase entirely).
+        val cannonQuery = new PlacementQuery(Protoss.PhotonCannon).requireBase(base).requireLabelYes(DefendAir)
+        get(RequestUnit(Protoss.PhotonCannon, cannonQuantityForQuery(mutaliskCannons, Protoss.PhotonCannon, cannonQuery),  cannonTime, Some(cannonQuery)))
       })
       get(Maff.clamp(enemies(Zerg.Mutalisk) / 6, 1, 2), Protoss.Stargate)
       once(Protoss.Gateway, Protoss.Assimilator, Protoss.CyberneticsCore, Protoss.Dragoon)

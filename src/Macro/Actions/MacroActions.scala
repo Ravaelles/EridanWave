@@ -168,6 +168,18 @@ trait MacroActions extends MacroCounting {
     approachMiningBases(cap, reason)
   }
 
+  /** Cannon clamp against the query's OWN accepted existing
+    * (review fix B2/minor): MacroSim's placement diff counts
+    * accepted-by-query units, so the clamp must count the same set
+    * - physical base counts over-clamped wall/label-mismatched
+    * cannons the sim cannot see. Non-cannons pass through. */
+  def cannonQuantityForQuery(quantity: Int, unitClass: UnitClass, query: PlacementQuery): Int =
+    if (unitClass == Protoss.PhotonCannon) {
+      val accepted = With.units.ours.count(u =>
+        Protoss.PhotonCannon(u) && query.acceptExisting(u.tileTopLeft))
+      cannonTotalClamped(quantity, accepted)
+    } else quantity
+
   def buildDefensesAtBase(count: Int, defenseClass: UnitClass, labels: Seq[PlaceLabel], base: Base): Unit = {
     // Hard per-base cannon ceiling (owner order 2026-12-26): the
     // desired TOTAL at this base never exceeds the cap - MacroSim
@@ -175,15 +187,12 @@ trait MacroActions extends MacroCounting {
     // clamp bounds the total (cannonTotalClamped), never the slots
     // left (review fix: slots-left clamping starved want-6-over-2
     // to one order and want-4-over-3 to none).
-    val effectiveCount =
-      if (defenseClass == Protoss.PhotonCannon)
-        cannonTotalClamped(count, base.ourUnits.count(Protoss.PhotonCannon))
-      else count
+    def query(unitClass: UnitClass) = new PlacementQuery(unitClass)
+      .requireBase(base)
+      .requireLabelYes(PlaceLabels.Defensive)
+      .preferLabelYes(labels: _*)
+    val effectiveCount = cannonQuantityForQuery(count, defenseClass, query(defenseClass))
     if (effectiveCount > 0) {
-      def query(unitClass: UnitClass) = new PlacementQuery(unitClass)
-        .requireBase(base)
-        .requireLabelYes(PlaceLabels.Defensive)
-        .preferLabelYes(labels: _*)
       BuildDefense(effectiveCount, defenseClass, query)
     }
   }
@@ -319,8 +328,8 @@ trait MacroActions extends MacroCounting {
   def buildSporesAtOpenings       (count: Int, labels: PlaceLabel*): Unit = buildDefenseAtOpenings    (count, Zerg.SporeColony,       labels :+ DefendAir)
 
   def wallPlacement   (unitClass: UnitClass)                : PlacementQuery  = new PlacementQuery(unitClass).preferLabelYes().preferLabelNo().preferZone(With.geography.ourFoyer.edges.flatMap(_.zones).distinct: _*).preferBase().preferTile()
-  def buildInWall     (quantity: Int, unitClass: UnitClass) : Unit            = { get(quantity, unitClass, wallPlacement(unitClass)  .requireLabelYes(PlaceLabels.Wall)) }
-  def tryBuildInWall  (quantity: Int, unitClass: UnitClass) : Unit            = { get(quantity, unitClass, wallPlacement(unitClass)  .preferLabelYes(PlaceLabels.Wall))  }
+  def buildInWall     (quantity: Int, unitClass: UnitClass) : Unit            = { val q = wallPlacement(unitClass).requireLabelYes(PlaceLabels.Wall); val n = cannonQuantityForQuery(quantity, unitClass, q); if (n > 0) get(n, unitClass, q) }
+  def tryBuildInWall  (quantity: Int, unitClass: UnitClass) : Unit            = { val q = wallPlacement(unitClass).preferLabelYes(PlaceLabels.Wall); val n = cannonQuantityForQuery(quantity, unitClass, q); if (n > 0) get(n, unitClass, q) }
 
   def fillMacroHatches(totalHatcheryCount: Int, preferredBases: Base*): Unit = {
     get(

@@ -293,22 +293,19 @@ object PvPIdeas extends MacroActions {
   }
   private def requestTower(unitClass: UnitClass, quantity: Int, base: Base, label: PlaceLabel, startFrame: Int = 0): Unit = {
     // Hard per-base cannon ceiling (owner order 2026-12-26): DT
-    // spam requests clamp the desired TOTAL to the cap (MacroSim
-    // diffs totals against accepted existing; review fix - the
-    // slots-left clamp never built the 4th cannon over 3 standing).
-    val effectiveQuantity =
-      if (unitClass == Protoss.PhotonCannon)
-        cannonTotalClamped(quantity, base.ourUnits.count(Protoss.PhotonCannon))
-      else quantity
+    // spam requests clamp the desired TOTAL to the cap against the
+    // query's accepted existing (MacroSim's own diff set).
+    val query = new PlacementQuery(unitClass)
+      .requireBase(base)
+      .requireLabelYes(Defensive)
+      .preferLabelYes(Wall, DefendGround, label)
+    val effectiveQuantity = cannonQuantityForQuery(quantity, unitClass, query)
     if (effectiveQuantity > 0) {
       get(RequestUnit(
         unitClass,
         effectiveQuantity,
         minStartFrameArg = startFrame,
-        placementQueryArg = Some(new PlacementQuery(unitClass)
-          .requireBase(base)
-          .requireLabelYes(Defensive)
-          .preferLabelYes(Wall, DefendGround, label))))
+        placementQueryArg = Some(query)))
     }
   }
 }

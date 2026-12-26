@@ -111,14 +111,20 @@ class PvZ1GateCoreExpand extends GameplanImperative {
     }
     pump(Protoss.HighTemplar)
     if (enemyMutalisksLikely) {
-      With.geography.ourMiningBases.foreach(base =>
+      With.geography.ourMiningBases.foreach { base =>
+        // Desired-total cap at this seam too (review fix B2).
+        val probe = new PlacementQuery(Protoss.PhotonCannon)
+          .requireBase(base)
+          .requireLabelYes(PlaceLabels.DefendHall)
+          .preferLabelYes(PlaceLabels.DefendAir)
         BuildDefense(
-          Maff.clamp(2 + enemies(Zerg.Mutalisk) / 5, 2, 4),
+          cannonQuantityForQuery(Maff.clamp(2 + enemies(Zerg.Mutalisk) / 5, 2, 4), Protoss.PhotonCannon, probe),
           Protoss.PhotonCannon,
           new PlacementQuery(_)
           .requireBase(base)
           .requireLabelYes(PlaceLabels.DefendHall)
-          .preferLabelYes(PlaceLabels.DefendAir)))
+          .preferLabelYes(PlaceLabels.DefendAir))
+      }
     }
     buildCannonsAtExpansions(2)
     pumpGasPumps()
