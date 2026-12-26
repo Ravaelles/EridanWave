@@ -99,8 +99,11 @@ object DeathWatch {
     lastHp.get(unit.id).foreach(prev => if (hp < prev)
       With.logger.debug(s"HIT $unit -${prev - hp} at $hp f${With.frame}"))
     lastHp(unit.id) = hp
-    if (With.frame % posEveryFrames == 0 || ! posRings.contains(unit.id)) {
-      val ring = posRings.getOrElseUpdate(unit.id, new mutable.Queue[(Int, Int, Int)]())
+    // Duplicate-frame guard (review fix): paused/repeated samples at
+    // the same frame must not enqueue twice and evict the real trail
+    // (trend sampling has the same guard via samplingDue).
+    val ring = posRings.getOrElseUpdate(unit.id, new mutable.Queue[(Int, Int, Int)]())
+    if ((With.frame % posEveryFrames == 0 || ring.isEmpty) && ! ring.lastOption.exists(_._1 == With.frame)) {
       ring.enqueue((With.frame, unit.pixel.x, unit.pixel.y))
       while (ring.size > posDepth) ring.dequeue()
     }

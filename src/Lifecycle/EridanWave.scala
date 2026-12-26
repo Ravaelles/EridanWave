@@ -124,25 +124,32 @@ class EridanWave extends DefaultBWListener {
     var bodyCompleted = false
     tryCatch(() => {
       With.logger.debug(f"Game ended in ${?(isWinner, "victory", "defeat")}")
-      With.history.onEnd(isWinner)
-      With.gathering.onEnd()
-      With.storyteller.onEnd()
-      With.simulation.onEnd()
-      With.gg.onEnd(isWinner)
+      // Per-step guards (review fix M22): one subsystem's onEnd
+      // failure must not eat the score box, trend files, trace or
+      // ledger finishes below - the diagnostics tail is stepwise.
+      tryCatch(() => With.history.onEnd(isWinner))
+      tryCatch(() => With.gathering.onEnd())
+      tryCatch(() => With.storyteller.onEnd())
+      tryCatch(() => With.simulation.onEnd())
+      tryCatch(() => With.gg.onEnd(isWinner))
       // Atlantis GameSummary parity (ported from f/step-a): the run ends
       // with a score box on stdout (the client log tees it), so log
       // readers (ums-smoke) see the result without the debug log.
-      System.out.println(GameSummary.box(
+      // Score computations guarded per step (review fix M22): a
+      // throw computing the box/details must not skip the tail.
+      tryCatch(() => System.out.println(GameSummary.box(
         isWinner,
         Information.Battles.KillLedger.killed,
         Information.Battles.KillLedger.lost,
-        umsMapName = if (With.umsMode && With.mapFileName != null) Some(GameSummary.umsMapBannerName(With.mapFileName)) else None))
-      val producedByClass = Information.Battles.KillLedger.renderByClass(
-        ProxyBwapi.UnitClasses.UnitClasses.all.flatMap(unitClass => {
-          val n = Macro.Facts.MacroFacts.unitsEverComplete(unitClass)
-          if (n > 0) Some(Information.Battles.KillLedger.shortClassName(unitClass) -> n) else None
-        }).toMap)
-      System.out.println(GameSummary.details(
+        umsMapName = if (With.umsMode && With.mapFileName != null) Some(GameSummary.umsMapBannerName(With.mapFileName)) else None)))
+      val producedByClass = try {
+        Information.Battles.KillLedger.renderByClass(
+          ProxyBwapi.UnitClasses.UnitClasses.all.flatMap(unitClass => {
+            val n = Macro.Facts.MacroFacts.unitsEverComplete(unitClass)
+            if (n > 0) Some(Information.Battles.KillLedger.shortClassName(unitClass) -> n) else None
+          }).toMap)
+      } catch { case exception: Exception => With.logger.onException(exception); "" }
+      tryCatch(() => System.out.println(GameSummary.details(
         With.frame,
         Information.Battles.KillLedger.killed,
         Information.Battles.KillLedger.lost,
@@ -152,7 +159,7 @@ class EridanWave extends DefaultBWListener {
         producedByClass,
         Information.Battles.KillLedger.renderByClass(Information.Battles.KillLedger.killedByClass),
         Information.Battles.KillLedger.renderByClass(Information.Battles.KillLedger.lostByClass),
-        realSeconds = if (startMillis > 0) (System.currentTimeMillis() - startMillis) / 1000 else 0L))
+        realSeconds = if (startMillis > 0) (System.currentTimeMillis() - startMillis) / 1000 else 0L)))
       // Per-class resource balance (KillCredits ledger): production
       // debt vs kill bounties, average per produced hull. Each display
       // block carries its own guard (review fix): a throw here must
@@ -172,36 +179,38 @@ class EridanWave extends DefaultBWListener {
       // EndOfGame parity): wasted volleys and hits taken, once per game.
       tryCatch(() => System.out.println(Debugging.VolleyWaste.summary()))
 //      System.out.println(Debugging.HitsTaken.summary())
-      val now = java.time.LocalTime.now()
-      System.out.println(GameSummary.matchOver(
-        isWinner,
-        ?(With.enemies.nonEmpty, With.enemies.map(_.name).mkString("+"), With.history.currentEnemyName),
-        now.getHour,
-        now.getMinute))
+      tryCatch(() => {
+        val now = java.time.LocalTime.now()
+        System.out.println(GameSummary.matchOver(
+          isWinner,
+          ?(With.enemies.nonEmpty, With.enemies.map(_.name).mkString("+"), With.history.currentEnemyName),
+          now.getHour,
+          now.getMinute))
+      })
       // Flush BEFORE the trace render (2026-12-23): the render scales
       // with game length, and a watchdog kill mid-render must not take
       // the normal log (and errors.json) down with the trace. Flush is
       // idempotent (buffers are not cleared), so the post-render flush
       // below only adds lines logged during the render itself.
+      // errors.json finishes BEFORE the render too (review fix M21):
+      // the comment promised both files survive a mid-render kill -
+      // finishing the ledger only after the render lost errors.json
+      // to exactly that kill. Post-render finishes below still land
+      // render-failure notes (bounded fixpoint, unchanged snapshots
+      // skip the rewrite).
       With.logger.flush()
-      Debugging.CherryVis.CherryVis.finish(isWinner)
-      // Ledger finish after the render: CherryVis.finish routes its own
-      // failures through onException -> ErrorLedger.note, and those notes
-      // must land before errors.json is rendered.
-      Debugging.ErrorLedger.finish()
+      tryCatch(() => Debugging.ErrorLedger.finish())
       With.logger.flush()
-      // Bounded fixpoint: a failure of the flush above notes itself
-      // into the ledger (Logger.flush catch), after errors.json was
-      // already rendered - finish once more so that note lands in the
-      // file, then flush its log line. finish() skips the rewrite and
-      // the announce when the snapshot is unchanged.
-      Debugging.ErrorLedger.finish()
+      tryCatch(() => Debugging.CherryVis.CherryVis.finish(isWinner))
+      tryCatch(() => Debugging.ErrorLedger.finish())
+      With.logger.flush()
+      tryCatch(() => Debugging.ErrorLedger.finish())
       With.logger.flush()
       // Behavior writers flush every 24 frames into an 8KiB buffer:
       // close them now or the tail rows (the death-relevant chain
       // changes) die with the process at the System.exit below.
-      Debugging.BehaviorLog.close()
-      Debugging.UnitBehaviorLog.close()
+      try { Debugging.BehaviorLog.close() } catch { case _: Throwable => }
+      try { Debugging.UnitBehaviorLog.close() } catch { case _: Throwable => }
       // Terminate the combat visualizer if we launched it at start
       try { if (With.configuration != null && With.configuration.debugging && With.configuration.simviz) Debugging.CombatVisIO.terminateVisualizer() } catch { case exception: Exception => With.logger.quietlyOnException(exception) }
       bodyCompleted = true

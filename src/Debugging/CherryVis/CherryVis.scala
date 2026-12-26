@@ -166,12 +166,26 @@ object CherryVis {
       val utf8 = java.nio.charset.StandardCharsets.UTF_8
       // Render the PNG before any file lands: a render failure writes
       // nothing instead of leaving fresh CSV/JSON beside a stale PNG.
+      // Temp+rename per file (review fix M23): a failure mid-write
+      // leaves the previous game's file intact instead of a
+      // truncated one under the final name.
       val png = trendPngBytes(supplySeries.toSeq, armySeries.toSeq)
-      java.nio.file.Files.write(new java.io.File(dir, "trend.csv").toPath,
+      def writeAtomic(name: String, bytes: Array[Byte]): Unit = {
+        val target = new java.io.File(dir, name)
+        val tmp = new java.io.File(dir, name + ".tmp")
+        java.nio.file.Files.write(tmp.toPath, bytes)
+        try {
+          java.nio.file.Files.move(tmp.toPath, target.toPath,
+            java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } catch {
+          case _: Exception => java.nio.file.Files.move(tmp.toPath, target.toPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }
+      }
+      writeAtomic("trend.csv",
         trendCsv(sampledFrames.toSeq, supplySeries.toSeq, armySeries.toSeq, mineralSeries.toSeq).getBytes(utf8))
-      java.nio.file.Files.write(new java.io.File(dir, "trend.json").toPath,
+      writeAtomic("trend.json",
         trendJson(sampledFrames.toSeq, supplySeries.toSeq, armySeries.toSeq, mineralSeries.toSeq).getBytes(utf8))
-      java.nio.file.Files.write(new java.io.File(dir, "trend.png").toPath, png)
+      writeAtomic("trend.png", png)
     } catch {
       case exception: Exception =>
         Debugging.ErrorLedger.note(
@@ -463,8 +477,19 @@ object CherryVis {
       // printing it twice exceeded the onEnd watchdog under Wine and the
       // trace was lost. trace_raw.json is a byte copy of trace.json.
       val traceFile = java.nio.file.Paths.get(With.bwapiData.write, prefix + "trace.json")
-      val writer = java.nio.file.Files.newBufferedWriter(traceFile, java.nio.charset.StandardCharsets.UTF_8)
+      // Stream to temp, rename onto the final name only when the
+      // render completed (review fix M23): a watchdog kill mid-render
+      // leaves no truncated trace.json masquerading as complete, and
+      // trace_raw.json copies only from a completed trace.
+      val traceTmp = java.nio.file.Paths.get(With.bwapiData.write, prefix + "trace.json.tmp")
+      val writer = java.nio.file.Files.newBufferedWriter(traceTmp, java.nio.charset.StandardCharsets.UTF_8)
       try { trace.writeTraceJson(writer, true) } finally { writer.close() }
+      try {
+        java.nio.file.Files.move(traceTmp, traceFile,
+          java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+      } catch {
+        case _: Exception => java.nio.file.Files.move(traceTmp, traceFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+      }
       java.nio.file.Files.copy(traceFile, java.nio.file.Paths.get(With.bwapiData.write, prefix + "trace_raw.json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
       With.bwapiData.writeToFile(prefix + "game_summary.json", summary.toJson)
     } catch {

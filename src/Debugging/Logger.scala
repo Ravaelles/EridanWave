@@ -33,12 +33,22 @@ class Logger {
       val file = new File(filename)
       file.getParentFile.mkdirs()
       val tmp = new File(filename + ".tmp")
-      val printWriter = new PrintWriter(tmp)
+      // UTF-8 explicit (review fix M20): the default charset under
+      // Wine mangled non-ASCII content; PrintWriter failures are
+      // checked BEFORE the rename so a truncated temp can never
+      // replace a good log (disk-full class).
+      val printWriter = new PrintWriter(
+        new java.io.OutputStreamWriter(
+          new java.io.FileOutputStream(tmp), java.nio.charset.StandardCharsets.UTF_8))
       try {
         printWriter.write(messages)
         printWriter.write(performance)
       } finally {
         printWriter.close()
+      }
+      if (printWriter.checkError()) {
+        tmp.delete()
+        throw new java.io.IOException("Logger temp write failed (checkError): " + tmp)
       }
       try {
         java.nio.file.Files.move(tmp.toPath, file.toPath,

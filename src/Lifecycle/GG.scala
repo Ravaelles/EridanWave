@@ -8,6 +8,11 @@ class GG extends TimedTask {
 
   def enabled: Boolean = With.configuration.enableChat
 
+  // One-shot surrender latch (review fix): leaveGame/chat fire once;
+  // without it the crushed-position condition resends every tick
+  // until the engine ends the game.
+  private var surrenderSent: Boolean = false
+
   override def onRun(budgetMs: Long): Unit = {
     // Global GG (owner order 2026-12-26, adapted from Atlantis' GG
     // commander): when the position is already crushed - enemy
@@ -27,8 +32,9 @@ class GG extends TimedTask {
       workers = With.units.countOurs(IsWorker),
       enemyCombatUnits = enemyCombatUnits,
       ourCombatUnits = With.units.countOurs(IsWarrior))
-    if (gg
-      || (With.configuration.enableSurrenders
+    if (gg && ! With.configuration.humanMode
+      || (! With.umsMode && ! With.configuration.humanMode
+        && With.configuration.enableSurrenders
         && With.self.supplyUsed400 == 0
         && With.self.minerals < 50
         && With.units.existsEnemy(IsWorker)
@@ -45,6 +51,9 @@ class GG extends TimedTask {
   }
   
   private def surrender(): Unit = {
+    if (surrenderSent) return
+
+    surrenderSent = true
     chat("gg")
     With.game.leaveGame()
   }
