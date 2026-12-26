@@ -481,9 +481,25 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       } else if (breakFormationToAttack) {
         if (shouldChase && idealDistanceForward >= 32) {
           chase()
-        } else {
+        } else if (target.exists(t => Combat.approachAttackApplies(
+          distPx = unit.pixelDistanceEdge(t),
+          weaponRangePx = unit.pixelRangeAgainst(t),
+          sightPx = unit.sightPixels.toDouble,
+          targetVisible = t.visible,
+          targetMovingAway = t.speedApproaching(unit) < 0,
+          targetAtLeastAsFast = t.topSpeed >= unit.topSpeed))) {
           unit.agent.act("Approach")
           Commander.attack(unit)
+        } else {
+          // Unclosable chase (review fix): a same-speed target
+          // kiting straight away (or an unseen memory beyond sight)
+          // never closes under attack orders - the hull circles
+          // after it forever (PurpleWave trace: dragoon Approach
+          // bursts for 170s+, distance never shrinking). March to
+          // the squad terminus instead; contact resumes when the
+          // pack actually arrives.
+          unit.agent.act("Move")
+          move()
         }
       } else {
         unit.agent.act("Move")
@@ -670,6 +686,23 @@ object Combat {
     * swing legs and DuelCommit's melee scan. */
   def meleeReachable(centerDistPx: Double, rangePx: Double, ownDimMax: Int, targetDimMax: Int): Boolean =
     centerDistPx <= rangePx + (ownDimMax + targetDimMax) / 2.0
+
+  /** Approach-attack closability (pure numbers for the suite;
+    * review fix 2026-12-27, PurpleWave traces f12140 + diagnostic
+    * games: slotless dragoons attack-ordered a same-speed kiting
+    * dragoon for minutes - distance never shrank, perch recomputed
+    * after the fleeing target every cycle, hull circling forever
+    * instead of marching with the pack). Attack orders apply only
+    * when the target can actually be closed on: not fleeing
+    * directly away at our speed (unless already inside weapon
+    * reach, where the volley trades), slower than us, or visible
+    * inside sight - an unseen memory beyond sight marches to
+    * terminus instead. */
+  def approachAttackApplies(distPx: Double, weaponRangePx: Double, sightPx: Double,
+                            targetVisible: Boolean, targetMovingAway: Boolean, targetAtLeastAsFast: Boolean): Boolean =
+    if ( ! targetVisible && distPx > sightPx) false
+    else if (targetMovingAway && targetAtLeastAsFast) distPx <= weaponRangePx
+    else true
 
   def duelCommitApplies(isMeleeWarrior: Boolean, totalHp: Int, shieldWound: Int, cooldownLeft: Int, combatEval: Double,
                         meleeEnemiesWithin3: Int, meleeEnemiesWithin2: Int, weakestEnemyHp: Int, strongestEnemyHp: Int,

@@ -23,13 +23,25 @@ import scala.collection.mutable
  */
 object TempUnitLog {
 
+  // File arm (probe.txt pattern): scbw/Wine launchers do not reliably
+  // propagate ERIDANWAVE_* env into the bot JVM (measured 2026-12-26:
+  // env-armed ladder game produced no temp-unit.log), so an arm file
+  // in bwapi-data/write arms it too: "1" = selected-unit mode,
+  // "all" = every dragoon every frame.
+  private def fileArm: String = try {
+    val f = java.nio.file.Paths.get(With.bwapiData.write + "/temp-log.txt")
+    if (java.nio.file.Files.exists(f))
+      new String(java.nio.file.Files.readAllBytes(f), StandardCharsets.UTF_8).trim
+    else ""
+  } catch { case _: Exception => "" }
+
   lazy val enabled: Boolean =
-    scala.sys.env.get("ERIDANWAVE_TEMP_UNIT_LOG").contains("1")
+    scala.sys.env.get("ERIDANWAVE_TEMP_UNIT_LOG").contains("1") || fileArm == "1" || fileArm == "all"
 
   /** Log EVERY dragoon every frame (no dedup) - for population
     * distance-to-slot distributions across a whole approach. */
   lazy val logAll: Boolean =
-    scala.sys.env.get("ERIDANWAVE_TEMP_UNIT_LOG_ALL").contains("1")
+    scala.sys.env.get("ERIDANWAVE_TEMP_UNIT_LOG_ALL").contains("1") || fileArm == "all"
 
   private var selectedFrame: Int = Int.MinValue
   private var selected: Option[FriendlyUnitInfo] = None

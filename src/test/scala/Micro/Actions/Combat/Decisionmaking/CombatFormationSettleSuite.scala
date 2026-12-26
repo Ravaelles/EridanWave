@@ -82,6 +82,29 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(Combat.zealotFallbackApplies(speedlingsInRange = 1, friendlyMelee = 0) == false)
   }
 
+  test("approach attack orders only apply to closable targets (kite-chase fix)") {
+    // Review fix 2026-12-27 (PurpleWave traces): a same-speed target
+    // kiting straight away never closes under attack orders - the
+    // hull circles after it for minutes. Attack only when closable.
+    def applies(distPx: Double = 300.0, weaponRangePx: Double = 192.0, sightPx: Double = 320.0,
+                visible: Boolean = true, away: Boolean = false, asFast: Boolean = false): Boolean =
+      Combat.approachAttackApplies(distPx, weaponRangePx, sightPx, visible, away, asFast)
+    // dragoon mirror chase: 300px out, fleeing away at equal speed
+    assert( ! applies(distPx = 216.0, away = true, asFast = true))
+    assert( ! applies(distPx = 482.0, away = true, asFast = true))
+    // closing geometry resumes the attack order
+    assert(applies(distPx = 216.0, away = false, asFast = true))
+    assert(applies(distPx = 482.0, away = false, asFast = true))
+    // slower target is ran down
+    assert(applies(distPx = 482.0, away = true, asFast = false))
+    // already inside weapon reach it fires regardless (volley trade)
+    assert(applies(distPx = 192.0, away = true, asFast = true))
+    assert( ! applies(distPx = 193.0, away = true, asFast = true))
+    // unseen memory beyond sight: march to terminus instead
+    assert( ! applies(distPx = 1468.0, visible = false, away = false, asFast = false))
+    assert(applies(distPx = 300.0, visible = false, away = false, asFast = false))
+  }
+
   test("an isolated winning duel commits the melee hull to the swing") {
     // Owner order 2026-12-24: a melee warrior with more than 20
     // total HP, weapon essentially ready (cooldown <= 2),
