@@ -91,7 +91,7 @@ function summarize(rows) {
     // overall Win %, undecided maps sink below every known rate.
     cmpRateAsc(a.last5Pct, b.last5Pct) ||
     cmpRateAsc(a.winPct, b.winPct) ||
-    a.map.localeCompare(b.map));
+    String(a.map ?? "").localeCompare(String(b.map ?? "")));
 }
 
 // Ascending rate comparison with unknown (null) sinking below every
@@ -110,6 +110,13 @@ function fmt(v) {
 
 /* ---------- TABLE ---------- */
 
+/* Every interpolated row field is escaped: map/bot names come from
+ * launcher display names and user-picked JSONL files, never markup. */
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
 function renderSummary(rows) {
   const tb = document.querySelector("#summary tbody");
   tb.innerHTML = "";
@@ -118,14 +125,14 @@ function renderSummary(rows) {
     const cls = WIN.has(s.last) ? "win" : (LOSS.has(s.last) ? "loss" : "other");
     tr.className = cls;
     tr.innerHTML =
-      `<td>${s.map}</td><td>${s.kind}</td>` +
+      `<td>${escapeHtml(s.map)}</td><td>${escapeHtml(s.kind)}</td>` +
       `<td class="num">${s.runs}</td><td class="num">${s.wins}</td>` +
       `<td class="num">${s.losses}</td>` +
       `<td class="winrate">${winBar(s.winPct)}</td>` +
       `<td class="form">${formHtml(s.last5)}</td>` +
       `<td class="winrate">${winBar(s.last5Pct)}</td>` +
       `<td class="num">${fmt(s.avgFrames)}</td>` +
-      `<td class="result">${s.last}</td><td>${s.lastDate}</td>`;
+      `<td class="result">${escapeHtml(s.last)}</td><td>${escapeHtml(s.lastDate)}</td>`;
     tb.appendChild(tr);
   }
 }
@@ -153,7 +160,7 @@ function renderRuns(rows) {
     const tr = document.createElement("tr");
     tr.className = WIN.has(r.result) ? "win" : (LOSS.has(r.result) ? "loss" : "other");
     tr.innerHTML =
-      `<td>${r.date}</td><td>${r.map}</td><td class="result">${r.result}</td>` +
+      `<td>${escapeHtml(r.date)}</td><td>${escapeHtml(r.map)}</td><td class="result">${escapeHtml(r.result)}</td>` +
       `<td class="num">${fmt(r.frames)}</td><td class="num">${fmt(r.killed)}</td>` +
       `<td class="num">${fmt(r.lost)}</td><td class="num">${fmt(r.times_hit)}</td>` +
       `<td class="num">${fmt(r.duration_s)}</td>` +
@@ -195,7 +202,9 @@ function hiddenRunKeys() {
 }
 
 function saveHiddenRunKeys(keys) {
-  localStorage.setItem(HIDDEN_KEY, JSON.stringify([...keys]));
+  try {
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify([...keys]));
+  } catch (e) { /* quota/private mode: removal lasts this session only */ }
 }
 
 function removeRun(key) {
@@ -240,8 +249,8 @@ function applyFilter() {
   const hidden = hiddenRunKeys();
   const rows = ALL_ROWS.filter((r) =>
     !hidden.has(runKey(r)) &&
-    (MODE === "ladder" ? r.kind === "ladder" : r.kind !== "ladder") &&
-    (q === "" || r.map.toLowerCase().includes(q)));
+    (MODE === "ladder" ? r.kind === "ladder" : (r.kind === "ums" || r.kind === "melee")) &&
+    (q === "" || String(r.map ?? "").toLowerCase().includes(q)));
   renderSummary(rows);
   renderRuns(rows);
 }

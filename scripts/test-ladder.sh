@@ -26,6 +26,7 @@ printf 'PNGSTUB' > "\$SCBW_GAMES_DIR/GAME_ABC123/write_0/trend.png"
 echo "INFO File copied to '\$SCBW_GAMES_DIR/E_stub.rep'"
 echo "INFO File copied to '\$SCBW_GAMES_DIR/E_stub.log'"
 echo "INFO game GAME_ABC123 recorded"
+echo "### Dir: \$SCBW_GAMES_DIR/GAME_ABC123"
 echo "### Match over: $3 vs $2 (1:00)"
 echo "### Game time: 1m 0s (frame 1440)"
 EOF
@@ -99,6 +100,42 @@ bash "$ROOT/scripts/ladder.sh" --opponent "Nope Bot" >/dev/null 2>&1
 [ $? -eq 2 ] || fail "unknown --opponent must exit 2"
 bash "$ROOT/scripts/ladder.sh" --opponent >/dev/null 2>&1
 [ $? -eq 2 ] || fail "--opponent without a name must exit 2"
+bash "$ROOT/scripts/ladder.sh" --opponent= >/dev/null 2>&1
+[ $? -eq 2 ] || fail "empty --opponent= must exit 2"
+bash "$ROOT/scripts/ladder.sh" --rematch --losing >/dev/null 2>&1
+[ $? -eq 2 ] || fail "--rematch --losing together must exit 2"
+bash "$ROOT/scripts/ladder.sh" --opponent "Alpha Bot" --losing >/dev/null 2>&1
+[ $? -eq 2 ] || fail "--opponent with --losing must exit 2"
+
+# Backfill: fake detail log (incl. a CRASH section), a pre-seeded LIVE
+# row for the Alpha match (different date stamp), and one corrupt line.
+# Dedupe is date-free: reruns must not duplicate the live-recorded match,
+# CRASH maps to DEFEAT like live recording, corrupt lines are skipped.
+BF_DIR="$TMP/backfill-data"
+mkdir -p "$BF_DIR"
+cat >"$BF_DIR/detail.log" <<'EOF'
+===== ladder match 1/2 vs Alpha Bot (2026-01-01 10:00:00) =====
+### Match over: DEFEAT vs Alpha Bot (10:05)
+### Killed: 10 / Lost: 20
+### Game time: 5m 0s (frame 7200)
+===== ladder match 2/2 vs Beta Bot (2026-01-01 10:10:00) =====
+### Match over: CRASH vs Beta Bot (10:11)
+### Killed: 0 / Lost: 0
+### Game time: 1m 0s (frame 1440)
+EOF
+cat >"$BF_DIR/history.jsonl" <<'EOF'
+{"date": "2026-01-01T09:05:00Z", "kind": "ladder", "map": "Alpha Bot", "enemy": "Alpha Bot", "result": "DEFEAT", "frames": 7200, "killed": 10, "lost": 20, "times_hit": null, "duration_s": 300, "errors": "?"}
+this line is corrupt json
+EOF
+DASHBOARD_DATA_DIR="$BF_DIR" python3 "$ROOT/scripts/backfill-ladder-dashboard.py" "$BF_DIR/detail.log" >/dev/null \
+  || fail "backfill run 1 failed"
+DASHBOARD_DATA_DIR="$BF_DIR" python3 "$ROOT/scripts/backfill-ladder-dashboard.py" "$BF_DIR/detail.log" >/dev/null \
+  || fail "backfill run 2 failed"
+bfrows="$(wc -l <"$BF_DIR/history.jsonl")"
+[ "$bfrows" -eq 3 ] || fail "backfill dedupe broken: expected 3 lines (live + corrupt + Beta), got $bfrows"
+grep -q '"map": "Beta Bot", "enemy": "Beta Bot", "result": "DEFEAT"' "$BF_DIR/history.jsonl" \
+  || fail "CRASH section was not mapped to a ladder DEFEAT row"
+grep -q 'window.HISTORY_DATA' "$BF_DIR/history.js" || fail "backfill history.js snapshot missing"
 
 # Dashboard rows: one kind=ladder row per finished match (8 + 1 rematch
 # + 2 solo seeding + 2 losing + 2 opponent = 15),
