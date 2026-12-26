@@ -108,6 +108,11 @@ object EmergencyCannonExtender extends MacroActions {
     val cannonsInProduction = With.units.ours.count(u => Protoss.PhotonCannon(u) && ! u.complete)
     if ( ! affordable(With.self.minerals, cannonsInProduction)) return
 
+    // Hard per-base ceiling (owner order 2026-12-26): a base
+    // already holding five cannons gets no emergency extension.
+    val cannonsAtBase = threatenedBase.ourUnits.count(Protoss.PhotonCannon)
+    if (cannonSlotsLeft(cannonsAtBase) <= 0) return
+
     // Ordering goes through the shared BuildDefense mechanism
     // (review fix 2026-12-26): Forge prerequisite and pylon-first
     // for psi buildings come from there - no parallel ordering

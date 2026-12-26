@@ -425,11 +425,21 @@ trait MacroCounting {
     * base still holding minerals), and the harass proofing
     * (completed cannons + 1, capped at three) when harassment
     * recently hit anywhere. */
+  /** Hard per-base cannon ceiling (owner order 2026-12-26): no
+    * base holds more than five photon cannons in total, whatever
+    * the stacked criteria or plan requests say. */
+  val maxCannonsPerBase: Int = 5
+
+  /** Remaining cannon slots at a base (pure count for the suite):
+    * existing counts every physical cannon (complete or not). */
+  def cannonSlotsLeft(existingCannons: Int): Int =
+    math.max(0, maxCannonsPerBase - existingCannons)
+
   def cannonTargetForBase(airMinimum: Int, minerals: Int, baseHasMinerals: Boolean,
                           harassedRecently: Boolean, completedCannons: Int): Int = {
     val richFloor = if (minerals > richCannonMinerals && baseHasMinerals) 3 else 0
     val harassFloor = if (harassedRecently) math.min(harassCannonCap, completedCannons + 1) else 0
-    math.max(math.max(airMinimum, richFloor), harassFloor)
+    math.min(maxCannonsPerBase, math.max(math.max(airMinimum, richFloor), harassFloor))
   }
 
   /** Banked-minerals expansion fallback lines (owner order

@@ -74,6 +74,14 @@ class MacroCountingSuite extends AnyFunSuite {
     // max, never sum, of the criteria
     assert(target(airMinimum = 3, minerals = 5000) == 3)
     assert(target(airMinimum = 2, harassedRecently = true, completedCannons = 0) == 2)
+    // hard ceiling: never more than five cannons at a base in total
+    assert(MacroFacts.maxCannonsPerBase == 5)
+    assert(MacroFacts.cannonSlotsLeft(existingCannons = 0) == 5)
+    assert(MacroFacts.cannonSlotsLeft(existingCannons = 3) == 2)
+    assert(MacroFacts.cannonSlotsLeft(existingCannons = 5) == 0)
+    assert(MacroFacts.cannonSlotsLeft(existingCannons = 9) == 0)
+    assert(target(airMinimum = 9) == 5)
+    assert(target(minerals = 99999, harassedRecently = true, completedCannons = 9) == 3)
     // harass read needs both the harasser near and damage there
     assert(MacroFacts.harassWindowFrames == 240)
     assert(MacroFacts.harassedRecentlyApplies(harassersNearBase = 2, damagedRecentlyNearBase = true))

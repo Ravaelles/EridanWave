@@ -172,12 +172,22 @@ trait MacroActions extends MacroCounting {
   }
 
   def buildDefensesAtBase(count: Int, defenseClass: UnitClass, labels: Seq[PlaceLabel], base: Base): Unit = {
-    if (count > 0) {
+    // Hard per-base cannon ceiling (owner order 2026-12-26): the
+    // desired total at this base never exceeds the slots left
+    // under maxCannonsPerBase, counting every physical cannon
+    // already standing there (MacroSim diffs against the query's
+    // accepted existing, so this clamp is the binding constraint
+    // across stacked plan requests).
+    val effectiveCount =
+      if (defenseClass == Protoss.PhotonCannon)
+        math.min(count, cannonSlotsLeft(base.ourUnits.count(Protoss.PhotonCannon)))
+      else count
+    if (effectiveCount > 0) {
       def query(unitClass: UnitClass) = new PlacementQuery(unitClass)
         .requireBase(base)
         .requireLabelYes(PlaceLabels.Defensive)
         .preferLabelYes(labels: _*)
-      BuildDefense(count, defenseClass, query)
+      BuildDefense(effectiveCount, defenseClass, query)
     }
   }
 

@@ -290,13 +290,21 @@ object PvPIdeas extends MacroActions {
     goObserver
   }
   private def requestTower(unitClass: UnitClass, quantity: Int, base: Base, label: PlaceLabel, startFrame: Int = 0): Unit = {
-    get(RequestUnit(
-      unitClass,
-      quantity,
-      minStartFrameArg = startFrame,
-      placementQueryArg = Some(new PlacementQuery(unitClass)
-        .requireBase(base)
-        .requireLabelYes(Defensive)
-        .preferLabelYes(Wall, DefendGround, label))))
+    // Hard per-base cannon ceiling (owner order 2026-12-26): DT
+    // spam requests clamp to the slots left at this base.
+    val effectiveQuantity =
+      if (unitClass == Protoss.PhotonCannon)
+        math.min(quantity, cannonSlotsLeft(base.ourUnits.count(Protoss.PhotonCannon)))
+      else quantity
+    if (effectiveQuantity > 0) {
+      get(RequestUnit(
+        unitClass,
+        effectiveQuantity,
+        minStartFrameArg = startFrame,
+        placementQueryArg = Some(new PlacementQuery(unitClass)
+          .requireBase(base)
+          .requireLabelYes(Defensive)
+          .preferLabelYes(Wall, DefendGround, label))))
+    }
   }
 }
