@@ -1,7 +1,7 @@
 package Gameplans.All
 
 import Lifecycle.With
-import Macro.Actions.{MacroActions, RequireEssentials}
+import Macro.Actions.{EmergencyCannonExtender, MacroActions, RequireEssentials}
 import Planning.Plans.Plan
 import ProxyBwapi.Races.Protoss
 
@@ -38,6 +38,7 @@ abstract class GameplanImperative extends Plan with Modal with MacroActions  {
       ensureBaseDefenseMinimums()
       expandWhenBanked()
       bankFloor()
+      EmergencyCannonExtender.run()
     }
     executeMain()
   }
