@@ -1,19 +1,32 @@
 package Lifecycle
 
 import Performance.Tasks.TimedTask
-import Utilities.UnitFilters.IsWorker
+import Utilities.UnitFilters.{IsWarrior, IsWorker}
 import Utilities.Time.Seconds
 
 class Manners extends TimedTask {
-  
+
   def enabled: Boolean = With.configuration.enableChat
-  
+
   override def onRun(budgetMs: Long): Unit = {
-    if (With.configuration.enableSurrenders
-      && With.self.supplyUsed400 == 0
-      && With.self.minerals < 50
-      && With.units.existsEnemy(IsWorker)
-      && With.units.existsEnemy(_.unitClass.isResourceDepot)) {
+    // Global GG (owner order 2026-12-26, adapted from Atlantis' GG
+    // commander): when the position is already crushed - enemy
+    // army overwhelming ours by count and strength - leave the
+    // game as a defeat immediately instead of spending minutes
+    // of local compute waiting for the mop-up. Not gated on
+    // enableSurrenders: it is a competition shortcut, everywhere.
+    val gg = With.frame >= Seconds(400)() && Manners.ggApplies(
+      frame = With.frame,
+      armyStrengthReliable = Information.Battles.Army.strengthReliable,
+      workers = With.units.countOurs(IsWorker),
+      enemyCombatUnits = With.units.countEnemy(IsWarrior),
+      ourCombatUnits = With.units.countOurs(IsWarrior))
+    if (gg
+      || (With.configuration.enableSurrenders
+        && With.self.supplyUsed400 == 0
+        && With.self.minerals < 50
+        && With.units.existsEnemy(IsWorker)
+        && With.units.existsEnemy(_.unitClass.isResourceDepot))) {
       surrender()
     }
     if (With.frame == Seconds(5)()) {
@@ -26,7 +39,7 @@ class Manners extends TimedTask {
   }
   
   private def surrender(): Unit = {
-    chat("Well played.")
+    chat("gg")
     With.game.leaveGame()
   }
 
@@ -51,4 +64,30 @@ class Manners extends TimedTask {
       else
         "Good game! Let's pretend this never happened.")
   }
+}
+
+object Manners {
+
+  /** GG lines (owner order 2026-12-26, from Atlantis' GG commander):
+    * time floor, crushed-strength ceiling, worker alternative,
+    * enemy-army floor, ogre ratio, own-army-plus-workers ceiling. */
+  val ggMinFrameSeconds: Int = 400
+  val ggMaxArmyStrength: Double = 8.0
+  val ggMaxWorkers: Int = 10
+  val ggMinEnemyCombatUnits: Int = 15
+  val ggEnemyRatio: Int = 8
+  val ggMaxOwnUnits: Int = 30
+
+  /** GG kernel (pure numbers for the suite): past four hundred
+    * seconds, crushed (strength at most 8, or at most ten workers
+    * left), the enemy fields at least fifteen combat units and
+    * eight times ours, and our combat-plus-workers fit in thirty
+    * - the game is already lost; leave it as a defeat now. */
+  def ggApplies(frame: Int, armyStrengthReliable: Double, workers: Int,
+                enemyCombatUnits: Int, ourCombatUnits: Int): Boolean =
+    frame >= Seconds(ggMinFrameSeconds)() &&
+      (armyStrengthReliable <= ggMaxArmyStrength || workers <= ggMaxWorkers) &&
+      enemyCombatUnits >= ggMinEnemyCombatUnits &&
+      ourCombatUnits * ggEnemyRatio <= enemyCombatUnits &&
+      ourCombatUnits + workers <= ggMaxOwnUnits
 }
