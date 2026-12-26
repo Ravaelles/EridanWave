@@ -52,10 +52,15 @@ object WorkerAvoidDT {
       (inAvoidRangeFor(distTiles, isBuilder(unit)) || damageFleeRange(distTiles, damagedRecently(unit)))
   }
 
-  /** Releases expression shared by run() and exitCondition. */
+  /** Releases expression shared by run() and exitCondition:
+    * distance-only (review fix) - the old `&& !damagedRecently`
+    * kept latched workers fleeing OUTSIDE the hard gate for the
+    * whole damage-memory window, contradicting the gate's "never
+    * fires without a blade inside seven tiles". One truth: inside
+    * the gate the latch may hold, outside it always releases. */
   private def releasesFor(unit: FriendlyUnitInfo, templar: Option[UnitInfo]): Boolean = {
     val distTiles = templar.map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
-    (templar.isEmpty || distTiles > avoidGateTiles) && ! damagedRecently(unit)
+    templar.isEmpty || distTiles > avoidGateTiles
   }
 
   private def damagedRecently(unit: FriendlyUnitInfo): Boolean =
@@ -118,9 +123,10 @@ object WorkerAvoidDT {
     * natural farm): a REMEMBERED blade this close to a freshly
     * damaged miner already owns the frame - the 3.5 close-range
     * trigger alone let unseen blades farm the line between
-    * sightings. The 7-tile hard gate caps the effective range
-    * (owner order 2026-12-26); this kernel stays pinned at 8. */
-  val damageFleeTiles: Double = 8.0
+    * sightings. Radius EQUALS the hard gate (review fix): the old
+    * 8.0 was unreachable past the 7-tile gate while suites pinned
+    * it as if effective - one number, one truth. */
+  val damageFleeTiles: Double = avoidGateTiles
 
   /** Damage-triggered flee (pure tiles/flags for the suite):
     * damaged within the memory window and the blade inside

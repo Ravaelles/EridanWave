@@ -24,8 +24,10 @@ object Unstick extends Action {
     * Terminus trace: whole army stop-started every ~26 frames at a
     * choke it was physically queueing through - allyAhead suppresses
     * the stop so the queue keeps creeping forward instead of
-    * resetting its move order every cycle). */
-  def isWedged(seeminglyStuck: Boolean, movedRecently: Boolean, allyAhead: Boolean = false): Boolean =
+    * resetting its move order every cycle). allyAhead is BY-NAME
+    * (review fix): the ally scan runs only for hulls already proven
+    * stuck and still, never for every eligible hull every frame. */
+  def isWedged(seeminglyStuck: Boolean, movedRecently: Boolean, allyAhead: => Boolean = false): Boolean =
     seeminglyStuck && ! movedRecently && ! allyAhead
 
   /** Queue read (pure pixels for the suite): an ally within
@@ -41,13 +43,19 @@ object Unstick extends Action {
   }
 
   /** Ally-ahead seam: any living ally directly ahead toward the
-    * current destination pixel. */
+    * current destination pixel that itself moved inside the stuck
+    * counter's own window (24 frames) - a parked ally (dressed on
+    * its slot) ahead does not make this hull a queue; a genuinely
+    * wedged hull behind dressers still stops (review fix). Allies
+    * read as UnitInfo here, so movement is the pixel-history read,
+    * not the friendly-only Agent flag. */
   private def allyAhead(unit: FriendlyUnitInfo): Boolean = {
     val dest = unit.agent.destinationNext()
     val destDx = (dest.x - unit.pixel.x).toDouble
     val destDy = (dest.y - unit.pixel.y).toDouble
     unit.matchups.allies.exists(ally =>
       ally.alive && ! ally.flying &&
+        ally.pixelDistanceSquared(ally.previousPixel(24)) > 0 &&
         queuedBehindAlly(ally.pixel.x - unit.pixel.x, ally.pixel.y - unit.pixel.y, destDx, destDy))
   }
 

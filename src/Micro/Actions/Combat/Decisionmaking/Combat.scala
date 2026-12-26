@@ -110,18 +110,14 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   def innerPerform(): Unit = {
     if (unit.agent.toAttack.isEmpty) {
       Target.choose(unit)
-    } else if ( ! target.exists(unit.inRangeToAttack)) {
-      // Current pick cannot fire now (far intent target): re-pick
-      // ONCE here - the single choose site - for a visible target
-      // already in weapon reach (mop-up volleys while settling;
-      // review fix 2026-12-26: the old travelToStation fallback
-      // re-ran this identical deterministic choose for a guaranteed
-      // None whenever toAttack was empty, and never fired when the
-      // intent target existed but was out of range).
-      Target.best(unit, TargetFilterVisibleInRange)
-        .filter(t => unit.inRangeToAttack(t))
-        .foreach(t => unit.agent.toAttack = Some(t))
     }
+    // No re-pick here (review fix 2026-12-26): rewriting the intent
+    // target before technique selection hijacked Flee/Walk hulls -
+    // a far intent target became an in-range pick, the next frame's
+    // safePassage branch read Fight, and a fleeing hull flipped.
+    // Mop-up re-picking lives in the firing slot (travelToStation,
+    // after attackIfReady fails), where the technique has already
+    // been chosen Walk/Settle and the volley is the point.
     unit.agent.choosePerch()
     Commander.defaultEscalation(unit)
 
@@ -172,7 +168,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // like Fallback above (owner order 2026-12-25, HaoPan rematch
     // audit: Abuse/Retreat leaves inside rich windows).
     transition(Abuse,     ! FightOrFlee.richArmyHold(unit) && unit.unitClass.abuseAllowed && unit.agent.receivedPushPriority() == TrafficPriorities.Freedom && unit.matchups.targetNearest.exists(canAbuse) && (hasSpacetimeToPoke || allThreatsAbusable) && (shouldRetreat || framesUntilShot < unit.cooldownMaxAirGround))
-    transition(SuperKite, unit.isAny(Terran.Wraith, Zerg.Mutalisk))
+    // SuperKite steps back between shots like every retreat family:
+    // the rich-army hold forbids it too (review fix - it was the one
+    // ungated step-back transition).
+    transition(SuperKite, ! FightOrFlee.richArmyHold(unit) && unit.isAny(Terran.Wraith, Zerg.Mutalisk))
     transition(Scavenge,
       ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
       && target.exists(_.matchups.framesToLive > unit.matchups.framesToLive)
@@ -411,10 +410,20 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // dressing on live slots. Firing while settling does not lunge
     // (movement still goes through the slot pull below once the
     // attack order sleeps the hull).
-    // (Mop-up targeting lives at the single choose site in
-    // innerPerform: an out-of-range pick is re-picked there for a
-    // visible in-range victim - review fix 2026-12-26.)
-    val attacked = attackIfReady()
+    // Mop-up re-pick lives HERE, in the firing slot (review fix
+    // 2026-12-26): the intent pick stands far off while a visible
+    // victim already sits in weapon reach - register that victim
+    // and let attackIfReady fire the volley, exactly like potshot
+    // registers its pick. Technique was already chosen (this leg
+    // only runs on the Walk/Settle path), so no Flee hull can be
+    // flipped by the rewrite.
+    var attacked = attackIfReady()
+    if ( ! attacked && ! target.exists(unit.inRangeToAttack)) {
+      Target.best(unit, TargetFilterVisibleInRange)
+        .filter(t => unit.inRangeToAttack(t))
+        .foreach(t => unit.agent.toAttack = Some(t))
+      attacked = attackIfReady()
+    }
     if (unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attacked) {
       if (settleBeforeContact) unit.agent.escalatePriority(TrafficPriorities.Shove)
       // Slot pull scales travel while settling only; ancestor weights otherwise.

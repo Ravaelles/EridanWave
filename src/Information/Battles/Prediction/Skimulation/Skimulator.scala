@@ -107,9 +107,11 @@ object Skimulator {
       team.skimStrengthVsGround += unit.skimStrength * Maff.fromBoolean(unit.canAttackGround  || ! unit.canAttack || (Protoss.Corsair(unit) && unit.skimMagic > 0))
     }))
     // Army peak tracking (single writer, this recompute's cadence):
-    // only the global battles carry the whole-army skim the board
-    // and trend reads score against.
-    if (battle.isGlobal)
+    // ONLY the global attack battle feeds the peak - Army.strength*
+    // reads globalAttack exclusively, and the other globals are
+    // partitions (review fix: a defending-only skim used to set the
+    // attacking peak, flipping display scores and weakPvP).
+    if (With.battles != null && battle == With.battles.globalAttack)
       Army.noteFoeSkim(battle.enemy.skimStrengthTotal, battle.enemy.skimStrengthUnits)
   }
 

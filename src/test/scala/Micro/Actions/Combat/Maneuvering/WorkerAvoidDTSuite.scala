@@ -19,14 +19,18 @@ class WorkerAvoidDTSuite extends AnyFunSuite {
     assert( ! WorkerAvoidDT.fleeLatched(u, fires = false, releases = false))
   }
 
-  test("damaged workers flee a remembered blade from eight tiles, and unseen damage to safety") {
+  test("damaged workers flee a remembered blade from the gate edge, and unseen damage to safety") {
     Latches.resetAll()
-    assert(WorkerAvoidDT.damageFleeTiles == 8.0)
-    assert(WorkerAvoidDT.damageFleeRange(distTiles = 8.0, damagedRecently = true))
-    assert( ! WorkerAvoidDT.damageFleeRange(distTiles = 8.01, damagedRecently = true))
+    // Review fix: damage radius EQUALS the 7-tile hard gate - the
+    // old 8.0 was unreachable past the gate while pinned here as
+    // if effective. One number, one truth.
+    assert(WorkerAvoidDT.damageFleeTiles == 7.0)
+    assert(WorkerAvoidDT.damageFleeTiles == WorkerAvoidDT.avoidGateTiles)
+    assert(WorkerAvoidDT.damageFleeRange(distTiles = 7.0, damagedRecently = true))
+    assert( ! WorkerAvoidDT.damageFleeRange(distTiles = 7.01, damagedRecently = true))
     assert( ! WorkerAvoidDT.damageFleeRange(distTiles = 3.0, damagedRecently = false))
     val u = 902201
-    assert(WorkerAvoidDT.fleeLatched(u, fires = WorkerAvoidDT.damageFleeRange(8.0, damagedRecently = true), releases = false))
+    assert(WorkerAvoidDT.fleeLatched(u, fires = WorkerAvoidDT.damageFleeRange(7.0, damagedRecently = true), releases = false))
     assert(WorkerAvoidDT.fleeLatched(u, fires = false, releases = false))
     assert( ! WorkerAvoidDT.fleeLatched(u, fires = false, releases = true))
   }
@@ -46,7 +50,9 @@ class WorkerAvoidDTSuite extends AnyFunSuite {
   test("no blade inside seven tiles means no AvoidDT at all (owner order)") {
     // DaQin trace: workers fled the main region on damage alone and
     // drove straight under the enemy army. The hard gate caps every
-    // branch: the damage range (8) only ever applies inside 7.
+    // branch - and the latch RELEASE is distance-only (review fix),
+    // so a latched worker outside the gate always lets go instead
+    // of fleeing on for the whole damage-memory window.
     assert(WorkerAvoidDT.avoidGateTiles == 7.0)
     assert(WorkerAvoidDT.avoidGateApplies(distTiles = 7.0))
     assert(WorkerAvoidDT.avoidGateApplies(distTiles = 0.0))

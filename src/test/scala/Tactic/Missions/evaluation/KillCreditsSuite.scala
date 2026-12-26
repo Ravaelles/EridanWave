@@ -5,18 +5,23 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class KillCreditsSuite extends AnyFunSuite {
 
-  test("a kill books its bounty on an unknown killer") {
+  test("a kill by an unbooked hull books nothing (review fix: one seam)") {
+    // Buildings, munitions and unknown ids carry no line: noteKill's
+    // born guard is the only booking gate - a cannon's kill logs
+    // its decision row in UnitTracker but books no bounty here.
     KillCredits.reset()
     val total = KillCredits.noteKill(killerId = 7, Zerg.Zergling)
-    assert(total == UnitBounty.weightedOf(Zerg.Zergling))
-    assert(KillCredits.balanceOf(7) == total)
+    assert(total == 0.0)
+    assert(KillCredits.balanceOf(7) == 0.0)
+    assert(KillCredits.summaryLines.isEmpty)
   }
 
   test("bounties accumulate on one killer") {
     KillCredits.reset()
+    KillCredits.noteBirthDebt(unitId = 7, Protoss.DarkTemplar)
     KillCredits.noteKill(killerId = 7, Zerg.Zergling)
     val total = KillCredits.noteKill(killerId = 7, Zerg.Zergling)
-    assert(total == 2 * UnitBounty.weightedOf(Zerg.Zergling))
+    assert(total == -UnitBounty.weightedOf(Protoss.DarkTemplar) + 2 * UnitBounty.weightedOf(Zerg.Zergling))
   }
 
   test("unknown units and classes read zero") {
@@ -34,13 +39,15 @@ class KillCreditsSuite extends AnyFunSuite {
     assert(KillCredits.summaryLines.isEmpty)
   }
 
-  test("a kill credited before the birth hook still books the debt once") {
-    // Review fix: balances.contains doubled as the born flag, so a
-    // pre-birth kill (in-flight projectile) skipped the debt and the
-    // class average read bounty-only.
+  test("birth books the debt once, whenever the hook lands") {
+    // born-set semantics unchanged: one debt per hull per game, a
+    // re-sight neither re-books nor resets earned bounties. (The
+    // pre-birth-kill booking this suite used to pin is gone with
+    // the born guard: every real killer is born-booked at
+    // discovery, before it can fire.)
     KillCredits.reset()
-    KillCredits.noteKill(killerId = 7, Zerg.Zergling)
     KillCredits.noteBirthDebt(unitId = 7, Protoss.DarkTemplar)
+    KillCredits.noteKill(killerId = 7, Zerg.Zergling)
     val expected = UnitBounty.weightedOf(Zerg.Zergling) - UnitBounty.weightedOf(Protoss.DarkTemplar)
     assert(KillCredits.balanceOf(7) == expected)
     assert(KillCredits.classAverageOf(Protoss.DarkTemplar) == expected)

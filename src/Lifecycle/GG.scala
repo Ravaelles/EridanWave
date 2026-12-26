@@ -14,12 +14,18 @@ class GG extends TimedTask {
     // army overwhelming ours by count and strength - leave the
     // game as a defeat immediately instead of spending minutes
     // of local compute waiting for the mop-up. Not gated on
-    // enableSurrenders: it is a competition shortcut, everywhere.
-    val gg = With.frame >= Seconds(400)() && GG.ggApplies(
+    // enableSurrenders: it is a competition shortcut, everywhere
+    // EXCEPT UMS (review fix): baseless duel maps field zero
+    // workers by design, and leaving one concedes a winnable map.
+    // Enemy combat counts only likelyStillThere hulls - last-known
+    // fog ghosts must not inflate the fifteen-unit floor.
+    val enemyCombatUnits = With.units.enemy.count(e =>
+      e.alive && e.likelyStillThere && IsWarrior(e))
+    val gg = ! With.umsMode && With.frame >= Seconds(400)() && GG.ggApplies(
       frame = With.frame,
       armyStrengthReliable = Information.Battles.Army.strengthReliable,
       workers = With.units.countOurs(IsWorker),
-      enemyCombatUnits = With.units.countEnemy(IsWarrior),
+      enemyCombatUnits = enemyCombatUnits,
       ourCombatUnits = With.units.countOurs(IsWarrior))
     if (gg
       || (With.configuration.enableSurrenders

@@ -80,6 +80,14 @@ class MacroCountingSuite extends AnyFunSuite {
     assert(MacroFacts.cannonSlotsLeft(existingCannons = 3) == 2)
     assert(MacroFacts.cannonSlotsLeft(existingCannons = 5) == 0)
     assert(MacroFacts.cannonSlotsLeft(existingCannons = 9) == 0)
+    // Desired-total clamp (review fix): the cap bounds the MacroSim
+    // TOTAL, not the slots left - want 6 over 2 standing orders to
+    // the cap (diff 3), want 4 over 3 standing still builds the 4th.
+    assert(MacroFacts.cannonTotalClamped(desiredTotal = 6, existingCannons = 2) == 5)
+    assert(MacroFacts.cannonTotalClamped(desiredTotal = 4, existingCannons = 3) == 4)
+    assert(MacroFacts.cannonTotalClamped(desiredTotal = 3, existingCannons = 0) == 3)
+    assert(MacroFacts.cannonTotalClamped(desiredTotal = 3, existingCannons = 7) == 3)
+    assert(MacroFacts.cannonTotalClamped(desiredTotal = 9, existingCannons = 9) == 9)
     assert(target(airMinimum = 9) == 5)
     assert(target(minerals = 99999, harassedRecently = true, completedCannons = 9) == 3)
     // harass read needs both the harasser near and damage there

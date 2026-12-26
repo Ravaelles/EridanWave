@@ -17,7 +17,9 @@ class UnstickSuite extends AnyFunSuite {
     assert( ! Unstick.isWedged(seeminglyStuck = true, movedRecently = true))
     // queued behind a friendly hull at a choke (owner order
     // 2026-12-26, Terminus trace): still and stuck by the counters,
-    // but the stop would only reset the creep every cycle
+    // but the stop would only reset the creep every cycle. The
+    // allyAhead argument is by-name (review fix): these calls pass
+    // plain booleans, production passes the lazy seam.
     assert( ! Unstick.isWedged(seeminglyStuck = true, movedRecently = false, allyAhead = true))
   }
 

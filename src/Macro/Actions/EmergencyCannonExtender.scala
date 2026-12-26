@@ -116,39 +116,60 @@ object EmergencyCannonExtender extends MacroActions {
     // Ordering goes through the shared BuildDefense mechanism
     // (review fix 2026-12-26): Forge prerequisite and pylon-first
     // for psi buildings come from there - no parallel ordering
-    // path. The ring pick only shapes the placement query: a
-    // powered ring tile is REQUIRED for the cannon when one
-    // exists; with none powered, the query prefers the ring tile
-    // nearest the attack average and BuildDefense's pylon order
-    // powers it (the order retries every frame until placement
-    // succeeds).
+    // path. The ring pick only shapes the placement query.
+    //
+    // Foundation intersection (review fix): MacroSim can only place
+    // on template foundations, so an arbitrary ring tile almost
+    // never satisfied requireTile and the powered path was dead.
+    // Candidates are the placement system's OWN accepted cannon
+    // foundations (probe query = the query MacroSim will run), ring
+    // -filtered; a powered one is REQUIRED exactly, an unpowered
+    // one is preferred (BuildDefense's pylon order may power it on
+    // a later cycle - no longer claimed to guarantee it). No
+    // foundation in the ring: no order this frame.
     val center = Maff.centroid(attacked)
-    val ring = ringTiles(dt).map(tile =>
-      (tile,
-        tile.center.pixelDistance(dt.pixel) * Maff.inv32,
-        tile.center.pixelDistance(center) * Maff.inv32))
-    val poweredPick = pickCannonTile(ring.view
-      .filter { case (tile, _, _) => With.grids.psi2Height.isSet(tile) }.toSeq)
-    val fallbackTile = ring.view
-      .filter { case (_, distToDt, _) => inCannonRing(distToDt) }
-      .reduceOption((a, b) => if (a._3 <= b._3) a else b)
-      .map(_._1)
-    val cannonTile = poweredPick.orElse(fallbackTile).getOrElse(return)
+    val probe = new PlacementQuery(Protoss.PhotonCannon).requireBase(threatenedBase)
+    val candidates = With.placement.get(Protoss.PhotonCannon).view
+      .filter(f => probe.accept(f) && inCannonRing(f.tile.center.pixelDistance(dt.pixel) * Maff.inv32))
+      .map(f =>
+        (f.tile,
+          f.tile.center.pixelDistance(dt.pixel) * Maff.inv32,
+          f.tile.center.pixelDistance(center) * Maff.inv32,
+          powered(f)))
+      .toSeq
+    val poweredPick = pickCannonTile(candidates.view.filter(_._4).map(c => (c._1, c._2, c._3)).toSeq)
+    val fallbackPick = pickCannonTile(candidates.map(c => (c._1, c._2, c._3)))
+    // Anti-jitter remembered pick (review fix): the sliding attack
+    // centroid used to re-pick the tile every frame, issuing
+    // duplicate orders before a probe started. The pick sticks per
+    // blade while it stays a valid candidate; a new blade (or a
+    // vanished candidate) re-picks.
+    val chosen =
+      if (rememberedDtId == dt.id) rememberedTile.filter(t => candidates.exists(_._1 == t))
+      else None
+    val cannonTile = chosen.orElse(poweredPick).orElse(fallbackPick).getOrElse(return)
+    rememberedDtId = dt.id
+    rememberedTile = Some(cannonTile)
+    val cannonPowered = candidates.view.exists(c => c._1 == cannonTile && c._4)
     BuildDefense(1, Protoss.PhotonCannon, cls =>
-      if (cls == Protoss.PhotonCannon && poweredPick.isDefined)
+      if (cls == Protoss.PhotonCannon && cannonPowered)
         new PlacementQuery(cls).requireTile(cannonTile)
       else new PlacementQuery(cls).preferTile(cannonTile))
   }
 
-  /** Ring tiles around the blade (seam): the 11x11 tile box
-    * around its tile - power filtering happens at the pick, so
-    * the pylon-first fallback keeps a candidate when the ring
-    * has no powered tile yet. */
-  private def ringTiles(dt: UnitInfo): Seq[Tile] =
+  // Remembered ring pick (single camper processed per run - the
+  // nearest threatening blade; revalidated against live candidates
+  // every frame before reuse).
+  private var rememberedDtId: Int = -1
+  private var rememberedTile: Option[Tile] = None
+
+  /** Powered read (seam): every footprint tile of the foundation
+    * sits in a psi field. */
+  private def powered(foundation: Placement.Access.Foundation): Boolean = {
+    val req = foundation.point.requirement
     (for {
-      dx <- -6 to 6
-      dy <- -6 to 6
-      tile = dt.tile.add(dx, dy)
-      if tile.valid
-    } yield tile).toSeq
+      dx <- 0 until req.width
+      dy <- 0 until req.height
+    } yield foundation.tile.add(dx, dy)).forall(t => t.valid && With.grids.psi2Height.isSet(t))
+  }
 }

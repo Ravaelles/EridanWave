@@ -80,15 +80,11 @@ final class UnitTracker {
     Tactic.Missions.evaluation.KillCredits.killingSourceId(
       ours.flatMap(d => d.source.unitInfo.map(info => (info.id, d.onFrame, d.committed, d.guaranteed))))
       .foreach(killerId => {
-        // Buildings/munitions carry no balance line (owner order
-        // 2026-12-26): a cannon's kill still logs its decision row,
-        // but no bounty books onto a hull with no debt line.
-        val killerClass = ours.flatMap(d => d.source.unitInfo)
-          .find(_.id == killerId).map(_.unitClass)
-        val total =
-          if (killerClass.forall(Tactic.Missions.evaluation.KillCredits.balanceApplies))
-            Tactic.Missions.evaluation.KillCredits.noteKill(killerId, victim.unitClass)
-          else Tactic.Missions.evaluation.KillCredits.balanceOf(killerId)
+        // One booking seam (KillCredits.noteKill's born guard):
+        // buildings/munitions/unknown hulls log their decision row
+        // but book no bounty - no class lookup needed here, and a
+        // missing UnitInfo can no longer book by vacuous forall.
+        val total = Tactic.Missions.evaluation.KillCredits.noteKill(killerId, victim.unitClass)
         Debugging.CherryVis.CherryVis.decision(killerId,
           f"Killed ${Tactic.Missions.evaluation.KillCredits.shortName(victim.unitClass)} (${Math.round(total)} resources)")
       })

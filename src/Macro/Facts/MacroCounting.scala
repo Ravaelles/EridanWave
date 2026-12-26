@@ -435,6 +435,21 @@ trait MacroCounting {
   def cannonSlotsLeft(existingCannons: Int): Int =
     math.max(0, maxCannonsPerBase - existingCannons)
 
+  /** Desired-TOTAL clamp for MacroSim requests (pure numbers for
+    * the suite; review fix 2026-12-26): MacroSim quantity is a
+    * desired total diffed against accepted existing, so the cap
+    * clamps the TOTAL - min(desired, max(cap, existing)) - never
+    * the slots left. Clamping to slots left ordered one cannon
+    * when six were wanted over two standing, and none ever when
+    * three stood and four were wanted. Existing over the cap
+    * passes through untouched (diff stays non-positive, no new
+    * orders). Physical count at the base stands in for accepted
+    * existing at the clamp seams (their queries are base-scoped);
+    * same-tick stacked requests can still overshoot within one
+    * tick - MacroSim scheduled-step accounting is the hard wall. */
+  def cannonTotalClamped(desiredTotal: Int, existingCannons: Int): Int =
+    math.min(desiredTotal, math.max(maxCannonsPerBase, existingCannons))
+
   def cannonTargetForBase(airMinimum: Int, minerals: Int, baseHasMinerals: Boolean,
                           harassedRecently: Boolean, completedCannons: Int): Int = {
     val richFloor = if (minerals > richCannonMinerals && baseHasMinerals) 3 else 0

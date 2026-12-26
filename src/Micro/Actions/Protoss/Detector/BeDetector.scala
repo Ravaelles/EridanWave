@@ -240,16 +240,17 @@ object BeDetector {
     val detDistTiles = nearestDetector.map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     val detSightTiles = nearestDetector.map(_.sightPixels * Maff.inv32).getOrElse(0.0)
     val detVisible = nearestDetector.isDefined
-    // Latch evaluated unconditionally when a detector is present
-    // (review fix): the AA gate decides only the CLAIM, so the
-    // latch never freezes stale while gated off. The AA scan runs
-    // only inside that branch - no full-enemy sweep per observer
-    // per frame when no detector is even present.
-    val latched = nearestDetector.isDefined &&
-      DetectorSpread.standOffLatched(unit.id, detDistTiles, detSightTiles, detVisible)
-    val nearestAntiAirTiles = if (nearestDetector.isDefined)
+    // Latch evaluated EVERY frame, detector or not (review fix):
+    // with no detector present detVisible=false drives the release
+    // edge, so a stale hold can never meet the next detector. The
+    // AA gate decides only the CLAIM. The AA sweep runs only when
+    // latched (same verdict, no full-enemy scan otherwise) and uses
+    // the INSTANCE canAttack read - a gun class that cannot hit a
+    // cloaked observer must not trigger the standoff.
+    val latched = DetectorSpread.standOffLatched(unit.id, detDistTiles, detSightTiles, detVisible)
+    val nearestAntiAirTiles = if (latched)
       With.units.enemy.view
-        .filter(e => e.alive && e.likelyStillThere && e.unitClass.canAttack(unit.unitClass))
+        .filter(e => e.alive && e.likelyStillThere && e.canAttack(unit))
         .map(e => unit.pixelDistanceCenter(e.pixel) * Maff.inv32)
         .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
       else Double.PositiveInfinity

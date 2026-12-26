@@ -28,10 +28,11 @@ object KillCredits {
 
   /**
    * Which hulls carry a balance line (pure class flags for the
-   * suite, owner order 2026-12-26): combat hulls only. Buildings
-   * never appear ("balance Assimilator avg=-100 n=1" was the
-   * complaint) and munitions - Scarabs, Interceptors - are their
-   * parent's ammunition, not produced hulls.
+   * suite, owner order 2026-12-26): produced MOBILE hulls -
+   * workers and utility hulls included. Buildings never appear
+   * ("balance Assimilator avg=-100 n=1" was the complaint) and
+   * munitions - Scarabs, Interceptors - are their parent's
+   * ammunition, not produced hulls.
    */
   def balanceApplies(unitClass: UnitClass): Boolean =
     ! unitClass.isBuilding && unitClass != Protoss.Scarab && unitClass != Protoss.Interceptor
@@ -54,7 +55,16 @@ object KillCredits {
     if ( ! ids.contains(unitId)) order(unitClass) = ids :+ unitId
   }
 
+  /** Kill bounty booking - the ONE seam (review fix): only a
+    * born-booked hull carries a line, so buildings, munitions and
+    * unknown ids book nothing here no matter what the caller
+    * resolved. Every real killer was born-booked at discovery
+    * (UnitTracker.birth precedes any firing), so the guard costs
+    * no legitimate credit; it returns the current balance for the
+    * caller's display row. */
   def noteKill(killerId: Int, victimClass: UnitClass): Double = {
+    if ( ! born.contains(killerId)) return balances.getOrElse(killerId, 0.0)
+
     val total = balances.getOrElse(killerId, 0.0) + UnitBounty.weightedOf(victimClass)
     balances(killerId) = total
     total

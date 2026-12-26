@@ -305,10 +305,16 @@ object BeDarkTemplar extends Action with UnitBehavior {
         DarkTemplarEvade.isUnfinished(e.complete) &&
         DarkTemplarEvade.cannonExposed(nearestCompletedEdge(e))))(
       unit.pixelDistanceEdge(_)).exists(cannon => {
-      unit.agent.toAttack = Some(cannon)
-      unit.agent.act("DarkTemplarCannon")
-      if (unit.inRangeToAttack(cannon)) Commander.attack(unit)
-      else {
+      if (unit.inRangeToAttack(cannon)) {
+        // In reach: the shared claim path (register + leg label +
+        // claim-once attack order), same as every other DT leg.
+        claimAttack(unit, cannon, "DarkTemplarCannon")
+      } else {
+        // Out of reach: walk the warp-in down on a move leg - an
+        // attack order here would chase through the guns covering
+        // the approach the exposure test left unchecked.
+        unit.agent.toAttack = Some(cannon)
+        unit.agent.act("DarkTemplarCannon")
         val dest = cannon.pixel
         unit.agent.decision.set(dest)
         Commander.move(unit)

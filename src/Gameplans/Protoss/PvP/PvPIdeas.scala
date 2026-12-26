@@ -240,7 +240,9 @@ object PvPIdeas extends MacroActions {
         val bestTile    = ?(holdNatural, bestBase.zone.exitNowOrHeart, ?(cannonsAreReady, bestBase.zone.exitNowOrHeart, bestBase.heart))
         val label       = ?(holdNatural || cannonsAreReady, DefendEntrance, DefendHall)
         status(f"DTHere-Hold${?(holdNatural, "Nat", "Main")}-${?(cannonsAreReady, "Prepared", "Scrambling")}")
-        get(RequestUnit(Protoss.PhotonCannon, ?(enemiesHaveComplete(Protoss.DarkTemplar, Protoss.TemplarArchives), ?(cannonsAreReady, 3, 4), 1),
+        // Same desired-total cap here (review fix): this direct
+        // request bypassed requestTower's clamp seam entirely.
+        get(RequestUnit(Protoss.PhotonCannon, cannonTotalClamped(?(enemiesHaveComplete(Protoss.DarkTemplar, Protoss.TemplarArchives), ?(cannonsAreReady, 3, 4), 1), bestBase.ourUnits.count(Protoss.PhotonCannon)),
           placementQueryArg = Some(new PlacementQuery(Protoss.PhotonCannon)
             .preferBase(bestBase)
             .preferTile(bestTile)
@@ -291,10 +293,12 @@ object PvPIdeas extends MacroActions {
   }
   private def requestTower(unitClass: UnitClass, quantity: Int, base: Base, label: PlaceLabel, startFrame: Int = 0): Unit = {
     // Hard per-base cannon ceiling (owner order 2026-12-26): DT
-    // spam requests clamp to the slots left at this base.
+    // spam requests clamp the desired TOTAL to the cap (MacroSim
+    // diffs totals against accepted existing; review fix - the
+    // slots-left clamp never built the 4th cannon over 3 standing).
     val effectiveQuantity =
       if (unitClass == Protoss.PhotonCannon)
-        math.min(quantity, cannonSlotsLeft(base.ourUnits.count(Protoss.PhotonCannon)))
+        cannonTotalClamped(quantity, base.ourUnits.count(Protoss.PhotonCannon))
       else quantity
     if (effectiveQuantity > 0) {
       get(RequestUnit(

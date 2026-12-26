@@ -33,19 +33,16 @@ object DuelCommit extends Action with UnitBehavior {
     if (unit.cooldownLeft > Combat.duelCommitMaxCooldown) return
     if (unit.combatEval() < Combat.duelCommitMinCombatEval) return
 
-    // Reachable, actually-attackable melee only (review fix
-    // 2026-12-26, PvZ trace: zealot claimed DuelCommit for ~1000
-    // frames against a drone separated by a mineral tile - edge
-    // range said in reach, BW center reach whiffed forever; and
-    // cloaked targets the hull cannot attack must not count).
+    // Isolation counts EVERY living ground melee enemy (review
+    // fix): within3/within2 measure "alone on the doorstep", and
+    // an unreachable or undetectable pack-mate still breaks the
+    // isolation - filtering first committed the hull into packs.
+    // Reachability + canAttack gate only the CHOSEN target below
+    // (review fix 2026-12-26, PvZ trace: zealot claimed DuelCommit
+    // ~1000 frames against a drone behind a mineral tile - edge
+    // range said in reach, BW center reach whiffed forever).
     val meleeEnemies = unit.matchups.enemies.view.filter(e =>
-      e.alive && e.isEnemyOf(unit) && ! e.unitClass.isFlyer && e.unitClass.melee &&
-        unit.canAttack(e) &&
-        Combat.meleeReachable(
-          centerDistPx = unit.pixelDistanceCenter(e.pixel),
-          rangePx = unit.pixelRangeAgainst(e),
-          ownDimMax = unit.unitClass.dimensionMax,
-          targetDimMax = e.unitClass.dimensionMax))
+      e.alive && e.isEnemyOf(unit) && ! e.unitClass.isFlyer && e.unitClass.melee)
     val within3 = meleeEnemies.filter(unit.pixelDistanceEdge(_) <= 3 * 32).toSeq
     val within2 = within3.filter(unit.pixelDistanceEdge(_) <= 2 * 32).toSeq
     if (Combat.duelCommitApplies(
@@ -62,7 +59,17 @@ object DuelCommit extends Action with UnitBehavior {
       // Weakest foe inside 2 tiles takes the swing (classic case:
       // the single enemy; shielded case: faster kill, less return dps).
       // Nonempty here: the kernel only holds with an enemy inside 2.
+      // Reachability gate on the pick only: BW center reach +
+      // detection-aware canAttack - if the weakest foe cannot
+      // actually be hit from here (mineral tile between, cloaked),
+      // no claim; Combat's tile-path owns the chase around it.
       val target = within2.minBy(t => (t.totalHealth, unit.pixelDistanceEdge(t)))
+      if ( ! unit.canAttack(target) ||
+        ! Combat.meleeReachable(
+          centerDistPx = unit.pixelDistanceCenter(target.pixel),
+          rangePx = unit.pixelRangeAgainst(target),
+          ownDimMax = unit.unitClass.dimensionMax,
+          targetDimMax = target.unitClass.dimensionMax)) return
       // Already committed to this exact foe (review fix 2026-12-25,
       // Crona trace: zealots hung at DuelCommit-only chains for
       // 1000+ frames): register the target for Combat follow-through
