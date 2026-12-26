@@ -31,7 +31,9 @@ object DuelCommit extends Action with UnitBehavior {
     if (Protoss.DarkTemplar(unit)) return
     if (unit.totalHp <= Combat.duelCommitMinHp) return
     if (unit.cooldownLeft > Combat.duelCommitMaxCooldown) return
-    if (unit.combatEval() < Combat.duelCommitMinCombatEval) return
+    val eval = unit.combatEval()
+    if (eval < Combat.duelCommitMinCombatEval) return
+
 
     // Isolation counts EVERY living ground melee enemy (review
     // fix): within3/within2 measure "alone on the doorstep", and
@@ -50,7 +52,7 @@ object DuelCommit extends Action with UnitBehavior {
       totalHp = unit.totalHp,
       shieldWound = unit.shieldWound,
       cooldownLeft = unit.cooldownLeft,
-      combatEval = unit.combatEval(),
+      combatEval = eval,
       meleeEnemiesWithin3 = within3.size,
       meleeEnemiesWithin2 = within2.size,
       weakestEnemyHp = within2.map(_.totalHealth).reduceOption(_ min _).getOrElse(Int.MaxValue),

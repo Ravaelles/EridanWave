@@ -28,6 +28,12 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   var restrained            : Boolean = false
   var restrainedFrames      : Double  = 0.0
   var technique             : Technique = Fight
+  // Previous Combat frame's final technique (review fix M2):
+  // squad-level readers (choke-retreat / retreat-follow) read THIS
+  // uniform last-frame vintage for every mate, never the live
+  // technique field (this-frame for processed mates, stale for the
+  // rest - the verdict depended on iteration order).
+  var lastFrameTechnique    : Technique = Fight
   var framesUntilShot       : Int = Forever()
   var framesToPokeTarget    : Option[Int] = None
   var idealTargetDistance   : Double = _
@@ -106,6 +112,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // while the formation hold forbids breaking. Diagnostic only;
     // env-gated inside (ERIDANWAVE_DETACHED_AUDIT=1). Keep the call.
     if (Debugging.DetachedUnitAudit.enabled) Debugging.DetachedUnitAudit.audit(unit)
+    lastFrameTechnique = technique
   }
   def innerPerform(): Unit = {
     if (unit.agent.toAttack.isEmpty) {
@@ -150,13 +157,18 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // the base they guard. The rich-army hold overrides it too:
     // at 190+ supply / 1200+ minerals nothing completes a retreat
     // it started before the bank filled (owner order 2026-12-25).
+    // Suicide runs and canFlee=false orders override it as well
+    // (review fix M1): the chain above chose Fight/Walk deliberately
+    // for them - the latch must not flip an ordered stand or a
+    // building suicide back into Flee.
     if (technique == Flee) {
       if (fleeStartFrame == Int.MinValue) fleeStartFrame = With.frame
     } else {
       val latched = fleeStartFrame != Int.MinValue && FightOrFlee.retreatLatched(
         framesSinceFleeStart = With.frame - fleeStartFrame,
         threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
-        committed = FightOrFlee.committedToStatic(unit) || FightOrFlee.homeLastLine(unit) || FightOrFlee.richArmyHold(unit))
+        committed = FightOrFlee.committedToStatic(unit) || FightOrFlee.homeLastLine(unit) || FightOrFlee.richArmyHold(unit)
+          || FightOrFlee.suicideVsBuilding(unit) || ! unit.intent.canFlee)
       if (latched) technique = Flee
       else fleeStartFrame = Int.MinValue
     }

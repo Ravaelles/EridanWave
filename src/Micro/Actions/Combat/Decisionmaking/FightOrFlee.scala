@@ -374,14 +374,17 @@ object FightOrFlee extends Action {
       .getOrElse(1 + unit.matchups.allies.count(a => a.alive && a.unitClass.isWarrior && a.unitClass.melee))
 
   def enemyMeleeCount(unit: FriendlyUnitInfo): Int = {
-    // Squad TARGETS (ranked around the vicinity), not the raw enemy
-    // set: attack squads carry their fight in targets, and battle
-    // membership flickers at zone edges (the 3-frame Engage windows
-    // in the UMS rerun). Targets are stable while the vicinity is.
-    val fromSquad = unit.squad.map(squad => squad.targets.getOrElse(squad.enemies)
-      .count(e => e.alive && ! e.unitClass.isFlyer && e.unitClass.melee)).getOrElse(0)
-    if (fromSquad > 0) fromSquad
-    else unit.matchups.enemies.count(e => e.alive && e.isEnemyOf(unit) && ! e.unitClass.isFlyer && e.unitClass.melee)
+    // ONE pool per squad availability (review fix M3): squad TARGETS
+    // (ranked around the vicinity) when in a squad - stable while
+    // the vicinity is, unlike flickering battle membership (the
+    // 3-frame Engage windows in the UMS rerun) - else the global
+    // matchup pool. The old availability switch (squad count 0 ->
+    // global pool) flipped the verdict as targets emptied/refilled
+    // mid-duel. isEnemyOf filters every pool alike.
+    unit.squad.map(squad => squad.targets.getOrElse(squad.enemies)
+      .count(e => e.alive && e.isEnemyOf(unit) && ! e.unitClass.isFlyer && e.unitClass.melee))
+      .getOrElse(unit.matchups.enemies.count(e =>
+        e.alive && e.isEnemyOf(unit) && ! e.unitClass.isFlyer && e.unitClass.melee))
   }
 
   /** Squad-retreat-follow kernel (pure counts for the suite):
@@ -409,8 +412,11 @@ object FightOrFlee extends Action {
 
     val squad = unit.squad.getOrElse(return false)
 
+    // Last-frame technique vintage for every mate (review fix M2),
+    // and OTHER warriors only: the evaluating hull's own last-frame
+    // Flee must not self-sustain the squad verdict.
     val retreating = squad.units.count(u2 =>
-      u2.alive && u2.unitClass.isWarrior && u2.agent.combat.technique == Techniques.Flee)
+      u2.id != unit.id && u2.alive && u2.unitClass.isWarrior && u2.agent.combat.lastFrameTechnique == Techniques.Flee)
     if (retreating < 1) return false
 
     val centroid = squad.centroidGround
@@ -432,7 +438,9 @@ object FightOrFlee extends Action {
     if ( ! unit.unitClass.isWarrior || ! unit.unitClass.melee) return false
     val ranged = unit.squad.map(_.units.view
       .filter(u2 => u2.alive && u2.unitClass.isWarrior && u2.unitClass.ranged && u2.id != unit.id)).getOrElse(Seq.empty)
-    val retreating = ranged.count(_.agent.combat.technique == Techniques.Flee)
+    // Last-frame vintage (review fix M2): uniform across mates
+    // regardless of this-frame processing order.
+    val retreating = ranged.count(_.agent.combat.lastFrameTechnique == Techniques.Flee)
     squadRetreatFollowApplies(isMeleeWarrior = true, rangedSquadmates = ranged.size, rangedRetreating = retreating)
   }
 
