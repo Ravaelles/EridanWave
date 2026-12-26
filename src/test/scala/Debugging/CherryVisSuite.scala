@@ -78,6 +78,28 @@ class CherryVisSuite extends AnyFunSuite {
     assert(long.size == 10 && long.forall(_.length == 60))
   }
 
+  test("half-minute ticks mark every thirty seconds of chart width") {
+    // Owner order 2026-12-26: x-axis labels every half minute.
+    // 120s over 60 cols: ticks at 30/60/90/120s -> cols 15/30/45/59(clamped)
+    val ticks = Debugging.CherryVis.CherryVis.halfMinuteTicks(totalSeconds = 120, width = 60)
+    assert(ticks.length == 60)
+    assert(ticks(15) == '|' && ticks(30) == '|' && ticks(45) == '|' && ticks(59) == '|')
+    assert(ticks.count(_ == '|') == 4)
+    // short games: no half minute reached, no ticks (but still sized)
+    val short = Debugging.CherryVis.CherryVis.halfMinuteTicks(totalSeconds = 20, width = 60)
+    assert(short.length == 60 && !short.contains('|'))
+    assert(Debugging.CherryVis.CherryVis.halfMinuteTicks(totalSeconds = 0).isEmpty)
+  }
+
+  test("PNG x labels step every thirty seconds, widening on narrow plots") {
+    assert(Debugging.CherryVis.CherryVis.xAxisLabelSeconds(totalSeconds = 0, plotWidthPx = 1120) == Seq(0))
+    assert(Debugging.CherryVis.CherryVis.xAxisLabelSeconds(totalSeconds = 90, plotWidthPx = 1120) == Seq(0, 30, 60, 90))
+    // 30 min on 1120px: 30s spacing = 19px, 60s = 37px, both < 44
+    // -> step widens to 90s (56px)
+    val long = Debugging.CherryVis.CherryVis.xAxisLabelSeconds(totalSeconds = 1800, plotWidthPx = 1120)
+    assert(long.head == 0 && long(1) == 90 && long.last == 1800)
+  }
+
   test("buildings never record a first-seen (owner order)") {
     assert( ! Debugging.CherryVis.CherryVis.shouldRecordFirstSeen(isBuilding = true))
     assert(Debugging.CherryVis.CherryVis.shouldRecordFirstSeen(isBuilding = false))

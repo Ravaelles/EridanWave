@@ -94,14 +94,41 @@ object CherryVis {
   def samplingDue(frame: Int, lastSampledFrame: Option[Int]): Boolean =
     frame % 24 == 0 && !lastSampledFrame.contains(frame)
 
+  /** Half-minute tick row (pure seconds for the suite, owner
+    * order 2026-12-26): '|' at every 30s column of a `width`-wide
+    * chart spanning totalSeconds - the text chart's x-axis. */
+  def halfMinuteTicks(totalSeconds: Int, width: Int = 60): String = {
+    if (totalSeconds <= 0 || width <= 0) return ""
+
+    val ticks = (30 to totalSeconds by 30).map(sec =>
+      math.min(width - 1, sec * width / totalSeconds)).toSet
+    (0 until width).map(col => if (ticks.contains(col)) '|' else ' ').mkString
+  }
+
+  /** X-axis label seconds (pure numbers for the suite, owner order
+    * 2026-12-26): labels every 30 seconds, widening the step when
+    * the plot is too narrow for 30s spacing (min 44px per label). */
+  def xAxisLabelSeconds(totalSeconds: Int, plotWidthPx: Int): Seq[Int] = {
+    if (totalSeconds <= 0) return Seq(0)
+
+    var step = 30
+    while (step < totalSeconds && plotWidthPx.toDouble * step / totalSeconds < 44.0) step += 30
+    (0 to totalSeconds by step).toSeq
+  }
+
   /** End-of-game trend lines (display, owner order 2026-12-26):
     * the supply chart only, ten text rows tall (the army series
     * lives in trend.png beside the other trend files, two lines
-    * on one chart). Empty when nothing sampled. */
+    * on one chart), with a half-minute tick row under it. Empty
+    * when nothing sampled. */
   def trendLines: Seq[String] =
     if (supplySeries.isEmpty) Seq.empty
-    else Seq(f"trend-supply min=${supplySeries.min} max=${supplySeries.max} (supply only; army strength is in trend.png)") ++
-      sparklineTall(supplySeries)
+    else {
+      val totalSeconds = sampledFrames.lastOption.map(_ / 24).getOrElse(supplySeries.size)
+      Seq(f"trend-supply min=${supplySeries.min} max=${supplySeries.max} (supply only; army strength is in trend.png)") ++
+        sparklineTall(supplySeries) ++
+        Seq(halfMinuteTicks(totalSeconds))
+    }
 
   /** Trend CSV (pure rows for the suite): header + one row per sample. */
   def trendCsv(frames: Seq[Int], supply: Seq[Int], army: Seq[Int], minerals: Seq[Int]): String = {
@@ -173,10 +200,12 @@ object CherryVis {
       g.setColor(java.awt.Color.BLACK)
       g.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 12))
       val stampSeconds = sampledFrames.lastOption.getOrElse(0) / 24
-      for (i <- 0 to 6) {
-        val seconds = stampSeconds * i / 6
+      // X labels every 30 seconds (owner order 2026-12-26), step
+      // widened by the kernel when the plot is too narrow for 30s.
+      xAxisLabelSeconds(stampSeconds, plotW).foreach { seconds =>
         val label = f"${seconds / 60}:${seconds % 60}%02d"
-        g.drawString(label, left + plotW * i / 6 - 14, top + plotH + 18)
+        val x = if (stampSeconds <= 0) left else left + (plotW.toDouble * seconds / stampSeconds).toInt
+        g.drawString(label, x - 14, top + plotH + 18)
       }
       def drawSeries(series: Seq[Int], color: java.awt.Color): Unit = {
         if (series.isEmpty) return
