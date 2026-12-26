@@ -200,6 +200,16 @@ trait MacroCounting {
 
   def enemies(matchers: UnitFilter*): Int =  With.units.countEnemy(IsAny(matchers: _*))
 
+  /** Live-presence enemy count (review fix M7): alive AND
+    * likelyStillThere under the matchers - tracker-presence counts
+    * (enemies()) keep unseen-dead hulls (mutalisks that died in fog)
+    * counting toward floors/stops indefinitely. Presence doctrine
+    * (cannon floor, zealot stop, choke drop) reads THIS pool. */
+  def liveEnemies(matchers: UnitFilter*): Int = {
+    val any = IsAny(matchers: _*)
+    With.units.enemy.count(e => e.alive && e.likelyStillThere && any(e))
+  }
+
   def enemiesHave(matchers: UnitFilter*): Boolean = matchers.exists(With.units.existsEnemy(_))
 
   def enemiesComplete(matchers: UnitFilter*): Int = With.units.countEnemy(IsAll(IsComplete, IsAny(matchers: _*)))
@@ -394,10 +404,11 @@ trait MacroCounting {
     else 0
 
   /** Live enemy air units that can shoot ground workers (count seam):
-    * tracked pool, presence-based like enemies(Mutalisk) - the floor
-    * starts building on first sighting, before workers take damage. */
+    * presence-based (the floor starts building on first sighting,
+    * before workers take damage) over the likelyStillThere pool
+    * (review fix M7: unseen-dead air must not hold the floor up). */
   def enemyAirAntiGroundCount: Int =
-    With.units.enemy.count(e => e.alive && e.unitClass.isFlyer && e.unitClass.attacksGround)
+    With.units.enemy.count(e => e.alive && e.likelyStillThere && e.unitClass.isFlyer && e.unitClass.attacksGround)
 
   /** Rich-bank cannon floor line, in minerals (owner order
     * 2026-12-26): past two thousand banked minerals idle wealth

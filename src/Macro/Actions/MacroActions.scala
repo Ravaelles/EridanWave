@@ -70,12 +70,9 @@ trait MacroActions extends MacroCounting {
     With.scheduler.request(this, RequestAutosupply)
   }
   def pump(unitClass: UnitClass, maximumTotal: Int = 400, maximumConcurrently : Int = 400): Unit = {
-    // Mutalisk transition (owner order 2026-12-23): with gas banked
-    // past 150 and live mutalisks at tier one, zealot pumps stop -
-    // dragoons take the gates instead.
-    if ( ! stopsZealotProduction(unitClass == Protoss.Zealot, enemies(Zerg.Mutalisk), gas)) {
-      Pump(unitClass, maximumTotal, maximumConcurrently)
-    }
+    // Mutalisk zealot-stop lives in Pump itself (review fix M13 -
+    // single choke for pump and pumpRatio paths alike).
+    Pump(unitClass, maximumTotal, maximumConcurrently)
   }
   def pumpWorkers(oversaturate: Boolean = false, maximumTotal: Int = 75, maximumConcurrently: Int = 2): Unit = {
     val builderCount = ?(With.self.isTerran, 3, ?(With.self.isZerg, 2, 0))
@@ -226,14 +223,19 @@ trait MacroActions extends MacroCounting {
     * the same tick adds on top of this floor (FE/GateCore formulas
     * already exceed it). */
   def ensureBaseDefenseMinimums(): Unit = {
-    if (With.self.isProtoss) {
+    // umsMode guard (review fix M8): baseless duel maps have no
+    // macro economy to floor cannons from - same absent-input
+    // exemption bankFloor/expandWhenBanked/extender already carry.
+    if (With.self.isProtoss && ! With.umsMode) {
       val minimum = minimumCannonsPerBase(enemyAirAntiGroundCount)
       With.geography.ourBases.foreach { base =>
         val completed = base.ourUnits.count(u => Protoss.PhotonCannon(u) && u.complete)
         val target = cannonTargetForBase(
           airMinimum = minimum,
           minerals = With.self.minerals,
-          baseHasMinerals = base.minerals.nonEmpty,
+          // Rich floor keys on a base still actually mining
+          // (review fix): one patch left does not earn three cannons.
+          baseHasMinerals = isMiningBase(base),
           // Per-base read (review fix): a mutalisk proven at the
           // natural no longer raises every other base's floor -
           // the criterion is local to the base it hit.
@@ -271,8 +273,12 @@ trait MacroActions extends MacroCounting {
     * guard names the absent input: UMS duel maps have no macro
     * economy to bank from (rule 39). */
   def expandWhenBanked(): Unit = {
+    // Cap counts COMPLETE town halls (review fix): ourBases.size
+    // spends the cap on mined-out bases - the motivating Crona
+    // case (banked wealth, three bases, one mined out).
+    val completeTownHalls = With.geography.ourBases.count(_.townHall.exists(_.complete))
     if ( ! With.umsMode
-      && expansionFallbackApplies(With.self.minerals, With.geography.ourBases.size)) {
+      && expansionFallbackApplies(With.self.minerals, completeTownHalls)) {
       expandOnce("Banked minerals")
     }
   }

@@ -252,7 +252,9 @@ object JudgmentModifiers {
     if (pixelFoe.zone.bases.exists(With.geography.ourBasesAndSettlements.contains))                       return None
     if (pixelFoe.pixelDistance(edge.get.pixelCenter) + edge.get.radiusPixels < battle.us.maxRangeGround)  return None
 
-    val enemyMutalisks = With.units.countEnemy(Zerg.Mutalisk)
+    // Live-presence pool (review fix M7): unseen-dead mutalisks
+    // must not keep dropping the choke modifier.
+    val enemyMutalisks = Macro.Facts.MacroFacts.liveEnemies(Zerg.Mutalisk)
     if (chokeDroppedUnderMutalisks(enemyMutalisks))                                                           return None
 
     val badness   = edge.get.badness(battle.us, pixelUs.zone)

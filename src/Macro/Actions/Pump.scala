@@ -3,7 +3,7 @@ package Macro.Actions
 import Lifecycle.With
 import Macro.Facts.MacroFacts
 import Macro.Requests.RequestUnit
-import ProxyBwapi.Races.Zerg
+import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitClasses.UnitClass
 import Utilities.?
 
@@ -21,6 +21,13 @@ object Pump {
         && unitClass.buildUnitsBorrowed.forall(With.units.existsOurs(_)))
 
     if ( ! canBuild) return
+
+    // Mutalisk zealot-stop at the single pump choke (review fix
+    // M13: MacroActions.pumpRatio -> PumpRatio -> Pump bypassed the
+    // wrapper guard entirely). One-off get/once requests are not
+    // pumps and keep their immediate semantics.
+    if (MacroFacts.stopsZealotProduction(
+      unitClass == Protoss.Zealot, MacroFacts.liveEnemies(Zerg.Mutalisk), With.self.gas)) return
 
     lazy val builders = With.macroCounts.oursExtant(builderClass)
     lazy val hatches  = With.macroCounts.oursExtant(Zerg.Hatchery)

@@ -105,7 +105,10 @@ object EmergencyCannonExtender extends MacroActions {
         attackedRecently(With.framesSince(u.lastFrameTakingDamage))).map(_.pixel).toSeq
     if (attacked.isEmpty) return
 
-    val cannonsInProduction = With.units.ours.count(u => Protoss.PhotonCannon(u) && ! u.complete)
+    // Affordability counts THIS base's in-production cannons
+    // (review fix M14): production at another base must not block
+    // this base's emergency cannon.
+    val cannonsInProduction = threatenedBase.ourUnits.count(u => Protoss.PhotonCannon(u) && ! u.complete)
     if ( ! affordable(With.self.minerals, cannonsInProduction)) return
 
     // Hard per-base ceiling (owner order 2026-12-26): a base
@@ -162,6 +165,14 @@ object EmergencyCannonExtender extends MacroActions {
   // every frame before reuse).
   private var rememberedDtId: Int = -1
   private var rememberedTile: Option[Tile] = None
+
+  /** Per-game reset (review fix M14): wired into CherryVis.initialize
+    * with the other memos - a stale pick must not survive into the
+    * next game of a reused JVM (ladder/scbw sessions). */
+  def reset(): Unit = {
+    rememberedDtId = -1
+    rememberedTile = None
+  }
 
   /** Powered read (seam): every footprint tile of the foundation
     * sits in a psi field. */
