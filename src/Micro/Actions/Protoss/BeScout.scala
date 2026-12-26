@@ -1,7 +1,9 @@
 package Micro.Actions.Protoss
 
+import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Points.Pixel
+import Micro.Actions.Combat.Maneuvering.AirFlee
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -75,7 +77,7 @@ object BeScout {
     if ( ! criticalLatched(unit.id, unit.shieldPoints)) return false
 
     val foes = unit.matchups.enemies.view.filter(e =>
-      e.alive && AliveEnemyTargets.isValidTargetFor(unit, e) && e.unitClass.canAttack(unit.unitClass)).toSeq
+      e.alive && AliveEnemyTargets.isValidTargetFor(unit, e) && e.canAttack(unit)).toSeq
     if (foes.isEmpty) return false
 
     val nearest = foes.reduceOption((a, b) => if (unit.pixelDistanceEdge(a) <= unit.pixelDistanceEdge(b)) a else b).get
@@ -87,8 +89,20 @@ object BeScout {
       return true
     }
 
+    // Corner-guarded flee through the shared AirFlee mechanism
+    // (review fix M19): same nearest-foe ray and ring distance as
+    // fleeDest, slid out of map-corner trap squares. Zero center
+    // distance to the foe never claims a move-to-self.
+    if (unit.pixel.pixelDistance(nearest.pixel) <= 0) return false
+
     unit.agent.act("ScoutFlee")
-    val dest = fleeDest(nearest.pixel, unit.pixel, nearestTiles).clamp(32)
+    val dest = AirFlee.fleeScored(
+      unit.pixel,
+      Seq((nearest.pixel, -nearestTiles)),
+      _ => true,
+      (fleeRangeTiles - nearestTiles) * 32.0,
+      With.mapPixelWidth,
+      With.mapPixelHeight).getOrElse(fleeDest(nearest.pixel, unit.pixel, nearestTiles).clamp(32))
     unit.agent.decision.set(dest)
     Commander.move(unit)
 

@@ -133,11 +133,36 @@ object BeDetector {
 
   def reset(): Unit = {
     overmindSpots.clear()
+    templarLatch.reset()
     DetectorSpread.reset()
   }
 
   def run(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Observer(unit) || ! unit.canMove || ! unit.ready) return false
+
+    // Latch polls at frame top (review fix A5): standoff and
+    // templar-watch latches evaluate on EVERY run() call, whatever
+    // claiming leg owns the frame below - claim-gated polling froze
+    // holds stale (a seniority flip orphaned the old eye's key;
+    // earlier claiming legs starved the standoff release edge).
+    val nearestDetectorTop = Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.visible && e.unitClass.isDetector && ! e.unitClass.isBuilding))(e => unit.pixelDistanceEdge(e))
+    val detDistTop = nearestDetectorTop.map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    val detSightTop = nearestDetectorTop.map(_.sightPixels * Maff.inv32).getOrElse(0.0)
+    val standOffTop = DetectorSpread.standOffLatched(unit.id, detDistTop, detSightTop, nearestDetectorTop.isDefined)
+
+    val templarHearts = With.geography.ourBases.map(_.heart.center)
+    def distToNearestBaseTop(t: UnitInfo): Double =
+      templarHearts.view.map(h => t.tile.groundPixels(h) * Maff.inv32)
+        .reduceOption((a: Double, b: Double) => Math.min(a, b)).getOrElse(Double.PositiveInfinity)
+    val templarBladeTop =
+      if (templarHearts.isEmpty) None
+      else Maff.minBy(With.units.enemy.view.filter(e =>
+        e.alive && e.likelyStillThere && Protoss.DarkTemplar(e)))(distToNearestBaseTop)
+    val templarBladeTilesTop = templarBladeTop.map(distToNearestBaseTop).getOrElse(Double.PositiveInfinity)
+    val templarFollowTop =
+      if (templarHearts.isEmpty) false
+      else templarLatch(unit.id, templarInRange(templarBladeTilesTop), templarReleased(templarBladeTilesTop))
 
     // Static guns supreme (EriWave2 AirStaticStandoff): no eye
     // ever closes inside 8 tiles of a gun building it is not
@@ -157,19 +182,10 @@ object BeDetector {
 
     // Templar watch: the senior eye sticks to the DT nearest any of
     // our bases while one works inside twenty ground tiles of it.
-    if (isSeniorEye(unit) && With.geography.ourBases.nonEmpty) {
-      val hearts = With.geography.ourBases.map(_.heart.center)
-      def distToNearestBase(t: UnitInfo): Double =
-        hearts.view.map(h => t.tile.groundPixels(h) * Maff.inv32)
-          .reduceOption((a: Double, b: Double) => Math.min(a, b)).getOrElse(Double.PositiveInfinity)
-      val blade = Maff.minBy(With.units.enemy.view.filter(e =>
-        e.alive && e.likelyStillThere && Protoss.DarkTemplar(e)))(distToNearestBase)
-      val bladeTiles = blade.map(distToNearestBase).getOrElse(Double.PositiveInfinity)
-      val follow = templarLatch(unit.id, templarInRange(bladeTiles), templarReleased(bladeTiles))
-      if (follow && blade.isDefined) {
-
-        return claimMove(unit, blade.get.pixel, "ObserverTemplarFollow")
-      }
+    // (Latch polled at frame top for every eye - review fix A5;
+    // only the senior eye claims.)
+    if (isSeniorEye(unit) && templarFollowTop && templarBladeTop.isDefined) {
+      return claimMove(unit, templarBladeTop.get.pixel, "ObserverTemplarFollow")
     }
 
     // Invisible-enemy follow (owner order 2026-12-24): Spot's
@@ -235,19 +251,14 @@ object BeDetector {
     // detectors stay with the gun leg. Gated on a real anti-air
     // threat nearby (owner order 2026-12-26): no enemy gun that
     // can hit the eye within ten tiles, no standoff claim at all.
-    val nearestDetector = Maff.minBy(With.units.enemy.view.filter(e =>
-      e.alive && e.visible && e.unitClass.isDetector && ! e.unitClass.isBuilding))(e => unit.pixelDistanceEdge(e))
-    val detDistTiles = nearestDetector.map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
-    val detSightTiles = nearestDetector.map(_.sightPixels * Maff.inv32).getOrElse(0.0)
-    val detVisible = nearestDetector.isDefined
-    // Latch evaluated EVERY frame, detector or not (review fix):
-    // with no detector present detVisible=false drives the release
-    // edge, so a stale hold can never meet the next detector. The
-    // AA gate decides only the CLAIM. The AA sweep runs only when
-    // latched (same verdict, no full-enemy scan otherwise) and uses
-    // the INSTANCE canAttack read - a gun class that cannot hit a
-    // cloaked observer must not trigger the standoff.
-    val latched = DetectorSpread.standOffLatched(unit.id, detDistTiles, detSightTiles, detVisible)
+    // Latch polled at frame top (standOffTop); the AA gate decides
+    // only the CLAIM. The AA sweep runs only when latched (same
+    // verdict, no full-enemy scan otherwise) and uses the INSTANCE
+    // canAttack read - a gun class that cannot hit a cloaked
+    // observer must not trigger the standoff.
+    val nearestDetector = nearestDetectorTop
+    val detSightTiles = detSightTop
+    val latched = standOffTop
     val nearestAntiAirTiles = if (latched)
       With.units.enemy.view
         .filter(e => e.alive && e.likelyStillThere && e.canAttack(unit))
@@ -352,8 +363,10 @@ object BeDetector {
     * any enemy that can hit it, on the reach-aware wound margin -
     * blended squad-ward per the weights above. */
   private def fleeAttackers(unit: FriendlyUnitInfo): Boolean = {
+    // Instance canAttack (review fix M16): a gun CLASS that cannot
+    // hit this cloaked eye (no detection coverage) must not flee it.
     val foes = With.units.enemy.view.filter(e =>
-      e.alive && e.likelyStillThere && e.unitClass.canAttack(unit.unitClass)).toSeq
+      e.alive && e.likelyStillThere && e.canAttack(unit)).toSeq
     val marginTiles = AirFlee.reachMarginTiles(
       unit.woundPercent(),
       marginLowTiles,
@@ -418,7 +431,7 @@ object BeDetector {
     if ( ! unit.visibleToOpponents) return false
 
     val attackers = With.units.enemy.view.filter(e =>
-      e.alive && e.likelyStillThere && e.unitClass.canAttack(unit)).map(_.pixel).toSeq
+      e.alive && e.likelyStillThere && e.canAttack(unit)).map(_.pixel).toSeq
     if (attackers.isEmpty) return false
 
     val centroid = Maff.centroid(attackers)
@@ -439,14 +452,21 @@ object BeDetector {
   /** Observer keep-off (EriWave2): never close inside eleven tiles
     * of a Science Vessel; back straight out instead. */
   private def keepOffVessels(unit: FriendlyUnitInfo): Boolean = {
-    Maff.minBy(With.units.enemy.view.filter(e =>
+    val vessel = Maff.minBy(With.units.enemy.view.filter(e =>
       e.alive && e.visible && Terran.ScienceVessel(e)))(unit.pixelDistanceEdge)
-      .exists(vessel => {
-        val distTiles = unit.tileDistanceEdge(vessel)
-        if (DetectorSpread.standOffVesselLatched(unit.id, distTiles, detectorVisible = vessel.visible)) {
-          claimMove(unit, DetectorSpread.standOffVessel(unit.pixel, vessel.pixel).clamp(32), "ObserverVesselKeepOff")
+    vessel match {
+      case Some(v) =>
+        val distTiles = unit.tileDistanceEdge(v)
+        if (DetectorSpread.standOffVesselLatched(unit.id, distTiles, detectorVisible = v.visible)) {
+          claimMove(unit, DetectorSpread.standOffVessel(unit.pixel, v.pixel).clamp(32), "ObserverVesselKeepOff")
         } else false
-      })
+      case None =>
+        // Release poll (review fix A5): with no vessel in sight the
+        // latch must still see its release edge, not freeze latched
+        // until the next vessel wanders in.
+        DetectorSpread.standOffVesselLatched(unit.id, Double.PositiveInfinity, detectorVisible = false)
+        false
+    }
   }
 
   private def friendlyWarriors(unit: FriendlyUnitInfo): Seq[FriendlyUnitInfo] =

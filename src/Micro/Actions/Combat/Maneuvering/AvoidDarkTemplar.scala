@@ -97,14 +97,23 @@ object AvoidDarkTemplar {
     * every hull class - memories lie about the exact pixel. */
   val unseenBonusTiles: Double = 0.5
 
-  def act(unit: FriendlyUnitInfo): Boolean =
+  def act(unit: FriendlyUnitInfo): Boolean = {
+    // One worker dodge home (review fix M4): WorkerAvoidDT (latched
+    // heart-rally) owns workers and already ran at the top of
+    // Fight.perform; this leg is the warrior/dragoon dodge only.
+    if (unit.isWorker) return false
+
     AvoidUnseenKillers.nearestKillerSeen(unit, Protoss.DarkTemplar(_)).exists(killer =>
       if (fightableBlade(killer.detected)) fleeSeen(unit, killer)
       else fleeUnseen(unit, killer))
+  }
 
   private def fleeUnseen(unit: FriendlyUnitInfo, killer: ProxyBwapi.UnitInfo.UnitInfo): Boolean =
     if (Protoss.Dragoon(unit)) fleeDragoon(unit, killer, unseenBonusTiles)
-    else AvoidUnseenKillers.avoid(unit, Protoss.DarkTemplar(_), avoidTilesFor(unit.isWorker) + unseenBonusTiles, fleeTiles, "AvoidDT")
+    // Same killer instance enterCondition gated on (review fix):
+    // the old avoid() re-picked via the invisible-only pool, so the
+    // fled blade could differ from the triggering blade.
+    else AvoidUnseenKillers.fleeFrom(unit, killer, avoidTilesFor(unit.isWorker) + unseenBonusTiles, fleeTiles, "AvoidDT")
 
   private def fleeSeen(unit: FriendlyUnitInfo, killer: ProxyBwapi.UnitInfo.UnitInfo): Boolean =
     if ( ! answersDetected(unit.isWorker, Protoss.Zealot(unit), unit.totalHealth, unit.cooldownLeft)) false

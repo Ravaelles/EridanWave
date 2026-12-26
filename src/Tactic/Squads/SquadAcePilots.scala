@@ -43,9 +43,9 @@ class SquadAcePilots extends Squad {
 
   // Per-hull hunt intents (STATUS4 C1): Combat executes its own
   // Dogfight/Reposition micro on these targets - this leg only
-  // chooses targets and termini per hull, after squad tasking.
-  // AceChill still shelters the wing when the enemy fleet outmatches
-  // ours: hunt legs never override that verdict (owner decision).
+  // chooses targets and termini per hull, after squad tasking, and
+  // only under hunt activities (huntAllowed): tasked activities
+  // (monitor/help/escort/air2air/bombing/chill) keep their intents.
   private def huntIntentLegs(): Unit = {
     if ( ! SquadAcePilots.huntAllowed(activity)) return
 
@@ -204,10 +204,19 @@ class SquadAcePilots extends Squad {
 object SquadAcePilots {
 
   /** AceChill: shelter with the ground army while the enemy fleet
-    * outmatches ours - hunt legs stand down for it (pure flags
-    * for the suite). */
+    * outmatches ours (pure flags for the suite). */
   val chillActivity: String = "AceChill"
 
+  /** Hunt-leg activities (review fix M15): per-hull prey picks run
+    * only where hunting IS the task - AceHunt (snipe the known
+    * flier) and AceExplore ("explore, and snipe"). Every tasked
+    * activity keeps its own squad tasking: AceMonitor explicitly
+    * targets nothing, AceHelpSquad/AceCloakDT/AceEscortDrop follow
+    * their squads, AceAir2Air fights the division targets,
+    * Bombing bombs, AceChill shelters. (Was chill-exclusion: hunt
+    * legs overwrote all of those intents whenever prey existed.) */
+  val huntActivities: Set[String] = Set("AceHunt", "AceExplore")
+
   def huntAllowed(activity: String): Boolean =
-    activity != chillActivity
+    huntActivities.contains(activity)
 }

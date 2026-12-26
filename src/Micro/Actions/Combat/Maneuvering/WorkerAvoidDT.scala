@@ -110,7 +110,10 @@ object WorkerAvoidDT {
     val away = own.project(dtPixel, -fleeTiles * 32.0)
     val ownBladeDist = own.pixelDistance(dtPixel)
     baseHearts.view
-      .filter(heart => heart.pixelDistance(dtPixel) > ownBladeDist)
+      // >= (review fix): a worker standing ON its own heart (equal
+      // distance) keeps that heart - strict > disqualified it and
+      // rallied the miner to a far expansion instead.
+      .filter(heart => heart.pixelDistance(dtPixel) >= ownBladeDist)
       .reduceOption((a, b) => if (own.pixelDistance(a) <= own.pixelDistance(b)) a else b)
       .getOrElse(away)
   }

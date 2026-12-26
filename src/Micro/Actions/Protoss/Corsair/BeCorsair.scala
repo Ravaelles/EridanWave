@@ -3,6 +3,7 @@ package Micro.Actions.Protoss.Corsair
 import Lifecycle.With
 import Mathematics.{Maff, Separation}
 import Mathematics.Points.Pixel
+import Micro.Actions.Combat.Maneuvering.AirFlee
 import Micro.Agency.Commander
 import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
@@ -184,6 +185,7 @@ object BeCorsair {
     stillByUnit.clear()
     lastPixelByUnit.clear()
     fleeingLatch.reset()
+    dancing.reset()
   }
 
   def run(unit: FriendlyUnitInfo): Boolean = {
@@ -211,11 +213,22 @@ object BeCorsair {
       .reduceOption(_ max _).getOrElse(0.0)
     val triggerTiles = fleeTriggerTiles(worstThreatRangeTiles, unit.woundPercentBonus(0.0, 10.0))
     val focus = fleeFocus(unit.pixel, threats.map(_.pixel))
-    if (fleeLatched(unit.id, nearestThreatTiles, triggerTiles) && focus.isDefined) {
-      val dest = focus.get.project(unit.pixel, focus.get.pixelDistance(unit.pixel) + 10 * 32.0).clamp(32)
-      unit.agent.act("CorsairFlee")
-      unit.agent.decision.set(dest)
-      Commander.move(unit)
+    // Corner-guarded flee through the shared AirFlee mechanism
+    // (review fix M19): same centroid focus and margin as the old
+    // hand-rolled ray, now slid out of map-corner trap squares.
+    // Zero distance to the focus never claims a move-to-self.
+    if (fleeLatched(unit.id, nearestThreatTiles, triggerTiles) && focus.exists(f => unit.pixel.pixelDistance(f) > 0)) {
+      AirFlee.fleeScored(
+        unit.pixel,
+        Seq((focus.get, 0.0)),
+        _ => true,
+        unit.pixel.pixelDistance(focus.get) + 10 * 32.0,
+        With.mapPixelWidth,
+        With.mapPixelHeight).foreach(dest => {
+        unit.agent.act("CorsairFlee")
+        unit.agent.decision.set(dest)
+        Commander.move(unit)
+      })
 
       return true
     }
@@ -246,32 +259,36 @@ object BeCorsair {
 
     // Overlord dance: cooling corsair holds standoff instead of
     // closing into the static AA covering its duel overlord.
-    var claimed = false
-    duelOverlord(unit).foreach(overlord => {
-      val distTiles = unit.pixelDistanceCenter(overlord.pixel) * Maff.inv32
-      val sporeCover = unit.matchups.enemies.exists(e =>
-        e.alive && e.unitClass.isStaticDefense && e.canAttackAir
-          && e.pixelDistanceCenter(overlord.pixel) <= sporeCoverTiles * 32.0)
-      val duelingNow = dueling(unit.cooldownLeft, With.framesSince(unit.lastFrameStartingAttack))
-      val dance = dancing(
-        unit.id,
-        fires = duelingNow && shouldDance(unit.cooldownLeft, distTiles, unit.woundPercent(), sporeCover),
-        releases = unit.cooldownLeft == 0 || ! duelingNow)
-      if (dance) {
-        claimed = true
+    // The latch polls EVERY frame (review fix M18/A5): with no duel
+    // overlord it releases, so a stale dance can never hold into
+    // the next duel - evaluating only inside the duel branch froze
+    // it across overlord deaths and target switches.
+    val duel = duelOverlord(unit)
+    val duelDistTiles = duel.map(o => unit.pixelDistanceCenter(o.pixel) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    val sporeCover = duel.exists(overlord => unit.matchups.enemies.exists(e =>
+      e.alive && e.unitClass.isStaticDefense && e.canAttackAir
+        && e.pixelDistanceCenter(overlord.pixel) <= sporeCoverTiles * 32.0))
+    val duelingNow = dueling(unit.cooldownLeft, With.framesSince(unit.lastFrameStartingAttack))
+    val dance = dancing(
+      unit.id,
+      fires = duel.isDefined && duelingNow && shouldDance(unit.cooldownLeft, duelDistTiles, unit.woundPercent(), sporeCover),
+      releases = duel.isEmpty || unit.cooldownLeft == 0 || ! duelingNow)
+    if (dance) {
+      duel.foreach(overlord => {
         unit.agent.act("CorsairDance")
         val minTiles = 3.0 + unit.woundPercent() * 2.0
-        if (distTiles < minTiles) {
+        if (duelDistTiles < minTiles) {
           val dest = overlord.pixel.project(unit.pixel,
-            overlord.pixel.pixelDistance(unit.pixel) + (minTiles - distTiles) * 32.0).clamp(32)
+            overlord.pixel.pixelDistance(unit.pixel) + (minTiles - duelDistTiles) * 32.0).clamp(32)
           unit.agent.decision.set(dest)
           Commander.move(unit)
         } else {
           Commander.hold(unit)
         }
-      }
-    })
-    if (claimed) return true
+      })
+
+      return true
+    }
 
     // Anti-stall watchdog (owner order 2026-12-24): hull standing
     // still for two frames with nothing hunted, nothing in range,
@@ -352,9 +369,13 @@ object BeCorsair {
       .orElse(unit.orderTarget)
       .orElse(unit.targetsAssigned.flatMap(_.headOption))
 
-  /** Hunt prey on the ordered target (seam). */
+  /** Hunting read (seam): ANY ordered living enemy target counts
+    * as hunted (review fix M17) - the old Muta/Scourge/Overlord-only
+    * read let relocation abandon a live AceAir2Air chase onto a
+    * Carrier. One ordered-target definition serves stall,
+    * relocate and dance alike. */
   private def hasHuntTarget(unit: FriendlyUnitInfo): Boolean =
-    orderedTarget(unit).exists(t => t.alive && t.isAny(Zerg.Mutalisk, Zerg.Scourge, Zerg.Overlord))
+    orderedTarget(unit).exists(t => t.alive && t.isEnemyOf(unit))
 
   /** Enemy base pixels for relocation (seam): scouted enemy bases
     * first, else enemy start mains - a fresh Corsair with nothing
@@ -387,10 +408,17 @@ object BeCorsair {
     ! airNear && ! overlordNear
   }
 
-  /** Duel overlord (seam): ordered target first (hunt intent
-    * prey), else the nearest valid overlord in matchups. */
-  private def duelOverlord(unit: FriendlyUnitInfo): Option[UnitInfo] =
-    orderedTarget(unit).filter(t => t.alive && Zerg.Overlord(t))
-      .orElse(Maff.minBy(unit.matchups.enemies.view.filter(e =>
-        e.alive && AliveEnemyTargets.isValidTargetFor(unit, e) && Zerg.Overlord(e)))(e => unit.pixelDistanceEdge(e)))
+  /** Duel overlord (seam): the ordered overlord (hunt intent
+    * prey), else - only with NO ordered target at all - the
+    * nearest valid overlord in matchups. (Review fix M18: the
+    * nearest-overlord fallback used to hijack the dance over an
+    * overlord the squad had ordered away from or refused.) */
+  private def duelOverlord(unit: FriendlyUnitInfo): Option[UnitInfo] = {
+    val ordered = orderedTarget(unit)
+    ordered.filter(t => t.alive && Zerg.Overlord(t)).orElse(
+      if (ordered.isEmpty)
+        Maff.minBy(unit.matchups.enemies.view.filter(e =>
+          e.alive && AliveEnemyTargets.isValidTargetFor(unit, e) && Zerg.Overlord(e)))(e => unit.pixelDistanceEdge(e))
+      else None)
+  }
 }
