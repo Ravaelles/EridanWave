@@ -55,7 +55,11 @@ object TacticianBoards {
         engaged01 = tactician.attackSquad.engagedUpon01,
         overwhelming = PvZFightGate.overwhelmingAdvantage,
         farWithdraw = tactician.attackSquad.units.nonEmpty &&
-          Information.Battles.Types.RetreatPenalties.farWithdrawLive(tactician.attackSquad.centroidGround))
+          Information.Battles.Types.RetreatPenalties.farWithdrawLive(tactician.attackSquad.centroidGround),
+        weakPvP = AttackPosture.weakPvPApplies(
+          enemyIsProtoss = With.enemies.exists(_.isProtoss),
+          armyStrength = Information.Battles.Army.strength,
+          supplyUsed200 = With.self.supplyUsed200))
       if (Debugging.CherryVis.CherryVis.board("AttackPosture", posture))
         Debugging.CherryVis.CherryVis.logStrategic("AttackPosture: " + posture)
     }

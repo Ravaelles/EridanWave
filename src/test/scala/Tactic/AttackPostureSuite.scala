@@ -79,6 +79,25 @@ class AttackPostureSuite extends AnyFunSuite {
     assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = true, engaged01 = 0.0, farWithdraw = false) == "Fight")
   }
 
+  test("a weak PvP army postures Withdraw: strength at most 120, supply at most 150") {
+    // Owner order 2026-12-26: in PvP with ArmyStrength <= 120 and
+    // SupplyUsed <= 150 the posture is Withdraw - even with a
+    // fighting consensus, no contact, or a contain mode. No squad
+    // still regroups; overwhelming still fights.
+    assert(AttackPosture.weakPvPMaxArmyStrength == 120.0)
+    assert(AttackPosture.weakPvPMaxSupply == 150)
+    assert(AttackPosture.weakPvPApplies(enemyIsProtoss = true, armyStrength = 120.0, supplyUsed200 = 150))
+    assert(AttackPosture.weakPvPApplies(enemyIsProtoss = true, armyStrength = 100.0, supplyUsed200 = 0))
+    assert( ! AttackPosture.weakPvPApplies(enemyIsProtoss = true, armyStrength = 120.1, supplyUsed200 = 150))
+    assert( ! AttackPosture.weakPvPApplies(enemyIsProtoss = true, armyStrength = 120.0, supplyUsed200 = 151))
+    assert( ! AttackPosture.weakPvPApplies(enemyIsProtoss = false, armyStrength = 100.0, supplyUsed200 = 100))
+    assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = true, engaged01 = 0.0, weakPvP = true) == "Withdraw")
+    assert(AttackPosture.of(mode = Some(AttackModes.ContainArmy), fightConsensus = true, engaged01 = 0.0, weakPvP = true) == "Withdraw")
+    assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = true, engaged01 = 0.5, overwhelming = true, weakPvP = true) == "Fight")
+    assert(AttackPosture.of(mode = None, fightConsensus = true, engaged01 = 0.0, weakPvP = true) == "Regroup")
+    assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = true, engaged01 = 0.0, weakPvP = false) == "Fight")
+  }
+
   test("ContainArmy is identified by identity, not by its published name") {
     // the typed seam: ContainArmy.toString is "Contain", and only
     // the ContainArmy object itself holds the line

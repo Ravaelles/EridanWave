@@ -19,19 +19,31 @@ import Tactic.Squads.AttackModes.AttackMode
  */
 object AttackPosture {
 
+  /** Weak-PvP lines (owner order 2026-12-26): in PvP at ArmyStrength
+    * most 120 with at most 150 supply used, the posture is Withdraw
+    * - a weak early/mid army does not posture as fighting. */
+  val weakPvPMaxArmyStrength: Double = 120.0
+  val weakPvPMaxSupply: Int = 150
+
+  /** Weak-PvP read (pure numbers for the suite). */
+  def weakPvPApplies(enemyIsProtoss: Boolean, armyStrength: Double, supplyUsed200: Int): Boolean =
+    enemyIsProtoss && armyStrength <= weakPvPMaxArmyStrength && supplyUsed200 <= weakPvPMaxSupply
+
   /** Posture mapping (pure kernel for the suite): no squad at all
     * regroups, whatever the army-wide signals say (review fix - an
     * empty attack squad publishing "Fight" misled every trace read);
     * overwhelming advantage fights over every other signal once a
     * squad exists, contain included; a forced far withdraw (PvP,
-    * ASU <= 110, >= 40 tiles from main - RetreatPenalties) reads
-    * Withdraw even with no contact yet; ContainArmy holds the line;
+    * ASU <= 110, >= 40 tiles from main - RetreatPenalties) and a
+    * weak PvP army (strength <= 120, supply <= 150) read Withdraw
+    * even with no contact yet; ContainArmy holds the line;
     * a non-fighting squad in contact withdraws; no contact yet
     * regroups; everything else fights. */
-  def of(mode: Option[AttackMode], fightConsensus: Boolean, engaged01: Double, overwhelming: Boolean = false, farWithdraw: Boolean = false): String =
+  def of(mode: Option[AttackMode], fightConsensus: Boolean, engaged01: Double, overwhelming: Boolean = false, farWithdraw: Boolean = false, weakPvP: Boolean = false): String =
     if (mode.isEmpty) "Regroup"
     else if (overwhelming) "Fight"
     else if (farWithdraw) "Withdraw"
+    else if (weakPvP) "Withdraw"
     else if (mode.contains(AttackModes.ContainArmy)) "HoldLine"
     else if ( ! fightConsensus && engaged01 > 0.0) "Withdraw"
     else if ( ! fightConsensus) "Regroup"
