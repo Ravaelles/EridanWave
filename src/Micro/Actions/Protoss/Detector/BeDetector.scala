@@ -240,12 +240,20 @@ object BeDetector {
     val detDistTiles = nearestDetector.map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     val detSightTiles = nearestDetector.map(_.sightPixels * Maff.inv32).getOrElse(0.0)
     val detVisible = nearestDetector.isDefined
-    val nearestAntiAirTiles = With.units.enemy.view
-      .filter(e => e.alive && e.likelyStillThere && e.unitClass.canAttack(unit.unitClass))
-      .map(e => unit.pixelDistanceCenter(e.pixel) * Maff.inv32)
-      .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
-    if (nearestDetector.isDefined && antiAirNearApplies(nearestAntiAirTiles) &&
-      DetectorSpread.standOffLatched(unit.id, detDistTiles, detSightTiles, detVisible)) {
+    // Latch evaluated unconditionally when a detector is present
+    // (review fix): the AA gate decides only the CLAIM, so the
+    // latch never freezes stale while gated off. The AA scan runs
+    // only inside that branch - no full-enemy sweep per observer
+    // per frame when no detector is even present.
+    val latched = nearestDetector.isDefined &&
+      DetectorSpread.standOffLatched(unit.id, detDistTiles, detSightTiles, detVisible)
+    val nearestAntiAirTiles = if (nearestDetector.isDefined)
+      With.units.enemy.view
+        .filter(e => e.alive && e.likelyStillThere && e.unitClass.canAttack(unit.unitClass))
+        .map(e => unit.pixelDistanceCenter(e.pixel) * Maff.inv32)
+        .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+      else Double.PositiveInfinity
+    if (latched && antiAirNearApplies(nearestAntiAirTiles)) {
       val foe = nearestDetector.get
 
       return claimMove(unit, DetectorSpread.standOff(unit.pixel, foe.pixel, detSightTiles + DetectorSpread.detectorSightMarginTiles).clamp(32), "ObserverStandOff")
@@ -389,7 +397,9 @@ object BeDetector {
       if (shouldFleeHunters(detectorTiles, unit.pixelDistanceCenter(hunter.pixel) * Maff.inv32, detectorVisible)) {
         claimMove(unit,
           CornerAntiStuckGuard.guard(
-            AirFlee.fleeFrom(unit.pixel, hunter.pixel, AirFlee.marginTiles(unit.woundPercent(), marginLowTiles, marginHighTiles)),
+            AirFlee.blendDest(unit.pixel, hunter.pixel,
+              AirFlee.marginTiles(unit.woundPercent(), marginLowTiles, marginHighTiles) * 32.0,
+              fleeAwayWeight, fleeAnchors(unit)),
             With.mapPixelWidth,
             With.mapPixelHeight),
           "ObserverFleeHunters")

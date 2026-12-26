@@ -75,7 +75,7 @@ object AirFlee {
     cornerTiles: Double = CornerAntiStuckGuard.defaultTiles,
     snap: Pixel => Pixel = identity,
     awayWeight: Double = 1.0,
-    anchors: Seq[(Pixel, Double)] = Seq.empty): Option[Pixel] = {
+    anchors: => Seq[(Pixel, Double)] = Seq.empty): Option[Pixel] = {
     val worst = scored.view.map(_._2).reduceOption(_ max _).getOrElse(Double.NegativeInfinity)
     if ( ! fires(worst)) None
     else scored.reduceOption((a, b) => if (a._2 >= b._2) a else b)
