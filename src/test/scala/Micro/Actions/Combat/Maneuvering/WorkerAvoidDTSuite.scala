@@ -62,6 +62,12 @@ class WorkerAvoidDTSuite extends AnyFunSuite {
     // blade west of the worker: the old away-ray ran EAST, out of
     // the base toward the enemy; the rally dest is the near heart
     assert(WorkerAvoidDT.fleeDest(own, blade, Seq(farHeart, nearHeart)) == nearHeart)
+    // a heart the blade camps on is disqualified (review fix): the
+    // improving far heart wins over the camped near one
+    val campedHeart = Mathematics.Points.Pixel(950, 1000)
+    assert(WorkerAvoidDT.fleeDest(own, blade, Seq(campedHeart, farHeart)) == farHeart)
+    // no improving heart at all: away-ray fallback stands
+    assert(WorkerAvoidDT.fleeDest(own, blade, Seq(campedHeart)) == Mathematics.Points.Pixel(1320, 1000))
     // no base known (baseless maps): away-ray fallback stands
     assert(WorkerAvoidDT.fleeDest(own, blade, Seq.empty) == Mathematics.Points.Pixel(1320, 1000))
   }
