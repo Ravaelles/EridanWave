@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ladder.sh — sequential matches vs random bots from the launcher directory.
 #
-# Usage: bash scripts/ladder.sh [--times N] [--rematch]
+# Usage: bash scripts/ladder.sh [--times N] [--rematch | --losing]
 #   Plays N matches (default 1), each against a uniformly random opponent
 #   drawn from the single-match launchers in PLAYAS_DIR (default
 #   ~/.scbw/bots/__PlayAsEridan): *.sh files that do not start with "__"
@@ -18,7 +18,10 @@
 # kind=ladder row to dashboard/data/history.jsonl (DASHBOARD_DATA_DIR
 # overrides) and refreshes the history.js snapshot, so the dashboard's
 # ladder view tracks per-bot win rates; the game's trend.png is copied
-# next to its paired replay/log as E_<time> <enemy>.png. With --rematch the opponent is drawn
+# next to its paired replay/log as E_<time> <enemy>.png. Every run also
+# records ITS OWN defeats to the session file (local-ladder-last-session.log;
+# LOCAL_LADDER_SESSION overrides): --losing draws only from those names -
+# the opponents who beat us in the most recent ladder run. With --rematch the opponent is drawn
 # from that file instead of the full list - previously lost matchups
 # only; an empty/absent defeats file is an error (exit 2).
 #
@@ -92,11 +95,12 @@ PY
 }
 
 usage() {
-  echo "Usage: bash scripts/ladder.sh [--times N] [--rematch]" >&2
+  echo "Usage: bash scripts/ladder.sh [--times N] [--rematch | --losing]" >&2
 }
 
 TIMES=1
 REMATCH=0
+LOSING=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --times)
@@ -104,6 +108,7 @@ while [ $# -gt 0 ]; do
       TIMES="$2"; shift 2 ;;
     --times=*) TIMES="${1#--times=}"; shift ;;
     --rematch|--rematches) REMATCH=1; shift ;;
+    --losing)   LOSING=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "ladder: unknown argument: $1" >&2; usage; exit 2 ;;
   esac
@@ -115,6 +120,11 @@ esac
 TIMES=$((10#$TIMES))
 if [ "$TIMES" -lt 1 ]; then
   echo "ladder: --times must be at least 1" >&2
+  exit 2
+fi
+if [ "$REMATCH" -eq 1 ] && [ "$LOSING" -eq 1 ]; then
+  echo "ladder: --rematch and --losing are mutually exclusive" >&2
+  usage
   exit 2
 fi
 
@@ -142,13 +152,26 @@ fi
 
 DEFEATS_FILE="${LOCAL_LADDER_DEFEATS:-$PLAYAS_DIR/local-ladder-defeats.log}"
 DEFEATS_KEEP=50
+# Last run's own defeats (rewritten at the end of every completed
+# run): the --losing pool. A run with no losses leaves it empty, and
+# --losing then refuses like an empty defeats file does.
+SESSION_FILE="${LOCAL_LADDER_SESSION:-$PLAYAS_DIR/local-ladder-last-session.log}"
 
-# --rematch pool: indices into SCRIPTS/NAMES for bots named in the
-# defeats file (unknown names - bot removed from the directory - are
-# skipped with their entries; repeats keep their weight).
+# --rematch / --losing pool: indices into SCRIPTS/NAMES for bots named
+# in the source file (unknown names - bot removed from the directory -
+# are skipped with their entries; repeats keep their weight).
 POOL=()
+POOL_SOURCE=""
+POOL_LABEL=""
 if [ "$REMATCH" -eq 1 ]; then
-  if [ -s "$DEFEATS_FILE" ]; then
+  POOL_SOURCE="$DEFEATS_FILE"
+  POOL_LABEL="--rematch"
+elif [ "$LOSING" -eq 1 ]; then
+  POOL_SOURCE="$SESSION_FILE"
+  POOL_LABEL="--losing"
+fi
+if [ -n "$POOL_SOURCE" ]; then
+  if [ -s "$POOL_SOURCE" ]; then
     while IFS= read -r lost_name || [ -n "$lost_name" ]; do
       [ -n "$lost_name" ] || continue
       for idx in "${!NAMES[@]}"; do
@@ -157,10 +180,10 @@ if [ "$REMATCH" -eq 1 ]; then
           break
         fi
       done
-    done <"$DEFEATS_FILE"
+    done <"$POOL_SOURCE"
   fi
   if [ "${#POOL[@]}" -eq 0 ]; then
-    echo "ladder: --rematch but no recorded defeats in $DEFEATS_FILE" >&2
+    echo "ladder: $POOL_LABEL but no usable recorded defeats in $POOL_SOURCE" >&2
     exit 2
   fi
 fi
@@ -182,10 +205,26 @@ DEFEAT_NAMES=()
 # The per-match temp file must not leak on SIGINT mid-match.
 out=""
 cleanup_out() { [ -n "$out" ] && rm -f "$out"; }
-trap cleanup_out EXIT
+
+# Session record: this run's defeats become the next run's --losing
+# pool. Written on EXIT only once matches actually ran (a validation
+# failure must not clobber the previous session), via tmp + mv.
+SESSION_STARTED=0
+write_session_file() {
+  [ "$SESSION_STARTED" -eq 1 ] || return 0
+  local tmp="${SESSION_FILE}.tmp.$$"
+  if [ "${#DEFEAT_NAMES[@]}" -gt 0 ]; then
+    printf '%s\n' "${DEFEAT_NAMES[@]}" >"$tmp" || return 0
+  else
+    : >"$tmp" || return 0
+  fi
+  mv "$tmp" "$SESSION_FILE" 2>/dev/null || rm -f "$tmp"
+}
+trap 'cleanup_out; write_session_file' EXIT
+SESSION_STARTED=1
 
 for ((i = 1; i <= TIMES; i++)); do
-  if [ "$REMATCH" -eq 1 ]; then
+  if [ "$REMATCH" -eq 1 ] || [ "$LOSING" -eq 1 ]; then
     idx="${POOL[$((RANDOM % ${#POOL[@]}))]}"
   else
     idx=$((RANDOM % ${#SCRIPTS[@]}))

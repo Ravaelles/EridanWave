@@ -6,6 +6,7 @@
 #  - stdout is exactly the per-match result + tally lines
 #  - --rematch reads a defeats file whose last line has no newline
 #  - --rematch with an empty defeats file exits 2
+#  - --losing draws only from the previous run's defeats (session file)
 set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -39,6 +40,7 @@ fail() { echo "test-ladder: FAIL: $1" >&2; exit 1; }
 export PLAYAS_DIR="$PLAYAS"
 export LOCAL_LADDER_DETAIL="$TMP/detail.log"
 export LOCAL_LADDER_DEFEATS="$TMP/defeats.log"
+export LOCAL_LADDER_SESSION="$TMP/last-session.log"
 export DASHBOARD_DATA_DIR="$TMP/dashboard-data"
 export SCBW_GAMES_DIR="$TMP/games"
 mkdir -p "$SCBW_GAMES_DIR"
@@ -69,12 +71,31 @@ printf '%s\n' "$out" | grep -q '^Defeat vs Alpha Bot,' \
 bash "$ROOT/scripts/ladder.sh" --rematch >/dev/null 2>&1
 [ $? -eq 2 ] || fail "empty-defeats --rematch must exit 2"
 
-# Dashboard rows: one kind=ladder row per finished match (8 + 1 = 9),
+# --losing: a completed run records ITS defeats as the next run's pool.
+# Solo-only directory first (two certain losses vs Solo Bot), then add
+# a second bot: --losing must still draw only Solo Bot.
+PLAYAS="$TMP/playas2"
+mkdir -p "$PLAYAS"
+make_launcher Solo.sh "Solo Bot" DEFEAT
+PLAYAS_DIR="$PLAYAS" bash "$ROOT/scripts/ladder.sh" --times=2 >/dev/null 2>"$TMP/stderr3.log" \
+  || fail "solo seeding run failed: $(cat "$TMP/stderr3.log")"
+make_launcher Beta2.sh "Beta Two" VICTORY
+out="$(PLAYAS_DIR="$PLAYAS" bash "$ROOT/scripts/ladder.sh" --losing --times=2 2>"$TMP/stderr4.log")" \
+  || fail "--losing run failed: $(cat "$TMP/stderr4.log")"
+printf '%s\n' "$out" | grep -q '^Defeat vs Solo Bot,' || fail "--losing did not draw the session loser: $out"
+printf '%s\n' "$out" | grep -q 'Beta Two' && fail "--losing drew outside the last-session pool: $out"
+: >"$TMP/last-session.log"
+bash "$ROOT/scripts/ladder.sh" --losing >/dev/null 2>&1
+[ $? -eq 2 ] || fail "empty-session --losing must exit 2"
+PLAYAS="$TMP/bots"
+
+# Dashboard rows: one kind=ladder row per finished match (8 + 1 rematch
+# + 2 solo seeding + 2 losing = 13),
 # enemy named in both map and enemy, snapshot written for file:// use.
 hist="$TMP/dashboard-data/history.jsonl"
 [ -f "$hist" ] || fail "dashboard history.jsonl was not written"
 rows="$(wc -l <"$hist")"
-[ "$rows" -eq 9 ] || fail "expected 9 dashboard rows (8 + rematch), got $rows"
+[ "$rows" -eq 13 ] || fail "expected 13 dashboard rows (8 + rematch + 2 solo + 2 losing), got $rows"
 grep -q '"kind": "ladder"' "$hist" || fail "dashboard rows are not kind=ladder"
 grep -q '"enemy": "Alpha Bot"' "$hist" || fail "dashboard row missing the matched enemy"
 grep -q 'window.HISTORY_DATA' "$TMP/dashboard-data/history.js" || fail "history.js snapshot missing"
