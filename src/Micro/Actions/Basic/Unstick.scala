@@ -19,9 +19,37 @@ object Unstick extends Action {
     * unaffected. */
   val wedgeWindowFrames: Int = 9
 
-  /** Pure wedge predicate (suite-pinned): stuck AND still. */
-  def isWedged(seeminglyStuck: Boolean, movedRecently: Boolean): Boolean =
-    seeminglyStuck && ! movedRecently
+  /** Pure wedge predicate (suite-pinned): stuck AND still AND not
+    * merely queued behind a friendly hull (owner order 2026-12-26,
+    * Terminus trace: whole army stop-started every ~26 frames at a
+    * choke it was physically queueing through - allyAhead suppresses
+    * the stop so the queue keeps creeping forward instead of
+    * resetting its move order every cycle). */
+  def isWedged(seeminglyStuck: Boolean, movedRecently: Boolean, allyAhead: Boolean = false): Boolean =
+    seeminglyStuck && ! movedRecently && ! allyAhead
+
+  /** Queue read (pure pixels for the suite): an ally within
+    * `maxDistPx` center distance lying generally toward the
+    * destination (cosine above ~60 degrees) - the hull is behind
+    * friendly bodies, not wedged on terrain. */
+  def queuedBehindAlly(allyDx: Double, allyDy: Double, destDx: Double, destDy: Double,
+                       maxDistPx: Double = 64.0): Boolean = {
+    val allyLen = math.hypot(allyDx, allyDy)
+    val destLen = math.hypot(destDx, destDy)
+    allyLen > 0.0 && allyLen <= maxDistPx && destLen > 0.0 &&
+      (allyDx * destDx + allyDy * destDy) / (allyLen * destLen) > 0.5
+  }
+
+  /** Ally-ahead seam: any living ally directly ahead toward the
+    * current destination pixel. */
+  private def allyAhead(unit: FriendlyUnitInfo): Boolean = {
+    val dest = unit.agent.destinationNext()
+    val destDx = (dest.x - unit.pixel.x).toDouble
+    val destDy = (dest.y - unit.pixel.y).toDouble
+    unit.matchups.allies.exists(ally =>
+      ally.alive && ! ally.flying &&
+        queuedBehindAlly(ally.pixel.x - unit.pixel.x, ally.pixel.y - unit.pixel.y, destDx, destDy))
+  }
 
   override def allowed(unit: FriendlyUnitInfo): Boolean = (
     unit.canMove
@@ -32,7 +60,8 @@ object Unstick extends Action {
     && unit.canAttack
     && isWedged(
       unit.seeminglyStuck,
-      movedRecently = unit.pixelDistanceSquared(unit.previousPixel(wedgeWindowFrames)) > 0)
+      movedRecently = unit.pixelDistanceSquared(unit.previousPixel(wedgeWindowFrames)) > 0,
+      allyAhead = allyAhead(unit))
   )
   
   override protected def perform(unit: FriendlyUnitInfo): Unit = {

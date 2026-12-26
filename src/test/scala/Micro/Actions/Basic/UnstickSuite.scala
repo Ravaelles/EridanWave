@@ -15,5 +15,24 @@ class UnstickSuite extends AnyFunSuite {
     // inside the window): NOT wedged - the stop would only interrupt
     // the maneuver (owner order 2026-12-22)
     assert( ! Unstick.isWedged(seeminglyStuck = true, movedRecently = true))
+    // queued behind a friendly hull at a choke (owner order
+    // 2026-12-26, Terminus trace): still and stuck by the counters,
+    // but the stop would only reset the creep every cycle
+    assert( ! Unstick.isWedged(seeminglyStuck = true, movedRecently = false, allyAhead = true))
+  }
+
+  test("queue read: an ally ahead toward the destination within two tiles is a queue, not a wedge") {
+    // destination due east; ally east-north-east at 40px: queued
+    assert(Unstick.queuedBehindAlly(allyDx = 36.0, allyDy = 12.0, destDx = 100.0, destDy = 0.0))
+    // ally directly ahead at the 64px edge: queued
+    assert(Unstick.queuedBehindAlly(allyDx = 64.0, allyDy = 0.0, destDx = 100.0, destDy = 0.0))
+    // ally behind the hull: not ahead, wedge logic applies
+    assert( ! Unstick.queuedBehindAlly(allyDx = -40.0, allyDy = 0.0, destDx = 100.0, destDy = 0.0))
+    // ally abeam (perpendicular): not toward the destination
+    assert( ! Unstick.queuedBehindAlly(allyDx = 0.0, allyDy = 40.0, destDx = 100.0, destDy = 0.0))
+    // ally beyond two tiles: may be dressing on a slot, not queueing
+    assert( ! Unstick.queuedBehindAlly(allyDx = 90.0, allyDy = 0.0, destDx = 100.0, destDy = 0.0))
+    // no destination vector (own pixel): never queued
+    assert( ! Unstick.queuedBehindAlly(allyDx = 40.0, allyDy = 0.0, destDx = 0.0, destDy = 0.0))
   }
 }
