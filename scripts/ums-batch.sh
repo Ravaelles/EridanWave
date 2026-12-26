@@ -295,9 +295,16 @@ run_one() {
     kill -TERM -- "-$RUN_PID" 2>/dev/null || kill "$RUN_PID" 2>/dev/null
     sleep 2
     kill -KILL -- "-$RUN_PID" 2>/dev/null || true
-    pkill -9 -x StarCraft.exe 2>/dev/null
-    pkill -9 -f "[C]haoslauncher.exe" 2>/dev/null
-    pkill -9 -x java.exe 2>/dev/null
+    # Name-based fallback only on a dedicated box (review fix M26):
+    # on a shared box these pkills can kill strangers' same-name
+    # processes - the group kill above is the scoped path.
+    if [ "${WINE_BOX_SHARED:-0}" != "1" ]; then
+      pkill -9 -x StarCraft.exe 2>/dev/null
+      pkill -9 -f "[C]haoslauncher.exe" 2>/dev/null
+      pkill -9 -x java.exe 2>/dev/null
+    else
+      echo "[ums-batch] WINE_BOX_SHARED=1: skipping name-based pkill fallback"
+    fi
     wait "$RUN_PID" 2>/dev/null
     echo -e "$map\tTIMEOUT\t?\t?" >> "$RESULTS"
     record_history "$map" "TIMEOUT" "" "?" "$(( $(date +%s) - START ))"

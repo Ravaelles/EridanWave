@@ -14,6 +14,7 @@ if [ "$#" -eq 0 ]; then
   python3 scripts/test-ums-smoke.py
   python3 scripts/test-compare-ab.py
   python3 scripts/test-ums-batch.py
+  bash scripts/test-ladder.sh
   exec mvn -o -Ptests test
 fi
 

@@ -150,8 +150,9 @@ mkdir -p "$BF_DIR"
 cat >"$BF_DIR/detail.log" <<'EOF'
 ===== ladder match 1/6 vs Alpha Bot (2026-01-01 10:00:00) =====
 ### Match over: DEFEAT vs Alpha Bot (10:05)
-### Killed: 10 / Lost: 20
+### Killed: 1 / Lost: 2
 ### Game time: 5m0s (frame 7200)
+### Killed: 10 / Lost: 20
 ===== ladder match 2/6 vs Beta Bot (2026-01-01 10:10:00) =====
 ### Match over: CRASH vs Beta Bot (10:11)
 ### Killed: 0 / Lost: 0
@@ -217,5 +218,30 @@ grep -q 'window.HISTORY_DATA' "$TMP/dashboard-data/history.js" || fail "history.
 # Trend PNG copied beside the paired log (E_stub.png next to E_stub.log).
 [ -f "$TMP/games/E_stub.png" ] || fail "trend.png was not copied beside the paired log"
 [ "$(cat "$TMP/games/E_stub.png")" = "PNGSTUB" ] || fail "copied trend.png content mismatch"
+
+# PNG pairing by occurrence index (review fix M29): a launcher that
+# reports TWO games must pair the SECOND Dir with the SECOND copied
+# log (last-dir/first-log mismatched the png silently).
+cat >"$PLAYAS/_Delta.sh" <<'EOF'
+#!/usr/bin/env bash
+# __GENERIC-RUN-ERIDAN.sh" "Delta Bot"
+mkdir -p "$SCBW_GAMES_DIR/GAME_AAAA01/write_0" "$SCBW_GAMES_DIR/GAME_BBBB02/write_0"
+printf 'PNGONE' > "$SCBW_GAMES_DIR/GAME_AAAA01/write_0/trend.png"
+printf 'PNGTWO' > "$SCBW_GAMES_DIR/GAME_BBBB02/write_0/trend.png"
+echo "INFO File copied to '$SCBW_GAMES_DIR/E_first.log'"
+echo "INFO File copied to '$SCBW_GAMES_DIR/E_second.log'"
+echo "### Dir: $SCBW_GAMES_DIR/GAME_AAAA01"
+echo "### Dir: $SCBW_GAMES_DIR/GAME_BBBB02"
+echo "### Match over: VICTORY vs Delta Bot (1:00)"
+echo "### Killed: 5 / Lost: 1"
+echo "### Game time: 18m58s (frame 27312)"
+EOF
+chmod +x "$PLAYAS/_Delta.sh"
+out="$(bash "$ROOT/scripts/ladder.sh" --opponent "Delta Bot" --times=1 2>"$TMP/stderr7.log")" \
+  || fail "delta pairing run failed: $(cat "$TMP/stderr7.log")"
+[ -f "$TMP/games/E_second.png" ] || fail "second log got no paired png"
+[ "$(cat "$TMP/games/E_second.png")" = "PNGTWO" ] \
+  || fail "second png must come from the SECOND game dir, got: $(cat "$TMP/games/E_second.png")"
+[ ! -f "$TMP/games/E_first.png" ] || fail "first log must not receive the second game's png"
 
 echo "test-ladder: all assertions passed"

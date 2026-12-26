@@ -156,10 +156,12 @@ if [ -n "$POOL_SOURCE" ]; then
   if [ -s "$POOL_SOURCE" ]; then
     while IFS= read -r lost_name || [ -n "$lost_name" ]; do
       [ -n "$lost_name" ] || continue
+      # Every launcher carrying the name pools (review fix): the old
+      # break-after-first-match under-pooled duplicate display names
+      # vs --opponent, which adds every match.
       for idx in "${!NAMES[@]}"; do
         if [ "${NAMES[$idx]}" = "$lost_name" ]; then
           POOL+=("$idx")
-          break
         fi
       done
     done <"$POOL_SOURCE"
@@ -235,6 +237,25 @@ write_session_file() {
 }
 trap 'cleanup_out; write_session_file' EXIT
 
+# Per-match timeout + signal forwarding (review fix M28, ums-batch
+# pattern): matches launch in their own session (setsid) so a
+# timeout or INT/TERM to ladder.sh kills the whole group instead of
+# orphaning the bot/game. LADDER_MATCH_TIMEOUT seconds per match
+# (default 2700 = 45m: the runner's own 40m cap is the inner guard,
+# this is the outer backstop against a hung runner).
+MATCH_TIMEOUT="${LADDER_MATCH_TIMEOUT:-2700}"
+case "$MATCH_TIMEOUT" in ''|*[!0-9]*) MATCH_TIMEOUT=2700 ;; esac
+MATCH_PID=""
+kill_match_group() {
+  [ -n "$MATCH_PID" ] || return 0
+  kill -TERM -- "-$MATCH_PID" 2>/dev/null || kill "$MATCH_PID" 2>/dev/null
+  sleep 2
+  kill -KILL -- "-$MATCH_PID" 2>/dev/null || true
+  MATCH_PID=""
+}
+trap 'kill_match_group; cleanup_out; write_session_file; exit 130' INT
+trap 'kill_match_group; cleanup_out; write_session_file; exit 143' TERM
+
 for ((i = 1; i <= TIMES; i++)); do
   if [ "$REMATCH" -eq 1 ] || [ "$LOSING" -eq 1 ] || [ "$OPPONENT_SET" -eq 1 ]; then
     idx="${POOL[$((RANDOM % ${#POOL[@]}))]}"
@@ -246,11 +267,26 @@ for ((i = 1; i <= TIMES; i++)); do
 
   out="$(mktemp)"
   real_start=$(date +%s)
-  {
-    echo "===== ladder match $i/$TIMES vs $enemy ($(date '+%Y-%m-%d %H:%M:%S')) ====="
-    bash "$script"
+  # ERIDAN_SKIP_DASHBOARD_RECORD=1 (review fix M25): wine-run would
+  # otherwise add its own melee dashboard row on top of ladder's
+  # kind=ladder row for the same match (ums-batch sets it likewise).
+  LADDER_MATCH_SCRIPT="$script" LADDER_MATCH_ENEMY="$enemy" \
+  LADDER_MATCH_I="$i" LADDER_MATCH_TIMES="$TIMES" setsid bash -c '
+    echo "===== ladder match $LADDER_MATCH_I/$LADDER_MATCH_TIMES vs $LADDER_MATCH_ENEMY ($(date "+%Y-%m-%d %H:%M:%S")) ====="
+    ERIDAN_SKIP_DASHBOARD_RECORD=1 bash "$LADDER_MATCH_SCRIPT"
     echo "----- exit: $? -----"
-  } >"$out" 2>&1
+  ' >"$out" 2>&1 &
+  MATCH_PID=$!
+  while kill -0 "$MATCH_PID" 2>/dev/null; do
+    sleep 1
+    if [ $(( $(date +%s) - real_start )) -ge "$MATCH_TIMEOUT" ]; then
+      echo "ladder: match vs $enemy timed out after ${MATCH_TIMEOUT}s, killing group" >>"$out"
+      kill_match_group
+      break
+    fi
+  done
+  wait "$MATCH_PID" 2>/dev/null
+  MATCH_PID=""
   real_secs=$(( $(date +%s) - real_start ))
   cat "$out" >>"$DETAIL_LOG"
 
@@ -304,8 +340,17 @@ for ((i = 1; i <= TIMES; i++)); do
   # Trend PNG beside the paired replay/log (owner order 2026-12-26):
   # the runner copies E_<time> <enemy>.log into the games dir; put
   # trend.png next to it as E_<time> <enemy>.png. Best-effort only.
-  game_id="$(grep -a '### Dir:' "$out" | tail -n 1 | grep -aoE 'GAME_[A-F0-9]+' | tail -n 1)"
-  paired_log="$(grep -a "File copied to" "$out" | grep -a '\.log' | head -n 1 | sed -n "s/.*'\(.*\.log\)'.*/\1/p")"
+  # Paired by OCCURRENCE INDEX (review fix M29): the n-th Dir pairs
+  # with the n-th copied .log (last-dir/first-log mismatched pairs
+  # silently overwrote the destination with the wrong game's PNG).
+  dir_count="$(grep -ac '### Dir:' "$out")"
+  game_id=""
+  paired_log=""
+  if [ "$dir_count" -gt 0 ]; then
+    game_id="$(grep -a '### Dir:' "$out" | sed -n "${dir_count}p" | grep -aoE 'GAME_[A-F0-9]+' | tail -n 1)"
+    paired_log="$(grep -a "File copied to" "$out" | grep -a '\.log' | sed -n "${dir_count}p" | sed -n "s/.*'\(.*\.log\)'.*/\1/p")"
+    [ -n "$paired_log" ] || paired_log="$(grep -a "File copied to" "$out" | grep -a '\.log' | head -n 1 | sed -n "s/.*'\(.*\.log\)'.*/\1/p")"
+  fi
   if [ -n "$game_id" ] && [ -n "$paired_log" ]; then
     png_src="$SCBW_GAMES_DIR/$game_id/write_0/trend.png"
     if [ -f "$png_src" ]; then

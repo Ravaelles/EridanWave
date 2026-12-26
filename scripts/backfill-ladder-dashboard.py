@@ -65,7 +65,11 @@ def parse_sections(text):
         except ValueError:
             print(f"backfill: skipping section with bad header stamp {stamp!r}", file=sys.stderr)
             continue
-        score = SCORE.search(body)
+        # LAST Killed/Lost pair (review fix M24): live ladder reads
+        # the tail pair; first-pair here changed the dedupe key
+        # whenever a section carried an earlier score-shaped line.
+        scores = SCORE.findall(body)
+        score = scores[-1] if scores else None
         frames = FRAME.findall(body)
         rows.append({
             "date": local.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -74,8 +78,8 @@ def parse_sections(text):
             "enemy": enemy.strip(),
             "result": result,
             "frames": int(frames[-1]) if frames else None,
-            "killed": int(score.group(1)) if score else None,
-            "lost": int(score.group(2)) if score else None,
+            "killed": int(score[0]) if score else None,
+            "lost": int(score[1]) if score else None,
             "times_hit": None,
             "duration_s": int(frames[-1]) // 24 if frames else None,
             "errors": "?",
@@ -96,22 +100,16 @@ def main():
     history = os.path.join(DATA_DIR, "history.jsonl")
     existing = dashboard_append.load_rows(history)
 
-    # Multiset consumption: each existing ladder row cancels exactly
-    # one parsed occurrence (repeated identical crash-wins import
-    # once per occurrence beyond those already recorded).
-    available = collections.Counter(
-        dedupe_key(r) for r in existing if r.get("kind") == "ladder")
-    new_rows = []
-    for row in parse_sections(text):
-        k = dedupe_key(row)
-        if available[k] > 0:
-            available[k] -= 1
-            continue
-        new_rows.append(row)
+    # Multiset dedupe INSIDE the append lock (review fix M24): the
+    # shared writer consumes existing ladder rows against parsed
+    # occurrences under flock, so a concurrent live writer cannot
+    # slip the same match in between check and append.
+    def ladder_key(r):
+        return dedupe_key(r) if r.get("kind") == "ladder" else None
 
-    if new_rows:
-        dashboard_append.append_rows(new_rows, DATA_DIR)
-    print(f"backfill: {len(new_rows)} ladder rows appended ({len(existing) + len(new_rows)} total)")
+    rows, appended = dashboard_append.append_rows(
+        parse_sections(text), DATA_DIR, dedupe_key=ladder_key)
+    print(f"backfill: {appended} ladder rows appended ({len(rows)} total)")
 
 
 if __name__ == "__main__":

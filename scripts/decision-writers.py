@@ -27,7 +27,11 @@ ROOT = subprocess.check_output(
 ALLOW = ROOT + "scripts/decision-writers.allowlist"
 
 CALL = re.compile(r"\.(forceTo|decision\.set)\(\s*\S")
-CMDR = re.compile(r"Commander\.(move|attackMove|attack)\(\s*\w+\s*,")
+# Two-arg forms carry an explicit destination; single-arg forms
+# (Commander.move(unit)) execute the agent destination - both are
+# order writers and both are scanned (review fix: the comma-only
+# regex left every single-arg driver claim unscanned).
+CMDR = re.compile(r"Commander\.(move|attackMove|attack)\(\s*\w+\s*[,)]")
 # Intent writes from micro (conventions rule 38: squads write intent,
 # micro executes it) - a .setTerminus( under src/Micro is a finding,
 # pinned here so it cannot slip past the destination scan again.
@@ -117,6 +121,14 @@ def main():
         by_cls.setdefault(cls, []).append((rel, line))
     print(f"writers: {len(keyed)} "
           + " ".join(f"{c}={len(v)}" for c, v in sorted(by_cls.items())))
+    # Stale pins (review fix): allowlist entries no scanner row
+    # matches anymore - warning only (exit stays 0 without unknowns),
+    # prune with --update.
+    stale = sorted(known - {k for k, _, _, _, _, _ in keyed})
+    if stale:
+        print(f"STALE allowlist entries ({len(stale)}) - prune with --update:")
+        for k in stale:
+            print(f"  {k}")
     if unknown:
         print(f"UNLISTED writers ({len(unknown)}) - review, then pin:")
         for k, rel, line, cls in unknown:

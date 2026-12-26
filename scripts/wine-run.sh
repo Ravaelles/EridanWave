@@ -148,7 +148,9 @@ fi
 else
   say "  WARNING: box lock skipped (WINE_BOX_SHARED=1); teardowns will cross-kill"
 fi
-bgs wineserver -p >/dev/null 2>&1 || true
+# Persistent wineserver starts AFTER the leftover sweep below
+# (review fix M27): starting it here let reap_leftovers() kill this
+# run's own fresh server on every launch.
 
 mkdir -p "$LOG_DIR" "$(dirname "$JAR")"
 CLIENT_LOG="$LOG_DIR/WINE_LOG"
@@ -229,7 +231,9 @@ reap_leftovers() {
       sleep 1
     fi
     if ! pgrep -f "[w]ineserver" >/dev/null 2>&1; then
-      rm -rf /tmp/.wine-*/server-* "/dev/shm/u$(id -u)-Shm_"* 2>/dev/null || true
+      # Scoped to THIS user (review fix M27): the old glob removed
+      # every user's stale server dirs.
+      rm -rf "/tmp/.wine-$(id -un)/server-"* "/dev/shm/u$(id -u)-Shm_"* 2>/dev/null || true
     fi
   fi
 }
@@ -431,6 +435,9 @@ PRE_REP="$(ls -t "$REPLAYS_DIR"/*.rep 2>/dev/null | head -1 || true)"
 # audio drivers for the game process only; the client JVM never needs
 # this (Java is mute).
 AUDIO_ENV=(WINEDLLOVERRIDES="winealsa.drv=d;wineoss.drv=d;winepulse.drv=d;winecoreaudio.drv=d;winemm.drv=d")
+# Persistent wineserver for this session, started after the sweep
+# (review fix M27 - see the note at the box-lock block).
+bgs wineserver -p >/dev/null 2>&1 || true
 cd "$GAME_ROOT"
 bgs env WINEDEBUG=-all "${AUDIO_ENV[@]}" DISPLAY="${DISPLAY:-:0}" \
   wine chaoslauncher/Chaoslauncher.exe \

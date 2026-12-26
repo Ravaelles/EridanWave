@@ -69,20 +69,39 @@ def write_snapshot(rows, data_dir):
         raise
 
 
-def append_rows(new_rows, data_dir=DATA_DIR):
-    """Locked read-append-snapshot cycle for a batch of new rows."""
+def append_rows(new_rows, data_dir=DATA_DIR, dedupe_key=None):
+    """Locked read-append-snapshot cycle for a batch of new rows.
+
+    dedupe_key (review fix M24): when given, dedupe is evaluated
+    INSIDE the lock as a multiset over existing rows - each existing
+    row cancels exactly one incoming row with the same key, so
+    concurrent writers cannot both pass a stale check and duplicate
+    a match (and repeated identical matches still import per
+    occurrence). Returns (all_rows, appended_count)."""
+    import collections
     os.makedirs(data_dir, exist_ok=True)
     history = os.path.join(data_dir, "history.jsonl")
     lock_path = os.path.join(data_dir, ".history.lock")
     with open(lock_path, "a", encoding="utf-8") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         rows = load_rows(history)
-        with open(history, "a", encoding="utf-8") as f:
+        appended = []
+        if dedupe_key is not None:
+            available = collections.Counter(dedupe_key(r) for r in rows)
             for row in new_rows:
+                k = dedupe_key(row)
+                if k is not None and available[k] > 0:
+                    available[k] -= 1
+                    continue
+                appended.append(row)
+        else:
+            appended = list(new_rows)
+        with open(history, "a", encoding="utf-8") as f:
+            for row in appended:
                 f.write(json.dumps(row) + "\n")
-        rows.extend(new_rows)
+        rows.extend(appended)
         write_snapshot(rows, data_dir)
-    return rows
+    return rows, len(appended)
 
 
 def snapshot_only(data_dir=DATA_DIR):
@@ -118,7 +137,7 @@ def row_from_env():
 def main(argv):
     mode = argv[1] if len(argv) > 1 else "append"
     if mode == "append":
-        append_rows([row_from_env()])
+        append_rows([row_from_env()])  # live ladder rows: no dedupe key (one row per finished match)
     elif mode == "snapshot":
         snapshot_only()
     else:

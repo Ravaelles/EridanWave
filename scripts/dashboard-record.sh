@@ -98,11 +98,13 @@ history = os.path.join(data_dir, "history.jsonl")
 sys.path.insert(0, os.path.join(repo, "scripts"))
 import dashboard_append
 
-rows = dashboard_append.load_rows(history)
-if any(r.get("date") == date and r.get("map") == map_name for r in rows):
-    print(f"[dashboard] run {date} already recorded")
-    dashboard_append.snapshot_only(data_dir)
-else:
-    dashboard_append.append_rows([row], data_dir)
+# Dedupe inside the append lock (review fix M24): the (date, map)
+# check runs under flock in the shared writer - a concurrent writer
+# can no longer slip the same run in between check and append.
+_, appended = dashboard_append.append_rows(
+    [row], data_dir, dedupe_key=lambda r: (r.get("date"), r.get("map")))
+if appended:
     print(f"[dashboard] recorded {result} {row['killed']}/{row['lost']} on {map_name}")
+else:
+    print(f"[dashboard] run {date} already recorded")
 PY
