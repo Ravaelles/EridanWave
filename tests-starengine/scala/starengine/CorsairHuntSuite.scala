@@ -34,11 +34,17 @@ class CorsairHuntSuite extends AnyFunSuite with StarEngineSuite {
 
     override def direct(me: Body, world: World): Directive = {
       if (me.cooldownLeft > 0) lastShotFrame = world.frame
-      val healthFraction = me.hp / me.kind.maxTotalHealth
       val threats = world.foes.view.filter(f => f.alive && f.kind.canAttack(me.kind)).toSeq
       val nearestThreatTiles = threats.map(me.dist).reduceOption(_ min _).getOrElse(Double.PositiveInfinity) / 32.0
+      // Shipped trigger shape (review fix: this pilot called
+      // fleeApplies(healthFraction, nearestThreatTiles) - arguments
+      // swapped vs the shipped (nearestThreatTiles, triggerTiles)
+      // signature, so the scenario never exercised the trigger):
+      // worst answering gun's reach + wound-scaled margin, latched.
+      val worstRangeTiles = threats.map(f => f.rangeAgainst(me) / 32.0).reduceOption(_ max _).getOrElse(0.0)
+      val triggerTiles = BeCorsair.fleeTriggerTiles(worstRangeTiles, me.lossFraction * 10.0)
       BeCorsair.fleeFocus(Pixel(me.x.toInt, me.y.toInt), threats.map(f => Pixel(f.x.toInt, f.y.toInt))).foreach(focus => {
-        if (BeCorsair.fleeApplies(healthFraction, nearestThreatTiles)) {
+        if (BeCorsair.fleeLatched(me.hashCode, nearestThreatTiles, triggerTiles)) {
           flees += 1
           val dx = me.x - focus.x
           val dy = me.y - focus.y

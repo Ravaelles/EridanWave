@@ -134,13 +134,18 @@ final class FriendlyUnitInfo(base: bwapi.Unit, id: Int) extends BWAPICachedUnitP
   // squadmate's whisker point (0.7 edge tiles short of his hull) -
   // the hull keeps station with the pack without pushing into the
   // mate's body. No mate at all: no station, travel falls to intent.
-  private def nearestMateStation: Option[Pixel] =
-    if (alliesSquad.isEmpty) None
+  private def nearestMateStation: Option[Pixel] = {
+    // Alive, grounded mates only (review fix): a dead roster entry
+    // or a flying mate's pixel must never become this hull's
+    // ground station.
+    val mates = alliesSquad.filter(m => m.alive && ! m.flying)
+    if (mates.isEmpty) None
     else {
-      val mate = alliesSquad.minBy(_.pixelDistanceSquared(this.pixel))
+      val mate = mates.minBy(_.pixelDistanceSquared(this.pixel))
       Some(Micro.Formation.UnassignedFormation.whiskerStation(
         this.pixel, mate.pixel, this.unitClass.dimensionMax, mate.unitClass.dimensionMax))
     }
+  }
 
   def stationEngage       : Option[Pixel]                 = Micro.Formation.UnassignedFormation.stationFor(
     isDarkTemplar = exemptFromFormations,
@@ -150,6 +155,9 @@ final class FriendlyUnitInfo(base: bwapi.Unit, id: Int) extends BWAPICachedUnitP
     if (exemptFromFormations) None
     else formationDisengage.flatMap(_(this))
       .orElse(Micro.Formation.UnassignedFormation.nearestPlacement(this.pixel, squad.flatMap(_.formationDisengage).map(_.placements.values).getOrElse(Seq.empty)))
+      // Same slotless fallback as engage (review fix): whisker
+      // station when no placement exists at all.
+      .orElse(nearestMateStation)
   def formation           : Option[Formation]             = ?(agent.shouldFight, formationEngage.orElse(formationDisengage), formationDisengage)
   def alliesSquad         : Iterable[FriendlyUnitInfo]    = squad.map(_.units.view).map(_.filter(_ != this)).getOrElse(Iterable.empty)
   def alliesBattle        : Iterable[FriendlyUnitInfo]    = team.map(_.units.view.map(_.friendly).filter(_.nonEmpty).map(_.get)).getOrElse(Iterable.empty).filter(_ != this)

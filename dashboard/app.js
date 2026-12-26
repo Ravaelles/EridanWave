@@ -28,6 +28,22 @@ function snapshotRows() {
   return typeof window.HISTORY_DATA !== "undefined" ? window.HISTORY_DATA : [];
 }
 
+/* Tolerant JSONL parse (review fix): one corrupt line must not
+ * reject the whole history - the Python writers skip bad lines,
+ * the browser now matches them. Non-object lines drop too. */
+function parseJsonLines(text) {
+  const rows = [];
+  for (const raw of String(text).split("\n")) {
+    const line = raw.trim();
+    if (line.length === 0) continue;
+    try {
+      const row = JSON.parse(line);
+      if (row !== null && typeof row === "object") rows.push(row);
+    } catch (e) { /* corrupt line: skip, matching the writers */ }
+  }
+  return rows;
+}
+
 async function loadRows() {
   // file:// blocks fetch (CORS) and Chrome logs the blocked request as an
   // error, so never attempt it there: the history.js snapshot that
@@ -41,10 +57,7 @@ async function loadRows() {
     const res = await fetch(DATA_URL);
     if (!res.ok) throw new Error("HTTP " + res.status);
     const text = await res.text();
-    return text.split("\n")
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0)
-      .map((l) => JSON.parse(l));
+    return parseJsonLines(text);
   } catch (e) {
     if (snapshotRows().length > 0) return snapshotRows();
     throw e;
@@ -54,12 +67,17 @@ async function loadRows() {
 /* ---------- MODEL ---------- */
 
 function summarize(rows) {
+  // Group by (kind, map) (review fix): UMS and melee rows on a map
+  // of the same name no longer merge into one summary line with
+  // the earliest row's kind labelled.
   const byMap = new Map();
   for (const r of rows) {
-    if (!byMap.has(r.map)) byMap.set(r.map, []);
-    byMap.get(r.map).push(r);
+    const key = (r.kind || "?") + "\u0000" + (r.map ?? "");
+    if (!byMap.has(key)) byMap.set(key, []);
+    byMap.get(key).push(r);
   }
-  return [...byMap.entries()].map(([map, rs]) => {
+  return [...byMap.entries()].map(([, rs]) => {
+    const map = rs[0].map;
     rs.sort((a, b) => (a.date < b.date ? -1 : 1));
     const wins = rs.filter((r) => WIN.has(r.result)).length;
     const losses = rs.filter((r) => LOSS.has(r.result)).length;
@@ -206,8 +224,14 @@ let ALL_ROWS = [];
  * localStorage, so the removal survives reloads in this browser. */
 const HIDDEN_KEY = "eridanwave.dashboard.removedRuns";
 
+/* Run identity (review fix): JSON-encoded fields (a "|" inside a
+ * map name cannot collide two runs into one key) with lone
+ * surrogates sanitized HERE - the single truth both the filter
+ * check and the trash button's stored key go through, so the
+ * encode fallback can never diverge from the compared key. */
 function runKey(r) {
-  return [r.date, r.map, r.result, r.frames].join("|");
+  const clean = (v) => String(v ?? "").replace(/[\uD800-\uDFFF]/g, "?");
+  return JSON.stringify([clean(r.date), clean(r.map), clean(r.result), r.frames]);
 }
 
 function hiddenRunKeys() {
@@ -290,10 +314,7 @@ function loadFile(file) {
   const reader = new FileReader();
   reader.onload = () => {
     try {
-      ALL_ROWS = String(reader.result).split("\n")
-        .map((l) => l.trim())
-        .filter((l) => l.length > 0)
-        .map((l) => JSON.parse(l));
+      ALL_ROWS = parseJsonLines(String(reader.result));
       applyFilter();
     } catch (e) {
       document.querySelector("#counts").textContent = "Could not parse file: " + e.message;

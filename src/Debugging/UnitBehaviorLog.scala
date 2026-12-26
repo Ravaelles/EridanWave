@@ -121,6 +121,14 @@ object UnitBehaviorLog {
       focusId = manual
       lastChain = ""
     }
+    // Focus death (review fix): a dead latched hull must release
+    // the log so a fresh focus is picked - the latch previously
+    // pointed at a corpse forever and logging silently stopped.
+    if (focusId.isDefined && ! manual.contains(focusId.get) &&
+      ! With.units.getId(focusId.get).exists(_.alive)) {
+      focusId = None
+      lastChain = ""
+    }
     if (focusId.isEmpty)
       focusId = pickFocus(eligibleUnits())
     if ( ! focusId.contains(unit.id) || chain == lastChain) return

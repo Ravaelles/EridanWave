@@ -431,10 +431,15 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // flipped by the rewrite.
     var attacked = attackIfReady()
     if ( ! attacked && ! target.exists(unit.inRangeToAttack)) {
+      // Restore the intent pick when the re-pick cannot fire
+      // (review fix): the stale-target overwrite otherwise lives
+      // for the rest of the frame (perch/force reads below).
+      val previousTarget = target
       Target.best(unit, TargetFilterVisibleInRange)
         .filter(t => unit.inRangeToAttack(t))
         .foreach(t => unit.agent.toAttack = Some(t))
       attacked = attackIfReady()
+      if ( ! attacked) unit.agent.toAttack = previousTarget
     }
     if (unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attacked) {
       if (settleBeforeContact) unit.agent.escalatePriority(TrafficPriorities.Shove)

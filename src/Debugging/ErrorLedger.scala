@@ -30,7 +30,7 @@ object ErrorLedger {
 
   case class Note(key: String, priority: String, count: Int, firstFrame: Int, lastFrame: Int, samples: Vector[String])
 
-  private case class Entry(priority: String, var count: Int, firstFrame: Int, var lastFrame: Int, samples: mutable.ArrayBuffer[String])
+  private case class Entry(var priority: String, var count: Int, firstFrame: Int, var lastFrame: Int, samples: mutable.ArrayBuffer[String])
 
   private val entries = new mutable.LinkedHashMap[String, Entry]
 
@@ -46,6 +46,9 @@ object ErrorLedger {
       case Some(entry) =>
         entry.count += 1
         entry.lastFrame = Lifecycle.With.frame
+        // Priority upgrades on later hits (review fix): a key first
+        // noted low must not stay low when it later matters.
+        if (Priority.atLeast(priority, entry.priority)) entry.priority = priority
         if (entry.samples.size < maxSamples) entry.samples += message
         entry.count
       case None =>
@@ -57,7 +60,9 @@ object ErrorLedger {
   /** Full traces stay readable: log one for the first few hits of a key, count the rest. */
   def deservesFullTrace(occurrences: Int): Boolean = occurrences <= 2
 
-  /** Stable key for an exception: class plus top in-repo stack frame. */
+  /** Stable key for an exception: class plus top in-repo stack frame.
+    * FULL class name (review fix): simple names collide across
+    * packages (two `Helper:42` frames in different trees merged). */
   def exceptionKey(exception: Exception): String = {
     val top = exception.getStackTrace.find(e =>
       e.getClassName.startsWith("ProxyBwapi.") || e.getClassName.startsWith("Lifecycle.") ||
@@ -65,7 +70,7 @@ object ErrorLedger {
       e.getClassName.startsWith("Information.") || e.getClassName.startsWith("Strategery.") ||
       e.getClassName.startsWith("Macro.") || e.getClassName.startsWith("Debugging.") ||
       e.getClassName.startsWith("Planning.")).map(e =>
-      e.getClassName.split('.').last + ":" + e.getLineNumber).getOrElse("unknown")
+      e.getClassName + ":" + e.getLineNumber).getOrElse("unknown")
     "exception." + exception.getClass.getSimpleName + ".at." + top
   }
 

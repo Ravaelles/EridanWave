@@ -11,6 +11,7 @@ import Micro.Coordination.Pathing.MicroPathing
 import Micro.Heuristics.Potential
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
+import Utilities.Latch
 
 object BeArbiter extends Action {
 
@@ -38,8 +39,25 @@ object BeArbiter extends Action {
   def retreatApplies(shieldWound: Double, pixelsEntangled: Double): Boolean =
     shieldWound > shieldWoundRetreatMin && pixelsEntangled > retreatEntangledLine
 
+  /** Retreat release (pure numbers for the suite, review fix):
+    * near-whole shields again, or clearly clear of the threat ring
+    * (8px past the entry line) - the band between holds the
+    * previous side instead of flapping Retreat<->Umbrella as
+    * shield regen and spacing forces oscillate both axes. */
+  val retreatReleaseEntangledLine: Double = retreatEntangledLine - 8.0
+
+  def retreatReleases(shieldWound: Double, pixelsEntangled: Double): Boolean =
+    shieldWound <= shieldWoundRetreatMin || pixelsEntangled <= retreatReleaseEntangledLine
+
+  private val retreating = new Latch
+
+  def reset(): Unit = retreating.reset()
+
   override protected def perform(arbiter: FriendlyUnitInfo): Unit = {
-    if (retreatApplies(arbiter.shieldWound, arbiter.matchups.pixelsEntangled)) {
+    val retreat = retreating(arbiter.id,
+      fires = retreatApplies(arbiter.shieldWound, arbiter.matchups.pixelsEntangled),
+      releases = retreatReleases(arbiter.shieldWound, arbiter.matchups.pixelsEntangled))
+    if (retreat) {
       arbiter.agent.act("ArbiterRetreat")
       Retreat.delegate(arbiter)
 
@@ -48,7 +66,11 @@ object BeArbiter extends Action {
 
     val goal                              = arbiter.team.map(_.vanguardAll()).getOrElse(arbiter.agent.destinationNext())
     val goalDistanceSquared               = arbiter.pixelDistanceSquared(goal)
-    val seniorArbiters                    = arbiter.alliesSquad.filter(u => Protoss.Arbiter(u) && u.squadAge > arbiter.squadAge)
+    // Seniority total order (review fix): squadAge, then id - two
+    // Arbiters joining the same frame both counted non-senior
+    // under strict >, chasing the same umbrellable.
+    val seniorArbiters                    = arbiter.alliesSquad.filter(u => Protoss.Arbiter(u) &&
+      (u.squadAge > arbiter.squadAge || (u.squadAge == arbiter.squadAge && u.id < arbiter.id)))
     val umbrellables                      = arbiter.alliesSquad.filter(needsUmbrella)
     val umbrellablesUncovered             = umbrellables.filterNot(u => seniorArbiters.exists(_.pixelDistanceCenter(u) < cloakRadiusPixels))
     val umbrellable                       = Maff.minBy(umbrellablesUncovered)(_.pixelDistanceSquared(goal))

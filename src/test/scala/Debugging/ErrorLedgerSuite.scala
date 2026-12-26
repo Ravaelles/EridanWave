@@ -28,6 +28,18 @@ class ErrorLedgerSuite extends AnyFunSuite {
     ErrorLedger.reset()
   }
 
+  test("a later hit upgrades the entry priority (review fix)") {
+    ErrorLedger.reset()
+    ErrorLedger.note("k", ErrorLedger.Priority.Low, "first")
+    assert(ErrorLedger.notes.head.priority == ErrorLedger.Priority.Low)
+    ErrorLedger.note("k", ErrorLedger.Priority.High, "later")
+    assert(ErrorLedger.notes.head.priority == ErrorLedger.Priority.High)
+    // and never downgrades
+    ErrorLedger.note("k", ErrorLedger.Priority.Low, "again")
+    assert(ErrorLedger.notes.head.priority == ErrorLedger.Priority.High)
+    ErrorLedger.reset()
+  }
+
   test("priority filter orders worst first") {
     ErrorLedger.reset()
     (1 to 5).foreach(_ => ErrorLedger.note("low-many", ErrorLedger.Priority.Low, "x"))
@@ -72,7 +84,8 @@ class ErrorLedgerSuite extends AnyFunSuite {
       new StackTraceElement("java.lang.Thread", "getStackTrace", "Thread.java", 100),
       new StackTraceElement("Tactic.Squads.SquadAttack", "run", "SquadAttack.scala", 42),
       new StackTraceElement("Lifecycle.EridanWave", "onFrame", "EridanWave.scala", 7)))
-    assert(ErrorLedger.exceptionKey(exception) == "exception.RuntimeException.at.SquadAttack:42")
+    // Full class name (review fix): simple names collide across packages.
+    assert(ErrorLedger.exceptionKey(exception) == "exception.RuntimeException.at.Tactic.Squads.SquadAttack:42")
   }
 
   test("concurrent notes from the sim worker and the main thread all land") {
