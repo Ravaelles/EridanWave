@@ -204,6 +204,13 @@ trait MacroActions extends MacroCounting {
     * points (hall-adjacent cannon spots, near the mineral line).
     * Called for every plan from GameplanImperative.onUpdate;
     * Protoss-only by construction.
+    *
+    * Per-base target (owner order 2026-12-26, MacroCounting.
+    * cannonTargetForBase is the max over criteria): the air
+    * minimum above; a rich-bank floor of three at every base
+    * still holding minerals past 2000 banked; and +1 over the
+    * completed count (cap three) at every base after mutalisk/
+    * vulture harassment anywhere - see harassedRecentlyGlobal.
     * Note: placement-request diffs count physical units only
     * (MacroSim), so a plan air-branch requesting the same base in
     * the same tick adds on top of this floor (FE/GateCore formulas
@@ -211,9 +218,38 @@ trait MacroActions extends MacroCounting {
   def ensureBaseDefenseMinimums(): Unit = {
     if (With.self.isProtoss) {
       val minimum = minimumCannonsPerBase(enemyAirAntiGroundCount)
-      if (minimum > 0) {
-        buildCannonsAtBases(minimum, PlaceLabels.DefendAir)
+      val harassed = harassedRecentlyGlobal
+      With.geography.ourBases.foreach { base =>
+        val completed = base.ourUnits.count(u => Protoss.PhotonCannon(u) && u.complete)
+        val target = cannonTargetForBase(
+          airMinimum = minimum,
+          minerals = With.self.minerals,
+          baseHasMinerals = base.minerals.nonEmpty,
+          harassedRecently = harassed,
+          completedCannons = completed)
+        if (target > 0) {
+          buildDefensesAtBase(target, Protoss.PhotonCannon, Seq(PlaceLabels.DefendAir), base)
+        }
       }
+    }
+  }
+
+  /** Harassment read (seam): any expansion under mutalisk/vulture
+    * attack - a remembered harasser inside fifteen ground tiles
+    * of a base whose workers or buildings took damage inside the
+    * ten-second window (owner order 2026-12-26). Presence alone
+    * does not count; neither does damage without the harasser. */
+  private def harassedRecentlyGlobal: Boolean = {
+    val harassers = With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && e.isAny(Zerg.Mutalisk, Terran.Vulture)).toSeq
+    harassers.nonEmpty && With.geography.ourBases.exists { base =>
+      val nearHarassers = harassers.count(h =>
+        h.tile.groundTiles(base.heart.center) <= 15)
+      val damagedNear = With.units.ours.exists(u =>
+        u.alive && (IsWorker(u) || u.unitClass.isBuilding) &&
+          u.tile.groundTiles(base.heart.center) <= 15 &&
+          With.framesSince(u.lastFrameTakingDamage) <= harassWindowFrames)
+      harassedRecentlyApplies(nearHarassers, damagedNear)
     }
   }
 

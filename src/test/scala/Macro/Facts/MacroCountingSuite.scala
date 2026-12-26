@@ -48,6 +48,39 @@ class MacroCountingSuite extends AnyFunSuite {
     assert(MacroFacts.minimumCannonsPerBase(enemyAirAntiGround = 12) == 3)
   }
 
+  test("rich bank floors every mineral base at three cannons; harassment adds one to cap three") {
+    // Owner order 2026-12-26: past 2000 minerals every base still
+    // holding minerals holds at least three photon cannons; a
+    // mutalisk/vulture-proven expansion pushes every base to
+    // completed+1 (cap three). Air minimum still applies below.
+    def target(airMinimum: Int = 0, minerals: Int = 0, baseHasMinerals: Boolean = true,
+               harassedRecently: Boolean = false, completedCannons: Int = 0): Int =
+      MacroFacts.cannonTargetForBase(airMinimum, minerals, baseHasMinerals, harassedRecently, completedCannons)
+    assert(MacroFacts.richCannonMinerals == 2000)
+    assert(MacroFacts.harassCannonCap == 3)
+    assert(target() == 0)
+    assert(target(airMinimum = 2) == 2)
+    // rich floor: strictly past 2000, mineral bases only
+    assert(target(minerals = 2001) == 3)
+    assert(target(minerals = 2000) == 0)
+    assert(target(minerals = 5000, baseHasMinerals = false) == 0)
+    assert(target(airMinimum = 1, minerals = 2001, baseHasMinerals = false) == 1)
+    // harass proofing: completed+1 capped at three, everywhere
+    assert(target(harassedRecently = true, completedCannons = 0) == 1)
+    assert(target(harassedRecently = true, completedCannons = 1) == 2)
+    assert(target(harassedRecently = true, completedCannons = 2) == 3)
+    assert(target(harassedRecently = true, completedCannons = 3) == 3)
+    assert(target(harassedRecently = true, completedCannons = 7) == 3)
+    // max, never sum, of the criteria
+    assert(target(airMinimum = 3, minerals = 5000) == 3)
+    assert(target(airMinimum = 2, harassedRecently = true, completedCannons = 0) == 2)
+    // harass read needs both the harasser near and damage there
+    assert(MacroFacts.harassWindowFrames == 240)
+    assert(MacroFacts.harassedRecentlyApplies(harassersNearBase = 2, damagedRecentlyNearBase = true))
+    assert( ! MacroFacts.harassedRecentlyApplies(harassersNearBase = 0, damagedRecentlyNearBase = true))
+    assert( ! MacroFacts.harassedRecentlyApplies(harassersNearBase = 2, damagedRecentlyNearBase = false))
+  }
+
   test("dt by silence: a near-empty enemy army at 4:20-4:30 means DTs (owner order 2026-12-24 revision)") {
     // Revision: the 4:00 window fired on a normal-looking early
     // game (Andrew Smith trace: dtSuspect from f5760 on a 1-base

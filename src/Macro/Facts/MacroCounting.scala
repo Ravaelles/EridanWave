@@ -399,6 +399,39 @@ trait MacroCounting {
   def enemyAirAntiGroundCount: Int =
     With.units.enemy.count(e => e.alive && e.unitClass.isFlyer && e.unitClass.attacksGround)
 
+  /** Rich-bank cannon floor line, in minerals (owner order
+    * 2026-12-26): past two thousand banked minerals idle wealth
+    * becomes static defense - every base still holding minerals
+    * holds at least three photon cannons. */
+  val richCannonMinerals: Int = 2000
+
+  /** Harass cannon cap (owner order 2026-12-26): a mutalisk/vulture
+    * harassment proofing adds one cannon over the completed count,
+    * capped at three per base. */
+  val harassCannonCap: Int = 3
+
+  /** Harass memory window, in frames (ten seconds): damage this
+    * recent near an expansion counts as under attack. */
+  val harassWindowFrames: Int = 240
+
+  /** Harass read (pure flags for the suite): mutalisk/vulture
+    * presence near a base AND recent damage there - presence alone
+    * is the air tiers' job; damage alone could be anything. */
+  def harassedRecentlyApplies(harassersNearBase: Int, damagedRecentlyNearBase: Boolean): Boolean =
+    harassersNearBase > 0 && damagedRecentlyNearBase
+
+  /** Per-base cannon target (pure numbers for the suite): the max
+    * of the air-tier minimum, the rich-bank floor (three at every
+    * base still holding minerals), and the harass proofing
+    * (completed cannons + 1, capped at three) when harassment
+    * recently hit anywhere. */
+  def cannonTargetForBase(airMinimum: Int, minerals: Int, baseHasMinerals: Boolean,
+                          harassedRecently: Boolean, completedCannons: Int): Int = {
+    val richFloor = if (minerals > richCannonMinerals && baseHasMinerals) 3 else 0
+    val harassFloor = if (harassedRecently) math.min(harassCannonCap, completedCannons + 1) else 0
+    math.max(math.max(airMinimum, richFloor), harassFloor)
+  }
+
   /** Banked-minerals expansion fallback lines (owner order
     * 2026-12-23, Crona game: 200 supply, 2000 minerals, three
     * bases with one mined out). */
