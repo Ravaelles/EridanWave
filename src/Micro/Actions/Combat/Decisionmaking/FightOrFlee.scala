@@ -91,7 +91,8 @@ object FightOrFlee extends Action {
     decide(true,  "ReaverHold", () => Protoss.Reaver(u) && reaverHoldApplies(
       shieldsHealthy = u.shieldHealthy,
       nearestFriendlyCombatTiles = nearestFriendlyCombatTiles(u),
-      nearestEnemyGroundTiles = nearestEnemyGroundTiles(u)))
+      nearestEnemyGroundTiles = nearestEnemyGroundTiles(u),
+      nearestEnemyAirTiles = nearestEnemyAirTiles(u)))
 
     // Reaver backline (owner order 2026-12-24): a healthy, loaded
     // Reaver sitting BEHIND the squad centroid (farther from the
@@ -242,12 +243,17 @@ object FightOrFlee extends Action {
   /** Reaver-hold kernel (pure flags for the suite; the seam guards
     * with Protoss.Reaver first so non-reavers never pay the scans):
     * shields whole, a friendly warrior within four tiles, and no
-    * enemy ground unit (buildings excluded) within fifteen. */
+    * enemy ground unit (buildings excluded) within fifteen.
+    * Air term (review fix M6): a mutalisk flock beside the Reaver
+    * also breaks the hold - it cannot shoot up, and the ground-only
+    * read decided(hold) under air it cannot answer. */
   // By-name distances (review fix): the seam passes matchup scans
-  // that must not run at all once an earlier conjunct has failed -
+  // that must not run at all once an earlier conjunct has failed - 
   // a wounded Reaver skipped both scans, a lonely one the enemy scan.
-  def reaverHoldApplies(shieldsHealthy: Boolean, nearestFriendlyCombatTiles: => Double, nearestEnemyGroundTiles: => Double): Boolean =
-    shieldsHealthy && nearestFriendlyCombatTiles <= reaverHoldFriendlyTiles && nearestEnemyGroundTiles > reaverHoldEnemyTiles
+  def reaverHoldApplies(shieldsHealthy: Boolean, nearestFriendlyCombatTiles: => Double, nearestEnemyGroundTiles: => Double,
+                        nearestEnemyAirTiles: => Double = Double.PositiveInfinity): Boolean =
+    shieldsHealthy && nearestFriendlyCombatTiles <= reaverHoldFriendlyTiles && nearestEnemyGroundTiles > reaverHoldEnemyTiles &&
+      nearestEnemyAirTiles > reaverHoldEnemyTiles
 
   /** Reaver-backline lines (owner order 2026-12-24). */
   val reaverBacklineMaxShieldWound: Int = 17
@@ -310,6 +316,12 @@ object FightOrFlee extends Action {
   private def nearestEnemyGroundTiles(unit: FriendlyUnitInfo): Double =
     unit.matchups.enemies.view
       .filter(e => e.alive && ! e.unitClass.isFlyer && ! e.unitClass.isBuilding)
+      .map(unit.pixelDistanceEdge(_) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+
+  /** Nearest enemy flyer that can hurt ground hulls (M6 air term). */
+  private def nearestEnemyAirTiles(unit: FriendlyUnitInfo): Double =
+    unit.matchups.enemies.view
+      .filter(e => e.alive && e.unitClass.isFlyer && ! e.unitClass.isBuilding && e.unitClass.attacksGround)
       .map(unit.pixelDistanceEdge(_) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
 
   /** Static-commit radius, in edge tiles (owner order 2026-12-24). */

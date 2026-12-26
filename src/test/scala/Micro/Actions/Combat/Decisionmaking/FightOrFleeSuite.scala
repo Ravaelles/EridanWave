@@ -30,6 +30,11 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! FightOrFlee.reaverHoldApplies(shieldsHealthy = true, nearestFriendlyCombatTiles = 4.1, nearestEnemyGroundTiles = Double.PositiveInfinity))
     assert( ! FightOrFlee.reaverHoldApplies(shieldsHealthy = true, nearestFriendlyCombatTiles = 0.0, nearestEnemyGroundTiles = 15.0))
     assert( ! FightOrFlee.reaverHoldApplies(shieldsHealthy = false, nearestFriendlyCombatTiles = 0.0, nearestEnemyGroundTiles = Double.PositiveInfinity))
+    // Air term (review fix M6): a mutalisk flock inside fifteen
+    // breaks the hold even with no ground enemy near - the Reaver
+    // cannot shoot up; far air does not.
+    assert( ! FightOrFlee.reaverHoldApplies(shieldsHealthy = true, nearestFriendlyCombatTiles = 0.0, nearestEnemyGroundTiles = Double.PositiveInfinity, nearestEnemyAirTiles = 3.0))
+    assert(FightOrFlee.reaverHoldApplies(shieldsHealthy = true, nearestFriendlyCombatTiles = 0.0, nearestEnemyGroundTiles = Double.PositiveInfinity, nearestEnemyAirTiles = 15.1))
   }
 
   test("a melee warrior inside two and a half tiles of enemy static defense is committed") {

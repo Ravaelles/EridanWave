@@ -52,8 +52,6 @@ object JudgmentModifiers {
     // from main currently (owner order 2026-12-24).
     val penalty = RetreatPenalties.calculate(
       enemyIsProtoss = With.enemies.exists(_.isProtoss),
-      enemyIsZerg = With.enemies.exists(_.isZerg),
-      enemyIsTerran = With.enemies.exists(_.isTerran),
       combatUnits = With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
       distToMainTiles = battle.us.attackCentroidGround.tile
         .groundTiles(With.geography.ourMain.heart.center).toDouble)
@@ -146,8 +144,13 @@ object JudgmentModifiers {
     val vultures = With.units.enemy.view.filter(e => e.alive && Terran.Vulture(e)).toSeq
     if (vultures.isEmpty) return false
 
+    // Holder pool (review fix M5): GROUND ranged warriors only -
+    // the doctrine is a ground duelist trading volleys; flying
+    // holders (mutalisk/corsair) must not dampen the battle's
+    // retreat bars. (Application stays battle-scoped: that is the
+    // PurpleWave judgment shape - modifiers are per-battle.)
     battle.us.units.view.flatMap(_.friendly).exists(holder =>
-      holder.unitClass.ranged && ! holder.unitClass.isBuilding
+      holder.unitClass.isWarrior && ! holder.flying && holder.unitClass.ranged && ! holder.unitClass.isBuilding
         && outrangesVulture(holder.pixelRangeGround) && vultureHoldApplies(
         cooldownLeft = holder.cooldownLeft,
         cooldownMax = holder.cooldownMaxAirGround,

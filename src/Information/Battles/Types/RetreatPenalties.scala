@@ -56,9 +56,10 @@ object RetreatPenalties {
   /** All retreat penalties composed (pure flags for the suite):
     * the fight-evaluation multiplier after every matchup penalty.
     * PvZ/PvT penalties land here when a measured case earns one -
-    * constant-1.0 per-race placeholders were deleted in review
-    * (dead doctrine), the race flags stay for the call sites. */
-  def calculate(enemyIsProtoss: Boolean, enemyIsZerg: Boolean, enemyIsTerran: Boolean,
+    * until then no race flags are carried (review fix A4: dead
+    * parameters at a public seam invite callers to trust a race
+    * split that is not there). */
+  def calculate(enemyIsProtoss: Boolean,
                 combatUnits: Int, distToMainTiles: Double): Double =
     if (enemyIsProtoss) pvp(combatUnits, distToMainTiles) else 1.0
 }

@@ -21,19 +21,10 @@ class RetreatPenaltiesSuite extends AnyFunSuite {
 
   test("calculate routes by matchup and multiplies the penalties") {
     // PvP only: the early-far penalty never leaks into other races.
-    assert(RetreatPenalties.calculate(enemyIsProtoss = true, enemyIsZerg = false, enemyIsTerran = false,
+    // (Review fix A4: dead Zerg/Terran flags dropped from the seam.)
+    assert(RetreatPenalties.calculate(enemyIsProtoss = true,
       combatUnits = 2, distToMainTiles = 60.0) == 0.85)
-    assert(RetreatPenalties.calculate(enemyIsProtoss = false, enemyIsZerg = true, enemyIsTerran = false,
-      combatUnits = 2, distToMainTiles = 60.0) == 1.0)
-    assert(RetreatPenalties.calculate(enemyIsProtoss = false, enemyIsZerg = false, enemyIsTerran = true,
-      combatUnits = 2, distToMainTiles = 60.0) == 1.0)
-    assert(RetreatPenalties.calculate(enemyIsProtoss = false, enemyIsZerg = false, enemyIsTerran = false,
-      combatUnits = 2, distToMainTiles = 60.0) == 1.0)
-    // future per-race penalties compose multiplicatively
-    // PvZ/PvT compose to no penalty today (calculate reads race flags)
-    assert(RetreatPenalties.calculate(enemyIsProtoss = false, enemyIsZerg = true, enemyIsTerran = false,
-      combatUnits = 2, distToMainTiles = 60.0) == 1.0)
-    assert(RetreatPenalties.calculate(enemyIsProtoss = false, enemyIsZerg = false, enemyIsTerran = true,
+    assert(RetreatPenalties.calculate(enemyIsProtoss = false,
       combatUnits = 2, distToMainTiles = 60.0) == 1.0)
   }
 
