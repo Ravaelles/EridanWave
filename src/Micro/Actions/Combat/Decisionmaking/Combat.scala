@@ -110,6 +110,17 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   def innerPerform(): Unit = {
     if (unit.agent.toAttack.isEmpty) {
       Target.choose(unit)
+    } else if ( ! target.exists(unit.inRangeToAttack)) {
+      // Current pick cannot fire now (far intent target): re-pick
+      // ONCE here - the single choose site - for a visible target
+      // already in weapon reach (mop-up volleys while settling;
+      // review fix 2026-12-26: the old travelToStation fallback
+      // re-ran this identical deterministic choose for a guaranteed
+      // None whenever toAttack was empty, and never fired when the
+      // intent target existed but was out of range).
+      Target.best(unit, TargetFilterVisibleInRange)
+        .filter(t => unit.inRangeToAttack(t))
+        .foreach(t => unit.agent.toAttack = Some(t))
     }
     unit.agent.choosePerch()
     Commander.defaultEscalation(unit)
@@ -400,18 +411,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // dressing on live slots. Firing while settling does not lunge
     // (movement still goes through the slot pull below once the
     // attack order sleeps the hull).
-    val attacked = attackIfReady() || {
-      // No intent target (mop-up: squad targets are enemy units, the
-      // buildings under our guns are not among them): Combat picks
-      // its own target for this volley (review fix 2026-12-25,
-      // HaoPan rematch: dragoon 245 still slot-traveled 1021 frames
-      // between occasional kills with no intent target at all).
-      // Fires only when the pick is actually in ready range.
-      if (target.isEmpty) Target.choose(unit).exists { chosen =>
-        unit.agent.toAttack = Some(chosen)
-        attackIfReady()
-      } else false
-    }
+    // (Mop-up targeting lives at the single choose site in
+    // innerPerform: an out-of-range pick is re-picked there for a
+    // visible in-range victim - review fix 2026-12-26.)
+    val attacked = attackIfReady()
     if (unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attacked) {
       if (settleBeforeContact) unit.agent.escalatePriority(TrafficPriorities.Shove)
       // Slot pull scales travel while settling only; ancestor weights otherwise.
