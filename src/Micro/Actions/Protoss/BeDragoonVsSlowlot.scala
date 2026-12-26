@@ -14,14 +14,32 @@ import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.?
 import Utilities.Time.Minutes
+import Utilities.UnitFilters.IsSlowlot
 
 object BeDragoonVsSlowlot extends Action with UnitBehavior {
 
-  override def allowed(unit: FriendlyUnitInfo): Boolean = (
-    Protoss.Dragoon(unit)
-    && With.frame < Minutes(7)()
-    && unit.matchups.threats.forall(_.isAny(Protoss.Probe, Protoss.Zealot))
-    && ! MacroFacts.enemyHasUpgrade(Protoss.ZealotSpeed))
+  /** Slowlot-branch read (pure flags/counts for the suite, owner
+    * order 2026-12-26): PvP only, early game only, and only with
+    * an actual slow zealot among the threats - the old forall-only
+    * gate fired vacuously whenever the threat set was empty,
+    * hijacking opening dragoon movement vs Terran and Zerg. */
+  def slowlotBranchApplies(isDragoon: Boolean, frame: Int, enemyIsProtoss: Boolean,
+                           threatCount: Int, slowlotCount: Int,
+                           allThreatsProbeOrZealot: Boolean, enemyHasZealotSpeed: Boolean): Boolean =
+    isDragoon && frame < Minutes(7)() && enemyIsProtoss &&
+      threatCount > 0 && slowlotCount > 0 && allThreatsProbeOrZealot && ! enemyHasZealotSpeed
+
+  override def allowed(unit: FriendlyUnitInfo): Boolean = {
+    val threats = unit.matchups.threats
+    slowlotBranchApplies(
+      isDragoon = Protoss.Dragoon(unit),
+      frame = With.frame,
+      enemyIsProtoss = With.enemies.exists(_.isProtoss),
+      threatCount = threats.size,
+      slowlotCount = threats.count(IsSlowlot(_)),
+      allThreatsProbeOrZealot = threats.forall(_.isAny(Protoss.Probe, Protoss.Zealot)),
+      enemyHasZealotSpeed = MacroFacts.enemyHasUpgrade(Protoss.ZealotSpeed))
+  }
 
   override protected def perform(unit: FriendlyUnitInfo): Unit = {
     val margin    = Maff.min(unit.matchups.threatsInPixels(160).map(t => t.pixelsToGetInRange(unit) + 32 - Maff.or0(16, t.presumptiveTarget.contains(unit)) - 16 * t.dot(unit.pixel))).getOrElse(320d).toInt
