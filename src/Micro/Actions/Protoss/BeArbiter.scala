@@ -27,23 +27,25 @@ object BeArbiter extends Action {
   /** Shield-wound floor for the retreat leg (owner order
     * 2026-12-26): an Arbiter with near-whole shields (wound at
     * most 4) does not flee - it holds the umbrella in place. */
-  val shieldWoundRetreatMin: Int = 4
+  val shieldWoundRetreatMin: Double = 4.0
 
   /** Entanglement line for the retreat leg: inside this many
     * pixels of threat range the umbrella breaks off. */
-  val retreatEntangledLine: Int = -16
+  val retreatEntangledLine: Double = -16.0
 
   /** Retreat read (pure numbers for the suite): wounded past the
     * floor AND entangled inside the line. */
-  def retreatApplies(shieldWound: Int, pixelsEntangled: Int): Boolean =
+  def retreatApplies(shieldWound: Double, pixelsEntangled: Double): Boolean =
     shieldWound > shieldWoundRetreatMin && pixelsEntangled > retreatEntangledLine
 
   override protected def perform(arbiter: FriendlyUnitInfo): Unit = {
     if (retreatApplies(arbiter.shieldWound, arbiter.matchups.pixelsEntangled)) {
       arbiter.agent.act("ArbiterRetreat")
       Retreat.delegate(arbiter)
+
       return
     }
+
     val goal                              = arbiter.team.map(_.vanguardAll()).getOrElse(arbiter.agent.destinationNext())
     val goalDistanceSquared               = arbiter.pixelDistanceSquared(goal)
     val seniorArbiters                    = arbiter.alliesSquad.filter(u => Protoss.Arbiter(u) && u.squadAge > arbiter.squadAge)
