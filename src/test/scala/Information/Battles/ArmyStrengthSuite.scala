@@ -84,6 +84,16 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert(ArmyStrength.scoreWithPeak(ours = 800.0, foe = 1.9, peakFoe = 1.9) == 100.0)
   }
 
+  test("the remembered peak decays with a ten-second half-life") {
+    // Review fix: an undecayed peak pinned the display at the
+    // ceiling forever after one reliable sighting.
+    assert(ArmyStrength.decayedPeak(peak = 800.0, framesSincePeak = 0) == 800.0)
+    assert(math.abs(ArmyStrength.decayedPeak(peak = 800.0, framesSincePeak = 240) - 400.0) < 1e-9)
+    assert(math.abs(ArmyStrength.decayedPeak(peak = 800.0, framesSincePeak = 480) - 200.0) < 1e-9)
+    assert(ArmyStrength.decayedPeak(peak = 800.0, framesSincePeak = -50) == 800.0)
+    assert(ArmyStrength.decayedPeak(peak = 0.0, framesSincePeak = 240) == 0.0)
+  }
+
   test("unit counts score like skim, with a seventy floor of their own") {
     assert(ArmyStrength.units(100.0, 100.0) == 100.0)
     assert(ArmyStrength.units(70.0, 50.0) == 140.0)

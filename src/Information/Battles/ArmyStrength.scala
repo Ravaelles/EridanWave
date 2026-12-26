@@ -43,6 +43,14 @@ object ArmyStrength {
     else if (peakFoe >= reliableFoeSkim) score(ours, reliableFoeSkim)
     else 100.0
 
+  /** Peak decay (pure numbers for the suite, review fix
+    * 2026-12-26): the remembered foe skim halves every
+    * `halfLifeFrames` (default ten seconds), so a dark army stops
+    * pinning the display at the ceiling within a couple of
+    * minutes instead of forever. */
+  def decayedPeak(peak: Double, framesSincePeak: Int, halfLifeFrames: Int = 240): Double =
+    peak * math.pow(0.5, math.max(0, framesSincePeak).toDouble / math.max(1, halfLifeFrames))
+
   /** Below this global score the attack squad breaks off, whatever the
     * local sims say: reinforcing a losing side feeds it piecemeal, and
     * fresh units march back out as the score recovers. */

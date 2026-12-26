@@ -1,5 +1,6 @@
 package Information.Battles.Prediction.Skimulation
 
+import Information.Battles.Army
 import Information.Battles.Types.{Battle, Team}
 import Lifecycle.With
 import Mathematics.Maff
@@ -105,6 +106,11 @@ object Skimulator {
       team.skimStrengthVsAir    += unit.skimStrength * Maff.fromBoolean(unit.canAttackAir     || ! unit.canAttack)
       team.skimStrengthVsGround += unit.skimStrength * Maff.fromBoolean(unit.canAttackGround  || ! unit.canAttack || (Protoss.Corsair(unit) && unit.skimMagic > 0))
     }))
+    // Army peak tracking (single writer, this recompute's cadence):
+    // only the global battles carry the whole-army skim the board
+    // and trend reads score against.
+    if (battle.isGlobal)
+      Army.noteFoeSkim(battle.enemy.skimStrengthTotal, battle.enemy.skimStrengthUnits)
   }
 
   def measureUnitStrength(unit: UnitInfo, team: Team, battle: Battle): Unit = {

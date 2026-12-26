@@ -250,7 +250,6 @@ object CherryVis {
     Micro.Actions.Basic.WorkerCombatSupport.resetMemo()
     Macro.Facts.MacroCounting.resetMemo()
     Micro.Actions.Protoss.Detector.BeDetector.reset()
-    Information.Battles.Army.reset()
     Micro.Actions.Protoss.BeScout.reset()
     Micro.Actions.Protoss.BeDarkTemplar.reset()
     Micro.Actions.Protoss.Corsair.BeCorsair.reset()

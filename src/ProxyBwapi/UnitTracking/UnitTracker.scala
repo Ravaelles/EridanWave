@@ -80,7 +80,15 @@ final class UnitTracker {
     Tactic.Missions.evaluation.KillCredits.killingSourceId(
       ours.flatMap(d => d.source.unitInfo.map(info => (info.id, d.onFrame, d.committed, d.guaranteed))))
       .foreach(killerId => {
-        val total = Tactic.Missions.evaluation.KillCredits.noteKill(killerId, victim.unitClass)
+        // Buildings/munitions carry no balance line (owner order
+        // 2026-12-26): a cannon's kill still logs its decision row,
+        // but no bounty books onto a hull with no debt line.
+        val killerClass = ours.flatMap(d => d.source.unitInfo)
+          .find(_.id == killerId).map(_.unitClass)
+        val total =
+          if (killerClass.forall(Tactic.Missions.evaluation.KillCredits.balanceApplies))
+            Tactic.Missions.evaluation.KillCredits.noteKill(killerId, victim.unitClass)
+          else Tactic.Missions.evaluation.KillCredits.balanceOf(killerId)
         Debugging.CherryVis.CherryVis.decision(killerId,
           f"Killed ${Tactic.Missions.evaluation.KillCredits.shortName(victim.unitClass)} (${Math.round(total)} resources)")
       })
@@ -96,6 +104,7 @@ final class UnitTracker {
   }
   def onStart(): Unit = {
     Information.Battles.KillLedger.reset()
+    Information.Battles.Army.reset()
     Lifecycle.HitCounter.reset()
     Tactic.Missions.evaluation.KillCredits.reset()
     birthAll()

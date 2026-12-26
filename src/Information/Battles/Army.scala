@@ -19,33 +19,48 @@ object Army {
 
   // Peak foe skim seen while reliable (owner order 2026-12-26):
   // separates "army annihilated/dark after contact" (score vs the
-  // floor) from "never scouted" (even 100). Updated on read -
-  // the board/trend/gate reads all pass here every frame.
+  // floor) from "never scouted" (even 100). Single writer: the
+  // Skimulator recompute (noteFoeSkim, per-frame cadence with the
+  // battles that own the skim); getters here are pure reads of
+  // the decayed peak (review fix: no read-updated state).
   private var peakFoeTotal: Double = 0.0
   private var peakFoeUnits: Double = 0.0
+  private var peakFrame: Int = 0
 
   def reset(): Unit = {
     peakFoeTotal = 0.0
     peakFoeUnits = 0.0
+    peakFrame = With.frame
   }
+
+  /** Peak update from the skim recompute (Skimulator, global
+    * battles): decay the stored peak to now, then max with the
+    * live foe skim. */
+  def noteFoeSkim(foeTotal: Double, foeUnits: Double): Unit = {
+    peakFoeTotal = math.max(foeTotal, ArmyStrength.decayedPeak(peakFoeTotal, With.frame - peakFrame))
+    peakFoeUnits = math.max(foeUnits, ArmyStrength.decayedPeak(peakFoeUnits, With.frame - peakFrame))
+    peakFrame = With.frame
+  }
+
+  private def effectivePeakTotal: Double =
+    ArmyStrength.decayedPeak(peakFoeTotal, With.frame - peakFrame)
+
+  private def effectivePeakUnits: Double =
+    ArmyStrength.decayedPeak(peakFoeUnits, With.frame - peakFrame)
 
   def strength: Double =
     if (With.battles == null) 100.0
-    else {
-      val foe = With.battles.globalAttack.enemy.skimStrengthTotal
-      peakFoeTotal = math.max(peakFoeTotal, foe)
-      ArmyStrength.scoreWithPeak(
-        With.battles.globalAttack.us.skimStrengthTotal, foe, peakFoeTotal)
-    }
+    else ArmyStrength.scoreWithPeak(
+      With.battles.globalAttack.us.skimStrengthTotal,
+      With.battles.globalAttack.enemy.skimStrengthTotal,
+      effectivePeakTotal)
 
   def strengthUnits: Double =
     if (With.battles == null) 100.0
-    else {
-      val foe = With.battles.globalAttack.enemy.skimStrengthUnits
-      peakFoeUnits = math.max(peakFoeUnits, foe)
-      ArmyStrength.scoreWithPeak(
-        With.battles.globalAttack.us.skimStrengthUnits, foe, peakFoeUnits)
-    }
+    else ArmyStrength.scoreWithPeak(
+      With.battles.globalAttack.us.skimStrengthUnits,
+      With.battles.globalAttack.enemy.skimStrengthUnits,
+      effectivePeakUnits)
 
   /** Reliability-floored read (no peak memory): the gate vintage.
     * Overwhelming and far-withdraw consult this so an army that
@@ -70,7 +85,6 @@ object Army {
     if (With.battles == null) ArmyStrength.infinityScore
     else {
       val foe = With.battles.globalAttack.enemy.skimStrengthUnits
-      peakFoeUnits = math.max(peakFoeUnits, foe)
       if (foe == 0.0) ArmyStrength.infinityScore
       else ArmyStrength.score(With.battles.globalAttack.us.skimStrengthUnits, foe)
     }
