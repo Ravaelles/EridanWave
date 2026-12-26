@@ -23,8 +23,24 @@ object BeArbiter extends Action {
     Protoss.Observer)
 
   val cloakRadiusPixels: Int = 64
+
+  /** Shield-wound floor for the retreat leg (owner order
+    * 2026-12-26): an Arbiter with near-whole shields (wound at
+    * most 4) does not flee - it holds the umbrella in place. */
+  val shieldWoundRetreatMin: Int = 4
+
+  /** Entanglement line for the retreat leg: inside this many
+    * pixels of threat range the umbrella breaks off. */
+  val retreatEntangledLine: Int = -16
+
+  /** Retreat read (pure numbers for the suite): wounded past the
+    * floor AND entangled inside the line. */
+  def retreatApplies(shieldWound: Int, pixelsEntangled: Int): Boolean =
+    shieldWound > shieldWoundRetreatMin && pixelsEntangled > retreatEntangledLine
+
   override protected def perform(arbiter: FriendlyUnitInfo): Unit = {
-    if (arbiter.matchups.pixelsEntangled > -16) {
+    if (retreatApplies(arbiter.shieldWound, arbiter.matchups.pixelsEntangled)) {
+      arbiter.agent.act("ArbiterRetreat")
       Retreat.delegate(arbiter)
       return
     }
@@ -34,6 +50,7 @@ object BeArbiter extends Action {
     val umbrellables                      = arbiter.alliesSquad.filter(needsUmbrella)
     val umbrellablesUncovered             = umbrellables.filterNot(u => seniorArbiters.exists(_.pixelDistanceCenter(u) < cloakRadiusPixels))
     val umbrellable                       = Maff.minBy(umbrellablesUncovered)(_.pixelDistanceSquared(goal))
+    arbiter.agent.act("ArbiterUmbrella")
     arbiter.agent.station.set(umbrellable.map(_.pixel).getOrElse(arbiter.agent.destinationNext()))
     arbiter.agent.forces(Forces.travel)   = Potential.towardsDestination(arbiter)
     arbiter.agent.forces(Forces.spacing)  = Potential.hardAvoidThreatRange(arbiter)
