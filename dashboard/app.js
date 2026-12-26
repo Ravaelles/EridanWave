@@ -76,6 +76,7 @@ function summarize(rows) {
     if (!byMap.has(key)) byMap.set(key, []);
     byMap.get(key).push(r);
   }
+
   return [...byMap.entries()].map(([, rs]) => {
     const map = rs[0].map;
     rs.sort((a, b) => (a.date < b.date ? -1 : 1));
@@ -231,6 +232,7 @@ const HIDDEN_KEY = "eridanwave.dashboard.removedRuns";
  * encode fallback can never diverge from the compared key. */
 function runKey(r) {
   const clean = (v) => String(v ?? "").replace(/[\uD800-\uDFFF]/g, "?");
+
   return JSON.stringify([clean(r.date), clean(r.map), clean(r.result), r.frames]);
 }
 
