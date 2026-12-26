@@ -8,6 +8,10 @@
 #  - --rematch with an empty defeats file exits 2
 #  - --losing draws only from the previous run's defeats (session file)
 #  - --opponent NAME draws only from that one bot; unknown name exits 2
+#  - real runner Game time format ("18m58s", no space) with and
+#    without a (frame N) suffix; dashboard killed/lost/frames recorded
+#  - backfill multiset dedupe: repeated identical sections import
+#    per occurrence; bad-date sections skipped; no-summary = DEFEAT
 set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -16,7 +20,11 @@ trap 'rm -rf "$TMP"' EXIT
 PLAYAS="$TMP/bots"
 mkdir -p "$PLAYAS"
 
-make_launcher() { # file name display-name verdict
+make_launcher() { # file name display-name verdict [game-time-line]
+  # Default game-time line uses the REAL runner format (no space:
+  # "18m58s") with a frame suffix; a 4th arg overrides it (the
+  # no-frame fallback case).
+  local gt="${4:-### Game time: 18m58s (frame 27312)}"
   cat >"$PLAYAS/$1" <<EOF
 #!/usr/bin/env bash
 # __GENERIC-RUN-ERIDAN.sh" "$2"
@@ -28,7 +36,8 @@ echo "INFO File copied to '\$SCBW_GAMES_DIR/E_stub.log'"
 echo "INFO game GAME_ABC123 recorded"
 echo "### Dir: \$SCBW_GAMES_DIR/GAME_ABC123"
 echo "### Match over: $3 vs $2 (1:00)"
-echo "### Game time: 1m 0s (frame 1440)"
+echo "### Killed: 111 / Lost: 22"
+echo "$gt"
 EOF
   chmod +x "$PLAYAS/$1"
 }
@@ -58,7 +67,7 @@ wins="${last_tally#WINS: }"; wins="${wins%%,*}"
 losses="${last_tally##*LOSSES: }"
 [ $((wins + losses)) -eq 8 ] || fail "tally does not sum to 8: $last_tally"
 printf '%s\n' "$out" | grep -q 'Helper Bot' && fail "double-underscore helper entered the pool"
-printf '%s\n' "$out" | grep -Eq '^(Victory|Defeat) vs (Alpha|Beta) Bot, game: 1m 0s, real: 0m [0-9]+s$' \
+printf '%s\n' "$out" | grep -Eq '^(Victory|Defeat) vs (Alpha|Beta) Bot, game: 18m 58s, real: 0m [0-9]+s$' \
   || fail "result lines malformed: $out"
 
 # --rematch: defeats file without trailing newline still pools Alpha.
@@ -106,22 +115,63 @@ bash "$ROOT/scripts/ladder.sh" --rematch --losing >/dev/null 2>&1
 [ $? -eq 2 ] || fail "--rematch --losing together must exit 2"
 bash "$ROOT/scripts/ladder.sh" --opponent "Alpha Bot" --losing >/dev/null 2>&1
 [ $? -eq 2 ] || fail "--opponent with --losing must exit 2"
+bash "$ROOT/scripts/ladder.sh" --rematch --opponent "Alpha Bot" >/dev/null 2>&1
+[ $? -eq 2 ] || fail "--rematch --opponent together must exit 2"
+bash "$ROOT/scripts/ladder.sh" --opponent " " >/dev/null 2>&1
+[ $? -eq 2 ] || fail "whitespace-only --opponent must exit 2"
 
-# Backfill: fake detail log (incl. a CRASH section), a pre-seeded LIVE
-# row for the Alpha match (different date stamp), and one corrupt line.
-# Dedupe is date-free: reruns must not duplicate the live-recorded match,
-# CRASH maps to DEFEAT like live recording, corrupt lines are skipped.
+# No-frame fallback: a section whose Game time line carries no
+# (frame N) suffix parses duration + duration_s from the real
+# runner format "18m58s"; frames records null.
+make_launcher Gamma.sh "Gamma Bot" DEFEAT "### Game time: 18m58s"
+out="$(bash "$ROOT/scripts/ladder.sh" --opponent "Gamma Bot" --times=1 2>"$TMP/stderr6.log")" \
+  || fail "no-frame fallback run failed: $(cat "$TMP/stderr6.log")"
+printf '%s\n' "$out" | grep -q '^Defeat vs Gamma Bot, game: 18m 58s,' \
+  || fail "no-frame Game time fallback did not normalize to 18m 58s: $out"
+gamma_row="$(grep '"Gamma Bot"' "$TMP/dashboard-data/history.jsonl" | tail -n 1)"
+printf '%s' "$gamma_row" | grep -q '"frames": null' \
+  || fail "no-frame row must record frames null: $gamma_row"
+printf '%s' "$gamma_row" | grep -q '"duration_s": 1138' \
+  || fail "no-frame row must record duration_s 1138 (18m58s): $gamma_row"
+printf '%s' "$gamma_row" | grep -q '"killed": 111' \
+  || fail "no-frame row must record killed 111: $gamma_row"
+
+# Backfill: fake detail log (incl. a CRASH section, two IDENTICAL
+# crash-win sections, a bad-date header, and a section that ended
+# without a Match over line), a pre-seeded LIVE row for the Alpha
+# match (different date stamp), and one corrupt line.
+# Dedupe is a date-free MULTISET: reruns must not duplicate the
+# live-recorded match, but repeated identical matches each import
+# once per occurrence; CRASH maps to DEFEAT like live recording,
+# corrupt lines and bad-date sections are skipped without crashing,
+# and a no-summary section (exit marker present) imports as DEFEAT.
 BF_DIR="$TMP/backfill-data"
 mkdir -p "$BF_DIR"
 cat >"$BF_DIR/detail.log" <<'EOF'
-===== ladder match 1/2 vs Alpha Bot (2026-01-01 10:00:00) =====
+===== ladder match 1/6 vs Alpha Bot (2026-01-01 10:00:00) =====
 ### Match over: DEFEAT vs Alpha Bot (10:05)
 ### Killed: 10 / Lost: 20
-### Game time: 5m 0s (frame 7200)
-===== ladder match 2/2 vs Beta Bot (2026-01-01 10:10:00) =====
+### Game time: 5m0s (frame 7200)
+===== ladder match 2/6 vs Beta Bot (2026-01-01 10:10:00) =====
 ### Match over: CRASH vs Beta Bot (10:11)
 ### Killed: 0 / Lost: 0
-### Game time: 1m 0s (frame 1440)
+### Game time: 1m0s (frame 1440)
+===== ladder match 3/6 vs Crash Bot (2026-01-01 10:20:00) =====
+### Match over: VICTORY vs Crash Bot (10:21)
+### Killed: 0 / Lost: 0
+### Game time: 1m0s (frame 1440)
+===== ladder match 4/6 vs Crash Bot (2026-01-01 10:30:00) =====
+### Match over: VICTORY vs Crash Bot (10:31)
+### Killed: 0 / Lost: 0
+### Game time: 1m0s (frame 1440)
+===== ladder match 5/6 vs BadDate Bot (2026-99-01 10:40:00) =====
+### Match over: VICTORY vs BadDate Bot (10:41)
+### Killed: 5 / Lost: 5
+### Game time: 2m0s (frame 2880)
+===== ladder match 6/6 vs NoSummary Bot (2026-01-01 10:50:00) =====
+runner died before its summary block
+----- exit: 1 -----
+### Game time: 3m0s (frame 4320)
 EOF
 cat >"$BF_DIR/history.jsonl" <<'EOF'
 {"date": "2026-01-01T09:05:00Z", "kind": "ladder", "map": "Alpha Bot", "enemy": "Alpha Bot", "result": "DEFEAT", "frames": 7200, "killed": 10, "lost": 20, "times_hit": null, "duration_s": 300, "errors": "?"}
@@ -132,20 +182,36 @@ DASHBOARD_DATA_DIR="$BF_DIR" python3 "$ROOT/scripts/backfill-ladder-dashboard.py
 DASHBOARD_DATA_DIR="$BF_DIR" python3 "$ROOT/scripts/backfill-ladder-dashboard.py" "$BF_DIR/detail.log" >/dev/null \
   || fail "backfill run 2 failed"
 bfrows="$(wc -l <"$BF_DIR/history.jsonl")"
-[ "$bfrows" -eq 3 ] || fail "backfill dedupe broken: expected 3 lines (live + corrupt + Beta), got $bfrows"
+# live Alpha + corrupt line + Beta + Crash x2 + NoSummary = 6;
+# BadDate skipped, Alpha deduped against the live row.
+[ "$bfrows" -eq 6 ] || fail "backfill dedupe broken: expected 6 lines (live + corrupt + Beta + Crash x2 + NoSummary), got $bfrows"
 grep -q '"map": "Beta Bot", "enemy": "Beta Bot", "result": "DEFEAT"' "$BF_DIR/history.jsonl" \
   || fail "CRASH section was not mapped to a ladder DEFEAT row"
+crashrows="$(grep -c '"map": "Crash Bot"' "$BF_DIR/history.jsonl")"
+[ "$crashrows" -eq 2 ] || fail "repeated identical crash-wins must import twice (multiset), got $crashrows"
+grep -q '"map": "NoSummary Bot", "enemy": "NoSummary Bot", "result": "DEFEAT"' "$BF_DIR/history.jsonl" \
+  || fail "no-summary section (exit marker) was not mapped to a ladder DEFEAT row"
+grep -q 'BadDate Bot' "$BF_DIR/history.jsonl" && fail "bad-date section must be skipped, not imported"
 grep -q 'window.HISTORY_DATA' "$BF_DIR/history.js" || fail "backfill history.js snapshot missing"
 
 # Dashboard rows: one kind=ladder row per finished match (8 + 1 rematch
-# + 2 solo seeding + 2 losing + 2 opponent = 15),
+# + 2 solo seeding + 2 losing + 2 opponent + 1 Gamma no-frame = 16),
 # enemy named in both map and enemy, snapshot written for file:// use.
 hist="$TMP/dashboard-data/history.jsonl"
 [ -f "$hist" ] || fail "dashboard history.jsonl was not written"
 rows="$(wc -l <"$hist")"
-[ "$rows" -eq 15 ] || fail "expected 15 dashboard rows (8 + rematch + 2 solo + 2 losing + 2 opponent), got $rows"
+[ "$rows" -eq 16 ] || fail "expected 16 dashboard rows (8 + rematch + 2 solo + 2 losing + 2 opponent + Gamma), got $rows"
 grep -q '"kind": "ladder"' "$hist" || fail "dashboard rows are not kind=ladder"
 grep -q '"enemy": "Alpha Bot"' "$hist" || fail "dashboard row missing the matched enemy"
+alpha_row="$(grep '"Alpha Bot"' "$hist" | tail -n 1)"
+printf '%s' "$alpha_row" | grep -q '"frames": 27312' \
+  || fail "dashboard row must record frames 27312: $alpha_row"
+printf '%s' "$alpha_row" | grep -q '"killed": 111' \
+  || fail "dashboard row must record killed 111: $alpha_row"
+printf '%s' "$alpha_row" | grep -q '"lost": 22' \
+  || fail "dashboard row must record lost 22: $alpha_row"
+printf '%s' "$alpha_row" | grep -q '"duration_s": 1138' \
+  || fail "dashboard row must record duration_s 1138 (27312/24): $alpha_row"
 grep -q 'window.HISTORY_DATA' "$TMP/dashboard-data/history.js" || fail "history.js snapshot missing"
 
 # Trend PNG copied beside the paired log (E_stub.png next to E_stub.log).

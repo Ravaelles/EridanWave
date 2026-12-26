@@ -93,24 +93,16 @@ data_dir = os.path.join(repo, "dashboard", "data")
 os.makedirs(data_dir, exist_ok=True)
 history = os.path.join(data_dir, "history.jsonl")
 
-rows = []
-try:
-    with open(history, encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if line:
-                rows.append(json.loads(line))
-except FileNotFoundError:
-    pass
+# Shared writer (review fix): locked append + atomic snapshot,
+# corrupt history lines tolerated instead of aborting the recording.
+sys.path.insert(0, os.path.join(repo, "scripts"))
+import dashboard_append
 
+rows = dashboard_append.load_rows(history)
 if any(r.get("date") == date and r.get("map") == map_name for r in rows):
     print(f"[dashboard] run {date} already recorded")
+    dashboard_append.snapshot_only(data_dir)
 else:
-    rows.append(row)
-    with open(history, "a", encoding="utf-8") as f:
-        f.write(json.dumps(row) + "\n")
+    dashboard_append.append_rows([row], data_dir)
     print(f"[dashboard] recorded {result} {row['killed']}/{row['lost']} on {map_name}")
-
-with open(os.path.join(data_dir, "history.js"), "w", encoding="utf-8") as f:
-    f.write("window.HISTORY_DATA = " + json.dumps(rows) + ";\n")
 PY

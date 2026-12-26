@@ -131,7 +131,7 @@ function renderSummary(rows) {
       `<td class="winrate">${winBar(s.winPct)}</td>` +
       `<td class="form">${formHtml(s.last5)}</td>` +
       `<td class="winrate">${winBar(s.last5Pct)}</td>` +
-      `<td class="num">${fmt(s.avgFrames)}</td>` +
+      `<td class="num">${escapeHtml(fmt(s.avgFrames))}</td>` +
       `<td class="result">${escapeHtml(s.last)}</td><td>${escapeHtml(s.lastDate)}</td>`;
     tb.appendChild(tr);
   }
@@ -152,6 +152,23 @@ function formHtml(last5) {
         : `<span class="fother">·</span>`).join(" ");
 }
 
+/* data-key encoding must survive lone-surrogate strings (a picked
+ * JSONL can carry \ud800): encodeURIComponent throws on those. */
+function encodeRunKey(key) {
+  try {
+    return encodeURIComponent(key);
+  } catch (e) {
+    return encodeURIComponent(key.replace(/[\uD800-\uDFFF]/g, "?"));
+  }
+}
+
+/* Numeric cells go through escapeHtml too (review fix): a picked or
+ * hand-edited history file can carry string-typed values, and fmt
+ * alone would inject them as markup. */
+function fmtNum(v) {
+  return escapeHtml(fmt(v));
+}
+
 function renderRuns(rows) {
   const tb = document.querySelector("#runs tbody");
   tb.innerHTML = "";
@@ -161,11 +178,11 @@ function renderRuns(rows) {
     tr.className = WIN.has(r.result) ? "win" : (LOSS.has(r.result) ? "loss" : "other");
     tr.innerHTML =
       `<td>${escapeHtml(r.date)}</td><td>${escapeHtml(r.map)}</td><td class="result">${escapeHtml(r.result)}</td>` +
-      `<td class="num">${fmt(r.frames)}</td><td class="num">${fmt(r.killed)}</td>` +
-      `<td class="num">${fmt(r.lost)}</td><td class="num">${fmt(r.times_hit)}</td>` +
-      `<td class="num">${fmt(r.duration_s)}</td>` +
+      `<td class="num">${fmtNum(r.frames)}</td><td class="num">${fmtNum(r.killed)}</td>` +
+      `<td class="num">${fmtNum(r.lost)}</td><td class="num">${fmtNum(r.times_hit)}</td>` +
+      `<td class="num">${fmtNum(r.duration_s)}</td>` +
       `<td class="actions"><button class="trash" title="Remove this run from the dashboard" ` +
-      `data-key="${encodeURIComponent(runKey(r))}">\u{1F5D1}</button></td>`;
+      `data-key="${encodeRunKey(runKey(r))}">\u{1F5D1}</button></td>`;
     tb.appendChild(tr);
   }
   renderCounts(rows);
@@ -302,11 +319,7 @@ document.querySelector("#reload").addEventListener("click", refresh);
 document.querySelector("#filter").addEventListener("input", applyFilter);
 document.querySelector("#mode-ums").addEventListener("click", () => setMode("ums"));
 document.querySelector("#mode-ladder").addEventListener("click", () => setMode("ladder"));
-MODE = storedMode();
-document.querySelector("#mode-ums").classList.toggle("active", MODE === "ums");
-document.querySelector("#mode-ladder").classList.toggle("active", MODE === "ladder");
-document.querySelector("#summary-title").textContent =
-  MODE === "ladder" ? "Per-bot summary (ladder)" : "Per-map summary";
-document.querySelector("#summary-first-col").textContent =
-  MODE === "ladder" ? "Bot" : "Map";
+// One init path (review fix): setMode owns the toggle/title writes
+// and applies the filter; refresh() then loads rows under that mode.
+setMode(storedMode());
 refresh();

@@ -254,8 +254,11 @@ m = re.search(r"Lost:\s*(\d+)", log)
 row["lost"] = int(m.group(1)) if m else None
 m = re.search(r"Times hit:\s*(\d+)", log)
 row["times_hit"] = int(m.group(1)) if m else None
-with open(os.path.join(repo, "dashboard/data/history.jsonl"), "a") as f:
-  f.write(json.dumps(row) + "\n")
+# Shared writer (review fix): locked append + atomic snapshot,
+# corrupt history lines tolerated instead of aborting the batch.
+sys.path.insert(0, os.path.join(repo, "scripts"))
+import dashboard_append
+dashboard_append.append_rows([row], os.path.join(repo, "dashboard/data"))
 print(f"history: {row['result']} k{row['killed']}/l{row['lost']} hits{row['times_hit']} in {row['duration_s']}s")
 PYEOF
 }
@@ -437,19 +440,7 @@ awk -F'\t' '
       printf "%-40s %3d %3d %3d %6d %6d %6d\n", m, w[m]+0, t[m]+0, u[m]+0, kills[m]+0, lost[m]+0, hits[m]+0;
   }' "$SUMMARY"
 echo "(per-game rows in $SUMMARY; game logs next to it)"
-python3 - "$REPO" <<'PYEOF'
-import json, sys
-repo = sys.argv[1]
-rows = []
-try:
-    with open(repo + "/dashboard/data/history.jsonl", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if line:
-                rows.append(json.loads(line))
-except FileNotFoundError:
-    pass
-with open(repo + "/dashboard/data/history.js", "w", encoding="utf-8") as f:
-    f.write("window.HISTORY_DATA = " + json.dumps(rows) + ";\n")
-print(f"dashboard snapshot: {len(rows)} rows -> dashboard/data/history.js")
-PYEOF
+# Shared snapshot writer (review fix): locked, atomic, tolerant of
+# corrupt history lines (the inline copy crashed on either).
+DASHBOARD_DATA_DIR="$REPO/dashboard/data" python3 "$REPO/scripts/dashboard_append.py" snapshot
+echo "dashboard snapshot refreshed -> dashboard/data/history.js"

@@ -55,56 +55,11 @@ SCBW_GAMES_DIR="${SCBW_GAMES_DIR:-$HOME/.scbw/games}"
 # per-bot win rate). Never fatal: a dashboard IO failure warns on
 # stderr and the tally contract on stdout is untouched.
 record_dashboard_row() {
-  local result="$1" killed="$2" lost="$3" frames_v="$4" duration_s="$5"
-  DASH_ENEMY="$enemy" DASH_RESULT="$result" DASH_KILLED="$killed" DASH_LOST="$lost" \
+  local result="$1" killed="$2" lost="$3" frames_v="$4" duration_s="$5" enemy_name="$6"
+  DASH_ENEMY="$enemy_name" DASH_RESULT="$result" DASH_KILLED="$killed" DASH_LOST="$lost" \
   DASH_FRAMES="$frames_v" DASH_DURATION_S="$duration_s" DASHBOARD_DATA_DIR="$DASHBOARD_DATA_DIR" \
-  python3 - <<'PY' || echo "ladder: dashboard row not recorded for $enemy" >&2
-import datetime, json, os, sys
-data_dir = os.environ["DASHBOARD_DATA_DIR"]
-os.makedirs(data_dir, exist_ok=True)
-def num(name):
-    v = os.environ.get(name, "")
-    return int(v) if v.isdigit() else None
-row = {
-    "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-    "kind": "ladder",
-    "map": os.environ["DASH_ENEMY"],
-    "enemy": os.environ["DASH_ENEMY"],
-    "result": os.environ["DASH_RESULT"],
-    "frames": num("DASH_FRAMES"),
-    "killed": num("DASH_KILLED"),
-    "lost": num("DASH_LOST"),
-    "times_hit": None,
-    "duration_s": num("DASH_DURATION_S"),
-    "errors": "?",
-}
-history = os.path.join(data_dir, "history.jsonl")
-rows = []
-bad = 0
-try:
-    with open(history, encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                rows.append(json.loads(line))
-            except json.JSONDecodeError:
-                bad += 1
-except FileNotFoundError:
-    pass
-if bad:
-    print(f"ladder: skipped {bad} corrupt dashboard line(s)", file=sys.stderr)
-rows.append(row)
-with open(history, "a", encoding="utf-8") as f:
-    f.write(json.dumps(row) + "\n")
-# Atomic snapshot: temp file in the same dir + os.replace, so a crash
-# mid-write can never leave a truncated history.js behind.
-tmp_js = os.path.join(data_dir, ".history.js.tmp")
-with open(tmp_js, "w", encoding="utf-8") as f:
-    f.write("window.HISTORY_DATA = " + json.dumps(rows) + ";\n")
-os.replace(tmp_js, os.path.join(data_dir, "history.js"))
-PY
+  python3 "$REPO/scripts/dashboard_append.py" append \
+    || echo "ladder: dashboard row not recorded for $enemy_name" >&2
 }
 
 usage() {
@@ -247,13 +202,14 @@ out=""
 cleanup_out() { [ -n "$out" ] && rm -f "$out"; }
 
 # Session record: this run's defeats become the next run's --losing
-# pool. Written on EXIT only once a match verdict was classified
-# (SESSION_STARTED flips inside the loop after the first verdict):
-# validation failures and interrupts during the first match keep
-# the previous session intact. Via mktemp in the same dir + mv.
-SESSION_STARTED=0
+# pool. Written on EXIT only for a COMPLETED run (SESSION_COMPLETED
+# flips after the loop): validation failures and interrupts keep
+# the previous session intact - a partial run must not redefine
+# "last run" with only its classified prefix. Via mktemp + mv.
+SESSION_COMPLETED=0
 write_session_file() {
-  [ "$SESSION_STARTED" -eq 1 ] || return 0
+  [ "$SESSION_COMPLETED" -eq 1 ] || return 0
+  mkdir -p "$(dirname "$SESSION_FILE")" 2>/dev/null
   local tmp
   tmp="$(mktemp "${SESSION_FILE}.tmp.XXXXXX" 2>/dev/null)" || {
     echo "ladder: cannot create session temp file for $SESSION_FILE" >&2
@@ -319,28 +275,31 @@ for ((i = 1; i <= TIMES; i++)); do
       echo "ladder: cannot record defeat in $DEFEATS_FILE" >&2
     fi
   fi
-  # First verdict classified: the session record may now overwrite
-  # the previous run's pool (interrupts before this keep it intact).
-  SESSION_STARTED=1
-
   frames="$(grep -aoE '\(frame [0-9]+\)' "$out" | tail -n 1 | grep -oE '[0-9]+')"
   if [ -n "$frames" ]; then
     secs=$((frames / 24))
     duration="$((secs / 60))m $((secs % 60))s"
     duration_s=$secs
   else
-    duration="$(grep -aoE 'Game time: [0-9]+m [0-9]+s' "$out" | tail -n 1 | sed 's/Game time: //')"
-    [ -n "$duration" ] || duration="0m 0s"
-    # duration_s is GAME time (dashboard parity with backfill rows):
-    # parse the Game time string, never fall back to wall-clock.
-    duration_s="$(printf '%s' "$duration" | sed -nE 's/([0-9]+)m ([0-9]+)s/\1 \2/p' | awk '{print $1 * 60 + $2}')"
+    # Real runner format is "18m58s" (no space) - the spaced form
+    # never matched a completed run; parse either and normalize
+    # the display back to "Nm Ss".
+    game_time="$(grep -aoE 'Game time: [0-9]+m[[:space:]]*[0-9]+s' "$out" | tail -n 1)"
+    mins_secs="$(printf '%s' "$game_time" | sed -nE 's/.*Game time: ([0-9]+)m[[:space:]]*([0-9]+)s.*/\1 \2/p')"
+    if [ -n "$mins_secs" ]; then
+      duration="$(printf '%s' "$mins_secs" | awk '{print $1 "m " $2 "s"}')"
+      duration_s="$(printf '%s' "$mins_secs" | awk '{print $1 * 60 + $2}')"
+    else
+      duration="0m 0s"
+      duration_s=""
+    fi
     case "$duration_s" in ''|*[!0-9]*) duration_s="" ;; esac
   fi
 
   killed="$(grep -aoE 'Killed: [0-9]+' "$out" | tail -n 1 | grep -oE '[0-9]+')"
   lost="$(grep -aoE 'Lost: [0-9]+' "$out" | tail -n 1 | grep -oE '[0-9]+')"
   if [ "$verdict" = "Victory" ]; then dash_result="VICTORY"; else dash_result="DEFEAT"; fi
-  record_dashboard_row "$dash_result" "$killed" "$lost" "$frames" "$duration_s"
+  record_dashboard_row "$dash_result" "$killed" "$lost" "$frames" "$duration_s" "$enemy"
 
   # Trend PNG beside the paired replay/log (owner order 2026-12-26):
   # the runner copies E_<time> <enemy>.log into the games dir; put
@@ -362,3 +321,7 @@ for ((i = 1; i <= TIMES; i++)); do
 
   rm -f "$out"
 done
+
+# Run completed: its defeats become the next run's --losing pool
+# (the EXIT trap writes the session file only from here on).
+SESSION_COMPLETED=1
