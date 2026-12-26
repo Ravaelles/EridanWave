@@ -7,6 +7,7 @@
 #  - --rematch reads a defeats file whose last line has no newline
 #  - --rematch with an empty defeats file exits 2
 #  - --losing draws only from the previous run's defeats (session file)
+#  - --opponent NAME draws only from that one bot; unknown name exits 2
 set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -89,13 +90,23 @@ bash "$ROOT/scripts/ladder.sh" --losing >/dev/null 2>&1
 [ $? -eq 2 ] || fail "empty-session --losing must exit 2"
 PLAYAS="$TMP/bots"
 
+# --opponent: every match against the named bot only.
+out="$(bash "$ROOT/scripts/ladder.sh" --opponent "Alpha Bot" --times=2 2>"$TMP/stderr5.log")" \
+  || fail "--opponent run failed: $(cat "$TMP/stderr5.log")"
+printf '%s\n' "$out" | grep -q '^Defeat vs Alpha Bot,' || fail "--opponent did not draw Alpha Bot: $out"
+printf '%s\n' "$out" | grep -q 'Beta Bot' && fail "--opponent drew outside the named bot: $out"
+bash "$ROOT/scripts/ladder.sh" --opponent "Nope Bot" >/dev/null 2>&1
+[ $? -eq 2 ] || fail "unknown --opponent must exit 2"
+bash "$ROOT/scripts/ladder.sh" --opponent >/dev/null 2>&1
+[ $? -eq 2 ] || fail "--opponent without a name must exit 2"
+
 # Dashboard rows: one kind=ladder row per finished match (8 + 1 rematch
-# + 2 solo seeding + 2 losing = 13),
+# + 2 solo seeding + 2 losing + 2 opponent = 15),
 # enemy named in both map and enemy, snapshot written for file:// use.
 hist="$TMP/dashboard-data/history.jsonl"
 [ -f "$hist" ] || fail "dashboard history.jsonl was not written"
 rows="$(wc -l <"$hist")"
-[ "$rows" -eq 13 ] || fail "expected 13 dashboard rows (8 + rematch + 2 solo + 2 losing), got $rows"
+[ "$rows" -eq 15 ] || fail "expected 15 dashboard rows (8 + rematch + 2 solo + 2 losing + 2 opponent), got $rows"
 grep -q '"kind": "ladder"' "$hist" || fail "dashboard rows are not kind=ladder"
 grep -q '"enemy": "Alpha Bot"' "$hist" || fail "dashboard row missing the matched enemy"
 grep -q 'window.HISTORY_DATA' "$TMP/dashboard-data/history.js" || fail "history.js snapshot missing"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ladder.sh — sequential matches vs random bots from the launcher directory.
 #
-# Usage: bash scripts/ladder.sh [--times N] [--rematch | --losing]
+# Usage: bash scripts/ladder.sh [--times N] [--rematch | --losing | --opponent NAME]
 #   Plays N matches (default 1), each against a uniformly random opponent
 #   drawn from the single-match launchers in PLAYAS_DIR (default
 #   ~/.scbw/bots/__PlayAsEridan): *.sh files that do not start with "__"
@@ -21,7 +21,9 @@
 # next to its paired replay/log as E_<time> <enemy>.png. Every run also
 # records ITS OWN defeats to the session file (local-ladder-last-session.log;
 # LOCAL_LADDER_SESSION overrides): --losing draws only from those names -
-# the opponents who beat us in the most recent ladder run. With --rematch the opponent is drawn
+# the opponents who beat us in the most recent ladder run. --opponent NAME
+# draws only from launchers whose display name equals NAME (e.g. repeated
+# regression runs against one bot). With --rematch the opponent is drawn
 # from that file instead of the full list - previously lost matchups
 # only; an empty/absent defeats file is an error (exit 2).
 #
@@ -95,12 +97,14 @@ PY
 }
 
 usage() {
-  echo "Usage: bash scripts/ladder.sh [--times N] [--rematch | --losing]" >&2
+  echo "Usage: bash scripts/ladder.sh [--times N] [--rematch | --losing | --opponent NAME]" >&2
 }
 
 TIMES=1
 REMATCH=0
 LOSING=0
+OPPONENT=""
+OPPONENT_SET=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --times)
@@ -109,6 +113,10 @@ while [ $# -gt 0 ]; do
     --times=*) TIMES="${1#--times=}"; shift ;;
     --rematch|--rematches) REMATCH=1; shift ;;
     --losing)   LOSING=1; shift ;;
+    --opponent)
+      if [ $# -lt 2 ]; then echo "ladder: --opponent needs a name" >&2; usage; exit 2; fi
+      OPPONENT="$2"; OPPONENT_SET=1; shift 2 ;;
+    --opponent=*) OPPONENT="${1#--opponent=}"; OPPONENT_SET=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "ladder: unknown argument: $1" >&2; usage; exit 2 ;;
   esac
@@ -122,9 +130,17 @@ if [ "$TIMES" -lt 1 ]; then
   echo "ladder: --times must be at least 1" >&2
   exit 2
 fi
-if [ "$REMATCH" -eq 1 ] && [ "$LOSING" -eq 1 ]; then
-  echo "ladder: --rematch and --losing are mutually exclusive" >&2
+modes_selected=0
+[ "$REMATCH" -eq 1 ] && modes_selected=$((modes_selected + 1))
+[ "$LOSING" -eq 1 ] && modes_selected=$((modes_selected + 1))
+[ "$OPPONENT_SET" -eq 1 ] && modes_selected=$((modes_selected + 1))
+if [ "$modes_selected" -gt 1 ]; then
+  echo "ladder: --rematch, --losing and --opponent are mutually exclusive" >&2
   usage
+  exit 2
+fi
+if [ -n "$OPPONENT" ] && [ -z "${OPPONENT// }" ]; then
+  echo "ladder: --opponent needs a non-empty name" >&2
   exit 2
 fi
 
@@ -188,6 +204,19 @@ if [ -n "$POOL_SOURCE" ]; then
   fi
 fi
 
+# --opponent pool: every launcher whose display name matches exactly.
+if [ "$OPPONENT_SET" -eq 1 ]; then
+  for idx in "${!NAMES[@]}"; do
+    if [ "${NAMES[$idx]}" = "$OPPONENT" ]; then
+      POOL+=("$idx")
+    fi
+  done
+  if [ "${#POOL[@]}" -eq 0 ]; then
+    echo "ladder: no launcher for opponent '$OPPONENT' in $PLAYAS_DIR" >&2
+    exit 2
+  fi
+fi
+
 join_names() {
   local out="" name
   for name in "$@"; do
@@ -224,7 +253,7 @@ trap 'cleanup_out; write_session_file' EXIT
 SESSION_STARTED=1
 
 for ((i = 1; i <= TIMES; i++)); do
-  if [ "$REMATCH" -eq 1 ] || [ "$LOSING" -eq 1 ]; then
+  if [ "$REMATCH" -eq 1 ] || [ "$LOSING" -eq 1 ] || [ "$OPPONENT_SET" -eq 1 ]; then
     idx="${POOL[$((RANDOM % ${#POOL[@]}))]}"
   else
     idx=$((RANDOM % ${#SCRIPTS[@]}))
