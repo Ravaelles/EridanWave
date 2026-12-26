@@ -22,20 +22,30 @@ object KillCredits {
 
   def noteBirth(unit: FriendlyUnitInfo): Unit = {
     if ( ! unit.isOurs) return
-    // Munitions carry no debt line of their own: a Scarab/Interceptor
-    // is its parent's ammunition, not a produced hull (review fix).
-    if (unit.isAny(Protoss.Scarab, Protoss.Interceptor)) return
 
     noteBirthDebt(unit.id, unit.unitClass)
   }
+
+  /**
+   * Which hulls carry a balance line (pure class flags for the
+   * suite, owner order 2026-12-26): combat hulls only. Buildings
+   * never appear ("balance Assimilator avg=-100 n=1" was the
+   * complaint) and munitions - Scarabs, Interceptors - are their
+   * parent's ammunition, not produced hulls.
+   */
+  def balanceApplies(unitClass: UnitClass): Boolean =
+    ! unitClass.isBuilding && unitClass != Protoss.Scarab && unitClass != Protoss.Interceptor
 
   /**
    * Birth debt, once per hull per game: a re-sighted hull re-tracks
    * the same id, so it keeps its earned bounties and counts once in
    * the class averages instead of resetting the book and weighing
    * twice. Ids never repeat inside a game, so one key covers both.
+   * Buildings and munitions book nothing (balanceApplies).
    */
   def noteBirthDebt(unitId: Int, unitClass: UnitClass): Unit = {
+    if ( ! balanceApplies(unitClass)) return
+
     if ( ! born.contains(unitId)) {
       born += unitId
       balances(unitId) = balances.getOrElse(unitId, 0.0) - UnitBounty.weightedOf(unitClass)

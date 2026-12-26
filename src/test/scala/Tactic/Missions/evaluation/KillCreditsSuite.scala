@@ -104,6 +104,25 @@ class KillCreditsSuite extends AnyFunSuite {
     assert(KillCredits.killingSourceId(Seq.empty).isEmpty)
   }
 
+  test("only non-building hulls carry a balance (no Assimilator lines)") {
+    // Owner order 2026-12-26: balance lines are for combat hulls
+    // only - no buildings ("balance Assimilator avg=-100 n=1" was
+    // the complaint), no scarabs/interceptors (parent's ammunition).
+    KillCredits.reset()
+    assert( ! KillCredits.balanceApplies(Protoss.Assimilator))
+    assert(KillCredits.balanceApplies(Protoss.Dragoon))
+    assert( ! KillCredits.balanceApplies(Protoss.Scarab))
+    assert( ! KillCredits.balanceApplies(Protoss.Interceptor))
+    KillCredits.noteBirthDebt(unitId = 1, Protoss.Assimilator)
+    KillCredits.noteBirthDebt(unitId = 2, Protoss.Scarab)
+    KillCredits.noteBirthDebt(unitId = 3, Protoss.Interceptor)
+    KillCredits.noteBirthDebt(unitId = 4, Protoss.Nexus)
+    KillCredits.noteBirthDebt(unitId = 5, Protoss.Zealot)
+    assert(KillCredits.balanceOf(1) == 0.0)
+    assert(KillCredits.balanceOf(4) == 0.0)
+    assert(KillCredits.summaryLines.map(_.split(' ')(1)) == Seq("Zealot"))
+  }
+
   test("kills credit the killer on top of the debt") {
     KillCredits.reset()
     KillCredits.noteBirthDebt(unitId = 7, Protoss.DarkTemplar)
