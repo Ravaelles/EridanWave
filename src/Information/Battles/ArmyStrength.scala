@@ -2,9 +2,11 @@ package Information.Battles
 
 /**
  * Pure global army strength (no game access): 100 means even, higher
- * means stronger. No scouted enemy counts as even. Displayed on the
- * CherryVis board (score/units). The retreat and expo-punish kernels
- * below are suite-pinned pure rules with no production consumer yet.
+ * means stronger. The gate vintage (score) reads an unscouted enemy
+ * as even; the display vintage (scoreWithPeak) reads unseen as
+ * 999/0 (owner order 2026-12-26). Displayed on the CherryVis board
+ * (score/units). The retreat and expo-punish kernels below are
+ * suite-pinned pure rules with no production consumer yet.
  */
 object ArmyStrength {
 
@@ -29,19 +31,32 @@ object ArmyStrength {
     if (foe < reliableFoeSkim) 100.0
     else math.min(100.0 * ours / foe, maximumScore)
 
+  /** Unseen-foe display score (owner order 2026-12-26, BetaStar
+    * f14168: ArmyStrength cliffed 903 -> 100 in one tick while our
+    * skim sat at ~18 and supply at 98): when no reliable foe was
+    * ever seen (or the remembered peak decayed under the floor),
+    * an army on the field reads 999 - we outmatch everything we
+    * cannot see - and no army reads 0. Never even-by-default. */
+  val unseenFoeScore: Double = 999.0
+
   /** Peak-aware score (pure numbers for the suite, owner order
     * 2026-12-26: board values pinned at 100 while drastically
     * stronger): when the foe skim collapses below the reliability
     * floor AFTER a reliable army was seen (peakFoe at/above the
     * floor), the army is gone or dark - score against the floor
-    * itself instead of reading even. Never-seen armies still
-    * read even (100). Display/trend reads only; strengthGATES at
-    * the seam keep the floored reliable read (Army.strength*
-    * Reliable) so an unseen army can never fake overwhelming. */
+    * itself instead of reading even. No reliable sighting at all
+    * (or a fully decayed peak): unseenFoeScore when we field at
+    * least a reliable skim's worth, else 0 - the old else-100
+    * branch cliffed the display the frame the decayed peak
+    * crossed the floor (BetaStar f14168 trace). Display/trend
+    * reads only; strengthGATES at the seam keep the floored
+    * reliable read (Army.strength*Reliable, score() above) so an
+    * unseen army can never fake overwhelming. */
   def scoreWithPeak(ours: Double, foe: Double, peakFoe: Double): Double =
     if (foe >= reliableFoeSkim) score(ours, foe)
     else if (peakFoe >= reliableFoeSkim) score(ours, reliableFoeSkim)
-    else 100.0
+    else if (ours >= reliableFoeSkim) unseenFoeScore
+    else 0.0
 
   /** Peak decay (pure numbers for the suite, review fix
     * 2026-12-26): the remembered foe skim halves every

@@ -79,9 +79,22 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert(ArmyStrength.scoreWithPeak(ours = 800.0, foe = 0.0, peakFoe = 50.0) == 1000.0)
     assert(ArmyStrength.scoreWithPeak(ours = 40.0, foe = 1.0, peakFoe = 50.0) == 1000.0)
     assert(ArmyStrength.scoreWithPeak(ours = 4.0, foe = 0.0, peakFoe = 50.0) == 200.0)
-    // Never scouted a reliable army: still even, whatever we field.
-    assert(ArmyStrength.scoreWithPeak(ours = 800.0, foe = 0.0, peakFoe = 0.0) == 100.0)
-    assert(ArmyStrength.scoreWithPeak(ours = 800.0, foe = 1.9, peakFoe = 1.9) == 100.0)
+    // Never scouted a reliable army (owner order 2026-12-26,
+    // BetaStar f14168 cliff): fielding an army reads 999, fielding
+    // nothing reads 0 - never even-by-default.
+    assert(ArmyStrength.scoreWithPeak(ours = 800.0, foe = 0.0, peakFoe = 0.0) == 999.0)
+    assert(ArmyStrength.scoreWithPeak(ours = 800.0, foe = 1.9, peakFoe = 1.9) == 999.0)
+    assert(ArmyStrength.scoreWithPeak(ours = 2.0, foe = 0.0, peakFoe = 0.0) == 999.0)
+    assert(ArmyStrength.scoreWithPeak(ours = 1.9, foe = 0.0, peakFoe = 0.0) == 0.0)
+    assert(ArmyStrength.scoreWithPeak(ours = 0.0, foe = 0.0, peakFoe = 0.0) == 0.0)
+    // The f14168 cliff reproduced as pure numbers: foe dark, peak
+    // skim 3.5 decayed one half-life under the floor - the old
+    // else-100 branch flipped 903 -> 100 in one tick; now the
+    // unseen branch holds ~maximal instead.
+    val decayedUnderFloor = ArmyStrength.decayedPeak(peak = 3.5, framesSincePeak = 240)
+    assert(decayedUnderFloor < ArmyStrength.reliableFoeSkim)
+    assert(ArmyStrength.scoreWithPeak(ours = 17.5, foe = 0.0, peakFoe = 50.0) == 875.0)
+    assert(ArmyStrength.scoreWithPeak(ours = 17.5, foe = 0.0, peakFoe = decayedUnderFloor) == 999.0)
   }
 
   test("the remembered peak decays with a ten-second half-life") {
