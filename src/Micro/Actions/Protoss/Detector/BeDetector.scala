@@ -102,7 +102,7 @@ object BeDetector {
       Math.min(mapTilesW - 1, Math.max(0, (randX * mapTilesW).toInt)),
       Math.min(mapTilesH - 1, Math.max(0, (randY * mapTilesH).toInt)))
 
-  /** Same-type eye spacing, in edge tiles (DetectorSpread). */
+  /** Same-type eye spacing, in CENTER tiles (Separation metric). */
   val spreadMinTiles: Double = 15.0
 
   /** Templar-watch entry, in ground tiles from the nearest base. */
@@ -223,7 +223,7 @@ object BeDetector {
     // Spread: only older neighbors count; the newer eye slides out
     // along the ray while the older holds its watch.
     val partners = friendlyEyes(unit).view.filter(_.id != unit.id)
-      .map(u => Separation.Neighbor(u.id, u.pixel, unit.pixelDistanceEdge(u) * Maff.inv32)).toSeq
+      .map(u => Separation.Neighbor(u.id, u.pixel, unit.pixelDistanceCenter(u.pixel) * Maff.inv32)).toSeq
     Separation.partner(unit.id, partners).foreach(older => {
       if (Separation.shouldSpread(unit.id, older.id, older.distTiles, spreadMinTiles)) {
         return claimMove(unit, Separation.awayFrom(unit.pixel, older.pixel, spreadMinTiles).clamp(32), "DetectorSpread")

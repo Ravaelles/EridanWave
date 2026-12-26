@@ -83,7 +83,7 @@ object BeCorsair {
   def sporeClear(distToNearestSporeTiles: Double): Boolean =
     distToNearestSporeTiles >= sporeClearTiles
 
-  /** Wing spacing, in edge tiles: closer wings turn as one wide target. */
+  /** Wing spacing, in CENTER tiles: closer wings turn as one wide target. */
   val spreadMinTiles: Double = 5.0
 
   /** Relocate base pick (pure ints for the suite): stable per hull -
@@ -231,7 +231,7 @@ object BeCorsair {
       else {
         val partners = With.units.ours.view
           .filter(u => u.alive && Protoss.Corsair(u) && u.id != unit.id)
-          .map(u => Separation.Neighbor(u.id, u.pixel, unit.pixelDistanceEdge(u) * Maff.inv32)).toSeq
+          .map(u => Separation.Neighbor(u.id, u.pixel, unit.pixelDistanceCenter(u.pixel) * Maff.inv32)).toSeq
         Separation.partner(unit.id, partners)
           .filter(older => Separation.shouldSpread(unit.id, older.id, older.distTiles, spreadMinTiles))
           .map(older => Separation.awayFrom(unit.pixel, older.pixel, spreadMinTiles).clamp(32))

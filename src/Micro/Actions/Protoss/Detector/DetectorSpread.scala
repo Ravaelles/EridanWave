@@ -11,8 +11,8 @@ import Utilities.Latch
  */
 object DetectorSpread {
 
-  /** Same-type eyes keep at least this apart, in tiles (`Separation` carries the rule). */
-  val minDistTiles: Double = 15.0
+  // Eye spacing lives in BeDetector.spreadMinTiles (review fix: the
+  // duplicate minDistTiles here had no reader - one home).
 
   /** Margin past a mobile detector's own sight, in tiles (owner order):
     * the eye holds outside what can see it - a fixed six-tile ring parks
