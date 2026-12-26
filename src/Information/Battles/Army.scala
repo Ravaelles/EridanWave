@@ -14,6 +14,16 @@ import Lifecycle.With
  *
  * Both read the global attack battle, the same vintage the CherryVis
  * board rows show. Pre-game (no battles yet) both read even.
+ *
+ * Foe inclusion (owner order 2026-12-26): the skim counts EVERY
+ * tracked enemy unit - visible or fog-remembered at last-known
+ * strength (UnitTracker buffer + Imagination visibility states are
+ * all alive until marked Dead; Skimulator estimates hidden units
+ * explicitly). Visibility at read time is NOT the filter. The only
+ * exclusions are units never scouted (no information exists) and
+ * units the tracker has positive evidence died (tile revisited
+ * empty, building gone, warrior unseen past the 8-minute survival
+ * assumption) - never a visibility check.
  */
 object Army {
 
