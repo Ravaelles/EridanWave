@@ -69,6 +69,21 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert( ! ArmyStrength.overwhelmingAdvantage(combatUnits = 40, armyStrengthUnits = unscoutedScore))
   }
 
+  test("peak-aware score: a seen-then-vanished army no longer reads even") {
+    // Owner order 2026-12-26: board values pinned at 100 while
+    // drastically stronger - the reliability floor read even the
+    // moment the foe skim collapsed (army dead or dark).
+    // Reliable foe now: plain score, peak irrelevant.
+    assert(ArmyStrength.scoreWithPeak(ours = 200.0, foe = 100.0, peakFoe = 100.0) == 200.0)
+    // Foe gone after a reliable sighting: scored against the floor.
+    assert(ArmyStrength.scoreWithPeak(ours = 800.0, foe = 0.0, peakFoe = 50.0) == 1000.0)
+    assert(ArmyStrength.scoreWithPeak(ours = 40.0, foe = 1.0, peakFoe = 50.0) == 1000.0)
+    assert(ArmyStrength.scoreWithPeak(ours = 4.0, foe = 0.0, peakFoe = 50.0) == 200.0)
+    // Never scouted a reliable army: still even, whatever we field.
+    assert(ArmyStrength.scoreWithPeak(ours = 800.0, foe = 0.0, peakFoe = 0.0) == 100.0)
+    assert(ArmyStrength.scoreWithPeak(ours = 800.0, foe = 1.9, peakFoe = 1.9) == 100.0)
+  }
+
   test("unit counts score like skim, with a seventy floor of their own") {
     assert(ArmyStrength.units(100.0, 100.0) == 100.0)
     assert(ArmyStrength.units(70.0, 50.0) == 140.0)

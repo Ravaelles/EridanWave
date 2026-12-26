@@ -132,7 +132,7 @@ object FightOrFlee extends Action {
     // before the parity/kite stands below.
     decide(false, "PvpFarWithdraw", () => u.unitClass.isWarrior && RetreatPenalties.pvpFarWithdrawApplies(
       enemyIsProtoss = With.enemies.exists(_.isProtoss),
-      armyStrengthUnits = Information.Battles.Army.strengthUnits,
+      armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable,
       distToMainTiles = u.tile.groundTiles(With.geography.ourMain.heart.center).toDouble))
 
     // Melee parity stand (owner order 2026-12-24): a melee warrior

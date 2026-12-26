@@ -29,6 +29,20 @@ object ArmyStrength {
     if (foe < reliableFoeSkim) 100.0
     else math.min(100.0 * ours / foe, maximumScore)
 
+  /** Peak-aware score (pure numbers for the suite, owner order
+    * 2026-12-26: board values pinned at 100 while drastically
+    * stronger): when the foe skim collapses below the reliability
+    * floor AFTER a reliable army was seen (peakFoe at/above the
+    * floor), the army is gone or dark - score against the floor
+    * itself instead of reading even. Never-seen armies still
+    * read even (100). Display/trend reads only; strengthGATES at
+    * the seam keep the floored reliable read (Army.strength*
+    * Reliable) so an unseen army can never fake overwhelming. */
+  def scoreWithPeak(ours: Double, foe: Double, peakFoe: Double): Double =
+    if (foe >= reliableFoeSkim) score(ours, foe)
+    else if (peakFoe >= reliableFoeSkim) score(ours, reliableFoeSkim)
+    else 100.0
+
   /** Below this global score the attack squad breaks off, whatever the
     * local sims say: reinforcing a losing side feeds it piecemeal, and
     * fresh units march back out as the score recovers. */

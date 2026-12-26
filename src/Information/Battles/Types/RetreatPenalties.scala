@@ -50,7 +50,7 @@ object RetreatPenalties {
   def farWithdrawLive(centroid: Pixel): Boolean =
     pvpFarWithdrawApplies(
       enemyIsProtoss = With.enemies.exists(_.isProtoss),
-      armyStrengthUnits = Information.Battles.Army.strengthUnits,
+      armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable,
       distToMainTiles = centroid.tile.groundTiles(With.geography.ourMain.heart.center).toDouble)
 
   /** All retreat penalties composed (pure flags for the suite):

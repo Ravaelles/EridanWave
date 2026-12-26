@@ -78,7 +78,7 @@ object PvZFightGate {
       memoFrame = With.frame
       memoCombatUnits = With.units.ours.count(u => u.alive && u.unitClass.isWarrior)
       memoArmyStrengthUnits = Army.strengthUnitsOrInfinity
-      memoStrengthUnitsFloored = Army.strengthUnits
+      memoStrengthUnitsFloored = Army.strengthUnitsReliable
       val (fires, releases) = firesAndReleases(
         enemyZerg = With.enemies.exists(_.isZerg),
         ourProtoss = With.self.isProtoss,
