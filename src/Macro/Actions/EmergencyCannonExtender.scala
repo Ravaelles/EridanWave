@@ -16,17 +16,20 @@ import Utilities.UnitFilters.IsWorker
  * farmed the back lines while no Robotics/Observer ever came up.
  *
  * When a remembered enemy Dark Templar sits inside fifteen ground
- * tiles of any of our bases, we have a complete Forge but no
- * Observatory yet, and our workers or buildings were actually
- * attacked inside the last ten seconds, MacroSim gets one Photon
+ * tiles of any of our bases, we have no Observatory yet, and our
+ * workers or buildings were actually attacked inside the last
+ * ten seconds, MacroSim gets one Photon
  * Cannon ordered onto a powered tile in the 4-5.5 tile ring
  * around that blade, biased toward the average of the recent
  * attack positions - close enough that the cannon's seven-tile
  * reach covers the camp spot, far enough that the blade raiding
  * the line does not simply walk it down unsupported. Repeated
  * orders stay affordable-gated: minerals >= 150 + 150 per cannon
- * already in production. Once an Observatory stands, the
- * observer path owns detection and this extender stands down.
+ * already in production. With no complete Forge yet the extender
+ * orders the Forge first under the same gate (DaQin audits had
+ * games with neither Forge nor Robotics). Once an Observatory
+ * stands, the observer path owns detection and this extender
+ * stands down.
  *
  * Pure kernels beside the caller; the seam reads live game state
  * (rule 43) and issues through the normal MacroSim request
@@ -78,7 +81,6 @@ object EmergencyCannonExtender extends MacroActions {
   def run(): Unit = {
     if ( ! With.self.isProtoss || With.umsMode) return
     if (With.units.existsOurs(Protoss.Observatory)) return
-    if ( ! haveComplete(Protoss.Forge)) return
 
     val bases = With.geography.ourBases
     if (bases.isEmpty) return
@@ -103,6 +105,16 @@ object EmergencyCannonExtender extends MacroActions {
 
     val cannonsInProduction = With.units.ours.count(u => Protoss.PhotonCannon(u) && ! u.complete)
     if ( ! affordable(With.self.minerals, cannonsInProduction)) return
+
+    // No complete Forge yet (review extension 2026-12-26: DaQin
+    // audits showed games with neither Forge nor Robotics - the
+    // extender's cannon orders need a forge to exist): order the
+    // Forge itself under the same trigger+affordability gate;
+    // cannon orders resume the frame it completes.
+    if ( ! haveComplete(Protoss.Forge)) {
+      get(Protoss.Forge)
+      return
+    }
 
     val center = Maff.centroid(attacked)
     val candidates = ringCandidates(dt).map(tile =>
