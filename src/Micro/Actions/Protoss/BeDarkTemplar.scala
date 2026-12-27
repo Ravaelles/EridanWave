@@ -30,6 +30,19 @@ object BeDarkTemplar extends Action with UnitBehavior {
     nearestStaticTiles >= cannonSafeTiles
 
   /**
+   * Shellable completed building (pure flags for the suite;
+   * owner order 2026-12-27): Dark Templars never shell a Protoss
+   * Forge - warp-in Photon Cannons outrank it in the shelling
+   * pick, and a finished Forge is not a raid target at all
+   * (swings spent on masonry while the cannon that answers the
+   * raid completes next door are wasted). Unfinished shells of
+   * any kind are not shelling picks (the cannon snipe leg owns
+   * unfinished cannons).
+   */
+  def shellableBuilding(complete: Boolean, isForge: Boolean): Boolean =
+    complete && ! isForge
+
+  /**
    * Worker-swing cooldown line (owner order): at or below this many
    * frames of weapon cooldown, a worker in weapon range is the
    * DT's overriding target - ahead of mines, statics and every
@@ -203,9 +216,18 @@ object BeDarkTemplar extends Action with UnitBehavior {
       // not per building candidate.
       val cannons = completedCannonsNear(unit)
       val detectors = detectorPool(unit)
-      Maff.minBy(unit.matchups.enemies.view.filter(t =>
-        t.alive && t.complete && t.unitClass.isBuilding && AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t)
-          && !cannonProtected(unit, t, cannons) && !coveredByDetector(unit, t, detectors)))(t => unit.pixelDistanceEdge(t))
+      def shellable(t: UnitInfo): Boolean =
+        AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t) &&
+          ! cannonProtected(unit, t, cannons) && ! coveredByDetector(unit, t, detectors)
+      // Warp-in cannons outrank completed buildings (owner order
+      // 2026-12-27): Photon Cannons under construction > Protoss
+      // Forge - the Forge is never shelled at all (shellableBuilding),
+      // and a known warp-in dies before any completed building.
+      val warpIns = unit.matchups.enemies.view.filter(t =>
+        t.alive && ! t.complete && Protoss.PhotonCannon(t) && shellable(t)).toSeq
+      val completedShells = unit.matchups.enemies.view.filter(t =>
+        t.alive && t.unitClass.isBuilding && shellableBuilding(t.complete, Protoss.Forge(t)) && shellable(t)).toSeq
+      Maff.minBy(if (warpIns.nonEmpty) warpIns else completedShells)(t => unit.pixelDistanceEdge(t))
         .foreach(target => claimAttack(unit, target, "DTBuildingShell"))
     }
   }

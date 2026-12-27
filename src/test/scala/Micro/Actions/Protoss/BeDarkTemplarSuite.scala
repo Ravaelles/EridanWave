@@ -17,6 +17,13 @@ class BeDarkTemplarSuite extends AnyFunSuite {
     assert( ! BeDarkTemplar.mayEngagePastStatic(0.0))
   }
 
+  test("shelling never picks a Forge; unfinished shells are not shelling picks (owner order 2026-12-27)") {
+    assert(BeDarkTemplar.shellableBuilding(complete = true, isForge = false))
+    assert( ! BeDarkTemplar.shellableBuilding(complete = true, isForge = true))
+    assert( ! BeDarkTemplar.shellableBuilding(complete = false, isForge = false))
+    assert( ! BeDarkTemplar.shellableBuilding(complete = false, isForge = true))
+  }
+
   test("melee reach is center-based: a worker across a mineral tile is not swingable") {
     // Review fix 2026-12-26 (BetaStar trace): the blade swung at a
     // worker separated by a mineral tile for ~1400 frames - edge
