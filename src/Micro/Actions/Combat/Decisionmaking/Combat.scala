@@ -895,14 +895,18 @@ object Combat {
   lazy val woundedKiteEnabled: Boolean =
     scala.sys.env.get("ERIDANWAVE_WOUNDED_KITE").contains("1")
 
-  /** A/B gate for the vector hold-to-shoot race v2 (owner order
-    * 2026-12-27): both velocity components along the gap axis plus
-    * a braking allowance in the plant race, and the potshot case
-    * widened from vultures to any aligned ground closer. Unset/0 =
-    * shipped v1 behavior.
-    * @ab ERIDANWAVE_HOLD_TO_SHOOT_V2 (ums-batch --ab=ERIDANWAVE_HOLD_TO_SHOOT_V2) */
+  /** Vector hold-to-shoot race v2 (owner order 2026-12-27): both
+    * velocity components along the gap axis plus a braking
+    * allowance in the plant race, and the potshot case widened
+    * from vultures to any aligned ground closer. PROMOTED default
+    * ON after the iter1 A/B (n=5 x4 maps: 16W-4L vs 15W-5L, volley
+    * waste down everywhere, hp/durations down on 3 of 4 maps,
+    * 3Zeal flip with kills; first-shot tiles on zealot maps stay
+    * below the spawn-advance baseline - see .ai/in-progress.md).
+    * ERIDANWAVE_HOLD_TO_SHOOT_V2=0 restores v1 behavior.
+    * @ab ERIDANWAVE_HOLD_TO_SHOOT_V2 (manual env arms; --ab retired for this gate) */
   lazy val holdToShootV2Enabled: Boolean =
-    scala.sys.env.get("ERIDANWAVE_HOLD_TO_SHOOT_V2").contains("1")
+    ! scala.sys.env.get("ERIDANWAVE_HOLD_TO_SHOOT_V2").contains("0")
 
   // Hold-to-shoot gate removed at promotion (2026-12-27): minimap
   // A/B batches (fresh games only) read B-on 20W-0L vs A 19W-1L
