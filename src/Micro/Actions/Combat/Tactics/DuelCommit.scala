@@ -79,8 +79,14 @@ object DuelCommit extends Action with UnitBehavior {
       rangedThreatsInRange = rangedThreatsInRange,
       victimOutruns = victimOutruns)
     if ( ! applies) {
+      // Revoke a live duel registration when isolation/closability
+      // is lost mid-chase (review fix): the registered target is a
+      // ground melee hull - the duel family's shape - and Combat
+      // re-chooses with the pack on the same frame. (Keyed on the
+      // target's shape, not lastAction: Combat's own sub-acts
+      // overwrite the DuelCommit label between our runs.)
       if ((rangedThreatsInRange > 0 || victimOutruns) &&
-        unit.agent.toAttack.isDefined && unit.agent.lastAction.contains("DuelCommit")) {
+        unit.agent.toAttack.exists(t => t.alive && ! t.flying && t.unitClass.melee)) {
         unit.agent.toAttack = None
       }
 
