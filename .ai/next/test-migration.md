@@ -81,6 +81,14 @@ the mistakes with the tests. For every suite, before trusting it:
   AvoidDangerousUnitsSuite (subjects absent in this tree).
   Inventory at triage: 470 suites in EriWave2 not present here;
   the tail stays long - pick by subject-existence, not size.
+- Batch 2026-12-27 (second): RevealExpansionSuite LANDED
+  verbatim-adapted (RevealExpansionBlockedWithHiddenUnit kernels
+  identical here); PlacementQuerySuite LANDED trimmed (choke
+  clearance + far-accumulation pins; clearPylonCaseFilters/
+  dropFarAnchor helpers absent here, pylon radius already pinned
+  in PylonPlacementSuite); SpiderMineSnipingSuite DROPPED
+  (sidestep/crowdedMine doctrine absent - local DT mine leg is
+  seam code in BeDarkTemplar, pinned by BeDarkTemplarSuite).
 
 ## Per-batch ritual
 
