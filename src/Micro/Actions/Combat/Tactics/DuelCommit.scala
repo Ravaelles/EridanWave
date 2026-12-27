@@ -169,11 +169,14 @@ object DuelCommit extends Action with UnitBehavior {
       // Anti-starvation (owner order 2026-12-27, Crona f3859: still
       // 1706f frozen after the barrier gate - BW completes/clears
       // attack orders at barriers in ways orderTarget checks cannot
-      // see): one claim per weapon cooldown per target, and no
-      // claim at all while BW is already executing an attack order
-      // on anyone. Between claims Combat always gets its frames.
-      val claimCooling = lastClaimByUnit.get(unit.id).exists { case (claimedId, claimedFrame) =>
-        claimedId == target.id && Lifecycle.With.frame - claimedFrame < unit.cooldownMaxAirGround
+      // see): one claim per weapon cooldown per HULL (any target -
+      // per-target keying let the pick alternate between two foes
+      // and defeat the cooldown entirely, BA926942 f5081: 5360f
+      // frozen), and no claim at all while BW is already executing
+      // an attack order on anyone. Between claims Combat always
+      // gets its frames.
+      val claimCooling = lastClaimByUnit.get(unit.id).exists { case (_, claimedFrame) =>
+        Lifecycle.With.frame - claimedFrame < unit.cooldownMaxAirGround
       }
       if (unit.orderTarget.contains(target) || unit.orderTarget.isDefined || claimCooling) {
         if (unit.orderTarget.contains(target) || claimCooling) unit.agent.toAttack = Some(target)
