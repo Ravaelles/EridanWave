@@ -24,7 +24,10 @@ import Utilities.Latch
  * BetaStar), then mobile-gun flee, fast-hunter flee, templar
  * watch, army escort, the UMS overmind roam, spread, detector
  * standoff, the forward scout post (10 past the foremost hull,
- * Zerg leash 7 off the pack centroid), then the Spot/Recharge
+ * Zerg leash 7 off the pack centroid; expansion destinations -
+ * scout post, spread, scout-tile tail - never claim inside 5
+ * tiles of a gun that can hit the eye, owner order 2026-12-27),
+ * then the Spot/Recharge
  * duties and an own movement tail (squad scout tiles, else the
  * intent destination stack, else hold). The standard
  * Idle/Fight chain never executes for an Observer: unready or
@@ -124,6 +127,20 @@ object BeDetector {
     else anchor
   }
 
+  /** Expansion destination floor (owner order 2026-12-27, Crona
+    * trace f21839-22000: ObserverScout <-> DetectorSpread walked
+    * the eye to its death - ObserverFlee claimed 8 frames before
+    * the kill): expansion legs (scout post, spread, scout-tile
+    * tail) never claim a destination inside this many CENTER
+    * tiles of an enemy that can hit the eye. Closer than the
+    * floor, the behavior simply does not run that frame; the
+    * flee legs above own threatened frames. */
+  val expansionEnemyFloorTiles: Double = 5.0
+
+  /** Expansion destination gate (pure tiles for the suite). */
+  def expansionAllowed(nearestThreatTilesToDest: Double): Boolean =
+    nearestThreatTilesToDest >= expansionEnemyFloorTiles
+
   private val templarLatch = new Latch
 
   // Latched overmind spots by unit (reset per game from
@@ -136,6 +153,19 @@ object BeDetector {
     templarLatch.reset()
     DetectorSpread.reset()
   }
+
+  /** Nearest enemy that can hit this eye (instance canAttack -
+    * the same knowledge filter the flee legs read) to a candidate
+    * destination, in center tiles. Infinity when no such enemy is
+    * tracked: the expansion floor then never binds. */
+  private def nearestThreatTilesTo(unit: FriendlyUnitInfo, dest: Pixel): Double =
+    With.units.enemy.view
+      .filter(e => e.alive && e.likelyStillThere && e.canAttack(unit))
+      .map(e => dest.pixelDistance(e.pixel) * Maff.inv32)
+      .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+
+  private def expansionDestAllowed(unit: FriendlyUnitInfo, dest: Pixel): Boolean =
+    expansionAllowed(nearestThreatTilesTo(unit, dest))
 
   def run(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Observer(unit) || ! unit.canMove || ! unit.ready) return false
@@ -242,7 +272,10 @@ object BeDetector {
       .map(u => Separation.Neighbor(u.id, u.pixel, unit.pixelDistanceCenter(u.pixel) * Maff.inv32)).toSeq
     Separation.partner(unit.id, partners).foreach(older => {
       if (Separation.shouldSpread(unit.id, older.id, older.distTiles, spreadMinTiles)) {
-        return claimMove(unit, Separation.awayFrom(unit.pixel, older.pixel, spreadMinTiles).clamp(32), "DetectorSpread")
+        val dest = Separation.awayFrom(unit.pixel, older.pixel, spreadMinTiles).clamp(32)
+        // Expansion floor (owner order 2026-12-27): spreading into
+        // gun range is how eyes die - no claim, fall through.
+        if (expansionDestAllowed(unit, dest)) return claimMove(unit, dest, "DetectorSpread")
       }
     })
 
@@ -282,7 +315,10 @@ object BeDetector {
       val foremost = Maff.minBy(pack)(_.pixelDistanceEdge(foeCentroid)).get
       val post = scoutPost(foremost.pixel, foeCentroid, Maff.centroid(pack.view.map(_.pixel)), With.enemies.exists(_.isZerg))
 
-      return claimPost(unit, post, "ObserverScout")
+      // Expansion floor (owner order 2026-12-27): the centroid
+      // post can sit inside a flanking gun's reach where the
+      // average hides it - no claim inside five tiles of a threat.
+      if (expansionDestAllowed(unit, post)) return claimPost(unit, post, "ObserverScout")
     }
 
     // Duties the Fight chain used to cover, owned here at the tail
@@ -301,10 +337,17 @@ object BeDetector {
     // an able Observer falls through to Idle/Fight.
     // destinationNext always resolves (resetDestinations seeds the
     // terminus at the hull's own pixel), so the tail always has a
-    // post - claimPost holds there inside the hold band.
-    claimPost(unit, scoutTileDest(unit)
+    // post - claimPost holds there inside the hold band. Expansion
+    // floor (owner order 2026-12-27): a scout-tile/destination
+    // inside five tiles of a threat is not flown to - the eye
+    // holds its ground instead (flee legs above already declined
+    // this frame, so holding beats advancing into the guns).
+    val tailDest = scoutTileDest(unit)
       .orElse(unit.agent.destinationNext.pixel)
-      .getOrElse(unit.pixel), "ObserverPost")
+      .getOrElse(unit.pixel)
+    val dest = if (expansionDestAllowed(unit, tailDest)) tailDest else unit.pixel
+
+    claimPost(unit, dest, "ObserverPost")
   }
 
   /** Squad scout-tile destination (seam): nearest unexplored

@@ -52,4 +52,15 @@ class ObserverScoutSuite extends AnyFunSuite {
     val unleashed = BeDetector.scoutPost(Pixel(320, 0), Pixel(640, 0), Pixel(0, 0), vsZerg = false)
     assert(unleashed.x == 640)
   }
+
+  test("expansion legs never take a post inside five tiles of a threat (owner order 2026-12-27)") {
+    // Crona trace f21839-22000: ObserverScout <-> DetectorSpread
+    // walked the eye in front of guns; ObserverFlee claimed 8
+    // frames before death. The destination floor is the fix.
+    assert(BeDetector.expansionEnemyFloorTiles == 5.0)
+    assert(BeDetector.expansionAllowed(5.0))
+    assert( ! BeDetector.expansionAllowed(4.99))
+    assert( ! BeDetector.expansionAllowed(0.0))
+    assert(BeDetector.expansionAllowed(Double.PositiveInfinity))
+  }
 }
