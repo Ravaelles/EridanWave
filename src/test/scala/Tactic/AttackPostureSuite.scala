@@ -98,6 +98,22 @@ class AttackPostureSuite extends AnyFunSuite {
     assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = true, engaged01 = 0.0, weakPvP = false) == "Fight")
   }
 
+  test("display ASU 500+ at supply 100+ always postures Fight (owner order 2026-12-27)") {
+    // BetaStar trace: board read ArmyStrengthUnits 999 with
+    // posture Withdraw for 622 frames - the reliability-vintage
+    // far-withdraw disagreed with the display skim. The forced
+    // Fight feeds the overwhelming slot, which outranks
+    // far-withdraw and weak-PvP in of().
+    assert(AttackPosture.forcedFightMinArmyStrengthUnits == 500.0)
+    assert(AttackPosture.forcedFightMinSupplyUsed200 == 100)
+    assert(AttackPosture.forcedFightApplies(armyStrengthUnits = 500.0, supplyUsed200 = 100))
+    assert(AttackPosture.forcedFightApplies(armyStrengthUnits = 999.0, supplyUsed200 = 200))
+    assert( ! AttackPosture.forcedFightApplies(armyStrengthUnits = 499.9, supplyUsed200 = 200))
+    assert( ! AttackPosture.forcedFightApplies(armyStrengthUnits = 999.0, supplyUsed200 = 99))
+    assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = false, engaged01 = 0.0,
+      overwhelming = AttackPosture.forcedFightApplies(999.0, 150), farWithdraw = true, weakPvP = true) == "Fight")
+  }
+
   test("ContainArmy is identified by identity, not by its published name") {
     // the typed seam: ContainArmy.toString is "Contain", and only
     // the ContainArmy object itself holds the line

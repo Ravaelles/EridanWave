@@ -55,7 +55,13 @@ object TacticianBoards {
         engaged01 = tactician.attackSquad.engagedUpon01,
         // DT pressure shares the overwhelming slot: both force the
         // posture to Fight unconditionally (owner order 2026-12-27).
-        overwhelming = PvZFightGate.overwhelmingAdvantage || PvZFightGate.dtPressure,
+        // Forced Fight (same order): display ASU >= 500 at supply
+        // >= 100 also reads Fight here - label only, consensus
+        // keeps its reliability reads in SquadAttack.
+        overwhelming = PvZFightGate.overwhelmingAdvantage || PvZFightGate.dtPressure ||
+          AttackPosture.forcedFightApplies(
+            armyStrengthUnits = Information.Battles.Army.strengthUnits,
+            supplyUsed200 = With.self.supplyUsed200),
         farWithdraw = tactician.attackSquad.units.nonEmpty &&
           Information.Battles.Types.RetreatPenalties.farWithdrawLive(tactician.attackSquad.centroidGround),
         weakPvP = AttackPosture.weakPvPApplies(

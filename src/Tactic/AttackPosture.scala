@@ -29,6 +29,20 @@ object AttackPosture {
   def weakPvPApplies(enemyIsProtoss: Boolean, armyStrength: Double, supplyUsed200: Int): Boolean =
     enemyIsProtoss && armyStrength <= weakPvPMaxArmyStrength && supplyUsed200 <= weakPvPMaxSupply
 
+  /** Forced-Fight lines (owner order 2026-12-27, BetaStar trace:
+    * board showed ArmyStrengthUnits 999 with posture Withdraw -
+    * the reliability-vintage far-withdraw read disagrees with the
+    * display skim): at display ASU >= 500 with supply used at
+    * least 100 (200-scale), the posture is Fight unconditionally,
+    * ahead of far-withdraw and weak-PvP. Label only - consensus
+    * behavior keeps its reliability reads. */
+  val forcedFightMinArmyStrengthUnits: Double = 500.0
+  val forcedFightMinSupplyUsed200: Int = 100
+
+  /** Forced-Fight read (pure numbers for the suite). */
+  def forcedFightApplies(armyStrengthUnits: Double, supplyUsed200: Int): Boolean =
+    armyStrengthUnits >= forcedFightMinArmyStrengthUnits && supplyUsed200 >= forcedFightMinSupplyUsed200
+
   /** Posture mapping (pure kernel for the suite): no squad at all
     * regroups, whatever the army-wide signals say (review fix - an
     * empty attack squad publishing "Fight" misled every trace read);
