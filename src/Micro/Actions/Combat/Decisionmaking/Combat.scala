@@ -47,7 +47,6 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   // long approach cannot spend the dressing budget before arrival.
   private var settleFramesAccum: Double = 0.0
   private var settleLastTickFrame: Int = Int.MinValue
-  private var settleSquadKey: Option[_] = None
 
   protected def group                 : UnitGroup with TFriendlyUnitGroup = unit.squad.orElse(unit.friendlyTeam).getOrElse(new GenericFriendlyUnitGroup(unit))
   protected def target                : Option[UnitInfo]  = unit.agent.toAttack
@@ -158,14 +157,16 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
 
   // Once-per-perform settle clock: an episode is a continuous
   // stretch in the settle posture (engaging technique, ground
-  // formation assigned, pack contact not latched). Latching or a
-  // squad change ends the episode; a >settleGapResetFrames pause
-  // (retreat, another brain preempting Combat) starts a fresh one
-  // instead of expiring the hold on return.
+  // formation assigned, pack contact not latched). Latching ends
+  // the episode; squad rotation deliberately does NOT (measured
+  // 2026-12-27: resets on squad change let continuous Settle spans
+  // reach 303f past the 192f timeout in the Crona verification
+  // game - the budget belongs to this hull's dressing time, not
+  // to squad identity); a >settleGapResetFrames pause (retreat,
+  // another brain preempting Combat) starts a fresh one instead
+  // of expiring the hold on return.
   protected def updateSettleClock(): Unit = {
-    val squadNow = unit.squad
-    val resetEpisode = settleSquadKey != squadNow || unit.agent.packEngagedLatched
-    settleSquadKey = squadNow
+    val resetEpisode = unit.agent.packEngagedLatched
     val settlingPosture = shouldEngage && unit.formationEngage.isDefined && ! unit.flying && ! unit.agent.packEngagedLatched
     val (accumNext, lastNext) = Combat.nextSettleFrames(settleFramesAccum, settleLastTickFrame, With.frame, settlingPosture, resetEpisode)
     settleFramesAccum = accumNext
@@ -1047,8 +1048,8 @@ object Combat {
     ! packEngagedLatched && settlingFrames < settleMaxFrames
 
   /** Pure settle-clock transition (suite-pinned): returns
-    * (accumulated, lastTickFrame). Episode reset (squad change or
-    * latched contact) zeroes both; outside the settle posture the
+    * (accumulated, lastTickFrame). Episode reset (latched
+    * contact) zeroes both; outside the settle posture the
     * clock pauses untouched; inside it, frame deltas accumulate
     * (same-frame re-evaluation never double-counts, and a gap over
     * settleGapResetFrames restarts the episode at zero). */

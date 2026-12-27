@@ -32,7 +32,8 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(Combat.nextSettleFrames(accum = 30.0, lastTickFrame = 130, frame = 178, settlingPosture = true, resetEpisode = false) == ((78.0, 178)))
     // ...but a pause longer than it starts a fresh episode instead of expiring on resume
     assert(Combat.nextSettleFrames(accum = 190.0, lastTickFrame = 130, frame = 179, settlingPosture = true, resetEpisode = false) == ((0.0, 179)))
-    // latched contact / squad change resets the episode outright
+    // latched contact resets the episode outright (squad rotation
+    // deliberately does not - see updateSettleClock)
     assert(Combat.nextSettleFrames(accum = 190.0, lastTickFrame = 130, frame = 131, settlingPosture = true, resetEpisode = true) == ((0.0, Int.MinValue)))
   }
 
