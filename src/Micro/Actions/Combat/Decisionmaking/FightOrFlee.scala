@@ -366,6 +366,15 @@ object FightOrFlee extends Action {
   /** Retreat latch floor, in frames (owner order 2026-12-24). */
   val retreatLatchFrames: Int = 50
 
+  /** Melee retreat-latch floor (owner order 2026-12-27, Steamhammer
+    * trace f5818-6374: zealots cycled Approach/Retreat every ~140
+    * frames at the marine range edge - judgment is favorable at
+    * retreat distance and unfavorable inside it, so the 50-frame
+    * floor expired mid-cycle and the hull re-entered fire alone,
+    * repeatedly. Melee holds the retreat three times longer -
+    * long enough to reach the guns' support before re-engaging. */
+  val meleeRetreatLatchFrames: Int = 150
+
   /** Retreat-latch kernel (pure flags for the suite): inside the
     * floor the Flee technique holds regardless of the per-frame
     * judgment - early zealots jittered Fight/Retreat every 2-8
@@ -373,8 +382,10 @@ object FightOrFlee extends Action {
     * never escaping, never closing. The latch releases early only
     * when no threat remains in range terms or a static commit
     * overrides the retreat entirely. */
-  def retreatLatched(framesSinceFleeStart: Int, threatsRemain: Boolean, committed: Boolean): Boolean =
-    framesSinceFleeStart < retreatLatchFrames && threatsRemain && ! committed
+  def retreatLatched(framesSinceFleeStart: Int, threatsRemain: Boolean, committed: Boolean, isMeleeWarrior: Boolean = false): Boolean = {
+    val floor = if (isMeleeWarrior) meleeRetreatLatchFrames else retreatLatchFrames
+    framesSinceFleeStart < floor && threatsRemain && ! committed
+  }
 
   /** Melee-parity stand kernel (pure counts for the suite): a melee
     * warrior stands when local enemy melee outnumbers friendly

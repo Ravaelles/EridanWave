@@ -238,7 +238,8 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         framesSinceFleeStart = With.frame - fleeStartFrame,
         threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
         committed = FightOrFlee.committedToStatic(unit) || FightOrFlee.homeLastLine(unit) || FightOrFlee.richArmyHold(unit)
-          || FightOrFlee.suicideVsBuilding(unit) || ! unit.intent.canFlee)
+          || FightOrFlee.suicideVsBuilding(unit) || ! unit.intent.canFlee,
+        isMeleeWarrior = unit.unitClass.melee)
       if (latched) technique = Flee
       else fleeStartFrame = Int.MinValue
     }

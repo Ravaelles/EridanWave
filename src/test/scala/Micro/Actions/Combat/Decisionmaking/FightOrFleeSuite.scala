@@ -68,6 +68,14 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! FightOrFlee.retreatLatched(framesSinceFleeStart = 50, threatsRemain = true, committed = false))
     assert( ! FightOrFlee.retreatLatched(framesSinceFleeStart = 10, threatsRemain = false, committed = false))
     assert( ! FightOrFlee.retreatLatched(framesSinceFleeStart = 10, threatsRemain = true, committed = true))
+    // Melee floor is tripled (owner order 2026-12-27, Steamhammer
+    // f5818: ~140-frame Approach/Retreat cycles at the marine range
+    // edge - judgment is favorable at retreat distance, so the
+    // 50-frame floor expired mid-cycle and the hull re-entered).
+    assert(FightOrFlee.meleeRetreatLatchFrames == 150)
+    assert(FightOrFlee.retreatLatched(framesSinceFleeStart = 149, threatsRemain = true, committed = false, isMeleeWarrior = true))
+    assert( ! FightOrFlee.retreatLatched(framesSinceFleeStart = 150, threatsRemain = true, committed = false, isMeleeWarrior = true))
+    assert( ! FightOrFlee.retreatLatched(framesSinceFleeStart = 60, threatsRemain = false, committed = false, isMeleeWarrior = true))
   }
 
   test("melee warriors stand at local parity instead of judgment-retreating into a loss") {
