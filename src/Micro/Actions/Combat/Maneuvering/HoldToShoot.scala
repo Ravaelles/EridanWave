@@ -18,7 +18,11 @@ package Micro.Actions.Combat.Maneuvering
  * demotes only the Reposition drift - BeDragoonVsSlowlot margin
  * race, the Fallback potshot transition and
  * JudgmentModifiers.vultureHold are separate questions with
- * their own gates and are not overridden here.
+ * their own gates and are not overridden here. The v2 kernels
+ * below (shouldStandRace / shouldPotshotCloser / aimRangePx,
+ * owner order 2026-12-27) extend the same slots with both
+ * velocity components; the Slowlot plant claim mirrors the race
+ * in that brain (it owns the early-PvP zealot frames).
  *
  * Head-on scope: the caller passes the closing speed along the
  * gap axis (a committed chaser runs it at ~full speed straight
@@ -170,6 +174,16 @@ object HoldToShoot {
     alignedApproach(enemyApproachPxPerFrame, enemySpeedPxPerFrame) &&
       cooldownLeft <= attackCooldownFrames &&
       distPx <= ownRangePx + potshotBonusTiles * 32.0
+
+  /**
+   * Rendezvous aim range (pure pixels, owner calibration
+   * 2026-12-27): weapon range plus aimFrames of enemy closure.
+   * Positive aims outside weapon range (stop farther out, wait
+   * for entry); negative sits inside range (wait for the gun).
+   * The shipped default is -1 (sweep-pinned, see Combat gate).
+   */
+  def aimRangePx(ownRangePx: Double, closingPxPerFrame: Double, aimFrames: Double): Double =
+    ownRangePx + math.max(0.0, closingPxPerFrame) * aimFrames
 
   /**
    * Vector hold race (v2, pure numbers): both velocity components

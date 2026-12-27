@@ -147,6 +147,17 @@ class HoldToShootSuite extends AnyFunSuite {
       brakingFrames = 0, holdMarginFrames = 5))
   }
 
+  test("the rendezvous aim range offsets weapon range by closure frames") {
+    // Calibrated default -1 frame (1Zeal sweep): aim point one
+    // closure-frame inside weapon range.
+    assert(HoldToShoot.aimRangePx(128, closingPxPerFrame = 4, aimFrames = -1) == 124.0)
+    assert(HoldToShoot.aimRangePx(128, closingPxPerFrame = 4, aimFrames = 0) == 128.0)
+    assert(HoldToShoot.aimRangePx(128, closingPxPerFrame = 4, aimFrames = 2) == 136.0)
+    // A receding or still enemy earns no offset either way.
+    assert(HoldToShoot.aimRangePx(128, closingPxPerFrame = -3, aimFrames = 2) == 128.0)
+    assert(HoldToShoot.aimRangePx(128, closingPxPerFrame = 0, aimFrames = -1) == 128.0)
+  }
+
   test("the generic closer potshot reads reach+bonus, cooldown and alignment") {
     // Head-on closer inside reach + 1.5 tiles (48px past 128).
     assert(HoldToShoot.shouldPotshotCloser(176, 128, 4, enemyApproachPxPerFrame = 4, enemySpeedPxPerFrame = 4))

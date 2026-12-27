@@ -52,9 +52,9 @@ object BeDragoonVsSlowlot extends Action with UnitBehavior {
     // Vector hold race v2 (owner order 2026-12-27): this brain owns
     // the early-PvP zealot duel, so the Combat plant never sees
     // those frames. When the race says the gun beats the arrival,
-    // plant here: attack now when nearly ready and in reach, else
-    // stop and take the shot on arrival instead of the margin
-    // step-in below donating closing distance every volley.
+    // plant here (rendezvous track, BWAPI-gated fire - see
+    // holdShotSlowlotPlant) instead of the margin step-in below
+    // donating closing distance every volley.
     if (Combat.holdToShootV2Enabled && holdShotSlowlotPlant(unit)) return
 
     unit.agent.escalatePriority(
@@ -144,9 +144,15 @@ object BeDragoonVsSlowlot extends Action with UnitBehavior {
         (target.pixel.x + target.velocity.x * readyIn).toInt,
         (target.pixel.y + target.velocity.y * readyIn).toInt)
       val closingPx = math.max(0.0, target.speedApproaching(unit.pixel) - 0.25)
-      val effectiveRangePx = unit.pixelRangeAgainst(target) + closingPx * Combat.rendezvousAimFrames
+      val effectiveRangePx = HoldToShoot.aimRangePx(
+        unit.pixelRangeAgainst(target), closingPx, Combat.rendezvousAimFrames)
       val rendezvous = foeFuture.project(unit.pixel, effectiveRangePx)
-      if (unit.pixelDistanceCenter(rendezvous) <= unit.topSpeed * readyIn) {
+      // Review guard: a predicted point on top of the target (foe
+      // about to overlap us) must never walk the hull into it -
+      // emergency stop instead (the margin logic next frame owns
+      // the now-inside geometry).
+      if (unit.pixelDistanceCenter(rendezvous) <= unit.topSpeed * readyIn &&
+        target.pixelDistanceCenter(rendezvous) >= 32.0) {
         unit.agent.decision.set(rendezvous)
         Commander.move(unit)
       } else {
