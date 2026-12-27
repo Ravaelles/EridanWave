@@ -86,17 +86,20 @@ object AlwaysAttackInRange {
   private def duelWillNotRun(unit: FriendlyUnitInfo): Boolean =
     unit.agent.combat.technique != Techniques.Fight
 
-  /** Case 1: dragoon vs vulture (see object doc). The kernel gates
-    * on live gap/reach/cooldown/facing; the seam additionally
-    * requires the vulture INSIDE weapon reach (review fix): past
-    * the guns the kernel's bonus branch only walks the hull in
-    * (Commander.attack falls through to a perch move), claiming
-    * the frame without a shot - the chase gate in charge() owns
-    * closing, this case only spends landed shots. */
+  /** Case 1: dragoon vs vulture (see object doc). The kernel
+    * gates on live gap/reach/cooldown/facing with its reach+bonus
+    * reach test - the bonus IS the point (owner order
+    * 2026-12-27): a retreating dragoon has no reach on a vulture
+    * closing from behind/side, and by the time it steps inside
+    * guns it fires once and leaves. Attack-ordering at
+    * reach+1.5 tiles (foe facing us, gun nearly ready) turns and
+    * stops the hull BEFORE entry, so the volley lands on arrival
+    * instead of donating the shot window. Commander.attack's own
+    * ready-for-order projection decides fire-vs-close inside. */
   private def dragoonVsVulture(unit: FriendlyUnitInfo, hits: Seq[UnitInfo]): Boolean = {
     if ( ! Protoss.Dragoon(unit) || ! duelWillNotRun(unit)) return false
 
-    val candidates = hits.filter(t => Terran.Vulture(t) && unit.inRangeToAttack(t) && HoldToShoot.shouldPotshotVulture(
+    val candidates = hits.filter(t => Terran.Vulture(t) && HoldToShoot.shouldPotshotVulture(
       distPx = unit.pixelDistanceEdge(t),
       ownRangePx = unit.pixelRangeAgainst(t),
       cooldownLeft = unit.cooldownLeft,
