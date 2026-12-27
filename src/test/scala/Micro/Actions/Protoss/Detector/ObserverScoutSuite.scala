@@ -63,4 +63,15 @@ class ObserverScoutSuite extends AnyFunSuite {
     assert( ! BeDetector.expansionAllowed(0.0))
     assert(BeDetector.expansionAllowed(Double.PositiveInfinity))
   }
+
+  test("Spot never flies more than one tile from the nearest friendly ground unit (owner order 2026-12-27)") {
+    // Crona f17653-18748: ObserverEscortCentroid -> ObserverSpot
+    // pulled the eye off the army into an enemy air cloud;
+    // ObserverFlee claimed 19 frames before the kill.
+    assert(Micro.Actions.Combat.Tactics.Spot.spotGroundLeashTiles == 1.0)
+    assert(Micro.Actions.Combat.Tactics.Spot.spotDestAllowed(1.0))
+    assert(Micro.Actions.Combat.Tactics.Spot.spotDestAllowed(0.0))
+    assert( ! Micro.Actions.Combat.Tactics.Spot.spotDestAllowed(1.01))
+    assert( ! Micro.Actions.Combat.Tactics.Spot.spotDestAllowed(Double.PositiveInfinity))
+  }
 }

@@ -82,11 +82,29 @@ object Spot extends Action {
     }
   }
 
+  /** Spot leash (owner order 2026-12-27, Crona f18729: ObserverSpot
+    * pulled the eye off the army escort into an enemy air cloud;
+    * ObserverFlee claimed 19 frames before the kill): a spotting
+    * destination farther than this many CENTER tiles from the
+    * nearest friendly ground unit is never flown to - the eye
+    * holds its ground instead. Lone excursions that only Spot
+    * could justify are exactly how observers die for nothing. */
+  val spotGroundLeashTiles: Double = 1.0
+
+  /** Spot destination gate (pure tiles for the suite). */
+  def spotDestAllowed(nearestGroundTilesToDest: Double): Boolean =
+    nearestGroundTilesToDest <= spotGroundLeashTiles
+
   private[Micro] def spottingPosition(unit: FriendlyUnitInfo, spooky: Option[UnitInfo], goals: Seq[Pixel]): Pixel = {
     val preferred = MicroPathing.pullTowards(unit.sightPixels, goals: _*)
     // Keep current detection even when prediction or secondary goals pull us away.
     // Leave 16px between the desired coverage boundary and the capped retreat trigger.
-    spooky.filter(_.cloakedOrBurrowed).map(t => t.pixel.projectUpTo(preferred, Math.max(0, unit.detectionRangePixels - 16))).getOrElse(preferred)
+    val capped = spooky.filter(_.cloakedOrBurrowed).map(t => t.pixel.projectUpTo(preferred, Math.max(0, unit.detectionRangePixels - 16))).getOrElse(preferred)
+    val nearestGroundTiles = With.units.ours.view
+      .filter(u => u.alive && !u.flying && !u.unitClass.isBuilding)
+      .map(u => capped.pixelDistance(u.pixel) * Maff.inv32)
+      .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+    if (spotDestAllowed(nearestGroundTiles)) capped else unit.pixel
   }
 
   def enemiesToConsider(unit: FriendlyUnitInfo): Seq[Iterable[UnitInfo]] = Seq(
