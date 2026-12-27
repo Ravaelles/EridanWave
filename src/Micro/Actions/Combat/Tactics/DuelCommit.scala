@@ -25,6 +25,18 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  */
 object DuelCommit extends Action with UnitBehavior {
 
+  // Last attack-claim frame per hull (owner order 2026-12-27,
+  // Crona f3859 barrier hang, measured flicker justifying the
+  // stored state): an attack order sleeps the hull, so claiming
+  // the same target every ready cycle starved Combat of every
+  // frame - the hull shuffled at a mineral/cliff barrier for
+  // 1706 frames with Combat's tile path never running. One claim
+  // per weapon cooldown per target; between claims Combat owns
+  // the chase. Reset per game from CherryVis.initialize.
+  private val lastClaimByUnit = scala.collection.mutable.HashMap.empty[Int, (Int, Int)]
+
+  def reset(): Unit = lastClaimByUnit.clear()
+
   override def allowed(unit: FriendlyUnitInfo): Boolean =
     unit.unitClass.isWarrior && unit.unitClass.melee && unit.canAttack && ! Protoss.DarkTemplar(unit)
 
@@ -154,14 +166,24 @@ object DuelCommit extends Action with UnitBehavior {
       // place shuffling against the minerals. Combat owns the chase
       // (separation/pathing forces) from here; DuelCommit re-fires
       // only for a NEW pick once the hull is free again.
-      if (unit.orderTarget.contains(target)) {
-        unit.agent.toAttack = Some(target)
+      // Anti-starvation (owner order 2026-12-27, Crona f3859: still
+      // 1706f frozen after the barrier gate - BW completes/clears
+      // attack orders at barriers in ways orderTarget checks cannot
+      // see): one claim per weapon cooldown per target, and no
+      // claim at all while BW is already executing an attack order
+      // on anyone. Between claims Combat always gets its frames.
+      val claimCooling = lastClaimByUnit.get(unit.id).exists { case (claimedId, claimedFrame) =>
+        claimedId == target.id && Lifecycle.With.frame - claimedFrame < unit.cooldownMaxAirGround
+      }
+      if (unit.orderTarget.contains(target) || unit.orderTarget.isDefined || claimCooling) {
+        if (unit.orderTarget.contains(target) || claimCooling) unit.agent.toAttack = Some(target)
 
         return
       }
 
       unit.agent.toAttack = Some(target)
       unit.agent.act(this)
+      lastClaimByUnit(unit.id) = (target.id, Lifecycle.With.frame)
       Commander.attack(unit)
     }
   }
