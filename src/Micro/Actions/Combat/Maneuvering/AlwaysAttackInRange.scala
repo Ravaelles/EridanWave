@@ -7,17 +7,29 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import ProxyBwapi.UnitTracking.AliveEnemyTargets
 
 /**
- * Always-attack victims in reach (ported from f/step-a TopPriorityStage):
- * a grounded warrior shoots the targets that must die first, regardless
- * of anything else the unit is doing - even retreating. Air victims need
- * anti-air guns, ground victims anti-ground; each half walks its victim
- * down inside the chase margin (CrucialAirSnipe). The shot only fires
- * when the duel will not run this frame (retreating Fallback/Flee/
- * Excuse, or any non-Fight technique): an advancing Fight duel owns
- * its frame and kites on cooldown, so a standing shot here would pin
- * it in place and starve the kite. Candidates come from the
- * AliveEnemyTargets registry - invisible, chaff and doom-passed
- * hulls are never picked.
+ * Always-attack victims in reach (ported from f/step-a
+ * TopPriorityStage): a grounded warrior shoots the targets that
+ * must die first, regardless of anything else the unit is doing -
+ * even retreating. Cases, in claim order:
+ *
+ * 1. Dragoon vs Vulture (owner order 2026-12-27): a dragoon whose
+ *    gun is essentially ready shoots an in-reach closing vulture
+ *    NOW, instead of waiting for the Fallback potshot's
+ *    ready-for-attack-order window, which a fast edge-of-range
+ *    vulture slips between volleys (Hao Pan traces). Narrow by
+ *    construction: dragoons only, near-ready gun only, ground
+ *    vultures only. Kernel: HoldToShoot.shouldPotshotVulture.
+ * 2. The prey ladder (CrucialAirSnipe): Scourge, Carrier, Science
+ *    Vessel, Battlecruiser, Wraith, detected Observer, Reaver,
+ *    Dark Templar, High Templar - each half walks its victim down
+ *    inside the chase margin.
+ *
+ * The shot only fires when the duel will not run this frame
+ * (retreating Fallback/Flee/Excuse, or any non-Fight technique):
+ * an advancing Fight duel owns its frame and kites on cooldown,
+ * so a standing shot here would pin it in place and starve the
+ * kite. Candidates come from the AliveEnemyTargets registry -
+ * invisible, chaff and doom-passed hulls are never picked.
  */
 object AlwaysAttackInRange {
 
@@ -43,55 +55,92 @@ object AlwaysAttackInRange {
   private val allPrey: Seq[Prey] = zergAir ++ terranAir ++ protossAir ++ protossGround
 
   def run(unit: FriendlyUnitInfo): Boolean = {
-    if (unit.flying) return false
-    if ( ! unit.unitClass.isWarrior) return false
+    if ( ! appliesToUnit(unit)) return false
 
-    // Cheap species gate first: matchups.targets rebuilds per access,
-    // so only pay it when a prey kind exists anywhere relevant.
-    if ( ! unit.matchups.enemies.exists(e => e.alive && allPrey.exists(_.matches(e)))) return false
+    // Cheap species gate first: matchups.targets rebuilds per
+    // access, so only pay it when a prey kind (or a dragoon's
+    // vulture) exists anywhere relevant.
+    if ( ! anyPreyPresent(unit)) return false
 
-    val hits = unit.matchups.targets.view.filter(t => AliveEnemyTargets.isValidTargetFor(unit, t)).toSeq
+    val hits = hitsOf(unit)
     if (hits.isEmpty) return false
 
-    val zergShown    = hits.exists(_.unitClass.isZerg)
-    val terranShown  = hits.exists(_.unitClass.isTerran)
-    val protossShown = hits.exists(_.unitClass.isProtoss)
+    dragoonVsVulture(unit, hits) || preyLadder(unit, hits)
+  }
 
-    val air: Seq[(UnitInfo, CrucialAirSnipe.VictimKind)] =
-      if ( ! unit.unitClass.attacksAir) Seq.empty
-      else victimsOf(unit,
-        (if (zergShown) zergAir else Seq.empty) ++
-          (if (terranShown) terranAir else Seq.empty) ++
-          (if (protossShown) protossAir else Seq.empty),
-        hits,
-        flying = true)
-    val ground: Seq[(UnitInfo, CrucialAirSnipe.VictimKind)] =
-      if ( ! unit.unitClass.attacksGround || ! protossShown) Seq.empty
-      else victimsOf(unit, protossGround, hits, flying = false)
-    val victims = (air ++ ground)
+  private def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
+    ! unit.flying && unit.unitClass.isWarrior
+
+  private def anyPreyPresent(unit: FriendlyUnitInfo): Boolean =
+    unit.matchups.enemies.exists(e => e.alive &&
+      (allPrey.exists(_.matches(e)) || (Protoss.Dragoon(unit) && Terran.Vulture(e))))
+
+  private def hitsOf(unit: FriendlyUnitInfo): Seq[UnitInfo] =
+    unit.matchups.targets.view.filter(t => AliveEnemyTargets.isValidTargetFor(unit, t)).toSeq
+
+  /** technique is last frame's verdict (Combat.perform runs after
+    * this leg); the duel owns Fight frames, every other technique fires. */
+  private def duelWillNotRun(unit: FriendlyUnitInfo): Boolean =
+    unit.agent.combat.technique != Techniques.Fight
+
+  /** Case 1: dragoon vs vulture (see object doc). The kernel gates
+    * on live gap/reach/cooldown/facing; the pick is the nearest
+    * qualifying vulture. */
+  private def dragoonVsVulture(unit: FriendlyUnitInfo, hits: Seq[UnitInfo]): Boolean = {
+    if ( ! Protoss.Dragoon(unit) || ! duelWillNotRun(unit)) return false
+
+    val candidates = hits.filter(t => Terran.Vulture(t) && HoldToShoot.shouldPotshotVulture(
+      distPx = unit.pixelDistanceEdge(t),
+      ownRangePx = unit.pixelRangeAgainst(t),
+      cooldownLeft = unit.cooldownLeft,
+      foeFacingUs = t.speedApproaching(unit) > 0))
+    if (candidates.isEmpty) false
+    else NearestShot.take(unit, "AlwaysAttack", candidates)
+  }
+
+  /** Case 2: the prey ladder. */
+  private def preyLadder(unit: FriendlyUnitInfo, hits: Seq[UnitInfo]): Boolean = {
+    val pairs = airVictims(unit, hits) ++ groundVictims(unit, hits)
+    val victims = duelFilteredVictims(unit, pairs)
+    if (victims.isEmpty) return false
+
+    val marks = pairs.collect { case (t, kind) if victims.contains(t) => CrucialAirSnipe.Mark(
+      distTiles = unit.pixelDistanceEdge(t) * Maff.inv32,
+      kind = kind,
+      totalHealth = t.totalHealth) }
+    val pick = CrucialAirSnipe.pick(marks.toSeq)
+    if ( ! duelWillNotRun(unit)) return false
+
+    pick.foreach(i => {
+      unit.agent.toAttack = Some(victims(i))
+      NearestShot.take(unit, "AlwaysAttack", Seq(victims(i)))
+    })
+    true
+  }
+
+  private def airVictims(unit: FriendlyUnitInfo, hits: Seq[UnitInfo]): Seq[(UnitInfo, CrucialAirSnipe.VictimKind)] = {
+    if ( ! unit.unitClass.attacksAir) return Seq.empty
+
+    val rows =
+      (if (hits.exists(_.unitClass.isZerg)) zergAir else Seq.empty[Prey]) ++
+        (if (hits.exists(_.unitClass.isTerran)) terranAir else Seq.empty[Prey]) ++
+        (if (hits.exists(_.unitClass.isProtoss)) protossAir else Seq.empty[Prey])
+    victimsOf(unit, rows, hits, flying = true)
+  }
+
+  private def groundVictims(unit: FriendlyUnitInfo, hits: Seq[UnitInfo]): Seq[(UnitInfo, CrucialAirSnipe.VictimKind)] = {
+    if ( ! unit.unitClass.attacksGround || ! hits.exists(_.unitClass.isProtoss)) Seq.empty
+    else victimsOf(unit, protossGround, hits, flying = false)
+  }
+
+  /** Dark Templars duel on terms (see CrucialAirSnipe.duelsDarkTemplar). */
+  private def duelFilteredVictims(unit: FriendlyUnitInfo, pairs: Seq[(UnitInfo, CrucialAirSnipe.VictimKind)]): Vector[UnitInfo] =
+    pairs
       .filterNot { case (t, _) => Protoss.DarkTemplar(t) && ! CrucialAirSnipe.duelsDarkTemplar(
         unit.cooldownLeft,
         unit.unitClass.melee,
         unit.pixelDistanceEdge(t) * Maff.inv32) }
       .map { case (t, _) => t }.toVector
-    if (victims.isEmpty) return false
-
-    val marks = (air ++ ground).collect { case (t, kind) if victims.contains(t) => CrucialAirSnipe.Mark(
-      distTiles = unit.pixelDistanceEdge(t) * Maff.inv32,
-      kind = kind,
-      totalHealth = t.totalHealth) }
-    val pick = CrucialAirSnipe.pick(marks.toSeq)
-
-    // technique is last frame's verdict (Combat.perform runs after
-    // this leg); the duel owns Fight frames, every other technique fires.
-    if (unit.agent.combat.technique != Techniques.Fight) {
-      pick.foreach(i => {
-        unit.agent.toAttack = Some(victims(i))
-        NearestShot.take(unit, "AlwaysAttack", Seq(victims(i)))
-      })
-      true
-    } else false
-  }
 
   private def victimsOf(
     unit: FriendlyUnitInfo,
