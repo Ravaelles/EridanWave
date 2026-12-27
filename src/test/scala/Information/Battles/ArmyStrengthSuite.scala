@@ -69,6 +69,21 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert( ! ArmyStrength.overwhelmingAdvantage(combatUnits = 40, armyStrengthUnits = unscoutedScore))
   }
 
+  test("DT pressure: two templars at ASU fifty with no enemy observer force the fight (owner order 2026-12-27)") {
+    assert(ArmyStrength.dtPressureMinDarkTemplars == 2)
+    assert(ArmyStrength.dtPressureMinArmyStrengthUnits == 50.0)
+    def pressure(dts: Int = 2, asu: Double = 50.0, observers: Int = 0, protoss: Boolean = true, macroGame: Boolean = true) =
+      ArmyStrength.dtPressureApplies(ownDarkTemplars = dts, armyStrengthUnits = asu, enemyObservers = observers,
+        enemyIsProtoss = protoss, macroGame = macroGame)
+    assert(pressure())
+    assert(pressure(dts = 5, asu = 900.0))
+    assert( ! pressure(dts = 1))
+    assert( ! pressure(asu = 49.9))
+    assert( ! pressure(observers = 1))
+    assert( ! pressure(protoss = false))
+    assert( ! pressure(macroGame = false))
+  }
+
   test("peak-aware score: a seen-then-vanished army no longer reads even") {
     // Owner order 2026-12-26: board values pinned at 100 while
     // drastically stronger - the reliability floor read even the

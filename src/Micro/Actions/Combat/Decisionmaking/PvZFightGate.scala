@@ -3,6 +3,7 @@ package Micro.Actions.Combat.Decisionmaking
 import Debugging.Probe
 import Information.Battles.Army
 import Lifecycle.With
+import ProxyBwapi.Races.Protoss
 import Utilities.Latch
 
 /**
@@ -60,6 +61,9 @@ object PvZFightGate {
   // the OrInfinity sentinel (9876 = unscouted foe) must never feed a
   // STRENGTH predicate - it exists only so weakness gates hold off.
   private var memoStrengthUnitsFloored: Double = 100.0
+  private var memoDarkTemplars: Int = 0
+  private var memoEnemyObservers: Int = 0
+  private var memoEnemyProtoss: Boolean = false
   private var lastVerdict: Boolean = false
 
   /** Per-game memo reset (the Latch itself resets via resetAll). */
@@ -79,6 +83,9 @@ object PvZFightGate {
       memoCombatUnits = With.units.ours.count(u => u.alive && u.unitClass.isWarrior)
       memoArmyStrengthUnits = Army.strengthUnitsOrInfinity
       memoStrengthUnitsFloored = Army.strengthUnitsReliable
+      memoDarkTemplars = With.units.ours.count(u => u.alive && Protoss.DarkTemplar(u))
+      memoEnemyObservers = With.units.enemy.count(e => e.alive && e.likelyStillThere && Protoss.Observer(e))
+      memoEnemyProtoss = With.enemies.exists(_.isProtoss)
       val (fires, releases) = firesAndReleases(
         enemyZerg = With.enemies.exists(_.isZerg),
         ourProtoss = With.self.isProtoss,
@@ -97,6 +104,22 @@ object PvZFightGate {
   def overwhelmingAdvantage: Boolean = {
     rollMemo()
     Information.Battles.ArmyStrength.overwhelmingAdvantage(memoCombatUnits, memoStrengthUnitsFloored)
+  }
+
+  /** DT pressure (owner order 2026-12-27): PvP, 2+ own Dark
+    * Templars, ASU >= 50, no enemy Observer tracked - forces
+    * consensus and posture Fight unconditionally (SquadAttack +
+    * TacticianBoards consult this beside overwhelmingAdvantage).
+    * Reads the reliability-floored ASU like overwhelming, so a
+    * dark army cannot fake the strength line. */
+  def dtPressure: Boolean = {
+    rollMemo()
+    Information.Battles.ArmyStrength.dtPressureApplies(
+      ownDarkTemplars = memoDarkTemplars,
+      armyStrengthUnits = memoStrengthUnitsFloored,
+      enemyObservers = memoEnemyObservers,
+      enemyIsProtoss = memoEnemyProtoss,
+      macroGame = ! With.umsMode)
   }
 
   /** Live verdict, memoized inputs per frame; the Latch itself

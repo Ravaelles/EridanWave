@@ -53,7 +53,9 @@ object TacticianBoards {
         mode = if (tactician.attackSquad.units.isEmpty) None else Some(tactician.attackSquad.mode),
         fightConsensus = tactician.attackSquad.fightConsensus,
         engaged01 = tactician.attackSquad.engagedUpon01,
-        overwhelming = PvZFightGate.overwhelmingAdvantage,
+        // DT pressure shares the overwhelming slot: both force the
+        // posture to Fight unconditionally (owner order 2026-12-27).
+        overwhelming = PvZFightGate.overwhelmingAdvantage || PvZFightGate.dtPressure,
         farWithdraw = tactician.attackSquad.units.nonEmpty &&
           Information.Battles.Types.RetreatPenalties.farWithdrawLive(tactician.attackSquad.centroidGround),
         weakPvP = AttackPosture.weakPvPApplies(

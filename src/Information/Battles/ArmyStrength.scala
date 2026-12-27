@@ -112,4 +112,16 @@ object ArmyStrength {
 
   def overwhelmingAdvantage(combatUnits: Int, armyStrengthUnits: Double): Boolean =
     combatUnits >= overwhelmingMinCombatUnits && armyStrengthUnits >= overwhelmingMinArmyStrengthUnits
+
+  /** DT pressure (owner order 2026-12-27): in PvP with two or
+    * more Dark Templars, mobile strength at least 50, and no
+    * enemy Observer tracked, force the fight unconditionally -
+    * maximum early pressure while the blind window lasts. */
+  val dtPressureMinDarkTemplars: Int = 2
+  val dtPressureMinArmyStrengthUnits: Double = 50.0
+
+  def dtPressureApplies(ownDarkTemplars: Int, armyStrengthUnits: Double, enemyObservers: Int,
+                        enemyIsProtoss: Boolean, macroGame: Boolean): Boolean =
+    macroGame && enemyIsProtoss && ownDarkTemplars >= dtPressureMinDarkTemplars &&
+      armyStrengthUnits >= dtPressureMinArmyStrengthUnits && enemyObservers == 0
 }
