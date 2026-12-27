@@ -143,8 +143,8 @@ object BeDragoonVsSlowlot extends Action with UnitBehavior {
       val foeFuture = Mathematics.Points.Pixel(
         (target.pixel.x + target.velocity.x * readyIn).toInt,
         (target.pixel.y + target.velocity.y * readyIn).toInt)
-      val effectiveRangePx = unit.pixelRangeAgainst(target) +
-        HoldToShoot.approachBonusPx(math.max(0.0, target.speedApproaching(unit.pixel) - 0.25), target.topSpeed)
+      val closingPx = math.max(0.0, target.speedApproaching(unit.pixel) - 0.25)
+      val effectiveRangePx = unit.pixelRangeAgainst(target) + closingPx * Combat.rendezvousAimFrames
       val rendezvous = foeFuture.project(unit.pixel, effectiveRangePx)
       if (unit.pixelDistanceCenter(rendezvous) <= unit.topSpeed * readyIn) {
         unit.agent.decision.set(rendezvous)

@@ -920,6 +920,17 @@ object Combat {
   lazy val holdRendezvousEnabled: Boolean =
     ! scala.sys.env.get("ERIDANWAVE_HOLD_RENDEZVOUS").contains("0")
 
+  /** Rendezvous aim offset in frames of enemy closure past weapon
+    * range (owner calibration order 2026-12-27): the tracked
+    * firing point sits weaponRange + closing*aimFrames from the
+    * predicted enemy. Positive = stop farther out and wait longer
+    * for entry; negative = sit inside range and wait for the gun.
+    * Owner target: 0-1 frames between stop and shot (sweep on
+    * 1Drag_v_1Zeal). Default 2 (the shipped approach lead).
+    * @ab ERIDANWAVE_RENDEZVOUS_AIM (manual env sweep) */
+  lazy val rendezvousAimFrames: Double =
+    scala.sys.env.get("ERIDANWAVE_RENDEZVOUS_AIM").flatMap(s => scala.util.Try(s.toDouble).toOption).getOrElse(2.0)
+
   // Hold-to-shoot gate removed at promotion (2026-12-27): minimap
   // A/B batches (fresh games only) read B-on 20W-0L vs A 19W-1L
   // across 1v1s plus 8Drag fresh 4W-0L k8.0/l2.8 vs 3W-1L k6.5/l4.0,
