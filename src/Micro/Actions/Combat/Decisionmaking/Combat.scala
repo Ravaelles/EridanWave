@@ -7,7 +7,7 @@ import Mathematics.Physics.Force
 import Mathematics.Points.Pixel
 import Micro.Actions.Action
 import Micro.Actions.Combat.Decisionmaking.Techniques._
-import Micro.Actions.Combat.Maneuvering.Retreat
+import Micro.Actions.Combat.Maneuvering.{HoldToShoot, Retreat}
 import Micro.Actions.Combat.Tactics.Brawl
 import Micro.Actions.Protoss.BeReaver
 import Micro.Agency.Commander
@@ -63,6 +63,45 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   // shields spent -> take the Reposition kite cycle (shoot, step back
   // through the cooldown) instead of charging. Env-gated so
   // ums-batch --ab measures it from one jar; default off until verdict.
+  /** Hold-to-shoot plant (owner order 2026-12-27, EriWave2
+    * HoldToShoot race): a dragoon whose gun comes back BEFORE the
+    * closing chaser reaches effective range stands its ground
+    * instead of donating kite distance - the shot lands on
+    * arrival. Speed-calibrated by construction (approach lead
+    * capped by the chaser's own top speed; effective range grows
+    * with windup closure, shrinks with braking). Env-gated
+    * (ERIDANWAVE_HOLD_TO_SHOOT=1) until minimap A/Bs promote it:
+    * over-braking plants the hull outside reach and loses shots. */
+  protected def holdToShootAgrees     : Boolean = {
+    if ( ! Combat.holdToShootEnabled || ! Protoss.Dragoon(unit)) return false
+
+    val chaser = Maff.minBy(unit.matchups.threats.view.filter(t => ! t.flying && t.canAttack(unit)))(
+      t => unit.pixelDistanceEdge(t))
+    chaser.exists { c =>
+      val gapPx = unit.pixelDistanceEdge(c)
+      val closing = c.speedApproaching(unit.pixel)
+      val facingUs = closing > 0
+      if (Terran.Vulture(c))
+        HoldToShoot.shouldStandVsVulture(
+          distPx = gapPx,
+          rangePx = unit.pixelRangeAgainst(c),
+          cooldownLeft = unit.cooldownLeft,
+          latencyFrames = With.latency.latencyFrames,
+          closingPxPerFrame = closing,
+          foeFacingUs = facingUs,
+          chaserTopSpeedPxPerFrame = c.topSpeed)
+      else
+        HoldToShoot.shouldStand(
+          gapPx = gapPx,
+          effectiveRangePx = unit.pixelRangeAgainst(c) +
+            HoldToShoot.approachBonusPx(closing, c.topSpeed),
+          cooldownLeft = unit.cooldownLeft,
+          latencyFrames = With.latency.latencyFrames,
+          closingPxPerFrame = closing,
+          holdMarginFrames = HoldToShoot.holdMarginFrames)
+    }
+  }
+
   protected def woundedKite           : Boolean =
     Protoss.Dragoon(unit) && Combat.woundedDragoonKites(unit.shields(), unit.cooldownLeft, Combat.woundedKiteEnabled)
   // Formation hold until latched pack contact: pushThrough travels to the
@@ -647,6 +686,16 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       } else if (readyToApproachTarget || ! unit.matchups.wantsToVolley.contains(true) || shouldChase) {
         unit.agent.act("Engage")
         charge()
+      } else if (holdToShootAgrees) {
+        // Hold-to-shoot plant (env-gated A/B): the race math says
+        // the gun is back before the chaser reaches effective
+        // range - plant at the edge and take the shot on arrival
+        // instead of donating kite distance. No leaving/threat
+        // forces: the plant holds its ground.
+        unit.agent.act("HoldShot")
+        val urgency01 = Math.max(0.0, (unit.cooldownMaxAirGround - unit.cooldownLeft).toDouble / (unit.cooldownMaxAirGround))
+        applyForce(Forces.target, Potential.towardsTarget(unit) * urgency01)
+        moveForcefully()
       } else {
         unit.agent.act("Reposition")
         val urgency01 = Math.max(0.0, (unit.cooldownMaxAirGround - unit.cooldownLeft).toDouble / (unit.cooldownMaxAirGround))
@@ -810,6 +859,12 @@ object Combat {
     * by the batch arm, read once. Unset/0 = current behavior. */
   lazy val woundedKiteEnabled: Boolean =
     scala.sys.env.get("ERIDANWAVE_WOUNDED_KITE").contains("1")
+
+  /** A/B gate for the hold-to-shoot plant (ums-batch --ab on
+    * minimaps): env set by the batch arm, read once. Default OFF
+    * until the minimap A/B promotes it (over-braking risk). */
+  lazy val holdToShootEnabled: Boolean =
+    scala.sys.env.get("ERIDANWAVE_HOLD_TO_SHOOT").contains("1")
 
   /** Wounded-kite predicate (pure numbers for the suite). */
   def woundedDragoonKites(shields: Int, cooldownLeft: Int, enabled: Boolean): Boolean =
