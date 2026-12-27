@@ -1,5 +1,6 @@
 package ProxyBwapi.UnitInfo
 
+import Debugging.ShotLog
 import Debugging.Visualizations.Colors
 import Information.Battles.Prediction.Simulation.{ReportCard, Simulacrum}
 import Information.Battles.Prediction.Skimulation.SkimulationUnit
@@ -73,6 +74,8 @@ abstract class UnitInfo(val bwapiUnit: bwapi.Unit, val id: Int) extends UnitProx
     if (frameDiscovered < With.frame && visible && Math.max(cooldownGround, cooldownAir) > lastCooldown) {
       lastFrameStartingAttack = With.frame
       lastAttackTarget = orderTarget
+      // Shot measurement hook (ERIDANWAVE_SHOT_LOG; silent when unset).
+      ShotLog.noteShot(this)
     }
     if (totalHealth < lastHitPoints + lastShieldPoints + lastMatrixPoints) {
       lastFrameTakingDamage = With.frame

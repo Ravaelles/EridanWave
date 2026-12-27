@@ -293,7 +293,7 @@ run_one() {
   runlog="$LOGDIR/${slug}--${iter}.run.log"
   echo "=== ums-batch: $map (game $iter) ==="
   START=$(date +%s)
-  rm -f bwapi-data/write/errors.json
+  rm -f bwapi-data/write/errors.json bwapi-data/write/shot-log.csv
   # Launch with transient retry (attach-flake fix 2026-12-27): a
   # refused/failed attach leaves no fresh trace - relaunch up to
   # UMS_BATCH_LAUNCH_ATTEMPTS times instead of counting the stale
@@ -427,6 +427,11 @@ run_one() {
   # decision chain on every change, so order flaps read as alternations.
   if [ -f bwapi-data/write/unit-focus.log ]; then
     cp bwapi-data/write/unit-focus.log "$LOGDIR/${slug}--${iter}.focus.log"
+  fi
+  # Dragoon shot measurement (ERIDANWAVE_SHOT_LOG=1): distance/frame/hp
+  # per shot - read with scripts/shot-report.py.
+  if [ -f bwapi-data/write/shot-log.csv ]; then
+    cp bwapi-data/write/shot-log.csv "$LOGDIR/${slug}--${iter}.shots.csv"
   fi
   # Post-game behavior forensics (owner order): dead-hull cycles and
   # standing deaths read off the trace, printed like ### Hits taken.

@@ -286,6 +286,7 @@ object CherryVis {
     Macro.Actions.ExpansionReasons.reset()
     Debugging.Probe.reset()
     Debugging.TempUnitLog.reset()
+    Debugging.ShotLog.reset()
     Debugging.DetachedUnitAudit.reset()
     Micro.Actions.Scouting.UmsSearch.reset()
     Micro.Actions.Combat.Decisionmaking.PvZFightGate.resetMemo()
