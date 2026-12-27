@@ -26,6 +26,13 @@
   recorded per match. Long-running: launch in background.
 - UMS micro maps self-start headless; UMS writes no CherryVis trace
   (`!umsMode`) - use `probe.py`, never traces.
+- LEAN BATCHES (owner order 2026-12-27): keep ums-batch runs to
+  at most 5 games total per invocation (e.g. 5 maps x1: 1v1
+  minimaps plus a pack map like 8Drag_v_8Drag). Speed 0 +
+  frameskip 1000 are already the defaults - the real per-game
+  cost (20-45 s) is Wine/JVM launch+teardown overhead, so long
+  20-game arms read as hangs. Statistical n=5/map/arm A/B only
+  when a promotion verdict truly needs it.
 - `bash scripts/ums-batch.sh --maps=3Drag_v_3Drag,4Drag_v_4Drag,8Drag_v_8Drag --times=3 [--timeout SECS] [--log-dir DIR]`:
   duel batches with verdicts. Each item is a unique-substring map match
   (ambiguity aborts with candidates - use exact `.scm` filenames for
@@ -40,6 +47,9 @@
   Every game lands in one folder (`out/ums-vs-<timestamp>/` by default):
   `<slug>--<i>.run.log` (transcript: result, kills/lost, flap, waste),
   `<slug>--<i>.game.log` (the debug trace), `<slug>--<i>.errors.json`.
+  With `ERIDANWAVE_SHOT_LOG=1` exported, `<slug>--<i>.shots.csv`
+  (dragoon shot distance/frame/hp rows) lands beside them; read
+  with `python3 scripts/shot-report.py <batch-dir|A/B-base>`.
   Prints a per-map rollup (W-L-T, kills, lost, hits) and writes
   `summary.tsv` (one row per game). Duel mode defaults to 600 s per
   game (full games); survey mode (`--only SUB`, no `--maps`) keeps

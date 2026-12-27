@@ -76,6 +76,42 @@ Open threads (owner validation first):
 3. StarEngine residues: MacroLite supply blocking v2,
    EMP/feedback foe spells, acceleration (blocked upstream).
 
+## Hold-to-shoot v2 generalization (2026-12-27, PROMOTED)
+
+Vector race kernels (`HoldToShoot.shouldStandRace` /
+`shouldPotshotCloser` / `alignedApproach`, brakingFrames=4):
+both velocity components along the gap axis + braking decay +
+alignment gate; potshot widened from vultures to any aligned
+ground warrior (dragoons only); Slowlot plant claim added
+(BeDragoonVsSlowlot owns early-PvP zealot frames). Dragoon-only
+scope (owner order). Default ON; `ERIDANWAVE_HOLD_TO_SHOOT_V2=0`
+restores v1. ShotLog instrumentation
+(`ERIDANWAVE_SHOT_LOG=1` -> shot-log.csv; `scripts/shot-report.py`)
+measures first-shot frame/edge tiles, hp pre-first/total,
+durations per map.
+
+A/B iter1 (n=5/arm, 1Zeal/3Zeal/1Ling/2LingUpg, out/ab-20261227-150832):
+16W-4L vs v1 15W-5L; volley waste down everywhere; hp down 3/4
+maps; durations down 3/4; 3Zeal flipped (1W-4L, k3 vs 0W-5L k0);
+first-shot frame far earlier on ling maps (30->15f, 21->14f),
+first-shot distance better on 2LingUpg (2.34->3.38t) but below
+the spawn-advance baseline on zealot maps (3.91->3.38t - baseline
+already fires at physical max there; subsequent-volley median
+distance improved instead). Iter2 (braking2 + potshot inside
+branch) regressed packs - reverted. Iter3 slowlot hold-window
+fixed 1Zeal distance (3.88t, partial n=3) but cost hp on every
+map - reverted. Lean 5-game smoke on the promoted default
+(out/lean-v2promoted): consistent with iter1; 8Drag pack sane
+(shot median 3.47t, plant rare in pack Engage).
+
+Batch protocol (owner order 2026-12-27): verification batches
+run LEAN - at most 5 games per ums-batch invocation (speed 0 /
+frameskip 1000 already default; per-game cost is Wine/JVM launch
+overhead, 20-45 s real). Statistical n=5/map A/B only when a
+promotion verdict truly needs it. Owner replay validation of v2
+(PvT vultures, PvZ ling packs, PvP zealot duels) remains the
+visual gate; gate deletion follows a confirming lean batch.
+
 ## Current state
 
 Formation geometry is the ANCESTOR geometry plus the measured
