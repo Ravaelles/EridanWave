@@ -69,11 +69,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     * instead of donating kite distance - the shot lands on
     * arrival. Speed-calibrated by construction (approach lead
     * capped by the chaser's own top speed; effective range grows
-    * with windup closure, shrinks with braking). Env-gated
-    * (ERIDANWAVE_HOLD_TO_SHOOT=1) until minimap A/Bs promote it:
-    * over-braking plants the hull outside reach and loses shots. */
+    * with windup closure, shrinks with braking). Promoted to
+    * default ON after the minimap A/B batches; gate removed. */
   protected def holdToShootAgrees     : Boolean = {
-    if ( ! Combat.holdToShootEnabled || ! Protoss.Dragoon(unit)) return false
+    if ( ! Protoss.Dragoon(unit)) return false
 
     val chaser = Maff.minBy(unit.matchups.threats.view.filter(t => ! t.flying && t.canAttack(unit)))(
       t => unit.pixelDistanceEdge(t))
@@ -861,12 +860,11 @@ object Combat {
   lazy val woundedKiteEnabled: Boolean =
     scala.sys.env.get("ERIDANWAVE_WOUNDED_KITE").contains("1")
 
-  /** A/B gate for the hold-to-shoot plant (ums-batch --ab on
-    * minimaps): env set by the batch arm, read once. Default OFF
-    * until the minimap A/B promotes it (over-braking risk).
-    * @ab ERIDANWAVE_HOLD_TO_SHOOT (ums-batch --ab=ERIDANWAVE_HOLD_TO_SHOOT) */
-  lazy val holdToShootEnabled: Boolean =
-    scala.sys.env.get("ERIDANWAVE_HOLD_TO_SHOOT").contains("1")
+  // Hold-to-shoot gate removed at promotion (2026-12-27): minimap
+  // A/B batches (fresh games only) read B-on 20W-0L vs A 19W-1L
+  // across 1v1s plus 8Drag fresh 4W-0L k8.0/l2.8 vs 3W-1L k6.5/l4.0,
+  // with the expected volley-waste uptick from planting shots.
+  // @ab ERIDANWAVE_HOLD_TO_SHOOT was ums-batch --ab=ERIDANWAVE_HOLD_TO_SHOOT (history)
 
   /** Wounded-kite predicate (pure numbers for the suite). */
   def woundedDragoonKites(shields: Int, cooldownLeft: Int, enabled: Boolean): Boolean =
