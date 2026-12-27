@@ -15,6 +15,18 @@ status).
 - Tangent env-gate deletion: after one confirming batch on the
   promoted default, delete the ERIDANWAVE_TANGENT_ASSIGN read +
   greedy branch (same cleanup as the HoldToShoot promotion).
+- HoldToShoot generalization analysis (owner order 2026-12-27):
+  the potshot case is currently dragoon-vs-vulture only, while
+  the HoldShot plant already races ANY closing ground chaser.
+  Analyze widening the potshot to other fast closers (speedlings,
+  zealots) on minimaps (1Drag_v_1Ling, 1Drag_v_2LingUpg,
+  1Drag_v_1Zeal, Drag_v_LingsUpg families): the kernel is pure
+  numbers (gap/reach/cooldown/facing), so the widening is seam
+  filters + calibration, not new math. Core property to verify:
+  relative closing speed + our braking/turn time vs the chaser's
+  arrival at weapon reach - plant only when the volley lands on
+  arrival, never donate a free approach. Measure shots landed
+  before contact + hp lost pre-first-volley, A/B gated first.
 - Trace periodic flush: trace.json writes only at finish by
   design (both branches); periodic flush is a format change and
   an owner call (cherryvis-port.md open doubts).

@@ -67,6 +67,10 @@ Open threads (owner validation first):
 1. Owner replays: Terran vulture matchups (HoldShot plant +
    dragoon potshot case + DuelCommit revocation) and formation
    dressing on current geometry. Adjust from replay evidence.
+   Follow-up analysis queued (next/README): widen the potshot
+   case beyond vultures - kernel is already kind-generic pure
+   numbers; verify speed-relative calibration on drag-vs-ling /
+   drag-vs-zealot minimaps before widening the seam filters.
 2. Tangent env-gate deletion after a confirming batch (same
    pattern as HoldToShoot promotion).
 3. StarEngine residues: MacroLite supply blocking v2,
