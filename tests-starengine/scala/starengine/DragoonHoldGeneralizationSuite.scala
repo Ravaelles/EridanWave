@@ -11,6 +11,10 @@ import org.scalatest.funsuite.AnyFunSuite
  * potshot widening was later reverted - AlwaysAttack is special
  * victims only) mirrored by pilots against four committed
  * chasers - slow zealot, speedling, vulture, enemy dragoon.
+ * Honesty note (review Major 3): the treated pilot models a
+ * stop-plant with latched state; production Combat plants by
+ * drifting to the perch - this suite validates the race kernels
+ * inside a mirrored pilot, not the shipped execution shape.
  * Treated pilot races both velocity components with a braking
  * allowance (it keeps its velocity for brakingFrames after the
  * plant decision, then holds planted while the race holds);
@@ -174,6 +178,10 @@ class DragoonHoldGeneralizationSuite extends AnyFunSuite with StarEngineSuite {
         override def direct(me: Body, world: World): Directive = Chase(dragoon)
       }
     val world = new World(Seq(dragoon), Seq(foe), Map[Body, Pilot](dragoon -> dpilot, foe -> fpilot), Seq.empty)
+    // Latency lives in the pilot kernel calls (latencyFrames = 3, the
+    // production seam read); the engine order buffer stays 0 so the
+    // delay is counted once, in the kernel - setting both double-
+    // counts it and measurably skews the mirror duel (449f vs 304f).
     val halfDims = (dragoon.kind.dimensionMax + foe.kind.dimensionMax) / 2.0
     var firstShotFrame = -1
     var firstShotDist = Double.NaN

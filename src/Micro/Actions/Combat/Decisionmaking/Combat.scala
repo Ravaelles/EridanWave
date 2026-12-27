@@ -81,10 +81,17 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // standing to fire reads ~0 velocity and must not flap the
     // plant on/off at swing cadence.
     val designated = target.filter(t => t.alive && ! t.flying && t.canAttack(unit))
-    val chaser = designated.orElse(Maff.minBy(
-      unit.matchups.threats.view.filter(t => ! t.flying && t.canAttack(unit)))(
-      t => unit.pixelDistanceEdge(t)))
-    chaser.exists { c =>
+    val nearestOther = Maff.minBy(
+      unit.matchups.threats.view.filter(t => ! t.flying && t.canAttack(unit) && ! designated.exists(_.id == t.id)))(
+      t => unit.pixelDistanceEdge(t))
+    // Multi-threat veto (review fix Major 4): the designated (or
+    // nearest) chaser AND the next approaching threat must both
+    // pass the race - planting beside a second closer whose
+    // arrival beats the gun is the pack over-hold shape.
+    val chasers = designated.toSeq ++ nearestOther.filter(o => !designated.exists(_.id == o.id))
+    if (designated.isEmpty && chasers.isEmpty) return false
+
+    def raceFor(c: UnitInfo): Boolean = {
       val gapPx = unit.pixelDistanceEdge(c)
       val closing = math.max(0.0, c.speedApproaching(unit.pixel) - 0.25)
       val facingUs = closing > 0
@@ -123,6 +130,8 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           closingPxPerFrame = closing,
           holdMarginFrames = HoldToShoot.holdMarginFrames)
     }
+
+    HoldToShoot.plantClears(chasers.map(raceFor))
   }
 
   // Zealot hold-back (owner order 2026-12-27): minority melee
@@ -432,10 +441,12 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       MicroPathing.tryMovingAlongTilePath(unit, MicroPathing.getSneakyPath(unit))
       if (unit.ready) move()
     } else if (unit.agent.destinationNext.pixel.exists(p => Combat.walkSlotHeld(unit.pixelDistanceCenter(p)))) {
-      // Slot deadband (owner order 2026-12-27): at/near the live
-      // slot, hold ground instead of micro-chasing its drift -
-      // the crawl equilibrium breaks, catch-up walks run at
-      // full speed once the slot drifts past the band.
+      // Destination deadband (owner order 2026-12-27): at/near the
+      // live destination (any stack level - Station slot usually,
+      // but Decision/Forced can outrank it), hold ground instead
+      // of micro-chasing its drift - the crawl equilibrium
+      // breaks, catch-up walks run at full speed once the
+      // destination drifts past the band.
       unit.unready
     } else {
       move()
@@ -574,16 +585,22 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         chase()
 
       } else if (breakFormationToAttack) {
-        if (shouldChase && idealDistanceForward >= 32) {
-          chase()
-        } else if (target.exists(t => Combat.approachAttackApplies(
+        // Closability gates BOTH the confident chase below and the
+        // attack order (review fix Major 7): an unclosable target
+        // must not be move-chased past the terminus either - the
+        // march branch owns it.
+        val closable = target.exists(t => Combat.approachAttackApplies(
           distPx = unit.pixelDistanceEdge(t),
           centerDistPx = unit.pixelDistanceCenter(t.pixel),
           weaponRangePx = unit.pixelRangeAgainst(t),
           sightPx = unit.sightPixels.toDouble,
           targetVisible = t.visible,
           targetMovingAway = t.speedApproaching(unit) < -0.25,
-          targetAtLeastAsFast = t.topSpeed >= unit.topSpeed))) {
+          targetAtLeastAsFast = t.topSpeed >= unit.topSpeed,
+          minRangePx = unit.pixelRangeMin))
+        if (shouldChase && idealDistanceForward >= 32 && closable) {
+          chase()
+        } else if (closable) {
           unit.agent.act("Approach")
           Commander.attack(unit)
         } else {
@@ -888,11 +905,18 @@ object Combat {
     * inside sight - an unseen memory beyond sight marches to
     * terminus instead. */
   def approachAttackApplies(distPx: Double, centerDistPx: Double, weaponRangePx: Double, sightPx: Double,
-                            targetVisible: Boolean, targetMovingAway: Boolean, targetAtLeastAsFast: Boolean): Boolean =
-    // Sight is CENTER-based visibility; weapon range is edge-based
+                            targetVisible: Boolean, targetMovingAway: Boolean, targetAtLeastAsFast: Boolean,
+                            minRangePx: Double = 0.0): Boolean =
+    // Sight is CENTER-based OWN sight; weapon range is edge-based
     // (matches inRangeToAttack) - the two distances stay separate.
+    // A target visible only via allies beyond own sight passes the
+    // sight term (closability is about closing, not firing;
+    // Commander's attack-order fallback owns the actual shot).
+    // Min-range term (review fix): inside the weapon's blind spot
+    // an attack order can never fire - same term inRangeToAttack
+    // already carries.
     if ( ! targetVisible && centerDistPx > sightPx) false
-    else if (targetMovingAway && targetAtLeastAsFast) distPx <= weaponRangePx
+    else if (targetMovingAway && targetAtLeastAsFast) distPx <= weaponRangePx && distPx > minRangePx
     else true
 
   def duelCommitApplies(isMeleeWarrior: Boolean, totalHp: Int, shieldWound: Int, cooldownLeft: Int, combatEval: Double,
@@ -941,6 +965,14 @@ object Combat {
                   meleeEnemiesWithin3: Int, targetMeleeShaped: Boolean,
                   targetReachable: Boolean = true): Boolean =
     targetMeleeShaped && (rangedThreatsInRange > 0 || victimOutruns || ! targetAlive || meleeEnemiesWithin3 == 0 || ! targetReachable)
+
+  /** Duel provenance match (pure ids for the suite; review fix
+    * Major 5): revocation may only clear a registration THIS brain
+    * placed (recorded at claim/register time) - targets registered
+    * by other brains (BeZealotVsZealot, DT prey) are never cleared
+    * by duel logic, whatever their shape. */
+  def duelProvenanceMatches(registeredTargetId: Option[Int], currentTargetId: Int): Boolean =
+    registeredTargetId.contains(currentTargetId)
 
   /** Zealot-vs-speedling fallback numbers (pure counts for the
     * suite): the step-back potshot cycle is anti-surround behavior
@@ -1043,7 +1075,7 @@ object Combat {
     * ERIDANWAVE_HOLD_TO_SHOOT_V2=0 restores v1 behavior.
     * @ab ERIDANWAVE_HOLD_TO_SHOOT_V2 (manual env arms; --ab retired for this gate) */
   lazy val holdToShootV2Enabled: Boolean =
-    ! scala.sys.env.get("ERIDANWAVE_HOLD_TO_SHOOT_V2").contains("0")
+    ! scala.sys.env.get("ERIDANWAVE_HOLD_TO_SHOOT_V2").exists(_ == "0")
 
   /** Rendezvous plant (owner order 2026-12-27, measured on
     * 1Drag_v_1Zeal n=5): instead of stopping in place, the Slowlot
@@ -1055,7 +1087,7 @@ object Combat {
     * ERIDANWAVE_HOLD_RENDEZVOUS=0 restores the stop plant.
     * @ab ERIDANWAVE_HOLD_RENDEZVOUS (manual env arms) */
   lazy val holdRendezvousEnabled: Boolean =
-    ! scala.sys.env.get("ERIDANWAVE_HOLD_RENDEZVOUS").contains("0")
+    ! scala.sys.env.get("ERIDANWAVE_HOLD_RENDEZVOUS").exists(_ == "0")
 
   /** Rendezvous aim offset in frames of enemy closure past weapon
     * range (owner calibration order 2026-12-27): the tracked

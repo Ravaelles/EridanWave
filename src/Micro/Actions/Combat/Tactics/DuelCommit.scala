@@ -15,6 +15,9 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * enemy outright instead of cycling around it. Cheap gates
  * (hp/cooldown/eval) run before any scan; the claim issues one
  * attack order and generic Combat owns the follow-through.
+ * Revocation is provenance-gated (owner order 2026-12-27): only
+ * registrations this brain recorded (claim/register paths) are
+ * cleared on gate loss - see duelRevoked/duelProvenanceMatches.
  *
  * Dark Templars are EXEMPT (owner order 2026-12-26): the generic
  * duel bypasses the DT brain's own gates (worker-swing priority,
@@ -68,6 +71,8 @@ object DuelCommit extends Action with UnitBehavior {
     if (unit.agent.toAttack.exists(t => Combat.duelRevoked(
       rangedThreatsInRange = 0, victimOutruns = false, targetAlive = t.alive,
       meleeEnemiesWithin3 = Int.MaxValue, targetMeleeShaped = ! t.flying && t.unitClass.melee))) {
+      unit.agent.toAttack.foreach(t =>
+        if (lastClaimByUnit.get(unit.id).exists(_._1 == t.id)) lastClaimByUnit.remove(unit.id))
       unit.agent.toAttack = None
     }
 
@@ -110,8 +115,11 @@ object DuelCommit extends Action with UnitBehavior {
     // Deadband on the velocity read (review fix): a victim standing
     // to fire reads ~0 closing and must not flap the gate.
     val pick = Mathematics.Maff.minBy(within2)(t => (t.totalHealth, unit.pixelDistanceEdge(t)))
+    // Closability threshold unified with Combat.approachAttackApplies
+    // (review fix Major 6): at-least-as-fast (>=) counts as outrunnable -
+    // an equal-speed fleeing victim is claimable by NEITHER decider.
     val victimOutruns = pick.exists(t =>
-      t.topSpeed > unit.topSpeed && t.speedApproaching(unit) < -0.25)
+      t.topSpeed >= unit.topSpeed && t.speedApproaching(unit) < -0.25)
     val applies = Combat.duelCommitApplies(
       isMeleeWarrior = true,
       totalHp = unit.totalHp,
@@ -127,24 +135,29 @@ object DuelCommit extends Action with UnitBehavior {
       victimOutruns = victimOutruns)
     if ( ! applies) {
       // Revoke a live duel registration when isolation/closability
-      // is lost mid-chase (review fix): the registered target is a
-      // ground melee hull - the duel family's shape - and Combat
-      // re-chooses with the pack on the same frame. (Keyed on the
-      // target's shape, not lastAction: Combat's own sub-acts
-      // overwrite the DuelCommit label between our runs.) Terms
-      // (owner orders 2026-12-27): dead target, isolation gone (no
-      // melee enemy inside 3 tiles - the Crona mass hang: the old
-      // ranged/outrun-only read never fired once the duel target
+      // is lost mid-chase (review fix): provenance-gated (review fix
+      // Major 5) - only a registration THIS brain recorded (claim or
+      // register path below) is cleared, and outrun reads THAT
+      // victim, not the current pick. Other brains' melee targets
+      // (BeZealotVsZealot, DT prey) are never false-cleared.
+      // Terms (owner orders 2026-12-27): dead target, isolation gone
+      // (no melee enemy inside 3 tiles - the Crona mass hang: the
+      // old ranged/outrun-only read never fired once the duel target
       // died or left), ranged fire, outrun, or terrain-unreachable
       // (Crona f4595 barrier hang) - see duelRevoked.
-      val registeredReachable = unit.agent.toAttack.forall(t =>
+      val registeredTarget = unit.agent.toAttack.filter(t =>
+        Combat.duelProvenanceMatches(lastClaimByUnit.get(unit.id).map(_._1), t.id))
+      val registeredReachable = registeredTarget.forall(t =>
         unit.pixelDistanceTravelling(t.pixel) <= unit.pixelDistanceCenter(t.pixel) + 64.0)
-      if (unit.agent.toAttack.exists(t => Combat.duelRevoked(
-        rangedThreatsInRange = rangedThreatsInRange, victimOutruns = victimOutruns,
+      val registeredOutruns = registeredTarget.exists(t =>
+        t.topSpeed >= unit.topSpeed && t.speedApproaching(unit) < -0.25)
+      if (registeredTarget.exists(t => Combat.duelRevoked(
+        rangedThreatsInRange = rangedThreatsInRange, victimOutruns = registeredOutruns,
         targetAlive = t.alive, meleeEnemiesWithin3 = within3.size,
         targetMeleeShaped = ! t.flying && t.unitClass.melee,
         targetReachable = registeredReachable))) {
         unit.agent.toAttack = None
+        lastClaimByUnit.remove(unit.id)
       }
 
       return
@@ -196,7 +209,14 @@ object DuelCommit extends Action with UnitBehavior {
         Lifecycle.With.frame - claimedFrame < unit.cooldownMaxAirGround
       }
       if (unit.orderTarget.contains(target) || unit.orderTarget.isDefined || claimCooling) {
-        if (unit.orderTarget.contains(target) || claimCooling) unit.agent.toAttack = Some(target)
+        if (unit.orderTarget.contains(target) || claimCooling) {
+          unit.agent.toAttack = Some(target)
+          // Provenance (review fix Major 5): record the duel-owned
+          // registration (frame preserved from the original claim,
+          // so anti-starvation measures from the claim, not here).
+          val claimFrame = lastClaimByUnit.get(unit.id).map(_._2).getOrElse(Lifecycle.With.frame)
+          lastClaimByUnit(unit.id) = (target.id, claimFrame)
+        }
 
         return
       }

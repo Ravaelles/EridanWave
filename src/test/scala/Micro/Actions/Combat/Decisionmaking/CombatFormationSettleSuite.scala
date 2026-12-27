@@ -109,6 +109,13 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // already inside weapon reach it fires regardless (volley trade)
     assert(applies(distPx = 192.0, away = true, asFast = true))
     assert( ! applies(distPx = 193.0, away = true, asFast = true))
+    // Min-range blind spot (review fix): inside the weapon's minimum
+    // range an attack order can never fire - not closable even when
+    // already "in reach" by the max-range read.
+    assert( ! Combat.approachAttackApplies(distPx = 10.0, centerDistPx = 10.0, weaponRangePx = 192.0, sightPx = 320.0,
+      targetVisible = true, targetMovingAway = true, targetAtLeastAsFast = true, minRangePx = 32.0))
+    assert(Combat.approachAttackApplies(distPx = 33.0, centerDistPx = 33.0, weaponRangePx = 192.0, sightPx = 320.0,
+      targetVisible = true, targetMovingAway = true, targetAtLeastAsFast = true, minRangePx = 32.0))
     // unseen memory beyond sight: march to terminus instead
     assert( ! applies(distPx = 1468.0, visible = false, away = false, asFast = false))
     // sight is CENTER-based: edge inside sight but center past it
@@ -194,6 +201,11 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // never duel-revoked, whatever their state.
     assert( ! revoked(alive = false, shaped = false))
     assert( ! revoked(ranged = 3, shaped = false))
+    // Provenance (review fix Major 5): only this brain's own recorded
+    // registration may be revoked - other brains' targets never match.
+    assert(Combat.duelProvenanceMatches(Some(9), 9))
+    assert( ! Combat.duelProvenanceMatches(Some(8), 9))
+    assert( ! Combat.duelProvenanceMatches(None, 9))
   }
 
   test("walk routes via tile path only across a terrain barrier, not on open ground") {

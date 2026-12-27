@@ -13,7 +13,7 @@ import Micro.Coordination.Pushing.TrafficPriorities
 import Micro.Heuristics.Potential
 import Micro.Targeting.Target
 import ProxyBwapi.Races.Protoss
-import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.?
 import Utilities.Time.Minutes
 import Utilities.UnitFilters.IsSlowlot
@@ -99,10 +99,14 @@ object BeDragoonVsSlowlot extends Action with UnitBehavior {
     * Claims the frame (attack or stop sleeps the hull); false
     * leaves the margin logic untouched. */
   private def holdShotSlowlotPlant(unit: FriendlyUnitInfo): Boolean = {
-    val chaser = Maff.minBy(
-      unit.matchups.threats.view.filter(t => t.alive && ! t.flying && t.canAttack(unit)))(
-      t => unit.pixelDistanceEdge(t))
-    val plant = chaser.exists { t =>
+    // Multi-threat veto (review fix Major 4): the two nearest
+    // approaching threats must BOTH pass the race - planting
+    // beside a second closer whose arrival beats the gun is the
+    // pack over-hold shape iter2 died on.
+    val threatsNear = unit.matchups.threats.view
+      .filter(t => t.alive && ! t.flying && t.canAttack(unit))
+      .toSeq.sortBy(t => unit.pixelDistanceEdge(t)).take(2)
+    def racePasses(t: UnitInfo): Boolean = {
       val approachRaw = t.speedApproaching(unit.pixel)
       val closing = math.max(0.0, approachRaw - 0.25)
       HoldToShoot.alignedApproach(approachRaw, t.speed) &&
@@ -117,11 +121,11 @@ object BeDragoonVsSlowlot extends Action with UnitBehavior {
           brakingFrames = HoldToShoot.brakingFrames,
           holdMarginFrames = HoldToShoot.holdMarginFrames)
     }
-    if ( ! plant) return false
+    if ( ! HoldToShoot.plantClears(threatsNear.map(racePasses))) return false
 
-    val target = chaser.get
+    val target = threatsNear.head
     unit.agent.toAttack = Some(target)
-    unit.agent.act("HoldShot")
+    unit.agent.act("HoldShotSlowlot")
     // Fire only on the game's own range read (owner order
     // 2026-12-27): an attack order issued while BWAPI still
     // considers the target out of range makes the hull step
@@ -146,12 +150,25 @@ object BeDragoonVsSlowlot extends Action with UnitBehavior {
       val closingPx = math.max(0.0, target.speedApproaching(unit.pixel) - 0.25)
       val effectiveRangePx = HoldToShoot.aimRangePx(
         unit.pixelRangeAgainst(target), closingPx, Combat.rendezvousAimFrames)
-      val rendezvous = foeFuture.project(unit.pixel, effectiveRangePx)
+      // Edge allowance -> center distance (review fix Major 2):
+      // project() lands center-to-center, pixelRangeAgainst is an
+      // edge allowance - bridge via half-dims, then one exact
+      // box-distance correction step along the ray.
+      val centerPx = HoldToShoot.rendezvousCenterPx(
+        effectiveRangePx, unit.unitClass.dimensionMax, target.unitClass.dimensionMax)
+      var rendezvous = foeFuture.project(unit.pixel, centerPx)
+      val edgeErr = unit.pixelDistanceEdge(target, rendezvous, foeFuture) - effectiveRangePx
+      if (edgeErr != 0.0) rendezvous = foeFuture.project(unit.pixel, math.max(0.0, centerPx - edgeErr))
       // Review guard: a predicted point on top of the target (foe
       // about to overlap us) must never walk the hull into it -
       // emergency stop instead (the margin logic next frame owns
-      // the now-inside geometry).
-      if (unit.pixelDistanceCenter(rendezvous) <= unit.topSpeed * readyIn &&
+      // the now-inside geometry). Reachability counts movement
+      // frames only (latency frames cannot move the hull).
+      if (HoldToShoot.rendezvousReachable(
+          distPx = unit.pixelDistanceCenter(rendezvous),
+          topSpeedPxPerFrame = unit.topSpeed,
+          cooldownLeft = unit.cooldownLeft,
+          latencyFrames = With.latency.latencyFrames) &&
         target.pixelDistanceCenter(rendezvous) >= 32.0) {
         unit.agent.decision.set(rendezvous)
         Commander.move(unit)

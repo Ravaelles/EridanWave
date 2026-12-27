@@ -156,6 +156,32 @@ class HoldToShootSuite extends AnyFunSuite {
     // A receding or still enemy earns no offset either way.
     assert(HoldToShoot.aimRangePx(128, closingPxPerFrame = -3, aimFrames = 2) == 128.0)
     assert(HoldToShoot.aimRangePx(128, closingPxPerFrame = 0, aimFrames = -1) == 128.0)
+    // Wild env aims clamp at zero instead of a negative range.
+    assert(HoldToShoot.aimRangePx(128, closingPxPerFrame = 4, aimFrames = -40) == 0.0)
+  }
+
+  test("rendezvous center distance bridges the edge allowance by half-dims (review fix Major 2)") {
+    // Dragoon (26) vs zealot (20): edge 128 -> center 151.
+    assert(HoldToShoot.rendezvousCenterPx(128.0, ownDimMax = 26, foeDimMax = 20) == 151.0)
+    assert(HoldToShoot.rendezvousCenterPx(100.0, ownDimMax = 32, foeDimMax = 32) == 132.0)
+    assert(HoldToShoot.rendezvousCenterPx(0.0, ownDimMax = 26, foeDimMax = 20) == 23.0)
+  }
+
+  test("rendezvous reachability counts movement frames, not latency dead time") {
+    // Ready gun (cd 0): only the latency horizon counts, not readyIn.
+    assert(HoldToShoot.rendezvousReachable(distPx = 12.0, topSpeedPxPerFrame = 4.25, cooldownLeft = 0, latencyFrames = 3))
+    assert( ! HoldToShoot.rendezvousReachable(distPx = 13.0, topSpeedPxPerFrame = 4.25, cooldownLeft = 0, latencyFrames = 3))
+    // Cooling gun: the cooldown itself is the movement window.
+    assert(HoldToShoot.rendezvousReachable(distPx = 170.0, topSpeedPxPerFrame = 4.25, cooldownLeft = 40, latencyFrames = 3))
+    assert( ! HoldToShoot.rendezvousReachable(distPx = 171.0, topSpeedPxPerFrame = 4.25, cooldownLeft = 40, latencyFrames = 3))
+  }
+
+  test("a plant clears only when every approaching threat's race passes (review fix Major 4)") {
+    assert(HoldToShoot.plantClears(Seq(true)))
+    assert(HoldToShoot.plantClears(Seq(true, true)))
+    assert( ! HoldToShoot.plantClears(Seq(true, false)))
+    assert( ! HoldToShoot.plantClears(Seq(false)))
+    assert( ! HoldToShoot.plantClears(Seq.empty))
   }
 
   // shouldPotshotCloser (kind-blind closer potshot) deleted with

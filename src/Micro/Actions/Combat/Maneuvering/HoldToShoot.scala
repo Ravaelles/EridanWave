@@ -19,10 +19,15 @@ package Micro.Actions.Combat.Maneuvering
  * race, the Fallback potshot transition and
  * JudgmentModifiers.vultureHold are separate questions with
  * their own gates and are not overridden here. The v2 kernels
- * below (shouldStandRace / shouldPotshotCloser / aimRangePx,
- * owner order 2026-12-27) extend the same slots with both
- * velocity components; the Slowlot plant claim mirrors the race
- * in that brain (it owns the early-PvP zealot frames).
+ * below (shouldStandRace / aimRangePx, owner order 2026-12-27)
+ * extend the same slots with both velocity components; the
+ * Slowlot plant claim mirrors the race in that brain (it owns
+ * the early-PvP zealot frames). Braking-model honesty (review
+ * Major 3): shouldStandRace assumes the hull brakes to a stop
+ * over brakingFrames - the Combat execution instead drifts to
+ * its perch with urgency-scaled force, so the kernel is the
+ * conservative bound the A/B validated, not a literal model of
+ * the shipped movement; the Slowlot rendezvous tracks instead.
  *
  * Head-on scope: the caller passes the closing speed along the
  * gap axis (a committed chaser runs it at ~full speed straight
@@ -167,7 +172,35 @@ object HoldToShoot {
    * The shipped default is -1 (sweep-pinned, see Combat gate).
    */
   def aimRangePx(ownRangePx: Double, closingPxPerFrame: Double, aimFrames: Double): Double =
-    ownRangePx + math.max(0.0, closingPxPerFrame) * aimFrames
+    math.max(0.0, ownRangePx + math.max(0.0, closingPxPerFrame) * aimFrames)
+
+  /**
+   * Edge allowance -> center distance (pure pixels for the suite;
+   * review fix Major 2): weapon allowances are EDGE distances, but
+   * the rendezvous point is projected center-to-center - the
+   * half-dims sum bridges the two (the Slowlot seam then takes one
+   * exact box-distance correction step). Without this the firing
+   * point sat ~1 tile inside the intended stance and the aim knob
+   * silently tuned around the offset for one hull pairing only.
+   */
+  def rendezvousCenterPx(edgeAllowancePx: Double, ownDimMax: Int, foeDimMax: Int): Double =
+    edgeAllowancePx + (ownDimMax + foeDimMax) / 2.0
+
+  /**
+   * Rendezvous reachability (pure numbers for the suite): the hull
+   * cannot move during order latency, so the movement horizon is
+   * the cooldown itself (with lateness floored at the latency for
+   * an already-ready gun, where moving now is still the play).
+   */
+  def rendezvousReachable(distPx: Double, topSpeedPxPerFrame: Double, cooldownLeft: Int, latencyFrames: Int): Boolean =
+    distPx <= topSpeedPxPerFrame * math.max(cooldownLeft, latencyFrames)
+
+  /** Multi-threat plant veto (pure booleans for the suite; review
+    * fix Major 4): a plant judges EVERY approaching threat, not
+    * just the nearest - one passing race beside a second closer
+    * whose race fails must not plant. */
+  def plantClears(races: Seq[Boolean]): Boolean =
+    races.nonEmpty && races.forall(identity)
 
   /**
    * Vector hold race (v2, pure numbers): both velocity components
