@@ -21,9 +21,13 @@ import Utilities.Latch
  * this one verdict: SquadAutomation terminus (no advance -
  * return point instead) and FightOrFlee (no fights while far
  * from the anchor). Macro games only: duel maps have no base
- * texture to hold. Race-blind by design: the read is a situation
- * (warrior count + mobile strength), not a matchup branch - the
- * same small-army discipline in every mirror.
+ * texture to hold. Race-blind by design at the base tier: the
+ * read is a situation (warrior count + mobile strength), not a
+ * matchup branch - the same small-army discipline in every
+ * mirror. The PvZ tier (owner order 2026-12-27) widens the same
+ * latch against Zerg only: enter at warriors < 10 and ASU < 160,
+ * release at warriors >= 11 or ASU >= 170, terminus pinned to
+ * the main base heart while hugged (SquadAutomation).
  */
 object BaseHug {
 
@@ -39,6 +43,22 @@ object BaseHug {
   /** ASU at/above which a latched hug releases. */
   val releaseArmyStrengthUnits: Double = 120.0
 
+  /** PvZ tier entry: warriors below this hug while weak (owner
+    * order 2026-12-27, Steamhammer early-ling loss: vs Zerg the
+    * army machines right at the main base heart - not the
+    * natural choke - while warriors < 10 and ASU < 160). */
+  val pvzMaxCombatUnits: Int = 10
+
+  /** PvZ tier entry: ASU strictly below this hugs. */
+  val pvzMaxArmyStrengthUnits: Double = 160.0
+
+  /** PvZ tier release: warriors at/above this end the hug
+    * (anti-flap band over the entry line, 2026-12-23 rationale). */
+  val pvzReleaseCombatUnits: Int = 11
+
+  /** PvZ tier release: ASU at/above this ends the hug. */
+  val pvzReleaseArmyStrengthUnits: Double = 170.0
+
   /** Stay-within radius around the main base anchor, in center tiles. */
   val anchorRadiusTiles: Double = 5.0
 
@@ -46,9 +66,15 @@ object BaseHug {
     * suite): fires needs a small weak army in a macro game;
     * releases is growing past either line (or leaving macro).
     * Inside the band neither holds and the latch keeps its side. */
-  def firesAndReleases(combatUnits: Int, armyStrengthUnits: Double, macroGame: Boolean): (Boolean, Boolean) =
-    (macroGame && combatUnits < maxCombatUnits && armyStrengthUnits <= maxArmyStrengthUnits,
-      ! macroGame || combatUnits >= releaseCombatUnits || armyStrengthUnits >= releaseArmyStrengthUnits)
+  def firesAndReleases(combatUnits: Int, armyStrengthUnits: Double, macroGame: Boolean, enemyZerg: Boolean = false): (Boolean, Boolean) = {
+    val enterBase = combatUnits < maxCombatUnits && armyStrengthUnits <= maxArmyStrengthUnits
+    val enterPvZ = enemyZerg && combatUnits < pvzMaxCombatUnits && armyStrengthUnits < pvzMaxArmyStrengthUnits
+    val holdBase = combatUnits < releaseCombatUnits && armyStrengthUnits < releaseArmyStrengthUnits
+    val holdPvZ = enemyZerg && combatUnits < pvzReleaseCombatUnits && armyStrengthUnits < pvzReleaseArmyStrengthUnits
+
+    (macroGame && (enterBase || enterPvZ),
+      ! macroGame || ! (holdBase || holdPvZ))
+  }
 
   /** Far-from-anchor predicate (pure kernel for the suite). */
   def farFromAnchor(distTiles: Double): Boolean =
@@ -75,7 +101,8 @@ object BaseHug {
       val (fires, releases) = firesAndReleases(
         combatUnits = With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
         armyStrengthUnits = Army.strengthUnitsOrInfinity,
-        macroGame = ! With.umsMode)
+        macroGame = ! With.umsMode,
+        enemyZerg = With.enemies.exists(_.isZerg))
       memoActive = latch(0, fires, releases) && ! buildingsUnderAttack
     }
     memoActive

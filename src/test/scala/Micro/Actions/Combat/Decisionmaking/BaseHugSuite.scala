@@ -27,6 +27,25 @@ class BaseHugSuite extends AnyFunSuite {
     assert(BaseHug.firesAndReleases(combatUnits = 0, armyStrengthUnits = 0.0, macroGame = false) == ((false, true)))
   }
 
+  test("PvZ tier hugs under ten warriors below ASU 160 and releases at eleven or 170 (owner order 2026-12-27)") {
+    assert(BaseHug.pvzMaxCombatUnits == 10)
+    assert(BaseHug.pvzMaxArmyStrengthUnits == 160.0)
+    assert(BaseHug.pvzReleaseCombatUnits == 11)
+    assert(BaseHug.pvzReleaseArmyStrengthUnits == 170.0)
+    // Steamhammer early-ling shape: 9 warriors at ASU 150 hugs vs Zerg...
+    assert(BaseHug.firesAndReleases(combatUnits = 9, armyStrengthUnits = 150.0, macroGame = true, enemyZerg = true) == ((true, false)))
+    assert(BaseHug.firesAndReleases(combatUnits = 9, armyStrengthUnits = 159.9, macroGame = true, enemyZerg = true) == ((true, false)))
+    // ...but the same army vs another race stays on the base tier.
+    assert(BaseHug.firesAndReleases(combatUnits = 9, armyStrengthUnits = 150.0, macroGame = true, enemyZerg = false) == ((false, true)))
+    // Anti-flap band: ten warriors / ASU 165 keeps the latched side.
+    assert(BaseHug.firesAndReleases(combatUnits = 10, armyStrengthUnits = 165.0, macroGame = true, enemyZerg = true) == ((false, false)))
+    // Releases: grown past either PvZ line.
+    assert(BaseHug.firesAndReleases(combatUnits = 11, armyStrengthUnits = 150.0, macroGame = true, enemyZerg = true) == ((false, true)))
+    assert(BaseHug.firesAndReleases(combatUnits = 9, armyStrengthUnits = 170.0, macroGame = true, enemyZerg = true) == ((false, true)))
+    // UMS never hugs even in the PvZ tier.
+    assert(BaseHug.firesAndReleases(combatUnits = 9, armyStrengthUnits = 150.0, macroGame = false, enemyZerg = true) == ((false, true)))
+  }
+
   test("five tiles from the main-base anchor is the hug boundary, inclusive") {
     assert( ! BaseHug.farFromAnchor(distTiles = 5.0))
     assert( ! BaseHug.farFromAnchor(distTiles = 0.0))

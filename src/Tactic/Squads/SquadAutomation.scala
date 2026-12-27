@@ -91,8 +91,14 @@ object SquadAutomation {
     units.foreach(unit => {
       lazy val finalTravel = getTravel(unit, squad, defaultReturn)
       lazy val finalReturn = getReturn(unit, squad, defaultReturn)
+      // Hug terminus (owner order 2026-12-27): while BaseHug holds,
+      // the terminus is the main base heart itself - right at our
+      // base, not the guard/home return that can drift to the
+      // natural choke. Falls back to the return when no main is held.
+      lazy val hugTerminus = With.geography.mainBaseOrBuilding.map(_.heart.center).getOrElse(finalReturn)
       unit.intend(squad)
-        .setTerminus(?(squad.fightConsensus && ! Micro.Actions.Combat.Decisionmaking.BaseHug.active, finalTravel, finalReturn))
+        .setTerminus(?(Micro.Actions.Combat.Decisionmaking.BaseHug.active, hugTerminus,
+          ?(squad.fightConsensus, finalTravel, finalReturn)))
         .setRedoubt(finalReturn)
     })
   }
