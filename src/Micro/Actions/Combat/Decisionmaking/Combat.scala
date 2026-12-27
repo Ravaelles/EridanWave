@@ -547,7 +547,12 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // volley and the standing BW attack order owns the hull.
     val buildingCommit = target.exists(t =>
       Combat.buildingCommitApplies(t.unitClass.isBuilding, unit.inRangeToAttack(t)))
-    if ((unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attacked) && ! buildingCommit) {
+    // Slot deadband (owner order 2026-12-27): dressed is dressed -
+    // inside 16px of the station slot no pull drags the hull the
+    // last unoccupiable pixels into walls (Settle<->Unstick loop).
+    val slotReached = unit.agent.station.pixel.exists(p =>
+      unit.pixelDistanceCenter(p) <= Combat.travelSlotDeadbandPx)
+    if ((unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attacked) && ! buildingCommit && ! slotReached) {
       if (settleBeforeContact) unit.agent.escalatePriority(TrafficPriorities.Shove)
       // Slot pull scales travel while settling only; ancestor weights otherwise.
       val slotWeight =
@@ -857,6 +862,13 @@ object Combat {
 
   def walkSlotHeld(slotDistancePx: Double): Boolean =
     slotDistancePx <= walkSlotDeadbandPx
+
+  /** Slot-arrival deadband for travelToStation (owner order
+    * 2026-12-27, HaoPan f21284 Settle<->Unstick loop at a base edge):
+    * inside this center distance of its station slot the hull is
+    * dressed - no slot pull drags it into the wall it cannot
+    * occupy the last pixels of. */
+  val travelSlotDeadbandPx: Double = 16.0
 
   /** Zealot hold-back (pure counts for the suite; owner order
     * 2026-12-27, Crona trace f17707: minority zealots charged into

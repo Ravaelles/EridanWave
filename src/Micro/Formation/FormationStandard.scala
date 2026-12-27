@@ -274,6 +274,34 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
   }
 
   /**
+    * Slot occupiability vs building footprints (owner order
+    * 2026-12-27, HaoPan f21284 Settle<->Unstick loop at a base
+    * edge): a candidate whose unit rect overlaps a building tile
+    * (unwalkableUnits) can never be occupied - the hull wedges
+    * against the wall forever, Unstick fires, the slot pull
+    * drags it back. Reject at generation like tryPlace does for
+    * slot-slot overlap.
+    */
+  private def slotBlockedByBuilding(p: Pixel, unitClass: UnitClass): Boolean = {
+    val x0 = p.x - unitClass.dimensionLeft
+    val x1 = p.x + unitClass.dimensionRightExclusive
+    val y0 = p.y - unitClass.dimensionUp
+    val y1 = p.y + unitClass.dimensionDownExclusive
+    var blocked = false
+    var ty = y0 / 32
+    while (ty * 32 < y1 && ! blocked) {
+      var tx = x0 / 32
+      while (tx * 32 < x1) {
+        val t = Tile(tx, ty)
+        if (t.valid && With.grids.unwalkableUnits.isSetUnchecked(t.i)) blocked = true
+        tx += 1
+      }
+      ty += 1
+    }
+    blocked
+  }
+
+  /**
     * Positions formation slots by tracing an arc around the goal, centered at the apex.
     */
   private def arcSlots(toFace: Pixel, classSlots: Vector[ClassSlots], radiusInitial: Double): Map[UnitClass, Seq[Pixel]] = {
@@ -324,7 +352,7 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
                 val p = toFace.radiateRadians(angleCenter + angleDelta, radius)
                 if (rowSlot == 0) { arcZone = p.zone }
                 if (p.walkable) {
-                  p.altitude < minAltitude || p.tile.enemyRangeGround > maxThreat || guardGeometry.exists(g => ! g.covered(p)) || ! With.grids.formationSlots.tryPlace(unitClass, p)
+                  p.altitude < minAltitude || p.tile.enemyRangeGround > maxThreat || guardGeometry.exists(g => ! g.covered(p)) || slotBlockedByBuilding(p, unitClass) || ! With.grids.formationSlots.tryPlace(unitClass, p)
                 } else if ( ! p.walkableTerrain && p.zone != arcZone) {
                   haltNegative ||= s < 0
                   haltPositive ||= s > 0
