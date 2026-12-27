@@ -125,6 +125,14 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     }
   }
 
+  // Zealot hold-back (owner order 2026-12-27): minority melee
+  // (<30% of combat units) holds Reposition behind the dragoon
+  // ball while no dragoon has fired or been attack-ordered yet -
+  // unless an enemy is already inside this hull's own reach, in
+  // which case it fights like everyone else.
+  protected def zealotHoldBackAgrees  : Boolean =
+    Protoss.Zealot(unit) && Combat.zealotHoldBack && ! unit.matchups.targetsInRange.exists(unit.canAttack)
+
   protected def woundedKite           : Boolean =
     Protoss.Dragoon(unit) && Combat.woundedDragoonKites(unit.shields(), unit.cooldownLeft, Combat.woundedKiteEnabled)
   // Formation hold until latched pack contact: pushThrough travels to the
@@ -714,7 +722,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // 2026-12-27, Crona f24330): pushThrough used to win over
       // breakFormationToAttack, so slot travel dragged hulls off
       // a lone undefended building between swings forever.
-      if (pushThrough && ! buildingBreak) {
+      if (zealotHoldBackAgrees) {
+        // Minority-melee hold-back (owner order 2026-12-27):
+        // zealots under 30% of the army stay in Reposition behind
+        // the dragoon ball until a dragoon actually engages -
+        // no solo charges into fire while the guns reposition.
+        reposition()
+      } else if (pushThrough && ! buildingBreak) {
         travelToStation()
       } else if (assembling && group.groupUnits.size > 1) {
         unit.agent.act("Assemble")
@@ -758,17 +772,24 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         applyForce(Forces.target, Potential.towardsTarget(unit) * urgency01)
         moveForcefully()
       } else {
-        unit.agent.act("Reposition")
-        val urgency01 = Math.max(0.0, (unit.cooldownMaxAirGround - unit.cooldownLeft).toDouble / (unit.cooldownMaxAirGround))
-        // Haven't tried this out; might help with sliding into formation
-        // engageFormation.flatMap(_(unit)).foreach(f => applyForce(Forces.travel, Potential.towards(unit, f)))
-        applyForce(Forces.target,   Potential.towardsTarget(unit) * urgency01)
-        applyForce(Forces.threat,   Potential.softAvoidThreatRange(unit))
-        applyForce(Forces.leaving,  Potential.towards(unit, unit.agent.safety) * ground10 * (1 - urgency01))
-        moveForcefully()
+        reposition()
       }
     }
     unit.unready
+  }
+
+  /** Reposition drift (shared by the engage fallthrough and the
+    * zealot hold-back branch): target pull scaled by cooldown
+    * urgency, soft threat avoidance, leaving toward safety. */
+  protected def reposition(): Unit = {
+    unit.agent.act("Reposition")
+    val urgency01 = Math.max(0.0, (unit.cooldownMaxAirGround - unit.cooldownLeft).toDouble / (unit.cooldownMaxAirGround))
+    // Haven't tried this out; might help with sliding into formation
+    // engageFormation.flatMap(_(unit)).foreach(f => applyForce(Forces.travel, Potential.towards(unit, f)))
+    applyForce(Forces.target,   Potential.towardsTarget(unit) * urgency01)
+    applyForce(Forces.threat,   Potential.softAvoidThreatRange(unit))
+    applyForce(Forces.leaving,  Potential.towards(unit, unit.agent.safety) * ground10 * (1 - urgency01))
+    moveForcefully()
   }
 }
 
@@ -818,6 +839,41 @@ object Combat {
 
   def walkSlotHeld(slotDistancePx: Double): Boolean =
     slotDistancePx <= walkSlotDeadbandPx
+
+  /** Zealot hold-back (pure counts for the suite; owner order
+    * 2026-12-27, Crona trace f17707: minority zealots charged into
+    * fire and died f17744 while the dragoon ball behind them had
+    * not engaged): when zealots are under 30% of combat units and
+    * no dragoon is on cooldown or under attack orders yet, melee
+    * also holds Reposition behind the guns instead of feeding in
+    * alone. Integer share math (strict <30%). */
+  def zealotHoldBackApplies(zealots: Int, combatUnits: Int, dragoonsOnCooldown: Int, dragoonsAttackOrdered: Int): Boolean =
+    combatUnits > 0 && zealots * 10 < combatUnits * 3 && dragoonsOnCooldown == 0 && dragoonsAttackOrdered == 0
+
+  private var zealotHoldFrame: Int = Int.MinValue
+  private var memoZealotHoldBack: Boolean = false
+
+  /** Live hold-back read, memoized per frame (army-wide scan). */
+  def zealotHoldBack: Boolean = {
+    if (zealotHoldFrame != With.frame) {
+      zealotHoldFrame = With.frame
+      var zealots = 0
+      var warriors = 0
+      var dragoonsOnCooldown = 0
+      var dragoonsAttackOrdered = 0
+      With.units.ours.foreach(u =>
+        if (u.alive && u.unitClass.isWarrior) {
+          warriors += 1
+          if (Protoss.Zealot(u)) zealots += 1
+          else if (Protoss.Dragoon(u)) {
+            if (u.cooldownLeft > 0) dragoonsOnCooldown += 1
+            if (u.orderTarget.isDefined) dragoonsAttackOrdered += 1
+          }
+        })
+      memoZealotHoldBack = zealotHoldBackApplies(zealots, warriors, dragoonsOnCooldown, dragoonsAttackOrdered)
+    }
+    memoZealotHoldBack
+  }
 
   /** Approach-attack closability (pure numbers for the suite;
     * review fix 2026-12-27, PurpleWave traces f12140 + diagnostic

@@ -216,6 +216,19 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! Combat.walkSlotHeld(5000.0))
   }
 
+  test("minority zealots hold back only while no dragoon has engaged yet (owner order 2026-12-27)") {
+    def hold(zealots: Int = 2, warriors: Int = 10, onCooldown: Int = 0, attackOrdered: Int = 0) =
+      Combat.zealotHoldBackApplies(zealots = zealots, combatUnits = warriors,
+        dragoonsOnCooldown = onCooldown, dragoonsAttackOrdered = attackOrdered)
+    assert(hold())
+    assert(hold(zealots = 1, warriors = 4))
+    assert( ! hold(zealots = 3, warriors = 10)) // exactly 30% releases
+    assert( ! hold(zealots = 5, warriors = 10))
+    assert( ! hold(onCooldown = 1))
+    assert( ! hold(attackOrdered = 1))
+    assert( ! hold(zealots = 0, warriors = 0))
+  }
+
   test("a shields-spent dragoon kites only when enabled and unable to fire yet") {
     assert(Combat.woundedKiteMaxShields == 5)
     assert(Combat.woundedKiteMinCooldown == 7)
