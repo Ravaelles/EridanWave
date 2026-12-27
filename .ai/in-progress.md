@@ -126,6 +126,30 @@ sweep (aimFrames = closure frames past weapon range):
 Stop-to-stamp overshoot includes order latency (~3f) by physics;
 the aim knob minimizes the controllable part (owner target 0-1f).
 
+DuelCommit hang saga (owner orders 2026-12-27, Crona traces):
+three stacked mechanisms, all fixed and trace-audited
+(GAME_28AA40E1: max bare DuelCommit span 4f, was 5360f):
+(1) dead/departed duel target never revoked - Combat never
+re-chooses while toAttack is Defined -> duelRevoked kernel
+(dead / isolation-gone / ranged / outrun / unreachable terms,
+unconditional dead-clear at perform entry);
+(2) terrain-barrier sleep loop - geometric gates green through
+cliffs/minerals while BW never arrived, re-issued attack orders
+starved Combat -> travelling-distance claim gate + one claim
+per weapon cooldown PER HULL (per-target keying let alternating
+picks defeat it);
+(3) act-label self-perpetuation - DuelCommit entry credit +
+restoreAction froze the chain at bare DuelCommit through
+legitimate station holds (TempUnitLog positions: hull at
+station d=0, stuck 0/0) -> declined claims remove their entry
+credit; claims re-act explicitly.
+Detector expansion floor (owner order 2026-12-27): scout post,
+spread, scout-tile tail AND Spot destinations never claim
+inside 5 center tiles of an enemy that can hit the eye
+(expansionAllowed kernel). Crona audits: 10/12 observers died
+pre-floor (Flee<->Spot yo-yo) -> 2/4 post-floor, no yo-yo legs
+before death; remaining deaths are caught-while-fleeing.
+
 Batch protocol (owner order 2026-12-27): verification batches
 run LEAN - at most 5 games per ums-batch invocation (speed 0 /
 frameskip 1000 already default; per-game cost is Wine/JVM launch
