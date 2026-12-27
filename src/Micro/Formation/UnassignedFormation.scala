@@ -103,10 +103,15 @@ object UnassignedFormation {
     * about slot identity, the bonus stays one tile's worth. */
   val loyaltyBonusSq: Long = 32L * 32L
 
-  /** A/B gate for tangent-order assignment (ums-batch --ab):
-    * env set by the batch arm, read once. Unset/0 = greedy+loyalty. */
+  /** Tangent-order assignment gate: DEFAULT ON (promoted
+    * 2026-12-27 after the n=5 A/B batch at proper n - tangent
+    * 7W-3L vs greedy 4W-6L over 8Drag+15Drag with fewer losses,
+    * on top of the earlier dressing metrics: arrivals <=48px
+    * 370 vs 103, median slot distance 58px vs 104px in the
+    * single-game ALL-log A/B). ERIDANWAVE_TANGENT_ASSIGN=0
+    * restores greedy+loyalty for A/B arms. */
   lazy val tangentEnabled: Boolean =
-    scala.sys.env.get("ERIDANWAVE_TANGENT_ASSIGN").contains("1")
+    ! scala.sys.env.get("ERIDANWAVE_TANGENT_ASSIGN").contains("0")
 
   def assign(unitPixels: Seq[Pixel], slotPixels: Seq[Pixel], previousSlots: Seq[Option[Pixel]] = Seq.empty, tangent: Boolean = false): Map[Int, Pixel] = {
     if (unitPixels.isEmpty || slotPixels.isEmpty) return Map.empty

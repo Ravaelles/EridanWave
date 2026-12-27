@@ -287,6 +287,15 @@ driven by a few outlier games. No clean promotion case under
 the predefined criteria and no disaster either - revisit only
 if slot churn reads wrong visually or with a larger n.
 
+PROMOTION VERDICT 2026-12-27 (f/l, ums-batch --ab x5 both maps,
+out/ab-20261227-111314): tangent 7W-3L (k10.3/l7.2, waste 230.7)
+vs greedy+loyalty 4W-6L (k11.7/l9.2, waste 259.5) - per map:
+15Drag B 4W-1L k14.4/l8.6 vs A 2W-3L k12.4/l10.4; 8Drag B 3W-2L
+k5.2/l5.5 vs A 2W-3L k8.0/l3.0 (win-rate up, trade ratio down -
+inside mirror variance at n=5 but consistent with the dressing
+metrics). Tangent assignment is now DEFAULT ON
+(ERIDANWAVE_TANGENT_ASSIGN=0 restores greedy for A/B arms).
+
 ADDENDUM 2026-12-23 (f/k session, detached-audit + TEMP_LOG_ALL
 on 8Drag_v_8Drag): tangent re-run reads jumps 19.4/100f vs
 greedy+loyalty 10.0 same-session baseline and detached samples

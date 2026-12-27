@@ -34,14 +34,12 @@ only the work queue.
   Settle target-force dampening measured and refused
   2026-12-23 (followup-plan point 1 addendum); next suspect
   is the charge()/Approach leg at the opening.
-- Assignment stability: tangent assignment measured, not
-  promoted, stays env-gated ERIDANWAVE_TANGENT_ASSIGN
-  (followup-plan point 4 verdict + addendum: re-run jumps
-  19.4 vs 10.0/100f greedy). Loyalty eligibility widened to
-  the measured anchor drift (96px; bonus magnitude unchanged)
-  after the f/i dead-wiring fix - detached-sample rate
-  directionally down over 2 runs/arm, W-L inside mirror
-  variance; revisit at batch n>=5.
+- Assignment stability: tangent assignment PROMOTED to default
+  2026-12-27 (followup-plan point 4 promotion verdict: n=5 A/B
+  batch tangent 7W-3L vs greedy 4W-6L, fewer losses; env=0
+  restores greedy). Loyalty eligibility widened to the measured
+  anchor drift (96px; bonus magnitude unchanged) after the f/i
+  dead-wiring fix.
 - Acceptance-test coverage: script terminal behavior, rollup
   math and batch pre-flight (arg/ab/map-resolution aborts) are
   pinned in scripts/tests.sh (test-ums-smoke.py,
