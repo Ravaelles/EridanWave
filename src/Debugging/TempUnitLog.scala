@@ -31,7 +31,12 @@ object TempUnitLog {
   // Memoized once (review fix): enabled/logAll read this single
   // snapshot instead of re-reading the file per lazy val.
   private lazy val fileArm: String = try {
-    val f = java.nio.file.Paths.get(With.bwapiData.write + "/temp-log.txt")
+    // Write dir (local wine path; per-game fresh on scbw, so the
+    // read dir is the scbw-reachable arm - bot read/ is copied
+    // into the game bwapi-data/read at launch).
+    val fromWrite = java.nio.file.Paths.get(With.bwapiData.write + "/temp-log.txt")
+    val fromRead = java.nio.file.Paths.get(With.bwapiData.read + "/temp-log.txt")
+    val f = if (java.nio.file.Files.exists(fromWrite)) fromWrite else fromRead
     if (java.nio.file.Files.exists(f))
       new String(java.nio.file.Files.readAllBytes(f), StandardCharsets.UTF_8).trim
     else ""
