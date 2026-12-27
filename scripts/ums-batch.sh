@@ -273,9 +273,15 @@ run_one() {
   echo "=== ums-batch: $map (game $iter) ==="
   START=$(date +%s)
   rm -f bwapi-data/write/errors.json
+  # Launch with transient retry (attach-flake fix 2026-12-27): a
+  # refused/failed attach leaves no fresh trace - relaunch up to
+  # UMS_BATCH_LAUNCH_ATTEMPTS times instead of counting the stale
+  # previous game's log. Exhausted attempts count honest NOATTACH.
+  local attempt=1 max_attempts="${UMS_BATCH_LAUNCH_ATTEMPTS:-3}" fresh=0
+  local before_trace before_mtime after_trace after_mtime
+  while [ "$attempt" -le "$max_attempts" ]; do
   # Snapshot the newest game trace so a transient run (no new game) never
   # gets credited with the previous game's log.
-  local before_trace before_mtime
   before_trace="$(ls -t bwapi-data/write/*.normal.log.txt 2>/dev/null | head -n 1)"
   before_mtime="$(stat -c %Y "$before_trace" 2>/dev/null || echo none)"
   # This script records its own richer dashboard rows below; keep wine-run
@@ -283,7 +289,7 @@ run_one() {
   ERIDAN_SKIP_DASHBOARD_RECORD=1 setsid \
     bash scripts/run.sh --map="$map" --race=Protoss --headless --speed="$SPEED" --cherryvis >"$runlog" 2>&1 &
   RUN_PID=$!
-  END=$(( START + TIMEOUT ))
+  END=$(( $(date +%s) + TIMEOUT ))
   while kill -0 "$RUN_PID" 2>/dev/null; do
     [ "$(date +%s)" -ge "$END" ] && break
     sleep 5
@@ -313,6 +319,26 @@ run_one() {
     return 0
   fi
   wait "$RUN_PID" 2>/dev/null
+  after_trace="$(ls -t bwapi-data/write/*.normal.log.txt 2>/dev/null | head -n 1)"
+  after_mtime="$(stat -c %Y "$after_trace" 2>/dev/null || echo none)"
+  if [ -n "$after_trace" ] && { [ "$after_trace" != "$before_trace" ] || [ "$after_mtime" != "$before_mtime" ]; }; then
+    fresh=1
+    break
+  fi
+  if [ "$attempt" -lt "$max_attempts" ]; then
+    echo "[ums-batch] transient (no fresh trace), relaunching (attempt $((attempt + 1))/$max_attempts)"
+    sleep 2
+  fi
+  attempt=$((attempt + 1))
+  done
+  if [ "$fresh" -ne 1 ]; then
+    echo "FAIL attach (no fresh game after $max_attempts attempts)"
+    echo -e "$map\tNOATTACH\t?\t?" >> "$RESULTS"
+    record_history "$map" "NOATTACH" "" "?" "$(( $(date +%s) - START ))"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$map" "$iter" "NOATTACH" "?" "?" "-" "-" "-" "?" "$(( $(date +%s) - START ))" >> "$SUMMARY"
+    NOATTACH=$((NOATTACH + 1))
+    return 0
+  fi
   local result="NOATTACH"
   grep -aq "HELLO_ERIDANWAVE" out/wine/WINE_LOG 2>/dev/null || {
     echo "FAIL attach (no game)"; echo -e "$map\tNOATTACH\t?\t?" >> "$RESULTS"

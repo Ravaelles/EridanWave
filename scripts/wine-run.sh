@@ -140,9 +140,34 @@ if ! flock -n "$WINE_GAME_LOCK_FD" 2>/dev/null; then
       flock -n "$WINE_GAME_LOCK_FD" 2>/dev/null || true
     fi
   else
-    echo "[wine-run] REFUSED: another Wine game holds the box lock; one game at a time" >&2
-    echo "[wine-run] (re-run with --override-box-lock if that game is gone)" >&2
-    exit 2
+    # Bounded lock wait (attach-flake fix 2026-12-27): the previous
+    # session's SC/ChaosLauncher outlive its run.sh exit by seconds
+    # (teardown race), and refusing here made batch launchers count
+    # the refused launch as a stale transient game. Wait for the
+    # holder to release (holder pid logged once for diagnosis);
+    # only a holder that outlives the whole window is a refusal.
+    LOCK_WAIT="${WINE_LOCK_WAIT:-30}"
+    holder=""
+    for fd in /proc/[0-9]*/fd/*; do
+      if [ "$(readlink "$fd" 2>/dev/null)" = "$WINE_GAME_LOCK" ]; then
+        holder="$(echo "$fd" | cut -d/ -f3)"
+        break
+      fi
+    done
+    say "  box lock held by pid ${holder:-?} ($(tr '\0' ' ' < /proc/${holder:-0}/cmdline 2>/dev/null | cut -c1-80)); waiting up to ${LOCK_WAIT}s for release"
+    waited=0
+    while [ "$waited" -lt "$LOCK_WAIT" ]; do
+      sleep 1; waited=$((waited + 1))
+      if flock -n "$WINE_GAME_LOCK_FD" 2>/dev/null; then
+        say "  box lock acquired after ${waited}s wait (previous session teardown)"
+        break
+      fi
+    done
+    if ! flock -n "$WINE_GAME_LOCK_FD" 2>/dev/null; then
+      echo "[wine-run] REFUSED: another Wine game holds the box lock; one game at a time" >&2
+      echo "[wine-run] (re-run with --override-box-lock if that game is gone)" >&2
+      exit 2
+    fi
   fi
 fi
 else
