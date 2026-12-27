@@ -66,11 +66,20 @@ object BaseHug {
     * suite): fires needs a small weak army in a macro game;
     * releases is growing past either line (or leaving macro).
     * Inside the band neither holds and the latch keeps its side. */
-  def firesAndReleases(combatUnits: Int, armyStrengthUnits: Double, macroGame: Boolean, enemyZerg: Boolean = false): (Boolean, Boolean) = {
+  def firesAndReleases(combatUnits: Int, armyStrengthUnits: Double, macroGame: Boolean, enemyZerg: Boolean = false,
+                       armyStrengthUnitsPvZ: Double): (Boolean, Boolean) = {
+    // Two vintages (owner order 2026-12-27, Steamhammer hug flicker:
+    // ASU OrInfinity swings 9876<->real with every scout sighting,
+    // toggling the hug at the engagement edge - zealots walked
+    // home, saw marines, walked back, forever): the base tier keeps
+    // the OrInfinity read (hug only on scouted weakness), the PvZ
+    // tier reads reliability-floored ASU (unseen foe = 100 < 160, so
+    // the hug holds steadily from first contact instead of
+    // flickering with fog of war).
     val enterBase = combatUnits < maxCombatUnits && armyStrengthUnits <= maxArmyStrengthUnits
-    val enterPvZ = enemyZerg && combatUnits < pvzMaxCombatUnits && armyStrengthUnits < pvzMaxArmyStrengthUnits
+    val enterPvZ = enemyZerg && combatUnits < pvzMaxCombatUnits && armyStrengthUnitsPvZ < pvzMaxArmyStrengthUnits
     val holdBase = combatUnits < releaseCombatUnits && armyStrengthUnits < releaseArmyStrengthUnits
-    val holdPvZ = enemyZerg && combatUnits < pvzReleaseCombatUnits && armyStrengthUnits < pvzReleaseArmyStrengthUnits
+    val holdPvZ = enemyZerg && combatUnits < pvzReleaseCombatUnits && armyStrengthUnitsPvZ < pvzReleaseArmyStrengthUnits
 
     (macroGame && (enterBase || enterPvZ),
       ! macroGame || ! (holdBase || holdPvZ))
@@ -102,7 +111,8 @@ object BaseHug {
         combatUnits = With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
         armyStrengthUnits = Army.strengthUnitsOrInfinity,
         macroGame = ! With.umsMode,
-        enemyZerg = With.enemies.exists(_.isZerg))
+        enemyZerg = With.enemies.exists(_.isZerg),
+        armyStrengthUnitsPvZ = Army.strengthUnitsReliable)
       memoActive = latch(0, fires, releases) && ! buildingsUnderAttack
     }
     memoActive
