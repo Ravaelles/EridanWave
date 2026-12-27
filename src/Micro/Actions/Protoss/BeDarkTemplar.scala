@@ -130,6 +130,20 @@ object BeDarkTemplar extends Action with UnitBehavior {
   override def allowed(unit: FriendlyUnitInfo): Boolean = Protoss.DarkTemplar(unit)
 
   override protected def perform(unit: FriendlyUnitInfo): Unit = {
+    // Entry-credit removal (owner order 2026-12-27, BetaStar trace
+    // f13776: bare "BeDarkTemplar" chains with no leg named - the
+    // same self-perpetuating credit as DuelCommit's): Action.act
+    // credits the brain class at entry; declined frames must not
+    // leave it in the chain. Every claiming leg below re-acts with
+    // its concrete leg label (claimAttack/fleeAway/snipe acts), so
+    // removing the entry credit here keeps chains honest: a frame
+    // this brain owns always names the leg that owns it.
+    val creditIdx = unit.agent.actions.lastIndexOf("BeDarkTemplar")
+    if (creditIdx >= 0) unit.agent.actions.remove(creditIdx)
+    if (unit.agent.actionLog.lastOption.exists { case (f, label) => f == Lifecycle.With.frame && label == "BeDarkTemplar" }) {
+      unit.agent.actionLog = unit.agent.actionLog.dropRight(1)
+    }
+
     // Worker priority first (owner order): weakest worker already in
     // weapon reach while the swing is nearly ready. Claiming here
     // also holds the mine snipe and cannon-safe legs below off this

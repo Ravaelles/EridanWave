@@ -196,3 +196,13 @@ machinery and fix nothing retroactively.
     test at that highest level before its fix lands. Owner
     order 2026-12-22: we care that the system works, not that
     individual classes are exercised.
+45. **Act logs name the concrete leg, never the bare brain.** A
+    CherryVis/TempUnitLog chain segment must say which leg owned
+    the frame (DTWorkerSwing, DarkTemplarCannon, HoldShot,
+    DuelCommit claim...), never just the dispatching class
+    (`BeDarkTemplar` bare chains hid a living DT raid behind a
+    class name, BetaStar trace f13776 - owner order 2026-12-27).
+    Brains whose legs act separately remove their Action.act
+    entry credit at perform entry (the DuelCommit/BeDarkTemplar
+    pattern) and re-act only on real claims; single-leg brains
+    whose class name IS the behavior are exempt by definition.
