@@ -56,9 +56,14 @@ if [ -n "$AB_NAME" ] && [ -z "${ERIDANWAVE_AB_CHILD:-}" ]; then
     echo "ums-batch: --ab needs a valid env name, got '$AB_NAME'" >&2; exit 2
   fi
   # Names wine-run overwrites per launch would make both arms identical.
+  # Default-ON knobs (unset == "=1" arms) are equally invalid here:
+  # tangent assignment and the dragoon plant gates ship on, with
+  # "=0" as the off arm - run those as manual env arms instead.
   case "$AB_NAME" in
     ERIDANWAVE_SPEED|ERIDANWAVE_FRAMESKIP|ERIDANWAVE_CHERRYVIS|ERIDANWAVE_FORMATION_AUDIT|ERIDANWAVE_HEADLESS|ERIDANWAVE_AB_CHILD|PATH|HOME|DISPLAY|WINEDEBUG|WINEPREFIX)
       echo "ums-batch: --ab=$AB_NAME is overwritten by wine-run per launch; pick another name" >&2; exit 2 ;;
+    ERIDANWAVE_TANGENT_ASSIGN|ERIDANWAVE_HOLD_TO_SHOOT_V2|ERIDANWAVE_HOLD_RENDEZVOUS)
+      echo "ums-batch: --ab=$AB_NAME defaults ON (unset arm == =1 arm); run manual env arms instead" >&2; exit 2 ;;
   esac
   CHILD_ARGS=()
   AB_BASE=""
@@ -304,8 +309,11 @@ run_one() {
   [ "$max_attempts" -lt 1 ] && max_attempts=1
   [ "$max_attempts" -gt 9 ] && max_attempts=9
   local before_trace before_mtime after_trace after_mtime
-  : > "$runlog"
   while [ "$attempt" -le "$max_attempts" ]; do
+  # Per-attempt truncation: the attach/result greps below read this
+  # file, so a previous attempt's HELLO/VICTORY must not leak into
+  # this attempt's accounting (retry isolation).
+  : > "$runlog"
   # Snapshot the newest game trace so a transient run (no new game) never
   # gets credited with the previous game's log.
   before_trace="$(ls -t bwapi-data/write/*.normal.log.txt 2>/dev/null | head -n 1)"
@@ -350,6 +358,7 @@ run_one() {
     record_history "$map" "TIMEOUT" "" "?" "$(( $(date +%s) - START ))"
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$map" "$iter" "TIMEOUT" "?" "?" "-" "-" "-" "?" "$(( $(date +%s) - START ))" >> "$SUMMARY"
     INCONCLUSIVE=$((INCONCLUSIVE + 1))
+    RUN_PID=""
     return 0
   fi
   wait "$RUN_PID" 2>/dev/null

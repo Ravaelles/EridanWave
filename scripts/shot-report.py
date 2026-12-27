@@ -48,8 +48,12 @@ def game_stats(shots_path, summary):
     with open(shots_path, newline="") as fh:
         for row in csv.DictReader(fh):
             try:
+                # Validate the numeric fields up front: one malformed
+                # row must not crash the whole report at int()/float()
+                # conversion below.
+                int(row["frame"]); float(row["distTiles"]); int(row["shooterHp"])
                 per_shooter[row["shooterId"]].append(row)
-            except (KeyError, TypeError):
+            except (KeyError, TypeError, ValueError):
                 continue
     first_frames, first_dists, hp_lost, hp_total, all_dists, n_shots = [], [], [], [], [], 0
     last_frame = 0
@@ -72,7 +76,10 @@ def game_stats(shots_path, summary):
         all_dists.extend(float(r["distTiles"]) for r in rows)
     summary_row = None
     for (m, g), row in summary.items():
-        if g == iteration and (m in slug or slug in m):
+        # Exact basename match: substring matching pairs slugs that
+        # are prefixes of longer map names (1Drag_v_1Zeal inside
+        # 11Drag_v_1Zeal) with the wrong summary row.
+        if g == iteration and os.path.splitext(os.path.basename(m))[0] == slug:
             summary_row = row
             break
 
@@ -148,7 +155,7 @@ def regression_flags(a_by_map, b_by_map):
             ("hits taken", summary_agg(a, "hits"), summary_agg(b, "hits"), lambda x, y: y > x),
             ("frames", summary_agg(a, "frames"), summary_agg(b, "frames"), lambda x, y: y > x),
             ("hp lost pre-first", agg(a, "hp_lost"), agg(b, "hp_lost"), lambda x, y: y > x),
-            ("hp lost total", agg(a, "hp_total"), agg(b, "hp_total"), lambda x, y: y > x),
+            ("hp lost total (net best-to-last-shot)", agg(a, "hp_total"), agg(b, "hp_total"), lambda x, y: y > x),
         ]
         for name, va, vb, worse in checks:
             if va == va and vb == vb and worse(va, vb):

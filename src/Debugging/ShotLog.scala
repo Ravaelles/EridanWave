@@ -9,7 +9,10 @@ import java.nio.file.{Files, Paths, StandardOpenOption}
 
 /**
  * Dragoon shot recorder (owner order 2026-12-27, hold-to-shoot
- * generalization measurement): one CSV row per dragoon shot at the
+ * generalization measurement): one CSV row per dragoon shot with an
+ * attributed target (shots with no explicit attack order - auto-
+ * acquire/hold-fire - and shots whose target died the same frame
+ * are skipped, so coverage is duel-map shaped, not universal) at the
  * attack-start stamp (the frame the gun actually starts, from
  * UnitInfo.lastFrameStartingAttack), with the edge distance in
  * tiles, both hit-point bars, and the closing-speed components of
@@ -42,8 +45,6 @@ object ShotLog {
           shooter.lastAttackTarget.foreach { target =>
             if (target.alive) {
               val path = Paths.get(With.bwapiData.write + "/shot-log.csv")
-              val prefix =
-                if (Files.exists(path)) "" else header
               val row =
                 s"${With.frame},${shooter.id},${target.id}," +
                   s"${target.unitClass.toString.replace(',', ';')}," +
@@ -53,6 +54,10 @@ object ShotLog {
                   s"${round2(shooter.speedApproaching(target.pixel))}," +
                   s"${shooter.agent.lastAction.getOrElse("-").replace(',', ';')}\n"
               synchronized {
+                // Header decision inside the lock so the one-header
+                // guarantee is atomic with the append.
+                val prefix =
+                  if (Files.exists(path)) "" else header
                 Files.write(
                   path,
                   (prefix + row).getBytes(StandardCharsets.UTF_8),

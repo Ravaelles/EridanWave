@@ -141,10 +141,18 @@ if ! flock -n "$WINE_GAME_LOCK_FD" 2>/dev/null; then
       kill -9 "$holder" 2>/dev/null || true
     done
     sleep 1
+    # Never unlink-and-proceed: a fresh inode would let a third
+    # process "acquire" a different lock while we run unlocked.
+    # Poll briefly for the killed holder's fd to release; still
+    # held means refuse (the caller retries with a fresh launch).
+    _tries=0
+    while [ "$_tries" -lt 50 ]; do
+      flock -n "$WINE_GAME_LOCK_FD" 2>/dev/null && break
+      sleep 0.1; _tries=$((_tries + 1))
+    done
     if ! flock -n "$WINE_GAME_LOCK_FD" 2>/dev/null; then
-      rm -f "$WINE_GAME_LOCK"
-      exec {WINE_GAME_LOCK_FD}>"$WINE_GAME_LOCK"
-      flock -n "$WINE_GAME_LOCK_FD" 2>/dev/null || true
+      echo "[wine-run] REFUSED: box lock still held after override kill; refusing to run unlocked" >&2
+      exit 2
     fi
   else
     # Bounded lock wait (attach-flake fix 2026-12-27): the previous
@@ -155,6 +163,9 @@ if ! flock -n "$WINE_GAME_LOCK_FD" 2>/dev/null; then
     # only a holder that outlives the whole window is a refusal.
     LOCK_WAIT="${WINE_LOCK_WAIT:-30}"
     case "$LOCK_WAIT" in ''|*[!0-9]*) LOCK_WAIT=30 ;; esac
+    # Length-clamp before arithmetic: huge digit strings overflow
+    # bash integers instead of clamping cleanly above.
+    [ "${#LOCK_WAIT}" -gt 3 ] && LOCK_WAIT=999
     LOCK_WAIT=$((10#$LOCK_WAIT))
     [ "$LOCK_WAIT" -gt 300 ] && LOCK_WAIT=300
     holder="$(lock_holders | head -n 1)"
@@ -561,8 +572,8 @@ done
 # then just burns wall-clock (Escape took ~15s). Break early once the
 # game processes are gone and a short grace passes with no new replay;
 # a live game still gets the full window for a slow flush.
-# Dead-process polls before giving up on the replay flush (10 x 0.2s = 2s).
-REPLAY_WAIT_GRACE=10
+# Dead-process polls before giving up on the replay flush (15 x 0.2s = 3s).
+REPLAY_WAIT_GRACE=15
 REPLAY_DEAD_COUNT=0
 for _ in $(seq 1 100); do
   CUR_REP="$(ls -t "$REPLAYS_DIR"/*.rep 2>/dev/null | head -1 || true)"
