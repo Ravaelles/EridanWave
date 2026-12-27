@@ -706,11 +706,18 @@ object Combat {
 
   def duelCommitApplies(isMeleeWarrior: Boolean, totalHp: Int, shieldWound: Int, cooldownLeft: Int, combatEval: Double,
                         meleeEnemiesWithin3: Int, meleeEnemiesWithin2: Int, weakestEnemyHp: Int, strongestEnemyHp: Int,
-                        isDarkTemplar: Boolean = false): Boolean = {
+                        isDarkTemplar: Boolean = false,
+                        rangedThreatsInRange: Int = 0, victimOutruns: Boolean = false): Boolean = {
     // DTs exempt (owner order 2026-12-26): their own brain gates
     // every engagement; the generic duel bypassed those gates.
+    // Ranged isolation + closability (review fix 2026-12-27, Hao
+    // Pan trace: a no-speed zealot duel-claimed a fleeing target
+    // under vulture fire, detached from the pack, and died at
+    // f7490 without a kill): any ranged enemy already bearing on
+    // the duelist breaks the isolation, and a victim that outruns
+    // the duelist while fleeing away can never be finished.
     val classic = isMeleeWarrior && ! isDarkTemplar && totalHp > duelCommitMinHp && cooldownLeft <= duelCommitMaxCooldown &&
-      combatEval >= duelCommitMinCombatEval &&
+      combatEval >= duelCommitMinCombatEval && rangedThreatsInRange == 0 && ! victimOutruns &&
       meleeEnemiesWithin3 == 1 && meleeEnemiesWithin2 == 1 && weakestEnemyHp < totalHp
     // Shielded variant: full shields extend the duel to two weaker
     // melee enemies inside 2 tiles (our totalHp above every one of
@@ -720,6 +727,7 @@ object Combat {
     // mid-swing, exactly as the classic branch's isolation demands.
     val shielded = isMeleeWarrior && ! isDarkTemplar && shieldWound <= duelShieldWoundMax && totalHp > duelCommitMinHp &&
       cooldownLeft <= duelCommitMaxCooldown && combatEval > duelCommitMinCombatEval &&
+      rangedThreatsInRange == 0 && ! victimOutruns &&
       meleeEnemiesWithin3 == meleeEnemiesWithin2 &&
       meleeEnemiesWithin2 >= 1 && meleeEnemiesWithin2 <= 2 && strongestEnemyHp < totalHp
     classic || shielded

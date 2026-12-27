@@ -112,11 +112,12 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // (and it within 2), weaker than us - attack that enemy
     // instead of judgment-cycling around it.
     def duel(melee: Boolean = true, hp: Int = 100, cooldown: Int = 2, eval: Double = 1.0, within3: Int = 1, within2: Int = 1, enemyHp: Int = 35,
-             shieldWound: Int = 99, strongestEnemyHp: Int = -1, isDarkTemplar: Boolean = false) =
+             shieldWound: Int = 99, strongestEnemyHp: Int = -1, isDarkTemplar: Boolean = false,
+             ranged: Int = 0, outruns: Boolean = false) =
       Combat.duelCommitApplies(isMeleeWarrior = melee, totalHp = hp, shieldWound = shieldWound, cooldownLeft = cooldown, combatEval = eval,
         meleeEnemiesWithin3 = within3, meleeEnemiesWithin2 = within2, weakestEnemyHp = enemyHp,
         strongestEnemyHp = if (strongestEnemyHp < 0) enemyHp else strongestEnemyHp,
-        isDarkTemplar = isDarkTemplar)
+        isDarkTemplar = isDarkTemplar, rangedThreatsInRange = ranged, victimOutruns = outruns)
     assert(duel())
     assert(duel(cooldown = 0, eval = 9.5, within3 = 1, within2 = 1, enemyHp = 99))
     assert( ! duel(melee = false))
@@ -133,6 +134,14 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! duel(within3 = 0, within2 = 0))
     assert( ! duel(enemyHp = 100))
     assert( ! duel(enemyHp = 150))
+    // Ranged isolation + closability (review fix 2026-12-27, Hao
+    // Pan trace: no-speed zealot duel-claimed under vulture fire,
+    // detached, died): a ranged enemy bearing on the duelist or a
+    // faster fleeing victim breaks both duel branches.
+    assert( ! duel(ranged = 1))
+    assert( ! duel(shieldWound = 0, eval = 2.0, within3 = 2, within2 = 2, enemyHp = 20, strongestEnemyHp = 20, ranged = 1))
+    assert( ! duel(outruns = true))
+    assert( ! duel(shieldWound = 0, eval = 2.0, within3 = 2, within2 = 2, enemyHp = 20, strongestEnemyHp = 20, outruns = true))
     // Shielded variant (owner order 2026-12-24): shields essentially
     // whole (wound <= 2) plus a ready swing and combatEval strictly
     // past 1.0 extends the duel to TWO weaker melee enemies inside

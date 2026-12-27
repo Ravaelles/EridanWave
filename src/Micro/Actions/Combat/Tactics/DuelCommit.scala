@@ -47,6 +47,15 @@ object DuelCommit extends Action with UnitBehavior {
       e.alive && e.isEnemyOf(unit) && ! e.unitClass.isFlyer && e.unitClass.melee)
     val within3 = meleeEnemies.filter(unit.pixelDistanceEdge(_) <= 3 * 32).toSeq
     val within2 = within3.filter(unit.pixelDistanceEdge(_) <= 2 * 32).toSeq
+    // Ranged isolation (review fix 2026-12-27): any ranged enemy
+    // already bearing on this hull breaks the duel - the Hao Pan
+    // trace zealot dueled under vulture fire, detached, and died.
+    val rangedThreatsInRange = unit.matchups.enemies.count(e =>
+      e.alive && e.isEnemyOf(unit) && e.unitClass.ranged && e.canAttack(unit) && e.inRangeToAttack(unit))
+    // Pick first (weakest inside 2): closability reads the victim.
+    val pick = Mathematics.Maff.minBy(within2)(t => (t.totalHealth, unit.pixelDistanceEdge(t)))
+    val victimOutruns = pick.exists(t =>
+      t.topSpeed > unit.topSpeed && t.speedApproaching(unit) < 0)
     if (Combat.duelCommitApplies(
       isMeleeWarrior = true,
       totalHp = unit.totalHp,
@@ -57,7 +66,9 @@ object DuelCommit extends Action with UnitBehavior {
       meleeEnemiesWithin2 = within2.size,
       weakestEnemyHp = within2.map(_.totalHealth).reduceOption(_ min _).getOrElse(Int.MaxValue),
       strongestEnemyHp = within2.map(_.totalHealth).reduceOption(_ max _).getOrElse(Int.MaxValue),
-      isDarkTemplar = Protoss.DarkTemplar(unit))) {
+      isDarkTemplar = Protoss.DarkTemplar(unit),
+      rangedThreatsInRange = rangedThreatsInRange,
+      victimOutruns = victimOutruns)) {
       // Weakest foe inside 2 tiles takes the swing (classic case:
       // the single enemy; shielded case: faster kill, less return dps).
       // Nonempty here: the kernel only holds with an enemy inside 2.
@@ -65,7 +76,7 @@ object DuelCommit extends Action with UnitBehavior {
       // detection-aware canAttack - if the weakest foe cannot
       // actually be hit from here (mineral tile between, cloaked),
       // no claim; Combat's tile-path owns the chase around it.
-      val target = within2.minBy(t => (t.totalHealth, unit.pixelDistanceEdge(t)))
+      val target = pick.get
       if ( ! unit.canAttack(target) ||
         ! Combat.meleeReachable(
           centerDistPx = unit.pixelDistanceCenter(target.pixel),
