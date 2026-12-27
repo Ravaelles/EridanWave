@@ -1,5 +1,6 @@
 package Micro.Actions.Combat.Maneuvering
 
+import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Points.Pixel
 import Micro.Agency.Commander
@@ -23,14 +24,30 @@ object AvoidUnseenKillers {
   def shouldAvoid(distTiles: Double, radiusTiles: Double): Boolean =
     distTiles < radiusTiles
 
+  /** Unseen-memory freshness bound, in frames (owner order
+    * 2026-12-27, Crona DT trace f16678: a Dark Templar paced in
+    * place dodging a lurker memory from long ago - the lurker had
+    * unburrowed and left, the tracker still believed the spot):
+    * memories not re-seen within this window stop steering flight.
+    * 24*7 = seven seconds. Visible killers are unaffected (they
+    * are fought, and their lastSeen refreshes on sight anyway). */
+  val unseenMemoryMaxAgeFrames: Int = 24 * 7
+
+  /** Memory-fresh read (pure frames for the suite). */
+  def memoryFresh(lastSeenFrame: Int, frame: Int): Boolean =
+    frame - lastSeenFrame <= unseenMemoryMaxAgeFrames
+
   /** Raw escape point, straight away from the killer. */
   def awayFrom(own: Pixel, killer: Pixel, tiles: Double): Pixel =
     own.project(killer, -tiles * 32.0)
 
-  /** Nearest remembered killer of the given kind, visible ones excluded (they are fought, not fled). */
+  /** Nearest remembered killer of the given kind, visible ones excluded (they are fought, not fled).
+    * Memories older than unseenMemoryMaxAgeFrames are dropped: an
+    * unseen killer not re-sighted within the window is treated as
+    * gone (it unburrowed/moved) instead of steering flight forever. */
   def nearestKiller(unit: FriendlyUnitInfo, isKiller: UnitInfo => Boolean): Option[UnitInfo] =
     Maff.minBy(unit.matchups.threats.filter(t =>
-      t.likelyStillThere && ! t.visible && isKiller(t)))(
+      t.likelyStillThere && ! t.visible && isKiller(t) && memoryFresh(t.lastSeen, With.frame)))(
       unit.pixelDistanceEdge(_))
 
   /** Nearest killer seen or not (memories and contacts both kill); the caller gates the answer on visibility. */

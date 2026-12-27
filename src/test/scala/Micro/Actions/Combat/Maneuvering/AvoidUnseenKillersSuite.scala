@@ -12,6 +12,14 @@ class AvoidUnseenKillersSuite extends AnyFunSuite {
     assert( ! AvoidUnseenKillers.shouldAvoid(distTiles = 12.0, radiusTiles = 8.0))
   }
 
+  test("unseen memories expire after seven seconds (owner order 2026-12-27)") {
+    assert(AvoidUnseenKillers.unseenMemoryMaxAgeFrames == 24 * 7)
+    assert(AvoidUnseenKillers.memoryFresh(lastSeenFrame = 1000, frame = 1000))
+    assert(AvoidUnseenKillers.memoryFresh(lastSeenFrame = 1000, frame = 1168))
+    assert( ! AvoidUnseenKillers.memoryFresh(lastSeenFrame = 1000, frame = 1169))
+    assert( ! AvoidUnseenKillers.memoryFresh(lastSeenFrame = 0, frame = 100000))
+  }
+
   test("the escape point lies straight away from the killer") {
     val own = Pixel(320, 320)
     val killer = Pixel(416, 320) // three tiles east
