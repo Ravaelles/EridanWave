@@ -122,7 +122,15 @@ object BeDragoonVsSlowlot extends Action with UnitBehavior {
     val target = chaser.get
     unit.agent.toAttack = Some(target)
     unit.agent.act("HoldShot")
-    if (unit.cooldownLeft <= HoldToShoot.attackCooldownFrames && unit.inRangeToAttack(target)) {
+    // Fire only on the game's own range read (owner order
+    // 2026-12-27): an attack order issued while BWAPI still
+    // considers the target out of range makes the hull step
+    // forward (chase) instead of shooting - wasted frames and a
+    // closer stamp. Out of BWAPI range we only ever move (the
+    // rendezvous track below); the moment BWAPI says in range
+    // and the gun is nearly ready, the attack order cannot move
+    // the hull, it fires - then the kite resumes next frame.
+    if (unit.cooldownLeft <= HoldToShoot.attackCooldownFrames && unit.bwapiInWeaponRange(target)) {
       Commander.attack(unit)
     } else if (Combat.holdRendezvousEnabled) {
       // Rendezvous plant (owner order 2026-12-27): track the

@@ -167,6 +167,12 @@ trait CombatUnit {
   @inline final def pixelDistanceTravelling       (from: Pixel, to: Pixel)                            : Double  = ?(flying, from.pixelDistance(to),               from.walkableTile.groundPixels(to.walkableTile))
   @inline final def pixelDistanceTravelling       (from: Tile,  to: Tile)                             : Double  = ?(flying, from.center.pixelDistance(to.center), from.walkableTile.groundPixels(to.walkableTile))
   @inline final def inRangeToAttack               (target: CombatUnit)                                : Boolean = { val d = pixelDistanceEdge(target); d <= pixelRangeAgainst(target) && (pixelRangeMin <= 0.0 || d > pixelRangeMin) }
+  /** Game-native range read (owner order 2026-12-27): BWAPI's own
+    * isInWeaponRange - the check the engine itself uses - not our
+    * edge-distance reconstruction. Fire decisions that must land
+    * exactly at range entry read this one. */
+  @inline final def bwapiInWeaponRange            (target: CombatUnit)                                : Boolean =
+    unitInfo.exists(u => target.unitInfo.exists(t => u.bwapiUnit.isInWeaponRange(t.bwapiUnit)))
   @inline final def inRangeToAttack               (target: CombatUnit,              targetAt: Pixel)  : Boolean = { val d = pixelDistanceEdge(target, targetAt); d <= pixelRangeAgainst(target) && (pixelRangeMin <= 0.0 || d > pixelRangeMin) }
   @inline final def inRangeToAttack               (target: CombatUnit, from: Pixel, targetAt: Pixel)  : Boolean = { val d = pixelDistanceEdge(target, from, targetAt); d <= pixelRangeAgainst(target) && (pixelRangeMin <= 0.0 || d > pixelRangeMin) }
   @inline final def inRangeToAttackFrom           (target: CombatUnit, from: Pixel)                   : Boolean = pixelDistanceEdgeFrom(target, from) <= pixelRangeAgainst(target) && (pixelRangeMin <= 0.0 || pixelDistanceEdgeFrom(target, from) > pixelRangeMin)
