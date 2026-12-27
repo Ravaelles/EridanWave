@@ -122,10 +122,31 @@ object BeDragoonVsSlowlot extends Action with UnitBehavior {
     val target = chaser.get
     unit.agent.toAttack = Some(target)
     unit.agent.act("HoldShot")
-    if (unit.cooldownLeft <= HoldToShoot.attackCooldownFrames && unit.inRangeToAttack(target))
+    if (unit.cooldownLeft <= HoldToShoot.attackCooldownFrames && unit.inRangeToAttack(target)) {
       Commander.attack(unit)
-    else
+    } else if (Combat.holdRendezvousEnabled) {
+      // Rendezvous plant (owner order 2026-12-27): track the
+      // firing point vs the enemy's predicted position when the
+      // gun is ready, so the volley lands at effective range on
+      // arrival instead of donating closing distance standing
+      // still. Unreachable in time (faster closer): emergency
+      // stop - the <=8-frame grace the owner allows.
+      val readyIn = unit.cooldownLeft + With.latency.latencyFrames
+      val foeFuture = Mathematics.Points.Pixel(
+        (target.pixel.x + target.velocity.x * readyIn).toInt,
+        (target.pixel.y + target.velocity.y * readyIn).toInt)
+      val effectiveRangePx = unit.pixelRangeAgainst(target) +
+        HoldToShoot.approachBonusPx(math.max(0.0, target.speedApproaching(unit.pixel) - 0.25), target.topSpeed)
+      val rendezvous = foeFuture.project(unit.pixel, effectiveRangePx)
+      if (unit.pixelDistanceCenter(rendezvous) <= unit.topSpeed * readyIn) {
+        unit.agent.decision.set(rendezvous)
+        Commander.move(unit)
+      } else {
+        Commander.stop(unit)
+      }
+    } else {
       Commander.stop(unit)
+    }
 
     true
   }

@@ -908,6 +908,15 @@ object Combat {
   lazy val holdToShootV2Enabled: Boolean =
     ! scala.sys.env.get("ERIDANWAVE_HOLD_TO_SHOOT_V2").contains("0")
 
+  /** A/B gate for the rendezvous plant (owner order 2026-12-27,
+    * measured on 1Drag_v_1Zeal first): instead of stopping in
+    * place, the planter tracks the firing point computed from
+    * the enemy's predicted position at gun-ready time, so the
+    * volley lands at effective range on arrival. Default off.
+    * @ab ERIDANWAVE_HOLD_RENDEZVOUS (ums-batch --ab=ERIDANWAVE_HOLD_RENDEZVOUS) */
+  lazy val holdRendezvousEnabled: Boolean =
+    scala.sys.env.get("ERIDANWAVE_HOLD_RENDEZVOUS").contains("1")
+
   // Hold-to-shoot gate removed at promotion (2026-12-27): minimap
   // A/B batches (fresh games only) read B-on 20W-0L vs A 19W-1L
   // across 1v1s plus 8Drag fresh 4W-0L k8.0/l2.8 vs 3W-1L k6.5/l4.0,
