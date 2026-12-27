@@ -90,8 +90,11 @@ suites; Tier 1/2 items below stayed on f/dropped-messy-2026.)
 7. **Burrow** - SHIPPED: Body.burrowed roots ground hulls,
    hides them from guns and fog stamps unless a detector
    reveals them, and still shoots (BurrowScenario).
-8. **Foe casters** - storms are ours-only; foe storm/ht play
-   cannot be modeled today.
+8. **Foe casters** - RESOLVED 2026-12-27: foe High Templars cast
+   storms through the same CastStorm directive (Body energy starts
+   charged for HT; World.castSide runs both sides; FoeStormSuite
+   discriminates charged vs drained batteries). Still unmodeled:
+   EMP/feedback and foe spell target selection beyond the pilot.
 
 ## Build-order harness limits (BuildOrderDTSuite)
 

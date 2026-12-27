@@ -255,6 +255,7 @@ final class World(
     if (splitShields) regenShields()
     constraints.foreach(_.apply(this))
     castSide(ours, orders)
+    castSide(foes, orders)
     shootSide(foes, ours, orders)
     shootSide(ours, foes, orders)
     scarabPhase()
@@ -381,13 +382,15 @@ final class World(
   }
 
   /**
-   * Storm casts, ours only (no foe caster exists in these scenarios).
-   * A cast deducts the battery and lands StormCastFrames later - the
-   * game cast takes time, so the pilot must lead moving victims. Casts
-   * land from their committed point no matter what the caster does next;
-   * landing deals flat damage to every body in the box - friend or foe,
-   * the game does not discriminate either. Casters do not shoot in the
-   * cast frame; the orders map carries who cast into the gun phase.
+   * Storm casts, both sides (foe casters landed 2026-12-27: the
+   * foe storm pilot in FoeStormSuite stamps the same CastStorm
+   * directive shape). A cast deducts the battery and lands
+   * StormCastFrames later - the game cast takes time, so the pilot
+   * must lead moving victims. Casts land from their committed point
+   * no matter what the caster does next; landing deals flat damage
+   * to every body in the box - friend or foe, the game does not
+   * discriminate either. Casters do not shoot in the cast frame;
+   * the orders map carries who cast into the gun phase.
    */
   private def castSide(side: Seq[Body], orders: Map[Body, Directive]): Unit = {
     side.filter(b => b.alive && b.transport.isEmpty).foreach(body => {

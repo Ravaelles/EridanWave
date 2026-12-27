@@ -45,8 +45,9 @@ final class Body(val kind: UnitClass, var x: Double, var y: Double, var hp: Doub
   var lastSeenX: Double = 0.0
   var lastSeenY: Double = 0.0
 
-  /** Spell energy (High Templars start scenarios charged, everyone else at zero). */
-  var energy: Int = 0
+  /** Spell energy (High Templars start scenarios charged at the
+    * engine's 200 cap, everyone else at zero). */
+  var energy: Int = if (kind == Protoss.HighTemplar) 200 else 0
 
   /**
    * Shield portion of the pooled bar (split-shields opt-in, see
