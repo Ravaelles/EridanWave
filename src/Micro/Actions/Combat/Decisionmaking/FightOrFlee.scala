@@ -131,10 +131,16 @@ object FightOrFlee extends Action {
     // it leaves. Sits after the hard gates (static commit,
     // suicide-vs-building, reaver holds above still win) and
     // before the parity/kite stands below.
-    decide(false, "PvpFarWithdraw", () => u.unitClass.isWarrior && RetreatPenalties.pvpFarWithdrawApplies(
-      enemyIsProtoss = With.enemies.exists(_.isProtoss),
-      armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable,
-      distToMainTiles = u.tile.groundTiles(With.geography.ourMain.heart.center).toDouble))
+    decide(false, "PvpFarWithdraw", () => {
+      // Total main read (review fix): ourMain throws on baseless
+      // maps; eager distance evaluation aborted UMS performs.
+      if ( ! u.unitClass.isWarrior || ! With.enemies.exists(_.isProtoss)) false
+      else With.geography.mainBaseOrBuilding.exists(main =>
+        RetreatPenalties.pvpFarWithdrawApplies(
+          enemyIsProtoss = true,
+          armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable,
+          distToMainTiles = u.tile.groundTiles(main.heart.center).toDouble))
+    })
 
     // Melee parity stand (owner order 2026-12-24): a melee warrior
     // whose local enemies are melee at near parity (at most one
@@ -225,14 +231,22 @@ object FightOrFlee extends Action {
       distToMainTiles <= homeLastLineMaxDistTiles && totalHp >= homeLastLineMinTotalHp
 
   /** Home-last-line seam (shared with Combat's retreat latch,
-    * which it overrides like the static commit). */
-  def homeLastLine(unit: FriendlyUnitInfo): Boolean =
+    * which it overrides like the static commit). Total accessor
+    * (review fix): ourMain throws on baseless UMS maps (empty
+    * minBy) and this seam evaluates every Combat frame - the
+    * exception aborted every perform from frame 0. No main held
+    * means no home line, full stop. */
+  def homeLastLine(unit: FriendlyUnitInfo): Boolean = {
+    if ( ! unit.unitClass.isWarrior || ! With.enemies.exists(_.isZerg)) return false
+
+    val main = With.geography.mainBaseOrBuilding.getOrElse(return false)
     homeLastLineApplies(
-      isWarrior = unit.unitClass.isWarrior,
-      enemyIsZerg = With.enemies.exists(_.isZerg),
+      isWarrior = true,
+      enemyIsZerg = true,
       combatUnits = With.units.countOurs(IsWarrior),
-      distToMainTiles = unit.tile.groundTiles(With.geography.ourMain.heart.center).toDouble,
+      distToMainTiles = unit.tile.groundTiles(main.heart.center).toDouble,
       totalHp = unit.totalHealth)
+  }
 
   /** Friendly-combat proximity line for the reaver hold, in edge tiles. */
   val reaverHoldFriendlyTiles: Double = 4.0

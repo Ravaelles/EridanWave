@@ -53,8 +53,12 @@ object JudgmentModifiers {
     val penalty = RetreatPenalties.calculate(
       enemyIsProtoss = With.enemies.exists(_.isProtoss),
       combatUnits = With.units.ours.count(u => u.alive && u.unitClass.isWarrior),
-      distToMainTiles = battle.us.attackCentroidGround.tile
-        .groundTiles(With.geography.ourMain.heart.center).toDouble)
+      // Total main read (review fix): ourMain throws on baseless
+      // maps (empty minBy every judge step); no main held means
+      // never "far from main" (0 tiles), so no distance penalty.
+      distToMainTiles = With.geography.mainBaseOrBuilding
+        .map(main => battle.us.attackCentroidGround.tile.groundTiles(main.heart.center).toDouble)
+        .getOrElse(0.0))
     val scale = retreatBarScale(richScale, vultureScale, penalty)
     if (scale == 1.0) output
     else output.map(m => if (m.targetDelta > 0) m.copy(targetDelta = m.targetDelta * scale) else m).toSeq

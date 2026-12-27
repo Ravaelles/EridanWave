@@ -36,6 +36,7 @@ object RevealExpansionBlockedWithHiddenUnit {
 
   /** The first eye may go even when it's the only one. */
   def mayUseFirstEye: Boolean =
-    ! With.units.enemy.exists(e => e.alive && e.likelyStillThere && Zerg.Lurker(e) &&
-      lurkerThreatensMain(e.pixelDistanceCenter(With.geography.ourMain.heart.center) * Maff.inv32))
+    ! With.geography.mainBaseOrBuilding.exists(main =>
+      With.units.enemy.exists(e => e.alive && e.likelyStillThere && Zerg.Lurker(e) &&
+        lurkerThreatensMain(e.pixelDistanceCenter(main.heart.center) * Maff.inv32)))
 }

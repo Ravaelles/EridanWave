@@ -157,7 +157,10 @@ object BeCorsair {
         val mutas = With.units.enemy.view.filter(m => Zerg.Mutalisk(m) && m.likelyStillThere).toSeq
         val close = mutas.filter(_.pixelDistanceSquared(unit.pixel) <= 6 * 6 * 32 * 32)
         if (close.nonEmpty) Maff.minBy(close)(m => (-m.woundPercent(), m.pixelDistanceSquared(unit.pixel)))
-        else Maff.minBy(mutas)(_.pixelDistanceSquared(With.geography.ourMain.heart.center))
+        else Maff.minBy(mutas)(_.pixelDistanceSquared(
+          // Total main read (review fix): ourMain throws with no
+          // bases held (baseless corsair maps).
+          With.geography.mainBaseOrBuilding.map(_.heart.center).getOrElse(With.geography.home.center)))
       } else None
     mutaPick.orElse {
       if (With.framesSince(unit.lastFrameTakingDamage) <= 3 * 24) None

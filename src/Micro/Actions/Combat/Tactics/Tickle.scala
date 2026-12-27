@@ -135,13 +135,17 @@ object Tickle extends Action {
   def flee(tickler: FriendlyUnitInfo): Unit = {
     tickler.agent.home.set(tickler.agent.destinationFinal.pixel)
     Retreat(tickler)
-    val mineral = With.geography.ourMain.minerals.headOption.getOrElse(With.units.ours.filter(IsBuilding).head)
+    // Total main read (review fix): baseless maps have no main
+    // mineral line - fall back to any own building, else the
+    // force-only retreat below stands alone.
+    val mineral = With.geography.mainBaseOrBuilding.flatMap(_.minerals.headOption)
+      .orElse(With.units.ours.filter(IsBuilding).headOption)
     val away    = Potential.softAvoidThreatRange(tickler)
-    val out     = MicroPathing.getGroundWaypointToPixel(tickler.pixel, mineral.pixel)
+    val out     = mineral.map(m => MicroPathing.getGroundWaypointToPixel(tickler.pixel, m.pixel))
     val awayN   = away.normalize
-    val outN    = new Force(out.subtract(tickler.pixel)).normalize
-    if (awayN.dot(outN) > 0.7) {
-      Commander.rightClick(tickler, mineral)
+    val outN    = out.map(o => new Force(o.subtract(tickler.pixel)).normalize)
+    if (mineral.isDefined && outN.exists(_.dot(awayN) > 0.7)) {
+      Commander.rightClick(tickler, mineral.get)
     } else {
       tickler.agent.forces.put(Forces.threat, away)
       tickler.agent.forces.put(Forces.travel, Potential.towards(tickler, tickler.agent.destinationFinal.pixel.get.zone.centroid.center))

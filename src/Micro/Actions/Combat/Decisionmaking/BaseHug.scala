@@ -86,7 +86,12 @@ object BaseHug {
       .filter(u => u.alive && u.unitClass.isBuilding)
       .exists(b => b.matchups.threatsInRange.nonEmpty)
 
-  /** Distance from the main base anchor (its town hall center), in tiles. */
+  /** Distance from the main base anchor (its town hall center), in
+    * tiles. Total (review fix): no main held reads as infinitely
+    * far - ourMain throws on baseless maps and this seam evaluates
+    * per frame next to the hug latch. */
   def anchorDistanceTiles(unit: FriendlyUnitInfo): Double =
-    unit.pixelDistanceCenter(With.geography.ourMain.heart.center) * Maff.inv32
+    With.geography.mainBaseOrBuilding
+      .map(main => unit.pixelDistanceCenter(main.heart.center) * Maff.inv32)
+      .getOrElse(Double.PositiveInfinity)
 }
