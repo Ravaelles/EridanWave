@@ -156,10 +156,10 @@ if ! flock -n "$WINE_GAME_LOCK_FD" 2>/dev/null; then
     done
     say "  box lock held by pid ${holder:-?} ($(tr '\0' ' ' < /proc/${holder:-0}/cmdline 2>/dev/null | cut -c1-80)); waiting up to ${LOCK_WAIT}s for release"
     waited=0
-    while [ "$waited" -lt "$LOCK_WAIT" ]; do
-      sleep 1; waited=$((waited + 1))
+    while [ "$waited" -lt $((LOCK_WAIT * 10)) ]; do
+      sleep 0.1; waited=$((waited + 1))
       if flock -n "$WINE_GAME_LOCK_FD" 2>/dev/null; then
-        say "  box lock acquired after ${waited}s wait (previous session teardown)"
+        say "  box lock acquired after $(awk "BEGIN{printf \"%.1f\", $waited / 10}")s wait (previous session teardown)"
         break
       fi
     done
@@ -199,6 +199,18 @@ cleanup() {
     kill_pid "$SC_PID"
     kill_pid "$CHAOS_PID"
     kill_pid "$CLIENT_PID"
+    # Synchronous teardown (speed): wait (bounded, fine-grained)
+    # until the killed pids are actually gone so the box lock
+    # frees before this process exits - the next launch then
+    # never waits on our corpse.
+    for _ in $(seq 1 50); do
+      alive=""
+      for p in "$SC_PID" "$CHAOS_PID" "$CLIENT_PID"; do
+        [ -n "$p" ] && kill -0 "$p" 2>/dev/null && alive=1
+      done
+      [ -z "$alive" ] && break
+      sleep 0.1
+    done
   else
     # Nothing of ours ever started (early exit): nothing to kill.
     # Name-based pkill lives only in reap_leftovers(), never here, so a
@@ -250,10 +262,12 @@ reap_leftovers() {
     # instances and the client attaches to a corpse pipe (EOF loop,
     # measured 2026-12-20). Direct run.sh launches had no sweep at all.
     (WINEPREFIX="${WINEPREFIX:-$HOME/.wine}" wineserver -k 2>/dev/null) || true
-    sleep 2
+    # Condition waits, not fixed sleeps (speed): poll until the
+    # server is actually gone (usually well under a second).
+    for _ in $(seq 1 30); do pgrep -f "[w]ineserver" >/dev/null 2>&1 || break; sleep 0.1; done
     if pgrep -f "[w]ineserver" >/dev/null 2>&1; then
       pkill -9 -f "[w]ineserver" 2>/dev/null || true
-      sleep 1
+      for _ in $(seq 1 20); do pgrep -f "[w]ineserver" >/dev/null 2>&1 || break; sleep 0.1; done
     fi
     if ! pgrep -f "[w]ineserver" >/dev/null 2>&1; then
       # Scoped to THIS user (review fix M27): the old glob removed
@@ -533,16 +547,16 @@ while kill -0 "$CLIENT_PID" 2>/dev/null; do
       break
     fi
   fi
-  sleep 2
+  sleep 0.5
 done
 # Replay flush grace: StarCraft writes the .rep on game end, but on a
 # manual exit there may be nothing new coming - waiting the full window
 # then just burns wall-clock (Escape took ~15s). Break early once the
 # game processes are gone and a short grace passes with no new replay;
 # a live game still gets the full window for a slow flush.
-REPLAY_WAIT_GRACE=3
+REPLAY_WAIT_GRACE=10
 REPLAY_DEAD_COUNT=0
-for _ in $(seq 1 20); do
+for _ in $(seq 1 100); do
   CUR_REP="$(ls -t "$REPLAYS_DIR"/*.rep 2>/dev/null | head -1 || true)"
   if [ -n "${CUR_REP:-}" ] && [ "$CUR_REP" != "${PRE_REP:-}" ]; then break; fi
   if ! kill -0 "${SC_PID:-x}" 2>/dev/null && ! kill -0 "${CHAOS_PID:-x}" 2>/dev/null; then
@@ -553,7 +567,7 @@ for _ in $(seq 1 20); do
   else
     REPLAY_DEAD_COUNT=0
   fi
-  sleep 1
+  sleep 0.2
 done
 ls -lt "$REPLAYS_DIR"/ 2>/dev/null | head -3
 say "Client JVM exit, killing SC & ChaosLauncher."

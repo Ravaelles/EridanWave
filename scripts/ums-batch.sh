@@ -292,7 +292,7 @@ run_one() {
   END=$(( $(date +%s) + TIMEOUT ))
   while kill -0 "$RUN_PID" 2>/dev/null; do
     [ "$(date +%s)" -ge "$END" ] && break
-    sleep 5
+    sleep 1
   done
   if kill -0 "$RUN_PID" 2>/dev/null; then
     echo "[ums-batch] TIMEOUT after ${TIMEOUT}s, killing (INCONCLUSIVE)"
