@@ -5,6 +5,8 @@ import Lifecycle.With
 import Macro.Facts.MacroFacts
 import Mathematics.Maff
 import Micro.Actions.Action
+import Micro.Actions.Combat.Decisionmaking.Combat
+import Micro.Actions.Combat.Maneuvering.HoldToShoot
 import Micro.Agency.{Commander, UnitBehavior}
 import Micro.Coordination.Pathing.MicroPathing
 import Micro.Coordination.Pushing.TrafficPriorities
@@ -47,6 +49,14 @@ object BeDragoonVsSlowlot extends Action with UnitBehavior {
     val hitsLeft  = unit.totalHealth / 14
     val safety    = buffer + hitsLeft
 
+    // Vector hold race v2 (owner order 2026-12-27): this brain owns
+    // the early-PvP zealot duel, so the Combat plant never sees
+    // those frames. When the race says the gun beats the arrival,
+    // plant here: attack now when nearly ready and in reach, else
+    // stop and take the shot on arrival instead of the margin
+    // step-in below donating closing distance every volley.
+    if (Combat.holdToShootV2Enabled && holdShotSlowlotPlant(unit)) return
+
     unit.agent.escalatePriority(
       ?(safety < 3, TrafficPriorities.Shove,
       ?(safety < 5, TrafficPriorities.Bump,
@@ -82,6 +92,42 @@ object BeDragoonVsSlowlot extends Action with UnitBehavior {
     } else {
       retreat(unit)
     }
+  }
+
+  /** V2 plant claim for the slowlot duel: nearest hittable threat
+    * committed head-on, gun ready before its speed-scaled arrival.
+    * Claims the frame (attack or stop sleeps the hull); false
+    * leaves the margin logic untouched. */
+  private def holdShotSlowlotPlant(unit: FriendlyUnitInfo): Boolean = {
+    val chaser = Maff.minBy(
+      unit.matchups.threats.view.filter(t => t.alive && ! t.flying && t.canAttack(unit)))(
+      t => unit.pixelDistanceEdge(t))
+    val plant = chaser.exists { t =>
+      val approachRaw = t.speedApproaching(unit.pixel)
+      val closing = math.max(0.0, approachRaw - 0.25)
+      HoldToShoot.alignedApproach(approachRaw, t.speed) &&
+        HoldToShoot.shouldStandRace(
+          gapPx = unit.pixelDistanceEdge(t),
+          effectiveRangePx = unit.pixelRangeAgainst(t) +
+            HoldToShoot.approachBonusPx(closing, t.topSpeed),
+          cooldownLeft = unit.cooldownLeft,
+          latencyFrames = With.latency.latencyFrames,
+          enemyApproachPxPerFrame = closing,
+          ourTowardEnemyPxPerFrame = unit.speedApproaching(t.pixel),
+          brakingFrames = HoldToShoot.brakingFrames,
+          holdMarginFrames = HoldToShoot.holdMarginFrames)
+    }
+    if ( ! plant) return false
+
+    val target = chaser.get
+    unit.agent.toAttack = Some(target)
+    unit.agent.act("HoldShot")
+    if (unit.cooldownLeft <= HoldToShoot.attackCooldownFrames && unit.inRangeToAttack(target))
+      Commander.attack(unit)
+    else
+      Commander.stop(unit)
+
+    true
   }
 
   def retreat(unit: FriendlyUnitInfo): Unit = {

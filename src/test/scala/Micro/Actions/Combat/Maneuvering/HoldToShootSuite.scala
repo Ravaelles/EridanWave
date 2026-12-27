@@ -80,4 +80,78 @@ class HoldToShootSuite extends AnyFunSuite {
   // effectiveRange/entersEarly/releasesEarly stayed behind in the
   // old tree: no production consumer here (review fix - dead
   // kernels deleted with their rows).
+
+  // ---- vector race v2 (owner order 2026-12-27): both velocity
+  // components along the gap axis, braking allowance, alignment ----
+
+  test("v2 knobs are the owner-order values") {
+    assert(HoldToShoot.brakingFrames == 4)
+    assert(HoldToShoot.alignmentCosMin == 0.5)
+  }
+
+  test("the race accounts for our own motion during braking") {
+    // Stopped us, head-on zealot: arrival after the braking allowance.
+    assert(HoldToShoot.shouldStandRace(
+      gapPx = 300, effectiveRangePx = 128, cooldownLeft = 0, latencyFrames = 3,
+      enemyApproachPxPerFrame = 4, ourTowardEnemyPxPerFrame = 0,
+      brakingFrames = 4, holdMarginFrames = 5))
+    // Fleeing at the chaser's exact speed: relative closing is zero
+    // NOW, but post-stop arrival is finite and the gun beats it.
+    assert(HoldToShoot.shouldStandRace(
+      gapPx = 300, effectiveRangePx = 128, cooldownLeft = 0, latencyFrames = 3,
+      enemyApproachPxPerFrame = 4, ourTowardEnemyPxPerFrame = -4,
+      brakingFrames = 4, holdMarginFrames = 5))
+    // Charging in on a long cooldown: braking eats the gap and the
+    // gun cannot be ready - never plant.
+    assert( ! HoldToShoot.shouldStandRace(
+      gapPx = 200, effectiveRangePx = 128, cooldownLeft = 30, latencyFrames = 3,
+      enemyApproachPxPerFrame = 4, ourTowardEnemyPxPerFrame = 4,
+      brakingFrames = 4, holdMarginFrames = 5))
+  }
+
+  test("arrival during braking needs a loaded gun") {
+    assert(HoldToShoot.shouldStandRace(
+      gapPx = 120, effectiveRangePx = 128, cooldownLeft = 0, latencyFrames = 3,
+      enemyApproachPxPerFrame = 4, ourTowardEnemyPxPerFrame = 0,
+      brakingFrames = 4, holdMarginFrames = 5))
+    assert( ! HoldToShoot.shouldStandRace(
+      gapPx = 120, effectiveRangePx = 128, cooldownLeft = 8, latencyFrames = 3,
+      enemyApproachPxPerFrame = 4, ourTowardEnemyPxPerFrame = 0,
+      brakingFrames = 4, holdMarginFrames = 5))
+  }
+
+  test("a runner or a receding chaser never plants the race") {
+    assert( ! HoldToShoot.shouldStandRace(
+      gapPx = 300, effectiveRangePx = 128, cooldownLeft = 0, latencyFrames = 3,
+      enemyApproachPxPerFrame = 0, ourTowardEnemyPxPerFrame = 0,
+      brakingFrames = 4, holdMarginFrames = 5))
+    assert( ! HoldToShoot.shouldStandRace(
+      gapPx = 300, effectiveRangePx = 128, cooldownLeft = 0, latencyFrames = 3,
+      enemyApproachPxPerFrame = -2, ourTowardEnemyPxPerFrame = 0,
+      brakingFrames = 4, holdMarginFrames = 5))
+  }
+
+  test("readiness boundary: ready in time plants, one frame late kites") {
+    // gap 200, eff 128, braking 0: reachIn = 72/4 = 18 frames.
+    assert(HoldToShoot.shouldStandRace(
+      gapPx = 200, effectiveRangePx = 128, cooldownLeft = 10, latencyFrames = 0,
+      enemyApproachPxPerFrame = 4, ourTowardEnemyPxPerFrame = 0,
+      brakingFrames = 0, holdMarginFrames = 5))
+    assert( ! HoldToShoot.shouldStandRace(
+      gapPx = 200, effectiveRangePx = 128, cooldownLeft = 20, latencyFrames = 0,
+      enemyApproachPxPerFrame = 4, ourTowardEnemyPxPerFrame = 0,
+      brakingFrames = 0, holdMarginFrames = 5))
+  }
+
+  test("the generic closer potshot reads reach+bonus, cooldown and alignment") {
+    // Head-on closer inside reach + 1.5 tiles (48px past 128).
+    assert(HoldToShoot.shouldPotshotCloser(176, 128, 4, enemyApproachPxPerFrame = 4, enemySpeedPxPerFrame = 4))
+    assert( ! HoldToShoot.shouldPotshotCloser(177, 128, 4, enemyApproachPxPerFrame = 4, enemySpeedPxPerFrame = 4))
+    assert( ! HoldToShoot.shouldPotshotCloser(100, 128, 5, enemyApproachPxPerFrame = 4, enemySpeedPxPerFrame = 4))
+    // Sideways passer: approach is a quarter of its speed - no plant.
+    assert( ! HoldToShoot.shouldPotshotCloser(100, 128, 0, enemyApproachPxPerFrame = 1, enemySpeedPxPerFrame = 4))
+    // Boundary alignment (half speed straight at us) still draws fire.
+    assert(HoldToShoot.shouldPotshotCloser(100, 128, 0, enemyApproachPxPerFrame = 4, enemySpeedPxPerFrame = 8))
+    assert( ! HoldToShoot.shouldPotshotCloser(100, 128, 0, enemyApproachPxPerFrame = 0, enemySpeedPxPerFrame = 0))
+  }
 }

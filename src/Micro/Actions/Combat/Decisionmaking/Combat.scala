@@ -88,7 +88,23 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       val gapPx = unit.pixelDistanceEdge(c)
       val closing = math.max(0.0, c.speedApproaching(unit.pixel) - 0.25)
       val facingUs = closing > 0
-      if (Terran.Vulture(c))
+      if (Combat.holdToShootV2Enabled && ! Terran.Vulture(c)) {
+        // Vector race v2: our own velocity component joins the
+        // enemy's (signed), braking allowance inside the kernel,
+        // alignment gate against sideways passers.
+        val approachRaw = c.speedApproaching(unit.pixel)
+        HoldToShoot.alignedApproach(approachRaw, c.speed) &&
+          HoldToShoot.shouldStandRace(
+            gapPx = gapPx,
+            effectiveRangePx = unit.pixelRangeAgainst(c) +
+              HoldToShoot.approachBonusPx(closing, c.topSpeed),
+            cooldownLeft = unit.cooldownLeft,
+            latencyFrames = With.latency.latencyFrames,
+            enemyApproachPxPerFrame = closing,
+            ourTowardEnemyPxPerFrame = unit.speedApproaching(c.pixel),
+            brakingFrames = HoldToShoot.brakingFrames,
+            holdMarginFrames = HoldToShoot.holdMarginFrames)
+      } else if (Terran.Vulture(c))
         HoldToShoot.shouldStandVsVulture(
           distPx = gapPx,
           rangePx = unit.pixelRangeAgainst(c),
@@ -878,6 +894,15 @@ object Combat {
     * @ab ERIDANWAVE_WOUNDED_KITE (ums-batch --ab=ERIDANWAVE_WOUNDED_KITE) */
   lazy val woundedKiteEnabled: Boolean =
     scala.sys.env.get("ERIDANWAVE_WOUNDED_KITE").contains("1")
+
+  /** A/B gate for the vector hold-to-shoot race v2 (owner order
+    * 2026-12-27): both velocity components along the gap axis plus
+    * a braking allowance in the plant race, and the potshot case
+    * widened from vultures to any aligned ground closer. Unset/0 =
+    * shipped v1 behavior.
+    * @ab ERIDANWAVE_HOLD_TO_SHOOT_V2 (ums-batch --ab=ERIDANWAVE_HOLD_TO_SHOOT_V2) */
+  lazy val holdToShootV2Enabled: Boolean =
+    scala.sys.env.get("ERIDANWAVE_HOLD_TO_SHOOT_V2").contains("1")
 
   // Hold-to-shoot gate removed at promotion (2026-12-27): minimap
   // A/B batches (fresh games only) read B-on 20W-0L vs A 19W-1L

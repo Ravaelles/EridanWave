@@ -71,7 +71,7 @@ def game_stats(shots_path, summary):
             summary_row = row
             break
 
-    return {
+    stats = {
         "slug": slug,
         "first_frame": median(first_frames),
         "first_dist": median(first_dists),
@@ -81,6 +81,8 @@ def game_stats(shots_path, summary):
         "last_frame": last_frame,
         "summary": summary_row,
     }
+
+    return stats
 
 
 def collect(batch_dir):

@@ -1,7 +1,7 @@
 package Micro.Actions.Combat.Maneuvering
 
 import Mathematics.Maff
-import Micro.Actions.Combat.Decisionmaking.Techniques
+import Micro.Actions.Combat.Decisionmaking.{Combat, Techniques}
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import ProxyBwapi.UnitTracking.AliveEnemyTargets
@@ -12,13 +12,17 @@ import ProxyBwapi.UnitTracking.AliveEnemyTargets
  * must die first, regardless of anything else the unit is doing -
  * even retreating. Cases, in claim order:
  *
- * 1. Dragoon vs Vulture (owner order 2026-12-27): a dragoon whose
- *    gun is essentially ready shoots an in-reach closing vulture
- *    NOW, instead of waiting for the Fallback potshot's
+ * 1. Dragoon vs closer (owner order 2026-12-27): a dragoon whose
+ *    gun is essentially ready shoots a closing vulture NOW,
+ *    instead of waiting for the Fallback potshot's
  *    ready-for-attack-order window, which a fast edge-of-range
  *    vulture slips between volleys (Hao Pan traces). Narrow by
- *    construction: dragoons only, near-ready gun only, ground
- *    vultures only. Kernel: HoldToShoot.shouldPotshotVulture.
+ *    construction: dragoons only, near-ready gun only. Kernel:
+ *    HoldToShoot.shouldPotshotVulture. The v2 generalization
+ *    (ERIDANWAVE_HOLD_TO_SHOOT_V2) widens the victim set to any
+ *    aligned ground warrior closer (zealot, ling, vulture,
+ *    dragoon) via shouldPotshotCloser - same reach+bonus test,
+ *    alignment in place of the vulture facing boolean.
  * 2. The prey ladder (CrucialAirSnipe): Scourge, Carrier, Science
  *    Vessel, Battlecruiser, Wraith, detected Observer, Reaver,
  *    Dark Templar, High Templar - each half walks its victim down
@@ -66,9 +70,9 @@ object AlwaysAttackInRange {
     if (hits.isEmpty) return false
 
     // Ladder first (review fix): a suicidal Scourge outranks the
-    // vulture potshot - the vulture case only spends frames the
+    // closer potshot - the closer case only spends frames the
     // ladder declined (no prey pick, or the duel owns Fight).
-    preyLadder(unit, hits) || dragoonVsVulture(unit, hits)
+    preyLadder(unit, hits) || dragoonVsCloser(unit, hits)
   }
 
   private def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
@@ -76,7 +80,9 @@ object AlwaysAttackInRange {
 
   private def anyPreyPresent(unit: FriendlyUnitInfo): Boolean =
     unit.matchups.enemies.exists(e => e.alive &&
-      (allPrey.exists(_.matches(e)) || (Protoss.Dragoon(unit) && Terran.Vulture(e))))
+      (allPrey.exists(_.matches(e)) ||
+        (Protoss.Dragoon(unit) && Terran.Vulture(e)) ||
+        (Protoss.Dragoon(unit) && Combat.holdToShootV2Enabled && ! e.flying && e.unitClass.isWarrior)))
 
   private def hitsOf(unit: FriendlyUnitInfo): Seq[UnitInfo] =
     unit.matchups.targets.view.filter(t => AliveEnemyTargets.isValidTargetFor(unit, t)).toSeq
@@ -96,14 +102,29 @@ object AlwaysAttackInRange {
     * stops the hull BEFORE entry, so the volley lands on arrival
     * instead of donating the shot window. Commander.attack's own
     * ready-for-order projection decides fire-vs-close inside. */
-  private def dragoonVsVulture(unit: FriendlyUnitInfo, hits: Seq[UnitInfo]): Boolean = {
+  private def dragoonVsCloser(unit: FriendlyUnitInfo, hits: Seq[UnitInfo]): Boolean = {
     if ( ! Protoss.Dragoon(unit) || ! duelWillNotRun(unit)) return false
 
-    val candidates = hits.filter(t => Terran.Vulture(t) && HoldToShoot.shouldPotshotVulture(
-      distPx = unit.pixelDistanceEdge(t),
-      ownRangePx = unit.pixelRangeAgainst(t),
-      cooldownLeft = unit.cooldownLeft,
-      foeFacingUs = t.speedApproaching(unit) > 0))
+    def isVulturePotshot(t: UnitInfo): Boolean =
+      Terran.Vulture(t) && HoldToShoot.shouldPotshotVulture(
+        distPx = unit.pixelDistanceEdge(t),
+        ownRangePx = unit.pixelRangeAgainst(t),
+        cooldownLeft = unit.cooldownLeft,
+        foeFacingUs = t.speedApproaching(unit) > 0)
+
+    // V2 generalization: any aligned ground warrior closer draws
+    // the same reach+bonus shot (kernel alignment gate replaces
+    // the facing boolean; buildings and workers never qualify).
+    def isCloserPotshot(t: UnitInfo): Boolean =
+      Combat.holdToShootV2Enabled && ! t.flying && t.unitClass.isWarrior && t.canAttack(unit) &&
+        HoldToShoot.shouldPotshotCloser(
+          distPx = unit.pixelDistanceEdge(t),
+          ownRangePx = unit.pixelRangeAgainst(t),
+          cooldownLeft = unit.cooldownLeft,
+          enemyApproachPxPerFrame = t.speedApproaching(unit.pixel),
+          enemySpeedPxPerFrame = t.speed)
+
+    val candidates = hits.filter(t => isVulturePotshot(t) || isCloserPotshot(t))
     NearestShot.pick(candidates, (t: UnitInfo) => unit.pixelDistanceEdge(t)).exists { pick: UnitInfo =>
       // Register like the ladder does (review fix): NearestShot.take
       // alone leaves a stale agent.toAttack for Combat's next frame

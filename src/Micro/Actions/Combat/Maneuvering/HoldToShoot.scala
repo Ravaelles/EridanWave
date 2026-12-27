@@ -36,6 +36,16 @@ object HoldToShoot {
   /** Extra frames of arrival lead required to stand (order-issue slop). */
   val holdMarginFrames: Int = 5
 
+  /** Frames our hull keeps its velocity while braking to a plant
+    * (v2 race): the gap keeps closing through them. Tuned at 4 -
+    * dragoon stops are fast in BW, the hold margin covers slop. */
+  val brakingFrames: Int = 4
+
+  /** Minimum head-on alignment (cosine of enemy velocity to the gap
+    * axis) for a closer to count as committed to our position: a
+    * sideways passer must never plant us (v2 race and potshot). */
+  val alignmentCosMin: Double = 0.5
+
   /** Cooldown at or below which a Dragoon fires instead of kiting.
     * Owner order 2026-12-27 sets 4 (the old tree shipped 5; same
     * value as CrucialAirSnipe.dtCooldownFrames by coincidence of
@@ -132,6 +142,61 @@ object HoldToShoot {
     // and a cooling one kites - latency delays the order, it
     // never unloads the gun, so it must not veto the hold.
     if (reachIn <= 0) return cooldownLeft <= 0
+
+    reachIn >= readyIn + holdMarginFrames
+  }
+
+  /**
+   * Head-on alignment (v2): the enemy's closing component along
+   * the gap axis against its full speed. A committed chaser runs
+   * this at ~1; a sideways passer at ~0. Speed zero never aligns.
+   */
+  def alignedApproach(enemyApproachPxPerFrame: Double, enemySpeedPxPerFrame: Double): Boolean =
+    enemySpeedPxPerFrame > 0 && enemyApproachPxPerFrame >= alignmentCosMin * enemySpeedPxPerFrame
+
+  /**
+   * Generic closer potshot (v2, pure numbers): like
+   * shouldPotshotVulture but kind-blind - the caller feeds the
+   * enemy's approach component and full speed; alignment replaces
+   * the vulture facing boolean.
+   */
+  def shouldPotshotCloser(
+      distPx: Double,
+      ownRangePx: Double,
+      cooldownLeft: Int,
+      enemyApproachPxPerFrame: Double,
+      enemySpeedPxPerFrame: Double): Boolean =
+    alignedApproach(enemyApproachPxPerFrame, enemySpeedPxPerFrame) &&
+      cooldownLeft <= attackCooldownFrames &&
+      distPx <= ownRangePx + potshotBonusTiles * 32.0
+
+  /**
+   * Vector hold race (v2, pure numbers): both velocity components
+   * along the gap axis. Planting stops us over brakingFrames
+   * (our signed component decays linearly, average half); after
+   * the stop the enemy closes at its approach component. Stand
+   * when the gun is ready (cooldown + latency + margin) before
+   * the enemy reaches effective range. Arrival during braking
+   * needs a loaded gun, exactly like shouldStand's inside branch.
+   */
+  def shouldStandRace(
+      gapPx: Double,
+      effectiveRangePx: Double,
+      cooldownLeft: Int,
+      latencyFrames: Int,
+      enemyApproachPxPerFrame: Double,
+      ourTowardEnemyPxPerFrame: Double,
+      brakingFrames: Int,
+      holdMarginFrames: Int): Boolean = {
+    if (enemyApproachPxPerFrame <= 0) return false
+
+    val shrinkDuringBraking =
+      enemyApproachPxPerFrame * brakingFrames + ourTowardEnemyPxPerFrame * brakingFrames / 2.0
+    val gapAfterBraking = gapPx - shrinkDuringBraking
+    if (gapAfterBraking <= effectiveRangePx) return cooldownLeft <= 0
+
+    val reachIn = brakingFrames + (gapAfterBraking - effectiveRangePx) / enemyApproachPxPerFrame
+    val readyIn = cooldownLeft + latencyFrames
 
     reachIn >= readyIn + holdMarginFrames
   }
