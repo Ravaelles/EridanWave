@@ -64,6 +64,23 @@ the mistakes with the tests. For every suite, before trusting it:
   tools.md.
 - Then the long tail by ascending missing-import count, one
   class at a time, compile-verdict before and after each batch.
+- Batch 2026-12-27 (smallest-first triage): ObserverScoutSuite
+  LANDED adapted to this tree's BeDetector.scoutPost kernels
+  (same geometry doctrine, this tree's names). DROPPED with
+  reasons (old-branch-only kernels; the analogous local kernels
+  are already pinned where they exist): ArbiterFleeSuite
+  (fleeMarginTiles - ours is the shieldWound/entangled gate,
+  pinned in BeArbiterSuite), ZealotFallbackSuite (object absent;
+  zealotFallbackApplies pinned in CombatFormationSettleSuite),
+  ZealotPumpSuite (object absent; stopsZealotProduction pinned
+  in MacroCountingSuite), PumpWorkersSuite (capTotal semantics
+  differ from pumpWorkers' formula - porting would pin a wrong
+  spec), ResearchBankedSuite / RecoveryGasSuite / GasMiningSuite
+  / NoKiteBuildingsSuite / TechCooldownsSuite / CloakPolicySuite
+  / GroupCentroidSuite / SuicidePsionicSuite /
+  AvoidDangerousUnitsSuite (subjects absent in this tree).
+  Inventory at triage: 470 suites in EriWave2 not present here;
+  the tail stays long - pick by subject-existence, not size.
 
 ## Per-batch ritual
 

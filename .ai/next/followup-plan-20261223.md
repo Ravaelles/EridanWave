@@ -310,6 +310,12 @@ cherryvis-port.md deferred list: monitor escort, tracker deaths,
 setClient - port per call site only where the holding code exists
 in the same shape here.
 
+VERDICT 2026-12-27 (verified in code, nothing to port): monitor
+escort (MonitorEscort.act logs "Escorting attack squad"), tracker
+deaths (UnitTracker.noteDeathBalance logs "Died (...)") and
+setClient (CherryVis.noteOwner manager/task channels) all exist
+in this tree already. Closed.
+
 ## 6. Test migration (background queue)
 
 Continue class-by-class per test-migration.md (production class
