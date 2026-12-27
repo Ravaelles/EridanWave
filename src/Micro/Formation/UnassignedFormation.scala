@@ -109,7 +109,8 @@ object UnassignedFormation {
     * on top of the earlier dressing metrics: arrivals <=48px
     * 370 vs 103, median slot distance 58px vs 104px in the
     * single-game ALL-log A/B). ERIDANWAVE_TANGENT_ASSIGN=0
-    * restores greedy+loyalty for A/B arms. */
+    * restores greedy+loyalty for A/B arms.
+    * @ab ERIDANWAVE_TANGENT_ASSIGN (ums-batch --ab=ERIDANWAVE_TANGENT_ASSIGN) */
   lazy val tangentEnabled: Boolean =
     ! scala.sys.env.get("ERIDANWAVE_TANGENT_ASSIGN").contains("0")
 

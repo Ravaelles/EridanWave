@@ -856,13 +856,15 @@ object Combat {
   val woundedKiteMinCooldown: Int = 7
 
   /** A/B gate for the wounded-dragoon kite (ums-batch --ab): env set
-    * by the batch arm, read once. Unset/0 = current behavior. */
+    * by the batch arm, read once. Unset/0 = current behavior.
+    * @ab ERIDANWAVE_WOUNDED_KITE (ums-batch --ab=ERIDANWAVE_WOUNDED_KITE) */
   lazy val woundedKiteEnabled: Boolean =
     scala.sys.env.get("ERIDANWAVE_WOUNDED_KITE").contains("1")
 
   /** A/B gate for the hold-to-shoot plant (ums-batch --ab on
     * minimaps): env set by the batch arm, read once. Default OFF
-    * until the minimap A/B promotes it (over-braking risk). */
+    * until the minimap A/B promotes it (over-braking risk).
+    * @ab ERIDANWAVE_HOLD_TO_SHOOT (ums-batch --ab=ERIDANWAVE_HOLD_TO_SHOOT) */
   lazy val holdToShootEnabled: Boolean =
     scala.sys.env.get("ERIDANWAVE_HOLD_TO_SHOOT").contains("1")
 
