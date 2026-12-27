@@ -89,6 +89,13 @@ the mistakes with the tests. For every suite, before trusting it:
   in PylonPlacementSuite); SpiderMineSnipingSuite DROPPED
   (sidestep/crowdedMine doctrine absent - local DT mine leg is
   seam code in BeDarkTemplar, pinned by BeDarkTemplarSuite).
+- Batch 2026-12-27 (third/fourth): ReaverShuttleStaticAttackSuite
+  + TargetFilterFocusSuite + ConvertBWAPISuite (adapted to
+  ancestor angle semantics) + OverlordSnipeSuite (adapted to the
+  8-tile combat-presence boolean) + ReaverShuttleGatesSuite
+  (StaticAttack rows only; Ferry/Pair/Reboard absent here)
+  LANDED. WorkerThreatFleeSuite DROPPED (subject absent; DT
+  kernels already pinned by WorkerAvoidDTSuite).
 
 ## Per-batch ritual
 
