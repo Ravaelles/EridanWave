@@ -7,8 +7,9 @@ import org.scalatest.funsuite.AnyFunSuite
 
 /**
  * Hold-to-shoot generalization (owner order 2026-12-27): the
- * production v2 seam (Combat.holdToShootAgrees + the widened
- * closer potshot) mirrored by pilots against four committed
+ * production v2 seam (Combat.holdToShootAgrees race; the kind-blind
+ * potshot widening was later reverted - AlwaysAttack is special
+ * victims only) mirrored by pilots against four committed
  * chasers - slow zealot, speedling, vulture, enemy dragoon.
  * Treated pilot races both velocity components with a braking
  * allowance (it keeps its velocity for brakingFrames after the
@@ -105,21 +106,6 @@ class DragoonHoldGeneralizationSuite extends AnyFunSuite with StarEngineSuite {
         if (brakingLeft == 0) planted = true
 
         return MoveTo(brakeX, brakeY)
-      }
-
-      // Widened potshot mirror (AlwaysAttackInRange v2): aligned
-      // closer inside reach+bonus with a near-ready gun draws a
-      // standing attack order - the hull holds at the boundary.
-      if (treated && HoldToShoot.shouldPotshotCloser(
-          distPx = center,
-          ownRangePx = rangePx,
-          cooldownLeft = me.cooldownLeft,
-          enemyApproachPxPerFrame = enemyApproachRaw,
-          enemySpeedPxPerFrame = foe.speed)) {
-        plants += 1
-        planted = true
-
-        return Hold
       }
 
       if (treated && planted) {

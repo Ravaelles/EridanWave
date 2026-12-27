@@ -160,22 +160,6 @@ object HoldToShoot {
     enemySpeedPxPerFrame > 0 && enemyApproachPxPerFrame >= alignmentCosMin * enemySpeedPxPerFrame
 
   /**
-   * Generic closer potshot (v2, pure numbers): like
-   * shouldPotshotVulture but kind-blind - the caller feeds the
-   * enemy's approach component and full speed; alignment replaces
-   * the vulture facing boolean.
-   */
-  def shouldPotshotCloser(
-      distPx: Double,
-      ownRangePx: Double,
-      cooldownLeft: Int,
-      enemyApproachPxPerFrame: Double,
-      enemySpeedPxPerFrame: Double): Boolean =
-    alignedApproach(enemyApproachPxPerFrame, enemySpeedPxPerFrame) &&
-      cooldownLeft <= attackCooldownFrames &&
-      distPx <= ownRangePx + potshotBonusTiles * 32.0
-
-  /**
    * Rendezvous aim range (pure pixels, owner calibration
    * 2026-12-27): weapon range plus aimFrames of enemy closure.
    * Positive aims outside weapon range (stop farther out, wait

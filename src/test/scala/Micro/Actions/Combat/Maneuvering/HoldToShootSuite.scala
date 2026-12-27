@@ -158,15 +158,8 @@ class HoldToShootSuite extends AnyFunSuite {
     assert(HoldToShoot.aimRangePx(128, closingPxPerFrame = 0, aimFrames = -1) == 128.0)
   }
 
-  test("the generic closer potshot reads reach+bonus, cooldown and alignment") {
-    // Head-on closer inside reach + 1.5 tiles (48px past 128).
-    assert(HoldToShoot.shouldPotshotCloser(176, 128, 4, enemyApproachPxPerFrame = 4, enemySpeedPxPerFrame = 4))
-    assert( ! HoldToShoot.shouldPotshotCloser(177, 128, 4, enemyApproachPxPerFrame = 4, enemySpeedPxPerFrame = 4))
-    assert( ! HoldToShoot.shouldPotshotCloser(100, 128, 5, enemyApproachPxPerFrame = 4, enemySpeedPxPerFrame = 4))
-    // Sideways passer: approach is a quarter of its speed - no plant.
-    assert( ! HoldToShoot.shouldPotshotCloser(100, 128, 0, enemyApproachPxPerFrame = 1, enemySpeedPxPerFrame = 4))
-    // Boundary alignment (half speed straight at us) still draws fire.
-    assert(HoldToShoot.shouldPotshotCloser(100, 128, 0, enemyApproachPxPerFrame = 4, enemySpeedPxPerFrame = 8))
-    assert( ! HoldToShoot.shouldPotshotCloser(100, 128, 0, enemyApproachPxPerFrame = 0, enemySpeedPxPerFrame = 0))
-  }
+  // shouldPotshotCloser (kind-blind closer potshot) deleted with
+  // its seam widening (owner order 2026-12-27, BetaStar trace:
+  // AlwaysAttack at ordinary units is fatal - special victims
+  // only). alignedApproach stays for the race gates.
 }
