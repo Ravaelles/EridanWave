@@ -46,12 +46,20 @@ class FightOrFleeSuite extends AnyFunSuite {
     // enemy static the hull stays in - judgment and retreat legs
     // stand down until the building falls or the hull does.
     assert(FightOrFlee.staticCommitTiles == 2.5)
-    assert(FightOrFlee.staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles = 2.49))
-    assert(FightOrFlee.staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles = 0.0))
-    assert( ! FightOrFlee.staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles = 2.5))
-    assert( ! FightOrFlee.staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles = Double.PositiveInfinity))
+    assert(FightOrFlee.staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles = 2.49, totalHp = 50))
+    assert(FightOrFlee.staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles = 0.0, totalHp = 50))
+    assert( ! FightOrFlee.staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles = 2.5, totalHp = 50))
+    assert( ! FightOrFlee.staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles = Double.PositiveInfinity, totalHp = 50))
     // ranged hulls keep their judgment: kiting is their job
-    assert( ! FightOrFlee.staticCommitApplies(isMeleeWarrior = false, nearestStaticTiles = 1.0))
+    assert( ! FightOrFlee.staticCommitApplies(isMeleeWarrior = false, nearestStaticTiles = 1.0, totalHp = 50))
+    // Health ceiling (owner order 2026-12-27): above 50 totalHp
+    // the suicide bond stands down even at point blank - a
+    // healthy zealot (160) retreats normally instead of Brawling
+    // to death against the static line; at exactly 50 it holds.
+    assert(FightOrFlee.suicideMaxTotalHp == 50)
+    assert(FightOrFlee.staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles = 0.0, totalHp = 50))
+    assert( ! FightOrFlee.staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles = 0.0, totalHp = 51))
+    assert( ! FightOrFlee.staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles = 0.0, totalHp = 160))
   }
 
   test("a retreat cannot end inside fifty frames while threats remain and no static commit holds") {
@@ -125,11 +133,17 @@ class FightOrFleeSuite extends AnyFunSuite {
     // swings on it - retreat verdicts flicker it off the wall
     // face for free damage. The wider static-commit (2.5 tiles
     // vs defenses) stays the outer ring; this is the inner one.
-    assert(FightOrFlee.suicideVsBuildingApplies(isMeleeWarrior = true, nearestEnemyBuildingTiles = 0.5))
-    assert(FightOrFlee.suicideVsBuildingApplies(isMeleeWarrior = true, nearestEnemyBuildingTiles = 0.0))
-    assert( ! FightOrFlee.suicideVsBuildingApplies(isMeleeWarrior = true, nearestEnemyBuildingTiles = 0.51))
-    assert( ! FightOrFlee.suicideVsBuildingApplies(isMeleeWarrior = true, nearestEnemyBuildingTiles = Double.PositiveInfinity))
-    assert( ! FightOrFlee.suicideVsBuildingApplies(isMeleeWarrior = false, nearestEnemyBuildingTiles = 0.0))
+    assert(FightOrFlee.suicideVsBuildingApplies(isMeleeWarrior = true, nearestEnemyBuildingTiles = 0.5, totalHp = 50))
+    assert(FightOrFlee.suicideVsBuildingApplies(isMeleeWarrior = true, nearestEnemyBuildingTiles = 0.0, totalHp = 50))
+    assert( ! FightOrFlee.suicideVsBuildingApplies(isMeleeWarrior = true, nearestEnemyBuildingTiles = 0.51, totalHp = 50))
+    assert( ! FightOrFlee.suicideVsBuildingApplies(isMeleeWarrior = true, nearestEnemyBuildingTiles = Double.PositiveInfinity, totalHp = 50))
+    assert( ! FightOrFlee.suicideVsBuildingApplies(isMeleeWarrior = false, nearestEnemyBuildingTiles = 0.0, totalHp = 50))
+    // Health ceiling (owner order 2026-12-27): healthy hulls keep
+    // the normal retreat against buildings - only crippled hulls
+    // (<= 50 totalHp) finish the building at the wall.
+    assert(FightOrFlee.suicideVsBuildingApplies(isMeleeWarrior = true, nearestEnemyBuildingTiles = 0.0, totalHp = 50))
+    assert( ! FightOrFlee.suicideVsBuildingApplies(isMeleeWarrior = true, nearestEnemyBuildingTiles = 0.0, totalHp = 51))
+    assert( ! FightOrFlee.suicideVsBuildingApplies(isMeleeWarrior = true, nearestEnemyBuildingTiles = 0.0, totalHp = 160))
   }
 
   test("a healthy reaver behind the centroid does not retreat from a fight it is not in") {

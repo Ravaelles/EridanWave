@@ -338,6 +338,16 @@ object FightOrFlee extends Action {
       .filter(e => e.alive && e.unitClass.isFlyer && ! e.unitClass.isBuilding && e.unitClass.attacksGround)
       .map(unit.pixelDistanceEdge(_) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
 
+  /** Suicide-behavior health ceiling, in total hit points (owner
+    * order 2026-12-27, Crona f11490 trace: a healthy zealot went
+    * Approach -> Brawl -> Died against the static line).
+    * Above it, a hull does not fight buildings to the death -
+    * StaticCommit and SuicideVsBuilding both stand down and the
+    * normal judgment retreat owns the hull instead. At or below
+    * it the old sacrificial bonds hold: a crippled hull finishes
+    * the building rather than flickering off its wall. */
+  val suicideMaxTotalHp: Int = 50
+
   /** Static-commit radius, in edge tiles (owner order 2026-12-24). */
   val staticCommitTiles: Double = 2.5
 
@@ -345,9 +355,10 @@ object FightOrFlee extends Action {
     * warrior this close to enemy static defense fights to the
     * death - no approach/retreat oscillation at the static's range
     * edge. Stateless per frame: the bond holds exactly while the
-    * distance does (building falls or hull falls first). */
-  def staticCommitApplies(isMeleeWarrior: Boolean, nearestStaticTiles: Double): Boolean =
-    isMeleeWarrior && nearestStaticTiles < staticCommitTiles
+    * distance does (building falls or hull falls first), and only
+    * for hulls at or below the suicide health ceiling. */
+  def staticCommitApplies(isMeleeWarrior: Boolean, nearestStaticTiles: Double, totalHp: Int): Boolean =
+    isMeleeWarrior && totalHp <= suicideMaxTotalHp && nearestStaticTiles < staticCommitTiles
 
   /** Static-commit seam: melee warrior with a completed enemy
     * static defense that can shoot ground inside the commit radius.
@@ -360,7 +371,7 @@ object FightOrFlee extends Action {
     // conjunct already excluded them, the eager argument did not).
     if ( ! unit.unitClass.isWarrior || ! unit.unitClass.melee) return false
 
-    staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles(unit))
+    staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles(unit), unit.totalHp)
   }
 
   /** Retreat latch floor, in frames (owner order 2026-12-24). */
@@ -487,9 +498,10 @@ object FightOrFlee extends Action {
 
   /** SuicideVsBuilding kernel (pure tiles for the suite): a melee
     * warrior already at an enemy building's wall finishes it -
-    * no retreat verdict flickers it off the face. */
-  def suicideVsBuildingApplies(isMeleeWarrior: Boolean, nearestEnemyBuildingTiles: Double): Boolean =
-    isMeleeWarrior && nearestEnemyBuildingTiles <= suicideVsBuildingTiles
+    * no retreat verdict flickers it off the face. Healthy hulls
+    * (above suicideMaxTotalHp) keep the normal retreat instead. */
+  def suicideVsBuildingApplies(isMeleeWarrior: Boolean, nearestEnemyBuildingTiles: Double, totalHp: Int): Boolean =
+    isMeleeWarrior && totalHp <= suicideMaxTotalHp && nearestEnemyBuildingTiles <= suicideVsBuildingTiles
 
   /** SuicideVsBuilding seam (shared with Combat's guards). */
   def suicideVsBuilding(unit: FriendlyUnitInfo): Boolean = {
@@ -497,7 +509,7 @@ object FightOrFlee extends Action {
     // commit above - ranged/non-warrior hulls skip the building sweep.
     if ( ! unit.unitClass.isWarrior || ! unit.unitClass.melee) return false
 
-    suicideVsBuildingApplies(isMeleeWarrior = true, nearestEnemyBuildingTiles(unit))
+    suicideVsBuildingApplies(isMeleeWarrior = true, nearestEnemyBuildingTiles(unit), unit.totalHp)
   }
 
   private def nearestEnemyBuildingTiles(unit: FriendlyUnitInfo): Double =
