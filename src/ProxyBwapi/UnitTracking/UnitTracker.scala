@@ -84,7 +84,8 @@ final class UnitTracker {
         // buildings/munitions/unknown hulls log their decision row
         // but book no bounty - no class lookup needed here, and a
         // missing UnitInfo can no longer book by vacuous forall.
-        val total = Tactic.Missions.evaluation.KillCredits.noteKill(killerId, victim.unitClass)
+        val total = Tactic.Missions.evaluation.KillCredits.noteKill(
+          killerId, victim.unitClass, scarabs.reaverOfScarab(killerId))
         Debugging.CherryVis.CherryVis.decision(killerId,
           f"Killed ${Tactic.Missions.evaluation.KillCredits.shortName(victim.unitClass)} (${Math.round(total)} resources)")
       })
@@ -111,7 +112,9 @@ final class UnitTracker {
       birthAll()
       updateFriendly(bufferFriendly)
       // Births arrive before Reaver cooldowns are refreshed. Match launches afterwards.
-      newScarabs.foreach(scarabs.onUnitCreate(_, ours))
+      newScarabs.foreach(scarab =>
+        scarabs.onUnitCreate(scarab, ours)
+          .foreach(Tactic.Missions.evaluation.KillCredits.noteScarabLaunch))
       newScarabs.clear()
       updateForeign(bufferEnemy)
       updateForeign(bufferNeutral)

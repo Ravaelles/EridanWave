@@ -137,4 +137,31 @@ class KillCreditsSuite extends AnyFunSuite {
     assert(total == -UnitBounty.weightedOf(Protoss.DarkTemplar) + UnitBounty.weightedOf(Protoss.Zealot))
     assert(KillCredits.balanceOf(7) == total)
   }
+
+  test("credited owner: booked killer wins, scarab kills credit the launching Reaver (owner order 2026-12-27)") {
+    assert(KillCredits.creditedOwnerId(killerId = 7, killerBooked = true, scarabOwnerId = Some(9)).contains(7))
+    assert(KillCredits.creditedOwnerId(killerId = 42, killerBooked = false, scarabOwnerId = Some(9)).contains(9))
+    assert(KillCredits.creditedOwnerId(killerId = 42, killerBooked = false, scarabOwnerId = None).isEmpty)
+  }
+
+  test("scarab launches debit the parent Reaver; scarab kills credit it (owner order 2026-12-27)") {
+    KillCredits.reset()
+    KillCredits.noteBirthDebt(unitId = 9, Protoss.Reaver)
+    val birth = -UnitBounty.weightedOf(Protoss.Reaver)
+    assert(KillCredits.balanceOf(9) == birth)
+    // Two launches: each scarab costs its weighted price (75m).
+    KillCredits.noteScarabLaunch(reaverId = 9)
+    KillCredits.noteScarabLaunch(reaverId = 9)
+    assert(KillCredits.balanceOf(9) == birth - 2 * UnitBounty.weightedOf(Protoss.Scarab))
+    // Unbooked launch parents book nothing.
+    KillCredits.noteScarabLaunch(reaverId = 99)
+    assert(KillCredits.balanceOf(99) == 0.0)
+    // A scarab kill (killer id 42 = the scarab, owner 9) credits the Reaver.
+    val total = KillCredits.noteKill(killerId = 42, victimClass = Protoss.Zealot, scarabOwnerId = Some(9))
+    assert(total == birth - 2 * UnitBounty.weightedOf(Protoss.Scarab) + UnitBounty.weightedOf(Protoss.Zealot))
+    assert(KillCredits.balanceOf(9) == total)
+    // The scarab's own id never carries a line.
+    assert(KillCredits.balanceOf(42) == 0.0)
+    assert(KillCredits.summaryLines.exists(_.contains("balance Reaver")))
+  }
 }

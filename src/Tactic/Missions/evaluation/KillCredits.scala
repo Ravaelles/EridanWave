@@ -56,19 +56,46 @@ object KillCredits {
     if ( ! ids.contains(unitId)) order(unitClass) = ids :+ unitId
   }
 
+  /**
+   * Credited-owner resolution (pure ids for the suite; owner order
+   * 2026-12-27): a born-booked killer credits itself; an unbooked
+   * killer (a Scarab - munitions carry no line of their own) credits
+   * its launching Reaver when the tracker resolved one; anything
+   * else credits nobody.
+   */
+  def creditedOwnerId(killerId: Int, killerBooked: Boolean, scarabOwnerId: Option[Int]): Option[Int] =
+    if (killerBooked) Some(killerId) else scarabOwnerId
+
+  /**
+   * Scarab launch debit (owner order 2026-12-27): every scarab a
+   * Reaver fires costs its weighted price against the parent's
+   * balance - the ammunition is the Reaver's expenditure, booked
+   * once per unambiguous launch (ScarabTracker resolution). No-op
+   * for unbooked parents.
+   */
+  def noteScarabLaunch(reaverId: Int): Unit = {
+    if ( ! born.contains(reaverId)) return
+
+    balances(reaverId) = balances.getOrElse(reaverId, 0.0) - UnitBounty.weightedOf(Protoss.Scarab)
+  }
+
   /** Kill bounty booking - the ONE seam (review fix): only a
     * born-booked hull carries a line, so buildings, munitions and
     * unknown ids book nothing here no matter what the caller
-    * resolved. Every real killer was born-booked at discovery
-    * (UnitTracker.birth precedes any firing), so the guard costs
-    * no legitimate credit; it returns the current balance for the
-    * caller's display row. */
-  def noteKill(killerId: Int, victimClass: UnitClass): Double = {
-    if ( ! born.contains(killerId)) return balances.getOrElse(killerId, 0.0)
+    * resolved - EXCEPT a Scarab's kill, which credits its launching
+    * Reaver (owner order 2026-12-27: scarab kills are the parent's
+    * earnings; the scarab itself is ammunition). Every real killer
+    * was born-booked at discovery (UnitTracker.birth precedes any
+    * firing), so the guard costs no legitimate credit; it returns
+    * the current balance for the caller's display row. */
+  def noteKill(killerId: Int, victimClass: UnitClass, scarabOwnerId: Option[Int] = None): Double = {
+    val credited = creditedOwnerId(killerId, born.contains(killerId), scarabOwnerId)
+      .filter(born.contains)
+    credited.foreach { ownerId =>
+      balances(ownerId) = balances.getOrElse(ownerId, 0.0) + UnitBounty.weightedOf(victimClass)
+    }
 
-    val total = balances.getOrElse(killerId, 0.0) + UnitBounty.weightedOf(victimClass)
-    balances(killerId) = total
-    total
+    credited.map(balanceOf).getOrElse(balances.getOrElse(killerId, 0.0))
   }
 
   /**
