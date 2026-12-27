@@ -45,24 +45,29 @@ class SquadDarkTemplar extends Squad {
     lock.acquire()
   }
 
-  /** Enemy bases worth raiding, best first: own (not island) bases with no
-    * mobile detector inside and no detector watching the entrance;
-    * nearest to the squad first, then most intriguing, enemy-held first,
-    * and - while waiting for a backstab window - not the enemy natural. */
+  /** Enemy bases worth raiding, best first: KNOWN enemy-held (not island)
+    * bases with no mobile detector inside and no detector watching the
+    * entrance; nearest to OUR MAIN by land first (owner order
+    * 2026-12-27: DTs stay in the fight - never sent to find an unseen
+    * base across the map), then most intriguing, and - while waiting
+    * for a backstab window - not the enemy natural. Unscouted/unowned
+    * bases are excluded entirely: with none known the raid stands
+    * down (divisions/release below) instead of wandering. */
   private def refreshTargetBases(): Unit = {
     bases.clear()
     // Hoisted: the sort key used to re-scan every mobile detector (with
     // grid proximity math) once per base for one frame-invariant boolean.
     val backstabWait = waitForBackstab && With.scouting.enemyProximity > 0.5
+    val mainHeart = With.geography.mainBaseOrBuilding.map(_.heart.center)
     bases ++= With.geography.bases
       .filterNot(_.zone.island)
-      .filterNot(_.owner.isUs)
+      .filter(_.owner.isEnemy)
       .filterNot(_.metro.units.exists(u => u.isEnemy && IsMobileDetector(u)))
       .filterNot(detectorGuardsEntrance)
       .sortBy(_.heart.center.groundPixels(centroidGround))
       .sortBy(base => - With.scouting.baseIntrigue.getOrElse(base, 0.0))
-      .sortBy( ! _.owner.isEnemy)
       .sortBy(backstabWait && ! _.naturalOf.exists(_.isEnemy))
+      .sortBy(base => mainHeart.map(h => base.heart.center.groundPixels(h)).getOrElse(Double.MaxValue))
   }
 
   private val bases = new ArrayBuffer[Base]
