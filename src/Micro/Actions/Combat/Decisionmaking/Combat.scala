@@ -410,6 +410,18 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     } else if (unit.agent.receivedPushPriority() > unit.agent.priority) {
       applyForce(Forces.travel, Potential.towards(unit, unit.agent.destinationNext()))
       moveForcefully()
+    } else if (unit.agent.destinationNext.pixel.exists(p =>
+      Combat.walkNeedsTilePath(
+        destTraversable = p.traversableBy(unit),
+        travellingPx = unit.pixelDistanceTravelling(p),
+        centerPx = unit.pixelDistanceCenter(p)))) {
+      // Terrain barrier (owner order 2026-12-27, Crona formation
+      // crawl): straight BW move orders wedge the pack against
+      // mineral/cliff edges for thousands of frames - route via
+      // tile-path waypoints around the barrier instead, falling
+      // back to the direct move when no path waypoint resolves.
+      MicroPathing.tryMovingAlongTilePath(unit, MicroPathing.getSneakyPath(unit))
+      if (unit.ready) move()
     } else {
       move()
     }
@@ -778,6 +790,16 @@ object Combat {
     * swing legs and DuelCommit's melee scan. */
   def meleeReachable(centerDistPx: Double, rangePx: Double, ownDimMax: Int, targetDimMax: Int): Boolean =
     centerDistPx <= rangePx + (ownDimMax + targetDimMax) / 2.0
+
+  /** Walk routing (pure numbers for the suite; owner order
+    * 2026-12-27, Crona formation crawl: the pack slid along a
+    * mineral/cliff edge at ~6% speed for 5300 frames because
+    * walk() issued straight BW move orders at stations across
+    * the barrier): route via tile path when the destination
+    * tile is not traversable or the travelling path runs more
+    * than two tiles past center distance. */
+  def walkNeedsTilePath(destTraversable: Boolean, travellingPx: Double, centerPx: Double): Boolean =
+    ! destTraversable || travellingPx > centerPx + 64.0
 
   /** Approach-attack closability (pure numbers for the suite;
     * review fix 2026-12-27, PurpleWave traces f12140 + diagnostic

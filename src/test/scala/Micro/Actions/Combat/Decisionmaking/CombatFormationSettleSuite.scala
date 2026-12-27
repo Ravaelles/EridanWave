@@ -196,6 +196,16 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! revoked(ranged = 3, shaped = false))
   }
 
+  test("walk routes via tile path only across a terrain barrier, not on open ground") {
+    // Owner order 2026-12-27 (Crona formation crawl): direct BW
+    // move orders wedge the pack at mineral/cliff edges.
+    assert(Combat.walkNeedsTilePath(destTraversable = false, travellingPx = 100.0, centerPx = 100.0))
+    assert(Combat.walkNeedsTilePath(destTraversable = true, travellingPx = 200.0, centerPx = 100.0))
+    assert( ! Combat.walkNeedsTilePath(destTraversable = true, travellingPx = 164.0, centerPx = 100.0))
+    assert( ! Combat.walkNeedsTilePath(destTraversable = true, travellingPx = 100.0, centerPx = 100.0))
+    assert( ! Combat.walkNeedsTilePath(destTraversable = true, travellingPx = 50.0, centerPx = 100.0))
+  }
+
   test("a shields-spent dragoon kites only when enabled and unable to fire yet") {
     assert(Combat.woundedKiteMaxShields == 5)
     assert(Combat.woundedKiteMinCooldown == 7)
