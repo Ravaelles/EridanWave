@@ -37,10 +37,10 @@ object HoldToShoot {
   val holdMarginFrames: Int = 5
 
   /** Frames our hull keeps its velocity while braking to a plant
-    * (v2 race): the gap keeps closing through them. Tuned at 2
-    * (iter2 A/B: 4 was over-conservative - BW ground stops are
-    * fast and the first-shot distance paid for the allowance). */
-  val brakingFrames: Int = 2
+    * (v2 race): the gap keeps closing through them. Tuned at 4
+    * (iter1 A/B kept it; iter2's 2 with the potshot inside branch
+    * over-held in packs and lost the 3Zeal flip - reverted). */
+  val brakingFrames: Int = 4
 
   /** Minimum head-on alignment (cosine of enemy velocity to the gap
     * axis) for a closer to count as committed to our position: a
@@ -178,7 +178,7 @@ object HoldToShoot {
    * the stop the enemy closes at its approach component. Stand
    * when the gun is ready (cooldown + latency + margin) before
    * the enemy reaches effective range. Arrival during braking
-   * needs a nearly-ready gun (potshot window, iter2).
+   * needs a loaded gun, exactly like shouldStand's inside branch.
    */
   def shouldStandRace(
       gapPx: Double,
@@ -194,11 +194,9 @@ object HoldToShoot {
     val shrinkDuringBraking =
       enemyApproachPxPerFrame * brakingFrames + ourTowardEnemyPxPerFrame * brakingFrames / 2.0
     val gapAfterBraking = gapPx - shrinkDuringBraking
-    // Arrival during braking: the enemy is inside reach either
-    // way - a nearly-ready gun (potshot window) takes the trade,
-    // a cooling gun kites out. (Iter2: cd==0 here dropped the
-    // plant on the exact frame the enemy entered reach.)
-    if (gapAfterBraking <= effectiveRangePx) return cooldownLeft <= attackCooldownFrames
+    // Already inside: the chaser is here, so a loaded gun holds
+    // and a cooling one kites (same contract as shouldStand).
+    if (gapAfterBraking <= effectiveRangePx) return cooldownLeft <= 0
 
     val reachIn = brakingFrames + (gapAfterBraking - effectiveRangePx) / enemyApproachPxPerFrame
     val readyIn = cooldownLeft + latencyFrames

@@ -20,6 +20,12 @@ import Utilities.UnitFilters.IsSlowlot
 
 object BeDragoonVsSlowlot extends Action with UnitBehavior {
 
+  /** Iter3 A/B tuning: inside effective range, the v2 plant claim
+    * persists while the gun is within this many frames of ready
+    * instead of dropping to the margin step-in (which donated
+    * ~0.5 tiles of first-shot distance on 1Drag_v_1Zeal iter1). */
+  val holdWindowCooldownFrames: Int = 10
+
   /** Slowlot-branch read (pure flags/counts for the suite, owner
     * order 2026-12-26): PvP only, early game only, and only with
     * an actual slow zealot among the threats - the old forall-only
@@ -105,17 +111,24 @@ object BeDragoonVsSlowlot extends Action with UnitBehavior {
     val plant = chaser.exists { t =>
       val approachRaw = t.speedApproaching(unit.pixel)
       val closing = math.max(0.0, approachRaw - 0.25)
-      HoldToShoot.alignedApproach(approachRaw, t.speed) &&
+      val effectiveRangePx = unit.pixelRangeAgainst(t) +
+        HoldToShoot.approachBonusPx(closing, t.topSpeed)
+      val aligned = HoldToShoot.alignedApproach(approachRaw, t.speed)
+      aligned && (
         HoldToShoot.shouldStandRace(
           gapPx = unit.pixelDistanceEdge(t),
-          effectiveRangePx = unit.pixelRangeAgainst(t) +
-            HoldToShoot.approachBonusPx(closing, t.topSpeed),
+          effectiveRangePx = effectiveRangePx,
           cooldownLeft = unit.cooldownLeft,
           latencyFrames = With.latency.latencyFrames,
           enemyApproachPxPerFrame = closing,
           ourTowardEnemyPxPerFrame = unit.speedApproaching(t.pixel),
           brakingFrames = HoldToShoot.brakingFrames,
           holdMarginFrames = HoldToShoot.holdMarginFrames)
+        // Iter3: inside reach with the gun nearly back, hold the
+        // ground for the trade instead of stepping in (iter1
+        // donated first-shot distance exactly here).
+        || (unit.pixelDistanceEdge(t) <= effectiveRangePx &&
+          unit.cooldownLeft <= holdWindowCooldownFrames))
     }
     if ( ! plant) return false
 
