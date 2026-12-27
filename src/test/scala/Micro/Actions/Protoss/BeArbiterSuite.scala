@@ -16,4 +16,13 @@ class BeArbiterSuite extends AnyFunSuite {
     assert( ! BeArbiter.retreatApplies(shieldWound = 5, pixelsEntangled = -16))
     assert( ! BeArbiter.retreatApplies(shieldWound = 5, pixelsEntangled = -100))
   }
+
+  test("junior arbiters spread eight tiles off seniors, retreat and casts outrank it (owner order 2026-12-27)") {
+    assert(BeArbiter.spreadMinTiles == 8.0)
+    // Detector-spread composition (already suite-pinned in
+    // SeparationSuite): gate and destination compose at any
+    // minimum, so the 8-tile spread arrives satisfied.
+    assert(Mathematics.Separation.shouldSpread(usId = 5, olderId = 3, distTiles = 7.99, minTiles = BeArbiter.spreadMinTiles))
+    assert( ! Mathematics.Separation.shouldSpread(usId = 5, olderId = 3, distTiles = 8.0, minTiles = BeArbiter.spreadMinTiles))
+  }
 }

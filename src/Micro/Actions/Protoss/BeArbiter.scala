@@ -1,7 +1,7 @@
 package Micro.Actions.Protoss
 
 import Debugging.Visualizations.Forces
-import Mathematics.Maff
+import Mathematics.{Maff, Separation}
 import Mathematics.Physics.ForceMath
 import Micro.Actions.Action
 import Micro.Actions.Combat.Maneuvering.Retreat
@@ -13,6 +13,14 @@ import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.Latch
 
+/**
+ * Arbiter driver (Fight chain, after Cast and BeFlier): spell
+ * casting (Stasis) and flier fleeing outrank this brain by chain
+ * order; inside it, the wounded-retreat leg outranks spreading,
+ * and spreading (owner order 2026-12-27: junior Arbiters keep
+ * 8 tiles from seniors, detector-spread style) outranks the
+ * umbrella positioning below.
+ */
 object BeArbiter extends Action {
 
   override def allowed(unit: FriendlyUnitInfo): Boolean = Protoss.Arbiter(unit)
@@ -49,6 +57,11 @@ object BeArbiter extends Action {
   def retreatReleases(shieldWound: Double, pixelsEntangled: Double): Boolean =
     shieldWound <= shieldWoundRetreatMin || pixelsEntangled <= retreatReleaseEntangledLine
 
+  /** Minimum spacing between Arbiters, in center tiles (owner
+    * order 2026-12-27): junior hulls spread off seniors detector-
+    * style so cloaks/stasis coverage does not stack on one point. */
+  val spreadMinTiles: Double = 8.0
+
   private val retreating = new Latch
 
   def reset(): Unit = retreating.reset()
@@ -64,13 +77,34 @@ object BeArbiter extends Action {
       return
     }
 
-    val goal                              = arbiter.team.map(_.vanguardAll()).getOrElse(arbiter.agent.destinationNext())
-    val goalDistanceSquared               = arbiter.pixelDistanceSquared(goal)
     // Seniority total order (review fix): squadAge, then id - two
     // Arbiters joining the same frame both counted non-senior
     // under strict >, chasing the same umbrellable.
     val seniorArbiters                    = arbiter.alliesSquad.filter(u => Protoss.Arbiter(u) &&
       (u.squadAge > arbiter.squadAge || (u.squadAge == arbiter.squadAge && u.id < arbiter.id)))
+
+    // Spread (owner order 2026-12-27): a junior Arbiter inside eight
+    // tiles of a senior slides out along the ray (detector-spread
+    // shape) instead of stacking cloaks on one point. Retreat above
+    // and Cast/Stasis ahead of this brain in the Fight chain keep
+    // precedence; exactly stacked hulls never claim move-to-self.
+    val nearestSenior = Maff.minBy(seniorArbiters)(s => arbiter.pixelDistanceCenter(s.pixel) * Maff.inv32)
+    var spreadClaimed = false
+    nearestSenior
+      .filter(senior => arbiter.pixelDistanceCenter(senior.pixel) * Maff.inv32 < spreadMinTiles)
+      .foreach(senior => {
+        val dest = Separation.awayFrom(arbiter.pixel, senior.pixel, spreadMinTiles).clamp(32)
+        if (dest != arbiter.pixel) {
+          arbiter.agent.act("ArbiterSpread")
+          arbiter.agent.decision.set(dest)
+          Commander.move(arbiter)
+          spreadClaimed = true
+        }
+      })
+    if (spreadClaimed) return
+
+    val goal                              = arbiter.team.map(_.vanguardAll()).getOrElse(arbiter.agent.destinationNext())
+    val goalDistanceSquared               = arbiter.pixelDistanceSquared(goal)
     val umbrellables                      = arbiter.alliesSquad.filter(needsUmbrella)
     val umbrellablesUncovered             = umbrellables.filterNot(u => seniorArbiters.exists(_.pixelDistanceCenter(u) < cloakRadiusPixels))
     val umbrellable                       = Maff.minBy(umbrellablesUncovered)(_.pixelDistanceSquared(goal))
