@@ -31,8 +31,9 @@ object DuelCommit extends Action with UnitBehavior {
   // the same target every ready cycle starved Combat of every
   // frame - the hull shuffled at a mineral/cliff barrier for
   // 1706 frames with Combat's tile path never running. One claim
-  // per weapon cooldown per target; between claims Combat owns
-  // the chase. Reset per game from CherryVis.initialize.
+  // per weapon cooldown per hull (any target - per-target keying
+  // let alternating picks defeat it, f5081); between claims
+  // Combat owns the chase. Reset per game from CherryVis.initialize.
   private val lastClaimByUnit = scala.collection.mutable.HashMap.empty[Int, (Int, Int)]
 
   def reset(): Unit = lastClaimByUnit.clear()
@@ -41,6 +42,22 @@ object DuelCommit extends Action with UnitBehavior {
     unit.unitClass.isWarrior && unit.unitClass.melee && unit.canAttack && ! Protoss.DarkTemplar(unit)
 
   override protected def perform(unit: FriendlyUnitInfo): Unit = {
+    // Entry-credit removal (owner order 2026-12-27, Crona traces):
+    // Action.act credits "DuelCommit" before perform runs; on
+    // decline paths the credit stays in this frame's action
+    // buffer and restoreAction puts it back as lastAction - once
+    // stuck, the label self-perpetuates (bare DuelCommit chains
+    // of 1900f+ through legitimate station holds: hull at its
+    // station, stuck counters 0/0, Combat silent by design),
+    // masking real hangs in traces. Remove the entry credit up
+    // front; the claim path re-acts below. Declined frames then
+    // chain honestly under Combat's own labels.
+    val creditIdx = unit.agent.actions.lastIndexOf("DuelCommit")
+    if (creditIdx >= 0) unit.agent.actions.remove(creditIdx)
+    if (unit.agent.actionLog.lastOption.exists { case (f, label) => f == Lifecycle.With.frame && label == "DuelCommit" }) {
+      unit.agent.actionLog = unit.agent.actionLog.dropRight(1)
+    }
+
     if (Protoss.DarkTemplar(unit)) return
     // Stale registration guard (owner order 2026-12-27, Crona
     // trace f11447 mass hang): a dead melee-shaped target is
