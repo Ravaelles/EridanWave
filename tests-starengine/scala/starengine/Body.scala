@@ -197,7 +197,15 @@ final class Body(val kind: UnitClass, var x: Double, var y: Double, var hp: Doub
 
   def lossFraction: Double = (maxHp - hp) / maxHp
 
-  def speed: Double = kind.topSpeed
+  /**
+   * Per-body top-speed override (opt-in, NaN = class table): the
+   * speedling scenario runs Metabolic Boost without modeling the
+   * upgrade in the class table. World movement reads `speed`, so
+   * the override is the single seam; pooled suites never set it.
+   */
+  var speedOverride: Double = Double.NaN
+
+  def speed: Double = if (speedOverride.isNaN) kind.topSpeed else speedOverride
 
   def rangeAgainst(foe: Body): Double = {
     val air = foe.kind.isFlyer
