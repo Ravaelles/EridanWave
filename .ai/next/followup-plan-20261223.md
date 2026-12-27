@@ -63,6 +63,18 @@ loyalty32 detached 29+54 samples/13+13 episodes, loyalty96
 15+15/6+4, dampener 13+15/5+6 (mirror variance is large;
 single runs decide nothing - rule 27).
 
+MEASUREMENT 2026-12-27 (f/l, tangent default ON, closable-gate
+landed, 8Drag detached-audit + TEMP_LOG_ALL, 1 run): detached
+24/74 samples; opening episode shrunk to f0-15 (2 samples,
+slot distance converges 79px@f75 -> 26px@f190) - the f0-110
+overshoot of the earlier addendum does not reproduce as the
+dominant residue. Dominant episode is mid-game f670+ with leaf
+act Retreat (21/24 detached samples) on the audit-selected
+nearest-enemy hull - a retreating scout hull away from the pack,
+not the opening charge. No movement change shipped on one run
+(rules 27/42); revisit only if detachment reads wrong visually
+or a multi-run audit shows the opening share back.
+
 ## 2. Observer + Corsair dedicated behaviors (independent dispatch)
 
 Owner direction: these units get solutions independent of every
