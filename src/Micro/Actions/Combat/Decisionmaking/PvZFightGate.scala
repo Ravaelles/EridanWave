@@ -106,6 +106,14 @@ object PvZFightGate {
     Information.Battles.ArmyStrength.overwhelmingAdvantage(memoCombatUnits, memoStrengthUnitsFloored)
   }
 
+  /** Live combat-unit count (memoized roll shared with the gates
+    * above): the posture board's forced-Fight read pairs display
+    * ASU with hulls, not supply (owner order 2026-12-27). */
+  def combatUnits: Int = {
+    rollMemo()
+    memoCombatUnits
+  }
+
   /** DT pressure (owner order 2026-12-27): PvP, 2+ own Dark
     * Templars, ASU >= 50, no enemy Observer tracked - forces
     * consensus and posture Fight unconditionally (SquadAttack +
