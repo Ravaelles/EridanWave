@@ -49,8 +49,14 @@ object TacticianBoards {
     // when it happens. Skipped wholesale when CherryVis is off
     // (review fix): the signal reads below cost ground lookups.
     if (Debugging.CherryVis.CherryVis.enabled) {
+      // DT pressure reads once for both slots (owner order
+      // 2026-12-27): with 2+ DTs and no enemy Observer the posture
+      // is Fight unconditionally - including when the attack squad
+      // is still empty (the DTs ARE the attacking force then; the
+      // kernel's empty-mode Regroup would otherwise mask it).
+      val dtPressure = PvZFightGate.dtPressure
       val posture = AttackPosture.of(
-        mode = if (tactician.attackSquad.units.isEmpty) None else Some(tactician.attackSquad.mode),
+        mode = if (tactician.attackSquad.units.isEmpty && ! dtPressure) None else Some(tactician.attackSquad.mode),
         fightConsensus = tactician.attackSquad.fightConsensus,
         engaged01 = tactician.attackSquad.engagedUpon01,
         // DT pressure shares the overwhelming slot: both force the
@@ -58,7 +64,7 @@ object TacticianBoards {
         // Forced Fight (same order): display ASU >= 500 with 20+
         // combat units also reads Fight here - label only,
         // consensus keeps its reliability reads in SquadAttack.
-        overwhelming = PvZFightGate.overwhelmingAdvantage || PvZFightGate.dtPressure ||
+        overwhelming = PvZFightGate.overwhelmingAdvantage || dtPressure ||
           AttackPosture.forcedFightApplies(
             armyStrengthUnits = Information.Battles.Army.strengthUnits,
             combatUnits = PvZFightGate.combatUnits),
