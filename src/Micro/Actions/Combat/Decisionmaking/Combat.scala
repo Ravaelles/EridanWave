@@ -816,6 +816,19 @@ object Combat {
     classic || shielded
   }
 
+  /** Duel registration revocation (pure booleans/counts for the
+    * suite; owner order 2026-12-27, Crona trace f11447: five
+    * zealots hung at bare DuelCommit for ~6000 frames after their
+    * duel target died or left - Combat never re-chooses while
+    * agent.toAttack is Defined, and the old revocation read only
+    * ranged fire / outrunning, never target death or isolation
+    * loss): revoke a melee-shaped registration when the target is
+    * dead, no melee enemy remains inside 3 tiles, a ranged enemy
+    * bears on us, or the victim outruns us fleeing. */
+  def duelRevoked(rangedThreatsInRange: Int, victimOutruns: Boolean, targetAlive: Boolean,
+                  meleeEnemiesWithin3: Int, targetMeleeShaped: Boolean): Boolean =
+    targetMeleeShaped && (rangedThreatsInRange > 0 || victimOutruns || ! targetAlive || meleeEnemiesWithin3 == 0)
+
   /** Zealot-vs-speedling fallback numbers (pure counts for the
     * suite): the step-back potshot cycle is anti-surround behavior
     * for swarms only. At parity (or a lone zealot against two

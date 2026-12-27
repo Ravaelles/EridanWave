@@ -165,6 +165,25 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! duel(hp = 160, shieldWound = 0, cooldown = 2, eval = 1.5, within3 = 3, within2 = 1, enemyHp = 35, strongestEnemyHp = 35))
   }
 
+  test("a duel registration revokes on target death, isolation loss, ranged fire or outrun") {
+    // Owner order 2026-12-27 (Crona trace f11447 mass hang): the
+    // old revocation read only ranged/outrun, so a dead or departed
+    // target pinned Combat at the stale pixel forever.
+    def revoked(ranged: Int = 0, outruns: Boolean = false, alive: Boolean = true, within3: Int = 1, shaped: Boolean = true) =
+      Combat.duelRevoked(rangedThreatsInRange = ranged, victimOutruns = outruns, targetAlive = alive,
+        meleeEnemiesWithin3 = within3, targetMeleeShaped = shaped)
+    assert(revoked(alive = false))
+    assert(revoked(within3 = 0))
+    assert(revoked(ranged = 1))
+    assert(revoked(outruns = true))
+    assert( ! revoked())
+    assert( ! revoked(within3 = 2))
+    // Non-melee-shaped registrations (Target.choose picks) are
+    // never duel-revoked, whatever their state.
+    assert( ! revoked(alive = false, shaped = false))
+    assert( ! revoked(ranged = 3, shaped = false))
+  }
+
   test("a shields-spent dragoon kites only when enabled and unable to fire yet") {
     assert(Combat.woundedKiteMaxShields == 5)
     assert(Combat.woundedKiteMinCooldown == 7)

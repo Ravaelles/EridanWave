@@ -30,6 +30,18 @@ object DuelCommit extends Action with UnitBehavior {
 
   override protected def perform(unit: FriendlyUnitInfo): Unit = {
     if (Protoss.DarkTemplar(unit)) return
+    // Stale registration guard (owner order 2026-12-27, Crona
+    // trace f11447 mass hang): a dead melee-shaped target is
+    // revoked before every cheap gate below - Combat never
+    // re-chooses while toAttack is Defined, so a corpse
+    // registration pinned each zealot at the corpse pixel for
+    // ~6000 frames. Kernel params isolate the dead term here.
+    if (unit.agent.toAttack.exists(t => Combat.duelRevoked(
+      rangedThreatsInRange = 0, victimOutruns = false, targetAlive = t.alive,
+      meleeEnemiesWithin3 = Int.MaxValue, targetMeleeShaped = ! t.flying && t.unitClass.melee))) {
+      unit.agent.toAttack = None
+    }
+
     if (unit.totalHp <= Combat.duelCommitMinHp) return
     if (unit.cooldownLeft > Combat.duelCommitMaxCooldown) return
     val eval = unit.combatEval()
@@ -52,12 +64,13 @@ object DuelCommit extends Action with UnitBehavior {
     // already bearing on this hull breaks the duel - the Hao Pan
     // trace zealot dueled under vulture fire, detached, and died.
     // Revocation (review fix, supersedes claim-time-only): when
-    // the isolation/closability gates fail on a hull whose last
-    // action was DuelCommit, the duel registration is cleared so
-    // Combat re-chooses with the pack instead of following the
-    // stale duel target under fire (verify trace: zealot 284
-    // cycled DuelCommit follow-through to death after the gates
-    // closed mid-chase).
+    // the isolation/closability gates fail, a melee-shaped duel
+    // registration is cleared so Combat re-chooses with the pack
+    // instead of following the stale duel target under fire
+    // (verify trace: zealot 284 cycled DuelCommit follow-through
+    // to death after the gates closed mid-chase) - and likewise
+    // when the target dies or leaves the 3-tile ring entirely
+    // (owner order 2026-12-27, Crona f11447 mass hang).
     // Reach + chase margin: a vulture sitting just past its guns
     // still owns the zealot's next steps (it steps in as the duel
     // chase closes) - isolation reads the margin, not just today.
@@ -89,9 +102,15 @@ object DuelCommit extends Action with UnitBehavior {
       // ground melee hull - the duel family's shape - and Combat
       // re-chooses with the pack on the same frame. (Keyed on the
       // target's shape, not lastAction: Combat's own sub-acts
-      // overwrite the DuelCommit label between our runs.)
-      if ((rangedThreatsInRange > 0 || victimOutruns) &&
-        unit.agent.toAttack.exists(t => t.alive && ! t.flying && t.unitClass.melee)) {
+      // overwrite the DuelCommit label between our runs.) Terms
+      // (owner order 2026-12-27): dead target, isolation gone (no
+      // melee enemy inside 3 tiles - the Crona mass hang: the old
+      // ranged/outrun-only read never fired once the duel target
+      // died or left), ranged fire, or outrun - see duelRevoked.
+      if (unit.agent.toAttack.exists(t => Combat.duelRevoked(
+        rangedThreatsInRange = rangedThreatsInRange, victimOutruns = victimOutruns,
+        targetAlive = t.alive, meleeEnemiesWithin3 = within3.size,
+        targetMeleeShaped = ! t.flying && t.unitClass.melee))) {
         unit.agent.toAttack = None
       }
 
