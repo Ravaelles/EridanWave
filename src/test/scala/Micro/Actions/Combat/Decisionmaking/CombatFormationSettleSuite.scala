@@ -23,6 +23,15 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! Combat.breakFormationForBuilding(isBuilding = false, attacksGround = false, pixelsToGetInRange = -40.0))
   }
 
+  test("a building in weapon reach commits the hull - no slot pull between swings (owner order 2026-12-27)") {
+    // Crona f24330: zealots swung at a lone building, slot travel
+    // dragged them off during cooldown, swung again - forever.
+    assert(Combat.buildingCommitApplies(isBuilding = true, inRangeToAttack = true))
+    assert( ! Combat.buildingCommitApplies(isBuilding = true, inRangeToAttack = false))
+    assert( ! Combat.buildingCommitApplies(isBuilding = false, inRangeToAttack = true))
+    assert( ! Combat.buildingCommitApplies(isBuilding = false, inRangeToAttack = false))
+  }
+
   test("mean distance over the pack is empty-as-infinity") {
     assert(Combat.meanDistancePx(Seq.empty) == Double.PositiveInfinity)
     assert(Combat.meanDistancePx(Seq(100.0)) == 100.0)

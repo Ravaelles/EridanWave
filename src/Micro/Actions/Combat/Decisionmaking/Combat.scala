@@ -503,7 +503,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       attacked = attackIfReady()
       if ( ! attacked) unit.agent.toAttack = previousTarget
     }
-    if (unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attacked) {
+    // Building commit (owner order 2026-12-27, Crona f24330): in
+    // weapon reach of a building target, no slot pull drags the
+    // hull off between swings - attackIfReady above owns the
+    // volley and the standing BW attack order owns the hull.
+    val buildingCommit = target.exists(t =>
+      Combat.buildingCommitApplies(t.unitClass.isBuilding, unit.inRangeToAttack(t)))
+    if ((unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attacked) && ! buildingCommit) {
       if (settleBeforeContact) unit.agent.escalatePriority(TrafficPriorities.Shove)
       // Slot pull scales travel while settling only; ancestor weights otherwise.
       val slotWeight =
@@ -675,17 +681,22 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // building that cannot attack ground, already inside our
       // weapon reach, breaks formation outright - charge() owns
       // the kill, slot dressing resumes for anything that shoots.
-      breakFormationToAttack ||= target.exists(t =>
+      val buildingBreak = target.exists(t =>
         Combat.breakFormationForBuilding(
           isBuilding = t.unitClass.isBuilding,
           attacksGround = t.unitClass.attacksGround,
           pixelsToGetInRange = unit.pixelsToGetInRange(t)))
+      breakFormationToAttack ||= buildingBreak
       breakFormationToAttack ||= With.yolo.active
 
       if ( ! breakFormationToAttack) {
         unit.agent.perch.clear()
       }
-      if (pushThrough) {
+      // Building break preempts the settle hold (owner order
+      // 2026-12-27, Crona f24330): pushThrough used to win over
+      // breakFormationToAttack, so slot travel dragged hulls off
+      // a lone undefended building between swings forever.
+      if (pushThrough && ! buildingBreak) {
         travelToStation()
       } else if (assembling && group.groupUnits.size > 1) {
         unit.agent.act("Assemble")
@@ -863,6 +874,15 @@ object Combat {
     * that shoots back keeps the formation doctrines. */
   def breakFormationForBuilding(isBuilding: Boolean, attacksGround: Boolean, pixelsToGetInRange: Double): Boolean =
     isBuilding && ! attacksGround && pixelsToGetInRange <= 0.0
+
+  /** Building commit inside travelToStation (pure flags for the
+    * suite; owner order 2026-12-27, Crona f24330: zealots swung
+    * at a lone building, slot-pull dragged them off between
+    * swings, swung again - forever): a hull already in weapon
+    * reach of a building target is never slot-pulled away; the
+    * standing attack orders own it until the building falls. */
+  def buildingCommitApplies(isBuilding: Boolean, inRangeToAttack: Boolean): Boolean =
+    isBuilding && inRangeToAttack
 
   /** Mean of per-hull distances (pure kernel for the suite):
     * empty input reads as infinitely far (no enemy known). */
