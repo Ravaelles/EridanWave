@@ -40,14 +40,7 @@ object AlwaysAttackInRange {
     Prey(Protoss.DarkTemplar, CrucialAirSnipe.DarkTemplar),
     Prey(Protoss.HighTemplar, CrucialAirSnipe.HighTemplar))
 
-  // Ground harassers that must eat the shot in reach even mid-retreat
-  // (review fix 2026-12-27, Hao Pan trace: retreating dragoons never
-  // fired at in-range vultures - Vulture was simply not prey, and
-  // Fallback potshots only lottery-fired occasionally).
-  private val terranGround: Seq[Prey] = Seq(
-    Prey(Terran.Vulture, CrucialAirSnipe.Vulture))
-
-  private val allPrey: Seq[Prey] = zergAir ++ terranAir ++ protossAir ++ protossGround ++ terranGround
+  private val allPrey: Seq[Prey] = zergAir ++ terranAir ++ protossAir ++ protossGround
 
   def run(unit: FriendlyUnitInfo): Boolean = {
     if (unit.flying) return false
@@ -73,11 +66,8 @@ object AlwaysAttackInRange {
         hits,
         flying = true)
     val ground: Seq[(UnitInfo, CrucialAirSnipe.VictimKind)] =
-      if ( ! unit.unitClass.attacksGround) Seq.empty
-      else victimsOf(unit,
-        (if (protossShown) protossGround else Seq.empty) ++
-          (if (terranShown) terranGround else Seq.empty),
-        hits, flying = false)
+      if ( ! unit.unitClass.attacksGround || ! protossShown) Seq.empty
+      else victimsOf(unit, protossGround, hits, flying = false)
     val victims = (air ++ ground)
       .filterNot { case (t, _) => Protoss.DarkTemplar(t) && ! CrucialAirSnipe.duelsDarkTemplar(
         unit.cooldownLeft,

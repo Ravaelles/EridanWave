@@ -88,27 +88,6 @@ class CrucialAirSnipeSuite extends AnyFunSuite {
     assert(CrucialAirSnipe.chasesAway(Wraith))
   }
 
-  test("vultures eat the shot in reach, runners are not chased past the guns (review fix)") {
-    // Hao Pan trace: retreating dragoons took vulture fire without
-    // answering - Vulture was not prey at all. In reach it always
-    // counts (even mid-retreat, facing away); fleeing past the guns
-    // it outruns the chase margin like other fast runners.
-    assert(CrucialAirSnipe.inSnipeReach(Vulture, inRange = true, inMargin = false, facingUs = false))
-    assert(CrucialAirSnipe.inSnipeReach(Vulture, inRange = false, inMargin = true, facingUs = true))
-    assert( ! CrucialAirSnipe.inSnipeReach(Vulture, inRange = false, inMargin = true, facingUs = false))
-    assert(CrucialAirSnipe.chasesAway(Vulture))
-    // Priority: below Observer, above Reaver; weakest first.
-    assert(CrucialAirSnipe.pick(Seq(
-      mark(3.0, Reaver, 200.0),
-      mark(3.0, Vulture, 80.0))).contains(1))
-    assert(CrucialAirSnipe.pick(Seq(
-      mark(3.0, Vulture, 80.0),
-      mark(3.0, Observer, 40.0))).contains(1))
-    assert(CrucialAirSnipe.pick(Seq(
-      mark(3.0, Vulture, 80.0),
-      mark(3.0, Vulture, 30.0))).contains(1))
-  }
-
   test("no victims means no pick") {
     assert(CrucialAirSnipe.pick(Seq.empty).isEmpty)
   }

@@ -10,7 +10,7 @@ package Micro.Actions.Combat.Maneuvering
  * targets that must die first, regardless of anything else the unit is
  * doing - even retreating. Fixed priority: suicide Scourge nearest,
  * then the weakest Carrier, Science Vessel, Battlecruiser, Wraith,
- * detected Observer, Vulture, Reaver, Dark Templar, High Templar.
+ * detected Observer, Reaver, Dark Templar, High Templar.
  * Distances in tiles, health pooled.
  */
 object CrucialAirSnipe {
@@ -28,8 +28,6 @@ object CrucialAirSnipe {
   case object Wraith extends VictimKind
 
   case object Observer extends VictimKind
-
-  case object Vulture extends VictimKind
 
   case object Reaver extends VictimKind
 
@@ -52,12 +50,8 @@ object CrucialAirSnipe {
    * would trade formation for a kill it cannot catch. Slow capitals,
    * observers and ground support always get walked down inside the
    * margin (allowAttackingUnitsRunningAwayFromUs is false only here).
-   * Vultures join the runners (review fix 2026-12-27): in weapon reach
-   * they always eat the shot - including mid-retreat - but past the
-   * guns a fleeing vulture outruns any ground hull and the chase
-   * margin does not apply.
    */
-  def chasesAway(kind: VictimKind): Boolean = kind == Scourge || kind == Wraith || kind == Vulture
+  def chasesAway(kind: VictimKind): Boolean = kind == Scourge || kind == Wraith
 
   /**
    * Dark Templar duel terms, in frames and tiles: answer the swipe only
@@ -102,7 +96,6 @@ object CrucialAirSnipe {
       .orElse(weakest(Battlecruiser))
       .orElse(weakest(Wraith))
       .orElse(weakest(Observer))
-      .orElse(weakest(Vulture))
       .orElse(weakest(Reaver))
       .orElse(weakest(DarkTemplar))
       .orElse(weakest(HighTemplar))
