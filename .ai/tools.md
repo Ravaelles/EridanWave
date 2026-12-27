@@ -28,7 +28,15 @@
   (`!umsMode`) - use `probe.py`, never traces.
 - `bash scripts/ums-batch.sh --maps=3Drag_v_3Drag,4Drag_v_4Drag,8Drag_v_8Drag --times=3 [--timeout SECS] [--log-dir DIR]`:
   duel batches with verdicts. Each item is a unique-substring map match
-  (ambiguity aborts with candidates); `--times` repeats every map.
+  (ambiguity aborts with candidates - use exact `.scm` filenames for
+  families like 1Drag_v_1Zeal*); `--times` repeats every map.
+  Transient launches (attach refused during teardown) are
+  relaunched automatically up to `UMS_BATCH_LAUNCH_ATTEMPTS`
+  (default 3) and count honest NOATTACH only when exhausted -
+  judge A/Bs on fresh-trace games only. A/B: `--ab=ENVNAME`
+  runs arm A (unset) and B (`ENVNAME=1`) from one jar, then prints
+  the comparison table. Promoted gates flip default instead
+  (env=0 disables) - `--ab` no longer discriminates those.
   Every game lands in one folder (`out/ums-vs-<timestamp>/` by default):
   `<slug>--<i>.run.log` (transcript: result, kills/lost, flap, waste),
   `<slug>--<i>.game.log` (the debug trace), `<slug>--<i>.errors.json`.
@@ -87,5 +95,10 @@ StarEngine alone: `scripts/starengine.sh [<Suite>...]`
   `run.sh` refuses them - do not force-launch.
 - Box stuck in NOATTACH: kill leftovers, `wineserver -k`, retry;
   still dead, prove game vs table side once by hand, then resume.
+  Recurring transient launches are usually the box-lock teardown
+  race (previous session still releasing) - wine-run waits up to
+  `WINE_LOCK_WAIT` (default 30s, holder pid logged); a REFUSED
+  after the wait means a genuinely stuck holder - check the
+  logged pid's cmdline before overriding the lock.
 - Distances are tiles unless the name says pixels (rule 16).
 - Full docs: `.ai/conventions.md`, `.ai/architecture.md`.

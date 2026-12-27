@@ -1,5 +1,77 @@
 # In progress: formation holding (rewritten 2026-12-27)
 
+## Handoff 2026-12-27 (session end — resume here)
+
+Branch: `f/l`, pushed, clean tree at `f/l` tip (see git log).
+Last verification games: Hao Pan W/L/W/L across the weekend
+variance — single games decide nothing (rule 27).
+
+Landed this session (all on f/l, newest last):
+- Tangent assignment promoted to DEFAULT (env=0 restores greedy).
+- HoldToShoot race ported from EriWave2 (kernels in
+  `Maneuvering/HoldToShoot.scala`), dragoon HoldShot plant in
+  Combat.reposition DEFAULT ON (gate deleted at promotion;
+  minimap A/B fresh games: B never lost a fresh game).
+- Dragoon-vs-vulture narrow case in AlwaysAttackInRange
+  (dragoon + cooldownLeft<=4 + in-range + closing vulture ->
+  shot now; prey ladder keeps Scourge priority). File split
+  into SRP methods (run/dragoonVsVulture/preyLadder/...).
+- DuelCommit: ranged isolation (reach + 1.5t margin) and
+  victim-outruns gates + revocation of the registered duel
+  target on isolation loss (keyed on target shape, not
+  lastAction). Zealot-detachment pattern from Hao Pan traces.
+- Approach closability gate (charge) + perch-clear march.
+- ArmyStrength unseen semantics: display 999 (army fielded) /
+  0 (none), never even-by-default; gates keep reliable 100.
+  AS/ASU count ALL tracked foes incl. fogged (never-visible
+  hulls cannot count - no information exists).
+- Baseless-UMS crash class fixed: eager `ourMain` reads on
+  combat paths (homeLastLine, PvpFarWithdraw, JudgmentModifiers,
+  BaseHug, Tickle, BeCorsair hunt, RevealExpansion) now use
+  `mainBaseOrBuilding` total accessor. Pattern: ourMain throws
+  on empty pools; per-frame paths must use the total accessor.
+- StarEngine: foe storm casters (World.castSide both sides, HT
+  bodies start charged); MacroLite harness adapted to THIS
+  tree's extracted kernels (ProduceBuilding companion:
+  builderAdvanceFrames/needBuilderWindow; MacroSim companion
+  maximumFramesAhead) + MacroLiteScenarioSuite +
+  BuildOrderDTSuite (engine-derived detection).
+- Attach flake ROOT-CAUSED and fixed: box-lock teardown race
+  (wine-run refused while previous session tore down; batch
+  counted stale logs). Now: bounded lock wait in wine-run,
+  transient relaunch loop in ums-batch, condition polls
+  instead of fixed sleeps across the launch path. Verified
+  5/5 fresh launches. NOATTACH rate is now the honest metric.
+- Test migration batches 1-4 landed (adapted suites) and the
+  long tail STOPPED by owner decision (see next/test-migration.md).
+- .ai pruned: REVIEW.md + followup-plan deleted (all verdict-ed),
+  README/in-progress/starengine/tools updated to current state.
+
+Critical learnings (do not rediscover):
+- Transient batch rows are box-lock refusals, not pipe deaths;
+  count only fresh-trace games in A/B verdicts until proven
+  otherwise (ums-batch now retries + reports honestly).
+- `speedApproaching` is instantaneous velocity: standing-to-fire
+  units read ~0 and flap velocity gates; deadband 0.25px/f.
+- Claim-once registrations outlive their gates: Combat follows
+  `agent.toAttack` until re-chosen - gate revocation must clear
+  the registration, keyed on target shape not act labels.
+- Perch is sticky per frame and destinationNext() resolves
+  perch ABOVE terminus: any "march to terminus" path must
+  clear the perch first (walk() does).
+- Env vars may not reach the bot JVM through scbw launchers;
+  local run.sh paths do propagate (A/B batches prove it).
+  TempUnitLog also arms via `bwapi-data/write/temp-log.txt`.
+
+Open threads (owner validation first):
+1. Owner replays: Terran vulture matchups (HoldShot plant +
+   dragoon potshot case + DuelCommit revocation) and formation
+   dressing on current geometry. Adjust from replay evidence.
+2. Tangent env-gate deletion after a confirming batch (same
+   pattern as HoldToShoot promotion).
+3. StarEngine residues: MacroLite supply blocking v2,
+   EMP/feedback foe spells, acceleration (blocked upstream).
+
 ## Current state
 
 Formation geometry is the ANCESTOR geometry plus the measured

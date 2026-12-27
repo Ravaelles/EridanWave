@@ -9,9 +9,12 @@ status).
 
 - Owner visual verification: formation dressing on ancestor
   geometry (last visible check predates the rollback stack) and
-  the Terran vulture matchups (HoldToShoot plant + dragoon
-  vulture potshot) - owner watches replays; our metrics are
-  headless logs. See ../in-progress.md.
+  the Terran vulture matchups (HoldShot plant + dragoon vulture
+  potshot + DuelCommit revocation) - owner watches replays; our
+  metrics are headless logs. See ../in-progress.md handoff.
+- Tangent env-gate deletion: after one confirming batch on the
+  promoted default, delete the ERIDANWAVE_TANGENT_ASSIGN read +
+  greedy branch (same cleanup as the HoldToShoot promotion).
 - Trace periodic flush: trace.json writes only at finish by
   design (both branches); periodic flush is a format change and
   an owner call (cherryvis-port.md open doubts).
