@@ -54,10 +54,10 @@ Deferred / deliberately skipped (updated 2026-12-20):
   ArmyStrengthUnits, ExpansionReasons seam, Bases/Chokes geography
   ported). Divergences live in the Open doubts below - this section
   no longer lists them as missing.
-- Extra decision() callers (march reasons, monitor escort, tracker
-  deaths): still deferred - port per call site only where the
-  holding code exists here in the same shape; Agent.execute chain
-  feed is the base.
+- Extra decision() callers: DONE (verified 2026-12-27) - march
+  reasons ride the Agent.execute chain feed, MonitorEscort.act
+  logs "Escorting attack squad", tracker deaths log "Died (...)"
+  from UnitTracker, intent client changes ride noteOwner.
 - Trace flush-on-finish: by design on both branches (see doubts);
   periodic flush is an owner call, not a silent fix.
 

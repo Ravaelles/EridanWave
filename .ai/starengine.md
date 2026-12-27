@@ -8,8 +8,8 @@ cannot say yet, learned from the BetaStar cannon series and
 the wall-in micro-step work. Additions ship opt-in
 (World flags / per-body state defaults): pooled behavior stays
 bit-for-bit identical, so the Tier-0 suites in this tree never
-move under a new feature. (This tree carries Tier 0 only - 28
-suites; Tier 1/2 items below stayed on f/dropped-messy-2026.)
+move under a new feature. (This tree carries 60+ suites
+including the MacroLite harness scenarios, landed 2026-12-27.)
 
 ## Modeled faithfully
 
@@ -100,30 +100,23 @@ suites; Tier 1/2 items below stayed on f/dropped-messy-2026.)
    discriminates charged vs drained batteries). Still unmodeled:
    EMP/feedback and foe spell target selection beyond the pilot.
 
-## Build-order harness limits (BuildOrderDTSuite)
-
-NOT in this tree: BuildOrderDTSuite and MacroLite stayed on
-f/dropped-messy-2026 (Tier 2). Kept below as the record of the
-harness limits if it is ever ported.
-
-One-second ticks over MacroLite + native warps; orders are
-scripted (the PvPIdeas branch shape, not its per-frame reads),
-candidate tiles are supplied by the scenario (placement
-candidate GENERATION is not exercised - only the gate kernels
-and power geometry are), mining is a flat per-probe rate (no
-patch travel/variance, no gas unless a scenario adds it), no
-supply blocking (MacroLite v1), straight-line builder travel
-(no pathing/blockers), `World.powered` is the 160px
-center-to-center approximation (real fields are `tiles2`
-shapes), no cancel churn model (MacroLite orders never cancel;
-the ladder loop needs the cancel seams), no builder death or
-enemy pressure on builders, one spawn's geometry per scenario.
-What it does prove: order of completion, prerequisite and
-power gating, and stall reproduction by segment.
-
 ## Rule for additions
 
 Opt-in or per-body default-off, one home for constants,
 scenario proof that discriminates (treatment vs control),
 full starengine run green before commit. Pilots mirror seams;
 the engine owns physics - never the reverse.
+
+## Build-order harness (MacroLite) limits
+
+Adapted 2026-12-27 (MacroLite + MacroLiteScenarioSuite +
+BuildOrderDTSuite in tests-starengine): gates call extracted
+shipped kernels (ProduceBuilding advance/window, MacroSim
+horizon) plus documented harness mirrors for the lock-based
+parts (foundation tiers, paced power gate). Limits: placement
+candidate GENERATION is not exercised (scenarios supply tiles;
+only gate kernels + power geometry are), mining is a flat
+per-probe rate, no supply blocking (MacroLite v1), straight-line
+builder travel, one spawn's geometry per scenario. What it
+proves: order of completion, prerequisite and power gating,
+stall reproduction by segment.

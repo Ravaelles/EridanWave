@@ -134,7 +134,9 @@ machinery and fix nothing retroactively.
     of the most-related unit is MANDATORY before the next change:
     use Combat.perform's TEMP-LOG hook
     (`TempUnitLog.shouldTempLogThisUnitToFile` /
-    `logToTempFile`, env `ERIDANWAVE_TEMP_UNIT_LOG=1`, change-only
+    `logToTempFile`, env `ERIDANWAVE_TEMP_UNIT_LOG=1` or file arm
+    `bwapi-data/write/temp-log.txt` (`1`/`all`) - scbw launchers
+    may not propagate env into the bot JVM, change-only
     lines in `bwapi-data/write/temp-unit.log`, same chain format
     as CherryVis decisions) on the unit closest to the problem
     (e.g. the dragoon nearest the enemy), run one game, and READ

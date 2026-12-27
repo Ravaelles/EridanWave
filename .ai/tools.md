@@ -19,6 +19,11 @@
   `bash scripts/list-maps.sh [filter]`.
 - scbw path: `/sc-ai/BOTS/__PlayAsEridan/_<Enemy>.sh` (all route
   through `__GENERIC-RUN-ERIDAN.sh`). No seeds on the Wine path.
+- Ladder batches: `bash scripts/ladder.sh --times N [--rematch|
+  --losing|--opponent NAME]` - sequential random matches vs the
+  scbw pool, stdout carries only result+tally lines, defeats
+  persist for `--rematch`/`--losing`, dashboard rows + trend PNGs
+  recorded per match. Long-running: launch in background.
 - UMS micro maps self-start headless; UMS writes no CherryVis trace
   (`!umsMode`) - use `probe.py`, never traces.
 - `bash scripts/ums-batch.sh --maps=3Drag_v_3Drag,4Drag_v_4Drag,8Drag_v_8Drag --times=3 [--timeout SECS] [--log-dir DIR]`:

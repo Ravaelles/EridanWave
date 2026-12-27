@@ -89,6 +89,14 @@ cannot guess. File pointers are to this tree.
   fear anti-ground buildings incl. Creep Colonies, air attackers
   anti-air ones; Focus admits colonies only inside the same
   2 tiles).
+- **HoldShot / hold-to-shoot** — dragoon plant in Combat's
+  Reposition branch: when the HoldToShoot race (gun ready before
+  the chaser reaches speed-scaled effective range) says stand,
+  the hull holds its ground instead of kiting back. Kernels in
+  `Maneuvering/HoldToShoot.scala`; promoted default 2026-12-27.
+- **MacroLite** — StarEngine test harness (tests-starengine):
+  wallet/clock/probe-pool driving shipped dispatch kernels on
+  engine time for build-order scenarios.
 - **BeDetector / BeCorsair** — dedicated drivers claimed in
   `Agent.execute` below `tryDodge`: detector survival/escort/scout
   legs (`Micro/Actions/Protoss/Detector/BeDetector`); corsair
