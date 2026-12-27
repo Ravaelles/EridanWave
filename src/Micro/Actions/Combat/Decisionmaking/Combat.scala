@@ -422,6 +422,12 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // back to the direct move when no path waypoint resolves.
       MicroPathing.tryMovingAlongTilePath(unit, MicroPathing.getSneakyPath(unit))
       if (unit.ready) move()
+    } else if (unit.agent.destinationNext.pixel.exists(p => Combat.walkSlotHeld(unit.pixelDistanceCenter(p)))) {
+      // Slot deadband (owner order 2026-12-27): at/near the live
+      // slot, hold ground instead of micro-chasing its drift -
+      // the crawl equilibrium breaks, catch-up walks run at
+      // full speed once the slot drifts past the band.
+      unit.unready
     } else {
       move()
     }
@@ -800,6 +806,18 @@ object Combat {
     * than two tiles past center distance. */
   def walkNeedsTilePath(destTraversable: Boolean, travellingPx: Double, centerPx: Double): Boolean =
     ! destTraversable || travellingPx > centerPx + 64.0
+
+  /** Slot deadband for walk() (pure pixels for the suite; owner
+    * order 2026-12-27, Crona formation crawl: live slots creep
+    * with the pack centroid and walk() chased every micro-shift
+    * at blob-collision speed (~0.25px/f for 5300 frames, unit
+    * perpetually 6-32px from its slot): inside the deadband the
+    * walk issues no move order - the hull holds until its slot
+    * drifts past the band, then walks to it at full speed. */
+  val walkSlotDeadbandPx: Double = 64.0
+
+  def walkSlotHeld(slotDistancePx: Double): Boolean =
+    slotDistancePx <= walkSlotDeadbandPx
 
   /** Approach-attack closability (pure numbers for the suite;
     * review fix 2026-12-27, PurpleWave traces f12140 + diagnostic

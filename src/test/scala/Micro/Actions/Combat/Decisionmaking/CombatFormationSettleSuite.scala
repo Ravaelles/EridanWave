@@ -206,6 +206,16 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! Combat.walkNeedsTilePath(destTraversable = true, travellingPx = 50.0, centerPx = 100.0))
   }
 
+  test("walk holds inside the two-tile slot deadband instead of chasing slot drift") {
+    // Owner order 2026-12-27 (Crona crawl: pack at ~6% speed for
+    // 5300 frames chasing live slots creeping with the centroid).
+    assert(Combat.walkSlotDeadbandPx == 64.0)
+    assert(Combat.walkSlotHeld(0.0))
+    assert(Combat.walkSlotHeld(64.0))
+    assert( ! Combat.walkSlotHeld(64.1))
+    assert( ! Combat.walkSlotHeld(5000.0))
+  }
+
   test("a shields-spent dragoon kites only when enabled and unable to fire yet") {
     assert(Combat.woundedKiteMaxShields == 5)
     assert(Combat.woundedKiteMinCooldown == 7)
