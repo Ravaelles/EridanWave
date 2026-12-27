@@ -248,11 +248,17 @@ object PvPIdeas extends MacroActions {
         status(f"DTHere-Hold${?(holdNatural, "Nat", "Main")}-${?(cannonsAreReady, "Prepared", "Scrambling")}")
         // Same desired-total cap here (review fix): this direct
         // request bypassed requestTower's clamp seam entirely.
-        get(RequestUnit(Protoss.PhotonCannon, cannonTotalClamped(?(enemiesHaveComplete(Protoss.DarkTemplar, Protoss.TemplarArchives), ?(cannonsAreReady, 3, 4), 1), bestBase.ourUnits.count(Protoss.PhotonCannon)),
-          placementQueryArg = Some(new PlacementQuery(Protoss.PhotonCannon)
-            .preferBase(bestBase)
-            .preferTile(bestTile)
-            .preferLabelYes(Defensive, DefendGround, label))))
+        // Clamp counts the QUERY's accepted existing (not physical
+        // base units) so the clamp set matches MacroSim's diff set
+        // (review fix Major 1, 2026-12-27).
+        val cannonQuery = new PlacementQuery(Protoss.PhotonCannon)
+          .preferBase(bestBase)
+          .preferTile(bestTile)
+          .preferLabelYes(Defensive, DefendGround, label)
+        val cannonQty = cannonQuantityForQuery(
+          ?(enemiesHaveComplete(Protoss.DarkTemplar, Protoss.TemplarArchives), ?(cannonsAreReady, 3, 4), 1),
+          Protoss.PhotonCannon, cannonQuery)
+        if (cannonQty > 0) get(RequestUnit(Protoss.PhotonCannon, cannonQty, placementQueryArg = Some(cannonQuery)))
 
       // If DTs will arrive before cannons, spam to maximize survival
       } else if (enemyDarkTemplarLikely && dtPrecedesCannon) {

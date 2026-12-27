@@ -9,11 +9,12 @@ import Mathematics.Points.Pixel
  * ground. One rule for eyes and wings; the caller owns the radius.
  *
  * ONE metric (review fix B1): `distTiles` is CENTER-to-center
- * distance in tiles, and `awayFrom` lands the destination exactly
- * `minTiles` center-to-center from the older hull - gate and
- * destination compose, so arriving satisfies the gate instead of
- * re-firing move-to-self forever (the old edge-gate/center-dest
- * mix left edge distance under the minimum at the destination).
+ * distance in tiles, and `awayFrom` lands the destination
+ * `minTiles` + 16px overshoot center-to-center from the older
+ * hull - gate and destination compose, so arriving satisfies
+ * the gate instead of re-firing move-to-self forever (the old
+ * edge-gate/center-dest mix left edge distance under the
+ * minimum at the destination).
  */
 object Separation {
 

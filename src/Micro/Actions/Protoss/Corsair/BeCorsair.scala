@@ -225,7 +225,9 @@ object BeCorsair {
         unit.pixel,
         Seq((focus.get, 0.0)),
         _ => true,
-        unit.pixel.pixelDistance(focus.get) + 10 * 32.0,
+        // Margin alone (review fix): blendDest lands own + away*margin;
+        // adding dist-to-focus overshot the old ray by that distance.
+        10 * 32.0,
         With.mapPixelWidth,
         With.mapPixelHeight).foreach(dest => {
         unit.agent.act("CorsairFlee")
@@ -251,6 +253,7 @@ object BeCorsair {
         Separation.partner(unit.id, partners)
           .filter(older => Separation.shouldSpread(unit.id, older.id, older.distTiles, spreadMinTiles))
           .map(older => Separation.awayFrom(unit.pixel, older.pixel, spreadMinTiles).clamp(32))
+          .filter(_ != unit.pixel) // stacked hulls: never move-to-self
       }
     if (spreadDest.isDefined) {
       unit.agent.act("CorsairSpread")

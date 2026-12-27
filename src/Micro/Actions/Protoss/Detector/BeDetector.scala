@@ -282,7 +282,8 @@ object BeDetector {
         val dest = Separation.awayFrom(unit.pixel, older.pixel, spreadMinTiles).clamp(32)
         // Expansion floor (owner order 2026-12-27): spreading into
         // gun range is how eyes die - no claim, fall through.
-        if (expansionDestAllowed(unit, dest)) return claimMove(unit, dest, "DetectorSpread")
+        // Move-to-self (exactly stacked hulls) never claims either.
+        if (dest != unit.pixel && expansionDestAllowed(unit, dest)) return claimMove(unit, dest, "DetectorSpread")
       }
     })
 

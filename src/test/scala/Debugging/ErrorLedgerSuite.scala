@@ -85,7 +85,7 @@ class ErrorLedgerSuite extends AnyFunSuite {
       new StackTraceElement("Tactic.Squads.SquadAttack", "run", "SquadAttack.scala", 42),
       new StackTraceElement("Lifecycle.EridanWave", "onFrame", "EridanWave.scala", 7)))
     // Full class name (review fix): simple names collide across packages.
-    assert(ErrorLedger.exceptionKey(exception) == "exception.RuntimeException.at.Tactic.Squads.SquadAttack:42")
+    assert(ErrorLedger.exceptionKey(exception) == "exception.java.lang.RuntimeException.at.Tactic.Squads.SquadAttack:42")
   }
 
   test("concurrent notes from the sim worker and the main thread all land") {
@@ -164,6 +164,6 @@ class ErrorLedgerSuite extends AnyFunSuite {
     val exception = new RuntimeException("bang")
     exception.setStackTrace(Array(
       new StackTraceElement("java.lang.Thread", "getStackTrace", "Thread.java", 100)))
-    assert(ErrorLedger.exceptionKey(exception) == "exception.RuntimeException.at.unknown")
+    assert(ErrorLedger.exceptionKey(exception) == "exception.java.lang.RuntimeException.at.unknown")
   }
 }

@@ -8,6 +8,11 @@ import Mathematics.WoundMargin
  * circling - unless it was hit on the way in, or a threat already stands
  * inside the wound-scaled safety margin. The caller feeds distances and
  * the landing contact; this only combines them.
+ *
+ * Wiring status (review note): shouldLand/shouldStepOut currently
+ * have no shipped caller - advantageBackoff below is the reached
+ * kernel (StarEngine pilots mirror it). Suites pin the kernels as
+ * pilot seams, not as production behavior.
  */
 object ReaverShuttleStaticAttack {
 

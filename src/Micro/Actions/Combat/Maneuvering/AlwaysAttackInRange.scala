@@ -10,9 +10,10 @@ import ProxyBwapi.UnitTracking.AliveEnemyTargets
  * Always-attack victims in reach (ported from f/step-a
  * TopPriorityStage): a grounded warrior shoots the targets that
  * must die first, regardless of anything else the unit is doing -
- * even retreating. Cases, in claim order:
+ * even retreating. Cases (claim order in code is ladder first -
+ * a suicidal Scourge outranks the vulture potshot):
  *
- * 1. Dragoon vs vulture (owner order 2026-12-27): a dragoon whose
+ * 2. Dragoon vs vulture (owner order 2026-12-27): a dragoon whose
  *    gun is essentially ready shoots a closing vulture NOW,
  *    instead of waiting for the Fallback potshot's
  *    ready-for-attack-order window, which a fast edge-of-range
@@ -25,7 +26,7 @@ import ProxyBwapi.UnitTracking.AliveEnemyTargets
  *    retreats are fatal - this leg is for special victims only,
  *    never ordinary army units; combat-vs-army shooting stays
  *    with the duel/judgment machinery).
- * 2. The prey ladder (CrucialAirSnipe): Scourge, Carrier, Science
+ * 1. The prey ladder (CrucialAirSnipe): Scourge, Carrier, Science
  *    Vessel, Battlecruiser, Wraith, detected Observer, Reaver,
  *    Dark Templar, High Templar - each half walks its victim down
  *    inside the chase margin.
@@ -110,7 +111,10 @@ object AlwaysAttackInRange {
       distPx = unit.pixelDistanceEdge(t),
       ownRangePx = unit.pixelRangeAgainst(t),
       cooldownLeft = unit.cooldownLeft,
-      foeFacingUs = t.speedApproaching(unit) > 0))
+      // 0.25px/f deadband like the Combat/Slowlot race seams: a
+      // vulture standing to fire reads ~0 velocity and must not
+      // flap the potshot at swing cadence (review fix).
+      foeFacingUs = t.speedApproaching(unit) > 0.25))
     NearestShot.pick(candidates, (t: UnitInfo) => unit.pixelDistanceEdge(t)).exists { pick: UnitInfo =>
       // Register like the ladder does (review fix): NearestShot.take
       // alone leaves a stale agent.toAttack for Combat's next frame

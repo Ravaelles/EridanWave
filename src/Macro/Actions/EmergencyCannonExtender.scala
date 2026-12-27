@@ -5,6 +5,7 @@ import Mathematics.Maff
 import Mathematics.Points.Tile
 import Placement.Access.PlacementQuery
 import ProxyBwapi.Races.Protoss
+import ProxyBwapi.UnitClasses.UnitClass
 import ProxyBwapi.UnitInfo.UnitInfo
 import Utilities.UnitFilters.IsWorker
 
@@ -155,10 +156,15 @@ object EmergencyCannonExtender extends MacroActions {
     rememberedDtId = dt.id
     rememberedTile = Some(cannonTile)
     val cannonPowered = candidates.view.exists(c => c._1 == cannonTile && c._4)
-    BuildDefense(1, Protoss.PhotonCannon, cls =>
+    // Route the quantity through the shared cap helper (review fix
+    // Major 1): desired total 1 clamped against the query's own
+    // accepted existing (the requireTile tile set when powered).
+    val cannonQuery = (cls: UnitClass) =>
       if (cls == Protoss.PhotonCannon && cannonPowered)
         new PlacementQuery(cls).requireTile(cannonTile)
-      else new PlacementQuery(cls).preferTile(cannonTile))
+      else new PlacementQuery(cls).preferTile(cannonTile)
+    val effective = cannonQuantityForQuery(1, Protoss.PhotonCannon, cannonQuery(Protoss.PhotonCannon))
+    if (effective > 0) BuildDefense(effective, Protoss.PhotonCannon, cannonQuery)
   }
 
   // Remembered ring pick (single camper processed per run - the

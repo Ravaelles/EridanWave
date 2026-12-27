@@ -71,7 +71,7 @@ object ErrorLedger {
       e.getClassName.startsWith("Macro.") || e.getClassName.startsWith("Debugging.") ||
       e.getClassName.startsWith("Planning.")).map(e =>
       e.getClassName + ":" + e.getLineNumber).getOrElse("unknown")
-    "exception." + exception.getClass.getSimpleName + ".at." + top
+    "exception." + exception.getClass.getName + ".at." + top
   }
 
   // Last errors.json render handed to disk: finish() is safely

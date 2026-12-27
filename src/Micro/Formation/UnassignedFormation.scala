@@ -114,7 +114,7 @@ object UnassignedFormation {
     * arms tangent) - run arms via direct env exports instead.
     * @ab ERIDANWAVE_TANGENT_ASSIGN (manual env arms; --ab retired for this gate) */
   lazy val tangentEnabled: Boolean =
-    ! scala.sys.env.get("ERIDANWAVE_TANGENT_ASSIGN").contains("0")
+    ! scala.sys.env.get("ERIDANWAVE_TANGENT_ASSIGN").exists(_ == "0")
 
   def assign(unitPixels: Seq[Pixel], slotPixels: Seq[Pixel], previousSlots: Seq[Option[Pixel]] = Seq.empty, tangent: Boolean = false): Map[Int, Pixel] = {
     if (unitPixels.isEmpty || slotPixels.isEmpty) return Map.empty

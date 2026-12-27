@@ -48,10 +48,14 @@ object RetreatPenalties {
   /** Forced-withdraw seam for a ground centroid (posture board):
     * PvP, live army strength, ground distance to our main heart. */
   def farWithdrawLive(centroid: Pixel): Boolean =
-    pvpFarWithdrawApplies(
-      enemyIsProtoss = With.enemies.exists(_.isProtoss),
-      armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable,
-      distToMainTiles = centroid.tile.groundTiles(With.geography.ourMain.heart.center).toDouble)
+    // Total main read (review fix): ourMain throws on baseless maps
+    // (the posture board is CherryVis-gated, so impact was skipped
+    // board rows there - cheap to total-ize like its siblings).
+    With.geography.mainBaseOrBuilding.exists(main =>
+      pvpFarWithdrawApplies(
+        enemyIsProtoss = With.enemies.exists(_.isProtoss),
+        armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable,
+        distToMainTiles = centroid.tile.groundTiles(main.heart.center).toDouble))
 
   /** All retreat penalties composed (pure flags for the suite):
     * the fight-evaluation multiplier after every matchup penalty.
