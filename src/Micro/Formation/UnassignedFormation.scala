@@ -109,8 +109,10 @@ object UnassignedFormation {
     * on top of the earlier dressing metrics: arrivals <=48px
     * 370 vs 103, median slot distance 58px vs 104px in the
     * single-game ALL-log A/B). ERIDANWAVE_TANGENT_ASSIGN=0
-    * restores greedy+loyalty for A/B arms.
-    * @ab ERIDANWAVE_TANGENT_ASSIGN (ums-batch --ab=ERIDANWAVE_TANGENT_ASSIGN) */
+    * restores greedy+loyalty for A/B arms. NOTE: ums-batch --ab
+    * no longer discriminates this gate (default ON makes both
+    * arms tangent) - run arms via direct env exports instead.
+    * @ab ERIDANWAVE_TANGENT_ASSIGN (manual env arms; --ab retired for this gate) */
   lazy val tangentEnabled: Boolean =
     ! scala.sys.env.get("ERIDANWAVE_TANGENT_ASSIGN").contains("0")
 

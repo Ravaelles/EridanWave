@@ -160,6 +160,12 @@ class UnassignedFormationSuite extends AnyFunSuite {
     assert(UnassignedFormation.assign(Seq(Pixel(10, 10)), Seq(Pixel(20, 20))).get(0).contains(Pixel(20, 20)))
   }
 
+  test("tangent assignment is the default (promoted 2026-12-27)") {
+    // Env unset in the test JVM: default-on pin (review fix - the
+    // flip previously failed nothing when reverted by accident).
+    assert(UnassignedFormation.tangentEnabled)
+  }
+
   test("tangent assignment pairs hulls and slots in the same tangent order (no crossing)") {
     // slots shifted one step right of the hulls: left-to-right
     // order is preserved, never crossed pairings

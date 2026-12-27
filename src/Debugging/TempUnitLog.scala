@@ -28,7 +28,9 @@ object TempUnitLog {
   // env-armed ladder game produced no temp-unit.log), so an arm file
   // in bwapi-data/write arms it too: "1" = selected-unit mode,
   // "all" = every dragoon every frame.
-  private def fileArm: String = try {
+  // Memoized once (review fix): enabled/logAll read this single
+  // snapshot instead of re-reading the file per lazy val.
+  private lazy val fileArm: String = try {
     val f = java.nio.file.Paths.get(With.bwapiData.write + "/temp-log.txt")
     if (java.nio.file.Files.exists(f))
       new String(java.nio.file.Files.readAllBytes(f), StandardCharsets.UTF_8).trim

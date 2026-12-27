@@ -204,7 +204,7 @@ final class MacroSim {
     }
   }
 
-  val maximumFramesAhead: Int = MacroSim.maximumFramesAhead
+  // maximumFramesAhead lives on the companion (single holder).
   private def satisfyRequest(request: RequestBuildable): Unit = {
     if (request == RequestAutosupply) {
       if ( ! _autosupply) {
@@ -255,7 +255,7 @@ final class MacroSim {
       var stepIndex       : Int             = minInsert.getOrElse(request, 0)
       var succeeded       : Boolean         = false
       var stepBefore      : MacroStep       = null
-      while ( ! succeeded && stepIndex < steps.length && steps(stepIndex).event.dFrames < maximumFramesAhead) {
+      while ( ! succeeded && stepIndex < steps.length && steps(stepIndex).event.dFrames < MacroSim.maximumFramesAhead) {
         stepBefore      = steps(stepIndex)
         insertionResult = tryInsertAfter(request, stepBefore, stepIndex)
         succeeded       = insertionResult == Success
@@ -274,7 +274,7 @@ final class MacroSim {
         if (request.mineralCost <= stepBefore.state.minerals) 0 else stepBefore.event.dFrames + Maff.nanToN((request.mineralCost  - stepBefore.state.minerals)  / _simIncomeMineralsPerFrame,  Forever()),
         if (request.gasCost     <= stepBefore.state.gas)      0 else stepBefore.event.dFrames + Maff.nanToN((request.gasCost      - stepBefore.state.gas)       / _simIncomeGasPerFrame,       Forever()))
         .max).toInt
-      if (framesAfter < maximumFramesAhead) {
+      if (framesAfter < MacroSim.maximumFramesAhead) {
         val (stepStart, stepFinish, stepsExtra) = constructStepsForRequest(request, framesAfter)
         lazy val indexAfterSupplyWouldFinish  = fit(stepStart.event.dFrames + With.self.supplyClass.buildFrames)
         lazy val stepAfterSupplyWouldFinish   = steps(Math.min(indexAfterSupplyWouldFinish, steps.length - 1))

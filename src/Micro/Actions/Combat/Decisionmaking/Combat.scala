@@ -74,11 +74,19 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   protected def holdToShootAgrees     : Boolean = {
     if ( ! Protoss.Dragoon(unit)) return false
 
-    val chaser = Maff.minBy(unit.matchups.threats.view.filter(t => ! t.flying && t.canAttack(unit)))(
-      t => unit.pixelDistanceEdge(t))
+    // Race judged against the hull's own designated target when it
+    // is a ground threat (the plant then holds toward the same
+    // unit the force aims at), else the nearest ground threat.
+    // Closing speed carries a deadband (review fix): a chaser
+    // standing to fire reads ~0 velocity and must not flap the
+    // plant on/off at swing cadence.
+    val designated = target.filter(t => t.alive && ! t.flying && t.canAttack(unit))
+    val chaser = designated.orElse(Maff.minBy(
+      unit.matchups.threats.view.filter(t => ! t.flying && t.canAttack(unit)))(
+      t => unit.pixelDistanceEdge(t)))
     chaser.exists { c =>
       val gapPx = unit.pixelDistanceEdge(c)
-      val closing = c.speedApproaching(unit.pixel)
+      val closing = math.max(0.0, c.speedApproaching(unit.pixel) - 0.25)
       val facingUs = closing > 0
       if (Terran.Vulture(c))
         HoldToShoot.shouldStandVsVulture(
@@ -521,10 +529,11 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           chase()
         } else if (target.exists(t => Combat.approachAttackApplies(
           distPx = unit.pixelDistanceEdge(t),
+          centerDistPx = unit.pixelDistanceCenter(t.pixel),
           weaponRangePx = unit.pixelRangeAgainst(t),
           sightPx = unit.sightPixels.toDouble,
           targetVisible = t.visible,
-          targetMovingAway = t.speedApproaching(unit) < 0,
+          targetMovingAway = t.speedApproaching(unit) < -0.25,
           targetAtLeastAsFast = t.topSpeed >= unit.topSpeed))) {
           unit.agent.act("Approach")
           Commander.attack(unit)
@@ -535,7 +544,11 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           // after it forever (PurpleWave trace: dragoon Approach
           // bursts for 170s+, distance never shrinking). March to
           // the squad terminus instead; contact resumes when the
-          // pack actually arrives.
+          // pack actually arrives. Perch cleared first (mirror
+          // walk()): destinationNext would otherwise resolve to
+          // the perch - recomputed after the fleeing target every
+          // frame - and move() would chase it instead of marching.
+          unit.agent.perch.clear()
           unit.agent.act("Move")
           move()
         }
@@ -686,12 +699,16 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         unit.agent.act("Engage")
         charge()
       } else if (holdToShootAgrees) {
-        // Hold-to-shoot plant (env-gated A/B): the race math says
-        // the gun is back before the chaser reaches effective
-        // range - plant at the edge and take the shot on arrival
-        // instead of donating kite distance. No leaving/threat
-        // forces: the plant holds its ground.
+        // Hold-to-shoot plant: the race math says the gun is back
+        // before the chaser reaches effective range - plant at
+        // the edge and take the shot on arrival instead of
+        // donating kite distance. Leaving/threat forces are
+        // explicitly zeroed (review fix): applyForce only writes
+        // non-empty forces, so an earlier same-frame leg's threat
+        // force would otherwise leak into the plant's sum.
         unit.agent.act("HoldShot")
+        unit.agent.forces.put(Forces.leaving, Force(0.0, 0.0))
+        unit.agent.forces.put(Forces.threat, Force(0.0, 0.0))
         val urgency01 = Math.max(0.0, (unit.cooldownMaxAirGround - unit.cooldownLeft).toDouble / (unit.cooldownMaxAirGround))
         applyForce(Forces.target, Potential.towardsTarget(unit) * urgency01)
         moveForcefully()
@@ -746,9 +763,11 @@ object Combat {
     * reach, where the volley trades), slower than us, or visible
     * inside sight - an unseen memory beyond sight marches to
     * terminus instead. */
-  def approachAttackApplies(distPx: Double, weaponRangePx: Double, sightPx: Double,
+  def approachAttackApplies(distPx: Double, centerDistPx: Double, weaponRangePx: Double, sightPx: Double,
                             targetVisible: Boolean, targetMovingAway: Boolean, targetAtLeastAsFast: Boolean): Boolean =
-    if ( ! targetVisible && distPx > sightPx) false
+    // Sight is CENTER-based visibility; weapon range is edge-based
+    // (matches inRangeToAttack) - the two distances stay separate.
+    if ( ! targetVisible && centerDistPx > sightPx) false
     else if (targetMovingAway && targetAtLeastAsFast) distPx <= weaponRangePx
     else true
 

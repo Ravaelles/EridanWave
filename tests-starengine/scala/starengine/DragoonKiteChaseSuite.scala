@@ -30,47 +30,62 @@ class DragoonKiteChaseSuite extends AnyFunSuite with StarEngineSuite {
   private class HunterPilot(target: => Body, treated: Boolean) extends Pilot {
     private var prevTargetX = 0.0
     private var firstFrame = true
+    var chaseBeyondRange = 0
 
     override def direct(me: Body, world: World): Directive = {
-      val dist = me.dist(target)
+      val centerDist = me.dist(target)
+      // Production reads EDGE distance for weapon range and CENTER
+      // distance for sight; the box edge along the chase axis is
+      // center minus half the facing dimensions.
+      val edgeDist = centerDist - (me.kind.dimensionMax + target.kind.dimensionMax) / 2.0
       val movingAway = !firstFrame && (target.x - prevTargetX) * (target.x - me.x) > 0 && math.abs(target.x - prevTargetX) > 0.0
       prevTargetX = target.x
       firstFrame = false
-      if ( ! treated) return Chase(target)
+      val rangePx = me.rangeAgainst(target)
+      if ( ! treated) {
+        if (edgeDist > rangePx) chaseBeyondRange += 1
+        return Chase(target)
+      }
 
       val applies = Combat.approachAttackApplies(
-        distPx = dist,
-        weaponRangePx = me.rangeAgainst(target),
+        distPx = edgeDist,
+        centerDistPx = centerDist,
+        weaponRangePx = rangePx,
         sightPx = me.kind.sightPixels.toDouble,
-        targetVisible = dist < me.kind.sightPixels,
+        targetVisible = world.visibleFoes.contains(target),
         targetMovingAway = movingAway,
         targetAtLeastAsFast = target.kind.topSpeed >= me.kind.topSpeed)
-      if (applies) Chase(target) else MoveTo(terminusX, me.y)
+      if (applies) {
+        if (edgeDist > rangePx) chaseBeyondRange += 1
+        Chase(target)
+      } else MoveTo(terminusX, me.y)
     }
   }
 
-  private def run(treated: Boolean): (Body, Body, Double) = {
+  private def run(treated: Boolean): (Body, Body, HunterPilot) = {
     val hunter = new Body(Protoss.Dragoon, 0.0, 0.0, Protoss.Dragoon.maxTotalHealth)
     val target = new Body(Protoss.Dragoon, 300.0, 0.0, Protoss.Dragoon.maxTotalHealth)
-    def hpilot = new HunterPilot(target, treated)
+    val hpilot = new HunterPilot(target, treated)
     def tpilot = new FleePilot(hunter)
     val world = new World(Seq(hunter), Seq(target),
       Map(hunter -> hpilot, target -> tpilot), Seq.empty)
-    var minDist = Double.PositiveInfinity
     var i = 0
     while (i < 3000) {
       world.step()
-      minDist = math.min(minDist, hunter.dist(target))
       i += 1
     }
-    (hunter, target, minDist)
+    (hunter, target, hpilot)
   }
 
   test("a same-speed kiting target is marched past, not chased forever") {
-    val (treatedHunter, _, treatedMinDist) = run(treated = true)
-    val (controlHunter, controlTarget, controlMinDist) = run(treated = false)
-    println(s"DIAG treated hunterX=${treatedHunter.x.toInt} minDist=${treatedMinDist.toInt}; " +
-      s"control hunterX=${controlHunter.x.toInt} minDist=${controlMinDist.toInt}")
+    val (treatedHunter, _, treatedPilot) = run(treated = true)
+    val (controlHunter, controlTarget, controlPilot) = run(treated = false)
+    println(s"DIAG treated hunterX=${treatedHunter.x.toInt} chaseBeyond=${treatedPilot.chaseBeyondRange}; " +
+      s"control hunterX=${controlHunter.x.toInt} chaseBeyond=${controlPilot.chaseBeyondRange}")
+    assert(treatedPilot.chaseBeyondRange == 0,
+      "treated pilot attack-ordered beyond weapon range - the closability gate never fired")
+    assert(controlPilot.chaseBeyondRange > 0,
+      "control never chased beyond range - the scenario does not discriminate")
     // Treated: marches to the squad terminus and settles there
     // instead of chasing the kite past it forever. (Collinear
     // same-speed geometry: the gap to the fleeing target never
@@ -79,7 +94,7 @@ class DragoonKiteChaseSuite extends AnyFunSuite with StarEngineSuite {
       s"treated hunter did not settle at the terminus (x=${treatedHunter.x.toInt}) - it kept chasing the kite")
     // Control: unconditional chase never closes (same speed) and
     // blows straight past the terminus after the kite.
-    assert(controlMinDist >= 256.0,
+    assert(controlHunter.dist(controlTarget) >= 256.0,
       "unconditional chase closed on the kite anyway - the scenario does not discriminate")
     assert(controlHunter.x > terminusX + 32.0,
       "control chase stopped at the terminus anyway - the scenario does not discriminate")

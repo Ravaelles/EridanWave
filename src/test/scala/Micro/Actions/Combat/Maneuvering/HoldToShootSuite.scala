@@ -56,11 +56,6 @@ class HoldToShootSuite extends AnyFunSuite {
     assert(HoldToShoot.approachBonusPx(closingPxPerFrame = 3, chaserTopSpeedPxPerFrame = 3) == 6.0)
   }
 
-  test("effective range grows with windup, shrinks with braking, floors at zero") {
-    assert(HoldToShoot.effectiveRange(foeReachPx = 32, foeSpeedPxPerFrame = 4, windupFrames = 5, brakingPx = 10) == 42)
-    assert(HoldToShoot.effectiveRange(foeReachPx = 32, foeSpeedPxPerFrame = 4, windupFrames = 0, brakingPx = 100) == 0)
-  }
-
   test("the Vulture first branch reads our reach, not the Vulture's") {
     assert( ! HoldToShoot.shouldStandVsVulture(distPx = 144, rangePx = 128, cooldownLeft = 0, latencyFrames = 3, closingPxPerFrame = 0, foeFacingUs = false, chaserTopSpeedPxPerFrame = 8))
     assert( ! HoldToShoot.shouldStandVsVulture(distPx = 144, rangePx = 128, cooldownLeft = 0, latencyFrames = 3, closingPxPerFrame = 4, foeFacingUs = false, chaserTopSpeedPxPerFrame = 8))
@@ -82,17 +77,7 @@ class HoldToShootSuite extends AnyFunSuite {
     assert( ! HoldToShoot.shouldStandVsVulture(190, 128, 0, 3, 0, foeFacingUs = true, chaserTopSpeedPxPerFrame = 8))
   }
 
-  test("an early hold fires on a head-on chase, never on a runner") {
-    assert(HoldToShoot.entersEarly(closing = true, facingUs = true, inRange = false))
-    assert( ! HoldToShoot.entersEarly(closing = true, facingUs = false, inRange = false))
-    assert( ! HoldToShoot.entersEarly(closing = false, facingUs = true, inRange = false))
-    assert( ! HoldToShoot.entersEarly(closing = true, facingUs = true, inRange = true))
-  }
-
-  test("an early hold releases stopped or turned-away chasers without range") {
-    assert( ! HoldToShoot.releasesEarly(inRange = true, closing = false, facingUs = true))
-    assert( ! HoldToShoot.releasesEarly(inRange = true, closing = true, facingUs = true))
-    assert(HoldToShoot.releasesEarly(inRange = false, closing = false, facingUs = true))
-    assert(HoldToShoot.releasesEarly(inRange = false, closing = true, facingUs = false))
-  }
+  // effectiveRange/entersEarly/releasesEarly stayed behind in the
+  // old tree: no production consumer here (review fix - dead
+  // kernels deleted with their rows).
 }

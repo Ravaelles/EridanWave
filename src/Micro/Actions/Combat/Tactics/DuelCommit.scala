@@ -50,12 +50,17 @@ object DuelCommit extends Action with UnitBehavior {
     // Ranged isolation (review fix 2026-12-27): any ranged enemy
     // already bearing on this hull breaks the duel - the Hao Pan
     // trace zealot dueled under vulture fire, detached, and died.
+    // Claim-time gates (review fix): once claimed, Combat's own
+    // judgment owns the follow-through frames - these gates stop
+    // NEW claims, they do not revoke a live duel mid-swing.
     val rangedThreatsInRange = unit.matchups.enemies.count(e =>
       e.alive && e.isEnemyOf(unit) && e.unitClass.ranged && e.canAttack(unit) && e.inRangeToAttack(unit))
     // Pick first (weakest inside 2): closability reads the victim.
+    // Deadband on the velocity read (review fix): a victim standing
+    // to fire reads ~0 closing and must not flap the gate.
     val pick = Mathematics.Maff.minBy(within2)(t => (t.totalHealth, unit.pixelDistanceEdge(t)))
     val victimOutruns = pick.exists(t =>
-      t.topSpeed > unit.topSpeed && t.speedApproaching(unit) < 0)
+      t.topSpeed > unit.topSpeed && t.speedApproaching(unit) < -0.25)
     if (Combat.duelCommitApplies(
       isMeleeWarrior = true,
       totalHp = unit.totalHp,

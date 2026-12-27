@@ -182,10 +182,11 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
     Maff.nanToN(if (buildingClass.gasPrice      == 0) 0 else buildingClass.gasPrice     / With.accounting.ourIncomePerFrameGas, Forever()))
 
   def needBuilder: Boolean = {
-    if (trainee.isDefined)                                    return buildingClass.isTerran
-    if (desiredTile.isEmpty)                                  return false
-    if (currencyLock.expectedFrames > builderTravelFramesMax) return false
-    if (proposedBuilder().isEmpty)                            return false
+    if (trainee.isDefined)    return buildingClass.isTerran
+    if (desiredTile.isEmpty)  return false
+    if (proposedBuilder().isEmpty) return false
+    // Window kernel includes the expected<=max check (review fix:
+    // it was duplicated here as a separate pre-check).
     ProduceBuilding.needBuilderWindow(builderAdvanceFrames, currencyLock.expectedFrames, builderTravelFramesMax)
   }
 }

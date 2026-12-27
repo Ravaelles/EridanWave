@@ -87,8 +87,8 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // kiting straight away never closes under attack orders - the
     // hull circles after it for minutes. Attack only when closable.
     def applies(distPx: Double = 300.0, weaponRangePx: Double = 192.0, sightPx: Double = 320.0,
-                visible: Boolean = true, away: Boolean = false, asFast: Boolean = false): Boolean =
-      Combat.approachAttackApplies(distPx, weaponRangePx, sightPx, visible, away, asFast)
+                visible: Boolean = true, away: Boolean = false, asFast: Boolean = false, centerDistPx: Double = -1.0): Boolean =
+      Combat.approachAttackApplies(distPx, if (centerDistPx < 0) distPx else centerDistPx, weaponRangePx, sightPx, visible, away, asFast)
     // dragoon mirror chase: 300px out, fleeing away at equal speed
     assert( ! applies(distPx = 216.0, away = true, asFast = true))
     assert( ! applies(distPx = 482.0, away = true, asFast = true))
@@ -102,6 +102,10 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! applies(distPx = 193.0, away = true, asFast = true))
     // unseen memory beyond sight: march to terminus instead
     assert( ! applies(distPx = 1468.0, visible = false, away = false, asFast = false))
+    // sight is CENTER-based: edge inside sight but center past it
+    // still counts as unseen (review fix)
+    assert( ! applies(distPx = 300.0, centerDistPx = 340.0, sightPx = 320.0, visible = false, away = false, asFast = false))
+    assert(applies(distPx = 300.0, centerDistPx = 320.0, sightPx = 320.0, visible = false, away = false, asFast = false))
     assert(applies(distPx = 300.0, visible = false, away = false, asFast = false))
   }
 

@@ -65,7 +65,10 @@ object AlwaysAttackInRange {
     val hits = hitsOf(unit)
     if (hits.isEmpty) return false
 
-    dragoonVsVulture(unit, hits) || preyLadder(unit, hits)
+    // Ladder first (review fix): a suicidal Scourge outranks the
+    // vulture potshot - the vulture case only spends frames the
+    // ladder declined (no prey pick, or the duel owns Fight).
+    preyLadder(unit, hits) || dragoonVsVulture(unit, hits)
   }
 
   private def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
@@ -84,18 +87,27 @@ object AlwaysAttackInRange {
     unit.agent.combat.technique != Techniques.Fight
 
   /** Case 1: dragoon vs vulture (see object doc). The kernel gates
-    * on live gap/reach/cooldown/facing; the pick is the nearest
-    * qualifying vulture. */
+    * on live gap/reach/cooldown/facing; the seam additionally
+    * requires the vulture INSIDE weapon reach (review fix): past
+    * the guns the kernel's bonus branch only walks the hull in
+    * (Commander.attack falls through to a perch move), claiming
+    * the frame without a shot - the chase gate in charge() owns
+    * closing, this case only spends landed shots. */
   private def dragoonVsVulture(unit: FriendlyUnitInfo, hits: Seq[UnitInfo]): Boolean = {
     if ( ! Protoss.Dragoon(unit) || ! duelWillNotRun(unit)) return false
 
-    val candidates = hits.filter(t => Terran.Vulture(t) && HoldToShoot.shouldPotshotVulture(
+    val candidates = hits.filter(t => Terran.Vulture(t) && unit.inRangeToAttack(t) && HoldToShoot.shouldPotshotVulture(
       distPx = unit.pixelDistanceEdge(t),
       ownRangePx = unit.pixelRangeAgainst(t),
       cooldownLeft = unit.cooldownLeft,
       foeFacingUs = t.speedApproaching(unit) > 0))
-    if (candidates.isEmpty) false
-    else NearestShot.take(unit, "AlwaysAttack", candidates)
+    NearestShot.pick(candidates, (t: UnitInfo) => unit.pixelDistanceEdge(t)).exists { pick: UnitInfo =>
+      // Register like the ladder does (review fix): NearestShot.take
+      // alone leaves a stale agent.toAttack for Combat's next frame
+      // when the hull is already attack-ordered onto the vulture.
+      unit.agent.toAttack = Some(pick)
+      NearestShot.take(unit, "AlwaysAttack", Seq(pick))
+    }
   }
 
   /** Case 2: the prey ladder. */
