@@ -41,6 +41,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   var breakFormationToAttack: Boolean = _
   var trapped               : Boolean = _
   private var fleeStartFrame: Int = Int.MinValue
+  // Settle-episode clock (owner order 2026-12-27): ticks only while
+  // the settle posture is actually held (see updateSettleClock in
+  // perform) - never during marches, retreats or other brains, so a
+  // long approach cannot spend the dressing budget before arrival.
+  private var settleFramesAccum: Double = 0.0
+  private var settleLastTickFrame: Int = Int.MinValue
+  private var settleSquadKey: Option[_] = None
 
   protected def group                 : UnitGroup with TFriendlyUnitGroup = unit.squad.orElse(unit.friendlyTeam).getOrElse(new GenericFriendlyUnitGroup(unit))
   protected def target                : Option[UnitInfo]  = unit.agent.toAttack
@@ -147,7 +154,23 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   // Formation hold until latched pack contact: pushThrough travels to the
   // station instead of charge() moving straight at the enemy (history: commits).
   protected def settleBeforeContact   : Boolean =
-    Combat.shouldSettleFormation(unit.agent.packEngagedLatched)
+    Combat.shouldSettleFormation(unit.agent.packEngagedLatched, settleFramesAccum)
+
+  // Once-per-perform settle clock: an episode is a continuous
+  // stretch in the settle posture (engaging technique, ground
+  // formation assigned, pack contact not latched). Latching or a
+  // squad change ends the episode; a >settleGapResetFrames pause
+  // (retreat, another brain preempting Combat) starts a fresh one
+  // instead of expiring the hold on return.
+  protected def updateSettleClock(): Unit = {
+    val squadNow = unit.squad
+    val resetEpisode = settleSquadKey != squadNow || unit.agent.packEngagedLatched
+    settleSquadKey = squadNow
+    val settlingPosture = shouldEngage && unit.formationEngage.isDefined && ! unit.flying && ! unit.agent.packEngagedLatched
+    val (accumNext, lastNext) = Combat.nextSettleFrames(settleFramesAccum, settleLastTickFrame, With.frame, settlingPosture, resetEpisode)
+    settleFramesAccum = accumNext
+    settleLastTickFrame = lastNext
+  }
   protected def pushThrough           : Boolean = shouldEngage && unit.formationEngage.isDefined && ! unit.flying &&
     ((nudged && nudgedTowards) || settleBeforeContact)
   protected def ground10              : Double  = ?(unit.flying, 0, 1)
@@ -157,6 +180,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
 
   override def allowed(unit: FriendlyUnitInfo): Boolean = (unit.canMove || unit.canAttack) && unit.intent.canFight
   override def perform(unused: FriendlyUnitInfo = null): Unit = {
+    updateSettleClock()
     restrained = false
     innerPerform()
     restrainedFrames += ?(restrained, 1.0, -0.5) * With.framesSince(unit.agent.lastFrame)
@@ -1003,9 +1027,39 @@ object Combat {
     * latch lives in DestinationStack, threshold
     * formationBreakStreakFrames). No strength term: combatEval was
     * measured at ~1.0 parity at spawn and never gated anything
-    * (2026-12-21). */
-  def shouldSettleFormation(packEngagedLatched: Boolean): Boolean =
-    ! packEngagedLatched
+    * (2026-12-21). Settle timeout (owner order 2026-12-27, Crona/
+    * HaoPan traces: the hold starved whenever sustained contact
+    * never latched - buildings-only fights, flickering contact -
+    * and three quarters of the army stood dressed while the fight
+    * happened elsewhere): after settleMaxFrames of dressing
+    * without the latch, the hold releases and charge owns the
+    * hulls. The settling clock lives in the Combat instance
+    * (updateSettleClock): it ticks only while the settle posture
+    * is held, so marches and retreats do not spend the budget. */
+  val settleMaxFrames: Double = 192.0
+
+  /** Pause longer than this between settle ticks (retreat,
+    * preemption by another brain) starts a fresh episode rather
+    * than expiring the hold the moment the posture resumes. */
+  val settleGapResetFrames: Double = 48.0
+
+  def shouldSettleFormation(packEngagedLatched: Boolean, settlingFrames: Double): Boolean =
+    ! packEngagedLatched && settlingFrames < settleMaxFrames
+
+  /** Pure settle-clock transition (suite-pinned): returns
+    * (accumulated, lastTickFrame). Episode reset (squad change or
+    * latched contact) zeroes both; outside the settle posture the
+    * clock pauses untouched; inside it, frame deltas accumulate
+    * (same-frame re-evaluation never double-counts, and a gap over
+    * settleGapResetFrames restarts the episode at zero). */
+  def nextSettleFrames(accum: Double, lastTickFrame: Int, frame: Int, settlingPosture: Boolean, resetEpisode: Boolean): (Double, Int) =
+    if (resetEpisode) (0.0, Int.MinValue)
+    else if ( ! settlingPosture) (accum, lastTickFrame)
+    else if (lastTickFrame == Int.MinValue || frame <= lastTickFrame) (accum, frame)
+    else {
+      val delta = (frame - lastTickFrame).toDouble
+      (if (delta > settleGapResetFrames) 0.0 else accum + delta, frame)
+    }
 
   /** Formation-break vs undefended buildings (pure flags for the
     * suite, review fix 2026-12-25): a target building that cannot

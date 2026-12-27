@@ -121,11 +121,19 @@ object DestinationStack {
   val formationBreakStreakFrames: Double = 12.0
 
   /** Pure engaged-streak transition (suite-pinned): returns
-    * (streak, lastEvalFrame). Contact loss resets both; sustained
-    * contact accumulates frame deltas (same-frame re-evaluation
-    * never double-counts). */
+    * (streak, lastEvalFrame). Contact loss DECAYS the streak by
+    * the elapsed frames instead of resetting it (owner order
+    * 2026-12-27: one flicker frame at the visibility edge used
+    * to restart the 12-frame climb from zero, starving the
+    * latch in intermittent contact); sustained contact
+    * accumulates frame deltas (same-frame re-evaluation never
+    * double-counts). Decay is frame-delta based, so a long
+    * silent gap still drains the streak to zero. */
   def nextEngagedStreak(streak: Double, lastEvalFrame: Int, frame: Int, engagedNow: Boolean): (Double, Int) =
-    if (!engagedNow) (0.0, -1)
+    if (!engagedNow) {
+      val delta = if (lastEvalFrame >= 0 && frame > lastEvalFrame) (frame - lastEvalFrame).toDouble else 0.0
+      (math.max(0.0, streak - delta), frame)
+    }
     else if (lastEvalFrame >= 0 && frame > lastEvalFrame) (streak + (frame - lastEvalFrame).toDouble, frame)
     else (streak, frame)
 

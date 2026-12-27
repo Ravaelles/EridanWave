@@ -7,8 +7,33 @@ class CombatFormationSettleSuite extends AnyFunSuite {
 
   test("formation holds until latched pack contact, with no strength term") {
     assert(DestinationStack.formationBreakStreakFrames == 12.0)
-    assert(Combat.shouldSettleFormation(packEngagedLatched = false))
-    assert( ! Combat.shouldSettleFormation(packEngagedLatched = true))
+    assert(Combat.shouldSettleFormation(packEngagedLatched = false, settlingFrames = 0.0))
+    assert( ! Combat.shouldSettleFormation(packEngagedLatched = true, settlingFrames = 0.0))
+    // Settle timeout (owner order 2026-12-27): dressing without
+    // sustained contact releases after eight seconds instead of
+    // holding the pack dressed forever.
+    assert(Combat.settleMaxFrames == 192.0)
+    assert(Combat.shouldSettleFormation(packEngagedLatched = false, settlingFrames = 191.0))
+    assert( ! Combat.shouldSettleFormation(packEngagedLatched = false, settlingFrames = 192.0))
+    assert( ! Combat.shouldSettleFormation(packEngagedLatched = false, settlingFrames = 5000.0))
+  }
+
+  test("settle clock ticks only inside the settle posture and restarts after long pauses (owner order 2026-12-27)") {
+    assert(Combat.settleGapResetFrames == 48.0)
+    // first tick of an episode seeds the clock at zero
+    assert(Combat.nextSettleFrames(accum = 0.0, lastTickFrame = Int.MinValue, frame = 100, settlingPosture = true, resetEpisode = false) == ((0.0, 100)))
+    // sustained posture accumulates frame deltas
+    assert(Combat.nextSettleFrames(accum = 0.0, lastTickFrame = 100, frame = 130, settlingPosture = true, resetEpisode = false) == ((30.0, 130)))
+    // same-frame re-evaluation never double-counts
+    assert(Combat.nextSettleFrames(accum = 30.0, lastTickFrame = 130, frame = 130, settlingPosture = true, resetEpisode = false) == ((30.0, 130)))
+    // outside the posture (march, retreat, preemption) the clock pauses untouched
+    assert(Combat.nextSettleFrames(accum = 30.0, lastTickFrame = 130, frame = 140, settlingPosture = false, resetEpisode = false) == ((30.0, 130)))
+    // a gap of exactly the reset bound still accumulates...
+    assert(Combat.nextSettleFrames(accum = 30.0, lastTickFrame = 130, frame = 178, settlingPosture = true, resetEpisode = false) == ((78.0, 178)))
+    // ...but a pause longer than it starts a fresh episode instead of expiring on resume
+    assert(Combat.nextSettleFrames(accum = 190.0, lastTickFrame = 130, frame = 179, settlingPosture = true, resetEpisode = false) == ((0.0, 179)))
+    // latched contact / squad change resets the episode outright
+    assert(Combat.nextSettleFrames(accum = 190.0, lastTickFrame = 130, frame = 131, settlingPosture = true, resetEpisode = true) == ((0.0, Int.MinValue)))
   }
 
   test("an undefended building in weapon reach breaks formation; anything shooting back does not") {
@@ -61,7 +86,7 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(Combat.slotPullWeight(slotDistancePx = 0.0, enemyDistancePx = Double.PositiveInfinity, squadAverageEnemyDistancePx = Double.PositiveInfinity, combatEval = 1.0) == 4.0)
   }
 
-  test("engaged streak accumulates sustained contact and resets on flicker") {
+  test("engaged streak accumulates sustained contact and decays on flicker") {
     // first contact frame seeds the streak at 0 (latched at >= 12)
     assert(DestinationStack.nextEngagedStreak(streak = 0.0, lastEvalFrame = -1, frame = 26, engagedNow = true) == ((0.0, 26)))
     // sustained contact accumulates frame deltas
@@ -69,8 +94,14 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(DestinationStack.nextEngagedStreak(streak = 5.0, lastEvalFrame = 31, frame = 43, engagedNow = true) == ((17.0, 43)))
     // same-frame re-evaluation never double-counts
     assert(DestinationStack.nextEngagedStreak(streak = 5.0, lastEvalFrame = 31, frame = 31, engagedNow = true) == ((5.0, 31)))
-    // contact flicker (the 8Drag f26-29 lunge window) resets the streak
-    assert(DestinationStack.nextEngagedStreak(streak = 5.0, lastEvalFrame = 31, frame = 32, engagedNow = false) == ((0.0, -1)))
+    // contact flicker DECAYS the streak by elapsed frames instead
+    // of resetting it (owner order 2026-12-27): one gap frame at
+    // the visibility edge costs one frame of streak, not all of it.
+    assert(DestinationStack.nextEngagedStreak(streak = 5.0, lastEvalFrame = 31, frame = 32, engagedNow = false) == ((4.0, 32)))
+    // a long silent gap still drains the streak to zero
+    assert(DestinationStack.nextEngagedStreak(streak = 17.0, lastEvalFrame = 43, frame = 200, engagedNow = false) == ((0.0, 200)))
+    // resume after a flicker: only the single-frame delta accrues
+    assert(DestinationStack.nextEngagedStreak(streak = 4.0, lastEvalFrame = 32, frame = 33, engagedNow = true) == ((5.0, 33)))
   }
 
   test("zealots only fall back against speedlings at two-to-one local superiority") {
