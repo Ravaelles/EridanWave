@@ -16,13 +16,16 @@ only the work queue.
 - CherryVis remaining stages - see ../cherryvis-port.md (board-row
   inputs already landed; extra decision() callers and the
   trace flush-on-finish pitfall remain open there).
-- Attach flake residue: BWAPI pipe attach still intermittently
-  loops on a corpse pipe despite the session-state sweep in
-  kill-cleanup.sh (UMS smoke gate tolerates it via retry x3;
-  root cause is JBWAPI/ChaosLauncher timing, not yet diagnosed
-  beyond "stale wineserver session state"). Decision
-  2026-12-27: diagnose only if the NOATTACH rate rises -
-  mitigations stand until then.
+- Attach flake: RESOLVED 2026-12-27. Root cause was not the
+  pipe - it was the box lock: wine-run refused instantly while
+  the previous session tore down (SC/ChaosLauncher outliving
+  run.sh exit by seconds), and ums-batch counted the refused
+  launch against the previous game's stale log. Fixes:
+  bounded lock wait in wine-run (holder pid logged), transient
+  relaunch loop in ums-batch (no stale counting; exhausted
+  attempts = honest NOATTACH). Verified: 5x 8Drag, 5/5 fresh
+  games, zero transients. NOATTACH rate in batch summaries is
+  now the true attach-failure metric - revisit only if it rises.
 - Formation detachment residue (2026-12-22): the front hull
   still overshoots its slot line after the opening charge and
   crawls back against spacing/push forces; slot pull and the
