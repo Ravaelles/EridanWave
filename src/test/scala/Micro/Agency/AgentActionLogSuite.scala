@@ -33,6 +33,23 @@ class AgentActionLogSuite extends AnyFunSuite {
   test("marker behaviors label by class simple name, trailing $ stripped") {
     assert(AgentActionLog.labelFor(DummyBehavior) == "DummyBehavior")
   }
+
+  test("act chains drop the Idle/FightOrFlee wrapper prefix (owner order 2026-12-27)") {
+    assert(AgentActionLog.stripWrapperPrefix("Idle/FightOrFlee/Fight/Settle") == "Fight/Settle")
+    assert(AgentActionLog.stripWrapperPrefix("Idle/FightOrFlee/Unstick") == "Unstick")
+    assert(AgentActionLog.stripWrapperPrefix("FightOrFlee/Fight/Brawl") == "Fight/Brawl")
+    assert(AgentActionLog.stripWrapperPrefix("Idle/Travel") == "Travel")
+    // no wrapper prefix: untouched
+    assert(AgentActionLog.stripWrapperPrefix("Fight/Settle") == "Fight/Settle")
+    assert(AgentActionLog.stripWrapperPrefix("Unstick") == "Unstick")
+    assert(AgentActionLog.stripWrapperPrefix("") == "")
+    // wrappers mid-chain are not display noise at the front: kept
+    assert(AgentActionLog.stripWrapperPrefix("Fight/Idle") == "Fight/Idle")
+    // wrappers-only chains keep their text instead of logging empty
+    assert(AgentActionLog.stripWrapperPrefix("Idle") == "Idle")
+    assert(AgentActionLog.stripWrapperPrefix("Idle/FightOrFlee") == "Idle/FightOrFlee")
+    assert(AgentActionLog.stripWrapperPrefix("FightOrFlee") == "FightOrFlee")
+  }
 }
 
 private object DummyBehavior extends UnitBehavior

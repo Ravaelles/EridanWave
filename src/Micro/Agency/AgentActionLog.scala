@@ -26,4 +26,18 @@ object AgentActionLog {
     * (Scala objects carry a trailing $, stripped here). */
   def labelFor(behavior: AnyRef): String =
     behavior.getClass.getSimpleName.stripSuffix("$")
+
+  /** Wrapper-prefix strip for act chains (owner order 2026-12-27):
+    * chains habitually open with the Idle and FightOrFlee entry
+    * credits ("Idle/FightOrFlee/Fight/Settle") - neither segment
+    * ever carries diagnostic value, so a leading Idle and then a
+    * leading FightOrFlee come off the front of the log. A chain
+    * that is ONLY wrappers keeps its original text (a bare "Idle"
+    * frame stays visible instead of logging as empty). */
+  def stripWrapperPrefix(chain: String): String = {
+    val segments           = chain.split("/").toVector
+    val afterIdle          = if (segments.headOption.contains("Idle")) segments.tail else segments
+    val afterFightOrFlee   = if (afterIdle.headOption.contains("FightOrFlee")) afterIdle.tail else afterIdle
+    if (afterFightOrFlee.isEmpty) chain else afterFightOrFlee.mkString("/")
+  }
 }

@@ -130,7 +130,7 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
     // above the UMS mop-up and the intent/Fight chain.
     if ( ! combat.tryDodge() && ! BeDetector.run(unit) && ! BeCorsair.run(unit) && ! BeScout.run(unit) && ! UmsSearch.run(unit)) unit.intent.action(unit)
     Debugging.CherryVis.CherryVis.noteBehavior(unit.id, unit.intent.action)
-    lazy val chainString = actions.distinct.filterNot(isFeetOnly).mkString("/")
+    lazy val chainString = AgentActionLog.stripWrapperPrefix(actions.distinct.filterNot(isFeetOnly).mkString("/"))
     if (Debugging.CherryVis.CherryVis.enabled && chainString.nonEmpty) {
       Debugging.CherryVis.CherryVis.decision(unit.id, chainString)
     }

@@ -28,4 +28,22 @@ class BeRushingZealotSuite extends AnyFunSuite {
     assert(dests.distinct.size == 25)
     assert(BeRushingZealot.rushDestination(heart, unitId = 7) == BeRushingZealot.rushDestination(heart, unitId = 7))
   }
+
+  test("every rush leg logs its own concrete name, never the bare brain (owner order 2026-12-27)") {
+    // Crona f11122 trace: the whole rush pack alternated
+    // BeRushingZealot/Unstick with no way to tell a blocked move
+    // from a fighting attack. Each perform branch now acts under
+    // its leg constant instead of act(this).
+    val legs = Vector(
+      BeRushingZealot.legBattery,
+      BeRushingZealot.legPotshot,
+      BeRushingZealot.legMove,
+      BeRushingZealot.legTrap,
+      BeRushingZealot.legAttack,
+      BeRushingZealot.legIntercept,
+      BeRushingZealot.legRetreat)
+    assert(legs.distinct.size == legs.size)
+    assert( ! legs.contains("BeRushingZealot"))
+    assert(legs.forall(_.startsWith("Rush")))
+  }
 }

@@ -43,6 +43,19 @@ object BeRushingZealot extends Action with UnitBehavior {
   def rushDestination(heart: Mathematics.Points.Pixel, unitId: Int): Mathematics.Points.Pixel =
     heart.add(Mathematics.Points.Pixel(((unitId % 5) - 2) * 48, (((unitId / 5) % 5) - 2) * 48))
 
+  // Concrete leg names in the act log (owner order 2026-12-27;
+  // conventions rule 45): a bare "BeRushingZealot" tail hides WHICH
+  // rush decision wedges against Unstick - the Crona f11122 trace
+  // showed the whole pack alternating BeRushingZealot/Unstick with
+  // no way to tell a blocked RushMove from a fighting RushAttack.
+  val legBattery  : String = "RushBattery"
+  val legPotshot  : String = "RushPotshot"
+  val legMove     : String = "RushMove"
+  val legTrap     : String = "RushTrap"
+  val legAttack   : String = "RushAttack"
+  val legIntercept: String = "RushIntercept"
+  val legRetreat  : String = "RushRetreat"
+
   private val typeStrength = Map(
     (Terran.SCV,            0.3),
     (Terran.Marine,         0.4),
@@ -121,16 +134,16 @@ object BeRushingZealot extends Action with UnitBehavior {
     if (zealot.matchups.targetsInRange.forall( ! _.unitClass.attacksGround)
       && zealot.matchups.threatsInRange.isEmpty
       && battery.isDefined) {
-      zealot.agent.act(this)
+      zealot.agent.act(legBattery)
       Commander.rightClick(zealot, battery.get)
     } else if (shouldFight) {
       zealot.agent.decision.set(rushDest)
       if (canPotshot) {
-        attack(zealot, zealot.matchups.targetsInRange.minBy(_.totalHealth))
+        attack(zealot, zealot.matchups.targetsInRange.minBy(_.totalHealth), legPotshot)
       } else {
         val targets = With.units.enemy.filter(t => t.unitClass.attacksGround && t.visible)
         if (targets.isEmpty) {
-          zealot.agent.act(this)
+          zealot.agent.act(legMove)
           Commander.move(zealot)
         } else {
           val trappedDragoons = targets.filter(t =>
@@ -139,7 +152,7 @@ object BeRushingZealot extends Action with UnitBehavior {
               && t.inRangeToAttack(zealot)
               && t.matchups.targetsInRange.exists(b => b.unitClass.isBuilding && t.pixelDistanceEdge(b) < 16))
           if (trappedDragoons.nonEmpty && false) { // Disabled since we aren't doing Pylon traps
-            Maff.minBy(trappedDragoons)(_.pixelDistanceEdge(zealot)).foreach(attack(zealot, _))
+            Maff.minBy(trappedDragoons)(_.pixelDistanceEdge(zealot)).foreach(attack(zealot, _, legTrap))
           } else {
             val targets = zealot.matchups.targets
               .filter(_.canAttack(zealot))
@@ -148,15 +161,15 @@ object BeRushingZealot extends Action with UnitBehavior {
             if (targets.nonEmpty) {
               val target = targets.minBy(t => t.totalHealth + 1.0 * zealot.pixelsToGetInRange(t))
               if (zealot.readyForAttackOrder(target) || ! target.canMove) {
-                attack(zealot, target)
+                attack(zealot, target, legAttack)
               } else if (target.isAny(Protoss.Zealot, Zerg.Zergling, IsWorker) && target.presumptiveTarget.contains(zealot) && target.inRangeToAttack(zealot)) {
                 retreat(zealot)
               } else if (target.speedApproaching(zealot) < 0) {
                 zealot.agent.decision.set(target.projectFrames(zealot.cooldownLeft))
-                zealot.agent.act(this)
+                zealot.agent.act(legIntercept)
                 Commander.move(zealot)
               } else {
-                attack(zealot, target)
+                attack(zealot, target, legAttack)
               }
             }
           }
@@ -168,9 +181,9 @@ object BeRushingZealot extends Action with UnitBehavior {
     }
   }
 
-  def attack(zealot: FriendlyUnitInfo, target: UnitInfo): Unit = {
+  def attack(zealot: FriendlyUnitInfo, target: UnitInfo, leg: String = legAttack): Unit = {
     zealot.agent.toAttack = Some(target)
-    zealot.agent.act(this)
+    zealot.agent.act(leg)
     Commander.attack(zealot)
   }
 
@@ -185,7 +198,7 @@ object BeRushingZealot extends Action with UnitBehavior {
       .getOrElse(With.geography.home.center)
 
     zealot.agent.decision.set(home)
-    zealot.agent.act(this)
+    zealot.agent.act(legRetreat)
     Commander.move(zealot)
   }
 }
