@@ -51,7 +51,7 @@ def game_stats(shots_path, summary):
                 per_shooter[row["shooterId"]].append(row)
             except (KeyError, TypeError):
                 continue
-    first_frames, first_dists, hp_lost, all_dists, n_shots = [], [], [], [], 0
+    first_frames, first_dists, hp_lost, hp_total, all_dists, n_shots = [], [], [], [], [], 0
     last_frame = 0
     for rows in per_shooter.values():
         rows.sort(key=lambda r: int(r["frame"]))
@@ -62,6 +62,11 @@ def game_stats(shots_path, summary):
         # loss reads against the best observed hp of this shooter.
         best_hp = max(int(r["shooterHp"]) for r in rows)
         hp_lost.append(max(0, best_hp - int(first["shooterHp"])))
+        # Total hp lost across the duel, from the shot rows alone
+        # (the summary hits column is empty on duel maps): best
+        # observed bar minus the bar at the last shot. Damage after
+        # the final volley (in-flight time) is not in the rows.
+        hp_total.append(max(0, best_hp - int(rows[-1]["shooterHp"])))
         n_shots += len(rows)
         last_frame = max(last_frame, int(rows[-1]["frame"]))
         all_dists.extend(float(r["distTiles"]) for r in rows)
@@ -77,6 +82,7 @@ def game_stats(shots_path, summary):
         "first_dist": median(first_dists),
         "all_dist": median(all_dists),
         "hp_lost": (sum(hp_lost) / len(hp_lost)) if hp_lost else float("nan"),
+        "hp_total": (sum(hp_total) / len(hp_total)) if hp_total else float("nan"),
         "shots": n_shots,
         "last_frame": last_frame,
         "summary": summary_row,
@@ -114,6 +120,7 @@ def arm_table(label, by_map):
             f"firstShotTiles={fmt(median([g['first_dist'] for g in games]), 2)} "
             f"allShotsTiles={fmt(median([g['all_dist'] for g in games]), 2)} "
             f"hpLostPreFirst={fmt(statistics.mean([g['hp_lost'] for g in games if g['hp_lost'] == g['hp_lost']]))} "
+            f"hpLostTotal={fmt(statistics.mean([g['hp_total'] for g in games if g['hp_total'] == g['hp_total']]))} "
             f"shots/g={fmt(statistics.mean([g['shots'] for g in games]))}")
     return by_map
 
@@ -141,6 +148,7 @@ def regression_flags(a_by_map, b_by_map):
             ("hits taken", summary_agg(a, "hits"), summary_agg(b, "hits"), lambda x, y: y > x),
             ("frames", summary_agg(a, "frames"), summary_agg(b, "frames"), lambda x, y: y > x),
             ("hp lost pre-first", agg(a, "hp_lost"), agg(b, "hp_lost"), lambda x, y: y > x),
+            ("hp lost total", agg(a, "hp_total"), agg(b, "hp_total"), lambda x, y: y > x),
         ]
         for name, va, vb, worse in checks:
             if va == va and vb == vb and worse(va, vb):
