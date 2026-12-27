@@ -103,14 +103,18 @@ object DuelCommit extends Action with UnitBehavior {
       // re-chooses with the pack on the same frame. (Keyed on the
       // target's shape, not lastAction: Combat's own sub-acts
       // overwrite the DuelCommit label between our runs.) Terms
-      // (owner order 2026-12-27): dead target, isolation gone (no
+      // (owner orders 2026-12-27): dead target, isolation gone (no
       // melee enemy inside 3 tiles - the Crona mass hang: the old
       // ranged/outrun-only read never fired once the duel target
-      // died or left), ranged fire, or outrun - see duelRevoked.
+      // died or left), ranged fire, outrun, or terrain-unreachable
+      // (Crona f4595 barrier hang) - see duelRevoked.
+      val registeredReachable = unit.agent.toAttack.forall(t =>
+        unit.pixelDistanceTravelling(t.pixel) <= unit.pixelDistanceCenter(t.pixel) + 64.0)
       if (unit.agent.toAttack.exists(t => Combat.duelRevoked(
         rangedThreatsInRange = rangedThreatsInRange, victimOutruns = victimOutruns,
         targetAlive = t.alive, meleeEnemiesWithin3 = within3.size,
-        targetMeleeShaped = ! t.flying && t.unitClass.melee))) {
+        targetMeleeShaped = ! t.flying && t.unitClass.melee,
+        targetReachable = registeredReachable))) {
         unit.agent.toAttack = None
       }
 
@@ -132,6 +136,15 @@ object DuelCommit extends Action with UnitBehavior {
           rangePx = unit.pixelRangeAgainst(target),
           ownDimMax = unit.unitClass.dimensionMax,
           targetDimMax = target.unitClass.dimensionMax)) return
+      // Terrain barrier (owner order 2026-12-27, Crona f4595):
+      // edge/center distance through a cliff or mineral line kept
+      // every geometric gate green while BW never arrived - the
+      // re-issued attack order slept the hull every frame and
+      // Combat's tile path never ran. Travelling distance well
+      // past center distance = barrier: no claim, Combat routes
+      // around it on its own frames (2 tiles of path curvature OK).
+      if (unit.pixelDistanceTravelling(target.pixel) >
+        unit.pixelDistanceCenter(target.pixel) + 64.0) return
       // Already committed to this exact foe (review fix 2026-12-25,
       // Crona trace: zealots hung at DuelCommit-only chains for
       // 1000+ frames): register the target for Combat follow-through

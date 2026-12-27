@@ -169,13 +169,16 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // Owner order 2026-12-27 (Crona trace f11447 mass hang): the
     // old revocation read only ranged/outrun, so a dead or departed
     // target pinned Combat at the stale pixel forever.
-    def revoked(ranged: Int = 0, outruns: Boolean = false, alive: Boolean = true, within3: Int = 1, shaped: Boolean = true) =
+    def revoked(ranged: Int = 0, outruns: Boolean = false, alive: Boolean = true, within3: Int = 1, shaped: Boolean = true, reachable: Boolean = true) =
       Combat.duelRevoked(rangedThreatsInRange = ranged, victimOutruns = outruns, targetAlive = alive,
-        meleeEnemiesWithin3 = within3, targetMeleeShaped = shaped)
+        meleeEnemiesWithin3 = within3, targetMeleeShaped = shaped, targetReachable = reachable)
     assert(revoked(alive = false))
     assert(revoked(within3 = 0))
     assert(revoked(ranged = 1))
     assert(revoked(outruns = true))
+    // Terrain-barrier term (Crona f4595): near through a cliff is
+    // not reachable - the registration must not pin the hull.
+    assert(revoked(reachable = false))
     assert( ! revoked())
     assert( ! revoked(within3 = 2))
     // Non-melee-shaped registrations (Target.choose picks) are

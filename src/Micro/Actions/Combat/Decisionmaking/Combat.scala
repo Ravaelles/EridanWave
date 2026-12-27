@@ -824,10 +824,15 @@ object Combat {
     * ranged fire / outrunning, never target death or isolation
     * loss): revoke a melee-shaped registration when the target is
     * dead, no melee enemy remains inside 3 tiles, a ranged enemy
-    * bears on us, or the victim outruns us fleeing. */
+    * bears on us, the victim outruns us fleeing, or the target is
+    * geometrically near but terrain-unreachable (owner order
+    * 2026-12-27, Crona f4595 barrier hang: edge distance through
+    * a cliff kept the gates green while BW never arrived, and
+    * the re-issued attack order starved Combat of every frame). */
   def duelRevoked(rangedThreatsInRange: Int, victimOutruns: Boolean, targetAlive: Boolean,
-                  meleeEnemiesWithin3: Int, targetMeleeShaped: Boolean): Boolean =
-    targetMeleeShaped && (rangedThreatsInRange > 0 || victimOutruns || ! targetAlive || meleeEnemiesWithin3 == 0)
+                  meleeEnemiesWithin3: Int, targetMeleeShaped: Boolean,
+                  targetReachable: Boolean = true): Boolean =
+    targetMeleeShaped && (rangedThreatsInRange > 0 || victimOutruns || ! targetAlive || meleeEnemiesWithin3 == 0 || ! targetReachable)
 
   /** Zealot-vs-speedling fallback numbers (pure counts for the
     * suite): the step-back potshot cycle is anti-surround behavior
