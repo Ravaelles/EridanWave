@@ -104,6 +104,19 @@ map - reverted. Lean 5-game smoke on the promoted default
 (out/lean-v2promoted): consistent with iter1; 8Drag pack sane
 (shot median 3.47t, plant rare in pack Engage).
 
+Rendezvous follow-up (owner order 2026-12-27, 1Drag_v_1Zeal only,
+n=5/arm): the Slowlot plant now TRACKS the firing point vs the
+enemy's predicted position at gun-ready time instead of stopping
+in place (stop = emergency fallback only). Vs stop-plant iter1 on
+that map: first shot 23f->17f (baseline v1: 21f), first tiles
+3.38->3.44 (v1 3.91 - spawn-advance baseline stays ahead on this
+one number), hp 38.6->36.6, duration 492->483f, all-volley median
+2.49->2.53t. Dominant vs stop-plant on every metric -> promoted
+default ON (`ERIDANWAVE_HOLD_RENDEZVOUS=0` restores stop).
+Combat-side plant unchanged (urgency drift). Produced display
+now counts only units completed during play (unitsProduced;
+starting roster excluded - verified "Produced : none" on 1v1 UMS).
+
 Batch protocol (owner order 2026-12-27): verification batches
 run LEAN - at most 5 games per ums-batch invocation (speed 0 /
 frameskip 1000 already default; per-game cost is Wine/JVM launch
