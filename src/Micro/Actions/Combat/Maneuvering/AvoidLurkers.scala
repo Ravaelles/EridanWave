@@ -23,8 +23,11 @@ object AvoidLurkers {
 
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
-  /** Lurker spines reach six tiles; the dodge starts two outside that. */
-  val avoidTiles: Double = 8.0
+  /** Lurker spines reach six tiles; the dodge starts three and a
+    * half outside that (owner order 2026-12-27: +1.5 over the old
+    * 8.0 - units kept stepping out of the band, re-entering spine
+    * range on the march back, and dying in the cycle). */
+  val avoidTiles: Double = 9.5
 
   /**
    * Scarab-loaded Reavers close to this instead of dodging: spines stop
