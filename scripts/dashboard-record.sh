@@ -89,7 +89,7 @@ row = {
     "errors": "?",
 }
 
-data_dir = os.path.join(repo, "dashboard", "data")
+data_dir = os.environ.get("DASHBOARD_DATA_DIR", os.path.join(repo, "dashboard", "data"))
 os.makedirs(data_dir, exist_ok=True)
 history = os.path.join(data_dir, "history.jsonl")
 
@@ -102,7 +102,7 @@ import dashboard_append
 # check runs under flock in the shared writer - a concurrent writer
 # can no longer slip the same run in between check and append.
 _, appended = dashboard_append.append_rows(
-    [row], data_dir, dedupe_key=lambda r: (r.get("date"), r.get("map")))
+    [row], data_dir, dedupe_key=lambda r: (r.get("kind"), r.get("date"), r.get("map")))
 if appended:
     print(f"[dashboard] recorded {result} {row['killed']}/{row['lost']} on {map_name}")
 else:

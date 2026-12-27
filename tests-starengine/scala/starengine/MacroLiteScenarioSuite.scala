@@ -76,10 +76,10 @@ class MacroLiteScenarioSuite extends AnyFunSuite with StarEngineSuite {
       harness.orders.forall(_.builder.isEmpty))
   }
 
-  test("the shipped gates dispatch, pay and warp the cannon once the pylon lands") {
+  test("the harness gates at shipped formulas dispatch, pay and warp the cannon once the pylon lands") {
     val r = runChain(legacy = false)
-    println(s"DIAG macrolite shipped dispatch=${r.cannonDispatch} pylonDone=${r.pylonDone} cannonDone=${r.cannonDone} minerals=${r.minerals}")
-    assert(r.cannonDispatch >= 0 && r.cannonDispatch <= 2, "no builder dispatch under the shipped gates")
+    println(s"DIAG macrolite treated dispatch=${r.cannonDispatch} pylonDone=${r.pylonDone} cannonDone=${r.cannonDone} minerals=${r.minerals}")
+    assert(r.cannonDispatch >= 0 && r.cannonDispatch <= 2, "no builder dispatch under the harness gates")
     assert(r.pylonDone > 0, "the pylon never warped in")
     assert(r.cannonDone >= r.pylonDone + Protoss.PhotonCannon.buildFramesFull - 2, "the cannon ticked before its pylon powered it")
     assert(r.cannonDone <= r.pylonDone + Protoss.PhotonCannon.buildFramesFull + 400, "the powered cannon trailed its warp too long")
@@ -190,7 +190,11 @@ class MacroLiteScenarioSuite extends AnyFunSuite with StarEngineSuite {
     assert(r.dispatch < 0, "a foe Forge unlocked our cannon - prerequisites read the wrong side")
   }
 
-  test("horizon constant matches the shipped sim (no drift)") {
+  test("horizon and currency constants match shipped derivations (no drift)") {
+    // Independently derived: MacroSim horizon is GameTime(3,30);
+    // the currency window is Blackboard's Seconds(50) default.
+    assert(MacroSim.maximumFramesAhead == Utilities.Time.GameTime(3, 30)())
     assert(new MacroLite(0, 0, 0, 0).horizonFrames == MacroSim.maximumFramesAhead)
+    assert(MacroLite.MaxCurrencyFrames == Utilities.Time.Seconds(50)().toDouble)
   }
 }

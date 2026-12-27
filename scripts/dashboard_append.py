@@ -86,10 +86,22 @@ def append_rows(new_rows, data_dir=DATA_DIR, dedupe_key=None):
         fcntl.flock(lock, fcntl.LOCK_EX)
         rows = load_rows(history)
         appended = []
+
+        def safe_key(r):
+            # Unhashable keyed fields (hand-edited history with a
+            # list/dict in map/date/frames...) must not crash the
+            # locked write: they bucket to None = always append.
+            try:
+                k = dedupe_key(r)
+                hash(k)
+                return k
+            except Exception:
+                return None
+
         if dedupe_key is not None:
-            available = collections.Counter(dedupe_key(r) for r in rows)
+            available = collections.Counter(safe_key(r) for r in rows)
             for row in new_rows:
-                k = dedupe_key(row)
+                k = safe_key(row)
                 if k is not None and available[k] > 0:
                     available[k] -= 1
                     continue

@@ -22,7 +22,7 @@ including the MacroLite harness scenarios, landed 2026-12-27.)
 - Fog of war: sight stamping, visible/known foes, last-seen
   frame+pixel. Cloak + detector coverage for targeting.
 - Transports (slots, riding cargo, death with hull), PS storm
-  casts with cast delay (ours only), blocked-rect queries,
+  casts with cast delay (both sides), blocked-rect queries,
   static leashes, opt-in bugged Reaver static launch.
 - Scarab flight (opt-in `World.scarabFlight`, this tree): a
   Reaver shot launches a scarab that homes on its victim and
@@ -57,8 +57,8 @@ including the MacroLite harness scenarios, landed 2026-12-27.)
    BuildOrderDTSuite (whole DT-cannon build order through the
    harness, incl. the off-coverage pylon stall symptom). Warps
    stay engine-native; payment lands when the builder stands
-   adjacent and the wallet covers the price, pilots hold
-   `BuildAt` until paid. Supply blocking remains out of scope
+   adjacent and the wallet covers the price, pilots `MoveTo`
+   until paid, then `BuildAt`. Supply blocking remains out of scope
    for v1 (documented). Known limit: harness gates mirror this
    tree's formulas - they do not run the shipped locks.
 2. **Construction** - SHIPPED: Body carries

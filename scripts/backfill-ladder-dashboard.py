@@ -97,8 +97,6 @@ def main():
     with open(DETAIL, encoding="utf-8", errors="replace") as f:
         text = f.read()
     os.makedirs(DATA_DIR, exist_ok=True)
-    history = os.path.join(DATA_DIR, "history.jsonl")
-    existing = dashboard_append.load_rows(history)
 
     # Multiset dedupe INSIDE the append lock (review fix M24): the
     # shared writer consumes existing ladder rows against parsed

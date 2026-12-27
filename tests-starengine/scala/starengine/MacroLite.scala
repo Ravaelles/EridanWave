@@ -21,8 +21,9 @@ import Utilities.Time.Forever
  * which the harness cannot run). The warp itself stays
  * engine-native (World construction phase: builder starts it,
  * power gates the ticks). Payment lands the frame the builder
- * stands adjacent and the wallet covers the price; pilots hold
- * `BuildAt` until `paid`, so no warp ever ticks unpaid. Supply
+ * stands adjacent and the wallet covers the price; pilots
+ * `MoveTo` the site until `paid`, only then `BuildAt`, so no
+ * warp ever ticks unpaid. Supply
  * blocking is out of scope for v1 (documented). No starved term:
  * this tree has no BuildLatency latch (that scenario stays behind).
  */
@@ -117,7 +118,10 @@ final class MacroLite(
     val sorted = orders.toSeq.sortBy(o => if (o.urgent) 0 else 1)
     sorted.foreach { order =>
       val building = order.building
-      if (building.complete || ! building.alive) order.builder = None
+      // Done (or destroyed): the builder rejoins the pool. A dead
+      // builder likewise releases (review fix): a corpse must
+      // never pay or block dispatch forever.
+      if (building.complete || ! building.alive || order.builder.exists(b => ! b.alive)) order.builder = None
 
       if (building.alive && ! building.complete) {
         if (! order.paid && order.builder.isDefined &&

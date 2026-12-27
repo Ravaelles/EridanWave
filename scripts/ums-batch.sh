@@ -107,6 +107,13 @@ if [ -n "$FILTER" ] && [ -n "$ONLY" ]; then echo "ums-batch: pick one of --filte
 if [ -z "$TIMEOUT" ]; then
   if [ -n "$MAPS_ARG" ] || [ -n "$FILTER" ]; then TIMEOUT=600; else TIMEOUT=100; fi
 fi
+# Numeric env/arg hygiene (review fix): non-digits fall back to the
+# mode default, leading zeros read decimal (10#), floor at 1.
+case "$TIMEOUT" in
+  ''|*[!0-9]*) if [ -n "$MAPS_ARG" ] || [ -n "$FILTER" ]; then TIMEOUT=600; else TIMEOUT=100; fi ;;
+esac
+TIMEOUT=$((10#$TIMEOUT))
+[ "$TIMEOUT" -lt 1 ] && TIMEOUT=100
 if [ -z "$LOGDIR" ]; then
   LOGDIR="out/ums-vs-$(date +%Y%m%d-%H%M%S)"
 fi
@@ -258,12 +265,26 @@ row["times_hit"] = int(m.group(1)) if m else None
 # corrupt history lines tolerated instead of aborting the batch.
 sys.path.insert(0, os.path.join(repo, "scripts"))
 import dashboard_append
-dashboard_append.append_rows([row], os.path.join(repo, "dashboard/data"))
+dashboard_append.append_rows([row], os.environ.get("DASHBOARD_DATA_DIR", os.path.join(repo, "dashboard/data")))
 print(f"history: {row['result']} k{row['killed']}/l{row['lost']} hits{row['times_hit']} in {row['duration_s']}s")
 PYEOF
 }
 
 WINS=0; LOSSES=0; SKIPPED=0; INCONCLUSIVE=0; NOATTACH=0
+
+# Signal forwarding (review fix, ladder.sh pattern): INT/TERM kills
+# the setsid run group instead of orphaning the session on the box.
+RUN_PID=""
+kill_run_group() {
+  [ -n "$RUN_PID" ] || return 0
+  kill -TERM -- "-$RUN_PID" 2>/dev/null || kill "$RUN_PID" 2>/dev/null
+  sleep 2
+  kill -KILL -- "-$RUN_PID" 2>/dev/null || true
+  RUN_PID=""
+}
+trap 'kill_run_group; exit 130' INT
+trap 'kill_run_group; exit 143' TERM
+
 run_one() {
   local map="$1"
   local iter="${2:-1}"
@@ -278,17 +299,30 @@ run_one() {
   # UMS_BATCH_LAUNCH_ATTEMPTS times instead of counting the stale
   # previous game's log. Exhausted attempts count honest NOATTACH.
   local attempt=1 max_attempts="${UMS_BATCH_LAUNCH_ATTEMPTS:-3}" fresh=0
+  case "$max_attempts" in ''|*[!0-9]*) max_attempts=3 ;; esac
+  max_attempts=$((10#$max_attempts))
+  [ "$max_attempts" -lt 1 ] && max_attempts=1
+  [ "$max_attempts" -gt 9 ] && max_attempts=9
   local before_trace before_mtime after_trace after_mtime
+  : > "$runlog"
   while [ "$attempt" -le "$max_attempts" ]; do
   # Snapshot the newest game trace so a transient run (no new game) never
   # gets credited with the previous game's log.
   before_trace="$(ls -t bwapi-data/write/*.normal.log.txt 2>/dev/null | head -n 1)"
   before_mtime="$(stat -c %Y "$before_trace" 2>/dev/null || echo none)"
+  # Truncate the shared client log per attempt (wine-run only truncates
+  # it after the lock/build steps): a refused launch must not leave the
+  # previous game's HELLO/stats readable as this attempt's evidence.
+  mkdir -p out/wine; : > out/wine/WINE_LOG
   # This script records its own richer dashboard rows below; keep wine-run
   # from adding a second row for the same game.
   ERIDAN_SKIP_DASHBOARD_RECORD=1 setsid \
-    bash scripts/run.sh --map="$map" --race=Protoss --headless --speed="$SPEED" --cherryvis >"$runlog" 2>&1 &
+    bash scripts/run.sh --map="$map" --race=Protoss --headless --speed="$SPEED" --cherryvis >>"$runlog" 2>&1 &
   RUN_PID=$!
+  # Per-attempt budget: a hung game consumes one TIMEOUT then counts
+  # INCONCLUSIVE without retrying; fast-fail attempts retry, so the
+  # worst case is max_attempts x TIMEOUT only via repeated hangs -
+  # bounded by the deterministic-break above for launch failures.
   END=$(( $(date +%s) + TIMEOUT ))
   while kill -0 "$RUN_PID" 2>/dev/null; do
     [ "$(date +%s)" -ge "$END" ] && break
@@ -319,14 +353,26 @@ run_one() {
     return 0
   fi
   wait "$RUN_PID" 2>/dev/null
+  RUN_PID=""
   after_trace="$(ls -t bwapi-data/write/*.normal.log.txt 2>/dev/null | head -n 1)"
   after_mtime="$(stat -c %Y "$after_trace" 2>/dev/null || echo none)"
-  if [ -n "$after_trace" ] && { [ "$after_trace" != "$before_trace" ] || [ "$after_mtime" != "$before_mtime" ]; }; then
+  # Fresh = new trace AND this attempt actually attached (HELLO in
+  # the per-attempt log). Deterministic launch failures (bad map,
+  # missing jar/java, leftover-fatal) break immediately - retrying
+  # them only burns time.
+  attached=0
+  grep -aqE "HELLO_ERIDANWAVE|SUCCESS: BWAPI attached" "$runlog" 2>/dev/null && attached=1
+  deterministic=0
+  grep -aqE "FAILED to build the jar|Windows Java not found|Bot jar not found|FATAL: a leftover game survived|did not come up|REFUSED: another Wine game holds the box lock" "$runlog" 2>/dev/null && deterministic=1
+  trace_fresh=0
+  [ -n "$after_trace" ] && { [ "$after_trace" != "$before_trace" ] || [ "$after_mtime" != "$before_mtime" ]; } && trace_fresh=1
+  if [ "$trace_fresh" -eq 1 ] && [ "$attached" -eq 1 ]; then
     fresh=1
     break
   fi
+  [ "$deterministic" -eq 1 ] && break
   if [ "$attempt" -lt "$max_attempts" ]; then
-    echo "[ums-batch] transient (no fresh trace), relaunching (attempt $((attempt + 1))/$max_attempts)"
+    echo "[ums-batch] transient (trace_fresh=$trace_fresh attached=$attached), relaunching (attempt $((attempt + 1))/$max_attempts)"
     sleep 2
   fi
   attempt=$((attempt + 1))
@@ -368,13 +414,10 @@ run_one() {
   fi
   # Per-game artefacts for later reading: the run transcript always,
   # the debug trace and the error ledger only when this game wrote them.
-  local after_trace after_mtime
-  after_trace="$(ls -t bwapi-data/write/*.normal.log.txt 2>/dev/null | head -n 1)"
-  after_mtime="$(stat -c %Y "$after_trace" 2>/dev/null || echo none)"
-  if [ -n "$after_trace" ] && { [ "$after_trace" != "$before_trace" ] || [ "$after_mtime" != "$before_mtime" ]; }; then
+  # after_trace/after_mtime come from the successful attempt's loop
+  # iteration above (fresh guaranteed there) - no re-derivation.
+  if [ -n "$after_trace" ]; then
     cp "$after_trace" "$LOGDIR/${slug}--${iter}.game.log"
-  else
-    echo "[ums-batch] no fresh game trace (transient run?)"
   fi
   if [ -f bwapi-data/write/errors.json ]; then
     cp bwapi-data/write/errors.json "$LOGDIR/${slug}--${iter}.errors.json"

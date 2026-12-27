@@ -44,7 +44,7 @@ tactics, squads, agents, blackboard, yolo, placement, ...`). Everything reads
 everything through `With`, which makes data flow easy to follow but creates
 hidden coupling and init-order fragility: if `With.onStart` aborts partway
 (e.g. terrain analysis on a baseless map), downstream fields stay `null` and
-every frame throws until something guards them (see `.ai/REVIEW.md`).
+every frame throws until something guards them (see git history / `.ai/conventions.md`).
 
 ## 3. Decision layers, top to bottom
 
@@ -168,7 +168,7 @@ Races add bespoke micro (`Micro/Actions/Protoss|Terran|Zerg/Be*.scala`).
   `Physics` (forces). Hot paths use whitebox macros from `src-macros`
   (`?.apply` ternaries, `minBy/maxBy` unrolled loops); the forwarders live in
   `src-macros` on purpose so zinc doesn't recompile half the codebase on
-  unrelated edits (see `.ai/REVIEW.md`).
+  unrelated edits (see git history / `.ai/conventions.md`).
 
 ## 5. Cross-cutting infrastructure
 

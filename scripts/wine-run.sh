@@ -124,14 +124,21 @@ WINE_GAME_LOCK="/tmp/eridanwave-wine-game.lock"
 OVERRIDE_BOX_LOCK="${OVERRIDE_BOX_LOCK:-${ERIDANWAVE_OVERRIDE_BOX_LOCK:-0}}"
 if [ "${WINE_BOX_SHARED:-0}" != "1" ]; then
 exec {WINE_GAME_LOCK_FD}>"$WINE_GAME_LOCK" || { echo "[wine-run] cannot open lock $WINE_GAME_LOCK" >&2; exit 2; }
+# Lock holders other than this process (one scan home shared by the
+# override-kill and wait-diagnosis branches).
+lock_holders() {
+  local fd p
+  for fd in /proc/[0-9]*/fd/*; do
+    [ "$(readlink "$fd" 2>/dev/null)" = "$WINE_GAME_LOCK" ] || continue
+    p="$(echo "$fd" | cut -d/ -f3)"
+    [ "$p" != "$$" ] && echo "$p"
+  done
+}
 if ! flock -n "$WINE_GAME_LOCK_FD" 2>/dev/null; then
   if [ "$OVERRIDE_BOX_LOCK" = "1" ]; then
     say "  WARNING: --override-box-lock: killing stale lock holders and taking the box"
-    for fd in /proc/[0-9]*/fd/*; do
-      if [ "$(readlink "$fd" 2>/dev/null)" = "$WINE_GAME_LOCK" ]; then
-        holder="$(echo "$fd" | cut -d/ -f3)"
-        [ "$holder" != "$$" ] && kill -9 "$holder" 2>/dev/null || true
-      fi
+    for holder in $(lock_holders); do
+      kill -9 "$holder" 2>/dev/null || true
     done
     sleep 1
     if ! flock -n "$WINE_GAME_LOCK_FD" 2>/dev/null; then
@@ -147,27 +154,24 @@ if ! flock -n "$WINE_GAME_LOCK_FD" 2>/dev/null; then
     # holder to release (holder pid logged once for diagnosis);
     # only a holder that outlives the whole window is a refusal.
     LOCK_WAIT="${WINE_LOCK_WAIT:-30}"
-    holder=""
-    for fd in /proc/[0-9]*/fd/*; do
-      if [ "$(readlink "$fd" 2>/dev/null)" = "$WINE_GAME_LOCK" ]; then
-        holder="$(echo "$fd" | cut -d/ -f3)"
-        break
-      fi
-    done
-    say "  box lock held by pid ${holder:-?} ($(tr '\0' ' ' < /proc/${holder:-0}/cmdline 2>/dev/null | cut -c1-80)); waiting up to ${LOCK_WAIT}s for release"
-    waited=0
+    case "$LOCK_WAIT" in ''|*[!0-9]*) LOCK_WAIT=30 ;; esac
+    LOCK_WAIT=$((10#$LOCK_WAIT))
+    [ "$LOCK_WAIT" -gt 300 ] && LOCK_WAIT=300
+    holder="$(lock_holders | head -n 1)"
+    holder_cmd=""
+    [ -n "$holder" ] && [ -r "/proc/$holder/cmdline" ] && holder_cmd="$(tr '\0' ' ' < "/proc/$holder/cmdline" 2>/dev/null | cut -c1-80)"
+    say "  box lock held by pid ${holder:-?}${holder_cmd:+ ($holder_cmd)}; waiting up to ${LOCK_WAIT}s for release"
+    acquired=0; waited=0
     while [ "$waited" -lt $((LOCK_WAIT * 10)) ]; do
       sleep 0.1; waited=$((waited + 1))
-      if flock -n "$WINE_GAME_LOCK_FD" 2>/dev/null; then
-        say "  box lock acquired after $(awk "BEGIN{printf \"%.1f\", $waited / 10}")s wait (previous session teardown)"
-        break
-      fi
+      if flock -n "$WINE_GAME_LOCK_FD" 2>/dev/null; then acquired=1; break; fi
     done
-    if ! flock -n "$WINE_GAME_LOCK_FD" 2>/dev/null; then
+    if [ "$acquired" -ne 1 ]; then
       echo "[wine-run] REFUSED: another Wine game holds the box lock; one game at a time" >&2
       echo "[wine-run] (re-run with --override-box-lock if that game is gone)" >&2
       exit 2
     fi
+    say "  box lock acquired after $((waited / 10)).$((waited % 10))s wait (previous session teardown)"
   fi
 fi
 else
@@ -282,7 +286,10 @@ reap_leftovers() {
 if [ "$BUILD" = "1" ]; then
   say "Building the bot jar from source in the background (BUILD=0 to skip)"
   rm -f /tmp/eridanwave-build-jar.done /tmp/eridanwave-build-jar.failed
-  (
+  # Close the lock fd in the build child (review fix): bash {fd}
+  # descriptors are not close-on-exec, so the build tree would keep
+  # the flock alive past this process's exit on early-exit paths.
+  ( close_lock_fd
     if timeout 600 bash "$REPO/build-jar.sh" >/tmp/eridanwave-build-jar.log 2>&1; then
       : > /tmp/eridanwave-build-jar.done
     else
@@ -554,6 +561,7 @@ done
 # then just burns wall-clock (Escape took ~15s). Break early once the
 # game processes are gone and a short grace passes with no new replay;
 # a live game still gets the full window for a slow flush.
+# Dead-process polls before giving up on the replay flush (10 x 0.2s = 2s).
 REPLAY_WAIT_GRACE=10
 REPLAY_DEAD_COUNT=0
 for _ in $(seq 1 100); do

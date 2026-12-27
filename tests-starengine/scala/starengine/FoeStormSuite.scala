@@ -47,7 +47,10 @@ class FoeStormSuite extends AnyFunSuite with StarEngineSuite {
     val controlHp = control.map(_.hp).sum
     println(s"DIAG treated casts=${world.stormsCast(ht)} packHp=${treatedHp.toInt}; " +
       s"control casts=${controlWorld.stormsCast(controlHt)} packHp=${controlHp.toInt}")
-    assert(world.stormsCast(ht) >= 1, "charged foe HT never cast - foe casters are not wired")
+    assert(world.stormsCast(ht) == 2, "charged foe HT did not cast exactly twice (battery 200 / cost 75)")
+    assert(ht.energy == 200 - 2 * World.StormCostEnergy, s"battery reads ${ht.energy}, expected 50 after two casts")
+    assert(new Body(Protoss.HighTemplar, 0.0, 0.0, Protoss.HighTemplar.maxTotalHealth).energy == 200,
+      "a fresh High Templar body does not start charged")
     assert(treatedHp < controlHp - World.StormDamage,
       "charged foe HT dealt no storm damage to the pack")
     assert(controlWorld.stormsCast(controlHt) == 0, "drained HT cast anyway - the battery gate is broken")

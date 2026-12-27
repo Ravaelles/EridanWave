@@ -50,7 +50,7 @@ class BuildOrderDTSuite extends AnyFunSuite with StarEngineSuite {
       cannon1DoneSec: Int,
       cannon2DoneSec: Int,
       emergencyPlaced: Boolean,
-      minBank: Double)
+      allPaid: Boolean)
 
   private val nexusPx = Pixel(3040, 3824)
   private val chokePx = Pixel(2304, 3584)
@@ -74,17 +74,24 @@ class BuildOrderDTSuite extends AnyFunSuite with StarEngineSuite {
     val chokePylon = warping(Protoss.Pylon, cannonAnchor.x + chokePylonOffset._1, cannonAnchor.y + chokePylonOffset._2)
     val cannon1 = warping(Protoss.PhotonCannon, cannonAnchor.x.toDouble, cannonAnchor.y.toDouble)
     val cannon2 = warping(Protoss.PhotonCannon, cannonAnchor.x + 64.0, cannonAnchor.y.toDouble)
-    val observer = new Body(Protoss.Observer, 2900.0, 3550.0, Protoss.Observer.maxTotalHealth)
+    val observer = new Body(Protoss.Observer, 1500.0, 3400.0, Protoss.Observer.maxTotalHealth)
     val dt = new Body(Protoss.DarkTemplar, 2750.0, 3450.0, Protoss.DarkTemplar.maxTotalHealth)
     dt.cloaked = true
     dt.passive = true
+    // Observer flies to the blade at detectSec; the shown read below
+    // comes from the engine (detectorsRevealing), not a timer.
+    val observerPilot = new Pilot {
+      override def direct(me: Body, world: World): Directive =
+        if (world.frame.toLong < detectSec.toLong * 24L) Hold
+        else MoveTo(dt.x + 8.0, dt.y)
+    }
     val probes = (0 until 6).map(i =>
       new Body(Protoss.Probe, 2700.0 + (i % 3) * 90.0, 3400.0 + (i / 3) * 90.0, Protoss.Probe.maxTotalHealth))
 
     val harness = new MacroLite(minerals = 50.0, gas = 0.0, incomeMineralsPerFrame = 0.0, incomeGasPerFrame = 0.0)
     val pilots = scala.collection.mutable.Map[Body, Pilot](
       nexus -> new Pilots.Hold,
-      observer -> new Pilots.Hold,
+      observer -> observerPilot,
       dt -> new Pilots.Hold)
     probes.foreach(p => pilots(p) = new ProbePilot(harness))
     val ours = Seq(nexus, supplyPylon, gateway, core, forge, chokePylon, cannon1, cannon2, observer) ++ probes
@@ -97,7 +104,6 @@ class BuildOrderDTSuite extends AnyFunSuite with StarEngineSuite {
     var chokePylonDoneSec = -1
     var cannon1DoneSec = -1
     var cannon2DoneSec = -1
-    var minBank = Double.PositiveInfinity
 
     var sec = 0
     while (sec <= 480) {
@@ -105,14 +111,19 @@ class BuildOrderDTSuite extends AnyFunSuite with StarEngineSuite {
       if (sec == 15) harness.request(Protoss.Gateway, urgent = false, gateway, poweredAssess(() => worldRef, gateway))
       if (sec == 55) harness.request(Protoss.CyberneticsCore, urgent = false, core, poweredAssess(() => worldRef, core))
 
-      // Detection read (scripted observer sighting at detectSec):
-      // the shipped PvPIdeas precaution decider gates the branch.
-      val dtShown = sec >= detectSec
+      // Detection read: the engine's own detector coverage of the
+      // cloaked blade (observer flies in at detectSec); the shipped
+      // PvPIdeas precaution decider gates the branch, Citadel shown
+      // reads the core body's completion.
+      // Observer coverage only: the warping cannons are static
+      // detectors in engine terms and would "reveal" the blade
+      // from frame 0 - the scenario's sighting is the eye's.
+      val dtShown = worldRef.detectorsRevealing(dt).exists(_.kind == Protoss.Observer)
       val haveForgeOrdered = harness.orders.exists(_.kind == Protoss.Forge)
       val emergency = dtShown && PvPIdeas.forgeCannonPrecaution(
         dtPossible = true,
         ownDtPlan = false,
-        shownCitadel = true,
+        shownCitadel = core.complete,
         suspected = false) &&
         ! (cannon1.complete || cannon2.complete)
       if (emergency && ! emergencyPlaced) {
@@ -132,7 +143,6 @@ class BuildOrderDTSuite extends AnyFunSuite with StarEngineSuite {
         val mining = probes.count(p => p.alive && ! assigned.contains(p))
         harness.incomeMineralsPerFrame = mining * 0.045
         harness.step(world)
-        minBank = math.min(minBank, harness.minerals)
         world.step()
         frame += 1
       }
@@ -145,12 +155,13 @@ class BuildOrderDTSuite extends AnyFunSuite with StarEngineSuite {
     println("DIAG buildorder orders: " + harness.orders.map(o =>
       s"${o.kind} disp=${o.dispatchedFrame} paid=${o.paid} rem=${o.building.remainingBuildFrames} warpStarted=${o.building.warpStarted}").mkString(" | "))
     println(s"DIAG buildorder forge powered=${world.powered(forge)} bank=${harness.minerals} probes=${probes.map(p => (p.x.toInt, p.y.toInt))}")
-    Outcome(forgeDoneSec, chokePylonDoneSec, cannon1DoneSec, cannon2DoneSec, emergencyPlaced, minBank)
+    Outcome(forgeDoneSec, chokePylonDoneSec, cannon1DoneSec, cannon2DoneSec, emergencyPlaced,
+      harness.orders.forall(_.paid))
   }
 
   test("shown blade: Forge, choke pylon and two cannons land in order, cannons last") {
     val r = runBuildOrder(detectSec = 120)
-    println(s"DIAG buildorder-dt forge=${r.forgeDoneSec}s chokePylon=${r.chokePylonDoneSec}s cannons=${r.cannon1DoneSec}s/${r.cannon2DoneSec}s minBank=${r.minBank}")
+    println(s"DIAG buildorder-dt forge=${r.forgeDoneSec}s chokePylon=${r.chokePylonDoneSec}s cannons=${r.cannon1DoneSec}s/${r.cannon2DoneSec}s allPaid=${r.allPaid}")
     assert(r.emergencyPlaced, "the shipped emergency predicate never fired on a shown blade")
     assert(r.forgeDoneSec > 0, "the Forge never completed")
     assert(r.chokePylonDoneSec > 0, "the choke pylon never completed")
@@ -158,7 +169,7 @@ class BuildOrderDTSuite extends AnyFunSuite with StarEngineSuite {
     assert(r.forgeDoneSec < r.cannon1DoneSec && r.forgeDoneSec < r.cannon2DoneSec, "a cannon warped before its Forge prerequisite")
     assert(r.chokePylonDoneSec < r.cannon1DoneSec && r.chokePylonDoneSec < r.cannon2DoneSec,
       "a cannon completed before its covering pylon - power gating broken")
-    assert(r.minBank > -0.001, "the wallet went negative")
+    assert(r.allPaid, "an emergency warp never got paid - the currency lock leaked")
   }
 
   test("a choke pylon placed off-coverage stalls the cannons forever (the ladder symptom)") {
