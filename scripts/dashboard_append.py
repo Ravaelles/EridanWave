@@ -91,12 +91,13 @@ def append_rows(new_rows, data_dir=DATA_DIR, dedupe_key=None):
             # Unhashable keyed fields (hand-edited history with a
             # list/dict in map/date/frames...) must not crash the
             # locked write: they bucket to None = always append.
+            k = dedupe_key(r)
             try:
-                k = dedupe_key(r)
                 hash(k)
-                return k
             except Exception:
                 return None
+
+            return k
 
         if dedupe_key is not None:
             available = collections.Counter(safe_key(r) for r in rows)

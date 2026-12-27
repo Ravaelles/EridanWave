@@ -44,6 +44,7 @@ class DragoonKiteChaseSuite extends AnyFunSuite with StarEngineSuite {
       val rangePx = me.rangeAgainst(target)
       if ( ! treated) {
         if (edgeDist > rangePx) chaseBeyondRange += 1
+
         return Chase(target)
       }
 

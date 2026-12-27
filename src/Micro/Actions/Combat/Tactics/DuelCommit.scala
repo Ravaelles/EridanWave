@@ -50,9 +50,13 @@ object DuelCommit extends Action with UnitBehavior {
     // Ranged isolation (review fix 2026-12-27): any ranged enemy
     // already bearing on this hull breaks the duel - the Hao Pan
     // trace zealot dueled under vulture fire, detached, and died.
-    // Claim-time gates (review fix): once claimed, Combat's own
-    // judgment owns the follow-through frames - these gates stop
-    // NEW claims, they do not revoke a live duel mid-swing.
+    // Revocation (review fix, supersedes claim-time-only): when
+    // the isolation/closability gates fail on a hull whose last
+    // action was DuelCommit, the duel registration is cleared so
+    // Combat re-chooses with the pack instead of following the
+    // stale duel target under fire (verify trace: zealot 284
+    // cycled DuelCommit follow-through to death after the gates
+    // closed mid-chase).
     val rangedThreatsInRange = unit.matchups.enemies.count(e =>
       e.alive && e.isEnemyOf(unit) && e.unitClass.ranged && e.canAttack(unit) && e.inRangeToAttack(unit))
     // Pick first (weakest inside 2): closability reads the victim.
@@ -61,7 +65,7 @@ object DuelCommit extends Action with UnitBehavior {
     val pick = Mathematics.Maff.minBy(within2)(t => (t.totalHealth, unit.pixelDistanceEdge(t)))
     val victimOutruns = pick.exists(t =>
       t.topSpeed > unit.topSpeed && t.speedApproaching(unit) < -0.25)
-    if (Combat.duelCommitApplies(
+    val applies = Combat.duelCommitApplies(
       isMeleeWarrior = true,
       totalHp = unit.totalHp,
       shieldWound = unit.shieldWound,
@@ -73,7 +77,17 @@ object DuelCommit extends Action with UnitBehavior {
       strongestEnemyHp = within2.map(_.totalHealth).reduceOption(_ max _).getOrElse(Int.MaxValue),
       isDarkTemplar = Protoss.DarkTemplar(unit),
       rangedThreatsInRange = rangedThreatsInRange,
-      victimOutruns = victimOutruns)) {
+      victimOutruns = victimOutruns)
+    if ( ! applies) {
+      if ((rangedThreatsInRange > 0 || victimOutruns) &&
+        unit.agent.toAttack.isDefined && unit.agent.lastAction.contains("DuelCommit")) {
+        unit.agent.toAttack = None
+      }
+
+      return
+    }
+
+    if (applies) {
       // Weakest foe inside 2 tiles takes the swing (classic case:
       // the single enemy; shielded case: faster kill, less return dps).
       // Nonempty here: the kernel only holds with an enemy inside 2.

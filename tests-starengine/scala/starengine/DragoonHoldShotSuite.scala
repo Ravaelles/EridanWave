@@ -38,6 +38,7 @@ class DragoonHoldShotSuite extends AnyFunSuite with StarEngineSuite {
       val rangePx = me.rangeAgainst(zealot)
       if (gapPx <= rangePx) {
         inRanges += 1
+
         return Hold
       }
 
