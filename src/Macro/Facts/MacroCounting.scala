@@ -100,6 +100,14 @@ trait MacroCounting {
     With.units.countEverOurs(u => u.isAny(matchers: _*) && u.complete)
   }
 
+  /** Units completed DURING play (end-of-game Produced display,
+    * owner order 2026-12-27): ever-complete minus the starting
+    * roster, whose hulls complete at frame ~0. Display only -
+    * gameplan reads keep unitsEverComplete above. */
+  def unitsProduced(matchers: UnitFilter*): Int = {
+    With.units.countEverOurs(u => u.isAny(matchers: _*) && u.complete && u.completionFrame > 1)
+  }
+
   def existsEver(matchers: UnitFilter*): Boolean = {
     matchers.exists(unitsEver(_) > 0)
   }

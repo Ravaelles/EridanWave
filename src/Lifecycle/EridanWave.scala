@@ -145,7 +145,7 @@ class EridanWave extends DefaultBWListener {
       val producedByClass = try {
         Information.Battles.KillLedger.renderByClass(
           ProxyBwapi.UnitClasses.UnitClasses.all.flatMap(unitClass => {
-            val n = Macro.Facts.MacroFacts.unitsEverComplete(unitClass)
+            val n = Macro.Facts.MacroFacts.unitsProduced(unitClass)
             if (n > 0) Some(Information.Battles.KillLedger.shortClassName(unitClass) -> n) else None
           }).toMap)
       } catch { case exception: Exception => With.logger.onException(exception); "" }
