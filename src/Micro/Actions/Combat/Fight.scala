@@ -4,7 +4,7 @@ import Lifecycle.With
 import Micro.Actions.Action
 import Micro.Actions.Basic.WorkerCombatSupport
 import Micro.Actions.Combat.Decisionmaking.{Cast, FightOrFlee, Follow, Root}
-import Micro.Actions.Combat.Maneuvering.{AlwaysAttackInRange, AvoidDarkTemplar, AvoidLurkers, Retreat, Stealth, WorkerAvoidDT}
+import Micro.Actions.Combat.Maneuvering.{AlwaysAttackInRange, AvoidDarkTemplar, AvoidLurkers, ReaverAlwaysAttackInRange, Retreat, Stealth, WorkerAvoidDT}
 import Micro.Actions.Combat.Spells.Stim
 import Micro.Actions.Combat.Tactics._
 import Micro.Actions.Protoss._
@@ -36,6 +36,7 @@ object Fight extends Action {
     AvoidDarkTemplar.act(unit)
     AvoidLurkers.act(unit)
     if (AlwaysAttackInRange.run(unit)) return
+    if (ReaverAlwaysAttackInRange.run(unit)) return
 
     Follow(unit)
     StrategicNuke(unit)
