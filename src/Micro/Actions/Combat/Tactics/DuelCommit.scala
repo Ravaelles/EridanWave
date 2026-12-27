@@ -2,6 +2,7 @@ package Micro.Actions.Combat.Tactics
 
 import Micro.Actions.Action
 import Micro.Actions.Combat.Decisionmaking.Combat
+import Micro.Actions.Combat.Maneuvering.CrucialAirSnipe
 import Micro.Agency.{Commander, UnitBehavior}
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -57,8 +58,12 @@ object DuelCommit extends Action with UnitBehavior {
     // stale duel target under fire (verify trace: zealot 284
     // cycled DuelCommit follow-through to death after the gates
     // closed mid-chase).
+    // Reach + chase margin: a vulture sitting just past its guns
+    // still owns the zealot's next steps (it steps in as the duel
+    // chase closes) - isolation reads the margin, not just today.
     val rangedThreatsInRange = unit.matchups.enemies.count(e =>
-      e.alive && e.isEnemyOf(unit) && e.unitClass.ranged && e.canAttack(unit) && e.inRangeToAttack(unit))
+      e.alive && e.isEnemyOf(unit) && e.unitClass.ranged && e.canAttack(unit) &&
+        e.canAttackWithBonus(CrucialAirSnipe.chaseMarginTiles, unit))
     // Pick first (weakest inside 2): closability reads the victim.
     // Deadband on the velocity read (review fix): a victim standing
     // to fire reads ~0 closing and must not flap the gate.
