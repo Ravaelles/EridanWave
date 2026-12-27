@@ -230,7 +230,14 @@ object BeDetector {
     Spot.detectionTarget(unit).foreach(spooky => {
       val dest = Spot.spottingPosition(unit, Some(spooky), Seq(spooky.projectFrames(48), unit.pixel))
 
-      return claimMove(unit, dest, "ObserverSpot")
+      // Expansion floor extended (owner order 2026-12-27, Crona
+      // BA926942 audit: 10 of 12 observers died in an
+      // ObserverFlee <-> ObserverSpot yo-yo - Spot kept pulling
+      // the eye back onto the spooky inside gun range): the
+      // spotting destination obeys the same five-tile floor
+      // against guns that can hit the eye as the scout/spread
+      // legs; inside it, Spot does not claim this frame.
+      if (expansionDestAllowed(unit, dest)) return claimMove(unit, dest, "ObserverSpot")
     })
 
     // Army escort (old-branch duty, restored 2026-12-24): with
