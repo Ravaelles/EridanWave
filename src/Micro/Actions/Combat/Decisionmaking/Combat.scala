@@ -1091,17 +1091,19 @@ object Combat {
 
   /** Rendezvous aim offset in frames of enemy closure past weapon
     * range (owner calibration order 2026-12-27): the tracked
-    * firing point sits weaponRange + closing*aimFrames from the
-    * predicted enemy. Positive = stop farther out and wait longer
-    * for entry; negative = sit inside range and wait for the gun.
-    * Owner target: 0-1 frames between stop and shot. Sweep on
-    * 1Drag_v_1Zeal (n=5/aim): +2 22f/3.16t/hp30.8, +1 23f/3.34t,
-    * 0 17f/3.44t/hp27.8, -1 17f/3.56t/hp25.4 (best), -2 17f/3.25t.
-    * Default -1 (the firing point one closure-frame inside
-    * weapon range: BWAPI entry lands essentially with gun-ready).
+    * firing point sits weaponRange + closing*aimFrames (EDGE
+    * allowance, bridged to center in the seam) from the predicted
+    * enemy. Positive = stop farther out and wait longer for entry;
+    * negative = sit inside range and wait for the gun. Owner
+    * target: 0-1 frames between stop and shot. Re-swept after the
+    * center/edge units fix (review Major 2) on 1Drag_v_1Zeal
+    * (n=5/aim): -9 23f/3.50t/hp65.4, -6 17f/3.63t/hp21.6 (best),
+    * -3 18f/3.56t/hp22.6, -1 23f/3.44t/hp48.4. Default -6: with the
+    * half-dims bridge the point lands essentially at weapon-range
+    * edge stance, BWAPI entry coinciding with gun-ready.
     * @ab ERIDANWAVE_RENDEZVOUS_AIM (manual env sweep) */
   lazy val rendezvousAimFrames: Double =
-    scala.sys.env.get("ERIDANWAVE_RENDEZVOUS_AIM").flatMap(s => scala.util.Try(s.toDouble).toOption).getOrElse(-1.0)
+    scala.sys.env.get("ERIDANWAVE_RENDEZVOUS_AIM").flatMap(s => scala.util.Try(s.toDouble).toOption).getOrElse(-6.0)
 
   // Hold-to-shoot gate removed at promotion (2026-12-27): minimap
   // A/B batches (fresh games only) read B-on 20W-0L vs A 19W-1L
