@@ -176,7 +176,7 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
   def builderTravelFrames               : Double = proposedBuilder().map(_.framesToTravelTo(desiredTile.get.center)).getOrElse(Forever()).toDouble
   def builderTravelHysteresisFrames     : Double = ?(builder.isDefined, 48, 24)     + ?(builder.exists(b => desiredTile.exists(t => ! b.zone.bases.exists(_.townHall.exists(h => h.isOurs && h.complete)))), 480, 0)
   def builderTravelHysteresisMultiplier : Double = ?(builder.isDefined, 1.35, 1.2)
-  def builderAdvanceFrames              : Double = builderTravelHysteresisFrames + builderTravelHysteresisMultiplier * builderTravelFrames
+  def builderAdvanceFrames              : Double = ProduceBuilding.builderAdvanceFrames(builderTravelHysteresisFrames, builderTravelHysteresisMultiplier, builderTravelFrames)
   def incomeFrames                      : Double = Math.max(
     Maff.nanToN(if (buildingClass.mineralPrice  == 0) 0 else buildingClass.mineralPrice / With.accounting.ourIncomePerFrameMinerals, Forever()),
     Maff.nanToN(if (buildingClass.gasPrice      == 0) 0 else buildingClass.gasPrice     / With.accounting.ourIncomePerFrameGas, Forever()))
@@ -186,6 +186,22 @@ class ProduceBuilding(requestArg: RequestBuildable, expectedFramesArg: Int) exte
     if (desiredTile.isEmpty)                                  return false
     if (currencyLock.expectedFrames > builderTravelFramesMax) return false
     if (proposedBuilder().isEmpty)                            return false
-    builderAdvanceFrames >= currencyLock.expectedFrames
+    ProduceBuilding.needBuilderWindow(builderAdvanceFrames, currencyLock.expectedFrames, builderTravelFramesMax)
   }
+}
+
+object ProduceBuilding {
+
+  /** Builder advance window (pure numbers; extracted from the
+    * class getters so the StarEngine MacroLite harness calls the
+    * shipped formula instead of mirroring it): hysteresis plus
+    * multiplier-scaled travel time. */
+  def builderAdvanceFrames(hysteresisFrames: Double, multiplier: Double, travelFrames: Double): Double =
+    hysteresisFrames + multiplier * travelFrames
+
+  /** Dispatch window (pure numbers; the tail of needBuilder):
+    * the currency projection must fit inside the travel window
+    * and the builder advance must cover it. */
+  def needBuilderWindow(advanceFrames: Double, expectedFrames: Double, maxFrames: Double): Boolean =
+    expectedFrames <= maxFrames && advanceFrames >= expectedFrames
 }

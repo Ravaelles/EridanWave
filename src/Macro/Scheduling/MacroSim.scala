@@ -16,6 +16,15 @@ import Utilities.{?, CloneyCountMap}
 import scala.collection.mutable
 import scala.collection.mutable.ArrayBuffer
 
+object MacroSim {
+
+  /** Insertion horizon, in frames (3:30): the slowest thing in the
+    * game is a Carrier from a standing start. Companion-homed so
+    * the StarEngine MacroLite harness reads the shipped constant
+    * instead of duplicating it (drift pin in MacroLiteScenarioSuite). */
+  val maximumFramesAhead: Int = GameTime(3, 30)()
+}
+
 final class MacroSim {
   trait InsertionResult extends SimpleString
   object Success                extends InsertionResult
@@ -195,7 +204,7 @@ final class MacroSim {
     }
   }
 
-  private val maximumFramesAhead = GameTime(3, 30)() // The slowest thing in the game is
+  val maximumFramesAhead: Int = MacroSim.maximumFramesAhead
   private def satisfyRequest(request: RequestBuildable): Unit = {
     if (request == RequestAutosupply) {
       if ( ! _autosupply) {

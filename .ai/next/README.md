@@ -20,7 +20,9 @@ only the work queue.
   loops on a corpse pipe despite the session-state sweep in
   kill-cleanup.sh (UMS smoke gate tolerates it via retry x3;
   root cause is JBWAPI/ChaosLauncher timing, not yet diagnosed
-  beyond "stale wineserver session state").
+  beyond "stale wineserver session state"). Decision
+  2026-12-27: diagnose only if the NOATTACH rate rises -
+  mitigations stand until then.
 - Formation detachment residue (2026-12-22): the front hull
   still overshoots its slot line after the opening charge and
   crawls back against spacing/push forces; slot pull and the

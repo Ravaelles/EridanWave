@@ -97,6 +97,14 @@ the mistakes with the tests. For every suite, before trusting it:
   LANDED. WorkerThreatFleeSuite DROPPED (subject absent; DT
   kernels already pinned by WorkerAvoidDTSuite).
 
+## Pace decision 2026-12-27
+
+Owner call: STOP the long-tail migration here. Coverage of
+kernels that exist in this tree is pinned where subjects match;
+the remaining ~460 suites mostly pin old-branch-only kernels
+(dropped with reasons per batch above). Resume only if a
+touched area needs a pin.
+
 ## Per-batch ritual
 
 Copy suite -> targeted run -> triage failures (missing class /

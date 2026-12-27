@@ -44,19 +44,23 @@ suites; Tier 1/2 items below stayed on f/dropped-messy-2026.)
 
 ## Missing, ranked by pain felt
 
-1. **Economy/macro pipeline** - SHIPPED on f/step-a (macro-lite;
-   NOT ported to this tree - macro suites stayed behind, Tier 2): no
-   supply or placement grids, but `MacroLite` owns the wallet,
-   the clock and the probe pool while every gate decision
-   calls the shipped kernels (`MacroSim.insertAt`,
-   `ProduceBuilding.scanAcceptable`, `builderNow`) on engine
-   time - scenarios no longer hand-mirror the arithmetic
-   (CannonWarpStall predates it and stays as the hand-built
-   record). Warps stay engine-native; payment lands in the
-   harness when the builder stands adjacent and the wallet
-   covers the price, and pilots hold `BuildAt` until paid.
-   Supply blocking is documented out of scope for v1.
-   Placement/power grids remain future work.
+1. **Economy/macro pipeline** - SHIPPED (adapted) 2026-12-27:
+   `MacroLite` harness in tests-starengine owns the wallet, the
+   clock and the probe pool while gate decisions call extracted
+   shipped kernels (`ProduceBuilding.builderAdvanceFrames` /
+   `needBuilderWindow` companion kernels, `MacroSim.maximumFramesAhead`)
+   plus documented harness mirrors for the lock-based parts
+   (foundation tiers, paced power gate, insertion horizon). No
+   starved term (no BuildLatency in this tree). Scenarios:
+   MacroLiteScenarioSuite (chain/insert/power-gate/foe-forge
+   arms discriminate shipped vs legacy gates) and
+   BuildOrderDTSuite (whole DT-cannon build order through the
+   harness, incl. the off-coverage pylon stall symptom). Warps
+   stay engine-native; payment lands when the builder stands
+   adjacent and the wallet covers the price, pilots hold
+   `BuildAt` until paid. Supply blocking remains out of scope
+   for v1 (documented). Known limit: harness gates mirror this
+   tree's formulas - they do not run the shipped locks.
 2. **Construction** - SHIPPED: Body carries
    remainingBuildFrames/warpStarted and World ticks warps only
    while powered (completed pylon/Nexus within PsiRadiusPx,
