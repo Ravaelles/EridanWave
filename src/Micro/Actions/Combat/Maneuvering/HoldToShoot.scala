@@ -37,9 +37,10 @@ object HoldToShoot {
   val holdMarginFrames: Int = 5
 
   /** Frames our hull keeps its velocity while braking to a plant
-    * (v2 race): the gap keeps closing through them. Tuned at 4 -
-    * dragoon stops are fast in BW, the hold margin covers slop. */
-  val brakingFrames: Int = 4
+    * (v2 race): the gap keeps closing through them. Tuned at 2
+    * (iter2 A/B: 4 was over-conservative - BW ground stops are
+    * fast and the first-shot distance paid for the allowance). */
+  val brakingFrames: Int = 2
 
   /** Minimum head-on alignment (cosine of enemy velocity to the gap
     * axis) for a closer to count as committed to our position: a
@@ -177,7 +178,7 @@ object HoldToShoot {
    * the stop the enemy closes at its approach component. Stand
    * when the gun is ready (cooldown + latency + margin) before
    * the enemy reaches effective range. Arrival during braking
-   * needs a loaded gun, exactly like shouldStand's inside branch.
+   * needs a nearly-ready gun (potshot window, iter2).
    */
   def shouldStandRace(
       gapPx: Double,
@@ -193,7 +194,11 @@ object HoldToShoot {
     val shrinkDuringBraking =
       enemyApproachPxPerFrame * brakingFrames + ourTowardEnemyPxPerFrame * brakingFrames / 2.0
     val gapAfterBraking = gapPx - shrinkDuringBraking
-    if (gapAfterBraking <= effectiveRangePx) return cooldownLeft <= 0
+    // Arrival during braking: the enemy is inside reach either
+    // way - a nearly-ready gun (potshot window) takes the trade,
+    // a cooling gun kites out. (Iter2: cd==0 here dropped the
+    // plant on the exact frame the enemy entered reach.)
+    if (gapAfterBraking <= effectiveRangePx) return cooldownLeft <= attackCooldownFrames
 
     val reachIn = brakingFrames + (gapAfterBraking - effectiveRangePx) / enemyApproachPxPerFrame
     val readyIn = cooldownLeft + latencyFrames

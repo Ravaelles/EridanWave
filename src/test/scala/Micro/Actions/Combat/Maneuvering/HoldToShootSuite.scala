@@ -85,7 +85,7 @@ class HoldToShootSuite extends AnyFunSuite {
   // components along the gap axis, braking allowance, alignment ----
 
   test("v2 knobs are the owner-order values") {
-    assert(HoldToShoot.brakingFrames == 4)
+    assert(HoldToShoot.brakingFrames == 2)
     assert(HoldToShoot.alignmentCosMin == 0.5)
   }
 
@@ -109,9 +109,19 @@ class HoldToShootSuite extends AnyFunSuite {
       brakingFrames = 4, holdMarginFrames = 5))
   }
 
-  test("arrival during braking needs a loaded gun") {
+  test("arrival during braking needs a nearly-ready gun (potshot window)") {
     assert(HoldToShoot.shouldStandRace(
       gapPx = 120, effectiveRangePx = 128, cooldownLeft = 0, latencyFrames = 3,
+      enemyApproachPxPerFrame = 4, ourTowardEnemyPxPerFrame = 0,
+      brakingFrames = 4, holdMarginFrames = 5))
+    // Iter2: cd at the potshot threshold still plants - the enemy
+    // is inside reach either way, take the trade for the volley.
+    assert(HoldToShoot.shouldStandRace(
+      gapPx = 120, effectiveRangePx = 128, cooldownLeft = 4, latencyFrames = 3,
+      enemyApproachPxPerFrame = 4, ourTowardEnemyPxPerFrame = 0,
+      brakingFrames = 4, holdMarginFrames = 5))
+    assert( ! HoldToShoot.shouldStandRace(
+      gapPx = 120, effectiveRangePx = 128, cooldownLeft = 5, latencyFrames = 3,
       enemyApproachPxPerFrame = 4, ourTowardEnemyPxPerFrame = 0,
       brakingFrames = 4, holdMarginFrames = 5))
     assert( ! HoldToShoot.shouldStandRace(
