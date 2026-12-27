@@ -1031,8 +1031,10 @@ object Combat {
 
   /** Vector hold-to-shoot race v2 (owner order 2026-12-27): both
     * velocity components along the gap axis plus a braking
-    * allowance in the plant race, and the potshot case widened
-    * from vultures to any aligned ground closer. PROMOTED default
+    * allowance in the plant race. (The companion potshot widening
+    * in AlwaysAttackInRange was reverted same day - special
+    * victims only there; this gate now covers the plant race.)
+    * PROMOTED default
     * ON after the iter1 A/B (n=5 x4 maps: 16W-4L vs 15W-5L, volley
     * waste down everywhere, hp/durations down on 3 of 4 maps,
     * 3Zeal flip with kills; first-shot tiles on zealot maps stay

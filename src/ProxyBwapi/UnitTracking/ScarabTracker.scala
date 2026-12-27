@@ -21,6 +21,7 @@ final class ScarabTracker {
   /** Returns the launching Reaver id on an unambiguous match. */
   def onUnitCreate(scarab: FriendlyUnitInfo, units: Iterable[FriendlyUnitInfo]): Option[Int] = {
     if (!Protoss.Scarab(scarab)) return None
+
     byReaver.retain((_, existing) => existing.alive)
 
     // BWAPI exposes launched Scarabs, but not their parent. Match only an unambiguous
