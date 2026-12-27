@@ -6,13 +6,15 @@ import org.scalatest.funsuite.AnyFunSuite
 class BeCorsairSuite extends AnyFunSuite {
 
   test("flee trigger is the gun reach plus the wound margin, latched until clear") {
-    // Owner order 2026-12-25: flee from enemy ground units much
-    // earlier - at their reach plus woundPercentBonus(0, 10) -
-    // instead of the old range-blind 3t-fresh turn line that let
-    // a fresh Corsair skate inside hydralisk reach before turning.
-    assert(BeCorsair.fleeTriggerTiles(worstThreatRangeTiles = 4.0, woundMarginTiles = 0.0) == 4.0)
-    assert(BeCorsair.fleeTriggerTiles(worstThreatRangeTiles = 4.0, woundMarginTiles = 10.0) == 14.0)
-    assert(BeCorsair.fleeTriggerTiles(worstThreatRangeTiles = 7.0, woundMarginTiles = 2.5) == 9.5)
+    // Owner order 2026-12-25, widened 2026-12-27: flee from enemy
+    // ground units much earlier - at their reach plus a full two
+    // tiles plus shieldPercentBonus(0, 6) - instead of the old
+    // range-blind 3t-fresh turn line that let a fresh Corsair
+    // skate inside hydralisk reach before turning.
+    assert(BeCorsair.fleeTriggerTiles(worstThreatRangeTiles = 4.0, shieldMarginTiles = 0.0) == 6.0)
+    assert(BeCorsair.fleeTriggerTiles(worstThreatRangeTiles = 4.0, shieldMarginTiles = 6.0) == 12.0)
+    assert(BeCorsair.fleeTriggerTiles(worstThreatRangeTiles = 7.0, shieldMarginTiles = 2.5) == 11.5)
+    assert(BeCorsair.fleeBaseTiles == 2.0)
     assert(BeCorsair.fleeApplies(nearestThreatTiles = 4.0, triggerTiles = 4.0))
     assert( ! BeCorsair.fleeApplies(nearestThreatTiles = 4.1, triggerTiles = 4.0))
     assert(BeCorsair.fleeApplies(nearestThreatTiles = 13.9, triggerTiles = 14.0))

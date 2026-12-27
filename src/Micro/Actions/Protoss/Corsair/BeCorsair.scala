@@ -30,18 +30,22 @@ object BeCorsair {
   val fleeFocusFoes: Int = 3
 
   /**
-   * Flee trigger (pure tiles for the suite, owner order 2026-12-25):
-   * the worst answering gun's reach plus a wound-scaled margin
-   * (unit.woundPercentBonus(0, 10) at the seam). The old hull-state
-   * turn lines (3t fresh / 10t dying, range-blind) let a fresh
-   * Corsair skate INSIDE a hydralisk's four-tile reach before
-   * turning - and it turned back in the moment the turn line
-   * released. Fleeing starts at the gun's edge now, earlier the
-   * more wounded the hull, and the latch below holds the run
-   * until clear past the trigger.
+   * Flee trigger (pure tiles for the suite, owner order 2026-12-25,
+   * widened 2026-12-27): the worst answering gun's reach plus a
+   * full two tiles of base margin plus a shield-scaled margin
+   * (unit.shieldPercentBonus(0, 6) at the seam - shield-only, hull
+   * damage does not widen it). The old hull-state turn lines
+   * (3t fresh / 10t dying, range-blind) let a fresh Corsair skate
+   * INSIDE a hydralisk's four-tile reach before turning - and it
+   * turned back in the moment the turn line released. Fleeing
+   * starts two tiles before the gun's edge now, earlier the more
+   * shield it has lost, and the latch below holds the run until
+   * clear past the trigger.
    */
-  def fleeTriggerTiles(worstThreatRangeTiles: Double, woundMarginTiles: Double): Double =
-    worstThreatRangeTiles + woundMarginTiles
+  val fleeBaseTiles: Double = 2.0
+
+  def fleeTriggerTiles(worstThreatRangeTiles: Double, shieldMarginTiles: Double): Double =
+    worstThreatRangeTiles + fleeBaseTiles + shieldMarginTiles
 
   def fleeApplies(nearestThreatTiles: Double, triggerTiles: Double): Boolean =
     nearestThreatTiles <= triggerTiles
@@ -214,7 +218,7 @@ object BeCorsair {
     val worstThreatRangeTiles = threats.view
       .map(e => e.pixelRangeAgainst(unit) * Maff.inv32)
       .reduceOption(_ max _).getOrElse(0.0)
-    val triggerTiles = fleeTriggerTiles(worstThreatRangeTiles, unit.woundPercentBonus(0.0, 10.0))
+    val triggerTiles = fleeTriggerTiles(worstThreatRangeTiles, unit.shieldPercentBonus(0.0, 6.0))
     val focus = fleeFocus(unit.pixel, threats.map(_.pixel))
     // Corner-guarded flee through the shared AirFlee mechanism
     // (review fix M19): same centroid focus and margin as the old

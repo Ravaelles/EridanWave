@@ -76,6 +76,15 @@ trait CombatUnit {
   def woundPercentBonus(low: Double, high: Double): Double =
     Maff.woundBonus(woundPercent(), low, high)
 
+  /** Shield-only wound bonus (owner order 2026-12-27): like
+    * woundPercentBonus but scaled by missing SHIELD fraction only
+    * (hull damage does not widen shield-based margins). Shieldless
+    * classes read the low end. */
+  def shieldPercentBonus(low: Double, high: Double): Double =
+    Maff.woundBonus(
+      if (unitClass.maxShields > 0) shieldWound.toDouble / unitClass.maxShields else 0.0,
+      low, high)
+
   def canMove: Boolean
   def canAttack(other: CombatUnit): Boolean
 
