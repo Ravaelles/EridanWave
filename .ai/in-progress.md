@@ -116,6 +116,15 @@ default ON (`ERIDANWAVE_HOLD_RENDEZVOUS=0` restores stop).
 Combat-side plant unchanged (urgency drift). Produced display
 now counts only units completed during play (unitsProduced;
 starting roster excluded - verified "Produced : none" on 1v1 UMS).
+Fire gate is the BWAPI-native range read
+(`CombatUnit.bwapiInWeaponRange`): attack orders issue only in a
+frame BWAPI itself reports in-range; out of range the plant only
+moves (owner order - no chase-step waste). Aim calibrated by
+sweep (aimFrames = closure frames past weapon range):
++2 22f/3.16t/hp30.8, +1 23f/3.34t, 0 17f/3.44t/hp27.8,
+-1 17f/3.56t/hp25.4/473f (best, default), -2 17f/3.25t.
+Stop-to-stamp overshoot includes order latency (~3f) by physics;
+the aim knob minimizes the controllable part (owner target 0-1f).
 
 Batch protocol (owner order 2026-12-27): verification batches
 run LEAN - at most 5 games per ums-batch invocation (speed 0 /
