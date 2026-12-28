@@ -171,6 +171,14 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert( ! adv(asu = 1000.0, combatUnits = 15))
   }
 
+  test("crush formation: display ASU 600+ with the overwhelming combat floor breaks formation (owner order 2026-12-28)") {
+    assert(ArmyStrength.crushFormationMinArmyStrengthUnits == 600.0)
+    assert(ArmyStrength.crushFormationApplies(armyStrengthUnits = 600.0, combatUnits = 15))
+    assert(ArmyStrength.crushFormationApplies(armyStrengthUnits = 853.0, combatUnits = 40))
+    assert( ! ArmyStrength.crushFormationApplies(armyStrengthUnits = 599.9, combatUnits = 40))
+    assert( ! ArmyStrength.crushFormationApplies(armyStrengthUnits = 1000.0, combatUnits = 14))
+  }
+
   test("unit counts score like skim, with a seventy floor of their own") {
     assert(ArmyStrength.units(100.0, 100.0) == 100.0)
     assert(ArmyStrength.units(70.0, 50.0) == 140.0)

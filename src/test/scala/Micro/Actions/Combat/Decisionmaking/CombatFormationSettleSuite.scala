@@ -306,29 +306,30 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(Combat.walkAnchorVerdict(anchorFrame = 100, frame = 485, ready = true, hasAnchor = true) == "Reseed")
   }
 
-  test("a zealot farther than six tiles from its nearest dragoon is leashed back to the ball (owner order 2026-12-28)") {
+  test("a melee warrior farther than six tiles from its nearest dragoon is leashed back to the ball (owner order 2026-12-28)") {
     // E_14:50:45 PurpleWave trace: both zealots in the game
     // stranded 1100+ frames in bare-Fight Walk after retreat
     // latches while the dragoons fought alone - a split army.
-    // The leash bound is strict: at exactly six tiles the zealot
-    // is inside the formation's reach and keeps its slot walk.
+    // The leash bound is strict: at exactly six tiles the melee
+    // hull is inside the formation's reach and keeps its slot walk.
     // Gates (owner clarification): at least four dragoons alive
     // AND the nearest within twenty tiles - past twenty the
-    // dragoon is another battle, not a rendezvous.
-    assert(Combat.zealotLeashTiles == 6.0)
-    assert(Combat.zealotLeashHoldTiles == 4.0)
-    assert(Combat.zealotLeashMinDragoons == 4)
-    assert(Combat.zealotLeashMaxTiles == 20.0)
-    def leash(isZealot: Boolean = true, dist: Double = 10.0, dragoons: Int = 8): Boolean =
-      Combat.zealotLeashApplies(isZealot, dist, dragoons)
+    // dragoon is another battle, not a rendezvous. Generalized
+    // to all melee warriors (archons included) same day.
+    assert(Combat.meleeLeashTiles == 6.0)
+    assert(Combat.meleeLeashHoldTiles == 4.0)
+    assert(Combat.meleeLeashMinDragoons == 4)
+    assert(Combat.meleeLeashMaxTiles == 20.0)
+    def leash(isMeleeWarrior: Boolean = true, dist: Double = 10.0, dragoons: Int = 8): Boolean =
+      Combat.meleeLeashApplies(isMeleeWarrior, dist, dragoons)
     assert(leash(dist = 6.1))
     assert(leash(dist = 20.0))
-    assert(leash(dist = 60.0, dragoons = 3) == false)
+    assert( ! leash(dist = 60.0, dragoons = 3))
     assert( ! leash(dist = 20.1))
     assert( ! leash(dist = 60.0))
     assert( ! leash(dist = 6.0))
     assert( ! leash(dist = 0.0))
-    assert( ! leash(isZealot = false))
+    assert( ! leash(isMeleeWarrior = false))
     assert( ! leash(dist = Double.PositiveInfinity))
   }
 

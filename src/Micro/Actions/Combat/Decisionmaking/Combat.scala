@@ -525,15 +525,17 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     unit.unready
   }
 
-  /** Zealot cohesion leash (owner order 2026-12-28): a zealot in
-    * Walk farther than zealotLeashTiles from its nearest living
-    * dragoon rendezvouses back to the ball (hold distance
-    * zealotLeashHoldTiles off the dragoon, on the zealot's side)
+  /** Melee cohesion leash (owner order 2026-12-28, generalized
+    * same day to all melee warriors - archons included): a melee
+    * hull in Walk farther than meleeLeashTiles from its nearest
+    * living dragoon rendezvouses back to the ball (hold distance
+    * meleeLeashHoldTiles off the dragoon, on the hull's side)
     * instead of walking a stale slot/terminus alone - the
     * E_14:50:45 PurpleWave trace stranded both zealots 1100+
     * frames in bare-Fight Walk while dragoons fought elsewhere.
-    * Split armies die in detail; the leash is the hard bound. */
-  protected def zealotLeash(): Boolean = {
+    * Split armies die in detail; the leash is the hard bound.
+    * At crush strength (ASU >= 600) the leash stands down entirely. */
+  protected def meleeLeash(): Boolean = {
     // Mission-controlled hulls (drop operations and the like) are
     // exempt by SQUAD TYPE, not action identity (review fix):
     // raiding/landing drop passengers are explicitly set to Idle
@@ -542,16 +544,17 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // canonical drop case it meant to spare. A hull already
     // swinging in range is likewise exempt (it is fighting, not
     // stranded - mirrors zealot hold-back's in-range carve-out).
-    if ( ! Protoss.Zealot(unit)
+    if (Combat.crushFormationNow
+      || ! unit.unitClass.melee || ! unit.unitClass.isWarrior || Protoss.DarkTemplar(unit)
       || unit.squad.exists(_.isInstanceOf[Tactic.Missions.MissionDrop])
       || unit.matchups.targetsInRange.exists(unit.canAttack)) false
     else Maff.minBy(Combat.livingDragoons)(d => unit.pixelDistanceEdge(d))
       .exists(dragoon => {
         val distTiles = unit.pixelDistanceEdge(dragoon) * Maff.inv32
-        if ( ! Combat.zealotLeashApplies(isZealot = true, distToNearestDragoonTiles = distTiles, dragoonCount = Combat.livingDragoons.size)) false
+        if ( ! Combat.meleeLeashApplies(isMeleeWarrior = true, distToNearestDragoonTiles = distTiles, dragoonCount = Combat.livingDragoons.size)) false
         else {
-          val dest = dragoon.pixel.project(unit.pixel, Combat.zealotLeashHoldTiles * 32.0)
-          unit.agent.act("ZealotLeash")
+          val dest = dragoon.pixel.project(unit.pixel, Combat.meleeLeashHoldTiles * 32.0)
+          unit.agent.act("MeleeLeash")
           unit.agent.decision.set(dest.traversiblePixel(unit).clamp(32))
           // Barrier routing (review fix): a plain move to the
           // rendezvous wedges on cliffs forever while the leash
@@ -624,9 +627,22 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     unit.agent.fightReason = "Walking"
 
     unit.agent.perch.clear() // We're not picking a fight just yet
-    if (zealotLeash()) {
+    // Formation-setup visibility (owner order 2026-12-28): marching
+    // to a formation slot logs WalkToSlot - bare-Fight spans hid
+    // slot setup entirely (traces showed only Fight -> ZealotLeash
+    // while hulls dressed for minutes). Read before any leg this
+    // frame writes Decision, so it names the incoming destination.
+    val headingToSlot = unit.agent.station.pixel.exists(sp => unit.agent.destinationNext() == sp)
+    if (Combat.crushFormationNow) {
+      // Crush march (owner order 2026-12-28): at ASU >= 600 no
+      // formation setup at all - straight at the terminus.
+      unit.agent.destinationFinal.pixel.foreach(p => {
+        unit.agent.decision.set(p)
+        move()
+      })
+    } else if (meleeLeash()) {
       // Rendezvous order issued inside; the leash re-evaluates
-      // every frame until the zealot is back inside the bound.
+      // every frame until the hull is back inside the bound.
     } else if (walkStallYield()) {
       // Sidestep order issued inside; the watchdog re-anchors, so
       // the normal slot walk resumes next frame from new ground.
@@ -645,6 +661,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // mineral/cliff edges for thousands of frames - route via
       // tile-path waypoints around the barrier instead, falling
       // back to the direct move when no path waypoint resolves.
+      if (headingToSlot) unit.agent.act("WalkToSlot")
       MicroPathing.tryMovingAlongTilePath(unit, MicroPathing.getSneakyPath(unit))
       if (unit.ready) move()
     } else if (unit.agent.destinationNext.pixel.exists(p => Combat.walkSlotHeld(unit.pixelDistanceCenter(p)))) {
@@ -654,8 +671,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // of micro-chasing its drift - the crawl equilibrium
       // breaks, catch-up walks run at full speed once the
       // destination drifts past the band.
+      if (headingToSlot) unit.agent.act("WalkToSlot")
       unit.unready
     } else {
+      if (headingToSlot) unit.agent.act("WalkToSlot")
       move()
     }
     unit.unready
@@ -927,6 +946,9 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // original stranding incident lived.
     if (unit.ready) {
       breakFormationToAttack  = unit.formationEngage.isEmpty
+      // Crush march (owner order 2026-12-28): at ASU >= 600 the
+      // formation breaks immediately - no slot setup at all.
+      breakFormationToAttack ||= Combat.crushFormationNow
       breakFormationToAttack ||= target.exists(targ =>
         // Maintain formation if we're not ready to attack yet
         readyToApproachTarget
@@ -965,7 +987,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         // the dragoon ball until a dragoon actually engages -
         // no solo charges into fire while the guns reposition.
         reposition()
-      } else if (pushThrough && ! buildingBreak) {
+      } else if (pushThrough && ! buildingBreak && ! Combat.crushFormationNow) {
         travelToStation()
       } else if (assembling && group.groupUnits.size > 1) {
         unit.agent.act("Assemble")
@@ -1119,35 +1141,45 @@ object Combat {
     else if (frame - anchorFrame >= walkStallFrames) "Judge"
     else "Wait"
 
-  /** Zealot-dragoon cohesion leash (pure numbers for the suite,
+  /** Melee-dragoon cohesion leash (pure numbers for the suite,
     * owner order 2026-12-28, PurpleWave trace: both zealots in
     * the game stranded 1100+ frames in bare-Fight Walk after
     * retreat latches while dragoons fought alone - a split army
-    * is the most dangerous failure shape): a zealot farther than
-    * this many edge tiles from its nearest living dragoon
-    * rendezvouses back instead of walking its stale slot. */
-  val zealotLeashTiles: Double = 6.0
+    * is the most dangerous failure shape): a melee warrior
+    * farther than this many edge tiles from its nearest living
+    * dragoon rendezvouses back instead of walking its stale slot.
+    * Covers every melee warrior (zealots, archons) - DTs are
+    * exempt at the seam (exemptFromFormations). */
+  val meleeLeashTiles: Double = 6.0
 
   /** Rendezvous hold distance from the dragoon, in tiles: the
-    * zealot rejoins at the ball's edge, not inside the guns. */
-  val zealotLeashHoldTiles: Double = 4.0
+    * melee hull rejoins at the ball's edge, not inside the guns. */
+  val meleeLeashHoldTiles: Double = 4.0
 
   /** Leash army-size floor: the rendezvous doctrine needs a real
     * ball to rejoin - with fewer dragoons alive there is no pack
     * to cohesion-anchor to (owner order 2026-12-28: the leash
     * fired from across the map with one dragoon alive). */
-  val zealotLeashMinDragoons: Int = 4
+  val meleeLeashMinDragoons: Int = 4
 
   /** Leash reach ceiling, in edge tiles: past this the nearest
-    * dragoon is another battle entirely - the zealot keeps its
-    * own walk/slot orders instead of abandoning its post to
+    * dragoon is another battle entirely - the melee hull keeps
+    * its own walk/slot orders instead of abandoning its post to
     * cross the map (owner order 2026-12-28). */
-  val zealotLeashMaxTiles: Double = 20.0
+  val meleeLeashMaxTiles: Double = 20.0
 
-  def zealotLeashApplies(isZealot: Boolean, distToNearestDragoonTiles: Double, dragoonCount: Int): Boolean =
-    isZealot && ! distToNearestDragoonTiles.isInfinity &&
-      dragoonCount >= zealotLeashMinDragoons &&
-      distToNearestDragoonTiles > zealotLeashTiles && distToNearestDragoonTiles <= zealotLeashMaxTiles
+  def meleeLeashApplies(isMeleeWarrior: Boolean, distToNearestDragoonTiles: Double, dragoonCount: Int): Boolean =
+    isMeleeWarrior && ! distToNearestDragoonTiles.isInfinity &&
+      dragoonCount >= meleeLeashMinDragoons &&
+      distToNearestDragoonTiles > meleeLeashTiles && distToNearestDragoonTiles <= meleeLeashMaxTiles
+
+  /** Crush-formation live read (owner order 2026-12-28): at
+    * display ASU >= 600 with the overwhelming combat floor
+    * fielded, no formation setup and no leash - break formation
+    * and march straight at the terminus. */
+  def crushFormationNow: Boolean =
+    Information.Battles.ArmyStrength.crushFormationApplies(
+      Information.Battles.Army.strengthUnits, PvZFightGate.combatUnits)
 
   /** Slot-arrival deadband for travelToStation (owner order
     * 2026-12-27, HaoPan f21284 Settle<->Unstick loop at a base edge):

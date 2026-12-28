@@ -110,6 +110,16 @@ object ArmyStrength {
   def overwhelmingAdvantage(combatUnits: Int, armyStrengthUnits: Double): Boolean =
     combatUnits >= overwhelmingMinCombatUnits && armyStrengthUnits >= overwhelmingMinArmyStrengthUnits
 
+  /** Crush-formation lines (owner order 2026-12-28): at display
+    * ASU six hundred plus with the overwhelming combat floor
+    * fielded, no formation setup and no melee leash - march
+    * straight at the terminus as if formation were broken. */
+  val crushFormationMinArmyStrengthUnits: Double = 600.0
+
+  /** Crush-formation kernel (pure numbers for the suite). */
+  def crushFormationApplies(armyStrengthUnits: Double, combatUnits: Int): Boolean =
+    armyStrengthUnits >= crushFormationMinArmyStrengthUnits && combatUnits >= overwhelmingMinCombatUnits
+
   /** PvP advantage-attack lines (owner order 2026-12-28,
     * PurpleWave trace: ASU 264 with posture Regroup - the army
     * sat containing instead of pushing at 2-4x strength): in PvP
