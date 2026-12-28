@@ -50,6 +50,13 @@ object JudgmentModifiers {
       if (dragoonVultureAggression) dragoonVultureScale
       else if (genericVultureHold) vultureHoldScale
       else 1.0
+    // Reaver retreat bonus (owner order 2026-12-28): a loaded,
+    // healthy-shield Reaver with no long-range enemy inside
+    // fourteen tiles gets the fight side up fifty percent -
+    // multiplicative with the scales above, skipped with them
+    // when the rich scale zeroes the bars outright.
+    val reaverScale =
+      if (richScale == 0.0) 1.0 else if (reaverRetreatBonusApplies(battle)) reaverRetreatScale else 1.0
     // Matchup retreat penalties (RetreatPenalties, one home): the
     // fight evaluation gives up a fraction, which reads back as
     // amplified positive (retreat-driving) bars - PvP early and far
@@ -63,18 +70,19 @@ object JudgmentModifiers {
       distToMainTiles = With.geography.mainBaseOrBuilding
         .map(main => battle.us.attackCentroidGround.tile.groundTiles(main.heart.center).toDouble)
         .getOrElse(0.0))
-    val scale = retreatBarScale(richScale, vultureScale, penalty)
+    val scale = retreatBarScale(richScale, vultureScale, penalty, reaverScale)
     if (scale == 1.0) output
     else output.map(m => if (m.targetDelta > 0) m.copy(targetDelta = m.targetDelta * scale) else m).toSeq
   }
 
   /** Retreat-bar scale composition (pure numbers for the suite):
     * rich-army dampening times vulture-hold dampening times the
-    * matchup-penalty amplification (a penalty below 1.0 - the fight
-    * evaluation gives up a fraction - amplifies positive retreat
-    * bars by its reciprocal; penalties at or above 1.0 do nothing). */
-  def retreatBarScale(richScale: Double, vultureScale: Double, penalty: Double): Double =
-    richScale * vultureScale * (if (penalty < 1.0) 1.0 / penalty else 1.0)
+    * reaver retreat-bonus dampening times the matchup-penalty
+    * amplification (a penalty below 1.0 - the fight evaluation
+    * gives up a fraction - amplifies positive retreat bars by its
+    * reciprocal; penalties at or above 1.0 do nothing). */
+  def retreatBarScale(richScale: Double, vultureScale: Double, penalty: Double, reaverScale: Double = 1.0): Double =
+    richScale * vultureScale * reaverScale * (if (penalty < 1.0) 1.0 / penalty else 1.0)
 
   /** Rich-army retreat scale (owner order 2026-12-23): how much
     * positive targetDelta (the retreat-driving bar) survives.
@@ -168,6 +176,40 @@ object JudgmentModifiers {
       nearestTankGroundTiles > dragoonVultureTankGroundTiles &&
       nearestVultureTiles <= vultureHoldRangeTiles
 
+  /** Reaver retreat bonus (owner order 2026-12-28): a Reaver at
+    * shieldWound fifteen or less with its scarab cycle ready
+    * (cooldown zero, scarabs carried) and no enemy inside
+    * fourteen tiles whose ground range exceeds five tiles gets
+    * the fight side of the retreat evaluation up fifty percent:
+    * positive retreat bars survive at 1/1.5. Enemies at five
+    * tiles of ground range or less (marines, hydralisks) never
+    * veto - the Reaver outranges them with scarabs; anything
+    * longer (dragoons, lurkers, sieged tanks, cannons) does, so
+    * the bonus stands down instead of trading into free hits.
+    * Soft scale, unlike the hard ReaverHold/ReaverBackline
+    * decides in FightOrFlee - those keep their own conditions. */
+  val reaverRetreatBonus: Double = 0.5
+  val reaverRetreatScale: Double = 1.0 / (1.0 + reaverRetreatBonus)
+
+  /** Shield-wound line for the bonus. */
+  val reaverBonusShieldWoundLine: Int = 15
+
+  /** Veto radius around the Reaver, in edge tiles. */
+  val reaverBonusRangeTiles: Double = 14.0
+
+  /** Enemy ground-range veto line, in tiles: strictly above
+    * five tiles vetoes; five exactly (hydralisk) does not. */
+  val reaverBonusVetoRangeTiles: Double = 5.0
+
+  /** Reaver-bonus kernel (pure numbers for the suite): the seam
+    * pre-filters veto enemies by ground range and feeds the
+    * nearest one's edge distance (Infinity when none exists). */
+  def reaverRetreatBonusApplies(isReaver: Boolean, shieldWound: Int, cooldownLeft: Int, hasScarabs: Boolean, nearestVetoEnemyTiles: Double): Boolean =
+    isReaver && hasScarabs &&
+      shieldWound <= reaverBonusShieldWoundLine &&
+      cooldownLeft == 0 &&
+      nearestVetoEnemyTiles > reaverBonusRangeTiles
+
   /** Battle seam: (generic vulture hold, dragoon aggression) -
     * any qualifying holder of ours in this battle arms the
     * corresponding retreat-bar scale in apply() above. Guarded
@@ -209,6 +251,28 @@ object JudgmentModifiers {
         nearestVultureTiles = vultures.map(v => holder.pixelDistanceEdge(v) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)))
 
     (genericHold, dragoonAggression)
+  }
+
+  /** Reaver-bonus battle seam: any Reaver of ours in this battle
+    * meets the bonus conditions (healthy shields, scarab cycle
+    * ready, no long-range enemy inside fourteen edge tiles).
+    * Veto pool pre-filtered on ground range above five tiles -
+    * the kernel then only judges the nearest one's distance.
+    * Battles without a Reaver pay no enemy scan. */
+  private def reaverRetreatBonusApplies(battle: Battle): Boolean = {
+    val reavers = battle.us.units.view.flatMap(_.friendly).filter(Protoss.Reaver(_)).toSeq
+    if (reavers.isEmpty) false
+    else {
+      val vetoEnemies = With.units.enemy.view
+        .filter(e => e.alive && e.unitClass.attacksGround && e.pixelRangeGround > reaverBonusVetoRangeTiles * 32.0)
+        .toSeq
+      reavers.exists(reaver => reaverRetreatBonusApplies(
+        isReaver = true,
+        shieldWound = reaver.shieldWound,
+        cooldownLeft = reaver.cooldownLeft,
+        hasScarabs = reaver.scarabs > 0,
+        nearestVetoEnemyTiles = vetoEnemies.map(e => reaver.pixelDistanceEdge(e) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)))
+    }
   }
 
   private def modifyTarget  (value: Double): Option[JudgmentModifier] = Some(JudgmentModifier(targetDelta     = value))

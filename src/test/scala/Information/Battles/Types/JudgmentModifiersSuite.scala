@@ -102,6 +102,32 @@ class JudgmentModifiersSuite extends AnyFunSuite {
     assert(Math.abs(JudgmentModifiers.retreatBarScale(1.0, JudgmentModifiers.dragoonVultureScale, 1.0) - 1.0 / 1.7) < 1e-9)
   }
 
+  test("a ready healthy Reaver with no long-range enemy near gets fifty percent (owner order 2026-12-28)") {
+    // shieldWound <= 15, scarab cycle ready (cooldown 0, scarabs
+    // carried), and no enemy inside fourteen tiles whose ground
+    // range exceeds five tiles: retreat bars survive at 1/1.5.
+    // Soft scale - the hard ReaverHold/ReaverBackline decides in
+    // FightOrFlee keep their own, stricter conditions.
+    assert(JudgmentModifiers.reaverRetreatBonus == 0.5)
+    assert(Math.abs(JudgmentModifiers.reaverRetreatScale - 1.0 / 1.5) < 1e-9)
+    assert(JudgmentModifiers.reaverBonusShieldWoundLine == 15)
+    assert(JudgmentModifiers.reaverBonusRangeTiles == 14.0)
+    assert(JudgmentModifiers.reaverBonusVetoRangeTiles == 5.0)
+    assert(JudgmentModifiers.reaverRetreatBonusApplies(isReaver = true, shieldWound = 15, cooldownLeft = 0, hasScarabs = true, nearestVetoEnemyTiles = Double.PositiveInfinity))
+    assert(JudgmentModifiers.reaverRetreatBonusApplies(isReaver = true, shieldWound = 0, cooldownLeft = 0, hasScarabs = true, nearestVetoEnemyTiles = 14.1))
+    // each term failing stands the bonus down
+    assert( ! JudgmentModifiers.reaverRetreatBonusApplies(isReaver = true, shieldWound = 16, cooldownLeft = 0, hasScarabs = true, nearestVetoEnemyTiles = Double.PositiveInfinity))
+    assert( ! JudgmentModifiers.reaverRetreatBonusApplies(isReaver = true, shieldWound = 15, cooldownLeft = 1, hasScarabs = true, nearestVetoEnemyTiles = Double.PositiveInfinity))
+    assert( ! JudgmentModifiers.reaverRetreatBonusApplies(isReaver = true, shieldWound = 15, cooldownLeft = 0, hasScarabs = false, nearestVetoEnemyTiles = Double.PositiveInfinity))
+    assert( ! JudgmentModifiers.reaverRetreatBonusApplies(isReaver = true, shieldWound = 15, cooldownLeft = 0, hasScarabs = true, nearestVetoEnemyTiles = 14.0))
+    assert( ! JudgmentModifiers.reaverRetreatBonusApplies(isReaver = true, shieldWound = 15, cooldownLeft = 0, hasScarabs = true, nearestVetoEnemyTiles = 3.0))
+    assert( ! JudgmentModifiers.reaverRetreatBonusApplies(isReaver = false, shieldWound = 15, cooldownLeft = 0, hasScarabs = true, nearestVetoEnemyTiles = Double.PositiveInfinity))
+    // composition: multiplicative with the other retreat scales,
+    // and inert by default for the three-arg call sites
+    assert(Math.abs(JudgmentModifiers.retreatBarScale(1.0, 1.0, 1.0, JudgmentModifiers.reaverRetreatScale) - 1.0 / 1.5) < 1e-9)
+    assert(JudgmentModifiers.retreatBarScale(1.0, 0.6, 1.0) == 0.6)
+  }
+
   test("choke penalty: base 0.15 plus narrowness-scaled 0.15, clamped at five tiles") {
     // owner order 2026-12-23: 0.25+0.25 was too strong - now 0.15 base
     // plus at most 0.15 extra for narrow passages
