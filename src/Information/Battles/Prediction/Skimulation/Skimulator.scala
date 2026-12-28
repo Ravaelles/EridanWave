@@ -111,7 +111,13 @@ object Skimulator {
     // reads globalAttack exclusively, and the other globals are
     // partitions (review fix: a defending-only skim used to set the
     // attacking peak, flipping display scores and weakPvP).
-    if (With.battles != null && battle == With.battles.globalAttack)
+    // Identity vs NEXT generation (critical fix): predict runs on
+    // nextBattles BEFORE BattleProcessSwap promotes them, so the
+    // battle being skimmed is nextBattleGlobalAttack, never the
+    // current globalAttack - comparing against globalAttack made
+    // this writer dead code for the battle's whole life (peak
+    // forever 0: dark-foe reads cliffed to 999, then to 100).
+    if (With.battles != null && battle == With.battles.nextBattleGlobalAttack)
       Army.noteFoeSkim(battle.enemy.skimStrengthTotal, battle.enemy.skimStrengthUnits)
   }
 

@@ -90,10 +90,11 @@ class ArmyStrengthSuite extends AnyFunSuite {
     // moment the foe skim collapsed (army dead or dark).
     // Reliable foe now: plain score, peak irrelevant.
     assert(ArmyStrength.scoreWithPeak(ours = 200.0, foe = 100.0, peakFoe = 100.0) == 200.0)
-    // Foe gone after a reliable sighting: scored against the floor.
+    // Foe gone after a reliable sighting: scored against the
+    // REMEMBERED peak size itself (owner order 2026-12-28).
     assert(ArmyStrength.scoreWithPeak(ours = 800.0, foe = 0.0, peakFoe = 50.0) == 1000.0)
-    assert(ArmyStrength.scoreWithPeak(ours = 40.0, foe = 1.0, peakFoe = 50.0) == 1000.0)
-    assert(ArmyStrength.scoreWithPeak(ours = 4.0, foe = 0.0, peakFoe = 50.0) == 200.0)
+    assert(ArmyStrength.scoreWithPeak(ours = 40.0, foe = 1.0, peakFoe = 50.0) == 80.0)
+    assert(ArmyStrength.scoreWithPeak(ours = 4.0, foe = 0.0, peakFoe = 50.0) == 8.0)
     // Nothing reliably scouted ever: no basis exists, so the
     // score reads through the reliability floor (even) - the
     // 999 unseen fallback is GONE (owner order 2026-12-28,
@@ -104,13 +105,18 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert(ArmyStrength.scoreWithPeak(ours = 2.0, foe = 0.0, peakFoe = 0.0) == 100.0)
     assert(ArmyStrength.scoreWithPeak(ours = 1.9, foe = 0.0, peakFoe = 0.0) == 100.0)
     assert(ArmyStrength.scoreWithPeak(ours = 0.0, foe = 0.0, peakFoe = 0.0) == 100.0)
-    // Reproduction pin (PurpleWave 999 trace): an army scouted at
-    // skim 50 that leaves vision entirely (foe skim 0) reads
-    // against the remembered peak floor - a big-but-finite score
-    // from the remembered pool, never the 999 sentinel and never
-    // the old else-100 cliff.
-    assert(ArmyStrength.scoreWithPeak(ours = 17.5, foe = 0.0, peakFoe = 50.0) == 875.0)
-    assert(ArmyStrength.scoreWithPeak(ours = 17.5, foe = 0.0, peakFoe = 3.5) == 875.0)
+    // Reproduction pin (PurpleWave 999/cliff traces): an army
+    // scouted at skim 50 that leaves vision entirely (foe skim 0)
+    // reads against the remembered peak SIZE - a finite ratio
+    // from the remembered pool, never the 999 sentinel, never
+    // the 100 cliff, never the old floor-inflated 875.
+    assert(ArmyStrength.scoreWithPeak(ours = 17.5, foe = 0.0, peakFoe = 50.0) == 35.0)
+    assert(ArmyStrength.scoreWithPeak(ours = 17.5, foe = 0.0, peakFoe = 3.5) == 500.0)
+    // The cliff shape from E_12:34:51: visible ratio 255 (ours
+    // 63.75 vs foe 25), then foe dark - remembered peak keeps the
+    // read at the same ratio family instead of snapping to 100.
+    assert(ArmyStrength.scoreWithPeak(ours = 63.75, foe = 25.0, peakFoe = 25.0) == 255.0)
+    assert(ArmyStrength.scoreWithPeak(ours = 63.75, foe = 0.0, peakFoe = 25.0) == 255.0)
   }
 
   test("unit counts score like skim, with a seventy floor of their own") {

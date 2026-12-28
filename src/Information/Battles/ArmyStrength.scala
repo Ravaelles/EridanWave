@@ -37,21 +37,21 @@ object ArmyStrength {
   /** Peak-aware score (pure numbers for the suite): when the foe
     * skim collapses below the reliability floor AFTER a reliable
     * army was seen (peakFoe at/above the floor), the army went
-    * dark - score against the floor itself instead of reading
-    * even (the BetaStar f14168 cliff). Nothing reliably scouted
-    * ever: no basis exists, so the score reads through score()
-    * like the gate vintage. The 999 unseen fallback (owner order
-    * 2026-12-26) is GONE (2026-12-28, PurpleWave trace: board
-    * pinned 999/999 the moment the enemy left vision): both
-    * vintages compute from the remembered foe pool, and the peak
-    * is remembered without decay - a scouted army counts at
+    * dark - score against the REMEMBERED peak size itself
+    * (owner order 2026-12-28, PurpleWave trace: board cliffed
+    * 255 -> 100 the moment the foe left vision). Nothing
+    * reliably scouted ever: no basis exists, so the score reads
+    * through score() like the gate vintage. The 999 unseen
+    * fallback (owner order 2026-12-26) is GONE: both vintages
+    * compute from the remembered foe pool, and the peak is
+    * remembered without decay - a scouted army counts at
     * last-known strength until the tracker evidences its death.
     * Display/trend reads only; strength GATES at the seam keep
     * the floored reliable read (Army.strength*Reliable, score()
     * above) so an unseen army can never fake overwhelming. */
   def scoreWithPeak(ours: Double, foe: Double, peakFoe: Double): Double =
     if (foe >= reliableFoeSkim) score(ours, foe)
-    else if (peakFoe >= reliableFoeSkim) score(ours, reliableFoeSkim)
+    else if (peakFoe >= reliableFoeSkim) score(ours, peakFoe)
     else score(ours, foe)
 
   /** Below this global score the attack squad breaks off, whatever the

@@ -40,13 +40,13 @@ object Army {
   // Skimulator recompute (noteFoeSkim, per-frame cadence with the
   // battles that own the skim); getters here are pure reads.
   // Remembered WITHOUT decay (owner order 2026-12-28, PurpleWave
-  // trace pinned 999/999 when the foe left vision) - and it is a
-  // permanent per-game FLOOR FLAG, not a size memory: magnitude
-  // is ignored by scoreWithPeak, which scores a dark pool against
-  // reliableFoeSkim whenever any reliable sighting ever happened.
-  // The remembered SIZE lives in the live pool skim itself (foe
-  // units stay tracked at last-known strength); the flag only
-  // covers transient pool collapses below the reliability floor.
+  // trace: board cliffed 255 -> 100 when the foe left vision -
+  // the writer compared against the CURRENT globalAttack while
+  // predict runs on the NEXT generation, so the peak stayed 0
+  // forever). Magnitude IS the remembered foe size: scoreWithPeak
+  // scores a dark pool against the peak itself. The live pool
+  // skim remains primary (evidenced deaths shrink it); the peak
+  // covers transient collapses below the reliability floor.
   private var peakFoeTotal: Double = 0.0
   private var peakFoeUnits: Double = 0.0
 
