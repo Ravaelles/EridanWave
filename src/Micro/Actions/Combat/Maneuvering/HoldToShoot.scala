@@ -58,6 +58,25 @@ object HoldToShoot {
     * sideways passer must never plant us (v2 race and potshot). */
   val alignmentCosMin: Double = 0.5
 
+  /** Velocity deadband, in px/frame: `speedApproaching` is
+    * instantaneous - a hull turning or standing to fire reads
+    * ~0 and must not flap the closing gates (owner order
+    * 2026-12-27). One home for the band every seam shares. */
+  val closingDeadbandPxPerFrame: Double = 0.25
+
+  /** Closing speed after the deadband (pure pixels for the suite,
+    * branch review 2026-12-28): inside the band the enemy counts
+    * as stationary (0 - the plant race then judges by
+    * gap/cooldown alone); beyond it the deadband subtracts. A
+    * FLEEING approach (raw < -band) stays negative on purpose:
+    * the race kernels veto runners with `approach < 0`, and the
+    * old seam clamp `max(0, raw - band)` mapped fleeing to 0,
+    * silently defeating that veto in the v1 path (the v2
+    * alignment gate covered it by construction). */
+  def closingAfterDeadband(approachRawPxPerFrame: Double): Double =
+    if (approachRawPxPerFrame < -closingDeadbandPxPerFrame) approachRawPxPerFrame
+    else math.max(0.0, approachRawPxPerFrame - closingDeadbandPxPerFrame)
+
   /** Cooldown at or below which a Dragoon fires instead of kiting.
     * Owner order 2026-12-27 sets 4 (the old tree shipped 5; same
     * value as CrucialAirSnipe.dtCooldownFrames by coincidence of
@@ -168,12 +187,12 @@ object HoldToShoot {
   /**
    * Head-on alignment (v2): the enemy's closing component along
    * the gap axis against its full speed. A committed chaser runs
-   * this at ~1; a sideways passer at ~0. Speed zero never aligns.
+   * this at ~1; a sideways passer at ~0. A stationary enemy
+   * (speed zero) counts as aligned: it is not passing sideways,
+   * it is THERE - the plant race then judges by gap/cooldown
+   * alone (2026-12-28 mirror-duel fix).
    */
   def alignedApproach(enemyApproachPxPerFrame: Double, enemySpeedPxPerFrame: Double): Boolean =
-    // Stationary enemy (speed zero) counts as aligned (review
-    // fix): it is not passing sideways, it is THERE - the plant
-    // race then judges by gap/cooldown alone.
     enemySpeedPxPerFrame == 0 || enemyApproachPxPerFrame >= alignmentCosMin * enemySpeedPxPerFrame
 
   /**

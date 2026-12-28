@@ -108,13 +108,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
 
     def raceFor(c: UnitInfo): Boolean = {
       val gapPx = unit.pixelDistanceEdge(c)
-      val closing = math.max(0.0, c.speedApproaching(unit.pixel) - 0.25)
+      val approachRaw = c.speedApproaching(unit.pixel)
+      val closing = HoldToShoot.closingAfterDeadband(approachRaw)
       val facingUs = closing > 0
       if (Combat.holdToShootV2Enabled && ! Terran.Vulture(c)) {
         // Vector race v2: our own velocity component joins the
         // enemy's (signed), braking allowance inside the kernel,
         // alignment gate against sideways passers.
-        val approachRaw = c.speedApproaching(unit.pixel)
         HoldToShoot.alignedApproach(approachRaw, c.speed) &&
           HoldToShoot.shouldStandRace(
             gapPx = gapPx,
@@ -298,7 +298,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       else  if (fightStartFrame != Int.MinValue && ! squadRetreatForced && FightOrFlee.fightLatched(
           framesSinceFightStart = With.frame - fightStartFrame,
           threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
-          targetInRange = target.exists(t => unit.pixelDistanceEdge(t) <= unit.sightPixels))) Fight
+          targetInSight = target.exists(t => unit.pixelDistanceEdge(t) <= unit.sightPixels))) Fight
       else  if (safePassage)                                        Walk
       else  if (FightOrFlee.richArmyHold(unit))                     Walk
       else  if ( ! unit.intent.canFlee)                             Walk
@@ -315,35 +315,23 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // (squadRetreatForced computed above, before technique selection,
     // so the engagement latch in the selection chain can read it.)
 
-    // Fight latch (owner order 2026-12-28): mirror of the retreat
-    // latch below - a hull in an ongoing engagement (target in
-    // weapon reach, threats live) does not flip to Flee on a
-    // one-volley judgment swing inside the floor; the turn itself
-    // donates the volleys that lose equal duels (1Drag_v_1Drag:
-    // Fight->Retreat x5, death spiral). Judgment owns exits
-    // after the floor, exactly like the retreat latch's release.
-    // A squad-forced retreat outranks it (whole-squad verdict
-    // beats one hull's engagement momentum). Each landed attack
-    // order refreshes the window (owner order 2026-12-28, shot-log
-    // audit: trading stops only when volleys stop - a duel that
-    // is still exchanging fire every <=150f is one engagement,
-    // however long it runs; the 150f floor from first contact
-    // alone expired mid-duel at even HP and the flip donated the
-    // killing volleys). The refresh itself lives above technique
-    // selection (change-tracked, not frame-equality).
-
-    // Fight latch (owner order 2026-12-28): mirror of the retreat
+    // Fight latch bookkeeping (owner order 2026-12-28): mirror of
+    // the retreat latch below - a hull in an ongoing engagement
+    // keeps Fight for the floor instead of flipping on a
+    // one-volley judgment swing (the turn itself donates the
+    // volleys that lose equal duels; 1Drag_v_1Drag Fight->Retreat
+    // x5). The latch itself is read ONCE, in the selection chain
+    // above (it covers Walk and Flee alike - a post-selection
+    // Flee rescue copy here was dead by construction and removed
+    // in review); this block only tracks the window: seeded on
+    // first Fight, refreshed per landed volley above selection
+    // (change-tracked, not frame-equality), reset whenever the
+    // selection is not Fight. Judgment owns exits after the
+    // floor, exactly like the retreat latch's release.
     if (technique == Fight) {
       if (fightStartFrame == Int.MinValue) fightStartFrame = With.frame
     } else {
-      if (technique == Flee && ! squadRetreatForced && fightStartFrame != Int.MinValue && FightOrFlee.fightLatched(
-          framesSinceFightStart = With.frame - fightStartFrame,
-          threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
-          targetInRange = target.exists(t => unit.pixelDistanceEdge(t) <= unit.sightPixels))) {
-        technique = Fight
-      } else {
-        fightStartFrame = Int.MinValue
-      }
+      fightStartFrame = Int.MinValue
     }
 
     unit.squad.foreach(squad => {
@@ -352,10 +340,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         val within6 = mates.count(u => unit.pixelDistanceEdge(u) <= 6 * 32)
         if (FightOrFlee.retreatPropagates(within6, squad.units.size)) squad.retreatForcedFrame = With.frame
       } else if (technique == Fight && squadRetreatForced
-        && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.homeLastLine(unit)
-        && ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.reaverReady(unit)
-        && ! FightOrFlee.reaverHold(unit) && ! FightOrFlee.reaverBackline(unit)
-        && ! FightOrFlee.suicideVsBuilding(unit) && unit.intent.canFlee) {
+        && ! FightOrFlee.holdsGround(unit)) {
         technique = Flee
       }
     })
@@ -382,9 +367,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       val latched = fleeStartFrame != Int.MinValue && FightOrFlee.retreatLatched(
         framesSinceFleeStart = With.frame - fleeStartFrame,
         threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
-        committed = FightOrFlee.committedToStatic(unit) || FightOrFlee.homeLastLine(unit) || FightOrFlee.richArmyHold(unit)
-          || FightOrFlee.reaverReady(unit) || FightOrFlee.reaverHold(unit) || FightOrFlee.reaverBackline(unit)
-          || FightOrFlee.suicideVsBuilding(unit) || ! unit.intent.canFlee,
+        committed = FightOrFlee.holdsGround(unit),
         isMeleeWarrior = unit.unitClass.melee)
       if (latched) technique = Flee
       else fleeStartFrame = Int.MinValue
@@ -847,8 +830,11 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // delayed every volley past the 45f cadence bound): already
     // in weapon reach with the gun cooling - stand and fire the
     // instant it is ready instead of walking toward the target.
-    if (unit.ready && unit.cooldownLeft > 0 && target.exists(unit.inRangeToAttack)) {
-      unit.agent.act("HoldShot")
+    // Ranged hulls only (review): melee closers keep the attack
+    // chase through their cooldown, and Dark Templars are exempt
+    // from this cadence machinery entirely.
+    if (unit.ready && ! unit.unitClass.melee && unit.cooldownLeft > 0 && target.exists(unit.inRangeToAttack)) {
+      unit.agent.act("ChargeHold")
       Commander.hold(unit)
     } else if (unit.ready && ( ! target.exists(unit.inRangeToAttack) || ! attackIfReady())) {
       // If we have an attack formation
@@ -1597,7 +1583,7 @@ object Combat {
     * deadband 0.25px/f matches the hold-race velocity deadband. */
   def plantDriftScale(urgency01: Double, targetMelee: Boolean, targetInRange: Boolean, enemyClosingPxPerFrame: Double): Double =
     if (targetMelee || targetInRange) 0.0
-    else if (enemyClosingPxPerFrame <= 0.25) 1.0
+    else if (enemyClosingPxPerFrame <= HoldToShoot.closingDeadbandPxPerFrame) 1.0
     else urgency01
 
   // Pack-fought flag for the VolleyWaste idle channel: any warrior has

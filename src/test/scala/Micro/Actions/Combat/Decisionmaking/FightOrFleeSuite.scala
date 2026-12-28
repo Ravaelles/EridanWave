@@ -90,11 +90,11 @@ class FightOrFleeSuite extends AnyFunSuite {
     // inside the floor a hull whose target stays in reach keeps
     // Fight; no threats or target out of reach releases it.
     assert(FightOrFlee.fightLatchFrames == 150)
-    assert(FightOrFlee.fightLatched(framesSinceFightStart = 0, threatsRemain = true, targetInRange = true))
-    assert(FightOrFlee.fightLatched(framesSinceFightStart = 149, threatsRemain = true, targetInRange = true))
-    assert( ! FightOrFlee.fightLatched(framesSinceFightStart = 150, threatsRemain = true, targetInRange = true))
-    assert( ! FightOrFlee.fightLatched(framesSinceFightStart = 10, threatsRemain = false, targetInRange = true))
-    assert( ! FightOrFlee.fightLatched(framesSinceFightStart = 10, threatsRemain = true, targetInRange = false))
+    assert(FightOrFlee.fightLatched(framesSinceFightStart = 0, threatsRemain = true, targetInSight = true))
+    assert(FightOrFlee.fightLatched(framesSinceFightStart = 149, threatsRemain = true, targetInSight = true))
+    assert( ! FightOrFlee.fightLatched(framesSinceFightStart = 150, threatsRemain = true, targetInSight = true))
+    assert( ! FightOrFlee.fightLatched(framesSinceFightStart = 10, threatsRemain = false, targetInSight = true))
+    assert( ! FightOrFlee.fightLatched(framesSinceFightStart = 10, threatsRemain = true, targetInSight = false))
     // Global-retreat density (owner order 2026-12-28): more than
     // four squadmates within six tiles, or at least a quarter of
     // the squad within six tiles, propagates a fleeing hull's

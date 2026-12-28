@@ -152,7 +152,7 @@ object BeDragoonVsSlowlot extends Action with UnitBehavior {
       .toSeq.sortBy(t => unit.pixelDistanceEdge(t)).take(2)
     def racePasses(t: UnitInfo): Boolean = {
       val approachRaw = t.speedApproaching(unit.pixel)
-      val closing = math.max(0.0, approachRaw - 0.25)
+      val closing = HoldToShoot.closingAfterDeadband(approachRaw)
       HoldToShoot.alignedApproach(approachRaw, t.speed) &&
         HoldToShoot.shouldStandRace(
           gapPx = unit.pixelDistanceEdge(t),

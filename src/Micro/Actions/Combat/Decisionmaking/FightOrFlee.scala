@@ -561,8 +561,20 @@ object FightOrFlee extends Action {
     * latch mid-duel (1Drag_v_1Drag trace: flip at 4.3 tiles with
     * the enemy just out of our reach donated the killing
     * volleys during the retreat latch walk-off). */
-  def fightLatched(framesSinceFightStart: Int, threatsRemain: Boolean, targetInRange: Boolean): Boolean =
-    framesSinceFightStart < fightLatchFrames && threatsRemain && targetInRange
+  def fightLatched(framesSinceFightStart: Int, threatsRemain: Boolean, targetInSight: Boolean): Boolean =
+    framesSinceFightStart < fightLatchFrames && threatsRemain && targetInSight
+
+  /** Never-retreat holds (owner order 2026-12-28, review): the
+    * single disjunction every "do not complete a retreat" gate
+    * reads - static commit, home last line, rich-army hold, the
+    * three Reaver holds, building suicide, and ordered
+    * `canFlee=false` stands. Consumers: the retreat latch's
+    * committed term and the squad global-retreat propagation
+    * exemption (one home, so a new doctrine joins once). */
+  def holdsGround(unit: FriendlyUnitInfo): Boolean =
+    committedToStatic(unit) || homeLastLine(unit) || richArmyHold(unit) ||
+      reaverReady(unit) || reaverHold(unit) || reaverBackline(unit) ||
+      suicideVsBuilding(unit) || ! unit.intent.canFlee
 
   /** Global-retreat propagation density (pure counts for the
     * suite, owner order 2026-12-28): a fleeing hull embedded in

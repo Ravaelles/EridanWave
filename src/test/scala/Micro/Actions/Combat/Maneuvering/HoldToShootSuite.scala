@@ -46,6 +46,21 @@ class HoldToShootSuite extends AnyFunSuite {
     assert( ! HoldToShoot.alignedApproach(enemyApproachPxPerFrame = 0, enemySpeedPxPerFrame = 3.9))
   }
 
+  test("closing deadband: stationary band reads zero, fleeing stays negative (branch review 2026-12-28)") {
+    // The old seam clamp max(0, raw - 0.25) mapped a fleeing
+    // approach to 0, defeating the kernels' runner veto in the
+    // v1 path. Signed band: inside +-0.25 stationary, fleeing
+    // passes through negative, closing subtracts the band.
+    assert(HoldToShoot.closingDeadbandPxPerFrame == 0.25)
+    assert(HoldToShoot.closingAfterDeadband(0.0) == 0.0)
+    assert(HoldToShoot.closingAfterDeadband(-0.25) == 0.0)
+    assert(HoldToShoot.closingAfterDeadband(0.25) == 0.0)
+    assert(HoldToShoot.closingAfterDeadband(-0.26) == -0.26)
+    assert(HoldToShoot.closingAfterDeadband(-3.9) == -3.9)
+    assert(Math.abs(HoldToShoot.closingAfterDeadband(4.0) - 3.75) < 1e-9)
+    assert(Math.abs(HoldToShoot.closingAfterDeadband(0.3) - 0.05) < 1e-9)
+  }
+
   test("a ready gun waits for a later arrival; a gun ready past arrival keeps kiting") {
     assert(HoldToShoot.shouldStand(gapPx = 300, effectiveRangePx = 128, cooldownLeft = 0, latencyFrames = 3, closingPxPerFrame = 4, holdMarginFrames = 5))
     assert( ! HoldToShoot.shouldStand(gapPx = 200, effectiveRangePx = 128, cooldownLeft = 30, latencyFrames = 3, closingPxPerFrame = 4, holdMarginFrames = 5))
