@@ -501,7 +501,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     else Maff.minBy(Combat.livingDragoons)(d => unit.pixelDistanceEdge(d))
       .exists(dragoon => {
         val distTiles = unit.pixelDistanceEdge(dragoon) * Maff.inv32
-        if ( ! Combat.zealotLeashApplies(isZealot = true, distToNearestDragoonTiles = distTiles)) false
+        if ( ! Combat.zealotLeashApplies(isZealot = true, distToNearestDragoonTiles = distTiles, dragoonCount = Combat.livingDragoons.size)) false
         else {
           val dest = dragoon.pixel.project(unit.pixel, Combat.zealotLeashHoldTiles * 32.0)
           unit.agent.act("ZealotLeash")
@@ -1082,8 +1082,22 @@ object Combat {
     * zealot rejoins at the ball's edge, not inside the guns. */
   val zealotLeashHoldTiles: Double = 4.0
 
-  def zealotLeashApplies(isZealot: Boolean, distToNearestDragoonTiles: Double): Boolean =
-    isZealot && ! distToNearestDragoonTiles.isInfinity && distToNearestDragoonTiles > zealotLeashTiles
+  /** Leash army-size floor: the rendezvous doctrine needs a real
+    * ball to rejoin - with fewer dragoons alive there is no pack
+    * to cohesion-anchor to (owner order 2026-12-28: the leash
+    * fired from across the map with one dragoon alive). */
+  val zealotLeashMinDragoons: Int = 4
+
+  /** Leash reach ceiling, in edge tiles: past this the nearest
+    * dragoon is another battle entirely - the zealot keeps its
+    * own walk/slot orders instead of abandoning its post to
+    * cross the map (owner order 2026-12-28). */
+  val zealotLeashMaxTiles: Double = 20.0
+
+  def zealotLeashApplies(isZealot: Boolean, distToNearestDragoonTiles: Double, dragoonCount: Int): Boolean =
+    isZealot && ! distToNearestDragoonTiles.isInfinity &&
+      dragoonCount >= zealotLeashMinDragoons &&
+      distToNearestDragoonTiles > zealotLeashTiles && distToNearestDragoonTiles <= zealotLeashMaxTiles
 
   /** Slot-arrival deadband for travelToStation (owner order
     * 2026-12-27, HaoPan f21284 Settle<->Unstick loop at a base edge):

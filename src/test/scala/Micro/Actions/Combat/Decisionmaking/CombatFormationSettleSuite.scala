@@ -312,15 +312,24 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // latches while the dragoons fought alone - a split army.
     // The leash bound is strict: at exactly six tiles the zealot
     // is inside the formation's reach and keeps its slot walk.
+    // Gates (owner clarification): at least four dragoons alive
+    // AND the nearest within twenty tiles - past twenty the
+    // dragoon is another battle, not a rendezvous.
     assert(Combat.zealotLeashTiles == 6.0)
     assert(Combat.zealotLeashHoldTiles == 4.0)
-    assert(Combat.zealotLeashApplies(isZealot = true, distToNearestDragoonTiles = 6.1))
-    assert(Combat.zealotLeashApplies(isZealot = true, distToNearestDragoonTiles = 60.0))
-    assert( ! Combat.zealotLeashApplies(isZealot = true, distToNearestDragoonTiles = 6.0))
-    assert( ! Combat.zealotLeashApplies(isZealot = true, distToNearestDragoonTiles = 0.0))
-    assert( ! Combat.zealotLeashApplies(isZealot = false, distToNearestDragoonTiles = 60.0))
-    // no living dragoon: the seam passes Infinity, never leashes
-    assert( ! Combat.zealotLeashApplies(isZealot = true, distToNearestDragoonTiles = Double.PositiveInfinity))
+    assert(Combat.zealotLeashMinDragoons == 4)
+    assert(Combat.zealotLeashMaxTiles == 20.0)
+    def leash(isZealot: Boolean = true, dist: Double = 10.0, dragoons: Int = 8): Boolean =
+      Combat.zealotLeashApplies(isZealot, dist, dragoons)
+    assert(leash(dist = 6.1))
+    assert(leash(dist = 20.0))
+    assert(leash(dist = 60.0, dragoons = 3) == false)
+    assert( ! leash(dist = 20.1))
+    assert( ! leash(dist = 60.0))
+    assert( ! leash(dist = 6.0))
+    assert( ! leash(dist = 0.0))
+    assert( ! leash(isZealot = false))
+    assert( ! leash(dist = Double.PositiveInfinity))
   }
 
   test("minority zealots hold back only while no dragoon has engaged yet (owner order 2026-12-27)") {
