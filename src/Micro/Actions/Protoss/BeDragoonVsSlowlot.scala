@@ -40,9 +40,26 @@ object BeDragoonVsSlowlot extends Action with UnitBehavior {
     * and otherwise kites directly away, maximizing distance. */
   val slowlotKiteMaxHealth: Int = 40
 
-  /** Wounded-kite kernel (pure numbers for the suite). */
-  def slowlotKiteApplies(totalHealth: Int): Boolean =
-    totalHealth <= slowlotKiteMaxHealth
+  /** Wounded-kite kernel (pure numbers for the suite): heavily
+    * wounded AND a melee enemy actually close - with no melee
+    * threat inside the trigger radius the wounded dragoon keeps
+    * the normal plant/margin duel (owner order 2026-12-28: the
+    * ungated kite fled from spawn and did nothing while no
+    * zealot was near). */
+  def slowlotKiteApplies(totalHealth: Int, nearestMeleeTiles: Double): Boolean =
+    totalHealth <= slowlotKiteMaxHealth && nearestMeleeTiles <= slowlotKiteTriggerTiles
+
+  /** Kite trigger radius, in edge tiles: melee contact threat. */
+  val slowlotKiteTriggerTiles: Double = 3.0
+
+  /** Minimum firing distance while kiting, in edge tiles: firing
+    * point-blank stops the hull (turn + shot) while the zealot
+    * keeps closing - volleys only from outside this band. */
+  val slowlotKiteMinFireTiles: Double = 3.0
+
+  /** Kite-fire kernel (pure numbers for the suite). */
+  def slowlotKiteFireApplies(cooldownLeft: Int, distTiles: Double): Boolean =
+    cooldownLeft == 0 && distTiles >= slowlotKiteMinFireTiles
 
   override def allowed(unit: FriendlyUnitInfo): Boolean = {
     val threats = unit.matchups.threats
@@ -63,12 +80,16 @@ object BeDragoonVsSlowlot extends Action with UnitBehavior {
     val safety    = buffer + hitsLeft
 
     // Wounded kite (owner order 2026-12-28): a heavily wounded
-    // dragoon never plants - it fires only with a ready gun in
-    // BWAPI range and otherwise runs directly away, maximizing
+    // dragoon never plants - it fires only with a ready gun at
+    // kite distance and otherwise runs directly away, maximizing
     // distance to the zealot (the plant standing still at 12 HP
-    // died without moving in the Wounded trace).
-    if (slowlotKiteApplies(unit.totalHealth)) {
-      kiteAway(unit)
+    // died without moving in the Wounded trace). Gated on an
+    // actual melee threat close by: with none inside the trigger
+    // radius the normal plant/margin duel below owns the hull.
+    val nearestMelee = Maff.minBy(unit.matchups.threats.view.filter(t => t.alive && ! t.flying && t.unitClass.melee).toSeq)(t => unit.pixelDistanceEdge(t))
+    val nearestMeleeTiles = nearestMelee.map(t => unit.pixelDistanceEdge(t) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    if (slowlotKiteApplies(unit.totalHealth, nearestMeleeTiles)) {
+      kiteAway(unit, nearestMelee.get)
       return
     }
 
@@ -205,22 +226,23 @@ object BeDragoonVsSlowlot extends Action with UnitBehavior {
     true
   }
 
-  /** Wounded kite step: ready gun in BWAPI range fires;
+  /** Wounded kite step: ready gun at kite distance fires;
     * otherwise run directly away (threat force + the shared
-    * retreat waypoint above, which routes around barriers). */
-  private def kiteAway(unit: FriendlyUnitInfo): Unit = {
-    val zealot = Maff.minBy(unit.matchups.threats.view.filter(t => t.alive && ! t.flying).toSeq)(t => unit.pixelDistanceEdge(t))
-    zealot.foreach(t => {
-      if (unit.cooldownLeft == 0 && unit.bwapiInWeaponRange(t)) {
-        unit.agent.toAttack = Some(t)
-        unit.agent.act("SlowlotKite")
-        Commander.attack(unit)
-      } else {
-        unit.agent.forces.put(Forces.threat, Potential.hardAvoidThreatRange(unit, 320))
-        unit.agent.act("SlowlotKite")
-        retreat(unit)
-      }
-    })
+    * retreat waypoint above, which routes around barriers).
+    * Firing point-blank is refused (slowlotKiteFireApplies):
+    * the stop-turn-shot at melee range donates the closing
+    * frames the zealot needed to land its swings. */
+  private def kiteAway(unit: FriendlyUnitInfo, zealot: UnitInfo): Unit = {
+    val distTiles = unit.pixelDistanceEdge(zealot) * Maff.inv32
+    if (slowlotKiteFireApplies(unit.cooldownLeft, distTiles) && unit.bwapiInWeaponRange(zealot)) {
+      unit.agent.toAttack = Some(zealot)
+      unit.agent.act("SlowlotKite")
+      Commander.attack(unit)
+    } else {
+      unit.agent.forces.put(Forces.threat, Potential.hardAvoidThreatRange(unit, 320))
+      unit.agent.act("SlowlotKite")
+      retreat(unit)
+    }
   }
 
   def retreat(unit: FriendlyUnitInfo): Unit = {
