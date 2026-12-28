@@ -70,32 +70,37 @@ object JudgmentModifiers {
       distToMainTiles = With.geography.mainBaseOrBuilding
         .map(main => battle.us.attackCentroidGround.tile.groundTiles(main.heart.center).toDouble)
         .getOrElse(0.0))
-    // UMS anti-retreat bonus (owner order 2026-12-28): on duel
-    // maps there is no economy to fall back to - the army fights
-    // until genuinely overwhelmed, so positive retreat bars are
-    // dampened hard (zealots retreating out of even duels was the
-    // ZealDrag_v_ZealDrag basics trace). Macro games unaffected.
-    val umsScale = if (With.umsMode) umsRetreatScale else 1.0
-    val scale = retreatBarScale(richScale, vultureScale, penalty, reaverScale, umsScale)
+    // Baseless anti-retreat bonus (owner order 2026-12-28): with
+    // no base held anywhere there is nowhere to rout to - the
+    // army fights until genuinely overwhelmed, so positive
+    // retreat bars are dampened hard (zealots retreating out of
+    // even duels was the ZealDrag_v_ZealDrag basics trace).
+    // Situation read, not a map-kind flag (conventions rule 31,
+    // sanctioned baseless retreat limiter): mainBaseOrBuilding
+    // is None only when we hold nothing - baseless duel maps, or
+    // a wiped-out position with no expansion left.
+    val baselessScale = if (With.geography.mainBaseOrBuilding.isEmpty) baselessRetreatScale else 1.0
+    val scale = retreatBarScale(richScale, vultureScale, penalty, reaverScale, baselessScale)
     if (scale == 1.0) output
     else output.map(m => if (m.targetDelta > 0) m.copy(targetDelta = m.targetDelta * scale) else m).toSeq
   }
 
-  /** UMS anti-retreat scale (owner order 2026-12-28): positive
-    * retreat bars survive at this fraction on duel maps - the
-    * army fights until genuinely overwhelmed instead of
-    * judgment-retreating out of even trades. */
-  val umsRetreatScale: Double = 0.25
+  /** Baseless anti-retreat scale (owner order 2026-12-28):
+    * positive retreat bars survive at this fraction while we
+    * hold no base anywhere - the army fights until genuinely
+    * overwhelmed instead of judgment-retreating out of even
+    * trades. */
+  val baselessRetreatScale: Double = 0.25
 
   /** Retreat-bar scale composition (pure numbers for the suite):
     * rich-army dampening times vulture-hold dampening times the
-    * reaver retreat-bonus dampening times the UMS anti-retreat
-    * dampening times the matchup-penalty amplification (a penalty
-    * below 1.0 - the fight evaluation gives up a fraction -
-    * amplifies positive retreat bars by its reciprocal; penalties
-    * at or above 1.0 do nothing). */
-  def retreatBarScale(richScale: Double, vultureScale: Double, penalty: Double, reaverScale: Double = 1.0, umsScale: Double = 1.0): Double =
-    richScale * vultureScale * reaverScale * umsScale * (if (penalty < 1.0) 1.0 / penalty else 1.0)
+    * reaver retreat-bonus dampening times the baseless
+    * anti-retreat dampening times the matchup-penalty
+    * amplification (a penalty below 1.0 - the fight evaluation
+    * gives up a fraction - amplifies positive retreat bars by
+    * its reciprocal; penalties at or above 1.0 do nothing). */
+  def retreatBarScale(richScale: Double, vultureScale: Double, penalty: Double, reaverScale: Double = 1.0, baselessScale: Double = 1.0): Double =
+    richScale * vultureScale * reaverScale * baselessScale * (if (penalty < 1.0) 1.0 / penalty else 1.0)
 
   /** Rich-army retreat scale (owner order 2026-12-23): how much
     * positive targetDelta (the retreat-driving bar) survives.
