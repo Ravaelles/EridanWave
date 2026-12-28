@@ -75,8 +75,21 @@ object SquadAutomation {
       output += Formations.march(squad, to)
     }
     // Always include a disengagey formation for units that want to retreat/kite
+    // Guard zone (owner order 2026-12-28): with a second base held the
+    // guard formation takes the NATURAL zone - its exit is the
+    // natural choke, where the ideal line stands in the original
+    // PurpleWave shape (FormationZone slots covered by the edge
+    // geometry). Guarding homeConsensus unconditionally anchored
+    // the line at the main choke instead, leaving the natural
+    // exposed whenever the army waited or defended. Same base-count
+    // line as BaseHug's anchor shift; falls back to homeConsensus
+    // on one base or with no held natural read.
+    val guardPixel =
+      if (With.geography.ourBases.size >= Micro.Actions.Combat.Decisionmaking.BaseHug.naturalAnchorMinBases)
+        Information.Geography.Bases.natural.map(_.heart.center)
+      else None
     if (squad.centroidKey.zone == squad.homeConsensus.zone && With.scouting.enemyThreatOrigin.zone != squad.homeConsensus.zone) {
-      output += Formations.guard(squad, Some(squad.homeConsensus))
+      output += Formations.guard(squad, guardPixel.orElse(Some(squad.homeConsensus)))
     } else {
       output += Formations.disengage(squad)
     }
