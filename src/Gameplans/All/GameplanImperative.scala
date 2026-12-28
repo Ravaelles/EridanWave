@@ -38,6 +38,7 @@ abstract class GameplanImperative extends Plan with Modal with MacroActions  {
       ensureBaseDefenseMinimums()
       expandWhenBanked()
       bankFloor()
+      ensureObservatory()
       EmergencyCannonExtender.run()
     }
     executeMain()
@@ -62,6 +63,27 @@ abstract class GameplanImperative extends Plan with Modal with MacroActions  {
 
     if (bankFloorDragoons(minerals, gas)) pump(Protoss.Dragoon)
     if (bankFloorZealots(minerals)) pump(Protoss.Zealot)
+  }
+
+  /** Observatory floor (owner order 2026-12-28, Steamhammer trace:
+    * lurkers shown at 150+ supply for 17 minutes and not one
+    * Observatory was ever started - the plan's own
+    * get(Observatory) starved behind army/tech pumps in the sim
+    * for the whole game): past 100 supply with a known cloaked
+    * threat (lurkers likely, or enemy Dark Templars shown), the
+    * Robotics->Observatory requests insert ahead of executeMain
+    * like bankFloor, and Observers pump once it completes.
+    * Destruction re-arms the floor (have, not haveEver).
+    * Protoss macro only, UMS-exempt like bankFloor. */
+  def ensureObservatory(): Unit = {
+    if ( ! With.self.isProtoss) return
+    if (With.umsMode) return
+
+    val cloakedThreat = enemyLurkersLikely || enemyHasShown(Protoss.DarkTemplar)
+    if ( ! observatoryDue(supplyUsed200, cloakedThreat, have(Protoss.Observatory))) return
+
+    get(Protoss.RoboticsFacility, Protoss.Observatory)
+    if (haveComplete(Protoss.Observatory)) pump(Protoss.Observer, 2)
   }
 
   def executeBuild(): Unit = {}

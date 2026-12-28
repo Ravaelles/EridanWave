@@ -363,6 +363,19 @@ trait MacroCounting {
     enemyHasShown(Zerg.Lurker, Zerg.LurkerEgg) || (With.self.isTerran && enemyHasShown(Zerg.Hydralisk, Zerg.HydraliskDen) && enemyHasShown(Zerg.Lair, Zerg.Hive, Zerg.Spire, Zerg.Mutalisk))
   }
 
+  /** Observatory floor line, in supply used (owner order
+    * 2026-12-28): past one hundred supply a known cloaked threat
+    * (lurkers likely/shown, or enemy Dark Templars shown) always
+    * unlocks the Observatory and its Observers in every Protoss
+    * plan - detection is infrastructure, not a tech choice. */
+  val observatoryFloorSupply: Int = 100
+
+  /** Observatory-due kernel (pure numbers for the suite): supply
+    * strictly past the line, a cloaked threat known, and no
+    * Observatory currently standing. */
+  def observatoryDue(supplyUsed200: Int, enemyCloakedThreat: Boolean, haveObservatory: Boolean): Boolean =
+    supplyUsed200 > observatoryFloorSupply && enemyCloakedThreat && ! haveObservatory
+
   def enemyHydralisksLikely: Boolean = {
     enemyHasShown(Zerg.Hydralisk, Zerg.HydraliskDen)
   }

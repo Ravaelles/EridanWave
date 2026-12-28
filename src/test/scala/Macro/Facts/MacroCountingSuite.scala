@@ -48,6 +48,21 @@ class MacroCountingSuite extends AnyFunSuite {
     assert(MacroFacts.minimumCannonsPerBase(enemyAirAntiGround = 12) == 3)
   }
 
+  test("observatory floor: past 100 supply with a known cloaked threat, detection is infrastructure (owner order 2026-12-28)") {
+    // Steamhammer trace: lurkers shown at 150+ supply for 17
+    // minutes, zero Observatories ever started (plan request
+    // starved) - the basics floor now inserts ahead of executeMain.
+    assert(MacroFacts.observatoryFloorSupply == 100)
+    def due(supply: Int = 150, threat: Boolean = true, have: Boolean = false): Boolean =
+      MacroFacts.observatoryDue(supply, threat, have)
+    assert(due())
+    assert(due(supply = 101))
+    assert( ! due(supply = 100))
+    assert( ! due(supply = 90))
+    assert( ! due(threat = false))
+    assert( ! due(have = true))
+  }
+
   test("rich bank floors every mineral base at three cannons; harassment adds one to cap three") {
     // Owner order 2026-12-26: past 2000 minerals every base still
     // holding minerals holds at least three photon cannons; a
