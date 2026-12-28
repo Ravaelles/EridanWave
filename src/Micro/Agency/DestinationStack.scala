@@ -46,8 +46,11 @@ trait DestinationStack {
   private var lastEngagedEvalFrame: Int = -1
   private var engagedStreakSquad: Option[AnyRef] = None
 
-  /** Pack contact sustained at least formationBreakStreakFrames
-    * consecutive frames (streak tracked in resetDestinations). */
+  /** Pack contact net-accumulated to at least
+    * formationBreakStreakFrames (streak tracked in
+    * resetDestinations; disengaged frames decay it by elapsed
+    * frames - the latch is an instantaneous threshold read, not
+    * a sticky latch: one decayed frame below the line unlatches). */
   def packEngagedLatched: Boolean = engagedStreakFrames >= DestinationStack.formationBreakStreakFrames
 
   private def updateEngagedStreak(): Unit = {

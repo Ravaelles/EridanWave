@@ -21,6 +21,21 @@ class FormationStandardSuite extends AnyFunSuite {
     assert(FormationStandard.meanWithin(centroid, Seq(Pixel(320, 160)), radiusPx = radius).contains(Pixel(320, 160)))
   }
 
+  test("slot rect overlap: exclusive far edges, floor-divided negatives, early hit") {
+    // Rect [0,64)x[0,32) covers tiles (0,0),(1,0) only - a blocked
+    // tile at x=2 (past the exclusive edge) does not count.
+    assert( ! FormationStandard.rectBlocked(0, 64, 0, 32, (tx, ty) => tx == 2 && ty == 0))
+    assert(FormationStandard.rectBlocked(0, 64, 0, 32, (tx, ty) => tx == 1 && ty == 0))
+    assert(FormationStandard.rectBlocked(0, 64, 0, 32, (tx, ty) => tx == 0 && ty == 0))
+    // single-tile rect in the middle of a tile
+    assert(FormationStandard.rectBlocked(40, 48, 40, 48, (tx, ty) => tx == 1 && ty == 1))
+    assert( ! FormationStandard.rectBlocked(40, 48, 40, 48, (tx, ty) => tx == 0 && ty == 0))
+    // negative coords floor into their true tile (-1), not toward zero
+    assert(FormationStandard.rectBlocked(-10, 10, 0, 32, (tx, ty) => tx == -1 && ty == 0))
+    // empty rect never blocks
+    assert( ! FormationStandard.rectBlocked(64, 64, 0, 32, (_, _) => true))
+  }
+
   test("the apex sits at the exact radius on the anchor-to-pack bearing") {
     assert(FormationStandard.apexPointAtRadius(Pixel(0, 0), Pixel(320, 0), radiusPx = 320.0) == Pixel(320, 0))
     assert(FormationStandard.apexPointAtRadius(Pixel(320, 0), Pixel(0, 0), radiusPx = 320.0) == Pixel(0, 0))

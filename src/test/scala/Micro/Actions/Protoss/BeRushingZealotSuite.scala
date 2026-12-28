@@ -29,11 +29,14 @@ class BeRushingZealotSuite extends AnyFunSuite {
     assert(BeRushingZealot.rushDestination(heart, unitId = 7) == BeRushingZealot.rushDestination(heart, unitId = 7))
   }
 
-  test("every rush leg logs its own concrete name, never the bare brain (owner order 2026-12-27)") {
+  test("rush leg constants are concrete and distinct (owner order 2026-12-27; wiring verified in perform)") {
     // Crona f11122 trace: the whole rush pack alternated
     // BeRushingZealot/Unstick with no way to tell a blocked move
-    // from a fighting attack. Each perform branch now acts under
-    // its leg constant instead of act(this).
+    // from a fighting attack. Each perform branch acts under its
+    // leg constant instead of act(this) - this pin covers the
+    // constants; the branch wiring itself is live-verified by the
+    // leg names appearing as chain tails in traces (RushAttack/
+    // RushMove/RushRetreat observed decaying to Unstick counts).
     val legs = Vector(
       BeRushingZealot.legBattery,
       BeRushingZealot.legPotshot,

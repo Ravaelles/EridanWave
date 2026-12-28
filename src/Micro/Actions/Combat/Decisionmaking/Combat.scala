@@ -189,7 +189,6 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
 
   override def allowed(unit: FriendlyUnitInfo): Boolean = (unit.canMove || unit.canAttack) && unit.intent.canFight
   override def perform(unused: FriendlyUnitInfo = null): Unit = {
-    updateSettleClock()
     restrained = false
     innerPerform()
     restrainedFrames += ?(restrained, 1.0, -0.5) * With.framesSince(unit.agent.lastFrame)
@@ -328,6 +327,11 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       }
     }
 
+    // Settle clock ticks here (review fix): technique and
+    // transitions are resolved, so the posture read is this
+    // frame's, not last perform's sampled at perform() entry.
+    updateSettleClock()
+
     if (technique == Walk       && walk())        return
     if (technique == Aim        && aim())         return
     if (technique == Dodge      && dodge())       return
@@ -458,13 +462,24 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     * and the Walk leg has no other timeout (Settle's releases
     * charge; Walk just stands - PurpleWave dragoon pair, 832
     * bare-Fight frames). Yield = perpendicular sidestep (side by
-    * hull-id parity, so a facing pair parts deterministically),
+    * yield count only, so a facing pair parts deterministically),
     * then the normal slot walk resumes from the new anchor. */
   protected def walkStallYield(): Boolean = {
+    // Unready hulls defer entirely (review fix): no re-anchor, no
+    // count, no log - Commander.move would silently drop the
+    // sidestep order while the watchdog consumed its judgement.
+    if ( ! unit.ready) false
+    else {
     val dest     = unit.agent.destinationNext()
     val destDist = unit.pixelDistanceCenter(dest)
     val now      = With.frame
     if (walkAnchorPixel.isEmpty) {
+      walkAnchorPixel = Some(unit.pixel)
+      walkAnchorFrame = now
+      false
+    } else if (now - walkAnchorFrame > Combat.walkStallFrames) {
+      // Gap past one window (non-Walk technique, preemption):
+      // re-seed without judging displacement across the gap.
       walkAnchorPixel = Some(unit.pixel)
       walkAnchorFrame = now
       false
@@ -478,9 +493,11 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         val dx    = (dest.x - unit.pixel.x).toDouble
         val dy    = (dest.y - unit.pixel.y).toDouble
         val len   = math.max(1.0, math.hypot(dx, dy))
-        // Side alternates per yield (id parity seeds the first):
-        // a still-blocked side must not repeat forever.
-        val side  = if ((unit.id + walkYieldCount) % 2 == 0) 1.0 else -1.0
+        // Side from the yield count ONLY (review fix): facing
+        // hulls have opposite (dx,dy), so equal relative signs
+        // part them to opposite world sides; hull-id parity put
+        // opposite-parity pairs onto the SAME side forever.
+        val side  = Combat.walkYieldSide(walkYieldCount)
         walkYieldCount += 1
         val aside = Pixel(
           unit.pixel.x + (-dy / len * side * Combat.walkYieldSidestepPx).round.toInt,
@@ -492,6 +509,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         true
       }
     } else false
+    }
   }
 
   protected def walk(): Boolean = {
@@ -936,7 +954,9 @@ object Combat {
     * at blob-collision speed (~0.25px/f for 5300 frames, unit
     * perpetually 6-32px from its slot): inside the deadband the
     * walk issues no move order - the hull holds until its slot
-    * drifts past the band, then walks to it at full speed. */
+    * drifts past the band, then walks to it at full speed.
+    * Per-leg value: travelToStation carries its own tighter
+    * 16px band (travelSlotDeadbandPx below) - do not cross-wire. */
   val walkSlotDeadbandPx: Double = 64.0
 
   def walkSlotHeld(slotDistancePx: Double): Boolean =
@@ -955,11 +975,21 @@ object Combat {
   def walkStalled(displacementPx: Double, destinationDistPx: Double): Boolean =
     displacementPx < walkStallDisplacementPx && destinationDistPx > walkSlotDeadbandPx
 
+  /** Sidestep side sign (pure numbers for the suite): alternates
+    * per yield from the count alone - facing hulls have opposite
+    * destination vectors, so equal relative signs part them to
+    * opposite world sides (hull-id parity defeated exactly that:
+    * opposite-parity pairs sidestepped to the SAME world side
+    * forever). */
+  def walkYieldSide(yieldCount: Int): Double =
+    if (yieldCount % 2 == 0) 1.0 else -1.0
+
   /** Slot-arrival deadband for travelToStation (owner order
     * 2026-12-27, HaoPan f21284 Settle<->Unstick loop at a base edge):
     * inside this center distance of its station slot the hull is
     * dressed - no slot pull drags it into the wall it cannot
-    * occupy the last pixels of. */
+    * occupy the last pixels of. Per-leg value, distinct from
+    * walk()'s 64px walkSlotDeadbandPx above - do not cross-wire. */
   val travelSlotDeadbandPx: Double = 16.0
 
   /** Zealot hold-back (pure counts for the suite; owner order
@@ -1116,13 +1146,17 @@ object Combat {
 
   /** Pure settle-clock transition (suite-pinned): returns
     * (accumulated, lastTickFrame). Episode reset (latched
-    * contact) zeroes both; outside the settle posture the
-    * clock pauses untouched; inside it, frame deltas accumulate
-    * (same-frame re-evaluation never double-counts, and a gap over
-    * settleGapResetFrames restarts the episode at zero). */
+    * contact) zeroes both; outside the settle posture the clock
+    * pauses AND advances its tick (review fix: freezing the tick
+    * charged the whole paused gap to the budget on resume -
+    * marches/retreats spent dressing time they never held);
+    * inside it, frame deltas accumulate (same-frame re-evaluation
+    * never double-counts, and a gap over settleGapResetFrames
+    * between TICKS - preemption, where the clock is not called
+    * at all - restarts the episode at zero). */
   def nextSettleFrames(accum: Double, lastTickFrame: Int, frame: Int, settlingPosture: Boolean, resetEpisode: Boolean): (Double, Int) =
     if (resetEpisode) (0.0, Int.MinValue)
-    else if ( ! settlingPosture) (accum, lastTickFrame)
+    else if ( ! settlingPosture) (accum, frame)
     else if (lastTickFrame == Int.MinValue || frame <= lastTickFrame) (accum, frame)
     else {
       val delta = (frame - lastTickFrame).toDouble

@@ -26,8 +26,13 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(Combat.nextSettleFrames(accum = 0.0, lastTickFrame = 100, frame = 130, settlingPosture = true, resetEpisode = false) == ((30.0, 130)))
     // same-frame re-evaluation never double-counts
     assert(Combat.nextSettleFrames(accum = 30.0, lastTickFrame = 130, frame = 130, settlingPosture = true, resetEpisode = false) == ((30.0, 130)))
-    // outside the posture (march, retreat, preemption) the clock pauses untouched
-    assert(Combat.nextSettleFrames(accum = 30.0, lastTickFrame = 130, frame = 140, settlingPosture = false, resetEpisode = false) == ((30.0, 130)))
+    // outside the posture (march, retreat) the clock pauses AND
+    // advances its tick, so the paused gap is never charged to
+    // the budget on resume (review fix: freezing the tick spent
+    // up to 48f of dressing time in marches)
+    assert(Combat.nextSettleFrames(accum = 30.0, lastTickFrame = 130, frame = 140, settlingPosture = false, resetEpisode = false) == ((30.0, 140)))
+    // resuming right after a pause charges only the post-pause delta
+    assert(Combat.nextSettleFrames(accum = 30.0, lastTickFrame = 140, frame = 150, settlingPosture = true, resetEpisode = false) == ((40.0, 150)))
     // a gap of exactly the reset bound still accumulates...
     assert(Combat.nextSettleFrames(accum = 30.0, lastTickFrame = 130, frame = 178, settlingPosture = true, resetEpisode = false) == ((78.0, 178)))
     // ...but a pause longer than it starts a fresh episode instead of expiring on resume
@@ -265,9 +270,9 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // for 832 frames while the army advanced - head-on slot or
     // barrier deadlock, and the Walk leg (unlike Settle) had no
     // timeout at all. The watchdog fires only when BOTH terms
-    // hold: displacement under one tile over the window AND the
-    // destination still past the slot deadband (a hull dressed
-    // at its slot never yields).
+    // hold: displacement under 128px (four tiles) over the window
+    // AND the destination still past the slot deadband (a hull
+    // dressed at its slot never yields).
     assert(Combat.walkStallFrames == 192)
     assert(Combat.walkStallDisplacementPx == 128.0)
     assert(Combat.walkYieldSidestepPx == 96.0)
@@ -280,6 +285,20 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! Combat.walkStalled(displacementPx = 0.0, destinationDistPx = 64.0))
     assert( ! Combat.walkStalled(displacementPx = 0.0, destinationDistPx = 0.0))
     assert( ! Combat.walkStalled(displacementPx = 400.0, destinationDistPx = 5000.0))
+    // travelToStation's own per-leg deadband (16px, distinct from
+    // the walk leg's 64px - cross-referenced in both docstrings)
+    assert(Combat.travelSlotDeadbandPx == 16.0)
+    // Sidestep side from the yield count only (review fix): a
+    // facing pair (opposite destination vectors) with synced
+    // counts gets equal relative signs and parts to opposite
+    // world sides; hull-id parity defeated exactly that.
+    assert(Combat.walkYieldSide(yieldCount = 0) == 1.0)
+    assert(Combat.walkYieldSide(yieldCount = 1) == -1.0)
+    assert(Combat.walkYieldSide(yieldCount = 2) == 1.0)
+    def offsetY(dx: Double, dy: Double, side: Double): Double = dx * side // perpendicular (-dy, dx): y-component is dx*side
+    // A heads east (1,0), B heads west (-1,0), both first yield:
+    assert(offsetY(1.0, 0.0, Combat.walkYieldSide(0)) > 0)
+    assert(offsetY(-1.0, 0.0, Combat.walkYieldSide(0)) < 0)
   }
 
   test("minority zealots hold back only while no dragoon has engaged yet (owner order 2026-12-27)") {

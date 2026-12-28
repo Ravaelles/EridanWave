@@ -171,6 +171,12 @@ object BeRushingZealot extends Action with UnitBehavior {
               } else {
                 attack(zealot, target, legAttack)
               }
+            } else {
+              // Filtered-target fallthrough (review fix): the tail
+              // Commander.move below still issues the rush move -
+              // it logs RushMove like the no-visible-targets path
+              // instead of holding the bare brain credit.
+              zealot.agent.act(legMove)
             }
           }
         }

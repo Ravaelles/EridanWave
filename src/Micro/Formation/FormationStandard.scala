@@ -282,24 +282,12 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
     * drags it back. Reject at generation like tryPlace does for
     * slot-slot overlap.
     */
-  private def slotBlockedByBuilding(p: Pixel, unitClass: UnitClass): Boolean = {
-    val x0 = p.x - unitClass.dimensionLeft
-    val x1 = p.x + unitClass.dimensionRightExclusive
-    val y0 = p.y - unitClass.dimensionUp
-    val y1 = p.y + unitClass.dimensionDownExclusive
-    var blocked = false
-    var ty = y0 / 32
-    while (ty * 32 < y1 && ! blocked) {
-      var tx = x0 / 32
-      while (tx * 32 < x1) {
-        val t = Tile(tx, ty)
-        if (t.valid && With.grids.unwalkableUnits.isSetUnchecked(t.i)) blocked = true
-        tx += 1
-      }
-      ty += 1
-    }
-    blocked
-  }
+  private def slotBlockedByBuilding(p: Pixel, unitClass: UnitClass): Boolean =
+    FormationStandard.rectBlocked(
+      p.x - unitClass.dimensionLeft, p.x + unitClass.dimensionRightExclusive,
+      p.y - unitClass.dimensionUp, p.y + unitClass.dimensionDownExclusive,
+      (tx, ty) => tx >= 0 && ty >= 0 && tx < With.mapTileWidth && ty < With.mapTileHeight &&
+        With.grids.unwalkableUnits.isSetUnchecked(tx + With.mapTileWidth * ty))
 
   /**
     * Positions formation slots by tracing an arc around the goal, centered at the apex.
@@ -411,5 +399,25 @@ object FormationStandard {
    */
   def apexPointAtRadius(anchor: Pixel, from: Pixel, radiusPx: Double): Pixel =
     anchor.radiateRadians(anchor.radiansTo(from), radiusPx)
+
+  /** Rect-vs-blocked-tiles (pure numbers for the suite): whether
+    * the half-open pixel rect [x0,x1)x[y0,y1) overlaps any tile
+    * the predicate marks blocked. Floor division (negative coords
+    * round down into their true tile), exclusive far edges (a
+    * rect ending exactly on a boundary does not touch the next
+    * tile), early exit on first hit. */
+  def rectBlocked(x0: Int, x1: Int, y0: Int, y1: Int, blockedTile: (Int, Int) => Boolean): Boolean = {
+    var blocked = false
+    var ty = Math.floorDiv(y0, 32)
+    while (ty * 32 < y1 && ! blocked) {
+      var tx = Math.floorDiv(x0, 32)
+      while (tx * 32 < x1 && ! blocked) {
+        if (blockedTile(tx, ty)) blocked = true
+        tx += 1
+      }
+      ty += 1
+    }
+    blocked
+  }
 }
 
