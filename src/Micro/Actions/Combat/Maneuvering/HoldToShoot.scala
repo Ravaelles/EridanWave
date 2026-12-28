@@ -31,7 +31,9 @@ package Micro.Actions.Combat.Maneuvering
  *
  * Head-on scope: the caller passes the closing speed along the
  * gap axis (a committed chaser runs it at ~full speed straight
- * at us). A runner (closing <= 0) never holds. Physics stays in
+ * at us). A runner (closing < 0) never holds; a stationary
+ * target already inside effective range plants and trades
+ * (2026-12-28 mirror-duel fix). Physics stays in
  * pixels inside; the seam converts once.
  *
  * Calibration warning (owner order 2026-12-27): over-braking is
@@ -143,7 +145,14 @@ object HoldToShoot {
       latencyFrames: Int,
       closingPxPerFrame: Double,
       holdMarginFrames: Int): Boolean = {
-    if (closingPxPerFrame <= 0) return false
+    // Stationary target already inside effective range (owner
+    // order 2026-12-28, 1Drag_v_1Drag trace: vs a planted equal
+    // dragoon the old closing<=0 veto sent us into
+    // Approach/Reposition churn - stepping back during cooldown
+    // only donated volleys): plant and trade in place. A fleeing
+    // target (closing < 0) still never plants.
+    if (closingPxPerFrame < 0) return false
+    if (closingPxPerFrame == 0) return gapPx <= effectiveRangePx
 
     val reachIn = (gapPx - effectiveRangePx) / closingPxPerFrame
     val readyIn = cooldownLeft + latencyFrames
@@ -162,7 +171,10 @@ object HoldToShoot {
    * this at ~1; a sideways passer at ~0. Speed zero never aligns.
    */
   def alignedApproach(enemyApproachPxPerFrame: Double, enemySpeedPxPerFrame: Double): Boolean =
-    enemySpeedPxPerFrame > 0 && enemyApproachPxPerFrame >= alignmentCosMin * enemySpeedPxPerFrame
+    // Stationary enemy (speed zero) counts as aligned (review
+    // fix): it is not passing sideways, it is THERE - the plant
+    // race then judges by gap/cooldown alone.
+    enemySpeedPxPerFrame == 0 || enemyApproachPxPerFrame >= alignmentCosMin * enemySpeedPxPerFrame
 
   /**
    * Rendezvous aim range (pure pixels, owner calibration
@@ -220,11 +232,14 @@ object HoldToShoot {
       ourTowardEnemyPxPerFrame: Double,
       brakingFrames: Int,
       holdMarginFrames: Int): Boolean = {
-    if (enemyApproachPxPerFrame <= 0) return false
-
     val shrinkDuringBraking =
       enemyApproachPxPerFrame * brakingFrames + ourTowardEnemyPxPerFrame * brakingFrames / 2.0
     val gapAfterBraking = gapPx - shrinkDuringBraking
+    // Stationary target (review fix, mirror of shouldStand):
+    // already inside effective range after braking - plant and
+    // trade in place instead of churn. Fleeing never plants.
+    if (enemyApproachPxPerFrame < 0) return false
+    if (enemyApproachPxPerFrame == 0) return gapAfterBraking <= effectiveRangePx
     // Already inside: the chaser is here, so a loaded gun holds
     // and a cooling one kites (same contract as shouldStand).
     if (gapAfterBraking <= effectiveRangePx) return cooldownLeft <= 0

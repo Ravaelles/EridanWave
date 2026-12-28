@@ -29,9 +29,21 @@ class HoldToShootSuite extends AnyFunSuite {
 
   // ---- the hold race (adapted rows from the old tree's suite) ----
 
-  test("a runner never holds") {
-    assert( ! HoldToShoot.shouldStand(gapPx = 100, effectiveRangePx = 128, cooldownLeft = 0, latencyFrames = 3, closingPxPerFrame = 0, holdMarginFrames = 5))
+  test("a runner never holds; a stationary target already in range plants (owner order 2026-12-28)") {
+    // 1Drag_v_1Drag reproduction: vs a planted equal dragoon
+    // (closing 0) the old veto forced Approach/Reposition churn
+    // and donated volleys - a stationary in-range target plants
+    // and trades, at any cooldown.
+    assert(HoldToShoot.shouldStand(gapPx = 100, effectiveRangePx = 128, cooldownLeft = 0, latencyFrames = 3, closingPxPerFrame = 0, holdMarginFrames = 5))
+    assert(HoldToShoot.shouldStand(gapPx = 100, effectiveRangePx = 128, cooldownLeft = 40, latencyFrames = 3, closingPxPerFrame = 0, holdMarginFrames = 5))
+    assert( ! HoldToShoot.shouldStand(gapPx = 200, effectiveRangePx = 128, cooldownLeft = 0, latencyFrames = 3, closingPxPerFrame = 0, holdMarginFrames = 5))
     assert( ! HoldToShoot.shouldStand(gapPx = 100, effectiveRangePx = 128, cooldownLeft = 0, latencyFrames = 3, closingPxPerFrame = -2, holdMarginFrames = 5))
+    // race variant mirrors it
+    assert(HoldToShoot.shouldStandRace(gapPx = 100, effectiveRangePx = 128, cooldownLeft = 40, latencyFrames = 3, enemyApproachPxPerFrame = 0, ourTowardEnemyPxPerFrame = 0, brakingFrames = 4, holdMarginFrames = 5))
+    assert( ! HoldToShoot.shouldStandRace(gapPx = 100, effectiveRangePx = 128, cooldownLeft = 0, latencyFrames = 3, enemyApproachPxPerFrame = -2, ourTowardEnemyPxPerFrame = 0, brakingFrames = 4, holdMarginFrames = 5))
+    // stationary enemy counts as aligned (speed zero is not sideways)
+    assert(HoldToShoot.alignedApproach(enemyApproachPxPerFrame = 0, enemySpeedPxPerFrame = 0))
+    assert( ! HoldToShoot.alignedApproach(enemyApproachPxPerFrame = 0, enemySpeedPxPerFrame = 3.9))
   }
 
   test("a ready gun waits for a later arrival; a gun ready past arrival keeps kiting") {
