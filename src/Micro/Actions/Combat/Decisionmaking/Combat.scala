@@ -165,20 +165,31 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   // (bold hold, ChargeHold) and the fight latch all read this one
   // seam over the local battle's skim sums, HP-weighted effective
   // beside HP-blind counts; no battle reads parity).
-  protected def localOutmatchApplies  : Boolean =
-    FightOrFlee.locallyOutmatched(
-      localUsSkim = unit.battle.map(battle => battle.us.units.view
-        .filter(u => u.alive && u.unitClass.isWarrior)
-        .map(_.subjectiveValue).sum).getOrElse(0.0),
-      localFoeSkim = unit.battle.map(battle => battle.enemy.units.view
-        .filter(u => u.alive && (u.unitClass.isWarrior || u.unitClass.isStaticDefense))
-        .map(_.subjectiveValue).sum).getOrElse(0.0),
-      localUsEffective = unit.battle.map(battle => battle.us.units.view
-        .filter(u => u.alive && u.unitClass.isWarrior)
-        .map(u => u.subjectiveValue * u.totalHealth / u.unitClass.maxTotalHealth).sum).getOrElse(0.0),
-      localFoeEffective = unit.battle.map(battle => battle.enemy.units.view
-        .filter(u => u.alive && (u.unitClass.isWarrior || u.unitClass.isStaticDefense))
-        .map(u => u.subjectiveValue * u.totalHealth / u.unitClass.maxTotalHealth).sum).getOrElse(0.0))
+  protected def localOutmatchApplies  : Boolean = {
+    val s = localBattleSums
+    FightOrFlee.locallyOutmatched(s._1, s._2, s._3, s._4)
+  }
+  // Weaker-army hold (owner order 2026-12-28): local skim deficit
+  // reads the same battle sums - the pack holds its formation
+  // slots (travelToStation) and lets the enemy close instead of
+  // charging attack orders into a stronger force.
+  protected def localSkimBehind       : Boolean = {
+    val s = localBattleSums
+    FightOrFlee.locallyBehind(s._1, s._2)
+  }
+  private def localBattleSums: (Double, Double, Double, Double) = (
+    unit.battle.map(battle => battle.us.units.view
+      .filter(u => u.alive && u.unitClass.isWarrior)
+      .map(_.subjectiveValue).sum).getOrElse(0.0),
+    unit.battle.map(battle => battle.enemy.units.view
+      .filter(u => u.alive && (u.unitClass.isWarrior || u.unitClass.isStaticDefense))
+      .map(_.subjectiveValue).sum).getOrElse(0.0),
+    unit.battle.map(battle => battle.us.units.view
+      .filter(u => u.alive && u.unitClass.isWarrior)
+      .map(u => u.subjectiveValue * u.totalHealth / u.unitClass.maxTotalHealth).sum).getOrElse(0.0),
+    unit.battle.map(battle => battle.enemy.units.view
+      .filter(u => u.alive && (u.unitClass.isWarrior || u.unitClass.isStaticDefense))
+      .map(u => u.subjectiveValue * u.totalHealth / u.unitClass.maxTotalHealth).sum).getOrElse(0.0))
   // Formation hold until latched pack contact: pushThrough travels to the
   // station instead of charge() moving straight at the enemy (history: commits).
   protected def settleBeforeContact   : Boolean =
@@ -801,7 +812,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         .map(e => u.pixelDistanceEdge(e.pixel))).toSeq)
 
   protected def travelToStation(): Boolean = {
-    unit.agent.act(if (settleBeforeContact && ! (nudged && nudgedTowards)) "Settle" else "Push")
+    unit.agent.act(if (settleBeforeContact && ! (nudged && nudgedTowards)) "FormUp" else "Push")
     applySeparationForces()
     // Attack evaluation FIRST (review fix 2026-12-25, HaoPan trace
     // f25424+: dragoons in the enemy base cycled Push/Settle for
@@ -875,7 +886,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // hulls never stand either (15Drag_v_16Drag trace: front
     // hulls held position alone at spawn-scatter ground taking
     // focus fire - they kite back to the pack instead).
-    if (unit.ready && ! unit.unitClass.melee && unit.cooldownLeft > 0 && target.exists(unit.inRangeToAttack) && ! localOutmatchApplies) {
+    if (Combat.chargeHoldEnabled && unit.ready && ! unit.unitClass.melee && unit.cooldownLeft > 0 && target.exists(unit.inRangeToAttack) && ! localOutmatchApplies) {
       unit.agent.act("ChargeHold")
       Commander.hold(unit)
     } else if (unit.ready && ( ! target.exists(unit.inRangeToAttack) || ! attackIfReady())) {
@@ -1065,7 +1076,11 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         // the dragoon ball until a dragoon actually engages -
         // no solo charges into fire while the guns reposition.
         reposition()
-      } else if (pushThrough && ! buildingBreak && ! Combat.crushFormationNow) {
+      } else if ((pushThrough || (localSkimBehind && unit.formationEngage.isDefined)) && ! buildingBreak && ! Combat.crushFormationNow) {
+        // Weaker-army hold rides the same slot pull (owner order
+        // 2026-12-28): locally behind, hulls dress to formation
+        // slots and fire from them, letting the enemy close -
+        // no attack-order charges into a stronger force.
         travelToStation()
       } else if (assembling && group.groupUnits.size > 1) {
         unit.agent.act("Assemble")
@@ -1585,6 +1600,14 @@ object Combat {
     * @ab ERIDANWAVE_HOLD_TO_SHOOT (manual env arms) */
   lazy val holdToShootEnabled: Boolean =
     ! scala.sys.env.get("ERIDANWAVE_HOLD_TO_SHOOT").exists(_ == "0")
+
+  /** ChargeHold master switch (owner order 2026-12-28, 15Drag_v_16Drag
+    * suspicion test - the newest stand-still behavior in pack
+    * fights): exact "0" disables the in-range cooldown hold in
+    * charge() (attack-order reissue owns the frames again).
+    * @ab ERIDANWAVE_CHARGE_HOLD (manual env arms) */
+  lazy val chargeHoldEnabled: Boolean =
+    ! scala.sys.env.get("ERIDANWAVE_CHARGE_HOLD").exists(_ == "0")
 
   /** Rendezvous plant (owner order 2026-12-27, measured on
     * 1Drag_v_1Zeal n=5): instead of stopping in place, the Slowlot

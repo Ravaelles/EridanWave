@@ -585,6 +585,15 @@ object FightOrFlee extends Action {
   def locallyOutmatched(localUsSkim: Double, localFoeSkim: Double, localUsEffective: Double, localFoeEffective: Double): Boolean =
     localFoeSkim > localUsSkim && localFoeEffective > localUsEffective * fightLatchLocalMargin
 
+  /** Local skim deficit (pure numbers for the suite, owner order
+    * 2026-12-28): the foe skim of the unit's local battle strictly
+    * exceeds ours - no advantage anywhere locally, so the pack
+    * holds its formation slots and lets the enemy close instead
+    * of charging into a stronger force. Any deficit counts (the
+    * 15v16 pack case: 16 > 15); parity or better advances. */
+  def locallyBehind(localUsSkim: Double, localFoeSkim: Double): Boolean =
+    localFoeSkim > localUsSkim
+
   /** Never-retreat holds (owner order 2026-12-28, review): the
     * single disjunction every "do not complete a retreat" gate
     * reads - static commit, home last line, rich-army hold, the

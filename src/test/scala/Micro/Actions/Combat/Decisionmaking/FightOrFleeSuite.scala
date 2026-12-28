@@ -115,6 +115,13 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! outmatched(usSkim = 4.0, foeSkim = 4.0, usEff = 3.1, foeEff = 4.0))
     assert( ! outmatched(usSkim = 0.0, foeSkim = 0.0, usEff = 0.0, foeEff = 0.0))
     assert( ! outmatched(usSkim = 12.0, foeSkim = 5.0, usEff = 12.0, foeEff = 5.0))
+    // Weaker-army hold skim deficit (owner order 2026-12-28):
+    // any local skim deficit holds formation; parity advances.
+    assert(FightOrFlee.locallyBehind(localUsSkim = 15.0, localFoeSkim = 16.0))
+    assert(FightOrFlee.locallyBehind(localUsSkim = 2.0, localFoeSkim = 5.0))
+    assert( ! FightOrFlee.locallyBehind(localUsSkim = 15.0, localFoeSkim = 15.0))
+    assert( ! FightOrFlee.locallyBehind(localUsSkim = 16.0, localFoeSkim = 15.0))
+    assert( ! FightOrFlee.locallyBehind(localUsSkim = 0.0, localFoeSkim = 0.0))
     // Global-retreat density (owner order 2026-12-28): more than
     // four squadmates within six tiles, or at least a quarter of
     // the squad within six tiles, propagates a fleeing hull's
