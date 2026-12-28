@@ -54,8 +54,9 @@ class MacroCountingSuite extends AnyFunSuite {
     // mutalisk/vulture-proven expansion pushes every base to
     // completed+1 (cap three). Air minimum still applies below.
     def target(airMinimum: Int = 0, minerals: Int = 0, baseHasMinerals: Boolean = true,
-               harassedRecently: Boolean = false, completedCannons: Int = 0): Int =
-      MacroFacts.cannonTargetForBase(airMinimum, minerals, baseHasMinerals, harassedRecently, completedCannons)
+               harassedRecently: Boolean = false, completedCannons: Int = 0,
+               enemyVultures: Int = 0, workersLost: Int = 0): Int =
+      MacroFacts.cannonTargetForBase(airMinimum, minerals, baseHasMinerals, harassedRecently, completedCannons, enemyVultures, workersLost)
     assert(MacroFacts.richCannonMinerals == 2000)
     assert(MacroFacts.harassCannonCap == 3)
     assert(target() == 0)
@@ -95,6 +96,30 @@ class MacroCountingSuite extends AnyFunSuite {
     assert(MacroFacts.harassedRecentlyApplies(harassersNearBase = 2, damagedRecentlyNearBase = true))
     assert( ! MacroFacts.harassedRecentlyApplies(harassersNearBase = 0, damagedRecentlyNearBase = true))
     assert( ! MacroFacts.harassedRecentlyApplies(harassersNearBase = 2, damagedRecentlyNearBase = false))
+  }
+
+  test("more than one enemy vulture floors every base at one cannon; two lost workers double it (owner order 2026-12-27)") {
+    def target(enemyVultures: Int = 0, workersLost: Int = 0, airMinimum: Int = 0): Int =
+      MacroFacts.cannonTargetForBase(airMinimum, 0, true, false, 0, enemyVultures, workersLost)
+    assert(MacroFacts.vultureCannonThreshold == 1)
+    assert(MacroFacts.vultureCannonFloor == 1)
+    assert(MacroFacts.workerLossCannonThreshold == 2)
+    assert(MacroFacts.workerLossCannonFloor == 2)
+    // presence alone arms the floor - no damage proofing, no air tier
+    assert(target() == 0)
+    assert(target(enemyVultures = 1) == 0)
+    assert(target(enemyVultures = 2) == 1)
+    assert(target(enemyVultures = 6) == 1)
+    // proven worker losses double the floor
+    assert(target(workersLost = 1) == 0)
+    assert(target(workersLost = 2) == 2)
+    assert(target(workersLost = 9) == 2)
+    assert(target(enemyVultures = 3, workersLost = 2) == 2)
+    // max over criteria, never a sum; higher floors still win
+    assert(target(enemyVultures = 2, workersLost = 2, airMinimum = 3) == 3)
+    assert(MacroFacts.vultureDefenseFloor(enemyVultures = 2, workersLost = 0) == 1)
+    assert(MacroFacts.vultureDefenseFloor(enemyVultures = 0, workersLost = 2) == 2)
+    assert(MacroFacts.vultureDefenseFloor(enemyVultures = 1, workersLost = 1) == 0)
   }
 
   test("dt by silence: a near-empty enemy army at 4:20-4:30 means DTs (owner order 2026-12-24 revision)") {

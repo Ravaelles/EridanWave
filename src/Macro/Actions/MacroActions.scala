@@ -224,9 +224,12 @@ trait MacroActions extends MacroCounting {
     * Per-base target (owner order 2026-12-26, MacroCounting.
     * cannonTargetForBase is the max over criteria): the air
     * minimum above; a rich-bank floor of three at every base
-    * still holding minerals past 2000 banked; and +1 over the
+    * still holding minerals past 2000 banked; +1 over the
     * completed count (cap three) at every base after mutalisk/
-    * vulture harassment at THIS base - see harassedRecentlyAt.
+    * vulture harassment at THIS base - see harassedRecentlyAt;
+    * and the vulture floor (owner order 2026-12-27): more than
+    * one sighted enemy vulture puts one cannon at every base
+    * from sighting on, two enemy-killed workers double it.
     * Note: placement-request diffs count physical units only
     * (MacroSim), so a plan air-branch requesting the same base in
     * the same tick adds on top of this floor (FE/GateCore formulas
@@ -237,6 +240,15 @@ trait MacroActions extends MacroCounting {
     // exemption bankFloor/expandWhenBanked/extender already carry.
     if (With.self.isProtoss && ! With.umsMode) {
       val minimum = minimumCannonsPerBase(enemyAirAntiGroundCount)
+      // Vulture expansion defense (owner order 2026-12-27): the
+      // floor arms on presence alone - more than one sighted
+      // vulture puts a cannon at every base in ourBases (main,
+      // natural and expansions still under construction alike),
+      // and two enemy-killed workers double it. Worker losses
+      // only count against Terran (the race gate lives here, at
+      // the seam; the kernel stays pure numbers).
+      val vultures = enemyVultureCount
+      val lostWorkers = if (enemyIsTerran) workersLost else 0
       With.geography.ourBases.foreach { base =>
         val completed = base.ourUnits.count(u => Protoss.PhotonCannon(u) && u.complete)
         val target = cannonTargetForBase(
@@ -249,7 +261,9 @@ trait MacroActions extends MacroCounting {
           // natural no longer raises every other base's floor -
           // the criterion is local to the base it hit.
           harassedRecently = harassedRecentlyAt(base),
-          completedCannons = completed)
+          completedCannons = completed,
+          enemyVultures = vultures,
+          workersLost = lostWorkers)
         if (target > 0) {
           buildDefensesAtBase(target, Protoss.PhotonCannon, Seq(PlaceLabels.DefendAir), base)
         }

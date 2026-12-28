@@ -418,6 +418,19 @@ trait MacroCounting {
   def enemyAirAntiGroundCount: Int =
     With.units.enemy.count(e => e.alive && e.likelyStillThere && e.unitClass.isFlyer && e.unitClass.attacksGround)
 
+  /** Live enemy vultures (count seam, owner order 2026-12-27):
+    * same presence-based likelyStillThere pool as the air count -
+    * the expansion cannon floor arms on sighting, not on damage. */
+  def enemyVultureCount: Int =
+    With.units.enemy.count(e => e.alive && e.likelyStillThere && Terran.Vulture(e))
+
+  /** Workers lost so far (seam): ever-completed workers minus
+    * workers alive now. Read for Protoss only (probes never morph
+    * away - a Zerg drone consumed by a building would count as
+    * lost), and only the base-defense floor reads it. */
+  def workersLost: Int =
+    math.max(0, unitsEverComplete(IsWorker) - unitsComplete(IsWorker))
+
   /** Rich-bank cannon floor line, in minerals (owner order
     * 2026-12-26): past two thousand banked minerals idle wealth
     * becomes static defense - every base still holding minerals
@@ -439,11 +452,34 @@ trait MacroCounting {
   def harassedRecentlyApplies(harassersNearBase: Int, damagedRecentlyNearBase: Boolean): Boolean =
     harassersNearBase > 0 && damagedRecentlyNearBase
 
+  /** Vulture-expansion defense lines (owner order 2026-12-27):
+    * against a Terran fielding more than one vulture every base -
+    * main, natural, expansions still under construction - holds
+    * at least one photon cannon from the moment the count is
+    * sighted, before any worker takes damage; once the enemy has
+    * killed at least two of our workers the floor doubles to two
+    * cannons at every base, natural included. */
+  val vultureCannonThreshold: Int = 1
+  val vultureCannonFloor: Int = 1
+  val workerLossCannonThreshold: Int = 2
+  val workerLossCannonFloor: Int = 2
+
+  /** Vulture/worker-loss cannon floor (pure numbers for the
+    * suite): max of the vulture-presence cannon and the
+    * proven-loss pair. The Terran race gate lives at the seam
+    * (workersLost is zeroed against non-Terran enemies there);
+    * vultures themselves only exist on Terran. */
+  def vultureDefenseFloor(enemyVultures: Int, workersLost: Int): Int =
+    math.max(
+      if (enemyVultures > vultureCannonThreshold) vultureCannonFloor else 0,
+      if (workersLost >= workerLossCannonThreshold) workerLossCannonFloor else 0)
+
   /** Per-base cannon target (pure numbers for the suite): the max
     * of the air-tier minimum, the rich-bank floor (three at every
-    * base still holding minerals), and the harass proofing
+    * base still holding minerals), the harass proofing
     * (completed cannons + 1, capped at three) when harassment
-    * recently hit anywhere. */
+    * recently hit, and the vulture/worker-loss floor (owner order
+    * 2026-12-27). */
   /** Hard per-base cannon ceiling (owner order 2026-12-26): no
     * base holds more than five photon cannons in total, whatever
     * the stacked criteria or plan requests say. */
@@ -470,10 +506,12 @@ trait MacroCounting {
     math.min(desiredTotal, math.max(maxCannonsPerBase, existingCannons))
 
   def cannonTargetForBase(airMinimum: Int, minerals: Int, baseHasMinerals: Boolean,
-                          harassedRecently: Boolean, completedCannons: Int): Int = {
+                          harassedRecently: Boolean, completedCannons: Int,
+                          enemyVultures: Int = 0, workersLost: Int = 0): Int = {
     val richFloor = if (minerals > richCannonMinerals && baseHasMinerals) 3 else 0
     val harassFloor = if (harassedRecently) math.min(harassCannonCap, completedCannons + 1) else 0
-    math.min(maxCannonsPerBase, math.max(math.max(airMinimum, richFloor), harassFloor))
+    val vultureFloor = vultureDefenseFloor(enemyVultures, workersLost)
+    math.min(maxCannonsPerBase, math.max(math.max(math.max(airMinimum, richFloor), harassFloor), vultureFloor))
   }
 
   /** Banked-minerals expansion fallback lines (owner order
