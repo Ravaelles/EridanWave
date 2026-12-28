@@ -297,7 +297,16 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // Fight->Retreat x5, death spiral). Judgment owns exits
     // after the floor, exactly like the retreat latch's release.
     // A squad-forced retreat outranks it (whole-squad verdict
-    // beats one hull's engagement momentum).
+    // beats one hull's engagement momentum). Each landed attack
+    // order refreshes the window (owner order 2026-12-28, shot-log
+    // audit: trading stops only when volleys stop - a duel that
+    // is still exchanging fire every <=150f is one engagement,
+    // however long it runs; the 150f floor from first contact
+    // alone expired mid-duel at even HP and the flip donated the
+    // killing volleys).
+    if (unit.lastFrameStartingAttack == With.frame) fightStartFrame = With.frame
+
+    // Fight latch (owner order 2026-12-28): mirror of the retreat
     if (technique == Fight) {
       if (fightStartFrame == Int.MinValue) fightStartFrame = With.frame
     } else {
