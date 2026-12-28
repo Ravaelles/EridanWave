@@ -546,6 +546,19 @@ object FightOrFlee extends Action {
     framesSinceFleeStart < floor && threatsRemain && ! committed
   }
 
+  /** Fight-latch floor, in frames (owner order 2026-12-28,
+    * 1Drag_v_1Drag trace: at equal volley trade the judgment
+    * flipped to Flee on a one-volley HP deficit - the turn
+    * donated free volleys and spiraled (Fight->Retreat x5 in a
+    * 16-second duel). Mirror of the retreat latch: a hull that
+    * started fighting this engagement keeps Fight for the floor
+    * while its target stays in weapon reach). */
+  val fightLatchFrames: Int = 150
+
+  /** Fight-latch kernel (pure flags for the suite). */
+  def fightLatched(framesSinceFightStart: Int, threatsRemain: Boolean, targetInRange: Boolean): Boolean =
+    framesSinceFightStart < fightLatchFrames && threatsRemain && targetInRange
+
   /** Melee-parity stand kernel (pure counts for the suite): a melee
     * warrior stands when local enemy melee outnumbers friendly
     * melee by at most one - the straight trade is winnable together,

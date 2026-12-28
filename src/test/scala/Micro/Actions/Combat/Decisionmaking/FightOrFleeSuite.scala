@@ -84,6 +84,17 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert(FightOrFlee.retreatLatched(framesSinceFleeStart = 149, threatsRemain = true, committed = false, isMeleeWarrior = true))
     assert( ! FightOrFlee.retreatLatched(framesSinceFleeStart = 150, threatsRemain = true, committed = false, isMeleeWarrior = true))
     assert( ! FightOrFlee.retreatLatched(framesSinceFleeStart = 60, threatsRemain = false, committed = false, isMeleeWarrior = true))
+    // Fight latch mirror (owner order 2026-12-28, 1Drag_v_1Drag:
+    // equal-duel judgment flipped Fight->Flee on a one-volley
+    // deficit x5 - the turn donated the volleys that lost it):
+    // inside the floor a hull whose target stays in reach keeps
+    // Fight; no threats or target out of reach releases it.
+    assert(FightOrFlee.fightLatchFrames == 150)
+    assert(FightOrFlee.fightLatched(framesSinceFightStart = 0, threatsRemain = true, targetInRange = true))
+    assert(FightOrFlee.fightLatched(framesSinceFightStart = 149, threatsRemain = true, targetInRange = true))
+    assert( ! FightOrFlee.fightLatched(framesSinceFightStart = 150, threatsRemain = true, targetInRange = true))
+    assert( ! FightOrFlee.fightLatched(framesSinceFightStart = 10, threatsRemain = false, targetInRange = true))
+    assert( ! FightOrFlee.fightLatched(framesSinceFightStart = 10, threatsRemain = true, targetInRange = false))
   }
 
   test("melee warriors stand at local parity instead of judgment-retreating into a loss") {

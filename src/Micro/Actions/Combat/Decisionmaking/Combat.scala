@@ -41,6 +41,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   var breakFormationToAttack: Boolean = _
   var trapped               : Boolean = _
   private var fleeStartFrame: Int = Int.MinValue
+  private var fightStartFrame: Int = Int.MinValue
   // Settle-episode clock (owner order 2026-12-27): ticks only while
   // the settle posture is actually held (see updateSettleClock in
   // perform) - never during marches, retreats or other brains, so a
@@ -277,6 +278,26 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       else  if (FightOrFlee.richArmyHold(unit))                     Walk
       else  if ( ! unit.intent.canFlee)                             Walk
       else                                                          Flee
+
+    // Fight latch (owner order 2026-12-28): mirror of the retreat
+    // latch below - a hull in an ongoing engagement (target in
+    // weapon reach, threats live) does not flip to Flee on a
+    // one-volley judgment swing inside the floor; the turn itself
+    // donates the volleys that lose equal duels (1Drag_v_1Drag:
+    // Fight->Retreat x5, death spiral). Judgment owns exits
+    // after the floor, exactly like the retreat latch's release.
+    if (technique == Fight) {
+      if (fightStartFrame == Int.MinValue) fightStartFrame = With.frame
+    } else {
+      if (technique == Flee && fightStartFrame != Int.MinValue && FightOrFlee.fightLatched(
+          framesSinceFightStart = With.frame - fightStartFrame,
+          threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
+          targetInRange = target.exists(unit.inRangeToAttack))) {
+        technique = Fight
+      } else {
+        fightStartFrame = Int.MinValue
+      }
+    }
 
     // Retreat latch (owner order 2026-12-24): once Flee starts it
     // holds for the latch floor while threats remain - judgment
