@@ -49,6 +49,10 @@ make_launcher __Helper.sh "Helper Bot" VICTORY
 fail() { echo "test-ladder: FAIL: $1" >&2; exit 1; }
 
 export PLAYAS_DIR="$PLAYAS"
+# Stub launchers have no connection setup to stagger (parallel
+# waves default on in ladder.sh since 2026-12-28): disable the
+# 5s launch stagger so acceptance runs stay instant.
+export LADDER_STAGGER_SECS=0
 export LOCAL_LADDER_DETAIL="$TMP/detail.log"
 export LOCAL_LADDER_DEFEATS="$TMP/defeats.log"
 export LOCAL_LADDER_SESSION="$TMP/last-session.log"

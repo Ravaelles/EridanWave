@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
-# ladder.sh — sequential matches vs random bots from the launcher directory.
+# ladder.sh — parallel matches vs random bots from the launcher directory.
 #
-# Usage: bash scripts/ladder.sh [--times N] [--rematch | --losing | --opponent NAME]
-#   Plays N matches (default 1), each against a uniformly random opponent
+# Usage: bash scripts/ladder.sh [--times N] [--parallel K] [--sequential] [--rematch | --losing | --opponent NAME]
+#   Plays N matches (default 3), each against a uniformly random opponent
 #   drawn from the single-match launchers in PLAYAS_DIR (default
 #   ~/.scbw/bots/__PlayAsEridan): *.sh files that do not start with "__"
 #   (single-underscore _<Bot>.sh launchers ARE single matches) and do
 #   not contain "+", and that exec the shared
 #   __GENERIC-RUN-ERIDAN.sh runner (multi-launchers such as
-#   RUN_MULTIPLE.sh are not single matches and stay out). Matches run
-#   sequentially, one at a time.
+#   RUN_MULTIPLE.sh are not single matches and stay out). Matches
+#   run in parallel waves of --parallel K (default 3;
+#   LADDER_PARALLEL overrides; --sequential = 1): launches are
+#   staggered by LADDER_STAGGER_SECS (default 5) - the last launch
+#   timestamp is polled every 2s until the stagger window passes,
+#   because back-to-back launches occasionally hit connection
+#   setup races. Results still print per completed match, in
+#   completion order, with the running tally (parent-serialized).
 #
 # Every defeat is appended to the defeats file (default
 # local-ladder-defeats.log in PLAYAS_DIR; LOCAL_LADDER_DEFEATS
@@ -63,10 +69,12 @@ record_dashboard_row() {
 }
 
 usage() {
-  echo "Usage: bash scripts/ladder.sh [--times N] [--rematch | --losing | --opponent NAME]" >&2
+  echo "Usage: bash scripts/ladder.sh [--times N] [--parallel K | --sequential] [--rematch | --losing | --opponent NAME]" >&2
 }
 
-TIMES=1
+TIMES=3
+PARALLEL="${LADDER_PARALLEL:-3}"
+STAGGER_SECS="${LADDER_STAGGER_SECS:-5}"
 REMATCH=0
 LOSING=0
 OPPONENT=""
@@ -77,6 +85,11 @@ while [ $# -gt 0 ]; do
       if [ $# -lt 2 ]; then echo "ladder: --times needs a value" >&2; usage; exit 2; fi
       TIMES="$2"; shift 2 ;;
     --times=*) TIMES="${1#--times=}"; shift ;;
+    --parallel)
+      if [ $# -lt 2 ]; then echo "ladder: --parallel needs a value" >&2; usage; exit 2; fi
+      PARALLEL="$2"; shift 2 ;;
+    --parallel=*) PARALLEL="${1#--parallel=}"; shift ;;
+    --sequential) PARALLEL=1; shift ;;
     --rematch|--rematches) REMATCH=1; shift ;;
     --losing)   LOSING=1; shift ;;
     --opponent)
@@ -87,6 +100,18 @@ while [ $# -gt 0 ]; do
     *) echo "ladder: unknown argument: $1" >&2; usage; exit 2 ;;
   esac
 done
+case "$PARALLEL" in
+  ''|*[!0-9]*) echo "ladder: --parallel must be a positive integer" >&2; exit 2 ;;
+esac
+PARALLEL=$((10#$PARALLEL))
+if [ "$PARALLEL" -lt 1 ]; then
+  echo "ladder: --parallel must be at least 1" >&2
+  exit 2
+fi
+case "$STAGGER_SECS" in
+  ''|*[!0-9]*) STAGGER_SECS=5 ;;
+esac
+STAGGER_SECS=$((10#$STAGGER_SECS))
 case "$TIMES" in
   ''|*[!0-9]*) echo "ladder: --times must be a positive integer" >&2; exit 2 ;;
 esac
@@ -199,9 +224,13 @@ LOSSES=0
 VICTORY_NAMES=()
 DEFEAT_NAMES=()
 
-# The per-match temp file must not leak on SIGINT mid-match.
-out=""
-cleanup_out() { [ -n "$out" ] && rm -f "$out"; }
+# Per-match temp files must not leak on SIGINT mid-match (parallel
+# waves: one outfile per running match, tracked in RUN_OUTS below).
+RUN_OUTS=()
+cleanup_out() {
+  local f
+  for f in "${RUN_OUTS[@]+"${RUN_OUTS[@]}"}"; do rm -f "$f"; done
+}
 
 # Session record: this run's defeats become the next run's --losing
 # pool. Written on EXIT only for a COMPLETED run (SESSION_COMPLETED
@@ -245,28 +274,45 @@ trap 'cleanup_out; write_session_file' EXIT
 # this is the outer backstop against a hung runner).
 MATCH_TIMEOUT="${LADDER_MATCH_TIMEOUT:-2700}"
 case "$MATCH_TIMEOUT" in ''|*[!0-9]*) MATCH_TIMEOUT=2700 ;; esac
-MATCH_PID=""
+RUN_PIDS=()
+RUN_ENEMIES=()
+RUN_STARTS=()
 kill_match_group() {
-  [ -n "$MATCH_PID" ] || return 0
-  kill -TERM -- "-$MATCH_PID" 2>/dev/null || kill "$MATCH_PID" 2>/dev/null
+  local pid
+  [ "${#RUN_PIDS[@]}" -gt 0 ] || return 0
+  for pid in "${RUN_PIDS[@]}"; do
+    kill -TERM -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null
+  done
   sleep 2
-  kill -KILL -- "-$MATCH_PID" 2>/dev/null || true
-  MATCH_PID=""
+  for pid in "${RUN_PIDS[@]}"; do
+    kill -KILL -- "-$pid" 2>/dev/null || true
+  done
+  RUN_PIDS=()
 }
 trap 'kill_match_group; cleanup_out; write_session_file; exit 130' INT
 trap 'kill_match_group; cleanup_out; write_session_file; exit 143' TERM
 
-for ((i = 1; i <= TIMES; i++)); do
+# Parallel waves (owner order 2026-12-28): up to PARALLEL matches
+# in flight at once (default 3), launches staggered by
+# STAGGER_SECS from the last launch timestamp (polled every 2s -
+# back-to-back launches occasionally hit connection setup races).
+# Results are processed parent-side in completion order, so the
+# stdout contract (result + running tally per match) is unchanged.
+LAST_LAUNCH_TS=0
+
+launch_one() {
+  local i="$1"
   if [ "$REMATCH" -eq 1 ] || [ "$LOSING" -eq 1 ] || [ "$OPPONENT_SET" -eq 1 ]; then
     idx="${POOL[$((RANDOM % ${#POOL[@]}))]}"
   else
     idx=$((RANDOM % ${#SCRIPTS[@]}))
   fi
-  script="${SCRIPTS[$idx]}"
-  enemy="${NAMES[$idx]}"
-
-  out="$(mktemp)"
-  real_start=$(date +%s)
+  local script="${SCRIPTS[$idx]}"
+  local enemy="${NAMES[$idx]}"
+  local out_i
+  out_i="$(mktemp)"
+  local start_ts
+  start_ts=$(date +%s)
   # ERIDAN_SKIP_DASHBOARD_RECORD=1 (review fix M25): wine-run would
   # otherwise add its own melee dashboard row on top of ladder's
   # kind=ladder row for the same match (ums-batch sets it likewise).
@@ -275,19 +321,26 @@ for ((i = 1; i <= TIMES; i++)); do
     echo "===== ladder match $LADDER_MATCH_I/$LADDER_MATCH_TIMES vs $LADDER_MATCH_ENEMY ($(date "+%Y-%m-%d %H:%M:%S")) ====="
     ERIDAN_SKIP_DASHBOARD_RECORD=1 bash "$LADDER_MATCH_SCRIPT"
     echo "----- exit: $? -----"
-  ' >"$out" 2>&1 &
-  MATCH_PID=$!
-  while kill -0 "$MATCH_PID" 2>/dev/null; do
-    sleep 1
-    if [ $(( $(date +%s) - real_start )) -ge "$MATCH_TIMEOUT" ]; then
-      echo "ladder: match vs $enemy timed out after ${MATCH_TIMEOUT}s, killing group" >>"$out"
-      kill_match_group
-      break
-    fi
+  ' >"$out_i" 2>&1 &
+  RUN_PIDS+=("$!")
+  RUN_ENEMIES+=("$enemy")
+  RUN_OUTS+=("$out_i")
+  RUN_STARTS+=("$start_ts")
+  LAST_LAUNCH_TS="$start_ts"
+}
+
+wait_stagger() {
+  while [ "$LAST_LAUNCH_TS" -gt 0 ] && [ $(( $(date +%s) - LAST_LAUNCH_TS )) -lt "$STAGGER_SECS" ]; do
+    sleep 2
   done
-  wait "$MATCH_PID" 2>/dev/null
-  MATCH_PID=""
-  real_secs=$(( $(date +%s) - real_start ))
+}
+
+process_one() {
+  local idx="$1"
+  local enemy="${RUN_ENEMIES[$idx]}"
+  local out="${RUN_OUTS[$idx]}"
+  wait "${RUN_PIDS[$idx]}" 2>/dev/null
+  local real_secs=$(( $(date +%s) - RUN_STARTS[$idx] ))
   cat "$out" >>"$DETAIL_LOG"
 
   if grep -aq 'Match over: VICTORY' "$out"; then
@@ -363,8 +416,47 @@ for ((i = 1; i <= TIMES; i++)); do
   echo "WINS: $WINS, LOSSES: $LOSSES"
   echo "Defeats: ($(join_names ${DEFEAT_NAMES[@]+"${DEFEAT_NAMES[@]}"}))"
   echo "Victories: ($(join_names ${VICTORY_NAMES[@]+"${VICTORY_NAMES[@]}"}))"
-
   rm -f "$out"
+}
+
+launched=0
+while [ "$launched" -lt "$TIMES" ] || [ "${#RUN_PIDS[@]}" -gt 0 ]; do
+  while [ "$launched" -lt "$TIMES" ] && [ "${#RUN_PIDS[@]}" -lt "$PARALLEL" ]; do
+    wait_stagger
+    launched=$((launched + 1))
+    launch_one "$launched"
+  done
+  done_idx=()
+  for ((idx = 0; idx < ${#RUN_PIDS[@]}; idx++)); do
+    if ! kill -0 "${RUN_PIDS[$idx]}" 2>/dev/null; then
+      done_idx+=("$idx")
+    elif [ $(( $(date +%s) - RUN_STARTS[$idx] )) -ge "$MATCH_TIMEOUT" ]; then
+      echo "ladder: match vs ${RUN_ENEMIES[$idx]} timed out after ${MATCH_TIMEOUT}s, killing group" >>"${RUN_OUTS[$idx]}"
+      kill -TERM -- "-${RUN_PIDS[$idx]}" 2>/dev/null || kill "${RUN_PIDS[$idx]}" 2>/dev/null
+      sleep 2
+      kill -KILL -- "-${RUN_PIDS[$idx]}" 2>/dev/null || true
+      done_idx+=("$idx")
+    fi
+  done
+  if [ "${#done_idx[@]}" -eq 0 ]; then
+    sleep 1
+    continue
+  fi
+  for idx in "${done_idx[@]}"; do
+    process_one "$idx"
+  done
+  keep_pids=(); keep_enemies=(); keep_outs=(); keep_starts=()
+  for ((idx = 0; idx < ${#RUN_PIDS[@]}; idx++)); do
+    skip=0
+    for d in "${done_idx[@]}"; do [ "$idx" -eq "$d" ] && skip=1; done
+    [ "$skip" -eq 0 ] || continue
+    keep_pids+=("${RUN_PIDS[$idx]}"); keep_enemies+=("${RUN_ENEMIES[$idx]}")
+    keep_outs+=("${RUN_OUTS[$idx]}"); keep_starts+=("${RUN_STARTS[$idx]}")
+  done
+  RUN_PIDS=(${keep_pids[@]+"${keep_pids[@]}"})
+  RUN_ENEMIES=(${keep_enemies[@]+"${keep_enemies[@]}"})
+  RUN_OUTS=(${keep_outs[@]+"${keep_outs[@]}"})
+  RUN_STARTS=(${keep_starts[@]+"${keep_starts[@]}"})
 done
 
 # Run completed: its defeats become the next run's --losing pool
