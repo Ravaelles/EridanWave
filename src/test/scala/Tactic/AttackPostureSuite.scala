@@ -79,18 +79,18 @@ class AttackPostureSuite extends AnyFunSuite {
     assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = true, engaged01 = 0.0, farWithdraw = false) == "Fight")
   }
 
-  test("a weak PvP army postures Withdraw: strength at most 120, supply at most 150") {
-    // Owner order 2026-12-26: in PvP with ArmyStrength <= 120 and
-    // SupplyUsed <= 150 the posture is Withdraw - even with a
-    // fighting consensus, no contact, or a contain mode. No squad
-    // still regroups; overwhelming still fights.
+  test("a weak PvP army postures Withdraw: ArmyStrengthUnits at most 120 (owner order 2026-12-26, supply term dropped 2026-12-28)") {
+    // In PvP with display ASU <= 120 the posture is Withdraw -
+    // even with a fighting consensus, no contact, or a contain
+    // mode, and whatever the worker supply says (the old
+    // supply <= 150 conjunct let late-game weak armies posture
+    // Fight). No squad still regroups; overwhelming still fights.
     assert(AttackPosture.weakPvPMaxArmyStrength == 120.0)
-    assert(AttackPosture.weakPvPMaxSupply == 150)
-    assert(AttackPosture.weakPvPApplies(enemyIsProtoss = true, armyStrength = 120.0, supplyUsed200 = 150))
-    assert(AttackPosture.weakPvPApplies(enemyIsProtoss = true, armyStrength = 100.0, supplyUsed200 = 0))
-    assert( ! AttackPosture.weakPvPApplies(enemyIsProtoss = true, armyStrength = 120.1, supplyUsed200 = 150))
-    assert( ! AttackPosture.weakPvPApplies(enemyIsProtoss = true, armyStrength = 120.0, supplyUsed200 = 151))
-    assert( ! AttackPosture.weakPvPApplies(enemyIsProtoss = false, armyStrength = 100.0, supplyUsed200 = 100))
+    assert(AttackPosture.weakPvPApplies(enemyIsProtoss = true, armyStrengthUnits = 120.0))
+    assert(AttackPosture.weakPvPApplies(enemyIsProtoss = true, armyStrengthUnits = 100.0))
+    assert(AttackPosture.weakPvPApplies(enemyIsProtoss = true, armyStrengthUnits = 0.0))
+    assert( ! AttackPosture.weakPvPApplies(enemyIsProtoss = true, armyStrengthUnits = 120.1))
+    assert( ! AttackPosture.weakPvPApplies(enemyIsProtoss = false, armyStrengthUnits = 100.0))
     assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = true, engaged01 = 0.0, weakPvP = true) == "Withdraw")
     assert(AttackPosture.of(mode = Some(AttackModes.ContainArmy), fightConsensus = true, engaged01 = 0.0, weakPvP = true) == "Withdraw")
     assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = true, engaged01 = 0.5, overwhelming = true, weakPvP = true) == "Fight")

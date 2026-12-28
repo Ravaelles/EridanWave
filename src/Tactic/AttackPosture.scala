@@ -19,15 +19,17 @@ import Tactic.Squads.AttackModes.AttackMode
  */
 object AttackPosture {
 
-  /** Weak-PvP lines (owner order 2026-12-26): in PvP at ArmyStrength
-    * most 120 with at most 150 supply used, the posture is Withdraw
-    * - a weak early/mid army does not posture as fighting. */
+  /** Weak-PvP line (owner order 2026-12-26, supply term dropped
+    * 2026-12-28): in PvP at ArmyStrengthUnits at most 120, the
+    * posture is Withdraw - a weak army does not posture as
+    * fighting, whatever its worker supply says. The seam feeds
+    * the display ASU vintage (strengthUnits, the board number
+    * the owner reads). */
   val weakPvPMaxArmyStrength: Double = 120.0
-  val weakPvPMaxSupply: Int = 150
 
   /** Weak-PvP read (pure numbers for the suite). */
-  def weakPvPApplies(enemyIsProtoss: Boolean, armyStrength: Double, supplyUsed200: Int): Boolean =
-    enemyIsProtoss && armyStrength <= weakPvPMaxArmyStrength && supplyUsed200 <= weakPvPMaxSupply
+  def weakPvPApplies(enemyIsProtoss: Boolean, armyStrengthUnits: Double): Boolean =
+    enemyIsProtoss && armyStrengthUnits <= weakPvPMaxArmyStrength
 
   /** Forced-Fight lines (owner order 2026-12-27, BetaStar trace:
     * board showed ArmyStrengthUnits 999 with posture Withdraw -
@@ -51,7 +53,7 @@ object AttackPosture {
     * overwhelming advantage fights over every other signal once a
     * squad exists, contain included; a forced far withdraw (PvP,
     * ASU <= 110, >= 40 tiles from main - RetreatPenalties) and a
-    * weak PvP army (strength <= 120, supply <= 150) read Withdraw
+    * weak PvP army (ASU <= 120) reads Withdraw
     * even with no contact yet; ContainArmy holds the line;
     * a non-fighting squad in contact withdraws; no contact yet
     * regroups; everything else fights. */
