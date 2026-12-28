@@ -5,6 +5,17 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class BeDragoonVsSlowlotSuite extends AnyFunSuite {
 
+  test("a heavily wounded dragoon kites instead of planting (owner order 2026-12-28)") {
+    // 1DragWounded_v_1Zeal trace: 12-HP dragoon planted at the
+    // rendezvous, moved 0px in its last 25 frames, died.
+    assert(BeDragoonVsSlowlot.slowlotKiteMaxHealth == 40)
+    assert(BeDragoonVsSlowlot.slowlotKiteApplies(totalHealth = 12))
+    assert(BeDragoonVsSlowlot.slowlotKiteApplies(totalHealth = 40))
+    assert(BeDragoonVsSlowlot.slowlotKiteApplies(totalHealth = 0))
+    assert( ! BeDragoonVsSlowlot.slowlotKiteApplies(totalHealth = 41))
+    assert( ! BeDragoonVsSlowlot.slowlotKiteApplies(totalHealth = 180))
+  }
+
   test("the slowlot branch is PvP-only and needs an actual slow zealot") {
     // Owner order 2026-12-26: the branch fired vs Terran (Terminus
     // trace f6272) because forall on an empty threat set is vacuous
