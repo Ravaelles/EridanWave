@@ -7,7 +7,7 @@ import Mathematics.Maff
 import Mathematics.Points.Pixel
 import Micro.Actions.Action
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
-import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.?
 import Utilities.Time.Minutes
 import Utilities.UnitFilters.{IsSlowling, IsTank, IsWarrior, IsWorker}
@@ -102,6 +102,18 @@ object FightOrFlee extends Action {
     // keeps shelling instead. Combat's Fallback transition reads
     // the same seam (reaverBackline) so no side door pulls it out.
     decide(true,  "ReaverBackline", () => reaverBackline(u))
+
+    // Reaver ready (owner order 2026-12-28): a fully healthy
+    // Reaver with its scarab cycle ready, shoulder-to-shoulder
+    // with a friendly warrior (within one tile) and NOT the
+    // foremost hull toward the enemy attacks instead of cycling
+    // Settle/Push/Retreat (trace f15905-15953 ReloadScarabs
+    // flicker). Stricter sibling of ReaverBackline: wound==0
+    // (not <=17), cooldown==0 (not <=5), ally within 1 tile
+    // (not 4), local front position (not centroid-vs-enemy-main).
+    // Combat's Fallback guard and retreat latch read the same
+    // seam. Scarabless already decided false above.
+    decide(true,  "ReaverReady", () => reaverReady(u))
 
     // Rich-army hold (owner order 2026-12-23): at the no-retreat
     // resource lines the army stands and fights (scale 0 in
@@ -340,6 +352,51 @@ object FightOrFlee extends Action {
                             reaverDistToEnemyBase: Double, centroidDistToEnemyBase: Double): Boolean =
     isReaver && shieldWound <= reaverBacklineMaxShieldWound && cooldownLeft <= reaverBacklineMaxCooldown &&
       reaverDistToEnemyBase > centroidDistToEnemyBase
+
+  /** Reaver-ready lines (owner order 2026-12-28): fully healthy
+    * means shields whole (wound zero), cycle exactly ready, and a
+    * friendly warrior shoulder-to-shoulder within one tile. */
+  val reaverReadyMaxShieldWound: Int = 0
+  val reaverReadyAllyTiles: Double = 1.0
+
+  /** Reaver-ready kernel (pure numbers for the suite): the hull
+    * stands and shells when it is not the foremost friendly
+    * combat unit toward the enemy (its nearest-enemy distance is
+    * at least the closest ally's - ties hold the line together). */
+  def reaverReadyApplies(isReaver: Boolean, shieldWound: Int, cooldownLeft: Int, hasScarabs: Boolean,
+                         nearestFriendlyCombatTiles: Double, reaverDistToEnemyTiles: Double,
+                         minFriendlyCombatDistToEnemyTiles: Double): Boolean =
+    isReaver && hasScarabs && shieldWound <= reaverReadyMaxShieldWound && cooldownLeft == 0 &&
+      nearestFriendlyCombatTiles <= reaverReadyAllyTiles &&
+      reaverDistToEnemyTiles >= minFriendlyCombatDistToEnemyTiles
+
+  /** Reaver-ready seam (shared with Combat's Fallback guard and
+    * retreat latch). Local reads only: battle allies for the
+    * shoulder-to-shoulder mate, tracked enemies for frontness. */
+  def reaverReady(unit: FriendlyUnitInfo): Boolean = {
+    if ( ! Protoss.Reaver(unit)) return false
+
+    val combatAllies = unit.matchups.allies.view
+      .filter(a => a.alive && a.unitClass.isWarrior && a.id != unit.id)
+      .toSeq
+    def nearestEnemyEdgeTiles(u: UnitInfo): Double =
+      u.matchups.enemies.view
+        .filter(_.alive)
+        .map(e => u.pixelDistanceEdge(e) * Maff.inv32)
+        .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+    reaverReadyApplies(
+      isReaver = true,
+      shieldWound = unit.shieldWound,
+      cooldownLeft = unit.cooldownLeft,
+      hasScarabs = unit.scarabs > 0,
+      nearestFriendlyCombatTiles = combatAllies
+        .map(a => unit.pixelDistanceEdge(a) * Maff.inv32)
+        .reduceOption(_ min _).getOrElse(Double.PositiveInfinity),
+      reaverDistToEnemyTiles = nearestEnemyEdgeTiles(unit),
+      minFriendlyCombatDistToEnemyTiles = combatAllies
+        .map(nearestEnemyEdgeTiles)
+        .reduceOption(_ min _).getOrElse(Double.PositiveInfinity))
+  }
 
   /** Reaver-backline seam (shared with Combat's Fallback guard). */
   def reaverBackline(unit: FriendlyUnitInfo): Boolean = {

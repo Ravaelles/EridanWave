@@ -168,6 +168,28 @@ class FightOrFleeSuite extends AnyFunSuite {
       reaverDistToEnemyBase = 50.0, centroidDistToEnemyBase = 40.0))
   }
 
+  test("a fully healthy ready reaver shoulder-to-shoulder and not foremost stands and shells (owner order 2026-12-28)") {
+    // Stricter sibling of ReaverBackline: wound exactly 0 (not
+    // <=17), cooldown exactly 0 (not <=5), ally within 1 tile
+    // (not 4), local frontness vs nearest enemy (not centroid
+    // vs enemy main). Trace f15905-15953: ReloadScarabs reaver
+    // cycling Settle/Push instead of firing on cycle.
+    def ready(isReaver: Boolean = true, shieldWound: Int = 0, cooldownLeft: Int = 0, hasScarabs: Boolean = true,
+              nearestAlly: Double = 1.0, reaverDist: Double = 8.0, minAllyDist: Double = 6.0): Boolean =
+      FightOrFlee.reaverReadyApplies(isReaver, shieldWound, cooldownLeft, hasScarabs, nearestAlly, reaverDist, minAllyDist)
+    assert(FightOrFlee.reaverReadyMaxShieldWound == 0)
+    assert(FightOrFlee.reaverReadyAllyTiles == 1.0)
+    assert(ready())
+    assert(ready(reaverDist = 6.0))              // tied with the foremost ally: stands with the line
+    assert(ready(nearestAlly = 0.0, minAllyDist = 0.0, reaverDist = 0.0))
+    assert( ! ready(shieldWound = 1))
+    assert( ! ready(cooldownLeft = 1))
+    assert( ! ready(hasScarabs = false))
+    assert( ! ready(nearestAlly = 1.1))
+    assert( ! ready(reaverDist = 5.9))           // foremost hull toward the enemy: no stand order
+    assert( ! ready(isReaver = false))
+  }
+
   test("a squad with a reaver five to twenty tiles behind its centroid waits for it") {
     // Owner order 2026-12-24: centroid-to-nearest-reaver beyond
     // five tiles but inside twenty - the pack pulls back onto its
