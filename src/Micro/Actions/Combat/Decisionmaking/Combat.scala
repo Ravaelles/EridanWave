@@ -52,6 +52,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   // fires on shuffling hulls). Checked in walk().
   private var walkAnchorPixel: Option[Pixel] = None
   private var walkAnchorFrame: Int = 0
+  private var walkYieldCount: Int = 0
   private var settleFramesAccum: Double = 0.0
   private var settleLastTickFrame: Int = Int.MinValue
 
@@ -477,7 +478,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         val dx    = (dest.x - unit.pixel.x).toDouble
         val dy    = (dest.y - unit.pixel.y).toDouble
         val len   = math.max(1.0, math.hypot(dx, dy))
-        val side  = if (unit.id % 2 == 0) 1.0 else -1.0
+        // Side alternates per yield (id parity seeds the first):
+        // a still-blocked side must not repeat forever.
+        val side  = if ((unit.id + walkYieldCount) % 2 == 0) 1.0 else -1.0
+        walkYieldCount += 1
         val aside = Pixel(
           unit.pixel.x + (-dy / len * side * Combat.walkYieldSidestepPx).round.toInt,
           unit.pixel.y + ( dx / len * side * Combat.walkYieldSidestepPx).round.toInt)
@@ -945,7 +949,7 @@ object Combat {
     * and sidesteps (walkYieldSidestepPx perpendicular). Held
     * hulls at their slot (inside the deadband) never yield. */
   val walkStallFrames: Int = 192
-  val walkStallDisplacementPx: Double = 32.0
+  val walkStallDisplacementPx: Double = 128.0
   val walkYieldSidestepPx: Double = 96.0
 
   def walkStalled(displacementPx: Double, destinationDistPx: Double): Boolean =

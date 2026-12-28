@@ -269,11 +269,14 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // destination still past the slot deadband (a hull dressed
     // at its slot never yields).
     assert(Combat.walkStallFrames == 192)
-    assert(Combat.walkStallDisplacementPx == 32.0)
+    assert(Combat.walkStallDisplacementPx == 128.0)
     assert(Combat.walkYieldSidestepPx == 96.0)
     assert(Combat.walkStalled(displacementPx = 0.0, destinationDistPx = 500.0))
-    assert(Combat.walkStalled(displacementPx = 31.9, destinationDistPx = 64.1))
-    assert( ! Combat.walkStalled(displacementPx = 32.0, destinationDistPx = 500.0))
+    assert(Combat.walkStalled(displacementPx = 127.9, destinationDistPx = 64.1))
+    // blob crawl (~48px per window at 0.25px/f) is stalled too -
+    // a healthy walk covers ~750px in the window
+    assert(Combat.walkStalled(displacementPx = 48.0, destinationDistPx = 2000.0))
+    assert( ! Combat.walkStalled(displacementPx = 128.0, destinationDistPx = 500.0))
     assert( ! Combat.walkStalled(displacementPx = 0.0, destinationDistPx = 64.0))
     assert( ! Combat.walkStalled(displacementPx = 0.0, destinationDistPx = 0.0))
     assert( ! Combat.walkStalled(displacementPx = 400.0, destinationDistPx = 5000.0))
