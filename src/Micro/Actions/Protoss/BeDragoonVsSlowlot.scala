@@ -55,7 +55,7 @@ object BeDragoonVsSlowlot extends Action with UnitBehavior {
   /** Minimum firing distance while kiting, in edge tiles: firing
     * point-blank stops the hull (turn + shot) while the zealot
     * keeps closing - volleys only from outside this band. */
-  val slowlotKiteMinFireTiles: Double = 3.0
+  val slowlotKiteMinFireTiles: Double = 3.5
 
   /** Kite-fire kernel (pure numbers for the suite). */
   def slowlotKiteFireApplies(cooldownLeft: Int, distTiles: Double): Boolean =

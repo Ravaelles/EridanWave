@@ -304,7 +304,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       if (technique == Flee && ! squadRetreatForced && fightStartFrame != Int.MinValue && FightOrFlee.fightLatched(
           framesSinceFightStart = With.frame - fightStartFrame,
           threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
-          targetInRange = target.exists(unit.inRangeToAttack))) {
+          targetInRange = target.exists(t => unit.pixelDistanceEdge(t) <= unit.sightPixels))) {
         technique = Fight
       } else {
         fightStartFrame = Int.MinValue

@@ -555,7 +555,12 @@ object FightOrFlee extends Action {
     * while its target stays in weapon reach). */
   val fightLatchFrames: Int = 150
 
-  /** Fight-latch kernel (pure flags for the suite). */
+  /** Fight-latch kernel (pure flags for the suite): the third
+    * term is target-in-SIGHT (Combat seam), not weapon range -
+    * a target kiting at the range edge must not release the
+    * latch mid-duel (1Drag_v_1Drag trace: flip at 4.3 tiles with
+    * the enemy just out of our reach donated the killing
+    * volleys during the retreat latch walk-off). */
   def fightLatched(framesSinceFightStart: Int, threatsRemain: Boolean, targetInRange: Boolean): Boolean =
     framesSinceFightStart < fightLatchFrames && threatsRemain && targetInRange
 

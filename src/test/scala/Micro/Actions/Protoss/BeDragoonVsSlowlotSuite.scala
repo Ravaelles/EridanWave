@@ -12,7 +12,7 @@ class BeDragoonVsSlowlotSuite extends AnyFunSuite {
     // the trigger radius is part of the kernel now.
     assert(BeDragoonVsSlowlot.slowlotKiteMaxHealth == 40)
     assert(BeDragoonVsSlowlot.slowlotKiteTriggerTiles == 3.0)
-    assert(BeDragoonVsSlowlot.slowlotKiteMinFireTiles == 3.0)
+    assert(BeDragoonVsSlowlot.slowlotKiteMinFireTiles == 3.5)
     def kite(totalHealth: Int = 12, nearestMelee: Double = 2.0): Boolean =
       BeDragoonVsSlowlot.slowlotKiteApplies(totalHealth, nearestMelee)
     assert(kite())
@@ -22,10 +22,10 @@ class BeDragoonVsSlowlotSuite extends AnyFunSuite {
     assert( ! kite(nearestMelee = 3.1))
     assert( ! kite(nearestMelee = Double.PositiveInfinity))
     // fire only ready gun at kite distance, never point-blank
-    assert(BeDragoonVsSlowlot.slowlotKiteFireApplies(cooldownLeft = 0, distTiles = 3.0))
+    assert(BeDragoonVsSlowlot.slowlotKiteFireApplies(cooldownLeft = 0, distTiles = 3.5))
     assert(BeDragoonVsSlowlot.slowlotKiteFireApplies(cooldownLeft = 0, distTiles = 4.0))
     assert( ! BeDragoonVsSlowlot.slowlotKiteFireApplies(cooldownLeft = 1, distTiles = 4.0))
-    assert( ! BeDragoonVsSlowlot.slowlotKiteFireApplies(cooldownLeft = 0, distTiles = 2.9))
+    assert( ! BeDragoonVsSlowlot.slowlotKiteFireApplies(cooldownLeft = 0, distTiles = 3.4))
   }
 
   test("the slowlot branch is PvP-only and needs an actual slow zealot") {
