@@ -128,18 +128,16 @@ final class Tactician extends TimedTask {
     def freelancerValue         = freelancers.view.map(_.subjectiveValue).sum
     val freelancerValueInitial  = freelancerValue
 
-    // PvP advantage attack staffing (owner order 2026-12-28):
-    // at ASU > 200 with 20+ combat units the attack squad is
-    // staffed FIRST - defense-first passes used to leave it empty
-    // for hundreds of frames at ASU ~380 (posture Regroup with a
-    // winning army). The normal fill below remains as backstop.
+    // Essential defense pass first (ratio 1.0), then the PvP
+    // advantage attack pick, then additional defenders (0.75)
+    // (review fix): the advantage pick used to run before BOTH
+    // passes and claimed every freelancer (unitsPick utility is
+    // always >= 0), starving essential defense for that cycle;
+    // essential defenders now lock first, attack claims the rest.
     val pvpAdvantageAttack = PvZFightGate.pvpAdvantageAttack
+    squadsDefending.foreach(squad => Assignment.squadsPick(freelancers, Seq(squad._2), 1.0))
     if (pvpAdvantageAttack) Assignment.unitsPick(freelancers, Seq(attackSquad))
-
-    // First satisfy each defense squad
-    // First pass gets essential defenders
-    // Second pass gets additional defenders to be sure
-    Seq(1.0, 0.75).foreach(ratio => squadsDefending.foreach(squad => Assignment.squadsPick(freelancers, Seq(squad._2), ratio)))
+    squadsDefending.foreach(squad => Assignment.squadsPick(freelancers, Seq(squad._2), 0.75))
 
     // Proactive Muta defense with Archon
     if (With.scouting.enemyProximity < 0.5 && MacroFacts.enemyHasShown(Zerg.Mutalisk) && ( ! With.blackboard.wantToAttack() || ! acePilots.hasFleet)) {

@@ -89,11 +89,7 @@ object FightOrFlee extends Action {
     // within fifteen tiles stands and shells instead of chaining
     // retreats home. Scarabless reavers already decided false
     // above and still go reload.
-    decide(true,  "ReaverHold", () => Protoss.Reaver(u) && reaverHoldApplies(
-      shieldsHealthy = u.shieldHealthy,
-      nearestFriendlyCombatTiles = nearestFriendlyCombatTiles(u),
-      nearestEnemyGroundTiles = nearestEnemyGroundTiles(u),
-      nearestEnemyAirTiles = nearestEnemyAirTiles(u)))
+    decide(true,  "ReaverHold", () => reaverHold(u))
 
     // Reaver backline (owner order 2026-12-24): a healthy, loaded
     // Reaver sitting BEHIND the squad centroid (farther from the
@@ -341,6 +337,17 @@ object FightOrFlee extends Action {
     shieldsHealthy && nearestFriendlyCombatTiles <= reaverHoldFriendlyTiles && nearestEnemyGroundTiles > reaverHoldEnemyTiles &&
       nearestEnemyAirTiles > reaverHoldEnemyTiles
 
+  /** Reaver-hold seam (shared with Combat's Fallback guard and
+    * retreat latch, review fix: the latch/Fallback side doors
+    * previously read Backline/Ready but not Hold, so a held
+    * Reaver could still be latch-flipped to Flee). */
+  def reaverHold(unit: FriendlyUnitInfo): Boolean =
+    Protoss.Reaver(unit) && reaverHoldApplies(
+      shieldsHealthy = unit.shieldHealthy,
+      nearestFriendlyCombatTiles = nearestFriendlyCombatTiles(unit),
+      nearestEnemyGroundTiles = nearestEnemyGroundTiles(unit),
+      nearestEnemyAirTiles = nearestEnemyAirTiles(unit))
+
   /** Reaver-backline lines (owner order 2026-12-24). */
   val reaverBacklineMaxShieldWound: Int = 17
   val reaverBacklineMaxCooldown: Int = 5
@@ -362,7 +369,19 @@ object FightOrFlee extends Action {
   /** Reaver-ready kernel (pure numbers for the suite): the hull
     * stands and shells when it is not the foremost friendly
     * combat unit toward the enemy (its nearest-enemy distance is
-    * at least the closest ally's - ties hold the line together). */
+    * at least the closest ally's - ties hold the line together).
+    *
+    * Reaver mechanism matrix (review fix - five mechanisms, one
+    * family): ReaverHold decide (shields whole, ally <=4t, no
+    * enemy <=15t ground/air); ReaverBackline decide (wound<=17,
+    * cd<=5, behind centroid vs enemy main); ReaverReady decide
+    * (wound==0, cd==0, ally<=1t, not foremost - NOT a subset of
+    * Backline, different geometry term); ReaverAlwaysAttackInRange
+    * (fires ready scarabs at hittable enemies <=7.9t even while
+    * retreating, wound<=30); JudgmentModifiers retreat bonus
+    * (wound<=15, cd==0, no >5-range enemy <=14t, battle scale).
+    * Hard decides share Combat guards (Fallback + retreat latch
+    * read Hold/Backline/Ready); soft scale and AAIR compose. */
   def reaverReadyApplies(isReaver: Boolean, shieldWound: Int, cooldownLeft: Int, hasScarabs: Boolean,
                          nearestFriendlyCombatTiles: Double, reaverDistToEnemyTiles: Double,
                          minFriendlyCombatDistToEnemyTiles: Double): Boolean =
@@ -372,26 +391,36 @@ object FightOrFlee extends Action {
 
   /** Reaver-ready seam (shared with Combat's Fallback guard and
     * retreat latch). Local reads only: battle allies for the
-    * shoulder-to-shoulder mate, tracked enemies for frontness. */
+    * shoulder-to-shoulder mate, tracked enemies for frontness.
+    * Cheap gates first (review fix): wounded/cooling/scarabless
+    * hulls - and reavers with no ally in reach - pay no enemy
+    * scans at all. Frontness pool is hittable ground enemies
+    * only (review fix): buildings, flyers and observers the
+    * Reaver cannot trade with neither veto nor advance it. */
   def reaverReady(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Reaver(unit)) return false
+
+    if (unit.shieldWound > reaverReadyMaxShieldWound || unit.cooldownLeft > 0 || unit.scarabs <= 0) return false
 
     val combatAllies = unit.matchups.allies.view
       .filter(a => a.alive && a.unitClass.isWarrior && a.id != unit.id)
       .toSeq
+    val nearestAllyTiles = combatAllies
+      .map(a => unit.pixelDistanceEdge(a) * Maff.inv32)
+      .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+    if (nearestAllyTiles > reaverReadyAllyTiles) return false
+
     def nearestEnemyEdgeTiles(u: UnitInfo): Double =
       u.matchups.enemies.view
-        .filter(_.alive)
+        .filter(e => e.alive && ! e.flying && ! e.unitClass.isBuilding && (u.canAttack(e) || e.canAttack(u)))
         .map(e => u.pixelDistanceEdge(e) * Maff.inv32)
         .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
     reaverReadyApplies(
       isReaver = true,
       shieldWound = unit.shieldWound,
       cooldownLeft = unit.cooldownLeft,
-      hasScarabs = unit.scarabs > 0,
-      nearestFriendlyCombatTiles = combatAllies
-        .map(a => unit.pixelDistanceEdge(a) * Maff.inv32)
-        .reduceOption(_ min _).getOrElse(Double.PositiveInfinity),
+      hasScarabs = true,
+      nearestFriendlyCombatTiles = nearestAllyTiles,
       reaverDistToEnemyTiles = nearestEnemyEdgeTiles(unit),
       minFriendlyCombatDistToEnemyTiles = combatAllies
         .map(nearestEnemyEdgeTiles)

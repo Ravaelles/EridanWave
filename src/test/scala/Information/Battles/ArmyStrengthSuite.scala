@@ -119,13 +119,40 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert(ArmyStrength.scoreWithPeak(ours = 63.75, foe = 0.0, peakFoe = 25.0) == 255.0)
   }
 
-  test("push on advantage: display ASU at least 200 pushes instead of containing (owner order 2026-12-28)") {
+  test("push on advantage: floored ASU over 200 with 15+ combat units pushes instead of containing (owner order 2026-12-28, review fix)") {
+    // Behavior gate reads the reliability-floored vintage like
+    // overwhelming (the display vintage could inflate past 200
+    // from a tiny remembered peak with a handful of hulls).
     assert(ArmyStrength.pushAdvantageMinArmyStrengthUnits == 200.0)
-    assert(ArmyStrength.pushAdvantageApplies(armyStrengthUnits = 200.0))
-    assert(ArmyStrength.pushAdvantageApplies(armyStrengthUnits = 853.0))
-    assert( ! ArmyStrength.pushAdvantageApplies(armyStrengthUnits = 199.9))
-    assert( ! ArmyStrength.pushAdvantageApplies(armyStrengthUnits = 100.0))
-    assert( ! ArmyStrength.pushAdvantageApplies(armyStrengthUnits = 0.0))
+    assert(ArmyStrength.pushAdvantageApplies(armyStrengthUnitsFloored = 200.1, combatUnits = 15))
+    assert(ArmyStrength.pushAdvantageApplies(armyStrengthUnitsFloored = 853.0, combatUnits = 40))
+    assert( ! ArmyStrength.pushAdvantageApplies(armyStrengthUnitsFloored = 200.0, combatUnits = 40))
+    assert( ! ArmyStrength.pushAdvantageApplies(armyStrengthUnitsFloored = 199.9, combatUnits = 40))
+    assert( ! ArmyStrength.pushAdvantageApplies(armyStrengthUnitsFloored = 1000.0, combatUnits = 14))
+    assert( ! ArmyStrength.pushAdvantageApplies(armyStrengthUnitsFloored = 100.0, combatUnits = 40))
+  }
+
+  test("remembered peak is the last reliably scouted size, held through darkness (review fix)") {
+    // Sequence: seen 50 -> seen shrunk 10 -> dark. The stored
+    // peak follows the reliable sightings down (not max-ever),
+    // then holds through the dark stretch.
+    assert(ArmyStrength.rememberedPeak(stored = 0.0, live = 50.0) == 50.0)
+    assert(ArmyStrength.rememberedPeak(stored = 50.0, live = 10.0) == 10.0)
+    assert(ArmyStrength.rememberedPeak(stored = 10.0, live = 0.0) == 10.0)
+    assert(ArmyStrength.rememberedPeak(stored = 10.0, live = 1.9) == 10.0)
+    assert(ArmyStrength.rememberedPeak(stored = 10.0, live = 2.0) == 2.0)
+    assert(ArmyStrength.rememberedPeak(stored = 0.0, live = 0.0) == 0.0)
+  }
+
+  test("PvP advantage latch band: enters above both lines, releases ten points or two hulls below (review fix)") {
+    def band(enemyIsProtoss: Boolean = true, asu: Double = 264.0, combatUnits: Int = 25): (Boolean, Boolean) =
+      ArmyStrength.pvpAdvantageFiresAndReleases(enemyIsProtoss, asu, combatUnits)
+    assert(band() == ((true, false)))
+    assert(band(asu = 195.0) == ((false, false)))   // inside band: latch keeps its side
+    assert(band(asu = 190.0) == ((false, true)))    // release line
+    assert(band(combatUnits = 19) == ((false, false)))
+    assert(band(combatUnits = 18) == ((false, true)))
+    assert(band(enemyIsProtoss = false) == ((false, false)))
   }
 
   test("PvP advantage attack: ASU over 200 with well over twenty combat units attacks (owner order 2026-12-28)") {

@@ -301,7 +301,8 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         framesSinceFleeStart = With.frame - fleeStartFrame,
         threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
         committed = FightOrFlee.committedToStatic(unit) || FightOrFlee.homeLastLine(unit) || FightOrFlee.richArmyHold(unit)
-          || FightOrFlee.reaverReady(unit) || FightOrFlee.suicideVsBuilding(unit) || ! unit.intent.canFlee,
+          || FightOrFlee.reaverReady(unit) || FightOrFlee.reaverHold(unit) || FightOrFlee.reaverBackline(unit)
+          || FightOrFlee.suicideVsBuilding(unit) || ! unit.intent.canFlee,
         isMeleeWarrior = unit.unitClass.melee)
       if (latched) technique = Flee
       else fleeStartFrame = Int.MinValue
@@ -326,7 +327,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       && unit.totalHealth * 3.0 <= unit.matchups.threatsInPixels(96).map(_.damageOnNextHitAgainst(unit)).sum)
     // Fallback potshot steps are retreats by another name: the
     // rich-army hold forbids them outright (owner order 2026-12-25).
-    transition(Fallback,  ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.reaverBackline(unit) && ! FightOrFlee.reaverReady(unit) && unit.isAny(Terran.SiegeTankUnsieged, Terran.Goliath, Protoss.Reaver) && ! unit.airborne)
+    transition(Fallback,  ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.reaverBackline(unit) && ! FightOrFlee.reaverReady(unit) && ! FightOrFlee.reaverHold(unit) && unit.isAny(Terran.SiegeTankUnsieged, Terran.Goliath, Protoss.Reaver) && ! unit.airborne)
     transition(Fallback,
       Protoss.Dragoon(unit) && ! FightOrFlee.richArmyHold(unit)
       && unit.agent.receivedPushPriority() < TrafficPriorities.Shove

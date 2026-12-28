@@ -31,6 +31,19 @@ object Skimulator {
 
   def predict(battle: Battle): Unit = {
 
+    // Zero the team skim totals (review fix): predict accumulates
+    // with += below - safe today (one guarded call per battle,
+    // fresh Battle per cycle), but a future second caller must
+    // not double-count into the peak.
+    battle.teams.foreach(team => {
+      team.skimStrengthTotal    = 0.0
+      team.skimStrengthUnits    = 0.0
+      team.skimStrengthAir      = 0.0
+      team.skimStrengthGround   = 0.0
+      team.skimStrengthVsAir    = 0.0
+      team.skimStrengthVsGround = 0.0
+    })
+
     // Calculate unit distance
     if (battle.isGlobal) {
       // Assume all units are charging from a line at max distance like a dumb cinematic battle

@@ -56,10 +56,11 @@ object Army {
   }
 
   /** Peak update from the skim recompute (Skimulator, global
-    * battles): max of the stored peak and the live foe skim. */
+    * battles): last reliable skim overwrites, dark holds
+    * (ArmyStrength.rememberedPeak). */
   def noteFoeSkim(foeTotal: Double, foeUnits: Double): Unit = {
-    peakFoeTotal = math.max(foeTotal, peakFoeTotal)
-    peakFoeUnits = math.max(foeUnits, peakFoeUnits)
+    peakFoeTotal = ArmyStrength.rememberedPeak(peakFoeTotal, foeTotal)
+    peakFoeUnits = ArmyStrength.rememberedPeak(peakFoeUnits, foeUnits)
   }
 
   def strength: Double =

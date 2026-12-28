@@ -64,6 +64,8 @@ object PvZFightGate {
   private var memoDarkTemplars: Int = 0
   private var memoEnemyObservers: Int = 0
   private var memoEnemyProtoss: Boolean = false
+  private var memoPvpFires: Boolean = false
+  private var memoPvpReleases: Boolean = false
   private var lastVerdict: Boolean = false
 
   /** Per-game memo reset (the Latch itself resets via resetAll). */
@@ -72,14 +74,18 @@ object PvZFightGate {
     memoCombatUnits = 0
     memoArmyStrengthUnits = 100.0
     memoStrengthUnitsFloored = 100.0
+    memoPvpFires = false
+    memoPvpReleases = false
     lastVerdict = false
   }
 
   /** Per-frame input roll shared by the gate verdict and the
-    * overwhelming-advantage read (army-wide reads are O(ours)). */
+    * overwhelming-advantage read (army-wide reads are O(ours)).
+    * The frame stamp lands AFTER the roll (review fix): an
+    * exception mid-roll must not leave a half-computed memo
+    * stamped fresh for the rest of the frame. */
   private def rollMemo(): Unit = {
     if (memoFrame != With.frame) {
-      memoFrame = With.frame
       memoCombatUnits = With.units.ours.count(u => u.alive && u.unitClass.isWarrior)
       memoArmyStrengthUnits = Army.strengthUnitsOrInfinity
       memoStrengthUnitsFloored = Army.strengthUnitsReliable
@@ -94,6 +100,13 @@ object PvZFightGate {
         armyStrengthUnits = memoArmyStrengthUnits)
       memoFires = fires
       memoReleases = releases
+      val (pvpFires, pvpReleases) = Information.Battles.ArmyStrength.pvpAdvantageFiresAndReleases(
+        enemyIsProtoss = memoEnemyProtoss,
+        armyStrengthUnits = memoStrengthUnitsFloored,
+        combatUnits = memoCombatUnits)
+      memoPvpFires = pvpFires
+      memoPvpReleases = pvpReleases
+      memoFrame = With.frame
     }
   }
 
@@ -106,17 +119,19 @@ object PvZFightGate {
     Information.Battles.ArmyStrength.overwhelmingAdvantage(memoCombatUnits, memoStrengthUnitsFloored)
   }
 
+  private val pvpLatch = new Latch
+
   /** PvP advantage attack (owner order 2026-12-28): ASU above
     * two hundred with well over twenty combat units in PvP -
     * SquadAttack forces consensus, Tactician staffs the attack
     * squad ahead of defense passes, the board reads Fight.
-    * Reads the reliability-floored ASU like overwhelming. */
+    * Reads the reliability-floored ASU like overwhelming, and
+    * LATCHES (review fix): enter strictly above both lines,
+    * release at ASU <= 190 or combat units <= 18 - recruitment
+    * and consensus must not yo-yo at the boundary. */
   def pvpAdvantageAttack: Boolean = {
     rollMemo()
-    Information.Battles.ArmyStrength.pvpAdvantageApplies(
-      enemyIsProtoss = memoEnemyProtoss,
-      armyStrengthUnits = memoStrengthUnitsFloored,
-      combatUnits = memoCombatUnits)
+    pvpLatch(1, memoPvpFires, memoPvpReleases)
   }
 
   /** Live combat-unit count (memoized roll shared with the gates

@@ -54,6 +54,15 @@ object ArmyStrength {
     else if (peakFoe >= reliableFoeSkim) score(ours, peakFoe)
     else score(ours, foe)
 
+  /** Peak update (pure numbers for the suite, review fix): a
+    * reliable live skim OVERWRITES the stored peak (last
+    * reliably scouted foe size - a seen-shrunk army replaces the
+    * old maximum); a dark skim below the floor holds the stored
+    * peak. Max-ever conflated the floor flag with size and let a
+    * long-dead army's ghost size pin dark reads forever. */
+  def rememberedPeak(stored: Double, live: Double): Double =
+    if (live >= reliableFoeSkim) live else stored
+
   /** Below this global score the attack squad breaks off, whatever the
     * local sims say: reinforcing a losing side feeds it piecemeal, and
     * fresh units march back out as the score recovers. */
@@ -116,17 +125,39 @@ object ArmyStrength {
   def pvpAdvantageApplies(enemyIsProtoss: Boolean, armyStrengthUnits: Double, combatUnits: Int): Boolean =
     enemyIsProtoss && armyStrengthUnits > pvpAdvantageMinArmyStrengthUnits && combatUnits > pvpAdvantageMinCombatUnits
 
-  /** Push-on-advantage line, in display ArmyStrengthUnits
-    * (owner order 2026-12-28, PurpleWave trace f10651: attack
+  /** Push-on-advantage line, in RELIABILITY-FLOORED mobile score
+    * (review fix: the display vintage inflated by a tiny peak
+    * could trigger PushMain with a handful of hulls - behavior
+    * gates read the floored vintage like overwhelming).
+    * Owner order 2026-12-28, PurpleWave trace f10651: attack
     * squad stood in Walk at its slots for 218f at ASU ~200
     * because safePushing chose ContainArmy at the last-contact
     * point - the army must push on advantage instead of
-    * containing at a stale vicinity). */
+    * containing at a stale vicinity. */
   val pushAdvantageMinArmyStrengthUnits: Double = 200.0
 
-  /** Push-on-advantage kernel (pure numbers for the suite). */
-  def pushAdvantageApplies(armyStrengthUnits: Double): Boolean =
-    armyStrengthUnits >= pushAdvantageMinArmyStrengthUnits
+  /** Push-on-advantage kernel (pure numbers for the suite):
+    * floored score strictly above the line with at least the
+    * overwhelming combat floor fielded. */
+  def pushAdvantageApplies(armyStrengthUnitsFloored: Double, combatUnits: Int): Boolean =
+    armyStrengthUnitsFloored > pushAdvantageMinArmyStrengthUnits && combatUnits >= overwhelmingMinCombatUnits
+
+  /** Advantage-gate matrix (review fix - one home for the vintages):
+    * overwhelming 500/15 floored (all races, consensus+board);
+    * PvP advantage >200/>20 floored (PvP, consensus+staffing+board);
+    * push >200/>=15 floored (all races, march target only);
+    * forcedFight 500/20 DISPLAY (board label only, AttackPosture);
+    * weakPvP <=120 DISPLAY (board label only). Behavior gates
+    * read floored; labels may read display - divergence between
+    * label and behavior is possible only in the dark-peak case
+    * and is accepted there (label steers nothing). */
+
+  /** PvP advantage latch band (review fix): enter strictly above
+    * the attack lines, release ten ASU points or two hulls below
+    * them - recruitment/consensus must not yo-yo at the boundary. */
+  def pvpAdvantageFiresAndReleases(enemyIsProtoss: Boolean, armyStrengthUnits: Double, combatUnits: Int): (Boolean, Boolean) =
+    (enemyIsProtoss && armyStrengthUnits > pvpAdvantageMinArmyStrengthUnits && combatUnits > pvpAdvantageMinCombatUnits,
+      armyStrengthUnits <= pvpAdvantageMinArmyStrengthUnits - 10.0 || combatUnits <= pvpAdvantageMinCombatUnits - 2)
 
   /** DT pressure (owner order 2026-12-27): in PvP with two or
     * more Dark Templars, mobile strength at least 50, and no
