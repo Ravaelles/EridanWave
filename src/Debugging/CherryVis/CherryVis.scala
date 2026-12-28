@@ -237,7 +237,13 @@ object CherryVis {
         g.drawLine(left, y, left + plotW, y)
         val label = tick.toString
         g.setColor(java.awt.Color.BLACK)
-        g.drawString(label, left - g.getFontMetrics.stringWidth(label) - 6, y + 4)
+        // Fixed-width estimate instead of getFontMetrics: the
+        // metrics call crashed the Wine JVM natively at game end
+        // (2026-12-28: bot.log truncated after the sparkline, no
+        // trend files, no trace, no MatchOver - a hard native
+        // death no Java catch can see). 12pt sans ~8px/char fits
+        // the 60px left margin (worst "1000" = 32px).
+        g.drawString(label, left - label.length * 8 - 6, y + 4)
       })
       g.setColor(java.awt.Color.BLACK)
       val stampSeconds = sampledFrames.lastOption.getOrElse(0) / 24
