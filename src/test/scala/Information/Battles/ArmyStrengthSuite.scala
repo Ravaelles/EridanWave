@@ -128,6 +128,22 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert( ! ArmyStrength.pushAdvantageApplies(armyStrengthUnits = 0.0))
   }
 
+  test("PvP advantage attack: ASU over 200 with well over twenty combat units attacks (owner order 2026-12-28)") {
+    // PurpleWave trace: ASU 264-394 with AttackPosture Regroup
+    // for 400-800f stretches (empty attack squad and/or consensus
+    // off) - at this advantage the army pushes, PvP only.
+    assert(ArmyStrength.pvpAdvantageMinArmyStrengthUnits == 200.0)
+    assert(ArmyStrength.pvpAdvantageMinCombatUnits == 20)
+    def adv(enemyIsProtoss: Boolean = true, asu: Double = 264.0, combatUnits: Int = 25): Boolean =
+      ArmyStrength.pvpAdvantageApplies(enemyIsProtoss, asu, combatUnits)
+    assert(adv())
+    assert(adv(asu = 200.1, combatUnits = 21))
+    assert( ! adv(asu = 200.0))
+    assert( ! adv(combatUnits = 20))
+    assert( ! adv(enemyIsProtoss = false))
+    assert( ! adv(asu = 1000.0, combatUnits = 15))
+  }
+
   test("unit counts score like skim, with a seventy floor of their own") {
     assert(ArmyStrength.units(100.0, 100.0) == 100.0)
     assert(ArmyStrength.units(70.0, 50.0) == 140.0)

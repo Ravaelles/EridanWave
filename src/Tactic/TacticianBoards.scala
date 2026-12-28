@@ -55,8 +55,13 @@ object TacticianBoards {
       // is still empty (the DTs ARE the attacking force then; the
       // kernel's empty-mode Regroup would otherwise mask it).
       val dtPressure = PvZFightGate.dtPressure
+      // PvP advantage attack shares both slots (owner order
+      // 2026-12-28): ASU > 200 with 20+ combat units in PvP reads
+      // Fight even while the attack squad is still staffing, and
+      // an empty squad no longer masks it as Regroup.
+      val pvpAdvantage = PvZFightGate.pvpAdvantageAttack
       val posture = AttackPosture.of(
-        mode = if (tactician.attackSquad.units.isEmpty && ! dtPressure) None else Some(tactician.attackSquad.mode),
+        mode = if (tactician.attackSquad.units.isEmpty && ! dtPressure && ! pvpAdvantage) None else Some(tactician.attackSquad.mode),
         fightConsensus = tactician.attackSquad.fightConsensus,
         engaged01 = tactician.attackSquad.engagedUpon01,
         // DT pressure shares the overwhelming slot: both force the
@@ -64,7 +69,7 @@ object TacticianBoards {
         // Forced Fight (same order): display ASU >= 500 with 20+
         // combat units also reads Fight here - label only,
         // consensus keeps its reliability reads in SquadAttack.
-        overwhelming = PvZFightGate.overwhelmingAdvantage || dtPressure ||
+        overwhelming = PvZFightGate.overwhelmingAdvantage || dtPressure || pvpAdvantage ||
           AttackPosture.forcedFightApplies(
             armyStrengthUnits = Information.Battles.Army.strengthUnits,
             combatUnits = PvZFightGate.combatUnits),

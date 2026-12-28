@@ -106,6 +106,19 @@ object PvZFightGate {
     Information.Battles.ArmyStrength.overwhelmingAdvantage(memoCombatUnits, memoStrengthUnitsFloored)
   }
 
+  /** PvP advantage attack (owner order 2026-12-28): ASU above
+    * two hundred with well over twenty combat units in PvP -
+    * SquadAttack forces consensus, Tactician staffs the attack
+    * squad ahead of defense passes, the board reads Fight.
+    * Reads the reliability-floored ASU like overwhelming. */
+  def pvpAdvantageAttack: Boolean = {
+    rollMemo()
+    Information.Battles.ArmyStrength.pvpAdvantageApplies(
+      enemyIsProtoss = memoEnemyProtoss,
+      armyStrengthUnits = memoStrengthUnitsFloored,
+      combatUnits = memoCombatUnits)
+  }
+
   /** Live combat-unit count (memoized roll shared with the gates
     * above): the posture board's forced-Fight read pairs display
     * ASU with hulls, not supply (owner order 2026-12-27). */

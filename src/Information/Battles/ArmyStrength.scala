@@ -101,6 +101,21 @@ object ArmyStrength {
   def overwhelmingAdvantage(combatUnits: Int, armyStrengthUnits: Double): Boolean =
     combatUnits >= overwhelmingMinCombatUnits && armyStrengthUnits >= overwhelmingMinArmyStrengthUnits
 
+  /** PvP advantage-attack lines (owner order 2026-12-28,
+    * PurpleWave trace: ASU 264 with posture Regroup - the army
+    * sat containing instead of pushing at 2-4x strength): in PvP
+    * at mobile score above two hundred with well over twenty
+    * combat units fielded, the army attacks - consensus forced,
+    * attack squad staffed, posture Fight. */
+  val pvpAdvantageMinArmyStrengthUnits: Double = 200.0
+  val pvpAdvantageMinCombatUnits: Int = 20
+
+  /** PvP advantage-attack kernel (pure numbers for the suite):
+    * strictly above both lines (owner wording "ponad 200" /
+    * "grubo ponad 20"). */
+  def pvpAdvantageApplies(enemyIsProtoss: Boolean, armyStrengthUnits: Double, combatUnits: Int): Boolean =
+    enemyIsProtoss && armyStrengthUnits > pvpAdvantageMinArmyStrengthUnits && combatUnits > pvpAdvantageMinCombatUnits
+
   /** Push-on-advantage line, in display ArmyStrengthUnits
     * (owner order 2026-12-28, PurpleWave trace f10651: attack
     * squad stood in Walk at its slots for 218f at ASU ~200

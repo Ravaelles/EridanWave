@@ -4,6 +4,7 @@ import Information.Counting.MacroCounter
 import Information.Geography.Types.Base
 import Lifecycle.With
 import Macro.Facts.MacroFacts
+import Micro.Actions.Combat.Decisionmaking.PvZFightGate
 import Mathematics.Maff
 import Performance.Tasks.TimedTask
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
@@ -127,6 +128,14 @@ final class Tactician extends TimedTask {
     def freelancerValue         = freelancers.view.map(_.subjectiveValue).sum
     val freelancerValueInitial  = freelancerValue
 
+    // PvP advantage attack staffing (owner order 2026-12-28):
+    // at ASU > 200 with 20+ combat units the attack squad is
+    // staffed FIRST - defense-first passes used to leave it empty
+    // for hundreds of frames at ASU ~380 (posture Regroup with a
+    // winning army). The normal fill below remains as backstop.
+    val pvpAdvantageAttack = PvZFightGate.pvpAdvantageAttack
+    if (pvpAdvantageAttack) Assignment.unitsPick(freelancers, Seq(attackSquad))
+
     // First satisfy each defense squad
     // First pass gets essential defenders
     // Second pass gets additional defenders to be sure
@@ -170,7 +179,7 @@ final class Tactician extends TimedTask {
     // On UMS maps there are no bases to defend and no macro call to attack,
     // so the squad would starve: units stay squadless with UmsMode termini and
     // nobody (HuntContact, detectors, formations) owns them. Staff it anyway.
-    if ((With.blackboard.wantToAttack() || With.umsMode) && (With.blackboard.yoloing() || freelancerValue >= freelancerValueInitial * .7)) {
+    if (((With.blackboard.wantToAttack() || pvpAdvantageAttack) || With.umsMode) && (With.blackboard.yoloing() || pvpAdvantageAttack || freelancerValue >= freelancerValueInitial * .7)) {
       val attackQualities = attackSquad.qualityCounter.qualitiesEnemy
       // Let's set the attack squad up for success
       if (MacroFacts.enemyHasShown(Terran.MachineShop, Terran.Vulture, Terran.SpiderMine, Terran.SiegeTankUnsieged, Terran.SiegeTankSieged)) {
