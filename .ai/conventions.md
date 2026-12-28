@@ -206,3 +206,16 @@ machinery and fix nothing retroactively.
     entry credit at perform entry (the DuelCommit/BeDarkTemplar
     pattern) and re-act only on real claims; single-leg brains
     whose class name IS the behavior are exempt by definition.
+46. **Losing streaks are incidents, not weather.** Two consecutive
+    losses against top-tier bots (Stardust, Monster, PurpleWave,
+    adias, Dragon) force a reaction: analyze the probable cause
+    from traces/metrics FIRST, then report to the owner that the
+    streak is happening and what the analysis found - before
+    more feature work ships on top of it. A loss against a
+    non-top-tier bot (Steamhammer, Crona class) is a RED FLAG
+    that must be looked into, not shrugged off as variance.
+    Streaks noticed late are un-diagnosable (the regressing
+    commit gets buried under later work), so the check happens
+    the moment the second loss lands, not at session end.
+    Owner order 2026-12-28, after a long losing run went
+    unremarked while further behavior changes kept shipping.

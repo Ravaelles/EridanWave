@@ -871,13 +871,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   }
 
   protected def engage(): Boolean = {
-    // Zealot cohesion leash in the fight (owner order 2026-12-28,
-    // extended from walk()): a zealot beyond six tiles from its
-    // nearest dragoon rendezvouses instead of charging/settling
-    // alone - audit of the walk-only leash showed the long
-    // separations riding the Engage technique, not Walk.
-    if (zealotLeash()) return true
-
+    // NOTE (owner order 2026-12-28, regression): the zealot leash
+    // deliberately does NOT preempt engage() - a charging zealot
+    // is SUPPOSED to outrun the dragoon ball by more than six
+    // tiles; rendezvousing it mid-charge (the e8e4c4f88 extension)
+    // turned zealots back before contact in game after game.
+    // Cohesion is enforced in Walk transit only, where the
+    // original stranding incident lived.
     if (unit.ready) {
       breakFormationToAttack  = unit.formationEngage.isEmpty
       breakFormationToAttack ||= target.exists(targ =>
