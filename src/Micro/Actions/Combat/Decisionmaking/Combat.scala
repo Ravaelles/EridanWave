@@ -42,6 +42,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   var trapped               : Boolean = _
   private var fleeStartFrame: Int = Int.MinValue
   private var fightStartFrame: Int = Int.MinValue
+  private var lastSeenAttackFrame: Int = Int.MinValue
   // Settle-episode clock (owner order 2026-12-27): ticks only while
   // the settle posture is actually held (see updateSettleClock in
   // perform) - never during marches, retreats or other brains, so a
@@ -268,12 +269,36 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     hasSpacetimeToPoke    = framesToPokeTarget.exists(_ < framesUntilShot) && unit.agent.perch.pixel.forall(p => ! unit.matchups.threats.exists(t => t.inRangeToAttack(unit, p.project(t.pixel, 16))))
     lazy val safePassage  = unit.matchups.ignorant || unit.topSpeedTransported >= 0.9 * group.meanTopSpeed && unit.matchups.pixelsToThreatRange.forall(_ > 32 * ?(unit.agent.receivedPushPriority() < TrafficPriorities.Bump, 2, 16))
 
+    val squadRetreatForced = unit.squad.exists(_.retreatForcedFrame >= With.frame - 1)
+
+    // Volley refresh (owner order 2026-12-28, 1Drag_v_1Drag audit):
+    // track lastFrameStartingAttack by CHANGE, not by equality
+    // with the perform frame - tracking updates and agency
+    // performs are not same-frame aligned, so == frame can stay
+    // dead forever and the latch below expired mid-duel. The
+    // recorded shot frame itself is the refresh point.
+    if (unit.lastFrameStartingAttack != lastSeenAttackFrame && unit.lastFrameStartingAttack > 0) {
+      lastSeenAttackFrame = unit.lastFrameStartingAttack
+      fightStartFrame = unit.lastFrameStartingAttack
+    }
+
     technique =
             if ( ! unit.canMove)                                    Fight
       else  if (unit.agent.shouldFight && target.isDefined)         Fight
       else  if (FightOrFlee.committedToStatic(unit))               Fight
       else  if (FightOrFlee.suicideVsBuilding(unit))               Fight
       else  if (safePassage && target.exists(unit.inRangeToAttack)) Fight
+      // Engagement latch also holds Walk (owner order 2026-12-28):
+      // safePassage walked the hull off mid-duel while the enemy
+      // sat in sight just outside weapon reach - every walk frame
+      // also reset fightStartFrame below, so the Flee rescue never
+      // saw the engagement. An exchanging duel is Fight until the
+      // volleys actually stop (latch floor) or the target leaves
+      // sight; a squad-forced retreat still outranks it.
+      else  if (fightStartFrame != Int.MinValue && ! squadRetreatForced && FightOrFlee.fightLatched(
+          framesSinceFightStart = With.frame - fightStartFrame,
+          threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
+          targetInRange = target.exists(t => unit.pixelDistanceEdge(t) <= unit.sightPixels))) Fight
       else  if (safePassage)                                        Walk
       else  if (FightOrFlee.richArmyHold(unit))                     Walk
       else  if ( ! unit.intent.canFlee)                             Walk
@@ -287,7 +312,8 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // (committed branches above selection already excluded).
     // Below density the army is dispersed by definition and no
     // global retreat is forced (retreatPropagates kernel).
-    val squadRetreatForced = unit.squad.exists(_.retreatForcedFrame >= With.frame - 1)
+    // (squadRetreatForced computed above, before technique selection,
+    // so the engagement latch in the selection chain can read it.)
 
     // Fight latch (owner order 2026-12-28): mirror of the retreat
     // latch below - a hull in an ongoing engagement (target in
@@ -303,8 +329,8 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // is still exchanging fire every <=150f is one engagement,
     // however long it runs; the 150f floor from first contact
     // alone expired mid-duel at even HP and the flip donated the
-    // killing volleys).
-    if (unit.lastFrameStartingAttack == With.frame) fightStartFrame = With.frame
+    // killing volleys). The refresh itself lives above technique
+    // selection (change-tracked, not frame-equality).
 
     // Fight latch (owner order 2026-12-28): mirror of the retreat
     if (technique == Fight) {
@@ -388,6 +414,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       Protoss.Dragoon(unit) && ! FightOrFlee.richArmyHold(unit)
       && unit.agent.receivedPushPriority() < TrafficPriorities.Shove
       && unit.matchups.targetNearest.exists(unit.inRangeToAttack)
+      // Non-empty imminent set required (owner order 2026-12-28,
+      // 1Drag_v_1Drag trace f247: enemy gun just fired, nobody
+      // reaches us inside the potshot window, vacuous forall read
+      // "all closers" and Fallback stepped the hull away mid-duel
+      // for 50 frames - latch bypassed entirely, since it only
+      // rescues the Flee branch).
+      && unit.matchups.threatsInFrames(unit.unitClass.framesToPotshot + 9).nonEmpty
       && unit.matchups.threatsInFrames(unit.unitClass.framesToPotshot + 9).forall(_.isAny(Terran.Vulture, IsSpeedlot, Zerg.Zergling)))
     transition(Fallback,  unit.isAny(Protoss.Archon, Protoss.Zealot) && ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
       && Combat.zealotFallbackApplies(
