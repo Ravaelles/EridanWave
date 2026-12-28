@@ -77,6 +77,31 @@ class JudgmentModifiersSuite extends AnyFunSuite {
     assert( ! JudgmentModifiers.vultureHoldApplies(cooldownLeft = 8, cooldownMax = 15, wound = 35, nearestSiegedTankGroundTiles = Double.PositiveInfinity, nearestVultureTiles = 10.1))
   }
 
+  test("dragoon vs vultures: healthy shields and no tank inside fourteen tiles buys seventy percent (owner order 2026-12-28)") {
+    // The generic hold above arms too rarely for dragoons (its
+    // cooldown half-cycle and wound line switch it off mid-fight:
+    // Crona f17325-17545 Fight/Retreat/Settle flicker). The dragoon
+    // path drops the cooldown term, keys on shields standing
+    // (>= 10, not wound <= 35), vetoes on ANY siege tank within
+    // fourteen ground tiles, and scales positive retreat bars by
+    // 1/1.7 - the fight side up seventy percent.
+    assert(JudgmentModifiers.dragoonVultureBonus == 0.7)
+    assert(Math.abs(JudgmentModifiers.dragoonVultureScale - 1.0 / 1.7) < 1e-9)
+    assert(JudgmentModifiers.dragoonVultureShieldLine == 10)
+    assert(JudgmentModifiers.dragoonVultureTankGroundTiles == 14.0)
+    assert(JudgmentModifiers.dragoonVultureAggressionApplies(isDragoon = true, shields = 10, nearestTankGroundTiles = Double.PositiveInfinity, nearestVultureTiles = 10.0))
+    assert(JudgmentModifiers.dragoonVultureAggressionApplies(isDragoon = true, shields = 80, nearestTankGroundTiles = 14.1, nearestVultureTiles = 0.0))
+    // each veto flips it off: shields spent, tank inside the
+    // fourteen, no vulture near, or not a dragoon at all
+    assert( ! JudgmentModifiers.dragoonVultureAggressionApplies(isDragoon = true, shields = 9, nearestTankGroundTiles = Double.PositiveInfinity, nearestVultureTiles = 0.0))
+    assert( ! JudgmentModifiers.dragoonVultureAggressionApplies(isDragoon = true, shields = 80, nearestTankGroundTiles = 14.0, nearestVultureTiles = 0.0))
+    assert( ! JudgmentModifiers.dragoonVultureAggressionApplies(isDragoon = true, shields = 80, nearestTankGroundTiles = Double.PositiveInfinity, nearestVultureTiles = 10.1))
+    assert( ! JudgmentModifiers.dragoonVultureAggressionApplies(isDragoon = false, shields = 80, nearestTankGroundTiles = Double.PositiveInfinity, nearestVultureTiles = 0.0))
+    // composition: the dragoon scale flows through the same
+    // retreat-bar product as the generic hold
+    assert(Math.abs(JudgmentModifiers.retreatBarScale(1.0, JudgmentModifiers.dragoonVultureScale, 1.0) - 1.0 / 1.7) < 1e-9)
+  }
+
   test("choke penalty: base 0.15 plus narrowness-scaled 0.15, clamped at five tiles") {
     // owner order 2026-12-23: 0.25+0.25 was too strong - now 0.15 base
     // plus at most 0.15 extra for narrow passages

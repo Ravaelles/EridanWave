@@ -4,7 +4,7 @@ import Debugging.Visualizations.Colors
 import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.Basic.Gather
-import ProxyBwapi.Races.{Terran, Zerg}
+import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.?
 import Utilities.Time.{Minutes, Seconds}
@@ -44,8 +44,12 @@ object JudgmentModifiers {
     val richScale = retreatScale(With.self.supplyUsed200, With.self.minerals)
     // A zeroed rich scale stays zero whatever the vulture seam says:
     // skip its enemy scans entirely in that regime.
+    val (genericVultureHold, dragoonVultureAggression) =
+      if (richScale == 0.0) (false, false) else vultureHoldKinds(battle)
     val vultureScale =
-      if (richScale == 0.0) 1.0 else if (vultureHoldApplies(battle)) vultureHoldScale else 1.0
+      if (dragoonVultureAggression) dragoonVultureScale
+      else if (genericVultureHold) vultureHoldScale
+      else 1.0
     // Matchup retreat penalties (RetreatPenalties, one home): the
     // fight evaluation gives up a fraction, which reads back as
     // amplified positive (retreat-driving) bars - PvP early and far
@@ -135,25 +139,57 @@ object JudgmentModifiers {
   def outrangesVulture(rangePx: Double): Boolean =
     rangePx > Terran.Vulture.pixelRangeGround
 
-  /** Battle seam: any ranged warrior of ours in this battle meets
-    * the hold conditions (swing nearly ready, healthy, Vulture
-    * near, no sieged tank close behind it). Guarded on a Terran
-    * enemy first so non-TvX battles pay no scans. */
-  private def vultureHoldApplies(battle: Battle): Boolean = {
-    if ( ! With.enemies.exists(_.isTerran)) return false
+  /** Dragoon-vs-Vulture aggression (owner order 2026-12-28): in
+    * PvT the judgment was drastically too cautious against
+    * unsupported Vultures (trace f17325-17545: Fight/Retreat/
+    * Settle/Fallback flicker while dragoons outranged the
+    * harassers) - the generic hold above rarely armed (its
+    * cooldown half-cycle and wound line switch it off half the
+    * fight). A dragoon holding at least this many shields, with
+    * no enemy siege tank (sieged or unsieged) inside fourteen
+    * ground tiles and a vulture inside the usual ten, gets the
+    * fight side of the retreat evaluation up seventy percent:
+    * positive retreat bars survive at 1/1.7. No cooldown term -
+    * a healthy dragoon body-blocks and trades through its cycle. */
+  val dragoonVultureBonus: Double = 0.7
+  val dragoonVultureScale: Double = 1.0 / (1.0 + dragoonVultureBonus)
+
+  /** Shield line for the dragoon aggression, in current shields. */
+  val dragoonVultureShieldLine: Int = 10
+
+  /** Tank stand-off for the dragoon aggression, in ground tiles:
+    * any enemy siege tank this close (or closer) vetoes it. */
+  val dragoonVultureTankGroundTiles: Double = 14.0
+
+  /** Dragoon-aggression kernel (pure numbers for the suite). */
+  def dragoonVultureAggressionApplies(isDragoon: Boolean, shields: Int, nearestTankGroundTiles: Double, nearestVultureTiles: Double): Boolean =
+    isDragoon &&
+      shields >= dragoonVultureShieldLine &&
+      nearestTankGroundTiles > dragoonVultureTankGroundTiles &&
+      nearestVultureTiles <= vultureHoldRangeTiles
+
+  /** Battle seam: (generic vulture hold, dragoon aggression) -
+    * any qualifying holder of ours in this battle arms the
+    * corresponding retreat-bar scale in apply() above. Guarded
+    * on a Terran enemy first so non-TvX battles pay no scans. */
+  private def vultureHoldKinds(battle: Battle): (Boolean, Boolean) = {
+    if ( ! With.enemies.exists(_.isTerran)) return (false, false)
 
     // Materialized once (review fix): as views, both pools re-filtered
     // the whole enemy buffer per holder inside the exists below.
     val siegedTanks = With.units.enemy.view.filter(e => e.alive && Terran.SiegeTankSieged(e)).toSeq
+    val tanks = With.units.enemy.view.filter(e => e.alive && e.unitClass.isTank).toSeq
     val vultures = With.units.enemy.view.filter(e => e.alive && Terran.Vulture(e)).toSeq
-    if (vultures.isEmpty) return false
+    if (vultures.isEmpty) return (false, false)
+
+    val holders = battle.us.units.view.flatMap(_.friendly).toSeq
 
     // Holder pool (review fix M5): GROUND ranged warriors only -
     // the doctrine is a ground duelist trading volleys; flying
     // holders (mutalisk/corsair) must not dampen the battle's
     // retreat bars. (Application stays battle-scoped: that is the
     // PurpleWave judgment shape - modifiers are per-battle.)
-    battle.us.units.view.flatMap(_.friendly).exists(holder =>
+    val genericHold = holders.exists(holder =>
       holder.unitClass.isWarrior && ! holder.flying && holder.unitClass.ranged && ! holder.unitClass.isBuilding
         && outrangesVulture(holder.pixelRangeGround) && vultureHoldApplies(
         cooldownLeft = holder.cooldownLeft,
@@ -161,6 +197,18 @@ object JudgmentModifiers {
         wound = if (holder.unitClass.maxShields > 0) holder.shieldWound else holder.unitClass.maxTotalHealth - holder.totalHealth,
         nearestSiegedTankGroundTiles = siegedTanks.map(t => t.tile.groundTiles(holder.pixel).toDouble).reduceOption(_ min _).getOrElse(Double.PositiveInfinity),
         nearestVultureTiles = vultures.map(v => holder.pixelDistanceEdge(v) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)))
+
+    // Dragoon aggression pool: dragoons only, shields standing,
+    // and no enemy siege tank of either stance inside fourteen
+    // ground tiles behind the hull (owner order 2026-12-28).
+    val dragoonAggression = holders.exists(holder =>
+      Protoss.Dragoon(holder) && dragoonVultureAggressionApplies(
+        isDragoon = true,
+        shields = holder.shieldPoints,
+        nearestTankGroundTiles = tanks.map(t => t.tile.groundTiles(holder.pixel).toDouble).reduceOption(_ min _).getOrElse(Double.PositiveInfinity),
+        nearestVultureTiles = vultures.map(v => holder.pixelDistanceEdge(v) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)))
+
+    (genericHold, dragoonAggression)
   }
 
   private def modifyTarget  (value: Double): Option[JudgmentModifier] = Some(JudgmentModifier(targetDelta     = value))
