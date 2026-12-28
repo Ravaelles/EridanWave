@@ -100,6 +100,17 @@ class CherryVisSuite extends AnyFunSuite {
     assert(long.head == 0 && long(1) == 90 && long.last == 1800)
   }
 
+  test("trend png y axis: shared scale ceilinged to 100-unit ticks with labels (owner order 2026-12-28)") {
+    assert(Debugging.CherryVis.CherryVis.trendYTick == 100)
+    assert(Debugging.CherryVis.CherryVis.sharedAxisMax(supplyMax = 0, armyMax = 0) == 100)
+    assert(Debugging.CherryVis.CherryVis.sharedAxisMax(supplyMax = 200, armyMax = 100) == 200)
+    assert(Debugging.CherryVis.CherryVis.sharedAxisMax(supplyMax = 190, armyMax = 853) == 900)
+    assert(Debugging.CherryVis.CherryVis.sharedAxisMax(supplyMax = 100, armyMax = 100) == 100)
+    assert(Debugging.CherryVis.CherryVis.sharedAxisMax(supplyMax = 101, armyMax = 0) == 200)
+    assert(Debugging.CherryVis.CherryVis.yAxisTicks(axisMax = 300) == Seq(0, 100, 200, 300))
+    assert(Debugging.CherryVis.CherryVis.yAxisTicks(axisMax = 100) == Seq(0, 100))
+  }
+
   test("buildings never record a first-seen (owner order)") {
     assert( ! Debugging.CherryVis.CherryVis.shouldRecordFirstSeen(isBuilding = true))
     assert(Debugging.CherryVis.CherryVis.shouldRecordFirstSeen(isBuilding = false))

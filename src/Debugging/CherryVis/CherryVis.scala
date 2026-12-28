@@ -105,6 +105,24 @@ object CherryVis {
     (0 until width).map(col => if (ticks.contains(col)) '|' else ' ').mkString
   }
 
+  /** Y-axis tick step for trend.png, in units (owner order
+    * 2026-12-28): labels every 100 so army-strength thresholds
+    * (100 even, 120 weak-PvP, 500 forced-fight) read off the chart. */
+  val trendYTick: Int = 100
+
+  /** Shared Y-axis maximum (pure numbers for the suite): both
+    * series draw on ONE true-value scale ceilinged to the tick -
+    * no per-series normalization, so a line's height IS its value. */
+  def sharedAxisMax(supplyMax: Int, armyMax: Int): Int = {
+    val peak = math.max(trendYTick, math.max(supplyMax, armyMax))
+    ((peak + trendYTick - 1) / trendYTick) * trendYTick
+  }
+
+  /** Y-axis tick values (pure numbers for the suite): every tick
+    * from 0 to the axis maximum inclusive. */
+  def yAxisTicks(axisMax: Int): Seq[Int] =
+    (0 to axisMax by trendYTick).toSeq
+
   /** X-axis label seconds (pure numbers for the suite, owner order
     * 2026-12-26): labels every 30 seconds, widening the step when
     * the plot is too narrow for 30s spacing (min 44px per label). */
@@ -146,8 +164,9 @@ object CherryVis {
   /** End-of-game trend files (owner order): trend.csv / trend.json
     * (UTF-8 - block glyphs and labels survive, unlike Wine stdout)
     * plus trend.png, a two-line chart (supplyUsed200 blue,
-    * ArmyStrengthUnits red, each normalized to its own max) drawn
-    * with JDK Graphics2D - no chart library, zero plugin weight.
+    * ArmyStrengthUnits red, both on one shared true-value scale
+    * with y-axis labels every 100 units) drawn with JDK
+    * Graphics2D - no chart library, zero plugin weight.
     * Never throws into onEnd. */
   def writeTrendFiles(directory: String): Unit = {
     val dir = new java.io.File(directory)
@@ -206,13 +225,21 @@ object CherryVis {
       g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
       g.setColor(java.awt.Color.WHITE)
       g.fillRect(0, 0, width, height)
-      g.setColor(java.awt.Color.LIGHT_GRAY)
-      for (i <- 0 to 4) {
-        val y = top + plotH * i / 4
-        g.drawLine(left, y, left + plotW, y)
-      }
-      g.setColor(java.awt.Color.BLACK)
+      def safeMax(series: Seq[Int]): Int = if (series.isEmpty) 0 else series.max
+      // One shared true-value scale (owner order 2026-12-28):
+      // gridlines + labels every 100 units, so thresholds read
+      // directly (100 even, 120 weak-PvP, 500 forced-fight).
+      val axisMax = sharedAxisMax(safeMax(supply), safeMax(army))
       g.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 12))
+      yAxisTicks(axisMax).foreach(tick => {
+        val y = top + plotH - (tick.toDouble / axisMax * plotH).toInt
+        g.setColor(java.awt.Color.LIGHT_GRAY)
+        g.drawLine(left, y, left + plotW, y)
+        val label = tick.toString
+        g.setColor(java.awt.Color.BLACK)
+        g.drawString(label, left - g.getFontMetrics.stringWidth(label) - 6, y + 4)
+      })
+      g.setColor(java.awt.Color.BLACK)
       val stampSeconds = sampledFrames.lastOption.getOrElse(0) / 24
       // X labels every 30 seconds (owner order 2026-12-26), step
       // widened by the kernel when the plot is too narrow for 30s.
@@ -223,7 +250,7 @@ object CherryVis {
       }
       def drawSeries(series: Seq[Int], color: java.awt.Color): Unit = {
         if (series.isEmpty) return
-        val maxValue = math.max(1, series.max)
+        val maxValue = axisMax
         g.setColor(color)
         g.setStroke(new java.awt.BasicStroke(2.0f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND))
         if (series.size == 1) {
@@ -245,12 +272,11 @@ object CherryVis {
       drawSeries(army, new java.awt.Color(220, 38, 38))
       g.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 13))
       g.setColor(new java.awt.Color(37, 99, 235))
-      def safeMax(series: Seq[Int]): Int = if (series.isEmpty) 0 else series.max
       g.drawString(s"supplyUsed200 (max ${safeMax(supply)})", left, 18)
       g.setColor(new java.awt.Color(220, 38, 38))
       g.drawString(s"armyStrengthUnits (max ${safeMax(army)})", left + 240, 18)
       g.setColor(java.awt.Color.BLACK)
-      g.drawString("each line normalized to its own max", left, height - 8)
+      g.drawString("both series on one shared scale (y ticks every 100)", left, height - 8)
     } finally {
       g.dispose()
     }
