@@ -1031,7 +1031,17 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         unit.agent.forces.put(Forces.leaving, Force(0.0, 0.0))
         unit.agent.forces.put(Forces.threat, Force(0.0, 0.0))
         val urgency01 = Math.max(0.0, (unit.cooldownMaxAirGround - unit.cooldownLeft).toDouble / (unit.cooldownMaxAirGround))
-        applyForce(Forces.target, Potential.towardsTarget(unit) * urgency01)
+        // Plant means STOP vs melee closers (owner order
+        // 2026-12-28, Drag_v_LingsUpg audit): drifting toward a
+        // zergling with urgency force brought contact BEFORE the
+        // gun was ready and donated free hits while the hull
+        // holds-but-never-shoots in the owner's Steamhammer
+        // traces. Vs melee targets the plant stands truly still;
+        // the charge branch fires the moment the gun is ready.
+        // Ranged targets keep the drift (closes the race gap).
+        if ( ! target.exists(_.unitClass.melee)) {
+          applyForce(Forces.target, Potential.towardsTarget(unit) * urgency01)
+        }
         moveForcefully()
       } else {
         reposition()
