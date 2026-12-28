@@ -260,6 +260,25 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! Combat.walkSlotHeld(5000.0))
   }
 
+  test("a walking hull that barely moves for eight seconds past its deadband yields sideways (owner order 2026-12-28)") {
+    // PurpleWave trace: a dragoon pair stood in bare Fight/Walk
+    // for 832 frames while the army advanced - head-on slot or
+    // barrier deadlock, and the Walk leg (unlike Settle) had no
+    // timeout at all. The watchdog fires only when BOTH terms
+    // hold: displacement under one tile over the window AND the
+    // destination still past the slot deadband (a hull dressed
+    // at its slot never yields).
+    assert(Combat.walkStallFrames == 192)
+    assert(Combat.walkStallDisplacementPx == 32.0)
+    assert(Combat.walkYieldSidestepPx == 96.0)
+    assert(Combat.walkStalled(displacementPx = 0.0, destinationDistPx = 500.0))
+    assert(Combat.walkStalled(displacementPx = 31.9, destinationDistPx = 64.1))
+    assert( ! Combat.walkStalled(displacementPx = 32.0, destinationDistPx = 500.0))
+    assert( ! Combat.walkStalled(displacementPx = 0.0, destinationDistPx = 64.0))
+    assert( ! Combat.walkStalled(displacementPx = 0.0, destinationDistPx = 0.0))
+    assert( ! Combat.walkStalled(displacementPx = 400.0, destinationDistPx = 5000.0))
+  }
+
   test("minority zealots hold back only while no dragoon has engaged yet (owner order 2026-12-27)") {
     def hold(zealots: Int = 2, warriors: Int = 10, onCooldown: Int = 0, attackOrdered: Int = 0) =
       Combat.zealotHoldBackApplies(zealots = zealots, combatUnits = warriors,

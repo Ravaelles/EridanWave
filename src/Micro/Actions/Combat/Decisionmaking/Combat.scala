@@ -45,6 +45,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   // the settle posture is actually held (see updateSettleClock in
   // perform) - never during marches, retreats or other brains, so a
   // long approach cannot spend the dressing budget before arrival.
+  // Walk-progress watchdog anchor (owner order 2026-12-28,
+  // PurpleWave trace: dragoon pairs stood in bare Fight/Walk for
+  // 832 frames while the army advanced - head-on slot/barrier
+  // deadlock with no timeout on the Walk leg, and Unstick never
+  // fires on shuffling hulls). Checked in walk().
+  private var walkAnchorPixel: Option[Pixel] = None
+  private var walkAnchorFrame: Int = 0
   private var settleFramesAccum: Double = 0.0
   private var settleLastTickFrame: Int = Int.MinValue
 
@@ -443,12 +450,55 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     unit.unready
   }
 
+  /** Walk progress watchdog (owner order 2026-12-28): every
+    * walkStallFrames the hull's displacement is judged - barely
+    * moved while its destination still sits past the slot
+    * deadband means deadlock (head-on slot swap, barrier wedge),
+    * and the Walk leg has no other timeout (Settle's releases
+    * charge; Walk just stands - PurpleWave dragoon pair, 832
+    * bare-Fight frames). Yield = perpendicular sidestep (side by
+    * hull-id parity, so a facing pair parts deterministically),
+    * then the normal slot walk resumes from the new anchor. */
+  protected def walkStallYield(): Boolean = {
+    val dest     = unit.agent.destinationNext()
+    val destDist = unit.pixelDistanceCenter(dest)
+    val now      = With.frame
+    if (walkAnchorPixel.isEmpty) {
+      walkAnchorPixel = Some(unit.pixel)
+      walkAnchorFrame = now
+      false
+    } else if (now - walkAnchorFrame >= Combat.walkStallFrames) {
+      val displacement = unit.pixel.pixelDistance(walkAnchorPixel.get)
+      val stalled      = Combat.walkStalled(displacement, destDist)
+      walkAnchorPixel  = Some(unit.pixel)
+      walkAnchorFrame  = now
+      if ( ! stalled) false
+      else {
+        val dx    = (dest.x - unit.pixel.x).toDouble
+        val dy    = (dest.y - unit.pixel.y).toDouble
+        val len   = math.max(1.0, math.hypot(dx, dy))
+        val side  = if (unit.id % 2 == 0) 1.0 else -1.0
+        val aside = Pixel(
+          unit.pixel.x + (-dy / len * side * Combat.walkYieldSidestepPx).round.toInt,
+          unit.pixel.y + ( dx / len * side * Combat.walkYieldSidestepPx).round.toInt)
+        val sidestep = aside.traversiblePixel(unit).clamp(32)
+        unit.agent.act("WalkYield")
+        unit.agent.decision.set(sidestep)
+        Commander.move(unit)
+        true
+      }
+    } else false
+  }
+
   protected def walk(): Boolean = {
     unit.agent.shouldFight = true // This encourages the unit to use its forward formation rather than its retreat formation
     unit.agent.fightReason = "Walking"
 
     unit.agent.perch.clear() // We're not picking a fight just yet
-    if (unit.intent.canSneak) {
+    if (walkStallYield()) {
+      // Sidestep order issued inside; the watchdog re-anchors, so
+      // the normal slot walk resumes next frame from new ground.
+    } else if (unit.intent.canSneak) {
       MicroPathing.tryMovingAlongTilePath(unit, MicroPathing.getSneakyPath(unit))
     } else if (unit.agent.receivedPushPriority() > unit.agent.priority) {
       applyForce(Forces.travel, Potential.towards(unit, unit.agent.destinationNext()))
@@ -887,6 +937,19 @@ object Combat {
 
   def walkSlotHeld(slotDistancePx: Double): Boolean =
     slotDistancePx <= walkSlotDeadbandPx
+
+  /** Walk-stall watchdog lines (pure numbers for the suite,
+    * owner order 2026-12-28): over this many frames a walking
+    * hull that moved less than the displacement line while its
+    * destination still sits past the slot deadband is deadlocked
+    * and sidesteps (walkYieldSidestepPx perpendicular). Held
+    * hulls at their slot (inside the deadband) never yield. */
+  val walkStallFrames: Int = 192
+  val walkStallDisplacementPx: Double = 32.0
+  val walkYieldSidestepPx: Double = 96.0
+
+  def walkStalled(displacementPx: Double, destinationDistPx: Double): Boolean =
+    displacementPx < walkStallDisplacementPx && destinationDistPx > walkSlotDeadbandPx
 
   /** Slot-arrival deadband for travelToStation (owner order
     * 2026-12-27, HaoPan f21284 Settle<->Unstick loop at a base edge):
