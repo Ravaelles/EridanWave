@@ -119,6 +119,15 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert(ArmyStrength.scoreWithPeak(ours = 63.75, foe = 0.0, peakFoe = 25.0) == 255.0)
   }
 
+  test("push on advantage: display ASU at least 200 pushes instead of containing (owner order 2026-12-28)") {
+    assert(ArmyStrength.pushAdvantageMinArmyStrengthUnits == 200.0)
+    assert(ArmyStrength.pushAdvantageApplies(armyStrengthUnits = 200.0))
+    assert(ArmyStrength.pushAdvantageApplies(armyStrengthUnits = 853.0))
+    assert( ! ArmyStrength.pushAdvantageApplies(armyStrengthUnits = 199.9))
+    assert( ! ArmyStrength.pushAdvantageApplies(armyStrengthUnits = 100.0))
+    assert( ! ArmyStrength.pushAdvantageApplies(armyStrengthUnits = 0.0))
+  }
+
   test("unit counts score like skim, with a seventy floor of their own") {
     assert(ArmyStrength.units(100.0, 100.0) == 100.0)
     assert(ArmyStrength.units(70.0, 50.0) == 140.0)

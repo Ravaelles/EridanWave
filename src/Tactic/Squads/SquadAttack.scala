@@ -110,6 +110,18 @@ class SquadAttack extends Squad {
           With.scouting.enemyMuscleOrigin.center,
           SquadAutomation.rankedEnRoute(this))
 
+      } else if (Information.Battles.ArmyStrength.pushAdvantageApplies(Information.Battles.Army.strengthUnits)) {
+
+        // Push on advantage (owner order 2026-12-28): at display
+        // ASU >= 200 the army marches on the nearest enemy
+        // building instead of containing at the last-contact
+        // point - standing at stale slots while stronger was
+        // the f10651 standstill (whole squad in Walk deadband).
+        setMode(
+          PushMain,
+          nearestEnemyBuilding.getOrElse(With.scouting.enemyHome.center),
+          SquadAutomation.rankedEnRoute(this))
+
       } else if (unguardedBases.nonEmpty) {
 
         setMode(

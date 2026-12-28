@@ -101,6 +101,18 @@ object ArmyStrength {
   def overwhelmingAdvantage(combatUnits: Int, armyStrengthUnits: Double): Boolean =
     combatUnits >= overwhelmingMinCombatUnits && armyStrengthUnits >= overwhelmingMinArmyStrengthUnits
 
+  /** Push-on-advantage line, in display ArmyStrengthUnits
+    * (owner order 2026-12-28, PurpleWave trace f10651: attack
+    * squad stood in Walk at its slots for 218f at ASU ~200
+    * because safePushing chose ContainArmy at the last-contact
+    * point - the army must push on advantage instead of
+    * containing at a stale vicinity). */
+  val pushAdvantageMinArmyStrengthUnits: Double = 200.0
+
+  /** Push-on-advantage kernel (pure numbers for the suite). */
+  def pushAdvantageApplies(armyStrengthUnits: Double): Boolean =
+    armyStrengthUnits >= pushAdvantageMinArmyStrengthUnits
+
   /** DT pressure (owner order 2026-12-27): in PvP with two or
     * more Dark Templars, mobile strength at least 50, and no
     * enemy Observer tracked, force the fight unconditionally -
