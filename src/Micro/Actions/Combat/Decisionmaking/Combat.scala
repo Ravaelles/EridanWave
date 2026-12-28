@@ -5,7 +5,7 @@ import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Physics.Force
 import Mathematics.Points.Pixel
-import Micro.Actions.Action
+import Micro.Actions.{Action, Idle}
 import Micro.Actions.Combat.Decisionmaking.Techniques._
 import Micro.Actions.Combat.Maneuvering.{HoldToShoot, Retreat}
 import Micro.Actions.Combat.Tactics.Brawl
@@ -479,7 +479,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     * frames in bare-Fight Walk while dragoons fought elsewhere.
     * Split armies die in detail; the leash is the hard bound. */
   protected def zealotLeash(): Boolean = {
-    if ( ! Protoss.Zealot(unit)) false
+    // Mission-controlled hulls (drop operations and the like) are
+    // exempt: their separation from the ball is the mission's
+    // own doctrine, not a cohesion failure (review fix).
+    if ( ! Protoss.Zealot(unit) || unit.intent.action != Idle) false
     else Maff.minBy(Combat.livingDragoons)(d => unit.pixelDistanceEdge(d))
       .exists(dragoon => {
         val distTiles = unit.pixelDistanceEdge(dragoon) * Maff.inv32
@@ -850,6 +853,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   }
 
   protected def engage(): Boolean = {
+    // Zealot cohesion leash in the fight (owner order 2026-12-28,
+    // extended from walk()): a zealot beyond six tiles from its
+    // nearest dragoon rendezvouses instead of charging/settling
+    // alone - audit of the walk-only leash showed the long
+    // separations riding the Engage technique, not Walk.
+    if (zealotLeash()) return true
+
     if (unit.ready) {
       breakFormationToAttack  = unit.formationEngage.isEmpty
       breakFormationToAttack ||= target.exists(targ =>
