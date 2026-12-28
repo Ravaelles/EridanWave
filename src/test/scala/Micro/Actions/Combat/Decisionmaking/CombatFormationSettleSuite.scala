@@ -265,6 +265,26 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! Combat.walkSlotHeld(5000.0))
   }
 
+  test("opening dressing window: formation hulls walk slots for three seconds before engaging (owner order 2026-12-28)") {
+    // 15Drag_v_16Drag temp-log: slots teleport at the enemy-mean
+    // face flip (~f25) and recede at pack speed; hulls chased them
+    // through first contact undressed while eastern hulls
+    // Approach-dragged the centroid from f9. Inside the window a
+    // formation hull with no enemy in reach walks its slot; an
+    // enemy in weapon reach (or packs already in latched contact)
+    // always fights; slotless hulls (DTs) are exempt.
+    assert(Combat.formationDressFrames == 72)
+    def dress(frame: Int = 10, hasFormation: Boolean = true, latched: Boolean = false, inRange: Boolean = false): Boolean =
+      Combat.dressingWindowApplies(frame, hasFormation, latched, inRange)
+    assert(dress())
+    assert(dress(frame = 71))
+    assert( ! dress(frame = 72))
+    assert( ! dress(frame = 200))
+    assert( ! dress(hasFormation = false))
+    assert( ! dress(latched = true))
+    assert( ! dress(inRange = true))
+  }
+
   test("a walking hull that barely moves for eight seconds past its deadband yields sideways (owner order 2026-12-28)") {
     // PurpleWave trace: a dragoon pair stood in bare Fight/Walk
     // for 832 frames while the army advanced - head-on slot or

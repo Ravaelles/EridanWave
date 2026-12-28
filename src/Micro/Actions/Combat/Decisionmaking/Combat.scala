@@ -304,6 +304,20 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
 
     technique =
             if ( ! unit.canMove)                                    Fight
+      // Opening dressing window (owner order 2026-12-28,
+      // 15Drag_v_16Drag temp-log: slots teleport ~150px at the
+      // enemy-mean face flip (~f25) and then recede at pack speed
+      // as live carpet - hulls chased them through first contact
+      // without ever dressing, eastern hulls Approach-dragging
+      // the centroid from f9): for the first three seconds a
+      // formation hull with no enemy in weapon reach walks its
+      // slot instead of engaging - the pack dresses before it
+      // fights. Enemy in reach always fights (rush maps safe).
+      else  if (Combat.dressingWindowApplies(
+          frame = With.frame,
+          hasFormation = unit.formationEngage.isDefined,
+          packEngagedLatched = unit.agent.packEngagedLatched,
+          targetInRange = target.exists(unit.inRangeToAttack)))          Walk
       else  if (unit.agent.shouldFight && target.isDefined)         Fight
       else  if (FightOrFlee.committedToStatic(unit))               Fight
       else  if (FightOrFlee.suicideVsBuilding(unit))               Fight
@@ -1188,6 +1202,18 @@ object Combat {
 
   def walkSlotHeld(slotDistancePx: Double): Boolean =
     slotDistancePx <= walkSlotDeadbandPx
+
+  /** Opening dressing window length, in frames (owner order
+    * 2026-12-28): three seconds at game start for the pack to
+    * dress to its formation slots before engaging. */
+  val formationDressFrames: Int = Seconds(3)()
+
+  /** Dressing-window kernel (pure flags for the suite): inside
+    * the window, a formation hull whose pack contact has not
+    * latched and which has no enemy in weapon reach walks its
+    * slot instead of engaging. */
+  def dressingWindowApplies(frame: Int, hasFormation: Boolean, packEngagedLatched: Boolean, targetInRange: Boolean): Boolean =
+    frame < formationDressFrames && hasFormation && ! packEngagedLatched && ! targetInRange
 
   /** Walk-stall watchdog lines (pure numbers for the suite,
     * owner order 2026-12-28): over this many frames a walking
