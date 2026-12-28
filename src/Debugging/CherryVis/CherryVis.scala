@@ -322,6 +322,7 @@ object CherryVis {
     Debugging.DetachedUnitAudit.reset()
     Micro.Actions.Scouting.UmsSearch.reset()
     Micro.Actions.Combat.Decisionmaking.PvZFightGate.resetMemo()
+    Micro.Actions.Combat.Decisionmaking.Combat.resetWalkMemos()
     Micro.Actions.Combat.Decisionmaking.BaseHug.resetMemo()
     Micro.Actions.Basic.WorkerCombatSupport.resetMemo()
     Macro.Facts.MacroCounting.resetMemo()

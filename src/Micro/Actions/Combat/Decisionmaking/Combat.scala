@@ -52,7 +52,6 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   // fires on shuffling hulls). Checked in walk().
   private var walkAnchorPixel: Option[Pixel] = None
   private var walkAnchorFrame: Int = 0
-  private var walkYieldCount: Int = 0
   private var settleFramesAccum: Double = 0.0
   private var settleLastTickFrame: Int = Int.MinValue
 
@@ -234,9 +233,17 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // non-essential buildings (early pylon/shield battery) - the
     // registered pick is dropped unless it is a detection-ladder
     // building, a worker/unit, or the game is past the window.
-    // BeDarkTemplar's own claims already respect the ladder; this
-    // catches intent/target-choose registrations the brain never made.
-    if (Protoss.DarkTemplar(unit)) {
+    // PvP only (review fix): the ladder tiers are Protoss
+    // detection buildings; vs Terran/Zerg every building would be
+    // tier -1 and DTs could never shell a turret/spore early.
+    // Provenance exemption (review fix): targets BeDarkTemplar
+    // itself claimed THIS frame (its leg act is the chain tail)
+    // are never stripped after the attack order was issued - the
+    // brain's ladder tail (Nexus fallthrough) already respects
+    // the ordering; intent/target-choose registrations are what
+    // this filter exists to catch.
+    if (Protoss.DarkTemplar(unit) && With.enemies.exists(_.isProtoss)
+      && ! unit.agent.lastAction.exists(_.startsWith("DT"))) {
       unit.agent.toAttack = unit.agent.toAttack.filter(t =>
         BeDarkTemplar.dtTargetEligibleEarly(
           isDarkTemplar = true,
@@ -480,9 +487,16 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     * Split armies die in detail; the leash is the hard bound. */
   protected def zealotLeash(): Boolean = {
     // Mission-controlled hulls (drop operations and the like) are
-    // exempt: their separation from the ball is the mission's
-    // own doctrine, not a cohesion failure (review fix).
-    if ( ! Protoss.Zealot(unit) || unit.intent.action != Idle) false
+    // exempt by SQUAD TYPE, not action identity (review fix):
+    // raiding/landing drop passengers are explicitly set to Idle
+    // (MissionDrop raid()/land()), so an action check exempts
+    // exactly the wrappers that delegate to Idle and leashes the
+    // canonical drop case it meant to spare. A hull already
+    // swinging in range is likewise exempt (it is fighting, not
+    // stranded - mirrors zealot hold-back's in-range carve-out).
+    if ( ! Protoss.Zealot(unit)
+      || unit.squad.exists(_.isInstanceOf[Tactic.Missions.MissionDrop])
+      || unit.matchups.targetsInRange.exists(unit.canAttack)) false
     else Maff.minBy(Combat.livingDragoons)(d => unit.pixelDistanceEdge(d))
       .exists(dragoon => {
         val distTiles = unit.pixelDistanceEdge(dragoon) * Maff.inv32
@@ -491,7 +505,18 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           val dest = dragoon.pixel.project(unit.pixel, Combat.zealotLeashHoldTiles * 32.0)
           unit.agent.act("ZealotLeash")
           unit.agent.decision.set(dest.traversiblePixel(unit).clamp(32))
-          Commander.move(unit)
+          // Barrier routing (review fix): a plain move to the
+          // rendezvous wedges on cliffs forever while the leash
+          // preempts the watchdog's tile-path branch - route the
+          // same way walk() does when the straight road is blocked.
+          if (Combat.walkNeedsTilePath(
+              destTraversable = dest.traversableBy(unit),
+              travellingPx = unit.pixelDistanceTravelling(dest),
+              centerPx = unit.pixelDistanceCenter(dest))) {
+            MicroPathing.tryMovingAlongTilePath(unit, MicroPathing.getSneakyPath(unit))
+          } else {
+            Commander.move(unit)
+          }
           true
         }
       })
@@ -503,56 +528,48 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     * deadband means deadlock (head-on slot swap, barrier wedge),
     * and the Walk leg has no other timeout (Settle's releases
     * charge; Walk just stands - PurpleWave dragoon pair, 832
-    * bare-Fight frames). Yield = perpendicular sidestep (side by
-    * yield count only, so a facing pair parts deterministically),
-    * then the normal slot walk resumes from the new anchor. */
-  protected def walkStallYield(): Boolean = {
-    // Unready hulls defer entirely (review fix): no re-anchor, no
-    // count, no log - Commander.move would silently drop the
-    // sidestep order while the watchdog consumed its judgement.
-    if ( ! unit.ready) false
-    else {
-    val dest     = unit.agent.destinationNext()
-    val destDist = unit.pixelDistanceCenter(dest)
-    val now      = With.frame
-    if (walkAnchorPixel.isEmpty) {
-      walkAnchorPixel = Some(unit.pixel)
-      walkAnchorFrame = now
-      false
-    } else if (now - walkAnchorFrame > Combat.walkStallFrames) {
-      // Gap past one window (non-Walk technique, preemption):
-      // re-seed without judging displacement across the gap.
-      walkAnchorPixel = Some(unit.pixel)
-      walkAnchorFrame = now
-      false
-    } else if (now - walkAnchorFrame >= Combat.walkStallFrames) {
-      val displacement = unit.pixel.pixelDistance(walkAnchorPixel.get)
-      val stalled      = Combat.walkStalled(displacement, destDist)
-      walkAnchorPixel  = Some(unit.pixel)
-      walkAnchorFrame  = now
-      if ( ! stalled) false
-      else {
-        val dx    = (dest.x - unit.pixel.x).toDouble
-        val dy    = (dest.y - unit.pixel.y).toDouble
-        val len   = math.max(1.0, math.hypot(dx, dy))
-        // Side from the yield count ONLY (review fix): facing
-        // hulls have opposite (dx,dy), so equal relative signs
-        // part them to opposite world sides; hull-id parity put
-        // opposite-parity pairs onto the SAME side forever.
-        val side  = Combat.walkYieldSide(walkYieldCount)
-        walkYieldCount += 1
-        val aside = Pixel(
-          unit.pixel.x + (-dy / len * side * Combat.walkYieldSidestepPx).round.toInt,
-          unit.pixel.y + ( dx / len * side * Combat.walkYieldSidestepPx).round.toInt)
-        val sidestep = aside.traversiblePixel(unit).clamp(32)
-        unit.agent.act("WalkYield")
-        unit.agent.decision.set(sidestep)
-        Commander.move(unit)
-        true
-      }
-    } else false
+    * bare-Fight frames). Yield = geometric-left perpendicular
+    * sidestep (facing hulls have opposite destination vectors,
+    * so the same left rule parts them to opposite world sides
+    * with no shared counter to desync), then the normal slot
+    * walk resumes from the new anchor. */
+  protected def walkStallYield(): Boolean =
+    Combat.walkAnchorVerdict(walkAnchorFrame, With.frame, unit.ready, walkAnchorPixel.isDefined) match {
+      case "Seed" | "Reseed" =>
+        walkAnchorPixel = Some(unit.pixel)
+        walkAnchorFrame = With.frame
+        false
+      case "Judge" =>
+        val dest         = unit.agent.destinationNext()
+        val displacement = unit.pixel.pixelDistance(walkAnchorPixel.get)
+        val stalled      = Combat.walkStalled(displacement, unit.pixelDistanceCenter(dest))
+        walkAnchorPixel  = Some(unit.pixel)
+        walkAnchorFrame  = With.frame
+        if ( ! stalled) false
+        else {
+          val dx    = (dest.x - unit.pixel.x).toDouble
+          val dy    = (dest.y - unit.pixel.y).toDouble
+          val len   = math.max(1.0, math.hypot(dx, dy))
+          val (px, py) = Combat.walkYieldPerp(dx / len, dy / len)
+          val leftAside = Pixel(
+            unit.pixel.x + (px * Combat.walkYieldSidestepPx).round.toInt,
+            unit.pixel.y + (py * Combat.walkYieldSidestepPx).round.toInt)
+          val snappedLeft = leftAside.traversiblePixel(unit).clamp(32)
+          // Left side blocked (snap collapsed onto the hull):
+          // yield to the right side instead this once.
+          val sidestep =
+            if (snappedLeft.pixelDistance(unit.pixel) > 16.0) snappedLeft
+            else Pixel(
+              unit.pixel.x - (px * Combat.walkYieldSidestepPx).round.toInt,
+              unit.pixel.y - (py * Combat.walkYieldSidestepPx).round.toInt)
+              .traversiblePixel(unit).clamp(32)
+          unit.agent.act("WalkYield")
+          unit.agent.decision.set(sidestep)
+          Commander.move(unit)
+          true
+        }
+      case _ => false
     }
-  }
 
   protected def walk(): Boolean = {
     unit.agent.shouldFight = true // This encourages the unit to use its forward formation rather than its retreat formation
@@ -1027,14 +1044,29 @@ object Combat {
   def walkStalled(displacementPx: Double, destinationDistPx: Double): Boolean =
     displacementPx < walkStallDisplacementPx && destinationDistPx > walkSlotDeadbandPx
 
-  /** Sidestep side sign (pure numbers for the suite): alternates
-    * per yield from the count alone - facing hulls have opposite
-    * destination vectors, so equal relative signs part them to
-    * opposite world sides (hull-id parity defeated exactly that:
-    * opposite-parity pairs sidestepped to the SAME world side
-    * forever). */
-  def walkYieldSide(yieldCount: Int): Double =
-    if (yieldCount % 2 == 0) 1.0 else -1.0
+  /** Sidestep perpendicular (pure numbers for the suite):
+    * geometric left of the unit destination direction. Facing
+    * hulls have opposite directions, so the same left rule parts
+    * them to opposite world sides with no shared counter to
+    * desync (count-parity schemes relocated the original
+    * same-side bug to desynced counters). */
+  def walkYieldPerp(dirX: Double, dirY: Double): (Double, Double) =
+    (-dirY, dirX)
+
+  /** Walk-anchor transition (pure numbers for the suite):
+    * "Defer" while unready (no re-anchor, no judgement consumed -
+    * Commander.move would silently drop the sidestep order);
+    * "Seed" first contact; "Judge" at the first ready frame at
+    * or past one window (deferral sleeps of a few frames still
+    * judge); "Reseed" only past two windows (a real gap:
+    * non-Walk technique or preemption), never judging
+    * displacement across it; "Wait" inside the window. */
+  def walkAnchorVerdict(anchorFrame: Int, frame: Int, ready: Boolean, hasAnchor: Boolean): String =
+    if ( ! ready) "Defer"
+    else if ( ! hasAnchor) "Seed"
+    else if (frame - anchorFrame > 2 * walkStallFrames) "Reseed"
+    else if (frame - anchorFrame >= walkStallFrames) "Judge"
+    else "Wait"
 
   /** Zealot-dragoon cohesion leash (pure numbers for the suite,
     * owner order 2026-12-28, PurpleWave trace: both zealots in
@@ -1097,6 +1129,16 @@ object Combat {
 
   private var dragoonListFrame: Int = Int.MinValue
   private var memoDragoons: Seq[FriendlyUnitInfo] = Seq.empty
+
+  /** Per-game memo reset (CherryVis.initialize seam): frame-keyed
+    * memos below would otherwise reuse the previous game's last
+    * frame on a same-frame first read in a shared JVM. */
+  def resetWalkMemos(): Unit = {
+    zealotHoldFrame = Int.MinValue
+    dragoonListFrame = Int.MinValue
+    memoDragoons = Seq.empty
+    memoZealotHoldBack = false
+  }
 
   /** Living dragoons, memoized per frame (the leash scans them
     * per zealot per frame otherwise). */

@@ -32,12 +32,15 @@ object BeDarkTemplar extends Action with UnitBehavior {
   /**
    * Shellable completed building (pure flags for the suite;
    * owner order 2026-12-27): Dark Templars never shell a Protoss
-   * Forge - warp-in Photon Cannons outrank it in the shelling
-   * pick, and a finished Forge is not a raid target at all
-   * (swings spent on masonry while the cannon that answers the
-   * raid completes next door are wasted). Unfinished shells of
-   * any kind are not shelling picks (the cannon snipe leg owns
-   * unfinished cannons).
+   * Forge on the general pick - warp-in Photon Cannons outrank it
+   * in the shelling pick, and a finished Forge is not a raid
+   * target at all (swings spent on masonry while the cannon that
+   * answers the raid completes next door are wasted). The early
+   * ladder (2026-12-28) deliberately re-admits the Forge as tier
+   * 1 before nine minutes only. Unfinished shells of any kind
+   * are not general shelling picks (the cannon snipe leg owns
+   * unfinished cannons; early tier pools admit unfinished
+   * essential buildings by the same order).
    */
   def shellableBuilding(complete: Boolean, isForge: Boolean): Boolean =
     complete && ! isForge
@@ -302,26 +305,31 @@ object BeDarkTemplar extends Action with UnitBehavior {
       // arrived at terminus OR within shellingClaimTiles - a
       // blade standing in attackable buildings never marches
       // across the map to another base's nearest building.
+      // Radius filter applies BEFORE pool selection (review
+      // fix): a far warp-in/tier-0 cannon must not veto a Forge
+      // or Nexus at the blade's feet.
+      def inReach(t: UnitInfo): Boolean =
+        shellingClaimApplies(arrived, unit.pixelDistanceEdge(t) * Maff.inv32)
       def claimNearest(candidates: Seq[UnitInfo]): Unit =
         Maff.minBy(candidates)(t => unit.pixelDistanceEdge(t))
-          .filter(target => shellingClaimApplies(arrived, unit.pixelDistanceEdge(target) * Maff.inv32))
           .foreach(target => claimAttack(unit, target, "DTBuildingShell"))
-      if (warpIns.nonEmpty) {
-        claimNearest(warpIns)
+      val warpInReach = warpIns.filter(inReach)
+      if (warpInReach.nonEmpty) {
+        claimNearest(warpInReach)
       } else if (earlyGame(With.frame)) {
         // Early essential ladder (owner order 2026-12-28): Photon
         // Cannon -> Forge -> Observatory -> Robotics Facility,
-        // nearest within the first non-empty tier; only when no
-        // essential building is shellable at all do the general
-        // completed shells (Nexus etc.) become the pick.
+        // nearest within the first non-empty in-reach tier; only
+        // when no essential building is in reach do town halls
+        // (the ladder's tail) become the pick.
         val tierPools = (0 to 3).map(tier => unit.matchups.enemies.view.filter(t =>
-          t.alive && t.unitClass.isBuilding && earlyTierOf(t) == tier && shellable(t)).toSeq)
+          t.alive && t.unitClass.isBuilding && earlyTierOf(t) == tier && shellable(t) && inReach(t)).toSeq)
         tierPools.find(_.nonEmpty) match {
           case Some(pool) => claimNearest(pool)
-          case None       => claimNearest(completedShells)
+          case None       => claimNearest(completedShells.filter(t => t.unitClass.isTownHall && inReach(t)))
         }
       } else {
-        claimNearest(completedShells)
+        claimNearest(completedShells.filter(inReach))
       }
     }
   }

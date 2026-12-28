@@ -288,17 +288,22 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // travelToStation's own per-leg deadband (16px, distinct from
     // the walk leg's 64px - cross-referenced in both docstrings)
     assert(Combat.travelSlotDeadbandPx == 16.0)
-    // Sidestep side from the yield count only (review fix): a
-    // facing pair (opposite destination vectors) with synced
-    // counts gets equal relative signs and parts to opposite
-    // world sides; hull-id parity defeated exactly that.
-    assert(Combat.walkYieldSide(yieldCount = 0) == 1.0)
-    assert(Combat.walkYieldSide(yieldCount = 1) == -1.0)
-    assert(Combat.walkYieldSide(yieldCount = 2) == 1.0)
-    def offsetY(dx: Double, dy: Double, side: Double): Double = dx * side // perpendicular (-dy, dx): y-component is dx*side
-    // A heads east (1,0), B heads west (-1,0), both first yield:
-    assert(offsetY(1.0, 0.0, Combat.walkYieldSide(0)) > 0)
-    assert(offsetY(-1.0, 0.0, Combat.walkYieldSide(0)) < 0)
+    // Sidestep geometry (review fix): geometric-left of travel
+    // direction - facing hulls (opposite vectors) part to
+    // opposite world sides with no shared counter to desync.
+    assert(Combat.walkYieldPerp(dirX = 1.0, dirY = 0.0) == ((0.0, 1.0)))
+    assert(Combat.walkYieldPerp(dirX = -1.0, dirY = 0.0) == ((0.0, -1.0)))
+    assert(Combat.walkYieldPerp(dirX = 0.0, dirY = 1.0) == ((-1.0, 0.0)))
+    // Anchor verdict lifecycle (review fix): unready defers
+    // without consuming the judgement; a gap past two windows
+    // reseeds instead of judging across it; the first ready
+    // frame at/past one window judges.
+    assert(Combat.walkAnchorVerdict(anchorFrame = 100, frame = 292, ready = false, hasAnchor = true) == "Defer")
+    assert(Combat.walkAnchorVerdict(anchorFrame = 100, frame = 292, ready = true, hasAnchor = false) == "Seed")
+    assert(Combat.walkAnchorVerdict(anchorFrame = 100, frame = 200, ready = true, hasAnchor = true) == "Wait")
+    assert(Combat.walkAnchorVerdict(anchorFrame = 100, frame = 292, ready = true, hasAnchor = true) == "Judge")
+    assert(Combat.walkAnchorVerdict(anchorFrame = 100, frame = 300, ready = true, hasAnchor = true) == "Judge")
+    assert(Combat.walkAnchorVerdict(anchorFrame = 100, frame = 485, ready = true, hasAnchor = true) == "Reseed")
   }
 
   test("a zealot farther than six tiles from its nearest dragoon is leashed back to the ball (owner order 2026-12-28)") {
