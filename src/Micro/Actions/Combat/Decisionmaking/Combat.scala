@@ -1109,7 +1109,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       } else if (readyToApproachTarget || ! unit.matchups.wantsToVolley.contains(true) || shouldChase) {
         unit.agent.act("Engage")
         charge()
-      } else if (Combat.holdToShootEnabled && (holdToShootAgrees || (Protoss.Dragoon(unit) && Combat.dragoonBoldHoldApplies(unit.shields(), unit.cooldownLeft) && target.exists(unit.inRangeToAttack) && ! localOutmatchApplies))) {
+      } else if (Combat.holdToShootEnabled && (! Combat.holdMeleeOnly || target.exists(_.unitClass.melee)) && (holdToShootAgrees || (Protoss.Dragoon(unit) && Combat.dragoonBoldHoldApplies(unit.shields(), unit.cooldownLeft) && target.exists(unit.inRangeToAttack) && ! localOutmatchApplies))) {
         // Hold-to-shoot plant (or bold dragoon hold, owner order
         // 2026-12-28: a healthy dragoon trades in place through
         // its cooldown - kite-away reposition is only for the
@@ -1600,6 +1600,16 @@ object Combat {
     * @ab ERIDANWAVE_HOLD_TO_SHOOT (manual env arms) */
   lazy val holdToShootEnabled: Boolean =
     ! scala.sys.env.get("ERIDANWAVE_HOLD_TO_SHOOT").exists(_ == "0")
+
+  /** Melee-only plant (owner order 2026-12-28, basics A/B: mirrors
+    * 4Drag/8Drag/15v16 all equal-or-better with the plant restricted
+    * to melee designated targets - vs ranged foes cooling dragoons
+    * fall through to Reposition instead of planting in place):
+    * PROMOTED default ON; exact "0" restores plant-vs-all.
+    * Slowlot's own plant claim is melee-only by branch definition.
+    * @ab ERIDANWAVE_HOLD_MELEE_ONLY (manual env arms; =0 restores) */
+  lazy val holdMeleeOnly: Boolean =
+    ! scala.sys.env.get("ERIDANWAVE_HOLD_MELEE_ONLY").exists(_ == "0")
 
   /** ChargeHold master switch (owner order 2026-12-28, 15Drag_v_16Drag
     * suspicion test - the newest stand-still behavior in pack
