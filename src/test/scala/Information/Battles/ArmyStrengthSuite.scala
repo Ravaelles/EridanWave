@@ -94,32 +94,23 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert(ArmyStrength.scoreWithPeak(ours = 800.0, foe = 0.0, peakFoe = 50.0) == 1000.0)
     assert(ArmyStrength.scoreWithPeak(ours = 40.0, foe = 1.0, peakFoe = 50.0) == 1000.0)
     assert(ArmyStrength.scoreWithPeak(ours = 4.0, foe = 0.0, peakFoe = 50.0) == 200.0)
-    // Never scouted a reliable army (owner order 2026-12-26,
-    // BetaStar f14168 cliff): fielding an army reads 999, fielding
-    // nothing reads 0 - never even-by-default.
-    assert(ArmyStrength.scoreWithPeak(ours = 800.0, foe = 0.0, peakFoe = 0.0) == 999.0)
-    assert(ArmyStrength.scoreWithPeak(ours = 800.0, foe = 1.9, peakFoe = 1.9) == 999.0)
-    assert(ArmyStrength.scoreWithPeak(ours = 2.0, foe = 0.0, peakFoe = 0.0) == 999.0)
-    assert(ArmyStrength.scoreWithPeak(ours = 1.9, foe = 0.0, peakFoe = 0.0) == 0.0)
-    assert(ArmyStrength.scoreWithPeak(ours = 0.0, foe = 0.0, peakFoe = 0.0) == 0.0)
-    // The f14168 cliff reproduced as pure numbers: foe dark, peak
-    // skim 3.5 decayed one half-life under the floor - the old
-    // else-100 branch flipped 903 -> 100 in one tick; now the
-    // unseen branch holds ~maximal instead.
-    val decayedUnderFloor = ArmyStrength.decayedPeak(peak = 3.5, framesSincePeak = 240)
-    assert(decayedUnderFloor < ArmyStrength.reliableFoeSkim)
+    // Nothing reliably scouted ever: no basis exists, so the
+    // score reads through the reliability floor (even) - the
+    // 999 unseen fallback is GONE (owner order 2026-12-28,
+    // PurpleWave trace pinned 999/999 once the foe left vision).
+    // Both vintages now compute from the remembered pool.
+    assert(ArmyStrength.scoreWithPeak(ours = 800.0, foe = 0.0, peakFoe = 0.0) == 100.0)
+    assert(ArmyStrength.scoreWithPeak(ours = 800.0, foe = 1.9, peakFoe = 1.9) == 100.0)
+    assert(ArmyStrength.scoreWithPeak(ours = 2.0, foe = 0.0, peakFoe = 0.0) == 100.0)
+    assert(ArmyStrength.scoreWithPeak(ours = 1.9, foe = 0.0, peakFoe = 0.0) == 100.0)
+    assert(ArmyStrength.scoreWithPeak(ours = 0.0, foe = 0.0, peakFoe = 0.0) == 100.0)
+    // Reproduction pin (PurpleWave 999 trace): an army scouted at
+    // skim 50 that leaves vision entirely (foe skim 0) reads
+    // against the remembered peak floor - a big-but-finite score
+    // from the remembered pool, never the 999 sentinel and never
+    // the old else-100 cliff.
     assert(ArmyStrength.scoreWithPeak(ours = 17.5, foe = 0.0, peakFoe = 50.0) == 875.0)
-    assert(ArmyStrength.scoreWithPeak(ours = 17.5, foe = 0.0, peakFoe = decayedUnderFloor) == 999.0)
-  }
-
-  test("the remembered peak decays with a ten-second half-life") {
-    // Review fix: an undecayed peak pinned the display at the
-    // ceiling forever after one reliable sighting.
-    assert(ArmyStrength.decayedPeak(peak = 800.0, framesSincePeak = 0) == 800.0)
-    assert(math.abs(ArmyStrength.decayedPeak(peak = 800.0, framesSincePeak = 240) - 400.0) < 1e-9)
-    assert(math.abs(ArmyStrength.decayedPeak(peak = 800.0, framesSincePeak = 480) - 200.0) < 1e-9)
-    assert(ArmyStrength.decayedPeak(peak = 800.0, framesSincePeak = -50) == 800.0)
-    assert(ArmyStrength.decayedPeak(peak = 0.0, framesSincePeak = 240) == 0.0)
+    assert(ArmyStrength.scoreWithPeak(ours = 17.5, foe = 0.0, peakFoe = 3.5) == 875.0)
   }
 
   test("unit counts score like skim, with a seventy floor of their own") {

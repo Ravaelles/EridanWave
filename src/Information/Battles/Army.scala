@@ -15,15 +15,18 @@ import Lifecycle.With
  * Both read the global attack battle, the same vintage the CherryVis
  * board rows show. Pre-game (no battles yet) both read even.
  *
- * Foe inclusion (owner order 2026-12-26): the skim counts EVERY
- * tracked enemy unit - visible or fog-remembered at last-known
- * strength (UnitTracker buffer + Imagination visibility states are
- * all alive until marked Dead; Skimulator estimates hidden units
- * explicitly). Visibility at read time is NOT the filter. The only
- * exclusions are units never scouted (no information exists) and
- * units the tracker has positive evidence died (tile revisited
- * empty, building gone, warrior unseen past the 8-minute survival
- * assumption) - never a visibility check.
+ * Foe inclusion (owner order 2026-12-26, expiry removed
+ * 2026-12-28): the skim counts EVERY tracked enemy unit - visible
+ * or fog-remembered at last-known strength (UnitTracker buffer +
+ * Imagination visibility states are all alive until marked Dead;
+ * Skimulator estimates hidden units explicitly). Visibility at
+ * read time is NOT the filter, and neither is time unseen: a
+ * warrior left in fog stays in the remembered pool indefinitely
+ * (Imagination no longer pronounces warriors dead by age alone).
+ * The only exclusions are units never scouted (no information
+ * exists) and units the tracker has positive evidence died
+ * (destroy event, tile revisited empty, building gone) - never a
+ * visibility or age check.
  */
 object Army {
 
@@ -31,32 +34,30 @@ object Army {
   // separates "army annihilated/dark after contact" (score vs the
   // floor) from "never scouted" (even 100). Single writer: the
   // Skimulator recompute (noteFoeSkim, per-frame cadence with the
-  // battles that own the skim); getters here are pure reads of
-  // the decayed peak (review fix: no read-updated state).
+  // battles that own the skim); getters here are pure reads.
+  // The peak is remembered WITHOUT decay (owner order 2026-12-28,
+  // PurpleWave trace pinned 999/999 when the foe left vision):
+  // once scouted, the foe army counts at its remembered size
+  // until the tracker evidences deaths in the live pool - time
+  // in fog alone never erases it.
   private var peakFoeTotal: Double = 0.0
   private var peakFoeUnits: Double = 0.0
-  private var peakFrame: Int = 0
 
   def reset(): Unit = {
     peakFoeTotal = 0.0
     peakFoeUnits = 0.0
-    peakFrame = With.frame
   }
 
   /** Peak update from the skim recompute (Skimulator, global
-    * battles): decay the stored peak to now, then max with the
-    * live foe skim. */
+    * battles): max of the stored peak and the live foe skim. */
   def noteFoeSkim(foeTotal: Double, foeUnits: Double): Unit = {
-    peakFoeTotal = math.max(foeTotal, ArmyStrength.decayedPeak(peakFoeTotal, With.frame - peakFrame))
-    peakFoeUnits = math.max(foeUnits, ArmyStrength.decayedPeak(peakFoeUnits, With.frame - peakFrame))
-    peakFrame = With.frame
+    peakFoeTotal = math.max(foeTotal, peakFoeTotal)
+    peakFoeUnits = math.max(foeUnits, peakFoeUnits)
   }
 
-  private def effectivePeakTotal: Double =
-    ArmyStrength.decayedPeak(peakFoeTotal, With.frame - peakFrame)
+  private def effectivePeakTotal: Double = peakFoeTotal
 
-  private def effectivePeakUnits: Double =
-    ArmyStrength.decayedPeak(peakFoeUnits, With.frame - peakFrame)
+  private def effectivePeakUnits: Double = peakFoeUnits
 
   def strength: Double =
     if (With.battles == null) 100.0

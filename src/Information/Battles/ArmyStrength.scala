@@ -2,9 +2,12 @@ package Information.Battles
 
 /**
  * Pure global army strength (no game access): 100 means even, higher
- * means stronger. The gate vintage (score) reads an unscouted enemy
- * as even; the display vintage (scoreWithPeak) reads unseen as
- * 999/0 (owner order 2026-12-26). Displayed on the CherryVis board
+ * means stronger. Both vintages compute from the REMEMBERED foe
+ * army - every unit ever scouted that the tracker has not
+ * evidenced dead, visible or fogged alike (owner order 2026-12-28:
+ * the 999 unseen fallback is gone; a foe that leaves vision keeps
+ * its last-known skim in the pool, and the remembered peak covers
+ * transient collapses). Displayed on the CherryVis board
  * (score/units). The retreat and expo-punish kernels below are
  * suite-pinned pure rules with no production consumer yet.
  */
@@ -31,40 +34,25 @@ object ArmyStrength {
     if (foe < reliableFoeSkim) 100.0
     else math.min(100.0 * ours / foe, maximumScore)
 
-  /** Unseen-foe display score (owner order 2026-12-26, BetaStar
-    * f14168: ArmyStrength cliffed 903 -> 100 in one tick while our
-    * skim sat at ~18 and supply at 98): when no reliable foe was
-    * ever seen (or the remembered peak decayed under the floor),
-    * an army on the field reads 999 - we outmatch everything we
-    * cannot see - and no army reads 0. Never even-by-default. */
-  val unseenFoeScore: Double = 999.0
-
-  /** Peak-aware score (pure numbers for the suite, owner order
-    * 2026-12-26: board values pinned at 100 while drastically
-    * stronger): when the foe skim collapses below the reliability
-    * floor AFTER a reliable army was seen (peakFoe at/above the
-    * floor), the army is gone or dark - score against the floor
-    * itself instead of reading even. No reliable sighting at all
-    * (or a fully decayed peak): unseenFoeScore when we field at
-    * least a reliable skim's worth, else 0 - the old else-100
-    * branch cliffed the display the frame the decayed peak
-    * crossed the floor (BetaStar f14168 trace). Display/trend
-    * reads only; strengthGATES at the seam keep the floored
-    * reliable read (Army.strength*Reliable, score() above) so an
-    * unseen army can never fake overwhelming. */
+  /** Peak-aware score (pure numbers for the suite): when the foe
+    * skim collapses below the reliability floor AFTER a reliable
+    * army was seen (peakFoe at/above the floor), the army went
+    * dark - score against the floor itself instead of reading
+    * even (the BetaStar f14168 cliff). Nothing reliably scouted
+    * ever: no basis exists, so the score reads through score()
+    * like the gate vintage. The 999 unseen fallback (owner order
+    * 2026-12-26) is GONE (2026-12-28, PurpleWave trace: board
+    * pinned 999/999 the moment the enemy left vision): both
+    * vintages compute from the remembered foe pool, and the peak
+    * is remembered without decay - a scouted army counts at
+    * last-known strength until the tracker evidences its death.
+    * Display/trend reads only; strength GATES at the seam keep
+    * the floored reliable read (Army.strength*Reliable, score()
+    * above) so an unseen army can never fake overwhelming. */
   def scoreWithPeak(ours: Double, foe: Double, peakFoe: Double): Double =
     if (foe >= reliableFoeSkim) score(ours, foe)
     else if (peakFoe >= reliableFoeSkim) score(ours, reliableFoeSkim)
-    else if (ours >= reliableFoeSkim) unseenFoeScore
-    else 0.0
-
-  /** Peak decay (pure numbers for the suite, review fix
-    * 2026-12-26): the remembered foe skim halves every
-    * `halfLifeFrames` (default ten seconds), so a dark army stops
-    * pinning the display at the ceiling within a couple of
-    * minutes instead of forever. */
-  def decayedPeak(peak: Double, framesSincePeak: Int, halfLifeFrames: Int = 240): Double =
-    peak * math.pow(0.5, math.max(0, framesSincePeak).toDouble / math.max(1, halfLifeFrames))
+    else score(ours, foe)
 
   /** Below this global score the attack squad breaks off, whatever the
     * local sims say: reinforcing a losing side feeds it piecemeal, and
