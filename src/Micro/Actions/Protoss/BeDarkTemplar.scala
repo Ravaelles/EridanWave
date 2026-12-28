@@ -42,6 +42,39 @@ object BeDarkTemplar extends Action with UnitBehavior {
   def shellableBuilding(complete: Boolean, isForge: Boolean): Boolean =
     complete && ! isForge
 
+  /** Early-game shelling window (owner order 2026-12-28): before
+    * nine minutes, DTs attack ONLY the detection ladder -
+    * Photon Cannon, then Forge, then Observatory, then Robotics
+    * Facility - and only after those, workers and finally the
+    * Nexus/other bases. Pylons, shield batteries and other early
+    * masonry are explicitly not targets (PurpleWave trace:
+    * Engage/Approach oscillation after a DTBuildingShell claim
+    * on an early pylon). */
+  val earlyShellingFrameLimit: Int = 9 * 60 * 24
+
+  def earlyGame(frame: Int): Boolean =
+    frame < earlyShellingFrameLimit
+
+  /** Essential-building tier (pure flags for the suite): 0 photon
+    * cannon, 1 forge, 2 observatory, 3 robotics facility, -1
+    * everything else. */
+  def earlyShellingTier(isPhotonCannon: Boolean, isForge: Boolean, isObservatory: Boolean, isRoboticsFacility: Boolean): Int =
+    if (isPhotonCannon) 0
+    else if (isForge) 1
+    else if (isObservatory) 2
+    else if (isRoboticsFacility) 3
+    else -1
+
+  /** Early DT target eligibility (pure flags for the suite):
+    * non-DTs, late game, and non-buildings always pass; early
+    * buildings pass only on the essential ladder. */
+  def dtTargetEligibleEarly(isDarkTemplar: Boolean, frame: Int, isBuilding: Boolean, earlyTier: Int): Boolean =
+    ! isDarkTemplar || ! earlyGame(frame) || ! isBuilding || earlyTier >= 0
+
+  /** Tier of a unit (seam): class-match flags into the kernel. */
+  def earlyTierOf(t: UnitInfo): Int =
+    earlyShellingTier(Protoss.PhotonCannon(t), Protoss.Forge(t), Protoss.Observatory(t), Protoss.RoboticsFacility(t))
+
   /** Shelling claim radius, in edge tiles (owner order
     * 2026-12-28, PurpleWave DT 196 trace: after the mineral kills
     * at the enemy main the blade walked BACK toward the enemy
@@ -160,11 +193,33 @@ object BeDarkTemplar extends Action with UnitBehavior {
       unit.agent.actionLog = unit.agent.actionLog.dropRight(1)
     }
 
+    // Shelling pools hoisted (owner order 2026-12-28): computed
+    // once per perform while no target is registered - the early
+    // essential-building ladder below reads them for worker-swing
+    // precedence, the shelling leg reuses them. Empty pools when
+    // a target is already registered (both consumers gate on
+    // toAttack.isEmpty, so the pools are never read stale).
+    val shellCannons   = if (unit.agent.toAttack.isEmpty) completedCannonsNear(unit) else Seq.empty
+    val shellDetectors = if (unit.agent.toAttack.isEmpty) detectorPool(unit) else Seq.empty
+    def shellable(t: UnitInfo): Boolean =
+      AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t) &&
+        ! cannonProtected(unit, t, shellCannons) && ! coveredByDetector(unit, t, shellDetectors)
+    // Early essential-building precedence (owner order
+    // 2026-12-28): before nine minutes a shellable detection
+    // building within claim reach outranks even a ready worker
+    // swing - workers come only after the ladder (Photon Cannon,
+    // Forge, Observatory, Robotics Facility).
+    val earlyEssentialInReach = earlyGame(With.frame) && unit.agent.toAttack.isEmpty &&
+      unit.matchups.enemies.exists(t =>
+        t.alive && t.unitClass.isBuilding && earlyTierOf(t) >= 0 && shellable(t) &&
+          unit.pixelDistanceEdge(t) * Maff.inv32 <= shellingClaimTiles)
+
     // Worker priority first (owner order): weakest worker already in
     // weapon reach while the swing is nearly ready. Claiming here
     // also holds the mine snipe and cannon-safe legs below off this
-    // frame (both check agent.toAttack).
-    if (workerSwingReady(unit.cooldownLeft)) {
+    // frame (both check agent.toAttack). Suppressed only by an
+    // in-reach essential building in the early ladder above.
+    if (workerSwingReady(unit.cooldownLeft) && ! earlyEssentialInReach) {
       pickTarget(unit, unit.matchups.targetsInRange.view.filter(t =>
         t.isWorker && AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t) && swingable(unit, t)).toSeq)
         .foreach(target => claimAttack(unit, target, "DTWorkerSwing"))
@@ -243,13 +298,6 @@ object BeDarkTemplar extends Action with UnitBehavior {
     // instead, sliding along the ring to reach them.
     if (unit.agent.toAttack.isEmpty) {
       val arrived = arrivedAtRaidTerminus(unit)
-      // Pools hoisted (review fix): cannon/detector scans run once,
-      // not per building candidate.
-      val cannons = completedCannonsNear(unit)
-      val detectors = detectorPool(unit)
-      def shellable(t: UnitInfo): Boolean =
-        AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t) &&
-          ! cannonProtected(unit, t, cannons) && ! coveredByDetector(unit, t, detectors)
       // Warp-in cannons outrank completed buildings (owner order
       // 2026-12-27): Photon Cannons under construction > Protoss
       // Forge - the Forge is never shelled at all (shellableBuilding),
@@ -263,9 +311,27 @@ object BeDarkTemplar extends Action with UnitBehavior {
       // arrived at terminus OR within shellingClaimTiles - a
       // blade standing in attackable buildings never marches
       // across the map to another base's nearest building.
-      Maff.minBy(if (warpIns.nonEmpty) warpIns else completedShells)(t => unit.pixelDistanceEdge(t))
-        .filter(target => shellingClaimApplies(arrived, unit.pixelDistanceEdge(target) * Maff.inv32))
-        .foreach(target => claimAttack(unit, target, "DTBuildingShell"))
+      def claimNearest(candidates: Seq[UnitInfo]): Unit =
+        Maff.minBy(candidates)(t => unit.pixelDistanceEdge(t))
+          .filter(target => shellingClaimApplies(arrived, unit.pixelDistanceEdge(target) * Maff.inv32))
+          .foreach(target => claimAttack(unit, target, "DTBuildingShell"))
+      if (warpIns.nonEmpty) {
+        claimNearest(warpIns)
+      } else if (earlyGame(With.frame)) {
+        // Early essential ladder (owner order 2026-12-28): Photon
+        // Cannon -> Forge -> Observatory -> Robotics Facility,
+        // nearest within the first non-empty tier; only when no
+        // essential building is shellable at all do the general
+        // completed shells (Nexus etc.) become the pick.
+        val tierPools = (0 to 3).map(tier => unit.matchups.enemies.view.filter(t =>
+          t.alive && t.unitClass.isBuilding && earlyTierOf(t) == tier && shellable(t)).toSeq)
+        tierPools.find(_.nonEmpty) match {
+          case Some(pool) => claimNearest(pool)
+          case None       => claimNearest(completedShells)
+        }
+      } else {
+        claimNearest(completedShells)
+      }
     }
   }
 

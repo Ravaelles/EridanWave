@@ -37,6 +37,29 @@ class BeDarkTemplarSuite extends AnyFunSuite {
     assert( ! BeDarkTemplar.shellingClaimApplies(arrivedAtTerminus = false, nearestShellableTiles = Double.PositiveInfinity))
   }
 
+  test("early DT ladder: Photon Cannon -> Forge -> Observatory -> Robotics, only before nine minutes (owner order 2026-12-28)") {
+    assert(BeDarkTemplar.earlyShellingFrameLimit == 9 * 60 * 24)
+    assert(BeDarkTemplar.earlyGame(frame = 0))
+    assert(BeDarkTemplar.earlyGame(frame = BeDarkTemplar.earlyShellingFrameLimit - 1))
+    assert( ! BeDarkTemplar.earlyGame(frame = BeDarkTemplar.earlyShellingFrameLimit))
+    // tier order, first match wins
+    assert(BeDarkTemplar.earlyShellingTier(isPhotonCannon = true, isForge = true, isObservatory = true, isRoboticsFacility = true) == 0)
+    assert(BeDarkTemplar.earlyShellingTier(isPhotonCannon = false, isForge = true, isObservatory = true, isRoboticsFacility = true) == 1)
+    assert(BeDarkTemplar.earlyShellingTier(isPhotonCannon = false, isForge = false, isObservatory = true, isRoboticsFacility = true) == 2)
+    assert(BeDarkTemplar.earlyShellingTier(isPhotonCannon = false, isForge = false, isObservatory = false, isRoboticsFacility = true) == 3)
+    assert(BeDarkTemplar.earlyShellingTier(isPhotonCannon = false, isForge = false, isObservatory = false, isRoboticsFacility = false) == -1)
+    // eligibility: early DT buildings only on the ladder; workers,
+    // late game, and non-DTs always pass
+    def eligible(isDarkTemplar: Boolean = true, frame: Int = 1000, isBuilding: Boolean = true, tier: Int = -1): Boolean =
+      BeDarkTemplar.dtTargetEligibleEarly(isDarkTemplar, frame, isBuilding, tier)
+    assert(eligible(tier = 0))
+    assert(eligible(tier = 3))
+    assert( ! eligible(tier = -1))
+    assert(eligible(isBuilding = false, tier = -1))
+    assert(eligible(frame = BeDarkTemplar.earlyShellingFrameLimit, tier = -1))
+    assert(eligible(isDarkTemplar = false, tier = -1))
+  }
+
   test("melee reach is center-based: a worker across a mineral tile is not swingable") {
     // Review fix 2026-12-26 (BetaStar trace): the blade swung at a
     // worker separated by a mineral tile for ~1400 frames - edge

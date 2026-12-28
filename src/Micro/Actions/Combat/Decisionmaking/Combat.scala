@@ -9,7 +9,7 @@ import Micro.Actions.Action
 import Micro.Actions.Combat.Decisionmaking.Techniques._
 import Micro.Actions.Combat.Maneuvering.{HoldToShoot, Retreat}
 import Micro.Actions.Combat.Tactics.Brawl
-import Micro.Actions.Protoss.BeReaver
+import Micro.Actions.Protoss.{BeDarkTemplar, BeReaver}
 import Micro.Agency.Commander
 import Micro.Coordination.Pathing.MicroPathing
 import Micro.Coordination.Pushing.TrafficPriorities
@@ -228,6 +228,21 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   def innerPerform(): Unit = {
     if (unit.agent.toAttack.isEmpty) {
       Target.choose(unit)
+    }
+    // Early DT target filter (owner order 2026-12-28): before nine
+    // minutes a Dark Templar's Engage/Approach must not chase
+    // non-essential buildings (early pylon/shield battery) - the
+    // registered pick is dropped unless it is a detection-ladder
+    // building, a worker/unit, or the game is past the window.
+    // BeDarkTemplar's own claims already respect the ladder; this
+    // catches intent/target-choose registrations the brain never made.
+    if (Protoss.DarkTemplar(unit)) {
+      unit.agent.toAttack = unit.agent.toAttack.filter(t =>
+        BeDarkTemplar.dtTargetEligibleEarly(
+          isDarkTemplar = true,
+          frame = With.frame,
+          isBuilding = t.unitClass.isBuilding,
+          earlyTier = BeDarkTemplar.earlyTierOf(t)))
     }
     // No re-pick here (review fix 2026-12-26): rewriting the intent
     // target before technique selection hijacked Flee/Walk hulls -
