@@ -159,6 +159,26 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
 
   protected def woundedKite           : Boolean =
     Protoss.Dragoon(unit) && Combat.woundedDragoonKites(unit.shields(), unit.cooldownLeft, Combat.woundedKiteEnabled)
+  // Local-outmatch read (owner trace 2026-12-28, 15Drag_v_16Drag:
+  // front hulls planted through cooldown alone at spawn-scatter
+  // positions while the pack straggled in - stand-still postures
+  // (bold hold, ChargeHold) and the fight latch all read this one
+  // seam over the local battle's skim sums, HP-weighted effective
+  // beside HP-blind counts; no battle reads parity).
+  protected def localOutmatchApplies  : Boolean =
+    FightOrFlee.locallyOutmatched(
+      localUsSkim = unit.battle.map(battle => battle.us.units.view
+        .filter(u => u.alive && u.unitClass.isWarrior)
+        .map(_.subjectiveValue).sum).getOrElse(0.0),
+      localFoeSkim = unit.battle.map(battle => battle.enemy.units.view
+        .filter(u => u.alive && (u.unitClass.isWarrior || u.unitClass.isStaticDefense))
+        .map(_.subjectiveValue).sum).getOrElse(0.0),
+      localUsEffective = unit.battle.map(battle => battle.us.units.view
+        .filter(u => u.alive && u.unitClass.isWarrior)
+        .map(u => u.subjectiveValue * u.totalHealth / u.unitClass.maxTotalHealth).sum).getOrElse(0.0),
+      localFoeEffective = unit.battle.map(battle => battle.enemy.units.view
+        .filter(u => u.alive && (u.unitClass.isWarrior || u.unitClass.isStaticDefense))
+        .map(u => u.subjectiveValue * u.totalHealth / u.unitClass.maxTotalHealth).sum).getOrElse(0.0))
   // Formation hold until latched pack contact: pushThrough travels to the
   // station instead of charge() moving straight at the enemy (history: commits).
   protected def settleBeforeContact   : Boolean =
@@ -299,19 +319,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // fragment decisively outnumbered locally must be able to
       // retreat and regroup even while its volleys still land -
       // HP-weighted effective skim over the local battle.
-      else  if (fightStartFrame != Int.MinValue && ! squadRetreatForced && ! FightOrFlee.locallyOutmatched(
-          localUsSkim = unit.battle.map(battle => battle.us.units.view
-            .filter(u => u.alive && u.unitClass.isWarrior)
-            .map(_.subjectiveValue).sum).getOrElse(0.0),
-          localFoeSkim = unit.battle.map(battle => battle.enemy.units.view
-            .filter(u => u.alive && (u.unitClass.isWarrior || u.unitClass.isStaticDefense))
-            .map(_.subjectiveValue).sum).getOrElse(0.0),
-          localUsEffective = unit.battle.map(battle => battle.us.units.view
-            .filter(u => u.alive && u.unitClass.isWarrior)
-            .map(u => u.subjectiveValue * u.totalHealth / u.unitClass.maxTotalHealth).sum).getOrElse(0.0),
-          localFoeEffective = unit.battle.map(battle => battle.enemy.units.view
-            .filter(u => u.alive && (u.unitClass.isWarrior || u.unitClass.isStaticDefense))
-            .map(u => u.subjectiveValue * u.totalHealth / u.unitClass.maxTotalHealth).sum).getOrElse(0.0))
+      else  if (fightStartFrame != Int.MinValue && ! squadRetreatForced && ! localOutmatchApplies
         && FightOrFlee.fightLatched(
           framesSinceFightStart = With.frame - fightStartFrame,
           threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
@@ -849,8 +857,11 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // instant it is ready instead of walking toward the target.
     // Ranged hulls only (review): melee closers keep the attack
     // chase through their cooldown, and Dark Templars are exempt
-    // from this cadence machinery entirely.
-    if (unit.ready && ! unit.unitClass.melee && unit.cooldownLeft > 0 && target.exists(unit.inRangeToAttack)) {
+    // from this cadence machinery entirely. Locally outmatched
+    // hulls never stand either (15Drag_v_16Drag trace: front
+    // hulls held position alone at spawn-scatter ground taking
+    // focus fire - they kite back to the pack instead).
+    if (unit.ready && ! unit.unitClass.melee && unit.cooldownLeft > 0 && target.exists(unit.inRangeToAttack) && ! localOutmatchApplies) {
       unit.agent.act("ChargeHold")
       Commander.hold(unit)
     } else if (unit.ready && ( ! target.exists(unit.inRangeToAttack) || ! attackIfReady())) {
@@ -1069,11 +1080,12 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       } else if (readyToApproachTarget || ! unit.matchups.wantsToVolley.contains(true) || shouldChase) {
         unit.agent.act("Engage")
         charge()
-      } else if (holdToShootAgrees || (Protoss.Dragoon(unit) && Combat.dragoonBoldHoldApplies(unit.shields(), unit.cooldownLeft) && target.exists(unit.inRangeToAttack))) {
+      } else if (Combat.holdToShootEnabled && (holdToShootAgrees || (Protoss.Dragoon(unit) && Combat.dragoonBoldHoldApplies(unit.shields(), unit.cooldownLeft) && target.exists(unit.inRangeToAttack) && ! localOutmatchApplies))) {
         // Hold-to-shoot plant (or bold dragoon hold, owner order
         // 2026-12-28: a healthy dragoon trades in place through
         // its cooldown - kite-away reposition is only for the
-        // heavily wounded per dragoonBoldHoldApplies): the race math says the gun is back
+        // heavily wounded per dragoonBoldHoldApplies, and for the
+        // locally outmatched per localOutmatchApplies): the race math says the gun is back
         // before the chaser reaches effective range - plant at
         // the edge and take the shot on arrival instead of
         // donating kite distance. Leaving/threat forces are
@@ -1537,6 +1549,16 @@ object Combat {
     * @ab ERIDANWAVE_HOLD_TO_SHOOT_V2 (manual env arms; --ab retired for this gate) */
   lazy val holdToShootV2Enabled: Boolean =
     ! scala.sys.env.get("ERIDANWAVE_HOLD_TO_SHOOT_V2").exists(_ == "0")
+
+  /** Hold-to-shoot plant master switch (owner order 2026-12-28,
+    * 15Drag_v_16Drag suspicion test - losses 11-15/6-15 with the
+    * plant dominating pack acts): exact "0" disables the Combat
+    * plant branch entirely (race + bold disjuncts; cooling
+    * dragoons fall through to Reposition). Slowlot's own plant
+    * claim is a separate brain and is not gated here.
+    * @ab ERIDANWAVE_HOLD_TO_SHOOT (manual env arms) */
+  lazy val holdToShootEnabled: Boolean =
+    ! scala.sys.env.get("ERIDANWAVE_HOLD_TO_SHOOT").exists(_ == "0")
 
   /** Rendezvous plant (owner order 2026-12-27, measured on
     * 1Drag_v_1Zeal n=5): instead of stopping in place, the Slowlot
