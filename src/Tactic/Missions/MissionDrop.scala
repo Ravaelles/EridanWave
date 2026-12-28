@@ -18,10 +18,31 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Tactic.Squads.SquadAutomation
 import Utilities.Time.{Minutes, Seconds}
 import Utilities.UnitCounters.CountOne
-import Utilities.UnitFilters.IsWorker
+import Utilities.UnitFilters.{IsWarrior, IsWorker}
 
 import scala.collection.mutable
 import scala.collection.mutable.ArrayBuffer
+
+/** EvacuatePassenger gates (pure numbers for the suite, owner
+  * order 2026-12-28, PurpleWave trace: a Reaver stood in
+  * ActionEvacuatePassenger/Dodge alternation until game end):
+  * the evacuate behavior only owns a passenger while an enemy
+  * combat unit is within fifteen tiles - with none near, the
+  * behavior does not run at all and the hull returns to normal
+  * intent. And a passenger never stands waiting for a shuttle
+  * that is not at boarding reach (two tiles): unselected or
+  * transport-dead evacuees walk home on foot instead. */
+object MissionDrop {
+
+  val evacuateThreatTiles: Double = 15.0
+  val evacuateShuttleTiles: Double = 2.0
+
+  def evacuateApplies(nearestEnemyCombatTiles: Double): Boolean =
+    nearestEnemyCombatTiles <= evacuateThreatTiles
+
+  def shuttleAtBoardingReach(shuttleDistTiles: Double): Boolean =
+    shuttleDistTiles <= evacuateShuttleTiles
+}
 
 abstract class MissionDrop extends Mission {
   override def fightsIndependently: Boolean = launched
@@ -396,7 +417,20 @@ abstract class MissionDrop extends Mission {
       if (pickup.exists(t.pixelDistanceCenter(_) > 384)) intendRoute(t, pickup.get.tile)
       else t.intend(this).setAction(ActionEvacuateTransport)
     })
-    passengers.foreach(_.intend(this).setAction(ActionEvacuatePassenger))
+    // Evacuate gate (owner order 2026-12-28): with no enemy combat
+    // unit within fifteen tiles the evacuate behavior does not run
+    // at all - the passenger returns to normal intent (Idle toward
+    // vicinity) instead of standing in boarding limbo.
+    passengers.foreach(passenger => {
+      val nearestEnemyCombatTiles = With.units.enemy.view
+        .filter(e => e.alive && IsWarrior(e))
+        .map(e => passenger.pixelDistanceEdge(e) * Maff.inv32)
+        .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+      if (MissionDrop.evacuateApplies(nearestEnemyCombatTiles))
+        passenger.intend(this).setAction(ActionEvacuatePassenger)
+      else
+        passenger.intend(this).setAction(Idle).setTerminus(vicinity)
+    })
   }
   private def escape(): Unit = {
     passengers.foreach(_.agent.commit = false)
@@ -423,11 +457,29 @@ abstract class MissionDrop extends Mission {
 
   private def boardSelected(passenger: FriendlyUnitInfo, assembling: Boolean): Unit = {
     abandonUnsafePickups()
-    assignedTransport(passenger).foreach(t => {
-      if (pickupTarget(t, assembling).contains(passenger)) Commander.rightClick(passenger, t)
-      else if (passenger.order == Orders.EnterTransport) Commander.stop(passenger)
+    val transport = assignedTransport(passenger)
+    if (transport.exists(t => pickupTarget(t, assembling).contains(passenger))) {
+      Commander.rightClick(passenger, transport.get)
+    } else if (assembling) {
+      if (transport.isDefined && passenger.order == Orders.EnterTransport) Commander.stop(passenger)
       else DoNothing.delegate(passenger)
-    })
+    } else {
+      // Evacuate standstill break (owner order 2026-12-28): this
+      // hull is not its shuttle's pickup target (or the shuttle is
+      // dead/gone). While no shuttle sits within boarding reach
+      // (two tiles) the passenger never just stands waiting -
+      // it walks home on foot, evacuating the way it can. A
+      // shuttle already at boarding reach keeps the old wait.
+      val shuttleNear = transport.exists(t =>
+        t.alive && MissionDrop.shuttleAtBoardingReach(passenger.pixelDistanceCenter(t.pixel) * Maff.inv32))
+      if (shuttleNear) {
+        if (passenger.order == Orders.EnterTransport) Commander.stop(passenger)
+        else DoNothing.delegate(passenger)
+      } else {
+        passenger.agent.decision.set(passenger.agent.defaultHome)
+        Commander.move(passenger)
+      }
+    }
   }
 
   private def unloadUnassignedCargo(transport: FriendlyUnitInfo): Boolean = {
