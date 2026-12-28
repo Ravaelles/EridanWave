@@ -53,6 +53,24 @@ class BaseHugSuite extends AnyFunSuite {
     assert(BaseHug.firesAndReleases(combatUnits = 6, armyStrengthUnits = 9876.0, macroGame = true, enemyZerg = false, armyStrengthUnitsPvZ = 50.0) == ((false, true)))
   }
 
+  test("the hug anchor moves to the natural choke once a second base is held (owner order 2026-12-28)") {
+    // ZergHell trace: two bases held, army still hugged at main
+    // while the undefended natural burned. One base keeps the
+    // main-heart anchor; two or more stand forward at the natural
+    // choke, falling back to main when no natural choke is read.
+    import Mathematics.Points.Pixel
+    val mainHeart = Some(Pixel(100, 100))
+    val naturalChoke = Some(Pixel(900, 100))
+    assert(BaseHug.naturalAnchorMinBases == 2)
+    assert(BaseHug.anchorFor(heldBases = 0, naturalChoke, mainHeart).contains(Pixel(100, 100)))
+    assert(BaseHug.anchorFor(heldBases = 1, naturalChoke, mainHeart).contains(Pixel(100, 100)))
+    assert(BaseHug.anchorFor(heldBases = 2, naturalChoke, mainHeart).contains(Pixel(900, 100)))
+    assert(BaseHug.anchorFor(heldBases = 4, naturalChoke, mainHeart).contains(Pixel(900, 100)))
+    assert(BaseHug.anchorFor(heldBases = 2, None, mainHeart).contains(Pixel(100, 100)))
+    assert(BaseHug.anchorFor(heldBases = 2, naturalChoke, None).contains(Pixel(900, 100)))
+    assert(BaseHug.anchorFor(heldBases = 1, naturalChoke, None).isEmpty)
+  }
+
   test("five tiles from the main-base anchor is the hug boundary, inclusive") {
     assert( ! BaseHug.farFromAnchor(distTiles = 5.0))
     assert( ! BaseHug.farFromAnchor(distTiles = 0.0))

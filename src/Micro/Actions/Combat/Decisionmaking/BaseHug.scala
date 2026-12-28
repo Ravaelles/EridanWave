@@ -3,6 +3,7 @@ package Micro.Actions.Combat.Decisionmaking
 import Information.Battles.Army
 import Lifecycle.With
 import Mathematics.Maff
+import Mathematics.Points.Pixel
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.Latch
 
@@ -27,7 +28,12 @@ import Utilities.Latch
  * mirror. The PvZ tier (owner order 2026-12-27) widens the same
  * latch against Zerg only: enter at warriors < 10 and ASU < 160,
  * release at warriors >= 11 or ASU >= 170, terminus pinned to
- * the main base heart while hugged (SquadAutomation).
+ * the hug anchor while hugged (SquadAutomation). The anchor is
+ * the main base heart while only one base is held; once a
+ * second base is held it moves to the natural choke (owner
+ * order 2026-12-28, ZergHell trace: the army hugged main while
+ * the undefended natural burned - with two bases the defense
+ * stands forward, at the choke covering both).
  */
 object BaseHug {
 
@@ -59,8 +65,19 @@ object BaseHug {
   /** PvZ tier release: ASU at/above this ends the hug. */
   val pvzReleaseArmyStrengthUnits: Double = 170.0
 
-  /** Stay-within radius around the main base anchor, in center tiles. */
+  /** Stay-within radius around the hug anchor, in center tiles. */
   val anchorRadiusTiles: Double = 5.0
+
+  /** Held bases at which the anchor moves forward to the
+    * natural choke (owner order 2026-12-28). */
+  val naturalAnchorMinBases: Int = 2
+
+  /** Hug anchor pick (pure pixels for the suite): below two held
+    * bases the main heart; at two or more the natural choke,
+    * falling back to the main heart when the map has no natural
+    * choke read. */
+  def anchorFor(heldBases: Int, naturalChokePx: Option[Pixel], mainHeartPx: Option[Pixel]): Option[Pixel] =
+    if (heldBases >= naturalAnchorMinBases) naturalChokePx.orElse(mainHeartPx) else mainHeartPx
 
   /** (fires, releases) for the shared Latch (pure kernel for the
     * suite): fires needs a small weak army in a macro game;
@@ -123,15 +140,23 @@ object BaseHug {
       .filter(u => u.alive && u.unitClass.isBuilding)
       .exists(b => b.matchups.threatsInRange.nonEmpty)
 
-  /** Distance from the main base anchor (its town hall center), in
-    * tiles. Total (review fix): no main held reads as 0.0 - inert
-    * like the sibling seams (JudgmentModifiers' no-main 0 tiles,
-    * homeLastLine's false) instead of infinitely far, which would
-    * deny every fight "far from" a nonexistent anchor. ourMain
-    * throws on baseless maps and this seam evaluates per frame
-    * next to the hug latch. */
+  /** Live hug anchor: the natural choke once a second base is
+    * held, else the main base heart (see anchorFor). */
+  def anchorPixel: Option[Pixel] =
+    anchorFor(
+      heldBases = With.geography.ourBases.size,
+      naturalChokePx = Information.Geography.Chokes.naturalChoke.map(_.pixelCenter),
+      mainHeartPx = With.geography.mainBaseOrBuilding.map(_.heart.center))
+
+  /** Distance from the hug anchor, in tiles. Total (review fix):
+    * no anchor held reads as 0.0 - inert like the sibling seams
+    * (JudgmentModifiers' no-main 0 tiles, homeLastLine's false)
+    * instead of infinitely far, which would deny every fight
+    * "far from" a nonexistent anchor. ourMain throws on baseless
+    * maps and this seam evaluates per frame next to the hug
+    * latch. */
   def anchorDistanceTiles(unit: FriendlyUnitInfo): Double =
-    With.geography.mainBaseOrBuilding
-      .map(main => unit.pixelDistanceCenter(main.heart.center) * Maff.inv32)
+    anchorPixel
+      .map(anchor => unit.pixelDistanceCenter(anchor) * Maff.inv32)
       .getOrElse(0.0)
 }
