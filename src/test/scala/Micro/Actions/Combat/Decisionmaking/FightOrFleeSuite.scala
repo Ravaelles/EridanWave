@@ -213,8 +213,8 @@ class FightOrFleeSuite extends AnyFunSuite {
     // army size do not matter, but a missing choke read or a
     // non-warrior hull never fires it.
     def holds(enemyIsProtossOrTerran: Boolean = true, enemyDist: Double = 10.0,
-              chokeDist: Double = 12.0, isWarrior: Boolean = true): Boolean =
-      FightOrFlee.homeLastLineRangedApplies(isWarrior, enemyIsProtossOrTerran, enemyDist, chokeDist)
+              chokeDist: Double = 12.0, isWarrior: Boolean = true, unitDist: Double = 10.0): Boolean =
+      FightOrFlee.homeLastLineRangedApplies(isWarrior, enemyIsProtossOrTerran, unitDist, enemyDist, chokeDist)
     assert(FightOrFlee.homeLastLineMarginTiles == 1.0)
     assert(holds())
     assert(holds(enemyDist = 13.0))            // exactly choke + margin holds
@@ -224,6 +224,11 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! holds(isWarrior = false))
     assert( ! holds(chokeDist = Double.PositiveInfinity))
     assert( ! holds(enemyDist = Double.PositiveInfinity))
+    // Locality (review fix): a hull far from main is not drafted
+    // into the home line by an enemy poking our choke.
+    assert(holds(unitDist = 13.0))
+    assert( ! holds(unitDist = 13.1))
+    assert( ! holds(unitDist = 60.0))
   }
 
   test("one fleeing warrior pulls the whole squad out of a PvP choke") {

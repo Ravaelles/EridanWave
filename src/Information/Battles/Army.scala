@@ -25,8 +25,12 @@ import Lifecycle.With
  * (Imagination no longer pronounces warriors dead by age alone).
  * The only exclusions are units never scouted (no information
  * exists) and units the tracker has positive evidence died
- * (destroy event, tile revisited empty, building gone) - never a
- * visibility or age check.
+ * (destroy event; buildings gone on revisit; burrowed/timed
+ * clocks) - never a visibility or age check. Mobile warriors
+ * have no revisited-empty death branch: they persist in the
+ * pool until seen again or a destroy event removes them, which
+ * inflates the remembered skim conservatively (net effect: foe
+ * strength reads high-side, gates stay honest).
  */
 object Army {
 
@@ -35,11 +39,14 @@ object Army {
   // floor) from "never scouted" (even 100). Single writer: the
   // Skimulator recompute (noteFoeSkim, per-frame cadence with the
   // battles that own the skim); getters here are pure reads.
-  // The peak is remembered WITHOUT decay (owner order 2026-12-28,
-  // PurpleWave trace pinned 999/999 when the foe left vision):
-  // once scouted, the foe army counts at its remembered size
-  // until the tracker evidences deaths in the live pool - time
-  // in fog alone never erases it.
+  // Remembered WITHOUT decay (owner order 2026-12-28, PurpleWave
+  // trace pinned 999/999 when the foe left vision) - and it is a
+  // permanent per-game FLOOR FLAG, not a size memory: magnitude
+  // is ignored by scoreWithPeak, which scores a dark pool against
+  // reliableFoeSkim whenever any reliable sighting ever happened.
+  // The remembered SIZE lives in the live pool skim itself (foe
+  // units stay tracked at last-known strength); the flag only
+  // covers transient pool collapses below the reliability floor.
   private var peakFoeTotal: Double = 0.0
   private var peakFoeUnits: Double = 0.0
 
@@ -55,23 +62,19 @@ object Army {
     peakFoeUnits = math.max(foeUnits, peakFoeUnits)
   }
 
-  private def effectivePeakTotal: Double = peakFoeTotal
-
-  private def effectivePeakUnits: Double = peakFoeUnits
-
   def strength: Double =
     if (With.battles == null) 100.0
     else ArmyStrength.scoreWithPeak(
       With.battles.globalAttack.us.skimStrengthTotal,
       With.battles.globalAttack.enemy.skimStrengthTotal,
-      effectivePeakTotal)
+      peakFoeTotal)
 
   def strengthUnits: Double =
     if (With.battles == null) 100.0
     else ArmyStrength.scoreWithPeak(
       With.battles.globalAttack.us.skimStrengthUnits,
       With.battles.globalAttack.enemy.skimStrengthUnits,
-      effectivePeakUnits)
+      peakFoeUnits)
 
   /** Reliability-floored read (no peak memory): the gate vintage.
     * Overwhelming and far-withdraw consult this so an army that

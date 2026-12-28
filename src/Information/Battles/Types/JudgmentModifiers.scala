@@ -165,15 +165,23 @@ object JudgmentModifiers {
   /** Shield line for the dragoon aggression, in current shields. */
   val dragoonVultureShieldLine: Int = 10
 
-  /** Tank stand-off for the dragoon aggression, in ground tiles:
-    * any enemy siege tank this close (or closer) vetoes it. */
-  val dragoonVultureTankGroundTiles: Double = 14.0
-
-  /** Dragoon-aggression kernel (pure numbers for the suite). */
+  /** Dragoon-aggression kernel (pure numbers for the suite).
+    * Tank stand-off shares vultureHoldTankGroundTiles (fourteen
+    * ground tiles, one home for the line). */
   def dragoonVultureAggressionApplies(isDragoon: Boolean, shields: Int, nearestTankGroundTiles: Double, nearestVultureTiles: Double): Boolean =
     isDragoon &&
       shields >= dragoonVultureShieldLine &&
-      nearestTankGroundTiles > dragoonVultureTankGroundTiles &&
+      nearestTankGroundTiles > vultureHoldTankGroundTiles &&
+      nearestVultureTiles <= vultureHoldRangeTiles
+
+  /** Dragoon tank veto (pure numbers for the suite, review fix):
+    * a hull that WOULD be aggressive but for a tank inside the
+    * stand-off also suppresses the generic hold's scale for the
+    * battle - otherwise the veto only demoted 1/1.7 to 0.6 and
+    * changed almost nothing. */
+  def dragoonVultureTankVetoed(shields: Int, nearestTankGroundTiles: Double, nearestVultureTiles: Double): Boolean =
+    shields >= dragoonVultureShieldLine &&
+      nearestTankGroundTiles <= vultureHoldTankGroundTiles &&
       nearestVultureTiles <= vultureHoldRangeTiles
 
   /** Reaver retreat bonus (owner order 2026-12-28): a Reaver at
@@ -182,10 +190,12 @@ object JudgmentModifiers {
     * fourteen tiles whose ground range exceeds five tiles gets
     * the fight side of the retreat evaluation up fifty percent:
     * positive retreat bars survive at 1/1.5. Enemies at five
-    * tiles of ground range or less (marines, hydralisks) never
-    * veto - the Reaver outranges them with scarabs; anything
-    * longer (dragoons, lurkers, sieged tanks, cannons) does, so
+    * tiles of ground range or less never veto - the Reaver
+    * outranges them with scarabs; strictly longer ground ranges
+    * (upgraded dragoons at 192px, lurkers, sieged tanks) veto, so
     * the bonus stands down instead of trading into free hits.
+    * Exactly-160px weapons (photon cannons, hydralisks, upgraded
+    * marines) and unupgraded dragoons (128px) never veto.
     * Soft scale, unlike the hard ReaverHold/ReaverBackline
     * decides in FightOrFlee - those keep their own conditions. */
   val reaverRetreatBonus: Double = 0.5
@@ -200,6 +210,13 @@ object JudgmentModifiers {
   /** Enemy ground-range veto line, in tiles: strictly above
     * five tiles vetoes; five exactly (hydralisk) does not. */
   val reaverBonusVetoRangeTiles: Double = 5.0
+
+  /** Veto-range predicate (pure pixels for the suite): the
+    * boundary lives here, not in the distance kernel - 128px
+    * (unupgraded dragoon) and 160px (cannon/hydralisk/upgraded
+    * marine) never veto; 192px (upgraded dragoon) does. */
+  def vetoRangeApplies(rangePx: Double): Boolean =
+    rangePx > reaverBonusVetoRangeTiles * 32.0
 
   /** Reaver-bonus kernel (pure numbers for the suite): the seam
     * pre-filters veto enemies by ground range and feeds the
@@ -217,12 +234,14 @@ object JudgmentModifiers {
   private def vultureHoldKinds(battle: Battle): (Boolean, Boolean) = {
     if ( ! With.enemies.exists(_.isTerran)) return (false, false)
 
-    // Materialized once (review fix): as views, both pools re-filtered
-    // the whole enemy buffer per holder inside the exists below.
-    val siegedTanks = With.units.enemy.view.filter(e => e.alive && Terran.SiegeTankSieged(e)).toSeq
-    val tanks = With.units.enemy.view.filter(e => e.alive && e.unitClass.isTank).toSeq
+    // Vultures first (review fix): no vultures, no scans at all.
+    // Pools materialized once: as views they re-filtered the
+    // whole enemy buffer per holder inside the exists below.
     val vultures = With.units.enemy.view.filter(e => e.alive && Terran.Vulture(e)).toSeq
     if (vultures.isEmpty) return (false, false)
+
+    val siegedTanks = With.units.enemy.view.filter(e => e.alive && Terran.SiegeTankSieged(e)).toSeq
+    val tanks = With.units.enemy.view.filter(e => e.alive && e.unitClass.isTank).toSeq
 
     val holders = battle.us.units.view.flatMap(_.friendly).toSeq
 
@@ -243,14 +262,27 @@ object JudgmentModifiers {
     // Dragoon aggression pool: dragoons only, shields standing,
     // and no enemy siege tank of either stance inside fourteen
     // ground tiles behind the hull (owner order 2026-12-28).
-    val dragoonAggression = holders.exists(holder =>
-      Protoss.Dragoon(holder) && dragoonVultureAggressionApplies(
-        isDragoon = true,
-        shields = holder.shieldPoints,
-        nearestTankGroundTiles = tanks.map(t => t.tile.groundTiles(holder.pixel).toDouble).reduceOption(_ min _).getOrElse(Double.PositiveInfinity),
-        nearestVultureTiles = vultures.map(v => holder.pixelDistanceEdge(v) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)))
+    val dragoonHolders = holders.filter(Protoss.Dragoon(_))
+    def nearestTankTiles(holder: FriendlyUnitInfo): Double =
+      tanks.map(t => t.tile.groundTiles(holder.pixel).toDouble).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+    def nearestVultureEdgeTiles(holder: FriendlyUnitInfo): Double =
+      vultures.map(v => holder.pixelDistanceEdge(v) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+    val dragoonAggression = dragoonHolders.exists(holder => dragoonVultureAggressionApplies(
+      isDragoon = true,
+      shields = holder.shieldPoints,
+      nearestTankGroundTiles = nearestTankTiles(holder),
+      nearestVultureTiles = nearestVultureEdgeTiles(holder)))
 
-    (genericHold, dragoonAggression)
+    // Tank veto precedence (review fix): a would-be-aggressive
+    // dragoon vetoed by a close tank also suppresses the generic
+    // hold's scale for this battle - the veto must mean stand
+    // down, not merely demote 1/1.7 to 0.6.
+    val dragoonTankVetoed = dragoonHolders.exists(holder => dragoonVultureTankVetoed(
+      shields = holder.shieldPoints,
+      nearestTankGroundTiles = nearestTankTiles(holder),
+      nearestVultureTiles = nearestVultureEdgeTiles(holder)))
+
+    (genericHold && ! dragoonTankVetoed, dragoonAggression)
   }
 
   /** Reaver-bonus battle seam: any Reaver of ours in this battle
@@ -264,7 +296,7 @@ object JudgmentModifiers {
     if (reavers.isEmpty) false
     else {
       val vetoEnemies = With.units.enemy.view
-        .filter(e => e.alive && e.unitClass.attacksGround && e.pixelRangeGround > reaverBonusVetoRangeTiles * 32.0)
+        .filter(e => e.alive && e.unitClass.attacksGround && vetoRangeApplies(e.pixelRangeGround))
         .toSeq
       reavers.exists(reaver => reaverRetreatBonusApplies(
         isReaver = true,

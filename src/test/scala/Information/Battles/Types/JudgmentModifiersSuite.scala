@@ -88,7 +88,15 @@ class JudgmentModifiersSuite extends AnyFunSuite {
     assert(JudgmentModifiers.dragoonVultureBonus == 0.7)
     assert(Math.abs(JudgmentModifiers.dragoonVultureScale - 1.0 / 1.7) < 1e-9)
     assert(JudgmentModifiers.dragoonVultureShieldLine == 10)
-    assert(JudgmentModifiers.dragoonVultureTankGroundTiles == 14.0)
+    assert(JudgmentModifiers.vultureHoldTankGroundTiles == 14.0)
+    // Tank veto (review fix): a would-be-aggressive dragoon inside
+    // the stand-off suppresses the generic hold for the battle -
+    // the vetoed kernel mirrors the aggression kernel's other terms.
+    assert(JudgmentModifiers.dragoonVultureTankVetoed(shields = 10, nearestTankGroundTiles = 14.0, nearestVultureTiles = 10.0))
+    assert(JudgmentModifiers.dragoonVultureTankVetoed(shields = 80, nearestTankGroundTiles = 0.0, nearestVultureTiles = 0.0))
+    assert( ! JudgmentModifiers.dragoonVultureTankVetoed(shields = 9, nearestTankGroundTiles = 14.0, nearestVultureTiles = 10.0))
+    assert( ! JudgmentModifiers.dragoonVultureTankVetoed(shields = 80, nearestTankGroundTiles = 14.1, nearestVultureTiles = 10.0))
+    assert( ! JudgmentModifiers.dragoonVultureTankVetoed(shields = 80, nearestTankGroundTiles = 14.0, nearestVultureTiles = 10.1))
     assert(JudgmentModifiers.dragoonVultureAggressionApplies(isDragoon = true, shields = 10, nearestTankGroundTiles = Double.PositiveInfinity, nearestVultureTiles = 10.0))
     assert(JudgmentModifiers.dragoonVultureAggressionApplies(isDragoon = true, shields = 80, nearestTankGroundTiles = 14.1, nearestVultureTiles = 0.0))
     // each veto flips it off: shields spent, tank inside the
@@ -113,6 +121,13 @@ class JudgmentModifiersSuite extends AnyFunSuite {
     assert(JudgmentModifiers.reaverBonusShieldWoundLine == 15)
     assert(JudgmentModifiers.reaverBonusRangeTiles == 14.0)
     assert(JudgmentModifiers.reaverBonusVetoRangeTiles == 5.0)
+    // Veto-range boundary lives in the seam prefilter (review fix):
+    // 128px unupgraded dragoon and exactly-160px weapons (cannon,
+    // hydralisk, upgraded marine) never veto; 192px does.
+    assert( ! JudgmentModifiers.vetoRangeApplies(rangePx = 128.0))
+    assert( ! JudgmentModifiers.vetoRangeApplies(rangePx = 160.0))
+    assert(JudgmentModifiers.vetoRangeApplies(rangePx = 192.0))
+    assert(JudgmentModifiers.vetoRangeApplies(rangePx = 160.1))
     assert(JudgmentModifiers.reaverRetreatBonusApplies(isReaver = true, shieldWound = 15, cooldownLeft = 0, hasScarabs = true, nearestVetoEnemyTiles = Double.PositiveInfinity))
     assert(JudgmentModifiers.reaverRetreatBonusApplies(isReaver = true, shieldWound = 0, cooldownLeft = 0, hasScarabs = true, nearestVetoEnemyTiles = 14.1))
     // each term failing stands the bonus down

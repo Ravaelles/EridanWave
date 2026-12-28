@@ -4,6 +4,7 @@ package Micro.Actions.Combat.Decisionmaking
 import Information.Battles.Types.RetreatPenalties
 import Lifecycle.With
 import Mathematics.Maff
+import Mathematics.Points.Pixel
 import Micro.Actions.Action
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -236,14 +237,38 @@ object FightOrFlee extends Action {
 
   /** Ranged home-last-line kernel (pure numbers for the suite):
     * PvP/PvT, the nearest enemy combat unit stands within the
-    * main-choke distance from our main (plus the margin tile) -
+    * main-choke distance from our main (plus the margin tile)
+    * AND this hull itself stands inside that same line -
     * retreating from there concedes the base, so the hull stands.
-    * No choke read (infinite distance) never fires. Race-blind
-    * to army size and hull health by design: the line is about
-    * WHERE the enemy is, not how the trade looks. */
-  def homeLastLineRangedApplies(isWarrior: Boolean, enemyIsProtossOrTerran: Boolean, nearestEnemyCombatToMainTiles: Double, mainChokeDistTiles: Double): Boolean =
+    * Locality is part of the rule (review fix): a crippled scout
+    * across the map does not get forced to fight because an enemy
+    * poked our choke. No choke read (infinite distance) never
+    * fires. Race-blind to army size and hull health by design:
+    * the line is about WHERE everyone is, not the trade read. */
+  def homeLastLineRangedApplies(isWarrior: Boolean, enemyIsProtossOrTerran: Boolean, unitDistToMainTiles: Double, nearestEnemyCombatToMainTiles: Double, mainChokeDistTiles: Double): Boolean =
     isWarrior && enemyIsProtossOrTerran && ! mainChokeDistTiles.isInfinity &&
+      unitDistToMainTiles <= mainChokeDistTiles + homeLastLineMarginTiles &&
       nearestEnemyCombatToMainTiles <= mainChokeDistTiles + homeLastLineMarginTiles
+
+  // Per-frame memo for the unit-independent half of the ranged
+  // branch (review fix): the scan ran once per warrior per frame.
+  private var homeLineMemoFrame: Int = Int.MinValue
+  private var homeLineEnemyDist: Double = Double.PositiveInfinity
+  private var homeLineChokeDist: Double = Double.PositiveInfinity
+
+  private def homeLineDistances(mainHeart: Pixel): (Double, Double) = {
+    if (homeLineMemoFrame != With.frame) {
+      homeLineMemoFrame = With.frame
+      homeLineEnemyDist = With.units.enemy.view
+        .filter(e => e.alive && e.likelyStillThere && IsWarrior(e))
+        .map(e => e.pixelDistanceCenter(mainHeart) * Maff.inv32)
+        .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+      homeLineChokeDist = Information.Geography.Chokes.mainChoke
+        .map(choke => mainHeart.pixelDistance(choke.pixelCenter) * Maff.inv32)
+        .getOrElse(Double.PositiveInfinity)
+    }
+    (homeLineEnemyDist, homeLineChokeDist)
+  }
 
   /** Home-last-line seam (shared with Combat's retreat latch,
     * which it overrides like the static commit). Total accessor
@@ -261,26 +286,24 @@ object FightOrFlee extends Action {
     if ( ! unit.unitClass.isWarrior) return false
 
     val main = With.geography.mainBaseOrBuilding.getOrElse(return false)
+    val distToMainTiles = unit.tile.groundTiles(main.heart.center).toDouble
 
     val vsZerg =
       With.enemies.exists(_.isZerg) && homeLastLineApplies(
         isWarrior = true,
         enemyIsZerg = true,
         combatUnits = With.units.countOurs(IsWarrior),
-        distToMainTiles = unit.tile.groundTiles(main.heart.center).toDouble,
+        distToMainTiles = distToMainTiles,
         totalHp = unit.totalHealth)
 
+    val (enemyDistToMain, mainChokeDist) = homeLineDistances(main.heart.center)
     val vsRanged =
       With.enemies.exists(e => e.isProtoss || e.isTerran) && homeLastLineRangedApplies(
         isWarrior = true,
         enemyIsProtossOrTerran = true,
-        nearestEnemyCombatToMainTiles = With.units.enemy.view
-          .filter(e => e.alive && IsWarrior(e))
-          .map(e => e.pixelDistanceCenter(main.heart.center) * Maff.inv32)
-          .reduceOption(_ min _).getOrElse(Double.PositiveInfinity),
-        mainChokeDistTiles = Information.Geography.Chokes.mainChoke
-          .map(choke => main.heart.center.pixelDistance(choke.pixelCenter) * Maff.inv32)
-          .getOrElse(Double.PositiveInfinity))
+        unitDistToMainTiles = distToMainTiles,
+        nearestEnemyCombatToMainTiles = enemyDistToMain,
+        mainChokeDistTiles = mainChokeDist)
 
     vsZerg || vsRanged
   }
@@ -405,8 +428,10 @@ object FightOrFlee extends Action {
   def committedToStatic(unit: FriendlyUnitInfo): Boolean = {
     // Early return (review fix): the nearest-static scan is a full
     // enemy sweep - non-melee hulls never pay it (the kernel's first
-    // conjunct already excluded them, the eager argument did not).
-    if ( ! unit.unitClass.isWarrior || ! unit.unitClass.melee) return false
+    // conjunct already excluded them, the eager argument did not),
+    // and neither do healthy hulls above the suicide ceiling -
+    // they are the majority and the kernel would only say no.
+    if ( ! unit.unitClass.isWarrior || ! unit.unitClass.melee || unit.totalHp > suicideMaxTotalHp) return false
 
     staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles(unit), unit.totalHp)
   }
@@ -543,8 +568,9 @@ object FightOrFlee extends Action {
   /** SuicideVsBuilding seam (shared with Combat's guards). */
   def suicideVsBuilding(unit: FriendlyUnitInfo): Boolean = {
     // Early return (review fix): same eager-scan shape as the static
-    // commit above - ranged/non-warrior hulls skip the building sweep.
-    if ( ! unit.unitClass.isWarrior || ! unit.unitClass.melee) return false
+    // commit above - ranged/non-warrior hulls skip the building sweep,
+    // and healthy hulls above the suicide ceiling skip it too.
+    if ( ! unit.unitClass.isWarrior || ! unit.unitClass.melee || unit.totalHp > suicideMaxTotalHp) return false
 
     suicideVsBuildingApplies(isMeleeWarrior = true, nearestEnemyBuildingTiles(unit), unit.totalHp)
   }

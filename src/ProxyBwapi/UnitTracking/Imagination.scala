@@ -69,10 +69,11 @@ object Imagination {
     // were pronounced Dead, the remembered foe skim collapsed,
     // and the board pinned 999): an unseen warrior stays in the
     // remembered army (InvisibleMissing, alive) until positive
-    // evidence - a destroy event or a revisited-empty tile -
-    // removes it. likelyStillThere reads still gate tactics on
-    // visibility/recency, so keeping the hull in the skim pool
-    // does not resurrect it for targeting.
+    // evidence removes it: a destroy event (mobile units have no
+    // revisited-empty branch - an empty imagined tile means the
+    // hull moved, not that it died). likelyStillThere reads still
+    // gate tactics on visibility/recency, so keeping the hull in
+    // the skim pool does not resurrect it for targeting.
     val expectedSurvivalFrames = survivalExpiryFrames(
       timedRemovalFrames = if (unit.isAny(Zerg.Broodling, Zerg.SpelLDarkSwarm, Protoss.SpellDisruptionWeb, Terran.SpellScannerSweep)) unit.removalFrames else -1,
       irradiSurvivalFrames = if (unit.painfullyIrradiated) unit.totalHealth * Seconds(37)() / 250 else -1) // https://liquipedia.net/starcraft/Irradiate
