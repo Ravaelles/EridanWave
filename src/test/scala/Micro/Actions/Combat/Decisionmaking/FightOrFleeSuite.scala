@@ -95,6 +95,17 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! FightOrFlee.fightLatched(framesSinceFightStart = 150, threatsRemain = true, targetInRange = true))
     assert( ! FightOrFlee.fightLatched(framesSinceFightStart = 10, threatsRemain = false, targetInRange = true))
     assert( ! FightOrFlee.fightLatched(framesSinceFightStart = 10, threatsRemain = true, targetInRange = false))
+    // Global-retreat density (owner order 2026-12-28): more than
+    // four squadmates within six tiles, or at least a quarter of
+    // the squad within six tiles, propagates a fleeing hull's
+    // retreat to the whole squad (Steamhammer split-army trace).
+    assert(FightOrFlee.retreatPropagates(friendliesWithin6Tiles = 5, squadSize = 17))
+    assert(FightOrFlee.retreatPropagates(friendliesWithin6Tiles = 5, squadSize = 40))
+    assert(FightOrFlee.retreatPropagates(friendliesWithin6Tiles = 4, squadSize = 16))
+    assert(FightOrFlee.retreatPropagates(friendliesWithin6Tiles = 2, squadSize = 8))
+    assert( ! FightOrFlee.retreatPropagates(friendliesWithin6Tiles = 4, squadSize = 17))
+    assert( ! FightOrFlee.retreatPropagates(friendliesWithin6Tiles = 1, squadSize = 8))
+    assert( ! FightOrFlee.retreatPropagates(friendliesWithin6Tiles = 0, squadSize = 4))
   }
 
   test("melee warriors stand at local parity instead of judgment-retreating into a loss") {

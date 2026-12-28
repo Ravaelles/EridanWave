@@ -559,6 +559,16 @@ object FightOrFlee extends Action {
   def fightLatched(framesSinceFightStart: Int, threatsRemain: Boolean, targetInRange: Boolean): Boolean =
     framesSinceFightStart < fightLatchFrames && threatsRemain && targetInRange
 
+  /** Global-retreat propagation density (pure counts for the
+    * suite, owner order 2026-12-28): a fleeing hull embedded in
+    * the squad body - more than four friendly squadmates within
+    * six tiles, or at least a quarter of the squad within six
+    * tiles - drags the whole squad out with it. Below the
+    * density the army is dispersed by definition and no global
+    * retreat is forced (each hull's own verdict stands). */
+  def retreatPropagates(friendliesWithin6Tiles: Int, squadSize: Int): Boolean =
+    friendliesWithin6Tiles > 4 || (squadSize > 0 && friendliesWithin6Tiles * 4 >= squadSize)
+
   /** Melee-parity stand kernel (pure counts for the suite): a melee
     * warrior stands when local enemy melee outnumbers friendly
     * melee by at most one - the straight trade is winnable together,

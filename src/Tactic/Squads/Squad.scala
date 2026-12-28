@@ -25,6 +25,10 @@ abstract class Squad extends Tactic with FriendlyUnitGroup {
   // prepareToRun before the clear; rebuilds read it as their
   // previous assignments. Replaced every tactic tick.
   var previousEngagePlacements : Map[FriendlyUnitInfo, Pixel] = Map.empty
+  // Global-retreat propagation stamp (owner order 2026-12-28):
+  // frame a dense embedded member last selected Flee - other
+  // members honor it next frame (see Combat technique selection).
+  var retreatForcedFrame: Int = Int.MinValue
   val qualityCounter    : QualityCounter                = new QualityCounter
   val scvLock           : LockUnits                     = new LockUnits(this).setMatcher(Terran.SCV)
 

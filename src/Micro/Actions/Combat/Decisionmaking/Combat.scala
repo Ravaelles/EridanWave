@@ -279,6 +279,16 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       else  if ( ! unit.intent.canFlee)                             Walk
       else                                                          Flee
 
+    // Global retreat propagation (owner order 2026-12-28,
+    // Steamhammer trace: front zealots Attack/Settle while rear
+    // squadmates 15 tiles back Flee-latch in cycles - split-brain
+    // army): a fleeing hull embedded in the squad body stamps
+    // the squad flag; members honor it from the next frame
+    // (committed branches above selection already excluded).
+    // Below density the army is dispersed by definition and no
+    // global retreat is forced (retreatPropagates kernel).
+    val squadRetreatForced = unit.squad.exists(_.retreatForcedFrame >= With.frame - 1)
+
     // Fight latch (owner order 2026-12-28): mirror of the retreat
     // latch below - a hull in an ongoing engagement (target in
     // weapon reach, threats live) does not flip to Flee on a
@@ -286,10 +296,12 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // donates the volleys that lose equal duels (1Drag_v_1Drag:
     // Fight->Retreat x5, death spiral). Judgment owns exits
     // after the floor, exactly like the retreat latch's release.
+    // A squad-forced retreat outranks it (whole-squad verdict
+    // beats one hull's engagement momentum).
     if (technique == Fight) {
       if (fightStartFrame == Int.MinValue) fightStartFrame = With.frame
     } else {
-      if (technique == Flee && fightStartFrame != Int.MinValue && FightOrFlee.fightLatched(
+      if (technique == Flee && ! squadRetreatForced && fightStartFrame != Int.MinValue && FightOrFlee.fightLatched(
           framesSinceFightStart = With.frame - fightStartFrame,
           threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
           targetInRange = target.exists(unit.inRangeToAttack))) {
@@ -298,6 +310,20 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         fightStartFrame = Int.MinValue
       }
     }
+
+    unit.squad.foreach(squad => {
+      if (technique == Flee) {
+        val mates = squad.units.view.filter(u => u.alive && u.id != unit.id).toSeq
+        val within6 = mates.count(u => unit.pixelDistanceEdge(u) <= 6 * 32)
+        if (FightOrFlee.retreatPropagates(within6, squad.units.size)) squad.retreatForcedFrame = With.frame
+      } else if (technique == Fight && squadRetreatForced
+        && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.homeLastLine(unit)
+        && ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.reaverReady(unit)
+        && ! FightOrFlee.reaverHold(unit) && ! FightOrFlee.reaverBackline(unit)
+        && ! FightOrFlee.suicideVsBuilding(unit) && unit.intent.canFlee) {
+        technique = Flee
+      }
+    })
 
     // Retreat latch (owner order 2026-12-24): once Flee starts it
     // holds for the latch floor while threats remain - judgment
