@@ -248,4 +248,20 @@ out="$(bash "$ROOT/scripts/ladder.sh" --opponent "Delta Bot" --times=1 2>"$TMP/s
   || fail "second png must come from the SECOND game dir, got: $(cat "$TMP/games/E_second.png")"
 [ ! -f "$TMP/games/E_first.png" ] || fail "first log must not receive the second game's png"
 
+# Parallel flags + stagger (owner order 2026-12-28): invalid
+# --parallel values exit 2; with a 3s stagger two instant stub
+# matches take at least ~3s of wall time between launches (the
+# scheduler polls the last-launch timestamp every 2s), while the
+# stdout contract still holds under the parallel waves.
+bash "$ROOT/scripts/ladder.sh" --parallel=0 >/dev/null 2>&1
+[ $? -eq 2 ] || fail "--parallel=0 must exit 2"
+bash "$ROOT/scripts/ladder.sh" --parallel=abc >/dev/null 2>&1
+[ $? -eq 2 ] || fail "--parallel=abc must exit 2"
+stagger_start=$(date +%s)
+out="$(LADDER_STAGGER_SECS=3 bash "$ROOT/scripts/ladder.sh" --opponent "Alpha Bot" --times=2 --parallel=2 2>"$TMP/stderr8.log")" \
+  || fail "stagger run failed: $(cat "$TMP/stderr8.log")"
+stagger_wall=$(( $(date +%s) - stagger_start ))
+[ "$stagger_wall" -ge 3 ] || fail "stagger 3s not honored: wall ${stagger_wall}s"
+printf '%s\n' "$out" | grep -q '^WINS: [0-9]*, LOSSES: [0-9]*$' || fail "stagger run tally missing: $out"
+
 echo "test-ladder: all assertions passed"

@@ -55,6 +55,18 @@ class CherryVisSuite extends AnyFunSuite {
     assert(isPng(Debugging.CherryVis.CherryVis.trendPngBytes(Seq(10), Seq(100))))
     assert(isPng(Debugging.CherryVis.CherryVis.trendPngBytes(Seq(0, 50, 10), Seq(100, 200, 30))))
     assert(isPng(Debugging.CherryVis.CherryVis.trendPngBytes(Seq.empty, Seq.empty)))
+    // Shared-scale render (review fix): a supply series pinned at
+    // the axis maximum draws its point AT the top gridline on the
+    // first pixel column - decode and check the actual pixel, not
+    // just the signature (an inverted axis would pass isPng).
+    val img = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(
+      Debugging.CherryVis.CherryVis.trendPngBytes(Seq(100), Seq(0))))
+    val topPixel = img.getRGB(60, 36) & 0xFFFFFF
+    assert(topPixel == ((37 << 16) | (99 << 8) | 235), s"expected supply blue at axis top, got ${topPixel.toHexString}")
+    // kernel edges: negative inputs clamp to the minimum axis,
+    // zero axis still yields the 0 tick
+    assert(Debugging.CherryVis.CherryVis.sharedAxisMax(supplyMax = -1, armyMax = 0) == 100)
+    assert(Debugging.CherryVis.CherryVis.yAxisTicks(axisMax = 0) == Seq(0))
   }
 
   test("the tall supply chart renders ten readable rows, area-filled") {

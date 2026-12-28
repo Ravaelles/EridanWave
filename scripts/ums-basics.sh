@@ -6,15 +6,27 @@
 #
 # 15 maps in three lean batches of five (owner lean-batch rule:
 # at most 5 games per ums-batch invocation - per-game Wine/JVM
-# launch overhead dominates). Map names carry a leading slash so
-# ums-batch substring resolution is unambiguous (full relative
-# paths: "ums/rav/protoss/Drag_v_Zeal.scm" cannot match the
+# launch overhead dominates). Map names are full relative paths so
+# ums-batch's explicit-path resolution is unambiguous
+# ("ums/rav/protoss/Drag_v_Zeal.scm" cannot match the
 # 4Drag/ZealDrag siblings).
 #
-# Usage: bash scripts/ums-basics.sh [--log-dir DIR]
-# Extra args pass through to ums-batch.sh (e.g. --timeout SECS).
+# Usage: bash scripts/ums-basics.sh [--log-dir=DIR] [--timeout=SECS]
+# Passthrough uses ums-batch's '=' forms only; batching-critical
+# flags (--maps/--times/--filter/--ab) are rejected below (they
+# would silently replace the curated batches / break the lean
+# rule). A passed --log-dir=DIR is suffixed per batch (-batch1..3)
+# so each batch keeps its own summary.tsv.
 set -u
 cd "$(dirname "$0")/.."
+
+for arg in "$@"; do
+  case "$arg" in
+    --maps*|--times*|--filter*|--ab*)
+      echo "ums-basics: $arg would override the curated batches - rejected" >&2
+      exit 2 ;;
+  esac
+done
 
 MAPS=(
   # Dragoons vs each foe race (plus even mirror at scale)
@@ -49,7 +61,14 @@ while [ $i -lt $total ]; do
     joined="${joined:+$joined,}${MAPS[$idx]}"
   done
   echo "ums-basics: batch $batch: $joined"
-  bash scripts/ums-batch.sh --maps="$joined" --times=1 "$@" || exit 1
+  batch_args=()
+  for arg in "$@"; do
+    case "$arg" in
+      --log-dir=*) batch_args+=("${arg}-batch$batch") ;;
+      *) batch_args+=("$arg") ;;
+    esac
+  done
+  bash scripts/ums-batch.sh --maps="$joined" --times=1 "${batch_args[@]+"${batch_args[@]}"}" || exit 1
   i=$((i + 5))
 done
 echo "ums-basics: done ($total maps)"

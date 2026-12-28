@@ -14,8 +14,9 @@
 #   staggered by LADDER_STAGGER_SECS (default 5) - the last launch
 #   timestamp is polled every 2s until the stagger window passes,
 #   because back-to-back launches occasionally hit connection
-#   setup races. Results still print per completed match, in
-#   completion order, with the running tally (parent-serialized).
+#   setup races. Results still print per completed match with the
+#   running tally (parent-serialized per poll batch; launch order
+#   inside a batch).
 #
 # Every defeat is appended to the defeats file (default
 # local-ladder-defeats.log in PLAYAS_DIR; LOCAL_LADDER_DEFEATS
@@ -112,6 +113,9 @@ case "$STAGGER_SECS" in
   ''|*[!0-9]*) STAGGER_SECS=5 ;;
 esac
 STAGGER_SECS=$((10#$STAGGER_SECS))
+# Clamp (review fix): an unbounded stagger would stall the
+# scheduler's timeout enforcement indefinitely.
+if [ "$STAGGER_SECS" -gt 60 ]; then STAGGER_SECS=60; fi
 case "$TIMES" in
   ''|*[!0-9]*) echo "ladder: --times must be a positive integer" >&2; exit 2 ;;
 esac
@@ -277,6 +281,12 @@ case "$MATCH_TIMEOUT" in ''|*[!0-9]*) MATCH_TIMEOUT=2700 ;; esac
 RUN_PIDS=()
 RUN_ENEMIES=()
 RUN_STARTS=()
+kill_one_group() {
+  local pid="$1"
+  kill -TERM -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null
+  sleep 2
+  kill -KILL -- "-$pid" 2>/dev/null || true
+}
 kill_match_group() {
   local pid
   [ "${#RUN_PIDS[@]}" -gt 0 ] || return 0
@@ -302,13 +312,34 @@ LAST_LAUNCH_TS=0
 
 launch_one() {
   local i="$1"
-  if [ "$REMATCH" -eq 1 ] || [ "$LOSING" -eq 1 ] || [ "$OPPONENT_SET" -eq 1 ]; then
-    idx="${POOL[$((RANDOM % ${#POOL[@]}))]}"
-  else
-    idx=$((RANDOM % ${#SCRIPTS[@]}))
-  fi
+  local idx=""
+  draw_enemy() {
+    if [ "$REMATCH" -eq 1 ] || [ "$LOSING" -eq 1 ] || [ "$OPPONENT_SET" -eq 1 ]; then
+      idx="${POOL[$((RANDOM % ${#POOL[@]}))]}"
+    else
+      idx=$((RANDOM % ${#SCRIPTS[@]}))
+    fi
+  }
+  draw_enemy
+  # Same-enemy redraw (review fix): the generic runner identifies
+  # its game in the shared games dir by newest-mtime + enemy-name
+  # grep, so two concurrent matches vs the same enemy can cross-
+  # attribute results/trend pairing. Defer the duplicate draw
+  # (redraw up to 10x); single-name pools (--opponent) cannot
+  # redraw and accept the race (runner-side fix is upstream).
+  local tries=0 enemy="${NAMES[$idx]}" already=""
+  while [ "$tries" -lt 10 ]; do
+    already=0
+    local running
+    for running in "${RUN_ENEMIES[@]+"${RUN_ENEMIES[@]}"}"; do
+      [ "$running" = "$enemy" ] && already=1
+    done
+    [ "$already" -eq 0 ] && break
+    draw_enemy
+    enemy="${NAMES[$idx]}"
+    tries=$((tries + 1))
+  done
   local script="${SCRIPTS[$idx]}"
-  local enemy="${NAMES[$idx]}"
   local out_i
   out_i="$(mktemp)"
   local start_ts
@@ -330,8 +361,11 @@ launch_one() {
 }
 
 wait_stagger() {
-  while [ "$LAST_LAUNCH_TS" -gt 0 ] && [ $(( $(date +%s) - LAST_LAUNCH_TS )) -lt "$STAGGER_SECS" ]; do
-    sleep 2
+  local remaining
+  while [ "$LAST_LAUNCH_TS" -gt 0 ]; do
+    remaining=$(( STAGGER_SECS - ($(date +%s) - LAST_LAUNCH_TS) ))
+    [ "$remaining" -le 0 ] && break
+    if [ "$remaining" -lt 2 ]; then sleep "$remaining"; else sleep 2; fi
   done
 }
 
@@ -339,6 +373,7 @@ process_one() {
   local idx="$1"
   local enemy="${RUN_ENEMIES[$idx]}"
   local out="${RUN_OUTS[$idx]}"
+  local verdict="" frames="" secs="" duration="" duration_s="" killed="" lost="" dash_result="" dir_count="" game_id="" paired_log="" trim_tmp="" game_time="" mins_secs=""
   wait "${RUN_PIDS[$idx]}" 2>/dev/null
   local real_secs=$(( $(date +%s) - RUN_STARTS[$idx] ))
   cat "$out" >>"$DETAIL_LOG"
@@ -432,9 +467,7 @@ while [ "$launched" -lt "$TIMES" ] || [ "${#RUN_PIDS[@]}" -gt 0 ]; do
       done_idx+=("$idx")
     elif [ $(( $(date +%s) - RUN_STARTS[$idx] )) -ge "$MATCH_TIMEOUT" ]; then
       echo "ladder: match vs ${RUN_ENEMIES[$idx]} timed out after ${MATCH_TIMEOUT}s, killing group" >>"${RUN_OUTS[$idx]}"
-      kill -TERM -- "-${RUN_PIDS[$idx]}" 2>/dev/null || kill "${RUN_PIDS[$idx]}" 2>/dev/null
-      sleep 2
-      kill -KILL -- "-${RUN_PIDS[$idx]}" 2>/dev/null || true
+      kill_one_group "${RUN_PIDS[$idx]}"
       done_idx+=("$idx")
     fi
   done
