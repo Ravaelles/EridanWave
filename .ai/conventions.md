@@ -219,3 +219,17 @@ machinery and fix nothing retroactively.
     the moment the second loss lands, not at session end.
     Owner order 2026-12-28, after a long losing run went
     unremarked while further behavior changes kept shipping.
+47. **UMS smoke/basics regressions stop the line.** The UMS
+    smoke gate maps and the basics cycle (`scripts/ums-basics.sh`)
+    are the most basic scenarios we own and are expected to pass
+    (win) by assumption. If ANY smoke map stops passing, or more
+    than one basics map regresses against its last recorded
+    result in the dashboard history, STOP feature work: diagnose
+    the mechanism from the run logs, fix it, and re-run the
+    failing maps. If the fix does not land after a genuine
+    attempt (or the cause stays unclear), escalate to the owner
+    with the data instead of shipping on top. A smoke PASS by
+    gate criteria (fought, no errors) with lost duels is NOT
+    "all green" and must never be reported as such. Owner order
+    2026-12-28, after a 2W/4L smoke run was reported as PASS
+    without flagging the defeats.
