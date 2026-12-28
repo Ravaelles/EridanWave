@@ -204,6 +204,28 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! holds(isWarrior = false))
   }
 
+  test("in PvP/PvT an enemy at the main choke forbids retreat (owner order 2026-12-28)") {
+    // PurpleWave early loss: the army retreated while the enemy
+    // stood at our main choke. The line is geographic, not a
+    // trade read: nearest enemy combat unit within
+    // (main -> main choke distance + 1 tile) of the main base
+    // heart means no Retreat - race (Protoss/Terran), hull and
+    // army size do not matter, but a missing choke read or a
+    // non-warrior hull never fires it.
+    def holds(enemyIsProtossOrTerran: Boolean = true, enemyDist: Double = 10.0,
+              chokeDist: Double = 12.0, isWarrior: Boolean = true): Boolean =
+      FightOrFlee.homeLastLineRangedApplies(isWarrior, enemyIsProtossOrTerran, enemyDist, chokeDist)
+    assert(FightOrFlee.homeLastLineMarginTiles == 1.0)
+    assert(holds())
+    assert(holds(enemyDist = 13.0))            // exactly choke + margin holds
+    assert(holds(enemyDist = 0.0))             // inside the base itself
+    assert( ! holds(enemyDist = 13.1))         // one step past the margin releases
+    assert( ! holds(enemyIsProtossOrTerran = false))
+    assert( ! holds(isWarrior = false))
+    assert( ! holds(chokeDist = Double.PositiveInfinity))
+    assert( ! holds(enemyDist = Double.PositiveInfinity))
+  }
+
   test("one fleeing warrior pulls the whole squad out of a PvP choke") {
     // Owner order 2026-12-25: centroid inside ten tiles of the choke
     // center in PvP, at least one squad warrior already in Flee -

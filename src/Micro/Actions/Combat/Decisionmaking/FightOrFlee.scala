@@ -230,22 +230,59 @@ object FightOrFlee extends Action {
     isWarrior && enemyIsZerg && combatUnits < homeLastLineMaxCombatUnits &&
       distToMainTiles <= homeLastLineMaxDistTiles && totalHp >= homeLastLineMinTotalHp
 
+  /** Ranged-race home line margin, in center tiles beyond the
+    * main-choke distance (owner order 2026-12-28). */
+  val homeLastLineMarginTiles: Double = 1.0
+
+  /** Ranged home-last-line kernel (pure numbers for the suite):
+    * PvP/PvT, the nearest enemy combat unit stands within the
+    * main-choke distance from our main (plus the margin tile) -
+    * retreating from there concedes the base, so the hull stands.
+    * No choke read (infinite distance) never fires. Race-blind
+    * to army size and hull health by design: the line is about
+    * WHERE the enemy is, not how the trade looks. */
+  def homeLastLineRangedApplies(isWarrior: Boolean, enemyIsProtossOrTerran: Boolean, nearestEnemyCombatToMainTiles: Double, mainChokeDistTiles: Double): Boolean =
+    isWarrior && enemyIsProtossOrTerran && ! mainChokeDistTiles.isInfinity &&
+      nearestEnemyCombatToMainTiles <= mainChokeDistTiles + homeLastLineMarginTiles
+
   /** Home-last-line seam (shared with Combat's retreat latch,
     * which it overrides like the static commit). Total accessor
     * (review fix): ourMain throws on baseless UMS maps (empty
     * minBy) and this seam evaluates every Combat frame - the
     * exception aborted every perform from frame 0. No main held
-    * means no home line, full stop. */
+    * means no home line, full stop.
+    *
+    * Two branches under the one decide: the PvZ small-army line
+    * (above) and the ranged-race choke line (owner order
+    * 2026-12-28, PurpleWave early loss: the army retreated while
+    * the enemy stood at our main choke - in PvP/PvT an enemy
+    * combat unit that close to main forbids Retreat outright). */
   def homeLastLine(unit: FriendlyUnitInfo): Boolean = {
-    if ( ! unit.unitClass.isWarrior || ! With.enemies.exists(_.isZerg)) return false
+    if ( ! unit.unitClass.isWarrior) return false
 
     val main = With.geography.mainBaseOrBuilding.getOrElse(return false)
-    homeLastLineApplies(
-      isWarrior = true,
-      enemyIsZerg = true,
-      combatUnits = With.units.countOurs(IsWarrior),
-      distToMainTiles = unit.tile.groundTiles(main.heart.center).toDouble,
-      totalHp = unit.totalHealth)
+
+    val vsZerg =
+      With.enemies.exists(_.isZerg) && homeLastLineApplies(
+        isWarrior = true,
+        enemyIsZerg = true,
+        combatUnits = With.units.countOurs(IsWarrior),
+        distToMainTiles = unit.tile.groundTiles(main.heart.center).toDouble,
+        totalHp = unit.totalHealth)
+
+    val vsRanged =
+      With.enemies.exists(e => e.isProtoss || e.isTerran) && homeLastLineRangedApplies(
+        isWarrior = true,
+        enemyIsProtossOrTerran = true,
+        nearestEnemyCombatToMainTiles = With.units.enemy.view
+          .filter(e => e.alive && IsWarrior(e))
+          .map(e => e.pixelDistanceCenter(main.heart.center) * Maff.inv32)
+          .reduceOption(_ min _).getOrElse(Double.PositiveInfinity),
+        mainChokeDistTiles = Information.Geography.Chokes.mainChoke
+          .map(choke => main.heart.center.pixelDistance(choke.pixelCenter) * Maff.inv32)
+          .getOrElse(Double.PositiveInfinity))
+
+    vsZerg || vsRanged
   }
 
   /** Friendly-combat proximity line for the reaver hold, in edge tiles. */
