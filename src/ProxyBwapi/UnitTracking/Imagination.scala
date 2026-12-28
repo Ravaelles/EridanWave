@@ -9,10 +9,22 @@ import ProxyBwapi.Orders
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.ForeignUnitInfo
 import Utilities.?
-import Utilities.Time.{Forever, Minutes, Seconds}
+import Utilities.Time.{Forever, Seconds}
 import Utilities.UnitFilters.{IsTank, IsWarrior}
 
 object Imagination {
+
+  /** Survival expiry (pure numbers for the suite): timed effects
+    * expire on their removal clock, irradiate-killed bio on its
+    * health clock (the seam passes -1 for whichever does not
+    * apply), and everything else - warriors included - never
+    * expires by time alone. Reproduction pin (PurpleWave trace):
+    * framesSince(lastSeen) past eight minutes must NOT pronounce
+    * a warrior Dead, or the remembered foe skim collapses. */
+  def survivalExpiryFrames(timedRemovalFrames: Int, irradiSurvivalFrames: Int): Int =
+    if (timedRemovalFrames >= 0) timedRemovalFrames
+    else if (irradiSurvivalFrames >= 0) irradiSurvivalFrames
+    else Forever()
 
   def checkVisibility(unit: ForeignUnitInfo): Unit = {
 
@@ -52,13 +64,18 @@ object Imagination {
     // - Timed units can just expire
     //   https://bwapi.github.io/class_b_w_a_p_i_1_1_unit_interface.html#aab43c4ebf2bcb43986f3b4b101b79201
     // - Irradiated biological units die eventually
-    // - In free-for-all settings, it's probable someone else killed them
-    val expectedSurvivalFrames =
-      if (unit.isAny(Zerg.Broodling, Zerg.SpelLDarkSwarm, Protoss.SpellDisruptionWeb, Terran.SpellScannerSweep))
-        unit.removalFrames
-      else if (unit.painfullyIrradiated)  unit.totalHealth * Seconds(37)() / 250 // https://liquipedia.net/starcraft/Irradiate
-      else if (IsWarrior(unit))           ?(With.strategy.isFfa, Minutes(4), Minutes(8))()
-      else                                Forever()
+    // Warriors NEVER expire by age alone (owner order 2026-12-28,
+    // PurpleWave trace: warrior pools unseen past eight minutes
+    // were pronounced Dead, the remembered foe skim collapsed,
+    // and the board pinned 999): an unseen warrior stays in the
+    // remembered army (InvisibleMissing, alive) until positive
+    // evidence - a destroy event or a revisited-empty tile -
+    // removes it. likelyStillThere reads still gate tactics on
+    // visibility/recency, so keeping the hull in the skim pool
+    // does not resurrect it for targeting.
+    val expectedSurvivalFrames = survivalExpiryFrames(
+      timedRemovalFrames = if (unit.isAny(Zerg.Broodling, Zerg.SpelLDarkSwarm, Protoss.SpellDisruptionWeb, Terran.SpellScannerSweep)) unit.removalFrames else -1,
+      irradiSurvivalFrames = if (unit.painfullyIrradiated) unit.totalHealth * Seconds(37)() / 250 else -1) // https://liquipedia.net/starcraft/Irradiate
 
     if (With.framesSince(unit.lastSeen) > expectedSurvivalFrames) {
       unit.changeVisibility(Visibility.Dead)
