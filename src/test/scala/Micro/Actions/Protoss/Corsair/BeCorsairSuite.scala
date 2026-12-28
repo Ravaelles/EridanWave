@@ -39,6 +39,31 @@ class BeCorsairSuite extends AnyFunSuite {
     assert(BeCorsair.fleeFocus(own, Seq.empty).isEmpty)
   }
 
+  test("the flee orbit exits on the ring and slides toward the goal side (owner order 2026-12-28)") {
+    // DT tangent kernel re-centered on the threat focus: own at
+    // angle 0 (east of the guns), goal due north past them - the
+    // destination must sit on the exit ring (current distance +
+    // margin) rotated toward the goal by at most one slide step,
+    // gaining angle instead of running radially back in.
+    val own = Pixel(352, 0)
+    val focus = Pixel(0, 0)
+    val goal = Pixel(0, -1000)
+    val dest = BeCorsair.orbitDest(own, focus, goal)
+    assert(BeCorsair.fleeOrbitMarginPx == 320.0)
+    val ringDist = math.hypot(dest.x - focus.x, dest.y - focus.y)
+    assert(math.abs(ringDist - (own.pixelDistance(focus) + BeCorsair.fleeOrbitMarginPx)) < 2.0, s"orbit dest left the exit ring: $ringDist")
+    val baseAngle = math.atan2(own.y - focus.y, own.x - focus.x)
+    val destAngle = math.atan2(dest.y - focus.y, dest.x - focus.x)
+    var delta = destAngle - baseAngle
+    while (delta > math.Pi) delta -= 2.0 * math.Pi
+    while (delta < -math.Pi) delta += 2.0 * math.Pi
+    assert(delta < 0, s"orbit must slide toward the north goal side, delta=$delta")
+    assert(math.abs(delta) <= Micro.Actions.Protoss.DarkTemplar.DTAvoidCannon.tangentStepRadians + 1e-9)
+    // goal on the own ray: no slide, pure radial exit
+    val radial = BeCorsair.orbitDest(own, focus, Pixel(2000, 0))
+    assert(radial.y == 0 && radial.x > own.x)
+  }
+
   test("the overlord dance holds standoff only on long cooldown under spore cover") {
     assert(BeCorsair.danceCooldown == 11)
     // cooling long enough, far enough out, covered by a spore: dance

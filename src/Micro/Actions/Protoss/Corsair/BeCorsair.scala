@@ -3,12 +3,14 @@ package Micro.Actions.Protoss.Corsair
 import Lifecycle.With
 import Mathematics.{Maff, Separation}
 import Mathematics.Points.Pixel
-import Micro.Actions.Combat.Maneuvering.AirFlee
+import Micro.Actions.Combat.Maneuvering.{AirFlee, CornerAntiStuckGuard}
+import Micro.Actions.Protoss.DarkTemplar.DTAvoidCannon
 import Micro.Agency.Commander
 import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import ProxyBwapi.UnitTracking.AliveEnemyTargets
 import Tactic.Squads.SquadAcePilots
+import Utilities.?
 import Utilities.Latch
 
 /**
@@ -73,6 +75,25 @@ object BeCorsair {
       .take(fleeFocusFoes)
     if (near.isEmpty) None else Some(Maff.centroid(near))
   }
+
+  /** Flee-orbit exit margin, in pixels (owner order 2026-12-28):
+    * the same ten tiles the radial flee projects past the hull -
+    * the orbit ring rides that much beyond the current distance
+    * to the threat focus, so the tangent leg never closes. */
+  val fleeOrbitMarginPx: Double = 10 * 32.0
+
+  /** Tangent-orbit flee destination (pure pixels for the suite):
+    * the Dark Templar ring-slide kernel (DTAvoidCannon.tangentPoint)
+    * re-centered on the threat focus - the point on the exit ring
+    * one capped slide toward the GOAL's angle around the focus.
+    * The old radial flee ran straight away from the centroid and
+    * the latch released back into the same approach, oscillating
+    * BeFlier/CorsairFlee forever (Crona f18030 trace) while the
+    * overlord hunt lost the time. Orbiting toward the goal side
+    * gains angle around the guns every cycle: left or right by
+    * where the prey actually is, never a coin flip. */
+  def orbitDest(own: Pixel, focus: Pixel, goal: Pixel): Pixel =
+    DTAvoidCannon.tangentPoint(own, focus, own.pixelDistance(focus) + fleeOrbitMarginPx, goal)
 
   /** Dance cooldown line: at most this many frames left on the gun,
     * the corsair goes for the kill instead of holding standoff. */
@@ -224,17 +245,28 @@ object BeCorsair {
     // (review fix M19): same centroid focus and margin as the old
     // hand-rolled ray, now slid out of map-corner trap squares.
     // Zero distance to the focus never claims a move-to-self.
+    // Orbit variant (owner order 2026-12-28): with a hunt goal the
+    // exit leg slides TANGENTIALLY around the threat centroid
+    // toward the goal side (the DT ring kernel) instead of pure
+    // radial - each flee cycle gains angle on the guns instead of
+    // re-approaching them head-on when the latch releases. No
+    // goal (pure relocation flight) keeps the radial AirFlee ray.
     if (fleeLatched(unit.id, nearestThreatTiles, triggerTiles) && focus.exists(f => unit.pixel.pixelDistance(f) > 0)) {
-      AirFlee.fleeScored(
+      val goal = orderedTarget(unit).filter(_.alive).map(_.pixel)
+        .orElse(unit.agent.destinationFinal.pixel)
+      val orbit = goal.map(g => CornerAntiStuckGuard.guard(
+        orbitDest(unit.pixel, focus.get, g), With.mapPixelWidth, With.mapPixelHeight))
+      val fleeDest = orbit.orElse(AirFlee.fleeScored(
         unit.pixel,
         Seq((focus.get, 0.0)),
         _ => true,
         // Margin alone (review fix): blendDest lands own + away*margin;
         // adding dist-to-focus overshot the old ray by that distance.
-        10 * 32.0,
+        fleeOrbitMarginPx,
         With.mapPixelWidth,
-        With.mapPixelHeight).foreach(dest => {
-        unit.agent.act("CorsairFlee")
+        With.mapPixelHeight))
+      fleeDest.foreach(dest => {
+        unit.agent.act(?(goal.isDefined, "CorsairFleeOrbit", "CorsairFlee"))
         unit.agent.decision.set(dest)
         Commander.move(unit)
       })
