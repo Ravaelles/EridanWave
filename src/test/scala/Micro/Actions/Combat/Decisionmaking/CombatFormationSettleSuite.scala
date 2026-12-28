@@ -348,6 +348,20 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! Combat.dragoonBoldHoldApplies(shields = 0, cooldownLeft = 40))
   }
 
+  test("plant drift runs full speed after a non-closing out-of-range target (owner order 2026-12-28)") {
+    // 1Drag_v_1Drag trace: enemy kited away during our cooldown,
+    // urgency creep donated ~5 tiles, volley gaps hit 71f.
+    def scale(urgency: Double = 0.1, melee: Boolean = false, inRange: Boolean = false, closing: Double = -1.0): Double =
+      Combat.plantDriftScale(urgency, melee, inRange, closing)
+    assert(scale() == 1.0)
+    assert(scale(closing = 0.25) == 1.0)
+    assert(scale(urgency = 0.0) == 1.0)
+    assert(scale(closing = 0.26, urgency = 0.4) == 0.4)
+    assert(scale(closing = 3.9, urgency = 0.7) == 0.7)
+    assert(scale(melee = true) == 0.0)
+    assert(scale(inRange = true) == 0.0)
+  }
+
   test("minority zealots hold back only while no dragoon has engaged yet (owner order 2026-12-27)") {
     def hold(zealots: Int = 2, warriors: Int = 10, onCooldown: Int = 0, attackOrdered: Int = 0) =
       Combat.zealotHoldBackApplies(zealots = zealots, combatUnits = warriors,

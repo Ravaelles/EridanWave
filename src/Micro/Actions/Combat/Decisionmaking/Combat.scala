@@ -1089,9 +1089,18 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         // The drift only closes the race gap while the target is
         // still OUT of reach; once in weapon range the plant
         // stands truly still and the charge branch fires the
-        // moment the gun is ready.
-        if ( ! target.exists(t => t.unitClass.melee || unit.inRangeToAttack(t))) {
-          applyForce(Forces.target, Potential.towardsTarget(unit) * urgency01)
+        // moment the gun is ready. Vs a non-closing target (one
+        // kiting away during our cooldown) the urgency creep
+        // donated ~5 tiles before the gun was back (71f volley
+        // gaps in the trace) - full-strength chase there, per
+        // Combat.plantDriftScale.
+        val driftScale = target.map(t => Combat.plantDriftScale(
+          urgency01 = urgency01,
+          targetMelee = t.unitClass.melee,
+          targetInRange = unit.inRangeToAttack(t),
+          enemyClosingPxPerFrame = t.speedApproaching(unit.pixel))).getOrElse(0.0)
+        if (driftScale > 0.0) {
+          applyForce(Forces.target, Potential.towardsTarget(unit) * driftScale)
         }
         moveForcefully()
       } else {
@@ -1574,6 +1583,22 @@ object Combat {
     * Uses the shipped wounded-kite thresholds, ungated. */
   def dragoonBoldHoldApplies(shields: Int, cooldownLeft: Int): Boolean =
     ! woundedDragoonKites(shields, cooldownLeft, enabled = true)
+
+  /** Plant drift scale (pure numbers for the suite, owner order
+    * 2026-12-28, 1Drag_v_1Drag trace: 71-frame volley gaps while
+    * the enemy dragoon kited away during our cooldown - the
+    * urgency-scaled drift creeped at a fraction of full speed
+    * early in the cooldown and donated ~5 tiles before the gun
+    * was back): vs a target OUT of weapon reach that is not
+    * closing (fleeing, or standing off), the plant chases at
+    * full strength so the gap never grows. Approaching targets
+    * keep the urgency drift (the hold race owns that geometry);
+    * melee and in-range targets get no drift at all. Closing
+    * deadband 0.25px/f matches the hold-race velocity deadband. */
+  def plantDriftScale(urgency01: Double, targetMelee: Boolean, targetInRange: Boolean, enemyClosingPxPerFrame: Double): Double =
+    if (targetMelee || targetInRange) 0.0
+    else if (enemyClosingPxPerFrame <= 0.25) 1.0
+    else urgency01
 
   // Pack-fought flag for the VolleyWaste idle channel: any warrior has
   // started an attack inside the idle window. Frame-memoized - the
