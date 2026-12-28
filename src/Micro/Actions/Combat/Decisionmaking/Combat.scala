@@ -455,6 +455,30 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     unit.unready
   }
 
+  /** Zealot cohesion leash (owner order 2026-12-28): a zealot in
+    * Walk farther than zealotLeashTiles from its nearest living
+    * dragoon rendezvouses back to the ball (hold distance
+    * zealotLeashHoldTiles off the dragoon, on the zealot's side)
+    * instead of walking a stale slot/terminus alone - the
+    * E_14:50:45 PurpleWave trace stranded both zealots 1100+
+    * frames in bare-Fight Walk while dragoons fought elsewhere.
+    * Split armies die in detail; the leash is the hard bound. */
+  protected def zealotLeash(): Boolean = {
+    if ( ! Protoss.Zealot(unit)) false
+    else Maff.minBy(Combat.livingDragoons)(d => unit.pixelDistanceEdge(d))
+      .exists(dragoon => {
+        val distTiles = unit.pixelDistanceEdge(dragoon) * Maff.inv32
+        if ( ! Combat.zealotLeashApplies(isZealot = true, distToNearestDragoonTiles = distTiles)) false
+        else {
+          val dest = dragoon.pixel.project(unit.pixel, Combat.zealotLeashHoldTiles * 32.0)
+          unit.agent.act("ZealotLeash")
+          unit.agent.decision.set(dest.traversiblePixel(unit).clamp(32))
+          Commander.move(unit)
+          true
+        }
+      })
+  }
+
   /** Walk progress watchdog (owner order 2026-12-28): every
     * walkStallFrames the hull's displacement is judged - barely
     * moved while its destination still sits past the slot
@@ -517,7 +541,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     unit.agent.fightReason = "Walking"
 
     unit.agent.perch.clear() // We're not picking a fight just yet
-    if (walkStallYield()) {
+    if (zealotLeash()) {
+      // Rendezvous order issued inside; the leash re-evaluates
+      // every frame until the zealot is back inside the bound.
+    } else if (walkStallYield()) {
       // Sidestep order issued inside; the watchdog re-anchors, so
       // the normal slot walk resumes next frame from new ground.
     } else if (unit.intent.canSneak) {
@@ -984,6 +1011,22 @@ object Combat {
   def walkYieldSide(yieldCount: Int): Double =
     if (yieldCount % 2 == 0) 1.0 else -1.0
 
+  /** Zealot-dragoon cohesion leash (pure numbers for the suite,
+    * owner order 2026-12-28, PurpleWave trace: both zealots in
+    * the game stranded 1100+ frames in bare-Fight Walk after
+    * retreat latches while dragoons fought alone - a split army
+    * is the most dangerous failure shape): a zealot farther than
+    * this many edge tiles from its nearest living dragoon
+    * rendezvouses back instead of walking its stale slot. */
+  val zealotLeashTiles: Double = 6.0
+
+  /** Rendezvous hold distance from the dragoon, in tiles: the
+    * zealot rejoins at the ball's edge, not inside the guns. */
+  val zealotLeashHoldTiles: Double = 4.0
+
+  def zealotLeashApplies(isZealot: Boolean, distToNearestDragoonTiles: Double): Boolean =
+    isZealot && ! distToNearestDragoonTiles.isInfinity && distToNearestDragoonTiles > zealotLeashTiles
+
   /** Slot-arrival deadband for travelToStation (owner order
     * 2026-12-27, HaoPan f21284 Settle<->Unstick loop at a base edge):
     * inside this center distance of its station slot the hull is
@@ -1025,6 +1068,19 @@ object Combat {
       memoZealotHoldBack = zealotHoldBackApplies(zealots, warriors, dragoonsOnCooldown, dragoonsAttackOrdered)
     }
     memoZealotHoldBack
+  }
+
+  private var dragoonListFrame: Int = Int.MinValue
+  private var memoDragoons: Seq[FriendlyUnitInfo] = Seq.empty
+
+  /** Living dragoons, memoized per frame (the leash scans them
+    * per zealot per frame otherwise). */
+  def livingDragoons: Seq[FriendlyUnitInfo] = {
+    if (dragoonListFrame != With.frame) {
+      dragoonListFrame = With.frame
+      memoDragoons = With.units.ours.view.filter(u => u.alive && Protoss.Dragoon(u)).toSeq
+    }
+    memoDragoons
   }
 
   /** Approach-attack closability (pure numbers for the suite;

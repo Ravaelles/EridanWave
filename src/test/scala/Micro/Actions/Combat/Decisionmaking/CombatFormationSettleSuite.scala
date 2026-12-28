@@ -301,6 +301,23 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(offsetY(-1.0, 0.0, Combat.walkYieldSide(0)) < 0)
   }
 
+  test("a zealot farther than six tiles from its nearest dragoon is leashed back to the ball (owner order 2026-12-28)") {
+    // E_14:50:45 PurpleWave trace: both zealots in the game
+    // stranded 1100+ frames in bare-Fight Walk after retreat
+    // latches while the dragoons fought alone - a split army.
+    // The leash bound is strict: at exactly six tiles the zealot
+    // is inside the formation's reach and keeps its slot walk.
+    assert(Combat.zealotLeashTiles == 6.0)
+    assert(Combat.zealotLeashHoldTiles == 4.0)
+    assert(Combat.zealotLeashApplies(isZealot = true, distToNearestDragoonTiles = 6.1))
+    assert(Combat.zealotLeashApplies(isZealot = true, distToNearestDragoonTiles = 60.0))
+    assert( ! Combat.zealotLeashApplies(isZealot = true, distToNearestDragoonTiles = 6.0))
+    assert( ! Combat.zealotLeashApplies(isZealot = true, distToNearestDragoonTiles = 0.0))
+    assert( ! Combat.zealotLeashApplies(isZealot = false, distToNearestDragoonTiles = 60.0))
+    // no living dragoon: the seam passes Infinity, never leashes
+    assert( ! Combat.zealotLeashApplies(isZealot = true, distToNearestDragoonTiles = Double.PositiveInfinity))
+  }
+
   test("minority zealots hold back only while no dragoon has engaged yet (owner order 2026-12-27)") {
     def hold(zealots: Int = 2, warriors: Int = 10, onCooldown: Int = 0, attackOrdered: Int = 0) =
       Combat.zealotHoldBackApplies(zealots = zealots, combatUnits = warriors,
