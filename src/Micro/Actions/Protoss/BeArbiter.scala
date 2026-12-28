@@ -94,7 +94,13 @@ object BeArbiter extends Action {
       .filter(senior => arbiter.pixelDistanceCenter(senior.pixel) * Maff.inv32 < spreadMinTiles)
       .foreach(senior => {
         val dest = Separation.awayFrom(arbiter.pixel, senior.pixel, spreadMinTiles).clamp(32)
-        if (dest != arbiter.pixel) {
+        // Spread safety (review fix): never slide into enemy ground
+        // coverage (the detector expansionDestAllowed lesson - the
+        // front junior's ray points enemy-ward), and never claim a
+        // clamped destination that fell back inside the gate.
+        val destSafe = dest.tile.enemyRangeGround == 0 &&
+          dest.pixelDistance(senior.pixel) >= (spreadMinTiles - 1.0) * 32.0
+        if (dest != arbiter.pixel && destSafe) {
           arbiter.agent.act("ArbiterSpread")
           arbiter.agent.decision.set(dest)
           Commander.move(arbiter)

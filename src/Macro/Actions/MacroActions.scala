@@ -243,10 +243,11 @@ trait MacroActions extends MacroCounting {
       // Vulture expansion defense (owner order 2026-12-27): the
       // floor arms on presence alone - more than one sighted
       // vulture puts a cannon at every base in ourBases (main,
-      // natural and expansions still under construction alike),
-      // and two enemy-killed workers double it. Worker losses
-      // only count against Terran (the race gate lives here, at
-      // the seam; the kernel stays pure numbers).
+      // natural and expansions still under construction alike).
+      // Worker-loss line is separate and standalone: two dead
+      // workers (lifetime, any cause, Terran-gated here at the
+      // seam) floor every base at two cannons. The kernel stays
+      // pure numbers.
       val vultures = enemyVultureCount
       val lostWorkers = if (enemyIsTerran) workersLost else 0
       With.geography.ourBases.foreach { base =>

@@ -418,11 +418,15 @@ trait MacroCounting {
   def enemyAirAntiGroundCount: Int =
     With.units.enemy.count(e => e.alive && e.likelyStillThere && e.unitClass.isFlyer && e.unitClass.attacksGround)
 
-  /** Live enemy vultures (count seam, owner order 2026-12-27):
-    * same presence-based likelyStillThere pool as the air count -
-    * the expansion cannon floor arms on sighting, not on damage. */
+  /** Enemy vultures (count seam, owner order 2026-12-27): the
+    * alive remembered pool, NOT likelyStillThere - the expansion
+    * cannon floor arms "from sighting on" (owner order), so two
+    * vultures scouted once and then lost to fog keep the floor
+    * armed instead of flickering off after ~10 unseen seconds.
+    * Ghost cost accepted: vultures killed unseen stay counted
+    * until evidenced - the floor is cheap insurance either way. */
   def enemyVultureCount: Int =
-    With.units.enemy.count(e => e.alive && e.likelyStillThere && Terran.Vulture(e))
+    With.units.enemy.count(e => e.alive && Terran.Vulture(e))
 
   /** Workers lost so far (seam): ever-completed workers minus
     * workers alive now. Read for Protoss only (probes never morph
@@ -456,9 +460,11 @@ trait MacroCounting {
     * against a Terran fielding more than one vulture every base -
     * main, natural, expansions still under construction - holds
     * at least one photon cannon from the moment the count is
-    * sighted, before any worker takes damage; once the enemy has
-    * killed at least two of our workers the floor doubles to two
-    * cannons at every base, natural included. */
+    * sighted, before any worker takes damage. Separate standalone
+    * line (same order): once at least two of our workers are dead
+    * (lifetime ever-completed minus alive at the seam - any cause,
+    * no decay), every base floors at two cannons, natural included,
+    * whether or not vultures are currently fielded. */
   val vultureCannonThreshold: Int = 1
   val vultureCannonFloor: Int = 1
   val workerLossCannonThreshold: Int = 2

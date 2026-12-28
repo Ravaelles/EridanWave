@@ -88,8 +88,14 @@ object SquadAutomation {
       if (With.geography.ourBases.size >= Micro.Actions.Combat.Decisionmaking.BaseHug.naturalAnchorMinBases)
         Information.Geography.Bases.natural.map(_.heart.center)
       else None
-    if (squad.centroidKey.zone == squad.homeConsensus.zone && With.scouting.enemyThreatOrigin.zone != squad.homeConsensus.zone) {
-      output += Formations.guard(squad, guardPixel.orElse(Some(squad.homeConsensus)))
+    // The branch reads the INTENDED guard zone (review fix): with
+    // the forward natural guard, an army already standing at the
+    // natural must also get the guard formation - comparing only
+    // against homeConsensus missed it and disengaged back to main.
+    val intendedGuard = guardPixel.orElse(Some(squad.homeConsensus))
+    val guardZone     = intendedGuard.get.zone
+    if ((squad.centroidKey.zone == guardZone || squad.centroidKey.zone == squad.homeConsensus.zone) && With.scouting.enemyThreatOrigin.zone != guardZone) {
+      output += Formations.guard(squad, intendedGuard)
     } else {
       output += Formations.disengage(squad)
     }

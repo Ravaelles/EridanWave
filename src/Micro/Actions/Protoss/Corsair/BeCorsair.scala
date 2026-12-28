@@ -93,7 +93,12 @@ object BeCorsair {
     * gains angle around the guns every cycle: left or right by
     * where the prey actually is, never a coin flip. */
   def orbitDest(own: Pixel, focus: Pixel, goal: Pixel): Pixel =
-    DTAvoidCannon.tangentPoint(own, focus, own.pixelDistance(focus) + fleeOrbitMarginPx, goal)
+    // Goal standing on the focus itself (the duel target IS the
+    // threat centroid) has no bearing to orbit toward - the
+    // tangent kernel's atan2(0,0) would pick an arbitrary east
+    // step (review fix): fall back to the pure radial exit point.
+    if (goal.pixelDistance(focus) < 1.0) own.project(focus, -fleeOrbitMarginPx)
+    else DTAvoidCannon.tangentPoint(own, focus, own.pixelDistance(focus) + fleeOrbitMarginPx, goal)
 
   /** Dance cooldown line: at most this many frames left on the gun,
     * the corsair goes for the kill instead of holding standoff. */
@@ -249,11 +254,16 @@ object BeCorsair {
     // exit leg slides TANGENTIALLY around the threat centroid
     // toward the goal side (the DT ring kernel) instead of pure
     // radial - each flee cycle gains angle on the guns instead of
-    // re-approaching them head-on when the latch releases. No
-    // goal (pure relocation flight) keeps the radial AirFlee ray.
+    // re-approaching them head-on when the latch releases. The
+    // orbit only owns the leg when the goal stands BEYOND the
+    // exit ring (the DT slideAlongRing guard shape); otherwise
+    // (no goal, goal on our side, unset terminus) the radial
+    // AirFlee ray stands - relocation flight stays radial.
     if (fleeLatched(unit.id, nearestThreatTiles, triggerTiles) && focus.exists(f => unit.pixel.pixelDistance(f) > 0)) {
+      val ringPx = unit.pixel.pixelDistance(focus.get) + fleeOrbitMarginPx
       val goal = orderedTarget(unit).filter(_.alive).map(_.pixel)
         .orElse(unit.agent.destinationFinal.pixel)
+        .filter(g => focus.get.pixelDistance(g) > ringPx)
       val orbit = goal.map(g => CornerAntiStuckGuard.guard(
         orbitDest(unit.pixel, focus.get, g), With.mapPixelWidth, With.mapPixelHeight))
       val fleeDest = orbit.orElse(AirFlee.fleeScored(

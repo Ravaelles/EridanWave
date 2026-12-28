@@ -62,6 +62,9 @@ class BeCorsairSuite extends AnyFunSuite {
     // goal on the own ray: no slide, pure radial exit
     val radial = BeCorsair.orbitDest(own, focus, Pixel(2000, 0))
     assert(radial.y == 0 && radial.x > own.x)
+    // goal standing on the focus itself: no bearing to orbit
+    // toward - pure radial exit point, never the kernel's atan2(0,0)
+    assert(BeCorsair.orbitDest(own, focus, focus) == Pixel(own.x + 320, 0))
   }
 
   test("the overlord dance holds standoff only on long cooldown under spore cover") {

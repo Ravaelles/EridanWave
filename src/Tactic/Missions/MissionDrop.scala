@@ -42,6 +42,18 @@ object MissionDrop {
 
   def shuttleAtBoardingReach(shuttleDistTiles: Double): Boolean =
     shuttleDistTiles <= evacuateShuttleTiles
+
+  /** Boarding decision (pure flags for the suite, review fix):
+    * "Board" = this hull is the shuttle's pickup target, move to
+    * it; "WalkHome" = no live transport can pick this hull up,
+    * walk home on foot instead of standing; "Wait" = old behavior
+    * (assembling, or a live busy shuttle - sequential pickup keeps
+    * the others waiting adjacent, only gone transports strand). */
+  def boardAction(selectedPickup: Boolean, assembling: Boolean, transportAlive: Boolean): String =
+    if (selectedPickup) "Board"
+    else if (assembling) "Wait"
+    else if ( ! transportAlive) "WalkHome"
+    else "Wait"
 }
 
 abstract class MissionDrop extends Mission {
@@ -419,19 +431,29 @@ abstract class MissionDrop extends Mission {
     })
     // Evacuate gate (owner order 2026-12-28): with no enemy combat
     // unit within fifteen tiles the evacuate behavior does not run
-    // at all - the passenger returns to normal intent (Idle toward
-    // vicinity) instead of standing in boarding limbo.
+    // at all - the passenger is RELEASED to normal intent (Idle
+    // toward defaultHome, station/board/attack cleared, the
+    // releasePassengers shape) instead of standing in boarding
+    // limbo, and pickupTarget excludes it below so the shuttle
+    // does not keep hunting a hull that has left the mission.
     passengers.foreach(passenger => {
-      val nearestEnemyCombatTiles = With.units.enemy.view
-        .filter(e => e.alive && IsWarrior(e))
-        .map(e => passenger.pixelDistanceEdge(e) * Maff.inv32)
-        .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
-      if (MissionDrop.evacuateApplies(nearestEnemyCombatTiles))
+      if (evacuateThreatened(passenger))
         passenger.intend(this).setAction(ActionEvacuatePassenger)
       else
-        passenger.intend(this).setAction(Idle).setTerminus(vicinity)
+        passenger.intend(this).setAction(Idle).setTerminus(passenger.agent.defaultHome).setStation(None).setRedoubt(None).setBoard(None).setAttack(None)
     })
   }
+
+  /** Evacuate threat read (seam): a likely-present enemy warrior
+    * that can actually attack this passenger inside the gate
+    * radius. Ghosts (InvisibleMissing memories) never hold the
+    * gate open (review fix: remembered warriors no longer expire
+    * by age, so the scan must not count stale predictions). */
+  private def evacuateThreatened(passenger: FriendlyUnitInfo): Boolean =
+    MissionDrop.evacuateApplies(With.units.enemy.view
+      .filter(e => e.alive && e.likelyStillThere && IsWarrior(e) && e.canAttack(passenger))
+      .map(e => passenger.pixelDistanceEdge(e) * Maff.inv32)
+      .reduceOption(_ min _).getOrElse(Double.PositiveInfinity))
   private def escape(): Unit = {
     passengers.foreach(_.agent.commit = false)
     transports.foreach(t => intendRoute(t, t.agent.defaultHome.tile))
@@ -447,8 +469,13 @@ abstract class MissionDrop extends Mission {
     val unloaded = passengersFor(transport).filterNot(_.loaded)
       .filter(p => !assembling || readyForPickup(p))
     val required = Maff.orElse(unloaded.filter(requiredPassenger), unloaded).toVector
+    // Evacuate pickup exclusion (review fix): gate-off passengers
+    // (released to normal intent in evacuate()) are never pickup
+    // candidates - the shuttle holds instead of hunting a hull
+    // that has left the mission.
+    val evacRequired = if (assembling) required else required.filter(evacuateThreatened)
     val candidates = if (assembling) required else
-      Maff.orElse(required.filter(_.matchups.threatsInRange.nonEmpty), required).toVector
+      Maff.orElse(evacRequired.filter(_.matchups.threatsInRange.nonEmpty), evacRequired).toVector
     val selected = pickupTargets.get(transport).filter(candidates.contains)
       .orElse(Maff.minBy(candidates)(_.pixelDistanceSquared(transport)))
     selected.foreach(pickupTargets(transport) = _)
@@ -458,27 +485,25 @@ abstract class MissionDrop extends Mission {
   private def boardSelected(passenger: FriendlyUnitInfo, assembling: Boolean): Unit = {
     abandonUnsafePickups()
     val transport = assignedTransport(passenger)
-    if (transport.exists(t => pickupTarget(t, assembling).contains(passenger))) {
-      Commander.rightClick(passenger, transport.get)
-    } else if (assembling) {
-      if (transport.isDefined && passenger.order == Orders.EnterTransport) Commander.stop(passenger)
-      else DoNothing.delegate(passenger)
-    } else {
-      // Evacuate standstill break (owner order 2026-12-28): this
-      // hull is not its shuttle's pickup target (or the shuttle is
-      // dead/gone). While no shuttle sits within boarding reach
-      // (two tiles) the passenger never just stands waiting -
-      // it walks home on foot, evacuating the way it can. A
-      // shuttle already at boarding reach keeps the old wait.
-      val shuttleNear = transport.exists(t =>
-        t.alive && MissionDrop.shuttleAtBoardingReach(passenger.pixelDistanceCenter(t.pixel) * Maff.inv32))
-      if (shuttleNear) {
-        if (passenger.order == Orders.EnterTransport) Commander.stop(passenger)
-        else DoNothing.delegate(passenger)
-      } else {
+    val selected  = transport.exists(t => pickupTarget(t, assembling).contains(passenger))
+    // Decision kernel (review fix): WalkHome only when NO LIVE
+    // transport can pick this hull up (undefined/dead) - a live
+    // busy shuttle keeps the old wait for sequential pickup.
+    // Evacuate standstill break (owner order 2026-12-28): the
+    // passenger never just stands waiting for a shuttle that
+    // is not coming; it walks home on foot instead.
+    MissionDrop.boardAction(
+      selectedPickup = selected,
+      assembling = assembling,
+      transportAlive = transport.exists(_.alive)) match {
+      case "Board" =>
+        Commander.rightClick(passenger, transport.get)
+      case "WalkHome" =>
         passenger.agent.decision.set(passenger.agent.defaultHome)
         Commander.move(passenger)
-      }
+      case _ =>
+        if (transport.isDefined && passenger.order == Orders.EnterTransport) Commander.stop(passenger)
+        else DoNothing.delegate(passenger)
     }
   }
 

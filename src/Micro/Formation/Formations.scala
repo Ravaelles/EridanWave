@@ -9,10 +9,14 @@ object Formations {
   }
 
   def guard(group: FriendlyUnitGroup, toGuard: Option[Pixel]): Formation = {
-    val guardZone = toGuard.getOrElse(group.homeConsensus).zone
+    val guardPixel = toGuard.getOrElse(group.homeConsensus)
+    val guardZone = guardPixel.zone
     guardZone.exitOriginal
       .map(exit => FormationZone(group, guardZone, exit))
-      .getOrElse(new FormationStandard(group, FormationStyleGuard, group.homeConsensus))
+      // No-exit fallback guards the pixel the caller named, not
+      // homeConsensus (review fix): forward guard requests keep
+      // their ground when the zone has no original exit read.
+      .getOrElse(new FormationStandard(group, FormationStyleGuard, guardPixel))
   }
 
   def disengage(group: FriendlyUnitGroup, towards: Option[Pixel] = None): Formation = {
