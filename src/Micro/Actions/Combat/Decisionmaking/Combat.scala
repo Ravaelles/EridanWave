@@ -968,8 +968,11 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       } else if (readyToApproachTarget || ! unit.matchups.wantsToVolley.contains(true) || shouldChase) {
         unit.agent.act("Engage")
         charge()
-      } else if (holdToShootAgrees) {
-        // Hold-to-shoot plant: the race math says the gun is back
+      } else if (holdToShootAgrees || (Protoss.Dragoon(unit) && Combat.dragoonBoldHoldApplies(unit.shields(), unit.cooldownLeft) && target.exists(unit.inRangeToAttack))) {
+        // Hold-to-shoot plant (or bold dragoon hold, owner order
+        // 2026-12-28: a healthy dragoon trades in place through
+        // its cooldown - kite-away reposition is only for the
+        // heavily wounded per dragoonBoldHoldApplies): the race math says the gun is back
         // before the chaser reaches effective range - plant at
         // the edge and take the shot on arrival instead of
         // donating kite distance. Leaving/threat forces are
@@ -1441,6 +1444,17 @@ object Combat {
   /** Wounded-kite predicate (pure numbers for the suite). */
   def woundedDragoonKites(shields: Int, cooldownLeft: Int, enabled: Boolean): Boolean =
     enabled && shields <= woundedKiteMaxShields && cooldownLeft >= woundedKiteMinCooldown
+
+  /** Bold dragoon hold (pure numbers for the suite, owner order
+    * 2026-12-28): a dragoon trades in place EXCEPT while heavily
+    * wounded (shields at the wounded-kite line) with the gun
+    * cooling - only then may it kite away. The engage fallthrough
+    * previously repositioned every cooling dragoon regardless of
+    * health, donating volleys in mirror duels (ZealDrag trace:
+    * dragoon Reposition churn + volley waste while healthy).
+    * Uses the shipped wounded-kite thresholds, ungated. */
+  def dragoonBoldHoldApplies(shields: Int, cooldownLeft: Int): Boolean =
+    ! woundedDragoonKites(shields, cooldownLeft, enabled = true)
 
   // Pack-fought flag for the VolleyWaste idle channel: any warrior has
   // started an attack inside the idle window. Frame-memoized - the

@@ -332,6 +332,21 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! leash(dist = Double.PositiveInfinity))
   }
 
+  test("a healthy dragoon trades in place through cooldown; only the heavily wounded kite (owner order 2026-12-28)") {
+    // ZealDrag_v_ZealDrag trace: healthy dragoons repositioned
+    // every cooldown (volley waste) - reposition fallthrough was
+    // health-blind. Bold hold = NOT (shields at the wounded-kite
+    // line AND cooling): shields 80/40 trade, shields 5 cooling
+    // kite, shields 5 gun-ready trades.
+    assert(Combat.dragoonBoldHoldApplies(shields = 80, cooldownLeft = 40))
+    assert(Combat.dragoonBoldHoldApplies(shields = 80, cooldownLeft = 0))
+    assert(Combat.dragoonBoldHoldApplies(shields = 6, cooldownLeft = 40))
+    assert(Combat.dragoonBoldHoldApplies(shields = 5, cooldownLeft = 6))
+    assert(Combat.dragoonBoldHoldApplies(shields = 0, cooldownLeft = 0))
+    assert( ! Combat.dragoonBoldHoldApplies(shields = 5, cooldownLeft = 7))
+    assert( ! Combat.dragoonBoldHoldApplies(shields = 0, cooldownLeft = 40))
+  }
+
   test("minority zealots hold back only while no dragoon has engaged yet (owner order 2026-12-27)") {
     def hold(zealots: Int = 2, warriors: Int = 10, onCooldown: Int = 0, attackOrdered: Int = 0) =
       Combat.zealotHoldBackApplies(zealots = zealots, combatUnits = warriors,

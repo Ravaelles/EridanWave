@@ -141,6 +141,12 @@ class JudgmentModifiersSuite extends AnyFunSuite {
     // and inert by default for the three-arg call sites
     assert(Math.abs(JudgmentModifiers.retreatBarScale(1.0, 1.0, 1.0, JudgmentModifiers.reaverRetreatScale) - 1.0 / 1.5) < 1e-9)
     assert(JudgmentModifiers.retreatBarScale(1.0, 0.6, 1.0) == 0.6)
+    // UMS anti-retreat bonus (owner order 2026-12-28): duel maps
+    // dampen positive retreat bars to a quarter - the army fights
+    // until genuinely overwhelmed instead of judgment-retreating
+    // out of even trades (ZealDrag basics trace).
+    assert(JudgmentModifiers.umsRetreatScale == 0.25)
+    assert(Math.abs(JudgmentModifiers.retreatBarScale(1.0, 1.0, 1.0, 1.0, JudgmentModifiers.umsRetreatScale) - 0.25) < 1e-9)
   }
 
   test("choke penalty: base 0.15 plus narrowness-scaled 0.15, clamped at five tiles") {
