@@ -194,32 +194,23 @@ object BeDarkTemplar extends Action with UnitBehavior {
     }
 
     // Shelling pools hoisted (owner order 2026-12-28): computed
-    // once per perform while no target is registered - the early
-    // essential-building ladder below reads them for worker-swing
-    // precedence, the shelling leg reuses them. Empty pools when
-    // a target is already registered (both consumers gate on
+    // once per perform while no target is registered - the
+    // shelling leg below reuses them. Empty pools when a target
+    // is already registered (the consumer gates on
     // toAttack.isEmpty, so the pools are never read stale).
     val shellCannons   = if (unit.agent.toAttack.isEmpty) completedCannonsNear(unit) else Seq.empty
     val shellDetectors = if (unit.agent.toAttack.isEmpty) detectorPool(unit) else Seq.empty
     def shellable(t: UnitInfo): Boolean =
       AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t) &&
         ! cannonProtected(unit, t, shellCannons) && ! coveredByDetector(unit, t, shellDetectors)
-    // Early essential-building precedence (owner order
-    // 2026-12-28): before nine minutes a shellable detection
-    // building within claim reach outranks even a ready worker
-    // swing - workers come only after the ladder (Photon Cannon,
-    // Forge, Observatory, Robotics Facility).
-    val earlyEssentialInReach = earlyGame(With.frame) && unit.agent.toAttack.isEmpty &&
-      unit.matchups.enemies.exists(t =>
-        t.alive && t.unitClass.isBuilding && earlyTierOf(t) >= 0 && shellable(t) &&
-          unit.pixelDistanceEdge(t) * Maff.inv32 <= shellingClaimTiles)
-
     // Worker priority first (owner order): weakest worker already in
     // weapon reach while the swing is nearly ready. Claiming here
     // also holds the mine snipe and cannon-safe legs below off this
-    // frame (both check agent.toAttack). Suppressed only by an
-    // in-reach essential building in the early ladder above.
-    if (workerSwingReady(unit.cooldownLeft) && ! earlyEssentialInReach) {
+    // frame (both check agent.toAttack). Standing rule (clarified
+    // 2026-12-28): a ready swing at workers/combat units in range
+    // is ALWAYS allowed - the early detection ladder below gates
+    // only BUILDING attacks, never the worker swing.
+    if (workerSwingReady(unit.cooldownLeft)) {
       pickTarget(unit, unit.matchups.targetsInRange.view.filter(t =>
         t.isWorker && AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t) && swingable(unit, t)).toSeq)
         .foreach(target => claimAttack(unit, target, "DTWorkerSwing"))
