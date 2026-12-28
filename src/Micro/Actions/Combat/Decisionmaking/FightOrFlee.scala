@@ -564,6 +564,27 @@ object FightOrFlee extends Action {
   def fightLatched(framesSinceFightStart: Int, threatsRemain: Boolean, targetInSight: Boolean): Boolean =
     framesSinceFightStart < fightLatchFrames && threatsRemain && targetInSight
 
+  /** Fight-latch local-loss margin (owner trace 2026-12-28,
+    * PurpleWave f8432/f9407: fragments of two-three dragoons
+    * held Fight vs four-five by the volley-refreshed latch while
+    * the main army regrouped across the map - the latch was
+    * built for the PARITY one-volley swing but short-circuited
+    * judgment at ANY local deficit, so Retreat never fired):
+    * past this effective-strength ratio the latch releases and
+    * judgment owns the verdict again. 1.25 sits below a 3v4
+    * deficit (33%). HP ratio alone must NOT release: at low
+    * hull HP one volley is a >25% swing, so the release also
+    * requires a skim deficit (next) - parity counts never
+    * release at any HP level. */
+  val fightLatchLocalMargin: Double = 1.25
+
+  /** Local-outmatch kernel (pure numbers for the suite): HP-blind
+    * skim of the unit's local battle (counts) AND HP-weighted
+    * effective skim past the margin. Zero-vs-zero (no battle)
+    * never releases. */
+  def locallyOutmatched(localUsSkim: Double, localFoeSkim: Double, localUsEffective: Double, localFoeEffective: Double): Boolean =
+    localFoeSkim > localUsSkim && localFoeEffective > localUsEffective * fightLatchLocalMargin
+
   /** Never-retreat holds (owner order 2026-12-28, review): the
     * single disjunction every "do not complete a retreat" gate
     * reads - static commit, home last line, rich-army hold, the

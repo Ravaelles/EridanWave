@@ -95,6 +95,26 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! FightOrFlee.fightLatched(framesSinceFightStart = 150, threatsRemain = true, targetInSight = true))
     assert( ! FightOrFlee.fightLatched(framesSinceFightStart = 10, threatsRemain = false, targetInSight = true))
     assert( ! FightOrFlee.fightLatched(framesSinceFightStart = 10, threatsRemain = true, targetInSight = false))
+    // Local-outmatch release (PurpleWave trace f8432/f9407,
+    // 2026-12-28): fragments held Fight by latch refresh at any
+    // local deficit (2v5, 3v4) while the army regrouped elsewhere
+    // - past the margin judgment owns the verdict again. Parity
+    // trades (incl. one-volley HP swings ~11%) keep the hold.
+    assert(FightOrFlee.fightLatchLocalMargin == 1.25)
+    def outmatched(usSkim: Double = 2.0, foeSkim: Double = 5.0, usEff: Double = 2.0, foeEff: Double = 5.0): Boolean =
+      FightOrFlee.locallyOutmatched(usSkim, foeSkim, usEff, foeEff)
+    assert(outmatched())
+    assert(outmatched(usSkim = 3.0, foeSkim = 4.0, usEff = 3.0, foeEff = 4.0))
+    assert(outmatched(usSkim = 4.0, foeSkim = 5.0, usEff = 4.0, foeEff = 5.01))
+    assert( ! outmatched(usSkim = 4.0, foeSkim = 5.0, usEff = 4.0, foeEff = 5.0))
+    assert( ! outmatched(usSkim = 2.0, foeSkim = 5.0, usEff = 2.0, foeEff = 2.5))
+    // parity counts never release at any HP level: a low-HP
+    // parity trade swings >25% per volley and must keep the hold
+    assert( ! outmatched(usSkim = 1.0, foeSkim = 1.0, usEff = 0.89, foeEff = 1.0))
+    assert( ! outmatched(usSkim = 1.0, foeSkim = 1.0, usEff = 0.378, foeEff = 0.478))
+    assert( ! outmatched(usSkim = 4.0, foeSkim = 4.0, usEff = 3.1, foeEff = 4.0))
+    assert( ! outmatched(usSkim = 0.0, foeSkim = 0.0, usEff = 0.0, foeEff = 0.0))
+    assert( ! outmatched(usSkim = 12.0, foeSkim = 5.0, usEff = 12.0, foeEff = 5.0))
     // Global-retreat density (owner order 2026-12-28): more than
     // four squadmates within six tiles, or at least a quarter of
     // the squad within six tiles, propagates a fleeing hull's

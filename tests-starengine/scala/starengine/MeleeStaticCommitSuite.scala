@@ -31,7 +31,7 @@ class MeleeStaticCommitSuite extends AnyFunSuite with StarEngineSuite {
     override def direct(me: Body, world: World): Directive = {
       val sunken = world.foes.head
       val edgeTiles = (me.dist(sunken) - sunken.kind.dimensionMax - me.kind.dimensionMax) / 32.0
-      if (committed && FightOrFlee.staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles = edgeTiles)) {
+      if (committed && FightOrFlee.staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles = edgeTiles, totalHp = me.hp.toInt)) {
 
         return Chase(sunken)
       }
@@ -47,7 +47,11 @@ class MeleeStaticCommitSuite extends AnyFunSuite with StarEngineSuite {
   }
 
   private def run(committed: Boolean): (Seq[Body], Body, Int) = {
-    val zealots = Seq(-79.0, 0.0, 79.0).map(dx => new Body(Protoss.Zealot, sunkenAt._1 + dx, 0.0, Protoss.Zealot.maxTotalHealth))
+    // Crippled hulls at the suicide ceiling: the shipped kernel
+    // only binds hulls at or below suicideMaxTotalHp (the HP gate
+    // landed after this suite was written and left it uncompilable
+    // - pilot now mirrors the current seam faithfully).
+    val zealots = Seq(-79.0, 0.0, 79.0).map(dx => new Body(Protoss.Zealot, sunkenAt._1 + dx, 0.0, FightOrFlee.suicideMaxTotalHp.toDouble))
     val sunken = new Body(Zerg.SunkenColony, sunkenAt._1, sunkenAt._2, Zerg.SunkenColony.maxTotalHealth)
     sunken.passive = true
     val pilots: Map[Body, Pilot] = zealots.map(z => z -> new CommitPilot(committed)).toMap + (sunken -> new Pilots.Hold)

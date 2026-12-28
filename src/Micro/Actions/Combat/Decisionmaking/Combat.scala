@@ -294,8 +294,25 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // also reset fightStartFrame below, so the Flee rescue never
       // saw the engagement. An exchanging duel is Fight until the
       // volleys actually stop (latch floor) or the target leaves
-      // sight; a squad-forced retreat still outranks it.
-      else  if (fightStartFrame != Int.MinValue && ! squadRetreatForced && FightOrFlee.fightLatched(
+      // sight; a squad-forced retreat still outranks it. Local
+      // outmatch releases it (PurpleWave f8432/f9407 review): a
+      // fragment decisively outnumbered locally must be able to
+      // retreat and regroup even while its volleys still land -
+      // HP-weighted effective skim over the local battle.
+      else  if (fightStartFrame != Int.MinValue && ! squadRetreatForced && ! FightOrFlee.locallyOutmatched(
+          localUsSkim = unit.battle.map(battle => battle.us.units.view
+            .filter(u => u.alive && u.unitClass.isWarrior)
+            .map(_.subjectiveValue).sum).getOrElse(0.0),
+          localFoeSkim = unit.battle.map(battle => battle.enemy.units.view
+            .filter(u => u.alive && (u.unitClass.isWarrior || u.unitClass.isStaticDefense))
+            .map(_.subjectiveValue).sum).getOrElse(0.0),
+          localUsEffective = unit.battle.map(battle => battle.us.units.view
+            .filter(u => u.alive && u.unitClass.isWarrior)
+            .map(u => u.subjectiveValue * u.totalHealth / u.unitClass.maxTotalHealth).sum).getOrElse(0.0),
+          localFoeEffective = unit.battle.map(battle => battle.enemy.units.view
+            .filter(u => u.alive && (u.unitClass.isWarrior || u.unitClass.isStaticDefense))
+            .map(u => u.subjectiveValue * u.totalHealth / u.unitClass.maxTotalHealth).sum).getOrElse(0.0))
+        && FightOrFlee.fightLatched(
           framesSinceFightStart = With.frame - fightStartFrame,
           threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
           targetInSight = target.exists(t => unit.pixelDistanceEdge(t) <= unit.sightPixels))) Fight
