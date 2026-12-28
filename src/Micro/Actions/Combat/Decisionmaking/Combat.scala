@@ -800,7 +800,15 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   }
 
   protected def charge(): Boolean = {
-    if (unit.ready && ( ! target.exists(unit.inRangeToAttack) || ! attackIfReady())) {
+    // In-range cooldown hold (owner order 2026-12-28, 1Drag_v_1Drag
+    // shot log: approach steps during the last cooldown frames
+    // delayed every volley past the 45f cadence bound): already
+    // in weapon reach with the gun cooling - stand and fire the
+    // instant it is ready instead of walking toward the target.
+    if (unit.ready && unit.cooldownLeft > 0 && target.exists(unit.inRangeToAttack)) {
+      unit.agent.act("HoldShot")
+      Commander.hold(unit)
+    } else if (unit.ready && ( ! target.exists(unit.inRangeToAttack) || ! attackIfReady())) {
       // If we have an attack formation
       if (unit.formationEngage.isDefined && ! unit.flying && shouldChase && formationHelpsChase) {
         unit.agent.act("Slide")
@@ -1031,15 +1039,16 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         unit.agent.forces.put(Forces.leaving, Force(0.0, 0.0))
         unit.agent.forces.put(Forces.threat, Force(0.0, 0.0))
         val urgency01 = Math.max(0.0, (unit.cooldownMaxAirGround - unit.cooldownLeft).toDouble / (unit.cooldownMaxAirGround))
-        // Plant means STOP vs melee closers (owner order
-        // 2026-12-28, Drag_v_LingsUpg audit): drifting toward a
-        // zergling with urgency force brought contact BEFORE the
-        // gun was ready and donated free hits while the hull
-        // holds-but-never-shoots in the owner's Steamhammer
-        // traces. Vs melee targets the plant stands truly still;
-        // the charge branch fires the moment the gun is ready.
-        // Ranged targets keep the drift (closes the race gap).
-        if ( ! target.exists(_.unitClass.melee)) {
+        // Plant means STOP (owner order 2026-12-28, Drag_v_LingsUpg
+        // + 1Drag_v_1Drag audits): drifting toward the target with
+        // urgency force brought contact BEFORE the gun was ready
+        // (melee) and donated the volley race (mirror duel: gap
+        // grows past 45f while approach steps delay every shot).
+        // The drift only closes the race gap while the target is
+        // still OUT of reach; once in weapon range the plant
+        // stands truly still and the charge branch fires the
+        // moment the gun is ready.
+        if ( ! target.exists(t => t.unitClass.melee || unit.inRangeToAttack(t))) {
           applyForce(Forces.target, Potential.towardsTarget(unit) * urgency01)
         }
         moveForcefully()
