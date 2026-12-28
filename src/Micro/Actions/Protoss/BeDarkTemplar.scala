@@ -42,6 +42,22 @@ object BeDarkTemplar extends Action with UnitBehavior {
   def shellableBuilding(complete: Boolean, isForge: Boolean): Boolean =
     complete && ! isForge
 
+  /** Shelling claim radius, in edge tiles (owner order
+    * 2026-12-28, PurpleWave DT 196 trace: after the mineral kills
+    * at the enemy main the blade walked BACK toward the enemy
+    * natural to shell its nearest building while attackable
+    * buildings stood at its feet - the shelling pick was gated on
+    * raid-terminus arrival and unbounded in distance). A shellable
+    * building this close is claimed from wherever the blade is;
+    * past it, only the arrived-at-terminus pick marches. */
+  val shellingClaimTiles: Double = 12.0
+
+  /** Shelling-claim kernel (pure numbers for the suite): arrived
+    * at the raid terminus, or a sensible building within reach -
+    * either way the nearest such building is the claim. */
+  def shellingClaimApplies(arrivedAtTerminus: Boolean, nearestShellableTiles: Double): Boolean =
+    arrivedAtTerminus || nearestShellableTiles <= shellingClaimTiles
+
   /**
    * Worker-swing cooldown line (owner order): at or below this many
    * frames of weapon cooldown, a worker in weapon range is the
@@ -225,7 +241,8 @@ object BeDarkTemplar extends Action with UnitBehavior {
     // the arrival frame, and the blade trades Approach/Retreat
     // forever - it shells the buildings outside cannon coverage
     // instead, sliding along the ring to reach them.
-    if (unit.agent.toAttack.isEmpty && arrivedAtRaidTerminus(unit)) {
+    if (unit.agent.toAttack.isEmpty) {
+      val arrived = arrivedAtRaidTerminus(unit)
       // Pools hoisted (review fix): cannon/detector scans run once,
       // not per building candidate.
       val cannons = completedCannonsNear(unit)
@@ -241,7 +258,13 @@ object BeDarkTemplar extends Action with UnitBehavior {
         t.alive && ! t.complete && Protoss.PhotonCannon(t) && shellable(t)).toSeq
       val completedShells = unit.matchups.enemies.view.filter(t =>
         t.alive && t.unitClass.isBuilding && shellableBuilding(t.complete, Protoss.Forge(t)) && shellable(t)).toSeq
+      // Distance-bounded claim (owner order 2026-12-28): the
+      // nearest shellable building to THIS hull is claimed when
+      // arrived at terminus OR within shellingClaimTiles - a
+      // blade standing in attackable buildings never marches
+      // across the map to another base's nearest building.
       Maff.minBy(if (warpIns.nonEmpty) warpIns else completedShells)(t => unit.pixelDistanceEdge(t))
+        .filter(target => shellingClaimApplies(arrived, unit.pixelDistanceEdge(target) * Maff.inv32))
         .foreach(target => claimAttack(unit, target, "DTBuildingShell"))
     }
   }

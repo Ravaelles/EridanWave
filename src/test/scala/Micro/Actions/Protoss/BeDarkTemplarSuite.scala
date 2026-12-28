@@ -24,6 +24,19 @@ class BeDarkTemplarSuite extends AnyFunSuite {
     assert( ! BeDarkTemplar.shellableBuilding(complete = false, isForge = true))
   }
 
+  test("shelling claims the nearest sensible building within reach instead of marching to another base (owner order 2026-12-28)") {
+    // DT 196 trace: after mineral kills at the enemy main the
+    // blade walked back toward the enemy natural for its nearest
+    // building while attackable buildings stood at its feet -
+    // terminus arrival gated the pick and the pick was unbounded.
+    assert(BeDarkTemplar.shellingClaimTiles == 12.0)
+    assert(BeDarkTemplar.shellingClaimApplies(arrivedAtTerminus = true, nearestShellableTiles = 60.0))
+    assert(BeDarkTemplar.shellingClaimApplies(arrivedAtTerminus = false, nearestShellableTiles = 12.0))
+    assert(BeDarkTemplar.shellingClaimApplies(arrivedAtTerminus = false, nearestShellableTiles = 0.0))
+    assert( ! BeDarkTemplar.shellingClaimApplies(arrivedAtTerminus = false, nearestShellableTiles = 12.1))
+    assert( ! BeDarkTemplar.shellingClaimApplies(arrivedAtTerminus = false, nearestShellableTiles = Double.PositiveInfinity))
+  }
+
   test("melee reach is center-based: a worker across a mineral tile is not swingable") {
     // Review fix 2026-12-26 (BetaStar trace): the blade swung at a
     // worker separated by a mineral tile for ~1400 frames - edge
