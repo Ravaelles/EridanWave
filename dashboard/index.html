@@ -32,22 +32,32 @@
   <code>data/history.jsonl</code> by hand:
   <input id="filepicker" type="file" accept=".jsonl,.json,.txt">
 </p>
-<h2 id="summary-title">Per-map summary</h2>
-<table id="summary">
-  <thead><tr>
-    <th id="summary-first-col">Map</th><th>Kind</th><th>Runs</th><th>W</th><th>L</th>
-    <th>Win&nbsp;%</th><th>Last&nbsp;5</th><th>Last&nbsp;5&nbsp;%</th><th>Avg frames</th><th>Last result</th><th>Last run</th>
-  </tr></thead>
-  <tbody></tbody>
-</table>
-<h2>All runs</h2>
-<table id="runs">
-  <thead><tr>
-    <th>Date</th><th>Map</th><th>Result</th><th>Frames</th>
-    <th>Killed</th><th>Lost</th><th>Times&nbsp;hit</th><th>Secs</th><th></th>
-  </tr></thead>
-  <tbody></tbody>
-</table>
+<div class="cols">
+  <div class="col">
+    <h2>Recent matches</h2>
+    <div class="tablewrap">
+      <table id="runs">
+        <thead><tr>
+          <th>Date</th><th>Map</th><th>Result</th><th>Frames</th>
+          <th>Killed</th><th>Lost</th><th>Times&nbsp;hit</th><th>Secs</th><th></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col">
+    <h2 id="summary-title">Per-map summary</h2>
+    <div class="tablewrap">
+      <table id="summary">
+        <thead><tr>
+          <th id="summary-first-col">Map</th><th>Kind</th><th>Runs</th><th>W</th><th>L</th>
+          <th>Win&nbsp;%</th><th>Last&nbsp;5</th><th>Avg frames</th><th>Last result</th><th>Last run</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
 <script src="data/history.js"></script>
 <script src="app.js"></script>
 </body>

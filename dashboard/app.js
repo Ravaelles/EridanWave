@@ -127,6 +127,15 @@ function fmt(v) {
   return v === null || v === undefined ? "–" : String(v);
 }
 
+/* Display name only (owner order 2026-12-29): strip the repo path
+ * prefixes writers record, so the tables read bare map names.
+ * Grouping keys keep the raw recorded map value. */
+function cleanMapName(map) {
+  return String(map ?? "")
+    .replace(/^maps\/ums\/rav\//, "")
+    .replace(/^ums\/rav\//, "");
+}
+
 /* ---------- TABLE ---------- */
 
 /* Every interpolated row field is escaped: map/bot names come from
@@ -144,12 +153,11 @@ function renderSummary(rows) {
     const cls = WIN.has(s.last) ? "win" : (LOSS.has(s.last) ? "loss" : "other");
     tr.className = cls;
     tr.innerHTML =
-      `<td>${escapeHtml(s.map)}</td><td>${escapeHtml(s.kind)}</td>` +
+      `<td>${escapeHtml(cleanMapName(s.map))}</td><td>${escapeHtml(s.kind)}</td>` +
       `<td class="num">${s.runs}</td><td class="num">${s.wins}</td>` +
       `<td class="num">${s.losses}</td>` +
       `<td class="winrate">${winBar(s.winPct)}</td>` +
       `<td class="form">${formHtml(s.last5)}</td>` +
-      `<td class="winrate">${winBar(s.last5Pct)}</td>` +
       `<td class="num">${escapeHtml(fmt(s.avgFrames))}</td>` +
       `<td class="result">${escapeHtml(s.last)}</td><td>${escapeHtml(s.lastDate)}</td>`;
     tb.appendChild(tr);
@@ -196,7 +204,7 @@ function renderRuns(rows) {
     const tr = document.createElement("tr");
     tr.className = WIN.has(r.result) ? "win" : (LOSS.has(r.result) ? "loss" : "other");
     tr.innerHTML =
-      `<td>${escapeHtml(r.date)}</td><td>${escapeHtml(r.map)}</td><td class="result">${escapeHtml(r.result)}</td>` +
+      `<td>${escapeHtml(r.date)}</td><td>${escapeHtml(cleanMapName(r.map))}</td><td class="result">${escapeHtml(r.result)}</td>` +
       `<td class="num">${fmtNum(r.frames)}</td><td class="num">${fmtNum(r.killed)}</td>` +
       `<td class="num">${fmtNum(r.lost)}</td><td class="num">${fmtNum(r.times_hit)}</td>` +
       `<td class="num">${fmtNum(r.duration_s)}</td>` +
