@@ -12,7 +12,6 @@ import ProxyBwapi.Orders
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.Latch
-import Utilities.Time.Minutes
 
 /**
  * Protoss wall-in fight (thin seam over pure predicates): when three or
@@ -407,14 +406,17 @@ object ProtossWallIn extends BehaviorContract {
 
   def shieldsHold(shieldPoints: Int): Boolean = shieldPoints >= minHoldShields
 
-  /** Detection only runs this early, in frames: late walls are sieges. */
-  def detectFrames: Int = Minutes(9)()
-
+  /** Detection has no clock (owner order 2026-12-29, BetaStar game
+    * with zero wall acts: the old nine-minute window lapsed before
+    * our army ever reached the wall on current openings, and
+    * released() also killed latched missions mid-chew at 9:00
+    * sharp. The building count alone now opens and closes it;
+    * the zone gates in check() still bound where it may fight. */
   def detected(buildingCount: Int, frame: Int): Boolean =
-    buildingCount >= enterBuildings && frame <= detectFrames
+    buildingCount >= enterBuildings
 
   def released(buildingCount: Int, frame: Int): Boolean =
-    buildingCount <= releaseBuildings || frame > detectFrames
+    buildingCount <= releaseBuildings
 
   def overrideNow(supplyUsed: Int, minerals: Int): Boolean =
     supplyUsed >= fightSupply || minerals >= fightMinerals

@@ -10,7 +10,6 @@ import ProxyBwapi.Orders
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.Latch
-import Utilities.Time.Minutes
 
 /**
  * Terran wall-in breach (owner order, copy of the PvP wall-in
@@ -90,14 +89,13 @@ object TerranWallBreak extends BehaviorContract {
       groundTilesFromMain > kiteZoneMainTiles &&
       edgeToBunkerTiles < bunkerTriggerTiles
 
-  /** Detection only runs this early, in frames (mirror). */
-  def detectFrames: Int = Minutes(9)()
-
+  /** Detection has no clock (mirror of ProtossWallIn, owner order
+    * 2026-12-29): the count alone opens and closes the mission. */
   def detected(buildingCount: Int, frame: Int): Boolean =
-    buildingCount >= enterBuildings && frame <= detectFrames
+    buildingCount >= enterBuildings
 
   def released(buildingCount: Int, frame: Int): Boolean =
-    buildingCount <= releaseBuildings || frame > detectFrames
+    buildingCount <= releaseBuildings
 
   /**
    * Wall-in verdict (owner order, one decider - mirror of the

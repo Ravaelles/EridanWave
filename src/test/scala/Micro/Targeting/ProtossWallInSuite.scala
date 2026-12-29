@@ -4,21 +4,17 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class ProtossWallInSuite extends AnyFunSuite {
 
-  test("three buildings on the choke in time means a wall") {
+  test("three buildings on the choke means a wall, at any minute (owner order 2026-12-29)") {
     assert(ProtossWallIn.detected(buildingCount = 3, frame = 0))
     assert(ProtossWallIn.detected(buildingCount = 5, frame = 10000))
+    assert(ProtossWallIn.detected(buildingCount = 3, frame = 99999))
     assert( ! ProtossWallIn.detected(buildingCount = 2, frame = 0))
-    assert( ! ProtossWallIn.detected(
-      buildingCount = 3,
-      frame = ProtossWallIn.detectFrames + 1))
   }
 
-  test("one building left or minute nine over ends the mission") {
+  test("one building left ends the mission; the clock never does") {
     assert(ProtossWallIn.released(buildingCount = 1, frame = 0))
     assert(ProtossWallIn.released(buildingCount = 0, frame = 0))
-    assert(ProtossWallIn.released(
-      buildingCount = 3,
-      frame = ProtossWallIn.detectFrames + 1))
+    assert( ! ProtossWallIn.released(buildingCount = 3, frame = 99999))
     assert( ! ProtossWallIn.released(buildingCount = 2, frame = 0))
   }
 
