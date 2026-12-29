@@ -33,6 +33,7 @@ object JudgmentModifiers {
     add("Proximity",    Colors.NeonRed,       proximity(battle))
     //add("Gatherers",    Colors.MediumBlue,    gatherers(battle))
     add("HiddenTanks",  Colors.MediumIndigo,  hiddenTanks(battle))
+    add("TankLine",     Colors.White,         tankLine(battle))
     add("Choke",        Colors.MediumOrange,  choke(battle))
     //add("TankLock",     Colors.MediumRed,     tankLock(battle))
     add("Caught",       Colors.BrightGreen,   caught(battle))
@@ -382,6 +383,31 @@ object JudgmentModifiers {
     val ratioUsGround   = Maff.nanToZero(valueUsGround / valueUs)
     val score           = Maff.clamp(ratioUsGround * tanks * 0.1, 0.0, 0.4)
     multiplySpeed(1 - score)
+  }
+
+  /** Tank-line count floor (owner order 2026-12-28): the penalty
+    * arms at three or more KNOWN sieged tanks in the local
+    * battle - below a line, individual tanks are maneuvered
+    * around; at a line, entry is a decision, not an accident. */
+  val tankLineMinCount: Int = 3
+
+  /** Tank-line strength tax (owner order 2026-12-28): required
+    * local strength rises by this fraction of the judgment
+    * scale (targetDelta units) before the pack will trade into
+    * a known sieged line - transient entries into tank range
+    * followed by immediate retreats bleed hulls without killing
+    * anything, so the gate sits on KNOWN positions (tracked
+    * battle members, fog-remembered included). */
+  val tankLinePenalty: Double = 0.2
+
+  /** Tank-line kernel (pure count for the suite). */
+  def tankLineTargetDelta(siegedTankCount: Int): Double =
+    if (siegedTankCount >= tankLineMinCount) tankLinePenalty else 0.0
+
+  def tankLine(battle: Battle): Option[JudgmentModifier] = {
+    val delta = tankLineTargetDelta(
+      battle.enemy.units.count(u => u.alive && Terran.SiegeTankSieged(u)))
+    if (delta == 0.0) None else modifyTarget(delta)
   }
 
   /** Linear interpolation between returnWhenMin (at min) and

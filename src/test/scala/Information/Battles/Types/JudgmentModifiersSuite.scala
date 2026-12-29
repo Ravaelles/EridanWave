@@ -190,4 +190,14 @@ class JudgmentModifiersSuite extends AnyFunSuite {
     assert(JudgmentModifiers.chokePenalty(widthTiles = 9.0, enemyMutalisks = 12) == 0.0)
     assert(JudgmentModifiers.chokePenalty(widthTiles = 3.0, enemyMutalisks = 2) == 0.3)
   }
+
+  test("tank line: three or more known sieged tanks tax required strength by twenty percent (owner order 2026-12-28)") {
+    assert(JudgmentModifiers.tankLineMinCount == 3)
+    assert(JudgmentModifiers.tankLinePenalty == 0.2)
+    assert(JudgmentModifiers.tankLineTargetDelta(0) == 0.0)
+    assert(JudgmentModifiers.tankLineTargetDelta(1) == 0.0)
+    assert(JudgmentModifiers.tankLineTargetDelta(2) == 0.0)
+    assert(JudgmentModifiers.tankLineTargetDelta(3) == 0.2)
+    assert(JudgmentModifiers.tankLineTargetDelta(7) == 0.2)
+  }
 }
