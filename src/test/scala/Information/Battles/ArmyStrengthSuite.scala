@@ -95,16 +95,19 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert(ArmyStrength.scoreWithPeak(ours = 800.0, foe = 0.0, peakFoe = 50.0) == 1000.0)
     assert(ArmyStrength.scoreWithPeak(ours = 40.0, foe = 1.0, peakFoe = 50.0) == 80.0)
     assert(ArmyStrength.scoreWithPeak(ours = 4.0, foe = 0.0, peakFoe = 50.0) == 8.0)
-    // Nothing reliably scouted ever: no basis exists, so the
-    // score reads through the reliability floor (even) - the
-    // 999 unseen fallback is GONE (owner order 2026-12-28,
-    // PurpleWave trace pinned 999/999 once the foe left vision).
-    // Both vintages now compute from the remembered pool.
-    assert(ArmyStrength.scoreWithPeak(ours = 800.0, foe = 0.0, peakFoe = 0.0) == 100.0)
-    assert(ArmyStrength.scoreWithPeak(ours = 800.0, foe = 1.9, peakFoe = 1.9) == 100.0)
-    assert(ArmyStrength.scoreWithPeak(ours = 2.0, foe = 0.0, peakFoe = 0.0) == 100.0)
-    assert(ArmyStrength.scoreWithPeak(ours = 1.9, foe = 0.0, peakFoe = 0.0) == 100.0)
-    assert(ArmyStrength.scoreWithPeak(ours = 0.0, foe = 0.0, peakFoe = 0.0) == 100.0)
+    // Nothing reliably scouted ever (owner order 2026-12-29,
+    // Steamhammer trace: ASU pinned 100 for six minutes with a
+    // fielded army and no foe scouted - consensus deadlocked at
+    // Regroup and the army never marched to find out): with our
+    // skim at/above the floor the read is the infinity marker
+    // (foe simply unseen); with nothing fielded it reads 0.
+    // A reliably scouted foe that later goes dark still scores
+    // against its remembered peak above - never this branch.
+    assert(ArmyStrength.scoreWithPeak(ours = 800.0, foe = 0.0, peakFoe = 0.0) == ArmyStrength.infinityScore)
+    assert(ArmyStrength.scoreWithPeak(ours = 800.0, foe = 1.9, peakFoe = 1.9) == ArmyStrength.infinityScore)
+    assert(ArmyStrength.scoreWithPeak(ours = 2.0, foe = 0.0, peakFoe = 0.0) == ArmyStrength.infinityScore)
+    assert(ArmyStrength.scoreWithPeak(ours = 1.9, foe = 0.0, peakFoe = 0.0) == 0.0)
+    assert(ArmyStrength.scoreWithPeak(ours = 0.0, foe = 0.0, peakFoe = 0.0) == 0.0)
     // Reproduction pin (PurpleWave 999/cliff traces): an army
     // scouted at skim 50 that leaves vision entirely (foe skim 0)
     // reads against the remembered peak SIZE - a finite ratio

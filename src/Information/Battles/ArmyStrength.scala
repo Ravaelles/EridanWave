@@ -4,10 +4,13 @@ package Information.Battles
  * Pure global army strength (no game access): 100 means even, higher
  * means stronger. Both vintages compute from the REMEMBERED foe
  * army - every unit ever scouted that the tracker has not
- * evidenced dead, visible or fogged alike (owner order 2026-12-28:
- * the 999 unseen fallback is gone; a foe that leaves vision keeps
- * its last-known skim in the pool, and the remembered peak covers
- * transient collapses). Displayed on the CherryVis board
+ * evidenced dead, visible or fogged alike; a foe that leaves
+ * vision keeps its last-known skim in the pool, and the
+ * remembered peak covers transient collapses. A foe NEVER
+ * reliably scouted reads the infinity marker when we field an
+ * army (owner order 2026-12-29: the even-100 read deadlocked
+ * consensus at Regroup for minutes - unseen must signal "go
+ * find out", not "even"). Displayed on the CherryVis board
  * (score/units). The retreat and expo-punish kernels below are
  * suite-pinned pure rules with no production consumer yet.
  */
@@ -40,19 +43,22 @@ object ArmyStrength {
     * dark - score against the REMEMBERED peak size itself
     * (owner order 2026-12-28, PurpleWave trace: board cliffed
     * 255 -> 100 the moment the foe left vision). Nothing
-    * reliably scouted ever: no basis exists, so the score reads
-    * through score() like the gate vintage. The 999 unseen
-    * fallback (owner order 2026-12-26) is GONE: both vintages
-    * compute from the remembered foe pool, and the peak is
-    * remembered without decay - a scouted army counts at
-    * last-known strength until the tracker evidences its death.
-    * Display/trend reads only; strength GATES at the seam keep
-    * the floored reliable read (Army.strength*Reliable, score()
-    * above) so an unseen army can never fake overwhelming. */
+    * reliably scouted EVER (owner order 2026-12-29, Steamhammer
+    * trace: ASU pinned 100 for six minutes with a fielded army
+    * and no foe scouted - the even read deadlocked consensus at
+    * Regroup and the army never marched to find out): with our
+    * own fielded skim the score reads infinityScore (the foe is
+    * simply unseen), and 0 with nothing fielded. The peak is
+    * remembered without decay once seen - a scouted army counts
+    * at last-known strength until the tracker evidences death.
+    * Display/trend reads only; the one strength gate that must
+    * march on unseen (overwhelming) reads the OrInfinity vintage
+    * at its seam, the rest keep the floored reliable read. */
   def scoreWithPeak(ours: Double, foe: Double, peakFoe: Double): Double =
     if (foe >= reliableFoeSkim) score(ours, foe)
     else if (peakFoe >= reliableFoeSkim) score(ours, peakFoe)
-    else score(ours, foe)
+    else if (ours >= reliableFoeSkim) infinityScore
+    else 0.0
 
   /** Peak update (pure numbers for the suite, review fix): a
     * reliable live skim OVERWRITES the stored peak (last
