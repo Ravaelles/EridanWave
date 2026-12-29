@@ -161,8 +161,7 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
         face = geometry.face
       })
       if (slotAnchored) {
-        val nearestEnemy = Maff.minBy(With.units.enemy.view.filter(e => e.alive && e.likelyStillThere && e.unitClass.isWarrior))(_.pixelDistanceSquared(apex))
-        apex = FormationStandard.anchoredApexFor(group, apex, nearestEnemy.map(_.pixel), group.centroidGround, With.frame)
+        apex = FormationStandard.anchoredApexFor(group, apex, With.frame)
       }
     } else if (goalPath.pathExists) {
       // Engage:    Walk far enough to be in range
@@ -212,24 +211,18 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
       }
       // Slot anchor (owner order 2026-12-29): while the medoid's
       // local fight reads even-or-worse and the squad is a real
-      // pack, the formation ANCHORS at its first apex - slots
-      // never advance toward the enemy (the face still rotates
-      // to the enemy anchor every rebuild), and an enemy anchor
-      // closing inside the standoff pushes the anchored apex
-      // back out to the ring (constant standoff). Supersedes
-      // the same-day velocity cap + dressed gate, both of which
-      // still let the carpet jump forward in practice.
+      // pack, the formation ANCHORS at its first apex and never
+      // moves again - slots never advance toward the enemy and
+      // never retreat from it either (the face still rotates to
+      // the enemy anchor every rebuild; the enemy comes to the
+      // anchored line). Supersedes the same-day velocity cap,
+      // dressed gate, and standoff pushback, all of which still
+      // let the carpet move in practice (pushback measured as
+      // deaths marching across the whole map, 8Drag_v_8Drag).
       // Disengage never anchors (retreat slots keep up with a
       // fleeing pack); a crushing medoid eval marches free.
       if (slotAnchored) {
-        // Standoff reference is the NEAREST enemy hull, not
-        // the tiered median (review fix): the median pixel
-        // jumps when its five-hull composition flickers, and
-        // every jump translated the whole frozen slot set by
-        // hundreds of pixels. The nearest hull moves smoothly
-        // with the enemy advance. Face still reads the median.
-        val nearestEnemy = Maff.minBy(With.units.enemy.view.filter(e => e.alive && e.likelyStillThere && e.unitClass.isWarrior))(_.pixelDistanceSquared(apex))
-        apex = FormationStandard.anchoredApexFor(group, apex, nearestEnemy.map(_.pixel), group.centroidGround, With.frame)
+        apex = FormationStandard.anchoredApexFor(group, apex, With.frame)
       }
       face      = enemyAnchor.orElse(targetNear.map(_.pixel)).getOrElse(?(
         style == FormationStyleDisengage,
@@ -455,39 +448,18 @@ object FormationStandard {
     * jump forward in practice - the pack now anchors.) */
   val slotAnchorCapEval: Double = 1.5
   val slotAnchorMinSquadSize: Int = 3
-  /** Standoff from the nearest enemy hull, in tiles: one tile
-    * inside our own mean weapon reach, so hulls standing on
-    * their slots can actually fire on the enemy front (a fixed
-    * 13 tiles from the enemy anchor sat outside dragoon range
-    * entirely - measured slot gap 250px ~= standoff - range). */
-  def slotAnchorStandoffTiles(meanAttackerRangePx: Double): Double =
-    math.max(1.0, meanAttackerRangePx / 32.0 - 1.0)
-
   /** Slot-anchor kernel (pure flags for the suite). */
   def slotAnchorApplies(medoidCombatEval: Double, squadSize: Int): Boolean =
     medoidCombatEval <= slotAnchorCapEval && squadSize >= slotAnchorMinSquadSize
 
   /** Anchored apex (pure pixels for the suite): the FIRST
-    * computed apex anchors the group; later computed apexes
-    * never move it. The one allowed motion is outward: an
-    * enemy anchor closer than minDistTiles pushes the anchored
-    * apex back out to the ring (constant standoff). */
-  def anchoredApexAdvance(previous: Option[Pixel], computed: Pixel, enemyAnchor: Option[Pixel],
-                          centroid: Pixel, minDistTiles: Double): Pixel = {
-    val base = previous.getOrElse(computed)
-    val minPx = minDistTiles * 32.0
-    enemyAnchor match {
-      case Some(anchor) if base.pixelDistance(anchor) < minPx =>
-        val d = base.pixelDistance(anchor)
-        if (d < 1.0) {
-          val ax = (centroid.x - anchor.x).toDouble
-          val ay = (centroid.y - anchor.y).toDouble
-          val len = math.max(1.0, math.hypot(ax, ay))
-          Pixel(anchor.x + (ax / len * minPx).round.toInt, anchor.y + (ay / len * minPx).round.toInt)
-        } else anchor.project(base, minPx)
-      case _ => base
-    }
-  }
+    * computed apex anchors the group and never moves again -
+    * no advance toward the enemy and no standoff pushback
+    * retreat either (pushback measured as deaths marching
+    * across the whole map, 8Drag_v_8Drag). The enemy comes
+    * to the anchored line. */
+  def anchoredApexAdvance(previous: Option[Pixel], computed: Pixel): Pixel =
+    previous.getOrElse(computed)
 
   // Anchored apex per group (identity-keyed): cleared when
   // frames restart (new game in a reused JVM) - invalidation
@@ -547,11 +519,11 @@ object FormationStandard {
     computed.map { case (u, _) => u -> merged(u.id) }
   }
 
-  def anchoredApexFor(group: FriendlyUnitGroup, computed: Pixel, enemyAnchor: Option[Pixel], centroid: Pixel, frame: Int): Pixel = {
+  def anchoredApexFor(group: FriendlyUnitGroup, computed: Pixel, frame: Int): Pixel = {
     if (frame < anchoredGlobalFrame) anchoredApexByGroup.clear()
     anchoredGlobalFrame = frame
     val anchored = anchoredApexAdvance(
-      anchoredApexByGroup.get(System.identityHashCode(group)), computed, enemyAnchor, centroid, slotAnchorStandoffTiles(group.meanAttackerRange))
+      anchoredApexByGroup.get(System.identityHashCode(group)), computed)
     anchoredApexByGroup(System.identityHashCode(group)) = anchored
     anchored
   }
