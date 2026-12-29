@@ -201,6 +201,22 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // until a real foe skim replaces it.
     Information.Battles.ArmyStrength.slowApproachApplies(
       Information.Battles.Army.strengthUnitsReliable, unit.combatEval())
+  // Slot-stick seam (owner order 2026-12-29): ranged slotted
+  // hulls travel to their station until a hittable enemy is
+  // inside reach + 0.5 tiles (kernel above) - charge() owns the
+  // frame only from contact. The scan is skipped for melee and
+  // slotless hulls (kernel false by construction).
+  protected def slotHoldUntilContactNow : Boolean = {
+    if (unit.unitClass.melee || unit.formationEngage.isEmpty) false
+    else {
+      val nearest = Maff.minBy(unit.matchups.enemies.view.filter(e => e.alive && unit.canAttack(e)))(e => unit.pixelDistanceEdge(e))
+      Combat.slotHoldUntilContactApplies(
+        isMelee = false,
+        hasFormation = true,
+        nearestEnemyEdgePx = nearest.map(unit.pixelDistanceEdge(_)).getOrElse(Double.PositiveInfinity),
+        rangeAgainstNearestPx = nearest.map(unit.pixelRangeAgainst(_)).getOrElse(0.0))
+    }
+  }
   // One vintage per frame (review): latch, hold-posture and the
   // stand-downs all read the same sums within a frame instead of
   // rescanning the battle partition per gate.
@@ -1246,7 +1262,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         // the dragoon ball until a dragoon actually engages -
         // no solo charges into fire while the guns reposition.
         reposition()
-      } else if ((pushThrough || ((localSkimBehind || slowApproachNow) && unit.formationEngage.isDefined)) && ! buildingBreak && ! Combat.crushFormationNow) {
+      } else if ((pushThrough || ((localSkimBehind || slowApproachNow || slotHoldUntilContactNow) && unit.formationEngage.isDefined)) && ! buildingBreak && ! Combat.crushFormationNow) {
         // Weaker-army hold rides the same slot pull (owner order
         // 2026-12-28): locally behind, hulls dress to formation
         // slots and fire from them, letting the enemy close -
@@ -1754,6 +1770,18 @@ object Combat {
 
   def shouldSettleFormation(packEngagedLatched: Boolean, settlingFrames: Double): Boolean =
     ! packEngagedLatched && settlingFrames < settleMaxFrames
+
+  /** Slot-stick contact margin (owner order 2026-12-29): half a
+    * tile past weapon reach. */
+  val slotContactMarginPx: Double = 16.0
+
+  /** Slot-stick kernel (pure numbers for the suite): a ranged
+    * hull with a formation sticks to travel-to-slot while no
+    * hittable enemy stands within weapon reach plus the margin
+    * - the pack dresses first, contact comes to the line.
+    * Melee closes regardless; slotless hulls hold nothing. */
+  def slotHoldUntilContactApplies(isMelee: Boolean, hasFormation: Boolean, nearestEnemyEdgePx: Double, rangeAgainstNearestPx: Double): Boolean =
+    ! isMelee && hasFormation && nearestEnemyEdgePx > rangeAgainstNearestPx + slotContactMarginPx
 
   /** Pure settle-clock transition (suite-pinned): returns
     * (accumulated, lastTickFrame). Episode reset (latched

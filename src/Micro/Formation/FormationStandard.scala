@@ -3,6 +3,7 @@ package Micro.Formation
 import Debugging.Visualizations.Colors
 import Debugging.Visualizations.Rendering.DrawMap
 import Debugging.Visualizations.Views.Micro.ShowFormations
+import Information.Battles.ArmyStrength
 import Information.Geography.Pathfinding.Types.{TilePath, ZonePathNode}
 import Information.Geography.Pathfinding.{PathfindProfile, PathfindRepulsor}
 import Information.Geography.Types.{Edge, Zone}
@@ -192,6 +193,24 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
           FormationStandard.apexPointAtRadius(anchorPx, ourMedian, math.max(gapPx - 32.0, 96.0)).walkablePixel
         case _ => apexI.map(goalPathTiles(_).center).getOrElse(goal)
       }
+      // Slot-advance cap, wired (owner order 2026-12-29): the
+      // kernels above shipped suite-pinned but unwired in the
+      // revert rounds - the apex (and slot carpet) receded at
+      // march speed all along. While ASU <= 130 and the medoid
+      // fight is no crush, the apex creeps at most 0.25 tiles
+      // per 24 frames (~13x under dragoon march pace) so hulls
+      // sit on slots at contact; the enemy closing is what
+      // closes the remaining gap. Disengage never caps;
+      // rememberApex runs uncapped too so the vintage is fresh
+      // when the gate arms.
+      if (style != FormationStyleDisengage) {
+        val living = keyUnits.view.filter(_.alive)
+        val medoidEval = Maff.minBy(living)(_.pixelDistanceCenter(group.centroidGround)).map(_.combatEval()).getOrElse(1.0)
+        if (FormationStandard.slotAdvanceCappedApplies(
+            Information.Battles.Army.strengthUnitsReliable, medoidEval, living.size))
+          apex = FormationStandard.cappedApexFor(group, apex, With.frame)
+      }
+      FormationStandard.rememberApex(group, apex)
       face      = enemyAnchor.orElse(targetNear.map(_.pixel)).getOrElse(?(
         style == FormationStyleDisengage,
         vanguardCentroid,
@@ -409,16 +428,20 @@ object FormationStandard {
     * order 2026-12-29): the five nearest enemies to the origin,
     * median-positioned within the first tier containing any of
     * them. None when nobody is inside fifteen tiles. */
-  /** Slot-advance cap lines (owner order 2026-12-29): medoid
-    * combatEval ceiling, squad-size floor, and the creep rate
-    * in tiles per 24 frames. */
-  val slotAdvanceCapEval: Double = 1.5
+  /** Slot-advance cap lines (owner order 2026-12-29): squad-size
+    * floor and the creep rate in tiles per 24 frames. The
+    * tempo gate itself is ArmyStrength.slowApproachApplies
+    * (ASU <= 130 and medoid eval below the crush line) - one
+    * home for the slow-approach verdict, shared with Combat's
+    * per-hull routing. */
   val slotAdvanceMinSquadSize: Int = 10
   val slotAdvanceCapTilesPer24: Double = 0.25
 
-  /** Slot-advance cap kernel (pure flags for the suite). */
-  def slotAdvanceCappedApplies(medoidCombatEval: Double, squadSize: Int): Boolean =
-    medoidCombatEval <= slotAdvanceCapEval && squadSize >= slotAdvanceMinSquadSize
+  /** Slot-advance cap kernel (pure flags for the suite): a real
+    * pack (floor above) whose army is not clearly ahead closes
+    * at slot-creep pace instead of march pace. */
+  def slotAdvanceCappedApplies(armyStrengthUnits: Double, medoidCombatEval: Double, squadSize: Int): Boolean =
+    ArmyStrength.slowApproachApplies(armyStrengthUnits, medoidCombatEval) && squadSize >= slotAdvanceMinSquadSize
 
   /** Apex advance budget (pure pixels for the suite): the
     * computed apex may move at most capTilesPer24 tiles per

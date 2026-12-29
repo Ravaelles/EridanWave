@@ -36,19 +36,23 @@ class FormationStandardSuite extends AnyFunSuite {
     assert(FormationStandard.tieredAnchorPixel(origin, Seq(Pixel(481, 0))).isEmpty)
   }
 
-  test("slot advance is capped at a quarter tile per 24 frames while the fight is even and the squad is large (owner order 2026-12-29)") {
+  test("slot advance is capped at a quarter tile per 24 frames while ASU<=130 and the squad is large (owner order 2026-12-29)") {
     // 15Drag_v_16Drag: slots recede at pack march speed, so hulls
     // never sit on them at contact. The cap slows the apex (and
-    // with it the slot carpet) to a defined creep while the
-    // medoid's local fight reads even-or-worse and the squad is
-    // a real pack; a crushing eval (>1.5) marches uncapped.
+    // with it the slot carpet) to a defined creep - an order of
+    // magnitude under march pace - while we are not clearly ahead
+    // (ArmyStrengthUnits <= 130, the slow-approach line) and the
+    // medoid's local fight is no measured crush; a crushing eval
+    // (>= 7) or a clear army lead marches uncapped. Small squads
+    // (duels) never cap: closing speed is their duel.
     // (The anchor/frozen variant measured worse on wide maps -
     // slots at spawn sit outside weapon range of the approaching
     // enemy - and was reverted the same day.)
-    assert(FormationStandard.slotAdvanceCappedApplies(medoidCombatEval = 1.5, squadSize = 10))
-    assert(FormationStandard.slotAdvanceCappedApplies(medoidCombatEval = 0.5, squadSize = 25))
-    assert( ! FormationStandard.slotAdvanceCappedApplies(medoidCombatEval = 1.51, squadSize = 10))
-    assert( ! FormationStandard.slotAdvanceCappedApplies(medoidCombatEval = 1.0, squadSize = 9))
+    assert(FormationStandard.slotAdvanceCappedApplies(armyStrengthUnits = 130.0, medoidCombatEval = 1.0, squadSize = 10))
+    assert(FormationStandard.slotAdvanceCappedApplies(armyStrengthUnits = 100.0, medoidCombatEval = 6.9, squadSize = 25))
+    assert( ! FormationStandard.slotAdvanceCappedApplies(armyStrengthUnits = 130.1, medoidCombatEval = 1.0, squadSize = 10))
+    assert( ! FormationStandard.slotAdvanceCappedApplies(armyStrengthUnits = 100.0, medoidCombatEval = 7.0, squadSize = 10))
+    assert( ! FormationStandard.slotAdvanceCappedApplies(armyStrengthUnits = 100.0, medoidCombatEval = 1.0, squadSize = 9))
     assert(FormationStandard.slotAdvanceCapTilesPer24 == 0.25)
     // advance budget accrues with elapsed frames: 24f buys 8px,
     // 240f buys 80px, inside budget the computed apex stands

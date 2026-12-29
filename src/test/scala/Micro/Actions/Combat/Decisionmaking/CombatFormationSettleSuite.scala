@@ -42,6 +42,26 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(Combat.nextSettleFrames(accum = 190.0, lastTickFrame = 130, frame = 131, settlingPosture = true, resetEpisode = true) == ((0.0, Int.MinValue)))
   }
 
+  test("ranged hulls stick to their slots until an enemy is inside weapon range plus half a tile (owner order 2026-12-29)") {
+    // The dress posture: with a formation assigned and nothing
+    // hittable within reach + 0.5 tiles, the hull travels to its
+    // slot (travelToStation) instead of attack-order charging -
+    // the pack forms first, contact comes to the line. Melee
+    // closes regardless (its duel IS the close); slotless hulls
+    // have nothing to stick to.
+    def holds(isMelee: Boolean, hasFormation: Boolean, edgePx: Double): Boolean =
+      Combat.slotHoldUntilContactApplies(isMelee, hasFormation, edgePx, rangeAgainstNearestPx = 192.0)
+    assert(Combat.slotContactMarginPx == 16.0)
+    assert(holds(isMelee = false, hasFormation = true, edgePx = 300.0))
+    assert(holds(isMelee = false, hasFormation = true, edgePx = Double.PositiveInfinity))
+    // boundary: exactly reach + margin is contact, charge owns it
+    assert( ! holds(isMelee = false, hasFormation = true, edgePx = 208.0))
+    assert(holds(isMelee = false, hasFormation = true, edgePx = 209.0))
+    assert( ! holds(isMelee = false, hasFormation = true, edgePx = 100.0))
+    assert( ! holds(isMelee = true, hasFormation = true, edgePx = 300.0))
+    assert( ! holds(isMelee = false, hasFormation = false, edgePx = 300.0))
+  }
+
   test("an undefended building in weapon reach breaks formation; anything shooting back does not") {
     // Review fix 2026-12-25 (HaoPan trace f25424+): dragoons cycled
     // Push/Settle around enemy buildings forever - pack contact
