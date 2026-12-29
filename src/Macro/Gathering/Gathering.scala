@@ -197,13 +197,22 @@ class Gathering extends TimedTask with AccelerantMinerals with Zippers {
     issueCommands()
   }
 
+  // Overflow target (owner order 2026-12-29): a worker with no
+  // slot anywhere gathers the nearest valid MINERAL field -
+  // oversaturation on minerals beats piling onto a gas building
+  // past its slot assignments (unassigned surplus used to fall
+  // back to the nearest gas pump, stacking 5+ workers on it).
+  private def overflowMineral(worker: FriendlyUnitInfo): Option[UnitInfo] =
+    Maff.minBy(With.units.neutral.view.filter(isValidMineral).toSeq)(
+      m => worker.pixelDistanceTravelling(m.pixel))
+
   private def issueCommands(): Unit = {
     lazy val longDistanceMinerals = longDistanceBases.flatMap(_.minerals).filter(_.mineralsLeft > 0)
     unassigned.foreach(worker => worker.intend(this)
       .setCanFight(false)
       .setGather(
         ?(longDistanceMinerals.isEmpty,
-          Maff.minBy(With.units.ours.filter(_.unitClass.isGas))(gas => worker.pixelDistanceTravelling(gas.pixel.walkableTile)),
+          overflowMineral(worker),
           Some(longDistanceMinerals(worker.id % longDistanceMinerals.length)))) // TODO: If we use multiple distance bases this logic will cause long-distance-distance mining
       .setTerminus(Maff.sampleSet(nearestBase(worker).metro.bases.maxBy(_.heart.groundPixels(With.scouting.enemyThreatOrigin)).tiles).center))
     assignments.foreach(a => a._1.intend(this).setGather(a._2.resource))
@@ -283,12 +292,18 @@ class Gathering extends TimedTask with AccelerantMinerals with Zippers {
     val base = nearestBase(worker)
     def basesNear(worker: FriendlyUnitInfo): Seq[Base] = bases.view.filter(baseCosts(_, base) <= naturalCost)
     def basesFar(worker: FriendlyUnitInfo): Seq[Base] = bases.view.filter(baseCosts(_, base) > naturalCost)
-    val slot = gasSlots(base).find(s => s.free && s.order < 4).orElse(
-      basesNear(worker).sortBy(baseCosts(_, base)).flatMap(gasSlots(_)).find(s => s.free && s.order < 4)).orElse(
-        basesFar(worker).sortBy(baseCosts(_, base)).flatMap(gasSlots(_)).find(s => s.free && s.order < 4)).orElse(
-          gasSlots(base).find(_.free)).orElse(
-            basesNear(worker).sortBy(baseCosts(_, base)).flatMap(gasSlots(_)).find(_.free)).orElse(
-                basesFar(worker).sortBy(baseCosts(_, base)).flatMap(gasSlots(_)).find(_.free))
+    // Per-pump cap (owner order 2026-12-29): never assign beyond
+    // Gathering.maxGasWorkersPerPump workers to one gas building,
+    // whatever the slot count says - excess mines minerals instead.
+    def roomFree(s: Slot): Boolean =
+      s.free && Gathering.gasPumpHasRoom(
+        slotsByResource.get(s.resource).map(_.count(! _.free)).getOrElse(0))
+    val slot = gasSlots(base).find(s => roomFree(s) && s.order < 4).orElse(
+      basesNear(worker).sortBy(baseCosts(_, base)).flatMap(gasSlots(_)).find(s => roomFree(s) && s.order < 4)).orElse(
+        basesFar(worker).sortBy(baseCosts(_, base)).flatMap(gasSlots(_)).find(s => roomFree(s) && s.order < 4)).orElse(
+          gasSlots(base).find(roomFree)).orElse(
+            basesNear(worker).sortBy(baseCosts(_, base)).flatMap(gasSlots(_)).find(roomFree)).orElse(
+                basesFar(worker).sortBy(baseCosts(_, base)).flatMap(gasSlots(_)).find(roomFree))
     slot.foreach(assignWorker(worker, _))
     slot.isDefined
   }
@@ -300,4 +315,24 @@ class Gathering extends TimedTask with AccelerantMinerals with Zippers {
     slot.foreach(assignWorker(worker, _))
     slot.isDefined
   }
+}
+
+object Gathering {
+
+  /** Hard per-pump worker cap (owner order 2026-12-29): never
+    * assign more than this many workers to one gas building.
+    * Excess workers mine minerals (oversaturation there beats
+    * stacking past this line on gas). The slot count
+    * (gasMinersRequired, 3-4) normally binds first; this cap is
+    * the guarantee independent of slot construction, and pairs
+    * with the mineral overflow fallback for slotless workers in
+    * issueCommands (which previously stacked onto the nearest
+    * pump with no bound at all). */
+  val maxGasWorkersPerPump: Int = 5
+
+  /** Room kernel (pure numbers for the suite): a pump with
+    * `assignedWorkers` workers already on its slots takes one
+    * more only below the per-pump cap. */
+  def gasPumpHasRoom(assignedWorkers: Int): Boolean =
+    assignedWorkers < maxGasWorkersPerPump
 }
