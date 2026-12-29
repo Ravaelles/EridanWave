@@ -9,6 +9,19 @@ import org.scalatest.funsuite.AnyFunSuite
 // BeShuttle in this tree).
 class ReaverShuttleGatesSuite extends AnyFunSuite {
 
+  test("a loaded reaver inside the medoid band drops immediately (owner order 2026-12-29)") {
+    // BetaStar trace GAME_BFAAFAD9 f11751-12561: loaded Reaver
+    // #228 rode the shuttle 800+ frames without unloading while
+    // Deliver and the slot walk fought over the shuttle's feet.
+    assert(Micro.Actions.Protoss.BeReaver.reaverFastDropTiles == 6.0)
+    def drop(isLoaded: Boolean = true, rideToMedoidTiles: Double = 6.0): Boolean =
+      Micro.Actions.Protoss.BeReaver.reaverFastDropApplies(isLoaded, rideToMedoidTiles)
+    assert(drop())
+    assert(drop(rideToMedoidTiles = 0.0))
+    assert( ! drop(rideToMedoidTiles = 6.1))
+    assert( ! drop(isLoaded = false))
+  }
+
   test("a threatened landing aborts the static attack") {
     assert(ReaverShuttleStaticAttack.shouldLand(distTiles = 11.9, attackedAtLanding = false, threatDistTiles = 99.0, wound01 = 0.0))
     assert( ! ReaverShuttleStaticAttack.shouldLand(distTiles = 12.0, attackedAtLanding = false, threatDistTiles = 99.0, wound01 = 0.0))

@@ -2,7 +2,7 @@ package Micro.Actions.Protoss
 
 import Lifecycle.With
 import Micro.Actions.Action
-import Micro.Actions.Combat.Decisionmaking.FightOrFlee
+import Micro.Actions.Combat.Decisionmaking.{Combat, FightOrFlee}
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -32,8 +32,25 @@ object BeReaver extends Action {
     }
 
     if (unit.transport.isDefined) {
+      // Fast drop (owner order 2026-12-29, BetaStar trace
+      // GAME_BFAAFAD9 f11751-12561: loaded Reaver #228 rode the
+      // shuttle 800+ frames without unloading - Deliver and the
+      // slot walk fought over the shuttle's feet while the gun
+      // sat exiled from the fight): once the ride is inside the
+      // medoid band, drop NOW, even under fire - a Reaver near
+      // its pack beats a perfect scarab lane from exile. The
+      // Transport layer still requires an adjacent walkable
+      // tile to land on.
+      val rideToMedoidTiles = for {
+        ride   <- unit.agent.ride
+        squad  <- unit.squad
+        medoid <- Combat.squadMedoid(squad)
+      } yield ride.pixelDistanceEdge(medoid.pixel) * Mathematics.Maff.inv32
+      if (rideToMedoidTiles.exists(t => reaverFastDropApplies(isLoaded = true, rideToMedoidTiles = t))) {
+        unit.agent.act("ReaverFastDrop")
+        Commander.requestUnload(unit)
       // Try to land next to lead passenger
-      if (
+      } else if (
         unit.agent.shouldFight
           && (unit.scarabs > 0 || unit.trainee.exists(_.remainingCompletionFrames < cooldownOnLanding + With.latency.latencyFrames))
           && unit.tile.walkable
@@ -65,6 +82,15 @@ object BeReaver extends Action {
       }
     }
   }
+
+  /** Fast-drop band, in edge tiles (owner order 2026-12-29):
+    * the ride this close to the squad medoid drops the Reaver
+    * immediately. */
+  val reaverFastDropTiles: Double = 6.0
+
+  /** Fast-drop kernel (pure tiles for the suite). */
+  def reaverFastDropApplies(isLoaded: Boolean, rideToMedoidTiles: Double): Boolean =
+    isLoaded && rideToMedoidTiles <= reaverFastDropTiles
 
   def clickShuttle(unit: FriendlyUnitInfo): Unit = {
     Commander.rightClick(unit, unit.agent.ride.get)

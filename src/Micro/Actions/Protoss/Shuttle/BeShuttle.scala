@@ -133,13 +133,22 @@ object BeShuttle extends Action {
   // from the nearest enemy than a healthy one (EmergencyStandoff).
   //
   private def deliver(shuttle: FriendlyUnitInfo, goal: Pixel, passenger: FriendlyUnitInfo): Unit = {
-    val bonus = EmergencyStandoff.pairBonusTiles(shuttle, passenger)
+    // Reaver fast drop (owner order 2026-12-29, BetaStar trace
+    // GAME_BFAAFAD9 f11751-12561): a loaded Reaver is delivered
+    // to its squad medoid as fast as the shuttle can fly - no
+    // wound-standoff shift, no exile rideGoal. The passenger's
+    // own fast-drop leg unloads inside the medoid band.
+    val fastDrop = Protoss.Reaver(passenger) && passenger.loaded
+    val targetGoal =
+      if (fastDrop) passenger.squad.flatMap(s => Micro.Actions.Combat.Decisionmaking.Combat.squadMedoid(s)).map(_.pixel).getOrElse(goal)
+      else goal
+    val bonus = if (fastDrop) 0.0 else EmergencyStandoff.pairBonusTiles(shuttle, passenger)
     val adjusted =
       if (bonus > 0.0)
-        Mathematics.Maff.minBy(shuttle.matchups.threats.view.filter(_.alive).toSeq)(t => goal.pixelDistance(t.pixel))
-          .map(enemy => EmergencyStandoff.shiftedGoal(goal, enemy.pixel, bonus).walkablePixel)
-          .getOrElse(goal)
-      else goal
+        Mathematics.Maff.minBy(shuttle.matchups.threats.view.filter(_.alive).toSeq)(t => targetGoal.pixelDistance(t.pixel))
+          .map(enemy => EmergencyStandoff.shiftedGoal(targetGoal, enemy.pixel, bonus).walkablePixel)
+          .getOrElse(targetGoal)
+      else targetGoal
     shuttle.agent.decision.set(adjusted)
     Commander.move(shuttle)
   }

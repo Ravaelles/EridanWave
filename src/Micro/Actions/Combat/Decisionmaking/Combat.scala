@@ -18,7 +18,7 @@ import Micro.Targeting.FiltersSituational.{TargetFilterPotshot, TargetFilterVisi
 import Micro.Targeting.Target
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
-import Tactic.Squads.{GenericFriendlyUnitGroup, TFriendlyUnitGroup, UnitGroup}
+import Tactic.Squads.{GenericFriendlyUnitGroup, Squad, TFriendlyUnitGroup, UnitGroup}
 import Utilities.Time.{Forever, Seconds}
 import Utilities.UnitFilters.{IsSpeedling, IsSpeedlot, IsWarrior}
 import Utilities.{?, SomeIf}
@@ -713,9 +713,8 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       || Protoss.DarkTemplar(unit) || Protoss.Reaver(unit)
       || unit.squad.exists(_.isInstanceOf[Tactic.Missions.MissionDrop])
       || unit.matchups.targetsInRange.exists(unit.canAttack)) false
-    else unit.squad.flatMap(squad => {
-      val centroid = squad.centroidGround
-      Maff.minBy(squad.units.view.filter(u => u.alive && u.unitClass.isWarrior))(_.pixelDistanceCenter(centroid))
+    else unit.squad.flatMap(squad =>
+      Combat.squadMedoid(squad)
         .flatMap(medoid => {
           val distTiles = unit.pixelDistanceEdge(medoid) * Maff.inv32
           val behindTiles = unit.agent.destinationFinal.pixel.map(terminus =>
@@ -736,8 +735,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
             }
             Some(true)
           }
-        })
-    }).getOrElse(false)
+        })).getOrElse(false)
   }
 
   /** Walk progress watchdog (owner order 2026-12-28): every
@@ -1501,6 +1499,14 @@ object Combat {
     }
     memoDragoons
   }
+
+  /** Squad medoid (owner order 2026-12-29): the living warrior
+    * nearest the squad centroid - the pack's center hull, the
+    * rally reference for the pack leash and the Reaver fast
+    * drop. Read live per call (rule 43): squads churn hulls
+    * every tactic tick, a stored medoid would go stale. */
+  def squadMedoid(squad: Squad): Option[FriendlyUnitInfo] =
+    Maff.minBy(squad.units.view.filter(u => u.alive && u.unitClass.isWarrior))(_.pixelDistanceCenter(squad.centroidGround))
 
   /** Approach-attack closability (pure numbers for the suite;
     * review fix 2026-12-27, PurpleWave traces f12140 + diagnostic
