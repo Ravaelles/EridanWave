@@ -198,7 +198,7 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
       // pack, the formation ANCHORS at its first apex - slots
       // never advance toward the enemy (the face still rotates
       // to the enemy anchor every rebuild), and an enemy anchor
-      // closing inside thirteen tiles pushes the anchored apex
+      // closing inside the standoff pushes the anchored apex
       // back out to the ring (constant standoff). Supersedes
       // the same-day velocity cap + dressed gate, both of which
       // still let the carpet jump forward in practice.
@@ -208,7 +208,14 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
         val living = keyUnits.view.filter(_.alive)
         val medoidEval = Maff.minBy(living)(_.pixelDistanceCenter(group.centroidGround)).map(_.combatEval()).getOrElse(1.0)
         if (FormationStandard.slotAnchorApplies(medoidEval, living.size)) {
-          apex = FormationStandard.anchoredApexFor(group, apex, enemyAnchor, group.centroidGround, With.frame)
+          // Standoff reference is the NEAREST enemy hull, not
+          // the tiered median (review fix): the median pixel
+          // jumps when its five-hull composition flickers, and
+          // every jump translated the whole frozen slot set by
+          // hundreds of pixels. The nearest hull moves smoothly
+          // with the enemy advance. Face still reads the median.
+          val nearestEnemy = Maff.minBy(With.units.enemy.view.filter(e => e.alive && e.likelyStillThere && e.unitClass.isWarrior))(_.pixelDistanceSquared(apex))
+          apex = FormationStandard.anchoredApexFor(group, apex, nearestEnemy.map(_.pixel), group.centroidGround, With.frame)
           slotAnchored = true
         }
       }
@@ -436,7 +443,13 @@ object FormationStandard {
     * jump forward in practice - the pack now anchors.) */
   val slotAnchorCapEval: Double = 1.5
   val slotAnchorMinSquadSize: Int = 3
-  val slotAnchorMinDistTiles: Double = 13.0
+  /** Standoff from the nearest enemy hull, in tiles: one tile
+    * inside our own mean weapon reach, so hulls standing on
+    * their slots can actually fire on the enemy front (a fixed
+    * 13 tiles from the enemy anchor sat outside dragoon range
+    * entirely - measured slot gap 250px ~= standoff - range). */
+  def slotAnchorStandoffTiles(meanAttackerRangePx: Double): Double =
+    math.max(1.0, meanAttackerRangePx / 32.0 - 1.0)
 
   /** Slot-anchor kernel (pure flags for the suite). */
   def slotAnchorApplies(medoidCombatEval: Double, squadSize: Int): Boolean =
@@ -526,7 +539,7 @@ object FormationStandard {
     if (frame < anchoredGlobalFrame) anchoredApexByGroup.clear()
     anchoredGlobalFrame = frame
     val anchored = anchoredApexAdvance(
-      anchoredApexByGroup.get(System.identityHashCode(group)), computed, enemyAnchor, centroid, slotAnchorMinDistTiles)
+      anchoredApexByGroup.get(System.identityHashCode(group)), computed, enemyAnchor, centroid, slotAnchorStandoffTiles(group.meanAttackerRange))
     anchoredApexByGroup(System.identityHashCode(group)) = anchored
     anchored
   }

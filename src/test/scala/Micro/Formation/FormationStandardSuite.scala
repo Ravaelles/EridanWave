@@ -43,7 +43,16 @@ class FormationStandardSuite extends AnyFunSuite {
     // The one motion allowed: the enemy anchor coming closer
     // than thirteen tiles pushes the anchored apex back out to
     // the thirteen-tile ring (constant standoff, never advance).
-    assert(FormationStandard.slotAnchorMinDistTiles == 13.0)
+    // Standoff derives from OUR weapon reach (review fix): a
+    // fixed 13 tiles from the enemy anchor put dragoon slots
+    // outside their own 6-tile guns - hulls had to leave the
+    // slots to fire at all (temp-log median gap 250px, exactly
+    // standoff-minus-range). One tile inside our mean reach:
+    // front enemy hulls are hittable from the slots.
+    assert(FormationStandard.slotAnchorStandoffTiles(meanAttackerRangePx = 192.0) == 5.0)
+    assert(FormationStandard.slotAnchorStandoffTiles(meanAttackerRangePx = 288.0) == 8.0)
+    assert(FormationStandard.slotAnchorStandoffTiles(meanAttackerRangePx = 32.0) == 1.0)
+    assert(FormationStandard.slotAnchorStandoffTiles(meanAttackerRangePx = 0.0) == 1.0)
     assert(FormationStandard.slotAnchorApplies(medoidCombatEval = 1.5, squadSize = 3))
     assert(FormationStandard.slotAnchorApplies(medoidCombatEval = 0.5, squadSize = 15))
     assert( ! FormationStandard.slotAnchorApplies(medoidCombatEval = 1.51, squadSize = 10))
