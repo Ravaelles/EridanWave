@@ -332,14 +332,22 @@ object FightOrFlee extends Action {
     if ( ! unit.unitClass.isWarrior || unit.unitClass.isWorker || unit.flying
       || Protoss.Reaver(unit) || Protoss.DarkTemplar(unit)) return false
 
-    if ( ! With.enemies.exists(e => e.isProtoss || e.isZerg)) return false
+    // Local race gate (review fix): the battle at hand is
+    // Protoss/Zerg, not whatever the junkyard knows globally.
+    if ( ! unit.matchups.enemies.exists(e => e.unitClass.isProtoss || e.unitClass.isZerg)) return false
 
     val allies = unit.matchups.allies
-    val nearestReaverTiles = allies.view
-      .filter(a => a.alive && Protoss.Reaver(a))
-      .map(unit.pixelDistanceEdge(_) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
-    val shuttleNear = allies.exists(a => a.alive && Protoss.Shuttle(a) &&
-      unit.pixelDistanceEdge(a) <= reaverGuardShuttleTiles * 32.0)
+    // Ground anchor only (review fix): a loaded Reaver rides
+    // its shuttle - escorts cluster on the shuttle, not on a
+    // hull that is not on the field.
+    val anchor = Maff.minBy(allies.view.filter(a => a.alive && Protoss.Reaver(a) && ! a.loaded))(
+      a => a.pixelDistanceEdge(unit))
+    val nearestReaverTiles = anchor.map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
+    // Shuttle rescue reads from the REAVER (review fix): the
+    // doctrine is "a shuttle near the Reaver can lift it", not
+    // near the escort.
+    val shuttleNear = anchor.exists(reaver => allies.exists(a => a.alive && Protoss.Shuttle(a) &&
+      reaver.pixelDistanceEdge(a) <= reaverGuardShuttleTiles * 32.0))
     reaverGuardApplies(eligible = true, distToReaverTiles = nearestReaverTiles, shuttleWithin10 = shuttleNear)
   }
 
@@ -540,7 +548,7 @@ object FightOrFlee extends Action {
     * friendly combat unit within one tile. The shield line was
     * wound<=3 (near-whole); raised to shields>=25 the same day -
     * the Reaver fights aggressively while it still holds a
-    * quarter of its bubble (the old line was too cautious).
+    * 25 shield points (the old line was too cautious).
     * The frontness term is traded for the explicit safety
     * terms: when nothing can hit the hull this frame, being
     * the foremost hull costs nothing - a retreat here only

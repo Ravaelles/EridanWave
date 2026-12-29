@@ -41,10 +41,15 @@ object BeReaver extends Action {
       // its pack beats a perfect scarab lane from exile. The
       // Transport layer still requires an adjacent walkable
       // tile to land on.
+      // Medoid excludes every loaded passenger (review fix):
+      // a copassenger nearest the centroid reads rideToMedoid
+      // ~0 wherever the shuttle happens to be, bypassing every
+      // landing check below. MissionDrop squads exempt (their
+      // cargo timing is mission-owned, like PackLeash).
       val rideToMedoidTiles = for {
-        ride   <- unit.agent.ride
+        ride   <- unit.agent.ride.filterNot(_ => unit.squad.exists(_.isInstanceOf[Tactic.Missions.MissionDrop]))
         squad  <- unit.squad
-        medoid <- Combat.squadMedoid(squad)
+        medoid <- Combat.squadMedoid(squad, excludeIds = ride.agent.passengers.map(_.id).toSet)
       } yield ride.pixelDistanceEdge(medoid.pixel) * Mathematics.Maff.inv32
       if (rideToMedoidTiles.exists(t => reaverFastDropApplies(isLoaded = true, rideToMedoidTiles = t))) {
         unit.agent.act("ReaverFastDrop")
