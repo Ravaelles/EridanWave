@@ -1274,8 +1274,11 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         // leashes) - the leg that actually goes to the slot,
         // not travelToStation's attack-walk.
         if (Combat.settleWalkApplies(settleBeforeContact, Combat.slotHoldEnabled)) {
-          attackIfReady()
-          walk()
+          // Only walk when no volley was just ordered: a move
+          // order this frame would cancel the attack order
+          // before the shot fires (K0 on 8Drag_v_8Drag - 46
+          // logged shots, zero kills).
+          if ( ! attackIfReady()) walk()
         } else {
           travelToStation()
         }
