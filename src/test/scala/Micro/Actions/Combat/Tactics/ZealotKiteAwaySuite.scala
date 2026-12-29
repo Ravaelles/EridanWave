@@ -15,6 +15,12 @@ class ZealotKiteAwaySuite extends AnyFunSuite {
       ZealotKiteAway.zealotKiteAwayApplies(isZealot, shieldWound, cooldownLeft, hasLingThreat)
     assert(ZealotKiteAway.minShieldWound == 4)
     assert(ZealotKiteAway.minCooldownLeft == 8)
+    // KNOWN DEFECT (review 2026-12-29, .ai/review.md ZealotKiteAway):
+    // hasLingThreat is a boolean - one ling in 64px fires exactly
+    // like the >=4-pack case, with no parity/count term contra
+    // the doc's "parity still owns equal fights". The fix adds a
+    // count term; this assertion then flips for the single-ling
+    // parity case deliberately.
     assert(kite())
     assert(kite(shieldWound = 60, cooldownLeft = 24))
     // untouched shields or a ready swing: keep trading (Brawl owns

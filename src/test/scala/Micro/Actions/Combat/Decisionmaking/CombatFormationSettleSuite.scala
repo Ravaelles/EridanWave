@@ -375,6 +375,14 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! leash(behind = -3.0))           // ahead of the medoid: vanguard, not lagger
     assert( ! leash(eligible = false))
     assert( ! leash(dist = Double.PositiveInfinity, behind = 50.0))
+    // KNOWN DEFECT (review 2026-12-29, .ai/review.md PackLeash):
+    // a flank hull in a wide arc is >6 tiles from the medoid and
+    // epsilon-behind it by arc geometry, so the kernel fires and
+    // rallies it to the medoid ring, collapsing the flank. The
+    // kernel has no lateral tolerance; pinning current behavior
+    // so the fix (behind margin scaled to geometry) flips this
+    // assertion deliberately instead of silently.
+    assert(leash(dist = 8.0, behind = 0.5))
   }
 
   test("a point-blank ready shot fires before the abuse spacing step-off (owner order 2026-12-29)") {
