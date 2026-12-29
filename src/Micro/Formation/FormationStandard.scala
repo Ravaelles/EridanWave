@@ -380,10 +380,11 @@ object FormationStandard {
   /** Enemy-anchor search radius (owner order 2026-12-21): twenty
     * tiles around our centroid - wide enough that the local enemy
     * centroid exists from the first formation on close-spawn maps.
-    * (Widening to 32 tiles was measured 2026-12-28 and reverted:
-    * unseen spawns are excluded by likelyStillThere regardless of
-    * radius, so the spawn angle did not move - the apex fallback
-    * anchor below carries the bearing instead.) */
+    * (Widening to 32 tiles and an apex-anchor fallback were both
+    * measured 2026-12-28 and reverted: unseen spawns are excluded
+    * by likelyStillThere regardless of radius, and spawn slots are
+    * identity placements until the mean appears - the early angle
+    * is spawn scatter, corrected at the flip by construction.) */
   val enemyAnchorRadiusPx: Double = 20.0 * 32
 
   /**

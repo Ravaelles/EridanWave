@@ -177,7 +177,19 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     val s = localBattleSums
     FightOrFlee.locallyBehind(s._1, s._2)
   }
-  private def localBattleSums: (Double, Double, Double, Double) = (
+  // One vintage per frame (review): latch, hold-posture and the
+  // stand-downs all read the same sums within a frame instead of
+  // rescanning the battle partition per gate.
+  private var localSumsFrame: Int = Int.MinValue
+  private var localSumsMemo: (Double, Double, Double, Double) = (0.0, 0.0, 0.0, 0.0)
+  private def localBattleSums: (Double, Double, Double, Double) = {
+    if (localSumsFrame != With.frame) {
+      localSumsFrame = With.frame
+      localSumsMemo = computeLocalBattleSums
+    }
+    localSumsMemo
+  }
+  private def computeLocalBattleSums: (Double, Double, Double, Double) = (
     unit.battle.map(battle => battle.us.units.view
       .filter(u => u.alive && u.unitClass.isWarrior)
       .map(_.subjectiveValue).sum).getOrElse(0.0),
