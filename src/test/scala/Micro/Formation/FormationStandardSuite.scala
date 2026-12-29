@@ -21,6 +21,15 @@ class FormationStandardSuite extends AnyFunSuite {
     assert(FormationStandard.meanWithin(centroid, Seq(Pixel(320, 160)), radiusPx = radius).contains(Pixel(320, 160)))
   }
 
+  test("apex anchor priority: enemy mean, else nearest target, else scouted origin (owner order 2026-12-28)") {
+    val mean = Pixel(640, 100)
+    val target = Pixel(500, 0)
+    val origin = Pixel(900, 300)
+    assert(FormationStandard.apexAnchorPixel(Some(mean), Some(target), origin) == mean)
+    assert(FormationStandard.apexAnchorPixel(None, Some(target), origin) == target)
+    assert(FormationStandard.apexAnchorPixel(None, None, origin) == origin)
+  }
+
   test("slot rect overlap: exclusive far edges, floor-divided negatives, early hit") {
     // Rect [0,64)x[0,32) covers tiles (0,0),(1,0) only - a blocked
     // tile at x=2 (past the exclusive edge) does not count.
