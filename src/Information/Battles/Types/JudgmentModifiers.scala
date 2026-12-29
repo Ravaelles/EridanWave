@@ -435,11 +435,20 @@ object JudgmentModifiers {
     else 0.0
 
   def staticDefenseTax(battle: Battle): Option[JudgmentModifier] = {
+    // Pool mirrors the FightOrFlee static-commit sibling (review
+    // fix): completed, ground-shooting, still-believed defenses
+    // only - warping cannons, anti-air spores and Shield
+    // Batteries never tax a ground trade they cannot hurt.
     val nearestStaticTiles = battle.enemy.units.view
-      .filter(u => u.alive && u.unitClass.isStaticDefense)
+      .filter(u => u.alive && u.complete && u.likelyStillThere && u.unitClass.isStaticDefense && u.unitClass.attacksGround)
       .map(u => u.pixelDistanceCenter(battle.us.attackCentroidGround) * Maff.inv32)
       .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
-    val delta = staticDefenseTaxDelta(Information.Battles.Army.strength, nearestStaticTiles)
+    // Reliability-floored vintage (review fix): the display read
+    // returns the 600 sentinel against a lone cannon (skim < the
+    // reliability floor), which disarmed this tax against exactly
+    // the first cannon a weak army meets. Floored reads 100 there
+    // and the tax arms.
+    val delta = staticDefenseTaxDelta(Information.Battles.Army.strengthReliable, nearestStaticTiles)
     if (delta == 0.0) None else modifyTarget(delta)
   }
 

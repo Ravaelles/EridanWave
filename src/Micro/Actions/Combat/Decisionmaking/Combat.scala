@@ -182,8 +182,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   // order charges, unless its LOCAL fight is a measured crush
   // (combatEval >= 7 gates the exception per hull).
   protected def slowApproachNow       : Boolean =
+    // Reliability-floored vintage (review fix): the display read
+    // returns the 600 sentinel against an unscouted foe, which
+    // switched the slow approach off precisely while our real
+    // mobile strength was unmeasured - floored reads 100 (<=130)
+    // until a real foe skim replaces it.
     Information.Battles.ArmyStrength.slowApproachApplies(
-      Information.Battles.Army.strengthUnits, unit.combatEval())
+      Information.Battles.Army.strengthUnitsReliable, unit.combatEval())
   // One vintage per frame (review): latch, hold-posture and the
   // stand-downs all read the same sums within a frame instead of
   // rescanning the battle partition per gate.

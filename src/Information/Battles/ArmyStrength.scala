@@ -31,8 +31,12 @@ object ArmyStrength {
   /** Infinity marker (owner order 2026-12-23, rescaled 2026-12-29):
     * an unscouted foe reads as this instead of even, so weakness
     * gates never latch on an army they have not seen. 600 (not the
-    * old 9876) keeps the trend/chart scale sane while still
-    * clearing every attack threshold (overwhelming 500, crush 600). */
+    * old 9876) keeps the trend/chart scale sane. Landmine (review
+    * note 2026-12-29): 600 equals the crush-formation threshold -
+    * any future DISPLAY consumer of ArmyStrengthUnits at >=600
+    * fires on a never-scouted foe. Behavior gates must read the
+    * reliable/OrInfinity vintages (matrix doc below); only board
+    * labels may read display. */
   val infinityScore: Double = 600.0
 
   def score(ours: Double, foe: Double): Double =
@@ -53,9 +57,11 @@ object ArmyStrength {
     * simply unseen), and 0 with nothing fielded. The peak is
     * remembered without decay once seen - a scouted army counts
     * at last-known strength until the tracker evidences death.
-    * Display/trend reads only; the one strength gate that must
-    * march on unseen (overwhelming) reads the OrInfinity vintage
-    * at its seam, the rest keep the floored reliable read. */
+    * Display/trend and board-label reads only (review fix: the
+    * overwhelming gate reads floored since 2026-12-29 - the
+    * OrInfinity vintage serves the weakness side only, weak-PvZ
+    * gate and BaseHug, where an unseen foe must not latch a
+    * block; every advantage gate keeps the floored read). */
   def scoreWithPeak(ours: Double, foe: Double, peakFoe: Double): Double =
     if (foe >= reliableFoeSkim) score(ours, foe)
     else if (peakFoe >= reliableFoeSkim) score(ours, peakFoe)
@@ -195,6 +201,11 @@ object ArmyStrength {
     * overwhelming 500/15 floored (all races, consensus+board);
     * PvP advantage >200/>20 floored (PvP, consensus+staffing+board);
     * push >200/>=15 floored (all races, march target only);
+    * no-retreat crush 700/700 floored + 15 combat (FightOrFlee
+    * CrushHold decide, holdsGround, Combat Fallback gate);
+    * static-defense tax <=135 floored (JudgmentModifiers seam);
+    * slow-approach <=130 floored (Combat engage routing);
+    * weak-PvZ gate <=135 OrInfinity (PvZFightGate memo);
     * forcedFight 500/20 DISPLAY (board label only, AttackPosture);
     * weakPvP <=120 DISPLAY (board label only). Behavior gates
     * read floored; labels may read display - divergence between
