@@ -214,7 +214,11 @@ object TerranWallBreak extends BehaviorContract {
 
     val centroid = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
     val pieces = wallPieces
-    val home = With.geography.ourMain.heart
+    // Total main read (review fix, mirror of ProtossWallIn): the
+    // zone gate above maps a missing main to +Inf, which PASSES
+    // zoneOpen - so this read must survive baseless maps instead
+    // of throwing through ourMain's minBy on empty pools.
+    val home = With.geography.mainBaseOrBuilding.map(_.heart).getOrElse(unit.tile)
     val groundFromBunker = Maff.minBy(bunkers.filter(isCompletedBunker))(
       _.tile.groundTiles(home)).map(_.tile.groundTiles(home).toDouble).getOrElse(Double.PositiveInfinity)
     val softestWorker = Maff.minBy(unit.matchups.targetsInRange.view.filter(t =>
