@@ -6,6 +6,7 @@ import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Points.Pixel
 import Micro.Actions.Action
+import Micro.Actions.Basic.WorkerCombatSupport
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.?
@@ -148,6 +149,19 @@ object FightOrFlee extends Action {
     // retreat latch like the static commit (homeLastLine seam).
     decide(true,  "HomeLastLine", () => homeLastLine(u))
 
+    // Worker guard (owner order 2026-12-29, GAME_D9280E88
+    // f4219-4607: zealots oscillated Push<->Retreat beside a
+    // fighting mineral line while lings killed the miners):
+    // a zealot with fighting workers (above the worker fight
+    // floor, inside a battle) within twenty tiles does not
+    // retreat - it stands with the line it is defending and
+    // hit-and-runs (ZealotKiteAway) instead of abandoning the
+    // miners mid-fight. Sits beside HomeLastLine, above
+    // TooHurtToFight: even a hurt zealot guards here, through
+    // the kite leg, not the trade. holdsGround carries the
+    // same seam into the retreat latch and propagation.
+    decide(true,  "WorkerGuard", () => workerGuard(u))
+
     // Too hurt to trade (owner order 2026-12-23): below the race
     // floor the warrior stands down instead of feeding the fight.
     decide(false, "TooHurtToFight", () => tooHurtToFight(
@@ -259,6 +273,29 @@ object FightOrFlee extends Action {
   def homeLastLineApplies(isWarrior: Boolean, enemyIsZerg: Boolean, combatUnits: Int, distToMainTiles: Double, totalHp: Int): Boolean =
     isWarrior && enemyIsZerg && combatUnits < homeLastLineMaxCombatUnits &&
       distToMainTiles <= homeLastLineMaxDistTiles && totalHp >= homeLastLineMinTotalHp
+
+  /** Worker-guard band, in edge tiles (owner order 2026-12-29):
+    * fighting miners this close to a zealot conscript it as
+    * their guard - no retreat while they fight. */
+  val workerGuardTiles: Double = 20.0
+
+  /** Worker-guard kernel (pure tiles for the suite). */
+  def workerGuardApplies(isZealot: Boolean, nearestFightingWorkerTiles: Double): Boolean =
+    isZealot && nearestFightingWorkerTiles <= workerGuardTiles
+
+  /** Worker-guard seam (shared with holdsGround): a "fighting
+    * worker" is a live miner above the worker fight floor
+    * (WorkerCombatSupport.fightHp) inside a battle - entitled
+    * to trade and actually under attack here. Reads allies at
+    * use time (rule 43): no stored flag to go stale. */
+  def workerGuard(unit: FriendlyUnitInfo): Boolean = {
+    if ( ! Protoss.Zealot(unit)) return false
+
+    val nearest = unit.matchups.allies.view
+      .filter(w => w.alive && w.unitClass.isWorker && w.totalHealth > WorkerCombatSupport.fightHp && w.battle.isDefined)
+      .map(unit.pixelDistanceEdge(_) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+    workerGuardApplies(isZealot = true, nearestFightingWorkerTiles = nearest)
+  }
 
   /** Ranged-race home line margin, in center tiles beyond the
     * main-choke distance (owner order 2026-12-28). */
@@ -670,7 +707,7 @@ object FightOrFlee extends Action {
     * exemption (one home, so a new doctrine joins once). */
   def holdsGround(unit: FriendlyUnitInfo): Boolean =
     committedToStatic(unit) || homeLastLine(unit) || richArmyHold(unit) || crushHold(unit) ||
-      reaverReady(unit) || reaverStand(unit) || reaverHold(unit) || reaverBackline(unit) ||
+      reaverReady(unit) || reaverStand(unit) || reaverHold(unit) || reaverBackline(unit) || workerGuard(unit) ||
       suicideVsBuilding(unit) || ! unit.intent.canFlee
 
   /** No-retreat crush seam (owner order 2026-12-29): both global

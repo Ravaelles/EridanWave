@@ -30,9 +30,13 @@ object WorkerCombatSupport {
   /**
    * Fighting hulls retire at or below this many hit points: a dying
    * worker trades the mineral line for nothing, and the staffing keeps
-   * sending replacements while the fight lasts.
+   * sending replacements while the fight lasts. Raised 20 -> 24
+   * (owner order 2026-12-29): workers fight only at totalHp >= 25 -
+   * below the floor, in battle with threats present, they retreat
+   * outright (workerRetreatApplies) instead of lingering in the
+   * gather-and-potshot limbo (GAME_D9280E88 f4258-4262).
    */
-  val fightHp: Int = 20
+  val fightHp: Int = 24
 
   /** Enemies this close to any of our warriors mean a fight worth joining, in tiles. */
   val warriorAnchorTiles: Double = 3.0
@@ -45,6 +49,14 @@ object WorkerCombatSupport {
 
   def mayFight(fightingWarriorsNearby: Int, totalHealth: Int): Boolean =
     fightingWarriorsNearby > 0 && totalHealth > fightHp
+
+  /** Hurt-worker retreat kernel (pure flags for the suite, owner
+    * order 2026-12-29): below the fight floor, in a battle, with
+    * something that can hurt it present - retreat. Binary miner
+    * posture: fight at/above the floor (supported), mine while
+    * no battle/threats press, retreat when hurt under attack. */
+  def workerRetreatApplies(totalHealth: Int, inBattle: Boolean, hasThreats: Boolean): Boolean =
+    totalHealth <= fightHp && inBattle && hasThreats
 
   /** An enemy this close to any of our warriors (pure tiles for the suite):
     * the frontline already holds the fight, so the miner may join it. Anything

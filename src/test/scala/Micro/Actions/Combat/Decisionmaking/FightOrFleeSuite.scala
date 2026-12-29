@@ -149,6 +149,23 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! FightOrFlee.retreatForcedFresh(lastForcedFrame = Int.MinValue, frame = 10480))
   }
 
+  test("a zealot beside fighting workers does not retreat; it guards and kite-steps (owner order 2026-12-29)") {
+    // GAME_D9280E88 f4219-4607: zealots oscillated Push<->Retreat
+    // beside a fighting mineral line while lings killed the
+    // miners. Kernel: zealot + fighting worker within twenty
+    // edge tiles. The guard permits the hit-and-run (the Combat
+    // hub's ZealotKiteAway leg owns the step-off) - it forbids
+    // only the retreat verdict.
+    def guard(isZealot: Boolean = true, nearestWorkerTiles: Double = 20.0): Boolean =
+      FightOrFlee.workerGuardApplies(isZealot, nearestWorkerTiles)
+    assert(FightOrFlee.workerGuardTiles == 20.0)
+    assert(guard())
+    assert(guard(nearestWorkerTiles = 0.0))
+    assert( ! guard(nearestWorkerTiles = 20.1))
+    assert( ! guard(nearestWorkerTiles = Double.PositiveInfinity))
+    assert( ! guard(isZealot = false))
+  }
+
   test("melee warriors stand at local parity instead of judgment-retreating into a loss") {
     // UMS 2Zeal_v_LingUp (owner order 2026-12-24): judgment fled
     // 2v3 upgraded lings frame after frame - each zealot alone in

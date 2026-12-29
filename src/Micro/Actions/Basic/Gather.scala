@@ -99,9 +99,20 @@ object Gather extends Action {
             && target.pixelDistanceCenter(resource) < defenseRadiusPixels
             && unit.base.map(_.heart.center).forall(target.pixelDistanceCenter(_) < defenseRadiusPixels))))
 
-      if (unit.totalHealth > 32 && beckonedToFight) {
+      if (unit.totalHealth > WorkerCombatSupport.fightHp && beckonedToFight) {
         Target.choose(unit)
         Commander.attack(unit)
+      }
+
+      // Hurt miners retreat outright (owner order 2026-12-29):
+      // below the fight floor in battle with threats present the
+      // miner either fights (above) or goes home - never the
+      // gather-and-potshot limbo (GAME_D9280E88 f4258-4262, lings
+      // on the line while miners neither swung nor mined).
+      if (WorkerCombatSupport.workerRetreatApplies(unit.totalHealth, unit.battle.isDefined, unit.matchups.threats.nonEmpty)) {
+        Retreat(unit)
+
+        return
       }
 
       // Escape dangerous melee units
@@ -127,7 +138,10 @@ object Gather extends Action {
         }
       }
 
-      if (unit.base.exists(_.isOurs)) {
+      // Opportunistic potshots only above the fight floor (owner
+      // order 2026-12-29): a hurt miner does not trade shots
+      // between mineral trips either.
+      if (unit.totalHealth > WorkerCombatSupport.fightHp && unit.base.exists(_.isOurs)) {
         Potshot(unit)
       }
 

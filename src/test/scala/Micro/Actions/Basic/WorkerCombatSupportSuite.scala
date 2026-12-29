@@ -16,7 +16,22 @@ class WorkerCombatSupportSuite extends AnyFunSuite {
   test("a dying worker rotates home instead of trading the line") {
     assert( ! WorkerCombatSupport.mayFight(2, 20))
     assert( ! WorkerCombatSupport.mayFight(2, 5))
-    assert(WorkerCombatSupport.mayFight(2, 21))
+    assert(WorkerCombatSupport.mayFight(2, 25))
+  }
+
+  test("workers fight only at totalHp 25 or more, else they retreat (owner order 2026-12-29)") {
+    // Steamhammer PvZ trace GAME_D9280E88 f4258-4262: miners in
+    // the gather-and-potshot limbo under ling hits - neither
+    // fighting nor mining. Binary rule now: at/above the floor
+    // a supported worker fights; below it, in battle with
+    // threats present, it retreats outright.
+    assert(WorkerCombatSupport.fightHp == 24)
+    assert( ! WorkerCombatSupport.mayFight(2, 24))
+    assert(WorkerCombatSupport.mayFight(2, 25))
+    assert(WorkerCombatSupport.workerRetreatApplies(totalHealth = 24, inBattle = true, hasThreats = true))
+    assert( ! WorkerCombatSupport.workerRetreatApplies(totalHealth = 25, inBattle = true, hasThreats = true))
+    assert( ! WorkerCombatSupport.workerRetreatApplies(totalHealth = 24, inBattle = false, hasThreats = true))
+    assert( ! WorkerCombatSupport.workerRetreatApplies(totalHealth = 24, inBattle = true, hasThreats = false))
   }
 
   test("support radius is ten tiles") {
