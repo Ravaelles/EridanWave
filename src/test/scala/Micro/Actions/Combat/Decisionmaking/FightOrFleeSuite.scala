@@ -166,6 +166,24 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! guard(isZealot = false))
   }
 
+  test("a ground warrior beside a friendly reaver does not retreat while no shuttle is near (owner order 2026-12-29)") {
+    // The Reaver is the pack's center unit: escorts inside five
+    // tiles defend it in place - unless a shuttle is within ten
+    // tiles, in which case the Reaver keeps its escape-by-
+    // shuttle doctrine and escorts may fall back.
+    def guard(eligible: Boolean = true, distToReaver: Double = 4.9, shuttleNear: Boolean = false): Boolean =
+      FightOrFlee.reaverGuardApplies(eligible, distToReaver, shuttleNear)
+    assert(FightOrFlee.reaverGuardTiles == 5.0)
+    assert(FightOrFlee.reaverGuardShuttleTiles == 10.0)
+    assert(guard())
+    assert(guard(distToReaver = 0.0))
+    assert( ! guard(distToReaver = 5.0))
+    assert( ! guard(distToReaver = 12.0))
+    assert( ! guard(shuttleNear = true))
+    assert( ! guard(eligible = false))
+    assert( ! guard(distToReaver = Double.PositiveInfinity))
+  }
+
   test("melee warriors stand at local parity instead of judgment-retreating into a loss") {
     // UMS 2Zeal_v_LingUp (owner order 2026-12-24): judgment fled
     // 2v3 upgraded lings frame after frame - each zealot alone in
@@ -277,15 +295,15 @@ class FightOrFleeSuite extends AnyFunSuite {
     // ReaverReady already covers wound==0 + not-foremost; this
     // kernel drops the frontness term in exchange for explicit
     // safety terms: not under attack and no enemy weapon in range.
-    def stand(isReaver: Boolean = true, shieldWound: Int = 3, cooldownLeft: Int = 0, hasScarabs: Boolean = true,
+    def stand(isReaver: Boolean = true, shields: Int = 80, cooldownLeft: Int = 0, hasScarabs: Boolean = true,
               underAttack: Boolean = false, enemyInRange: Boolean = false, nearestAlly: Double = 1.0): Boolean =
-      FightOrFlee.reaverStandApplies(isReaver, shieldWound, cooldownLeft, hasScarabs, underAttack, enemyInRange, nearestAlly)
-    assert(FightOrFlee.reaverStandMaxShieldWound == 3)
+      FightOrFlee.reaverStandApplies(isReaver, shields, cooldownLeft, hasScarabs, underAttack, enemyInRange, nearestAlly)
+    assert(FightOrFlee.reaverStandMinShield == 25)
     assert(FightOrFlee.reaverStandAllyTiles == 1.0)
     assert(stand())
-    assert(stand(shieldWound = 0))
+    assert(stand(shields = 25))
     assert(stand(nearestAlly = 0.0))
-    assert( ! stand(shieldWound = 4))
+    assert( ! stand(shields = 24))
     assert( ! stand(cooldownLeft = 1))
     assert( ! stand(hasScarabs = false))
     assert( ! stand(underAttack = true))

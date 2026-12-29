@@ -101,7 +101,7 @@ class ReaverHoldSuite extends AnyFunSuite with StarEngineSuite {
       val inRange = world.foes.view.filter(_.alive).exists(f => me.dist(f) <= f.rangeAgainst(me))
       val stand = standEnabled && me.kind == Protoss.Reaver && FightOrFlee.reaverStandApplies(
         isReaver = true,
-        shieldWound = (me.kind.maxShields - me.shields).toInt,
+        shields = me.shields.toInt,
         cooldownLeft = me.cooldownLeft,
         hasScarabs = true,
         underAttack = inRange,

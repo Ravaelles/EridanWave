@@ -50,6 +50,17 @@ class AgentActionLogSuite extends AnyFunSuite {
     assert(AgentActionLog.stripWrapperPrefix("Idle/FightOrFlee") == "Idle/FightOrFlee")
     assert(AgentActionLog.stripWrapperPrefix("FightOrFlee") == "FightOrFlee")
   }
+
+  test("shuttle chains drop the Transport/BeShuttle/ShuttleDitchPassengers prefix (owner order 2026-12-29)") {
+    assert(AgentActionLog.stripWrapperPrefix(
+      "Transport/BeShuttle/ShuttleDitchPassengers/ShuttleAdoptPassenger/Deliver") == "ShuttleAdoptPassenger/Deliver")
+    assert(AgentActionLog.stripWrapperPrefix(
+      "Transport/BeShuttle/ShuttleDitchPassengers/ShuttleAdoptPassenger/Fight/BeFlier/WalkToSlot") == "ShuttleAdoptPassenger/Fight/BeFlier/WalkToSlot")
+    assert(AgentActionLog.stripWrapperPrefix("Transport/BeShuttle/Deliver") == "Deliver")
+    // wrappers-only shuttle chain keeps its text
+    assert(AgentActionLog.stripWrapperPrefix(
+      "Transport/BeShuttle/ShuttleDitchPassengers") == "Transport/BeShuttle/ShuttleDitchPassengers")
+  }
 }
 
 private object DummyBehavior extends UnitBehavior

@@ -162,6 +162,17 @@ object FightOrFlee extends Action {
     // same seam into the retreat latch and propagation.
     decide(true,  "WorkerGuard", () => workerGuard(u))
 
+    // Reaver guard (owner order 2026-12-29): in PvP/PvZ a ground
+    // warrior inside five tiles of a friendly Reaver, with no
+    // friendly shuttle within ten tiles, does not retreat - the
+    // Reaver is the pack's center unit and its escorts defend it
+    // in place (hit-and-run legs like ZealotKiteAway still own
+    // the step-off; only the retreat verdict is forbidden).
+    // With a shuttle near, the Reaver's own escape doctrine
+    // stands and escorts may fall back. holdsGround carries the
+    // same seam into the latch and propagation.
+    decide(true,  "ReaverGuard", () => reaverGuard(u))
+
     // Too hurt to trade (owner order 2026-12-23): below the race
     // floor the warrior stands down instead of feeding the fight.
     decide(false, "TooHurtToFight", () => tooHurtToFight(
@@ -295,6 +306,40 @@ object FightOrFlee extends Action {
       .filter(w => w.alive && w.unitClass.isWorker && w.totalHealth > WorkerCombatSupport.fightHp && w.battle.isDefined)
       .map(unit.pixelDistanceEdge(_) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
     workerGuardApplies(isZealot = true, nearestFightingWorkerTiles = nearest)
+  }
+
+  /** Reaver-guard band (owner order 2026-12-29): a ground
+    * warrior this close to a friendly Reaver stands with it -
+    * the Reaver is the pack's center and its escorts do not
+    * peel off mid-fight. Strictly inside the band. */
+  val reaverGuardTiles: Double = 5.0
+
+  /** Shuttle-rescue radius, in edge tiles: with a shuttle this
+    * close the Reaver keeps its own escape-by-shuttle doctrine
+    * (Hop/boarding stays legal), so escorts may retreat. */
+  val reaverGuardShuttleTiles: Double = 10.0
+
+  /** Reaver-guard kernel (pure tiles/flags for the suite). */
+  def reaverGuardApplies(eligible: Boolean, distToReaverTiles: Double, shuttleWithin10: Boolean): Boolean =
+    eligible && distToReaverTiles < reaverGuardTiles && ! shuttleWithin10
+
+  /** Reaver-guard seam (shared with holdsGround): PvP/PvZ only,
+    * ground warriors only (the Reaver itself, DTs, workers and
+    * flyers keep their own doctrines). Distance reads live
+    * allies at use time - no stored flag. */
+  def reaverGuard(unit: FriendlyUnitInfo): Boolean = {
+    if ( ! unit.unitClass.isWarrior || unit.unitClass.isWorker || unit.flying
+      || Protoss.Reaver(unit) || Protoss.DarkTemplar(unit)) return false
+
+    if ( ! With.enemies.exists(e => e.isProtoss || e.isZerg)) return false
+
+    val allies = unit.matchups.allies
+    val nearestReaverTiles = allies.view
+      .filter(a => a.alive && Protoss.Reaver(a))
+      .map(unit.pixelDistanceEdge(_) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+    val shuttleNear = allies.exists(a => a.alive && Protoss.Shuttle(a) &&
+      unit.pixelDistanceEdge(a) <= reaverGuardShuttleTiles * 32.0)
+    reaverGuardApplies(eligible = true, distToReaverTiles = nearestReaverTiles, shuttleWithin10 = shuttleNear)
   }
 
   /** Ranged-race home line margin, in center tiles beyond the
@@ -435,7 +480,7 @@ object FightOrFlee extends Action {
     * cd<=5, behind centroid vs enemy main); ReaverReady decide
     * (wound==0, cd==0, ally<=1t, not foremost - NOT a subset of
     * Backline, different geometry term); ReaverStand decide
-    * (wound<=3, cd==0, ally<=1t, not attacked, no enemy weapon in
+    * (shields>=25, cd==0, ally<=1t, not attacked, no enemy weapon in
     * range - safety terms traded for Ready's frontness term);
     * ReaverAlwaysAttackInRange
     * (fires ready scarabs at hittable enemies <=7.9t even while
@@ -488,24 +533,27 @@ object FightOrFlee extends Action {
         .reduceOption(_ min _).getOrElse(Double.PositiveInfinity))
   }
 
-  /** Reaver-stand lines (owner order 2026-12-29): near-whole
-    * shields, cycle exactly ready, nobody shooting at the hull
-    * and no enemy weapon in range of it, with a friendly combat
-    * unit within one tile. Looser shield line than ReaverReady
-    * (<=3, not ==0), and the frontness term is traded for the
-    * explicit safety terms: when nothing can hit the hull this
-    * frame, being the foremost hull costs nothing - a retreat
-    * here only converts a ready gun into shuttle cargo (BetaStar
-    * trace GAME_BFD717E5: healthy Reaver Hop-hoisted f16370/
-    * f16562 while the shuttle Hover/Parked far off f16405+). */
-  val reaverStandMaxShieldWound: Int = 3
+  /** Reaver-stand lines (owner orders 2026-12-29): shields at
+    * or above the floor, cycle exactly ready, nobody shooting
+    * at the hull and no enemy weapon in range of it, with a
+    * friendly combat unit within one tile. The shield line was
+    * wound<=3 (near-whole); raised to shields>=25 the same day -
+    * the Reaver fights aggressively while it still holds a
+    * quarter of its bubble (the old line was too cautious).
+    * The frontness term is traded for the explicit safety
+    * terms: when nothing can hit the hull this frame, being
+    * the foremost hull costs nothing - a retreat here only
+    * converts a ready gun into shuttle cargo (BetaStar trace
+    * GAME_BFD717E5: healthy Reaver Hop-hoisted f16370/f16562
+    * while the shuttle Hover/Parked far off f16405+). */
+  val reaverStandMinShield: Int = 25
   val reaverStandAllyTiles: Double = 1.0
 
   /** Reaver-stand kernel (pure numbers/flags for the suite). */
-  def reaverStandApplies(isReaver: Boolean, shieldWound: Int, cooldownLeft: Int, hasScarabs: Boolean,
+  def reaverStandApplies(isReaver: Boolean, shields: Int, cooldownLeft: Int, hasScarabs: Boolean,
                          underAttack: Boolean, enemyInRange: Boolean,
                          nearestFriendlyCombatTiles: Double): Boolean =
-    isReaver && hasScarabs && shieldWound <= reaverStandMaxShieldWound && cooldownLeft == 0 &&
+    isReaver && hasScarabs && shields >= reaverStandMinShield && cooldownLeft == 0 &&
       ! underAttack && ! enemyInRange &&
       nearestFriendlyCombatTiles <= reaverStandAllyTiles
 
@@ -519,11 +567,11 @@ object FightOrFlee extends Action {
   def reaverStand(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Reaver(unit)) return false
 
-    if (unit.shieldWound > reaverStandMaxShieldWound || unit.cooldownLeft > 0 || unit.scarabs <= 0) return false
+    if (unit.shields() < reaverStandMinShield || unit.cooldownLeft > 0 || unit.scarabs <= 0) return false
 
     reaverStandApplies(
       isReaver = true,
-      shieldWound = unit.shieldWound,
+      shields = unit.shields(),
       cooldownLeft = unit.cooldownLeft,
       hasScarabs = true,
       underAttack = unit.matchups.engagedUpon || unit.matchups.targetedByScarab,
@@ -707,7 +755,7 @@ object FightOrFlee extends Action {
     * exemption (one home, so a new doctrine joins once). */
   def holdsGround(unit: FriendlyUnitInfo): Boolean =
     committedToStatic(unit) || homeLastLine(unit) || richArmyHold(unit) || crushHold(unit) ||
-      reaverReady(unit) || reaverStand(unit) || reaverHold(unit) || reaverBackline(unit) || workerGuard(unit) ||
+      reaverReady(unit) || reaverStand(unit) || reaverHold(unit) || reaverBackline(unit) || workerGuard(unit) || reaverGuard(unit) ||
       suicideVsBuilding(unit) || ! unit.intent.canFlee
 
   /** No-retreat crush seam (owner order 2026-12-29): both global

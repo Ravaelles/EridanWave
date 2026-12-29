@@ -38,6 +38,15 @@ object AgentActionLog {
     val segments           = chain.split("/").toVector
     val afterIdle          = if (segments.headOption.contains("Idle")) segments.tail else segments
     val afterFightOrFlee   = if (afterIdle.headOption.contains("FightOrFlee")) afterIdle.tail else afterIdle
-    if (afterFightOrFlee.isEmpty) chain else afterFightOrFlee.mkString("/")
+    // Shuttle wrapper credits (owner order 2026-12-29): every
+    // Transport frame opens Transport/BeShuttle/
+    // ShuttleDitchPassengers/ before the leg that actually
+    // decided - fifty-plus characters of frames the reader must
+    // scroll past on every shuttle line. Same optional-head
+    // shape as the strips above.
+    val afterTransport     = if (afterFightOrFlee.headOption.contains("Transport")) afterFightOrFlee.tail else afterFightOrFlee
+    val afterBeShuttle     = if (afterTransport.headOption.contains("BeShuttle")) afterTransport.tail else afterTransport
+    val afterDitch         = if (afterBeShuttle.headOption.contains("ShuttleDitchPassengers")) afterBeShuttle.tail else afterBeShuttle
+    if (afterDitch.isEmpty) chain else afterDitch.mkString("/")
   }
 }
