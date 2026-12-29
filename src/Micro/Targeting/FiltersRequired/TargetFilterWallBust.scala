@@ -12,6 +12,14 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
  * the army idle while it waits for a fight that never comes. Never
  * into outranging statics: a Dragoon walking on a Sunken Colony is
  * not breaching, it is donating - whoever outranges it handles that.
+ *
+ * NOT registered in Target.defaultFilters (measured 2026-12-29 on
+ * 16Drag_v_16Drag: registration legalized spawn Photon Cannons
+ * over enemy dragoons during approach - four straight 0-kill
+ * games; unregistered, the map returns to normal play). The
+ * verdict kernels stay suite-pinned for a future surgical
+ * registration (mission-zone gated); the wall missions pick
+ * their own targets and do not depend on this filter.
  */
 object TargetFilterWallBust extends TargetOverrideFilter {
 

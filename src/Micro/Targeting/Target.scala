@@ -25,7 +25,6 @@ object Target {
     TargetFilterRush,
     TargetFilterVulture,
     TargetFilterVsTank,
-    TargetFilterWallBust,
     // Last on purpose: the region-path read is the priciest legal()
     // here, so cheap filters pass first and only survivors pay it.
     TargetFilterGroundPath)
