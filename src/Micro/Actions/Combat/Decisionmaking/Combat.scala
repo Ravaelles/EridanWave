@@ -170,6 +170,17 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     val s = localBattleSums
     FightOrFlee.locallyOutmatched(s._1, s._2, s._3, s._4)
   }
+  // Pack dressed read (owner order 2026-12-29): median station
+  // distance over the squad's living warriors inside the slot
+  // deadband - the state the state-based dressing hold waits
+  // for. Squads with fewer than three slotted warriors read
+  // dressed (duels and fragments hold nothing).
+  protected def packDressedNow        : Boolean = {
+    val dists = unit.squad.map(s => s.units.view
+      .filter(u => u.alive && u.unitClass.isWarrior)
+      .flatMap(u => u.agent.station.pixel.map(p => u.pixelDistanceCenter(p))).toSeq.sorted).getOrElse(Seq.empty)
+    dists.size < 3 || dists(dists.size / 2) <= Combat.walkSlotDeadbandPx
+  }
   // Weaker-army hold (owner order 2026-12-28): local skim deficit
   // reads the same battle sums - the pack holds its formation
   // slots (travelToStation) and lets the enemy close instead of
@@ -359,8 +370,14 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           // for three seconds. The threatsInRange scan only runs
           // inside the window (short-circuit).
           targetInRange = target.exists(unit.inRangeToAttack) ||
-            (With.frame < Combat.formationDressFrames && unit.matchups.threatsInRange.nonEmpty),
-          locallyOutmatched = localOutmatchApplies))          Walk
+            ((With.frame < Combat.formationDressFrames || Combat.dressHoldStateBased) && unit.matchups.threatsInRange.nonEmpty),
+          locallyOutmatched = localOutmatchApplies,
+          // State-based hold (owner order 2026-12-29, env A/B):
+          // past the 72f clock the pack keeps slot-walking until
+          // dressed (median station distance in the deadband) -
+          // the scan only runs when the arm is on.
+          packDressed = ! Combat.dressHoldStateBased || packDressedNow,
+          stateBasedHold = Combat.dressHoldStateBased))          Walk
       else  if (unit.agent.shouldFight && target.isDefined)         Fight
       else  if (FightOrFlee.committedToStatic(unit))               Fight
       else  if (FightOrFlee.suicideVsBuilding(unit))               Fight
@@ -1389,8 +1406,19 @@ object Combat {
     * dress-walk (review fix): the window sits above Flee
     * selection, and a fragment being overrun must regroup now,
     * not walk slots toward the guns for three seconds. */
-  def dressingWindowApplies(frame: Int, hasFormation: Boolean, packEngagedLatched: Boolean, targetInRange: Boolean, locallyOutmatched: Boolean): Boolean =
-    frame < formationDressFrames && hasFormation && ! packEngagedLatched && ! targetInRange && ! locallyOutmatched
+  def dressingWindowApplies(frame: Int, hasFormation: Boolean, packEngagedLatched: Boolean, targetInRange: Boolean, locallyOutmatched: Boolean,
+                            packDressed: Boolean, stateBasedHold: Boolean): Boolean =
+    hasFormation && ! packEngagedLatched && ! targetInRange && ! locallyOutmatched &&
+      (frame < formationDressFrames || (stateBasedHold && ! packDressed))
+
+  /** State-based dressing hold switch (owner order 2026-12-29,
+    * A/B arm): exact "1" extends the dressing window past the
+    * 72-frame clock until the pack actually dresses (median
+    * station distance inside the deadband) - contact in weapon
+    * reach still exempts instantly. Default OFF (clock only).
+    * @ab ERIDANWAVE_DRESS_HOLD (manual env arms) */
+  lazy val dressHoldStateBased: Boolean =
+    scala.sys.env.get("ERIDANWAVE_DRESS_HOLD").contains("1")
 
   /** Walk-stall watchdog lines (pure numbers for the suite,
     * owner order 2026-12-28): over this many frames a walking

@@ -274,8 +274,9 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // enemy in weapon reach (or packs already in latched contact)
     // always fights; slotless hulls (DTs) are exempt.
     assert(Combat.formationDressFrames == 72)
-    def dress(frame: Int = 10, hasFormation: Boolean = true, latched: Boolean = false, inRange: Boolean = false, outmatched: Boolean = false): Boolean =
-      Combat.dressingWindowApplies(frame, hasFormation, latched, inRange, outmatched)
+    def dress(frame: Int = 10, hasFormation: Boolean = true, latched: Boolean = false, inRange: Boolean = false, outmatched: Boolean = false,
+              packDressed: Boolean = true, stateBasedHold: Boolean = false): Boolean =
+      Combat.dressingWindowApplies(frame, hasFormation, latched, inRange, outmatched, packDressed, stateBasedHold)
     assert(dress())
     assert(dress(frame = 71))
     assert( ! dress(frame = 72))
@@ -284,6 +285,19 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! dress(latched = true))
     assert( ! dress(inRange = true))
     assert( ! dress(outmatched = true))
+    // State-based hold (owner order 2026-12-29, A/B): the 72f
+    // clock expires long before contact on wide spawns - the
+    // pack charges out of spawn scatter undressed. With the
+    // hold armed, the window extends until the pack actually
+    // dresses (median station distance inside the deadband);
+    // contact (inRange) still exempts instantly.
+    assert(dress(frame = 200, packDressed = false, stateBasedHold = true))
+    assert(dress(frame = 2000, packDressed = false, stateBasedHold = true))
+    assert( ! dress(frame = 200, packDressed = true, stateBasedHold = true))
+    assert( ! dress(frame = 200, packDressed = false, stateBasedHold = true, inRange = true))
+    assert( ! dress(frame = 200, packDressed = false, stateBasedHold = true, latched = true))
+    assert( ! dress(frame = 200, packDressed = false, stateBasedHold = true, outmatched = true))
+    assert( ! dress(frame = 200, packDressed = false, stateBasedHold = false))
   }
 
   test("a walking hull that barely moves for eight seconds past its deadband yields sideways (owner order 2026-12-28)") {
