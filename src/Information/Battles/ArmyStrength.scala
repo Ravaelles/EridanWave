@@ -118,6 +118,19 @@ object ArmyStrength {
   def overwhelmingAdvantage(combatUnits: Int, armyStrengthUnits: Double): Boolean =
     combatUnits >= overwhelmingMinCombatUnits && armyStrengthUnits >= overwhelmingMinArmyStrengthUnits
 
+  /** No-retreat crush lines (owner order 2026-12-29, BetaStar
+    * trace: ArmyStrength 800+ yet hulls Retreated senselessly -
+    * local sims at a cannon choke talked a measured crush out of
+    * fights it wins by mass): at BOTH global reads seven hundred
+    * plus, retreat is off entirely. Reliability vintages at the
+    * seam - a measured crush only, never the unseen sentinel. */
+  val noRetreatMinArmyStrength: Double = 700.0
+  val noRetreatMinArmyStrengthUnits: Double = 700.0
+
+  /** No-retreat kernel (pure numbers for the suite). */
+  def noRetreatApplies(armyStrength: Double, armyStrengthUnits: Double): Boolean =
+    armyStrength >= noRetreatMinArmyStrength && armyStrengthUnits >= noRetreatMinArmyStrengthUnits
+
   /** Crush-formation lines (owner order 2026-12-28): at display
     * ASU six hundred plus with the overwhelming combat floor
     * fielded, no formation setup and no melee leash - march

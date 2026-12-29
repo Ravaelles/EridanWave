@@ -362,7 +362,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
           targetInSight = target.exists(t => unit.pixelDistanceEdge(t) <= unit.sightPixels))) Fight
       else  if (safePassage)                                        Walk
-      else  if (FightOrFlee.richArmyHold(unit))                     Walk
+      else  if (FightOrFlee.richArmyHold(unit) || FightOrFlee.crushHold(unit)) Walk
       else  if ( ! unit.intent.canFlee)                             Walk
       else                                                          Flee
 
@@ -454,9 +454,9 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       && unit.totalHealth * 3.0 <= unit.matchups.threatsInPixels(96).map(_.damageOnNextHitAgainst(unit)).sum)
     // Fallback potshot steps are retreats by another name: the
     // rich-army hold forbids them outright (owner order 2026-12-25).
-    transition(Fallback,  ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.reaverBackline(unit) && ! FightOrFlee.reaverReady(unit) && ! FightOrFlee.reaverHold(unit) && unit.isAny(Terran.SiegeTankUnsieged, Terran.Goliath, Protoss.Reaver) && ! unit.airborne)
+    transition(Fallback,  ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.crushHold(unit) && ! FightOrFlee.reaverBackline(unit) && ! FightOrFlee.reaverReady(unit) && ! FightOrFlee.reaverHold(unit) && unit.isAny(Terran.SiegeTankUnsieged, Terran.Goliath, Protoss.Reaver) && ! unit.airborne)
     transition(Fallback,
-      Protoss.Dragoon(unit) && ! FightOrFlee.richArmyHold(unit)
+      Protoss.Dragoon(unit) && ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.crushHold(unit)
       && unit.agent.receivedPushPriority() < TrafficPriorities.Shove
       && unit.matchups.targetNearest.exists(unit.inRangeToAttack)
       // Non-empty imminent set required (owner order 2026-12-28,
@@ -467,7 +467,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // rescues the Flee branch).
       && unit.matchups.threatsInFrames(unit.unitClass.framesToPotshot + 9).nonEmpty
       && unit.matchups.threatsInFrames(unit.unitClass.framesToPotshot + 9).forall(_.isAny(Terran.Vulture, IsSpeedlot, Zerg.Zergling)))
-    transition(Fallback,  unit.isAny(Protoss.Archon, Protoss.Zealot) && ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
+    transition(Fallback,  unit.isAny(Protoss.Archon, Protoss.Zealot) && ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.crushHold(unit) && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
       && Combat.zealotFallbackApplies(
         speedlingsInRange = unit.matchups.targetsInRange.count(IsSpeedling),
         friendlyMelee = FightOrFlee.friendlyMeleeCount(unit)))

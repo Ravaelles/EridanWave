@@ -116,6 +116,13 @@ object FightOrFlee extends Action {
     // JudgmentModifiers; this decide takes the hull-level half).
     decide(true,  "RichHold",   () => Information.Battles.Types.JudgmentModifiers.retreatScale(With.self.supplyUsed200, With.self.minerals) == 0.0)
 
+    // No-retreat crush (owner order 2026-12-29): both global reads
+    // at 700+ reliability strength - local sims do not talk a
+    // measured crush out of its fights. Sibling of RichHold one
+    // decide below it; holdsGround carries the same seam into the
+    // retreat latch and squad propagation.
+    decide(true,  "CrushHold",  () => crushHold(u))
+
     // Home last line (owner order 2026-12-25, Crona trace f7227+:
     // zealots in our own base trading DuelCommit <-> Retreat while
     // the lings walked in): in PvZ with fewer than eight combat
@@ -602,9 +609,17 @@ object FightOrFlee extends Action {
     * committed term and the squad global-retreat propagation
     * exemption (one home, so a new doctrine joins once). */
   def holdsGround(unit: FriendlyUnitInfo): Boolean =
-    committedToStatic(unit) || homeLastLine(unit) || richArmyHold(unit) ||
+    committedToStatic(unit) || homeLastLine(unit) || richArmyHold(unit) || crushHold(unit) ||
       reaverReady(unit) || reaverHold(unit) || reaverBackline(unit) ||
       suicideVsBuilding(unit) || ! unit.intent.canFlee
+
+  /** No-retreat crush seam (owner order 2026-12-29): both global
+    * reliability reads at 700+ - measured crush only, never the
+    * unseen sentinel (ArmyStrength.noRetreatApplies kernel). */
+  def crushHold(unit: FriendlyUnitInfo): Boolean =
+    Information.Battles.ArmyStrength.noRetreatApplies(
+      Information.Battles.Army.strengthReliable,
+      Information.Battles.Army.strengthUnitsReliable)
 
   /** Global-retreat propagation density (pure counts for the
     * suite, owner order 2026-12-28): a fleeing hull embedded in

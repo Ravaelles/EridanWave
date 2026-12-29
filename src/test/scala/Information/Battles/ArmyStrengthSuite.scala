@@ -174,6 +174,16 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert( ! adv(asu = 1000.0, combatUnits = 15))
   }
 
+  test("no retreat at measured crush: both global reads at 700+ (owner order 2026-12-29)") {
+    assert(ArmyStrength.noRetreatMinArmyStrength == 700.0)
+    assert(ArmyStrength.noRetreatMinArmyStrengthUnits == 700.0)
+    assert(ArmyStrength.noRetreatApplies(armyStrength = 700.0, armyStrengthUnits = 700.0))
+    assert(ArmyStrength.noRetreatApplies(armyStrength = 987.0, armyStrengthUnits = 800.0))
+    assert( ! ArmyStrength.noRetreatApplies(armyStrength = 699.9, armyStrengthUnits = 900.0))
+    assert( ! ArmyStrength.noRetreatApplies(armyStrength = 900.0, armyStrengthUnits = 699.9))
+    assert( ! ArmyStrength.noRetreatApplies(armyStrength = 100.0, armyStrengthUnits = 100.0))
+  }
+
   test("crush formation: display ASU 600+ with the overwhelming combat floor breaks formation (owner order 2026-12-28)") {
     assert(ArmyStrength.crushFormationMinArmyStrengthUnits == 600.0)
     assert(ArmyStrength.crushFormationApplies(armyStrengthUnits = 600.0, combatUnits = 15))
