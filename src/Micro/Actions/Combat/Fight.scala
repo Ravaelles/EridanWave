@@ -27,7 +27,7 @@ object Fight extends Action {
     // order covers every hull in this chain (owner order
     // 2026-12-25); Agent-level survival drivers (shuttle/corsair)
     // keep their own doctrines above this chain.
-    if (unit.isWorker && With.blackboard.workerRushers() == 0 && ! WorkerCombatSupport.supported(unit) && ! FightOrFlee.richArmyHold(unit)) {
+    if (unit.isWorker && With.blackboard.workerRushers() == 0 && ! WorkerCombatSupport.supported(unit) && ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.crushHold(unit)) {
       Retreat(unit)
 
       return

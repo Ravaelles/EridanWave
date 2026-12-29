@@ -453,13 +453,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // to keep the range edge): forbidden under the rich-army hold
     // like Fallback above (owner order 2026-12-25, HaoPan rematch
     // audit: Abuse/Retreat leaves inside rich windows).
-    transition(Abuse,     ! FightOrFlee.richArmyHold(unit) && unit.unitClass.abuseAllowed && unit.agent.receivedPushPriority() == TrafficPriorities.Freedom && unit.matchups.targetNearest.exists(canAbuse) && (hasSpacetimeToPoke || allThreatsAbusable) && (shouldRetreat || framesUntilShot < unit.cooldownMaxAirGround))
+    transition(Abuse,     ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.crushHold(unit) && unit.unitClass.abuseAllowed && unit.agent.receivedPushPriority() == TrafficPriorities.Freedom && unit.matchups.targetNearest.exists(canAbuse) && (hasSpacetimeToPoke || allThreatsAbusable) && (shouldRetreat || framesUntilShot < unit.cooldownMaxAirGround))
     // SuperKite steps back between shots like every retreat family:
     // the rich-army hold forbids it too (review fix - it was the one
     // ungated step-back transition).
-    transition(SuperKite, ! FightOrFlee.richArmyHold(unit) && unit.isAny(Terran.Wraith, Zerg.Mutalisk))
+    transition(SuperKite, ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.crushHold(unit) && unit.isAny(Terran.Wraith, Zerg.Mutalisk))
     transition(Scavenge,
-      ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
+      ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.crushHold(unit) && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
       && target.exists(_.matchups.framesToLive > unit.matchups.framesToLive)
       && unit.matchups.threatDeepest.exists(t => unit.canAttack(t) && unit.pixelRangeAgainst(t) >= t.pixelRangeAgainst(unit))
       && unit.totalHealth * 2.0 <= group.meanAttackerHealth

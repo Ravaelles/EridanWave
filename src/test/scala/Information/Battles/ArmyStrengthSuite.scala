@@ -174,14 +174,21 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert( ! adv(asu = 1000.0, combatUnits = 15))
   }
 
-  test("no retreat at measured crush: both global reads at 700+ (owner order 2026-12-29)") {
+  test("no retreat at measured crush: both global reads at 700+ with the combat floor (owner order 2026-12-29)") {
     assert(ArmyStrength.noRetreatMinArmyStrength == 700.0)
     assert(ArmyStrength.noRetreatMinArmyStrengthUnits == 700.0)
-    assert(ArmyStrength.noRetreatApplies(armyStrength = 700.0, armyStrengthUnits = 700.0))
-    assert(ArmyStrength.noRetreatApplies(armyStrength = 987.0, armyStrengthUnits = 800.0))
-    assert( ! ArmyStrength.noRetreatApplies(armyStrength = 699.9, armyStrengthUnits = 900.0))
-    assert( ! ArmyStrength.noRetreatApplies(armyStrength = 900.0, armyStrengthUnits = 699.9))
-    assert( ! ArmyStrength.noRetreatApplies(armyStrength = 100.0, armyStrengthUnits = 100.0))
+    def crush(as: Double = 700.0, asu: Double = 700.0, combatUnits: Int = 15): Boolean =
+      ArmyStrength.noRetreatApplies(as, asu, combatUnits)
+    assert(crush())
+    assert(crush(as = 987.0, asu = 800.0, combatUnits = 40))
+    assert( ! crush(as = 699.9, asu = 900.0))
+    assert( ! crush(as = 900.0, asu = 699.9))
+    assert( ! crush(as = 100.0, asu = 100.0))
+    // floor (review fix): a handful of hulls against a barely
+    // scouted foe trips both 700s on skim ratios alone - that is
+    // not measured mass, and never-retreat must not arm there
+    assert( ! crush(combatUnits = 14))
+    assert( ! crush(combatUnits = 0))
   }
 
   test("slow approach: ASU at most 130 closes at a third pace unless local eval crushes (owner order 2026-12-29)") {

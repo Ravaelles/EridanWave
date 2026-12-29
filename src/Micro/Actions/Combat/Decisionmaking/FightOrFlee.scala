@@ -50,6 +50,15 @@ object FightOrFlee extends Action {
     // Combat's technique layer reads the same seam: no Flee
     // selection, no retreat latch, no Fallback stepping.
     decide(true,  "RichArmyHold", () => richArmyHold(u))
+    // No-retreat crush (owner order 2026-12-29, review fix): both
+    // reliability reads at 700+ with the combat floor - local
+    // sims do not talk a measured crush out of its fights. Sits
+    // beside RichArmyHold ABOVE the false decides (Scarabless/
+    // Birdless/...): below them, a scarabless reaver still left
+    // a crushing army to reload and "retreat off entirely" was
+    // false. holdsGround carries the same seam into the retreat
+    // latch and squad propagation.
+    decide(true,  "CrushHold",  () => crushHold(u))
     decide(true,  "StaticCommit", () => committedToStatic(u))
     decide(true,  "SuicideVsBuilding", () => suicideVsBuilding(u))
     decide(true,  "YOLO",       () => With.yolo.active && IsWarrior(u))
@@ -127,13 +136,6 @@ object FightOrFlee extends Action {
     // resource lines the army stands and fights (scale 0 in
     // JudgmentModifiers; this decide takes the hull-level half).
     decide(true,  "RichHold",   () => Information.Battles.Types.JudgmentModifiers.retreatScale(With.self.supplyUsed200, With.self.minerals) == 0.0)
-
-    // No-retreat crush (owner order 2026-12-29): both global reads
-    // at 700+ reliability strength - local sims do not talk a
-    // measured crush out of its fights. Sibling of RichHold one
-    // decide below it; holdsGround carries the same seam into the
-    // retreat latch and squad propagation.
-    decide(true,  "CrushHold",  () => crushHold(u))
 
     // Home last line (owner order 2026-12-25, Crona trace f7227+:
     // zealots in our own base trading DuelCommit <-> Retreat while
@@ -677,7 +679,8 @@ object FightOrFlee extends Action {
   def crushHold(unit: FriendlyUnitInfo): Boolean =
     Information.Battles.ArmyStrength.noRetreatApplies(
       Information.Battles.Army.strengthReliable,
-      Information.Battles.Army.strengthUnitsReliable)
+      Information.Battles.Army.strengthUnitsReliable,
+      PvZFightGate.combatUnits)
 
   /** Global-retreat propagation density (pure counts for the
     * suite, owner order 2026-12-28): a fleeing hull embedded in

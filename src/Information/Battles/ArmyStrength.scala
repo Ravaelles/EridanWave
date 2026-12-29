@@ -133,9 +133,15 @@ object ArmyStrength {
   val noRetreatMinArmyStrength: Double = 700.0
   val noRetreatMinArmyStrengthUnits: Double = 700.0
 
-  /** No-retreat kernel (pure numbers for the suite). */
-  def noRetreatApplies(armyStrength: Double, armyStrengthUnits: Double): Boolean =
-    armyStrength >= noRetreatMinArmyStrength && armyStrengthUnits >= noRetreatMinArmyStrengthUnits
+  /** No-retreat kernel (pure numbers for the suite): both reads
+    * at 700+ AND the overwhelming combat floor fielded (review
+    * fix: with foe skim at the 2.0 reliability floor - one
+    * scouted hull - a handful of ours trips both 700s against an
+    * otherwise unscouted army; the floor keeps "never retreat"
+    * reserved for measured mass, like every sibling gate). */
+  def noRetreatApplies(armyStrength: Double, armyStrengthUnits: Double, combatUnits: Int): Boolean =
+    armyStrength >= noRetreatMinArmyStrength && armyStrengthUnits >= noRetreatMinArmyStrengthUnits &&
+      combatUnits >= overwhelmingMinCombatUnits
 
   /** Slow-approach lines (owner order 2026-12-29): while our
     * ArmyStrengthUnits sit at or below this line the army closes
