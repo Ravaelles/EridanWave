@@ -1533,7 +1533,7 @@ object Combat {
     ! scala.sys.env.get("ERIDANWAVE_SLOT_HOLD").exists(_ == "0")
 
   def slotHoldApplies(hasStation: Boolean, stationDistPx: Double, enabled: Boolean): Boolean =
-    enabled && hasStation && stationDistPx <= travelSlotDeadbandPx
+    enabled && hasStation && stationDistPx <= walkSlotDeadbandPx
 
   /** Point-blank shot-first kernel (pure flags for the suite,
     * owner order 2026-12-29): a threat already inside our

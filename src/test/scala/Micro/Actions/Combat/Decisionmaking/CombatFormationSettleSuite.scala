@@ -405,12 +405,16 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // The hold: station defined and hull inside the travel
     // deadband -> travelToStation owns the frame (fires in
     // range, stands otherwise) instead of charge().
-    def hold(hasStation: Boolean = true, distPx: Double = 16.0, enabled: Boolean = true): Boolean =
+    def hold(hasStation: Boolean = true, distPx: Double = 64.0, enabled: Boolean = true): Boolean =
       Combat.slotHoldApplies(hasStation, distPx, enabled)
-    assert(Combat.travelSlotDeadbandPx == 16.0)
+    // Band is the walk deadband (64px), not the 16px travel
+    // deadband: temp-log measured 0% of hulls ever within 16px
+    // of their (churning) station - the hold must key on the
+    // same dressed definition walk()'s forced stop uses.
+    assert(Combat.walkSlotDeadbandPx == 64.0)
     assert(hold())
     assert(hold(distPx = 0.0))
-    assert( ! hold(distPx = 16.1))
+    assert( ! hold(distPx = 64.1))
     assert( ! hold(hasStation = false))
     assert( ! hold(enabled = false))
   }
