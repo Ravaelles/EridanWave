@@ -42,7 +42,9 @@ import scala.collection.JavaConverters._
 object With {
 
   var frame0ms          : Long                = 0
-  var frame             : Int                 = 0
+  // Volatile (review fix): read cross-thread by the lock-free
+  // Cache readers on the CombatSimulation thread.
+  @volatile var frame   : Int                 = 0
   var self              : PlayerInfo          = _
   var neutral           : PlayerInfo          = _
   var enemies           : Vector[PlayerInfo]  = _
