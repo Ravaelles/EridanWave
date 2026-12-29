@@ -17,6 +17,7 @@ import Micro.Heuristics.Potential
 import Micro.Targeting.FiltersSituational.{TargetFilterPotshot, TargetFilterVisibleInRange}
 import Micro.Targeting.Target
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
+import ProxyBwapi.UnitTracking.AliveEnemyTargets
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Tactic.Squads.{GenericFriendlyUnitGroup, Squad, TFriendlyUnitGroup, UnitGroup}
 import Utilities.Time.{Forever, Seconds}
@@ -1121,15 +1122,22 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // inside our weapon reach with the gun ready against IT
     // gets the shot before the step-off. Spacing resumes next
     // frame through the ordinary retreat lines below.
-    val pointBlank = Maff.minBy(unit.matchups.threats.view.filter(t => unit.inRangeToAttack(t)))(t => unit.pixelDistanceEdge(t))
-    if (Combat.abuseShotFirstApplies(threatInOurRange = pointBlank.isDefined,
-        gunReadyAgainstThreat = pointBlank.exists(unit.readyForAttackOrder))) {
+    val pointBlank = Maff.minBy(unit.matchups.threats.view.filter(t =>
+      unit.inRangeToAttack(t) && AliveEnemyTargets.isValidTargetFor(unit, t)))(t => unit.pixelDistanceEdge(t))
+    val shotSpent = Combat.abuseShotFirstApplies(threatInOurRange = pointBlank.isDefined,
+        gunReadyAgainstThreat = pointBlank.exists(unit.readyForAttackOrder))
+    if (shotSpent) {
       unit.agent.toAttack = pointBlank
       Commander.attack(unit)
     } else if (unit.matchups.threatDeepest.exists(_.pixelsToGetInRange(unit) < minimumSpace)) {
       Retreat(unit)
     }
-    if ( ! attackIfReady() && unit.matchups.threatDeepest.exists(a => a.presumptiveTarget.contains(unit) || a.speedApproaching(unit) > 0)) {
+    // Already-ordered subcase (review fix 2026-12-29): when the
+    // standing order already targets the point-blank threat,
+    // Commander.attack no-ops (no sleep) and attackIfReady
+    // reads not-spent - the spacing lines below must not
+    // overwrite the standing volley with a retreat.
+    if ( ! shotSpent && ! attackIfReady() && unit.matchups.threatDeepest.exists(a => a.presumptiveTarget.contains(unit) || a.speedApproaching(unit) > 0)) {
       Retreat(unit)
     }
     if (idealDistanceForward > 0) {
