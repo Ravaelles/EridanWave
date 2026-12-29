@@ -324,7 +324,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     hasSpacetimeToPoke    = framesToPokeTarget.exists(_ < framesUntilShot) && unit.agent.perch.pixel.forall(p => ! unit.matchups.threats.exists(t => t.inRangeToAttack(unit, p.project(t.pixel, 16))))
     lazy val safePassage  = unit.matchups.ignorant || unit.topSpeedTransported >= 0.9 * group.meanTopSpeed && unit.matchups.pixelsToThreatRange.forall(_ > 32 * ?(unit.agent.receivedPushPriority() < TrafficPriorities.Bump, 2, 16))
 
-    val squadRetreatForced = unit.squad.exists(_.retreatForcedFrame >= With.frame - 1)
+    val squadRetreatForced = unit.squad.exists(s => FightOrFlee.retreatForcedFresh(s.retreatForcedFrame, With.frame))
 
     // Volley refresh (owner order 2026-12-28, 1Drag_v_1Drag audit):
     // track lastFrameStartingAttack by CHANGE, not by equality
@@ -393,6 +393,11 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // (committed branches above selection already excluded).
     // Below density the army is dispersed by definition and no
     // global retreat is forced (retreatPropagates kernel).
+    // Radius widened to ten tiles and the stamp holds for the
+    // retreat-latch floor (owner order 2026-12-29, GAME_D0A51A92
+    // f10480: unanimity band - within ten tiles all flee or all
+    // fight; the old 6-tile/1-frame stamp died as the fleeing
+    // blob dispersed and the front dragoon re-engaged alone).
     // (squadRetreatForced computed above, before technique selection,
     // so the engagement latch in the selection chain can read it.)
 
@@ -418,8 +423,8 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     unit.squad.foreach(squad => {
       if (technique == Flee) {
         val mates = squad.units.view.filter(u => u.alive && u.id != unit.id).toSeq
-        val within6 = mates.count(u => unit.pixelDistanceEdge(u) <= 6 * 32)
-        if (FightOrFlee.retreatPropagates(within6, squad.units.size)) squad.retreatForcedFrame = With.frame
+        val within10 = mates.count(u => unit.pixelDistanceEdge(u) <= FightOrFlee.retreatPropagationTiles * 32)
+        if (FightOrFlee.retreatPropagates(within10, squad.units.size)) squad.retreatForcedFrame = With.frame
       } else if (technique == Fight && squadRetreatForced
         && ! FightOrFlee.holdsGround(unit)) {
         technique = Flee

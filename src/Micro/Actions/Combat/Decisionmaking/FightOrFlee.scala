@@ -682,15 +682,33 @@ object FightOrFlee extends Action {
       Information.Battles.Army.strengthUnitsReliable,
       PvZFightGate.combatUnits)
 
+  /** Global-retreat propagation radius, in tiles (owner order
+    * 2026-12-29, GAME_D0A51A92 f10480: back zealots fled unanimously
+    * while the front dragoon and two zealots fought alone and died
+    * - the 6-tile density thinned below threshold as the fleeing
+    * blob dispersed, the stamp died, and the front hulls'
+    * judgments flipped back to Fight alone. Unanimity band is now
+    * ten tiles: within it, all flee or all fight together). */
+  val retreatPropagationTiles: Double = 10.0
+
   /** Global-retreat propagation density (pure counts for the
     * suite, owner order 2026-12-28): a fleeing hull embedded in
     * the squad body - more than four friendly squadmates within
-    * six tiles, or at least a quarter of the squad within six
-    * tiles - drags the whole squad out with it. Below the
+    * retreatPropagationTiles, or at least a quarter of the squad
+    * within it - drags the whole squad out with it. Below the
     * density the army is dispersed by definition and no global
     * retreat is forced (each hull's own verdict stands). */
-  def retreatPropagates(friendliesWithin6Tiles: Int, squadSize: Int): Boolean =
-    friendliesWithin6Tiles > 4 || (squadSize > 0 && friendliesWithin6Tiles * 4 >= squadSize)
+  def retreatPropagates(friendliesWithin10Tiles: Int, squadSize: Int): Boolean =
+    friendliesWithin10Tiles > 4 || (squadSize > 0 && friendliesWithin10Tiles * 4 >= squadSize)
+
+  /** Forced-retreat stamp freshness (pure frames for the suite,
+    * owner order 2026-12-29): the squad stamp holds for the
+    * retreat-latch floor after the last fleeing hull stamped it,
+    * so a member whose judgment flips Fight inside the window is
+    * still forced out with the squad instead of re-engaging alone
+    * the moment the stampers' density thins. */
+  def retreatForcedFresh(lastForcedFrame: Int, frame: Int): Boolean =
+    lastForcedFrame >= frame - retreatLatchFrames
 
   /** Melee-parity stand kernel (pure counts for the suite): a melee
     * warrior stands when local enemy melee outnumbers friendly

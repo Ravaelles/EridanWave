@@ -122,17 +122,31 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! FightOrFlee.locallyBehind(localUsSkim = 15.0, localFoeSkim = 15.0))
     assert( ! FightOrFlee.locallyBehind(localUsSkim = 16.0, localFoeSkim = 15.0))
     assert( ! FightOrFlee.locallyBehind(localUsSkim = 0.0, localFoeSkim = 0.0))
-    // Global-retreat density (owner order 2026-12-28): more than
-    // four squadmates within six tiles, or at least a quarter of
-    // the squad within six tiles, propagates a fleeing hull's
-    // retreat to the whole squad (Steamhammer split-army trace).
-    assert(FightOrFlee.retreatPropagates(friendliesWithin6Tiles = 5, squadSize = 17))
-    assert(FightOrFlee.retreatPropagates(friendliesWithin6Tiles = 5, squadSize = 40))
-    assert(FightOrFlee.retreatPropagates(friendliesWithin6Tiles = 4, squadSize = 16))
-    assert(FightOrFlee.retreatPropagates(friendliesWithin6Tiles = 2, squadSize = 8))
-    assert( ! FightOrFlee.retreatPropagates(friendliesWithin6Tiles = 4, squadSize = 17))
-    assert( ! FightOrFlee.retreatPropagates(friendliesWithin6Tiles = 1, squadSize = 8))
-    assert( ! FightOrFlee.retreatPropagates(friendliesWithin6Tiles = 0, squadSize = 4))
+    // Global-retreat density (owner order 2026-12-28, radius
+    // widened 2026-12-29): more than four squadmates within ten
+    // tiles, or at least a quarter of the squad within ten tiles,
+    // propagates a fleeing hull's retreat to the whole squad
+    // (Steamhammer split-army trace; GAME_D0A51A92 f10480: back
+    // zealots fled unanimously while the front dragoon re-engaged
+    // alone once the 6-tile density thinned as the blob dispersed).
+    assert(FightOrFlee.retreatPropagationTiles == 10.0)
+    assert(FightOrFlee.retreatPropagates(friendliesWithin10Tiles = 5, squadSize = 17))
+    assert(FightOrFlee.retreatPropagates(friendliesWithin10Tiles = 5, squadSize = 40))
+    assert(FightOrFlee.retreatPropagates(friendliesWithin10Tiles = 4, squadSize = 16))
+    assert(FightOrFlee.retreatPropagates(friendliesWithin10Tiles = 2, squadSize = 8))
+    assert( ! FightOrFlee.retreatPropagates(friendliesWithin10Tiles = 4, squadSize = 17))
+    assert( ! FightOrFlee.retreatPropagates(friendliesWithin10Tiles = 1, squadSize = 8))
+    assert( ! FightOrFlee.retreatPropagates(friendliesWithin10Tiles = 0, squadSize = 4))
+    // Stamp freshness (owner order 2026-12-29): the forced-retreat
+    // stamp holds for the retreat-latch floor after the last
+    // fleeing hull stamped it - a hull whose judgment flips Fight
+    // inside that window is still forced out with the squad
+    // instead of re-engaging alone the moment the stampers'
+    // density thins or their own latch releases.
+    assert(FightOrFlee.retreatForcedFresh(lastForcedFrame = 10480, frame = 10480))
+    assert(FightOrFlee.retreatForcedFresh(lastForcedFrame = 10480, frame = 10480 + FightOrFlee.retreatLatchFrames))
+    assert( ! FightOrFlee.retreatForcedFresh(lastForcedFrame = 10480, frame = 10480 + FightOrFlee.retreatLatchFrames + 1))
+    assert( ! FightOrFlee.retreatForcedFresh(lastForcedFrame = Int.MinValue, frame = 10480))
   }
 
   test("melee warriors stand at local parity instead of judgment-retreating into a loss") {
