@@ -968,7 +968,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         .map(e => u.pixelDistanceEdge(e.pixel))).toSeq)
 
   protected def travelToStation(): Boolean = {
-    unit.agent.act(if (settleBeforeContact && ! (nudged && nudgedTowards)) "FormUp" else "Push")
+    unit.agent.act(if (settleBeforeContact && ! (nudged && nudgedTowards)) "AttackWalk" else "Push")
     applySeparationForces()
     // Attack evaluation FIRST (review fix 2026-12-25, HaoPan trace
     // f25424+: dragoons in the enemy base cycled Push/Settle for

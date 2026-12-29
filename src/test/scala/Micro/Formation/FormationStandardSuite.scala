@@ -36,14 +36,14 @@ class FormationStandardSuite extends AnyFunSuite {
     assert(FormationStandard.tieredAnchorPixel(origin, Seq(Pixel(481, 0))).isEmpty)
   }
 
-  test("the formation anchors at its spawn apex and never closes within twelve tiles of the enemy (owner order 2026-12-29)") {
+  test("the formation anchors at its spawn apex and never closes within thirteen tiles of the enemy (owner order 2026-12-29)") {
     // Owner intent: stand where we stand, only rotate the face
     // toward the enemy. The anchored apex is the FIRST computed
     // apex for the group; later computed apexes never move it.
     // The one motion allowed: the enemy anchor coming closer
-    // than twelve tiles pushes the anchored apex back out to
-    // the twelve-tile ring (constant standoff, never advance).
-    assert(FormationStandard.slotAnchorMinDistTiles == 12.0)
+    // than thirteen tiles pushes the anchored apex back out to
+    // the thirteen-tile ring (constant standoff, never advance).
+    assert(FormationStandard.slotAnchorMinDistTiles == 13.0)
     assert(FormationStandard.slotAnchorApplies(medoidCombatEval = 1.5, squadSize = 3))
     assert(FormationStandard.slotAnchorApplies(medoidCombatEval = 0.5, squadSize = 15))
     assert( ! FormationStandard.slotAnchorApplies(medoidCombatEval = 1.51, squadSize = 10))
@@ -51,23 +51,23 @@ class FormationStandardSuite extends AnyFunSuite {
     // no previous apex: computed stands (first anchoring)
     assert(FormationStandard.anchoredApexAdvance(
       previous = None, computed = Pixel(0, 0), enemyAnchor = None,
-      centroid = Pixel(-100, 0), minDistTiles = 12.0) == Pixel(0, 0))
+      centroid = Pixel(-100, 0), minDistTiles = 13.0) == Pixel(0, 0))
     // previous apex stands regardless of the computed one (no enemy anchor read)
     assert(FormationStandard.anchoredApexAdvance(
       previous = Some(Pixel(0, 0)), computed = Pixel(500, 50), enemyAnchor = None,
-      centroid = Pixel(-100, 0), minDistTiles = 12.0) == Pixel(0, 0))
-    // enemy anchor inside twelve tiles pushes the anchored apex out to the ring
+      centroid = Pixel(-100, 0), minDistTiles = 13.0) == Pixel(0, 0))
+    // enemy anchor inside thirteen tiles pushes the anchored apex out to the ring
     assert(FormationStandard.anchoredApexAdvance(
       previous = Some(Pixel(0, 0)), computed = Pixel(500, 0), enemyAnchor = Some(Pixel(200, 0)),
-      centroid = Pixel(-100, 0), minDistTiles = 12.0) == Pixel(-184, 0))
+      centroid = Pixel(-100, 0), minDistTiles = 13.0) == Pixel(-216, 0))
     // first anchoring already inside the ring: pushed out along anchor->computed
     assert(FormationStandard.anchoredApexAdvance(
       previous = None, computed = Pixel(300, 0), enemyAnchor = Some(Pixel(200, 0)),
-      centroid = Pixel(-100, 0), minDistTiles = 12.0) == Pixel(584, 0))
+      centroid = Pixel(-100, 0), minDistTiles = 13.0) == Pixel(616, 0))
     // outside the ring: anchored apex stands
     assert(FormationStandard.anchoredApexAdvance(
       previous = Some(Pixel(0, 0)), computed = Pixel(500, 0), enemyAnchor = Some(Pixel(-500, 0)),
-      centroid = Pixel(-100, 0), minDistTiles = 12.0) == Pixel(0, 0))
+      centroid = Pixel(-100, 0), minDistTiles = 13.0) == Pixel(0, 0))
   }
 
   test("frozen placements never move except rigid standoff translation (owner order 2026-12-29)") {

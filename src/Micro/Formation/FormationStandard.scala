@@ -198,7 +198,7 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
       // pack, the formation ANCHORS at its first apex - slots
       // never advance toward the enemy (the face still rotates
       // to the enemy anchor every rebuild), and an enemy anchor
-      // closing inside twelve tiles pushes the anchored apex
+      // closing inside thirteen tiles pushes the anchored apex
       // back out to the ring (constant standoff). Supersedes
       // the same-day velocity cap + dressed gate, both of which
       // still let the carpet jump forward in practice.
@@ -436,7 +436,7 @@ object FormationStandard {
     * jump forward in practice - the pack now anchors.) */
   val slotAnchorCapEval: Double = 1.5
   val slotAnchorMinSquadSize: Int = 3
-  val slotAnchorMinDistTiles: Double = 12.0
+  val slotAnchorMinDistTiles: Double = 13.0
 
   /** Slot-anchor kernel (pure flags for the suite). */
   def slotAnchorApplies(medoidCombatEval: Double, squadSize: Int): Boolean =
