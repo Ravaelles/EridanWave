@@ -223,8 +223,16 @@ object BeCorsair {
           case None => overlords
         }
         val close = pool.filter(_.pixelDistanceSquared(unit.pixel) <= 6 * 6 * 32 * 32)
-        if (close.nonEmpty) Maff.minBy(close)(o => (-o.woundPercent(), o.pixelDistanceSquared(unit.pixel)))
-        else Maff.minBy(pool)(_.pixelDistanceSquared(unit.pixel))
+        val pick =
+          if (close.nonEmpty) Maff.minBy(close)(o => (-o.woundPercent(), o.pixelDistanceSquared(unit.pixel)))
+          else Maff.minBy(pool)(_.pixelDistanceSquared(unit.pixel))
+        // Memory expires on the successful re-hunt (review fix):
+        // the spacing preference shapes THIS pick only - a stale
+        // fled point held for the whole game dragged corsairs
+        // cross-map past close wounded overlords long after the
+        // flee. A fresh flee writes a fresh memory.
+        if (pick.isDefined) lastFledPixelByUnit.remove(unit.id)
+        pick
       }
     }
   }
@@ -289,7 +297,9 @@ object BeCorsair {
     if (fleeLatched(unit.id, nearestThreatTiles, triggerTiles) && focus.exists(f => unit.pixel.pixelDistance(f) > 0)) {
       // Remember the prey fled from (re-hunt spacing): the next
       // overlord pick prefers ground at least rehuntMinTiles away.
-      orderedTarget(unit).filter(_.alive).foreach(t => lastFledPixelByUnit(unit.id) = t.pixel)
+      // Overlord targets only (review fix): a mutalisk flee must
+      // not contaminate the overlord pool's spacing memory.
+      orderedTarget(unit).filter(t => t.alive && Zerg.Overlord(t)).foreach(t => lastFledPixelByUnit(unit.id) = t.pixel)
       val ringPx = unit.pixel.pixelDistance(focus.get) + fleeOrbitMarginPx
       val goal = orderedTarget(unit).filter(_.alive).map(_.pixel)
         .orElse(unit.agent.destinationFinal.pixel)
