@@ -83,7 +83,6 @@ function summarize(rows) {
     const wins = rs.filter((r) => WIN.has(r.result)).length;
     const losses = rs.filter((r) => LOSS.has(r.result)).length;
     const decided = wins + losses;
-    const frames = rs.map((r) => r.frames).filter((f) => typeof f === "number");
     // Form of the last 5 runs, oldest first: V = win, X = loss,
     // · = undecided (TIMEOUT / NOATTACH / UNKNOWN).
     const last5 = rs.slice(-5).map((r) =>
@@ -99,9 +98,6 @@ function summarize(rows) {
       winPct: decided > 0 ? (100 * wins / decided) : null,
       last5,
       last5Pct: last5Decided > 0 ? (100 * last5Wins / last5Decided) : null,
-      avgFrames: frames.length > 0
-        ? Math.round(frames.reduce((a, b) => a + b, 0) / frames.length)
-        : null,
       last: rs[rs.length - 1].result,
       lastDate: rs[rs.length - 1].date,
     };
@@ -127,13 +123,20 @@ function fmt(v) {
   return v === null || v === undefined ? "–" : String(v);
 }
 
+/* Date-only display (owner order 2026-12-29): recorded stamps are
+ * full ISO instants; the tables read the calendar day. */
+function fmtDate(v) {
+  return v === null || v === undefined ? "–" : String(v).slice(0, 10);
+}
+
 /* Display name only (owner order 2026-12-29): strip the repo path
  * prefixes writers record, so the tables read bare map names.
  * Grouping keys keep the raw recorded map value. */
 function cleanMapName(map) {
   return String(map ?? "")
     .replace(/^maps\/ums\/rav\//, "")
-    .replace(/^ums\/rav\//, "");
+    .replace(/^ums\/rav\//, "")
+    .replace(/^(protoss|terran|zerg)\//i, "");
 }
 
 /* ---------- TABLE ---------- */
@@ -158,8 +161,7 @@ function renderSummary(rows) {
       `<td class="num">${s.losses}</td>` +
       `<td class="winrate">${winBar(s.winPct)}</td>` +
       `<td class="form">${formHtml(s.last5)}</td>` +
-      `<td class="num">${escapeHtml(fmt(s.avgFrames))}</td>` +
-      `<td class="result">${escapeHtml(s.last)}</td><td>${escapeHtml(s.lastDate)}</td>`;
+      `<td class="result">${escapeHtml(s.last)}</td><td>${escapeHtml(fmtDate(s.lastDate))}</td>`;
     tb.appendChild(tr);
   }
 }
@@ -204,9 +206,9 @@ function renderRuns(rows) {
     const tr = document.createElement("tr");
     tr.className = WIN.has(r.result) ? "win" : (LOSS.has(r.result) ? "loss" : "other");
     tr.innerHTML =
-      `<td>${escapeHtml(r.date)}</td><td>${escapeHtml(cleanMapName(r.map))}</td><td class="result">${escapeHtml(r.result)}</td>` +
+      `<td>${escapeHtml(fmtDate(r.date))}</td><td>${escapeHtml(cleanMapName(r.map))}</td><td class="result">${escapeHtml(r.result)}</td>` +
       `<td class="num">${fmtNum(r.frames)}</td><td class="num">${fmtNum(r.killed)}</td>` +
-      `<td class="num">${fmtNum(r.lost)}</td><td class="num">${fmtNum(r.times_hit)}</td>` +
+      `<td class="num">${fmtNum(r.lost)}</td><td class="num times-hit">${fmtNum(r.times_hit)}</td>` +
       `<td class="num">${fmtNum(r.duration_s)}</td>` +
       `<td class="actions"><button class="trash" title="Remove this run from the dashboard" ` +
       `data-key="${encodeRunKey(runKey(r))}">\u{1F5D1}</button></td>`;
@@ -285,6 +287,7 @@ function storedMode() {
 
 function setMode(mode) {
   MODE = mode === "ladder" ? "ladder" : "ums";
+  document.body.dataset.mode = MODE;
   try { localStorage.setItem(MODE_KEY, MODE); } catch (e) { /* private mode: the toggle still works for the session */ }
   document.querySelector("#mode-ums").classList.toggle("active", MODE === "ums");
   document.querySelector("#mode-ladder").classList.toggle("active", MODE === "ladder");

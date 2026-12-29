@@ -81,7 +81,7 @@ row = {
     "map": map_name,
     "enemy": enemy,
     "result": result,
-    "frames": number(r"Exiting after game end at frame (\d+)", debug),
+    "frames": number(r"Exiting after game end at frame (\d+)", log) or number(r"Exiting after game end at frame (\d+)", debug),
     "killed": number(r"Killed:\s*(\d+)", log),
     "lost": number(r"Lost:\s*(\d+)", log),
     "times_hit": number(r"Times hit:\s*(\d+)", log),

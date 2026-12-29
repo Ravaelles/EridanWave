@@ -411,7 +411,7 @@ run_one() {
     *) LOSSES=$((LOSSES + 1)) ;;
   esac
   local frame
-  frame="$(grep -ao "Exiting after game end at frame [0-9]*" out/wine/WINE_DEBUG 2>/dev/null | grep -ao "[0-9]*$" | tail -1)"
+  frame="$(grep -ao "Exiting after game end at frame [0-9]*" out/wine/WINE_LOG out/wine/WINE_DEBUG 2>/dev/null | grep -ao "[0-9]*$" | tail -1)"
   if [ -z "${frame:-}" ]; then
     # Same short-game gap as ums-smoke.sh: no exit line before the
     # 120f SessionExit gate, so report the last debug frame.
