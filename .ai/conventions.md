@@ -233,3 +233,12 @@ machinery and fix nothing retroactively.
     "all green" and must never be reported as such. Owner order
     2026-12-28, after a 2W/4L smoke run was reported as PASS
     without flagging the defeats.
+48. **A failing UMS Smoke test is analyzed, never shrugged off.**
+    Any smoke map that stops passing gets a mechanism diagnosis
+    from the run logs before anything else ships - the cause is
+    usually a recent change, so name the regressing commit or
+    mechanism explicitly. If a genuine attempt finds no correct
+    working solution (or the cause stays unclear), the owner
+    must be notified with the data - map, result, and mechanism
+    evidence - instead of shipping on top of the failure.
+    Owner order 2026-12-29.
