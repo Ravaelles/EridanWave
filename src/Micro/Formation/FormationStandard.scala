@@ -182,22 +182,17 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
         With.units.enemy.view.filter(e => e.likelyStillThere && e.unitClass.isWarrior).map(_.pixel).toSeq,
         radiusPx = FormationStandard.enemyAnchorRadiusPx)
       val apexI = Maff.minBy(goalPathTiles.indices)(i => scoreApex(i, goalPathTiles(i)))
-      apex      = if (style == FormationStyleDisengage) apexI.map(goalPathTiles(_).center).getOrElse(goal)
-        else {
+      apex      = enemyMean match {
+        case Some(meanPx) if style != FormationStyleDisengage =>
+          val gapPx = vanguardCentroid.pixelDistance(meanPx)
           // Bearing from the pack CENTROID (smooth mean), not the
           // vanguard exemplar pixel: the exemplar flips identity
           // between front units as they shuffle, swinging the apex
           // bearing by tens of degrees between rebuilds and rotating
           // the whole arc (temp-log station jumps 31% of samples).
-          // Anchor priority (owner order 2026-12-28): enemy mean,
-          // else nearest known target, else scouted enemy origin -
-          // a real enemy bearing from frame 0 (16Drag_v_16Drag
-          // spawn arc sat ~70 degrees off until the mean flipped
-          // in at f25-36; goal-path fallback apex carried the error).
-          val anchor = FormationStandard.apexAnchorPixel(enemyMean, targetNear.map(_.pixel), threatOrigin)
-          val gapPx = vanguardCentroid.pixelDistance(anchor)
-          FormationStandard.apexPointAtRadius(anchor, group.centroidGround, math.max(gapPx - 32.0, 96.0)).walkablePixel
-        }
+          FormationStandard.apexPointAtRadius(meanPx, group.centroidGround, math.max(gapPx - 32.0, 96.0)).walkablePixel
+        case _ => apexI.map(goalPathTiles(_).center).getOrElse(goal)
+      }
       face      = enemyMean.orElse(targetNear.map(_.pixel)).getOrElse(?(
         style == FormationStyleDisengage,
         vanguardCentroid,
@@ -408,14 +403,6 @@ object FormationStandard {
    */
   def apexPointAtRadius(anchor: Pixel, from: Pixel, radiusPx: Double): Pixel =
     anchor.radiateRadians(anchor.radiansTo(from), radiusPx)
-
-  /** Apex anchor priority (pure pixels for the suite, owner order
-    * 2026-12-28): enemy-mean when the local centroid exists, else
-    * the nearest known target, else the scouted enemy origin -
-    * always a real enemy bearing, never the goal-path fallback
-    * point (which rotated the spawn arc until the mean appeared). */
-  def apexAnchorPixel(enemyMean: Option[Pixel], targetNear: Option[Pixel], threatOrigin: Pixel): Pixel =
-    enemyMean.orElse(targetNear).getOrElse(threatOrigin)
 
   /** Rect-vs-blocked-tiles (pure numbers for the suite): whether
     * the half-open pixel rect [x0,x1)x[y0,y1) overlaps any tile
