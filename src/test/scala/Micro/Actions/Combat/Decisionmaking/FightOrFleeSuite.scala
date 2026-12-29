@@ -144,8 +144,13 @@ class FightOrFleeSuite extends AnyFunSuite {
     // instead of re-engaging alone the moment the stampers'
     // density thins or their own latch releases.
     assert(FightOrFlee.retreatForcedFresh(lastForcedFrame = 10480, frame = 10480))
-    assert(FightOrFlee.retreatForcedFresh(lastForcedFrame = 10480, frame = 10480 + FightOrFlee.retreatLatchFrames))
-    assert( ! FightOrFlee.retreatForcedFresh(lastForcedFrame = 10480, frame = 10480 + FightOrFlee.retreatLatchFrames + 1))
+    assert(FightOrFlee.retreatForcedFresh(lastForcedFrame = 10480, frame = 10480 + FightOrFlee.retreatLatchFrames - 1))
+    assert( ! FightOrFlee.retreatForcedFresh(lastForcedFrame = 10480, frame = 10480 + FightOrFlee.retreatLatchFrames))
+    // Flip scope (review fix): inside the band + threats remain
+    assert(FightOrFlee.retreatForcedApplies(distToMedoidTiles = 10.0, threatsRemain = true))
+    assert(FightOrFlee.retreatForcedApplies(distToMedoidTiles = 0.0, threatsRemain = true))
+    assert( ! FightOrFlee.retreatForcedApplies(distToMedoidTiles = 10.1, threatsRemain = true))
+    assert( ! FightOrFlee.retreatForcedApplies(distToMedoidTiles = 0.0, threatsRemain = false))
     assert( ! FightOrFlee.retreatForcedFresh(lastForcedFrame = Int.MinValue, frame = 10480))
   }
 

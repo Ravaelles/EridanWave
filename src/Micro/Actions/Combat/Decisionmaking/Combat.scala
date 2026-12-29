@@ -324,7 +324,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     hasSpacetimeToPoke    = framesToPokeTarget.exists(_ < framesUntilShot) && unit.agent.perch.pixel.forall(p => ! unit.matchups.threats.exists(t => t.inRangeToAttack(unit, p.project(t.pixel, 16))))
     lazy val safePassage  = unit.matchups.ignorant || unit.topSpeedTransported >= 0.9 * group.meanTopSpeed && unit.matchups.pixelsToThreatRange.forall(_ > 32 * ?(unit.agent.receivedPushPriority() < TrafficPriorities.Bump, 2, 16))
 
-    val squadRetreatForced = unit.squad.exists(s => FightOrFlee.retreatForcedFresh(s.retreatForcedFrame, With.frame))
+    val squadRetreatForced = unit.squad.exists(s => FightOrFlee.retreatForcedFresh(Combat.squadRetreatForcedFrame(s), With.frame))
 
     // Volley refresh (owner order 2026-12-28, 1Drag_v_1Drag audit):
     // track lastFrameStartingAttack by CHANGE, not by equality
@@ -420,14 +420,26 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       fightStartFrame = Int.MinValue
     }
 
+    var stampSquad: Option[Squad] = None
     unit.squad.foreach(squad => {
       if (technique == Flee) {
         val mates = squad.units.view.filter(u => u.alive && u.id != unit.id).toSeq
         val within10 = mates.count(u => unit.pixelDistanceEdge(u) <= FightOrFlee.retreatPropagationTiles * 32)
-        if (FightOrFlee.retreatPropagates(within10, squad.units.size)) squad.retreatForcedFrame = With.frame
-      } else if (technique == Fight && squadRetreatForced
-        && ! FightOrFlee.holdsGround(unit)) {
+        if (FightOrFlee.retreatPropagates(within10, squad.units.size)) stampSquad = Some(squad)
+      } else if ((technique == Fight || technique == Walk) && squadRetreatForced
+        && ! FightOrFlee.holdsGround(unit)
+        // Scoped flip (review fix 2026-12-29): only hulls inside
+        // the same ten-tile band around the medoid flip, only
+        // while threats actually remain - a distant fragment
+        // never flees a stamp it cannot see, and the stamp
+        // releases when the fight is gone instead of expiring
+        // on a timer (herd flap on one frame).
+        && Combat.squadMedoid(squad, excludeIds = Set(unit.id)).exists(medoid =>
+          FightOrFlee.retreatForcedApplies(
+            distToMedoidTiles = unit.pixelDistanceEdge(medoid) * Maff.inv32,
+            threatsRemain = unit.matchups.threats.exists(_.canAttack(unit))))) {
         technique = Flee
+        stampSquad = Some(squad)
       }
     })
 
@@ -512,6 +524,11 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // transitions are resolved, so the posture read is this
     // frame's, not last perform's sampled at perform() entry.
     updateSettleClock()
+
+    // Stamp lands only on the FINAL technique (review fix): a
+    // hull that selected Flee but transitioned to Fallback/
+    // Abuse must not stamp a phantom forced retreat.
+    if (technique == Flee) stampSquad.foreach(_.retreatForcedFrame = With.frame)
 
     if (technique == Walk       && walk())        return
     if (technique == Aim        && aim())         return
@@ -1551,6 +1568,24 @@ object Combat {
     * one vintage per frame, never frame-to-frame latched. */
   private var medoidMemoFrame: Int = Int.MinValue
   private val medoidMemo = scala.collection.mutable.HashMap.empty[(Squad, Set[Int]), Option[FriendlyUnitInfo]]
+
+  /** Forced-retreat stamp snapshot (review fix 2026-12-29):
+    * one vintage per frame for every hull in the squad - the
+    * first read this frame freezes each squad's stamp frame,
+    * stamps written mid-tick by earlier hulls apply from the
+    * next frame, exactly like the technique vintage discipline
+    * (the old read-at-perform-start let later hulls honor a
+    * same-tick stamp earlier hulls could not see). */
+  private var forcedStampMemoFrame: Int = Int.MinValue
+  private val forcedStampMemo = scala.collection.mutable.HashMap.empty[Squad, Int]
+
+  def squadRetreatForcedFrame(squad: Squad): Int = {
+    if (forcedStampMemoFrame != With.frame) {
+      forcedStampMemoFrame = With.frame
+      forcedStampMemo.clear()
+    }
+    forcedStampMemo.getOrElseUpdate(squad, squad.retreatForcedFrame)
+  }
 
   def squadMedoid(squad: Squad, excludeIds: Set[Int] = Set.empty): Option[FriendlyUnitInfo] = {
     if (medoidMemoFrame != With.frame) {

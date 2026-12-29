@@ -793,7 +793,17 @@ object FightOrFlee extends Action {
     * still forced out with the squad instead of re-engaging alone
     * the moment the stampers' density thins. */
   def retreatForcedFresh(lastForcedFrame: Int, frame: Int): Boolean =
-    lastForcedFrame >= frame - retreatLatchFrames
+    lastForcedFrame > frame - retreatLatchFrames
+
+  /** Forced-flip scope kernel (pure tiles/flags for the suite,
+    * review fix 2026-12-29): a stamped squadmate only flips
+    * this hull to Flee when the hull is inside the same
+    * ten-tile band around the medoid (a distant fragment never
+    * flees a stamp it cannot see) and threats actually remain
+    * (the stamp releases early when the fight is gone instead
+    * of expiring on a timer). */
+  def retreatForcedApplies(distToMedoidTiles: Double, threatsRemain: Boolean): Boolean =
+    threatsRemain && distToMedoidTiles <= retreatPropagationTiles
 
   /** Melee-parity stand kernel (pure counts for the suite): a melee
     * warrior stands when local enemy melee outnumbers friendly
