@@ -43,6 +43,17 @@ object AirFlee {
     bufferTiles: Double = 2.0): Double =
     math.max(marginTiles(wound01, lowTiles, highTiles), worstReachTiles + bufferTiles)
 
+  /** Signed clearance to a standoff distance, in pixels (pure
+    * numbers for the suite, owner order 2026-12-28): positive =
+    * inside the standoff (flee trigger and travel needed),
+    * negative = already clear. Callers score penetration with it
+    * and fly exactly the positive part - the hull ends AT the
+    * standoff from the foe, not a full margin beyond where it
+    * stood (travel-margin destinations flung eyes far behind
+    * their own army in PvT traces). */
+  def clearancePx(targetTiles: Double, distTiles: Double): Double =
+    (targetTiles - distTiles) * 32.0
+
   /** Centroid of the threats, single or many: one answer, no convergence split. */
   def focus(threats: Seq[Pixel]): Option[Pixel] =
     if (threats.isEmpty) None else Some(Maff.centroid(threats))

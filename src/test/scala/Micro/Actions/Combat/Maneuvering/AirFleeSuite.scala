@@ -50,6 +50,16 @@ class AirFleeSuite extends AnyFunSuite {
     assert(tilted.x > own.x && tilted.y > own.y, s"natural weight did not tilt the run: $tilted")
   }
 
+  test("clearance is signed distance to the standoff, not travel from own ground (owner order 2026-12-28)") {
+    // PvT observer traces: travel-margin flees ended a full margin
+    // behind own army. Clearance-based flight ends AT the target
+    // distance from the foe: travel = positive part only.
+    assert(AirFlee.clearancePx(14.0, 11.0) == 96.0)
+    assert(AirFlee.clearancePx(14.0, 14.0) == 0.0)
+    assert(AirFlee.clearancePx(14.0, 20.0) == -192.0)
+    assert(AirFlee.clearancePx(6.0, 3.0) == 96.0)
+  }
+
   test("focus and flee point are the shipped centroid reads") {
     assert(AirFlee.focus(Seq.empty).isEmpty)
     assert(AirFlee.focus(Seq(Pixel(100, 100), Pixel(300, 100))).contains(Pixel(200, 100)))

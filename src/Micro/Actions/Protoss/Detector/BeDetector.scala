@@ -418,16 +418,27 @@ object BeDetector {
     // hit this cloaked eye (no detection coverage) must not flee it.
     val foes = With.units.enemy.view.filter(e =>
       e.alive && e.likelyStillThere && e.canAttack(unit)).toSeq
-    val marginTiles = AirFlee.reachMarginTiles(
+    if (foes.isEmpty) return false
+
+    val worstReachTiles = foes.map(_.pixelRangeAgainst(unit) * Maff.inv32).reduceOption(_ max _).getOrElse(0.0)
+    val targetTiles = AirFlee.reachMarginTiles(
       unit.woundPercent(),
       marginLowTiles,
       marginHighTiles,
-      foes.map(_.pixelRangeAgainst(unit) * Maff.inv32).reduceOption(_ max _).getOrElse(0.0))
-    AirFlee.fleeScored(
+      worstReachTiles)
+    // Clearance trigger + travel (owner order 2026-12-28, PvT
+    // traces f18879+: 12-tile trigger with margin-as-travel dest
+    // flung the eye a full margin behind its own army, then Spot
+    // yo-yoed it back): fire only inside the standoff distance,
+    // fly exactly the clearance to it - the eye ends between
+    // army and foe at standoff, giving +sight instead of hiding.
+    val nearestFoeTiles = foes.map(unit.pixelDistanceCenter(_) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+    val travelPx = math.max(0.0, AirFlee.clearancePx(targetTiles, nearestFoeTiles))
+    travelPx > 0.0 && AirFlee.fleeScored(
       unit.pixel,
-      foes.map(t => (t.pixel, AirFlee.triggerTiles * 32.0 - unit.pixelDistanceCenter(t.pixel))),
+      foes.map(t => (t.pixel, AirFlee.clearancePx(targetTiles, unit.pixelDistanceCenter(t.pixel) * Maff.inv32))),
       _ > 0.0,
-      marginTiles * 32.0,
+      travelPx,
       With.mapPixelWidth,
       With.mapPixelHeight,
       awayWeight = fleeAwayWeight,
@@ -458,17 +469,29 @@ object BeDetector {
     val hunter = Maff.minBy(With.units.enemy.view.filter(e =>
       e.alive && e.likelyStillThere && e.isAny(Zerg.Scourge, Zerg.Mutalisk, Terran.Wraith, Protoss.Corsair)))(
       _.pixelDistanceCenter(unit.pixel))
-    hunter.exists(hunter =>
-      if (shouldFleeHunters(detectorTiles, unit.pixelDistanceCenter(hunter.pixel) * Maff.inv32, detectorVisible)) {
-        claimMove(unit,
+    hunter.exists(hunter => {
+      val hunterTiles = unit.pixelDistanceCenter(hunter.pixel) * Maff.inv32
+      if ( ! shouldFleeHunters(detectorTiles, hunterTiles, detectorVisible)) false
+      else {
+        // Clearance travel (owner order 2026-12-28): gain only the
+        // standoff distance from the hunter, not a full margin of
+        // retreat - same destination semantics as fleeAttackers.
+        val targetTiles = AirFlee.reachMarginTiles(
+          unit.woundPercent(),
+          marginLowTiles,
+          marginHighTiles,
+          hunter.pixelRangeAgainst(unit) * Maff.inv32)
+        val travelPx = math.max(0.0, AirFlee.clearancePx(targetTiles, hunterTiles))
+        travelPx > 0.0 && claimMove(unit,
           CornerAntiStuckGuard.guard(
             AirFlee.blendDest(unit.pixel, hunter.pixel,
-              AirFlee.marginTiles(unit.woundPercent(), marginLowTiles, marginHighTiles) * 32.0,
+              travelPx,
               fleeAwayWeight, fleeAnchors(unit)),
             With.mapPixelWidth,
             With.mapPixelHeight),
           "ObserverFleeHunters")
-      } else false)
+      }
+    })
   }
 
   /** Detected eye (EriWave2 fleeDetected): with the watch already
