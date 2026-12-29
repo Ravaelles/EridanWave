@@ -239,6 +239,30 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! ready(isReaver = false))
   }
 
+  test("a ready unhit reaver with an ally shoulder-to-shoulder and no enemy in range stands even foremost (owner order 2026-12-29)") {
+    // BetaStar trace GAME_BFD717E5: a healthy ready Reaver was
+    // retreat-hopped into its shuttle (Hop f16370/f16562, shuttle
+    // Hover/Park far off the fight f16405+) instead of shelling.
+    // ReaverReady already covers wound==0 + not-foremost; this
+    // kernel drops the frontness term in exchange for explicit
+    // safety terms: not under attack and no enemy weapon in range.
+    def stand(isReaver: Boolean = true, shieldWound: Int = 3, cooldownLeft: Int = 0, hasScarabs: Boolean = true,
+              underAttack: Boolean = false, enemyInRange: Boolean = false, nearestAlly: Double = 1.0): Boolean =
+      FightOrFlee.reaverStandApplies(isReaver, shieldWound, cooldownLeft, hasScarabs, underAttack, enemyInRange, nearestAlly)
+    assert(FightOrFlee.reaverStandMaxShieldWound == 3)
+    assert(FightOrFlee.reaverStandAllyTiles == 1.0)
+    assert(stand())
+    assert(stand(shieldWound = 0))
+    assert(stand(nearestAlly = 0.0))
+    assert( ! stand(shieldWound = 4))
+    assert( ! stand(cooldownLeft = 1))
+    assert( ! stand(hasScarabs = false))
+    assert( ! stand(underAttack = true))
+    assert( ! stand(enemyInRange = true))
+    assert( ! stand(nearestAlly = 1.1))
+    assert( ! stand(isReaver = false))
+  }
+
   test("a squad with a reaver five to twenty tiles behind its centroid waits for it") {
     // Owner order 2026-12-24: centroid-to-nearest-reaver beyond
     // five tiles but inside twenty - the pack pulls back onto its

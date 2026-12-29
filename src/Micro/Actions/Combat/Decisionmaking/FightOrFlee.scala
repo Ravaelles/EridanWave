@@ -111,6 +111,18 @@ object FightOrFlee extends Action {
     // seam. Scarabless already decided false above.
     decide(true,  "ReaverReady", () => reaverReady(u))
 
+    // Reaver stand (owner order 2026-12-29, BetaStar trace
+    // GAME_BFD717E5): a near-whole, ready Reaver that nothing is
+    // shooting at and no enemy weapon reaches, with a friendly
+    // combat unit within one tile, does not retreat - even as
+    // the foremost hull (ReaverReady's frontness term stood it
+    // down, judgment fled, Retreat hailed the shuttle and the
+    // gun left the fight as cargo while the shuttle Hover/Parked
+    // far off). Sits below ReaverReady: stricter safety terms,
+    // looser shield/frontness terms. Scarabless already decided
+    // false above.
+    decide(true,  "ReaverStand", () => reaverStand(u))
+
     // Rich-army hold (owner order 2026-12-23): at the no-retreat
     // resource lines the army stands and fights (scale 0 in
     // JudgmentModifiers; this decide takes the hull-level half).
@@ -378,17 +390,20 @@ object FightOrFlee extends Action {
     * combat unit toward the enemy (its nearest-enemy distance is
     * at least the closest ally's - ties hold the line together).
     *
-    * Reaver mechanism matrix (review fix - five mechanisms, one
+    * Reaver mechanism matrix (review fix - six mechanisms, one
     * family): ReaverHold decide (shields whole, ally <=4t, no
     * enemy <=15t ground/air); ReaverBackline decide (wound<=17,
     * cd<=5, behind centroid vs enemy main); ReaverReady decide
     * (wound==0, cd==0, ally<=1t, not foremost - NOT a subset of
-    * Backline, different geometry term); ReaverAlwaysAttackInRange
+    * Backline, different geometry term); ReaverStand decide
+    * (wound<=3, cd==0, ally<=1t, not attacked, no enemy weapon in
+    * range - safety terms traded for Ready's frontness term);
+    * ReaverAlwaysAttackInRange
     * (fires ready scarabs at hittable enemies <=7.9t even while
     * retreating, wound<=30); JudgmentModifiers retreat bonus
     * (wound<=15, cd==0, no >5-range enemy <=14t, battle scale).
     * Hard decides share Combat guards (Fallback + retreat latch
-    * read Hold/Backline/Ready); soft scale and AAIR compose. */
+    * read Hold/Backline/Ready/Stand); soft scale and AAIR compose. */
   def reaverReadyApplies(isReaver: Boolean, shieldWound: Int, cooldownLeft: Int, hasScarabs: Boolean,
                          nearestFriendlyCombatTiles: Double, reaverDistToEnemyTiles: Double,
                          minFriendlyCombatDistToEnemyTiles: Double): Boolean =
@@ -432,6 +447,49 @@ object FightOrFlee extends Action {
       minFriendlyCombatDistToEnemyTiles = combatAllies
         .map(nearestEnemyEdgeTiles)
         .reduceOption(_ min _).getOrElse(Double.PositiveInfinity))
+  }
+
+  /** Reaver-stand lines (owner order 2026-12-29): near-whole
+    * shields, cycle exactly ready, nobody shooting at the hull
+    * and no enemy weapon in range of it, with a friendly combat
+    * unit within one tile. Looser shield line than ReaverReady
+    * (<=3, not ==0), and the frontness term is traded for the
+    * explicit safety terms: when nothing can hit the hull this
+    * frame, being the foremost hull costs nothing - a retreat
+    * here only converts a ready gun into shuttle cargo (BetaStar
+    * trace GAME_BFD717E5: healthy Reaver Hop-hoisted f16370/
+    * f16562 while the shuttle Hover/Parked far off f16405+). */
+  val reaverStandMaxShieldWound: Int = 3
+  val reaverStandAllyTiles: Double = 1.0
+
+  /** Reaver-stand kernel (pure numbers/flags for the suite). */
+  def reaverStandApplies(isReaver: Boolean, shieldWound: Int, cooldownLeft: Int, hasScarabs: Boolean,
+                         underAttack: Boolean, enemyInRange: Boolean,
+                         nearestFriendlyCombatTiles: Double): Boolean =
+    isReaver && hasScarabs && shieldWound <= reaverStandMaxShieldWound && cooldownLeft == 0 &&
+      ! underAttack && ! enemyInRange &&
+      nearestFriendlyCombatTiles <= reaverStandAllyTiles
+
+  /** Reaver-stand seam (shared with Combat's Fallback guard and
+    * holdsGround). Cheap gates first like reaverReady: wounded,
+    * cooling or scarabless hulls pay no scans. `underAttack`
+    * folds engagedUpon with an inbound scarab (either means the
+    * hull is being shot at); `enemyInRange` reads threatsInRange
+    * - an enemy whose weapon reaches the hull this frame - so
+    * enemies outranged by our scarab never veto the stand. */
+  def reaverStand(unit: FriendlyUnitInfo): Boolean = {
+    if ( ! Protoss.Reaver(unit)) return false
+
+    if (unit.shieldWound > reaverStandMaxShieldWound || unit.cooldownLeft > 0 || unit.scarabs <= 0) return false
+
+    reaverStandApplies(
+      isReaver = true,
+      shieldWound = unit.shieldWound,
+      cooldownLeft = unit.cooldownLeft,
+      hasScarabs = true,
+      underAttack = unit.matchups.engagedUpon || unit.matchups.targetedByScarab,
+      enemyInRange = unit.matchups.threatsInRange.nonEmpty,
+      nearestFriendlyCombatTiles = nearestFriendlyCombatTiles(unit))
   }
 
   /** Reaver-backline seam (shared with Combat's Fallback guard). */
@@ -604,13 +662,13 @@ object FightOrFlee extends Action {
   /** Never-retreat holds (owner order 2026-12-28, review): the
     * single disjunction every "do not complete a retreat" gate
     * reads - static commit, home last line, rich-army hold, the
-    * three Reaver holds, building suicide, and ordered
+    * four Reaver holds, building suicide, and ordered
     * `canFlee=false` stands. Consumers: the retreat latch's
     * committed term and the squad global-retreat propagation
     * exemption (one home, so a new doctrine joins once). */
   def holdsGround(unit: FriendlyUnitInfo): Boolean =
     committedToStatic(unit) || homeLastLine(unit) || richArmyHold(unit) || crushHold(unit) ||
-      reaverReady(unit) || reaverHold(unit) || reaverBackline(unit) ||
+      reaverReady(unit) || reaverStand(unit) || reaverHold(unit) || reaverBackline(unit) ||
       suicideVsBuilding(unit) || ! unit.intent.canFlee
 
   /** No-retreat crush seam (owner order 2026-12-29): both global
