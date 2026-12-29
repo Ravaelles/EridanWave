@@ -250,6 +250,16 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   }
   protected def pushThrough           : Boolean = shouldEngage && unit.formationEngage.isDefined && ! unit.flying &&
     ((nudged && nudgedTowards) || settleBeforeContact)
+  // Slot hold (owner order 2026-12-29): dressed hulls stay on
+  // their slot through travelToStation (fires in range, stands
+  // otherwise) instead of charge() attack-moving off the moment
+  // they arrive - the FormUp loop. Env ERIDANWAVE_SLOT_HOLD=0
+  // restores pure charge.
+  protected def slotHoldNow           : Boolean =
+    Combat.slotHoldApplies(
+      hasStation = unit.agent.station.pixel.isDefined,
+      stationDistPx = unit.agent.station.pixel.map(unit.pixelDistanceCenter).getOrElse(Double.PositiveInfinity),
+      enabled = Combat.slotHoldEnabled)
   protected def ground10              : Double  = ?(unit.flying, 0, 1)
   protected def shouldRetreat         : Boolean = techniqueIs(Fallback, Flee, Excuse)
   protected def shouldEngage          : Boolean = techniqueIs(Fight, Abuse, Scavenge)
@@ -1246,7 +1256,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         // the dragoon ball until a dragoon actually engages -
         // no solo charges into fire while the guns reposition.
         reposition()
-      } else if ((pushThrough || ((localSkimBehind || slowApproachNow) && unit.formationEngage.isDefined)) && ! buildingBreak && ! Combat.crushFormationNow) {
+      } else if ((pushThrough || (slotHoldNow && unit.formationEngage.isDefined) || ((localSkimBehind || slowApproachNow) && unit.formationEngage.isDefined)) && ! buildingBreak && ! Combat.crushFormationNow) {
         // Weaker-army hold rides the same slot pull (owner order
         // 2026-12-28): locally behind, hulls dress to formation
         // slots and fire from them, letting the enemy close -
@@ -1511,6 +1521,19 @@ object Combat {
   def packLeashApplies(eligible: Boolean, distToMedoidTiles: Double, behindMedoidTiles: Double): Boolean =
     eligible && ! distToMedoidTiles.isInfinity &&
       distToMedoidTiles > packLeashTiles && behindMedoidTiles > packLeashTiles
+
+  /** Slot-hold kernel (pure numbers/flags for the suite, owner
+    * order 2026-12-29): a hull sitting on its assigned slot
+    * (inside the travel deadband) holds the slot through
+    * travelToStation instead of charge() attack-moving off it
+    * the moment it dresses - the FormUp loop owner-replayed on
+    * 15Drag_v_16Drag (dress a step, charge out, dress back).
+    * @ab ERIDANWAVE_SLOT_HOLD (manual env arms; =0 restores charge) */
+  lazy val slotHoldEnabled: Boolean =
+    ! scala.sys.env.get("ERIDANWAVE_SLOT_HOLD").exists(_ == "0")
+
+  def slotHoldApplies(hasStation: Boolean, stationDistPx: Double, enabled: Boolean): Boolean =
+    enabled && hasStation && stationDistPx <= travelSlotDeadbandPx
 
   /** Point-blank shot-first kernel (pure flags for the suite,
     * owner order 2026-12-29): a threat already inside our

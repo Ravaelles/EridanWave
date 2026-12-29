@@ -398,6 +398,23 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! leash(dist = 8.0, behind = 0.5))
   }
 
+  test("a dressed hull holds its slot instead of charging out of formation (owner order 2026-12-29)") {
+    // 15Drag_v_16Drag owner replay: the moment a hull dresses
+    // near its slot, engage()'s charge() attack-moves it off
+    // toward the enemy - FormUp loops without ever stopping.
+    // The hold: station defined and hull inside the travel
+    // deadband -> travelToStation owns the frame (fires in
+    // range, stands otherwise) instead of charge().
+    def hold(hasStation: Boolean = true, distPx: Double = 16.0, enabled: Boolean = true): Boolean =
+      Combat.slotHoldApplies(hasStation, distPx, enabled)
+    assert(Combat.travelSlotDeadbandPx == 16.0)
+    assert(hold())
+    assert(hold(distPx = 0.0))
+    assert( ! hold(distPx = 16.1))
+    assert( ! hold(hasStation = false))
+    assert( ! hold(enabled = false))
+  }
+
   test("a point-blank ready shot fires before the abuse spacing step-off (owner order 2026-12-29)") {
     // Iron Bot trace GAME_04FD82B1 f11435-11635: dragoons circled
     // SCVs/Vultures at <1 tile for ~470 frames without firing -
