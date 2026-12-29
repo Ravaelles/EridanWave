@@ -16,6 +16,18 @@ class LurkerCannonDefenseSuite extends AnyFunSuite {
     assert(LurkerCannonDefense.lurkerCannonsWanted(detectedLurkers = 8) == 2)
   }
 
+  test("a held natural with a pylon is the defense base; otherwise the threatened base (owner order 2026-12-29)") {
+    // Cannons go to the choke of the base we mean to hold: with
+    // a powered natural the natural's choke is the line (never
+    // build in main around it); with no natural - or one without
+    // a pylon to power the guns - the threatened-base pick (the
+    // main, when it is the only base) stands.
+    assert(LurkerCannonDefense.defenseBaseIsNatural(hasNaturalBase = true, naturalHasPylon = true))
+    assert( ! LurkerCannonDefense.defenseBaseIsNatural(hasNaturalBase = true, naturalHasPylon = false))
+    assert( ! LurkerCannonDefense.defenseBaseIsNatural(hasNaturalBase = false, naturalHasPylon = false))
+    assert( ! LurkerCannonDefense.defenseBaseIsNatural(hasNaturalBase = false, naturalHasPylon = true))
+  }
+
   test("production is cancelled only under 150 minerals while a cannon is still owed (owner order 2026-12-29)") {
     // The release valve is mineral-gated: at/above 150 the bank
     // already affords the cannon, so production keeps running;

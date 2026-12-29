@@ -1,8 +1,11 @@
 package Macro.Actions
 
+import Information.Geography.{Bases, Chokes}
 import Lifecycle.With
 import Mathematics.Maff
+import Placement.Access.{PlaceLabels, PlacementQuery}
 import ProxyBwapi.Races.{Protoss, Zerg}
+import ProxyBwapi.UnitClasses.UnitClass
 
 /**
  * Lurker cannon defense (owner order 2026-12-29, Steamhammer
@@ -19,9 +22,12 @@ import ProxyBwapi.Races.{Protoss, Zerg}
  * becomes affordable THIS cycle instead of after the next
  * mining trip the lurkers interrupt. At/above 150 minerals
  * nothing is cancelled - the bank already affords the cannon.
- * Ordering rides the shared buildDefensesAtBase mechanism (Forge
+ * Ordering rides the shared BuildDefense mechanism (Forge
  * prerequisite, pylon-first, per-base ceiling clamp included) -
- * no parallel ordering path.
+ * no parallel ordering path. Placement (owner order
+ * 2026-12-29): a held natural with a pylon owns the line at ITS
+ * choke (Chokes.natural) - never build in main around it;
+ * otherwise the threatened base's choke (Chokes.main).
  *
  * Pure kernels beside the caller; the seam reads live game
  * state (rule 43) and issues through MacroSim.
@@ -50,6 +56,14 @@ object LurkerCannonDefense extends MacroActions {
     minerals < mineralReleaseMax &&
       lurkerCannonsWanted(detectedLurkers) > cannonsAtThreatenedBase
 
+  /** Defense-base selection kernel (pure flags for the suite,
+    * owner order 2026-12-29): a held natural with a pylon on it
+    * is the base whose choke gets the cannons (never build in
+    * main around it); without that, the threatened-base pick
+    * stands (the main, when it is the only base). */
+  def defenseBaseIsNatural(hasNaturalBase: Boolean, naturalHasPylon: Boolean): Boolean =
+    hasNaturalBase && naturalHasPylon
+
   def run(): Unit = {
     if ( ! With.self.isProtoss || With.umsMode) return
 
@@ -60,9 +74,20 @@ object LurkerCannonDefense extends MacroActions {
     val bases = With.geography.ourBases
     if (bases.isEmpty) return
 
-    // Threatened base = ours nearest the lurker centroid.
+    // Defense base (owner order 2026-12-29): a held natural
+    // with a pylon on it owns the cannon line at ITS choke -
+    // never build in main around a powered natural. Otherwise
+    // the base nearest the lurker centroid (the main, when it
+    // is the only base) keeps the previous pick.
     val centroid = Maff.centroid(lurkers.map(_.pixel))
-    val threatenedBase = bases.minBy(b => centroid.tile.groundTiles(b.heart.center))
+    val naturalBase = Bases.natural
+    val useNatural = defenseBaseIsNatural(
+      hasNaturalBase = naturalBase.isDefined,
+      naturalHasPylon = naturalBase.exists(b => b.ourUnits.exists(u => u.alive && Protoss.Pylon(u))))
+    val threatenedBase =
+      if (useNatural) naturalBase.get
+      else bases.minBy(b => centroid.tile.groundTiles(b.heart.center))
+    val choke = if (useNatural) Chokes.naturalChoke else Chokes.mainChoke
     val cannonsAtBase = threatenedBase.ourUnits.count(Protoss.PhotonCannon(_))
     val wanted = lurkerCannonsWanted(lurkers.size)
     if (wanted <= cannonsAtBase) return
@@ -74,8 +99,18 @@ object LurkerCannonDefense extends MacroActions {
     if (lurkerReleaseApplies(With.self.minerals, lurkers.size, cannonsAtBase))
       cancel(Protoss.Probe, Protoss.Gateway, Protoss.Zealot)
 
-    // Desired TOTAL at the threatened base, clamped by the shared
-    // per-base ceiling helper inside buildDefensesAtBase.
-    buildDefensesAtBase(wanted, Protoss.PhotonCannon, Seq.empty, threatenedBase)
+    // Desired TOTAL at the defense base, clamped by the shared
+    // per-base ceiling helper, with placement biased to that
+    // base's own choke (owner order 2026-12-29: natural choke
+    // for a natural line, main choke otherwise) - the query
+    // shape mirrors EmergencyCannonExtender's: requireBase +
+    // Defensive label (buildDefensesAtBase's own query) plus a
+    // preferTile on the choke when one resolves.
+    def cannonQuery(cls: UnitClass): PlacementQuery = {
+      val q = new PlacementQuery(cls).requireBase(threatenedBase).requireLabelYes(PlaceLabels.Defensive)
+      choke.map(e => q.preferTile(e.pixelCenter.tile)).getOrElse(q)
+    }
+    val effective = cannonQuantityForQuery(wanted, Protoss.PhotonCannon, cannonQuery(Protoss.PhotonCannon))
+    if (effective > 0) BuildDefense(effective, Protoss.PhotonCannon, cannonQuery)
   }
 }
