@@ -1906,11 +1906,16 @@ object Combat {
     ! woundedDragoonKites(shields, cooldownLeft, enabled = true)
 
   /** Dragoon-vs-dragoon kite-forbid line (owner order
-    * 2026-12-29, A/B on 15Drag_v_16Drag): at/above this totalHp
-    * our dragoon plants and trades vs an enemy dragoon instead
-    * of the reposition step-off. Env-armed per A/B arm
-    * (140/120/100/80/60); unset/invalid = disabled (current
-    * behavior - bold hold only, melee-gated plant branch).
+    * 2026-12-29, A/B on 15Drag_v_16Drag n=3/arm: baseline-off
+    * 1W/2L k2/6/16, 140: 1W/2L, 120: 3W/0L k16/16/16 (595 shots,
+    * tightest arrival), 100: 1W/2L, 80: 0W/3L, 60: 0W/3L - a
+    * clean inverted-U peaking at 120. BUT the confirmation run
+    * at promoted default 120 went 0W/3L (k15/0/9): pooled
+    * 120-behavior is 3W/3L, mean kills above baseline-off with
+    * overlapping tails - inconclusive at n=3/arm on this
+    * high-variance map. Promotion REVERTED same day; default
+    * stays disabled (pure kite-away as before), env arms the
+    * line for a larger-n rerun (recommend n>=8/arm).
     * @ab ERIDANWAVE_DRAGOON_KITE_MIN_HP (manual env arms) */
   lazy val dragoonKitePlantMinHp: Int =
     scala.sys.env.get("ERIDANWAVE_DRAGOON_KITE_MIN_HP")
