@@ -264,4 +264,37 @@ stagger_wall=$(( $(date +%s) - stagger_start ))
 [ "$stagger_wall" -ge 3 ] || fail "stagger 3s not honored: wall ${stagger_wall}s"
 printf '%s\n' "$out" | grep -q '^WINS: [0-9]*, LOSSES: [0-9]*$' || fail "stagger run tally missing: $out"
 
+# sbi.sh series hygiene (review fix 2026-12-29): stub ladder.sh
+# in a temp repo layout - Iron leg completes (session+defeats),
+# Steamhammer leg completes defeats-only, BetaStar leg dies
+# mid-run writing NEITHER. A stale betastar leg file from a
+# previous run (different pid tag) pre-seeds the playas dir.
+# Asserts: stagger honored, merged session = completed legs
+# only (no stale merge), merged defeats = this series only,
+# exit code aggregates the failed leg.
+SBI_REPO="$TMP/sbi-repo"
+mkdir -p "$SBI_REPO/scripts" "$TMP/sbi-playas"
+cp "$ROOT/scripts/sbi.sh" "$SBI_REPO/scripts/sbi.sh"
+cat >"$SBI_REPO/scripts/ladder.sh" <<'STUB'
+#!/usr/bin/env bash
+opp="" prev=""
+for a in "$@"; do [ "$prev" = "--opponent" ] && opp="$a"; prev="$a"; done
+case "$opp" in
+  "Iron bot") echo "Iron bot" >"$LOCAL_LADDER_SESSION"; echo "Iron bot" >"$LOCAL_LADDER_DEFEATS"; exit 0 ;;
+  "Steamhammer") : >"$LOCAL_LADDER_SESSION"; echo "Steamhammer" >"$LOCAL_LADDER_DEFEATS"; exit 0 ;;
+  "BetaStar") exit 1 ;;
+esac
+exit 0
+STUB
+chmod +x "$SBI_REPO/scripts/ladder.sh"
+printf 'STALE\n' >"$TMP/sbi-playas/local-ladder-session-sbi-999999-betastar.log"
+printf 'STALE\n' >"$TMP/sbi-playas/local-ladder-defeats-sbi-999999-betastar.log"
+env -u LOCAL_LADDER_SESSION -u LOCAL_LADDER_DEFEATS PLAYAS_DIR="$TMP/sbi-playas" SBI_STAGGER_SECS=1 bash "$SBI_REPO/scripts/sbi.sh" >/dev/null 2>&1
+[ $? -eq 1 ] || fail "sbi must aggregate the failed BetaStar leg as exit 1"
+[ "$(cat "$TMP/sbi-playas/local-ladder-last-session.log")" = "Iron bot" ] \
+  || fail "sbi merged session must hold completed legs only, got: $(cat "$TMP/sbi-playas/local-ladder-last-session.log")"
+[ "$(cat "$TMP/sbi-playas/local-ladder-defeats.log")" = "Iron bot
+Steamhammer" ] \
+  || fail "sbi merged defeats must hold this series only, got: $(cat "$TMP/sbi-playas/local-ladder-defeats.log")"
+
 echo "test-ladder: all assertions passed"

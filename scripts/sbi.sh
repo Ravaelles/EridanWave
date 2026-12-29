@@ -16,13 +16,16 @@
 # row), the defeats/session ledgers and the trend PNG. Order
 # mirrors the old series: Iron bot launched first, BetaStar last.
 #
-# Each leg runs as its own ladder.sh invocation timed against a
+# Each leg runs as its own ladder.sh invocation against a
 # single named opponent (--opponent is single-name by design),
-# with a per-leg session file (LOCAL_LADDER_SESSION) so the
-# three concurrent runs cannot clobber each other's --losing
-# pool record; leg sessions merge into the shared session file
-# after all legs finish. Dashboard appends are flock-serialized
-# inside dashboard_append.py and need no coordination here.
+# with PER-LEG session AND defeats files tagged with this
+# run's pid (review fix 2026-12-29: fixed names collided across
+# concurrent sbi runs, and a killed leg left last run's session
+# file on disk to be merged as if fresh). Leg records merge
+# into the shared ledgers single-threaded after the wait
+# (including on INT/TERM, where completed legs still count);
+# dashboard appends are flock-serialized inside
+# dashboard_append.py and need no coordination here.
 #
 # The launcher-dir wrapper S+B+I.sh execs this script, so the
 # owner's one entry point and every other ladder run share the
@@ -34,29 +37,92 @@ set -u
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 PLAYAS_DIR="${PLAYAS_DIR:-$HOME/.scbw/bots/__PlayAsEridan}"
 SESSION_FILE="${LOCAL_LADDER_SESSION:-$PLAYAS_DIR/local-ladder-last-session.log}"
+DEFEATS_FILE="${LOCAL_LADDER_DEFEATS:-$PLAYAS_DIR/local-ladder-defeats.log}"
+RUN_TAG="sbi-$$"
 STAGGER_SECS="${SBI_STAGGER_SECS:-5}"
 case "$STAGGER_SECS" in
   ''|*[!0-9]*) STAGGER_SECS=5 ;;
 esac
+STAGGER_SECS=$((10#$STAGGER_SECS))
+# Clamp (ladder.sh's own discipline): an unbounded stagger would
+# defer the signal traps behind sleep indefinitely.
+if [ "$STAGGER_SECS" -gt 60 ]; then STAGGER_SECS=60; fi
 
 status=0
 pids=()
 leg_sessions=()
+leg_defeats=()
 launch_leg() {
   local display="$1" slug="$2"
-  local session_file="$PLAYAS_DIR/local-ladder-session-sbi-$slug.log"
+  local session_file="$PLAYAS_DIR/local-ladder-session-$RUN_TAG-$slug.log"
+  local defeats_file="$PLAYAS_DIR/local-ladder-defeats-$RUN_TAG-$slug.log"
+  # Fresh-leg guarantee: this run's files start absent even if
+  # a same-pid name somehow survives from an aborted launch.
+  rm -f "$session_file" "$defeats_file"
   leg_sessions+=("$session_file")
-  LOCAL_LADDER_SESSION="$session_file" \
+  leg_defeats+=("$defeats_file")
+  LOCAL_LADDER_SESSION="$session_file" LOCAL_LADDER_DEFEATS="$defeats_file" \
     bash "$REPO/scripts/ladder.sh" --times 1 --parallel 1 --opponent "$display" &
   pids+=("$!")
 }
 
+merge_leg_records() {
+  # Session pool: this series' defeats become the next ladder
+  # run's --losing pool. Only COMPLETED legs wrote a session
+  # file (ladder.sh writes on completion only); a series where
+  # no leg completed leaves the previous session untouched.
+  local present=()
+  local f
+  for f in "${leg_sessions[@]}"; do
+    [ -f "$f" ] && present+=("$f")
+  done
+  if [ "${#present[@]}" -gt 0 ]; then
+    local tmp
+    tmp="$(mktemp "${SESSION_FILE}.tmp.XXXXXX" 2>/dev/null)" && {
+      : >"$tmp"
+      for f in "${present[@]}"; do cat "$f" >>"$tmp"; done
+      mv "$tmp" "$SESSION_FILE" 2>/dev/null || rm -f "$tmp"
+    }
+  fi
+  # Defeats ledger: append this series' leg defeats single-
+  # threaded (no concurrent read-modify-write), then trim to
+  # the same last-50 window ladder.sh keeps.
+  local any_defeats=0
+  for f in "${leg_defeats[@]}"; do
+    [ -s "$f" ] && any_defeats=1
+  done
+  if [ "$any_defeats" -eq 1 ]; then
+    for f in "${leg_defeats[@]}"; do
+      [ -s "$f" ] && cat "$f" >>"$DEFEATS_FILE"
+    done
+    local size
+    size="$(wc -l <"$DEFEATS_FILE" 2>/dev/null || echo 0)"
+    if [ "$size" -gt 50 ]; then
+      local dtmp
+      dtmp="$(mktemp "${DEFEATS_FILE}.XXXXXX" 2>/dev/null)" && {
+        tail -n 50 "$DEFEATS_FILE" >"$dtmp" && mv "$dtmp" "$DEFEATS_FILE"
+      }
+    fi
+  fi
+}
+
+on_signal() {
+  local code="$1"
+  if [ "${#pids[@]}" -gt 0 ]; then
+    kill "${pids[@]}" 2>/dev/null
+    wait 2>/dev/null
+  fi
+  merge_leg_records
+  exit "$code"
+}
+
 # Forward INT/TERM to the three ladder legs (each kills its own
-# match session group from its traps) instead of orphaning games.
-# Installed before the first launch so a signal during the
-# stagger sleeps still reaches every leg started so far.
-trap 'kill "${pids[@]}" 2>/dev/null; wait; exit 130' INT
-trap 'kill "${pids[@]}" 2>/dev/null; wait; exit 143' TERM
+# match session group from its traps) instead of orphaning
+# games; completed legs' records still merge. Installed before
+# the first launch so a signal during the stagger sleeps still
+# reaches every leg started so far.
+trap 'on_signal 130' INT
+trap 'on_signal 143' TERM
 
 launch_leg "Iron bot" iron
 sleep "$STAGGER_SECS"
@@ -69,20 +135,5 @@ for pid in "${pids[@]}"; do
 done
 trap - INT TERM
 
-# Merge per-leg session records (this series' defeats become the
-# next ladder run's --losing pool) when at least one leg wrote
-# one; a leg killed mid-run writes nothing and contributes
-# nothing, and a series where no leg completed leaves the
-# previous session file untouched (ladder.sh's own contract).
-merged=""
-for f in "${leg_sessions[@]}"; do
-  [ -f "$f" ] && merged="$merged $f"
-done
-if [ -n "$merged" ]; then
-  tmp="$(mktemp "${SESSION_FILE}.tmp.XXXXXX" 2>/dev/null)" && {
-    : >"$tmp"
-    for f in $merged; do cat "$f" >>"$tmp"; done
-    mv "$tmp" "$SESSION_FILE" 2>/dev/null || rm -f "$tmp"
-  }
-fi
+merge_leg_records
 exit "$status"

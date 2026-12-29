@@ -39,6 +39,7 @@ abstract class PvTOpeners extends GameplanImperative {
       enemyVultures        = With.units.enemy.count(e => e.alive && e.likelyStillThere && Terran.Vulture(e)),
       enemySiegeTanks      = With.units.enemy.count(e => e.alive && e.likelyStillThere && (Terran.SiegeTankSieged(e) || Terran.SiegeTankUnsieged(e))),
       completeBases        = unitsComplete(With.self.townHallClass),
+      minerals             = With.self.minerals,
       buildingBases        = With.units.ours.count(u => u.alive && u.unitClass == With.self.townHallClass && ! u.complete)))
       expandOnce(PvTOpeners.greedyExpandReason)
   }
@@ -543,12 +544,18 @@ object PvTOpeners {
     * complete + in-construction bases below the cap. */
   def greedyExpandVsMechApplies(enemyIsTerran: Boolean, armyStrengthUnits: Double, dragoons: Int,
                                 enemyVultures: Int, enemySiegeTanks: Int,
-                                completeBases: Int, buildingBases: Int): Boolean =
+                                completeBases: Int, buildingBases: Int, minerals: Int): Boolean =
     enemyIsTerran &&
       armyStrengthUnits >= greedyExpandMinArmyStrengthUnits &&
       dragoons >= greedyExpandMinDragoons &&
       enemyVultures >= greedyExpandMinVultures &&
       enemySiegeTanks >= greedyExpandMinSiegeTanks &&
       buildingBases == 0 &&
-      completeBases + buildingBases < greedyExpandMaxBases
+      completeBases + buildingBases < greedyExpandMaxBases &&
+      // Mineral gate (review fix): a 400-mineral Nexus jumping
+      // the plan queue ahead of the dragoon/tech production
+      // that sustains the ASU line starves the very strength
+      // the condition reads - only expand from a bank that
+      // already affords the Nexus outright.
+      minerals >= Protoss.Nexus.mineralPrice
 }
