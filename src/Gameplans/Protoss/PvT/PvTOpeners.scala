@@ -18,7 +18,29 @@ abstract class PvTOpeners extends GameplanImperative {
   override def doWorkers(): Unit = pumpWorkers(oversaturate = true, maximumTotal = 70)
 
   override def executeBuild(): Unit = {
+    greedyExpandVsMechTerran()
     open()
+  }
+
+  /** Greedy expansion vs mech Terran (owner order 2026-12-29):
+    * playing PvT at mobile strength 145+ with six-plus dragoons
+    * against a known Vulture/Siege Tank factory count, with no
+    * expansion already underway and fewer than four bases total
+    * (complete + in construction), take the next base - logged
+    * as GreedyExpansVsMechTerran in the expansion ledger. Runs
+    * on the shared PvTOpeners build slot, so it covers the
+    * DoubleRobo/FastCarrier/Arbiter compositions; PvTSpeedlotDT
+    * (all-in) is deliberately not covered. */
+  def greedyExpandVsMechTerran(): Unit = {
+    if (PvTOpeners.greedyExpandVsMechApplies(
+      enemyIsTerran        = With.enemies.exists(_.isTerran),
+      armyStrengthUnits    = Information.Battles.Army.strengthUnitsReliable,
+      dragoons             = unitsComplete(Protoss.Dragoon),
+      enemyVultures        = With.units.enemy.count(e => e.alive && e.likelyStillThere && Terran.Vulture(e)),
+      enemySiegeTanks      = With.units.enemy.count(e => e.alive && e.likelyStillThere && (Terran.SiegeTankSieged(e) || Terran.SiegeTankUnsieged(e))),
+      completeBases        = unitsComplete(With.self.townHallClass),
+      buildingBases        = With.units.ours.count(u => u.alive && u.unitClass == With.self.townHallClass && ! u.complete)))
+      expandOnce(PvTOpeners.greedyExpandReason)
   }
 
   def open(): Unit = {
@@ -503,4 +525,30 @@ abstract class PvTOpeners extends GameplanImperative {
       once(3, Protoss.Gateway)
     }
   }
+}
+
+object PvTOpeners {
+
+  /** Greedy-expansion lines (owner order 2026-12-29). */
+  val greedyExpandMinArmyStrengthUnits: Double = 145.0
+  val greedyExpandMinDragoons: Int = 6
+  val greedyExpandMinVultures: Int = 2
+  val greedyExpandMinSiegeTanks: Int = 1
+  val greedyExpandMaxBases: Int = 4
+  val greedyExpandReason: String = "GreedyExpansVsMechTerran"
+
+  /** Greedy-expansion kernel (pure numbers/flags for the suite):
+    * enemy Terran, mobile strength and dragoon mass at the lines,
+    * known mech counts at the lines, no expansion underway, and
+    * complete + in-construction bases below the cap. */
+  def greedyExpandVsMechApplies(enemyIsTerran: Boolean, armyStrengthUnits: Double, dragoons: Int,
+                                enemyVultures: Int, enemySiegeTanks: Int,
+                                completeBases: Int, buildingBases: Int): Boolean =
+    enemyIsTerran &&
+      armyStrengthUnits >= greedyExpandMinArmyStrengthUnits &&
+      dragoons >= greedyExpandMinDragoons &&
+      enemyVultures >= greedyExpandMinVultures &&
+      enemySiegeTanks >= greedyExpandMinSiegeTanks &&
+      buildingBases == 0 &&
+      completeBases + buildingBases < greedyExpandMaxBases
 }
