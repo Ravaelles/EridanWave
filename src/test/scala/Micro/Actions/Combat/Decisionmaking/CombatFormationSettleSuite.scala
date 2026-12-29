@@ -410,6 +410,25 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! Combat.dragoonBoldHoldApplies(shields = 0, cooldownLeft = 40))
   }
 
+  test("dragoon plants vs dragoons at or above the kite-forbid HP line (owner order 2026-12-29, A/B)") {
+    // 15Drag_v_16Drag barely-won fights: does forbidding the
+    // kite-away step-off vs enemy dragoons while OUR dragoon is
+    // still healthy (totalHp at/above the line) beat the
+    // reposition fallthrough? Kernel is threshold-parameterized
+    // for the env A/B arms (140/120/100/80/60).
+    def plant(totalHealth: Int = 140, enemyIsDragoon: Boolean = true, minTotalHp: Int = 140): Boolean =
+      Combat.dragoonPlantVsDragoonApplies(totalHealth, enemyIsDragoon, minTotalHp)
+    assert(plant())
+    assert(plant(totalHealth = 180))
+    assert( ! plant(totalHealth = 139))
+    assert(plant(totalHealth = 120, minTotalHp = 120))
+    assert( ! plant(totalHealth = 119, minTotalHp = 120))
+    assert(plant(totalHealth = 80, minTotalHp = 80))
+    assert(plant(totalHealth = 60, minTotalHp = 60))
+    assert( ! plant(totalHealth = 59, minTotalHp = 60))
+    assert( ! plant(enemyIsDragoon = false))
+  }
+
   test("charge hold never applies to reavers or melee (owner order 2026-12-29)") {
     def hold(isMelee: Boolean = false, isReaver: Boolean = false, cooldown: Int = 10, inRange: Boolean = true, enabled: Boolean = true): Boolean =
       Combat.chargeHoldApplies(isMelee, isReaver, cooldown, inRange, enabled)

@@ -1262,7 +1262,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       } else if (readyToApproachTarget || ! unit.matchups.wantsToVolley.contains(true) || shouldChase) {
         unit.agent.act("Engage")
         charge()
-      } else if (Combat.holdToShootEnabled && (! Combat.holdMeleeOnly || target.exists(_.unitClass.melee)) && ((holdToShootAgrees || (Protoss.Dragoon(unit) && Combat.dragoonBoldHoldApplies(unit.shields(), unit.cooldownLeft) && target.exists(unit.inRangeToAttack))) && ! localOutmatchApplies)) {
+      } else if (Combat.holdToShootEnabled && ! localOutmatchApplies && (
+          ((! Combat.holdMeleeOnly || target.exists(_.unitClass.melee)) && (holdToShootAgrees || (Protoss.Dragoon(unit) && Combat.dragoonBoldHoldApplies(unit.shields(), unit.cooldownLeft) && target.exists(unit.inRangeToAttack))))
+          // Kite-forbid vs dragoons (owner order 2026-12-29, A/B):
+          // env-armed totalHp line plants even past the melee-only
+          // gate (ranged mirror targets would otherwise never
+          // reach the plant branch at all).
+          || (Protoss.Dragoon(unit) && Combat.dragoonPlantVsDragoonApplies(unit.totalHealth, target.exists(Protoss.Dragoon(_)), Combat.dragoonKitePlantMinHp) && target.exists(unit.inRangeToAttack)))) {
         // Hold-to-shoot plant (or bold dragoon hold, owner order
         // 2026-12-28: a healthy dragoon trades in place through
         // its cooldown - kite-away reposition is only for the
@@ -1898,6 +1904,22 @@ object Combat {
     * Uses the shipped wounded-kite thresholds, ungated. */
   def dragoonBoldHoldApplies(shields: Int, cooldownLeft: Int): Boolean =
     ! woundedDragoonKites(shields, cooldownLeft, enabled = true)
+
+  /** Dragoon-vs-dragoon kite-forbid line (owner order
+    * 2026-12-29, A/B on 15Drag_v_16Drag): at/above this totalHp
+    * our dragoon plants and trades vs an enemy dragoon instead
+    * of the reposition step-off. Env-armed per A/B arm
+    * (140/120/100/80/60); unset/invalid = disabled (current
+    * behavior - bold hold only, melee-gated plant branch).
+    * @ab ERIDANWAVE_DRAGOON_KITE_MIN_HP (manual env arms) */
+  lazy val dragoonKitePlantMinHp: Int =
+    scala.sys.env.get("ERIDANWAVE_DRAGOON_KITE_MIN_HP")
+      .flatMap(s => scala.util.Try(s.toInt).toOption)
+      .getOrElse(Int.MaxValue)
+
+  /** Kite-forbid kernel (pure numbers/flags for the suite). */
+  def dragoonPlantVsDragoonApplies(totalHealth: Int, enemyIsDragoon: Boolean, minTotalHp: Int): Boolean =
+    enemyIsDragoon && totalHealth >= minTotalHp
 
   /** Plant drift scale (pure numbers for the suite, owner order
     * 2026-12-28, 1Drag_v_1Drag trace: 71-frame volley gaps while
