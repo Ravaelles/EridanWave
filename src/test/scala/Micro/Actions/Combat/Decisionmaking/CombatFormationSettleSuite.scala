@@ -274,8 +274,8 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // enemy in weapon reach (or packs already in latched contact)
     // always fights; slotless hulls (DTs) are exempt.
     assert(Combat.formationDressFrames == 72)
-    def dress(frame: Int = 10, hasFormation: Boolean = true, latched: Boolean = false, inRange: Boolean = false): Boolean =
-      Combat.dressingWindowApplies(frame, hasFormation, latched, inRange)
+    def dress(frame: Int = 10, hasFormation: Boolean = true, latched: Boolean = false, inRange: Boolean = false, outmatched: Boolean = false): Boolean =
+      Combat.dressingWindowApplies(frame, hasFormation, latched, inRange, outmatched)
     assert(dress())
     assert(dress(frame = 71))
     assert( ! dress(frame = 72))
@@ -283,6 +283,7 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! dress(hasFormation = false))
     assert( ! dress(latched = true))
     assert( ! dress(inRange = true))
+    assert( ! dress(outmatched = true))
   }
 
   test("a walking hull that barely moves for eight seconds past its deadband yields sideways (owner order 2026-12-28)") {

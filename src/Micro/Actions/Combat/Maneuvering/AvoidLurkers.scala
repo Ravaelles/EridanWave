@@ -1,5 +1,6 @@
 package Micro.Actions.Combat.Maneuvering
 
+import Lifecycle.With
 import Mathematics.Maff
 import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -75,8 +76,14 @@ object AvoidLurkers {
     if ( ! appliesToUnit(unit)) return false
 
     val band = avoidTilesFor(Protoss.Reaver(unit), unit.scarabs)
+    // Release pool is freshness-bounded like the entry pool
+    // (review fix): a stale unseen memory (lurker unburrowed and
+    // gone, tracker still believing the spot) must not hold the
+    // latch forever when the flee stride cannot clear band+margin
+    // at a cliff/corner. Visible lurkers refresh lastSeen on sight.
     val lurkers = unit.matchups.threats.filter(t =>
-      t.likelyStillThere && Zerg.Lurker(t)).toSeq
+      t.likelyStillThere && Zerg.Lurker(t) &&
+        (t.visible || AvoidUnseenKillers.memoryFresh(t.lastSeen, With.frame))).toSeq
     val nearest = Maff.minBy(lurkers)(t => unit.tileDistanceEdge(t))
     val nearestTiles = nearest.map(unit.tileDistanceEdge(_)).getOrElse(Double.PositiveInfinity)
 

@@ -352,7 +352,14 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           frame = With.frame,
           hasFormation = unit.formationEngage.isDefined,
           packEngagedLatched = unit.agent.packEngagedLatched,
-          targetInRange = target.exists(unit.inRangeToAttack)))          Walk
+          // Any enemy weapon in reach exempts the walk (review
+          // fix): an approaching melee closer that is not the
+          // designated target must fight now, not be walked past
+          // for three seconds. The threatsInRange scan only runs
+          // inside the window (short-circuit).
+          targetInRange = target.exists(unit.inRangeToAttack) ||
+            (With.frame < Combat.formationDressFrames && unit.matchups.threatsInRange.nonEmpty),
+          locallyOutmatched = localOutmatchApplies))          Walk
       else  if (unit.agent.shouldFight && target.isDefined)         Fight
       else  if (FightOrFlee.committedToStatic(unit))               Fight
       else  if (FightOrFlee.suicideVsBuilding(unit))               Fight
@@ -1141,7 +1148,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       } else if (readyToApproachTarget || ! unit.matchups.wantsToVolley.contains(true) || shouldChase) {
         unit.agent.act("Engage")
         charge()
-      } else if (Combat.holdToShootEnabled && (! Combat.holdMeleeOnly || target.exists(_.unitClass.melee)) && (holdToShootAgrees || (Protoss.Dragoon(unit) && Combat.dragoonBoldHoldApplies(unit.shields(), unit.cooldownLeft) && target.exists(unit.inRangeToAttack) && ! localOutmatchApplies))) {
+      } else if (Combat.holdToShootEnabled && (! Combat.holdMeleeOnly || target.exists(_.unitClass.melee)) && ((holdToShootAgrees || (Protoss.Dragoon(unit) && Combat.dragoonBoldHoldApplies(unit.shields(), unit.cooldownLeft) && target.exists(unit.inRangeToAttack))) && ! localOutmatchApplies)) {
         // Hold-to-shoot plant (or bold dragoon hold, owner order
         // 2026-12-28: a healthy dragoon trades in place through
         // its cooldown - kite-away reposition is only for the
@@ -1258,9 +1265,12 @@ object Combat {
   /** Dressing-window kernel (pure flags for the suite): inside
     * the window, a formation hull whose pack contact has not
     * latched and which has no enemy in weapon reach walks its
-    * slot instead of engaging. */
-  def dressingWindowApplies(frame: Int, hasFormation: Boolean, packEngagedLatched: Boolean, targetInRange: Boolean): Boolean =
-    frame < formationDressFrames && hasFormation && ! packEngagedLatched && ! targetInRange
+    * slot instead of engaging. Locally outmatched hulls never
+    * dress-walk (review fix): the window sits above Flee
+    * selection, and a fragment being overrun must regroup now,
+    * not walk slots toward the guns for three seconds. */
+  def dressingWindowApplies(frame: Int, hasFormation: Boolean, packEngagedLatched: Boolean, targetInRange: Boolean, locallyOutmatched: Boolean): Boolean =
+    frame < formationDressFrames && hasFormation && ! packEngagedLatched && ! targetInRange && ! locallyOutmatched
 
   /** Walk-stall watchdog lines (pure numbers for the suite,
     * owner order 2026-12-28): over this many frames a walking
