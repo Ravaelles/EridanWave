@@ -1,0 +1,43 @@
+package Micro.Targeting
+
+import Micro.Actions.{BehaviorContract, UnitControl}
+import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+
+/**
+ * Wall-in wrapper (owner order): THE one entry for breaking a
+ * walled natural, delegating per race - every caller (the
+ * TopPriority claim, target acquisition) enters here, never
+ * ProtossWallIn directly. The Protoss mission's zone gate lives
+ * inside ProtossWallIn.check (zoneOpen: enemy Protoss, a known
+ * completed cannon, past fifty ground tiles from our main,
+ * inside fifteen edge tiles of a cannon) - outside it no wall
+ * leg executes at all. A claimed frame there is a hard claim,
+ * run from TopPriority above every retreat. Terran walls keep
+ * their designation-layer breach (BreakTerranWallIn issues
+ * its own orders and claims nothing here yet), so the
+ * delegation runs it without claiming the frame.
+ */
+object WallIn extends BehaviorContract {
+
+  def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
+
+  def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
+
+  def enterCondition(unit: FriendlyUnitInfo): Boolean = true
+
+  def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
+  def act(unit: FriendlyUnitInfo): UnitControl = {
+    if (ProtossWallIn.check(unit)) return UnitControl.Claimed
+
+    // Terran wall mirror (owner order): the verdict-model breach
+    // claims the frame like the Protoss mission - the
+    // designation-layer breach below stays the fallback outside
+    // its zone.
+    if (TerranWallBreak.check(unit)) return UnitControl.Claimed
+
+    BreakTerranWallIn.run(unit)
+
+    UnitControl.Declined
+  }
+}

@@ -89,7 +89,9 @@ object Commander {
   }
 
   def attack(unit: FriendlyUnitInfo): Unit = unit.agent.toAttack.foreach(attack(unit, _))
-  private def attack(unit: FriendlyUnitInfo, target: UnitInfo): Unit = {
+  // Public for claimed-frame behaviors that issue their own attack
+  // orders (wall-in legs ported 2026-12-28): same sink, explicit target.
+  def attack(unit: FriendlyUnitInfo, target: UnitInfo): Unit = {
     unit.agent.toAttack = Some(target)
     lazy val attackFrom = unit.agent.perch.pixel.filter(acceptableAttackFrom(unit, target, _)).getOrElse(unit.agent.choosePerch()())
 
@@ -318,7 +320,9 @@ object Commander {
   }
 
   def move(unit: FriendlyUnitInfo): Unit = move(unit, unit.agent.destinationNext())
-  private def move(unit: FriendlyUnitInfo, destination: Pixel): Unit = {
+  // Public for claimed-frame behaviors issuing their own moves
+  // (wall-in legs ported 2026-12-28): same sink, explicit destination.
+  def move(unit: FriendlyUnitInfo, destination: Pixel): Unit = {
     // Adjust even while unready: transport coordination below still needs the destination.
     val to = adjustDestination(unit, destination, remember = unit.ready)
     unit.agent.setRideGoal(to)

@@ -10,7 +10,7 @@ import Micro.Actions.Protoss.BeScout
 import Micro.Actions.Protoss.Corsair.BeCorsair
 import Micro.Actions.Protoss.Detector.BeDetector
 import Micro.Actions.Scouting.UmsSearch
-import Micro.Targeting.Target
+import Micro.Targeting.{Target, WallIn}
 import Micro.Coordination.Pushing.{TrafficPriorities, TrafficPriority}
 import Performance.{Cache, KeyedCache}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
@@ -39,6 +39,7 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
   var toNuke        : Option[Pixel]             = None
   var toAttack      : Option[UnitInfo]          = None
   var toAttackLast  : Option[UnitInfo]          = None
+  var toAttackSource: String                    = ""
   var toGather      : Option[UnitInfo]          = None
   var toBoard       : Option[FriendlyUnitInfo]  = None
   var shouldFight   : Boolean                   = false
@@ -128,7 +129,7 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
     Target.stickyBuilding(unit, toAttackLast).foreach(t => toAttack = Some(t))
     // Dedicated drivers (detector/corsair) below the storm dodge,
     // above the UMS mop-up and the intent/Fight chain.
-    if ( ! combat.tryDodge() && ! BeDetector.run(unit) && ! BeCorsair.run(unit) && ! BeScout.run(unit) && ! UmsSearch.run(unit)) unit.intent.action(unit)
+    if ( ! combat.tryDodge() && ! WallIn.act(unit).claimed && ! BeDetector.run(unit) && ! BeCorsair.run(unit) && ! BeScout.run(unit) && ! UmsSearch.run(unit)) unit.intent.action(unit)
     Debugging.CherryVis.CherryVis.noteBehavior(unit.id, unit.intent.action)
     lazy val chainString = AgentActionLog.stripWrapperPrefix(actions.distinct.filterNot(isFeetOnly).mkString("/"))
     if (Debugging.CherryVis.CherryVis.enabled && chainString.nonEmpty) {

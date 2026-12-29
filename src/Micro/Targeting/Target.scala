@@ -2,7 +2,7 @@ package Micro.Targeting
 
 import Lifecycle.With
 import Mathematics.Maff
-import Micro.Targeting.FiltersRequired.{TargetFilterAntiAir, TargetFilterCanAttack, TargetFilterEnemy, TargetFilterFocus, TargetFilterGroundPath, TargetFilterMissing, TargetFilterOverlord, TargetFilterReaver, TargetFilterRush, TargetFilterScourge, TargetFilterStayCloaked, TargetFilterType, TargetFilterVsTank, TargetFilterVulture}
+import Micro.Targeting.FiltersRequired.{TargetFilterAntiAir, TargetFilterCanAttack, TargetFilterEnemy, TargetFilterFocus, TargetFilterGroundPath, TargetFilterMissing, TargetFilterOverlord, TargetFilterReaver, TargetFilterRush, TargetFilterScourge, TargetFilterStayCloaked, TargetFilterType, TargetFilterVsTank, TargetFilterVulture, TargetFilterWallBust}
 import Micro.Targeting.FiltersSituational.TargetFilterWhitelist
 import ProxyBwapi.UnitClasses.UnitClass
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
@@ -25,6 +25,7 @@ object Target {
     TargetFilterRush,
     TargetFilterVulture,
     TargetFilterVsTank,
+    TargetFilterWallBust,
     // Last on purpose: the region-path read is the priciest legal()
     // here, so cheap filters pass first and only survivors pay it.
     TargetFilterGroundPath)
@@ -245,9 +246,13 @@ object Target {
   }
 
   private def legalWithFilters(attacker: FriendlyUnitInfo, targets: Seq[UnitInfo], allFilters: Seq[TargetFilter]): Seq[UnitInfo] = {
+    // Override votes OR before the required chain ANDs (wall-in
+    // port semantics): a TargetOverrideFilter legalizes a target
+    // the required chain vetoes; required filters keep ANDing.
+    val (overrides, required) = allFilters.partition(_.isInstanceOf[TargetOverrideFilter])
     targets.view.filter(target => ?(With.yolo.active,
       attacker.canAttack(target) && TargetFilterType.legal(attacker, target),
-      allFilters.forall(_.legal(attacker, target))))
+      required.forall(_.legal(attacker, target)) || overrides.exists(_.legal(attacker, target))))
   }
 
   def filtersRequired(attacker: FriendlyUnitInfo): Seq[TargetFilter] = {
