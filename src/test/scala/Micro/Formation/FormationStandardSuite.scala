@@ -55,6 +55,36 @@ class FormationStandardSuite extends AnyFunSuite {
     assert(FormationStandard.cappedApexAdvance(Pixel(100, 100), Pixel(100, 100), elapsedFrames = 0, capTilesPer24 = 0.25) == Pixel(100, 100))
   }
 
+  test("the apex only advances toward the enemy once 85% of the squad sits on its slots (owner order 2026-12-29)") {
+    // Slots must stop jumping forward: hulls sit on slots first
+    // (within half a tile), THEN the carpet moves - angle
+    // refreshes (lateral apex motion) stay free throughout.
+    assert(FormationStandard.slotGateDressedFraction == 0.85)
+    assert(FormationStandard.slotGateDressedTiles == 0.5)
+    assert(FormationStandard.slotGateMinSquadSize == 3)
+    assert(FormationStandard.slotGateAllowsAdvance(dressedFraction = 0.85, squadSize = 10))
+    assert( ! FormationStandard.slotGateAllowsAdvance(dressedFraction = 0.84, squadSize = 10))
+    assert(FormationStandard.slotGateAllowsAdvance(dressedFraction = 0.0, squadSize = 2))
+    // forward component removed, lateral preserved (centroid west, forward = +x)
+    assert(FormationStandard.gatedApexAdvance(
+      previous = Some(Pixel(0, 0)), computed = Pixel(100, 30), centroid = Pixel(-100, 0),
+      dressedFraction = 0.5, squadSize = 10) == Pixel(0, 30))
+    // backward/lateral-only moves pass untouched
+    assert(FormationStandard.gatedApexAdvance(
+      previous = Some(Pixel(0, 0)), computed = Pixel(-50, 30), centroid = Pixel(-100, 0),
+      dressedFraction = 0.5, squadSize = 10) == Pixel(-50, 30))
+    // dressed pack or small squad: computed apex stands
+    assert(FormationStandard.gatedApexAdvance(
+      previous = Some(Pixel(0, 0)), computed = Pixel(100, 30), centroid = Pixel(-100, 0),
+      dressedFraction = 0.9, squadSize = 10) == Pixel(100, 30))
+    assert(FormationStandard.gatedApexAdvance(
+      previous = Some(Pixel(0, 0)), computed = Pixel(100, 30), centroid = Pixel(-100, 0),
+      dressedFraction = 0.0, squadSize = 2) == Pixel(100, 30))
+    assert(FormationStandard.gatedApexAdvance(
+      previous = None, computed = Pixel(100, 30), centroid = Pixel(-100, 0),
+      dressedFraction = 0.0, squadSize = 10) == Pixel(100, 30))
+  }
+
   test("slot rect overlap: exclusive far edges, floor-divided negatives, early hit") {
     // Rect [0,64)x[0,32) covers tiles (0,0),(1,0) only - a blocked
     // tile at x=2 (past the exclusive edge) does not count.

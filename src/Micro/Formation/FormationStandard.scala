@@ -202,6 +202,19 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
       // fleeing pack); a crushing medoid eval marches free.
       if (style != FormationStyleDisengage) {
         val living = keyUnits.view.filter(_.alive)
+        // Dressed gate first (owner order 2026-12-29): the apex
+        // may not advance toward the enemy until 85%+ of the
+        // squad sits within half a tile of its assigned slot -
+        // angle refreshes (lateral apex motion) stay free. The
+        // velocity cap below then bounds how fast the released
+        // advance creeps.
+        val dressedCount = living.count(u => u.agent.station.pixel.exists(
+          p => u.pixelDistanceCenter(p) < FormationStandard.slotGateDressedTiles * 32.0))
+        val dressedFraction =
+          if (living.isEmpty) 1.0 else dressedCount.toDouble / living.size
+        apex = FormationStandard.gatedApexAdvance(
+          FormationStandard.previousApex(group), apex, group.centroidGround,
+          dressedFraction, living.size)
         val medoidEval = Maff.minBy(living)(_.pixelDistanceCenter(group.centroidGround)).map(_.combatEval()).getOrElse(1.0)
         if (FormationStandard.slotAdvanceCappedApplies(medoidEval, living.size))
           apex = FormationStandard.cappedApexFor(group, apex, With.frame)
@@ -457,6 +470,43 @@ object FormationStandard {
     lastApexGlobalFrame = With.frame
     lastApexByGroup(System.identityHashCode(group)) = (With.frame, apex)
   }
+
+  /** Dressed-gate lines (owner order 2026-12-29): fraction of
+    * the squad that must sit within half a tile of its slot
+    * before the apex may advance toward the enemy again, and
+    * the squad size the gate binds (smaller groups maneuver
+    * freely - duels and fragments hold nothing). */
+  val slotGateDressedFraction: Double = 0.85
+  val slotGateDressedTiles: Double = 0.5
+  val slotGateMinSquadSize: Int = 3
+
+  /** Dressed-gate kernel (pure flags for the suite). */
+  def slotGateAllowsAdvance(dressedFraction: Double, squadSize: Int): Boolean =
+    squadSize < slotGateMinSquadSize || dressedFraction >= slotGateDressedFraction
+
+  /** Gated apex (pure pixels for the suite): with the gate
+    * closed, the forward (away-from-centroid) component of the
+    * apex move is removed - angle refreshes pass, advance does
+    * not. No previous apex: computed stands. */
+  def gatedApexAdvance(previous: Option[Pixel], computed: Pixel, centroid: Pixel,
+                       dressedFraction: Double, squadSize: Int): Pixel =
+    previous match {
+      case Some(prev) if ! slotGateAllowsAdvance(dressedFraction, squadSize) =>
+        val fx = (prev.x - centroid.x).toDouble
+        val fy = (prev.y - centroid.y).toDouble
+        val len = math.max(1.0, math.hypot(fx, fy))
+        val dx = (computed.x - prev.x).toDouble
+        val dy = (computed.y - prev.y).toDouble
+        val fwd = (dx * fx + dy * fy) / len
+        if (fwd <= 0) computed
+        else Pixel(prev.x + (dx - fx / len * fwd).round.toInt, prev.y + (dy - fy / len * fwd).round.toInt)
+      case _ => computed
+    }
+
+  /** Previous rebuild's apex for this group (the velocity cap's
+    * and the dressed gate's shared vintage). */
+  def previousApex(group: FriendlyUnitGroup): Option[Pixel] =
+    lastApexByGroup.get(System.identityHashCode(group)).map(_._2)
 
   def cappedApexFor(group: FriendlyUnitGroup, computed: Pixel, frame: Int): Pixel = {
     if (frame < lastApexGlobalFrame) lastApexByGroup.clear()
