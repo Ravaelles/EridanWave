@@ -192,6 +192,21 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
           FormationStandard.apexPointAtRadius(anchorPx, ourMedian, math.max(gapPx - 32.0, 96.0)).walkablePixel
         case _ => apexI.map(goalPathTiles(_).center).getOrElse(goal)
       }
+      // Slot-advance cap (owner order 2026-12-29): while the
+      // medoid's local fight reads even-or-worse and the squad
+      // is a real pack, the apex (and with it the slot carpet)
+      // creeps at most 0.25 tiles per 24 frames instead of
+      // receding at march speed - hulls sit on their slots at
+      // contact instead of chasing them from spawn scatter.
+      // Disengage never caps (retreat slots keep up with a
+      // fleeing pack); a crushing medoid eval marches free.
+      if (style != FormationStyleDisengage) {
+        val living = keyUnits.view.filter(_.alive)
+        val medoidEval = Maff.minBy(living)(_.pixelDistanceCenter(group.centroidGround)).map(_.combatEval()).getOrElse(1.0)
+        if (FormationStandard.slotAdvanceCappedApplies(medoidEval, living.size))
+          apex = FormationStandard.cappedApexFor(group, apex, With.frame)
+      }
+      FormationStandard.rememberApex(group, apex)
       face      = enemyAnchor.orElse(targetNear.map(_.pixel)).getOrElse(?(
         style == FormationStyleDisengage,
         vanguardCentroid,
@@ -409,6 +424,48 @@ object FormationStandard {
     * order 2026-12-29): the five nearest enemies to the origin,
     * median-positioned within the first tier containing any of
     * them. None when nobody is inside fifteen tiles. */
+  /** Slot-advance cap lines (owner order 2026-12-29): medoid
+    * combatEval ceiling, squad-size floor, and the creep rate
+    * in tiles per 24 frames. */
+  val slotAdvanceCapEval: Double = 1.5
+  val slotAdvanceMinSquadSize: Int = 10
+  val slotAdvanceCapTilesPer24: Double = 0.25
+
+  /** Slot-advance cap kernel (pure flags for the suite). */
+  def slotAdvanceCappedApplies(medoidCombatEval: Double, squadSize: Int): Boolean =
+    medoidCombatEval <= slotAdvanceCapEval && squadSize >= slotAdvanceMinSquadSize
+
+  /** Apex advance budget (pure pixels for the suite): the
+    * computed apex may move at most capTilesPer24 tiles per
+    * 24 elapsed frames from the previous apex; inside budget
+    * it stands. */
+  def cappedApexAdvance(previous: Pixel, computed: Pixel, elapsedFrames: Int, capTilesPer24: Double): Pixel = {
+    val maxPx = capTilesPer24 * 32.0 * math.max(0, elapsedFrames) / 24.0
+    if (previous.pixelDistance(computed) <= maxPx) computed
+    else previous.project(computed, maxPx)
+  }
+
+  // Last apex per group (identity-keyed, frame-stamped): the
+  // cap's previous-apex vintage. Cleared when frames restart
+  // (new game in a reused JVM) - invalidation names the frame
+  // clock, the source of rebuild cadence.
+  private var lastApexGlobalFrame: Int = Int.MinValue
+  private val lastApexByGroup = scala.collection.mutable.HashMap.empty[Int, (Int, Pixel)]
+
+  def rememberApex(group: FriendlyUnitGroup, apex: Pixel): Unit = {
+    if (With.frame < lastApexGlobalFrame) lastApexByGroup.clear()
+    lastApexGlobalFrame = With.frame
+    lastApexByGroup(System.identityHashCode(group)) = (With.frame, apex)
+  }
+
+  def cappedApexFor(group: FriendlyUnitGroup, computed: Pixel, frame: Int): Pixel = {
+    if (frame < lastApexGlobalFrame) lastApexByGroup.clear()
+    lastApexByGroup.get(System.identityHashCode(group)) match {
+      case Some((lastFrame, previous)) => cappedApexAdvance(previous, computed, frame - lastFrame, slotAdvanceCapTilesPer24)
+      case None => computed
+    }
+  }
+
   def tieredAnchorPixel(origin: Pixel, enemyPixels: Seq[Pixel]): Option[Pixel] = {
     val nearest = enemyPixels.sortBy(_.pixelDistanceSquared(origin)).take(anchorNearestCount)
     anchorTierTiles.view.flatMap(tier => {

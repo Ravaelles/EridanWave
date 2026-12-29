@@ -36,6 +36,25 @@ class FormationStandardSuite extends AnyFunSuite {
     assert(FormationStandard.tieredAnchorPixel(origin, Seq(Pixel(481, 0))).isEmpty)
   }
 
+  test("slot advance is capped at a quarter tile per 24 frames while the fight is even and the squad is large (owner order 2026-12-29)") {
+    // 15Drag_v_16Drag: slots recede at pack march speed, so hulls
+    // never sit on them at contact. The cap slows the apex (and
+    // with it the slot carpet) to a defined creep while the
+    // medoid's local fight reads even-or-worse and the squad is
+    // a real pack; a crushing eval (>1.5) marches uncapped.
+    assert(FormationStandard.slotAdvanceCappedApplies(medoidCombatEval = 1.5, squadSize = 10))
+    assert(FormationStandard.slotAdvanceCappedApplies(medoidCombatEval = 0.5, squadSize = 25))
+    assert( ! FormationStandard.slotAdvanceCappedApplies(medoidCombatEval = 1.51, squadSize = 10))
+    assert( ! FormationStandard.slotAdvanceCappedApplies(medoidCombatEval = 1.0, squadSize = 9))
+    assert(FormationStandard.slotAdvanceCapTilesPer24 == 0.25)
+    // advance budget accrues with elapsed frames: 24f buys 8px,
+    // 240f buys 80px, inside budget the computed apex stands
+    assert(FormationStandard.cappedApexAdvance(Pixel(0, 0), Pixel(320, 0), elapsedFrames = 24, capTilesPer24 = 0.25) == Pixel(8, 0))
+    assert(FormationStandard.cappedApexAdvance(Pixel(0, 0), Pixel(320, 0), elapsedFrames = 240, capTilesPer24 = 0.25) == Pixel(80, 0))
+    assert(FormationStandard.cappedApexAdvance(Pixel(0, 0), Pixel(7, 0), elapsedFrames = 24, capTilesPer24 = 0.25) == Pixel(7, 0))
+    assert(FormationStandard.cappedApexAdvance(Pixel(100, 100), Pixel(100, 100), elapsedFrames = 0, capTilesPer24 = 0.25) == Pixel(100, 100))
+  }
+
   test("slot rect overlap: exclusive far edges, floor-divided negatives, early hit") {
     // Rect [0,64)x[0,32) covers tiles (0,0),(1,0) only - a blocked
     // tile at x=2 (past the exclusive edge) does not count.
