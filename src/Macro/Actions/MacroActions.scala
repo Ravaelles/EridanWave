@@ -264,7 +264,14 @@ trait MacroActions extends MacroCounting {
           harassedRecently = harassedRecentlyAt(base),
           completedCannons = completed,
           enemyVultures = vultures,
-          workersLost = lostWorkers)
+          workersLost = lostWorkers,
+          // Lurker demand folded into the single floor decider
+          // (review fix): lurkers proven within fifteen ground
+          // tiles of THIS base raise its target (local, like
+          // the harass criterion above).
+          lurkersThreateningBase = With.units.enemy.count(e =>
+            e.alive && e.likelyStillThere && Zerg.Lurker(e) &&
+              e.tile.groundTiles(base.heart.center) <= 15))
         if (target > 0) {
           buildDefensesAtBase(target, Protoss.PhotonCannon, Seq(PlaceLabels.DefendAir), base)
         }

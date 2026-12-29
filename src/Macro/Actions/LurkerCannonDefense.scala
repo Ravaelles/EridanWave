@@ -1,116 +1,115 @@
 package Macro.Actions
 
-import Information.Geography.{Bases, Chokes}
+import Information.Geography.Bases
 import Lifecycle.With
 import Mathematics.Maff
 import Placement.Access.{PlaceLabels, PlacementQuery}
 import ProxyBwapi.Races.{Protoss, Zerg}
-import ProxyBwapi.UnitClasses.UnitClass
 
 /**
- * Lurker cannon defense (owner order 2026-12-29, Steamhammer
+ * Lurker cannon defense (owner orders 2026-12-29, Steamhammer
  * PvZ loss: lurkers detected at the base but the bank held too
  * few minerals for even one photon cannon, and the line died
  * unanswered). Sibling of EmergencyCannonExtender (the DT-camp
- * ring): this seam owns the lurker-field case at the threatened
- * base - demand is one cannon for a lurker presence, two for a
- * field of three-plus - and, critically, it FREES the minerals:
- * while the cannon is still owed and the bank sits below 150,
- * current Probe/Gateway/Zealot production is cancelled through
- * the ordinary cancel channel (sim requests dropped, in-flight
- * builds/units refunded by the Cancel action) so the cannon
- * becomes affordable THIS cycle instead of after the next
- * mining trip the lurkers interrupt. At/above 150 minerals
- * nothing is cancelled - the bank already affords the cannon.
- * Ordering rides the shared BuildDefense mechanism (Forge
- * prerequisite, pylon-first, per-base ceiling clamp included) -
- * no parallel ordering path. Placement (owner order
- * 2026-12-29): a held natural with a pylon owns the line at ITS
- * choke (Chokes.natural) - never build in main around it;
- * otherwise the threatened base's choke (Chokes.main).
+ * ring). Demand lives in the single cannon decider now -
+ * MacroCounting.cannonTargetForBase takes the per-base lurker
+ * count as a max term (review fix: a second demand decider
+ * beside the floor double-ordered same-tick) - and ORDERING
+ * rides ensureBaseDefenseMinimums/buildDefensesAtBase as
+ * before. This seam's unique contribution is the mineral
+ * release (review Major 8): while a cannon is still owed at
+ * the threatened base and the bank cannot yet afford the
+ * cannon package (cannons, plus Forge+Pylon when still
+ * missing), current Probe/Gateway/Zealot production is
+ * cancelled through the ordinary cancel channel (sim requests
+ * dropped, in-flight work refunded by the Cancel action) so
+ * the cannon becomes affordable THIS cycle. The release only
+ * fires when a cannon placement actually exists at that base
+ * (order-before-cancel: never cancel production for a gun
+ * nobody can build).
+ *
+ * Defense base (owner order 2026-12-29 + review fix): a held
+ * natural with a COMPLETE pylon that lurkers actually threaten
+ * owns the line - cannons never go to main around a powered
+ * natural at war, and never to the natural for lurkers
+ * camping main. Otherwise the base nearest the lurker
+ * centroid (the main, when it is the only base).
  *
  * Pure kernels beside the caller; the seam reads live game
  * state (rule 43) and issues through MacroSim.
  */
 object LurkerCannonDefense extends MacroActions {
 
-  /** Mineral-release ceiling (owner order 2026-12-29): below
-    * this bank, owed cannons trigger production cancels. */
-  val mineralReleaseMax: Int = 150
+  /** Threat radius around a base, in ground tiles (mirrors the
+    * DT extender's gate): lurkers beyond it are a sighting,
+    * not a siege of this base. */
+  val lurkerThreatTiles: Double = 15.0
 
-  /** Lurker count at which the second cannon is owed. */
-  val lurkerPairThreshold: Int = 3
+  /** Defense-base selection kernel (pure flags for the suite):
+    * powered natural AND lurkers threatening it. */
+  def defenseBaseIsNatural(hasNaturalBase: Boolean, naturalHasCompletePylon: Boolean, lurkersThreatenNatural: Boolean): Boolean =
+    hasNaturalBase && naturalHasCompletePylon && lurkersThreatenNatural
 
-  /** Cannon demand (pure count for the suite): no lurkers, no
-    * demand; any smaller presence wants one cannon at the
-    * threatened base; three-plus wants the pair. */
-  def lurkerCannonsWanted(detectedLurkers: Int): Int =
-    if (detectedLurkers <= 0) 0
-    else if (detectedLurkers >= lurkerPairThreshold) 2
-    else 1
+  /** Release pricing: what the owed cannons actually cost,
+    * including the Forge+Pylon package when the Forge is not
+    * complete yet (pure numbers for the suite - class prices
+    * single-homed, review fix: the old flat 150 ceiling could
+    * not deliver a first cannon at 400 total). */
+  def lurkerReleaseNeededMinerals(toOrder: Int, forgeComplete: Boolean): Int =
+    toOrder * Protoss.PhotonCannon.mineralPrice +
+      (if (forgeComplete) 0 else Protoss.Forge.mineralPrice + Protoss.Pylon.mineralPrice)
 
-  /** Resource-release kernel (pure numbers for the suite): the
-    * bank cannot afford the owed cannon yet and production must
-    * give the minerals back. */
-  def lurkerReleaseApplies(minerals: Int, detectedLurkers: Int, cannonsAtThreatenedBase: Int): Boolean =
-    minerals < mineralReleaseMax &&
-      lurkerCannonsWanted(detectedLurkers) > cannonsAtThreatenedBase
-
-  /** Defense-base selection kernel (pure flags for the suite,
-    * owner order 2026-12-29): a held natural with a pylon on it
-    * is the base whose choke gets the cannons (never build in
-    * main around it); without that, the threatened-base pick
-    * stands (the main, when it is the only base). */
-  def defenseBaseIsNatural(hasNaturalBase: Boolean, naturalHasPylon: Boolean): Boolean =
-    hasNaturalBase && naturalHasPylon
+  /** Resource-release kernel (pure numbers for the suite):
+    * cannons still owed at the base and the bank below the
+    * package price - production gives the minerals back. */
+  def lurkerReleaseApplies(minerals: Int, detectedLurkers: Int, cannonsAtThreatenedBase: Int, forgeComplete: Boolean): Boolean = {
+    val toOrder = lurkerCannonsWanted(detectedLurkers) - cannonsAtThreatenedBase
+    toOrder > 0 && minerals < lurkerReleaseNeededMinerals(toOrder, forgeComplete)
+  }
 
   def run(): Unit = {
     if ( ! With.self.isProtoss || With.umsMode) return
+
+    val bases = With.geography.ourBases
+    if (bases.isEmpty) return
 
     val lurkers = With.units.enemy.view
       .filter(e => e.alive && e.likelyStillThere && Zerg.Lurker(e)).toSeq
     if (lurkers.isEmpty) return
 
-    val bases = With.geography.ourBases
-    if (bases.isEmpty) return
+    def threateningAt(base: Information.Geography.Types.Base): Int =
+      lurkers.count(l => l.tile.groundTiles(base.heart.center) <= lurkerThreatTiles)
+    if ( ! bases.exists(b => threateningAt(b) > 0)) return
 
-    // Defense base (owner order 2026-12-29): a held natural
-    // with a pylon on it owns the cannon line at ITS choke -
-    // never build in main around a powered natural. Otherwise
-    // the base nearest the lurker centroid (the main, when it
-    // is the only base) keeps the previous pick.
-    val centroid = Maff.centroid(lurkers.map(_.pixel))
+    // Defense base: powered natural under actual threat wins;
+    // otherwise the base nearest the lurker centroid.
     val naturalBase = Bases.natural
+    val naturalCompletePylon = naturalBase.exists(b =>
+      b.ourUnits.exists(u => u.alive && u.complete && Protoss.Pylon(u)))
+    val lurkersThreatenNatural = naturalBase.exists(b => threateningAt(b) > 0)
     val useNatural = defenseBaseIsNatural(
       hasNaturalBase = naturalBase.isDefined,
-      naturalHasPylon = naturalBase.exists(b => b.ourUnits.exists(u => u.alive && Protoss.Pylon(u))))
+      naturalHasCompletePylon = naturalCompletePylon,
+      lurkersThreatenNatural = lurkersThreatenNatural)
+    val centroid = Maff.centroid(lurkers.map(_.pixel))
     val threatenedBase =
       if (useNatural) naturalBase.get
       else bases.minBy(b => centroid.tile.groundTiles(b.heart.center))
-    val choke = if (useNatural) Chokes.naturalChoke else Chokes.mainChoke
+
+    val detectedAtBase = threateningAt(threatenedBase)
+    if (detectedAtBase <= 0) return
+
     val cannonsAtBase = threatenedBase.ourUnits.count(Protoss.PhotonCannon(_))
-    val wanted = lurkerCannonsWanted(lurkers.size)
-    if (wanted <= cannonsAtBase) return
+    if ( ! lurkerReleaseApplies(With.self.minerals, detectedAtBase, cannonsAtBase, haveComplete(Protoss.Forge))) return
 
-    // Free the minerals first (only under the ceiling): cancel
-    // today's Probe/Gateway/Zealot production through the shared
-    // cancel channel - sim requests drop and in-flight work
-    // refunds, so the cannon order below becomes affordable now.
-    if (lurkerReleaseApplies(With.self.minerals, lurkers.size, cannonsAtBase))
-      cancel(Protoss.Probe, Protoss.Gateway, Protoss.Zealot)
+    // Orderable check BEFORE cancelling (review fix): the floor
+    // seam already ran this tick - only free minerals when a
+    // cannon placement actually exists at this base for it to
+    // build on (the buildDefensesAtBase query shape).
+    val probe = new PlacementQuery(Protoss.PhotonCannon)
+      .requireBase(threatenedBase).requireLabelYes(PlaceLabels.Defensive)
+    if ( ! With.placement.get(Protoss.PhotonCannon).exists(f => probe.accept(f))) return
 
-    // Desired TOTAL at the defense base, clamped by the shared
-    // per-base ceiling helper, with placement biased to that
-    // base's own choke (owner order 2026-12-29: natural choke
-    // for a natural line, main choke otherwise) - the query
-    // shape mirrors EmergencyCannonExtender's: requireBase +
-    // Defensive label (buildDefensesAtBase's own query) plus a
-    // preferTile on the choke when one resolves.
-    def cannonQuery(cls: UnitClass): PlacementQuery = {
-      val q = new PlacementQuery(cls).requireBase(threatenedBase).requireLabelYes(PlaceLabels.Defensive)
-      choke.map(e => q.preferTile(e.pixelCenter.tile)).getOrElse(q)
-    }
-    val effective = cannonQuantityForQuery(wanted, Protoss.PhotonCannon, cannonQuery(Protoss.PhotonCannon))
-    if (effective > 0) BuildDefense(effective, Protoss.PhotonCannon, cannonQuery)
+    cancel(Protoss.Probe, Protoss.Gateway, Protoss.Zealot)
   }
 }

@@ -524,13 +524,28 @@ trait MacroCounting {
   def cannonTotalClamped(desiredTotal: Int, existingCannons: Int): Int =
     math.min(desiredTotal, math.max(maxCannonsPerBase, existingCannons))
 
+  /** Lurker cannon demand (owner order 2026-12-29, folded into
+    * the single cannon decider - review fix: a second demand
+    * decider beside this floor double-ordered same-tick). Any
+    * lurker presence threatening the base wants one cannon;
+    * three-plus wants the pair. */
+  def lurkerCannonsWanted(detectedLurkers: Int): Int =
+    if (detectedLurkers <= 0) 0
+    else if (detectedLurkers >= lurkerPairThreshold) 2
+    else 1
+
+  /** Lurker field size at which the second cannon is owed. */
+  val lurkerPairThreshold: Int = 3
+
   def cannonTargetForBase(airMinimum: Int, minerals: Int, baseHasMinerals: Boolean,
                           harassedRecently: Boolean, completedCannons: Int,
-                          enemyVultures: Int = 0, workersLost: Int = 0): Int = {
+                          enemyVultures: Int = 0, workersLost: Int = 0,
+                          lurkersThreateningBase: Int = 0): Int = {
     val richFloor = if (minerals > richCannonMinerals && baseHasMinerals) 3 else 0
     val harassFloor = if (harassedRecently) math.min(harassCannonCap, completedCannons + 1) else 0
     val vultureFloor = vultureDefenseFloor(enemyVultures, workersLost)
-    math.min(maxCannonsPerBase, math.max(math.max(math.max(airMinimum, richFloor), harassFloor), vultureFloor))
+    val lurkerFloor = lurkerCannonsWanted(lurkersThreateningBase)
+    math.min(maxCannonsPerBase, math.max(math.max(math.max(math.max(airMinimum, richFloor), harassFloor), vultureFloor), lurkerFloor))
   }
 
   /** Banked-minerals expansion fallback lines (owner order

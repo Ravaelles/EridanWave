@@ -70,14 +70,22 @@ class MacroCountingSuite extends AnyFunSuite {
     // completed+1 (cap three). Air minimum still applies below.
     def target(airMinimum: Int = 0, minerals: Int = 0, baseHasMinerals: Boolean = true,
                harassedRecently: Boolean = false, completedCannons: Int = 0,
-               enemyVultures: Int = 0, workersLost: Int = 0): Int =
-      MacroFacts.cannonTargetForBase(airMinimum, minerals, baseHasMinerals, harassedRecently, completedCannons, enemyVultures, workersLost)
+               enemyVultures: Int = 0, workersLost: Int = 0, lurkersThreateningBase: Int = 0): Int =
+      MacroFacts.cannonTargetForBase(airMinimum, minerals, baseHasMinerals, harassedRecently, completedCannons, enemyVultures, workersLost, lurkersThreateningBase)
     assert(MacroFacts.richCannonMinerals == 2000)
     assert(MacroFacts.harassCannonCap == 3)
     assert(target() == 0)
     assert(target(airMinimum = 2) == 2)
     // rich floor: strictly past 2000, mineral bases only
     assert(target(minerals = 2001) == 3)
+    // lurker term (review fix: folded into this single decider):
+    // one threatening lurker wants one cannon, three-plus wants
+    // the pair; never above the other floors by max composition
+    assert(target(lurkersThreateningBase = 1) == 1)
+    assert(target(lurkersThreateningBase = 2) == 1)
+    assert(target(lurkersThreateningBase = 3) == 2)
+    assert(target(lurkersThreateningBase = 9) == 2)
+    assert(target(airMinimum = 3, lurkersThreateningBase = 1) == 3)
     assert(target(minerals = 2000) == 0)
     assert(target(minerals = 5000, baseHasMinerals = false) == 0)
     assert(target(airMinimum = 1, minerals = 2001, baseHasMinerals = false) == 1)
