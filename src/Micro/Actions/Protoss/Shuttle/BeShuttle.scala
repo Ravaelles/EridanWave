@@ -58,7 +58,7 @@ object BeShuttle extends Action {
       hailers.filter(_.matchups.pixelsToThreatRange.exists(_ < 64)))
     val emergencyHailer = Maff.minBy(hailersMostUrgent)(_.pixelDistanceEdge(shuttle))
     emergencyHailer.foreach(u => {
-      pickup(shuttle, u)
+      pickup(shuttle, u, emergency = true)
       shuttle.agent.act("EmergencyPickup")
       return
     })
@@ -101,11 +101,14 @@ object BeShuttle extends Action {
 
   // Pick up a passenger
   //
-  private def pickup(shuttle: FriendlyUnitInfo, passenger: FriendlyUnitInfo): Unit = {
+  private def pickup(shuttle: FriendlyUnitInfo, passenger: FriendlyUnitInfo, emergency: Boolean = false): Unit = {
     shuttle.agent.decision.set(passenger.pixel)
     if (shuttle.pixelDistanceCenter(passenger) <= 384) {
       Commander.rightClick(shuttle, passenger)
-    } else if (shuttle.matchups.threats.nonEmpty && !shuttle.matchups.withinSafetyMargin) {
+    } else if ( ! emergency && shuttle.matchups.threats.nonEmpty && !shuttle.matchups.withinSafetyMargin) {
+      // Ordinary pickups keep the safety gate; an emergency rescue
+      // flies the threat-aware path in regardless - the hailer is
+      // dying under exactly those guns (owner order 2026-12-29).
       Retreat.delegate(shuttle)
     } else {
       MicroPathing.tryMovingAlongTilePath(shuttle, MicroPathing.getThreatAwarePath(shuttle, preferHome = false, to = Some(passenger.tile)))

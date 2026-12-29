@@ -110,7 +110,13 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
     fightReason   = ""
     tryingToMove  = false
     wantsUnload   = false
-    wantsPickup   = false
+    // Hail persistence (owner order 2026-12-29, reaver death trace
+    // f18631-18702): a passenger that right-clicked its shuttle stays
+    // hailed until it boards or the ride lapses - the old per-frame
+    // reset made EmergencyPickup flicker on Hop frames only, so the
+    // shuttle claimed the rescue for one frame and went back to
+    // Deliver while the reaver died.
+    wantsPickup   = wantsPickup && ! unit.loaded && ride.isDefined
     actions.clear()
     unit.orderTarget.foreach(_.removeDamage(unit))
 
