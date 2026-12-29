@@ -74,6 +74,11 @@ cannot guess. File pointers are to this tree.
 - **AttackPosture** — diagnostic label (Fight/Withdraw/HoldLine/
   Regroup) derived by `Tactic/AttackPosture.of` from squad mode,
   fight consensus and engaged fraction; steers nothing itself.
+- **leg posture (`AgentActionLog.postureFor`)** — per-hull diagnostic
+  grouping of the last act-chain leg into GO_TO_SLOT / HOLD_FIRE /
+  ATTACK / REGROUP / RETREAT / MARCH / OTHER, printed as `posture=`
+  in temp-log samples. Hull-leg level (which leg owned the frame),
+  distinct from squad-level AttackPosture above; steers nothing.
 - **PvZ fight gate** — macro-PvZ latch (`PvZFightGate`): under 7
   combat units at ASU ≤135 it forces squad `fightConsensus` off
   (no advance; terminus falls back to return) until ASU ≥145.

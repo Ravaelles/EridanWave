@@ -119,7 +119,7 @@ object TempUnitLog {
       synchronized {
         Files.write(
           Paths.get(With.bwapiData.write + "/temp-unit.log"),
-          s"${With.frame} ${unit.id} @${unit.pixel} -> $stationText $lastAct stuck=${unit.framesFailingToMove}/${unit.framesFailingToAttack} pushPri=${unit.agent.receivedPushPriority()} agentPri=${unit.agent.priority} pushDiv=$divDeg sleepFor=${unit.sleepUntil - With.frame} ready=${unit.ready} order=${unit.order} toAttack=${unit.agent.toAttack.map(_.id).getOrElse(-1)}\n".getBytes(StandardCharsets.UTF_8),
+          s"${With.frame} ${unit.id} @${unit.pixel} -> $stationText $lastAct stuck=${unit.framesFailingToMove}/${unit.framesFailingToAttack} pushPri=${unit.agent.receivedPushPriority()} agentPri=${unit.agent.priority} pushDiv=$divDeg sleepFor=${unit.sleepUntil - With.frame} ready=${unit.ready} order=${unit.order} toAttack=${unit.agent.toAttack.map(_.id).getOrElse(-1)} posture=${Micro.Agency.AgentActionLog.postureFor(lastAct)}\n".getBytes(StandardCharsets.UTF_8),
           StandardOpenOption.CREATE, StandardOpenOption.APPEND)
       }
     } catch { case _: Exception => }

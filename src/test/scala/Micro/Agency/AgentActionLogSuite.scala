@@ -61,6 +61,41 @@ class AgentActionLogSuite extends AnyFunSuite {
     assert(AgentActionLog.stripWrapperPrefix(
       "Transport/BeShuttle/ShuttleDitchPassengers") == "Transport/BeShuttle/ShuttleDitchPassengers")
   }
+
+  test("high-level posture labels group leg acts into go-to-slot / hold / attack (owner order 2026-12-29)") {
+    // Temp-log samples carry dozens of leg acts (Push, AttackWalk,
+    // WalkToSlot, Engage, HoldShot...); the posture is the small
+    // state vocabulary the owner asked to read per unit instead:
+    // now going to slots, now standing firing, now attacking,
+    // now regrouping, now retreating, now marching.
+    def p(act: String): String = AgentActionLog.postureFor(act)
+    assert(p("WalkToSlot") == "GO_TO_SLOT")
+    assert(p("Push") == "GO_TO_SLOT")
+    assert(p("AttackWalk") == "GO_TO_SLOT")
+    assert(p("HoldShot") == "HOLD_FIRE")
+    assert(p("Aim") == "HOLD_FIRE")
+    assert(p("Engage") == "ATTACK")
+    assert(p("ChargeHold") == "ATTACK")
+    assert(p("Chase") == "ATTACK")
+    assert(p("Approach") == "ATTACK")
+    assert(p("Potshot") == "ATTACK")
+    assert(p("Snipe") == "ATTACK")
+    assert(p("RallyToPack") == "REGROUP")
+    assert(p("Assemble") == "REGROUP")
+    assert(p("Reposition") == "REGROUP")
+    assert(p("MeleeLeash") == "REGROUP")
+    assert(p("Retreat") == "RETREAT")
+    assert(p("Fallback") == "RETREAT")
+    assert(p("Flee") == "RETREAT")
+    assert(p("Walk") == "MARCH")
+    assert(p("Fight") == "ATTACK")
+    assert(p("Charge") == "ATTACK")
+    assert(p("SomethingUnknown") == "OTHER")
+    assert(p("") == "OTHER")
+    // chains read their tail: the leg that owned the frame
+    assert(p("Fight/Engage/Push") == "GO_TO_SLOT")
+    assert(p("Fight/WalkToSlot/Attack") == "ATTACK")
+  }
 }
 
 private object DummyBehavior extends UnitBehavior

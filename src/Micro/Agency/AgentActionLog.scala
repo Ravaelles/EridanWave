@@ -27,6 +27,29 @@ object AgentActionLog {
   def labelFor(behavior: AnyRef): String =
     behavior.getClass.getSimpleName.stripSuffix("$")
 
+  /** High-level posture for one act (or a chain's tail leg, owner
+    * order 2026-12-29): the small state vocabulary per-unit logs
+    * should read as - GO_TO_SLOT (dressing to formation slots),
+    * HOLD_FIRE (planted, standing to shoot), ATTACK (charging /
+    * chasing / volleying on the move), REGROUP (leash / rally /
+    * assemble), RETREAT (fallback / flee legs), MARCH (plain
+    * transit), OTHER (everything else, act text still logged).
+    * Diagnostic only: temp-log samples print it beside the raw
+    * act so a hull's minute reads as state spans, not leg soup. */
+  def postureFor(act: String): String = {
+    val tail = act.split("/").filter(_.nonEmpty).lastOption.getOrElse("")
+    tail match {
+      case "WalkToSlot" | "Push" | "AttackWalk"                                => "GO_TO_SLOT"
+      case "HoldShot" | "Aim"                                                   => "HOLD_FIRE"
+      case "Engage" | "ChargeHold" | "Charge" | "Chase" | "Approach" | "Attack" |
+           "Potshot" | "Snipe" | "Fight" | "Abuse" | "Scavenge" | "SuperKite"   => "ATTACK"
+      case "RallyToPack" | "Assemble" | "Reposition" | "MeleeLeash" | "WalkYield" => "REGROUP"
+      case "Retreat" | "Fallback" | "Flee" | "Dodge"                            => "RETREAT"
+      case "Walk" | "Move" | "Travel"                                           => "MARCH"
+      case _                                                                    => "OTHER"
+    }
+  }
+
   /** Wrapper-prefix strip for act chains (owner order 2026-12-27):
     * chains habitually open with the Idle and FightOrFlee entry
     * credits ("Idle/FightOrFlee/Fight/Settle") - neither segment
