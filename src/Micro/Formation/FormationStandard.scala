@@ -192,34 +192,23 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
           FormationStandard.apexPointAtRadius(anchorPx, ourMedian, math.max(gapPx - 32.0, 96.0)).walkablePixel
         case _ => apexI.map(goalPathTiles(_).center).getOrElse(goal)
       }
-      // Slot-advance cap (owner order 2026-12-29): while the
-      // medoid's local fight reads even-or-worse and the squad
-      // is a real pack, the apex (and with it the slot carpet)
-      // creeps at most 0.25 tiles per 24 frames instead of
-      // receding at march speed - hulls sit on their slots at
-      // contact instead of chasing them from spawn scatter.
-      // Disengage never caps (retreat slots keep up with a
+      // Slot anchor (owner order 2026-12-29): while the medoid's
+      // local fight reads even-or-worse and the squad is a real
+      // pack, the formation ANCHORS at its first apex - slots
+      // never advance toward the enemy (the face still rotates
+      // to the enemy anchor every rebuild), and an enemy anchor
+      // closing inside twelve tiles pushes the anchored apex
+      // back out to the ring (constant standoff). Supersedes
+      // the same-day velocity cap + dressed gate, both of which
+      // still let the carpet jump forward in practice.
+      // Disengage never anchors (retreat slots keep up with a
       // fleeing pack); a crushing medoid eval marches free.
       if (style != FormationStyleDisengage) {
         val living = keyUnits.view.filter(_.alive)
-        // Dressed gate first (owner order 2026-12-29): the apex
-        // may not advance toward the enemy until 85%+ of the
-        // squad sits within half a tile of its assigned slot -
-        // angle refreshes (lateral apex motion) stay free. The
-        // velocity cap below then bounds how fast the released
-        // advance creeps.
-        val dressedCount = living.count(u => u.agent.station.pixel.exists(
-          p => u.pixelDistanceCenter(p) < FormationStandard.slotGateDressedTiles * 32.0))
-        val dressedFraction =
-          if (living.isEmpty) 1.0 else dressedCount.toDouble / living.size
-        apex = FormationStandard.gatedApexAdvance(
-          FormationStandard.previousApex(group), apex, group.centroidGround,
-          dressedFraction, living.size)
         val medoidEval = Maff.minBy(living)(_.pixelDistanceCenter(group.centroidGround)).map(_.combatEval()).getOrElse(1.0)
-        if (FormationStandard.slotAdvanceCappedApplies(medoidEval, living.size))
-          apex = FormationStandard.cappedApexFor(group, apex, With.frame)
+        if (FormationStandard.slotAnchorApplies(medoidEval, living.size))
+          apex = FormationStandard.anchoredApexFor(group, apex, enemyAnchor, group.centroidGround, With.frame)
       }
-      FormationStandard.rememberApex(group, apex)
       face      = enemyAnchor.orElse(targetNear.map(_.pixel)).getOrElse(?(
         style == FormationStyleDisengage,
         vanguardCentroid,
@@ -437,83 +426,54 @@ object FormationStandard {
     * order 2026-12-29): the five nearest enemies to the origin,
     * median-positioned within the first tier containing any of
     * them. None when nobody is inside fifteen tiles. */
-  /** Slot-advance cap lines (owner order 2026-12-29): medoid
-    * combatEval ceiling, squad-size floor, and the creep rate
-    * in tiles per 24 frames. */
-  val slotAdvanceCapEval: Double = 1.5
-  val slotAdvanceMinSquadSize: Int = 10
-  val slotAdvanceCapTilesPer24: Double = 0.25
+  /** Slot-anchor lines (owner order 2026-12-29): medoid
+    * combatEval ceiling, squad-size floor, and the enemy
+    * standoff distance in tiles. (Supersedes the same-day
+    * velocity cap + dressed gate: both still let the carpet
+    * jump forward in practice - the pack now anchors.) */
+  val slotAnchorCapEval: Double = 1.5
+  val slotAnchorMinSquadSize: Int = 3
+  val slotAnchorMinDistTiles: Double = 12.0
 
-  /** Slot-advance cap kernel (pure flags for the suite). */
-  def slotAdvanceCappedApplies(medoidCombatEval: Double, squadSize: Int): Boolean =
-    medoidCombatEval <= slotAdvanceCapEval && squadSize >= slotAdvanceMinSquadSize
+  /** Slot-anchor kernel (pure flags for the suite). */
+  def slotAnchorApplies(medoidCombatEval: Double, squadSize: Int): Boolean =
+    medoidCombatEval <= slotAnchorCapEval && squadSize >= slotAnchorMinSquadSize
 
-  /** Apex advance budget (pure pixels for the suite): the
-    * computed apex may move at most capTilesPer24 tiles per
-    * 24 elapsed frames from the previous apex; inside budget
-    * it stands. */
-  def cappedApexAdvance(previous: Pixel, computed: Pixel, elapsedFrames: Int, capTilesPer24: Double): Pixel = {
-    val maxPx = capTilesPer24 * 32.0 * math.max(0, elapsedFrames) / 24.0
-    if (previous.pixelDistance(computed) <= maxPx) computed
-    else previous.project(computed, maxPx)
+  /** Anchored apex (pure pixels for the suite): the FIRST
+    * computed apex anchors the group; later computed apexes
+    * never move it. The one allowed motion is outward: an
+    * enemy anchor closer than minDistTiles pushes the anchored
+    * apex back out to the ring (constant standoff). */
+  def anchoredApexAdvance(previous: Option[Pixel], computed: Pixel, enemyAnchor: Option[Pixel],
+                          centroid: Pixel, minDistTiles: Double): Pixel = {
+    val base = previous.getOrElse(computed)
+    val minPx = minDistTiles * 32.0
+    enemyAnchor match {
+      case Some(anchor) if base.pixelDistance(anchor) < minPx =>
+        val d = base.pixelDistance(anchor)
+        if (d < 1.0) {
+          val ax = (centroid.x - anchor.x).toDouble
+          val ay = (centroid.y - anchor.y).toDouble
+          val len = math.max(1.0, math.hypot(ax, ay))
+          Pixel(anchor.x + (ax / len * minPx).round.toInt, anchor.y + (ay / len * minPx).round.toInt)
+        } else anchor.project(base, minPx)
+      case _ => base
+    }
   }
 
-  // Last apex per group (identity-keyed, frame-stamped): the
-  // cap's previous-apex vintage. Cleared when frames restart
-  // (new game in a reused JVM) - invalidation names the frame
-  // clock, the source of rebuild cadence.
-  private var lastApexGlobalFrame: Int = Int.MinValue
-  private val lastApexByGroup = scala.collection.mutable.HashMap.empty[Int, (Int, Pixel)]
+  // Anchored apex per group (identity-keyed): cleared when
+  // frames restart (new game in a reused JVM) - invalidation
+  // names the frame clock.
+  private var anchoredGlobalFrame: Int = Int.MinValue
+  private val anchoredApexByGroup = scala.collection.mutable.HashMap.empty[Int, Pixel]
 
-  def rememberApex(group: FriendlyUnitGroup, apex: Pixel): Unit = {
-    if (With.frame < lastApexGlobalFrame) lastApexByGroup.clear()
-    lastApexGlobalFrame = With.frame
-    lastApexByGroup(System.identityHashCode(group)) = (With.frame, apex)
-  }
-
-  /** Dressed-gate lines (owner order 2026-12-29): fraction of
-    * the squad that must sit within half a tile of its slot
-    * before the apex may advance toward the enemy again, and
-    * the squad size the gate binds (smaller groups maneuver
-    * freely - duels and fragments hold nothing). */
-  val slotGateDressedFraction: Double = 0.85
-  val slotGateDressedTiles: Double = 0.5
-  val slotGateMinSquadSize: Int = 3
-
-  /** Dressed-gate kernel (pure flags for the suite). */
-  def slotGateAllowsAdvance(dressedFraction: Double, squadSize: Int): Boolean =
-    squadSize < slotGateMinSquadSize || dressedFraction >= slotGateDressedFraction
-
-  /** Gated apex (pure pixels for the suite): with the gate
-    * closed, the forward (away-from-centroid) component of the
-    * apex move is removed - angle refreshes pass, advance does
-    * not. No previous apex: computed stands. */
-  def gatedApexAdvance(previous: Option[Pixel], computed: Pixel, centroid: Pixel,
-                       dressedFraction: Double, squadSize: Int): Pixel =
-    previous match {
-      case Some(prev) if ! slotGateAllowsAdvance(dressedFraction, squadSize) =>
-        val fx = (prev.x - centroid.x).toDouble
-        val fy = (prev.y - centroid.y).toDouble
-        val len = math.max(1.0, math.hypot(fx, fy))
-        val dx = (computed.x - prev.x).toDouble
-        val dy = (computed.y - prev.y).toDouble
-        val fwd = (dx * fx + dy * fy) / len
-        if (fwd <= 0) computed
-        else Pixel(prev.x + (dx - fx / len * fwd).round.toInt, prev.y + (dy - fy / len * fwd).round.toInt)
-      case _ => computed
-    }
-
-  /** Previous rebuild's apex for this group (the velocity cap's
-    * and the dressed gate's shared vintage). */
-  def previousApex(group: FriendlyUnitGroup): Option[Pixel] =
-    lastApexByGroup.get(System.identityHashCode(group)).map(_._2)
-
-  def cappedApexFor(group: FriendlyUnitGroup, computed: Pixel, frame: Int): Pixel = {
-    if (frame < lastApexGlobalFrame) lastApexByGroup.clear()
-    lastApexByGroup.get(System.identityHashCode(group)) match {
-      case Some((lastFrame, previous)) => cappedApexAdvance(previous, computed, frame - lastFrame, slotAdvanceCapTilesPer24)
-      case None => computed
-    }
+  def anchoredApexFor(group: FriendlyUnitGroup, computed: Pixel, enemyAnchor: Option[Pixel], centroid: Pixel, frame: Int): Pixel = {
+    if (frame < anchoredGlobalFrame) anchoredApexByGroup.clear()
+    anchoredGlobalFrame = frame
+    val anchored = anchoredApexAdvance(
+      anchoredApexByGroup.get(System.identityHashCode(group)), computed, enemyAnchor, centroid, slotAnchorMinDistTiles)
+    anchoredApexByGroup(System.identityHashCode(group)) = anchored
+    anchored
   }
 
   def tieredAnchorPixel(origin: Pixel, enemyPixels: Seq[Pixel]): Option[Pixel] = {
