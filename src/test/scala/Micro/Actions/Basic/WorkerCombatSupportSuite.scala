@@ -59,4 +59,28 @@ class WorkerCombatSupportSuite extends AnyFunSuite {
     assert( ! WorkerCombatSupport.pastLine(workerBaseTiles = 5.0, combatBaseTiles = 10.0))
     assert( ! WorkerCombatSupport.pastLine(workerBaseTiles = 0.0, combatBaseTiles = 0.0))
   }
+
+  test("a cannon at the base leashes its miners to four tiles (owner order 2026-12-28)") {
+    // Steamhammer trace: main held with two Photon Cannons while
+    // workers chased fights far outside their range and fed the
+    // game. Past the leash the miner does not fight, unless the
+    // local fight is winning by +30% combat eval AND the miner
+    // still holds at least five shield points.
+    assert(WorkerCombatSupport.cannonLeashTiles == 4.0)
+    assert(WorkerCombatSupport.cannonLeashCombatEvalMin == 1.3)
+    assert(WorkerCombatSupport.cannonLeashMinShields == 5)
+    def binds(hasCannon: Boolean = true, dist: Double = 10.0, eval: Double = 1.0, shields: Int = 20): Boolean =
+      WorkerCombatSupport.cannonLeashApplies(hasCannon, dist, eval, shields)
+    assert(binds())
+    assert(binds(dist = 4.1))
+    assert( ! binds(dist = 4.0))
+    assert( ! binds(dist = 0.0))
+    assert( ! binds(hasCannon = false))
+    // winning exception needs BOTH terms at their lines
+    assert( ! binds(eval = 1.3, shields = 5))
+    assert( ! binds(eval = 2.0, shields = 20))
+    assert(binds(eval = 1.29, shields = 20))
+    assert(binds(eval = 1.3, shields = 4))
+    assert(binds(eval = 1.0, shields = 5))
+  }
 }

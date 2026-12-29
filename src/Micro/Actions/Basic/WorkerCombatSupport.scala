@@ -4,6 +4,7 @@ import Information.Geography.Types.Base
 import Lifecycle.With
 import Mathematics.Maff
 import Mathematics.Points.Pixel
+import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 import scala.collection.mutable
@@ -69,6 +70,33 @@ object WorkerCombatSupport {
    */
   def pastLine(workerBaseTiles: Double, combatBaseTiles: Double): Boolean =
     workerBaseTiles > combatBaseTiles
+
+  /** Cannon leash radius, in tiles (owner order 2026-12-28,
+    * Steamhammer trace: second base lost, main held with two
+    * Photon Cannons, but workers chased fights far outside cannon
+    * range and fed the game away): a miner whose base fields a
+    * completed Photon Cannon does not fight beyond this distance
+    * from the nearest such cannon. */
+  val cannonLeashTiles: Double = 4.0
+
+  /** Local combat-eval floor for leash-breaking (owner order
+    * 2026-12-28): a locally winning fight (+30% combat eval) may
+    * pull the miner off the leash. combatEval reads 1.0 at parity
+    * (UnitInfo.combatEval). */
+  val cannonLeashCombatEvalMin: Double = 1.3
+
+  /** Shield floor for leash-breaking (owner order 2026-12-28):
+    * the miner must also still hold at least this many shield
+    * points - a stripped hull stays under its cannons. */
+  val cannonLeashMinShields: Int = 5
+
+  /** Cannon-leash kernel (pure numbers for the suite): binds when
+    * the worker's base fields a cannon, the worker is past the
+    * leash radius from the nearest one, and neither exception
+    * term (winning local eval AND shields intact) holds. */
+  def cannonLeashApplies(hasCannonAtBase: Boolean, workerToNearestCannonTiles: Double, combatEval: Double, shields: Int): Boolean =
+    hasCannonAtBase && workerToNearestCannonTiles > cannonLeashTiles &&
+      ! (combatEval >= cannonLeashCombatEvalMin && shields >= cannonLeashMinShields)
 
   // Army-wide anchors are identical for every worker in a frame: memoize
   // per frame (PvZFightGate/BaseHug pattern) instead of rescanning per
@@ -139,7 +167,8 @@ object WorkerCombatSupport {
     holdsLine(
       groundTilesFromHome(worker.pixel),
       groundTilesFromHome(With.tactics.attackSquad.centroidGround)) &&
-    ! pastFarthestWarrior(worker)
+    ! pastFarthestWarrior(worker) &&
+    ! cannonLeashBinds(worker)
 
   /**
    * Past the farthest warrior (thin game seam over the pure kernel
@@ -160,5 +189,31 @@ object WorkerCombatSupport {
     if (combatBaseTiles == Double.NegativeInfinity) return false
 
     pastLine(workerBaseTiles, combatBaseTiles)
+  }
+
+  /**
+   * Cannon leash seam (thin game read over the pure kernel,
+   * owner order 2026-12-28): the worker's nearest base fields a
+   * completed Photon Cannon, and the worker sits past the leash
+   * radius from the nearest such cannon - it does not fight
+   * (miners keep mining under their guns) unless its local fight
+   * is winning by the eval/shield exception. Baseless maps and
+   * cannon-less bases never bind.
+   */
+  private def cannonLeashBinds(worker: FriendlyUnitInfo): Boolean = {
+    val base = Maff.minBy(With.geography.ourBases)(b =>
+      worker.tile.groundTiles(b.heart)).getOrElse(return false)
+
+    val cannons = With.units.ours.view
+      .filter(u => u.alive && u.complete && Protoss.PhotonCannon(u) && u.base.contains(base))
+    val nearestCannonTiles = cannons
+      .map(c => worker.pixelDistanceCenter(c.pixel) * Maff.inv32).reduceOption(_ min _)
+      .getOrElse(return false)
+
+    cannonLeashApplies(
+      hasCannonAtBase = true,
+      workerToNearestCannonTiles = nearestCannonTiles,
+      combatEval = worker.combatEval(),
+      shields = worker.shields())
   }
 }
