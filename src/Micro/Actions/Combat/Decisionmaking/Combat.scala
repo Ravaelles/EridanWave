@@ -736,6 +736,9 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // mineral/cliff edges for thousands of frames - route via
       // tile-path waypoints around the barrier instead, falling
       // back to the direct move when no path waypoint resolves.
+      // (Deadband-first reorder measured 2026-12-29 and reverted:
+      // parking the advancing pack at spawn slots let the enemy
+      // partition unevenly and spiral into a no-fire retreat.)
       if (headingToSlot) unit.agent.act("WalkToSlot")
       MicroPathing.tryMovingAlongTilePath(unit, MicroPathing.getSneakyPath(unit))
       if (unit.ready) move()
@@ -1300,12 +1303,16 @@ object Combat {
       distToNearestDragoonTiles > meleeLeashTiles && distToNearestDragoonTiles <= meleeLeashMaxTiles
 
   /** Crush-formation live read (owner order 2026-12-28): at
-    * display ASU >= 600 with the overwhelming combat floor
-    * fielded, no formation setup and no leash - break formation
-    * and march straight at the terminus. */
+    * ASU >= 600 with the overwhelming combat floor fielded, no
+    * formation setup and no leash - break formation and march
+    * straight at the terminus. Reads the reliability-floored
+    * vintage (review 2026-12-29): the display sentinel reads 600
+    * for a NEVER-scouted foe, which fired crush from spawn and
+    * marched the pack undressed into first contact (16v16 kills
+    * went to zero) - crush is for MEASURED crushes only. */
   def crushFormationNow: Boolean =
     Information.Battles.ArmyStrength.crushFormationApplies(
-      Information.Battles.Army.strengthUnits, PvZFightGate.combatUnits)
+      Information.Battles.Army.strengthUnitsReliable, PvZFightGate.combatUnits)
 
   /** Slot-arrival deadband for travelToStation (owner order
     * 2026-12-27, HaoPan f21284 Settle<->Unstick loop at a base edge):

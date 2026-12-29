@@ -114,16 +114,15 @@ object PvZFightGate {
     * more combat units at mobile score five hundred plus always
     * fights, against every race - SquadAttack consults this to
     * force consensus on, the posture board reads it as Fight.
-    * Reads the OrInfinity vintage (owner order 2026-12-29,
-    * Steamhammer trace: foe skim pinned at zero for six minutes
-    * because the army never marched to scout - the floored even
-    * read deadlocked consensus at Regroup; a completely unseen
-    * foe now counts as overwhelming at fifteen-plus combat units
-    * so the army goes and finds out). Partially scouted foes
-    * (skim in (0,2)) keep the floored read through OrInfinity. */
+    * Reads the reliability-floored vintage (review 2026-12-29:
+    * the OrInfinity switch was measured on 16Drag_v_16Drag -
+    * unseen-foe overwhelming marched the pack undressed into
+    * first contact and spiraled to a no-fire retreat, 0 kills x4
+    * games; the display sentinel alone carries the unseen signal,
+    * gates march on evidence). */
   def overwhelmingAdvantage: Boolean = {
     rollMemo()
-    Information.Battles.ArmyStrength.overwhelmingAdvantage(memoCombatUnits, memoArmyStrengthUnits)
+    Information.Battles.ArmyStrength.overwhelmingAdvantage(memoCombatUnits, memoStrengthUnitsFloored)
   }
 
   private val pvpLatch = new Latch
