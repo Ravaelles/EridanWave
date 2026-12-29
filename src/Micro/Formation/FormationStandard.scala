@@ -142,11 +142,28 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
   }
 
   private def parameterize(): Unit = {
+    // Slot-anchor condition (owner order 2026-12-29): evaluated
+    // for EVERY style except Disengage, before the style
+    // branches - spawn squads commonly sit in Guard/Disengage
+    // before consensus forms, and the anchor (hence frozen
+    // placements) must engage from the first rebuild, not only
+    // once an Engage formation exists (4Drag temp-log: stations
+    // drifted hundreds of pixels pre-consensus because the
+    // Guard branch never set the flag).
+    if (style != FormationStyleDisengage) {
+      val livingNow = keyUnits.view.filter(_.alive)
+      val medoidEvalNow = Maff.minBy(livingNow)(_.pixelDistanceCenter(group.centroidGround)).map(_.combatEval()).getOrElse(1.0)
+      slotAnchored = FormationStandard.slotAnchorApplies(medoidEvalNow, livingNow.size)
+    }
     if (style == FormationStyleGuard) {
       guardGeometry.foreach(geometry => {
         apex = geometry.apex(32 * expectRangeTiles)
         face = geometry.face
       })
+      if (slotAnchored) {
+        val nearestEnemy = Maff.minBy(With.units.enemy.view.filter(e => e.alive && e.likelyStillThere && e.unitClass.isWarrior))(_.pixelDistanceSquared(apex))
+        apex = FormationStandard.anchoredApexFor(group, apex, nearestEnemy.map(_.pixel), group.centroidGround, With.frame)
+      }
     } else if (goalPath.pathExists) {
       // Engage:    Walk far enough to be in range
       // March:     Walk far enough to advance our army
@@ -204,20 +221,15 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
       // still let the carpet jump forward in practice.
       // Disengage never anchors (retreat slots keep up with a
       // fleeing pack); a crushing medoid eval marches free.
-      if (style != FormationStyleDisengage) {
-        val living = keyUnits.view.filter(_.alive)
-        val medoidEval = Maff.minBy(living)(_.pixelDistanceCenter(group.centroidGround)).map(_.combatEval()).getOrElse(1.0)
-        if (FormationStandard.slotAnchorApplies(medoidEval, living.size)) {
-          // Standoff reference is the NEAREST enemy hull, not
-          // the tiered median (review fix): the median pixel
-          // jumps when its five-hull composition flickers, and
-          // every jump translated the whole frozen slot set by
-          // hundreds of pixels. The nearest hull moves smoothly
-          // with the enemy advance. Face still reads the median.
-          val nearestEnemy = Maff.minBy(With.units.enemy.view.filter(e => e.alive && e.likelyStillThere && e.unitClass.isWarrior))(_.pixelDistanceSquared(apex))
-          apex = FormationStandard.anchoredApexFor(group, apex, nearestEnemy.map(_.pixel), group.centroidGround, With.frame)
-          slotAnchored = true
-        }
+      if (slotAnchored) {
+        // Standoff reference is the NEAREST enemy hull, not
+        // the tiered median (review fix): the median pixel
+        // jumps when its five-hull composition flickers, and
+        // every jump translated the whole frozen slot set by
+        // hundreds of pixels. The nearest hull moves smoothly
+        // with the enemy advance. Face still reads the median.
+        val nearestEnemy = Maff.minBy(With.units.enemy.view.filter(e => e.alive && e.likelyStillThere && e.unitClass.isWarrior))(_.pixelDistanceSquared(apex))
+        apex = FormationStandard.anchoredApexFor(group, apex, nearestEnemy.map(_.pixel), group.centroidGround, With.frame)
       }
       face      = enemyAnchor.orElse(targetNear.map(_.pixel)).getOrElse(?(
         style == FormationStyleDisengage,
