@@ -3,6 +3,7 @@ package Micro.Actions.Basic
 import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.Action
+import Micro.Actions.Combat.Decisionmaking.FightOrFlee
 import Micro.Actions.Combat.Maneuvering.Retreat
 import Micro.Actions.Combat.Tactics.Potshot
 import Micro.Targeting.Target
@@ -99,7 +100,7 @@ object Gather extends Action {
             && target.pixelDistanceCenter(resource) < defenseRadiusPixels
             && unit.base.map(_.heart.center).forall(target.pixelDistanceCenter(_) < defenseRadiusPixels))))
 
-      if (unit.totalHealth > WorkerCombatSupport.fightHp && beckonedToFight) {
+      if (beckonedToFight) {
         Target.choose(unit)
         Commander.attack(unit)
       }
@@ -108,8 +109,14 @@ object Gather extends Action {
       // below the fight floor in battle with threats present the
       // miner either fights (above) or goes home - never the
       // gather-and-potshot limbo (GAME_D9280E88 f4258-4262, lings
-      // on the line while miners neither swung nor mined).
-      if (WorkerCombatSupport.workerRetreatApplies(unit.totalHealth, unit.battle.isDefined, unit.matchups.threats.nonEmpty)) {
+      // on the line while miners neither swung nor mined). The
+      // retreat is latched (review fix): flickering battle
+      // membership at the range edge no longer oscillates
+      // gather<->retreat frame to frame, and the rich/crush
+      // no-retreat orders override it exactly like Fight's
+      // unsupported-worker leg (one precedence, both brains).
+      if (WorkerCombatSupport.hurtRetreating(unit)
+        && ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.crushHold(unit)) {
         Retreat(unit)
 
         return

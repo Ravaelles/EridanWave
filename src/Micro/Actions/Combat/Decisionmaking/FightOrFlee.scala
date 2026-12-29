@@ -295,15 +295,16 @@ object FightOrFlee extends Action {
     isZealot && nearestFightingWorkerTiles <= workerGuardTiles
 
   /** Worker-guard seam (shared with holdsGround): a "fighting
-    * worker" is a live miner above the worker fight floor
-    * (WorkerCombatSupport.fightHp) inside a battle - entitled
-    * to trade and actually under attack here. Reads allies at
+    * worker" is a live miner inside a battle that
+    * WorkerCombatSupport.supported() actually endorses to
+    * fight (review fix: the old alive+HP+battle pool conscripted
+    * any zealot near any merely-present miner). Reads allies at
     * use time (rule 43): no stored flag to go stale. */
   def workerGuard(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Zealot(unit)) return false
 
     val nearest = unit.matchups.allies.view
-      .filter(w => w.alive && w.unitClass.isWorker && w.totalHealth > WorkerCombatSupport.fightHp && w.battle.isDefined)
+      .filter(w => w.alive && w.unitClass.isWorker && w.friendly.exists(f => f.battle.isDefined && WorkerCombatSupport.supported(f)))
       .map(unit.pixelDistanceEdge(_) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
     workerGuardApplies(isZealot = true, nearestFightingWorkerTiles = nearest)
   }

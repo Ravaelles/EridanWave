@@ -58,6 +58,19 @@ object WorkerCombatSupport {
   def workerRetreatApplies(totalHealth: Int, inBattle: Boolean, hasThreats: Boolean): Boolean =
     totalHealth <= fightHp && inBattle && hasThreats
 
+  // Hurt-retreat latch (review fix 2026-12-29): entering is the
+  // kernel above; release is threats-gone. Without it, a miner
+  // retreating out of battle membership oscillates
+  // gather<->retreat frame to frame at the range edge - the
+  // latch holds the retreat until the area is actually clear.
+  private val hurtLatch = new Utilities.Latch
+
+  def hurtRetreating(worker: FriendlyUnitInfo): Boolean =
+    hurtLatch(
+      worker.id,
+      fires = workerRetreatApplies(worker.totalHealth, worker.battle.isDefined, worker.matchups.threats.nonEmpty),
+      releases = worker.matchups.threats.isEmpty)
+
   /** An enemy this close to any of our warriors (pure tiles for the suite):
     * the frontline already holds the fight, so the miner may join it. Anything
     * further out is a solo duel the miner must not start. */
