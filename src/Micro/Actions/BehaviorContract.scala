@@ -16,9 +16,15 @@ import bwapi.Race
  *   - exitCondition: when it releases. Starts sharp; widens into a
  *     hysteresis band per behavior only with a game showing the flap.
  *
- * The dispatch template consults all four before execute/perform runs,
- * latching enter/exit per unit through the shared Latch shape. An exit
- * of `! enterCondition` behaves exactly like the old gate, so porting a
+ * NOTE (review fix 2026-12-29): this tree's dispatch does NOT
+ * consult the contract - the wall-in legs run through the plain
+ * WallIn.act pre-gate in Agent.execute (below tryDodge) and their
+ * contract members are all-true port parity, never read. The
+ * trait's value here is documentary (every ported leg names its
+ * unit/race scope in one shape); a future dispatcher that latches
+ * enter/exit per unit through the shared Latch shape would revive
+ * the consultation without changing leg bodies. An exit of
+ * `! enterCondition` behaves exactly like the old gate, so porting a
  * leg keeps its frames bit-for-bit until its band earns widening.
  * Pure movers (feet only) and pure kernels (suite-pinned deciders) are
  * exempt by design - legs execute, kernels decide.

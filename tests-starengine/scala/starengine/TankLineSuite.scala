@@ -16,6 +16,10 @@ import org.scalatest.funsuite.AnyFunSuite
  * control runs the same score with no tax. Tanks are passive:
  * the scenario judges the ENTRY decision, not fire. Superiority
  * leg: a clearly stronger force still attacks through the tax.
+ * Mirror limits (review note 2026-12-29): the pilot pool is a
+ * 20-tile radius skim score; production counts sieged tanks by
+ * chained battle membership with the weighed sim+skim score.
+ * The kernel (tankLineTargetDelta) is shared; the pools are not.
  */
 class TankLineSuite extends AnyFunSuite with StarEngineSuite {
 

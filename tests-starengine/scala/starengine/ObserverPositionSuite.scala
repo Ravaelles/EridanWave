@@ -22,7 +22,11 @@ import org.scalatest.funsuite.AnyFunSuite
  * travel-margin semantics (12-tile trigger, margin-as-travel).
  * Foes are Goliaths (air-capable guns - sieged tanks cannot hit
  * a flying eye and never enter the production pool), passive:
- * the scenario judges positioning, not fire.
+ * the scenario judges positioning, not fire. Mirror limits
+ * (review note 2026-12-29): the pilot omits the natural-anchor
+ * read, corner guard, canAttack/freshness filters and the Spot
+ * leg, and asserts a >=6.5-tile standoff against the claimed
+ * 7-tile clearance target.
  */
 class ObserverPositionSuite extends AnyFunSuite with StarEngineSuite {
 

@@ -25,7 +25,7 @@ import Utilities.Latch
  * flee straight back out to fifteen if they cross inside eight, and
  * close inside fifteen only shielded, defending dragoons from enemy
  * melee. Dark Templars keep their own brain.
- * The leg runs above retreat (TopPriority via WallIn): combat
+ * The leg runs above retreat (WallIn pre-gate): combat
  * evaluation at a wall prices the cannons in and orders the
  * retreat this mission exists to refuse, so the fight is priced
  * in dragoons instead - strictly more dragoons than theirs, or
@@ -557,7 +557,7 @@ object ProtossWallIn extends BehaviorContract {
     // (Shields/trigger/pieces gates are verdict inputs now -
     // see decide() below: stripped hulls decline there, holders
     // inside the trigger with pieces to chew never stand down.
-    // Wall-in outranks retreat in TopPriority as before.)
+    // Wall-in outranks retreat in the pre-gate as before.)
     val withdrawing = woundLatched(unit.id, woundOf(unit))
     val wounded = ! shouldFightWall(withdrawing, With.self.supplyUsed200, With.self.minerals)
     // (The old wound-hold branch retired into the verdict:
@@ -793,7 +793,7 @@ object ProtossWallIn extends BehaviorContract {
         // No shouldFight gate (owner order, BetaStar flap): the sim
         // vote prices the cannons in and stands the duel down every
         // frame the mission designates - the flap this leg exists to
-        // end. Called from TopPriority, this leg claims the frame
+        // end. Called from the WallIn pre-gate, this leg claims the frame
         // outright and issues the attack itself.
         // The pick was gathered above for the verdict (advancePick):
         // reaching this branch with no pick cannot happen - decide()

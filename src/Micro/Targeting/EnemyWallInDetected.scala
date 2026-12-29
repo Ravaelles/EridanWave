@@ -20,6 +20,12 @@ import Micro.Actions.BehaviorContract
  * hit points it walks home instead, and under tanks only shields fresh
  * to thirteen or less attack - a spent hull under guns yields the frame
  * to the retreat instead of donating the line.
+ *
+ * UNWIRED (review note 2026-12-29): check() has no production
+ * caller - TerranWallBreak is dragoon-only, so PvT zealots at a
+ * wall have no claimed leg today. Kept with its suite as ported
+ * machinery pending an owner wiring order; do not read the suite
+ * as live coverage.
  */
 object EnemyWallInDetected extends BehaviorContract {
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true

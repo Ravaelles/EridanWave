@@ -93,7 +93,14 @@ object WorkerCombatSupport {
   /** Cannon-leash kernel (pure numbers for the suite): binds when
     * the worker's base fields a cannon, the worker is past the
     * leash radius from the nearest one, and neither exception
-    * term (winning local eval AND shields intact) holds. */
+    * term (winning local eval AND shields intact) holds.
+    * Scope (review note 2026-12-29): supported() is not the single
+    * fight gate - Fight's worker-retreat leg also yields to the
+    * older rich-army/crush no-retreat orders, so at a rich bank a
+    * miner fights past the leash; that precedence is intended by
+    * the 2026-12-25 rich order and restated here so the leash
+    * commit does not overclaim. Protoss cannons only - no
+    * turret/spore leash exists for Terran/Zerg workers. */
   def cannonLeashApplies(hasCannonAtBase: Boolean, workerToNearestCannonTiles: Double, combatEval: Double, shields: Int): Boolean =
     hasCannonAtBase && workerToNearestCannonTiles > cannonLeashTiles &&
       ! (combatEval >= cannonLeashCombatEvalMin && shields >= cannonLeashMinShields)

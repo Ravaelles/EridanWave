@@ -12,6 +12,10 @@ import Micro.Actions.BehaviorContract
  * blocking building instead of bouncing off it. Fires only for grounded
  * warriors at a live goal, and yields to a visible reachable duel - a
  * flanker behind us still outranks masonry.
+ *
+ * UNWIRED (review note 2026-12-29): run() has no production
+ * caller - kept with its suite as ported machinery pending an
+ * owner wiring order; do not read the suite as live coverage.
  */
 object WallBreachTarget extends BehaviorContract {
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true

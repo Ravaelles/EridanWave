@@ -5,22 +5,6 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class FormationStandardSuite extends AnyFunSuite {
 
-  test("the enemy anchor is the mean of all warriors inside twenty tiles") {
-    assert(FormationStandard.enemyAnchorRadiusPx == 20.0 * 32)
-    val centroid = Pixel(0, 0)
-    val radius = FormationStandard.enemyAnchorRadiusPx
-    // beyond twenty tiles nobody counts
-    assert(FormationStandard.meanWithin(centroid, Seq(Pixel(650, 0)), radiusPx = radius).isEmpty)
-    assert(FormationStandard.meanWithin(centroid, Seq.empty, radiusPx = radius).isEmpty)
-    // inside: mean of ALL of them, not just the five nearest -
-    // seven hulls must average to the pack centroid, not a flank subset
-    val foes = Seq(Pixel(100, 0), Pixel(200, 0), Pixel(300, 0), Pixel(400, 0), Pixel(500, 0), Pixel(600, 0), Pixel(0, 600))
-    val mean = FormationStandard.meanWithin(centroid, foes, radiusPx = radius).get
-    assert(mean == Pixel(300, 85)) // x: 2100/7, y: 600/7 truncated by Pixel division
-    // a single hull inside the radius is its own centroid (first-formation case)
-    assert(FormationStandard.meanWithin(centroid, Seq(Pixel(320, 160)), radiusPx = radius).contains(Pixel(320, 160)))
-  }
-
   test("tiered median anchor: five nearest enemies, first containing tier, median beats the outlier (owner order 2026-12-29)") {
     val origin = Pixel(0, 0)
     // nobody inside fifteen tiles: no anchor
@@ -41,6 +25,15 @@ class FormationStandardSuite extends AnyFunSuite {
     assert(FormationStandard.medianPixel(Seq(Pixel(10, 30), Pixel(20, 10), Pixel(30, 20)), Pixel(0, 0)) == Pixel(20, 20))
     // empty group (frame-0 formations): fallback, never a crash
     assert(FormationStandard.medianPixel(Seq.empty, Pixel(7, 9)) == Pixel(7, 9))
+    // tier boundaries are inclusive pixels (review fix): exactly
+    // 8/12/15 tiles counts in that tier, one pixel past does not
+    assert(FormationStandard.anchorTierTiles == Seq(8.0, 12.0, 15.0))
+    assert(FormationStandard.tieredAnchorPixel(origin, Seq(Pixel(256, 0))).contains(Pixel(256, 0)))
+    assert(FormationStandard.tieredAnchorPixel(origin, Seq(Pixel(257, 0), Pixel(300, 0))).contains(Pixel(300, 0)))
+    assert(FormationStandard.tieredAnchorPixel(origin, Seq(Pixel(384, 0))).contains(Pixel(384, 0)))
+    assert(FormationStandard.tieredAnchorPixel(origin, Seq(Pixel(385, 0))).contains(Pixel(385, 0)))
+    assert(FormationStandard.tieredAnchorPixel(origin, Seq(Pixel(480, 0))).contains(Pixel(480, 0)))
+    assert(FormationStandard.tieredAnchorPixel(origin, Seq(Pixel(481, 0))).isEmpty)
   }
 
   test("slot rect overlap: exclusive far edges, floor-divided negatives, early hit") {

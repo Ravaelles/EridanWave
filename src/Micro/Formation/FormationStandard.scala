@@ -384,17 +384,7 @@ object FormationStandard {
     * by likelyStillThere regardless of radius, and spawn slots are
     * identity placements until the mean appears - the early angle
     * is spawn scatter, corrected at the flip by construction.) */
-  val enemyAnchorRadiusPx: Double = 20.0 * 32
-
-  /**
-   * Mean position of ALL enemy pixels inside `radiusPx` of our
-   * centroid (pure pixels for the suite): the local enemy centroid.
-   * None when nobody is inside the radius.
-   */
-  def meanWithin(origin: Pixel, enemyPixels: Seq[Pixel], radiusPx: Double): Option[Pixel] = {
-    val near = enemyPixels.filter(p => p.pixelDistance(origin) <= radiusPx)
-    if (near.isEmpty) None else Some(Maff.centroid(near))
-  }
+  // (enemyAnchorRadiusPx/meanWithin deleted 2026-12-29, review fix: superseded by the tiered median anchor below.)
 
   /** Component-wise median pixel (pure pixels for the suite):
     * robust center - one outlier hull cannot drag it. Even counts
