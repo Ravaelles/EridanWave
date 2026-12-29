@@ -34,6 +34,7 @@ object JudgmentModifiers {
     //add("Gatherers",    Colors.MediumBlue,    gatherers(battle))
     add("HiddenTanks",  Colors.MediumIndigo,  hiddenTanks(battle))
     add("TankLine",     Colors.White,         tankLine(battle))
+    add("StaticDefense", Colors.MidnightYellow, staticDefenseTax(battle))
     add("Choke",        Colors.MediumOrange,  choke(battle))
     //add("TankLock",     Colors.MediumRed,     tankLock(battle))
     add("Caught",       Colors.BrightGreen,   caught(battle))
@@ -407,6 +408,38 @@ object JudgmentModifiers {
   def tankLine(battle: Battle): Option[JudgmentModifier] = {
     val delta = tankLineTargetDelta(
       battle.enemy.units.count(u => u.alive && Terran.SiegeTankSieged(u)))
+    if (delta == 0.0) None else modifyTarget(delta)
+  }
+
+  /** Static-defense tax ceiling (owner order 2026-12-29): at or
+    * below this global ArmyStrength the tax applies - a weak or
+    * even army does not donate hulls chewing defensive buildings
+    * it cannot out-trade. */
+  val staticDefenseTaxMaxArmyStrength: Double = 135.0
+
+  /** Static-defense proximity band, in tiles (owner order
+    * 2026-12-29): the tax arms when a tracked enemy static
+    * defense stands this close to our battle centroid. */
+  val staticDefenseTaxTiles: Double = 9.0
+
+  /** Static-defense tax (owner order 2026-12-29): required local
+    * strength rises by this judgment-scale fraction before the
+    * pack trades into defensive buildings while weak - mirrors
+    * the tank-line tax shape (flat targetDelta). */
+  val staticDefenseTaxPenalty: Double = 0.25
+
+  /** Static-defense tax kernel (pure numbers for the suite). */
+  def staticDefenseTaxDelta(armyStrength: Double, nearestStaticTiles: Double): Double =
+    if (armyStrength <= staticDefenseTaxMaxArmyStrength && nearestStaticTiles <= staticDefenseTaxTiles)
+      staticDefenseTaxPenalty
+    else 0.0
+
+  def staticDefenseTax(battle: Battle): Option[JudgmentModifier] = {
+    val nearestStaticTiles = battle.enemy.units.view
+      .filter(u => u.alive && u.unitClass.isStaticDefense)
+      .map(u => u.pixelDistanceCenter(battle.us.attackCentroidGround) * Maff.inv32)
+      .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+    val delta = staticDefenseTaxDelta(Information.Battles.Army.strength, nearestStaticTiles)
     if (delta == 0.0) None else modifyTarget(delta)
   }
 

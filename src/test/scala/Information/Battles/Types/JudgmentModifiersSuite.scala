@@ -200,4 +200,18 @@ class JudgmentModifiersSuite extends AnyFunSuite {
     assert(JudgmentModifiers.tankLineTargetDelta(3) == 0.2)
     assert(JudgmentModifiers.tankLineTargetDelta(7) == 0.2)
   }
+
+  test("static defense tax: weak army near defensive buildings must be 25% stronger to trade (owner order 2026-12-29)") {
+    assert(JudgmentModifiers.staticDefenseTaxMaxArmyStrength == 135.0)
+    assert(JudgmentModifiers.staticDefenseTaxTiles == 9.0)
+    assert(JudgmentModifiers.staticDefenseTaxPenalty == 0.25)
+    def tax(as: Double = 100.0, tiles: Double = 5.0): Double =
+      JudgmentModifiers.staticDefenseTaxDelta(as, tiles)
+    assert(tax() == 0.25)
+    assert(tax(as = 135.0, tiles = 9.0) == 0.25)
+    assert(tax(as = 135.1) == 0.0)
+    assert(tax(as = 200.0) == 0.0)
+    assert(tax(tiles = 9.1) == 0.0)
+    assert(tax(tiles = Double.PositiveInfinity) == 0.0)
+  }
 }
