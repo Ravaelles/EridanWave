@@ -1267,7 +1267,18 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         // 2026-12-28): locally behind, hulls dress to formation
         // slots and fire from them, letting the enemy close -
         // no attack-order charges into a stronger force.
-        travelToStation()
+        // Settle frames route to the Walk slot walk instead
+        // (owner order 2026-12-29): attackIfReady preserves
+        // in-range volleys, then walk() owns the feet (station
+        // heading, tile-path barrier routing, deadband hold,
+        // leashes) - the leg that actually goes to the slot,
+        // not travelToStation's attack-walk.
+        if (Combat.settleWalkApplies(settleBeforeContact, Combat.slotHoldEnabled)) {
+          attackIfReady()
+          walk()
+        } else {
+          travelToStation()
+        }
       } else if (assembling && group.groupUnits.size > 1) {
         unit.agent.act("Assemble")
         val targetRangeDelta  = unit.matchups.pixelsToTargetRange.getOrElse(unit.sightPixels.toDouble) - group.meanAttackerTargetDistance
@@ -1540,6 +1551,15 @@ object Combat {
 
   def slotHoldApplies(hasStation: Boolean, stationDistPx: Double, enabled: Boolean, threatInRange: Boolean): Boolean =
     enabled && hasStation && (stationDistPx <= walkSlotDeadbandPx || ! threatInRange)
+
+  /** Settle-walk routing kernel (pure flags for the suite, owner
+    * order 2026-12-29): in settle frames the hull does the Walk
+    * slot walk (walk()) instead of the fight-technique dress
+    * walk (travelToStation's AttackWalk, which behaved like an
+    * attack-move past the slot). Same env switch as slot hold:
+    * ERIDANWAVE_SLOT_HOLD=0 restores travelToStation. */
+  def settleWalkApplies(settleBeforeContact: Boolean, enabled: Boolean): Boolean =
+    settleBeforeContact && enabled
 
   /** Point-blank shot-first kernel (pure flags for the suite,
     * owner order 2026-12-29): a threat already inside our

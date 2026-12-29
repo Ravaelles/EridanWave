@@ -36,48 +36,26 @@ class FormationStandardSuite extends AnyFunSuite {
     assert(FormationStandard.tieredAnchorPixel(origin, Seq(Pixel(481, 0))).isEmpty)
   }
 
-  test("the formation anchors at its spawn apex and never moves again (owner order 2026-12-29)") {
-    // Owner intent: stand where we stand, only rotate the face
-    // toward the enemy. The anchored apex is the FIRST computed
-    // apex for the group and NEVER moves - no advance, and no
-    // standoff pushback either (review fix: pushback made the
-    // pack retreat across the whole map at enemy approach speed
-    // and lose every volley trade walking backward - 8Drag
-    // deaths marching (61,54)->(2,58) tiles). The enemy comes
-    // to the anchored line; if it never does, the crush release
-    // (medoid eval >1.5) unanchors.
-    assert(FormationStandard.slotAnchorApplies(medoidCombatEval = 1.5, squadSize = 3))
-    assert(FormationStandard.slotAnchorApplies(medoidCombatEval = 0.5, squadSize = 15))
-    assert( ! FormationStandard.slotAnchorApplies(medoidCombatEval = 1.51, squadSize = 10))
-    assert( ! FormationStandard.slotAnchorApplies(medoidCombatEval = 1.0, squadSize = 2))
-    // no previous apex: computed stands (first anchoring)
-    assert(FormationStandard.anchoredApexAdvance(
-      previous = None, computed = Pixel(0, 0)) == Pixel(0, 0))
-    // previous apex stands regardless of computed motion
-    assert(FormationStandard.anchoredApexAdvance(
-      previous = Some(Pixel(0, 0)), computed = Pixel(500, 50)) == Pixel(0, 0))
-    assert(FormationStandard.anchoredApexAdvance(
-      previous = Some(Pixel(0, 0)), computed = Pixel(-300, 0)) == Pixel(0, 0))
-  }
-
-  test("frozen placements never move except rigid standoff translation (owner order 2026-12-29)") {
-    // Previous placements persist by unit id; computed pixels
-    // for surviving hulls are ignored. A dead hull's slot drops.
-    // A fresh hull claims the nearest unused computed pixel.
-    val prev = Map(1 -> Pixel(0, 0), 2 -> Pixel(100, 0))
-    val computed = Map(1 -> Pixel(500, 50), 2 -> Pixel(600, 50), 3 -> Pixel(700, 50))
-    assert(FormationStandard.mergeFrozenPlacements(prev, computed, deltaX = 0, deltaY = 0) ==
-      Map(1 -> Pixel(0, 0), 2 -> Pixel(100, 0), 3 -> Pixel(700, 50)))
-    // standoff pushback translates the whole frozen set rigidly
-    assert(FormationStandard.mergeFrozenPlacements(prev, computed, deltaX = 10, deltaY = -5) ==
-      Map(1 -> Pixel(10, -5), 2 -> Pixel(110, -5), 3 -> Pixel(700, 50)))
-    // dead hulls leave the map
-    assert(FormationStandard.mergeFrozenPlacements(prev, Map(1 -> Pixel(500, 50)), deltaX = 0, deltaY = 0) ==
-      Map(1 -> Pixel(0, 0)))
-    // fresh hull whose own computed pixel is taken claims the nearest free one
-    assert(FormationStandard.mergeFrozenPlacements(
-      Map(1 -> Pixel(0, 0)), Map(1 -> Pixel(100, 0), 2 -> Pixel(0, 0)), deltaX = 0, deltaY = 0) ==
-      Map(1 -> Pixel(0, 0), 2 -> Pixel(100, 0)))
+  test("slot advance is capped at a quarter tile per 24 frames while the fight is even and the squad is large (owner order 2026-12-29)") {
+    // 15Drag_v_16Drag: slots recede at pack march speed, so hulls
+    // never sit on them at contact. The cap slows the apex (and
+    // with it the slot carpet) to a defined creep while the
+    // medoid's local fight reads even-or-worse and the squad is
+    // a real pack; a crushing eval (>1.5) marches uncapped.
+    // (The anchor/frozen variant measured worse on wide maps -
+    // slots at spawn sit outside weapon range of the approaching
+    // enemy - and was reverted the same day.)
+    assert(FormationStandard.slotAdvanceCappedApplies(medoidCombatEval = 1.5, squadSize = 10))
+    assert(FormationStandard.slotAdvanceCappedApplies(medoidCombatEval = 0.5, squadSize = 25))
+    assert( ! FormationStandard.slotAdvanceCappedApplies(medoidCombatEval = 1.51, squadSize = 10))
+    assert( ! FormationStandard.slotAdvanceCappedApplies(medoidCombatEval = 1.0, squadSize = 9))
+    assert(FormationStandard.slotAdvanceCapTilesPer24 == 0.25)
+    // advance budget accrues with elapsed frames: 24f buys 8px,
+    // 240f buys 80px, inside budget the computed apex stands
+    assert(FormationStandard.cappedApexAdvance(Pixel(0, 0), Pixel(320, 0), elapsedFrames = 24, capTilesPer24 = 0.25) == Pixel(8, 0))
+    assert(FormationStandard.cappedApexAdvance(Pixel(0, 0), Pixel(320, 0), elapsedFrames = 240, capTilesPer24 = 0.25) == Pixel(80, 0))
+    assert(FormationStandard.cappedApexAdvance(Pixel(0, 0), Pixel(7, 0), elapsedFrames = 24, capTilesPer24 = 0.25) == Pixel(7, 0))
+    assert(FormationStandard.cappedApexAdvance(Pixel(100, 100), Pixel(100, 100), elapsedFrames = 0, capTilesPer24 = 0.25) == Pixel(100, 100))
   }
 
   test("slot rect overlap: exclusive far edges, floor-divided negatives, early hit") {

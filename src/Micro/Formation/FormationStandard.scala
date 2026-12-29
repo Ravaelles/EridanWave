@@ -73,14 +73,13 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
   var stepTilesEvade      : Int                   = 0
   var stepTilesCross      : Int                   = 0
   var stepTiles           : Int                   = 0
-  var slotAnchored        : Boolean               = false
   var minAltitude         : Int                   = -1
 
   private val guardGeometry: Option[GuardGeometry] = if (style == FormationStyleGuard) edge.map(e => new GuardGeometry(e.pixelCenter, e.pixelTowards(zone), e.radiusPixels, With.units.ours)) else None
 
   val slots       : Map[UnitClass, Seq[Pixel]]    = slotsByClass()
   val unassigned  : UnassignedFormation           = UnassignedFormation(slots, group)
-  val placements  : Map[FriendlyUnitInfo, Pixel]  = FormationStandard.freezePlacements(group, unassigned.outwardFromCentroid, apex, slotAnchored, With.frame)
+  val placements  : Map[FriendlyUnitInfo, Pixel]  = unassigned.outwardFromCentroid
   if (With.configuration.auditFormationPaths) {
     Debugging.FormationPathAudit.logPlacements(group, style.name, vanguardCentroid, apex, face, placements.size, group.groupFriendlyUnits.size)
   }
@@ -142,27 +141,11 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
   }
 
   private def parameterize(): Unit = {
-    // Slot-anchor condition (owner order 2026-12-29): evaluated
-    // for EVERY style except Disengage, before the style
-    // branches - spawn squads commonly sit in Guard/Disengage
-    // before consensus forms, and the anchor (hence frozen
-    // placements) must engage from the first rebuild, not only
-    // once an Engage formation exists (4Drag temp-log: stations
-    // drifted hundreds of pixels pre-consensus because the
-    // Guard branch never set the flag).
-    if (style != FormationStyleDisengage) {
-      val livingNow = keyUnits.view.filter(_.alive)
-      val medoidEvalNow = Maff.minBy(livingNow)(_.pixelDistanceCenter(group.centroidGround)).map(_.combatEval()).getOrElse(1.0)
-      slotAnchored = FormationStandard.slotAnchorApplies(medoidEvalNow, livingNow.size)
-    }
     if (style == FormationStyleGuard) {
       guardGeometry.foreach(geometry => {
         apex = geometry.apex(32 * expectRangeTiles)
         face = geometry.face
       })
-      if (slotAnchored) {
-        apex = FormationStandard.anchoredApexFor(group, apex, With.frame)
-      }
     } else if (goalPath.pathExists) {
       // Engage:    Walk far enough to be in range
       // March:     Walk far enough to advance our army
@@ -209,21 +192,26 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
           FormationStandard.apexPointAtRadius(anchorPx, ourMedian, math.max(gapPx - 32.0, 96.0)).walkablePixel
         case _ => apexI.map(goalPathTiles(_).center).getOrElse(goal)
       }
-      // Slot anchor (owner order 2026-12-29): while the medoid's
-      // local fight reads even-or-worse and the squad is a real
-      // pack, the formation ANCHORS at its first apex and never
-      // moves again - slots never advance toward the enemy and
-      // never retreat from it either (the face still rotates to
-      // the enemy anchor every rebuild; the enemy comes to the
-      // anchored line). Supersedes the same-day velocity cap,
-      // dressed gate, and standoff pushback, all of which still
-      // let the carpet move in practice (pushback measured as
-      // deaths marching across the whole map, 8Drag_v_8Drag).
-      // Disengage never anchors (retreat slots keep up with a
-      // fleeing pack); a crushing medoid eval marches free.
-      if (slotAnchored) {
-        apex = FormationStandard.anchoredApexFor(group, apex, With.frame)
+      // Slot-advance cap (owner order 2026-12-29, restored after
+      // the anchor experiment): while the medoid's local fight
+      // reads even-or-worse and the squad is a real pack, the
+      // apex (and with it the slot carpet) creeps at most 0.25
+      // tiles per 24 frames instead of receding at march speed -
+      // hulls sit on their slots at contact instead of chasing
+      // them from spawn scatter. The anchored-apex/frozen-
+      // placement variant measured WORSE on wide maps (slots at
+      // spawn sit outside weapon range of the approaching
+      // enemy, so hulls must leave them to fire at all, and
+      // standoff pushback retreated the pack across the map):
+      // advance-with-cap is the shipped shape. Disengage never
+      // caps; a crushing medoid eval marches free.
+      if (style != FormationStyleDisengage) {
+        val living = keyUnits.view.filter(_.alive)
+        val medoidEval = Maff.minBy(living)(_.pixelDistanceCenter(group.centroidGround)).map(_.combatEval()).getOrElse(1.0)
+        if (FormationStandard.slotAdvanceCappedApplies(medoidEval, living.size))
+          apex = FormationStandard.cappedApexFor(group, apex, With.frame)
       }
+      FormationStandard.rememberApex(group, apex)
       face      = enemyAnchor.orElse(targetNear.map(_.pixel)).getOrElse(?(
         style == FormationStyleDisengage,
         vanguardCentroid,
@@ -441,91 +429,52 @@ object FormationStandard {
     * order 2026-12-29): the five nearest enemies to the origin,
     * median-positioned within the first tier containing any of
     * them. None when nobody is inside fifteen tiles. */
-  /** Slot-anchor lines (owner order 2026-12-29): medoid
-    * combatEval ceiling, squad-size floor, and the enemy
-    * standoff distance in tiles. (Supersedes the same-day
-    * velocity cap + dressed gate: both still let the carpet
-    * jump forward in practice - the pack now anchors.) */
-  val slotAnchorCapEval: Double = 1.5
-  val slotAnchorMinSquadSize: Int = 3
-  /** Slot-anchor kernel (pure flags for the suite). */
-  def slotAnchorApplies(medoidCombatEval: Double, squadSize: Int): Boolean =
-    medoidCombatEval <= slotAnchorCapEval && squadSize >= slotAnchorMinSquadSize
+  /** Slot-advance cap lines (owner order 2026-12-29, restored
+    * after the anchor experiment measured worse on wide maps):
+    * medoid combatEval ceiling, squad-size floor, and the creep
+    * rate in tiles per 24 frames. */
+  val slotAdvanceCapEval: Double = 1.5
+  val slotAdvanceMinSquadSize: Int = 10
+  val slotAdvanceCapTilesPer24: Double = 0.25
 
-  /** Anchored apex (pure pixels for the suite): the FIRST
-    * computed apex anchors the group and never moves again -
-    * no advance toward the enemy and no standoff pushback
-    * retreat either (pushback measured as deaths marching
-    * across the whole map, 8Drag_v_8Drag). The enemy comes
-    * to the anchored line. */
-  def anchoredApexAdvance(previous: Option[Pixel], computed: Pixel): Pixel =
-    previous.getOrElse(computed)
+  /** Slot-advance cap kernel (pure flags for the suite). */
+  def slotAdvanceCappedApplies(medoidCombatEval: Double, squadSize: Int): Boolean =
+    medoidCombatEval <= slotAdvanceCapEval && squadSize >= slotAdvanceMinSquadSize
 
-  // Anchored apex per group (identity-keyed): cleared when
-  // frames restart (new game in a reused JVM) - invalidation
-  // names the frame clock.
-  private var anchoredGlobalFrame: Int = Int.MinValue
-  private val anchoredApexByGroup = scala.collection.mutable.HashMap.empty[Int, Pixel]
-
-  /** Frozen-placement merge (pure pixels for the suite, owner
-    * order 2026-12-29): surviving hulls keep their previous
-    * placement translated rigidly by (deltaX, deltaY) - the
-    * standoff pushback - whatever this rebuild computed; dead
-    * hulls drop out; fresh hulls claim the nearest unused
-    * computed pixel (their own when free). */
-  def mergeFrozenPlacements(previous: Map[Int, Pixel], computed: Map[Int, Pixel], deltaX: Int, deltaY: Int): Map[Int, Pixel] = {
-    val kept = previous.collect {
-      case (id, p) if computed.contains(id) => id -> Pixel(p.x + deltaX, p.y + deltaY)
-    }
-    val used = scala.collection.mutable.Set(kept.values.toSeq: _*)
-    computed.toSeq.sortBy(_._1).foldLeft(kept) { case (acc, (id, own)) =>
-      if (acc.contains(id)) acc
-      else {
-        val pick =
-          if (!used.contains(own)) own
-          else Maff.minBy(computed.values.filterNot(used.contains))(p => (p.pixelDistanceSquared(own), p.x, p.y))
-            .getOrElse(own)
-        used += pick
-        acc + (id -> pick)
-      }
-    }
+  /** Apex advance budget (pure pixels for the suite): the
+    * computed apex may move at most capTilesPer24 tiles per
+    * 24 elapsed frames from the previous apex; inside budget
+    * it stands. */
+  def cappedApexAdvance(previous: Pixel, computed: Pixel, elapsedFrames: Int, capTilesPer24: Double): Pixel = {
+    val maxPx = capTilesPer24 * 32.0 * math.max(0, elapsedFrames) / 24.0
+    if (previous.pixelDistance(computed) <= maxPx) computed
+    else previous.project(computed, maxPx)
   }
 
-  // Frozen placements per group (identity-keyed): the apex the
-  // set was frozen at travels with it so standoff pushback
-  // translates rigidly. Cleared on frame restart / anchor release.
-  private var frozenGlobalFrame: Int = Int.MinValue
-  private val frozenByGroup = scala.collection.mutable.HashMap.empty[Int, (Pixel, Map[Int, Pixel])]
+  // Last apex per group (identity-keyed, frame-stamped): the
+  // cap's previous-apex vintage. Cleared when frames restart
+  // (new game in a reused JVM) - invalidation names the frame
+  // clock, the source of rebuild cadence.
+  private var lastApexGlobalFrame: Int = Int.MinValue
+  private val lastApexByGroup = scala.collection.mutable.HashMap.empty[Int, (Int, Pixel)]
 
-  def freezePlacements(group: FriendlyUnitGroup, computed: Map[FriendlyUnitInfo, Pixel],
-                       apexNow: Pixel, anchored: Boolean, frame: Int): Map[FriendlyUnitInfo, Pixel] = {
-    if (frame < frozenGlobalFrame) frozenByGroup.clear()
-    frozenGlobalFrame = frame
-    val gid = System.identityHashCode(group)
-    if (! anchored) {
-      frozenByGroup.remove(gid)
-      return computed
-    }
-    val byId = computed.map { case (u, p) => u.id -> p }
-    val merged = frozenByGroup.get(gid) match {
-      case None =>
-        frozenByGroup(gid) = (apexNow, byId)
-        byId
-      case Some((apexAtFreeze, frozen)) =>
-        val m = mergeFrozenPlacements(frozen, byId, apexNow.x - apexAtFreeze.x, apexNow.y - apexAtFreeze.y)
-        frozenByGroup(gid) = (apexNow, m)
-        m
-    }
-    computed.map { case (u, _) => u -> merged(u.id) }
+  def rememberApex(group: FriendlyUnitGroup, apex: Pixel): Unit = {
+    if (With.frame < lastApexGlobalFrame) lastApexByGroup.clear()
+    lastApexGlobalFrame = With.frame
+    lastApexByGroup(System.identityHashCode(group)) = (With.frame, apex)
   }
 
-  def anchoredApexFor(group: FriendlyUnitGroup, computed: Pixel, frame: Int): Pixel = {
-    if (frame < anchoredGlobalFrame) anchoredApexByGroup.clear()
-    anchoredGlobalFrame = frame
-    val anchored = anchoredApexAdvance(
-      anchoredApexByGroup.get(System.identityHashCode(group)), computed)
-    anchoredApexByGroup(System.identityHashCode(group)) = anchored
-    anchored
+  /** Previous rebuild's apex for this group (the velocity cap's
+    * vintage). */
+  def previousApex(group: FriendlyUnitGroup): Option[Pixel] =
+    lastApexByGroup.get(System.identityHashCode(group)).map(_._2)
+
+  def cappedApexFor(group: FriendlyUnitGroup, computed: Pixel, frame: Int): Pixel = {
+    if (frame < lastApexGlobalFrame) lastApexByGroup.clear()
+    lastApexByGroup.get(System.identityHashCode(group)) match {
+      case Some((lastFrame, previous)) => cappedApexAdvance(previous, computed, frame - lastFrame, slotAdvanceCapTilesPer24)
+      case None => computed
+    }
   }
 
   def tieredAnchorPixel(origin: Pixel, enemyPixels: Seq[Pixel]): Option[Pixel] = {
