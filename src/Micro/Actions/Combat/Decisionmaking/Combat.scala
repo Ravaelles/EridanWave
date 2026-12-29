@@ -901,7 +901,12 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // hulls never stand either (15Drag_v_16Drag trace: front
     // hulls held position alone at spawn-scatter ground taking
     // focus fire - they kite back to the pack instead).
-    if (Combat.chargeHoldEnabled && unit.ready && ! unit.unitClass.melee && unit.cooldownLeft > 0 && target.exists(unit.inRangeToAttack) && ! localOutmatchApplies) {
+    if (unit.ready && Combat.chargeHoldApplies(
+        isMelee = unit.unitClass.melee,
+        isReaver = Protoss.Reaver(unit),
+        cooldownLeft = unit.cooldownLeft,
+        targetInRange = target.exists(unit.inRangeToAttack),
+        enabled = Combat.chargeHoldEnabled) && ! localOutmatchApplies) {
       unit.agent.act("ChargeHold")
       Commander.hold(unit)
     } else if (unit.ready && ( ! target.exists(unit.inRangeToAttack) || ! attackIfReady())) {
@@ -1702,6 +1707,15 @@ object Combat {
     if (targetMelee || targetInRange) 0.0
     else if (enemyClosingPxPerFrame <= HoldToShoot.closingDeadbandPxPerFrame) 1.0
     else urgency01
+
+  /** ChargeHold kernel (pure flags for the suite, owner order
+    * 2026-12-29): in-range cooldown hold applies to ranged hulls
+    * only - melee closers keep the attack chase, and REAVERS are
+    * exempt (a cooling Reaver standing in dragoon range donates
+    * scarab-cycle volleys while BeReaver's Hop/Refresh legs own
+    * its endangered frames; trace f18686 ChargeHold then death). */
+  def chargeHoldApplies(isMelee: Boolean, isReaver: Boolean, cooldownLeft: Int, targetInRange: Boolean, enabled: Boolean): Boolean =
+    enabled && ! isMelee && ! isReaver && cooldownLeft > 0 && targetInRange
 
   // Pack-fought flag for the VolleyWaste idle channel: any warrior has
   // started an attack inside the idle window. Frame-memoized - the

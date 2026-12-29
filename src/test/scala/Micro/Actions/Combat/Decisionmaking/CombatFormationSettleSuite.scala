@@ -368,6 +368,17 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! Combat.dragoonBoldHoldApplies(shields = 0, cooldownLeft = 40))
   }
 
+  test("charge hold never applies to reavers or melee (owner order 2026-12-29)") {
+    def hold(isMelee: Boolean = false, isReaver: Boolean = false, cooldown: Int = 10, inRange: Boolean = true, enabled: Boolean = true): Boolean =
+      Combat.chargeHoldApplies(isMelee, isReaver, cooldown, inRange, enabled)
+    assert(hold())
+    assert( ! hold(isReaver = true))
+    assert( ! hold(isMelee = true))
+    assert( ! hold(cooldown = 0))
+    assert( ! hold(inRange = false))
+    assert( ! hold(enabled = false))
+  }
+
   test("plant drift runs full speed after a non-closing out-of-range target (owner order 2026-12-28)") {
     // 1Drag_v_1Drag trace: enemy kited away during our cooldown,
     // urgency creep donated ~5 tiles, volley gaps hit 71f.
