@@ -259,7 +259,8 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     Combat.slotHoldApplies(
       hasStation = unit.agent.station.pixel.isDefined,
       stationDistPx = unit.agent.station.pixel.map(unit.pixelDistanceCenter).getOrElse(Double.PositiveInfinity),
-      enabled = Combat.slotHoldEnabled)
+      enabled = Combat.slotHoldEnabled,
+      threatInRange = unit.matchups.threatsInRange.nonEmpty)
   protected def ground10              : Double  = ?(unit.flying, 0, 1)
   protected def shouldRetreat         : Boolean = techniqueIs(Fallback, Flee, Excuse)
   protected def shouldEngage          : Boolean = techniqueIs(Fight, Abuse, Scavenge)
@@ -1022,7 +1023,12 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
             combatEval = unit.combatEval())
         } else 1.0
       applyForce(Forces.travel, Potential.towards(unit, unit.agent.station.pixel.orElse(unit.agent.perch.pixel).getOrElse(unit.agent.destinationNext())) * slotWeight)
-      applyForce(Forces.target, Potential.towards(unit,                                 unit.agent.perch.pixel .getOrElse(unit.agent.destinationNext())))
+      // Slot hold (owner order 2026-12-29): while holding, the
+      // target force toward destinationNext (the enemy side) is
+      // what kept hulls ~200px east of their slots in force
+      // equilibrium - the slot pull alone owns the feet.
+      if ( ! slotHoldNow)
+        applyForce(Forces.target, Potential.towards(unit,                                 unit.agent.perch.pixel .getOrElse(unit.agent.destinationNext())))
       applyForce(Forces.threat, Potential.softAvoidThreatRange(unit) * 1.5)
       moveForcefully()
     }
@@ -1532,8 +1538,8 @@ object Combat {
   lazy val slotHoldEnabled: Boolean =
     ! scala.sys.env.get("ERIDANWAVE_SLOT_HOLD").exists(_ == "0")
 
-  def slotHoldApplies(hasStation: Boolean, stationDistPx: Double, enabled: Boolean): Boolean =
-    enabled && hasStation && stationDistPx <= walkSlotDeadbandPx
+  def slotHoldApplies(hasStation: Boolean, stationDistPx: Double, enabled: Boolean, threatInRange: Boolean): Boolean =
+    enabled && hasStation && (stationDistPx <= walkSlotDeadbandPx || ! threatInRange)
 
   /** Point-blank shot-first kernel (pure flags for the suite,
     * owner order 2026-12-29): a threat already inside our

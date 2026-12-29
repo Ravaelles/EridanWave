@@ -70,6 +70,26 @@ class FormationStandardSuite extends AnyFunSuite {
       centroid = Pixel(-100, 0), minDistTiles = 12.0) == Pixel(0, 0))
   }
 
+  test("frozen placements never move except rigid standoff translation (owner order 2026-12-29)") {
+    // Previous placements persist by unit id; computed pixels
+    // for surviving hulls are ignored. A dead hull's slot drops.
+    // A fresh hull claims the nearest unused computed pixel.
+    val prev = Map(1 -> Pixel(0, 0), 2 -> Pixel(100, 0))
+    val computed = Map(1 -> Pixel(500, 50), 2 -> Pixel(600, 50), 3 -> Pixel(700, 50))
+    assert(FormationStandard.mergeFrozenPlacements(prev, computed, deltaX = 0, deltaY = 0) ==
+      Map(1 -> Pixel(0, 0), 2 -> Pixel(100, 0), 3 -> Pixel(700, 50)))
+    // standoff pushback translates the whole frozen set rigidly
+    assert(FormationStandard.mergeFrozenPlacements(prev, computed, deltaX = 10, deltaY = -5) ==
+      Map(1 -> Pixel(10, -5), 2 -> Pixel(110, -5), 3 -> Pixel(700, 50)))
+    // dead hulls leave the map
+    assert(FormationStandard.mergeFrozenPlacements(prev, Map(1 -> Pixel(500, 50)), deltaX = 0, deltaY = 0) ==
+      Map(1 -> Pixel(0, 0)))
+    // fresh hull whose own computed pixel is taken claims the nearest free one
+    assert(FormationStandard.mergeFrozenPlacements(
+      Map(1 -> Pixel(0, 0)), Map(1 -> Pixel(100, 0), 2 -> Pixel(0, 0)), deltaX = 0, deltaY = 0) ==
+      Map(1 -> Pixel(0, 0), 2 -> Pixel(100, 0)))
+  }
+
   test("slot rect overlap: exclusive far edges, floor-divided negatives, early hit") {
     // Rect [0,64)x[0,32) covers tiles (0,0),(1,0) only - a blocked
     // tile at x=2 (past the exclusive edge) does not count.

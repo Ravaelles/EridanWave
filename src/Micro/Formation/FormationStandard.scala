@@ -73,13 +73,14 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
   var stepTilesEvade      : Int                   = 0
   var stepTilesCross      : Int                   = 0
   var stepTiles           : Int                   = 0
+  var slotAnchored        : Boolean               = false
   var minAltitude         : Int                   = -1
 
   private val guardGeometry: Option[GuardGeometry] = if (style == FormationStyleGuard) edge.map(e => new GuardGeometry(e.pixelCenter, e.pixelTowards(zone), e.radiusPixels, With.units.ours)) else None
 
   val slots       : Map[UnitClass, Seq[Pixel]]    = slotsByClass()
   val unassigned  : UnassignedFormation           = UnassignedFormation(slots, group)
-  val placements  : Map[FriendlyUnitInfo, Pixel]  = unassigned.outwardFromCentroid
+  val placements  : Map[FriendlyUnitInfo, Pixel]  = FormationStandard.freezePlacements(group, unassigned.outwardFromCentroid, apex, slotAnchored, With.frame)
   if (With.configuration.auditFormationPaths) {
     Debugging.FormationPathAudit.logPlacements(group, style.name, vanguardCentroid, apex, face, placements.size, group.groupFriendlyUnits.size)
   }
@@ -206,8 +207,10 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
       if (style != FormationStyleDisengage) {
         val living = keyUnits.view.filter(_.alive)
         val medoidEval = Maff.minBy(living)(_.pixelDistanceCenter(group.centroidGround)).map(_.combatEval()).getOrElse(1.0)
-        if (FormationStandard.slotAnchorApplies(medoidEval, living.size))
+        if (FormationStandard.slotAnchorApplies(medoidEval, living.size)) {
           apex = FormationStandard.anchoredApexFor(group, apex, enemyAnchor, group.centroidGround, With.frame)
+          slotAnchored = true
+        }
       }
       face      = enemyAnchor.orElse(targetNear.map(_.pixel)).getOrElse(?(
         style == FormationStyleDisengage,
@@ -466,6 +469,58 @@ object FormationStandard {
   // names the frame clock.
   private var anchoredGlobalFrame: Int = Int.MinValue
   private val anchoredApexByGroup = scala.collection.mutable.HashMap.empty[Int, Pixel]
+
+  /** Frozen-placement merge (pure pixels for the suite, owner
+    * order 2026-12-29): surviving hulls keep their previous
+    * placement translated rigidly by (deltaX, deltaY) - the
+    * standoff pushback - whatever this rebuild computed; dead
+    * hulls drop out; fresh hulls claim the nearest unused
+    * computed pixel (their own when free). */
+  def mergeFrozenPlacements(previous: Map[Int, Pixel], computed: Map[Int, Pixel], deltaX: Int, deltaY: Int): Map[Int, Pixel] = {
+    val kept = previous.collect {
+      case (id, p) if computed.contains(id) => id -> Pixel(p.x + deltaX, p.y + deltaY)
+    }
+    val used = scala.collection.mutable.Set(kept.values.toSeq: _*)
+    computed.toSeq.sortBy(_._1).foldLeft(kept) { case (acc, (id, own)) =>
+      if (acc.contains(id)) acc
+      else {
+        val pick =
+          if (!used.contains(own)) own
+          else Maff.minBy(computed.values.filterNot(used.contains))(p => (p.pixelDistanceSquared(own), p.x, p.y))
+            .getOrElse(own)
+        used += pick
+        acc + (id -> pick)
+      }
+    }
+  }
+
+  // Frozen placements per group (identity-keyed): the apex the
+  // set was frozen at travels with it so standoff pushback
+  // translates rigidly. Cleared on frame restart / anchor release.
+  private var frozenGlobalFrame: Int = Int.MinValue
+  private val frozenByGroup = scala.collection.mutable.HashMap.empty[Int, (Pixel, Map[Int, Pixel])]
+
+  def freezePlacements(group: FriendlyUnitGroup, computed: Map[FriendlyUnitInfo, Pixel],
+                       apexNow: Pixel, anchored: Boolean, frame: Int): Map[FriendlyUnitInfo, Pixel] = {
+    if (frame < frozenGlobalFrame) frozenByGroup.clear()
+    frozenGlobalFrame = frame
+    val gid = System.identityHashCode(group)
+    if (! anchored) {
+      frozenByGroup.remove(gid)
+      return computed
+    }
+    val byId = computed.map { case (u, p) => u.id -> p }
+    val merged = frozenByGroup.get(gid) match {
+      case None =>
+        frozenByGroup(gid) = (apexNow, byId)
+        byId
+      case Some((apexAtFreeze, frozen)) =>
+        val m = mergeFrozenPlacements(frozen, byId, apexNow.x - apexAtFreeze.x, apexNow.y - apexAtFreeze.y)
+        frozenByGroup(gid) = (apexNow, m)
+        m
+    }
+    computed.map { case (u, _) => u -> merged(u.id) }
+  }
 
   def anchoredApexFor(group: FriendlyUnitGroup, computed: Pixel, enemyAnchor: Option[Pixel], centroid: Pixel, frame: Int): Pixel = {
     if (frame < anchoredGlobalFrame) anchoredApexByGroup.clear()
