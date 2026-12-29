@@ -688,6 +688,58 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       })
   }
 
+  /** Pack leash (owner order 2026-12-29, BetaStar PvP trace
+    * GAME_BFAAFAD9 f8248-9932 - sixth report of this defect):
+    * dragoons #152/#182 stayed in WalkToSlot for 500-1700 frames
+    * while the pack fought without them. Root cause: live slots
+    * recede with the advancing pack, so a lagging hull (fresh
+    * reinforcement, displaced dresser) chases a slot that
+    * retreats at pack speed while the 64px deadband holds it in
+    * equilibrium crawl - it keeps MOVING, so the stall watchdog
+    * (no-displacement) never fires, yet it never arrives. Hard
+    * rule: farther than six tiles from the pack medoid (the
+    * living warrior nearest the squad centroid) AND behind it
+    * (farther from the squad terminus than the medoid - arc
+    * slots are equidistant from the face, so lateral flank
+    * dressing never reads as behind) -> RallyToPack: walk to
+    * the medoid ring instead of the slot until back inside the
+    * band. Exemptions mirror meleeLeash: crush march, swinging
+    * in range, MissionDrop squads; DTs (formation-exempt),
+    * Reavers (backline cohesion owns their depth), workers and
+    * flyers never leash. */
+  protected def packLeash(): Boolean = {
+    if (Combat.crushFormationNow
+      || ! unit.unitClass.isWarrior || unit.unitClass.isWorker || unit.flying
+      || Protoss.DarkTemplar(unit) || Protoss.Reaver(unit)
+      || unit.squad.exists(_.isInstanceOf[Tactic.Missions.MissionDrop])
+      || unit.matchups.targetsInRange.exists(unit.canAttack)) false
+    else unit.squad.flatMap(squad => {
+      val centroid = squad.centroidGround
+      Maff.minBy(squad.units.view.filter(u => u.alive && u.unitClass.isWarrior))(_.pixelDistanceCenter(centroid))
+        .flatMap(medoid => {
+          val distTiles = unit.pixelDistanceEdge(medoid) * Maff.inv32
+          val behindTiles = unit.agent.destinationFinal.pixel.map(terminus =>
+            (unit.pixelDistanceCenter(terminus) - medoid.pixelDistanceCenter(terminus)) * Maff.inv32)
+            .getOrElse(0.0)
+          if ( ! Combat.packLeashApplies(eligible = true, distToMedoidTiles = distTiles, behindMedoidTiles = behindTiles)) None
+          else {
+            val dest = medoid.pixel.project(unit.pixel, Combat.packLeashHoldTiles * 32.0)
+            unit.agent.act("RallyToPack")
+            unit.agent.decision.set(dest.traversiblePixel(unit).clamp(32))
+            if (Combat.walkNeedsTilePath(
+                destTraversable = dest.traversableBy(unit),
+                travellingPx = unit.pixelDistanceTravelling(dest),
+                centerPx = unit.pixelDistanceCenter(dest))) {
+              MicroPathing.tryMovingAlongTilePath(unit, MicroPathing.getSneakyPath(unit))
+            } else {
+              Commander.move(unit)
+            }
+            Some(true)
+          }
+        })
+    }).getOrElse(false)
+  }
+
   /** Walk progress watchdog (owner order 2026-12-28): every
     * walkStallFrames the hull's displacement is judged - barely
     * moved while its destination still sits past the slot
@@ -758,6 +810,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     } else if (meleeLeash()) {
       // Rendezvous order issued inside; the leash re-evaluates
       // every frame until the hull is back inside the bound.
+    } else if (packLeash()) {
+      // RallyToPack order issued inside (owner order 2026-12-29):
+      // a lagger chasing its receding live slot rejoins at the
+      // medoid ring first; slot dressing resumes inside the band.
     } else if (walkStallYield()) {
       // Sidestep order issued inside; the watchdog re-anchors, so
       // the normal slot walk resumes next frame from new ground.
@@ -1349,6 +1405,24 @@ object Combat {
     isMeleeWarrior && ! distToNearestDragoonTiles.isInfinity &&
       dragoonCount >= meleeLeashMinDragoons &&
       distToNearestDragoonTiles > meleeLeashTiles && distToNearestDragoonTiles <= meleeLeashMaxTiles
+
+  /** Pack-leash lines (owner order 2026-12-29): a warrior more
+    * than this many edge tiles from its pack medoid AND behind
+    * it (farther from the squad terminus than the medoid, in
+    * tiles) rallies to the pack instead of chasing its receding
+    * live slot. Arc slots are equidistant from the face, so a
+    * laterally dressing flanker never reads as behind. */
+  val packLeashTiles: Double = 6.0
+
+  /** Rally hold distance from the medoid, in tiles: the lagger
+    * rejoins at the pack's edge ring, not inside the centroid
+    * (mirror of meleeLeashHoldTiles). */
+  val packLeashHoldTiles: Double = 4.0
+
+  /** Pack-leash kernel (pure tiles for the suite). */
+  def packLeashApplies(eligible: Boolean, distToMedoidTiles: Double, behindMedoidTiles: Double): Boolean =
+    eligible && ! distToMedoidTiles.isInfinity &&
+      distToMedoidTiles > packLeashTiles && behindMedoidTiles > 0.0
 
   /** Crush-formation live read (owner order 2026-12-28): at
     * ASU >= 600 with the overwhelming combat floor fielded, no

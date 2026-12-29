@@ -354,6 +354,29 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! leash(dist = Double.PositiveInfinity))
   }
 
+  test("a warrior more than six tiles behind its pack medoid rallies to the pack (owner order 2026-12-29)") {
+    // BetaStar PvP trace GAME_BFAAFAD9 f8248-9932 (sixth report of
+    // this defect): dragoons #152/#182 stuck in WalkToSlot for
+    // 500-1700 frames while the pack fought without them - the
+    // stall watchdog only fires on no-displacement, but a lagger
+    // chasing a receding live slot keeps moving without ever
+    // arriving. Hard distance rule: farther than six tiles from
+    // the medoid AND behind it (arc slots are equidistant from
+    // face, so flank dressing never reads as behind) -> rally.
+    assert(Combat.packLeashTiles == 6.0)
+    assert(Combat.packLeashHoldTiles == 4.0)
+    def leash(eligible: Boolean = true, dist: Double = 10.0, behind: Double = 9.0): Boolean =
+      Combat.packLeashApplies(eligible, dist, behind)
+    assert(leash())
+    assert(leash(dist = 6.1, behind = 0.5))
+    assert( ! leash(dist = 6.0))
+    assert( ! leash(dist = 0.0, behind = 0.0))
+    assert( ! leash(behind = 0.0))            // lateral/flank: dressing, not lagging
+    assert( ! leash(behind = -3.0))           // ahead of the medoid: vanguard, not lagger
+    assert( ! leash(eligible = false))
+    assert( ! leash(dist = Double.PositiveInfinity, behind = 50.0))
+  }
+
   test("a healthy dragoon trades in place through cooldown; only the heavily wounded kite (owner order 2026-12-28)") {
     // ZealDrag_v_ZealDrag trace: healthy dragoons repositioned
     // every cooldown (volley waste) - reposition fallthrough was
