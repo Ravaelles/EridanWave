@@ -517,11 +517,14 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     if (technique == Aim        && aim())         return
     if (technique == Dodge      && dodge())       return
     if (technique == Fallback   && potshot())     return
-    if (shouldRetreat           && Retreat(unit)) return
     // Zealot hit-and-run vs lings (owner order 2026-12-29): a
-    // wounded zealot with blades still down steps off instead
-    // of Brawling through its cooldown (GAME_D9280E88 f3969).
+    // wounded cooling zealot outnumbered by speedlings steps
+    // off instead of Brawling through its cooldown
+    // (GAME_D9280E88 f3969). Ahead of the shouldRetreat leg
+    // (review fix): in the swarm case Fallback/Retreat owned
+    // the frame before this leg could ever fire.
     if (shouldEngage            && Micro.Actions.Combat.Tactics.ZealotKiteAway(unit)) return
+    if (shouldRetreat           && Retreat(unit)) return
     if (shouldEngage            && Brawl(unit))   return
     if (technique == Abuse      && abuse())       return
     if (technique == SuperKite  && superkite())   return
