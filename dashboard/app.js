@@ -129,6 +129,11 @@ function fmtDate(v) {
   return v === null || v === undefined ? "–" : String(v).slice(0, 10);
 }
 
+/* Recent-matches stamp (owner order 2026-12-29): date + HH:mm. */
+function fmtDateTime(v) {
+  return v === null || v === undefined ? "–" : String(v).slice(0, 16).replace("T", " ");
+}
+
 /* Display name only (owner order 2026-12-29): strip the repo path
  * prefixes writers record, so the tables read bare map names.
  * Grouping keys keep the raw recorded map value. */
@@ -206,7 +211,7 @@ function renderRuns(rows) {
     const tr = document.createElement("tr");
     tr.className = WIN.has(r.result) ? "win" : (LOSS.has(r.result) ? "loss" : "other");
     tr.innerHTML =
-      `<td>${escapeHtml(fmtDate(r.date))}</td><td>${escapeHtml(cleanMapName(r.map))}</td><td class="result">${escapeHtml(r.result)}</td>` +
+      `<td>${escapeHtml(fmtDateTime(r.date))}</td><td>${escapeHtml(cleanMapName(r.map))}</td><td class="result">${escapeHtml(r.result)}</td>` +
       `<td class="num">${fmtNum(r.frames)}</td><td class="num">${fmtNum(r.killed)}</td>` +
       `<td class="num">${fmtNum(r.lost)}</td><td class="num times-hit">${fmtNum(r.times_hit)}</td>` +
       `<td class="num">${fmtNum(r.duration_s)}</td>` +
