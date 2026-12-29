@@ -82,7 +82,7 @@ object BeShuttle extends Action {
       lazy val doDeliver  = p.loaded
       lazy val doPickup   = goal.exists(g => p.framesToTravelTo(g) > 24 + ?(p.canAttack, p.unitClass.cooldownOnDrop, 0)) && p.agent.toAttack.forall(t => Math.min(p.pixelsToGetInRange(t), p.pixelsToGetInRange(t, t.projectFrames(p.unitClass.cooldownOnDrop))) > 32)
       lazy val doHover    = p.agent.toAttack.isDefined || p.agent.perch.isDefined || p.team.exists(_.engagedUpon) || p.matchups.pixelsToThreatRange.exists(_ < 320)
-              if (doDeliver)  { add(g => ShuttleQuest(p, Deliver, m, shuttle.pixelDistanceCenter(g),      () => deliver(shuttle, g)))
+              if (doDeliver)  { add(g => ShuttleQuest(p, Deliver, m, shuttle.pixelDistanceCenter(g),      () => deliver(shuttle, g, p)))
       } else  if (doPickup)   { add(g => ShuttleQuest(p, Pickup,  m, shuttle.pixelDistanceEdge(p),        () => pickup(shuttle, p)))
       } else  if (doHover)    { add(g => ShuttleQuest(p, Hover,   m, shuttle.pixelDistanceEdge(p) + 160,  () => ShuttlePark.park(shuttle, Seq(p.pixel))))
       }
@@ -103,8 +103,22 @@ object BeShuttle extends Action {
   //
   private def pickup(shuttle: FriendlyUnitInfo, passenger: FriendlyUnitInfo, emergency: Boolean = false): Unit = {
     shuttle.agent.decision.set(passenger.pixel)
+    // Emergency staging (owner order 2026-12-29): a wounded pair
+    // boards farther from the nearest enemy - the shuttle hovers
+    // at the wound-scaled staging point past the passenger and the
+    // passenger walks out of the guns to it (EmergencyStandoff).
+    val staging = if (emergency) {
+      val bonus = EmergencyStandoff.pairBonusTiles(shuttle, passenger)
+      if (bonus > 0.0)
+        Mathematics.Maff.minBy(passenger.matchups.threats.view.filter(_.alive).toSeq)(t => passenger.pixelDistanceCenter(t.pixel))
+          .map(enemy => EmergencyStandoff.stagingPixel(passenger.pixel, enemy.pixel, bonus).walkablePixel)
+      else None
+    } else None
     if (shuttle.pixelDistanceCenter(passenger) <= 384) {
       Commander.rightClick(shuttle, passenger)
+    } else if (staging.isDefined) {
+      shuttle.agent.decision.set(staging.get)
+      Commander.move(shuttle)
     } else if ( ! emergency && shuttle.matchups.threats.nonEmpty && !shuttle.matchups.withinSafetyMargin) {
       // Ordinary pickups keep the safety gate; an emergency rescue
       // flies the threat-aware path in regardless - the hailer is
@@ -115,10 +129,18 @@ object BeShuttle extends Action {
     }
   }
 
-  // Heed a passenger's ride goal
+  // Heed a passenger's ride goal: a wounded pair drops farther
+  // from the nearest enemy than a healthy one (EmergencyStandoff).
   //
-  private def deliver(shuttle: FriendlyUnitInfo, goal: Pixel): Unit = {
-    shuttle.agent.decision.set(goal)
+  private def deliver(shuttle: FriendlyUnitInfo, goal: Pixel, passenger: FriendlyUnitInfo): Unit = {
+    val bonus = EmergencyStandoff.pairBonusTiles(shuttle, passenger)
+    val adjusted =
+      if (bonus > 0.0)
+        Mathematics.Maff.minBy(shuttle.matchups.threats.view.filter(_.alive).toSeq)(t => goal.pixelDistance(t.pixel))
+          .map(enemy => EmergencyStandoff.shiftedGoal(goal, enemy.pixel, bonus).walkablePixel)
+          .getOrElse(goal)
+      else goal
+    shuttle.agent.decision.set(adjusted)
     Commander.move(shuttle)
   }
 }
