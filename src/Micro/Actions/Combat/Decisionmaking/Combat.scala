@@ -699,9 +699,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     * (no-displacement) never fires, yet it never arrives. Hard
     * rule: farther than six tiles from the pack medoid (the
     * living warrior nearest the squad centroid) AND behind it
-    * (farther from the squad terminus than the medoid - arc
-    * slots are equidistant from the face, so lateral flank
-    * dressing never reads as behind) -> RallyToPack: walk to
+    * (farther from the squad terminus than the medoid by the
+    * same six-tile band - review fix: the old behind>0 let
+    * wide-arc flankers read epsilon-behind and collapse onto
+    * the ring) -> RallyToPack: walk to
     * the medoid ring instead of the slot until back inside the
     * band. Exemptions mirror meleeLeash: crush march, swinging
     * in range, MissionDrop squads; DTs (formation-exempt),
@@ -714,12 +715,21 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       || unit.squad.exists(_.isInstanceOf[Tactic.Missions.MissionDrop])
       || unit.matchups.targetsInRange.exists(unit.canAttack)) false
     else unit.squad.flatMap(squad =>
-      Combat.squadMedoid(squad)
+      Combat.squadMedoid(squad, excludeIds = Set(unit.id))
         .flatMap(medoid => {
           val distTiles = unit.pixelDistanceEdge(medoid) * Maff.inv32
-          val behindTiles = unit.agent.destinationFinal.pixel.map(terminus =>
-            (unit.pixelDistanceCenter(terminus) - medoid.pixelDistanceCenter(terminus)) * Maff.inv32)
-            .getOrElse(0.0)
+          // Behind = axis projection onto medoid->terminus (review
+          // fix): a terminus-distance difference reads lateral
+          // offset as "behind" once the pack reaches the terminus
+          // plane (flank hulls at the destination read a full
+          // lateral gap behind); the projection only counts
+          // genuine trailing along the march axis.
+          val behindTiles = unit.agent.destinationFinal.pixel.map(terminus => {
+            val axisX = (terminus.x - medoid.pixel.x).toDouble
+            val axisY = (terminus.y - medoid.pixel.y).toDouble
+            val len = math.max(1.0, math.hypot(axisX, axisY))
+            ((medoid.pixel.x - unit.pixel.x) * axisX + (medoid.pixel.y - unit.pixel.y) * axisY) / len * Maff.inv32
+          }).getOrElse(0.0)
           if ( ! Combat.packLeashApplies(eligible = true, distToMedoidTiles = distTiles, behindMedoidTiles = behindTiles)) None
           else {
             val dest = medoid.pixel.project(unit.pixel, Combat.packLeashHoldTiles * 32.0)
@@ -1430,10 +1440,15 @@ object Combat {
     * (mirror of meleeLeashHoldTiles). */
   val packLeashHoldTiles: Double = 4.0
 
-  /** Pack-leash kernel (pure tiles for the suite). */
+  /** Pack-leash kernel (pure tiles for the suite): BOTH axes
+    * must clear the six-tile band - lateral distance alone
+    * (a flanker at the arc's edge, epsilon-behind by geometry)
+    * never rallies; the hull must be genuinely detached behind
+    * the medoid (review fix 2026-12-29: behind>0 collapsed
+    * wide-arc flanks onto the medoid ring). */
   def packLeashApplies(eligible: Boolean, distToMedoidTiles: Double, behindMedoidTiles: Double): Boolean =
     eligible && ! distToMedoidTiles.isInfinity &&
-      distToMedoidTiles > packLeashTiles && behindMedoidTiles > 0.0
+      distToMedoidTiles > packLeashTiles && behindMedoidTiles > packLeashTiles
 
   /** Point-blank shot-first kernel (pure flags for the suite,
     * owner order 2026-12-29): a threat already inside our
@@ -1524,9 +1539,24 @@ object Combat {
     * nearest the squad centroid - the pack's center hull, the
     * rally reference for the pack leash and the Reaver fast
     * drop. Read live per call (rule 43): squads churn hulls
-    * every tactic tick, a stored medoid would go stale. */
-  def squadMedoid(squad: Squad): Option[FriendlyUnitInfo] =
-    Maff.minBy(squad.units.view.filter(u => u.alive && u.unitClass.isWarrior))(_.pixelDistanceCenter(squad.centroidGround))
+    * every tactic tick, a stored medoid would go stale. The
+    * evaluating hull (and any caller-named exclusions, e.g. a
+    * loaded Reaver's fellow passengers) never anchor to
+    * themselves (review fix 2026-12-29: a self-medoid made the
+    * leash distance read ~0 and silently disabled itself).
+    * Memoized per frame per (squad, exclusions) - the medoid is
+    * one vintage per frame, never frame-to-frame latched. */
+  private var medoidMemoFrame: Int = Int.MinValue
+  private val medoidMemo = scala.collection.mutable.HashMap.empty[(Squad, Set[Int]), Option[FriendlyUnitInfo]]
+
+  def squadMedoid(squad: Squad, excludeIds: Set[Int] = Set.empty): Option[FriendlyUnitInfo] = {
+    if (medoidMemoFrame != With.frame) {
+      medoidMemoFrame = With.frame
+      medoidMemo.clear()
+    }
+    medoidMemo.getOrElseUpdate((squad, excludeIds),
+      Maff.minBy(squad.units.view.filter(u => u.alive && u.unitClass.isWarrior && ! excludeIds.contains(u.id)))(_.pixelDistanceCenter(squad.centroidGround)))
+  }
 
   /** Approach-attack closability (pure numbers for the suite;
     * review fix 2026-12-27, PurpleWave traces f12140 + diagnostic

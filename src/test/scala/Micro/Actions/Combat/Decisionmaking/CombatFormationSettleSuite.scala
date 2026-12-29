@@ -368,21 +368,20 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     def leash(eligible: Boolean = true, dist: Double = 10.0, behind: Double = 9.0): Boolean =
       Combat.packLeashApplies(eligible, dist, behind)
     assert(leash())
-    assert(leash(dist = 6.1, behind = 0.5))
+    assert(leash(dist = 10.0, behind = 6.1))
+    assert( ! leash(dist = 6.1, behind = 0.5))
+    assert( ! leash(dist = 10.0, behind = 6.0))
     assert( ! leash(dist = 6.0))
     assert( ! leash(dist = 0.0, behind = 0.0))
     assert( ! leash(behind = 0.0))            // lateral/flank: dressing, not lagging
     assert( ! leash(behind = -3.0))           // ahead of the medoid: vanguard, not lagger
     assert( ! leash(eligible = false))
     assert( ! leash(dist = Double.PositiveInfinity, behind = 50.0))
-    // KNOWN DEFECT (review 2026-12-29, .ai/review.md PackLeash):
-    // a flank hull in a wide arc is >6 tiles from the medoid and
-    // epsilon-behind it by arc geometry, so the kernel fires and
-    // rallies it to the medoid ring, collapsing the flank. The
-    // kernel has no lateral tolerance; pinning current behavior
-    // so the fix (behind margin scaled to geometry) flips this
-    // assertion deliberately instead of silently.
-    assert(leash(dist = 8.0, behind = 0.5))
+    // Flank characterization flipped (review fix 2026-12-29):
+    // a wide-arc flanker is >6 tiles from the medoid and
+    // epsilon-behind by arc geometry - the kernel must NOT
+    // rally it (behind now needs the full six-tile band too).
+    assert( ! leash(dist = 8.0, behind = 0.5))
   }
 
   test("a point-blank ready shot fires before the abuse spacing step-off (owner order 2026-12-29)") {
