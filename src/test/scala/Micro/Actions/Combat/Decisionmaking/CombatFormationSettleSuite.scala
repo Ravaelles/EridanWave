@@ -398,35 +398,6 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! leash(dist = 8.0, behind = 0.5))
   }
 
-  test("a dressed hull holds its slot instead of charging out of formation (owner order 2026-12-29)") {
-    // 15Drag_v_16Drag owner replay: the moment a hull dresses
-    // near its slot, engage()'s charge() attack-moves it off
-    // toward the enemy - FormUp loops without ever stopping.
-    // The hold: station defined and hull inside the travel
-    // deadband -> travelToStation owns the frame (fires in
-    // range, stands otherwise) instead of charge().
-    def hold(hasStation: Boolean = true, distPx: Double = 64.0, enabled: Boolean = true, threatInRange: Boolean = false): Boolean =
-      Combat.slotHoldApplies(hasStation, distPx, enabled, threatInRange)
-    // Band is the walk deadband (64px), not the 16px travel
-    // deadband: temp-log measured 0% of hulls ever within 16px
-    // of their (churning) station - the hold must key on the
-    // same dressed definition walk()'s forced stop uses.
-    assert(Combat.walkSlotDeadbandPx == 64.0)
-    assert(hold())
-    assert(hold(distPx = 0.0))
-    // not yet dressed but nothing in weapon reach: keep
-    // slot-walking (travelToStation) instead of charge()
-    // attack-moving off the formation (owner order 2026-12-29)
-    assert(hold(distPx = 200.0))
-    assert(hold(distPx = 64.1))
-    // a threat inside weapon reach releases the hold even when
-    // undressed - the duel legs own the hull from here
-    assert( ! hold(distPx = 200.0, threatInRange = true))
-    assert(hold(distPx = 64.0, threatInRange = true))
-    assert( ! hold(hasStation = false))
-    assert( ! hold(enabled = false))
-  }
-
   test("a point-blank ready shot fires before the abuse spacing step-off (owner order 2026-12-29)") {
     // Iron Bot trace GAME_04FD82B1 f11435-11635: dragoons circled
     // SCVs/Vultures at <1 tile for ~470 frames without firing -

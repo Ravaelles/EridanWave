@@ -192,26 +192,6 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
           FormationStandard.apexPointAtRadius(anchorPx, ourMedian, math.max(gapPx - 32.0, 96.0)).walkablePixel
         case _ => apexI.map(goalPathTiles(_).center).getOrElse(goal)
       }
-      // Slot-advance cap (owner order 2026-12-29, restored after
-      // the anchor experiment): while the medoid's local fight
-      // reads even-or-worse and the squad is a real pack, the
-      // apex (and with it the slot carpet) creeps at most 0.25
-      // tiles per 24 frames instead of receding at march speed -
-      // hulls sit on their slots at contact instead of chasing
-      // them from spawn scatter. The anchored-apex/frozen-
-      // placement variant measured WORSE on wide maps (slots at
-      // spawn sit outside weapon range of the approaching
-      // enemy, so hulls must leave them to fire at all, and
-      // standoff pushback retreated the pack across the map):
-      // advance-with-cap is the shipped shape. Disengage never
-      // caps; a crushing medoid eval marches free.
-      if (style != FormationStyleDisengage) {
-        val living = keyUnits.view.filter(_.alive)
-        val medoidEval = Maff.minBy(living)(_.pixelDistanceCenter(group.centroidGround)).map(_.combatEval()).getOrElse(1.0)
-        if (FormationStandard.slotAdvanceCappedApplies(medoidEval, living.size))
-          apex = FormationStandard.cappedApexFor(group, apex, With.frame)
-      }
-      FormationStandard.rememberApex(group, apex)
       face      = enemyAnchor.orElse(targetNear.map(_.pixel)).getOrElse(?(
         style == FormationStyleDisengage,
         vanguardCentroid,
@@ -429,10 +409,9 @@ object FormationStandard {
     * order 2026-12-29): the five nearest enemies to the origin,
     * median-positioned within the first tier containing any of
     * them. None when nobody is inside fifteen tiles. */
-  /** Slot-advance cap lines (owner order 2026-12-29, restored
-    * after the anchor experiment measured worse on wide maps):
-    * medoid combatEval ceiling, squad-size floor, and the creep
-    * rate in tiles per 24 frames. */
+  /** Slot-advance cap lines (owner order 2026-12-29): medoid
+    * combatEval ceiling, squad-size floor, and the creep rate
+    * in tiles per 24 frames. */
   val slotAdvanceCapEval: Double = 1.5
   val slotAdvanceMinSquadSize: Int = 10
   val slotAdvanceCapTilesPer24: Double = 0.25
