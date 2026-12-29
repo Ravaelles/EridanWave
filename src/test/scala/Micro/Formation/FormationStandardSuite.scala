@@ -21,6 +21,28 @@ class FormationStandardSuite extends AnyFunSuite {
     assert(FormationStandard.meanWithin(centroid, Seq(Pixel(320, 160)), radiusPx = radius).contains(Pixel(320, 160)))
   }
 
+  test("tiered median anchor: five nearest enemies, first containing tier, median beats the outlier (owner order 2026-12-29)") {
+    val origin = Pixel(0, 0)
+    // nobody inside fifteen tiles: no anchor
+    assert(FormationStandard.tieredAnchorPixel(origin, Seq(Pixel(600, 0))).isEmpty)
+    assert(FormationStandard.tieredAnchorPixel(origin, Seq.empty).isEmpty)
+    // tier 8: one close enemy is its own anchor, far ones ignored
+    assert(FormationStandard.tieredAnchorPixel(origin, Seq(Pixel(200, 0), Pixel(1000, 0))).contains(Pixel(200, 0)))
+    // tier 12 when 8 is empty
+    assert(FormationStandard.tieredAnchorPixel(origin, Seq(Pixel(300, 0), Pixel(350, 0), Pixel(2000, 0))).contains(Pixel(350, 0)))
+    // tier 15 median of the nearest five (upper median per axis)
+    val five = Seq(Pixel(400, 0), Pixel(420, 10), Pixel(440, -10), Pixel(460, 5), Pixel(470, -5), Pixel(2000, 0))
+    assert(FormationStandard.tieredAnchorPixel(origin, five).contains(Pixel(440, 0)))
+    // one outlier hull cannot drag the anchor: median ignores it
+    val withOutlier = Seq(Pixel(400, 0), Pixel(410, 0), Pixel(420, 0), Pixel(430, 0), Pixel(440, 900))
+    assert(FormationStandard.tieredAnchorPixel(origin, withOutlier).contains(Pixel(420, 0)))
+    // median pixel: component-wise, upper middle on even counts
+    assert(FormationStandard.medianPixel(Seq(Pixel(0, 0), Pixel(100, 50)), Pixel(0, 0)) == Pixel(100, 50))
+    assert(FormationStandard.medianPixel(Seq(Pixel(10, 30), Pixel(20, 10), Pixel(30, 20)), Pixel(0, 0)) == Pixel(20, 20))
+    // empty group (frame-0 formations): fallback, never a crash
+    assert(FormationStandard.medianPixel(Seq.empty, Pixel(7, 9)) == Pixel(7, 9))
+  }
+
   test("slot rect overlap: exclusive far edges, floor-divided negatives, early hit") {
     // Rect [0,64)x[0,32) covers tiles (0,0),(1,0) only - a blocked
     // tile at x=2 (past the exclusive edge) does not count.

@@ -184,6 +184,15 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert( ! ArmyStrength.noRetreatApplies(armyStrength = 100.0, armyStrengthUnits = 100.0))
   }
 
+  test("slow approach: ASU at most 130 closes at a third pace unless local eval crushes (owner order 2026-12-29)") {
+    assert(ArmyStrength.slowApproachMaxArmyStrengthUnits == 130.0)
+    assert(ArmyStrength.slowApproachMinCombatEval == 7.0)
+    assert(ArmyStrength.slowApproachApplies(armyStrengthUnits = 130.0, combatEval = 1.0))
+    assert(ArmyStrength.slowApproachApplies(armyStrengthUnits = 0.0, combatEval = 6.9))
+    assert( ! ArmyStrength.slowApproachApplies(armyStrengthUnits = 130.1, combatEval = 1.0))
+    assert( ! ArmyStrength.slowApproachApplies(armyStrengthUnits = 100.0, combatEval = 7.0))
+  }
+
   test("crush formation: display ASU 600+ with the overwhelming combat floor breaks formation (owner order 2026-12-28)") {
     assert(ArmyStrength.crushFormationMinArmyStrengthUnits == 600.0)
     assert(ArmyStrength.crushFormationApplies(armyStrengthUnits = 600.0, combatUnits = 15))

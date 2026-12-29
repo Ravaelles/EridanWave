@@ -177,6 +177,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     val s = localBattleSums
     FightOrFlee.locallyBehind(s._1, s._2)
   }
+  // Slow approach (owner order 2026-12-29): at ASU <= 130 this hull
+  // closes at slot pace (travelToStation below) instead of attack-
+  // order charges, unless its LOCAL fight is a measured crush
+  // (combatEval >= 7 gates the exception per hull).
+  protected def slowApproachNow       : Boolean =
+    Information.Battles.ArmyStrength.slowApproachApplies(
+      Information.Battles.Army.strengthUnits, unit.combatEval())
   // One vintage per frame (review): latch, hold-posture and the
   // stand-downs all read the same sums within a frame instead of
   // rescanning the battle partition per gate.
@@ -1096,7 +1103,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         // the dragoon ball until a dragoon actually engages -
         // no solo charges into fire while the guns reposition.
         reposition()
-      } else if ((pushThrough || (localSkimBehind && unit.formationEngage.isDefined)) && ! buildingBreak && ! Combat.crushFormationNow) {
+      } else if ((pushThrough || ((localSkimBehind || slowApproachNow) && unit.formationEngage.isDefined)) && ! buildingBreak && ! Combat.crushFormationNow) {
         // Weaker-army hold rides the same slot pull (owner order
         // 2026-12-28): locally behind, hulls dress to formation
         // slots and fire from them, letting the enemy close -

@@ -131,6 +131,24 @@ object ArmyStrength {
   def noRetreatApplies(armyStrength: Double, armyStrengthUnits: Double): Boolean =
     armyStrength >= noRetreatMinArmyStrength && armyStrengthUnits >= noRetreatMinArmyStrengthUnits
 
+  /** Slow-approach lines (owner order 2026-12-29): while our
+    * ArmyStrengthUnits sit at or below this line the army closes
+    * distance at a third pace - a stronger-or-even foe must come
+    * to our formation, not the other way round. A local
+    * combatEval at/above the exception line (measured local
+    * crush) waives the penalty per hull. */
+  val slowApproachMaxArmyStrengthUnits: Double = 130.0
+  val slowApproachMinCombatEval: Double = 7.0
+
+  /** Slow-approach kernel (pure numbers for the suite). */
+  def slowApproachApplies(armyStrengthUnits: Double, combatEval: Double): Boolean =
+    armyStrengthUnits <= slowApproachMaxArmyStrengthUnits && combatEval < slowApproachMinCombatEval
+
+  // (Slot-carpet pace scaling was measured 2026-12-29 and dropped:
+  // pace/3 halved kills on 15Drag_v_16Drag - the pack arrived
+  // half-dressed while the enemy closed full speed. The per-hull
+  // engage routing above carries the slow-approach intent.)
+
   /** Crush-formation lines (owner order 2026-12-28): at display
     * ASU six hundred plus with the overwhelming combat floor
     * fielded, no formation setup and no melee leash - march

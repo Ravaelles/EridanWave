@@ -168,32 +168,31 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
         if (tile.zone.edges.exists(e => e.radiusPixels < groupWidthPixels / 4 && e.contains(tile.center))) output *= 100
         output
       }
-      // Enemy-mass anchor (owner order 2026-12-21): mean position of ALL
-      // enemy warriors inside twenty tiles of our centroid - the local
-      // enemy centroid, so face/apex always agree with where the enemy
-      // mass actually is. The previous five-nearest-inside-11-tiles mean
-      // measured empty at the first formation on 16Drag (one enemy
-      // inside twenty tiles at f25), leaving the ancestor goal-path
-      // face in charge 78 degrees off the enemy centroid - and the
-      // frozen slot then held that wrong angle until contact. The apex
-      // is built from that same mean point at the pack's current gap
-      // (minus one tile), so the arc dresses where the pack is.
-      val enemyMean = FormationStandard.meanWithin(group.centroidGround,
-        With.units.enemy.view.filter(e => e.likelyStillThere && e.unitClass.isWarrior).map(_.pixel).toSeq,
-        radiusPx = FormationStandard.enemyAnchorRadiusPx)
+      // Tiered median anchor (owner order 2026-12-29, successor to
+      // the 2026-12-21 twenty-tile mean): the five nearest enemy
+      // warriors inside the first tier (8, then 12, then 15 tiles)
+      // that contains any of them, median-positioned - one enemy
+      // hull parked at an odd bearing no longer drags the apex
+      // (and with it the whole arc) sideways, which measured as a
+      // ~90-degree spawn formation on 15Drag_v_16Drag. The apex
+      // bearing runs enemy-median -> OUR median (component-wise
+      // pack median, not the mean centroid): robust to the same
+      // outlier skew on our side, and built at the current gap
+      // (minus one tile) so the arc dresses where the pack is.
+      val enemyAnchor = FormationStandard.tieredAnchorPixel(group.centroidGround,
+        With.units.enemy.view.filter(e => e.likelyStillThere && e.unitClass.isWarrior).map(_.pixel).toSeq)
       val apexI = Maff.minBy(goalPathTiles.indices)(i => scoreApex(i, goalPathTiles(i)))
-      apex      = enemyMean match {
-        case Some(meanPx) if style != FormationStyleDisengage =>
-          val gapPx = vanguardCentroid.pixelDistance(meanPx)
-          // Bearing from the pack CENTROID (smooth mean), not the
-          // vanguard exemplar pixel: the exemplar flips identity
-          // between front units as they shuffle, swinging the apex
-          // bearing by tens of degrees between rebuilds and rotating
-          // the whole arc (temp-log station jumps 31% of samples).
-          FormationStandard.apexPointAtRadius(meanPx, group.centroidGround, math.max(gapPx - 32.0, 96.0)).walkablePixel
+      apex      = enemyAnchor match {
+        case Some(anchorPx) if style != FormationStyleDisengage =>
+          // Our median only inside the anchored branch (review fix:
+          // frame-0 groups can be empty - eager medianPixel crashed
+          // parameterize before the squad existed).
+          val ourMedian = FormationStandard.medianPixel(keyUnits.view.filter(_.alive).map(_.pixel).toSeq, group.centroidGround)
+          val gapPx = ourMedian.pixelDistance(anchorPx)
+          FormationStandard.apexPointAtRadius(anchorPx, ourMedian, math.max(gapPx - 32.0, 96.0)).walkablePixel
         case _ => apexI.map(goalPathTiles(_).center).getOrElse(goal)
       }
-      face      = enemyMean.orElse(targetNear.map(_.pixel)).getOrElse(?(
+      face      = enemyAnchor.orElse(targetNear.map(_.pixel)).getOrElse(?(
         style == FormationStyleDisengage,
         vanguardCentroid,
         apexI
@@ -395,6 +394,37 @@ object FormationStandard {
   def meanWithin(origin: Pixel, enemyPixels: Seq[Pixel], radiusPx: Double): Option[Pixel] = {
     val near = enemyPixels.filter(p => p.pixelDistance(origin) <= radiusPx)
     if (near.isEmpty) None else Some(Maff.centroid(near))
+  }
+
+  /** Component-wise median pixel (pure pixels for the suite):
+    * robust center - one outlier hull cannot drag it. Even counts
+    * take the upper median. Callers guarantee non-empty. */
+  def medianPixel(pixels: Seq[Pixel], fallback: Pixel): Pixel = {
+    if (pixels.isEmpty) fallback
+    else {
+      val xs = pixels.map(_.x).sorted
+      val ys = pixels.map(_.y).sorted
+      Pixel(xs(xs.size / 2), ys(ys.size / 2))
+    }
+  }
+
+  /** Anchor tiers, in tiles (owner order 2026-12-29): the anchor
+    * is drawn from the first tier containing any enemy. */
+  val anchorTierTiles: Seq[Double] = Seq(8.0, 12.0, 15.0)
+
+  /** Enemy anchor candidates taken into the median, per tier. */
+  val anchorNearestCount: Int = 5
+
+  /** Tiered median enemy anchor (pure pixels for the suite, owner
+    * order 2026-12-29): the five nearest enemies to the origin,
+    * median-positioned within the first tier containing any of
+    * them. None when nobody is inside fifteen tiles. */
+  def tieredAnchorPixel(origin: Pixel, enemyPixels: Seq[Pixel]): Option[Pixel] = {
+    val nearest = enemyPixels.sortBy(_.pixelDistanceSquared(origin)).take(anchorNearestCount)
+    anchorTierTiles.view.flatMap(tier => {
+      val within = nearest.filter(p => p.pixelDistance(origin) <= tier * 32.0)
+      if (within.nonEmpty) Some(medianPixel(within, origin)) else None
+    }).headOption
   }
 
   /**
