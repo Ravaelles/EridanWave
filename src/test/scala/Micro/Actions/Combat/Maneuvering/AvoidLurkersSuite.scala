@@ -13,4 +13,20 @@ class AvoidLurkersSuite extends AnyFunSuite {
     assert(AvoidLurkers.avoidTiles == 9.5)
     assert(AvoidLurkers.fleeTiles == 10.0)
   }
+
+  test("a field of burrowed lurkers is dodged even when visible; the dodge latches past the band (owner order 2026-12-29)") {
+    // Trace f15971-16015: zealots Push/Chase-flapped across a many-
+    // lurker field (Avoid fired only on unseen-memory frames).
+    assert(AvoidLurkers.lurkerFieldMinCount == 2)
+    assert(AvoidLurkers.lurkerFieldApplies(2))
+    assert(AvoidLurkers.lurkerFieldApplies(6))
+    assert( ! AvoidLurkers.lurkerFieldApplies(1))
+    assert( ! AvoidLurkers.lurkerFieldApplies(0))
+    // Release: nearest lurker (seen or remembered) past band + margin.
+    assert(AvoidLurkers.releaseMarginTiles == 2.0)
+    assert( ! AvoidLurkers.lurkerReleased(nearestTiles = 11.5, bandTiles = 9.5))
+    assert(AvoidLurkers.lurkerReleased(nearestTiles = 11.6, bandTiles = 9.5))
+    assert( ! AvoidLurkers.lurkerReleased(nearestTiles = 9.0, bandTiles = 9.5))
+    assert(AvoidLurkers.lurkerReleased(nearestTiles = Double.PositiveInfinity, bandTiles = 9.5))
+  }
 }
