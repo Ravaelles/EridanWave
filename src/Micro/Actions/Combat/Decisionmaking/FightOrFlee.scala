@@ -173,6 +173,17 @@ object FightOrFlee extends Action {
     // same seam into the latch and propagation.
     decide(true,  "ReaverGuard", () => reaverGuard(u))
 
+    // Baseless hold (owner order 2026-12-29, EriWave2 UMS
+    // endgame restored): holding no base anywhere, past the
+    // opening ten seconds, with nothing in weapon range - the
+    // hull holds instead of withdrawing (on a baseless duel map
+    // a retreat loses the scenario outright; the judgment-scale
+    // sibling in JudgmentModifiers.baselessRetreatScale only
+    // dampens bars). Sits beside WorkerGuard/ReaverGuard, above
+    // TooHurtToFight; holdsGround carries the same seam into
+    // the latch and propagation above.
+    decide(true,  "BaselessHold", () => baselessHold(u))
+
     // Too hurt to trade (owner order 2026-12-23): below the race
     // floor the warrior stands down instead of feeding the fight.
     decide(false, "TooHurtToFight", () => tooHurtToFight(
@@ -755,6 +766,26 @@ object FightOrFlee extends Action {
   def locallyBehind(localUsSkim: Double, localFoeSkim: Double): Boolean =
     localFoeSkim > localUsSkim
 
+  /** Baseless endgame line, in frames (owner order 2026-12-29):
+    * ten seconds - the opening trade keeps its duel votes. */
+  val baselessHoldFrames: Int = 240
+
+  /** Baseless-hold kernel (pure flags for the suite): holding
+    * no base anywhere, past the opening line, with nothing in
+    * weapon range - hold ground instead of withdrawing. */
+  def baselessHoldApplies(holdsNoBase: Boolean, frame: Int, hasTargetInRange: Boolean): Boolean =
+    holdsNoBase && frame >= baselessHoldFrames && ! hasTargetInRange
+
+  /** Baseless-hold seam: the situation read is main held
+    * nowhere (baseless duel maps, or a wiped position with no
+    * expansion left) - conventions rule 31's sanctioned
+    * baseless read, never a map-kind flag. */
+  def baselessHold(unit: FriendlyUnitInfo): Boolean =
+    baselessHoldApplies(
+      holdsNoBase = With.geography.mainBaseOrBuilding.isEmpty,
+      frame = With.frame,
+      hasTargetInRange = unit.matchups.targetsInRange.nonEmpty)
+
   /** Never-retreat holds (owner order 2026-12-28, review): the
     * single disjunction every "do not complete a retreat" gate
     * reads - static commit, home last line, rich-army hold, the
@@ -763,7 +794,7 @@ object FightOrFlee extends Action {
     * committed term and the squad global-retreat propagation
     * exemption (one home, so a new doctrine joins once). */
   def holdsGround(unit: FriendlyUnitInfo): Boolean =
-    committedToStatic(unit) || homeLastLine(unit) || richArmyHold(unit) || crushHold(unit) ||
+    committedToStatic(unit) || homeLastLine(unit) || richArmyHold(unit) || crushHold(unit) || baselessHold(unit) ||
       reaverReady(unit) || reaverStand(unit) || reaverHold(unit) || reaverBackline(unit) || workerGuard(unit) || reaverGuard(unit) ||
       suicideVsBuilding(unit) || ! unit.intent.canFlee
 

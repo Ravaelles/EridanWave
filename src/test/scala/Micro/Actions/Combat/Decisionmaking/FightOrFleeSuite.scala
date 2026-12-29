@@ -353,6 +353,26 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! holds(isWarrior = false))
   }
 
+  test("baseless hulls stop retreating after ten seconds with nothing in range (owner order 2026-12-29)") {
+    // Restored EriWave2 UMS endgame in situation form: holding
+    // no base anywhere (baseless duel maps - there is nowhere
+    // to rout to, a retreat loses the scenario by itself) and
+    // past the opening ten seconds, a hull with nothing in
+    // weapon range holds its ground instead of withdrawing.
+    // A hull actually trading hits keeps its duel vote. This is
+    // the hard sibling of JudgmentModifiers' baseless retreat
+    // scale (0.25): the scale dampens judgment bars, this hold
+    // covers the latch/propagation paths that read holdsGround.
+    def holds(holdsNoBase: Boolean = true, frame: Int = 1000, hasTargetInRange: Boolean = false): Boolean =
+      FightOrFlee.baselessHoldApplies(holdsNoBase, frame, hasTargetInRange)
+    assert(FightOrFlee.baselessHoldFrames == 240)
+    assert(holds())
+    assert(holds(frame = 240))
+    assert( ! holds(frame = 239))
+    assert( ! holds(hasTargetInRange = true))
+    assert( ! holds(holdsNoBase = false))
+  }
+
   test("in PvP/PvT an enemy at the main choke forbids retreat (owner order 2026-12-28)") {
     // PurpleWave early loss: the army retreated while the enemy
     // stood at our main choke. The line is geographic, not a
