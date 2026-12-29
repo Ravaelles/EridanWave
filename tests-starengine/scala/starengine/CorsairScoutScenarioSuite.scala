@@ -73,7 +73,12 @@ class CorsairScoutScenarioSuite extends AnyFunSuite with StarEngineSuite {
       val idle = world.frame - lastShotFrame > 7 * 24
       val airNear = world.knownFoes.exists(e => e.alive && e.kind.isFlyer && e.dist(me) <= 14 * 32.0)
       val overlordNear = world.knownFoes.exists(e => e.alive && e.kind == Zerg.Overlord && e.dist(me) <= 18 * 32.0)
-      val chillBlocked = ! SquadAcePilots.huntAllowed(if (chilled) SquadAcePilots.chillActivity else "Hunt")
+      // Activity strings are the shipped kernel's (review fix:
+      // the mirror passed "Hunt", which huntAllowed has not
+      // accepted since M15 narrowed it to AceHunt/AceExplore -
+      // the relocate leg never fired and the suite was red at
+      // baseline f87316ad0, verified in a clean worktree).
+      val chillBlocked = ! SquadAcePilots.huntAllowed(if (chilled) SquadAcePilots.chillActivity else "AceHunt")
       if (idle && ! airNear && ! overlordNear && ! chillBlocked) {
         val dest = if (control) {
           val (x, y) = oldOffsetDest(me, world.frame)
