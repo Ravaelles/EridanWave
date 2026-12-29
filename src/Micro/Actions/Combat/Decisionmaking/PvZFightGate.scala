@@ -22,7 +22,7 @@ import Utilities.Latch
  * only if traces show the army needs a forward hold instead).
  * Thresholds deliberately differ from ArmyStrength.retreating
  * (130 / 6, total-skim breakoff): mobile-only ratio here, and an
- * army unseen at all (zero foe skim) reads infinity (9876) so the
+ * army unseen at all (zero foe skim) reads infinity (600) so the
  * gate never latches before first contact. Evaluated on the
  * first fightConsensus read each frame (SquadAttack override),
  * memoized inputs - later readers share the frame's verdict.
@@ -58,7 +58,7 @@ object PvZFightGate {
   private var memoCombatUnits: Int = 0
   private var memoArmyStrengthUnits: Double = 100.0
   // Reliability-floored read for the overwhelming gate (review fix):
-  // the OrInfinity sentinel (9876 = unscouted foe) must never feed a
+  // the OrInfinity sentinel (600 = unscouted foe) must never feed a
   // STRENGTH predicate - it exists only so weakness gates hold off.
   private var memoStrengthUnitsFloored: Double = 100.0
   private var memoDarkTemplars: Int = 0

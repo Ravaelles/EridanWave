@@ -86,7 +86,7 @@ object BaseHug {
   def firesAndReleases(combatUnits: Int, armyStrengthUnits: Double, macroGame: Boolean, enemyZerg: Boolean = false,
                        armyStrengthUnitsPvZ: Double): (Boolean, Boolean) = {
     // Two vintages (owner order 2026-12-27, Steamhammer hug flicker:
-    // ASU OrInfinity swings 9876<->real with every scout sighting,
+    // ASU OrInfinity swings 600<->real with every scout sighting,
     // toggling the hug at the engagement edge - zealots walked
     // home, saw marines, walked back, forever): the base tier keeps
     // the OrInfinity read (hug only on scouted weakness), the PvZ

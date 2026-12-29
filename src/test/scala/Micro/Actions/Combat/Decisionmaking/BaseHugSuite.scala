@@ -45,12 +45,12 @@ class BaseHugSuite extends AnyFunSuite {
     // UMS never hugs even in the PvZ tier.
     assert(BaseHug.firesAndReleases(combatUnits = 9, armyStrengthUnits = 150.0, macroGame = false, enemyZerg = true, armyStrengthUnitsPvZ = 150.0) == ((false, true)))
     // Vintage split (owner order 2026-12-27, Steamhammer flicker):
-    // base read OrInfinity (9876 unseen) must not hold the PvZ tier
+    // base read OrInfinity (600 unseen) must not hold the PvZ tier
     // open - the reliable read (100 unseen) carries it steadily.
-    assert(BaseHug.firesAndReleases(combatUnits = 9, armyStrengthUnits = 9876.0, macroGame = true, enemyZerg = true, armyStrengthUnitsPvZ = 100.0) == ((true, false)))
-    assert(BaseHug.firesAndReleases(combatUnits = 9, armyStrengthUnits = 9876.0, macroGame = true, enemyZerg = true, armyStrengthUnitsPvZ = 180.0) == ((false, true)))
+    assert(BaseHug.firesAndReleases(combatUnits = 9, armyStrengthUnits = 600.0, macroGame = true, enemyZerg = true, armyStrengthUnitsPvZ = 100.0) == ((true, false)))
+    assert(BaseHug.firesAndReleases(combatUnits = 9, armyStrengthUnits = 600.0, macroGame = true, enemyZerg = true, armyStrengthUnitsPvZ = 180.0) == ((false, true)))
     // Base tier still reads the OrInfinity vintage alone.
-    assert(BaseHug.firesAndReleases(combatUnits = 6, armyStrengthUnits = 9876.0, macroGame = true, enemyZerg = false, armyStrengthUnitsPvZ = 50.0) == ((false, true)))
+    assert(BaseHug.firesAndReleases(combatUnits = 6, armyStrengthUnits = 600.0, macroGame = true, enemyZerg = false, armyStrengthUnitsPvZ = 50.0) == ((false, true)))
   }
 
   test("the hug anchor moves to the natural choke once a second base is held (owner order 2026-12-28)") {

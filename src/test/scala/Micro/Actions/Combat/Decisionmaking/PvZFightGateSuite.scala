@@ -40,7 +40,7 @@ class PvZFightGateSuite extends AnyFunSuite {
   }
 
   test("an unscouted foe reads as infinity and never fires the gate") {
-    assert(ArmyStrength.infinityScore == 9876.0)
+    assert(ArmyStrength.infinityScore == 600.0)
     assert(PvZFightGate.firesAndReleases(enemyZerg = true, ourProtoss = true, macroGame = true, combatUnits = 0, armyStrengthUnits = ArmyStrength.infinityScore) == ((false, true)))
   }
 }

@@ -93,7 +93,7 @@ object Army {
       With.battles.globalAttack.enemy.skimStrengthUnits)
 
   /** Mobile-only strength with a completely unscouted foe (zero
-    * skim) as infinity (9876) instead of even: weakness gates must
+    * skim) as infinity (600) instead of even: weakness gates must
     * not latch on an army they have not seen at all. Partially
     * scouted foes read through score() as before. */
   def strengthUnitsOrInfinity: Double =

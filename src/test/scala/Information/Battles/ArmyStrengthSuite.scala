@@ -63,7 +63,7 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert( ! ArmyStrength.overwhelmingAdvantage(combatUnits = 0, armyStrengthUnits = 0.0))
     // Review fix: an unscouted foe (skim 0) scores the reliability
     // floor 100 - never overwhelming, whatever our hull count. The
-    // 9876 infinity sentinel is a weakness-gate read only.
+    // 600 infinity sentinel is a weakness-gate read only.
     val unscoutedScore = ArmyStrength.score(ours = 800.0, foe = 0.0)
     assert(unscoutedScore == 100.0)
     assert( ! ArmyStrength.overwhelmingAdvantage(combatUnits = 40, armyStrengthUnits = unscoutedScore))
