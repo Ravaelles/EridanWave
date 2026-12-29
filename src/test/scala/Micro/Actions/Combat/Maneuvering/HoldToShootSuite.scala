@@ -17,7 +17,19 @@ class HoldToShootSuite extends AnyFunSuite {
 
   test("a cooling gun or a sideways Vulture holds the potshot") {
     assert( ! HoldToShoot.shouldPotshotVulture(100, 128, 5, foeFacingUs = true))
-    assert( ! HoldToShoot.shouldPotshotVulture(100, 128, 0, foeFacingUs = false))
+    assert( ! HoldToShoot.shouldPotshotVulture(150, 128, 0, foeFacingUs = false))
+  }
+
+  test("a Vulture already inside our reach gets shot regardless of facing (owner order 2026-12-29)") {
+    // Iron Bot trace GAME_04FD82B1 f11435-11635: vultures orbited
+    // dragoons at <1 tile - approach speed ~0 sideways, so the
+    // facing term never passed and the potshot never fired while
+    // the hull circled. Inside own reach the shot is already
+    // lethal-range: facing only gates the closing-from-outside
+    // bonus-reach shot.
+    assert(HoldToShoot.shouldPotshotVulture(32, 128, 0, foeFacingUs = false))
+    assert(HoldToShoot.shouldPotshotVulture(128, 128, 4, foeFacingUs = false))
+    assert( ! HoldToShoot.shouldPotshotVulture(129, 128, 4, foeFacingUs = false))
   }
 
   test("knobs are the owner-order values") {

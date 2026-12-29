@@ -1083,7 +1083,20 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       minimumSpace = Math.min(minimumSpace, target.map(unit.pixelRangeAgainst).getOrElse(unit.pixelRangeMax) - 24)
     }
 
-    if (unit.matchups.threatDeepest.exists(_.pixelsToGetInRange(unit) < minimumSpace)) {
+    // Point-blank shot first (owner order 2026-12-29, Iron Bot
+    // trace GAME_04FD82B1 f11435-11635: dragoons circled SCVs/
+    // Vultures at <1 tile for ~470 frames without firing - the
+    // spacing Retreat below consumed the very readiness
+    // attackIfReady needed, every cycle): a threat already
+    // inside our weapon reach with the gun ready against IT
+    // gets the shot before the step-off. Spacing resumes next
+    // frame through the ordinary retreat lines below.
+    val pointBlank = Maff.minBy(unit.matchups.threats.view.filter(t => unit.inRangeToAttack(t)))(t => unit.pixelDistanceEdge(t))
+    if (Combat.abuseShotFirstApplies(threatInOurRange = pointBlank.isDefined,
+        gunReadyAgainstThreat = pointBlank.exists(unit.readyForAttackOrder))) {
+      unit.agent.toAttack = pointBlank
+      Commander.attack(unit)
+    } else if (unit.matchups.threatDeepest.exists(_.pixelsToGetInRange(unit) < minimumSpace)) {
       Retreat(unit)
     }
     if ( ! attackIfReady() && unit.matchups.threatDeepest.exists(a => a.presumptiveTarget.contains(unit) || a.speedApproaching(unit) > 0)) {
@@ -1421,6 +1434,13 @@ object Combat {
   def packLeashApplies(eligible: Boolean, distToMedoidTiles: Double, behindMedoidTiles: Double): Boolean =
     eligible && ! distToMedoidTiles.isInfinity &&
       distToMedoidTiles > packLeashTiles && behindMedoidTiles > 0.0
+
+  /** Point-blank shot-first kernel (pure flags for the suite,
+    * owner order 2026-12-29): a threat already inside our
+    * weapon reach with the gun ready for an attack order
+    * against it gets shot before any spacing step-off. */
+  def abuseShotFirstApplies(threatInOurRange: Boolean, gunReadyAgainstThreat: Boolean): Boolean =
+    threatInOurRange && gunReadyAgainstThreat
 
   /** Crush-formation live read (owner order 2026-12-28): at
     * ASU >= 600 with the overwhelming combat floor fielded, no

@@ -113,14 +113,21 @@ object HoldToShoot {
    * nearly ready and a Vulture closing head-on inside our reach
    * plus the bonus, shoot instead of picking another duel - the
    * shot is free, the kite is not. The caller feeds live gap,
-   * reach, cooldown and facing; this only combines them.
+   * reach, cooldown and facing; this only combines them. Inside
+   * our own reach facing no longer gates (owner order
+   * 2026-12-29): an orbiting vulture never reads as closing.
    */
   def shouldPotshotVulture(
       distPx: Double,
       ownRangePx: Double,
       cooldownLeft: Int,
       foeFacingUs: Boolean): Boolean =
-    foeFacingUs &&
+    // Facing gates only the bonus-reach shot (closing from
+    // outside): already inside our reach the gun fires whatever
+    // the vulture's heading - an orbiting vulture at <1 tile
+    // reads ~0 approach speed forever and must not starve the
+    // shot (owner order 2026-12-29, Iron Bot trace f11435+).
+    (foeFacingUs || distPx <= ownRangePx) &&
       cooldownLeft <= attackCooldownFrames &&
       distPx <= ownRangePx + potshotBonusTiles * 32.0
 

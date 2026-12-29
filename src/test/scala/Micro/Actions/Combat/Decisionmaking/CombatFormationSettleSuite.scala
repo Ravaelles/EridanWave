@@ -377,6 +377,17 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! leash(dist = Double.PositiveInfinity, behind = 50.0))
   }
 
+  test("a point-blank ready shot fires before the abuse spacing step-off (owner order 2026-12-29)") {
+    // Iron Bot trace GAME_04FD82B1 f11435-11635: dragoons circled
+    // SCVs/Vultures at <1 tile for ~470 frames without firing -
+    // abuse() retreated for spacing FIRST, consuming the very
+    // readiness attackIfReady needed, every cycle.
+    assert(Combat.abuseShotFirstApplies(threatInOurRange = true, gunReadyAgainstThreat = true))
+    assert( ! Combat.abuseShotFirstApplies(threatInOurRange = true, gunReadyAgainstThreat = false))
+    assert( ! Combat.abuseShotFirstApplies(threatInOurRange = false, gunReadyAgainstThreat = true))
+    assert( ! Combat.abuseShotFirstApplies(threatInOurRange = false, gunReadyAgainstThreat = false))
+  }
+
   test("a healthy dragoon trades in place through cooldown; only the heavily wounded kite (owner order 2026-12-28)") {
     // ZealDrag_v_ZealDrag trace: healthy dragoons repositioned
     // every cooldown (volley waste) - reposition fallthrough was
