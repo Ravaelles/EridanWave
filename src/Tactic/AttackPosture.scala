@@ -31,6 +31,16 @@ object AttackPosture {
   def weakPvPApplies(enemyIsProtoss: Boolean, armyStrengthUnits: Double): Boolean =
     enemyIsProtoss && armyStrengthUnits <= weakPvPMaxArmyStrength
 
+  /** Weak-PvZ line (owner order 2026-12-29): absolute - in PvZ at
+    * ArmyStrength (the board total) at most 100, the posture is
+    * Withdraw, no exceptions short of overwhelming. A Zerg army
+    * we cannot out-score is not postured as fighting. */
+  val weakPvZMaxArmyStrength: Double = 100.0
+
+  /** Weak-PvZ read (pure numbers for the suite). */
+  def weakPvZApplies(enemyIsZerg: Boolean, armyStrength: Double): Boolean =
+    enemyIsZerg && armyStrength <= weakPvZMaxArmyStrength
+
   /** Forced-Fight lines (owner order 2026-12-27, BetaStar trace:
     * board showed ArmyStrengthUnits 999 with posture Withdraw -
     * the reliability-vintage far-withdraw read disagrees with the
@@ -57,11 +67,12 @@ object AttackPosture {
     * even with no contact yet; ContainArmy holds the line;
     * a non-fighting squad in contact withdraws; no contact yet
     * regroups; everything else fights. */
-  def of(mode: Option[AttackMode], fightConsensus: Boolean, engaged01: Double, overwhelming: Boolean = false, farWithdraw: Boolean = false, weakPvP: Boolean = false): String =
+  def of(mode: Option[AttackMode], fightConsensus: Boolean, engaged01: Double, overwhelming: Boolean = false, farWithdraw: Boolean = false, weakPvP: Boolean = false, weakPvZ: Boolean = false): String =
     if (mode.isEmpty) "Regroup"
     else if (overwhelming) "Fight"
     else if (farWithdraw) "Withdraw"
     else if (weakPvP) "Withdraw"
+    else if (weakPvZ) "Withdraw"
     else if (mode.contains(AttackModes.ContainArmy)) "HoldLine"
     else if ( ! fightConsensus && engaged01 > 0.0) "Withdraw"
     else if ( ! fightConsensus) "Regroup"

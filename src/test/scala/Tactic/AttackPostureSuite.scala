@@ -30,6 +30,21 @@ class AttackPostureSuite extends AnyFunSuite {
     assert(AttackPosture.of(mode = None, fightConsensus = false, engaged01 = 1.0) == "Regroup")
   }
 
+  test("a weak PvZ army postures Withdraw absolutely: ArmyStrength at most 100 (owner order 2026-12-29)") {
+    // In PvZ at/below even strength the posture is Withdraw -
+    // even with a fighting consensus, no contact, or a contain
+    // mode. Only overwhelming outranks it; no squad still regroups.
+    assert(AttackPosture.weakPvZMaxArmyStrength == 100.0)
+    assert(AttackPosture.weakPvZApplies(enemyIsZerg = true, armyStrength = 100.0))
+    assert(AttackPosture.weakPvZApplies(enemyIsZerg = true, armyStrength = 0.0))
+    assert( ! AttackPosture.weakPvZApplies(enemyIsZerg = true, armyStrength = 100.1))
+    assert( ! AttackPosture.weakPvZApplies(enemyIsZerg = false, armyStrength = 100.0))
+    assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = true, engaged01 = 0.0, weakPvZ = true) == "Withdraw")
+    assert(AttackPosture.of(mode = Some(AttackModes.ContainArmy), fightConsensus = true, engaged01 = 0.0, weakPvZ = true) == "Withdraw")
+    assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = true, engaged01 = 0.5, overwhelming = true, weakPvZ = true) == "Fight")
+    assert(AttackPosture.of(mode = None, fightConsensus = true, engaged01 = 0.0, weakPvZ = true) == "Regroup")
+  }
+
   test("Contain holds the line over every other signal") {
     assert(AttackPosture.of(mode = Some(AttackModes.ContainArmy), fightConsensus = true, engaged01 = 0.0) == "HoldLine")
     assert(AttackPosture.of(mode = Some(AttackModes.ContainArmy), fightConsensus = true, engaged01 = 1.0) == "HoldLine")

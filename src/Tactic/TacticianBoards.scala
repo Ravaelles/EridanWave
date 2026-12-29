@@ -77,7 +77,10 @@ object TacticianBoards {
           Information.Battles.Types.RetreatPenalties.farWithdrawLive(tactician.attackSquad.centroidGround),
         weakPvP = AttackPosture.weakPvPApplies(
           enemyIsProtoss = With.enemies.exists(_.isProtoss),
-          armyStrengthUnits = Information.Battles.Army.strengthUnits))
+          armyStrengthUnits = Information.Battles.Army.strengthUnits),
+        weakPvZ = AttackPosture.weakPvZApplies(
+          enemyIsZerg = With.enemies.exists(_.isZerg),
+          armyStrength = Information.Battles.Army.strength))
       if (Debugging.CherryVis.CherryVis.board("AttackPosture", posture))
         Debugging.CherryVis.CherryVis.logStrategic("AttackPosture: " + posture)
     }
