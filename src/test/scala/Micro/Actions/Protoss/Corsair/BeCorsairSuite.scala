@@ -5,6 +5,18 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class BeCorsairSuite extends AnyFunSuite {
 
+  test("re-hunt spacing: the next overlord must stand twelve tiles from the fled position (owner order 2026-12-29)") {
+    // Trace f9165-9317: CorsairFlee <-> Fight/Cast/BeFlier looped
+    // on the same gun-covered overlord - each latch release
+    // re-picked it and fled again. The pick now prefers prey at
+    // least this far from the remembered flee position.
+    assert(BeCorsair.rehuntMinTiles == 12.0)
+    assert(BeCorsair.rehuntFarEnough(12.0))
+    assert(BeCorsair.rehuntFarEnough(20.0))
+    assert( ! BeCorsair.rehuntFarEnough(11.9))
+    assert( ! BeCorsair.rehuntFarEnough(0.0))
+  }
+
   test("flee trigger is the gun reach plus the wound margin, latched until clear") {
     // Owner order 2026-12-25, widened 2026-12-27: flee from enemy
     // ground units much earlier - at their reach plus a full two

@@ -167,6 +167,18 @@ object BeCorsair {
   def stallDestination(preyPixel: Option[Pixel], relocatePixel: Option[Pixel]): Option[Pixel] =
     preyPixel.orElse(relocatePixel)
 
+  /** Re-hunt distance floor, in tiles (owner order 2026-12-29,
+    * trace f9165-9317: CorsairFlee <-> Fight/Cast/BeFlier loop -
+    * the hunt re-picked the same gun-covered overlord every latch
+    * release): after a flee, the next overlord pick must stand at
+    * least this far from the position fled from; with no such
+    * candidate the remembered one is accepted anyway. */
+  val rehuntMinTiles: Double = 12.0
+
+  /** Re-hunt distance gate (pure tiles for the suite). */
+  def rehuntFarEnough(distTiles: Double): Boolean =
+    distTiles >= rehuntMinTiles
+
   /** Stall destination distance floor, in tiles (pure tiles for
     * the suite, review fix): a hull already parked AT its stall
     * destination has arrived, not stalled - refiring the full
@@ -197,9 +209,22 @@ object BeCorsair {
       else {
         val overlords = With.units.enemy.view.filter(o =>
           Zerg.Overlord(o) && o.likelyStillThere && sporeClear(nearestSporeTiles(o))).toSeq
-        val close = overlords.filter(_.pixelDistanceSquared(unit.pixel) <= 6 * 6 * 32 * 32)
+        // Re-hunt spacing (owner order 2026-12-29): prefer an
+        // overlord at least rehuntMinTiles from the position this
+        // hull last fled from - re-picking the gun-covered duel
+        // overlord looped flee<->cast forever. No far candidate:
+        // the remembered one is accepted anyway (tough luck).
+        val remembered = lastFledPixelByUnit.get(unit.id)
+        val pool = remembered match {
+          case Some(pos) =>
+            val far = overlords.filter(o =>
+              rehuntFarEnough(o.pixel.pixelDistance(pos) * Maff.inv32))
+            if (far.nonEmpty) far else overlords
+          case None => overlords
+        }
+        val close = pool.filter(_.pixelDistanceSquared(unit.pixel) <= 6 * 6 * 32 * 32)
         if (close.nonEmpty) Maff.minBy(close)(o => (-o.woundPercent(), o.pixelDistanceSquared(unit.pixel)))
-        else Maff.minBy(overlords)(_.pixelDistanceSquared(unit.pixel))
+        else Maff.minBy(pool)(_.pixelDistanceSquared(unit.pixel))
       }
     }
   }
@@ -212,11 +237,13 @@ object BeCorsair {
 
   private val stillByUnit = scala.collection.mutable.HashMap.empty[Int, Int]
   private val lastPixelByUnit = scala.collection.mutable.HashMap.empty[Int, Pixel]
+  private val lastFledPixelByUnit = scala.collection.mutable.HashMap.empty[Int, Pixel]
 
   /** Per-game watchdog reset (CherryVis.initialize seam). */
   def reset(): Unit = {
     stillByUnit.clear()
     lastPixelByUnit.clear()
+    lastFledPixelByUnit.clear()
     fleeingLatch.reset()
     dancing.reset()
   }
@@ -260,6 +287,9 @@ object BeCorsair {
     // (no goal, goal on our side, unset terminus) the radial
     // AirFlee ray stands - relocation flight stays radial.
     if (fleeLatched(unit.id, nearestThreatTiles, triggerTiles) && focus.exists(f => unit.pixel.pixelDistance(f) > 0)) {
+      // Remember the prey fled from (re-hunt spacing): the next
+      // overlord pick prefers ground at least rehuntMinTiles away.
+      orderedTarget(unit).filter(_.alive).foreach(t => lastFledPixelByUnit(unit.id) = t.pixel)
       val ringPx = unit.pixel.pixelDistance(focus.get) + fleeOrbitMarginPx
       val goal = orderedTarget(unit).filter(_.alive).map(_.pixel)
         .orElse(unit.agent.destinationFinal.pixel)
