@@ -811,16 +811,47 @@ object FightOrFlee extends Action {
   /** Static-standoff seam: ground warriors only (air hulls keep
     * their dance/flee doctrines); reads the shared
     * nearest-static pool (complete, ground-shooting, believed
-    * defenses - the static-tax pool shape). */
+    * defenses - the static-tax pool shape).
+    *
+    * Squad-uniform verdict (owner order 2026-12-30, GAME_907637C9
+    * f16295-16426 + f18489-19073: front third Flee'd out of the
+    * band while rear two-thirds kept Sliding/Approaching into
+    * it, and synchronized Retreat waves hit hulls whose local
+    * band/eval flipped at different frames as the pack crept):
+    * every squad member reads the SAME inputs - band from the
+    * squad centroid, eval from the squad medoid - so the squad
+    * holds/retreats together or attacks together, never split.
+    * Squadless hulls keep per-unit reads. A hull already at
+    * touching distance keeps its suicide-commit finish (the
+    * band exemption, per-hull). Reavers stay individually
+    * exempt - their siege around a holding line is the shape. */
   def staticStandoff(unit: FriendlyUnitInfo): Boolean = {
     if ( ! unit.unitClass.isWarrior || unit.flying) return false
 
+    if (nearestStaticTiles(unit) <= suicideVsBuildingTiles) return false
+
+    val (nearestTiles, eval) = unit.squad match {
+      case Some(squad) =>
+        (nearestStaticTilesFrom(squad.centroidGround),
+          Combat.squadMedoid(squad).map(_.combatEval()).getOrElse(unit.combatEval()))
+      case None =>
+        (nearestStaticTiles(unit), unit.combatEval())
+    }
     staticStandoffApplies(
       isReaver = Protoss.Reaver(unit),
-      nearestStaticTiles = nearestStaticTiles(unit),
+      nearestStaticTiles = nearestTiles,
       armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable,
-      combatEval = unit.combatEval())
+      combatEval = eval)
   }
+
+  /** Nearest static-defense edge distance from a point (the
+    * squad-uniform band read): center distance less the static's
+    * own box extent, in edge tiles. */
+  private def nearestStaticTilesFrom(from: Pixel): Double =
+    With.units.enemy.view
+      .filter(e => e.alive && e.complete && e.unitClass.isStaticDefense && e.unitClass.attacksGround)
+      .map(e => (from.pixelDistance(e.pixel) - e.unitClass.dimensionMax) * Maff.inv32)
+      .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
 
   /** Never-retreat holds (owner order 2026-12-28, review): the
     * single disjunction every "do not complete a retreat" gate
