@@ -35,9 +35,14 @@ class BeDetectorSuite extends AnyFunSuite {
     assert(BeDetector.overwatchRole(rank = 0) == 0)
     assert(BeDetector.overwatchRole(rank = 1) == 1)
     assert(BeDetector.overwatchRole(rank = 2) == 2)
-    assert(BeDetector.overwatchRole(rank = 3) == 2)
-    assert(BeDetector.overwatchRole(rank = 4) == 1)
-    assert(BeDetector.overwatchRole(rank = 5) == 2)
+    // Rank 3+ returns to the main army (owner order 2026-12-30):
+    // only the second and third eyes overwatch; every further
+    // eye reinforces the main-army duties instead of stacking
+    // or cycling posts.
+    assert(BeDetector.overwatchRole(rank = 3) == 0)
+    assert(BeDetector.overwatchRole(rank = 4) == 0)
+    assert(BeDetector.overwatchRole(rank = 5) == 0)
+    assert(BeDetector.overwatchRole(rank = 10) == 0)
     // Threat floor: 5.5 tiles base + wound bonus 0..7.
     assert(BeDetector.overwatchThreatFloor(woundBonusTiles = 0.0) == 5.5)
     assert(BeDetector.overwatchThreatFloor(woundBonusTiles = 3.5) == 9.0)
@@ -88,8 +93,9 @@ class BeDetectorSuite extends AnyFunSuite {
     assert( ! BeDetector.templarReleased(distTiles = 26.0))
   }
 
-  test("eyes spread at fifteen tiles - stacked eyes die together") {
-    assert(BeDetector.spreadMinTiles == 15.0)
+  test("eyes spread at eighteen tiles - stacked eyes die together") {
+    // Owner order 2026-12-30: +3 tiles over the previous 15.0.
+    assert(BeDetector.spreadMinTiles == 18.0)
   }
 
   test("overmind trigger: no known enemies, or maxed with no building position") {

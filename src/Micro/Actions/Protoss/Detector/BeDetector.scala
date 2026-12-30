@@ -105,8 +105,9 @@ object BeDetector {
       Math.min(mapTilesW - 1, Math.max(0, (randX * mapTilesW).toInt)),
       Math.min(mapTilesH - 1, Math.max(0, (randY * mapTilesH).toInt)))
 
-  /** Same-type eye spacing, in CENTER tiles (Separation metric). */
-  val spreadMinTiles: Double = 15.0
+  /** Same-type eye spacing, in CENTER tiles (Separation metric).
+    * Owner order 2026-12-30: +3 tiles over the previous 15.0. */
+  val spreadMinTiles: Double = 18.0
 
   /** Templar-watch entry, in ground tiles from the nearest base. */
   val templarFollowTiles: Double = 20.0
@@ -144,14 +145,13 @@ object BeDetector {
   /** Eye role by seniority rank (pure ints for the suite, owner
     * order 2026-12-30): 0 = main army (senior eye, existing
     * duties), 1 = enemy-natural overwatch, 2 = enemy-main
-    * overwatch, 3+ alternate main/natural by parity so no two
-    * extra eyes stack one post. */
+    * overwatch; rank 3+ returns to the main army - only the
+    * second and third eyes overwatch, every further eye
+    * reinforces the main-army duties. */
   def overwatchRole(rank: Int): Int =
-    if (rank <= 0) 0
-    else if (rank == 1) 1
+    if (rank == 1) 1
     else if (rank == 2) 2
-    else if (rank % 2 == 1) 2
-    else 1
+    else 0
 
   /** Overwatch post pick (pure tuples for the suite):
     * candidates are (pixel, unwalkableTerrain, chokeDistTiles,
@@ -294,12 +294,13 @@ object BeDetector {
     }
 
     // Overwatch diversification (owner order 2026-12-30): the
-    // senior eye keeps the main-army duties above; every extra
-    // eye takes its own overwatch post (enemy natural, then
-    // enemy main, alternating) instead of all stacking the scout
-    // post / escort. Survival legs above already claimed genuine
-    // threats this frame; the post itself obeys the wound-scaled
-    // threat floor (5.5 + woundPercentBonus(0,7) tiles).
+    // senior eye keeps the main-army duties above; the second
+    // eye takes the enemy-natural post, the third the enemy-main
+    // post; rank 3+ returns to the main army instead of all
+    // stacking the scout post / escort. Survival legs above
+    // already claimed genuine threats this frame; the post
+    // itself obeys the wound-scaled threat floor
+    // (5.5 + woundPercentBonus(0,7) tiles).
     if (overwatchClaim(unit)) return true
 
     // Overmind roam (UMS endgames): no live enemies tracked - go
