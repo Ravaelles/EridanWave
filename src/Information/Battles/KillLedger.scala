@@ -2,6 +2,7 @@ package Information.Battles
 
 import ProxyBwapi.UnitClasses.UnitClass
 import ProxyBwapi.UnitInfo.UnitInfo
+import Tactic.Missions.evaluation.UnitBounty
 
 /**
  * Lifetime kill/loss ledger, Atlantis UnitsArchive parity.
@@ -37,6 +38,13 @@ object KillLedger {
     lostByClass       = Map.empty
   }
 
+  /** Resource cost of one hull (owner order 2026-12-30): gas
+    * weighs 1.5x minerals (UnitBounty, one home - pair-priced
+    * Zerglings/Scourge halve per hull there). A Hydralisk books
+    * 75 + 1.5*25 = 113, not par 100. */
+  def costOf(unitClass: UnitClass): Int =
+    Math.round(UnitBounty.weightedOf(unitClass)).toInt
+
   def noteDeath(unit: UnitInfo): Unit = {
     val friendly  = unit.isFriendly
     val enemy     = unit.isEnemy
@@ -44,7 +52,7 @@ object KillLedger {
     record(
       friendly  = friendly,
       building  = unit.unitClass.isBuilding,
-      cost      = unit.unitClass.mineralPrice + unit.unitClass.gasPrice,
+      cost      = costOf(unit.unitClass),
       unitClassName = shortClassName(unit.unitClass))
   }
 

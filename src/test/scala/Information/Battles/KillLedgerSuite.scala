@@ -15,6 +15,18 @@ class KillLedgerSuite extends AnyFunSuite {
     assert(KillLedger.lost == 0)
   }
 
+  test("resource cost weighs gas at one and a half (owner order 2026-12-30)") {
+    // A Hydralisk is 75 minerals + 25 gas: at par with minerals
+    // it books 100, at the 1.5 gas weight (UnitBounty harass
+    // math, one home) it books 113 - gas is the scarce half of
+    // every Zerg army and the ledger must say so. Zerglings
+    // book per-pair halved (25), Dragoons 125 + 1.5*50 = 200.
+    assert(KillLedger.costOf(ProxyBwapi.Races.Zerg.Hydralisk) == 113)
+    assert(KillLedger.costOf(ProxyBwapi.Races.Protoss.Dragoon) == 200)
+    assert(KillLedger.costOf(ProxyBwapi.Races.Zerg.Zergling) == 25)
+    assert(KillLedger.costOf(ProxyBwapi.Races.Protoss.Zealot) == 100)
+  }
+
   test("killing a building counts both the kill and the building") {
     fresh()
     KillLedger.record(friendly = false, building = true, cost = 400)
