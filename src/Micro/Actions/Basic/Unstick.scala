@@ -1,5 +1,6 @@
 package Micro.Actions.Basic
 
+import Lifecycle.With
 import Micro.Actions.Action
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
@@ -20,6 +21,28 @@ object Unstick extends Action {
     * counter already implies 24 still frames, so true wedges are
     * unaffected. */
   val wedgeWindowFrames: Int = 12
+
+  /** Per-hull Unstick cooldown, in frames (owner order
+    * 2026-12-30): at most one Unstick per hundred frames per
+    * hull - choke traces showed stop cycles every ~30-80
+    * frames with the army wedged at the choke doing nothing
+    * but churning. */
+  val unstickCooldownFrames: Int = 100
+
+  /** Cooldown kernel (pure frames for the suite). */
+  def unstickCooldownReady(framesSinceLastUnstick: Int): Boolean =
+    framesSinceLastUnstick >= unstickCooldownFrames
+
+  private val lastUnstickFrameByUnit = scala.collection.mutable.HashMap.empty[Int, Int]
+
+  /** Frames since this hull's last Unstick (seam): never-fired
+    * and frame-restart (a stored stamp from a previous game in
+    * this JVM reads as never) both report ready. */
+  private def framesSinceLastUnstick(unit: FriendlyUnitInfo): Int =
+    lastUnstickFrameByUnit.get(unit.id) match {
+      case Some(last) if last <= With.frame => With.frame - last
+      case _ => Int.MaxValue
+    }
 
   /** Pure wedge predicate (suite-pinned): stuck AND still AND not
     * merely queued behind a friendly hull (owner order 2026-12-26,
@@ -68,6 +91,7 @@ object Unstick extends Action {
     && ! unit.unitClass.floats
     && ! Protoss.Reaver(unit)
     && unit.canAttack
+    && unstickCooldownReady(framesSinceLastUnstick(unit))
     && isWedged(
       unit.seeminglyStuck,
       movedRecently = unit.pixelDistanceSquared(unit.previousPixel(wedgeWindowFrames)) > 0,
@@ -75,6 +99,7 @@ object Unstick extends Action {
   )
   
   override protected def perform(unit: FriendlyUnitInfo): Unit = {
+    lastUnstickFrameByUnit(unit.id) = With.frame
     Commander.stop(unit)
   }
 }

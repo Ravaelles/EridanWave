@@ -26,6 +26,21 @@ class UnstickSuite extends AnyFunSuite {
     assert( ! Unstick.isWedged(seeminglyStuck = true, movedRecently = false, allyAhead = true))
   }
 
+  test("unstick fires at most once per hundred frames per hull (owner order 2026-12-30)") {
+    // Steamhammer choke trace: Unstick rows 82 frames apart
+    // (f11776 -> f11858) with the army wedged at the choke -
+    // the stop every cycle only churns the queue. Cooldown:
+    // a hull that unstuck less than 100 frames ago never
+    // unsticks again, whatever the wedge counters say.
+    assert(Unstick.unstickCooldownFrames == 100)
+    assert(Unstick.unstickCooldownReady(framesSinceLastUnstick = 100))
+    assert(Unstick.unstickCooldownReady(framesSinceLastUnstick = 500))
+    assert( ! Unstick.unstickCooldownReady(framesSinceLastUnstick = 99))
+    assert( ! Unstick.unstickCooldownReady(framesSinceLastUnstick = 0))
+    // never unstuck (seam sentinel): ready immediately
+    assert(Unstick.unstickCooldownReady(framesSinceLastUnstick = Int.MaxValue))
+  }
+
   test("queue read: an ally ahead toward the destination within two tiles is a queue, not a wedge") {
     // destination due east; ally east-north-east at 40px: queued
     assert(Unstick.queuedBehindAlly(allyDx = 36.0, allyDy = 12.0, destDx = 100.0, destDy = 0.0))
