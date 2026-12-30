@@ -154,6 +154,32 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! FightOrFlee.retreatForcedFresh(lastForcedFrame = Int.MinValue, frame = 10480))
   }
 
+  test("a long retreat ends when only token anti-ground threat remains and the local fight is a crush (owner order 2026-12-30)") {
+    // Iron Bot trace GAME_C58B7F14 unit 259: WalkToSlot at
+    // f12490, Retreat from f12496 held ~900 frames while the
+    // army sat at the natural - token anti-ground presence
+    // inside fifteen tiles, army elsewhere crushing. Past
+    // ninety frames of retreat, at most two anti-ground
+    // enemies inside the band and combatEval >= 8 (8x local
+    // skim ratio): the retreat releases instead of marching
+    // the army home. Inside ninety frames the latch owns the
+    // hull regardless - a fresh retreat is a verdict, not a bug.
+    def release(retreatFrames: Int = 91, antiGroundWithin15: Int = 0, combatEval: Double = 8.0): Boolean =
+      FightOrFlee.crushRetreatReleaseApplies(retreatFrames, antiGroundWithin15, combatEval)
+    assert(FightOrFlee.crushRetreatReleaseFrames == 90)
+    assert(FightOrFlee.crushRetreatReleaseMaxAntiGround == 2)
+    assert(FightOrFlee.crushRetreatReleaseMinCombatEval == 8.0)
+    assert(FightOrFlee.crushRetreatReleaseTiles == 15.0)
+    assert(release())
+    assert(release(retreatFrames = 900, antiGroundWithin15 = 2, combatEval = 10.0))
+    assert( ! release(retreatFrames = 90))
+    assert( ! release(retreatFrames = 89))
+    assert( ! release(antiGroundWithin15 = 3))
+    assert( ! release(combatEval = 7.99))
+    assert( ! release(combatEval = 1.0))
+    assert( ! release(retreatFrames = 0))
+  }
+
   test("a zealot beside fighting workers does not retreat; it guards and kite-steps (owner order 2026-12-29)") {
     // GAME_D9280E88 f4219-4607: zealots oscillated Push<->Retreat
     // beside a fighting mineral line while lings killed the

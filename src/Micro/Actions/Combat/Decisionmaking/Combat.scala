@@ -170,6 +170,19 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     val s = localBattleSums
     FightOrFlee.locallyOutmatched(s._1, s._2, s._3, s._4)
   }
+  // Crush retreat release (owner order 2026-12-30): a retreat
+  // older than ninety frames, with at most two anti-ground
+  // enemies inside fifteen tiles and a crushing local eval
+  // (>= 8x), releases - the hull stops fleeing token presence
+  // and resumes Fight (or Walk when nothing is designated).
+  // Kernel in FightOrFlee beside the retreat latch it releases.
+  protected def crushRetreatReleaseNow: Boolean =
+    fleeStartFrame != Int.MinValue && FightOrFlee.crushRetreatReleaseApplies(
+      retreatFrames = With.frame - fleeStartFrame,
+      antiGroundWithin15 = unit.matchups.enemies.count(e =>
+        e.alive && e.likelyStillThere && e.unitClass.attacksGround && e.canAttack(unit) &&
+          unit.pixelDistanceEdge(e) <= FightOrFlee.crushRetreatReleaseTiles * 32.0),
+      combatEval = unit.combatEval())
   // Pack dressed read (owner order 2026-12-29): median station
   // distance over the squad's living warriors inside the slot
   // deadband - the state the state-based dressing hold waits
@@ -470,7 +483,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         val within10 = mates.count(u => unit.pixelDistanceEdge(u) <= FightOrFlee.retreatPropagationTiles * 32)
         if (FightOrFlee.retreatPropagates(within10, squad.units.size)) stampSquad = Some(squad)
       } else if ((technique == Fight || technique == Walk) && squadRetreatForced
-        && ! FightOrFlee.holdsGround(unit)
+        && ! FightOrFlee.holdsGround(unit) && ! crushRetreatReleaseNow
         // Scoped flip (review fix 2026-12-29): only hulls inside
         // the same ten-tile band around the medoid flip, only
         // while threats actually remain - a distant fragment
@@ -503,9 +516,16 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // for them - the latch must not flip an ordered stand or a
     // building suicide back into Flee.
     if (technique == Flee) {
-      if (fleeStartFrame == Int.MinValue) fleeStartFrame = With.frame
+      if (crushRetreatReleaseNow) {
+        // Crush release (owner order 2026-12-30): token
+        // anti-ground presence and a crushing local eval after
+        // a long retreat - stop fleeing, resume the fight (or
+        // the march when nothing is designated).
+        fleeStartFrame = Int.MinValue
+        technique = if (unit.agent.shouldFight && target.isDefined) Fight else Walk
+      } else if (fleeStartFrame == Int.MinValue) fleeStartFrame = With.frame
     } else {
-      val latched = fleeStartFrame != Int.MinValue && FightOrFlee.retreatLatched(
+      val latched = fleeStartFrame != Int.MinValue && ! crushRetreatReleaseNow && FightOrFlee.retreatLatched(
         framesSinceFleeStart = With.frame - fleeStartFrame,
         threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
         committed = FightOrFlee.holdsGround(unit),

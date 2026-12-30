@@ -718,6 +718,31 @@ object FightOrFlee extends Action {
     framesSinceFleeStart < floor && threatsRemain && ! committed
   }
 
+  /** Crush-release age, in frames (owner order 2026-12-30):
+    * past this a retreat stops being a maneuver and becomes
+    * parking - the army sat at the natural for ~900 frames in
+    * GAME_C58B7F14 unit 259 while token anti-ground presence
+    * remained. */
+  val crushRetreatReleaseFrames: Int = 90
+
+  /** Crush-release anti-ground ceiling: at most this many
+    * enemies that can hit ground units inside the band. */
+  val crushRetreatReleaseMaxAntiGround: Int = 2
+
+  /** Crush-release local-eval line: combatEval at/above this
+    * (8x local skim ratio) reads as a measured crush. */
+  val crushRetreatReleaseMinCombatEval: Double = 8.0
+
+  /** Crush-release band, in edge tiles (owner order 2026-12-30). */
+  val crushRetreatReleaseTiles: Double = 15.0
+
+  /** Crush-release kernel (pure flags for the suite): retreat
+    * older than the age line, token anti-ground presence, and
+    * a crushing local eval - the retreat releases. */
+  def crushRetreatReleaseApplies(retreatFrames: Int, antiGroundWithin15: Int, combatEval: Double): Boolean =
+    retreatFrames > crushRetreatReleaseFrames && antiGroundWithin15 <= crushRetreatReleaseMaxAntiGround &&
+      combatEval >= crushRetreatReleaseMinCombatEval
+
   /** Fight-latch floor, in frames (owner order 2026-12-28,
     * 1Drag_v_1Drag trace: at equal volley trade the judgment
     * flipped to Flee on a one-volley HP deficit - the turn
