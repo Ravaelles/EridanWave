@@ -80,13 +80,13 @@ object TacticianBoards {
       val forcedFight = AttackPosture.forcedFightApplies(
         armyStrengthUnits = displayASU,
         combatUnits = PvZFightGate.combatUnits)
-      val overwhelmingReason =
-        if (dtPressure) s"DTPressure(ASU:${displayASU.toInt})"
-        else if (pvpAdvantage) s"PvPAdvantage(ASU:${displayASU.toInt})"
-        else if (strongAdvantage) s"StrongAdvantage(ASU:${displayASU.toInt})"
-        else if (overwhelmingAdvantageNow) s"Overwhelming(ASU:${displayASU.toInt})"
-        else if (forcedFight) s"ForcedFight(ASU:${displayASU.toInt})"
-        else ""
+      val overwhelmingReason = AttackPosture.overwhelmingReason(
+        dtPressure = dtPressure,
+        pvpAdvantage = pvpAdvantage,
+        strongAdvantage = strongAdvantage,
+        overwhelmingAdvantage = overwhelmingAdvantageNow,
+        forcedFight = forcedFight,
+        armyStrengthUnits = displayASU.toInt)
       val farWithdrawNow = tactician.attackSquad.units.nonEmpty &&
         Information.Battles.Types.RetreatPenalties.farWithdrawLive(tactician.attackSquad.centroidGround)
       val modeEmpty = tactician.attackSquad.units.isEmpty && ! dtPressure && ! pvpAdvantage && ! strongAdvantage

@@ -162,6 +162,26 @@ class AttackPostureSuite extends AnyFunSuite {
     assert(reason() == "FightConsensus(ASU:417)")
   }
 
+  test("posture vocabulary lives in exactly one place (owner order 2026-12-30)") {
+    // Every posture/reason string is defined once in
+    // AttackPosture and returned only by of()/reasonFor() under
+    // its condition - boards and logs never hand-write them.
+    assert(AttackPosture.Regroup == "Regroup")
+    assert(AttackPosture.Fight == "Fight")
+    assert(AttackPosture.Withdraw == "Withdraw")
+    assert(AttackPosture.HoldLine == "HoldLine")
+    // The overwhelming sub-reason names the FIRST signal that
+    // fired, in priority order, with the driving ASU value.
+    def ow(dt: Boolean = false, pvp: Boolean = false, strong: Boolean = false, over: Boolean = false, forced: Boolean = false): String =
+      AttackPosture.overwhelmingReason(dt, pvp, strong, over, forced, armyStrengthUnits = 417)
+    assert(ow(dt = true, pvp = true, strong = true, over = true, forced = true) == "DTPressure(ASU:417)")
+    assert(ow(pvp = true, strong = true, over = true, forced = true) == "PvPAdvantage(ASU:417)")
+    assert(ow(strong = true, over = true, forced = true) == "StrongAdvantage(ASU:417)")
+    assert(ow(over = true, forced = true) == "Overwhelming(ASU:417)")
+    assert(ow(forced = true) == "ForcedFight(ASU:417)")
+    assert(ow() == "")
+  }
+
   test("ContainArmy is identified by identity, not by its published name") {
     // the typed seam: ContainArmy.toString is "Contain", and only
     // the ContainArmy object itself holds the line

@@ -101,14 +101,37 @@ object AttackPosture {
     else if ( ! fightConsensus) s"RegroupNoConsensus(ASU:$armyStrengthUnits)"
     else s"FightConsensus(ASU:$armyStrengthUnits)"
 
+  // Posture vocabulary (owner order 2026-12-30): every string
+  // below is defined exactly once, here, and returned only by
+  // of() under its condition - boards, logs and callers compare
+  // against these constants, never hand-written literals.
+  val Regroup: String = "Regroup"
+  val Fight: String = "Fight"
+  val Withdraw: String = "Withdraw"
+  val HoldLine: String = "HoldLine"
+
+  /** Overwhelming sub-reason (pure flags for the suite, owner
+    * order 2026-12-30): the FIRST firing overwhelming
+    * sub-signal, formatted with the driving ASU value; empty
+    * when no sub-signal fired. The seam passes its live reads;
+    * of() only sees the resulting boolean via overwhelming. */
+  def overwhelmingReason(dtPressure: Boolean, pvpAdvantage: Boolean, strongAdvantage: Boolean,
+                         overwhelmingAdvantage: Boolean, forcedFight: Boolean, armyStrengthUnits: Int): String =
+    if (dtPressure) s"DTPressure(ASU:$armyStrengthUnits)"
+    else if (pvpAdvantage) s"PvPAdvantage(ASU:$armyStrengthUnits)"
+    else if (strongAdvantage) s"StrongAdvantage(ASU:$armyStrengthUnits)"
+    else if (overwhelmingAdvantage) s"Overwhelming(ASU:$armyStrengthUnits)"
+    else if (forcedFight) s"ForcedFight(ASU:$armyStrengthUnits)"
+    else ""
+
   def of(mode: Option[AttackMode], fightConsensus: Boolean, engaged01: Double, overwhelming: Boolean = false, farWithdraw: Boolean = false, weakPvP: Boolean = false, weakPvZ: Boolean = false): String =
-    if (mode.isEmpty) "Regroup"
-    else if (overwhelming) "Fight"
-    else if (farWithdraw) "Withdraw"
-    else if (weakPvP) "Withdraw"
-    else if (weakPvZ) "Withdraw"
-    else if (mode.contains(AttackModes.ContainArmy)) "HoldLine"
-    else if ( ! fightConsensus && engaged01 > 0.0) "Withdraw"
-    else if ( ! fightConsensus) "Regroup"
-    else "Fight"
+    if (mode.isEmpty) Regroup
+    else if (overwhelming) Fight
+    else if (farWithdraw) Withdraw
+    else if (weakPvP) Withdraw
+    else if (weakPvZ) Withdraw
+    else if (mode.contains(AttackModes.ContainArmy)) HoldLine
+    else if ( ! fightConsensus && engaged01 > 0.0) Withdraw
+    else if ( ! fightConsensus) Regroup
+    else Fight
 }
