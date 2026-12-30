@@ -19,9 +19,7 @@ Tick off in place as each lands; do not let items evaporate.
 
 ## Verification pending
 
-3. **S+B+I run** after the two items above land (standing
-   instruction: run `S+B+I.sh` at the end of a work batch,
-   analyze act counts, fix only obvious issues).
+3. ~~**S+B+I run**~~ DONE 2026-12-30 (2W/1L: Iron + Steamhammer won, BetaStar lost; no errors).
 4. **Live checks still open:** observer overwatch (no observers
    fielded in recent ladder games), DT-vs-turret priority
    (fired 3x in the Iron win), forced corsair relocate (fired
