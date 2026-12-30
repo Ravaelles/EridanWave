@@ -184,6 +184,19 @@ object FightOrFlee extends Action {
     // the latch and propagation above.
     decide(true,  "BaselessHold", () => baselessHold(u))
 
+    // PvZ base guard (owner order 2026-12-30): a Zerg closer
+    // than six tiles to any of our buildings - the defense is
+    // at the base line, never a retreat through the mineral
+    // line being guarded. Roster: RetreatExceptions.
+    decide(true,  "PvZBaseGuard", () => RetreatExceptions.pvzBaseGuard(u))
+
+    // PvT natural tank guard (owner order 2026-12-30): with
+    // more than ten combat units, a Siege Tank inside eighteen
+    // tiles of our natural choke is shelling the expansion
+    // itself - the line stands and answers. Roster:
+    // RetreatExceptions.
+    decide(true,  "PvTNaturalTankGuard", () => RetreatExceptions.pvtNaturalTankGuard(u))
+
     // Too hurt to trade (owner order 2026-12-23): below the race
     // floor the warrior stands down instead of feeding the fight.
     decide(false, "TooHurtToFight", () => tooHurtToFight(
@@ -882,17 +895,12 @@ object FightOrFlee extends Action {
       .map(e => (from.pixelDistance(e.pixel) - e.unitClass.dimensionMax) * Maff.inv32)
       .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
 
-  /** Never-retreat holds (owner order 2026-12-28, review): the
-    * single disjunction every "do not complete a retreat" gate
-    * reads - static commit, home last line, rich-army hold, the
-    * four Reaver holds, building suicide, and ordered
-    * `canFlee=false` stands. Consumers: the retreat latch's
-    * committed term and the squad global-retreat propagation
-    * exemption (one home, so a new doctrine joins once). */
+  /** Never-retreat holds: delegates to RetreatExceptions, the
+    * single roster every "do not complete a retreat" gate
+    * reads (owner order 2026-12-30 extraction - new exceptions
+    * join there, plus their decide entry below). */
   def holdsGround(unit: FriendlyUnitInfo): Boolean =
-    committedToStatic(unit) || homeLastLine(unit) || richArmyHold(unit) || crushHold(unit) || baselessHold(unit) ||
-      reaverReady(unit) || reaverStand(unit) || reaverHold(unit) || reaverBackline(unit) || workerGuard(unit) || reaverGuard(unit) ||
-      suicideVsBuilding(unit) || ! unit.intent.canFlee
+    RetreatExceptions.holdsGround(unit)
 
   /** No-retreat crush seam (owner order 2026-12-29): both global
     * reliability reads at 700+ - measured crush only, never the

@@ -1,0 +1,107 @@
+package Micro.Actions.Combat.Decisionmaking
+
+import Lifecycle.With
+import Mathematics.Maff
+import ProxyBwapi.Races.Terran
+import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+
+/**
+ * Retreat exceptions roster (owner order 2026-12-30): the single
+ * home listing every never-retreat exception. Both readers obey
+ * this one verdict - the FightOrFlee decide chain's hard
+ * `decide(true, ...)` entries and Combat's retreat latch /
+ * squad-propagation exemption via holdsGround. A new exception
+ * joins HERE (kernel + seam + holdsGround roster line + its
+ * decide entry beside the other hard holds), never as a one-off
+ * gate buried in a movement leg. The existing seams themselves
+ * stay in FightOrFlee next to their deciders; this object owns
+ * the roster aggregation and the two matchup guards below.
+ */
+object RetreatExceptions {
+
+  /** PvZ base-guard band, in edge tiles (owner order
+    * 2026-12-30): no retreat while any Zerg stands closer than
+    * this to any of our buildings - the defense happens at the
+    * base line, not backed through the mineral line. */
+  val pvzBaseGuardTiles: Double = 6.0
+
+  /** PvZ base-guard kernel (pure flags for the suite). */
+  def pvzBaseGuardApplies(enemyIsZerg: Boolean, nearestOurBuildingTiles: Double): Boolean =
+    enemyIsZerg && nearestOurBuildingTiles < pvzBaseGuardTiles
+
+  /** PvT natural tank-guard band, in tiles (owner order
+    * 2026-12-30): a Siege Tank this close to our natural choke
+    * is shelling the expansion itself. */
+  val pvtNaturalTankGuardTiles: Double = 18.0
+
+  /** PvT natural tank-guard army floor: strictly more combat
+    * units than this must stand and answer the tank. */
+  val pvtNaturalTankGuardMinCombatUnits: Int = 10
+
+  /** PvT natural tank-guard kernel (pure numbers for the suite). */
+  def pvtNaturalTankGuardApplies(enemyIsTerran: Boolean, combatUnits: Int, nearestTankToNaturalChokeTiles: Double): Boolean =
+    enemyIsTerran && combatUnits > pvtNaturalTankGuardMinCombatUnits &&
+      nearestTankToNaturalChokeTiles < pvtNaturalTankGuardTiles
+
+  // Per-frame memos: both guards are army-wide reads (every hull
+  // gets the same verdict this frame), so the pair scans run at
+  // most once per frame however many hulls ask.
+  private var pvzMemoFrame: Int = Int.MinValue
+  private var pvzMemoResult: Boolean = false
+  private var pvtMemoFrame: Int = Int.MinValue
+  private var pvtMemoResult: Boolean = false
+
+  /** PvZ base-guard seam: any live Zerg (believed present)
+    * inside the band of any of our buildings. */
+  def pvzBaseGuard(unit: FriendlyUnitInfo): Boolean = {
+    if (pvzMemoFrame != With.frame) {
+      pvzMemoFrame = With.frame
+      pvzMemoResult =
+        With.enemies.exists(_.isZerg) && {
+          val buildings = With.units.ours.view.filter(u => u.alive && u.unitClass.isBuilding).toSeq
+          With.units.enemy.view
+            .filter(e => e.alive && e.likelyStillThere && e.unitClass.isZerg)
+            .exists(zerg => buildings.exists(b =>
+              zerg.pixelDistanceEdge(b) < pvzBaseGuardTiles * 32.0))
+        }
+    }
+    pvzMemoResult
+  }
+
+  /** PvT natural tank-guard seam: any live Terran Siege Tank
+    * (sieged or unsieged) inside the band of our natural choke,
+    * with a real army (>10 combat units) to answer it. */
+  def pvtNaturalTankGuard(unit: FriendlyUnitInfo): Boolean = {
+    if (pvtMemoFrame != With.frame) {
+      pvtMemoFrame = With.frame
+      pvtMemoResult =
+        With.enemies.exists(_.isTerran) &&
+          Information.Geography.Chokes.naturalChoke.exists(choke =>
+            pvtNaturalTankGuardApplies(
+              enemyIsTerran = true,
+              combatUnits = PvZFightGate.combatUnits,
+              nearestTankToNaturalChokeTiles =
+                With.units.enemy.view
+                  .filter(e => e.alive && e.likelyStillThere &&
+                    (Terran.SiegeTankSieged(e) || Terran.SiegeTankUnsieged(e)))
+                  .map(t => t.pixel.pixelDistance(choke.pixelCenter) * Maff.inv32)
+                  .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)))
+    }
+    pvtMemoResult
+  }
+
+  /** Never-retreat roster (owner order 2026-12-30): every
+    * exception in one disjunction - static commit, home last
+    * line, rich-army hold, crush hold, baseless hold, the PvZ
+    * base guard and PvT natural tank guard, the Reaver holds,
+    * worker/reaver guards, building suicide, and ordered
+    * canFlee=false stands. FightOrFlee.holdsGround delegates
+    * here so latch, propagation and decide reads share it. */
+  def holdsGround(unit: FriendlyUnitInfo): Boolean =
+    FightOrFlee.committedToStatic(unit) || FightOrFlee.homeLastLine(unit) ||
+      FightOrFlee.richArmyHold(unit) || FightOrFlee.crushHold(unit) || FightOrFlee.baselessHold(unit) ||
+      pvzBaseGuard(unit) || pvtNaturalTankGuard(unit) ||
+      FightOrFlee.reaverReady(unit) || FightOrFlee.reaverStand(unit) || FightOrFlee.reaverHold(unit) ||
+      FightOrFlee.reaverBackline(unit) || FightOrFlee.workerGuard(unit) || FightOrFlee.reaverGuard(unit) ||
+      FightOrFlee.suicideVsBuilding(unit) || ! unit.intent.canFlee
+}

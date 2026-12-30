@@ -74,6 +74,15 @@ cannot guess. File pointers are to this tree.
 - **AttackPosture** — diagnostic label (Fight/Withdraw/HoldLine/
   Regroup) derived by `Tactic/AttackPosture.of` from squad mode,
   fight consensus and engaged fraction; steers nothing itself.
+- **RetreatExceptions** — the single roster of never-retreat
+  exceptions (`Decisionmaking/RetreatExceptions.scala`): its
+  `holdsGround` aggregation (static commit, home last line,
+  rich/crush/baseless holds, PvZ base guard, PvT natural tank
+  guard, Reaver holds, worker/reaver guards, suicide, ordered
+  stands) is what Combat's latch/propagation and FightOrFlee's
+  hard `decide(true, ...)` entries both obey. New exceptions
+  join there (kernel + seam + decide entry), never as one-off
+  gates in movement legs. `FightOrFlee.holdsGround` delegates.
 - **leg posture (`AgentActionLog.postureFor`)** — per-hull diagnostic
   grouping of the last act-chain leg into GO_TO_SLOT / HOLD_FIRE /
   ATTACK / REGROUP / RETREAT / MARCH / OTHER, printed as `posture=`

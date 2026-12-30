@@ -77,3 +77,42 @@ None in the landed suites: every documented boundary matched
 its kernel. (The audit's name-presence gaps were mostly thin
 adapters and env vals - recorded here so nobody re-audits them
 as missing behavior tests.)
+
+## Architecture proposal: one squad combat snapshot (2026-12-30)
+
+Low-hanging refactor with the best pain-to-risk ratio, from this
+session's recurring root cause: army-level questions are answered
+per-hull, so verdicts flip at different frames along the pack
+(static standoff split f16295/f18489, retreat-stamp waves,
+per-hull local sums counting approaching support at full value).
+
+**Proposal:** a per-squad, per-frame `SquadCombatSnapshot`
+(memoized beside the existing `Combat.squadMedoid` memo, keyed
+squad+frame) carrying the squad-uniform reads both consumers
+need: medoid + medoid combatEval, centroid, nearest-static band
+from the centroid, and local sums measured from the CENTROID
+inside the twelve-tile band (not per-hull radius - the per-hull
+band variant measured worse on 15v16/16v16 lean batches and was
+reverted; centroid-band is uniform by construction). FightOrFlee
+standoff, Combat localBattleSums/localOutmatch/localSkimBehind
+and the retreat stamp then read one vintage per squad per frame
+instead of recomputing per hull - same verdict for every member,
+one scan per squad instead of one per hull.
+
+Migration in three measured steps, each revertible:
+1. Snapshot struct + medoid/static-band fields only (standoff
+   already reads squad-uniform inputs - move them into the
+   snapshot, behavior identical).
+2. Local sums from centroid-band snapshot; A/B on ZealDrag
+   mirror/Zerg + 15v16 lean batches vs battle-partition sums.
+3. Retire per-instance recomputation (localBattleSums memo,
+   nearestStaticTilesFrom scans) once consumers read snapshot.
+
+Second fruit (smaller): unify destination-arrival semantics.
+Walk holds at 64px unconditional, travelToStation at
+32px/64px+still-3, Follow at 64px-from-leader, Travel at BW
+arrival. One kernel (travelArrivalApplies shape) driven by the
+existing walk-stall pixel anchor would give every leg the same
+"occupied destination counts as reached" rule the owner asked
+for at the terminus level. Measure per leg; do not widen walk's
+unconditional 64px hold without a loud-log A/B.
