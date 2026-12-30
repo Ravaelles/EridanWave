@@ -125,48 +125,50 @@ class BeCorsairSuite extends AnyFunSuite {
     // enemy-ward - the watchdog flies the hull to its picked enemy
     // base. A home guard hull holding its slot is dressed, not
     // stalled: the terminus read keeps it out.
-    assert(BeCorsair.stallFramesRequired == 2)
+    assert(BeCorsair.stallFramesRequired == 3)
     assert(BeCorsair.nextStillFrames(previousStillFrames = 0, moved = false) == 1)
     assert(BeCorsair.nextStillFrames(previousStillFrames = 1, moved = false) == 2)
     assert(BeCorsair.nextStillFrames(previousStillFrames = 7, moved = true) == 0)
-    assert(BeCorsair.stallApplies(stillFrames = 2))
-    assert( ! BeCorsair.stallApplies(stillFrames = 1))
-    // Forced relocate (owner order 2026-12-30, GAME_907637C9
-    // unit 202 parked in Follow/Spread at the natural for
-    // ~10000 frames): the old hunt-gate/metro gates are GONE -
-    // standing still two frames is the violation. Exemptions are
-    // deliberate work only: the dance hold, AceChill shelter, an
-    // ordered target, and targets in range (a stationary attack
-    // does not move the hull).
-    assert(BeCorsair.forcedRelocateApplies(stillFrames = 2, dancingNow = false))
+    assert(BeCorsair.stallApplies(stillFrames = 3))
+    assert( ! BeCorsair.stallApplies(stillFrames = 2))
+    // Forced relocate (owner order 2026-12-30, repeated request
+    // after GAME_907637C9 unit 202 parked ~10000 frames and a
+    // later corsair sat at the enemy base until an Overlord
+    // happened to spawn): three frames without moving is the
+    // whole gate - no chilled/ordered/in-range exemptions (the
+    // review-commit exemptions re-parked the fleet: workers in
+    // range at the enemy base exempted the hold forever). Only
+    // the dance hold is exempt: deliberate standoff work.
+    assert(BeCorsair.forcedRelocateApplies(stillFrames = 3, dancingNow = false))
     assert(BeCorsair.forcedRelocateApplies(stillFrames = 500, dancingNow = false))
-    assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 1, dancingNow = false))
+    assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 2, dancingNow = false))
     assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 0, dancingNow = false))
     assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 500, dancingNow = true))
-    assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 500, dancingNow = false, chilled = true))
-    assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 500, dancingNow = false, hasOrderedTarget = true))
-    assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 500, dancingNow = false, targetsInRangeEmpty = false))
   }
 
-  test("a stalled corsair hunts real prey first and only relocates when the sky is empty") {
-    // Owner order 2026-12-24: the bare relocation flight was only an
-    // example of breaking idle - at idle the corsair executes the
-    // full hunt behavior (pick prey like the squad hunt legs do,
-    // fly it down); searching toward the picked enemy base is the
-    // fallback when no prey is known anywhere.
-    val prey = Some(Mathematics.Points.Pixel(300, 300))
-    val base = Some(Mathematics.Points.Pixel(600, 800))
-    assert(BeCorsair.stallDestination(preyPixel = prey, relocatePixel = base) == prey)
-    assert(BeCorsair.stallDestination(preyPixel = None, relocatePixel = base) == base)
-    assert(BeCorsair.stallDestination(preyPixel = prey, relocatePixel = None) == prey)
-    assert(BeCorsair.stallDestination(preyPixel = None, relocatePixel = None).isEmpty)
-    // Review fix: parked AT the destination is arrived, not stalled -
-    // the leg must not refire its hunt scan + move-to-self forever.
-    assert(BeCorsair.stallDestinationMinTiles == 2.0)
-    assert( ! BeCorsair.stallDestinationFarEnough(0.0))
-    assert( ! BeCorsair.stallDestinationFarEnough(2.0))
-    assert(BeCorsair.stallDestinationFarEnough(2.01))
-    assert(BeCorsair.stallDestinationFarEnough(40.0))
+  test("forced relocate picks a far base by rotation, never the base we already sit on (owner order 2026-12-30)") {
+    // The parked-at-enemy-base loop: the stable per-hull pick
+    // was the base the corsair already stood on (within the
+    // old 2-tile far-enough gate), so no destination survived
+    // to move it. Forced picks rotate per episode among bases
+    // at least ten tiles away; all-near falls back to farthest.
+    val here = Mathematics.Points.Pixel(0, 0)
+    val nearBase = Mathematics.Points.Pixel(320, 0)
+    val farBase = Mathematics.Points.Pixel(640, 0)
+    val farBase2 = Mathematics.Points.Pixel(1280, 0)
+    val candidates = Seq((here, 0.0), (nearBase, 10.0), (farBase, 20.0), (farBase2, 40.0))
+    assert(BeCorsair.forcedRelocateMinTiles == 10.0)
+    assert(BeCorsair.forcedRelocatePick(candidates, preferredIndex = 0).contains(nearBase))
+    assert(BeCorsair.forcedRelocatePick(candidates, preferredIndex = 1).contains(farBase))
+    assert(BeCorsair.forcedRelocatePick(candidates, preferredIndex = 2).contains(farBase2))
+    assert(BeCorsair.forcedRelocatePick(candidates, preferredIndex = 3).contains(nearBase))
+    assert(BeCorsair.forcedRelocatePick(candidates, preferredIndex = 6).contains(nearBase))
+    assert(BeCorsair.forcedRelocatePick(candidates, preferredIndex = 7).contains(farBase))
+    // exactly ten tiles counts as far enough
+    assert(BeCorsair.forcedRelocatePick(Seq((nearBase, 10.0)), preferredIndex = 0).contains(nearBase))
+    // nothing far enough: farthest available, never the current tile when a farther exists
+    assert(BeCorsair.forcedRelocatePick(Seq((here, 0.0), (nearBase, 9.0)), preferredIndex = 0).contains(nearBase))
+    assert(BeCorsair.forcedRelocatePick(Seq.empty, preferredIndex = 0).isEmpty)
   }
 
   test("spore clearance: overlords hugged by a spore colony are covered ground") {

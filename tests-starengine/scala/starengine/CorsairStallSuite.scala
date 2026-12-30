@@ -2,7 +2,7 @@ package starengine
 
 import Mathematics.Points.Pixel
 import Micro.Actions.Protoss.Corsair.BeCorsair
-import Micro.Actions.Protoss.Corsair.BeCorsair.{forcedRelocateApplies, nextStillFrames, stallDestination}
+import Micro.Actions.Protoss.Corsair.BeCorsair.{forcedRelocateApplies, forcedRelocatePick, nextStillFrames}
 import ProxyBwapi.Races.Protoss
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -15,7 +15,7 @@ import org.scalatest.funsuite.AnyFunSuite
  * on the monitor slot forever. The pilot mirrors the shipped
  * BeCorsair order stripped to the stall: flee/dance have no actors
  * here, so the contest is the forced-relocate watchdog (shipped kernels
- * nextStillFrames/forcedRelocateApplies/stallDestination) executing the
+ * nextStillFrames/forcedRelocateApplies/forcedRelocatePick) executing the
  * FULL hunt behavior at idle - fly the picked prey when the sky
  * has prey, search toward the picked enemy base only when it does
  * not - vs the pre-fix shape (hold in place, the flicker).
@@ -44,10 +44,12 @@ class CorsairStallSuite extends AnyFunSuite with StarEngineSuite {
         stillFrames = stillFrames,
         dancingNow = false)) {
         stallFires += 1
-        val dest = stallDestination(
-          preyPixel = if (preyKnown) Some(preyPixel) else None,
-          relocatePixel = BeCorsair.relocateDest(id, Seq(enemyBase)))
-        dest.foreach(d => return MoveTo(d.x.toDouble, d.y.toDouble))
+        // Forced pick (owner order 2026-12-30): a far base by
+        // rotation, never the ground already sat on - prey is
+        // the hunt legs' business, not the stall watchdog's.
+        val baseDist = math.hypot(me.x - enemyBase.x, me.y - enemyBase.y) / 32.0
+        forcedRelocatePick(Seq((enemyBase, baseDist)), preferredIndex = 0)
+          .foreach(d => return MoveTo(d.x.toDouble, d.y.toDouble))
       }
 
       Hold
@@ -64,11 +66,11 @@ class CorsairStallSuite extends AnyFunSuite with StarEngineSuite {
 
   private def distTo(b: Body, p: Pixel): Double = math.hypot(b.x - p.x, b.y - p.y)
 
-  test("a stalled corsair hunts known prey instead of idling") {
+  test("a stalled corsair flies at least ten tiles instead of idling") {
     val (treated, fires) = run(preyKnown = true, watchdogEnabled = true)
     val (control, controlFires) = run(preyKnown = true, watchdogEnabled = false)
-    println(s"DIAG hunt treatment fires=$fires preyDist=${distTo(treated, preyPixel).toInt}px control fires=$controlFires x=${control.x.toInt}")
-    assert(distTo(treated, preyPixel) < 64.0, "the watchdog never flew the stalled corsair at its prey")
+    println(s"DIAG hunt treatment fires=$fires baseDist=${distTo(treated, enemyBase).toInt}px control fires=$controlFires x=${control.x.toInt}")
+    assert(distTo(treated, enemyBase) < 64.0, "the watchdog never flew the stalled corsair at least ten tiles away")
     assert(fires >= 1, "the stall watchdog never fired")
     assert(control.x == 0.0 && controlFires == 0, "the pre-fix shape hunted anyway - the scenario does not discriminate")
   }

@@ -143,7 +143,7 @@ object BeCorsair {
 
   /** Anti-stall watchdog (owner order 2026-12-24): consecutive
     * frames with the hull pixel unchanged. */
-  val stallFramesRequired: Int = 2
+  val stallFramesRequired: Int = 3
 
   def nextStillFrames(previousStillFrames: Int, moved: Boolean): Int =
     if (moved) 0 else previousStillFrames + 1
@@ -152,25 +152,36 @@ object BeCorsair {
     stillFrames >= stallFramesRequired
 
   /** Forced-relocate gate (pure flags for the suite, owner
-    * order 2026-12-30): standing still two frames is itself the
-    * violation; the old hunt/metro gates parked the fleet at the
-    * natural in GAME_907637C9 unit 202 (Follow/Spread
-    * f8963-19307) and stay removed. Exemptions that remain are
-    * deliberate work, not idle: the dance hold, AceChill shelter
-    * (relocation stands down with the hunt legs), an ordered
-    * hunt target, and targets in weapon range (a stationary
-    * attack does not move the hull, so stillness alone cannot
-    * mean idle). */
-  def forcedRelocateApplies(stillFrames: Int, dancingNow: Boolean,
-                            chilled: Boolean = false, hasOrderedTarget: Boolean = false,
-                            targetsInRangeEmpty: Boolean = true): Boolean =
-    stallApplies(stillFrames) && ! dancingNow && ! chilled && ! hasOrderedTarget && targetsInRangeEmpty
+    * order 2026-12-30, fifth request - the exemptions below are
+    * the whole story): three frames without moving is itself
+    * the violation. NO chilled/ordered/in-range exemptions:
+    * those review-commit gates re-parked the fleet at the
+    * enemy base (workers in weapon range exempted the hold
+    * forever while BeCorsair's own claimPost kept Combat from
+    * ever firing at them). Only the dance hold is exempt -
+    * deliberate standoff work, not idle. Frame-based stillness
+    * (run() timestamps the last pixel change), so any real
+    * movement - a chase toward an attacker included - resets
+    * the clock and cancels the leg by construction. */
+  def forcedRelocateApplies(stillFrames: Int, dancingNow: Boolean): Boolean =
+    stallApplies(stillFrames) && ! dancingNow
 
-  /** Stall destination (pure pixels for the suite): hunt real prey
-    * when the sky has any; search toward the picked enemy base
-    * only when it does not. */
-  def stallDestination(preyPixel: Option[Pixel], relocatePixel: Option[Pixel]): Option[Pixel] =
-    preyPixel.orElse(relocatePixel)
+  /** Forced-relocate minimum displacement, in tiles (owner
+    * order 2026-12-30): the destination stands at least this
+    * far from the hull - the base it already sits on never
+    * qualifies (that stable-pick loop parked corsairs at a
+    * destroyed/occupied enemy base until an Overlord spawned). */
+  val forcedRelocateMinTiles: Double = 10.0
+
+  /** Forced-relocate pick (pure pairs for the suite): among
+    * candidates at least the minimum displacement away, rotate
+    * by episode so successive stalls fly to DIFFERENT bases;
+    * when nothing is far enough, the farthest candidate wins. */
+  def forcedRelocatePick(candidates: Seq[(Pixel, Double)], preferredIndex: Int): Option[Pixel] = {
+    val far = candidates.filter(_._2 >= forcedRelocateMinTiles)
+    if (far.nonEmpty) Some(far(Math.floorMod(preferredIndex, far.size))._1)
+    else Maff.maxBy(candidates)(_._2).map(_._1)
+  }
 
   /** Re-hunt distance floor, in tiles (owner order 2026-12-29,
     * trace f9165-9317: CorsairFlee <-> Fight/Cast/BeFlier loop -
@@ -183,16 +194,6 @@ object BeCorsair {
   /** Re-hunt distance gate (pure tiles for the suite). */
   def rehuntFarEnough(distTiles: Double): Boolean =
     distTiles >= rehuntMinTiles
-
-  /** Stall destination distance floor, in tiles (pure tiles for
-    * the suite, review fix): a hull already parked AT its stall
-    * destination has arrived, not stalled - refiring the full
-    * hunt scan + move order to its own pixel every sleep cycle
-    * only churned claimants. The leg fires en route only. */
-  val stallDestinationMinTiles: Double = 2.0
-
-  def stallDestinationFarEnough(distTiles: Double): Boolean =
-    distTiles > stallDestinationMinTiles
 
   /** Hunt prey pick (seam, shared with SquadAcePilots hunt legs):
     * mutas first (healthy hulls only - close ones most-wounded
@@ -248,13 +249,15 @@ object BeCorsair {
       .reduceOption((a: Double, b: Double) => Math.min(a, b)).getOrElse(Double.PositiveInfinity)
   }
 
-  private val stillByUnit = scala.collection.mutable.HashMap.empty[Int, Int]
+  private val lastMovedFrameByUnit = scala.collection.mutable.HashMap.empty[Int, Int]
+  private val forcedEpisodeByUnit = scala.collection.mutable.HashMap.empty[Int, Int]
   private val lastPixelByUnit = scala.collection.mutable.HashMap.empty[Int, Pixel]
   private val lastFledPixelByUnit = scala.collection.mutable.HashMap.empty[Int, Pixel]
 
   /** Per-game watchdog reset (CherryVis.initialize seam). */
   def reset(): Unit = {
-    stillByUnit.clear()
+    lastMovedFrameByUnit.clear()
+    forcedEpisodeByUnit.clear()
     lastPixelByUnit.clear()
     lastFledPixelByUnit.clear()
     fleeingLatch.reset()
@@ -264,12 +267,18 @@ object BeCorsair {
   def run(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Corsair(unit) || ! unit.ready || ! unit.intent.canFight) return false
 
-    // Anti-stall bookkeeping: consecutive frames at the same pixel.
+    // Anti-stall bookkeeping (owner order 2026-12-30): frame-based
+    // stillness - frames since this hull's pixel last changed,
+    // timestamped here because run() only sees ready frames (the
+    // old per-call counter reset on every 1px spread nudge and
+    // measured calls, not frames).
     val stillFrames = lastPixelByUnit.get(unit.id) match {
-      case Some(previousPixel) => nextStillFrames(stillByUnit.getOrElse(unit.id, 0), moved = previousPixel != unit.pixel)
+      case Some(previousPixel) if previousPixel != unit.pixel =>
+        lastMovedFrameByUnit(unit.id) = With.frame
+        0
+      case Some(_) => With.frame - lastMovedFrameByUnit.getOrElse(unit.id, With.frame)
       case None => 0
     }
-    stillByUnit(unit.id) = stillFrames
     lastPixelByUnit(unit.id) = unit.pixel
 
     // Ranged-threat flee first: break off at the gun's reach plus
@@ -400,30 +409,16 @@ object BeCorsair {
     // deliberate standoff is work, not idle. Firing once also
     // breaks the stall: the hull moves, stillness resets,
     // generic hunt micro owns the chase.
-    if (forcedRelocateApplies(stillFrames = stillFrames, dancingNow = dance,
-      chilled = aceChilled(unit), hasOrderedTarget = hasHuntTarget(unit),
-      targetsInRangeEmpty = unit.matchups.targetsInRange.isEmpty)) {
-      val prey = huntPreyFor(unit)
-      stallDestination(prey.map(_.pixel), relocateDest(unit.id, enemyBasePixels))
-        .filter(dest => stallDestinationFarEnough(unit.pixelDistanceCenter(dest) * Maff.inv32))
-        .foreach(dest => {
-          unit.agent.act("CorsairForcedRelocate")
-          unit.agent.decision.set(dest)
-          prey match {
-            // Squad-owned: fly the destination this frame; the squad
-            // hunt leg owns the intent write next tick (micro never
-            // writes terminus - conventions rule 38, review fix).
-            case Some(_) if unit.squad.isDefined =>
-              Commander.move(unit)
-            case Some(target) =>
-              unit.agent.toAttack = Some(target)
-              Commander.attack(unit)
-            case None =>
-              Commander.move(unit)
-          }
+    if (forcedRelocateApplies(stillFrames = stillFrames, dancingNow = dance)) {
+      val episode = forcedEpisodeByUnit.getOrElse(unit.id, 0)
+      forcedRelocateDest(unit, episode).foreach(dest => {
+        forcedEpisodeByUnit(unit.id) = episode + 1
+        unit.agent.act("CorsairForcedRelocate")
+        unit.agent.decision.set(dest)
+        Commander.move(unit)
 
-          return true
-        })
+        return true
+      })
     }
 
     // Anti-idle relocation: a corsair with no hunt target that fired
@@ -473,6 +468,39 @@ object BeCorsair {
   /** Enemy base pixels for relocation (seam): scouted enemy bases
     * first, else enemy start mains - a fresh Corsair with nothing
     * scouted still has somewhere to go. */
+  /** Forced-relocate destination (seam, owner order 2026-12-30):
+    * a far enemy base rotated by stall episode (never the base
+    * already sat on - that stable-pick loop parked corsairs at
+    * the enemy base until an Overlord spawned), else a sampled
+    * roam tile at least the minimum displacement away. */
+  private def forcedRelocateDest(unit: FriendlyUnitInfo, episode: Int): Option[Pixel] = {
+    val bases = enemyBasePixels.map(p => (p, unit.pixelDistanceCenter(p) * Maff.inv32))
+    forcedRelocatePick(bases, preferredIndex = unit.id * 31 + episode)
+      .orElse(Some(forcedRoamDest(unit, episode)))
+  }
+
+  /** Sampled far tile (seam): first sampled roam tile at least
+    * the minimum displacement away, else the farthest sampled. */
+  private def forcedRoamDest(unit: FriendlyUnitInfo, episode: Int): Pixel = {
+    val rng = new scala.util.Random(unit.id * 7919L + episode * 104729L)
+    var bestPixel = unit.pixel
+    var bestDist = -1.0
+    var attempt = 0
+    while (attempt < 16) {
+      val cand = Micro.Actions.Protoss.Detector.BeDetector
+        .roamTile(rng.nextDouble(), rng.nextDouble(), With.mapTileWidth, With.mapTileHeight).center
+      val dist = unit.pixelDistanceCenter(cand) * Maff.inv32
+      if (dist >= forcedRelocateMinTiles) return cand
+
+      if (dist > bestDist) {
+        bestPixel = cand
+        bestDist = dist
+      }
+      attempt += 1
+    }
+    bestPixel
+  }
+
   private def enemyBasePixels: Seq[Pixel] = {
     val scouted = With.geography.enemyBases.map(_.heart.center)
     if (scouted.nonEmpty) scouted
