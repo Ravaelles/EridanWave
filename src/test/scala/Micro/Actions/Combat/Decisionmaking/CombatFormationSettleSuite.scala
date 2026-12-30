@@ -285,6 +285,30 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! Combat.walkSlotHeld(5000.0))
   }
 
+  test("travel arrival: one tile always counts, two tiles count when the hull has stopped (owner order 2026-12-30)") {
+    // Iron Bot trace GAME_26FA9038 f25886+: dragoons looped
+    // Unstick<->Push at the destroyed enemy base - slots were
+    // occupied by mates, hulls sat 20-60px short pushing into
+    // the occupant, Unstick stopped them every ~30f, Push
+    // resumed into the same body. Arrival semantics: <=1 tile
+    // is arrived outright; <=2 tiles is arrived once the hull
+    // has not changed pixel for three frames (blocked by the
+    // occupant, not en route - a moving hull changes pixel
+    // every frame and keeps its slot pull).
+    def arrived(distPx: Double, stillFrames: Int): Boolean =
+      Combat.travelArrivalApplies(distPx, stillFrames)
+    assert(arrived(distPx = 0.0, stillFrames = 0))
+    assert(arrived(distPx = 32.0, stillFrames = 0))
+    assert(arrived(distPx = 16.0, stillFrames = 0))
+    assert( ! arrived(distPx = 33.0, stillFrames = 0))
+    assert( ! arrived(distPx = 33.0, stillFrames = 2))
+    assert(arrived(distPx = 33.0, stillFrames = 3))
+    assert(arrived(distPx = 64.0, stillFrames = 3))
+    assert(arrived(distPx = 64.0, stillFrames = 30))
+    assert( ! arrived(distPx = 64.1, stillFrames = 30))
+    assert( ! arrived(distPx = 200.0, stillFrames = 30))
+  }
+
   test("opening dressing window: formation hulls walk slots for three seconds before engaging (owner order 2026-12-28)") {
     // 15Drag_v_16Drag temp-log: slots teleport at the enemy-mean
     // face flip (~f25) and recede at pack speed; hulls chased them

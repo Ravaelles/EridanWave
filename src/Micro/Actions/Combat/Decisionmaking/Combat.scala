@@ -1035,11 +1035,20 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // volley and the standing BW attack order owns the hull.
     val buildingCommit = target.exists(t =>
       Combat.buildingCommitApplies(t.unitClass.isBuilding, unit.inRangeToAttack(t)))
-    // Slot deadband (owner order 2026-12-27): dressed is dressed -
-    // inside 16px of the station slot no pull drags the hull the
-    // last unoccupiable pixels into walls (Settle<->Unstick loop).
-    val slotReached = unit.agent.station.pixel.exists(p =>
-      unit.pixelDistanceCenter(p) <= Combat.travelSlotDeadbandPx)
+    // Slot arrival (owner order 2026-12-30, widened from the
+    // 2026-12-27 16px deadband): inside one tile, or inside two
+    // tiles without moving for three frames (slot occupied by a
+    // mate), no pull drags the hull into the occupant (the
+    // Push<->Unstick loop at destroyed-base slots).
+    val slotReached = unit.agent.station.pixel.exists(p => {
+      var still = 0
+      var back = 1
+      while (back <= 3 && unit.pixel == unit.previousPixel(back)) {
+        still = back
+        back += 1
+      }
+      Combat.travelArrivalApplies(unit.pixelDistanceCenter(p), still)
+    })
     if ((unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attacked) && ! buildingCommit && ! slotReached) {
       if (settleBeforeContact) unit.agent.escalatePriority(TrafficPriorities.Shove)
       // Slot pull scales travel while settling only; ancestor weights otherwise.
@@ -1592,6 +1601,18 @@ object Combat {
     * occupy the last pixels of. Per-leg value, distinct from
     * walk()'s 64px walkSlotDeadbandPx above - do not cross-wire. */
   val travelSlotDeadbandPx: Double = 16.0
+
+  /** Travel-arrival kernel (pure pixels/frames for the suite,
+    * owner order 2026-12-30): inside one tile (32px) the slot
+    * counts as reached outright; inside two tiles (64px) it
+    * counts as reached once the hull has not changed pixel for
+    * three frames - blocked by the occupant mate standing on
+    * the slot, not en route (a moving hull changes pixel every
+    * frame and keeps its slot pull). Iron Bot trace
+    * GAME_26FA9038 f25886+: Unstick<->Push loops at occupied
+    * slots sat 20-60px short forever. */
+  def travelArrivalApplies(centerDistPx: Double, stillFrames: Int): Boolean =
+    centerDistPx <= 32.0 || (centerDistPx <= 64.0 && stillFrames >= 3)
 
   /** Zealot hold-back (pure counts for the suite; owner order
     * 2026-12-27, Crona trace f17707: minority zealots charged into
