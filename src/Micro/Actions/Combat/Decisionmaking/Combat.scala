@@ -1282,7 +1282,18 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // 2026-12-27, Crona f24330): pushThrough used to win over
       // breakFormationToAttack, so slot travel dragged hulls off
       // a lone undefended building between swings forever.
-      if (zealotHoldBackAgrees) {
+      if (packLeash()) {
+        // Rally to pack (owner order 2026-12-30): a hull trailing
+        // the medoid by the pack-leash band rejoins the medoid
+        // ring from inside Engage too, not only in Walk transit -
+        // the army-split fix (GAME_907637C9 + UMS ZealDrag temp
+        // logs: foremost hulls traded while support was still
+        // approaching, and Push-state laggards sat 8-13 tiles off
+        // the centroid at contact). Forward hulls never leash
+        // (behind-projection), swinging hulls are exempt inside
+        // packLeash, and the melee charge-ahead case keeps its
+        // Dec-28 exemption above by never reading as behind.
+      } else if (zealotHoldBackAgrees) {
         // Minority-melee hold-back (owner order 2026-12-27):
         // zealots under 30% of the army stay in Reposition behind
         // the dragoon ball until a dragoon actually engages -
