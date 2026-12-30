@@ -42,6 +42,23 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   var breakFormationToAttack: Boolean = _
   var trapped               : Boolean = _
   private var fleeStartFrame: Int = Int.MinValue
+  // Slot-stick wait tracking (owner order 2026-12-30): last frame
+  // an enemy stood inside the slot-stick band, and the frame this
+  // hull first read dressed-and-waiting (station reached, no
+  // enemy in band) - the timeout releases the stick to charge.
+  private var lastEnemyInBandFrame: Int = Int.MinValue
+  private var slotWaitStartFrame: Int = Int.MinValue
+
+  /** Consecutive still frames ending now (pixel unchanged). */
+  protected def stillFramesNow: Int = {
+    var still = 0
+    var back = 1
+    while (back <= 3 && unit.pixel == unit.previousPixel(back)) {
+      still = back
+      back += 1
+    }
+    still
+  }
   private var fightStartFrame: Int = Int.MinValue
   private var lastSeenAttackFrame: Int = Int.MinValue
   // Settle-episode clock (owner order 2026-12-27): ticks only while
@@ -223,13 +240,42 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     if (unit.unitClass.melee || unit.formationEngage.isEmpty) false
     else {
       val nearest = Maff.minBy(unit.matchups.enemies.view.filter(e => e.alive && unit.canAttack(e)))(e => unit.pixelDistanceEdge(e))
+      val edgePx = nearest.map(unit.pixelDistanceEdge(_)).getOrElse(Double.PositiveInfinity)
+      val rangePx = nearest.map(unit.pixelRangeAgainst(_)).getOrElse(0.0)
+      val inBand = edgePx <= rangePx + Combat.slotContactMarginPx
+      if (inBand) {
+        lastEnemyInBandFrame = With.frame
+        slotWaitStartFrame = Int.MinValue
+      }
+      // Dressed-wait clock (owner order 2026-12-30): only an
+      // arrived hull (travel-arrival read on its station) spends
+      // the timeout - a hull still walking to its slot is
+      // traveling, not waiting. Steamhammer choke trace: dressed
+      // hulls held travelToStation ~1555 frames while the enemy
+      // held beyond the choke and never entered the band.
+      val dressed = unit.agent.station.pixel.exists(sp =>
+        Combat.travelArrivalApplies(unit.pixelDistanceCenter(sp), stillFramesNow))
+      val dressedWaitFrames =
+        if (dressed && ! inBand) {
+          if (slotWaitStartFrame == Int.MinValue) slotWaitStartFrame = With.frame
+          With.frame - slotWaitStartFrame
+        } else {
+          slotWaitStartFrame = Int.MinValue
+          0
+        }
       Combat.slotHoldUntilContactApplies(
         isMelee = false,
         hasFormation = true,
-        nearestEnemyEdgePx = nearest.map(unit.pixelDistanceEdge(_)).getOrElse(Double.PositiveInfinity),
-        rangeAgainstNearestPx = nearest.map(unit.pixelRangeAgainst(_)).getOrElse(0.0))
+        nearestEnemyEdgePx = edgePx,
+        rangeAgainstNearestPx = rangePx,
+        dressedWaitFrames = dressedWaitFrames)
     }
   }
+  /** No-WalkToSlot seam (owner order 2026-12-30): live combat
+    * count + display ASU vintage (see kernel doc). */
+  protected def noWalkToSlotNow: Boolean =
+    Combat.noWalkToSlotApplies(PvZFightGate.combatUnits, Information.Battles.Army.strengthUnits)
+
   // One vintage per frame (review): latch, hold-posture and the
   // stand-downs all read the same sums within a frame instead of
   // rescanning the battle partition per gate.
@@ -893,9 +939,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // while hulls dressed for minutes). Read before any leg this
     // frame writes Decision, so it names the incoming destination.
     val headingToSlot = unit.agent.station.pixel.exists(sp => unit.agent.destinationNext() == sp)
-    if (Combat.crushFormationNow) {
-      // Crush march (owner order 2026-12-28): at ASU >= 600 no
-      // formation setup at all - straight at the terminus.
+    if (Combat.crushFormationNow || noWalkToSlotNow) {
+      // Crush march (owner order 2026-12-28; no-WalkToSlot gate
+      // 2026-12-30 beside it): at ASU >= 600 no formation setup
+      // at all - straight at the terminus.
       unit.agent.destinationFinal.pixel.foreach(p => {
         unit.agent.decision.set(p)
         move()
@@ -1062,15 +1109,8 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // tiles without moving for three frames (slot occupied by a
     // mate), no pull drags the hull into the occupant (the
     // Push<->Unstick loop at destroyed-base slots).
-    val slotReached = unit.agent.station.pixel.exists(p => {
-      var still = 0
-      var back = 1
-      while (back <= 3 && unit.pixel == unit.previousPixel(back)) {
-        still = back
-        back += 1
-      }
-      Combat.travelArrivalApplies(unit.pixelDistanceCenter(p), still)
-    })
+    val slotReached = unit.agent.station.pixel.exists(p =>
+      Combat.travelArrivalApplies(unit.pixelDistanceCenter(p), stillFramesNow))
     if ((unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attacked) && ! buildingCommit && ! slotReached) {
       if (settleBeforeContact) unit.agent.escalatePriority(TrafficPriorities.Shove)
       // Slot pull scales travel while settling only; ancestor weights otherwise.
@@ -1628,6 +1668,21 @@ object Combat {
     Information.Battles.ArmyStrength.crushFormationApplies(
       Information.Battles.Army.strengthUnitsReliable, PvZFightGate.combatUnits)
 
+  /** No-WalkToSlot lines (owner order 2026-12-30): at twenty or
+    * more combat units and display ArmyStrengthUnits 600+, the
+    * walk leg never dresses to slots and never stall-yields -
+    * the march goes straight at the terminus. Board vintage
+    * (strengthUnits, peak-aware) deliberately: this is the
+    * read the owner watches reach 600 while hulls still
+    * WalkToSlot at a choke; crushFormationNow above keeps its
+    * reliability-floored read for formation-break purposes. */
+  val noWalkToSlotMinCombatUnits: Int = 20
+  val noWalkToSlotMinArmyStrengthUnits: Double = 600.0
+
+  /** No-WalkToSlot kernel (pure numbers for the suite). */
+  def noWalkToSlotApplies(combatUnits: Int, armyStrengthUnits: Double): Boolean =
+    combatUnits >= noWalkToSlotMinCombatUnits && armyStrengthUnits >= noWalkToSlotMinArmyStrengthUnits
+
   /** Slot-arrival deadband for travelToStation (owner order
     * 2026-12-27, HaoPan f21284 Settle<->Unstick loop at a base edge):
     * inside this center distance of its station slot the hull is
@@ -1873,8 +1928,15 @@ object Combat {
     * hittable enemy stands within weapon reach plus the margin
     * - the pack dresses first, contact comes to the line.
     * Melee closes regardless; slotless hulls hold nothing. */
-  def slotHoldUntilContactApplies(isMelee: Boolean, hasFormation: Boolean, nearestEnemyEdgePx: Double, rangeAgainstNearestPx: Double): Boolean =
-    ! isMelee && hasFormation && nearestEnemyEdgePx > rangeAgainstNearestPx + slotContactMarginPx
+  /** Slot-stick timeout (owner order 2026-12-30): dressed-wait
+    * ceiling in frames (ten seconds) - past it the stick
+    * releases and charge owns the push through the choke. */
+  val slotHoldMaxFrames: Int = 240
+
+  def slotHoldUntilContactApplies(isMelee: Boolean, hasFormation: Boolean, nearestEnemyEdgePx: Double, rangeAgainstNearestPx: Double,
+                                  dressedWaitFrames: Int = 0): Boolean =
+    ! isMelee && hasFormation && nearestEnemyEdgePx > rangeAgainstNearestPx + slotContactMarginPx &&
+      dressedWaitFrames <= slotHoldMaxFrames
 
   /** Pure settle-clock transition (suite-pinned): returns
     * (accumulated, lastTickFrame). Episode reset (latched

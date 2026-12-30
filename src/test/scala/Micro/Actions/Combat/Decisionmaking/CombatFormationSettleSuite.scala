@@ -49,8 +49,8 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // the pack forms first, contact comes to the line. Melee
     // closes regardless (its duel IS the close); slotless hulls
     // have nothing to stick to.
-    def holds(isMelee: Boolean, hasFormation: Boolean, edgePx: Double): Boolean =
-      Combat.slotHoldUntilContactApplies(isMelee, hasFormation, edgePx, rangeAgainstNearestPx = 192.0)
+    def holds(isMelee: Boolean, hasFormation: Boolean, edgePx: Double, dressedWaitFrames: Int = 0): Boolean =
+      Combat.slotHoldUntilContactApplies(isMelee, hasFormation, edgePx, rangeAgainstNearestPx = 192.0, dressedWaitFrames = dressedWaitFrames)
     assert(Combat.slotContactMarginPx == 16.0)
     assert(holds(isMelee = false, hasFormation = true, edgePx = 300.0))
     assert(holds(isMelee = false, hasFormation = true, edgePx = Double.PositiveInfinity))
@@ -60,6 +60,32 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! holds(isMelee = false, hasFormation = true, edgePx = 100.0))
     assert( ! holds(isMelee = true, hasFormation = true, edgePx = 300.0))
     assert( ! holds(isMelee = false, hasFormation = false, edgePx = 300.0))
+    // Dressed-wait timeout (owner order 2026-12-30, Steamhammer
+    // choke trace: dressed hulls waited ~1555 frames in
+    // travelToStation while the enemy held beyond the choke):
+    // a hull dressed on its slot with no enemy entering the
+    // band for over ten seconds releases to charge - the pack
+    // pushes through instead of waiting forever.
+    assert(Combat.slotHoldMaxFrames == 240)
+    assert(holds(isMelee = false, hasFormation = true, edgePx = 300.0, dressedWaitFrames = 240))
+    assert( ! holds(isMelee = false, hasFormation = true, edgePx = 300.0, dressedWaitFrames = 241))
+    assert( ! holds(isMelee = false, hasFormation = true, edgePx = 300.0, dressedWaitFrames = 5000))
+  }
+
+  test("at twenty combat units and display ASU 600 the walk leg never dresses or yields (owner order 2026-12-30)") {
+    // WalkToSlot/WalkYield at crush strength are setup turns
+    // spent while the game is already won on paper: at 20+
+    // combat units and board ASU 600+ the march goes straight
+    // at the terminus - no slot dressing, no stall sidesteps.
+    def gate(combatUnits: Int = 20, armyStrengthUnits: Double = 600.0): Boolean =
+      Combat.noWalkToSlotApplies(combatUnits, armyStrengthUnits)
+    assert(Combat.noWalkToSlotMinCombatUnits == 20)
+    assert(Combat.noWalkToSlotMinArmyStrengthUnits == 600.0)
+    assert(gate())
+    assert(gate(combatUnits = 40, armyStrengthUnits = 1000.0))
+    assert( ! gate(combatUnits = 19))
+    assert( ! gate(armyStrengthUnits = 599.9))
+    assert( ! gate(combatUnits = 19, armyStrengthUnits = 599.9))
   }
 
   test("an undefended building in weapon reach breaks formation; anything shooting back does not") {
