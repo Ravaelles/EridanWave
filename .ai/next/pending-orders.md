@@ -3,7 +3,12 @@
 Everything agreed but not yet landed, in the order it was asked.
 Tick off in place as each lands; do not let items evaporate.
 
-## NEXT (asked last, implement first when resuming)
+## NEXT
+
+0. ~~**Reaver pristine + tank hug + vulture ban + Fight logging + cannon spacing/air response**~~ DONE 2026-12-30 (commits 926eb15ae..d06394be8; 667 tests + smoke PASS).
+0b. ~~**ScoutPressureDepot + PvTWallIn rename/re-gate + StarEngine repro**~~ DONE 2026-12-30 (2c7116ab7; diagnosis: completed-bunker + 50-tile + natural-choke gates stacked shut).
+0c. ~~**FormationExempt single home; DT out of Retreat/WalkToSlot/WalkYield/Stealth**~~ DONE 2026-12-30 (2604ed58e; StarEngine DarkTemplarCannonLoopSuite; root cause was Stealth's generic Retreat overwriting the cannon-ring slide).
+0d. ~~**S+B+I verification run**~~ DONE 2026-12-30: 0W/3L, zero errors; HugTank fired 391x (Iron), ScoutPressureDepot fired, cannons 1-2/base; no DTs were fielded in any of the three games, so the DT fix stands on the StarEngine repro only - first live DT-vs-cannons game is still owed.
 
 1. ~~**Scout/BlockConstruction HP gate**~~ DONE 2026-12-30 (Scout.scoutAllowedApplies, worker totalHp>15) — do not perform Scout or
    BlockConstruction when `worker.totalHp <= 15`. Kernel +
@@ -19,7 +24,7 @@ Tick off in place as each lands; do not let items evaporate.
 
 ## Verification pending
 
-3. ~~**S+B+I run**~~ DONE 2026-12-30 (2W/1L: Iron + Steamhammer won, BetaStar lost; no errors).
+3. ~~**S+B+I run**~~ DONE 2026-12-30 (2W/1L earlier series; latest series 0W/3L, no errors, no mechanism link found in traces - single-game variance).
 4. **Live checks still open:** observer overwatch (no observers
    fielded in recent ladder games), DT-vs-turret priority
    (fired 3x in the Iron win), forced corsair relocate (fired
