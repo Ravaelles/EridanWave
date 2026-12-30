@@ -127,6 +127,42 @@ object BeDetector {
     else anchor
   }
 
+  /** Overwatch band, in tiles (owner order 2026-12-30): extra
+    * eyes post over cliff/unwalkable ground within this center
+    * distance of the enemy natural/main choke. */
+  val overwatchBandTiles: Double = 8.0
+
+  /** Overwatch threat floor base, in tiles (owner order
+    * 2026-12-30): the post never sits closer than this plus the
+    * eye's wound bonus (0..7 tiles via woundPercentBonus(0,7))
+    * to an enemy that can hit it. */
+  val overwatchThreatBaseTiles: Double = 5.5
+
+  def overwatchThreatFloor(woundBonusTiles: Double): Double =
+    overwatchThreatBaseTiles + woundBonusTiles
+
+  /** Eye role by seniority rank (pure ints for the suite, owner
+    * order 2026-12-30): 0 = main army (senior eye, existing
+    * duties), 1 = enemy-natural overwatch, 2 = enemy-main
+    * overwatch, 3+ alternate main/natural by parity so no two
+    * extra eyes stack one post. */
+  def overwatchRole(rank: Int): Int =
+    if (rank <= 0) 0
+    else if (rank == 1) 1
+    else if (rank == 2) 2
+    else if (rank % 2 == 1) 2
+    else 1
+
+  /** Overwatch post pick (pure tuples for the suite):
+    * candidates are (pixel, unwalkableTerrain, chokeDistTiles,
+    * nearestThreatTiles). Inside the band and at/past the threat
+    * floor only; unwalkable ground first, then safest (largest
+    * threat distance), then nearest the choke. */
+  def overwatchPost(candidates: Seq[(Pixel, Boolean, Double, Double)], minThreatTiles: Double): Option[Pixel] =
+    candidates.filter(c => c._3 <= overwatchBandTiles && c._4 >= minThreatTiles)
+      .sortBy(c => (! c._2, -c._4, c._3))
+      .headOption.map(_._1)
+
   /** Expansion destination floor (owner order 2026-12-27, Crona
     * trace f21839-22000: ObserverScout <-> DetectorSpread walked
     * the eye to its death - ObserverFlee claimed 8 frames before
@@ -257,6 +293,15 @@ object BeDetector {
       return claimPost(unit, MonitorEscort.anchor(), "ObserverEscortCentroid")
     }
 
+    // Overwatch diversification (owner order 2026-12-30): the
+    // senior eye keeps the main-army duties above; every extra
+    // eye takes its own overwatch post (enemy natural, then
+    // enemy main, alternating) instead of all stacking the scout
+    // post / escort. Survival legs above already claimed genuine
+    // threats this frame; the post itself obeys the wound-scaled
+    // threat floor (5.5 + woundPercentBonus(0,7) tiles).
+    if (overwatchClaim(unit)) return true
+
     // Overmind roam (UMS endgames): no live enemies tracked - go
     // looking at last-seen trails, then roam tiles (latched spot).
     overmindSpot(unit).foreach(dest => {
@@ -356,6 +401,44 @@ object BeDetector {
     val dest = if (expansionDestAllowed(unit, tailDest)) tailDest else unit.pixel
 
     claimPost(unit, dest, "ObserverPost")
+  }
+
+  /** Overwatch candidates around a choke (seam): every tile
+    * center inside the band, tagged unwalkable-terrain (cliff /
+    * unbuildable ground the eye hovers over), choke distance and
+    * nearest-threat distance for the kernel pick. */
+  private def overwatchCandidates(unit: FriendlyUnitInfo, choke: Pixel): Seq[(Pixel, Boolean, Double, Double)] = {
+    val ct = choke.tile
+    val band = overwatchBandTiles.toInt
+    for {
+      dx <- -band to band
+      dy <- -band to band
+      tile = Tile(ct.x + dx, ct.y + dy)
+      if tile.valid
+      center = tile.center
+      chokeDist = center.pixelDistance(choke) * Maff.inv32
+      if chokeDist <= overwatchBandTiles
+    } yield (center, ! tile.walkableTerrain, chokeDist, nearestThreatTilesTo(unit, center))
+  }
+
+  /** Overwatch claim (seam): rank by seniority among living
+    * eyes; rank 0 keeps the main-army duties above, extra eyes
+    * hold their role's overwatch post. No qualifying post (all
+    * candidates inside the threat floor) falls through to the
+    * legs below. */
+  private def overwatchClaim(unit: FriendlyUnitInfo): Boolean = {
+    val rank = friendlyEyes(unit).sortBy(_.id).indexWhere(_.id == unit.id)
+    overwatchRole(rank) match {
+      case 0 => false
+      case role =>
+        val choke = (role match {
+          case 1 => Information.Geography.Chokes.enemyNaturalChoke
+          case _ => Information.Geography.Chokes.enemyMainChoke
+        }).map(_.pixelCenter)
+        choke.flatMap(ch =>
+          overwatchPost(overwatchCandidates(unit, ch), overwatchThreatFloor(unit.woundPercentBonus(0.0, 7.0))))
+          .exists(post => claimPost(unit, post, "ObserverOverwatch"))
+    }
   }
 
   /** Squad scout-tile destination (seam): nearest unexplored

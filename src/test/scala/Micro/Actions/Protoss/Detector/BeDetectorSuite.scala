@@ -28,6 +28,45 @@ class BeDetectorSuite extends AnyFunSuite {
     assert( ! BeDetector.antiAirNearApplies(nearestAntiAirTiles = Double.PositiveInfinity))
   }
 
+  test("extra eyes take overwatch roles instead of all following the main army (owner order 2026-12-30)") {
+    // Rank 0 (senior): main army duties as before. Rank 1: enemy
+    // natural overwatch. Rank 2: enemy main overwatch. Ranks 3+
+    // alternate main/natural so no two extra eyes stack one post.
+    assert(BeDetector.overwatchRole(rank = 0) == 0)
+    assert(BeDetector.overwatchRole(rank = 1) == 1)
+    assert(BeDetector.overwatchRole(rank = 2) == 2)
+    assert(BeDetector.overwatchRole(rank = 3) == 2)
+    assert(BeDetector.overwatchRole(rank = 4) == 1)
+    assert(BeDetector.overwatchRole(rank = 5) == 2)
+    // Threat floor: 5.5 tiles base + wound bonus 0..7.
+    assert(BeDetector.overwatchThreatFloor(woundBonusTiles = 0.0) == 5.5)
+    assert(BeDetector.overwatchThreatFloor(woundBonusTiles = 3.5) == 9.0)
+    assert(BeDetector.overwatchThreatFloor(woundBonusTiles = 7.0) == 12.5)
+    assert(BeDetector.overwatchBandTiles == 8.0)
+  }
+
+  test("overwatch post prefers unwalkable ground, then threat distance, inside the choke band") {
+    // Candidates: (pixel, unwalkableTerrain, chokeDistTiles, nearestThreatTiles).
+    val walkableNear = (Pixel(100, 0), false, 1.0, 20.0)
+    val cliffFarther = (Pixel(200, 0), true, 6.0, 12.0)
+    val cliffSafer = (Pixel(300, 0), true, 7.0, 15.0)
+    val cliffNearChoke = (Pixel(400, 0), true, 2.0, 15.0)
+    val outsideBand = (Pixel(500, 0), true, 8.1, 30.0)
+    val insideThreatFloor = (Pixel(600, 0), true, 1.0, 9.9)
+    val floor = BeDetector.overwatchThreatFloor(woundBonusTiles = 4.5) // 10.0
+    // unwalkable beats walkable even at far smaller threat distance
+    assert(BeDetector.overwatchPost(Seq(walkableNear, cliffFarther), floor).contains(Pixel(200, 0)))
+    // among unwalkable: safest (max threat dist) wins; tie -> nearer choke
+    assert(BeDetector.overwatchPost(Seq(cliffFarther, cliffSafer, cliffNearChoke), floor).contains(Pixel(400, 0)))
+    // outside the 8-tile band and inside the threat floor are both excluded
+    assert(BeDetector.overwatchPost(Seq(outsideBand, insideThreatFloor), floor).isEmpty)
+    assert(BeDetector.overwatchPost(Seq.empty, floor).isEmpty)
+    // band edge itself is allowed
+    assert(BeDetector.overwatchPost(Seq((Pixel(700, 0), false, 8.0, 10.0)), floor).contains(Pixel(700, 0)))
+    // threat exactly at the floor is allowed
+    assert(BeDetector.overwatchPost(Seq((Pixel(800, 0), false, 4.0, 10.0)), floor).contains(Pixel(800, 0)))
+  }
+
   test("scout post sits ten past the foremost hull, leashed to seven of the pack centroid vs Zerg") {
     val foremost = Pixel(0, 0)
     val foeCentroid = Pixel(3200, 0)
