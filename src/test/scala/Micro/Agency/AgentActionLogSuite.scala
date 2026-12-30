@@ -96,6 +96,37 @@ class AgentActionLogSuite extends AnyFunSuite {
     assert(p("Fight/Engage/Push") == "GO_TO_SLOT")
     assert(p("Fight/WalkToSlot/Attack") == "ATTACK")
   }
+
+  test("a bare Fight act is never recorded raw - it carries its reason (owner order 2026-12-30)") {
+    // Iron Bot trace: hull histories alternated bare "Fight"
+    // with "Fight/AlwaysAttack" - the bare frames said nothing
+    // about why the hull fought or what owned the frame.
+    assert(AgentActionLog.displayAct("Fight", "HugTank") == "Fight/HugTank")
+    assert(AgentActionLog.displayAct("Fight", "Yes") == "Fight/Yes")
+    assert(AgentActionLog.displayAct("Fight", "") == "Fight/Unreasoned")
+    assert(AgentActionLog.displayAct("Fight", "Technique") == "Fight/Technique")
+    // reasons stay single tokens for space-separated log columns
+    assert(AgentActionLog.displayAct("Fight", "some reason") == "Fight/some_reason")
+    // every other act passes through untouched
+    assert(AgentActionLog.displayAct("Push", "Yes") == "Push")
+    assert(AgentActionLog.displayAct("WalkToSlot", "") == "WalkToSlot")
+    assert(AgentActionLog.displayAct("Fight/AlwaysAttack", "Yes") == "Fight/AlwaysAttack")
+  }
+
+  test("posture reads chains by any segment, always-attack legs included (owner order 2026-12-30)") {
+    def p(act: String): String = AgentActionLog.postureFor(act)
+    assert(p("Fight/AlwaysAttack") == "ATTACK")
+    assert(p("Fight/ReaverAlwaysAttack") == "ATTACK")
+    assert(p("Fight/HugTank") == "ATTACK")
+    assert(p("AlwaysAttack") == "ATTACK")
+    assert(p("HugTank") == "ATTACK")
+    assert(p("Fight/Unreasoned") == "ATTACK")
+    // specific tails still win over the Fight wrapper
+    assert(p("Fight/Push") == "GO_TO_SLOT")
+    assert(p("Fight/WalkToSlot") == "GO_TO_SLOT")
+    assert(p("Fight/HoldShot") == "HOLD_FIRE")
+    assert(p("Fight/Retreat") == "RETREAT")
+  }
 }
 
 private object DummyBehavior extends UnitBehavior

@@ -78,10 +78,13 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
   def act(behavior: UnitBehavior): Unit = recordAct(AgentActionLog.labelFor(behavior))
 
   private def recordAct(value: String): Unit = {
-    actions += value
-    actionLog = AgentActionLog.record(actionLog, With.frame, value)
-    lastAction = Some(value)
-    Debugging.DeathWatch.recordBehavior(unit, value)
+    // Bare "Fight" is recorded with its reason attached (owner
+    // order 2026-12-30): the logs never carry the raw wrapper.
+    val shown = AgentActionLog.displayAct(value, fightReason)
+    actions += shown
+    actionLog = AgentActionLog.record(actionLog, With.frame, shown)
+    lastAction = Some(shown)
+    Debugging.DeathWatch.recordBehavior(unit, shown)
   }
 
   /** Walk-back credit after a nested act: restores `lastAction` without

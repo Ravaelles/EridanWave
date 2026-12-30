@@ -36,17 +36,34 @@ object AgentActionLog {
     * transit), OTHER (everything else, act text still logged).
     * Diagnostic only: temp-log samples print it beside the raw
     * act so a hull's minute reads as state spans, not leg soup. */
+  /** Recorded label for one act (owner order 2026-12-30): a
+    * bare "Fight" never reaches the logs raw - it carries the
+    * hull's fight reason (the FightOrFlee decider that chose
+    * the duel: HugTank, Yes, Technique...) so a history reading
+    * Fight -> Fight/AlwaysAttack -> Fight becomes legible.
+    * Reasons are single tokens: spaces fold to underscores for
+    * the space-separated temp-log columns. Every other act
+    * passes through untouched. */
+  def displayAct(value: String, fightReason: String): String =
+    if (value != "Fight") value
+    else if (fightReason.isEmpty) "Fight/Unreasoned"
+    else s"Fight/${fightReason.replace(' ', '_')}"
+
   def postureFor(act: String): String = {
-    val tail = act.split("/").filter(_.nonEmpty).lastOption.getOrElse("")
+    val segments = act.split("/").filter(_.nonEmpty).toSeq
+    val tail = segments.lastOption.getOrElse("")
     tail match {
       case "WalkToSlot" | "Push" | "AttackWalk"                                => "GO_TO_SLOT"
       case "HoldShot" | "Aim"                                                   => "HOLD_FIRE"
       case "Engage" | "ChargeHold" | "Charge" | "Chase" | "Approach" | "Attack" |
-           "Potshot" | "Snipe" | "Fight" | "Abuse" | "Scavenge" | "SuperKite"   => "ATTACK"
+           "Potshot" | "Snipe" | "Fight" | "Abuse" | "Scavenge" | "SuperKite" |
+           "AlwaysAttack" | "ReaverAlwaysAttack" | "HugTank"                    => "ATTACK"
       case "RallyToPack" | "Assemble" | "Reposition" | "MeleeLeash" | "WalkYield" => "REGROUP"
       case "Retreat" | "Fallback" | "Flee" | "Dodge"                            => "RETREAT"
       case "Walk" | "Move" | "Travel"                                           => "MARCH"
-      case _                                                                    => "OTHER"
+      // Wrapper tails (Fight/<reason>): the Fight segment itself
+      // is the posture when no specific leg owns the tail.
+      case _                                                                    => if (segments.contains("Fight")) "ATTACK" else "OTHER"
     }
   }
 
