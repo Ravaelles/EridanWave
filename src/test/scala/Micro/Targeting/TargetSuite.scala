@@ -30,6 +30,30 @@ class TargetSuite extends AnyFunSuite {
     assert( ! Target.pointBlankDefense(distPx = 10.0, isPointBlankDefense = false))
   }
 
+  test("healthy dragoons always prioritize air targets inside range plus half a tile (owner order 2026-12-30)") {
+    // Air units are the dangerous, expensive kills: a dragoon at
+    // 40+ total HP designates the nearest/best air target inside
+    // weapon range + 0.5 tiles before any ground stratum.
+    // Interceptors and Overlords are excluded from the set
+    // (cheap chaff / detection economy, owned by other filters).
+    def prio(isDragoon: Boolean = true, totalHp: Int = 40, isAir: Boolean = true,
+             isExcludedAir: Boolean = false, edgeDistPx: Double = 208.0, rangePx: Double = 192.0): Boolean =
+      Target.dragoonAirPriorityApplies(isDragoon, totalHp, isAir, isExcludedAir, edgeDistPx, rangePx)
+    assert(Target.dragoonAirPriorityMinTotalHp == 40)
+    assert(Target.dragoonAirPriorityBonusPx == 16.0)
+    assert(prio())
+    assert(prio(totalHp = 180, edgeDistPx = 100.0))
+    // band edge: range + 0.5 tile inclusive, one pixel past is out
+    assert(prio(edgeDistPx = 208.0))
+    assert( ! prio(edgeDistPx = 209.0))
+    // hurt dragoons keep the normal strata
+    assert( ! prio(totalHp = 39))
+    // ground targets, excluded air, and non-dragoons never claim the stratum
+    assert( ! prio(isAir = false))
+    assert( ! prio(isExcludedAir = true))
+    assert( ! prio(isDragoon = false))
+  }
+
   test("building stickiness holds only for a valid hittable building with no combat near") {
     assert(Target.buildingStickinessTiles == 15.0)
     assert(Target.buildingStickinessApplies(isBuilding = true, isEnemy = true, valid = true, canAttack = true, targetWithinRadius = true, combatNear = false))

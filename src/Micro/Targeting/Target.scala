@@ -4,6 +4,7 @@ import Lifecycle.With
 import Mathematics.Maff
 import Micro.Targeting.FiltersRequired.{TargetFilterAntiAir, TargetFilterCanAttack, TargetFilterEnemy, TargetFilterFocus, TargetFilterGroundPath, TargetFilterMissing, TargetFilterOverlord, TargetFilterReaver, TargetFilterRush, TargetFilterScourge, TargetFilterStayCloaked, TargetFilterType, TargetFilterVsTank, TargetFilterVulture, TargetFilterWallBust}
 import Micro.Targeting.FiltersSituational.TargetFilterWhitelist
+import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitClasses.UnitClass
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import ProxyBwapi.UnitTracking.AliveEnemyTargets
@@ -42,6 +43,36 @@ object Target {
   /** Point-blank defense kernel (pure numbers for the suite). */
   def pointBlankDefense(distPx: Double, isPointBlankDefense: Boolean): Boolean =
     isPointBlankDefense && distPx <= pointBlankDefenseTiles * 32.0
+
+  /** Dragoon air-priority HP line (owner order 2026-12-30):
+    * at/above this total HP (HP+shields) air targets outrank
+    * every ground stratum. */
+  val dragoonAirPriorityMinTotalHp: Int = 40
+
+  /** Dragoon air-priority band bonus, in pixels: half a tile
+    * past weapon range (minimally out-of-range air still wins
+    * the designation - the approach closes the last pixels). */
+  val dragoonAirPriorityBonusPx: Double = 16.0
+
+  /** Dragoon air-priority kernel (pure flags for the suite):
+    * healthy dragoon, air target outside the excluded set
+    * (Interceptor/Overlord), edge distance inside weapon
+    * range + the half-tile bonus. */
+  def dragoonAirPriorityApplies(isDragoon: Boolean, totalHp: Int, isAir: Boolean, isExcludedAir: Boolean, edgeDistPx: Double, rangePx: Double): Boolean =
+    isDragoon && totalHp >= dragoonAirPriorityMinTotalHp && isAir && ! isExcludedAir &&
+      edgeDistPx <= rangePx + dragoonAirPriorityBonusPx
+
+  /** Dragoon air band (seam): tracked enemies passing the
+    * kernel for this attacker (excluded air = Interceptor /
+    * Overlord, owned by their own filters). */
+  private def dragoonAirBand(attacker: FriendlyUnitInfo, pool: Iterable[UnitInfo]): Seq[UnitInfo] =
+    pool.filter(t => dragoonAirPriorityApplies(
+      isDragoon = Protoss.Dragoon(attacker),
+      totalHp = attacker.totalHp,
+      isAir = t.flying,
+      isExcludedAir = Protoss.Interceptor(t) || Zerg.Overlord(t),
+      edgeDistPx = attacker.pixelDistanceEdge(t),
+      rangePx = attacker.pixelRangeAgainst(t))).toSeq
 
   /** Point-blank threat classes (pure class kernel for the suite):
     * buildings that threaten this attacker's altitude - ground
@@ -125,7 +156,11 @@ object Target {
         (true, matchups.view.filter(hasCombatPriority).filter(attacker.inRangeToAttack)),
         (true, closeDefense.view.filter(attacker.inRangeToAttack))),
       Seq.empty)
-    val strataUnfiltered = strataUnfilteredInRange ++ Seq(
+    val airStratum =
+      if (Protoss.Dragoon(attacker) && attacker.totalHp >= dragoonAirPriorityMinTotalHp)
+        Seq((true, dragoonAirBand(attacker, matchups)))
+      else Seq.empty
+    val strataUnfiltered = airStratum ++ strataUnfilteredInRange ++ Seq(
       (true, ?(engaged, assigned.view.filter(hasCombatPriority).filter(acceleratesDemise(attacker, _)), Seq.empty)),
       (true, ?(engaged, assigned.view.filter(hasCombatPriority),                                        Seq.empty)),
       (false, assigned),
@@ -148,6 +183,15 @@ object Target {
     val closeDefense  = matchups.filter(t => pointBlankDefense(attacker.pixelDistanceEdge(t).toDouble, isPointBlankThreat(t.unitClass, attacker.flying)))
     val targetInRange = attacker.matchups.targetsInRange.exists(hasCombatPriority) || closeDefense.exists(attacker.inRangeToAttack)
     var output: Option[UnitInfo] = None
+    // Dragoon air priority (owner order 2026-12-30): a healthy
+    // dragoon (40+ total HP) designates an in-band air target
+    // before every ground stratum - air units are the
+    // dangerous, expensive kills. Runs ahead of targetInRange:
+    // the +0.5-tile band can hold the only available target.
+    if (Protoss.Dragoon(attacker) && attacker.totalHp >= dragoonAirPriorityMinTotalHp) {
+      output = bestInStratum(attacker, dragoonAirBand(attacker, matchups), allFilters, rankByScore = true, requireCombatPriority = false, requireInRange = false, requireAcceleratesDemise = false)
+      if (output.isDefined) return output
+    }
     if (targetInRange) {
       // Point-blank defense first: prefiltered by class+distance
       // (Creep Colonies included), so no combat-priority term is needed.
