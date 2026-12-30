@@ -13,11 +13,13 @@ object Unstick extends Action {
     * switching) without firing - measured counters on 8Drag rose
     * on moving hulls, and the stop() then interrupted the maneuver
     * (the visible Idle->Unstick->lurch). A wedged unit by definition
-    * has not changed position; require nine still frames so the
-    * stop only ever fires on a genuinely wedged hull. The move
+    * has not changed position; require twelve still frames so the
+    * stop only ever fires on a genuinely wedged hull (owner order
+    * 2026-12-30: any position change inside the last twelve
+    * frames means maneuvering, never wedged). The move
     * counter already implies 24 still frames, so true wedges are
     * unaffected. */
-  val wedgeWindowFrames: Int = 9
+  val wedgeWindowFrames: Int = 12
 
   /** Pure wedge predicate (suite-pinned): stuck AND still AND not
     * merely queued behind a friendly hull (owner order 2026-12-26,

@@ -5,7 +5,10 @@ import org.scalatest.funsuite.AnyFunSuite
 class UnstickSuite extends AnyFunSuite {
 
   test("unstick fires only on a genuinely wedged hull: stuck and still") {
-    assert(Unstick.wedgeWindowFrames == 9)
+    // Owner order 2026-12-30: twelve-frame stillness window -
+    // any position change inside the last twelve frames means
+    // the hull is maneuvering, never wedged.
+    assert(Unstick.wedgeWindowFrames == 12)
     // stuck detector quiet: never
     assert( ! Unstick.isWedged(seeminglyStuck = false, movedRecently = false))
     assert( ! Unstick.isWedged(seeminglyStuck = false, movedRecently = true))
