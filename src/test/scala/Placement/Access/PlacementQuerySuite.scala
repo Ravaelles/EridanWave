@@ -21,4 +21,17 @@ class PlacementQuerySuite extends AnyFunSuite {
     query.requireFar(anchor, 5)
     assert(query.requirements.farTiles == Seq((anchor, 4), (anchor, 5)))
   }
+
+  test("euclidean keep-offs accumulate and judge by true distance (owner order 2026-12-30)") {
+    // Base-defense cannons stand at least 5.5 tiles apart: a
+    // diagonal pair 5.83 tiles apart (5,3) passes, 5.0 flat fails.
+    val query = new PlacementQuery()
+    val anchor = Tile(10, 10)
+    query.requireFarEuclidean(anchor, 5.5)
+    assert(query.requirements.farEuclideanTiles == Seq((anchor, 5.5)))
+    assert(PlacementQueryParameters.euclideanFarEnough(5.5, 5.5))
+    assert(PlacementQueryParameters.euclideanFarEnough(5.83, 5.5))
+    assert( ! PlacementQueryParameters.euclideanFarEnough(5.49, 5.5))
+    assert( ! PlacementQueryParameters.euclideanFarEnough(5.0, 5.5))
+  }
 }

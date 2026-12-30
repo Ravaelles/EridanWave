@@ -52,4 +52,26 @@ class EmergencyCannonExtenderSuite extends AnyFunSuite {
     assert(EmergencyCannonExtender.pickCannonTile(Seq((near, 3.0, 1.0))).isEmpty)
     assert(EmergencyCannonExtender.pickCannonTile(Seq.empty).isEmpty)
   }
+
+  test("a worker shot by enemy air inside fifteen tiles of a base calls the cannon (owner order 2026-12-30)") {
+    assert(EmergencyCannonExtender.airAttackThreatTiles == 15.0)
+    assert(EmergencyCannonExtender.airAttackThreatensBase(14.9))
+    assert( ! EmergencyCannonExtender.airAttackThreatensBase(15.0))
+    def applies(damaged: Boolean = true, airInRange: Boolean = true, dist: Double = 10.0): Boolean =
+      EmergencyCannonExtender.airAttackApplies(damaged, airInRange, dist)
+    assert(applies())
+    assert( ! applies(damaged = false))
+    assert( ! applies(airInRange = false))
+    assert( ! applies(dist = 15.0))
+    assert( ! applies(dist = 40.0))
+  }
+
+  test("the air-response pick hugs the attacked spot") {
+    val a = Tile(10, 10)
+    val b = Tile(20, 20)
+    val c = Tile(12, 10)
+    val candidates = Seq((a, 3.0), (b, 9.0), (c, 1.0))
+    assert(EmergencyCannonExtender.pickClosestTile(candidates).contains(c))
+    assert(EmergencyCannonExtender.pickClosestTile(Seq.empty).isEmpty)
+  }
 }

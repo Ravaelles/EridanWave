@@ -44,6 +44,7 @@ class PlacementQuery {
     requirements.base     = Seq.empty
     requirements.tile     = Seq.empty
     requirements.farTiles = Seq.empty
+    requirements.farEuclideanTiles = Seq.empty
     preferences.width     = requirements.width
     preferences.height    = requirements.height
     preferences.building  = Some(building)
@@ -53,6 +54,7 @@ class PlacementQuery {
     preferences.base      = With.geography.ourBases
     preferences.tile      = Seq.empty
     preferences.farTiles  = Seq.empty
+    preferences.farEuclideanTiles = Seq.empty
 
     if (Seq(Terran.Barracks, Terran.Factory, Protoss.Gateway, Protoss.RoboticsFacility).contains(building)) {
       preferences.labelYes = preferences.labelYes :+ PlaceLabels.GroundProduction
@@ -116,6 +118,7 @@ class PlacementQuery {
   def requireBase         (value: Base*)        : PlacementQuery = { requirements.base      = value;        this }
   def requireTile         (value: Tile*)        : PlacementQuery = { requirements.tile      = value;        this }
   def requireFar          (value: Tile, tiles: Int): PlacementQuery = { requirements.farTiles = requirements.farTiles :+ (value, tiles); this }
+  def requireFarEuclidean (value: Tile, tiles: Double): PlacementQuery = { requirements.farEuclideanTiles = requirements.farEuclideanTiles :+ (value, tiles); this }
   def preferWidth         (value: Int)          : PlacementQuery = { preferences.width      = Some(value);  this }
   def preferHeight        (value: Int)          : PlacementQuery = { preferences.height     = Some(value);  this }
   def preferBuilding      (value: UnitClass)    : PlacementQuery = { preferences.building   = Some(value);  this }

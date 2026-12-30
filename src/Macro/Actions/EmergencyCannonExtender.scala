@@ -2,7 +2,7 @@ package Macro.Actions
 
 import Lifecycle.With
 import Mathematics.Maff
-import Mathematics.Points.Tile
+import Mathematics.Points.{Pixel, Tile}
 import Placement.Access.PlacementQuery
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitClasses.UnitClass
@@ -30,6 +30,20 @@ import Utilities.UnitFilters.IsWorker
  * games with neither Forge nor Robotics). Once an Observatory
  * stands, the observer path owns detection and this extender
  * stands down.
+ *
+ * Air branch (owner order 2026-12-30, PvT Wraith at the mineral
+ * line): a worker damaged within the same window with an enemy
+ * flyer in weapon range of it, inside fifteen ground tiles of
+ * a base, calls one reinforcement cannon onto a powered
+ * foundation hugging the attacked spot - the standing air floor
+ * built its cannons in the wrong place and the line kept
+ * bleeding beside them. Detection does not stand this branch
+ * down (an Observatory does nothing to a Wraith); the
+ * natural-base standing cap does not bind it either (that cap
+ * guards floor spending, not a line under fire), while the
+ * hard per-base ceiling and the affordability gate do. Every
+ * cannon this object places also stands at least
+ * cannonSpacingTiles from the base's existing cannons.
  *
  * Pure kernels beside the caller; the seam reads live game state
  * (rule 43) and issues through the normal MacroSim request
@@ -79,19 +93,59 @@ object EmergencyCannonExtender extends MacroActions {
       .reduceOption((a, b) => if (a._3 <= b._3) a else b)
       .map(_._1)
 
+  /** Air-attack threat radius, in ground tiles (owner order
+    * 2026-12-30): an enemy flyer shooting our workers inside
+    * this radius of a base heart is a base attack, not a
+    * fly-by. */
+  val airAttackThreatTiles: Double = 15.0
+
+  /** Air-threat read (pure tiles for the suite). */
+  def airAttackThreatensBase(distToBaseTiles: Double): Boolean =
+    distToBaseTiles < airAttackThreatTiles
+
+  /** Air-response kernel (pure flags for the suite): worker
+    * damaged inside the recent-attack window, an enemy air unit
+    * in weapon range of it, and the hit inside the threat
+    * radius of the base. */
+  def airAttackApplies(workerDamagedRecently: Boolean, enemyAirInRange: Boolean, distToBaseTiles: Double): Boolean =
+    workerDamagedRecently && enemyAirInRange && airAttackThreatensBase(distToBaseTiles)
+
+  /** Closest-candidate pick (pure tiles for the suite): the
+    * foundation nearest the attacked spot (distance arrives
+    * precomputed by the seam). */
+  def pickClosestTile(candidates: Seq[(Tile, Double)]): Option[Tile] =
+    candidates.view
+      .reduceOption((a, b) => if (a._2 <= b._2) a else b)
+      .map(_._1)
+
   def run(): Unit = {
     if ( ! With.self.isProtoss || With.umsMode) return
+
+    val bases = With.geography.ourBases
+    if (bases.isEmpty) return
+
+    // DT branch stands down once an Observatory is STARTED
+    // (owner order 2026-12-30): the warp completes faster than
+    // a Forge plus cannon ring could be ordered, built and
+    // powered - paying for both detection paths on a confirmed
+    // DT sighting is the waste. A cancelled/destroyed
+    // Observatory drops have() back to false and the branch
+    // resumes on its own gates. The air branch below is NOT
+    // stood down: detection does nothing to a Wraith.
+    if ( ! have(Protoss.Observatory)) runDtExtension(bases)
+    runAirExtension(bases)
+  }
+
+  /** DT camper response (owner order 2026-12-26): one cannon in
+    * the ring around the blade nearest a base, under the
+    * affordability and per-base ceiling gates. */
+  private def runDtExtension(bases: Seq[Information.Geography.Types.Base]): Unit = {
     // Stand down once an Observatory is STARTED (owner order
     // 2026-12-30): the warp completes faster than a Forge plus
     // cannon ring could be ordered, built and powered - paying
     // for both detection paths on a confirmed DT sighting is
     // the waste. A cancelled/destroyed Observatory drops have()
     // back to false and the extender resumes on its own gates.
-    if (have(Protoss.Observatory)) return
-
-    val bases = With.geography.ourBases
-    if (bases.isEmpty) return
-
     // Nearest remembered blade to any of our bases (fog counts:
     // likelyStillThere includes the camp spot we scouted once),
     // with the threatened base it camps.
@@ -140,6 +194,10 @@ object EmergencyCannonExtender extends MacroActions {
     // foundation in the ring: no order this frame.
     val center = Maff.centroid(attacked)
     val probe = new PlacementQuery(Protoss.PhotonCannon).requireBase(threatenedBase)
+    // Cannon spacing (owner order 2026-12-30): the ring pick also
+    // stands clear of this base's existing cannons.
+    threatenedBase.ourUnits.view.filter(Protoss.PhotonCannon(_)).foreach(cannon =>
+      probe.requireFarEuclidean(cannon.tileTopLeft, cannonSpacingTiles))
     val candidates = With.placement.get(Protoss.PhotonCannon).view
       .filter(f => probe.accept(f) && inCannonRing(f.tile.center.pixelDistance(dt.pixel) * Maff.inv32))
       .map(f =>
@@ -173,11 +231,99 @@ object EmergencyCannonExtender extends MacroActions {
     if (effective > 0) BuildDefense(effective, Protoss.PhotonCannon, cannonQuery)
   }
 
+
+  /** Air-attack response (owner order 2026-12-30): enemy air
+    * shooting our workers at a base calls one reinforcement
+    * cannon onto a powered foundation hugging the attack spot,
+    * at least cannonSpacingTiles clear of the base's existing
+    * cannons. Reactive defense: the natural-base standing cap
+    * (MacroCounting.naturalCannonTargetCap) guards floor
+    * spending, not a line under fire, so it does not bind here;
+    * affordability and the hard per-base ceiling do. */
+  private def runAirExtension(bases: Seq[Information.Geography.Types.Base]): Unit = {
+    val airAttackers = With.units.enemy.view
+      .filter(e => e.alive && e.likelyStillThere && e.unitClass.isFlyer && e.unitClass.attacksGround)
+      .toSeq
+    if (airAttackers.isEmpty) return
+
+    // Workers damaged inside the window with an air attacker in
+    // weapon range of them (attribution by geometry: the flyer
+    // that can hit this worker right now, cloaked Wraiths in
+    // the remembered pool included).
+    val candidates = With.units.ours.view
+      .filter(u => u.alive && IsWorker(u)
+        && attackedRecently(With.framesSince(u.lastFrameTakingDamage))
+        && airAttackers.exists(_.inRangeToAttack(u)))
+      .toSeq
+    if (candidates.isEmpty) return
+
+    // Nearest (worker, base) pair under fire selects the base;
+    // the kernel's radius term then judges it.
+    val nearest = candidates.view
+      .flatMap(worker => bases.view.map(base =>
+        (worker, base, worker.tile.groundTiles(base.heart.center).toDouble)))
+      .reduceOption((a, b) => if (a._3 <= b._3) a else b)
+      .getOrElse(return)
+    if ( ! airAttackApplies(
+          workerDamagedRecently = true,
+          enemyAirInRange = true,
+          distToBaseTiles = nearest._3)) return
+    val threatenedBase = nearest._2
+
+    val attacked = candidates.view
+      .filter(u => airAttackThreatensBase(u.tile.groundTiles(threatenedBase.heart.center).toDouble))
+      .map(_.pixel)
+      .toSeq
+    if (attacked.isEmpty) return
+
+    val cannonsInProduction = threatenedBase.ourUnits.count(u => Protoss.PhotonCannon(u) && ! u.complete)
+    if ( ! affordable(With.self.minerals, cannonsInProduction)) return
+
+    val cannonsAtBase = threatenedBase.ourUnits.count(Protoss.PhotonCannon)
+    if (cannonSlotsLeft(cannonsAtBase) <= 0) return
+
+    // Same foundation intersection as the DT branch: the
+    // placement system's own accepted cannon foundations for
+    // this base, cannon-spacing filtered, powered preferred.
+    val center = Maff.centroid(attacked)
+    val probe = new PlacementQuery(Protoss.PhotonCannon).requireBase(threatenedBase)
+    threatenedBase.ourUnits.view.filter(Protoss.PhotonCannon(_)).foreach(cannon =>
+      probe.requireFarEuclidean(cannon.tileTopLeft, cannonSpacingTiles))
+    val foundationCandidates = With.placement.get(Protoss.PhotonCannon).view
+      .filter(probe.accept)
+      .map(f => (f.tile, f.tile.center.pixelDistance(center) * Maff.inv32, powered(f)))
+      .toSeq
+    val poweredPick = pickClosestTile(foundationCandidates.view.filter(_._3).map(c => (c._1, c._2)).toSeq)
+    val fallbackPick = pickClosestTile(foundationCandidates.map(c => (c._1, c._2)))
+    // Anti-jitter remembered pick, same discipline as the DT
+    // ring: sticks per threatened base while it stays a valid
+    // candidate, re-picks when the spot or the base changes.
+    val chosen =
+      if (rememberedAirBaseHeart.contains(threatenedBase.heart.center))
+        rememberedAirTile.filter(t => foundationCandidates.exists(_._1 == t))
+      else None
+    val cannonTile = chosen.orElse(poweredPick).orElse(fallbackPick).getOrElse(return)
+    rememberedAirBaseHeart = Some(threatenedBase.heart.center)
+    rememberedAirTile = Some(cannonTile)
+    val cannonPowered = foundationCandidates.view.exists(c => c._1 == cannonTile && c._3)
+    val cannonQuery = (cls: UnitClass) =>
+      if (cls == Protoss.PhotonCannon && cannonPowered)
+        new PlacementQuery(cls).requireTile(cannonTile)
+      else new PlacementQuery(cls).preferTile(cannonTile)
+    val effective = cannonQuantityForQuery(1, Protoss.PhotonCannon, cannonQuery(Protoss.PhotonCannon))
+    if (effective > 0) BuildDefense(effective, Protoss.PhotonCannon, cannonQuery)
+  }
+
   // Remembered ring pick (single camper processed per run - the
   // nearest threatening blade; revalidated against live candidates
   // every frame before reuse).
   private var rememberedDtId: Int = -1
   private var rememberedTile: Option[Tile] = None
+
+  // Remembered air-response pick (single threatened base per
+  // run; revalidated against live candidates every frame).
+  private var rememberedAirBaseHeart: Option[Pixel] = None
+  private var rememberedAirTile: Option[Tile] = None
 
   /** Per-game reset (review fix M14): wired into CherryVis.initialize
     * with the other memos - a stale pick must not survive into the
@@ -185,6 +331,8 @@ object EmergencyCannonExtender extends MacroActions {
   def reset(): Unit = {
     rememberedDtId = -1
     rememberedTile = None
+    rememberedAirBaseHeart = None
+    rememberedAirTile = None
   }
 
   /** Powered read (seam): every footprint tile of the foundation

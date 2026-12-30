@@ -20,6 +20,10 @@ class PlacementQueryParameters {
   // Keep-off anchors (choke centers): every entry bans the
   // Chebyshev disc below its radius, same cheap metric as nearTile.
   var farTiles  : Seq[(Tile, Int)]  = Seq.empty
+  // Euclidean keep-offs (owner order 2026-12-30): true center
+  // distances - base-defense cannons stand at least 5.5 tiles
+  // apart, a fractional line the Chebyshev disc cannot draw.
+  var farEuclideanTiles: Seq[(Tile, Double)] = Seq.empty
 
   private def repr[T](name: String, values: Iterable[T]): String = if (values.isEmpty) "" else f"$name(${values.mkString(" ")})"
   override def toString: String = f"PQP: ${repr("Width", width)} ${repr("Height", height)} ${repr("Bldg", building)} ${repr("Yes", labelYes)} ${repr("No", labelNo)} ${repr("Zone", zone)} ${repr("Base", base)} ${repr("Tile", tile)}".replaceAll("  ", " ")
@@ -42,6 +46,7 @@ class PlacementQueryParameters {
     if ( ! tile.forall(otherParameters.tile.contains))          return false
     if ( ! otherParameters.tile.forall(tile.contains))          return false
     if (farTiles != otherParameters.farTiles)                   return false
+    if (farEuclideanTiles != otherParameters.farEuclideanTiles) return false
 
     true
   }
@@ -176,9 +181,14 @@ class PlacementQueryParameters {
   // queries and no pathfinding cost in the per-frame placement sweep.
   // Wall-ins, town halls and gas are exempt (see farBanApplies).
   protected def acceptFar(foundation: Foundation): Boolean =
-    ! PlacementQueryParameters.farBanApplies(labelYes, building) || farTiles.forall {
-      case (anchor, tiles) => PlacementQueryParameters.farEnough(foundation.tile.tileDistanceChebyshev(anchor), tiles)
-    }
+    ! PlacementQueryParameters.farBanApplies(labelYes, building) || (
+      farTiles.forall {
+        case (anchor, tiles) => PlacementQueryParameters.farEnough(foundation.tile.tileDistanceChebyshev(anchor), tiles)
+      }
+      && farEuclideanTiles.forall {
+        case (anchor, tiles) => PlacementQueryParameters.euclideanFarEnough(
+          foundation.tile.center.pixelDistance(anchor.center) * Maff.inv32, tiles)
+      })
 
   def accept(foundation: Foundation): Boolean = (
     acceptWidth(foundation)
@@ -210,6 +220,11 @@ object PlacementQueryParameters {
   /** Keep-off boundary (pure kernel for the suite): a foundation
     * at least minimumTiles (Chebyshev) from the anchor is far enough. */
   def farEnough(distanceTiles: Int, minimumTiles: Int): Boolean =
+    distanceTiles >= minimumTiles
+
+  /** Euclidean keep-off boundary (pure kernel for the suite):
+    * true center distance in tiles against a fractional line. */
+  def euclideanFarEnough(distanceTiles: Double, minimumTiles: Double): Boolean =
     distanceTiles >= minimumTiles
 
   /** Whether the choke keep-off binds this query at all (pure kernel

@@ -187,10 +187,23 @@ trait MacroActions extends MacroCounting {
     // clamp bounds the total (cannonTotalClamped), never the slots
     // left (review fix: slots-left clamping starved want-6-over-2
     // to one order and want-4-over-3 to none).
-    def query(unitClass: UnitClass) = new PlacementQuery(unitClass)
-      .requireBase(base)
-      .requireLabelYes(PlaceLabels.Defensive)
-      .preferLabelYes(labels: _*)
+    def query(unitClass: UnitClass) = {
+      val placementQuery = new PlacementQuery(unitClass)
+        .requireBase(base)
+        .requireLabelYes(PlaceLabels.Defensive)
+        .preferLabelYes(labels: _*)
+      // Cannon spacing (owner order 2026-12-30): a new cannon at
+      // this base stands at least cannonSpacingTiles (true
+      // center distance) from every cannon already standing or
+      // rising here - coverage must spread, not fold onto one
+      // patch. Foundation acceptance only: acceptExisting still
+      // counts every physical cannon toward the desired total.
+      if (defenseClass == Protoss.PhotonCannon && unitClass == Protoss.PhotonCannon) {
+        base.ourUnits.view.filter(Protoss.PhotonCannon(_)).foreach(cannon =>
+          placementQuery.requireFarEuclidean(cannon.tileTopLeft, cannonSpacingTiles))
+      }
+      placementQuery
+    }
     // Natural cannon cap (owner order 2026-12-30): below 120
     // supply the natural desired total clamps to one cannon
     // however the request was computed (floor or plan calls).

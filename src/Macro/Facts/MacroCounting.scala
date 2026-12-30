@@ -529,6 +529,13 @@ trait MacroCounting {
     * the stacked criteria or plan requests say. */
   val maxCannonsPerBase: Int = 5
 
+  /** Base-defense cannon spacing (owner order 2026-12-30): two
+    * cannons protecting one base stand at least this many tiles
+    * apart (true center distance), so their coverage does not
+    * fold onto the same patch - the HaoPan/Frames pair built
+    * five tiles apart against vultures guarded one spot twice. */
+  val cannonSpacingTiles: Double = 5.5
+
   /** Remaining cannon slots at a base (pure count for the suite):
     * existing counts every physical cannon (complete or not). */
   def cannonSlotsLeft(existingCannons: Int): Int =

@@ -300,4 +300,8 @@ class MacroCountingSuite extends AnyFunSuite {
     assert(cap(target = 1) == 1)
     assert(cap(target = 0) == 0)
   }
+
+  test("base-defense cannons stand at least five and a half tiles apart (owner order 2026-12-30)") {
+    assert(MacroFacts.cannonSpacingTiles == 5.5)
+  }
 }
