@@ -111,14 +111,14 @@ trait CombatUnit {
       ?(unitClass == Terran.Bunker   && player.hasUpgrade(Terran.MarineRange),     32.0, 0.0) +
       ?(unitClass == Terran.Marine   && player.hasUpgrade(Terran.MarineRange),     32.0, 0.0) +
       ?(unitClass == Terran.Goliath  && player.hasUpgrade(Terran.GoliathAirRange), 96.0, 0.0) +
-      ?(unitClass == Protoss.Dragoon && player.hasUpgrade(Protoss.DragoonRange),   64.0, 0.0) +
+      ?(unitClass == Protoss.Dragoon && player.hasUpgrade(Protoss.DragoonRange),   CombatUnit.singularityRangeBonusPx, 0.0) +
       ?(unitClass == Zerg.Hydralisk  && player.hasUpgrade(Zerg.HydraliskRange),    32.0, 0.0))
   @inline def pixelRangeGround: Double = pixelRangeGroundCache()
   private val pixelRangeGroundCache = new Cache(() =>
     unitClass.pixelRangeGround +
       ?(unitClass == Terran.Bunker   && player.hasUpgrade(Terran.MarineRange),   32.0, 0.0) +
       ?(unitClass == Terran.Marine   && player.hasUpgrade(Terran.MarineRange),   32.0, 0.0) +
-      ?(unitClass == Protoss.Dragoon && player.hasUpgrade(Protoss.DragoonRange), 64.0, 0.0) +
+      ?(unitClass == Protoss.Dragoon && player.hasUpgrade(Protoss.DragoonRange), CombatUnit.singularityRangeBonusPx, 0.0) +
       ?(unitClass == Zerg.Hydralisk  && player.hasUpgrade(Zerg.HydraliskRange),  32.0, 0.0))
   @inline final def pixelRangeMin: Double = unitClass.groundMinRangeRaw
   @inline final def pixelRangeMax: Double = Math.max(pixelRangeAir, pixelRangeGround)
@@ -346,6 +346,11 @@ trait CombatUnit {
 
 object CombatUnit {
 
+  /** Singularity Charge range bonus, in pixels (single home):
+    * the dragoon-range additions in the caches above and the
+    * melee-leash no-Singularity discount both derive from it. */
+  val singularityRangeBonusPx: Double = 64.0
+
   /** Critically wounded hull (owner order, wounded-shuttle survival):
     * shields nearly gone by both measures - at most 30 shield points
     * left AND at least 40 points of shield wound. Pure numbers for
@@ -399,11 +404,19 @@ object CombatUnit {
   val vultureFormationBanRadiusTiles: Double = 13.0
   val vultureFormationBanMinCombatEval: Double = 0.4
 
+  /** Ban release line (review fix): once latched, the ban holds
+    * until the local eval falls below this - the 0.4/0.3 band
+    * keeps station reads from flapping slot<->terminus on
+    * eval jitter at the edge. */
+  val vultureFormationBanReleaseEval: Double = 0.3
+
   /** Formation-ban kernel (pure numbers for the suite): at
     * least one vulture inside the radius, zero other land
-    * combat units inside it, eval at or past the floor. */
-  def onlyVulturesNearbyApplies(combatEval: Double, vulturesInRadius: Int, otherLandCombatInRadius: Int): Boolean =
-    combatEval >= vultureFormationBanMinCombatEval &&
-      vulturesInRadius >= 1 &&
-      otherLandCombatInRadius == 0
+    * combat units (static defense counts as other) inside it,
+    * eval at or past the enter floor - or, while latched, at
+    * or past the release line. */
+  def onlyVulturesNearbyApplies(combatEval: Double, vulturesInRadius: Int, otherLandCombatInRadius: Int, latched: Boolean): Boolean =
+    vulturesInRadius >= 1 && otherLandCombatInRadius == 0 &&
+      (if (latched) combatEval >= vultureFormationBanReleaseEval
+       else combatEval >= vultureFormationBanMinCombatEval)
 }

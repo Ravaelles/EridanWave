@@ -331,6 +331,8 @@ object CherryVis {
     Micro.Actions.Combat.Tactics.DuelCommit.reset()
     Micro.Actions.Protoss.BeScout.reset()
     Micro.Actions.Protoss.BeDarkTemplar.reset()
+    Micro.Formation.FormationExempt.reset()
+    Micro.Actions.Basic.Unstick.reset()
     Micro.Actions.Protoss.Corsair.BeCorsair.reset()
     Micro.Actions.Protoss.BeArbiter.reset()
     Debugging.ErrorLedger.reset()

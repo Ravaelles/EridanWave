@@ -43,11 +43,15 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   var breakFormationToAttack: Boolean = _
   var trapped               : Boolean = _
   private var fleeStartFrame: Int = Int.MinValue
-  // Slot-stick wait tracking (owner order 2026-12-30): last frame
-  // an enemy stood inside the slot-stick band, and the frame this
-  // hull first read dressed-and-waiting (station reached, no
-  // enemy in band) - the timeout releases the stick to charge.
-  private var lastEnemyInBandFrame: Int = Int.MinValue
+  // Slot-stick wait tracking (owner order 2026-12-30): the frame
+  // this hull first read dressed-and-waiting (station reached,
+  // no enemy in band) and the last frame the stick was actually
+  // evaluated - the timeout releases the stick to charge, and a
+  // gap wider than one frame reseeds the clock so a stale wait
+  // cannot release instantly on re-entry (review fix 2026-12-30:
+  // the getter is conditionally evaluated behind leash/slot
+  // branches, so unevaluated gaps must not spend the budget).
+  private var lastSlotEvalFrame: Int = Int.MinValue
   private var slotWaitStartFrame: Int = Int.MinValue
 
   /** Consecutive still frames ending now (pixel unchanged). */
@@ -240,14 +244,14 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   protected def slotHoldUntilContactNow : Boolean = {
     if (unit.unitClass.melee || unit.formationEngage.isEmpty) false
     else {
+      if (lastSlotEvalFrame != Int.MinValue && With.frame - lastSlotEvalFrame > 1)
+        slotWaitStartFrame = Int.MinValue
+      lastSlotEvalFrame = With.frame
       val nearest = Maff.minBy(unit.matchups.enemies.view.filter(e => e.alive && unit.canAttack(e)))(e => unit.pixelDistanceEdge(e))
       val edgePx = nearest.map(unit.pixelDistanceEdge(_)).getOrElse(Double.PositiveInfinity)
       val rangePx = nearest.map(unit.pixelRangeAgainst(_)).getOrElse(0.0)
       val inBand = edgePx <= rangePx + Combat.slotContactMarginPx
-      if (inBand) {
-        lastEnemyInBandFrame = With.frame
-        slotWaitStartFrame = Int.MinValue
-      }
+      if (inBand) slotWaitStartFrame = Int.MinValue
       // Dressed-wait clock (owner order 2026-12-30): only an
       // arrived hull (travel-arrival read on its station) spends
       // the timeout - a hull still walking to its slot is
@@ -273,9 +277,9 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     }
   }
   /** No-WalkToSlot seam (owner order 2026-12-30): live combat
-    * count + display ASU vintage (see kernel doc). */
+    * count + reliability-floored ASU vintage (see kernel doc). */
   protected def noWalkToSlotNow: Boolean =
-    Combat.noWalkToSlotApplies(PvZFightGate.combatUnits, Information.Battles.Army.strengthUnits)
+    Combat.noWalkToSlotApplies(PvZFightGate.combatUnits, Information.Battles.Army.strengthUnitsReliable)
 
   // One vintage per frame (review): latch, hold-posture and the
   // stand-downs all read the same sums within a frame instead of
@@ -613,6 +617,12 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // rescues the Flee branch).
       && unit.matchups.threatsInFrames(unit.unitClass.framesToPotshot + 9).nonEmpty
       && unit.matchups.threatsInFrames(unit.unitClass.framesToPotshot + 9).forall(_.isAny(Terran.Vulture, IsSpeedlot, Zerg.Zergling)))
+    // Zealot step-off precedence (review fix): ZealotKiteAway
+    // owns the wounded-and-cooling cycle ahead of Walk in
+    // dispatch; this Fallback transition covers the remaining
+    // case - ready, unwounded zealots potshot-stepping off
+    // speedling packs at parity. Different sub-questions, one
+    // frame owner by dispatch order.
     transition(Fallback,  unit.isAny(Protoss.Archon, Protoss.Zealot) && ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.crushHold(unit) && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
       && Combat.zealotFallbackApplies(
         speedlingsInRange = unit.matchups.targetsInRange.count(IsSpeedling),
@@ -798,7 +808,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // swinging in range is likewise exempt (it is fighting, not
     // stranded - mirrors zealot hold-back's in-range carve-out).
     if (Combat.crushFormationNow
-      || ! unit.unitClass.melee || ! unit.unitClass.isWarrior || Protoss.DarkTemplar(unit)
+      || ! unit.unitClass.melee || ! unit.unitClass.isWarrior || FormationExempt.brainOwned(unit)
       || unit.squad.exists(_.isInstanceOf[Tactic.Missions.MissionDrop])
       || unit.matchups.targetsInRange.exists(unit.canAttack)) false
     else Maff.minBy(Combat.livingDragoons)(d => unit.pixelDistanceEdge(d))
@@ -849,7 +859,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   protected def packLeash(): Boolean = {
     if (Combat.crushFormationNow
       || ! unit.unitClass.isWarrior || unit.unitClass.isWorker || unit.flying
-      || Protoss.DarkTemplar(unit) || Protoss.Reaver(unit)
+      || FormationExempt.brainOwned(unit) || Protoss.Reaver(unit)
       || unit.squad.exists(_.isInstanceOf[Tactic.Missions.MissionDrop])
       || unit.matchups.targetsInRange.exists(unit.canAttack)) false
     else unit.squad.flatMap(squad =>
@@ -899,15 +909,37 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     if ( ! Protoss.Dragoon(unit) || ! unit.canMove || unit.flying) false
     else target.exists(tank => {
       val edgeTiles = unit.pixelDistanceEdge(tank) * Maff.inv32
+      // Close-cap (review fix): the hug only preempts inside
+      // weapon reach plus the ground the hull covers while the
+      // gun cools - from farther out the ordinary approach owns
+      // the closing and slot discipline stands.
+      val closeCapTiles = (unit.pixelRangeAgainst(tank) + unit.topSpeed * unit.cooldownLeft) * Maff.inv32
       if ( ! tank.visible || ! Combat.tankHugApplies(
             isDragoon = true,
             targetIsSiegedTank = Terran.SiegeTankSieged(tank),
             cooldownLeft = unit.cooldownLeft,
-            edgeDistTiles = edgeTiles)) false
+            edgeDistTiles = edgeTiles,
+            maxEdgeTiles = closeCapTiles)) false
       else {
-        unit.agent.act("HugTank")
-        unit.agent.decision.set(tank.pixel)
-        Commander.move(unit)
+        // Act name TankHug, distinct from the FightOrFlee
+        // "HugTank" no-retreat verdict that shares the concept.
+        unit.agent.act("TankHug")
+        // Barrier routing (mirror of the leashes): a straight
+        // move wedges on cliffs/minerals short of the tank -
+        // route via tile-path waypoints when the direct road
+        // to a point one tile short of the tank is blocked.
+        val centerPx = unit.pixelDistanceCenter(tank.pixel)
+        val short = unit.pixel.project(tank.pixel, math.max(0.0, centerPx - 32.0))
+        if (Combat.walkNeedsTilePath(
+            destTraversable = short.traversableBy(unit),
+            travellingPx = unit.pixelDistanceTravelling(short),
+            centerPx = unit.pixelDistanceCenter(short))) {
+          unit.agent.decision.set(short)
+          MicroPathing.tryMovingAlongTilePath(unit, MicroPathing.getSneakyPath(unit))
+        } else {
+          unit.agent.decision.set(tank.pixel)
+          Commander.move(unit)
+        }
         true
       }
     })
@@ -981,7 +1013,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // their station IS the intent terminus, so slot naming would
     // label every march WalkToSlot - the march legs below still
     // move them, they just never log as dressing.
-    val headingToSlot = ! FormationExempt.formationExempt(unit) &&
+    val headingToSlot = ! unit.isFormationExempt &&
       unit.agent.station.pixel.exists(sp => unit.agent.destinationNext() == sp)
     if (Combat.crushFormationNow || noWalkToSlotNow) {
       // Crush march (owner order 2026-12-28; no-WalkToSlot gate
@@ -1662,7 +1694,8 @@ object Combat {
     * 2026-12-30): without Singularity Charge dragoon range is
     * two tiles shorter (192px vs 256px), so the leash bound
     * tightens by exactly that range difference. */
-  val meleeLeashNoSingularityDiscountTiles: Double = 2.0
+  val meleeLeashNoSingularityDiscountTiles: Double =
+    ProxyBwapi.UnitInfo.CombatUnit.singularityRangeBonusPx / 32.0
 
   /** Effective leash bound for the dragoon range actually
     * fielded (pure flag for the suite). */
@@ -1670,7 +1703,7 @@ object Combat {
     if (hasSingularityCharge) meleeLeashTiles else meleeLeashTiles - meleeLeashNoSingularityDiscountTiles
 
   def meleeLeashApplies(isMeleeWarrior: Boolean, distToNearestDragoonTiles: Double, dragoonCount: Int,
-                        hasSingularityCharge: Boolean = true): Boolean =
+                        hasSingularityCharge: Boolean): Boolean =
     isMeleeWarrior && ! distToNearestDragoonTiles.isInfinity &&
       dragoonCount >= meleeLeashMinDragoons &&
       distToNearestDragoonTiles > meleeLeashTilesFor(hasSingularityCharge) && distToNearestDragoonTiles <= meleeLeashMaxTiles
@@ -1718,13 +1751,17 @@ object Combat {
       Information.Battles.Army.strengthUnitsReliable, PvZFightGate.combatUnits)
 
   /** No-WalkToSlot lines (owner order 2026-12-30): at twenty or
-    * more combat units and display ArmyStrengthUnits 600+, the
-    * walk leg never dresses to slots and never stall-yields -
-    * the march goes straight at the terminus. Board vintage
-    * (strengthUnits, peak-aware) deliberately: this is the
-    * read the owner watches reach 600 while hulls still
-    * WalkToSlot at a choke; crushFormationNow above keeps its
-    * reliability-floored read for formation-break purposes. */
+    * more combat units and ArmyStrengthUnits 600+, the walk leg
+    * never dresses to slots and never stall-yields - the march
+    * goes straight at the terminus. Vintage corrected in review
+    * (2026-12-30): the seam first read the DISPLAY vintage,
+    * whose 600 is the never-scouted-foe sentinel - with twenty
+    * warriors and an unseen enemy the whole army took the crush
+    * branch (skipping both leashes) into undressed first
+    * contact, the measured disaster crushFormationNow's
+    * reliable read exists to prevent. The 600 line now rides
+    * the same reliability-floored vintage as crush; only the
+    * combat floor differs (20 here, the crush kernel's below). */
   val noWalkToSlotMinCombatUnits: Int = 20
   val noWalkToSlotMinArmyStrengthUnits: Double = 600.0
 
@@ -2223,10 +2260,11 @@ object Combat {
   /** Tank-hug kernel (pure numbers for the suite): dragoon,
     * sieged-tank target, gun cooling past the line, edges still
     * apart past touching distance. */
-  def tankHugApplies(isDragoon: Boolean, targetIsSiegedTank: Boolean, cooldownLeft: Int, edgeDistTiles: Double): Boolean =
+  def tankHugApplies(isDragoon: Boolean, targetIsSiegedTank: Boolean, cooldownLeft: Int, edgeDistTiles: Double, maxEdgeTiles: Double): Boolean =
     isDragoon && targetIsSiegedTank &&
       cooldownLeft > tankHugCooldownLine &&
-      edgeDistTiles > tankHugEdgeTiles
+      edgeDistTiles > tankHugEdgeTiles &&
+      edgeDistTiles <= maxEdgeTiles
 
   /** Available-shot pick (pure (id, edgePx) pairs for the suite,
     * owner order 2026-12-30): the nearest ready in-range enemy.

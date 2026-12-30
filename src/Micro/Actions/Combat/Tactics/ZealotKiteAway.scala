@@ -50,7 +50,11 @@ object ZealotKiteAway extends Action with UnitBehavior {
       isZealot = true,
       shieldWound = unit.shieldWound,
       cooldownLeft = unit.cooldownLeft,
-      zergMeleeInRange = unit.matchups.targetsInRange.exists(t => t.unitClass.isZerg && t.unitClass.melee))
+      // Victim-class split (review fix): only ground Zerg melee
+      // that can actually hit this zealot counts - Drones
+      // (workers) and flyers never trigger the step-off.
+      zergMeleeInRange = unit.matchups.targetsInRange.exists(t =>
+        t.unitClass.isZerg && t.unitClass.melee && ! t.flying && ! t.unitClass.isWorker && t.canAttack(unit)))
 
   override def perform(unit: FriendlyUnitInfo): Unit = {
     // Step off the pack: hard threat avoidance seeds the

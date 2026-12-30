@@ -2,6 +2,7 @@ package Micro.Formation
 
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.{CombatUnit, FriendlyUnitInfo}
+import Utilities.Latch
 
 /**
  * Formation exemptions (owner order 2026-12-30, BetaStar DT vs
@@ -18,7 +19,10 @@ import ProxyBwapi.UnitInfo.{CombatUnit, FriendlyUnitInfo}
  * Two verdicts, deliberately split:
  * - formationExempt: the hull reads no slot (Dark Templars
  *   always; any ground warrior staring down only Vultures
- *   inside thirteen tiles at eval 0.4+, CombatUnit kernel).
+ *   inside thirteen tiles at eval 0.4+, CombatUnit kernel,
+ *   latched to the 0.3 release line so station reads never
+ *   flap; Reavers excluded - their backline formation stands;
+ *   static defense counts as an "other" land combatant).
  *   Slot dressing, WalkToSlot naming and station fallbacks
  *   stand down for these hulls.
  * - brainOwned: the hull's own driver owns its survival
@@ -31,8 +35,7 @@ import ProxyBwapi.UnitInfo.{CombatUnit, FriendlyUnitInfo}
  *   still prices. Future driver-owned kinds join brainOwned
  *   when their driver pre-empts Combat the same way
  *   (observers and shuttles run their drivers ahead of the
- *   intent chain today and are not formation hulls; Reavers
- *   keep their backline formation and stay unexempt).
+ *   intent chain today and are not formation hulls).
  */
 object FormationExempt {
 
@@ -44,39 +47,58 @@ object FormationExempt {
   def brainOwnedApplies(isDarkTemplar: Boolean): Boolean =
     isDarkTemplar
 
-  /** Slot verdict (seam): Dark Templars always; ground
-    * warriors under the vulture-only ban while it reads. */
+  /** Slot verdict (seam): Dark Templars always (short-circuit,
+    * no scan); ground warriors under the vulture-only ban
+    * while it reads. Callers on hot paths read the per-frame
+    * cached FriendlyUnitInfo.isFormationExempt instead. */
   def formationExempt(unit: FriendlyUnitInfo): Boolean =
-    formationExemptApplies(Protoss.DarkTemplar(unit), onlyVulturesNearby(unit))
+    if (Protoss.DarkTemplar(unit)) true
+    else onlyVulturesNearby(unit)
 
   /** Driver-owned verdict (seam): Dark Templars today. */
   def brainOwned(unit: FriendlyUnitInfo): Boolean =
     brainOwnedApplies(Protoss.DarkTemplar(unit))
 
-  /** Vulture-only ban seam (owner order 2026-12-30): a ground
-    * warrior whose land combat enemies inside thirteen edge
-    * tiles are only Vultures (Spider Mines excluded from the
-    * count entirely) at local eval 0.4+ never reads a
-    * formation placement - it fights the pack directly
-    * instead of dressing to slots against it. Kernel in
+  // Vulture-ban latch (per hull): enters at the CombatUnit
+  // enter floor, holds to the release line - one state per
+  // hull, reset per game via CherryVis.initialize.
+  private val vultureLatch = new Latch
+
+  def reset(): Unit = vultureLatch.reset()
+
+  /** Vulture-only ban seam (owner order 2026-12-30, latched
+    * review fix): a ground warrior (Reavers excluded - their
+    * backline formation stands) whose land combat enemies
+    * inside thirteen edge tiles are only Vultures (Spider
+    * Mines excluded from the count entirely; static defense
+    * that shoots ground counts as an other) at local eval
+    * 0.4+ never reads a formation placement - latched until
+    * the eval falls under the 0.3 release line. Kernel in
     * CombatUnit. */
   private def onlyVulturesNearby(unit: FriendlyUnitInfo): Boolean = {
-    if ( ! unit.unitClass.isWarrior || unit.flying) false
-    else if (unit.combatEval() < CombatUnit.vultureFormationBanMinCombatEval) false
+    if ( ! unit.unitClass.isWarrior || unit.flying || Protoss.Reaver(unit)) false
     else {
-      val radiusPx = CombatUnit.vultureFormationBanRadiusTiles * 32.0
-      var vultures = 0
-      var others   = 0
-      val enemies  = unit.matchups.enemies.iterator
-      while (others == 0 && enemies.hasNext) {
-        val enemy = enemies.next()
-        if (enemy.alive && ! enemy.flying && enemy.unitClass.isWarrior
-          && ! Terran.SpiderMine(enemy) && unit.pixelDistanceEdge(enemy) <= radiusPx) {
-          if (Terran.Vulture(enemy)) vultures += 1
-          else others += 1
+      val evaluation = unit.combatEval()
+      if (evaluation < CombatUnit.vultureFormationBanReleaseEval)
+        vultureLatch(unit.id, fires = false, releases = true, initial = false)
+      else {
+        val radiusPx = CombatUnit.vultureFormationBanRadiusTiles * 32.0
+        var vultures = 0
+        var others   = 0
+        val enemies  = unit.matchups.enemies.iterator
+        while (others == 0 && enemies.hasNext) {
+          val enemy = enemies.next()
+          if (enemy.alive && ! enemy.flying && ! Terran.SpiderMine(enemy) &&
+            unit.pixelDistanceEdge(enemy) <= radiusPx) {
+            if (Terran.Vulture(enemy)) vultures += 1
+            else if (enemy.unitClass.isWarrior ||
+              (enemy.unitClass.isStaticDefense && enemy.unitClass.attacksGround)) others += 1
+          }
         }
+        val enter = CombatUnit.onlyVulturesNearbyApplies(evaluation, vultures, others, latched = false)
+        val hold  = CombatUnit.onlyVulturesNearbyApplies(evaluation, vultures, others, latched = true)
+        vultureLatch(unit.id, fires = enter, releases = ! hold, initial = false)
       }
-      CombatUnit.onlyVulturesNearbyApplies(unit.combatEval(), vultures, others)
     }
   }
 }

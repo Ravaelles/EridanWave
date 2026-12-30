@@ -35,14 +35,25 @@ object Unstick extends Action {
 
   private val lastUnstickFrameByUnit = scala.collection.mutable.HashMap.empty[Int, Int]
 
+  /** Per-game reset (review fix): wired into CherryVis.initialize
+    * with the other memos - stamps from a previous game in one
+    * JVM must not gate new hulls (ids recycle across games). */
+  def reset(): Unit = lastUnstickFrameByUnit.clear()
+
   /** Frames since this hull's last Unstick (seam): never-fired
     * and frame-restart (a stored stamp from a previous game in
     * this JVM reads as never) both report ready. */
   private def framesSinceLastUnstick(unit: FriendlyUnitInfo): Int =
     lastUnstickFrameByUnit.get(unit.id) match {
-      case Some(last) if last <= With.frame => With.frame - last
+      case Some(last) => framesSinceUnstickStamp(last, With.frame)
       case _ => Int.MaxValue
     }
+
+  /** Stamp age (pure frames for the suite): a stamp from a
+    * previous game in this JVM (frame restarted below the
+    * stamp) reads as never unstuck. */
+  def framesSinceUnstickStamp(lastStampFrame: Int, frame: Int): Int =
+    if (lastStampFrame <= frame) frame - lastStampFrame else Int.MaxValue
 
   /** Pure wedge predicate (suite-pinned): stuck AND still AND not
     * merely queued behind a friendly hull (owner order 2026-12-26,

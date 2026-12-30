@@ -112,7 +112,14 @@ final class FriendlyUnitInfo(base: bwapi.Unit, id: Int) extends BWAPICachedUnitP
   // the vulture-only ban. The squad-level formation still
   // exists and still counts the hull for arc sizing; this hull
   // just never reads a placement from it.
-  private def exemptFromFormations: Boolean = Micro.Formation.FormationExempt.formationExempt(this)
+  private def exemptFromFormations: Boolean = isFormationExempt
+
+  /** Per-frame formation-exemption verdict (review fix): the
+    * vulture-ban seam scans battle enemies - memoized one
+    * vintage per frame like combatEval, never rescanned per
+    * read. */
+  private val _isFormationExempt = new Cache(() => Micro.Formation.FormationExempt.formationExempt(this))
+  def isFormationExempt: Boolean = _isFormationExempt()
 
   def formationEngage     : Option[Formation]             =
     if (exemptFromFormations) None else squad.flatMap(_.formationEngage)

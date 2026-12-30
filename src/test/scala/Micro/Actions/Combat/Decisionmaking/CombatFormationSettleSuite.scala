@@ -589,8 +589,8 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // While the gun cools past seven frames the dragoon closes
     // on the tank instead of standing at max range trading
     // volleys from afar; at seven or fewer it stands and fires.
-    def hug(isDragoon: Boolean = true, sieged: Boolean = true, cooldown: Int = 30, edgeTiles: Double = 6.0): Boolean =
-      Combat.tankHugApplies(isDragoon, sieged, cooldown, edgeTiles)
+    def hug(isDragoon: Boolean = true, sieged: Boolean = true, cooldown: Int = 30, edgeTiles: Double = 6.0, maxEdge: Double = 99.0): Boolean =
+      Combat.tankHugApplies(isDragoon, sieged, cooldown, edgeTiles, maxEdge)
     assert(Combat.tankHugCooldownLine == 7)
     assert(Combat.tankHugEdgeTiles == 0.05)
     assert(hug())
@@ -602,5 +602,9 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(hug(edgeTiles = 0.06))
     assert( ! hug(sieged = false))
     assert( ! hug(isDragoon = false))
+    // Close cap (review fix): past weapon reach plus
+    // cooldown travel the ordinary approach owns the hull.
+    assert(hug(edgeTiles = 8.0, maxEdge = 8.0))
+    assert( ! hug(edgeTiles = 8.1, maxEdge = 8.0))
   }
 }

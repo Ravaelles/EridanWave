@@ -49,8 +49,8 @@ class CombatUnitSuite extends AnyFunSuite {
     // Land combat enemies inside thirteen tiles are only
     // Vultures (Spider Mines never count) and the hull's local
     // eval is at least 0.4: no slot dressing, fight them direct.
-    def ban(eval: Double = 0.4, vultures: Int = 2, others: Int = 0): Boolean =
-      CombatUnit.onlyVulturesNearbyApplies(eval, vultures, others)
+    def ban(eval: Double = 0.4, vultures: Int = 2, others: Int = 0, latched: Boolean = false): Boolean =
+      CombatUnit.onlyVulturesNearbyApplies(eval, vultures, others, latched)
     assert(CombatUnit.vultureFormationBanRadiusTiles == 13.0)
     assert(CombatUnit.vultureFormationBanMinCombatEval == 0.4)
     assert(ban())
@@ -59,5 +59,14 @@ class CombatUnitSuite extends AnyFunSuite {
     assert( ! ban(vultures = 0))
     assert( ! ban(others = 1))
     assert( ! ban(others = 3))
+    // Hysteresis (review fix): latched holds to the release
+    // line, unlatched still needs the enter floor.
+    assert(CombatUnit.vultureFormationBanReleaseEval == 0.3)
+    assert(ban(eval = 0.35, latched = true))
+    assert(ban(eval = 0.3, latched = true))
+    assert( ! ban(eval = 0.35))
+    assert( ! ban(eval = 0.29, latched = true))
+    assert( ! ban(eval = 0.35, vultures = 0, latched = true))
+    assert( ! ban(eval = 0.35, others = 1, latched = true))
   }
 }

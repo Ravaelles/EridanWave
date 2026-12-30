@@ -55,4 +55,10 @@ class UnstickSuite extends AnyFunSuite {
     // no destination vector (own pixel): never queued
     assert( ! Unstick.queuedBehindAlly(allyDx = 40.0, allyDy = 0.0, destDx = 0.0, destDy = 0.0))
   }
+
+  test("a stamp from a previous game's frames reads as never unstuck") {
+    assert(Unstick.framesSinceUnstickStamp(lastStampFrame = 100, frame = 250) == 150)
+    assert(Unstick.framesSinceUnstickStamp(lastStampFrame = 250, frame = 250) == 0)
+    assert(Unstick.framesSinceUnstickStamp(lastStampFrame = 9000, frame = 120) == Int.MaxValue)
+  }
 }
