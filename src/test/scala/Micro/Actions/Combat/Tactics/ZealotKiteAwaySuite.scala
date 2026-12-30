@@ -4,31 +4,31 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class ZealotKiteAwaySuite extends AnyFunSuite {
 
-  test("a wounded cooling zealot steps off an outnumbering ling pack; parity keeps trading (owner order 2026-12-29)") {
-    // Steamhammer PvZ trace GAME_D9280E88 f3925-4063: zealot #137
-    // Brawl-traded into >=4 lings and died standing through its
-    // cooldowns. The parity term is the shipped
-    // zealotFallbackApplies count rule (review fix: the old
-    // boolean hasLingThreat fired on a single ling contra the
-    // parity stand order - characterized, now flipped).
-    def kite(isZealot: Boolean = true, shieldWound: Int = 4, cooldownLeft: Int = 8,
-             speedlingsInRange: Int = 4, friendlyMelee: Int = 1): Boolean =
-      ZealotKiteAway.zealotKiteAwayApplies(isZealot, shieldWound, cooldownLeft, speedlingsInRange, friendlyMelee)
-    assert(ZealotKiteAway.minShieldWound == 4)
-    assert(ZealotKiteAway.minCooldownLeft == 8)
+  test("a wounded cooling zealot steps off Zerg melee - always, no parity term (owner order 2026-12-30)") {
+    // Steamhammer trace GAME_8000F733 unit 138: WalkToSlot ->
+    // Chase -> Retreat -> Brawl flicker, killed one ling at
+    // f6174, died f6190 never kiting. Third breakage of this
+    // leg: (1) the parity count term (speedlings >= 3 AND
+    // >= 2x friendly melee) almost never held in real
+    // skirmishes, (2) thresholds wound>=4/cooldown>=8 narrowed
+    // the window further, (3) the dispatch sat behind the Walk
+    // leg so Walk frames never evaluated it. Owner order now:
+    // cooldown >= 7 AND shieldWound > 0 against Zerg melee in
+    // range steps off - numbers do not matter, the step-off
+    // IS the trade cycle (swing, step, swing).
+    def kite(isZealot: Boolean = true, shieldWound: Int = 1, cooldownLeft: Int = 7,
+             zergMeleeInRange: Boolean = true): Boolean =
+      ZealotKiteAway.zealotKiteAwayApplies(isZealot, shieldWound, cooldownLeft, zergMeleeInRange)
+    assert(ZealotKiteAway.minShieldWound == 1)
+    assert(ZealotKiteAway.minCooldownLeft == 7)
     assert(kite())
     assert(kite(shieldWound = 60, cooldownLeft = 24))
-    assert(kite(speedlingsInRange = 3, friendlyMelee = 1))
-    assert(kite(speedlingsInRange = 4, friendlyMelee = 2))
-    // parity / single-ling: stand and trade (2v3 upgraded-ling precedent)
-    assert( ! kite(speedlingsInRange = 1))
-    assert( ! kite(speedlingsInRange = 3, friendlyMelee = 2))
-    assert( ! kite(speedlingsInRange = 2, friendlyMelee = 1))
-    // untouched shields or a ready swing: keep trading
-    assert( ! kite(shieldWound = 3))
+    // untouched shields or a nearly-ready swing: keep trading
     assert( ! kite(shieldWound = 0))
-    assert( ! kite(cooldownLeft = 7))
+    assert( ! kite(cooldownLeft = 6))
     assert( ! kite(cooldownLeft = 0))
+    // no Zerg melee in range: the leg never fires
+    assert( ! kite(zergMeleeInRange = false))
     // scope: our zealots only
     assert( ! kite(isZealot = false))
   }

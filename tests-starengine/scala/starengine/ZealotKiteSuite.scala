@@ -25,9 +25,11 @@ class ZealotKiteSuite extends AnyFunSuite with StarEngineSuite {
   override def tags: Map[String, Set[String]] =
     super.tags.map { case (n, s) => n -> (s + StarEngineTags.Zealot.name + StarEngineTags.Retreat.name) }
 
-  // kiteMode: 0 = never kite (Brawl control), 1 = pre-fix boolean
+  // kiteMode: 0 = never kite (Brawl control), 1 = boolean
   // kernel mirror (any ling in 64px), 2 = shipped kernel mirror
-  // (wound/cooldown + zealotFallbackApplies count term).
+  // (wound/cooldown + Zerg-melee-in-range term). The 2026-12-29
+  // parity-stand test was deleted with the parity contract
+  // (owner order 2026-12-30: kite always vs Zerg melee).
   private class ZealotPilot(kiteMode: Int) extends Pilot {
     var kiteFires = 0
 
@@ -40,8 +42,7 @@ class ZealotKiteSuite extends AnyFunSuite with StarEngineSuite {
           isZealot = true,
           shieldWound = wound,
           cooldownLeft = me.cooldownLeft,
-          speedlingsInRange = world.foes.count(f => f.alive && f.kind == Zerg.Zergling && me.dist(f) <= me.rangeAgainst(f)),
-          friendlyMelee = world.ours.count(b => b.alive && b.kind == Protoss.Zealot))
+          zergMeleeInRange = world.foes.exists(f => f.alive && f.kind == Zerg.Zergling && me.dist(f) <= me.rangeAgainst(f)))
         case _ => false
       }
       if (kite) {
@@ -104,39 +105,4 @@ class ZealotKiteSuite extends AnyFunSuite with StarEngineSuite {
       "the kiting zealot killed fewer lings than trading straight in")
   }
 
-  // Parity acceptance (review 2026-12-29 runner-up): UMS
-  // 2Zeal_v_LingUp geometry - 2 zealots vs 2 upgraded lings
-  // (the parity-suite precedent geometry, where standing wins
-  // in engine attrition; 2v3 focus-fire is engine-point-body
-  // pessimism both arms share). The shipped kernel's count
-  // term (2 < 3 minimum) keeps the zealots standing and
-  // trading; the pre-fix boolean control steps off every
-  // cycle and donates swing cadence.
-  test("at ling parity the zealots stand and trade - the count term holds the kite") {
-    def runParity(mode: Int): (Seq[Body], Seq[Body], Int) = {
-      val zealots = Seq(
-        new Body(Protoss.Zealot, 0.0, -40.0, Protoss.Zealot.maxTotalHealth),
-        new Body(Protoss.Zealot, 0.0, 40.0, Protoss.Zealot.maxTotalHealth))
-      val lings = Seq(-48.0, 48.0).map(dx => {
-        val ling = new Body(Zerg.Zergling, dx, 120.0, Zerg.Zergling.maxTotalHealth)
-        ling.upgrades = Map(UpgradeType.Zerg_Melee_Attacks -> 2, UpgradeType.Zerg_Carapace -> 1)
-        ling
-      })
-      val pilots = zealots.map(z => new ZealotPilot(mode))
-      val world = new World(zealots, lings,
-        zealots.zip(pilots).toMap ++ lings.map(l => l -> new LingPilot()).toMap, Seq.empty)
-      world.splitShields = true
-      while (world.frame < 3000 && zealots.exists(_.alive) && lings.exists(_.alive)) world.step()
-      (zealots, lings, pilots.map(_.kiteFires).sum)
-    }
-    val (treatedZealots, treatedLings, treatedKites) = runParity(2)
-    val (controlZealots, controlLings, controlKites) = runParity(1)
-    println(s"DIAG parity treated zealotsAlive=${treatedZealots.count(_.alive)} lingsAlive=${treatedLings.count(_.alive)} kites=$treatedKites " +
-      s"control zealotsAlive=${controlZealots.count(_.alive)} lingsAlive=${controlLings.count(_.alive)} kites=$controlKites")
-    assert(treatedKites == 0, s"the shipped kernel kited $treatedKites times at 2v2 parity - the count term is not holding the stand")
-    assert(controlKites >= 5, "the boolean control never kited - the scenario does not discriminate")
-    assert(treatedLings.forall(! _.alive), "standing zealots never killed both lings at parity")
-    assert(treatedZealots.count(_.alive) >= controlZealots.count(_.alive),
-      "standing at parity did worse than the boolean kite control")
-  }
 }

@@ -593,17 +593,19 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // Abuse must not stamp a phantom forced retreat.
     if (technique == Flee) stampSquad.foreach(_.retreatForcedFrame = With.frame)
 
-    if (technique == Walk       && walk())        return
     if (technique == Aim        && aim())         return
     if (technique == Dodge      && dodge())       return
+    // Zealot hit-and-run vs Zerg melee (owner order 2026-12-30,
+    // third breakage: GAME_8000F733 unit 138 never kited - the
+    // leg sat BEHIND walk(), so every WalkToSlot frame returned
+    // before it was ever evaluated, and the parity term behind
+    // it almost never held in real skirmishes). Now ahead of
+    // Walk and Brawl, and evaluated in Walk technique too: a
+    // wounded cooling zealot steps off the melee pack instead
+    // of walking its slot into the ling.
+    if ((shouldEngage || technique == Walk) && Micro.Actions.Combat.Tactics.ZealotKiteAway(unit)) return
+    if (technique == Walk       && walk())        return
     if (technique == Fallback   && potshot())     return
-    // Zealot hit-and-run vs lings (owner order 2026-12-29): a
-    // wounded cooling zealot outnumbered by speedlings steps
-    // off instead of Brawling through its cooldown
-    // (GAME_D9280E88 f3969). Ahead of the shouldRetreat leg
-    // (review fix): in the swarm case Fallback/Retreat owned
-    // the frame before this leg could ever fire.
-    if (shouldEngage            && Micro.Actions.Combat.Tactics.ZealotKiteAway(unit)) return
     if (shouldRetreat           && Retreat(unit)) return
     if (shouldEngage            && Brawl(unit))   return
     if (technique == Abuse      && abuse())       return
@@ -749,7 +751,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     else Maff.minBy(Combat.livingDragoons)(d => unit.pixelDistanceEdge(d))
       .exists(dragoon => {
         val distTiles = unit.pixelDistanceEdge(dragoon) * Maff.inv32
-        if ( ! Combat.meleeLeashApplies(isMeleeWarrior = true, distToNearestDragoonTiles = distTiles, dragoonCount = Combat.livingDragoons.size)) false
+        if ( ! Combat.meleeLeashApplies(isMeleeWarrior = true, distToNearestDragoonTiles = distTiles, dragoonCount = Combat.livingDragoons.size, hasSingularityCharge = With.self.hasUpgrade(Protoss.DragoonRange))) false
         else {
           val dest = dragoon.pixel.project(unit.pixel, Combat.meleeLeashHoldTiles * 32.0)
           unit.agent.act("MeleeLeash")
@@ -1567,10 +1569,22 @@ object Combat {
     * cross the map (owner order 2026-12-28). */
   val meleeLeashMaxTiles: Double = 20.0
 
-  def meleeLeashApplies(isMeleeWarrior: Boolean, distToNearestDragoonTiles: Double, dragoonCount: Int): Boolean =
+  /** No-Singularity leash discount, in tiles (owner order
+    * 2026-12-30): without Singularity Charge dragoon range is
+    * two tiles shorter (192px vs 256px), so the leash bound
+    * tightens by exactly that range difference. */
+  val meleeLeashNoSingularityDiscountTiles: Double = 2.0
+
+  /** Effective leash bound for the dragoon range actually
+    * fielded (pure flag for the suite). */
+  def meleeLeashTilesFor(hasSingularityCharge: Boolean): Double =
+    if (hasSingularityCharge) meleeLeashTiles else meleeLeashTiles - meleeLeashNoSingularityDiscountTiles
+
+  def meleeLeashApplies(isMeleeWarrior: Boolean, distToNearestDragoonTiles: Double, dragoonCount: Int,
+                        hasSingularityCharge: Boolean = true): Boolean =
     isMeleeWarrior && ! distToNearestDragoonTiles.isInfinity &&
       dragoonCount >= meleeLeashMinDragoons &&
-      distToNearestDragoonTiles > meleeLeashTiles && distToNearestDragoonTiles <= meleeLeashMaxTiles
+      distToNearestDragoonTiles > meleeLeashTilesFor(hasSingularityCharge) && distToNearestDragoonTiles <= meleeLeashMaxTiles
 
   /** Pack-leash lines (owner order 2026-12-29): a warrior more
     * than this many edge tiles from its pack medoid AND behind
