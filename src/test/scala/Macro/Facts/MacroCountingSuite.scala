@@ -200,6 +200,36 @@ class MacroCountingSuite extends AnyFunSuite {
       gameSeconds = 265.0, enemyBasesSeen = 0, enemyZealots = 0, enemyDragoons = 0, enemyCombatUnits = 0))
   }
 
+  test("dt by silence never fires once we field a Robotics Facility (owner order 2026-12-30)") {
+    // BetaStar trace: dt flipped true at 4:38 on the silence
+    // inference while our Robo opening had a facility coming
+    // from 3:42 - with Robotics we answer a REAL DT sighting by
+    // pumping Observers in seconds, so guessing from silence
+    // only buys false alarms (and the board dt=true lie). The
+    // latch also releases the moment Robotics stands.
+    assert( ! MacroFacts.darkTemplarBySilence(
+      gameSeconds = 265.0, enemyBasesSeen = 1, enemyZealots = 0, enemyDragoons = 0, enemyCombatUnits = 0,
+      haveRoboticsFacility = true))
+    assert(MacroFacts.darkTemplarBySilence(
+      gameSeconds = 265.0, enemyBasesSeen = 1, enemyZealots = 0, enemyDragoons = 0, enemyCombatUnits = 0,
+      haveRoboticsFacility = false))
+    assert(MacroFacts.dtSilenceReleases(dtShown = false, cannonComplete = false, gameSeconds = 300.0, roboticsReady = true))
+    assert( ! MacroFacts.dtSilenceReleases(dtShown = false, cannonComplete = false, gameSeconds = 300.0, roboticsReady = false))
+  }
+
+  test("observer pump caps at one with no invisible enemy shown below 120 supply (owner order 2026-12-30)") {
+    // BetaStar game: two Observers built early with no DT ever
+    // shown. Cap: no shown invisible threat and supply < 120
+    // => at most one Observer however many were requested;
+    // a shown cloaked threat or late supply lifts the cap.
+    assert(MacroFacts.observerCapSupply == 120)
+    assert(MacroFacts.observerPumpCapMaximum(supplyUsed200 = 119, enemyInvisibleShown = false, requestedMaximum = 2) == 1)
+    assert(MacroFacts.observerPumpCapMaximum(supplyUsed200 = 0, enemyInvisibleShown = false, requestedMaximum = 400) == 1)
+    assert(MacroFacts.observerPumpCapMaximum(supplyUsed200 = 120, enemyInvisibleShown = false, requestedMaximum = 2) == 2)
+    assert(MacroFacts.observerPumpCapMaximum(supplyUsed200 = 50, enemyInvisibleShown = true, requestedMaximum = 2) == 2)
+    assert(MacroFacts.observerPumpCapMaximum(supplyUsed200 = 50, enemyInvisibleShown = false, requestedMaximum = 1) == 1)
+  }
+
   test("dt by silence needs a base scouted inside two minutes (review fix)") {
     // A scout that died at 2:00 leaves stale counts by 4:20: the seam
     // passes only recently-scouted bases to the kernel, so the same

@@ -29,6 +29,16 @@ object Pump {
     if (MacroFacts.stopsZealotProduction(
       unitClass == Protoss.Zealot, MacroFacts.liveEnemies(Zerg.Mutalisk), With.self.gas)) return
 
+    // Observer cap (owner order 2026-12-30, BetaStar game built
+    // two Observers early on a false DT suspicion): with no
+    // shown invisible threat below 120 supply, at most one
+    // Observer however many were requested. Kernel in
+    // MacroCounting (single choke for pump/pumpRatio alike).
+    val cappedMaximumTotal =
+      if (unitClass == Protoss.Observer)
+        MacroFacts.observerPumpCapMaximum(With.self.supplyUsed200, MacroFacts.enemyShownCloakedThreat, maximumTotal)
+      else maximumTotal
+
     lazy val builders = With.macroCounts.oursExtant(builderClass)
     lazy val hatches  = With.macroCounts.oursExtant(Zerg.Hatchery)
     lazy val capacity = ?(builderClass == Zerg.Larva, hatches * unitClass.copiesProduced, builders)
@@ -39,7 +49,7 @@ object Pump {
       var maxQuantity = 0
       (0 until wavesAhead).foreach(wave => {
         val quantity = Math.min(
-          maximumTotal,
+          cappedMaximumTotal,
           unitsComplete + maximumConcurrently * (1 + wave))
         if (quantity > maxQuantity) {
           With.scheduler.request(
@@ -57,7 +67,7 @@ object Pump {
         RequestUnit(
           unitClass,
           Math.min(
-            maximumTotal,
+            cappedMaximumTotal,
             unitsComplete + capacity * wavesAhead)))
     }
   }

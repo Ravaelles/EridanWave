@@ -292,10 +292,12 @@ trait MacroCounting {
     enemyBasesSeen: Int,
     enemyZealots: Int,
     enemyDragoons: Int,
-    enemyCombatUnits: Int): Boolean =
+    enemyCombatUnits: Int,
+    haveRoboticsFacility: Boolean = false): Boolean =
     gameSeconds >= dtSilenceStartSeconds && gameSeconds <= dtSilenceEndSeconds &&
       enemyBasesSeen > 0 &&
-      enemyZealots <= 1 && enemyDragoons <= 1 && enemyCombatUnits <= 3
+      enemyZealots <= 1 && enemyDragoons <= 1 && enemyCombatUnits <= 3 &&
+      ! haveRoboticsFacility
 
   /** Silence-hold release line, in game seconds (8:00): after this
     * the inference is stale whatever else stands. */
@@ -304,8 +306,8 @@ trait MacroCounting {
   /** Silence-hold release (pure flags for the suite): a shown DT
     * (indicators take over), a completed cannon (the backstop
     * stands), or the 8:00 expiry. */
-  def dtSilenceReleases(dtShown: Boolean, cannonComplete: Boolean, gameSeconds: Double): Boolean =
-    dtShown || cannonComplete || gameSeconds >= dtSilenceReleaseSeconds
+  def dtSilenceReleases(dtShown: Boolean, cannonComplete: Boolean, gameSeconds: Double, roboticsReady: Boolean = false): Boolean =
+    dtShown || cannonComplete || roboticsReady || gameSeconds >= dtSilenceReleaseSeconds
 
   /** Momentary silence read: Protoss enemy only - nobody else
     * makes Dark Templars. The window guard runs first (review
@@ -321,7 +323,8 @@ trait MacroCounting {
           With.framesSince(b.lastFrameScoutedByUs) <= dtSilenceScoutWindowFrames),
         enemyZealots = With.units.countEnemyP(e => e.isAny(Protoss.Zealot) && e.likelyStillThere),
         enemyDragoons = With.units.countEnemyP(e => e.isAny(Protoss.Dragoon) && e.likelyStillThere),
-        enemyCombatUnits = With.units.countEnemyP(e => IsWarrior(e) && e.likelyStillThere))
+        enemyCombatUnits = With.units.countEnemyP(e => IsWarrior(e) && e.likelyStillThere),
+        haveRoboticsFacility = With.units.ours.exists(u => u.alive && Protoss.RoboticsFacility(u)))
   }
 
   /** Live suspicion verdict, latched at the seam (one shared latch
@@ -349,7 +352,8 @@ trait MacroCounting {
           releases = dtSilenceReleases(
             dtShown = enemiesShown(Protoss.DarkTemplar) > 0,
             cannonComplete = With.units.ours.exists(u => u.complete && Protoss.PhotonCannon(u)),
-            gameSeconds = With.frame / 24.0))
+            gameSeconds = With.frame / 24.0,
+            roboticsReady = With.units.ours.exists(u => u.alive && Protoss.RoboticsFacility(u))))
         else false
     }
     MacroCounting.suspectedVerdict
@@ -382,6 +386,20 @@ trait MacroCounting {
     * Observatory currently standing. */
   def observatoryDue(supplyUsed200: Int, enemyCloakedThreat: Boolean, haveObservatory: Boolean): Boolean =
     supplyUsed200 > observatoryFloorSupply && enemyCloakedThreat && ! haveObservatory
+
+  /** Observer cap supply line, in supply used (owner order
+    * 2026-12-30): at/above this late supply the cap lifts even
+    * with nothing cloaked shown (map vision is worth hulls). */
+  val observerCapSupply: Int = 120
+
+  /** Observer pump cap (pure numbers for the suite): with no
+    * shown invisible threat below the cap supply, at most one
+    * Observer however many were requested - a second preventive
+    * Observer is 100 gas for a guess. Shown cloaked threat
+    * (enemyShownCloakedThreat set) or late supply lifts it. */
+  def observerPumpCapMaximum(supplyUsed200: Int, enemyInvisibleShown: Boolean, requestedMaximum: Int): Int =
+    if ( ! enemyInvisibleShown && supplyUsed200 < observerCapSupply) math.min(requestedMaximum, 1)
+    else requestedMaximum
 
   def enemyHydralisksLikely: Boolean = {
     enemyHasShown(Zerg.Hydralisk, Zerg.HydraliskDen)

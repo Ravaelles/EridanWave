@@ -81,7 +81,13 @@ object EmergencyCannonExtender extends MacroActions {
 
   def run(): Unit = {
     if ( ! With.self.isProtoss || With.umsMode) return
-    if (haveComplete(Protoss.Observatory)) return
+    // Stand down once an Observatory is STARTED (owner order
+    // 2026-12-30): the warp completes faster than a Forge plus
+    // cannon ring could be ordered, built and powered - paying
+    // for both detection paths on a confirmed DT sighting is
+    // the waste. A cancelled/destroyed Observatory drops have()
+    // back to false and the extender resumes on its own gates.
+    if (have(Protoss.Observatory)) return
 
     val bases = With.geography.ourBases
     if (bases.isEmpty) return
