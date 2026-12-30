@@ -106,6 +106,17 @@ object BeDarkTemplar extends Action with UnitBehavior {
   def workerSwingReady(cooldownLeft: Int): Boolean =
     cooldownLeft <= workerSwingCooldown
 
+  /** Detector-building rank (pure flags for the suite, owner
+    * order 2026-12-30): Missile Turret first, Comsat Station
+    * second, everything else last. */
+  def detectorBuildingRank(isMissileTurret: Boolean, isComsat: Boolean): Int =
+    if (isMissileTurret) 0 else if (isComsat) 1 else 2
+
+  /** Detector-building pick (pure (id, rank, edgePx) triples
+    * for the suite): lowest rank, then nearest edge. */
+  def bestDetectorBuilding(candidates: Seq[(Int, Int, Double)]): Option[Int] =
+    candidates.sortBy(c => (c._2, c._3)).headOption.map(_._1)
+
   /**
    * BW-reachable melee read (pure pixels for the suite, review fix
    * 2026-12-26, BetaStar trace: a blade at the third base swung at
@@ -195,6 +206,16 @@ object BeDarkTemplar extends Action with UnitBehavior {
     if (unit.agent.actionLog.lastOption.exists { case (f, label) => f == Lifecycle.With.frame && label == "BeDarkTemplar" }) {
       unit.agent.actionLog = unit.agent.actionLog.dropRight(1)
     }
+
+    // Detector buildings outrank everything (owner order
+    // 2026-12-30, Iron Bot trace GAME_FBCCB8F1 unit 215: the
+    // blade shelled the base while a Missile Turret warped in
+    // beside it, completed, revealed it, and it died - the
+    // shelling legs below gate on toAttack.isEmpty, so a
+    // registered building target blinded the raid to the
+    // rising turret). This leg runs first and ungated:
+    // Turret -> Comsat at 100% priority.
+    if (snipeDetectorBuilding(unit)) return
 
     // Shelling pools hoisted (owner order 2026-12-28): computed
     // once per perform while no target is registered - the
@@ -405,6 +426,36 @@ object BeDarkTemplar extends Action with UnitBehavior {
     Commander.move(unit)
 
     true
+  }
+
+  /**
+   * Detector-building snipe (owner order 2026-12-30): nearest
+   * Missile Turret first, then Comsat Station, at ANY
+   * completion state - a warping turret dies before it
+   * completes, a completed one is the raid's death sentence
+   * either way. Mirrors snipeUnfinishedCannon's claim/move
+   * split (in reach: shared claim; out of reach: walk it down
+   * on a move leg). Ungated on toAttack: preempts a registered
+   * shell target so the rising turret is never shelled past.
+   */
+  private def snipeDetectorBuilding(unit: FriendlyUnitInfo): Boolean = {
+    val candidates = With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && unit.canAttack(e) &&
+        (Terran.MissileTurret(e) || Terran.Comsat(e))).toSeq
+    bestDetectorBuilding(candidates.map(t =>
+      (t.id, detectorBuildingRank(Terran.MissileTurret(t), Terran.Comsat(t)), unit.pixelDistanceEdge(t).toDouble)))
+      .flatMap(id => candidates.find(_.id == id))
+      .exists(target => {
+        if (unit.inRangeToAttack(target)) {
+          claimAttack(unit, target, "DTDetectorBuilding")
+        } else {
+          unit.agent.toAttack = Some(target)
+          unit.agent.act("DTDetectorBuilding")
+          unit.agent.decision.set(target.pixel)
+          Commander.move(unit)
+        }
+        true
+      })
   }
 
   /**

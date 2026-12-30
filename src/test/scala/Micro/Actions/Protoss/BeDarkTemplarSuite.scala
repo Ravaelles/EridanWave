@@ -91,6 +91,24 @@ class BeDarkTemplarSuite extends AnyFunSuite {
     assert(BeDarkTemplar.pickByHealthSkippingMateTargets(Seq.empty[(Int, Boolean)], (c: (Int, Boolean)) => c._2, (c: (Int, Boolean)) => c._1).isEmpty)
   }
 
+  test("detector buildings outrank every shell target: Missile Turret first, then Comsat (owner order 2026-12-30)") {
+    // Iron Bot trace GAME_FBCCB8F1 unit 215: DT shelled the base
+    // (Engage<->Approach, no Attack priority change) while a
+    // Missile Turret warped in beside it, completed, revealed
+    // the blade and it died at f10687. Detector buildings are
+    // 100% priority: turret rank 0, Comsat rank 1, everything
+    // else rank 2; within a rank, nearest edge wins.
+    assert(BeDarkTemplar.detectorBuildingRank(isMissileTurret = true, isComsat = false) == 0)
+    assert(BeDarkTemplar.detectorBuildingRank(isMissileTurret = false, isComsat = true) == 1)
+    assert(BeDarkTemplar.detectorBuildingRank(isMissileTurret = false, isComsat = false) == 2)
+    // (id, rank, edgePx): the far turret beats the near Comsat
+    assert(BeDarkTemplar.bestDetectorBuilding(Seq((11, 2, 50.0), (22, 0, 400.0), (33, 1, 10.0))).contains(22))
+    assert(BeDarkTemplar.bestDetectorBuilding(Seq((33, 1, 10.0), (11, 2, 50.0))).contains(33))
+    // within rank: nearest wins
+    assert(BeDarkTemplar.bestDetectorBuilding(Seq((11, 0, 300.0), (22, 0, 100.0))).contains(22))
+    assert(BeDarkTemplar.bestDetectorBuilding(Seq.empty).isEmpty)
+  }
+
   test("within four tenths of a tile of the terminus counts as arrived") {
     // Owner order 2026-12-23 (MegaBot trace): blades that reached
     // the raid terminus stood there chaining Approach/Chase for
