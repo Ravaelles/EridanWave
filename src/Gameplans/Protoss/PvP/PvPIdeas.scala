@@ -251,13 +251,16 @@ object PvPIdeas extends MacroActions {
         // Clamp counts the QUERY's accepted existing (not physical
         // base units) so the clamp set matches MacroSim's diff set
         // (review fix Major 1, 2026-12-27).
-        val cannonQuery = new PlacementQuery(Protoss.PhotonCannon)
+        val cannonQuery = cannonSpacingAnchors(new PlacementQuery(Protoss.PhotonCannon)
           .preferBase(bestBase)
           .preferTile(bestTile)
-          .preferLabelYes(Defensive, DefendGround, label)
-        val cannonQty = cannonQuantityForQuery(
-          ?(enemiesHaveComplete(Protoss.DarkTemplar, Protoss.TemplarArchives), ?(cannonsAreReady, 3, 4), 1),
-          Protoss.PhotonCannon, cannonQuery)
+          .preferLabelYes(Defensive, DefendGround, label), bestBase)
+        val requestedCannons =
+          ?(enemiesHaveComplete(Protoss.DarkTemplar, Protoss.TemplarArchives), ?(cannonsAreReady, 3, 4), 1)
+        val desiredCannons =
+          if (bestBase.isOurNatural) naturalCannonTargetCap(isNaturalBase = true, supplyUsed200 = With.self.supplyUsed200, requestedTarget = requestedCannons)
+          else requestedCannons
+        val cannonQty = cannonQuantityForQuery(desiredCannons, Protoss.PhotonCannon, cannonQuery)
         if (cannonQty > 0) get(RequestUnit(Protoss.PhotonCannon, cannonQty, placementQueryArg = Some(cannonQuery)))
 
       // If DTs will arrive before cannons, spam to maximize survival

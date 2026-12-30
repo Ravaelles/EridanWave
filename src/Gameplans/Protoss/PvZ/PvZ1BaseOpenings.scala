@@ -37,8 +37,11 @@ abstract class PvZ1BaseOpenings extends PvZ1BaseBuildOrders {
       get(2, Protoss.Gateway)
       get(7, Protoss.Zealot)
       get(Protoss.Forge)
-      // Desired-total cap at this seam too (review fix B2).
-      val cannonQuery = new PlacementQuery(Protoss.PhotonCannon).requireLabelYes(PlaceLabels.DefendEntrance)
+      // Desired-total cap at this seam too (review fix B2);
+      // spacing anchors at the one base this opening holds.
+      val cannonQuery = cannonSpacingAnchors(
+        new PlacementQuery(Protoss.PhotonCannon).requireLabelYes(PlaceLabels.DefendEntrance),
+        With.geography.ourMain)
       get(cannonQuantityForQuery(2, Protoss.PhotonCannon, cannonQuery), Protoss.PhotonCannon, cannonQuery)
     }
     scoutOn(Protoss.Pylon)

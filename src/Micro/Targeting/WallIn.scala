@@ -9,7 +9,7 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * (Agent.execute's pre-gate, below tryDodge - NOT a TopPriority
  * dispatch slot; the contract predicates are port-parity docs,
  * see BehaviorContract) enters here, never PvPWallIn
- * directly. The Protoss mission's zone gate lives
+ * directly. The PvP mission's zone gate lives
  * inside PvPWallIn.check (zoneOpen: enemy Protoss, a known
  * completed cannon, past fifty ground tiles from our main,
  * inside fifteen edge tiles of a cannon) - outside it no wall
@@ -41,10 +41,17 @@ object WallIn extends BehaviorContract {
     if (PvPWallIn.check(unit)) return UnitControl.Claimed
 
     // PvT wall mission (owner order 2026-12-30): the verdict-model
-    // breach claims the frame like the Protoss mission - the
+    // breach claims the frame like the PvP mission - the
     // designation-layer breach below stays the fallback outside
     // its zone.
     if (PvTWallIn.check(unit)) return UnitControl.Claimed
+
+    // Calm-decline ownership (review fix): a latched PvT
+    // dragoon in-zone whose calm rule declined hands the frame
+    // to Combat - the designation fallback below has no calm
+    // term and would re-designate the sealed wall piece,
+    // negating the decline. Out-of-zone hulls still reach it.
+    if (PvTWallIn.latchedFor(unit)) return UnitControl.Declined
 
     BreakTerranWallIn.run(unit)
 

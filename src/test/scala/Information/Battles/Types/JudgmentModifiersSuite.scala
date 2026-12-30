@@ -142,6 +142,7 @@ class JudgmentModifiersSuite extends AnyFunSuite {
     // side on top of the base reaver scale (1/1.5 * 1/1.15).
     assert(JudgmentModifiers.reaverPristineBonus == 0.15)
     assert(Math.abs(JudgmentModifiers.reaverPristineScale - 1.0 / 1.15) < 1e-9)
+    assert(Math.abs(JudgmentModifiers.retreatBarScale(1.0, 1.0, 1.0, JudgmentModifiers.reaverRetreatScale * JudgmentModifiers.reaverPristineScale) - (1.0 / 1.5) * (1.0 / 1.15)) < 1e-9)
     assert(JudgmentModifiers.reaverPristineApplies(isReaver = true, shieldWound = 0, cooldownLeft = 0, hasScarabs = true, nearestVetoEnemyTiles = Double.PositiveInfinity))
     assert( ! JudgmentModifiers.reaverPristineApplies(isReaver = true, shieldWound = 1, cooldownLeft = 0, hasScarabs = true, nearestVetoEnemyTiles = Double.PositiveInfinity))
     assert( ! JudgmentModifiers.reaverPristineApplies(isReaver = true, shieldWound = 0, cooldownLeft = 1, hasScarabs = true, nearestVetoEnemyTiles = Double.PositiveInfinity))

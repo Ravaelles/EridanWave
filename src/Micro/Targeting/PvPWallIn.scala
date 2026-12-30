@@ -389,7 +389,7 @@ object PvPWallIn extends BehaviorContract {
    * Idle fallback zone (pure tiles/flags for the suite, owner
    * order, BetaStar f10830): reaching the end of the wall-in
    * sequence inside the mission zone claims the frame outright
-   * (PvPWallInIdle) instead of declining to formation dress -
+   * (PvPWallIdle) instead of declining to formation dress -
    * the creep/formation trade stood hulls at the wall doing
    * nothing. The fallback pushes at the nearest enemy building;
    * the floor verdicts in decide() run before it every frame, so

@@ -177,6 +177,11 @@ object PvTWallIn extends BehaviorContract {
       return if (foeCloseNow) Verdict.KiteAway else Verdict.Shoot
     }
 
+    // Parity guards (mirror residue, kept deliberately): once
+    // calm passes, shieldsUpNow cannot fail (wound<=18 implies
+    // shields>=42>=20) and insideTrigger was pre-gated by the
+    // zone in check() - they stay as defense if the calm rule
+    // ever loosens, and hasPieces guards the pieceless frame.
     if ( ! shieldsUpNow || ! insideTrigger || ! hasPieces) return Verdict.Decline
 
     val creepNow = quietReady || PvPWallIn.gunLoaded(cooldownLeft) || ! hasAdvancePick
@@ -187,46 +192,87 @@ object PvTWallIn extends BehaviorContract {
 
   private val missionLatch = new Latch
 
-  def missionLatched(buildingCount: Int, depotNear: Boolean, raxNear: Boolean, tankNear: Boolean): Boolean =
+  /** Per-choke mission latch (review fix): each home choke owns
+    * its latch key (0 main, 1 natural) - detection, release and
+    * the tank-end read are judged per choke, never pooled, so
+    * one building at main plus two at natural is not a wall and
+    * a tank at the natural cannot end a main-wall mission. */
+  def missionLatched(chokeIndex: Int, buildingCount: Int, depotNear: Boolean, raxNear: Boolean, tankNear: Boolean): Boolean =
     missionLatch(
-      0,
+      chokeIndex,
       fires    = detected(buildingCount, depotNear, raxNear) && ! tankNear,
       releases = released(buildingCount) || tankNear,
       initial  = false)
 
-  /** The chokes a wall can plug: enemy main and enemy natural
-    * (thin seam). */
-  private def wallChokes: Seq[Edge] =
-    Seq(Chokes.enemyMainChoke, Chokes.enemyNaturalChoke).flatten
+  /** The chokes a wall can plug, keyed for the per-choke latch:
+    * 0 enemy main, 1 enemy natural (thin seam). */
+  private def wallChokes: Seq[(Int, Edge)] =
+    Seq((0, Chokes.enemyMainChoke), (1, Chokes.enemyNaturalChoke)).flatMap {
+      case (index, Some(choke)) => Seq((index, choke))
+      case _                    => Seq.empty
+    }
 
-  /** Wall pieces (thin seam): Terran buildings - alive memories
-    * count, fog included - within the radius of either home
-    * choke. */
+  /** Wall pieces at one choke (thin seam): Terran buildings -
+    * alive memories count, fog included - within the radius. */
+  def piecesAt(choke: Edge): Seq[UnitInfo] =
+    With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && e.unitClass.isBuilding && e.unitClass.isTerran &&
+        TerranWallIn.distToChokeTiles(e.pixel, choke) <= wallRadiusTiles).toSeq
+
+  /** Wall pieces at the enemy main choke (shared read: the
+    * scout-pressure leg targets depots among exactly these). */
+  def enemyMainPieces: Seq[UnitInfo] =
+    Chokes.enemyMainChoke.toSeq.flatMap(piecesAt)
+
+  /** Wall pieces at either home choke (thin seam). */
   def wallPieces: Seq[UnitInfo] =
-    wallChokes.flatMap(choke =>
-      With.units.enemy.view.filter(e =>
-        e.alive && e.likelyStillThere && e.unitClass.isBuilding && e.unitClass.isTerran &&
-          TerranWallIn.distToChokeTiles(e.pixel, choke) <= wallRadiusTiles).toSeq)
-      .distinct
+    wallChokes.flatMap { case (_, choke) => piecesAt(choke) }.distinct
 
-  /** Sieged tank near the wall ground (thin seam): the
-    * mission-end read - any sieged tank inside the end radius
-    * of either home choke. */
-  private def tankNearChoke: Boolean =
-    wallChokes.exists(choke =>
-      With.units.enemy.exists(t =>
-        t.alive && t.likelyStillThere && Terran.SiegeTankSieged(t) &&
-          tankEndsMission(TerranWallIn.distToChokeTiles(t.pixel, choke))))
+  /** Sieged tank near one choke's wall ground (thin seam): the
+    * mission-end read for that choke's latch. */
+  private def tankNear(choke: Edge): Boolean =
+    With.units.enemy.exists(t =>
+      t.alive && t.likelyStillThere && Terran.SiegeTankSieged(t) &&
+        tankEndsMission(TerranWallIn.distToChokeTiles(t.pixel, choke)))
 
-  /** The mission is on: detected once, held until the lane
-    * opens or a sieged tank ends it. */
-  def active(): Boolean = {
-    val pieces = wallPieces
-    wallChokes.nonEmpty && missionLatched(
-      pieces.size,
-      pieces.exists(Terran.SupplyDepot(_)),
-      pieces.exists(Terran.Barracks(_)),
-      tankNearChoke)
+  /** Latch both chokes this frame; the latched indexes (also
+    * the per-frame vote active()/check() share - peek reads
+    * after this never re-vote). */
+  def latchedChokeIndexes(): Seq[Int] =
+    wallChokes.flatMap { case (index, choke) =>
+      val pieces = piecesAt(choke)
+      if (missionLatched(
+            chokeIndex = index,
+            buildingCount = pieces.size,
+            depotNear = pieces.exists(Terran.SupplyDepot(_)),
+            raxNear = pieces.exists(Terran.Barracks(_)),
+            tankNear = tankNear(choke))) Some(index)
+      else None
+    }
+
+  /** Pieces of the currently latched chokes (peek only - the
+    * vote happened in latchedChokeIndexes this frame). */
+  def latchedPieces(): Seq[UnitInfo] =
+    wallChokes.filter { case (index, _) => missionLatch.peek(index) }
+      .flatMap { case (_, choke) => piecesAt(choke) }.distinct
+
+  /** The mission is on: some choke latched, held until its lane
+    * opens or a sieged tank ends that choke's mission. */
+  def active(): Boolean =
+    latchedChokeIndexes().nonEmpty
+
+  /** Latched-and-in-zone read for the WallIn wrapper (review
+    * fix): a dragoon inside a latched wall's zone whose calm
+    * rule declined must not be re-designated by the fallback
+    * breach - Combat owns the frame. Peek only, no vote. */
+  def latchedFor(unit: FriendlyUnitInfo): Boolean = {
+    if ( ! Protoss.Dragoon(unit)) false
+    else {
+      val pieces = latchedPieces()
+      pieces.nonEmpty && Maff.minBy(pieces)(unit.pixelDistanceEdge(_))
+        .exists(piece => zoneOpen(enemyIsTerran = true,
+          edgeToWallTiles = unit.pixelDistanceEdge(piece) * Maff.inv32))
+    }
   }
 
   /** Completed remembered bunker (UnitInfo-level): morphing
@@ -241,7 +287,7 @@ object PvTWallIn extends BehaviorContract {
     if ( ! enemyIsTerran) return false
     if ( ! active()) return false
 
-    val pieces = wallPieces
+    val pieces = latchedPieces()
     val nearestPieceTiles = Maff.minBy(pieces)(unit.pixelDistanceEdge(_))
       .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
     if ( ! zoneOpen(enemyIsTerran, nearestPieceTiles)) return false

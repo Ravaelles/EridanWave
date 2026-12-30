@@ -182,9 +182,15 @@ class PvZFE extends GameplanImperative {
         tryBuildInWall(1, Protoss.Forge)
         get(RequestUnit(Protoss.Pylon,        1,                pylonTime,  Some(new PlacementQuery(Protoss.Pylon)       .requireBase(base).requireLabelYes(DefendAir))))
         // Desired-total cap at this seam too (review fix B2: this
-        // direct request bypassed buildDefensesAtBase entirely).
-        val cannonQuery = new PlacementQuery(Protoss.PhotonCannon).requireBase(base).requireLabelYes(DefendAir)
-        get(RequestUnit(Protoss.PhotonCannon, cannonQuantityForQuery(mutaliskCannons, Protoss.PhotonCannon, cannonQuery),  cannonTime, Some(cannonQuery)))
+        // direct request bypassed buildDefensesAtBase entirely);
+        // natural cap + spacing anchors ride along (review fix:
+        // every direct seam carries both invariants).
+        val cannonQuery = cannonSpacingAnchors(
+          new PlacementQuery(Protoss.PhotonCannon).requireBase(base).requireLabelYes(DefendAir), base)
+        val desiredCannons =
+          if (base.isOurNatural) naturalCannonTargetCap(isNaturalBase = true, supplyUsed200 = With.self.supplyUsed200, requestedTarget = mutaliskCannons)
+          else mutaliskCannons
+        get(RequestUnit(Protoss.PhotonCannon, cannonQuantityForQuery(desiredCannons, Protoss.PhotonCannon, cannonQuery),  cannonTime, Some(cannonQuery)))
       })
       get(Maff.clamp(enemies(Zerg.Mutalisk) / 6, 1, 2), Protoss.Stargate)
       once(Protoss.Gateway, Protoss.Assimilator, Protoss.CyberneticsCore, Protoss.Dragoon)

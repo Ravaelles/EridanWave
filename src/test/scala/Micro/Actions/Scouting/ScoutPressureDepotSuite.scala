@@ -14,7 +14,7 @@ class ScoutPressureDepotSuite extends AnyFunSuite {
     def applies(isScoutWorker: Boolean = true, totalHp: Int = 35, wallNear: Boolean = true, depot: Boolean = true): Boolean =
       ScoutPressureDepot.scoutPressureApplies(isScoutWorker, totalHp, wallNear, depot)
     assert(ScoutPressureDepot.minTotalHp == 35)
-    assert(ScoutPressureDepot.wallRadiusTiles == 5.0)
+    assert(Micro.Targeting.PvTWallIn.wallRadiusTiles == 5.0) // shared wall definition
     assert(applies())
     assert(applies(totalHp = 180))
     assert( ! applies(totalHp = 34))

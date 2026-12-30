@@ -132,20 +132,18 @@ object EmergencyCannonExtender extends MacroActions {
     // Observatory drops have() back to false and the branch
     // resumes on its own gates. The air branch below is NOT
     // stood down: detection does nothing to a Wraith.
-    if ( ! have(Protoss.Observatory)) runDtExtension(bases)
-    runAirExtension(bases)
+    val dtOrdered = if (have(Protoss.Observatory)) false else runDtExtension(bases)
+    // Same-tick shared gate (review fix): both branches passing
+    // affordability independently in one frame could order two
+    // cannons against one bank (and violate spacing between
+    // them) - the DT ring outranks the air spot when both fire.
+    if ( ! dtOrdered) runAirExtension(bases)
   }
 
   /** DT camper response (owner order 2026-12-26): one cannon in
     * the ring around the blade nearest a base, under the
     * affordability and per-base ceiling gates. */
-  private def runDtExtension(bases: Seq[Information.Geography.Types.Base]): Unit = {
-    // Stand down once an Observatory is STARTED (owner order
-    // 2026-12-30): the warp completes faster than a Forge plus
-    // cannon ring could be ordered, built and powered - paying
-    // for both detection paths on a confirmed DT sighting is
-    // the waste. A cancelled/destroyed Observatory drops have()
-    // back to false and the extender resumes on its own gates.
+  private def runDtExtension(bases: Seq[Information.Geography.Types.Base]): Boolean = {
     // Nearest remembered blade to any of our bases (fog counts:
     // likelyStillThere includes the camp spot we scouted once),
     // with the threatened base it camps.
@@ -155,7 +153,7 @@ object EmergencyCannonExtender extends MacroActions {
         (dt, base, dt.tile.groundTiles(base.heart.center).toDouble)))
       .reduceOption((a, b) => if (a._3 <= b._3) a else b)
       .filter { case (_, _, dist) => dtThreatensBase(dist) }
-    val (dt, threatenedBase) = threat.map(t => (t._1, t._2)).getOrElse(return)
+    val (dt, threatenedBase) = threat.map(t => (t._1, t._2)).getOrElse(return false)
 
     // Only under real attack AT that base: workers or buildings
     // damaged inside the window within its threat radius,
@@ -165,18 +163,18 @@ object EmergencyCannonExtender extends MacroActions {
       u.alive && (IsWorker(u) || u.unitClass.isBuilding) &&
         u.tile.groundTiles(threatenedBase.heart.center) <= dtThreatTiles &&
         attackedRecently(With.framesSince(u.lastFrameTakingDamage))).map(_.pixel).toSeq
-    if (attacked.isEmpty) return
+    if (attacked.isEmpty) return false
 
     // Affordability counts THIS base's in-production cannons
     // (review fix M14): production at another base must not block
     // this base's emergency cannon.
     val cannonsInProduction = threatenedBase.ourUnits.count(u => Protoss.PhotonCannon(u) && ! u.complete)
-    if ( ! affordable(With.self.minerals, cannonsInProduction)) return
+    if ( ! affordable(With.self.minerals, cannonsInProduction)) return false
 
     // Hard per-base ceiling (owner order 2026-12-26): a base
     // already holding five cannons gets no emergency extension.
     val cannonsAtBase = threatenedBase.ourUnits.count(Protoss.PhotonCannon)
-    if (cannonSlotsLeft(cannonsAtBase) <= 0) return
+    if (cannonSlotsLeft(cannonsAtBase) <= 0) return false
 
     // Ordering goes through the shared BuildDefense mechanism
     // (review fix 2026-12-26): Forge prerequisite and pylon-first
@@ -216,21 +214,45 @@ object EmergencyCannonExtender extends MacroActions {
     val chosen =
       if (rememberedDtId == dt.id) rememberedTile.filter(t => candidates.exists(_._1 == t))
       else None
-    val cannonTile = chosen.orElse(poweredPick).orElse(fallbackPick).getOrElse(return)
+    val cannonTile = chosen.orElse(poweredPick).orElse(fallbackPick).getOrElse(return false)
     rememberedDtId = dt.id
     rememberedTile = Some(cannonTile)
     val cannonPowered = candidates.view.exists(c => c._1 == cannonTile && c._4)
-    // Route the quantity through the shared cap helper (review fix
-    // Major 1): desired total 1 clamped against the query's own
-    // accepted existing (the requireTile tile set when powered).
-    val cannonQuery = (cls: UnitClass) =>
-      if (cls == Protoss.PhotonCannon && cannonPowered)
-        new PlacementQuery(cls).requireTile(cannonTile)
-      else new PlacementQuery(cls).preferTile(cannonTile)
-    val effective = cannonQuantityForQuery(1, Protoss.PhotonCannon, cannonQuery(Protoss.PhotonCannon))
-    if (effective > 0) BuildDefense(effective, Protoss.PhotonCannon, cannonQuery)
+    val cannonQuery = (cls: UnitClass) => emergencyCannonQuery(cls, cannonPowered, cannonTile, threatenedBase)
+    val effective = emergencyCannonQuantity(cannonPowered, cannonsAtBase, cannonQuery(Protoss.PhotonCannon))
+    if (effective > 0) {
+      BuildDefense(effective, Protoss.PhotonCannon, cannonQuery)
+      true
+    } else false
   }
 
+
+
+  /** Issued-query builder (review fix): the unpowered branch
+    * must carry the same base scope and spacing anchors as the
+    * probe - a bare preferTile query counted every cannon on
+    * the map as accepted existing, so MacroSim's diff never
+    * ordered the reinforcement exactly when wrong-place
+    * cannons already stood. Quantity is per-branch: powered
+    * is tile-scoped (total 1 at the tile), unpowered is
+    * base-scoped (desired total = standing at base + 1). */
+  private def emergencyCannonQuery(cls: UnitClass, cannonPowered: Boolean, cannonTile: Tile,
+                                   threatenedBase: Information.Geography.Types.Base): PlacementQuery = {
+    if (cls == Protoss.PhotonCannon && cannonPowered)
+      new PlacementQuery(cls).requireTile(cannonTile)
+    else {
+      val query = new PlacementQuery(cls).requireBase(threatenedBase).preferTile(cannonTile)
+      if (cls == Protoss.PhotonCannon)
+        threatenedBase.ourUnits.view.filter(Protoss.PhotonCannon(_)).foreach(cannon =>
+          query.requireFarEuclidean(cannon.tileTopLeft, cannonSpacingTiles))
+      query
+    }
+  }
+
+  private def emergencyCannonQuantity(cannonPowered: Boolean, cannonsAtBase: Int, query: PlacementQuery): Int =
+    cannonQuantityForQuery(
+      if (cannonPowered) 1 else cannonsAtBase + 1,
+      Protoss.PhotonCannon, query)
 
   /** Air-attack response (owner order 2026-12-30): enemy air
     * shooting our workers at a base calls one reinforcement
@@ -261,7 +283,7 @@ object EmergencyCannonExtender extends MacroActions {
     // the kernel's radius term then judges it.
     val nearest = candidates.view
       .flatMap(worker => bases.view.map(base =>
-        (worker, base, worker.tile.groundTiles(base.heart.center).toDouble)))
+        (worker, base, worker.pixel.pixelDistance(base.heart.center) * Maff.inv32)))
       .reduceOption((a, b) => if (a._3 <= b._3) a else b)
       .getOrElse(return)
     if ( ! airAttackApplies(
@@ -271,7 +293,7 @@ object EmergencyCannonExtender extends MacroActions {
     val threatenedBase = nearest._2
 
     val attacked = candidates.view
-      .filter(u => airAttackThreatensBase(u.tile.groundTiles(threatenedBase.heart.center).toDouble))
+      .filter(u => airAttackThreatensBase(u.pixel.pixelDistance(threatenedBase.heart.center) * Maff.inv32))
       .map(_.pixel)
       .toSeq
     if (attacked.isEmpty) return
@@ -306,11 +328,8 @@ object EmergencyCannonExtender extends MacroActions {
     rememberedAirBaseHeart = Some(threatenedBase.heart.center)
     rememberedAirTile = Some(cannonTile)
     val cannonPowered = foundationCandidates.view.exists(c => c._1 == cannonTile && c._3)
-    val cannonQuery = (cls: UnitClass) =>
-      if (cls == Protoss.PhotonCannon && cannonPowered)
-        new PlacementQuery(cls).requireTile(cannonTile)
-      else new PlacementQuery(cls).preferTile(cannonTile)
-    val effective = cannonQuantityForQuery(1, Protoss.PhotonCannon, cannonQuery(Protoss.PhotonCannon))
+    val cannonQuery = (cls: UnitClass) => emergencyCannonQuery(cls, cannonPowered, cannonTile, threatenedBase)
+    val effective = emergencyCannonQuantity(cannonPowered, cannonsAtBase, cannonQuery(Protoss.PhotonCannon))
     if (effective > 0) BuildDefense(effective, Protoss.PhotonCannon, cannonQuery)
   }
 

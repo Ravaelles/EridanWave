@@ -26,7 +26,12 @@ class PlacementQueryParameters {
   var farEuclideanTiles: Seq[(Tile, Double)] = Seq.empty
 
   private def repr[T](name: String, values: Iterable[T]): String = if (values.isEmpty) "" else f"$name(${values.mkString(" ")})"
-  override def toString: String = f"PQP: ${repr("Width", width)} ${repr("Height", height)} ${repr("Bldg", building)} ${repr("Yes", labelYes)} ${repr("No", labelNo)} ${repr("Zone", zone)} ${repr("Base", base)} ${repr("Tile", tile)}".replaceAll("  ", " ")
+  override def toString: String = f"PQP: ${repr("Width", width)} ${repr("Height", height)} ${repr("Bldg", building)} ${repr("Yes", labelYes)} ${repr("No", labelNo)} ${repr("Zone", zone)} ${repr("Base", base)} ${repr("Tile", tile)} ${repr("Far", farTiles)} ${repr("FarEuclid", farEuclideanTiles)}".replaceAll("  ", " ")
+
+  // Consistent with equals above (label sets hash order-free via
+  // toSet; the rest are ordered Seqs compared as given).
+  override def hashCode: Int =
+    Seq(width, height, building, labelYes.toSet, labelNo.toSet, zone, base, tile, farTiles, farEuclideanTiles).hashCode()
 
   // Required for Produce to match requests against existing production
   override def equals(other: Any): Boolean = {

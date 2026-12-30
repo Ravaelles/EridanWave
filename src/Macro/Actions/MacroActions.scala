@@ -180,6 +180,17 @@ trait MacroActions extends MacroCounting {
       cannonTotalClamped(quantity, accepted)
     } else quantity
 
+  /** Cannon spacing anchors (owner order 2026-12-30): every
+    * cannon standing or rising at this base keeps new cannon
+    * foundations at least cannonSpacingTiles away. Shared by
+    * every direct cannon seam (plans included) so spacing is
+    * one invariant, not one call site's habit. */
+  def cannonSpacingAnchors(query: PlacementQuery, base: Base): PlacementQuery = {
+    base.ourUnits.view.filter(Protoss.PhotonCannon(_)).foreach(cannon =>
+      query.requireFarEuclidean(cannon.tileTopLeft, cannonSpacingTiles))
+    query
+  }
+
   def buildDefensesAtBase(count: Int, defenseClass: UnitClass, labels: Seq[PlaceLabel], base: Base): Unit = {
     // Hard per-base cannon ceiling (owner order 2026-12-26): the
     // desired TOTAL at this base never exceeds the cap - MacroSim
@@ -198,10 +209,8 @@ trait MacroActions extends MacroCounting {
       // rising here - coverage must spread, not fold onto one
       // patch. Foundation acceptance only: acceptExisting still
       // counts every physical cannon toward the desired total.
-      if (defenseClass == Protoss.PhotonCannon && unitClass == Protoss.PhotonCannon) {
-        base.ourUnits.view.filter(Protoss.PhotonCannon(_)).foreach(cannon =>
-          placementQuery.requireFarEuclidean(cannon.tileTopLeft, cannonSpacingTiles))
-      }
+      if (defenseClass == Protoss.PhotonCannon && unitClass == Protoss.PhotonCannon)
+        cannonSpacingAnchors(placementQuery, base)
       placementQuery
     }
     // Natural cannon cap (owner order 2026-12-30): below 120
@@ -211,7 +220,18 @@ trait MacroActions extends MacroCounting {
       if (defenseClass == Protoss.PhotonCannon && base.isOurNatural)
         naturalCannonTargetCap(isNaturalBase = true, supplyUsed200 = With.self.supplyUsed200, requestedTarget = count)
       else count
-    val effectiveCount = cannonQuantityForQuery(cappedCount, defenseClass, query(defenseClass))
+    // One new cannon per tick at a base (review fix): anchors
+    // are a snapshot - a same-tick batch could place siblings
+    // inside the spacing band off one query. Stepping the
+    // desired total to accepted+1 re-anchors every tick as
+    // each probe's cannon becomes physical.
+    val steppedCount =
+      if (defenseClass == Protoss.PhotonCannon) {
+        val accepted = With.units.ours.count(u =>
+          Protoss.PhotonCannon(u) && query(defenseClass).acceptExisting(u.tileTopLeft))
+        math.min(cappedCount, accepted + 1)
+      } else cappedCount
+    val effectiveCount = cannonQuantityForQuery(steppedCount, defenseClass, query(defenseClass))
     if (effectiveCount > 0) {
       BuildDefense(effectiveCount, defenseClass, query)
     }

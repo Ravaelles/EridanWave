@@ -14,9 +14,13 @@ object Pv4Pool extends MacroActions {
       once(Protoss.Pylon)
       once(9, Protoss.Probe)
       if (have(Protoss.Forge)) {
-        // Desired-total cap (review fix B2): no-query request counts
-        // accepted-everywhere cannons, matching the sim's own diff.
-        get(cannonQuantityForQuery(3, Protoss.PhotonCannon, new PlacementQuery(Protoss.PhotonCannon)), Protoss.PhotonCannon)
+        // Desired-total cap (review fix B2) + spacing anchors at
+        // main (review fix): base-scoped query so the clamp set
+        // matches the sim diff set and siblings keep spacing.
+        val cannonQuery = cannonSpacingAnchors(
+          new PlacementQuery(Protoss.PhotonCannon).requireBase(With.geography.ourMain),
+          With.geography.ourMain)
+        get(cannonQuantityForQuery(3, Protoss.PhotonCannon, cannonQuery), Protoss.PhotonCannon, cannonQuery)
       }
       once(Protoss.Gateway)
       autosupply()

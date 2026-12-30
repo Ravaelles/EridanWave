@@ -344,18 +344,19 @@ object JudgmentModifiers {
         .toSeq
       def nearestVeto(reaver: FriendlyUnitInfo): Double =
         vetoEnemies.map(e => reaver.pixelDistanceEdge(e) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+      val nearestByReaver = reavers.map(reaver => reaver.id -> nearestVeto(reaver)).toMap
       val bonus = reavers.exists(reaver => reaverRetreatBonusApplies(
         isReaver = true,
         shieldWound = reaver.shieldWound,
         cooldownLeft = reaver.cooldownLeft,
         hasScarabs = reaver.scarabs > 0,
-        nearestVetoEnemyTiles = nearestVeto(reaver)))
+        nearestVetoEnemyTiles = nearestByReaver(reaver.id)))
       val pristine = bonus && reavers.exists(reaver => reaverPristineApplies(
         isReaver = true,
         shieldWound = reaver.shieldWound,
         cooldownLeft = reaver.cooldownLeft,
         hasScarabs = reaver.scarabs > 0,
-        nearestVetoEnemyTiles = nearestVeto(reaver)))
+        nearestVetoEnemyTiles = nearestByReaver(reaver.id)))
       (bonus, pristine)
     }
   }

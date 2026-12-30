@@ -107,4 +107,16 @@ class PvTWallInSuite extends AnyFunSuite {
     assert(decide(squadQuiet = false) == Decline)
     assert(decide(shieldWound = 40) == Decline)
   }
+
+  test("mission latch engages on detection, holds the band, releases on count or tank") {
+    // Sequential by construction (the latch is per-choke state;
+    // choke key 0 is reserved for this pin). Swapping
+    // fires/releases in missionLatched fails the held-band arm.
+    assert(PvTWallIn.missionLatched(chokeIndex = 0, buildingCount = 3, depotNear = false, raxNear = false, tankNear = false))
+    assert(PvTWallIn.missionLatched(chokeIndex = 0, buildingCount = 2, depotNear = false, raxNear = false, tankNear = false))
+    assert( ! PvTWallIn.missionLatched(chokeIndex = 0, buildingCount = 1, depotNear = false, raxNear = false, tankNear = false))
+    assert(PvTWallIn.missionLatched(chokeIndex = 0, buildingCount = 0, depotNear = true, raxNear = true, tankNear = false))
+    assert( ! PvTWallIn.missionLatched(chokeIndex = 0, buildingCount = 5, depotNear = false, raxNear = false, tankNear = true))
+    assert(PvTWallIn.missionLatched(chokeIndex = 0, buildingCount = 5, depotNear = false, raxNear = false, tankNear = false))
+  }
 }
