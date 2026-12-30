@@ -77,14 +77,49 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
     * invisible in the history (see UnitBehavior). */
   def act(behavior: UnitBehavior): Unit = recordAct(AgentActionLog.labelFor(behavior))
 
+  // First bare-Fight reason this frame (the FightOrFlee decider
+  // at entry credit): the finalization fallback when Combat's
+  // own overwrites leave only the generic "Technique".
+  private var fightEntryReason: String = ""
+
   private def recordAct(value: String): Unit = {
-    // Bare "Fight" is recorded with its reason attached (owner
-    // order 2026-12-30): the logs never carry the raw wrapper.
-    val shown = AgentActionLog.displayAct(value, fightReason)
-    actions += shown
-    actionLog = AgentActionLog.record(actionLog, With.frame, shown)
-    lastAction = Some(shown)
-    Debugging.DeathWatch.recordBehavior(unit, shown)
+    // Bare "Fight" is recorded RAW here and enriched at execute
+    // finalization (review fix): reasons set inside Combat
+    // (Technique/Walking/Dodging) postdate the entry credit -
+    // only the frame-end reason names the whole frame. The
+    // first Fight this frame captures the decider reason as
+    // the fallback for the generic overwrite after it.
+    if (value == "Fight" && ! actions.contains("Fight"))
+      fightEntryReason = fightReason
+    actions += value
+    actionLog = AgentActionLog.record(actionLog, With.frame, value)
+    lastAction = Some(value)
+    Debugging.DeathWatch.recordBehavior(unit, value)
+  }
+
+  /** Frame-end Fight enrichment: any bare Fight recorded this
+    * frame becomes Fight(<reason>) in the chain, the history
+    * and lastAction, before any reader runs. The generic
+    * "Technique" overwrite yields to the entry decider reason;
+    * Walking/Dodging stand (postureFor maps them). DeathWatch
+    * rings keep the raw label (forensics tail, not a chain). */
+  private def finalizeFightLabel(): Unit = {
+    if (actions.contains("Fight")) {
+      val reason =
+        if (fightReason == "Technique" || fightReason.isEmpty) fightEntryReason
+        else fightReason
+      val shown = AgentActionLog.displayAct("Fight", reason)
+      var i = 0
+      while (i < actions.size) {
+        if (actions(i) == "Fight") actions(i) = shown
+        i += 1
+      }
+      actionLog = actionLog.map { case (f, label) =>
+        if (f == With.frame && label == "Fight") (f, shown) else (f, label)
+      }
+      if (lastAction.contains("Fight")) lastAction = Some(shown)
+    }
+    fightEntryReason = ""
   }
 
   /** Walk-back credit after a nested act: restores `lastAction` without
@@ -139,6 +174,7 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
     // Dedicated drivers (detector/corsair) below the storm dodge,
     // above the UMS mop-up and the intent/Fight chain.
     if ( ! combat.tryDodge() && ! WallIn.act(unit).claimed && ! BeDetector.run(unit) && ! BeCorsair.run(unit) && ! BeScout.run(unit) && ! UmsSearch.run(unit)) unit.intent.action(unit)
+    finalizeFightLabel()
     Debugging.CherryVis.CherryVis.noteBehavior(unit.id, unit.intent.action)
     lazy val chainString = AgentActionLog.stripWrapperPrefix(actions.distinct.filterNot(isFeetOnly).mkString("/"))
     if (Debugging.CherryVis.CherryVis.enabled && chainString.nonEmpty) {

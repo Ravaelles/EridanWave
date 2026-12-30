@@ -101,12 +101,12 @@ class AgentActionLogSuite extends AnyFunSuite {
     // Iron Bot trace: hull histories alternated bare "Fight"
     // with "Fight/AlwaysAttack" - the bare frames said nothing
     // about why the hull fought or what owned the frame.
-    assert(AgentActionLog.displayAct("Fight", "HugTank") == "Fight/HugTank")
-    assert(AgentActionLog.displayAct("Fight", "Yes") == "Fight/Yes")
-    assert(AgentActionLog.displayAct("Fight", "") == "Fight/Unreasoned")
-    assert(AgentActionLog.displayAct("Fight", "Technique") == "Fight/Technique")
+    assert(AgentActionLog.displayAct("Fight", "HugTank") == "Fight(HugTank)")
+    assert(AgentActionLog.displayAct("Fight", "Yes") == "Fight(Yes)")
+    assert(AgentActionLog.displayAct("Fight", "") == "Fight(Unreasoned)")
+    assert(AgentActionLog.displayAct("Fight", "Technique") == "Fight(Technique)")
     // reasons stay single tokens for space-separated log columns
-    assert(AgentActionLog.displayAct("Fight", "some reason") == "Fight/some_reason")
+    assert(AgentActionLog.displayAct("Fight", "some reason") == "Fight(some_reason)")
     // every other act passes through untouched
     assert(AgentActionLog.displayAct("Push", "Yes") == "Push")
     assert(AgentActionLog.displayAct("WalkToSlot", "") == "WalkToSlot")
@@ -120,7 +120,13 @@ class AgentActionLogSuite extends AnyFunSuite {
     assert(p("Fight/HugTank") == "ATTACK")
     assert(p("AlwaysAttack") == "ATTACK")
     assert(p("HugTank") == "ATTACK")
-    assert(p("Fight/Unreasoned") == "ATTACK")
+    assert(p("Fight(Unreasoned)") == "ATTACK")
+    // Reason-aware tails (review fix): No is not an attack,
+    // Dodging/Walking name their own posture.
+    assert(p("Fight(No)") == "OTHER")
+    assert(p("Fight(Dodging)") == "RETREAT")
+    assert(p("Fight(Walking)") == "MARCH")
+    assert(p("Fight(Yes)") == "ATTACK")
     // specific tails still win over the Fight wrapper
     assert(p("Fight/Push") == "GO_TO_SLOT")
     assert(p("Fight/WalkToSlot") == "GO_TO_SLOT")

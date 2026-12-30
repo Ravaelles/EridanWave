@@ -79,7 +79,7 @@ def normalize_chain(chain):
     behavior, so strip before aliasing (both find_cycles and
     top_transitions share this)."""
     return "/".join(
-        "attack" if token.strip().lstrip("#").lower() in ATTACK_ALIASES else token.strip()
+        "attack" if token.strip().split("(")[0].lstrip("#").lower() in ATTACK_ALIASES else token.strip().split("(")[0]
         for token in (strip_frame_prefix(t)[1] for t in chain.split("/"))
     )
 

@@ -44,6 +44,7 @@ COMBAT_TASKS = {
 
 
 def verdict_of(token):
+    token = token.split("(")[0].strip()
     if token in FIGHT:
         return "FIGHT"
     if token in FLIGHT:

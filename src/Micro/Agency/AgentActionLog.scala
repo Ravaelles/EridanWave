@@ -27,6 +27,20 @@ object AgentActionLog {
   def labelFor(behavior: AnyRef): String =
     behavior.getClass.getSimpleName.stripSuffix("$")
 
+  /** Recorded label for one act (owner order 2026-12-30): a
+    * bare "Fight" never reaches the logs raw - it carries the
+    * hull's fight reason parenthesized (`Fight(HugTank)`): the
+    * FightOrFlee decider that chose the duel, or the final
+    * reason at frame end. Parentheses, not a slash segment:
+    * slash-shaped tails split chain signatures in the audit
+    * scripts (reason churn reads as behavior churn) while
+    * paren suffixes are stripped by their normalizers.
+    * Reasons stay single tokens (spaces/slashes fold). */
+  def displayAct(value: String, fightReason: String): String =
+    if (value != "Fight") value
+    else if (fightReason.isEmpty) "Fight(Unreasoned)"
+    else "Fight(" + fightReason.replace(' ', '_').replace('/', '_').replace(',', '_') + ")"
+
   /** High-level posture for one act (or a chain's tail leg, owner
     * order 2026-12-29): the small state vocabulary per-unit logs
     * should read as - GO_TO_SLOT (dressing to formation slots),
@@ -36,18 +50,6 @@ object AgentActionLog {
     * transit), OTHER (everything else, act text still logged).
     * Diagnostic only: temp-log samples print it beside the raw
     * act so a hull's minute reads as state spans, not leg soup. */
-  /** Recorded label for one act (owner order 2026-12-30): a
-    * bare "Fight" never reaches the logs raw - it carries the
-    * hull's fight reason (the FightOrFlee decider that chose
-    * the duel: HugTank, Yes, Technique...) so a history reading
-    * Fight -> Fight/AlwaysAttack -> Fight becomes legible.
-    * Reasons are single tokens: spaces fold to underscores for
-    * the space-separated temp-log columns. Every other act
-    * passes through untouched. */
-  def displayAct(value: String, fightReason: String): String =
-    if (value != "Fight") value
-    else if (fightReason.isEmpty) "Fight/Unreasoned"
-    else s"Fight/${fightReason.replace(' ', '_')}"
 
   def postureFor(act: String): String = {
     val segments = act.split("/").filter(_.nonEmpty).toSeq
@@ -61,7 +63,16 @@ object AgentActionLog {
       case "RallyToPack" | "Assemble" | "Reposition" | "MeleeLeash" | "WalkYield" => "REGROUP"
       case "Retreat" | "Fallback" | "Flee" | "Dodge"                            => "RETREAT"
       case "Walk" | "Move" | "Travel"                                           => "MARCH"
-      // Wrapper tails (Fight/<reason>): the Fight segment itself
+      // Fight(<reason>) tails read the reason itself: a No vote
+      // is not an attack, Dodging/Walking name their posture.
+      case _ if tail.startsWith("Fight(") =>
+        tail.drop(6).dropRight(1) match {
+          case "No"      => "OTHER"
+          case "Dodging" => "RETREAT"
+          case "Walking" => "MARCH"
+          case _         => "ATTACK"
+        }
+      // Wrapper segments (Fight/<leg>): the Fight segment itself
       // is the posture when no specific leg owns the tail.
       case _                                                                    => if (segments.contains("Fight")) "ATTACK" else "OTHER"
     }
