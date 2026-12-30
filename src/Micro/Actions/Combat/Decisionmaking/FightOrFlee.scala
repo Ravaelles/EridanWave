@@ -826,10 +826,17 @@ object FightOrFlee extends Action {
   val baselessHoldFrames: Int = 240
 
   /** Baseless-hold kernel (pure flags for the suite): holding
-    * no base anywhere, past the opening line, with nothing in
-    * weapon range - hold ground instead of withdrawing. */
-  def baselessHoldApplies(holdsNoBase: Boolean, frame: Int, hasTargetInRange: Boolean): Boolean =
-    holdsNoBase && frame >= baselessHoldFrames && ! hasTargetInRange
+    * no base anywhere and past the opening line - hold ground
+    * instead of withdrawing. Ranged hulls keep the
+    * nothing-in-range clause (measured dragoon-duel gains,
+    * 2026-12-29); melee warriors hold through contact too
+    * (review fix 2026-12-30, Zeal_v_Lings trace: the clause
+    * dropped the hold exactly as lings arrived, judgment
+    * voted retreat, and zealots oscillated Retreat<->Push
+    * swinging never - a melee hull walking away from a horde
+    * on a baseless map only dies walking). */
+  def baselessHoldApplies(holdsNoBase: Boolean, frame: Int, hasTargetInRange: Boolean, isMeleeWarrior: Boolean): Boolean =
+    holdsNoBase && frame >= baselessHoldFrames && (isMeleeWarrior || ! hasTargetInRange)
 
   /** Baseless-hold seam: the situation read is main held
     * nowhere (baseless duel maps, or a wiped position with no
@@ -839,7 +846,8 @@ object FightOrFlee extends Action {
     baselessHoldApplies(
       holdsNoBase = With.geography.mainBaseOrBuilding.isEmpty,
       frame = With.frame,
-      hasTargetInRange = unit.matchups.targetsInRange.nonEmpty)
+      hasTargetInRange = unit.matchups.targetsInRange.nonEmpty,
+      isMeleeWarrior = unit.unitClass.isWarrior && unit.unitClass.melee)
 
   /** Static-standoff band, in edge tiles (owner order
     * 2026-12-30): no closing inside ten tiles of Sunken/Cannon

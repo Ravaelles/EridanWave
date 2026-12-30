@@ -389,14 +389,22 @@ class FightOrFleeSuite extends AnyFunSuite {
     // the hard sibling of JudgmentModifiers' baseless retreat
     // scale (0.25): the scale dampens judgment bars, this hold
     // covers the latch/propagation paths that read holdsGround.
-    def holds(holdsNoBase: Boolean = true, frame: Int = 1000, hasTargetInRange: Boolean = false): Boolean =
-      FightOrFlee.baselessHoldApplies(holdsNoBase, frame, hasTargetInRange)
+    def holds(holdsNoBase: Boolean = true, frame: Int = 1000, hasTargetInRange: Boolean = false, isMeleeWarrior: Boolean = false): Boolean =
+      FightOrFlee.baselessHoldApplies(holdsNoBase, frame, hasTargetInRange, isMeleeWarrior)
     assert(FightOrFlee.baselessHoldFrames == 240)
     assert(holds())
     assert(holds(frame = 240))
     assert( ! holds(frame = 239))
     assert( ! holds(hasTargetInRange = true))
     assert( ! holds(holdsNoBase = false))
+    // Melee warriors hold through contact (review fix, Zeal_v_Lings
+    // trace: zealots oscillated Retreat<->Push at contact - the
+    // range clause dropped the hold exactly when lings arrived,
+    // judgment voted retreat, and the hull walked away swinging
+    // never). Ranged hulls keep the measured dragoon-duel clause.
+    assert(holds(hasTargetInRange = true, isMeleeWarrior = true))
+    assert(holds(frame = 239, hasTargetInRange = true, isMeleeWarrior = true) == false)
+    assert( ! holds(holdsNoBase = false, hasTargetInRange = true, isMeleeWarrior = true))
   }
 
   test("weak armies may not close within ten tiles of enemy static defense (owner order 2026-12-30)") {
