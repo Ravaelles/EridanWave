@@ -186,6 +186,7 @@ object BeDetector {
 
   def reset(): Unit = {
     overmindSpots.clear()
+    overwatchMemo.clear()
     templarLatch.reset()
     DetectorSpread.reset()
   }
@@ -404,11 +405,21 @@ object BeDetector {
     claimPost(unit, dest, "ObserverPost")
   }
 
-  /** Overwatch candidates around a choke (seam): every tile
-    * center inside the band, tagged unwalkable-terrain (cliff /
-    * unbuildable ground the eye hovers over), choke distance and
-    * nearest-threat distance for the kernel pick. */
-  private def overwatchCandidates(unit: FriendlyUnitInfo, choke: Pixel): Seq[(Pixel, Boolean, Double, Double)] = {
+  /** Overwatch post memo (review fix): unit id -> (choke, post).
+    * A still-valid memorized post is reused instead of re-picking
+    * the argmax every frame (threat jitter shuffled the eye
+    * between posts); cleared by reset() and when the choke or
+    * validity changes. */
+  private val overwatchMemo = new scala.collection.mutable.HashMap[Int, (Pixel, Pixel)]()
+
+  /** Overwatch candidates around a choke (seam, review fix):
+    * every tile center inside the band, tagged
+    * unwalkable-terrain (cliff / unbuildable ground the eye
+    * hovers over), choke distance and nearest-threat distance
+    * for the kernel pick. Threat pixels are prefiltered ONCE
+    * per claim call (the per-tile full-enemy scan this replaces
+    * cost ~200 scans per frame per extra eye). */
+  private def overwatchCandidates(choke: Pixel, threatPixels: Seq[Pixel]): Seq[(Pixel, Boolean, Double, Double)] = {
     val ct = choke.tile
     val band = overwatchBandTiles.toInt
     for {
@@ -419,7 +430,8 @@ object BeDetector {
       center = tile.center
       chokeDist = center.pixelDistance(choke) * Maff.inv32
       if chokeDist <= overwatchBandTiles
-    } yield (center, ! tile.walkableTerrain, chokeDist, nearestThreatTilesTo(unit, center))
+    } yield (center, ! tile.walkableTerrain, chokeDist,
+      threatPixels.view.map(tp => center.pixelDistance(tp) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity))
   }
 
   /** Overwatch claim (seam): rank by seniority among living
@@ -436,9 +448,21 @@ object BeDetector {
           case 1 => Information.Geography.Chokes.enemyNaturalChoke
           case _ => Information.Geography.Chokes.enemyMainChoke
         }).map(_.pixelCenter)
-        choke.flatMap(ch =>
-          overwatchPost(overwatchCandidates(unit, ch), overwatchThreatFloor(unit.woundPercentBonus(0.0, 7.0))))
-          .exists(post => claimPost(unit, post, "ObserverOverwatch"))
+        choke.flatMap(ch => {
+          val floor = overwatchThreatFloor(unit.woundPercentBonus(0.0, 7.0))
+          val threats = With.units.enemy.view
+            .filter(e => e.alive && e.likelyStillThere && e.canAttack(unit))
+            .map(_.pixel).toSeq
+          def threatTilesTo(p: Pixel): Double =
+            threats.view.map(tp => p.pixelDistance(tp) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+          val validMemo = overwatchMemo.get(unit.id).filter { case (memoChoke, post) =>
+            memoChoke == ch && post.pixelDistance(ch) * Maff.inv32 <= overwatchBandTiles && threatTilesTo(post) >= floor
+          }.map(_._2)
+          val post = validMemo.orElse(
+            overwatchPost(overwatchCandidates(ch, threats), floor)
+              .map(p => { overwatchMemo(unit.id) = (ch, p); p }))
+          post
+        }).exists(post => claimPost(unit, post, "ObserverOverwatch"))
     }
   }
 

@@ -90,16 +90,18 @@ object TacticianBoards {
       val farWithdrawNow = tactician.attackSquad.units.nonEmpty &&
         Information.Battles.Types.RetreatPenalties.farWithdrawLive(tactician.attackSquad.centroidGround)
       val modeEmpty = tactician.attackSquad.units.isEmpty && ! dtPressure && ! pvpAdvantage && ! strongAdvantage
+      val weakPvPNow = AttackPosture.weakPvPApplies(
+        enemyIsProtoss = With.enemies.exists(_.isProtoss),
+        armyStrengthUnits = displayASU)
+      val weakPvZNow = AttackPosture.weakPvZApplies(
+        enemyIsZerg = With.enemies.exists(_.isZerg),
+        armyStrength = displayAS)
       val postureReason = AttackPosture.reasonFor(
         modeEmpty = modeEmpty,
         overwhelmingReason = overwhelmingReason,
         farWithdraw = farWithdrawNow,
-        weakPvP = AttackPosture.weakPvPApplies(
-          enemyIsProtoss = With.enemies.exists(_.isProtoss),
-          armyStrengthUnits = displayASU),
-        weakPvZ = AttackPosture.weakPvZApplies(
-          enemyIsZerg = With.enemies.exists(_.isZerg),
-          armyStrength = displayAS),
+        weakPvP = weakPvPNow,
+        weakPvZ = weakPvZNow,
         contain = tactician.attackSquad.mode == AttackModes.ContainArmy,
         fightConsensus = tactician.attackSquad.fightConsensus,
         engaged01 = tactician.attackSquad.engagedUpon01,
@@ -116,12 +118,8 @@ object TacticianBoards {
         // consensus keeps its reliability reads in SquadAttack.
         overwhelming = overwhelmingReason.nonEmpty,
         farWithdraw = farWithdrawNow,
-        weakPvP = AttackPosture.weakPvPApplies(
-          enemyIsProtoss = With.enemies.exists(_.isProtoss),
-          armyStrengthUnits = Information.Battles.Army.strengthUnits),
-        weakPvZ = AttackPosture.weakPvZApplies(
-          enemyIsZerg = With.enemies.exists(_.isZerg),
-          armyStrength = Information.Battles.Army.strength))
+        weakPvP = weakPvPNow,
+        weakPvZ = weakPvZNow)
       // Debounced publish (owner order 2026-12-30): posture
       // flip-flops inside the window never reach the board or
       // the Logs tab - only a posture that holds for the full
