@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Decisionmaking
 
 import Lifecycle.With
+import Micro.Actions.Basic.WorkerCombatSupport
 import Mathematics.Maff
 import ProxyBwapi.Races.Terran
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -139,6 +140,6 @@ object RetreatExceptions {
       FightOrFlee.richArmyHold(unit) || FightOrFlee.crushHold(unit) || FightOrFlee.baselessHold(unit) ||
       pvzBaseGuard(unit) || pvtNaturalTankGuard(unit) || strongAdvanceHold(unit) ||
       FightOrFlee.reaverReady(unit) || FightOrFlee.reaverStand(unit) || FightOrFlee.reaverHold(unit) ||
-      FightOrFlee.reaverBackline(unit) || FightOrFlee.workerGuard(unit) || FightOrFlee.reaverGuard(unit) ||
+      FightOrFlee.reaverBackline(unit) || FightOrFlee.workerGuard(unit) || WorkerCombatSupport.swarm(unit) || FightOrFlee.reaverGuard(unit) ||
       FightOrFlee.suicideVsBuilding(unit) || ! unit.intent.canFlee
 }

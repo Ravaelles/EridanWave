@@ -34,6 +34,26 @@ class WorkerCombatSupportSuite extends AnyFunSuite {
     assert( ! WorkerCombatSupport.workerRetreatApplies(totalHealth = 24, inBattle = true, hasThreats = false))
   }
 
+  test("overwhelming worker numbers swarm token combat presence (owner order 2026-12-30)") {
+    // Steamhammer trace GAME_0777D1F9: 21 workers at the gas
+    // line retreated f7663+ while a token ling presence hit
+    // them - no warrior anchor nearby, so supported() never
+    // let them fight and judgment skimmed them into Flee.
+    // Workers at 2:1 over enemy combat units, above the fight
+    // floor, swarm instead: strict > on the doubling.
+    def swarm(workers: Int = 20, enemyCombat: Int = 1, totalHealth: Int = 45): Boolean =
+      WorkerCombatSupport.swarmApplies(workers, enemyCombat, totalHealth)
+    assert(swarm())
+    assert(swarm(workers = 2, enemyCombat = 3))
+    assert(swarm(workers = 3, enemyCombat = 5, totalHealth = 25))
+    assert( ! swarm(workers = 2, enemyCombat = 4))
+    assert( ! swarm(workers = 1, enemyCombat = 2))
+    assert( ! swarm(workers = 20, enemyCombat = 40))
+    assert( ! swarm(totalHealth = 24))
+    assert( ! swarm(totalHealth = 10))
+    assert( ! swarm(workers = 0, enemyCombat = 0))
+  }
+
   test("support radius is ten tiles") {
     assert(WorkerCombatSupport.supportTiles == 10)
     assert(WorkerCombatSupport.supportPixels == 320.0)

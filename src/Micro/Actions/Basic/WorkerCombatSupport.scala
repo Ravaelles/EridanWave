@@ -50,6 +50,26 @@ object WorkerCombatSupport {
   def mayFight(fightingWarriorsNearby: Int, totalHealth: Int): Boolean =
     fightingWarriorsNearby > 0 && totalHealth > fightHp
 
+  /** Worker-swarm kernel (pure numbers for the suite, owner
+    * order 2026-12-30): healthy workers at better than two to
+    * one over enemy combat units swarm instead of yielding -
+    * token ling presence at a mineral line with the army away
+    * must not march twenty workers home unswung. */
+  def swarmApplies(workerCount: Int, enemyCombatCount: Int, totalHealth: Int): Boolean =
+    totalHealth > fightHp && workerCount * 2 > enemyCombatCount
+
+  /** Worker-swarm seam: battle-local counts (our workers vs
+    * enemy combat units in this hull's battle). Workers only -
+    * warriors keep their own verdicts. */
+  def swarm(worker: FriendlyUnitInfo): Boolean = {
+    if ( ! worker.unitClass.isWorker) return false
+
+    worker.battle.exists(battle => swarmApplies(
+      workerCount = battle.us.units.count(u => u.alive && u.unitClass.isWorker),
+      enemyCombatCount = battle.enemy.units.count(u => u.alive && u.unitClass.isWarrior && ! u.unitClass.isWorker),
+      totalHealth = worker.totalHealth))
+  }
+
   /** Hurt-worker retreat kernel (pure flags for the suite, owner
     * order 2026-12-29): below the fight floor, in a battle, with
     * something that can hurt it present - retreat. Binary miner
@@ -189,7 +209,10 @@ object WorkerCombatSupport {
     if (With.geography.ourBases.isEmpty) Double.PositiveInfinity
     else With.paths.groundTilesManhattan(p.tile, With.geography.ourMain.heart.center.tile).toDouble
 
-  def supported(worker: FriendlyUnitInfo): Boolean = mayFight(
+  // Swarm overrides the anchor/line/leash gates (owner order
+  // 2026-12-30): overwhelming worker numbers ARE the support -
+  // the warrior-anchor chain below still owns every other case.
+  def supported(worker: FriendlyUnitInfo): Boolean = swarm(worker) || mayFight(
     worker.matchups.allies.count(_.friendly.exists(ally =>
       isAnchorWarrior(ally.unitClass.isWarrior, ally.unitClass.isWorker)
       && ally.agent.shouldFight

@@ -162,6 +162,16 @@ object FightOrFlee extends Action {
     // same seam into the retreat latch and propagation.
     decide(true,  "WorkerGuard", () => workerGuard(u))
 
+    // Worker swarm (owner order 2026-12-30, Steamhammer trace
+    // GAME_0777D1F9: 21 gas workers at f7663 went Fight/Retreat
+    // and stood taking ling hits - judgment skim reads workers
+    // near-worthless, so unsupported miners always fled token
+    // presence): healthy workers at better than two-to-one over
+    // enemy combat units in their battle fight instead - the
+    // swarm IS the support, no warrior anchor required. Kernel:
+    // WorkerCombatSupport.swarmApplies. Roster: RetreatExceptions.
+    decide(true,  "WorkerSwarm", () => WorkerCombatSupport.swarm(u))
+
     // Reaver guard (owner order 2026-12-29): in PvP/PvZ a ground
     // warrior inside five tiles of a friendly Reaver, with no
     // friendly shuttle within ten tiles, does not retreat - the
