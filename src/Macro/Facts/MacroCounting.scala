@@ -573,6 +573,20 @@ trait MacroCounting {
     math.min(maxCannonsPerBase, math.max(math.max(math.max(math.max(airMinimum, richFloor), harassFloor), vultureFloor), lurkerFloor))
   }
 
+  /** Natural-base cannon cap supply line, in supply used
+    * (owner order 2026-12-30): below this supply the natural
+    * holds at most one cannon however the floor computed. */
+  val naturalCannonCapSupply: Int = 120
+
+  /** Natural cannon cap (pure numbers for the suite): at the
+    * natural base below the cap supply, the requested target
+    * clamps to one; everywhere else and at/above the line the
+    * request stands. (HaoPan match: two cannons at the natural
+    * for vulture defense well before they were worth it.) */
+  def naturalCannonTargetCap(isNaturalBase: Boolean, supplyUsed200: Int, requestedTarget: Int): Int =
+    if (isNaturalBase && supplyUsed200 < naturalCannonCapSupply) math.min(requestedTarget, 1)
+    else requestedTarget
+
   /** Banked-minerals expansion fallback lines (owner order
     * 2026-12-23, Crona game: 200 supply, 2000 minerals, three
     * bases with one mined out). */

@@ -191,7 +191,14 @@ trait MacroActions extends MacroCounting {
       .requireBase(base)
       .requireLabelYes(PlaceLabels.Defensive)
       .preferLabelYes(labels: _*)
-    val effectiveCount = cannonQuantityForQuery(count, defenseClass, query(defenseClass))
+    // Natural cannon cap (owner order 2026-12-30): below 120
+    // supply the natural desired total clamps to one cannon
+    // however the request was computed (floor or plan calls).
+    val cappedCount =
+      if (defenseClass == Protoss.PhotonCannon && base.isOurNatural)
+        naturalCannonTargetCap(isNaturalBase = true, supplyUsed200 = With.self.supplyUsed200, requestedTarget = count)
+      else count
+    val effectiveCount = cannonQuantityForQuery(cappedCount, defenseClass, query(defenseClass))
     if (effectiveCount > 0) {
       BuildDefense(effectiveCount, defenseClass, query)
     }

@@ -282,4 +282,22 @@ class MacroCountingSuite extends AnyFunSuite {
     assert( ! MacroFacts.bankFloorDragoons(minerals = 601, gas = 199))
     assert( ! MacroFacts.bankFloorDragoons(minerals = 600, gas = 200))
   }
+
+  test("natural base holds at most one cannon below 120 supply (owner order 2026-12-30)") {
+    // HaoPan match: two cannons went up at the natural for
+    // vulture defense well before they were worth their cost.
+    // Below 120 supply the natural target caps at one whatever
+    // the floor criteria computed; at 120 it lifts. Other
+    // bases (main, expansions) are never capped by this rule.
+    def cap(isNatural: Boolean = true, supply: Int = 119, target: Int = 3): Int =
+      MacroFacts.naturalCannonTargetCap(isNatural, supply, target)
+    assert(MacroFacts.naturalCannonCapSupply == 120)
+    assert(cap() == 1)
+    assert(cap(supply = 0) == 1)
+    assert(cap(supply = 120) == 3)
+    assert(cap(supply = 200) == 3)
+    assert(cap(isNatural = false) == 3)
+    assert(cap(target = 1) == 1)
+    assert(cap(target = 0) == 0)
+  }
 }
