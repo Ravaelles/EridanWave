@@ -126,9 +126,6 @@ class BeCorsairSuite extends AnyFunSuite {
     // base. A home guard hull holding its slot is dressed, not
     // stalled: the terminus read keeps it out.
     assert(BeCorsair.stallFramesRequired == 3)
-    assert(BeCorsair.nextStillFrames(previousStillFrames = 0, moved = false) == 1)
-    assert(BeCorsair.nextStillFrames(previousStillFrames = 1, moved = false) == 2)
-    assert(BeCorsair.nextStillFrames(previousStillFrames = 7, moved = true) == 0)
     assert(BeCorsair.stallApplies(stillFrames = 3))
     assert( ! BeCorsair.stallApplies(stillFrames = 2))
     // Forced relocate (owner order 2026-12-30, repeated request
@@ -139,11 +136,14 @@ class BeCorsairSuite extends AnyFunSuite {
     // review-commit exemptions re-parked the fleet: workers in
     // range at the enemy base exempted the hold forever). Only
     // the dance hold is exempt: deliberate standoff work.
-    assert(BeCorsair.forcedRelocateApplies(stillFrames = 3, dancingNow = false))
-    assert(BeCorsair.forcedRelocateApplies(stillFrames = 500, dancingNow = false))
-    assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 2, dancingNow = false))
-    assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 0, dancingNow = false))
-    assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 500, dancingNow = true))
+    assert(BeCorsair.forcedRelocateApplies(stillFrames = 3, dancingNow = false, orderedFlyingPrey = false))
+    assert(BeCorsair.forcedRelocateApplies(stillFrames = 500, dancingNow = false, orderedFlyingPrey = false))
+    assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 2, dancingNow = false, orderedFlyingPrey = false))
+    assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 0, dancingNow = false, orderedFlyingPrey = false))
+    assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 500, dancingNow = true, orderedFlyingPrey = false))
+    // Ordered flying prey (review fix): a stationary duel the
+    // hunt itself ordered is live work, never yanked.
+    assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 500, dancingNow = false, orderedFlyingPrey = true))
   }
 
   test("forced relocate picks a far base by rotation, never the base we already sit on (owner order 2026-12-30)") {
@@ -151,7 +151,7 @@ class BeCorsairSuite extends AnyFunSuite {
     // was the base the corsair already stood on (within the
     // old 2-tile far-enough gate), so no destination survived
     // to move it. Forced picks rotate per episode among bases
-    // at least ten tiles away; all-near falls back to farthest.
+    // at least ten tiles away; all-near picks nothing (roam owns it).
     val here = Mathematics.Points.Pixel(0, 0)
     val nearBase = Mathematics.Points.Pixel(320, 0)
     val farBase = Mathematics.Points.Pixel(640, 0)
@@ -166,8 +166,8 @@ class BeCorsairSuite extends AnyFunSuite {
     assert(BeCorsair.forcedRelocatePick(candidates, preferredIndex = 7).contains(farBase))
     // exactly ten tiles counts as far enough
     assert(BeCorsair.forcedRelocatePick(Seq((nearBase, 10.0)), preferredIndex = 0).contains(nearBase))
-    // nothing far enough: farthest available, never the current tile when a farther exists
-    assert(BeCorsair.forcedRelocatePick(Seq((here, 0.0), (nearBase, 9.0)), preferredIndex = 0).contains(nearBase))
+    // nothing far enough: None - the seam's roam fallback owns it
+    assert(BeCorsair.forcedRelocatePick(Seq((here, 0.0), (nearBase, 9.0)), preferredIndex = 0).isEmpty)
     assert(BeCorsair.forcedRelocatePick(Seq.empty, preferredIndex = 0).isEmpty)
   }
 
