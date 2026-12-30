@@ -23,6 +23,14 @@ object TacticianBoards {
 
   private def due: Boolean = With.frame % 24 == 0
 
+  // Posture publish debounce state (owner order 2026-12-30):
+  // published posture vs the candidate tracked since its first
+  // sighting; frame-restart resets both (see publishSquads).
+  private var publishedPosture: String = ""
+  private var candidatePosture: String = ""
+  private var candidateSinceFrame: Int = Int.MinValue
+  private var postureStateSeenFrame: Int = Int.MinValue
+
   def publishSquads(tactician: Tactician): Unit = {
     if (due) {
       val striking = Seq(("A", tactician.attackSquad))
@@ -81,8 +89,29 @@ object TacticianBoards {
         weakPvZ = AttackPosture.weakPvZApplies(
           enemyIsZerg = With.enemies.exists(_.isZerg),
           armyStrength = Information.Battles.Army.strength))
-      if (Debugging.CherryVis.CherryVis.board("AttackPosture", posture))
-        Debugging.CherryVis.CherryVis.logStrategic("AttackPosture: " + posture)
+      // Debounced publish (owner order 2026-12-30): posture
+      // flip-flops inside the window never reach the board or
+      // the Logs tab - only a posture that holds for the full
+      // debounce window publishes (first posture of a game
+      // publishes immediately). Frame-restart resets the state.
+      if (With.frame < postureStateSeenFrame) {
+        publishedPosture = ""
+        candidatePosture = ""
+        candidateSinceFrame = Int.MinValue
+      }
+      postureStateSeenFrame = With.frame
+      if (posture == publishedPosture) {
+        candidatePosture = ""
+      } else if (publishedPosture.isEmpty ||
+        AttackPosture.posturePublishApplies(posture, candidatePosture, With.frame - candidateSinceFrame)) {
+        if (Debugging.CherryVis.CherryVis.board("AttackPosture", posture))
+          Debugging.CherryVis.CherryVis.logStrategic("AttackPosture: " + posture)
+        publishedPosture = posture
+        candidatePosture = ""
+      } else if (posture != candidatePosture) {
+        candidatePosture = posture
+        candidateSinceFrame = With.frame
+      }
     }
   }
 

@@ -66,6 +66,8 @@ abstract class GameplanImperative extends Plan with Modal with MacroActions  {
     if (bankFloorZealots(minerals)) pump(Protoss.Zealot)
   }
 
+  private var observatoryFloorLogged: Boolean = false
+
   /** Observatory floor (owner order 2026-12-28, Steamhammer trace:
     * lurkers shown at 150+ supply for 17 minutes and not one
     * Observatory was ever started - the plan's own
@@ -89,6 +91,11 @@ abstract class GameplanImperative extends Plan with Modal with MacroActions  {
       lurkerCapableThreat(enemyHasShown(Zerg.Lair), enemyHasShown(Zerg.HydraliskDen))
     if ( ! observatoryDue(supplyUsed200, cloakedThreat, have(Protoss.Observatory))) return
 
+    if ( ! observatoryFloorLogged) {
+      observatoryFloorLogged = true
+      Debugging.CherryVis.CherryVis.logStrategic(
+        f"Observatory floor armed: Robotics+Observatory requested (cloaked threat, supply $supplyUsed200)")
+    }
     get(Protoss.RoboticsFacility, Protoss.Observatory)
     if (haveComplete(Protoss.Observatory)) pump(Protoss.Observer, 2)
   }

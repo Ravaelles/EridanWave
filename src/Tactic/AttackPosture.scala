@@ -67,6 +67,19 @@ object AttackPosture {
     * even with no contact yet; ContainArmy holds the line;
     * a non-fighting squad in contact withdraws; no contact yet
     * regroups; everything else fights. */
+  /** Posture publish debounce, in frames (owner order
+    * 2026-12-30): a candidate posture must hold this long
+    * before it publishes to the board/Logs tab - transient
+    * Fight<->Withdraw flips inside the window are noise, not
+    * strategic changes. */
+  val postureLogDebounceFrames: Int = 240
+
+  /** Posture publish kernel (pure flags for the suite): the
+    * current read still equals the candidate tracked since
+    * first sighting, for at least the debounce window. */
+  def posturePublishApplies(current: String, candidate: String, candidateFrames: Int): Boolean =
+    current == candidate && candidateFrames >= postureLogDebounceFrames
+
   def of(mode: Option[AttackMode], fightConsensus: Boolean, engaged01: Double, overwhelming: Boolean = false, farWithdraw: Boolean = false, weakPvP: Boolean = false, weakPvZ: Boolean = false): String =
     if (mode.isEmpty) "Regroup"
     else if (overwhelming) "Fight"

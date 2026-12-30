@@ -130,6 +130,19 @@ class AttackPostureSuite extends AnyFunSuite {
       overwhelming = AttackPosture.forcedFightApplies(999.0, 25), farWithdraw = true, weakPvP = true) == "Fight")
   }
 
+  test("posture publishes only after the candidate holds for the debounce window (owner order 2026-12-30)") {
+    // CherryVis Logs tab noise: Fight at f13745, Withdraw at
+    // f13837 - transient flips must not publish. A candidate
+    // posture publishes only when it still equals the current
+    // read after the full window; mismatches never publish.
+    assert(AttackPosture.postureLogDebounceFrames == 240)
+    assert(AttackPosture.posturePublishApplies(current = "Fight", candidate = "Fight", candidateFrames = 240))
+    assert(AttackPosture.posturePublishApplies(current = "Fight", candidate = "Fight", candidateFrames = 900))
+    assert( ! AttackPosture.posturePublishApplies(current = "Fight", candidate = "Fight", candidateFrames = 239))
+    assert( ! AttackPosture.posturePublishApplies(current = "Withdraw", candidate = "Fight", candidateFrames = 900))
+    assert( ! AttackPosture.posturePublishApplies(current = "Fight", candidate = "", candidateFrames = 900))
+  }
+
   test("ContainArmy is identified by identity, not by its published name") {
     // the typed seam: ContainArmy.toString is "Contain", and only
     // the ContainArmy object itself holds the line

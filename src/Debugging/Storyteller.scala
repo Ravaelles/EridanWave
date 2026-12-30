@@ -145,6 +145,10 @@ class Storyteller extends MacroCounting {
     val enemyUnitsDiff = enemyUnitsAfter -- enemyUnitsBefore
     enemyUnitsDiff.foreach(newType => {
       tell(f"Discovered first $newType")
+      // Strategic mirror (owner order 2026-12-30): first sightings
+      // are strategic changes worth a Logs-tab line, not only a
+      // normal-log debug line.
+      CherryVis.CherryVis.logStrategic(f"Discovered first $newType")
       With.units.enemy.withFilter(newType).foreach(unit => {
         if (newType.isBuilding) {
           if (unit.complete) {
