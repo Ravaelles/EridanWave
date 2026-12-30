@@ -363,6 +363,13 @@ trait MacroCounting {
     enemyHasShown(Zerg.Lurker, Zerg.LurkerEgg) || (With.self.isTerran && enemyHasShown(Zerg.Hydralisk, Zerg.HydraliskDen) && enemyHasShown(Zerg.Lair, Zerg.Hive, Zerg.Spire, Zerg.Mutalisk))
   }
 
+  /** Lurker-capable infrastructure (pure flags for the suite,
+    * owner order 2026-12-30): a shown Lair + Hydralisk Den can
+    * field lurkers whether or not one was ever seen - capability,
+    * not first sighting, arms the observatory floor. */
+  def lurkerCapableThreat(hasLair: Boolean, hasHydraliskDen: Boolean): Boolean =
+    hasLair && hasHydraliskDen
+
   /** Observatory floor line, in supply used (owner order
     * 2026-12-28): past one hundred supply a known cloaked threat
     * (lurkers likely/shown, or enemy Dark Templars shown) always

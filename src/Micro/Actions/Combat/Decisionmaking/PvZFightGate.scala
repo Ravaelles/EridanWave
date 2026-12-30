@@ -125,6 +125,15 @@ object PvZFightGate {
     Information.Battles.ArmyStrength.overwhelmingAdvantage(memoCombatUnits, memoStrengthUnitsFloored)
   }
 
+  /** Strong advantage (owner order 2026-12-30): fifteen or more
+    * combat units at floored ASU 300+ forces consensus and the
+    * Fight posture below the overwhelming line - a strong army
+    * does not Regroup while waiting on an upgrade. */
+  def strongAdvantage: Boolean = {
+    rollMemo()
+    Information.Battles.ArmyStrength.strongAdvantage(memoCombatUnits, memoStrengthUnitsFloored)
+  }
+
   private val pvpLatch = new Latch
 
   /** PvP advantage attack (owner order 2026-12-28): ASU above

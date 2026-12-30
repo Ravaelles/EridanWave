@@ -116,3 +116,14 @@ existing walk-stall pixel anchor would give every leg the same
 "occupied destination counts as reached" rule the owner asked
 for at the terminus level. Measure per leg; do not widen walk's
 unconditional 64px hold without a loud-log A/B.
+
+## Observatory floor StarEngine scenario (candidate, 2026-12-30)
+
+Kernel pins landed (MacroCountingSuite: lurkerCapableThreat +
+observatoryDue composition). A MacroLite scenario mirroring
+ensureObservatory (supply crossing 100 with Lair+Den seen ->
+Robotics/Observatory requests -> Observer pump) would pin the
+scheduling half against sim starvation; the GAME_16CD9B72 trace
+shows the floor eventually fires (Observer f15408) but two
+minutes after the first Lurker Egg (f12542). Candidate: scripted
+supply/threat timeline in MacroLiteScenarioSuite style.

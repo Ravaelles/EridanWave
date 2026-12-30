@@ -124,6 +124,19 @@ object ArmyStrength {
   def overwhelmingAdvantage(combatUnits: Int, armyStrengthUnits: Double): Boolean =
     combatUnits >= overwhelmingMinCombatUnits && armyStrengthUnits >= overwhelmingMinArmyStrengthUnits
 
+  /** Strong advantage (owner order 2026-12-30, Steamhammer
+    * trace: ASU/AS 417 on the board with posture Regroup while
+    * waiting on a zealot upgrade): fifteen or more combat units
+    * at mobile score three hundred plus forces Fight below the
+    * overwhelming line. Seams feed the reliability-floored
+    * vintage like overwhelming - the unseen sentinel never
+    * reads strong. */
+  val strongAdvantageMinCombatUnits: Int = 15
+  val strongAdvantageMinArmyStrengthUnits: Double = 300.0
+
+  def strongAdvantage(combatUnits: Int, armyStrengthUnits: Double): Boolean =
+    combatUnits >= strongAdvantageMinCombatUnits && armyStrengthUnits >= strongAdvantageMinArmyStrengthUnits
+
   /** No-retreat crush lines (owner order 2026-12-29, BetaStar
     * trace: ArmyStrength 800+ yet hulls Retreated senselessly -
     * local sims at a cannon choke talked a measured crush out of

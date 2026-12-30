@@ -61,7 +61,7 @@ object TacticianBoards {
       // an empty squad no longer masks it as Regroup.
       val pvpAdvantage = PvZFightGate.pvpAdvantageAttack
       val posture = AttackPosture.of(
-        mode = if (tactician.attackSquad.units.isEmpty && ! dtPressure && ! pvpAdvantage) None else Some(tactician.attackSquad.mode),
+        mode = if (tactician.attackSquad.units.isEmpty && ! dtPressure && ! pvpAdvantage && ! PvZFightGate.strongAdvantage) None else Some(tactician.attackSquad.mode),
         fightConsensus = tactician.attackSquad.fightConsensus,
         engaged01 = tactician.attackSquad.engagedUpon01,
         // DT pressure shares the overwhelming slot: both force the
@@ -69,7 +69,7 @@ object TacticianBoards {
         // Forced Fight (same order): display ASU >= 500 with 20+
         // combat units also reads Fight here - label only,
         // consensus keeps its reliability reads in SquadAttack.
-        overwhelming = PvZFightGate.overwhelmingAdvantage || dtPressure || pvpAdvantage ||
+        overwhelming = PvZFightGate.overwhelmingAdvantage || dtPressure || pvpAdvantage || PvZFightGate.strongAdvantage ||
           AttackPosture.forcedFightApplies(
             armyStrengthUnits = Information.Battles.Army.strengthUnits,
             combatUnits = PvZFightGate.combatUnits),

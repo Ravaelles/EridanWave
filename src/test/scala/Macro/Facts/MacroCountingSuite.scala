@@ -63,6 +63,25 @@ class MacroCountingSuite extends AnyFunSuite {
     assert( ! due(have = true))
   }
 
+  test("lurker-capable infrastructure alone arms the observatory floor (owner order 2026-12-30)") {
+    // Steamhammer GAME_16CD9B72: first Lurker Egg seen f12542,
+    // Robotics started f13330, Observatory f14880, first
+    // Observer f15408 - two blind minutes while burrowed
+    // lurkers worked. A shown Lair + Hydralisk Den means
+    // lurkers are imminent whether or not one was ever seen:
+    // capable infrastructure counts as the cloaked threat.
+    assert(MacroFacts.lurkerCapableThreat(hasLair = true, hasHydraliskDen = true))
+    assert( ! MacroFacts.lurkerCapableThreat(hasLair = true, hasHydraliskDen = false))
+    assert( ! MacroFacts.lurkerCapableThreat(hasLair = false, hasHydraliskDen = true))
+    assert( ! MacroFacts.lurkerCapableThreat(hasLair = false, hasHydraliskDen = false))
+    // Composition with the due kernel: capable + past floor + no
+    // observatory yet = due, before any lurker is ever shown.
+    assert(MacroFacts.observatoryDue(
+      supplyUsed200 = 101,
+      enemyCloakedThreat = MacroFacts.lurkerCapableThreat(hasLair = true, hasHydraliskDen = true),
+      haveObservatory = false))
+  }
+
   test("rich bank floors every mineral base at three cannons; harassment adds one to cap three") {
     // Owner order 2026-12-26: past 2000 minerals every base still
     // holding minerals holds at least three photon cannons; a

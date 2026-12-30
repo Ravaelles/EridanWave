@@ -3,7 +3,7 @@ package Gameplans.All
 import Lifecycle.With
 import Macro.Actions.{EmergencyCannonExtender, LurkerCannonDefense, MacroActions, RequireEssentials}
 import Planning.Plans.Plan
-import ProxyBwapi.Races.Protoss
+import ProxyBwapi.Races.{Protoss, Zerg}
 
 abstract class GameplanImperative extends Plan with Modal with MacroActions  {
   def activated: Boolean = true
@@ -80,7 +80,13 @@ abstract class GameplanImperative extends Plan with Modal with MacroActions  {
     if ( ! With.self.isProtoss) return
     if (With.umsMode) return
 
-    val cloakedThreat = enemyLurkersLikely || enemyHasShown(Protoss.DarkTemplar)
+    // Lurker-capable infrastructure arms the floor too (owner
+    // order 2026-12-30, GAME_16CD9B72: egg seen f12542, first
+    // Observer f15408 - two blind minutes): a shown Lair +
+    // Hydralisk Den can field lurkers whether or not one was
+    // ever seen, so capability counts as the cloaked threat.
+    val cloakedThreat = enemyLurkersLikely || enemyHasShown(Protoss.DarkTemplar) ||
+      lurkerCapableThreat(enemyHasShown(Zerg.Lair), enemyHasShown(Zerg.HydraliskDen))
     if ( ! observatoryDue(supplyUsed200, cloakedThreat, have(Protoss.Observatory))) return
 
     get(Protoss.RoboticsFacility, Protoss.Observatory)

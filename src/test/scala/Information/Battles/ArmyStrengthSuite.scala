@@ -51,6 +51,22 @@ class ArmyStrengthSuite extends AnyFunSuite {
     assert( ! ArmyStrength.shouldPunishExpo(isZerg = false, expoKnown = true, oursUnits = 500.0, foeUnits = 100.0))
   }
 
+  test("strong advantage: fifteen combat units at three hundred mobile forces the fight (owner order 2026-12-30)") {
+    // Steamhammer trace: ASU/AS 417 on the board with posture
+    // Regroup (waiting on a zealot upgrade) - a strong army
+    // must not regroup while crushing. Below overwhelming
+    // (500), this line forces consensus/posture Fight.
+    assert(ArmyStrength.strongAdvantageMinCombatUnits == 15)
+    assert(ArmyStrength.strongAdvantageMinArmyStrengthUnits == 300.0)
+    assert(ArmyStrength.strongAdvantage(combatUnits = 15, armyStrengthUnits = 300.0))
+    assert(ArmyStrength.strongAdvantage(combatUnits = 40, armyStrengthUnits = 417.0))
+    assert( ! ArmyStrength.strongAdvantage(combatUnits = 15, armyStrengthUnits = 299.9))
+    assert( ! ArmyStrength.strongAdvantage(combatUnits = 14, armyStrengthUnits = 1000.0))
+    assert( ! ArmyStrength.strongAdvantage(combatUnits = 0, armyStrengthUnits = 0.0))
+    // unscouted foe reads the reliability floor 100, never strong
+    assert( ! ArmyStrength.strongAdvantage(combatUnits = 40, armyStrengthUnits = ArmyStrength.score(ours = 800.0, foe = 0.0)))
+  }
+
   test("overwhelming advantage: fifteen combat units at five hundred mobile always fights") {
     // Owner order 2026-12-23: crush the game out at a huge lead,
     // against every race - no containment, no withdrawal.

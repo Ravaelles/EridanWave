@@ -26,8 +26,11 @@ class SquadAttack extends Squad {
   // forces consensus off while latched - no advance, local fights stay.
   // Overwhelming advantage (15+ combat units at ASU 500+) forces
   // consensus on against every race - close the game out.
+  // Strong advantage (15+ at ASU 300+, owner order 2026-12-30)
+  // forces it below that line too: a strong army does not
+  // Regroup waiting on an upgrade.
   override def fightConsensus: Boolean =
-    (super.fightConsensus && ! PvZFightGate.forbidsFight) || mode == HuntContact || PvZFightGate.overwhelmingAdvantage || PvZFightGate.dtPressure || PvZFightGate.pvpAdvantageAttack
+    (super.fightConsensus && ! PvZFightGate.forbidsFight) || mode == HuntContact || PvZFightGate.overwhelmingAdvantage || PvZFightGate.dtPressure || PvZFightGate.pvpAdvantageAttack || PvZFightGate.strongAdvantage
 
   // Hunt latch (UMS contact loss): a steady destination instead of a target
   // recomputed every frame. Without it the squad - observers first - darts
