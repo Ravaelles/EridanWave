@@ -373,6 +373,32 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! holds(holdsNoBase = false))
   }
 
+  test("weak armies may not close within ten tiles of enemy static defense (owner order 2026-12-30)") {
+    // Sunken/Cannon fields eat even trades from weak armies:
+    // at ASU <= 125 with no crushing local eval (> 2.5) the
+    // approach stops at the ten-tile band edge instead of
+    // walking into the static field. Inside touching distance
+    // (<= 0.5t) the existing suicide-commit owns the hull -
+    // the ban governs the approach, not the finish. Reavers
+    // are exempt (range 8 outranges sunken 5 / cannon 7 - the
+    // designed sunken answer); air hulls keep their own dance.
+    def banned(isReaver: Boolean = false, nearestStaticTiles: Double = 10.0,
+               armyStrengthUnits: Double = 125.0, combatEval: Double = 2.5): Boolean =
+      FightOrFlee.staticStandoffApplies(isReaver, nearestStaticTiles, armyStrengthUnits, combatEval)
+    assert(FightOrFlee.staticStandoffTiles == 10.0)
+    assert(FightOrFlee.staticStandoffMaxArmyStrengthUnits == 125.0)
+    assert(FightOrFlee.staticStandoffMaxCombatEval == 2.5)
+    assert(banned())
+    assert(banned(nearestStaticTiles = 5.0, armyStrengthUnits = 100.0, combatEval = 1.0))
+    assert( ! banned(nearestStaticTiles = 10.1))
+    assert( ! banned(armyStrengthUnits = 125.1))
+    assert( ! banned(combatEval = 2.51))
+    assert( ! banned(nearestStaticTiles = 0.5))
+    assert(banned(nearestStaticTiles = 0.51))
+    assert( ! banned(isReaver = true))
+    assert( ! banned(nearestStaticTiles = Double.PositiveInfinity))
+  }
+
   test("in PvP/PvT an enemy at the main choke forbids retreat (owner order 2026-12-28)") {
     // PurpleWave early loss: the army retreated while the enemy
     // stood at our main choke. The line is geographic, not a

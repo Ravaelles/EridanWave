@@ -786,6 +786,42 @@ object FightOrFlee extends Action {
       frame = With.frame,
       hasTargetInRange = unit.matchups.targetsInRange.nonEmpty)
 
+  /** Static-standoff band, in edge tiles (owner order
+    * 2026-12-30): no closing inside ten tiles of Sunken/Cannon
+    * fields while weak. */
+  val staticStandoffTiles: Double = 10.0
+
+  /** Static-standoff army line: ArmyStrengthUnits at or below
+    * this reads weak (the slow-approach family line). */
+  val staticStandoffMaxArmyStrengthUnits: Double = 125.0
+
+  /** Static-standoff local-eval line: above this the local
+    * fight is a measured crush and the approach is allowed. */
+  val staticStandoffMaxCombatEval: Double = 2.5
+
+  /** Static-standoff kernel (pure flags for the suite): inside
+    * the band (past touching distance, where suicide-commit
+    * owns the hull), weak army, no local crush - do not close.
+    * Reavers exempt: range 8 outranges sunken 5 / cannon 7 and
+    * the siege is their designed answer. */
+  def staticStandoffApplies(isReaver: Boolean, nearestStaticTiles: Double, armyStrengthUnits: Double, combatEval: Double): Boolean =
+    ! isReaver && nearestStaticTiles <= staticStandoffTiles && nearestStaticTiles > suicideVsBuildingTiles &&
+      armyStrengthUnits <= staticStandoffMaxArmyStrengthUnits && combatEval <= staticStandoffMaxCombatEval
+
+  /** Static-standoff seam: ground warriors only (air hulls keep
+    * their dance/flee doctrines); reads the shared
+    * nearest-static pool (complete, ground-shooting, believed
+    * defenses - the static-tax pool shape). */
+  def staticStandoff(unit: FriendlyUnitInfo): Boolean = {
+    if ( ! unit.unitClass.isWarrior || unit.flying) return false
+
+    staticStandoffApplies(
+      isReaver = Protoss.Reaver(unit),
+      nearestStaticTiles = nearestStaticTiles(unit),
+      armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable,
+      combatEval = unit.combatEval())
+  }
+
   /** Never-retreat holds (owner order 2026-12-28, review): the
     * single disjunction every "do not complete a retreat" gate
     * reads - static commit, home last line, rich-army hold, the

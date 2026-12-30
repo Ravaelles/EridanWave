@@ -394,6 +394,15 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           // the scan only runs when the arm is on.
           packDressed = ! Combat.dressHoldStateBased || packDressedNow,
           stateBasedHold = Combat.dressHoldStateBased))          Walk
+      // Static standoff (owner order 2026-12-30): inside ten
+      // tiles of a Sunken/Cannon field at ASU <= 125 without a
+      // crushing local eval, the approach is banned - Flee
+      // technique walks the hull back out of the band instead
+      // of trading into static fields it cannot out-trade.
+      // Sits below the dressing window and above shouldFight;
+      // touching-distance finishes keep the suicide commit
+      // below (kernel band starts past 0.5 tiles).
+      else  if (FightOrFlee.staticStandoff(unit))                   Flee
       else  if (unit.agent.shouldFight && target.isDefined)         Fight
       else  if (FightOrFlee.committedToStatic(unit))               Fight
       else  if (FightOrFlee.suicideVsBuilding(unit))               Fight
