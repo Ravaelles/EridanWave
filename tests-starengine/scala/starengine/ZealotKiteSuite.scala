@@ -10,26 +10,26 @@ import org.scalatest.funsuite.AnyFunSuite
  * Steamhammer PvZ trace GAME_D9280E88 f3925-4063: zealot #137
  * Brawl-traded into >=4 upgraded lings and died at f4063
  * standing through its cooldowns). The treated pilot mirrors
- * the shipped ZealotKiteAway kernel: shieldWound>=4 and
- * cooldownLeft>=8 with a ling inside 64px steps off (MoveTo
- * away from the nearest ling); otherwise it swings (Chase).
- * The control is the Brawl mirror - always Chase. Lings carry
- * the UMS +2/+1 upgrades and chase like the incident flood;
- * split shields so the wound read is the shipped one.
- * Engine distances are center-based; the shipped seam reads
- * edge pixels - the mirror's 64px center band stands in for
- * contact range on this open field.
+ * the shipped ZealotKiteAway kernel (owner order 2026-12-30):
+ * shieldWound>=1 and cooldownLeft>=7 with a Zerg melee foe in
+ * weapon range steps off (MoveTo away from the nearest ling);
+ * otherwise it swings (Chase). The control is the Brawl
+ * mirror - always Chase. Lings carry the UMS +2/+1 upgrades
+ * and chase like the incident flood; split shields so the
+ * wound read is the shipped one. Engine distances are
+ * center-based; the shipped seam reads edge pixels - the
+ * mirror's rangeAgainst band stands in for contact range on
+ * this open field.
  */
 class ZealotKiteSuite extends AnyFunSuite with StarEngineSuite {
 
   override def tags: Map[String, Set[String]] =
     super.tags.map { case (n, s) => n -> (s + StarEngineTags.Zealot.name + StarEngineTags.Retreat.name) }
 
-  // kiteMode: 0 = never kite (Brawl control), 1 = boolean
-  // kernel mirror (any ling in 64px), 2 = shipped kernel mirror
-  // (wound/cooldown + Zerg-melee-in-range term). The 2026-12-29
-  // parity-stand test was deleted with the parity contract
-  // (owner order 2026-12-30: kite always vs Zerg melee).
+  // kiteMode: 0 = never kite (Brawl control), 2 = shipped
+  // kernel mirror. The 2026-12-29 parity-stand test was
+  // deleted with the parity contract (owner order 2026-12-30:
+  // kite always vs Zerg melee).
   private class ZealotPilot(kiteMode: Int) extends Pilot {
     var kiteFires = 0
 
@@ -37,7 +37,6 @@ class ZealotKiteSuite extends AnyFunSuite with StarEngineSuite {
       val ling = world.foes.view.filter(f => f.alive && f.kind == Zerg.Zergling).minBy(me.dist)
       val wound = (me.kind.maxShields - me.shields).toInt
       val kite = kiteMode match {
-        case 1 => wound >= ZealotKiteAway.minShieldWound && me.cooldownLeft >= ZealotKiteAway.minCooldownLeft && me.dist(ling) <= 64.0
         case 2 => ZealotKiteAway.zealotKiteAwayApplies(
           isZealot = true,
           shieldWound = wound,
@@ -89,7 +88,7 @@ class ZealotKiteSuite extends AnyFunSuite with StarEngineSuite {
     val (controlZealot, controlLings, controlKites, controlDeathFrame) = run(kiteMode = 0)
     println(s"DIAG treated zealotAlive=${zealot.alive} deathF=$deathFrame kites=$kites lingsAlive=${lings.count(_.alive)} " +
       s"control zealotAlive=${controlZealot.alive} deathF=$controlDeathFrame kites=$controlKites lingsAlive=${controlLings.count(_.alive)}")
-    assert(kites >= 5, s"the kite leg fired only $kites times - the scenario does not exercise it")
+    assert(kites >= 20, s"the kite leg fired only $kites times - step-off cadence not exercised (DIAG treated deathF=$deathFrame kites=$kites vs control f$controlDeathFrame)")
     assert(controlKites == 0, "the control kited - the scenario does not discriminate")
     // Open-field contract (honest limits): a base-speed zealot is
     // SLOWER than the lings, so the step-off cannot open distance

@@ -1,6 +1,6 @@
 package starengine
 
-import Micro.Targeting.PvTWallIn
+import Micro.Targeting.{PvPWallIn, PvTWallIn}
 import ProxyBwapi.Races.{Protoss, Terran}
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -27,6 +27,9 @@ class PvTWallInSuite extends AnyFunSuite with StarEngineSuite {
   override def tags: Map[String, Set[String]] =
     super.tags.map { case (n, s) => n -> (s + StarEngineTags.Dragoon.name + StarEngineTags.PvT.name) }
 
+  private def halfExtent(kind: ProxyBwapi.UnitClasses.UnitClass): Double =
+    (kind.dimensionLeft + kind.dimensionRightExclusive + kind.dimensionUp + kind.dimensionDownExclusive) / 4.0
+
   private class DragoonPilot(treated: Boolean) extends Pilot {
     var wallFires: Int = 0
 
@@ -43,20 +46,59 @@ class PvTWallInSuite extends AnyFunSuite with StarEngineSuite {
 
       }
 
-      val squadQuiet = world.ours.view.forall(o =>
-        o.lastDamageFrame < 0 || world.frame - o.lastDamageFrame > PvTWallIn.squadQuietFrames)
-      val wound = (me.kind.maxShields - me.shields).toInt
       depot match {
-        case Some(depotBody) if PvTWallIn.calmFreshApplies(squadQuiet, wound) =>
-          wallFires += 1
-          Chase(depotBody)
-        case Some(_) => Hold
         case None =>
           world.foes.view.filter(_.alive)
             .reduceOption((a, b) => if (me.dist(a) <= me.dist(b)) a else b) match {
               case Some(foe) => Chase(foe)
               case None      => Hold
             }
+        case Some(depotBody) =>
+          // Shipped gates as inputs: detection (depot+rax pair
+          // standing), zone, squad calm, this hull's wound -
+          // the verdict comes from PvTWallIn.decide itself, so
+          // reverting a shipped gate moves this pilot too.
+          val detected = PvTWallIn.detected(buildingCount = 2, depotNear = true, raxNear = true)
+          val edgeTiles = math.max(0.0,
+            (me.dist(depotBody) - halfExtent(depotBody.kind) * 2 - halfExtent(me.kind) * 2) / 32.0)
+          val squadQuiet = world.ours.view.forall(o =>
+            o.lastDamageFrame < 0 || world.frame - o.lastDamageFrame > PvTWallIn.squadQuietFrames)
+          val wound = (me.kind.maxShields - me.shields).toInt
+          val insideTrigger = PvTWallIn.zoneOpen(enemyIsTerran = true, edgeToWallTiles = edgeTiles)
+          // Outside the zone the shipped march (generic Combat)
+          // owns the walk-in; the mission decides only inside.
+          if (detected && ! insideTrigger) return Chase(depotBody)
+
+          val verdict = if ( ! detected) PvTWallIn.Verdict.Decline
+            else PvTWallIn.decide(
+              underAttack = me.lastDamageFrame >= 0 && world.frame - me.lastDamageFrame <= World.UnderAttackWindowFrames,
+              edgeTilesToBunker = Double.PositiveInfinity,
+              edgeTilesToWall = edgeTiles,
+              shieldWound = wound,
+              cooldownLeft = me.cooldownLeft,
+              canFight = true,
+              hittableDepot = me.dist(depotBody) <= me.rangeAgainst(depotBody),
+              hittableUnit = world.foes.exists(f => f.alive && ! f.kind.isBuilding && me.dist(f) <= me.rangeAgainst(f)),
+              pieceInRange = me.dist(depotBody) <= me.rangeAgainst(depotBody),
+              foeCloseNow = false,
+              squadQuiet = squadQuiet,
+              shieldsUpNow = PvPWallIn.shieldsHold(me.shields.toInt),
+              insideTrigger = insideTrigger,
+              hasPieces = true,
+              quietReady = false,
+              hasAdvancePick = true)
+          verdict match {
+            case PvTWallIn.Verdict.Shoot | PvTWallIn.Verdict.Advance =>
+              wallFires += 1
+              Chase(depotBody)
+            case PvTWallIn.Verdict.CreepForward =>
+              val dx = depotBody.x - me.x
+              val dy = depotBody.y - me.y
+              val d = math.max(1.0, math.hypot(dx, dy))
+              val step = PvPWallIn.creepStepTiles * 32.0
+              MoveTo(me.x + dx / d * step, me.y + dy / d * step)
+            case _ => Hold
+          }
       }
     }
   }
@@ -99,5 +141,7 @@ class PvTWallInSuite extends AnyFunSuite with StarEngineSuite {
       "control damaged the depot - the traced behavior is not reproduced")
     assert(treatedOurs.forall(_.alive),
       "treated dragoons died chewing - the unsieged tanks were supposed to be out of reach")
+    assert(controlOurs.exists(o => ! o.alive || o.hp < Terran.SiegeTankUnsieged.maxTotalHealth),
+      "control dragoons came back untouched - the foe pilots never actually shot (scenario vacuous)")
   }
 }
