@@ -418,6 +418,18 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! leash(dist = 8.0, behind = 0.5))
   }
 
+  test("an available in-range target is shot when the designated prey is out of reach (owner order 2026-12-30)") {
+    // Steamhammer trace GAME_08EBCA66 unit 223 (Corsair, f9875-
+    // 10073): Engage<->ChargeHold oscillation with NO Attack act
+    // in the window - the designated prey stayed out of firing
+    // reach while a hittable overlord stood in range, and the
+    // hull flew past it. Available targets are top priority:
+    // the fallback pick is the nearest ready in-range enemy.
+    assert(Combat.bestAvailableShotId(Seq((11, 300.0), (22, 120.0), (33, 200.0))).contains(22))
+    assert(Combat.bestAvailableShotId(Seq((11, 120.0))).contains(11))
+    assert(Combat.bestAvailableShotId(Seq.empty).isEmpty)
+  }
+
   test("a point-blank ready shot fires before the abuse spacing step-off (owner order 2026-12-29)") {
     // Iron Bot trace GAME_04FD82B1 f11435-11635: dragoons circled
     // SCVs/Vultures at <1 tile for ~470 frames without firing -

@@ -937,6 +937,23 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   protected def attackIfReady(): Boolean = {
     if (unit.ready && target.exists(unit.readyForAttackOrder) && readyToApproachTarget) {
       Commander.attack(unit)
+    } else if (unit.ready) {
+      // Available-target shot (owner order 2026-12-30, Steamhammer
+      // trace GAME_08EBCA66 unit 223): the designated prey stayed
+      // out of reach while a hittable overlord stood in range -
+      // the hull Engage<->ChargeHold cycled past it without an
+      // Attack act and flew on. Attacking available targets is
+      // top priority: when the designated target cannot be fired
+      // on this frame, shoot the nearest ready in-range enemy
+      // (non-building: sticky-building doctrine keeps masonry).
+      // Commander.attack re-designates, so the next frames finish
+      // the victim instead of re-acquiring the far prey.
+      val candidates = unit.matchups.targetsInRange.view
+        .filter(t => t.alive && ! t.unitClass.isBuilding && unit.readyForAttackOrder(t))
+        .map(t => (t.id, unit.pixelDistanceEdge(t))).toSeq
+      Combat.bestAvailableShotId(candidates)
+        .flatMap(id => unit.matchups.targetsInRange.find(_.id == id))
+        .foreach(t => Commander.attack(unit, t))
     }
     unit.unready
   }
@@ -2006,6 +2023,12 @@ object Combat {
     * its endangered frames; trace f18686 ChargeHold then death). */
   def chargeHoldApplies(isMelee: Boolean, isReaver: Boolean, cooldownLeft: Int, targetInRange: Boolean, enabled: Boolean): Boolean =
     enabled && ! isMelee && ! isReaver && cooldownLeft > 0 && targetInRange
+
+  /** Available-shot pick (pure (id, edgePx) pairs for the suite,
+    * owner order 2026-12-30): the nearest ready in-range enemy.
+    * Callers prefilter by readyForAttackOrder. */
+  def bestAvailableShotId(candidates: Seq[(Int, Double)]): Option[Int] =
+    candidates.sortBy(_._2).headOption.map(_._1)
 
   // Pack-fought flag for the VolleyWaste idle channel: any warrior has
   // started an attack inside the idle window. Frame-memoized - the
