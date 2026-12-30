@@ -58,11 +58,41 @@ object WorkerCombatSupport {
   def swarmApplies(workerCount: Int, enemyCombatCount: Int, totalHealth: Int): Boolean =
     totalHealth > fightHp && workerCount * 2 > enemyCombatCount
 
+  /** Dragoon-overmatch line (owner order 2026-12-30): three or
+    * more enemy Dragoons bar worker fights beyond this many
+    * ground tiles from the nearest of our bases - range six
+    * fire trades probes for nothing past the home ground. */
+  val dragoonOvermatchMinDragoons: Int = 3
+  val dragoonOvermatchBaseTiles: Double = 10.0
+
+  /** Dragoon-overmatch kernel (pure numbers for the suite). */
+  def dragoonOvermatchApplies(enemyDragoons: Int, workerToBaseTiles: Double): Boolean =
+    enemyDragoons >= dragoonOvermatchMinDragoons && workerToBaseTiles > dragoonOvermatchBaseTiles
+
+  /** Dragoon-overmatch seam: battle-local enemy Dragoon count
+    * against this worker's ground distance to our nearest base.
+    * Workers only. */
+  def dragoonOvermatch(worker: FriendlyUnitInfo): Boolean = {
+    if ( ! worker.unitClass.isWorker) return false
+
+    val enemyDragoons = worker.battle.map(battle =>
+      battle.enemy.units.count(u => u.alive && Protoss.Dragoon(u))).getOrElse(0)
+    if (enemyDragoons < dragoonOvermatchMinDragoons) return false
+
+    val workerToBaseTiles = With.geography.ourBases.view
+      .map(b => worker.tile.groundTiles(b.heart).toDouble)
+      .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+    dragoonOvermatchApplies(enemyDragoons, workerToBaseTiles)
+  }
+
   /** Worker-swarm seam: battle-local counts (our workers vs
     * enemy combat units in this hull's battle). Workers only -
-    * warriors keep their own verdicts. */
+    * warriors keep their own verdicts. Swarm never overrides
+    * the dragoon-overmatch bar above. */
   def swarm(worker: FriendlyUnitInfo): Boolean = {
     if ( ! worker.unitClass.isWorker) return false
+
+    if (dragoonOvermatch(worker)) return false
 
     worker.battle.exists(battle => swarmApplies(
       workerCount = battle.us.units.count(u => u.alive && u.unitClass.isWorker),
@@ -212,7 +242,11 @@ object WorkerCombatSupport {
   // Swarm overrides the anchor/line/leash gates (owner order
   // 2026-12-30): overwhelming worker numbers ARE the support -
   // the warrior-anchor chain below still owns every other case.
-  def supported(worker: FriendlyUnitInfo): Boolean = swarm(worker) || mayFight(
+  // The dragoon-overmatch bar sits above BOTH paths: three-plus
+  // enemy Dragoons bar worker fights past ten tiles from base
+  // however the fight was sanctioned (Gather/Potshot flicker
+  // trace f20120).
+  def supported(worker: FriendlyUnitInfo): Boolean = ! dragoonOvermatch(worker) && (swarm(worker) || mayFight(
     worker.matchups.allies.count(_.friendly.exists(ally =>
       isAnchorWarrior(ally.unitClass.isWarrior, ally.unitClass.isWorker)
       && ally.agent.shouldFight
@@ -223,7 +257,7 @@ object WorkerCombatSupport {
       groundTilesFromHome(worker.pixel),
       groundTilesFromHome(With.tactics.attackSquad.centroidGround)) &&
     ! pastFarthestWarrior(worker) &&
-    ! cannonLeashBinds(worker)
+    ! cannonLeashBinds(worker))
 
   /**
    * Past the farthest warrior (thin game seam over the pure kernel

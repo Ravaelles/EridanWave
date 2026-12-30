@@ -54,6 +54,23 @@ class WorkerCombatSupportSuite extends AnyFunSuite {
     assert( ! swarm(workers = 0, enemyCombat = 0))
   }
 
+  test("three or more enemy Dragoons bar worker fights beyond ten tiles from base (owner order 2026-12-30)") {
+    // Workers sent at 3+ Dragoons trade probes for range-6
+    // fire from across the map (Gather/Potshot flicker in the
+    // Steamhammer trace): swarm numbers do not fix range.
+    // Inside ten tiles of base the defense still fights
+    // (cannons, home ground); beyond it, no.
+    def barred(enemyDragoons: Int = 3, workerToBaseTiles: Double = 10.1): Boolean =
+      WorkerCombatSupport.dragoonOvermatchApplies(enemyDragoons, workerToBaseTiles)
+    assert(WorkerCombatSupport.dragoonOvermatchMinDragoons == 3)
+    assert(WorkerCombatSupport.dragoonOvermatchBaseTiles == 10.0)
+    assert(barred())
+    assert(barred(enemyDragoons = 8, workerToBaseTiles = 40.0))
+    assert( ! barred(enemyDragoons = 2, workerToBaseTiles = 40.0))
+    assert( ! barred(workerToBaseTiles = 10.0))
+    assert( ! barred(workerToBaseTiles = 0.0))
+  }
+
   test("support radius is ten tiles") {
     assert(WorkerCombatSupport.supportTiles == 10)
     assert(WorkerCombatSupport.supportPixels == 320.0)

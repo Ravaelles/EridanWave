@@ -152,8 +152,11 @@ object Gather extends Action {
 
       // Opportunistic potshots only above the fight floor (owner
       // order 2026-12-29): a hurt miner does not trade shots
-      // between mineral trips either.
-      if (unit.totalHealth > WorkerCombatSupport.fightHp && unit.base.exists(_.isOurs)) {
+      // between mineral trips either. Dragoon overmatch bars
+      // them too (owner order 2026-12-30): past ten tiles from
+      // base against three-plus Dragoons, no worker trades.
+      if (unit.totalHealth > WorkerCombatSupport.fightHp && unit.base.exists(_.isOurs) &&
+          ! WorkerCombatSupport.dragoonOvermatch(unit)) {
         Potshot(unit)
       }
 
