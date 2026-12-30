@@ -62,9 +62,15 @@ class SquadAcePilots extends Squad {
   private def chooseActivity(): Unit = {
     val otherSquads   = With.squads.all.view.filterNot(==)
     val weSplash      = units.exists(splashPilotMatcher)
-    val enemySplashes = With.units.enemy.exists(splashPilotMatcher)
-    val requireFleet  = MacroFacts.enemyHasShown(acePilots: _*) || MacroFacts.enemiesCompleteFor(Zerg.Scourge.buildFrames, Zerg.Spire) > 0
-    hasFleet = units.size >= Math.max(6, if (weSplash && ! enemySplashes) 0 else MacroFacts.enemies(acePilots: _*))
+    // Live-threat parity (owner order 2026-12-30): chill keys
+    // on LIVE enemy air threat only (mutalisk/scourge/corsair
+    // hulls on the field now), never shown-ever tech - an aged
+    // Spire used to trap any sub-six fleet in AceChill for the
+    // whole game (GAME_08EBCA66 corsairs parked at the natural
+    // cannon from f16258 to the end). Parity or better hunts;
+    // outnumbered, shelter ends the frame the threat dies.
+    val liveEnemyAce = MacroFacts.enemies(Zerg.Mutalisk, Zerg.Scourge, Protoss.Corsair)
+    hasFleet = SquadAcePilots.fleetSufficient(units.size, liveEnemyAce)
 
     // Help other squads with anti-air
     val squadsToCover = otherSquads.filter(_.targets.exists(_.exists(IsFlyingWarrior))).toVector
@@ -81,7 +87,7 @@ class SquadAcePilots extends Squad {
     // and we don't have enough to contend against them,
     // seek shelter with the ground army
 
-    if (requireFleet && ! hasFleet) {
+    if (SquadAcePilots.chillApplies(liveEnemyAce, units.size)) {
       activity = SquadAcePilots.chillActivity
       chill()
       return
@@ -219,4 +225,18 @@ object SquadAcePilots {
 
   def huntAllowed(activity: String): Boolean =
     huntActivities.contains(activity)
+
+  /** Fleet sufficiency (pure counts for the suite): own ace
+    * hulls at least the live enemy ace count. No absolute hull
+    * floor - three Corsairs against zero live threat are a
+    * fleet; against ten Mutalisks they shelter. */
+  def fleetSufficient(ownCount: Int, liveEnemyAceCount: Int): Boolean =
+    ownCount >= liveEnemyAceCount
+
+  /** Chill gate (pure counts for the suite): shelter only while
+    * a live enemy air threat outnumbers us. Zero live threat
+    * never chills - shown-ever tech or an aged Spire alone
+    * must not park the fleet at a cannon for the game. */
+  def chillApplies(liveEnemyAceCount: Int, ownCount: Int): Boolean =
+    liveEnemyAceCount > 0 && ! fleetSufficient(ownCount, liveEnemyAceCount)
 }
