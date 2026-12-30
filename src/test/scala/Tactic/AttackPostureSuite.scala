@@ -143,6 +143,25 @@ class AttackPostureSuite extends AnyFunSuite {
     assert( ! AttackPosture.posturePublishApplies(current = "Fight", candidate = "", candidateFrames = 900))
   }
 
+  test("every posture carries its reason with the army-strength value (owner order 2026-12-30)") {
+    // Board reads must say WHY: EnemyTooStrong(AS:96) style
+    // reasons ride beside every published posture change so a
+    // trace reader never guesses which signal drove it.
+    def reason(modeEmpty: Boolean = false, overwhelmingReason: String = "", farWithdraw: Boolean = false,
+               weakPvP: Boolean = false, weakPvZ: Boolean = false, contain: Boolean = false,
+               fightConsensus: Boolean = true, engaged01: Double = 0.0, armyStrength: Int = 417, armyStrengthUnits: Int = 417): String =
+      AttackPosture.reasonFor(modeEmpty, overwhelmingReason, farWithdraw, weakPvP, weakPvZ, contain, fightConsensus, engaged01, armyStrength, armyStrengthUnits)
+    assert(reason(modeEmpty = true, overwhelmingReason = "DTPressure(ASU:600)") == "NoAttackSquad")
+    assert(reason(overwhelmingReason = "StrongAdvantage(ASU:417)", farWithdraw = true) == "StrongAdvantage(ASU:417)")
+    assert(reason(farWithdraw = true, weakPvP = true) == "FarWithdraw(ASU:417)")
+    assert(reason(weakPvP = true) == "EnemyTooStrong(ASU:417)")
+    assert(reason(weakPvZ = true, armyStrength = 96, armyStrengthUnits = 110) == "EnemyTooStrong(AS:96)")
+    assert(reason(contain = true, fightConsensus = false) == "Contain")
+    assert(reason(fightConsensus = false, engaged01 = 0.5) == "WithdrawContact(ASU:417)")
+    assert(reason(fightConsensus = false, engaged01 = 0.0) == "RegroupNoConsensus(ASU:417)")
+    assert(reason() == "FightConsensus(ASU:417)")
+  }
+
   test("ContainArmy is identified by identity, not by its published name") {
     // the typed seam: ContainArmy.toString is "Contain", and only
     // the ContainArmy object itself holds the line

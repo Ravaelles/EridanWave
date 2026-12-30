@@ -80,6 +80,27 @@ object AttackPosture {
   def posturePublishApplies(current: String, candidate: String, candidateFrames: Int): Boolean =
     current == candidate && candidateFrames >= postureLogDebounceFrames
 
+  /** Posture reason (pure kernel for the suite, owner order
+    * 2026-12-30): WHY the posture is what it is, with the army
+    * strength value that drove it - published beside every
+    * posture change so a trace reader never guesses. Mirrors
+    * of()'s priority exactly: empty squad, overwhelming (the
+    * caller pre-formats which sub-signal fired, e.g.
+    * "StrongAdvantage(ASU:417)"), far withdraw, weak PvP/PvZ
+    * (EnemyTooStrong with the driving vintage's value),
+    * contain, contact withdraw, no-consensus regroup, fight. */
+  def reasonFor(modeEmpty: Boolean, overwhelmingReason: String, farWithdraw: Boolean, weakPvP: Boolean, weakPvZ: Boolean,
+                contain: Boolean, fightConsensus: Boolean, engaged01: Double, armyStrength: Int, armyStrengthUnits: Int): String =
+    if (modeEmpty) "NoAttackSquad"
+    else if (overwhelmingReason.nonEmpty) overwhelmingReason
+    else if (farWithdraw) s"FarWithdraw(ASU:$armyStrengthUnits)"
+    else if (weakPvP) s"EnemyTooStrong(ASU:$armyStrengthUnits)"
+    else if (weakPvZ) s"EnemyTooStrong(AS:$armyStrength)"
+    else if (contain) "Contain"
+    else if ( ! fightConsensus && engaged01 > 0.0) s"WithdrawContact(ASU:$armyStrengthUnits)"
+    else if ( ! fightConsensus) s"RegroupNoConsensus(ASU:$armyStrengthUnits)"
+    else s"FightConsensus(ASU:$armyStrengthUnits)"
+
   def of(mode: Option[AttackMode], fightConsensus: Boolean, engaged01: Double, overwhelming: Boolean = false, farWithdraw: Boolean = false, weakPvP: Boolean = false, weakPvZ: Boolean = false): String =
     if (mode.isEmpty) "Regroup"
     else if (overwhelming) "Fight"

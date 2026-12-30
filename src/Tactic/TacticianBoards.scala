@@ -4,6 +4,7 @@ import Lifecycle.With
 import Macro.Facts.MacroFacts
 import Micro.Actions.Combat.Decisionmaking.PvZFightGate
 import ProxyBwapi.Races.Terran
+import Tactic.Squads.AttackModes
 
 import scala.collection.mutable.ArrayBuffer
 
@@ -68,8 +69,44 @@ object TacticianBoards {
       // Fight even while the attack squad is still staffing, and
       // an empty squad no longer masks it as Regroup.
       val pvpAdvantage = PvZFightGate.pvpAdvantageAttack
+      // Sub-signals read once for both the posture and its
+      // reason (owner order 2026-12-30): the reason string
+      // names the FIRST overwhelming sub-signal that fired,
+      // with the display army-strength value that drove it.
+      val strongAdvantage = PvZFightGate.strongAdvantage
+      val overwhelmingAdvantageNow = PvZFightGate.overwhelmingAdvantage
+      val displayASU = Information.Battles.Army.strengthUnits
+      val displayAS = Information.Battles.Army.strength
+      val forcedFight = AttackPosture.forcedFightApplies(
+        armyStrengthUnits = displayASU,
+        combatUnits = PvZFightGate.combatUnits)
+      val overwhelmingReason =
+        if (dtPressure) s"DTPressure(ASU:${displayASU.toInt})"
+        else if (pvpAdvantage) s"PvPAdvantage(ASU:${displayASU.toInt})"
+        else if (strongAdvantage) s"StrongAdvantage(ASU:${displayASU.toInt})"
+        else if (overwhelmingAdvantageNow) s"Overwhelming(ASU:${displayASU.toInt})"
+        else if (forcedFight) s"ForcedFight(ASU:${displayASU.toInt})"
+        else ""
+      val farWithdrawNow = tactician.attackSquad.units.nonEmpty &&
+        Information.Battles.Types.RetreatPenalties.farWithdrawLive(tactician.attackSquad.centroidGround)
+      val modeEmpty = tactician.attackSquad.units.isEmpty && ! dtPressure && ! pvpAdvantage && ! strongAdvantage
+      val postureReason = AttackPosture.reasonFor(
+        modeEmpty = modeEmpty,
+        overwhelmingReason = overwhelmingReason,
+        farWithdraw = farWithdrawNow,
+        weakPvP = AttackPosture.weakPvPApplies(
+          enemyIsProtoss = With.enemies.exists(_.isProtoss),
+          armyStrengthUnits = displayASU),
+        weakPvZ = AttackPosture.weakPvZApplies(
+          enemyIsZerg = With.enemies.exists(_.isZerg),
+          armyStrength = displayAS),
+        contain = tactician.attackSquad.mode == AttackModes.ContainArmy,
+        fightConsensus = tactician.attackSquad.fightConsensus,
+        engaged01 = tactician.attackSquad.engagedUpon01,
+        armyStrength = displayAS.toInt,
+        armyStrengthUnits = displayASU.toInt)
       val posture = AttackPosture.of(
-        mode = if (tactician.attackSquad.units.isEmpty && ! dtPressure && ! pvpAdvantage && ! PvZFightGate.strongAdvantage) None else Some(tactician.attackSquad.mode),
+        mode = if (modeEmpty) None else Some(tactician.attackSquad.mode),
         fightConsensus = tactician.attackSquad.fightConsensus,
         engaged01 = tactician.attackSquad.engagedUpon01,
         // DT pressure shares the overwhelming slot: both force the
@@ -77,12 +114,8 @@ object TacticianBoards {
         // Forced Fight (same order): display ASU >= 500 with 20+
         // combat units also reads Fight here - label only,
         // consensus keeps its reliability reads in SquadAttack.
-        overwhelming = PvZFightGate.overwhelmingAdvantage || dtPressure || pvpAdvantage || PvZFightGate.strongAdvantage ||
-          AttackPosture.forcedFightApplies(
-            armyStrengthUnits = Information.Battles.Army.strengthUnits,
-            combatUnits = PvZFightGate.combatUnits),
-        farWithdraw = tactician.attackSquad.units.nonEmpty &&
-          Information.Battles.Types.RetreatPenalties.farWithdrawLive(tactician.attackSquad.centroidGround),
+        overwhelming = overwhelmingReason.nonEmpty,
+        farWithdraw = farWithdrawNow,
         weakPvP = AttackPosture.weakPvPApplies(
           enemyIsProtoss = With.enemies.exists(_.isProtoss),
           armyStrengthUnits = Information.Battles.Army.strengthUnits),
@@ -104,8 +137,13 @@ object TacticianBoards {
         candidatePosture = ""
       } else if (publishedPosture.isEmpty ||
         AttackPosture.posturePublishApplies(posture, candidatePosture, With.frame - candidateSinceFrame)) {
-        if (Debugging.CherryVis.CherryVis.board("AttackPosture", posture))
+        if (Debugging.CherryVis.CherryVis.board("AttackPosture", posture)) {
           Debugging.CherryVis.CherryVis.logStrategic("AttackPosture: " + posture)
+          // Reason rides every published posture change (owner
+          // order 2026-12-30): WHY, with the driving value.
+          Debugging.CherryVis.CherryVis.board("AttackPostureReason", postureReason)
+          Debugging.CherryVis.CherryVis.logStrategic("AttackPostureReason: " + postureReason)
+        }
         publishedPosture = posture
         candidatePosture = ""
       } else if (posture != candidatePosture) {
