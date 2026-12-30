@@ -5,12 +5,12 @@ Tick off in place as each lands; do not let items evaporate.
 
 ## NEXT (asked last, implement first when resuming)
 
-1. **Scout/BlockConstruction HP gate** — do not perform Scout or
+1. ~~**Scout/BlockConstruction HP gate**~~ DONE 2026-12-30 (Scout.scoutAllowedApplies, worker totalHp>15) — do not perform Scout or
    BlockConstruction when `worker.totalHp <= 15`. Kernel +
    seams in `Micro/Actions/Scouting/Scout.scala` (allowed) and
    `BlockConstruction.scala` (allowed). Combat scouts unaffected
    (gate is worker-scoped).
-2. **Natural-base cannon cap (anti-vulture)** — at the natural
+2. ~~**Natural-base cannon cap (anti-vulture)**~~ DONE 2026-12-30 (MacroCounting.naturalCannonTargetCap in buildDefensesAtBase, <=1 below 120 supply) — at the natural
    base, do not build more than 1 Photon Cannon for vulture
    defense unless `supplyUsed >= 120` (HaoPan match built 2 early).
    Find the cannon builder (`buildCannonsAt*` / cannon target
