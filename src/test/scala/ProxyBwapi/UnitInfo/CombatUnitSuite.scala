@@ -44,4 +44,20 @@ class CombatUnitSuite extends AnyFunSuite {
     assert( ! CombatUnit.canHitWithin(pixelsToGetInRange = 161.0, extraTiles = 5.0))
     assert( ! CombatUnit.canHitWithin(pixelsToGetInRange = 1.0, extraTiles = 0.0))
   }
+
+  test("formations stand down against vultures only while not outmatched (owner order 2026-12-30)") {
+    // Land combat enemies inside thirteen tiles are only
+    // Vultures (Spider Mines never count) and the hull's local
+    // eval is at least 0.4: no slot dressing, fight them direct.
+    def ban(eval: Double = 0.4, vultures: Int = 2, others: Int = 0): Boolean =
+      CombatUnit.onlyVulturesNearbyApplies(eval, vultures, others)
+    assert(CombatUnit.vultureFormationBanRadiusTiles == 13.0)
+    assert(CombatUnit.vultureFormationBanMinCombatEval == 0.4)
+    assert(ban())
+    assert(ban(eval = 1.5, vultures = 1))
+    assert( ! ban(eval = 0.39))
+    assert( ! ban(vultures = 0))
+    assert( ! ban(others = 1))
+    assert( ! ban(others = 3))
+  }
 }

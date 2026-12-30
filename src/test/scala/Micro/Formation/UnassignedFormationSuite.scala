@@ -60,10 +60,10 @@ class UnassignedFormationSuite extends AnyFunSuite {
     // the fallback chain (mate glue included) is not even consulted.
     val terminus = Pixel(500, 0)
     val mate = Pixel(16, 0)
-    assert(UnassignedFormation.stationFor(isDarkTemplar = true, intentTerminus = Some(terminus), fallback = Some(mate)).contains(terminus))
-    assert(UnassignedFormation.stationFor(isDarkTemplar = true, intentTerminus = None, fallback = Some(mate)).isEmpty)
-    assert(UnassignedFormation.stationFor(isDarkTemplar = false, intentTerminus = Some(terminus), fallback = Some(mate)).contains(mate))
-    assert(UnassignedFormation.stationFor(isDarkTemplar = true, intentTerminus = Some(terminus),
+    assert(UnassignedFormation.stationFor(formationExempt = true, intentTerminus = Some(terminus), fallback = Some(mate)).contains(terminus))
+    assert(UnassignedFormation.stationFor(formationExempt = true, intentTerminus = None, fallback = Some(mate)).isEmpty)
+    assert(UnassignedFormation.stationFor(formationExempt = false, intentTerminus = Some(terminus), fallback = Some(mate)).contains(mate))
+    assert(UnassignedFormation.stationFor(formationExempt = true, intentTerminus = Some(terminus),
       fallback = throw new RuntimeException("fallback must not be consulted for DTs")).contains(terminus))
   }
 

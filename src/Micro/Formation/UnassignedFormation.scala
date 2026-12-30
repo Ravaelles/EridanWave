@@ -68,8 +68,8 @@ object UnassignedFormation {
     * 2026-12-24: two slotless hulls stationing on each other's
     * pixels walk into each other for thousands of frames
     * (DaQin DTs f8183-9011; Stardust dragoons f8715+). */
-  def stationFor(isDarkTemplar: Boolean, intentTerminus: => Option[Pixel], fallback: => Option[Pixel]): Option[Pixel] =
-    if (isDarkTemplar) intentTerminus else fallback
+  def stationFor(formationExempt: Boolean, intentTerminus: => Option[Pixel], fallback: => Option[Pixel]): Option[Pixel] =
+    if (formationExempt) intentTerminus else fallback
 
   /** Whisker gap, in edge tiles (owner order 2026-12-24): a
     * slotless hull follows its nearest mate but stops this far

@@ -879,6 +879,33 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         })).getOrElse(false)
   }
 
+  /** Tank hug (owner order 2026-12-30): a dragoon whose
+    * designated target is a visible sieged tank and whose gun
+    * is cooling past seven frames walks straight at the tank
+    * until the edges touch, instead of standing at maximum
+    * dragoon range through the duel (ChargeHold planted it
+    * there every cycle). At seven frames or fewer the leg
+    * stands down and the ordinary charge/volley machinery owns
+    * the shot from wherever the hug has brought it. Sits ahead
+    * of the slot-travel and plant branches inside engage(). */
+  protected def hugTank(): Boolean = {
+    if ( ! Protoss.Dragoon(unit) || ! unit.canMove || unit.flying) false
+    else target.exists(tank => {
+      val edgeTiles = unit.pixelDistanceEdge(tank) * Maff.inv32
+      if ( ! tank.visible || ! Combat.tankHugApplies(
+            isDragoon = true,
+            targetIsSiegedTank = Terran.SiegeTankSieged(tank),
+            cooldownLeft = unit.cooldownLeft,
+            edgeDistTiles = edgeTiles)) false
+      else {
+        unit.agent.act("HugTank")
+        unit.agent.decision.set(tank.pixel)
+        Commander.move(unit)
+        true
+      }
+    })
+  }
+
   /** Walk progress watchdog (owner order 2026-12-28): every
     * walkStallFrames the hull's displacement is judged - barely
     * moved while its destination still sits past the slot
@@ -1365,6 +1392,11 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         // (behind-projection), swinging hulls are exempt inside
         // packLeash, and the melee charge-ahead case keeps its
         // Dec-28 exemption above by never reading as behind.
+      } else if (hugTank()) {
+        // Tank hug (owner order 2026-12-30): order issued inside
+        // - a cooling dragoon closes on its sieged tank to
+        // touching distance ahead of every slot/plant branch,
+        // so the volleys land point-blank instead of max-range.
       } else if (zealotHoldBackAgrees) {
         // Minority-melee hold-back (owner order 2026-12-27):
         // zealots under 30% of the army stay in Reposition behind
@@ -2161,6 +2193,23 @@ object Combat {
     * its endangered frames; trace f18686 ChargeHold then death). */
   def chargeHoldApplies(isMelee: Boolean, isReaver: Boolean, cooldownLeft: Int, targetInRange: Boolean, enabled: Boolean): Boolean =
     enabled && ! isMelee && ! isReaver && cooldownLeft > 0 && targetInRange
+
+  /** Tank hug lines (owner order 2026-12-30): a dragoon fighting
+    * a sieged tank closes to touching distance while its gun
+    * cools past seven frames, then stands and fires - standing
+    * at max dragoon range through the whole duel (the hug never
+    * fired in practice: every volley was taken from afar) is
+    * exactly what this replaces. */
+  val tankHugCooldownLine: Int = 7
+  val tankHugEdgeTiles: Double = 0.05
+
+  /** Tank-hug kernel (pure numbers for the suite): dragoon,
+    * sieged-tank target, gun cooling past the line, edges still
+    * apart past touching distance. */
+  def tankHugApplies(isDragoon: Boolean, targetIsSiegedTank: Boolean, cooldownLeft: Int, edgeDistTiles: Double): Boolean =
+    isDragoon && targetIsSiegedTank &&
+      cooldownLeft > tankHugCooldownLine &&
+      edgeDistTiles > tankHugEdgeTiles
 
   /** Available-shot pick (pure (id, edgePx) pairs for the suite,
     * owner order 2026-12-30): the nearest ready in-range enemy.

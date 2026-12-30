@@ -8,7 +8,7 @@ import Micro.Agency.{Agent, Intention}
 import Micro.Formation.Formation
 import Performance.Cache
 import ProxyBwapi.Orders
-import ProxyBwapi.Races.Protoss
+import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.Techs.{Tech, Techs}
 import ProxyBwapi.UnitTracking.IndexedSet
 import ProxyBwapi.Upgrades.{Upgrade, Upgrades}
@@ -112,7 +112,33 @@ final class FriendlyUnitInfo(base: bwapi.Unit, id: Int) extends BWAPICachedUnitP
   // trace f8183-9011). The squad-level formation still exists and
   // still counts the hull for arc sizing; this hull just never
   // reads a placement from it.
-  private def exemptFromFormations: Boolean = Protoss.DarkTemplar(this)
+  private def exemptFromFormations: Boolean = Protoss.DarkTemplar(this) || onlyVulturesNearby
+
+  /** Vulture-only formation ban seam (owner order 2026-12-30):
+    * a ground warrior whose land combat enemies inside thirteen
+    * edge tiles are only Vultures (Spider Mines excluded from
+    * the count entirely) at local eval 0.4+ never reads a
+    * formation placement - it fights the pack directly instead
+    * of dressing to slots against it. Kernel in CombatUnit. */
+  private def onlyVulturesNearby: Boolean = {
+    if ( ! unitClass.isWarrior || flying) false
+    else if (combatEval() < CombatUnit.vultureFormationBanMinCombatEval) false
+    else {
+      val radiusPx = CombatUnit.vultureFormationBanRadiusTiles * 32.0
+      var vultures = 0
+      var others   = 0
+      val enemies  = matchups.enemies.iterator
+      while (others == 0 && enemies.hasNext) {
+        val enemy = enemies.next()
+        if (enemy.alive && ! enemy.flying && enemy.unitClass.isWarrior
+          && ! Terran.SpiderMine(enemy) && pixelDistanceEdge(enemy) <= radiusPx) {
+          if (Terran.Vulture(enemy)) vultures += 1
+          else others += 1
+        }
+      }
+      CombatUnit.onlyVulturesNearbyApplies(combatEval(), vultures, others)
+    }
+  }
 
   def formationEngage     : Option[Formation]             =
     if (exemptFromFormations) None else squad.flatMap(_.formationEngage)
@@ -148,7 +174,7 @@ final class FriendlyUnitInfo(base: bwapi.Unit, id: Int) extends BWAPICachedUnitP
   }
 
   def stationEngage       : Option[Pixel]                 = Micro.Formation.UnassignedFormation.stationFor(
-    isDarkTemplar = exemptFromFormations,
+    formationExempt = exemptFromFormations,
     intentTerminus = intent.terminus,
     fallback = formationEngage.flatMap(_(this)).orElse(nearestMateStation))
   def stationDisengage    : Option[Pixel]                 =

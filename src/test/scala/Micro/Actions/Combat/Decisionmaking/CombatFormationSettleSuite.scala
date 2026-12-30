@@ -584,4 +584,23 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! Combat.woundedDragoonKites(shields = 0, cooldownLeft = 0, enabled = true))
     assert( ! Combat.woundedDragoonKites(shields = 0, cooldownLeft = 40, enabled = false))
   }
+
+  test("a cooling dragoon hugs its sieged tank down to touching distance (owner order 2026-12-30)") {
+    // While the gun cools past seven frames the dragoon closes
+    // on the tank instead of standing at max range trading
+    // volleys from afar; at seven or fewer it stands and fires.
+    def hug(isDragoon: Boolean = true, sieged: Boolean = true, cooldown: Int = 30, edgeTiles: Double = 6.0): Boolean =
+      Combat.tankHugApplies(isDragoon, sieged, cooldown, edgeTiles)
+    assert(Combat.tankHugCooldownLine == 7)
+    assert(Combat.tankHugEdgeTiles == 0.05)
+    assert(hug())
+    assert(hug(cooldown = 8))
+    assert( ! hug(cooldown = 7))
+    assert( ! hug(cooldown = 0))
+    assert( ! hug(edgeTiles = 0.05))
+    assert( ! hug(edgeTiles = 0.0))
+    assert(hug(edgeTiles = 0.06))
+    assert( ! hug(sieged = false))
+    assert( ! hug(isDragoon = false))
+  }
 }

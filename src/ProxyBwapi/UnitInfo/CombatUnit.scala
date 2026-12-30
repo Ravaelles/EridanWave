@@ -389,4 +389,21 @@ object CombatUnit {
     * distance-to-get-in-range fits inside the bonus band. */
   def canHitWithin(pixelsToGetInRange: Double, extraTiles: Double): Boolean =
     pixelsToGetInRange <= extraTiles * 32
+
+  /** Vulture-only formation ban (owner order 2026-12-30,
+    * Iron Bot trace: dragoons dressed to slots against pure
+    * vulture packs instead of fighting them): land combat
+    * enemies inside thirteen tiles are Vultures and nothing
+    * else (Spider Mines never count either way), and the
+    * hull's local combat eval holds at least 0.4. */
+  val vultureFormationBanRadiusTiles: Double = 13.0
+  val vultureFormationBanMinCombatEval: Double = 0.4
+
+  /** Formation-ban kernel (pure numbers for the suite): at
+    * least one vulture inside the radius, zero other land
+    * combat units inside it, eval at or past the floor. */
+  def onlyVulturesNearbyApplies(combatEval: Double, vulturesInRadius: Int, otherLandCombatInRadius: Int): Boolean =
+    combatEval >= vultureFormationBanMinCombatEval &&
+      vulturesInRadius >= 1 &&
+      otherLandCombatInRadius == 0
 }
