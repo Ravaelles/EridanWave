@@ -12,7 +12,8 @@ import Utilities.UnitFilters.{IsWarrior, IsWorker}
 object BlockConstruction extends Action {
   
   override def allowed(unit: FriendlyUnitInfo): Boolean = (
-    blockableBuilders(unit).nonEmpty
+    Scout.scoutAllowedApplies(isScout = true, isWorker = unit.unitClass.isWorker, totalHp = unit.totalHp)
+      && blockableBuilders(unit).nonEmpty
       && unit.intent.canFight
       && ! unit.flying
       && ! unit.matchups.threats.exists(IsWarrior)
