@@ -147,7 +147,7 @@ class Gathering extends TimedTask with AccelerantMinerals with Zippers {
     if (newBases.nonEmpty) {
       var remainingUnassigned = unassigned.size
       newBases.foreach(base => {
-        val freePrimaryMineralSlots = mineralSlots(base).count(s => s.free && s.order == 0)
+        val freePrimaryMineralSlots = mineralSlots(base).count(s => s.free && s.order == 0 && slotAllowed(s))
         val workersToReassign = Math.max(0, freePrimaryMineralSlots - remainingUnassigned)
         getWorkersClosestToBase(base, 1, workersToReassign).foreach(unassignWorker)
         remainingUnassigned = Math.max(0, remainingUnassigned - freePrimaryMineralSlots)
@@ -197,17 +197,38 @@ class Gathering extends TimedTask with AccelerantMinerals with Zippers {
     issueCommands()
   }
 
+  // New-mineral-order threat gate (owner order 2026-12-30): a
+  // NEW assignment to a non-main base whose minerals sit within
+  // twelve tiles of two or more ground enemies is refused -
+  // fresh miners never walk into a camped field. The main base
+  // is exempt (home miners stay regardless; Gather's own threat
+  // logic owns mining under attack there). Existing assignments
+  // are untouched - this gates only new slot picks below.
+  private def groundEnemiesNear(resource: UnitInfo): Int =
+    With.units.enemy.count(e => e.alive && e.likelyStillThere && ! e.flying &&
+      resource.pixelDistanceCenter(e.pixel) <= Gathering.mineralThreatRadiusTiles * 32.0)
+
+  private def slotAllowed(slot: Slot): Boolean =
+    ! Gathering.mineralAssignmentBlocked(
+      isMainBase = slot.base == With.geography.ourMain,
+      groundEnemiesWithin12 = groundEnemiesNear(slot.resource))
+
+  private def resourceAllowed(resource: UnitInfo): Boolean =
+    ! Gathering.mineralAssignmentBlocked(
+      isMainBase = resource.base.contains(With.geography.ourMain),
+      groundEnemiesWithin12 = groundEnemiesNear(resource))
+
   // Overflow target (owner order 2026-12-29): a worker with no
   // slot anywhere gathers the nearest valid MINERAL field -
   // oversaturation on minerals beats piling onto a gas building
   // past its slot assignments (unassigned surplus used to fall
   // back to the nearest gas pump, stacking 5+ workers on it).
   private def overflowMineral(worker: FriendlyUnitInfo): Option[UnitInfo] =
-    Maff.minBy(With.units.neutral.view.filter(isValidMineral).toSeq)(
+    Maff.minBy(With.units.neutral.view.filter(m => isValidMineral(m) && resourceAllowed(m)).toSeq)(
       m => worker.pixelDistanceTravelling(m.pixel))
 
   private def issueCommands(): Unit = {
-    lazy val longDistanceMinerals = longDistanceBases.flatMap(_.minerals).filter(_.mineralsLeft > 0)
+    lazy val longDistanceMinerals = longDistanceBases.flatMap(_.minerals).filter(m => m.mineralsLeft > 0 && resourceAllowed(m))
     unassigned.foreach(worker => worker.intend(this)
       .setCanFight(false)
       .setGather(
@@ -279,11 +300,11 @@ class Gathering extends TimedTask with AccelerantMinerals with Zippers {
     val base = nearestBase(worker)
     def basesNear(worker: FriendlyUnitInfo): Seq[Base] = bases.view.filter(baseCosts(_, base) <= naturalCost)
     def basesFar(worker: FriendlyUnitInfo): Seq[Base] = bases.view.filter(baseCosts(_, base) > naturalCost)
-    val slot = mineralSlots(base).find(s => s.free && s.order == 0).orElse(
-      basesNear(worker).sortBy(baseCosts(_, base)).flatMap(mineralSlots(_)).find(s => s.free && s.order == 0)).orElse(
-        mineralSlots(base).find(s => s.free && s.order == 1)).orElse(
-          basesNear(worker).sortBy(baseCosts(_, base)).flatMap(mineralSlots(_)).find(s => s.free && s.order == 1)).orElse(
-            basesFar(worker).sortBy(baseCosts(_, base)).flatMap(mineralSlots(_)).find(s => s.free && s.order < 2))
+    val slot = mineralSlots(base).filter(slotAllowed).find(s => s.free && s.order == 0).orElse(
+      basesNear(worker).sortBy(baseCosts(_, base)).flatMap(mineralSlots(_)).filter(slotAllowed).find(s => s.free && s.order == 0)).orElse(
+        mineralSlots(base).filter(slotAllowed).find(s => s.free && s.order == 1)).orElse(
+          basesNear(worker).sortBy(baseCosts(_, base)).flatMap(mineralSlots(_)).filter(slotAllowed).find(s => s.free && s.order == 1)).orElse(
+            basesFar(worker).sortBy(baseCosts(_, base)).flatMap(mineralSlots(_)).filter(slotAllowed).find(s => s.free && s.order < 2))
     slot.foreach(assignWorker(worker, _))
     slot.isDefined
   }
@@ -311,7 +332,7 @@ class Gathering extends TimedTask with AccelerantMinerals with Zippers {
   // Known bug: We can only assign two workers to distance mine a given patch because it only has two slots
   private def tryLongDistance(worker: FriendlyUnitInfo): Boolean = {
     val base = nearestBase(worker)
-    val slot = longDistanceBases.sortBy(baseCosts(_, base)).view.flatMap(mineralSlots).find(_.free)
+    val slot = longDistanceBases.sortBy(baseCosts(_, base)).view.flatMap(mineralSlots).filter(slotAllowed).find(_.free)
     slot.foreach(assignWorker(worker, _))
     slot.isDefined
   }
@@ -335,4 +356,18 @@ object Gathering {
     * more only below the per-pump cap. */
   def gasPumpHasRoom(assignedWorkers: Int): Boolean =
     assignedWorkers < maxGasWorkersPerPump
+
+  /** New-mineral-order threat band, in tiles (owner order
+    * 2026-12-30): ground enemies this close to a mineral field
+    * count toward the assignment ban. */
+  val mineralThreatRadiusTiles: Double = 12.0
+
+  /** New-mineral-order enemy ceiling: at/above this many
+    * ground enemies inside the band, no NEW mining orders to
+    * that field (main base exempt). */
+  val mineralThreatMaxGroundEnemies: Int = 2
+
+  /** New-mineral-order kernel (pure flags for the suite). */
+  def mineralAssignmentBlocked(isMainBase: Boolean, groundEnemiesWithin12: Int): Boolean =
+    ! isMainBase && groundEnemiesWithin12 >= mineralThreatMaxGroundEnemies
 }
