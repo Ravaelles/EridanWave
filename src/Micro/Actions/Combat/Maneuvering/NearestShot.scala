@@ -9,7 +9,7 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
  * attack order at the nearest candidate unless already on it. One home so
  * the "shoot the nearest hittable" shape cannot drift apart again.
  * (Ported from f/step-a Shared.NearestShot; weakestGun added with the
- * wall-in port - ProtossWallIn chews the weakest gun first.)
+ * wall-in port - PvPWallIn chews the weakest gun first.)
  */
 object NearestShot {
 

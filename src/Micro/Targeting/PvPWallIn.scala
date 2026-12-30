@@ -14,8 +14,10 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.Latch
 
 /**
- * Protoss wall-in fight (thin seam over pure predicates): when three or
- * more Protoss buildings sit on the enemy natural choke early, the wall
+ * PvP wall-in fight (thin seam over pure predicates; renamed from
+ * ProtossWallIn, owner order 2026-12-30, mirror of PvTWallIn): when
+ * three or more Protoss buildings sit on the enemy natural choke
+ * early, the wall
  * is the fight - dragoons chew the building nearest the cluster instead
  * of milling in front of it, and a shared pick keeps the whole line on
  * one piece instead of each hull re-picking. A chewed hull steps off at
@@ -31,7 +33,7 @@ import Utilities.Latch
  * in dragoons instead - strictly more dragoons than theirs, or
  * the bank behind it.
  */
-object ProtossWallIn extends BehaviorContract {
+object PvPWallIn extends BehaviorContract {
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean = true
 
   def appliesToRaces: Set[bwapi.Race] = Set(bwapi.Race.Protoss, bwapi.Race.Terran, bwapi.Race.Zerg)
@@ -115,7 +117,7 @@ object ProtossWallIn extends BehaviorContract {
   val cannonTriggerTiles: Double = 15.0
 
   /** Kite-zone main distance, in ground tiles (owner order,
-    * BetaStar): ProtossWallKite only ever fires deep - past
+    * BetaStar): PvPWallKite only ever fires deep - past
     * fifty ground tiles from our main. Nearer home the generic
     * fighter owns the ground (StaticDefenseRepel, duel), never
     * the wall label. */
@@ -221,7 +223,7 @@ object ProtossWallIn extends BehaviorContract {
     distToChokeTiles < kiteHomeChokeTiles && distMainTiles > kiteHomeMainTiles
 
   /** Kite step-back, in tiles (owner order): every
-    * ProtossWallKite step-off gives ground a full tile - the
+    * PvPWallKite step-off gives ground a full tile - the
     * attacked step-back and the step-out floor both honour it
     * as their minimum instead of quarter-tile shuffles. */
   val kiteStepTiles: Double = 1.0
@@ -353,7 +355,7 @@ object ProtossWallIn extends BehaviorContract {
       weakNearStatic: Boolean = false,
       hasAdvancePick: Boolean = true,
       distMainGroundTiles: Double = Double.PositiveInfinity): Verdict = {
-    // Kite zone (owner order, BetaStar): every ProtossWallKite
+    // Kite zone (owner order, BetaStar): every PvPWallKite
     // verdict needs the cannon inside the trigger ring AND the
     // hull past fifty ground tiles from our main - outside the
     // zone the generic fighter owns the ground instead.
@@ -387,7 +389,7 @@ object ProtossWallIn extends BehaviorContract {
    * Idle fallback zone (pure tiles/flags for the suite, owner
    * order, BetaStar f10830): reaching the end of the wall-in
    * sequence inside the mission zone claims the frame outright
-   * (ProtossWallInIdle) instead of declining to formation dress -
+   * (PvPWallInIdle) instead of declining to formation dress -
    * the creep/formation trade stood hulls at the wall doing
    * nothing. The fallback pushes at the nearest enemy building;
    * the floor verdicts in decide() run before it every frame, so
@@ -514,7 +516,7 @@ object ProtossWallIn extends BehaviorContract {
               e.pixelDistanceEdge(o) * Maff.inv32 < zealotMeleeGuardTiles))
         if ( ! fleeing && zealotMayApproach(unit.shieldPoints, meleeNearDragoon)) return false
 
-        unit.agent.act("ProtossWallZealot")
+        unit.agent.act("PvPWallZealot")
         Commander.move(unit, cannon.pixel.project(unit.pixel,
           unit.pixelDistanceCenter(cannon.pixel) + (zealotHoldTiles - distTiles) * 32.0).walkablePixel)
 
@@ -680,7 +682,7 @@ object ProtossWallIn extends BehaviorContract {
         Maff.minBy(With.units.enemy.view.filter(e =>
           e.alive && e.likelyStillThere && e.unitClass.isBuilding))(
           unit.pixelDistanceEdge(_)).exists(building => {
-            unit.agent.act("ProtossWallInIdle")
+            unit.agent.act("PvPWallIdle")
             Commander.move(unit, building.pixel.walkablePixel)
             true
           })
@@ -693,7 +695,7 @@ object ProtossWallIn extends BehaviorContract {
         // tile until out. Focus stays on non-cannon targets;
         // survival walks out of range.
         val cannon = nearestCannon.get
-        unit.agent.act("ProtossWallKite")
+        unit.agent.act("PvPWallKite")
         Commander.move(unit, cannon.pixel.project(unit.pixel,
           unit.pixelDistanceCenter(cannon.pixel) + attackedStepBackTiles * 32.0).walkablePixel)
         true
@@ -708,7 +710,7 @@ object ProtossWallIn extends BehaviorContract {
           if (weakNearStatic) (nearestStatic.get, weakStaticStandTiles)
           else (nearestCannon.get, cannonStandTiles)
         val edgeNow = unit.pixelDistanceEdge(ref) * Maff.inv32
-        unit.agent.act("ProtossWallKite")
+        unit.agent.act("PvPWallKite")
         Commander.move(unit, ref.pixel.project(unit.pixel,
           unit.pixelDistanceCenter(ref.pixel) + stepOutDelta(edgeNow, targetEdge) * 32.0).walkablePixel)
         true
@@ -726,7 +728,7 @@ object ProtossWallIn extends BehaviorContract {
         val kiteRef = attacker.orElse(nearestFoe).orElse(softestWorkerNow).orElse(weakestFoeNow)
           .orElse(Maff.minBy(chewable)(unit.pixelDistanceEdge(_)))
         kiteRef.exists(foe => {
-          unit.agent.act("ProtossWallKite")
+          unit.agent.act("PvPWallKite")
           val dest =
             if (kiteHome) home.center
             else if (foe.unitClass.isBuilding)
@@ -740,9 +742,9 @@ object ProtossWallIn extends BehaviorContract {
         // Stand and shoot (owner order): workers first, then
         // the weakest warrior, then the nearest chewable piece -
         // the healthy line's volley, no movement away.
-        val shot = softestWorkerNow.map(w => ("ProtossWallWorkers", w))
-          .orElse(weakestFoeNow.map(w => ("ProtossWallUnits", w)))
-          .orElse(Maff.minBy(chewable.view.filter(p => ! weakVsStatic || ! p.unitClass.isStaticDefense))(_.pixelDistanceCenter(centroid)).map(p => ("ProtossWallIn", p)))
+        val shot = softestWorkerNow.map(w => ("PvPWallWorkers", w))
+          .orElse(weakestFoeNow.map(w => ("PvPWallUnits", w)))
+          .orElse(Maff.minBy(chewable.view.filter(p => ! weakVsStatic || ! p.unitClass.isStaticDefense))(_.pixelDistanceCenter(centroid)).map(p => ("PvPWallBreach", p)))
         shot.exists { case (label, target) =>
           unit.agent.toAttack = Some(target)
           unit.agent.toAttackSource = "wall-in"
@@ -762,7 +764,7 @@ object ProtossWallIn extends BehaviorContract {
         val groundFoes = pieces.view ++ With.units.enemy.view.filter(e =>
           e.alive && e.visible && ! e.flying && e.unitClass.isWarrior)
         Maff.minBy(groundFoes)(unit.pixelDistanceEdge(_)).exists(foe => {
-          unit.agent.act("ProtossWallCreep")
+          unit.agent.act("PvPWallCreep")
           Commander.move(unit, unit.pixel.project(foe.pixel, creepStepTiles * 32.0).walkablePixel)
           true
         })
@@ -782,7 +784,7 @@ object ProtossWallIn extends BehaviorContract {
           approachFoe.foreach(w => {
             unit.agent.toAttack = Some(w)
             unit.agent.toAttackSource = "wall-in"
-            unit.agent.act("ProtossWallApproach")
+            unit.agent.act("PvPWallApproach")
             Commander.attack(unit, w)
           })
           true
@@ -809,15 +811,15 @@ object ProtossWallIn extends BehaviorContract {
           // never plants (owner order vs BetaStar hold flap). In
           // range it still spends - with Singularity that outranges
           // the cannons.
-          if (unit.totalHealth < ProtossWallIn.weakHp) {
-            unit.agent.act("ProtossWallWeak")
-            val standTiles = ProtossWallIn.weakStandTiles(unit.pixelRangeAgainst(piece) * Maff.inv32)
+          if (unit.totalHealth < PvPWallIn.weakHp) {
+            unit.agent.act("PvPWallWeak")
+            val standTiles = PvPWallIn.weakStandTiles(unit.pixelRangeAgainst(piece) * Maff.inv32)
             if (unit.inRangeToAttack(piece)) Commander.attack(unit, piece)
             else if (unit.pixelDistanceEdge(piece) * Maff.inv32 < standTiles)
               Commander.move(unit, piece.pixel.project(unit.pixel, standTiles * 32.0).walkablePixel)
             else Commander.move(unit, unit.pixel.project(piece.pixel, creepStepTiles * 32.0).walkablePixel)
           } else {
-            unit.agent.act("ProtossWallIn")
+            unit.agent.act("PvPWallBreach")
             Commander.attack(unit, piece)
           }
         })

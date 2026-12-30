@@ -8,9 +8,9 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * walled natural, delegating per race - the claimed-frame caller
  * (Agent.execute's pre-gate, below tryDodge - NOT a TopPriority
  * dispatch slot; the contract predicates are port-parity docs,
- * see BehaviorContract) enters here, never ProtossWallIn
+ * see BehaviorContract) enters here, never PvPWallIn
  * directly. The Protoss mission's zone gate lives
- * inside ProtossWallIn.check (zoneOpen: enemy Protoss, a known
+ * inside PvPWallIn.check (zoneOpen: enemy Protoss, a known
  * completed cannon, past fifty ground tiles from our main,
  * inside fifteen edge tiles of a cannon) - outside it no wall
  * leg executes at all. A claimed frame there is a hard claim,
@@ -38,7 +38,7 @@ object WallIn extends BehaviorContract {
     // votes here must not fire before the hull can take orders.
     if ( ! unit.ready) return UnitControl.Declined
 
-    if (ProtossWallIn.check(unit)) return UnitControl.Claimed
+    if (PvPWallIn.check(unit)) return UnitControl.Claimed
 
     // PvT wall mission (owner order 2026-12-30): the verdict-model
     // breach claims the frame like the Protoss mission - the

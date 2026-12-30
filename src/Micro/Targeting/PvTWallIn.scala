@@ -21,7 +21,7 @@ import Utilities.Latch
  * floor (5.4 tiles, bunker reach is shorter), and the mission
  * ENDS the moment any sieged tank stands within fifteen tiles
  * of a wall choke - shells outrank masonry. One verdict decider
- * mirrors ProtossWallIn (floor step-out, melee-only kite,
+ * mirrors PvPWallIn (floor step-out, melee-only kite,
  * shoot ladder, creep, advance, decline) claimed through the
  * one WallIn wrapper; the designation-layer BreakTerranWallIn
  * stays as the fallback outside the zone.
@@ -179,7 +179,7 @@ object PvTWallIn extends BehaviorContract {
 
     if ( ! shieldsUpNow || ! insideTrigger || ! hasPieces) return Verdict.Decline
 
-    val creepNow = quietReady || ProtossWallIn.gunLoaded(cooldownLeft) || ! hasAdvancePick
+    val creepNow = quietReady || PvPWallIn.gunLoaded(cooldownLeft) || ! hasAdvancePick
     if (creepNow && (edgeTilesToWall <= creepZoneTiles || ! hasAdvancePick)) return Verdict.CreepForward
 
     Verdict.Advance
@@ -263,7 +263,7 @@ object PvTWallIn extends BehaviorContract {
     // Melee-close only (mirror): the kite trigger reads melee
     // foes inside the three-tile band.
     val foeCloseNow = nearestFoe.exists(foe =>
-      foe.unitClass.melee && ProtossWallIn.foeTooClose(unit.pixelDistanceEdge(foe) * Maff.inv32))
+      foe.unitClass.melee && PvPWallIn.foeTooClose(unit.pixelDistanceEdge(foe) * Maff.inv32))
     // Calm read (owner order): no dragoon in this squad - self
     // included - damaged inside the six-second window.
     val squadMates = unit.squad
@@ -271,11 +271,11 @@ object PvTWallIn extends BehaviorContract {
       .getOrElse(Seq(unit))
     val squadQuiet = squadMates.forall(mate =>
       With.framesSince(mate.lastFrameTakingDamage) > squadQuietFrames)
-    val quietReady = ProtossWallIn.creepReady(
+    val quietReady = PvPWallIn.creepReady(
       unit.shieldPoints,
       With.framesSince(unit.lastFrameStartingAttack),
       unit.order == Orders.AttackUnit,
-      unit.pixelDistanceCenter(unit.previousPixel(ProtossWallIn.creepStillFrames)) * Maff.inv32)
+      unit.pixelDistanceCenter(unit.previousPixel(PvPWallIn.creepStillFrames)) * Maff.inv32)
     // Advance pick: nearest visible depot, then nearest visible
     // piece, then the nearest remembered piece (mirror reads).
     val advancePick =
@@ -295,7 +295,7 @@ object PvTWallIn extends BehaviorContract {
       pieceInRange      = chewable.nonEmpty,
       foeCloseNow       = foeCloseNow,
       squadQuiet        = squadQuiet,
-      shieldsUpNow      = ProtossWallIn.shieldsHold(unit.shieldPoints),
+      shieldsUpNow      = PvPWallIn.shieldsHold(unit.shieldPoints),
       insideTrigger     = nearestPieceTiles < triggerTiles,
       hasPieces         = pieces.nonEmpty,
       quietReady        = quietReady,
@@ -307,14 +307,14 @@ object PvTWallIn extends BehaviorContract {
         val bunker = Maff.minBy(bunkers)(unit.pixelDistanceEdge(_)).get
         unit.agent.act("PvTWallKite")
         Commander.move(unit, bunker.pixel.project(unit.pixel,
-          unit.pixelDistanceCenter(bunker.pixel) + ProtossWallIn.attackedStepBackTiles * 32.0).walkablePixel)
+          unit.pixelDistanceCenter(bunker.pixel) + PvPWallIn.attackedStepBackTiles * 32.0).walkablePixel)
         true
       case Verdict.StepOutOfBunker =>
         val bunker = Maff.minBy(bunkers)(unit.pixelDistanceEdge(_)).get
         unit.agent.act("PvTWallKite")
         Commander.move(unit, bunker.pixel.project(unit.pixel,
           unit.pixelDistanceCenter(bunker.pixel) +
-            ProtossWallIn.stepOutDelta(nearestBunkerTiles, bunkerStandTiles) * 32.0).walkablePixel)
+            PvPWallIn.stepOutDelta(nearestBunkerTiles, bunkerStandTiles) * 32.0).walkablePixel)
         true
       case Verdict.KiteAway =>
         val attacker = Maff.minBy(unit.matchups.threatsInRange)(unit.pixelDistanceEdge(_))
@@ -343,7 +343,7 @@ object PvTWallIn extends BehaviorContract {
           e.alive && e.visible && ! e.flying && e.unitClass.isWarrior)
         Maff.minBy(groundFoes)(unit.pixelDistanceEdge(_)).exists(foe => {
           unit.agent.act("PvTWallCreep")
-          Commander.move(unit, unit.pixel.project(foe.pixel, ProtossWallIn.creepStepTiles * 32.0).walkablePixel)
+          Commander.move(unit, unit.pixel.project(foe.pixel, PvPWallIn.creepStepTiles * 32.0).walkablePixel)
           true
         })
       case Verdict.Advance =>
