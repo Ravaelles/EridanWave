@@ -43,6 +43,43 @@ object RetreatExceptions {
     enemyIsTerran && combatUnits > pvtNaturalTankGuardMinCombatUnits &&
       nearestTankToNaturalChokeTiles < pvtNaturalTankGuardTiles
 
+  /** Strong-advance army floor: combat units at/above this
+    * with a strong reliable ASU do not retreat in the open
+    * field (owner order 2026-12-30). */
+  val strongAdvanceMinCombatUnits: Int = 15
+
+  /** Strong-advance ASU line: reliable ArmyStrengthUnits
+    * strictly above this reads as a strong army. */
+  val strongAdvanceMinArmyStrengthUnits: Double = 300.0
+
+  /** Strong-advance static band, in edge tiles: farther than
+    * this from the nearest enemy ground-defense building, no
+    * static field justifies a retreat. */
+  val strongAdvanceStaticDistTiles: Double = 12.0
+
+  /** Strong-advance kernel (pure numbers for the suite):
+    * big army, strong reliable ASU, clear of static defense -
+    * no retreat. */
+  def strongAdvanceApplies(combatUnits: Int, armyStrengthUnits: Double, nearestStaticTiles: Double): Boolean =
+    combatUnits >= strongAdvanceMinCombatUnits && armyStrengthUnits > strongAdvanceMinArmyStrengthUnits &&
+      nearestStaticTiles > strongAdvanceStaticDistTiles
+
+  /** Strong-advance seam: squad-uniform like the static
+    * standoff (band from the squad centroid, army-wide ASU and
+    * combat counts) - one verdict per squad, so a strong army
+    * never splits into retreating front and advancing rear. */
+  def strongAdvanceHold(unit: FriendlyUnitInfo): Boolean = {
+    if (PvZFightGate.combatUnits < strongAdvanceMinCombatUnits) return false
+
+    if (Information.Battles.Army.strengthUnitsReliable <= strongAdvanceMinArmyStrengthUnits) return false
+
+    val from = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
+    strongAdvanceApplies(
+      combatUnits = PvZFightGate.combatUnits,
+      armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable,
+      nearestStaticTiles = FightOrFlee.nearestStaticTilesFrom(from))
+  }
+
   // Per-frame memos: both guards are army-wide reads (every hull
   // gets the same verdict this frame), so the pair scans run at
   // most once per frame however many hulls ask.
@@ -100,7 +137,7 @@ object RetreatExceptions {
   def holdsGround(unit: FriendlyUnitInfo): Boolean =
     FightOrFlee.committedToStatic(unit) || FightOrFlee.homeLastLine(unit) ||
       FightOrFlee.richArmyHold(unit) || FightOrFlee.crushHold(unit) || FightOrFlee.baselessHold(unit) ||
-      pvzBaseGuard(unit) || pvtNaturalTankGuard(unit) ||
+      pvzBaseGuard(unit) || pvtNaturalTankGuard(unit) || strongAdvanceHold(unit) ||
       FightOrFlee.reaverReady(unit) || FightOrFlee.reaverStand(unit) || FightOrFlee.reaverHold(unit) ||
       FightOrFlee.reaverBackline(unit) || FightOrFlee.workerGuard(unit) || FightOrFlee.reaverGuard(unit) ||
       FightOrFlee.suicideVsBuilding(unit) || ! unit.intent.canFlee

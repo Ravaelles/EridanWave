@@ -78,7 +78,8 @@ cannot guess. File pointers are to this tree.
   exceptions (`Decisionmaking/RetreatExceptions.scala`): its
   `holdsGround` aggregation (static commit, home last line,
   rich/crush/baseless holds, PvZ base guard, PvT natural tank
-  guard, Reaver holds, worker/reaver guards, suicide, ordered
+  guard, strong-advance hold, Reaver holds, worker/reaver
+  guards, suicide, ordered
   stands) is what Combat's latch/propagation and FightOrFlee's
   hard `decide(true, ...)` entries both obey. New exceptions
   join there (kernel + seam + decide entry), never as one-off

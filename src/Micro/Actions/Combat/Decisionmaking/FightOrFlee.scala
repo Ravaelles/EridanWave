@@ -197,6 +197,13 @@ object FightOrFlee extends Action {
     // RetreatExceptions.
     decide(true,  "PvTNaturalTankGuard", () => RetreatExceptions.pvtNaturalTankGuard(u))
 
+    // Strong advance (owner order 2026-12-30): 15+ combat
+    // units at ASU > 300, farther than twelve tiles from any
+    // enemy ground-defense building - no retreat in the open
+    // field; the army that strong does not march home from
+    // token local flips. Roster: RetreatExceptions.
+    decide(true,  "StrongAdvanceHold", () => RetreatExceptions.strongAdvanceHold(u))
+
     // Too hurt to trade (owner order 2026-12-23): below the race
     // floor the warrior stands down instead of feeding the fight.
     decide(false, "TooHurtToFight", () => tooHurtToFight(
@@ -889,7 +896,7 @@ object FightOrFlee extends Action {
   /** Nearest static-defense edge distance from a point (the
     * squad-uniform band read): center distance less the static's
     * own box extent, in edge tiles. */
-  private def nearestStaticTilesFrom(from: Pixel): Double =
+  def nearestStaticTilesFrom(from: Pixel): Double =
     With.units.enemy.view
       .filter(e => e.alive && e.complete && e.unitClass.isStaticDefense && e.unitClass.attacksGround)
       .map(e => (from.pixelDistance(e.pixel) - e.unitClass.dimensionMax) * Maff.inv32)

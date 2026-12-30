@@ -21,6 +21,28 @@ class RetreatExceptionsSuite extends AnyFunSuite {
     assert( ! banned(enemyIsZerg = false))
   }
 
+  test("a strong army clear of static defense does not retreat at all (owner order 2026-12-30)") {
+    // 15+ combat units, ASU strictly above 300 (reliable read),
+    // and farther than twelve tiles from the nearest enemy
+    // ground-defense building: no static field justifies the
+    // retreat, and the army is strong enough that token-local
+    // judgment flips must not march it home. Inside the static
+    // band the standoff/judgment verdicts own the hull again.
+    def banned(combatUnits: Int = 15, armyStrengthUnits: Double = 301.0, nearestStaticTiles: Double = 13.0): Boolean =
+      RetreatExceptions.strongAdvanceApplies(combatUnits, armyStrengthUnits, nearestStaticTiles)
+    assert(RetreatExceptions.strongAdvanceMinCombatUnits == 15)
+    assert(RetreatExceptions.strongAdvanceMinArmyStrengthUnits == 300.0)
+    assert(RetreatExceptions.strongAdvanceStaticDistTiles == 12.0)
+    assert(banned())
+    assert(banned(combatUnits = 40, armyStrengthUnits = 1000.0, nearestStaticTiles = Double.PositiveInfinity))
+    assert(banned(nearestStaticTiles = 12.01))
+    assert( ! banned(combatUnits = 14))
+    assert( ! banned(armyStrengthUnits = 300.0))
+    assert( ! banned(armyStrengthUnits = 299.9))
+    assert( ! banned(nearestStaticTiles = 12.0))
+    assert( ! banned(nearestStaticTiles = 5.0))
+  }
+
   test("PvT: no retreat with eleven-plus combat units while a Siege Tank sits inside eighteen tiles of the natural choke (owner order 2026-12-30)") {
     // The tank at the natural choke is shelling the expansion
     // itself: with a real army (>10 combat units) the line
