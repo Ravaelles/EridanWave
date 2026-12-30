@@ -133,16 +133,19 @@ class BeCorsairSuite extends AnyFunSuite {
     assert( ! BeCorsair.stallApplies(stillFrames = 1))
     // Forced relocate (owner order 2026-12-30, GAME_907637C9
     // unit 202 parked in Follow/Spread at the natural for
-    // ~10000 frames): the old gates (no hunt target, nothing in
-    // range, not chilled, outside own metro) are GONE - standing
-    // still two frames is itself the violation. The only
-    // exemption is the dance hold: deliberate standoff work
-    // against a spore-covered overlord, not idle.
+    // ~10000 frames): the old hunt-gate/metro gates are GONE -
+    // standing still two frames is the violation. Exemptions are
+    // deliberate work only: the dance hold, AceChill shelter, an
+    // ordered target, and targets in range (a stationary attack
+    // does not move the hull).
     assert(BeCorsair.forcedRelocateApplies(stillFrames = 2, dancingNow = false))
     assert(BeCorsair.forcedRelocateApplies(stillFrames = 500, dancingNow = false))
     assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 1, dancingNow = false))
     assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 0, dancingNow = false))
     assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 500, dancingNow = true))
+    assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 500, dancingNow = false, chilled = true))
+    assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 500, dancingNow = false, hasOrderedTarget = true))
+    assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 500, dancingNow = false, targetsInRangeEmpty = false))
   }
 
   test("a stalled corsair hunts real prey first and only relocates when the sky is empty") {

@@ -153,14 +153,18 @@ object BeCorsair {
 
   /** Forced-relocate gate (pure flags for the suite, owner
     * order 2026-12-30): standing still two frames is itself the
-    * violation - no hunt/chill/metro/range gates (those four
-    * parked the fleet at the natural in GAME_907637C9 unit 202,
-    * Follow/Spread f8963-19307). The only exemption is the
-    * dance hold: deliberate standoff work, not idle. Executed
-    * only while stationary, so any real work (chase, flee,
-    * attack) that moves the hull cancels it by construction. */
-  def forcedRelocateApplies(stillFrames: Int, dancingNow: Boolean): Boolean =
-    stallApplies(stillFrames) && ! dancingNow
+    * violation; the old hunt/metro gates parked the fleet at the
+    * natural in GAME_907637C9 unit 202 (Follow/Spread
+    * f8963-19307) and stay removed. Exemptions that remain are
+    * deliberate work, not idle: the dance hold, AceChill shelter
+    * (relocation stands down with the hunt legs), an ordered
+    * hunt target, and targets in weapon range (a stationary
+    * attack does not move the hull, so stillness alone cannot
+    * mean idle). */
+  def forcedRelocateApplies(stillFrames: Int, dancingNow: Boolean,
+                            chilled: Boolean = false, hasOrderedTarget: Boolean = false,
+                            targetsInRangeEmpty: Boolean = true): Boolean =
+    stallApplies(stillFrames) && ! dancingNow && ! chilled && ! hasOrderedTarget && targetsInRangeEmpty
 
   /** Stall destination (pure pixels for the suite): hunt real prey
     * when the sky has any; search toward the picked enemy base
@@ -396,7 +400,9 @@ object BeCorsair {
     // deliberate standoff is work, not idle. Firing once also
     // breaks the stall: the hull moves, stillness resets,
     // generic hunt micro owns the chase.
-    if (forcedRelocateApplies(stillFrames = stillFrames, dancingNow = dance)) {
+    if (forcedRelocateApplies(stillFrames = stillFrames, dancingNow = dance,
+      chilled = aceChilled(unit), hasOrderedTarget = hasHuntTarget(unit),
+      targetsInRangeEmpty = unit.matchups.targetsInRange.isEmpty)) {
       val prey = huntPreyFor(unit)
       stallDestination(prey.map(_.pixel), relocateDest(unit.id, enemyBasePixels))
         .filter(dest => stallDestinationFarEnough(unit.pixelDistanceCenter(dest) * Maff.inv32))

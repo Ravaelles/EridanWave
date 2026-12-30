@@ -383,8 +383,9 @@ class FightOrFleeSuite extends AnyFunSuite {
     // are exempt (range 8 outranges sunken 5 / cannon 7 - the
     // designed sunken answer); air hulls keep their own dance.
     def banned(isReaver: Boolean = false, nearestStaticTiles: Double = 10.0,
-               armyStrengthUnits: Double = 125.0, combatEval: Double = 2.5): Boolean =
-      FightOrFlee.staticStandoffApplies(isReaver, nearestStaticTiles, armyStrengthUnits, combatEval)
+               armyStrengthUnits: Double = 125.0, combatEval: Double = 2.5,
+               staticCommitted: Boolean = false): Boolean =
+      FightOrFlee.staticStandoffApplies(isReaver, nearestStaticTiles, armyStrengthUnits, combatEval, staticCommitted)
     assert(FightOrFlee.staticStandoffTiles == 10.0)
     assert(FightOrFlee.staticStandoffMaxArmyStrengthUnits == 125.0)
     assert(FightOrFlee.staticStandoffMaxCombatEval == 2.5)
@@ -397,6 +398,16 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert(banned(nearestStaticTiles = 0.51))
     assert( ! banned(isReaver = true))
     assert( ! banned(nearestStaticTiles = Double.PositiveInfinity))
+    // StaticCommit precedence (review fix): a crippled melee hull
+    // inside the 2.5-tile commit band (here 1.0 tile) is still in
+    // the standoff band numerically, but the commit owns the kill;
+    // the standoff must not turn it into Flee.
+    assert(FightOrFlee.staticCommitTiles == 2.5)
+    assert(FightOrFlee.staticCommitApplies(isMeleeWarrior = true, nearestStaticTiles = 1.0, totalHp = 40))
+    assert(banned(nearestStaticTiles = 1.0))
+    assert( ! banned(nearestStaticTiles = 1.0, staticCommitted = true))
+    assert( ! banned(nearestStaticTiles = 5.0, staticCommitted = true))
+    assert(banned(nearestStaticTiles = 5.0))
   }
 
   test("in PvP/PvT an enemy at the main choke forbids retreat (owner order 2026-12-28)") {

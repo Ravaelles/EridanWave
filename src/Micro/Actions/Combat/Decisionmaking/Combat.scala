@@ -1188,6 +1188,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     if (shotSpent) {
       unit.agent.toAttack = pointBlank
       Commander.attack(unit)
+      unit.unready
     } else if (unit.matchups.threatDeepest.exists(_.pixelsToGetInRange(unit) < minimumSpace)) {
       Retreat(unit)
     }

@@ -271,7 +271,7 @@ trait MacroActions extends MacroCounting {
           // the harass criterion above).
           lurkersThreateningBase = With.units.enemy.count(e =>
             e.alive && e.likelyStillThere && Zerg.Lurker(e) &&
-              e.tile.groundTiles(base.heart.center) <= 15))
+              e.tile.groundTiles(base.heart.center) <= LurkerCannonDefense.lurkerThreatTiles))
         if (target > 0) {
           buildDefensesAtBase(target, Protoss.PhotonCannon, Seq(PlaceLabels.DefendAir), base)
         }

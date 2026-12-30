@@ -803,9 +803,12 @@ object FightOrFlee extends Action {
     * the band (past touching distance, where suicide-commit
     * owns the hull), weak army, no local crush - do not close.
     * Reavers exempt: range 8 outranges sunken 5 / cannon 7 and
-    * the siege is their designed answer. */
-  def staticStandoffApplies(isReaver: Boolean, nearestStaticTiles: Double, armyStrengthUnits: Double, combatEval: Double): Boolean =
-    ! isReaver && nearestStaticTiles <= staticStandoffTiles && nearestStaticTiles > suicideVsBuildingTiles &&
+    * the siege is their designed answer. StaticCommit hulls
+    * (crippled melee inside 2.5 tiles) are exempt too: the
+    * standoff bans the APPROACH, the commit finishes the kill. */
+  def staticStandoffApplies(isReaver: Boolean, nearestStaticTiles: Double, armyStrengthUnits: Double, combatEval: Double,
+                            staticCommitted: Boolean = false): Boolean =
+    ! isReaver && ! staticCommitted && nearestStaticTiles <= staticStandoffTiles && nearestStaticTiles > suicideVsBuildingTiles &&
       armyStrengthUnits <= staticStandoffMaxArmyStrengthUnits && combatEval <= staticStandoffMaxCombatEval
 
   /** Static-standoff seam: ground warriors only (air hulls keep
@@ -841,7 +844,8 @@ object FightOrFlee extends Action {
       isReaver = Protoss.Reaver(unit),
       nearestStaticTiles = nearestTiles,
       armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable,
-      combatEval = eval)
+      combatEval = eval,
+      staticCommitted = committedToStatic(unit))
   }
 
   /** Nearest static-defense edge distance from a point (the

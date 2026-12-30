@@ -30,6 +30,18 @@ object BeShuttle extends Action {
     val finalCost: Double = baseCost * multiplier * passengerScore
   }
 
+  /** Fast-drop reaver (review fix): a loaded Reaver's delivery goal
+    * is its squad medoid, excluding the shuttle's own loaded
+    * passengers (self-anchor bypass), never its exile rideGoal. One
+    * home for the quest cost and the deliver leg. */
+  private def fastDropReaver(passenger: FriendlyUnitInfo): Boolean =
+    Protoss.Reaver(passenger) && passenger.loaded
+
+  private def fastDropGoal(passenger: FriendlyUnitInfo, shuttle: FriendlyUnitInfo, fallback: Option[Pixel]): Option[Pixel] =
+    if ( ! fastDropReaver(passenger)) fallback
+    else passenger.squad.flatMap(s => Micro.Actions.Combat.Decisionmaking.Combat.squadMedoid(s,
+      excludeIds = shuttle.agent.passengers.map(_.id).toSet)).map(_.pixel).orElse(fallback)
+
   protected def perform(shuttle: FriendlyUnitInfo): Unit = {
     // Survival first (owner order, Crona shuttle loss): a critically
     // wounded shuttle with foes able to hit it within the wound-scaled
@@ -80,11 +92,7 @@ object BeShuttle extends Action {
       // actually wins quest arbitration instead of losing to
       // Hover/Pickup on a stale cost base. Medoid excludes the
       // shuttle's own loaded passengers (self-anchor bypass).
-      val goal =
-        if (Protoss.Reaver(p) && p.loaded)
-          p.squad.flatMap(s => Micro.Actions.Combat.Decisionmaking.Combat.squadMedoid(s,
-            excludeIds = shuttle.agent.passengers.map(_.id).toSet)).map(_.pixel).orElse(p.agent.rideGoal)
-        else p.agent.rideGoal
+      val goal = fastDropGoal(p, shuttle, p.agent.rideGoal)
       val m = ?(passengersFighting.contains(p) || ! anyoneFighting, 1, 10)
 
       def add(transform: Pixel => ShuttleQuest): Unit = { quests ++= goal.map(transform) }
@@ -148,11 +156,8 @@ object BeShuttle extends Action {
     // to its squad medoid as fast as the shuttle can fly - no
     // wound-standoff shift, no exile rideGoal. The passenger's
     // own fast-drop leg unloads inside the medoid band.
-    val fastDrop = Protoss.Reaver(passenger) && passenger.loaded
-    val targetGoal =
-      if (fastDrop) passenger.squad.flatMap(s => Micro.Actions.Combat.Decisionmaking.Combat.squadMedoid(s,
-        excludeIds = shuttle.agent.passengers.map(_.id).toSet)).map(_.pixel).getOrElse(goal)
-      else goal
+    val fastDrop = fastDropReaver(passenger)
+    val targetGoal = fastDropGoal(passenger, shuttle, Some(goal)).getOrElse(goal)
     val bonus = if (fastDrop) 0.0 else EmergencyStandoff.pairBonusTiles(shuttle, passenger)
     val adjusted =
       if (bonus > 0.0)

@@ -44,6 +44,11 @@ object Gather extends Action {
     // here: workers gather via Combat's threat forces.
     if (Micro.Actions.Combat.Maneuvering.WorkerAvoidDT.run(unit)) return
 
+    // Poll the hurt-retreat latch every Gather frame (review fix):
+    // inside the battle block only, its release (threats gone)
+    // never ran once a hurt miner left battle membership.
+    val hurtRetreatingNow = WorkerCombatSupport.hurtRetreating(unit)
+
     def resource = unit.agent.toGather.get
 
     // Worker decision reason (owner order 2026-12-22): what is being
@@ -115,7 +120,7 @@ object Gather extends Action {
       // gather<->retreat frame to frame, and the rich/crush
       // no-retreat orders override it exactly like Fight's
       // unsupported-worker leg (one precedence, both brains).
-      if (WorkerCombatSupport.hurtRetreating(unit)
+      if (hurtRetreatingNow
         && ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.crushHold(unit)) {
         Retreat(unit)
 

@@ -456,24 +456,20 @@ object FormationStandard {
   // Last apex per group (identity-keyed, frame-stamped): the
   // cap's previous-apex vintage. Cleared when frames restart
   // (new game in a reused JVM) - invalidation names the frame
-  // clock, the source of rebuild cadence.
+  // clock, the source of rebuild cadence. IdentityHashMap keys
+  // on object identity (no identityHashCode collision risk).
   private var lastApexGlobalFrame: Int = Int.MinValue
-  private val lastApexByGroup = scala.collection.mutable.HashMap.empty[Int, (Int, Pixel)]
+  private val lastApexByGroup = new java.util.IdentityHashMap[FriendlyUnitGroup, (Int, Pixel)]()
 
   def rememberApex(group: FriendlyUnitGroup, apex: Pixel): Unit = {
     if (With.frame < lastApexGlobalFrame) lastApexByGroup.clear()
     lastApexGlobalFrame = With.frame
-    lastApexByGroup(System.identityHashCode(group)) = (With.frame, apex)
+    lastApexByGroup.put(group, (With.frame, apex))
   }
-
-  /** Previous rebuild's apex for this group (the velocity cap's
-    * vintage). */
-  def previousApex(group: FriendlyUnitGroup): Option[Pixel] =
-    lastApexByGroup.get(System.identityHashCode(group)).map(_._2)
 
   def cappedApexFor(group: FriendlyUnitGroup, computed: Pixel, frame: Int): Pixel = {
     if (frame < lastApexGlobalFrame) lastApexByGroup.clear()
-    lastApexByGroup.get(System.identityHashCode(group)) match {
+    Option(lastApexByGroup.get(group)) match {
       case Some((lastFrame, previous)) => cappedApexAdvance(previous, computed, frame - lastFrame, slotAdvanceCapTilesPer24)
       case None => computed
     }

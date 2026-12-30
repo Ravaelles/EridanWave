@@ -69,7 +69,7 @@ class SquadAcePilots extends Squad {
     // whole game (GAME_08EBCA66 corsairs parked at the natural
     // cannon from f16258 to the end). Parity or better hunts;
     // outnumbered, shelter ends the frame the threat dies.
-    val liveEnemyAce = MacroFacts.enemies(Zerg.Mutalisk, Zerg.Scourge, Protoss.Corsair)
+    val liveEnemyAce = MacroFacts.liveEnemies(Zerg.Mutalisk, Zerg.Scourge, Protoss.Corsair)
     hasFleet = SquadAcePilots.fleetSufficient(units.size, liveEnemyAce)
 
     // Help other squads with anti-air
