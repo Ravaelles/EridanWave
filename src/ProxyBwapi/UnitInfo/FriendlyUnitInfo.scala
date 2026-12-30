@@ -8,7 +8,7 @@ import Micro.Agency.{Agent, Intention}
 import Micro.Formation.Formation
 import Performance.Cache
 import ProxyBwapi.Orders
-import ProxyBwapi.Races.{Protoss, Terran}
+import ProxyBwapi.Races.Protoss
 import ProxyBwapi.Techs.{Tech, Techs}
 import ProxyBwapi.UnitTracking.IndexedSet
 import ProxyBwapi.Upgrades.{Upgrade, Upgrades}
@@ -104,41 +104,15 @@ final class FriendlyUnitInfo(base: bwapi.Unit, id: Int) extends BWAPICachedUnitP
   // an anchor anyway: the nearest produced placement, shared
   // with its owner if need be. There is no situation where a
   // squad hull has no slot to travel to.
-  // Dark Templars are exempt from formations/slots (owner order
-  // 2026-12-24): they raid on intent termini (SquadDarkTemplar
-  // per-hull termini, BeDarkTemplar legs) and must never dress on
-  // arc slots or glue to a mate - two DTs stationing on each other
-  // walk into each other for thousands of frames (DaQin rematch
-  // trace f8183-9011). The squad-level formation still exists and
-  // still counts the hull for arc sizing; this hull just never
-  // reads a placement from it.
-  private def exemptFromFormations: Boolean = Protoss.DarkTemplar(this) || onlyVulturesNearby
-
-  /** Vulture-only formation ban seam (owner order 2026-12-30):
-    * a ground warrior whose land combat enemies inside thirteen
-    * edge tiles are only Vultures (Spider Mines excluded from
-    * the count entirely) at local eval 0.4+ never reads a
-    * formation placement - it fights the pack directly instead
-    * of dressing to slots against it. Kernel in CombatUnit. */
-  private def onlyVulturesNearby: Boolean = {
-    if ( ! unitClass.isWarrior || flying) false
-    else if (combatEval() < CombatUnit.vultureFormationBanMinCombatEval) false
-    else {
-      val radiusPx = CombatUnit.vultureFormationBanRadiusTiles * 32.0
-      var vultures = 0
-      var others   = 0
-      val enemies  = matchups.enemies.iterator
-      while (others == 0 && enemies.hasNext) {
-        val enemy = enemies.next()
-        if (enemy.alive && ! enemy.flying && enemy.unitClass.isWarrior
-          && ! Terran.SpiderMine(enemy) && pixelDistanceEdge(enemy) <= radiusPx) {
-          if (Terran.Vulture(enemy)) vultures += 1
-          else others += 1
-        }
-      }
-      CombatUnit.onlyVulturesNearbyApplies(combatEval(), vultures, others)
-    }
-  }
+  // Formation exemptions live in ONE home (owner order
+  // 2026-12-30): FormationExempt - Dark Templars always (they
+  // raid on intent termini, BeDarkTemplar legs own them; two
+  // DTs stationing on each other walk into each other for
+  // thousands of frames, DaQin rematch trace f8183-9011), plus
+  // the vulture-only ban. The squad-level formation still
+  // exists and still counts the hull for arc sizing; this hull
+  // just never reads a placement from it.
+  private def exemptFromFormations: Boolean = Micro.Formation.FormationExempt.formationExempt(this)
 
   def formationEngage     : Option[Formation]             =
     if (exemptFromFormations) None else squad.flatMap(_.formationEngage)

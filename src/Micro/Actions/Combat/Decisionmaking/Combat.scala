@@ -11,6 +11,7 @@ import Micro.Actions.Combat.Maneuvering.{HoldToShoot, Retreat}
 import Micro.Actions.Combat.Tactics.Brawl
 import Micro.Actions.Protoss.{BeDarkTemplar, BeReaver}
 import Micro.Agency.Commander
+import Micro.Formation.FormationExempt
 import Micro.Coordination.Pathing.MicroPathing
 import Micro.Coordination.Pushing.TrafficPriorities
 import Micro.Heuristics.Potential
@@ -652,11 +653,17 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     if ((shouldEngage || technique == Walk) && Micro.Actions.Combat.Tactics.ZealotKiteAway(unit)) return
     if (technique == Walk       && walk())        return
     if (technique == Fallback   && potshot())     return
-    if (shouldRetreat           && Retreat(unit)) return
+    // Brain-owned exemption (owner order 2026-12-30): Dark
+    // Templar survival movement belongs to their own legs
+    // (evade, cannon ring) running ahead of Combat in the
+    // Fight chain - the generic Retreat leg walking them home
+    // on every cannon-ring frame was the BetaStar loop. The
+    // engage tail below presses their chosen target instead.
+    if (shouldRetreat && ! FormationExempt.brainOwned(unit) && Retreat(unit)) return
     if (shouldEngage            && Brawl(unit))   return
     if (technique == Abuse      && abuse())       return
     if (technique == SuperKite  && superkite())   return
-    if (shouldEngage            && engage())      {}
+    if ((shouldEngage || FormationExempt.brainOwned(unit)) && engage()) {}
   }
 
   ////////////////
@@ -918,7 +925,12 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     * with no shared counter to desync), then the normal slot
     * walk resumes from the new anchor. */
   protected def walkStallYield(): Boolean =
-    Combat.walkAnchorVerdict(walkAnchorFrame, With.frame, unit.ready, walkAnchorPixel.isDefined) match {
+    // Brain-owned hulls never take the sidestep yield (owner
+    // order 2026-12-30): their driver owns wedge recovery
+    // (Unstick still applies); the yield's perpendicular hop
+    // only knocked Dark Templars off their ring/terminus line.
+    if (FormationExempt.brainOwned(unit)) false
+    else Combat.walkAnchorVerdict(walkAnchorFrame, With.frame, unit.ready, walkAnchorPixel.isDefined) match {
       case "Seed" | "Reseed" =>
         walkAnchorPixel = Some(unit.pixel)
         walkAnchorFrame = With.frame
@@ -965,7 +977,12 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // slot setup entirely (traces showed only Fight -> ZealotLeash
     // while hulls dressed for minutes). Read before any leg this
     // frame writes Decision, so it names the incoming destination.
-    val headingToSlot = unit.agent.station.pixel.exists(sp => unit.agent.destinationNext() == sp)
+    // Formation-exempt hulls never dress (owner order 2026-12-30):
+    // their station IS the intent terminus, so slot naming would
+    // label every march WalkToSlot - the march legs below still
+    // move them, they just never log as dressing.
+    val headingToSlot = ! FormationExempt.formationExempt(unit) &&
+      unit.agent.station.pixel.exists(sp => unit.agent.destinationNext() == sp)
     if (Combat.crushFormationNow || noWalkToSlotNow) {
       // Crush march (owner order 2026-12-28; no-WalkToSlot gate
       // 2026-12-30 beside it): at ASU >= 600 no formation setup

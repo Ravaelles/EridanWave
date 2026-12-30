@@ -121,6 +121,7 @@ src/Micro/Actions/Protoss/Shuttle/ShuttleAwait.scala :: .decision.set(roboCorner
 src/Micro/Actions/Protoss/Shuttle/ShuttleAwait.scala :: .move(shuttle)
 src/Micro/Actions/Protoss/Shuttle/ShuttlePark.scala :: .decision.set(to)
 src/Micro/Actions/Protoss/Shuttle/ShuttlePark.scala :: .move(shuttle)
+src/Micro/Actions/Scouting/ScoutPressureDepot.scala :: .attack(unit)
 src/Micro/Actions/Scouting/AttackBuilder.scala :: .attack(unit)
 src/Micro/Actions/Scouting/BlockConstruction.scala :: .attack(unit)
 src/Micro/Actions/Scouting/BlockConstruction.scala :: .decision.set(destination)

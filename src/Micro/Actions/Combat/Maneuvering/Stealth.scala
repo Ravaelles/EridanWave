@@ -4,6 +4,7 @@ import Lifecycle.With
 import Micro.Actions.Action
 import Micro.Actions.Combat.Decisionmaking.FightOrFlee
 import Micro.Actions.Combat.Tactics.Potshot
+import Micro.Formation.FormationExempt
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 import Utilities.Time.Seconds
@@ -20,6 +21,13 @@ object Stealth extends Action {
     && unit.matchups.enemies.exists(e => e.complete && ! e.isWorker && e.attacksAgainst(unit) > 0))
   
   override protected def perform(unit: FriendlyUnitInfo): Unit = {
+    // Brain-owned exemption (owner order 2026-12-30): a Dark
+    // Templar inside cannon sight is detected-but-outranged -
+    // its own ring/evade legs own that ground, and this
+    // generic delegate's Retreat overwrote their slide every
+    // cycle (BetaStar trace Fight/Stealth/Retreat loop).
+    if (FormationExempt.brainOwned(unit)) return
+
     // Rich-army no-retreat (owner order 2026-12-25): at 190+ supply
     // and 1200+ banked minerals a cloaked hull holds too - this
     // delegate bypasses the FightOrFlee verdict entirely, so the
