@@ -17,6 +17,28 @@ class BeArbiterSuite extends AnyFunSuite {
     assert( ! BeArbiter.retreatApplies(shieldWound = 5, pixelsEntangled = -100))
   }
 
+  test("retreat release holds the previous side inside the 8px band (owner order 2026-12-30)") {
+    // Entry needs wound > 4 AND entangled > -16. Release needs
+    // wound <= 4 OR entangled <= -24 (entry line - 8px). Between
+    // -24 and -16 with wound > 4 neither fires nor releases:
+    // the previous side holds instead of flapping as shield
+    // regen and spacing forces oscillate both axes.
+    assert(BeArbiter.retreatReleaseEntangledLine == BeArbiter.retreatEntangledLine - 8.0)
+    // shield-whole releases at any entanglement
+    assert(BeArbiter.retreatReleases(shieldWound = 4, pixelsEntangled = 100))
+    assert(BeArbiter.retreatReleases(shieldWound = 0, pixelsEntangled = 100))
+    // clearly clear of the ring releases despite the wound
+    assert(BeArbiter.retreatReleases(shieldWound = 60, pixelsEntangled = -24))
+    assert(BeArbiter.retreatReleases(shieldWound = 60, pixelsEntangled = -100))
+    // inside the band: neither entry nor release (previous side holds)
+    assert( ! BeArbiter.retreatReleases(shieldWound = 60, pixelsEntangled = -23))
+    assert( ! BeArbiter.retreatReleases(shieldWound = 5, pixelsEntangled = -17))
+    assert( ! BeArbiter.retreatApplies(shieldWound = 5, pixelsEntangled = -17))
+    // just past the wound floor releases only via entanglement
+    assert( ! BeArbiter.retreatReleases(shieldWound = 4.1, pixelsEntangled = 0))
+    assert(BeArbiter.retreatApplies(shieldWound = 4.1, pixelsEntangled = 0))
+  }
+
   test("junior arbiters spread eight tiles off seniors, retreat and casts outrank it (owner order 2026-12-27)") {
     assert(BeArbiter.spreadMinTiles == 8.0)
     // Detector-spread composition (already suite-pinned in
