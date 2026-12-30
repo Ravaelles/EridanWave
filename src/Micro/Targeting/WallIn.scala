@@ -14,10 +14,13 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * completed cannon, past fifty ground tiles from our main,
  * inside fifteen edge tiles of a cannon) - outside it no wall
  * leg executes at all. A claimed frame there is a hard claim,
- * run from the pre-gate above every retreat. Terran walls keep
- * their designation-layer breach (BreakTerranWallIn issues
- * its own orders and claims nothing here yet), so the
- * delegation runs it without claiming the frame.
+ * run from the pre-gate above every retreat. PvT walls run
+ * the PvTWallIn mission the same way (owner order 2026-12-30:
+ * the dedicated dragoon approach, renamed from TerranWallBreak
+ * and re-gated on the wall definition itself); the
+ * designation-layer breach (BreakTerranWallIn issues its own
+ * orders and claims nothing here) stays the fallback outside
+ * the mission zone.
  */
 object WallIn extends BehaviorContract {
 
@@ -37,11 +40,11 @@ object WallIn extends BehaviorContract {
 
     if (ProtossWallIn.check(unit)) return UnitControl.Claimed
 
-    // Terran wall mirror (owner order): the verdict-model breach
-    // claims the frame like the Protoss mission - the
+    // PvT wall mission (owner order 2026-12-30): the verdict-model
+    // breach claims the frame like the Protoss mission - the
     // designation-layer breach below stays the fallback outside
     // its zone.
-    if (TerranWallBreak.check(unit)) return UnitControl.Claimed
+    if (PvTWallIn.check(unit)) return UnitControl.Claimed
 
     BreakTerranWallIn.run(unit)
 

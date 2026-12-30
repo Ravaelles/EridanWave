@@ -41,7 +41,7 @@ class SlotlessStationSuite extends AnyFunSuite with StarEngineSuite {
       val station =
         if (glued) Some(Pixel(mate.x.toInt, mate.y.toInt))
         else UnassignedFormation.stationFor(
-          isDarkTemplar = false,
+          formationExempt = false,
           intentTerminus = Some(Pixel(ownTerminus._1.toInt, ownTerminus._2.toInt)),
           fallback = None)
       val dest = station.getOrElse(Pixel(ownTerminus._1.toInt, ownTerminus._2.toInt))

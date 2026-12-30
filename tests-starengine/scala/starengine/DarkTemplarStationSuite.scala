@@ -40,7 +40,7 @@ class DarkTemplarStationSuite extends AnyFunSuite with StarEngineSuite {
 
     override def direct(me: Body, world: World): Directive = {
       val station = UnassignedFormation.stationFor(
-        isDarkTemplar = exempt,
+        formationExempt = exempt,
         intentTerminus = Some(Mathematics.Points.Pixel(ownTerminus._1.toInt, ownTerminus._2.toInt)),
         fallback = Some(Mathematics.Points.Pixel(mate.x.toInt, mate.y.toInt)))
       station match {

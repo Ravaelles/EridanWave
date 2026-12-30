@@ -28,6 +28,7 @@ object Scout extends Action {
     SabotageProxy(unit)
     KnockKnock(unit)
     PreserveScout(unit)
+    ScoutPressureDepot(unit)
     AttackBuilder(unit)
     BlockConstruction(unit)
     Search(unit)
