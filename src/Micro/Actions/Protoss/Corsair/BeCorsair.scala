@@ -151,15 +151,16 @@ object BeCorsair {
   def stallApplies(stillFrames: Int): Boolean =
     stillFrames >= stallFramesRequired
 
-  /** Anti-stall leg gate (pure flags for the suite): stalled,
-    * nothing hunted, nothing in range to fight, not sheltering
-    * under AceChill, and standing outside our own metro. The
-    * metro read keeps dressed home guards (holding a slot inside
-    * our base area) out - they are on station, not stalled; a
-    * corsair parked at a monitor slot in enemy territory, or
-    * stranded mid-map, is outside it. */
-  def stallLegApplies(stillFrames: Int, hasHuntTarget: Boolean, targetsInRangeEmpty: Boolean, chilled: Boolean, outsideOwnMetro: Boolean): Boolean =
-    stallApplies(stillFrames) && ! hasHuntTarget && targetsInRangeEmpty && ! chilled && outsideOwnMetro
+  /** Forced-relocate gate (pure flags for the suite, owner
+    * order 2026-12-30): standing still two frames is itself the
+    * violation - no hunt/chill/metro/range gates (those four
+    * parked the fleet at the natural in GAME_907637C9 unit 202,
+    * Follow/Spread f8963-19307). The only exemption is the
+    * dance hold: deliberate standoff work, not idle. Executed
+    * only while stationary, so any real work (chase, flee,
+    * attack) that moves the hull cancels it by construction. */
+  def forcedRelocateApplies(stillFrames: Int, dancingNow: Boolean): Boolean =
+    stallApplies(stillFrames) && ! dancingNow
 
   /** Stall destination (pure pixels for the suite): hunt real prey
     * when the sky has any; search toward the picked enemy base
@@ -324,31 +325,6 @@ object BeCorsair {
       return true
     }
 
-    // Spread: the newer wing slides off the older neighbor's ray;
-    // a wing already dueling holds its firing line instead. The
-    // duel read is orderedTarget, not agent.toAttack: at this
-    // pre-gate vintage agent.toAttack is only the intent copy,
-    // while hunt intent targets live in intent.targets (and last
-    // frame's Combat pick survives in toAttackLast).
-    val spreadDest =
-      if (Separation.holdForAttack(orderedTarget(unit).isDefined, unit.cooldownLeft > 0)) None
-      else {
-        val partners = With.units.ours.view
-          .filter(u => u.alive && Protoss.Corsair(u) && u.id != unit.id)
-          .map(u => Separation.Neighbor(u.id, u.pixel, unit.pixelDistanceCenter(u.pixel) * Maff.inv32)).toSeq
-        Separation.partner(unit.id, partners)
-          .filter(older => Separation.shouldSpread(unit.id, older.id, older.distTiles, spreadMinTiles))
-          .map(older => Separation.awayFrom(unit.pixel, older.pixel, spreadMinTiles).clamp(32))
-          .filter(_ != unit.pixel) // stacked hulls: never move-to-self
-      }
-    if (spreadDest.isDefined) {
-      unit.agent.act("CorsairSpread")
-      unit.agent.decision.set(spreadDest.get)
-      Commander.move(unit)
-
-      return true
-    }
-
     // Overlord dance: cooling corsair holds standoff instead of
     // closing into the static AA covering its duel overlord.
     // The latch polls EVERY frame (review fix M18/A5): with no duel
@@ -382,31 +358,50 @@ object BeCorsair {
       return true
     }
 
-    // Anti-stall watchdog (owner order 2026-12-24): hull standing
-    // still for two frames with nothing hunted, nothing in range,
-    // no chill shelter and outside our own metro executes the FULL
-    // hunt behavior instead of idling - pick prey with the squad
-    // hunt pick and fly it (squad-owned hulls fly this frame and the
-    // squad hunt leg writes intent next tick; direct attack claim
-    // when squadless); only with an empty sky does it search toward
-    // its picked enemy base. The post-overlord-kill flicker (chain
-    // leaf BeFlier dressed at the monitor slot for ~90s) fired
-    // nothing while the 7-second relocate gate below stayed shut.
-    // Dance claims above take precedence (a dancing hull is
-    // working, not stalled); AceChill stands the leg down with
-    // relocation. Firing once also breaks the stall: the hull
-    // moves, stillness resets, generic hunt micro owns the chase.
-    if (stallLegApplies(
-      stillFrames = stillFrames,
-      hasHuntTarget = hasHuntTarget(unit),
-      targetsInRangeEmpty = unit.matchups.targetsInRange.isEmpty,
-      chilled = aceChilled(unit),
-      outsideOwnMetro = ! unit.metro.exists(_.isOurs))) {
+    // Spread: the newer wing slides off the older neighbor's ray;
+    // a wing already dueling holds its firing line instead. The
+    // duel read is orderedTarget, not agent.toAttack: at this
+    // pre-gate vintage agent.toAttack is only the intent copy,
+    // while hunt intent targets live in intent.targets (and last
+    // frame's Combat pick survives in toAttackLast).
+    val spreadDest =
+      if (Separation.holdForAttack(orderedTarget(unit).isDefined, unit.cooldownLeft > 0)) None
+      else {
+        val partners = With.units.ours.view
+          .filter(u => u.alive && Protoss.Corsair(u) && u.id != unit.id)
+          .map(u => Separation.Neighbor(u.id, u.pixel, unit.pixelDistanceCenter(u.pixel) * Maff.inv32)).toSeq
+        Separation.partner(unit.id, partners)
+          .filter(older => Separation.shouldSpread(unit.id, older.id, older.distTiles, spreadMinTiles))
+          .map(older => Separation.awayFrom(unit.pixel, older.pixel, spreadMinTiles).clamp(32))
+          .filter(_ != unit.pixel) // stacked hulls: never move-to-self
+      }
+    if (spreadDest.isDefined) {
+      unit.agent.act("CorsairSpread")
+      unit.agent.decision.set(spreadDest.get)
+      Commander.move(unit)
+
+      return true
+    }
+
+    // Forced relocate (owner order 2026-12-30, GAME_907637C9
+    // unit 202 parked in Follow/Spread at the natural for
+    // ~10000 frames): a corsair standing still for two frames
+    // flies at its picked prey, or its picked enemy base when
+    // the sky is empty - NO hunt/chill/metro/range gates (those
+    // four parked the fleet). Practically top priority after
+    // flee/dance because it only executes while stationary:
+    // any real work that moves the hull - a chase toward an
+    // attacker included - resets stillness and cancels it by
+    // construction. Dance claims above return first:
+    // deliberate standoff is work, not idle. Firing once also
+    // breaks the stall: the hull moves, stillness resets,
+    // generic hunt micro owns the chase.
+    if (forcedRelocateApplies(stillFrames = stillFrames, dancingNow = dance)) {
       val prey = huntPreyFor(unit)
       stallDestination(prey.map(_.pixel), relocateDest(unit.id, enemyBasePixels))
         .filter(dest => stallDestinationFarEnough(unit.pixelDistanceCenter(dest) * Maff.inv32))
         .foreach(dest => {
-          unit.agent.act("CorsairStall")
+          unit.agent.act("CorsairForcedRelocate")
           unit.agent.decision.set(dest)
           prey match {
             // Squad-owned: fly the destination this frame; the squad

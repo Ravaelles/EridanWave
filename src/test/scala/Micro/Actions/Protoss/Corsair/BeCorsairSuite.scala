@@ -131,12 +131,18 @@ class BeCorsairSuite extends AnyFunSuite {
     assert(BeCorsair.nextStillFrames(previousStillFrames = 7, moved = true) == 0)
     assert(BeCorsair.stallApplies(stillFrames = 2))
     assert( ! BeCorsair.stallApplies(stillFrames = 1))
-    assert(BeCorsair.stallLegApplies(stillFrames = 2, hasHuntTarget = false, targetsInRangeEmpty = true, chilled = false, outsideOwnMetro = true))
-    assert( ! BeCorsair.stallLegApplies(stillFrames = 1, hasHuntTarget = false, targetsInRangeEmpty = true, chilled = false, outsideOwnMetro = true))
-    assert( ! BeCorsair.stallLegApplies(stillFrames = 2, hasHuntTarget = true, targetsInRangeEmpty = true, chilled = false, outsideOwnMetro = true))
-    assert( ! BeCorsair.stallLegApplies(stillFrames = 2, hasHuntTarget = false, targetsInRangeEmpty = false, chilled = false, outsideOwnMetro = true))
-    assert( ! BeCorsair.stallLegApplies(stillFrames = 2, hasHuntTarget = false, targetsInRangeEmpty = true, chilled = true, outsideOwnMetro = true))
-    assert( ! BeCorsair.stallLegApplies(stillFrames = 2, hasHuntTarget = false, targetsInRangeEmpty = true, chilled = false, outsideOwnMetro = false))
+    // Forced relocate (owner order 2026-12-30, GAME_907637C9
+    // unit 202 parked in Follow/Spread at the natural for
+    // ~10000 frames): the old gates (no hunt target, nothing in
+    // range, not chilled, outside own metro) are GONE - standing
+    // still two frames is itself the violation. The only
+    // exemption is the dance hold: deliberate standoff work
+    // against a spore-covered overlord, not idle.
+    assert(BeCorsair.forcedRelocateApplies(stillFrames = 2, dancingNow = false))
+    assert(BeCorsair.forcedRelocateApplies(stillFrames = 500, dancingNow = false))
+    assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 1, dancingNow = false))
+    assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 0, dancingNow = false))
+    assert( ! BeCorsair.forcedRelocateApplies(stillFrames = 500, dancingNow = true))
   }
 
   test("a stalled corsair hunts real prey first and only relocates when the sky is empty") {

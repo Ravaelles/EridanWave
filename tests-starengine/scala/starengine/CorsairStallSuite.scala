@@ -2,7 +2,7 @@ package starengine
 
 import Mathematics.Points.Pixel
 import Micro.Actions.Protoss.Corsair.BeCorsair
-import Micro.Actions.Protoss.Corsair.BeCorsair.{nextStillFrames, stallDestination, stallLegApplies}
+import Micro.Actions.Protoss.Corsair.BeCorsair.{forcedRelocateApplies, nextStillFrames, stallDestination}
 import ProxyBwapi.Races.Protoss
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -14,8 +14,8 @@ import org.scalatest.funsuite.AnyFunSuite
  * 7-second relocate gate not yet open and generic flight dressed
  * on the monitor slot forever. The pilot mirrors the shipped
  * BeCorsair order stripped to the stall: flee/dance have no actors
- * here, so the contest is the anti-stall watchdog (shipped kernels
- * nextStillFrames/stallLegApplies/stallDestination) executing the
+ * here, so the contest is the forced-relocate watchdog (shipped kernels
+ * nextStillFrames/forcedRelocateApplies/stallDestination) executing the
  * FULL hunt behavior at idle - fly the picked prey when the sky
  * has prey, search toward the picked enemy base only when it does
  * not - vs the pre-fix shape (hold in place, the flicker).
@@ -40,12 +40,9 @@ class CorsairStallSuite extends AnyFunSuite with StarEngineSuite {
       lastX = me.x
       lastY = me.y
 
-      if (watchdogEnabled && stallLegApplies(
+      if (watchdogEnabled && forcedRelocateApplies(
         stillFrames = stillFrames,
-        hasHuntTarget = false,
-        targetsInRangeEmpty = true,
-        chilled = false,
-        outsideOwnMetro = true)) {
+        dancingNow = false)) {
         stallFires += 1
         val dest = stallDestination(
           preyPixel = if (preyKnown) Some(preyPixel) else None,
