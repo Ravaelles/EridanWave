@@ -58,7 +58,13 @@ object JudgmentModifiers {
     // multiplicative with the scales above, skipped with them
     // when the rich scale zeroes the bars outright.
     val reaverScale =
-      if (richScale == 0.0) 1.0 else if (reaverRetreatBonusApplies(battle)) reaverRetreatScale else 1.0
+      if (richScale == 0.0) 1.0
+      else {
+        val (bonus, pristine) = reaverBonusesApplies(battle)
+        if ( ! bonus) 1.0
+        else if (pristine) reaverRetreatScale * reaverPristineScale
+        else reaverRetreatScale
+      }
     // Matchup retreat penalties (RetreatPenalties, one home): the
     // fight evaluation gives up a fraction, which reads back as
     // amplified positive (retreat-driving) bars - PvP early and far
@@ -247,6 +253,22 @@ object JudgmentModifiers {
       cooldownLeft == 0 &&
       nearestVetoEnemyTiles > reaverBonusRangeTiles
 
+  /** Pristine-Reaver stack (owner order 2026-12-30): a Reaver
+    * meeting every base-bonus term plus ZERO shield wound earns
+    * a further fifteen percent fight-side - positive retreat
+    * bars survive at 1/1.5 * 1/1.15 while it stands unwounded. */
+  val reaverPristineBonus: Double = 0.15
+  val reaverPristineScale: Double = 1.0 / (1.0 + reaverPristineBonus)
+
+  /** Pristine kernel (pure numbers for the suite): the base
+    * bonus terms with the shield line tightened to exactly
+    * zero wound. */
+  def reaverPristineApplies(isReaver: Boolean, shieldWound: Int, cooldownLeft: Int, hasScarabs: Boolean, nearestVetoEnemyTiles: Double): Boolean =
+    isReaver && hasScarabs &&
+      shieldWound == 0 &&
+      cooldownLeft == 0 &&
+      nearestVetoEnemyTiles > reaverBonusRangeTiles
+
   /** Battle seam: (generic vulture hold, dragoon aggression) -
     * any qualifying holder of ours in this battle arms the
     * corresponding retreat-bar scale in apply() above. Guarded
@@ -305,25 +327,36 @@ object JudgmentModifiers {
     (genericHold && ! dragoonTankVetoed, dragoonAggression)
   }
 
-  /** Reaver-bonus battle seam: any Reaver of ours in this battle
-    * meets the bonus conditions (healthy shields, scarab cycle
-    * ready, no long-range enemy inside fourteen edge tiles).
-    * Veto pool pre-filtered on ground range above five tiles -
-    * the kernel then only judges the nearest one's distance.
-    * Battles without a Reaver pay no enemy scan. */
-  private def reaverRetreatBonusApplies(battle: Battle): Boolean = {
+  /** Reaver-bonus battle seam: (base bonus, pristine stack) for
+    * this battle - any Reaver of ours meets the base terms
+    * (healthy shields, scarab cycle ready, no long-range enemy
+    * inside fourteen edge tiles), and independently any Reaver
+    * additionally stands at zero shield wound. Veto pool
+    * pre-filtered on ground range above five tiles - the kernels
+    * then only judge the nearest one's distance. Battles without
+    * a Reaver pay no enemy scan. */
+  private def reaverBonusesApplies(battle: Battle): (Boolean, Boolean) = {
     val reavers = battle.us.units.view.flatMap(_.friendly).filter(Protoss.Reaver(_)).toSeq
-    if (reavers.isEmpty) false
+    if (reavers.isEmpty) (false, false)
     else {
       val vetoEnemies = With.units.enemy.view
         .filter(e => e.alive && e.unitClass.attacksGround && vetoRangeApplies(e.pixelRangeGround))
         .toSeq
-      reavers.exists(reaver => reaverRetreatBonusApplies(
+      def nearestVeto(reaver: FriendlyUnitInfo): Double =
+        vetoEnemies.map(e => reaver.pixelDistanceEdge(e) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+      val bonus = reavers.exists(reaver => reaverRetreatBonusApplies(
         isReaver = true,
         shieldWound = reaver.shieldWound,
         cooldownLeft = reaver.cooldownLeft,
         hasScarabs = reaver.scarabs > 0,
-        nearestVetoEnemyTiles = vetoEnemies.map(e => reaver.pixelDistanceEdge(e) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)))
+        nearestVetoEnemyTiles = nearestVeto(reaver)))
+      val pristine = bonus && reavers.exists(reaver => reaverPristineApplies(
+        isReaver = true,
+        shieldWound = reaver.shieldWound,
+        cooldownLeft = reaver.cooldownLeft,
+        hasScarabs = reaver.scarabs > 0,
+        nearestVetoEnemyTiles = nearestVeto(reaver)))
+      (bonus, pristine)
     }
   }
 

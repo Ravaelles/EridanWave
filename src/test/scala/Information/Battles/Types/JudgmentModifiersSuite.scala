@@ -137,6 +137,16 @@ class JudgmentModifiersSuite extends AnyFunSuite {
     assert( ! JudgmentModifiers.reaverRetreatBonusApplies(isReaver = true, shieldWound = 15, cooldownLeft = 0, hasScarabs = true, nearestVetoEnemyTiles = 14.0))
     assert( ! JudgmentModifiers.reaverRetreatBonusApplies(isReaver = true, shieldWound = 15, cooldownLeft = 0, hasScarabs = true, nearestVetoEnemyTiles = 3.0))
     assert( ! JudgmentModifiers.reaverRetreatBonusApplies(isReaver = false, shieldWound = 15, cooldownLeft = 0, hasScarabs = true, nearestVetoEnemyTiles = Double.PositiveInfinity))
+    // Pristine bonus (owner order 2026-12-30): a qualifying
+    // Reaver with ZERO shield wound stacks another +15% fight
+    // side on top of the base reaver scale (1/1.5 * 1/1.15).
+    assert(JudgmentModifiers.reaverPristineBonus == 0.15)
+    assert(Math.abs(JudgmentModifiers.reaverPristineScale - 1.0 / 1.15) < 1e-9)
+    assert(JudgmentModifiers.reaverPristineApplies(isReaver = true, shieldWound = 0, cooldownLeft = 0, hasScarabs = true, nearestVetoEnemyTiles = Double.PositiveInfinity))
+    assert( ! JudgmentModifiers.reaverPristineApplies(isReaver = true, shieldWound = 1, cooldownLeft = 0, hasScarabs = true, nearestVetoEnemyTiles = Double.PositiveInfinity))
+    assert( ! JudgmentModifiers.reaverPristineApplies(isReaver = true, shieldWound = 0, cooldownLeft = 1, hasScarabs = true, nearestVetoEnemyTiles = Double.PositiveInfinity))
+    assert( ! JudgmentModifiers.reaverPristineApplies(isReaver = true, shieldWound = 0, cooldownLeft = 0, hasScarabs = false, nearestVetoEnemyTiles = Double.PositiveInfinity))
+    assert( ! JudgmentModifiers.reaverPristineApplies(isReaver = false, shieldWound = 0, cooldownLeft = 0, hasScarabs = true, nearestVetoEnemyTiles = Double.PositiveInfinity))
     // composition: multiplicative with the other retreat scales,
     // and inert by default for the three-arg call sites
     assert(Math.abs(JudgmentModifiers.retreatBarScale(1.0, 1.0, 1.0, JudgmentModifiers.reaverRetreatScale) - 1.0 / 1.5) < 1e-9)
