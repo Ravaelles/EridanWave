@@ -399,8 +399,18 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(Combat.meleeLeashHoldTiles == 4.0)
     assert(Combat.meleeLeashMinDragoons == 4)
     assert(Combat.meleeLeashMaxTiles == 20.0)
-    def leash(isMeleeWarrior: Boolean = true, dist: Double = 10.0, dragoons: Int = 8): Boolean =
-      Combat.meleeLeashApplies(isMeleeWarrior, dist, dragoons)
+    def leash(isMeleeWarrior: Boolean = true, dist: Double = 10.0, dragoons: Int = 8,
+              hasSingularityCharge: Boolean = true): Boolean =
+      Combat.meleeLeashApplies(isMeleeWarrior, dist, dragoons, hasSingularityCharge)
+    // Without Singularity Charge (dragoon range 192px, two tiles
+    // shorter than the upgraded 256px) the leash bound tightens
+    // by exactly that range difference (owner order 2026-12-30).
+    assert(Combat.meleeLeashNoSingularityDiscountTiles == 2.0)
+    assert(Combat.meleeLeashTilesFor(hasSingularityCharge = true) == 6.0)
+    assert(Combat.meleeLeashTilesFor(hasSingularityCharge = false) == 4.0)
+    assert(leash(dist = 4.1, hasSingularityCharge = false))
+    assert( ! leash(dist = 4.0, hasSingularityCharge = false))
+    assert( ! leash(dist = 5.0))
     assert(leash(dist = 6.1))
     assert(leash(dist = 20.0))
     assert( ! leash(dist = 60.0, dragoons = 3))
