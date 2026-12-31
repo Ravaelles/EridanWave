@@ -79,9 +79,10 @@ class SquadAttack extends Squad {
       .filter(b => SquadAttack.isThirdOrFourthBase(
         hasTownHall = b.townHall.exists(_.alive),
         inEnemyMainMetro = With.scouting.enemyMain.exists(_.metro.bases.contains(b)),
-        isEnemyNatural = With.scouting.enemyNatural.contains(b)))
-      .sortBy(b => attackKeyDistanceTo(b.heart.center))
-      .sortBy(b => With.scouting.enemyMain.map(m => b.heart.center.groundPixels(m.heart.center)).getOrElse(Double.MaxValue))
+        isEnemyNatural = With.scouting.enemyNatural.contains(b),
+        enemyMainKnown = With.scouting.enemyMain.isDefined))
+      .sortBy(b => With.scouting.enemyMain.map(m => b.heart.center.groundPixels(m.heart.center)).getOrElse(Double.MaxValue) * 1000000.0 +
+        attackKeyDistanceTo(b.heart.center))
       .headOption
 
     if (With.yolo.active) {
@@ -93,18 +94,6 @@ class SquadAttack extends Squad {
           .orElse(unseenTile.map(_.center))
           .getOrElse(With.scouting.enemyHome.center),
         SquadAutomation.rankForArmy(this, legalTargets.filter(e => IsBuilding(e) || e.matchups.pixelsToThreatRange.exists(_ <= 0)).toVector))
-
-    } else if (thirdBase.isDefined) {
-
-      // Third-base absolute priority (owner order 2026-12-31):
-      // a known enemy third (or fourth) base outranks the
-      // natural raze - throw the army at it and destroy it
-      // instead of grinding the natural while the expansion
-      // economy lives behind us.
-      setMode(
-        RazeThird,
-        thirdBase.get.heart.center,
-        SquadAutomation.rankedAround(this))
 
     } else if (enemyBasesOccupied.nonEmpty) {
 
@@ -118,6 +107,18 @@ class SquadAttack extends Squad {
       setMode(
         RazeProxy,
         proxies.map(_.pixel).minBy(attackKeyDistanceTo),
+        SquadAutomation.rankedAround(this))
+
+    } else if (thirdBase.isDefined) {
+
+      // Third-base absolute priority (owner order 2026-12-31):
+      // a known enemy third (or fourth) base outranks the
+      // natural raze - throw the army at it and destroy it
+      // instead of grinding the natural while the expansion
+      // economy lives behind us.
+      setMode(
+        RazeThird,
+        thirdBase.get.heart.center,
         SquadAutomation.rankedAround(this))
 
     } else if (MacroFacts.killPotential) {
@@ -314,6 +315,6 @@ object SquadAttack {
   /** Third-or-fourth-base read (pure flags for the suite): a
     * live enemy town hall that is neither the enemy natural
     * nor inside the enemy main metro. */
-  def isThirdOrFourthBase(hasTownHall: Boolean, inEnemyMainMetro: Boolean, isEnemyNatural: Boolean): Boolean =
-    hasTownHall && ! inEnemyMainMetro && ! isEnemyNatural
+  def isThirdOrFourthBase(hasTownHall: Boolean, inEnemyMainMetro: Boolean, isEnemyNatural: Boolean, enemyMainKnown: Boolean): Boolean =
+    enemyMainKnown && hasTownHall && ! inEnemyMainMetro && ! isEnemyNatural
 }

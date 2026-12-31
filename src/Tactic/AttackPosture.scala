@@ -150,11 +150,11 @@ object AttackPosture {
                   underAttackAtHome: Boolean, targetIsThirdBase: Boolean, targetIsNatural: Boolean, targetIsMain: Boolean): String =
     if (posture == Withdraw) Retreating
     else if (earlyGame && enemyIsZerg && underAttackAtHome) EarlyDefenseVsZerg
+    else if (containMode && targetIsThirdBase) ContainingThirdBase
+    else if (containMode) ContainingNatural
     else if (engaged && targetIsThirdBase) AttackingThirdBase
     else if (engaged && targetIsNatural) AttackingNatural
     else if (engaged && targetIsMain) AttackingMain
-    else if (containMode && targetIsThirdBase) ContainingThirdBase
-    else if (containMode) ContainingNatural
     else if (engaged) Fighting
     else if (posture == Fight) MarchingToEnemy
     else posture

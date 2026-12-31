@@ -4,6 +4,8 @@ object AttackModes {
   trait AttackMode
   object YOLO         extends AttackMode { override val toString = "AllIn"    }
   object RazeBase     extends AttackMode { override val toString = "Raze"     }
+  // Label-only distinction from RazeBase (review fix): same
+  // rankedAround handling - the vicinity is the third base.
   object RazeThird    extends AttackMode { override val toString = "RazeThird" }
   object RazeProxy    extends AttackMode { override val toString = "Deprox"   }
   object PushMain     extends AttackMode { override val toString = "PushMain" }

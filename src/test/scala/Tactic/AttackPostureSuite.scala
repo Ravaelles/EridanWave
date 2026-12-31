@@ -209,6 +209,10 @@ class AttackPostureSuite extends AnyFunSuite {
     assert(sitiral(contain = true, third = true) == "ContainingThirdBase")
     assert(sitiral(contain = true, natural = true) == "ContainingNatural")
     assert(sitiral(contain = true) == "ContainingNatural")
+    // Contain outranks engaged-base labels (review fix): a
+    // contained base being fought over still reads Containing.
+    assert(sitiral(contain = true, engaged = true, natural = true) == "ContainingNatural")
+    assert(sitiral(contain = true, engaged = true, third = true) == "ContainingThirdBase")
     // Marching: Fight posture, no contact yet.
     assert(sitiral() == "MarchingToEnemy")
     assert(sitiral(posture = "Regroup") == "Regroup")

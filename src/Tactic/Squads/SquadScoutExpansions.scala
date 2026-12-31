@@ -92,7 +92,7 @@ class SquadScoutExpansions extends Squad {
     vicinity        = toScoutBaseSorted.head.heart.center
     lock
       .setCounter(CountOne)
-      .setMatcher(?(With.blackboard.wantToAttack() && With.scouting.enemyProximity < 0.65, matchAll, matchFlying))
+      .setMatcher(?(SquadScoutExpansions.scoutMatcherAll(PvZFightGate.combatUnits, With.blackboard.wantToAttack(), With.scouting.enemyProximity), matchAll, matchFlying))
       .setPreference(PreferClose(vicinity))
       .acquire()
   }
@@ -129,4 +129,11 @@ object SquadScoutExpansions {
                          pastFrameGate: Boolean, wantToAttackOrHarass: Boolean): Boolean =
     combatUnits > scoutArmyMinCombatUnits ||
       (blackboardOn && (scoutZergThird || (pastFrameGate && wantToAttackOrHarass)))
+
+  /** Scout matcher kernel (pure numbers for the suite): past
+    * the army floor any combat unit may scout; below it the
+    * classic want-to-attack + distant-enemy condition picks
+    * the looser matcher. */
+  def scoutMatcherAll(combatUnits: Int, wantToAttack: Boolean, enemyProximity: Double): Boolean =
+    combatUnits > scoutArmyMinCombatUnits || (wantToAttack && enemyProximity < 0.65)
 }

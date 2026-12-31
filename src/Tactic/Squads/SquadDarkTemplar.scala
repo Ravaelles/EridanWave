@@ -74,7 +74,12 @@ class SquadDarkTemplar extends Squad {
     // main instead of milling at our own choke while the lock
     // never acquires (BetaStar trace f8938-10530). Arrival
     // detection is owned by the evade/shell legs as always.
-    if (SquadDarkTemplar.raidFallbackApplies(bases.size, With.scouting.enemyMain.isDefined))
+    if (SquadDarkTemplar.raidFallbackApplies(
+          raidWorthyBaseCount = bases.size,
+          enemyMainKnown = With.scouting.enemyMain.isDefined,
+          vulnerableDivisionCount = vulnerableDivisions.size,
+          enemyMainIsIsland = With.scouting.enemyMain.exists(_.island),
+          backstabWait = backstabWait))
       With.scouting.enemyMain.foreach(main =>
         if ( ! bases.contains(main)) bases += main)
   }
@@ -276,8 +281,8 @@ object SquadDarkTemplar {
   /** Raid fallback kernel (pure numbers for the suite): no
     * raid-worthy base known and the enemy start main is
     * located - raid it anyway (straight march over wandering). */
-  def raidFallbackApplies(raidWorthyBaseCount: Int, enemyMainKnown: Boolean): Boolean =
-    raidWorthyBaseCount == 0 && enemyMainKnown
+  def raidFallbackApplies(raidWorthyBaseCount: Int, enemyMainKnown: Boolean, vulnerableDivisionCount: Int, enemyMainIsIsland: Boolean, backstabWait: Boolean): Boolean =
+    raidWorthyBaseCount == 0 && enemyMainKnown && vulnerableDivisionCount == 0 && ! enemyMainIsIsland && ! backstabWait
 
   /** Go berserk (stop fleeing) when workers are safely reachable: a miner
     * within 256px, or closer than the nearest detector/threat by 64px -

@@ -103,8 +103,9 @@ object TacticianBoards {
       val weakPvPNow = AttackPosture.weakPvPApplies(
         enemyIsProtoss = With.enemies.exists(_.isProtoss),
         armyStrengthUnits = displayASU)
+      val enemyIsZergNow = With.enemies.exists(_.isZerg)
       val weakPvZNow = AttackPosture.weakPvZApplies(
-        enemyIsZerg = With.enemies.exists(_.isZerg),
+        enemyIsZerg = enemyIsZergNow,
         armyStrength = displayAS)
       val postureReason = AttackPosture.reasonFor(
         modeEmpty = modeEmpty,
@@ -146,17 +147,18 @@ object TacticianBoards {
           posture = if (publishedPosture.nonEmpty) publishedPosture else posture,
           containMode = tactician.attackSquad.mode == AttackModes.ContainArmy,
           engaged = tactician.attackSquad.engagedUpon01 > 0.0,
-          enemyIsZerg = With.enemies.exists(_.isZerg),
+          enemyIsZerg = enemyIsZergNow,
           earlyGame = With.frame < Minutes(9)(),
           underAttackAtHome = With.units.ours.exists(u =>
-            u.alive && u.unitClass.isBuilding && With.framesSince(u.lastFrameTakingDamage) <= 240),
-          targetIsThirdBase = targetBase.exists(b => SquadAttack.isThirdOrFourthBase(
+            u.alive && u.unitClass.isBuilding && u.base.exists(_.isOurs) && With.framesSince(u.lastFrameTakingDamage) <= 240),
+          targetIsThirdBase = targetBase.exists(b => b.isEnemy && SquadAttack.isThirdOrFourthBase(
             hasTownHall = b.townHall.exists(_.alive),
             inEnemyMainMetro = With.scouting.enemyMain.exists(_.metro.bases.contains(b)),
-            isEnemyNatural = With.scouting.enemyNatural.contains(b))),
+            isEnemyNatural = With.scouting.enemyNatural.contains(b),
+            enemyMainKnown = With.scouting.enemyMain.isDefined)),
           targetIsNatural = targetBase.exists(b => With.scouting.enemyNatural.contains(b)),
           targetIsMain = targetBase.exists(b => With.scouting.enemyMain.contains(b)))
-        if (With.frame < situationStateSeenFrame) {
+        if (With.frame < situationStateSeenFrame || With.frame - situationStateSeenFrame > 1) {
           publishedSituation = ""
           candidateSituation = ""
           situationCandidateSinceFrame = Int.MinValue
@@ -184,6 +186,9 @@ object TacticianBoards {
         publishedPosture = ""
         candidatePosture = ""
         candidateSinceFrame = Int.MinValue
+        publishedSituation = ""
+        candidateSituation = ""
+        situationCandidateSinceFrame = Int.MinValue
       }
       postureStateSeenFrame = With.frame
       if (posture == publishedPosture) {

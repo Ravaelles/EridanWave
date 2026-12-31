@@ -153,11 +153,18 @@ class SquadDarkTemplarSuite extends AnyFunSuite {
     // filters (detector-guarded entrance), the squad lock never
     // acquired, and the blade milled around our own main choke
     // for ~1600 frames instead of walking to the enemy.
-    def fallback(raidWorthyBases: Int = 0, enemyMainKnown: Boolean = true): Boolean =
-      SquadDarkTemplar.raidFallbackApplies(raidWorthyBases, enemyMainKnown)
+    def fallback(raidWorthyBases: Int = 0, enemyMainKnown: Boolean = true, divisions: Int = 0,
+                 island: Boolean = false, backstabWait: Boolean = false): Boolean =
+      SquadDarkTemplar.raidFallbackApplies(raidWorthyBases, enemyMainKnown, divisions, island, backstabWait)
     assert(fallback())
     assert( ! fallback(raidWorthyBases = 1))
     assert( ! fallback(raidWorthyBases = 3))
     assert( ! fallback(enemyMainKnown = false))
+    // Division precedence + island/backstab guards (review fix):
+    // a harvestable division outranks the guessed main, island
+    // mains and backstab holds are never fallback targets.
+    assert( ! fallback(divisions = 1))
+    assert( ! fallback(island = true))
+    assert( ! fallback(backstabWait = true))
   }
 }
