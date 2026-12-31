@@ -1,5 +1,6 @@
 package Micro.Formation
 
+import Lifecycle.With
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.{CombatUnit, FriendlyUnitInfo}
 import Utilities.Latch
@@ -18,13 +19,15 @@ import Utilities.Latch
  *
  * Two verdicts, deliberately split:
  * - formationExempt: the hull reads no slot (Dark Templars
- *   always; any ground warrior staring down only Vultures
- *   inside thirteen tiles at eval 0.4+, CombatUnit kernel,
- *   latched to the 0.3 release line so station reads never
- *   flap; Reavers excluded - their backline formation stands;
- *   static defense counts as an "other" land combatant).
- *   Slot dressing, WalkToSlot naming and station fallbacks
- *   stand down for these hulls.
+ *   always; the whole army while the mineral bank holds past
+ *   fifteen hundred (owner order 2026-12-31); any ground
+ *   warrior staring down only Vultures inside thirteen tiles
+ *   at eval 0.4+, CombatUnit kernel, latched to the 0.3
+ *   release line so station reads never flap; Reavers
+ *   excluded from the vulture ban - their backline formation
+ *   stands; static defense counts as an "other" land
+ *   combatant). Slot dressing, WalkToSlot naming and station
+ *   fallbacks stand down for these hulls.
  * - brainOwned: the hull's own driver owns its survival
  *   movement ahead of Combat (Dark Templars today: evade legs
  *   and the cannon ring in BeDarkTemplar/DTAvoidCannon), so
@@ -47,12 +50,25 @@ object FormationExempt {
   def brainOwnedApplies(isDarkTemplar: Boolean): Boolean =
     isDarkTemplar
 
+  /** Rich-mineral formation ban line, in banked minerals
+    * (owner order 2026-12-31): strictly past this bank nobody
+    * dresses - formations, WalkToSlot and the pack rally all
+    * stand down army-wide until the bank spends under it. */
+  val formationBanMinMinerals: Int = 1500
+
+  /** Rich-mineral ban kernel (pure numbers for the suite). */
+  def richMineralBanApplies(minerals: Int): Boolean =
+    minerals > formationBanMinMinerals
+
   /** Slot verdict (seam): Dark Templars always (short-circuit,
-    * no scan); ground warriors under the vulture-only ban
-    * while it reads. Callers on hot paths read the per-frame
-    * cached FriendlyUnitInfo.isFormationExempt instead. */
+    * no scan); the whole army while the mineral bank holds
+    * past the ban line (owner order 2026-12-31); ground
+    * warriors under the vulture-only ban while it reads.
+    * Callers on hot paths read the per-frame cached
+    * FriendlyUnitInfo.isFormationExempt instead. */
   def formationExempt(unit: FriendlyUnitInfo): Boolean =
     if (Protoss.DarkTemplar(unit)) true
+    else if (richMineralBanApplies(With.self.minerals)) true
     else onlyVulturesNearby(unit)
 
   /** Driver-owned verdict (seam): Dark Templars today. */

@@ -872,6 +872,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     * flyers never leash. */
   protected def packLeash(): Boolean = {
     if (Combat.crushFormationNow
+      || FormationExempt.richMineralBanApplies(With.self.minerals)
       || ! unit.unitClass.isWarrior || unit.unitClass.isWorker || unit.flying
       || FormationExempt.brainOwned(unit) || Protoss.Reaver(unit)
       || unit.squad.exists(_.isInstanceOf[Tactic.Missions.MissionDrop])) false
