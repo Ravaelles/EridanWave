@@ -75,6 +75,20 @@ object Superiority {
     armyStrengthUnits > absoluteSuperiorityMinArmyStrengthUnits &&
       combatUnits >= absoluteSuperiorityMinCombatUnits
 
+  /** Absolute no-retreat line, in DISPLAY ArmyStrengthUnits
+    * (owner order 2026-12-31): at eight hundred plus the army
+    * has crush measured against the foe's remembered peak -
+    * past the six-hundred unseen sentinel by construction, so
+    * the display vintage is safe HERE (and only here): when
+    * the foe goes dark after defeat every reliability read
+    * collapses to even-100 and hulls still Retreated out of
+    * won games (trace f16190-16272 at board 1000). */
+  val absoluteNoRetreatMinArmyStrengthUnits: Double = 800.0
+
+  /** Absolute no-retreat kernel (pure numbers for the suite). */
+  def absoluteNoRetreatApplies(displayArmyStrengthUnits: Double): Boolean =
+    displayArmyStrengthUnits >= absoluteNoRetreatMinArmyStrengthUnits
+
   /** No-formations composition kernel (pure flags for the
     * suite): any one super-strong verdict stands every
     * formation behavior down. */
@@ -102,6 +116,13 @@ object Superiority {
     * with thirty-five combat units fielded. */
   def absoluteSuperiority: Boolean =
     absoluteSuperiorityApplies(Army.strengthUnitsReliable, PvZFightGate.combatUnits)
+
+  /** Absolute no-retreat seam: live display ASU against the
+    * eight-hundred line. Rostered in RetreatExceptions'
+    * holdsGround and decided in FightOrFlee beside CrushHold -
+    * literally no retreat path reads past it. */
+  def neverRetreat: Boolean =
+    absoluteNoRetreatApplies(Army.strengthUnits)
 
   /** THE no-formations verdict: read by slot consumers
     * (FormationExempt), the walk march branch, and both

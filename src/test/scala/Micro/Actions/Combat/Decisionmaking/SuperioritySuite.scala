@@ -52,4 +52,20 @@ class SuperioritySuite extends AnyFunSuite {
     assert( ! absolute(combatUnits = 34))
     assert( ! absolute(asu = 699.9, combatUnits = 34))
   }
+
+  test("at display ASU eight hundred retreat is literally impossible (owner order 2026-12-31)") {
+    // Total-victory trace: board 1000 (foe dark after defeat -
+    // reliable reads collapse to even-100 exactly then, so
+    // every reliability gate stands down while hulls still
+    // Retreat). The display read past the 600 sentinel is a
+    // measured crush by construction: at 800+ nothing retreats.
+    def never(displayAsu: Double = 800.0): Boolean =
+      Superiority.absoluteNoRetreatApplies(displayAsu)
+    assert(Superiority.absoluteNoRetreatMinArmyStrengthUnits == 800.0)
+    assert(never())
+    assert(never(displayAsu = 1000.0))
+    assert( ! never(displayAsu = 799.9))
+    assert( ! never(displayAsu = 600.0))
+    assert( ! never(displayAsu = 100.0))
+  }
 }

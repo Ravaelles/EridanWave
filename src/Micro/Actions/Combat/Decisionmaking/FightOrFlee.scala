@@ -60,6 +60,11 @@ object FightOrFlee extends Action {
     // false. holdsGround carries the same seam into the retreat
     // latch and squad propagation.
     decide(true,  "CrushHold",  () => Superiority.crushHold(u))
+    // Absolute no-retreat (owner order 2026-12-31): display
+    // ASU 800+ - the foe is beaten by measure, retreat is off
+    // entirely, including when reliability reads collapse to
+    // even-100 on the dark foe (the hole this closes).
+    decide(true,  "AbsoluteNoRetreat", () => Superiority.neverRetreat)
     decide(true,  "StaticCommit", () => committedToStatic(u))
     decide(true,  "SuicideVsBuilding", () => suicideVsBuilding(u))
     decide(true,  "YOLO",       () => With.yolo.active && IsWarrior(u))

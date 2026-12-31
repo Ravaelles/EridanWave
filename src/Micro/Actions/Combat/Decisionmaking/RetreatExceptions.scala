@@ -174,7 +174,7 @@ object RetreatExceptions {
     FightOrFlee.committedToStatic(unit) || FightOrFlee.homeLastLine(unit) ||
       Superiority.richArmyHold(unit) || Superiority.crushHold(unit) || FightOrFlee.baselessHold(unit) ||
       pvzBaseGuard(unit) || pvtNaturalTankGuard(unit) || strongAdvanceHold(unit) ||
-      coverFireHold(unit) || Superiority.absoluteSuperiority ||
+      coverFireHold(unit) || Superiority.absoluteSuperiority || Superiority.neverRetreat ||
       FightOrFlee.reaverReady(unit) || FightOrFlee.reaverStand(unit) || FightOrFlee.reaverHold(unit) ||
       FightOrFlee.reaverBackline(unit) || FightOrFlee.workerGuard(unit) || WorkerCombatSupport.swarm(unit) || FightOrFlee.reaverGuard(unit) ||
       FightOrFlee.suicideVsBuilding(unit) || ! unit.intent.canFlee
