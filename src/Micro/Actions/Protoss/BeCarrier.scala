@@ -33,25 +33,48 @@ object BeCarrier extends Action {
   // On the other hand, similar performance against small units could potentially be achieved by
   // having carriers target different enemies, which would reduce the frequency of carriers having to switch targets.
   
+  /** Vuln trigger base margin, in pixels past the threat's
+    * weapon-range entry (owner order 2026-12-31): a ground
+    * gun this close to entering range already displaces the
+    * carrier - widened by the wound bonus at the seam. */
+  val vulnTriggerPx: Double = 32.0
+
+  /** Carrier-vuln kernel (pure numbers for the suite): carrier
+    * hull with a ground threat whose pixels-to-range sit
+    * inside the trigger plus the wound-scaled bonus tiles
+    * (carrier.woundPercentBonus(0, 11) at the seam - a whole
+    * carrier keeps the old one-tile line, a battered one
+    * starts moving guns'-worth of tiles earlier). */
+  def carrierVulnApplies(isCarrier: Boolean, pixelsToGetInRange: Double, woundBonusTiles: Double): Boolean =
+    isCarrier && pixelsToGetInRange < vulnTriggerPx + woundBonusTiles * 32.0
+
   override def allowed(unit: FriendlyUnitInfo): Boolean = Protoss.Carrier(unit) && unit.matchups.enemies.nonEmpty
 
   protected final def isInterceptorActive(interceptor: UnitInfo): Boolean = Seq(Orders.InterceptorAttack, Orders.InterceptorReturn).contains(interceptor.order)
 
   override protected def perform(unit: FriendlyUnitInfo): Unit = {
-    if (unit.agent.shouldFight) {
-      // Avoid changing targets (causes interceptors to not attack)
-      // Avoid targeting something leaving leash range
-      def target = unit.agent.toAttack
-      unit.agent.toAttack = unit
-        .orderTarget
-        .filter(t => t.alive && t.visible && t.isEnemy && t.pixelDistanceEdge(unit) <= 32.0 * 10.0)
-        .orElse(Target.choose(unit, TargetFilterCombatants, TargetFilterVisibleInRange))
-        .orElse(Target.choose(unit))
+    // Avoid changing targets (causes interceptors to not attack)
+    // Avoid targeting something leaving leash range
+    def target = unit.agent.toAttack
+    unit.agent.toAttack = unit
+      .orderTarget
+      .filter(t => t.alive && t.visible && t.isEnemy && t.pixelDistanceEdge(unit) <= 32.0 * 10.0)
+      .orElse(Target.choose(unit, TargetFilterCombatants, TargetFilterVisibleInRange))
+      .orElse(Target.choose(unit))
 
-      val interceptorsActive      = unit.interceptors.count(isInterceptorActive) >= 1 + unit.interceptors.count(_.complete) / 2
-      val interceptorSafetyMargin = Maff.min(unit.matchups.threats.filterNot(Protoss.Carrier).map(threat => threat.pixelsToGetInRange(unit) - 8 * 32)).getOrElse(LightYear().toDouble)
-      val carrierSafetyMargin     = unit.matchups.pixelsEntangled
+    val interceptorsActive      = unit.interceptors.count(isInterceptorActive) >= 1 + unit.interceptors.count(_.complete) / 2
+    val interceptorSafetyMargin = Maff.min(unit.matchups.threats.filterNot(Protoss.Carrier).map(threat => threat.pixelsToGetInRange(unit) - 8 * 32)).getOrElse(LightYear().toDouble)
+    val carrierSafetyMargin     = unit.matchups.pixelsEntangled
 
+    // Attack-while-retreating (owner order 2026-12-31): with
+    // interceptors already out and a target inside weapon
+    // range, the carrier attacks even when the fight verdict
+    // says withdraw (CarrierVuln) - interceptors shoot while
+    // the hull works away; a naked carrier still retreats.
+    val attackSide = unit.agent.shouldFight ||
+      (interceptorsActive && target.exists(unit.inRangeToAttack(_)))
+
+    if (attackSide) {
       if (target.isDefined) {
         if (interceptorsActive) {
           val chasePixel = unit.agent.toAttack.get.projectFrames(48)
@@ -63,8 +86,14 @@ object BeCarrier extends Action {
             unit.agent.act("CarrierChase")
             Commander.move(unit)
 
-          // Attack with impunity
-          } else if (interceptorSafetyMargin > 0) {
+          // Attack with impunity - buildings in weapon range
+          // are attacked even at a negative margin (owner
+          // order 2026-12-31: close Missile Turrets were
+          // circled forever instead of shelled): the turret
+          // trades through the leash-open retreat below only
+          // when the target is a unit, not a structure.
+          } else if (interceptorSafetyMargin > 0 ||
+            (target.get.unitClass.isBuilding && unit.inRangeToAttack(target.get))) {
             unit.agent.act("CarrierAttack")
             Commander.attack(unit)
 

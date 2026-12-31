@@ -887,8 +887,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     * Reavers (backline cohesion owns their depth), workers and
     * flyers never leash. */
   protected def packLeash(): Boolean = {
-    if (Superiority.noFormations
-      || ! unit.unitClass.isWarrior || unit.unitClass.isWorker || unit.flying
+    if (! unit.unitClass.isWarrior || unit.unitClass.isWorker || unit.flying
       || FormationExempt.brainOwned(unit) || Protoss.Reaver(unit)
       || unit.squad.exists(_.isInstanceOf[Tactic.Missions.MissionDrop])) false
     else unit.squad.flatMap(squad =>
@@ -919,13 +918,24 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           // dying) rallies even mid-swing while losing locally;
           // melee charge-ahead and winning front hulls exempt.
           val swinging = unit.matchups.targetsInRange.exists(unit.canAttack)
-          val behindLeash = ! swinging && Combat.packLeashApplies(eligible = true, distToMedoidTiles = distTiles, behindMedoidTiles = behindTiles)
+          // Behind leash stands down at noFormations (crush
+          // march owns laggers); the forward rally does NOT
+          // (owner order 2026-12-31, Iron trace f13044: lone
+          // dragoons hug-chased tanks past eight tiles from a
+          // dragoon medoid during crush/strong-advance and
+          // died solo - detachment recall outranks the march).
+          val behindLeash = ! Superiority.noFormations && ! swinging &&
+            Combat.packLeashApplies(eligible = true, distToMedoidTiles = distTiles, behindMedoidTiles = behindTiles)
+          val forwardMinDist =
+            if (medoid.unitClass.melee) Combat.packLeashForwardMinDistTiles
+            else Combat.packLeashForwardRangedMedoidMinDistTiles
           val forwardLeash = Combat.packLeashForwardApplies(
             eligibleRanged = ! unit.unitClass.melee,
             distToMedoidTiles = distTiles,
             aheadOfMedoidTiles = aheadTiles,
             combatEval = unit.combatEval(),
-            latched = forwardLeashLatched)
+            latched = forwardLeashLatched,
+            minDistTiles = forwardMinDist)
           forwardLeashLatched = forwardLeash
           if ( ! behindLeash && ! forwardLeash) None
           else {
@@ -1849,14 +1859,28 @@ object Combat {
     * until locally winning past this eval (entry at 1.0). */
   val packLeashForwardReleaseCombatEval: Double = 1.25
 
-  def packLeashForwardApplies(eligibleRanged: Boolean, distToMedoidTiles: Double, aheadOfMedoidTiles: Double, combatEval: Double, latched: Boolean): Boolean =
+  /** Ranged-medoid forward floor, in tiles (owner order
+    * 2026-12-31, Iron trace f13044): when the medoid itself
+    * is ranged, a hull eight-plus tiles out is detached -
+    * mixed-ball dragoons ahead of a zealot medoid keep the
+    * twelve-tile floor above. */
+  val packLeashForwardRangedMedoidMinDistTiles: Double = 8.0
+
+  /** Lateral-detach floor, in tiles: past this distance the
+    * ahead projection no longer matters - the hull is simply
+    * gone from the pack (tank-chase sideways off the axis). */
+  val packLeashForwardLateralDistTiles: Double = 16.0
+
+  def packLeashForwardApplies(eligibleRanged: Boolean, distToMedoidTiles: Double, aheadOfMedoidTiles: Double, combatEval: Double, latched: Boolean, minDistTiles: Double): Boolean =
     eligibleRanged && ! distToMedoidTiles.isInfinity &&
       (if (latched)
-         distToMedoidTiles > packLeashForwardReleaseDistTiles && aheadOfMedoidTiles > 0.0 &&
+         distToMedoidTiles > packLeashForwardReleaseDistTiles &&
+           (aheadOfMedoidTiles > 0.0 || distToMedoidTiles > 10.0) &&
            combatEval < packLeashForwardReleaseCombatEval
        else
-         distToMedoidTiles > packLeashForwardMinDistTiles && aheadOfMedoidTiles > packLeashTiles &&
-           combatEval < packLeashForwardMaxCombatEval)
+         combatEval < packLeashForwardMaxCombatEval &&
+           ((distToMedoidTiles > minDistTiles && aheadOfMedoidTiles > packLeashTiles) ||
+             distToMedoidTiles > packLeashForwardLateralDistTiles))
 
   /** Point-blank shot-first kernel (pure flags for the suite,
     * owner order 2026-12-29): a threat already inside our

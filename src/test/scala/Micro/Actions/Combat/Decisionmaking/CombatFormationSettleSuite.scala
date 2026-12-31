@@ -598,16 +598,16 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // exemption read it as fighting, never lagging) and died.
     // Melee charge-ahead stays exempt; a losing ranged hull
     // beyond the leash band in BOTH axes comes back.
-    def fwd(eligibleRanged: Boolean = true, dist: Double = 20.0, ahead: Double = 18.0, eval: Double = 0.5, latched: Boolean = false): Boolean =
-      Combat.packLeashForwardApplies(eligibleRanged, dist, ahead, eval, latched)
+    def fwd(eligibleRanged: Boolean = true, dist: Double = 20.0, ahead: Double = 18.0, eval: Double = 0.5, latched: Boolean = false, minDist: Double = 12.0): Boolean =
+      Combat.packLeashForwardApplies(eligibleRanged, dist, ahead, eval, latched, minDist)
     assert(Combat.packLeashForwardMaxCombatEval == 1.0)
     assert(fwd())
     assert(fwd(dist = 12.1, ahead = 6.1, eval = 0.99))
     assert(Combat.packLeashForwardMinDistTiles == 12.0)
     assert( ! fwd(dist = 12.0, ahead = 10.0))
     assert( ! fwd(eligibleRanged = false))
-    assert( ! fwd(ahead = 6.0))
-    assert( ! fwd(ahead = -3.0))
+    assert( ! fwd(ahead = 6.0, dist = 10.0))
+    assert( ! fwd(ahead = -3.0, dist = 10.0))
     assert( ! fwd(eval = 1.0))
     assert( ! fwd(eval = 1.5))
     assert( ! fwd(dist = Double.PositiveInfinity))
@@ -620,6 +620,19 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! fwd(dist = 9.0, ahead = 0.0, eval = 1.1, latched = true))
     assert( ! fwd(dist = 9.0, ahead = 2.0, eval = 1.25, latched = true))
     assert( ! fwd(dist = 9.0, ahead = 2.0, eval = 1.1))
+    // Ranged-medoid floor (Iron trace f13044: dragoons slipping
+    // formation to hug tanks solo, never rallied past eight
+    // tiles from a dragoon medoid; crush no longer exempts
+    // the forward rally - the seam bypasses noFormations).
+    assert(Combat.packLeashForwardRangedMedoidMinDistTiles == 8.0)
+    assert(fwd(dist = 8.1, ahead = 7.0, minDist = 8.0))
+    assert( ! fwd(dist = 8.0, ahead = 7.0, minDist = 8.0))
+    // Lateral detachment: past sixteen tiles the axis
+    // projection no longer matters - distance alone rallies.
+    assert(Combat.packLeashForwardLateralDistTiles == 16.0)
+    assert(fwd(dist = 16.1, ahead = 0.0))
+    assert( ! fwd(dist = 16.0, ahead = 0.0))
+    assert(fwd(dist = 11.0, ahead = 0.0, eval = 1.1, latched = true))
   }
 
   test("dress requirement shrinks with army strength: max(10, 85 - sqrt(ASU)) (owner order 2026-12-31)") {
