@@ -97,4 +97,27 @@ class TargetSuite extends AnyFunSuite {
     assert( ! ProxyBwapi.Races.Protoss.ShieldBattery.isAntiGroundDefense)
     assert( ! ProxyBwapi.Races.Protoss.Pylon.isAntiGroundDefense)
   }
+
+  test("zealots designate static defense before workers - unless a worker is already in swing range (owner order 2026-12-31)") {
+    // Sunken Colony / Photon Cannon / Creep Colony (unfinished
+    // included) outrank workers in zealot designation; a worker
+    // already inside weapon range keeps its swing (the in-range
+    // strata handle it) and the static band stands down.
+    def band(isZealot: Boolean = true, isStatic: Boolean = true, workerInRange: Boolean = false): Boolean =
+      Target.zealotStaticBandApplies(isZealot, isStatic, workerInRange)
+    assert(band())
+    assert( ! band(workerInRange = true))
+    assert( ! band(isZealot = false))
+    assert( ! band(isStatic = false))
+  }
+
+  test("a zealot shelling a building re-picks when a combat unit reaches its blades (owner order 2026-12-31)") {
+    def interrupt(isZealot: Boolean = true, shouldFight: Boolean = true, building: Boolean = true, combatInRange: Boolean = true): Boolean =
+      Target.zealotBuildingInterruptApplies(isZealot, shouldFight, building, combatInRange)
+    assert(interrupt())
+    assert( ! interrupt(isZealot = false))
+    assert( ! interrupt(shouldFight = false))
+    assert( ! interrupt(building = false))
+    assert( ! interrupt(combatInRange = false))
+  }
 }

@@ -400,6 +400,20 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           isBuilding = t.unitClass.isBuilding,
           earlyTier = BeDarkTemplar.earlyTierOf(t)))
     }
+    // Zealot building interrupt (owner order 2026-12-31): a
+    // fighting zealot shelling a building re-picks the moment
+    // an enemy combat unit reaches its blades - the duel
+    // outranks masonry. Scoped by the kernel (zealot +
+    // shouldFight + building target + combat in range) so the
+    // no-re-pick rule below keeps owning every other hull.
+    if (Target.zealotBuildingInterruptApplies(
+          isZealot = Protoss.Zealot(unit),
+          shouldFight = unit.agent.shouldFight,
+          currentTargetIsBuilding = unit.agent.toAttack.exists(_.unitClass.isBuilding),
+          combatUnitInRange = unit.matchups.targetsInRange.exists(t =>
+            ! t.isWorker && ! t.unitClass.isBuilding && t.canAttack(unit))))
+      Target.choose(unit)
+
     // No re-pick here (review fix 2026-12-26): rewriting the intent
     // target before technique selection hijacked Flee/Walk hulls -
     // a far intent target became an in-range pick, the next frame's

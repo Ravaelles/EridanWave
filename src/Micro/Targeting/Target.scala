@@ -62,6 +62,33 @@ object Target {
     isDragoon && totalHp >= dragoonAirPriorityMinTotalHp && isAir && ! isExcludedAir &&
       edgeDistPx <= rangePx + dragoonAirPriorityBonusPx
 
+  /** Zealot static band (owner order 2026-12-31): zealot
+    * designation prefers enemy static defense - Sunken Colony,
+    * Photon Cannon, Creep Colony (unfinished included) -
+    * over workers, unless a worker is already inside weapon
+    * range (that swing is taken now by the in-range strata). */
+  def zealotStaticBandApplies(isZealot: Boolean, isPriorityStatic: Boolean, workerInRange: Boolean): Boolean =
+    isZealot && isPriorityStatic && ! workerInRange
+
+  /** Zealot building interrupt (owner order 2026-12-31): a
+    * fighting zealot shelling a building re-picks when an
+    * enemy combat unit reaches its blades - the duel outranks
+    * masonry. Non-fighting hulls never re-pick (the flee
+    * hijack the no-re-pick rule exists for). */
+  def zealotBuildingInterruptApplies(isZealot: Boolean, shouldFight: Boolean, currentTargetIsBuilding: Boolean, combatUnitInRange: Boolean): Boolean =
+    isZealot && shouldFight && currentTargetIsBuilding && combatUnitInRange
+
+  /** Zealot static band (seam): priority statics (any
+    * completion state) from the pool, suppressed while a
+    * worker stands in swing range. */
+  private def zealotStaticBand(attacker: FriendlyUnitInfo, pool: Iterable[UnitInfo]): Seq[UnitInfo] = {
+    val workerInRange = pool.exists(t => t.isWorker && attacker.inRangeToAttack(t))
+    pool.filter(t => zealotStaticBandApplies(
+      isZealot = Protoss.Zealot(attacker),
+      isPriorityStatic = t.isAny(Zerg.SunkenColony, Protoss.PhotonCannon, Zerg.CreepColony),
+      workerInRange = workerInRange)).toSeq
+  }
+
   /** Dragoon air band (seam): tracked enemies passing the
     * kernel for this attacker (excluded air = Interceptor /
     * Overlord, owned by their own filters). */
@@ -166,6 +193,9 @@ object Target {
       (false, assigned),
       (true, ?(engaged, matchups.view.filter(hasCombatPriority).filter(acceleratesDemise(attacker, _)), Seq.empty)),
       (true, ?(engaged, matchups.view.filter(hasCombatPriority),                                        Seq.empty)),
+      // Zealot static band (owner order 2026-12-31): statics
+      // before the scored worker stratum, after intent/engaged.
+      (true, ?(Protoss.Zealot(attacker), zealotStaticBand(attacker, matchups), Seq.empty)),
       (true, matchups))
 
     // Returns (rank by score?, targets)
@@ -230,6 +260,17 @@ object Target {
       output = bestInStratum(attacker, matchups, allFilters, rankByScore = true, requireCombatPriority = true, requireInRange = false, requireAcceleratesDemise = true)
       if (output.isDefined) return output
       output = bestInStratum(attacker, matchups, allFilters, rankByScore = true, requireCombatPriority = true, requireInRange = false, requireAcceleratesDemise = false)
+      if (output.isDefined) return output
+    }
+    // Zealot static band (owner order 2026-12-31): Sunken
+    // Colony / Photon Cannon / Creep Colony (unfinished
+    // included) outrank workers in zealot designation, after
+    // intent and engaged-combat strata, before the scored
+    // stratum workers fall to. A worker already in swing
+    // range keeps its swing (band stands down; the in-range
+    // strata above own it).
+    if (Protoss.Zealot(attacker)) {
+      output = bestInStratum(attacker, zealotStaticBand(attacker, matchups), allFilters, rankByScore = true, requireCombatPriority = false, requireInRange = false, requireAcceleratesDemise = false)
       if (output.isDefined) return output
     }
     bestInStratum(attacker, matchups, allFilters, rankByScore = true, requireCombatPriority = false, requireInRange = false, requireAcceleratesDemise = false)
