@@ -50,7 +50,7 @@ object FightOrFlee extends Action {
     // is where the old RichHold (scale == 0, further down) lost.
     // Combat's technique layer reads the same seam: no Flee
     // selection, no retreat latch, no Fallback stepping.
-    decide(true,  "RichArmyHold", () => richArmyHold(u))
+    decide(true,  "RichArmyHold", () => Superiority.richArmyHold(u))
     // No-retreat crush (owner order 2026-12-29, review fix): both
     // reliability reads at 700+ with the combat floor - local
     // sims do not talk a measured crush out of its fights. Sits
@@ -59,7 +59,7 @@ object FightOrFlee extends Action {
     // a crushing army to reload and "retreat off entirely" was
     // false. holdsGround carries the same seam into the retreat
     // latch and squad propagation.
-    decide(true,  "CrushHold",  () => crushHold(u))
+    decide(true,  "CrushHold",  () => Superiority.crushHold(u))
     decide(true,  "StaticCommit", () => committedToStatic(u))
     decide(true,  "SuicideVsBuilding", () => suicideVsBuilding(u))
     decide(true,  "YOLO",       () => With.yolo.active && IsWarrior(u))
@@ -316,13 +316,6 @@ object FightOrFlee extends Action {
   def tooHurtToFight(isWarrior: Boolean, totalHealth: Int, enemyIsProtoss: Boolean, enemyIsZerg: Boolean): Boolean =
     isWarrior && ((enemyIsProtoss && totalHealth < fightHpVsProtoss) || (enemyIsZerg && totalHealth < fightHpVsZerg))
 
-  /** Rich-army no-retreat seam (owner order 2026-12-25; kernel in
-    * JudgmentModifiers beside the retreat scale it hardens).
-    * Shared with Combat's technique selection, retreat latch and
-    * Fallback transitions, and Stealth's delegate gate. */
-  def richArmyHold(unit: FriendlyUnitInfo): Boolean =
-    Information.Battles.Types.JudgmentModifiers.richArmyHoldApplies(
-      With.self.supplyUsed200, With.self.minerals)
 
   /** Home-last-line lines (owner order 2026-12-25): combat-unit
     * ceiling, main-base radius in ground tiles, hull HP floor. */
@@ -938,14 +931,6 @@ object FightOrFlee extends Action {
   def holdsGround(unit: FriendlyUnitInfo): Boolean =
     RetreatExceptions.holdsGround(unit)
 
-  /** No-retreat crush seam (owner order 2026-12-29): both global
-    * reliability reads at 700+ - measured crush only, never the
-    * unseen sentinel (ArmyStrength.noRetreatApplies kernel). */
-  def crushHold(unit: FriendlyUnitInfo): Boolean =
-    Information.Battles.ArmyStrength.noRetreatApplies(
-      Information.Battles.Army.strengthReliable,
-      Information.Battles.Army.strengthUnitsReliable,
-      PvZFightGate.combatUnits)
 
   /** Global-retreat propagation radius, in tiles (owner order
     * 2026-12-29, GAME_D0A51A92 f10480: back zealots fled unanimously

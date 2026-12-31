@@ -3,7 +3,7 @@ package Micro.Actions.Basic
 import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.Action
-import Micro.Actions.Combat.Decisionmaking.FightOrFlee
+import Micro.Actions.Combat.Decisionmaking.{FightOrFlee, Superiority}
 import Micro.Actions.Combat.Maneuvering.Retreat
 import Micro.Actions.Combat.Tactics.Potshot
 import Micro.Targeting.Target
@@ -121,7 +121,7 @@ object Gather extends Action {
       // no-retreat orders override it exactly like Fight's
       // unsupported-worker leg (one precedence, both brains).
       if (hurtRetreatingNow
-        && ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.crushHold(unit)) {
+        && ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit)) {
         Retreat(unit)
 
         return

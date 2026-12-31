@@ -2,7 +2,7 @@ package Tactic.Squads
 
 import Lifecycle.With
 import Macro.Facts.MacroFacts
-import Micro.Actions.Combat.Decisionmaking.{FightOrFlee, PvZFightGate}
+import Micro.Actions.Combat.Decisionmaking.{FightOrFlee, PvZFightGate, Superiority}
 import Mathematics.Maff
 import Mathematics.Points.{Pixel, Points, Tile}
 import Mathematics.Shapes.Spiral
@@ -30,7 +30,7 @@ class SquadAttack extends Squad {
   // forces it below that line too: a strong army does not
   // Regroup waiting on an upgrade.
   override def fightConsensus: Boolean =
-    (super.fightConsensus && ! PvZFightGate.forbidsFight) || mode == HuntContact || PvZFightGate.overwhelmingAdvantage || PvZFightGate.dtPressure || PvZFightGate.pvpAdvantageAttack || PvZFightGate.strongAdvantage
+    (super.fightConsensus && ! PvZFightGate.forbidsFight) || mode == HuntContact || Superiority.overwhelmingAdvantage || PvZFightGate.dtPressure || PvZFightGate.pvpAdvantageAttack || Superiority.strongAdvantage
 
   // Hunt latch (UMS contact loss): a steady destination instead of a target
   // recomputed every frame. Without it the squad - observers first - darts

@@ -120,19 +120,17 @@ object PvZFightGate {
     * first contact and spiraled to a no-fire retreat, 0 kills x4
     * games; the display sentinel alone carries the unseen signal,
     * gates march on evidence). */
-  def overwhelmingAdvantage: Boolean = {
+  /** Reliability-floored ASU memo (Superiority seams read it;
+    * the roll stays here, the verdicts live in Superiority). */
+  def strengthUnitsFloored: Double = {
     rollMemo()
-    Information.Battles.ArmyStrength.overwhelmingAdvantage(memoCombatUnits, memoStrengthUnitsFloored)
+    memoStrengthUnitsFloored
   }
 
   /** Strong advantage (owner order 2026-12-30): fifteen or more
     * combat units at floored ASU 300+ forces consensus and the
     * Fight posture below the overwhelming line - a strong army
     * does not Regroup while waiting on an upgrade. */
-  def strongAdvantage: Boolean = {
-    rollMemo()
-    Information.Battles.ArmyStrength.strongAdvantage(memoCombatUnits, memoStrengthUnitsFloored)
-  }
 
   private val pvpLatch = new Latch
 

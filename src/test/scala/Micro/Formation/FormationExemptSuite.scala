@@ -29,18 +29,4 @@ class FormationExemptSuite extends AnyFunSuite {
     assert(FormationExempt.brainOwnedApplies(isDarkTemplar = true))
     assert( ! FormationExempt.brainOwnedApplies(isDarkTemplar = false))
   }
-
-  test("past fifteen hundred banked minerals nobody dresses (owner order 2026-12-31)") {
-    // Formations, WalkToSlot naming and the pack rally all
-    // stand down army-wide while the bank holds over the
-    // line: the march goes straight at the terminus.
-    def rich(minerals: Int = 1501): Boolean =
-      FormationExempt.richMineralBanApplies(minerals)
-    assert(FormationExempt.formationBanMinMinerals == 1500)
-    assert(rich())
-    assert(rich(minerals = 5000))
-    assert( ! rich(minerals = 1500))
-    assert( ! rich(minerals = 1499))
-    assert( ! rich(minerals = 0))
-  }
 }

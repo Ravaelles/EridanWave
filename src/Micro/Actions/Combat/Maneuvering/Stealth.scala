@@ -4,6 +4,7 @@ import Lifecycle.With
 import Micro.Actions.Action
 import Micro.Actions.Combat.Decisionmaking.FightOrFlee
 import Micro.Actions.Combat.Tactics.Potshot
+import Micro.Actions.Combat.Decisionmaking.Superiority
 import Micro.Formation.FormationExempt
 import ProxyBwapi.Races.Protoss
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
@@ -32,7 +33,7 @@ object Stealth extends Action {
     // and 1200+ banked minerals a cloaked hull holds too - this
     // delegate bypasses the FightOrFlee verdict entirely, so the
     // gate lives here as well as in the decider.
-    if (FightOrFlee.richArmyHold(unit)) return
+    if (Superiority.richArmyHold(unit)) return
 
     lazy val impendingTurret = unit.matchups.enemies.exists(e =>
       Protoss.PhotonCannon(e)

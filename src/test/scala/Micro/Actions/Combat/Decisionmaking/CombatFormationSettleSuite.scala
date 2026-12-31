@@ -72,22 +72,6 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! holds(isMelee = false, hasFormation = true, edgePx = 300.0, dressedWaitFrames = 5000))
   }
 
-  test("at twenty combat units and display ASU 600 the walk leg never dresses or yields (owner order 2026-12-30)") {
-    // WalkToSlot/WalkYield at crush strength are setup turns
-    // spent while the game is already won on paper: at 20+
-    // combat units and board ASU 600+ the march goes straight
-    // at the terminus - no slot dressing, no stall sidesteps.
-    def gate(combatUnits: Int = 20, armyStrengthUnits: Double = 600.0): Boolean =
-      Combat.noWalkToSlotApplies(combatUnits, armyStrengthUnits)
-    assert(Combat.noWalkToSlotMinCombatUnits == 20)
-    assert(Combat.noWalkToSlotMinArmyStrengthUnits == 600.0)
-    assert(gate())
-    assert(gate(combatUnits = 40, armyStrengthUnits = 1000.0))
-    assert( ! gate(combatUnits = 19))
-    assert( ! gate(armyStrengthUnits = 599.9))
-    assert( ! gate(combatUnits = 19, armyStrengthUnits = 599.9))
-  }
-
   test("an undefended building in weapon reach breaks formation; anything shooting back does not") {
     // Review fix 2026-12-25 (HaoPan trace f25424+): dragoons cycled
     // Push/Settle around enemy buildings forever - pack contact

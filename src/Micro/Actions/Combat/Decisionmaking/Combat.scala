@@ -276,10 +276,6 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         dressedWaitFrames = dressedWaitFrames)
     }
   }
-  /** No-WalkToSlot seam (owner order 2026-12-30): live combat
-    * count + reliability-floored ASU vintage (see kernel doc). */
-  protected def noWalkToSlotNow: Boolean =
-    Combat.noWalkToSlotApplies(PvZFightGate.combatUnits, Information.Battles.Army.strengthUnitsReliable)
 
   // One vintage per frame (review): latch, hold-posture and the
   // stand-downs all read the same sums within a frame instead of
@@ -502,7 +498,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
           targetInSight = target.exists(t => unit.pixelDistanceEdge(t) <= unit.sightPixels))) Fight
       else  if (safePassage)                                        Walk
-      else  if (FightOrFlee.richArmyHold(unit) || FightOrFlee.crushHold(unit)) Walk
+      else  if (Superiority.richArmyHold(unit) || Superiority.crushHold(unit)) Walk
       else  if ( ! unit.intent.canFlee)                             Walk
       else                                                          Flee
 
@@ -605,22 +601,22 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // to keep the range edge): forbidden under the rich-army hold
     // like Fallback above (owner order 2026-12-25, HaoPan rematch
     // audit: Abuse/Retreat leaves inside rich windows).
-    transition(Abuse,     ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.crushHold(unit) && unit.unitClass.abuseAllowed && unit.agent.receivedPushPriority() == TrafficPriorities.Freedom && unit.matchups.targetNearest.exists(canAbuse) && (hasSpacetimeToPoke || allThreatsAbusable) && (shouldRetreat || framesUntilShot < unit.cooldownMaxAirGround))
+    transition(Abuse,     ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && unit.unitClass.abuseAllowed && unit.agent.receivedPushPriority() == TrafficPriorities.Freedom && unit.matchups.targetNearest.exists(canAbuse) && (hasSpacetimeToPoke || allThreatsAbusable) && (shouldRetreat || framesUntilShot < unit.cooldownMaxAirGround))
     // SuperKite steps back between shots like every retreat family:
     // the rich-army hold forbids it too (review fix - it was the one
     // ungated step-back transition).
-    transition(SuperKite, ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.crushHold(unit) && unit.isAny(Terran.Wraith, Zerg.Mutalisk))
+    transition(SuperKite, ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && unit.isAny(Terran.Wraith, Zerg.Mutalisk))
     transition(Scavenge,
-      ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.crushHold(unit) && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
+      ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
       && target.exists(_.matchups.framesToLive > unit.matchups.framesToLive)
       && unit.matchups.threatDeepest.exists(t => unit.canAttack(t) && unit.pixelRangeAgainst(t) >= t.pixelRangeAgainst(unit))
       && unit.totalHealth * 2.0 <= group.meanAttackerHealth
       && unit.totalHealth * 3.0 <= unit.matchups.threatsInPixels(96).map(_.damageOnNextHitAgainst(unit)).sum)
     // Fallback potshot steps are retreats by another name: the
     // rich-army hold forbids them outright (owner order 2026-12-25).
-    transition(Fallback,  ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.crushHold(unit) && ! FightOrFlee.reaverBackline(unit) && ! FightOrFlee.reaverReady(unit) && ! FightOrFlee.reaverStand(unit) && ! FightOrFlee.reaverHold(unit) && unit.isAny(Terran.SiegeTankUnsieged, Terran.Goliath, Protoss.Reaver) && ! unit.airborne)
+    transition(Fallback,  ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! FightOrFlee.reaverBackline(unit) && ! FightOrFlee.reaverReady(unit) && ! FightOrFlee.reaverStand(unit) && ! FightOrFlee.reaverHold(unit) && unit.isAny(Terran.SiegeTankUnsieged, Terran.Goliath, Protoss.Reaver) && ! unit.airborne)
     transition(Fallback,
-      Protoss.Dragoon(unit) && ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.crushHold(unit)
+      Protoss.Dragoon(unit) && ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit)
       && unit.agent.receivedPushPriority() < TrafficPriorities.Shove
       && unit.matchups.targetNearest.exists(unit.inRangeToAttack)
       // Non-empty imminent set required (owner order 2026-12-28,
@@ -637,7 +633,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // case - ready, unwounded zealots potshot-stepping off
     // speedling packs at parity. Different sub-questions, one
     // frame owner by dispatch order.
-    transition(Fallback,  unit.isAny(Protoss.Archon, Protoss.Zealot) && ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.crushHold(unit) && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
+    transition(Fallback,  unit.isAny(Protoss.Archon, Protoss.Zealot) && ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
       && Combat.zealotFallbackApplies(
         speedlingsInRange = unit.matchups.targetsInRange.count(IsSpeedling),
         friendlyMelee = FightOrFlee.friendlyMeleeCount(unit)))
@@ -821,7 +817,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // canonical drop case it meant to spare. A hull already
     // swinging in range is likewise exempt (it is fighting, not
     // stranded - mirrors zealot hold-back's in-range carve-out).
-    if (Combat.crushFormationNow
+    if (Superiority.noFormations
       || ! unit.unitClass.melee || ! unit.unitClass.isWarrior || FormationExempt.brainOwned(unit)
       || unit.squad.exists(_.isInstanceOf[Tactic.Missions.MissionDrop])
       || unit.matchups.targetsInRange.exists(unit.canAttack)) false
@@ -871,8 +867,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     * Reavers (backline cohesion owns their depth), workers and
     * flyers never leash. */
   protected def packLeash(): Boolean = {
-    if (Combat.crushFormationNow
-      || FormationExempt.richMineralBanApplies(With.self.minerals)
+    if (Superiority.noFormations
       || ! unit.unitClass.isWarrior || unit.unitClass.isWorker || unit.flying
       || FormationExempt.brainOwned(unit) || Protoss.Reaver(unit)
       || unit.squad.exists(_.isInstanceOf[Tactic.Missions.MissionDrop])) false
@@ -1042,7 +1037,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // move them, they just never log as dressing.
     val headingToSlot = ! unit.isFormationExempt &&
       unit.agent.station.pixel.exists(sp => unit.agent.destinationNext() == sp)
-    if (Combat.crushFormationNow || noWalkToSlotNow) {
+    if (Superiority.noFormations) {
       // Crush march (owner order 2026-12-28; no-WalkToSlot gate
       // 2026-12-30 beside it): at ASU >= 600 no formation setup
       // at all - straight at the terminus.
@@ -1424,7 +1419,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       breakFormationToAttack  = unit.formationEngage.isEmpty
       // Crush march (owner order 2026-12-28): at ASU >= 600 the
       // formation breaks immediately - no slot setup at all.
-      breakFormationToAttack ||= Combat.crushFormationNow
+      breakFormationToAttack ||= Superiority.crushFormation
       breakFormationToAttack ||= target.exists(targ =>
         // Maintain formation if we're not ready to attack yet
         readyToApproachTarget
@@ -1479,7 +1474,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         // the dragoon ball until a dragoon actually engages -
         // no solo charges into fire while the guns reposition.
         reposition()
-      } else if ((pushThrough || ((localSkimBehind || slowApproachNow || slotHoldUntilContactNow) && unit.formationEngage.isDefined)) && ! buildingBreak && ! Combat.crushFormationNow) {
+      } else if ((pushThrough || ((localSkimBehind || slowApproachNow || slotHoldUntilContactNow) && unit.formationEngage.isDefined)) && ! buildingBreak && ! Superiority.crushFormation) {
         // Weaker-army hold rides the same slot pull (owner order
         // 2026-12-28): locally behind, hulls dress to formation
         // slots and fire from them, letting the enemy close -
@@ -1786,37 +1781,6 @@ object Combat {
     * against it gets shot before any spacing step-off. */
   def abuseShotFirstApplies(threatInOurRange: Boolean, gunReadyAgainstThreat: Boolean): Boolean =
     threatInOurRange && gunReadyAgainstThreat
-
-  /** Crush-formation live read (owner order 2026-12-28): at
-    * ASU >= 600 with the overwhelming combat floor fielded, no
-    * formation setup and no leash - break formation and march
-    * straight at the terminus. Reads the reliability-floored
-    * vintage (review 2026-12-29): the display sentinel reads 600
-    * for a NEVER-scouted foe, which fired crush from spawn and
-    * marched the pack undressed into first contact (16v16 kills
-    * went to zero) - crush is for MEASURED crushes only. */
-  def crushFormationNow: Boolean =
-    Information.Battles.ArmyStrength.crushFormationApplies(
-      Information.Battles.Army.strengthUnitsReliable, PvZFightGate.combatUnits)
-
-  /** No-WalkToSlot lines (owner order 2026-12-30): at twenty or
-    * more combat units and ArmyStrengthUnits 600+, the walk leg
-    * never dresses to slots and never stall-yields - the march
-    * goes straight at the terminus. Vintage corrected in review
-    * (2026-12-30): the seam first read the DISPLAY vintage,
-    * whose 600 is the never-scouted-foe sentinel - with twenty
-    * warriors and an unseen enemy the whole army took the crush
-    * branch (skipping both leashes) into undressed first
-    * contact, the measured disaster crushFormationNow's
-    * reliable read exists to prevent. The 600 line now rides
-    * the same reliability-floored vintage as crush; only the
-    * combat floor differs (20 here, the crush kernel's below). */
-  val noWalkToSlotMinCombatUnits: Int = 20
-  val noWalkToSlotMinArmyStrengthUnits: Double = 600.0
-
-  /** No-WalkToSlot kernel (pure numbers for the suite). */
-  def noWalkToSlotApplies(combatUnits: Int, armyStrengthUnits: Double): Boolean =
-    combatUnits >= noWalkToSlotMinCombatUnits && armyStrengthUnits >= noWalkToSlotMinArmyStrengthUnits
 
   /** Slot-arrival deadband for travelToStation (owner order
     * 2026-12-27, HaoPan f21284 Settle<->Unstick loop at a base edge):

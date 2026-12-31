@@ -1,6 +1,6 @@
 package Micro.Formation
 
-import Lifecycle.With
+import Micro.Actions.Combat.Decisionmaking.Superiority
 import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.{CombatUnit, FriendlyUnitInfo}
 import Utilities.Latch
@@ -19,8 +19,9 @@ import Utilities.Latch
  *
  * Two verdicts, deliberately split:
  * - formationExempt: the hull reads no slot (Dark Templars
- *   always; the whole army while the mineral bank holds past
- *   fifteen hundred (owner order 2026-12-31); any ground
+ *   always; the whole army while Superiority.noFormations
+ *   reads (crush / twenty-unit / rich-bank / absolute gates,
+ *   owner orders 2026-12-30..31); any ground
  *   warrior staring down only Vultures inside thirteen tiles
  *   at eval 0.4+, CombatUnit kernel, latched to the 0.3
  *   release line so station reads never flap; Reavers
@@ -50,15 +51,6 @@ object FormationExempt {
   def brainOwnedApplies(isDarkTemplar: Boolean): Boolean =
     isDarkTemplar
 
-  /** Rich-mineral formation ban line, in banked minerals
-    * (owner order 2026-12-31): strictly past this bank nobody
-    * dresses - formations, WalkToSlot and the pack rally all
-    * stand down army-wide until the bank spends under it. */
-  val formationBanMinMinerals: Int = 1500
-
-  /** Rich-mineral ban kernel (pure numbers for the suite). */
-  def richMineralBanApplies(minerals: Int): Boolean =
-    minerals > formationBanMinMinerals
 
   /** Slot verdict (seam): Dark Templars always (short-circuit,
     * no scan); the whole army while the mineral bank holds
@@ -68,7 +60,7 @@ object FormationExempt {
     * FriendlyUnitInfo.isFormationExempt instead. */
   def formationExempt(unit: FriendlyUnitInfo): Boolean =
     if (Protoss.DarkTemplar(unit)) true
-    else if (richMineralBanApplies(With.self.minerals)) true
+    else if (Superiority.noFormations) true
     else onlyVulturesNearby(unit)
 
   /** Driver-owned verdict (seam): Dark Templars today. */

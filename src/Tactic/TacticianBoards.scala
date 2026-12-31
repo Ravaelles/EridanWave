@@ -2,7 +2,7 @@ package Tactic
 
 import Lifecycle.With
 import Macro.Facts.MacroFacts
-import Micro.Actions.Combat.Decisionmaking.PvZFightGate
+import Micro.Actions.Combat.Decisionmaking.{PvZFightGate, Superiority}
 import ProxyBwapi.Races.Terran
 import Tactic.Squads.AttackModes
 
@@ -73,8 +73,8 @@ object TacticianBoards {
       // reason (owner order 2026-12-30): the reason string
       // names the FIRST overwhelming sub-signal that fired,
       // with the display army-strength value that drove it.
-      val strongAdvantage = PvZFightGate.strongAdvantage
-      val overwhelmingAdvantageNow = PvZFightGate.overwhelmingAdvantage
+      val strongAdvantage = Superiority.strongAdvantage
+      val overwhelmingAdvantageNow = Superiority.overwhelmingAdvantage
       val displayASU = Information.Battles.Army.strengthUnits
       val displayAS = Information.Battles.Army.strength
       val forcedFight = AttackPosture.forcedFightApplies(

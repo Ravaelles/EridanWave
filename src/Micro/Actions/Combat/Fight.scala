@@ -3,7 +3,7 @@ package Micro.Actions.Combat
 import Lifecycle.With
 import Micro.Actions.Action
 import Micro.Actions.Basic.WorkerCombatSupport
-import Micro.Actions.Combat.Decisionmaking.{Cast, FightOrFlee, Follow, Root}
+import Micro.Actions.Combat.Decisionmaking.{Cast, FightOrFlee, Follow, Root, Superiority}
 import Micro.Actions.Combat.Maneuvering.{AlwaysAttackInRange, AvoidDarkTemplar, AvoidLurkers, ReaverAlwaysAttackInRange, Retreat, Stealth, WorkerAvoidDT}
 import Micro.Actions.Combat.Spells.Stim
 import Micro.Actions.Combat.Tactics._
@@ -27,7 +27,7 @@ object Fight extends Action {
     // order covers every hull in this chain (owner order
     // 2026-12-25); Agent-level survival drivers (shuttle/corsair)
     // keep their own doctrines above this chain.
-    if (unit.isWorker && With.blackboard.workerRushers() == 0 && ! WorkerCombatSupport.supported(unit) && ! FightOrFlee.richArmyHold(unit) && ! FightOrFlee.crushHold(unit)) {
+    if (unit.isWorker && With.blackboard.workerRushers() == 0 && ! WorkerCombatSupport.supported(unit) && ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit)) {
       Retreat(unit)
 
       return

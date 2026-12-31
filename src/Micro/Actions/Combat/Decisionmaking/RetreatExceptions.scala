@@ -172,9 +172,9 @@ object RetreatExceptions {
     * here so latch, propagation and decide reads share it. */
   def holdsGround(unit: FriendlyUnitInfo): Boolean =
     FightOrFlee.committedToStatic(unit) || FightOrFlee.homeLastLine(unit) ||
-      FightOrFlee.richArmyHold(unit) || FightOrFlee.crushHold(unit) || FightOrFlee.baselessHold(unit) ||
+      Superiority.richArmyHold(unit) || Superiority.crushHold(unit) || FightOrFlee.baselessHold(unit) ||
       pvzBaseGuard(unit) || pvtNaturalTankGuard(unit) || strongAdvanceHold(unit) ||
-      coverFireHold(unit) ||
+      coverFireHold(unit) || Superiority.absoluteSuperiority ||
       FightOrFlee.reaverReady(unit) || FightOrFlee.reaverStand(unit) || FightOrFlee.reaverHold(unit) ||
       FightOrFlee.reaverBackline(unit) || FightOrFlee.workerGuard(unit) || WorkerCombatSupport.swarm(unit) || FightOrFlee.reaverGuard(unit) ||
       FightOrFlee.suicideVsBuilding(unit) || ! unit.intent.canFlee
