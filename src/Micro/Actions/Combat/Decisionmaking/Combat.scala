@@ -7,7 +7,7 @@ import Mathematics.Physics.Force
 import Mathematics.Points.Pixel
 import Micro.Actions.{Action, Idle}
 import Micro.Actions.Combat.Decisionmaking.Techniques._
-import Micro.Actions.Combat.Maneuvering.{HoldToShoot, Retreat}
+import Micro.Actions.Combat.Maneuvering.{HoldToShoot, ReaverAlwaysAttackInRange, Retreat}
 import Micro.Actions.Combat.Tactics.Brawl
 import Micro.Actions.Protoss.{BeDarkTemplar, BeReaver}
 import Micro.Agency.Commander
@@ -1165,7 +1165,18 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           Maff.minBy(unit.matchups.threats)(_.pixelDistanceEdge(unit)).filter(TargetFilterPotshot.legal(unit, _)),
           target.filter(TargetFilterPotshot.legal(unit, _)),
           Target.best(unit, TargetFilterPotshot))(unit.canAttack).headOption
-      if (potshotTarget.exists(t => unit.readyForAttackOrder(t) && TargetFilterPotshot.legal(unit, t))) {
+      // Reaver must-shoot (owner order 2026-12-31): a scarabbed
+      // Reaver in Fallback fires on attack order whenever the
+      // gun is ready or the enemy stands past seven tiles -
+      // stepping back through the whole cooldown donated every
+      // volley (BetaStar trace: Fallback/Retreat forever, no
+      // shot). The order closes the last pixels itself.
+      val mustShoot = Protoss.Reaver(unit) && potshotTarget.exists(t =>
+        ReaverAlwaysAttackInRange.mustShootApplies(
+          scarabs = unit.scarabs,
+          cooldownLeft = unit.cooldownLeft,
+          nearestEnemyTiles = unit.pixelDistanceEdge(t) * Maff.inv32))
+      if (mustShoot || potshotTarget.exists(t => unit.readyForAttackOrder(t) && TargetFilterPotshot.legal(unit, t))) {
         unit.agent.toAttack = potshotTarget
         unit.agent.act("Potshot")
         Commander.attack(unit)

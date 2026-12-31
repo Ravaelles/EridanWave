@@ -38,6 +38,19 @@ object ReaverAlwaysAttackInRange {
   def applies(isReaver: Boolean, cooldownLeft: Int, scarabs: Int, shieldWound: Int, nearestEnemyTiles: Double): Boolean =
     isReaver && cooldownLeft == 0 && scarabs > 0 && nearestEnemyTiles < attackRangeTiles(shieldWound)
 
+  /** Far-fire line, in edge tiles (owner order 2026-12-31):
+    * past this distance the enemy cannot answer a scarab
+    * volley, so a loaded Reaver never steps back without an
+    * attack order out. */
+  val farShootTiles: Double = 7.0
+
+  /** Must-shoot kernel (pure numbers for the suite): scarabs
+    * aboard and (gun ready OR nearest enemy past the far
+    * line). The attack order itself closes the last pixels
+    * when the gun is still cooling. */
+  def mustShootApplies(scarabs: Int, cooldownLeft: Int, nearestEnemyTiles: Double): Boolean =
+    scarabs > 0 && (cooldownLeft == 0 || nearestEnemyTiles > farShootTiles)
+
   def run(unit: FriendlyUnitInfo): Boolean = {
     if ( ! Protoss.Reaver(unit)) return false
     // Cheap gates before any scan (the leg runs per Fight frame).

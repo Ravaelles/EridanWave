@@ -23,4 +23,23 @@ class ReaverAlwaysAttackSuite extends AnyFunSuite {
     assert( ! applies(scarabs = 0))
     assert( ! applies(isReaver = false))
   }
+
+  test("a scarabbed Reaver fires whenever the gun is ready or the enemy stands past seven tiles (owner order 2026-12-31)") {
+    // BetaStar trace: Fallback stepped the Reaver back through
+    // its whole cooldown and out of the fire band, then it
+    // retreated forever without firing. Ready gun OR safe
+    // distance means the attack order goes out - BW closes
+    // the last pixels itself.
+    def must(scarabs: Int = 5, cooldown: Int = 0, dist: Double = 5.0): Boolean =
+      ReaverAlwaysAttackInRange.mustShootApplies(scarabs, cooldown, dist)
+    assert(ReaverAlwaysAttackInRange.farShootTiles == 7.0)
+    assert(must())
+    assert(must(dist = 12.0))
+    assert(must(cooldown = 25, dist = 8.0))
+    assert(must(cooldown = 25, dist = 7.1))
+    assert( ! must(cooldown = 25, dist = 7.0))
+    assert( ! must(cooldown = 1, dist = 3.0))
+    assert( ! must(scarabs = 0))
+    assert( ! must(scarabs = 0, cooldown = 12, dist = 12.0))
+  }
 }
