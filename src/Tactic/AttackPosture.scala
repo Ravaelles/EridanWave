@@ -124,6 +124,41 @@ object AttackPosture {
     else if (forcedFight) s"ForcedFight(ASU:$armyStrengthUnits)"
     else ""
 
+  /** Bot situation labels (owner order 2026-12-31): one
+    * human-readable line answering "what is the bot doing
+    * right now" on the board, beside AttackPosture - early
+    * defense, marching, containing, razing which base,
+    * retreating. Defined once here like the posture
+    * vocabulary; situationOf below is the only returner. */
+  val EarlyDefenseVsZerg: String = "EarlyDefenseVsZerg"
+  val MarchingToEnemy: String = "MarchingToEnemy"
+  val ContainingNatural: String = "ContainingNatural"
+  val ContainingThirdBase: String = "ContainingThirdBase"
+  val AttackingNatural: String = "AttackingNatural"
+  val AttackingThirdBase: String = "AttackingThirdBase"
+  val AttackingMain: String = "AttackingMain"
+  val Fighting: String = "Fighting"
+  val Retreating: String = "Retreating"
+
+  /** Bot situation (pure kernel for the suite): the board's
+    * one-line state read. Retreat outranks all (a withdrawing
+    * army is not containing anything); early Zerg pressure at
+    * home reads as the defense it is; contact names its base
+    * kind - third base first, the base we historically
+    * forgot while razing the natural. */
+  def situationOf(posture: String, containMode: Boolean, engaged: Boolean, enemyIsZerg: Boolean, earlyGame: Boolean,
+                  underAttackAtHome: Boolean, targetIsThirdBase: Boolean, targetIsNatural: Boolean, targetIsMain: Boolean): String =
+    if (posture == Withdraw) Retreating
+    else if (earlyGame && enemyIsZerg && underAttackAtHome) EarlyDefenseVsZerg
+    else if (engaged && targetIsThirdBase) AttackingThirdBase
+    else if (engaged && targetIsNatural) AttackingNatural
+    else if (engaged && targetIsMain) AttackingMain
+    else if (containMode && targetIsThirdBase) ContainingThirdBase
+    else if (containMode) ContainingNatural
+    else if (engaged) Fighting
+    else if (posture == Fight) MarchingToEnemy
+    else posture
+
   def of(mode: Option[AttackMode], fightConsensus: Boolean, engaged01: Double, overwhelming: Boolean = false, farWithdraw: Boolean = false, weakPvP: Boolean = false, weakPvZ: Boolean = false): String =
     if (mode.isEmpty) Regroup
     else if (overwhelming) Fight

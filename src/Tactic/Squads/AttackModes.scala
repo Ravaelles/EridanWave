@@ -4,6 +4,7 @@ object AttackModes {
   trait AttackMode
   object YOLO         extends AttackMode { override val toString = "AllIn"    }
   object RazeBase     extends AttackMode { override val toString = "Raze"     }
+  object RazeThird    extends AttackMode { override val toString = "RazeThird" }
   object RazeProxy    extends AttackMode { override val toString = "Deprox"   }
   object PushMain     extends AttackMode { override val toString = "PushMain" }
   object PushExpo     extends AttackMode { override val toString = "PushExpo" }

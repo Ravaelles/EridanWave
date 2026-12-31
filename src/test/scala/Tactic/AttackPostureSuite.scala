@@ -188,4 +188,30 @@ class AttackPostureSuite extends AnyFunSuite {
     assert(AttackModes.ContainArmy.toString == "Contain")
     assert(AttackPosture.of(mode = Some(AttackModes.ContainArmy), fightConsensus = true, engaged01 = 0.0) == "HoldLine")
   }
+
+  test("bot situation narrates the game state for the board (owner order 2026-12-31)") {
+    def sitiral(posture: String = "Fight", contain: Boolean = false, engaged: Boolean = false,
+                zerg: Boolean = false, early: Boolean = false, homeHit: Boolean = false,
+                third: Boolean = false, natural: Boolean = false, main: Boolean = false): String =
+      AttackPosture.situationOf(posture, contain, engaged, zerg, early, homeHit, third, natural, main)
+    // Retreat outranks every other read.
+    assert(sitiral(posture = "Withdraw", engaged = true, natural = true) == "Retreating")
+    // Early Zerg pressure at home.
+    assert(sitiral(zerg = true, early = true, homeHit = true) == "EarlyDefenseVsZerg")
+    assert(sitiral(zerg = true, early = true) != "EarlyDefenseVsZerg")
+    assert(sitiral(zerg = true, homeHit = true) != "EarlyDefenseVsZerg")
+    // Engaged on a named base kind.
+    assert(sitiral(engaged = true, third = true) == "AttackingThirdBase")
+    assert(sitiral(engaged = true, natural = true) == "AttackingNatural")
+    assert(sitiral(engaged = true, main = true) == "AttackingMain")
+    assert(sitiral(engaged = true) == "Fighting")
+    // Contain reads its ground kind.
+    assert(sitiral(contain = true, third = true) == "ContainingThirdBase")
+    assert(sitiral(contain = true, natural = true) == "ContainingNatural")
+    assert(sitiral(contain = true) == "ContainingNatural")
+    // Marching: Fight posture, no contact yet.
+    assert(sitiral() == "MarchingToEnemy")
+    assert(sitiral(posture = "Regroup") == "Regroup")
+    assert(sitiral(posture = "HoldLine") == "HoldLine")
+  }
 }

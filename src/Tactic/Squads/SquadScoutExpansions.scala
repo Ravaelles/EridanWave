@@ -2,6 +2,7 @@ package Tactic.Squads
 
 import Lifecycle.With
 import Mathematics.Maff
+import Micro.Actions.Combat.Decisionmaking.PvZFightGate
 import Performance.Cache
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import Utilities.?
@@ -69,11 +70,15 @@ class SquadScoutExpansions extends Squad {
     && With.tactics.workerScout.scoutingAbandoned)
 
   def launch(): Unit = {
-    if ( ! With.blackboard.scoutExpansions()) return
-    if ( ! scoutZergThird) {
-      if (With.frame < frameToScout()) return
-      if ( ! With.blackboard.wantToAttack() && ! With.blackboard.wantToHarass()) return
-    }
+    // Army-size scout (owner order 2026-12-31): past twenty
+    // combat units one combat unit always walks the third /
+    // fourth bases - frame and blackboard gates stand down.
+    if ( ! SquadScoutExpansions.scoutLaunchApplies(
+          combatUnits = PvZFightGate.combatUnits,
+          blackboardOn = With.blackboard.scoutExpansions(),
+          scoutZergThird = scoutZergThird,
+          pastFrameGate = With.frame >= frameToScout(),
+          wantToAttackOrHarass = With.blackboard.wantToAttack() || With.blackboard.wantToHarass())) return
     if (scoutableBases().isEmpty) return
 
     val toScoutBases = Maff.orElse(
@@ -107,4 +112,21 @@ class SquadScoutExpansions extends Squad {
             .toVector))
     })
   }
+}
+
+object SquadScoutExpansions {
+
+  /** Army-size scout floor, in combat units (owner order
+    * 2026-12-31): strictly past this many combat units one
+    * unit scouts the third/fourth bases unconditionally. */
+  val scoutArmyMinCombatUnits: Int = 20
+
+  /** Scout-launch kernel (pure numbers for the suite): past
+    * the army floor always; the classic gates (blackboard on,
+    * past the frame gate, attack/harass wanted - or the early
+    * Zerg-third worker exception) otherwise. */
+  def scoutLaunchApplies(combatUnits: Int, blackboardOn: Boolean, scoutZergThird: Boolean,
+                         pastFrameGate: Boolean, wantToAttackOrHarass: Boolean): Boolean =
+    combatUnits > scoutArmyMinCombatUnits ||
+      (blackboardOn && (scoutZergThird || (pastFrameGate && wantToAttackOrHarass)))
 }

@@ -72,6 +72,17 @@ class SquadAttack extends Squad {
     lazy val tilesSparse          = (0 until With.mapTileWidth by 4).flatMap(x => (0 until With.mapTileHeight by 4).map(y => Tile(x, y)).filter(t => With.framesSince(t.lastSeen) > Minutes(2)()))
     lazy val unseenTile           = Maff.minBy(tilesSparse)(t => attackKeyDistanceTo(t.center))
     lazy val unguardedBases       = With.geography.enemyBases.filter(b => attackKeyDistanceTo(b.heart.center) < b.groundPixels(With.scouting.enemyThreatOrigin)).sortBy(b => attackKeyDistanceTo(b.heart.center))
+    // Third/fourth base (owner order 2026-12-31): known enemy
+    // town halls past the natural - nearest to the enemy main
+    // first (the third), then nearest to the squad.
+    lazy val thirdBase            = With.geography.enemyBases
+      .filter(b => SquadAttack.isThirdOrFourthBase(
+        hasTownHall = b.townHall.exists(_.alive),
+        inEnemyMainMetro = With.scouting.enemyMain.exists(_.metro.bases.contains(b)),
+        isEnemyNatural = With.scouting.enemyNatural.contains(b)))
+      .sortBy(b => attackKeyDistanceTo(b.heart.center))
+      .sortBy(b => With.scouting.enemyMain.map(m => b.heart.center.groundPixels(m.heart.center)).getOrElse(Double.MaxValue))
+      .headOption
 
     if (With.yolo.active) {
 
@@ -82,6 +93,18 @@ class SquadAttack extends Squad {
           .orElse(unseenTile.map(_.center))
           .getOrElse(With.scouting.enemyHome.center),
         SquadAutomation.rankForArmy(this, legalTargets.filter(e => IsBuilding(e) || e.matchups.pixelsToThreatRange.exists(_ <= 0)).toVector))
+
+    } else if (thirdBase.isDefined) {
+
+      // Third-base absolute priority (owner order 2026-12-31):
+      // a known enemy third (or fourth) base outranks the
+      // natural raze - throw the army at it and destroy it
+      // instead of grinding the natural while the expansion
+      // economy lives behind us.
+      setMode(
+        RazeThird,
+        thirdBase.get.heart.center,
+        SquadAutomation.rankedAround(this))
 
     } else if (enemyBasesOccupied.nonEmpty) {
 
@@ -284,4 +307,13 @@ class SquadAttack extends Squad {
             .setTargets(base.enemies)))
     }
   }
+}
+
+object SquadAttack {
+
+  /** Third-or-fourth-base read (pure flags for the suite): a
+    * live enemy town hall that is neither the enemy natural
+    * nor inside the enemy main metro. */
+  def isThirdOrFourthBase(hasTownHall: Boolean, inEnemyMainMetro: Boolean, isEnemyNatural: Boolean): Boolean =
+    hasTownHall && ! inEnemyMainMetro && ! isEnemyNatural
 }

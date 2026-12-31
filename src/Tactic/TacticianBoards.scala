@@ -4,8 +4,9 @@ import Lifecycle.With
 import Macro.Facts.MacroFacts
 import Micro.Actions.Combat.Decisionmaking.{PvZFightGate, Superiority}
 import ProxyBwapi.Races.Terran
-import Tactic.Squads.AttackModes
+import Tactic.Squads.{AttackModes, SquadAttack}
 
+import Utilities.Time.Minutes
 import scala.collection.mutable.ArrayBuffer
 
 /**
@@ -31,6 +32,15 @@ object TacticianBoards {
   private var candidatePosture: String = ""
   private var candidateSinceFrame: Int = Int.MinValue
   private var postureStateSeenFrame: Int = Int.MinValue
+
+  // Situation publish debounce state (owner order 2026-12-31,
+  // trace readback): engaged/target-kind flips strobe at the
+  // due cadence - the 240f hold that steadies posture steadies
+  // the situation line the same way.
+  private var publishedSituation: String = ""
+  private var candidateSituation: String = ""
+  private var situationCandidateSinceFrame: Int = Int.MinValue
+  private var situationStateSeenFrame: Int = Int.MinValue
 
   def publishSquads(tactician: Tactician): Unit = {
     if (due) {
@@ -120,6 +130,51 @@ object TacticianBoards {
         farWithdraw = farWithdrawNow,
         weakPvP = weakPvPNow,
         weakPvZ = weakPvZNow)
+      // Bot situation (owner order 2026-12-31): one human line
+      // on the board naming what the bot is doing right now -
+      // early Zerg defense, marching, containing, razing which
+      // base, retreating. Change-only via board(), so a steady
+      // picture is free; the kernel lives in AttackPosture.
+      if (Debugging.CherryVis.CherryVis.enabled) {
+        val targetBase = tactician.attackSquad.vicinity.base
+        // Debounced posture feeds the situation (owner order
+        // 2026-12-31, trace readback): raw posture flips every
+        // few frames at the consensus edge and the situation
+        // line would strobe with it - the published (240f-held)
+        // posture is the state a reader should see.
+        val situation = AttackPosture.situationOf(
+          posture = if (publishedPosture.nonEmpty) publishedPosture else posture,
+          containMode = tactician.attackSquad.mode == AttackModes.ContainArmy,
+          engaged = tactician.attackSquad.engagedUpon01 > 0.0,
+          enemyIsZerg = With.enemies.exists(_.isZerg),
+          earlyGame = With.frame < Minutes(9)(),
+          underAttackAtHome = With.units.ours.exists(u =>
+            u.alive && u.unitClass.isBuilding && With.framesSince(u.lastFrameTakingDamage) <= 240),
+          targetIsThirdBase = targetBase.exists(b => SquadAttack.isThirdOrFourthBase(
+            hasTownHall = b.townHall.exists(_.alive),
+            inEnemyMainMetro = With.scouting.enemyMain.exists(_.metro.bases.contains(b)),
+            isEnemyNatural = With.scouting.enemyNatural.contains(b))),
+          targetIsNatural = targetBase.exists(b => With.scouting.enemyNatural.contains(b)),
+          targetIsMain = targetBase.exists(b => With.scouting.enemyMain.contains(b)))
+        if (With.frame < situationStateSeenFrame) {
+          publishedSituation = ""
+          candidateSituation = ""
+          situationCandidateSinceFrame = Int.MinValue
+        }
+        situationStateSeenFrame = With.frame
+        if (situation == publishedSituation) {
+          candidateSituation = ""
+        } else if (publishedSituation.isEmpty ||
+          AttackPosture.posturePublishApplies(situation, candidateSituation, With.frame - situationCandidateSinceFrame)) {
+          if (Debugging.CherryVis.CherryVis.board("BotSituation", situation))
+            Debugging.CherryVis.CherryVis.logStrategic("BotSituation: " + situation)
+          publishedSituation = situation
+          candidateSituation = ""
+        } else if (situation != candidateSituation) {
+          candidateSituation = situation
+          situationCandidateSinceFrame = With.frame
+        }
+      }
       // Debounced publish (owner order 2026-12-30): posture
       // flip-flops inside the window never reach the board or
       // the Logs tab - only a posture that holds for the full
