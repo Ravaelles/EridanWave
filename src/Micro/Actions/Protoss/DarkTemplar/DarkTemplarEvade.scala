@@ -115,6 +115,37 @@ object DarkTemplarEvade {
   def shouldFleeAttacker(distTiles: Double): Boolean =
     distTiles <= attackerFleeTiles
 
+  /**
+   * Scanner-sweep flee radius, in edge tiles (owner order
+   * 2026-12-31, Iron trace f9455): an enemy Scanner Sweep this
+   * close reveals the blade - the shelling legs kept shelving
+   * the detector building under it (Fight(No)/
+   * DTDetectorBuilding) while the cloak burned away. The flee to
+   * the main base outranks every other DT leg.
+   */
+  val scannerFleeTiles: Double = 10.0
+
+  /** Scanner-flee entry (pure tiles for the suite). */
+  def shouldFleeScannerSweep(distTiles: Double): Boolean =
+    distTiles <= scannerFleeTiles
+
+  private val scannerFleeing = new Latch
+
+  /**
+   * Latched scanner flee: enters sharp inside the ten-tile
+   * radius and holds until the sweep itself is gone - releasing
+   * at the radius edge would walk the blade straight back into
+   * the still-live reveal on the hunt's way in. The seam votes
+   * this every frame (nearest sweep distance feeds entry;
+   * no live sweep feeds release).
+   */
+  def scannerFleeLatched(unitId: Int, nearestSweepTiles: Double, anySweepAlive: Boolean): Boolean =
+    scannerFleeing(
+      unitId,
+      fires    = shouldFleeScannerSweep(nearestSweepTiles),
+      releases = !anySweepAlive,
+      initial  = shouldFleeScannerSweep(nearestSweepTiles))
+
   /** Pixels below which a detector owns the Templar's position. */
   def evadeRadiusPixels(sightPixels: Double, extraTiles: Double = 0.0): Double =
     sightPixels + avoidBandTiles * 32.0 + extraTiles * 32.0
@@ -138,7 +169,10 @@ object DarkTemplarEvade {
 
   private val evading = new Latch
 
-  def reset(): Unit = evading.reset()
+  def reset(): Unit = {
+    evading.reset()
+    scannerFleeing.reset()
+  }
 
   def evadeLatched(unitId: Int, distPixels: Double, sightPixels: Double, extraTiles: Double = 0.0): Boolean =
     evading(

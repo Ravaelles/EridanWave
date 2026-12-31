@@ -207,6 +207,15 @@ object BeDarkTemplar extends Action with UnitBehavior {
       unit.agent.actionLog = unit.agent.actionLog.dropRight(1)
     }
 
+    // Scanner sweep outranks everything (owner order
+    // 2026-12-31, Iron trace f9455: Fight(No)/
+    // DTDetectorBuilding - the blade shelled the detector
+    // building while a Scanner Sweep stood within ten tiles).
+    // A live sweep this close unmakes the cloak: break for the
+    // main base above the detector snipe, the worker swing and
+    // every hunt leg below.
+    if (fleeScannerSweep(unit)) return
+
     // Detector buildings outrank everything (owner order
     // 2026-12-30, Iron Bot trace GAME_FBCCB8F1 unit 215: the
     // blade shelled the base while a Missile Turret warped in
@@ -378,6 +387,35 @@ object BeDarkTemplar extends Action with UnitBehavior {
     unit.matchups.groupVs.detectors.filter(d =>
       (d.likelyStillThere || (Zerg.Overlord(d) && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen), unit.shields()))) &&
         !Terran.SpiderMine(d) && !DarkTemplarEvade.isUnfinished(d.complete)).toSeq
+
+  /**
+   * Scanner-sweep flee (owner order 2026-12-31): a live enemy
+   * Scanner Sweep within ten edge tiles (latched until the
+   * sweep expires - see DarkTemplarEvade.scannerFleeLatched)
+   * sends the blade straight home to the main base. The target
+   * drops first (a stale target would drag the blade back under
+   * the reveal next frame - fleeAway's shape), and the latch is
+   * voted every frame, sweep or no sweep, so the release lands
+   * the frame the sweep dies. Total main read (ourMain throws
+   * with no bases held - BeCorsair's pattern).
+   */
+  private def fleeScannerSweep(unit: FriendlyUnitInfo): Boolean = {
+    val sweeps = With.units.enemy.view.filter(e =>
+      Terran.SpellScannerSweep(e) && e.alive && e.likelyStillThere)
+    val nearestTiles = sweeps
+      .map(sweep => unit.pixelDistanceEdge(sweep) * Maff.inv32)
+      .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+    if (!DarkTemplarEvade.scannerFleeLatched(unit.id, nearestTiles, sweeps.nonEmpty)) return false
+
+    unit.agent.toAttack = None
+    unit.agent.act("DarkTemplarScannerFlee")
+    val homePixel = With.geography.mainBaseOrBuilding.map(_.heart.center).getOrElse(With.geography.home.center)
+    val dest = ?(homePixel.walkable, homePixel, homePixel.walkablePixel)
+    unit.agent.decision.set(dest)
+    Commander.move(unit)
+
+    true
+  }
 
   private def evadeDetector(unit: FriendlyUnitInfo): Boolean = {
     // Lone detector, full shields, nothing that can punish: hold the
