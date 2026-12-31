@@ -20,6 +20,26 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  */
 object RetreatExceptions {
 
+  /** Cover-fire hold band, in edge tiles (owner order
+    * 2026-12-31): a ready healthy hull this close to one of
+    * our defense buildings fights for it - BetaStar trace
+    * f8448 cycled CoverFire/Retreat at our own Photon Cannon
+    * under attack without ever firing. */
+  val coverFireHoldTiles: Double = 4.0
+
+  /** Cover-fire cooldown line, in frames: the gun is
+    * essentially ready - the volley is imminent, not a farm. */
+  val coverFireHoldMaxCooldown: Int = 6
+
+  /** Cover-fire hull floor, in total HP. */
+  val coverFireHoldMinTotalHp: Int = 40
+
+  /** Cover-fire kernel (pure numbers for the suite). */
+  def coverFireHoldApplies(distToDefenseTiles: Double, cooldownLeft: Int, totalHp: Int): Boolean =
+    distToDefenseTiles <= coverFireHoldTiles &&
+      cooldownLeft <= coverFireHoldMaxCooldown &&
+      totalHp >= coverFireHoldMinTotalHp
+
   /** PvZ base-guard band, in edge tiles (owner order
     * 2026-12-30): no retreat while any Zerg stands closer than
     * this to any of our buildings - the defense happens at the
@@ -76,6 +96,29 @@ object RetreatExceptions {
   // Per-frame memos: both guards are army-wide reads (every hull
   // gets the same verdict this frame), so the pair scans run at
   // most once per frame however many hulls ask.
+  // Friendly defense statics, memoized per frame (holdsGround
+  // asks per hull; the pool is army-wide and frame-invariant).
+  private var defenseMemoFrame: Int = Int.MinValue
+  private var defenseMemoStatics: Seq[ProxyBwapi.UnitInfo.UnitInfo] = Seq.empty
+
+  private def defenseStatics(): Seq[ProxyBwapi.UnitInfo.UnitInfo] = {
+    if (defenseMemoFrame != With.frame) {
+      defenseMemoFrame = With.frame
+      defenseMemoStatics = With.units.ours.view
+        .filter(u => u.alive && u.unitClass.isStaticDefense).toSeq
+    }
+    defenseMemoStatics
+  }
+
+  /** Cover-fire seam: nearest friendly defense building
+    * within the band, gun essentially ready, hull healthy. */
+  def coverFireHold(unit: FriendlyUnitInfo): Boolean = {
+    val nearestTiles = defenseStatics()
+      .map(d => unit.pixelDistanceEdge(d) * Maff.inv32)
+      .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+    coverFireHoldApplies(nearestTiles, unit.cooldownLeft, unit.totalHp)
+  }
+
   private var pvzMemoFrame: Int = Int.MinValue
   private var pvzMemoResult: Boolean = false
   private var pvtMemoFrame: Int = Int.MinValue
@@ -131,6 +174,7 @@ object RetreatExceptions {
     FightOrFlee.committedToStatic(unit) || FightOrFlee.homeLastLine(unit) ||
       FightOrFlee.richArmyHold(unit) || FightOrFlee.crushHold(unit) || FightOrFlee.baselessHold(unit) ||
       pvzBaseGuard(unit) || pvtNaturalTankGuard(unit) || strongAdvanceHold(unit) ||
+      coverFireHold(unit) ||
       FightOrFlee.reaverReady(unit) || FightOrFlee.reaverStand(unit) || FightOrFlee.reaverHold(unit) ||
       FightOrFlee.reaverBackline(unit) || FightOrFlee.workerGuard(unit) || WorkerCombatSupport.swarm(unit) || FightOrFlee.reaverGuard(unit) ||
       FightOrFlee.suicideVsBuilding(unit) || ! unit.intent.canFlee

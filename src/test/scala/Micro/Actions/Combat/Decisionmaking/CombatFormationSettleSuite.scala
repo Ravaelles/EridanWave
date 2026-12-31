@@ -607,4 +607,25 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(hug(edgeTiles = 8.0, maxEdge = 8.0))
     assert( ! hug(edgeTiles = 8.1, maxEdge = 8.0))
   }
+
+  test("a lone ranged hull far ahead of the medoid and losing locally rallies back (owner order 2026-12-31)") {
+    // BetaStar trace f22576-22651: one dragoon detached twenty
+    // tiles ahead, ChargeHold-trading alone (the swinging
+    // exemption read it as fighting, never lagging) and died.
+    // Melee charge-ahead stays exempt; a losing ranged hull
+    // beyond the leash band in BOTH axes comes back.
+    def fwd(eligibleRanged: Boolean = true, dist: Double = 20.0, ahead: Double = 18.0, eval: Double = 0.5): Boolean =
+      Combat.packLeashForwardApplies(eligibleRanged, dist, ahead, eval)
+    assert(Combat.packLeashForwardMaxCombatEval == 1.0)
+    assert(fwd())
+    assert(fwd(dist = 12.1, ahead = 6.1, eval = 0.99))
+    assert(Combat.packLeashForwardMinDistTiles == 12.0)
+    assert( ! fwd(dist = 12.0, ahead = 10.0))
+    assert( ! fwd(eligibleRanged = false))
+    assert( ! fwd(ahead = 6.0))
+    assert( ! fwd(ahead = -3.0))
+    assert( ! fwd(eval = 1.0))
+    assert( ! fwd(eval = 1.5))
+    assert( ! fwd(dist = Double.PositiveInfinity))
+  }
 }

@@ -64,4 +64,23 @@ class RetreatExceptionsSuite extends AnyFunSuite {
     assert( ! banned(enemyIsTerran = false))
     assert( ! banned(nearestTankToNaturalChokeTiles = Double.PositiveInfinity))
   }
+
+  test("a ready healthy hull beside our defense building never retreats (owner order 2026-12-31)") {
+    // BetaStar trace f8448: dragoons stood at our Photon Cannon
+    // under attack cycling CoverFire/Retreat without firing.
+    // Within four tiles of a friendly defense building, gun
+    // cooling six frames or less, totalHp 40+: the cannon's
+    // cover fight owns the hull - no retreat completes.
+    def hold(distTiles: Double = 4.0, cooldown: Int = 6, totalHp: Int = 40): Boolean =
+      RetreatExceptions.coverFireHoldApplies(distTiles, cooldown, totalHp)
+    assert(RetreatExceptions.coverFireHoldTiles == 4.0)
+    assert(RetreatExceptions.coverFireHoldMaxCooldown == 6)
+    assert(RetreatExceptions.coverFireHoldMinTotalHp == 40)
+    assert(hold())
+    assert(hold(distTiles = 0.0, cooldown = 0, totalHp = 180))
+    assert( ! hold(distTiles = 4.1))
+    assert( ! hold(cooldown = 7))
+    assert( ! hold(totalHp = 39))
+    assert( ! hold(distTiles = Double.PositiveInfinity))
+  }
 }

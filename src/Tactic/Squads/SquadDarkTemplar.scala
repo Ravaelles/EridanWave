@@ -68,6 +68,15 @@ class SquadDarkTemplar extends Squad {
       .sortBy(base => - With.scouting.baseIntrigue.getOrElse(base, 0.0))
       .sortBy(backstabWait && ! _.naturalOf.exists(_.isEnemy))
       .sortBy(base => mainHeart.map(h => base.heart.center.groundPixels(h)).getOrElse(Double.MaxValue))
+    // Enemy-main fallback (owner order 2026-12-31): no base
+    // passed the raid filters (detector-guarded entrance) -
+    // the blade still marches straight at the enemy start
+    // main instead of milling at our own choke while the lock
+    // never acquires (BetaStar trace f8938-10530). Arrival
+    // detection is owned by the evade/shell legs as always.
+    if (SquadDarkTemplar.raidFallbackApplies(bases.size, With.scouting.enemyMain.isDefined))
+      With.scouting.enemyMain.foreach(main =>
+        if ( ! bases.contains(main)) bases += main)
   }
 
   private val bases = new ArrayBuffer[Base]
@@ -263,6 +272,12 @@ object SquadDarkTemplar {
     * 0.5 or more would see the hidden DTs). */
   def inBackstabWindow(enemyIsProtoss: Boolean, minute: Double, detectorProximities: => Iterable[Double]): Boolean =
     enemyIsProtoss && minute < 9 && detectorProximities.forall(_ < 0.5)
+
+  /** Raid fallback kernel (pure numbers for the suite): no
+    * raid-worthy base known and the enemy start main is
+    * located - raid it anyway (straight march over wandering). */
+  def raidFallbackApplies(raidWorthyBaseCount: Int, enemyMainKnown: Boolean): Boolean =
+    raidWorthyBaseCount == 0 && enemyMainKnown
 
   /** Go berserk (stop fleeing) when workers are safely reachable: a miner
     * within 256px, or closer than the nearest detector/threat by 64px -

@@ -874,8 +874,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     if (Combat.crushFormationNow
       || ! unit.unitClass.isWarrior || unit.unitClass.isWorker || unit.flying
       || FormationExempt.brainOwned(unit) || Protoss.Reaver(unit)
-      || unit.squad.exists(_.isInstanceOf[Tactic.Missions.MissionDrop])
-      || unit.matchups.targetsInRange.exists(unit.canAttack)) false
+      || unit.squad.exists(_.isInstanceOf[Tactic.Missions.MissionDrop])) false
     else unit.squad.flatMap(squad =>
       Combat.squadMedoid(squad, excludeIds = Set(unit.id))
         .flatMap(medoid => {
@@ -892,7 +891,20 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
             val len = math.max(1.0, math.hypot(axisX, axisY))
             ((medoid.pixel.x - unit.pixel.x) * axisX + (medoid.pixel.y - unit.pixel.y) * axisY) / len * Maff.inv32
           }).getOrElse(0.0)
-          if ( ! Combat.packLeashApplies(eligible = true, distToMedoidTiles = distTiles, behindMedoidTiles = behindTiles)) None
+          // Swinging exemption scoped to the behind case only
+          // (owner order 2026-12-31): a forward-detached ranged
+          // hull trading alone (BetaStar trace f22576: one
+          // dragoon twenty tiles out, ChargeHold-cycling and
+          // dying) rallies even mid-swing while losing locally;
+          // melee charge-ahead and winning front hulls exempt.
+          val swinging = unit.matchups.targetsInRange.exists(unit.canAttack)
+          val behindLeash = ! swinging && Combat.packLeashApplies(eligible = true, distToMedoidTiles = distTiles, behindMedoidTiles = behindTiles)
+          val forwardLeash = Combat.packLeashForwardApplies(
+            eligibleRanged = ! unit.unitClass.melee,
+            distToMedoidTiles = distTiles,
+            aheadOfMedoidTiles = -behindTiles,
+            combatEval = unit.combatEval())
+          if ( ! behindLeash && ! forwardLeash) None
           else {
             val dest = medoid.pixel.project(unit.pixel, Combat.packLeashHoldTiles * 32.0)
             unit.agent.act("RallyToPack")
@@ -1744,6 +1756,28 @@ object Combat {
   def packLeashApplies(eligible: Boolean, distToMedoidTiles: Double, behindMedoidTiles: Double): Boolean =
     eligible && ! distToMedoidTiles.isInfinity &&
       distToMedoidTiles > packLeashTiles && behindMedoidTiles > packLeashTiles
+
+  /** Forward-detach eval ceiling (owner order 2026-12-31):
+    * a ranged hull ahead of the medoid rallies back only
+    * while losing locally - a winning front hull trades on. */
+  val packLeashForwardMaxCombatEval: Double = 1.0
+
+  /** Forward-detach distance floor, in tiles (owner order
+    * 2026-12-31, narrowed after ZealDrag spot-checks): twice
+    * the behind band - mixed-ball dragoons legitimately stand
+    * 6-10 tiles ahead of a zealot medoid; the incident hull
+    * was twenty tiles detached. */
+  val packLeashForwardMinDistTiles: Double = 12.0
+
+  /** Forward-detach kernel (pure numbers for the suite): a
+    * ranged warrior beyond the forward floor from the medoid
+    * in BOTH axes (distance and ahead projection) while
+    * locally losing rallies to the pack - melee charge-ahead
+    * stays exempt (eligibleRanged gate at the seam). */
+  def packLeashForwardApplies(eligibleRanged: Boolean, distToMedoidTiles: Double, aheadOfMedoidTiles: Double, combatEval: Double): Boolean =
+    eligibleRanged && ! distToMedoidTiles.isInfinity &&
+      distToMedoidTiles > packLeashForwardMinDistTiles && aheadOfMedoidTiles > packLeashTiles &&
+      combatEval < packLeashForwardMaxCombatEval
 
   /** Point-blank shot-first kernel (pure flags for the suite,
     * owner order 2026-12-29): a threat already inside our

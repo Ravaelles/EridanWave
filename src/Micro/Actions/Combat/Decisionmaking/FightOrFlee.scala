@@ -69,6 +69,11 @@ object FightOrFlee extends Action {
     decide(true,  "HugTank",    () => ! u.flying && u.agent.ride.isEmpty && With.enemies.exists(_.isTerran) && u.matchups.targetsInRange.exists(t => Terran.SiegeTankSieged(t) && t.visible && t.canAttack(u)))
     decide(true,  "Archon",     () => Protoss.Archon(u) && u.matchups.targetsInRange.exists(_.unitClass.attacksOrCastsOrDetectsOrTransports))
     decide(true,  "CoverFire",  () => u.unitClass.supportsAnchor && u.combatAllies.exists(ally => ! ally.loaded && ally.unitClass.isAnchor && u.matchups.threatDeepest.exists(enemy => u.canAttack(enemy) && ally.canAttack(enemy) && enemy.pixelsToGetInRange(ally) <= Math.min(32 * 8, 16 + u.pixelsToGetInRange(enemy)) && u.pixelDistanceEdge(ally) < 32 * 10)))
+    // Cover-fire hold (owner order 2026-12-31): ready and
+    // healthy beside our own defense building - the hull
+    // fights for the building instead of cycling retreats
+    // around it (BetaStar trace f8448). Roster: RetreatExceptions.
+    decide(true,  "CoverFireHold", () => RetreatExceptions.coverFireHold(u))
     decide(true,  "Berzerk",    () => With.frame < berzerkCutoff && u.isAny(Protoss.Zealot, IsSlowling) && ! u.team.exists(_.catchesGround) && u.matchups.threatDeepest.exists(td => Terran.Vulture(td) && td.matchups.targetNearest.exists(tn => td.pixelsToGetInRange(tn) < 32 && tn.unitClass == u.unitClass)))
     decide(true,  "Cloaked",    () => u.effectivelyCloaked && u.isAny(Terran.Wraith, Protoss.DarkTemplar) && ( ! Terran.Wraith(u) || u.energy > 10))
     decide(true,  "Cloakable",  () => Terran.Wraith(u) && Terran.WraithCloak() && u.energy >= 50  && u.matchups.groupVs.detectors.isEmpty)
@@ -230,7 +235,13 @@ object FightOrFlee extends Action {
     decide(false, "PvpFarWithdraw", () => {
       // Total main read (review fix): ourMain throws on baseless
       // maps; eager distance evaluation aborted UMS performs.
+      // Absolute block (owner order 2026-12-31): at board ASU
+      // 400+ with twenty combat units the withdraw never fires
+      // (BetaStar trace f18444: board 1000 after the foe went
+      // dark - reliable collapses to even-100 exactly then).
       if ( ! u.unitClass.isWarrior || ! With.enemies.exists(_.isProtoss)) false
+      else if (RetreatPenalties.pvpFarWithdrawBlockedApplies(
+          Information.Battles.Army.strengthUnits, PvZFightGate.combatUnits)) false
       else With.geography.mainBaseOrBuilding.exists(main =>
         RetreatPenalties.pvpFarWithdrawApplies(
           enemyIsProtoss = true,

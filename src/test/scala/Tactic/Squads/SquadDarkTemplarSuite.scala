@@ -147,4 +147,17 @@ class SquadDarkTemplarSuite extends AnyFunSuite {
     assert(SquadDarkTemplar.rotateTargets(targets, by = 3) == targets)
     assert(SquadDarkTemplar.rotateTargets(Seq.empty[String], by = 2).isEmpty)
   }
+
+  test("with no raid-worthy base known the DTs still march on the enemy main (owner order 2026-12-31)") {
+    // BetaStar trace f8938-10530: no base passed the raid
+    // filters (detector-guarded entrance), the squad lock never
+    // acquired, and the blade milled around our own main choke
+    // for ~1600 frames instead of walking to the enemy.
+    def fallback(raidWorthyBases: Int = 0, enemyMainKnown: Boolean = true): Boolean =
+      SquadDarkTemplar.raidFallbackApplies(raidWorthyBases, enemyMainKnown)
+    assert(fallback())
+    assert( ! fallback(raidWorthyBases = 1))
+    assert( ! fallback(raidWorthyBases = 3))
+    assert( ! fallback(enemyMainKnown = false))
+  }
 }

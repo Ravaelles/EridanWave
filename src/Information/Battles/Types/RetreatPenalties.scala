@@ -45,17 +45,39 @@ object RetreatPenalties {
     enemyIsProtoss && armyStrengthUnits <= pvpFarWithdrawMaxArmyStrengthUnits &&
       distToMainTiles >= pvpFarFromMainTiles
 
+  /** Far-withdraw absolute block floor, in display
+    * ArmyStrengthUnits (owner order 2026-12-31). */
+  val pvpFarWithdrawBlockMinArmyStrengthUnits: Double = 400.0
+
+  /** Far-withdraw absolute block army floor, in combat units. */
+  val pvpFarWithdrawBlockMinCombatUnits: Int = 20
+
+  /** Far-withdraw block kernel (pure numbers for the suite):
+    * at board ASU 400+ with twenty combat units the withdraw
+    * NEVER fires - the reliable read collapses to even-100
+    * exactly when a crushed foe goes dark (score floor), while
+    * the peak-aware board read still shows the crush. Display
+    * vintage is deliberate here (owner-watched number); the
+    * combat floor keeps it a midgame+ state. */
+  def pvpFarWithdrawBlockedApplies(displayArmyStrengthUnits: Double, combatUnits: Int): Boolean =
+    displayArmyStrengthUnits >= pvpFarWithdrawBlockMinArmyStrengthUnits &&
+      combatUnits >= pvpFarWithdrawBlockMinCombatUnits
+
   /** Forced-withdraw seam for a ground centroid (posture board):
     * PvP, live army strength, ground distance to our main heart. */
   def farWithdrawLive(centroid: Pixel): Boolean =
     // Total main read (review fix): ourMain throws on baseless maps
     // (the posture board is CherryVis-gated, so impact was skipped
     // board rows there - cheap to total-ize like its siblings).
-    With.geography.mainBaseOrBuilding.exists(main =>
-      pvpFarWithdrawApplies(
-        enemyIsProtoss = With.enemies.exists(_.isProtoss),
-        armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable,
-        distToMainTiles = centroid.tile.groundTiles(main.heart.center).toDouble))
+    // Board mirrors the decide gate (owner order 2026-12-31).
+    ! pvpFarWithdrawBlockedApplies(
+        Information.Battles.Army.strengthUnits,
+        With.units.ours.view.count(u => u.alive && u.unitClass.isWarrior)) &&
+      With.geography.mainBaseOrBuilding.exists(main =>
+        pvpFarWithdrawApplies(
+          enemyIsProtoss = With.enemies.exists(_.isProtoss),
+          armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable,
+          distToMainTiles = centroid.tile.groundTiles(main.heart.center).toDouble))
 
   /** All retreat penalties composed (pure flags for the suite):
     * the fight-evaluation multiplier after every matchup penalty.

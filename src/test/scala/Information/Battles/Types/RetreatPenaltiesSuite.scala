@@ -40,4 +40,21 @@ class RetreatPenaltiesSuite extends AnyFunSuite {
     assert( ! RetreatPenalties.pvpFarWithdrawApplies(enemyIsProtoss = true, armyStrengthUnits = 70.0, distToMainTiles = 39.9))
     assert( ! RetreatPenalties.pvpFarWithdrawApplies(enemyIsProtoss = false, armyStrengthUnits = 70.0, distToMainTiles = 80.0))
   }
+
+  test("far withdraw never fires at board ASU 400+ with twenty combat units (owner order 2026-12-31)") {
+    // BetaStar trace f18444-18556: board read 1000 (foe dark
+    // after defeat - reliable collapses to even-100 exactly
+    // when the foe vanishes) yet PvpFarWithdraw kept firing.
+    // At display ASU 400+ with a real army fielded, the
+    // withdraw is absolutely off.
+    def blocked(asu: Double = 400.0, combatUnits: Int = 20): Boolean =
+      RetreatPenalties.pvpFarWithdrawBlockedApplies(asu, combatUnits)
+    assert(RetreatPenalties.pvpFarWithdrawBlockMinArmyStrengthUnits == 400.0)
+    assert(RetreatPenalties.pvpFarWithdrawBlockMinCombatUnits == 20)
+    assert(blocked())
+    assert(blocked(asu = 1000.0, combatUnits = 40))
+    assert( ! blocked(asu = 399.9))
+    assert( ! blocked(combatUnits = 19))
+    assert( ! blocked(asu = 399.9, combatUnits = 19))
+  }
 }
