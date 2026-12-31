@@ -44,25 +44,17 @@ object RetreatExceptions {
     enemyIsTerran && combatUnits > pvtNaturalTankGuardMinCombatUnits &&
       nearestTankToNaturalChokeTiles < pvtNaturalTankGuardTiles
 
-  /** Strong-advance army floor: combat units at/above this
-    * with a strong reliable ASU do not retreat in the open
-    * field (owner order 2026-12-30). */
-  val strongAdvanceMinCombatUnits: Int = 15
-
-  /** Strong-advance ASU line: reliable ArmyStrengthUnits
-    * strictly above this reads as a strong army. */
-  val strongAdvanceMinArmyStrengthUnits: Double = 300.0
-
   /** Strong-advance static band, in edge tiles: farther than
     * this from the nearest enemy ground-defense building, no
-    * static field justifies a retreat. */
+    * static field justifies a retreat. Army-floor and ASU lines
+    * are ArmyStrength.strongAdvantage (single home, review fix). */
   val strongAdvanceStaticDistTiles: Double = 12.0
 
   /** Strong-advance kernel (pure numbers for the suite):
-    * big army, strong reliable ASU, clear of static defense -
-    * no retreat. */
+    * big army, strong reliable ASU (ArmyStrength.strongAdvantage),
+    * clear of static defense - no retreat. */
   def strongAdvanceApplies(combatUnits: Int, armyStrengthUnits: Double, nearestStaticTiles: Double): Boolean =
-    combatUnits >= strongAdvanceMinCombatUnits && armyStrengthUnits > strongAdvanceMinArmyStrengthUnits &&
+    Information.Battles.ArmyStrength.strongAdvantage(combatUnits, armyStrengthUnits) &&
       nearestStaticTiles > strongAdvanceStaticDistTiles
 
   /** Strong-advance seam: squad-uniform like the static
@@ -70,9 +62,9 @@ object RetreatExceptions {
     * combat counts) - one verdict per squad, so a strong army
     * never splits into retreating front and advancing rear. */
   def strongAdvanceHold(unit: FriendlyUnitInfo): Boolean = {
-    if (PvZFightGate.combatUnits < strongAdvanceMinCombatUnits) return false
-
-    if (Information.Battles.Army.strengthUnitsReliable <= strongAdvanceMinArmyStrengthUnits) return false
+    if ( ! Information.Battles.ArmyStrength.strongAdvantage(
+        combatUnits = PvZFightGate.combatUnits,
+        armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable)) return false
 
     val from = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
     strongAdvanceApplies(

@@ -79,24 +79,9 @@ object PvPWallIn extends BehaviorContract {
    */
   val fightShieldFloor: Int = 20
 
-  /** Kite band: at or below this many shields the chewer steps
-    * off while cooling (owner order). */
-  val kiteShields: Int = 30
-
-  /** Kite while this far from ready, in frames: stepping off with a hot gun wastes the volley. */
-  val kiteCooldownFrames: Int = 6
-
   /** Shields up to fight at all: below the floor the hull stands down. */
   def shieldsUp(shieldPoints: Int): Boolean =
     shieldPoints >= fightShieldFloor
-
-  /**
-   * Kite while cooling (pure flags for the suite, owner order): chewing
-   * with low shields and a cold gun plants volleys into the answer -
-   * step off instead, the way KiteAway spends movement, never fire.
-   */
-  def shouldKite(shieldPoints: Int, cooldownLeft: Int): Boolean =
-    shieldPoints <= kiteShields && cooldownLeft >= kiteCooldownFrames
 
   /**
    * Near-side chew (owner order): a piece closer to our main, by ground,
@@ -198,15 +183,6 @@ object PvPWallIn extends BehaviorContract {
   /** Foe too close (pure tiles for the suite). */
   def foeTooClose(distTiles: Double): Boolean =
     distTiles <= closeFoeTiles
-
-  /**
-   * Below the squad mean (pure numbers for the suite, owner
-   * order): this hull's health against the average of its own
-   * type in the squad. Attacked hulls below the mean kite off;
-   * at or above it they keep chewing with the line.
-   */
-  def belowSquadAverage(hp: Int, squadHp: Seq[Int]): Boolean =
-    squadHp.nonEmpty && hp.toDouble < squadHp.sum.toDouble / squadHp.size
 
   /** Kite-home choke radius, in tiles (owner order): at the wall
     * choke itself, a step-off heads for home, not sideways. */
@@ -338,14 +314,12 @@ object PvPWallIn extends BehaviorContract {
   def decide(
       underAttack: Boolean,
       edgeTilesToCannon: Double,
-      shields: Int,
       cooldownLeft: Int,
       canFight: Boolean,
       hittableWorker: Boolean,
       hittableWarrior: Boolean,
       pieceInRange: Boolean,
       wounded: Boolean,
-      belowMeanAttacked: Boolean,
       foeTooCloseNow: Boolean,
       shieldsUpNow: Boolean,
       insideTrigger: Boolean,
@@ -594,10 +568,7 @@ object PvPWallIn extends BehaviorContract {
     // are gathered above with the rest of the verdict inputs.)
     // Remaining gathers for the verdict (kite reference, quiet
     // creep readiness, chewable pieces in reach).
-    val squadDragoonHp = unit.squad.toSeq.flatMap(_.units.view
-      .filter(o => o.alive && Protoss.Dragoon(o)).map(_.totalHealth))
     val attacker = Maff.minBy(unit.matchups.threatsInRange)(unit.pixelDistanceEdge(_))
-    val belowMeanAttacked = unit.bwapiUnit.isUnderAttack && belowSquadAverage(unit.totalHealth, squadDragoonHp) && attacker.isDefined
     val nearestFoe = Maff.minBy(unit.matchups.threats.view.filter(t =>
       t.alive && t.unitClass.isWarrior && ! t.unitClass.isBuilding))(unit.pixelDistanceEdge(_))
     // Melee-close only (owner order): the kite-away trigger reads
@@ -651,14 +622,12 @@ object PvPWallIn extends BehaviorContract {
     val verdict = decide(
       underAttack = unit.bwapiUnit.isUnderAttack,
       edgeTilesToCannon = nearestCannonTiles,
-      shields = unit.shieldPoints,
       cooldownLeft = unit.cooldownLeft,
       canFight = unit.intent.canFight,
       hittableWorker = softestWorkerNow.isDefined,
       hittableWarrior = weakestFoeNow.isDefined,
       pieceInRange = chewable.exists(p => ! weakVsStatic || ! p.unitClass.isStaticDefense),
       wounded = wounded,
-      belowMeanAttacked = belowMeanAttacked,
       foeTooCloseNow = foeCloseNow,
       shieldsUpNow = shieldsUp(unit.shieldPoints),
       insideTrigger = nearestCannonTiles < cannonTriggerTiles,
@@ -696,8 +665,7 @@ object PvPWallIn extends BehaviorContract {
         // survival walks out of range.
         val cannon = nearestCannon.get
         unit.agent.act("PvPWallKite")
-        Commander.move(unit, cannon.pixel.project(unit.pixel,
-          unit.pixelDistanceCenter(cannon.pixel) + attackedStepBackTiles * 32.0).walkablePixel)
+        Commander.move(unit, WallIn.stepBackPixel(unit, cannon))
         true
       case Verdict.StepOutOfCannon =>
         // Cannon floor / weak static standoff (owner order):
@@ -711,17 +679,15 @@ object PvPWallIn extends BehaviorContract {
           else (nearestCannon.get, cannonStandTiles)
         val edgeNow = unit.pixelDistanceEdge(ref) * Maff.inv32
         unit.agent.act("PvPWallKite")
-        Commander.move(unit, ref.pixel.project(unit.pixel,
-          unit.pixelDistanceCenter(ref.pixel) + stepOutDelta(edgeNow, targetEdge) * 32.0).walkablePixel)
+        Commander.move(unit, WallIn.stepOffPixel(unit, ref, edgeNow, targetEdge))
         true
       case Verdict.KiteAway =>
 
-        // Kite away (owner order): wounded / cooling-low /
-        // below-mean-under-fire / pressed-close hulls step off
-        // the volley instead of trading - toward home at the
-        // choke itself (kite home), else radial off the
-        // reference foe; piece references keep the weak
-        // standoff distance. One executor for every trigger.
+        // Kite away (owner order): a hull pressed melee-close
+        // inside three tiles steps off the volley instead of
+        // trading - toward home at the choke itself (kite home),
+        // else radial off the reference foe; piece references
+        // keep the weak standoff distance.
         val kiteHome = kitesHome(
           unit.pixelDistanceCenter(chokePx) * Maff.inv32,
           groundFromMainTiles)
@@ -746,11 +712,7 @@ object PvPWallIn extends BehaviorContract {
           .orElse(weakestFoeNow.map(w => ("PvPWallUnits", w)))
           .orElse(Maff.minBy(chewable.view.filter(p => ! weakVsStatic || ! p.unitClass.isStaticDefense))(_.pixelDistanceCenter(centroid)).map(p => ("PvPWallBreach", p)))
         shot.exists { case (label, target) =>
-          unit.agent.toAttack = Some(target)
-          unit.agent.toAttackSource = "wall-in"
-          unit.agent.act(label)
-          Commander.attack(unit, target)
-          true
+          WallIn.claimAttack(unit, target, label)
         }
       case Verdict.CreepForward =>
         // Creep (owner order): nothing hittable - a creep step
@@ -765,7 +727,7 @@ object PvPWallIn extends BehaviorContract {
           e.alive && e.visible && ! e.flying && e.unitClass.isWarrior)
         Maff.minBy(groundFoes)(unit.pixelDistanceEdge(_)).exists(foe => {
           unit.agent.act("PvPWallCreep")
-          Commander.move(unit, unit.pixel.project(foe.pixel, creepStepTiles * 32.0).walkablePixel)
+          Commander.move(unit, WallIn.stepTowardPixel(unit, foe, creepStepTiles))
           true
         })
       case Verdict.Advance =>
@@ -781,12 +743,7 @@ object PvPWallIn extends BehaviorContract {
             t.pixelDistanceEdge(nearestCannon.get) * Maff.inv32 >= cannonStandTiles))(
           unit.pixelDistanceEdge(_))
         if (approachFoe.isDefined && unit.intent.canFight) {
-          approachFoe.foreach(w => {
-            unit.agent.toAttack = Some(w)
-            unit.agent.toAttackSource = "wall-in"
-            unit.agent.act("PvPWallApproach")
-            Commander.attack(unit, w)
-          })
+          approachFoe.foreach(w => WallIn.claimAttack(unit, w, "PvPWallApproach"))
           true
         } else {
 
@@ -817,7 +774,7 @@ object PvPWallIn extends BehaviorContract {
             if (unit.inRangeToAttack(piece)) Commander.attack(unit, piece)
             else if (unit.pixelDistanceEdge(piece) * Maff.inv32 < standTiles)
               Commander.move(unit, piece.pixel.project(unit.pixel, standTiles * 32.0).walkablePixel)
-            else Commander.move(unit, unit.pixel.project(piece.pixel, creepStepTiles * 32.0).walkablePixel)
+            else Commander.move(unit, WallIn.stepTowardPixel(unit, piece, creepStepTiles))
           } else {
             unit.agent.act("PvPWallBreach")
             Commander.attack(unit, piece)

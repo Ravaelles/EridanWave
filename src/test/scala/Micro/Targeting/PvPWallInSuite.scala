@@ -90,13 +90,6 @@ class PvPWallInSuite extends AnyFunSuite {
     assert( ! PvPWallIn.foeTooClose(distTiles = 3.1))
     assert(PvPWallIn.cannonTriggerTiles == 15.0)
     assert(PvPWallIn.cannonStandTiles == 7.3)
-    // Below the squad mean (owner order): strictly under the average
-    // of its own type in the squad - the lone hull never qualifies.
-    assert(PvPWallIn.belowSquadAverage(60, Seq(160, 160, 60)))
-    assert( ! PvPWallIn.belowSquadAverage(160, Seq(160, 160, 60)))
-    assert( ! PvPWallIn.belowSquadAverage(80, Seq(80)))
-    assert( ! PvPWallIn.belowSquadAverage(80, Seq.empty))
-    assert( ! PvPWallIn.belowSquadAverage(100, Seq(100, 100)))
     // Kite home (owner order): inside five tiles of the choke and
     // past fifteen ground tiles from main, step-offs head home;
     // at the choke edge or near main the radial step stands.
@@ -171,14 +164,12 @@ class PvPWallInSuite extends AnyFunSuite {
     def decide(
         underAttack: Boolean = false,
         edgeTiles: Double = 8.0,
-        shields: Int = 80,
         cooldown: Int = 0,
         canFight: Boolean = true,
         worker: Boolean = false,
         warrior: Boolean = false,
         pieceInRange: Boolean = false,
         wounded: Boolean = false,
-        belowMeanAttacked: Boolean = false,
         foeClose: Boolean = false,
         shieldsUpNow: Boolean = true,
         insideTrigger: Boolean = true,
@@ -188,8 +179,8 @@ class PvPWallInSuite extends AnyFunSuite {
         weakNearStatic: Boolean = false,
         hasAdvancePick: Boolean = true,
         groundTiles: Double = Double.PositiveInfinity): PvPWallIn.Verdict =
-      PvPWallIn.decide(underAttack, edgeTiles, shields, cooldown, canFight,
-        worker, warrior, pieceInRange, wounded, belowMeanAttacked, foeClose,
+      PvPWallIn.decide(underAttack, edgeTiles, cooldown, canFight,
+        worker, warrior, pieceInRange, wounded, foeClose,
         shieldsUpNow, insideTrigger, hasPieces, atParity, quietReady, weakNearStatic, hasAdvancePick, groundTiles)
 
     import PvPWallIn.Verdict._
@@ -198,13 +189,13 @@ class PvPWallInSuite extends AnyFunSuite {
     assert(decide(edgeTiles = 5.0, warrior = true) == StepOutOfCannon)
     assert(decide(edgeTiles = 7.3, warrior = true) == Shoot)
     // Kite-away only vs melee inside three tiles (owner order):
-    // wounded / below-mean / cooling-low reads alone stand and
-    // shoot - ranged victims are skipped, never kited from.
+    // the melee-close trigger alone decides it - wounded and
+    // cooling reads do not veto the step-off and never kite by
+    // themselves (ranged victims are skipped).
     assert(decide(warrior = true, wounded = true) == Shoot)
-    assert(decide(warrior = true, belowMeanAttacked = true) == Shoot)
-    assert(decide(pieceInRange = true, shields = 30, cooldown = 6) == Shoot)
+    assert(decide(pieceInRange = true, cooldown = 6) == Shoot)
     assert(decide(warrior = true, foeClose = true) == KiteAway)
-    assert(decide(pieceInRange = true, shields = 31, cooldown = 6) == Shoot)
+    assert(decide(warrior = true, foeClose = true, wounded = true, cooldown = 6) == KiteAway)
     // Kite zone (owner order, BetaStar): PvPWallKite only ever
     // fires deep - enemy cannon inside fifteen edge tiles AND
     // past fifty ground tiles from our main. Outside the zone the
@@ -293,10 +284,10 @@ class PvPWallInSuite extends AnyFunSuite {
 
   private def decideIdle(edgeTiles: Double, underAttack: Boolean = false): PvPWallIn.Verdict =
     PvPWallIn.decide(
-      underAttack = underAttack, edgeTilesToCannon = edgeTiles, shields = 10,
+      underAttack = underAttack, edgeTilesToCannon = edgeTiles,
       cooldownLeft = 0, canFight = true, hittableWorker = false,
       hittableWarrior = false, pieceInRange = false, wounded = false,
-      belowMeanAttacked = false, foeTooCloseNow = false, shieldsUpNow = false,
+      foeTooCloseNow = false, shieldsUpNow = false,
       insideTrigger = true, hasPieces = true, atParity = false,
       quietReady = false)
 
@@ -311,20 +302,12 @@ class PvPWallInSuite extends AnyFunSuite {
     assert(PvPWallIn.weakStandTiles(rangeTiles = 4.0) == 5.5)
   }
 
-  test("stripped hulls never grind, cooling low shields kite off") {
+  test("stripped hulls never grind") {
     // Owner order: pressing hard never means donating - below twenty
-    // shields the hull stands down, and at thirty or below with a
-    // gun six-plus frames cold it steps off the way KiteAway
-    // spends movement, never fire.
+    // shields the hull stands down instead of holding the wall.
     assert(PvPWallIn.fightShieldFloor == 20)
-    assert(PvPWallIn.kiteShields == 30)
-    assert(PvPWallIn.kiteCooldownFrames == 6)
     assert(PvPWallIn.shieldsUp(20))
     assert( ! PvPWallIn.shieldsUp(19))
-    assert(PvPWallIn.shouldKite(shieldPoints = 30, cooldownLeft = 6))
-    assert(PvPWallIn.shouldKite(shieldPoints = 0, cooldownLeft = 100))
-    assert( ! PvPWallIn.shouldKite(shieldPoints = 31, cooldownLeft = 6))
-    assert( ! PvPWallIn.shouldKite(shieldPoints = 30, cooldownLeft = 5))
   }
 
   test("the line chews toward home, never past the guns") {

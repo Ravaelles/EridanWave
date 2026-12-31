@@ -64,8 +64,6 @@ object FormationExempt {
   // hull, reset per game via CherryVis.initialize.
   private val vultureLatch = new Latch
 
-  def reset(): Unit = vultureLatch.reset()
-
   /** Vulture-only ban seam (owner order 2026-12-30, latched
     * review fix): a ground warrior (Reavers excluded - their
     * backline formation stands) whose land combat enemies

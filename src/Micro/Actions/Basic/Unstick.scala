@@ -1,6 +1,7 @@
 package Micro.Actions.Basic
 
 import Lifecycle.With
+import Utilities.FrameLatch
 import Micro.Actions.Action
 import Micro.Agency.Commander
 import ProxyBwapi.Races.Protoss
@@ -33,18 +34,16 @@ object Unstick extends Action {
   def unstickCooldownReady(framesSinceLastUnstick: Int): Boolean =
     framesSinceLastUnstick >= unstickCooldownFrames
 
-  private val lastUnstickFrameByUnit = scala.collection.mutable.HashMap.empty[Int, Int]
-
-  /** Per-game reset (review fix): wired into CherryVis.initialize
-    * with the other memos - stamps from a previous game in one
-    * JVM must not gate new hulls (ids recycle across games). */
-  def reset(): Unit = lastUnstickFrameByUnit.clear()
+  // Per-hull stamp through the shared FrameLatch (review fix: one
+  // home with Latch's per-game lifecycle, cleared by
+  // Latches.resetAll in CherryVis.initialize - no fresh map).
+  private val unstickStamps = new FrameLatch
 
   /** Frames since this hull's last Unstick (seam): never-fired
     * and frame-restart (a stored stamp from a previous game in
     * this JVM reads as never) both report ready. */
   private def framesSinceLastUnstick(unit: FriendlyUnitInfo): Int =
-    lastUnstickFrameByUnit.get(unit.id) match {
+    unstickStamps.last(unit.id) match {
       case Some(last) => framesSinceUnstickStamp(last, With.frame)
       case _ => Int.MaxValue
     }
@@ -110,7 +109,7 @@ object Unstick extends Action {
   )
   
   override protected def perform(unit: FriendlyUnitInfo): Unit = {
-    lastUnstickFrameByUnit(unit.id) = With.frame
+    unstickStamps.stamp(unit.id, With.frame)
     Commander.stop(unit)
   }
 }

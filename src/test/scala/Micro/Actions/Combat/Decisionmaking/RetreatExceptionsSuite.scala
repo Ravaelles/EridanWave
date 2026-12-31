@@ -30,14 +30,17 @@ class RetreatExceptionsSuite extends AnyFunSuite {
     // band the standoff/judgment verdicts own the hull again.
     def banned(combatUnits: Int = 15, armyStrengthUnits: Double = 301.0, nearestStaticTiles: Double = 13.0): Boolean =
       RetreatExceptions.strongAdvanceApplies(combatUnits, armyStrengthUnits, nearestStaticTiles)
-    assert(RetreatExceptions.strongAdvanceMinCombatUnits == 15)
-    assert(RetreatExceptions.strongAdvanceMinArmyStrengthUnits == 300.0)
+    // Army floor and ASU line come from ArmyStrength.strongAdvantage
+    // (single home, review fix): same 15 / 300 flips as the global
+    // gate, inclusive at 300. Only the static band lives here.
+    assert(Information.Battles.ArmyStrength.strongAdvantageMinCombatUnits == 15)
+    assert(Information.Battles.ArmyStrength.strongAdvantageMinArmyStrengthUnits == 300.0)
     assert(RetreatExceptions.strongAdvanceStaticDistTiles == 12.0)
     assert(banned())
     assert(banned(combatUnits = 40, armyStrengthUnits = 1000.0, nearestStaticTiles = Double.PositiveInfinity))
     assert(banned(nearestStaticTiles = 12.01))
+    assert(banned(armyStrengthUnits = 300.0))
     assert( ! banned(combatUnits = 14))
-    assert( ! banned(armyStrengthUnits = 300.0))
     assert( ! banned(armyStrengthUnits = 299.9))
     assert( ! banned(nearestStaticTiles = 12.0))
     assert( ! banned(nearestStaticTiles = 5.0))

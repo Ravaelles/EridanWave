@@ -235,20 +235,32 @@ object PvTWallIn extends BehaviorContract {
       t.alive && t.likelyStillThere && Terran.SiegeTankSieged(t) &&
         tankEndsMission(TerranWallIn.distToChokeTiles(t.pixel, choke)))
 
+  // Per-frame memo (review fix): the latch vote depends on game
+  // state only, not the hull, so the scans run once per frame
+  // however many dragoons ask (frame restarts every game, so a
+  // stale stamp never matches the next game's early frames).
+  private var latchedFrame: Int = Int.MinValue
+  private var latchedIndexes: Seq[Int] = Seq.empty
+
   /** Latch both chokes this frame; the latched indexes (also
     * the per-frame vote active()/check() share - peek reads
     * after this never re-vote). */
-  def latchedChokeIndexes(): Seq[Int] =
-    wallChokes.flatMap { case (index, choke) =>
-      val pieces = piecesAt(choke)
-      if (missionLatched(
-            chokeIndex = index,
-            buildingCount = pieces.size,
-            depotNear = pieces.exists(Terran.SupplyDepot(_)),
-            raxNear = pieces.exists(Terran.Barracks(_)),
-            tankNear = tankNear(choke))) Some(index)
-      else None
+  def latchedChokeIndexes(): Seq[Int] = {
+    if (latchedFrame != With.frame) {
+      latchedFrame = With.frame
+      latchedIndexes = wallChokes.flatMap { case (index, choke) =>
+        val pieces = piecesAt(choke)
+        if (missionLatched(
+              chokeIndex = index,
+              buildingCount = pieces.size,
+              depotNear = pieces.exists(Terran.SupplyDepot(_)),
+              raxNear = pieces.exists(Terran.Barracks(_)),
+              tankNear = tankNear(choke))) Some(index)
+        else None
+      }
     }
+    latchedIndexes
+  }
 
   /** Pieces of the currently latched chokes (peek only - the
     * vote happened in latchedChokeIndexes this frame). */
@@ -266,7 +278,9 @@ object PvTWallIn extends BehaviorContract {
     * rule declined must not be re-designated by the fallback
     * breach - Combat owns the frame. Peek only, no vote. */
   def latchedFor(unit: FriendlyUnitInfo): Boolean = {
-    if ( ! Protoss.Dragoon(unit)) false
+    // Same guards as check(): a flying/loaded hull never voted the
+    // latch this frame, so its peek could read a stale hold.
+    if ( ! Protoss.Dragoon(unit) || unit.flying || unit.loaded || ! With.enemies.exists(_.isTerran)) false
     else {
       val pieces = latchedPieces()
       pieces.nonEmpty && Maff.minBy(pieces)(unit.pixelDistanceEdge(_))
@@ -352,15 +366,12 @@ object PvTWallIn extends BehaviorContract {
       case Verdict.StepBackAttacked =>
         val bunker = Maff.minBy(bunkers)(unit.pixelDistanceEdge(_)).get
         unit.agent.act("PvTWallKite")
-        Commander.move(unit, bunker.pixel.project(unit.pixel,
-          unit.pixelDistanceCenter(bunker.pixel) + PvPWallIn.attackedStepBackTiles * 32.0).walkablePixel)
+        Commander.move(unit, WallIn.stepBackPixel(unit, bunker))
         true
       case Verdict.StepOutOfBunker =>
         val bunker = Maff.minBy(bunkers)(unit.pixelDistanceEdge(_)).get
         unit.agent.act("PvTWallKite")
-        Commander.move(unit, bunker.pixel.project(unit.pixel,
-          unit.pixelDistanceCenter(bunker.pixel) +
-            PvPWallIn.stepOutDelta(nearestBunkerTiles, bunkerStandTiles) * 32.0).walkablePixel)
+        Commander.move(unit, WallIn.stepOffPixel(unit, bunker, nearestBunkerTiles, bunkerStandTiles))
         true
       case Verdict.KiteAway =>
         val attacker = Maff.minBy(unit.matchups.threatsInRange)(unit.pixelDistanceEdge(_))
@@ -378,28 +389,18 @@ object PvTWallIn extends BehaviorContract {
           .orElse(unitInRange.map(u => ("PvTWallUnits", u)))
           .orElse(Maff.minBy(chewable)(_.pixelDistanceCenter(centroid)).map(p => ("PvTWallBreach", p)))
         shot.exists { case (label, target) =>
-          unit.agent.toAttack = Some(target)
-          unit.agent.toAttackSource = "wall-in"
-          unit.agent.act(label)
-          Commander.attack(unit, target)
-          true
+          WallIn.claimAttack(unit, target, label)
         }
       case Verdict.CreepForward =>
         val groundFoes = pieces.view ++ With.units.enemy.view.filter(e =>
           e.alive && e.visible && ! e.flying && e.unitClass.isWarrior)
         Maff.minBy(groundFoes)(unit.pixelDistanceEdge(_)).exists(foe => {
           unit.agent.act("PvTWallCreep")
-          Commander.move(unit, unit.pixel.project(foe.pixel, PvPWallIn.creepStepTiles * 32.0).walkablePixel)
+          Commander.move(unit, WallIn.stepTowardPixel(unit, foe, PvPWallIn.creepStepTiles))
           true
         })
       case Verdict.Advance =>
-        advancePick.exists(piece => {
-          unit.agent.toAttack = Some(piece)
-          unit.agent.toAttackSource = "wall-in"
-          unit.agent.act("PvTWallBreach")
-          Commander.attack(unit, piece)
-          true
-        })
+        advancePick.exists(piece => WallIn.claimAttack(unit, piece, "PvTWallBreach"))
     }
   }
 }

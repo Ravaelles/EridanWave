@@ -1,7 +1,9 @@
 package Micro.Targeting
 
+import Mathematics.Points.Pixel
 import Micro.Actions.{BehaviorContract, UnitControl}
-import ProxyBwapi.UnitInfo.FriendlyUnitInfo
+import Micro.Agency.Commander
+import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 
 /**
  * Wall-in wrapper (owner order): THE one entry for breaking a
@@ -31,6 +33,34 @@ object WallIn extends BehaviorContract {
   def enterCondition(unit: FriendlyUnitInfo): Boolean = true
 
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
+
+  /** Shared wall step-off destination (pure pixels): step away from
+    * the reference hull to `targetEdgeTiles` (never less than one
+    * full kite tile, PvPWallIn.stepOutDelta) - the shape both wall
+    * missions use for their stand-floor step-out. */
+  def stepOffPixel(unit: FriendlyUnitInfo, ref: UnitInfo, edgeNowTiles: Double, targetEdgeTiles: Double): Pixel =
+    ref.pixel.project(unit.pixel,
+      unit.pixelDistanceCenter(ref.pixel) + PvPWallIn.stepOutDelta(edgeNowTiles, targetEdgeTiles) * 32.0).walkablePixel
+
+  /** Shared attacked step-back destination (pure pixels): a full kite
+    * tile past the reference center - both missions' survival floor. */
+  def stepBackPixel(unit: FriendlyUnitInfo, ref: UnitInfo): Pixel =
+    ref.pixel.project(unit.pixel,
+      unit.pixelDistanceCenter(ref.pixel) + PvPWallIn.attackedStepBackTiles * 32.0).walkablePixel
+
+  /** Shared wall creep step (pure pixels): `stepTiles` from the hull on
+    * the bearing to the foe. */
+  def stepTowardPixel(unit: FriendlyUnitInfo, foe: UnitInfo, stepTiles: Double): Pixel =
+    unit.pixel.project(foe.pixel, stepTiles * 32.0).walkablePixel
+
+  /** Shared wall attack claim: designation plus the concrete act leg. */
+  def claimAttack(unit: FriendlyUnitInfo, target: UnitInfo, label: String): Boolean = {
+    unit.agent.toAttack = Some(target)
+    unit.agent.toAttackSource = "wall-in"
+    unit.agent.act(label)
+    Commander.attack(unit, target)
+    true
+  }
 
   def act(unit: FriendlyUnitInfo): UnitControl = {
     // Readiness gate (review fix): Action.act and tryDodge skip

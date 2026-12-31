@@ -39,12 +39,36 @@ final class Latch {
   Latches.register(this)
 }
 
+/**
+ * Per-key frame stamp (no game access): the cooldown twin of Latch. Keys are
+ * usually unit ids, which restart every game, so every store registers itself
+ * and is cleared once per game by `Latches.resetAll()`.
+ */
+final class FrameLatch {
+
+  private val stamps = new mutable.HashMap[Int, Int]()
+
+  def last(key: Int): Option[Int] = stamps.get(key)
+
+  def stamp(key: Int, frame: Int): Unit = stamps.put(key, frame)
+
+  def reset(): Unit = stamps.clear()
+
+  Latches.register(this)
+}
+
 object Latches {
 
   private val all = mutable.ArrayBuffer[Latch]()
+  private val frames = mutable.ArrayBuffer[FrameLatch]()
 
   private[Utilities] def register(latch: Latch): Unit = all += latch
 
+  private[Utilities] def register(latch: FrameLatch): Unit = frames += latch
+
   /** Unit ids restart every game, so stale holds never cross a game boundary. */
-  def resetAll(): Unit = all.foreach(_.reset())
+  def resetAll(): Unit = {
+    all.foreach(_.reset())
+    frames.foreach(_.reset())
+  }
 }
