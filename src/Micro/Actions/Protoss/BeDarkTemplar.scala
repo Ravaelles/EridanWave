@@ -376,7 +376,7 @@ object BeDarkTemplar extends Action with UnitBehavior {
     * eyes; unfinished buildings do not detect yet. */
   private def detectorPool(unit: FriendlyUnitInfo): Seq[UnitInfo] =
     unit.matchups.groupVs.detectors.filter(d =>
-      (d.likelyStillThere || (Zerg.Overlord(d) && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen)))) &&
+      (d.likelyStillThere || (Zerg.Overlord(d) && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen), unit.shields()))) &&
         !Terran.SpiderMine(d) && !DarkTemplarEvade.isUnfinished(d.complete)).toSeq
 
   private def evadeDetector(unit: FriendlyUnitInfo): Boolean = {
@@ -400,9 +400,17 @@ object BeDarkTemplar extends Action with UnitBehavior {
     // Latched, nearest detector only: the latch is per-unit state, so one
     // call per frame keeps it consistent. Fleeing the nearest is the
     // right move in the common single-Overlord case anyway.
-    Maff.minBy(detectorPool(unit))(unit.pixelDistanceEdge(_)).exists(detector =>
-      DarkTemplarEvade.evadeLatched(unit.id, unit.pixelDistanceEdge(detector), detector.sightPixels.toDouble) &&
-        fleeAway(unit, detector.pixel, "DarkTemplarEvade"))
+    Maff.minBy(detectorPool(unit))(unit.pixelDistanceEdge(_)).exists(detector => {
+      // Wounded overlord berth (owner order 2026-12-31): a
+      // shield-battered blade keeps the wound-scaled bonus
+      // distance from remembered overlords - the latch band
+      // and the flee destination both widen by it.
+      val overlordExtraTiles = if (Zerg.Overlord(detector))
+        DarkTemplarEvade.overlordEvadeExtraTiles(unit.shields(), unit.woundPercentBonus(0.0, 7.0))
+      else 0.0
+      DarkTemplarEvade.evadeLatched(unit.id, unit.pixelDistanceEdge(detector), detector.sightPixels.toDouble, overlordExtraTiles) &&
+        fleeAway(unit, detector.pixel, "DarkTemplarEvade", overlordExtraTiles * 32.0)
+    })
   }
 
   /**
@@ -505,10 +513,10 @@ object BeDarkTemplar extends Action with UnitBehavior {
    * frame. Five tiles minimum (owner order), wound-scaled up to three
    * more - a real retreat, never a step to the next re-engagement.
    */
-  private def fleeAway(unit: FriendlyUnitInfo, threatPixel: Pixel, label: String): Boolean = {
+  private def fleeAway(unit: FriendlyUnitInfo, threatPixel: Pixel, label: String, extraMarginPx: Double = 0.0): Boolean = {
     unit.agent.toAttack = None
     unit.agent.act(label)
-    val woundMarginPx = DarkTemplarEvade.woundEscapeMarginTiles(unit.totalHealth, unit.unitClass.maxTotalHealth) * 32.0
+    val woundMarginPx = DarkTemplarEvade.woundEscapeMarginTiles(unit.totalHealth, unit.unitClass.maxTotalHealth) * 32.0 + extraMarginPx
     var away = unit.pixel.project(threatPixel, -(5.0 * 32.0 + woundMarginPx))
     // Never flee onto another gun: if the destination lands inside any
     // completed cannon's keep-out ring, recompute it from the CLUSTER

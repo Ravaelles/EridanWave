@@ -47,9 +47,27 @@ object DarkTemplarEvade {
    */
   val overlordMemoryFrames: Int = Seconds(15)()
 
+  /** Wounded-blade overlord memory, in frames (owner order
+    * 2026-12-31): a shield-battered Templar (shields at or
+    * under the line below) remembers overlords twenty seconds
+    * back - fogged eyes at fifteen-to-twenty seconds killed
+    * blades that walked their ground blind. */
+  val overlordWoundedMemoryFrames: Int = Seconds(20)()
+
+  /** Shield line for the wounded overlord rules, in shield
+    * points (owner order 2026-12-31). */
+  val overlordAvoidMaxShields: Int = 20
+
   /** A non-visible overlord seen inside the window still owns the ground. */
-  def remembersOverlord(visible: Boolean, framesSinceSeen: Int): Boolean =
-    !visible && framesSinceSeen <= overlordMemoryFrames
+  def remembersOverlord(visible: Boolean, framesSinceSeen: Int, shields: Int): Boolean =
+    !visible && framesSinceSeen <=
+      (if (shields <= overlordAvoidMaxShields) overlordWoundedMemoryFrames else overlordMemoryFrames)
+
+  /** Wounded overlord evade extra (pure tiles for the suite):
+    * the seam feeds unit.woundPercentBonus(0, 7); healthy
+    * blades pay no extra distance. */
+  def overlordEvadeExtraTiles(shields: Int, woundBonusTiles: Double): Double =
+    if (shields <= overlordAvoidMaxShields) woundBonusTiles else 0.0
 
   /**
    * Unfinished (pure completion flag for the suite, owner order,
@@ -122,12 +140,12 @@ object DarkTemplarEvade {
 
   def reset(): Unit = evading.reset()
 
-  def evadeLatched(unitId: Int, distPixels: Double, sightPixels: Double): Boolean =
+  def evadeLatched(unitId: Int, distPixels: Double, sightPixels: Double, extraTiles: Double = 0.0): Boolean =
     evading(
       unitId,
-      fires    = shouldEvade(distPixels, sightPixels),
-      releases = distPixels > evadeReleasePixels(sightPixels),
-      initial  = shouldEvade(distPixels, sightPixels))
+      fires    = distPixels < evadeRadiusPixels(sightPixels) + extraTiles * 32.0,
+      releases = distPixels > evadeReleasePixels(sightPixels) + extraTiles * 32.0,
+      initial  = distPixels < evadeRadiusPixels(sightPixels) + extraTiles * 32.0)
 
   /**
    * Covered-target filter (pure pixels for the suite): a hunt target

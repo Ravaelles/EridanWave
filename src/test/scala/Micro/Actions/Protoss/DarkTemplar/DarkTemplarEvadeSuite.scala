@@ -48,10 +48,37 @@ class DarkTemplarEvadeSuite extends AnyFunSuite {
   }
 
   test("overlords are remembered fifteen seconds back, not just when seen") {
-    assert(DarkTemplarEvade.remembersOverlord(visible = false, framesSinceSeen = 0))
-    assert(DarkTemplarEvade.remembersOverlord(visible = false, framesSinceSeen = 360))
-    assert(!DarkTemplarEvade.remembersOverlord(visible = false, framesSinceSeen = 361))
-    assert(!DarkTemplarEvade.remembersOverlord(visible = true, framesSinceSeen = 0))
+    assert(DarkTemplarEvade.remembersOverlord(visible = false, framesSinceSeen = 0, shields = 40))
+    assert(DarkTemplarEvade.remembersOverlord(visible = false, framesSinceSeen = 360, shields = 40))
+    assert(!DarkTemplarEvade.remembersOverlord(visible = false, framesSinceSeen = 361, shields = 40))
+    assert(!DarkTemplarEvade.remembersOverlord(visible = true, framesSinceSeen = 0, shields = 40))
+  }
+
+  test("a shield-battered blade remembers overlords twenty seconds back (owner order 2026-12-31)") {
+    // DTs died walking into fogged Overlords whose last sighting
+    // was 15-20s old. At shields<=20 the memory window widens
+    // to twenty seconds; the extra evade distance rides the
+    // woundPercentBonus(0,7) the seam feeds in.
+    assert(DarkTemplarEvade.overlordAvoidMaxShields == 20)
+    assert(DarkTemplarEvade.overlordWoundedMemoryFrames == 480)
+    assert(DarkTemplarEvade.remembersOverlord(visible = false, framesSinceSeen = 480, shields = 20))
+    assert(!DarkTemplarEvade.remembersOverlord(visible = false, framesSinceSeen = 481, shields = 20))
+    assert(!DarkTemplarEvade.remembersOverlord(visible = false, framesSinceSeen = 480, shields = 21))
+    assert(!DarkTemplarEvade.remembersOverlord(visible = true, framesSinceSeen = 0, shields = 20))
+    assert(DarkTemplarEvade.overlordEvadeExtraTiles(shields = 20, woundBonusTiles = 5.0) == 5.0)
+    assert(DarkTemplarEvade.overlordEvadeExtraTiles(shields = 0, woundBonusTiles = 7.0) == 7.0)
+    assert(DarkTemplarEvade.overlordEvadeExtraTiles(shields = 21, woundBonusTiles = 5.0) == 0.0)
+  }
+
+  test("the evade latch widens by the overlord extra tiles while it holds") {
+    DarkTemplarEvade.reset()
+    val sight = 256.0
+    val extraPx = 7.0 * 32.0
+    val enter = DarkTemplarEvade.evadeRadiusPixels(sight) + extraPx
+    val release = DarkTemplarEvade.evadeReleasePixels(sight) + extraPx
+    assert(DarkTemplarEvade.evadeLatched(3, enter - 1.0, sight, extraTiles = 7.0))
+    assert(DarkTemplarEvade.evadeLatched(3, enter + 1.0, sight, extraTiles = 7.0))
+    assert(!DarkTemplarEvade.evadeLatched(3, release + 1.0, sight, extraTiles = 7.0))
   }
 
   test("guns outrank eyes inside thirteen tiles") {
