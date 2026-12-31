@@ -612,4 +612,26 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! fwd(eval = 1.5))
     assert( ! fwd(dist = Double.PositiveInfinity))
   }
+
+  test("dress requirement shrinks with army strength: max(10, 85 - sqrt(ASU)) (owner order 2026-12-31)") {
+    // Steamhammer trace f10067+: at board ASU 369 the pack
+    // cycled AttackWalk/WalkToSlot dressing instead of
+    // fighting. The dressed-percent bar the hold waits for
+    // now scales down with measured strength.
+    assert(Math.abs(Combat.dressPercentRequired(0.0) - 85.0) < 1e-9)
+    assert(Math.abs(Combat.dressPercentRequired(100.0) - 75.0) < 1e-9)
+    assert(Math.abs(Combat.dressPercentRequired(369.0) - (85.0 - math.sqrt(369.0))) < 1e-9)
+    assert(Math.abs(Combat.dressPercentRequired(5625.0) - 10.0) < 1e-9)
+    assert(Math.abs(Combat.dressPercentRequired(10000.0) - 10.0) < 1e-9)
+    assert(Math.abs(Combat.dressPercentRequired(-50.0) - 85.0) < 1e-9)
+  }
+
+  test("the pack reads dressed at the required percentile, not the median") {
+    val dists = Seq(10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0)
+    assert(Combat.packDressedPercentileApplies(dists, requiredPercent = 60.0, deadbandPx = 64.0))
+    assert( ! Combat.packDressedPercentileApplies(dists, requiredPercent = 85.0, deadbandPx = 64.0))
+    assert(Combat.packDressedPercentileApplies(dists, requiredPercent = 10.0, deadbandPx = 64.0))
+    assert(Combat.packDressedPercentileApplies(Seq.empty, requiredPercent = 85.0, deadbandPx = 64.0))
+    assert(Combat.packDressedPercentileApplies(Seq.fill(10)(32.0), requiredPercent = 85.0, deadbandPx = 64.0))
+  }
 }

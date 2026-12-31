@@ -205,16 +205,22 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         e.alive && e.likelyStillThere && e.unitClass.attacksGround && e.canAttack(unit) &&
           unit.pixelDistanceEdge(e) <= FightOrFlee.crushRetreatReleaseTiles * 32.0),
       combatEval = unit.combatEval())
-  // Pack dressed read (owner order 2026-12-29): median station
-  // distance over the squad's living warriors inside the slot
-  // deadband - the state the state-based dressing hold waits
-  // for. Squads with fewer than three slotted warriors read
-  // dressed (duels and fragments hold nothing).
+  // Pack dressed read (owner order 2026-12-29, scaled
+  // 2026-12-31): the required dressed share of the squad
+  // shrinks with measured army strength (dressPercentRequired)
+  // - at ASU 369 the pack no longer waits for near-total
+  // dressing before fighting (Steamhammer trace f10067+:
+  // AttackWalk<->WalkToSlot dressing cycles at crushing
+  // advantage). Squads with fewer than three slotted warriors
+  // read dressed (duels and fragments hold nothing).
   protected def packDressedNow        : Boolean = {
     val dists = unit.squad.map(s => s.units.view
       .filter(u => u.alive && u.unitClass.isWarrior)
       .flatMap(u => u.agent.station.pixel.map(p => u.pixelDistanceCenter(p))).toSeq.sorted).getOrElse(Seq.empty)
-    dists.size < 3 || dists(dists.size / 2) <= Combat.walkSlotDeadbandPx
+    dists.size < 3 || Combat.packDressedPercentileApplies(
+      dists,
+      Combat.dressPercentRequired(Information.Battles.Army.strengthUnitsReliable),
+      Combat.walkSlotDeadbandPx)
   }
   // Weaker-army hold (owner order 2026-12-28): local skim deficit
   // reads the same battle sums - the pack holds its formation
@@ -407,7 +413,17 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           shouldFight = unit.agent.shouldFight,
           currentTargetIsBuilding = unit.agent.toAttack.exists(_.unitClass.isBuilding),
           combatUnitInRange = unit.matchups.targetsInRange.exists(t =>
-            ! t.isWorker && ! t.unitClass.isBuilding && t.canAttack(unit))))
+            ! t.isWorker && ! t.unitClass.isBuilding && t.canAttack(unit))) ||
+        // Weak-army static ban (owner order 2026-12-31): a
+        // zealot already shelling a Sunken/Cannon/Creep drops
+        // it while ASU<=130 and local eval<=3 - re-pick lands
+        // on workers/combat through the gated band.
+        Target.zealotStaticBanInterruptApplies(
+          isZealot = Protoss.Zealot(unit),
+          currentTargetIsPriorityStatic = unit.agent.toAttack.exists(t =>
+            t.isAny(Zerg.SunkenColony, Protoss.PhotonCannon, Zerg.CreepColony)),
+          armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable,
+          combatEval = unit.combatEval()))
       Target.choose(unit)
 
     // No re-pick here (review fix 2026-12-26): rewriting the intent
@@ -1474,11 +1490,15 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         // the dragoon ball until a dragoon actually engages -
         // no solo charges into fire while the guns reposition.
         reposition()
-      } else if ((pushThrough || ((localSkimBehind || slowApproachNow || slotHoldUntilContactNow) && unit.formationEngage.isDefined)) && ! buildingBreak && ! Superiority.crushFormation) {
+      } else if ((pushThrough || ((localSkimBehind || slowApproachNow || slotHoldUntilContactNow) && unit.formationEngage.isDefined)) && ! buildingBreak && ! Superiority.crushFormation && ! Superiority.strongAdvantage) {
         // Weaker-army hold rides the same slot pull (owner order
         // 2026-12-28): locally behind, hulls dress to formation
         // slots and fire from them, letting the enemy close -
         // no attack-order charges into a stronger force.
+        // Strong advantage breaks the pull (owner order
+        // 2026-12-31, Steamhammer f10067+: at ASU 369 hulls
+        // cycled AttackWalk dressing instead of fighting -
+        // measured superiority charges, dressing is for equals).
         travelToStation()
       } else if (assembling && group.groupUnits.size > 1) {
         unit.agent.act("Assemble")
@@ -1638,6 +1658,28 @@ object Combat {
                             packDressed: Boolean, stateBasedHold: Boolean): Boolean =
     hasFormation && ! packEngagedLatched && ! targetInRange && ! locallyOutmatched &&
       (frame < formationDressFrames || (stateBasedHold && ! packDressed))
+
+  /** Dressed-share requirement (pure numbers for the suite,
+    * owner order 2026-12-31): percent of slotted warriors
+    * that must sit inside the slot deadband before the pack
+    * counts dressed - max(10, 85 - sqrt(ASU)): even armies
+    * wait for near-total dressing, crushes barely wait. */
+  def dressPercentRequired(armyStrengthUnits: Double): Double =
+    math.max(10.0, 85.0 - math.sqrt(math.max(0.0, armyStrengthUnits)))
+
+  /** Percentile dressed read (pure sorted pixels for the
+    * suite): the required-percentile station distance sits
+    * inside the deadband. Index math: ceil(percent * n) - 1,
+    * clamped into [0, n-1]; fewer than three slotted warriors
+    * never reach here (the seam reads them dressed). */
+  def packDressedPercentileApplies(sortedStationDistsPx: Seq[Double], requiredPercent: Double, deadbandPx: Double): Boolean = {
+    if (sortedStationDistsPx.isEmpty) true
+    else {
+      val idx = math.min(sortedStationDistsPx.size - 1,
+        math.max(0, math.ceil(requiredPercent / 100.0 * sortedStationDistsPx.size).toInt - 1))
+      sortedStationDistsPx(idx) <= deadbandPx
+    }
+  }
 
   /** State-based dressing hold switch (owner order 2026-12-29,
     * A/B arm): exact "1" extends the dressing window past the

@@ -62,6 +62,7 @@ object PvZFightGate {
   // STRENGTH predicate - it exists only so weakness gates hold off.
   private var memoStrengthUnitsFloored: Double = 100.0
   private var memoDarkTemplars: Int = 0
+  private var memoDragoons: Int = 0
   private var memoEnemyObservers: Int = 0
   private var memoEnemyProtoss: Boolean = false
   private var memoPvpFires: Boolean = false
@@ -72,6 +73,7 @@ object PvZFightGate {
   def resetMemo(): Unit = {
     memoFrame = Int.MinValue
     memoCombatUnits = 0
+    memoDragoons = 0
     memoArmyStrengthUnits = 100.0
     memoStrengthUnitsFloored = 100.0
     memoPvpFires = false
@@ -90,6 +92,7 @@ object PvZFightGate {
       memoArmyStrengthUnits = Army.strengthUnitsOrInfinity
       memoStrengthUnitsFloored = Army.strengthUnitsReliable
       memoDarkTemplars = With.units.ours.count(u => u.alive && Protoss.DarkTemplar(u))
+      memoDragoons = With.units.ours.count(u => u.alive && Protoss.Dragoon(u))
       memoEnemyObservers = With.units.enemy.count(e => e.alive && e.likelyStillThere && Protoss.Observer(e))
       memoEnemyProtoss = With.enemies.exists(_.isProtoss)
       val (fires, releases) = firesAndReleases(
@@ -153,6 +156,13 @@ object PvZFightGate {
   def combatUnits: Int = {
     rollMemo()
     memoCombatUnits
+  }
+
+  /** Dragoon share of combat units (memoized inputs; the
+    * static-retreat composition verdict reads it). */
+  def dragoonShare: Double = {
+    rollMemo()
+    if (memoCombatUnits <= 0) 0.0 else memoDragoons.toDouble / memoCombatUnits.toDouble
   }
 
   /** DT pressure (owner order 2026-12-27): PvP, 2+ own Dark

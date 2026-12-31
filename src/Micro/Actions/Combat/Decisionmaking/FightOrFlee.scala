@@ -227,6 +227,15 @@ object FightOrFlee extends Action {
       enemyIsProtoss = With.enemies.exists(_.isProtoss),
       enemyIsZerg = With.enemies.exists(_.isZerg)))
 
+    // Zealot static retreat (owner order 2026-12-31): under
+    // the weak-army static ban (ASU<=130, eval<=3) near a
+    // priority static, a dragoon-poor pack (<40% dragoons)
+    // retreats - zealots cannot shoot back through the
+    // ranged fire screening the statics. At forty percent
+    // dragoons the army contains instead (band stands down,
+    // the re-pick owns the non-static target).
+    decide(false, "ZealotStaticRetreat", () => zealotStaticRetreat(u))
+
     // PvP far withdraw (owner order 2026-12-24, RetreatPenalties):
     // weak army (ASU <= 110) this far from main does not trade -
     // it leaves. Sits after the hard gates (static commit,
@@ -315,6 +324,19 @@ object FightOrFlee extends Action {
   /** Too-hurt kernel (pure flags for the suite). */
   def tooHurtToFight(isWarrior: Boolean, totalHealth: Int, enemyIsProtoss: Boolean, enemyIsZerg: Boolean): Boolean =
     isWarrior && ((enemyIsProtoss && totalHealth < fightHpVsProtoss) || (enemyIsZerg && totalHealth < fightHpVsZerg))
+
+  /** Zealot static-retreat seam (owner order 2026-12-31):
+    * kernel in Target beside the static band; inputs are the
+    * reliability-floored ASU, this hull's local eval, the
+    * army dragoon share (memoized in PvZFightGate) and the
+    * static band read from this hull. */
+  def zealotStaticRetreat(unit: FriendlyUnitInfo): Boolean =
+    Micro.Targeting.Target.zealotStaticRetreatApplies(
+      isZealot = Protoss.Zealot(unit),
+      armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable,
+      combatEval = unit.combatEval(),
+      dragoonShare = PvZFightGate.dragoonShare,
+      nearestStaticTiles = nearestStaticTilesFrom(unit.pixel))
 
 
   /** Home-last-line lines (owner order 2026-12-25): combat-unit

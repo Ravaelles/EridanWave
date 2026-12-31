@@ -67,8 +67,48 @@ object Target {
     * Photon Cannon, Creep Colony (unfinished included) -
     * over workers, unless a worker is already inside weapon
     * range (that swing is taken now by the in-range strata). */
-  def zealotStaticBandApplies(isZealot: Boolean, isPriorityStatic: Boolean, workerInRange: Boolean): Boolean =
-    isZealot && isPriorityStatic && ! workerInRange
+  /** Weak-army static ban lines (owner order 2026-12-31):
+    * reliable ASU at most this AND local combatEval at most
+    * the eval line - zealots do not suicide into static
+    * defense on a losing line (mass-death traces). */
+  val zealotStaticBanMaxArmyStrengthUnits: Double = 130.0
+  val zealotStaticBanMaxCombatEval: Double = 3.0
+
+  /** Weak-army static ban kernel (pure numbers for the suite). */
+  def zealotStaticBanApplies(armyStrengthUnits: Double, combatEval: Double): Boolean =
+    armyStrengthUnits <= zealotStaticBanMaxArmyStrengthUnits &&
+      combatEval <= zealotStaticBanMaxCombatEval
+
+  def zealotStaticBandApplies(isZealot: Boolean, isPriorityStatic: Boolean, workerInRange: Boolean, armyStrengthUnits: Double, combatEval: Double): Boolean =
+    isZealot && isPriorityStatic && ! workerInRange &&
+      ! zealotStaticBanApplies(armyStrengthUnits, combatEval)
+
+  /** Static-ban interrupt kernel (pure flags for the suite):
+    * a zealot already shelling a priority static drops it
+    * while the weak-army ban reads. */
+  def zealotStaticBanInterruptApplies(isZealot: Boolean, currentTargetIsPriorityStatic: Boolean, armyStrengthUnits: Double, combatEval: Double): Boolean =
+    isZealot && currentTargetIsPriorityStatic && zealotStaticBanApplies(armyStrengthUnits, combatEval)
+
+  /** Dragoon-share line for the static retreat (owner order
+    * 2026-12-31): under this share of combat units the pack
+    * is zealot-heavy and retreats from statics; at or past it
+    * the dragoons carry the contain instead. */
+  val zealotStaticRetreatDragoonShare: Double = 0.40
+
+  /** Static retreat band, in edge tiles: the standoff band -
+    * a zealot this close to a priority static is in its
+    * ground already. */
+  val zealotStaticRetreatTiles: Double = 10.0
+
+  /** Static-retreat kernel (pure numbers for the suite): a
+    * zealot under the weak-army ban, dragoon-poor, near a
+    * priority static - retreat rather than screen ranged
+    * fire it cannot answer. At forty percent dragoons the
+    * pack contains instead (band stands down, re-pick owns). */
+  def zealotStaticRetreatApplies(isZealot: Boolean, armyStrengthUnits: Double, combatEval: Double, dragoonShare: Double, nearestStaticTiles: Double): Boolean =
+    isZealot && zealotStaticBanApplies(armyStrengthUnits, combatEval) &&
+      dragoonShare < zealotStaticRetreatDragoonShare &&
+      nearestStaticTiles <= zealotStaticRetreatTiles
 
   /** Zealot building interrupt (owner order 2026-12-31): a
     * fighting zealot shelling a building re-picks when an
@@ -83,10 +123,14 @@ object Target {
     * worker stands in swing range. */
   private def zealotStaticBand(attacker: FriendlyUnitInfo, pool: Iterable[UnitInfo]): Seq[UnitInfo] = {
     val workerInRange = pool.exists(t => t.isWorker && attacker.inRangeToAttack(t))
+    val asu = Information.Battles.Army.strengthUnitsReliable
+    val evaluation = attacker.combatEval()
     pool.filter(t => zealotStaticBandApplies(
       isZealot = Protoss.Zealot(attacker),
       isPriorityStatic = t.isAny(Zerg.SunkenColony, Protoss.PhotonCannon, Zerg.CreepColony),
-      workerInRange = workerInRange)).toSeq
+      workerInRange = workerInRange,
+      armyStrengthUnits = asu,
+      combatEval = evaluation)).toSeq
   }
 
   /** Dragoon air band (seam): tracked enemies passing the
