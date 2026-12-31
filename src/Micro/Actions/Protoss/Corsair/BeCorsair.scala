@@ -130,6 +130,18 @@ object BeCorsair {
   def relocateDest(unitId: Int, basePixels: Seq[Pixel]): Option[Pixel] =
     basePixels.lift(relocateBaseIndex(unitId, basePixels.size))
 
+  /** Relocation pool size past the enemy main (owner order
+    * 2026-12-31): the main plus this many nearest bases to it
+    * are the ONLY relocation targets - corsairs never sample
+    * roam tiles across the map (the home-circling loop). */
+  val relocateNearbyBaseCount: Int = 4
+
+  /** Relocation pool (pure pixels/distances for the suite):
+    * the enemy main first, then the nearest bases to it by
+    * ground distance, capped at the count above. */
+  def relocateBasePool(main: Pixel, others: Seq[(Pixel, Double)]): Seq[Pixel] =
+    Seq(main) ++ others.sortBy(_._2).take(relocateNearbyBaseCount).map(_._1)
+
   /** Dance predicate (pure flags for the suite): cooling long
     * enough, far enough out, spore-covered overlord. */
   def shouldDance(cooldownLeft: Int, distTiles: Double, wound01: Double, sporeCover: Boolean): Boolean =
@@ -177,14 +189,16 @@ object BeCorsair {
   /** Forced-relocate pick (pure pairs for the suite): among
     * candidates at least the minimum displacement away, rotate
     * by episode so successive stalls fly to DIFFERENT bases.
-    * Nothing far enough -> None: the seam's sampled roam tile
-    * owns the destination then (review fix - picking the
-    * farthest near base re-parked the hull on the base it
-    * already sat on, and single-base maps never roamed). */
+    * Nothing far enough -> the farthest candidate in the pool
+    * (owner order 2026-12-31): direction changes only ever
+    * happen inside the enemy-main cluster - the old sampled
+    * roam fallback sent hulls across the map and back toward
+    * our own main. Only a pool with nothing farther than the
+    * hull's own pixel picks nothing. */
   def forcedRelocatePick(candidates: Seq[(Pixel, Double)], preferredIndex: Int): Option[Pixel] = {
     val far = candidates.filter(_._2 >= forcedRelocateMinTiles)
     if (far.nonEmpty) Some(far(Math.floorMod(preferredIndex, far.size))._1)
-    else None
+    else Maff.maxBy(candidates)(_._2).filter(_._2 > 0.0).map(_._1)
   }
 
   /** Re-hunt distance floor, in tiles (owner order 2026-12-29,
@@ -255,6 +269,7 @@ object BeCorsair {
 
   private val lastMovedFrameByUnit = scala.collection.mutable.HashMap.empty[Int, Int]
   private val forcedEpisodeByUnit = scala.collection.mutable.HashMap.empty[Int, Int]
+  private val forcedDestByUnit = scala.collection.mutable.HashMap.empty[Int, Pixel]
   private val lastPixelByUnit = scala.collection.mutable.HashMap.empty[Int, Pixel]
   private val lastFledPixelByUnit = scala.collection.mutable.HashMap.empty[Int, Pixel]
 
@@ -262,6 +277,7 @@ object BeCorsair {
   def reset(): Unit = {
     lastMovedFrameByUnit.clear()
     forcedEpisodeByUnit.clear()
+    forcedDestByUnit.clear()
     lastPixelByUnit.clear()
     lastFledPixelByUnit.clear()
     fleeingLatch.reset()
@@ -407,6 +423,26 @@ object BeCorsair {
       return true
     }
 
+    // Forced-destination continuation (owner order 2026-12-31):
+    // a relocate destination STICKS per hull until reached -
+    // the one-shot move was overridden next ready frame by the
+    // generic Combat/BeFlier walk back toward the chill
+    // terminus at home, so the fleet ping-ponged around our own
+    // main (trace f7026-7120: ForcedRelocate <-> Walking/BeFlier
+    // every ~30 frames). Arrival (within two tiles) or a hunted
+    // flying prey releases the stick; flee/dance above outrank.
+    forcedDestByUnit.get(unit.id) match {
+      case Some(dest) if unit.pixelDistanceCenter(dest) > 64.0 && ! orderedFlyingPrey(unit) =>
+        unit.agent.act("CorsairForcedRelocate")
+        unit.agent.decision.set(dest)
+        Commander.move(unit)
+
+        return true
+      case Some(_) =>
+        forcedDestByUnit.remove(unit.id)
+      case None =>
+    }
+
     // Forced relocate (owner order 2026-12-30, GAME_907637C9
     // unit 202 parked in Follow/Spread at the natural for
     // ~10000 frames): a corsair standing still for two frames
@@ -424,6 +460,7 @@ object BeCorsair {
       val episode = forcedEpisodeByUnit.getOrElse(unit.id, 0)
       forcedRelocateDest(unit, episode).foreach(dest => {
         forcedEpisodeByUnit(unit.id) = episode + 1
+        forcedDestByUnit(unit.id) = dest
         unit.agent.act("CorsairForcedRelocate")
         unit.agent.decision.set(dest)
         Commander.move(unit)
@@ -485,42 +522,28 @@ object BeCorsair {
     orderedTarget(unit).exists(t => t.alive && t.flying && t.isEnemyOf(unit))
 
   /** Forced-relocate destination (seam, owner order 2026-12-30):
-    * a far enemy base rotated by stall episode (never the base
-    * already sat on - that stable-pick loop parked corsairs at
-    * the enemy base until an Overlord spawned), else a sampled
-    * roam tile at least the minimum displacement away. */
+    * a far base from the restricted pool rotated by stall
+    * episode (never the base already sat on - that stable-pick
+    * loop parked corsairs at the enemy base until an Overlord
+    * spawned). No sampled roam: direction changes happen only
+    * inside the enemy-main cluster (owner order 2026-12-31). */
   private def forcedRelocateDest(unit: FriendlyUnitInfo, episode: Int): Option[Pixel] = {
     val bases = enemyBasePixels.map(p => (p, unit.pixelDistanceCenter(p) * Maff.inv32))
     forcedRelocatePick(bases, preferredIndex = unit.id * 31 + episode)
-      .orElse(Some(forcedRoamDest(unit, episode)))
   }
 
-  /** Sampled far tile (seam): first sampled roam tile at least
-    * the minimum displacement away, else the farthest sampled. */
-  private def forcedRoamDest(unit: FriendlyUnitInfo, episode: Int): Pixel = {
-    val rng = new scala.util.Random(unit.id * 7919L + episode * 104729L)
-    var bestPixel = unit.pixel
-    var bestDist = -1.0
-    var attempt = 0
-    while (attempt < 16) {
-      val cand = Micro.Actions.Protoss.Detector.BeDetector
-        .roamTile(rng.nextDouble(), rng.nextDouble(), With.mapTileWidth, With.mapTileHeight).center
-      val dist = unit.pixelDistanceCenter(cand) * Maff.inv32
-      if (dist >= forcedRelocateMinTiles) return cand
-
-      if (dist > bestDist) {
-        bestPixel = cand
-        bestDist = dist
-      }
-      attempt += 1
-    }
-    bestPixel
-  }
-
+  /** Relocation pool (seam, owner order 2026-12-31): the enemy
+    * main plus the four nearest bases to it by ground distance
+    * - five bases total, nothing else is ever a relocate
+    * target. The old all-enemy-bases pool plus map-wide sampled
+    * roam tiles is what sent hulls circling back to our own
+    * main. Empty while the enemy main is unlocated. */
   private def enemyBasePixels: Seq[Pixel] = {
-    val scouted = With.geography.enemyBases.map(_.heart.center)
-    if (scouted.nonEmpty) scouted
-    else With.geography.mains.filter(_.isEnemy).map(_.heart.center)
+    val main = With.scouting.enemyMain.orElse(With.geography.mains.find(_.isEnemy))
+    main.map(enemyMain => relocateBasePool(
+      enemyMain.heart.center,
+      With.geography.bases.filterNot(_ == enemyMain)
+        .map(b => (b.heart.center, b.heart.center.groundPixels(enemyMain.heart.center))))).getOrElse(Seq.empty)
   }
 
   /** AceChill read (seam): the owning pilots squad has shelled

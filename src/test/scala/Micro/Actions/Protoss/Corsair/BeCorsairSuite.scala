@@ -166,9 +166,25 @@ class BeCorsairSuite extends AnyFunSuite {
     assert(BeCorsair.forcedRelocatePick(candidates, preferredIndex = 7).contains(farBase))
     // exactly ten tiles counts as far enough
     assert(BeCorsair.forcedRelocatePick(Seq((nearBase, 10.0)), preferredIndex = 0).contains(nearBase))
-    // nothing far enough: None - the seam's roam fallback owns it
-    assert(BeCorsair.forcedRelocatePick(Seq((here, 0.0), (nearBase, 9.0)), preferredIndex = 0).isEmpty)
+    // nothing far enough: the farthest base INSIDE the pool wins
+    // (owner order 2026-12-31: relocation may only ever change
+    // direction among the enemy-main cluster, never roam home)
+    assert(BeCorsair.forcedRelocatePick(Seq((here, 0.0), (nearBase, 9.0)), preferredIndex = 0).contains(nearBase))
+    assert(BeCorsair.forcedRelocatePick(Seq((here, 0.0)), preferredIndex = 0).isEmpty)
     assert(BeCorsair.forcedRelocatePick(Seq.empty, preferredIndex = 0).isEmpty)
+  }
+
+  test("relocation pools only the enemy main and its four nearest bases (owner order 2026-12-31)") {
+    // The corsair was sampled-roaming the whole map and kept
+    // turning back toward our own main. The pool is five bases:
+    // the enemy main plus the four nearest bases to it by
+    // ground distance. Nothing else is ever a relocate target.
+    val main = Mathematics.Points.Pixel(0, 0)
+    def px(x: Int): Mathematics.Points.Pixel = Mathematics.Points.Pixel(x, 0)
+    val others = Seq((px(500), 50.0), (px(100), 10.0), (px(400), 40.0), (px(200), 20.0), (px(300), 30.0), (px(50), 5.0))
+    assert(BeCorsair.relocateNearbyBaseCount == 4)
+    assert(BeCorsair.relocateBasePool(main, others) == Seq(main, px(50), px(100), px(200), px(300)))
+    assert(BeCorsair.relocateBasePool(main, Seq.empty) == Seq(main))
   }
 
   test("spore clearance: overlords hugged by a spore colony are covered ground") {
