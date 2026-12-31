@@ -59,9 +59,10 @@ object RetreatPenalties {
     * the peak-aware board read still shows the crush. Display
     * vintage is deliberate here (owner-watched number); the
     * combat floor keeps it a midgame+ state. */
-  def pvpFarWithdrawBlockedApplies(displayArmyStrengthUnits: Double, combatUnits: Int): Boolean =
+  def pvpFarWithdrawBlockedApplies(displayArmyStrengthUnits: Double, combatUnits: Int, peakFoeUnits: Double): Boolean =
     displayArmyStrengthUnits >= pvpFarWithdrawBlockMinArmyStrengthUnits &&
-      combatUnits >= pvpFarWithdrawBlockMinCombatUnits
+      combatUnits >= pvpFarWithdrawBlockMinCombatUnits &&
+      peakFoeUnits >= Information.Battles.ArmyStrength.reliableFoeSkim
 
   /** Forced-withdraw seam for a ground centroid (posture board):
     * PvP, live army strength, ground distance to our main heart. */
@@ -72,7 +73,8 @@ object RetreatPenalties {
     // Board mirrors the decide gate (owner order 2026-12-31).
     ! pvpFarWithdrawBlockedApplies(
         Information.Battles.Army.strengthUnits,
-        With.units.ours.view.count(u => u.alive && u.unitClass.isWarrior)) &&
+        With.units.ours.view.count(u => u.alive && u.unitClass.isWarrior),
+        Information.Battles.Army.rememberedPeakFoeUnits) &&
       With.geography.mainBaseOrBuilding.exists(main =>
         pvpFarWithdrawApplies(
           enemyIsProtoss = With.enemies.exists(_.isProtoss),

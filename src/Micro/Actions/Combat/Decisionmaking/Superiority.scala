@@ -15,13 +15,14 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  *
  * - noFormations: no slot dressing, no WalkToSlot, no pack
  *   rally (melee leash included) - crush formation (reliable
- *   ASU 600+, Combat object kernel in ArmyStrength), the
- *   twenty-unit no-walk line (reliable ASU 600+), the
- *   rich-mineral ban (bank past 1500), or absolute superiority
- *   (reliable ASU past 700 with thirty-five combat units -
- *   owner order 2026-12-31: at that mass we neither dress,
- *   slot, nor retreat). Consumers: FormationExempt's slot
- *   verdict, Combat's walk march branch, both leashes.
+ *   ASU 600+, kernel in ArmyStrength; its 600/15 line strictly
+ *   subsumes the twenty-unit no-walk and 700+/35 absolute
+ *   lines, which stay as standalone kernels for their other
+ *   readers) or the rich-mineral ban (bank past 1500).
+ *   Consumers: FormationExempt's slot verdict, Combat's walk
+ *   march branch, both leashes. Never-retreat at the absolute
+ *   lines rides the RetreatExceptions roster (absolute
+ *   superiority + absolute no-retreat below).
  * - richArmyHold / crushHold: the never-retreat hard holds
  *   (kernels stay in JudgmentModifiers / ArmyStrength beside
  *   the strength math they harden); RetreatExceptions'
@@ -36,21 +37,6 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * JudgmentModifiers - this object owns the verdicts + seams.
  */
 object Superiority {
-
-  /** No-WalkToSlot army floor, in combat units (owner order
-    * 2026-12-30). */
-  val noWalkToSlotMinCombatUnits: Int = 20
-
-  /** No-WalkToSlot strength line, in reliability-floored
-    * ArmyStrengthUnits. */
-  val noWalkToSlotMinArmyStrengthUnits: Double = 600.0
-
-  /** No-WalkToSlot kernel (pure numbers for the suite): at
-    * twenty or more combat units and measured ASU 600+, the
-    * walk leg never dresses to slots and never stall-yields -
-    * the march goes straight at the terminus. */
-  def noWalkToSlotApplies(combatUnits: Int, armyStrengthUnits: Double): Boolean =
-    combatUnits >= noWalkToSlotMinCombatUnits && armyStrengthUnits >= noWalkToSlotMinArmyStrengthUnits
 
   /** Rich-mineral formation ban line, in banked minerals
     * (owner order 2026-12-31): strictly past this bank nobody
@@ -102,14 +88,13 @@ object Superiority {
     * game guarantee without the suicide tail. */
   def absoluteNoRetreatApplies(displayArmyStrengthUnits: Double, reliableArmyStrengthUnits: Double): Boolean =
     displayArmyStrengthUnits >= absoluteNoRetreatMinArmyStrengthUnits &&
-      (reliableArmyStrengthUnits <= absoluteNoRetreatDarkArmyStrengthUnits ||
-        reliableArmyStrengthUnits >= 700.0)
+      reliableArmyStrengthUnits <= absoluteNoRetreatDarkArmyStrengthUnits
 
   /** No-formations composition kernel (pure flags for the
     * suite): any one super-strong verdict stands every
     * formation behavior down. */
-  def noFormationsApplies(crushFormation: Boolean, noWalkToSlot: Boolean, richMineralBan: Boolean, absoluteSuperiority: Boolean): Boolean =
-    crushFormation || noWalkToSlot || richMineralBan || absoluteSuperiority
+  def noFormationsApplies(crushFormation: Boolean, richMineralBan: Boolean): Boolean =
+    crushFormation || richMineralBan
 
   /** Crush-formation seam (owner order 2026-12-28): measured
     * ASU 600+ with the overwhelming combat floor - no
@@ -118,11 +103,6 @@ object Superiority {
   def crushFormation: Boolean =
     ArmyStrength.crushFormationApplies(
       Army.strengthUnitsReliable, PvZFightGate.combatUnits)
-
-  /** No-walk seam: the twenty-unit line on the same
-    * reliability-floored vintage as crush. */
-  def noWalkToSlot: Boolean =
-    noWalkToSlotApplies(PvZFightGate.combatUnits, Army.strengthUnitsReliable)
 
   /** Rich-mineral seam: live bank against the ban line. */
   def richMineralBan: Boolean =
@@ -144,7 +124,7 @@ object Superiority {
     * (FormationExempt), the walk march branch, and both
     * leashes - one place owns "too strong to dress". */
   def noFormations: Boolean =
-    noFormationsApplies(crushFormation, noWalkToSlot, richMineralBan, absoluteSuperiority)
+    noFormationsApplies(crushFormation, richMineralBan)
 
   /** Rich-army no-retreat seam (owner order 2026-12-25; kernel
     * in JudgmentModifiers beside the retreat scale it

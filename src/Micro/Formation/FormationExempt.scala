@@ -44,8 +44,8 @@ import Utilities.Latch
 object FormationExempt {
 
   /** Formation-exemption kernel (pure flags for the suite). */
-  def formationExemptApplies(isDarkTemplar: Boolean, onlyVulturesNearby: Boolean): Boolean =
-    isDarkTemplar || onlyVulturesNearby
+  def formationExemptApplies(isDarkTemplar: Boolean, onlyVulturesNearby: Boolean, noFormations: Boolean): Boolean =
+    isDarkTemplar || onlyVulturesNearby || noFormations
 
   /** Brain-owned kernel (pure flag for the suite). */
   def brainOwnedApplies(isDarkTemplar: Boolean): Boolean =
@@ -60,8 +60,10 @@ object FormationExempt {
     * FriendlyUnitInfo.isFormationExempt instead. */
   def formationExempt(unit: FriendlyUnitInfo): Boolean =
     if (Protoss.DarkTemplar(unit)) true
-    else if (Superiority.noFormations) true
-    else onlyVulturesNearby(unit)
+    else formationExemptApplies(
+      isDarkTemplar = false,
+      onlyVulturesNearby = onlyVulturesNearby(unit),
+      noFormations = Superiority.noFormations)
 
   /** Driver-owned verdict (seam): Dark Templars today. */
   def brainOwned(unit: FriendlyUnitInfo): Boolean =

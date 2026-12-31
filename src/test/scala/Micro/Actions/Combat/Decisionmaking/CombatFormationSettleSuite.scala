@@ -598,8 +598,8 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // exemption read it as fighting, never lagging) and died.
     // Melee charge-ahead stays exempt; a losing ranged hull
     // beyond the leash band in BOTH axes comes back.
-    def fwd(eligibleRanged: Boolean = true, dist: Double = 20.0, ahead: Double = 18.0, eval: Double = 0.5): Boolean =
-      Combat.packLeashForwardApplies(eligibleRanged, dist, ahead, eval)
+    def fwd(eligibleRanged: Boolean = true, dist: Double = 20.0, ahead: Double = 18.0, eval: Double = 0.5, latched: Boolean = false): Boolean =
+      Combat.packLeashForwardApplies(eligibleRanged, dist, ahead, eval, latched)
     assert(Combat.packLeashForwardMaxCombatEval == 1.0)
     assert(fwd())
     assert(fwd(dist = 12.1, ahead = 6.1, eval = 0.99))
@@ -611,6 +611,15 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! fwd(eval = 1.0))
     assert( ! fwd(eval = 1.5))
     assert( ! fwd(dist = Double.PositiveInfinity))
+    // Release band (review fix): latched holds to eight tiles
+    // and eval 1.25 - no charge/rally strobe at the entry line.
+    assert(Combat.packLeashForwardReleaseDistTiles == 8.0)
+    assert(Combat.packLeashForwardReleaseCombatEval == 1.25)
+    assert(fwd(dist = 9.0, ahead = 2.0, eval = 1.1, latched = true))
+    assert( ! fwd(dist = 8.0, ahead = 2.0, eval = 1.1, latched = true))
+    assert( ! fwd(dist = 9.0, ahead = 0.0, eval = 1.1, latched = true))
+    assert( ! fwd(dist = 9.0, ahead = 2.0, eval = 1.25, latched = true))
+    assert( ! fwd(dist = 9.0, ahead = 2.0, eval = 1.1))
   }
 
   test("dress requirement shrinks with army strength: max(10, 85 - sqrt(ASU)) (owner order 2026-12-31)") {

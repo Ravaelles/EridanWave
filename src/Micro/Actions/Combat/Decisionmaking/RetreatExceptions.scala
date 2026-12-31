@@ -3,7 +3,7 @@ package Micro.Actions.Combat.Decisionmaking
 import Lifecycle.With
 import Micro.Actions.Basic.WorkerCombatSupport
 import Mathematics.Maff
-import ProxyBwapi.Races.Terran
+import ProxyBwapi.Races.{Protoss, Terran}
 import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 
 /**
@@ -35,8 +35,9 @@ object RetreatExceptions {
   val coverFireHoldMinTotalHp: Int = 40
 
   /** Cover-fire kernel (pure numbers for the suite). */
-  def coverFireHoldApplies(distToDefenseTiles: Double, cooldownLeft: Int, totalHp: Int): Boolean =
-    distToDefenseTiles <= coverFireHoldTiles &&
+  def coverFireHoldApplies(distToDefenseTiles: Double, cooldownLeft: Int, totalHp: Int, attackingWarrior: Boolean): Boolean =
+    attackingWarrior &&
+      distToDefenseTiles <= coverFireHoldTiles &&
       cooldownLeft <= coverFireHoldMaxCooldown &&
       totalHp >= coverFireHoldMinTotalHp
 
@@ -52,8 +53,8 @@ object RetreatExceptions {
   val pvtNoSiegeHoldMinTotalHp: Int = 50
 
   /** PvT no-siege kernel (pure numbers for the suite). */
-  def pvtNoSiegeHoldApplies(enemyIsTerran: Boolean, armyStrengthUnits: Double, combatEval: Double, totalHp: Int, hasSiegedTank: Boolean, isWarrior: Boolean): Boolean =
-    enemyIsTerran && isWarrior && ! hasSiegedTank &&
+  def pvtNoSiegeHoldApplies(enemyIsTerran: Boolean, armyStrengthUnits: Double, combatEval: Double, totalHp: Int, hasSiegedTank: Boolean, isWarrior: Boolean, canFire: Boolean): Boolean =
+    enemyIsTerran && isWarrior && canFire && ! hasSiegedTank &&
       armyStrengthUnits >= pvtNoSiegeHoldMinArmyStrengthUnits &&
       combatEval >= pvtNoSiegeHoldMinCombatEval &&
       totalHp >= pvtNoSiegeHoldMinTotalHp
@@ -121,9 +122,12 @@ object RetreatExceptions {
 
   private def defenseStatics(): Seq[ProxyBwapi.UnitInfo.UnitInfo] = {
     if (defenseMemoFrame != With.frame) {
-      defenseMemoFrame = With.frame
-      defenseMemoStatics = With.units.ours.view
+      // Stamp AFTER the scan (review fix): an exception mid-scan
+      // must not leave a half-computed memo stamped fresh.
+      val computed = With.units.ours.view
         .filter(u => u.alive && u.unitClass.isStaticDefense).toSeq
+      defenseMemoStatics = computed
+      defenseMemoFrame = With.frame
     }
     defenseMemoStatics
   }
@@ -134,7 +138,8 @@ object RetreatExceptions {
     val nearestTiles = defenseStatics()
       .map(d => unit.pixelDistanceEdge(d) * Maff.inv32)
       .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
-    coverFireHoldApplies(nearestTiles, unit.cooldownLeft, unit.totalHp)
+    coverFireHoldApplies(nearestTiles, unit.cooldownLeft, unit.totalHp,
+      attackingWarrior = unit.unitClass.isWarrior && unit.canAttack)
   }
 
   private var pvzMemoFrame: Int = Int.MinValue
@@ -149,11 +154,27 @@ object RetreatExceptions {
 
   private def hasSiegedTank(): Boolean = {
     if (siegeMemoFrame != With.frame) {
-      siegeMemoFrame = With.frame
-      siegeMemoResult = With.units.enemy.exists(e =>
+      val computed = With.units.enemy.exists(e =>
         e.alive && e.likelyStillThere && Terran.SiegeTankSieged(e))
+      siegeMemoResult = computed
+      siegeMemoFrame = With.frame
     }
     siegeMemoResult
+  }
+
+  /** Per-game memo reset (review fix): wired beside
+    * PvZFightGate.resetMemo() in CherryVis.initialize - frame
+    * counters restart per game, stale memo frames must not
+    * serve a previous game's pools. */
+  def resetMemo(): Unit = {
+    pvzMemoFrame = Int.MinValue
+    pvzMemoResult = false
+    pvtMemoFrame = Int.MinValue
+    pvtMemoResult = false
+    siegeMemoFrame = Int.MinValue
+    siegeMemoResult = false
+    defenseMemoFrame = Int.MinValue
+    defenseMemoStatics = Seq.empty
   }
 
   /** PvT no-siege seam: Terran foe, reliability-floored ASU and
@@ -165,7 +186,10 @@ object RetreatExceptions {
       combatEval = unit.combatEval(),
       totalHp = unit.totalHp,
       hasSiegedTank = hasSiegedTank(),
-      isWarrior = unit.unitClass.isWarrior)
+      isWarrior = unit.unitClass.isWarrior,
+      // A scarabless Reaver reloads instead of standing to
+      // fight (review fix): hulls that cannot fire never hold.
+      canFire = unit.canAttack && !(Protoss.Reaver(unit) && unit.scarabs == 0))
 
   /** PvZ base-guard seam: any live Zerg (believed present)
     * inside the band of any of our buildings. */

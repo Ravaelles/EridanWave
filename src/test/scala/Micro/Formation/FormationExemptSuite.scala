@@ -11,10 +11,11 @@ class FormationExemptSuite extends AnyFunSuite {
     // HERE - every consumer (slots, walk naming, yields,
     // retreat legs) reads this one verdict instead of growing
     // per-leg unit checks.
-    assert(FormationExempt.formationExemptApplies(isDarkTemplar = true, onlyVulturesNearby = false))
-    assert(FormationExempt.formationExemptApplies(isDarkTemplar = false, onlyVulturesNearby = true))
-    assert(FormationExempt.formationExemptApplies(isDarkTemplar = true, onlyVulturesNearby = true))
-    assert( ! FormationExempt.formationExemptApplies(isDarkTemplar = false, onlyVulturesNearby = false))
+    assert(FormationExempt.formationExemptApplies(isDarkTemplar = true, onlyVulturesNearby = false, noFormations = false))
+    assert(FormationExempt.formationExemptApplies(isDarkTemplar = false, onlyVulturesNearby = true, noFormations = false))
+    assert(FormationExempt.formationExemptApplies(isDarkTemplar = true, onlyVulturesNearby = true, noFormations = false))
+    assert( ! FormationExempt.formationExemptApplies(isDarkTemplar = false, onlyVulturesNearby = false, noFormations = false))
+    assert(FormationExempt.formationExemptApplies(isDarkTemplar = false, onlyVulturesNearby = false, noFormations = true))
   }
 
   test("brain-owned exemption is narrower: only driver-owned hulls skip the generic retreat legs") {

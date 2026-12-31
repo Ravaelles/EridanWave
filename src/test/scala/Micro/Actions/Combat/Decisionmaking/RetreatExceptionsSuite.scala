@@ -71,8 +71,8 @@ class RetreatExceptionsSuite extends AnyFunSuite {
     // Within four tiles of a friendly defense building, gun
     // cooling six frames or less, totalHp 40+: the cannon's
     // cover fight owns the hull - no retreat completes.
-    def hold(distTiles: Double = 4.0, cooldown: Int = 6, totalHp: Int = 40): Boolean =
-      RetreatExceptions.coverFireHoldApplies(distTiles, cooldown, totalHp)
+    def hold(distTiles: Double = 4.0, cooldown: Int = 6, totalHp: Int = 40, attackingWarrior: Boolean = true): Boolean =
+      RetreatExceptions.coverFireHoldApplies(distTiles, cooldown, totalHp, attackingWarrior)
     assert(RetreatExceptions.coverFireHoldTiles == 4.0)
     assert(RetreatExceptions.coverFireHoldMaxCooldown == 6)
     assert(RetreatExceptions.coverFireHoldMinTotalHp == 40)
@@ -82,6 +82,8 @@ class RetreatExceptionsSuite extends AnyFunSuite {
     assert( ! hold(cooldown = 7))
     assert( ! hold(totalHp = 39))
     assert( ! hold(distTiles = Double.PositiveInfinity))
+    // Weaponless/worker hulls never claim the hold.
+    assert( ! hold(attackingWarrior = false))
   }
 
   test("PvT without sieged tanks: a healthy eval-winning warrior never retreats (owner order 2026-12-31)") {
@@ -91,8 +93,8 @@ class RetreatExceptionsSuite extends AnyFunSuite {
     // retreat is off - unless a sieged tank already stands
     // (unsieged tanks do not stop the press).
     def hold(enemyTerran: Boolean = true, asu: Double = 110.0, eval: Double = 0.8,
-             totalHp: Int = 50, siegedTank: Boolean = false, isWarrior: Boolean = true): Boolean =
-      RetreatExceptions.pvtNoSiegeHoldApplies(enemyTerran, asu, eval, totalHp, siegedTank, isWarrior)
+             totalHp: Int = 50, siegedTank: Boolean = false, isWarrior: Boolean = true, canFire: Boolean = true): Boolean =
+      RetreatExceptions.pvtNoSiegeHoldApplies(enemyTerran, asu, eval, totalHp, siegedTank, isWarrior, canFire)
     assert(RetreatExceptions.pvtNoSiegeHoldMinArmyStrengthUnits == 110.0)
     assert(RetreatExceptions.pvtNoSiegeHoldMinCombatEval == 0.8)
     assert(RetreatExceptions.pvtNoSiegeHoldMinTotalHp == 50)
@@ -104,5 +106,7 @@ class RetreatExceptionsSuite extends AnyFunSuite {
     assert( ! hold(siegedTank = true))
     assert( ! hold(enemyTerran = false))
     assert( ! hold(isWarrior = false))
+    // A scarabless Reaver reloads instead of standing to fight.
+    assert( ! hold(canFire = false))
   }
 }

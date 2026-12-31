@@ -418,8 +418,8 @@ class FightOrFleeSuite extends AnyFunSuite {
     // designed sunken answer); air hulls keep their own dance.
     def banned(isReaver: Boolean = false, nearestStaticTiles: Double = 10.0,
                armyStrengthUnits: Double = 125.0, combatEval: Double = 2.5,
-               staticCommitted: Boolean = false): Boolean =
-      FightOrFlee.staticStandoffApplies(isReaver, nearestStaticTiles, armyStrengthUnits, combatEval, staticCommitted)
+               staticCommitted: Boolean = false, isZealot: Boolean = false, dragoonShare: Double = 1.0): Boolean =
+      FightOrFlee.staticStandoffApplies(isReaver, nearestStaticTiles, armyStrengthUnits, combatEval, staticCommitted, isZealot, dragoonShare)
     assert(FightOrFlee.staticStandoffTiles == 10.0)
     assert(FightOrFlee.staticStandoffMaxArmyStrengthUnits == 125.0)
     assert(FightOrFlee.staticStandoffMaxCombatEval == 2.5)
@@ -442,6 +442,18 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! banned(nearestStaticTiles = 1.0, staticCommitted = true))
     assert( ! banned(nearestStaticTiles = 5.0, staticCommitted = true))
     assert(banned(nearestStaticTiles = 5.0))
+    // Zealot weak band (owner order 2026-12-31, merged verdict):
+    // zealots under the 130/3.0 ban lines retreat from the
+    // standoff band only when dragoons are under forty percent
+    // of the pack; at forty percent the pack contains (no
+    // standoff for the blade - dragoons shell, blades screen).
+    // Non-zealots keep the classic 125/2.5 standoff regardless.
+    assert(banned(isZealot = true, dragoonShare = 0.39, armyStrengthUnits = 130.0, combatEval = 3.0))
+    assert( ! banned(isZealot = true, dragoonShare = 0.40, armyStrengthUnits = 130.0, combatEval = 3.0))
+    assert( ! banned(isZealot = true, dragoonShare = 0.39, armyStrengthUnits = 130.1, combatEval = 3.0))
+    assert( ! banned(isZealot = true, dragoonShare = 0.39, armyStrengthUnits = 130.0, combatEval = 3.1))
+    assert(banned(isZealot = true, dragoonShare = 0.80, armyStrengthUnits = 125.0, combatEval = 2.5) == false)
+    assert(banned(dragoonShare = 0.80))
   }
 
   test("in PvP/PvT an enemy at the main choke forbids retreat (owner order 2026-12-28)") {

@@ -113,27 +113,13 @@ object PvZFightGate {
     }
   }
 
-  /** Overwhelming advantage (owner order 2026-12-23): fifteen or
-    * more combat units at mobile score five hundred plus always
-    * fights, against every race - SquadAttack consults this to
-    * force consensus on, the posture board reads it as Fight.
-    * Reads the reliability-floored vintage (review 2026-12-29:
-    * the OrInfinity switch was measured on 16Drag_v_16Drag -
-    * unseen-foe overwhelming marched the pack undressed into
-    * first contact and spiraled to a no-fire retreat, 0 kills x4
-    * games; the display sentinel alone carries the unseen signal,
-    * gates march on evidence). */
   /** Reliability-floored ASU memo (Superiority seams read it;
-    * the roll stays here, the verdicts live in Superiority). */
+    * the roll stays here, the verdicts live in Superiority -
+    * overwhelming/strong advantage docs live there now). */
   def strengthUnitsFloored: Double = {
     rollMemo()
     memoStrengthUnitsFloored
   }
-
-  /** Strong advantage (owner order 2026-12-30): fifteen or more
-    * combat units at floored ASU 300+ forces consensus and the
-    * Fight posture below the overwhelming line - a strong army
-    * does not Regroup while waiting on an upgrade. */
 
   private val pvpLatch = new Latch
 

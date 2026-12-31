@@ -63,6 +63,11 @@ object Army {
     peakFoeUnits = ArmyStrength.rememberedPeak(peakFoeUnits, foeUnits)
   }
 
+  /** Remembered peak foe units (measured-evidence read for
+    * display-vintage gates: zero means no foe was ever
+    * reliably measured - the sentinel state). */
+  def rememberedPeakFoeUnits: Double = peakFoeUnits
+
   def strength: Double =
     if (With.battles == null) 100.0
     else ArmyStrength.scoreWithPeak(

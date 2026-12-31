@@ -47,8 +47,8 @@ class RetreatPenaltiesSuite extends AnyFunSuite {
     // when the foe vanishes) yet PvpFarWithdraw kept firing.
     // At display ASU 400+ with a real army fielded, the
     // withdraw is absolutely off.
-    def blocked(asu: Double = 400.0, combatUnits: Int = 20): Boolean =
-      RetreatPenalties.pvpFarWithdrawBlockedApplies(asu, combatUnits)
+    def blocked(asu: Double = 400.0, combatUnits: Int = 20, peakFoeUnits: Double = 100.0): Boolean =
+      RetreatPenalties.pvpFarWithdrawBlockedApplies(asu, combatUnits, peakFoeUnits)
     assert(RetreatPenalties.pvpFarWithdrawBlockMinArmyStrengthUnits == 400.0)
     assert(RetreatPenalties.pvpFarWithdrawBlockMinCombatUnits == 20)
     assert(blocked())
@@ -56,5 +56,10 @@ class RetreatPenaltiesSuite extends AnyFunSuite {
     assert( ! blocked(asu = 399.9))
     assert( ! blocked(combatUnits = 19))
     assert( ! blocked(asu = 399.9, combatUnits = 19))
+    // No measured foe peak (never scouted): the display
+    // sentinel alone never blocks the withdraw.
+    assert( ! blocked(asu = 600.0, peakFoeUnits = 0.0))
+    assert( ! blocked(asu = 600.0, peakFoeUnits = 1.9))
+    assert(blocked(asu = 600.0, peakFoeUnits = 2.0))
   }
 }

@@ -53,6 +53,9 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   // branches, so unevaluated gaps must not spend the budget).
   private var lastSlotEvalFrame: Int = Int.MinValue
   private var slotWaitStartFrame: Int = Int.MinValue
+  // Forward-detach latch state (review fix): entry/release
+  // hysteresis for the forward rally, per hull.
+  private var forwardLeashLatched: Boolean = false
 
   /** Consecutive still frames ending now (pixel unchanged). */
   protected def stillFramesNow: Int = {
@@ -422,8 +425,9 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           isZealot = Protoss.Zealot(unit),
           currentTargetIsPriorityStatic = unit.agent.toAttack.exists(t =>
             t.isAny(Zerg.SunkenColony, Protoss.PhotonCannon, Zerg.CreepColony)),
-          armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable,
-          combatEval = unit.combatEval()))
+          banned = Target.zealotStaticBanned(unit),
+          shouldFight = unit.agent.shouldFight,
+          committedToStatic = FightOrFlee.committedToStatic(unit)))
       Target.choose(unit)
 
     // No re-pick here (review fix 2026-12-26): rewriting the intent
@@ -514,7 +518,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
           targetInSight = target.exists(t => unit.pixelDistanceEdge(t) <= unit.sightPixels))) Fight
       else  if (safePassage)                                        Walk
-      else  if (Superiority.richArmyHold(unit) || Superiority.crushHold(unit)) Walk
+      else  if (Superiority.richArmyHold(unit) || Superiority.crushHold(unit) || Superiority.neverRetreat || Superiority.absoluteSuperiority) Walk
       else  if ( ! unit.intent.canFlee)                             Walk
       else                                                          Flee
 
@@ -617,22 +621,22 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // to keep the range edge): forbidden under the rich-army hold
     // like Fallback above (owner order 2026-12-25, HaoPan rematch
     // audit: Abuse/Retreat leaves inside rich windows).
-    transition(Abuse,     ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && unit.unitClass.abuseAllowed && unit.agent.receivedPushPriority() == TrafficPriorities.Freedom && unit.matchups.targetNearest.exists(canAbuse) && (hasSpacetimeToPoke || allThreatsAbusable) && (shouldRetreat || framesUntilShot < unit.cooldownMaxAirGround))
+    transition(Abuse,     ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! Superiority.neverRetreat && ! Superiority.absoluteSuperiority && unit.unitClass.abuseAllowed && unit.agent.receivedPushPriority() == TrafficPriorities.Freedom && unit.matchups.targetNearest.exists(canAbuse) && (hasSpacetimeToPoke || allThreatsAbusable) && (shouldRetreat || framesUntilShot < unit.cooldownMaxAirGround))
     // SuperKite steps back between shots like every retreat family:
     // the rich-army hold forbids it too (review fix - it was the one
     // ungated step-back transition).
-    transition(SuperKite, ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && unit.isAny(Terran.Wraith, Zerg.Mutalisk))
+    transition(SuperKite, ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! Superiority.neverRetreat && ! Superiority.absoluteSuperiority && unit.isAny(Terran.Wraith, Zerg.Mutalisk))
     transition(Scavenge,
-      ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
+      ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! Superiority.neverRetreat && ! Superiority.absoluteSuperiority && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
       && target.exists(_.matchups.framesToLive > unit.matchups.framesToLive)
       && unit.matchups.threatDeepest.exists(t => unit.canAttack(t) && unit.pixelRangeAgainst(t) >= t.pixelRangeAgainst(unit))
       && unit.totalHealth * 2.0 <= group.meanAttackerHealth
       && unit.totalHealth * 3.0 <= unit.matchups.threatsInPixels(96).map(_.damageOnNextHitAgainst(unit)).sum)
     // Fallback potshot steps are retreats by another name: the
     // rich-army hold forbids them outright (owner order 2026-12-25).
-    transition(Fallback,  ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! FightOrFlee.reaverBackline(unit) && ! FightOrFlee.reaverReady(unit) && ! FightOrFlee.reaverStand(unit) && ! FightOrFlee.reaverHold(unit) && unit.isAny(Terran.SiegeTankUnsieged, Terran.Goliath, Protoss.Reaver) && ! unit.airborne)
+    transition(Fallback,  ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! Superiority.neverRetreat && ! Superiority.absoluteSuperiority && ! FightOrFlee.reaverBackline(unit) && ! FightOrFlee.reaverReady(unit) && ! FightOrFlee.reaverStand(unit) && ! FightOrFlee.reaverHold(unit) && unit.isAny(Terran.SiegeTankUnsieged, Terran.Goliath, Protoss.Reaver) && ! unit.airborne)
     transition(Fallback,
-      Protoss.Dragoon(unit) && ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit)
+      Protoss.Dragoon(unit) && ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! Superiority.neverRetreat && ! Superiority.absoluteSuperiority
       && unit.agent.receivedPushPriority() < TrafficPriorities.Shove
       && unit.matchups.targetNearest.exists(unit.inRangeToAttack)
       // Non-empty imminent set required (owner order 2026-12-28,
@@ -649,7 +653,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // case - ready, unwounded zealots potshot-stepping off
     // speedling packs at parity. Different sub-questions, one
     // frame owner by dispatch order.
-    transition(Fallback,  unit.isAny(Protoss.Archon, Protoss.Zealot) && ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
+    transition(Fallback,  unit.isAny(Protoss.Archon, Protoss.Zealot) && ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! Superiority.neverRetreat && ! Superiority.absoluteSuperiority && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
       && Combat.zealotFallbackApplies(
         speedlingsInRange = unit.matchups.targetsInRange.count(IsSpeedling),
         friendlyMelee = FightOrFlee.friendlyMeleeCount(unit)))
@@ -897,12 +901,17 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           // plane (flank hulls at the destination read a full
           // lateral gap behind); the projection only counts
           // genuine trailing along the march axis.
-          val behindTiles = unit.agent.destinationFinal.pixel.map(terminus => {
+          val axisRead = unit.agent.destinationFinal.pixel.map(terminus => {
             val axisX = (terminus.x - medoid.pixel.x).toDouble
             val axisY = (terminus.y - medoid.pixel.y).toDouble
-            val len = math.max(1.0, math.hypot(axisX, axisY))
-            ((medoid.pixel.x - unit.pixel.x) * axisX + (medoid.pixel.y - unit.pixel.y) * axisY) / len * Maff.inv32
-          }).getOrElse(0.0)
+            val len = math.hypot(axisX, axisY)
+            (len, ((medoid.pixel.x - unit.pixel.x) * axisX + (medoid.pixel.y - unit.pixel.y) * axisY) / math.max(1.0, len) * Maff.inv32)
+          })
+          val behindTiles = axisRead.map(_._2).getOrElse(0.0)
+          // Degenerate axis (medoid sitting on the terminus):
+          // ahead falls back to plain distance so a detached
+          // hull still rallies (review fix).
+          val aheadTiles = if (axisRead.map(_._1).getOrElse(0.0) < 32.0) distTiles else -behindTiles
           // Swinging exemption scoped to the behind case only
           // (owner order 2026-12-31): a forward-detached ranged
           // hull trading alone (BetaStar trace f22576: one
@@ -914,8 +923,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           val forwardLeash = Combat.packLeashForwardApplies(
             eligibleRanged = ! unit.unitClass.melee,
             distToMedoidTiles = distTiles,
-            aheadOfMedoidTiles = -behindTiles,
-            combatEval = unit.combatEval())
+            aheadOfMedoidTiles = aheadTiles,
+            combatEval = unit.combatEval(),
+            latched = forwardLeashLatched)
+          forwardLeashLatched = forwardLeash
           if ( ! behindLeash && ! forwardLeash) None
           else {
             val dest = medoid.pixel.project(unit.pixel, Combat.packLeashHoldTiles * 32.0)
@@ -1694,9 +1705,14 @@ object Combat {
 
   /** State-based dressing hold switch (owner order 2026-12-29,
     * A/B arm): exact "1" extends the dressing window past the
-    * 72-frame clock until the pack actually dresses (median
-    * station distance inside the deadband) - contact in weapon
-    * reach still exempts instantly. Default OFF (clock only).
+    * 72-frame clock until the pack actually dresses (scaled
+    * percentile inside the deadband) - contact in weapon
+    * reach still exempts instantly. Default OFF (clock only):
+    * the 2026-12-31 default-ON trial produced a no-contact
+    * Zeal_v_Zeal stalemate (0/0 timer defeat) in basics, so the
+    * percentile ships as the armed-mode read and the shipped
+    * anti-dressing mechanism at strength is the slot-travel
+    * strong-advantage exclusion in engage().
     * @ab ERIDANWAVE_DRESS_HOLD (manual env arms) */
   lazy val dressHoldStateBased: Boolean =
     scala.sys.env.get("ERIDANWAVE_DRESS_HOLD").contains("1")
@@ -1823,10 +1839,24 @@ object Combat {
     * in BOTH axes (distance and ahead projection) while
     * locally losing rallies to the pack - melee charge-ahead
     * stays exempt (eligibleRanged gate at the seam). */
-  def packLeashForwardApplies(eligibleRanged: Boolean, distToMedoidTiles: Double, aheadOfMedoidTiles: Double, combatEval: Double): Boolean =
+  /** Forward-release distance, in tiles (review fix): a
+    * latched forward rally holds until this close to the
+    * medoid - entry at twelve, release at eight (hysteresis,
+    * no charge/rally strobe at the entry line). */
+  val packLeashForwardReleaseDistTiles: Double = 8.0
+
+  /** Forward-release eval line: latched hulls keep rallying
+    * until locally winning past this eval (entry at 1.0). */
+  val packLeashForwardReleaseCombatEval: Double = 1.25
+
+  def packLeashForwardApplies(eligibleRanged: Boolean, distToMedoidTiles: Double, aheadOfMedoidTiles: Double, combatEval: Double, latched: Boolean): Boolean =
     eligibleRanged && ! distToMedoidTiles.isInfinity &&
-      distToMedoidTiles > packLeashForwardMinDistTiles && aheadOfMedoidTiles > packLeashTiles &&
-      combatEval < packLeashForwardMaxCombatEval
+      (if (latched)
+         distToMedoidTiles > packLeashForwardReleaseDistTiles && aheadOfMedoidTiles > 0.0 &&
+           combatEval < packLeashForwardReleaseCombatEval
+       else
+         distToMedoidTiles > packLeashForwardMinDistTiles && aheadOfMedoidTiles > packLeashTiles &&
+           combatEval < packLeashForwardMaxCombatEval)
 
   /** Point-blank shot-first kernel (pure flags for the suite,
     * owner order 2026-12-29): a threat already inside our

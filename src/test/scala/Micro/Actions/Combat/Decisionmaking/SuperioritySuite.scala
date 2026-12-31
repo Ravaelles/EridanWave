@@ -12,22 +12,9 @@ class SuperioritySuite extends AnyFunSuite {
     // owns the verdict (mirror of RetreatExceptions on the
     // retreat side); legs read it instead of re-deriving
     // crush/rich conditions at every call site.
-    assert(Superiority.noFormationsApplies(crushFormation = true, noWalkToSlot = false, richMineralBan = false, absoluteSuperiority = false))
-    assert(Superiority.noFormationsApplies(crushFormation = false, noWalkToSlot = true, richMineralBan = false, absoluteSuperiority = false))
-    assert(Superiority.noFormationsApplies(crushFormation = false, noWalkToSlot = false, richMineralBan = true, absoluteSuperiority = false))
-    assert(Superiority.noFormationsApplies(crushFormation = false, noWalkToSlot = false, richMineralBan = false, absoluteSuperiority = true))
-    assert( ! Superiority.noFormationsApplies(crushFormation = false, noWalkToSlot = false, richMineralBan = false, absoluteSuperiority = false))
-  }
-
-  test("no-WalkToSlot lines: twenty combat units at ASU 600 (moved from Combat, owner order 2026-12-30)") {
-    def gate(combatUnits: Int = 20, armyStrengthUnits: Double = 600.0): Boolean =
-      Superiority.noWalkToSlotApplies(combatUnits, armyStrengthUnits)
-    assert(Superiority.noWalkToSlotMinCombatUnits == 20)
-    assert(Superiority.noWalkToSlotMinArmyStrengthUnits == 600.0)
-    assert(gate())
-    assert(gate(combatUnits = 40, armyStrengthUnits = 1000.0))
-    assert( ! gate(combatUnits = 19))
-    assert( ! gate(armyStrengthUnits = 599.9))
+    assert(Superiority.noFormationsApplies(crushFormation = true, richMineralBan = false))
+    assert(Superiority.noFormationsApplies(crushFormation = false, richMineralBan = true))
+    assert( ! Superiority.noFormationsApplies(crushFormation = false, richMineralBan = false))
   }
 
   test("past fifteen hundred banked minerals nobody dresses (moved from FormationExempt, owner order 2026-12-31)") {
@@ -67,14 +54,13 @@ class SuperioritySuite extends AnyFunSuite {
     // floor - the won-game case this gate exists for.
     assert(never())
     assert(never(reliableAsu = 110.0))
-    // Measured crush on both vintages.
-    assert(never(displayAsu = 1000.0, reliableAsu = 700.0))
-    assert(never(displayAsu = 1000.0, reliableAsu = 900.0))
-    // Rebuilt foe contesting (Iron collapse trace): display
-    // still reads the remembered peak crush while reliable
-    // shows a real fight - retreat gates own the hull again.
+    // Reachable traces only (review fix): with the foe skim at
+    // or past the floor, display and reliable are the same
+    // score() call - a 700-799 reliable with display 1000 does
+    // not occur; a real contest (reliable 111-799) releases.
     assert( ! never(displayAsu = 1000.0, reliableAsu = 300.0))
-    assert( ! never(displayAsu = 1000.0, reliableAsu = 699.0))
+    assert( ! never(displayAsu = 1000.0, reliableAsu = 700.0))
+    assert( ! never(displayAsu = 1000.0, reliableAsu = 900.0))
     assert( ! never(displayAsu = 799.9))
     assert( ! never(displayAsu = 600.0))
     assert( ! never(displayAsu = 100.0))

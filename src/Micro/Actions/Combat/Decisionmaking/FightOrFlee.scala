@@ -65,6 +65,7 @@ object FightOrFlee extends Action {
     // entirely, including when reliability reads collapse to
     // even-100 on the dark foe (the hole this closes).
     decide(true,  "AbsoluteNoRetreat", () => Superiority.neverRetreat)
+    decide(true,  "AbsoluteSuperiority", () => Superiority.absoluteSuperiority)
     // PvT no-siege hold (owner order 2026-12-31): Terran,
     // ASU 110+, eval 0.8+, healthy hull, no sieged tank
     // standing - press, never retreat (roster in
@@ -237,14 +238,6 @@ object FightOrFlee extends Action {
       enemyIsProtoss = With.enemies.exists(_.isProtoss),
       enemyIsZerg = With.enemies.exists(_.isZerg)))
 
-    // Zealot static retreat (owner order 2026-12-31): under
-    // the weak-army static ban (ASU<=130, eval<=3) near a
-    // priority static, a dragoon-poor pack (<40% dragoons)
-    // retreats - zealots cannot shoot back through the
-    // ranged fire screening the statics. At forty percent
-    // dragoons the army contains instead (band stands down,
-    // the re-pick owns the non-static target).
-    decide(false, "ZealotStaticRetreat", () => zealotStaticRetreat(u))
 
     // PvP far withdraw (owner order 2026-12-24, RetreatPenalties):
     // weak army (ASU <= 110) this far from main does not trade -
@@ -260,7 +253,8 @@ object FightOrFlee extends Action {
       // dark - reliable collapses to even-100 exactly then).
       if ( ! u.unitClass.isWarrior || ! With.enemies.exists(_.isProtoss)) false
       else if (RetreatPenalties.pvpFarWithdrawBlockedApplies(
-          Information.Battles.Army.strengthUnits, PvZFightGate.combatUnits)) false
+          Information.Battles.Army.strengthUnits, PvZFightGate.combatUnits,
+          Information.Battles.Army.rememberedPeakFoeUnits)) false
       else With.geography.mainBaseOrBuilding.exists(main =>
         RetreatPenalties.pvpFarWithdrawApplies(
           enemyIsProtoss = true,
@@ -334,20 +328,6 @@ object FightOrFlee extends Action {
   /** Too-hurt kernel (pure flags for the suite). */
   def tooHurtToFight(isWarrior: Boolean, totalHealth: Int, enemyIsProtoss: Boolean, enemyIsZerg: Boolean): Boolean =
     isWarrior && ((enemyIsProtoss && totalHealth < fightHpVsProtoss) || (enemyIsZerg && totalHealth < fightHpVsZerg))
-
-  /** Zealot static-retreat seam (owner order 2026-12-31):
-    * kernel in Target beside the static band; inputs are the
-    * reliability-floored ASU, this hull's local eval, the
-    * army dragoon share (memoized in PvZFightGate) and the
-    * static band read from this hull. */
-  def zealotStaticRetreat(unit: FriendlyUnitInfo): Boolean =
-    Micro.Targeting.Target.zealotStaticRetreatApplies(
-      isZealot = Protoss.Zealot(unit),
-      armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable,
-      combatEval = unit.combatEval(),
-      dragoonShare = PvZFightGate.dragoonShare,
-      nearestStaticTiles = nearestStaticTilesFrom(unit.pixel))
-
 
   /** Home-last-line lines (owner order 2026-12-25): combat-unit
     * ceiling, main-base radius in ground tiles, hull HP floor. */
@@ -906,9 +886,21 @@ object FightOrFlee extends Action {
     * (crippled melee inside 2.5 tiles) are exempt too: the
     * standoff bans the APPROACH, the commit finishes the kill. */
   def staticStandoffApplies(isReaver: Boolean, nearestStaticTiles: Double, armyStrengthUnits: Double, combatEval: Double,
-                            staticCommitted: Boolean = false): Boolean =
-    ! isReaver && ! staticCommitted && nearestStaticTiles <= staticStandoffTiles && nearestStaticTiles > suicideVsBuildingTiles &&
-      armyStrengthUnits <= staticStandoffMaxArmyStrengthUnits && combatEval <= staticStandoffMaxCombatEval
+                            staticCommitted: Boolean = false, isZealot: Boolean = false, dragoonShare: Double = 1.0): Boolean = {
+    val inBand = nearestStaticTiles <= staticStandoffTiles && nearestStaticTiles > suicideVsBuildingTiles
+    // Classic weak band (125/2.5); dragoon-rich packs contain
+    // instead of standoff-fleeing their own blades (owner
+    // order 2026-12-31 via the merged zealot verdict below).
+    val baseWeak = armyStrengthUnits <= staticStandoffMaxArmyStrengthUnits && combatEval <= staticStandoffMaxCombatEval &&
+      ! (isZealot && dragoonShare >= Micro.Targeting.Target.zealotStaticRetreatDragoonShare)
+    // Zealot weak band (130/3.0, Target ban lines): blades
+    // retreat from the band only when dragoons are under
+    // forty percent - at forty the pack contains.
+    val zealotWeak = isZealot && armyStrengthUnits <= Micro.Targeting.Target.zealotStaticBanMaxArmyStrengthUnits &&
+      combatEval <= Micro.Targeting.Target.zealotStaticBanMaxCombatEval &&
+      dragoonShare < Micro.Targeting.Target.zealotStaticRetreatDragoonShare
+    ! isReaver && ! staticCommitted && inBand && (baseWeak || zealotWeak)
+  }
 
   /** Static-standoff seam: ground warriors only (air hulls keep
     * their dance/flee doctrines); reads the shared
@@ -944,7 +936,9 @@ object FightOrFlee extends Action {
       nearestStaticTiles = nearestTiles,
       armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable,
       combatEval = eval,
-      staticCommitted = committedToStatic(unit))
+      staticCommitted = committedToStatic(unit),
+      isZealot = Protoss.Zealot(unit),
+      dragoonShare = PvZFightGate.dragoonShare)
   }
 
   /** Nearest static-defense edge distance from a point (the
