@@ -180,10 +180,12 @@ No correctness impact.
   `KiteAway` only when `foeTooCloseNow`), otherwise a regression can
   pass the current suite.
 - Acceptance gaps already recorded in `.ai/next/pending-orders.md`
-  and `.ai/next/combat-audit.md`: live DT-vs-cannons game (no DTs
-  fielded in S+B+I), forced corsair relocate (StarEngine/kernel only),
-  observer overwatch (no observers fielded). Those remain owed live
-  checks, not missing unit tests.
+  and `.ai/next/combat-audit.md` (refreshed 2026-12-31): live
+  DT-vs-cannons ladder game still owed (DT fix stands on StarEngine
+  repro + UMS DT_v_Protoss spot-check), forced corsair relocate
+  (pool+sticky since 7bb490909; UMS evidence only), observer
+  overwatch (no observers fielded in checked ladder games). Those
+  remain owed live checks, not missing unit tests.
 
 ## Suggested order of follow-up
 

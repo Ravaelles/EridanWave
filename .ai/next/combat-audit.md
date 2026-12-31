@@ -1,26 +1,10 @@
-# Combat-steering test audit queue (owner order 2026-12-30)
+# Combat-steering test audit queue (owner order 2026-12-30; landed rounds removed 2026-12-31 - git log is the record)
 
 Live inventory, not coverage theater: a method counts as covered
 when a suite pins its *behavior* on a non-obvious case (boundaries,
 bands, interactions), not when its name merely appears in a test
 file. Thin adapters, env-gate vals and game-coupled seams behind
 tested kernels are listed as such, not as gaps.
-
-## Landed this round (2026-12-30)
-
-- `Micro.Targeting.CannonDisciplineSuite` (new): wound-scaled
-  keep-off edges (7.2/7.7/8.2 + clamps), shouldLeave band edges,
-  +50% advantage owning leave AND pick, coveredChase dragoon-only,
-  mayPickCannon free-shot exception. All matched documented
-  semantics - no bug found.
-- `Micro.Targeting.SunkenDisciplineSuite` (new): band edges
-  (11.99 in / 12.0 out), near-bonus lift boundary (local 249
-  keeps off, 250 grinds), weak-army bar (150 in / 151 out),
-  cloaked bypass. All matched - no bug found.
-- `BeArbiterSuite` extended: retreat/release hysteresis band
-  (entry wound>4 && entangled>-16; release wound<=4 ||
-  entangled<=-24; between -24..-16 neither fires - previous
-  side holds). Matched - no bug found.
 
 ## Already covered (verified by name + spot reads, not gaps)
 
@@ -70,13 +54,6 @@ tested kernels are listed as such, not as gaps.
 8. Shuttle seams (ShuttlePark.exposedPassengers, pickup radius) -
    StarEngine shuttle suites cover behavior classes; seam-level
    pins only if a trace implicates them.
-
-## Bugs found this round
-
-None in the landed suites: every documented boundary matched
-its kernel. (The audit's name-presence gaps were mostly thin
-adapters and env vals - recorded here so nobody re-audits them
-as missing behavior tests.)
 
 ## Architecture proposal: one squad combat snapshot (2026-12-30)
 
