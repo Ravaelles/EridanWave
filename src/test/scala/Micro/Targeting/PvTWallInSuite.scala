@@ -119,4 +119,22 @@ class PvTWallInSuite extends AnyFunSuite {
     assert( ! PvTWallIn.missionLatched(chokeIndex = 0, buildingCount = 5, depotNear = false, raxNear = false, tankNear = true))
     assert(PvTWallIn.missionLatched(chokeIndex = 0, buildingCount = 5, depotNear = false, raxNear = false, tankNear = false))
   }
+
+  test("a healthy dragoon breaches the depot, never the barracks (owner order 2026-12-31)") {
+    // Iron trace f5487+: the dragoon chewed the nearer
+    // Barracks while the Supply Depot stood. Full-ish shields
+    // exclude Barracks from breach picks while a depot stands;
+    // shield wound six or more (or no depot at all) re-admits
+    // the nearest piece.
+    def eligible(isBarracks: Boolean = true, shieldWound: Int = 0, depotExists: Boolean = true): Boolean =
+      PvTWallIn.breachPieceEligible(isBarracks, shieldWound, depotExists)
+    assert(PvTWallIn.breachBarracksMinShieldWound == 6)
+    assert( ! eligible())
+    assert( ! eligible(shieldWound = 5))
+    assert(eligible(shieldWound = 6))
+    assert(eligible(shieldWound = 40))
+    assert(eligible(isBarracks = false))
+    assert(eligible(depotExists = false))
+    assert(eligible(isBarracks = false, shieldWound = 0, depotExists = false))
+  }
 }

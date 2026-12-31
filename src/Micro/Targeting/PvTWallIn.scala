@@ -120,6 +120,19 @@ object PvTWallIn extends BehaviorContract {
   def calmFreshApplies(squadQuiet: Boolean, shieldWound: Int): Boolean =
     squadQuiet && shieldWound <= calmMaxShieldWound
 
+  /** Barracks exclusion line, in shield wound points (owner
+    * order 2026-12-31): below this wound a healthy dragoon
+    * breaches the Supply Depot only - Barracks enter the
+    * pick set at this wound or when no depot stands. */
+  val breachBarracksMinShieldWound: Int = 6
+
+  /** Breach-piece eligibility kernel (pure flags for the
+    * suite): non-Barracks pieces always eligible; Barracks
+    * eligible once shield-wounded past the line, or when no
+    * Supply Depot stands among the wall pieces at all. */
+  def breachPieceEligible(isBarracks: Boolean, shieldWound: Int, depotExists: Boolean): Boolean =
+    ! isBarracks || shieldWound >= breachBarracksMinShieldWound || ! depotExists
+
   /**
    * Wall-in verdict (owner order, one decider - mirror of the
    * PvP table): bunker-floor survival first, then the calm
@@ -317,7 +330,14 @@ object PvTWallIn extends BehaviorContract {
       t.alive && Terran.SupplyDepot(t)))(unit.pixelDistanceEdge(_))
     val unitInRange = Maff.minBy(unit.matchups.targetsInRange.view.filter(t =>
       t.alive && t.visible && ! t.unitClass.isBuilding && unit.canAttack(t)))(unit.pixelDistanceEdge(_))
-    val chewable = pieces.view.filter(unit.inRangeToAttack(_)).toSeq
+    // Breach eligibility (owner order 2026-12-31): healthy
+    // dragoons chew the Supply Depot, not the nearer Barracks;
+    // shield wound six-plus (or no depot standing) re-admits
+    // the nearest piece. Feeds chewable, advance and creep.
+    val depotExists = pieces.exists(Terran.SupplyDepot(_))
+    val eligiblePieces = pieces.filter(piece =>
+      breachPieceEligible(Terran.Barracks(piece), unit.shieldWound, depotExists))
+    val chewable = eligiblePieces.view.filter(unit.inRangeToAttack(_)).toSeq
     val nearestFoe = Maff.minBy(unit.matchups.threats.view.filter(t =>
       t.alive && t.unitClass.isWarrior && ! t.unitClass.isBuilding))(unit.pixelDistanceEdge(_))
     // Melee-close only (mirror): the kite trigger reads melee
@@ -339,9 +359,9 @@ object PvTWallIn extends BehaviorContract {
     // Advance pick: nearest visible depot, then nearest visible
     // piece, then the nearest remembered piece (mirror reads).
     val advancePick =
-      Maff.minBy(pieces.view.filter(p => p.visible && Terran.SupplyDepot(p)))(unit.pixelDistanceEdge(_))
-        .orElse(Maff.minBy(pieces.view.filter(_.visible))(unit.pixelDistanceEdge(_)))
-        .orElse(Maff.minBy(pieces)(unit.pixelDistanceEdge(_)))
+      Maff.minBy(eligiblePieces.view.filter(p => p.visible && Terran.SupplyDepot(p)))(unit.pixelDistanceEdge(_))
+        .orElse(Maff.minBy(eligiblePieces.view.filter(_.visible))(unit.pixelDistanceEdge(_)))
+        .orElse(Maff.minBy(eligiblePieces)(unit.pixelDistanceEdge(_)))
 
     val verdict = decide(
       underAttack      = unit.bwapiUnit.isUnderAttack,
@@ -392,7 +412,7 @@ object PvTWallIn extends BehaviorContract {
           WallIn.claimAttack(unit, target, label)
         }
       case Verdict.CreepForward =>
-        val groundFoes = pieces.view ++ With.units.enemy.view.filter(e =>
+        val groundFoes = eligiblePieces.view ++ With.units.enemy.view.filter(e =>
           e.alive && e.visible && ! e.flying && e.unitClass.isWarrior)
         Maff.minBy(groundFoes)(unit.pixelDistanceEdge(_)).exists(foe => {
           unit.agent.act("PvTWallCreep")
