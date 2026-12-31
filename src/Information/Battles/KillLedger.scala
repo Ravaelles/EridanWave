@@ -1,5 +1,6 @@
 package Information.Battles
 
+import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitClasses.UnitClass
 import ProxyBwapi.UnitInfo.UnitInfo
 import Tactic.Missions.evaluation.UnitBounty
@@ -45,10 +46,23 @@ object KillLedger {
   def costOf(unitClass: UnitClass): Int =
     Math.round(UnitBounty.weightedOf(unitClass)).toInt
 
+  /** Ephemeral hulls never book kills/losses (owner order
+    * 2026-12-31): scarabs, eggs, lurker eggs and spider mines
+    * are munitions/shells, not units - a detonated scarab or a
+    * cleared egg is not a kill, and losing one is not a loss. */
+  def isEphemeral(unitClass: UnitClass): Boolean =
+    unitClass == Protoss.Scarab || unitClass == Zerg.Egg ||
+      unitClass == Zerg.LurkerEgg || unitClass == Terran.SpiderMine
+
+  /** Countable-death kernel (pure class flags for the suite). */
+  def countableDeath(unitClass: UnitClass): Boolean =
+    ! isEphemeral(unitClass)
+
   def noteDeath(unit: UnitInfo): Unit = {
     val friendly  = unit.isFriendly
     val enemy     = unit.isEnemy
     if ( ! friendly && ! enemy) return
+    if ( ! countableDeath(unit.unitClass)) return
     record(
       friendly  = friendly,
       building  = unit.unitClass.isBuilding,

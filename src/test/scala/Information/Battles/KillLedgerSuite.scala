@@ -82,4 +82,20 @@ class KillLedgerSuite extends AnyFunSuite {
     assert(KillLedger.lostResources == 0)
     assert(KillLedger.balance == 0)
   }
+
+  test("scarabs, eggs and spider mines are not counted as killed or lost (owner order 2026-12-31)") {
+    // Munitions and morph shells are not units: a scarab that
+    // detonates, an egg cleared mid-morph, a spider mine
+    // stepped on - none of them book a kill, a loss, resources
+    // or a by-class row.
+    assert( ! KillLedger.countableDeath(ProxyBwapi.Races.Protoss.Scarab))
+    assert( ! KillLedger.countableDeath(ProxyBwapi.Races.Zerg.Egg))
+    assert( ! KillLedger.countableDeath(ProxyBwapi.Races.Zerg.LurkerEgg))
+    assert( ! KillLedger.countableDeath(ProxyBwapi.Races.Terran.SpiderMine))
+    assert(KillLedger.countableDeath(ProxyBwapi.Races.Protoss.Dragoon))
+    assert(KillLedger.countableDeath(ProxyBwapi.Races.Protoss.Zealot))
+    assert(KillLedger.countableDeath(ProxyBwapi.Races.Zerg.Zergling))
+    assert(KillLedger.countableDeath(ProxyBwapi.Races.Zerg.Hydralisk))
+    assert(KillLedger.countableDeath(ProxyBwapi.Races.Zerg.Drone))
+  }
 }
