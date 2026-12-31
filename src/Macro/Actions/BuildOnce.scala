@@ -1,6 +1,7 @@
 package Macro.Actions
 
 import Lifecycle.With
+import Macro.Facts.MacroFacts
 import Macro.Requests.{RequestBuildable, RequestUnit}
 
 object BuildOnce {
@@ -11,7 +12,7 @@ object BuildOnce {
         val unit              = request.unit.get
         val quantityLost      = Math.max(0, With.productionHistory.doneAllTime(unit) - With.macroCounts.oursComplete(unit))
         val quantityToRequest = request.quantity - quantityLost
-        RequestUnit(unit, quantityToRequest)
+        RequestUnit(unit, MacroFacts.productionCappedQuantity(unit, quantityToRequest))
       })
   }
 }

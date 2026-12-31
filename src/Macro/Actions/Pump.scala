@@ -34,10 +34,13 @@ object Pump {
     // shown invisible threat below 120 supply, at most one
     // Observer however many were requested. Kernel in
     // MacroCounting (single choke for pump/pumpRatio alike).
+    // Carrier ratio + lifetime worker caps (owner orders
+    // 2026-12-31) ride the same choke - see
+    // MacroCounting.productionCappedQuantity.
     val cappedMaximumTotal =
       if (unitClass == Protoss.Observer)
         MacroFacts.observerPumpCapMaximum(With.self.supplyUsed200, MacroFacts.enemyShownCloakedThreat, maximumTotal)
-      else maximumTotal
+      else MacroFacts.productionCappedQuantity(unitClass, maximumTotal)
 
     lazy val builders = With.macroCounts.oursExtant(builderClass)
     lazy val hatches  = With.macroCounts.oursExtant(Zerg.Hatchery)

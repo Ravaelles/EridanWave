@@ -401,6 +401,52 @@ trait MacroCounting {
     if ( ! enemyInvisibleShown && supplyUsed200 < observerCapSupply) math.min(requestedMaximum, 1)
     else requestedMaximum
 
+  /** Carrier-to-dragoon ratio line (owner order 2026-12-31):
+    * live Carriers never outgrow two per three live Dragoons. */
+  val carrierDragoonRatioNumerator: Int = 2
+  val carrierDragoonRatioDenominator: Int = 3
+
+  /** Carrier pump cap (pure numbers for the suite): the desired
+    * total of complete Carriers is capped at two-thirds of the
+    * live Dragoon count (floor), however many were requested.
+    * The live carrier count rides along for the seam's reads;
+    * the cap itself is a total, so a request at or below it
+    * needs no new hulls once that many stand. */
+  def carrierPumpCapMaximum(carriersComplete: Int, dragoonsComplete: Int, requestedMaximum: Int): Int =
+    math.min(requestedMaximum, math.max(0, dragoonsComplete) * carrierDragoonRatioNumerator / carrierDragoonRatioDenominator)
+
+  /** Lifetime worker line (owner order 2026-12-31): never more
+    * than this many workers completed in a whole game (the
+    * starting roster counts - it is part of the sixty-five). */
+  val maximumWorkersEver: Int = 65
+
+  /** Worker pump cap (pure numbers for the suite): the desired
+    * live total is the smaller of the request and what the
+    * lifetime budget still allows - live workers plus the
+    * unspent completions (65 minus ever-complete, floored at
+    * zero) - and never above the lifetime line itself, so a
+    * roster already past it (a UMS start) never grows further
+    * and dead workers are not replaced past the budget. */
+  def workerPumpCapMaximum(requestedMaximum: Int, workersEverComplete: Int, workersLiveComplete: Int): Int =
+    math.min(
+      requestedMaximum,
+      math.min(
+        maximumWorkersEver,
+        workersLiveComplete + math.max(0, maximumWorkersEver - workersEverComplete)))
+
+  /** Production-cap seam (owner orders 2026-12-31): caps a
+    * desired total for the two gated classes - Carriers by the
+    * dragoon ratio, workers (any race) by the lifetime line -
+    * and passes every other class through untouched. Applied
+    * at every production entry (Pump, MacroActions.get,
+    * BuildOnce) so one-off requests cannot bypass the pumps. */
+  def productionCappedQuantity(unitClass: UnitClass, requestedQuantity: Int): Int =
+    if (unitClass == Protoss.Carrier)
+      carrierPumpCapMaximum(unitsComplete(Protoss.Carrier), unitsComplete(Protoss.Dragoon), requestedQuantity)
+    else if (unitClass.isWorker)
+      workerPumpCapMaximum(requestedQuantity, unitsEverComplete(unitClass), unitsComplete(unitClass))
+    else requestedQuantity
+
   def enemyHydralisksLikely: Boolean = {
     enemyHasShown(Zerg.Hydralisk, Zerg.HydraliskDen)
   }
