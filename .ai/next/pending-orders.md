@@ -6,16 +6,16 @@ the 2026-12-31 review-fix series, commits ac6335ce2..f850fbf72).
 
 ## Live checks still owed
 
-1. **Observer overwatch in a ladder game** - no observers were
-   fielded in the recent ladder games in which it was checked.
-2. **Forced corsair relocate firing live** under the restricted
-   five-base pool + sticky destination (7bb490909; evidence so
-   far is kernel pins, StarEngine and the Cors_v_HydraBase UMS
-   spot-check).
-3. **First ladder DT-vs-cannon-ring game** - the DT ring/evade
-   fix stands on the StarEngine repro plus the UMS
-   DT_v_Protoss spot-check (kills 0-1 -> 8); no ladder game has
-   exercised it since.
+1. **Carrier must-attack / widened vuln trigger live** - no
+   carriers were fielded in the verification games run since
+   the fix (kernel pins + code path only); first carrier game
+   (owner trace f17748 pattern) closes it.
+
+Closed 2026-12-31 on trace evidence: observer overwatch
+(ObserverOverwatch acts in Iron games), forced corsair
+relocate under the pool+sticky jar (Steamhammer trace),
+DT-vs-cannons (DTBuildingShell 1183 acts in the BetaStar
+trace; ring latch itself still StarEngine-only).
 
 ## Architecture proposals (recorded, not implemented)
 
