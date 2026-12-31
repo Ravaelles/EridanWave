@@ -65,6 +65,11 @@ object FightOrFlee extends Action {
     // entirely, including when reliability reads collapse to
     // even-100 on the dark foe (the hole this closes).
     decide(true,  "AbsoluteNoRetreat", () => Superiority.neverRetreat)
+    // PvT no-siege hold (owner order 2026-12-31): Terran,
+    // ASU 110+, eval 0.8+, healthy hull, no sieged tank
+    // standing - press, never retreat (roster in
+    // RetreatExceptions).
+    decide(true,  "PvTNoSiegeHold", () => RetreatExceptions.pvtNoSiegeHold(u))
     decide(true,  "StaticCommit", () => committedToStatic(u))
     decide(true,  "SuicideVsBuilding", () => suicideVsBuilding(u))
     decide(true,  "YOLO",       () => With.yolo.active && IsWarrior(u))

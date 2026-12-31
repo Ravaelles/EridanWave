@@ -85,9 +85,25 @@ object Superiority {
     * won games (trace f16190-16272 at board 1000). */
   val absoluteNoRetreatMinArmyStrengthUnits: Double = 800.0
 
-  /** Absolute no-retreat kernel (pure numbers for the suite). */
-  def absoluteNoRetreatApplies(displayArmyStrengthUnits: Double): Boolean =
-    displayArmyStrengthUnits >= absoluteNoRetreatMinArmyStrengthUnits
+  /** Dark-foe reliable ceiling (owner order 2026-12-31,
+    * refined same day): reliability reads at most this when
+    * the foe skim has collapsed (defeated/dark) - the won-game
+    * case. Between this and the crush line the foe is
+    * contesting again and normal gates own the hull. */
+  val absoluteNoRetreatDarkArmyStrengthUnits: Double = 110.0
+
+  /** Absolute no-retreat kernel (pure numbers for the suite):
+    * display crush past eight hundred AND (foe dark at the
+    * reliability floor OR measured reliable crush past seven
+    * hundred). The display-only first cut kept hulls fighting
+    * a rebuilt deathball (Iron trace: display 800+ on peak
+    * memory while reliable collapsed through 300 - 223 losses
+    * standing); the dark/crushed disjunction keeps the won-
+    * game guarantee without the suicide tail. */
+  def absoluteNoRetreatApplies(displayArmyStrengthUnits: Double, reliableArmyStrengthUnits: Double): Boolean =
+    displayArmyStrengthUnits >= absoluteNoRetreatMinArmyStrengthUnits &&
+      (reliableArmyStrengthUnits <= absoluteNoRetreatDarkArmyStrengthUnits ||
+        reliableArmyStrengthUnits >= 700.0)
 
   /** No-formations composition kernel (pure flags for the
     * suite): any one super-strong verdict stands every
@@ -122,7 +138,7 @@ object Superiority {
     * holdsGround and decided in FightOrFlee beside CrushHold -
     * literally no retreat path reads past it. */
   def neverRetreat: Boolean =
-    absoluteNoRetreatApplies(Army.strengthUnits)
+    absoluteNoRetreatApplies(Army.strengthUnits, Army.strengthUnitsReliable)
 
   /** THE no-formations verdict: read by slot consumers
     * (FormationExempt), the walk march branch, and both

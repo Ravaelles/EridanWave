@@ -83,4 +83,26 @@ class RetreatExceptionsSuite extends AnyFunSuite {
     assert( ! hold(totalHp = 39))
     assert( ! hold(distTiles = Double.PositiveInfinity))
   }
+
+  test("PvT without sieged tanks: a healthy eval-winning warrior never retreats (owner order 2026-12-31)") {
+    // Iron trace f7434+: barracks down, ASU 307, army still
+    // cycled AttackWalk/Retreat instead of pressing. At
+    // ASU>=110 with local eval>=0.8 and a healthy hull, the
+    // retreat is off - unless a sieged tank already stands
+    // (unsieged tanks do not stop the press).
+    def hold(enemyTerran: Boolean = true, asu: Double = 110.0, eval: Double = 0.8,
+             totalHp: Int = 50, siegedTank: Boolean = false, isWarrior: Boolean = true): Boolean =
+      RetreatExceptions.pvtNoSiegeHoldApplies(enemyTerran, asu, eval, totalHp, siegedTank, isWarrior)
+    assert(RetreatExceptions.pvtNoSiegeHoldMinArmyStrengthUnits == 110.0)
+    assert(RetreatExceptions.pvtNoSiegeHoldMinCombatEval == 0.8)
+    assert(RetreatExceptions.pvtNoSiegeHoldMinTotalHp == 50)
+    assert(hold())
+    assert(hold(asu = 307.0, eval = 1.5, totalHp = 160))
+    assert( ! hold(asu = 109.9))
+    assert( ! hold(eval = 0.79))
+    assert( ! hold(totalHp = 49))
+    assert( ! hold(siegedTank = true))
+    assert( ! hold(enemyTerran = false))
+    assert( ! hold(isWarrior = false))
+  }
 }

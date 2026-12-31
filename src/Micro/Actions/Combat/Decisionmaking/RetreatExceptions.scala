@@ -40,6 +40,24 @@ object RetreatExceptions {
       cooldownLeft <= coverFireHoldMaxCooldown &&
       totalHp >= coverFireHoldMinTotalHp
 
+  /** PvT no-siege hold lines (owner order 2026-12-31): at
+    * reliable ASU 110+ with local eval 0.8+ and a healthy hull
+    * (50+ total HP), retreat is off while no sieged tank
+    * stands - Iron trace f7434+ (barracks down, ASU 307, army
+    * still cycling AttackWalk/Retreat). Unsieged tanks do not
+    * stop the press: without Siege Mode they cannot shell the
+    * line from range, so numbers decide. */
+  val pvtNoSiegeHoldMinArmyStrengthUnits: Double = 110.0
+  val pvtNoSiegeHoldMinCombatEval: Double = 0.8
+  val pvtNoSiegeHoldMinTotalHp: Int = 50
+
+  /** PvT no-siege kernel (pure numbers for the suite). */
+  def pvtNoSiegeHoldApplies(enemyIsTerran: Boolean, armyStrengthUnits: Double, combatEval: Double, totalHp: Int, hasSiegedTank: Boolean, isWarrior: Boolean): Boolean =
+    enemyIsTerran && isWarrior && ! hasSiegedTank &&
+      armyStrengthUnits >= pvtNoSiegeHoldMinArmyStrengthUnits &&
+      combatEval >= pvtNoSiegeHoldMinCombatEval &&
+      totalHp >= pvtNoSiegeHoldMinTotalHp
+
   /** PvZ base-guard band, in edge tiles (owner order
     * 2026-12-30): no retreat while any Zerg stands closer than
     * this to any of our buildings - the defense happens at the
@@ -124,6 +142,31 @@ object RetreatExceptions {
   private var pvtMemoFrame: Int = Int.MinValue
   private var pvtMemoResult: Boolean = false
 
+  // Sieged-tank read, memoized per frame (holdsGround asks
+  // per hull; the scan is army-wide and frame-invariant).
+  private var siegeMemoFrame: Int = Int.MinValue
+  private var siegeMemoResult: Boolean = false
+
+  private def hasSiegedTank(): Boolean = {
+    if (siegeMemoFrame != With.frame) {
+      siegeMemoFrame = With.frame
+      siegeMemoResult = With.units.enemy.exists(e =>
+        e.alive && e.likelyStillThere && Terran.SiegeTankSieged(e))
+    }
+    siegeMemoResult
+  }
+
+  /** PvT no-siege seam: Terran foe, reliability-floored ASU and
+    * this hull's local eval/health, no sieged tank standing. */
+  def pvtNoSiegeHold(unit: FriendlyUnitInfo): Boolean =
+    pvtNoSiegeHoldApplies(
+      enemyIsTerran = With.enemies.exists(_.isTerran),
+      armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable,
+      combatEval = unit.combatEval(),
+      totalHp = unit.totalHp,
+      hasSiegedTank = hasSiegedTank(),
+      isWarrior = unit.unitClass.isWarrior)
+
   /** PvZ base-guard seam: any live Zerg (believed present)
     * inside the band of any of our buildings. */
   def pvzBaseGuard(unit: FriendlyUnitInfo): Boolean = {
@@ -175,6 +218,7 @@ object RetreatExceptions {
       Superiority.richArmyHold(unit) || Superiority.crushHold(unit) || FightOrFlee.baselessHold(unit) ||
       pvzBaseGuard(unit) || pvtNaturalTankGuard(unit) || strongAdvanceHold(unit) ||
       coverFireHold(unit) || Superiority.absoluteSuperiority || Superiority.neverRetreat ||
+      pvtNoSiegeHold(unit) ||
       FightOrFlee.reaverReady(unit) || FightOrFlee.reaverStand(unit) || FightOrFlee.reaverHold(unit) ||
       FightOrFlee.reaverBackline(unit) || FightOrFlee.workerGuard(unit) || WorkerCombatSupport.swarm(unit) || FightOrFlee.reaverGuard(unit) ||
       FightOrFlee.suicideVsBuilding(unit) || ! unit.intent.canFlee
