@@ -116,11 +116,11 @@ object DarkTemplarEvade {
     distTiles <= attackerFleeTiles
 
   /** Pixels below which a detector owns the Templar's position. */
-  def evadeRadiusPixels(sightPixels: Double): Double =
-    sightPixels + avoidBandTiles * 32.0
+  def evadeRadiusPixels(sightPixels: Double, extraTiles: Double = 0.0): Double =
+    sightPixels + avoidBandTiles * 32.0 + extraTiles * 32.0
 
-  def shouldEvade(distPixels: Double, sightPixels: Double): Boolean =
-    distPixels < evadeRadiusPixels(sightPixels)
+  def shouldEvade(distPixels: Double, sightPixels: Double, extraTiles: Double = 0.0): Boolean =
+    distPixels < evadeRadiusPixels(sightPixels, extraTiles)
 
   /**
    * Exit margin beyond the avoidance band, in tiles: an evading Templar
@@ -133,8 +133,8 @@ object DarkTemplarEvade {
    */
   val exitMarginTiles: Double = 2.0
 
-  def evadeReleasePixels(sightPixels: Double): Double =
-    evadeRadiusPixels(sightPixels) + exitMarginTiles * 32.0
+  def evadeReleasePixels(sightPixels: Double, extraTiles: Double = 0.0): Double =
+    evadeRadiusPixels(sightPixels, extraTiles) + exitMarginTiles * 32.0
 
   private val evading = new Latch
 
@@ -143,9 +143,9 @@ object DarkTemplarEvade {
   def evadeLatched(unitId: Int, distPixels: Double, sightPixels: Double, extraTiles: Double = 0.0): Boolean =
     evading(
       unitId,
-      fires    = distPixels < evadeRadiusPixels(sightPixels) + extraTiles * 32.0,
-      releases = distPixels > evadeReleasePixels(sightPixels) + extraTiles * 32.0,
-      initial  = distPixels < evadeRadiusPixels(sightPixels) + extraTiles * 32.0)
+      fires    = shouldEvade(distPixels, sightPixels, extraTiles),
+      releases = distPixels > evadeReleasePixels(sightPixels, extraTiles),
+      initial  = shouldEvade(distPixels, sightPixels, extraTiles))
 
   /**
    * Covered-target filter (pure pixels for the suite): a hunt target

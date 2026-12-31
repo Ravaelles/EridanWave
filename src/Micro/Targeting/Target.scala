@@ -1,5 +1,6 @@
 package Micro.Targeting
 
+import Information.Battles.Army
 import Lifecycle.With
 import Mathematics.Maff
 import Micro.Targeting.FiltersRequired.{TargetFilterAntiAir, TargetFilterCanAttack, TargetFilterEnemy, TargetFilterFocus, TargetFilterGroundPath, TargetFilterMissing, TargetFilterOverlord, TargetFilterReaver, TargetFilterRush, TargetFilterScourge, TargetFilterStayCloaked, TargetFilterType, TargetFilterVsTank, TargetFilterVulture, TargetFilterWallBust}
@@ -8,7 +9,7 @@ import ProxyBwapi.Races.{Protoss, Zerg}
 import ProxyBwapi.UnitClasses.UnitClass
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import ProxyBwapi.UnitTracking.AliveEnemyTargets
-import Utilities.?
+import Utilities.{?, Latch}
 
 object Target {
 
@@ -79,36 +80,46 @@ object Target {
     armyStrengthUnits <= zealotStaticBanMaxArmyStrengthUnits &&
       combatEval <= zealotStaticBanMaxCombatEval
 
-  def zealotStaticBandApplies(isZealot: Boolean, isPriorityStatic: Boolean, workerInRange: Boolean, armyStrengthUnits: Double, combatEval: Double): Boolean =
-    isZealot && isPriorityStatic && ! workerInRange &&
-      ! zealotStaticBanApplies(armyStrengthUnits, combatEval)
+  /** Dragoon-share line for the static contain (owner order
+    * 2026-12-31): at or past this share of combat units the
+    * pack contains statics (dragoons shell, blades screen);
+    * below it weak zealots retreat from the standoff band.
+    * Read by FightOrFlee.staticStandoffApplies. */
+  val zealotStaticRetreatDragoonShare: Double = 0.40
+
+  /** Ban exit lines (review fix): the latched ban releases
+    * at ASU 145+ or local eval 3.5+ - hovering at the enter
+    * lines cannot strobe designation frame-to-frame. */
+  val zealotStaticBanExitArmyStrengthUnits: Double = 145.0
+  val zealotStaticBanExitCombatEval: Double = 3.5
+
+  /** Ban exit kernel (pure numbers for the suite). */
+  def zealotStaticBanExitApplies(armyStrengthUnits: Double, combatEval: Double): Boolean =
+    armyStrengthUnits >= zealotStaticBanExitArmyStrengthUnits ||
+      combatEval >= zealotStaticBanExitCombatEval
+
+  private val zealotStaticBanLatch = new Latch
+
+  /** Latched ban verdict (seam): enter at the ban lines,
+    * release past the exit band - one state per zealot,
+    * auto-reset per game (Latches). */
+  def zealotStaticBanned(unit: FriendlyUnitInfo): Boolean = {
+    val asu = Army.strengthUnitsReliable
+    val evaluation = unit.combatEval()
+    zealotStaticBanLatch(unit.id,
+      fires = zealotStaticBanApplies(asu, evaluation),
+      releases = zealotStaticBanExitApplies(asu, evaluation),
+      initial = false)
+  }
+
+  def zealotStaticBandApplies(isZealot: Boolean, isPriorityStatic: Boolean, workerInRange: Boolean, banned: Boolean): Boolean =
+    isZealot && isPriorityStatic && ! workerInRange && ! banned
 
   /** Static-ban interrupt kernel (pure flags for the suite):
     * a zealot already shelling a priority static drops it
     * while the weak-army ban reads. */
-  def zealotStaticBanInterruptApplies(isZealot: Boolean, currentTargetIsPriorityStatic: Boolean, armyStrengthUnits: Double, combatEval: Double): Boolean =
-    isZealot && currentTargetIsPriorityStatic && zealotStaticBanApplies(armyStrengthUnits, combatEval)
-
-  /** Dragoon-share line for the static retreat (owner order
-    * 2026-12-31): under this share of combat units the pack
-    * is zealot-heavy and retreats from statics; at or past it
-    * the dragoons carry the contain instead. */
-  val zealotStaticRetreatDragoonShare: Double = 0.40
-
-  /** Static retreat band, in edge tiles: the standoff band -
-    * a zealot this close to a priority static is in its
-    * ground already. */
-  val zealotStaticRetreatTiles: Double = 10.0
-
-  /** Static-retreat kernel (pure numbers for the suite): a
-    * zealot under the weak-army ban, dragoon-poor, near a
-    * priority static - retreat rather than screen ranged
-    * fire it cannot answer. At forty percent dragoons the
-    * pack contains instead (band stands down, re-pick owns). */
-  def zealotStaticRetreatApplies(isZealot: Boolean, armyStrengthUnits: Double, combatEval: Double, dragoonShare: Double, nearestStaticTiles: Double): Boolean =
-    isZealot && zealotStaticBanApplies(armyStrengthUnits, combatEval) &&
-      dragoonShare < zealotStaticRetreatDragoonShare &&
-      nearestStaticTiles <= zealotStaticRetreatTiles
+  def zealotStaticBanInterruptApplies(isZealot: Boolean, currentTargetIsPriorityStatic: Boolean, banned: Boolean, shouldFight: Boolean, committedToStatic: Boolean): Boolean =
+    isZealot && currentTargetIsPriorityStatic && banned && shouldFight && ! committedToStatic
 
   /** Zealot building interrupt (owner order 2026-12-31): a
     * fighting zealot shelling a building re-picks when an
@@ -121,16 +132,26 @@ object Target {
   /** Zealot static band (seam): priority statics (any
     * completion state) from the pool, suppressed while a
     * worker stands in swing range. */
+  private def isPriorityStatic(t: UnitInfo): Boolean =
+    t.isAny(Zerg.SunkenColony, Protoss.PhotonCannon, Zerg.CreepColony)
+
+  /** Ban pool exclusion (review fix): a banned zealot's pools
+    * drop priority statics entirely - the band gate alone
+    * loses to close-defense/assigned strata above it, making
+    * the ban inert at point-blank where it matters most. */
+  private def withoutBannedStatics(attacker: FriendlyUnitInfo, pool: Seq[UnitInfo]): Seq[UnitInfo] =
+    if (Protoss.Zealot(attacker) && zealotStaticBanned(attacker))
+      pool.filterNot(isPriorityStatic)
+    else pool
+
   private def zealotStaticBand(attacker: FriendlyUnitInfo, pool: Iterable[UnitInfo]): Seq[UnitInfo] = {
     val workerInRange = pool.exists(t => t.isWorker && attacker.inRangeToAttack(t))
-    val asu = Information.Battles.Army.strengthUnitsReliable
-    val evaluation = attacker.combatEval()
+    val banned = Protoss.Zealot(attacker) && zealotStaticBanned(attacker)
     pool.filter(t => zealotStaticBandApplies(
       isZealot = Protoss.Zealot(attacker),
-      isPriorityStatic = t.isAny(Zerg.SunkenColony, Protoss.PhotonCannon, Zerg.CreepColony),
+      isPriorityStatic = isPriorityStatic(t),
       workerInRange = workerInRange,
-      armyStrengthUnits = asu,
-      combatEval = evaluation)).toSeq
+      banned = banned)).toSeq
   }
 
   /** Dragoon air band (seam): tracked enemies passing the
@@ -210,8 +231,10 @@ object Target {
   }
 
   def defaultTargets(attacker: FriendlyUnitInfo, filters: TargetFilter*): (Boolean, Seq[UnitInfo]) = {
-    val assigned      = attacker.targetsAssigned.getOrElse(Seq.empty).filter(t => AliveEnemyTargets.isValidTargetFor(attacker, t))
-    val matchups      = attacker.matchups.targets.filter(t => AliveEnemyTargets.isValidTargetFor(attacker, t))
+    val assigned0     = attacker.targetsAssigned.getOrElse(Seq.empty).filter(t => AliveEnemyTargets.isValidTargetFor(attacker, t))
+    val matchups0     = attacker.matchups.targets.filter(t => AliveEnemyTargets.isValidTargetFor(attacker, t))
+    val assigned      = withoutBannedStatics(attacker, assigned0)
+    val matchups      = withoutBannedStatics(attacker, matchups0)
     val engaged       = attacker.team.exists(_.engagedUpon)
     val closeDefense  = matchups.filter(t => pointBlankDefense(attacker.pixelDistanceEdge(t).toDouble, isPointBlankThreat(t.unitClass, attacker.flying)))
     val targetInRange = attacker.matchups.targetsInRange.exists(hasCombatPriority) || closeDefense.exists(attacker.inRangeToAttack)
@@ -250,8 +273,10 @@ object Target {
 
   def best(attacker: FriendlyUnitInfo, filters: TargetFilter*): Option[UnitInfo] = {
     // Attackable pools only (AliveEnemyTargets); Commander.attack enforces the same registry.
-    val assigned      = attacker.targetsAssigned.getOrElse(Seq.empty).filter(t => AliveEnemyTargets.isValidTargetFor(attacker, t))
-    val matchups      = attacker.matchups.targets.filter(t => AliveEnemyTargets.isValidTargetFor(attacker, t))
+    val assigned0     = attacker.targetsAssigned.getOrElse(Seq.empty).filter(t => AliveEnemyTargets.isValidTargetFor(attacker, t))
+    val matchups0     = attacker.matchups.targets.filter(t => AliveEnemyTargets.isValidTargetFor(attacker, t))
+    val assigned      = withoutBannedStatics(attacker, assigned0)
+    val matchups      = withoutBannedStatics(attacker, matchups0)
     val engaged       = attacker.team.exists(_.engagedUpon)
     val allFilters    = (filtersRequired(attacker) ++ filters).toVector
     val closeDefense  = matchups.filter(t => pointBlankDefense(attacker.pixelDistanceEdge(t).toDouble, isPointBlankThreat(t.unitClass, attacker.flying)))

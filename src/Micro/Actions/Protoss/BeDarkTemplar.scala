@@ -583,7 +583,16 @@ object BeDarkTemplar extends Action with UnitBehavior {
   private def coveredByDetector(unit: FriendlyUnitInfo, target: UnitInfo, detectors: Seq[UnitInfo]): Boolean =
     DarkTemplarEvade.underDetection(
       target.pixel,
-      detectors.map(d => (d.pixel, d.sightPixels.toDouble)))
+      detectors.map { d =>
+        // Wounded overlord berth rides the same extra the evade
+        // latch widens by (review fix): hunt filter and evade
+        // band agree, so a claimed target cannot re-arm the
+        // widened evade on arrival.
+        val extraPx = if (Zerg.Overlord(d))
+          DarkTemplarEvade.overlordEvadeExtraTiles(unit.shields(), unit.woundPercentBonus(0.0, 7.0)) * 32.0
+        else 0.0
+        (d.pixel, d.sightPixels.toDouble + extraPx)
+      })
 
   // Latched arrival termini by unit (reset per game from
   // CherryVis.initialize, the diagnostics reset seam).

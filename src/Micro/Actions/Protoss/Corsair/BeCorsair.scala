@@ -542,7 +542,7 @@ object BeCorsair {
     val main = With.scouting.enemyMain.orElse(With.geography.mains.find(_.isEnemy))
     main.map(enemyMain => relocateBasePool(
       enemyMain.heart.center,
-      With.geography.bases.filterNot(_ == enemyMain)
+      With.geography.bases.filterNot(b => b == enemyMain || b.isOurs)
         .map(b => (b.heart.center, b.heart.center.groundPixels(enemyMain.heart.center))))).getOrElse(Seq.empty)
   }
 

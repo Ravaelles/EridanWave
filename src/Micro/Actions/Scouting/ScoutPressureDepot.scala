@@ -4,7 +4,7 @@ import Lifecycle.With
 import Mathematics.Maff
 import Micro.Actions.Action
 import Micro.Agency.Commander
-import Micro.Targeting.{PvTWallIn, TerranWallIn}
+import Micro.Targeting.PvTWallIn
 import ProxyBwapi.Races.Terran
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.Latch
@@ -44,14 +44,23 @@ object ScoutPressureDepot extends Action {
 
   override def allowed(unit: FriendlyUnitInfo): Boolean = {
     val isScoutWorker = unit.agent.isScout && unit.unitClass.isWorker
+    val eligible = unit.canAttack && unit.intent.canFight
     val wall = wallNearEnemyMain
     val depot = depotTargets(unit).nonEmpty
+    // Eligibility conjuncts vote in both latch terms (review
+    // fix): an ineligible frame can neither enter nor hold
+    // pressure - the latch never fires on a hull that could
+    // not act, so HP 16-34 holds only after a legal enter.
     val pressuring = pressureLatch(unit.id,
-      fires = scoutPressureApplies(isScoutWorker, unit.totalHp, wall, depot, latched = false),
-      releases = ! scoutPressureApplies(isScoutWorker, unit.totalHp, wall, depot, latched = true),
+      fires = eligible && scoutPressureApplies(isScoutWorker, unit.totalHp, wall, depot, latched = false),
+      releases = ! eligible || ! scoutPressureApplies(isScoutWorker, unit.totalHp, wall, depot, latched = true),
       initial = false)
-    unit.canAttack && unit.intent.canFight && pressuring
+    pressuring
   }
+
+  /** Per-game latch reset (review fix): wired beside the other
+    * action resets in CherryVis.initialize. */
+  def reset(): Unit = pressureLatch.reset()
 
   override protected def perform(unit: FriendlyUnitInfo): Unit = {
     unit.agent.toAttack = Maff.minBy(depotTargets(unit))(unit.pixelDistanceEdge(_))
@@ -61,8 +70,13 @@ object ScoutPressureDepot extends Action {
   /** Wall standing at the enemy main choke (thin seam): the
     * shared PvTWallIn per-choke pieces - one wall definition,
     * not a fourth. */
-  private def wallNearEnemyMain: Boolean =
-    PvTWallIn.enemyMainPieces.exists(TerranWallIn.isWallPiece)
+  private def wallNearEnemyMain: Boolean = {
+    val pieces = PvTWallIn.enemyMainPieces
+    PvTWallIn.detected(
+      buildingCount = pieces.size,
+      depotNear = pieces.exists(Terran.SupplyDepot(_)),
+      raxNear = pieces.exists(Terran.Barracks(_)))
+  }
 
   /** Visible Supply Depots among the wall pieces (thin seam). */
   private def depotTargets(unit: FriendlyUnitInfo): Seq[UnitInfo] =

@@ -104,31 +104,36 @@ class TargetSuite extends AnyFunSuite {
     // already inside weapon range keeps its swing (the in-range
     // strata handle it) and the static band stands down.
     def band(isZealot: Boolean = true, isStatic: Boolean = true, workerInRange: Boolean = false,
-             asu: Double = 500.0, eval: Double = 5.0): Boolean =
-      Target.zealotStaticBandApplies(isZealot, isStatic, workerInRange, asu, eval)
+             banned: Boolean = false): Boolean =
+      Target.zealotStaticBandApplies(isZealot, isStatic, workerInRange, banned)
     assert(band())
     assert( ! band(workerInRange = true))
     assert( ! band(isZealot = false))
     assert( ! band(isStatic = false))
-    // Weak-army ban (owner order 2026-12-31): ASU at most 130
-    // AND local eval at most 3 - zealots stop suiciding into
-    // static defense on a losing line (mass-death traces).
-    assert( ! band(asu = 130.0, eval = 3.0))
-    assert(band(asu = 130.1, eval = 3.0))
-    assert(band(asu = 130.0, eval = 3.1))
-    assert( ! band(asu = 10.0, eval = 0.5))
+    // Weak-army ban (owner order 2026-12-31): the latched ban
+    // verdict stands the band down entirely.
+    assert( ! band(banned = true))
+    // Ban exit band (review fix): releases at ASU 145+ or
+    // eval 3.5+ - hovering at the enter line cannot strobe.
+    assert(Target.zealotStaticBanExitArmyStrengthUnits == 145.0)
+    assert(Target.zealotStaticBanExitCombatEval == 3.5)
+    assert(Target.zealotStaticBanExitApplies(145.0, 0.0))
+    assert(Target.zealotStaticBanExitApplies(0.0, 3.5))
+    assert( ! Target.zealotStaticBanExitApplies(144.9, 3.49))
   }
 
   test("a zealot already shelling a static drops it under the weak-army ban (owner order 2026-12-31)") {
-    def ban(isZealot: Boolean = true, isStatic: Boolean = true, asu: Double = 130.0, eval: Double = 3.0): Boolean =
-      Target.zealotStaticBanInterruptApplies(isZealot, isStatic, asu, eval)
+    def ban(isZealot: Boolean = true, isStatic: Boolean = true, bannedFlag: Boolean = true,
+            shouldFight: Boolean = true, committed: Boolean = false): Boolean =
+      Target.zealotStaticBanInterruptApplies(isZealot, isStatic, bannedFlag, shouldFight, committed)
     assert(Target.zealotStaticBanMaxArmyStrengthUnits == 130.0)
     assert(Target.zealotStaticBanMaxCombatEval == 3.0)
     assert(ban())
     assert( ! ban(isZealot = false))
     assert( ! ban(isStatic = false))
-    assert( ! ban(asu = 130.1))
-    assert( ! ban(eval = 3.1))
+    assert( ! ban(bannedFlag = false))
+    assert( ! ban(shouldFight = false))
+    assert( ! ban(committed = true))
   }
 
   test("a zealot shelling a building re-picks when a combat unit reaches its blades (owner order 2026-12-31)") {
@@ -141,26 +146,4 @@ class TargetSuite extends AnyFunSuite {
     assert( ! interrupt(combatInRange = false))
   }
 
-  test("weak zealots retreat from statics unless dragoons carry the contain (owner order 2026-12-31)") {
-    // Under the static ban (ASU<=130, eval<=3) near a priority
-    // static: dragoon share under forty percent retreats -
-    // zealots cannot shoot back through ranged fire; at forty
-    // percent the pack contains (dragoons shell, blades screen)
-    // and the zealot holds its non-static pick instead.
-    def retreat(isZealot: Boolean = true, asu: Double = 130.0, eval: Double = 3.0,
-                share: Double = 0.39, staticTiles: Double = 10.0): Boolean =
-      Target.zealotStaticRetreatApplies(isZealot, asu, eval, share, staticTiles)
-    assert(Target.zealotStaticRetreatDragoonShare == 0.40)
-    assert(Target.zealotStaticRetreatTiles == 10.0)
-    assert(retreat())
-    assert(retreat(share = 0.0))
-    assert( ! retreat(share = 0.40))
-    assert( ! retreat(share = 0.80))
-    assert( ! retreat(isZealot = false))
-    assert( ! retreat(asu = 130.1))
-    assert( ! retreat(eval = 3.1))
-    assert(retreat(staticTiles = 10.0))
-    assert( ! retreat(staticTiles = 10.1))
-    assert( ! retreat(staticTiles = Double.PositiveInfinity))
-  }
 }
