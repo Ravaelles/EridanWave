@@ -38,6 +38,7 @@ abstract class GameplanImperative extends Plan with Modal with MacroActions  {
       ensureBaseDefenseMinimums()
       expandWhenBanked()
       bankFloor()
+      researchWhenBanked()
       ensureObservatory()
       EmergencyCannonExtender.run()
       LurkerCannonDefense.run()
@@ -64,6 +65,55 @@ abstract class GameplanImperative extends Plan with Modal with MacroActions  {
 
     if (bankFloorDragoons(minerals, gas)) pump(Protoss.Dragoon)
     if (bankFloorZealots(minerals)) pump(Protoss.Zealot)
+  }
+
+  /** Banked research (owner order 2026-12-31): past 700
+    * minerals and 600 gas, every technology line for a unit
+    * class we have fielded gets researched - ground lines for
+    * ground warriors, ZealotSpeed/DragoonRange/ScarabDamage/
+    * ObserverSpeed/ShuttleSpeed per class, PsionicStorm and
+    * Disruption Web techs, the Arbiter set, carrier capacity,
+    * and air lines when any air warrior has been fielded.
+    * Ever-complete reads (a line keeps researching through
+    * deaths - the class that needs it is the comp, not the
+    * current hull count). Protoss only; UMS-exempt like
+    * bankFloor. Requests insert ahead of executeMain beside
+    * bankFloor so MacroSim schedules them against the bank
+    * before plan pumps reserve the projection. */
+  def researchWhenBanked(): Unit = {
+    if ( ! With.self.isProtoss) return
+    if (With.umsMode) return
+    if ( ! bankedResearchApplies(With.self.minerals, With.self.gas)) return
+
+    def ever(c: ProxyBwapi.UnitClasses.UnitClass): Boolean = unitsEverComplete(c) > 0
+
+    if (ever(Protoss.Zealot) || ever(Protoss.Dragoon) || ever(Protoss.DarkTemplar) ||
+      ever(Protoss.HighTemplar) || ever(Protoss.Archon) || ever(Protoss.Reaver)) {
+      upgradeContinuously(Protoss.GroundDamage)
+      upgradeContinuously(Protoss.GroundArmor)
+      upgradeContinuously(Protoss.Shields)
+    }
+    if (ever(Protoss.Zealot)) upgradeContinuously(Protoss.ZealotSpeed)
+    if (ever(Protoss.Dragoon)) upgradeContinuously(Protoss.DragoonRange)
+    if (ever(Protoss.HighTemplar)) {
+      upgradeContinuously(Protoss.HighTemplarEnergy)
+      get(Protoss.PsionicStorm)
+    }
+    if (ever(Protoss.Observer)) upgradeContinuously(Protoss.ObserverSpeed)
+    if (ever(Protoss.Reaver)) upgradeContinuously(Protoss.ScarabDamage)
+    if (ever(Protoss.Shuttle)) upgradeContinuously(Protoss.ShuttleSpeed)
+    if (ever(Protoss.Carrier)) upgradeContinuously(Protoss.CarrierCapacity)
+    if (ever(Protoss.Corsair)) get(Protoss.DisruptionWeb)
+    if (ever(Protoss.Arbiter)) {
+      upgradeContinuously(Protoss.ArbiterEnergy)
+      get(Protoss.CloakingField)
+      get(Protoss.Stasis)
+      get(Protoss.Recall)
+    }
+    if (ever(Protoss.Carrier) || ever(Protoss.Corsair) || ever(Protoss.Scout) || ever(Protoss.Arbiter)) {
+      upgradeContinuously(Protoss.AirDamage)
+      upgradeContinuously(Protoss.AirArmor)
+    }
   }
 
   private var observatoryFloorLogged: Boolean = false

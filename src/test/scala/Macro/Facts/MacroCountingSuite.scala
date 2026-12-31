@@ -304,4 +304,17 @@ class MacroCountingSuite extends AnyFunSuite {
   test("base-defense cannons stand at least five and a half tiles apart (owner order 2026-12-30)") {
     assert(MacroFacts.cannonSpacingTiles == 5.5)
   }
+
+  test("past seven hundred minerals and six hundred gas every used line researches (owner order 2026-12-31)") {
+    def banked(minerals: Int = 701, gas: Int = 601): Boolean =
+      MacroFacts.bankedResearchApplies(minerals, gas)
+    assert(MacroFacts.bankedResearchMinerals == 700)
+    assert(MacroFacts.bankedResearchGas == 600)
+    assert(banked())
+    assert(banked(minerals = 3000, gas = 2000))
+    assert( ! banked(minerals = 700))
+    assert( ! banked(gas = 600))
+    assert( ! banked(minerals = 700, gas = 600))
+    assert( ! banked(minerals = 0, gas = 0))
+  }
 }

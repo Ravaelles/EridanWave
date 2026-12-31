@@ -624,6 +624,18 @@ trait MacroCounting {
   def bankFloorDragoons(minerals: Int, gas: Int): Boolean =
     minerals > bankFloorMinerals && gas >= bankFloorGas
 
+  /** Banked-research lines (owner order 2026-12-31): strictly
+    * past these banks, every technology line for unit classes
+    * we actually field gets researched (GameplanImperative
+    * .researchWhenBanked) - a rich bank should not sit on
+    * unresearched upgrades its own army uses. */
+  val bankedResearchMinerals: Int = 700
+  val bankedResearchGas: Int = 600
+
+  /** Banked-research kernel (pure numbers for the suite). */
+  def bankedResearchApplies(minerals: Int, gas: Int): Boolean =
+    minerals > bankedResearchMinerals && gas > bankedResearchGas
+
   def enemyCarriersLikely: Boolean = {
     enemyHasShown(Protoss.Carrier, Protoss.Interceptor, Protoss.FleetBeacon) || enemyHasUpgrade(Protoss.CarrierCapacity)
   }
