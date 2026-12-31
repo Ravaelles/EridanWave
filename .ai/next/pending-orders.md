@@ -11,6 +11,17 @@ the 2026-12-31 review-fix series, commits ac6335ce2..f850fbf72).
    the fix (kernel pins + code path only); first carrier game
    (owner trace f17748 pattern) closes it.
 
+2. **DT scanner-sweep flee live** - kernel + seam shipped
+   (5b276ddf0, owner order 2026-12-31, Iron trace f9455).
+   Two Iron verification games (2026-12-31) cast their first
+   sweeps at f20016/f21840, after every DT had died to turrets,
+   so no living DT was ever inside a sweep radius: the leg
+   correctly never fired. Sweep tracking into the enemy pool
+   is live-proven by the discovery logs in both games; the
+   first scan landing within ten tiles of a living DT closes
+   this. (Worker lifetime cap live-proven in the same games:
+   61 and 64 distinct Probes ever seen, cap 65.)
+
 Closed 2026-12-31 on trace evidence: observer overwatch
 (ObserverOverwatch acts in Iron games), forced corsair
 relocate under the pool+sticky jar (Steamhammer trace),
