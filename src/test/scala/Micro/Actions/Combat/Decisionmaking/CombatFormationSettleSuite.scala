@@ -410,8 +410,10 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(Combat.meleeLeashMinDragoons == 4)
     assert(Combat.meleeLeashMaxTiles == 20.0)
     def leash(isMeleeWarrior: Boolean = true, dist: Double = 10.0, dragoons: Int = 8,
-              hasSingularityCharge: Boolean = true): Boolean =
-      Combat.meleeLeashApplies(isMeleeWarrior, dist, dragoons, hasSingularityCharge)
+              hasSingularityCharge: Boolean = true, enemyIsTerran: Boolean = false,
+              enemyVultures: Int = 0, isZealot: Boolean = false, shieldWound: Int = 0): Boolean =
+      Combat.meleeLeashApplies(isMeleeWarrior, dist, dragoons,
+        Combat.meleeLeashBoundTiles(hasSingularityCharge, enemyIsTerran, enemyVultures, isZealot, shieldWound))
     // Without Singularity Charge (dragoon range 192px, two tiles
     // shorter than the upgraded 256px) the leash bound tightens
     // by exactly that range difference (owner order 2026-12-30).
@@ -430,6 +432,22 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! leash(dist = 0.0))
     assert( ! leash(isMeleeWarrior = false))
     assert( ! leash(dist = Double.PositiveInfinity))
+    // PvT vulture bound (owner order 2027-01-01): against two or
+    // more Vultures, a shield-wounded zealot (shieldWound>=5)
+    // leashes at 1.8 tiles - tight enough that spider mines and
+    // vulture passes cannot peel it off the dragoon ball.
+    assert(Combat.meleeLeashVultureBoundTiles == 1.8)
+    assert(Combat.meleeLeashVultureMinCount == 2)
+    assert(Combat.meleeLeashVultureMinShieldWound == 5)
+    assert(Combat.meleeLeashBoundTiles(true, enemyIsTerran = true, enemyVultureCount = 2, isZealot = true, shieldWound = 5) == 1.8)
+    assert(Combat.meleeLeashBoundTiles(false, enemyIsTerran = true, enemyVultureCount = 9, isZealot = true, shieldWound = 40) == 1.8)
+    assert(Combat.meleeLeashBoundTiles(true, enemyIsTerran = true, enemyVultureCount = 1, isZealot = true, shieldWound = 5) == 6.0)
+    assert(Combat.meleeLeashBoundTiles(true, enemyIsTerran = true, enemyVultureCount = 2, isZealot = true, shieldWound = 4) == 6.0)
+    assert(Combat.meleeLeashBoundTiles(true, enemyIsTerran = false, enemyVultureCount = 2, isZealot = true, shieldWound = 5) == 6.0)
+    assert(Combat.meleeLeashBoundTiles(true, enemyIsTerran = true, enemyVultureCount = 2, isZealot = false, shieldWound = 5) == 6.0)
+    assert(leash(dist = 1.9, enemyIsTerran = true, enemyVultures = 2, isZealot = true, shieldWound = 5))
+    assert( ! leash(dist = 1.8, enemyIsTerran = true, enemyVultures = 2, isZealot = true, shieldWound = 5))
+    assert( ! leash(dist = 2.0, enemyIsTerran = true, enemyVultures = 2, isZealot = true, shieldWound = 4))
   }
 
   test("a warrior more than six tiles behind its pack medoid rallies to the pack (owner order 2026-12-29)") {

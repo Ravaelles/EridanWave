@@ -844,7 +844,14 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     else Maff.minBy(Combat.livingDragoons)(d => unit.pixelDistanceEdge(d))
       .exists(dragoon => {
         val distTiles = unit.pixelDistanceEdge(dragoon) * Maff.inv32
-        if ( ! Combat.meleeLeashApplies(isMeleeWarrior = true, distToNearestDragoonTiles = distTiles, dragoonCount = Combat.livingDragoons.size, hasSingularityCharge = With.self.hasUpgrade(Protoss.DragoonRange))) false
+        val vultureCount = With.units.enemy.count(e => e.alive && e.likelyStillThere && Terran.Vulture(e))
+        if ( ! Combat.meleeLeashApplies(isMeleeWarrior = true, distToNearestDragoonTiles = distTiles, dragoonCount = Combat.livingDragoons.size,
+          boundTiles = Combat.meleeLeashBoundTiles(
+            hasSingularityCharge = With.self.hasUpgrade(Protoss.DragoonRange),
+            enemyIsTerran = With.enemies.exists(_.isTerran),
+            enemyVultureCount = vultureCount,
+            isZealot = Protoss.Zealot(unit),
+            shieldWound = unit.shieldWound))) false
         else {
           val dest = dragoon.pixel.project(unit.pixel, Combat.meleeLeashHoldTiles * 32.0)
           unit.agent.act("MeleeLeash")
@@ -1809,11 +1816,32 @@ object Combat {
   def meleeLeashTilesFor(hasSingularityCharge: Boolean): Double =
     if (hasSingularityCharge) meleeLeashTiles else meleeLeashTiles - meleeLeashNoSingularityDiscountTiles
 
+  /** PvT vulture leash bound, in tiles (owner order
+    * 2027-01-01): against two or more enemy Vultures, a
+    * shield-wounded zealot (this hull's shieldWound at/above
+    * the line) leashes at this bound instead - tight enough
+    * that vulture passes and spider mines cannot peel it off
+    * the dragoon ball while it is already bleeding shields. */
+  val meleeLeashVultureBoundTiles: Double = 1.8
+  val meleeLeashVultureMinCount: Int = 2
+  val meleeLeashVultureMinShieldWound: Int = 5
+
+  /** PvT vulture bound kernel (pure flags/numbers for the suite). */
+  def meleeLeashVultureBoundApplies(enemyIsTerran: Boolean, enemyVultureCount: Int, isZealot: Boolean, shieldWound: Int): Boolean =
+    enemyIsTerran && enemyVultureCount >= meleeLeashVultureMinCount && isZealot &&
+      shieldWound >= meleeLeashVultureMinShieldWound
+
+  /** Effective leash bound (pure for the suite): the vulture
+    * bound overrides the fielded-range bound when it applies. */
+  def meleeLeashBoundTiles(hasSingularityCharge: Boolean, enemyIsTerran: Boolean, enemyVultureCount: Int, isZealot: Boolean, shieldWound: Int): Double =
+    if (meleeLeashVultureBoundApplies(enemyIsTerran, enemyVultureCount, isZealot, shieldWound)) meleeLeashVultureBoundTiles
+    else meleeLeashTilesFor(hasSingularityCharge)
+
   def meleeLeashApplies(isMeleeWarrior: Boolean, distToNearestDragoonTiles: Double, dragoonCount: Int,
-                        hasSingularityCharge: Boolean): Boolean =
+                        boundTiles: Double): Boolean =
     isMeleeWarrior && ! distToNearestDragoonTiles.isInfinity &&
       dragoonCount >= meleeLeashMinDragoons &&
-      distToNearestDragoonTiles > meleeLeashTilesFor(hasSingularityCharge) && distToNearestDragoonTiles <= meleeLeashMaxTiles
+      distToNearestDragoonTiles > boundTiles && distToNearestDragoonTiles <= meleeLeashMaxTiles
 
   /** Pack-leash lines (owner order 2026-12-29): a warrior more
     * than this many edge tiles from its pack medoid AND behind
