@@ -18,7 +18,8 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  *   ASU 600+, kernel in ArmyStrength; its 600/15 line strictly
  *   subsumes the twenty-unit no-walk and 700+/35 absolute
  *   lines, which stay as standalone kernels for their other
- *   readers) or the rich-mineral ban (bank past 1500).
+ *   readers) or the rich-mineral ban (bank at 1000+, owner
+ *   order 2027-01-01 - no slot classes at all past the line).
  *   Consumers: FormationExempt's slot verdict, Combat's walk
  *   march branch, both leashes. Never-retreat at the absolute
  *   lines rides the RetreatExceptions roster (absolute
@@ -39,13 +40,13 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
 object Superiority {
 
   /** Rich-mineral formation ban line, in banked minerals
-    * (owner order 2026-12-31): strictly past this bank nobody
-    * dresses. */
-  val formationBanMinMinerals: Int = 1500
+    * (owner order 2027-01-01, was 1500+): at or past this
+    * bank no formation behavior runs at all. */
+  val formationBanMinMinerals: Int = 1000
 
   /** Rich-mineral ban kernel (pure numbers for the suite). */
   def richMineralBanApplies(minerals: Int): Boolean =
-    minerals > formationBanMinMinerals
+    minerals >= formationBanMinMinerals
 
   /** Absolute-superiority strength line, in reliability-floored
     * ArmyStrengthUnits (owner order 2026-12-31): strictly past

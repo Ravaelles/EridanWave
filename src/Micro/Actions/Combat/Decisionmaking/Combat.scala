@@ -980,7 +980,11 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           val forwardMinDist =
             if (medoid.unitClass.melee) Combat.packLeashForwardMinDistTiles
             else Combat.packLeashForwardRangedMedoidMinDistTiles
-          val forwardLeash = Combat.packLeashForwardApplies(
+          // Rich-bank blanket (owner order 2027-01-01): at
+          // 1000+ minerals no formation behavior at all, the
+          // forward rally included (the crush exemption above
+          // stands - this gate reads the bank, not crush).
+          val forwardLeash = ! Superiority.richMineralBan && Combat.packLeashForwardApplies(
             eligibleRanged = ! unit.unitClass.melee,
             distToMedoidTiles = distTiles,
             aheadOfMedoidTiles = aheadTiles,
@@ -1621,7 +1625,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         // the dragoon ball until a dragoon actually engages -
         // no solo charges into fire while the guns reposition.
         reposition()
-      } else if ((pushThrough || ((localSkimBehind || slowApproachNow || slotHoldUntilContactNow) && unit.formationEngage.isDefined)) && ! buildingBreak && ! Superiority.crushFormation && ! Superiority.strongAdvantage) {
+      } else if ((pushThrough || ((localSkimBehind || slowApproachNow || slotHoldUntilContactNow) && unit.formationEngage.isDefined)) && ! buildingBreak && ! Superiority.noFormations && ! Superiority.strongAdvantage) {
         // Weaker-army hold rides the same slot pull (owner order
         // 2026-12-28): locally behind, hulls dress to formation
         // slots and fire from them, letting the enemy close -

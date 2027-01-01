@@ -135,11 +135,14 @@ object SquadAutomation {
   def getTravel(unit: FriendlyUnitInfo, squad: Squad, defaultReturn: Option[Pixel] = None): Pixel =
     ?(squad.hasGround, None, Some(squad.vicinity))
       .orElse(
-        squad
-          .formations
-          .headOption
-          .find(_.placements.contains(unit))
-          .map(_.placements(unit)))
+        // Rich-bank blanket (owner order 2027-01-01): at 1000+
+        // minerals the travel terminus never reads a placement.
+        ?(Micro.Actions.Combat.Decisionmaking.Superiority.richMineralBan, None,
+          squad
+            .formations
+            .headOption
+            .find(_.placements.contains(unit))
+            .map(_.placements(unit))))
       .getOrElse(?(squad.fightConsensus && ! Micro.Actions.Combat.Decisionmaking.BaseHug.active, squad.vicinity, getReturn(unit, squad, defaultReturn)))
 
   //////////////////////

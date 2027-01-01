@@ -17,13 +17,14 @@ class SuperioritySuite extends AnyFunSuite {
     assert( ! Superiority.noFormationsApplies(crushFormation = false, richMineralBan = false))
   }
 
-  test("past fifteen hundred banked minerals nobody dresses (moved from FormationExempt, owner order 2026-12-31)") {
-    def rich(minerals: Int = 1501): Boolean =
+  test("at a thousand banked minerals nobody dresses (owner order 2027-01-01, was 1500+") {
+    def rich(minerals: Int = 1000): Boolean =
       Superiority.richMineralBanApplies(minerals)
-    assert(Superiority.formationBanMinMinerals == 1500)
+    assert(Superiority.formationBanMinMinerals == 1000)
     assert(rich())
+    assert(rich(minerals = 1500))
     assert(rich(minerals = 5000))
-    assert( ! rich(minerals = 1500))
+    assert( ! rich(minerals = 999))
     assert( ! rich(minerals = 0))
   }
 
