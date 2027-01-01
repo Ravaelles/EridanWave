@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
-# S+B+I series: Iron bot + Steamhammer + BetaStar, one match
-# each, launched CONCURRENTLY through scripts/ladder.sh - the
-# recording path - with a minimum five-second gap between
-# launches (owner order 2026-12-29: three matches in flight at
-# once, staggered starts, exactly like the old RUN_MULTIPLE
-# windows; ladder.sh's own parallel waves use the same numbers:
-# --parallel 3 default, LADDER_STAGGER_SECS 5 default).
+# Bot series runner: one match per named opponent, launched
+# CONCURRENTLY through scripts/ladder.sh - the recording path -
+# with a minimum five-second gap between launches (owner order
+# 2026-12-29: matches in flight at once, staggered starts,
+# exactly like the old RUN_MULTIPLE windows; ladder.sh's own
+# parallel waves use the same numbers: --parallel 3 default,
+# LADDER_STAGGER_SECS 5 default).
+#
+# Usage: bash scripts/sbi.sh [BOT ...]
+#   BOT = opponent display names exactly as ladder.sh
+#   --opponent expects them (spaces quoted, e.g. "Iron bot").
+#   No arguments: the S+B+I trio (Iron bot, Steamhammer,
+#   BetaStar - launched in that order).
 #
 # Replaces the old RUN_MULTIPLE.sh launch (S+B+I.sh in the scbw
 # launcher dir, which bypassed every dashboard writer and left
@@ -27,11 +33,13 @@
 # dashboard appends are flock-serialized inside
 # dashboard_append.py and need no coordination here.
 #
-# The launcher-dir wrapper S+B+I.sh execs this script, so the
-# owner's one entry point and every other ladder run share the
-# single recording launcher. Extra arguments are not forwarded
-# (ladder.sh has no --sleep/--close equivalents; run ladder.sh
-# directly for parallel waves or rematch pools).
+# The launcher-dir wrappers (S+B+I.sh, S+B+I+M.sh, ...) exec
+# this script - with their preset bot lists when called bare,
+# or the caller's own bot names when arguments are given - so
+# every series shares the single recording launcher. (The old
+# RUN_MULTIPLE.sh --sleep/--close equivalents are ladder.sh's
+# own flags; run ladder.sh directly for parallel waves or
+# rematch pools.)
 set -u
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -116,7 +124,7 @@ on_signal() {
   exit "$code"
 }
 
-# Forward INT/TERM to the three ladder legs (each kills its own
+# Forward INT/TERM to the ladder legs (each kills its own
 # match session group from its traps) instead of orphaning
 # games; completed legs' records still merge. Installed before
 # the first launch so a signal during the stagger sleeps still
@@ -124,11 +132,20 @@ on_signal() {
 trap 'on_signal 130' INT
 trap 'on_signal 143' TERM
 
-launch_leg "Iron bot" iron
-sleep "$STAGGER_SECS"
-launch_leg "Steamhammer" steamhammer
-sleep "$STAGGER_SECS"
-launch_leg "BetaStar" betastar
+if [ $# -gt 0 ]; then
+  bots=("$@")
+else
+  bots=("Iron bot" "Steamhammer" "BetaStar")
+fi
+
+first=1
+for display in "${bots[@]}"; do
+  if [ "$first" -eq 0 ]; then sleep "$STAGGER_SECS"; fi
+  first=0
+  slug="$(printf '%s' "$display" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9')"
+  if [ -z "$slug" ]; then slug="bot"; fi
+  launch_leg "$display" "$slug"
+done
 
 for pid in "${pids[@]}"; do
   wait "$pid" || status=1

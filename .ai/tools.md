@@ -24,6 +24,12 @@
   scbw pool, stdout carries only result+tally lines, defeats
   persist for `--rematch`/`--losing`, dashboard rows + trend PNGs
   recorded per match. Long-running: launch in background.
+- Series presets: `bash scripts/sbi.sh [BOT ...]` (launcher-dir
+  wrappers S+B+I.sh / S+B+I+M.sh / S+B.sh / S+B+C.sh / C+B+H.sh /
+  MONSTER_CRONA.sh / TERMINUS+DRAGON.sh delegate here; no-arg
+  plays the wrapper's preset, arguments are opponent display
+  names). Concurrent legs staggered 5s, dashboard-recorded via
+  ladder.sh per leg - never the old RUN_MULTIPLE.sh windows.
 - UMS micro maps self-start headless; UMS writes no CherryVis trace
   (`!umsMode`) - use `probe.py`, never traces.
 - LEAN BATCHES (owner order 2026-12-27): keep ums-batch runs to
