@@ -1134,7 +1134,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // enemy inside twenty tiles latches an advance toward
     // the enemy threat origin until contact or arrival.
     val stationPixel = unit.agent.station.pixel
-    val atStation = headingToSlot && stationPixel.exists(sp => Combat.walkSlotHeld(unit.pixelDistanceCenter(sp)))
+    val atStation = headingToSlot && stationPixel.exists(sp => unit.pixelDistanceCenter(sp) <= 96.0)
     if (atStation) {
       // Slot jitter tolerance: placements recompute each tick
       // and wander a few pixels - only a station that truly
