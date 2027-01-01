@@ -28,6 +28,15 @@ the 2026-12-31 review-fix series, commits ac6335ce2..f850fbf72).
    equilibrates at static slots again closes it - watch for
    WalkAdvance acts breaking the span.
 
+3. **PvPWallIn live trigger** - priority fix shipped
+   (1baaedef9, owner order 2027-01-01, BetaStar trace
+   GAME_381329B0: zero wall acts in a whole game at a live
+   wall). Post-fix BetaStar game (Malawi) fielded no
+   completed-cannon wall our dragoons reached, so zero
+   PvPWall acts there is plausibly correct, not proof.
+   Closes when a walled BetaStar game shows PvPWall*
+   verdicts claiming frames ahead of PvpFarWithdraw.
+
 Closed 2027-01-01: carrier must-attack / widened vuln
 trigger (Iron trace GAME_CFD498C0: 9 carriers fielded, every
 one CarrierAttack-ing through long CarrierVuln stretches,
