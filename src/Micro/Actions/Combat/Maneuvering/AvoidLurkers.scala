@@ -25,6 +25,17 @@ object AvoidLurkers {
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
     ! unit.flying && unit.unitClass.isWarrior
 
+  /** Maxed-army stand-down lines (owner order 2027-01-01):
+    * supply used (200-scale) at/above which Protoss hulls stop
+    * dodging lurker fields, and the shield wound at/below
+    * which a hull still counts whole enough to press. */
+  val maxedSupplyUsed: Int = 190
+  val maxedShieldWoundMax: Int = 18
+
+  /** Maxed stand-down kernel (pure flags/numbers for the suite). */
+  def maxedArmyStandDownApplies(isProtoss: Boolean, supplyUsed200: Int, shieldWound: Int): Boolean =
+    isProtoss && supplyUsed200 >= maxedSupplyUsed && shieldWound <= maxedShieldWoundMax
+
   /** Lurker-field quorum (owner order 2026-12-29): this many visible
     * burrowed lurkers inside the band make the ground a field to
     * step around, not a duel to take. */
@@ -74,6 +85,15 @@ object AvoidLurkers {
 
   def act(unit: FriendlyUnitInfo): Boolean = {
     if ( ! appliesToUnit(unit)) return false
+
+    // Maxed Protoss press (owner order 2027-01-01): at 190+
+    // supply used, a hull whose shields stand (nearly) whole
+    // does not dodge - the maxed army trades through the
+    // field instead of milling at its edge. The latch is not
+    // voted while stood down (the touching-exemption shape):
+    // a hull battered past the shield line dodges again with
+    // its latch state intact.
+    if (maxedArmyStandDownApplies(With.self.isProtoss, With.self.supplyUsed200, unit.shieldWound)) return false
 
     val band = avoidTilesFor(Protoss.Reaver(unit), unit.scarabs)
     // Release pool is freshness-bounded like the entry pool

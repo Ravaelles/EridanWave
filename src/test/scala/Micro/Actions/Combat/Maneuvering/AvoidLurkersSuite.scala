@@ -14,6 +14,22 @@ class AvoidLurkersSuite extends AnyFunSuite {
     assert(AvoidLurkers.fleeTiles == 10.0)
   }
 
+  test("a maxed Protoss hull with shields whole does not dodge lurkers (owner order 2027-01-01)") {
+    // At 190+ supply the army trades through the field instead
+    // of milling at its edge - but only while this hull's own
+    // shields are (nearly) whole: shieldWound past eighteen
+    // keeps the dodge. Non-Protoss never stands down.
+    def stands(isProtoss: Boolean = true, supplyUsed200: Int = 190, shieldWound: Int = 18): Boolean =
+      AvoidLurkers.maxedArmyStandDownApplies(isProtoss, supplyUsed200, shieldWound)
+    assert(AvoidLurkers.maxedSupplyUsed == 190)
+    assert(AvoidLurkers.maxedShieldWoundMax == 18)
+    assert(stands())
+    assert(stands(supplyUsed200 = 200, shieldWound = 0))
+    assert( ! stands(supplyUsed200 = 189))
+    assert( ! stands(shieldWound = 19))
+    assert( ! stands(isProtoss = false))
+  }
+
   test("a field of burrowed lurkers is dodged even when visible; the dodge latches past the band (owner order 2026-12-29)") {
     // Trace f15971-16015: zealots Push/Chase-flapped across a many-
     // lurker field (Avoid fired only on unseen-memory frames).
