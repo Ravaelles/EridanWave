@@ -356,19 +356,79 @@ object FightOrFlee extends Action {
   def workerGuardApplies(isZealot: Boolean, nearestFightingWorkerTiles: Double): Boolean =
     isZealot && nearestFightingWorkerTiles <= workerGuardTiles
 
+  /** Worker-guard pack closure (pure sets for the suite, owner
+    * order 2027-01-01): transitive closure of the seed zealots
+    * over twenty-tile mate links - either the whole pack
+    * answers or none of it does. */
+  def workerGuardPackMembers(seedIds: Set[Int], links: Map[Int, Set[Int]]): Set[Int] = {
+    var members = seedIds
+    var frontier = seedIds
+    while (frontier.nonEmpty) {
+      val next = frontier.flatMap(id => links.getOrElse(id, Set.empty)) -- members
+      members ++= next
+      frontier = next
+    }
+    members
+  }
+
   /** Worker-guard seam (shared with holdsGround): a "fighting
     * worker" is a live miner inside a battle that
     * WorkerCombatSupport.supported() actually endorses to
     * fight (review fix: the old alive+HP+battle pool conscripted
     * any zealot near any merely-present miner). Reads allies at
     * use time (rule 43): no stored flag to go stale. */
-  def workerGuard(unit: FriendlyUnitInfo): Boolean = {
-    if ( ! Protoss.Zealot(unit)) return false
+  private var workerGuardPackFrame: Int = Int.MinValue
+  private var workerGuardPackMemo: Set[Int] = Set.empty
 
-    val nearest = unit.matchups.allies.view
+  /** Per-game memo reset (CherryVis.initialize seam, beside the
+    * other frame memos): frame numbers restart every game. */
+  def resetWorkerGuardMemo(): Unit = {
+    workerGuardPackFrame = Int.MinValue
+    workerGuardPackMemo = Set.empty
+  }
+
+  /**
+   * Worker-guard seam (shared with holdsGround), pack-uniform
+   * (owner order 2027-01-01, Steamhammer trace f9582: one scout
+   * zealot qualified beside fighting workers and fought alone
+   * 300 frames while the defense pack stood at its slots - it
+   * died f9719): seeds are zealots inside the twenty-tile band
+   * of a fighting worker (supported() endorsed, review fix
+   * above); every zealot chained to a seed by twenty-tile mate
+   * links guards with them - all stand or all fight. The pack
+   * is computed once per frame (memo) from live reads.
+   */
+  def workerGuard(unit: FriendlyUnitInfo): Boolean =
+    Protoss.Zealot(unit) && workerGuardPackIds.contains(unit.id)
+
+  private def workerGuardPackIds: Set[Int] = {
+    if (workerGuardPackFrame != With.frame) {
+      workerGuardPackFrame = With.frame
+      workerGuardPackMemo = computeWorkerGuardPack()
+    }
+    workerGuardPackMemo
+  }
+
+  private def computeWorkerGuardPack(): Set[Int] = {
+    val fightingWorkers = With.units.ours.view
       .filter(w => w.alive && w.unitClass.isWorker && w.friendly.exists(f => f.battle.isDefined && WorkerCombatSupport.supported(f)))
-      .map(unit.pixelDistanceEdge(_) * Maff.inv32).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
-    workerGuardApplies(isZealot = true, nearestFightingWorkerTiles = nearest)
+      .toSeq
+    if (fightingWorkers.isEmpty) return Set.empty
+
+    val zealots = With.units.ours.view.filter(u => u.alive && Protoss.Zealot(u)).toSeq
+    val seeds = zealots.view
+      .filter(z => workerGuardApplies(
+        isZealot = true,
+        nearestFightingWorkerTiles = fightingWorkers
+          .map(z.pixelDistanceEdge(_) * Maff.inv32)
+          .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)))
+      .map(_.id).toSet
+    if (seeds.isEmpty) return Set.empty
+
+    val links = zealots.map(z => z.id -> zealots.view
+      .filter(o => o.id != z.id && z.pixelDistanceEdge(o) * Maff.inv32 <= workerGuardTiles)
+      .map(_.id).toSet).toMap
+    workerGuardPackMembers(seeds, links)
   }
 
   /** Reaver-guard band (owner order 2026-12-29): a ground

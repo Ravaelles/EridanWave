@@ -197,6 +197,22 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! guard(isZealot = false))
   }
 
+  test("the worker-guard pack answers together: seeds plus every zealot chained within the band (owner order 2027-01-01)") {
+    // Steamhammer trace f9582: one scout zealot (152) qualified
+    // beside fighting workers and fought alone for 300 frames
+    // while the defense pack stood at its slots; it died f9719.
+    // The verdict is now pack-uniform: seeds (within twenty
+    // tiles of fighting workers) plus every zealot linked by
+    // twenty-tile hops - a disconnected pack never joins.
+    def pack(seeds: Set[Int], links: Map[Int, Set[Int]]): Set[Int] =
+      FightOrFlee.workerGuardPackMembers(seeds, links)
+    assert(pack(Set(152), Map(152 -> Set(136), 136 -> Set(152))) == Set(152, 136))
+    assert(pack(Set(152), Map(152 -> Set(159), 159 -> Set(167), 167 -> Set(159))) == Set(152, 159, 167))
+    assert(pack(Set(152), Map(152 -> Set(159), 200 -> Set(201), 201 -> Set(200))) == Set(152, 159))
+    assert(pack(Set.empty, Map(152 -> Set(159))) == Set.empty)
+    assert(pack(Set(152), Map.empty) == Set(152))
+  }
+
   test("a ground warrior beside a friendly reaver does not retreat while no shuttle is near (owner order 2026-12-29)") {
     // The Reaver is the pack's center unit: escorts inside five
     // tiles defend it in place - unless a shuttle is within ten

@@ -1492,6 +1492,12 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           pixelsToGetInRange = unit.pixelsToGetInRange(t)))
       breakFormationToAttack ||= buildingBreak
       breakFormationToAttack ||= With.yolo.active
+      // Worker-guard pack break (owner order 2027-01-01,
+      // Steamhammer trace f9582): the guard verdict is
+      // pack-uniform (FightOrFlee.workerGuard), so the break
+      // is too - every pack member charges together instead
+      // of one hull engaging while mates walk their slots.
+      breakFormationToAttack ||= FightOrFlee.workerGuard(unit)
 
       if ( ! breakFormationToAttack) {
         unit.agent.perch.clear()
