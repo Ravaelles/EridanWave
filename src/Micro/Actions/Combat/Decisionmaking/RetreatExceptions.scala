@@ -269,8 +269,8 @@ object RetreatExceptions {
     * inside the band of any of our buildings. */
   def pvzBaseGuard(unit: FriendlyUnitInfo): Boolean = {
     if (pvzMemoFrame != With.frame) {
-      pvzMemoFrame = With.frame
-      pvzMemoResult =
+      // Stamp AFTER the scan (review fix, mirror defenseStatics).
+      val computed =
         With.enemies.exists(_.isZerg) && {
           val buildings = With.units.ours.view.filter(u => u.alive && u.unitClass.isBuilding).toSeq
           With.units.enemy.view
@@ -278,6 +278,8 @@ object RetreatExceptions {
             .exists(zerg => buildings.exists(b =>
               zerg.pixelDistanceEdge(b) < pvzBaseGuardTiles * 32.0))
         }
+      pvzMemoResult = computed
+      pvzMemoFrame = With.frame
     }
     pvzMemoResult
   }
@@ -287,8 +289,8 @@ object RetreatExceptions {
     * with a real army (>10 combat units) to answer it. */
   def pvtNaturalTankGuard(unit: FriendlyUnitInfo): Boolean = {
     if (pvtMemoFrame != With.frame) {
-      pvtMemoFrame = With.frame
-      pvtMemoResult =
+      // Stamp AFTER the scan (review fix, mirror defenseStatics).
+      val computed =
         With.enemies.exists(_.isTerran) &&
           Information.Geography.Chokes.naturalChoke.exists(choke =>
             pvtNaturalTankGuardApplies(
@@ -300,9 +302,21 @@ object RetreatExceptions {
                     (Terran.SiegeTankSieged(e) || Terran.SiegeTankUnsieged(e)))
                   .map(t => t.pixel.pixelDistance(choke.pixelCenter) * Maff.inv32)
                   .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)))
+      pvtMemoResult = computed
+      pvtMemoFrame = With.frame
     }
     pvtMemoResult
   }
+
+  /** Hard never-retreat subset (review fix 2027-01-01): THE
+    * single disjunction every step-back gate reads (Combat
+    * Walk branch + transitions, Stealth, Fight worker gate) -
+    * add new hard holds HERE only. holdsGround below is the
+    * wider roster for latch/propagation; this subset is what
+    * also suppresses step-back techniques. */
+  def hardRetreatHold(unit: FriendlyUnitInfo): Boolean =
+    Superiority.richArmyHold(unit) || Superiority.crushHold(unit) || Superiority.neverRetreat ||
+      Superiority.absoluteSuperiority || crushingEvalHold(unit) || pvtHealthyDragoonHold(unit)
 
   /** Never-retreat roster (owner order 2026-12-30): every
     * exception in one disjunction - static commit, home last

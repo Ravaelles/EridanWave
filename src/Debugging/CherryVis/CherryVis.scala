@@ -334,7 +334,6 @@ object CherryVis {
     Micro.Actions.Protoss.BeScout.reset()
     Micro.Actions.Protoss.BeDarkTemplar.reset()
     Micro.Actions.Protoss.Corsair.BeCorsair.reset()
-    Micro.Actions.Scouting.ScoutPressureDepot.reset()
     Micro.Actions.Protoss.BeArbiter.reset()
     Debugging.ErrorLedger.reset()
     Debugging.DeathWatch.reset()

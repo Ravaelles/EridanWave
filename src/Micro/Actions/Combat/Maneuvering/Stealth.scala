@@ -34,7 +34,7 @@ object Stealth extends Action {
     // and 1200+ banked minerals a cloaked hull holds too - this
     // delegate bypasses the FightOrFlee verdict entirely, so the
     // gate lives here as well as in the decider.
-    if (Superiority.richArmyHold(unit) || Superiority.crushHold(unit) || Superiority.neverRetreat || Superiority.absoluteSuperiority || RetreatExceptions.crushingEvalHold(unit) || RetreatExceptions.pvtHealthyDragoonHold(unit)) return
+    if (RetreatExceptions.hardRetreatHold(unit)) return
 
     lazy val impendingTurret = unit.matchups.enemies.exists(e =>
       Protoss.PhotonCannon(e)

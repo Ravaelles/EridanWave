@@ -59,9 +59,15 @@ class SuperioritySuite extends AnyFunSuite {
     // or past the floor, display and reliable are the same
     // score() call - a 700-799 reliable with display 1000 does
     // not occur; a real contest (reliable 111-799) releases.
+    // The measured-crush disjunct (review fix 2027-01-01): a
+    // reachable crush reads display == reliable (800/800,
+    // 900/900) and holds - the old pins only covered
+    // unreachable mixed pairs.
     assert( ! never(displayAsu = 1000.0, reliableAsu = 300.0))
     assert( ! never(displayAsu = 1000.0, reliableAsu = 700.0))
-    assert( ! never(displayAsu = 1000.0, reliableAsu = 900.0))
+    assert(never(displayAsu = 800.0, reliableAsu = 800.0))
+    assert(never(displayAsu = 900.0, reliableAsu = 900.0))
+    assert(never(displayAsu = 1000.0, reliableAsu = 900.0))
     assert( ! never(displayAsu = 799.9))
     assert( ! never(displayAsu = 600.0))
     assert( ! never(displayAsu = 100.0))

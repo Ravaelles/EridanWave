@@ -137,6 +137,21 @@ class TargetSuite extends AnyFunSuite {
     assert( ! Target.zealotStaticBanExitApplies(144.9, 3.49))
   }
 
+  test("weak zealots ban static designation at ASU 130 or less and eval 3.0 or less (owner order 2026-12-31)") {
+    // Enter kernel of the latched weak-army ban (the exit and
+    // interrupt kernels are pinned above/below): at/below both
+    // lines the ban latches; one hair past either releases the
+    // enter. Review fix: this kernel had no direct test reference.
+    def ban(asu: Double = 130.0, eval: Double = 3.0): Boolean =
+      Target.zealotStaticBanApplies(asu, eval)
+    assert(ban())
+    assert(ban(asu = 0.0, eval = 0.0))
+    assert(ban(asu = 100.0, eval = 2.5))
+    assert( ! ban(asu = 130.1, eval = 3.0))
+    assert( ! ban(asu = 130.0, eval = 3.01))
+    assert( ! ban(asu = 130.1, eval = 3.01))
+  }
+
   test("a zealot already shelling a static drops it under the weak-army ban (owner order 2026-12-31)") {
     def ban(isZealot: Boolean = true, isStatic: Boolean = true, bannedFlag: Boolean = true,
             shouldFight: Boolean = true, committed: Boolean = false): Boolean =

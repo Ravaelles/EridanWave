@@ -95,7 +95,8 @@ object Superiority {
     * game guarantee without the suicide tail. */
   def absoluteNoRetreatApplies(displayArmyStrengthUnits: Double, reliableArmyStrengthUnits: Double): Boolean =
     displayArmyStrengthUnits >= absoluteNoRetreatMinArmyStrengthUnits &&
-      reliableArmyStrengthUnits <= absoluteNoRetreatDarkArmyStrengthUnits
+      (reliableArmyStrengthUnits <= absoluteNoRetreatDarkArmyStrengthUnits ||
+        reliableArmyStrengthUnits >= absoluteNoRetreatMinArmyStrengthUnits)
 
   /** No-formations composition kernel (pure flags for the
     * suite): any one super-strong verdict stands every
