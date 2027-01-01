@@ -235,6 +235,22 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
   }
 
+  /** Narrow-choke hold seam (owner order 2027-01-01): the
+    * nearest choke edge to this hull, its diameter, and
+    * whether `beyond` sits across its center from the hull. */
+  protected def narrowChokeHoldNow(beyond: Pixel): Boolean =
+    Maff.minBy(With.geography.edges.view)(e => unit.pixelDistanceCenter(e.pixelCenter)).exists(choke => {
+      val center = choke.pixelCenter
+      val beyondChoke =
+        (beyond.x - center.x) * (unit.pixel.x - center.x) +
+          (beyond.y - center.y) * (unit.pixel.y - center.y) < 0
+      Combat.narrowChokeHoldApplies(
+        chokeDiameterTiles = choke.diameterPixels * Maff.inv32,
+        distToChokeCenterTiles = unit.pixelDistanceCenter(center) * Maff.inv32,
+        combatEval = unit.combatEval(),
+        destBeyondChoke = beyondChoke)
+    })
+
   protected def packDressedNow        : Boolean = {
     val dists = unit.squad.map(s => s.units.view
       .filter(u => u.alive && u.unitClass.isWarrior)
@@ -1202,6 +1218,14 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         MicroPathing.tryMovingAlongTilePath(unit, MicroPathing.getSneakyPath(unit))
         if (unit.ready) move()
       } else move()
+    } else if (unit.formationEngage.isDefined &&
+      unit.agent.destinationNext.pixel.exists(p => narrowChokeHoldNow(p))) {
+      // Narrow-choke hold (owner order 2027-01-01): inside
+      // five tiles of a narrower-than-seven-tiles choke at
+      // combat eval <= 3.5 the pack dresses to slots instead
+      // of proceeding through - no march across the center.
+      unit.agent.act("WalkToSlot")
+      travelToStation()
     } else if (unit.agent.destinationNext.pixel.exists(p =>
       Combat.walkNeedsTilePath(
         destTraversable = p.traversableBy(unit),
@@ -1641,7 +1665,8 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         // the dragoon ball until a dragoon actually engages -
         // no solo charges into fire while the guns reposition.
         reposition()
-      } else if ((pushThrough || ((localSkimBehind || slowApproachNow || slotHoldUntilContactNow) && unit.formationEngage.isDefined)) && ! buildingBreak && ! Superiority.noFormations && ! Superiority.strongAdvantage) {
+      } else if ((pushThrough || (((localSkimBehind || slowApproachNow || slotHoldUntilContactNow) ||
+          narrowChokeHoldNow(target.map(_.pixel).getOrElse(unit.pixel))) && unit.formationEngage.isDefined)) && ! buildingBreak && ! Superiority.noFormations && ! Superiority.strongAdvantage) {
         // Weaker-army hold rides the same slot pull (owner order
         // 2026-12-28): locally behind, hulls dress to formation
         // slots and fire from them, letting the enemy close -
@@ -1843,6 +1868,26 @@ object Combat {
   def walkAdvanceApplies(holdFrames: Int, nearestEnemyTiles: Double, forwardStationDistTiles: Double): Boolean =
     holdFrames >= slotHoldMaxFrames && nearestEnemyTiles > walkAdvanceNoEnemyTiles &&
       forwardStationDistTiles > walkAdvanceMinForwardTiles
+
+  /** Narrow-choke hold lines (owner order 2027-01-01):
+    * chokes narrower than this diameter, the hold radius
+    * around their center, and the combat-eval ceiling at or
+    * below which the pack dresses instead of pushing through. */
+  val narrowChokeMaxDiameterTiles: Double = 7.0
+  val narrowChokeHoldTiles: Double = 5.0
+  val narrowChokeHoldMaxCombatEval: Double = 3.5
+
+  /** Narrow-choke hold kernel (pure numbers for the suite):
+    * inside the hold radius of a narrower-than-seven-tiles
+    * choke, at combat eval at most 3.5, with the destination
+    * beyond the choke center - hold formation slots instead
+    * of proceeding through. */
+  def narrowChokeHoldApplies(chokeDiameterTiles: Double, distToChokeCenterTiles: Double,
+                             combatEval: Double, destBeyondChoke: Boolean): Boolean =
+    chokeDiameterTiles < narrowChokeMaxDiameterTiles &&
+      distToChokeCenterTiles <= narrowChokeHoldTiles &&
+      combatEval <= narrowChokeHoldMaxCombatEval &&
+      destBeyondChoke
 
   /** Percentile dressed read (pure sorted pixels for the
     * suite): the required-percentile station distance sits

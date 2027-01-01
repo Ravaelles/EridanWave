@@ -716,6 +716,22 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(adv(forwardStationDistTiles = 8.01))
   }
 
+  test("at a narrow choke with no crushing eval the pack holds slots instead of pushing through (owner order 2027-01-01)") {
+    def hold(diameterTiles: Double = 6.0, distToChokeTiles: Double = 5.0,
+             combatEval: Double = 3.5, destBeyondChoke: Boolean = true): Boolean =
+      Combat.narrowChokeHoldApplies(diameterTiles, distToChokeTiles, combatEval, destBeyondChoke)
+    assert(Combat.narrowChokeMaxDiameterTiles == 7.0)
+    assert(Combat.narrowChokeHoldTiles == 5.0)
+    assert(Combat.narrowChokeHoldMaxCombatEval == 3.5)
+    assert(hold())
+    assert(hold(diameterTiles = 0.0, distToChokeTiles = 0.0, combatEval = 0.0))
+    assert( ! hold(diameterTiles = 7.0))
+    assert( ! hold(distToChokeTiles = 5.01))
+    assert( ! hold(combatEval = 3.51))
+    assert(hold(combatEval = 10.0) == false)
+    assert( ! hold(destBeyondChoke = false))
+  }
+
   test("the pack reads dressed at the required percentile, not the median") {
     val dists = Seq(10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0)
     assert(Combat.packDressedPercentileApplies(dists, requiredPercent = 60.0, deadbandPx = 64.0))
