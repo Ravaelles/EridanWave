@@ -132,6 +132,20 @@ class DarkTemplarEvadeSuite extends AnyFunSuite {
     assert(!latched(12, nearestSweepTiles = 11.0))
   }
 
+  test("far from main, a blown blade flees home instead of away (owner order 2027-01-01)") {
+    // Steamhammer trace f17666-17726: DT died shelling a sunken
+    // under an overlord far from home - away-from-threat
+    // circles inside the enemy base; past fifteen ground
+    // tiles from main the evade runs home.
+    def home(distToMainTiles: Double = 15.01): Boolean =
+      DarkTemplarEvade.detectorFleeHomeApplies(distToMainTiles)
+    assert(DarkTemplarEvade.detectorFleeHomeTiles == 15.0)
+    assert(home())
+    assert(home(distToMainTiles = 60.0))
+    assert( ! home(distToMainTiles = 15.0))
+    assert( ! home(distToMainTiles = 0.0))
+  }
+
   test("covered targets are skipped, open ones hunt") {
     val detector = Pixel(0, 0)
     val sight = 256.0

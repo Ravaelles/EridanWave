@@ -226,6 +226,16 @@ object BeDarkTemplar extends Action with UnitBehavior {
     // Turret -> Comsat at 100% priority.
     if (snipeDetectorBuilding(unit)) return
 
+    // Detector evade preempts registered targets (review fix
+    // 2027-01-01, Steamhammer trace f17666-17726: a shelling
+    // claim on a sunken under an overlord gated the evade off
+    // (toAttack.isEmpty) while the blade walked into the guns
+    // and died). The evade's own gates (lone-detector hold,
+    // ground-truth reveal) still bound when it fires; fleeing
+    // drops the target. Runs before the worker swing.
+    if (evadeDetector(unit)) return
+    if (detectedRetreat(unit)) return
+
     // Shelling pools hoisted (owner order 2026-12-28): computed
     // once per perform while no target is registered - the
     // shelling leg below reuses them. Empty pools when a target
@@ -260,8 +270,6 @@ object BeDarkTemplar extends Action with UnitBehavior {
     // issued, the flee owns the next frame. The lone-detector hold
     // inside DarkTemplarEvade keeps the hunt under a harmless eye.
     if (unit.agent.toAttack.isEmpty) {
-      if (evadeDetector(unit)) return
-      if (detectedRetreat(unit)) return
       if (snipeUnfinishedCannon(unit)) return
       if (DTAvoidCannon.run(unit)) return
     }
@@ -384,8 +392,14 @@ object BeDarkTemplar extends Action with UnitBehavior {
     * Overlord inside its fifteen-second memory. Mines are not
     * eyes; unfinished buildings do not detect yet. */
   private def detectorPool(unit: FriendlyUnitInfo): Seq[UnitInfo] =
-    unit.matchups.groupVs.detectors.filter(d =>
-      (d.likelyStillThere || (Zerg.Overlord(d) && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen), unit.shields()))) &&
+    // Global tracked detectors (review fix 2027-01-01): the
+    // battle-partitioned groupVs pool missed an overlord
+    // hovering a sunken across the partition - coveredByDetector
+    // then waved the shelling claim through (Steamhammer trace
+    // f17666: DT died on a sunken under a visible overlord).
+    With.units.enemy.view.filter(d =>
+      d.unitClass.isDetector &&
+        (d.likelyStillThere || (Zerg.Overlord(d) && DarkTemplarEvade.remembersOverlord(d.visible, With.framesSince(d.lastSeen), unit.shields()))) &&
         !Terran.SpiderMine(d) && !DarkTemplarEvade.isUnfinished(d.complete)).toSeq
 
   /**
@@ -418,17 +432,24 @@ object BeDarkTemplar extends Action with UnitBehavior {
     DarkTemplarEvade.scannerFleeLatched(unit.id, nearestSweepTiles(unit))
   }
 
-  private def fleeScannerSweep(unit: FriendlyUnitInfo): Boolean = {
-    if (!DarkTemplarEvade.scannerFleeLatched(unit.id, nearestSweepTiles(unit))) return false
-
+  /** Flee straight home (shared by the scanner flee and the
+    * far-from-main detector evade): drop the target, move to
+    * the main base heart (home tile fallback), always claims. */
+  private def fleeHome(unit: FriendlyUnitInfo, label: String): Boolean = {
     unit.agent.toAttack = None
-    unit.agent.act("DarkTemplarScannerFlee")
+    unit.agent.act(label)
     val homePixel = With.geography.mainBaseOrBuilding.map(_.heart.center).getOrElse(With.geography.home.center)
     val dest = ?(homePixel.walkable, homePixel, homePixel.walkablePixel)
     unit.agent.decision.set(dest)
     Commander.move(unit)
 
     true
+  }
+
+  private def fleeScannerSweep(unit: FriendlyUnitInfo): Boolean = {
+    if (!DarkTemplarEvade.scannerFleeLatched(unit.id, nearestSweepTiles(unit))) return false
+
+    fleeHome(unit, "DarkTemplarScannerFlee")
   }
 
   private def evadeDetector(unit: FriendlyUnitInfo): Boolean = {
@@ -441,13 +462,23 @@ object BeDarkTemplar extends Action with UnitBehavior {
     // hide is blown.
     if (!unit.tile.enemyDetected && !underAttackRecent(unit)) return false
 
+    // Far from main the evade runs home (owner order
+    // 2027-01-01): away-circles inside an enemy base keep the
+    // blade under the guns that revealed it.
+    val farFromMain = DarkTemplarEvade.detectorFleeHomeApplies(
+      With.geography.mainBaseOrBuilding
+        .map(m => unit.tile.groundTiles(m.heart).toDouble)
+        .getOrElse(Double.PositiveInfinity))
+
     // Attackers outrank detectors: a visible enemy that can actually hit
     // us inside thirteen tiles is the run trigger, not the Overlord
     // watching it happen - flee the guns, then the eyes.
     if (Maff.minBy(unit.matchups.threats.filter(t =>
       t.visible && t.canAttack(unit) &&
         DarkTemplarEvade.shouldFleeAttacker(unit.pixelDistanceEdge(t) * Maff.inv32)))(
-      unit.pixelDistanceEdge(_)).exists(attacker => fleeAway(unit, attacker.pixel, "DarkTemplarEvade"))) return true
+      unit.pixelDistanceEdge(_)).exists(attacker =>
+      if (farFromMain) fleeHome(unit, "DarkTemplarEvade")
+      else fleeAway(unit, attacker.pixel, "DarkTemplarEvade"))) return true
 
     // Latched, nearest detector only: the latch is per-unit state, so one
     // call per frame keeps it consistent. Fleeing the nearest is the
@@ -461,7 +492,8 @@ object BeDarkTemplar extends Action with UnitBehavior {
         DarkTemplarEvade.overlordEvadeExtraTiles(unit.shields(), unit.woundPercentBonus(0.0, 7.0))
       else 0.0
       DarkTemplarEvade.evadeLatched(unit.id, unit.pixelDistanceEdge(detector), detector.sightPixels.toDouble, overlordExtraTiles) &&
-        fleeAway(unit, detector.pixel, "DarkTemplarEvade", overlordExtraTiles * 32.0)
+        (if (farFromMain) fleeHome(unit, "DarkTemplarEvade")
+         else fleeAway(unit, detector.pixel, "DarkTemplarEvade", overlordExtraTiles * 32.0))
     })
   }
 
@@ -477,6 +509,11 @@ object BeDarkTemplar extends Action with UnitBehavior {
       unit.tile.enemyDetected, underAttackRecent(unit), shieldsDown(unit), attackerNear(unit))) return false
 
     val army = unit.matchups.threats.view.filter(t => t.alive && t.unitClass.isWarrior)
+    val farFromMain = DarkTemplarEvade.detectorFleeHomeApplies(
+      With.geography.mainBaseOrBuilding
+        .map(m => unit.tile.groundTiles(m.heart).toDouble)
+        .getOrElse(Double.PositiveInfinity))
+    if (army.nonEmpty && farFromMain) return fleeHome(unit, "DarkTemplarRetreat")
     if (army.nonEmpty) return fleeAway(unit, Maff.centroid(army.map(_.pixel).toSeq), "DarkTemplarRetreat")
 
     unit.agent.toAttack = None

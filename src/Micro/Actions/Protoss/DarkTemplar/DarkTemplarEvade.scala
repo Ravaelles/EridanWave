@@ -220,6 +220,17 @@ object DarkTemplarEvade {
   def shouldRetreatDetected(enemyDetected: Boolean, underAttack: Boolean, shieldsDown: Int, attackerNear: Boolean): Boolean =
     underAttack || (enemyDetected && !shouldHoldVsDetector(shieldsDown, attackerNear))
 
+  /** Detector-flee homeward line, in ground tiles from main
+    * (owner order 2027-01-01): past this distance a blown
+    * blade flees toward the main base instead of away from
+    * the threat - away-circles inside an enemy base keep it
+    * under the guns that revealed it. */
+  val detectorFleeHomeTiles: Double = 15.0
+
+  /** Homeward-flee read (pure tiles for the suite). */
+  def detectorFleeHomeApplies(distToMainTiles: Double): Boolean =
+    distToMainTiles > detectorFleeHomeTiles
+
   /**
    * Protected target list radius, in tiles (owner order): inside this of
    * the hull, a target covered by a completed enemy cannon is struck
