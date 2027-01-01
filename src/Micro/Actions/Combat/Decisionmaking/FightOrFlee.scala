@@ -10,6 +10,7 @@ import Micro.Actions.Basic.WorkerCombatSupport
 import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import Utilities.?
+import Utilities.Latch
 import Utilities.Time.Minutes
 import Utilities.UnitFilters.{IsSlowling, IsTank, IsWarrior, IsWorker}
 
@@ -906,6 +907,37 @@ object FightOrFlee extends Action {
     ! isReaver && ! staticCommitted && inBand && (baseWeak || zealotWeak)
   }
 
+  /** Static-retreat latch release radius, in edge tiles (owner
+    * order 2027-01-01): once the standoff has fired a retreat,
+    * the hull does not attack again until every enemy static
+    * defense stands past this clear radius. */
+  val staticRetreatReleaseTiles: Double = 15.0
+
+  /** Static-retreat release kernel (pure tiles for the suite). */
+  def staticRetreatReleaseApplies(nearestStaticTiles: Double): Boolean =
+    nearestStaticTiles > staticRetreatReleaseTiles
+
+  private val staticRetreating = new Latch
+
+  /**
+   * Latched static retreat (owner order 2027-01-01,
+   * Steamhammer trace f13013+: zealots yo-yoed
+   * Push<->Retreat at the sunken band for 600+ frames - Push
+   * legs took band-edge shots, Retreat legs stepped out,
+   * nothing fought and nothing left; 154 died f13816). Entry
+   * is the standoff verdict itself; the latch holds (Flee
+   * technique owns movement - no attack orders, no Push back
+   * in) until the clear radius releases it. Inputs are the
+   * squad-uniform standoff reads, so a squad latches and
+   * releases together.
+   */
+  def staticRetreatLatched(unitId: Int, standoffNow: Boolean, nearestStaticTiles: Double): Boolean =
+    staticRetreating(
+      unitId,
+      fires    = standoffNow,
+      releases = staticRetreatReleaseApplies(nearestStaticTiles),
+      initial  = standoffNow)
+
   /** Static-standoff seam: ground warriors only (air hulls keep
     * their dance/flee doctrines); reads the shared
     * nearest-static pool (complete, ground-shooting, believed
@@ -923,18 +955,25 @@ object FightOrFlee extends Action {
     * touching distance keeps its suicide-commit finish (the
     * band exemption, per-hull). Reavers stay individually
     * exempt - their siege around a holding line is the shape. */
-  def staticStandoff(unit: FriendlyUnitInfo): Boolean = {
-    if ( ! unit.unitClass.isWarrior || unit.flying) return false
-
-    if (nearestStaticTiles(unit) <= suicideVsBuildingTiles) return false
-
-    val (nearestTiles, eval) = unit.squad match {
+  /** Squad-uniform standoff inputs (nearest static from the
+    * squad centroid, eval from the squad medoid; squadless
+    * hulls read themselves) - shared by the standoff verdict
+    * and its retreat latch so both read one vintage. */
+  private def staticStandoffInputs(unit: FriendlyUnitInfo): (Double, Double) =
+    unit.squad match {
       case Some(squad) =>
         (nearestStaticTilesFrom(squad.centroidGround),
           Combat.squadMedoid(squad).map(_.combatEval()).getOrElse(unit.combatEval()))
       case None =>
         (nearestStaticTiles(unit), unit.combatEval())
     }
+
+  def staticStandoff(unit: FriendlyUnitInfo): Boolean = {
+    if ( ! unit.unitClass.isWarrior || unit.flying) return false
+
+    if (nearestStaticTiles(unit) <= suicideVsBuildingTiles) return false
+
+    val (nearestTiles, eval) = staticStandoffInputs(unit)
     staticStandoffApplies(
       isReaver = Protoss.Reaver(unit),
       nearestStaticTiles = nearestTiles,
@@ -943,6 +982,34 @@ object FightOrFlee extends Action {
       staticCommitted = committedToStatic(unit),
       isZealot = Protoss.Zealot(unit),
       dragoonShare = PvZFightGate.dragoonShare)
+  }
+
+  /**
+   * Static-standoff retreat latch seam (owner order
+   * 2027-01-01): the standoff verdict latched per hull until
+   * the shared clear radius releases it - Combat's technique
+   * chain reads this in place of the bare verdict, so a
+   * latched hull keeps retreating (no attack, no Push) while
+   * the band that fired the retreat is still within fifteen
+   * tiles. Touching-distance hulls keep the suicide-commit
+   * finish (the same no-vote exemption as the bare verdict);
+   * Reavers and flyers never latch (the kernel exempts them).
+   */
+  def staticStandoffLatched(unit: FriendlyUnitInfo): Boolean = {
+    if ( ! unit.unitClass.isWarrior || unit.flying || Protoss.Reaver(unit)) return false
+
+    if (nearestStaticTiles(unit) <= suicideVsBuildingTiles) return false
+
+    val (nearestTiles, eval) = staticStandoffInputs(unit)
+    val standoffNow = staticStandoffApplies(
+      isReaver = false,
+      nearestStaticTiles = nearestTiles,
+      armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable,
+      combatEval = eval,
+      staticCommitted = committedToStatic(unit),
+      isZealot = Protoss.Zealot(unit),
+      dragoonShare = PvZFightGate.dragoonShare)
+    staticRetreatLatched(unit.id, standoffNow, nearestTiles)
   }
 
   /** Nearest static-defense edge distance from a point (the

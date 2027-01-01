@@ -456,6 +456,29 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert(banned(dragoonShare = 0.80))
   }
 
+  test("once the static standoff fires, the retreat latches until fifteen tiles clear (owner order 2027-01-01)") {
+    // Steamhammer trace f13013+: at the sunken band the pack
+    // yo-yoed Push<->Retreat for 600+ frames (154 died f13816) -
+    // Push legs walked back into band edge shots, Retreat legs
+    // stepped out, neither fighting nor leaving. Entry is the
+    // standoff verdict itself; the latch holds the retreat (no
+    // attack, no Push back in) until the nearest static defense
+    // stands past fifteen tiles.
+    assert(FightOrFlee.staticRetreatReleaseTiles == 15.0)
+    assert( ! FightOrFlee.staticRetreatReleaseApplies(15.0))
+    assert(FightOrFlee.staticRetreatReleaseApplies(15.01))
+    assert(FightOrFlee.staticRetreatReleaseApplies(Double.PositiveInfinity))
+    def latched(unitId: Int, standoffNow: Boolean, nearestStaticTiles: Double): Boolean =
+      FightOrFlee.staticRetreatLatched(unitId, standoffNow, nearestStaticTiles)
+    assert(latched(9101, standoffNow = true, nearestStaticTiles = 8.0))
+    assert(latched(9101, standoffNow = false, nearestStaticTiles = 12.0))
+    assert(latched(9101, standoffNow = false, nearestStaticTiles = 15.0))
+    assert( ! latched(9101, standoffNow = false, nearestStaticTiles = 15.01))
+    assert( ! latched(9101, standoffNow = false, nearestStaticTiles = 12.0))
+    assert( ! latched(9102, standoffNow = false, nearestStaticTiles = 12.0))
+    assert(latched(9101, standoffNow = true, nearestStaticTiles = 9.0))
+  }
+
   test("in PvP/PvT an enemy at the main choke forbids retreat (owner order 2026-12-28)") {
     // PurpleWave early loss: the army retreated while the enemy
     // stood at our main choke. The line is geographic, not a

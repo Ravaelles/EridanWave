@@ -496,7 +496,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // Sits below the dressing window and above shouldFight;
       // touching-distance finishes keep the suicide commit
       // below (kernel band starts past 0.5 tiles).
-      else  if (FightOrFlee.staticStandoff(unit))                   Flee
+      else  if (FightOrFlee.staticStandoffLatched(unit))            Flee
       else  if (unit.agent.shouldFight && target.isDefined)         Fight
       else  if (FightOrFlee.committedToStatic(unit))               Fight
       else  if (FightOrFlee.suicideVsBuilding(unit))               Fight
