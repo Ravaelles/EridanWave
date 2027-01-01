@@ -408,7 +408,7 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // to all melee warriors (archons included) same day.
     assert(Combat.meleeLeashTiles == 6.0)
     assert(Combat.meleeLeashHoldTiles == 4.0)
-    assert(Combat.meleeLeashMinDragoons == 4)
+    assert(Combat.meleeLeashMinDragoons == 1)
     assert(Combat.meleeLeashMaxTiles == 20.0)
     def leash(isMeleeWarrior: Boolean = true, dist: Double = 10.0, dragoons: Int = 8,
               hasSingularityCharge: Boolean = true, enemyIsTerran: Boolean = false,
@@ -426,6 +426,10 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! leash(dist = 5.0))
     assert(leash(dist = 6.1))
     assert(leash(dist = 20.0))
+    // Lone-dragoon remnant still anchors (Monster trace f9150:
+    // one dragoon alive, floor 4 silenced the leash entirely
+    // while a guard zealot solo-chased hydras and died).
+    assert(leash(dist = 10.0, dragoons = 1))
     assert( ! leash(dist = 60.0, dragoons = 3))
     assert( ! leash(dist = 20.1))
     assert( ! leash(dist = 60.0))

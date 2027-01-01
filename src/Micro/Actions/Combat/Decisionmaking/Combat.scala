@@ -1026,8 +1026,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           // 1000+ minerals no formation behavior at all, the
           // forward rally included (the crush exemption above
           // stands - this gate reads the bank, not crush).
+          // Forward eligibility (review fix 2027-01-01): melee
+          // charge-ahead keeps its exemption EXCEPT under the
+          // worker guard - a guarding zealot detached ahead of
+          // the medoid rallies like a ranged hull instead of
+          // solo-chasing (Monster trace f9150-9227).
           val forwardLeash = ! Superiority.richMineralBan && Combat.packLeashForwardApplies(
-            eligibleRanged = ! unit.unitClass.melee,
+            eligibleRanged = ! unit.unitClass.melee || FightOrFlee.workerGuard(unit),
             distToMedoidTiles = distTiles,
             aheadOfMedoidTiles = aheadTiles,
             combatEval = unit.combatEval(),
@@ -2006,11 +2011,13 @@ object Combat {
     * melee hull rejoins at the ball's edge, not inside the guns. */
   val meleeLeashHoldTiles: Double = 4.0
 
-  /** Leash army-size floor: the rendezvous doctrine needs a real
-    * ball to rejoin - with fewer dragoons alive there is no pack
-    * to cohesion-anchor to (owner order 2026-12-28: the leash
-    * fired from across the map with one dragoon alive). */
-  val meleeLeashMinDragoons: Int = 4
+  /** Leash army-size floor (review fix 2027-01-01, was 4): a
+    * lone surviving dragoon inside the twenty-tile ceiling
+    * IS the ball remnant - flooring at 4 silenced the leash
+    * entirely in the Monster trace (1 dragoon alive, guard
+    * zealot chased hydras solo and died). The ceiling still
+    * bounds the rendezvous. */
+  val meleeLeashMinDragoons: Int = 1
 
   /** Leash reach ceiling, in edge tiles: past this the nearest
     * dragoon is another battle entirely - the melee hull keeps
