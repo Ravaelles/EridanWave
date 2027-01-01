@@ -574,7 +574,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // fragment decisively outnumbered locally must be able to
       // retreat and regroup even while its volleys still land -
       // HP-weighted effective skim over the local battle.
-      else  if (fightStartFrame != Int.MinValue && ! squadRetreatForced && ! localOutmatchApplies
+      // Intent gate (review fix 2027-01-01, Steamhammer trace
+      // f12275-12529: a zealot whose intent flipped to
+      // CantFight mid-duel kept chasing hydras 20 tiles from
+      // the army on the volley-refreshed latch alone and died
+      // solo - the latch must never override an explicit
+      // canFight=false intent).
+      else  if (fightStartFrame != Int.MinValue && unit.intent.canFight && ! squadRetreatForced && ! localOutmatchApplies
         && FightOrFlee.fightLatched(
           framesSinceFightStart = With.frame - fightStartFrame,
           threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
