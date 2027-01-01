@@ -22,16 +22,16 @@ class ScoutPressureDepotSuite extends AnyFunSuite {
     assert( ! applies(isScoutWorker = false))
     assert( ! applies(wallNear = false))
     assert( ! applies(depot = false))
-    // Hysteresis (owner order 2026-12-31, Iron trace: pressure
-    // stopped after ~55s and the scout drove away - one marine
-    // chip crossed the enter line on a 40hp pool): latched
-    // pressure holds while the scout gate floor holds.
-    assert(ScoutPressureDepot.exitMinTotalHp == 15)
+    // Hysteresis (owner order 2027-01-01, superseding the
+    // 2026-12-31 line): once pressuring, the scout does not
+    // stop while totalHp holds at thirty-four or more - only
+    // below that does it stand down and resume scouting.
+    assert(ScoutPressureDepot.exitMinTotalHp == 34)
     assert(applies(totalHp = 34, latched = true))
-    assert(applies(totalHp = 16, latched = true))
-    assert( ! applies(totalHp = 15, latched = true))
+    assert(applies(totalHp = 35, latched = true))
+    assert( ! applies(totalHp = 33, latched = true))
     assert( ! applies(totalHp = 20))
-    assert( ! applies(totalHp = 20, wallNear = false, latched = true))
-    assert( ! applies(totalHp = 20, isScoutWorker = false, latched = true))
+    assert( ! applies(totalHp = 34, wallNear = false, latched = true))
+    assert( ! applies(totalHp = 34, isScoutWorker = false, latched = true))
   }
 }
