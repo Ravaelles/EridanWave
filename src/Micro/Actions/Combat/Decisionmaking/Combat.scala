@@ -730,13 +730,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     * level owns destinationNext - the concrete case behind
     * every Walk/Move label. */
   protected def marchDestSuffix: String = {
-    val dest = unit.agent.destinationNext()
-    Combat.marchDestLabel(
-      isStation  = dest eq unit.agent.station,
-      isTerminus = dest eq unit.agent.terminus,
-      isPerch    = dest eq unit.agent.perch,
-      isForced   = dest eq unit.agent.forced,
-      isDecision = dest eq unit.agent.decision)
+    // destinationNext() reads as Pixel in this scope (its
+    // Destination converts at the call) - the level kind comes
+    // from the stack itself (DestinationStack.destinationNext's
+    // own pick), so labels name the owning level for real.
+    val dest = Maff.minBy(unit.agent.destinationsDefined)(
+      d => ?(d.level < 0, 100, 0) - d.level).getOrElse(unit.agent.terminus)
+    Combat.marchDestLabel(dest.level)
   }
 
   ///////////////
@@ -1881,13 +1881,16 @@ object Combat {
     * suite, owner order 2027-01-01): Walk/Move legs name where
     * they are going (slot, terminus, forced, decision), never
     * bare "Walking"/"Move". Station wins ties (the dress read). */
-  def marchDestLabel(isStation: Boolean, isTerminus: Boolean, isPerch: Boolean, isForced: Boolean, isDecision: Boolean): String =
-    if (isStation) "ToSlot"
-    else if (isTerminus) "ToTerminus"
-    else if (isPerch) "ToPerch"
-    else if (isForced) "ToForced"
-    else if (isDecision) "ToDecision"
-    else "March"
+  def marchDestLabel(destinationLevel: Int): String = destinationLevel match {
+    case 2  => "ToSlot"
+    case 0  => "ToTerminus"
+    case 1  => "ToPerch"
+    case 3  => "ToForced"
+    case 4  => "ToDecision"
+    case -1 => "ToRedoubt"
+    case -2 => "ToHome"
+    case _  => "March"
+  }
 
   /** Pack-leash lines (owner order 2026-12-29): a warrior more
     * than this many edge tiles from its pack medoid AND behind

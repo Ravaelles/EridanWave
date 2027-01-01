@@ -688,14 +688,14 @@ class CombatFormationSettleSuite extends AnyFunSuite {
   }
 
   test("march legs name their destination kind (owner order 2027-01-01)") {
-    def kind(isStation: Boolean = false, isTerminus: Boolean = false, isPerch: Boolean = false, isForced: Boolean = false, isDecision: Boolean = false): String =
-      Combat.marchDestLabel(isStation, isTerminus, isPerch, isForced, isDecision)
-    assert(kind(isStation = true) == "ToSlot")
-    assert(kind(isTerminus = true) == "ToTerminus")
-    assert(kind(isPerch = true) == "ToPerch")
-    assert(kind(isForced = true) == "ToForced")
-    assert(kind(isDecision = true) == "ToDecision")
-    assert(kind() == "March")
-    assert(kind(isStation = true, isTerminus = true) == "ToSlot")
+    def kind(level: Int): String = Combat.marchDestLabel(level)
+    assert(kind(2) == "ToSlot")
+    assert(kind(0) == "ToTerminus")
+    assert(kind(1) == "ToPerch")
+    assert(kind(3) == "ToForced")
+    assert(kind(4) == "ToDecision")
+    assert(kind(-1) == "ToRedoubt")
+    assert(kind(-2) == "ToHome")
+    assert(kind(99) == "March")
   }
 }
