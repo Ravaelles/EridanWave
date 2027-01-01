@@ -118,6 +118,13 @@ object With {
   var yolo              : Yolo                = _
 
   def enemy: PlayerInfo = enemies.head
+  /** Tracked-army race read (review fix 2027-01-01): race of
+    * the enemy units actually tracked, NOT the player roster -
+    * UMS maps field dummy players of every race, so roster reads
+    * fired PvT holds inside Protoss mirrors (8Drag trace: healthy
+    * dragoons standing under mirror fire on PvT hold reasons). */
+  def enemyIsTerran: Boolean =
+    units.enemy.view.exists(e => e.alive && e.likelyStillThere && e.unitClass.isTerran)
   def framesSince(previousFrame: Int): Int = Math.max(0, frame - previousFrame)
   def framesUntil(futureFrame: Int): Int = Math.max(0, futureFrame - frame)
 

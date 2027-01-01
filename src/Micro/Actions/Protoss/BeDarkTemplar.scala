@@ -416,7 +416,7 @@ object BeDarkTemplar extends Action with UnitBehavior {
       e.alive && e.likelyStillThere && unit.canAttack(e) &&
         (e.unitClass.isWorker || Terran.SiegeTankSieged(e) || Terran.SiegeTankUnsieged(e) || Terran.Bunker(e)))
     Maff.minBy(foci)(unit.pixelDistanceEdge(_)).filter(f => pvtFocusApplies(
-      enemyIsTerran = With.enemies.exists(_.isTerran),
+      enemyIsTerran = With.enemyIsTerran,
       nearestFocusTiles = unit.pixelDistanceEdge(f) * Maff.inv32))
   }
 

@@ -218,7 +218,7 @@ object RetreatExceptions {
     * this hull's local eval/health, no sieged tank standing. */
   def pvtNoSiegeHold(unit: FriendlyUnitInfo): Boolean =
     pvtNoSiegeHoldApplies(
-      enemyIsTerran = With.enemies.exists(_.isTerran),
+      enemyIsTerran = With.enemyIsTerran,
       armyStrengthUnits = Information.Battles.Army.strengthUnitsReliable,
       combatEval = unit.combatEval(),
       totalHp = unit.totalHp,
@@ -248,7 +248,7 @@ object RetreatExceptions {
       .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
     pvtDragoonHoldApplies(
       isDragoon = true,
-      enemyIsTerran = With.enemies.exists(_.isTerran),
+      enemyIsTerran = With.enemyIsTerran,
       totalHp = unit.totalHp,
       nearestTankGroundTiles = nearestTankGroundTiles,
       nearestCombatTiles = nearestCombatTiles,
@@ -291,7 +291,7 @@ object RetreatExceptions {
     if (pvtMemoFrame != With.frame) {
       // Stamp AFTER the scan (review fix, mirror defenseStatics).
       val computed =
-        With.enemies.exists(_.isTerran) &&
+        With.enemyIsTerran &&
           Information.Geography.Chokes.naturalChoke.exists(choke =>
             pvtNaturalTankGuardApplies(
               enemyIsTerran = true,
