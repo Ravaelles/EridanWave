@@ -15,6 +15,23 @@ class RetreatSuite extends AnyFunSuite {
     assert(Retreat.retreatLabel(armyStrength = 374, combatEval = 0.856) == "Retreat/AS:374/CE:0.86")
   }
 
+  test("retreat destinations never land inside 1.1 tiles of a mineral field (owner order 2027-01-01)") {
+    // BetaStar trace f11346: a dragoon retreating at the natural
+    // rallied onto the mineral line and died there. The clamp
+    // projects any destination inside the ring radially out
+    // to 1.1 tiles from the mineral center (unit side when the
+    // destination sits on the mineral itself).
+    val mineral = Pixel(1000, 1000)
+    val unitWest = Pixel(700, 1000)
+    assert(Retreat.retreatMineralKeepOutTiles == 1.1)
+    val onMineral = Retreat.retreatMineralClamp(mineral, unitWest, mineral)
+    assert(math.abs(onMineral.pixelDistance(mineral) - 35.2) < 2.0 && onMineral.x < 1000)
+    val inside = Retreat.retreatMineralClamp(Pixel(1010, 1000), unitWest, mineral)
+    assert(inside.pixelDistance(mineral) >= 34.0 && inside.x > 1000)
+    assert(Retreat.retreatMineralClamp(Pixel(1200, 1000), unitWest, mineral) == Pixel(1200, 1000))
+    assert(Retreat.retreatMineralClamp(Pixel(900, 1000), unitWest, mineral) == Pixel(900, 1000))
+  }
+
   test("retreat destinations clamp to fifteen tiles of the choke center") {
     assert(Retreat.retreatChokeRadiusTiles == 15.0)
     val center = Pixel(0, 0)

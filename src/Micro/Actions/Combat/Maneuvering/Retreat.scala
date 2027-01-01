@@ -31,6 +31,24 @@ object Retreat extends Action with UnitBehavior {
     if (dest.pixelDistance(chokeCenter) <= retreatChokeRadiusTiles * 32.0) dest
     else chokeCenter.project(dest, retreatChokeRadiusTiles * 32.0)
 
+  /** Mineral keep-out for retreat destinations, in edge
+    * tiles (owner order 2027-01-01): never rally inside this
+    * of a mineral field center - dragoons retreating at the
+    * natural picked destinations on the mineral line and
+    * died there (BetaStar trace f11346). */
+  val retreatMineralKeepOutTiles: Double = 1.1
+
+  /** Mineral clamp (pure pixels for the suite): a destination
+    * inside the ring projects radially out to the ring
+    * through itself; on the mineral center it projects
+    * toward the hull's side. */
+  def retreatMineralClamp(dest: Pixel, unitPixel: Pixel, nearestMineral: Pixel): Pixel = {
+    val ringPx = retreatMineralKeepOutTiles * 32.0
+    if (dest.pixelDistance(nearestMineral) >= ringPx) dest
+    else if (dest == nearestMineral) nearestMineral.project(unitPixel, ringPx)
+    else nearestMineral.project(dest, ringPx)
+  }
+
   /** Retreat label (pure numbers for the suite, owner order
     * 2027-01-01): AS is display Army Strength (the board
     * vintage), CE is this hull's Combat Eval to two decimals
@@ -121,6 +139,12 @@ object Retreat extends Action with UnitBehavior {
     lazy val tilePath         = MicroPathing.getThreatAwarePath(unit, preferHome = goalOrigin)
     val waypoint              = waypointSimple.orElse(waypointPath).orElse(waypointForces).getOrElse(waypointOrigin)
     val clamped               = Chokes.mainChoke.map(c => clampToChoke(waypoint._1, c.pixelCenter)).getOrElse(waypoint._1)
-    RetreatPlan(unit, clamped, waypoint._2)
+    // Mineral keep-out (owner order 2027-01-01): the rally
+    // point never lands on the mineral line.
+    val nearestMineralPixel   = Maff.minBy(With.units.neutral.view.filter(_.unitClass.isMineralField))(
+      m => clamped.pixelDistance(m.pixel)).map(_.pixel)
+    val mineralSafe           = nearestMineralPixel
+      .map(mp => retreatMineralClamp(clamped, unit.pixel, mp)).getOrElse(clamped)
+    RetreatPlan(unit, mineralSafe, waypoint._2)
   }
 }

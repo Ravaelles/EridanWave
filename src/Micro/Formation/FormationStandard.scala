@@ -257,6 +257,15 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
         }
       })
     }
+    // Mineral keep-out (owner order 2027-01-01): slots never
+    // sit inside 1.1 tiles of a mineral center - hulls dressed
+    // on the mineral line die there with the workers.
+    val mineralPixels = With.geography.ourBases.flatMap(_.minerals).map(_.pixel).toSeq
+    if (mineralPixels.nonEmpty) {
+      classSlotsArc = classSlotsArc.map { case (cls, pixels) => (cls, pixels.map(p =>
+        Micro.Actions.Combat.Maneuvering.Retreat.retreatMineralClamp(
+          p, p, mineralPixels.minBy(m => p.pixelDistance(m))))) }
+    }
     val groundExemplar      = Maff.exemplarOpt(classSlotsArc.values.view.flatten).getOrElse(apex)
     val classSlotsAir       = airUnits.groupBy(_.unitClass.baseClass).map(u => (u._1, u._2.map(x => groundExemplar).filter(p => guardGeometry.forall(_.covered(p)))))
     val output              = classSlotsOverlook ++ classSlotsArc ++ classSlotsAir
