@@ -117,6 +117,13 @@ class AgentActionLogSuite extends AnyFunSuite {
     assert(p("Fight/WalkYield") == "REGROUP")
   }
 
+  test("retreat AS/CE tails still read as RETREAT posture (owner order 2027-01-01)") {
+    def p(act: String): String = AgentActionLog.postureFor(act)
+    assert(p("Fight(No)/Retreat/AS:141/CE:0.86") == "RETREAT")
+    assert(p("Fight(Yes)/Retreat/AS:600/CE:1.23") == "RETREAT")
+    assert(p("Fight(SquadChokeRetreat)/Retreat/AS:374/CE:0.42") == "RETREAT")
+  }
+
   test("a bare Fight act is never recorded raw - it carries its reason (owner order 2026-12-30)") {
     // Iron Bot trace: hull histories alternated bare "Fight"
     // with "Fight/AlwaysAttack" - the bare frames said nothing

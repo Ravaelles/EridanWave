@@ -68,6 +68,10 @@ object AgentActionLog {
       case _ if tail.startsWith("Dodge")                                        => "RETREAT"
       case _ if tail.startsWith("Walk")                                         => "MARCH"
       case _ if tail.startsWith("Move")                                         => "MARCH"
+      // Retreat AS/CE tails (owner order 2027-01-01): the dull
+      // reading ends the chain - the Retreat segment owns it.
+      case _ if tail.startsWith("CE:")                                          => "RETREAT"
+      case _ if tail.startsWith("Retreat")                                      => "RETREAT"
       // Fight(<reason>) tails read the reason itself: a No vote
       // is not an attack, Dodging/Walking name their posture.
       case _ if tail.startsWith("Fight(") =>

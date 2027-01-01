@@ -1,6 +1,7 @@
 package Micro.Actions.Combat.Maneuvering
 
 import Debugging.Visualizations.Forces
+import Information.Battles.Army
 import Information.Geography.Chokes
 import Lifecycle.With
 import Mathematics.Points.Pixel
@@ -30,6 +31,20 @@ object Retreat extends Action with UnitBehavior {
     if (dest.pixelDistance(chokeCenter) <= retreatChokeRadiusTiles * 32.0) dest
     else chokeCenter.project(dest, retreatChokeRadiusTiles * 32.0)
 
+  /** Retreat label (pure numbers for the suite, owner order
+    * 2027-01-01): AS is display Army Strength (the board
+    * vintage), CE is this hull's Combat Eval to two decimals
+    * (US locale - the dot separator is load-bearing). Every
+    * retreat frame names both driving values, never bare
+    * Retreat. */
+  def retreatLabel(armyStrength: Int, combatEval: Double): String =
+    java.lang.String.format(java.util.Locale.US, "Retreat/AS:%d/CE:%.2f",
+      Array[AnyRef](Integer.valueOf(armyStrength), java.lang.Double.valueOf(combatEval)): _*)
+
+  /** Retreat act (seam): label with the live AS/CE vintage. */
+  private def retreatAct(unit: FriendlyUnitInfo): Unit =
+    unit.agent.act(retreatLabel(Army.strength.toInt, unit.combatEval()))
+
   override def allowed(unit: FriendlyUnitInfo): Boolean = unit.canMove && unit.matchups.threats.nonEmpty
 
   case class RetreatPlan(unit: FriendlyUnitInfo, to: Pixel, name: String) {
@@ -37,7 +52,7 @@ object Retreat extends Action with UnitBehavior {
       if (unit.ready) {
         unit.agent.toAttack = None // Affects traffic prioritization
         unit.agent.decision.set(to)
-        unit.agent.act(Retreat)
+        retreatAct(unit)
         if (With.configuration.debugging) {
           unit.agent.act(f"Retreat$name")
         }
@@ -80,7 +95,7 @@ object Retreat extends Action with UnitBehavior {
     lazy val force = forceVector.radians
 
     if ( ! unit.agent.shouldFight && unit.agent.ride.exists(_.pixelDistanceEdge(unit) <= Shuttling.pickupRadiusEdge + 32) && unit.matchups.targetsInRange.isEmpty) {
-      unit.agent.act(Retreat)
+      retreatAct(unit)
       Commander.rightClick(unit, unit.agent.ride.get)
       return RetreatPlan(unit, unit.agent.ride.map(_.pixel).getOrElse(unit.pixel), "Hail")
     }
