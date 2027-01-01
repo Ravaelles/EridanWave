@@ -109,4 +109,32 @@ class RetreatExceptionsSuite extends AnyFunSuite {
     // A scarabless Reaver reloads instead of standing to fight.
     assert( ! hold(canFire = false))
   }
+
+  test("healthy PvT dragoons never retreat without a tank near (owner order 2027-01-01)") {
+    // Iron trace GAME_3E7E34B7 f14913-15156: dragoons cycled
+    // Fight(No)/Retreat <-> Abuse <-> RallyToPack for 1500+
+    // frames at healthy hulls - judgment skim vs mech flipped
+    // the verdict on every range-edge poke. At 80+ total HP
+    // with no tank inside sixteen ground tiles, a dragoon
+    // stands unless a combat unit is inside nine tiles while
+    // locally losing (eval < 1.5).
+    def hold(isDragoon: Boolean = true, enemyTerran: Boolean = true, totalHp: Int = 80,
+             nearestTankGroundTiles: Double = Double.PositiveInfinity,
+             nearestCombatTiles: Double = Double.PositiveInfinity, combatEval: Double = 0.0): Boolean =
+      RetreatExceptions.pvtDragoonHoldApplies(isDragoon, enemyTerran, totalHp, nearestTankGroundTiles, nearestCombatTiles, combatEval)
+    assert(RetreatExceptions.pvtDragoonHoldMinTotalHp == 80)
+    assert(RetreatExceptions.pvtDragoonHoldTankTiles == 16.0)
+    assert(RetreatExceptions.pvtDragoonHoldCombatTiles == 9.0)
+    assert(RetreatExceptions.pvtDragoonHoldMinCombatEval == 1.5)
+    assert(hold())
+    assert(hold(totalHp = 160, nearestTankGroundTiles = 17.0, nearestCombatTiles = 20.0))
+    assert(hold(nearestCombatTiles = 5.0, combatEval = 1.5))
+    assert( ! hold(totalHp = 79))
+    assert( ! hold(nearestTankGroundTiles = 16.0))
+    assert(hold(nearestTankGroundTiles = 16.01))
+    assert( ! hold(nearestCombatTiles = 9.0, combatEval = 1.49))
+    assert( ! hold(nearestCombatTiles = 5.0, combatEval = 0.0))
+    assert( ! hold(isDragoon = false))
+    assert( ! hold(enemyTerran = false))
+  }
 }

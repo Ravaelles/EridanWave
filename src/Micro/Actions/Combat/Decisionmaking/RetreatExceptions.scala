@@ -59,6 +59,26 @@ object RetreatExceptions {
       combatEval >= pvtNoSiegeHoldMinCombatEval &&
       totalHp >= pvtNoSiegeHoldMinTotalHp
 
+  /** PvT healthy-dragoon hold lines (owner order 2027-01-01,
+    * Iron trace GAME_3E7E34B7 f14913-15156: healthy dragoons
+    * cycled Fight(No)/Retreat <-> Abuse <-> RallyToPack for
+    * 1500+ frames on judgment flips at the range edge, never
+    * trading): a dragoon at 80+ total HP with no tank inside
+    * sixteen ground tiles does not retreat - unless a combat
+    * unit stands inside nine tiles while the local eval says
+    * losing (< 1.5). */
+  val pvtDragoonHoldMinTotalHp: Int = 80
+  val pvtDragoonHoldTankTiles: Double = 16.0
+  val pvtDragoonHoldCombatTiles: Double = 9.0
+  val pvtDragoonHoldMinCombatEval: Double = 1.5
+
+  /** PvT healthy-dragoon kernel (pure numbers for the suite). */
+  def pvtDragoonHoldApplies(isDragoon: Boolean, enemyIsTerran: Boolean, totalHp: Int,
+                            nearestTankGroundTiles: Double, nearestCombatTiles: Double, combatEval: Double): Boolean =
+    isDragoon && enemyIsTerran && totalHp >= pvtDragoonHoldMinTotalHp &&
+      nearestTankGroundTiles > pvtDragoonHoldTankTiles &&
+      (nearestCombatTiles > pvtDragoonHoldCombatTiles || combatEval >= pvtDragoonHoldMinCombatEval)
+
   /** PvZ base-guard band, in edge tiles (owner order
     * 2026-12-30): no retreat while any Zerg stands closer than
     * this to any of our buildings - the defense happens at the
@@ -191,6 +211,33 @@ object RetreatExceptions {
       // fight (review fix): hulls that cannot fire never hold.
       canFire = unit.canAttack && !(Protoss.Reaver(unit) && unit.scarabs == 0))
 
+  /** PvT healthy-dragoon seam: dragoons only (cheap gate
+    * first); tank distance is ground (travelling) tiles with
+    * an edge prefilter at the same radius (ground distance
+    * never reads below edge distance), combat distance is
+    * edge tiles over enemy warriors. */
+  def pvtHealthyDragoonHold(unit: FriendlyUnitInfo): Boolean = {
+    if ( ! Protoss.Dragoon(unit)) return false
+
+    val nearestTankGroundTiles = With.units.enemy.view
+      .filter(e => e.alive && e.likelyStillThere &&
+        (Terran.SiegeTankSieged(e) || Terran.SiegeTankUnsieged(e)) &&
+        unit.pixelDistanceEdge(e) <= pvtDragoonHoldTankTiles * 32.0)
+      .map(t => unit.pixelDistanceTravelling(t.pixel) * Maff.inv32)
+      .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+    val nearestCombatTiles = With.units.enemy.view
+      .filter(e => e.alive && e.likelyStillThere && e.unitClass.isWarrior)
+      .map(e => unit.pixelDistanceEdge(e) * Maff.inv32)
+      .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+    pvtDragoonHoldApplies(
+      isDragoon = true,
+      enemyIsTerran = With.enemies.exists(_.isTerran),
+      totalHp = unit.totalHp,
+      nearestTankGroundTiles = nearestTankGroundTiles,
+      nearestCombatTiles = nearestCombatTiles,
+      combatEval = unit.combatEval())
+  }
+
   /** PvZ base-guard seam: any live Zerg (believed present)
     * inside the band of any of our buildings. */
   def pvzBaseGuard(unit: FriendlyUnitInfo): Boolean = {
@@ -242,7 +289,7 @@ object RetreatExceptions {
       Superiority.richArmyHold(unit) || Superiority.crushHold(unit) || FightOrFlee.baselessHold(unit) ||
       pvzBaseGuard(unit) || pvtNaturalTankGuard(unit) || strongAdvanceHold(unit) ||
       coverFireHold(unit) || Superiority.absoluteSuperiority || Superiority.neverRetreat ||
-      pvtNoSiegeHold(unit) ||
+      pvtNoSiegeHold(unit) || pvtHealthyDragoonHold(unit) ||
       FightOrFlee.reaverReady(unit) || FightOrFlee.reaverStand(unit) || FightOrFlee.reaverHold(unit) ||
       FightOrFlee.reaverBackline(unit) || FightOrFlee.workerGuard(unit) || WorkerCombatSupport.swarm(unit) || FightOrFlee.reaverGuard(unit) ||
       FightOrFlee.suicideVsBuilding(unit) || ! unit.intent.canFlee

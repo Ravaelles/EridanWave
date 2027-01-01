@@ -72,6 +72,7 @@ object FightOrFlee extends Action {
     // standing - press, never retreat (roster in
     // RetreatExceptions).
     decide(true,  "PvTNoSiegeHold", () => RetreatExceptions.pvtNoSiegeHold(u))
+    decide(true,  "PvTHealthyDragoonHold", () => RetreatExceptions.pvtHealthyDragoonHold(u))
     decide(true,  "StaticCommit", () => committedToStatic(u))
     decide(true,  "SuicideVsBuilding", () => suicideVsBuilding(u))
     decide(true,  "YOLO",       () => With.yolo.active && IsWarrior(u))
