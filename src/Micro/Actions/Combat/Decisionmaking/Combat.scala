@@ -903,7 +903,9 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
             isZealot = Protoss.Zealot(unit),
             shieldWound = unit.shieldWound))) false
         else {
-          val dest = dragoon.pixel.project(unit.pixel, Combat.meleeLeashHoldTiles * 32.0)
+          val enemyPx = Maff.minBy(unit.matchups.threats)(unit.pixelDistanceEdge(_))
+            .map(_.pixel).getOrElse(With.scouting.enemyThreatOrigin.center)
+          val dest = Combat.meleeLeashDest(dragoon.pixel, unit.pixel, enemyPx, Combat.meleeLeashHoldTiles)
           unit.agent.act("MeleeLeash")
           unit.agent.decision.set(dest.traversiblePixel(unit).clamp(32))
           // Barrier routing (review fix): a plain move to the
@@ -1966,6 +1968,23 @@ object Combat {
   def meleeLeashBoundTiles(hasSingularityCharge: Boolean, enemyIsTerran: Boolean, enemyVultureCount: Int, isZealot: Boolean, shieldWound: Int): Double =
     if (meleeLeashVultureBoundApplies(enemyIsTerran, enemyVultureCount, isZealot, shieldWound)) meleeLeashVultureBoundTiles
     else meleeLeashTilesFor(hasSingularityCharge)
+
+  /** Melee-leash rendezvous destination (pure pixels for the
+    * suite, owner order 2027-01-01): a hull on the enemy side
+    * of its dragoon rendezvouses BEHIND the dragoon (home
+    * side by the hold distance) - never on the enemy-side
+    * ring, where it stood looped six tiles ahead taking the
+    * pokes alone (BetaStar f8023+/f8650). Home-side hulls
+    * keep the hull-side ring. */
+  def meleeLeashDest(dragoon: Pixel, unit: Pixel, enemy: Pixel, holdTiles: Double): Pixel = {
+    val unitVecX = unit.x - dragoon.x
+    val unitVecY = unit.y - dragoon.y
+    val enemyVecX = enemy.x - dragoon.x
+    val enemyVecY = enemy.y - dragoon.y
+    val enemySide = unitVecX * enemyVecX + unitVecY * enemyVecY > 0
+    if (enemySide) dragoon.project(unit, -holdTiles * 32.0)
+    else dragoon.project(unit, holdTiles * 32.0)
+  }
 
   def meleeLeashApplies(isMeleeWarrior: Boolean, distToNearestDragoonTiles: Double, dragoonCount: Int,
                         boundTiles: Double): Boolean =

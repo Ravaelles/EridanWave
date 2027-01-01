@@ -1,5 +1,6 @@
 package Micro.Actions.Combat.Decisionmaking
 
+import Mathematics.Points.Pixel
 import Micro.Agency.DestinationStack
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -448,6 +449,20 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(leash(dist = 1.9, enemyIsTerran = true, enemyVultures = 2, isZealot = true, shieldWound = 5))
     assert( ! leash(dist = 1.8, enemyIsTerran = true, enemyVultures = 2, isZealot = true, shieldWound = 5))
     assert( ! leash(dist = 2.0, enemyIsTerran = true, enemyVultures = 2, isZealot = true, shieldWound = 4))
+  }
+
+  test("the melee leash rendezvous never lands ahead of the dragoon line (owner order 2027-01-01)") {
+    // BetaStar trace f8023+/f8650: a guard zealot stood six
+    // tiles ahead of the army at the choke, leash-looping
+    // WalkToSlot<->MeleeLeash and dying untouched by its own
+    // dragoons. Enemy-side hulls rendezvous BEHIND the
+    // dragoon (home side by the hold distance); home-side
+    // hulls keep the hull-side ring.
+    def dest(unitX: Int, unitY: Int, enemyX: Int = 2000, enemyY: Int = 1000): Pixel =
+      Combat.meleeLeashDest(Pixel(1000, 1000), Pixel(unitX, unitY), Pixel(enemyX, enemyY), holdTiles = 4.0)
+    assert(dest(1400, 1000) == Pixel(872, 1000))
+    assert(dest(600, 1000) == Pixel(872, 1000))
+    assert(dest(1000, 600) == Pixel(1000, 872))
   }
 
   test("a warrior more than six tiles behind its pack medoid rallies to the pack (owner order 2026-12-29)") {
