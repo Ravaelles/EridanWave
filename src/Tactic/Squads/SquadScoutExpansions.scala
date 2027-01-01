@@ -113,7 +113,6 @@ class SquadScoutExpansions extends Squad {
     })
   }
 }
-
 object SquadScoutExpansions {
 
   /** Army-size scout floor, in combat units (owner order
