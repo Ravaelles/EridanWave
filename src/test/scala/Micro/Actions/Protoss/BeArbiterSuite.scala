@@ -39,6 +39,24 @@ class BeArbiterSuite extends AnyFunSuite {
     assert(BeArbiter.retreatApplies(shieldWound = 4.1, pixelsEntangled = 0))
   }
 
+  test("arbiters never close inside the static-defense keep-out ring (owner order 2027-01-01)") {
+    // Missile Turret / Photon Cannon / Spore Colony range is
+    // seven tiles: the eye stations at 7.5 plus its wound
+    // bonus (0..5 tiles via woundPercentBonus(0,5)) - the
+    // Corsair spore-clearance shape applied to positioning.
+    def inside(nearestStaticTiles: Double = 7.5, woundBonusTiles: Double = 0.0): Boolean =
+      BeArbiter.insideStaticKeepOut(nearestStaticTiles, woundBonusTiles)
+    assert(BeArbiter.staticKeepOutTiles == 7.5)
+    assert(BeArbiter.staticKeepOutTilesFor(0.0) == 7.5)
+    assert(BeArbiter.staticKeepOutTilesFor(5.0) == 12.5)
+    assert( ! inside())
+    assert(inside(nearestStaticTiles = 7.49))
+    assert(inside(nearestStaticTiles = 0.0))
+    assert(inside(nearestStaticTiles = 12.49, woundBonusTiles = 5.0))
+    assert( ! inside(nearestStaticTiles = 12.5, woundBonusTiles = 5.0))
+    assert( ! inside(nearestStaticTiles = Double.PositiveInfinity, woundBonusTiles = 5.0))
+  }
+
   test("junior arbiters spread eight tiles off seniors, retreat and casts outrank it (owner order 2026-12-27)") {
     assert(BeArbiter.spreadMinTiles == 8.0)
     // Detector-spread composition (already suite-pinned in

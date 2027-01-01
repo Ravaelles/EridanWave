@@ -1,6 +1,7 @@
 package Micro.Actions.Protoss
 
 import Debugging.Visualizations.Forces
+import Lifecycle.With
 import Mathematics.{Maff, Separation}
 import Mathematics.Physics.ForceMath
 import Micro.Actions.Action
@@ -62,6 +63,47 @@ object BeArbiter extends Action {
     * style so cloaks/stasis coverage does not stack on one point. */
   val spreadMinTiles: Double = 8.0
 
+  /** Static-defense keep-out base, in edge tiles (owner order
+    * 2027-01-01): Missile Turret / Photon Cannon / Spore Colony
+    * range is seven tiles - the eye never closes inside this
+    * plus its wound bonus. */
+  val staticKeepOutTiles: Double = 7.5
+
+  /** Keep-out radius for a wound bonus (pure tiles for the
+    * suite): base plus unit.woundPercentBonus(0, 5) at the seam. */
+  def staticKeepOutTilesFor(woundBonusTiles: Double): Double =
+    staticKeepOutTiles + woundBonusTiles
+
+  /** Inside-keep-out read (pure tiles for the suite). */
+  def insideStaticKeepOut(nearestStaticTiles: Double, woundBonusTiles: Double): Boolean =
+    nearestStaticTiles < staticKeepOutTilesFor(woundBonusTiles)
+
+  /** Static-defense avoidance (owner order 2027-01-01, the
+    * Corsair spore-clearance shape applied to the eye itself):
+    * inside the keep-out ring of a complete enemy static
+    * defense that can hit air, slide straight out to the ring
+    * instead of drifting into range on umbrella positioning.
+    * Runs after the retreat-latch poll, before every
+    * positioning leg below. */
+  private def avoidStaticDefense(unit: FriendlyUnitInfo): Boolean = {
+    val woundBonusTiles = unit.woundPercentBonus(0.0, 5.0)
+    Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && e.complete &&
+        e.unitClass.isStaticDefense && e.unitClass.attacksAir))(
+      b => unit.pixelDistanceEdge(b) * Maff.inv32)
+      .exists(building => {
+        val nearestTiles = unit.pixelDistanceEdge(building) * Maff.inv32
+        if ( ! insideStaticKeepOut(nearestTiles, woundBonusTiles)) false
+        else {
+          val dest = building.pixel.project(unit.pixel, staticKeepOutTilesFor(woundBonusTiles) * 32.0).clamp(32)
+          unit.agent.act("ArbiterAvoidStatic")
+          unit.agent.decision.set(dest)
+          Commander.move(unit)
+          true
+        }
+      })
+  }
+
   private val retreating = new Latch
 
   def reset(): Unit = retreating.reset()
@@ -70,6 +112,8 @@ object BeArbiter extends Action {
     val retreat = retreating(arbiter.id,
       fires = retreatApplies(arbiter.shieldWound, arbiter.matchups.pixelsEntangled),
       releases = retreatReleases(arbiter.shieldWound, arbiter.matchups.pixelsEntangled))
+    if (avoidStaticDefense(arbiter)) return
+
     if (retreat) {
       arbiter.agent.act("ArbiterRetreat")
       Retreat.delegate(arbiter)
