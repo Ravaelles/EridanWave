@@ -1,203 +1,238 @@
-# Code review: branch `f/w` vs `f/p` (2026-12-31)
+# Code review: branch `f/z` vs `f/u` (2027-01-01)
 
-## Resolved (follow-up pass, 2026-12-31)
+## Resolved (follow-up pass, 2027-01-01)
 
-1. Dead `PvPWallIn` inputs removed (`shouldKite`, `kiteShields`,
-   `kiteCooldownFrames`, `belowSquadAverage`, `shields` /
-   `belowMeanAttacked` decide parameters and the seam read); the suite
-   now pins the live melee-close kite trigger directly.
-2. `PvTWallIn.latchedFor` now carries the same `flying || loaded`
-   (and enemy-Terran) guards as `check`.
-3. `RetreatExceptions.strongAdvanceApplies` delegates to
-   `ArmyStrength.strongAdvantage` (single home, inclusive `>= 300`
-   boundary); local duplicate thresholds removed, suite updated.
-4. `Unstick` uses a new `Utilities.FrameLatch` beside `Latch`
-   (registered in `Latches.resetAll`); manual map and `reset`
-   wiring removed, `FormationExempt.reset` dropped (redundant).
-5. Shared wall helpers (`WallIn.stepOffPixel`, `stepBackPixel`,
-   `stepTowardPixel`, `claimAttack`) now back both `PvPWallIn` and
-   `PvTWallIn` executors.
-6. `PvTWallIn.latchedChokeIndexes` is memoized per frame.
+1. `absoluteNoRetreatApplies` measured-crush disjunct restored
+   (`reliable >= 800`); suite pins the reachable crush pairs.
+2. `RetreatExceptions.hardRetreatHold(unit)` is now the single
+   hard-hold seam read by every transition/Stealth/worker gate.
+3. `SquadAttack.scala` CRLF restored (diff vs f/u back to the
+   real ~37 lines); `SquadScoutExpansions.scala` per-line
+   endings restored from f/u.
+4. Stale `.decision.set(to)` allowlist entry pruned.
+5. `pvzBaseGuard`/`pvtNaturalTankGuard` memo stamps now land
+   after their scans, mirroring `defenseStatics`.
+6. Redundant `ScoutPressureDepot.reset()` call dropped (Latch
+   auto-reset covers it); the zealot static-ban enter kernel
+   gained its missing direct pin in TargetSuite.
 
 See below for the original findings.
 
+
 ## Scope
 
-- `git diff f/p...HEAD`: 131 files, +7250/-1298; ~104 source files.
-- Core new concepts: `PvTWallIn` (renamed from `TerranWallBreak`),
-  `PvPWallIn` (renamed from `ProtossWallIn`), `FormationExempt`,
-  `RetreatExceptions`, `ZealotKiteAway`, `LurkerCannonDefense`,
-  `ScoutPressureDepot`, `EmergencyStandoff`, plus kernels in
-  `ArmyStrength`, `Target`, `MacroCounting`, `Gathering`,
-  `WorkerCombatSupport`, `FightOrFlee`, `Combat`, `AttackPosture`,
-  `AvoidLurkers`, `Unstick`, `Cache`/`KeyedCache`.
+- `git diff f/u...HEAD`: 93 commits, 123 files, ~+6840/-2045;
+  ~107 source files (includes the work already reviewed on `f/v`,
+  `f/w`, `f/x` and the new work up to `b4171a01c`).
+- New/moved concepts since the last review:
+  `Superiority` (single home for super-strong verdicts),
+  `PvTWallIn` + `PvPWallIn` + shared `WallIn` helpers,
+  `FormationExempt`, `RetreatExceptions` (never-retreat roster),
+  `ScoutPressureDepot`, `AttackPosture` PvT engaging / situation,
+  `Combat` main-choke keep-out + guard leashes + walk-advance,
+  `Retreat` mineral keep-out and `AS/CE` labels,
+  `CombatUnit` singularity / vulture formation ban,
+  `Communication`-free combat-eval vintages (`combatEvalGlobal`),
+  `MacroCounting` production caps and
+  `EmergencyCannonExtender` air branch, wall-in targeting moves.
 
 ## Verification run (this review)
 
-- `bash scripts/tests.sh`: 192 suites, 670 tests, 0 failed (BUILD
-  SUCCESS, exit 0).
-- `python3 scripts/decision-writers.py`: 203 writers, all pinned in
-  `scripts/decision-writers.allowlist` (exit 0).
-- `python3 scripts/check-blank-lines.py` on all changed scala files:
-  74 violations in 100 files, all in touched legacy files (new files
-  are clean: 8/8 OK). Per rule 17 only new violations are gated, so
-  this is informational - the violations pre-date or sit in untouched
-  legacy bodies, not in the new legs.
+- `bash scripts/tests.sh`: BUILD SUCCESS, exit 0 (all suites green
+  before the test added below; ~27 s).
+- `python3 scripts/decision-writers.py`: exit 0, but prints
+  `STALE allowlist entries (1) - prune with --update:
+  src/Micro/Actions/Combat/Maneuvering/Retreat.scala :: .decision.set(to)`
+  (see finding 4).
+- `python3 scripts/check-blank-lines.py` on changed scala files:
+  exit 1, 106 violations in 102 touched legacy files; the new files
+  checked directly (`PvTWallIn.scala`, `PvPWallIn.scala`,
+  `Superiority.scala`, `ScoutPressureDepot.scala`) are clean
+  (`blank lines OK`). Informational under rule 17; no new-code
+  violation found in the sampled new files.
+- Added `Target.zealotStaticBanApplies` assertion in `TargetSuite`
+  (see Tests); focused run passes (recorded below).
+- No behaviour changes made in this review.
 
 ## Correctness findings
 
-### 1. `PvPWallIn.decide` ignores `belowMeanAttacked` (dead kernel in production)
+### 1. `Superiority.absoluteNoRetreatApplies` silently lost the measured-crush disjunct
 
-`PvPWallIn.decide` takes `shields`, `cooldownLeft`, `wounded` and
-`belowMeanAttacked`. The body reads `wounded` (creep branch) and
-`cooldownLeft` (gunLoaded), but **never reads `belowMeanAttacked`
-nor `shields`** (it uses `shieldsUpNow`). In `check()`,
-`belowSquadAverage` is computed into `belowMeanAttacked` and passed
-in, where it has no effect. `shouldKite` is defined and pinned by
-`PvPWallInSuite` but has **no production caller** (`grep shouldKite`
-shows only the definition and the suite).
+`Superiority.absoluteNoRetreatApplies` implements only:
 
-Consequence: the suite comments say "wounded / below-mean /
-cooling-low reads stand and shoot" and assert
-`decide(warrior = true, belowMeanAttacked = true) == Shoot`, but the
-assertion is vacuous: the verdict is `Shoot` because `hittable` is
-true and `foeCloseNow` is false, regardless of
-`belowMeanAttacked`/`shields`/`shouldKite`. Either wire the
-wounded/low-shield/cooling kite trigger through `shouldKite`
-(decide returns `KiteAway` there), or delete `shouldKite`,
-`belowSquadAverage`'s seam read and the unused parameters. Do not
-leave both in place: the documented contract and the code disagree.
+```
+display >= 800 && reliable <= 110
+```
 
-### 2. `PvTWallIn.latchedFor` can read a stale latch on early-returned hulls
+while its own doc comment (and the commit that first introduced it)
+says **display >= 800 AND (dark foe reliable <= 110 OR measured
+reliable crush >= 700)**. Commit `ac6335ce2` ("review fixes")
+removed the `reliable >= 700` disjunct with the reasoning that a
+`display=1000, reliable=700..799` pair is unreachable, then updated
+`SuperioritySuite` to pin that removal (`! never(1000, 700)` and
+`! never(1000, 900)`). The reachability argument was applied to the
+wrong pair: when the foe skim has at least two units, display and
+reliable are the same score() value, so the reachable measured crush
+is e.g. **display=900, reliable=900** (or 800/800), and it now
+returns `false`. The suite pins only unreachable pairs (1000/700,
+1000/900) and never tests the reachable crush.
 
-`PvTWallIn.check` returns early (before `active()` votes the latch)
-when the unit is flying/loaded/not a dragoon or the enemy is not
-Terran. `PvTWallIn.latchedFor` only re-checks `Protoss.Dragoon(unit)`
-and then calls `latchedPieces()` (a `peek`). For a loaded or flying
-dragoon, `check` skipped the vote this frame, yet `latchedFor` can
-still read yesterday's latch and return `true`, making `WallIn.act`
-return `Declined` instead of falling through to
-`BreakTerranWallIn`. Low impact (dragoons rarely fly, shuttles can
-load them) but the two seams must use the same guard. Add
-`if (unit.flying || unit.loaded) false` at the top of `latchedFor`
-(or vote inside it).
+Consequence: at 800+ ASU the absolute never-retreat gate now fires
+only on dark-foe collapse. Normal measured crushes fall through to
+`crushHold` (needs total strength >= 700, reliable ASU >= 700, 15+
+combat units) or `absoluteSuperiority` (reliable ASU > 700, 35+
+combat units). A small but crush-strong army (<15 units, e.g. a few
+Archons/Carriers, or total army strength <700) has no hard hold at
+800-1000 ASU and can still retreat, contradicting the documented
+"literally no retreat path reads past it" contract.
 
-### 3. Duplicate "strong army" thresholds with a boundary mismatch
+Fix: restore `|| reliableArmyStrengthUnits >=
+absoluteNoRetreatMinArmyStrengthUnits` (use the constant, not a
+literal 700), update the suite to assert the reachable crush
+(`never(800, 800)`, `never(900, 900)`, `never(1000, 1000)`) and
+keep the rebuilt-foe release case (`never(1000, 300)` false). This
+is a behaviour change, so pin it in the same commit.
 
-`RetreatExceptions.strongAdvanceMinCombatUnits = 15` and
-`strongAdvanceMinArmyStrengthUnits = 300.0` duplicate
-`ArmyStrength.strongAdvanceMinCombatUnits` /
-`strongAdvantageMinArmyStrengthUnits` (same values) with an
-off-by-one difference: `ArmyStrength.strongAdvantage` uses
-`armyStrengthUnits >= 300.0`, while
-`RetreatExceptions.strongAdvanceApplies` uses `> 300.0`. Both are
-suite-pinned, so the mismatch is now locked in by two tests. One
-concept ("15+ units, ASU 300+ is a strong army"), two thresholds in
-two files. Make `strongAdvanceApplies` call
-`ArmyStrength.strongAdvantage(...)` and keep only the static-band
-constant locally.
+### 2. One-verdict architecture broken by a pasted hard-hold disjunction
 
-### 4. `Unstick` uses a raw `HashMap` instead of `Latch`/`Latches`
+`Superiority` and `RetreatExceptions` are documented as the single
+home for never-retreat verdicts, and `FightOrFlee.holdsGround`
+already delegates to `RetreatExceptions.holdsGround`. Yet the same
+six-term expression:
 
-`Unstick.lastUnstickFrameByUnit` is a private
-`scala.collection.mutable.HashMap[Int, Int]` with its own `reset()`
-wired into `CherryVis.initialize`. Conventions rule 10 says
-unit-keyed state goes through `Latch` (auto-registered in
-`Latches.resetAll`), never a fresh map. `FormationExempt.reset` is
-redundant for the same reason: its `vultureLatch` is a `Latch` and is
-already cleared by `Latches.resetAll()` (called a few lines later in
-`CherryVis.initialize`), so the extra reset is harmless but
-misleading. Either add a timestamp-latch variant beside `Latch` (one
-home, auto-reset) or document why this is not a hysteresis hold.
+```
+Superiority.richArmyHold(unit) || Superiority.crushHold(unit) ||
+Superiority.neverRetreat || Superiority.absoluteSuperiority ||
+RetreatExceptions.crushingEvalHold(unit) ||
+RetreatExceptions.pvtHealthyDragoonHold(unit)
+```
 
-### 5. `PvTWallIn` mirrors `PvPWallIn` instead of sharing the wall leg
+is copy-pasted in **8 places** in `Combat.scala` (line ~589 Walk
+branch; `Abuse`, `SuperKite`, `Scavenge`, both `Fallback` blocks,
+and the Archon/Zealot Fallback), plus `Stealth.scala` line 37 and
+`Fight.scala` line 30 (which omits the last two terms). Any new
+exception added to the roster must now be added by hand to every
+one of these sites; a missed site re-opens the exact "side door"
+bug class commit `ac6335ce2` claimed to close (e.g. `pvtNoSiegeHold`
+and `coverFireHold` are in `holdsGround`/decide but not in these
+transition gates by design, so the distinction between "hard hold"
+and "holdsGround" is now implicit in duplicated text).
+Recommendation: add a single seam, e.g.
+`RetreatExceptions.hardRetreatHold(unit)` (or make Combat use
+`FightOrFlee.holdsGround(unit)` where that is semantically what the
+gate wants), and replace all copies. This is exactly the kind of
+"second reader of the same roster" rule 11 forbids.
 
-`PvTWallIn` copies the `Verdict` enum, the `decide` table shape, the
-`StepBack/StepOut/Kite/Shoot/Creep/Advance` executors, the
-`missionLatch` and the `hasAdvancePick` fallback from `PvPWallIn`.
-The shared pure kernels (`stepOutDelta`, `shieldsHold`, `creepReady`,
-`creepStepTiles`, `attackedStepBackTiles`) are reused, which is
-good, but the verdict ladder and the executor bodies are duplicated
-and already diverging (PvT has `calmFresh`, bunker floor and melee
-kite gating; PvP has `weakNearStatic`, `atParity`, `kiteZone` and
-idle fallback). Rule 23 prefers growing one concept over a second
-twin; the two files will drift silently under the next wall fix. At
-minimum extract the identical step-out project/move and shoot ladder
-helpers into a shared object; keep the differing inputs in the two
-`decide` kernels.
+### 3. Line-ending churn in `SquadAttack.scala` violates AGENTS.md / rule 22
 
-### 6. Minor: `PvTWallIn.active()` rescans per hull per frame
+`src/Tactic/Squads/SquadAttack.scala` changed from CRLF to LF for
+the whole file: raw diff is +320/-287, while `--ignore-cr-at-eol`
+is only +35/-2 (607 lines of no-op churn). `src/Tactic/Squads/
+SquadScoutExpansions.scala` also has one line-level EOL change
+(36/7 vs 35/6). AGENTS.md and rule 22 require preserving each
+file's existing endings and minimal diffs. Restore CRLF on
+`SquadAttack.scala` (rewrite the file with CRLF) so its diff drops
+to the 35 real lines; check the one line in `SquadScoutExpansions`
+too.
 
-`WallIn.act` calls `PvTWallIn.check(unit)` for every hull, and
-`check` calls `active()` -> `latchedChokeIndexes()` -> `piecesAt` for
-both chokes (enemy view filter over all enemies), plus `tankNear`
-scan. With a dragoon ball this repeats the same scans for every
-hull every frame. `latchedChokeIndexes` only depends on game state,
-not the unit; a per-frame memo (frame stamp) like
-`RetreatExceptions` pvz/pvt memo would remove the repeated scans.
-No correctness impact.
+### 4. Stale `decision-writers.allowlist` entry for `Retreat`
+
+`scripts/decision-writers.allowlist` still pins
+`src/Micro/Actions/Combat/Maneuvering/Retreat.scala ::
+.decision.set(to)`, but commit `470bf93ac` moved the writer to
+`.decision.set(mineralSafe)`. Both entries now exist; the script
+exits 0 but reports one stale entry. Remove the dead `.set(to)`
+line in `scripts/decision-writers.allowlist` (the new
+`.set(mineralSafe)` pin is correct and needed).
+
+### 5. Minor: memo stamps before the scan in two `RetreatExceptions` seams
+
+`defenseStatics()` carries a review-fix comment "Stamp AFTER the
+scan: an exception mid-scan must not leave a half-computed memo
+stamped fresh", but `pvzBaseGuard()` and `pvtNaturalTankGuard()`
+still write `pvzMemoFrame = With.frame` / `pvtMemoFrame = With.frame`
+**before** computing the result. If a scan throws, the next call in
+the same frame returns the stale previous-frame result instead of
+retrying. Low probability, but the three memos should use the same
+stamp-after-scan order.
+
+### 6. Minor: redundant per-game reset of `ScoutPressureDepot`
+
+`CherryVis.initialize` now calls
+`Micro.Actions.Scouting.ScoutPressureDepot.reset()`, but its
+`pressureLatch` is a `Latch` and `Utilities.Latches.resetAll()` runs
+a few lines later (line 343, already after this call). This is the
+same redundant-reset pattern the previous review flagged for
+`FormationExempt.reset`; either drop the explicit reset or document
+why the latch is not registered. (Likewise `DarkTemplarEvade.reset`
+is now only called from its suite, which is harmless.)
 
 ## Architecture fit (good fits)
 
-- `FormationExempt` is the right shape: one verdict (`formationExempt`
-  vs `brainOwned`), consumers read it instead of per-leg unit checks;
-  the split between "no slot" and "driver owns survival" is clean.
-- `RetreatExceptions` centralises the never-retreat roster and
-  `FightOrFlee.holdsGround` delegates to it - one home, as rule 11
-  wants.
-- `LurkerCannonDefense` folds demand into `MacroCounting` (no second
-  demand decider) and keeps only release/ordering in the seam.
-- `EmergencyStandoff` is one home for the wound bonus, reused by
-  staging, dropoff and hop consumers.
-- `ScoutPressureDepot` reuses `PvTWallIn.enemyMainPieces` and
-  `TerranWallIn` instead of a fourth wall definition.
-- `EmergencyCannonExtender` + `LurkerCannonDefense` share the
-  `MacroCounting` cannon target; no double-order.
-- `AttackPosture.reasonFor` mirrors `of()` exactly (checked
-  branch-by-branch) and the vocabulary constants are single-homed.
-- `Target` additions reuse the stratified ladder (dragoon air band
-  ahead of `targetInRange`, zealot static band after intent/engaged);
-  no second scoring ladder.
-- `WallBreachTarget` is explicitly marked UNWIRED in its header, so
-  its suite is not mistaken for live coverage. Good.
+- `Superiority` is the right shape for the formation/hold verdicts
+  (rich ban, crush formation, absolute lines, forced-fight seams)
+  and the doc header clearly distinguishes the three rich rungs.
+- `RetreatExceptions` owns the roster and `FightOrFlee.holdsGround`
+  delegates to it; `Target`/`ArmyStrength` math stays single-homed
+  (e.g. `strongAdvanceApplies` now calls `ArmyStrength.strongAdvantage`).
+- The mineral keep-out kernel moved to `FormationStandard` (shared
+  by `Retreat` and slot generation), avoiding a `Retreat` ->
+  `Commander` -> `FormationStandard` -> `Retreat` cycle and
+  replacing post-placement slot clamping with pre-registration
+  rejection in `arcSlots` - this is the right fix from the prior
+  review.
+- Main-choke keep-out has both kernel pins and a live StarEngine
+  invariant (`tests-starengine/scala/starengine/MainChokeKeepOutSuite.scala`),
+  and the plain-move/attack-line split is documented.
+- `PvTWallIn`/`PvPWallIn` share `WallIn` helpers and are ordered
+  PvP -> PvT -> latched -> BreakTerranWallIn; the prior review's
+  dead-parameter and `latchedFor` findings are addressed.
+- Production caps live in `MacroCounting` with pure cap kernels and
+  the pump seam; `EmergencyCannonExtender` air branch reuses the
+  same cannon target concept; no second demand decider.
+- Scout-pressure, DT scanner flee and Walk-advance labels each add
+  concrete leg labels (rule 45) and keep state in `Latch`es
+  (auto-reset).
 
 ## Tests
 
-- Every non-trivial new kernel has at least one pinning suite:
-  `PvTWallInSuite`, `PvPWallInSuite`, `FormationExemptSuite`,
-  `RetreatExceptionsSuite`, `ZealotKiteAwaySuite`,
-  `LurkerCannonDefenseSuite`, `ScoutPressureDepotSuite`,
-  `EmergencyStandoffSuite`, `UnstickSuite`, `TargetSuite`,
-  `ArmyStrengthSuite`, `MacroCountingSuite`, `AttackPostureSuite`,
-  `FightOrFleeSuite`, `AvoidLurkersSuite`, `WorkerCombatSupportSuite`,
-  `CacheSuite`, plus StarEngine `PvTWallInSuite`, `ZealotKiteSuite`,
-  `DarkTemplarCannonLoopSuite`, `CorsairStallSuite`, `PackLeashSuite`,
-  `ReaverHoldSuite`, `DragoonOrbitSuite`.
-- No extra unit test added in this review: the gap is not a missing
-  kernel pin but the vacuous arms described in finding 1. After fixing
-  finding 1, add one discriminating assertion for `shouldKite` (e.g.
-  `shields <= 30 && cooldownLeft >= 6` flips the verdict to
-  `KiteAway` only when `foeTooCloseNow`), otherwise a regression can
-  pass the current suite.
-- Acceptance gaps already recorded in `.ai/next/pending-orders.md`
-  and `.ai/next/combat-audit.md` (refreshed 2026-12-31): live
-  DT-vs-cannons ladder game still owed (DT fix stands on StarEngine
-  repro + UMS DT_v_Protoss spot-check), forced corsair relocate
-  (pool+sticky since 7bb490909; UMS evidence only), observer
-  overwatch (no observers fielded in checked ladder games). Those
-  remain owed live checks, not missing unit tests.
+- Added one assertion set in `TargetSuite` for
+  `Target.zealotStaticBanApplies` (the enter kernel had no direct
+  test reference; only its constants, exit and interrupt kernels
+  were pinned). Focused suite run after the edit: see final note.
+- Still untested directly (noted, not added because the seams are
+  game-coupled or the kernels are covered indirectly):
+  - `JudgmentModifiers.reaverBonusesApplies` has no test reference
+    (`reaverPristineApplies`, constants and `reaverRetreatBonusApplies`
+    are covered in `JudgmentModifiersSuite`; the combined gate is not).
+  - `MacroCounting.productionCappedQuantity` seam is not referenced
+    directly; its component kernels (`carrierPumpCapMaximum`,
+    `workerPumpCapMaximum`, `observerPumpCapMaximum`) are pinned in
+    `MacroCountingSuite`.
+  - `BeDarkTemplar.pollScannerFlee` / `fleeScannerSweep` have no
+    StarEngine test; `.ai/next/combat-audit.md` / queue files note
+    the live verification gap (no sweep met a living DT in checked
+    games). `DarkTemplarEvadeSuite` covers the evade kernels.
+  - `Superiority.neverRetreat` / `absoluteNoRetreatApplies` test
+    needs the reachable-crush arm from finding 1 once the code is
+    fixed; do not leave the inverted unreachable pins in place.
+- Existing acceptance/StarEngine coverage is good for the features
+  that matter most: `MainChokeKeepOutSuite`, `PvTWallInSuite`,
+  `DarkTemplarCannonLoopSuite`, `ZealotKiteSuite`, `CorsairStallSuite`,
+  `SlotlessStationSuite`, plus kernel suites for every new pure seam.
 
 ## Suggested order of follow-up
 
-1. Fix finding 1 (wire or delete `shouldKite`/`belowMeanAttacked`) -
-   changes behavior, so run the wall suite plus one lean PvP wall
-   batch before/after.
-2. Add the `flying || loaded` guard in `PvTWallIn.latchedFor`
-   (behavior-neutral, one-line, suite unaffected).
-3. Consolidate `RetreatExceptions.strongAdvanceApplies` onto
-   `ArmyStrength.strongAdvantage` and pick one boundary (>= or >);
-   update the two suite arms in the same commit.
-4. Move `Unstick`'s per-hull stamp onto a shared reset mechanism
-   (and drop the redundant `FormationExempt.reset`).
-5. Later (no measured failure yet): share the PvT/PvP wall executor
-   helpers and memoize `PvTWallIn.active()` per frame.
+1. Fix finding 1 (`absoluteNoRetreatApplies` disjunct) with the
+   reachable-crush suite arms - behaviour change, run `SuperioritySuite`
+   and one lean combat regression batch if available.
+2. Replace the duplicated hard-hold disjunctions (finding 2) with one
+   `RetreatExceptions`/`FightOrFlee` seam; behaviour-neutral, suites
+   should stay green unchanged.
+3. Restore CRLF on `SquadAttack.scala` (finding 3) and prune the
+   stale allowlist entry (finding 4) - pure hygiene, no suite change.
+4. Stamp the two memos after their scans and drop the redundant
+   `ScoutPressureDepot.reset()` (findings 5-6).
+5. Optional follow-up: pin `reaverBonusesApplies` and the
+   `productionCappedQuantity` seam with one assertion each if those
+   combinations become a source of regression.
