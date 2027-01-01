@@ -26,6 +26,14 @@ the 2026-12-31 review-fix series, commits ac6335ce2..f850fbf72).
    Closes when a walled BetaStar game shows PvPWall*
    verdicts claiming frames ahead of PvpFarWithdraw.
 
+4. **DT PvT combat-focus live trigger** - kernel + brain gate +
+   Target stratum shipped (9428a3d9e, owner order 2027-01-01).
+   The Iron verification game (GAME_B7AE236C, 43097f) fielded
+   zero Dark Templars (Carrier/Reaver/Dragoon composition vs
+   mech), so DTCombatFocus never fired - plausibly correct,
+   not proof. Closes when a PvT game with living DTs shows
+   DTCombatFocus claims ahead of ordinary-building shelling.
+
 Closed 2027-01-01: walk-advance latch live trigger
 (BetaStar trace GAME_0B2B9D05: WalkAdvance acts fired -
 equilibrium break reached live; the 2750f choke freeze
