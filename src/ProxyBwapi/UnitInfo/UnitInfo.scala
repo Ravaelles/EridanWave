@@ -344,13 +344,26 @@ abstract class UnitInfo(val bwapiUnit: bwapi.Unit, val id: Int) extends UnitProx
    */
   def combatEval(): Double = _combatEval()
   private val _combatEval = new Cache(() => {
-    // Global straight-line pools (owner order 2027-01-01,
-    // BetaStar trace f7306: CE:1.00 with two zealots in a
-    // straight line - the battle-partition pools excluded
-    // cross-cliff neighbors (ground distance past fifteen
-    // tiles), localFoe read zero and score() returned the
-    // even sentinel). Tracked units inside fifteen euclidean
-    // tiles count, battle or no battle.
+    // Battle-pool vintage (the tuned gates' read): allies and
+    // foes of THIS hull's battle inside twelve edge tiles -
+    // thresholds on this vintage (leash, standoff, duel,
+    // slow-approach) were tuned on battle partitions.
+    val localUs = matchups.alliesInclSelf.view.filter(o =>
+      o.alive && o.unitClass.isWarrior && pixelDistanceEdge(o) <= 384.0).map(_.subjectiveValue).sum
+    val localFoe = matchups.enemies.view.filter(e =>
+      e.alive && (e.unitClass.isWarrior || e.unitClass.isStaticDefense) && pixelDistanceEdge(e) <= 384.0).map(_.subjectiveValue).sum
+    Information.Battles.ArmyStrength.score(localUs, localFoe) / 100.0
+  })
+
+  /** Global-pool combat eval (owner order 2027-01-01,
+    * BetaStar trace f7306: CE:1.00 with two zealots in a
+    * straight line - battle partitions excluded cross-cliff
+    * neighbors): tracked units inside fifteen euclidean
+    * tiles, battle or no battle. Reads ONLY the crushing-eval
+    * hold, the narrow-choke hold and the Retreat/AS:..CE:..
+    * label - battle-tuned gates keep combatEval() above. */
+  def combatEvalGlobal(): Double = _combatEvalGlobal()
+  private val _combatEvalGlobal = new Cache(() => {
     val localUs = With.units.ours.view.filter(o =>
       o.alive && o.unitClass.isWarrior && pixelDistanceEdge(o) <= Information.Battles.ArmyStrength.localCombatEvalRadiusPx).map(_.subjectiveValue).sum
     val localFoe = With.units.enemy.view.filter(e =>

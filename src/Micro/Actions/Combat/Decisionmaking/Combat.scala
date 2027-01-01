@@ -243,7 +243,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   protected def narrowChokeHoldNow(beyond: Pixel): Boolean = {
     if (unit.flying) return false
 
-    val medoidEval = unit.squad.flatMap(s => Combat.squadMedoid(s)).map(_.combatEval()).getOrElse(unit.combatEval())
+    val medoidEval = unit.squad.flatMap(s => Combat.squadMedoid(s)).map(_.combatEvalGlobal()).getOrElse(unit.combatEvalGlobal())
     // Any narrow edge inside the hold radius counts (not just
     // the nearest - a wide nearest choke must not mask a
     // narrow one beside it); "beyond" reads on the edge's own
@@ -580,7 +580,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
           targetInSight = target.exists(t => unit.pixelDistanceEdge(t) <= unit.sightPixels))) Fight
       else  if (safePassage)                                        Walk
-      else  if (Superiority.richArmyHold(unit) || Superiority.crushHold(unit) || Superiority.neverRetreat || Superiority.absoluteSuperiority || RetreatExceptions.crushingEvalHold(unit)) Walk
+      else  if (Superiority.richArmyHold(unit) || Superiority.crushHold(unit) || Superiority.neverRetreat || Superiority.absoluteSuperiority || RetreatExceptions.crushingEvalHold(unit) || RetreatExceptions.pvtHealthyDragoonHold(unit)) Walk
       else  if ( ! unit.intent.canFlee)                             Walk
       else                                                          Flee
 
@@ -683,22 +683,22 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // to keep the range edge): forbidden under the rich-army hold
     // like Fallback above (owner order 2026-12-25, HaoPan rematch
     // audit: Abuse/Retreat leaves inside rich windows).
-    transition(Abuse,     ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! Superiority.neverRetreat && ! Superiority.absoluteSuperiority && unit.unitClass.abuseAllowed && unit.agent.receivedPushPriority() == TrafficPriorities.Freedom && unit.matchups.targetNearest.exists(canAbuse) && (hasSpacetimeToPoke || allThreatsAbusable) && (shouldRetreat || framesUntilShot < unit.cooldownMaxAirGround))
+    transition(Abuse,     ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! Superiority.neverRetreat && ! Superiority.absoluteSuperiority && ! RetreatExceptions.crushingEvalHold(unit) && ! RetreatExceptions.pvtHealthyDragoonHold(unit) && unit.unitClass.abuseAllowed && unit.agent.receivedPushPriority() == TrafficPriorities.Freedom && unit.matchups.targetNearest.exists(canAbuse) && (hasSpacetimeToPoke || allThreatsAbusable) && (shouldRetreat || framesUntilShot < unit.cooldownMaxAirGround))
     // SuperKite steps back between shots like every retreat family:
     // the rich-army hold forbids it too (review fix - it was the one
     // ungated step-back transition).
-    transition(SuperKite, ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! Superiority.neverRetreat && ! Superiority.absoluteSuperiority && unit.isAny(Terran.Wraith, Zerg.Mutalisk))
+    transition(SuperKite, ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! Superiority.neverRetreat && ! Superiority.absoluteSuperiority && ! RetreatExceptions.crushingEvalHold(unit) && ! RetreatExceptions.pvtHealthyDragoonHold(unit) && unit.isAny(Terran.Wraith, Zerg.Mutalisk))
     transition(Scavenge,
-      ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! Superiority.neverRetreat && ! Superiority.absoluteSuperiority && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
+      ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! Superiority.neverRetreat && ! Superiority.absoluteSuperiority && ! RetreatExceptions.crushingEvalHold(unit) && ! RetreatExceptions.pvtHealthyDragoonHold(unit) && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
       && target.exists(_.matchups.framesToLive > unit.matchups.framesToLive)
       && unit.matchups.threatDeepest.exists(t => unit.canAttack(t) && unit.pixelRangeAgainst(t) >= t.pixelRangeAgainst(unit))
       && unit.totalHealth * 2.0 <= group.meanAttackerHealth
       && unit.totalHealth * 3.0 <= unit.matchups.threatsInPixels(96).map(_.damageOnNextHitAgainst(unit)).sum)
     // Fallback potshot steps are retreats by another name: the
     // rich-army hold forbids them outright (owner order 2026-12-25).
-    transition(Fallback,  ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! Superiority.neverRetreat && ! Superiority.absoluteSuperiority && ! FightOrFlee.reaverBackline(unit) && ! FightOrFlee.reaverReady(unit) && ! FightOrFlee.reaverStand(unit) && ! FightOrFlee.reaverHold(unit) && unit.isAny(Terran.SiegeTankUnsieged, Terran.Goliath, Protoss.Reaver) && ! unit.airborne)
+    transition(Fallback,  ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! Superiority.neverRetreat && ! Superiority.absoluteSuperiority && ! RetreatExceptions.crushingEvalHold(unit) && ! RetreatExceptions.pvtHealthyDragoonHold(unit) && ! FightOrFlee.reaverBackline(unit) && ! FightOrFlee.reaverReady(unit) && ! FightOrFlee.reaverStand(unit) && ! FightOrFlee.reaverHold(unit) && unit.isAny(Terran.SiegeTankUnsieged, Terran.Goliath, Protoss.Reaver) && ! unit.airborne)
     transition(Fallback,
-      Protoss.Dragoon(unit) && ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! Superiority.neverRetreat && ! Superiority.absoluteSuperiority
+      Protoss.Dragoon(unit) && ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! Superiority.neverRetreat && ! Superiority.absoluteSuperiority && ! RetreatExceptions.crushingEvalHold(unit) && ! RetreatExceptions.pvtHealthyDragoonHold(unit)
       && unit.agent.receivedPushPriority() < TrafficPriorities.Shove
       && unit.matchups.targetNearest.exists(unit.inRangeToAttack)
       // Non-empty imminent set required (owner order 2026-12-28,
@@ -715,7 +715,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // case - ready, unwounded zealots potshot-stepping off
     // speedling packs at parity. Different sub-questions, one
     // frame owner by dispatch order.
-    transition(Fallback,  unit.isAny(Protoss.Archon, Protoss.Zealot) && ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! Superiority.neverRetreat && ! Superiority.absoluteSuperiority && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
+    transition(Fallback,  unit.isAny(Protoss.Archon, Protoss.Zealot) && ! Superiority.richArmyHold(unit) && ! Superiority.crushHold(unit) && ! Superiority.neverRetreat && ! Superiority.absoluteSuperiority && ! RetreatExceptions.crushingEvalHold(unit) && ! RetreatExceptions.pvtHealthyDragoonHold(unit) && ! FightOrFlee.committedToStatic(unit) && ! FightOrFlee.suicideVsBuilding(unit)
       && Combat.zealotFallbackApplies(
         speedlingsInRange = unit.matchups.targetsInRange.count(IsSpeedling),
         friendlyMelee = FightOrFlee.friendlyMeleeCount(unit)))
@@ -752,7 +752,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // Walk and Brawl, and evaluated in Walk technique too: a
     // wounded cooling zealot steps off the melee pack instead
     // of walking its slot into the ling.
-    if ((shouldEngage || technique == Walk) && Micro.Actions.Combat.Tactics.ZealotKiteAway(unit)) return
+    if ((shouldEngage || technique == Walk) && ! RetreatExceptions.crushingEvalHold(unit) && Micro.Actions.Combat.Tactics.ZealotKiteAway(unit)) return
     if (technique == Walk       && walk())        return
     if (technique == Fallback   && potshot())     return
     // Brain-owned exemption (owner order 2026-12-30): Dark

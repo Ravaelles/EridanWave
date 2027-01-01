@@ -143,13 +143,20 @@ class RetreatExceptionsSuite extends AnyFunSuite {
     // whole squad out of the choke at CE:10.00 - one fleeing
     // hull stamps the squad, and no hard hold read the local
     // crush. At CE >= 5 the retreat verdict is off outright.
-    def hold(isWarrior: Boolean = true, combatEval: Double = 5.0): Boolean =
-      RetreatExceptions.crushingEvalHoldApplies(isWarrior, combatEval)
+    def hold(isWarrior: Boolean = true, canFire: Boolean = true, brainOwned: Boolean = false,
+             isFlying: Boolean = false, combatEval: Double = 5.0): Boolean =
+      RetreatExceptions.crushingEvalHoldApplies(isWarrior, canFire, brainOwned, isFlying, combatEval)
     assert(RetreatExceptions.crushingEvalMinCombatEval == 5.0)
     assert(hold())
     assert(hold(combatEval = 10.0))
     assert( ! hold(combatEval = 4.99))
     assert( ! hold(combatEval = 1.0))
     assert( ! hold(isWarrior = false))
+    // Hulls that cannot fire (scarabless Reaver, birdless
+    // Carrier) still reload/retreat; brain-owned DTs keep
+    // their own survival legs; flyers keep air doctrines.
+    assert( ! hold(canFire = false))
+    assert( ! hold(brainOwned = true))
+    assert( ! hold(isFlying = true))
   }
 }

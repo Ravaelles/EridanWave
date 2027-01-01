@@ -81,9 +81,14 @@ object RetreatExceptions {
     * is off outright. */
   val crushingEvalMinCombatEval: Double = 5.0
 
-  /** Crushing-eval kernel (pure numbers for the suite). */
-  def crushingEvalHoldApplies(isWarrior: Boolean, combatEval: Double): Boolean =
-    isWarrior && combatEval >= crushingEvalMinCombatEval
+  /** Crushing-eval kernel (pure numbers for the suite):
+    * warriors that can fire, ground hulls, not brain-owned -
+    * scarabless Reavers still reload, DTs keep their own
+    * survival legs, flyers keep air doctrines. */
+  def crushingEvalHoldApplies(isWarrior: Boolean, canFire: Boolean, brainOwned: Boolean,
+                              isFlying: Boolean, combatEval: Double): Boolean =
+    isWarrior && canFire && ! brainOwned && ! isFlying &&
+      combatEval >= crushingEvalMinCombatEval
 
   def pvtDragoonHoldApplies(isDragoon: Boolean, enemyIsTerran: Boolean, totalHp: Int,
                             nearestTankGroundTiles: Double, nearestCombatTiles: Double, combatEval: Double): Boolean =
@@ -250,10 +255,15 @@ object RetreatExceptions {
       combatEval = unit.combatEval())
   }
 
-  /** Crushing-eval seam: warriors only (workers keep their
-    * own fight doctrine), live combatEval read. */
+  /** Crushing-eval seam: global-pool eval (the label vintage
+    * the owner reads), live guns only. */
   def crushingEvalHold(unit: FriendlyUnitInfo): Boolean =
-    crushingEvalHoldApplies(unit.unitClass.isWarrior, unit.combatEval())
+    crushingEvalHoldApplies(
+      isWarrior = unit.unitClass.isWarrior,
+      canFire = unit.canAttack && !(Protoss.Reaver(unit) && unit.scarabs == 0),
+      brainOwned = Micro.Formation.FormationExempt.brainOwned(unit),
+      isFlying = unit.flying,
+      combatEval = unit.combatEvalGlobal())
 
   /** PvZ base-guard seam: any live Zerg (believed present)
     * inside the band of any of our buildings. */

@@ -44,7 +44,7 @@ object Retreat extends Action with UnitBehavior {
 
   /** Retreat act (seam): label with the live AS/CE vintage. */
   private def retreatAct(unit: FriendlyUnitInfo): Unit =
-    unit.agent.act(retreatLabel(Army.strength.toInt, unit.combatEval()))
+    unit.agent.act(retreatLabel(Army.strength.toInt, unit.combatEvalGlobal()))
 
   override def allowed(unit: FriendlyUnitInfo): Boolean = unit.canMove && unit.matchups.threats.nonEmpty
 
