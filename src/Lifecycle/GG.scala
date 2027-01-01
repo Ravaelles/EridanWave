@@ -1,5 +1,6 @@
 package Lifecycle
 
+import Debugging.CherryVis.CherryVis
 import Performance.Tasks.TimedTask
 import Utilities.UnitFilters.{IsWarrior, IsWorker}
 import Utilities.Time.Seconds
@@ -26,20 +27,29 @@ class GG extends TimedTask {
     // fog ghosts must not inflate the fifteen-unit floor.
     val enemyCombatUnits = With.units.enemy.count(e =>
       e.alive && e.likelyStillThere && IsWarrior(e))
+    val reliableStrength = Information.Battles.Army.strengthReliable
+    val workers = With.units.countOurs(IsWorker)
+    val ourCombatUnits = With.units.countOurs(IsWarrior)
     val gg = ! With.umsMode && With.frame >= Seconds(400)() && GG.ggApplies(
       frame = With.frame,
-      armyStrengthReliable = Information.Battles.Army.strengthReliable,
-      workers = With.units.countOurs(IsWorker),
+      armyStrengthReliable = reliableStrength,
+      workers = workers,
       enemyCombatUnits = enemyCombatUnits,
-      ourCombatUnits = With.units.countOurs(IsWarrior))
-    if (gg && ! With.configuration.humanMode
-      || (! With.umsMode && ! With.configuration.humanMode
-        && With.configuration.enableSurrenders
-        && With.self.supplyUsed400 == 0
-        && With.self.minerals < 50
-        && With.units.existsEnemy(IsWorker)
-        && With.units.existsEnemy(_.unitClass.isResourceDepot))) {
-      surrender()
+      ourCombatUnits = ourCombatUnits)
+    val annihilated = ! With.umsMode && ! With.configuration.humanMode &&
+      With.configuration.enableSurrenders &&
+      With.self.supplyUsed400 == 0 &&
+      With.self.minerals < 50 &&
+      With.units.existsEnemy(IsWorker) &&
+      With.units.existsEnemy(_.unitClass.isResourceDepot)
+    if (gg && ! With.configuration.humanMode) {
+      surrender(GG.ggCrushedMessage(
+        armyStrengthReliable = reliableStrength,
+        workers = workers,
+        enemyCombatUnits = enemyCombatUnits,
+        ourCombatUnits = ourCombatUnits))
+    } else if (annihilated) {
+      surrender(GG.ggAnnihilatedMessage)
     }
     if (With.frame == Seconds(5)()) {
       if (With.configuration.humanMode) {
@@ -50,10 +60,14 @@ class GG extends TimedTask {
     }
   }
   
-  private def surrender(): Unit = {
+  private def surrender(reason: String): Unit = {
     if (surrenderSent) return
 
     surrenderSent = true
+    // Recorded to the CherryVis global logs (owner order
+    // 2027-01-01): the trace shows the crush read that ended
+    // the game, not just the chat gg.
+    CherryVis.logStrategic(reason)
     chat("gg")
     With.game.leaveGame()
   }
@@ -98,6 +112,21 @@ object GG {
     * left), the enemy fields at least fifteen combat units and
     * eight times ours, and our combat-plus-workers fit in thirty
     * - the game is already lost; leave it as a defeat now. */
+  /** GG global-log lines (pure numbers for the suite, owner
+    * order 2027-01-01): the crush read recorded by surrender()
+    * into the CherryVis global logs. */
+  def ggCrushedMessage(armyStrengthReliable: Double, workers: Int,
+                       enemyCombatUnits: Int, ourCombatUnits: Int): String =
+    java.lang.String.format(java.util.Locale.US,
+      "GG crushed (reliable AS %.1f, workers %d, enemy combat %d, ours %d)",
+      Array[AnyRef](
+        java.lang.Double.valueOf(armyStrengthReliable),
+        Integer.valueOf(workers),
+        Integer.valueOf(enemyCombatUnits),
+        Integer.valueOf(ourCombatUnits)): _*)
+
+  val ggAnnihilatedMessage: String = "GG annihilated (supply 0)"
+
   def ggApplies(frame: Int, armyStrengthReliable: Double, workers: Int,
                 enemyCombatUnits: Int, ourCombatUnits: Int): Boolean =
     frame >= Seconds(ggMinFrameSeconds)() &&

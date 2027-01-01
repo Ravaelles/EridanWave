@@ -31,4 +31,16 @@ class GGSuite extends AnyFunSuite {
     assert( ! gg(workers = 29, ourCombat = 2, enemyCombat = 100))
     assert(gg(workers = 28, ourCombat = 2, enemyCombat = 100))
   }
+
+  test("surrender records its crush read to the global logs (owner order 2027-01-01)") {
+    assert(GG.ggCrushedMessage(
+      armyStrengthReliable = 8.0, workers = 10,
+      enemyCombatUnits = 15, ourCombatUnits = 1) ==
+      "GG crushed (reliable AS 8.0, workers 10, enemy combat 15, ours 1)")
+    assert(GG.ggCrushedMessage(
+      armyStrengthReliable = 0.0, workers = 0,
+      enemyCombatUnits = 40, ourCombatUnits = 0) ==
+      "GG crushed (reliable AS 0.0, workers 0, enemy combat 40, ours 0)")
+    assert(GG.ggAnnihilatedMessage == "GG annihilated (supply 0)")
+  }
 }
