@@ -1136,7 +1136,11 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     val stationPixel = unit.agent.station.pixel
     val atStation = headingToSlot && stationPixel.exists(sp => Combat.walkSlotHeld(unit.pixelDistanceCenter(sp)))
     if (atStation) {
-      if (walkHoldStartFrame == Int.MinValue || ! walkHoldStationPixel.contains(stationPixel.get)) {
+      // Slot jitter tolerance: placements recompute each tick
+      // and wander a few pixels - only a station that truly
+      // moved (past the deadband) restarts the hold clock.
+      val stationMoved = walkHoldStationPixel.exists(held => stationPixel.get.pixelDistance(held) > Combat.walkSlotDeadbandPx)
+      if (walkHoldStartFrame == Int.MinValue || stationMoved) {
         walkHoldStartFrame = With.frame
         walkHoldStationPixel = stationPixel
       }
