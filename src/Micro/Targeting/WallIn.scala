@@ -13,8 +13,9 @@ import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
  * see BehaviorContract) enters here, never PvPWallIn
  * directly. The PvP mission's zone gate lives
  * inside PvPWallIn.check (zoneOpen: enemy Protoss, a known
- * completed cannon, past fifty ground tiles from our main,
- * inside fifteen edge tiles of a cannon) - outside it no wall
+ * completed cannon, inside fifteen edge tiles of a cannon -
+ * kite legs keep their own deep-only gate; owner order
+ * 2027-01-01) - outside it no wall
  * leg executes at all. A claimed frame there is a hard claim,
  * run from the pre-gate above every retreat. PvT walls run
  * the PvTWallIn mission the same way (owner order 2026-12-30:

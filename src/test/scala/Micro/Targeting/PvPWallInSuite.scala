@@ -130,28 +130,33 @@ class PvPWallInSuite extends AnyFunSuite {
     assert( ! PvPWallIn.gunLoaded(1))
   }
 
-  test("the wall wrapper only opens in the deep cannon zone") {
-    // Owner order: ONE wrapper for all Protoss Wall-In behavior,
-    // firing only when the enemy is Protoss, at least one
-    // completed enemy cannon is known, the hull stands past
-    // fifty ground tiles from our main AND inside fifteen edge
-    // tiles of an enemy cannon. Any condition failing: no wall
-    // leg executes at all, generic doctrines own the frame.
+  test("the wall wrapper opens at the wall, ahead of generic judgment (owner order 2027-01-01)") {
+    // BetaStar trace GAME_381329B0: zero PvPWallIn acts in the
+    // whole game - the wrapper's fifty-ground-tile main
+    // distance term (and the natural-only mission latch) kept
+    // the mission shut at a live wall while PvpFarWithdraw /
+    // Abuse / Retreat owned the dragoons. The wrapper now
+    // opens on enemy Protoss + a known completed cannon +
+    // inside fifteen edge tiles of a cannon, at either choke;
+    // the deep-only gate survives where it was scoped - the
+    // kite legs (kiteZone below, unchanged).
     assert(PvPWallIn.zoneOpen(
       enemyIsProtoss = true, knownCompletedCannon = true,
-      groundTilesFromMain = 60.0, edgeToCannonTiles = 14.9))
+      edgeToCannonTiles = 14.9))
     assert( ! PvPWallIn.zoneOpen(
       enemyIsProtoss = false, knownCompletedCannon = true,
-      groundTilesFromMain = 60.0, edgeToCannonTiles = 10.0))
+      edgeToCannonTiles = 10.0))
     assert( ! PvPWallIn.zoneOpen(
       enemyIsProtoss = true, knownCompletedCannon = false,
-      groundTilesFromMain = 60.0, edgeToCannonTiles = 10.0))
+      edgeToCannonTiles = 10.0))
     assert( ! PvPWallIn.zoneOpen(
       enemyIsProtoss = true, knownCompletedCannon = true,
-      groundTilesFromMain = 50.0, edgeToCannonTiles = 10.0))
-    assert( ! PvPWallIn.zoneOpen(
-      enemyIsProtoss = true, knownCompletedCannon = true,
-      groundTilesFromMain = 60.0, edgeToCannonTiles = 15.0))
+      edgeToCannonTiles = 15.0))
+    // Either choke opens the mission; both lanes open releases it.
+    assert(PvPWallIn.missionBuildingCount(naturalCount = 0, mainCount = 3) == 3)
+    assert(PvPWallIn.missionBuildingCount(naturalCount = 4, mainCount = 1) == 4)
+    assert(PvPWallIn.missionBuildingCount(naturalCount = 1, mainCount = 1) == 1)
+    assert(PvPWallIn.missionBuildingCount(naturalCount = 0, mainCount = 0) == 0)
   }
 
   test("one verdict owns the hull: survival, kite, shoot, creep, advance, decline") {

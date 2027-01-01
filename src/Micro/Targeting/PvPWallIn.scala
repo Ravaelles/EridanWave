@@ -116,20 +116,22 @@ object PvPWallIn extends BehaviorContract {
 
   /**
    * Wall wrapper zone (pure flags/tiles for the suite, owner
-   * order): the ONE door for every Protoss Wall-In behavior -
-   * through `WallIn.act` only, and only when the enemy is
-   * Protoss, at least one completed enemy cannon is known, the
-   * hull stands past fifty ground tiles from our main, and
-   * inside fifteen edge tiles of an enemy cannon. Any condition
-   * failing: no wall leg executes at all.
+   * order 2027-01-01): the ONE door for every Protoss Wall-In
+   * behavior - through `WallIn.act` only, and only when the
+   * enemy is Protoss, at least one completed enemy cannon is
+   * known, and the hull stands inside fifteen edge tiles of
+   * an enemy cannon. The old fifty-ground-tile main-distance
+   * term is GONE from the wrapper (BetaStar trace
+   * GAME_381329B0: zero wall acts in a whole game at a live
+   * wall while generic judgment owned the dragoons) - it
+   * survives where it was scoped, the kite legs' deep-only
+   * gate (kiteZone in decide()).
    */
   def zoneOpen(
       enemyIsProtoss: Boolean,
       knownCompletedCannon: Boolean,
-      groundTilesFromMain: Double,
       edgeToCannonTiles: Double): Boolean =
     enemyIsProtoss && knownCompletedCannon &&
-      groundTilesFromMain > kiteZoneMainTiles &&
       edgeToCannonTiles < cannonTriggerTiles
 
   /** Cannon stand floor, in tiles (owner order): chewers never
@@ -394,6 +396,14 @@ object PvPWallIn extends BehaviorContract {
   def released(buildingCount: Int, frame: Int): Boolean =
     buildingCount <= releaseBuildings
 
+  /** Mission building count across both chokes (pure ints for
+    * the suite, owner order 2027-01-01): the latched count is
+    * the larger choke's - a wall on either the enemy natural
+    * OR main choke opens the mission (the natural-only latch
+    * never fired on a main-choke wall). */
+  def missionBuildingCount(naturalCount: Int, mainCount: Int): Int =
+    math.max(naturalCount, mainCount)
+
   def overrideNow(supplyUsed: Int, minerals: Int): Boolean =
     supplyUsed >= fightSupply || minerals >= fightMinerals
 
@@ -424,12 +434,13 @@ object PvPWallIn extends BehaviorContract {
       e.alive && e.unitClass.isBuilding && e.unitClass.isProtoss
         && TerranWallIn.distToChokeTiles(e.pixel, choke) <= wallRadiusTiles).toSeq
 
-  /** The mission is on: detected once, held until the lane opens. */
-  def active(): Boolean =
-    Chokes.enemyNaturalChoke.exists(choke => {
-      val count = wallPiecesNear(choke).size
-      missionLatched(count, With.frame)
-    })
+  /** The mission is on: detected once on either choke, held
+    * until both lanes open. */
+  def active(): Boolean = {
+    val counts = Seq(Chokes.enemyNaturalChoke, Chokes.enemyMainChoke).flatten
+      .map(choke => wallPiecesNear(choke).size)
+    counts.nonEmpty && missionLatched(missionBuildingCount(counts(0), counts.lift(1).getOrElse(0)), With.frame)
+  }
 
   def woundOf(unit: FriendlyUnitInfo): Int =
     unit.unitClass.maxTotalHealth - unit.totalHealth
@@ -464,7 +475,7 @@ object PvPWallIn extends BehaviorContract {
       e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(unit.pixelDistanceEdge(_))
     val nearestCannonTiles = nearestCannon.map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
 
-    if ( ! zoneOpen(enemyIsProtoss, knownCompletedCannon, groundFromMainTiles, nearestCannonTiles)) return false
+    if ( ! zoneOpen(enemyIsProtoss, knownCompletedCannon, nearestCannonTiles)) return false
 
     // Zealot ring (owner order): hold at fifteen tiles off
     // the nearest live cannon and never inside eight -
@@ -506,8 +517,10 @@ object PvPWallIn extends BehaviorContract {
     // the old chain recomputed each leg on its own vintage and
     // drifted (owner order, one decider).
     val centroid = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
-    val choke = Chokes.enemyNaturalChoke
-    val pieces = choke.map(wallPiecesNear).getOrElse(Seq.empty)
+    // Both chokes (owner order 2027-01-01): pieces and the
+    // ring center read the nearer walled choke, natural or main.
+    val chokes = Seq(Chokes.enemyNaturalChoke, Chokes.enemyMainChoke).flatten
+    val pieces = chokes.flatMap(wallPiecesNear).distinct
     // Idle-fallback zone (owner order): nearest cannon or piece,
     // edge tiles - one vintage for the terminal leg below.
     val nearMissionTiles = math.min(
@@ -552,7 +565,7 @@ object PvPWallIn extends BehaviorContract {
     // whole line reads one verdict instead of per-unit rings
     // disagreeing at the edge. Maxed and banked lines keep
     // their brute force.
-    val chokePx = choke.map(_.pixelCenter).getOrElse(unit.pixel)
+    val chokePx = Maff.minBy(chokes.map(_.pixelCenter))(unit.pixelDistanceCenter(_)).getOrElse(unit.pixel)
     val oursDragoons = With.units.ours.count(u =>
       u.alive && Protoss.Dragoon(u) && chokePx.pixelDistance(u.pixel) <= cannonTriggerTiles * 32.0)
     val foeDragoons = With.units.enemy.count(e =>
