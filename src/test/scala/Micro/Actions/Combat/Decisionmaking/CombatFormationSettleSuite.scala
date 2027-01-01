@@ -674,4 +674,27 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(Combat.packDressedPercentileApplies(Seq.empty, requiredPercent = 85.0, deadbandPx = 64.0))
     assert(Combat.packDressedPercentileApplies(Seq.fill(10)(32.0), requiredPercent = 85.0, deadbandPx = 64.0))
   }
+
+  test("dodge frames name the concrete push case, never bare Dodge (owner order 2027-01-01)") {
+    def label(pushSimpleName: String): String = Combat.dodgeCauseLabel(pushSimpleName)
+    assert(label("ExplosionPsionicStorm") == "DodgePsionicStorm")
+    assert(label("ExplosionScarab") == "DodgeScarab")
+    assert(label("ExplosionSpiderMineBlast") == "DodgeSpiderMineBlast")
+    assert(label("ExplosionSpiderMineTrigger") == "DodgeSpiderMineTrigger")
+    assert(label("ExplosionEMP") == "DodgeEMP")
+    assert(label("ExplosionIrradiateSplash") == "DodgeIrradiateSplash")
+    assert(label("CircularPush") == "DodgeCircularPush")
+    assert(label("") == "DodgePush")
+  }
+
+  test("march legs name their destination kind (owner order 2027-01-01)") {
+    def kind(isStation: Boolean = false, isTerminus: Boolean = false, isForced: Boolean = false, isDecision: Boolean = false): String =
+      Combat.marchDestLabel(isStation, isTerminus, isForced, isDecision)
+    assert(kind(isStation = true) == "ToSlot")
+    assert(kind(isTerminus = true) == "ToTerminus")
+    assert(kind(isForced = true) == "ToForced")
+    assert(kind(isDecision = true) == "ToDecision")
+    assert(kind() == "March")
+    assert(kind(isStation = true, isTerminus = true) == "ToSlot")
+  }
 }

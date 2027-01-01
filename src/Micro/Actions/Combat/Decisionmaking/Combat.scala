@@ -714,8 +714,28 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   protected def transition(newTechnique: Technique, predicate: => Boolean): Unit = {
     if (unit.ready && technique.canTransition(newTechnique) && predicate) {
       technique = newTechnique
-      unit.agent.act(technique.toString)
+      unit.agent.act(if (newTechnique == Dodge) dodgeCause else technique.toString)
     }
+  }
+
+  /** Concrete dodge cause this frame (seam): the strongest
+    * Dodge-priority push received, named by its case - a storm
+    * step-off reads DodgePsionicStorm, never bare Dodge. */
+  protected def dodgeCause: String =
+    Maff.maxBy(unit.agent.receivedPushForces().view.filter(_._1.priority >= TrafficPriorities.Dodge))(_._1.priority)
+      .map(push => Combat.dodgeCauseLabel(push._1.getClass.getSimpleName))
+      .getOrElse("DodgePush")
+
+  /** March destination suffix this frame (seam): which stack
+    * level owns destinationNext - the concrete case behind
+    * every Walk/Move label. */
+  protected def marchDestSuffix: String = {
+    val dest = unit.agent.destinationNext()
+    Combat.marchDestLabel(
+      isStation  = dest eq unit.agent.station,
+      isTerminus = dest eq unit.agent.terminus,
+      isForced   = dest eq unit.agent.forced,
+      isDecision = dest eq unit.agent.decision)
   }
 
   ///////////////
@@ -1085,6 +1105,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // Crush march (owner order 2026-12-28; no-WalkToSlot gate
       // 2026-12-30 beside it): at ASU >= 600 no formation setup
       // at all - straight at the terminus.
+      unit.agent.act("WalkCrush")
       unit.agent.destinationFinal.pixel.foreach(p => {
         unit.agent.decision.set(p)
         move()
@@ -1100,8 +1121,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // Sidestep order issued inside; the watchdog re-anchors, so
       // the normal slot walk resumes next frame from new ground.
     } else if (unit.intent.canSneak) {
+      unit.agent.act("WalkTilePath")
       MicroPathing.tryMovingAlongTilePath(unit, MicroPathing.getSneakyPath(unit))
     } else if (unit.agent.receivedPushPriority() > unit.agent.priority) {
+      unit.agent.act("WalkPushed")
       applyForce(Forces.travel, Potential.towards(unit, unit.agent.destinationNext()))
       moveForcefully()
     } else if (unit.agent.destinationNext.pixel.exists(p =>
@@ -1117,7 +1140,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // (Deadband-first reorder measured 2026-12-29 and reverted:
       // parking the advancing pack at spawn slots let the enemy
       // partition unevenly and spiral into a no-fire retreat.)
-      if (headingToSlot) unit.agent.act("WalkToSlot")
+      unit.agent.act(if (headingToSlot) "WalkToSlot" else "WalkTilePath")
       MicroPathing.tryMovingAlongTilePath(unit, MicroPathing.getSneakyPath(unit))
       if (unit.ready) move()
     } else if (unit.agent.destinationNext.pixel.exists(p => Combat.walkSlotHeld(unit.pixelDistanceCenter(p)))) {
@@ -1127,10 +1150,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // of micro-chasing its drift - the crawl equilibrium
       // breaks, catch-up walks run at full speed once the
       // destination drifts past the band.
-      if (headingToSlot) unit.agent.act("WalkToSlot")
+      unit.agent.act(if (headingToSlot) "WalkToSlot" else "WalkHold")
       unit.unready
     } else {
-      if (headingToSlot) unit.agent.act("WalkToSlot")
+      unit.agent.act("Walk" + marchDestSuffix)
       move()
     }
     unit.unready
@@ -1139,7 +1162,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   def tryDodge(): Boolean = {
     if ( ! unit.ready || ! unit.canMove || unit.loaded || unit.agent.receivedPushPriority() < TrafficPriorities.Dodge) return false
     technique = Dodge
-    unit.agent.act(technique.toString)
+    unit.agent.act(dodgeCause)
     dodge()
   }
 
@@ -1351,11 +1374,11 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           // the perch - recomputed after the fleeing target every
           // frame - and move() would chase it instead of marching.
           unit.agent.perch.clear()
-          unit.agent.act("Move")
+          unit.agent.act("Move" + marchDestSuffix)
           move()
         }
       } else {
-        unit.agent.act("Move")
+        unit.agent.act("Move" + marchDestSuffix)
         move()
       }
     }
@@ -1842,6 +1865,27 @@ object Combat {
     isMeleeWarrior && ! distToNearestDragoonTiles.isInfinity &&
       dragoonCount >= meleeLeashMinDragoons &&
       distToNearestDragoonTiles > boundTiles && distToNearestDragoonTiles <= meleeLeashMaxTiles
+
+  /** Dodge cause label (pure class-name string for the suite,
+    * owner order 2027-01-01): a Dodge frame names the concrete
+    * push case that owns it (storm, scarab, mine blast, EMP...),
+    * never bare "Dodge". The Explosion prefix comes off; an
+    * unnamed push falls back to DodgePush. */
+  def dodgeCauseLabel(pushSimpleName: String): String = {
+    val stripped = pushSimpleName.stripPrefix("Explosion")
+    if (stripped.isEmpty) "DodgePush" else "Dodge" + stripped
+  }
+
+  /** March destination-kind label suffix (pure flags for the
+    * suite, owner order 2027-01-01): Walk/Move legs name where
+    * they are going (slot, terminus, forced, decision), never
+    * bare "Walking"/"Move". Station wins ties (the dress read). */
+  def marchDestLabel(isStation: Boolean, isTerminus: Boolean, isForced: Boolean, isDecision: Boolean): String =
+    if (isStation) "ToSlot"
+    else if (isTerminus) "ToTerminus"
+    else if (isForced) "ToForced"
+    else if (isDecision) "ToDecision"
+    else "March"
 
   /** Pack-leash lines (owner order 2026-12-29): a warrior more
     * than this many edge tiles from its pack medoid AND behind

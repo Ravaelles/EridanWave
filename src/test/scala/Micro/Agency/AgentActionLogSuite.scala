@@ -97,6 +97,26 @@ class AgentActionLogSuite extends AnyFunSuite {
     assert(p("Fight/WalkToSlot/Attack") == "ATTACK")
   }
 
+  test("concrete Dodge/Walk/Move legs keep their posture (owner order 2027-01-01)") {
+    // Bare "Dodge" and bare "Walking"/"Move" frames said nothing
+    // about which case owned the frame - the legs now name the
+    // push cause / march destination, and the posture groups
+    // follow the prefix.
+    def p(act: String): String = AgentActionLog.postureFor(act)
+    assert(p("DodgeStorm") == "RETREAT")
+    assert(p("DodgeScarab") == "RETREAT")
+    assert(p("Fight/DodgeSpiderMineBlast") == "RETREAT")
+    assert(p("WalkToTerminus") == "MARCH")
+    assert(p("WalkCrush") == "MARCH")
+    assert(p("WalkTilePath") == "MARCH")
+    assert(p("WalkPushed") == "MARCH")
+    assert(p("WalkHold") == "MARCH")
+    assert(p("MoveToTerminus") == "MARCH")
+    assert(p("MoveMarch") == "MARCH")
+    assert(p("Fight/WalkToSlot") == "GO_TO_SLOT")
+    assert(p("Fight/WalkYield") == "REGROUP")
+  }
+
   test("a bare Fight act is never recorded raw - it carries its reason (owner order 2026-12-30)") {
     // Iron Bot trace: hull histories alternated bare "Fight"
     // with "Fight/AlwaysAttack" - the bare frames said nothing

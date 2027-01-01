@@ -63,6 +63,11 @@ object AgentActionLog {
       case "RallyToPack" | "Assemble" | "Reposition" | "MeleeLeash" | "WalkYield" => "REGROUP"
       case "Retreat" | "Fallback" | "Flee" | "Dodge"                            => "RETREAT"
       case "Walk" | "Move" | "Travel"                                           => "MARCH"
+      // Concrete Dodge/Walk/Move legs (owner order 2027-01-01):
+      // the case-named legs group by their family prefix.
+      case _ if tail.startsWith("Dodge")                                        => "RETREAT"
+      case _ if tail.startsWith("Walk")                                         => "MARCH"
+      case _ if tail.startsWith("Move")                                         => "MARCH"
       // Fight(<reason>) tails read the reason itself: a No vote
       // is not an attack, Dodging/Walking name their posture.
       case _ if tail.startsWith("Fight(") =>
