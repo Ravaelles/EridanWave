@@ -39,7 +39,11 @@ object Pump {
     // MacroCounting.productionCappedQuantity.
     val cappedMaximumTotal =
       if (unitClass == Protoss.Observer)
-        MacroFacts.observerPumpCapMaximum(With.self.supplyUsed200, MacroFacts.enemyShownCloakedThreat, maximumTotal)
+        MacroFacts.observerPumpCapMaximum(
+          With.self.supplyUsed200, MacroFacts.enemyShownCloakedThreat, maximumTotal,
+          enemyIsProtoss = With.enemies.exists(_.isProtoss),
+          enemyDarkTemplarCount = With.units.enemy.count(e =>
+            e.alive && e.likelyStillThere && Protoss.DarkTemplar(e)))
       else MacroFacts.productionCappedQuantity(unitClass, maximumTotal)
 
     lazy val builders = With.macroCounts.oursExtant(builderClass)

@@ -228,6 +228,17 @@ class MacroCountingSuite extends AnyFunSuite {
     assert(MacroFacts.observerPumpCapMaximum(supplyUsed200 = 120, enemyInvisibleShown = false, requestedMaximum = 2) == 2)
     assert(MacroFacts.observerPumpCapMaximum(supplyUsed200 = 50, enemyInvisibleShown = true, requestedMaximum = 2) == 2)
     assert(MacroFacts.observerPumpCapMaximum(supplyUsed200 = 50, enemyInvisibleShown = false, requestedMaximum = 1) == 1)
+    // PvP early cap (owner order 2027-01-01): at supply <= 90
+    // against at most two shown Dark Templars, never more
+    // than one Observer at a time - even with an invisible
+    // threat shown (which lifts the general cap above).
+    assert(MacroFacts.pvpObserverCapMaxSupply == 90)
+    assert(MacroFacts.pvpObserverCapMaxDarkTemplars == 2)
+    assert(MacroFacts.observerPumpCapMaximum(supplyUsed200 = 90, enemyInvisibleShown = true, requestedMaximum = 2, enemyIsProtoss = true, enemyDarkTemplarCount = 2) == 1)
+    assert(MacroFacts.observerPumpCapMaximum(supplyUsed200 = 0, enemyInvisibleShown = true, requestedMaximum = 400, enemyIsProtoss = true, enemyDarkTemplarCount = 0) == 1)
+    assert(MacroFacts.observerPumpCapMaximum(supplyUsed200 = 91, enemyInvisibleShown = true, requestedMaximum = 2, enemyIsProtoss = true, enemyDarkTemplarCount = 2) == 2)
+    assert(MacroFacts.observerPumpCapMaximum(supplyUsed200 = 90, enemyInvisibleShown = true, requestedMaximum = 2, enemyIsProtoss = true, enemyDarkTemplarCount = 3) == 2)
+    assert(MacroFacts.observerPumpCapMaximum(supplyUsed200 = 90, enemyInvisibleShown = true, requestedMaximum = 2, enemyIsProtoss = false, enemyDarkTemplarCount = 2) == 2)
   }
 
   test("dt by silence needs a base scouted inside two minutes (review fix)") {

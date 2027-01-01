@@ -392,14 +392,30 @@ trait MacroCounting {
     * with nothing cloaked shown (map vision is worth hulls). */
   val observerCapSupply: Int = 120
 
+  /** PvP early observer cap lines (owner order 2027-01-01):
+    * supply ceiling and shown-Dark-Templar ceiling for the
+    * one-Observer cap below. */
+  val pvpObserverCapMaxSupply: Int = 90
+  val pvpObserverCapMaxDarkTemplars: Int = 2
+
   /** Observer pump cap (pure numbers for the suite): with no
     * shown invisible threat below the cap supply, at most one
     * Observer however many were requested - a second preventive
     * Observer is 100 gas for a guess. Shown cloaked threat
-    * (enemyShownCloakedThreat set) or late supply lifts it. */
-  def observerPumpCapMaximum(supplyUsed200: Int, enemyInvisibleShown: Boolean, requestedMaximum: Int): Int =
-    if ( ! enemyInvisibleShown && supplyUsed200 < observerCapSupply) math.min(requestedMaximum, 1)
-    else requestedMaximum
+    * (enemyShownCloakedThreat set) or late supply lifts it.
+    * PvP early cap (owner order 2027-01-01): against Protoss
+    * at supply <= 90 with at most two shown Dark Templars,
+    * never more than one Observer at a time either - the
+    * shown-threat lift does not apply inside that window. */
+  def observerPumpCapMaximum(supplyUsed200: Int, enemyInvisibleShown: Boolean, requestedMaximum: Int,
+                             enemyIsProtoss: Boolean = false, enemyDarkTemplarCount: Int = Int.MaxValue): Int = {
+    val baseCap =
+      if ( ! enemyInvisibleShown && supplyUsed200 < observerCapSupply) math.min(requestedMaximum, 1)
+      else requestedMaximum
+    if (enemyIsProtoss && supplyUsed200 <= pvpObserverCapMaxSupply &&
+      enemyDarkTemplarCount <= pvpObserverCapMaxDarkTemplars) math.min(baseCap, 1)
+    else baseCap
+  }
 
   /** Carrier-to-dragoon ratio line (owner order 2026-12-31):
     * live Carriers never outgrow two per three live Dragoons. */
