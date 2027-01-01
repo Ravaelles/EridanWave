@@ -41,6 +41,14 @@ object DuelCommit extends Action with UnitBehavior {
 
   def reset(): Unit = lastClaimByUnit.clear()
 
+  /** Duel-owned registration read (owner order 2027-01-01):
+    * true when the hull's designated target is the one this
+    * brain claimed (provenance match) - Combat's duel break
+    * routes such hulls to charge() instead of slot travel. */
+  def duelOwned(unit: FriendlyUnitInfo): Boolean =
+    unit.agent.toAttack.exists(t =>
+      Combat.duelProvenanceMatches(lastClaimByUnit.get(unit.id).map(_._1), t.id))
+
   override def allowed(unit: FriendlyUnitInfo): Boolean =
     unit.unitClass.isWarrior && unit.unitClass.melee && unit.canAttack && ! Protoss.DarkTemplar(unit)
 

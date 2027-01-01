@@ -1668,6 +1668,15 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           attacksGround = t.unitClass.attacksGround,
           pixelsToGetInRange = unit.pixelsToGetInRange(t)))
       breakFormationToAttack ||= buildingBreak
+      // Duel break (owner order 2027-01-01, Zeal_v_Zeal trace):
+      // a duel-registered melee target inside the ring owns the
+      // hull - charge() chases it; pushThrough below stands down
+      // so slot travel cannot cancel the chase with Move orders.
+      val duelBreak = Combat.duelBreakApplies(
+        duelOwned = Micro.Actions.Combat.Tactics.DuelCommit.duelOwned(unit),
+        isMelee = unit.unitClass.melee,
+        edgeDistTiles = target.map(unit.pixelDistanceEdge(_) * Mathematics.Maff.inv32).getOrElse(Double.PositiveInfinity))
+      breakFormationToAttack ||= duelBreak
       breakFormationToAttack ||= With.yolo.active
       // Worker-guard pack break (owner order 2027-01-01,
       // Steamhammer trace f9582): the guard verdict is
@@ -1714,7 +1723,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         // no solo charges into fire while the guns reposition.
         reposition()
       } else if ((pushThrough || (((localSkimBehind || slowApproachNow || slotHoldUntilContactNow) ||
-          narrowChokeHoldNow(target.map(_.pixel).getOrElse(unit.pixel))) && unit.formationEngage.isDefined)) && ! buildingBreak && ! Superiority.noFormations && ! Superiority.strongAdvantage) {
+          narrowChokeHoldNow(target.map(_.pixel).getOrElse(unit.pixel))) && unit.formationEngage.isDefined)) && ! buildingBreak && ! duelBreak && ! Superiority.noFormations && ! Superiority.strongAdvantage) {
         // Weaker-army hold rides the same slot pull (owner order
         // 2026-12-28): locally behind, hulls dress to formation
         // slots and fire from them, letting the enemy close -
@@ -2483,6 +2492,20 @@ object Combat {
     * standing attack orders own it until the building falls. */
   def buildingCommitApplies(isBuilding: Boolean, inRangeToAttack: Boolean): Boolean =
     isBuilding && inRangeToAttack
+
+  /** Duel-break ring, in edge tiles (owner order 2027-01-01):
+    * the same 3-tile ring whose loss revokes a duel
+    * registration in DuelCommit. */
+  val duelBreakTiles: Double = 3.0
+
+  /** Duel-break kernel (pure flags/numbers for the suite): a
+    * melee hull whose designated target is duel-registered
+    * (DuelCommit provenance) inside the ring charges instead of
+    * slot-travelling - the slot pull's Move orders cancelled
+    * the attack chase every cooldown in pure-zealot brawls
+    * (Zeal_v_Zeal k5/l16, DEATHWATCH order alternation). */
+  def duelBreakApplies(duelOwned: Boolean, isMelee: Boolean, edgeDistTiles: Double): Boolean =
+    duelOwned && isMelee && edgeDistTiles <= duelBreakTiles
 
   /** Slot-pull kernel (UMS mirror trace 2027-01-01): an attack
     * order issued this frame owns the hull - a same-frame slot

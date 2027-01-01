@@ -106,6 +106,21 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! Combat.slotPullApplies(attacked = false, buildingCommit = false, slotReached = true))
   }
 
+  test("a duel-registered melee target breaks formation to charge (UMS Zeal_v_Zeal trace 2027-01-01)") {
+    // Zeal_v_Zeal DEFEAT k5/l16: DuelCommit registered the foe,
+    // then pushThrough/slot travel kept cancelling the attack
+    // chase with Move orders - zealots died unswung in a brawl.
+    // A duel-owned target inside the revocation ring charges.
+    def brk(duelOwned: Boolean = true, isMelee: Boolean = true, edgeTiles: Double = 2.0): Boolean =
+      Combat.duelBreakApplies(duelOwned, isMelee, edgeTiles)
+    assert(Combat.duelBreakTiles == 3.0)
+    assert(brk())
+    assert(brk(edgeTiles = 3.0))
+    assert( ! brk(edgeTiles = 3.01))
+    assert( ! brk(duelOwned = false))
+    assert( ! brk(isMelee = false))
+  }
+
   test("mean distance over the pack is empty-as-infinity") {
     assert(Combat.meanDistancePx(Seq.empty) == Double.PositiveInfinity)
     assert(Combat.meanDistancePx(Seq(100.0)) == 100.0)
