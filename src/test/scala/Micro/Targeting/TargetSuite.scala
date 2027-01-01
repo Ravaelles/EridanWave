@@ -30,6 +30,21 @@ class TargetSuite extends AnyFunSuite {
     assert( ! Target.pointBlankDefense(distPx = 10.0, isPointBlankDefense = false))
   }
 
+  test("melee attackers take nearby warriors before workers (owner order 2027-01-01)") {
+    // BetaStar f10698: zealots at the enemy base charged past
+    // defenders at workers. A melee hull designates a warrior
+    // inside sight first; a worker is designated only inside
+    // weapon range (or when no warrior is near).
+    def gate(isMelee: Boolean = true, workerInWeaponRange: Boolean = false,
+             nearestWarriorEdgePx: Double = 256.0, sightPx: Double = 256.0): Boolean =
+      Target.meleeCombatBeforeWorkerApplies(isMelee, workerInWeaponRange, nearestWarriorEdgePx, sightPx)
+    assert(gate())
+    assert( ! gate(workerInWeaponRange = true))
+    assert( ! gate(nearestWarriorEdgePx = 257.0))
+    assert( ! gate(isMelee = false))
+    assert( ! gate(nearestWarriorEdgePx = Double.PositiveInfinity))
+  }
+
   test("healthy dragoons always prioritize air targets inside range plus half a tile (owner order 2026-12-30)") {
     // Air units are the dangerous, expensive kills: a dragoon at
     // 40+ total HP designates the nearest/best air target inside

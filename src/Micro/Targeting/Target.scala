@@ -45,6 +45,14 @@ object Target {
   def pointBlankDefense(distPx: Double, isPointBlankDefense: Boolean): Boolean =
     isPointBlankDefense && distPx <= pointBlankDefenseTiles * 32.0
 
+  /** Melee combat-before-worker gate (pure flags/numbers
+    * for the suite, owner order 2027-01-01): a melee attacker
+    * designates a warrior inside sight ahead of a worker -
+    * workers are designated only inside weapon range (the
+    * strata above own those) or with no warrior near. */
+  def meleeCombatBeforeWorkerApplies(isMelee: Boolean, workerInWeaponRange: Boolean, nearestWarriorEdgePx: Double, sightPx: Double): Boolean =
+    isMelee && ! workerInWeaponRange && nearestWarriorEdgePx <= sightPx
+
   /** Dragoon air-priority HP line (owner order 2026-12-30):
     * at/above this total HP (HP+shields) air targets outrank
     * every ground stratum. */
@@ -342,6 +350,30 @@ object Target {
       output = bestInStratum(attacker, zealotStaticBand(attacker, matchups), allFilters, rankByScore = true, requireCombatPriority = false, requireInRange = false, requireAcceleratesDemise = false)
       if (output.isDefined) return output
     }
+    // Melee combat before workers (owner order 2027-01-01,
+    // BetaStar f10698: zealots at the enemy base charged past
+    // defenders at workers): with a warrior inside sight and
+    // no worker already in weapon range, the warrior is the
+    // designation - workers fall through to the scored stratum
+    // below only when no warrior is near (or already in reach,
+    // owned by the strata above). Assigned intent targets
+    // above still win explicit squad orders.
+    if (attacker.unitClass.melee) {
+      val nearestWarriorPx = matchups.view
+        .filter(t => t.alive && t.unitClass.isWarrior && ! t.unitClass.isBuilding)
+        .map(attacker.pixelDistanceEdge(_)).reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+      val workerInWeaponRange = attacker.matchups.targetsInRange.exists(t =>
+        t.unitClass.isWorker && attacker.inRangeToAttack(t))
+      if (meleeCombatBeforeWorkerApplies(
+          isMelee = true,
+          workerInWeaponRange = workerInWeaponRange,
+          nearestWarriorEdgePx = nearestWarriorPx,
+          sightPx = attacker.sightPixels.toDouble)) {
+        output = bestInStratum(attacker, matchups.filter(t => t.unitClass.isWarrior && ! t.unitClass.isBuilding), allFilters, rankByScore = true, requireCombatPriority = true, requireInRange = false, requireAcceleratesDemise = false)
+        if (output.isDefined) return output
+      }
+    }
+
     bestInStratum(attacker, matchups, allFilters, rankByScore = true, requireCombatPriority = false, requireInRange = false, requireAcceleratesDemise = false)
   }
 
