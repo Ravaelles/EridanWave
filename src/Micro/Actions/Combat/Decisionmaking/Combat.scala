@@ -519,7 +519,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // Sits below the dressing window and above shouldFight;
       // touching-distance finishes keep the suicide commit
       // below (kernel band starts past 0.5 tiles).
-      else  if (FightOrFlee.staticStandoffLatched(unit))            Flee
+      // Never-retreat holds outrank the standoff (owner order
+      // 2027-01-01, BetaStar trace f6641: Fight(WorkerGuard)/
+      // Retreat - the guard verdict fired every frame while the
+      // standoff branch above shouldFight kept selecting Flee.
+      // holdsGround already blocked the latch flips; the fresh
+      // standoff selection was the remaining hole.
+      else  if (FightOrFlee.staticStandoffLatched(unit) && ! FightOrFlee.holdsGround(unit)) Flee
       else  if (unit.agent.shouldFight && target.isDefined)         Fight
       else  if (FightOrFlee.committedToStatic(unit))               Fight
       else  if (FightOrFlee.suicideVsBuilding(unit))               Fight
@@ -1603,7 +1609,15 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // 2026-12-27, Crona f24330): pushThrough used to win over
       // breakFormationToAttack, so slot travel dragged hulls off
       // a lone undefended building between swings forever.
-      if (packLeash()) {
+      if (FightOrFlee.workerGuard(unit) && meleeLeash()) {
+        // Worker-guard rendezvous (owner order 2027-01-01,
+        // BetaStar trace f6643: a guard zealot chased alone
+        // while its dragoons stood/retreated - the Walk-only
+        // melee leash never reached Fight-technique guard
+        // hulls). Order issued inside meleeLeash; swinging
+        // hulls are exempt there, so a zealot already trading
+        // in range keeps its duel.
+      } else if (packLeash()) {
         // Rally to pack (owner order 2026-12-30): a hull trailing
         // the medoid by the pack-leash band rejoins the medoid
         // ring from inside Engage too, not only in Walk transit -
