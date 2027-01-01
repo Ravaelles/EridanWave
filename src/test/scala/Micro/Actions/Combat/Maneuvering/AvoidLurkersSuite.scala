@@ -4,12 +4,17 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class AvoidLurkersSuite extends AnyFunSuite {
 
-  test("scarabs let a Reaver close Lurkers, everything else dodges wide") {
-    assert(AvoidLurkers.avoidTilesFor(isReaver = true, scarabs = 1) == 7.05)
-    assert(AvoidLurkers.avoidTilesFor(isReaver = true, scarabs = 5) == 7.05)
-    assert(AvoidLurkers.avoidTilesFor(isReaver = true, scarabs = 0) == 9.5)
-    assert(AvoidLurkers.avoidTilesFor(isReaver = false, scarabs = 5) == 9.5)
-    assert(AvoidLurkers.avoidTilesFor(isReaver = false, scarabs = 0) == 9.5)
+  test("ground warriors dodge wide; Reavers never dodge lurkers (owner orders 2026-12-27, 2027-01-01)") {
+    // Reavers run the normal ranged-flee machinery and shoot
+    // visible lurkers whenever the gun is ready
+    // (ReaverAlwaysAttackInRange) - the lurker dodge never
+    // claims their frames (owner order 2027-01-01).
+    def dodge(isFlying: Boolean = false, isWarrior: Boolean = true, isReaver: Boolean = false): Boolean =
+      AvoidLurkers.dodgeApplies(isFlying, isWarrior, isReaver)
+    assert(dodge())
+    assert( ! dodge(isReaver = true))
+    assert( ! dodge(isFlying = true))
+    assert( ! dodge(isWarrior = false))
     assert(AvoidLurkers.avoidTiles == 9.5)
     assert(AvoidLurkers.fleeTiles == 10.0)
   }

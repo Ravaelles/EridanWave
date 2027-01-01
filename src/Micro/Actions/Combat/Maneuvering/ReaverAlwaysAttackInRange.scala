@@ -14,9 +14,10 @@ import ProxyBwapi.UnitTracking.AliveEnemyTargets
  * while the shields are mostly whole (shieldWound <= 30), 7.5
  * once more damaged. Rear hulls that cannot shoot back through
  * the fight donate every volley the retreat steps past them.
- * Wired in Fight.perform beside AlwaysAttackInRange (AvoidLurkers
- * still outranks it for unseen lurkers); ordinary duel machinery
- * owns every other frame.
+ * Wired in Fight.perform beside AlwaysAttackInRange; Reavers
+ * never run the lurker dodge (owner order 2027-01-01), so a
+ * visible lurker with the gun ready is shot here, never fled.
+ * Ordinary duel machinery owns every other frame.
  */
 object ReaverAlwaysAttackInRange {
 

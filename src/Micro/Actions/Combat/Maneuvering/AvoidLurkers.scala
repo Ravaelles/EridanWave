@@ -18,12 +18,24 @@ import Utilities.Latch
  * regardless of visibility, and the dodge LATCHES until the nearest
  * lurker (seen or remembered) stands a release margin past the band.
  * Wired at the top of Fight.perform: claims the frame only while
- * entered/latched (act returns false otherwise).
+ * entered/latched (act returns false otherwise). Reavers are
+ * exempt (owner order 2027-01-01): the normal ranged-flee
+ * machinery suffices for them, and a visible lurker with the
+ * gun ready is shot (ReaverAlwaysAttackInRange) - the dodge
+ * never claims a Reaver frame.
  */
 object AvoidLurkers {
 
+  /** Dodge eligibility kernel (pure flags for the suite):
+    * ground warriors dodge; Reavers never do (owner order
+    * 2027-01-01 - the normal ranged-flee machinery suffices
+    * for them, and a visible lurker with the gun ready is
+    * shot by ReaverAlwaysAttackInRange instead). */
+  def dodgeApplies(isFlying: Boolean, isWarrior: Boolean, isReaver: Boolean): Boolean =
+    ! isFlying && isWarrior && ! isReaver
+
   def appliesToUnit(unit: FriendlyUnitInfo): Boolean =
-    ! unit.flying && unit.unitClass.isWarrior
+    dodgeApplies(unit.flying, unit.unitClass.isWarrior, Protoss.Reaver(unit))
 
   /** Maxed-army stand-down lines (owner order 2027-01-01):
     * supply used (200-scale) at/above which Protoss hulls stop
@@ -57,9 +69,9 @@ object AvoidLurkers {
   private val avoidLatch = new Latch
 
   def enterCondition(unit: FriendlyUnitInfo): Boolean =
-    ! unit.flying && unit.unitClass.isWarrior &&
+    appliesToUnit(unit) &&
       AvoidUnseenKillers.nearestKiller(unit, Zerg.Lurker(_)).exists(killer =>
-        unit.tileDistanceEdge(killer) < avoidTilesFor(Protoss.Reaver(unit), unit.scarabs))
+        unit.tileDistanceEdge(killer) < avoidTiles)
 
   def exitCondition(unit: FriendlyUnitInfo): Boolean = ! enterCondition(unit)
 
@@ -68,17 +80,6 @@ object AvoidLurkers {
     * 8.0 - units kept stepping out of the band, re-entering spine
     * range on the march back, and dying in the cycle). */
   val avoidTiles: Double = 9.5
-
-  /**
-   * Scarab-loaded Reavers close to this instead of dodging: spines stop
-   * at six tiles and the Reaver outranges them, so a hull with ammunition
-   * walks to firing distance instead of milling outside. Below one
-   * scarab the full dodge stands - an empty hull trades for nothing.
-   */
-  val reaverAvoidTiles: Double = 7.05
-
-  def avoidTilesFor(isReaver: Boolean, scarabs: Int): Double =
-    if (isReaver && scarabs > 0) reaverAvoidTiles else avoidTiles
 
   /** Escape stride, in tiles: straight out, no pathing detours. */
   val fleeTiles: Double = 10.0
@@ -95,7 +96,7 @@ object AvoidLurkers {
     // its latch state intact.
     if (maxedArmyStandDownApplies(With.self.isProtoss, With.self.supplyUsed200, unit.shieldWound)) return false
 
-    val band = avoidTilesFor(Protoss.Reaver(unit), unit.scarabs)
+    val band = avoidTiles
     // Release pool is freshness-bounded like the entry pool
     // (review fix): a stale unseen memory (lurker unburrowed and
     // gone, tracker still believing the spot) must not hold the
