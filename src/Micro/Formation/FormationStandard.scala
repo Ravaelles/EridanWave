@@ -230,20 +230,23 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
     if (style == FormationStyleGuard && groundUnits.exists(Protoss.Reaver)) {
       Shapes.Ray(face, vanguardCentroid).map(_.tile).foreach(With.grids.formationSlots.block) // Clear path for Scarabs
     }
-    val classCountUnsorted = groundUnits
+    // Arc class order (owner order 2027-01-01): guard arcs
+    // place longest-range classes first (front rows at the
+    // choke mouth - dragoons hold the line, zealots behind);
+    // engage/march keeps the ancestor ascending order (melee
+    // front crescent). Stable sort: range ties keep group order.
+    val classCount = groundUnits
       .groupBy(_.unitClass.baseClass)
       .map(g => (ClassSlots(g._1, g._2.size, g._2.head.formationRangePixels * Maff.inv32)))
       .toVector
-    val orderedRanges = FormationStandard.arcClassOrder(
-      isGuard = style == FormationStyleGuard,
-      classCountUnsorted.map(_.formationRangePixels))
-    val classCount = classCountUnsorted.sortBy(cs => orderedRanges.indexOf(cs.formationRangePixels))
+      .sortBy(cs => if (style == FormationStyleGuard) -cs.formationRangePixels else cs.formationRangePixels)
 
     val classSlotsOverlook: Map[UnitClass, Seq[Pixel]] = Map.empty /*
       if      (style == FormationStyleGuard)  overlookSlots(classCount, requireTarget = false)
       else if (style == FormationStyleEngage) overlookSlots(classCount, requireTarget = true)
       else                                    Map.empty */
-    var classSlotsArc         = arcSlots(face, classCount, 32 + apex.pixelDistance(face))
+    val mineralPixels         = With.geography.ourBases.flatMap(_.minerals).map(_.pixel).toSeq
+    var classSlotsArc         = arcSlots(face, classCount, 32 + apex.pixelDistance(face), mineralPixels)
     lazy val arcSlotsDesired  = 0.8 * classCount.view.map(_.slots).sum
     lazy val arcSlotsProduced = classSlotsArc.view.map(_._2.length).sum
     if (style == FormationStyleGuard && face.tile.enemiesAttackingGround.nonEmpty && arcSlotsProduced < arcSlotsDesired) {
@@ -251,7 +254,7 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
       // Let's back up one choke and try again
       val alternateFaces = goalPathTiles.takeWhile(_.zone != face.zone).lastOption
       alternateFaces.map(_.center).filter(p => guardGeometry.forall(_.facesOutward(p))).foreach(alternateFace => {
-        val alternateClassSlotsArc    = arcSlots(alternateFace, classCount, 32 + apex.pixelDistance(alternateFace))
+        val alternateClassSlotsArc    = arcSlots(alternateFace, classCount, 32 + apex.pixelDistance(alternateFace), mineralPixels)
         val alternateArcSlotsProduced = alternateClassSlotsArc.view.map(_._2.length).sum
         if (alternateArcSlotsProduced > arcSlotsProduced) {
           With.logger.debug(f"Substituting Guard arc from $face to $alternateFace because that results in $alternateArcSlotsProduced/$arcSlotsDesired > $arcSlotsDesired/$arcSlotsDesired slots")
@@ -259,15 +262,6 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
           classSlotsArc = alternateClassSlotsArc
         }
       })
-    }
-    // Mineral keep-out (owner order 2027-01-01): slots never
-    // sit inside 1.1 tiles of a mineral center - hulls dressed
-    // on the mineral line die there with the workers.
-    val mineralPixels = With.geography.ourBases.flatMap(_.minerals).map(_.pixel).toSeq
-    if (mineralPixels.nonEmpty) {
-      classSlotsArc = classSlotsArc.map { case (cls, pixels) => (cls, pixels.map(p =>
-        Micro.Actions.Combat.Maneuvering.Retreat.retreatMineralClamp(
-          p, p, mineralPixels.minBy(m => p.pixelDistance(m))))) }
     }
     val groundExemplar      = Maff.exemplarOpt(classSlotsArc.values.view.flatten).getOrElse(apex)
     val classSlotsAir       = airUnits.groupBy(_.unitClass.baseClass).map(u => (u._1, u._2.map(x => groundExemplar).filter(p => guardGeometry.forall(_.covered(p)))))
@@ -322,7 +316,7 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
   /**
     * Positions formation slots by tracing an arc around the goal, centered at the apex.
     */
-  private def arcSlots(toFace: Pixel, classSlots: Vector[ClassSlots], radiusInitial: Double): Map[UnitClass, Seq[Pixel]] = {
+  private def arcSlots(toFace: Pixel, classSlots: Vector[ClassSlots], radiusInitial: Double, mineralPixels: Seq[Pixel] = Seq.empty): Map[UnitClass, Seq[Pixel]] = {
     var unitClass       = Terran.Marine
     var angleIncrement  = 0d
     val angleCenter     = toFace.radiansToSlow(apex)
@@ -370,7 +364,8 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
                 val p = toFace.radiateRadians(angleCenter + angleDelta, radius)
                 if (rowSlot == 0) { arcZone = p.zone }
                 if (p.walkable) {
-                  p.altitude < minAltitude || p.tile.enemyRangeGround > maxThreat || guardGeometry.exists(g => ! g.covered(p)) || slotBlockedByBuilding(p, unitClass) || ! With.grids.formationSlots.tryPlace(unitClass, p)
+                  // Mineral keep-out (owner order 2027-01-01): candidates inside 1.1 tiles of a mineral center are rejected pre-registration, never clamped post-placement.
+                  p.altitude < minAltitude || p.tile.enemyRangeGround > maxThreat || guardGeometry.exists(g => ! g.covered(p)) || slotBlockedByBuilding(p, unitClass) || mineralPixels.exists(m => p.pixelDistance(m) < FormationStandard.retreatMineralKeepOutTiles * 32.0) || ! With.grids.formationSlots.tryPlace(unitClass, p)
                 } else if ( ! p.walkableTerrain && p.zone != arcZone) {
                   haltNegative ||= s < 0
                   haltPositive ||= s > 0
@@ -503,14 +498,22 @@ object FormationStandard {
   def apexPointAtRadius(anchor: Pixel, from: Pixel, radiusPx: Double): Pixel =
     anchor.radiateRadians(anchor.radiansTo(from), radiusPx)
 
-  /** Arc class order (pure numbers for the suite, owner order
-    * 2027-01-01): guard arcs place longest-range classes
-    * first (front rows at the choke mouth - dragoons hold
-    * the line, zealots behind); engage/march keeps the
-    * ancestor ascending order (melee front crescent). */
-  def arcClassOrder(isGuard: Boolean, formationRangeTiles: Seq[Double]): Seq[Double] =
-    if (isGuard) formationRangeTiles.sortBy(r => -r)
-    else formationRangeTiles.sortBy(r => r)
+  /** Mineral keep-out for retreat destinations and slots, in
+    * edge tiles (owner order 2027-01-01): destinations and
+    * slots never land inside this of a mineral field center -
+    * hulls rallied/dressed on the mineral line die there. */
+  val retreatMineralKeepOutTiles: Double = 1.1
+
+  /** Mineral clamp (pure pixels for the suite): a destination
+    * inside the ring projects radially out to the ring
+    * through itself; on the mineral center it projects
+    * toward the reference pixel's side. */
+  def retreatMineralClamp(dest: Pixel, unitPixel: Pixel, nearestMineral: Pixel): Pixel = {
+    val ringPx = retreatMineralKeepOutTiles * 32.0
+    if (dest.pixelDistance(nearestMineral) >= ringPx) dest
+    else if (dest == nearestMineral) nearestMineral.project(unitPixel, ringPx)
+    else nearestMineral.project(dest, ringPx)
+  }
 
   /** Main-choke keep-out radius, in tiles (owner order
     * 2027-01-01, BetaStar trace f8023+: a guard zealot stood

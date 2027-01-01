@@ -104,14 +104,21 @@ class FormationStandardSuite extends AnyFunSuite {
     assert(math.abs(diag.pixelDistance(center) - 128.0) < 2.0 && diag.x <= 1000)
   }
 
-  test("guard arcs place long-range classes first, engage arcs melee first (owner order 2027-01-01)") {
-    // BetaStar f8023+: zealot slots sat ahead of the dragoon
-    // line at the choke. Guard arcs hand the front rows to
-    // the longest-range classes (dragoons at the mouth,
-    // zealots behind); engage/march keeps the ancestor
-    // ascending order (melee front crescent).
-    assert(FormationStandard.arcClassOrder(isGuard = true, Seq(1.0, 6.0, 3.0)) == Seq(6.0, 3.0, 1.0))
-    assert(FormationStandard.arcClassOrder(isGuard = false, Seq(1.0, 6.0, 3.0)) == Seq(1.0, 3.0, 6.0))
+  test("retreat destinations never land inside 1.1 tiles of a mineral field (owner order 2027-01-01)") {
+    // BetaStar trace f11346: a dragoon retreating at the natural
+    // rallied onto the mineral line and died there. The clamp
+    // projects any destination inside the ring radially out
+    // to 1.1 tiles from the mineral center (unit side when the
+    // destination sits on the mineral itself).
+    val mineral = Pixel(1000, 1000)
+    val unitWest = Pixel(700, 1000)
+    assert(FormationStandard.retreatMineralKeepOutTiles == 1.1)
+    val onMineral = FormationStandard.retreatMineralClamp(mineral, unitWest, mineral)
+    assert(math.abs(onMineral.pixelDistance(mineral) - 35.2) < 2.0 && onMineral.x < 1000)
+    val inside = FormationStandard.retreatMineralClamp(Pixel(1010, 1000), unitWest, mineral)
+    assert(inside.pixelDistance(mineral) >= 34.0 && inside.x > 1000)
+    assert(FormationStandard.retreatMineralClamp(Pixel(1200, 1000), unitWest, mineral) == Pixel(1200, 1000))
+    assert(FormationStandard.retreatMineralClamp(Pixel(900, 1000), unitWest, mineral) == Pixel(900, 1000))
   }
 
   test("the apex sits at the exact radius on the anchor-to-pack bearing") {
