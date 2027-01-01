@@ -89,10 +89,15 @@ class FormationStandardSuite extends AnyFunSuite {
     assert(FormationStandard.mainChokeKeepOutTiles == 4.0)
     assert(FormationStandard.mainChokeClamp(Pixel(1000, 1000), unitWest, center) == Pixel(872, 1000))
     assert(FormationStandard.mainChokeClamp(Pixel(1100, 1000), unitWest, center) == Pixel(872, 1000))
-    // Far-side destinations clamp to the unit-side ring too:
-    // a defender chasing a foe OUTSIDE the disk still crosses
-    // the center to reach it - the line holds at the ring.
-    assert(FormationStandard.mainChokeClamp(Pixel(1200, 1000), unitWest, center) == Pixel(872, 1000))
+    // Far-side destinations pass the plain-move clamp untouched
+    // (transits/scours still cross); the attack-conversion line
+    // clamp below is what holds chasers at the ring.
+    assert(FormationStandard.mainChokeClamp(Pixel(1200, 1000), unitWest, center) == Pixel(1200, 1000))
+    assert(FormationStandard.mainChokeLineClamp(Pixel(1200, 1000), unitWest, center) == Pixel(872, 1000))
+    assert(FormationStandard.mainChokeLineClamp(Pixel(700, 1000), unitWest, center) == Pixel(700, 1000))
+    // Degenerate: hull at the center - the line clamp pulls
+    // opposite the destination (west when the foe is east).
+    assert(FormationStandard.mainChokeLineClamp(Pixel(1200, 1000), center, center) == Pixel(872, 1000))
     assert(FormationStandard.mainChokeClamp(Pixel(700, 1000), unitWest, center) == Pixel(700, 1000))
     assert(FormationStandard.mainChokeClamp(Pixel(872, 1000), unitWest, center) == Pixel(872, 1000))
     val diag = FormationStandard.mainChokeClamp(Pixel(1050, 1050), unitWest, center)

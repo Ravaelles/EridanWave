@@ -3,7 +3,7 @@ package Micro.Agency
 import Information.Geography.Chokes
 import Lifecycle.With
 import Mathematics.Maff
-import Micro.Formation.FormationStandard
+import Micro.Formation.{FormationExempt, FormationStandard}
 import Mathematics.Points.{Pixel, Points, Tile}
 import Micro.Coordination.Pathing.MicroPathing
 import Micro.Coordination.Pushing._
@@ -101,11 +101,13 @@ object Commander {
     // already in weapon range proceed untouched (the fight
     // happens at the ring line, with the dragoons).
     val chokeCenter = mainChokeCenterFor(unit)
-    if (chokeCenter.isDefined && ! unit.inRangeToAttack(target) &&
-      target.pixel.pixelDistance(chokeCenter.get) < FormationStandard.mainChokeKeepOutTiles * 32.0) {
-      move(unit, FormationStandard.mainChokeClamp(target.pixel, unit.pixel, chokeCenter.get))
+    val lineClamped = chokeCenter.map(center =>
+      FormationStandard.mainChokeLineClamp(target.pixel, unit.pixel, center))
+    if (lineClamped.isDefined && lineClamped.get != target.pixel && ! unit.inRangeToAttack(target)) {
+      move(unit, lineClamped.get)
       return
     }
+
 
     lazy val attackFrom = unit.agent.perch.pixel.filter(acceptableAttackFrom(unit, target, _)).getOrElse(unit.agent.choosePerch()())
 
@@ -311,7 +313,8 @@ object Commander {
     * Attack-squad transits through the main choke are not
     * defend-base squads and stay free. */
   private def mainChokeCenterFor(unit: FriendlyUnitInfo): Option[Pixel] =
-    if (unit.squad.exists(_.isInstanceOf[Tactic.Squads.SquadDefendBase]))
+    if ( ! unit.flying && ! unit.unitClass.isWorker && ! FormationExempt.brainOwned(unit) &&
+      unit.squad.exists(_.isInstanceOf[Tactic.Squads.SquadDefendBase]))
       Chokes.mainChoke.map(_.pixelCenter)
     else None
 

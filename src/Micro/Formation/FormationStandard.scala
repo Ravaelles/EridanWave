@@ -519,23 +519,40 @@ object FormationStandard {
     * this of its center. */
   val mainChokeKeepOutTiles: Double = 4.0
 
-  /** Keep-out clamp (pure pixels for the suite): a destination
-    * on the far side of the center from the hull - inside the
-    * ring or beyond it - pulls back to the ring point on the
-    * hull's own side (a defender chasing a foe outside the
-    * disk still crosses the center to reach it); destinations
-    * on the hull's own side at/past the ring pass through
-    * untouched. */
+  /** Keep-out clamp for plain moves (pure pixels for the
+    * suite): a destination INSIDE the ring projects radially
+    * out to the ring on the hull's own side; destinations
+    * at/past the ring - either side - pass untouched (transit
+    * and scour crossings still cross). */
   def mainChokeClamp(dest: Pixel, unitPixel: Pixel, chokeCenter: Pixel): Pixel = {
     val ringPx = mainChokeKeepOutTiles * 32.0
+    if (dest.pixelDistance(chokeCenter) >= ringPx) dest
+    else if (unitPixel.pixelDistance(chokeCenter) > 0) chokeCenter.project(unitPixel, ringPx)
+    else if (dest.pixelDistance(chokeCenter) > 0) chokeCenter.project(dest, ringPx)
+    else dest
+  }
+
+  /** Keep-out line clamp for attack conversion (pure pixels
+    * for the suite): a destination on the far side of the
+    * center from the hull - inside the ring or beyond it -
+    * pulls back to the ring point on the hull's own side (a
+    * defender chasing a foe outside the disk still crosses
+    * the center to reach it); own-side destinations at/past
+    * the ring pass through. A hull standing at the center
+    * pulls opposite the destination. */
+  def mainChokeLineClamp(dest: Pixel, unitPixel: Pixel, chokeCenter: Pixel): Pixel = {
+    val ringPx = mainChokeKeepOutTiles * 32.0
+    val unitDist = unitPixel.pixelDistance(chokeCenter)
     val destVecX = dest.x - chokeCenter.x
     val destVecY = dest.y - chokeCenter.y
     val unitVecX = unitPixel.x - chokeCenter.x
     val unitVecY = unitPixel.y - chokeCenter.y
-    val ownSidePastRing = dest.pixelDistance(chokeCenter) >= ringPx &&
-      destVecX * unitVecX + destVecY * unitVecY >= 0
+    val ownSidePastRing = dest.pixelDistance(chokeCenter) >= ringPx && unitDist > 0 &&
+      destVecX * unitVecX + destVecY * unitVecY > 0
     if (ownSidePastRing) dest
-    else chokeCenter.project(unitPixel, ringPx)
+    else if (unitDist > 0) chokeCenter.project(unitPixel, ringPx)
+    else if (dest.pixelDistance(chokeCenter) > 0) chokeCenter.project(dest, -ringPx)
+    else dest
   }
 
   /** Rect-vs-blocked-tiles (pure numbers for the suite): whether

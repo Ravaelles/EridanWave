@@ -35,7 +35,7 @@ class MainChokeKeepOutSuite extends AnyFunSuite with StarEngineSuite {
         case Some(foe) =>
           val foePixel = Pixel(foe.x.toInt, foe.y.toInt)
           val dest =
-            if (clamped) FormationStandard.mainChokeClamp(
+            if (clamped) FormationStandard.mainChokeLineClamp(
               foePixel, Pixel(me.x.toInt, me.y.toInt), choke)
             else foePixel
           val inReach = me.canHit(foe) && me.dist(foe) <= me.rangeAgainst(foe)
