@@ -34,6 +34,17 @@ the 2026-12-31 review-fix series, commits ac6335ce2..f850fbf72).
    not proof. Closes when a PvT game with living DTs shows
    DTCombatFocus claims ahead of ordinary-building shelling.
 
+5. **2Zeal_v_LingUp basics deficit** - upgraded lings (3.94)
+   outrun unupgraded zealots (3.15) on a bare UMS map; our
+   zealots die unswung (k0-2). Tried 2027-01-01: KiteAway
+   outrun stand-down (08b9c53ad, reverted 13fe086f9) - it
+   flipped Zeal_v_Lings (plain lings also outrun base
+   zealots, and the step-off wins there by pack-edge
+   fighting). Needs corner-cut/edge play vs faster melee,
+   not a global speed term. Zeal_v_Lings itself is ~50%
+   across reps (k21 wins vs k10-18 losses) - variance or
+   edge discipline, same family.
+
 Closed 2027-01-01: walk-advance latch live trigger
 (BetaStar trace GAME_0B2B9D05: WalkAdvance acts fired -
 equilibrium break reached live; the 2750f choke freeze
