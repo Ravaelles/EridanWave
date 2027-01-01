@@ -57,6 +57,15 @@ object AttackPosture {
   def forcedFightApplies(armyStrengthUnits: Double, combatUnits: Int): Boolean =
     armyStrengthUnits >= forcedFightMinArmyStrengthUnits && combatUnits >= forcedFightMinCombatUnits
 
+  /** Engaging-PvT line (owner order 2027-01-01): in PvT at
+    * display ArmyStrengthUnits at/above this, the posture is
+    * always Fight - label only, consensus keeps its reads. */
+  val engagingPvTMinArmyStrengthUnits: Double = 140.0
+
+  /** Engaging-PvT read (pure flags/numbers for the suite). */
+  def engagingPvTApplies(enemyIsTerran: Boolean, armyStrengthUnits: Double): Boolean =
+    enemyIsTerran && armyStrengthUnits >= engagingPvTMinArmyStrengthUnits
+
   /** Posture mapping (pure kernel for the suite): no squad at all
     * regroups, whatever the army-wide signals say (review fix - an
     * empty attack squad publishing "Fight" misled every trace read);
@@ -116,12 +125,13 @@ object AttackPosture {
     * when no sub-signal fired. The seam passes its live reads;
     * of() only sees the resulting boolean via overwhelming. */
   def overwhelmingReason(dtPressure: Boolean, pvpAdvantage: Boolean, strongAdvantage: Boolean,
-                         overwhelmingAdvantage: Boolean, forcedFight: Boolean, armyStrengthUnits: Int): String =
+                         overwhelmingAdvantage: Boolean, forcedFight: Boolean, engagingPvT: Boolean = false, armyStrengthUnits: Int): String =
     if (dtPressure) s"DTPressure(ASU:$armyStrengthUnits)"
     else if (pvpAdvantage) s"PvPAdvantage(ASU:$armyStrengthUnits)"
     else if (strongAdvantage) s"StrongAdvantage(ASU:$armyStrengthUnits)"
     else if (overwhelmingAdvantage) s"Overwhelming(ASU:$armyStrengthUnits)"
     else if (forcedFight) s"ForcedFight(ASU:$armyStrengthUnits)"
+    else if (engagingPvT) s"EngagingPvT(ASU:$armyStrengthUnits)"
     else ""
 
   /** Bot situation labels (owner order 2026-12-31): one

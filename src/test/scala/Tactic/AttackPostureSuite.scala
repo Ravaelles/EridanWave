@@ -162,6 +162,25 @@ class AttackPostureSuite extends AnyFunSuite {
     assert(reason() == "FightConsensus(ASU:417)")
   }
 
+  test("in PvT at 140+ display ASU the posture always fights (owner order 2027-01-01)") {
+    // The PvT posture never reads Withdraw/Regroup/HoldLine
+    // once the board ASU crosses 140 - it rides the
+    // overwhelming slot (Fight unconditional, reason
+    // EngagingPvT when no stronger sub-signal fired).
+    assert(AttackPosture.engagingPvTMinArmyStrengthUnits == 140.0)
+    assert(AttackPosture.engagingPvTApplies(enemyIsTerran = true, armyStrengthUnits = 140.0))
+    assert(AttackPosture.engagingPvTApplies(enemyIsTerran = true, armyStrengthUnits = 999.0))
+    assert( ! AttackPosture.engagingPvTApplies(enemyIsTerran = true, armyStrengthUnits = 139.9))
+    assert( ! AttackPosture.engagingPvTApplies(enemyIsTerran = false, armyStrengthUnits = 500.0))
+    val reason = AttackPosture.overwhelmingReason(
+      dtPressure = false, pvpAdvantage = false, strongAdvantage = false,
+      overwhelmingAdvantage = false, forcedFight = false,
+      engagingPvT = AttackPosture.engagingPvTApplies(enemyIsTerran = true, armyStrengthUnits = 150.0),
+      armyStrengthUnits = 150)
+    assert(reason == "EngagingPvT(ASU:150)")
+    assert(AttackPosture.of(mode = Some(AttackModes.ContainArmy), fightConsensus = false, engaged01 = 0.0, overwhelming = reason.nonEmpty) == "Fight")
+  }
+
   test("posture vocabulary lives in exactly one place (owner order 2026-12-30)") {
     // Every posture/reason string is defined once in
     // AttackPosture and returned only by of()/reasonFor() under
@@ -172,13 +191,15 @@ class AttackPostureSuite extends AnyFunSuite {
     assert(AttackPosture.HoldLine == "HoldLine")
     // The overwhelming sub-reason names the FIRST signal that
     // fired, in priority order, with the driving ASU value.
-    def ow(dt: Boolean = false, pvp: Boolean = false, strong: Boolean = false, over: Boolean = false, forced: Boolean = false): String =
-      AttackPosture.overwhelmingReason(dt, pvp, strong, over, forced, armyStrengthUnits = 417)
+    def ow(dt: Boolean = false, pvp: Boolean = false, strong: Boolean = false, over: Boolean = false, forced: Boolean = false, engaging: Boolean = false): String =
+      AttackPosture.overwhelmingReason(dt, pvp, strong, over, forced, engagingPvT = engaging, armyStrengthUnits = 417)
     assert(ow(dt = true, pvp = true, strong = true, over = true, forced = true) == "DTPressure(ASU:417)")
     assert(ow(pvp = true, strong = true, over = true, forced = true) == "PvPAdvantage(ASU:417)")
     assert(ow(strong = true, over = true, forced = true) == "StrongAdvantage(ASU:417)")
     assert(ow(over = true, forced = true) == "Overwhelming(ASU:417)")
     assert(ow(forced = true) == "ForcedFight(ASU:417)")
+    assert(ow(engaging = true) == "EngagingPvT(ASU:417)")
+    assert(ow(forced = true, engaging = true) == "ForcedFight(ASU:417)")
     assert(ow() == "")
   }
 

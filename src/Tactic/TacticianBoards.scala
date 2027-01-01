@@ -90,16 +90,22 @@ object TacticianBoards {
       val forcedFight = AttackPosture.forcedFightApplies(
         armyStrengthUnits = displayASU,
         combatUnits = PvZFightGate.combatUnits)
+      // Engaging PvT (owner order 2027-01-01): display ASU
+      // 140+ against Terran always postures Fight.
+      val engagingPvT = AttackPosture.engagingPvTApplies(
+        enemyIsTerran = With.enemies.exists(_.isTerran),
+        armyStrengthUnits = displayASU)
       val overwhelmingReason = AttackPosture.overwhelmingReason(
         dtPressure = dtPressure,
         pvpAdvantage = pvpAdvantage,
         strongAdvantage = strongAdvantage,
         overwhelmingAdvantage = overwhelmingAdvantageNow,
         forcedFight = forcedFight,
+        engagingPvT = engagingPvT,
         armyStrengthUnits = displayASU.toInt)
       val farWithdrawNow = tactician.attackSquad.units.nonEmpty &&
         Information.Battles.Types.RetreatPenalties.farWithdrawLive(tactician.attackSquad.centroidGround)
-      val modeEmpty = tactician.attackSquad.units.isEmpty && ! dtPressure && ! pvpAdvantage && ! strongAdvantage
+      val modeEmpty = tactician.attackSquad.units.isEmpty && ! dtPressure && ! pvpAdvantage && ! strongAdvantage && ! engagingPvT
       val weakPvPNow = AttackPosture.weakPvPApplies(
         enemyIsProtoss = With.enemies.exists(_.isProtoss),
         armyStrengthUnits = displayASU)
