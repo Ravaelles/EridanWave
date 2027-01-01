@@ -44,7 +44,7 @@ object PvPWallIn extends BehaviorContract {
 
 
   /** Wall pieces sit this close to the choke, in tiles. */
-  val wallRadiusTiles: Double = 4.0
+  val wallRadiusTiles: Double = 5.0
 
   /** This many buildings on the choke means a wall, not a base. */
   val enterBuildings: Int = 3
@@ -130,9 +130,9 @@ object PvPWallIn extends BehaviorContract {
   def zoneOpen(
       enemyIsProtoss: Boolean,
       knownCompletedCannon: Boolean,
-      edgeToCannonTiles: Double): Boolean =
+      nearMissionTiles: Double): Boolean =
     enemyIsProtoss && knownCompletedCannon &&
-      edgeToCannonTiles < cannonTriggerTiles
+      nearMissionTiles < cannonTriggerTiles
 
   /** Cannon stand floor, in tiles (owner order): chewers never
     * close inside this of a live cannon - past the guns' reach
@@ -475,7 +475,18 @@ object PvPWallIn extends BehaviorContract {
       e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(unit.pixelDistanceEdge(_))
     val nearestCannonTiles = nearestCannon.map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity)
 
-    if ( ! zoneOpen(enemyIsProtoss, knownCompletedCannon, nearestCannonTiles)) return false
+    // Both chokes (owner order 2027-01-01): pieces and the
+    // mission-zone read gather before the wrapper gate so a
+    // dragoon chewing wall pieces opens the zone even when the
+    // cannons behind the wall still stand past fifteen tiles.
+    val chokes = Seq(Chokes.enemyNaturalChoke, Chokes.enemyMainChoke).flatten
+    val pieces = chokes.flatMap(wallPiecesNear).distinct
+    val nearMissionTiles = math.min(
+      nearestCannonTiles,
+      Maff.minBy(pieces)(unit.pixelDistanceEdge(_))
+        .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity))
+
+    if ( ! zoneOpen(enemyIsProtoss, knownCompletedCannon, nearMissionTiles)) return false
 
     // Zealot ring (owner order): hold at fifteen tiles off
     // the nearest live cannon and never inside eight -
@@ -517,16 +528,6 @@ object PvPWallIn extends BehaviorContract {
     // the old chain recomputed each leg on its own vintage and
     // drifted (owner order, one decider).
     val centroid = unit.squad.map(_.centroidGround).getOrElse(unit.pixel)
-    // Both chokes (owner order 2027-01-01): pieces and the
-    // ring center read the nearer walled choke, natural or main.
-    val chokes = Seq(Chokes.enemyNaturalChoke, Chokes.enemyMainChoke).flatten
-    val pieces = chokes.flatMap(wallPiecesNear).distinct
-    // Idle-fallback zone (owner order): nearest cannon or piece,
-    // edge tiles - one vintage for the terminal leg below.
-    val nearMissionTiles = math.min(
-      nearestCannonTiles,
-      Maff.minBy(pieces)(unit.pixelDistanceEdge(_))
-        .map(unit.pixelDistanceEdge(_) * Maff.inv32).getOrElse(Double.PositiveInfinity))
     val home = With.geography.mainBaseOrBuilding.map(_.heart).getOrElse(unit.tile)
     val cannonGround = Maff.minBy(With.units.enemy.view.filter(e =>
       e.alive && e.likelyStillThere && Protoss.PhotonCannon(e)))(

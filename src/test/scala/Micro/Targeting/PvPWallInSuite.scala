@@ -142,16 +142,16 @@ class PvPWallInSuite extends AnyFunSuite {
     // kite legs (kiteZone below, unchanged).
     assert(PvPWallIn.zoneOpen(
       enemyIsProtoss = true, knownCompletedCannon = true,
-      edgeToCannonTiles = 14.9))
+      nearMissionTiles = 14.9))
     assert( ! PvPWallIn.zoneOpen(
       enemyIsProtoss = false, knownCompletedCannon = true,
-      edgeToCannonTiles = 10.0))
+      nearMissionTiles = 10.0))
     assert( ! PvPWallIn.zoneOpen(
       enemyIsProtoss = true, knownCompletedCannon = false,
-      edgeToCannonTiles = 10.0))
+      nearMissionTiles = 10.0))
     assert( ! PvPWallIn.zoneOpen(
       enemyIsProtoss = true, knownCompletedCannon = true,
-      edgeToCannonTiles = 15.0))
+      nearMissionTiles = 15.0))
     // Either choke opens the mission; both lanes open releases it.
     assert(PvPWallIn.missionBuildingCount(naturalCount = 0, mainCount = 3) == 3)
     assert(PvPWallIn.missionBuildingCount(naturalCount = 4, mainCount = 1) == 4)

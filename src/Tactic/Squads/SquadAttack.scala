@@ -30,7 +30,7 @@ class SquadAttack extends Squad {
   // forces it below that line too: a strong army does not
   // Regroup waiting on an upgrade.
   override def fightConsensus: Boolean =
-    (super.fightConsensus && ! PvZFightGate.forbidsFight) || mode == HuntContact || Superiority.overwhelmingAdvantage || PvZFightGate.dtPressure || PvZFightGate.pvpAdvantageAttack || Superiority.strongAdvantage
+    (super.fightConsensus && ! PvZFightGate.forbidsFight) || mode == HuntContact || Superiority.overwhelmingAdvantage || PvZFightGate.dtPressure || PvZFightGate.pvpAdvantageAttack || Superiority.strongAdvantage || Superiority.neverRetreat
 
   // Hunt latch (UMS contact loss): a steady destination instead of a target
   // recomputed every frame. Without it the squad - observers first - darts
