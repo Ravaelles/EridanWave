@@ -137,4 +137,19 @@ class RetreatExceptionsSuite extends AnyFunSuite {
     assert( ! hold(isDragoon = false))
     assert( ! hold(enemyTerran = false))
   }
+
+  test("at combat eval five or more retreat is forbidden (owner order 2027-01-01)") {
+    // BetaStar trace f16123: SquadChokeRetreat marched the
+    // whole squad out of the choke at CE:10.00 - one fleeing
+    // hull stamps the squad, and no hard hold read the local
+    // crush. At CE >= 5 the retreat verdict is off outright.
+    def hold(isWarrior: Boolean = true, combatEval: Double = 5.0): Boolean =
+      RetreatExceptions.crushingEvalHoldApplies(isWarrior, combatEval)
+    assert(RetreatExceptions.crushingEvalMinCombatEval == 5.0)
+    assert(hold())
+    assert(hold(combatEval = 10.0))
+    assert( ! hold(combatEval = 4.99))
+    assert( ! hold(combatEval = 1.0))
+    assert( ! hold(isWarrior = false))
+  }
 }

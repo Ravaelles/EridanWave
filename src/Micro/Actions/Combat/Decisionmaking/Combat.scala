@@ -547,7 +547,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           threatsRemain = unit.matchups.threats.exists(_.canAttack(unit)),
           targetInSight = target.exists(t => unit.pixelDistanceEdge(t) <= unit.sightPixels))) Fight
       else  if (safePassage)                                        Walk
-      else  if (Superiority.richArmyHold(unit) || Superiority.crushHold(unit) || Superiority.neverRetreat || Superiority.absoluteSuperiority) Walk
+      else  if (Superiority.richArmyHold(unit) || Superiority.crushHold(unit) || Superiority.neverRetreat || Superiority.absoluteSuperiority || RetreatExceptions.crushingEvalHold(unit)) Walk
       else  if ( ! unit.intent.canFlee)                             Walk
       else                                                          Flee
 

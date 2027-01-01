@@ -73,6 +73,18 @@ object RetreatExceptions {
   val pvtDragoonHoldMinCombatEval: Double = 1.5
 
   /** PvT healthy-dragoon kernel (pure numbers for the suite). */
+  /** Crushing-eval hold line (owner order 2027-01-01,
+    * BetaStar trace f16123: SquadChokeRetreat walked the whole
+    * squad out of the choke at CE:10.00 - one fleeing hull
+    * stamps the squad at the choke however crushing the local
+    * fight reads): at this combat eval the retreat verdict
+    * is off outright. */
+  val crushingEvalMinCombatEval: Double = 5.0
+
+  /** Crushing-eval kernel (pure numbers for the suite). */
+  def crushingEvalHoldApplies(isWarrior: Boolean, combatEval: Double): Boolean =
+    isWarrior && combatEval >= crushingEvalMinCombatEval
+
   def pvtDragoonHoldApplies(isDragoon: Boolean, enemyIsTerran: Boolean, totalHp: Int,
                             nearestTankGroundTiles: Double, nearestCombatTiles: Double, combatEval: Double): Boolean =
     isDragoon && enemyIsTerran && totalHp >= pvtDragoonHoldMinTotalHp &&
@@ -238,6 +250,11 @@ object RetreatExceptions {
       combatEval = unit.combatEval())
   }
 
+  /** Crushing-eval seam: warriors only (workers keep their
+    * own fight doctrine), live combatEval read. */
+  def crushingEvalHold(unit: FriendlyUnitInfo): Boolean =
+    crushingEvalHoldApplies(unit.unitClass.isWarrior, unit.combatEval())
+
   /** PvZ base-guard seam: any live Zerg (believed present)
     * inside the band of any of our buildings. */
   def pvzBaseGuard(unit: FriendlyUnitInfo): Boolean = {
@@ -289,7 +306,7 @@ object RetreatExceptions {
       Superiority.richArmyHold(unit) || Superiority.crushHold(unit) || FightOrFlee.baselessHold(unit) ||
       pvzBaseGuard(unit) || pvtNaturalTankGuard(unit) || strongAdvanceHold(unit) ||
       coverFireHold(unit) || Superiority.absoluteSuperiority || Superiority.neverRetreat ||
-      pvtNoSiegeHold(unit) || pvtHealthyDragoonHold(unit) ||
+      pvtNoSiegeHold(unit) || pvtHealthyDragoonHold(unit) || crushingEvalHold(unit) ||
       FightOrFlee.reaverReady(unit) || FightOrFlee.reaverStand(unit) || FightOrFlee.reaverHold(unit) ||
       FightOrFlee.reaverBackline(unit) || FightOrFlee.workerGuard(unit) || WorkerCombatSupport.swarm(unit) || FightOrFlee.reaverGuard(unit) ||
       FightOrFlee.suicideVsBuilding(unit) || ! unit.intent.canFlee
