@@ -141,4 +141,17 @@ class BeDetectorSuite extends AnyFunSuite {
     assert(BeDetector.holdsPost(distTiles = 0.0))
     assert( ! BeDetector.holdsPost(distTiles = 2.1))
   }
+
+  test("overmind trails re-pick only live units seen since the last check (owner order 2027-01-01)") {
+    // Monster trace f18239-19294: the eye camped an expansion
+    // long after its hidden ling was killed - the dead unit's
+    // trail stayed freshest forever and won every re-pick.
+    def eligible(believedAlive: Boolean = true, trailLastSeen: Int = 100, checkedFrame: Int = Int.MinValue): Boolean =
+      BeDetector.overmindTrailEligible(believedAlive, trailLastSeen, checkedFrame)
+    assert(eligible())
+    assert( ! eligible(believedAlive = false))
+    assert(eligible(trailLastSeen = 101, checkedFrame = 100))
+    assert( ! eligible(trailLastSeen = 100, checkedFrame = 100))
+    assert( ! eligible(trailLastSeen = 99, checkedFrame = 100))
+  }
 }

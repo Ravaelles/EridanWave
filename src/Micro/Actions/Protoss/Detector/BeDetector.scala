@@ -99,6 +99,14 @@ object BeDetector {
   def lastSeenSpot(spots: Seq[(Int, Int, Int)]): Option[(Int, Int)] =
     spots.sortBy(-_._3).headOption.map(s => (s._1, s._2))
 
+  /** Overmind trail eligibility (pure flags/numbers for the
+    * suite, owner order 2027-01-01): a trail re-picks only
+    * while its unit is believed alive and was seen again
+    * after this eye last checked that ground (checkedFrame
+    * Int.MinValue when never checked). */
+  def overmindTrailEligible(believedAlive: Boolean, trailLastSeen: Int, checkedFrame: Int): Boolean =
+    believedAlive && trailLastSeen > checkedFrame
+
   /** Roam pick (pure tiles for the suite): any map tile, fliers welcome. */
   def roamTile(randX: Double, randY: Double, mapTilesW: Int, mapTilesH: Int): Tile =
     Tile(
@@ -196,10 +204,16 @@ object BeDetector {
   // Latched overmind spots by unit (reset per game from
   // CherryVis.initialize, the diagnostics reset seam).
   private val overmindSpots = scala.collection.mutable.HashMap[Int, Pixel]()
+  // Last-checked overmind ground per eye: (unitId, tile) ->
+  // frame the eye arrived there and found its trail empty -
+  // the re-pick loop-break (owner order 2027-01-01): a killed
+  // hidden unit's trail must not win every re-pick forever.
+  private val overmindChecked = scala.collection.mutable.HashMap[(Int, (Int, Int)), Int]()
   private val roamRng = new scala.util.Random()
 
   def reset(): Unit = {
     overmindSpots.clear()
+    overmindChecked.clear()
     overwatchMemo.clear()
     templarLatch.reset()
     DetectorSpread.reset()
@@ -521,10 +535,18 @@ object BeDetector {
       None
     } else {
       overmindSpots.get(unit.id).foreach(spot => {
-        if (arrived(unit.pixelDistanceCenter(spot) * Maff.inv32)) overmindSpots.remove(unit.id)
+        if (arrived(unit.pixelDistanceCenter(spot) * Maff.inv32)) {
+          overmindChecked((unit.id, (spot.tile.x, spot.tile.y))) = With.frame
+          overmindSpots.remove(unit.id)
+        }
       })
       Some(overmindSpots.getOrElseUpdate(unit.id, {
-        val trails = With.units.everEnemy.view.filter(_.lastSeen > 0).map(e => (e.tile.x, e.tile.y, e.lastSeen)).toSeq
+        val trails = With.units.everEnemy.view
+          .filter(e => e.lastSeen > 0 && overmindTrailEligible(
+            believedAlive = e.alive,
+            trailLastSeen = e.lastSeen,
+            checkedFrame = overmindChecked.getOrElse((unit.id, (e.tile.x, e.tile.y)), Int.MinValue)))
+          .map(e => (e.tile.x, e.tile.y, e.lastSeen)).toSeq
         lastSeenSpot(trails).map { case (tx, ty) => Tile(tx, ty).center }
           .getOrElse(roamTile(roamRng.nextDouble(), roamRng.nextDouble(), With.mapTileWidth, With.mapTileHeight).center)
       }))
