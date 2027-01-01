@@ -42,8 +42,8 @@ object ZealotKiteAway extends Action with UnitBehavior {
     * shieldWound past the floor, cooldown past the floor, and
     * a Zerg melee enemy in weapon range. */
   def zealotKiteAwayApplies(isZealot: Boolean, shieldWound: Int, cooldownLeft: Int,
-                            zergMeleeInRange: Boolean, enemyOutruns: Boolean = false): Boolean =
-    isZealot && shieldWound >= minShieldWound && cooldownLeft >= minCooldownLeft && zergMeleeInRange && ! enemyOutruns
+                            zergMeleeInRange: Boolean): Boolean =
+    isZealot && shieldWound >= minShieldWound && cooldownLeft >= minCooldownLeft && zergMeleeInRange
 
   override def allowed(unit: FriendlyUnitInfo): Boolean =
     Protoss.Zealot(unit) && zealotKiteAwayApplies(
@@ -54,15 +54,7 @@ object ZealotKiteAway extends Action with UnitBehavior {
       // that can actually hit this zealot counts - Drones
       // (workers) and flyers never trigger the step-off.
       zergMeleeInRange = unit.matchups.targetsInRange.exists(t =>
-        t.unitClass.isZerg && t.unitClass.melee && ! t.flying && ! t.unitClass.isWorker && t.canAttack(unit)),
-      // Outrun stand-down (UMS basics 2027-01-01): a step-off
-      // against a strictly faster ling never breaks contact -
-      // unupgraded zealots donated every re-approach and died
-      // unswung (2Zeal_v_LingUp k0/l2). Equal speed (ladder
-      // speed zealots) keeps the step-off trade cycle.
-      enemyOutruns = unit.matchups.targetsInRange.exists(t =>
-        t.unitClass.isZerg && t.unitClass.melee && ! t.flying && ! t.unitClass.isWorker && t.canAttack(unit) &&
-          t.topSpeed > unit.topSpeed))
+        t.unitClass.isZerg && t.unitClass.melee && ! t.flying && ! t.unitClass.isWorker && t.canAttack(unit)))
 
   override def perform(unit: FriendlyUnitInfo): Unit = {
     // Step off the pack: hard threat avoidance seeds the
