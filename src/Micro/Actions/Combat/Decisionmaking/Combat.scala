@@ -734,6 +734,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     Combat.marchDestLabel(
       isStation  = dest eq unit.agent.station,
       isTerminus = dest eq unit.agent.terminus,
+      isPerch    = dest eq unit.agent.perch,
       isForced   = dest eq unit.agent.forced,
       isDecision = dest eq unit.agent.decision)
   }
@@ -1880,9 +1881,10 @@ object Combat {
     * suite, owner order 2027-01-01): Walk/Move legs name where
     * they are going (slot, terminus, forced, decision), never
     * bare "Walking"/"Move". Station wins ties (the dress read). */
-  def marchDestLabel(isStation: Boolean, isTerminus: Boolean, isForced: Boolean, isDecision: Boolean): String =
+  def marchDestLabel(isStation: Boolean, isTerminus: Boolean, isPerch: Boolean, isForced: Boolean, isDecision: Boolean): String =
     if (isStation) "ToSlot"
     else if (isTerminus) "ToTerminus"
+    else if (isPerch) "ToPerch"
     else if (isForced) "ToForced"
     else if (isDecision) "ToDecision"
     else "March"
