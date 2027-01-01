@@ -5,7 +5,8 @@ import Lifecycle.With
 import Mathematics.Maff
 import Micro.Targeting.FiltersRequired.{TargetFilterAntiAir, TargetFilterCanAttack, TargetFilterEnemy, TargetFilterFocus, TargetFilterGroundPath, TargetFilterMissing, TargetFilterOverlord, TargetFilterReaver, TargetFilterRush, TargetFilterScourge, TargetFilterStayCloaked, TargetFilterType, TargetFilterVsTank, TargetFilterVulture, TargetFilterWallBust}
 import Micro.Targeting.FiltersSituational.TargetFilterWhitelist
-import ProxyBwapi.Races.{Protoss, Zerg}
+import Micro.Actions.Protoss.BeDarkTemplar
+import ProxyBwapi.Races.{Protoss, Terran, Zerg}
 import ProxyBwapi.UnitClasses.UnitClass
 import ProxyBwapi.UnitInfo.{FriendlyUnitInfo, UnitInfo}
 import ProxyBwapi.UnitTracking.AliveEnemyTargets
@@ -350,6 +351,24 @@ object Target {
       output = bestInStratum(attacker, zealotStaticBand(attacker, matchups), allFilters, rankByScore = true, requireCombatPriority = false, requireInRange = false, requireAcceleratesDemise = false)
       if (output.isDefined) return output
     }
+    // PvT Dark Templar focus (owner order 2027-01-01): a blade
+    // with workers, tanks or a bunker inside four tiles
+    // designates those ahead of ordinary buildings - the
+    // brain's shelling gate reads the same kernel.
+    if (Protoss.DarkTemplar(attacker)) {
+      val foci = matchups.view.filter(t =>
+        t.alive && (t.unitClass.isWorker || Terran.SiegeTankSieged(t) ||
+          Terran.SiegeTankUnsieged(t) || Terran.Bunker(t))).toSeq
+      val nearestFocusPx = foci.map(attacker.pixelDistanceEdge(_))
+        .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+      if (BeDarkTemplar.pvtFocusApplies(
+          enemyIsTerran = matchups.exists(_.unitClass.isTerran),
+          nearestFocusTiles = nearestFocusPx * Maff.inv32)) {
+        output = bestInStratum(attacker, foci, allFilters, rankByScore = true, requireCombatPriority = false, requireInRange = false, requireAcceleratesDemise = false)
+        if (output.isDefined) return output
+      }
+    }
+
     // Melee combat before workers (owner order 2027-01-01,
     // BetaStar f10698: zealots at the enemy base charged past
     // defenders at workers): with a warrior inside sight and

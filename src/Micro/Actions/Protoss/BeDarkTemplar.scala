@@ -117,6 +117,15 @@ object BeDarkTemplar extends Action with UnitBehavior {
   def bestDetectorBuilding(candidates: Seq[(Int, Int, Double)]): Option[Int] =
     candidates.sortBy(c => (c._2, c._3)).headOption.map(_._1)
 
+  /** PvT combat-focus radius, in edge tiles (owner order
+    * 2027-01-01): inside this of the blade, enemy workers,
+    * tanks and bunkers outrank ordinary buildings. */
+  val pvtFocusTiles: Double = 4.0
+
+  /** PvT focus kernel (pure flags/numbers for the suite). */
+  def pvtFocusApplies(enemyIsTerran: Boolean, nearestFocusTiles: Double): Boolean =
+    enemyIsTerran && nearestFocusTiles <= pvtFocusTiles
+
   /**
    * BW-reachable melee read (pure pixels for the suite, review fix
    * 2026-12-26, BetaStar trace: a blade at the third base swung at
@@ -328,6 +337,14 @@ object BeDarkTemplar extends Action with UnitBehavior {
     // the arrival frame, and the blade trades Approach/Retreat
     // forever - it shells the buildings outside cannon coverage
     // instead, sliding along the ring to reach them.
+    // PvT combat focus (owner order 2027-01-01): workers,
+    // tanks or a bunker inside four tiles outrank ordinary
+    // buildings - engage them instead of shelling the depot
+    // behind them. (Detector buildings keep their snipe above.)
+    if (unit.agent.toAttack.isEmpty) {
+      pvtFocusTarget(unit).foreach(target => claimAttack(unit, target, "DTCombatFocus"))
+    }
+
     if (unit.agent.toAttack.isEmpty) {
       val arrived = arrivedAtRaidTerminus(unit)
       // Warp-in cannons outrank completed buildings (owner order
@@ -391,6 +408,18 @@ object BeDarkTemplar extends Action with UnitBehavior {
   /** Likely detectors owning ground: seen, or a non-visible
     * Overlord inside its fifteen-second memory. Mines are not
     * eyes; unfinished buildings do not detect yet. */
+  /** PvT focus target (seam, owner order 2027-01-01):
+    * nearest enemy worker, tank or bunker inside the focus
+    * radius that this blade can swing at. */
+  private def pvtFocusTarget(unit: FriendlyUnitInfo): Option[UnitInfo] = {
+    val foci = With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && unit.canAttack(e) &&
+        (e.unitClass.isWorker || Terran.SiegeTankSieged(e) || Terran.SiegeTankUnsieged(e) || Terran.Bunker(e)))
+    Maff.minBy(foci)(unit.pixelDistanceEdge(_)).filter(f => pvtFocusApplies(
+      enemyIsTerran = With.enemies.exists(_.isTerran),
+      nearestFocusTiles = unit.pixelDistanceEdge(f) * Maff.inv32))
+  }
+
   private def detectorPool(unit: FriendlyUnitInfo): Seq[UnitInfo] =
     // Global tracked detectors (review fix 2027-01-01): the
     // battle-partitioned groupVs pool missed an overlord

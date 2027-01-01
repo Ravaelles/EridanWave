@@ -122,6 +122,17 @@ class BeDarkTemplarSuite extends AnyFunSuite {
     assert( ! BeDarkTemplar.arrivedAtTerminus(distTiles = 3.0))
   }
 
+  test("in PvT a focus unit inside four tiles outranks ordinary buildings (owner order 2027-01-01)") {
+    def focus(enemyTerran: Boolean = true, nearestFocusTiles: Double = 4.0): Boolean =
+      BeDarkTemplar.pvtFocusApplies(enemyTerran, nearestFocusTiles)
+    assert(BeDarkTemplar.pvtFocusTiles == 4.0)
+    assert(focus())
+    assert(focus(nearestFocusTiles = 0.0))
+    assert( ! focus(nearestFocusTiles = 4.01))
+    assert( ! focus(enemyTerran = false))
+    assert( ! focus(nearestFocusTiles = Double.PositiveInfinity))
+  }
+
   test("the arrival latch releases only when the blade is far from its terminus again") {
     // Review fix: the latch never released, so a DT that arrived,
     // got recalled or fled home, and was re-sent to the same base
