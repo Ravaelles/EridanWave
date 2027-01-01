@@ -1434,7 +1434,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // Push<->Unstick loop at destroyed-base slots).
     val slotReached = unit.agent.station.pixel.exists(p =>
       Combat.travelArrivalApplies(unit.pixelDistanceCenter(p), stillFramesNow))
-    if ((unit.agent.forces(Forces.spacing).lengthFast > 0 || ! attacked) && ! buildingCommit && ! slotReached) {
+    if (Combat.slotPullApplies(attacked, buildingCommit, slotReached)) {
       if (settleBeforeContact) unit.agent.escalatePriority(TrafficPriorities.Shove)
       // Slot pull scales travel while settling only; ancestor weights otherwise.
       val slotWeight =
@@ -2483,6 +2483,16 @@ object Combat {
     * standing attack orders own it until the building falls. */
   def buildingCommitApplies(isBuilding: Boolean, inRangeToAttack: Boolean): Boolean =
     isBuilding && inRangeToAttack
+
+  /** Slot-pull kernel (UMS mirror trace 2027-01-01): an attack
+    * order issued this frame owns the hull - a same-frame slot
+    * move would overwrite it in Commander (last decision wins)
+    * and the volley never reaches BW (zealots alternated
+    * AttackUnit/Move every cooldown and died unswung). The pull
+    * resumes next frame; building commit and slot arrival stand
+    * it down as before. */
+  def slotPullApplies(attacked: Boolean, buildingCommit: Boolean, slotReached: Boolean): Boolean =
+    ! attacked && ! buildingCommit && ! slotReached
 
   /** Mean of per-hull distances (pure kernel for the suite):
     * empty input reads as infinitely far (no enemy known). */

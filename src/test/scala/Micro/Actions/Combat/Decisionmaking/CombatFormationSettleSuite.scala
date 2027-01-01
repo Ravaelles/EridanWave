@@ -94,6 +94,18 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! Combat.buildingCommitApplies(isBuilding = false, inRangeToAttack = false))
   }
 
+  test("an issued attack order owns the hull: no same-frame slot pull (UMS mirror trace 2027-01-01)") {
+    // ZealDrag mirror DEATHWATCH: DuelCommit->Push alternated
+    // AttackUnit/Move orders every cooldown, the slot pull
+    // overwriting the just-issued attack in Commander (last
+    // decision wins) - zealots died without swinging.
+    assert( ! Combat.slotPullApplies(attacked = true, buildingCommit = false, slotReached = false))
+    assert( ! Combat.slotPullApplies(attacked = true, buildingCommit = true, slotReached = true))
+    assert(Combat.slotPullApplies(attacked = false, buildingCommit = false, slotReached = false))
+    assert( ! Combat.slotPullApplies(attacked = false, buildingCommit = true, slotReached = false))
+    assert( ! Combat.slotPullApplies(attacked = false, buildingCommit = false, slotReached = true))
+  }
+
   test("mean distance over the pack is empty-as-infinity") {
     assert(Combat.meanDistancePx(Seq.empty) == Double.PositiveInfinity)
     assert(Combat.meanDistancePx(Seq(100.0)) == 100.0)
