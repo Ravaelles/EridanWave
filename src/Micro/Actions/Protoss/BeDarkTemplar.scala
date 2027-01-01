@@ -399,13 +399,27 @@ object BeDarkTemplar extends Action with UnitBehavior {
    * the frame the sweep dies. Total main read (ourMain throws
    * with no bases held - BeCorsair's pattern).
    */
-  private def fleeScannerSweep(unit: FriendlyUnitInfo): Boolean = {
-    val sweeps = With.units.enemy.view.filter(e =>
-      Terran.SpellScannerSweep(e) && e.alive && e.likelyStillThere)
-    val nearestTiles = sweeps
+  /** Nearest live scanner-sweep distance in edge tiles
+    * (shared by the flee leg and the Agent-level poll). */
+  private def nearestSweepTiles(unit: FriendlyUnitInfo): Double =
+    With.units.enemy.view
+      .filter(e => Terran.SpellScannerSweep(e) && e.alive && e.likelyStillThere)
       .map(sweep => unit.pixelDistanceEdge(sweep) * Maff.inv32)
       .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
-    if (!DarkTemplarEvade.scannerFleeLatched(unit.id, nearestTiles, sweeps.nonEmpty)) return false
+
+  /** Scanner latch poll (review fix): voted every Agent frame
+    * for every Dark Templar, like BeDetector's A5 latch polls -
+    * brain-dispatch skips (AlwaysAttack claims, readiness)
+    * must not freeze the latch stale. Movement still runs in
+    * fleeScannerSweep below; same-frame double votes agree. */
+  def pollScannerFlee(unit: FriendlyUnitInfo): Unit = {
+    if ( ! Protoss.DarkTemplar(unit)) return
+
+    DarkTemplarEvade.scannerFleeLatched(unit.id, nearestSweepTiles(unit))
+  }
+
+  private def fleeScannerSweep(unit: FriendlyUnitInfo): Boolean = {
+    if (!DarkTemplarEvade.scannerFleeLatched(unit.id, nearestSweepTiles(unit))) return false
 
     unit.agent.toAttack = None
     unit.agent.act("DarkTemplarScannerFlee")

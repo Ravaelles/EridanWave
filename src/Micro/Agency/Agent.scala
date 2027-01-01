@@ -173,6 +173,7 @@ class Agent(val unit: FriendlyUnitInfo) extends DestinationStack with AgencySort
     Target.stickyBuilding(unit, toAttackLast).foreach(t => toAttack = Some(t))
     // Dedicated drivers (detector/corsair) below the storm dodge,
     // above the UMS mop-up and the intent/Fight chain.
+    Micro.Actions.Protoss.BeDarkTemplar.pollScannerFlee(unit)
     if ( ! combat.tryDodge() && ! WallIn.act(unit).claimed && ! BeDetector.run(unit) && ! BeCorsair.run(unit) && ! BeScout.run(unit) && ! UmsSearch.run(unit)) unit.intent.action(unit)
     finalizeFightLabel()
     Debugging.CherryVis.CherryVis.noteBehavior(unit.id, unit.intent.action)

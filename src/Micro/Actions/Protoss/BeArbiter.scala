@@ -7,6 +7,7 @@ import Mathematics.Physics.ForceMath
 import Micro.Actions.Action
 import Micro.Actions.Combat.Maneuvering.Retreat
 import Micro.Actions.Combat.Tactics.Potshot
+import Micro.Actions.Protoss.DarkTemplar.DTAvoidCannon
 import Micro.Agency.Commander
 import Micro.Coordination.Pathing.MicroPathing
 import Micro.Heuristics.Potential
@@ -95,7 +96,20 @@ object BeArbiter extends Action {
         val nearestTiles = unit.pixelDistanceEdge(building) * Maff.inv32
         if ( ! insideStaticKeepOut(nearestTiles, woundBonusTiles)) false
         else {
-          val dest = building.pixel.project(unit.pixel, staticKeepOutTilesFor(woundBonusTiles) * 32.0).clamp(32)
+          // Ring geometry (review fix): the keep-out is an
+          // EDGE distance - the destination center sits the
+          // ring past both box halves, or the eye parks inside
+          // the gun's reach; coincident centers fall back to
+          // the safety direction.
+          val ringPx = DTAvoidCannon.circleRadiusPx(
+            staticKeepOutTilesFor(woundBonusTiles),
+            DTAvoidCannon.halfExtentPx(building),
+            DTAvoidCannon.halfExtentPx(unit))
+          val dest =
+            if (building.pixel.pixelDistance(unit.pixel) > 0)
+              building.pixel.project(unit.pixel, ringPx).clamp(32)
+            else
+              building.pixel.project(unit.agent.safety, ringPx).clamp(32)
           unit.agent.act("ArbiterAvoidStatic")
           unit.agent.decision.set(dest)
           Commander.move(unit)

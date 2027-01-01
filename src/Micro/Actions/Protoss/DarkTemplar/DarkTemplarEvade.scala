@@ -139,11 +139,18 @@ object DarkTemplarEvade {
    * this every frame (nearest sweep distance feeds entry;
    * no live sweep feeds release).
    */
-  def scannerFleeLatched(unitId: Int, nearestSweepTiles: Double, anySweepAlive: Boolean): Boolean =
+  /** Scanner release margin, in tiles past the entry ring
+    * (review fix 2027-01-01): the flee holds until the nearest
+    * sweep stands this far past ten tiles - releasing only
+    * when no sweep exists anywhere pinned the blade at home
+    * under normal late-game scan cadence. */
+  val scannerReleaseMarginTiles: Double = 2.0
+
+  def scannerFleeLatched(unitId: Int, nearestSweepTiles: Double): Boolean =
     scannerFleeing(
       unitId,
       fires    = shouldFleeScannerSweep(nearestSweepTiles),
-      releases = !anySweepAlive,
+      releases = nearestSweepTiles > scannerFleeTiles + scannerReleaseMarginTiles,
       initial  = shouldFleeScannerSweep(nearestSweepTiles))
 
   /** Pixels below which a detector owns the Templar's position. */

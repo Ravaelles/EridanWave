@@ -115,22 +115,21 @@ class DarkTemplarEvadeSuite extends AnyFunSuite {
     assert(DarkTemplarEvade.cannonExposed(Double.PositiveInfinity))
   }
 
-  test("a scanner sweep within ten tiles sends the blade home until the sweep expires (owner order 2026-12-31)") {
-    // Iron trace f9455: the blade shelled the detector building
-    // (DTDetectorBuilding) while a Scanner Sweep stood inside
-    // ten tiles - the flee now outranks every other DT leg and
-    // holds until the sweep itself is gone, so the hunt cannot
-    // re-enter the still-live reveal at the radius edge.
+  test("a scanner sweep within ten tiles sends the blade home until it clears the release band (owner order 2026-12-31, hysteresis review 2027-01-01)") {
     assert(DarkTemplarEvade.scannerFleeTiles == 10.0)
+    assert(DarkTemplarEvade.scannerReleaseMarginTiles == 2.0)
     assert(DarkTemplarEvade.shouldFleeScannerSweep(0.0))
     assert(DarkTemplarEvade.shouldFleeScannerSweep(10.0))
     assert(!DarkTemplarEvade.shouldFleeScannerSweep(10.01))
     DarkTemplarEvade.reset()
-    assert(DarkTemplarEvade.scannerFleeLatched(11, nearestSweepTiles = 9.0, anySweepAlive = true))
-    assert(DarkTemplarEvade.scannerFleeLatched(11, nearestSweepTiles = 15.0, anySweepAlive = true))
-    assert(!DarkTemplarEvade.scannerFleeLatched(11, nearestSweepTiles = Double.PositiveInfinity, anySweepAlive = false))
-    assert(!DarkTemplarEvade.scannerFleeLatched(11, nearestSweepTiles = 15.0, anySweepAlive = true))
-    assert(!DarkTemplarEvade.scannerFleeLatched(12, nearestSweepTiles = 15.0, anySweepAlive = true))
+    def latched(unitId: Int, nearestSweepTiles: Double): Boolean =
+      DarkTemplarEvade.scannerFleeLatched(unitId, nearestSweepTiles)
+    assert(latched(11, nearestSweepTiles = 9.0))
+    assert(latched(11, nearestSweepTiles = 11.0))
+    assert(latched(11, nearestSweepTiles = 12.0))
+    assert(!latched(11, nearestSweepTiles = 12.01))
+    assert(!latched(11, nearestSweepTiles = 15.0))
+    assert(!latched(12, nearestSweepTiles = 11.0))
   }
 
   test("covered targets are skipped, open ones hunt") {

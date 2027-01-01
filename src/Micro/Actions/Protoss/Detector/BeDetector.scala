@@ -233,7 +233,7 @@ object BeDetector {
     expansionAllowed(nearestThreatTilesTo(unit, dest))
 
   def run(unit: FriendlyUnitInfo): Boolean = {
-    if ( ! Protoss.Observer(unit) || ! unit.canMove || ! unit.ready) return false
+    if ( ! Protoss.Observer(unit) || ! unit.canMove || ! unit.ready || unit.loaded) return false
 
     // Latch polls at frame top (review fix A5): standoff and
     // templar-watch latches evaluate on EVERY run() call, whatever
@@ -513,8 +513,11 @@ object BeDetector {
     * mobile enemy nearest the assigned point, clamped to the
     * map; None when no mobile enemy is tracked. */
   private def scoutEnemyDest(assigned: Pixel): Option[Pixel] =
+    // Warrior pool only (review fix): workers, eggs and chaff
+    // nearest the medoid must not hijack the escort eye from
+    // the combat threats it exists to reveal.
     Maff.minBy(With.units.enemy.view.filter(e =>
-      e.alive && e.likelyStillThere && ! e.unitClass.isBuilding))(_.pixelDistanceCenter(assigned))
+      e.alive && e.likelyStillThere && e.unitClass.isWarrior && e.unitClass.attacksGround))(_.pixelDistanceCenter(assigned))
       .map(foe => scoutEnemyPost(assigned, foe.pixel).clamp(32))
 
   /** Squad scout-tile destination (seam): nearest unexplored
@@ -536,17 +539,27 @@ object BeDetector {
     } else {
       overmindSpots.get(unit.id).foreach(spot => {
         if (arrived(unit.pixelDistanceCenter(spot) * Maff.inv32)) {
-          overmindChecked((unit.id, (spot.tile.x, spot.tile.y))) = With.frame
+          // Stamp checked only when the ground is actually empty
+          // now: a unit visible at arrival is live business for
+          // the spot/scout legs, not a cleared trail (its
+          // lastSeen just advanced to this frame).
+          val occupied = With.units.enemy.exists(e =>
+            e.visible && spot.pixelDistance(e.pixel) <= unit.sightPixels)
+          if ( ! occupied) overmindChecked((unit.id, (spot.tile.x, spot.tile.y))) = With.frame
           overmindSpots.remove(unit.id)
         }
       })
       Some(overmindSpots.getOrElseUpdate(unit.id, {
+        // Trails key on the OBSERVED tile (review fix): the
+        // imagined tile drifts as prediction walks the ghost,
+        // which would key checked-memory off the checked spot.
         val trails = With.units.everEnemy.view
           .filter(e => e.lastSeen > 0 && overmindTrailEligible(
             believedAlive = e.alive,
             trailLastSeen = e.lastSeen,
-            checkedFrame = overmindChecked.getOrElse((unit.id, (e.tile.x, e.tile.y)), Int.MinValue)))
-          .map(e => (e.tile.x, e.tile.y, e.lastSeen)).toSeq
+            checkedFrame = overmindChecked.getOrElse(
+              (unit.id, (e.pixelObserved.tile.x, e.pixelObserved.tile.y)), Int.MinValue)))
+          .map(e => (e.pixelObserved.tile.x, e.pixelObserved.tile.y, e.lastSeen)).toSeq
         lastSeenSpot(trails).map { case (tx, ty) => Tile(tx, ty).center }
           .getOrElse(roamTile(roamRng.nextDouble(), roamRng.nextDouble(), With.mapTileWidth, With.mapTileHeight).center)
       }))
@@ -716,7 +729,7 @@ object BeDetector {
       .getOrElse(With.units.ours.view.filter(u => u.alive && u.unitClass.isWarrior).toSeq)
 
   private def friendlyEyes(unit: FriendlyUnitInfo): Seq[FriendlyUnitInfo] =
-    With.units.ours.view.filter(u => u.alive && Protoss.Observer(u) && u.canMove).toSeq
+    With.units.ours.view.filter(u => u.alive && Protoss.Observer(u) && u.canMove && ! u.loaded).toSeq
 
   /** Senior eye: lowest-id living observer (templar watch follows it). */
   private def isSeniorEye(unit: FriendlyUnitInfo): Boolean =
