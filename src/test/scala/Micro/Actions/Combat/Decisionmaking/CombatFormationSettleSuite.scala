@@ -666,6 +666,41 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(Math.abs(Combat.dressPercentRequired(-50.0) - 85.0) < 1e-9)
   }
 
+  test("with no enemy inside twenty tiles the dress bar drops to a third (owner order 2027-01-01)") {
+    // Iron trace f7801-10598: dragoons stood 2000+ frames at
+    // guard slots before the choke while no enemy was inside
+    // sight - dressing to 85% for a fight that is not there
+    // paralyzes the march. No enemy within twenty tiles: a
+    // third dressed is enough to move.
+    def req(asu: Double = 0.0, nearestEnemyTiles: Double = Double.PositiveInfinity): Double =
+      Combat.dressPercentRequiredFor(asu, nearestEnemyTiles)
+    assert(Combat.dressNoEnemyTiles == 20.0)
+    assert(math.abs(Combat.dressNoEnemyPercent - 100.0 / 3.0) < 1e-9)
+    assert(math.abs(req() - 100.0 / 3.0) < 1e-9)
+    assert(math.abs(req(asu = 369.0, nearestEnemyTiles = 21.0) - 100.0 / 3.0) < 1e-9)
+    assert(math.abs(req(asu = 0.0, nearestEnemyTiles = 20.0) - 85.0) < 1e-9)
+    assert(math.abs(req(asu = 100.0, nearestEnemyTiles = 10.0) - 75.0) < 1e-9)
+  }
+
+  test("a hull holding its slot deadband past the timeout advances when no enemy is near (owner order 2027-01-01)") {
+    // Iron trace f7848-10598 (2750 frames): live guard slots
+    // recompute around the pack centroid, so a dressed pack at
+    // a static station equilibrates forever - the Walk
+    // deadband had no timeout. Entry: held 240f+, no enemy
+    // within twenty tiles, forward point past the station.
+    def adv(holdFrames: Int = 240, nearestEnemyTiles: Double = Double.PositiveInfinity, forwardStationDistTiles: Double = 20.0): Boolean =
+      Combat.walkAdvanceApplies(holdFrames, nearestEnemyTiles, forwardStationDistTiles)
+    assert(Combat.walkAdvanceNoEnemyTiles == 20.0)
+    assert(Combat.walkAdvanceMinForwardTiles == 8.0)
+    assert(adv())
+    assert(adv(holdFrames = 1000))
+    assert( ! adv(holdFrames = 239))
+    assert( ! adv(nearestEnemyTiles = 20.0))
+    assert(adv(nearestEnemyTiles = 20.01))
+    assert( ! adv(forwardStationDistTiles = 8.0))
+    assert(adv(forwardStationDistTiles = 8.01))
+  }
+
   test("the pack reads dressed at the required percentile, not the median") {
     val dists = Seq(10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0)
     assert(Combat.packDressedPercentileApplies(dists, requiredPercent = 60.0, deadbandPx = 64.0))

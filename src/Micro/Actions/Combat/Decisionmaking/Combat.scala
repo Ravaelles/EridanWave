@@ -82,6 +82,14 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   private var walkAnchorFrame: Int = 0
   private var settleFramesAccum: Double = 0.0
   private var settleLastTickFrame: Int = Int.MinValue
+  // Walk-advance latch state (owner order 2027-01-01, Iron
+  // trace GAME_CFD498C0 f7848-10598: dragoons held static guard
+  // slots at a choke for 2750 frames - live slots recompute
+  // around the pack centroid, so a dressed pack equilibrates
+  // at its station and the Walk deadband had no timeout).
+  private var walkHoldStartFrame: Int = Int.MinValue
+  private var walkHoldStationPixel: Option[Pixel] = None
+  private var walkAdvanceLatched: Boolean = false
 
   protected def group                 : UnitGroup with TFriendlyUnitGroup = unit.squad.orElse(unit.friendlyTeam).getOrElse(new GenericFriendlyUnitGroup(unit))
   protected def target                : Option[UnitInfo]  = unit.agent.toAttack
@@ -216,13 +224,28 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   // AttackWalk<->WalkToSlot dressing cycles at crushing
   // advantage). Squads with fewer than three slotted warriors
   // read dressed (duels and fragments hold nothing).
+  /** Nearest tracked enemy from the squad medoid (own pixel
+    * squadless), in center tiles - the squad-uniform
+    * no-enemy read shared by the dress bar and the
+    * walk-advance latch. */
+  protected def nearestEnemyTilesNow: Double = {
+    val ref = unit.squad.flatMap(s => Combat.squadMedoid(s)).map(_.pixel).getOrElse(unit.pixel)
+    With.units.enemy.view.filter(e => e.alive && e.likelyStillThere)
+      .map(e => ref.pixelDistance(e.pixel) * Maff.inv32)
+      .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
+  }
+
   protected def packDressedNow        : Boolean = {
     val dists = unit.squad.map(s => s.units.view
       .filter(u => u.alive && u.unitClass.isWarrior)
       .flatMap(u => u.agent.station.pixel.map(p => u.pixelDistanceCenter(p))).toSeq.sorted).getOrElse(Seq.empty)
     dists.size < 3 || Combat.packDressedPercentileApplies(
       dists,
-      Combat.dressPercentRequired(Information.Battles.Army.strengthUnitsReliable),
+      // No-enemy dress bar (owner order 2027-01-01): past
+      // twenty tiles from any enemy a third dressed moves.
+      Combat.dressPercentRequiredFor(
+        Information.Battles.Army.strengthUnitsReliable,
+        nearestEnemyTilesNow),
       Combat.walkSlotDeadbandPx)
   }
   // Weaker-army hold (owner order 2026-12-28): local skim deficit
@@ -1102,6 +1125,31 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // move them, they just never log as dressing.
     val headingToSlot = ! unit.isFormationExempt &&
       unit.agent.station.pixel.exists(sp => unit.agent.destinationNext() == sp)
+    // Walk-advance equilibrium break (owner order
+    // 2027-01-01, Iron trace GAME_CFD498C0 f7848-10598:
+    // dragoons held static guard slots at the choke for
+    // 2750 frames - live slots recompute around the pack,
+    // so the deadband hold equilibrated forever). A hull
+    // holding its station past the slot timeout with no
+    // enemy inside twenty tiles latches an advance toward
+    // the enemy threat origin until contact or arrival.
+    val stationPixel = unit.agent.station.pixel
+    val atStation = headingToSlot && stationPixel.exists(sp => Combat.walkSlotHeld(unit.pixelDistanceCenter(sp)))
+    if (atStation) {
+      if (walkHoldStartFrame == Int.MinValue || ! walkHoldStationPixel.contains(stationPixel.get)) {
+        walkHoldStartFrame = With.frame
+        walkHoldStationPixel = stationPixel
+      }
+    } else if ( ! walkAdvanceLatched) {
+      walkHoldStartFrame = Int.MinValue
+    }
+    val forwardPixel = With.scouting.enemyThreatOrigin.center
+    val forwardStationDistTiles = stationPixel.map(sp => sp.pixelDistance(forwardPixel) * Maff.inv32).getOrElse(0.0)
+    val walkHoldFrames = if (walkHoldStartFrame == Int.MinValue) 0 else With.frame - walkHoldStartFrame
+    val nearestEnemyTiles = if (atStation || walkAdvanceLatched) nearestEnemyTilesNow else Double.PositiveInfinity
+    if (Combat.walkAdvanceApplies(walkHoldFrames, nearestEnemyTiles, forwardStationDistTiles)) walkAdvanceLatched = true
+    if (walkAdvanceLatched && (nearestEnemyTiles <= Combat.walkAdvanceNoEnemyTiles ||
+      unit.pixelDistanceCenter(forwardPixel) <= Combat.walkSlotDeadbandPx)) walkAdvanceLatched = false
     if (Superiority.noFormations) {
       // Crush march (owner order 2026-12-28; no-WalkToSlot gate
       // 2026-12-30 beside it): at ASU >= 600 no formation setup
@@ -1128,6 +1176,16 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       unit.agent.act("WalkPushed")
       applyForce(Forces.travel, Potential.towards(unit, unit.agent.destinationNext()))
       moveForcefully()
+    } else if (walkAdvanceLatched) {
+      unit.agent.act("WalkAdvance")
+      unit.agent.decision.set(forwardPixel)
+      if (Combat.walkNeedsTilePath(
+          destTraversable = forwardPixel.traversableBy(unit),
+          travellingPx = unit.pixelDistanceTravelling(forwardPixel),
+          centerPx = unit.pixelDistanceCenter(forwardPixel))) {
+        MicroPathing.tryMovingAlongTilePath(unit, MicroPathing.getSneakyPath(unit))
+        if (unit.ready) move()
+      } else move()
     } else if (unit.agent.destinationNext.pixel.exists(p =>
       Combat.walkNeedsTilePath(
         destTraversable = p.traversableBy(unit),
@@ -1735,6 +1793,32 @@ object Combat {
     * wait for near-total dressing, crushes barely wait. */
   def dressPercentRequired(armyStrengthUnits: Double): Double =
     math.max(10.0, 85.0 - math.sqrt(math.max(0.0, armyStrengthUnits)))
+
+  /** No-enemy dress bar (owner order 2027-01-01): past this
+    * many tiles from the nearest enemy, dressing to the
+    * scaled bar is wasted time - a third dressed moves. */
+  val dressNoEnemyTiles: Double = 20.0
+  val dressNoEnemyPercent: Double = 100.0 / 3.0
+
+  /** Dress requirement with the no-enemy read (pure numbers
+    * for the suite). */
+  def dressPercentRequiredFor(armyStrengthUnits: Double, nearestEnemyTiles: Double): Double =
+    if (nearestEnemyTiles > dressNoEnemyTiles) dressNoEnemyPercent
+    else dressPercentRequired(armyStrengthUnits)
+
+  /** Walk-advance lines (owner order 2027-01-01): the
+    * no-enemy radius above, and the minimum forward distance
+    * (station to threat origin, in tiles) worth advancing to. */
+  val walkAdvanceNoEnemyTiles: Double = 20.0
+  val walkAdvanceMinForwardTiles: Double = 8.0
+
+  /** Walk-advance entry kernel (pure numbers for the suite):
+    * station held past the slot timeout, no enemy inside
+    * twenty tiles, forward point meaningfully past the
+    * station - the three facts of the choke freeze. */
+  def walkAdvanceApplies(holdFrames: Int, nearestEnemyTiles: Double, forwardStationDistTiles: Double): Boolean =
+    holdFrames >= slotHoldMaxFrames && nearestEnemyTiles > walkAdvanceNoEnemyTiles &&
+      forwardStationDistTiles > walkAdvanceMinForwardTiles
 
   /** Percentile dressed read (pure sorted pixels for the
     * suite): the required-percentile station distance sits
