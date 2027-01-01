@@ -230,11 +230,14 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
     if (style == FormationStyleGuard && groundUnits.exists(Protoss.Reaver)) {
       Shapes.Ray(face, vanguardCentroid).map(_.tile).foreach(With.grids.formationSlots.block) // Clear path for Scarabs
     }
-    val classCount = groundUnits
+    val classCountUnsorted = groundUnits
       .groupBy(_.unitClass.baseClass)
       .map(g => (ClassSlots(g._1, g._2.size, g._2.head.formationRangePixels * Maff.inv32)))
       .toVector
-      .sortBy(_.formationRangePixels)
+    val orderedRanges = FormationStandard.arcClassOrder(
+      isGuard = style == FormationStyleGuard,
+      classCountUnsorted.map(_.formationRangePixels))
+    val classCount = classCountUnsorted.sortBy(cs => orderedRanges.indexOf(cs.formationRangePixels))
 
     val classSlotsOverlook: Map[UnitClass, Seq[Pixel]] = Map.empty /*
       if      (style == FormationStyleGuard)  overlookSlots(classCount, requireTarget = false)
@@ -499,6 +502,15 @@ object FormationStandard {
    */
   def apexPointAtRadius(anchor: Pixel, from: Pixel, radiusPx: Double): Pixel =
     anchor.radiateRadians(anchor.radiansTo(from), radiusPx)
+
+  /** Arc class order (pure numbers for the suite, owner order
+    * 2027-01-01): guard arcs place longest-range classes
+    * first (front rows at the choke mouth - dragoons hold
+    * the line, zealots behind); engage/march keeps the
+    * ancestor ascending order (melee front crescent). */
+  def arcClassOrder(isGuard: Boolean, formationRangeTiles: Seq[Double]): Seq[Double] =
+    if (isGuard) formationRangeTiles.sortBy(r => -r)
+    else formationRangeTiles.sortBy(r => r)
 
   /** Main-choke keep-out radius, in tiles (owner order
     * 2027-01-01, BetaStar trace f8023+: a guard zealot stood

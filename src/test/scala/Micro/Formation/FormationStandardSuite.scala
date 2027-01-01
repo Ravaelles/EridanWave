@@ -99,6 +99,16 @@ class FormationStandardSuite extends AnyFunSuite {
     assert(math.abs(diag.pixelDistance(center) - 128.0) < 2.0 && diag.x <= 1000)
   }
 
+  test("guard arcs place long-range classes first, engage arcs melee first (owner order 2027-01-01)") {
+    // BetaStar f8023+: zealot slots sat ahead of the dragoon
+    // line at the choke. Guard arcs hand the front rows to
+    // the longest-range classes (dragoons at the mouth,
+    // zealots behind); engage/march keeps the ancestor
+    // ascending order (melee front crescent).
+    assert(FormationStandard.arcClassOrder(isGuard = true, Seq(1.0, 6.0, 3.0)) == Seq(6.0, 3.0, 1.0))
+    assert(FormationStandard.arcClassOrder(isGuard = false, Seq(1.0, 6.0, 3.0)) == Seq(1.0, 3.0, 6.0))
+  }
+
   test("the apex sits at the exact radius on the anchor-to-pack bearing") {
     assert(FormationStandard.apexPointAtRadius(Pixel(0, 0), Pixel(320, 0), radiusPx = 320.0) == Pixel(320, 0))
     assert(FormationStandard.apexPointAtRadius(Pixel(320, 0), Pixel(0, 0), radiusPx = 320.0) == Pixel(0, 0))
