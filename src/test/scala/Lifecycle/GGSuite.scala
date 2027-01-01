@@ -9,8 +9,8 @@ class GGSuite extends AnyFunSuite {
     // Owner order 2026-12-26 (from Atlantis' GG commander): leave
     // a lost game immediately instead of computing the mop-up.
     def gg(frame: Int = Seconds(400)(), strength: Double = 8.0, workers: Int = 20,
-           enemyCombat: Int = 15, ourCombat: Int = 1): Boolean =
-      GG.ggApplies(frame, strength, workers, enemyCombat, ourCombat)
+           enemyCombat: Int = 15, ourCombat: Int = 1, ownPhotonCannons: Int = 0): Boolean =
+      GG.ggApplies(frame, strength, workers, enemyCombat, ourCombat, ownPhotonCannons)
     assert(GG.ggMinFrameSeconds == 400)
     assert(GG.ggMaxArmyStrength == 8.0)
     assert(GG.ggMinEnemyCombatUnits == 15)
@@ -30,6 +30,11 @@ class GGSuite extends AnyFunSuite {
     // own mass ceiling: combat + workers over thirty plays on
     assert( ! gg(workers = 29, ourCombat = 2, enemyCombat = 100))
     assert(gg(workers = 28, ourCombat = 2, enemyCombat = 100))
+    // Cannon veto (owner order 2027-01-01): with even one Photon
+    // Cannon standing or warping in, a crushed position plays
+    // on behind it - no GG at all.
+    assert( ! gg(ownPhotonCannons = 1))
+    assert( ! gg(workers = 0, ourCombat = 0, enemyCombat = 40, ownPhotonCannons = 3))
   }
 
   test("surrender records its crush read to the global logs (owner order 2027-01-01)") {

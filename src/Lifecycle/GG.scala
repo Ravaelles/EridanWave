@@ -1,6 +1,7 @@
 package Lifecycle
 
 import Debugging.CherryVis.CherryVis
+import ProxyBwapi.Races.Protoss
 import Performance.Tasks.TimedTask
 import Utilities.UnitFilters.{IsWarrior, IsWorker}
 import Utilities.Time.Seconds
@@ -30,13 +31,19 @@ class GG extends TimedTask {
     val reliableStrength = Information.Battles.Army.strengthReliable
     val workers = With.units.countOurs(IsWorker)
     val ourCombatUnits = With.units.countOurs(IsWarrior)
-    val gg = ! With.umsMode && With.frame >= Seconds(400)() && GG.ggApplies(
+    // Cannon veto (owner order 2027-01-01): with even one
+    // Photon Cannon standing or warping in, no GG at all -
+    // on either surrender path (any construction state counts).
+    val ownPhotonCannons = With.units.ours.count(u =>
+      u.alive && Protoss.PhotonCannon(u))
+    val gg = ownPhotonCannons == 0 && ! With.umsMode && With.frame >= Seconds(400)() && GG.ggApplies(
       frame = With.frame,
       armyStrengthReliable = reliableStrength,
       workers = workers,
       enemyCombatUnits = enemyCombatUnits,
-      ourCombatUnits = ourCombatUnits)
-    val annihilated = ! With.umsMode && ! With.configuration.humanMode &&
+      ourCombatUnits = ourCombatUnits,
+      ownPhotonCannons = ownPhotonCannons)
+    val annihilated = ownPhotonCannons == 0 && ! With.umsMode && ! With.configuration.humanMode &&
       With.configuration.enableSurrenders &&
       With.self.supplyUsed400 == 0 &&
       With.self.minerals < 50 &&
@@ -128,8 +135,9 @@ object GG {
   val ggAnnihilatedMessage: String = "GG annihilated (supply 0)"
 
   def ggApplies(frame: Int, armyStrengthReliable: Double, workers: Int,
-                enemyCombatUnits: Int, ourCombatUnits: Int): Boolean =
-    frame >= Seconds(ggMinFrameSeconds)() &&
+                enemyCombatUnits: Int, ourCombatUnits: Int, ownPhotonCannons: Int = 0): Boolean =
+    ownPhotonCannons == 0 &&
+      frame >= Seconds(ggMinFrameSeconds)() &&
       (armyStrengthReliable <= ggMaxArmyStrength || workers <= ggMaxWorkers) &&
       enemyCombatUnits >= ggMinEnemyCombatUnits &&
       ourCombatUnits * ggEnemyRatio <= enemyCombatUnits &&
