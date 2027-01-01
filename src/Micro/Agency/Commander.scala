@@ -1,7 +1,9 @@
 package Micro.Agency
 
+import Information.Geography.Chokes
 import Lifecycle.With
 import Mathematics.Maff
+import Micro.Formation.FormationStandard
 import Mathematics.Points.{Pixel, Points, Tile}
 import Micro.Coordination.Pathing.MicroPathing
 import Micro.Coordination.Pushing._
@@ -93,6 +95,18 @@ object Commander {
   // orders (wall-in legs ported 2026-12-28): same sink, explicit target.
   def attack(unit: FriendlyUnitInfo, target: UnitInfo): Unit = {
     unit.agent.toAttack = Some(target)
+    // Main-choke keep-out (owner order 2027-01-01): a defender
+    // never chases into the four-tile disk around the main
+    // choke center - walk to the ring point instead; attacks
+    // already in weapon range proceed untouched (the fight
+    // happens at the ring line, with the dragoons).
+    val chokeCenter = mainChokeCenterFor(unit)
+    if (chokeCenter.isDefined && ! unit.inRangeToAttack(target) &&
+      target.pixel.pixelDistance(chokeCenter.get) < FormationStandard.mainChokeKeepOutTiles * 32.0) {
+      move(unit, FormationStandard.mainChokeClamp(target.pixel, unit.pixel, chokeCenter.get))
+      return
+    }
+
     lazy val attackFrom = unit.agent.perch.pixel.filter(acceptableAttackFrom(unit, target, _)).getOrElse(unit.agent.choosePerch()())
 
     if (Protoss.Reaver(unit)) {
@@ -289,13 +303,30 @@ object Commander {
     to
   }
 
+  /** Main-choke defense context (owner order 2027-01-01):
+    * a hull of a defend-base squad - its destinations clamp
+    * to the keep-out ring line (far-side destinations pull
+    * back to the hull-side ring point, so a defender never
+    * crosses the choke center after a foe outside it).
+    * Attack-squad transits through the main choke are not
+    * defend-base squads and stay free. */
+  private def mainChokeCenterFor(unit: FriendlyUnitInfo): Option[Pixel] =
+    if (unit.squad.exists(_.isInstanceOf[Tactic.Squads.SquadDefendBase]))
+      Chokes.mainChoke.map(_.pixelCenter)
+    else None
+
+  private def keepOutClamp(unit: FriendlyUnitInfo, destination: Pixel): Pixel =
+    mainChokeCenterFor(unit)
+      .map(center => FormationStandard.mainChokeClamp(destination, unit.pixel, center))
+      .getOrElse(destination)
+
   def attackMove(unit: FriendlyUnitInfo): Unit = attackMove(unit, unit.agent.destinationNext())
   private def attackMove(unit: FriendlyUnitInfo, destination: Pixel): Unit = {
     unit.agent.setRideGoal(destination)
     leadFollower(unit, attackMove(_, destination))
     unit.agent.tryingToMove = unit.pixelDistanceCenter(destination) > tryingToMoveThreshold
     if (unit.unready) return
-    val to = adjustDestination(unit, destination, remember = true)
+    val to = adjustDestination(unit, keepOutClamp(unit, destination), remember = true)
     if (autoUnburrowUnlessLurkerInRangeOf(unit, to)) return
     // Auto-acquiring a target changes AttackMove to AttackUnit; retain the original movement goal.
     val alreadyAttackMovingThere = (unit.order == Orders.AttackMove && unit.orderTargetPixel.exists(_.pixelDistance(to) < 128)) || (
@@ -324,7 +355,7 @@ object Commander {
   // (wall-in legs ported 2026-12-28): same sink, explicit destination.
   def move(unit: FriendlyUnitInfo, destination: Pixel): Unit = {
     // Adjust even while unready: transport coordination below still needs the destination.
-    val to = adjustDestination(unit, destination, remember = unit.ready)
+    val to = adjustDestination(unit, keepOutClamp(unit, destination), remember = unit.ready)
     unit.agent.setRideGoal(to)
     leadFollower(unit, move(_, to))
     unit.agent.tryingToMove = unit.pixelDistanceCenter(to) > tryingToMoveThreshold

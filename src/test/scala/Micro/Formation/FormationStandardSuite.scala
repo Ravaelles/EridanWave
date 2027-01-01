@@ -77,6 +77,28 @@ class FormationStandardSuite extends AnyFunSuite {
     assert( ! FormationStandard.rectBlocked(64, 64, 0, 32, (_, _) => true))
   }
 
+  test("main-choke destinations clamp out of the four-tile keep-out ring (owner order 2027-01-01)") {
+    // BetaStar trace f8023+: a guard zealot at the main choke
+    // center (0 tiles) while dragoons held ~5 tiles out - the
+    // keep-out clamp projects any destination inside the ring
+    // radially out to four tiles on the hull's own side;
+    // destinations at/past the ring pass through untouched
+    // (transit crossings keep crossing).
+    val center = Pixel(1000, 1000)
+    val unitWest = Pixel(700, 1000)
+    assert(FormationStandard.mainChokeKeepOutTiles == 4.0)
+    assert(FormationStandard.mainChokeClamp(Pixel(1000, 1000), unitWest, center) == Pixel(872, 1000))
+    assert(FormationStandard.mainChokeClamp(Pixel(1100, 1000), unitWest, center) == Pixel(872, 1000))
+    // Far-side destinations clamp to the unit-side ring too:
+    // a defender chasing a foe OUTSIDE the disk still crosses
+    // the center to reach it - the line holds at the ring.
+    assert(FormationStandard.mainChokeClamp(Pixel(1200, 1000), unitWest, center) == Pixel(872, 1000))
+    assert(FormationStandard.mainChokeClamp(Pixel(700, 1000), unitWest, center) == Pixel(700, 1000))
+    assert(FormationStandard.mainChokeClamp(Pixel(872, 1000), unitWest, center) == Pixel(872, 1000))
+    val diag = FormationStandard.mainChokeClamp(Pixel(1050, 1050), unitWest, center)
+    assert(math.abs(diag.pixelDistance(center) - 128.0) < 2.0 && diag.x <= 1000)
+  }
+
   test("the apex sits at the exact radius on the anchor-to-pack bearing") {
     assert(FormationStandard.apexPointAtRadius(Pixel(0, 0), Pixel(320, 0), radiusPx = 320.0) == Pixel(320, 0))
     assert(FormationStandard.apexPointAtRadius(Pixel(320, 0), Pixel(0, 0), radiusPx = 320.0) == Pixel(0, 0))

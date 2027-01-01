@@ -491,6 +491,32 @@ object FormationStandard {
   def apexPointAtRadius(anchor: Pixel, from: Pixel, radiusPx: Double): Pixel =
     anchor.radiateRadians(anchor.radiansTo(from), radiusPx)
 
+  /** Main-choke keep-out radius, in tiles (owner order
+    * 2027-01-01, BetaStar trace f8023+: a guard zealot stood
+    * at the choke center while dragoons held five tiles out):
+    * defenders at the main choke never destination inside
+    * this of its center. */
+  val mainChokeKeepOutTiles: Double = 4.0
+
+  /** Keep-out clamp (pure pixels for the suite): a destination
+    * on the far side of the center from the hull - inside the
+    * ring or beyond it - pulls back to the ring point on the
+    * hull's own side (a defender chasing a foe outside the
+    * disk still crosses the center to reach it); destinations
+    * on the hull's own side at/past the ring pass through
+    * untouched. */
+  def mainChokeClamp(dest: Pixel, unitPixel: Pixel, chokeCenter: Pixel): Pixel = {
+    val ringPx = mainChokeKeepOutTiles * 32.0
+    val destVecX = dest.x - chokeCenter.x
+    val destVecY = dest.y - chokeCenter.y
+    val unitVecX = unitPixel.x - chokeCenter.x
+    val unitVecY = unitPixel.y - chokeCenter.y
+    val ownSidePastRing = dest.pixelDistance(chokeCenter) >= ringPx &&
+      destVecX * unitVecX + destVecY * unitVecY >= 0
+    if (ownSidePastRing) dest
+    else chokeCenter.project(unitPixel, ringPx)
+  }
+
   /** Rect-vs-blocked-tiles (pure numbers for the suite): whether
     * the half-open pixel rect [x0,x1)x[y0,y1) overlaps any tile
     * the predicate marks blocked. Floor division (negative coords
