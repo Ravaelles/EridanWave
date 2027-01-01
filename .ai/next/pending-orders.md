@@ -17,17 +17,6 @@ the 2026-12-31 review-fix series, commits ac6335ce2..f850fbf72).
    this. (Worker lifetime cap live-proven in the same games:
    61 and 64 distinct Probes ever seen, cap 65.)
 
-2. **Walk-advance latch live trigger** - kernel + seam shipped
-   (0c5b73c88 + follow-ups, owner order 2027-01-01, Iron trace
-   GAME_CFD498C0 f7848-10598: 2750f at static guard slots).
-   Two post-fix Iron verification games had no freeze
-   recurrence (max dragoon Walk spans 477f/412f) and zero
-   WalkAdvance acts, so the entry path (240f station-stable
-   hold, no enemy <=20t of medoid, threat origin past the
-   station) is kernel-pinned only. First game where a pack
-   equilibrates at static slots again closes it - watch for
-   WalkAdvance acts breaking the span.
-
 3. **PvPWallIn live trigger** - priority fix shipped
    (1baaedef9, owner order 2027-01-01, BetaStar trace
    GAME_381329B0: zero wall acts in a whole game at a live
@@ -36,6 +25,11 @@ the 2026-12-31 review-fix series, commits ac6335ce2..f850fbf72).
    PvPWall acts there is plausibly correct, not proof.
    Closes when a walled BetaStar game shows PvPWall*
    verdicts claiming frames ahead of PvpFarWithdraw.
+
+Closed 2027-01-01: walk-advance latch live trigger
+(BetaStar trace GAME_0B2B9D05: WalkAdvance acts fired -
+equilibrium break reached live; the 2750f choke freeze
+shape from GAME_CFD498C0 has not recurred since).
 
 Closed 2027-01-01: carrier must-attack / widened vuln
 trigger (Iron trace GAME_CFD498C0: 9 carriers fielded, every
