@@ -4,6 +4,25 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class ArmyStrengthSuite extends AnyFunSuite {
 
+  test("local combat eval pools read fifteen tiles straight-line (owner order 2027-01-01)") {
+    // BetaStar trace f7306: CE:1.00 while two enemy zealots
+    // stood in a straight line inside fifteen tiles - the
+    // battle-partition pools excluded them (ground distance
+    // past fifteen across the cliff), so localFoe read zero
+    // and score() returned the even sentinel. The pools now
+    // read global tracked units inside this euclidean radius.
+    assert(ArmyStrength.localCombatEvalRadiusPx == 480.0)
+    // The 10v5 case (BetaStar f9334: whole pack CE:1.00):
+    // subjective sums are dragoon 250 vs zealot 125 - ten
+    // dragoons against five zealots is a 4.0 local read, not
+    // parity. Parity by value (1 dragoon vs 2 zealots) reads
+    // 1.0 honestly; an empty foe pool below the skim floor
+    // keeps the even sentinel by design.
+    assert(ArmyStrength.localCombatEval(localUs = 2500.0, localFoe = 625.0) == 4.0)
+    assert(ArmyStrength.localCombatEval(localUs = 250.0, localFoe = 250.0) == 1.0)
+    assert(ArmyStrength.localCombatEval(localUs = 2500.0, localFoe = 0.0) == 1.0)
+  }
+
   test("even strength scores a hundred") {
     assert(ArmyStrength.score(100.0, 100.0) == 100.0)
     assert(ArmyStrength.score(0.0, 0.0) == 100.0)

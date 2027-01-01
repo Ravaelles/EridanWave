@@ -39,9 +39,22 @@ object ArmyStrength {
     * labels may read display. */
   val infinityScore: Double = 600.0
 
+  /** Local combat-eval pool radius, in pixels (owner order
+    * 2027-01-01): fifteen euclidean tiles - straight-line
+    * neighbors count whether or not a ground path or battle
+    * partition admits them. */
+  val localCombatEvalRadiusPx: Double = 480.0
+
   def score(ours: Double, foe: Double): Double =
     if (foe < reliableFoeSkim) 100.0
     else math.min(100.0 * ours / foe, maximumScore)
+
+  /** Local combat eval (pure numbers for the suite, owner
+    * order 2027-01-01): the score ratio of the two local
+    * subjective pools - 1.0 at parity, 4.0 at ten dragoons
+    * (2500) against five zealots (625). */
+  def localCombatEval(localUs: Double, localFoe: Double): Double =
+    score(localUs, localFoe) / 100.0
 
   /** Peak-aware score (pure numbers for the suite): when the foe
     * skim collapses below the reliability floor AFTER a reliable
