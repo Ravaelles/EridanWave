@@ -53,6 +53,14 @@ class FormationStandardSuite extends AnyFunSuite {
     assert( ! FormationStandard.slotAdvanceCappedApplies(armyStrengthUnits = 130.1, medoidCombatEval = 1.0, squadSize = 10))
     assert( ! FormationStandard.slotAdvanceCappedApplies(armyStrengthUnits = 100.0, medoidCombatEval = 7.0, squadSize = 10))
     assert( ! FormationStandard.slotAdvanceCappedApplies(armyStrengthUnits = 100.0, medoidCombatEval = 1.0, squadSize = 9))
+    // Baseless duels (15Drag trace 2027-01-01: pack fought at
+    // 85px median station distance, slots receding at march
+    // speed): with no base the cap always arms at squad size -
+    // hulls dress on a standing carpet and the enemy closing
+    // owns first contact. Ladder armies (main held) unchanged.
+    assert(FormationStandard.slotAdvanceCappedApplies(armyStrengthUnits = 500.0, medoidCombatEval = 9.0, squadSize = 10, baseless = true))
+    assert( ! FormationStandard.slotAdvanceCappedApplies(armyStrengthUnits = 500.0, medoidCombatEval = 9.0, squadSize = 9, baseless = true))
+    assert( ! FormationStandard.slotAdvanceCappedApplies(armyStrengthUnits = 500.0, medoidCombatEval = 9.0, squadSize = 10, baseless = false))
     assert(FormationStandard.slotAdvanceCapTilesPer24 == 0.25)
     // advance budget accrues with elapsed frames: 24f buys 8px,
     // 240f buys 80px, inside budget the computed apex stands

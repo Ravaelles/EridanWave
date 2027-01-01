@@ -207,7 +207,7 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
         val living = keyUnits.view.filter(_.alive)
         val medoidEval = Maff.minBy(living)(_.pixelDistanceCenter(group.centroidGround)).map(_.combatEval()).getOrElse(1.0)
         if (FormationStandard.slotAdvanceCappedApplies(
-            Information.Battles.Army.strengthUnitsReliable, medoidEval, living.size))
+            Information.Battles.Army.strengthUnitsReliable, medoidEval, living.size, baseless = With.geography.ourBases.isEmpty))
           apex = FormationStandard.cappedApexFor(group, apex, With.frame)
       }
       FormationStandard.rememberApex(group, apex)
@@ -447,8 +447,9 @@ object FormationStandard {
   /** Slot-advance cap kernel (pure flags for the suite): a real
     * pack (floor above) whose army is not clearly ahead closes
     * at slot-creep pace instead of march pace. */
-  def slotAdvanceCappedApplies(armyStrengthUnits: Double, medoidCombatEval: Double, squadSize: Int): Boolean =
-    ArmyStrength.slowApproachApplies(armyStrengthUnits, medoidCombatEval) && squadSize >= slotAdvanceMinSquadSize
+  def slotAdvanceCappedApplies(armyStrengthUnits: Double, medoidCombatEval: Double, squadSize: Int, baseless: Boolean = false): Boolean =
+    squadSize >= slotAdvanceMinSquadSize &&
+      (baseless || ArmyStrength.slowApproachApplies(armyStrengthUnits, medoidCombatEval))
 
   /** Apex advance budget (pure pixels for the suite): the
     * computed apex may move at most capTilesPer24 tiles per
