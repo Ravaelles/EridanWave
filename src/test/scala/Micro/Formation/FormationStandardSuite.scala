@@ -130,4 +130,21 @@ class FormationStandardSuite extends AnyFunSuite {
     assert(math.abs(diagonal.pixelDistance(Pixel(0, 0)) - 500.0) < 25.0)
     assert(diagonal.x > 0 && diagonal.y > 0)
   }
+
+  test("baseless opening freeze holds the first computed anchors inside the window (15Drag trace 2027-01-01)") {
+    // Dress-check FAIL: live anchors slide stations at march
+    // speed, hulls chased the carpet through contact (85px
+    // median, 0% inside 16px). The freeze stands the first
+    // (apex, face) pair for the opening window only.
+    def frz(frame: Int = 100, cachedFrame: Int = 0, alive: Int = 15): Boolean =
+      FormationStandard.openingFreezeApplies(frame, cachedFrame, alive)
+    assert(FormationStandard.openingFreezeFrames == 240)
+    assert(FormationStandard.openingFreezeMinSquad == 8)
+    assert(frz())
+    assert(frz(frame = 239))
+    assert( ! frz(frame = 240))
+    assert( ! frz(cachedFrame = -1))
+    assert( ! frz(alive = 7))
+    assert(frz(alive = 8))
+  }
 }

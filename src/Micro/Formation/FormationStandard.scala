@@ -219,6 +219,24 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
           .flatMap(goalPathTiles.drop(_).lastOption).map(_.center)
           .getOrElse(?(style == FormationStyleDisengage, vanguardCentroid, goal))))
     }
+
+    // Opening freeze (baseless duels, owner order 2027-01-01):
+    // live apex/face recompute per frame - stations slide with
+    // both anchors and hulls chase the carpet through first
+    // contact without dressing (15Drag dress-check FAIL: 85px
+    // median at f200, 0% inside 16px). The first computed pair
+    // stands for the opening window: stations hold still,
+    // hulls converge at full speed, the closing enemy owns
+    // contact. Ladder untouched (a held base disarms it).
+    if (style == FormationStyleEngage && With.geography.ourBases.isEmpty) {
+      FormationStandard.openingFreezeFor(group, With.frame, keyUnits.count(_.alive)) match {
+        case Some((frozenApex, frozenFace)) =>
+          apex = frozenApex
+          face = frozenFace
+        case None =>
+          FormationStandard.rememberOpeningFreeze(group, With.frame, apex, face)
+      }
+    }
   }
 
   private def slotsByClass(): Map[UnitClass, Seq[Pixel]] = {
@@ -449,6 +467,41 @@ object FormationStandard {
     * at slot-creep pace instead of march pace. */
   def slotAdvanceCappedApplies(armyStrengthUnits: Double, medoidCombatEval: Double, squadSize: Int): Boolean =
     ArmyStrength.slowApproachApplies(armyStrengthUnits, medoidCombatEval) && squadSize >= slotAdvanceMinSquadSize
+
+  /** Opening-freeze window, in frames from game start (owner
+    * order 2027-01-01): baseless duel packs freeze their first
+    * computed (apex, face) anchors inside this window. */
+  val openingFreezeFrames: Int = 240
+
+  /** Minimum living squad for the opening freeze (pure kernel
+    * for the suite): duels at 8v8 scale and up dress in place;
+    * tiny packs keep live anchors. */
+  val openingFreezeMinSquad: Int = 8
+
+  /** Opening-freeze kernel (pure numbers for the suite): a
+    * cached anchor pair stands while the game is inside the
+    * opening window and the squad still fields the minimum. */
+  def openingFreezeApplies(frame: Int, cachedFrame: Int, aliveSquad: Int): Boolean =
+    cachedFrame >= 0 && frame < openingFreezeFrames && aliveSquad >= openingFreezeMinSquad
+
+  // First (apex, face) per group (identity-keyed, frame-stamped,
+  // cleared on frame-clock restart like the apex cache above).
+  private var openingFreezeGlobalFrame: Int = Int.MinValue
+  private val openingFreezeByGroup = new java.util.IdentityHashMap[FriendlyUnitGroup, (Int, Pixel, Pixel)]()
+
+  def openingFreezeFor(group: FriendlyUnitGroup, frame: Int, aliveSquad: Int): Option[(Pixel, Pixel)] = {
+    if (frame < openingFreezeGlobalFrame) openingFreezeByGroup.clear()
+    openingFreezeGlobalFrame = frame
+    Option(openingFreezeByGroup.get(group)).filter { case (cachedFrame, _, _) =>
+      openingFreezeApplies(frame, cachedFrame, aliveSquad)
+    }.map { case (_, frozenApex, frozenFace) => (frozenApex, frozenFace) }
+  }
+
+  def rememberOpeningFreeze(group: FriendlyUnitGroup, frame: Int, apex: Pixel, face: Pixel): Unit = {
+    if (frame < openingFreezeGlobalFrame) openingFreezeByGroup.clear()
+    openingFreezeGlobalFrame = frame
+    openingFreezeByGroup.put(group, (frame, apex, face))
+  }
 
   /** Apex advance budget (pure pixels for the suite): the
     * computed apex may move at most capTilesPer24 tiles per
