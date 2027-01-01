@@ -119,6 +119,20 @@ object BeDetector {
 
   def templarReleased(distTiles: Double): Boolean = distTiles > templarReleaseTiles
 
+  /** Scout standoff from the nearest enemy, in tiles (owner
+    * order 2027-01-01): the escort eye stations this far from
+    * the enemy nearest its assigned point - the detection
+    * edge on the army side of that enemy, safer than sitting
+    * on it. */
+  val scoutEnemyStandoffTiles: Double = 6.0
+
+  /** Scout post kernel (pure pixels for the suite): the point
+    * on the foe-to-assigned axis exactly the standoff from the
+    * foe (overshoots past the assigned point when the foe
+    * already stands inside the ring). */
+  def scoutEnemyPost(assigned: Pixel, foePixel: Pixel): Pixel =
+    foePixel.project(assigned, scoutEnemyStandoffTiles * 32.0)
+
   /** Scout post (pure pixels for the suite): ten past the foremost
     * hull toward the foe centroid, leashed vs Zerg. */
   def scoutPost(foremost: Pixel, foeCentroid: Pixel, packCentroid: Pixel, vsZerg: Boolean): Pixel = {
@@ -291,7 +305,22 @@ object BeDetector {
       lurkersKnown = MacroFacts.enemyHasShown(Zerg.Lurker, Zerg.LurkerEgg))
       && MonitorEscort.pick(friendlyEyes(unit)).exists(_.id == unit.id)) {
 
-      return claimPost(unit, MonitorEscort.anchor(), "ObserverEscortCentroid")
+      // Medoid anchor + enemy scout (owner order 2027-01-01,
+      // Steamhammer trace f19616/f20992): the anchor is the
+      // attack medoid (MonitorEscort.anchor), and the eye
+      // stations six tiles from the live enemy nearest that
+      // assigned point instead of sitting on the pack - its
+      // job is revealing that enemy (lurkers first), from the
+      // detection edge. No tracked foe, or a scout post inside
+      // the expansion floor of a gun, falls back to the medoid.
+      val assigned = MonitorEscort.anchor()
+      val (escortDest, escortLabel) =
+        scoutEnemyDest(assigned).filter(dest => expansionDestAllowed(unit, dest)) match {
+          case Some(dest) => (dest, "ObserverScoutEnemy")
+          case None       => (assigned, "ObserverEscortMedoid")
+        }
+
+      return claimPost(unit, escortDest, escortLabel)
     }
 
     // Overwatch diversification (owner order 2026-12-30): the
@@ -465,6 +494,14 @@ object BeDetector {
         }).exists(post => claimPost(unit, post, "ObserverOverwatch"))
     }
   }
+
+  /** Scout destination (seam): the six-tile post off the live
+    * mobile enemy nearest the assigned point, clamped to the
+    * map; None when no mobile enemy is tracked. */
+  private def scoutEnemyDest(assigned: Pixel): Option[Pixel] =
+    Maff.minBy(With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && ! e.unitClass.isBuilding))(_.pixelDistanceCenter(assigned))
+      .map(foe => scoutEnemyPost(assigned, foe.pixel).clamp(32))
 
   /** Squad scout-tile destination (seam): nearest unexplored
     * written scout tile center, if the owning squad wrote any. */

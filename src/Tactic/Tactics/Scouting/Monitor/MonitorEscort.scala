@@ -8,7 +8,7 @@ import Tactic.Tactics.TacticMonitor
 
 /** Army escort duty (ported from the old branch): one eye overhead
   * once burrowed threats are known. The monitor's pick - nearest
-  * eye to the attack anchor - glues to the centroid instead of
+  * eye to the attack anchor - glues to the medoid instead of
   * spreading or scouting; without known lurkers the forward scout
   * owns calm frames and no eye babysits the pack. */
 object MonitorEscort {
@@ -26,10 +26,16 @@ object MonitorEscort {
       .setRedoubt(With.geography.home.center)
   }
 
-  /** Army anchor: the attack squad centroid, home when it sits. */
+  /** Army anchor: the attack squad medoid (owner order
+    * 2027-01-01: the eye follows the medoid hull, not the
+    * centroid - the centroid sits where no hull stands and
+    * the escort parked on empty ground inside the pack),
+    * home when it sits. */
   def anchor(): Pixel = {
     val army = With.tactics.attackSquad
 
-    if (army.units.nonEmpty) army.centroidKey else With.geography.home.center
+    if (army.units.nonEmpty)
+      Micro.Actions.Combat.Decisionmaking.Combat.squadMedoid(army).map(_.pixel).getOrElse(army.centroidKey)
+    else With.geography.home.center
   }
 }

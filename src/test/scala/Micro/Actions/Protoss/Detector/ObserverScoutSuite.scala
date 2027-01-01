@@ -64,6 +64,28 @@ class ObserverScoutSuite extends AnyFunSuite {
     assert(BeDetector.expansionAllowed(Double.PositiveInfinity))
   }
 
+  test("the escort eye stations six tiles from the foe nearest its assigned point (owner order 2027-01-01)") {
+    // Steamhammer trace f19616/f20992: ObserverEscortCentroid
+    // parked the eye on the pack centroid - inside the army it
+    // already saw - instead of scouting the lurkers it exists
+    // to reveal. The post sits on the assigned-to-foe axis,
+    // six tiles short of the foe: detection edge, safer side.
+    assert(BeDetector.scoutEnemyStandoffTiles == 6.0)
+    // Foe twenty tiles east of the assigned point: post six
+    // tiles west of the foe.
+    val post = BeDetector.scoutEnemyPost(Pixel(0, 0), Pixel(640, 0))
+    assert(post == Pixel(640 - 192, 0))
+    // Foe already inside the standoff: the post overshoots
+    // past the assigned point to the same six-tile ring,
+    // army side of the foe.
+    val close = BeDetector.scoutEnemyPost(Pixel(0, 0), Pixel(96, 0))
+    assert(close == Pixel(96 - 192, 0))
+    // Diagonal axis preserved at the same ring distance.
+    val foe = Pixel(640, 640)
+    val diag = BeDetector.scoutEnemyPost(Pixel(0, 0), foe)
+    assert(math.abs(diag.pixelDistance(foe) - 192.0) <= 2.0)
+  }
+
   test("Spot never flies more than one tile from the nearest friendly ground unit (owner order 2026-12-27)") {
     // Crona f17653-18748: ObserverEscortCentroid -> ObserverSpot
     // pulled the eye off the army into an enemy air cloud;
