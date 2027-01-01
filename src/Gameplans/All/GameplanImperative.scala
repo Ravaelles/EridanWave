@@ -97,18 +97,20 @@ abstract class GameplanImperative extends Plan with Modal with MacroActions  {
     if (ever(Protoss.Dragoon)) upgradeContinuously(Protoss.DragoonRange)
     if (ever(Protoss.HighTemplar)) {
       upgradeContinuously(Protoss.HighTemplarEnergy)
-      get(Protoss.PsionicStorm)
+      if (haveComplete(Protoss.TemplarArchives)) get(Protoss.PsionicStorm)
     }
     if (ever(Protoss.Observer)) upgradeContinuously(Protoss.ObserverSpeed)
     if (ever(Protoss.Reaver)) upgradeContinuously(Protoss.ScarabDamage)
     if (ever(Protoss.Shuttle)) upgradeContinuously(Protoss.ShuttleSpeed)
     if (ever(Protoss.Carrier)) upgradeContinuously(Protoss.CarrierCapacity)
-    if (ever(Protoss.Corsair)) get(Protoss.DisruptionWeb)
+    if (ever(Protoss.Corsair) && haveComplete(Protoss.FleetBeacon)) get(Protoss.DisruptionWeb)
     if (ever(Protoss.Arbiter)) {
       upgradeContinuously(Protoss.ArbiterEnergy)
-      get(Protoss.CloakingField)
-      get(Protoss.Stasis)
-      get(Protoss.Recall)
+      if (haveComplete(Protoss.ArbiterTribunal)) {
+        get(Protoss.CloakingField)
+        get(Protoss.Stasis)
+        get(Protoss.Recall)
+      }
     }
     if (ever(Protoss.Carrier) || ever(Protoss.Corsair) || ever(Protoss.Scout) || ever(Protoss.Arbiter)) {
       upgradeContinuously(Protoss.AirDamage)

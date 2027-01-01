@@ -424,12 +424,12 @@ trait MacroCounting {
 
   /** Carrier pump cap (pure numbers for the suite): the desired
     * total of complete Carriers is capped at two-thirds of the
-    * live Dragoon count (floor), however many were requested.
-    * The live carrier count rides along for the seam's reads;
-    * the cap itself is a total, so a request at or below it
-    * needs no new hulls once that many stand. */
-  def carrierPumpCapMaximum(carriersComplete: Int, dragoonsComplete: Int, requestedMaximum: Int): Int =
-    math.min(requestedMaximum, math.max(0, dragoonsComplete) * carrierDragoonRatioNumerator / carrierDragoonRatioDenominator)
+    * fielded Dragoon count (floor; the seam feeds extant -
+    * complete plus in-training - so a carrier transition never
+    * deadlocks on dragoons still warping in), however many
+    * were requested. */
+  def carrierPumpCapMaximum(dragoonsCount: Int, requestedMaximum: Int): Int =
+    math.min(requestedMaximum, math.max(0, dragoonsCount) * carrierDragoonRatioNumerator / carrierDragoonRatioDenominator)
 
   /** Lifetime worker line (owner order 2026-12-31): never more
     * than this many workers completed in a whole game (the
@@ -444,23 +444,53 @@ trait MacroCounting {
     * roster already past it (a UMS start) never grows further
     * and dead workers are not replaced past the budget. */
   def workerPumpCapMaximum(requestedMaximum: Int, workersEverComplete: Int, workersLiveComplete: Int): Int =
-    math.min(
+    // Over-cap rosters (a UMS start past the line) read as a
+    // flat live cap instead of ratcheting down with deaths.
+    if (workersEverComplete > maximumWorkersEver) math.min(requestedMaximum, maximumWorkersEver)
+    else math.min(
       requestedMaximum,
       math.min(
         maximumWorkersEver,
         workersLiveComplete + math.max(0, maximumWorkersEver - workersEverComplete)))
 
-  /** Production-cap seam (owner orders 2026-12-31): caps a
-    * desired total for the two gated classes - Carriers by the
-    * dragoon ratio, workers (any race) by the lifetime line -
-    * and passes every other class through untouched. Applied
-    * at every production entry (Pump, MacroActions.get,
-    * BuildOnce) so one-off requests cannot bypass the pumps. */
+  // PvP observer-cap lift latch (review fix): once supply
+  // passes the PvP window or a third Dark Templar has shown,
+  // the one-Observer cap stays lifted for the rest of the
+  // game instead of strobing with the live DT count.
+  private val pvpObserverLiftLatch = new Latch
+
+  /** Production-cap seam (owner orders 2026-12-31, review
+    * fixes 2027-01-01): caps a desired total for the gated
+    * classes - Observers by the observer caps (general +
+    * latched PvP window), Carriers by the dragoon ratio
+    * (extant count; UMS-exempt - preset compositions are not
+    * macro transitions), workers (any race) by the lifetime
+    * line on the monotonic ProductionHistory ledger (morph-
+    * consumed drones keep eating budget) - and passes every
+    * other class through untouched. Applied at every
+    * production entry (Pump, MacroActions.get, BuildOnce) so
+    * one-off requests cannot bypass the pumps. */
   def productionCappedQuantity(unitClass: UnitClass, requestedQuantity: Int): Int =
-    if (unitClass == Protoss.Carrier)
-      carrierPumpCapMaximum(unitsComplete(Protoss.Carrier), unitsComplete(Protoss.Dragoon), requestedQuantity)
+    if (unitClass == Protoss.Observer) {
+      val supply = With.self.supplyUsed200
+      val dtCount = With.units.enemy.count(e =>
+        e.alive && e.likelyStillThere && Protoss.DarkTemplar(e))
+      val lifted = pvpObserverLiftLatch(0,
+        fires = supply > pvpObserverCapMaxSupply || dtCount > pvpObserverCapMaxDarkTemplars,
+        releases = false,
+        initial = false)
+      if (lifted) observerPumpCapMaximum(supply, enemyShownCloakedThreat, requestedQuantity)
+      else observerPumpCapMaximum(
+        supply, enemyShownCloakedThreat, requestedQuantity,
+        enemyIsProtoss = With.enemies.exists(_.isProtoss),
+        enemyDarkTemplarCount = dtCount)
+    }
+    else if (unitClass == Protoss.Carrier) {
+      if (With.umsMode) requestedQuantity
+      else carrierPumpCapMaximum(With.macroCounts.oursExtant(Protoss.Dragoon), requestedQuantity)
+    }
     else if (unitClass.isWorker)
-      workerPumpCapMaximum(requestedQuantity, unitsEverComplete(unitClass), unitsComplete(unitClass))
+      workerPumpCapMaximum(requestedQuantity, With.productionHistory.doneAllTime(unitClass), unitsComplete(unitClass))
     else requestedQuantity
 
   def enemyHydralisksLikely: Boolean = {

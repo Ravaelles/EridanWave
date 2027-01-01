@@ -32,6 +32,12 @@ import ProxyBwapi.UnitInfo.FriendlyUnitInfo
  * - overwhelmingAdvantage / strongAdvantage: forced-fight
  *   seams (kernels in ArmyStrength, memos in PvZFightGate).
  *
+ * The rich ladder (three distinct rungs, do not conflating
+ * them): richMineralBan (>=1000 banked minerals alone) kills
+ * formations only; JudgmentModifiers.retreatScale==0
+ * (>=1500 alone, or >=1000 with 150+ supply) zeroes the
+ * retreat bar; richArmyHold (>=190 supply AND >=1200
+ * minerals) forbids retreat outright as a hard decide.
  * Vintages ride the reliability-floored reads everywhere
  * except the rich-mineral ban (banked minerals are exact).
  * Strength math itself stays single-homed in ArmyStrength /

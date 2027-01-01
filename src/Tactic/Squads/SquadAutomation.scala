@@ -124,13 +124,18 @@ object SquadAutomation {
     })
   }
 
-  def getReturn(unit: FriendlyUnitInfo, squad: Squad, defaultReturn: Option[Pixel] = None): Pixel = squad
-    .formations
-    .find(f => f.style == FormationStyleGuard || f.style == FormationStyleDisengage)
-    .filter(_.placements.contains(unit))
-    .map(_.placements(unit))
-    .orElse(defaultReturn)
-    .getOrElse(squad.homeConsensus)
+  def getReturn(unit: FriendlyUnitInfo, squad: Squad, defaultReturn: Option[Pixel] = None): Pixel = {
+    // Rich-bank blanket (owner order 2027-01-01): at 1000+
+    // minerals redoubt destinations never read formation
+    // placements either - home/default return instead.
+    val placed =
+      if (Micro.Actions.Combat.Decisionmaking.Superiority.richMineralBan) None
+      else squad.formations
+        .find(f => f.style == FormationStyleGuard || f.style == FormationStyleDisengage)
+        .filter(_.placements.contains(unit))
+        .map(_.placements(unit))
+    placed.orElse(defaultReturn).getOrElse(squad.homeConsensus)
+  }
 
   def getTravel(unit: FriendlyUnitInfo, squad: Squad, defaultReturn: Option[Pixel] = None): Pixel =
     ?(squad.hasGround, None, Some(squad.vicinity))

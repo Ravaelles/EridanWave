@@ -37,14 +37,9 @@ object Pump {
     // Carrier ratio + lifetime worker caps (owner orders
     // 2026-12-31) ride the same choke - see
     // MacroCounting.productionCappedQuantity.
-    val cappedMaximumTotal =
-      if (unitClass == Protoss.Observer)
-        MacroFacts.observerPumpCapMaximum(
-          With.self.supplyUsed200, MacroFacts.enemyShownCloakedThreat, maximumTotal,
-          enemyIsProtoss = With.enemies.exists(_.isProtoss),
-          enemyDarkTemplarCount = With.units.enemy.count(e =>
-            e.alive && e.likelyStillThere && Protoss.DarkTemplar(e)))
-      else MacroFacts.productionCappedQuantity(unitClass, maximumTotal)
+    // Observer caps folded into productionCappedQuantity
+    // (review fix: get/BuildOnce entries share the one seam).
+    val cappedMaximumTotal = MacroFacts.productionCappedQuantity(unitClass, maximumTotal)
 
     lazy val builders = With.macroCounts.oursExtant(builderClass)
     lazy val hatches  = With.macroCounts.oursExtant(Zerg.Hatchery)

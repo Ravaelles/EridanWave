@@ -330,19 +330,17 @@ class MacroCountingSuite extends AnyFunSuite {
   }
 
   test("carriers never outgrow two per three dragoons (owner order 2026-12-31)") {
-    def cap(carriers: Int = 0, dragoons: Int = 3, requested: Int = 400): Int =
-      MacroFacts.carrierPumpCapMaximum(carriers, dragoons, requested)
+    def cap(dragoons: Int = 3, requested: Int = 400): Int =
+      MacroFacts.carrierPumpCapMaximum(dragoons, requested)
     assert(MacroFacts.carrierDragoonRatioNumerator == 2)
     assert(MacroFacts.carrierDragoonRatioDenominator == 3)
     assert(cap() == 2)
     assert(cap(dragoons = 0) == 0)
     assert(cap(dragoons = 1) == 0)
     assert(cap(dragoons = 2) == 1)
-    assert(cap(carriers = 2, dragoons = 3) == 2)
-    assert(cap(carriers = 5, dragoons = 10) == 6)
-    assert(cap(carriers = 3, dragoons = 3) == 2)
-    assert(cap(carriers = 0, dragoons = 30, requested = 4) == 4)
-    assert(cap(carriers = 0, dragoons = 30, requested = 8) == 8)
+    assert(cap(dragoons = 10) == 6)
+    assert(cap(dragoons = 30, requested = 4) == 4)
+    assert(cap(dragoons = 30, requested = 8) == 8)
   }
 
   test("never more than sixty-five workers ever produced in a game (owner order 2026-12-31)") {
@@ -357,9 +355,12 @@ class MacroCountingSuite extends AnyFunSuite {
     assert(cap(ever = 65, live = 40) == 40)
     assert(cap(ever = 50, live = 40) == 55)
     assert(cap(requested = 70, ever = 50, live = 40) == 55)
-    // a roster already past the line (e.g. a UMS start) never
-    // grows further, and the live total never exceeds 65 either
-    assert(cap(ever = 70, live = 60) == 60)
+    // a roster already past the line (e.g. a UMS start) reads
+    // as a flat live cap of 65 (review fix: deaths no longer
+    // ratchet the desired total below 65 forever) - and the
+    // live total never exceeds 65 either
+    assert(cap(ever = 70, live = 60) == 65)
+    assert(cap(ever = 70, live = 70) == 65)
     assert(cap(ever = 0, live = 4) == 65)
     assert(cap(ever = 20, live = 20) == 65)
   }
