@@ -17,8 +17,8 @@ class ZealotKiteAwaySuite extends AnyFunSuite {
     // range steps off - numbers do not matter, the step-off
     // IS the trade cycle (swing, step, swing).
     def kite(isZealot: Boolean = true, shieldWound: Int = 1, cooldownLeft: Int = 7,
-             zergMeleeInRange: Boolean = true): Boolean =
-      ZealotKiteAway.zealotKiteAwayApplies(isZealot, shieldWound, cooldownLeft, zergMeleeInRange)
+             zergMeleeInRange: Boolean = true, enemyOutruns: Boolean = false): Boolean =
+      ZealotKiteAway.zealotKiteAwayApplies(isZealot, shieldWound, cooldownLeft, zergMeleeInRange, enemyOutruns)
     assert(ZealotKiteAway.minShieldWound == 1)
     assert(ZealotKiteAway.minCooldownLeft == 7)
     assert(kite())
@@ -31,5 +31,12 @@ class ZealotKiteAwaySuite extends AnyFunSuite {
     assert( ! kite(zergMeleeInRange = false))
     // scope: our zealots only
     assert( ! kite(isZealot = false))
+    // Outrun stand-down (UMS basics 2027-01-01, 2Zeal_v_LingUp
+    // k0/l2): a step-off pays only when it breaks contact - a
+    // strictly faster ling never loses the zealot, so the step
+    // just donates re-approach frames (unupgraded zealots died
+    // unswung). At equal speed (ladder speed zealots) the
+    // step-off stands unchanged.
+    assert( ! kite(enemyOutruns = true))
   }
 }
