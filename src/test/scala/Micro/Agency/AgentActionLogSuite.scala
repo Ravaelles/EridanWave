@@ -114,6 +114,7 @@ class AgentActionLogSuite extends AnyFunSuite {
     assert(p("MoveToTerminus") == "MARCH")
     assert(p("MoveMarch") == "MARCH")
     assert(p("Fight/WalkToSlot") == "GO_TO_SLOT")
+    assert(p("Fight(Yes)/Engage/MoveToSlot") == "GO_TO_SLOT")
     assert(p("Fight/WalkYield") == "REGROUP")
   }
 

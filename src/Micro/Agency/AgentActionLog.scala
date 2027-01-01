@@ -63,6 +63,7 @@ object AgentActionLog {
       case "RallyToPack" | "Assemble" | "Reposition" | "MeleeLeash" | "WalkYield" => "REGROUP"
       case "Retreat" | "Fallback" | "Flee" | "Dodge"                            => "RETREAT"
       case "Walk" | "Move" | "Travel"                                           => "MARCH"
+      case _ if tail.endsWith("ToSlot")                                       => "GO_TO_SLOT"
       // Concrete Dodge/Walk/Move legs (owner order 2027-01-01):
       // the case-named legs group by their family prefix.
       case _ if tail.startsWith("Dodge")                                        => "RETREAT"

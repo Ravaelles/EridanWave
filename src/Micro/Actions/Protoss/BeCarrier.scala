@@ -89,11 +89,16 @@ object BeCarrier extends Action {
           // Attack with impunity - buildings in weapon range
           // are attacked even at a negative margin (owner
           // order 2026-12-31: close Missile Turrets were
-          // circled forever instead of shelled): the turret
-          // trades through the leash-open retreat below only
-          // when the target is a unit, not a structure.
+          // circled forever instead of shelled), but only when
+          // the margin-driving threat IS the building itself
+          // (review fix): guns behind the turret still open
+          // the leash below.
           } else if (interceptorSafetyMargin > 0 ||
-            (target.get.unitClass.isBuilding && unit.inRangeToAttack(target.get))) {
+            (target.get.unitClass.isBuilding && unit.inRangeToAttack(target.get) &&
+              Maff.min(unit.matchups.threats.filter(threat =>
+                ! Protoss.Carrier(threat) && threat.id != target.get.id)
+                .map(threat => threat.pixelsToGetInRange(unit) - 8 * 32))
+                .getOrElse(LightYear().toDouble) > 0)) {
             unit.agent.act("CarrierAttack")
             Commander.attack(unit)
 

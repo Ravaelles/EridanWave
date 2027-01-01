@@ -61,9 +61,9 @@ pids=()
 leg_sessions=()
 leg_defeats=()
 launch_leg() {
-  local display="$1" slug="$2"
-  local session_file="$PLAYAS_DIR/local-ladder-session-$RUN_TAG-$slug.log"
-  local defeats_file="$PLAYAS_DIR/local-ladder-defeats-$RUN_TAG-$slug.log"
+  local display="$1" slug="$2" idx="$3"
+  local session_file="$PLAYAS_DIR/local-ladder-session-$RUN_TAG-$slug-$idx.log"
+  local defeats_file="$PLAYAS_DIR/local-ladder-defeats-$RUN_TAG-$slug-$idx.log"
   # Fresh-leg guarantee: this run's files start absent even if
   # a same-pid name somehow survives from an aborted launch.
   rm -f "$session_file" "$defeats_file"
@@ -139,12 +139,14 @@ else
 fi
 
 first=1
+leg_index=0
 for display in "${bots[@]}"; do
   if [ "$first" -eq 0 ]; then sleep "$STAGGER_SECS"; fi
   first=0
   slug="$(printf '%s' "$display" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9')"
   if [ -z "$slug" ]; then slug="bot"; fi
-  launch_leg "$display" "$slug"
+  leg_index=$(( leg_index + 1 ))
+  launch_leg "$display" "$slug" "$leg_index"
 done
 
 for pid in "${pids[@]}"; do

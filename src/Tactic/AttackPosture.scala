@@ -62,9 +62,16 @@ object AttackPosture {
     * always Fight - label only, consensus keeps its reads. */
   val engagingPvTMinArmyStrengthUnits: Double = 140.0
 
+  /** Engaging-PvT hull floor (review fix): display ASU reads
+    * the 600 sentinel against an unscouted foe from the first
+    * pair of dragoons - below this fielded army the Fight
+    * label (and empty-squad unmask) means nothing. */
+  val engagingPvTMinCombatUnits: Int = 10
+
   /** Engaging-PvT read (pure flags/numbers for the suite). */
-  def engagingPvTApplies(enemyIsTerran: Boolean, armyStrengthUnits: Double): Boolean =
-    enemyIsTerran && armyStrengthUnits >= engagingPvTMinArmyStrengthUnits
+  def engagingPvTApplies(enemyIsTerran: Boolean, armyStrengthUnits: Double, combatUnits: Int): Boolean =
+    enemyIsTerran && armyStrengthUnits >= engagingPvTMinArmyStrengthUnits &&
+      combatUnits >= engagingPvTMinCombatUnits
 
   /** Posture mapping (pure kernel for the suite): no squad at all
     * regroups, whatever the army-wide signals say (review fix - an

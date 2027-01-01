@@ -168,14 +168,16 @@ class AttackPostureSuite extends AnyFunSuite {
     // overwhelming slot (Fight unconditional, reason
     // EngagingPvT when no stronger sub-signal fired).
     assert(AttackPosture.engagingPvTMinArmyStrengthUnits == 140.0)
-    assert(AttackPosture.engagingPvTApplies(enemyIsTerran = true, armyStrengthUnits = 140.0))
-    assert(AttackPosture.engagingPvTApplies(enemyIsTerran = true, armyStrengthUnits = 999.0))
-    assert( ! AttackPosture.engagingPvTApplies(enemyIsTerran = true, armyStrengthUnits = 139.9))
-    assert( ! AttackPosture.engagingPvTApplies(enemyIsTerran = false, armyStrengthUnits = 500.0))
+    assert(AttackPosture.engagingPvTMinCombatUnits == 10)
+    assert( ! AttackPosture.engagingPvTApplies(enemyIsTerran = true, armyStrengthUnits = 600.0, combatUnits = 9))
+    assert(AttackPosture.engagingPvTApplies(enemyIsTerran = true, armyStrengthUnits = 140.0, combatUnits = 20))
+    assert(AttackPosture.engagingPvTApplies(enemyIsTerran = true, armyStrengthUnits = 999.0, combatUnits = 20))
+    assert( ! AttackPosture.engagingPvTApplies(enemyIsTerran = true, armyStrengthUnits = 139.9, combatUnits = 20))
+    assert( ! AttackPosture.engagingPvTApplies(enemyIsTerran = false, armyStrengthUnits = 500.0, combatUnits = 20))
     val reason = AttackPosture.overwhelmingReason(
       dtPressure = false, pvpAdvantage = false, strongAdvantage = false,
       overwhelmingAdvantage = false, forcedFight = false,
-      engagingPvT = AttackPosture.engagingPvTApplies(enemyIsTerran = true, armyStrengthUnits = 150.0),
+      engagingPvT = AttackPosture.engagingPvTApplies(enemyIsTerran = true, armyStrengthUnits = 150.0, combatUnits = 20),
       armyStrengthUnits = 150)
     assert(reason == "EngagingPvT(ASU:150)")
     assert(AttackPosture.of(mode = Some(AttackModes.ContainArmy), fightConsensus = false, engaged01 = 0.0, overwhelming = reason.nonEmpty) == "Fight")

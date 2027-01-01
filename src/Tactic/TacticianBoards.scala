@@ -94,7 +94,8 @@ object TacticianBoards {
       // 140+ against Terran always postures Fight.
       val engagingPvT = AttackPosture.engagingPvTApplies(
         enemyIsTerran = With.enemies.exists(_.isTerran),
-        armyStrengthUnits = displayASU)
+        armyStrengthUnits = displayASU,
+        combatUnits = PvZFightGate.combatUnits)
       val overwhelmingReason = AttackPosture.overwhelmingReason(
         dtPressure = dtPressure,
         pvpAdvantage = pvpAdvantage,
