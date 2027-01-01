@@ -24,6 +24,15 @@
   scbw pool, stdout carries only result+tally lines, defeats
   persist for `--rematch`/`--losing`, dashboard rows + trend PNGs
   recorded per match. Long-running: launch in background.
+- Agent match launches ALWAYS go through `scripts/sbi.sh [BOT ...]`
+  (or `ladder.sh --opponent`) - never the per-bot wrappers
+  (Steamhammer.sh/IronBot.sh/...) directly: the wrappers bypass
+  ladder.sh recording entirely, so those matches never land in
+  dashboard/data/history.jsonl and are invisible in the
+  dashboard's Ladder mode (kind=ladder rows only; smoke matches
+  are kind=ums and show in UMS mode). Owner view: dashboard
+  "Ladder bots" toggle; trashed rows hide via localStorage
+  (Restore button unhides).
 - Series presets: `bash scripts/sbi.sh [BOT ...]` (launcher-dir
   wrappers S+B+I.sh / S+B+I+M.sh / S+B.sh / S+B+C.sh / C+B+H.sh /
   MONSTER_CRONA.sh / TERMINUS+DRAGON.sh delegate here; no-arg
