@@ -90,6 +90,8 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   private var walkHoldStartFrame: Int = Int.MinValue
   private var walkHoldStationPixel: Option[Pixel] = None
   private var walkAdvanceLatched: Boolean = false
+  private var walkLastEvalFrame: Int = Int.MinValue
+  private var walkAdvanceSquad: Option[Tactic.Squads.Squad] = None
 
   protected def group                 : UnitGroup with TFriendlyUnitGroup = unit.squad.orElse(unit.friendlyTeam).getOrElse(new GenericFriendlyUnitGroup(unit))
   protected def target                : Option[UnitInfo]  = unit.agent.toAttack
@@ -238,18 +240,33 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   /** Narrow-choke hold seam (owner order 2027-01-01): the
     * nearest choke edge to this hull, its diameter, and
     * whether `beyond` sits across its center from the hull. */
-  protected def narrowChokeHoldNow(beyond: Pixel): Boolean =
-    Maff.minBy(With.geography.edges.view)(e => unit.pixelDistanceCenter(e.pixelCenter)).exists(choke => {
+  protected def narrowChokeHoldNow(beyond: Pixel): Boolean = {
+    if (unit.flying) return false
+
+    val medoidEval = unit.squad.flatMap(s => Combat.squadMedoid(s)).map(_.combatEval()).getOrElse(unit.combatEval())
+    // Any narrow edge inside the hold radius counts (not just
+    // the nearest - a wide nearest choke must not mask a
+    // narrow one beside it); "beyond" reads on the edge's own
+    // axis toward this hull's zone, radial as fallback.
+    With.geography.edges.view.exists(choke => {
       val center = choke.pixelCenter
+      val distTiles = unit.pixelDistanceCenter(center) * Maff.inv32
+      val toward = choke.pixelTowards(unit.zone)
+      val axisX = toward.x - center.x
+      val axisY = toward.y - center.y
       val beyondChoke =
-        (beyond.x - center.x) * (unit.pixel.x - center.x) +
-          (beyond.y - center.y) * (unit.pixel.y - center.y) < 0
+        if (axisX != 0 || axisY != 0)
+          (beyond.x - center.x) * axisX + (beyond.y - center.y) * axisY < 0
+        else
+          (beyond.x - center.x) * (unit.pixel.x - center.x) +
+            (beyond.y - center.y) * (unit.pixel.y - center.y) < 0
       Combat.narrowChokeHoldApplies(
         chokeDiameterTiles = choke.diameterPixels * Maff.inv32,
-        distToChokeCenterTiles = unit.pixelDistanceCenter(center) * Maff.inv32,
-        combatEval = unit.combatEval(),
+        distToChokeCenterTiles = distTiles,
+        combatEval = medoidEval,
         destBeyondChoke = beyondChoke)
     })
+  }
 
   protected def packDressedNow        : Boolean = {
     val dists = unit.squad.map(s => s.units.view
@@ -541,7 +558,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       // standoff branch above shouldFight kept selecting Flee.
       // holdsGround already blocked the latch flips; the fresh
       // standoff selection was the remaining hole.
-      else  if (FightOrFlee.staticStandoffLatched(unit) && ! FightOrFlee.holdsGround(unit)) Flee
+      else  if (! FightOrFlee.holdsGround(unit) && FightOrFlee.staticStandoffLatched(unit)) Flee
       else  if (unit.agent.shouldFight && target.isDefined)         Fight
       else  if (FightOrFlee.committedToStatic(unit))               Fight
       else  if (FightOrFlee.suicideVsBuilding(unit))               Fight
@@ -919,8 +936,9 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
             isZealot = Protoss.Zealot(unit),
             shieldWound = unit.shieldWound))) false
         else {
-          val enemyPx = Maff.minBy(unit.matchups.threats)(unit.pixelDistanceEdge(_))
-            .map(_.pixel).getOrElse(With.scouting.enemyThreatOrigin.center)
+          val enemyPx =
+            if (unit.matchups.threats.nonEmpty) Maff.centroid(unit.matchups.threats.view.map(_.pixel).toSeq)
+            else With.scouting.enemyThreatOrigin.center
           val dest = Combat.meleeLeashDest(dragoon.pixel, unit.pixel, enemyPx, Combat.meleeLeashHoldTiles)
           unit.agent.act("MeleeLeash")
           unit.agent.decision.set(dest.traversiblePixel(unit).clamp(32))
@@ -1163,6 +1181,18 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // the enemy threat origin until contact or arrival.
     val stationPixel = unit.agent.station.pixel
     val atStation = headingToSlot && stationPixel.exists(sp => unit.pixelDistanceCenter(sp) <= 96.0)
+    // Gap reset (review fix): technique absences (Fight/Flee
+    // episodes) must not count toward the hold clock - mirror
+    // slotHoldUntilContactNow's >1-frame gap reset.
+    if (walkLastEvalFrame != Int.MinValue && With.frame - walkLastEvalFrame > 1 &&
+      ! walkAdvanceLatched) walkHoldStartFrame = Int.MinValue
+    walkLastEvalFrame = With.frame
+    // Squad change clears a stale latch (the advance was
+    // latched for the previous squad's terminus/slots).
+    if (walkAdvanceLatched && ! walkAdvanceSquad.contains(unit.squad.orNull)) {
+      walkAdvanceLatched = false
+      walkHoldStartFrame = Int.MinValue
+    }
     if (atStation) {
       // Slot jitter tolerance: placements recompute each tick
       // and wander a few pixels - only a station that truly
@@ -1179,7 +1209,14 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     val forwardStationDistTiles = stationPixel.map(sp => sp.pixelDistance(forwardPixel) * Maff.inv32).getOrElse(0.0)
     val walkHoldFrames = if (walkHoldStartFrame == Int.MinValue) 0 else With.frame - walkHoldStartFrame
     val nearestEnemyTiles = if (atStation || walkAdvanceLatched) nearestEnemyTilesNow else Double.PositiveInfinity
-    if (Combat.walkAdvanceApplies(walkHoldFrames, nearestEnemyTiles, forwardStationDistTiles)) walkAdvanceLatched = true
+    // Narrow-choke priority (review fix): the newer choke-hold
+    // rule outranks the advance - never latch through a narrow
+    // choke the hold rule is guarding this frame.
+    if (Combat.walkAdvanceApplies(walkHoldFrames, nearestEnemyTiles, forwardStationDistTiles) &&
+      ! narrowChokeHoldNow(forwardPixel)) {
+      walkAdvanceLatched = true
+      walkAdvanceSquad = unit.squad
+    }
     if (walkAdvanceLatched && (nearestEnemyTiles <= Combat.walkAdvanceNoEnemyTiles ||
       unit.pixelDistanceCenter(forwardPixel) <= Combat.walkSlotDeadbandPx)) walkAdvanceLatched = false
     if (Superiority.noFormations) {
