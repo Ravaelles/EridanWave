@@ -829,4 +829,33 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! Combat.walkSlotMarchApplies(
       atDestination = true, stillFrames = 500, deadbandPx = 0.0))
   }
+
+  test("hold until contact: no contact, no exemption - the pack dresses (owner order 2027-01-02 fourth pass)") {
+    // 15Drag diagnosis: hulls charged out of spawn scatter
+    // before contact because Fight selection (shouldFight +
+    // target) outranked slot dressing - the formation never
+    // stood. New top writer: until SOMEONE fights (enemy in
+    // weapon reach or pack engaged), formation hulls walk
+    // slots - except overwhelming advantage (8x) and no
+    // enemy in sight at all (scouting/marching stands).
+    def hold(hasFormation: Boolean = true, enemyInSight: Boolean = true,
+             contact: Boolean = false, overwhelming: Boolean = false,
+             formationSkip: Boolean = false, localOutmatch: Boolean = false,
+             canMove: Boolean = true): Boolean =
+      Combat.holdUntilContactApplies(hasFormation, enemyInSight, contact, overwhelming, formationSkip, localOutmatch, canMove)
+    assert(hold())
+    // contact releases: enemy weapon in reach / pack engaged
+    assert( ! hold(contact = true))
+    // overwhelming (8x) skips dressing entirely
+    assert( ! hold(overwhelming = true))
+    // no enemy in sight: scouting/marching is not dressing
+    assert( ! hold(enemyInSight = false))
+    // formation-skip verdicts (crush/rich/strong) stand down
+    assert( ! hold(formationSkip = true))
+    // locally outmatched hulls keep their retreat judgment
+    assert( ! hold(localOutmatch = true))
+    // no formation, immobile hulls never hold
+    assert( ! hold(hasFormation = false))
+    assert( ! hold(canMove = false))
+  }
 }

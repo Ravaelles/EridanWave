@@ -517,6 +517,23 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
 
     technique =
             if ( ! unit.canMove)                                    Fight
+      // Hold until contact (owner order 2027-01-02 fourth
+      // pass, 15Drag diagnosis): the formation writer outranks
+      // Fight selection until somebody fights - enemy weapon
+      // reach or pack-engaged latch IS the contact signal; the
+      // opening dressing window below still owns the first
+      // three seconds when the foe is unseen. Overwhelming
+      // advantage and formation-skip verdicts stand it down
+      // (the two-writer rule: fight-writers above, formation
+      // writer last-but-one, march writers below).
+      else  if (Combat.holdUntilContactApplies(
+          hasFormation = unit.formationEngage.isDefined,
+          enemyInSight = unit.matchups.enemies.nonEmpty,
+          contact = target.exists(unit.inRangeToAttack) || unit.matchups.threatsInRange.nonEmpty || unit.agent.packEngagedLatched,
+          overwhelming = Superiority.overwhelmingAdvantage,
+          formationSkip = Superiority.formationSkip,
+          locallyOutmatched = localOutmatchApplies,
+          canMove = unit.canMove))          Walk
       // Opening dressing window (owner order 2026-12-28,
       // 15Drag_v_16Drag temp-log: slots teleport ~150px at the
       // enemy-mean face flip (~f25) and then recede at pack speed
@@ -1921,6 +1938,21 @@ object Combat {
     * dress-walk (review fix): the window sits above Flee
     * selection, and a fragment being overrun must regroup now,
     * not walk slots toward the guns for three seconds. */
+  /** Hold-until-contact kernel (pure flags for the suite,
+    * owner order 2027-01-02 fourth pass): a formation hull
+    * with an enemy in sight but NO contact yet (nothing in
+    * weapon reach, pack not engaged) dresses to slots - outranking
+    * shouldFight charges that dragged hulls out of spawn scatter
+    * (15Drag: pack hit the foe undressed at 212px median).
+    * Exceptions: overwhelming advantage (8x), formation-skip
+    * verdicts (crush/rich/strong), locally outmatched (retreat
+    * judgment owns the hull), and no-enemy-in-sight (scouting
+    * marches are not dressing). */
+  def holdUntilContactApplies(hasFormation: Boolean, enemyInSight: Boolean, contact: Boolean,
+                              overwhelming: Boolean, formationSkip: Boolean,
+                              locallyOutmatched: Boolean, canMove: Boolean): Boolean =
+    hasFormation && enemyInSight && ! contact && ! overwhelming && ! formationSkip && ! locallyOutmatched && canMove
+
   def dressingWindowApplies(frame: Int, hasFormation: Boolean, packEngagedLatched: Boolean, targetInRange: Boolean, locallyOutmatched: Boolean,
                             packDressed: Boolean, stateBasedHold: Boolean): Boolean =
     hasFormation && ! packEngagedLatched && ! targetInRange && ! locallyOutmatched &&
