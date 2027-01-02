@@ -72,4 +72,18 @@ class SuperioritySuite extends AnyFunSuite {
     assert( ! never(displayAsu = 600.0))
     assert( ! never(displayAsu = 100.0))
   }
+
+  test("one formation-skip seam: every skip exception in one place (owner order 2027-01-02 third pass)") {
+    // The slot-skip exceptions (crush formation, rich bank,
+    // strong advantage) used to be OR-ed ad hoc at five Combat
+    // gates, each drifting from the others. FormationSkip is
+    // THE verdict every slot gate reads; new skip reasons join
+    // here only.
+    def skip(noFormations: Boolean = false, strong: Boolean = false): Boolean =
+      Superiority.formationSkipApplies(noFormations, strong)
+    assert( ! skip())
+    assert(skip(noFormations = true))
+    assert(skip(strong = true))
+    assert(skip(noFormations = true, strong = true))
+  }
 }
