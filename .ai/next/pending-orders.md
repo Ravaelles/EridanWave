@@ -45,6 +45,21 @@ the 2026-12-31 review-fix series, commits ac6335ce2..f850fbf72).
    across reps (k21 wins vs k10-18 losses) - variance or
    edge discipline, same family.
 
+6. **15Drag residual station teleports** - apex velocity cap
+   0.05 t/f shipped (d787a161d, owner order 2027-01-02) and
+   15v16 now wins drawn games (k16/l4-7), but the station
+   meter still reads p99 145px/f jumps in the opening: the
+   FREEZE (670158120) holds anchors baseless yet slot pixels
+   still jump, so the residual source is assignment churn or
+   arc rebuild variance, not apex travel. Loyalty-hold assign
+   (a89e5ec08) was tried and reverted (5b97c0d71): hulls
+   stuck to stale slots, dress and kills both fell. Next
+   probe: per-frame station-velocity split by freeze-active
+   vs not, and whether arcSlots (ring rows, first-fit walks)
+   re-deals geometry per rebuild. Dress-check median varies
+   30-126px across identical-jar runs - variance dominates
+   single readings; judge on kills over >=4 reps.
+
 Closed 2027-01-01: walk-advance latch live trigger
 (BetaStar trace GAME_0B2B9D05: WalkAdvance acts fired -
 equilibrium break reached live; the 2750f choke freeze
