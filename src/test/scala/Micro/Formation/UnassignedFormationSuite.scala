@@ -235,4 +235,32 @@ class UnassignedFormationSuite extends AnyFunSuite {
     assert(UnassignedFormation.assign(Seq(Pixel(0, 0)), Seq.empty, Seq.empty, tangent = true).isEmpty)
     assert(UnassignedFormation.assign(Seq.empty, Seq(Pixel(0, 0)), Seq.empty, tangent = true).isEmpty)
   }
+
+  test("slot loyalty hysteresis: the previous slot holds until it is far (owner order 2027-01-02)") {
+    // 15Drag station-jump meter: p99 station velocity still
+    // 140-206px/frame after the apex cap - the arc rebuilds
+    // slightly differently every frame and the greedy assign
+    // re-deals slots to hulls each rebuild (loyalty only a
+    // -1024px^2 nudge inside 96px), so stations teleport hull
+    // to hull. The previous slot now HOLDS while it still
+    // exists in the produced set and the hull stands inside
+    // the hysteresis band; fresh assignment runs for the rest.
+    assert(UnassignedFormation.slotLoyaltyHoldPx == 128.0)
+    // hold: previous slot present, hull near it
+    assert(UnassignedFormation.slotLoyaltyHolds(
+      previousSlotPx = Some(Pixel(100, 0)), producedSlots = Seq(Pixel(100, 0), Pixel(500, 0)),
+      hullPx = Pixel(210, 0)))
+    // hull walked out of the band: release (fresh assign may move it)
+    assert( ! UnassignedFormation.slotLoyaltyHolds(
+      previousSlotPx = Some(Pixel(100, 0)), producedSlots = Seq(Pixel(100, 0), Pixel(500, 0)),
+      hullPx = Pixel(300, 0)))
+    // previous slot no longer produced (arc moved on): release
+    assert( ! UnassignedFormation.slotLoyaltyHolds(
+      previousSlotPx = Some(Pixel(100, 0)), producedSlots = Seq(Pixel(500, 0)),
+      hullPx = Pixel(110, 0)))
+    // no previous slot: fresh assignment owns it
+    assert( ! UnassignedFormation.slotLoyaltyHolds(
+      previousSlotPx = None, producedSlots = Seq(Pixel(100, 0)),
+      hullPx = Pixel(100, 0)))
+  }
 }
