@@ -1262,7 +1262,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       if (Combat.walkNeedsTilePath(
           destTraversable = forwardPixel.traversableBy(unit),
           travellingPx = unit.pixelDistanceTravelling(forwardPixel),
-          centerPx = unit.pixelDistanceCenter(forwardPixel))) {
+          centerPx = unit.pixelDistanceCenter(forwardPixel)) &&
+          ! Combat.dtHealthyDirectApplies(
+            isDarkTemplar = Protoss.DarkTemplar(unit),
+            shieldHealthy = unit.shieldHealthy,
+            destTraversable = forwardPixel.traversableBy(unit),
+            travellingPx = unit.pixelDistanceTravelling(forwardPixel),
+            centerPx = unit.pixelDistanceCenter(forwardPixel))) {
         MicroPathing.tryMovingAlongTilePath(unit, MicroPathing.getSneakyPath(unit))
         if (unit.ready) move()
       } else move()
@@ -1278,7 +1284,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       Combat.walkNeedsTilePath(
         destTraversable = p.traversableBy(unit),
         travellingPx = unit.pixelDistanceTravelling(p),
-        centerPx = unit.pixelDistanceCenter(p)))) {
+        centerPx = unit.pixelDistanceCenter(p)) &&
+        ! Combat.dtHealthyDirectApplies(
+          isDarkTemplar = Protoss.DarkTemplar(unit),
+          shieldHealthy = unit.shieldHealthy,
+          destTraversable = p.traversableBy(unit),
+          travellingPx = unit.pixelDistanceTravelling(p),
+          centerPx = unit.pixelDistanceCenter(p)))) {
       // Terrain barrier (owner order 2026-12-27, Crona formation
       // crawl): straight BW move orders wedge the pack against
       // mineral/cliff edges for thousands of frames - route via
@@ -1894,6 +1906,16 @@ object Combat {
     * than two tiles past center distance. */
   def walkNeedsTilePath(destTraversable: Boolean, travellingPx: Double, centerPx: Double): Boolean =
     ! destTraversable || travellingPx > centerPx + 64.0
+
+  /** Healthy-DT direct-line kernel (pure flags for the suite,
+    * owner order 2027-01-02): a Dark Templar at full shields
+    * (unit.shieldHealthy) never takes a modified path - the
+    * barrier routing (WalkTilePath waypoint reshape) stands
+    * down and the direct move owns the hull. Wounded DTs and
+    * every other hull keep the barrier verdict. */
+  def dtHealthyDirectApplies(isDarkTemplar: Boolean, shieldHealthy: Boolean,
+                             destTraversable: Boolean, travellingPx: Double, centerPx: Double): Boolean =
+    isDarkTemplar && shieldHealthy
 
   /** Slot deadband for walk() (pure pixels for the suite; owner
     * order 2026-12-27, Crona formation crawl: live slots creep

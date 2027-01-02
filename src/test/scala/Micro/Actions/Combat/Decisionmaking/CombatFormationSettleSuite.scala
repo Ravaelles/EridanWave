@@ -829,4 +829,23 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! Combat.walkSlotMarchApplies(
       atDestination = true, stillFrames = 500, deadbandPx = 0.0))
   }
+
+  test("a shield-healthy Dark Templar never takes a modified path (owner order 2027-01-02)") {
+    // Owner order: DT with full shields (dt.shieldHealthy) walks
+    // the direct line - no WalkTilePath waypoint reshaping, no
+    // sneaky-path detours. The barrier routing exists for the
+    // pack crawl; a healthy blade outruns barriers on its own
+    // line and a reshaped path only advertises it. Kernel:
+    // healthy DT never needs the tile path, whatever the barrier.
+    def tp(isDT: Boolean = true, healthy: Boolean = true,
+           destTraversable: Boolean = false, travellingPx: Double = 9999.0,
+           centerPx: Double = 0.0): Boolean =
+      Combat.dtHealthyDirectApplies(isDT, healthy, destTraversable, travellingPx, centerPx)
+    assert(tp())
+    assert(tp(destTraversable = true, travellingPx = 10.0, centerPx = 10.0))
+    // wounded (any shield missing): barrier routing as before
+    assert( ! tp(healthy = false))
+    // other hulls: unchanged walkNeedsTilePath verdict
+    assert( ! tp(isDT = false))
+  }
 }
