@@ -1290,6 +1290,17 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       unit.agent.act(if (headingToSlot) "WalkToSlot" else "WalkTilePath")
       MicroPathing.tryMovingAlongTilePath(unit, MicroPathing.getSneakyPath(unit))
       if (unit.ready) move()
+    } else if (unit.agent.destinationNext.pixel.exists(p => Combat.walkSlotMarchApplies(
+        atDestination = Combat.walkSlotHeld(unit.pixelDistanceCenter(p)),
+        stillFrames = stillFramesNow,
+        deadbandPx = unit.pixelDistanceCenter(p)))) {
+      // Walk slot-march (owner order 2027-01-02, Sunkens4 timer
+      // defeat): parked still at the destination past the stall
+      // line - the WalkHold<->WalkToSlot equilibrium at a
+      // station that never arrives. March the tile path to the
+      // terminus instead; dressing resumes on arrival.
+      unit.agent.act("WalkSlotMarch")
+      move()
     } else if (unit.agent.destinationNext.pixel.exists(p => Combat.walkSlotHeld(unit.pixelDistanceCenter(p)))) {
       // Destination deadband (owner order 2026-12-27): at/near the
       // live destination (any stack level - Station slot usually,
@@ -2553,6 +2564,19 @@ object Combat {
     * terminus on the tile path instead of slot-pulling. */
   def deadForceApplies(forceSumSquared: Double): Boolean =
     forceSumSquared < deadForceFloor * deadForceFloor
+
+  /** Walk slot-march stall line, in frames (owner order
+    * 2027-01-02): hull parked still at its destination this
+    * long is in the WalkHold<->WalkToSlot equilibrium (timer
+    * defeats at wrecked bases) - march instead. */
+  val walkSlotMarchFrames: Int = 192
+
+  /** Walk slot-march kernel (pure flags/numbers for the suite):
+    * at destination (inside the deadband), still past the
+    * stall line, and the destination is not the hull's own
+    * pixel (a genuine hold-at-self never marches). */
+  def walkSlotMarchApplies(atDestination: Boolean, stillFrames: Int, deadbandPx: Double): Boolean =
+    atDestination && stillFrames >= walkSlotMarchFrames && deadbandPx > 0.0
 
   /** No-foe march band, in edge tiles (owner order 2027-01-02):
     * inside this of every living enemy weapon there is nothing

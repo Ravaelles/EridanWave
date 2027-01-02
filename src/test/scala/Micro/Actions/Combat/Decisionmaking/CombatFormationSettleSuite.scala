@@ -811,4 +811,22 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // nonpositive reads as dead (no pull at all)
     assert(Combat.deadForceApplies(forceSumSquared = -1.0))
   }
+
+  test("walk slot-hold marches when the destination is dead (owner order 2027-01-02)") {
+    // Sunkens4 timer-defeat focus log: WalkHold<->WalkToSlot
+    // oscillation - hull parked inside the destination
+    // deadband of a station that never arrives (slot inside
+    // rubble / occupancy churn), hold <-> re-walk forever.
+    // A destination the hull cannot close on (still frames
+    // past the stall line at deadband distance) marches to
+    // the terminus instead of holding the equilibrium.
+    assert(Combat.walkSlotMarchApplies(
+      atDestination = true, stillFrames = 192, deadbandPx = 64.0))
+    assert( ! Combat.walkSlotMarchApplies(
+      atDestination = true, stillFrames = 191, deadbandPx = 64.0))
+    assert( ! Combat.walkSlotMarchApplies(
+      atDestination = false, stillFrames = 500, deadbandPx = 64.0))
+    assert( ! Combat.walkSlotMarchApplies(
+      atDestination = true, stillFrames = 500, deadbandPx = 0.0))
+  }
 }
