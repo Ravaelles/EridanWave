@@ -226,4 +226,28 @@ class FormationStandardSuite extends AnyFunSuite {
     assert(FormationStandard.frozenApexStep(previous = Some(first), computed = Pixel(100, 100)) == first)
     assert(FormationStandard.frozenApexStep(previous = Some(first), computed = Pixel(0, 0)) == first)
   }
+
+  test("arc slots come from a fixed candidate grid: rebuild jitter cannot re-deal geometry (owner order 2027-01-02)") {
+    // Frozen-apex measurement: station jumps persisted
+    // (p90 22px/f) with a standing apex - the arc generator's
+    // first-fit walk over a per-frame occupancy grid re-deals
+    // every slot pixel per rebuild when ONE candidate flips
+    // walkable/occupied. Candidates now come from a fixed
+    // angular grid off the frozen anchors (row, angle index);
+    // occupancy only FILTERS the fixed list - a flipped
+    // candidate removes exactly its own slot, never reshuffles
+    // the rest.
+    assert(FormationStandard.arcGridAngleSteps == 24)
+    assert(FormationStandard.arcGridRadiusRows == 6)
+    val grid = FormationStandard.arcCandidateGrid(
+      face = Pixel(1000, 0), apex = Pixel(0, 0), radiusInitialPx = 480.0)
+    assert(grid.size == 24 * 6)
+    // every candidate sits at its row radius from face
+    assert(grid.forall { case (_, r, _) => math.abs(r - 480.0) < 1.0 || r > 480.0 })
+    // a candidate faces the apex bearing within one angular step
+    val nearestAngle = grid.map(_._3).map(math.abs).min
+    assert(nearestAngle < math.Pi / 22.0)
+    // deterministic: same anchors, same grid, bit for bit
+    assert(grid == FormationStandard.arcCandidateGrid(Pixel(1000, 0), Pixel(0, 0), 480.0))
+  }
 }

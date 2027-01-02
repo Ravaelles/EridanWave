@@ -350,71 +350,42 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
     * Positions formation slots by tracing an arc around the goal, centered at the apex.
     */
   private def arcSlots(toFace: Pixel, classSlots: Vector[ClassSlots], radiusInitial: Double, mineralPixels: Seq[Pixel] = Seq.empty): Map[UnitClass, Seq[Pixel]] = {
-    var unitClass       = Terran.Marine
-    var angleIncrement  = 0d
-    val angleCenter     = toFace.radiansToSlow(apex)
-    val radiusIncrement = 4d
-    var radius          = radiusInitial - radiusIncrement
-    var rowSlot         = -1
-    var slotsEvaluated  = 0
-    var haltNegative    = false
-    var haltPositive    = false
-    var arcZone: Zone   = null
-    def nextRow(): Boolean = {
-      radius          += radiusIncrement
-      angleIncrement  = radiusIncrement / radius
-      rowSlot         = -1
-      haltNegative    = false
-      haltPositive    = false
-      true
-    }
-    nextRow()
-
-    // Why can't Scala just have break statements like a normal language
-    var i = 0
-    while (i < classSlots.length) {
-      unitClass = classSlots(i).unitClass.baseClass
-      var j = 0
-      while (j < classSlots(i).slots) {
-        var proceed = true
-        while (proceed) {
-          slotsEvaluated += 1
-          if (slotsEvaluated > 10000) {
-            proceed = false
-          } else {
-            rowSlot += 1
-            val s = if (Maff.mod2(rowSlot) == 0) 1 else -1
-            val m = s * Maff.div2(rowSlot)
-            val angleDelta = angleIncrement * m
-            proceed =
-              if (angleDelta > Maff.halfPi) {
-                nextRow()
-              } else if (s < 0 && haltNegative) {
-                true
-              } else if (s > 0 && haltPositive) {
-                true
-              } else {
-                val p = toFace.radiateRadians(angleCenter + angleDelta, radius)
-                if (rowSlot == 0) { arcZone = p.zone }
-                if (p.walkable) {
-                  // Mineral keep-out (owner order 2027-01-01): candidates inside 1.1 tiles of a mineral center are rejected pre-registration, never clamped post-placement.
-                  p.altitude < minAltitude || p.tile.enemyRangeGround > maxThreat || guardGeometry.exists(g => ! g.covered(p)) || slotBlockedByBuilding(p, unitClass) || mineralPixels.exists(m => p.pixelDistance(m) < FormationStandard.retreatMineralKeepOutTiles * 32.0) || ! With.grids.formationSlots.tryPlace(unitClass, p)
-                } else if ( ! p.walkableTerrain && p.zone != arcZone) {
-                  haltNegative ||= s < 0
-                  haltPositive ||= s > 0
-                  ! haltNegative || ! haltPositive || nextRow()
-                } else {
-                  true
-                }
-            }
-          }
-        }
-        j += 1
+    // Deterministic candidate grid (owner order 2027-01-02):
+    // candidates come from the fixed grid off the (frozen)
+    // anchors; the per-frame occupancy grid only FILTERS them
+    // (a flipped candidate removes exactly its own slot) -
+    // the old first-fit walk re-dealt every slot pixel per
+    // rebuild when one candidate flipped, teleporting stations
+    // hull-to-hull at p90 22px/f even with a standing apex.
+    val candidates = FormationStandard.arcCandidateGrid(toFace, apex, radiusInitial)
+    var placedByClass = Map.empty[UnitClass, scala.collection.mutable.ArrayBuffer[Pixel]]
+    def tryTake(unitClass: UnitClass, p: Pixel): Boolean = {
+      val blocked =
+        p.altitude < minAltitude || p.tile.enemyRangeGround > maxThreat ||
+          guardGeometry.exists(g => ! g.covered(p)) ||
+          slotBlockedByBuilding(p, unitClass) ||
+          mineralPixels.exists(m => p.pixelDistance(m) < FormationStandard.retreatMineralKeepOutTiles * 32.0) ||
+          ! p.walkable ||
+          ! With.grids.formationSlots.tryPlace(unitClass, p)
+      if (blocked) false
+      else {
+        val all = placedByClass.getOrElse(unitClass, scala.collection.mutable.ArrayBuffer.empty[Pixel])
+        all += p
+        placedByClass += unitClass -> all
+        true
       }
-      i += 1
     }
-
-    With.grids.formationSlots.placed.groupBy(_._1).map(p => (p._1, p._2.map(_._2)))
+    var cursor = 0
+    classSlots.foreach { cs =>
+      val unitClass = cs.unitClass.baseClass
+      var taken = 0
+      while (taken < cs.slots && cursor < candidates.size) {
+        val (p, _, _) = candidates(cursor)
+        cursor += 1
+        if (tryTake(unitClass, p)) taken += 1
+      }
+    }
+    placedByClass.map { case (cls, pixels) => cls -> pixels.toSeq }
   }
 
   override def renderMap(): Unit = {
@@ -640,6 +611,30 @@ object FormationStandard {
    */
   def apexPointAtRadius(anchor: Pixel, from: Pixel, radiusPx: Double): Pixel =
     anchor.radiateRadians(anchor.radiansTo(from), radiusPx)
+
+  /** Arc candidate grid dimensions (owner order 2027-01-02):
+    * fixed angular steps across the +-90 degree fan and fixed
+    * radius rows out from the initial radius. */
+  val arcGridAngleSteps: Int = 24
+  val arcGridRadiusRows: Int = 6
+
+  /** Arc candidate grid kernel (pure pixels for the suite):
+    * deterministic (row, angle, radius) candidates radiating
+    * from face around the apex bearing - identical anchors
+    * always produce the identical list, so occupancy filtering
+    * can only remove slots, never re-deal the geometry. */
+  def arcCandidateGrid(face: Pixel, apex: Pixel, radiusInitialPx: Double): Seq[(Pixel, Double, Double)] = {
+    val center = face.radiansToSlow(apex)
+    val halfFan = math.Pi / 2.0
+    (0 until arcGridRadiusRows).flatMap { row =>
+      val radius = radiusInitialPx + row * 32.0
+      (0 until arcGridAngleSteps).map { step =>
+        val frac = if (arcGridAngleSteps <= 1) 0.0 else step.toDouble / (arcGridAngleSteps - 1)
+        val angleDelta = -halfFan + 2.0 * halfFan * frac
+        (face.radiateRadians(center + angleDelta, radius), radius, angleDelta)
+      }
+    }
+  }
 
   /** Mineral keep-out for retreat destinations and slots, in
     * edge tiles (owner order 2027-01-01): destinations and
