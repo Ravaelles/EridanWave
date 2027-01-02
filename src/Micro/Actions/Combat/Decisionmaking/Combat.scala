@@ -1434,7 +1434,19 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // Push<->Unstick loop at destroyed-base slots).
     val slotReached = unit.agent.station.pixel.exists(p =>
       Combat.travelArrivalApplies(unit.pixelDistanceCenter(p), stillFramesNow))
-    if (Combat.slotPullApplies(attacked, buildingCommit, slotReached)) {
+    val nearestEnemyTiles = Maff.minBy(unit.matchups.enemies)(e => unit.pixelDistanceEdge(e.pixel))
+      .map(unit.pixelDistanceEdge(_) * Mathematics.Maff.inv32).getOrElse(Double.PositiveInfinity)
+    if (Combat.pushMarchApplies(nearestEnemyTiles)) {
+      // No-foe march (owner order 2027-01-02, Iron trace
+      // f15902-16221): in a wrecked base the slot pull aims at
+      // a station inside rubble - forces sum to ~0, hull
+      // shuffles in place, Unstick only stops it, Push resumes.
+      // Nothing to dress against: march the tile path to the
+      // pack terminus (move() owns pathing around rubble) and
+      // let the slot pull resume when a foe actually appears.
+      unit.agent.act("PushMarch")
+      move()
+    } else if (Combat.slotPullApplies(attacked, buildingCommit, slotReached)) {
       if (settleBeforeContact) unit.agent.escalatePriority(TrafficPriorities.Shove)
       // Slot pull scales travel while settling only; ancestor weights otherwise.
       val slotWeight =
@@ -2516,6 +2528,19 @@ object Combat {
     * it down as before. */
   def slotPullApplies(attacked: Boolean, buildingCommit: Boolean, slotReached: Boolean): Boolean =
     ! attacked && ! buildingCommit && ! slotReached
+
+  /** No-foe march band, in edge tiles (owner order 2027-01-02):
+    * inside this of every living enemy weapon there is nothing
+    * to dress against - the slot pull stands down. */
+  val pushMarchNoFoeTiles: Double = 12.0
+
+  /** No-foe march kernel (pure numbers for the suite): slot
+    * pull does NOT apply when no living enemy stands inside
+    * the band - travelToStation marches to the terminus on
+    * the tile path instead of grinding forces inside rubble
+    * (Push<->Unstick loops at wrecked bases, trace f15902). */
+  def pushMarchApplies(nearestEnemyTiles: Double): Boolean =
+    nearestEnemyTiles <= pushMarchNoFoeTiles
 
   /** Mean of per-hull distances (pure kernel for the suite):
     * empty input reads as infinitely far (no enemy known). */

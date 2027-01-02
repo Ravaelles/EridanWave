@@ -218,4 +218,18 @@ class FormationStandardSuite extends AnyFunSuite {
     assert(FormationStandard.arcRadiusInitialPx(dressRadiusPx = 704.0) == 704.0)
     assert(FormationStandard.arcRadiusInitialPx(dressRadiusPx = 0.0) == 480.0)
   }
+
+  test("no foe in reach: the slot pull marches to the pack terminus instead of grinding (owner order 2027-01-02)") {
+    // Iron trace f15902-16221: zealots in a wrecked enemy base
+    // cycled Push<->Unstick for 300+ frames - slot pull aimed
+    // at a station inside rubble (forces sum ~0, moveForcefully
+    // shuffles in place), Unstick only stops, Push resumes.
+    // With no attackable foe within the no-foe band the hull
+    // marches the tile path to the pack terminus instead.
+    assert(Micro.Actions.Combat.Decisionmaking.Combat.pushMarchNoFoeTiles == 12.0)
+    assert(Micro.Actions.Combat.Decisionmaking.Combat.pushMarchApplies(nearestEnemyTiles = 12.0))
+    assert(Micro.Actions.Combat.Decisionmaking.Combat.pushMarchApplies(nearestEnemyTiles = 0.0))
+    assert( ! Micro.Actions.Combat.Decisionmaking.Combat.pushMarchApplies(nearestEnemyTiles = 12.01))
+    assert( ! Micro.Actions.Combat.Decisionmaking.Combat.pushMarchApplies(nearestEnemyTiles = Double.PositiveInfinity))
+  }
 }
