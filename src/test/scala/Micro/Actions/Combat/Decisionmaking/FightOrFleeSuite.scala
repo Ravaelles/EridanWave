@@ -614,4 +614,26 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! FightOrFlee.gateExempt("MeleeParity"))
     assert( ! FightOrFlee.gateExempt("Yes"))
   }
+
+  test("acceptance: re-engagement gate lifecycle (2027-01-02)") {
+    // never retreated: free at any eval
+    assert(FightOrFlee.reengageAllowedGlobal(combatEvalGlobal = 0.0, wasRetreating = false))
+    // retreating: only crushing global eval releases
+    assert( ! FightOrFlee.reengageAllowedGlobal(combatEvalGlobal = 3.0, wasRetreating = true))
+    assert( ! FightOrFlee.reengageAllowedGlobal(combatEvalGlobal = 7.0, wasRetreating = true))
+    assert(FightOrFlee.reengageAllowedGlobal(combatEvalGlobal = 7.5, wasRetreating = true))
+    // hard-hold Walk carries the gate; plain Walk does not
+    assert(FightOrFlee.wasRetreatingApplies(lastIsFlee = false, lastIsWalk = true, hardHold = true))
+    assert( ! FightOrFlee.wasRetreatingApplies(lastIsFlee = false, lastIsWalk = true, hardHold = false))
+    assert(FightOrFlee.wasRetreatingApplies(lastIsFlee = true, lastIsWalk = false, hardHold = false))
+  }
+
+  test("acceptance: gate exemption set is closed (2027-01-02)") {
+    // exactly the four committed stands; every attack verdict
+    // (WorkerGuard/MeleeParity/Yes/judgment) stays gated
+    for (d <- Seq("CantFlee", "Static", "Committed", "BaselessHold"))
+      assert(FightOrFlee.gateExempt(d), d)
+    for (d <- Seq("WorkerGuard", "MeleeParity", "DragoonKite", "Yes", "No", "ReaverHold", ""))
+      assert( ! FightOrFlee.gateExempt(d), d)
+  }
 }

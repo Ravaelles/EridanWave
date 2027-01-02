@@ -250,4 +250,11 @@ class FormationStandardSuite extends AnyFunSuite {
     // deterministic: same anchors, same grid, bit for bit
     assert(grid == FormationStandard.arcCandidateGrid(Pixel(1000, 0), Pixel(0, 0), 480.0))
   }
+
+  test("acceptance: frozen apex never yields to a moved computation (2027-01-02)") {
+    val frozen = Pixel(500, 300)
+    assert(FormationStandard.frozenApexStep(previous = Some(frozen), computed = Pixel(0, 0)) == frozen)
+    assert(FormationStandard.frozenApexStep(previous = Some(frozen), computed = Pixel(9999, 9999)) == frozen)
+    assert(FormationStandard.frozenApexStep(previous = None, computed = Pixel(64, 64)) == Pixel(64, 64))
+  }
 }

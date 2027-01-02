@@ -905,4 +905,54 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(stale(same = false))
     assert( ! stale(stored = false, same = false))
   }
+
+  test("acceptance: push-march band edges and slot-pull composition (2027-01-02)") {
+    // Review A: the band is >12t (no foe); at exactly 12t the
+    // foe is still a dress target - slot pull owns the hull.
+    assert( ! Combat.pushMarchApplies(nearestEnemyTiles = 12.0))
+    assert(Combat.pushMarchApplies(nearestEnemyTiles = 12.0001))
+    assert(Combat.pushMarchApplies(nearestEnemyTiles = 60.0))
+    // composition: attacked hulls never slot-pull even in-band
+    assert( ! Combat.slotPullApplies(attacked = true, buildingCommit = false, slotReached = false))
+    assert(Combat.slotPullApplies(attacked = false, buildingCommit = false, slotReached = false))
+  }
+
+  test("acceptance: dead-force floor edges (2027-01-02)") {
+    assert(Combat.deadForceApplies(forceSumSquared = 0.0))
+    assert(Combat.deadForceApplies(forceSumSquared = 0.001))
+    assert( ! Combat.deadForceApplies(forceSumSquared = 0.01))
+    assert( ! Combat.deadForceApplies(forceSumSquared = 4.0))
+  }
+
+  test("acceptance: slot-stick latch lifecycle (2027-01-02)") {
+    // never latched, fresh wait: sticks
+    assert( ! Combat.slotStickReleasedApplies(waitFrames = 0, inBand = false, latched = false))
+    // timed out: released
+    assert(Combat.slotStickReleasedApplies(waitFrames = 240, inBand = false, latched = false))
+    // latched persists across undressed frames
+    assert(Combat.slotStickReleasedApplies(waitFrames = 0, inBand = false, latched = true))
+    // in-band contact always clears
+    assert( ! Combat.slotStickReleasedApplies(waitFrames = 999, inBand = true, latched = true))
+  }
+
+  test("acceptance: walk slot-march composition (2027-01-02)") {
+    // all three conjuncts needed
+    assert(Combat.walkSlotMarchApplies(atDestination = true, stillFrames = 192, deadbandPx = 32.0))
+    assert( ! Combat.walkSlotMarchApplies(atDestination = true, stillFrames = 192, deadbandPx = 0.0))
+    assert( ! Combat.walkSlotMarchApplies(atDestination = false, stillFrames = 500, deadbandPx = 32.0))
+    assert(Combat.stillClockApplies(framesSinceAnchor = 192, pixelMoved = false))
+    assert( ! Combat.stillClockApplies(framesSinceAnchor = 192, pixelMoved = true))
+  }
+
+  test("acceptance: healthy DT direct line needs BOTH flags (2027-01-02)") {
+    assert(Combat.dtHealthyDirectApplies(
+      isDarkTemplar = true, shieldHealthy = true,
+      destTraversable = false, travellingPx = 9999.0, centerPx = 0.0))
+    assert( ! Combat.dtHealthyDirectApplies(
+      isDarkTemplar = true, shieldHealthy = false,
+      destTraversable = false, travellingPx = 9999.0, centerPx = 0.0))
+    assert( ! Combat.dtHealthyDirectApplies(
+      isDarkTemplar = false, shieldHealthy = true,
+      destTraversable = false, travellingPx = 9999.0, centerPx = 0.0))
+  }
 }
