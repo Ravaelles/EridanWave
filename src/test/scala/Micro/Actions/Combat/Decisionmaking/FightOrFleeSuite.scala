@@ -551,4 +551,22 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert( ! FightOrFlee.reaverCohesionReleases(20.0))
     assert( ! FightOrFlee.reaverCohesionReleases(12.0))
   }
+
+  test("after a retreat, re-engagement waits for combatEval past seven (owner order 2027-01-02)") {
+    // Steamhammer trace f12111-12182: zealots cycled
+    // Retreat (CE ~1.0) -> WorkerGuard Approach/Chase ->
+    // Retreat with zero swings landed - every true-decide
+    // (WorkerGuard/MeleeParity) flipped the hull back into
+    // fire alone. Owner rule: once retreating, do not attack
+    // again until combatEval > 7 (a crushing local edge) -
+    // retreat and re-attack are decided as one verdict.
+    assert(FightOrFlee.reengageEvalLine == 7.0)
+    assert( ! FightOrFlee.reengageAllowed(combatEval = 7.0, wasRetreating = true))
+    assert(FightOrFlee.reengageAllowed(combatEval = 7.01, wasRetreating = true))
+    assert(FightOrFlee.reengageAllowed(combatEval = 20.0, wasRetreating = true))
+    assert( ! FightOrFlee.reengageAllowed(combatEval = 1.0, wasRetreating = true))
+    // never retreated: judgment owns the hull as before
+    assert(FightOrFlee.reengageAllowed(combatEval = 1.0, wasRetreating = false))
+    assert(FightOrFlee.reengageAllowed(combatEval = 0.0, wasRetreating = false))
+  }
 }

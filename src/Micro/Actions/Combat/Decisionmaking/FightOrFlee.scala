@@ -25,10 +25,29 @@ object FightOrFlee extends Action {
 
     var decision: Option[Boolean] = None
 
+    // Re-engagement gate (owner order 2027-01-02): a hull whose
+    // last frame ran Flee does not take a true-decide (attack
+    // again) until its local combatEval reads past the
+    // crushing line - the Retreat<->Approach zero-swing cycle
+    // (trace f12111-12182) came from per-frame true-decides
+    // (WorkerGuard/MeleeParity) flipping retreating zealots
+    // back into fire alone. False-decides (retreat keeps) and
+    // committed stands (CantFlee/Static/Committed, decided
+    // before any gate could read) are untouched: those hulls
+    // are not free to retreat in the first place.
+    val wasRetreating = u.agent.combat.lastFrameTechnique == Techniques.Flee
+    val reengageBlocked = ! reengageAllowed(u.combatEval(), wasRetreating)
+
     def decide(shouldEngage: Boolean, description: String, condition: () => Boolean): Unit = {
       if (decision.isEmpty && condition()) {
-        decision = Some(shouldEngage)
-        u.agent.fightReason = description
+        if (shouldEngage && reengageBlocked && description != "CantFlee" && description != "Static" && description != "Committed") {
+          // suppressed: hull keeps retreating this frame (no
+          // decision recorded; later false-decides may still
+          // own it, estimation falls through otherwise)
+        } else {
+          decision = Some(shouldEngage)
+          u.agent.fightReason = description
+        }
       }
     }
 
@@ -826,6 +845,17 @@ object FightOrFlee extends Action {
     * never escaping, never closing. The latch releases early only
     * when no threat remains in range terms or a static commit
     * overrides the retreat entirely. */
+  /** Re-engagement eval line (owner order 2027-01-02):
+    * a hull that was retreating does not attack again until
+    * its local combatEval reads past this crushing edge. */
+  val reengageEvalLine: Double = 7.0
+
+  /** Re-engagement kernel (pure numbers for the suite): only a
+    * hull that was retreating is gated - never-retreated hulls
+    * keep the ordinary judgment. Strictly past the line. */
+  def reengageAllowed(combatEval: Double, wasRetreating: Boolean): Boolean =
+    ! wasRetreating || combatEval > reengageEvalLine
+
   def retreatLatched(framesSinceFleeStart: Int, threatsRemain: Boolean, committed: Boolean, isMeleeWarrior: Boolean = false): Boolean = {
     val floor = if (isMeleeWarrior) meleeRetreatLatchFrames else retreatLatchFrames
     framesSinceFleeStart < floor && threatsRemain && ! committed
