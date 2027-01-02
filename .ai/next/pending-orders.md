@@ -100,6 +100,30 @@ the 2026-12-31 review-fix series, commits ac6335ce2..f850fbf72).
    Monster early-game defense read, BetaStar PvP attrition.
    All four recorded (379 ladder rows).
 
+10. **Walk/ChargeHold/WorkerGuard/March review residue
+    (2027-01-02, three slices)** - shipped: PushMarch kernel
+    un-inverted (a6042ba84), KiteAway under aggregate hard
+    hold, Aim technique reachable, slot-stick release latch,
+    walkAdvance choke recheck + squad-latch option equality,
+    Disengage apex-cache poisoning fix + memo stamp-after
+    (7a8a56d9f), walk slot-march live clock + terminus
+    decision, reengage gate on label vintage with
+    BaselessHold exemption and estimation suppression,
+    committed/rich holds added to holdsGround, fight-latch
+    seed cleared after flips. Still open: WorkerGuard seed
+    hysteresis (enter <=20t / exit >22t latch), guard anchor
+    on lastFrameTechnique instead of split-vintage
+    shouldFight, MeleeParity/DragoonKite below squad-retreat
+    decides, lastFrameTechnique staleness across brain
+    absences (stamp frame + shared predicate), fight-latch
+    absolute cap (2x150f + skim past 1.25), static-retreat
+    latch touching-distance clear, consensus hysteresis
+    (TFriendlyUnitGroup modeOpt), attack-vicinity latch
+    (SquadAttack), nearestMateStation gating on
+    formationEngage, assemble branch dead code (false &&),
+    charge closability latch, formationSkip re-measure
+    (dress vs ladder controlled A/B before any re-land).
+
 Closed 2027-01-01: walk-advance latch live trigger
 (BetaStar trace GAME_0B2B9D05: WalkAdvance acts fired -
 equilibrium break reached live; the 2750f choke freeze
