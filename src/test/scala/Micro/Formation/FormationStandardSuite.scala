@@ -147,4 +147,26 @@ class FormationStandardSuite extends AnyFunSuite {
     assert( ! frz(alive = 7))
     assert(frz(alive = 8))
   }
+
+  test("slot dress radius is the far-third hull distance (owner order 2027-01-02)") {
+    // 15Drag temp-log diagnosis: the arc radius ran off the
+    // enemy anchor minus the apex gap, planting the front slot
+    // row ~1 tile in front of the apex - hulls dressed into
+    // weapon reach of a closing enemy (0% inside 16px at f150
+    // scans, centroid 13t from foe). The dress radius now lies
+    // where the army stands: the 67th percentile of hull
+    // distances from the pack median, so two thirds of the
+    // pack already stand inside the arc when it is laid.
+    // Distances in pixels from the origin to 15 hulls at
+    // 32px (1t) .. 480px (15t): p67 index = 10 (0-based) of the
+    // sorted eleven -- 11t = 352px without the floor.
+    val dists = (1 to 15).map(_ * 32.0).toSeq
+    assert(FormationStandard.slotDressRadiusPx(dists) == 352.0)
+    // Floor: a tight pack still dresses at least 3t out.
+    assert(FormationStandard.slotDressRadiusPx(Seq(32.0, 32.0, 32.0)) == 96.0)
+    // Empty input reads as the floor.
+    assert(FormationStandard.slotDressRadiusPx(Seq.empty) == 96.0)
+    // Percentile line constant.
+    assert(FormationStandard.slotDressPercentile == 0.67)
+  }
 }

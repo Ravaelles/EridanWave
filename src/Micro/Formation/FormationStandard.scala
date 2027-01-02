@@ -188,9 +188,17 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
           // Our median only inside the anchored branch (review fix:
           // frame-0 groups can be empty - eager medianPixel crashed
           // parameterize before the squad existed).
-          val ourMedian = FormationStandard.medianPixel(keyUnits.view.filter(_.alive).map(_.pixel).toSeq, group.centroidGround)
-          val gapPx = ourMedian.pixelDistance(anchorPx)
-          FormationStandard.apexPointAtRadius(anchorPx, ourMedian, math.max(gapPx - 32.0, 96.0)).walkablePixel
+          val livingPixels = keyUnits.view.filter(_.alive).map(_.pixel).toSeq
+          val ourMedian = FormationStandard.medianPixel(livingPixels, group.centroidGround)
+          // Dress radius (owner order 2027-01-02): slots lay
+          // where the army stands - the 67th-percentile hull
+          // distance from our median - not off the enemy gap
+          // (gap-32 planted the front row ~1 tile ahead of the
+          // apex, inside a closing foe's reach before hulls
+          // dressed; 15Drag dress-check FAIL diagnosis).
+          val dressRadiusPx = FormationStandard.slotDressRadiusPx(
+            livingPixels.map(p => ourMedian.pixelDistance(p)))
+          FormationStandard.apexPointAtRadius(anchorPx, ourMedian, dressRadiusPx).walkablePixel
         case _ => apexI.map(goalPathTiles(_).center).getOrElse(goal)
       }
       // Slot-advance cap, wired (owner order 2026-12-29): the
@@ -501,6 +509,29 @@ object FormationStandard {
     if (frame < openingFreezeGlobalFrame) openingFreezeByGroup.clear()
     openingFreezeGlobalFrame = frame
     openingFreezeByGroup.put(group, (frame, apex, face))
+  }
+
+  /** Slot dress radius percentile (owner order 2027-01-02):
+    * the arc radius is the distance that two thirds of the
+    * pack already stands inside - slots lay where the army
+    * stands, not off the enemy anchor. */
+  val slotDressPercentile: Double = 0.67
+
+  /** Minimum slot dress radius, in pixels (owner order
+    * 2027-01-02): a tight pack still dresses at least three
+    * tiles out from its median. */
+  val slotDressMinRadiusPx: Double = 96.0
+
+  /** Slot dress radius kernel (pure numbers for the suite):
+    * 67th-percentile hull distance from the pack median,
+    * floored. Empty input reads as the floor. */
+  def slotDressRadiusPx(distancesPx: Seq[Double]): Double = {
+    if (distancesPx.isEmpty) slotDressMinRadiusPx
+    else {
+      val sorted = distancesPx.sorted
+      val idx = math.min(sorted.size - 1, (slotDressPercentile * sorted.size).toInt)
+      math.max(sorted(idx), slotDressMinRadiusPx)
+    }
   }
 
   /** Apex advance budget (pure pixels for the suite): the
