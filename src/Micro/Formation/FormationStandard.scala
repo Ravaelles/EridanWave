@@ -68,6 +68,11 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
   val maxThreat           : Int                   = if (style == FormationStyleEngage) With.grids.enemyRangeGround.margin - 1 else With.grids.enemyRangeGround.defaultValue
   var face                : Pixel                 = if (style == FormationStyleEngage) threatOrigin else goal // This will usually be overridden
   var apex                : Pixel                 = goal // This will usually be overridden
+  // Pack-local dress radius for the current parameterize
+  // (owner order 2027-01-02 third pass): set by the anchored
+  // branch, read by slotsByClass for the arc radius. Default
+  // is the floor - unanchored formations dress at the floor.
+  var dressRadiusPx: Double = FormationStandard.slotDressMinRadiusPx
   var stepTilesPace       : Int                   = 0
   var stepTilesEngage     : Int                   = 0
   var stepTilesAssemble   : Int                   = 0
@@ -198,6 +203,7 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
           // dressed; 15Drag dress-check FAIL diagnosis).
           val dressRadiusPx = FormationStandard.slotDressRadiusPx(
             livingPixels.map(p => ourMedian.pixelDistance(p)))
+          this.dressRadiusPx = dressRadiusPx
           FormationStandard.apexPointAtRadius(anchorPx, ourMedian, dressRadiusPx).walkablePixel
         case _ => apexI.map(goalPathTiles(_).center).getOrElse(goal)
       }
@@ -273,7 +279,13 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
       else if (style == FormationStyleEngage) overlookSlots(classCount, requireTarget = true)
       else                                    Map.empty */
     val mineralPixels         = With.geography.ourBases.flatMap(_.minerals).map(_.pixel).toSeq
-    var classSlotsArc         = arcSlots(face, classCount, 32 + apex.pixelDistance(face), mineralPixels)
+    // Arc radius runs off our own dress radius (owner order
+    // 2027-01-02 third pass), NOT the apex-to-face distance:
+    // the arc center is apex, so the front row dresses at
+    // apex-minus-front-offset where the pack stands; measuring
+    // from `face` leaned the whole formation at the foe and
+    // every anchor shuffle wave-jumped the carpet.
+    var classSlotsArc         = arcSlots(face, classCount, FormationStandard.arcRadiusInitialPx(dressRadiusPx), mineralPixels)
     lazy val arcSlotsDesired  = 0.8 * classCount.view.map(_.slots).sum
     lazy val arcSlotsProduced = classSlotsArc.view.map(_._2.length).sum
     if (style == FormationStyleGuard && face.tile.enemiesAttackingGround.nonEmpty && arcSlotsProduced < arcSlotsDesired) {
@@ -521,11 +533,19 @@ object FormationStandard {
   /** Minimum slot dress radius, in pixels (owner order
     * 2027-01-02): a tight pack still dresses at least three
     * tiles out from its median. */
-  val slotDressMinRadiusPx: Double = 96.0
+  val slotDressMinRadiusPx: Double = 480.0
 
   /** Slot dress radius kernel (pure numbers for the suite):
     * 67th-percentile hull distance from the pack median,
     * floored. Empty input reads as the floor. */
+  /** Arc initial radius kernel (pure numbers for the suite,
+    * owner order 2027-01-02 third pass): the arc radius runs
+    * off the pack-local dress radius, floored - never off the
+    * apex-to-face distance, which leaned the front row at the
+    * foe and wave-jumped the carpet on every anchor shuffle. */
+  def arcRadiusInitialPx(dressRadiusPx: Double): Double =
+    math.max(dressRadiusPx, slotDressMinRadiusPx)
+
   def slotDressRadiusPx(distancesPx: Seq[Double]): Double = {
     if (distancesPx.isEmpty) slotDressMinRadiusPx
     else {
@@ -547,7 +567,7 @@ object FormationStandard {
     * hulls chasing stations through contact). 0.05 t/f = 1.6px/f
     * ~= 1.2 tiles per second - the slot carpet follows at a
     * walking pace the pack can actually dress against. */
-  val apexVelocityCapTilesPerFrame: Double = 0.05
+  val apexVelocityCapTilesPerFrame: Double = 0.01
 
   /** Apex velocity-capped step (pure pixels for the suite):
     * move from previous toward computed by at most the velocity
