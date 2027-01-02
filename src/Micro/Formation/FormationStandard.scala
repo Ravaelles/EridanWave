@@ -217,7 +217,13 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
       // position, and the opening freeze below still snapshots
       // its first pair for baseless duels.
       if (style != FormationStyleDisengage) {
-        apex = FormationStandard.apexVelocityFor(group, apex, With.frame)
+        // Frozen apex (owner order 2027-01-02): the apex does
+        // not move at all once computed - every moving variant
+        // (velocity caps, march apex) still let the carpet
+        // gallop on 15Drag (station jumps p90 19-36px/f, dress
+        // flips run to run). One standing carpet: hulls dress
+        // on it at full speed, the foe closes onto it.
+        apex = FormationStandard.frozenApexFor(group, apex, With.frame)
       }
       FormationStandard.rememberApex(group, apex)
       face      = enemyAnchor.orElse(targetNear.map(_.pixel)).getOrElse(?(
@@ -584,10 +590,29 @@ object FormationStandard {
     * the per-frame budget since the last computation; no stored
     * point yet (first computation, or frame-clock restart)
     * stands on the computed target uncapped. */
+  /** Frozen-apex kernel (pure pixels for the suite, owner
+    * order 2027-01-02): with a stored point the apex NEVER
+    * moves - the computed target is discarded unread. Not a
+    * cap: zero velocity, by measurement request. */
+  def frozenApexStep(previous: Option[Pixel], computed: Pixel): Pixel =
+    previous.getOrElse(computed)
+
   def apexVelocityFor(group: FriendlyUnitGroup, computed: Pixel, frame: Int): Pixel = {
     if (frame < lastApexGlobalFrame) lastApexByGroup.clear()
     Option(lastApexByGroup.get(group)) match {
       case Some((lastFrame, previous)) => apexCappedStep(previous, computed, frame - lastFrame)
+      case None => computed
+    }
+  }
+
+  /** Frozen-apex read (owner order 2027-01-02): the stored
+    * apex point wins over every fresh computation; the first
+    * computation per group (or after a frame-clock restart,
+    * which clears the cache) stands and is remembered. */
+  def frozenApexFor(group: FriendlyUnitGroup, computed: Pixel, frame: Int): Pixel = {
+    if (frame < lastApexGlobalFrame) lastApexByGroup.clear()
+    Option(lastApexByGroup.get(group)).map(_._2) match {
+      case Some(previous) => frozenApexStep(Some(previous), computed)
       case None => computed
     }
   }

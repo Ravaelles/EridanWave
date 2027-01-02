@@ -211,4 +211,19 @@ class FormationStandardSuite extends AnyFunSuite {
     assert( ! Micro.Actions.Combat.Decisionmaking.Combat.pushMarchApplies(nearestEnemyTiles = 12.01))
     assert( ! Micro.Actions.Combat.Decisionmaking.Combat.pushMarchApplies(nearestEnemyTiles = Double.PositiveInfinity))
   }
+
+  test("apex never moves: the first computed point stands for the whole game (owner order 2027-01-02)") {
+    // 15Drag measurement series: every apex-moving mechanism
+    // (velocity cap 0.05, then 0.01, march apex) still let the
+    // carpet gallop - the owner asks for the extreme: apex
+    // does not move AT ALL after its first computation. The
+    // pack dresses on a standing carpet; the closing enemy
+    // owns contact. Frozen-apex kernel: previous point always
+    // wins over computed once one exists.
+    val first = Pixel(100, 100)
+    assert(FormationStandard.frozenApexStep(previous = None, computed = Pixel(320, 100)) == Pixel(320, 100))
+    assert(FormationStandard.frozenApexStep(previous = Some(first), computed = Pixel(320, 100)) == first)
+    assert(FormationStandard.frozenApexStep(previous = Some(first), computed = Pixel(100, 100)) == first)
+    assert(FormationStandard.frozenApexStep(previous = Some(first), computed = Pixel(0, 0)) == first)
+  }
 }
