@@ -1462,7 +1462,18 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       applyForce(Forces.travel, Potential.towards(unit, unit.agent.station.pixel.orElse(unit.agent.perch.pixel).getOrElse(unit.agent.destinationNext())) * slotWeight)
       applyForce(Forces.target, Potential.towards(unit,                                 unit.agent.perch.pixel .getOrElse(unit.agent.destinationNext())))
       applyForce(Forces.threat, Potential.softAvoidThreatRange(unit) * 1.5)
-      moveForcefully()
+      // Dead-force escape (owner order 2027-01-02, UMS survey
+      // timer-defeats): opposing forces cancel the slot pull
+      // inside rubble (sum ~0) - the hull shuffles in place to
+      // the map timer. When the sum is dead, march the tile
+      // path to the terminus instead; move() routes around
+      // the rubble the forces could not.
+      if (Combat.deadForceApplies(unit.agent.forces.sum.lengthSquared)) {
+        unit.agent.act("PushMarch")
+        move()
+      } else {
+        moveForcefully()
+      }
     }
     unit.unready
   }
@@ -2528,6 +2539,20 @@ object Combat {
     * it down as before. */
   def slotPullApplies(attacked: Boolean, buildingCommit: Boolean, slotReached: Boolean): Boolean =
     ! attacked && ! buildingCommit && ! slotReached
+
+  /** Dead-force floor, in squared force-sum units (owner order
+    * 2027-01-02): below this the slot pull's force sum cannot
+    * move the hull - opposing separation cancels it inside
+    * rubble (survey timer-defeats: Push<->WalkToSlot shuffle
+    * to the 4820f limit with zero losses taken). */
+  val deadForceFloor: Double = 0.05
+
+  /** Dead-force kernel (pure numbers for the suite): the force
+    * sum is dead when its squared length reads under the floor
+    * squared (0.05^2) - travelToStation then marches to the
+    * terminus on the tile path instead of slot-pulling. */
+  def deadForceApplies(forceSumSquared: Double): Boolean =
+    forceSumSquared < deadForceFloor * deadForceFloor
 
   /** No-foe march band, in edge tiles (owner order 2027-01-02):
     * inside this of every living enemy weapon there is nothing

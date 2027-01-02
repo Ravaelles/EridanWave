@@ -795,4 +795,20 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert(kind(-2) == "ToHome")
     assert(kind(99) == "March")
   }
+
+  test("a dead force sum marches to the terminus instead of shuffling in place (owner order 2027-01-02)") {
+    // UMS survey timer-defeats (Reaver family @4820f, zero
+    // losses): a Reaver in Push/WalkToSlot oscillation - slot
+    // pull toward a station inside rubble cancelled by
+    // separation forces, sum ~0, moveForcefully shuffles in
+    // place forever. Under the dead-force floor the hull
+    // marches the tile path to the terminus instead.
+    assert(Combat.deadForceFloor == 0.05)
+    assert(Combat.deadForceApplies(forceSumSquared = 0.0))
+    assert(Combat.deadForceApplies(forceSumSquared = 0.0024))
+    assert( ! Combat.deadForceApplies(forceSumSquared = 0.0026))
+    assert( ! Combat.deadForceApplies(forceSumSquared = 1.0))
+    // nonpositive reads as dead (no pull at all)
+    assert(Combat.deadForceApplies(forceSumSquared = -1.0))
+  }
 }
