@@ -60,6 +60,21 @@ the 2026-12-31 review-fix series, commits ac6335ce2..f850fbf72).
    30-126px across identical-jar runs - variance dominates
    single readings; judge on kills over >=4 reps.
 
+7. **Reaver-family timer defeats (UMS survey 2027-01-02,
+   15W/12L)** - two stall mechanisms fixed (dead-force slot
+   pull 567e60050, dead-destination walk d2097c142), Reav_v_Drag
+   flipped to VICTORY, but Reav&Shut_v_Sunkens{,2,3,4} and
+   DT_v_Protoss still timer out @4820f with zero losses. Focus
+   logs post-fix: Reaver held in Scarabless-Fallback beside a
+   sunken line (ReloadScarabs is Idle-chain only, never runs
+   under Fight; Hop/Refresh need a landed ride that never
+   comes), DT_v_Protoss DT oscillates Approach<->MoveToSlot
+   around cannons. Next probe: Reaver reload-under-Fight seam
+   (build scarabs in BeReaver when scarabs==0 && safe), DT
+   cannon-ring approach lane. Other survey losses (15v16,
+   14v16, 3Drag mirror, Goon_v_DT, 10Zeal_v_Lings,
+   ZealDrag mirror) are ordinary duel variance at this point.
+
 Closed 2027-01-01: walk-advance latch live trigger
 (BetaStar trace GAME_0B2B9D05: WalkAdvance acts fired -
 equilibrium break reached live; the 2750f choke freeze
