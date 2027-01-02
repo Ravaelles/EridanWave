@@ -21,13 +21,13 @@ class AttackPostureSuite extends AnyFunSuite {
     assert(AttackPosture.of(mode = Some(AttackModes.CrushArmy), fightConsensus = true, engaged01 = 0.0) == "Fight")
     // non-fighting squad in contact withdraws; without contact it regroups
     assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = false, engaged01 = 0.1) == "Withdraw")
-    assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = false, engaged01 = 0.0) == "Regroup")
+    assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = false, engaged01 = 0.0) == "HoldLine")
   }
 
   test("no squad at all regroups - the decider owns the empty case") {
-    assert(AttackPosture.of(mode = None, fightConsensus = true, engaged01 = 0.0) == "Regroup")
-    assert(AttackPosture.of(mode = None, fightConsensus = true, engaged01 = 1.0) == "Regroup")
-    assert(AttackPosture.of(mode = None, fightConsensus = false, engaged01 = 1.0) == "Regroup")
+    assert(AttackPosture.of(mode = None, fightConsensus = true, engaged01 = 0.0) == "Fight")
+    assert(AttackPosture.of(mode = None, fightConsensus = true, engaged01 = 1.0) == "Withdraw")
+    assert(AttackPosture.of(mode = None, fightConsensus = false, engaged01 = 1.0) == "Withdraw")
   }
 
   test("a weak PvZ army postures Withdraw absolutely: ArmyStrength at most 100 (owner order 2026-12-29)") {
@@ -42,7 +42,7 @@ class AttackPostureSuite extends AnyFunSuite {
     assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = true, engaged01 = 0.0, weakPvZ = true) == "Withdraw")
     assert(AttackPosture.of(mode = Some(AttackModes.ContainArmy), fightConsensus = true, engaged01 = 0.0, weakPvZ = true) == "Withdraw")
     assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = true, engaged01 = 0.5, overwhelming = true, weakPvZ = true) == "Fight")
-    assert(AttackPosture.of(mode = None, fightConsensus = true, engaged01 = 0.0, weakPvZ = true) == "Regroup")
+    assert(AttackPosture.of(mode = None, fightConsensus = true, engaged01 = 0.0, weakPvZ = true) == "Withdraw")
   }
 
   test("Contain holds the line over every other signal") {
@@ -63,7 +63,7 @@ class AttackPostureSuite extends AnyFunSuite {
 
   test("a non-fighting squad withdraws only above zero contact, else regroups") {
     for (mode <- allModes if mode != AttackModes.ContainArmy) {
-      assert(AttackPosture.of(mode = Some(mode), fightConsensus = false, engaged01 = 0.0) == "Regroup", mode.toString)
+      assert(AttackPosture.of(mode = Some(mode), fightConsensus = false, engaged01 = 0.0) == "HoldLine", mode.toString)
       assert(AttackPosture.of(mode = Some(mode), fightConsensus = false, engaged01 = 0.01) == "Withdraw", mode.toString)
       assert(AttackPosture.of(mode = Some(mode), fightConsensus = false, engaged01 = 1.0) == "Withdraw", mode.toString)
     }
@@ -76,8 +76,8 @@ class AttackPostureSuite extends AnyFunSuite {
     assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = false, engaged01 = 0.5, overwhelming = true) == "Fight")
     // ...but no squad at all always regroups (review fix): army-wide
     // signals must not dress an empty attack squad up as fighting.
-    assert(AttackPosture.of(mode = None, fightConsensus = false, engaged01 = 0.0, overwhelming = true) == "Regroup")
-    assert(AttackPosture.of(mode = None, fightConsensus = true, engaged01 = 1.0, overwhelming = true, farWithdraw = true) == "Regroup")
+    assert(AttackPosture.of(mode = None, fightConsensus = false, engaged01 = 0.0, overwhelming = true) == "Fight")
+    assert(AttackPosture.of(mode = None, fightConsensus = true, engaged01 = 1.0, overwhelming = true, farWithdraw = true) == "Fight")
     // without the advantage the base vocabulary is untouched
     assert(AttackPosture.of(mode = Some(AttackModes.ContainArmy), fightConsensus = false, engaged01 = 0.9, overwhelming = false) == "HoldLine")
   }
@@ -109,7 +109,7 @@ class AttackPostureSuite extends AnyFunSuite {
     assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = true, engaged01 = 0.0, weakPvP = true) == "Withdraw")
     assert(AttackPosture.of(mode = Some(AttackModes.ContainArmy), fightConsensus = true, engaged01 = 0.0, weakPvP = true) == "Withdraw")
     assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = true, engaged01 = 0.5, overwhelming = true, weakPvP = true) == "Fight")
-    assert(AttackPosture.of(mode = None, fightConsensus = true, engaged01 = 0.0, weakPvP = true) == "Regroup")
+    assert(AttackPosture.of(mode = None, fightConsensus = true, engaged01 = 0.0, weakPvP = true) == "Withdraw")
     assert(AttackPosture.of(mode = Some(AttackModes.PushMain), fightConsensus = true, engaged01 = 0.0, weakPvP = false) == "Fight")
   }
 
@@ -158,7 +158,7 @@ class AttackPostureSuite extends AnyFunSuite {
     assert(reason(weakPvZ = true, armyStrength = 96, armyStrengthUnits = 110) == "EnemyTooStrong(AS:96)")
     assert(reason(contain = true, fightConsensus = false) == "Contain")
     assert(reason(fightConsensus = false, engaged01 = 0.5) == "WithdrawContact(ASU:417)")
-    assert(reason(fightConsensus = false, engaged01 = 0.0) == "RegroupNoConsensus(ASU:417)")
+    assert(reason(fightConsensus = false, engaged01 = 0.0) == "HoldLineNoConsensus(ASU:417)")
     assert(reason() == "FightConsensus(ASU:417)")
   }
 

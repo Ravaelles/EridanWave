@@ -114,7 +114,7 @@ object AttackPosture {
     else if (weakPvZ) s"EnemyTooStrong(AS:$armyStrength)"
     else if (contain) "Contain"
     else if ( ! fightConsensus && engaged01 > 0.0) s"WithdrawContact(ASU:$armyStrengthUnits)"
-    else if ( ! fightConsensus) s"RegroupNoConsensus(ASU:$armyStrengthUnits)"
+    else if ( ! fightConsensus) s"HoldLineNoConsensus(ASU:$armyStrengthUnits)"
     else s"FightConsensus(ASU:$armyStrengthUnits)"
 
   // Posture vocabulary (owner order 2026-12-30): every string
@@ -177,13 +177,21 @@ object AttackPosture {
     else posture
 
   def of(mode: Option[AttackMode], fightConsensus: Boolean, engaged01: Double, overwhelming: Boolean = false, farWithdraw: Boolean = false, weakPvP: Boolean = false, weakPvZ: Boolean = false): String =
-    if (mode.isEmpty) Regroup
-    else if (overwhelming) Fight
+    // Vocabulary trim (owner order 2027-01-02): posture is only
+    // Fight / Withdraw / HoldLine. The old "Regroup" label fired
+    // from two artifacts - no attack squad at all (even at ASU
+    // 263 leaving our own main, Steamhammer trace) and no
+    // consensus without contact - both read as indecision on the
+    // board. Overwhelming/weak/far signals now own the empty
+    // case too; without a signal the strength read decides:
+    // fighting consensus fights, contact without consensus
+    // withdraws, silent no-consensus holds the line.
+    if (overwhelming) Fight
     else if (farWithdraw) Withdraw
     else if (weakPvP) Withdraw
     else if (weakPvZ) Withdraw
     else if (mode.contains(AttackModes.ContainArmy)) HoldLine
     else if ( ! fightConsensus && engaged01 > 0.0) Withdraw
-    else if ( ! fightConsensus) Regroup
+    else if ( ! fightConsensus) HoldLine
     else Fight
 }
