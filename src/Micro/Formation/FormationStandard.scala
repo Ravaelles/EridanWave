@@ -201,22 +201,23 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
           FormationStandard.apexPointAtRadius(anchorPx, ourMedian, dressRadiusPx).walkablePixel
         case _ => apexI.map(goalPathTiles(_).center).getOrElse(goal)
       }
-      // Slot-advance cap, wired (owner order 2026-12-29): the
-      // kernels above shipped suite-pinned but unwired in the
-      // revert rounds - the apex (and slot carpet) receded at
-      // march speed all along. While ASU <= 130 and the medoid
-      // fight is no crush, the apex creeps at most 0.25 tiles
-      // per 24 frames (~13x under dragoon march pace) so hulls
-      // sit on slots at contact; the enemy closing is what
-      // closes the remaining gap. Disengage never caps;
-      // rememberApex runs uncapped too so the vintage is fresh
-      // when the gate arms.
+      // Apex velocity cap (owner order 2027-01-02): the computed
+      // apex is a TARGET the stored apex point walks toward at at
+      // most 0.05 tiles/frame (1.6px/f), in any direction - no
+      // 20-tile teleports between samples when the mirror walk,
+      // the goal or an enemy hull shuffles (slot arc rebuilt a
+      // screen away, hulls storming stations that never stand).
+      // Supersedes the gated slot-advance cap (2026-12-29 wk):
+      // that one creeped forward-only under ASU<=130 + eval<7 +
+      // squad>=10 and never armed on 15v16 (ASU ~390) or 8v8
+      // (squad 8) - the jumps it was built to stop went uncapped.
+      // First computation per group stands uncapped (no previous
+      // point to walk from); rememberApex runs on the CAPPED
+      // point so the next vintage measures from the walked
+      // position, and the opening freeze below still snapshots
+      // its first pair for baseless duels.
       if (style != FormationStyleDisengage) {
-        val living = keyUnits.view.filter(_.alive)
-        val medoidEval = Maff.minBy(living)(_.pixelDistanceCenter(group.centroidGround)).map(_.combatEval()).getOrElse(1.0)
-        if (FormationStandard.slotAdvanceCappedApplies(
-            Information.Battles.Army.strengthUnitsReliable, medoidEval, living.size))
-          apex = FormationStandard.cappedApexFor(group, apex, With.frame)
+        apex = FormationStandard.apexVelocityFor(group, apex, With.frame)
       }
       FormationStandard.rememberApex(group, apex)
       face      = enemyAnchor.orElse(targetNear.map(_.pixel)).getOrElse(?(
@@ -538,6 +539,26 @@ object FormationStandard {
     * computed apex may move at most capTilesPer24 tiles per
     * 24 elapsed frames from the previous apex; inside budget
     * it stands. */
+  /** Apex velocity budget (owner order 2027-01-02): the
+    * computed apex may move at most this many tiles per frame
+    * toward the computed position - the apex is a moving point,
+    * never a teleport (15Drag temp-log diagnosis: ~20-tile jumps
+    * between samples rebuilt the whole slot arc a screen away,
+    * hulls chasing stations through contact). 0.05 t/f = 1.6px/f
+    * ~= 1.2 tiles per second - the slot carpet follows at a
+    * walking pace the pack can actually dress against. */
+  val apexVelocityCapTilesPerFrame: Double = 0.05
+
+  /** Apex velocity-capped step (pure pixels for the suite):
+    * move from previous toward computed by at most the velocity
+    * budget over elapsedFrames; inside budget stands on the
+    * computed point; nonpositive elapsed budgets no movement. */
+  def apexCappedStep(previous: Pixel, computed: Pixel, elapsedFrames: Int): Pixel = {
+    val budgetPx = apexVelocityCapTilesPerFrame * 32.0 * math.max(0, elapsedFrames)
+    if (previous.pixelDistance(computed) <= budgetPx) computed
+    else previous.project(computed, budgetPx)
+  }
+
   def cappedApexAdvance(previous: Pixel, computed: Pixel, elapsedFrames: Int, capTilesPer24: Double): Pixel = {
     val maxPx = capTilesPer24 * 32.0 * math.max(0, elapsedFrames) / 24.0
     if (previous.pixelDistance(computed) <= maxPx) computed
@@ -556,6 +577,19 @@ object FormationStandard {
     if (With.frame < lastApexGlobalFrame) lastApexByGroup.clear()
     lastApexGlobalFrame = With.frame
     lastApexByGroup.put(group, (With.frame, apex))
+  }
+
+  /** Velocity-capped apex read (owner order 2027-01-02):
+    * walk the stored apex point toward the computed target by
+    * the per-frame budget since the last computation; no stored
+    * point yet (first computation, or frame-clock restart)
+    * stands on the computed target uncapped. */
+  def apexVelocityFor(group: FriendlyUnitGroup, computed: Pixel, frame: Int): Pixel = {
+    if (frame < lastApexGlobalFrame) lastApexByGroup.clear()
+    Option(lastApexByGroup.get(group)) match {
+      case Some((lastFrame, previous)) => apexCappedStep(previous, computed, frame - lastFrame)
+      case None => computed
+    }
   }
 
   def cappedApexFor(group: FriendlyUnitGroup, computed: Pixel, frame: Int): Pixel = {

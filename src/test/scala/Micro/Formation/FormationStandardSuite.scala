@@ -169,4 +169,33 @@ class FormationStandardSuite extends AnyFunSuite {
     // Percentile line constant.
     assert(FormationStandard.slotDressPercentile == 0.67)
   }
+
+  test("apex velocity cap: at most 0.05 tiles per frame, every direction (owner order 2027-01-02)") {
+    // 15Drag temp-log diagnosis: the computed apex could jump
+    // ~20 tiles between two frame samples (mirror walk, goal
+    // switch, carrier shuffle) and the whole slot arc teleported
+    // with it - hulls chased stations that had moved a screen
+    // away. The apex is now a moving point: at most 0.05 tiles
+    // (1.6px) per frame toward the computed position, in ANY
+    // direction (the older slot-advance cap only creeped forward
+    // under the slow-approach gate and never armed on 15v16).
+    // 100px in 1 frame -> 1.6px step; in 25 frames -> 40px.
+    val prev = Pixel(0, 0)
+    val next = Pixel(100, 0)
+    assert(FormationStandard.apexVelocityCapTilesPerFrame == 0.05)
+    val step1 = FormationStandard.apexCappedStep(prev, next, elapsedFrames = 1)
+    // Pixel grid rounds 1.6px to 1px (int pixels): at most the
+    // budget, never more.
+    assert(step1.pixelDistance(Pixel(0, 0)) <= 1.6)
+    assert(step1.pixelDistance(Pixel(100, 0)) >= 98.4 - 0.6)
+    assert(FormationStandard.apexCappedStep(prev, next, elapsedFrames = 25).pixelDistance(Pixel(0, 0)) <= 40.0)
+    assert(FormationStandard.apexCappedStep(prev, next, elapsedFrames = 25).pixelDistance(Pixel(0, 0)) >= 39.0)
+    // inside budget: stands on the computed point
+    assert(FormationStandard.apexCappedStep(prev, Pixel(1, 0), elapsedFrames = 24) == Pixel(1, 0))
+    // nonpositive elapsed: no movement budgeted
+    assert(FormationStandard.apexCappedStep(prev, next, elapsedFrames = 0) == prev)
+    assert(FormationStandard.apexCappedStep(prev, next, elapsedFrames = -5) == prev)
+    // already there: stands
+    assert(FormationStandard.apexCappedStep(prev, prev, elapsedFrames = 10) == prev)
+  }
 }
