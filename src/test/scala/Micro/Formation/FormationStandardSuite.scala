@@ -161,17 +161,11 @@ class FormationStandardSuite extends AnyFunSuite {
     // 32px (1t) .. 480px (15t): p67 index = 10 (0-based) of the
     // sorted eleven -- 11t = 352px without the floor.
     val dists = (1 to 15).map(_ * 32.0).toSeq
-    // p67 of the sample is 352px, below the 480px(15t) floor:
-    // the floor dominates a spread-out pack, the percentile a
-    // wider one (sampled below at 2x spread: p67 = 704px > floor).
-    assert(FormationStandard.slotDressRadiusPx(dists) == 480.0)
-    assert(FormationStandard.slotDressRadiusPx(dists.map(_ * 2.0)) == 704.0)
-    // Floor (owner order 2027-01-02, second pass): fifteen
-    // tiles of standoff - a tight pack still dresses with a
-    // real buffer from the foe, never on top of him.
-    assert(FormationStandard.slotDressRadiusPx(Seq(32.0, 32.0, 32.0)) == 480.0)
+    assert(FormationStandard.slotDressRadiusPx(dists) == 352.0)
+    // Floor: a tight pack still dresses at least 3t out.
+    assert(FormationStandard.slotDressRadiusPx(Seq(32.0, 32.0, 32.0)) == 96.0)
     // Empty input reads as the floor.
-    assert(FormationStandard.slotDressRadiusPx(Seq.empty) == 480.0)
+    assert(FormationStandard.slotDressRadiusPx(Seq.empty) == 96.0)
     // Percentile line constant.
     assert(FormationStandard.slotDressPercentile == 0.67)
   }
@@ -188,47 +182,20 @@ class FormationStandardSuite extends AnyFunSuite {
     // 100px in 1 frame -> 1.6px step; in 25 frames -> 40px.
     val prev = Pixel(0, 0)
     val next = Pixel(100, 0)
-    // Owner order 2027-01-02, second pass: five times slower
-    // than the first velocity cap (0.05 -> 0.01 t/f) - slots
-    // creep in a smooth glide, never wave-jump forward.
-    assert(FormationStandard.apexVelocityCapTilesPerFrame == 0.01)
+    assert(FormationStandard.apexVelocityCapTilesPerFrame == 0.05)
     val step1 = FormationStandard.apexCappedStep(prev, next, elapsedFrames = 1)
     // Pixel grid rounds 1.6px to 1px (int pixels): at most the
     // budget, never more.
-    assert(step1.pixelDistance(Pixel(0, 0)) <= 0.32)
-    assert(step1.pixelDistance(Pixel(100, 0)) >= 99.0)
-    assert(FormationStandard.apexCappedStep(prev, next, elapsedFrames = 25).pixelDistance(Pixel(0, 0)) <= 8.0)
-    assert(FormationStandard.apexCappedStep(prev, next, elapsedFrames = 25).pixelDistance(Pixel(0, 0)) >= 7.0)
-    // inside budget: stands on the computed point (4 frames
-    // budget 1.28px covers the 1px step)
-    assert(FormationStandard.apexCappedStep(prev, Pixel(1, 0), elapsedFrames = 4) == Pixel(1, 0))
+    assert(step1.pixelDistance(Pixel(0, 0)) <= 1.6)
+    assert(step1.pixelDistance(Pixel(100, 0)) >= 98.4 - 0.6)
+    assert(FormationStandard.apexCappedStep(prev, next, elapsedFrames = 25).pixelDistance(Pixel(0, 0)) <= 40.0)
+    assert(FormationStandard.apexCappedStep(prev, next, elapsedFrames = 25).pixelDistance(Pixel(0, 0)) >= 39.0)
+    // inside budget: stands on the computed point
+    assert(FormationStandard.apexCappedStep(prev, Pixel(1, 0), elapsedFrames = 24) == Pixel(1, 0))
     // nonpositive elapsed: no movement budgeted
     assert(FormationStandard.apexCappedStep(prev, next, elapsedFrames = 0) == prev)
     assert(FormationStandard.apexCappedStep(prev, next, elapsedFrames = -5) == prev)
     // already there: stands
     assert(FormationStandard.apexCappedStep(prev, prev, elapsedFrames = 10) == prev)
-  }
-
-  test("marching apex: ten tiles ahead of our median toward the foe centroid (owner order 2027-01-02 second pass)") {
-    // The anchored branch keyed the apex off the ENEMY anchor,
-    // so every enemy shuffle teleported the arc (station jumps
-    // p99 145px/f after the velocity cap). The march apex is a
-    // point of OUR army: our median pushed marchTiles toward
-    // the foe centroid - smooth by construction (the median
-    // moves at hull speed, never teleports), the slot carpet
-    // glides with the pack.
-    assert(FormationStandard.marchApexTiles == 10.0)
-    val own = Pixel(0, 0)
-    val foe = Pixel(640, 0) // 20 tiles away: march lead is 10
-    val apex = FormationStandard.marchApexPoint(own, foe)
-    assert(math.abs(apex.pixelDistance(own) - 320.0) < 2.0)
-    assert(apex.x > own.x && apex.x < foe.x)
-    assert(math.abs(apex.pixelDistance(foe) - 320.0) < 2.0)
-    // Foeman exactly behind: the point stays at own (no bearing).
-    assert(FormationStandard.marchApexPoint(own, own) == own)
-    // Foeman closer than the march distance: point stands at own
-    // (never past the foe centroid).
-    val near = FormationStandard.marchApexPoint(own, Pixel(32, 0))
-    assert(near.pixelDistance(own) <= 32.0)
   }
 }

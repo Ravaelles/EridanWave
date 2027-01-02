@@ -190,20 +190,15 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
           // parameterize before the squad existed).
           val livingPixels = keyUnits.view.filter(_.alive).map(_.pixel).toSeq
           val ourMedian = FormationStandard.medianPixel(livingPixels, group.centroidGround)
-          // March apex (owner order 2027-01-02 second pass):
-          // the apex is a point of OUR army - our median pushed
-          // marchApexTiles toward the FOE CENTROID (mean of the
-          // tracked warriors, not the tiered enemy anchor).
-          // Anchoring off the enemy made every enemy shuffle
-          // teleport the arc (station jumps p99 145px/f); the
-          // median moves at hull speed, so the carpet glides.
-          // The 15-tile dress floor (slotDressRadiusPx) is
-          // retired with the anchored branch: the march lead
-          // owns the standoff now, the arc radius rides the
-          // apex geometry as before.
-          val foeCentroid = Maff.centroid(
-            With.units.enemy.view.filter(e => e.likelyStillThere && e.unitClass.isWarrior).map(_.pixel).toSeq)
-          FormationStandard.marchApexPoint(ourMedian, foeCentroid).walkablePixel
+          // Dress radius (owner order 2027-01-02): slots lay
+          // where the army stands - the 67th-percentile hull
+          // distance from our median - not off the enemy gap
+          // (gap-32 planted the front row ~1 tile ahead of the
+          // apex, inside a closing foe's reach before hulls
+          // dressed; 15Drag dress-check FAIL diagnosis).
+          val dressRadiusPx = FormationStandard.slotDressRadiusPx(
+            livingPixels.map(p => ourMedian.pixelDistance(p)))
+          FormationStandard.apexPointAtRadius(anchorPx, ourMedian, dressRadiusPx).walkablePixel
         case _ => apexI.map(goalPathTiles(_).center).getOrElse(goal)
       }
       // Apex velocity cap (owner order 2027-01-02): the computed
@@ -526,7 +521,7 @@ object FormationStandard {
   /** Minimum slot dress radius, in pixels (owner order
     * 2027-01-02): a tight pack still dresses at least three
     * tiles out from its median. */
-  val slotDressMinRadiusPx: Double = 480.0
+  val slotDressMinRadiusPx: Double = 96.0
 
   /** Slot dress radius kernel (pure numbers for the suite):
     * 67th-percentile hull distance from the pack median,
@@ -552,7 +547,7 @@ object FormationStandard {
     * hulls chasing stations through contact). 0.05 t/f = 1.6px/f
     * ~= 1.2 tiles per second - the slot carpet follows at a
     * walking pace the pack can actually dress against. */
-  val apexVelocityCapTilesPerFrame: Double = 0.01
+  val apexVelocityCapTilesPerFrame: Double = 0.05
 
   /** Apex velocity-capped step (pure pixels for the suite):
     * move from previous toward computed by at most the velocity
@@ -620,21 +615,6 @@ object FormationStandard {
    */
   def apexPointAtRadius(anchor: Pixel, from: Pixel, radiusPx: Double): Pixel =
     anchor.radiateRadians(anchor.radiansTo(from), radiusPx)
-
-  /** March apex lead, in tiles (owner order 2027-01-02 second
-    * pass): the apex point stands this far ahead of our median
-    * toward the foe centroid. */
-  val marchApexTiles: Double = 10.0
-
-  /** March apex kernel (pure pixels for the suite): our median
-    * pushed marchApexTiles toward the foe centroid; standing
-    * on the median when the foe coincides or stands closer
-    * (never past the foe centroid). */
-  def marchApexPoint(ownMedian: Pixel, foeCentroid: Pixel): Pixel = {
-    val gapPx = ownMedian.pixelDistance(foeCentroid)
-    if (gapPx <= 0.0) ownMedian
-    else ownMedian.radiateRadians(ownMedian.radiansTo(foeCentroid), math.min(marchApexTiles * 32.0, gapPx))
-  }
 
   /** Mineral keep-out for retreat destinations and slots, in
     * edge tiles (owner order 2027-01-01): destinations and
