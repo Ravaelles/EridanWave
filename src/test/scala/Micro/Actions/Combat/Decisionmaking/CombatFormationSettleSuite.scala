@@ -862,4 +862,47 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     assert( ! walk(anyFoeInRange = false))
     assert( ! walk(hasFormation = false))
   }
+
+  test("walk slot-march reads a real stillness clock that can reach the line (review fix 2027-01-02)") {
+    // Slice-3 review: the branch fed stillFramesNow (max 3
+    // frames back) into walkSlotMarchApplies (>= 192) - dead
+    // code since birth; the Sunkens4 WalkHold equilibrium it
+    // was built for persisted. The clock now anchors like the
+    // walk-stall watchdog (pixel anchor + frame stamp): kernel
+    // shape is frames-since-anchor while pixel unchanged.
+    assert(Combat.stillClockApplies(
+      framesSinceAnchor = 192, pixelMoved = false))
+    assert( ! Combat.stillClockApplies(
+      framesSinceAnchor = 191, pixelMoved = false))
+    assert( ! Combat.stillClockApplies(
+      framesSinceAnchor = 500, pixelMoved = true))
+    assert(Combat.walkSlotMarchFrames == 192)
+  }
+
+  test("slot-stick release latches until contact (review fix 2027-01-02)") {
+    // Slice-1 review: past the 240f dressed-wait the hull
+    // charges, but moving off its station undresses it and
+    // the wait re-arms - slot pull overwrites the attack order
+    // for another 240f cycle. The release latches until the
+    // enemy enters the contact band.
+    def rel(waitFrames: Int = 240, inBand: Boolean = false, latched: Boolean = false): Boolean =
+      Combat.slotStickReleasedApplies(waitFrames, inBand, latched)
+    assert(rel())
+    assert(rel(waitFrames = 500))
+    assert(rel(latched = true))
+    assert( ! rel(latched = true, inBand = true))
+    assert( ! rel(waitFrames = 239))
+  }
+
+  test("squad latch staleness reads option equality (review fix 2027-01-02)") {
+    // Slice-1 review: squadless walkAdvance self-cleared next
+    // frame (stored None .contains(null) is true, so the clear
+    // fired every frame); forwardLeashLatched and the slot-wait
+    // clock were never squad-keyed at all.
+    def stale(stored: Boolean = true, same: Boolean = true): Boolean =
+      Combat.squadLatchStaleApplies(stored, same)
+    assert( ! stale())
+    assert(stale(same = false))
+    assert( ! stale(stored = false, same = false))
+  }
 }

@@ -206,10 +206,10 @@ class FormationStandardSuite extends AnyFunSuite {
     // With no attackable foe within the no-foe band the hull
     // marches the tile path to the pack terminus instead.
     assert(Micro.Actions.Combat.Decisionmaking.Combat.pushMarchNoFoeTiles == 12.0)
-    assert(Micro.Actions.Combat.Decisionmaking.Combat.pushMarchApplies(nearestEnemyTiles = 12.0))
-    assert(Micro.Actions.Combat.Decisionmaking.Combat.pushMarchApplies(nearestEnemyTiles = 0.0))
-    assert( ! Micro.Actions.Combat.Decisionmaking.Combat.pushMarchApplies(nearestEnemyTiles = 12.01))
-    assert( ! Micro.Actions.Combat.Decisionmaking.Combat.pushMarchApplies(nearestEnemyTiles = Double.PositiveInfinity))
+    assert( ! Micro.Actions.Combat.Decisionmaking.Combat.pushMarchApplies(nearestEnemyTiles = 12.0))
+    assert( ! Micro.Actions.Combat.Decisionmaking.Combat.pushMarchApplies(nearestEnemyTiles = 0.0))
+    assert(Micro.Actions.Combat.Decisionmaking.Combat.pushMarchApplies(nearestEnemyTiles = 12.01))
+    assert(Micro.Actions.Combat.Decisionmaking.Combat.pushMarchApplies(nearestEnemyTiles = Double.PositiveInfinity))
   }
 
   test("apex never moves: the first computed point stands for the whole game (owner order 2027-01-02)") {

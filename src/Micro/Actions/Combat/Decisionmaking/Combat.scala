@@ -53,6 +53,9 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   // branches, so unevaluated gaps must not spend the budget).
   private var lastSlotEvalFrame: Int = Int.MinValue
   private var slotWaitStartFrame: Int = Int.MinValue
+  // Slot-stick release latch (review fix 2027-01-02): set when
+  // the dressed wait times out; cleared on in-band contact.
+  private var slotStickReleased: Boolean = false
   // Forward-detach latch state (review fix): entry/release
   // hysteresis for the forward rally, per hull.
   private var forwardLeashLatched: Boolean = false
@@ -88,6 +91,13 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
   // around the pack centroid, so a dressed pack equilibrates
   // at its station and the Walk deadband had no timeout).
   private var walkHoldStartFrame: Int = Int.MinValue
+  // Walk slot-march still anchor (review fix 2027-01-02):
+  // the pixel the hull last stood on while heading to a slot
+  // destination, frame-stamped; re-anchored on any movement.
+  // (The old branch fed a max-3-frame lookback into a >=192
+  // line - dead code since birth.)
+  private var slotMarchAnchorPixel: Option[Mathematics.Points.Pixel] = None
+  private var slotMarchAnchorFrame: Int = Int.MinValue
   private var walkHoldStationPixel: Option[Pixel] = None
   private var walkAdvanceLatched: Boolean = false
   private var walkLastEvalFrame: Int = Int.MinValue
@@ -333,7 +343,14 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           slotWaitStartFrame = Int.MinValue
           0
         }
-      Combat.slotHoldUntilContactApplies(
+      // Slot-stick release latch (review fix 2027-01-02): once
+      // timed out, stay released until in-band contact - moving
+      // off-station undresses the hull and used to re-arm the
+      // wait, slot-pulling it off its attack for another cycle.
+      slotStickReleased = Combat.slotStickReleasedApplies(
+        waitFrames = dressedWaitFrames, inBand = inBand, latched = slotStickReleased)
+      if (slotStickReleased) false
+      else Combat.slotHoldUntilContactApplies(
         isMelee = false,
         hasFormation = true,
         nearestEnemyEdgePx = edgePx,
@@ -655,6 +672,10 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         stampSquad = Some(squad)
       }
     })
+    // A flipped hull is not fighting (review fix 2027-01-02):
+    // clear the fight-latch seed the pre-flip bookkeeping set,
+    // or next frame's latch resurrects Fight mid-retreat.
+    if (technique != Fight) fightStartFrame = Int.MinValue
 
     // Retreat latch (owner order 2026-12-24): once Flee starts it
     // holds for the latch floor while threats remain - judgment
@@ -766,7 +787,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // Walk and Brawl, and evaluated in Walk technique too: a
     // wounded cooling zealot steps off the melee pack instead
     // of walking its slot into the ling.
-    if ((shouldEngage || technique == Walk) && ! RetreatExceptions.crushingEvalHold(unit) && Micro.Actions.Combat.Tactics.ZealotKiteAway(unit)) return
+    if ((shouldEngage || technique == Walk) && ! RetreatExceptions.hardRetreatHold(unit) && Micro.Actions.Combat.Tactics.ZealotKiteAway(unit)) return
     if (technique == Walk       && walk())        return
     if (technique == Fallback   && potshot())     return
     // Brain-owned exemption (owner order 2026-12-30): Dark
@@ -1175,6 +1196,12 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     }
 
   protected def walk(): Boolean = {
+    // Slot-march still-clock upkeep (review fix 2027-01-02):
+    // re-anchor on movement, age in place.
+    if ( ! slotMarchAnchorPixel.contains(unit.pixel)) {
+      slotMarchAnchorPixel = Some(unit.pixel)
+      slotMarchAnchorFrame = With.frame
+    }
     unit.agent.shouldFight = true // This encourages the unit to use its forward formation rather than its retreat formation
     unit.agent.fightReason = "Walking"
 
@@ -1208,7 +1235,9 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     walkLastEvalFrame = With.frame
     // Squad change clears a stale latch (the advance was
     // latched for the previous squad's terminus/slots).
-    if (walkAdvanceLatched && ! walkAdvanceSquad.contains(unit.squad.orNull)) {
+    if (Combat.squadLatchStaleApplies(
+        hasStored = walkAdvanceSquad.isDefined,
+        squadUnchanged = walkAdvanceSquad == unit.squad)) {
       walkAdvanceLatched = false
       walkHoldStartFrame = Int.MinValue
     }
@@ -1237,7 +1266,8 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       walkAdvanceSquad = unit.squad
     }
     if (walkAdvanceLatched && (nearestEnemyTiles <= Combat.walkAdvanceNoEnemyTiles ||
-      unit.pixelDistanceCenter(forwardPixel) <= Combat.walkSlotDeadbandPx)) walkAdvanceLatched = false
+      unit.pixelDistanceCenter(forwardPixel) <= Combat.walkSlotDeadbandPx ||
+      narrowChokeHoldNow(forwardPixel))) walkAdvanceLatched = false
     if (Superiority.noFormations) {
       // Crush march (owner order 2026-12-28; no-WalkToSlot gate
       // 2026-12-30 beside it): at ASU >= 600 no formation setup
@@ -1312,14 +1342,18 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       if (unit.ready) move()
     } else if (unit.agent.destinationNext.pixel.exists(p => Combat.walkSlotMarchApplies(
         atDestination = Combat.walkSlotHeld(unit.pixelDistanceCenter(p)),
-        stillFrames = stillFramesNow,
-        deadbandPx = unit.pixelDistanceCenter(p)))) {
+        stillFrames = With.frame - slotMarchAnchorFrame,
+        deadbandPx = unit.pixelDistanceCenter(p)) &&
+        Combat.stillClockApplies(
+          framesSinceAnchor = With.frame - slotMarchAnchorFrame,
+          pixelMoved = ! slotMarchAnchorPixel.contains(unit.pixel)))) {
       // Walk slot-march (owner order 2027-01-02, Sunkens4 timer
-      // defeat): parked still at the destination past the stall
-      // line - the WalkHold<->WalkToSlot equilibrium at a
-      // station that never arrives. March the tile path to the
-      // terminus instead; dressing resumes on arrival.
+      // defeat; review fix): parked still at the destination
+      // past the stall line - write the TERMINUS into Decision
+      // (plain move() reads destinationNext = the station the
+      // hull already sits on; the old branch marched nowhere).
       unit.agent.act("WalkSlotMarch")
+      unit.agent.decision.set(unit.agent.destinationFinal.pixel.getOrElse(unit.pixel))
       move()
     } else if (unit.agent.destinationNext.pixel.exists(p => Combat.walkSlotHeld(unit.pixelDistanceCenter(p)))) {
       // Destination deadband (owner order 2026-12-27): at/near the
@@ -2528,6 +2562,22 @@ object Combat {
                                   dressedWaitFrames: Int = 0): Boolean =
     ! isMelee && hasFormation && nearestEnemyEdgePx > rangeAgainstNearestPx + slotContactMarginPx &&
       dressedWaitFrames <= slotHoldMaxFrames
+  /** Slot-stick release latch kernel (pure flags for the suite,
+    * review fix 2027-01-02): once the dressed wait times out
+    * the stick stays released until the enemy enters the
+    * contact band - moving off-station must not re-arm it. */
+  def slotStickReleasedApplies(waitFrames: Int, inBand: Boolean, latched: Boolean): Boolean =
+    if (inBand) false
+    else latched || waitFrames >= slotHoldMaxFrames
+
+  /** Squad-latch staleness kernel (pure flags for the suite,
+    * review fix 2027-01-02): a stored squad latch is stale
+    * when a latch exists and the current squad differs -
+    * option equality, so squadless (None) latches survive
+    * while squadless instead of self-clearing every frame. */
+  def squadLatchStaleApplies(hasStored: Boolean, squadUnchanged: Boolean): Boolean =
+    hasStored && ! squadUnchanged
+
 
   /** Pure settle-clock transition (suite-pinned): returns
     * (accumulated, lastTickFrame). Episode reset (latched
@@ -2617,6 +2667,12 @@ object Combat {
   def walkSlotMarchApplies(atDestination: Boolean, stillFrames: Int, deadbandPx: Double): Boolean =
     atDestination && stillFrames >= walkSlotMarchFrames && deadbandPx > 0.0
 
+  /** Still-clock kernel (pure flags for the suite, review fix
+    * 2027-01-02): the hull still stands on its anchor pixel
+    * and the anchor is at least the slot-march line old. */
+  def stillClockApplies(framesSinceAnchor: Int, pixelMoved: Boolean): Boolean =
+    ! pixelMoved && framesSinceAnchor >= walkSlotMarchFrames
+
   /** No-foe march band, in edge tiles (owner order 2027-01-02):
     * inside this of every living enemy weapon there is nothing
     * to dress against - the slot pull stands down. */
@@ -2628,7 +2684,7 @@ object Combat {
     * the tile path instead of grinding forces inside rubble
     * (Push<->Unstick loops at wrecked bases, trace f15902). */
   def pushMarchApplies(nearestEnemyTiles: Double): Boolean =
-    nearestEnemyTiles <= pushMarchNoFoeTiles
+    nearestEnemyTiles > pushMarchNoFoeTiles
 
   /** Mean of per-hull distances (pure kernel for the suite):
     * empty input reads as infinitely far (no enemy known). */
