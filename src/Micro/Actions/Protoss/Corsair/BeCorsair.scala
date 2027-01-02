@@ -114,6 +114,17 @@ object BeCorsair {
   def sporeClear(distToNearestSporeTiles: Double): Boolean =
     distToNearestSporeTiles >= sporeClearTiles
 
+  /** Ground-AA cover board around an overlord, in center tiles
+    * (owner order 2027-01-02): enemy ground anti-air (hydralisks)
+    * inside this board owns the overlord - hunt never claims it
+    * (the trace shot ran duel <-> walk-to-terminus through the
+    * hydras and died). */
+  val hydraCoverTiles: Double = 12.0
+
+  /** Ground-AA clearance (pure tiles for the suite). */
+  def hydraClear(nearestGroundAATiles: Double): Boolean =
+    nearestGroundAATiles >= hydraCoverTiles
+
   /** Wing spacing, in CENTER tiles: closer wings turn as one wide target. */
   val spreadMinTiles: Double = 5.0
 
@@ -232,7 +243,8 @@ object BeCorsair {
       if (With.framesSince(unit.lastFrameTakingDamage) <= 3 * 24) None
       else {
         val overlords = With.units.enemy.view.filter(o =>
-          Zerg.Overlord(o) && o.likelyStillThere && sporeClear(nearestSporeTiles(o))).toSeq
+          Zerg.Overlord(o) && o.likelyStillThere && sporeClear(nearestSporeTiles(o)) &&
+            hydraClear(nearestGroundAATilesTo(o))).toSeq
         // Re-hunt spacing (owner order 2026-12-29): prefer an
         // overlord at least rehuntMinTiles from the position this
         // hull last fled from - re-picking the gun-covered duel
@@ -259,6 +271,17 @@ object BeCorsair {
         pick
       }
     }
+  }
+
+  /** Nearest enemy ground anti-air hull to a pixel, center tiles
+    * (seam for the hydra cover board): ranged ground units that
+    * can attack air - hydralisks own the typical case. */
+  private def nearestGroundAATilesTo(target: UnitInfo): Double = {
+    val guns = With.units.enemy.view.filter(e =>
+      e.alive && e.likelyStillThere && ! e.flying && e.unitClass.isWarrior &&
+        e.unitClass.attacksAir && e.canAttackAir)
+    guns.map(e => e.pixelDistanceCenter(target.pixel) * Maff.inv32)
+      .reduceOption((a: Double, b: Double) => Math.min(a, b)).getOrElse(Double.PositiveInfinity)
   }
 
   private def nearestSporeTiles(overlord: UnitInfo): Double = {
@@ -442,6 +465,7 @@ object BeCorsair {
         forcedDestByUnit.remove(unit.id)
       case None =>
     }
+
 
     // Forced relocate (owner order 2026-12-30, GAME_907637C9
     // unit 202 parked in Follow/Spread at the natural for

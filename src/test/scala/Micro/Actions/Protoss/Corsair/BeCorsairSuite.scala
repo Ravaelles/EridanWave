@@ -193,4 +193,19 @@ class BeCorsairSuite extends AnyFunSuite {
     assert(BeCorsair.sporeClear(distToNearestSporeTiles = 40.0))
     assert( ! BeCorsair.sporeClear(distToNearestSporeTiles = 3.9))
   }
+
+  test("overlords covered by ground AA are not hunted (owner order 2027-01-02)") {
+    // Steamhammer trace f11168-11711: corsair dueled an
+    // overlord while hydralisks shot it down (ChargeHold on
+    // the overlord, WalkToTerminus back through the guns) -
+    // the hunt only filtered spore colonies, never ground AA.
+    // A hunted overlord must also stand clear of enemy ground
+    // anti-air (hydralisks) by the cover board.
+    assert(BeCorsair.hydraCoverTiles == 12.0)
+    assert(BeCorsair.hydraClear(nearestGroundAATiles = 12.0))
+    assert(BeCorsair.hydraClear(nearestGroundAATiles = 20.0))
+    assert( ! BeCorsair.hydraClear(nearestGroundAATiles = 11.9))
+    assert( ! BeCorsair.hydraClear(nearestGroundAATiles = 0.0))
+    assert(BeCorsair.hydraClear(nearestGroundAATiles = Double.PositiveInfinity))
+  }
 }
