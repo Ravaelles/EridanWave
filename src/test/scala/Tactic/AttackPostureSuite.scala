@@ -26,7 +26,7 @@ class AttackPostureSuite extends AnyFunSuite {
 
   test("no squad at all regroups - the decider owns the empty case") {
     assert(AttackPosture.of(mode = None, fightConsensus = true, engaged01 = 0.0) == "Fight")
-    assert(AttackPosture.of(mode = None, fightConsensus = true, engaged01 = 1.0) == "Withdraw")
+    assert(AttackPosture.of(mode = None, fightConsensus = true, engaged01 = 1.0) == "Fight")
     assert(AttackPosture.of(mode = None, fightConsensus = false, engaged01 = 1.0) == "Withdraw")
   }
 

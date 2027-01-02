@@ -176,6 +176,13 @@ final class World(
     case _ => false
   }
 
+  /** Any live foe inside weapon reach of ANY of the given
+    * bodies (owner order 2027-01-02): the pack-level contact
+    * signal the slot-walk ban reads - one fighting packmate
+    * forbids slot walking for the whole pack. */
+  def anyFoeInRangeOf(bodies: Seq[Body]): Boolean =
+    bodies.exists(b => foes.exists(f => f.alive && b.canHit(f) && b.dist(f) <= b.rangeAgainst(f)))
+
   def nearestFoeOf(me: Body, among: Seq[Body], valid: (Body, Body) => Boolean): Option[Body] = {
     val live = among.view.filter(b => b.alive && b.transport.isEmpty && valid(me, b))
     if (live.isEmpty) None else Some(live.minBy(me.dist))

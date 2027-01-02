@@ -848,4 +848,18 @@ class CombatFormationSettleSuite extends AnyFunSuite {
     // other hulls: unchanged walkNeedsTilePath verdict
     assert( ! tp(isDT = false))
   }
+
+  test("a fighting packmate forbids slot walking squad-wide (owner order 2027-01-02)") {
+    // Steamhammer trace f9052-9186: half the army fought
+    // (CrushingEvalHold Chase/Approach orders) while the other
+    // half walked slots (WalkToSlot/RallyToPack/WalkYield) -
+    // split-brain army, nobody traded as one. Rule: while ANY
+    // squadmate fights (weapon in reach, any hull), nobody
+    // walks slots - the whole pack attacks or all retreat.
+    def walk(hasFormation: Boolean = true, anyFoeInRange: Boolean = true): Boolean =
+      Combat.slotWalkForbiddenApplies(hasFormation, anyFoeInRange)
+    assert(walk())
+    assert( ! walk(anyFoeInRange = false))
+    assert( ! walk(hasFormation = false))
+  }
 }

@@ -536,7 +536,15 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           // for three seconds. The threatsInRange scan only runs
           // inside the window (short-circuit).
           targetInRange = target.exists(unit.inRangeToAttack) ||
-            ((With.frame < Combat.formationDressFrames || Combat.dressHoldStateBased) && unit.matchups.threatsInRange.nonEmpty),
+            ((With.frame < Combat.formationDressFrames || Combat.dressHoldStateBased) && unit.matchups.threatsInRange.nonEmpty) ||
+            // Pack-wide contact (owner order 2027-01-02): a
+            // fighting packmate forbids slot walking for the
+            // whole pack - the dressing window releases for
+            // every hull the moment anyone trades.
+            Combat.slotWalkForbiddenApplies(
+              hasFormation = unit.formationEngage.isDefined,
+              anyFoeInRange = unit.squad.exists(s => s.units.exists(u2 =>
+                u2.alive && u2.matchups.threatsInRange.nonEmpty))),
           locallyOutmatched = localOutmatchApplies,
           // State-based hold (owner order 2026-12-29, env A/B):
           // past the 72f clock the pack keeps slot-walking until
@@ -1943,6 +1951,15 @@ object Combat {
     * dress-walk (review fix): the window sits above Flee
     * selection, and a fragment being overrun must regroup now,
     * not walk slots toward the guns for three seconds. */
+  /** Slot-walk ban kernel (pure flags for the suite, owner
+    * order 2027-01-02): with a formation and ANY fighting
+    * packmate (enemy weapon in reach of any hull), slot walking
+    * is forbidden squad-wide - the pack attacks or retreats as
+    * one, never split (Steamhammer trace: half Chase/Approach,
+    * half WalkToSlot/RallyToPack). */
+  def slotWalkForbiddenApplies(hasFormation: Boolean, anyFoeInRange: Boolean): Boolean =
+    hasFormation && anyFoeInRange
+
   def dressingWindowApplies(frame: Int, hasFormation: Boolean, packEngagedLatched: Boolean, targetInRange: Boolean, locallyOutmatched: Boolean,
                             packDressed: Boolean, stateBasedHold: Boolean): Boolean =
     hasFormation && ! packEngagedLatched && ! targetInRange && ! locallyOutmatched &&
