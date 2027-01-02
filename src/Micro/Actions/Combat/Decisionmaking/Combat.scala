@@ -926,7 +926,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     // canonical drop case it meant to spare. A hull already
     // swinging in range is likewise exempt (it is fighting, not
     // stranded - mirrors zealot hold-back's in-range carve-out).
-    if (Superiority.formationSkip
+    if (Superiority.noFormations
       || ! unit.unitClass.melee || ! unit.unitClass.isWarrior || FormationExempt.brainOwned(unit)
       || unit.squad.exists(_.isInstanceOf[Tactic.Missions.MissionDrop])
       || unit.matchups.targetsInRange.exists(unit.canAttack)) false
@@ -1023,7 +1023,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
           // dragoons hug-chased tanks past eight tiles from a
           // dragoon medoid during crush/strong-advance and
           // died solo - detachment recall outranks the march).
-          val behindLeash = ! Superiority.formationSkip && ! swinging &&
+          val behindLeash = ! Superiority.noFormations && ! swinging &&
             Combat.packLeashApplies(eligible = true, distToMedoidTiles = distTiles, behindMedoidTiles = behindTiles)
           val forwardMinDist =
             if (medoid.unitClass.melee) Combat.packLeashForwardMinDistTiles
@@ -1230,7 +1230,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
     }
     if (walkAdvanceLatched && (nearestEnemyTiles <= Combat.walkAdvanceNoEnemyTiles ||
       unit.pixelDistanceCenter(forwardPixel) <= Combat.walkSlotDeadbandPx)) walkAdvanceLatched = false
-    if (Superiority.formationSkip) {
+    if (Superiority.noFormations) {
       // Crush march (owner order 2026-12-28; no-WalkToSlot gate
       // 2026-12-30 beside it): at ASU >= 600 no formation setup
       // at all - straight at the terminus.
@@ -1678,7 +1678,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
       breakFormationToAttack  = unit.formationEngage.isEmpty
       // Crush march (owner order 2026-12-28): at ASU >= 600 the
       // formation breaks immediately - no slot setup at all.
-      breakFormationToAttack ||= Superiority.formationSkip
+      breakFormationToAttack ||= Superiority.crushFormation
       breakFormationToAttack ||= target.exists(targ =>
         // Maintain formation if we're not ready to attack yet
         readyToApproachTarget
@@ -1757,7 +1757,7 @@ final class Combat(unit: FriendlyUnitInfo) extends Action {
         // no solo charges into fire while the guns reposition.
         reposition()
       } else if ((pushThrough || (((localSkimBehind || slowApproachNow || slotHoldUntilContactNow) ||
-          narrowChokeHoldNow(target.map(_.pixel).getOrElse(unit.pixel))) && unit.formationEngage.isDefined)) && ! buildingBreak && ! duelBreak && ! Superiority.formationSkip) {
+          narrowChokeHoldNow(target.map(_.pixel).getOrElse(unit.pixel))) && unit.formationEngage.isDefined)) && ! buildingBreak && ! duelBreak && ! Superiority.noFormations && ! Superiority.strongAdvantage) {
         // Weaker-army hold rides the same slot pull (owner order
         // 2026-12-28): locally behind, hulls dress to formation
         // slots and fire from them, letting the enemy close -

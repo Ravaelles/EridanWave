@@ -134,21 +134,6 @@ object Superiority {
   def noFormations: Boolean =
     noFormationsApplies(crushFormation, richMineralBan)
 
-  /** Formation-skip kernel (pure flags for the suite, owner
-    * order 2027-01-02 third pass): every reason a hull may
-    * skip slot dressing - crush/rich no-formations, strong
-    * advantage - in ONE place. */
-  def formationSkipApplies(noFormations: Boolean, strongAdvantage: Boolean): Boolean =
-    noFormations || strongAdvantage
-
-  /** Formation-skip seam: THE verdict every Combat slot gate
-    * reads (walk march, both leashes, slot travel, formation
-    * break). Add new skip exceptions HERE only - the ad-hoc
-    * per-gate ORs drifted from each other (formation audit
-    * 2027-01-02: five sites, three shapes). */
-  def formationSkip: Boolean =
-    formationSkipApplies(noFormations, strongAdvantage)
-
   /** Rich-army no-retreat seam (owner order 2026-12-25; kernel
     * in JudgmentModifiers beside the retreat scale it
     * hardens). */
