@@ -22,25 +22,12 @@ case class UnassignedFormation(slots: Map[UnitClass, Iterable[Pixel]], group: Fr
       case squad: Tactic.Squads.Squad => squad.previousEngagePlacements
       case _ => Map.empty[FriendlyUnitInfo, Pixel]
     }
-    val produced = slots.getOrElse(unitClass, Seq.empty).toSeq
-    // Slot-loyalty hold (owner order 2027-01-02): hulls whose
-    // previous slot still exists in the produced set keep it
-    // (hysteresis kernel above) - the remaining hulls/slots run
-    // the normal assign, so rebuild jitter cannot teleport
-    // stations hull-to-hull every frame.
-    val heldIdx = classUnits.indices.filter(i =>
-      UnassignedFormation.slotLoyaltyHolds(previous.get(classUnits(i)), produced, classUnits(i).pixel))
-    val heldSlots = heldIdx.map(i => previous(classUnits(i))).toSet
-    val freeUnits = classUnits.indices.filterNot(heldIdx.contains)
-    val freeSlots = produced.filterNot(heldSlots.contains)
-    val freeAssign = UnassignedFormation.assign(
-      freeUnits.map(classUnits(_).pixel),
-      freeSlots,
-      freeUnits.map(i => previous.get(classUnits(i))),
+    UnassignedFormation.assign(
+      classUnits.map(_.pixel),
+      slots.getOrElse(unitClass, Seq.empty).toSeq,
+      classUnits.map(u => previous.get(u)),
       UnassignedFormation.tangentEnabled)
-      .map { case (j, pixel) => freeUnits(j) -> pixel }
-    val heldAssign = heldIdx.map(i => i -> previous(classUnits(i))).toMap
-    (freeAssign ++ heldAssign).map { case (i, pixel) => classUnits(i) -> pixel }
+      .map { case (i, pixel) => classUnits(i) -> pixel }
   }
 
   def outwardFromCentroid: Map[FriendlyUnitInfo, Pixel] = {
@@ -115,23 +102,6 @@ object UnassignedFormation {
     * smaller than the eligibility radius squared: eligibility is
     * about slot identity, the bonus stays one tile's worth. */
   val loyaltyBonusSq: Long = 32L * 32L
-
-  /** Slot-loyalty hysteresis band, in pixels (owner order
-    * 2027-01-02): a hull keeps its previous-tick slot while
-    * that slot is still produced and the hull stands inside
-    * this band of it. The arc rebuilds slightly differently
-    * every frame; without the hold the greedy assign re-deals
-    * slots per rebuild (station jumps p99 140-206px/frame on
-    * 15Drag after the apex cap) and hulls chase teleports. */
-  val slotLoyaltyHoldPx: Double = 128.0
-
-  /** Slot-loyalty kernel (pure pixels for the suite): the
-    * previous slot holds iff it is still among the produced
-    * slots and the hull stands within the band of it. */
-  def slotLoyaltyHolds(previousSlotPx: Option[Pixel], producedSlots: Seq[Pixel], hullPx: Pixel): Boolean =
-    previousSlotPx.exists(prev =>
-      producedSlots.exists(_.pixelDistance(prev) < 1.0) &&
-        prev.pixelDistance(hullPx) <= slotLoyaltyHoldPx)
 
   /** Tangent-order assignment gate: DEFAULT ON (promoted
     * 2026-12-27 after the n=5 A/B batch at proper n - tangent
