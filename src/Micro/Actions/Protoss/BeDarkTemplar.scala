@@ -106,6 +106,14 @@ object BeDarkTemplar extends Action with UnitBehavior {
   def workerSwingReady(cooldownLeft: Int): Boolean =
     cooldownLeft <= workerSwingCooldown
 
+  /** Worker-swing-first kernel (pure flags for the suite,
+    * owner order 2027-01-02): a ready blade with a swingable
+    * worker already in weapon reach swings before the
+    * detector-building snipe (which sat above the swing and
+    * starved it - trace f8912-9011). */
+  def workerSwingFirstApplies(swingReady: Boolean, workerInRange: Boolean): Boolean =
+    swingReady && workerInRange
+
   /** Detector-building rank (pure flags for the suite, owner
     * order 2026-12-30): Missile Turret first, Comsat Station
     * second, everything else last. */
@@ -153,6 +161,13 @@ object BeDarkTemplar extends Action with UnitBehavior {
    * Combat's tile-path movement (the mineral-pocket shuffle above);
    * Combat owns the follow-through chase from the first claim.
    */
+  /** Swingable worker already in weapon reach (seam for the
+    * swing-first rule): same pool the worker swing leg below
+    * claims from, read as the pre-snipe gate. */
+  private def swingableWorkerInRange(unit: FriendlyUnitInfo): Option[UnitInfo] =
+    pickTarget(unit, unit.matchups.targetsInRange.view.filter(t =>
+      t.isWorker && AliveEnemyTargets.isValidTarget(t) && unit.canAttack(t) && swingable(unit, t)).toSeq)
+
   private def claimAttack(unit: FriendlyUnitInfo, target: UnitInfo, label: String): Unit = {
     unit.agent.toAttack = Some(target)
     unit.agent.act(label)
@@ -233,6 +248,16 @@ object BeDarkTemplar extends Action with UnitBehavior {
     // registered building target blinded the raid to the
     // rising turret). This leg runs first and ungated:
     // Turret -> Comsat at 100% priority.
+    // Ready swing first (owner order 2027-01-02, trace
+    // f8912-9011): a cooldown-ready blade claims the swingable
+    // worker in reach BEFORE the detector snipe below - the
+    // snipe owns the next frame, the worker dies now. The
+    // scanner flee above still outranks both.
+    if (workerSwingFirstApplies(workerSwingReady(unit.cooldownLeft), workerInRange = true)) {
+      swingableWorkerInRange(unit).foreach(target => claimAttack(unit, target, "DTWorkerSwing"))
+      if (unit.agent.toAttack.isDefined) return
+    }
+
     if (snipeDetectorBuilding(unit)) return
 
     // Detector evade preempts registered targets (review fix

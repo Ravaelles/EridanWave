@@ -146,4 +146,24 @@ class BeDarkTemplarSuite extends AnyFunSuite {
     assert(BeDarkTemplar.terminusLatchReleases(distTiles = 12.1))
     assert(BeDarkTemplar.terminusLatchReleases(distTiles = 40.0))
   }
+
+  test("a ready blade swings at the worker in reach before the detector snipe (owner order 2027-01-02)") {
+    // Steamhammer DT trace f8912-9011: DTDetectorBuilding legs
+    // owned the hull while a cooldown==0 DT stood next to enemy
+    // workers - the worker swing sat below the detector snipe in
+    // perform order, so a warping/walking turret claim starved
+    // the swing every frame. Ready swing first: the snipe owns
+    // the next frame; a worker in reach dies now.
+    def swing(cooldownLeft: Int = 0): Boolean =
+      BeDarkTemplar.workerSwingReady(cooldownLeft)
+    assert(swing())
+    assert(swing(cooldownLeft = 1))
+    assert( ! swing(cooldownLeft = 22))
+    assert(BeDarkTemplar.workerSwingFirstApplies(
+      swingReady = true, workerInRange = true))
+    assert( ! BeDarkTemplar.workerSwingFirstApplies(
+      swingReady = false, workerInRange = true))
+    assert( ! BeDarkTemplar.workerSwingFirstApplies(
+      swingReady = true, workerInRange = false))
+  }
 }
