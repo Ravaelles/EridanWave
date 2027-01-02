@@ -225,7 +225,13 @@ final class FormationStandard(val group: FriendlyUnitGroup, var style: Formation
         // on it at full speed, the foe closes onto it.
         apex = FormationStandard.frozenApexFor(group, apex, With.frame)
       }
-      FormationStandard.rememberApex(group, apex)
+      // Disengage never remembers (review fix 2027-01-02): the
+      // March/Disengage pair shares one group cache, and form()
+      // builds March first, Disengage second - a remembered
+      // Disengage apex poisoned next frame's March frozen read
+      // (homeward goal-path point instead of March's own first
+      // computation), so the frozen carpet only stood at home.
+      if (style != FormationStyleDisengage) FormationStandard.rememberApex(group, apex)
       face      = enemyAnchor.orElse(targetNear.map(_.pixel)).getOrElse(?(
         style == FormationStyleDisengage,
         vanguardCentroid,

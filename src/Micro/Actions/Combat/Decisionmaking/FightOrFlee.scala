@@ -35,12 +35,15 @@ object FightOrFlee extends Action {
     // committed stands (CantFlee/Static/Committed, decided
     // before any gate could read) are untouched: those hulls
     // are not free to retreat in the first place.
-    val wasRetreating = u.agent.combat.lastFrameTechnique == Techniques.Flee
-    val reengageBlocked = ! reengageAllowed(u.combatEval(), wasRetreating)
+    val wasRetreating = wasRetreatingApplies(
+      lastIsFlee = u.agent.combat.lastFrameTechnique == Techniques.Flee,
+      lastIsWalk = u.agent.combat.lastFrameTechnique == Techniques.Walk,
+      hardHold = RetreatExceptions.hardRetreatHold(u))
+    val reengageBlocked = ! reengageAllowedGlobal(u.combatEvalGlobal(), wasRetreating)
 
     def decide(shouldEngage: Boolean, description: String, condition: () => Boolean): Unit = {
       if (decision.isEmpty && condition()) {
-        if (shouldEngage && reengageBlocked && description != "CantFlee" && description != "Static" && description != "Committed") {
+        if (shouldEngage && reengageBlocked && ! gateExempt(description)) {
           // suppressed: hull keeps retreating this frame (no
           // decision recorded; later false-decides may still
           // own it, estimation falls through otherwise)
@@ -337,6 +340,12 @@ object FightOrFlee extends Action {
 
     if (decision.isDefined) {
       u.agent.shouldFight = decision.get
+    } else if (reengageBlocked) {
+      // Gate-suppressed (review fix): estimation would re-approve
+      // the attack the gate just refused (no-forecast default
+      // true) - the hull keeps retreating this frame instead.
+      u.agent.shouldFight = false
+      u.agent.fightReason = "ReengageGate"
     } else {
       applyEstimation(u)
     }
@@ -424,8 +433,12 @@ object FightOrFlee extends Action {
 
   private def workerGuardPackIds: Set[Int] = {
     if (workerGuardPackFrame != With.frame) {
+      // Stamp AFTER the scan (review fix 2027-01-02, mirror
+      // RetreatExceptions.defenseStatics): an exception mid-scan
+      // must not leave the frame stamped with a stale memo.
+      val computed = computeWorkerGuardPack()
+      workerGuardPackMemo = computed
       workerGuardPackFrame = With.frame
-      workerGuardPackMemo = computeWorkerGuardPack()
     }
     workerGuardPackMemo
   }
@@ -521,14 +534,17 @@ object FightOrFlee extends Action {
 
   private def homeLineDistances(mainHeart: Pixel): (Double, Double) = {
     if (homeLineMemoFrame != With.frame) {
-      homeLineMemoFrame = With.frame
-      homeLineEnemyDist = With.units.enemy.view
+      // Stamp after the scan (review fix, mirror above).
+      val enemyDist = With.units.enemy.view
         .filter(e => e.alive && e.likelyStillThere && IsWarrior(e))
         .map(e => e.pixelDistanceCenter(mainHeart) * Maff.inv32)
         .reduceOption(_ min _).getOrElse(Double.PositiveInfinity)
-      homeLineChokeDist = Information.Geography.Chokes.mainChoke
+      val chokeDist = Information.Geography.Chokes.mainChoke
         .map(choke => mainHeart.pixelDistance(choke.pixelCenter) * Maff.inv32)
         .getOrElse(Double.PositiveInfinity)
+      homeLineEnemyDist = enemyDist
+      homeLineChokeDist = chokeDist
+      homeLineMemoFrame = With.frame
     }
     (homeLineEnemyDist, homeLineChokeDist)
   }
@@ -855,6 +871,32 @@ object FightOrFlee extends Action {
     * keep the ordinary judgment. Strictly past the line. */
   def reengageAllowed(combatEval: Double, wasRetreating: Boolean): Boolean =
     ! wasRetreating || combatEval > reengageEvalLine
+
+  /** Label-vintage re-engagement kernel (review fix 2027-01-02):
+    * the gate reads combatEvalGlobal (the 480px pool the CE
+    * label prints and CrushingEvalHold gates on), not the
+    * battle pool - mismatched vintages suppressed the hold
+    * across cliffs while the label read crushing. */
+  def reengageAllowedGlobal(combatEvalGlobal: Double, wasRetreating: Boolean): Boolean =
+    ! wasRetreating || combatEvalGlobal > reengageEvalLine
+
+  /** Was-retreating read (review fix 2027-01-02): last frame
+    * Flee, or last frame Walk under a hard hold (the hard-hold
+    * Walk selections cleared the gate one frame later). */
+  def wasRetreatingApplies(lastIsFlee: Boolean, lastIsWalk: Boolean, hardHold: Boolean): Boolean =
+    lastIsFlee || (lastIsWalk && hardHold)
+
+  /** Gate-exempt decides (review fix 2027-01-02): stands a hull
+    * cannot choose to leave - CantFlee/Static/Committed and
+    * BaselessHold (functionally CantFlee on a baseless map). */
+  def gateExempt(description: String): Boolean =
+    description == "CantFlee" || description == "Static" || description == "Committed" || description == "BaselessHold"
+
+  /** Never-retreat roster kernel (review fix 2027-01-02):
+    * Committed hulls and rich-scale-zero hulls hold ground in
+    * holdsGround beside the other hard decides. */
+  def neverRetreatRosterApplies(committed: Boolean, richScaleZero: Boolean): Boolean =
+    committed || richScaleZero
 
   def retreatLatched(framesSinceFleeStart: Int, threatsRemain: Boolean, committed: Boolean, isMeleeWarrior: Boolean = false): Boolean = {
     val floor = if (isMeleeWarrior) meleeRetreatLatchFrames else retreatLatchFrames
