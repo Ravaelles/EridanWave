@@ -1,5 +1,6 @@
 package Micro.Actions.Combat.Decisionmaking
 
+import Information.Battles.Types.JudgmentModifiers
 import Lifecycle.With
 import Micro.Actions.Basic.WorkerCombatSupport
 import Mathematics.Maff
@@ -326,7 +327,15 @@ object RetreatExceptions {
     * canFlee=false stands. FightOrFlee.holdsGround delegates
     * here so latch, propagation and decide reads share it. */
   def holdsGround(unit: FriendlyUnitInfo): Boolean =
-    FightOrFlee.committedToStatic(unit) || FightOrFlee.homeLastLine(unit) ||
+    // Committed + rich-scale-zero (review fix 2027-01-02): both
+    // hard decides were missing from this roster - Combat
+    // side-doors (retreat latch, squad stamp, static standoff)
+    // could flip such hulls into Flee for a latch floor despite
+    // their hard stand decides.
+    FightOrFlee.neverRetreatRosterApplies(
+      committed = unit.agent.commit,
+      richScaleZero = JudgmentModifiers.retreatScale(With.self.supplyUsed200, With.self.minerals) == 0.0) ||
+      FightOrFlee.committedToStatic(unit) || FightOrFlee.homeLastLine(unit) ||
       Superiority.richArmyHold(unit) || Superiority.crushHold(unit) || FightOrFlee.baselessHold(unit) ||
       pvzBaseGuard(unit) || pvtNaturalTankGuard(unit) || strongAdvanceHold(unit) ||
       coverFireHold(unit) || Superiority.absoluteSuperiority || Superiority.neverRetreat ||

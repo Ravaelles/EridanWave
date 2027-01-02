@@ -569,4 +569,49 @@ class FightOrFleeSuite extends AnyFunSuite {
     assert(FightOrFlee.reengageAllowed(combatEval = 1.0, wasRetreating = false))
     assert(FightOrFlee.reengageAllowed(combatEval = 0.0, wasRetreating = false))
   }
+
+  test("never-retreat roster covers committed and rich-scale hulls (review fix 2027-01-02)") {
+    // Slice-2 review: Committed (gate-exempt) and RichHold
+    // (retreatScale == 0) decides were missing from
+    // holdsGround - both could be latch/stamp/standoff-flipped
+    // into Flee by Combat side-doors despite hard decides.
+    def roster(committed: Boolean = false, richScaleZero: Boolean = false): Boolean =
+      FightOrFlee.neverRetreatRosterApplies(committed, richScaleZero)
+    assert( ! roster())
+    assert(roster(committed = true))
+    assert(roster(richScaleZero = true))
+  }
+
+  test("gate vintage is the label vintage and hard holds carry the gate (review fix 2027-01-02)") {
+    // The re-engagement gate read battle-pool combatEval (384px)
+    // while CrushingEvalHold reads the global label pool (480px)
+    // - cross-cliff hulls read 9 global / 1.2 battle: hold
+    // suppressed, hard-hold Walk clears the gate next frame.
+    // Gate now reads combatEvalGlobal; wasRetreating also true
+    // across a hard-hold Walk frame.
+    assert(FightOrFlee.reengageEvalLine == 7.0)
+    assert( ! FightOrFlee.reengageAllowedGlobal(combatEvalGlobal = 7.0, wasRetreating = true))
+    assert(FightOrFlee.reengageAllowedGlobal(combatEvalGlobal = 7.01, wasRetreating = true))
+    assert( ! FightOrFlee.reengageAllowedGlobal(combatEvalGlobal = 6.0, wasRetreating = true))
+    def wr(lastIsFlee: Boolean = false, lastIsWalk: Boolean = false, hardHold: Boolean = false): Boolean =
+      FightOrFlee.wasRetreatingApplies(lastIsFlee, lastIsWalk, hardHold)
+    assert( ! wr())
+    assert(wr(lastIsFlee = true))
+    assert( ! wr(lastIsWalk = true))
+    assert(wr(lastIsWalk = true, hardHold = true))
+  }
+
+  test("baseless hold is gate-exempt like the other committed stands (review fix 2027-01-02)") {
+    // BaselessHold is functionally CantFlee (retreat on a
+    // baseless map loses outright) but was not in the gate
+    // exemption set - a retreating baseless hull at eval <= 7
+    // got its hold suppressed into estimation/Flee.
+    assert(FightOrFlee.gateExempt("BaselessHold"))
+    assert(FightOrFlee.gateExempt("CantFlee"))
+    assert(FightOrFlee.gateExempt("Static"))
+    assert(FightOrFlee.gateExempt("Committed"))
+    assert( ! FightOrFlee.gateExempt("WorkerGuard"))
+    assert( ! FightOrFlee.gateExempt("MeleeParity"))
+    assert( ! FightOrFlee.gateExempt("Yes"))
+  }
 }
