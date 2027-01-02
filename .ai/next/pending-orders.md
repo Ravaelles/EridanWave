@@ -75,6 +75,20 @@ the 2026-12-31 review-fix series, commits ac6335ce2..f850fbf72).
    14v16, 3Drag mirror, Goon_v_DT, 10Zeal_v_Lings,
    ZealDrag mirror) are ordinary duel variance at this point.
 
+8. **Ladder form slump (2027-01-02)** - last 16 recorded
+   ladder games: 2W. Formation package (arc-local radius,
+   15t floor, 0.01 t/f apex, formationSkip seam) suspected
+   from one A/B Steamhammer win without it - full series
+   re-run after selective reverts (0ef5def60, c5a922c26)
+   STILL 0W-4L, so the single A/B win was variance, not
+   causation; package stays reverted pending a dress-vs-
+   ladder controlled measurement (its UMS numbers were
+   genuinely better). Dominant trace reasons in the slump
+   games (GAME_835EA9DE etc.): Fight(Unreasoned) /
+   WorkerGuard / Walking - ordinary attrition grinds, no
+   single new mechanism. Formation dress work continues
+   from the remote (owner order: one decision-writer).
+
 Closed 2027-01-01: walk-advance latch live trigger
 (BetaStar trace GAME_0B2B9D05: WalkAdvance acts fired -
 equilibrium break reached live; the 2750f choke freeze
