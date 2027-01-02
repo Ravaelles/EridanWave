@@ -89,6 +89,17 @@ the 2026-12-31 review-fix series, commits ac6335ce2..f850fbf72).
    single new mechanism. Formation dress work continues
    from the remote (owner order: one decision-writer).
 
+9. **Series 2027-01-02 evening (S+B+I+M post pack-fixes)** -
+   1W-3L: Iron VICTORY k153/l56 (23.5k f), Steamhammer DEFEAT
+   k215/l232 (33.5k f, near-even attrition grind - PushMarch
+   3044 acts marks the dead-force/no-foe march legs doing
+   their job), BetaStar DEFEAT k56/l157 (24.7k f), Monster
+   DEFEAT k13/l52 (11.3k f - early collapse, WorkerGuard/
+   CrushingEvalHold defense reads only). No single new
+   mechanism dominates the traces; next lever candidates:
+   Monster early-game defense read, BetaStar PvP attrition.
+   All four recorded (379 ladder rows).
+
 Closed 2027-01-01: walk-advance latch live trigger
 (BetaStar trace GAME_0B2B9D05: WalkAdvance acts fired -
 equilibrium break reached live; the 2750f choke freeze
